@@ -2899,12 +2899,52 @@ void addControllerLinkItems (juce::PopupMenu& menu, AudioEngine& engine, const A
 
 std::function<void (const AutomationTarget&)> onEditEventsInPianoRoll;
 
+// round 190zp-c (C-automation 911a61, a LYNX extra: FL's Param_* menu items have no DFM hint): what the control menu's
+// automation and link items do, in the hint bar while the item is highlighted (ui::setMenuItemHint)
+void hintAutomationItems (juce::PopupMenu& menu)
+{
+    static const std::pair<const char*, const char*> hints[] {
+        { "Edit events in the pattern", "Opens this control's events in the event editor of the current pattern" },
+        { "Edit events in new window", "Opens this control's events in another event editor window" },
+        { "Edit events in piano roll", "Opens this control's events in the Piano roll's event lane" },
+        { "Init song with this position", "The song starts with this control at its current value" },
+        { "Delete initial value", "The song no longer sets this control when it starts" },
+        { "Create automation clip", "A new automation clip in the Playlist that moves this control" },
+        { "Automate in lane", "Draws this control's automation in a lane under its Playlist track" },
+        { "Edit automation clip...", "Opens the automation clip that moves this control" },
+        { "Link to controller...", "Links this control to a knob or fader of a MIDI controller, in this project" },
+        { "Override global link...", "Links this control to a MIDI controller for every project" },
+        { "Link to internal controller", "An Envelope, Formula or Peak Controller, or an automation clip, drives this control" },
+        { "Remove controller link", "This control no longer follows the internal controller" },
+        { "Automate MIDI controller (CC, aftertouch, pitch bend)", "Automates a MIDI CC, the aftertouch or the pitch bend the plugin receives" },
+    };
+    std::vector<juce::String> captions; // (translated once per call)
+    for (const auto& h : hints)
+        captions.push_back (tr (h.first));
+    for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+    {
+        auto& item = it.getItem();
+        if (item.isSeparator || item.isSectionHeader || ui::menuItemHint (item).isNotEmpty())
+            continue;
+        for (std::size_t i = 0; i < captions.size(); ++i)
+            if (item.text == captions[i])
+            {
+                ui::setMenuItemHint (item, tr (hints[i].second));
+                break;
+            }
+    }
+}
+
 void addAutomationItem (juce::PopupMenu& menu, AudioEngine& engine, const AutomationTarget& target, bool headers)
 {
+    const juce::ScopeGuard hinted { [&menu] { hintAutomationItems (menu); } };
     if (headers)
         menu.addSectionHeader (tr ("Automation"));
     // (the tempo too, issue #86: "Edit events" as in FL; "Edit events in piano roll" is a LYNX addition, FL greyed it in our tests)
     menu.addItem (tr ("Edit events in the pattern"), [&engine, target] { openEventEditor (engine, target); });
+    // round 190zp-c (C-controlMenu 04b814, ledger wrapper_wheel-0028): FL's Param_EditNewMenu "Edit events in new window"
+    // (WheelMenu, right under Edit events): the same editor in a window of its own
+    menu.addItem (tr ("Edit events in new window"), [&engine, target] { openEventEditor (engine, target, true); });
     if (onEditEventsInPianoRoll)
         menu.addItem (tr ("Edit events in piano roll"), [target] {
             if (onEditEventsInPianoRoll)
@@ -3018,6 +3058,7 @@ void addMidiParameterItems (juce::PopupMenu& menu, AudioEngine& engine, const Au
     midi.addSubMenu (tr ("Channel aftertouch"), pressure);
     midi.addSubMenu (tr ("Pitch bend"), bend);
     menu.addSubMenu (tr ("Automate MIDI controller (CC, aftertouch, pitch bend)"), midi);
+    hintAutomationItems (menu); // round 190zp-c (C-automation 911a61)
 }
 
 void addPluginParameterItems (juce::PopupMenu& menu, AudioEngine& engine, juce::AudioPluginInstance& plugin,

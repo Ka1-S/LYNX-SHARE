@@ -64,6 +64,7 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
         add (S::root, "playlistTracksHidden"); // (round 190op, P4: hidden Playlist tracks)
         add (S::root, "playlistTracksPinned"); // (round 190so, issue #293: pinned Playlist tracks)
         add (S::root, "playlistTrackSpacers"); // (round 190yr, issue #503: visual spacers between Playlist tracks)
+        add (S::root, "playlistTrackLinks"); // (round 190zp-B, audit 611380: Live's linked tracks)
         add (S::root, "trackRange automationWriteMode"); // (round 190pa: P14 range on chosen tracks, P21 automation write mode)
         add (S::root, "moreRanges"); // (round 190y2, issue #426: the range set's other ranges)
         // rollup 0.1.28: the fields merged after round 190ha's base — 190gw's default row height, 190gz's link switch
@@ -83,6 +84,7 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
         // round 190tj (issue #358): the Notes window's texts, plain text by index (core/ItemNotes.h)
         add (S::root, "playlistTrackNotes playlistClipNotes");
         add (S::mixer, "notes");
+        add (S::mixer, "splitPan"); // (round 190zp-B, audit 287434: Live's Split Stereo Pan Mode)
         add (S::arrangement, "markerNotes playlistClipNotes");
         add (S::channel, "followChords");
         add (S::channel, "stepTicks"); // (round 190y6, issue #451: the row's step length)

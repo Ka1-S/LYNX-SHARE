@@ -418,6 +418,27 @@ std::vector<Action> makeActions()
         { "pianoRoll.duplicate", TR_NOOP ("Duplicate the selected notes (to the right)"), Context::pianoRoll, { chord ('B', ctrl) } },
         { "pianoRoll.portamento", TR_NOOP ("Portamento on/off (the selected notes)"), Context::pianoRoll, { chord ('P', ctrl) } },
         { "pianoRoll.deselect", TR_NOOP ("Deselect (notes and time)"), Context::pianoRoll, { chord ('D', ctrl) } },
+        // round 190zp-c (K-consistency ea7f32): keys the Piano roll caught itself, in the key map now (FL's Del, Ctrl+G Glue,
+        // Ctrl+L Legato, Ctrl+Shift+Left / Right rotate, Alt+V ghost notes, Ctrl+Alt+V editable ghosts, Ctrl+Alt+Home "Allow
+        // resizing from left"), so Manage shortcuts lists them and the menus show their current keys
+        { "pianoRoll.delete", TR_NOOP ("Delete the selected notes"), Context::pianoRoll, { chord (del) } },
+        // round 190zp-c (C-palette 3a8b63, core/CustomActions.h): the user's Custom actions, no keys until one is bound
+        { "custom.1", TR_NOOP ("Custom action 1"), Context::global, {} },
+        { "custom.2", TR_NOOP ("Custom action 2"), Context::global, {} },
+        { "custom.3", TR_NOOP ("Custom action 3"), Context::global, {} },
+        { "custom.4", TR_NOOP ("Custom action 4"), Context::global, {} },
+        { "custom.5", TR_NOOP ("Custom action 5"), Context::global, {} },
+        { "custom.6", TR_NOOP ("Custom action 6"), Context::global, {} },
+        { "custom.7", TR_NOOP ("Custom action 7"), Context::global, {} },
+        { "custom.8", TR_NOOP ("Custom action 8"), Context::global, {} },
+        { "custom.9", TR_NOOP ("Custom action 9"), Context::global, {} },
+        { "pianoRoll.glue", TR_NOOP ("Join touching notes (the selected notes, all when none is selected)"), Context::pianoRoll, { chord ('G', ctrl) } },
+        { "pianoRoll.legato", TR_NOOP ("Make legato (the selected notes, all when none is selected)"), Context::pianoRoll, { chord ('L', ctrl) } },
+        { "pianoRoll.rotateLeft", TR_NOOP ("Rotate the notes left within the bar"), Context::pianoRoll, { chord (left, ctrl | shift) } },
+        { "pianoRoll.rotateRight", TR_NOOP ("Rotate the notes right within the bar"), Context::pianoRoll, { chord (right, ctrl | shift) } },
+        { "pianoRoll.ghostNotes", TR_NOOP ("Show ghost notes on/off"), Context::pianoRoll, { chord ('V', alt) } },
+        { "pianoRoll.ghostEditable", TR_NOOP ("Ghost notes are editable on/off"), Context::pianoRoll, { chord ('V', ctrl | alt) } },
+        { "pianoRoll.resizeFromLeft", TR_NOOP ("Allow resizing notes from the left on/off"), Context::pianoRoll, { chord (home, ctrl | alt) } },
         { "pianoRoll.muteNotes", TR_NOOP ("Mute the selected notes (all when none is selected)"), Context::pianoRoll, { chord ('M', alt) } },
         { "pianoRoll.unmuteNotes", TR_NOOP ("Unmute the selected notes (all when none is selected)"), Context::pianoRoll, { chord ('M', shift | alt) } },
         { "pianoRoll.transposeUp", TR_NOOP ("Transpose up (the selected notes, a semitone)"), Context::pianoRoll, { chord (up, shift) } },
@@ -655,6 +676,10 @@ std::vector<Action> makeActions()
         // free for the user to bind in the Shortcut manager
         { "playlist.muteTracks", TR_NOOP ("Mute / unmute the selected playlist track(s)"), Context::playlist, {} },
         { "playlist.soloTrack", TR_NOOP ("Solo / unsolo the selected playlist track"), Context::playlist, {} },
+        // round 190zp-c (K-consistency ea7f32): keys the Playlist caught itself (FL's Ctrl+Ins / Ctrl+Del / Del)
+        { "playlist.insertSpace", TR_NOOP ("Insert space (the time selection's length, across all tracks)"), Context::playlist, { chord (insert, ctrl) } },
+        { "playlist.deleteSpace", TR_NOOP ("Delete space (the time selection, across all tracks)"), Context::playlist, { chord (del, ctrl) } },
+        { "playlist.delete", TR_NOOP ("Delete the selected clips"), Context::playlist, { chord (del) } },
         { "playlist.makeUnique", TR_NOOP ("Make the selected clips unique"), Context::playlist, { chord ('V', ctrl | shift) } },
         // FL's Alt+M / Shift+Alt+M (EEMuteAction / EEUnmuteAction, issue #53): the selected clips, or all of them
         { "playlist.muteClips", TR_NOOP ("Mute the selected clips (all when none is selected)"), Context::playlist, { chord ('M', alt) } },

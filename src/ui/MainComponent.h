@@ -418,8 +418,9 @@ public:
     toolbar::PerformanceMeter& getPerfMeterForSnapshot() noexcept { return perfMeter; }
     ui::HintBar& getHintBarForSnapshot() noexcept { return hintBar; }
     // `onManageShortcuts` (issue #234, round 190ns): the sheet's "Manage shortcuts..." link (none when empty)
+    // `maxWidth` (round 190zp-a, audit K-scaling d811da): the room the sheet has; 0 = its full 1500 px (four columns)
     static std::unique_ptr<juce::Component> makeHelpContent (const keys::KeyMap* keyMap = nullptr, // nullptr: the defaults
-                                                             std::function<void()> onManageShortcuts = {});
+                                                             std::function<void()> onManageShortcuts = {}, int maxWidth = 0);
     static std::unique_ptr<juce::AlertWindow> makeAboutWindow(); // result 1 = OK, 2 = "Support LYNX SHARE"
     // round 190fq: the start-up support note (ui/SupportLynx.h), once per normal start; `quietRun` = test mode / CI
     void startSupportNote (bool quietRun);
@@ -606,6 +607,7 @@ private:
     // patterns
     void selectPattern (int index);
     void nextEmptyPattern();
+    void appendNewPattern(); // (round 190zp-c: the "New pattern" commands other than the toolbar's "+")
     void insertPatternHere();
     void deleteCurrentPattern();
     void splitPatternByChannelNow();
@@ -971,6 +973,7 @@ public:
 private:
     std::uint32_t shownLiveNote = 0;
     void openPianoRoll();
+    void openPianoRollAt (double patternTick); // (round 190zp-c: -1 = openPianoRoll())
     void toggleMode();
     void refreshModeButton();
     void showPatternMenu();
@@ -1338,6 +1341,17 @@ public:
     juce::Rectangle<int> panelBoundsForSnapshot (toolbarlayout::Group g) const { return panelBounds[(std::size_t) g]; }
     juce::Rectangle<int> fixedToolbarAreaForSnapshot() const { return fixedToolbarArea; }
     PaletteItem resolvePaletteEntry (const std::string& id); // a palette entry by its id (run / state), without the whole list
+    // round 190zp-c (C-palette 3a8b63; ui/CustomActions190zp.inc): Custom actions (core/CustomActions.h)
+    bool runCustomAction (int slot);
+    void addCustomActionsToPalette (std::vector<PaletteItem>& items);
+    void showCustomActions();
+    std::unique_ptr<juce::Component> makeCustomActionsPanel();
+    void customActionForCheck (int slot, const juce::String& name, const std::vector<std::string>& steps); // (round 190zp-c)
+    juce::PopupMenu pinnedBarMenu();  // (round 190zp-c: Customise190ss.inc's menus as builders, for the checks)
+    juce::PopupMenu workTimeMenu();
+    juce::PopupMenu presetItemsForCheck() { juce::PopupMenu m; addPresetItems (m); return m; }
+    IconButton& newPatternButtonForCheck() noexcept { return newPatternButton; } // (round 190zp-c, C-patterns 81f060)
+    juce::PopupMenu playlistPanelMenuForCheck() { juce::PopupMenu m; addPanelMenuItems (Panel::playlist, m); return m; }
 private:
     void updateLookFields();                                // the main window's timer: signature, quantisation, states
     void refreshSaveStatus();

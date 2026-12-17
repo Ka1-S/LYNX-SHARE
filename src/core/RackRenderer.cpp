@@ -3081,6 +3081,32 @@ namespace
 }
 } // namespace
 
+// Round 190zp-B (287434): each input side placed on its own (constant power, 50L / 50R = the input as it is): the left input
+// at `left` goes cos / sin of (left + 1) * pi/4 to the outputs, the right input likewise at `right`. Live's own law is not
+// measured (its trial cannot export a render); this one keeps the level of a side moved to the centre at -3 dB per output.
+MixerMatrix splitPanMatrix (float left, float right) noexcept
+{
+    constexpr double quarterPi = 0.78539816339744830962;
+    // (the ends exact: 50L / 50R leave a side where it is, bit for bit)
+    const auto place = [] (float at, float& toLeft, float& toRight) {
+        at = std::clamp (at, -1.0f, 1.0f);
+        if (at == -1.0f)
+            toLeft = 1.0f, toRight = 0.0f;
+        else if (at == 1.0f)
+            toLeft = 0.0f, toRight = 1.0f;
+        else
+        {
+            const auto angle = ((double) at + 1.0) * quarterPi;
+            toLeft = (float) std::cos (angle);
+            toRight = (float) std::sin (angle);
+        }
+    };
+    MixerMatrix m;
+    place (left, m.ll, m.lr);  // left input -> left / right output
+    place (right, m.rl, m.rr); // right input -> left / right output
+    return m;
+}
+
 MixerMatrix mixerMatrix (const MixerTrack& track, float volume, float pan, bool triangular) noexcept
 {
     return mixerMatrix (track, volume, pan, triangular, track.stereo);
@@ -3094,6 +3120,17 @@ MixerMatrix mixerMatrix (const MixerTrack& track, float volume, float pan, bool 
     const auto p = std::clamp (pan, -1.0f, 1.0f);
     const auto sep = std::clamp (stereo, -1.0f, 1.0f);
     MixerMatrix m;
+    if (track.splitPan) // round 190zp-B (287434): Live's Split Stereo Pan Mode, the only path that reads it (off: unchanged)
+    {
+        m = splitPanMatrix (track.panLeft, track.panRight);
+        auto g = x == 0.0f ? 0.0f : x == 1.0f ? 1.0f : (float) ((std::exp ((double) (x * 2.3978953f)) - 1.0) * (double) 0.1f);
+        if (track.invertPhase)
+            g = -g;
+        m = { m.ll * g, m.rl * g, m.lr * g, m.rr * g };
+        if (track.swapChannels)
+            m = { m.lr, m.rr, m.ll, m.rl };
+        return m;
+    }
     if (x == 1.0f && p == 0.0f && sep == 0.0f) // FL's fast path: exactly unity
     {
         m.ll = m.rr = track.invertPhase ? -1.0f : 1.0f;

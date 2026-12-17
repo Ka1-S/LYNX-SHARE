@@ -1996,7 +1996,13 @@ public:
         const auto s0 = sections[11];
         const auto& data = page.userData();
         g.setColour (data.sample.frames() > 0 ? l.text : l.dim);
-        g.drawFittedText (data.sample.frames() > 0 ? u8 (data.sampleName) : tr ("No sample: drop an audio file here"), sampleName, juce::Justification::centredLeft, 1, 1.0f);
+        {
+            // (round 190zp-a, text-fit gate: "No sample: drop an …": the short "No sample" where the long one does not fit)
+            auto empty = tr ("No sample: drop an audio file here");
+            if (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), empty) > (float) sampleName.getWidth())
+                empty = tr ("No sample");
+            g.drawFittedText (data.sample.frames() > 0 ? u8 (data.sampleName) : empty, sampleName, juce::Justification::centredLeft, 1, 1.0f);
+        }
         // (190mt) the granular and spectral sections say what they play: the channel's sample, its partials
         g.setColour (l.dim);
         const auto spectralNote = data.sample.frames() <= 0 ? tr ("No sample")

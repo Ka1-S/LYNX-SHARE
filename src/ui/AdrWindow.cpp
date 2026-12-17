@@ -326,7 +326,7 @@ public:
         characterEditor.onFocusLost = [this] { editCue ([t = characterEditor.getText().trim().toStdString()] (AdrCue& c) { c.character = t; }); };
         characterEditor.onReturnKey = characterEditor.onFocusLost;
         addAndMakeVisible (characterEditor);
-        notesEditor.setTextToShowWhenEmpty (tr ("Notes"), colour::textDisabled);
+        notesEditor.setTextToShowWhenEmpty (trc ("@ADR cue: Notes"), colour::textDisabled); // (round 190zp: memo, not musical notes)
         notesEditor.onFocusLost = [this] { editCue ([t = notesEditor.getText().toStdString()] (AdrCue& c) { c.notes = t; }); };
         notesEditor.onReturnKey = notesEditor.onFocusLost;
         addAndMakeVisible (notesEditor);
@@ -1296,7 +1296,7 @@ private:
                 g.setColour (juce::Colours::black.withAlpha (0.55f));
                 g.fillRect (band);
                 g.setColour (sig.inLine ? juce::Colours::white : juce::Colours::white.withAlpha (0.55f));
-                g.setFont (juce::FontOptions (juce::jlimit (12.0f, 30.0f, (float) picture.getHeight() * 0.05f)));
+                g.setFont (lynx::theme::font (juce::jlimit (12.0f, 30.0f, (float) picture.getHeight() * 0.05f))); // (round 190zp-a: the Interface font)
                 auto text = lynx::utf8text::toJuce (c->line);
                 if (! c->character.empty())
                     text = lynx::utf8text::toJuce (c->character).toUpperCase() + ": " + text;

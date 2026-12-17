@@ -414,6 +414,18 @@ def render_whyrow(cat):
 
 
 # ---------------------------------------------------------------- wiki + FAQ
+GLYPHS = {}  # wiki slug -> Tools guide row id (front matter "glyph:"); the pictures: LYNX --toolsguideglyphs assets/img/glyphs
+
+
+def glyph_img(s):
+    """The Tools guide glyph before a wiki page's title (round 190zp-a, K-icons 987a9c), when the page names one and its
+    picture was generated (LYNX --toolsguideglyphs website/assets/img/glyphs)."""
+    row = GLYPHS.get(s)
+    if not row or not (OUT / "assets/img/glyphs" / (row + ".png")).exists():
+        return ""
+    return '<img class="tg" src="/assets/img/glyphs/%s.png" alt="" width="24" height="24">' % row
+
+
 def wiki_pages():
     index = json.loads((SRC / "wiki/index.json").read_text(encoding="utf-8"))
     pages = {}
@@ -421,6 +433,8 @@ def wiki_pages():
         for s in g["pages"] + g.get("hidden", []):
             meta, body = front(SRC / "wiki" / (s + ".md"))
             pages[s] = {"slug": s, "meta": meta, "body": body, "prose": markdown(body)}
+            if meta.get("glyph"):  # round 190zp-a (K-icons 987a9c): the Tools guide row whose glyph heads the page
+                GLYPHS[s] = meta["glyph"]
             T["wk.%s.t" % s] = meta["title"]
             T["wk.%s.s" % s] = meta["summary"]
         T[g["key"]] = g["title"]
@@ -489,7 +503,7 @@ def wiki_shell(index, cat, order, url, head, prose, toc):
 def render_wiki_page(index, cat, order, pages, s):
     p = pages[s]
     short = ' <span class="tag" data-i18n="wiki.short">%s</span>' % T["wiki.short"] if p["meta"].get("status") == "short" else ""
-    head = '<h1><span data-i18n="wk.%s.t">%s</span>%s</h1><p class="sub" data-i18n="wk.%s.s">%s</p>' % (s, esc(T["wk.%s.t" % s]), short, s, esc(T["wk.%s.s" % s]))
+    head = '<h1>%s<span data-i18n="wk.%s.t">%s</span>%s</h1><p class="sub" data-i18n="wk.%s.s">%s</p>' % (glyph_img(s), s, esc(T["wk.%s.t" % s]), short, s, esc(T["wk.%s.s" % s]))
     prose = p["prose"]
     toc = [(i, "", t) for i, t in re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', prose)]
     p["heads"] = [re.sub(r"<[^>]+>", "", t) for _, _, t in toc]

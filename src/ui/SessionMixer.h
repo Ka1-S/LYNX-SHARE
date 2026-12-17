@@ -19,6 +19,10 @@
 
 namespace lynx
 {
+namespace sessionmixer
+{
+juce::String splitPanText (float value); // round 190zp-B (287434): Live's split pan text, -1..1 as 50L..50R, "C"
+}
 class AudioEngine;
 
 class SessionMixerComponent final : public juce::Component, public juce::TooltipClient, public mapmode::SpotSource, public slotdrag::Target
@@ -37,8 +41,9 @@ public:
     // Round qafix190kq (QA-2): `tracks` = the Playlist track of each column (the grid skips take lanes); empty: column c
     // is track c.
     // Round 190yv (5701b1): `returnsDivider` px (Live's 3 px #242424 divider) between the tracks and the first return strip.
+    // Round 190zp-B (b98e4f, Live's track width drag): `widths` = each track column's own width (empty: all `columnWidth`).
     void setColumns (int count, int columnWidth, int scrollX, int tracksWidth, int mainWidth, int returns = 0,
-                     const std::vector<int>& tracks = {}, int returnsDivider = 0);
+                     const std::vector<int>& tracks = {}, int returnsDivider = 0, const std::vector<int>& widths = {});
     // Round 190kc: the return strips the grid shows for this song (Live's View › Mixer Controls › Return Tracks).
     static int returnColumnsFor (const Song& song);
     // the grid column code of return strip k (Hit::column, partBounds)
@@ -130,7 +135,15 @@ private:
     juce::PopupMenu emptyStripMenu (int track); // (round 190zc, bb677d: Track mode › Audio track's list)
     bool emptyStrip (int column) const; // (round 190ye: a track column with no mixer track and no channel; a click gives it one)
     int stripX (int column) const noexcept;
-    int stripWidth (int column) const noexcept { return column == mainColumn ? mainWidth : columnWidth; }
+    int stripWidth (int column) const noexcept
+    {
+        return column == mainColumn ? mainWidth
+             : column >= 0 && column < (int) columnWidths.size() ? columnWidths[(std::size_t) column] : columnWidth;
+    }
+    // round 190zp-B (b98e4f): a track column's left edge in the content, and the column at a content x
+    int columnLeft (int column) const noexcept;
+    int columnAtContentX (int x) const noexcept;
+    int firstShownColumn() const noexcept { return std::max (0, columnAtContentX (scroll)); }
     void layoutSections();
     ui::ValueSpec specFor (const Hit& hit) const;
     double valueFor (const Hit& hit) const;
@@ -145,6 +158,13 @@ private:
     void showInputMenu (int insert, bool channels);
     void showSendMenu (const Hit& hit);   // round 190kc: a return's send knob (Enable Send / Enable All Sends)
     void showCrossfaderMenu();            // round 190kc: the crossfader's seven curves
+    bool splitPanOf (int column) const;   // round 190zp-B (287434): the strip's track is in Live's Split Stereo Pan Mode
+    void showPanMenu (const Hit& hit);
+public:
+    juce::PopupMenu panMenu (const Hit& hit); // (tests: the pan knob's right-click menu)
+    bool splitPanForCheck (int column) const { return splitPanOf (column); }
+    juce::Rectangle<int> panBoxForCheck (int column, int row) const { return partBounds (column, Part::pan, row); }
+private:
     bool isReturn (int column) const noexcept { return column >= returnBase && column < returnBase + returnColumns; }
     void paintCrossfadeSection (juce::Graphics& g, int column, bool live);
     void showOutputMenu (int insert);
@@ -162,6 +182,7 @@ private:
     int dropTrack = -1;                               // round 190zc: the track a dragged device is over
     int returnsDivider = 0;                           // round 190yv (5701b1): px between the tracks and the returns
     std::vector<int> columnTracks;                    // round qafix190kq: each column's Playlist track (empty: the same)
+    std::vector<int> columnWidths, columnLefts;       // round 190zp-B (b98e4f): per-column widths (empty: uniform) and their sums
     mutable std::vector<int> returnInserts;           // round 190kc: the returns' inserts (refreshCache)
     sessionmixer::Sections sections;
     std::vector<int> rows;                            // the Sends rows shown: their target inserts

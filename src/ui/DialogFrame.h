@@ -761,6 +761,9 @@ public:
             rowWidth += helpLink->getWidth() + buttonGap;
         }
         width = juce::jmax (width, rowWidth + 2 * padding);
+        // round 190zp-a (190zg's note, ru "Не удалось экспортировать: причина указана ниже..."): the title row's text whole,
+        // the window up to 720 px wide for it (paintTitle keeps 48 px clear on each side)
+        width = juce::jmax (width, juce::jmin (720, (int) std::ceil (juce::GlyphArrangement::getStringWidth (titleFont(), getName())) + 2 * 48 + 4));
         for (auto* c : parts)
             if (! isField (c))
                 width = juce::jmax (width, c->getWidth() + 2 * padding);

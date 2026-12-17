@@ -5,6 +5,7 @@
 #include "core/CrossPaste.h"
 #include "core/Effects.h" // round 190zh (makeEffectSlot)
 #include "core/Groove.h"
+#include "core/LinkTracks.h" // round 190zp-B
 #include "ui/ProjectViewState.h" // round 190zc (juce_core only)
 #include <cstdio>
 #include <stdexcept>
@@ -470,6 +471,69 @@ void flTargets190zh()
             EXPECT (back->automations[back->automations.size() - 4 + k].target == targets[k]);
 }
 
+// Round 190zp-B (audit 611380, Live's Link Tracks): the one optional .lynx field "playlistTrackLinks". A project without
+// links writes no key (its bytes are what they were before the field existed: linking then unlinking gives the same
+// bytes back); a linked project reads back with its links and writes the same bytes again (write -> read -> write).
+void trackLinks190zp()
+{
+    auto song = source();
+    song.playlistTracks.resize (6);
+    song.playlistTracks[1].name = "Lead";
+    song.playlistTracks[2].name = "Vox";
+    const auto plain = ProjectFile::toJson (song, false);
+    EXPECT (! plain.contains ("playlistTrackLinks"));
+    juce::String error;
+    auto plainBack = ProjectFile::fromJson (plain, error);
+    EXPECT (plainBack.has_value() && ProjectFile::toJson (*plainBack, false) == plain);
+
+    auto linked = song;
+    linktracks::link (linked, { 1, 2 });
+    linktracks::link (linked, { 4, 5 });
+    EXPECT (linked.playlistTracks[1].linkGroup == 1 && linked.playlistTracks[2].linkGroup == 1 && linked.playlistTracks[4].linkGroup == 2);
+    const auto once = ProjectFile::toJson (linked, false);
+    EXPECT (once.contains ("\"playlistTrackLinks\""));
+    auto back = ProjectFile::fromJson (once, error);
+    EXPECT (back.has_value());
+    if (back)
+    {
+        EXPECT (back->playlistTracks.size() >= 6 && back->playlistTracks[1].linkGroup == 1 && back->playlistTracks[2].linkGroup == 1
+                && back->playlistTracks[3].linkGroup == 0 && back->playlistTracks[5].linkGroup == 2);
+        EXPECT (ProjectFile::toJson (*back, false) == once);
+    }
+    linktracks::unlink (linked, { 1, 2, 4, 5 });
+    EXPECT (ProjectFile::toJson (linked, false) == plain);
+    // a broken row is skipped, not trusted
+    auto odd = juce::JSON::parse (once);
+    if (auto* o = odd.getDynamicObject())
+        o->setProperty ("playlistTrackLinks", juce::Array<juce::var> { juce::Array<juce::var> { -3, 1 }, juce::Array<juce::var> { 2, 0 } });
+    auto oddBack = ProjectFile::fromJson (juce::JSON::toString (odd), error);
+    EXPECT (oddBack.has_value() && ! linktracks::anyLinked (*oddBack));
+}
+
+// Round 190zp-B (287434): Live's Split Stereo Pan Mode, one optional mixer-track key written only when on
+void splitPan190zp()
+{
+    auto song = source();
+    const auto plain = ProjectFile::toJson (song, false);
+    EXPECT (! plain.contains ("splitPan"));
+    song.mixer[1].splitPan = true;
+    song.mixer[1].panLeft = -0.42f;
+    song.mixer[1].panRight = 0.5f;
+    const auto once = ProjectFile::toJson (song, false);
+    juce::String error;
+    const auto back = ProjectFile::fromJson (once, error);
+    EXPECT (once.contains ("\"splitPan\"") && back.has_value());
+    if (back)
+    {
+        EXPECT (back->mixer[1].splitPan && back->mixer[1].panLeft == -0.42f && back->mixer[1].panRight == 0.5f && ! back->mixer[2].splitPan);
+        EXPECT (ProjectFile::toJson (*back, false) == once);
+    }
+    song.mixer[1].splitPan = false;
+    song.mixer[1].panLeft = -1.0f;
+    song.mixer[1].panRight = 1.0f;
+    EXPECT (ProjectFile::toJson (song, false) == plain);
+}
+
 int main()
 {
     sideFolder().deleteRecursively();
@@ -482,6 +546,8 @@ int main()
     projectViews190zc();
     mixerStereo190zc();
     flTargets190zh();
+    trackLinks190zp();
+    splitPan190zp();
     sideFolder().deleteRecursively();
     std::printf ("cross-window clipboard tests: %d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

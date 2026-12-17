@@ -91,7 +91,7 @@ struct Item
 namespace howtowin
 {
 inline constexpr int playlist = 0, channelRack = 1, pianoRoll = 2, mixer = 3, browser = 4, clipGrid = 5, deviceView = 6,
-                     simple = 7, tracker = 8, settings = 10, channelSettings = 11, audioEditor = 12;
+                     simple = 7, tracker = 8, settings = 10, channelSettings = 11, audioEditor = 12, eventEditor = 13; // (190zp-a: the last)
 }
 
 inline const std::vector<Item>& items()
@@ -150,7 +150,8 @@ inline const std::vector<Item>& items()
           TR_NOOP ("To build a song from small, reusable parts."), "", "", "tip:Pattern|panel:toolbarOverflow", pattern },
         { "win.eventEditor", G::windows, TR_NOOP ("Event editor"),
           TR_NOOP ("Draws and edits a pattern's events for one control, with Scale, Offset, Randomize and LFO tools."),
-          TR_NOOP ("When a project carries pattern events, or you want to draw a control's moves inside a pattern."), "", "panel:pianoRoll", "panel:pianoRoll", pattern },
+          TR_NOOP ("When a project carries pattern events, or you want to draw a control's moves inside a pattern."), "", "panel:pianoRoll", "panel:pianoRoll", pattern,
+          howtowin::eventEditor }, // (round 190zp-a: its How-to card)
         { "win.automation", G::windows, TR_NOOP ("Automation"),
           TR_NOOP ("Makes a control move over time: automation clips in the Playlist, with a point editor, or lanes on a track."),
           TR_NOOP ("For fades, filter sweeps and build-ups. Right-click a control and choose Create automation clip."), "", "panel:playlist", "panel:playlist",
@@ -161,7 +162,7 @@ inline const std::vector<Item>& items()
         { "win.history", G::windows, TR_NOOP ("Undo history"),
           TR_NOOP ("Lists every undo step with its name. Click a step to go back to it; steps you went past stay available to redo."),
           TR_NOOP ("To undo several edits at once and see what changed."), "edit.history", "action:edit.history", "window:history", every },
-        { "win.notes", G::windows, TR_NOOP ("Notes"),
+        { "win.notes", G::windows, TR_NOOP ("@notes window: Notes"), // (round 190zp: the memo window; "Notes" alone is musical notes)
           TR_NOOP ("Free text for the project, a track, a mixer insert, a marker or a clip. It follows the selection and is saved with the project."),
           TR_NOOP ("For mix memos, to-do lists and reminders."), "view.notes", "action:view.notes", "window:notes|id:notesDock", every },
         { "win.lyrics", G::windows, TR_NOOP ("Lyrics"),

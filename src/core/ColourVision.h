@@ -156,6 +156,22 @@ inline std::vector<StatePair> statePairs (const Palette& p)
     };
 }
 
+// Round 190zp-a (audit K-a11yVision 432f83, "colour-only information not yet counted"): the colour pairs beyond the
+// controls' states above that tell two things apart in LYNX's views, each with what else tells them apart. A pair with
+// no second cue is colour-only and must stay >= mergedBelow apart under every simulation (tests/Look190zpATests.inc).
+inline std::vector<StatePair> otherPairs (const Palette& p)
+{
+    return {
+        { "notice: done / problem stripe", fixed::ledOn, fixed::warning, "the notice's own sentence says what happened" },
+        { "notice: problem / info stripe", fixed::warning, p.accent, "the notice's own sentence says what happened" },
+        { "Playlist: automation clip / pattern clip", fixed::automation, p.accent, "an automation clip draws its curve, a pattern its notes" },
+        { "Playlist: playhead / marker", p.accent, fixed::warning, "the playhead is a full-height line with its head, a marker a flag with its name" },
+        { "value: pan or link (info) / level (accent)", fixed::info, p.accent, "the knob's caption and its arc's start (centre vs left)" },
+        { "Piano roll: loud / soft note (velocity)", p.noteHard, p.noteSoft, nullptr }, // (FL's own velocity shading; the velocity lane shows it too, but not in the note)
+        { "Piano roll: muted note / note", p.noteMuted, p.accent, nullptr },
+    };
+}
+
 // the pairs closer than mergedBelow under `v`
 inline std::vector<StatePair> mergedPairs (const Palette& p, Vision v)
 {

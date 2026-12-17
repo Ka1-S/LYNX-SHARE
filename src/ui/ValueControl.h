@@ -124,6 +124,9 @@ bool wheelGestureTakes (const juce::MouseEvent& e, const juce::MouseWheelDetails
 // Checks only: a wheel event at `position` (the component's own coordinates) at time `ms`, delivered as the Desktop does
 // (the global listeners, then the component's handler, which bubbles up the parents).
 void sendWheelForTests (juce::Component& target, juce::Point<float> position, juce::int64 ms, const juce::MouseWheelDetails& wheel);
+// Issue #519 (round 190zp-c): the same in JUCE's order — the enter when `entered` (the pointer stood still while the page
+// scrolled a control under it), the component's own handler, then the Desktop's listeners — without a mouse move first
+void sendWheelAsJuceDoes (juce::Component& target, juce::Point<float> position, juce::int64 ms, const juce::MouseWheelDetails& wheel, bool entered);
 
 // The right-click menu. `set` receives the new value (typed or reset). `engine` may be null when the
 // control cannot be automated.

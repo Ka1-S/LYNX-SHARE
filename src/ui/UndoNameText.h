@@ -19,6 +19,8 @@ inline juce::String undoStepName (const ChangeLabel& label, bool list)
     const auto app = undonames::inLayout (label.action, label.actionArg, layoutstyle::current(), list);
     if (! app.empty())
         return lynx::utf8text::toJuce (app);
-    return tr (label.text, { lynx::utf8text::toJuce (label.arg) });
+    // (round 190zp: a context key "@context: text" - the Notes window's name - is shown through trc)
+    auto text = label.text != nullptr && label.text[0] == '@' ? trc (label.text) : tr (label.text);
+    return text.replace ("{0}", lynx::utf8text::toJuce (label.arg));
 }
 } // namespace lynx::ui

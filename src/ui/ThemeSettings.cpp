@@ -993,7 +993,15 @@ private:
             auto r = row (24);
             meterZones.setBounds (r.removeFromLeft (juce::jmin (220, r.getWidth() / 3)));
             // (round 190wt: the captions take their text's width; "Yellow fr..." was cut at 100 % in English)
-            const auto label = juce::jmin (r.getWidth() / 4, theme::labelColumnWidth ({ &meterYellowLabel, &meterRedLabel }, r.getWidth() / 6, 140));
+            // (round 190zp-a, issue #519's picture: on macOS, whose font measures wider, "Yellow fr..." was cut again: when the
+            // captions and two boxes do not fit beside the switch, they take a row of their own under it)
+            const auto wanted = theme::labelColumnWidth ({ &meterYellowLabel, &meterRedLabel }, 40, 260);
+            if (2 * wanted + 2 * 60 + 8 > r.getWidth())
+            {
+                r = row (24);
+                r.removeFromLeft (24); // (under the switch's text)
+            }
+            const auto label = juce::jmin (r.getWidth() / 3, wanted);
             const auto box = juce::jlimit (60, 110, (r.getWidth() - 2 * label - 8) / 2);
             meterYellowLabel.setBounds (r.removeFromLeft (label));
             meterYellow.setBounds (r.removeFromLeft (juce::jmin (box, r.getWidth() / 2)));

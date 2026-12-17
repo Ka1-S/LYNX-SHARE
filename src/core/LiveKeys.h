@@ -33,7 +33,10 @@
 // and Live's Computer MIDI Keyboard layout (liveTypingKey below) for the typing keyboard in this layout.
 
 #include "core/KeyMap.h"
+#include "core/KeyText.h" // (round 190zp-B: captions in the platform's key names)
 #include "core/LayoutStyle.h"
+
+#include <string>
 
 namespace lynx::livekeys
 {
@@ -47,7 +50,8 @@ enum class Command
     duplicate,    // round 190vm (issue #412): Ctrl+D duplicates the Playlist's selected clips
     // round 190yl: Live's focus keys and its Create menu's track keys
     focusControlBar, focusSession, focusArrangement, focusClipView, focusDeviceView, focusBrowser, focusGroovePool, focusHelp,
-    insertAudioTrack, insertMidiTrack
+    insertAudioTrack, insertMidiTrack,
+    overview // round 190zp-B (audit be0689; capture 190zg lv02): Live's View › Overview, Ctrl+Alt+O (the Session's strip)
 };
 
 constexpr Command commandFor (keys::Chord chord, layoutstyle::Style style) noexcept
@@ -73,7 +77,7 @@ constexpr Command commandFor (keys::Chord chord, layoutstyle::Style style) noexc
             if (key == 'T') return Command::insertMidiTrack; // (round 190yl)
             return Command::none;
         case ctrl | alt:
-            return key == 'B' ? Command::browser : Command::none;
+            return key == 'B' ? Command::browser : key == 'O' ? Command::overview : Command::none;
         case shift:
             if (key == space) return Command::continuePlay;
             // round 190yl: Live 12's Shift + a single-letter key while the Computer MIDI Keyboard takes the plain letter
@@ -103,39 +107,61 @@ constexpr Command commandFor (keys::Chord chord, layoutstyle::Style style) noexc
     }
 }
 
-// the key's text for a menu row ("\tO"), empty where the key does not act
-constexpr const char* menuKey (Command c, layoutstyle::Style style) noexcept
+// Round 190zp-B (audit K-consistency ea7f32 / K-platformConventions b715f1: inline "\t<key>" captions): each command's key
+// as a chord, the one commandFor answers to (tests/Keys190zpbTests: every chord maps back to its command), and the caption
+// a menu row shows made from it, in the platform's key names (core/KeyText.h: "Ctrl+Alt+O" on Windows / Linux, "⌥⌘O" on
+// macOS). Live's menus write Delete as "Del".
+constexpr keys::Chord chordOf (Command c) noexcept
 {
-    if (style != layoutstyle::Style::clipLaunch)
-        return "";
+    using namespace keys;
     switch (c)
     {
-        case Command::toggleView: return "\tTab";
-        case Command::metronome: return "\tO";
-        case Command::arrangementRecord: return "\tF9";
-        case Command::sessionRecord: return "\tCtrl+Shift+F9";
-        case Command::backToArrangement: return "\tF10";
-        case Command::computerKeyboard: return "\tM";
-        case Command::browser: return "\tCtrl+Alt+B";
-        case Command::follow: return "\tCtrl+Shift+F";
-        case Command::consolidate: return "\tCtrl+J";
-        case Command::continuePlay: return "\tShift+Space";
-        case Command::optimizeHeight: return "\tH";
-        case Command::optimizeWidth: return "\tW"; // (round 190yv)
-        case Command::duplicate: return "\tCtrl+D";
-        case Command::focusControlBar: return "\tAlt+0";
-        case Command::focusSession: return "\tAlt+1";
-        case Command::focusArrangement: return "\tAlt+2";
-        case Command::focusClipView: return "\tAlt+3";
-        case Command::focusDeviceView: return "\tAlt+4";
-        case Command::focusBrowser: return "\tAlt+5";
-        case Command::focusGroovePool: return "\tAlt+6";
-        case Command::focusHelp: return "\tAlt+7";
-        case Command::insertAudioTrack: return "\tCtrl+T";
-        case Command::insertMidiTrack: return "\tCtrl+Shift+T";
+        case Command::toggleView: return { tab, none };
+        case Command::metronome: return { 'O', none };
+        case Command::arrangementRecord: return { f9, none };
+        case Command::sessionRecord: return { f9, (std::uint8_t) (ctrl | shift) };
+        case Command::backToArrangement: return { f10, none };
+        case Command::computerKeyboard: return { 'M', none };
+        case Command::browser: return { 'B', (std::uint8_t) (ctrl | alt) };
+        case Command::follow: return { 'F', (std::uint8_t) (ctrl | shift) };
+        case Command::consolidate: return { 'J', ctrl };
+        case Command::continuePlay: return { space, shift };
+        case Command::optimizeHeight: return { 'H', none };
+        case Command::optimizeWidth: return { 'W', none };
+        case Command::duplicate: return { 'D', ctrl };
+        case Command::focusControlBar: return { '0', alt };
+        case Command::focusSession: return { '1', alt };
+        case Command::focusArrangement: return { '2', alt };
+        case Command::focusClipView: return { '3', alt };
+        case Command::focusDeviceView: return { '4', alt };
+        case Command::focusBrowser: return { '5', alt };
+        case Command::focusGroovePool: return { '6', alt };
+        case Command::focusHelp: return { '7', alt };
+        case Command::insertAudioTrack: return { 'T', ctrl };
+        case Command::insertMidiTrack: return { 'T', (std::uint8_t) (ctrl | shift) };
+        case Command::overview: return { 'O', (std::uint8_t) (ctrl | alt) };
         case Command::none: break;
     }
-    return "";
+    return {};
+}
+
+// A key's caption in a menu row: "\t" and the chord in the platform's names; FL's and Live's "Del" for Delete.
+inline std::string captionOf (keys::Chord chord)
+{
+    if (chord.key == 0)
+        return {};
+    auto text = keytext::chordLabel (chord, keytext::displayOs());
+    if (keytext::displayOs() != modmap::Os::mac && chord.key == keys::del)
+        text = text.substr (0, text.size() - std::string ("Delete").size()) + "Del";
+    return text.empty() ? std::string() : "\t" + text;
+}
+
+// the key's text for a menu row ("\tO"), empty where the key does not act
+inline std::string menuKey (Command c, layoutstyle::Style style)
+{
+    if (style != layoutstyle::Style::clipLaunch)
+        return {};
+    return captionOf (chordOf (c));
 }
 // Round 190yl (K-a11yKeyboard db39cb / K-layoutClipLaunch 424aad: FL's typing keyboard took Live's B and M): Live's
 // Computer MIDI Keyboard [Live 12 manual, "Using the Computer Keyboard to Play MIDI": the middle row A … ; plays white

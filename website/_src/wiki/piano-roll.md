@@ -2,6 +2,7 @@
 title: Piano roll
 summary: Edit the notes of one channel in the current pattern.
 status: full
+glyph: win.pianoRoll
 ---
 ![The Piano roll](/assets/img/pianoroll.webp)
 

@@ -420,7 +420,7 @@ struct HintBar::LaidOut
 {
     juce::String text;
     float width = -1.0f;
-    juce::Font big { juce::FontOptions() }, bigKey { juce::FontOptions() }, small { juce::FontOptions() }, smallKey { juce::FontOptions() };
+    juce::Font big { theme::font (theme::type::body) }, bigKey { theme::font (theme::type::body) }, small { theme::font (theme::type::body) }, smallKey { theme::font (theme::type::body) }; // (placeholders, laid out before use)
     bool larger = false;
     bool oneLine = false, fits = false;
     bool tiny = false; // round 190nr: the two lines in the next smaller font (a long hint that the small font cut)

@@ -2,6 +2,7 @@
 title: Exporting
 summary: Render the song to audio, stems or MIDI, or save it for another DAW.
 status: full
+glyph: tb.export
 ---
 ![The export window with WAV selected: range, tail and files on the left, format on the right, mix options below](/assets/img/wiki/export.webp)
 

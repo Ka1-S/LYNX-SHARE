@@ -174,6 +174,8 @@ public:
     int starterKitCountForCheck() const;
     juce::String firstStarterKitForCheck() const;
     int fillStarterKitForCheck (const juce::String& genreId);
+    // round 190zp-B (20e675): the starter kits (genre id, label) the Kit menu offers; empty without FL's packs
+    static std::vector<std::pair<std::string, juce::String>> starterKitList();
     bool saveKitForCheck (const juce::String& name);
     bool openKitForCheck (const juce::File& file);
     static bool renameKitForCheck (const juce::File& file, const juce::String& name);

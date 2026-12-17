@@ -414,7 +414,7 @@ void MenuEditorPage::paintListBoxItem (int i, juce::Graphics& g, int width, int 
     const auto& r = rows[(std::size_t) i];
     if (isSelected)
     {
-        g.setColour (theme::colour::accent.withAlpha (0.18f));
+        g.setColour (theme::colour::accent.withAlpha (theme::alpha::wash));
         g.fillRect (0, 0, width, height);
     }
     // the check box: shown (a user separator has none: it is removed, not hidden)

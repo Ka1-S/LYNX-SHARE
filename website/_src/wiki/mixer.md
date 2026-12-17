@@ -2,6 +2,7 @@
 title: Mixer
 summary: Inserts with faders, effect slots, sends and sidechain routing.
 status: full
+glyph: win.mixer
 ---
 ![The Mixer](/assets/img/mixer.webp)
 

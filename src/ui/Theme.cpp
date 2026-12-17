@@ -17,6 +17,7 @@ namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58
 
 #include "core/MenuMnemonic.h"
 
+#include "ui/CjkFace.h" // round 190zp-a
 #if LYNX_BUNDLED_FONT
  #include <LynxFontData.h>
 #endif
@@ -1686,9 +1687,34 @@ bool needsOwnFont (const juce::String& languageId)
     return languageId == "ja" || languageId == "ko" || languageId == "zh-Hans" || languageId == "zh-Hant";
 }
 
+// Round 190zp-a (audit K-typography e4efdd: "CJK on Linux needs a system font"): the CJK face LYNX brings on Linux
+// (resources/fonts/LynxCJK-*.otf, Noto Sans CJK SC cut to the CJK tables' characters by tools/make_cjk_subset.py), regular
+// and bold, made once and kept alive (a memory face is found by its family name only while it lives). Empty elsewhere.
+juce::Typeface::Ptr bundledCjkFace (bool bold)
+{
+   #if LYNX_BUNDLED_FONT
+    static const std::array<juce::Typeface::Ptr, 2> faces {
+        juce::Typeface::createSystemTypefaceFor (lynxfontdata::LynxCJKRegular_otf, (size_t) lynxfontdata::LynxCJKRegular_otfSize),
+        juce::Typeface::createSystemTypefaceFor (lynxfontdata::LynxCJKBold_otf, (size_t) lynxfontdata::LynxCJKBold_otfSize)
+    };
+    return faces[bold ? 1 : 0] != nullptr ? faces[bold ? 1 : 0] : faces[0];
+   #else
+    juce::ignoreUnused (bold);
+    return {};
+   #endif
+}
+
 juce::String LookAndFeel::applyLanguageFont (const juce::String& languageId)
 {
-    const auto family = uiFontForLanguage (languageId);
+    auto family = uiFontForLanguage (languageId);
+    // (round 190zp-a: a Linux without any CJK font draws Japanese, Korean and Chinese with LYNX's own face, not boxes;
+    // LYNX_NO_BUNDLED_CJK=1 keeps the old behaviour, for comparisons)
+    if (family.isEmpty() && needsOwnFont (languageId) && juce::SystemStats::getEnvironmentVariable ("LYNX_NO_BUNDLED_CJK", {}) != "1")
+        if (auto face = bundledCjkFace (false); face != nullptr)
+        {
+            bundledCjkFace (true);
+            family = face->getName();
+        }
     if (family.isNotEmpty())
         setDefaultSansSerifTypefaceName (family);
     clearFontCache(); // (the cached fonts hold the typeface of the family before)
@@ -2732,8 +2758,11 @@ void LookAndFeel::drawMenuBarItem (juce::Graphics& g, int width, int height, int
 // --- sliders ---------------------------------------------------------------------------------------
 
 // A range symmetric round 0 (pan, pitch): the knobs draw their arc and (round 190qw) the linear sliders their fill from the centre
+// (round 190zp-a: or a slider that asks for it with the property "lynxBipolar", the script form's controls from below to above 0)
 static bool bipolarRange (const juce::Slider& slider)
 {
+    if ((bool) slider.getProperties().getWithDefault ("lynxBipolar", false))
+        return true;
     return slider.getMinimum() < 0.0 && slider.getMaximum() > 0.0
            && std::abs (slider.getMinimum() + slider.getMaximum()) < 1e-6 * (slider.getMaximum() - slider.getMinimum());
 }

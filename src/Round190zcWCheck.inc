@@ -262,7 +262,7 @@
                    host.pinPlace != nullptr ? host.pinPlace ("view.notes") : juce::String());
             check ("e8394c a pin whose action is gone has no place (shown greyed: not available now)",
                    host.pinPlace != nullptr && host.pinPlace ("menu:No such menu > Gone").isEmpty());
-            main->pinActionForSnapshot ("view.notes", tr ("Notes"));
+            main->pinActionForSnapshot ("view.notes", trc ("@notes window: Notes"));
             main->pinActionForSnapshot ("menu:No such menu > Gone", "Gone");
             main->showCustomizeForSnapshot (0);
             settle (80);
@@ -276,7 +276,7 @@
             }
             else
                 check ("37bc6f Customize opens", false);
-            main->pinActionForSnapshot ("view.notes", tr ("Notes")); // (unpinned again)
+            main->pinActionForSnapshot ("view.notes", trc ("@notes window: Notes")); // (unpinned again)
             main->pinActionForSnapshot ("menu:No such menu > Gone", "Gone");
 
             // the Plugin performance monitor's rows act on their plugin (hooks the main window set)

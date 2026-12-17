@@ -31,7 +31,11 @@
 // chord is not taken and falls through to the key map — "Recording waits for input" keeps Ctrl+I and "Export a MIDI
 // file" keeps Ctrl+Shift+M. The same rule as the hot-swap key Q (core/HotSwap.h keyActsInLayout). No JUCE here.
 
+#include "core/KeyMap.h"
+#include "core/KeyText.h" // (round 190zp-B: captions in the platform's key names)
 #include "core/LayoutStyle.h"
+
+#include <string>
 
 namespace lynx::sessionkeys
 {
@@ -55,34 +59,54 @@ constexpr bool defaultKeyActs (Command, layoutstyle::Style style) noexcept { ret
 // … in the layout the main window shows now
 inline bool defaultKeyActs (Command c) noexcept { return defaultKeyActs (c, layoutstyle::current()); }
 
-// the key's text for a menu row ("\tCtrl+I"), empty where the key does not act
-inline const char* menuKey (Command c, layoutstyle::Style style) noexcept
+// Round 190zp-B (audit K-consistency ea7f32 / K-platformConventions b715f1: inline "\t<key>" captions): each command's key
+// as a chord, and the caption a menu row shows made from it in the platform's key names (core/KeyText.h; Live's "Del").
+constexpr keys::Chord chordOf (Command c) noexcept
 {
-    if (! defaultKeyActs (c, style))
-        return "";
+    using namespace keys;
     switch (c)
     {
-        case Command::gridNewMidiClip: return "\tCtrl+Shift+M";
-        case Command::audioInsertWarpMarkers: return "\tCtrl+I";
-        case Command::audioQuantize: return "\tCtrl+U";
-        case Command::gridInsertScene: return "\tCtrl+I";
-        case Command::gridCaptureInsertScene: return "\tCtrl+Shift+I";
-        case Command::gridRename: return "\tCtrl+R";
-        case Command::drawMode: return "\tB";
-        // (round 190uk, issue #378: on a Mac ⌘M is macOS's Minimize; the toolbar's MIDI button switches the mode there)
-        case Command::midiMapMode: return modmap::hostOs() == modmap::Os::mac ? "" : "\tCtrl+M";
-        case Command::keyMapMode: return "\tCtrl+K";
-        case Command::freezeTrack: return "\tCtrl+Shift+Alt+F";
-        case Command::gridDeactivateClip: return "\t0";
-        case Command::splitClips: return "\tCtrl+E";
-        case Command::gridCropClip: return "\tCtrl+Shift+J";
-        case Command::gridDuplicateTrack: return "\tCtrl+D";
-        case Command::gridDeleteTrack: return "\tDel";
-        case Command::gridInsertMidiTrack: return "\tCtrl+Shift+T";
-        case Command::gridInsertReturnTrack: return "\tCtrl+Alt+T";
-        case Command::gridFollowChain: return "\tCtrl+Shift+Enter";
+        case Command::gridNewMidiClip: return { 'M', (std::uint8_t) (ctrl | shift) };
+        case Command::audioInsertWarpMarkers: return { 'I', ctrl };
+        case Command::audioQuantize: return { 'U', ctrl };
+        case Command::gridInsertScene: return { 'I', ctrl };
+        case Command::gridCaptureInsertScene: return { 'I', (std::uint8_t) (ctrl | shift) };
+        case Command::gridRename: return { 'R', ctrl };
+        case Command::drawMode: return { 'B', none };
+        case Command::midiMapMode: return { 'M', ctrl };
+        case Command::keyMapMode: return { 'K', ctrl };
+        case Command::freezeTrack: return { 'F', (std::uint8_t) (ctrl | shift | alt) };
+        case Command::gridDeactivateClip: return { '0', none };
+        case Command::splitClips: return { 'E', ctrl };
+        case Command::gridCropClip: return { 'J', (std::uint8_t) (ctrl | shift) };
+        case Command::gridDuplicateTrack: return { 'D', ctrl };
+        case Command::gridDeleteTrack: return { del, none };
+        case Command::gridInsertMidiTrack: return { 'T', (std::uint8_t) (ctrl | shift) };
+        case Command::gridInsertReturnTrack: return { 'T', (std::uint8_t) (ctrl | alt) };
+        case Command::gridFollowChain: return { enter, (std::uint8_t) (ctrl | shift) };
     }
-    return "";
+    return {};
 }
-inline const char* menuKey (Command c) noexcept { return menuKey (c, layoutstyle::current()); }
+
+// A key's caption in a menu row: "\t" and the chord in the platform's key names (core/KeyText.h: "Ctrl+X" on Windows /
+// Linux, "⌘X" on macOS); FL's and Live's menus write Delete as "Del". The clip grid's and the Device View's own keys too.
+inline std::string caption (keys::Chord chord)
+{
+    auto text = keytext::chordLabel (chord, keytext::displayOs());
+    if (keytext::displayOs() != modmap::Os::mac && chord.key == keys::del)
+        text = text.substr (0, text.size() - std::string ("Delete").size()) + "Del";
+    return text.empty() ? std::string() : "\t" + text;
+}
+
+// the key's text for a menu row ("\tCtrl+I"), empty where the key does not act
+inline std::string menuKey (Command c, layoutstyle::Style style)
+{
+    if (! defaultKeyActs (c, style))
+        return {};
+    // (round 190uk, issue #378: on a Mac ⌘M is macOS's Minimize; the toolbar's MIDI button switches the mode there)
+    if (c == Command::midiMapMode && modmap::hostOs() == modmap::Os::mac)
+        return {};
+    return caption (chordOf (c));
+}
+inline std::string menuKey (Command c) { return menuKey (c, layoutstyle::current()); }
 } // namespace lynx::sessionkeys

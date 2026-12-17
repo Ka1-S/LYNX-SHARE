@@ -411,6 +411,22 @@ public:
                 places.push_back ({ browser.allRootNames[i].toStdString(), browser.allRoots[i].getFullPathName().toStdString(),
                                     browser.allRootKinds[(std::size_t) i] });
         entries = browserplaces::sidebar (collections, places);
+        // round 190zp-B (1ef910): the user labels (saved searches) after the Library entries, as Live adds them (lb03-c.png)
+        {
+            auto at = std::find_if (entries.begin(), entries.end(), [] (const browserplaces::Entry& e) { return e.group == browserplaces::Group::places; });
+            const auto& labels = BrowserComponent::liveState().labels;
+            std::vector<browserplaces::Entry> rows;
+            for (int i = 0; i < (int) labels.size(); ++i)
+            {
+                browserplaces::Entry e;
+                e.group = browserplaces::Group::library;
+                e.category = browserplaces::Category::label;
+                e.collection = i;
+                e.label = labels[(std::size_t) i].name;
+                rows.push_back (e);
+            }
+            entries.insert (at, rows.begin(), rows.end());
+        }
         // the rows' places: a group's title before its first row
         tops.clear();
         int y = 0;
@@ -475,6 +491,10 @@ public:
                 g.setColour (collectionColour (e.collection));
                 g.fillRect (iconBox.withSizeKeepingCentre (8.0f, 8.0f));
             }
+            else if (e.category == browserplaces::Category::label) // (round 190zp-B: a user label's icon)
+                icons::draw (g, BrowserComponent::liveLabelIcon (juce::isPositiveAndBelow (e.collection, (int) BrowserComponent::liveState().labels.size())
+                                                                     ? BrowserComponent::liveState().labels[(std::size_t) e.collection].icon : 0),
+                             iconBox, ink);
             else
                 icons::draw (g, iconOf (e.category), iconBox, ink);
             row.removeFromLeft (5);
@@ -490,6 +510,14 @@ public:
         if (i < 0 || ! entries[(std::size_t) i].available)
             return;
         const auto entry = entries[(std::size_t) i];
+        if (entry.category == browserplaces::Category::label) // round 190zp-B (1ef910): a saved search
+        {
+            if (e.mods.isPopupMenu())
+                browser.liveLabelMenu (entry.collection).showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+            else
+                browser.showLiveLabel (entry.collection);
+            return;
+        }
         if (e.mods.isPopupMenu() && entry.category == browserplaces::Category::collection)
         {
             juce::PopupMenu menu;
@@ -519,7 +547,9 @@ public:
             return h;
         }
         const auto& e = entries[(std::size_t) i];
-        if (! e.available)
+        if (e.category == browserplaces::Category::label) // (round 190zp-B)
+            h.text = labelOf (e) + "  " + tr ("[LMB] show the saved search  [RMB] rename, remove, icon");
+        else if (! e.available)
             h.text = e.category == browserplaces::Category::grooves ? tr ("Grooves: the Groove Pool under the clip grid holds them")
                                                                     : tr ("{0}: LYNX SHARE has none", { labelOf (e) });
         else if (e.category == browserplaces::Category::addFolder)
@@ -534,6 +564,8 @@ public:
 private:
     bool isSelected (const browserplaces::Entry& e) const
     {
+        if (e.category == browserplaces::Category::label || browser.activeLiveLabel() >= 0) // (round 190zp-B: a saved search shown)
+            return e.category == browserplaces::Category::label && e.collection == browser.activeLiveLabel();
         const auto& s = browser.liveEntry();
         return e.category == s.category && e.collection == s.collection && e.path == s.path;
     }
@@ -548,7 +580,8 @@ private:
 
     static juce::String labelOf (const browserplaces::Entry& e)
     {
-        if (e.category == browserplaces::Category::folder || e.category == browserplaces::Category::collection)
+        if (e.category == browserplaces::Category::folder || e.category == browserplaces::Category::collection
+            || e.category == browserplaces::Category::label)
             return lynx::utf8text::toJuce (e.label);
         using browserplaces::Category;
         switch (e.category)
@@ -601,6 +634,7 @@ private:
             case Category::folder: return Icon::folder;
             case Category::addFolder: return Icon::plus;
             case Category::collection: return Icon::none;
+            case Category::label: return Icon::filter;
         }
         return Icon::none;
     }

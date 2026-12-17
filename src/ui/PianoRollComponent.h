@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ui/AccessibilityLynx.h" // (round 190zp-c, K-a11yScreenReader d5a8e4)
+
 #include "core/NoLength.h"
 #include "core/ChordLane.h"
 #include "core/EditorFeel.h" // round 190qe (R1)
@@ -83,6 +85,13 @@ public:
     bool openContextMenuFromKeyboard() override;
     // round 190zg-b (K-a11yKeyboard 8571de): the More menu the keys open (at the selected notes), for the command palette
     juce::PopupMenu contextMenuForPalette (juce::String& title) override { title = juce::String(); return customisedMoreMenu(); }
+    // round 190zp-c (K-a11yScreenReader d5a8e4; ui/PianoRollAccessibility190zp.inc): the notes' stand-ins for a screen reader,
+    // made only once one asks for the Piano roll
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
+    bool a11yOn = false;
+    std::vector<std::unique_ptr<a11y::Proxy>> a11yNotes;
+    void syncA11yNotes();
+    int a11yNoteCountForCheck() const noexcept { return (int) a11yNotes.size(); }
 
     void paint (juce::Graphics& g) override;
     void paintOverChildren (juce::Graphics& g) override; // (round 190oq, issue #250: deleted notes fading)
@@ -119,6 +128,8 @@ public:
     bool editKeyAction (const std::string& id); // issue #327: the F1 sheet's editing keys (key-map actions)
     // The tool buttons' tooltips show the keys the key map gives them (`keyOf`: action id -> key text, "" = none).
     void refreshToolKeys (const std::function<juce::String (const std::string&)>& keyOf);
+    void refreshGhostKeys (const std::function<juce::String (const std::string&)>& keyOf); // (round 190zp-c)
+    juce::String ghostTipForCheck() { return ghostButton.getTooltip(); }
 
     // The key map's pianoRoll.* actions (tool dialogs, zoom presets). Returns false for unknown ids.
     bool runAction (const std::string& id);
@@ -756,6 +767,16 @@ private:
     void showKeyMenu (int key); // right-click on the keyboard: key labels of the channel
     std::vector<int> chordIntervals() const;
     bool chordTopDown = false; // the chord stamp puts the clicked key on top (FL 2026's top-down mode)
+    // FL's Stamp › "Only one" (EEChordTempMenu, AutoCheck, off in FL's DFM; round 190zp-c): the chosen stamp is used for one
+    // click, then the stamp goes back to (none)
+    bool stampOnlyOne = false;
+    void stampUsed();
+public:
+    juce::PopupMenu stampMenuForCheck() { return stampMenu(); }
+    void stampUsedForCheck() { stampUsed(); }
+    int stampIdForCheck() const { return chordBox.getSelectedId(); }
+    void setStampIdForCheck (int id) { chordBox.setSelectedId (id, juce::sendNotificationSync); }
+private:
     // --- round 190nu (discussion #105; core/KeyRegions.h): key regions and the Scale degree chord ----------------------
     static constexpr int degreeStampId = 1000; // the chord box's "Scale degree chord" item
 public:

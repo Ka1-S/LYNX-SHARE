@@ -1,5 +1,6 @@
 #include "core/SafeLimits.h"
 #include "core/AlsImport.h"
+#include "core/LinkTracks.h" // round 190zp-B (611380)
 #include "core/AlsExport.h" // (round 190xe: alsElementXml, liveOriginFingerprint)
 #include "core/TrackClips.h"
 #include "core/ClipEnvelope.h"
@@ -3777,6 +3778,18 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
             }
         }
     }
+    // round 190zp-B (audit 611380): Live 12's Link Tracks. Every track of a Live 12 set carries LinkedTrackGroupId (-1 = not
+    // linked [DATA: patience.als, 190ug's s2-arrangement.als, Live 12.0]); tracks with the same id >= 0 are one link (a
+    // linked set was not available: Live's trial cannot save), so LYNX links their rows (core/LinkTracks.h). The export
+    // keeps writing -1 (the set's LinkedTrackGroups list format is not known).
+    {
+        std::map<int, std::vector<int>> linked;
+        for (std::size_t i = 0; i < tracks.size(); ++i)
+            if (const auto id = (int) tracks[i].number ("LinkedTrackGroupId", -1); id >= 0 && rowOf[i] >= 0)
+                linked[id].push_back (rowOf[i]);
+        for (const auto& [id, rows] : linked)
+            linktracks::link (song, rows);
+    }
 
     // mixer settings and routing
     for (std::size_t i = 0; i < tracks.size(); ++i)
@@ -3788,6 +3801,14 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
         const auto mixer = t.path ("DeviceChain/Mixer");
         m.volume = mapValue (ValueMap::fader, mixer.number ("Volume/Manual", 1));
         m.pan = (float) std::clamp (mixer.number ("Pan/Manual", 0), -1.0, 1.0);
+        // round 190zp-B (287434): Live's Split Stereo Pan Mode [DATA: every Live 12 track's Mixer has PanMode (0 = Stereo in
+        // every set read) and SplitStereoPanL / R Manual -1 / 1]; PanMode 1 = Split, the two values as LYNX keeps them
+        if ((int) mixer.number ("PanMode", 0) == 1)
+        {
+            m.splitPan = true;
+            m.panLeft = (float) std::clamp (mixer.number ("SplitStereoPanL/Manual", -1), -1.0, 1.0);
+            m.panRight = (float) std::clamp (mixer.number ("SplitStereoPanR/Manual", 1), -1.0, 1.0);
+        }
         m.muted = ! mixer.boolean ("Speaker/Manual", true);
         m.solo = mixer.boolean ("SoloSink", false);
         // round 190kc: Live's Crossfade Assign (CrossFadeState 0 A, 1 none, 2 B)

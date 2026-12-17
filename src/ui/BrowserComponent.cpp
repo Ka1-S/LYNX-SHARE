@@ -2045,14 +2045,48 @@ public:
                     text.removeFromRight (3);
                 }
 
+            // round 190zp-B (1ef910): Live's extra columns (Date Modified, Size, Type, Place) at the row's end, for files
+            if (live)
+                if (const auto cells = BrowserComponent::liveColumnCells (getWidth() + 10); ! cells.empty())
+                {
+                    g.setFont (theme::font (theme::type::caption));
+                    g.setColour (textDisabled);
+                    const auto isFile = n.kind == Kind::file && ! n.folder;
+                    for (const auto& cell : cells) // (the header's columns: the same places, BrowserLive190zp.inc)
+                    {
+                        const auto box = juce::Rectangle<int> (cell.x, r.getY(), cell.width, r.getHeight());
+                        if (isFile && box.getWidth() > 8)
+                            g.drawText (BrowserComponent::liveColumnText (cell.id, n.file, cell.id == 3 ? baseOf (n.file) : juce::File()),
+                                        box.withTrimmedLeft (4), juce::Justification::centredLeft, true);
+                        text.setRight (juce::jmin (text.getRight(), cell.x));
+                    }
+                }
+
+            // (round 190zp-B: Live's list shows the extensions while its "Show File Extensions" is on, its default)
+            auto name = n.label.isNotEmpty() ? n.label
+                        : n.folder || ! isAudio (n.file) || (live && BrowserComponent::liveState().columns.extensions) ? n.file.getFileName()
+                                                                                                                    : n.file.getFileNameWithoutExtension();
+            const auto bold = (n.folder && n.expanded) || n.current || n.kind == Kind::project;
+
             const auto flatDetail = flat && n.kind == Kind::file && n.detail.isNotEmpty(); // "87%" of a similar sample
             if (flat && n.kind == Kind::file) // the folder it lives in, on the right (similar samples: how similar)
             {
                 const auto where = flatDetail ? n.detail : n.file.getParentDirectory().getRelativePathFrom (baseOf (n.file));
                 g.setFont (theme::font (theme::type::caption));
                 g.setColour (textDisabled);
-                const auto w = juce::jmin (text.getWidth() / 2, juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), where) + 4);
-                g.drawText (where, text.removeFromRight (w), juce::Justification::centredRight, true);
+                auto w = juce::jmin (text.getWidth() / 2, juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), where) + 4);
+                // round 190zp-B (lead's review): in Live's list the folder takes only what the name leaves (at least
+                // liveNameMinimum for the name), and none below 40 px; a similar sample's short "87%" always shows
+                if (live && ! flatDetail)
+                {
+                    const auto nameNeeds = juce::jmin (juce::GlyphArrangement::getStringWidthInt (theme::font (theme::type::small, bold), name) + 8,
+                                                       juce::jmax (BrowserComponent::liveNameMinimum (getWidth()), text.getWidth() / 2));
+                    w = juce::jmin (juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), where) + 4, text.getWidth() - nameNeeds);
+                    if (w < 40)
+                        w = 0;
+                }
+                if (w > 0)
+                    g.drawText (where, text.removeFromRight (w), juce::Justification::centredRight, true);
             }
 
             // round 190kx: a loop's bars, tempo and key on the right (the Simple layout, BandLab's loop rows)
@@ -2064,10 +2098,6 @@ public:
                 g.drawText (n.loopText, text.removeFromRight (w), juce::Justification::centredRight, true);
             }
 
-            const auto name = n.label.isNotEmpty() ? n.label
-                              : n.folder || ! isAudio (n.file) ? n.file.getFileName()
-                                                               : n.file.getFileNameWithoutExtension();
-            const auto bold = (n.folder && n.expanded) || n.current || n.kind == Kind::project;
             // round 190iz: FL's tree face one step larger (FM-9); Live's list a step smaller. Round 190je: the FL tree is
             // condensed with FL-style labels on (theme::labelFont = theme::font while the option is off). Round 190yn: a name
             // wider than its row takes the condensed face at the same size first (theme::labelFontToFit, as the Mixer strip
@@ -2085,7 +2115,14 @@ public:
                 nameColour = textDisabled; // undone steps (redo)
             g.setColour (nameColour);
 
-            const auto nameWidth = juce::GlyphArrangement::getStringWidthInt (font, name);
+            auto nameWidth = juce::GlyphArrangement::getStringWidthInt (font, name);
+            // round 190zp-B (lead's review): a Live-look name still too long keeps its start and its end ("Attack Ki..01.wav"),
+            // so "Kick Hard" and "Kick Soft" never read the same (theme::fitMiddle, cached, as the Mixer's and rack's names)
+            if (live && nameWidth > text.getWidth() && text.getWidth() > 0)
+            {
+                name = theme::fitMiddle (name, font, (float) text.getWidth());
+                nameWidth = juce::GlyphArrangement::getStringWidthInt (font, name);
+            }
             g.drawText (name, text, juce::Justification::centredLeft, true);
 
             // the detail after the name, dimmed: "(insert)", "3x", "missing", a section's count
@@ -4434,6 +4471,25 @@ BrowserComponent::BrowserComponent (AudioEngine& e, Role r)
     sidebarView->setScrollBarThickness (8);
     sidebarView->setWantsKeyboardFocus (false);
     addChildComponent (*sidebarView);
+    // round 190zp-B (1ef910): Live's Results bar buttons (Clear, Add Label)
+    liveClear.setButtonText (tr ("Clear"));
+    liveClear.setTooltip (tr ("Clear the search"));
+    liveClear.onClick = [this] {
+        searchBox.setText ({}, juce::dontSendNotification);
+        if (! picked.empty())
+            setPickedTags ({}); // (the active filters go with it, as Live's Clear)
+        runSearch();
+    };
+    liveAddLabel.setButtonText (juce::String::fromUTF8 ("\xe2\x89\xa1+"));
+    liveAddLabel.setTitle (tr ("Add Label"));
+    liveAddLabel.setTooltip (tr ("Add Label: adds the current search results and active filters into a user label in the Browser's sidebar"));
+    liveAddLabel.onClick = [this] { addLiveLabelFromSearch(); };
+    for (auto* b : { &liveClear, &liveAddLabel })
+    {
+        b->setColour (juce::TextButton::buttonColourId, theme::livelook::window);
+        b->setColour (juce::TextButton::textColourOffId, theme::livelook::text);
+        addChildComponent (*b);
+    }
     loadTags();
     loadPrefs();
     swapBar = std::make_unique<HotSwapBar> (*this);
@@ -6453,6 +6509,20 @@ void BrowserComponent::resized()
         sidebar->setSize (sideWidth - (sidebar->getHeight() > sidebarView->getHeight() ? 8 : 0), sidebar->getHeight());
         area.removeFromLeft (1);
     }
+    // round 190zp-B (1ef910): Live's Tags row under the content, its Results bar over it while a search shows
+    liveTagsRow = liveLayout && area.getHeight() > 120 ? area.removeFromBottom (20) : juce::Rectangle<int>();
+    liveResultsBar = liveSearchShown() ? area.removeFromTop (18) : juce::Rectangle<int>();
+    liveClear.setVisible (! liveResultsBar.isEmpty());
+    liveAddLabel.setVisible (! liveResultsBar.isEmpty());
+    if (! liveResultsBar.isEmpty())
+    {
+        auto bar = liveResultsBar.reduced (2, 2);
+        liveAddLabel.setBounds (bar.removeFromRight (24));
+        bar.removeFromRight (3);
+        liveClear.setBounds (bar.removeFromRight (juce::jmin (48, bar.getWidth() / 2)));
+    }
+    if (liveTagField != nullptr && liveTagsRow.isEmpty())
+        liveTagField->setVisible (false);
     tagsPanel->setVisible (tagsPanelShown);
     if (tagsPanelShown)
         tagsPanel->setBounds (area.removeFromTop (tagsPanel->heightFor (area.getWidth())));
@@ -6460,6 +6530,7 @@ void BrowserComponent::resized()
     if (loopsShown) // (round gaps190kf: the grid takes at most about half the height; its rows scroll past that)
         loopPanel->setBounds (area.removeFromTop (loopPanel->heightFor (area.getWidth(), juce::jmax (140, area.getHeight() / 2 + 40))));
     nameHeader = liveLayout ? area.removeFromTop (18) : juce::Rectangle<int>();
+    liveColumnsDots = nameHeader.isEmpty() ? juce::Rectangle<int>() : nameHeader.withLeft (nameHeader.getRight() - 16); // (round 190zp-B)
     treeView->setBounds (area);
     resultsView->setBounds (area);
 
@@ -6493,6 +6564,8 @@ void BrowserComponent::paint (juce::Graphics& g)
         g.setColour (theme::colour::textSecondary);
         g.drawText (tr ("Name"), header.withTrimmedLeft (8), juce::Justification::centredLeft, false);
     }
+    if (liveLayout)
+        paintLiveParts (g); // round 190zp-B (1ef910)
     if (! statusArea.isEmpty())
     {
         g.setFont (theme::font (theme::type::caption));
@@ -6512,6 +6585,8 @@ void BrowserComponent::fileSelected (const juce::File& file, bool preview)
     const auto startFraction = std::exchange (previewStartAsked, 0.0);
     const auto full = std::exchange (previewFullAsked, false);
     preview = previewWanted (preview); // (round 190ce: the automatic preview can be switched off)
+    if (! liveTagsRow.isEmpty())
+        repaint (liveTagsRow); // (round 190zp-B: the selected item's tags)
     if (details != nullptr && file != juce::File())
     {
         const auto wasVisible = details->hasFile();
@@ -6648,6 +6723,17 @@ juce::PopupMenu BrowserComponent::buildFileMenu (const juce::File& file)
             && std::find (list->marked.begin(), list->marked.end(), file.getFullPathName().toStdString()) != list->marked.end())
             marked = (int) list->marked.size();
     menu.addSectionHeader (marked > 1 ? tr ("{0} files selected", { juce::String (marked) }) : file.getFileName());
+    // round 190zp-B (1ef910; Live 12 lb-sample-rclick.png): Live's item menu starts with Show in Places, Show in Explorer and
+    // Show Similar Files; FL's items stay after them (add, never remove)
+    if (liveLayout)
+    {
+        menu.addItem (tr ("Show in Places"), [this, file] { locateFile (file); });
+        menu.addItem (tr ("Show in Explorer"), file.exists(), false, [file] { file.revealToUser(); });
+        // (Live's Ctrl+Shift+F is LYNX's Follow in this layout (core/LiveKeys.h): the item has no key here)
+        menu.addItem (tr ("Show Similar Files"),
+                      isAudio (file) && ! file.hasFileExtension ("speech"), false, [this, file] { findSimilar (file); });
+        menu.addSeparator();
+    }
 
     if (isAudio (file))
     {
@@ -7177,6 +7263,7 @@ void BrowserComponent::timerCallback()
 
 void BrowserComponent::runSearch (bool quiet)
 {
+    syncLiveResultsBar(); // (round 190zp-B: Live's Results bar comes and goes with the search)
     searcher->service->cancelSearch();
     searchId = 0;
     if (similarTo != juce::File())
@@ -8255,6 +8342,7 @@ void BrowserComponent::showLiveEntry (const browserplaces::Entry& entry)
         return;
     }
     liveSelection = entry;
+    liveLabel = -1; // (round 190zp-B: a library / place entry, not a saved search)
     sidebar->repaint();
     rebuildTree();
     if (searchBox.getText().isNotEmpty() || tagFilterActive())
@@ -8491,4 +8579,5 @@ void BrowserComponent::refreshKeyTexts()
 
 #include "ui/BrowserQol190qiParts.inc" // round 190qi: the parts that need the tree
 #include "ui/LoopBrowserParts.inc" // round gaps190kf
+#include "ui/BrowserLive190zp.inc" // round 190zp-B (1ef910): Live's Results bar, user labels, columns, Tags row
 } // namespace lynx

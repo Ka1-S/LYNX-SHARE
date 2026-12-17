@@ -3022,6 +3022,8 @@ juce::var mixerTrackToVar (const MixerTrack& t)
 
     if (! effects.isEmpty())
         o->setProperty ("effects", effects);
+    if (t.splitPan) // round 190zp-B (287434): Live's Split Stereo Pan Mode, written only when on
+        o->setProperty ("splitPan", juce::Array<juce::var> { projectNumber (t.panLeft, 10000.0f), projectNumber (t.panRight, 10000.0f) });
     if (t.slotRows > 0) // the effect slot rows shown, when not FL's 10 (PR #260, round 190qf; FL 2026.2)
         o->setProperty ("slotRows", juce::jlimit (1, maxEffectSlots, t.slotRows));
     if (t.chainBlend < 1.0f) // the Simple workflow's Blend (round 190bu)
@@ -3088,6 +3090,12 @@ MixerTrack mixerTrackFromVar (const juce::var& t)
     track.compensateMasterLatency = (bool) t.getProperty ("compensateMaster", true);
     track.icon = juce::jlimit (0, 0xFFFF, (int) t.getProperty ("icon", 0));
     track.chainBlend = juce::jlimit (0.0f, 1.0f, (float) (double) t.getProperty ("chainBlend", 1.0));
+    if (const auto* split = t["splitPan"].getArray(); split != nullptr && split->size() >= 2) // round 190zp-B (287434)
+    {
+        track.splitPan = true;
+        track.panLeft = juce::jlimit (-1.0f, 1.0f, (float) (double) (*split)[0]);
+        track.panRight = juce::jlimit (-1.0f, 1.0f, (float) (double) (*split)[1]);
+    }
     if (const auto rows = (int) t.getProperty ("slotRows", 0); rows > 0 && rows != flEffectSlots) // (PR #260, round 190qf)
         track.slotRows = juce::jmin (rows, maxEffectSlots);
     track.chainPreset = t.getProperty ("chainPreset", "").toString().toStdString();
@@ -4089,6 +4097,15 @@ juce::String toJson (const Song& song, bool stampVersion)
                 pinnedTracks.add ((int) i);
         if (! pinnedTracks.isEmpty())
             root->setProperty ("playlistTracksPinned", pinnedTracks);
+
+        // Live's linked tracks (round 190zp-B, audit 611380; core/LinkTracks.h): [[track, link group]...]; a project without
+        // any link has no such property (byte-identical to before)
+        juce::Array<juce::var> trackLinks;
+        for (std::size_t i = 0; i < song.playlistTracks.size(); ++i)
+            if (song.playlistTracks[i].linkGroup > 0)
+                trackLinks.add (juce::Array<juce::var> { (int) i, song.playlistTracks[i].linkGroup });
+        if (! trackLinks.isEmpty())
+            root->setProperty ("playlistTrackLinks", trackLinks);
 
         // visual spacers (issue #503, round 190yr; core/TrackSpacers.h): the tracks with a band under them; a project without
         // any has no such property
@@ -5295,6 +5312,16 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
                 if (song.playlistTracks.size() <= index)
                     song.playlistTracks.resize (index + 1);
                 song.playlistTracks[index].pinned = true;
+            }
+
+    if (auto* trackLinks = root["playlistTrackLinks"].getArray()) // round 190zp-B (audit 611380: Live's Link Tracks)
+        for (const auto& t : *trackLinks)
+            if (t.isArray() && t.size() >= 2 && (int) t[0] >= 0 && (int) t[0] < 500 && (int) t[1] > 0)
+            {
+                const auto index = (std::size_t) (int) t[0];
+                if (song.playlistTracks.size() <= index)
+                    song.playlistTracks.resize (index + 1);
+                song.playlistTracks[index].linkGroup = juce::jlimit (1, 500, (int) t[1]);
             }
 
     if (auto* spacerTracks = root["playlistTrackSpacers"].getArray()) // issue #503 (round 190yr)

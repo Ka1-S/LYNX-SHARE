@@ -3214,6 +3214,26 @@ Copy forRelease (const juce::String& projectJson, const juce::String& release)
         if (gapless > 0)
             copy.lost.push_back ({ TR_NOOP ("{0} MP3 sample(s) play with the encoder's delay again (about 50 ms later)"), juce::String (gapless), false });
     }
+    // round 190zp-B (audit 611380, 0.1.35): Live's linked tracks ("playlistTrackLinks") are newer than every release a copy
+    // is for; there the tracks are not linked (nothing that plays changes)
+    if (auto* links = arrayOf (root["playlistTrackLinks"]))
+    {
+        const auto count = links->size();
+        drop (*objectOf (root), "playlistTrackLinks");
+        if (count > 0)
+            copy.lost.push_back ({ TR_NOOP ("{0} linked track(s) are not linked there (Link Tracks)"), juce::String (count), false });
+    }
+    // round 190zp-B (audit 287434, 0.1.35): Live's Split Stereo Pan Mode ("splitPan" on a mixer track) is newer than every
+    // release; there the track pans with its pan knob again (centred: the input as it is when the split was 50L / 50R)
+    if (auto* mixer = arrayOf (root["mixer"]))
+    {
+        int split = 0;
+        for (auto& m : *mixer)
+            if (auto* t = objectOf (m); t != nullptr && drop (*t, "splitPan"))
+                ++split;
+        if (split > 0)
+            copy.lost.push_back ({ TR_NOOP ("{0} mixer track(s) in Split Stereo Pan Mode pan with their pan knob there"), juce::String (split), true });
+    }
     for (const auto& s : steps)
     {
         s.apply (root, copy.lost);

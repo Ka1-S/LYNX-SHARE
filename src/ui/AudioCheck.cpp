@@ -83,7 +83,7 @@ public:
             addAndMakeVisible (*l);
         }
         question.setText (tr ("Did you hear the tone?"), juce::dontSendNotification);
-        play.setButtonText (tr ("Play test sound"));
+        play.setButtonText (tr ("Play a test sound")); // (round 190zp-B, abdf26: Settings' words)
         play.setTooltip (tr ("Plays a one-second 440 Hz tone through the output device; the bar shows the level that reaches it"));
         play.onClick = [this] { playTone(); };
         heard.setButtonText (tr ("I heard it"));
@@ -163,7 +163,7 @@ private:
             return tr ("Output: {0} > {1} ({2} Hz, {3} samples)", { "Windows Audio", "Speakers (USB Audio CODEC)", "48000", "480" });
         auto* d = engine.getDeviceManager().getCurrentAudioDevice();
         if (d == nullptr)
-            return tr ("No audio output device is open.");
+            return tr ("No audio device is open: choose an output device."); // (round 190zp-B, abdf26: Settings' words)
         return tr ("Output: {0} > {1} ({2} Hz, {3} samples)", { d->getTypeName(), d->getName(), juce::String ((int) d->getCurrentSampleRate()),
                                                                 juce::String (d->getCurrentBufferSizeSamples()) });
     }

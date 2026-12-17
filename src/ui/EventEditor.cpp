@@ -30,6 +30,7 @@
 #include "core/LayoutStyle.h"
 #include "ui/I18n.h"
 #include "ui/KeyText.h" // (round 190yv, C-eventEditor 20675c)
+#include "ui/HowTo.h" // (round 190zp-a)
 #include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
 #include "ui/ShortcutManager.h" // (round 190yv: chordFromKeyPress)
 #include "ui/Theme.h"
@@ -953,6 +954,7 @@ public:
             flsettings::options().eventAutoSmooth = ! flsettings::options().eventAutoSmooth.load();
             if (EventEditorHooks::onOptionsChanged) EventEditorHooks::onOptionsChanged();
         });
+        howto::addMenuItem (menu, howto::Window::eventEditor, this); // (round 190zp-a, audit K-onboarding 31e348: FL's last item)
         return menu;
     }
 
@@ -1428,12 +1430,15 @@ std::function<void()> onBrowseAutomations;
 std::function<void()> onOptionsChanged; // (round 190zc-W)
 }
 
-void openEventEditor (AudioEngine& engine, const AutomationTarget& target)
+void openEventEditor (AudioEngine& engine, const AutomationTarget& target, bool newWindow)
 {
     // round 190ye (ledger C-eventEditor 683049 / 30e2d2): one window per control, as FL opens an event editor per
     // parameter (the same control's window is replaced, another control's stays open); resizable, as FL's is
-    const auto key = "eventeditor:" + juce::String ((int) target.kind) + ":" + juce::String (target.index) + ":" + juce::String (target.slot)
+    auto key = "eventeditor:" + juce::String ((int) target.kind) + ":" + juce::String (target.index) + ":" + juce::String (target.slot)
                      + ":" + juce::String (target.param);
+    static int extraWindows = 0; // (a new window's own key: the others stay open)
+    if (newWindow)
+        key += ":new" + juce::String (++extraWindows);
     openToolWindow (std::make_unique<EventEditor> (engine, target), tr ("Event editor"), key, true);
 }
 

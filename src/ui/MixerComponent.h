@@ -765,6 +765,19 @@ public:
     void filesDropped (const juce::StringArray& files, int x, int y) override;
     bool dropPreset (const juce::File& file, juce::Point<int> position);
     bool dropEffect (EffectSlot fx, juce::Point<int> position);
+    // Round 190zp-c (K-feedback 0ec299): while an effect, a preset or a preset file is dragged over the panel, the slot it
+    // would land on is outlined with what the drop does there ("Replace" on a filled slot, "Add here" on an empty one, the
+    // list outlined with "First free slot" elsewhere), as the strips mark theirs (round 190wt)
+    void itemDragEnter (const SourceDetails& details) override { itemDragMove (details); }
+    void itemDragMove (const SourceDetails& details) override;
+    void itemDragExit (const SourceDetails&) override { markDrop (std::nullopt); }
+    void fileDragEnter (const juce::StringArray& files, int x, int y) override { fileDragMove (files, x, y); }
+    void fileDragMove (const juce::StringArray& files, int x, int y) override;
+    void fileDragExit (const juce::StringArray&) override { markDrop (std::nullopt); }
+    void paintOverChildren (juce::Graphics& g) override;
+    void markDrop (std::optional<juce::Point<int>> at);
+    int dropMarkForCheck() const noexcept { return dropMark; } // -2 none, -1 the first free slot, else the row
+    juce::String dropMarkTextForCheck() const;
     // A generator dragged from the Plugin database onto the panel (a slot or anywhere else): as on the strip, a new
     // channel routed to the panel's insert; the slots don't change (FL 2026, round 167u).
     std::function<void (int, ChannelDef)> onInstrumentDropped;
@@ -774,6 +787,12 @@ public:
 
     void setTrack (int track);
     int getSelectedSlot() const noexcept { return selectedSlot; }
+    // round 190zp-c (K-a11yScreenReader d5a8e4; ui/MixerSlotsAccessibility190zp.inc): the effect slots' stand-ins for a
+    // screen reader, made only once one asks for the panel
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
+    void syncA11ySlots();
+    bool a11yOn = false;
+    std::vector<std::unique_ptr<a11y::Proxy>> a11ySlots;
     juce::Rectangle<int> slotBoundsForCheck (int row) const { return slotBounds (row); } // --selftest (ui/MixerBasicsCheck.h)
     juce::Rectangle<int> ledBoundsForCheck (int row) const { return ledBounds (row); } // (round 190qh's shot route)
     // --slots260shot / --selftest slots260 (round 190qf): the slot list's first row in view, the "+" tab and the scroll bar
@@ -961,6 +980,7 @@ private:
     double wheelAccumulator = 0.0; // a trackpad's small wheel steps over a slot, added up
     int wheelSlot = -1;
     int slotScroll = 0;            // the slot list's first row in view (round 190qf; firstRow() keeps it in range)
+    int dropMark = -2;             // round 190zp-c: the row a drag over the panel would land on (-1 the first free slot, -2 none)
     double slotScrollWheel = 0.0;  // a trackpad's small steps scrolling the list, added up
     bool slotScrollDrag = false;   // dragging the list's scroll bar
     bool hoverAddTab = false;
@@ -1062,6 +1082,8 @@ public:
     explicit MixerComponent (AudioEngine& engine);
     bool openContextMenuFromKeyboard() override { return strips.openMenuForSelected(); } // round 190yv (4d044a)
     juce::PopupMenu contextMenuForPalette (juce::String& title) override { return strips.menuForPalette (title); } // round 190zg-b (8571de)
+    // round 190zp-c (8571de, extended): the selected slot's menu (the one a click on the slot opens)
+    void moreContextMenusForPalette (std::vector<std::pair<juce::String, juce::PopupMenu>>& menus) override;
     void resized() override;
 
     // Selects the first track that has effects (used by --snapshot mode).
@@ -1107,6 +1129,19 @@ public:
     MixerSwitchChips& getSwitchChips() { return switchChips; }
 
     static constexpr int effectsWidth = 300;
+    // round 190zp-c (C-mixer fdec81; FL 2026 Mixer › View › "Track inspector on left side", capture mv-toggled-inspectorleft.png):
+    // the effects panel on the strips' left instead of their right (off by default, as FL; ui-options.txt mixerInspectorLeft)
+    static inline bool inspectorLeft = false;
+
+    // Round 190zp-c (C-mixer f869ab): the Mixer's view of a project (the selected inserts and the one shown first, the
+    // horizontal scroll) kept per user in project-views.json ("mixer"), never in the .lynx; the strip width stays the
+    // user's own Mixer layout (FL keeps FXViewMode per user, REA 168h)
+    juce::var viewState() const;
+    bool restoreViewState (const juce::var& state);
+    void rememberViewState (const juce::File& project);
+    void restoreViewState (const juce::File& project);
+    juce::Point<int> scrollForCheck() const { return viewport.getViewPosition(); }
+    void scrollForCheck (juce::Point<int> p) { viewport.setViewPosition (p); }
 
 private:
     AudioEngine& engine;

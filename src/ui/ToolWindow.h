@@ -52,4 +52,18 @@ void forgetToolWindowPlace (const juce::String& key); // (that kind's only)
 bool closeToolWindow (const juce::String& key);
 // A number that changes whenever a tool window opens or closes (the pinned actions' lit states follow their windows)
 std::uint64_t toolWindowsStamp() noexcept;
+
+// Round 190zp-c (K-layoutPattern 3ef80d, FL: a project opens with its windows where they were): the tool windows' places
+// and which were open are kept PER PROJECT and PER LAYOUT STYLE, per user (project-views.json, "toolWindows.<style>"; never
+// in the .lynx). The main window calls toolWindowsProjectOpened when a project opens (its places come first, the windows
+// it had open reopen, the reopenable ones it had closed close), toolWindowsRemember before a project goes away or is
+// saved, and toolWindowsStyleChanged on a layout switch. `reopener` (the main window's): (kind, queryOnly) → whether that
+// kind can be reopened; with queryOnly false it also opens it.
+juce::var toolWindowsState();
+void restoreToolWindowsState (const juce::var& state);
+void setToolWindowReopener (std::function<bool (const juce::String& kind, bool queryOnly)> reopener);
+std::function<bool (const juce::String& kind, bool queryOnly)> toolWindowReopener(); // (checks put it back)
+void toolWindowsProjectOpened (const juce::File& project, int style);
+void toolWindowsRemember (const juce::File& project, int style);
+void toolWindowsStyleChanged (int from, int to);
 } // namespace lynx

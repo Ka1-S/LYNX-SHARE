@@ -14,6 +14,7 @@
 #include "ui/I18n.h"
 #include "ui/PluginWindow.h"
 #include "ui/Theme.h"
+#include "ui/ValueControl.h" // (round 190zp-a: ui::drawFittingText)
 
 namespace lynx::pluginpresetui
 {
@@ -542,8 +543,12 @@ void PresetBar::paint (juce::Graphics& g)
         const auto mouse = getMouseXYRelative();
         const auto over = isMouseOver();
         g.setColour (over && r.contains (mouse) ? colour::textPrimary : colour::textSecondary);
-        g.setFont (font (type::small));
-        g.drawText (current.isEmpty() ? tr ("Presets") : current, r.withTrimmedRight (4), juce::Justification::centredRight, true);
+        // (round 190zp-a, text-fit gate: "Pr…" in a narrow title bar: the 7 px floor first; the "Presets" placeholder is left
+        // out where even that does not fit, the arrows stay)
+        const auto shown = current.isEmpty() ? tr ("Presets") : current;
+        const auto area = r.withTrimmedRight (4).toFloat();
+        if (! current.isEmpty() || juce::GlyphArrangement::getStringWidth (font (7.0f), shown) <= area.getWidth())
+            ui::drawFittingText (g, shown, area, juce::Justification::centredRight, font (type::small), 7.0f);
         for (const auto left : { true, false })
         {
             const auto a = (left ? prevArea : nextArea).toFloat();

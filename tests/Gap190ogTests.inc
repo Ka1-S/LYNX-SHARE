@@ -189,6 +189,7 @@ TEST (gap190og_transport_switches_are_mappable)
 
 TEST (gap190og_crop_clip_key_and_live_edit_menu_wiring)
 {
+    const KeyNamesAs190zp windowsKeyNames; // (round 190zp-B: the captions come from keytext; Windows names on every OS)
     using namespace lynx::sessionkeys;
     using lynx::layoutstyle::Style;
     // Live's Crop Clip key (its clip menu: "Crop Clip  Ctrl+Shift+J"), only in the Clip-launch layout

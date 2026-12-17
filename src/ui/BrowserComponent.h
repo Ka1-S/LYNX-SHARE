@@ -10,6 +10,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "core/BrowserCollections.h"
+#include "core/BrowserLabels.h" // round 190zp-B (1ef910)
 #include "core/BrowserPlaces.h"
 #include "core/BrowserSend.h"
 #include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
@@ -317,6 +318,33 @@ public:
     // --snapshot: the tree is listed synchronously; kept for the snapshot code
     void waitForListing (int timeoutMs);
     void paint (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent& e) override; // round 190zp-B: the Live look's Name header and Tags row
+
+    // Round 190zp-B (audit C-browser 1ef910, ui/BrowserLive190zp.inc): Live's Results bar and user labels (saved searches),
+    // its columns menu, the Tags row; the user's state in browser-live.txt (core/BrowserLabels.h). Live's look only.
+    static browserlabels::State& liveState();
+    static void saveLiveState();
+    static void liveStateChanged();
+    static juce::File liveStateFile();
+    static Icon liveLabelIcon (int icon);
+    static std::vector<std::pair<int, int>> liveColumnSlots();
+    struct LiveColumnCell { int id = 0, x = 0, width = 0; };
+    static std::vector<LiveColumnCell> liveColumnCells (int width);
+    static int liveNameMinimum (int width);
+    static juce::String liveColumnText (int column, const juce::File& file, const juce::File& base);
+    static inline bool labelRenameSkipped = false; // (checks: no rename box after Add Label)
+    void addLiveLabelFromSearch();
+    void showLiveLabel (int label);
+    void renameLiveLabel (int label);
+    void removeLiveLabel (int label);
+    juce::PopupMenu liveLabelMenu (int label);
+    juce::PopupMenu liveColumnsMenu();
+    int activeLiveLabel() const noexcept { return liveLabel; }
+    bool assignLiveTag (const juce::String& tag);
+    juce::Rectangle<int> liveResultsBarForCheck() const noexcept { return liveResultsBar; }
+    juce::Rectangle<int> liveTagsRowForCheck() const noexcept { return liveTagsRow; }
+    juce::StringArray liveTagChipsForCheck();
+    void setLiveLayoutForCheck (bool on) { setLiveLayout (on); }
 
     static constexpr const char* dragDescription = "lynx-arquivo";
     static constexpr const char* patternDragDescription = "lynx-pattern";
@@ -603,6 +631,16 @@ private:
     class TagsButton;
     std::unique_ptr<TagsButton> tagsButton;
     bool tagsPanelShown = false, liveLayout = false;
+    // round 190zp-B (1ef910)
+    juce::Rectangle<int> liveResultsBar, liveTagsRow, liveColumnsDots, liveTagAdd;
+    juce::TextButton liveClear, liveAddLabel;
+    std::unique_ptr<juce::TextEditor> liveTagField;
+    juce::StringArray liveTagChips;
+    int liveLabel = -1;
+    bool liveSearchShown() const;
+    void syncLiveResultsBar();
+    void paintLiveParts (juce::Graphics& g);
+    void startLiveTagField();
     std::vector<std::string> picked;
     browsertags::Match matchMode = browsertags::Match::any;
     browserplaces::Entry liveSelection; // (Library › All at first)

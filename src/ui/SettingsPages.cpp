@@ -71,6 +71,14 @@ juce::File autosaveFolder()
 
 namespace
 {
+// Round 190zp-B (audit C-settings 6fa113 / K-lang-en 0b99f8, UX-settings-C03): the pages name FL Studio where FL's Pattern
+// layout is in use; the Clip-launch (Live) and Simple (BandLab) layouts show the same line without FL's name, whose
+// users do not know FL's behaviour. Both are translated keys.
+juce::String flWords (const char* inPattern, const char* elsewhere)
+{
+    return tr (layoutstyle::current() == layoutstyle::Style::pattern ? inPattern : elsewhere);
+}
+
 constexpr int labelWidth = 190;
 constexpr int rowHeight = 26;
 constexpr int rowGap = 5; // round 163: tighter (was 8)
@@ -197,7 +205,7 @@ public:
 
         for (auto* c : std::initializer_list<juce::Component*> { &workflowTitle, &layoutStyleLabel, &layoutStyleBox, &layoutStyleNote, &alsSessionLabel, &alsSessionBox, &languageTitle, &displayTitle, &startupTitle, &editingTitle, &backupTitle,
                                                                  &pluginsTitle, &languageLabel, &languageBox, &languageNote, &scaleLabel, &scaleBox, &menuLabel, &menuBox, &macMenuLabel, &macMenuBox,
-                                                                 &wavesLabel, &wavesBox, &stereoWaves, &noteNamesLabel, &noteNamesBox, &blackNotesLabel, &blackNotesBox, &everyKeyNames, &rackColumn, &rackStepColour, &pluginStyleLabel, &pluginStyleBox, &artMotion, &reducedEffects, &uiAnimations, &animationLabel, &animationBox, &animationNote, &gpuRendering, &editorsInMain, &templateLabel, &templateBox, &templateNote, &startupProjectLabel, &startupProjectBox, &newTrackSlotsLabel, &newTrackSlotsBox, &splash, &startupSound, &scanAtStart, &supportNoteBox, &openInRunning, &menuEntry,
+                                                                 &wavesLabel, &wavesBox, &stereoWaves, &noteNamesLabel, &noteNamesBox, &blackNotesLabel, &blackNotesBox, &everyKeyNames, &rackColumn, &rackStepColour, &pluginStyleLabel, &pluginStyleBox, &artMotion, &reducedEffects, &reduceMotionLabel, &reduceMotionBox, &animationLabel, &animationBox, &animationNote, &gpuRendering, &editorsInMain, &templateLabel, &templateBox, &templateNote, &startupProjectLabel, &startupProjectBox, &newTrackSlotsLabel, &newTrackSlotsBox, &splash, &startupSound, &scanAtStart, &supportNoteBox, &openInRunning, &menuEntry,
                                                                  &typingPiano, &keepEditors, &rememberSeek, &clipsLoop, &autoClipsAtPlayback, &firstChannel, &monoPaint, &altMeterScale, &autoSelectLinked, &noTypingPriority, &hoverValues, &escCloses, &editInLabel, &editInBox, &knobWheelLabel, &knobWheelBox, &undoLabel,
                                                                  &undoBox, &alternateUndo, &hintsTitle, &manageMessages, &messagesNote, &autosaveLabel, &autosaveBox, &keepLabel, &keepBox, &openBackups, &backupQuiet, &longestWaitLabel, &longestWaitBox, &unusedTakes, &saveWindow, &exportSettings, &importSettings, &settingsTransferNote, &cacheTitle, &cacheSizes, &cacheBudgetLabel, &cacheBudgetBox, &clearCache, &videoSoundFolder, &detachNew,
                                                                  &sandboxLabel, &sandboxBox, &sandboxNote, &substitutes, &substitutesNote, &sampleAccurate, &limitEditors, &managePlugins, &manageShortcuts, &shortcutsNote, &shortcutSetLabel, &shortcutSetBox,
@@ -312,9 +320,14 @@ public:
                 [this] (bool on) { options.artMotion = on; });
         toggle (reducedEffects, tr ("Reduced effects in plugin editors (no glows or animations, for slower graphics cards)"), options.reducedEffects,
                 [this] (bool on) { options.reducedEffects = on; });
-        // round 179a: FL's General › Animations, as one switch (REA_rodada179a.md part D)
-        toggle (uiAnimations, tr ("Animations: panels fade in and out, buttons light up gently, the wheel glides"), options.uiAnimations,
-                [this] (bool on) { options.uiAnimations = on; });
+        // round 179a: FL's General › Animations, as one switch (REA_rodada179a.md part D); issue #520 (round 190zp): as
+        // "Reduce motion", which follows the system's switch by default (Windows / macOS / the Linux desktop portal)
+        styleLabel (reduceMotionLabel, tr ("Reduce motion"));
+        reduceMotionBox.addItem (tr ("Follow the system"), 1);
+        reduceMotionBox.addItem (trc ("@reduce motion: On"), 2);
+        reduceMotionBox.addItem (trc ("@reduce motion: Off"), 3);
+        reduceMotionBox.setSelectedId (juce::jlimit (0, 2, options.reduceMotion) + 1, juce::dontSendNotification);
+        reduceMotionBox.onChange = [this] { change ([&] { options.reduceMotion = reduceMotionBox.getSelectedId() - 1; }); };
         // round 174e2: how often the playhead, meters and scopes move (the display's refresh by default, as FL)
         styleLabel (animationLabel, tr ("Animation rate"));
         // round 190ip: Balanced (Live's rule: the refresh halved until it is at most 100 Hz); the capped rates are evenly paced
@@ -458,7 +471,8 @@ public:
         // LYNX extra (issue #25): FL plays a stretched pattern clip once; off = FL's behaviour
         toggle (clipsLoop, tr ("Stretched pattern clips loop their pattern (LYNX)"), options.stretchedClipsLoop,
                 [this] (bool on) { options.stretchedClipsLoop = on; });
-        clipsLoop.setTooltip (tr ("On: a pattern clip stretched past its pattern repeats the pattern. Off: it plays the pattern once, as in FL Studio"));
+        clipsLoop.setTooltip (flWords (TR_NOOP ("On: a pattern clip stretched past its pattern repeats the pattern. Off: it plays the pattern once, as in FL Studio"),
+                                       TR_NOOP ("On: a MIDI clip stretched past its notes repeats them. Off: it plays them once")));
         // FL's Options › General › Miscellaneous (round 177b): where "Create automation clip" puts the clip
         // FL's General › Miscellaneous › "Detach all new plugins" (issue #116): plugin windows dock in the desktop by default
         toggle (detachNew, tr ("Detach all new plugins"), options.detachNewPlugins, [this] (bool on) { options.detachNewPlugins = on; });
@@ -469,15 +483,16 @@ public:
         autoClipsAtPlayback.setTooltip (tr ("On: a new automation clip starts at the song position (without a time selection). Off: at the start of the song"));
 
         styleLabel (editInLabel, tr ("Double-click on a pattern clip opens"));
-        const char* choices[] = { TR_NOOP ("Piano Roll when it has piano-roll notes, else Channel Rack"), TR_NOOP ("Channel Rack"), TR_NOOP ("Piano Roll") };
-        for (int i = 0; i < 3; ++i)
+        const char* choices[] = { TR_NOOP ("Piano Roll when it has piano-roll notes, else Channel Rack"), TR_NOOP ("Channel Rack"), TR_NOOP ("Piano Roll"),
+                                  TR_NOOP ("Piano Roll when it has notes, else the Event editor when it has events, else Channel Rack") };
+        for (int i = 0; i < 4; ++i)
             editInBox.addItem (tr (choices[i]), i + 1);
         editInBox.setSelectedId (options.editPatternsIn + 1, juce::dontSendNotification);
         editInBox.onChange = [this] { change ([&] { options.editPatternsIn = editInBox.getSelectedId() - 1; }); };
 
         // issue #302 (round 190sr): what the wheel does over a knob or fader
         styleLabel (knobWheelLabel, tr ("Mouse wheel on knobs and faders"));
-        knobWheelBox.addItem (tr ("Always turns them (as in FL Studio)"), 1);
+        knobWheelBox.addItem (flWords (TR_NOOP ("Always turns them (as in FL Studio)"), TR_NOOP ("Always turns them")), 1);
         knobWheelBox.addItem (tr ("Turns them only with Ctrl held"), 2);
         knobWheelBox.addItem (tr ("Never turns them (the panel scrolls)"), 3);
         knobWheelBox.setSelectedId (knobwheel::clamp (options.knobWheel) + 1, juce::dontSendNotification);
@@ -519,7 +534,8 @@ public:
                   tr ("An undo opens the Browser at Current project › History"), fl.historyOnUndo);
             // round 190mr (DF-141, owner F3; LYNX's switch: FL always does it): a project opens with the windows where they were
             flag (projectLayout, tr ("Load the window layout saved with a project"),
-                  tr ("On: a project opens with its windows where they were when it was saved, as in FL Studio. Off: the layout on screen stays"),
+                  flWords (TR_NOOP ("On: a project opens with its windows where they were when it was saved, as in FL Studio. Off: the layout on screen stays"),
+                           TR_NOOP ("On: a project opens with its windows where they were when it was saved. Off: the layout on screen stays")),
                   fl.projectWindowLayout);
         }
 
@@ -595,7 +611,7 @@ public:
         toggle (unusedTakes, tr ("When a project closes, offer to delete the recordings it no longer uses"), options.askUnusedRecordings,
                 [this] (bool on) { options.askUnusedRecordings = on; });
         // round 190ue (PR #373): FL's Save as window for a new project; its "Don't show this in the future" turns this off
-        toggle (saveWindow, tr ("Ask for a name and location when saving a new project (FL's Save as window)"), options.askSaveWindow,
+        toggle (saveWindow, flWords (TR_NOOP ("Ask for a name and location when saving a new project (FL's Save as window)"), TR_NOOP ("Ask for a name and location when saving a new project")), options.askSaveWindow,
                 [this] (bool on) { options.askSaveWindow = on; });
 
         // round 190jg: Bitwig's plugin hosting modes (was the toggle "Run plugins in a separate process")
@@ -813,8 +829,8 @@ public:
             artMotion.setTooltip (tr ("Off: the plugin art of the Themed style stays still"));
             reducedEffects.setTooltip (tr ("Plugin editors draw without glows, blooms or the open animation: lighter on the graphics card"));
             words (reducedEffects, "performance GPU slow graphics");
-            uiAnimations.setTooltip (tr ("Off: panels and buttons change at once, and the mouse wheel scrolls in steps"));
-            words (uiAnimations, "motion fade smooth scrolling reduce motion");
+            reduceMotionBox.setTooltip (tr ("On: panels and buttons change at once and the mouse wheel scrolls in steps. The playhead and the meters keep moving."));
+            words (reduceMotionBox, "motion animations fade smooth scrolling reduce motion accessibility");
             words (animationBox, "fps frame rate refresh rate 144 Hz playhead meters CPU");
             backgroundSlow.setTooltip (tr ("Off: the playhead and meters keep the Animation rate while another program has the focus"));
             words (backgroundSlow, "background unfocused focus CPU battery fps");
@@ -823,7 +839,7 @@ public:
             words (templateBox, "template new project default");
             startupProjectBox.setTooltip (tr ("What opens at start-up: an empty project, the default template or the last project you used"));
             words (startupProjectBox, "startup open last project template");
-            newTrackSlotsBox.setTooltip (tr ("How many effect slots a new mixer track has (10, as in FL Studio)"));
+            newTrackSlotsBox.setTooltip (flWords (TR_NOOP ("How many effect slots a new mixer track has (10, as in FL Studio)"), TR_NOOP ("How many effect slots a new mixer track has")));
             words (newTrackSlotsBox, "mixer insert FX effect slots");
             splash.setTooltip (tr ("Shows LYNX SHARE's logo window while the program loads"));
             startupSound.setTooltip (tr ("Plays a short sound when LYNX SHARE has started (Settings › Theme › Startup sound chooses it)"));
@@ -838,7 +854,8 @@ public:
             rememberSeek.setTooltip (tr ("Off: the Stop button goes back to the start, and Space to where playback started"));
             words (rememberSeek, "return to start position stop playhead");
             hoverValues.setTooltip (tr ("The value of the knob or fader under the mouse shows beside the cursor, not only in the hint bar"));
-            escCloses.setTooltip (tr ("On, as in FL Studio: Esc closes the focused Playlist, Channel rack, Piano roll, Mixer or plugin window"));
+            escCloses.setTooltip (flWords (TR_NOOP ("On, as in FL Studio: Esc closes the focused Playlist, Channel rack, Piano roll, Mixer or plugin window"),
+                                       TR_NOOP ("On: Esc closes the focused window or plugin window")));
             words (escCloses, "escape key close window");
             editInBox.setTooltip (tr ("Which editor a double-click on a pattern clip in the Playlist opens"));
             knobWheelBox.setTooltip (tr ("Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl"));
@@ -937,7 +954,7 @@ private:
         pluginStyleBox.setBounds (r.row (pluginStyleLabel, 300));
         artMotion.setBounds (r.full (24));
         reducedEffects.setBounds (r.full (24));
-        uiAnimations.setBounds (r.full (24));
+        reduceMotionBox.setBounds (r.row (reduceMotionLabel, 220)); // (issue #520)
         animationBox.setBounds (r.row (animationLabel, 180));
         animationNote.setBounds (r.indentedNote (animationNote, 32).translated (0, -3)); // (round 190oj WG-3)
        #if JUCE_WINDOWS || JUCE_MAC
@@ -1181,7 +1198,7 @@ private:
                                                                  &boldLabel, &boldBox, &condensedLabels })
             add (*c);
         // round 190je (design190ia FM-5): FL's condensed face for the FL-landmark labels, off by default; at the next start
-        toggle (condensedLabels, tr ("Condensed labels (FL style)"), options.condensedLabels, [this] (bool on) { options.condensedLabels = on; });
+        toggle (condensedLabels, flWords (TR_NOOP ("Condensed labels (FL style)"), TR_NOOP ("Condensed labels")), options.condensedLabels, [this] (bool on) { options.condensedLabels = on; });
         condensedLabels.setTooltip (tr ("Menus, the menu bar, the Browser, Playlist track names and Mixer strip names in a condensed face, "
                                         "a step larger, as FL Studio draws them (Open Sans Condensed). Applied when LYNX SHARE restarts."));
         styleLabel (fontLabel, tr ("Interface font"));
@@ -1289,7 +1306,7 @@ private:
         inputTitle { tr ("Input") }, miscTitle { tr ("Miscellaneous") }, undoTitle { tr ("Undo history") }, // (round 190qx)
         backupTitle { tr ("Backup") }, hintsTitle { tr ("Hints and warnings") }, pluginsTitle { tr ("Plugins and shortcuts") }, reportsTitle { tr ("Crash reports") }, updatesTitle { tr ("Updates") }, remoteTitle { tr ("Remote control") },
         offlineTitle { tr ("Offline mode") };
-    juce::Label longestWaitLabel, animationLabel, animationNote, languageLabel, languageNote, scaleLabel, menuLabel, wavesLabel, noteNamesLabel, blackNotesLabel, pluginStyleLabel, editInLabel, knobWheelLabel, macMenuLabel, undoLabel, autosaveLabel, keepLabel, sandboxLabel, sandboxNote, substitutesNote, shortcutsNote, crashLabel, crashNote, sessionCounterNote, updatesNote, previousLabel, lastCheckNote, offlineNote, channelLabel;
+    juce::Label longestWaitLabel, reduceMotionLabel, animationLabel, animationNote, languageLabel, languageNote, scaleLabel, menuLabel, wavesLabel, noteNamesLabel, blackNotesLabel, pluginStyleLabel, editInLabel, knobWheelLabel, macMenuLabel, undoLabel, autosaveLabel, keepLabel, sandboxLabel, sandboxNote, substitutesNote, shortcutsNote, crashLabel, crashNote, sessionCounterNote, updatesNote, previousLabel, lastCheckNote, offlineNote, channelLabel;
     juce::Label fontLabel, fontPreview, fontNote, textSizeLabel, boldLabel;
     juce::ComboBox fontBox, textSizeBox, boldBox;
     juce::ToggleButton condensedLabels;
@@ -1303,9 +1320,9 @@ private:
     juce::ToggleButton remoteControl;
     juce::Label remoteStatus;
     juce::HyperlinkButton translationLink;
-    juce::ComboBox animationBox, crashBox, languageBox, scaleBox, menuBox, wavesBox, noteNamesBox, blackNotesBox, pluginStyleBox, editInBox, knobWheelBox, macMenuBox, undoBox, autosaveBox, keepBox, longestWaitBox, sandboxBox, channelBox;
+    juce::ComboBox reduceMotionBox, animationBox, crashBox, languageBox, scaleBox, menuBox, wavesBox, noteNamesBox, blackNotesBox, pluginStyleBox, editInBox, knobWheelBox, macMenuBox, undoBox, autosaveBox, keepBox, longestWaitBox, sandboxBox, channelBox;
     juce::ToggleButton backgroundSlow; // (round 190zh)
-    juce::ToggleButton detachNew, editorsInMain, stereoWaves, everyKeyNames, rackColumn, rackStepColour, artMotion, reducedEffects, uiAnimations, gpuRendering, splash, startupSound, scanAtStart, supportNoteBox, openInRunning, menuEntry, typingPiano, keepEditors, rememberSeek, clipsLoop, autoClipsAtPlayback, firstChannel, monoPaint, altMeterScale, hoverValues, alternateUndo, substitutes, sampleAccurate, limitEditors, backupQuiet, unusedTakes, checkUpdates, noTypingPriority, autoSelectLinked, offlineMode, sessionCounter;
+    juce::ToggleButton detachNew, editorsInMain, stereoWaves, everyKeyNames, rackColumn, rackStepColour, artMotion, reducedEffects, gpuRendering, splash, startupSound, scanAtStart, supportNoteBox, openInRunning, menuEntry, typingPiano, keepEditors, rememberSeek, clipsLoop, autoClipsAtPlayback, firstChannel, monoPaint, altMeterScale, hoverValues, alternateUndo, substitutes, sampleAccurate, limitEditors, backupQuiet, unusedTakes, checkUpdates, noTypingPriority, autoSelectLinked, offlineMode, sessionCounter;
     juce::ToggleButton autoNameChannels, restoreAfterSolo, readSampleTempo, historyNewestFirst; // FL's options of round 190bx (core/FlSettings.h)
     juce::ToggleButton projectLayout, historyOnUndo; // round 190mr (DF-141, DF-135)
     juce::ToggleButton undoKnobTweaks; // round 190mv (DF-134)
@@ -1552,7 +1569,8 @@ public:
             words (testButton, "no sound test speakers");
             formatBox.setTooltip (tr ("The sample format of new recordings; 24-bit suits most recording"));
             words (formatBox, "bit depth wav recording format 16 24 32 float");
-            takeNames.setTooltip (tr ("Off: a take is named after the project, the date and the time, as in FL Studio"));
+            takeNames.setTooltip (flWords (TR_NOOP ("Off: a take is named after the project, the date and the time, as in FL Studio"),
+                                          TR_NOOP ("Off: a take is named after the project, the date and the time")));
             words (takeNames, "take names recording file names");
             pingOutBox.setTooltip (tr ("The output pair the measuring clicks are played on"));
             pingInBox.setTooltip (tr ("The input the measuring clicks come back on"));

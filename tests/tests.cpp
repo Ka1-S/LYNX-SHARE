@@ -246,6 +246,15 @@ struct Register
         }                                                                                \
     } while (false)
 
+// Round 190zp-B: the menu key captions of core/LiveKeys.h / core/SessionKeys.h are written in the display OS's key names
+// (core/KeyText.h); tests that compare them with Windows' names set them for their run (macOS CI writes "⌘" otherwise)
+struct KeyNamesAs190zp
+{
+    lynx::modmap::Os was = lynx::keytext::displayOs();
+    explicit KeyNamesAs190zp (lynx::modmap::Os os = lynx::modmap::Os::windows) { lynx::keytext::setDisplayOs (os); }
+    ~KeyNamesAs190zp() { lynx::keytext::setDisplayOs (was); }
+};
+
 // Engines that compute in x87 80-bit long double (FL's own arithmetic) match their goldens to the last bit on x86. On
 // ARM64 (Apple Silicon) long double is not the x87 format, so there they hold to a looser bound (round 117).
 // LYNX_X87_TOL overrides it (measuring).
@@ -17998,6 +18007,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Groove190fmTests.inc"
 #include "AlsDevices190bqTests.inc"
 #include "AlsDevices190cfTests.inc"
+#include "Lead190zpTests.inc" // round 190zp (lead): Live's legacy Redux -> Lo-fi
 #include "AlsDevices190edTests.inc"
 #include "LiveDev190kkTests.inc" // round 190kk: Erosion → Corrode, Vinyl → Platter, Corpus → Soundboard, Looper, MIDI Effect Racks (uses als190cf::)
 #include "Meld190koTests.inc" // round 190ko: Meld → Braid, Spectral Time → Timeprism, Spectral Resonator → Harmonia (uses als190cf::)
@@ -18613,3 +18623,6 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Stretch190zqTests.inc" // round 190zq-C (0.1.35 engine part 9, B15): pitch track at the splice frames (exact)
 #include "Dsp190zqATests.inc" // round 190zq (sub-round A, 0.1.35 engine part 9): Lattice Mod / Echoform / Voice Shift sleep in silence bit for bit
 #include "Det190zqA2Tests.inc" // round 190zq-A2 (427611, ChannelDef::engineRev 23): DetMath in six engines, revision 22 kept, 23 within FastMath's error
+#include "Look190zpATests.inc" // round 190zp-a (0.1.35 UX part 4, the look): plugin editors' caption room
+#include "Link190zpTests.inc" // round 190zp-B (0.1.35 UX part 4): Live's Link Tracks (shared time selection, linked clip edits)
+#include "Ux190zpcTests.inc" // round 190zp-c (0.1.35 UX part 4, sub-round C): Touch pads geometry, Custom actions

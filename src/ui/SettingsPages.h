@@ -54,7 +54,7 @@ struct GeneralOptions
     // round 177d (pain point 10, LYNX's own; off = FL, which shows the value in the hint bar only): the value of the
     // control under the mouse also shows next to the cursor (round 190qk: stays off by default — it cost idle CPU in --uiperf)
     bool hoverValues = false;
-    int editPatternsIn = 0;     // 0 = Piano Roll when it has notes, 1 = Channel Rack, 2 = Piano Roll
+    int editPatternsIn = 0;     // 0 = Piano Roll when it has notes, 1 = Channel Rack, 2 = Piano Roll, 3 = ... or Event editor
     int knobWheel = 0;          // issue #302 (round 190sr): core/KnobWheel.h — 0 always (FL), 1 only with Ctrl, 2 never
     int macMenuBar = 0;         // issue #322 (round 190sw): core/MacMenuBar.h — 0 macOS's menu bar, 1 both (FL), 2 in the window
     int undoLevels = prefs::defaultUndoLevels;
@@ -82,7 +82,8 @@ struct GeneralOptions
     int updateChannel = 1;         // round 190zb_b: update::Channel, 0 Stable, 1 Beta (the channel in force; saved only when changed)
     bool remoteControl = false;   // opt-in local control API
     bool reducedEffects = false;
-    bool uiAnimations = true;      // round 179a: panel fades, hover fades, wheel glide (ui/Motion.h)
+    bool uiAnimations = true;      // round 179a: panel fades, hover fades, wheel glide (ui/Motion.h): the result in force
+    int reduceMotion = 0;          // issue #520 (round 190zp): ui::motion::Reduce, 0 Follow system, 1 On, 2 Off
     bool artMotion = true;         // round 170j: the Themed plugins' art moves (falling petals, glows...)
     int animationRate = 0;         // round 174e2: playhead / meters / scopes at the display's refresh (0), or at most 60 / 30 Hz; -1 Balanced (190ip)
     // round 190jy (queue item 44; Windows): docked LYNX editors drawn by the main window (ui/WindowOwner.h), off by default

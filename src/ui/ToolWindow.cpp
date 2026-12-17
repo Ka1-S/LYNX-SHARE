@@ -2,6 +2,7 @@
 #include "ui/ToolWindow.h"
 
 #include "platform/Paths.h"
+#include "ui/ProjectViewState.h"
 #include "ui/Theme.h"
 #include "ui/WindowHints.h"
 #include "ui/WindowOwner.h"
@@ -44,10 +45,31 @@ void writePlaces()
     else
         placesFile().replaceWithText (lines.joinIntoString ("\n") + "\n");
 }
+// round 190zp-c (K-layoutPattern 3ef80d): the places of the project open now, in the layout style shown now (kept per user in
+// project-views.json, section "toolWindows.<style>"); they come before the app-wide ones
+std::map<juce::String, juce::Rectangle<int>>& projectPlaces()
+{
+    static std::map<juce::String, juce::Rectangle<int>> map;
+    return map;
+}
+juce::File& toolProject()
+{
+    static juce::File f;
+    return f;
+}
+int toolStyle = 0;
+std::function<bool (const juce::String&, bool)>& reopener()
+{
+    static std::function<bool (const juce::String&, bool)> f;
+    return f;
+}
+
 void rememberPlace (const juce::String& key, juce::Rectangle<int> bounds)
 {
     if (key.isEmpty() || bounds.isEmpty())
         return;
+    if (toolProject() != juce::File())
+        projectPlaces()[placeKind (key)] = bounds;
     auto& map = places();
     const auto it = map.find (placeKind (key));
     if (it != map.end() ? it->second == bounds : map.size() >= 400) // (a cap: Patcher node windows have a kind each)
@@ -244,6 +266,8 @@ juce::Rectangle<int> rememberedToolWindowPlace (const juce::String& key)
 {
     if (key.isEmpty())
         return {};
+    if (const auto own = projectPlaces().find (placeKind (key)); own != projectPlaces().end() && toolProject() != juce::File())
+        return own->second;
     const auto& map = places();
     const auto it = map.find (placeKind (key));
     return it != map.end() ? it->second : juce::Rectangle<int>();
@@ -287,4 +311,116 @@ bool closeToolWindow (const juce::String& key)
 }
 
 std::uint64_t toolWindowsStamp() noexcept { return windowsStamp; }
+
+// ---- round 190zp-c (K-layoutPattern 3ef80d) -----------------------------------------------------------------------------
+juce::var toolWindowsState()
+{
+    auto merged = projectPlaces();
+    juce::Array<juce::var> open;
+    for (auto* w : ToolWindow::all())
+        if (w->isVisible() && w->key.isNotEmpty())
+        {
+            merged[placeKind (w->key)] = w->getBounds();
+            if (reopener() && reopener() (placeKind (w->key), true) && ! open.contains (placeKind (w->key)))
+                open.add (placeKind (w->key));
+        }
+    auto* placesObj = new juce::DynamicObject();
+    for (const auto& [kind, r] : merged)
+        placesObj->setProperty (juce::Identifier (kind), juce::Array<juce::var> { r.getX(), r.getY(), r.getWidth(), r.getHeight() });
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("places", juce::var (placesObj));
+    o->setProperty ("open", open);
+    return juce::var (o);
+}
+
+void restoreToolWindowsState (const juce::var& state)
+{
+    auto& own = projectPlaces();
+    own.clear();
+    if (auto* placesObj = state["places"].getDynamicObject())
+        for (const auto& p : placesObj->getProperties())
+            if (const auto* a = p.value.getArray(); a != nullptr && a->size() == 4)
+            {
+                const juce::Rectangle<int> r ((int) (*a)[0], (int) (*a)[1], (int) (*a)[2], (int) (*a)[3]);
+                if (! r.isEmpty())
+                    own[p.name.toString()] = r;
+            }
+    if (! reopener() || state.getDynamicObject() == nullptr)
+        return;
+    juce::StringArray wanted;
+    if (const auto* list = state["open"].getArray())
+        for (const auto& k : *list)
+            wanted.add (k.toString());
+    // the windows this project had open open (at its places); the reopenable ones it did not have close (FL opens a
+    // project with its own windows)
+    juce::StringArray openNow;
+    for (auto* w : ToolWindow::all())
+        if (w->isVisible())
+            openNow.addIfNotAlreadyThere (placeKind (w->key));
+    for (const auto& kind : openNow)
+        if (! wanted.contains (kind) && reopener() (kind, true))
+            closeToolWindow (kind);
+    for (const auto& kind : wanted)
+    {
+        if (openNow.contains (kind))
+        {
+            if (auto* w = findToolWindow (kind); w != nullptr && own.count (kind) > 0)
+                w->setBounds (own[kind]);
+        }
+        else
+            reopener() (kind, false);
+    }
+}
+
+void setToolWindowReopener (std::function<bool (const juce::String& kind, bool queryOnly)> f) { reopener() = std::move (f); }
+std::function<bool (const juce::String& kind, bool queryOnly)> toolWindowReopener() { return reopener(); }
+
+namespace
+{
+void loadViews()
+{
+    if (! projectviews::store().loaded)
+        projectviews::load (platform::settingsFile ("project-views.json"));
+}
+juce::String sectionFor (int style) { return "toolWindows." + juce::String (style); }
+} // namespace
+
+void toolWindowsProjectOpened (const juce::File& project, int style)
+{
+    toolProject() = project;
+    toolStyle = style;
+    if (project == juce::File())
+    {
+        projectPlaces().clear();
+        return;
+    }
+    loadViews();
+    restoreToolWindowsState (projectviews::get (project, sectionFor (style)));
+}
+
+void toolWindowsRemember (const juce::File& project, int style)
+{
+    if (project == juce::File())
+        return;
+    loadViews();
+    projectviews::set (project, sectionFor (style), toolWindowsState());
+}
+
+void toolWindowsStyleChanged (int from, int to)
+{
+    if (toolProject() == juce::File() || from == to)
+    {
+        toolStyle = to;
+        return;
+    }
+    toolWindowsRemember (toolProject(), from);
+    projectviews::save();
+    toolStyle = to;
+    loadViews();
+    const auto state = projectviews::get (toolProject(), sectionFor (to));
+    if (state.getDynamicObject() != nullptr)
+        restoreToolWindowsState (state);
+    else
+        projectPlaces().clear(); // (a style never seen with this project: the app-wide places, nothing opened or closed)
+}
 } // namespace lynx

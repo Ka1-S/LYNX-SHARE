@@ -15,7 +15,9 @@
 namespace lynx
 {
 // Opens (or brings to front) the event editor of the current pattern, showing `target`.
-void openEventEditor (AudioEngine& engine, const AutomationTarget& target);
+// newWindow (round 190zp-c, FL's control menu "Edit events in new window", Param_EditNewMenu): another window, even when
+// one for this control is open
+void openEventEditor (AudioEngine& engine, const AutomationTarget& target, bool newWindow = false);
 namespace EventEditorHooks
 {
 // File › Browse automations: opens the Browser at the automation scores (set by the main window)

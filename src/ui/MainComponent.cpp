@@ -109,6 +109,7 @@
 #include "core/SaveExtras.h"
 #include "engine/FlStudio.h"
 #include "platform/Paths.h"
+#include "engine/SafeJson.h" // (round 190zp-c: custom-actions.json)
 #include "ui/SetupWizard.h"
 #include "ui/DemoMode.h" // (round 190np)
 #include "core/FlPluginDb.h"
@@ -132,11 +133,13 @@
 #include "ui/WorkflowExtras.h" // round 190iu (issues #186, #191)
 #include "ui/QuickAddPalette.h"
 #include "ui/QuickPick.h"
+#include "ui/ValueControl.h" // (round 190zp-c: ui::setMenuItemHint)
 #include "core/FolderWatcher.h"
 #include "ui/PluginPickerView.h"
 #include "ui/ProjectPickerView.h"
 #include "ui/PatcherEditor.h"
 #include "ui/ToolWindow.h"
+#include "core/CustomActions.h" // round 190zp-c
 #include "ui/RackEditor.h"
 #include "ui/ShotShowing.h"
 #include "ui/HelixEditor.h"
@@ -222,6 +225,7 @@
 #include "ui/WaveformView.h"
 #include "ui/WorkflowExtras.h" // round 190iu (issues #186, #191)
 #include "ui/TextCache.h" // round 190ki: the tempo readout's widths
+#include <numeric> // (round 190zp-a: the F1 sheet's columns)
 
 #include "core/HintMarkup.h"
 #include "core/SongStats.h"
@@ -591,6 +595,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     ChannelRackComponent::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); }; // (round 190yl)
     MixerStrips::keysHere = [this] { return focusContext() == keys::Context::mixer; }; // (round 190zg-b, C-mixer f869ab: the focus ring)
     SimpleDock::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); }; // (round 190yv, aca108)
+    starterKitTemplates = [] { return SimpleDock::starterKitList(); }; // (round 190zp-B, 20e675: the New project window's starter kits)
     // round 190yl (C-controlMenu 846138): Live's Edit MIDI Map / Edit Key Map in a control's menu (Clip-launch)
     ui::onValueMenuEditMap = [this] (bool keyMode, const AutomationTarget& target) {
         setMapMode (keyMode ? remotemap::Mode::key : remotemap::Mode::midi);
@@ -871,16 +876,14 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             selectPattern (index);
     };
 
-    newPatternButton.setTooltip (tr ("New pattern"));
-    newPatternButton.onClick = [this]
-    {
-        engine.editSong ([] (Song& s) {
-            Pattern p;
-            p.name = newPatternName (s);
-            s.patterns.push_back (std::move (p));
-            s.currentPattern = (int) s.patterns.size() - 1;
-        });
-    };
+    // round 190zp-c (C-patterns 81f060, ledger mainmenu_toolbar-0389): FL's toolbar "+" (PatNextEmptyBtn, hint "New pattern
+    // (find first / next empty)"): a click runs FindFirstEmptyPatAction, a right-click FindNextEmptyPatAction; both reach
+    // FindFirstNextEmptyPatActionExecute (FLEngine 0xf20b70) -> FUN_012d8c20 with bit 0 (from the first pattern) for the
+    // first one only and bit 1 clear, so the rename box opens on the pattern found. The appended pattern of LYNX's
+    // other "New pattern" commands is appendNewPattern().
+    newPatternButton.setTooltip (tr ("New pattern (find first / next empty)"));
+    newPatternButton.onClick = [this] { runAction ("pattern.firstEmpty"); };
+    newPatternButton.onRightClick = [this] { nextEmptyPattern(); };
 
     swingSlider.setRange (0.0, 1.0, 0.01);
     swingSlider.setDoubleClickReturnValue (true, 0.0);
@@ -1261,13 +1264,13 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         const auto channel = engine.getSelectedChannel();
         if (! notes.empty() && std::none_of (notes.begin(), notes.end(), [channel] (const Note& n) { return n.channel == channel; }))
             engine.setSelectedChannel (notes.front().channel);
-        openPianoRoll();
+        openPianoRollAt (playlist.takeOpenedAtPatternTick());
     };
     // round 190qp: a clip of an instrument track in Track-only mode / the Simple layout (its channel already selected)
     playlist.onOpenTrackClipNotes = [this] (int track) {
         if (layoutStyle == layoutstyle::Style::simple && simpleWorkflow != nullptr && simpleWorkflow->openNotesOf (track))
             return;
-        openPianoRoll();
+        openPianoRollAt (playlist.takeOpenedAtPatternTick());
     };
     // FL 2026 (round 190so): a Picker pattern opens what "Edit patterns in" says, as a clip does; Alt changes nothing there.
     // PR #344's extra: always the Piano roll (core/PlaylistViewOptions.h › patternclipopen)
@@ -1275,14 +1278,17 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         const auto& song = engine.getSong();
         const auto p = song.currentPattern;
         const auto notes = p >= 0 && p < (int) song.patterns.size() && hasPianoRollNotes (song.patterns[(std::size_t) p]);
+        const auto* lane = p >= 0 && p < (int) song.patterns.size() ? PlaylistComponent::firstEventLane (song.patterns[(std::size_t) p]) : nullptr;
         if (patternclipopen::opensPianoRoll (PlaylistComponent::editPatternsIn, notes, false))
             openPianoRoll();
+        else if (patternclipopen::opensEventEditor (PlaylistComponent::editPatternsIn, notes, lane != nullptr, false))
+            openEventEditor (engine, lane->target); // (round 190zp-c: Piano roll or event editor)
         else
             showPanel (Panel::channelRack);
     };
     picker.onPatternMenu = [this] { makePatternMenu (picker.pickedPatterns()).showMenuAsync (juce::PopupMenu::Options().withMousePosition()); };
     picker.onOptionsChanged = [this] { saveUiSettings(); }; // (round 190yq: Show empty patterns)
-    picker.onNewPattern = [this] { newPatternButton.onClick(); };
+    picker.onNewPattern = [this] { appendNewPattern(); };
     playlist.onRenamePattern = [this] (int p) { showRenamePattern (p); };
     playlist.onGeneratorAdded = [this] (int channel, InstrumentKind kind) { rack.openGeneratorWindow (channel, kind); }; // round 190dx
     playlist.onViewOptionChanged = [this] { saveUiSettings(); };
@@ -1477,6 +1483,18 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     mapmode::tag (tempoDisplay, remotemap::Target::parameter ({ AutomationTargetKind::tempo, 0, 0, 0 }));
     setTypingPiano (typingPiano);
     setKeyboardSettingsListener ([this] { saveUiSettings(); }); // round 190ds: the keyboards' modes are UI settings
+    // round 190zp-c (K-layoutPattern 3ef80d): the tool windows a project reopens with (ToolWindow.h)
+    setToolWindowReopener ([this] (const juce::String& kind, bool queryOnly) {
+        const bool known = kind == "touch-keyboard" || kind == "history" || kind == "tracker" || kind == "tempo-tapper" || kind == "plugin-monitor";
+        if (! known || queryOnly)
+            return known;
+        if (kind == "touch-keyboard" && ! isTouchKeyboardOpen()) toggleTouchKeyboard (engine);
+        else if (kind == "history") showHistory();
+        else if (kind == "tracker" && ! isTrackerOpen()) openTracker (engine);
+        else if (kind == "tempo-tapper") openTempoTapper (engine);
+        else if (kind == "plugin-monitor") showPluginMonitor (engine);
+        return true;
+    });
     setTypingKeyLetters ([this] (int key) -> std::string {
         // the letter of the typing key that plays `key` (FL's layout; the first key of the layout that does), Keys mode
         if (! typingPiano)
@@ -1816,6 +1834,7 @@ MainComponent::~MainComponent()
     if (simpleWorkflow != nullptr) // (round 190ds: the same for the Simple dock's Editor tab)
         simpleWorkflow->releaseEditor();
     setKeyboardSettingsListener (nullptr);
+    setToolWindowReopener (nullptr);
     setTypingKeyLetters (nullptr);
     juce::Desktop::getInstance().removeGlobalMouseListener (&dockClickWatcher);
     juce::Desktop::getInstance().removeGlobalMouseListener (&simpleClickKeys);
@@ -1852,6 +1871,7 @@ MainComponent::~MainComponent()
     ChannelRackComponent::shortcutText = nullptr;
     MixerStrips::keysHere = nullptr; // (round 190zg-b)
     SimpleDock::shortcutText = nullptr; // (round 190yv)
+    starterKitTemplates = nullptr; // (round 190zp-B)
     ui::onValueMenuEditMap = nullptr;
     mapmode::onEditMap = nullptr; // (round 190yz)
     saveUiSettings();
@@ -3521,6 +3541,13 @@ bool MainComponent::runLiveKey (livekeys::Command command)
         case C::browser: return runAction ("panel.browser");
         case C::follow: return runAction ("playlist.follow");
         case C::consolidate: return runAction ("tools.consolidateSelection");
+        case C::overview: // round 190zp-B (audit be0689): Live's View › Overview, the Session's strip of the Arrangement
+            if (clipGridView == nullptr)
+                return false;
+            clipGridOverviewShown() = ! clipGridOverviewShown();
+            playlistArea.resized();
+            saveUiSettings();
+            return true;
         case C::optimizeHeight: // round 190vt (QW-L2): the Arrangement's (Playlist's) tracks fill the view; again: back
             if ((clipGridView != nullptr && shownGridView == PlaylistArea::GridView::grid) || ! workspace.isPanelVisible (Panel::playlist)
                 || workspace.getFocused() != Panel::playlist)
@@ -3751,6 +3778,11 @@ void MainComponent::addContextMenusToPalette (std::vector<PaletteItem>& items)
         const auto menu = target->contextMenuForPalette (title);
         if (menu.getNumItems() > 0)
             addMenuItems (items, menu, tr (name) + " > " + (title.isEmpty() ? tr ("Selection") : title)); // (apart from the panel menu's own rows)
+        std::vector<std::pair<juce::String, juce::PopupMenu>> more; // round 190zp-c: the panel's other menus for the selection
+        target->moreContextMenusForPalette (more);
+        for (const auto& [moreTitle, moreMenu] : more)
+            if (moreMenu.getNumItems() > 0)
+                addMenuItems (items, moreMenu, tr (name) + " > " + moreTitle);
     }
 }
 
@@ -3819,6 +3851,7 @@ std::vector<PaletteItem> MainComponent::commandPaletteItems()
         };
         items.push_back (std::move (p));
     }
+    addCustomActionsToPalette (items); // round 190zp-c (C-palette 3a8b63): the user's Custom actions and their window
     // 4. the Settings pages
     const std::pair<SettingsPage, const char*> pages[] = { { SettingsPage::midi, TR_NOOP ("MIDI") },       { SettingsPage::audio, TR_NOOP ("Audio") },
                                                            { SettingsPage::general, TR_NOOP ("General") }, { SettingsPage::files, TR_NOOP ("Files") },
@@ -4381,6 +4414,7 @@ bool MainComponent::runAction (const std::string& id)
             showRenamePattern (engine.getSong().currentPattern);
     }
     else if (id.rfind ("pianoRoll.", 0) == 0) return pianoRoll.runAction (id);
+    else if (const auto custom = customactions::slotOf (id); custom >= 0) return runCustomAction (custom); // round 190zp-c
     else if (is ("playlist.pickerPanel")) setPickerPanelOn (! pickerPanelOn);
     else if (workflowextras::runAction (id)) return true; // round 190iu: its switches (Playlist menu)
     else if (id.rfind ("playlist.", 0) == 0) return playlist.runAction (id);
@@ -5017,10 +5051,22 @@ void MainComponent::loadUiSettings()
         engine.setRecordOptions (o);
     }
 
-    // round 190yl (K-animation: the system's reduce-motion switch): until the user sets Settings › Animations, it follows
-    // the OS's "Show animations" (Windows: Accessibility › Visual effects); a saved key below wins
-    if (std::none_of (lines.begin(), lines.end(), [] (const juce::String& l) { return l.trim().startsWith ("uiAnimations="); }))
-        ui::motion::enabled() = ! skin::osReducedMotion();
+    // issue #520 (round 190zp; round 190yl had Windows only, and lost it at the first save, which always wrote
+    // "uiAnimations="): Settings › General › Reduce motion = Follow system (default) / On / Off ("reduceMotion" 0 / 1 / 2).
+    // An older file without that key: "uiAnimations=0" was the user's Off (= Reduce motion On), "=1" was the default.
+    {
+        const auto valueOf = [&lines] (const char* key) -> juce::String {
+            for (const auto& l : lines)
+                if (l.trim().startsWith (juce::String (key) + "="))
+                    return l.fromFirstOccurrenceOf ("=", false, false).trim();
+            return {};
+        };
+        const auto saved = valueOf ("reduceMotion"), legacy = valueOf ("uiAnimations");
+        ui::motion::reduce() = saved.isNotEmpty() ? (ui::motion::Reduce) juce::jlimit (0, 2, saved.getIntValue())
+                             : legacy == "0"     ? ui::motion::Reduce::on
+                                                 : ui::motion::Reduce::followSystem;
+        ui::motion::enabled() = ui::motion::animationsFor (ui::motion::reduce(), skin::osReducedMotion());
+    }
     undokeys::SettingsReader undoSetting; // "Alternate undo mode" (round 190mz: two keys, read in any order)
     bool keyLabelsRead = false; // (round 190vt: FL's Key labels win over the older every-key switch)
     for (const auto& line : lines)
@@ -5169,8 +5215,8 @@ void MainComponent::loadUiSettings()
         }
         else if (key == "backgroundAnimationCap") // round 190zh (ui/FrameTicker.h; on unless saved off)
             ui::FrameTicker::backgroundCap() = on;
-        else if (key == "uiAnimations") // round 179a (ui/Motion.h)
-            ui::motion::enabled() = on;
+        else if (key == "uiAnimations" || key == "reduceMotion") // round 179a / issue #520: read before this loop (ui/Motion.h)
+            continue;
         else if (key == "artMotion")
             skin::setArtMotion (on);
         else if (key == "waveStereo")
@@ -5317,6 +5363,8 @@ void MainComponent::loadUiSettings()
             clipGridRecordOnSceneLaunch() = on;
         else if (key == "clipGridClassicLook") // round 190ig: the clip grid without Live's look
             clipGridClassicLook() = on;
+        else if (key == "sessionOverview") // round 190zp-B (be0689): Live's View › Overview in the Session view
+            clipGridOverviewShown() = on;
         else if (key == "tallLiveLanes") // round 190jn: the Arrangement's 38 px lanes in Live's look (19 px by default)
             playlistTallLiveLanes() = on;
         else if (key == "infoViewShown") // round 190jn: Live's Info View in the detail view
@@ -5396,9 +5444,11 @@ void MainComponent::loadUiSettings()
         else if (key == "uiScale")
             toolbarLayout.uiScale = toolbarlayout::clampScale (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "editPatternsIn")
-            PlaylistComponent::editPatternsIn = juce::jlimit (0, 2, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
+            PlaylistComponent::editPatternsIn = juce::jlimit (0, 3, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "autosaveMinutes")
             autosaveMinutes = prefs::clampAutosaveMinutes (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
+        else if (key == "editPatternsScroll") // (round 190zp-c; written only when on)
+            PlaylistComponent::editPatternsScroll = on;
         else if (key == "autosaveBeforeRisky") // (round 190yw; written only when on)
             autosaveBeforeRisky = on;
         else if (key == "askUnusedRecordings")
@@ -5539,6 +5589,8 @@ void MainComponent::loadUiSettings()
             newProjectDefaults().readKey (key.toStdString(), line.fromFirstOccurrenceOf ("=", false, false).trim().toStdString());
         else if (key == "mixerWaveforms") // round 190lr (DF-60)
             MixerStrips::meterWaveforms = line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue() != 0;
+        else if (key == "mixerInspectorLeft") // round 190zp-c (C-mixer fdec81)
+            MixerComponent::inspectorLeft = line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue() != 0;
         else if (key == "mixerUsedOnly")
             MixerStrips::showUsedOnly = on;
         else if (key == "mixerPeakValues") // round 190qh (D2-VF5)
@@ -5672,7 +5724,8 @@ void MainComponent::saveUiSettings()
                                       + "\nreducedEffects=" + juce::String (skin::reducedEffects() ? 1 : 0)
                                       + "\nanimationRate=" + juce::String (ui::FrameTicker::rateLimit())
                                       + "\nbackgroundAnimationCap=" + juce::String (ui::FrameTicker::backgroundCap() ? 1 : 0)
-                                      + "\nuiAnimations=" + juce::String (ui::motion::enabled() ? 1 : 0)
+                                      + "\nreduceMotion=" + juce::String ((int) ui::motion::reduce()) // (issue #520)
+                                      + "\nuiAnimations=" + juce::String (ui::motion::reduce() == ui::motion::Reduce::on ? 0 : 1) // (older versions)
                                       + "\nartMotion=" + juce::String (skin::artMotion() ? 1 : 0)
                                       + "\npluginStyle=" + juce::String (skin::forcedStyle() < 0 ? "Automatic" : skin::styleName ((skin::Style) skin::forcedStyle()))
                                       + "\npluginStyleOverrides=" + skin::overridesToString()
@@ -5727,6 +5780,7 @@ void MainComponent::saveUiSettings()
                                       + "\nclipSelectOnLaunch=" + juce::String (clipGridSelectOnLaunch() ? 1 : 0)
                                       + "\nsceneRecordOnLaunch=" + juce::String (clipGridRecordOnSceneLaunch() ? 1 : 0)
                                       + "\nclipGridClassicLook=" + juce::String (clipGridClassicLook() ? 1 : 0)
+                                      + "\nsessionOverview=" + juce::String (clipGridOverviewShown() ? 1 : 0)
                                       + "\ntallLiveLanes=" + juce::String (playlistTallLiveLanes() ? 1 : 0)
                                       + "\ninfoViewShown=" + juce::String (DetailView::infoViewShown ? 1 : 0)
                                       + "\nsessionButtonRow=" + juce::String (sessionButtonRowShown ? 1 : 0)
@@ -5770,6 +5824,7 @@ void MainComponent::saveUiSettings()
                                       + "\ntoolbarPinOptions=" + lynx::utf8text::toJuce (toolbarlayout::pinOptionsToString (toolbarLayout)) // (round 190xm)
                                       + "\nautosaveMinutes=" + juce::String (autosaveMinutes) + "\nautosaveKeep=" + juce::String (autosaveKeep)
                                       + (autosaveBeforeRisky ? juce::String ("\nautosaveBeforeRisky=1") : juce::String()) // (round 190yw)
+                                      + (PlaylistComponent::editPatternsScroll ? juce::String ("\neditPatternsScroll=1") : juce::String()) // (round 190zp-c)
                                       + "\naskUnusedRecordings=" + juce::String (askUnusedRecordings ? 1 : 0)
                                       + "\naskSaveWindow=" + juce::String (askSaveWindow ? 1 : 0)
                                       + "\nmessagesHidden=" + messages::hiddenList()
@@ -5825,7 +5880,7 @@ void MainComponent::saveUiSettings()
                                       + "\nmetronomeOn=" + juce::String (engine.getTransport().metronome.load() ? 1 : 0)
                                       + "\nrecordCatchWindow=" + juce::String (engine.getRecordOptions().catchWindow)
                                       + "\nrecordCompensateOutput=" + juce::String (engine.getRecordOptions().compensateOutput ? 1 : 0)
-                                      + "\nrecordPostRoll=" + juce::String (engine.getRecordOptions().postRollBars) + "\nmixerUsedOnly=" + juce::String (MixerStrips::showUsedOnly ? 1 : 0) + "\nmixerWaveforms=" + juce::String (MixerStrips::meterWaveforms ? 1 : 0) + "\nmixerPeakValues=" + juce::String (MixerStrips::showPeakValues ? 1 : 0) + "\nmixerCorrelation=" + juce::String (MixerStrips::showCorrelation ? 1 : 0) + "\naudioEditorWheelScrolls=" + juce::String (audioEditorWheelScrollsLynx() ? 1 : 0) + "\naudioEditorAlternateUndo=" + juce::String (undokeys::audioEditorFollowsAlternate() ? 1 : 0) + "\naudioEditorLargeUndo=" + juce::String (audioEditorLargeUndoDefault() ? 1 : 0) + "\nmixerLoudness=" + juce::String (MixerStrips::showLoudness ? 1 : 0) + "\nmixerLoudnessSimple=" + juce::String (MixerStrips::showLoudnessSimple ? 1 : 0) + "\nmixerPhase=" + juce::String (MixerStrips::showPhase ? 1 : 0) + "\nmixerGoniometer=" + juce::String (MixerStrips::phaseGoniometer ? 1 : 0) + "\nmixerStripInserts=" + juce::String (MixerStrips::showStripInserts ? 1 : 0) + "\ngrossBeatFlLocator=" + juce::String (gblocator::flStyle() ? 1 : 0) + "\nmixerKeepLostLinks=" + juce::String (MixerStrips::keepLostLinks ? 1 : 0) + "\nmixerFollowPlaylist=" + juce::String (MixerStrips::followPlaylist ? 1 : 0) + "\nmixerLayout=" + juce::String ((int) MixerStrips::layout)
+                                      + "\nrecordPostRoll=" + juce::String (engine.getRecordOptions().postRollBars) + "\nmixerUsedOnly=" + juce::String (MixerStrips::showUsedOnly ? 1 : 0) + "\nmixerWaveforms=" + juce::String (MixerStrips::meterWaveforms ? 1 : 0) + "\nmixerInspectorLeft=" + juce::String (MixerComponent::inspectorLeft ? 1 : 0) + "\nmixerPeakValues=" + juce::String (MixerStrips::showPeakValues ? 1 : 0) + "\nmixerCorrelation=" + juce::String (MixerStrips::showCorrelation ? 1 : 0) + "\naudioEditorWheelScrolls=" + juce::String (audioEditorWheelScrollsLynx() ? 1 : 0) + "\naudioEditorAlternateUndo=" + juce::String (undokeys::audioEditorFollowsAlternate() ? 1 : 0) + "\naudioEditorLargeUndo=" + juce::String (audioEditorLargeUndoDefault() ? 1 : 0) + "\nmixerLoudness=" + juce::String (MixerStrips::showLoudness ? 1 : 0) + "\nmixerLoudnessSimple=" + juce::String (MixerStrips::showLoudnessSimple ? 1 : 0) + "\nmixerPhase=" + juce::String (MixerStrips::showPhase ? 1 : 0) + "\nmixerGoniometer=" + juce::String (MixerStrips::phaseGoniometer ? 1 : 0) + "\nmixerStripInserts=" + juce::String (MixerStrips::showStripInserts ? 1 : 0) + "\ngrossBeatFlLocator=" + juce::String (gblocator::flStyle() ? 1 : 0) + "\nmixerKeepLostLinks=" + juce::String (MixerStrips::keepLostLinks ? 1 : 0) + "\nmixerFollowPlaylist=" + juce::String (MixerStrips::followPlaylist ? 1 : 0) + "\nmixerLayout=" + juce::String ((int) MixerStrips::layout)
                                       + "\nquantizeSongJumps=" + juce::String (engine.quantizeSongJumps.load()) + "\n"
                                       + juce::String (newProjectDefaults().toText()));
     // round 190qk (core/ExtrasDefaults.h): the LYNX extras the user set, so the others follow a new default
@@ -6101,6 +6156,21 @@ void MainComponent::openPianoRoll()
 {
     showPanel (Panel::pianoRoll);
     pianoRoll.scrollToNotes();
+}
+
+void MainComponent::openPianoRollAt (double patternTick)
+{
+    // round 190zp-c: the Playlist menu's Edit patterns in › Scroll to position (FL's start time, see
+    // PlaylistComponent::openClipSource): the zoom stays (no fit to the whole pattern, which would leave nothing to
+    // scroll) and the view starts at that tick; -1 = FL's usual opening
+    if (patternTick < 0.0)
+    {
+        openPianoRoll();
+        return;
+    }
+    showPanel (Panel::pianoRoll);
+    pianoRoll.scrollToNotes (false);
+    pianoRoll.centreOnTick (patternTick, 0.0);
 }
 
 void MainComponent::saveLayoutAs()
@@ -6403,6 +6473,8 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     {
         clipGridView = makeClipGrid (engine);
         clipGridView->setComponentID ("clipGrid"); // (round 190pg: --demo cells: a slot, a scene's launch button)
+        if (persistent && viewProjectFile != juce::File() && projectviews::store().loaded) // (round 190zp-B, b98e4f: its widths and scroll)
+            setClipGridViewState (*clipGridView, projectviews::get (viewProjectFile, "clipGrid"));
         clipGridSwitch = std::make_unique<ClipGridSwitch> ([this] (PlaylistArea::GridView view) { setClipGridView (view); });
         if (auto* flip = dynamic_cast<ClipGridSwitch*> (clipGridSwitch.get())) // (round 190ef)
         {
@@ -6629,6 +6701,8 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     if (! clipLaunch && detailView != nullptr) // (round 183a: a docked Piano roll goes back to its panel)
         detailView->releaseEditor();
     layoutStyle = style;
+    if (style != from)
+        toolWindowsStyleChanged ((int) from, (int) style); // round 190zp-c (K-layoutPattern 3ef80d): each style its windows
     // round 190yl (audit K-a11yKeyboard db39cb, Live capture 190yl L2: Live's Computer MIDI Keyboard is off in a new set):
     // the typing keyboard's on / off is kept for the Clip-launch layout apart from the other two (off there at first)
     if ((from == Style::clipLaunch) != (style == Style::clipLaunch))
@@ -6784,6 +6858,11 @@ void MainComponent::addLayoutStyleItems (juce::PopupMenu& menu)
             refreshClipGrid (*clipGridView);
             saveUiSettings();
         });
+    // round 190zp-B (audit be0689; capture 190zg lv02-view-session-menu.png): Live's View › "Overview  Ctrl+Alt+O", here
+    // the Session view's strip of the Arrangement (not ticked by default, as in Live's Session)
+    if (isClipLaunchWorkflow() && clipGridView != nullptr)
+        menu.addItem (tr ("Overview") + livekeys::menuKey (livekeys::Command::overview, layoutStyle), true, clipGridOverviewShown(),
+                      [this] { runLiveKey (livekeys::Command::overview); });
     // round 190ig: the clip grid in Live's look (the default) or round 181a's (an option, add-never-remove); round 190jn:
     // the same switch takes the Session mixer, the Arrangement, the Clip / Device View and the status strip with it
     if (isClipLaunchWorkflow() && clipGridView != nullptr)
@@ -7200,6 +7279,16 @@ void MainComponent::stepPatternFromSelector (int delta)
         selectPattern (stepPattern (song, delta));
 }
 
+void MainComponent::appendNewPattern()
+{
+    engine.editSong ([] (Song& s) {
+        Pattern p;
+        p.name = newPatternName (s);
+        s.patterns.push_back (std::move (p));
+        s.currentPattern = (int) s.patterns.size() - 1;
+    });
+}
+
 void MainComponent::nextEmptyPattern()
 {
     engine.editSong ([] (Song& s) { gotoNextEmptyPattern (s); });
@@ -7411,6 +7500,37 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                 for (juce::PopupMenu::MenuItemIterator it (tools); it.next();)
                     pickerPanel.addItem (it.getItem());
                 menu.addSubMenu (tr ("Picker panel"), pickerPanel);
+            }
+            {
+                // round 190zp-c (C-patterns 81f060): FL's Playlist menu › Edit patterns in (EEEditPatternsInMenu, after Target
+                // channel / Current clip source in FL's menu; its captions and hints): the setting of Settings › General,
+                // then "Scroll to position" (EEEditPatternsAdjustStartTimeMenu, off in FL's DFM)
+                juce::PopupMenu editIn;
+                const std::pair<const char*, const char*> choices[] {
+                    { TR_NOOP ("Automatic"), TR_NOOP ("Edit patterns in the piano roll when there are notes, otherwise use the channel rack") },
+                    { TR_NOOP ("Channel rack"), TR_NOOP ("Always edit patterns in the channel rack") },
+                    { TR_NOOP ("Piano roll"), TR_NOOP ("Always edit patterns in the piano roll") },
+                    { TR_NOOP ("Piano roll or event editor"), TR_NOOP ("Edit patterns in the event editor when there are events and no piano roll notes") },
+                };
+                for (int i = 0; i < 4; ++i)
+                    quickpick::addRadioItem (editIn, tr (choices[i].first), PlaylistComponent::editPatternsIn == i, [this, i] {
+                        PlaylistComponent::editPatternsIn = i;
+                        saveUiSettings();
+                    });
+                {
+                    int i = 0;
+                    for (juce::PopupMenu::MenuItemIterator it (editIn); it.next() && i < 4; ++i)
+                        ui::setMenuItemHint (it.getItem(), tr (choices[i].second));
+                }
+                editIn.addSeparator();
+                juce::PopupMenu::Item scroll (tr ("Scroll to position"));
+                scroll.setTicked (PlaylistComponent::editPatternsScroll).setAction ([this] {
+                    PlaylistComponent::editPatternsScroll = ! PlaylistComponent::editPatternsScroll;
+                    saveUiSettings();
+                });
+                ui::setMenuItemHint (scroll, tr ("Adjust the position in the editor to where you clicked on the pattern clip"));
+                editIn.addItem (std::move (scroll));
+                menu.addSubMenu (tr ("Edit patterns in"), editIn);
             }
             action (menu, "playlist.stretchMode", tr ("Stretch audio when resizing audio clips"), true, EditorGlobals::get().stretchOnResize);
             {
@@ -7671,7 +7791,7 @@ void MainComponent::toggleProjectPicker()
         if (safe == nullptr || index >= (int) safe->engine.getSong().patterns.size()) // (round 190rf: a tile of the song before)
             return;
         if (index < 0)
-            safe->newPatternButton.onClick();
+            safe->appendNewPattern();
         else
             safe->selectPattern (index);
     };
@@ -8079,6 +8199,10 @@ void MainComponent::rememberProjectView()
     projectviews::set (file, "playlist." + juce::String ((int) layoutStyle), playlist.viewState());
     if (detailView != nullptr)
         projectviews::set (file, "deviceScroll", detailView->chainScrollState());
+    if (clipGridView != nullptr) // round 190zp-B (b98e4f): the Session's column widths and scroll (tell 190zp sub-round C)
+        projectviews::set (file, "clipGrid", clipGridViewState (*clipGridView));
+    toolWindowsRemember (file, (int) layoutStyle); // round 190zp-c (K-layoutPattern 3ef80d)
+    mixer.rememberViewState (file);                // round 190zp-c (C-mixer f869ab)
     projectviews::save (true); // (only when a view changed; round 190zo-D: off the message thread, an open calls this)
 }
 
@@ -8093,6 +8217,10 @@ void MainComponent::restoreProjectView (const juce::File& project)
         platform::testModeLog ("project view restored: " + project.getFileName());
     if (detailView != nullptr)
         detailView->restoreChainScrollState (projectviews::get (project, "deviceScroll"));
+    if (clipGridView != nullptr) // round 190zp-B (b98e4f)
+        setClipGridViewState (*clipGridView, projectviews::get (project, "clipGrid"));
+    toolWindowsProjectOpened (project, (int) layoutStyle); // round 190zp-c (K-layoutPattern 3ef80d)
+    mixer.restoreViewState (project);                     // round 190zp-c (C-mixer f869ab)
 }
 
 void MainComponent::applyProjectWindowLayout (const ProjectFile::WindowLayout& layout)
@@ -9095,7 +9223,7 @@ void MainComponent::showRackPatternList()
             menu.addItem (lynx::utf8text::toJuce (song.patterns[(std::size_t) i].name), true, i == song.currentPattern, [this, i] { selectPattern (i); });
 
     menu.addSeparator();
-    menu.addItem (tr ("New pattern"), [this] { newPatternButton.onClick(); });
+    menu.addItem (tr ("New pattern"), [this] { appendNewPattern(); });
     menu.addItem (tr ("Rename and color the pattern") + shortcutText ("pattern.rename"), [this] { runAction ("pattern.rename"); });
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&rackPatternSelector));
 }
@@ -10111,7 +10239,7 @@ void MainComponent::setQuickTips()
     tip (gridBox, tr ("Snap"));
     tip (snapToggleButton, tr ("Snap on / off"));
     tip (patternBox, tr ("Pattern"));
-    tip (newPatternButton, tr ("New pattern"));
+    tip (newPatternButton, tr ("New pattern (find first / next empty)"), "pattern.firstEmpty"); // (FL's hint, round 190zp-c)
     tip (patternMenuButton, tr ("Pattern options"));
     tip (perfMeter, tr ("CPU, memory and polyphony"));
     tip (chordPanel, tr ("Detected chord"));
@@ -10639,6 +10767,8 @@ void MainComponent::workClockTick()
 
 void MainComponent::timerCallback()
 {
+    // round 190zp (audit C-nativeEditorKit 59e176): the Themed plugin art moves while the song plays (or under the pointer)
+    skin::setArtSongPlaying (engine.getTransport().playing.load (std::memory_order_relaxed));
     {
         // The metronome hint shows its own and the project's PDC, in the hint bar; the text is rebuilt only when they change.
         const auto& plan = engine.getPdcPlan();
@@ -12219,8 +12349,12 @@ void MainComponent::newProject (bool askAlways)
             return;
         }
         showNewProjectDialog ([safe = juce::Component::SafePointer<MainComponent> (this)] (Song song, juce::File file) {
-            if (safe != nullptr)
-                safe->startNewProject (std::move (song), file);
+            if (safe == nullptr)
+                return;
+            safe->startNewProject (std::move (song), file);
+            // round 190zp-B (20e675): a starter kit template adds its Sampler track (Simple layout)
+            if (const auto kit = takeChosenStarterKit(); ! kit.empty() && safe->simpleWorkflow != nullptr && safe->layoutStyle == layoutstyle::Style::simple)
+                safe->simpleWorkflow->addStarterKit (kit);
         });
     });
 }
@@ -13040,7 +13174,8 @@ juce::Component* MainComponent::guideAnchor (howto::Window w)
         case howto::Window::tracker: c = findToolWindow ("tracker"); break;
         case howto::Window::settings: c = findToolWindow ("settings"); break;
         case howto::Window::channelSettings: // (round 190xj: tool windows with several keys; the card sits at the centre)
-        case howto::Window::audioEditor: break;
+        case howto::Window::audioEditor:
+        case howto::Window::eventEditor: break; // (round 190zp-a)
     }
     return c != nullptr && c->isShowing() ? c : nullptr;
 }
@@ -13100,6 +13235,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.backgroundAnimationCap = ui::FrameTicker::backgroundCap();
         o.artMotion = skin::artMotion();
         o.uiAnimations = ui::motion::enabled();
+        o.reduceMotion = (int) ui::motion::reduce(); // (issue #520)
         o.gpuRendering = gpuRenderingEnabled();
         o.editorsInMainWindow = editorsInMainWindowSetting(); // (round 190jy)
         o.pluginStyle = skin::forcedStyle();
@@ -13164,7 +13300,8 @@ SettingsHooks MainComponent::settingsHooks()
         theme::menus::setCompact (o.compactMenus);
         ui::FrameTicker::rateLimit() = o.animationRate; // (the tickers read it every frame)
         ui::FrameTicker::backgroundCap() = o.backgroundAnimationCap;
-        ui::motion::enabled() = o.uiAnimations;
+        ui::motion::reduce() = (ui::motion::Reduce) juce::jlimit (0, 2, o.reduceMotion); // (issue #520)
+        ui::motion::enabled() = ui::motion::animationsFor (ui::motion::reduce(), skin::osReducedMotion());
         if (o.reducedEffects != skin::reducedEffects() || o.pluginStyle != skin::forcedStyle() || o.artMotion != skin::artMotion())
         {
             skin::setArtMotion (o.artMotion);
@@ -13247,7 +13384,7 @@ SettingsHooks MainComponent::settingsHooks()
             setStretchedClipsLoop (o.stretchedClipsLoop);
             self.repaint(); // the Playlist draws what plays
         }
-        PlaylistComponent::editPatternsIn = juce::jlimit (0, 2, o.editPatternsIn);
+        PlaylistComponent::editPatternsIn = juce::jlimit (0, 3, o.editPatternsIn);
         knobwheel::mode() = knobwheel::clamp (o.knobWheel); // (issue #302)
         if (macmenu::clamp (o.macMenuBar) != macmenu::mode()) // (issue #322: the menus in or out of macOS's menu bar)
         {
@@ -14621,7 +14758,7 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
                             : tr ("Automation for last tweaked parameter"))
                           + shortcutText ("automation.lastTweaked"),
                       last.has_value(), false, [this] { runAction ("automation.lastTweaked"); });
-        menu.addItem (tr ("Pattern"), [this] { newPatternButton.onClick(); });
+        menu.addItem (tr ("Pattern"), [this] { appendNewPattern(); });
         menu.addItem (tr ("Plugin manager..."), [this] { showPluginManager(); });
         // round 190zb_c (H-scan ac4ab4): FL's Add › Refresh plugin list (fast scan): new plugin files listed, no plugin code run
         menu.addItem (tr ("Refresh plugin list (fast scan)"), ! engine.getPluginHost().backgroundScan().running, false,
@@ -15696,7 +15833,7 @@ void MainComponent::rememberRecent (const juce::File& file)
     menuItemsChanged();
 }
 
-std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::KeyMap* keyMapIn, std::function<void()> onManageShortcuts)
+std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::KeyMap* keyMapIn, std::function<void()> onManageShortcuts, int maxWidth)
 {
     // shortcut sheet: sections of "keys - action" rows, in two columns. Issue #327 (round 190sj): the rows are keys::sheet's
     // (core/KeyMap.h): every key shown is a key-map action, written with the live map's keys (a remapped one too; macOS: ⌘ / ⌥)
@@ -15743,7 +15880,7 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
 
     struct Sheet final : juce::Component
     {
-        Sheet (std::vector<Section> s, std::vector<std::pair<juce::String, juce::String>> f, std::function<void()> onManage)
+        Sheet (std::vector<Section> s, std::vector<std::pair<juce::String, juce::String>> f, std::function<void()> onManage, int maxWidth)
             : sections (std::move (s)), fkeys (std::move (f))
         {
             // issue #234 (round 190ns): the way to change these keys, in the free space under the first columns (FL's
@@ -15763,13 +15900,89 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
                 addAndMakeVisible (manageNote);
                 addAndMakeVisible (manage);
             }
-            auto firstColumn = 20; // (where paint() ends the first column: General and Workspace)
-            for (std::size_t i = 0; i < 2 && i < sections.size(); ++i)
-                firstColumn += 28 + (int) sections[i].rows.size() * 24 + 14;
-            setSize (1500, std::max ({ 520, 20 + 28 + (int) fkeys.size() * 22 + 20, onManageShown() ? firstColumn + 8 + 24 + 20 : 0 }));
+            // Round 190zp-a (audit K-scaling d811da: "F1 sheet 1500 px"): the sheet reflows to the room it has. Four columns
+            // of FL's sheet width (1500 px) where they fit, else three or two, each at least `minColumn` wide (more at a
+            // larger Text size); the sections flow down the columns and the sheet grows taller (the window scrolls it then)
+            const auto minColumn = juce::roundToInt (300.0f * (float) juce::jmax (100, theme::textSize()) / 100.0f);
+            auto width = maxWidth > 0 ? juce::jmin (1500, maxWidth) : 1500;
+            columns = 4;
+            while (columns > 2 && width < 24 + columns * (minColumn + 24))
+                --columns;
+            if (columns < 4) // (no wider than a column of the four-column sheet; two columns scroll on a narrower screen)
+                width = juce::jmin (width, 24 + columns * (24 + juce::jmax (minColumn, (1500 - 5 * 24) / 4)));
+            width = juce::jmax (width, 24 + columns * (minColumn + 24));
+            place (width);
+            auto firstColumn = 20; // (where the first column ends: the link goes under it)
+            for (std::size_t i = 0; i < placed.size(); ++i)
+                if (placed[i].column == 0)
+                    firstColumn = juce::jmax (firstColumn, placed[i].bottom);
+            setSize (width, std::max ({ 520, tallest + 20, onManageShown() ? firstColumn + 8 + 24 + 20 : 0 }));
         }
 
         bool onManageShown() const { return manage.isVisible(); }
+
+        // where each section (and, last, the Function keys block) goes: its column, its top, its bottom
+        struct Placed
+        {
+            int column = 0, y = 20, bottom = 20;
+        };
+        int columnWidthFor (int width) const { return (width - (columns + 1) * 24) / columns; }
+        // (round 190zp-a: the rows grow with Text size; at 100 % they are the old 24 / 40 / 22 px, the key chips 18 px)
+        static int textLine() { return (int) std::ceil (theme::font (theme::type::body).getHeight()); }
+        static int rowHeight() { return juce::jmax (24, textLine() + 7); }
+        static int twoRowHeight() { return juce::jmax (40, 2 * textLine() + 6); }
+        static int fkeyRowHeight() { return juce::jmax (22, textLine() + 5); }
+        static int chipHeight() { return juce::jmax (18, (int) std::ceil (theme::font (theme::type::small, true).getHeight()) + 4); }
+        int rowsHeight (const Section& section, int columnWidth) const
+        {
+            auto h = 28;
+            const auto keyFont = theme::font (theme::type::small, true), actionFont = theme::font (theme::type::body);
+            for (const auto& row : section.rows)
+            {
+                const auto keyWidth = juce::roundToInt (textcache::stringWidth (keyFont, row.keys)) + 14;
+                h += textcache::stringWidth (actionFont, row.action) > (float) (columnWidth - keyWidth - 10) ? twoRowHeight() : rowHeight();
+            }
+            return h + 14;
+        }
+        void place (int width)
+        {
+            placed.assign (sections.size() + 1, {});
+            const auto columnWidth = columnWidthFor (width);
+            std::vector<int> heights;
+            for (const auto& section : sections)
+                heights.push_back (rowsHeight (section, columnWidth));
+            heights.push_back (28 + (int) fkeys.size() * fkeyRowHeight());
+            std::vector<int> columnOf (heights.size(), 0);
+            if (columns == 4) // FL's own order: General and Workspace | the next | the rest | Function keys (as before)
+                for (std::size_t i = 0; i < sections.size(); ++i)
+                    columnOf[i] = i < 2 ? 0 : i == 2 ? 1 : 2;
+            else // fewer columns: the blocks in order, a new column once this one holds its share of the height
+            {
+                const auto total = std::accumulate (heights.begin(), heights.end(), 0);
+                int column = 0, used = 0;
+                for (std::size_t i = 0; i < heights.size(); ++i)
+                {
+                    if (used > 0 && column < columns - 1 && used + heights[i] / 2 > (total + columns - 1) / columns)
+                    {
+                        ++column;
+                        used = 0;
+                    }
+                    columnOf[i] = column;
+                    used += heights[i];
+                }
+            }
+            columnOf.back() = columns == 4 ? 3 : columnOf.back();
+            std::vector<int> y ((std::size_t) columns, 20);
+            tallest = 0;
+            for (std::size_t i = 0; i < heights.size(); ++i)
+            {
+                auto& at = y[(std::size_t) columnOf[i]];
+                placed[i] = { columnOf[i], at, at + heights[i] };
+                at += heights[i];
+                tallest = juce::jmax (tallest, at);
+            }
+            placedWidth = width;
+        }
 
         void resized() override
         {
@@ -15785,18 +15998,14 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
         {
             using namespace theme;
             g.fillAll (colour::bg2);
-            const auto columnWidth = (getWidth() - 5 * 24) / 4;
-            int column = 0, y = 20;
+            const auto columnWidth = columnWidthFor (getWidth());
+            if (placedWidth != getWidth()) // (round 190zp-a: placed for this width: the window may have stretched the sheet)
+                place (getWidth());
 
             for (std::size_t i = 0; i < sections.size(); ++i)
             {
-                if (i == 2 || i == 3) // next column
-                {
-                    ++column;
-                    y = 20;
-                }
-
-                const auto x = 24 + column * (columnWidth + 24);
+                const auto x = 24 + placed[i].column * (columnWidth + 24);
+                auto y = placed[i].y;
                 const auto& section = sections[i];
                 g.setColour (colour::accent);
                 g.fillRoundedRectangle ((float) x, (float) y + 4.0f, 3.0f, 12.0f, 1.5f);
@@ -15811,9 +16020,9 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
                     g.setFont (font (type::small, true));
                     const auto keyWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), keys)) + 14;
                     g.setColour (colour::bg4);
-                    g.fillRoundedRectangle ((float) x, (float) y + 1.0f, (float) keyWidth, 18.0f, radius::sm);
+                    g.fillRoundedRectangle ((float) x, (float) y + 1.0f, (float) keyWidth, (float) chipHeight(), radius::sm);
                     g.setColour (colour::textPrimary);
-                    g.drawText (keys, x, y + 1, keyWidth, 18, juce::Justification::centred);
+                    g.drawText (keys, x, y + 1, keyWidth, chipHeight(), juce::Justification::centred);
                     g.setColour (colour::textSecondary);
                     g.setFont (font (type::body));
                     // (round 190oj WG-4: an action that does not fit on one line takes two lines, instead of "res..."; issue
@@ -15822,13 +16031,13 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
                     const auto room = columnWidth - keyWidth - 10;
                     if (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), action) > (float) room)
                     {
-                        g.drawFittedText (action, x + keyWidth + 10, y, room, 38, juce::Justification::centredLeft, 2, 1.0f);
-                        y += 40;
+                        g.drawFittedText (action, x + keyWidth + 10, y, room, twoRowHeight() - 2, juce::Justification::centredLeft, 2, 1.0f);
+                        y += twoRowHeight();
                     }
                     else
                     {
-                        g.drawFittedText (action, x + keyWidth + 10, y, room, 20, juce::Justification::centredLeft, 1, 1.0f);
-                        y += 24;
+                        g.drawFittedText (action, x + keyWidth + 10, y, room, chipHeight() + 2, juce::Justification::centredLeft, 1, 1.0f);
+                        y += rowHeight();
                     }
                 }
 
@@ -15836,8 +16045,8 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
             }
 
             // Function keys
-            const auto x = 24 + 3 * (columnWidth + 24);
-            y = 20;
+            const auto x = 24 + placed.back().column * (columnWidth + 24);
+            auto y = placed.back().y;
             g.setColour (colour::accent);
             g.fillRoundedRectangle ((float) x, (float) y + 4.0f, 3.0f, 12.0f, 1.5f);
             g.setColour (colour::textPrimary);
@@ -15852,13 +16061,13 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
             {
                 g.setFont (font (type::small, true));
                 g.setColour (colour::bg4);
-                g.fillRoundedRectangle ((float) x, (float) y + 1.0f, (float) keyWidth, 18.0f, radius::sm);
+                g.fillRoundedRectangle ((float) x, (float) y + 1.0f, (float) keyWidth, (float) chipHeight(), radius::sm);
                 g.setColour (colour::textPrimary);
-                g.drawText (keys, x, y + 1, keyWidth, 18, juce::Justification::centred);
+                g.drawText (keys, x, y + 1, keyWidth, chipHeight(), juce::Justification::centred);
                 g.setColour (colour::textSecondary);
                 g.setFont (font (type::body));
-                g.drawFittedText (text, x + keyWidth + 10, y, columnWidth - keyWidth - 10, 20, juce::Justification::centredLeft, 1, 1.0f);
-                y += 22;
+                g.drawFittedText (text, x + keyWidth + 10, y, columnWidth - keyWidth - 10, chipHeight() + 2, juce::Justification::centredLeft, 1, 1.0f);
+                y += fkeyRowHeight();
             }
         }
 
@@ -15866,9 +16075,11 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
         std::vector<std::pair<juce::String, juce::String>> fkeys;
         juce::Label manageNote;
         juce::HyperlinkButton manage;
+        int columns = 4, tallest = 0, placedWidth = 0;
+        std::vector<Placed> placed;
     };
 
-    return std::make_unique<Sheet> (std::move (sections), std::move (functionKeys), std::move (onManageShortcuts));
+    return std::make_unique<Sheet> (std::move (sections), std::move (functionKeys), std::move (onManageShortcuts), maxWidth);
 }
 
 void MainComponent::showHelp()
@@ -15877,12 +16088,15 @@ void MainComponent::showHelp()
     // issue #234: the sheet's "Manage shortcuts..." link closes it and opens the Shortcut manager
     // round 190yl (audit C-shortcuts fa3c53): the 1500 px sheet scrolls on a smaller screen (its right columns were
     // out of reach); a screen it fits gets it as before
+    // round 190zp-a (audit K-scaling d811da): narrower screens get three or two columns instead of a sideways scroll
+    const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds());
+    const auto room = display != nullptr ? display->userArea.getWidth() - 40 : 0;
     options.content.setOwned (fitContentToScreen (makeHelpContent (&keyMap, [safe = juce::Component::SafePointer<MainComponent> (this)] {
                                   if (safe == nullptr)
                                       return;
                                   safe->closeHelp();
                                   safe->showShortcutManager();
-                              })).release());
+                              }, room)).release());
     options.dialogTitle = tr ("LYNX SHARE shortcuts");
     options.dialogBackgroundColour = theme::colour::bg2;
     options.useNativeTitleBar = true;
@@ -16218,6 +16432,7 @@ void MainComponent::gamepadChanges (const gamepad::Changes& c, const gamepad::St
 #include "ui/ToolbarLooks.inc"
 #include "ui/ToolbarOverflow.inc" // round 190qg
 #include "ui/Customise190ss.inc"  // round 190ss (0.1.33 block C)
+#include "ui/CustomActions190zp.inc" // round 190zp-c (C-palette 3a8b63)
 #include "ui/Pins190xm.inc"       // round 190xm (#424 #425 #430 #438 #449 #453 #458: the pins and their actions)
 #include "ui/Menus190tr.inc"       // round 190tr (#300: Customize › Menus)
 

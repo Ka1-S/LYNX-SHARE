@@ -4136,6 +4136,8 @@ Layout generated (EffectKind kind)
     const auto rows = (count + columns - 1) / columns;
     constexpr float cellW = 74.0f, cellH = 84.0f;
     l.width = (int) (columns * cellW + 12.0f);
+    if (count == 0) // (round 190zp-a, text-fit gate: "FRUITY HTML …" in 86 px: a plugin without controls shows its whole name)
+        l.width = 240;
     l.height = (int) std::max (60.0f, (float) rows * cellH + 12.0f);
 
     if (count > 0)
@@ -4212,6 +4214,63 @@ bool generatedOnly = false;
 
 void showGeneratedLayoutsOnly (bool on) { generatedOnly = on; }
 
+// Round 190zp-a (audit C-nativeEditorKit 9c2918, "generic editors are flat knob walls"): Pocket Reverb 2 laid out as FL
+// Studio Mobile's Reverb 2 module draws it (FL 2026's Mobile Rack FX captures plugrest2035_190yz/flshots/rev2_D-w0.png
+// MAIN, ux4035_190zp/raw/flmrev2-tune-c.png TUNE): two pages. MAIN: High Cut and Low Cut faders, Size / Decay over
+// Diffusion / Damping knobs, Dry, ER and Wet faders. TUNE: the Side Input switch, the Delay fader, the Tempo switch, Mod /
+// Bass / Separation over Speed / Cross / Pan knobs. Each caption above its control, the value under it. The other Pocket
+// modules stay one row of knobs: FL's own modules are one row too (flm188i/flshots: Chorus, Compressor...).
+namespace // (round 190zp-a: inside, "pageTabs" is the builder, not the style flag)
+{
+Layout pocketReverb2Layout()
+{
+    Layout l;
+    // (l.fl stays empty: the window keeps LYNX's name, Pocket Reverb 2, as FL's own wrapper calls the module "Reverb 2")
+    l.width = 470;
+    l.height = 200;
+    l.pages = { TR_NOOP ("Main"), TR_NOOP ("Tune") };
+    auto& v = l.items;
+    v.push_back (pageTabs (0, 0, 470, 24, TR_NOOP ("MAIN|TUNE")));
+    v.push_back (section (0, 28, 470, 172, nullptr, boxed));
+    const auto fader = [&v] (float cx, const char* param, const char* caption, int page) {
+        v.push_back (onPage (label (cx - 34, 38, 68, 12, caption), page));
+        v.push_back (onPage (slider (Item::vslider, cx - 12, 54, 24, 112, param, nullptr, noCaption), page));
+        v.push_back (onPage (value (cx - 34, 172, 68, 14, param, 0), page));
+    };
+    const auto dial = [&v] (float cx, float cy, const char* param, const char* caption, int page) {
+        v.push_back (onPage (label (cx - 36, cy - 34, 72, 12, caption), page));
+        v.push_back (onPage (knob (cx, cy, 40, param, nullptr, 0, noCaption), page));
+        v.push_back (onPage (value (cx - 36, cy + 22, 72, 12, param, 0), page));
+    };
+    const auto pill = [&v] (float cx, const char* param, const char* caption, int page) {
+        v.push_back (onPage (label (cx - 34, 38, 68, 12, caption), page));
+        v.push_back (onPage (toggle (cx - 12, 80, 24, 44, param, nullptr, boxed), page));
+        v.push_back (onPage (value (cx - 34, 172, 68, 14, param, 0), page));
+    };
+    // MAIN
+    fader (34, "High cut", TR_NOOP ("High cut"), 0);
+    fader (96, "Low cut", TR_NOOP ("Low cut"), 0);
+    dial (164, 82, "Size", TR_NOOP ("Size"), 0);
+    dial (232, 82, "Decay", TR_NOOP ("Decay"), 0);
+    dial (164, 150, "Diffusion", TR_NOOP ("Diffusion"), 0);
+    dial (232, 150, "Damping", TR_NOOP ("Damping"), 0);
+    fader (306, "Dry", TR_NOOP ("Dry"), 0);
+    fader (372, "ER", TR_NOOP ("ER"), 0);
+    fader (438, "Wet", TR_NOOP ("Wet"), 0);
+    // TUNE
+    pill (40, "Side input", TR_NOOP ("Side input"), 1);
+    fader (104, "Delay", TR_NOOP ("Delay"), 1);
+    pill (168, "Tempo", TR_NOOP ("Tempo"), 1);
+    dial (262, 82, "Mod", TR_NOOP ("Mod"), 1);
+    dial (340, 82, "Bass", TR_NOOP ("Bass"), 1);
+    dial (418, 82, "Separation", TR_NOOP ("Separation"), 1);
+    dial (262, 150, "Speed", TR_NOOP ("Speed"), 1);
+    dial (340, 150, "Crossover", TR_NOOP ("Cross"), 1);
+    dial (418, 150, "Pan", TR_NOOP ("Pan"), 1);
+    return l;
+}
+} // namespace
+
 const Layout& layoutFor (EffectKind kind)
 {
     static std::mutex lock;
@@ -4267,6 +4326,7 @@ const Layout& layoutFor (EffectKind kind)
         case EffectKind::convolver: l = convolverLayout(); break;
         case EffectKind::flPitchShifter: l = pitchShifterLayout(); break;
         case EffectKind::effector: l = effectorLayout(); break;
+        case EffectKind::pocketReverb2: l = pocketReverb2Layout(); break; // (round 190zp-a)
         case EffectKind::hardcore: l = hardcoreLayout(); break;
         case EffectKind::vocodex: l = vocodexLayout(); break;
         case EffectKind::ridgeStrip: l = withVocalVoicing (ridgeStrip()); break;

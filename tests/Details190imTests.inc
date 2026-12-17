@@ -51,6 +51,7 @@ TEST (details190im_deactivated_grid_clip_stays_silent)
 
 TEST (details190im_live_keys_0_and_ctrl_e_only_in_clip_launch)
 {
+    const KeyNamesAs190zp windowsKeyNames; // (round 190zp-B: the captions come from keytext; Windows names on every OS)
     using namespace lynx;
     using layoutstyle::Style;
     using sessionkeys::Command;

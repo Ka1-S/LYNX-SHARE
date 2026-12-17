@@ -2,6 +2,7 @@
 title: Recording
 summary: Record audio from an input, notes from a keyboard, and the controls you move.
 status: full
+glyph: tb.record
 ---
 ![The Recording window asks what to record: audio, notes and automation, everything, or audio into the audio editor](/assets/img/wiki/record-dialog.webp)
 

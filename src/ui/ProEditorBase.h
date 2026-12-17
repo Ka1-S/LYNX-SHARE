@@ -725,7 +725,43 @@ protected:
         bar.paint (g, accent);
         g.setColour (colour::textDisabled);
         g.setFont (font (type::caption));
-        g.drawText (gestures(), text.withTrimmedRight (8.0f), juce::Justification::centredRight, true);
+        g.drawText (fittingGestures (g.getCurrentFont(), text.getWidth() - 8.0f), text.withTrimmedRight (8.0f), juce::Justification::centredRight, true);
+    }
+
+    // Round 190zp-a (text-fit gate: Hush's "Drag the threshold line …", Prism's, Crest's, Sentry's): the gesture line's
+    // parts ("  -  " between them) that fit whole, from the first; none when not even the first fits (never a cut part)
+    juce::String fittingGestures (const juce::Font& f, float room) const
+    {
+        juce::StringArray parts;
+        auto rest = gestures();
+        while (rest.isNotEmpty())
+        {
+            parts.add (rest.upToFirstOccurrenceOf ("  -  ", false, false));
+            rest = rest.fromFirstOccurrenceOf ("  -  ", false, false);
+        }
+        while (! parts.isEmpty())
+        {
+            const auto line = parts.joinIntoString ("  -  ");
+            if (juce::GlyphArrangement::getStringWidth (f, line) <= room)
+                return line;
+            parts.remove (parts.size() - 1);
+        }
+        return {};
+    }
+
+    // Round 190zp-a (text-fit gate: Crest's "72 …", Prism's "Sp…", the Pro editors' options in ru / pt-BR): drawText with
+    // its "…" as the last step: a text too wide for its box takes a smaller size first, down to 7 px (the current font
+    // stays set for what is drawn after it). A text that fits is drawn exactly as before.
+    static void drawTextFitting (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> r, juce::Justification j)
+    {
+        const auto font = g.getCurrentFont();
+        if (juce::GlyphArrangement::getStringWidth (font, text) <= r.getWidth())
+        {
+            g.drawText (text, r, j, true);
+            return;
+        }
+        ui::drawFittingText (g, text, r, j, font, juce::jmin (7.0f, font.getHeight()));
+        g.setFont (font);
     }
 
     // FL's ▸ at the far left of a plugin's header (round 190in)
@@ -859,7 +895,7 @@ protected:
                 }
                 g.setColour (lit ? colour::textPrimary : colour::textSecondary);
                 g.setFont (font (type::small, lit));
-                g.drawText (c.caption, c.r.withTrimmedLeft (20.0f).withTrimmedRight (4.0f), juce::Justification::centred, true);
+                drawTextFitting (g, c.caption, c.r.withTrimmedLeft (20.0f).withTrimmedRight (4.0f), juce::Justification::centred);
                 break;
             }
             case K::button:
@@ -869,7 +905,7 @@ protected:
                 skin::button (g, c.r, c.lit, hover, ac);
                 g.setColour (c.lit || hover ? colour::textPrimary : colour::textSecondary);
                 g.setFont (font (type::small, c.lit));
-                g.drawText (c.caption, c.r.reduced (4.0f, 0.0f), juce::Justification::centred, true);
+                drawTextFitting (g, c.caption, c.r.reduced (4.0f, 0.0f), juce::Justification::centred);
                 break;
             }
             case K::menu:
@@ -879,7 +915,7 @@ protected:
                     skin::button (g, c.r, false, hover, ac);
                     g.setColour (colour::textPrimary);
                     g.setFont (font (c.r.getHeight() < 20.0f ? type::small : type::body, false));
-                    g.drawText (tr (c.options[optionIndex (c)]), c.r.reduced (6.0f, 0.0f), juce::Justification::centred, true);
+                    drawTextFitting (g, tr (c.options[optionIndex (c)]), c.r.reduced (6.0f, 0.0f), juce::Justification::centred);
                     if (c.caption.isNotEmpty())
                     {
                         g.setColour (skin::captionColour());
@@ -892,7 +928,7 @@ protected:
                 g.setColour (colour::textPrimary);
                 g.setFont (font (type::body, true));
                 const auto i = optionIndex (c);
-                g.drawText (tr (c.options[i]), c.r.reduced (12.0f, 0.0f).withTrimmedRight (6.0f), juce::Justification::centred, true);
+                drawTextFitting (g, tr (c.options[i]), c.r.reduced (12.0f, 0.0f).withTrimmedRight (6.0f), juce::Justification::centred);
                 juce::Path tri;
                 const auto ax = c.r.getRight() - 11.0f, ay = c.r.getCentreY();
                 tri.addTriangle (ax - 3.5f, ay - 1.5f, ax + 3.5f, ay - 1.5f, ax, ay + 2.5f);
@@ -933,7 +969,7 @@ protected:
                         }
                         g.setColour (juce::Colour (on ? 0xffd2d2d2u : 0xff8a8a8au)); // (the reference prints both options alike: the marker tells)
                         g.setFont (font (type::small));
-                        g.drawText (c.keepCase ? tr (c.options[i]) : caps (tr (c.options[i])), cell, juce::Justification::centred, true);
+                        drawTextFitting (g, c.keepCase ? tr (c.options[i]) : caps (tr (c.options[i])), cell, juce::Justification::centred);
                     }
                     const auto mx = sel <= 0 ? pill.getX() : pill.getRight() - marker;
                     g.setColour (on ? juce::Colour (0xffdca103) : colour::textDisabled);
@@ -961,7 +997,7 @@ protected:
                         }
                         g.setColour (i == sel && on ? juce::Colours::white : juce::Colours::white.withAlpha (hot ? 0.95f : 0.75f));
                         g.setFont (font (juce::jmax (7.0f, juce::jmin (c.r.getHeight() * 0.58f, 8.5f)), true));
-                        g.drawFittedText (caps (tr (c.options[i])), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                        ui::drawFittingText (g, caps (tr (c.options[i])), cell, juce::Justification::centred, g.getCurrentFont(), 7.0f); // (round 190zp-a)
                     }
                     break;
                 }
@@ -979,7 +1015,7 @@ protected:
                     }
                     g.setColour (sel1 ? colour::textPrimary : colour::textSecondary);
                     g.setFont (font (type::small, sel1));
-                    g.drawText (caps (tr (c.options[i])), cell, juce::Justification::centred, true);
+                    drawTextFitting (g, caps (tr (c.options[i])), cell, juce::Justification::centred);
                 }
                 break;
             }
@@ -998,7 +1034,7 @@ protected:
                 g.setColour (dragCtl == c.param && c.param >= 0 ? ac : colour::textPrimary);
                 g.setFont (font (type::small, true));
                 const auto value = c.type == K::barMenu ? tr (c.options[optionIndex (c)]) + juce::String::fromUTF8 (" \xe2\x96\xbe") : text (c.param);
-                g.drawText (value, c.r.withTrimmedLeft (cw + 6.0f), juce::Justification::centredLeft, true);
+                drawTextFitting (g, value, c.r.withTrimmedLeft (cw + 6.0f), juce::Justification::centredLeft);
                 break;
             }
             case K::custom: paintCustom (g, c); break;

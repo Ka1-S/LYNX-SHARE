@@ -67,7 +67,7 @@ TrackRange PlaylistComponent::rangeAt (juce::Point<int> a, juce::Point<int> b) c
     const auto oneLane = laneA.track >= 0 && laneB.track == laneA.track && laneB.lane == laneA.lane ? laneAutomation (laneA.track, laneA.lane) : -1;
     const auto grid = gridArea();
     auto tickOf = [&] (int x) { return juce::jmax<std::int64_t> (0, snapLine (xToTick (juce::jlimit (grid.getX(), grid.getRight(), x)))); };
-    return rangeedit::fromCorners (tickOf (a.x), tickOf (b.x), trackA, trackB, oneLane);
+    return linkedRange (rangeedit::fromCorners (tickOf (a.x), tickOf (b.x), trackA, trackB, oneLane)); // (round 190zp-B: Live's links)
 }
 
 std::vector<juce::Rectangle<int>> PlaylistComponent::rangeRects (const TrackRange& r) const

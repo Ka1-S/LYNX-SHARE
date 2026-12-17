@@ -31,6 +31,8 @@ void openTypeIn (juce::Component& editor, int which);
 // `channel`: the Channel Rack channel (−1 in a Patcher: `locate` finds the node)
 std::unique_ptr<juce::Component> makeVideoPlayerEditor (AudioEngine& engine, std::function<ChannelDef* (Song&)> locate, int channel);
 std::unique_ptr<juce::Component> makeVideoPlayerEditor (AudioEngine& engine, int channel);
+// round 190zp-c (C-videoTracks 2da502): the options menu of an editor made above, as built (checks)
+juce::PopupMenu videoPlayerOptionsMenuForCheck (juce::Component& editor);
 // The Video Player editor inside `root` (it may be `root`) shows `still` on its screen (the picker's thumbnail)
 void showVideoStill (juce::Component& root, const juce::Image& still);
 } // namespace lynx

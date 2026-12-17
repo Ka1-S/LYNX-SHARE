@@ -2,6 +2,7 @@
 title: Automation
 summary: Move a knob over time with automation clips, pattern events, controllers or modulators.
 status: full
+glyph: win.automation
 ---
 ![The Automation editor with a curve that rises over six bars](/assets/img/wiki/automation.webp)
 

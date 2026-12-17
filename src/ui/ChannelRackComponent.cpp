@@ -826,7 +826,7 @@ void ChannelRackComponent::paintRateRow (juce::Graphics& g, int row, const Patte
     if (loopSteps > 0) // the loop point, at its real time
     {
         const auto x = gridLeft() + (int) ((std::int64_t) loopSteps * unit * stepWidth / ticksPerStep);
-        g.setColour (accent.withAlpha (0.85f));
+        g.setColour (accent.withAlpha (theme::alpha::strong));
         g.fillRect (x - 2, rowY (row) + 3, 2, rowHeight - 6);
     }
 }
@@ -1421,7 +1421,7 @@ void ChannelRackComponent::paint (juce::Graphics& g)
             const auto stepX = [&] (int step) { return gridLeft() + span.x + (int) ((std::int64_t) span.width * step / realSteps); };
             if (loopSteps > 0) // (at its real time: a row's own steps are not FL's)
             {
-                g.setColour (accent.withAlpha (0.85f));
+                g.setColour (accent.withAlpha (theme::alpha::strong));
                 g.fillRect (gridLeft() + span.x + (int) ((std::int64_t) span.width * loopSteps * unit / ((std::int64_t) realSteps * ticksPerStep)) - 2,
                             y + 3, 2, rowHeight - 6);
             }
@@ -1519,7 +1519,7 @@ void ChannelRackComponent::paint (juce::Graphics& g)
 
         if (loopSteps > 0) // the loop point
         {
-            g.setColour (accent.withAlpha (0.85f));
+            g.setColour (accent.withAlpha (theme::alpha::strong));
             g.fillRect (gridLeft() + loopSteps * stepWidth - 2, y + 3, 2, rowHeight - 6);
         }
     }
@@ -1547,7 +1547,7 @@ void ChannelRackComponent::paint (juce::Graphics& g)
         // LYNX: each bar's first step marked (finding the bars on 32 / 64-step patterns)
         if (playheadColumn.load (std::memory_order_relaxed) && step % stepsPerBar == 0 && step != playheadStep)
         {
-            g.setColour (accent.withAlpha (0.7f));
+            g.setColour (accent.withAlpha (theme::alpha::bold));
             g.fillRect (cell.withHeight (2.0f));
         }
     }
@@ -1670,7 +1670,7 @@ void ChannelRackComponent::paint (juce::Graphics& g)
                     const auto tag = juce::Rectangle<float> (nameArea.getRight() - (locked ? 34.0f : 18.0f), nameArea.getCentreY() - 6.5f, 14.0f, 13.0f);
                     theme::fillRoundRect (g, tag, 3.0f, warning.withAlpha (0.85f));
                     g.setColour (bg1);
-                    g.setFont (theme::font (10.0f, true));
+                    g.setFont (theme::font (theme::px (10.0f), true));
                     g.drawText ("R", tag, juce::Justification::centred, false);
                 }
                 // round 190yo (ledger A-FLEX:9.0:6f4c39): an FL import's FLEX channel plays a LYNX synth preset in its place
@@ -1682,7 +1682,7 @@ void ChannelRackComponent::paint (juce::Graphics& g)
                     const auto tag = juce::Rectangle<float> (nameArea.getRight() - (locked ? 34.0f : 18.0f), nameArea.getCentreY() - 6.5f, 14.0f, 13.0f);
                     theme::fillRoundRect (g, tag, 3.0f, warning.withAlpha (0.85f));
                     g.setColour (bg1);
-                    g.setFont (theme::font (10.0f, true));
+                    g.setFont (theme::font (theme::px (10.0f), true));
                     g.drawText ("S", tag, juce::Justification::centred, false);
                 }
                 // round 190ap: opened without third-party plugins, this channel's plugin is still off (a grey power tag);

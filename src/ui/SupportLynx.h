@@ -9,6 +9,8 @@
 
 #include <functional>
 #include <memory>
+#include <utility>
+#include <vector>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -41,6 +43,7 @@ public:
 private:
     std::function<void (supportnote::Choice)> choice;
     juce::TextButton supportButton, laterButton, neverButton;
+    std::vector<std::pair<juce::Component*, int>> buttonRow(); // (round 190zp-a: the buttons and their widths, left to right)
 };
 
 // The start-up note in the main window: counts the start, waits for a quiet moment (up to two minutes after the

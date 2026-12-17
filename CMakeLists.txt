@@ -1061,6 +1061,9 @@ if(LYNX_BUILD_APP)
         target_sources(LYNX PRIVATE src/platform/EditorCloseMac.mm)
         set_source_files_properties(src/platform/EditorCloseMac.mm PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
         target_sources(LYNX PRIVATE src/ui/MotionOverlayMac.mm)
+        # issue #520 (round 190zp): the system's "Reduce motion" for ui/Motion.h's "Follow system"
+        target_sources(LYNX PRIVATE src/platform/ReduceMotionMac.mm)
+        set_source_files_properties(src/platform/ReduceMotionMac.mm PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
         set_source_files_properties(src/ui/MotionOverlayMac.mm PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
         target_link_libraries(LYNX PRIVATE "-framework QuartzCore")
         target_link_libraries(LYNX PRIVATE "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo")
@@ -1089,7 +1092,10 @@ if(LYNX_BUILD_APP)
         juce_add_binary_data(LynxFontData
             HEADER_NAME LynxFontData.h
             NAMESPACE lynxfontdata
-            SOURCES resources/fonts/OpenSans-Regular.ttf resources/fonts/OpenSans-Bold.ttf)
+            SOURCES resources/fonts/OpenSans-Regular.ttf resources/fonts/OpenSans-Bold.ttf
+                    # round 190zp-a (audit K-typography e4efdd): Noto Sans CJK SC cut to the CJK tables' characters
+                    # (tools/make_cjk_subset.py), used only when Linux has no CJK font installed
+                    resources/fonts/LynxCJK-Regular.otf resources/fonts/LynxCJK-Bold.otf)
         target_link_libraries(LYNX PRIVATE LynxFontData)
         target_compile_definitions(LYNX PRIVATE LYNX_BUNDLED_FONT=1)
     endif()
