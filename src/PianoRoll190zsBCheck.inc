@@ -244,5 +244,28 @@
                 }
             }
         }
+
+        // --- follow-up 5c: a settings file written on safewrite's writer thread is read back as it will be, and lands with
+        // the same bytes as the message thread's write did (the start-up writes moved there: views, defaults-seen,
+        // windows-tip, scan-retry)
+        {
+            const auto folder = juce::File::createTempFile ("lynx-190zsB-later");
+            folder.createDirectory();
+            const auto later = folder.getChildFile ("browser-view.txt"), now = folder.getChildFile ("browser-view-now.txt");
+            const juce::String first ("a=1\nb=2\n"), second (juce::String::fromUTF8 ("a=1\nb=3\nc=\xc3\xa9\n"));
+            lynx::safewrite::replaceWithTextLater (later, first);
+            lynx::safewrite::replaceWithTextLater (later, second);
+            check ("5c: the newest text waiting is what a reader gets", lynx::safewrite::loadTextLatest (later) == second);
+            check ("5c: everything lands on a flush", lynx::safewrite::flushPendingWrites (10000));
+            juce::String waiting;
+            check ("5c: nothing waits after it", ! lynx::safewrite::LaterWriter::get().waitingText (later, waiting));
+            lynx::safewrite::replaceWithText (now, second);
+            juce::MemoryBlock a, b;
+            later.loadFileAsData (a);
+            now.loadFileAsData (b);
+            check ("5c: the same bytes as the message thread's write", a.getSize() > 0 && a == b, juce::String ((int) a.getSize()) + " / " + juce::String ((int) b.getSize()));
+            check ("5c: read back from the disk", lynx::safewrite::loadTextLatest (later) == later.loadFileAsString());
+            folder.deleteRecursively();
+        }
         return result;
     }

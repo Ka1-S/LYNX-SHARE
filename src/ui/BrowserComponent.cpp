@@ -394,45 +394,51 @@ public:
     ~IndexerProcess() { stop(); }
 
     // starts the child for these folders (once; again when they change); false: it could not start
+    // round 190zs-B (follow-up 5c): the folders' hand-off file (browser-index-roots.txt, which the child reads as it starts)
+    // was written and fsynced on the message thread at every start (a busy disk held the window up). Now the watcher's
+    // thread writes it (only when it changed) and starts the child; if that fails, this process indexes, as when the
+    // child ends on its own.
     bool start (const std::vector<std::string>& folders)
     {
-        if (watcher.joinable() && folders == roots && child.isRunning())
-            return true;
+        {
+            const std::scoped_lock l (childLock);
+            if (watcher.joinable() && folders == roots && child.isRunning())
+                return true;
+        }
         stop();
         roots = folders;
         juce::StringArray lines;
         for (const auto& r : roots)
             lines.add (lynx::utf8text::toJuce (r));
-        if (! safewrite::replaceWithText (indexRootsFile(), lines.joinIntoString ("\n") + "\n"))
-            return false;
+        const auto rootsText = lines.joinIntoString ("\n") + "\n";
        #if JUCE_WINDOWS
         signal = CreateEventW (nullptr, FALSE, FALSE, indexerSignalName (thisProcessId()).toWideCharPointer());
         if (signal == nullptr)
             return false;
        #endif
-        const juce::StringArray args { juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName(), "--browser-indexer",
-                                       juce::String (thisProcessId()), indexRootsFile().getFullPathName() };
-       #if JUCE_WINDOWS
-        const auto started = child.start (args, 0);
-       #else
-        const auto started = child.start (args, juce::ChildProcess::wantStdOut);
-       #endif
-        if (! started)
-        {
-            closeSignal();
-            return false;
-        }
         service.setExternalIndexer (true);
         stopping = false;
-        watcher = std::thread ([this] { watch(); });
+        watcher = std::thread ([this, rootsText] {
+            if (! startChild (rootsText))
+            {
+                service.setExternalIndexer (false);
+                if (! stopping)
+                    service.refresh (roots);
+                return;
+            }
+            watch();
+        });
         return true;
     }
 
     void stop()
     {
         stopping = true;
-        if (child.isRunning())
-            child.kill(); // (our own child; a write it was making is a temporary file, replaced by the next)
+        {
+            const std::scoped_lock l (childLock);
+            if (child.isRunning())
+                child.kill(); // (our own child; a write it was making is a temporary file, replaced by the next)
+        }
        #if JUCE_WINDOWS
         if (signal != nullptr)
             SetEvent (signal);
@@ -444,6 +450,24 @@ public:
     }
 
 private:
+    // (the watcher's thread) the hand-off file, then the child; false: not started (stopped meanwhile, or it failed)
+    bool startChild (const juce::String& rootsText)
+    {
+        // (written only when it differs: the same folders as last time need no write, and no fsync)
+        if (indexRootsFile().loadFileAsString().replace ("\r\n", "\n") != rootsText && ! safewrite::replaceWithText (indexRootsFile(), rootsText))
+            return false;
+        const juce::StringArray args { juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName(), "--browser-indexer",
+                                       juce::String (thisProcessId()), indexRootsFile().getFullPathName() };
+        const std::scoped_lock l (childLock);
+        if (stopping)
+            return false;
+       #if JUCE_WINDOWS
+        return child.start (args, 0);
+       #else
+        return child.start (args, juce::ChildProcess::wantStdOut);
+       #endif
+    }
+
     // (its own thread) the child's news: the index file was written
     void watch()
     {
@@ -486,6 +510,7 @@ private:
 
     search::Service& service;
     juce::ChildProcess child;
+    std::mutex childLock; // (round 190zs-B: the child starts on the watcher's thread; stop() may come meanwhile)
     std::vector<std::string> roots;
     std::atomic<bool> stopping { false };
    #if JUCE_WINDOWS
@@ -5067,14 +5092,16 @@ juce::File BrowserComponent::viewFile (Role r)
     return PluginHost::settingsFolder().getChildFile (r == Role::samples ? "sample-browser-view.txt" : "browser-view.txt");
 }
 
+// round 190zs-B (follow-up 5c): the view files are written on safewrite's writer thread (a start-up's saveView waited
+// seconds in fsync behind a busy disk); they are read back as they will be (safewrite::loadTextLatest)
 bool BrowserComponent::sampleBrowserWasOpen()
 {
-    return browserview::View::fromText (viewFile (Role::samples).loadFileAsString().toStdString()).open;
+    return browserview::View::fromText (safewrite::loadTextLatest (viewFile (Role::samples)).toStdString()).open;
 }
 
 juce::Rectangle<int> BrowserComponent::sampleBrowserBounds()
 {
-    const auto v = browserview::View::fromText (viewFile (Role::samples).loadFileAsString().toStdString());
+    const auto v = browserview::View::fromText (safewrite::loadTextLatest (viewFile (Role::samples)).toStdString());
     return { v.x, v.y, v.width, v.height };
 }
 
@@ -5082,10 +5109,12 @@ void BrowserComponent::loadView()
 {
     viewLoaded = true;
     const auto file = viewFile (role);
-    viewFromFile = file.existsAsFile();
+    juce::String waiting;
+    const auto isWaiting = safewrite::LaterWriter::get().waitingText (file, waiting);
+    viewFromFile = isWaiting || file.existsAsFile();
     if (viewFromFile)
     {
-        view = browserview::View::fromText (file.loadFileAsString().toStdString());
+        view = browserview::View::fromText ((isWaiting ? waiting : file.loadFileAsString()).toStdString());
         return;
     }
     view = {};
@@ -5109,12 +5138,12 @@ void BrowserComponent::saveView() const
     auto v = view;
     if (role == Role::samples) // the window's open state and bounds are the window's to write
     {
-        const auto old = browserview::View::fromText (file.loadFileAsString().toStdString());
+        const auto old = browserview::View::fromText (safewrite::loadTextLatest (file).toStdString());
         v.open = old.open;
         v.x = old.x, v.y = old.y, v.width = old.width, v.height = old.height;
     }
     file.getParentDirectory().createDirectory();
-    safewrite::replaceWithText (file, lynx::utf8text::toJuce (v.toText()));
+    safewrite::replaceWithTextLater (file, lynx::utf8text::toJuce (v.toText())); // (round 190zs-B: off the message thread)
 }
 
 bool BrowserComponent::lists (const juce::File& file) const
@@ -5630,7 +5659,7 @@ public:
             v.height = b.getHeight();
         }
         file().getParentDirectory().createDirectory();
-        safewrite::replaceWithText (file(), lynx::utf8text::toJuce (v.toText()));
+        safewrite::replaceWithTextLater (file(), lynx::utf8text::toJuce (v.toText())); // (round 190zs-B: one writer per view file, in order)
     }
 
     void resized() override { browser.setBounds (getLocalBounds()); }
@@ -5719,7 +5748,7 @@ std::unique_ptr<juce::Component> BrowserComponent::makeSampleBrowserContent (Aud
     auto v = host->browser.getView();
     v.open = true; // (written at once: a crash keeps it open next time too)
     SampleBrowserHost::file().getParentDirectory().createDirectory();
-    safewrite::replaceWithText (SampleBrowserHost::file(), lynx::utf8text::toJuce (v.toText()));
+    safewrite::replaceWithTextLater (SampleBrowserHost::file(), lynx::utf8text::toJuce (v.toText())); // (round 190zs-B: 0.3 s later, in order)
     return host;
 }
 
