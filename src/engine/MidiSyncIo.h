@@ -80,6 +80,10 @@ public:
     std::function<void (const std::string&, const std::uint8_t*, int, double, double, std::int64_t)> testSink;
     // LYNX --selftest (round 190jl): ports, timing, echo guard and notes off through the sender thread (dry run)
     static juce::String portSelfTest (bool& ok);
+    // Round 190zz (F-midiSync a92e05): MIDI Time Code in, end to end in memory: LYNX's MTC generator → handleInput →
+    // beginBlock moving a Transport (no device): it starts at the master's position, keeps within 2 frames, follows a jump,
+    // stops when the quarter frames stop. Part of the "midi out ports" self-test.
+    static juce::String mtcChaseSelfTest (bool& ok);
 
     // --- MIDI thread: true if the message was the followed clock's (consumed) ---
     bool handleInput (const juce::String& device, const juce::MidiMessage& m) noexcept;

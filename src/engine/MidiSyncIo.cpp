@@ -857,6 +857,95 @@ juce::String MidiSyncIo::portSelfTest (bool& ok)
     return report;
 }
 
+juce::String MidiSyncIo::mtcChaseSelfTest (bool& ok)
+{
+    juce::String report;
+    ok = true;
+    MidiSyncIo io;
+    prefs::MidiPrefs p;
+    p.clockInput = "MTC test input";
+    io.configure (p, false, false);
+    Transport transport;
+    transport.sampleRate.store (48000.0);
+    transport.bpm.store (120.0);
+    constexpr double rate = 48000.0;
+    constexpr int n = 256;
+    io.deviceStarted (rate, n, 0);
+    midisync::Generator g;
+    g.setType (midisync::SyncType::mtc25);
+    const auto t0 = juce::Time::getMillisecondCounterHiRes();
+    double master = 30.0, worstFrames = 0.0;
+    auto startedAt = -1;
+    const auto frame = 1.0 / 25.0;
+    const auto ticksPerSecond = 120.0 * ppq / 60.0;
+    const auto heardSeconds = (double) n / rate; // (heardLatencyMs: one buffer, no device / rack latency here)
+    auto run = [&] (int blocks, bool sending, bool jumpAt0) {
+        for (int b = 0; b < blocks; ++b)
+        {
+            const auto callbackMs = t0 + 1000.0 * (master - 30.0);
+            if (sending)
+            {
+                midisync::Block block;
+                block.ticksPerSample = 1.0;
+                block.sampleRate = rate;
+                block.numSamples = n;
+                block.playing = true;
+                block.jumped = jumpAt0 && b == 0;
+                midisync::BlockMessages out;
+                g.process (block, master, out);
+                for (int i = 0; i < out.count; ++i)
+                {
+                    const auto& m = out.items[(std::size_t) i];
+                    juce::MidiMessage message (m.bytes.data(), (int) m.size, (callbackMs + 1000.0 * m.sample / rate) * 0.001);
+                    io.handleInput ("MTC test input", message);
+                }
+            }
+            io.beginBlock (transport, callbackMs + 1000.0 * n / rate, n); // (the block is computed after its messages came)
+            if (transport.playing.load())
+            {
+                if (startedAt < 0)
+                    startedAt = b;
+                const auto shouldBe = (master + (double) n / rate + heardSeconds) * ticksPerSecond;
+                if (sending && b > 12)
+                    worstFrames = std::max (worstFrames, std::abs (transport.positionTicks.load() - shouldBe) / (frame * ticksPerSecond));
+                transport.positionTicks.store (transport.positionTicks.load() + n * transport.ticksPerSample());
+            }
+            master += (double) n / rate;
+        }
+    };
+    run (200, true, false); // ~1.07 s of MTC from 00:00:30:00
+    report << "MTC in: started after " << startedAt << " blocks, worst " << juce::String (worstFrames, 3) << " frames off\n";
+    if (startedAt < 0 || startedAt > 40)
+    {
+        ok = false;
+        report << "FAIL the transport did not start on MTC\n";
+    }
+    if (worstFrames > 2.0)
+    {
+        ok = false;
+        report << "FAIL the transport left the timecode by more than 2 frames\n";
+    }
+    // the master jumps 10 s ahead: the transport follows
+    master += 10.0;
+    worstFrames = 0.0;
+    run (100, true, true);
+    report << "after a 10 s jump: worst " << juce::String (worstFrames, 3) << " frames off\n";
+    if (worstFrames > 2.0)
+    {
+        ok = false;
+        report << "FAIL the transport did not follow the jump\n";
+    }
+    // the quarter frames stop: the transport stops
+    run (80, false, false);
+    if (transport.playing.load())
+    {
+        ok = false;
+        report << "FAIL the transport kept playing after the timecode stopped\n";
+    }
+    report << (ok ? "OK" : "FAILED") << "\n";
+    return report;
+}
+
 juce::String MidiSyncIo::selfTest (const juce::String& outputName, const juce::String& inputName)
 {
     juce::String report;
