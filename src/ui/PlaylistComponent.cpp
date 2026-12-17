@@ -19427,8 +19427,15 @@ bool PlaylistComponent::stepHeaderMeters (double nowMs)
     if ((meterColumn == 0 && ! rowsShown) || ! isShowing())
     {
         headerMeterMs = -1.0;
+        headerMetersMoving = false;
         return false;
     }
+    // round 190zp: the meters step at most 60 times a second. The frame ticker runs at the display's rate (138 Hz on a
+    // 144 Hz screen), and since 190zg-A's Live look meters every track, a stopped song's tails kept the arrangement
+    // repainting at that rate (Windows uiperf Patience "idle: clip arrangement" after playing: 138 fps, message thread
+    // 16-38 % vs 0.5-3 % before). The bars and hold lines fall by the elapsed time, so they look the same.
+    if (headerMeterMs >= 0.0 && nowMs - headerMeterMs < 1000.0 / 64.0)
+        return headerMetersMoving;
     const auto elapsed = headerMeterMs < 0.0 ? 1000.0 / 60.0 : juce::jlimit (0.0, 1000.0, nowMs - headerMeterMs);
     headerMeterMs = nowMs;
 
@@ -19474,6 +19481,7 @@ bool PlaylistComponent::stepHeaderMeters (double nowMs)
     headerLevels = std::move (next);
     if (! dirty.isEmpty())
         repaint (dirty.getIntersection (juce::Rectangle<int> (0, tracksTop(), headerWidth, getHeight() - tracksTop())));
+    headerMetersMoving = moving;
     return moving;
 }
 

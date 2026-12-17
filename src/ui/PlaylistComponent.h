@@ -1865,6 +1865,7 @@ private:
     juce::Rectangle<int> wideMeterWell (int track) const; // the meter of a header (empty: none)
     std::map<int, std::array<meters::PeakHold, 2>> headerLevels; // per mixer track shown
     double headerMeterMs = -1.0;
+    bool headerMetersMoving = false; // (round 190zp: the last step's answer, kept between the 60 Hz steps)
 
     void zoomAroundCentre (double factor);
     void zoomToBars (int bars);
