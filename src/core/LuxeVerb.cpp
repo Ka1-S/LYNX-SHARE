@@ -1136,66 +1136,78 @@ struct Engine::Impl
                 dampRender (dampNext, one / (hx (0x4504ccc2) * hx (0x40c90fdb))); // (round 190zk-A: dampCoef unless already so)
                 dampNext = dampNext + 1 >= 16 ? 0 : dampNext + 1;
                 const float fz = sm[1].cur, ofz = one - fz;
+                // Round 191a-C (CPU, the same bits): each group's four lines in the four lanes of SSE vectors — the glide,
+                // the truncation (cvttps = cvttss per lane), the read positions, the interpolation and the shelf, every lane
+                // the scalar line's float operations in their order; the reads stay four scalar loads per tap
+                const auto fzv = _mm_set1_ps (fz), ofzv = _mm_set1_ps (ofz), halfv = _mm_set1_ps (0.5f), onev = _mm_set1_ps (one);
+                const auto oneI = _mm_set1_epi32 (1);
                 for (size_t g = 0; g < 4; ++g)
                 {
                     auto& G = groups[g];
-                    float v[4];
                     const int w = G.write;
-                    for (size_t l = 0; l < 4; ++l)
+                    const auto cur = _mm_loadu_ps (G.cur.data());
+                    const auto c = _mm_add_ps (_mm_mul_ps (_mm_sub_ps (_mm_loadu_ps (G.target.data()), cur), _mm_loadu_ps (G.smooth.data())), cur);
+                    _mm_storeu_ps (G.cur.data(), c);
+                    const auto ip = _mm_cvttps_epi32 (c);
+                    const auto fr = _mm_sub_ps (c, _mm_cvtepi32_ps (ip));
+                    const auto mask = _mm_loadu_si128 ((const __m128i*) (const void*) G.mask.data());
+                    const auto i0 = _mm_and_si128 (_mm_sub_epi32 (_mm_set1_epi32 (w), ip), mask);
+                    const float* const b0 = G.buf[0].data();
+                    const float* const b1 = G.buf[1].data();
+                    const float* const b2 = G.buf[2].data();
+                    const float* const b3 = G.buf[3].data();
+                    alignas (16) int at[4];
+                    const auto gather = [&] (__m128i idx) noexcept {
+                        _mm_store_si128 ((__m128i*) (void*) at, idx);
+                        return _mm_setr_ps (b0[at[0]], b1[at[1]], b2[at[2]], b3[at[3]]);
+                    };
+                    __m128 v;
+                    if (hq)
                     {
-                        const float c = (G.target[l] - G.cur[l]) * G.smooth[l] + G.cur[l];
-                        G.cur[l] = c;
-                        const int ip = truncF (c);
-                        const float fr = c - (float) ip;
-                        const int mask = G.mask[l];
-                        const int i0 = (w - ip) & mask;
-                        const float* buf = G.buf[l].data();
-                        if (hq)
-                        {
-                            const int i1 = (i0 + 1) & mask, im1 = (i0 - 1) & mask, im2 = (im1 - 1) & mask;
-                            const float y0 = buf[i0], yn = buf[i1], yo = buf[im1], yo2 = buf[im2];
-                            const float d1 = y0 - yo;
-                            const float d3 = (yo - yn) * 0.5f;
-                            float d15 = (yo2 - y0) * 0.5f;
-                            const float d2 = d1 + d3;
-                            const float d0 = d2 + d1;
-                            d15 = d15 + d0;
-                            const float d0b = d15 + d2;
-                            d15 = d15 * fr;
-                            d15 = d15 - d0b;
-                            d15 = d15 * fr;
-                            d15 = d15 + d3;
-                            d15 = d15 * fr;
-                            v[l] = d15 + y0;
-                        }
-                        else
-                        {
-                            const int i1 = (i0 - 1) & mask;
-                            v[l] = buf[i0] * (one - fr) + buf[i1] * fr;
-                        }
+                        const auto im1 = _mm_and_si128 (_mm_sub_epi32 (i0, oneI), mask);
+                        const auto y0 = gather (i0), yn = gather (_mm_and_si128 (_mm_add_epi32 (i0, oneI), mask)), yo = gather (im1),
+                                   yo2 = gather (_mm_and_si128 (_mm_sub_epi32 (im1, oneI), mask));
+                        const auto d1 = _mm_sub_ps (y0, yo);
+                        const auto d3 = _mm_mul_ps (_mm_sub_ps (yo, yn), halfv);
+                        auto d15 = _mm_mul_ps (_mm_sub_ps (yo2, y0), halfv);
+                        const auto d2 = _mm_add_ps (d1, d3);
+                        const auto d0 = _mm_add_ps (d2, d1);
+                        d15 = _mm_add_ps (d15, d0);
+                        const auto d0b = _mm_add_ps (d15, d2);
+                        d15 = _mm_mul_ps (d15, fr);
+                        d15 = _mm_sub_ps (d15, d0b);
+                        d15 = _mm_mul_ps (d15, fr);
+                        d15 = _mm_add_ps (d15, d3);
+                        d15 = _mm_mul_ps (d15, fr);
+                        v = _mm_add_ps (d15, y0);
+                    }
+                    else
+                    {
+                        const auto y0 = gather (i0), y1 = gather (_mm_and_si128 (_mm_sub_epi32 (i0, oneI), mask));
+                        v = _mm_add_ps (_mm_mul_ps (y0, _mm_sub_ps (onev, fr)), _mm_mul_ps (y1, fr));
                     }
                     G.write = (w + 1) & G.mask[1];
-                    for (size_t l = 0; l < 4; ++l)
-                    {
-                        const size_t c = 4 * g + l;
-                        const float y = v[l] * dB0[c] + dZ[c];
-                        dZ[c] = v[l] * dB1[c] - y * dA1[c];
-                        lineOut[c] = y * fz + v[l] * ofz;
-                    }
+                    float* const z = dZ.data() + 4 * g;
+                    const auto y = _mm_add_ps (_mm_mul_ps (v, _mm_loadu_ps (dB0.data() + 4 * g)), _mm_loadu_ps (z));
+                    _mm_storeu_ps (z, _mm_sub_ps (_mm_mul_ps (v, _mm_loadu_ps (dB1.data() + 4 * g)), _mm_mul_ps (y, _mm_loadu_ps (dA1.data() + 4 * g))));
+                    _mm_storeu_ps (lineOut.data() + 4 * g, _mm_add_ps (_mm_mul_ps (y, fzv), _mm_mul_ps (v, ofzv)));
                 }
                 for (size_t i = 0; i < 7; ++i) { inj[2 + 2 * i] = L; inj[3 + 2 * i] = R; }
                 const float mm = (R + L) * h;
                 inj[0] = mm; inj[1] = mm;
                 const auto x = lineOut;
+                // round 191a-C (CPU, the same bits): the four lanes qq of each row in one SSE vector — lane qq is
+                // (x[qq]·M[qq] + x[4 + qq]·M[4 + qq]) + (x[8 + qq]·M[8 + qq] + x[12 + qq]·M[12 + qq]) as before
+                const auto x0 = _mm_loadu_ps (x.data()), x1 = _mm_loadu_ps (x.data() + 4), x2 = _mm_loadu_ps (x.data() + 8),
+                           x3 = _mm_loadu_ps (x.data() + 12);
                 for (size_t i = 0; i < 16; ++i)
                 {
                     const auto& M = mat[i];
-                    float lane[4];
-                    for (size_t qq = 0; qq < 4; ++qq)
+                    alignas (16) float lane[4];
                     {
-                        const float p01 = x[qq] * M[qq] + x[4 + qq] * M[4 + qq];
-                        const float p23 = x[8 + qq] * M[8 + qq] + x[12 + qq] * M[12 + qq];
-                        lane[qq] = p01 + p23;
+                        const auto p01 = _mm_add_ps (_mm_mul_ps (x0, _mm_loadu_ps (M.data())), _mm_mul_ps (x1, _mm_loadu_ps (M.data() + 4)));
+                        const auto p23 = _mm_add_ps (_mm_mul_ps (x2, _mm_loadu_ps (M.data() + 8)), _mm_mul_ps (x3, _mm_loadu_ps (M.data() + 12)));
+                        _mm_store_ps (lane, _mm_add_ps (p01, p23));
                     }
                     float acc = lane[0] + lane[1];
                     acc = acc + lane[2];
