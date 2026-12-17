@@ -316,5 +316,6 @@ inline constexpr const char* englishDisplay =
     "\042@knob caption: Slave to host playback\042 = \042Slave to host\042\n"
     "\042@knob caption: Modulator\042 = \042Mod\042\n"
     "\042@knob caption: Carrier\042 = \042Car\042\n"
+    "\042@knob caption: Retrig\042 = \042Rtg\042\n"
     "";
 } // namespace lynx::i18n::data

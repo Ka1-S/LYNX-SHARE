@@ -621,7 +621,9 @@ Layout lovePhilterLayout()
         unitItem (shelf (slider (Item::vslider, 245, 81, 16, 96, philterName (u, "band"), "B"), false), u);
         unitItem (shelf (slider (Item::vslider, 265, 81, 16, 96, philterName (u, "high"), "H"), false), u);
         unitItem (shelf (knob (253, 161, 36, philterName (u, "low"), "GAIN", 184), true), u);
-        unitItem (toggle (300, 98, 23, 36, philterName (u, "shaper on"), "ON"), u);
+        // (round 190zx, text-fit gate: "ON" beside the switch had 5 px, "..."; it sits under the switch now, as MODE does)
+        unitItem (toggle (300, 98, 23, 26, philterName (u, "shaper on"), nullptr), u);
+        unitItem (label (295, 124, 32, 9, "ON"), u);
         unitItem (knob (344, 101, 36, philterName (u, "shaper pre amp"), "AMP", 123), u);
         unitItem (knob (344, 161, 36, philterName (u, "shaper mix"), "MIX", 184), u);
         unitItem (toggle (300, 154, 22, 24, philterName (u, "shaper unipolar"), nullptr, boxed), u);

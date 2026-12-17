@@ -7015,8 +7015,12 @@ public:
         g.setColour (theme::colour::bg2);
         g.fillRoundedRectangle (nameArea.toFloat(), theme::radius::sm);
         g.setColour (current >= 0 ? theme::colour::textPrimary : theme::colour::textSecondary);
-        g.setFont (theme::font (theme::type::body));
-        g.drawText (current >= 0 ? currentName : tr ("Presets"), nameArea.reduced (6, 0), juce::Justification::centredLeft, true);
+        // (round 190zx, text-fit gate: "Pr..." in the narrow box of a small channel window: as the title look, the 7 px
+        // floor first and the "Presets" placeholder left out where even that does not fit)
+        const auto shown = current >= 0 ? currentName : tr ("Presets");
+        const auto inner = nameArea.reduced (6, 0).toFloat();
+        if (current >= 0 || textcache::stringWidth (theme::font (7.0f), shown) <= inner.getWidth())
+            ui::drawFittingText (g, shown, inner, juce::Justification::centredLeft, theme::font (theme::type::body), 7.0f);
     }
 
     void mouseMove (const juce::MouseEvent&) override
