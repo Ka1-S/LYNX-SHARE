@@ -810,6 +810,13 @@ void setPluginSubstitutesEnabled (bool enabled);
 std::unique_ptr<juce::AudioPluginInstance> createRightInstance (juce::AudioPluginFormatManager& formats, const juce::PluginDescription& description,
                                                                 double sampleRate, int blockSize, juce::String& error);
 
+// Round 190zo: createRightInstance under the crash guard, for a creation outside PluginHost::createInstance (an ARA
+// plugin's document controller, engine/AraHost.cpp). A plugin that faults or throws while it is made is switched off:
+// never called again (not even to delete it), the crash recorded as createInstance records it (pluginCrashes(), on
+// load: the app's prompt, crashed-plugins.txt), nullptr and `error` saying so.
+std::unique_ptr<juce::AudioPluginInstance> createRightInstanceGuarded (juce::AudioPluginFormatManager& formats, const juce::PluginDescription& description,
+                                                                       double sampleRate, int blockSize, juce::String& error);
+
 // Stereo layout (if the plugin accepts it), rate and block size; calls prepareToPlay.
 // `sideInput`: the second input bus (a sidechain input) on; off by default (issue #109).
 void preparePlugin (juce::AudioPluginInstance& plugin, double sampleRate, int blockSize, bool sideInput = false);

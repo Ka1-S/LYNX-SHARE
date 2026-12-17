@@ -17981,6 +17981,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "FlmImport190feTests.inc" // round 190fe: cut groups, 3x Osc lanes, effect Mix, rack parts
 #include "FlmImport190fnTests.inc" // round 190fn: FLM resources folders (O1), FL Studio Mobile Rack in an .flp, META, short SEND
 #include "Bridge176aTests.inc"
+#include "Hosting190zoATests.inc" // round 190zo-A: PACE licence wrapper from the export directory
 #include "Issues178aTests.inc"
 #include "Mixer177aTests.inc"
 #include "ClipLauncher181aTests.inc"
@@ -18586,6 +18587,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "PocketUi190yzTests.inc" // round 190yz: the FL Studio Mobile module pages (captions translated, pages registered)
 #include "RackCmd190yzTests.inc" // round 190yz rackcmd (0.1.35 B14 part 2): rack variation commands (MIDI / Key Map Mode), chain / pad extract to a new track
 #include "EventEdit190zcWTests.inc" // round 190zc-W (0.1.35 B13 tool windows): FL's event editor Edit menu, Relocate events, Auto smoothing
+#include "ResFix190zoDTests.inc" // round 190zo-D (D1): FLM DW Sampler / Slicer and Fruity Slicer read a mapped (> 30 s) sample whole
 #include "PerfAuto190zhTests.inc" // round 190zh (0.1.35 item 4): effect live meters once per block
 #include "Banks190zfTests.inc" // round 190zf (sub-round banks): FL generator bank gaps, revision 20 (Toxic TBio sources / rate after state, Kepler / Exo / Transistor Bass warm-up, Exo tails and saturation HQ)
 #include "Health190zfTests.inc" // round 190zf (health2): LYNX Synth 4-point band-limiting, Hush 48 kHz grid filters (revision 20)

@@ -28,6 +28,10 @@ bool pocketPageReport (juce::Component& editor, std::vector<int>& params, std::v
 juce::String pocketShownText (juce::Component& editor, int param);
 void pocketShowPage (juce::Component& editor, int page);
 juce::StringArray pocketSqueezedCaptions(); // the page texts drawn under 80 % of their size ("text\tsmall|CUT\tscale")
+// Round 190zo-B (selftest paint190zoB): the Pro editors' paint shortcuts (on by default; off = the reference paint) and
+// the area of a Pro editor that its live refresh repaints (empty for any other component)
+void setPaintShortcuts (bool on);
+juce::Rectangle<int> liveRepaintArea (juce::Component& editor);
 } // namespace ProEditorWindows
 
 // The editor alone (for --plugui); `demo` fills the displays with a synthetic signal.

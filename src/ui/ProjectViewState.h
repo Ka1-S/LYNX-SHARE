@@ -2,6 +2,7 @@
 
 #include <juce_core/juce_core.h>
 #include "engine/SafeJson.h" // (files go through the nesting guard: Robust190wx)
+#include "engine/SafeWrite.h"
 
 // Round 190zc (C-playlist ebbd49, C-detailView e8f28f; owner decision D1 of round 190yq, option a): the views of a
 // project (the Playlist's zoom and scroll, the vertical zoom, the Device View's scroll) are kept PER USER, keyed by the
@@ -47,7 +48,8 @@ inline void load (const juce::File& file)
                 s.projects.add (p);
 }
 
-inline void save()
+// `later` (round 190zo-D): written on safewrite's writer thread (an open calls it: no file write on the message thread)
+inline void save (bool later = false)
 {
     auto& s = store();
     if (! s.dirty || s.file == juce::File())
@@ -55,6 +57,12 @@ inline void save()
     auto* root = new juce::DynamicObject();
     root->setProperty ("version", 1);
     root->setProperty ("projects", s.projects);
+    if (later)
+    {
+        safewrite::replaceWithTextLater (s.file, juce::JSON::toString (juce::var (root), true));
+        s.dirty = false;
+        return;
+    }
     s.file.getParentDirectory().createDirectory();
     if (s.file.replaceWithText (juce::JSON::toString (juce::var (root), true)))
         s.dirty = false;

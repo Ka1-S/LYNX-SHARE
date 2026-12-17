@@ -2883,13 +2883,17 @@ private:
             granulizerPeaks.clear();
             if (const auto s = engine.getSampleLibrary().load (lynx::utf8text::toJuce (path)))
             {
-                const auto n = (std::int64_t) s->left.size();
+                // (round 190zo-D: through the accessors: a sample over 30 s is read from the mapped disk cache)
+                const auto n = (std::int64_t) s->frames();
+                const auto* l = s->leftData();
+                const auto* rd = s->rightData();
+                const auto stereo = s->isStereo();
                 constexpr int columns = 400;
                 for (int i = 0; i < columns && n > 0; ++i)
                 {
                     float peak = 0.0f;
                     for (auto k = n * i / columns; k < n * (i + 1) / columns; ++k)
-                        peak = std::max ({ peak, std::fabs (s->left[(std::size_t) k]), s->right.empty() ? 0.0f : std::fabs (s->right[(std::size_t) k]) });
+                        peak = std::max ({ peak, std::fabs (l[k]), ! stereo ? 0.0f : std::fabs (rd[k]) });
                     granulizerPeaks.push_back (std::min (peak, 1.0f));
                 }
             }

@@ -1113,6 +1113,7 @@ public:
     // round 190rn: the history's memory cap (1 GB; core/SongBytes.h's estimate of each step), another one for checks
     void setUndoBytesForTest (std::size_t bytes) { maxUndoBytes = bytes; trimUndoHistory(); }
     std::size_t getUndoBytes() const noexcept;
+    std::size_t getUndoStepCount() const noexcept { return undoStack.size() + redoStack.size(); } // (round 190zo-C: the RAM view)
 
     // Document (UI thread)
     const Song& getSong() const noexcept { return song; }
@@ -1129,6 +1130,33 @@ public:
     // missing there (the full originals of stretched clips, which the racks never keep) was decoded again only to be
     // dropped after the rack build: +60-120 MB of peak memory on Windows (Future House, Stroll Up).
     void setParallelSampleDecode (bool on) noexcept { parallelSampleDecode = on; }
+    // Round 190zo-D (owner decision 2 of 190zo-C: an asynchronous .lynx open). The app reads a project's samples on a
+    // background thread before the project reaches the engine (ui/ProjectLoading: openLynxWithProgress), so the window
+    // keeps answering while a cold or busy disk reads them; setSong then finds them decoded. What the reading shares:
+    struct SamplePreload
+    {
+        std::atomic<int> done { 0 }, total { 0 }; // files read so far / to read
+        std::atomic<bool> cancel { false };       // asked to stop: no further file is started
+        std::mutex lock;
+        std::vector<std::shared_ptr<const SampleData>> held; // the decoded samples, kept until the song is published
+        std::string last;                                     // the file read last (under `lock`)
+    };
+    // The files of `song` setSong would decode (the paths its rack asks for), already loaded ones left out. Any thread.
+    static std::vector<std::string> samplesToPreload (SampleLibrary& library, const Song& song);
+    // Reads them as setSong's parallel decode does (the same threads), counting into `p`. Blocks; any thread except the
+    // audio thread. Cancel: between files. Call noteClipOnlySamplesOf (song) first (message thread), as setSong does
+    // before it reads: the RAM budget then makes the same choice for each file.
+    static void preloadSongSamples (SampleLibrary& library, const Song& song, SamplePreload& p);
+    static void noteClipOnlySamplesOf (const Song& song);
+    // a test hook (the --selftest check): each preloaded file waits this long first, as a slow disk would
+    static std::atomic<int> preloadDelayMsForTest;
+    // The RAM budget's clip-only samples back to this engine's song (an open that was cancelled noted another one's)
+    void restoreClipOnlySamples();
+    // While a project opens behind the panel: Play (startPlayback, from any source) is remembered instead of playing the
+    // project being replaced, and the open starts it once the new one is in (takePlayAfterOpen). Message thread.
+    void setOpeningProject (bool opening) noexcept;
+    bool isOpeningProject() const noexcept { return openingProject.load(); }
+    bool takePlayAfterOpen() noexcept { return playAfterOpen.exchange (false); }
     // "Open without third-party plugins" (round 190ap, core/PluginHold.h): the project opens with every hosted plugin
     // switched off (none is created; each slot keeps its saved settings untouched, also through a save). The next
     // project this engine opens the plain way (setSong, an import) ends the mode.
@@ -2268,10 +2296,17 @@ private:
     std::atomic<bool> exportHold { false }, callbackBusy { false };
     LiveInstrumentSource liveInstrumentSource; // (the export engine's side: setLiveUnits)
     bool parallelSampleDecode = true; // (round 190la: setParallelSampleDecode)
+    std::atomic<bool> openingProject { false }, playAfterOpen { false }; // (round 190zo-D: setOpeningProject)
     LiveEffectSource liveEffectSource;
     std::vector<const void*> lentUnits; // the units the sources gave this engine (the export engine; warmUpPlugins)
     void capturePluginStatesInto (Song& target, bool requireAll, int onlyTrack = -1, int onlySlot = -1);
-    void syncRemotePluginStates (const Song& before);
+    void syncRemotePluginStates (const Song& before, std::unordered_set<const void*>* restored = nullptr);
+    // Round 190zo-A (audit 190zl finding 2): within one Remote API edit, the hosted instances (wrapper addresses) whose
+    // live state the edit's "before" snapshot captured and that nothing touched since: the edit's second capture keeps
+    // those states instead of asking the plugin again (a sonible smartEQ4 takes about half a second per capture, and
+    // every instance was captured twice per edit). Set only inside editSongRemoteTransaction.
+    std::unordered_set<const void*>* remoteCaptureRecord = nullptr;
+    const std::unordered_set<const void*>* remoteCaptureSkip = nullptr;
     juce::String finishRemoteHistory (const std::optional<Song>& before);
     bool checkRemoteHistory (const juce::String& expected, const Song& current);
     void failRemoteHistory (bool uncertain);

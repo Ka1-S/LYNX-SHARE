@@ -25,7 +25,32 @@ namespace lynx
 void openFlpWithProgress (juce::Component& parent, AudioEngine& engine, const juce::File& file,
                           std::function<void (bool ok, const juce::String& error)> done);
 
-// True while an open started by openFlpWithProgress is running (a second open is refused meanwhile).
+// Round 190zo-D (owner decision 2 of 190zo-C): opening a .lynx project behind the same panel. Before, the open read every
+// sample on the message thread (AudioEngine::setSong): a cold or busy disk froze the window for up to a minute. Now:
+//   1. the project file is read (the caller, message thread: fast);
+//   2. its samples are read and decoded on a background thread (AudioEngine::preloadSongSamples: the same parallel
+//      decode setSong does), the panel saying "Loading samples... 3 of 24"; nothing of the new project has reached the
+//      engine yet, so the project you had stays as it was: its undo history, autosave and the Remote API's view of it;
+//   3. `apply (song)` puts the project in the engine on the message thread (setSong finds its samples decoded; the
+//      hosted plugins are created and named on the panel as they are), then the open's bookkeeping runs as before
+//      (recent files, the missing files list...).
+// The panel covers the main window (input goes nowhere: edits can't race the open). Play pressed meanwhile (Space, a
+// controller, the Remote API) is remembered and starts the new project once it is in (AudioEngine::setOpeningProject).
+// Cancel (offered after a moment, or Escape then): `apply` never runs and the project you had is usable at once; a
+// file being decoded finishes alone in the background, its result dropped. The window closing: the reading is stopped
+// and joined (cancelProjectLoad). The panel deletes itself. It stays clear for its first quarter second, so a quick open
+// does not flash it.
+void openLynxWithProgress (juce::Component& parent, AudioEngine& engine, const juce::File& file, Song song,
+                           std::function<void (Song)> apply);
+
+// The running .lynx open's status line as the panel shows it ("" when none: for the checks)
+juce::String lynxLoadStatus();
+// The running .lynx open's Cancel, as its button does (for the checks); false when there is no such open
+bool cancelLynxLoad();
+// The running .lynx open's panel drawn at once, not after its first quarter second (for the shots)
+void showLynxLoadForTest();
+
+// True while an open started by openFlpWithProgress or openLynxWithProgress is running (a second open is refused meanwhile).
 bool projectLoadRunning();
 
 // Drops an open in progress (the main window is closing): its thread is joined before the engine goes away.

@@ -632,7 +632,7 @@ private:
             v.loopStart = ls, v.loopEnd = le;
         }
         v.velocity = velocity * gain;
-        const auto frames = z.sample != nullptr ? (double) z.sample->left.size() : 0.0;
+        const auto frames = z.sample != nullptr ? (double) z.sample->frames() : 0.0;
         v.backwards = P (param::reverse) != 0.0f;
         if (v.backwards)
             v.looping = false;
@@ -716,12 +716,14 @@ private:
             if (! v.active)
                 continue;
             const auto& z = zones[(std::size_t) v.zone];
-            if (z.sample == nullptr || z.sample->left.empty())
+            // (round 190zo-D: through the accessors, so a sample over 30 s, read from the memory-mapped disk cache with
+            // empty vectors, plays as the Sampler plays it; the same floats for one held in RAM)
+            if (z.sample == nullptr || z.sample->frames() == 0)
                 continue; // (FLM keeps such a voice: no sound)
-            const auto& L = z.sample->left;
-            const auto& R = z.sample->right.empty() ? z.sample->left : z.sample->right;
-            const auto stereo = ! z.sample->right.empty();
-            const auto len = (std::int64_t) L.size();
+            const float* const L = z.sample->leftData();
+            const float* const R = z.sample->rightData();
+            const auto stereo = z.sample->isStereo();
+            const auto len = (std::int64_t) z.sample->frames();
             v.glideStep = glideTime > 1.0e-5 ? (v.glideTarget - v.glide) / (glideTime * fs) : 0.0;
             if (lfoMode == 2 && songPos >= 0.0)
                 v.lfoPhase = songPos / beats - std::floor (songPos / beats);
@@ -766,7 +768,7 @@ private:
                 auto j = idx + 1;
                 if (v.looping && (double) j >= v.loopEnd)
                     j = (std::int64_t) v.loopStart;
-                const auto at = [len] (const std::vector<float>& b, std::int64_t k) { return k >= 0 && k < len ? (double) b[(std::size_t) k] : 0.0; };
+                const auto at = [len] (const float* b, std::int64_t k) { return k >= 0 && k < len ? (double) b[k] : 0.0; };
                 auto xl = at (L, idx) * (1.0 - f) + at (L, j) * f;
                 auto xr = stereo ? at (R, idx) * (1.0 - f) + at (R, j) * f : xl;
                 // advance

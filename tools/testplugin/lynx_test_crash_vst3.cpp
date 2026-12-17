@@ -18,6 +18,12 @@
 //               plugin that faults in its own window code while its editor closes (the Cakewalk SI-* VST2 crash reports,
 //               Vst2Editor::~Vst2Editor). LYNX_TEST_CRASH=editorclose LYNX --plugwintest "LYNX Test Crash.vst3" r.txt 2:
 //               LYNX must survive the editor's close (the teardown runs inside the plugin guard)
+//   "create"  - (round 190zo) a C++ exception thrown out of IComponent::setActive (true), i.e. while the host makes the
+//               plugin ready (JUCE's prepareToPlay), as sonible smartReverb2 did on Windows: LYNX must switch it off and
+//               keep running (LYNX --crashguardtest "LYNX Test Crash.vst3" report.txt create)
+//   "init"    - (round 190zo) the same thrown out of IPluginBase::initialize, i.e. while the instance is being made
+//               (on Windows "create" is raised as an MSVC C++ exception, SEH code 0xE06D7363: throwLikeMsvc; "init" is a
+//               real throw, the model of a MinGW / zig-built plugin)
 //
 //   V=<JUCE>/modules/juce_audio_processors/format_types/VST3_SDK
 //   Linux:   B="LYNX Test Crash.vst3/Contents/x86_64-linux"; mkdir -p "$B"
@@ -39,6 +45,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <stdexcept>
 #if ! defined(_WIN32)
  #include <pthread.h>
 #endif
@@ -51,6 +58,22 @@
 #endif
 
 using namespace Steinberg;
+
+// Round 190zo (sub-round A): the C++ exception of "create". On Windows it is raised as an MSVC C++ exception (SEH code
+// 0xE06D7363), as sonible smartReverb2 (an MSVC build) raised it: what LYNX's guard sees from a plugin built with Visual
+// C++, whatever compiler builds this file. Elsewhere an ordinary throw. ("init" throws for real everywhere: on Windows
+// the model of a plugin built with MinGW / zig, whose exception LYNX's own C++ runtime unwinds.)
+[[noreturn]] static void throwLikeMsvc (const char* what)
+{
+#if defined(_WIN32)
+    (void) what;
+    RaiseException (0xE06D7363u, EXCEPTION_NONCONTINUABLE, 0, nullptr);
+    for (;;) {}
+#else
+    throw std::runtime_error (what);
+#endif
+}
+
 using namespace Steinberg::Vst;
 
 namespace
@@ -168,7 +191,12 @@ public:
     }
 
     // IPluginBase
-    tresult PLUGIN_API initialize (FUnknown*) override { return kResultOk; }
+    tresult PLUGIN_API initialize (FUnknown*) override
+    {
+        if (crashMode ("init"))
+            throw std::runtime_error ("LYNX Test Crash: init"); // (round 190zo: a real C++ throw on every platform)
+        return kResultOk;
+    }
     tresult PLUGIN_API terminate() override
     {
 #if defined(__linux__)
@@ -196,7 +224,12 @@ public:
     }
     tresult PLUGIN_API getRoutingInfo (RoutingInfo&, RoutingInfo&) override { return kNotImplemented; }
     tresult PLUGIN_API activateBus (MediaType, BusDirection, int32, TBool) override { return kResultOk; }
-    tresult PLUGIN_API setActive (TBool) override { return kResultOk; }
+    tresult PLUGIN_API setActive (TBool state) override
+    {
+        if (state && crashMode ("create"))
+            throwLikeMsvc ("LYNX Test Crash: create"); // (round 190zo)
+        return kResultOk;
+    }
     tresult PLUGIN_API setState (IBStream* stream) override
     {
         if (crashMode ("state"))

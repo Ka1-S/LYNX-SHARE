@@ -3567,11 +3567,14 @@ void PluginHost::adoptDatabase (const plugincatalog::Folders& folders, const std
     userNames = names;
     if (! persistent)
         return;
+    // round 190zo: written on safewrite's writer thread. Built from FL's plugin database as the Browser is made, at start-up:
+    // its fsync on the message thread waited 63 s behind another process's sync of a big sample cache (the window never
+    // came up in time). Only the next start reads these files (PluginHost's constructor); this process keeps them in memory.
     const auto databaseFile = settingsFolder().getChildFile ("plugin-database.txt");
     if (foldersChanged || ! databaseFile.existsAsFile())
-        safewrite::replaceWithText (databaseFile, lynx::utf8text::toJuce (plugincatalog::formatFolders (userFolders)));
+        safewrite::replaceWithTextLater (databaseFile, lynx::utf8text::toJuce (plugincatalog::formatFolders (userFolders)));
     if (namesChanged)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-names.txt"), lynx::utf8text::toJuce (prefs::formatPluginNames (userNames)));
+        safewrite::replaceWithTextLater (settingsFolder().getChildFile ("plugin-names.txt"), lynx::utf8text::toJuce (prefs::formatPluginNames (userNames)));
 }
 
 void PluginHost::startBackgroundScan (const juce::FileSearchPath& paths)
@@ -4607,6 +4610,67 @@ std::unique_ptr<juce::AudioPluginInstance> createRightInstance (juce::AudioPlugi
     return instance;
 }
 
+std::unique_ptr<juce::AudioPluginInstance> createRightInstanceGuarded (juce::AudioPluginFormatManager& formats, const juce::PluginDescription& description,
+                                                                       double sampleRate, int blockSize, juce::String& error)
+{
+    std::unique_ptr<juce::AudioPluginInstance> instance;
+    const auto code = crashguard::run ([&] { instance = createRightInstance (formats, description, sampleRate, blockSize, error); });
+    if (code == 0)
+        return instance;
+    (void) instance.release(); // (whatever it made stays as it is: never touched again)
+    recordCrash (description.name.toStdString(), code, true);
+    crashguard::note (("plugin " + description.name + " crashed while it was being made (" + crashguard::describe (code) + "): switched off").toStdString());
+    error = tr ("{0} crashed and was switched off.", { description.name }) + " (" + crashguard::describe (code) + ")";
+    return nullptr;
+}
+
+namespace
+{
+// Round 190zo (audit 190zl finding 2): tells the app's creation watch (PluginSandbox.h) that a plugin is being made and
+// how long it took. "Slow" = licence-wrapped (PACE: sonible's smartEQ4 held the UI thread for seconds per instance)
+// or made in a second or more before, this session: the app shows its note only for those.
+class CreationNote
+{
+public:
+    CreationNote (std::shared_ptr<const PluginCreationWatch> w, juce::String n, const std::string& pluginId, const juce::PluginDescription& d)
+        : watch (std::move (w)), name (std::move (n)), id (pluginId)
+    {
+        if (watch == nullptr)
+            return;
+        start = juce::Time::getMillisecondCounterHiRes();
+        if (watch->begin)
+            watch->begin (name, isLicenceWrapped (d) || knownSlow (id, false));
+    }
+    ~CreationNote()
+    {
+        if (watch == nullptr)
+            return;
+        const auto seconds = (juce::Time::getMillisecondCounterHiRes() - start) / 1000.0;
+        if (seconds >= 1.0)
+            knownSlow (id, true);
+        if (watch->end)
+            watch->end (name, seconds);
+    }
+    CreationNote (const CreationNote&) = delete;
+    CreationNote& operator= (const CreationNote&) = delete;
+
+private:
+    static bool knownSlow (const std::string& id, bool add)
+    {
+        static std::mutex lock;
+        static std::set<std::string> slow;
+        const std::scoped_lock l (lock);
+        if (add)
+            slow.insert (id);
+        return slow.count (id) > 0;
+    }
+    std::shared_ptr<const PluginCreationWatch> watch;
+    juce::String name;
+    std::string id;
+    double start = 0.0;
+};
+} // namespace
+
 std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const PluginRef& ref, double sampleRate, juce::String* error)
 {
     // round 190ap: switched off ("Open without third-party plugins"): before anything of the plugin is looked up,
@@ -4617,6 +4681,10 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
             *error = heldMessage (ref);
         return nullptr;
     }
+    // round 190zo (audit 190zl finding 2): the app's "Loading ..." note for a plugin made on the message thread outside a
+    // project open (that has its own panel, which onInstantiate drives)
+    const auto watched = onInstantiate == nullptr && juce::MessageManager::getInstanceWithoutCreating() != nullptr
+                         && juce::MessageManager::getInstanceWithoutCreating()->isThisTheMessageThread();
     if (onInstantiate)
         onInstantiate (lynx::utf8text::toJuce (ref.name));
     const loadtrace::Scope timing ("plugin_instantiate");
@@ -4630,6 +4698,8 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
         return nullptr;
     }
 
+    CreationNote note (watched ? pluginCreationWatch() : nullptr, lynx::utf8text::toJuce (ref.name), ref.id, *description);
+
     // a module still starting ahead on its own thread (round 121): wait for it here rather than enter it from two
     // threads at once (the open's panel waits without blocking before it gets here; this is for anything else)
     for (const auto until = std::chrono::steady_clock::now() + std::chrono::minutes (3);
@@ -4642,31 +4712,43 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
     // called with that block, so it is prepared for it — unless "Use maximum buffer size from host" is on
     const auto preparedBlock = ref.fixedBuffers && ! ref.hostMaxBuffer ? fixedPluginBlock (ref.maxSizeBuffers) : maxBlockSize;
     const auto bits32 = isPlugin32Bit (*description);
+    // a 32-bit plugin always runs in the 32-bit bridge (round 176a; FL bridges them the same way, whatever "Make bridged" says)
+    // round 190wx (C11): a crash-prone plugin runs in a separate process too (LYNX extra, on by default); when that
+    // process can't start, it loads here as before. (Each of these reads a settings file: once per creation, round 190zo.)
+    const auto sandboxMode = pluginSandboxMode();
+    const auto alwaysSeparate = pluginAlwaysSeparate (description->name);
+    const auto separateByDefault = pluginSeparateByDefault (description->name);
+    const auto crashProne = ! bits32 && sandboxMode == SandboxMode::inProcess && ! ref.separateProcess && ! alwaysSeparate && separateByDefault;
     // the session's plugin list (round 159: an opt-in crash report names the third-party plugins that were loaded)
     crashguard::notePlugin ((description->name + "|" + description->manufacturerName + "|" + description->pluginFormatName + "|" + description->version
-                             + (bits32 ? "|32-bit bridge" : (pluginSandboxEnabled() || ref.separateProcess || pluginAlwaysSeparate (description->name) || pluginSeparateByDefault (description->name) ? "|separate process" : "")))
+                             + (bits32 ? "|32-bit bridge" : (sandboxMode != SandboxMode::inProcess || ref.separateProcess || alwaysSeparate || separateByDefault ? "|separate process" : "")))
                                 .toStdString());
-    // a 32-bit plugin always runs in the 32-bit bridge (round 176a; FL bridges them the same way, whatever "Make bridged" says)
-    // round 190wx (C11): a crash-prone plugin runs by itself in a separate process too (LYNX extra, on by default); when
-    // that process can't start, it loads here as before
-    const auto crashProne = ! bits32 && ! pluginSandboxEnabled() && ! ref.separateProcess && ! pluginAlwaysSeparate (description->name)
-                            && pluginSeparateByDefault (description->name);
-    if (bits32 || pluginSandboxEnabled() || ref.separateProcess || pluginAlwaysSeparate (description->name) || crashProne)
+    if (bits32 || sandboxMode != SandboxMode::inProcess || ref.separateProcess || alwaysSeparate || crashProne)
     {
         // separate process (for every plugin, or this one only — FL's "Make bridged"): the child prepares the plugin and applies the state.
         // Round 190jg: with the option's per-vendor / all-together modes the plugin joins its group's process; one the user
         // separated by itself ("Make bridged", "Always run in a separate process") keeps a process of its own.
-        const auto own = ref.separateProcess || pluginAlwaysSeparate (description->name) || crashProne;
-        const auto group = own ? juce::String() : sandboxGroupFor (*description, pluginSandboxMode());
-        if (auto remote = createSandboxedPlugin (*description, sampleRate, preparedBlock, ref.state, message, group))
+        // Round 190zo (audit 190zl finding 3): a crash-prone plugin's instances share ONE process per plugin type (Bitwig's
+        // "By plug-in"), still apart from LYNX and from every other plugin: 8 x ValhallaVintageVerb were 9 processes and
+        // 13.6 MB per instance (FL in its own process: 3.9). A crash there silences that plugin's instances together (the
+        // prompt names them); another plugin type is never taken along.
+        const auto own = ref.separateProcess || alwaysSeparate;
+        const auto group = own ? juce::String() : sandboxGroupFor (*description, crashProne ? SandboxMode::perPluginType : sandboxMode);
+        auto failure = SandboxFailure::none;
+        if (auto remote = createSandboxedPlugin (*description, sampleRate, preparedBlock, ref.state, message, group, &failure))
         {
             setSandboxedEditorScaling (*remote, ref.dpiAware, ref.scaleEditorDimensions); // (round 190oh, P3)
             return remote;
         }
-        if (! crashProne && error != nullptr)
-            *error = lynx::utf8text::toJuce (ref.name) + ": " + message;
-        if (! crashProne)
+        // round 190zo: a crash-prone plugin whose process crashed or hung while it made the plugin is NOT loaded here
+        // instead (that repeated the crash in LYNX, caught or not, with a second prompt); one whose process could not
+        // start, or that answered with a clean error, still loads here as before
+        if (! crashProne || failure == SandboxFailure::died)
+        {
+            if (error != nullptr)
+                *error = lynx::utf8text::toJuce (ref.name) + ": " + message;
             return nullptr;
+        }
     }
 
     crashguard::note (("loading plugin " + description->name + " (" + description->pluginFormatName + ", "
@@ -4680,8 +4762,28 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
     // audio thread (platform/PrefaultMemory.h; Linux; LYNX_PREFAULT=0 leaves it out)
     static const bool prefaultOn = juce::SystemStats::getEnvironmentVariable ("LYNX_PREFAULT", "1") != "0";
     const auto mapsBefore = prefaultOn ? prefault::mappings() : std::vector<prefault::Region> {};
-    auto instance = createRightInstance (formats, *description, sampleRate, maxBlockSize, message);
+    // round 190zo: the plugin's creation and its first preparation run under the crash guard too, as its saved settings do
+    // (round 190dt). sonible smartReverb2 threw a C++ exception out of its activation (IComponent::setActive, reached from
+    // prepareToPlay) and took LYNX down. A plugin that faults or throws here is switched off: it is never called again
+    // (not even to delete it), the crash is recorded (so the app's prompt says so and crashed-plugins.txt runs it in a
+    // process of its own from its next load), and the caller gets a load failure; LYNX keeps running.
+    const auto switchedOff = [&] (std::uint32_t code, const char* when) {
+        recordCrash (description->name.toStdString(), code, true);
+        crashguard::note (("plugin " + description->name + " crashed while " + when + " (" + crashguard::describe (code) + "): switched off").toStdString());
+        if (error != nullptr)
+            *error = tr ("{0} crashed and was switched off.", { lynx::utf8text::toJuce (ref.name) }) + " (" + crashguard::describe (code) + ")";
+        return nullptr;
+    };
+    std::unique_ptr<juce::AudioPluginInstance> instance;
+    const auto madeCode = crashguard::run ([&instance, this, &description, sampleRate, &message] {
+        instance = createRightInstance (formats, *description, sampleRate, maxBlockSize, message);
+    });
     dpiUnaware.reset();
+    if (madeCode != 0)
+    {
+        (void) instance.release(); // (whatever it made stays as it is: never touched again)
+        return switchedOff (madeCode, "it was being made");
+    }
     crashguard::note (("loaded plugin " + description->name + (instance == nullptr ? juce::String (" (failed)") : juce::String())).toStdString());
 
     if (instance == nullptr)
@@ -4693,7 +4795,11 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
     // round 190gg (B4): a fault on one of this plugin's own threads switches it off instead of ending LYNX (Linux / macOS)
     crashguard::watchPluginModule (description->fileOrIdentifier.toStdString());
 
-    preparePlugin (*instance, sampleRate, preparedBlock);
+    if (auto* made = instance.get(); const auto code = crashguard::run ([made, sampleRate, preparedBlock] { preparePlugin (*made, sampleRate, preparedBlock); }))
+    {
+        (void) instance.release(); // (as after a crash in process: never called again, not even to delete it)
+        return switchedOff (code, "it was being prepared");
+    }
 
     if (! ref.state.empty())
     {

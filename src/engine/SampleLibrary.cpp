@@ -39,6 +39,7 @@
  #endif
  #include <windows.h>
 #else
+ #include <fcntl.h> // (round 190zo-C: syncPcmLater)
  #include <sys/mman.h>
  #include <unistd.h>
 #endif
@@ -66,6 +67,8 @@ struct SharedCache
     // round 190ks: the decoded samples in RAM by their content's fingerprint, so a second file with the same audio (a copy
     // in another folder) shares the first one's data instead of holding it twice
     std::multimap<std::uint64_t, std::weak_ptr<const SampleData>> byContent;
+    // round 190zo-C: the RAM budget's paths (SampleLibrary::setMappablePaths) and those it sent to the disk cache
+    std::set<juce::String> mappable, budgetMapped;
     // stretched copies (pitch-preserving tempo follow): the latest length per file, kept (shared like the decoded ones)
     std::mutex stretchLock;
     std::map<juce::String, std::shared_ptr<const SampleData>> stretched;
@@ -76,6 +79,9 @@ SharedCache& sharedCache()
     static SharedCache c;
     return c;
 }
+
+std::atomic<std::int64_t> ramBudgetBytes { 0 }; // (round 190zo-C: SampleLibrary::setRamBudget; 0 = no limit)
+thread_local bool budgetMappedNow = false;      // (decode tells loadVia that the budget sent the sample to the disk cache)
 } // namespace
 
 namespace
@@ -785,8 +791,9 @@ void unlock (const void* at, std::size_t bytes)
 }
 
 // the bytes of [at, at + bytes) that are resident and locked now (Windows: the working set's Valid + Locked bits;
-// elsewhere resident pages, the lock itself is mlock's promise) — the load log's proof
-std::int64_t lockedBytes (const void* at, std::size_t bytes)
+// elsewhere resident pages, the lock itself is mlock's promise) — the load log's proof. `locked` false (round 190zo-C,
+// the RAM view): resident, locked or not.
+std::int64_t lockedBytes (const void* at, std::size_t bytes, bool locked = true)
 {
     if (at == nullptr || bytes == 0)
         return 0;
@@ -806,12 +813,13 @@ std::int64_t lockedBytes (const void* at, std::size_t bytes)
         blocks[i].va = reinterpret_cast<void*> (first + i * page);
     if (! query (GetCurrentProcess(), blocks.data(), (DWORD) (blocks.size() * sizeof (Block))))
         return -1;
-    std::int64_t locked = 0;
+    std::int64_t in = 0;
     for (const auto& b : blocks)
-        if ((b.flags & 1u) != 0 && (b.flags & (1u << 22)) != 0)
-            locked += (std::int64_t) page;
-    return std::min<std::int64_t> (locked, (std::int64_t) bytes);
+        if ((b.flags & 1u) != 0 && (! locked || (b.flags & (1u << 22)) != 0))
+            in += (std::int64_t) page;
+    return std::min<std::int64_t> (in, (std::int64_t) bytes);
 #else
+    juce::ignoreUnused (locked);
     const auto page = (std::size_t) sysconf (_SC_PAGESIZE);
     const auto first = reinterpret_cast<std::uintptr_t> (at) / page * page;
     const auto pages = (reinterpret_cast<std::uintptr_t> (at) + bytes - first + page - 1) / page;
@@ -1355,6 +1363,70 @@ void prunePcmCacheLater()
     std::call_once (once, [] { cacheWriter().addJob ([] { SampleLibrary::prunePcmCache (cacheview::pcmLimitBytes()); }); }); // (round 190zb_b)
 }
 
+// Round 190zo-C: a decoded copy is written under "<name>.<random>.tmp" beside its place and renamed once complete
+juce::File pcmTempFor (const juce::File& target)
+{
+    return target.getSiblingFile (target.getFileName() + "." + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()) + ".tmp");
+}
+
+// Round 190zo-C: the decoded copies written by this session reach the disk in the background, well after the open: one
+// batch on a thread of its own (not the cache writer: its stretched copies must not wait) that waits until no project is
+// opening, then 30 s more (the system's own writeback has written most of it by then, so the fsync is cheap and does not
+// compete with the open's reads or the message thread's own small fsyncs), then syncs every file queued by then.
+// Linux / macOS: fsync. Windows keeps a mapped file open without write sharing, so a flush from here can't open it there:
+// the system's lazy writer writes it within seconds. Either way the next session checks each copy against its hash.
+std::mutex& syncLock()
+{
+    static std::mutex m;
+    return m;
+}
+std::vector<juce::File>& syncQueue()
+{
+    static std::vector<juce::File> files;
+    return files;
+}
+juce::ThreadPool& pcmSyncer()
+{
+    static auto* pool = new juce::ThreadPool (juce::ThreadPoolOptions{}
+                                                  .withThreadName ("LYNX cache sync")
+                                                  .withNumberOfThreads (1)
+                                                  .withDesiredThreadPriority (juce::Thread::Priority::background));
+    return *pool;
+}
+
+void syncPcmLater (std::vector<juce::File> files)
+{
+   #if JUCE_WINDOWS
+    juce::ignoreUnused (files);
+   #else
+    bool startJob = false;
+    {
+        const std::scoped_lock l (syncLock());
+        auto& queue = syncQueue();
+        startJob = queue.empty();
+        queue.insert (queue.end(), files.begin(), files.end());
+    }
+    if (! startJob)
+        return;
+    pcmSyncer().addJob ([] {
+        for (int i = 0; i < 6000 && loadtrace::active(); ++i) // (the open first, at most 10 minutes)
+            juce::Thread::sleep (100);
+        juce::Thread::sleep (30000);
+        std::vector<juce::File> batch;
+        {
+            const std::scoped_lock l (syncLock());
+            batch.swap (syncQueue());
+        }
+        for (const auto& f : batch)
+            if (const auto fd = ::open (f.getFullPathName().toRawUTF8(), O_RDONLY | O_CLOEXEC); fd >= 0)
+            {
+                ::fsync (fd);
+                ::close (fd);
+            }
+    });
+   #endif
+}
+
 // Reads one sample per page so the OS brings the range in from disk now (off the audio thread).
 float touch (const float* data, std::size_t from, std::size_t to)
 {
@@ -1449,12 +1521,19 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
         diffFile.deleteFile();
         rightIsLeft = false;
         bool same = channels > 1, writeFailed = false;
+        // round 190zo-C (audit 190zl finding 4): written under temporary names and renamed once complete, so a write cut
+        // short (a crash, a full disk) never leaves a file under the cache's name, and no other process maps a half-written
+        // one. No fsync here: it ran on the open's threads, the message thread among them (a cold stream.lynx, 24 x 60 s
+        // takes, froze the window > 60 s on a busy disk); the samples are in the system's file cache once written, which is
+        // what the mapping reads. The files are synced in the background after the open (syncPcmLater), and every later
+        // session checks them against their hash anyway (round 190tg).
+        const auto tempLeft = pcmTempFor (leftFile), tempRight = pcmTempFor (rightFile);
         {
-            juce::FileOutputStream outL (leftFile);
+            juce::FileOutputStream outL (tempLeft);
             std::unique_ptr<juce::FileOutputStream> outR;
 
             if (channels > 1)
-                outR = std::make_unique<juce::FileOutputStream> (rightFile);
+                outR = std::make_unique<juce::FileOutputStream> (tempRight);
 
             // round 190tg: the header's first 24 bytes now, its hash (of them and of the samples, as they are decoded) at the end
             char header[cacheHeader];
@@ -1462,15 +1541,15 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
             cachecheck::Hasher hashL, hashR;
             hashL.add (header, cachecheck::pcm::hashOffset);
             hashR.add (header, cachecheck::pcm::hashOffset);
-            if (outL.failedToOpen() || (outR != nullptr && outR->failedToOpen()) || ! outL.write (header, cacheHeader)
-                || (outR != nullptr && ! outR->write (header, cacheHeader)))
-                return nullptr;
+            // (a file that can't be made: the streams close and the temporary files go below, as for a failed write)
+            writeFailed = outL.failedToOpen() || (outR != nullptr && outR->failedToOpen()) || ! outL.write (header, cacheHeader)
+                          || (outR != nullptr && ! outR->write (header, cacheHeader));
 
             constexpr int block = 1 << 16;
-            juce::AudioBuffer<float> buffer (channels, block);
+            juce::AudioBuffer<float> buffer (channels, writeFailed ? 0 : block);
 
             double sealMs = 0.0; // (round 190tg: the hash's own share of the write, load.log's cache_seal)
-            for (juce::int64 done = 0; done < frames; done += block)
+            for (juce::int64 done = 0; ! writeFailed && done < frames; done += block)
             {
                 const auto n = (int) juce::jmin<juce::int64> (block, frames - done);
                 reader.read (&buffer, 0, n, done, true, channels > 1);
@@ -1494,43 +1573,68 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
                 }
             }
 
+            // the hash into the header; the move back to the start hands the stream's buffer to the system (a failed
+            // write shows in its status), without flush()'s fsync (round 190zo-C)
             const auto sealed = [] (juce::FileOutputStream& out, std::uint64_t hash) {
-                return out.setPosition ((juce::int64) cachecheck::pcm::hashOffset) && out.write (&hash, sizeof (hash));
+                return out.setPosition ((juce::int64) cachecheck::pcm::hashOffset) && out.write (&hash, sizeof (hash)) && out.setPosition (0)
+                       && out.getStatus().wasOk();
             };
             loadtrace::add ("cache_seal", sealMs);
             if (! writeFailed)
-            {
-                sealed (outL, hashL.value());
-                outL.flush();
-                if (outR != nullptr)
-                {
-                    sealed (*outR, hashR.value());
-                    outR->flush();
-                }
-            }
+                writeFailed = ! sealed (outL, hashL.value()) || (outR != nullptr && ! sealed (*outR, hashR.value()));
         }
         if (writeFailed) // (the streams are closed: the partial files go, the sample is not loaded)
         {
-            leftFile.deleteFile();
-            rightFile.deleteFile();
+            tempLeft.deleteFile();
+            tempRight.deleteFile();
             return nullptr;
         }
-        // (the right file is written as it decodes — whether the channels match is only known at the end — and dropped
-        // then; the marker is made once the left file is complete)
-        if (same && sameFile.create().wasOk() && rightFile.deleteFile())
-            rightIsLeft = true;
-        else
+        // complete: under the cache's names now. The right file is written as it decodes (whether the channels match is
+        // only known at the end) and dropped then; the marker is made once the left file is in place, so a crash between
+        // the steps leaves a copy the next load decodes again, never a wrong one.
+        const auto placed = [] (const juce::File& temp, const juce::File& target) {
+            if (temp.moveFileTo (target))
+                return true;
+            temp.deleteFile(); // (another LYNX placed its copy meanwhile and maps it (Windows): that one is used below)
+            return false;
+        };
+        auto own = placed (tempLeft, leftFile);
+        if (! own)
         {
-            sameFile.deleteFile();
-            if (channels > 1)
-                diffFile.create();
+            // another LYNX's copy of the same file: what it says about its right channel holds
+            tempRight.deleteFile();
+            rightIsLeft = channels > 1 && sameFile.existsAsFile();
         }
+        else if (channels > 1)
+        {
+            if (same && sameFile.create().wasOk())
+            {
+                tempRight.deleteFile();
+                rightIsLeft = true;
+            }
+            else
+            {
+                sameFile.deleteFile();
+                diffFile.create();
+                own = placed (tempRight, rightFile);
+            }
+        }
+        if (! leftFile.existsAsFile())
+            return nullptr;
 
-        mapped->left = mapChannel (leftFile, reader.sampleRate, frames, whyLeft, false);
-        mapped->right = channels > 1 && ! rightIsLeft ? mapChannel (rightFile, reader.sampleRate, frames, whyRight, false) : nullptr;
+        // (`content` false only for what this process wrote: a copy another one placed meanwhile is checked in full)
+        mapped->left = mapChannel (leftFile, reader.sampleRate, frames, whyLeft, ! own);
+        mapped->right = channels > 1 && ! rightIsLeft ? mapChannel (rightFile, reader.sampleRate, frames, whyRight, ! own) : nullptr;
 
         if (mapped->left == nullptr || (channels > 1 && ! rightIsLeft && mapped->right == nullptr))
             return nullptr;
+        if (own)
+        {
+            std::vector<juce::File> written { leftFile };
+            if (mapped->right != nullptr)
+                written.push_back (rightFile);
+            syncPcmLater (std::move (written));
+        }
     }
 
     if (foundOnDisk && ! checkNow && mapped->left != nullptr)
@@ -1581,6 +1685,10 @@ bool SampleLibrary::waitForCacheChecks (int timeoutMs)
 
 juce::int64 SampleLibrary::prunePcmCache (juce::int64 limitBytes)
 {
+    // round 190zo-C: writes cut short by quitting or a crash (an hour old: not one another LYNX is writing now)
+    for (const auto& t : cacheFolder().findChildFiles (juce::File::findFiles, false, "*.pcm.*.tmp"))
+        if (t.getLastModificationTime() < juce::Time::getCurrentTime() - juce::RelativeTime::hours (1))
+            t.deleteFile();
     const auto files = cacheFolder().findChildFiles (juce::File::findFiles, false, "*.pcm");
     std::vector<cachebudget::Entry> entries;
     juce::int64 total = 0;
@@ -1645,7 +1753,12 @@ std::shared_ptr<const SampleData> SampleLibrary::loadVia (const juce::String& pa
         {
             if (const auto it = shared.entries.find (path); it != shared.entries.end())
                 if (auto cached = it->second.lock())
-                    return cached;
+                {
+                    // round 190zo-C: a copy the RAM budget mapped, asked for by a project in which not only audio clips
+                    // play it, is read into RAM again (its holders keep the mapped one)
+                    if (! (cached->isMapped() && ! mapped && shared.budgetMapped.count (path) > 0 && shared.mappable.count (path) == 0))
+                        return cached;
+                }
             if (shared.loading.count (path) == 0)
                 break;
             shared.done.wait (l);
@@ -1655,6 +1768,7 @@ std::shared_ptr<const SampleData> SampleLibrary::loadVia (const juce::String& pa
     // round 190wx: a file that asks for more memory than there is (or that a decoder throws on) is unreadable, never
     // the end of LYNX: std::bad_alloc from a decoder went uncaught (L-6, L-9)
     std::shared_ptr<const SampleData> data;
+    budgetMappedNow = false;
     try
     {
         data = decode (path, mapped);
@@ -1663,6 +1777,7 @@ std::shared_ptr<const SampleData> SampleLibrary::loadVia (const juce::String& pa
     {
         data = nullptr;
     }
+    const auto byBudget = std::exchange (budgetMappedNow, false) && data != nullptr;
     // round 190ks: a sample decoded into RAM whose audio another file already holds shares that one's (mapped ones are
     // the OS's page cache already). The print is made outside the lock.
     const auto print = data != nullptr && ! data->isMapped() && data->frames() > 0 && contentshare::enabled() ? contentPrint (*data) : 0;
@@ -1672,7 +1787,13 @@ std::shared_ptr<const SampleData> SampleLibrary::loadVia (const juce::String& pa
         if (data != nullptr && print != 0)
             data = shareContent (shared, std::move (data), print);
         if (data != nullptr)
+        {
             shared.entries[path] = data;
+            if (byBudget)
+                shared.budgetMapped.insert (path);
+            else
+                shared.budgetMapped.erase (path);
+        }
     }
     shared.done.notify_all();
     return data;
@@ -1840,7 +1961,11 @@ SampleLibrary::MemoryUse SampleLibrary::memoryUse()
             if (const auto data = weak.lock(); data != nullptr && counted.insert (data.get()).second)
             {
                 if (data->isMapped())
+                {
                     ++use.mappedSamples, use.mappedBytes += mappedBytesOf (*data);
+                    if (shared.budgetMapped.count (path) > 0) // (round 190zo-C)
+                        ++use.budgetMapped, use.budgetMappedBytes += mappedBytesOf (*data);
+                }
                 else
                     ++use.samples, use.sampleBytes += heldBytes (*data);
             }
@@ -1855,6 +1980,72 @@ SampleLibrary::MemoryUse SampleLibrary::memoryUse()
         }
     return use;
 }
+
+std::int64_t SampleLibrary::residentMappedBytes()
+{
+    std::vector<std::shared_ptr<const SampleData>> live;
+    {
+        auto& shared = sharedCache();
+        {
+            const std::scoped_lock l (shared.lock);
+            std::set<const SampleData*> counted;
+            for (const auto& [path, weak] : shared.entries)
+                if (auto data = weak.lock(); data != nullptr && data->isMapped() && counted.insert (data.get()).second)
+                    live.push_back (std::move (data));
+        }
+        const std::scoped_lock l (shared.stretchLock);
+        for (const auto& [key, data] : shared.stretched)
+            if (data != nullptr && data->isMapped())
+                live.push_back (data);
+    }
+    std::int64_t resident = 0;
+    for (const auto& d : live)
+    {
+        const auto bytes = d->mappedFrames * sizeof (float);
+        const auto left = lockedpages::lockedBytes (d->mappedLeft, bytes, false);
+        const auto right = d->mappedRight != nullptr && d->mappedRight != d->mappedLeft ? lockedpages::lockedBytes (d->mappedRight, bytes, false) : 0;
+        if (left < 0 || right < 0)
+            return -1;
+        resident += left + right;
+    }
+    return resident;
+}
+
+void SampleLibrary::setRamBudget (std::int64_t bytes) noexcept
+{
+    ramBudgetBytes.store (std::max<std::int64_t> (0, bytes));
+}
+
+std::int64_t SampleLibrary::ramBudget() noexcept
+{
+    return ramBudgetBytes.load();
+}
+
+void SampleLibrary::setMappablePaths (std::set<juce::String> paths)
+{
+    auto& shared = sharedCache();
+    const std::scoped_lock l (shared.lock);
+    shared.mappable = std::move (paths);
+}
+
+namespace
+{
+// Round 190zo-C: whether a sample of `bytes` decoded into RAM would take the decoded samples past the RAM budget, for a
+// path that only audio clips play (the budget's only candidates)
+bool overRamBudget (const juce::String& path, std::int64_t bytes)
+{
+    const auto budget = ramBudgetBytes.load();
+    if (budget <= 0)
+        return false;
+    {
+        auto& shared = sharedCache();
+        const std::scoped_lock l (shared.lock);
+        if (shared.mappable.count (path) == 0)
+            return false;
+    }
+    return SampleLibrary::memoryUse().sampleBytes + bytes > budget;
+}
+} // namespace
 
 std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& key, bool mapped)
 {
@@ -1899,6 +2090,19 @@ std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& key
     if (reader == nullptr || reader->lengthInSamples <= 0 || reader->numChannels == 0)
         return nullptr;
 
+    // the file's own loop (WAV smpl, first loop; JUCE gives the end frame inclusive), its markers and ACID beats
+    const auto addFileMetadata = [&reader, &file] (SampleData& data, std::int64_t frames) {
+        const auto& meta = reader->metadataValues;
+        if (meta.getValue ("NumSampleLoops", "0").getIntValue() > 0)
+        {
+            const auto start = meta.getValue ("Loop0Start", "-1").getLargeIntValue();
+            const auto end = meta.getValue ("Loop0End", "-1").getLargeIntValue() + 1;
+            if (start >= 0 && end > start && end <= frames)
+                data.loopStart = start, data.loopEnd = end;
+        }
+        readWavExtras (file, data);
+    };
+
     if (mapped || (double) reader->lengthInSamples > reader->sampleRate * streamAboveSeconds)
         if (auto streamed = loadStreamed (file, *reader))
             return streamed;
@@ -1906,6 +2110,17 @@ std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& key
     // (round 190wx: in frames, not seconds at the file's own rate, so no header can scale it: 10 minutes at 192 kHz)
     const auto frames = (int) juce::jmin<juce::int64> (reader->lengthInSamples, (juce::int64) (reader->sampleRate * 600.0), (juce::int64) saferead::maxInMemoryFrames);
     const auto channels = juce::jmin (2, (int) reader->numChannels);
+
+    // round 190zo-C: past the RAM budget, a sample only audio clips play goes to the disk cache like a long one; the
+    // metadata a RAM decode reads is added, so it plays exactly as it would from RAM
+    if (frames == reader->lengthInSamples && overRamBudget (key, (std::int64_t) frames * channels * (std::int64_t) sizeof (float)))
+        if (auto streamed = loadStreamed (file, *reader))
+        {
+            auto data = std::make_shared<SampleData> (*streamed);
+            addFileMetadata (*data, frames);
+            budgetMappedNow = true;
+            return data;
+        }
 
     auto data = std::make_shared<SampleData>();
     data->sampleRate = reader->sampleRate;
@@ -1937,20 +2152,7 @@ std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& key
         if (channels > 1)
             data->right.assign (buffer.getReadPointer (1), buffer.getReadPointer (1) + frames);
     }
-    // the file's own loop (WAV smpl, first loop; JUCE gives the end frame inclusive)
-    {
-        const auto& meta = reader->metadataValues;
-        if (meta.getValue ("NumSampleLoops", "0").getIntValue() > 0)
-        {
-            const auto start = meta.getValue ("Loop0Start", "-1").getLargeIntValue();
-            const auto end = meta.getValue ("Loop0End", "-1").getLargeIntValue() + 1;
-            if (start >= 0 && end > start && end <= frames)
-                data->loopStart = start, data->loopEnd = end;
-        }
-    }
-
-    readWavExtras (file, *data);
-
+    addFileMetadata (*data, frames);
     return data;
 }
 

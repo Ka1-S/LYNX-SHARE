@@ -1206,8 +1206,221 @@ juce::PopupMenu PerformanceMeter::makeMenu()
 
 void PerformanceMeter::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (e.mods.isLeftButtonDown() && onOpenMonitor) // FL: "Double-Click the CPU panel to open the Plugin Performance Monitor"
+    ++clickSerial; // (round 190zo-C: no breakdown from this double-click's first click)
+    if (e.mods.isLeftButtonDown() && onOpenMonitor) // FL: "Double-Click the CPU panel to open the Plugin performance monitor"
         onOpenMonitor();
+}
+
+// --- round 190zo-C (ledgers M-memory:3.0:79df70, E-streaming:2.0:3771c3): the RAM readout's breakdown -----------------
+namespace
+{
+juce::String megabytes (std::int64_t bytes)
+{
+    return juce::String (juce::roundToInt ((double) std::max<std::int64_t> (0, bytes) / (1024.0 * 1024.0))) + " MB";
+}
+
+// Name and value on one line, what it means under them; Labels, so the text-fit audit reads them
+class MemoryBreakdown final : public juce::Component
+{
+public:
+    MemoryBreakdown (PerformanceMeter& m) : meter (&m)
+    {
+        setName ("memoryBreakdown");
+        title.setText (tr ("Memory"), juce::dontSendNotification);
+        title.setFont (theme::font (theme::type::title, true));
+        title.setColour (juce::Label::textColourId, theme::colour::textPrimary);
+        addAndMakeVisible (title);
+        settings.setButtonText (tr ("Cache settings..."));
+        settings.setName ("cacheSettings");
+        settings.onClick = [this] {
+            const auto open = meter != nullptr ? meter->onOpenCacheSettings : nullptr;
+            if (auto* box = findParentComponentOfClass<juce::CallOutBox>())
+                box->dismiss();
+            if (open)
+                open();
+        };
+        addAndMakeVisible (settings);
+        refresh();
+        startDiskMeasure();
+    }
+
+    void refresh()
+    {
+        if (meter == nullptr)
+            return;
+        auto parts = meter->currentMemoryParts();
+        if (diskBytes >= 0)
+            parts.diskCache = diskBytes;
+        const auto rows = PerformanceMeter::breakdownRows (parts);
+        while (labels.size() < rows.size() * 3)
+        {
+            auto* l = labels.add (new juce::Label());
+            l->setMinimumHorizontalScale (1.0f);
+            addAndMakeVisible (l);
+        }
+        for (std::size_t i = 0; i < rows.size(); ++i)
+        {
+            auto* name = labels[(int) i * 3];
+            auto* value = labels[(int) i * 3 + 1];
+            auto* note = labels[(int) i * 3 + 2];
+            const auto first = i == 0;
+            name->setText (rows[i][0], juce::dontSendNotification);
+            name->setFont (theme::font (theme::type::body, first));
+            name->setColour (juce::Label::textColourId, theme::colour::textPrimary);
+            name->setName ("row" + juce::String ((int) i));
+            value->setText (rows[i][1], juce::dontSendNotification);
+            value->setFont (theme::font (theme::type::body, first));
+            value->setJustificationType (juce::Justification::centredRight);
+            value->setColour (juce::Label::textColourId, theme::colour::textPrimary);
+            value->setName ("value" + juce::String ((int) i));
+            note->setText (rows[i][2], juce::dontSendNotification);
+            note->setFont (theme::font (theme::type::caption));
+            note->setJustificationType (juce::Justification::topLeft);
+            note->setColour (juce::Label::textColourId, theme::colour::textSecondary);
+            note->setName ("note" + juce::String ((int) i));
+            note->setVisible (rows[i][2].isNotEmpty());
+        }
+        shownRows = (int) rows.size();
+        layOut();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (theme::colour::bg2);
+        g.fillRect (getLocalBounds());
+        g.setColour (theme::colour::textSecondary.withAlpha (0.25f));
+        for (const auto y : separators)
+            g.fillRect (12, y, getWidth() - 24, 1);
+    }
+
+    void resized() override { layOut(); }
+
+private:
+    juce::Component::SafePointer<PerformanceMeter> meter;
+    juce::Label title;
+    juce::TextButton settings;
+    juce::OwnedArray<juce::Label> labels;
+    std::vector<int> separators;
+    int shownRows = 0;
+    std::int64_t diskBytes = -1;
+
+    void layOut()
+    {
+        constexpr int width = 460, pad = 12, valueWidth = 96;
+        const auto lineH = juce::roundToInt (theme::type::body * 1.45f), noteLine = juce::roundToInt (theme::type::caption * 1.35f);
+        int y = pad;
+        title.setBounds (pad, y, width - 2 * pad, juce::roundToInt (theme::type::title * 1.5f));
+        y += title.getHeight() + 4;
+        separators.clear();
+        for (int i = 0; i < shownRows; ++i)
+        {
+            auto* name = labels[i * 3];
+            auto* value = labels[i * 3 + 1];
+            auto* note = labels[i * 3 + 2];
+            name->setBounds (pad - 4, y, width - 2 * pad - valueWidth + 4, lineH);
+            value->setBounds (width - pad - valueWidth, y, valueWidth + 4, lineH);
+            y += lineH;
+            if (note->isVisible())
+            {
+                // the note's lines at this width (two at most)
+                juce::GlyphArrangement ga;
+                ga.addFittedText (note->getFont(), note->getText(), 0.0f, 0.0f, (float) (width - 2 * pad - 8), 1000.0f, juce::Justification::topLeft, 3, 1.0f);
+                const auto lines = juce::jlimit (1, 3, juce::roundToInt (ga.getBoundingBox (0, -1, true).getHeight() / note->getFont().getHeight() + 0.25f));
+                note->setBounds (pad - 4, y - 2, width - 2 * pad + 4, lines * noteLine + 2);
+                y += lines * noteLine;
+            }
+            y += 4;
+            if (i == 0 || i == shownRows - 3) // (the total apart; the disk and the budget apart)
+            {
+                separators.push_back (y);
+                y += 5;
+            }
+        }
+        settings.setBounds (width - pad - 160, y + 4, 160, 26);
+        y += 4 + 26 + pad;
+        if (getWidth() != width || getHeight() != y)
+            setSize (width, y);
+    }
+
+    void startDiskMeasure()
+    {
+        if (meter == nullptr || meter->diskCacheBytes == nullptr)
+            return;
+        juce::Thread::launch ([safe = juce::Component::SafePointer<MemoryBreakdown> (this), measure = meter->diskCacheBytes] {
+            const auto bytes = measure();
+            juce::MessageManager::callAsync ([safe, bytes] {
+                if (safe != nullptr)
+                {
+                    safe->diskBytes = bytes;
+                    safe->refresh();
+                }
+            });
+        });
+    }
+};
+} // namespace
+
+std::vector<std::array<juce::String, 3>> PerformanceMeter::breakdownRows (const MemoryParts& p)
+{
+    std::vector<std::array<juce::String, 3>> rows;
+    const auto total = p.self + p.children;
+    rows.push_back ({ tr ("Total"), megabytes (total), tr ("LYNX SHARE and the processes it started, as the RAM readout counts them") });
+    rows.push_back ({ tr ("Samples in RAM"), megabytes (p.samplesRam + p.stretchedRam),
+                      tr ("{0} samples decoded into memory, with their time-stretched copies", { juce::String (p.samples) }) });
+    const auto mappedIn = p.mappedResident >= 0 ? p.mappedResident : p.mapped;
+    rows.push_back ({ tr ("Samples read from the disk cache"), megabytes (mappedIn),
+                      tr ("{0} long samples mapped from the disk ({1}); the system lets these pages go when it needs memory",
+                          { juce::String (p.mappedCount), megabytes (p.mapped) }) });
+    rows.push_back ({ tr ("Undo history"), megabytes (p.undo), tr ("{0} steps kept (at most 100 steps or 1 GB)", { juce::String (p.undoSteps) }) });
+    const auto rest = p.self - p.samplesRam - p.stretchedRam - std::max<std::int64_t> (0, p.mappedResident) - p.undo;
+    rows.push_back ({ tr ("Plugins, windows and the rest"), megabytes (rest),
+                      tr ("Plugins loaded inside LYNX SHARE, their editors, the engine, fonts and pictures") });
+    rows.push_back ({ tr ("Plugin processes"), megabytes (p.children),
+                      tr ("{0} processes: plugins in a sandbox or a bridge", { juce::String (p.childCount) }) });
+    rows.push_back ({ tr ("Sample copies on disk"), p.diskCache >= 0 ? megabytes (p.diskCache) : tr ("Measuring..."),
+                      tr ("The disk cache, not memory: decoded and stretched copies of samples") });
+    rows.push_back ({ tr ("Samples in RAM at most"), p.ramBudget > 0 ? megabytes (p.ramBudget) : tr ("No limit"),
+                      p.budgetMapped > 0 ? tr ("{0} audio clip samples over it are read from the disk cache", { juce::String (p.budgetMapped) })
+                                         : tr ("Over it, audio clip samples are read from the disk cache instead") });
+    return rows;
+}
+
+PerformanceMeter::MemoryParts PerformanceMeter::currentMemoryParts() const
+{
+    auto parts = memoryParts != nullptr ? memoryParts() : MemoryParts {};
+    if (parts.self <= 0) // (the process figures, unless the caller gave them: shots)
+    {
+        const auto tree = processTreeMemoryBytes();
+        parts.self = processMemoryBytes();
+        parts.children = std::max<std::int64_t> (0, tree - parts.self);
+        parts.childCount = childProcessCount();
+    }
+    return parts;
+}
+
+std::unique_ptr<juce::Component> PerformanceMeter::makeMemoryBreakdown()
+{
+    return std::make_unique<MemoryBreakdown> (*this);
+}
+
+void PerformanceMeter::showMemoryBreakdown()
+{
+    auto content = makeMemoryBreakdown();
+    const auto row2 = getScreenBounds().withTrimmedTop (getHeight() / 2);
+    juce::CallOutBox::launchAsynchronously (std::move (content), row2.withWidth (getWidth() * 58 / 100), nullptr);
+}
+
+void PerformanceMeter::mouseUp (const juce::MouseEvent& e)
+{
+    // a click on the RAM readout (the lower row's left part), once it is not the first click of a double-click
+    if (look == toolbarlayout::Look::live || ! e.mods.isLeftButtonDown() || e.mouseWasDraggedSinceMouseDown() || e.getNumberOfClicks() != 1
+        || e.y < getHeight() / 2 || e.x >= getWidth() * 58 / 100)
+        return;
+    const auto serial = ++clickSerial;
+    juce::Timer::callAfterDelay (juce::MouseEvent::getDoubleClickTimeout() + 20, [safe = juce::Component::SafePointer<PerformanceMeter> (this), serial] {
+        if (safe != nullptr && safe->clickSerial == serial && safe->isShowing())
+            safe->showMemoryBreakdown();
+    });
 }
 
 void PerformanceMeter::setRealtime (std::uint64_t over, std::uint64_t late, double peak, const juce::StringArray& units, int device)
@@ -1836,6 +2049,8 @@ ui::Hint PerformanceMeter::hintAt (juce::Point<int> p)
     else if (p.x < getWidth() * 58 / 100)
     {
         h.text = tr ("RAM: memory used by LYNX SHARE (samples, plugins, undo history)");
+        if (look != toolbarlayout::Look::live) // (round 190zo-C)
+            h.text << "  " << tr ("[LMB] what the memory is made of");
         h.value = juce::String ((double) memory / (1024.0 * 1024.0), 0) + " MB";
     }
     else
@@ -4005,6 +4220,16 @@ std::int64_t lynx::toolbar::PerformanceMeter::processMemoryBytes()
 #endif
 }
 
+namespace
+{
+int treeChildren = 0; // (round 190zo-C: how many helper processes the last listing found)
+}
+
+int lynx::toolbar::PerformanceMeter::childProcessCount()
+{
+    return treeChildren;
+}
+
 // round 190yf (M-memory): the process tree's working set. The descendants (bridged plugin hosts and other helpers this
 // process started, and theirs) are listed again every 2 s; their working sets are read on every call.
 std::int64_t lynx::toolbar::PerformanceMeter::processTreeMemoryBytes()
@@ -4060,6 +4285,7 @@ std::int64_t lynx::toolbar::PerformanceMeter::processTreeMemoryBytes()
                 }
             frontier = std::move (next);
         }
+        treeChildren = (int) children.size();
     }
     for (const auto pid : children)
     {

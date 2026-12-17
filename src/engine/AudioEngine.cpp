@@ -1611,6 +1611,13 @@ void AudioEngine::setRecordOptions (const RecordOptions& options)
 
 void AudioEngine::startPlayback()
 {
+    // round 190zo-D: a project is opening (its samples being read): Play waits for it instead of playing the old one
+    if (openingProject.load())
+    {
+        playAfterOpen = true;
+        sendChangeMessage();
+        return;
+    }
     if (! transport.recording.load())
     {
         // FL's Wait for input with "Only when recording" off (round 190ld): Play alone waits for the first note too
@@ -4584,6 +4591,37 @@ int AudioEngine::switchPluginOn (const std::string& id)
 
 namespace
 {
+// Round 190zo-C (ledger E-streaming:2.0:3771c3): the samples only audio clips play (an audio-clip channel's sample that no
+// other channel, zone or effect reads), the RAM budget's candidates (SampleLibrary::setMappablePaths): the audio clip path
+// reads mapped samples ahead of the audio thread (StreamPrefetcher), as it does for long ones
+void noteClipOnlySamples (const Song& song)
+{
+    std::map<std::string, bool> paths;
+    const auto mark = [&paths] (const std::string& p, bool clipOnly) {
+        if (p.empty())
+            return;
+        const auto [it, fresh] = paths.emplace (p, clipOnly);
+        if (! fresh)
+            it->second = it->second && clipOnly;
+    };
+    for (const auto& c : song.channels)
+    {
+        const auto clip = c.instrument == InstrumentKind::audioClip && c.zones.empty();
+        mark (c.samplePath, clip);
+        mark (samplePlayKey (c.samplePath, c.mp3Gapless), clip);
+        for (const auto& z : c.zones)
+            mark (z.path, false);
+    }
+    for (const auto& track : song.mixer)
+        for (const auto& fx : track.effects)
+            mark (fx.samplePath, false);
+    std::set<juce::String> clipOnly;
+    for (const auto& [p, only] : paths)
+        if (only)
+            clipOnly.insert (lynx::utf8text::toJuce (p));
+    SampleLibrary::setMappablePaths (std::move (clipOnly));
+}
+
 // the sample files a song's channels and effects read (the instruments that load their channel's sample, zones,
 // effects with a sample): what RackState::build asks the sample provider for
 std::vector<std::string> songSamplePaths (const Song& song)
@@ -4612,25 +4650,47 @@ std::vector<std::string> songSamplePaths (const Song& song)
 // Round perfgate190id (community slice B12, the big-project gate): the samples of a song decoded in parallel (as an
 // .flp import does, round 112), so the rack build that follows finds them decoded instead of decoding them one by one
 // on the message thread. Keep the result alive until the song is published.
+// Round 190zo-D: `preload` (the asynchronous open's reading, AudioEngine::preloadSongSamples): every file (also a single
+// one), counted into it, no further file started once it is cancelled; the decoded samples go into it.
 std::vector<std::shared_ptr<const SampleData>> decodeSamplesInParallel (SampleLibrary& samples, const Song& forSong,
-                                                                      const std::function<bool (const std::string&)>& skip = {})
+                                                                      const std::function<bool (const std::string&)>& skip = {},
+                                                                      AudioEngine::SamplePreload* preload = nullptr,
+                                                                      std::vector<std::string> given = {})
 {
     std::vector<std::shared_ptr<const SampleData>> decoded;
-    auto paths = songSamplePaths (forSong);
+    auto paths = preload != nullptr ? std::move (given) : songSamplePaths (forSong);
     if (skip) // (round 190xe: the samples read after the open)
         paths.erase (std::remove_if (paths.begin(), paths.end(), skip), paths.end());
-    if (paths.size() < 2) // (one file: the rack build decodes it as fast)
+    if (paths.size() < (preload != nullptr ? 1u : 2u)) // (one file: the rack build decodes it as fast)
         return decoded;
-    const loadtrace::Scope timing ("samples_parallel");
+    const loadtrace::Scope timing (preload != nullptr ? "samples_preload" : "samples_parallel");
     std::atomic<std::size_t> next { 0 };
     std::mutex keep;
     auto worker = [&] {
         for (auto i = next++; i < paths.size(); i = next++)
-            if (auto sample = samples.load (lynx::utf8text::toJuce (paths[i])))
+        {
+            if (preload != nullptr)
+            {
+                if (preload->cancel.load())
+                    return;
+                if (const auto ms = AudioEngine::preloadDelayMsForTest.load(); ms > 0)
+                    std::this_thread::sleep_for (std::chrono::milliseconds (ms));
+            }
+            auto sample = samples.load (lynx::utf8text::toJuce (paths[i]));
+            if (preload != nullptr)
+            {
+                const std::scoped_lock l (preload->lock);
+                if (sample != nullptr)
+                    preload->held.push_back (std::move (sample));
+                preload->last = paths[i];
+                ++preload->done;
+            }
+            else if (sample != nullptr)
             {
                 const std::scoped_lock l (keep);
                 decoded.push_back (std::move (sample));
             }
+        }
     };
     const auto threads = (std::size_t) juce::jlimit (1, 6, juce::SystemStats::getNumCpus() - 1);
     std::vector<std::thread> pool;
@@ -4683,11 +4743,51 @@ void AudioEngine::setSong (Song newSong)
         setInsertArmed (t, false);
     followProjectOnDevice();
 
+    noteClipOnlySamples (song); // (round 190zo-C: before any of its samples is read)
+    // (round 190zo-D: after an asynchronous open's reading, AudioEngine::preloadSongSamples, these are found loaded)
     // (round perfgate190id: a .lynx with 24 one-minute takes froze the window for 5-50 s while the rack build decoded
     // them one after the other into the stream cache)
     const auto decoded = parallelSampleDecode ? decodeSamplesInParallel (samples, song, [this] (const std::string& p) { return isLazySample (p); })
                                               : std::vector<std::shared_ptr<const SampleData>> {};
     publishSong();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Round 190zo-D: the asynchronous .lynx open's reading (ui/ProjectLoading openLynxWithProgress)
+std::atomic<int> AudioEngine::preloadDelayMsForTest { 0 };
+
+std::vector<std::string> AudioEngine::samplesToPreload (SampleLibrary& library, const Song& song)
+{
+    auto paths = songSamplePaths (song);
+    paths.erase (std::remove_if (paths.begin(), paths.end(),
+                                 [&library] (const std::string& p) { return library.findLoaded (lynx::utf8text::toJuce (p)) != nullptr; }),
+                 paths.end());
+    return paths;
+}
+
+void AudioEngine::noteClipOnlySamplesOf (const Song& forSong)
+{
+    noteClipOnlySamples (forSong);
+}
+
+void AudioEngine::preloadSongSamples (SampleLibrary& library, const Song& song, SamplePreload& p)
+{
+    auto paths = samplesToPreload (library, song);
+    p.total = (int) paths.size();
+    decodeSamplesInParallel (library, song, {}, &p, std::move (paths));
+}
+
+void AudioEngine::restoreClipOnlySamples()
+{
+    noteClipOnlySamples (song);
+}
+
+void AudioEngine::setOpeningProject (bool opening) noexcept
+{
+    openingProject = opening;
+    if (! opening)
+        return;
+    playAfterOpen = false;
 }
 
 bool AudioEngine::followProjectOnDevice()
@@ -6128,6 +6228,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
         // the samples, decoded now (in parallel, off the message thread) so building the rack only finds them ready;
         // round 190xe: those only the clip grid plays, in a project with hundreds of them, after the open (lazySamplesOf)
         out.lazySamples = lazySamplesOf (out.song);
+        noteClipOnlySamples (out.song); // (round 190zo-C: the RAM budget's candidates, before the samples are read)
         const std::set<std::string> lazySet (out.lazySamples.begin(), out.lazySamples.end());
         loadtrace::add ("lazy_samples", 0.0, (int) lazySet.size());
         std::vector<std::string> paths;
@@ -9040,9 +9141,14 @@ void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll, int on
                     bases.emplace_back (r.target.param, std::clamp (r.base, 0.0f, 1.0f));
         return bases;
     };
-    const auto capture = [requireAll] (auto* plugin, const std::vector<std::pair<int, float>>& bases = {}) {
+    const auto capture = [this, requireAll] (auto* plugin, const std::vector<std::pair<int, float>>& bases = {}) -> std::optional<std::string> {
+        // (round 190zo-A: a Remote API edit's second capture keeps what its first one took of an untouched instance)
+        if (remoteCaptureSkip != nullptr && remoteCaptureSkip->count (static_cast<const void*> (plugin)) > 0)
+            return std::nullopt;
         auto state = bases.empty() ? plugin->captureState() : plugin->captureState (bases);
         if (! state && requireAll) throw RemoteError ("failed", "Cannot capture a live device; no project changes were made");
+        if (state && remoteCaptureRecord != nullptr)
+            remoteCaptureRecord->insert (static_cast<const void*> (plugin));
         return state;
     };
     // round 190mc (discussion #202): a Transistor Bass whose notes chose another program (its sequencer on, FL's AF)
@@ -9163,7 +9269,14 @@ Song AudioEngine::snapshotForRemoteControl()
         throw RemoteError ("busy", "Stop playback and recording before capturing opaque device state");
     // The model belongs to the message thread. Live state capture runs beside processing (no lock, as on JUCE's own
     // hosts); only a restore holds a hosted plugin's callback lock. Do not stop the audio callback while copying.
-    auto snapshot = song;
+    // (round 190zo-A, audit 190zl finding 2: the copy shares the song's containers and plugin states, as an undo step
+    // does, core/CowVector.h; before, every hosted state was copied: 8 x 3.4 MB for 8 sonible smartEQ4, several times
+    // per remote edit)
+    Song snapshot;
+    {
+        const ShareCopies share;
+        snapshot = song;
+    }
     capturePluginStatesInto (snapshot, false);
     return snapshot;
 }
@@ -9173,13 +9286,21 @@ juce::String AudioEngine::remoteDeviceStateHash()
     return remoteDeviceStateHashOf (snapshotForRemoteControl());
 }
 
+namespace
+{
+std::string remoteJsonSha256 (const Song& song); // (round 190zo-A; below, with the other remote helpers)
+}
+
 juce::String AudioEngine::remoteDeviceStateHashOf (const Song& snapshot)
 {
     Song devices;
-    devices.channels = snapshot.channels;
-    devices.mixer = snapshot.mixer;
-    const auto json = ProjectFile::toJsonExact (devices).toStdString();
-    return juce::String (sha256Hex (reinterpret_cast<const std::uint8_t*> (json.data()), json.size()));
+    {
+        const ShareCopies share; // (round 190zo-A: read only, so shared, not copied)
+        devices.channels = snapshot.channels;
+        devices.mixer = snapshot.mixer;
+    }
+    // (round 190zo-A: the same bytes hashed, the states fed as they are: remoteJsonSha256)
+    return juce::String (remoteJsonSha256 (devices));
 }
 
 bool AudioEngine::auditionPreset (const juce::AudioPluginInstance& plugin)
@@ -9296,10 +9417,179 @@ void preserveRemoteTags (const Song& before, Song& after)
     }
 }
 
-void validateRemoteStates (const Song& song)
+// Round 190zo-A (audit 190zl finding 2): every hosted plugin's saved state in a song, in one fixed order (each channel,
+// its Patcher graph's nodes; each mixer slot, its stand-in's original, its graph). Writable: the song's containers are
+// made its own as they are reached (shared copies stay shared otherwise).
+void forEachRemoteState (PatcherDoc& doc, const std::function<void (CowString&)>& visit)
 {
-    const auto check = [] (const PluginRef& ref) {
-        if (ref.state.empty()) return;
+    for (std::size_t n = 0; n < doc.nodes.size(); ++n)
+    {
+        auto& node = doc.nodes[n];
+        if (node.generator)
+        {
+            visit (node.channel.plugin.state);
+            forEachRemoteState (node.channel.patcher, visit);
+        }
+        else
+        {
+            visit (node.effect.plugin.state);
+            visit (node.effect.substituteFor.state);
+            forEachRemoteState (node.effect.patcher, visit);
+        }
+    }
+}
+
+void forEachRemoteState (Song& song, const std::function<void (CowString&)>& visit)
+{
+    for (std::size_t i = 0; i < song.channels.size(); ++i)
+    {
+        auto& channel = song.channels[i];
+        visit (channel.plugin.state);
+        forEachRemoteState (channel.patcher, visit);
+    }
+    for (std::size_t t = 0; t < song.mixer.size(); ++t)
+        for (std::size_t i = 0; i < song.mixer[t].effects.size(); ++i)
+        {
+            auto& effect = song.mixer[t].effects[i];
+            visit (effect.plugin.state);
+            visit (effect.substituteFor.state);
+            forEachRemoteState (effect.patcher, visit);
+        }
+}
+
+std::vector<CowString> takeRemoteStates (Song& song)
+{
+    std::vector<CowString> out;
+    forEachRemoteState (song, [&out] (CowString& state) { out.push_back (std::move (state)); });
+    return out;
+}
+
+// ProjectFile::toJsonExact (song) with each hosted state that JSON writes as it is (printable ASCII but " and \: every
+// base64 state) replaced by a token: the document's text without the megabytes, and where each state goes back in. The
+// tokens carry a random 64-bit nonce, and each must appear at most once as a whole JSON string, else `ok` is false
+// (the caller then serialises the whole document as before). A state whose token is not in the text is not written
+// by the document at all (e.g. a channel's plugin when it plays another instrument). Pieces of text and states, in
+// order, give exactly the bytes toJsonExact (song).toStdString() gives.
+struct TokenJson
+{
+    bool ok = false;
+    std::string text;
+    std::vector<CowString> states;                         // by token index (empty: not tokenised)
+    std::vector<std::pair<std::size_t, std::size_t>> spans; // (token's place in `text`, its length) by place
+    std::vector<std::size_t> spanState;                    // each span's state index
+};
+
+TokenJson tokenJson (Song song, const std::string& nonce) // (a shared copy: its own containers as states are taken)
+{
+    TokenJson out;
+    std::size_t index = 0;
+    forEachRemoteState (song, [&] (CowString& state) {
+        const auto& text = state.str();
+        auto verbatim = ! text.empty();
+        for (const auto c : text)
+            if ((unsigned char) c < 32 || (unsigned char) c > 126 || c == '"' || c == '\\')
+            {
+                verbatim = false;
+                break;
+            }
+        out.states.push_back (verbatim ? std::move (state) : CowString());
+        if (verbatim)
+            state = nonce + std::to_string (index);
+        ++index;
+    });
+    out.text = ProjectFile::toJsonExact (song).toStdString();
+    const auto mark = "\"" + nonce;
+    std::vector<bool> seen (out.states.size(), false);
+    for (auto at = out.text.find (mark); at != std::string::npos; at = out.text.find (mark, at + 1))
+    {
+        auto end = at + mark.size();
+        std::size_t value = 0, digits = 0;
+        while (end < out.text.size() && out.text[end] >= '0' && out.text[end] <= '9' && digits < 18)
+            value = value * 10 + (std::size_t) (out.text[end++] - '0'), ++digits;
+        if (digits == 0 || end >= out.text.size() || out.text[end] != '"' || value >= out.states.size() || out.states[value].empty()
+            || seen[value] || (at > 0 && out.text[at - 1] == '\\'))
+            return {};
+        seen[value] = true;
+        out.spans.emplace_back (at + 1, end - (at + 1));
+        out.spanState.push_back (value);
+    }
+    out.ok = true;
+    return out;
+}
+
+std::string remoteNonce()
+{
+    return "lynx-state-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()).toStdString() + "-";
+}
+
+// The same answer as ProjectFile::toJsonExact (a) == toJsonExact (b), without serialising every hosted state: the texts
+// with tokens, then the states the texts write, byte for byte
+bool sameRemoteJson (const Song& a, const Song& b)
+{
+    Song x, y;
+    {
+        const ShareCopies share;
+        x = a;
+        y = b;
+    }
+    const auto nonce = remoteNonce();
+    const auto tx = tokenJson (std::move (x), nonce), ty = tokenJson (std::move (y), nonce);
+    if (! tx.ok || ! ty.ok)
+        return ProjectFile::toJsonExact (a) == ProjectFile::toJsonExact (b);
+    if (tx.text != ty.text)
+        return false; // (the same text has the same tokens in the same places)
+    for (const auto k : tx.spanState)
+        if (! tx.states[k].sharesWith (ty.states[k]) && tx.states[k].str() != ty.states[k].str())
+            return false;
+    return true;
+}
+
+// SHA-256 of ProjectFile::toJsonExact (song).toStdString(), fed in pieces (the states are not copied into one text)
+std::string remoteJsonSha256 (const Song& song)
+{
+    Song copy;
+    {
+        const ShareCopies share;
+        copy = song;
+    }
+    const auto t = tokenJson (std::move (copy), remoteNonce());
+    if (! t.ok)
+    {
+        const auto json = ProjectFile::toJsonExact (song).toStdString();
+        return sha256Hex (reinterpret_cast<const std::uint8_t*> (json.data()), json.size());
+    }
+    Sha256Stream hash;
+    const auto feed = [&hash] (const char* data, std::size_t size) { hash.update (reinterpret_cast<const std::uint8_t*> (data), size); };
+    std::size_t from = 0;
+    for (std::size_t i = 0; i < t.spans.size(); ++i)
+    {
+        feed (t.text.data() + from, t.spans[i].first - from);
+        const auto& state = t.states[t.spanState[i]].str();
+        feed (state.data(), state.size());
+        from = t.spans[i].first + t.spans[i].second;
+    }
+    feed (t.text.data() + from, t.text.size() - from);
+    return hash.hex();
+}
+
+// `before` (round 190zo-A): a state the edit left as it was (the same shared text as one of `before`'s) is not decoded
+// again; only those it brought are checked
+void validateRemoteStates (const Song& song, const Song* before = nullptr)
+{
+    std::unordered_set<const std::string*> kept;
+    if (before != nullptr)
+    {
+        Song old;
+        {
+            const ShareCopies share;
+            old = *before;
+        }
+        for (const auto& state : takeRemoteStates (old))
+            if (! state.empty())
+                kept.insert (&state.str()); // (the shared buffer, still held by `before`)
+    }
+    const auto check = [&kept] (const PluginRef& ref) {
+        if (ref.state.empty() || kept.count (&ref.state.str()) > 0) return;
         juce::MemoryBlock bytes;
         if (! bytes.fromBase64Encoding (lynx::utf8text::toJuce (ref.state)))
             throw RemoteError ("invalid", "Hosted device state must use the native base64 encoding");
@@ -9332,41 +9622,44 @@ void validateRemoteStates (const Song& song)
 }
 }
 
-void AudioEngine::syncRemotePluginStates (const Song& before)
+void AudioEngine::syncRemotePluginStates (const Song& before, std::unordered_set<const void*>* restored)
 {
-    std::map<std::uint64_t, std::string> previous;
+    // (round 190zo-A: the states are looked at where `before` keeps them, not copied: 3.4 MB each for sonible smartEQ4)
+    std::map<std::uint64_t, const CowString*> previous;
     std::function<void (const PatcherDoc&)> collectGraph;
     collectGraph = [&] (const PatcherDoc& doc) {
         for (const auto& node : doc.nodes)
             if (node.generator)
             {
-                previous[node.channel.instance.id] = node.channel.plugin.state;
+                previous[node.channel.instance.id] = &node.channel.plugin.state;
                 collectGraph (node.channel.patcher);
             }
             else
             {
-                previous[node.effect.instance.id] = node.effect.plugin.state;
+                previous[node.effect.instance.id] = &node.effect.plugin.state;
                 collectGraph (node.effect.patcher);
             }
     };
     for (const auto& channel : before.channels)
     {
-        previous[channel.instance.id] = channel.plugin.state;
+        previous[channel.instance.id] = &channel.plugin.state;
         collectGraph (channel.patcher);
     }
     for (const auto& track : before.mixer)
         for (const auto& effect : track.effects)
         {
-            previous[effect.instance.id] = effect.plugin.state;
+            previous[effect.instance.id] = &effect.plugin.state;
             collectGraph (effect.patcher);
         }
-    const auto apply = [&] (auto* plugin, std::uint64_t identity, const std::string& desired) {
+    const auto apply = [&] (auto* plugin, std::uint64_t identity, const CowString& desired) {
         const auto old = previous.find (identity);
         // A new instance was loaded with its target state by the normal factory. An unchanged
         // instance needs no state call: saving bytes must never reset unrelated GUI state.
-        if (old == previous.end() || old->second == desired) return;
+        if (old == previous.end() || old->second->sharesWith (desired) || old->second->str() == desired.str()) return;
+        if (restored != nullptr)
+            restored->erase (static_cast<const void*> (plugin)); // (its state is asked for again after the edit)
         const auto current = plugin->captureState();
-        if (! current || (*current != desired && ! plugin->restoreState (desired)))
+        if (! current || (*current != desired.str() && ! plugin->restoreState (desired.str())))
             throw RemoteError ("uncertain", "The project changed but a running device could not restore its state; inspect it before further history actions", true);
     };
     std::function<void (const PatcherDoc&, patcher::Graph*)> graph;
@@ -9432,7 +9725,11 @@ juce::String AudioEngine::finishRemoteHistory (const std::optional<Song>& before
     try
     {
         syncRemotePluginStates (*before);
-        auto current = song;
+        Song current;
+        {
+            const ShareCopies share; // (round 190zo-A)
+            current = song;
+        }
         capturePluginStatesInto (current, false);
         const auto fence = remoteDeviceStateHashOf (current);
         adoptCapturedRemoteDevices (song, lastPublishedShape, std::move (current));
@@ -9451,15 +9748,41 @@ bool AudioEngine::editSongRemoteTransaction (const std::function<void (Song&)>& 
         throw RemoteError ("busy", "Stop playback/recording and finish the current gesture before remote edits");
     // Staging, serialization and publication stay off the audio-device lock. A hosted state restore holds only that
     // plugin's callback lock (the audio side skips the block meanwhile); capture takes no lock.
+    // (round 190zo-A: the instances this snapshot captures; the second capture below keeps their states unless touched)
+    std::unordered_set<const void*> captured;
+    // every running unit is held until the edit ends, so no instance released by it can be followed by a new one at the
+    // same address (the addresses above are only compared, never used); a Patcher's own plugins live in its unit
+    std::vector<std::shared_ptr<const void>> heldUnits;
+    for (std::size_t i = 0; i < song.channels.size(); ++i)
+        if (auto unit = getChannelInstrument ((int) i))
+            heldUnits.push_back (std::move (unit));
+    for (std::size_t t = 0; t < song.mixer.size(); ++t)
+        for (std::size_t k = 0; k < song.mixer[t].effects.size(); ++k)
+            if (auto unit = getEffect ((int) t, (int) k))
+                heldUnits.push_back (std::move (unit));
+    remoteCaptureRecord = &captured;
+    const juce::ScopeGuard noRecord { [this] { remoteCaptureRecord = nullptr; remoteCaptureSkip = nullptr; } };
     auto before = snapshotForRemoteControl();
-    auto next = before;
+    remoteCaptureRecord = nullptr;
+    // (round 190zo-A, audit 190zl finding 2: the copies below share containers and plugin states until changed, as the
+    // undo history's do; the comparison and the check skip the states the edit did not touch. 8 x sonible smartEQ4
+    // (3.4 MB of state each) made every remote edit copy, serialise and decode all of them several times)
+    Song next;
+    {
+        const ShareCopies share;
+        next = before;
+    }
     if (cancelled && cancelled()) throw RemoteError ("failed", "Remote operation cancelled before committing changes");
     stage (next); // all parsing, validation and allocations happen before history is changed
     if (cancelled && cancelled()) throw RemoteError ("failed", "Remote operation cancelled before committing changes");
-    if (ProjectFile::toJsonExact (before) == ProjectFile::toJsonExact (next)) return false;
-    validateRemoteStates (next);
+    if (sameRemoteJson (before, next)) return false;
+    validateRemoteStates (next, &before);
     if (preserveRuntimeIdentity) preserveRemoteTags (before, next);
-    const auto capturedBefore = before;
+    Song capturedBefore;
+    {
+        const ShareCopies share;
+        capturedBefore = before;
+    }
     const auto fresh = remoteFreshTargets (capturedBefore, next);
     try
     {
@@ -9471,9 +9794,15 @@ bool AudioEngine::editSongRemoteTransaction (const std::function<void (Song&)>& 
         const juce::ScopedValueSetter<bool> remoteStep (nextRemoteHistoryStep, true);
         const juce::ScopedValueSetter<std::unordered_set<std::uint64_t>> freshPolicy (remoteFreshInstances, fresh);
         editSong ([&] (Song& current) { current = std::move (next); });
-        syncRemotePluginStates (capturedBefore);
-        auto committed = song;
+        syncRemotePluginStates (capturedBefore, &captured); // (an instance it restores is captured again)
+        Song committed;
+        {
+            const ShareCopies share; // (round 190zo-A)
+            committed = song;
+        }
+        remoteCaptureSkip = &captured;
         capturePluginStatesInto (committed, false);
+        remoteCaptureSkip = nullptr;
         const auto fence = remoteDeviceStateHashOf (committed);
         adoptCapturedRemoteDevices (song, lastPublishedShape, std::move (committed));
         if (! undoStack.empty()) undoStack.back().deviceHash = fence;

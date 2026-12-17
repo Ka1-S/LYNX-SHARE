@@ -2,6 +2,7 @@
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -216,7 +217,11 @@ namespace sandboxhost
 {
 std::unique_ptr<juce::AudioPluginInstance> open (const juce::PluginDescription& description, double sampleRate, int blockSize, juce::String& error)
 {
-    PluginHost host (false);
+    // Round 190zo-A (audit 190zl finding 3): one host per child process (its formats: JUCE's LV2 host alone parses every
+    // LV2 bundle in the default folders when it is made), not one per plugin opened: the instances of a plugin type, or
+    // a group, share one process now. Never destroyed (the child ends with its plugins). Child's message thread only.
+    static auto* shared = new PluginHost (false);
+    auto& host = *shared;
     if (description.pluginFormatName == "LV2")
         host.findLv2Plugins(); // (an LV2 URI from a folder outside JUCE's two default ones; round 161)
     return createRightInstance (host.getFormats(), description, sampleRate, blockSize, error);
@@ -276,6 +281,71 @@ pearch::Arch moduleArch (const juce::String& path)
     return f.existsAsFile() ? fileArch (f) : pearch::Arch::unknown;
 }
 } // namespace
+
+namespace
+{
+std::mutex creationWatchLock;
+std::shared_ptr<const PluginCreationWatch>& creationWatchSlot()
+{
+    static auto* w = new std::shared_ptr<const PluginCreationWatch>(); // (never destroyed: read until the process ends)
+    return *w;
+}
+} // namespace
+
+void setPluginCreationWatch (std::shared_ptr<const PluginCreationWatch> watch)
+{
+    const std::scoped_lock l (creationWatchLock);
+    creationWatchSlot() = std::move (watch);
+}
+
+std::shared_ptr<const PluginCreationWatch> pluginCreationWatch()
+{
+    const std::scoped_lock l (creationWatchLock);
+    return creationWatchSlot();
+}
+
+// Round 190zo (audit 190zl finding 2): PACE's licence wrapper, from the module's export directory (core/PeArch.h
+// exportRange: the header and a few hundred bytes), once per module file and date for the session.
+bool moduleIsLicenceWrapped (const juce::File& module)
+{
+    juce::FileInputStream in (module);
+    if (! in.openedOk())
+        return false;
+    std::uint8_t head[pearch::headerBytes] {};
+    const auto got = in.read (head, (int) sizeof (head));
+    const auto range = pearch::exportRange (head, (std::size_t) juce::jmax (0, got));
+    if (range.size == 0 || range.size > (1u << 20) || ! in.setPosition ((juce::int64) range.offset))
+        return false;
+    juce::MemoryBlock block;
+    if (in.readIntoMemoryBlock (block, (juce::int64) range.size) != (size_t) range.size)
+        return false;
+    static constexpr char marker[] = "pace_wrapping_fi"; // (with its terminating zero: the whole exported name)
+    const auto* begin = static_cast<const char*> (block.getData());
+    return std::search (begin, begin + block.getSize(), marker, marker + sizeof (marker)) != begin + block.getSize();
+}
+
+bool isLicenceWrapped (const juce::PluginDescription& description)
+{
+    if (! juce::File::isAbsolutePath (description.fileOrIdentifier))
+        return false;
+    juce::File module (description.fileOrIdentifier);
+    if (module.isDirectory()) // a VST3 bundle: its 64-bit Windows module (PACE's wrapper is a Windows / macOS thing)
+        module = module.getChildFile ("Contents").getChildFile (pearch::vst3Folder (pearch::Arch::x64)).getChildFile (module.getFileName());
+    if (! module.existsAsFile())
+        return false;
+    static std::mutex lock;
+    static std::map<juce::String, std::pair<juce::int64, bool>> known;
+    const auto stamp = module.getLastModificationTime().toMilliseconds();
+    {
+        const std::scoped_lock l (lock);
+        if (const auto it = known.find (module.getFullPathName()); it != known.end() && it->second.first == stamp)
+            return it->second.second;
+    }
+    const auto wrapped = moduleIsLicenceWrapped (module);
+    const std::scoped_lock l (lock);
+    known[module.getFullPathName()] = { stamp, wrapped };
+    return wrapped;
+}
 
 namespace
 {
@@ -463,6 +533,7 @@ public:
         return (int) sessions.size();
     }
     bool isDead() const noexcept { return dead.load(); }
+    bool diedCrashing() const noexcept { return crashedDeath.load(); } // (else it stopped answering; round 190zo)
 
     void add (SandboxSession* s)
     {
@@ -557,7 +628,9 @@ public:
 
     // request with reply (UI thread; one at a time per process): matched by sequence number, so a reply that comes too
     // late for one request is never taken for the next
-    juce::ValueTree ask (juce::ValueTree message, int timeoutMs)
+    // `whileWaiting` (round 190zo): called about every 100 ms with the seconds waited so far (the message thread keeps
+    // its window painted and answering while a child makes a plugin)
+    juce::ValueTree ask (juce::ValueTree message, int timeoutMs, const std::function<void (double)>& whileWaiting = {})
     {
         const std::scoped_lock lock (askMutex);
         if (dead)
@@ -572,7 +645,26 @@ public:
         replyReady.reset();
         if (! sendMessageToWorker (encode (message)))
             return {};
-        if (! replyReady.wait (timeoutMs))
+        auto answered = false;
+        if (whileWaiting)
+        {
+            const auto start = juce::Time::getMillisecondCounterHiRes();
+            for (;;)
+            {
+                const auto waited = juce::Time::getMillisecondCounterHiRes() - start;
+                if (waited >= timeoutMs)
+                    break;
+                if (replyReady.wait (juce::jmin (100, juce::jmax (1, timeoutMs - (int) waited))))
+                {
+                    answered = true;
+                    break;
+                }
+                whileWaiting ((juce::Time::getMillisecondCounterHiRes() - start) / 1000.0);
+            }
+        }
+        else
+            answered = replyReady.wait (timeoutMs);
+        if (! answered)
         {
             markDead (false); // (its message thread is stuck: the whole process, as before for one plugin)
             return {};
@@ -661,7 +753,7 @@ private:
    #elif JUCE_WINDOWS
     HANDLE childProcess = nullptr, childWait = nullptr;
    #endif
-    std::atomic<bool> dead { false }, closing { false };
+    std::atomic<bool> dead { false }, closing { false }, crashedDeath { false };
     std::atomic<int> slots { 0 };
     mutable std::mutex sessionsLock;
     std::vector<SandboxSession*> sessions;
@@ -724,11 +816,11 @@ public:
         process->group.copyToUTF8 (groupCopy, sizeof (groupCopy));
     }
 
-    juce::ValueTree ask (juce::ValueTree message, int timeoutMs)
+    juce::ValueTree ask (juce::ValueTree message, int timeoutMs, const std::function<void (double)>& whileWaiting = {})
     {
         if (dead)
             return {};
-        return process->ask (message.setProperty ("slot", slot, nullptr), timeoutMs);
+        return process->ask (message.setProperty ("slot", slot, nullptr), timeoutMs, whileWaiting);
     }
 
     void tell (juce::ValueTree message)
@@ -799,6 +891,9 @@ private:
 
 void SandboxProcess::markDead (bool crashed)
 {
+    if (dead.load())
+        return;
+    crashedDeath = crashed; // (before `dead`: a waiting ask() reads it once it sees the process dead)
     if (dead.exchange (true))
         return;
     replyReady.signal();
@@ -1209,16 +1304,23 @@ void RemoteParameter::setValue (float v)
 
 std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::PluginDescription& description, double sampleRate,
                                                                   int blockSize, const std::string& stateBase64, juce::String& error,
-                                                                  const juce::String& group)
+                                                                  const juce::String& group, SandboxFailure* failure)
 {
     trace ("parent: session");
+    const auto failWith = [failure] (SandboxFailure why) {
+        if (failure != nullptr)
+            *failure = why;
+        return nullptr;
+    };
+    if (failure != nullptr)
+        *failure = SandboxFailure::none;
     // a 32-bit plugin: the 32-bit bridge (round 176a); every other plugin: LYNX.exe itself in child mode
     const auto bridged32 = isPlugin32Bit (description);
     const auto executable = bridged32 ? bridge32Executable() : juce::File::getSpecialLocation (juce::File::currentExecutableFile);
     if (bridged32 && ! executable.existsAsFile())
     {
         error = juce::String::fromUTF8 ("a 32-bit plugin, and the 32-bit bridge (LYNX-bridge32.exe) is missing");
-        return nullptr;
+        return failWith (SandboxFailure::notStarted);
     }
 
     // round 190jg: a plugin of a group joins its group's running process (the 32-bit bridge is a group of its own)
@@ -1237,7 +1339,7 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
             if (! process->start (executable))
             {
                 error = lynx::utf8text::toJuce (bridged32 ? "could not start the 32-bit bridge (LYNX-bridge32.exe)" : "could not start the plugin process");
-                return nullptr;
+                return failWith (SandboxFailure::notStarted);
             }
             fresh = true;
             if (key.isNotEmpty())
@@ -1252,7 +1354,7 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
     if (! session->ready())
     {
         error = juce::String::fromUTF8 ("shared memory unavailable");
-        return nullptr;
+        return failWith (SandboxFailure::notStarted);
     }
 
     juce::ValueTree open ("open");
@@ -1263,7 +1365,20 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
     open.setProperty ("state", lynx::utf8text::toJuce (stateBase64), nullptr);
 
     trace ("parent: open");
-    const auto info = session->ask (open, 30000);
+    // round 190zo (audit 190zl finding 2): on the message thread the wait keeps LYNX's window alive: the app's watch
+    // repaints its "Loading ..." note, and Windows is shown the thread still takes messages (a peek that dispatches
+    // nothing, not even sent messages), so the window is never marked "Not responding" while the child works
+    std::function<void (double)> whileWaiting;
+    if (auto* mm = juce::MessageManager::getInstanceWithoutCreating(); mm != nullptr && mm->isThisTheMessageThread())
+        if (auto watch = pluginCreationWatch(); watch != nullptr && watch->waiting)
+            whileWaiting = [watch, name = description.name] (double seconds) {
+                watch->waiting (name, seconds);
+               #if JUCE_WINDOWS
+                MSG m;
+                PeekMessageW (&m, nullptr, 0, 0, PM_NOREMOVE | PM_QS_PAINT);
+               #endif
+            };
+    const auto info = session->ask (open, 30000, whileWaiting);
     session->childAttached();
     if (info.isValid() && (fresh || process->pid == 0))
         process->watchChild ((int) info["pid"]);
@@ -1271,7 +1386,15 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
     if (! info.isValid() || ! (bool) info["ok"])
     {
         error = info.isValid() ? info["error"].toString() : juce::String::fromUTF8 ("the plugin process did not respond");
-        return nullptr;
+        if (info.isValid())
+            return failWith (SandboxFailure::failed);
+        // round 190zo: no answer = the child crashed or hung while it made the plugin (its process is marked dead, the
+        // app's prompt says so); a request that could not even be sent = the child never got to the plugin
+        if (! process->isDead() && ! session->isDead())
+            return failWith (SandboxFailure::notStarted);
+        error = lynx::utf8text::toJuce (process->diedCrashing() ? "crashed in its separate process while it was being made"
+                                                                 : "stopped responding in its separate process while it was being made");
+        return failWith (SandboxFailure::died);
     }
     auto remote = std::make_unique<RemotePlugin> (std::move (session), description, info, bridged32);
     trace ("parent: proxy ready");
@@ -1358,9 +1481,11 @@ int sandboxedPluginProcessId (const juce::AudioPluginInstance& plugin)
 #else // other platforms: not yet
 
 std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::PluginDescription&, double, int, const std::string&, juce::String& error,
-                                                                  const juce::String&)
+                                                                  const juce::String&, SandboxFailure* failure)
 {
     error = juce::String::fromUTF8 ("out-of-process plugins: Windows, macOS and Linux only");
+    if (failure != nullptr)
+        *failure = SandboxFailure::notStarted;
     return nullptr;
 }
 

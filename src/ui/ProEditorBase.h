@@ -600,8 +600,26 @@ protected:
         const skin::StyleScope styleScope (editorStyle(), skin::artForEffect (kind));
         // round 170k: Themed draws in the effect's own art, and the editor's own drawing follows the art's accent
         accent = editorStyle() == skin::Style::themed ? skin::artAccent (skin::artForEffect (kind)) : skin::accentFor (kind);
-        skin::canvas (g, getLocalBounds().toFloat(), accent);
         const auto* fx = current();
+        // Round 190zo-B (audit 190zl finding 5): an editor whose body starts with its opaque backdrop draws the canvas
+        // only where the backdrop does not cover it (the canvas under it never showed), and the live refresh repaints
+        // the editor without its header and help line (timerCallback). The same pixels: the self-test paint190zoB
+        // compares every Pro editor in every style with these shortcuts off.
+        if (fx != nullptr && opaqueBody && paintShortcuts)
+        {
+            const auto all = getLocalBounds().toFloat();
+            const auto inner = bodyArea().toNearestInt().reduced (2);
+            for (const auto& strip : { getLocalBounds().withBottom (inner.getY()), getLocalBounds().withTop (inner.getBottom()),
+                                       inner.withX (0).withRight (inner.getX()), inner.withLeft (inner.getRight()).withRight (getWidth()) })
+                if (! strip.isEmpty() && g.clipRegionIntersects (strip))
+                {
+                    const juce::Graphics::ScopedSaveState keep (g);
+                    g.reduceClipRegion (strip);
+                    skin::canvas (g, all, accent);
+                }
+        }
+        else
+            skin::canvas (g, getLocalBounds().toFloat(), accent);
         if (fx == nullptr)
         {
             g.setColour (colour::textSecondary);
@@ -610,7 +628,7 @@ protected:
             return;
         }
         paintBody (g, *fx);
-        paintHeader (g, *fx);
+        paintHeader (g, *fx); // (drawn even when the area painted is below it: the header's LED glow and shadows reach into the body)
         skin::bottomBar (g, barArea());
         const auto all = controls();
         for (int i = 0; i < (int) all.size(); ++i)
@@ -618,6 +636,29 @@ protected:
         paintOverlay (g, *fx);
         paintHelpLine (g, *fx);
     }
+
+public:
+    // Round 190zo-B: the paint shortcuts above and the live refresh's smaller repaint (off: the reference paint of the
+    // self-test paint190zoB, src/Paint190zoBCheck.inc)
+    // (macOS: off. There CoreGraphics' clipped redraw of Crest Compressor's live area differed from the whole paint by a
+    // few edge pixels in CI's paint190zoB; the shortcuts stay on where the check proves them pixel-exact: round 190zo)
+   #if JUCE_MAC
+    static inline bool paintShortcuts = false;
+   #else
+    static inline bool paintShortcuts = true;
+   #endif
+    // what the live refresh repaints (timerCallback): the header and the help line show no live value (an edit, a hover,
+    // automation and the demo repaint the whole editor)
+    juce::Rectangle<int> liveArea() const
+    {
+        // (6 px into the header and the help line: their text and glows overhang their own rows by a few pixels with some
+        // fonts and scales, CI's paint190zoB on Windows at 150 %; the overhang is then repainted with the rest: round 190zo)
+        constexpr int overhang = 6;
+        return getLocalBounds().withTrimmedTop (juce::jmax (0, (int) headerH - overhang)).withTrimmedBottom (juce::jmax (0, (int) helpH - overhang));
+    }
+
+protected:
+    bool opaqueBody = false; // paintBody starts with displayBackground (bodyArea()) (round 190zo-B)
 
     juce::String helpText (const EffectSlot& fx)
     {
@@ -1512,14 +1553,17 @@ private:
         if (std::abs (meters - lastMeters) > 1e-5f) live = true;
         lastMeters = meters;
         // knobs following their automation (issue #12)
+        auto whole = demo;
         if (const auto& shown = engine.getAutomationDisplay(); shown.getGeneration() != shownAutomation)
         {
             shownAutomation = shown.getGeneration();
             for (const auto& t : shown.automatedTargets())
                 if (t.kind == AutomationTargetKind::effectParam && t.index == track && t.slot == slot)
-                    live = true;
+                    whole = true;
         }
-        if (live || demo) repaint();
+        // (round 190zo-B: the live displays alone repaint the editor without its header and help line)
+        if (whole || ! paintShortcuts) { if (live || whole) repaint(); }
+        else if (live) repaint (liveArea());
     }
     float lastMeters = 0.0f;
     std::uint32_t shownAutomation = 0;

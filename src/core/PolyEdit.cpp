@@ -17,22 +17,37 @@ namespace
 // 1 = round 190lk; 2 = round 190lo (candidates: Note::active; Edit::modulation / drift / curve)
 constexpr std::uint32_t formatVersion = 2;
 
+// (round 190zo-D: these read through SampleData's accessors, so a sample over 30 s, read from the memory-mapped disk
+// cache with empty vectors, is analysed and rendered whole; the same floats for one held in RAM)
 std::vector<float> monoOf (const SampleData& s)
 {
-    std::vector<float> m (s.left.size());
-    if (s.right.empty())
-        std::copy (s.left.begin(), s.left.end(), m.begin());
+    const auto n = s.frames();
+    const auto* l = s.leftData();
+    std::vector<float> m (n);
+    if (! s.isStereo())
+        std::copy (l, l + n, m.begin());
     else
+    {
+        const auto* r = s.rightData();
+        const auto rn = s.isMapped() ? n : s.right.size();
         for (std::size_t i = 0; i < m.size(); ++i)
-            m[i] = 0.5f * (s.left[i] + (i < s.right.size() ? s.right[i] : s.left[i]));
+            m[i] = 0.5f * (l[i] + (i < rn ? r[i] : l[i]));
+    }
     return m;
 }
 
 std::vector<std::vector<float>> channelsOf (const SampleData& s)
 {
-    std::vector<std::vector<float>> c { s.left };
-    if (! s.right.empty())
-        c.push_back (s.right);
+    if (! s.isMapped())
+    {
+        std::vector<std::vector<float>> c { s.left };
+        if (! s.right.empty())
+            c.push_back (s.right);
+        return c;
+    }
+    std::vector<std::vector<float>> c { std::vector<float> (s.leftData(), s.leftData() + s.frames()) };
+    if (s.isStereo())
+        c.emplace_back (s.rightData(), s.rightData() + s.frames());
     return c;
 }
 
@@ -58,7 +73,7 @@ std::map<int, polyphonic::NoteEdit> editsOf (const Model& m)
 
 bool fits (const Model& m, const SampleData& s) noexcept
 {
-    return m.sampleRate > 0.0 && std::abs (m.sampleRate - s.sampleRate) < 0.5 && m.frames == (std::int64_t) s.left.size() && m.hop > 0 && m.fftSize > 0;
+    return m.sampleRate > 0.0 && std::abs (m.sampleRate - s.sampleRate) < 0.5 && m.frames == (std::int64_t) s.frames() && m.hop > 0 && m.fftSize > 0;
 }
 
 // little-endian writer / reader
@@ -382,7 +397,7 @@ bool analyse (const SampleData& source, const polyphonic::NoteEvidence* evidence
               const std::function<void (float)>& progress, const AnalyseOptions& options)
 {
     out = {};
-    if (source.left.empty() || source.sampleRate <= 0.0)
+    if (source.frames() == 0 || source.sampleRate <= 0.0)
         return true;
     const auto mono = monoOf (source);
     auto params = polyphonic::Params::forSampleRate (source.sampleRate);
@@ -398,7 +413,7 @@ bool analyse (const SampleData& source, const polyphonic::NoteEvidence* evidence
     if (cancel != nullptr && cancel->load())
         return false;
     out.sampleRate = source.sampleRate;
-    out.frames = (std::int64_t) source.left.size();
+    out.frames = (std::int64_t) source.frames();
     out.fftSize = params.fftSize;
     out.hop = params.hop;
     out.evidence = useEvidence;

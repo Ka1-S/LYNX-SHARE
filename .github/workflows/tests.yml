@@ -461,8 +461,8 @@ jobs:
             B="cg-plugins/LYNX Test Crash.vst3/Contents/x86_64-linux"
             mkdir -p "$B"
             c++ -shared -fPIC -O2 -std=c++17 -I"$V" tools/testplugin/lynx_test_crash_vst3.cpp "$V/pluginterfaces/base/funknown.cpp" -o "$B/LYNX Test Crash.so"
-            plugins+=("LYNX Test Crash.vst3" "LYNX Test Crash.vst3")
-            modes+=(process memcpy)
+            plugins+=("LYNX Test Crash.vst3" "LYNX Test Crash.vst3" "LYNX Test Crash.vst3" "LYNX Test Crash.vst3")
+            modes+=(process memcpy create init) # (round 190zo: a C++ exception while it is made ready / made)
           fi
           status=0
           for i in "${!plugins[@]}"; do

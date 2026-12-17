@@ -27,6 +27,11 @@
 #include "core/ClipCues.h" // round 190xm (src/Round190xmUi.inc, #376 / #377)
 #include "core/ModifierMap.h" // (rollup 0.1.33: round190tp's key names per platform)
 #include "core/CacheCheck.h" // round 190tg (src/CacheCheck190tgCheck.inc)
+#include "core/CacheView.h" // round 190zo-C (src/ResFix190zoCCheck.inc)
+#include "core/FlmDwSampler.h" // round 190zo-D (src/ResFix190zoDCheck.inc; with FlmSlicer, FruitySlicer, ProjectLoading)
+#include "core/FlmSlicer.h"
+#include "core/FruitySlicer.h"
+#include "ui/ProjectLoading.h"
 #include "core/SongBytes.h" // round 190rn (src/Perf190rnCheck.inc)
 #include "core/SectionOps.h"    // round 190ol (P1: the Sections lane)
 #include "core/SignatureEdit.h" // round 190ol (P6)
@@ -2802,6 +2807,11 @@ public:
             return;
         }
 
+        if (args.contains ("--hosting190zoAtest")) // round 190zo-A: a Remote API edit with big hosted states (src/Hosting190zoACheck.inc)
+        {
+            runHosting190zoATest (args[args.indexOf ("--hosting190zoAtest") + 1].unquoted());
+            return;
+        }
         if (args.contains ("--crashguardtest"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
@@ -3576,6 +3586,28 @@ public:
             const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
             const auto result = round190znBCheck (log, shots);
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190znB=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--createbench190zob"))
+        {
+            // LYNX --createbench190zob report.tsv [name,name...] (round 190zo-B, audit 190zl finding 7: native instrument
+            // creation on the UI path, without the Remote API): src/Create190zoBBench.inc
+            const auto i = args.indexOf ("--createbench190zob");
+            const auto names = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            juce::File (args[i + 1].unquoted()).replaceWithText (createBench190zoB (names));
+            setApplicationReturnValue (0);
+            quit();
+            return;
+        }
+        if (args.contains ("--paint190zobtest"))
+        {
+            // LYNX --paint190zobtest report.txt (round 190zo-B, audit 190zl finding 5: the Pro editors' paint shortcuts give
+            // the same pixels; also in --selftest): src/Paint190zoBCheck.inc
+            juce::String log;
+            const auto result = paint190zoBCheck (log);
+            juce::File (args[args.indexOf ("--paint190zobtest") + 1].unquoted()).replaceWithText (log + "paint190zoB=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -4622,6 +4654,30 @@ public:
             return;
             wentOn = true; }))
                 return;
+        }
+        if (args.contains ("--resfix190zoCtest") || args.contains ("--resfix190zoCshot")) // round 190zo-C: src/ResFix190zoCCheck.inc
+        {
+            juce::String log;
+            const auto shot = args.contains ("--resfix190zoCshot");
+            const auto arg = args[args.indexOf (shot ? "--resfix190zoCshot" : "--resfix190zoCtest") + 1].unquoted();
+            const auto result = shot ? (runResFix190zoCShot (arg) ? juce::String ("OK") : juce::String ("CUT")) : resfix190zoCCheck (log);
+            if (! shot)
+                juce::File (arg).replaceWithText (log + "resfix190zoC=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--resfix190zoDtest") || args.contains ("--resfix190zoDshot")) // round 190zo-D: src/ResFix190zoDCheck.inc
+        {
+            juce::String log;
+            const auto shot = args.contains ("--resfix190zoDshot");
+            const auto arg = args[args.indexOf (shot ? "--resfix190zoDshot" : "--resfix190zoDtest") + 1].unquoted();
+            const auto result = shot ? (runResFix190zoDShot (arg) ? juce::String ("OK") : juce::String ("CUT")) : resfix190zoDCheck (log);
+            if (! shot)
+                juce::File (arg).replaceWithText (log + "resfix190zoD=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
         }
         if (args.contains ("--cachecheck190tgtest"))
         {
@@ -14206,6 +14262,12 @@ private:
         // round 190tg (QUEUE item 85): the disk caches' integrity check (src/CacheCheck190tgCheck.inc)
         juce::String cachecheck190tgLog;
         const auto cachecheck190tgResult = cachecheck190tgCheck (cachecheck190tgLog);
+        juce::String resfix190zoCLog; // round 190zo-C: the long samples' cache writes, the RAM budget (src/ResFix190zoCCheck.inc)
+        const auto resfix190zoCResult = resfix190zoCCheck (resfix190zoCLog);
+        juce::String resfix190zoDLog; // round 190zo-D: long samples in the FLM players, the .lynx open behind the panel (src/ResFix190zoDCheck.inc)
+        const auto resfix190zoDResult = resfix190zoDCheck (resfix190zoDLog);
+        juce::String hosting190zoALog; // round 190zo-A: a Remote API edit with big hosted states (src/Hosting190zoACheck.inc)
+        const auto hosting190zoAResult = hosting190zoACheck (hosting190zoALog);
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = undo190spCheck (undo190spLog);
@@ -14408,6 +14470,9 @@ private:
         // Rename in the Find an effect list; src/Round190znBCheck.inc)
         juce::String round190znBLog;
         const auto round190znBResult = round190znBCheck (round190znBLog);
+        // round 190zo-B (audit 190zl finding 5): the Pro editors' paint shortcuts give the same pixels (src/Paint190zoBCheck.inc)
+        juce::String paint190zoBLog;
+        const auto paint190zoBResult = paint190zoBCheck (paint190zoBLog);
         // round 190yi: NOTES-SWEEP must-haves (welcome card wording, drop strip note, Plugin manager next steps, the report's
         // start mode; src/Round190yiCheck.inc)
         juce::String round190yiLog;
@@ -15994,12 +16059,15 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK" && round190wcResult == "OK" && round190wmResult == "OK" && perf190wvResult == "OK" && bugs190wpResult == "OK" && round190wrResult == "OK" && round190wsResult == "OK" && round190wtResult == "OK" && round190xaResult == "OK" && round190xcResult == "OK" && stab190xdResult == "OK" && als190xeResult == "OK" && formats190xpResult == "OK" && round190wxResult == "OK" && round190xrResult == "OK" && round190xvResult == "OK" && round190xyResult == "OK" && round190y1Result == "OK" && round190y9Result == "OK" && round190yaResult == "OK" && braid190xsResult == "OK" && round190xmResult == "OK" && round190xtResult == "OK" && round190xwResult == "OK" && round190y0Result == "OK" && round190y2Result == "OK" && round190y6Result == "OK" && round190yeResult == "OK" && round190yiResult == "OK" && formatsci190yhResult == "OK" && round190ylResult == "OK" && round190yoResult == "OK" && round190yqResult == "OK" && round190yrResult == "OK" && round190yvResult == "OK" && issue512Result == "OK" && pocketui190yzResult == "OK" && midi190zbaResult == "OK" && round190zcDResult == "OK" && round190zcWResult == "OK" && formats190zjResult == "OK" && round190zgAResult == "OK" && round190zgbResult == "OK" && round190zgcResult == "OK" && round190znBResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK" && round190wcResult == "OK" && round190wmResult == "OK" && perf190wvResult == "OK" && bugs190wpResult == "OK" && round190wrResult == "OK" && round190wsResult == "OK" && round190wtResult == "OK" && round190xaResult == "OK" && round190xcResult == "OK" && stab190xdResult == "OK" && als190xeResult == "OK" && formats190xpResult == "OK" && round190wxResult == "OK" && round190xrResult == "OK" && round190xvResult == "OK" && round190xyResult == "OK" && round190y1Result == "OK" && round190y9Result == "OK" && round190yaResult == "OK" && braid190xsResult == "OK" && round190xmResult == "OK" && round190xtResult == "OK" && round190xwResult == "OK" && round190y0Result == "OK" && round190y2Result == "OK" && round190y6Result == "OK" && round190yeResult == "OK" && round190yiResult == "OK" && formatsci190yhResult == "OK" && round190ylResult == "OK" && round190yoResult == "OK" && round190yqResult == "OK" && round190yrResult == "OK" && round190yvResult == "OK" && issue512Result == "OK" && pocketui190yzResult == "OK" && midi190zbaResult == "OK" && round190zcDResult == "OK" && round190zcWResult == "OK" && formats190zjResult == "OK" && round190zgAResult == "OK" && round190zgbResult == "OK" && round190zgcResult == "OK" && round190znBResult == "OK" && paint190zoBResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
                         && issues190qoResult == "OK" // (round 190qo)
                         && flparity190prResult == "OK"
+                        && resfix190zoCResult == "OK" // (round 190zo-C)
+                        && resfix190zoDResult == "OK" // (round 190zo-D)
+                        && hosting190zoAResult == "OK" // (round 190zo-A)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -16128,6 +16196,9 @@ private:
                << "perf190rn=" << perf190rnResult << "\n"
                << "perf190sb=" << perf190sbResult << (perf190sbResult == "OK" ? juce::String() : " | " + perf190sbLog.replace ("\n", "; ")) << "\n"
                << "cachecheck190tg=" << cachecheck190tgResult << (cachecheck190tgResult == "OK" ? juce::String() : " | " + cachecheck190tgLog.replace ("\n", "; ")) << "\n"
+               << "resfix190zoC=" << resfix190zoCResult << (resfix190zoCResult == "OK" ? juce::String() : " | " + resfix190zoCLog.replace ("\n", "; ")) << "\n"
+               << "resfix190zoD=" << resfix190zoDResult << (resfix190zoDResult == "OK" ? juce::String() : " | " + resfix190zoDLog.replace ("\n", "; ")) << "\n"
+               << "hosting190zoA=" << hosting190zoAResult << (hosting190zoAResult == "OK" ? juce::String() : " | " + hosting190zoALog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -16189,6 +16260,7 @@ private:
                << "round190zgb=" << round190zgbResult << (round190zgbResult == "OK" ? juce::String() : " | " + round190zgbLog.replace ("\n", "; ")) << "\n"
                << "round190zgc=" << round190zgcResult << (round190zgcResult == "OK" ? juce::String() : " | " + round190zgcLog.replace ("\n", "; ")) << "\n"
                << "round190znB=" << round190znBResult << (round190znBResult == "OK" ? juce::String() : " | " + round190znBLog.replace ("\n", "; ")) << "\n"
+               << "paint190zoB=" << paint190zoBResult << (paint190zoBResult == "OK" ? juce::String() : " | " + paint190zoBLog.replace ("\n", "; ")) << "\n"
                << "round190yi=" << round190yiResult << (round190yiResult == "OK" ? juce::String() : " | " + round190yiLog.replace ("\n", "; ")) << "\n"
                << "round190yl=" << round190ylResult << (round190ylResult == "OK" ? juce::String() : " | " + round190ylLog.replace ("\n", "; ")) << "\n"
                << "round190tv=" << round190tvResult << (round190tvResult == "OK" ? juce::String() : " | " + round190tvLog.replace ("\n", "; ")) << "\n"
@@ -19786,12 +19858,152 @@ private:
         quit();
     }
 
+    // LYNX --crashguardtest "LYNX Test Crash.vst3" report.txt create|init (round 190zo, audit 190zl finding 1): the plugin
+    // throws a C++ exception while it is being made ready (create: IComponent::setActive, as sonible smartReverb2 did on
+    // Windows) or made (init: IPluginBase::initialize). Opening a project with it must switch it off with the crash
+    // recorded (the app's prompt, crashed-plugins.txt), keep the rest of the project playing, and keep LYNX running.
+    void runCrashGuardCreateTest (const juce::String& pluginPath, const juce::String& reportPath, const juce::String& mode)
+    {
+        juce::String report;
+        bool ok = true;
+        const auto expect = [&] (const char* name, bool value) {
+            report << name << "=" << (value ? 1 : 0) << "\n";
+            ok = ok && value;
+        };
+        const auto setEnv = [] (const char* name, const char* value) {
+           #if JUCE_WINDOWS
+            _putenv_s (name, value);
+           #else
+            setenv (name, value, 1);
+           #endif
+        };
+        report << "guard=" << (lynx::crashguard::pluginFaultsCaught() ? "on" : "off") << "\nmode=" << mode << "\n";
+        setEnv ("LYNX_TEST_CRASH", ""); // (the scan makes the plugin once: it must not throw there)
+        {
+            lynx::AudioEngine engine (false);
+            auto& host = engine.getPluginHost();
+            host.addPluginFile (juce::File (pluginPath));
+            juce::PluginDescription effect;
+            bool found = false;
+            for (const auto& type : host.getKnownPlugins().getTypes())
+                if (! found && ! type.isInstrument && juce::File (type.fileOrIdentifier).getFileName() == juce::File (pluginPath).getFileName())
+                {
+                    effect = type;
+                    found = true;
+                }
+            expect ("plugin_found", found);
+            const auto name = effect.name;
+            lynx::setCrashProneSeparate (false); // (in process: the guard is what this tests)
+
+            setEnv ("LYNX_TEST_CRASH", mode.toRawUTF8());
+            auto song = lynx::Song::makeDefault();
+            lynx::EffectSlot slot;
+            slot.kind = lynx::EffectKind::plugin;
+            slot.plugin.id = effect.createIdentifierString().toStdString();
+            slot.plugin.name = name.toStdString();
+            song.mixer[1].effects.push_back (slot);
+            const auto before = lynx::pluginCrashCount();
+            engine.setSong (song);
+            lynx::AudioEngine::RenderOptions o;
+            o.seconds = 1.0;
+            o.sampleRate = 48000.0;
+            o.pluginWarmUp = false;
+            float peak = 0.0f;
+            o.capture = [&peak] (const float* l, const float* r, int n) {
+                for (int k = 0; k < n; ++k)
+                    peak = std::max (peak, std::max (std::abs (l[k]), std::abs (r[k])));
+            };
+            engine.renderOffline (o);
+            const auto crashes = lynx::pluginCrashes();
+            report << "plugin_crashes=" << (lynx::pluginCrashCount() - before) << "\npeak=" << peak << "\n";
+            if (! crashes.empty())
+                report << "crash=" << crashes.back().plugin << " (" << lynx::crashguard::describe (crashes.back().code) << ")\n";
+            const auto failures = host.getLoadFailures().joinIntoString (" | ");
+            report << "load_failures=" << failures << "\n";
+            expect ("crash_caught", lynx::pluginCrashCount() == before + 1 && ! crashes.empty() && crashes.back().onLoad
+                                        && juce::String (crashes.back().plugin) == name);
+            expect ("switched_off", dynamic_cast<lynx::PluginEffect*> (engine.getEffect (1, 0).get()) == nullptr);
+            expect ("message_says_switched_off", failures.contains (name) && failures.contains ("switched off"));
+            expect ("project_plays", peak > 0.01f);
+            engine.capturePluginStates();
+            expect ("slot_kept", engine.getSong().mixer[1].effects.size() == 1 && engine.getSong().mixer[1].effects[0].plugin.name == name.toStdString());
+
+            // what the app's timer does with a recorded crash (MainComponent): from its next load on, in a process of its own
+            lynx::rememberPluginCrash (name);
+            lynx::setCrashProneSeparate (true);
+            expect ("listed_crash_prone", lynx::pluginIsCrashProne (name) && lynx::pluginSeparateByDefault (name));
+
+            // round 190zo (sub-round A): its next load runs in a separate process (one per plugin type). The plugin throws
+            // there too, so that process dies while it makes the plugin: LYNX must NOT load it in its own process instead
+            // (that repeated the crash here, a second prompt), and says so in the load failure.
+            const auto deathsBefore = lynx::pluginSandboxDeathCount();
+            const auto crashesBefore = lynx::pluginCrashCount();
+            host.clearLoadFailures();
+            auto again = lynx::Song::makeDefault();
+            again.mixer[1].effects.push_back (slot);
+            engine.setSong (again);
+            peak = 0.0f;
+            engine.renderOffline (o);
+            const auto failuresAgain = host.getLoadFailures().joinIntoString (" | ");
+            report << "sandbox_deaths=" << (lynx::pluginSandboxDeathCount() - deathsBefore) << "\nload_failures_again=" << failuresAgain
+                   << "\nplugin_crashes_again=" << (lynx::pluginCrashCount() - crashesBefore) << "\n";
+            expect ("child_died_no_fallback", lynx::pluginCrashCount() == crashesBefore && lynx::pluginSandboxDeathCount() == deathsBefore + 1
+                                                  && dynamic_cast<lynx::PluginEffect*> (engine.getEffect (1, 0).get()) == nullptr
+                                                  && failuresAgain.contains (name) && failuresAgain.contains ("separate process"));
+            expect ("project_plays_again", peak > 0.01f);
+
+            // audit 190zl finding 3: a crash-prone plugin's instances share ONE process (per plugin type), not one each
+            setEnv ("LYNX_TEST_CRASH", "");
+            host.clearLoadFailures();
+            auto three = lynx::Song::makeDefault();
+            for (int k = 0; k < 3; ++k)
+            {
+                lynx::EffectSlot fresh; // (a new slot: `slot` carries the identity of the instance switched off above)
+                fresh.kind = lynx::EffectKind::plugin;
+                fresh.plugin.id = slot.plugin.id;
+                fresh.plugin.name = slot.plugin.name;
+                three.mixer[2].effects.push_back (fresh);
+            }
+            engine.setSong (three);
+            int sandboxed = 0;
+            juce::StringArray groups;
+            for (int k = 0; k < 3; ++k)
+                if (auto* fx = dynamic_cast<lynx::PluginEffect*> (engine.getEffect (2, k).get()); fx != nullptr && lynx::isSandboxedPlugin (fx->getInstance()))
+                {
+                    ++sandboxed;
+                    groups.addIfNotAlreadyThere (lynx::sandboxGroupOf (fx->getInstance()));
+                }
+            for (int k = 0; k < 3; ++k)
+            {
+                auto* fx = dynamic_cast<lynx::PluginEffect*> (engine.getEffect (2, k).get());
+                const auto e = engine.getEffect (2, k);
+                report << "type_slot" << k << "=" << (fx == nullptr ? (e == nullptr ? juce::String ("none") : juce::String (typeid (*e).name()))
+                                                                  : lynx::isSandboxedPlugin (fx->getInstance()) ? "separate" : "in process") << "\n";
+            }
+            report << "type_failures=" << host.getLoadFailures().joinIntoString (" | ") << "\ntype_song_slots=" << (int) engine.getSong().mixer[2].effects.size() << "\n";
+            report << "type_sandboxed=" << sandboxed << "\ntype_groups=" << groups.joinIntoString (";") << "\ntype_processes="
+                   << lynx::sandboxProcessCount() << "\n";
+            expect ("one_process_per_type", sandboxed == 3 && groups.size() == 1 && groups[0].startsWith ("plugin:") && lynx::sandboxProcessCount() == 1);
+            engine.setSong (lynx::Song::makeDefault());
+        }
+        setEnv ("LYNX_TEST_CRASH", "");
+        report << "result=" << (ok ? "OK" : "FAILED") << "\n";
+        juce::File (reportPath).replaceWithText (report);
+        setApplicationReturnValue (ok ? 0 : 1);
+        quit();
+    }
+
     // LYNX --crashguardtest plugin report.txt [process|memcpy] (round 190dt): see the dispatch in initialise().
     void runCrashGuardTest (const juce::String& pluginPath, const juce::String& reportPath, const juce::String& mode)
     {
         if (mode == "thread" || mode == "ui")
         {
             runCrashGuardThreadOrUiTest (pluginPath, reportPath, mode);
+            return;
+        }
+        if (mode == "create" || mode == "init")
+        {
+            runCrashGuardCreateTest (pluginPath, reportPath, mode);
             return;
         }
         juce::String report;
@@ -27112,6 +27324,8 @@ private:
 #include "TrackClipsShot190ne.inc" // round 190ne
 #include "TrackStatesShot190op.inc" // round 190op
 #include "AuditRoutes190wi.inc" // round 190wi: the audit 0.1.35 routes (--projectjson, --windowshots, --editorshots, smart tools)
+#include "Paint190zoBCheck.inc" // round 190zo-B: the Pro editors' paint shortcuts give the same pixels
+#include "Create190zoBBench.inc" // round 190zo-B: native instrument creation on the UI path (--createbench190zob)
 #include "PresetLoad190yw.inc" // round 190yw: --presetload (audit G-presets:3.0)
 #include "AutoModesShot190pa.inc" // round 190pa
 #include "Tracks190peShot.inc" // round 190pe
@@ -27220,11 +27434,14 @@ private:
 #include "Round190yvCheck.inc" // round 190yv: audit B7 + B8 part 2 (mixer spacers, read-out glide, themes, paste preview)
 #include "Round190zcCheck.inc" // round 190zc: audit B13 / B5 / B6 (views kept per project, Session mixer strip, Remote control order)
 #include "Round190zcDCheck.inc" // round 190zc-D: Tools guide rows, glyphs, plugin when / where, detail pane, dimmed chips
+#include "ResFix190zoCCheck.inc" // round 190zo-C: long samples' cache writes off the fsync path, the samples' RAM budget, the RAM breakdown
+#include "ResFix190zoDCheck.inc" // round 190zo-D: long samples in the FLM players / Fruity Slicer, the .lynx open behind the progress panel
 #include "Round190zcWCheck.inc" // round 190zc-W: 0.1.35 B13 tool windows (event editor Edit menu, shortcuts export, palette, Finish dock...)
 #include "Round190zgCCheck.inc" // round 190zg-c: 0.1.35 UX part 3, the look
 #include "Round190zgACheck.inc" // round 190zg-A: audit B7 + B8 part 3, layouts (Clip-launch, Simple, Start page, toolbar)
 #include "Round190zgBCheck.inc" // round 190zg-b: keys in the key map, palette context menus, screen-reader handlers
 #include "Round190znBCheck.inc" // round 190zn-B: 0.1.35 issues #515 (stale Alt+drag on X11), #514 (header knob menu), #516 (hide / rename in the list)
+#include "Hosting190zoACheck.inc" // round 190zo-A: Remote API edits with big hosted plugin states
 #include "Round190yeCheck.inc" // round 190ye: audit batch B13 (UI text, window behaviour), the owner's X1-X4
 #include "Round190yiCheck.inc" // round 190yi: NOTES-SWEEP must-haves (A15a, B33, B38, C19)
 #include "Round190ylCheck.inc" // round 190yl: audit B7 / B8 and 190vp's S owner questions

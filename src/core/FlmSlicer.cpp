@@ -84,7 +84,10 @@ std::vector<double> rise (const std::vector<double>& band, int w, double c, doub
 
 std::vector<std::int64_t> slices (const SampleData& sample, float sensitivity)
 {
-    const auto L = (std::int64_t) sample.left.size();
+    // (round 190zo-D: read through the accessors, so a sample over 30 s, read from the memory-mapped disk cache with empty
+    // vectors, is analysed whole; the same floats for one held in RAM)
+    const auto L = (std::int64_t) sample.frames();
+    const float* const left = sample.leftData();
     std::vector<std::int64_t> out;
     if (L <= 0)
         return out;
@@ -98,15 +101,15 @@ std::vector<std::int64_t> slices (const SampleData& sample, float sensitivity)
         return out;
     }
     const auto fs = sample.sampleRate > 0.0 ? sample.sampleRate : 44100.0;
-    const auto& R = sample.right.empty() ? sample.left : sample.right;
-    const auto channels = sample.right.empty() ? 1 : 2;
+    const float* const R = sample.rightData();
+    const auto channels = sample.isStereo() ? 2 : 1;
     float peak = 0.0f;
     for (std::int64_t i = 0; i < L; ++i)
-        peak = std::max ({ peak, std::abs (sample.left[(std::size_t) i]), std::abs (R[(std::size_t) i]) });
+        peak = std::max ({ peak, std::abs (left[i]), std::abs (R[i]) });
     if (peak <= 0.0f)
         return { 0 };
     // the analysis copy: the left channel normalised, three passes of a gentle high-pass (float, as FLM)
-    std::vector<float> x (sample.left.begin(), sample.left.end());
+    std::vector<float> x (left, left + L);
     const auto inv = 1.0f / peak;
     for (auto& v : x)
         v *= inv;
@@ -174,7 +177,7 @@ std::vector<std::int64_t> slices (const SampleData& sample, float sensitivity)
             start = L;
             for (auto q = p; q < L; ++q)
             {
-                const auto a = (double) sample.left[(std::size_t) q], b = channels == 2 ? (double) R[(std::size_t) q] : 0.0;
+                const auto a = (double) left[q], b = channels == 2 ? (double) R[q] : 0.0;
                 if (std::sqrt ((a * a + b * b) / channels) > threshold)
                 {
                     start = q;
@@ -265,7 +268,7 @@ public:
         const auto index = key - firstKey.load();
         if (index < 0 || index >= (int) starts.size())
             return;
-        const auto frames = (double) sample->left.size();
+        const auto frames = (double) sample->frames();
         const auto mode = std::clamp ((int) (P (5) * 2.0f), 0, 2);
         for (auto& v : voices)
             if (! v.active)
@@ -314,9 +317,10 @@ public:
     {
         if (sample == nullptr || P (0) < 0.5f)
             return;
-        const auto& L = sample->left;
-        const auto& R = sample->right.empty() ? sample->left : sample->right;
-        const auto len = (std::int64_t) L.size();
+        // (round 190zo-D: through the accessors, as the Sampler: a sample over 30 s is read from the mapped disk cache)
+        const float* const L = sample->leftData();
+        const float* const R = sample->rightData();
+        const auto len = (std::int64_t) sample->frames();
         const auto semis = (double) flmpad::speedSemitones (P (1)) + (std::isnan (liveCents) ? knobCents.load() : liveCents) * 0.01;
         const auto speed = std::exp2 (semis / 12.0) * sample->sampleRate / fs;
         const auto decay = P (4) > 0.99f ? 0.0 : flmpad::rateAt (flmpad::decayRate (P (4)), fs);
@@ -334,10 +338,10 @@ public:
                 double xl = 0.0, xr = 0.0;
                 if (idx >= 0 && idx < len)
                 {
-                    xl = (double) L[(std::size_t) idx] * (1.0 - f);
-                    xr = (double) R[(std::size_t) idx] * (1.0 - f);
+                    xl = (double) L[idx] * (1.0 - f);
+                    xr = (double) R[idx] * (1.0 - f);
                     if (idx + 1 < len)
-                        xl += (double) L[(std::size_t) idx + 1] * f, xr += (double) R[(std::size_t) idx + 1] * f;
+                        xl += (double) L[idx + 1] * f, xr += (double) R[idx + 1] * f;
                 }
                 if (const auto toEnd = v.sliceEnd - v.pos; toEnd > 0.0 && toEnd < 512.0)
                     xl *= toEnd / 512.0, xr *= toEnd / 512.0;

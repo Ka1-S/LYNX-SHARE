@@ -397,6 +397,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     // first copy is pruned
     if (restoreUserSettings)
         cacheview::loadBudget (PluginHost::settingsFolder());
+    if (restoreUserSettings) // round 190zo-C: the decoded samples' RAM budget (the same page)
+        cacheview::loadRamBudget (PluginHost::settingsFolder());
     // round 190zb_b (audit J-profile fc6946): this start applied an imported settings file (Main.cpp): said once
     if (restoreUserSettings)
         if (const auto done = PluginHost::settingsFolder().getChildFile (juce::String (settingstransfer::doneNote.data(), settingstransfer::doneNote.size()));
@@ -718,6 +720,30 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     // round 190kn (FL's CPU panel): double-click = Plugin performance monitor; the menu's refresh rate is kept
     perfMeter.onOpenMonitor = [this] { showPluginMonitor (engine); };
     perfMeter.onRefreshChanged = [this] { saveUiSettings(); };
+    // round 190zo-C: the RAM readout's breakdown (a click on it): the engine's parts
+    perfMeter.memoryParts = [this] {
+        toolbar::PerformanceMeter::MemoryParts parts;
+        const auto use = SampleLibrary::memoryUse();
+        parts.samplesRam = use.sampleBytes;
+        parts.samples = use.samples;
+        parts.stretchedRam = use.stretchedBytes - use.stretchedMappedBytes;
+        parts.mapped = use.mappedBytes + use.stretchedMappedBytes;
+        parts.mappedCount = use.mappedSamples;
+        parts.budgetMapped = use.budgetMapped;
+        parts.mappedResident = SampleLibrary::residentMappedBytes();
+        parts.undo = (std::int64_t) engine.getUndoBytes();
+        parts.undoSteps = (int) engine.getUndoStepCount();
+        parts.ramBudget = SampleLibrary::ramBudget();
+        return parts;
+    };
+    perfMeter.diskCacheBytes = [] {
+        std::int64_t total = 0;
+        for (const auto& entry : juce::RangedDirectoryIterator (SampleLibrary::cacheFolder(), false, "*", juce::File::findFiles))
+            if (cacheview::clearableFile (cacheview::Kind::sampleCopies, entry.getFile().getFileName().toStdString()))
+                total += entry.getFileSize();
+        return total;
+    };
+    perfMeter.onOpenCacheSettings = [this] { openSettings (3); }; // (Settings › General, its Cache section)
     recordButton.setOnColour (theme::colour::record);
     recordButton.setIconColour (theme::colour::record.withMultipliedSaturation (0.8f));
     recordButton.onClick = [this] { toggleRecording(); };
@@ -1141,6 +1167,45 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     };
     // round 190qx: the notices' window, and the one-time tip of an automation lane
     ui::addNoticeHost (this);
+    // round 190zo (audit 190zl finding 2): a hosted plugin that holds the message thread while it is made (a licence-wrapped
+    // one, or one that took a second or more before) gets a "Loading ..." note painted first, so the window says why it
+    // waits; one made in a separate process gets it after half a second, repainted while the window waits for it
+    {
+        auto watch = std::make_shared<PluginCreationWatch>();
+        const auto show = [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::String& name) {
+            if (safe == nullptr)
+                return;
+            ui::Notice n;
+            n.id = "plugin.loading";
+            n.text = tr ("Loading {0}...", { name });
+            n.holdMs = 120000;
+            ui::notify (std::move (n));
+            if (auto* peer = safe->getPeer())
+                peer->performAnyPendingRepaintsNow();
+        };
+        auto shown = std::make_shared<bool> (false);
+        watch->begin = [show, shown] (const juce::String& name, bool slow) {
+            *shown = slow;
+            if (slow)
+                show (name);
+        };
+        watch->waiting = [show, shown, safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::String& name, double seconds) {
+            if (! *shown && seconds >= 0.5)
+            {
+                *shown = true;
+                show (name);
+            }
+            else if (*shown && safe != nullptr)
+                if (auto* peer = safe->getPeer())
+                    peer->performAnyPendingRepaintsNow();
+        };
+        watch->end = [shown] (const juce::String&, double) {
+            if (*shown)
+                ui::dismiss ("plugin.loading");
+            *shown = false;
+        };
+        setPluginCreationWatch (std::move (watch));
+    }
     ui::openPluginManager = [safe = juce::Component::SafePointer<MainComponent> (this)] {
         if (safe != nullptr)
             safe->showPluginManager();
@@ -1724,6 +1789,7 @@ MainComponent::~MainComponent()
         ui::keytext::setKeyMap (nullptr);
     flStudioChanged = nullptr;
     NotesPanel::openFor = nullptr; // (round 190tj)
+    setPluginCreationWatch (nullptr); // (round 190zo)
     ui::removeNoticeHost (this); // (round 190qx)
     howto::onWindowShown = nullptr;
     juce::Desktop::getInstance().removeGlobalMouseListener (&touchWatcher); // (round 190pm)
@@ -8013,7 +8079,7 @@ void MainComponent::rememberProjectView()
     projectviews::set (file, "playlist." + juce::String ((int) layoutStyle), playlist.viewState());
     if (detailView != nullptr)
         projectviews::set (file, "deviceScroll", detailView->chainScrollState());
-    projectviews::save(); // (only when a view changed)
+    projectviews::save (true); // (only when a view changed; round 190zo-D: off the message thread, an open calls this)
 }
 
 void MainComponent::restoreProjectView (const juce::File& project)
@@ -10763,15 +10829,18 @@ void MainComponent::timerCallback()
             const auto& d = all.back();
             // round 190jg: a group's process (per vendor / all plugins together) took the other plugins in it along
             juce::StringArray withIt;
+            int instances = 1; // round 190zo: a crash-prone plugin's instances share one process (per plugin type)
             for (int i = juce::jmax (0, (int) all.size() - fresh); i + 1 < (int) all.size(); ++i)
                 if (! d.alone && all[(std::size_t) i].group == d.group && all[(std::size_t) i].plugin != d.plugin)
                     withIt.addIfNotAlreadyThere (all[(std::size_t) i].plugin);
+                else if (! d.alone && all[(std::size_t) i].group == d.group)
+                    ++instances;
             PluginHost::settingsFolder().getChildFile ("plugin-crashes.log").appendText (
                 juce::Time::getCurrentTime().toISO8601 (true) + "  " + d.plugin + "  " + (d.crashed ? "crashed" : "stopped responding")
                 + (d.bits32 ? " (32-bit bridge)" : d.group.isNotEmpty() ? " (process group " + d.group + ")" : " (separate process)")
                 + (withIt.isEmpty() ? juce::String() : ", with " + withIt.joinIntoString (", ")) + "\n");
             rememberPluginCrash (d.plugin); // (round 190wx: kept in a process of its own from now on)
-            announceSeparateProcessCrash (d.plugin, d.crashed, d.bits32, withIt);
+            announceSeparateProcessCrash (d.plugin, d.crashed, d.bits32, withIt, instances);
         }
     }
 
@@ -12331,13 +12400,17 @@ void MainComponent::reloadCrashedPlugins (const juce::String& plugin)
 
 // Round 176a: round 174a's "Plugin crashed" prompt for a plugin whose separate process died. LYNX itself is unharmed
 // (the plugin ran in its own process), so it offers the save and says how to get the plugin back.
-void MainComponent::announceSeparateProcessCrash (const juce::String& plugin, bool crashed, bool bits32, const juce::StringArray& withIt)
+void MainComponent::announceSeparateProcessCrash (const juce::String& plugin, bool crashed, bool bits32, const juce::StringArray& withIt,
+                                                  int instances)
 {
     const auto name = plugin.isNotEmpty() ? plugin : tr ("A plugin");
     const auto where = bits32 ? tr ("{0} crashed in the 32-bit bridge.", { name }) : tr ("{0} crashed in its separate process.", { name });
     // round 190jg: the other plugins of its process group (per vendor / all together) stopped with it; Reload brings all back
-    const auto group = withIt.isEmpty() ? juce::String()
-                                        : "\n" + tr ("The other plugins in the same process stopped with it: {0}.", { withIt.joinIntoString (", ") });
+    auto group = withIt.isEmpty() ? juce::String()
+                                  : "\n" + tr ("The other plugins in the same process stopped with it: {0}.", { withIt.joinIntoString (", ") });
+    // round 190zo: the instances of one plugin that share a process (a crash-prone plugin, or "By plug-in") went together
+    if (instances > 1)
+        group << "\n" << tr ("All {0} instances of {1} run in one process and stopped together.", { juce::String (instances), name });
     auto options = juce::MessageBoxOptions()
                        .withIconType (juce::MessageBoxIconType::WarningIcon)
                        .withTitle (tr ("Plugin crashed"))
@@ -12762,9 +12835,10 @@ void MainComponent::showPluginsOff()
 
 void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins)
 {
+    if (projectLoadRunning()) // (round 190zo-D: one open at a time; the one behind the panel is still reading its samples)
+        return;
     // round 190zb_b (audit J-loading 968390): a .lynx open is traced like an FL import (core/LoadTrace.h): its phases
-    // (reading the file, the samples, each plugin, the rack) go to load.log in the settings folder. The open itself
-    // stays synchronous (round 190ys tuned it); only the bookkeeping is added.
+    // (reading the file, the samples, each plugin, the rack) go to load.log in the settings folder.
     struct Trace
     {
         bool own = ! loadtrace::active();
@@ -12800,6 +12874,27 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
     if (const auto matched = autolink::matchLinkedColours (*song); matched > 0)
         platform::testModeLog ("linked track colours matched on open: " + juce::String (matched));
 
+    // round 190zo-D (owner decision 2 of 190zo-C): the samples not loaded yet are read on a background thread behind the
+    // progress panel (ui/ProjectLoading openLynxWithProgress), so a cold or busy disk no longer freezes the window (27-30 s
+    // measured, stream.lynx); the project reaches the engine once they are read, through the same steps as before
+    // (finishLynxOpen). A project whose samples are all loaded, command-line modes and checks: at once, as before.
+    if (asyncLynxOpen && trace.own && ! AudioEngine::samplesToPreload (engine.getSampleLibrary(), *song).empty())
+    {
+        trace.own = false; // (the panel ends the trace and writes load.log)
+        platform::testModeLog ("opening " + file.getFileName() + " behind the progress panel");
+        openLynxWithProgress (*this, engine, file, std::move (*song),
+                              [safe = juce::Component::SafePointer<MainComponent> (this), file, withoutPlugins, savedBy, layout] (Song s) {
+                                  if (safe != nullptr)
+                                      safe->finishLynxOpen (file, std::move (s), withoutPlugins, savedBy, layout);
+                              });
+        return;
+    }
+    finishLynxOpen (file, std::move (*song), withoutPlugins, savedBy, layout);
+}
+
+void MainComponent::finishLynxOpen (const juce::File& file, Song song, bool withoutPlugins, const juce::String& savedBy,
+                                    const ProjectFile::WindowLayout& layout)
+{
     engine.stop();
     engine.rewind();
     if (withoutPlugins)
@@ -12807,16 +12902,16 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
         // round 190ap: no hosted plugin is created and no slot is changed (no substitutes either): each keeps the
         // settings the file has, which is also what a save made now writes
         const loadtrace::Scope timing ("open_without_plugins"); // (round 190zb_b)
-        engine.setSongWithPluginsOff (std::move (*song));
+        engine.setSongWithPluginsOff (std::move (song));
     }
     else
     {
         // missing plugins get their LYNX substitute; substitutes whose original is installed now go back to it
         {
             const loadtrace::Scope timing ("plugin_substitutes"); // (round 190zb_b)
-            engine.getPluginHost().applySubstitutes (*song);
+            engine.getPluginHost().applySubstitutes (song);
         }
-        engine.setSong (std::move (*song)); // (its samples, plugins and rack trace their own phases)
+        engine.setSong (std::move (song)); // (its samples, plugins and rack trace their own phases)
     }
     currentFile = file;
     // round 190xd: the temporary files interrupted saves of this project left beside it
@@ -15593,7 +15688,10 @@ void MainComponent::locateRecent (const juce::File& file)
 void MainComponent::rememberRecent (const juce::File& file)
 {
     recent.addFile (file);
-    safewrite::replaceWithText (PluginHost::settingsFolder().getChildFile ("recentes.txt"), recent.toString());
+    // round 190zo-D: written off the message thread (the list in memory is what the menus read; the file is read at the
+    // next start). Its checked write flushes to the disk, and an open on a busy disk waited for that fsync behind the
+    // journal (190zo: jbd2_log_wait_commit on the message thread)
+    safewrite::replaceWithTextLater (PluginHost::settingsFolder().getChildFile ("recentes.txt"), recent.toString());
     menuItemsChanged();
 }
 

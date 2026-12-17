@@ -92,7 +92,7 @@ void scaleLabels (juce::Graphics& g, const LevelScale& s, juce::Rectangle<float>
 class ApexEditor final : public ProEditor
 {
 public:
-    ApexEditor (AudioEngine& e, int t, int s, bool d) : ProEditor (e, t, s, EffectKind::apexLimiter, d, 950, 600) { knobRanges = captionAbove = true; fillDemo(); }
+    ApexEditor (AudioEngine& e, int t, int s, bool d) : ProEditor (e, t, s, EffectKind::apexLimiter, d, 950, 600) { knobRanges = captionAbove = opaqueBody = true; fillDemo(); }
 
 private:
     enum { idPanel = 1, idGain, idCeiling, idTp, idAdvanced, idLoudness, idLoudReset, idLevel };
@@ -639,6 +639,7 @@ public:
     // round 190dm: + a row for Air and Mix (500 → 596)
     HushEditor (AudioEngine& e, int t, int s, bool d) : ProEditor (e, t, s, EffectKind::hushDeEsser, d, 720, 596)
     {
+        opaqueBody = true; // (round 190zo-B: paintBody starts with displayBackground (bodyArea()))
         knobRanges = true; // round tp172b4: each knob's scale under it, the value on hover
         fillDemo();
         if (! displayShown()) setSize (720, 596 - (int) waveH);
@@ -1142,7 +1143,7 @@ private:
 class CrestEditor final : public ProEditor
 {
 public:
-    CrestEditor (AudioEngine& e, int t, int s, bool d) : ProEditor (e, t, s, EffectKind::crestCompressor, d, 860, 560) { hoverValues = true; fillDemo(); }
+    CrestEditor (AudioEngine& e, int t, int s, bool d) : ProEditor (e, t, s, EffectKind::crestCompressor, d, 860, 560) { hoverValues = opaqueBody = true; fillDemo(); }
 
 private:
     enum { idThreshold = 1, idKnee, idSideChain, idInMeter, idScNode0 = 10 };
@@ -1761,6 +1762,7 @@ class PrismEditor final : public ProEditor
 public:
     PrismEditor (AudioEngine& e, int t, int s, bool d) : ProEditor (e, t, s, EffectKind::prismMultiband, d, 920, 600)
     {
+        opaqueBody = true; // (round 190zo-B: paintBody starts with displayBackground (bodyArea()))
         knobRanges = true; // round tp172b4: each knob's scale under it (as the reference's band panel), the value on hover
         referenceLabels = true;
         specArea = plot();
@@ -2814,6 +2816,7 @@ class EmberEditor final : public ProEditor
 public:
     EmberEditor (AudioEngine& e, int t, int s, bool d) : ProEditor (e, t, s, EffectKind::ember, d, 960, 540)
     {
+        opaqueBody = true; // (round 190zo-B: paintBody starts with displayBackground (bodyArea()))
         specArea = disp();
         specMinHz = 20.0;
         specMaxHz = 20000.0;
@@ -3281,7 +3284,7 @@ private:
 class AetherEditor final : public ProEditor
 {
 public:
-    AetherEditor (AudioEngine& e, int t, int s, bool d) : ProEditor (e, t, s, EffectKind::aether, d, 720, 520) { fillDemo(); }
+    AetherEditor (AudioEngine& e, int t, int s, bool d) : ProEditor (e, t, s, EffectKind::aether, d, 720, 520) { opaqueBody = true; fillDemo(); }
 
 private:
     enum { idLink = 1, idPower };
@@ -4388,6 +4391,13 @@ juce::Image windowContentForSnapshot (AudioEngine& engine, int track, int slot, 
 
 void close (int track, int slot) { windows().erase ({ track, slot }); }
 void closeAll() { windows().clear(); }
+
+void setPaintShortcuts (bool on) { pro::ProEditor::paintShortcuts = on; } // round 190zo-B
+juce::Rectangle<int> liveRepaintArea (juce::Component& editor)
+{
+    auto* editorPro = dynamic_cast<pro::ProEditor*> (&editor);
+    return editorPro != nullptr ? editorPro->liveArea() : juce::Rectangle<int>();
+}
 
 bool pocketPageReport (juce::Component& editor, std::vector<int>& params, std::vector<int>& controlsPerPage) // round 190yz
 {

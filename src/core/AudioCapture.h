@@ -18,12 +18,20 @@ public:
     static constexpr int off = -1;
     static constexpr int input = -2; // the sound card input; 0 = Master, n = mixer insert n
 
-    AudioCapture() : left (capacity), right (capacity) {}
+    // Round 190zo-C (audit 190zl finding 9, fixed memory): the ring (2 x 1 MB) is made by the first setSource that is not
+    // off, on the control side, not here: every meter bank holds three taps and the engine four banks, 24 MB at start
+    // that only a recording, the audio logger file or a real-time bounce uses.
+    AudioCapture() = default;
 
     // UI: what to capture (off stops). Choosing a source drops whatever was left in the ring.
-    void setSource (int newSource) noexcept
+    void setSource (int newSource)
     {
         source.store (off, std::memory_order_release);
+        if (newSource != off && left.empty()) // (no push touches the ring while the source is off; the store below publishes it)
+        {
+            left.assign (capacity, 0.0f);
+            right.assign (capacity, 0.0f);
+        }
         readIndex.store (writeIndex.load (std::memory_order_acquire), std::memory_order_release);
         dropped.store (0, std::memory_order_relaxed);
         source.store (newSource, std::memory_order_release);
@@ -33,7 +41,7 @@ public:
     // audio thread. `r` may equal `l` (mono).
     void push (int from, const float* l, const float* r, int n) noexcept
     {
-        if (source.load (std::memory_order_relaxed) != from || l == nullptr || n <= 0)
+        if (from == off || source.load (std::memory_order_acquire) != from || l == nullptr || n <= 0) // (acquire: the ring setSource made)
             return;
         if (r == nullptr)
             r = l;

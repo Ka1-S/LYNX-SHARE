@@ -278,7 +278,9 @@ TEST (stability190gg_always_separate_offered_after_a_crash)
     CHECK (forgetAll == std::string::npos || host.substr (forgetAll, 1200).find ("separate-process") == std::string::npos);
     // the creation path uses the list (Reload of a down plugin starts it in its own process)
     // (round 190wx: + the crash-prone plugins, a LYNX extra on by default)
-    CHECK (host.find ("if (bits32 || pluginSandboxEnabled() || ref.separateProcess || pluginAlwaysSeparate (description->name) || crashProne)") != std::string::npos);
+    // (round 190zo: each settings file read once per creation: sandboxMode / alwaysSeparate are those reads)
+    CHECK (host.find ("const auto alwaysSeparate = pluginAlwaysSeparate (description->name);") != std::string::npos);
+    CHECK (host.find ("if (bits32 || sandboxMode != SandboxMode::inProcess || ref.separateProcess || alwaysSeparate || crashProne)") != std::string::npos);
     // the Plugin manager's column: a tick per plugin, not for 32-bit ones (always in the bridge)
     const auto manager = readFile ("src/ui/PluginManager.cpp");
     CHECK (manager.find ("header.addColumn (tr (\"Separate process\"), separateColumn") != std::string::npos);
