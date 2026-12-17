@@ -12,9 +12,6 @@
 #include <cstring>
 #include <unordered_map>
 #include <unordered_set>
-#if JUCE_LINUX && defined(__GLIBC__)
- #include <malloc.h> // (round 190zy-A: malloc_trim)
-#endif
 
 #if JUCE_WINDOWS
 extern "C" __declspec (dllimport) int __stdcall SystemParametersInfoW (unsigned int, unsigned int, void*, unsigned int);
@@ -63,9 +60,6 @@ void releaseEditorCaches()
 {
     for (auto& clear : editorCacheClears())
         clear();
-   #if JUCE_LINUX && defined(__GLIBC__)
-    malloc_trim (0); // (glibc keeps freed pages in the process; give them back)
-   #endif
 }
 
 namespace
