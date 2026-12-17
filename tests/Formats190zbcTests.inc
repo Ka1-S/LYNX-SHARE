@@ -59,6 +59,37 @@ TEST (formats190zbc_edison_undo_keys_follow_the_app_mode)
     CHECK (sessionAlternateMode() == alternateModeDefault);
 }
 
+#include "core/ExtrasDefaults.h"
+
+TEST (edisonfl190zg_fl_exact_gives_edison_its_toggle_and_no_large_undo)
+{
+    // round 190zg (owner decision D6 of round 190zb, option a): LYNX's two choices are extras, on by default; "FL-exact"
+    // turns both off, which gives FL Edison's Ctrl+Z toggle and its unticked "Enable undo for large samples"
+    using namespace lynx;
+    for (const auto* id : { "audioEditor.alternateUndo", "audioEditor.largeUndo" })
+    {
+        CHECK (extras::defaultOn (id));
+        CHECK (! extras::flExactOn (id));
+        CHECK (! extras::defaultOnBefore0132 (id));
+    }
+    CHECK (extras::gestureDefault ("audioEditor.alternateUndo")); // (the page says it changes a key)
+    auto& follows = undokeys::audioEditorFollowsAlternate();
+    auto& session = undokeys::sessionAlternateMode();
+    const auto keepFollows = follows, keepSession = session;
+    CHECK (follows); // LYNX's default
+    session = true;
+    CHECK (undokeys::audioEditorAlternateMode());
+    CHECK (undokeys::undoKey (undokeys::audioEditorAlternateMode(), true, true) == undokeys::Step::undo);
+    follows = false; // FL-exact: Edison's own Ctrl+Z toggles whatever the app's mode is
+    CHECK (! undokeys::audioEditorAlternateMode());
+    CHECK (undokeys::undoKey (undokeys::audioEditorAlternateMode(), true, true) == undokeys::Step::redo);
+    session = false;
+    follows = true;
+    CHECK (! undokeys::audioEditorAlternateMode()); // (the app's mode off: the toggle in both cases)
+    follows = keepFollows;
+    session = keepSession;
+}
+
 #include "core/PluginScanPolicy.h"
 
 TEST (formats190zbc_fast_scan_runs_no_plugin_code)

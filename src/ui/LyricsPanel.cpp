@@ -163,7 +163,7 @@ LyricsPanel::LyricsPanel (AudioEngine& e, Hooks h) : engine (e), hooks (std::mov
     editor.setMultiLine (true, true);
     editor.setReturnKeyStartsNewLine (true);
     editor.setScrollbarsShown (true);
-    editor.setFont (theme::font (14.0f));
+    editor.setFont (theme::font (theme::px (14.0f)));
     editor.setLineSpacing (1.3f);
     editor.setIndents (8, 6);
     editor.setTitle (tr ("Lyrics"));
@@ -175,7 +175,7 @@ LyricsPanel::LyricsPanel (AudioEngine& e, Hooks h) : engine (e), hooks (std::mov
     // is the text Notes › Project and Project info's Comments show)
     emptyHint.setText (tr ("Write lyrics here.\n[Chorus] on its own line is a heading.") + "\n\n" + tr ("The same text as Notes › Project and Project info › Comments."),
                        juce::dontSendNotification);
-    emptyHint.setFont (theme::font (14.0f));
+    emptyHint.setFont (theme::font (theme::px (14.0f)));
     emptyHint.setColour (juce::Label::textColourId, theme::colour::textDisabled);
     emptyHint.setJustificationType (juce::Justification::topLeft);
     emptyHint.setBorderSize ({ 0, 0, 0, 0 });

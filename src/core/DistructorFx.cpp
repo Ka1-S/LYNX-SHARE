@@ -2,6 +2,7 @@
 #include "core/Utf8Path.h"
 
 #include "core/Effects.h"
+#include "core/FxSleep.h"
 
 #include <algorithm>
 #include <cmath>
@@ -2351,6 +2352,7 @@ struct Module::Impl
     double fs = 44100.0;
     double stateRate = 0.0; // the host rate when the state is loaded (0: the same as fs)
     bool freshChorus = false; // round 190ym: see Module::setFreshChorus
+    bool defaultChorus = false; // round 190zf: see Module::setDefaultChorus
     double loadRate() const noexcept { return stateRate > 0.0 ? stateRate : fs; }
     Distortion dist;
     Filter filt;
@@ -2364,8 +2366,12 @@ struct Module::Impl
     int factor() const noexcept { return 1 << st.oversample; }
     bool overs() const noexcept { return st.oversample > 0 && (st.type == 0 || st.type == 1); }
 
+    // round 190zk: whether the module's input / output has carried anything but exact zeros since configure()
+    bool heard = false, spoke = false;
+
     void configure()
     {
+        heard = spoke = false; // (round 190zk)
         upSt.assign ((std::size_t) st.oversample, HalfbandStage {});
         downSt.assign ((std::size_t) st.oversample, HalfbandStage {});
         dc.setRate (fs);
@@ -2399,13 +2405,35 @@ struct Module::Impl
         chorus->setTempo (120.0); // the chorus never syncs to the tempo
         for (int i = 0; i < 26; ++i)
             chorus->setParameter (i, init[i]);
+        if (defaultChorus && ! freshChorus)
+        {
+            // round 190zf (fxinst/NOTES.md): the default plug-in's chorus (third slot) was built with Module_x64's own
+            // initial knobs (time 108/768, chorus mode 0) and set up at 44.1 kHz and at the host rate before the
+            // state's knobs reach it, so a different time crossfades from that default time over the keep-pitch fade
+            // (0.1 s) from the first sample (FL's render of "Default": head -7.5 -> -83 dB)
+            chorusKnobs (0, moduleDefaults);
+            chorus->setSampleRate (44100.0);
+            chorus->setSampleRate (fs);
+            chorusKnobs (st.chorusMode, st.p);
+            return;
+        }
         if (freshChorus) // a new processor: its rate set-up (at 44.1 kHz) runs before the module's knobs reach it
             chorus->setSampleRate (44100.0);
-        const auto mode = std::clamp (st.chorusMode, 0, 2);
+        chorusKnobs (st.chorusMode, st.p);
+        // the module's rate set-up after the state: the engine behaves as if its rate set-up ran twice, first at the
+        // creation rate (as with Fruity Delay 3 itself, REA_rodada52 §2). A fresh chorus had its first one above: the
+        // knobs' new time then crossfades from the initial one (0.1 s) from the first sample, as in FL's renders
+        if (! freshChorus)
+            chorus->setSampleRate (44100.0);
+        chorus->setSampleRate (fs);
+    }
+    // the chorus mode picks the delay type and stereo spread; the six chorus knobs map to six controls
+    void chorusKnobs (int chorusMode, const std::array<int, moduleParams>& p) noexcept
+    {
+        const auto mode = std::clamp (chorusMode, 0, 2);
         static constexpr float type1[3] = { 0.330000013f, 0.0f, 0.660000026f }, spread5[3] = { 0.839999974f, 0.5f, 0.5f };
         chorus->setParameter (1, type1[mode]);
         chorus->setParameter (5, spread5[mode]);
-        const auto& p = st.p;
         chorus->setParameter (4, (float) ((double) p[43] / 768.0));
         chorus->setParameter (14, (float) ((double) p[44] / 6000.0));
         chorus->setParameter (8, (float) ((double) p[45] / 6000.0));
@@ -2413,12 +2441,6 @@ struct Module::Impl
         chorus->setParameter (11, (float) ((double) p[47] / 6000.0));
         chorus->setParameter (12, (float) ((double) p[47] / 6000.0));
         chorus->setParameter (24, (float) (((double) p[48] + 3000.0) / 6000.0));
-        // the module's rate set-up after the state: the engine behaves as if its rate set-up ran twice, first at the
-        // creation rate (as with Fruity Delay 3 itself, REA_rodada52 §2). A fresh chorus had its first one above: the
-        // knobs' new time then crossfades from the initial one (0.1 s) from the first sample, as in FL's renders
-        if (! freshChorus)
-            chorus->setSampleRate (44100.0);
-        chorus->setSampleRate (fs);
     }
     void setupCab()
     {
@@ -2451,6 +2473,8 @@ struct Module::Impl
     {
         if (st.bypass || n <= 0)
             return;
+        if (! heard && ! fxsleep::zeros (x, x + n, n)) // (round 190zk: x holds 2n interleaved floats)
+            heard = true;
         const auto gin = (float) ((double) st.p[36] / 5000.0);
         const auto mix = (double) st.p[37] / 10000.0;
         const auto gout = (float) ((double) st.p[38] / 5000.0);
@@ -2507,6 +2531,92 @@ struct Module::Impl
         }
         if (st.type == 0 && st.removeDc)
             dc.process (x, n);
+        if (! spoke && ! fxsleep::zeros (x, x + n, n)) // (round 190zk)
+            spoke = true;
+    }
+
+    // Round 190zk (H1): the module's part of the effect's sleep in silence (Engine::rest). A module that has had only
+    // +0.0f in and out since configure() made its processor holds +0 in every filter, oversampler, delay and envelope
+    // state (each starts at 0 and steps on zeros), so with zeros in it writes zeros whatever its glides do. restTest():
+    // whether n more samples of zeros would also leave every other state as it is: the glides, smoothers and gain
+    // laws it would step at their fixed point (bit for bit), no noise generator, sample-and-hold, comb line, phaser,
+    // vowel, ladder or alternative SVF at work (they move with time: such a module keeps running), the cabinet past
+    // its tail (its silent path only sets its matrices), the DC blocker at 0 (configure() keeps it). A chorus rests
+    // through its engine (Delay3Engine::rest, restChorus()); restDo() does what the others still do.
+    bool restTest() const noexcept
+    {
+        if (st.bypass)
+            return true;
+        if (heard || spoke)
+            return false;
+        const auto bits = [] (const float* a, const float* b, int k) { return std::memcmp (a, b, sizeof (float) * (std::size_t) k) == 0; };
+        const auto settled = [&bits] (const Glide& g) { return bits (g.cur, g.target, 4); };
+        if (st.type == 0)
+        {
+            if (st.removeDc && (dc.s[0] != 0.0 || dc.s[1] != 0.0 || dc.v[0] != 0.0 || dc.v[1] != 0.0))
+                return false;
+            const auto& d = dist;
+            switch (d.algo)
+            {
+                case 0:
+                {
+                    // blood's gain glides (g = g·k + c, as blood() steps them)
+                    const float k = 0.999750018f;
+                    const float a = d.g294 * k + d.c288, b = d.g298 * k + d.c28c, c = d.g29c * k + d.c290, e = d.g2b4 * k + d.c2b8;
+                    return bits (&a, &d.g294, 1) && bits (&b, &d.g298, 1) && bits (&c, &d.g29c, 1) && bits (&e, &d.g2b4, 1);
+                }
+                case 1: case 2: return true; // Fast dist, soft clipper: no state
+                case 14: case 15: return d.bias.atRest() && settled (d.cross); // (a bias not at rest is added: not silence)
+                case 16: return d.p[30] == 0; // abrasive without its noise
+                case 17: return ! (0.0f < d.crushRate);
+                default: // the Harmor shapes: the glides harmor() steps; the bias only where it is stepped or added
+                {
+                    const int sub = d.algo - 2;
+                    if (! settled (d.dry) || ! settled (d.pre) || ! settled (d.wet))
+                        return false;
+                    if (! d.bias.atRest() && d.harmorScale)
+                        return false; // (addBias would add it)
+                    return (sub != 8 && sub != 9) || settled (d.bias);
+                }
+            }
+        }
+        if (st.type == 1)
+        {
+            switch (filt.type)
+            {
+                case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 12: case 19: case 20: case 21: break;
+                default:
+                    if (filt.type >= 0 && filt.type <= 21)
+                        return false;
+                    return true; // (a type LYNX does not run passes the signal)
+            }
+            if (filt.smooth)
+                for (const auto& e : filt.ent)
+                    if (e.on && e.cur != e.target)
+                        return false;
+            return true;
+        }
+        if (st.type == 3)
+            return ! cab.ready || cab.count <= 0;
+        return true; // a chorus: restChorus()
+    }
+    bool restChorus (int n) noexcept
+    {
+        if (st.bypass || st.type != 2 || ! chorus)
+            return true;
+        return chorus->rest (n);
+    }
+    bool hasChorus() const noexcept { return ! st.bypass && st.type == 2 && chorus != nullptr; }
+    void restDo (int) noexcept
+    {
+        if (st.bypass)
+            return;
+        if (st.type == 3 && cab.ready)
+        {
+            // Cab::process on silence past its tail: count back to 0, the matrices at their targets, the input passed
+            cab.count = 0;
+            cab.mInNow = cab.mIn, cab.mOutNow = cab.mOut;
+        }
     }
 };
 
@@ -2534,6 +2644,11 @@ void Module::process (float* left, float* right, int n) noexcept
 }
 void Module::processInterleaved (float* lr, int n) noexcept { impl->process (lr, n); }
 void Module::setFreshChorus (bool fresh) noexcept { impl->freshChorus = fresh; }
+bool Module::restTest() const noexcept { return impl->restTest(); }
+bool Module::restChorus (int n) noexcept { return impl->restChorus (n); }
+bool Module::hasChorus() const noexcept { return impl->hasChorus(); }
+void Module::restDo (int n) noexcept { impl->restDo (n); }
+void Module::setDefaultChorus (bool on) noexcept { impl->defaultChorus = on; }
 void Module::setGains (int in, int mix, int out) noexcept
 {
     impl->st.p[36] = in, impl->st.p[37] = mix, impl->st.p[38] = out;
@@ -2549,6 +2664,7 @@ struct Engine::Impl
     std::vector<std::unique_ptr<Module>> mods;
     std::vector<float> lr;
     bool flStartUp = false; // round 190ym: see Engine::setFlStartUp
+    bool defaultChorus = false; // round 190zf: see Engine::setDefaultChorus
 };
 Engine::Engine() : impl (std::make_unique<Impl>()) {}
 Engine::~Engine() = default;
@@ -2568,12 +2684,14 @@ void Engine::set (const State& s)
         m->prepare (impl->fs, impl->maxBlock, impl->stateRate);
         // FL's default plug-in holds a chorus in its third slot: a chorus anywhere else is a new processor
         m->setFreshChorus (impl->flStartUp && ms.type == (int) ModuleType::chorus && impl->mods.size() != 2);
+        m->setDefaultChorus (impl->defaultChorus && ms.type == (int) ModuleType::chorus && impl->mods.size() == 2);
         m->set (ms);
         impl->mods.push_back (std::move (m));
     }
 }
 void Engine::reset() { set (impl->st); }
 void Engine::setFlStartUp (bool on) noexcept { impl->flStartUp = on; }
+void Engine::setDefaultChorus (bool on) noexcept { impl->defaultChorus = on; }
 void Engine::setControls (const float* p) noexcept
 {
     auto raw = [] (float v) { return (int) std::lround (std::clamp ((double) v, 0.0, 1.0) * 10000.0); };
@@ -2581,6 +2699,31 @@ void Engine::setControls (const float* p) noexcept
         impl->mods[m]->setGains (raw (p[3 * m]), raw (p[3 * m + 1]), raw (p[3 * m + 2]));
     impl->st.clip = p[12] >= 0.5f;
 }
+// Round 190zk (H1): n samples of zeros, when every module can rest (Module::restTest); the final soft clipper of zeros
+// writes zeros. The tests come first, then the one chorus engine's own rest (it either rests or changes nothing), then
+// the others' bookkeeping, so false never leaves a module changed. More than one chorus: not done (the second could
+// refuse after the first had moved on)
+bool Engine::rest (int n) noexcept
+{
+    if (n <= 0)
+        return false;
+    int choruses = 0;
+    for (const auto& m : impl->mods)
+    {
+        if (! m->restTest())
+            return false;
+        choruses += m->hasChorus() ? 1 : 0;
+    }
+    if (choruses > 1)
+        return false;
+    for (auto& m : impl->mods)
+        if (! m->restChorus (n))
+            return false;
+    for (auto& m : impl->mods)
+        m->restDo (n);
+    return true;
+}
+
 void Engine::process (float* left, float* right, int n) noexcept
 {
     if (n <= 0)
@@ -2728,21 +2871,29 @@ public:
         {
             engine.prepare (sampleRate, 512);
             engine.setFlStartUp (rev >= 10);
+            engine.setDefaultChorus (rev >= 20);
             engine.set (state);
             haveParams = false;
             warmUp = rev >= 10;
         }
+        restGuard.prepare (sampleRate); // round 190zk
     }
     void setEngineRev (int r) noexcept override { rev = r; } // (round 190ym: 10 = the start-up pre-roll)
     void reset() noexcept override
     {
         if (valid)
             engine.reset();
+        restGuard.reset(); // round 190zk (the modules are made again)
     }
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
         if (! valid)
             return; // not a Distructor state: the signal passes unchanged
+        // Round 190zk (H1): asleep in silence, bit for bit (core/FxSleep.h): after the Guard's hold of zeros with these
+        // settings, Engine::rest() (every module checks itself) or the block runs
+        fxsleep::Pass restPass (restGuard, left, right, n, p, 0.0);
+        if (restPass.skip() && haveParams && ! warmUp && engine.rest (n))
+            return;
         if (! haveParams || ! std::equal (p.begin(), p.begin() + effectParams, last.begin()))
         {
             std::copy (p.begin(), p.begin() + effectParams, last.begin());
@@ -2774,9 +2925,275 @@ private:
     double rate = 44100.0;
     std::array<float, effectParams> last {};
     Engine engine;
+    fxsleep::Guard restGuard; // round 190zk: core/FxSleep.h (each module also tracks its own silence)
 };
 } // namespace
 
 std::unique_ptr<Effect> make (const std::vector<std::uint8_t>& blob) { return std::make_unique<DistructorEffect> (blob); }
 void setImpulseFolder (const std::string& folder) { impulseFolder() = folder; }
+
+// ------------------------------------------------------------------------------------------------ round 190zj: state controls
+namespace
+{
+constexpr const char* algorithmNames[18] = { "Blood overdrive", "Fast dist", "Soft clipper", "Harmor Classic", "Harmor Hill",
+                                             "Harmor Flathat", "Harmor Cube", "Harmor Log", "Harmor Softsat", "Harmor Rubber",
+                                             "Harmor Ribbon", "Harmor Sincrush", "Harmor Bitcrush", "Harmor Bitjam", "Wave folder",
+                                             "Aperture", "Abrasive", "Crusher" };
+constexpr const char* filterNames[22] = { "LP6", "HP6", "LP12", "HP12", "BP12", "LP24", "HP24", "NOTCH", "Low pass 12 Alt",
+                                          "Band pass 12 Alt", "High pass 12 Alt", "Lowpass 24 Alt", "Peak", "Comb filter +",
+                                          "Comb filter -", "Vowel", "Phaser 1", "Phaser 2", "Phaser 3", "Low shelf", "High shelf",
+                                          "Allpass" };
+// the module controls' names and ranges (Module_x64's descriptor table: each algorithm / filter type / module kind lists
+// its controls with a minimum and maximum; the defaults are the module's initial controls)
+struct ControlInfo
+{
+    const char* name;
+    int minimum, maximum;
+    bool bipolar;
+};
+constexpr ControlInfo controlInfo[49] = {
+    { "Blood pre band", 0, 10000, false }, { "Blood color", 0, 10000, false }, { "Blood pre amp", 0, 10000, false },
+    { "Blood post gain", 0, 10000, false }, { "Blood post filter", 0, 10000, false }, { "Blood x100", 0, 1, false },
+    { "Folder pre amp", 0, 10000, false }, { "Folder crossover", 0, 10000, true }, { "Folder asymmetry", 0, 10000, true },
+    { "Folder threshold", 0, 10000, false }, { "Aperture pre amp", 0, 10000, false }, { "Aperture crossover", 0, 10000, true },
+    { "Aperture asymmetry", 0, 10000, true }, { "Aperture threshold", 0, 10000, false }, { "Aperture warp point", 0, 10000, false },
+    { "Aperture mode", 0, 1, false }, { "Fast dist pre amp", 64, 192, false }, { "Fast dist threshold", 1, 10, false },
+    { "Fast dist post gain", 0, 128, false }, { "Fast dist mix", 0, 128, false }, { "Fast dist type", 0, 1, false },
+    { "Soft clip threshold", 1, 127, false }, { "Soft clip post gain", 0, 160, false }, { "Harmor pre amp", 0, 1000, false },
+    { "Harmor asymmetry", -500, 500, true }, { "Harmor wet volume", 0, 2000, false }, { "Harmor dry mix", -1000, 1000, true },
+    { "Harmor filter cut", 500, 1100, false }, { "Abrasive pre amp", 0, 10000, false }, { "Abrasive gate threshold", 0, 10000, false },
+    { "Abrasive dry/wet", 0, 10000, false }, { "Abrasive post gain", 0, 10000, false }, { "Abrasive noise band", 0, 10000, false },
+    { "Abrasive filter", 0, 1, false }, { "Crusher rate", 0, 10000, false }, { "Crusher bits", 0, 10000, false },
+    { "In", 0, 10000, false }, { "Mix", 0, 10000, false }, { "Out", 0, 10000, false },
+    { "Filter cutoff", 0, 10000, false }, { "Filter resonance", 0, 10000, false }, { "Stereo separation in", -1000, 1000, true },
+    { "Stereo separation out", -1000, 1000, true }, { "Chorus delay", 1, 216, false }, { "Chorus feedback", 0, 3840, false },
+    { "Chorus speed", 0, 6000, false }, { "Chorus depth", 300, 6000, false }, { "Chorus blur", 0, 6000, false },
+    { "Chorus color", -3000, 3000, true } };
+constexpr const char* settingNames[moduleSettings] = { "Type", "On", "Algorithm", "Filter type", "Oversampling", "Center", "Smooth",
+                                                       "Cabinet", "Chorus mode" };
+constexpr int settingRanges[moduleSettings][3] = { { 0, 4, 4 }, { 0, 1, 1 }, { 0, 17, 0 }, { 0, 21, 0 }, { 0, 4, 0 }, { 0, 1, 1 },
+                                                   { 0, 1, 1 }, { 0, 58, 1 }, { 0, 2, 0 } };
+
+int controlOfEntry (int e) noexcept // the module control (0…48) of entry e (≥ moduleSettings) of a module
+{
+    const auto k = e - moduleSettings;
+    return k < 36 ? k : k + 3;
+}
+
+// the FL state inside a slot blob, without copying the cabinet files (or the bare FL state)
+std::pair<const std::uint8_t*, std::size_t> flPart (const std::vector<std::uint8_t>& b) noexcept
+{
+    if (b.size() >= 12 && std::memcmp (b.data(), blobMagic, 4) == 0)
+    {
+        const auto len = u32At (b, 8);
+        if ((std::size_t) len > b.size() - 12)
+            return { nullptr, 0 };
+        return { b.data() + 12, (std::size_t) len };
+    }
+    return { b.data(), b.size() };
+}
+
+// the parsed FL state of a blob, cached per thread (the editor reads many controls of one state per paint)
+const std::optional<State>& parsedView (const std::vector<std::uint8_t>& blob)
+{
+    thread_local std::vector<std::uint8_t> lastBytes;
+    thread_local std::optional<State> last;
+    thread_local bool primed = false;
+    const auto [d, n] = flPart (blob);
+    if (primed && n == lastBytes.size() && (n == 0 || std::memcmp (d, lastBytes.data(), n) == 0))
+        return last;
+    lastBytes.assign (d, d + n);
+    last = d != nullptr && n > 0 ? parse (lastBytes) : std::nullopt;
+    primed = true;
+    return last;
+}
+
+std::string percentText (double v) { char t[24]; std::snprintf (t, sizeof (t), "%.0f%%", v); return t; }
+std::string dbText (double g)
+{
+    if (g <= 1e-9)
+        return "-inf dB";
+    char t[24];
+    std::snprintf (t, sizeof (t), "%+.1f dB", 20.0 * std::log10 (g));
+    return t;
+}
+std::string hzText (double hz)
+{
+    char t[24];
+    if (hz >= 1000.0)
+        std::snprintf (t, sizeof (t), "%.2f kHz", hz / 1000.0);
+    else
+        std::snprintf (t, sizeof (t), "%.0f Hz", hz);
+    return t;
+}
+} // namespace
+
+const char* algorithmName (int a) noexcept { return a >= 0 && a < 18 ? algorithmNames[a] : ""; }
+const char* filterTypeName (int t) noexcept { return t >= 0 && t < 22 ? filterNames[t] : ""; }
+const char* impulseName (int i) noexcept { return i >= 0 && i < 59 ? impulseTable[i].name : ""; }
+
+int stateControlIndex (int module, int setting)
+{
+    return module >= 0 && module < maxModules && setting >= 0 && setting < moduleSettings ? module * stateControlsPerModule + setting : -1;
+}
+
+int stateControlOfControl (int module, int control)
+{
+    if (module < 0 || module >= maxModules || control < 0 || control >= moduleParams || (control >= 36 && control <= 38))
+        return -1;
+    return module * stateControlsPerModule + moduleSettings + (control < 36 ? control : control - 3);
+}
+
+const std::vector<StateControl>& stateControls()
+{
+    static const std::vector<StateControl> list = [] {
+        std::vector<StateControl> v;
+        for (int m = 0; m < maxModules; ++m)
+        {
+            const auto prefix = "M" + std::to_string (m + 1) + " ";
+            for (int s = 0; s < moduleSettings; ++s)
+                v.push_back ({ prefix + settingNames[s], settingRanges[s][0], settingRanges[s][1], settingRanges[s][2] });
+            for (int e = moduleSettings; e < stateControlsPerModule; ++e)
+            {
+                const auto c = controlOfEntry (e);
+                const auto& info = controlInfo[c];
+                v.push_back ({ prefix + info.name, info.minimum, info.maximum, std::clamp (moduleDefaults[(std::size_t) c], info.minimum, info.maximum) });
+            }
+        }
+        return v;
+    }();
+    return list;
+}
+
+std::optional<int> stateControl (const std::vector<std::uint8_t>& blob, int index)
+{
+    if (index < 0 || index >= maxModules * stateControlsPerModule)
+        return std::nullopt;
+    const auto& s = parsedView (blob);
+    if (! s)
+        return std::nullopt;
+    const auto m = index / stateControlsPerModule, e = index % stateControlsPerModule;
+    if (m >= (int) s->modules.size())
+        return e == 0 ? std::optional<int> (4) : std::nullopt; // no module here
+    const auto& mod = s->modules[(std::size_t) m];
+    switch (e)
+    {
+        case 0: return mod.type;
+        case 1: return mod.bypass ? 0 : 1;
+        case 2: return mod.algorithm;
+        case 3: return mod.filterType;
+        case 4: return mod.oversample;
+        case 5: return mod.removeDc ? 1 : 0;
+        case 6: return mod.smoothFilter ? 1 : 0;
+        case 7: return mod.impulse;
+        case 8: return std::clamp (mod.chorusMode, 0, 2);
+        default: return mod.p[(std::size_t) controlOfEntry (e)];
+    }
+}
+
+std::vector<std::uint8_t> withStateControl (const std::vector<std::uint8_t>& blob, int index, int raw)
+{
+    if (index < 0 || index >= maxModules * stateControlsPerModule)
+        return blob;
+    auto s = parseBlob (blob);
+    if (! s)
+        return blob;
+    const auto m = index / stateControlsPerModule, e = index % stateControlsPerModule;
+    const auto& info = stateControls()[(std::size_t) index];
+    raw = std::clamp (raw, info.minimum, info.maximum);
+    if (e == 0)
+    {
+        if (raw > 3)
+            return blob; // (modules are not removed here)
+        if (m >= (int) s->modules.size())
+        {
+            if (s->modules.size() >= (std::size_t) maxModules)
+                return blob;
+            s->modules.push_back (defaultModule ((ModuleType) raw)); // a new module after the last one
+        }
+        else if (s->modules[(std::size_t) m].type != raw)
+            s->modules[(std::size_t) m] = defaultModule ((ModuleType) raw); // a new module of the other kind
+        else
+            return blob;
+    }
+    else
+    {
+        if (m >= (int) s->modules.size())
+            return blob;
+        auto& mod = s->modules[(std::size_t) m];
+        switch (e)
+        {
+            case 1: mod.bypass = raw == 0; break;
+            case 2: mod.algorithm = raw; break;
+            case 3: mod.filterType = raw; break;
+            case 4: mod.oversample = raw; break;
+            case 5: mod.removeDc = raw != 0; break;
+            case 6: mod.smoothFilter = raw != 0; break;
+            case 7:
+                if (mod.impulse != raw)
+                    mod.impulseFile.clear(); // (the new impulse: the slot's file for it, the installation's or LYNX's own)
+                mod.impulse = raw;
+                break;
+            case 8: mod.chorusMode = raw; break;
+            default: mod.p[(std::size_t) controlOfEntry (e)] = raw; break;
+        }
+    }
+    auto fl = serialize (*s);
+    if (! (blob.size() >= 12 && std::memcmp (blob.data(), blobMagic, 4) == 0))
+        return fl; // a bare FL state stays bare
+    // the cabinet files the blob carried, for every amp/cabinet module that still uses one
+    std::map<int, std::vector<std::uint8_t>> files;
+    if (const auto all = parseBlob (blob))
+        for (const auto& old : all->modules)
+            if (old.type == (int) ModuleType::ampCab && ! old.impulseFile.empty())
+                files[old.impulse] = old.impulseFile;
+    std::map<int, std::vector<std::uint8_t>> keep;
+    for (const auto& mod : s->modules)
+        if (mod.type == (int) ModuleType::ampCab)
+            if (const auto it = files.find (mod.impulse); it != files.end())
+                keep.insert (*it);
+    return packBlob (fl, keep);
+}
+
+std::string stateControlText (int index, int raw)
+{
+    if (index < 0 || index >= maxModules * stateControlsPerModule)
+        return {};
+    const auto e = index % stateControlsPerModule;
+    static constexpr const char* kinds[5] = { "Distortion", "Filter", "Chorus", "Amp/Cab", "" };
+    static constexpr const char* chorusModes[3] = { "Wide", "Mono", "Stereo" };
+    switch (e)
+    {
+        case 0: return kinds[std::clamp (raw, 0, 4)];
+        case 2: return algorithmName (raw);
+        case 3: return filterTypeName (raw);
+        case 4: return std::to_string (1 << std::clamp (raw, 0, 4)) + "x";
+        case 7: { const auto* n = impulseName (raw); return n[0] == '-' ? std::string (n + 1) : std::string (n); }
+        case 8: return chorusModes[std::clamp (raw, 0, 2)];
+        case 1: case 5: case 6: return raw != 0 ? "On" : "Off";
+        default: break;
+    }
+    const auto c = controlOfEntry (e);
+    const auto& info = controlInfo[c];
+    const auto gain = [] (int r) { return (std::pow (11.0, r / 128.0) - 1.0) / 10.0; }; // the Fast dist / soft clipper law
+    switch (c)
+    {
+        case 5: case 15: case 33: return raw != 0 ? "On" : "Off";
+        case 20: return raw != 0 ? "B" : "A";
+        case 17: return std::to_string (raw);
+        case 16: case 18: case 22: return dbText (gain (raw));
+        case 19: return percentText (gain (raw) * 100.0);
+        case 21: return percentText (raw * 100.0 / 128.0);
+        case 27: return raw >= 1100 ? std::string ("Off") : hzText (440.0 * std::pow (2.0, raw / 100.0 - 4.75));
+        case 32: return hzText (20.0 * std::pow (2.0, raw / 1000.0));
+        default: break;
+    }
+    if (info.bipolar)
+    {
+        const auto mid = (info.minimum + info.maximum) * 0.5, half = (info.maximum - info.minimum) * 0.5;
+        const auto v = (raw - mid) / half * 100.0;
+        return std::abs (v) < 0.5 ? std::string ("0%") : (v > 0 ? "+" : "") + percentText (v);
+    }
+    return percentText ((raw - info.minimum) * 100.0 / std::max (1, info.maximum - info.minimum));
+}
 } // namespace lynx::distructor

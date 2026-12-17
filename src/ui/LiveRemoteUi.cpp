@@ -207,7 +207,7 @@ private:
         auto r = juce::Rectangle<int> (0, 0, width, height);
         if (row.on)
         {
-            g.setColour (colour::accentMuted.withAlpha (0.45f));
+            g.setColour (colour::accentMuted.withAlpha (theme::alpha::half));
             g.fillRect (r);
         }
         g.setColour (colour::border);

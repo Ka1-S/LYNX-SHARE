@@ -711,26 +711,40 @@ struct Delay3Engine::Dsp
     }
 
     // --- per sample --------------------------------------------------------------------------------------------------
+    static float lfoShape (float p) noexcept { return (sineF (p * 6.28318548f) + 1.0f) * 0.5f; }
+
     void lfoTick() noexcept
     {
         const auto p = lfoPhase;
         auto np = p + lfoInc;
         np = np - (float) (int) np;
-        lfoOut = (sineF (p * 6.28318548f) + 1.0f) * 0.5f;
+        lfoOut = lfoShape (p);
         lfoPhase = np;
     }
 
-    float modOffset() noexcept
+    void modStep() noexcept
     {
         auto target = modAmt * halfRate;
         target = target * lfoNorm;
         modDepth = (target - modDepth) * modCoef + modDepth;
+    }
+
+    float modOffset() noexcept
+    {
+        modStep();
         return (lfoOut + 0.5f) * modDepth;
     }
 
     void coefficients() noexcept
     {
         if (coefCounter == 0 && filterMode <= 2)
+            filterCoefficients();
+        coefCounter = (coefCounter + 1) & 3;
+    }
+
+    // the state-variable filters' coefficients from the cutoff, its LFO modulation (lfoOut) and the resonance
+    void filterCoefficients() noexcept
+    {
         {
             auto x = cutoffMod * lfoOut;
             x = x + cutoff;
@@ -764,7 +778,6 @@ struct Delay3Engine::Dsp
             svfR.m0 = svfL.m0, svfR.m1 = svfL.m1, svfR.m2 = svfL.m2;
             svfR.a1 = svfL.a1, svfR.a2 = svfL.a2, svfR.a3 = svfL.a3;
         }
-        coefCounter = (coefCounter + 1) & 3;
     }
 
     float filter (Svf& s, float x) const noexcept { return filterMode >= 3 ? x : s.run (x); }
@@ -918,24 +931,84 @@ struct Delay3Engine::Dsp
         cur = std::fabs (diff) < 0.001 ? t : diff * k + cur;
     }
 
+    // the delay times of a sample without pitch keeping: the targets (after a change) and the glides toward them
+    void timeGlide() noexcept
+    {
+        weight[0] = 1.0f;
+        weight[1] = 0.0f;
+        fadeFrom = 0;
+        fadeTo = 1;
+        if (recompute)
+        {
+            times (0);
+            recompute = false;
+        }
+        glide (gnd[0], nd[0], smoothK);
+        glide (gA[0], dA[0], smoothK);
+        glide (gB[0], dB[0], smoothK);
+        glide (gC[0], dC[0], smoothK);
+    }
+
+    // Round 190zk: n samples of sample() with zeros in, once the audio state is at rest (Delay3Engine::rest): every line
+    // holds +0 (each write is +0: the input, s - d · g, o2 · B + o1 · A of +0s), the filters, the feedback and colour
+    // one-poles and the envelopes stay +0 (each step ends in + b0 · +0 or + +0), so the LFO's reads and coefficients
+    // cannot reach the audio. What still moves is carried on with sample()'s own operations: the delay-time glides
+    // (timeGlide), the LFO phase, the modulation depth (modStep), the coefficient counter and the coefficients it last
+    // set (filterCoefficients at the last tick due, from the LFO value of that sample), the reducers' hold counters
+    // (Reducer::run of the +0 they get), and every line's write index. Not with a pitch-keeping fade or change pending
+    // (restable()).
+    bool restable() const noexcept { return ! keepPitch || (! fading && ! recompute); }
+    void rest (int n) noexcept
+    {
+        if (n <= 0)
+            return;
+        float coefPhase = 0.0f, lastPhase = lfoPhase;
+        bool coefDue = false;
+        const bool twoReducers = mode != 0, modulated = mode <= 2;
+        for (int i = 0; i < n; ++i)
+        {
+            if (! keepPitch)
+                timeGlide();
+            const auto p = lfoPhase;
+            auto np = p + lfoInc;
+            np = np - (float) (int) np;
+            lfoPhase = np;
+            lastPhase = p;
+            if (modulated)
+                modStep();
+            if (coefCounter == 0 && filterMode <= 2)
+                coefPhase = p, coefDue = true;
+            coefCounter = (coefCounter + 1) & 3;
+            if (redL.amount > 0.0f)
+                redL.run (0.0f);
+            if (twoReducers && redR.amount > 0.0f)
+                redR.run (0.0f);
+        }
+        if (coefDue)
+        {
+            lfoOut = lfoShape (coefPhase);
+            filterCoefficients();
+        }
+        lfoOut = lfoShape (lastPhase);
+        std::uint32_t lines = (mode == 0 || mode == 1 || mode == 2) ? (std::uint32_t) n : 0u;
+        if (lines != 0)
+        {
+            mainL.idx = (mainL.idx + lines) & mainL.mask;
+            mainR.idx = mode != 0 ? (mainR.idx + lines) & mainR.mask : mainR.idx;
+            if (mode == 1)
+            {
+                inL.idx = (inL.idx + lines) & inL.mask;
+                inR.idx = (inR.idx + lines) & inR.mask;
+            }
+            for (int k = 0; k < (mode == 0 ? 2 : 4); ++k)
+                ap[k].line.idx = (ap[k].line.idx + lines) & ap[k].line.mask;
+        }
+    }
+
     void sample (float& L, float& R) noexcept
     {
         if (! keepPitch)
-        {
-            weight[0] = 1.0f;
-            weight[1] = 0.0f;
-            fadeFrom = 0;
-            fadeTo = 1;
-            if (recompute)
-            {
-                times (0);
-                recompute = false;
-            }
-            glide (gnd[0], nd[0], smoothK);
-            glide (gA[0], dA[0], smoothK);
-            glide (gB[0], dB[0], smoothK);
-            glide (gC[0], dC[0], smoothK);
-        }
+            timeGlide();
         else if (! fading && recompute)
         {
             fadeCount = 0;
@@ -1157,6 +1230,18 @@ void Delay3Engine::settle() noexcept
     d->modDepth = (d->modAmt * d->halfRate) * d->lfoNorm;
 }
 
+bool Delay3Engine::rest (int n) noexcept
+{
+    // (round 190zk: no smoothed control gliding, the tempo the lines were set for, no pitch-keeping fade: else the caller
+    // runs the block)
+    if (! smooth.empty() || d->tempo != hostTempo || ! d->restable())
+        return false;
+    ScopedFlushDenormals ftz;
+    smoothCounter = (smoothCounter + n) % 8; // (++smoothCounter, back to 0 at 8, once per sample)
+    d->rest (n);
+    return true;
+}
+
 void Delay3Engine::process (float* left, float* right, int n) noexcept
 {
     ScopedFlushDenormals ftz;
@@ -1274,11 +1359,23 @@ public:
         rate = sampleRate;
         engine = std::make_unique<Delay3Engine> (rate);
         fresh = true;
+        restGuard.prepare (sampleRate); // round 190zk
     }
     void reset() noexcept override { prepare (rate); }
 
+    // Round 190zk (exact sleep, core/FxSleep.h): reset() makes a new engine, so a clean Delay 3 has heard nothing and,
+    // with zeros in, holds +0 in every line, filter and envelope (Delay3Engine::Dsp::rest has the proof). A skipped
+    // block carries on what moves with time alone (Delay3Engine::rest: LFO, glides, counters, write indices); when that
+    // cannot be done exactly (a smoothed control still gliding, a pitch-keeping fade) the block runs as usual.
     void process (float* left, float* right, int n, const EffectParams& params, double bpm) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, bpm);
+        if (restPass.skip() && engine != nullptr)
+        {
+            engine->setTempo (bpm > 0.0 ? bpm : 120.0);
+            if (engine->rest (n))
+                return;
+        }
         if (engine == nullptr)
             prepare (rate);
         engine->setTempo (bpm > 0.0 ? bpm : 120.0);
@@ -1302,6 +1399,7 @@ private:
     bool fresh = true;
     std::array<int, delay3Controls> current {};
     std::unique_ptr<Delay3Engine> engine;
+    fxsleep::Guard restGuard; // round 190zk
 };
 
 float normalised (int raw, int lo, int hi) noexcept { return (float) (raw - lo) / (float) (hi - lo); }

@@ -13756,6 +13756,7 @@ TEST (toxic_engine)
     lynx::ChannelDef c;
     c.instrument = lynx::InstrumentKind::toxic;
     c.pluginState = blob;
+    c.engineRev = 19; // (round 190zf: from 20 the rate is set once more after the state, as FL does; the reference does not)
     auto inst = lynx::makeInstrument (lynx::InstrumentKind::toxic);
     inst->configure (c, 140.0);
     inst->prepare (44100.0);
@@ -16198,6 +16199,7 @@ TEST (newtone_rack_follows_transport)
 }
 #include "HardcoreTests.inc"
 #include "DistructorTests.inc"
+#include "Fxui190zjTests.inc" // round 190zj (sub-round fxui)
 
 // --- missing files (core/MissingFiles.h) ------------------------------------------------------------------------
 
@@ -17874,6 +17876,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "FlPaths124Tests.inc"
 #include "Auto125Tests.inc"
 #include "Rec170dTests.inc"
+#include "Rec190znTests.inc" // round 190zn: the ping's noise, MIDI input times
 #include "Rec177dTests.inc"
 #include "Pain177dTests.inc"
 #include "Mixer177dTests.inc"
@@ -18005,6 +18008,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Tetra190ixTests.inc" // round 190ix
 #include "Tetra190yoTests.inc" // round 190yo (ledger A-Tetra)
 #include "Helix190jaTests.inc" // round 190ja
+#include "HelixFit190zjTests.inc" // round 190zj (fit)
 #include "Helix190miTests.inc" // round 190mi
 #include "Helix190mlTests.inc" // round 190ml
 #include "Helix190mtTests.inc" // round 190mt
@@ -18569,6 +18573,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Audio190ywTests.inc" // round 190yw (0.1.35 B11, sub-round b): export rates / MP3 VBR, WAV LIST/INFO, gapless MP3
 #include "Misc190ywTests.inc" // round 190yw (sub-round c): Missing files names, FL backup levels, ...
 #include "Formats190zbTests.inc" // round 190zb: issue #510 for FL's generators (measured raw ranges, GMS parameter numbers)
+#include "Sytrus190zfTests.inc" // round 190zf: Sytrus parameters by FL's numbers (song-start values into the state, live operator volumes / filter values)
 #include "Midi190zbaTests.inc" // round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
 #include "Safety190zbbTests.inc" // round 190zb_b: crash offers, update channel, load log, settings transfer, safe start, cache
 #include "Formats190zbcTests.inc" // round 190zb (sub-round c): Edison undo modes, fast scan, export options, sampler / groove readers, missing-file candidates
@@ -18582,7 +18587,22 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issues190yrFlpTests.inc" // round 190yr (#502 #510): .flp pattern events / song-start values on hosted plugins, Mod X / Y offsets
 #include "Fx190yuTests.inc" // round 190yu (0.1.35 effects parity part 2): GMS render resets (revision 18)
 #include "Perf190yyTests.inc" // round 190yy (0.1.35 performance part 3): transport reset = the export start, resampler seeds
+#include "Engine190zhTests.inc" // round 190zh (0.1.35 B15 engine + B1 perf + a324c5): FL's slot switch, track EQ, master pitch and main swing as automation targets
 #include "PocketUi190yzTests.inc" // round 190yz: the FL Studio Mobile module pages (captions translated, pages registered)
 #include "RackCmd190yzTests.inc" // round 190yz rackcmd (0.1.35 B14 part 2): rack variation commands (MIDI / Key Map Mode), chain / pad extract to a new track
 #include "EventEdit190zcWTests.inc" // round 190zc-W (0.1.35 B13 tool windows): FL's event editor Edit menu, Relocate events, Auto smoothing
 #include "ResFix190zoDTests.inc" // round 190zo-D (D1): FLM DW Sampler / Slicer and Fruity Slicer read a mapped (> 30 s) sample whole
+#include "PerfAuto190zhTests.inc" // round 190zh (0.1.35 item 4): effect live meters once per block
+#include "Banks190zfTests.inc" // round 190zf (sub-round banks): FL generator bank gaps, revision 20 (Toxic TBio sources / rate after state, Kepler / Exo / Transistor Bass warm-up, Exo tails and saturation HQ)
+#include "Health190zfTests.inc" // round 190zf (health2): LYNX Synth 4-point band-limiting, Hush 48 kHz grid filters (revision 20)
+#include "Fxinst190zfTests.inc" // round 190zf (sub-round fxinst): GMS / DrumSynth Live FL calls, Distructor default chorus, Drumpad first-hit noise and velocity (revision 20)
+#include "Engine190zkTests.inc" // round 190zk (190zh decision 1): automated slot switches fade (LYNX extra) or step (FL-exact)
+#include "Dsp190zkBTests.inc" // round 190zk-B (0.1.35 B2 native DSP CPU): exact sleeps of FL-port / built-in effects, visual taps, Peak Controller, DirectWave idle
+#include "Tools190zkCTests.inc" // round 190zk-C (0.1.35 B12 smart tools): slice preview, key alternatives / sections, beat grid phase, chord tool, Fruity Slicer 2 import
+#include "Dsp190zkATests.inc" // round 190zk (sub-round A, 0.1.35 B2): own / Live-device effects sleep in silence bit for bit, revision 22 law-1 reverbs
+#include "Transport190zjTests.inc" // round 190zj (190zf's D7 b): the rack makes only the transport calls an engine reads
+#include "Formats190zjTests.inc" // round 190zj: Live Utility's Bass Mono / wide widths on the Utility's Live controls (.als import / export)
+#include "Dspq190zjTests.inc" // round 190zj (sub-round dspq): DX10 FL calls, Patcher generator gains (revision 21)
+#include "Keys190zgbTests.inc" // round 190zg-b (0.1.35 UX part 3, keys and accessibility): Audio editor / Tracker keys in the key map
+#include "Look190zgTests.inc" // round 190zg-c (0.1.35 UX part 3, the look): Text size for literal sizes, colour-blind state pairs, theme fixes kept by tests
+#include "StaleDrag190znTests.inc" // round 190zn-B (issue #515): a drag whose release the window manager took ends at once

@@ -85,6 +85,7 @@
 #include "ui/WindowClipboard.h"
 #include "ui/SoundFontEditor.h"
 #include "ui/AnalyseSample.h" // round 190vj
+#include "ui/SlicePreview.h" // round 190zk-C
 #include "ui/SmartJob.h"      // round 190wr (audit W2 X3)
 
 namespace lynx
@@ -237,6 +238,7 @@ void ChannelRackComponent::moved()
     {
         stickyX = x;
         repaint();
+        syncA11yRows(); // (round 190zg-b: only with a screen reader)
     }
 }
 
@@ -471,12 +473,13 @@ void ChannelRackComponent::updateSize()
         ghostSteps = juce::jmax (0, (holder->getWidth() - gridLeft() - 8 - loopColumn) / stepWidth - numSteps());
     setSize (gridLeft() + shownSteps() * stepWidth + 8 + loopColumn,
              (zipLayout.top.empty() ? rows * rowHeight : zipLayout.total) + (int) autoRows.size() * rowHeight + 8 + (graphRow() >= 0 ? laneHeight : 0));
+    syncA11yRows(); // (round 190zg-b: only with a screen reader)
 }
 
 // --- FL's Channel button width (round 190mk, DE-39) ---------------------------------------------------------------------
 void ChannelRackComponent::setButtonWidth (int percent)
 {
-    buttonWidthPercent = percent <= 0 ? 0 : juce::jlimit (100, 400, percent);
+    buttonWidthPercent = percent <= 0 ? 0 : juce::jlimit (minButtonPercent, maxButtonPercent, percent); // (190zg-b: the splitter's range)
     if (buttonWidthPercent > 0)
         nameWidth = widthForPercent (buttonWidthPercent);
     else // Size to fit: the longest name with the button's margins, between 100 % and 400 %
@@ -4952,6 +4955,21 @@ void ChannelRackComponent::showChannelMenu (int channel)
     menu.showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition()));
 }
 
+// round 190zg-b (K-a11yKeyboard 8571de): the selected channel's menu (the one its button's right-click opens) for the command
+// palette
+juce::PopupMenu ChannelRackComponent::contextMenuForPalette (juce::String& title)
+{
+    const auto& song = engine.getSong();
+    const auto channel = engine.getSelectedChannel();
+    title = {};
+    if (channel < 0 || channel >= (int) song.channels.size())
+        return {};
+    title = tr ("Channel: {0}", { lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name) });
+    auto menu = buildChannelMenu (channel);
+    menuui::apply (menu, "Channel Rack channel");
+    return menu;
+}
+
 bool ChannelRackComponent::openContextMenuFromKeyboard()
 {
     // round 190yv (a11yKeyboard 4d044a): the selection's menu, as a right-click on its button opens it. A selected
@@ -5261,19 +5279,14 @@ void sliceChannelToDrumRack (AudioEngine& engine, int channel)
         for (const auto start : sample->markerStarts)
             starts->push_back ((float) ((double) start / (double) sample->frames()));
     // round 190wr (audit W2 X3): the transients on a worker behind a progress window; the rack goes to the channel when
-    // it still plays the same sample
-    ui::runSmartJob (tr ("Slice to Drum Rack"), tr ("Finding the slices..."),
-                     [sample, starts, detect = detect && starts->empty()] (const ui::SmartJobContext&) {
-                         if (detect)
-                             *starts = detectSlices (*sample, 0.5f, rack::maxSlicePads);
-                     },
-                     [&engine, channel, starts, path = c.samplePath] {
+    // it still plays the same sample. Round 190zk-C: the transients are shown first (ui/SlicePreview: live sensitivity)
+    const auto make = [&engine, channel, path = c.samplePath] (std::shared_ptr<std::vector<float>> found) {
                          const auto& now = engine.getSong();
                          if (channel >= (int) now.channels.size() || now.channels[(std::size_t) channel].samplePath != path)
                              return;
                          const auto& ch = now.channels[(std::size_t) channel];
                          const auto from = std::clamp (ch.sampler.regionStart, 0.0f, 1.0f), to = std::clamp (ch.sampler.regionEnd, from, 1.0f);
-                         const auto slices = rack::slicesInRegion (*starts, from, to);
+                         const auto slices = rack::slicesInRegion (*found, from, to);
                          const auto stem = juce::File (lynx::utf8text::toJuce (path)).getFileNameWithoutExtension().toStdString();
                          auto drum = rack::sliceToDrumRack (path, slices, stem.empty() ? ch.name : stem, rack::SliceTemplate::gated, to);
                          engine.editSong ([channel, patcher = std::move (drum.patcher)] (Song& s) {
@@ -5284,7 +5297,20 @@ void sliceChannelToDrumRack (AudioEngine& engine, int channel)
                              c2.patcher = patcher;
                              c2.sampler.slices.clear();
                          });
-                     });
+                     };
+    if (detect && starts->empty())
+    {
+        ui::SlicePreviewRequest request;
+        request.title = tr ("Slice to Drum Rack");
+        request.sample = sample;
+        request.maxSlices = rack::maxSlicePads;
+        request.regionStart = c.sampler.regionStart;
+        request.regionEnd = c.sampler.regionEnd;
+        request.commit = [make] (std::vector<float> slices) { make (std::make_shared<std::vector<float>> (std::move (slices))); };
+        ui::showSlicePreview (engine, std::move (request));
+        return;
+    }
+    make (starts);
 }
 } // namespace
 
@@ -5303,17 +5329,25 @@ void ChannelRackComponent::sliceChannel (int channel)
     if (speech)
         for (const auto start : sample->markerStarts)
             found->push_back ((float) ((double) start / (double) sample->frames()));
-    // round 190wr (audit W2 X3): the transients on a worker behind a progress window
-    ui::runSmartJob (tr ("Slice"), tr ("Finding the slices..."),
-                     [sample, found, speech] (const ui::SmartJobContext&) {
-                         if (! speech)
-                             *found = detectSlices (*sample, 0.5f);
-                     },
-                     [safe = juce::Component::SafePointer<ChannelRackComponent> (this), channel, sample, found, path = c.samplePath] {
-                         if (safe != nullptr && channel < (int) safe->engine.getSong().channels.size()
-                             && safe->engine.getSong().channels[(std::size_t) channel].samplePath == path)
-                             safe->sliceChannelAt (channel, *sample, *found);
-                     });
+    // round 190wr (audit W2 X3): the transients on a worker behind a progress window. Round 190zk-C: they are shown
+    // first (ui/SlicePreview: live sensitivity, OK makes the slices); a .speech sample keeps its words
+    const auto make = [safe = juce::Component::SafePointer<ChannelRackComponent> (this), channel, sample, path = c.samplePath] (const std::vector<float>& slices) {
+        if (safe != nullptr && channel < (int) safe->engine.getSong().channels.size()
+            && safe->engine.getSong().channels[(std::size_t) channel].samplePath == path)
+            safe->sliceChannelAt (channel, *sample, slices);
+    };
+    if (speech)
+    {
+        make (*found);
+        return;
+    }
+    ui::SlicePreviewRequest request;
+    request.title = tr ("Slice");
+    request.sample = sample;
+    request.regionStart = c.sampler.regionStart;
+    request.regionEnd = c.sampler.regionEnd;
+    request.commit = [make] (std::vector<float> slices) { make (slices); };
+    ui::showSlicePreview (engine, std::move (request));
 }
 
 void ChannelRackComponent::sliceChannelAt (int channel, const SampleData& sampleData, const std::vector<float>& slices)
@@ -5648,6 +5682,41 @@ void ChannelRackComponent::timerCallback()
                         repaint (controlBounds (Area::pan, r).getUnion (controlBounds (Area::volume, r)).expanded (2));
         automatedRows = std::move (rows);
     }
+    followSelectedOnPlayback(); // (round 190zg-b, rack-0117; one flag read while off)
+}
+
+void ChannelRackComponent::followSelectedOnPlayback()
+{
+    if (! focusOnPlayback || ! engine.getTransport().playing.load())
+    {
+        focusShownFor = -2;
+        return;
+    }
+    const auto& selected = engine.getSelectedChannels();
+    const auto first = selected.empty() ? engine.getSelectedChannel() : *std::min_element (selected.begin(), selected.end());
+    if (first == focusShownFor)
+        return;
+    focusShownFor = first;
+    revealRow (first);
+}
+
+bool ChannelRackComponent::revealRow (int row)
+{
+    auto* viewport = findParentComponentOfClass<juce::Viewport>();
+    if (viewport == nullptr || ! validChannel (row) || ! isShown (row))
+        return false;
+    constexpr int margin = 8; // (FL: about 8 px around the row)
+    const auto top = rowY (row) - margin, bottom = rowY (row) + rowHeight + margin;
+    const auto view = viewport->getViewArea();
+    auto y = view.getY();
+    if (top < view.getY())
+        y = juce::jmax (0, top);
+    else if (bottom > view.getBottom())
+        y = bottom - view.getHeight();
+    if (y == view.getY())
+        return false;
+    viewport->setViewPosition (view.getX(), y);
+    return true;
 }
 
 bool ChannelRackComponent::playheadFrame (double nowMs)
@@ -5803,4 +5872,6 @@ void ChannelRackComponent::itemDropped (const SourceDetails& details)
     if (const auto file = BrowserComponent::draggedFile (details); file.existsAsFile())
         filesDropped ({ file.getFullPathName() }, details.localPosition.x, details.localPosition.y);
 }
+
+#include "ui/RackAccessibility190zg.inc" // round 190zg-b (K-a11yScreenReader d5a8e4)
 } // namespace lynx

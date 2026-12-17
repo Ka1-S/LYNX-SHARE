@@ -319,6 +319,7 @@ public:
         }
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override
     {
         return std::none_of (voices.begin(), voices.end(), [] (const auto& v) { return v.active; });
@@ -1008,7 +1009,65 @@ LYNX_LANES_INLINE F4 polyBlep (D4 t, D4 dt) noexcept
     return select (before, low, select (after, high, f4 (0.0f)));
 }
 
+// Round 190zf (ChannelDef::engineRev 20): SynthInstrument::blep4Tail / polyBlep4 / blamp4Tail / polyBlamp4, lane by
+// lane, in the same double arithmetic and order as there (both ways give the same samples). The polynomials are only
+// evaluated when a lane is within two samples of a step or corner.
+LYNX_LANES_INLINE D4 blep4Tail (D4 y) noexcept
+{
+    const auto c = d4 (-1.0) + y * (d4 (5.0 / 3.0) + y * (d4 (-0.25) + y * (d4 (-2.0 / 3.0) + y * d4 (0.25))));
+    const auto u = d4 (2.0) - y;
+    const auto u2 = u * u;
+    return select (y < d4 (1.0), c, u2 * (d4 (1.0) - u2) * d4 (1.0 / 12.0));
+}
+LYNX_LANES_INLINE D4 polyBlep4Near (D4 t, D4 dt, L4 after, L4 before) noexcept
+{
+    if (any (mk (_mm_and_si128 (narrow (after).v, narrow (before).v)))) // (a lane within two samples of both ends: a step above fs / 4)
+        return select (after, blep4Tail (t / dt), d4 (0.0)) - select (before, blep4Tail ((d4 (1.0) - t) / dt), d4 (0.0));
+    const auto v = blep4Tail (select (after, t, d4 (1.0) - t) / dt); // (each lane's one tail)
+    return select (after, v, d4 (0.0)) - select (before, v, d4 (0.0));
+}
+LYNX_LANES_INLINE D4 polyBlep4 (D4 t, D4 dt) noexcept
+{
+    const auto w = dt + dt;
+    const auto after = t < w, before = t > d4 (1.0) - w;
+    if (! any (narrow (after) | narrow (before)))
+        return d4 (0.0);
+    return polyBlep4Near (t, dt, after, before);
+}
+LYNX_LANES_INLINE D4 blamp4Tail (D4 y) noexcept
+{
+    const auto c = d4 (8.0 / 45.0) + y * (d4 (-0.5) + y * (d4 (5.0 / 12.0) + y * (d4 (-1.0 / 24.0) + y * (d4 (-1.0 / 12.0) + y * d4 (1.0 / 40.0)))));
+    const auto u = d4 (2.0) - y;
+    return select (y < d4 (1.0), c, u * u * u * (u * u * d4 (1.0 / 120.0) - d4 (1.0 / 72.0)));
+}
+LYNX_LANES_INLINE D4 polyBlamp4Near (D4 t, D4 dt, L4 after, L4 before) noexcept
+{
+    D4 out;
+    if (any (mk (_mm_and_si128 (narrow (after).v, narrow (before).v))))
+        out = select (after, blamp4Tail (t / dt), d4 (0.0)) + select (before, blamp4Tail ((d4 (1.0) - t) / dt), d4 (0.0));
+    else
+    {
+        const auto v = blamp4Tail (select (after, t, d4 (1.0) - t) / dt);
+        out = select (after, v, d4 (0.0)) + select (before, v, d4 (0.0));
+    }
+    return out;
+}
+// (returns whether a lane is near a corner: without one the triangle needs no correction)
+LYNX_LANES_INLINE bool polyBlamp4 (D4 t, D4 dt, D4& out) noexcept
+{
+    const auto w = dt + dt;
+    const auto after = t < w, before = t > d4 (1.0) - w;
+    if (! any (narrow (after) | narrow (before)))
+    {
+        out = d4 (0.0);
+        return false;
+    }
+    out = polyBlamp4Near (t, dt, after, before);
+    return true;
+}
+
 // SynthInstrument::oscillator for the shapes without state or tables (sine, triangle, saw, square)
+template <bool law20>
 LYNX_LANES_INLINE F4 oscillator (Waveform w, D4 phase, D4 dt) noexcept
 {
     const auto firstHalf = phase < d4 (0.5);
@@ -1020,10 +1079,29 @@ LYNX_LANES_INLINE F4 oscillator (Waveform w, D4 phase, D4 dt) noexcept
             const auto y = f4 (4.0f) * x * (f4 (1.0f) - abs (x));
             return f4 (0.225f) * (y * abs (y) - y) + y;
         }
-        case Waveform::triangle: return toFloat (select (firstHalf, d4 (4.0) * phase - d4 (1.0), d4 (3.0) - d4 (4.0) * phase));
-        case Waveform::saw: return toFloat (d4 (2.0) * phase - d4 (1.0)) - polyBlep (phase, dt);
+        case Waveform::triangle:
+            if constexpr (law20)
+            {
+                const auto naive = select (firstHalf, d4 (4.0) * phase - d4 (1.0), d4 (3.0) - d4 (4.0) * phase);
+                D4 a, b;
+                const auto nearA = polyBlamp4 (phase, dt, a);
+                const auto nearB = polyBlamp4 (select (firstHalf, phase + d4 (0.5), phase - d4 (0.5)), dt, b);
+                return toFloat (nearA || nearB ? naive + d4 (8.0) * dt * (a - b) : naive);
+            }
+            else
+                return toFloat (select (firstHalf, d4 (4.0) * phase - d4 (1.0), d4 (3.0) - d4 (4.0) * phase));
+        case Waveform::saw:
+            if constexpr (law20)
+                return toFloat (d4 (2.0) * phase - d4 (1.0) - polyBlep4 (phase, dt));
+            else
+                return toFloat (d4 (2.0) * phase - d4 (1.0)) - polyBlep (phase, dt);
         case Waveform::square:
         {
+            if constexpr (law20)
+            {
+                const auto s = select (firstHalf, d4 (1.0), d4 (-1.0)) + polyBlep4 (phase, dt);
+                return toFloat (s - polyBlep4 (select (firstHalf, phase + d4 (0.5), phase - d4 (0.5)), dt));
+            }
             auto s = select (narrow (firstHalf), f4 (1.0f), f4 (-1.0f));
             s += polyBlep (phase, dt);
             s -= polyBlep (select (firstHalf, phase + d4 (0.5), phase - d4 (0.5)), dt);
@@ -1036,16 +1114,47 @@ LYNX_LANES_INLINE F4 oscillator (Waveform w, D4 phase, D4 dt) noexcept
 // one oscillator of the voice loop: its phase step (std::min (0.49, …)), its value × its level, the phase advanced and
 // wrapped
 // (`unit`: every lane's pitch factor and the pitch wheel are exactly 1, so × them changes no bit and is left out)
+template <bool law20>
 LYNX_LANES_INLINE F4 advance (Waveform w, float level, D4& phase, D4 phaseDelta, double ratio, D4 pitchMul, D4 bend, bool unit) noexcept
 {
     auto delta = phaseDelta * d4 (ratio);
     if (! unit)
         delta = delta * pitchMul * bend;
     delta = select (delta < d4 (0.49), delta, d4 (0.49));
-    const auto value = f4 (level) * oscillator (w, phase, delta);
+    const auto value = f4 (level) * oscillator<law20> (w, phase, delta);
     phase += delta;
     phase = select (phase >= d4 (1.0), phase - d4 (1.0), phase);
     return value;
+}
+// (round 190zf: the same with the phase step computed once for the block — nothing glides and the pitch factors are 1,
+// so every sample's step is that one, bit for bit)
+template <bool law20>
+LYNX_LANES_INLINE F4 advanceFixed (Waveform w, float level, D4& phase, D4 delta) noexcept
+{
+    const auto value = f4 (level) * oscillator<law20> (w, phase, delta);
+    phase += delta;
+    phase = select (phase >= d4 (1.0), phase - d4 (1.0), phase);
+    return value;
+}
+// one oscillator's values for `m` samples with a fixed phase step (the shape's switch taken once, not per sample): the
+// values advanceFixed gives sample by sample, bit for bit
+template <bool law20>
+inline void oscChunk (Waveform w, float level, D4& phase, D4 delta, F4* out, int m) noexcept
+{
+    switch (w)
+    {
+        case Waveform::sine: for (int q = 0; q < m; ++q) out[q] = advanceFixed<law20> (Waveform::sine, level, phase, delta); break;
+        case Waveform::triangle: for (int q = 0; q < m; ++q) out[q] = advanceFixed<law20> (Waveform::triangle, level, phase, delta); break;
+        case Waveform::saw: for (int q = 0; q < m; ++q) out[q] = advanceFixed<law20> (Waveform::saw, level, phase, delta); break;
+        case Waveform::square: for (int q = 0; q < m; ++q) out[q] = advanceFixed<law20> (Waveform::square, level, phase, delta); break;
+        default: for (int q = 0; q < m; ++q) out[q] = advanceFixed<law20> (w, level, phase, delta); break;
+    }
+}
+// the phase step advance() computes for a lane group whose pitch does not move in the block
+LYNX_LANES_INLINE D4 fixedDelta (D4 phaseDelta, double ratio) noexcept
+{
+    const auto delta = phaseDelta * d4 (ratio);
+    return select (delta < d4 (0.49), delta, d4 (0.49));
 }
 
 // SvfCoefficients::process (the four responses)
@@ -1166,6 +1275,7 @@ public:
 
     void configure (const ChannelDef& channel, double songBpm) noexcept override
     {
+        blep4Law.store (channel.engineRev >= 20, std::memory_order_relaxed); // round 190zf (see blep4Tail)
         bpm.store (std::max (1.0, songBpm)); // first: the synced LFO uses it when reading the settings
         channelPitch.store (channel.sampler.pitch * 100.0f); // the channel's PITCH knob (issue #14)
         updateFrames (channel.synth);
@@ -1212,6 +1322,7 @@ public:
                 lfos[i].start (v.lfo[i], songTicks);
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
     void setSongPosition (double ticks) noexcept override { songTicks = ticks; }
 
     // an automation clip / a modulator on one of LYNX Synth's knobs (core/SynthParams.h, issue #152). Audio thread.
@@ -1498,6 +1609,7 @@ public:
 
     // Up to four voices (`count`, in voice order) through the voice loop's arithmetic side by side, then added to the
     // output in voice order. The voices' state is loaded into lanes and stored back as the voice loop leaves it.
+    template <bool law20>
     void renderVoiceGroup (SynthVoice* const* group, int count, float* __restrict left, float* __restrict right, int n, float gl,
                            float gr) noexcept
     {
@@ -1555,15 +1667,30 @@ public:
         const auto& osc = settings.osc;
         const int mode = sharedFilter.mode;
         const auto summed = osc3Modulates ? 2 : 3;
+        // round 190zf (CPU, every revision): no pitch modulation, no pitch wheel, nothing gliding — each oscillator's phase
+        // step is the same at every sample of the block: computed here once (the same value advance() computes)
+        const auto fixedPitch = unitPitch && ! anyGlide;
+        D4 fixedStep[3];
+        if (fixedPitch)
+            for (std::size_t o = 0; o < 3; ++o)
+                fixedStep[o] = lanes::fixedDelta (phaseDelta, ratios[o]);
         const auto bandGain0 = f4 (settings.bandGain[0]), bandGain1 = f4 (settings.bandGain[1]), bandGain2 = f4 (settings.bandGain[2]);
         const auto toneC0 = f4 (toneCoeff[0]), toneC1 = f4 (toneCoeff[1]);
         const auto gainL = f4 (gl), gainR = f4 (gr);
 
         constexpr int chunk = 64;
         alignas (16) float outL[4 * chunk], outR[4 * chunk];
+        F4 oscValues[3][chunk]; // (round 190zf: with a fixed pitch, each oscillator's values for the chunk, see oscChunk)
         for (int base = 0; base < n; base += chunk)
         {
             const auto m = std::min (chunk, n - base);
+            if (fixedPitch)
+            {
+                D4* phases[3] { &phase0, &phase1, &phase2 };
+                for (std::size_t o = 0; o < 3; ++o)
+                    if (osc[o].level > 0.0f)
+                        lanes::oscChunk<law20> (osc[o].wave, osc[o].level, *phases[o], fixedStep[o], oscValues[o], m);
+            }
             for (int q = 0; q < m; ++q)
             {
                 const auto i = base + q;
@@ -1619,26 +1746,30 @@ public:
                 }
 
                 auto sum = f4 (0.0f), sumR = f4 (0.0f), modulator = f4 (0.0f);
+                // (round 190zf: with a fixed pitch the values come from oscValues, made for the chunk above)
+#define LYNX_SYNTH_STEP(o, phase) \
+    (fixedPitch ? oscValues[o][q] : lanes::advance<law20> (osc[o].wave, osc[o].level, phase, phaseDelta, ratios[o], pitchMul, bend, unitPitch))
                 if (osc3Modulates && osc[2].level > 0.0f) // (AM only here: FM blocks run voice by voice)
-                    modulator = lanes::advance (osc[2].wave, osc[2].level, phase2, phaseDelta, ratios[2], pitchMul, bend, unitPitch);
+                    modulator = LYNX_SYNTH_STEP (2, phase2);
                 if (osc[0].level > 0.0f)
                 {
-                    const auto value = lanes::advance (osc[0].wave, osc[0].level, phase0, phaseDelta, ratios[0], pitchMul, bend, unitPitch);
+                    const auto value = LYNX_SYNTH_STEP (0, phase0);
                     sum += value * f4 (oscPanL[0]);
                     sumR += value * f4 (oscPanR[0]);
                 }
                 if (osc[1].level > 0.0f)
                 {
-                    const auto value = lanes::advance (osc[1].wave, osc[1].level, phase1, phaseDelta, ratios[1], pitchMul, bend, unitPitch);
+                    const auto value = LYNX_SYNTH_STEP (1, phase1);
                     sum += value * f4 (oscPanL[1]);
                     sumR += value * f4 (oscPanR[1]);
                 }
                 if (summed == 3 && osc[2].level > 0.0f)
                 {
-                    const auto value = lanes::advance (osc[2].wave, osc[2].level, phase2, phaseDelta, ratios[2], pitchMul, bend, unitPitch);
+                    const auto value = LYNX_SYNTH_STEP (2, phase2);
                     sum += value * f4 (oscPanL[2]);
                     sumR += value * f4 (oscPanR[2]);
                 }
+#undef LYNX_SYNTH_STEP
 
                 if (settings.am)
                 {
@@ -1703,6 +1834,7 @@ public:
         }
     }
 
+    template <bool law20>
     void renderVoiceLanes (float* __restrict left, float* __restrict right, int n, float gl, float gr) noexcept
     {
         std::array<SynthVoice*, 4> group {};
@@ -1713,14 +1845,14 @@ public:
                 group[(std::size_t) count++] = &v;
                 if (count == 4)
                 {
-                    renderVoiceGroup (group.data(), 4, left, right, n, gl, gr);
+                    renderVoiceGroup<law20> (group.data(), 4, left, right, n, gl, gr);
                     count = 0;
                 }
             }
         if (count == 1) // (one voice: the voice loop is quicker than four lanes with three idle; two already gain)
-            renderVoice (*group[0], left, right, n, gl, gr);
+            renderVoice<law20> (*group[0], left, right, n, gl, gr);
         else if (count > 0)
-            renderVoiceGroup (group.data(), count, left, right, n, gl, gr);
+            renderVoiceGroup<law20> (group.data(), count, left, right, n, gl, gr);
         // global free-running phases (Harmless tremolo and vibrato), as renderVoices ends
         tremoloPhase += 2.5 * n / sampleRate;
         tremoloPhase -= std::floor (tremoloPhase);
@@ -1733,8 +1865,16 @@ public:
     // instead of reading them again after every store; the same arithmetic, the same samples)
     // one voice over the block, added to the output (round 190gp: on its own, for the voice loop and a lone voice of
     // the four-lane one)
+    template <bool law20>
     void renderVoice (SynthVoice& v, float* __restrict left, float* __restrict right, int n, float gl, float gr) noexcept
     {
+        // round 190zf (CPU, every revision): no modulation and nothing gliding — the oscillators' phase steps are the same
+        // at every sample of the block (the expression below, evaluated once)
+        const auto fixedPitch = ! modulated && v.glideLeft <= 0;
+        std::array<double, 3> fixedStep {};
+        if (fixedPitch)
+            for (std::size_t o = 0; o < 3; ++o)
+                fixedStep[o] = std::min (0.49, v.phaseDelta * ratios[o] * v.pitchMul * bendMul);
         for (int i = 0; i < n; ++i)
         {
             if (evolving) // evolving spectrum: the two frames around the note's age
@@ -1789,8 +1929,8 @@ public:
                 const auto& osc = settings.osc[2];
                 if (osc.level > 0.0f)
                 {
-                    const auto delta = std::min (0.49, v.phaseDelta * ratios[2] * v.pitchMul * bendMul);
-                    modulator = osc.level * oscillator (osc.wave, v.phase[2], delta);
+                    const auto delta = fixedPitch ? fixedStep[2] : std::min (0.49, v.phaseDelta * ratios[2] * v.pitchMul * bendMul);
+                    modulator = osc.level * oscillator<law20> (osc.wave, v.phase[2], delta);
                     v.phase[2] += delta;
                     if (v.phase[2] >= 1.0)
                         v.phase[2] -= 1.0;
@@ -1809,14 +1949,14 @@ public:
                 if (osc.level <= 0.0f)
                     continue;
 
-                const auto delta = std::min (0.49, v.phaseDelta * ratios[o] * v.pitchMul * bendMul);
+                const auto delta = fixedPitch ? fixedStep[o] : std::min (0.49, v.phaseDelta * ratios[o] * v.pitchMul * bendMul);
                 auto phase = v.phase[o];
                 if (fmShift != 0.0)
                 {
                     phase += fmShift;
                     phase -= std::floor (phase);
                 }
-                const auto value = osc.level * oscillator (osc.wave, phase, delta);
+                const auto value = osc.level * oscillator<law20> (osc.wave, phase, delta);
                 sum += value * oscPanL[o];
                 sumR += value * oscPanR[o];
                 v.phase[o] += delta;
@@ -1848,17 +1988,21 @@ public:
             }
 
             const auto s = 0.3f * v.level * v.velocity * v.lfoGain;
-            auto tl = 1.0f, tr = 1.0f;
             if (settings.stereoTremolo > 0.0f) // rectified 2.5 Hz, L/R a quarter period apart; 0.1 s fade-in per voice
             {
                 const auto theta = 2.0 * 3.141592653589793 * (tremoloPhase + 2.5 * i / sampleRate);
                 const auto d = (double) settings.stereoTremolo;
                 const auto r = std::min (1.0, v.age / std::max (1.0, std::round (0.1 * sampleRate)));
-                tl = (float) (1.0 + r * d * (std::abs (1.25 * std::cos (theta)) - 1.0));
-                tr = (float) (1.0 + r * d * (std::abs (1.25 * std::sin (theta)) - 1.0));
+                const auto tl = (float) (1.0 + r * d * (std::abs (1.25 * std::cos (theta)) - 1.0));
+                const auto tr = (float) (1.0 + r * d * (std::abs (1.25 * std::sin (theta)) - 1.0));
+                left[i] += outL * s * gl * v.panL * tl;
+                right[i] += outR * s * gr * v.panR * tr;
             }
-            left[i] += outL * s * gl * v.panL * tl;
-            right[i] += outR * s * gr * v.panR * tr;
+            else // (round 190zf, CPU: × 1.0f is exact, so the product without it is the same value)
+            {
+                left[i] += outL * s * gl * v.panL;
+                right[i] += outR * s * gr * v.panR;
+            }
             ++v.age;
         }
 
@@ -1868,16 +2012,26 @@ public:
 
     void renderVoices (float* __restrict left, float* __restrict right, int n, float gl, float gr) noexcept
     {
+        // round 190zf: the channel's revision picks the band-limiting law (20 on: 4-point, see blep4Tail)
+        const auto law20 = blep4Law.load (std::memory_order_relaxed);
         if (lanesFit())
-            return renderVoiceLanes (left, right, n, gl, gr);
+            return law20 ? renderVoiceLanes<true> (left, right, n, gl, gr) : renderVoiceLanes<false> (left, right, n, gl, gr);
         for (auto& v : voices)
             if (v.active)
-                renderVoice (v, left, right, n, gl, gr);
-        // global free-running phases (Harmless tremolo and vibrato)
+            {
+                if (law20)
+                    renderVoice<true> (v, left, right, n, gl, gr);
+                else
+                    renderVoice<false> (v, left, right, n, gl, gr);
+            }
+        // global free-running phases (Harmless tremolo and vibrato; round 190zf, CPU: x − floor (x) is x itself below 1,
+        // so the floor call only runs on a wrap)
         tremoloPhase += 2.5 * n / sampleRate;
-        tremoloPhase -= std::floor (tremoloPhase);
+        if (! (tremoloPhase >= 0.0 && tremoloPhase < 1.0))
+            tremoloPhase -= std::floor (tremoloPhase);
         vibratoPhase += 6.0 * n / sampleRate;
-        vibratoPhase -= std::floor (vibratoPhase);
+        if (! (vibratoPhase >= 0.0 && vibratoPhase < 1.0))
+            vibratoPhase -= std::floor (vibratoPhase);
     }
 
     bool idle() const noexcept override
@@ -1922,15 +2076,81 @@ private:
         return 0.0f;
     }
 
+    // Round 190zf (ChannelDef::engineRev 20, owner decision 9a of 190yu): a 4-point band-limited step and ramp. The
+    // kernel is the mean of the cubic B-spline and the cubic Lagrange interpolators (support ±2 samples): its step
+    // residual (×2) for y samples after the step is blep4Tail (y) and −blep4Tail (y) before it; the ramp residual
+    // (its integral, even) is blamp4Tail. Against the 2-point law: off-harmonic level of the default patch at C6 / 48 kHz
+    // −70.9 → −83 dBc, the harmonics within 0.12 dB up to 10.5 kHz (the B-spline alone: −91.5 dBc, but 1.4 dB duller at
+    // 10.5 kHz). The triangle gets the ramp correction at its two corners (naive: −62 dBc at C6). Computed in double;
+    // the four-lane path (lanes::polyBlep4 …) does the same operations in the same order.
+    static double blep4Tail (double y) noexcept
+    {
+        if (y < 1.0)
+            return -1.0 + y * (5.0 / 3.0 + y * (-0.25 + y * (-2.0 / 3.0 + y * 0.25)));
+        const auto u = 2.0 - y;
+        const auto u2 = u * u;
+        return u2 * (1.0 - u2) * (1.0 / 12.0);
+    }
+    static double polyBlep4 (double t, double dt) noexcept
+    {
+        const auto w = dt + dt;
+        if (t < w)
+        {
+            const auto r = blep4Tail (t / dt);
+            return t > 1.0 - w ? r - blep4Tail ((1.0 - t) / dt) : r;
+        }
+        if (t > 1.0 - w)
+            return 0.0 - blep4Tail ((1.0 - t) / dt); // (as 0 − tail: the sign of a zero as the lanes' select)
+        return 0.0;
+    }
+    [[gnu::noinline]] static double blamp4Tail (double y) noexcept
+    {
+        if (y < 1.0)
+            return 8.0 / 45.0 + y * (-0.5 + y * (5.0 / 12.0 + y * (-1.0 / 24.0 + y * (-1.0 / 12.0 + y * (1.0 / 40.0)))));
+        const auto u = 2.0 - y;
+        return u * u * u * (u * u * (1.0 / 120.0) - 1.0 / 72.0);
+    }
+    static bool polyBlamp4 (double t, double dt, double& out) noexcept
+    {
+        const auto w = dt + dt;
+        const bool after = t < w, before = t > 1.0 - w;
+        out = (after ? blamp4Tail (t / dt) : 0.0) + (before ? blamp4Tail ((1.0 - t) / dt) : 0.0);
+        return after || before;
+    }
+
+    template <bool law20>
     [[gnu::always_inline]] inline float oscillator (Waveform w, double phase, double dt) noexcept // (round 190ge: in the sample loop, not a call per oscillator per sample)
     {
         switch (w)
         {
             case Waveform::sine: return fastSine (phase);
-            case Waveform::triangle: return (float) (phase < 0.5 ? 4.0 * phase - 1.0 : 3.0 - 4.0 * phase);
-            case Waveform::saw: return (float) (2.0 * phase - 1.0) - polyBlep (phase, dt);
+            case Waveform::triangle:
+                if constexpr (law20)
+                {
+                    const auto naive = phase < 0.5 ? 4.0 * phase - 1.0 : 3.0 - 4.0 * phase;
+                    double a, b;
+                    const auto nearA = polyBlamp4 (phase, dt, a);
+                    const auto nearB = polyBlamp4 (phase < 0.5 ? phase + 0.5 : phase - 0.5, dt, b);
+                    return (float) (nearA || nearB ? naive + 8.0 * dt * (a - b) : naive);
+                }
+                else
+                    return (float) (phase < 0.5 ? 4.0 * phase - 1.0 : 3.0 - 4.0 * phase);
+            case Waveform::saw:
+                if constexpr (law20)
+                    return (float) (2.0 * phase - 1.0 - polyBlep4 (phase, dt));
+                else
+                    return (float) (2.0 * phase - 1.0) - polyBlep (phase, dt);
             case Waveform::square:
             {
+                if constexpr (law20)
+                {
+                    // (CPU: away from both edges, with a margin over the tests' rounding, both corrections are 0)
+                    const auto u = phase < 0.5 ? phase : phase - 0.5, w = dt + dt + 1e-9;
+                    if (u >= w && u <= 0.5 - w)
+                        return phase < 0.5 ? 1.0f : -1.0f;
+                    const auto s = (phase < 0.5 ? 1.0 : -1.0) + polyBlep4 (phase, dt);
+                    return (float) (s - polyBlep4 (phase < 0.5 ? phase + 0.5 : phase - 0.5, dt));
+                }
                 auto s = phase < 0.5 ? 1.0f : -1.0f;
                 s += polyBlep (phase, dt);
                 s -= polyBlep (phase < 0.5 ? phase + 0.5 : phase - 0.5, dt);
@@ -2136,6 +2356,7 @@ private:
     bool nextPorta = false;
     Noise noise;
     std::array<SynthVoice, 16> voices {};
+    std::atomic<bool> blep4Law { false }; // round 190zf: the channel's revision is 20 or later (configure)
 };
 
 // ---------------------------------------------------------------------------
@@ -4311,6 +4532,7 @@ public:
         flrs::interpolate (v.kernel, tapL.data(), tapR.data(), frac, outL, outR);
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportTempo | transportPosition; } // (round 190zj)
     bool idle() const noexcept override
     {
         return std::none_of (voices.begin(), voices.end(), [] (const auto& v) { return v.active; });
@@ -4657,6 +4879,7 @@ public:
             autoModY = std::clamp (value, 0.0f, 1.0f);
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
     void setSongPosition (double ticks) noexcept override { songTicks = ticks; }
 
     void noteOn (int key, float velocity) noexcept override
@@ -4897,6 +5120,7 @@ public:
     void noteOff (int) noexcept override {}
     void allNotesOff() noexcept override {}
     void render (float*, float*, int, float, float) noexcept override {}
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override { return true; }
 };
 
@@ -4915,6 +5139,7 @@ public:
     void noteOff (int) noexcept override {}
     void allNotesOff() noexcept override {}
     void render (float*, float*, int, float, float) noexcept override {}
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override { return true; }
     vfx::Processor* noteProcessor() noexcept override { return processor.get(); }
     // an automation / a Patcher control cable on one of its parameters, an incoming program change (round 165c)

@@ -147,7 +147,7 @@ public:
             fill.lineTo (area.getRight(), area.getBottom());
             fill.lineTo (area.getX(), area.getBottom());
             fill.closeSubPath();
-            g.setColour (colour::accent.withAlpha (0.16f));
+            g.setColour (colour::accent.withAlpha (theme::alpha::wash));
             g.fillPath (fill);
         }
         g.setColour (colour::accent);

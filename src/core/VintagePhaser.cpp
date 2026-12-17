@@ -1,5 +1,7 @@
 #include "core/VintagePhaser.h"
 
+#include "core/FxSleep.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -367,6 +369,7 @@ public:
         last.fill (-1.0f);
         delay.setup (fs);
         rebuild();
+        restGuard.prepare (sr); // round 190zk
     }
 
     void reset() noexcept override { prepare (fs); }
@@ -382,7 +385,51 @@ public:
 
     void setSongPosition (double ticks) noexcept override { songBeats = ticks / 960.0; }
 
+    // Round 190zk (exact sleep, core/FxSleep.h): a Vintage Phaser that has heard nothing holds exact +0 in every filter,
+    // phaser core, up-sampler ring, decimator and delay line, whatever its LFO does: with +0 in and +0 state each stage's
+    // sums end in a +0 term (x + +0, y - +0), so the coefficients the LFO sets each sample (g[] / a[]) cannot reach the
+    // audio. The drive smoother and the delay's time glide and cross-fade settle within the guard's hold, the gate (with
+    // Noise at 0 its threshold is 0) stays open with the same count. What still moves with time alone is carried on in
+    // rest(): the LFO phase (block start: tempo sync from the song position; then the per-sample step), the up-samplers'
+    // ring positions and the delay's write index. Noise > 0 is sound of its own (it moves the RNG, the noise shelves, the
+    // gate and the delay line): from the first block with it the guard is no longer asked. reset() keeps some state
+    // (filters, phase, gate, smoothers), so only a new effect is clean (FreshOnly).
     void process (float* l, float* r, int n, const EffectParams& params, double bpm) noexcept override
+    {
+        if (restBlind)
+        {
+            run (l, r, n, params, bpm);
+            return;
+        }
+        fxsleep::Pass restPass (restGuard, l, r, n, params, bpm);
+        if (restPass.skip())
+        {
+            rest (n, bpm);
+            return;
+        }
+        run (l, r, n, params, bpm);
+        restBlind = noise > 0.0f;
+    }
+
+private:
+    // round 190zk: a skipped block (the settings and tempo of the last block that ran, zeros in and out): what tick()
+    // moves with time alone, with the same operations
+    void rest (int n, double bpm) noexcept
+    {
+        blockStart (songBeats, (float) bpm);
+        if (lfoOn)
+            for (int i = 0; i < n; ++i)
+            {
+                phase += inc;
+                phase -= std::floor (phase);
+            }
+        for (auto& u : ups) // (pos = (pos + os) % size once per sample)
+            u.pos = (int) (((long long) u.pos + (long long) n * u.os) % u.size);
+        if (delayOn)
+            delay.w = (delay.w + n) & 65535;
+    }
+
+    void run (float* l, float* r, int n, const EffectParams& params, double bpm) noexcept
     {
         for (int i = 0; i < vintagePhaserParamCount; ++i)
             if (params[(std::size_t) i] != last[(std::size_t) i])
@@ -685,6 +732,8 @@ private:
     }
 
     double fs = 44100.0, phase = 0.0, inc = 0.0, syncLength = 1.0, songBeats = 0.0, prevPpq = -1.0;
+    fxsleep::Guard restGuard { fxsleep::Guard::FreshOnly {} }; // round 190zk
+    bool restBlind = false;                                     // round 190zk: Noise has been on (sound of its own)
     std::array<float, vintagePhaserParamCount> p {}, last {};
     int oversampling = 8, wave = 0, engineRev = 0;
     bool v2 = true, lfoOn = true, mono = false, gate = false, delayOn = false, sync = false, armed = false;

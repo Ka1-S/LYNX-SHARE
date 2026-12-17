@@ -46,9 +46,22 @@ public:
     void setSongPlaying (bool playing, int ppqOfSong) noexcept { songPlaying = playing, songPpq = std::clamp (ppqOfSong, 1, 960); }
     void setSongTempo (double bpm) noexcept { songBpm = bpm; }
     void setSongPosition (double ticks) noexcept { songTicks = ticks, newBlock = true; }
+    // Round 190zj (190zf's D7): the three above in their order, as one. Stopped, quiet (nothing rendered ahead, the stop
+    // seen) and still stopped, it stores nothing: none of the three is read before the song plays again, and the first
+    // chunk that plays stores all three before its render (the silence of GMS / DrumSynth Live / DX10, every chunk)
+    void setTransport (double bpm, bool playing, int ppqOfSong, double ticks) noexcept
+    {
+        if (! playing && quiet())
+            return;
+        songBpm = bpm;
+        songPlaying = playing, songPpq = std::clamp (ppqOfSong, 1, 960);
+        songTicks = ticks, newBlock = true;
+    }
     bool playing() const noexcept { return songPlaying; }
     // nothing rendered ahead is left to read out
     bool drained() const noexcept { return callPos == callLen; }
+    // stopped, nothing rendered ahead and the stop already seen: stopped() would add nothing (round 190zf: callers skip it)
+    bool quiet() const noexcept { return ! songPlaying && callPos == callLen && songSample < 0; }
 
     // while the song plays: renders FL's calls with piece (float* l, float* r, int n), which adds n samples into l / r
     // (or piece (l, r, n, beats): beats = the song position at the call's first sample, in beats)

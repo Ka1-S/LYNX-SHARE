@@ -351,6 +351,11 @@ std::int32_t rawValue (const AutomationTarget& t, float v, const Song* song = nu
         case AutomationTargetKind::mixerStereo: return iround ((v * 2.0 - 1.0) * 64.0); // (round 190zc)
         case AutomationTargetKind::effectMix: return iround (v * 12800.0);
         case AutomationTargetKind::tempo: return iround (10000.0 + 512000.0 * v); // BPM × 1000 (issue #86, REA_rodada178a §2)
+        // round 190zh: FL's own raw values (fltarget: the slot switch 0 / 1, the EQ's ranges, cents, swing 0…128)
+        case AutomationTargetKind::effectEnabled: return fltarget::raw ((float) v, 0, 1);
+        case AutomationTargetKind::mixerEq: return t.param / 3 == 0 ? fltarget::raw ((float) v, -1800, 1800) : fltarget::raw ((float) v, 0, 65536);
+        case AutomationTargetKind::masterPitch: return fltarget::raw ((float) v, -1200, 1200);
+        case AutomationTargetKind::swing: return fltarget::raw ((float) v, 0, 128);
         default: return iround (v * 65536.0);
     }
 }
@@ -767,7 +772,9 @@ Song makeFreezeSong (const Song& song, int channel)
     // the Master's own automation would colour the render
     for (auto& a : out.automations)
         if ((a.target.kind == AutomationTargetKind::mixerVolume || a.target.kind == AutomationTargetKind::mixerPan
-             || a.target.kind == AutomationTargetKind::effectParam || a.target.kind == AutomationTargetKind::effectMix)
+             || a.target.kind == AutomationTargetKind::effectParam || a.target.kind == AutomationTargetKind::effectMix
+             || a.target.kind == AutomationTargetKind::mixerStereo || a.target.kind == AutomationTargetKind::effectEnabled // (round 190zh)
+             || a.target.kind == AutomationTargetKind::mixerEq)
             && a.target.index == 0)
             a.target.kind = AutomationTargetKind::none;
     return out;
@@ -852,12 +859,14 @@ int applyInsertRender (Song& song, int track, const std::string& wav, std::int64
         names.push_back (effectInfo (fx.kind).name);
         fx.enabled = false;
         for (auto& a : song.automations)
-            if ((a.target.kind == AutomationTargetKind::effectParam || a.target.kind == AutomationTargetKind::effectMix)
+            if ((a.target.kind == AutomationTargetKind::effectParam || a.target.kind == AutomationTargetKind::effectMix
+                 || a.target.kind == AutomationTargetKind::effectEnabled) // (round 190zh)
                 && a.target.index == track && a.target.slot == s)
                 a.target.kind = AutomationTargetKind::none;
         for (auto& p : song.patterns)
             for (auto& lane : p.events)
-                if ((lane.target.kind == AutomationTargetKind::effectParam || lane.target.kind == AutomationTargetKind::effectMix)
+                if ((lane.target.kind == AutomationTargetKind::effectParam || lane.target.kind == AutomationTargetKind::effectMix
+                     || lane.target.kind == AutomationTargetKind::effectEnabled)
                     && lane.target.index == track && lane.target.slot == s)
                     lane.target.kind = AutomationTargetKind::none;
     }
@@ -1521,6 +1530,17 @@ struct Converter
                 id.raw = flp::ControlId::tempo;
                 // (LYNX's tempo target is FL's whole range, 10…522 BPM: the clip's range below is the whole range too)
                 return id;
+            case AutomationTargetKind::masterPitch: // (round 190zh: FL's own global ids, the same 0…1)
+                id.raw = flp::ControlId::mainPitch;
+                return id;
+            case AutomationTargetKind::swing:
+                id.raw = flp::ControlId::mainSwing;
+                return id;
+            case AutomationTargetKind::mixerEq: // (round 190zh: 0x1FD0 + quantity · 8 + band, slot field 0 as FL's demos)
+                if (! fltarget::eqValid (t.param))
+                    return std::nullopt;
+                id.raw = mixerId (t.index, 0, flp::ControlId::mixerEqBase + (t.param / 3) * 8 + t.param % 3);
+                return id;
             case AutomationTargetKind::channelVolume:
             case AutomationTargetKind::channelPan:
                 if (t.index < 0 || t.index >= (int) song.channels.size())
@@ -1603,14 +1623,15 @@ struct Converter
                 id.raw = mixerId (t.index, 0, flp::ControlId::mixerSendBase + t.slot);
                 return id;
             case AutomationTargetKind::effectMix:
+            case AutomationTargetKind::effectEnabled: // (round 190zh: the slot's switch, 0x1F00)
             case AutomationTargetKind::effectParam:
             {
                 const auto found = slotMap.find ({ t.index, t.slot });
                 if (found == slotMap.end())
                     return std::nullopt;
-                if (t.kind == AutomationTargetKind::effectMix)
+                if (t.kind == AutomationTargetKind::effectMix || t.kind == AutomationTargetKind::effectEnabled)
                 {
-                    id.raw = mixerId (t.index, found->second, 0x1F01);
+                    id.raw = mixerId (t.index, found->second, t.kind == AutomationTargetKind::effectMix ? 0x1F01 : flp::ControlId::mixerSlotOn);
                     return id;
                 }
                 const auto& plugin = slotPlugin.at ({ t.index, t.slot });

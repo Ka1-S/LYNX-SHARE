@@ -598,11 +598,13 @@ std::string freezeSource (const Song& song, int channel, double sampleRate, int 
         const bool level = (t.kind == AutomationTargetKind::channelVolume || t.kind == AutomationTargetKind::channelPan
                             || (t.kind == AutomationTargetKind::channelAdjust && (t.param == leveladjust::pan || t.param == leveladjust::volume)))
                            && t.index == channel;
-        const bool effects = (t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix) && t.index == insert;
+        const bool effects = (t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix
+                              || t.kind == AutomationTargetKind::effectEnabled) && t.index == insert; // (round 190zh)
         return level || effects;
     };
     auto remapped = [&] (AutomationTarget t) {
-        t.index = t.index == insert && (t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix) ? 1 : 0;
+        t.index = t.index == insert && (t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix
+                                        || t.kind == AutomationTargetKind::effectEnabled) ? 1 : 0;
         return t;
     };
     Song mini;

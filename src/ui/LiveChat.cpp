@@ -95,11 +95,11 @@ private:
             for (const auto& line : lines)
             {
                 log.setColour (juce::TextEditor::textColourId, juce::Colour (line.colour).withAlpha (1.0f));
-                log.setFont (juce::Font (font (13.0f, true)));
+                log.setFont (juce::Font (font (theme::px (13.0f), true)));
                 log.insertTextAtCaret (line.name + (line.mine ? " (" + tr ("you") + ")" : juce::String()) + "  "
                                        + juce::Time (line.at).toString (false, true, false, true) + "\n");
                 log.setColour (juce::TextEditor::textColourId, colour::textPrimary);
-                log.setFont (juce::Font (font (13.0f)));
+                log.setFont (juce::Font (font (theme::px (13.0f))));
                 log.insertTextAtCaret (line.text + "\n\n");
             }
             shown = lines.size();

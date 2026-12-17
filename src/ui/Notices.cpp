@@ -2,6 +2,7 @@
 
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
+#include "ui/OpenLink.h"
 #include "ui/Onboarding.h"
 #include "ui/Theme.h"
 
@@ -41,6 +42,19 @@ public:
             };
             addAndMakeVisible (actionButton);
         }
+        // round 190zg-c (K-errors 992535): a Help link to the wiki page about it, when there is one
+        if (notice.help.isEmpty())
+            notice.help = helpPageFor (notice.id);
+        if (notice.help.isNotEmpty())
+        {
+            helpButton.setButtonText (tr ("Help"));
+            helpButton.setComponentID ("notice.help");
+            helpButton.setTooltip (tr ("Open the wiki page"));
+            helpButton.setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
+            helpButton.setColour (juce::TextButton::textColourOffId, theme::colour::info);
+            helpButton.onClick = [page = notice.help] { lynx::openWebLink (wikiUrl (page)); };
+            addAndMakeVisible (helpButton);
+        }
         setSize (width, idealHeight());
         restart();
     }
@@ -55,7 +69,7 @@ public:
         auto h = 14 + textHeight (notice.text, theme::font (theme::type::body, true));
         if (notice.detail.isNotEmpty())
             h += 3 + textHeight (notice.detail, theme::font (theme::type::small));
-        if (actionButton.isVisible())
+        if (actionButton.isVisible() || helpButton.isVisible())
             h += 8 + 24;
         return juce::jmax (44, h + 12);
     }
@@ -89,10 +103,16 @@ public:
     void resized() override
     {
         closeButton.setBounds (getWidth() - 30, 6, 24, 22);
+        auto helpW = 0;
+        if (helpButton.isVisible()) // (at the right of the button row, the action's place when there is none)
+        {
+            helpW = juce::roundToInt (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getTextButtonFont (helpButton, 24), helpButton.getButtonText())) + 16;
+            helpButton.setBounds (getWidth() - 16 - helpW, getHeight() - 12 - 24, helpW, 24);
+        }
         if (actionButton.isVisible())
         {
             const auto w = juce::roundToInt (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getTextButtonFont (actionButton, 24), actionButton.getButtonText())) + 24;
-            actionButton.setBounds (textArea().getX(), getHeight() - 12 - 24, juce::jmin (w, getWidth() - 40), 24);
+            actionButton.setBounds (textArea().getX(), getHeight() - 12 - 24, juce::jmin (w, getWidth() - 40 - (helpW > 0 ? helpW + 8 : 0)), 24);
         }
     }
 
@@ -141,7 +161,7 @@ private:
     }
 
     Notice notice;
-    juce::TextButton closeButton { juce::String::fromUTF8 ("\xc3\x97") }, actionButton;
+    juce::TextButton closeButton { juce::String::fromUTF8 ("\xc3\x97") }, actionButton, helpButton;
 };
 
 struct Notices
@@ -294,6 +314,82 @@ void savedFile (const juce::String& what, const juce::File& file)
         n.action = [file] { file.revealToUser(); };
     }
     notify (std::move (n));
+}
+
+juce::String helpPageFor (const juce::String& id)
+{
+    // only pages that exist (website/_src/wiki/<page>.md; the check round190zgc reads the table against the folder)
+    struct Entry
+    {
+        const char* prefix;
+        const char* page;
+    };
+    static constexpr Entry table[] {
+        { "audio.", "audio-setup" },       // the device lost / hung / not opened, the output guard, no callbacks
+        { "plugin.", "plugins" },          // not loaded (not installed or not scanned), not restarted
+        { "mixer.", "mixer" },             // no free effect slot, a routing loop
+        { "autosave.", "troubleshooting" },
+        { "save.", "troubleshooting" },    // a copy could not be saved
+        { "safeStart", "troubleshooting" },
+        { "sample.decoder.", "file-formats" },
+        { "recording.", "recording" },
+    };
+    for (const auto& e : table)
+        if (id.startsWith (e.prefix))
+            return e.page;
+    return {};
+}
+
+juce::String helpPageTableForChecks()
+{
+    juce::StringArray pages;
+    for (const auto* id : { "audio.x", "plugin.x", "mixer.x", "autosave.x", "save.x", "safeStart", "sample.decoder.x", "recording.x" })
+        pages.addIfNotAlreadyThere (helpPageFor (id));
+    for (const auto* title : { "Could not export: see the reason below, then try again", "Could not save: see the reason below, then try again" })
+        pages.addIfNotAlreadyThere (helpPageForBox (title));
+    return pages.joinIntoString (" ");
+}
+
+juce::String helpPageForBox (const juce::String& title)
+{
+    struct Entry
+    {
+        const char* english;
+        const char* page;
+    };
+    static constexpr Entry table[] {
+        { "Could not export: see the reason below, then try again", "exporting" },
+        { "Could not render: see the reason below, then try again", "exporting" },
+        { "Could not write the video: see the reason below, then try again", "exporting" },
+        { "Could not freeze: see the reason below, then try again", "exporting" },
+        { "Could not save: see the reason below, then try again", "troubleshooting" },
+        { "Could not copy: see the reason below, then try again", "troubleshooting" },
+    };
+    if (title.isEmpty())
+        return {};
+    for (const auto& e : table)
+        if (title == e.english || title == tr (e.english))
+            return e.page;
+    return {};
+}
+
+juce::String wikiUrl (const juce::String& page)
+{
+    return "https://lynx-share.com/wiki/" + page + "/";
+}
+
+Notice interfaceSizeNotice (int percent, std::function<void()> use)
+{
+    Notice n;
+    n.kind = Notice::Kind::info;
+    n.id = "ui.scaleHint";
+    n.text = percent > 100 ? tr ("A high-resolution screen: Interface size {0} % may read better", { juce::String (percent) })
+                           : tr ("A small screen: Interface size {0} % shows more", { juce::String (percent) });
+    n.detail = tr ("Change it any time in Settings › General › Interface size.");
+    n.actionText = tr ("Use {0} %", { juce::String (percent) });
+    n.holdMs = 15000;
+    n.action = std::move (use);
+    return n;
 }
 
 int shownNoticeCount() { return (int) notices().cards.size(); }

@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <vector>
 
+#include "core/FxSleep.h"
 #include "core/PocketGrid.h"
 #include "core/PocketTape.h"
 #include "core/Reeverb2.h"
@@ -63,12 +64,14 @@ public:
             b.assign (2048, 0.0f);
         for (int t = 0; t < 10; ++t)
             resetSub (t);
+        restGuard.prepare (fs); // round 190zk
     }
     void reset() noexcept override
     {
         for (int t = 0; t < 10; ++t)
             resetSub (t);
         grid.reset();
+        restGuard.reset(); // round 190zk
     }
     void setSongPosition (double ticks) noexcept override { songBeats = ticks / (double) ppq; }
 
@@ -79,12 +82,33 @@ public:
         if (right == nullptr)
             return;
         setParams (p);
+        // Round 190zk (exact sleep, core/FxSleep.h): only the Delay sleeps (the default kind), and only while it is the
+        // chosen effect and every other one is closed (restable). Its line and its loop's low- / high-pass hold +0
+        // (reset() clears them; with zeros in every write is s.a · +0 + +0 and every step adds (+0 − +0) · c), so its
+        // echo is +0 and each output is +0 + (1 ± v) · +0 = +0 (|v| <= Amount <= 1) whatever the LFO does. A skipped
+        // block runs what still moves, on the same tick grid (restDelay): the fade, the LFO phase, the write position
+        // and the silence count. The other kinds stay awake: LP / HP Filter and Phaser add 1e-30 to their input (their
+        // states never come to +0), Flanger runs FLM's tape (time stamps every sample), Panner's glide follows the LFO,
+        // Reverb and Vox are not replayed here; nor a Delay that a Phaser or Filter fed since it was cleared (delayFed).
+        if (! restable())
+            restGuard.wake();
+        fxsleep::Pass restPass (restGuard, left, right, n, p, bpm);
+        if (restPass.skip())
+        {
+            const auto block = grid.begin (songBeats, bpm, fs, n);
+            block.forEach ([&] (int, int m, double beats, bool continuing) {
+                if (prepSub (delayType, beats, bpm, continuing) && gateOpen (delayType))
+                    restDelay (subs[(std::size_t) delayType], m);
+            });
+            return;
+        }
         // FLM inside FL runs in chunks of one song tick (1/96 beat) cut on the song's tick grid: each chunk reads its
         // own LFO value at its own song position (A/B, round 189h: the LFO settings went from 6 / 7 / 4 to 9 / 10 / 9)
         // (core/PocketGrid.h; A/B, round 189h: the LFO settings went from 6 / 7 / 4 to 9 / 10 / 9)
         const auto block = grid.begin (songBeats, bpm, fs, n);
         // The effects run one after the other and each only hears the one before it, so each can take the whole block
         // chunk by chunk before the next one starts (the same samples as chunk by chunk through all of them).
+        bool fed = false; // (round 190zk: a phaser or filter ran before the Delay in this block)
         for (int t = 1; t < 10; ++t)
         {
             if (! gateOpen (t))
@@ -100,6 +124,10 @@ public:
                 if (prepSub (t, beats, bpm, continuing) && gateOpen (t))
                     runSub (t, left + at, right + at, m, true);
             });
+            if (t == phaser || t == lowPass || t == highPass)
+                fed = true;
+            if (t == delayType && fed)
+                delayFed = true;
         }
     }
 
@@ -225,8 +253,11 @@ public:
         s.ph = ph;
         s.count = (int) (fs * 10.0);
         if (t == delayType)
+        {
             for (auto& b : delayBuf)
                 std::fill (b.begin(), b.end(), 0.0f);
+            delayFed = false; // (round 190zk)
+        }
         if (t == panner)
             for (auto& b : panBuf)
                 std::fill (b.begin(), b.end(), 0.0f);
@@ -294,6 +325,41 @@ public:
             return false;
         }
         return true;
+    }
+
+    // round 190zk: the Delay chosen and every other effect closed (process())
+    bool restable() const noexcept
+    {
+        if (delayFed || lastKind < 0 || kindToType[lastKind] != delayType || subs[(std::size_t) delayType].deselected)
+            return false;
+        for (int t = 1; t < 10; ++t)
+            if (t != delayType && gateOpen (t))
+                return false;
+        return true;
+    }
+    // round 190zk: runSub (delayType) of n samples of zeros with the line and the loop filters at +0, without the audio:
+    // runDelay's length set-up, then per sample the fade, the LFO's phase step (every shape steps once per lfo() call),
+    // the write position and countSample of the +0 echo; runSub's end of block changes nothing while the Delay is chosen
+    void restDelay (Sub& s, int n) noexcept
+    {
+        auto d = (double) (s.periodSec * 0.33333334f);
+        while (d > 1.0)
+            d *= 0.5;
+        const auto length = (int) ((double) (delayLength - 1) * d);
+        if (s.storedD != -1 && s.storedD != length)
+            resetSub (delayType);
+        s.storedD = length;
+        s.dc = std::clamp (length, 1, delayLength - 1);
+        for (int i = 0; i < n; ++i)
+        {
+            fade (s);
+            s.ph = frac (s.ph + s.inc);
+            if (++s.wp >= s.dc)
+                s.wp = 0;
+            countSample (s, 0.0f, 0.0f);
+        }
+        if (s.a < 1e-4f && s.count > 1.5 * fs) // (runSub's end of block for the Delay: not reached while it is chosen)
+            resetSub (delayType);
     }
 
     void fade (Sub& s) noexcept { s.a += (s.target - s.a) * 0.005f; }
@@ -582,6 +648,10 @@ public:
     tape::Tape flangerTape;
     std::unique_ptr<Effect> reverb;
     EffectParams reverbParams {};
+    fxsleep::Guard restGuard; // round 190zk
+    // round 190zk: the Delay's line or loop filters may hold what the Phaser or a Filter put out (their 1e-30 input
+    // offset) since the Delay was last cleared: not at +0, so it does not sleep
+    bool delayFed = false;
 };
 } // namespace
 

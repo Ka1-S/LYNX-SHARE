@@ -776,6 +776,13 @@ private:
 class VerticalTab final : public juce::TextButton
 {
 public:
+    VerticalTab()
+    {
+        // (round 190zg) the text-fit check measures the turned caption along the tab's height, as paintButton draws it
+        getProperties().set ("lynxTextFitFont", (double) theme::type::caption);
+        getProperties().set ("lynxTextFitBold", true);
+        getProperties().set ("lynxTextFitVertical", true);
+    }
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
         const auto r = getLocalBounds().toFloat().reduced (1.0f);

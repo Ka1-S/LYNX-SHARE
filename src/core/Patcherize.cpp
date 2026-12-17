@@ -192,7 +192,8 @@ int patcherizeSlots (Song& song, int track, int slot, bool all)
 
     // automation and links: a moved slot's parameters → the Patcher's published parameters
     song.forEachTarget ([&] (AutomationTarget& t) {
-        if ((t.kind != AutomationTargetKind::effectParam && t.kind != AutomationTargetKind::effectMix) || t.index != track)
+        if ((t.kind != AutomationTargetKind::effectParam && t.kind != AutomationTargetKind::effectMix
+             && t.kind != AutomationTargetKind::effectEnabled) || t.index != track) // (round 190zh: the slot switch as the dry/wet)
             return;
         const auto node = nodeOf.find (t.slot);
         if (node == nodeOf.end())
@@ -201,9 +202,9 @@ int patcherizeSlots (Song& song, int track, int slot, bool all)
                 t.slot = ni->second;
             return;
         }
-        if (t.kind == AutomationTargetKind::effectMix)
+        if (t.kind == AutomationTargetKind::effectMix || t.kind == AutomationTargetKind::effectEnabled)
         {
-            t.kind = AutomationTargetKind::none; // (a node's dry/wet is not a parameter of the Patcher)
+            t.kind = AutomationTargetKind::none; // (a node's dry/wet / switch is not a parameter of the Patcher)
             return;
         }
         t.slot = patchIndex;

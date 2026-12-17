@@ -63,7 +63,10 @@ std::optional<Chord> parseChord (const std::string& text);
 
 // Where a binding applies. Global bindings work everywhere; the others only while that panel has focus
 // (and win over a global binding of the same chord).
-enum class Context : std::uint8_t { global, channelRack, pianoRoll, playlist, mixer, browser };
+// round 190zg-b: audioEditor (the Audio editor / Edison window and the Clip View's sample panel, FL Edison's keys) and
+// tracker (the Tracker window / dock tab) are the keys those editors read while they have the keyboard focus (both are
+// secondary windows: a key they leave unused runs the global action there, KeyMap::findFromSecondaryWindow).
+enum class Context : std::uint8_t { global, channelRack, pianoRoll, playlist, mixer, browser, audioEditor, tracker };
 
 struct Action
 {

@@ -19,6 +19,7 @@
 //                     workers; round 167e) and prints where the first distinct ones came from (Linux: addresses for
 //                     addr2line -e renderwav)
 //   LYNX_EFFECT_REV=n / LYNX_CHANNEL_REV=n  every insert slot / channel at most at engine revision n (attribution)
+//   LYNX_EFFECT_REV_SET=n / LYNX_CHANNEL_REV_SET=n  exactly at revision n (round 190zf: a lab binary renders a new revision)
 //   LYNX_PDC_TRIM=0   keep the reported plug-in delay at the start (default since round 190wp: trimmed, as the app's export)
 //   LYNX_STOP_AT_END=1 "song": stop the transport at the music's end (default since round 190wp: it plays through the
 //                     1 s tail, as the app's export and FL's render)
@@ -322,7 +323,17 @@ int main (int argc, char** argv)
     }
 
     // LYNX_EFFECT_REV=n / LYNX_CHANNEL_REV=n: every insert slot / channel at most at that engine revision (round 190wp: which
-    // revision-gated engine change moved a render, e.g. a gold song's hash)
+    // revision-gated engine change moved a render, e.g. a gold song's hash). LYNX_EFFECT_REV_SET=n / LYNX_CHANNEL_REV_SET=n
+    // (round 190zf): exactly n, also upwards (a lab binary whose core was built with the older defaults renders a new
+    // revision's law as a new import would get it)
+    const bool setRev = std::getenv ("LYNX_EFFECT_REV_SET") != nullptr || std::getenv ("LYNX_CHANNEL_REV_SET") != nullptr;
+    if (setRev)
+    {
+        if (const char* e = std::getenv ("LYNX_EFFECT_REV_SET"); e != nullptr)
+            setenv ("LYNX_EFFECT_REV", e, 1);
+        if (const char* e = std::getenv ("LYNX_CHANNEL_REV_SET"); e != nullptr)
+            setenv ("LYNX_CHANNEL_REV", e, 1);
+    }
     if (std::getenv ("LYNX_EFFECT_REV") != nullptr || std::getenv ("LYNX_CHANNEL_REV") != nullptr)
     {
         // (round 190yu: the slots inside a container too, e.g. an FL Studio Mobile Rack FX's modules, and a Patcher's
@@ -332,6 +343,7 @@ int main (int argc, char** argv)
         struct Cap
         {
             int fx, ch;
+            bool exact;
             void patch (lynx::PatcherDoc& doc) const
             {
                 for (auto& node : doc.nodes)
@@ -345,7 +357,7 @@ int main (int argc, char** argv)
             }
             void slot (lynx::EffectSlot& s) const
             {
-                s.engineRev = std::min (s.engineRev, fx);
+                s.engineRev = exact && fx != (1 << 30) ? fx : std::min (s.engineRev, fx);
                 for (auto& b : s.branches)
                     for (auto& child : b.chain)
                         slot (child);
@@ -353,10 +365,10 @@ int main (int argc, char** argv)
             }
             void channel (lynx::ChannelDef& c) const
             {
-                c.engineRev = std::min (c.engineRev, ch);
+                c.engineRev = exact && ch != (1 << 30) ? ch : std::min (c.engineRev, ch);
                 patch (c.patcher);
             }
-        } const cap { fxCap, chCap };
+        } const cap { fxCap, chCap, setRev };
         for (auto& track : song.mixer)
             for (auto& fx : track.effects)
                 cap.slot (fx);

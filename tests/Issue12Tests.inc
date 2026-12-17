@@ -22,7 +22,9 @@ TEST (issue12_user_key_wins_over_a_panel_default)
     CHECK (map.findUserBound ({ 'C' }, Context::playlist, true).empty()); // the typing piano still owns the letter
     CHECK (map.findUserBound ({ 'M', ctrl }, Context::global, false).empty()); // the old default key is gone
     const auto shadowed = map.shadowedBy ({ 'C' }, "transport.metronome");
-    CHECK (shadowed.size() == 2);
+    // (the two Knife tools; since round 190zg-b also the Audio editor's C, Edison's Click-free editing)
+    CHECK (shadowed.size() == 3);
+    CHECK (std::find (shadowed.begin(), shadowed.end(), "audioEditor.clickFree") != shadowed.end());
 
     // a tool moved to another key works there, and its old letter is free
     map.setChords ("playlist.tool.knife", { { 'X' } });

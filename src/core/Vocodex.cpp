@@ -9,6 +9,7 @@
 
 #include "core/DelphiMath.h"
 #include "core/FlEffects.h"
+#include "core/FxSleep.h"
 #include "core/Instruments.h"
 #include "core/SytrusEngine.h"
 
@@ -2537,6 +2538,20 @@ void Engine::reconfigure (const State& state) noexcept
     p.wetNow = p.carPassNow = p.modPassNow = 0.0f;
 }
 
+// Round 190zk: with the tail bypass closed (tailCount <= 0, a tail set) each process() call of len silent frames does
+// only `tailCount -= len` (still <= -len: the bypass stays closed), `snap = true` and the own input's copy; the counts
+// add up to the same whatever the calls' lengths. The margin from INT_MIN keeps the subtraction from wrapping here.
+bool Engine::idleSafe (int n) const noexcept
+{
+    return impl->tail != noTail && impl->tailCount <= 0 && (long long) impl->tailCount - (long long) n > (long long) INT_MIN + 65536;
+}
+
+void Engine::idle (int n) noexcept
+{
+    impl->tailCount -= n;
+    impl->snap = true;
+}
+
 int Engine::latencySamples() const noexcept { return impl->draft ? fifoFrames : 0; }
 int Engine::maxBlock() const noexcept { return impl->maxBlock; }
 
@@ -2613,12 +2628,25 @@ namespace
 class SytrusCarrier final : public Carrier
 {
 public:
-    SytrusCarrier (std::shared_ptr<const sytrus::Patch> p, std::vector<int> keys) : patch (std::move (p)), notes (std::move (keys)) {}
+    SytrusCarrier (std::shared_ptr<const sytrus::Patch> p, std::vector<int> keys, int lead = 0)
+        : patch (std::move (p)), notes (std::move (keys)), leadIn (std::clamp (lead, 0, block))
+    {
+    }
 
     void prepare (double sampleRate) override
     {
         engine.prepare (sampleRate, offlineRendering(), block);
         engine.setPatch (patch);
+        // Round 190zf (EffectSlot::engineRev 20): in FL's renders the synth's running time is 16 samples on when the keys
+        // start (sharp: 15 or 17 is -12 dB). Only the operators that follow the running time move (tones Saw, Robot saw:
+        // Helium -33.9 -> -80.5 dB, Old_school -33.3 -> -48.7 dB whole / -83.7 dB steady; best shift before: 16 samples);
+        // tones without them (PWM, Power: Chord, Droplets) play as before
+        if (leadIn > 0)
+        {
+            left.assign ((std::size_t) block, 0.0f);
+            right.assign ((std::size_t) block, 0.0f);
+            engine.render (left.data(), right.data(), leadIn, 0.5f, 0.0f);
+        }
         std::int64_t id = 0;
         for (const auto key : notes)
         {
@@ -2649,11 +2677,13 @@ public:
     }
 
     void setTempo (double bpm) noexcept { engine.setTempo (bpm); }
+    void setLeadIn (int samples) noexcept { leadIn = std::clamp (samples, 0, block); } // (before prepare)
 
 private:
     static constexpr int block = 512;
     std::shared_ptr<const sytrus::Patch> patch;
     std::vector<int> notes;
+    int leadIn = 0;
     sytrus::Engine engine;
     std::vector<float> left, right;
 };
@@ -2677,12 +2707,17 @@ std::unique_ptr<Carrier> makeInternalCarrier (const State&)
 
 std::unique_ptr<Carrier> makeInternalCarrier (const State& state, const std::vector<std::uint8_t>& sytrusState)
 {
+    return makeInternalCarrier (state, sytrusState, 0);
+}
+
+std::unique_ptr<Carrier> makeInternalCarrier (const State& state, const std::vector<std::uint8_t>& sytrusState, int leadIn)
+{
     if (sytrusState.empty() || state.notes.empty())
         return nullptr;
     auto patch = sytrus::parsePatch (sytrusState);
     if (patch == nullptr)
         return nullptr;
-    return std::make_unique<SytrusCarrier> (std::move (patch), state.notes);
+    return std::make_unique<SytrusCarrier> (std::move (patch), state.notes, leadIn);
 }
 
 // --- the effect --------------------------------------------------------------------------------------------------------
@@ -2738,6 +2773,7 @@ public:
 
     void prepare (double sr) noexcept override
     {
+        restGuard.prepare (sr); // round 190zk
         delete pending.exchange (nullptr); // (set up for the previous rate)
         delete retired.exchange (nullptr);
         rate = sr;
@@ -2748,6 +2784,8 @@ public:
             cur->spare = std::make_unique<Engine>();
             cur->spare->prepare (cur->st, sr, chunk, draftOf (cur->st));
         }
+        if (auto* s = dynamic_cast<SytrusCarrier*> (carrier.get()); s != nullptr && engineRev >= 20)
+            s->setLeadIn (16); // (round 190zf: the keys start 16 samples into the synth's running time, as in FL's renders)
         if (carrier != nullptr)
             carrier->prepare (sr);
         if (sgPreset != nullptr)
@@ -2787,6 +2825,7 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190zk
         if (runsEngine())
             cur->engine.flush();
         sgEngine.reset();
@@ -2823,13 +2862,32 @@ public:
         if (cur == nullptr)
             return;
         // an edited state (maps, options, controls) set up off the audio thread: it continues the running signal
+        bool tookState = false; // (round 190zk)
         if (retired.load (std::memory_order_acquire) == nullptr)
             if (auto* next = pending.exchange (nullptr, std::memory_order_acq_rel))
             {
                 next->engine.takeOver (cur->engine);
                 retired.store (cur.release(), std::memory_order_release);
                 cur.reset (next);
+                tookState = true;
             }
+        // Round 190zk (sleep in silence, core/FxSleep.h): a block is skipped only when what it would do is known: the
+        // engine's tail bypass closed (Engine::idleSafe: the own input is copied, every signal state stays as it is) and
+        // the SG stage resting (MaximusProcessor::resting: a silent block returns at once; the approximation's effects
+        // are not followed: never skipped), or no engine at all (no internal carrier built: the modulator passes). The
+        // skipped block still makes the controls' and the bypass counter's changes (idleNow). The side inputs the
+        // modulator and carrier read this block are the Guard's (the others never reach the sound). This holds after
+        // sound too, so the Guard is told so when the block leaves it there (rested below).
+        {
+            const auto& st = cur->st;
+            const bool modSide = ! st.lrEncoding && st.modIn != 0 && used[0];
+            const bool carSide = ! st.lrEncoding && st.carIn > 0 && used[1];
+            restGuard.side (0, modSide ? sides[0][0] : nullptr, modSide ? sides[0][1] : nullptr);
+            restGuard.side (1, carSide ? sides[1][0] : nullptr, carSide ? sides[1][1] : nullptr);
+        }
+        if (tookState || ! idleNow (n))
+            restGuard.wake();
+        fxsleep::Pass restPass (restGuard, l, r, n, params, bpm);
         // round 190pt: FL's automation of the controls (liveControls): a control whose parameter moved is FL's
         // ProcessParam (raw = min + round (v · range)), then FL's band set-up on the running signal
         if (live && runsEngine() && cur->spare != nullptr)
@@ -2861,6 +2919,12 @@ public:
             primed = true;
             if (engineRev >= 18)
                 warmUp (bpm);
+        }
+        if (restPass.skip())
+        {
+            if (runsEngine())
+                cur->engine.idle (n); // round 190zk: its calls' changes (the buffers already hold the zeros they copy)
+            return;
         }
 
         for (int done = 0; done < n; done += chunk)
@@ -2923,6 +2987,8 @@ public:
             for (std::size_t i = 0; i < sgEffects.size(); ++i)
                 sgEffects[i]->process (l, r, n, sgSlots[i].params, bpm);
         }
+        if (idleNow (chunk))
+            restGuard.rested(); // round 190zk: zeros now leave every state as it is but for what idle() replays
     }
 
     // Off the audio thread: a state that differs only in what FL's band set-up reads (maps, option bytes, controls,
@@ -2965,6 +3031,14 @@ public:
 
 private:
     bool runsEngine() const noexcept { return cur != nullptr && (! cur->st.internalCarrier() || carrier != nullptr); }
+    // round 190zk: a process() of n silent frames now would change nothing but what Engine::idle replays
+    bool idleNow (int n) const noexcept
+    {
+        if (! runsEngine())
+            return true;
+        return cur->engine.idleSafe (n) && sgEffects.empty() && sgEngine.resting();
+    }
+    fxsleep::Guard restGuard; // round 190zk: core/FxSleep.h
     static int rawOf (int k, float v) noexcept
     {
         const auto [lo, hi] = controlRange (k);

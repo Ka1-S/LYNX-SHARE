@@ -4,6 +4,7 @@
 #include "engine/SafeWrite.h"
 
 #include "core/ExportDone.h"
+#include "platform/CrashGuard.h" // round 190zn (issue #517: the export in the crash / freeze report's steps)
 #include "core/PatternBlocks.h"
 #include "core/ExportNaming.h"
 #include "core/ProjectKey.h"
@@ -145,6 +146,9 @@ public:
 
     void run() override
     {
+        // round 190zn (issue #517: a freeze during an export left no trace in the report's steps)
+        crashguard::note ("export started: " + juce::String (job->getMusicSeconds(), 1).toStdString() + " s of music, "
+                          + std::to_string (job->livePlugins()) + " playing plugin(s) lent");
         // round 190zc (C-exportDialog a849c6, FL's render window shows where the song is): the position in the song, its
         // length and an estimate of the time left under the bar, four times a second
         const auto started = juce::Time::getMillisecondCounterHiRes();
@@ -158,6 +162,7 @@ public:
             }
             return ! threadShouldExit();
         }, error);
+        crashguard::note (ok ? "export finished" : "export ended without a file");
     }
 
     void threadComplete (bool userPressedCancel) override
@@ -723,6 +728,7 @@ public:
                                  "Off: the export uses the playback quality, so it sounds exactly like what you heard"));
 
         infoLabel.setFont (theme::font (theme::type::small));
+        infoLabel.setComponentID ("export.summary"); // (round 190zg-c: checks find it)
         infoLabel.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         addAndMakeVisible (infoLabel);
         warningLabel.setFont (theme::font (theme::type::small));
@@ -922,7 +928,7 @@ public:
         exportButton.setBounds (buttons.removeFromRight (128));
         // (round 190wt, audit W3 C-exportDialog C04: the summary on a line of its own, the whole width: "Disk space: 477.1 ..."
         // was cut beside the buttons; the warning keeps the buttons' row)
-        infoLabel.setBounds (area.removeFromBottom (infoRowHeight));
+        infoLabel.setBounds (area.removeFromBottom (infoHeight()));
         warningLabel.setBounds (buttons);
         area.removeFromBottom (8);
 
@@ -1149,7 +1155,36 @@ private:
     static constexpr int presetRowHeight = 26 + 14;
     static constexpr int namingHeight = 6 + 26 + 2 + 18 + 4; // (round 190ng: the file name row)
     static constexpr int infoRowHeight = 18; // (round 190wt: the summary's own line)
-    int wantedHeight() { return 12 + (additions ? presetRowHeight : 0) + columnsHeight() + 6 + (naming ? namingHeight : 0) + mixHeight() + 8 + infoRowHeight + 32 + 12; }
+    // Round 190zg-c (audit K-scaling d811da): the summary reflows: a text longer than the dialog's width (a translation,
+    // a larger Text size, the real-time and sections parts) takes a second or third line, and the dialog grows by it,
+    // instead of being cut at the fixed 620 px
+    int infoLines = 1;
+    // (round 190zg-c: the row grows with Text size too: at 150 % the 18 px row cut the summary's own 18 px line)
+    int infoHeight() const
+    {
+        const auto line = juce::roundToInt (std::ceil (infoLabel.getFont().getHeight()));
+        return juce::jmax (infoRowHeight, infoLines * line + infoLabel.getBorderSize().getTopAndBottom() + 2);
+    }
+    void reflowInfo()
+    {
+        const auto width = (float) ((getWidth() > 0 ? getWidth() : 620) - 32 - 2 * infoLabel.getBorderSize().getLeftAndRight());
+        juce::GlyphArrangement glyphs;
+        glyphs.addJustifiedText (infoLabel.getFont(), infoLabel.getText(), 0.0f, 0.0f, juce::jmax (100.0f, width), juce::Justification::left);
+        auto lines = 1;
+        for (int i = 1; i < glyphs.getNumGlyphs(); ++i)
+            if (glyphs.getGlyph (i).getBaselineY() > glyphs.getGlyph (i - 1).getBaselineY() + 0.5f)
+                ++lines;
+        lines = juce::jlimit (1, 3, lines);
+        // one line stays centred in its row as before; more read from the top
+        infoLabel.setJustificationType (lines > 1 ? juce::Justification::topLeft : juce::Justification::centredLeft);
+        if (lines == infoLines)
+            return;
+        infoLines = lines;
+        if (getHeight() > 0)
+            setSize (getWidth(), wantedHeight());
+    }
+    int infoLinesForChecks() const noexcept { return infoLines; }
+    int wantedHeight() { return 12 + (additions ? presetRowHeight : 0) + columnsHeight() + 6 + (naming ? namingHeight : 0) + mixHeight() + 8 + infoHeight() + 32 + 12; }
 
     // ---- round 190ap: presets and "same as last time" ------------------------------------------------------------
     void fillPresets (const juce::String& select)
@@ -1792,6 +1827,7 @@ private:
         if (realtime)
             info << "  ·  " << tr ("{0} Hz (device)", { juce::String ((int) shown.sampleRate) });
         infoLabel.setText (info, juce::dontSendNotification);
+        reflowInfo(); // (round 190zg-c)
 
         juce::String warning;
         if (! song.mixer.empty() && song.mixer[0].muted)
@@ -1984,6 +2020,8 @@ private:
         // round 190ap: what "Same as last time" repeats (the plain Export window only)
         if (persistent && additions)
             safewrite::replaceWithText (exportLastFile(), lynx::utf8text::toJuce (exportopts::lastExportToText ({ o, file.getFullPathName().toStdString() })));
+        if (exportdone::beforeExport) // (round 190zn, issue #517: a backup copy first, when there are changes)
+            exportdone::beforeExport();
         engineRef.capturePluginStates(); // the copy carries the current plugin state
 
         if (inRealTime) // round 165c: through the device, in real time
@@ -3303,6 +3341,8 @@ void exportAudioQuick (AudioEngine& engine, const juce::File& suggestedFolder, c
                                  lastQuickFolder = file.getParentDirectory();
                                  auto& e = *enginePtr;
                                  const auto o = quickOptions (e, format);
+                                 if (exportdone::beforeExport) // (round 190zn, issue #517)
+                                     exportdone::beforeExport();
                                  e.capturePluginStates(); // the copy carries the current plugin state
                                  auto liveHold = LiveExportHold::open (e); // (round 190jb: FL renders with the plugins that play)
                                  auto job = std::make_unique<ExportJob> (e.getSong(), o, file);
@@ -3311,6 +3351,21 @@ void exportAudioQuick (AudioEngine& engine, const juce::File& suggestedFolder, c
                                  thread->liveHold = std::move (liveHold);
                                  thread->launchThread();
                              });
+}
+
+void startWindowExportForCheck (AudioEngine& engine, const exportopts::Options& options, const juce::File& file, std::function<void (bool)> done,
+                                bool hold)
+{
+    // (ExportPanel::startExport's plain export, with a `done` instead of the result's hint)
+    if (exportdone::beforeExport)
+        exportdone::beforeExport();
+    engine.capturePluginStates();
+    auto liveHold = hold ? LiveExportHold::open (engine) : nullptr;
+    auto job = std::make_unique<ExportJob> (engine.getSong(), options, file);
+    job->setExtraData (true);
+    auto* thread = new ExportThread (std::move (job), file, std::move (done));
+    thread->liveHold = std::move (liveHold);
+    thread->launchThread();
 }
 
 void showExportDialog (AudioEngine& engine, const juce::File& suggestedFolder, const juce::String& suggestedName, int format)

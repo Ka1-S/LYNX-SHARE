@@ -580,8 +580,10 @@ Layout vocodexLayout()
     v.push_back (knob (378, 178, 36, p ("Band width"), TR_NOOP ("Width"), 207));
     v.push_back (knob (435, 178, 28, p ("Mod band width"), nullptr, 0, noCaption));
     v.push_back (label (410, 201, 50, 12, TR_NOOP ("Mod width")));
-    v.push_back (knob (500, 178, 36, p ("Mod pitch"), TR_NOOP ("Mod pitch"), 207, bipolar));
-    v.back().captionW = 56; // round 190yz (ledger B-Vocodex 3c7256): the caption at the others' size ("MOD PITCH" was shrunk into the knob's width)
+    // round 190zj (B-Vocodex 3c7256): FL marks the modulator pitch shift with its gender icons, male at the left (down),
+    // female at the right (up), instead of a caption (capture plugrest2035_190yz/flshots/vocodex_D-w0.png)
+    v.push_back (knob (500, 178, 36, p ("Mod pitch"), nullptr, 0, noCaption | bipolar));
+    v.push_back (display (476, 199, 48, 14, "vxgender"));
     v.push_back (knob (560, 178, 36, p ("Unison"), TR_NOOP ("Unison"), 207, 0, 4));
     v.push_back (knob (379, 236, 22, p ("Flatness"), nullptr, 0, noCaption));
     v.push_back (label (354, 250, 50, 12, TR_NOOP ("Flatness")));

@@ -457,11 +457,14 @@ LiveUtility readUtility (const Element& device)
     u.midSideOn = device.boolean ("MidSideBalanceOn", false);
     u.midSide = manual (device, "MidSideBalance", 1.0);
     u.balance = std::clamp (manual (device, "Balance", 0.0), -1.0, 1.0);
+    u.bassHz = std::clamp (manual (device, "BassMonoFrequency", 120.0), 50.0, 500.0);
     return u;
 }
 
-bool utilityToUtility (const Element& device, EffectSlot& slot, Notes& notes)
+bool utilityToUtility (const Element& device, EffectSlot& slot, Notes& notes, bool* stage)
 {
+    if (stage != nullptr)
+        *stage = false;
     if (! has (device, "Gain") && ! has (device, "LegacyGain"))
         return false;
     const auto u = readUtility (device);
@@ -486,15 +489,31 @@ bool utilityToUtility (const Element& device, EffectSlot& slot, Notes& notes)
     p[1] = 0.5f;
     auto m = utilityMatrix (u);
     const auto fits = std::abs (m.ll) <= 2.0 && std::abs (m.rl) <= 2.0 && std::abs (m.lr) <= 2.0 && std::abs (m.rr) <= 2.0;
+    // round 190zj: Bass Mono, or a width / balance the matrix cannot hold, on the Utility's Live controls (see the header)
+    if (u.bassMono || ! fits)
+    {
+        auto front = u; // (phase, channel mode, Mono or the mid/side balance: Live's order, in the matrix)
+        const bool stageWidth = ! u.mono && ! u.midSideOn;
+        front.balance = 0.0;
+        if (stageWidth)
+            front.width = 1.0;
+        m = utilityMatrix (front); // (fits: at most |0.5| + |0.5| per coefficient)
+        if (stageWidth) // (also at 100 %: the stage's width is then a control of its own, linked to Live's Width)
+            p[(std::size_t) utilstage::width] = utilstage::storedOf ((float) (std::clamp (u.width, 0.0, 4.0) / 4.0));
+        p[1] = unit ((u.balance + 1.0) * 0.5);
+        p[(std::size_t) utilstage::liveBalance] = 1.0f;
+        if (u.bassMono)
+        {
+            p[(std::size_t) utilstage::bassMono] = 1.0f;
+            p[(std::size_t) utilstage::bassHz] = utilstage::storedOf (utilstage::bassKnobOfHz (u.bassHz));
+        }
+        if (stage != nullptr)
+            *stage = true;
+    }
     p[2] = linValue (m.ll, -2.0, 2.0);
     p[3] = linValue (m.rl, -2.0, 2.0);
     p[4] = linValue (m.lr, -2.0, 2.0);
     p[5] = linValue (m.rr, -2.0, 2.0);
-    if (! fits)
-        notes.approximated.push_back (std::abs (u.balance) > 1.0e-6 ? text ("width %.0f %% with a balance (Utility's matrix coefficients reach 2)", u.width * 100.0)
-                                                                    : text ("width %.0f %% (Utility's matrix reaches 300 %%)", u.width * 100.0));
-    if (u.bassMono)
-        notes.dropped.push_back (text ("Bass Mono (below %.0f Hz)", manual (device, "BassMonoFrequency", 120.0)));
     if (u.dcFilter)
         notes.dropped.push_back ("DC filter");
     return true;
@@ -506,9 +525,13 @@ std::optional<LiveUtility> liveUtilityOf (const EffectSlot& slot) noexcept
         return std::nullopt;
     const auto& p = slot.params;
     LiveUtility u;
-    if (std::abs (p[1] - 0.5f) > 1.0e-6f)
+    // round 190zj: the stage's width, Bass Mono and Live's balance law read back (they follow the matrix as Live's controls
+    // follow its phase / channel mode / Mono); the stage's own phase switches (after the matrix) and LYNX's balance law not
+    const bool stage = utilstage::stageUsed (p);
+    const bool liveBalance = stage && p[(std::size_t) utilstage::liveBalance] >= 0.5f;
+    if (stage && (p[(std::size_t) utilstage::phaseL] >= 0.5f || p[(std::size_t) utilstage::phaseR] >= 0.5f))
         return std::nullopt;
-    if (utilstage::stageUsed (p)) // (round 190yz: Live's own controls on the page, after the matrix: not read back here)
+    if (! liveBalance && std::abs (p[1] - 0.5f) > 1.0e-6f)
         return std::nullopt;
     if (p[0] <= 0.0f)
     {
@@ -531,8 +554,21 @@ std::optional<LiveUtility> liveUtilityOf (const EffectSlot& slot) noexcept
                 if (! utilityIsExact (c))
                     continue;
                 const auto m = utilityMatrix (c);
-                if (near (m.ll, ll) && near (m.rl, rl) && near (m.lr, lr) && near (m.rr, rr))
-                    return c;
+                if (! near (m.ll, ll) || ! near (m.rl, rl) || ! near (m.lr, lr) || ! near (m.rr, rr))
+                    continue;
+                if (stage) // (round 190zj)
+                {
+                    if (p[(std::size_t) utilstage::width] != 0.0f)
+                    {
+                        if (c.mono)
+                            return std::nullopt; // (a width after Mono: Live's Width is off while Mono is on)
+                        c.width = utilstage::widthOf (p[(std::size_t) utilstage::width]);
+                    }
+                    c.bassMono = p[(std::size_t) utilstage::bassMono] >= 0.5f;
+                    c.bassHz = c.bassMono ? utilstage::bassHzOf (p[(std::size_t) utilstage::bassHz]) : 120.0;
+                    c.balance = liveBalance ? std::clamp ((double) p[1] * 2.0 - 1.0, -1.0, 1.0) : 0.0;
+                }
+                return c;
             }
     return std::nullopt;
 }
@@ -700,13 +736,24 @@ std::optional<Translated> effectFromLiveDevice (const Element& device, const Con
     {
         t.from = "Utility";
         t.to = "Utility";
-        ok = utilityToUtility (device, t.slot, t.notes);
+        bool stage = false;
+        ok = utilityToUtility (device, t.slot, t.notes, &stage);
         // (round 190ym: around the hidden rest of a gain beyond ±24 dB, which stays: the knob covers rest ± 24 dB)
         const auto rest = (double) utilityWideDb (t.slot.params[6]);
         if (ok && ! device.boolean ("LegacyMode", false))
             link ("Gain", 0, [rest] (double gain) { return gain <= 0.0 ? 0.0f : std::max (1.0e-4f, linValue (dbOfGain (gain) - rest, -24.0, 24.0)); });
         // (190cx) no Balance link: Live's balance (constant power with a boost) sits in the Utility's matrix, which no
-        // single LYNX control moves — its automation / macros are listed as not carried instead of half-applied
+        // single LYNX control moves — its automation / macros are listed as not carried instead of half-applied.
+        // Round 190zj: on the Utility's Live controls (stage) the balance, the width and Bass Mono are controls of their
+        // own: linked (automation, macros, and the export writes LYNX's edits of them back)
+        if (ok && stage)
+        {
+            link ("Balance", 1, [] (double b) { return unit ((std::clamp (b, -1.0, 1.0) + 1.0) * 0.5); });
+            if (t.slot.params[(std::size_t) utilstage::width] != 0.0f)
+                link ("StereoWidth", utilstage::width, [] (double w) { return utilstage::storedOf ((float) (std::clamp (w, 0.0, 4.0) / 4.0)); });
+            link ("BassMono", utilstage::bassMono, [] (double on) { return on >= 0.5 ? 1.0f : 0.0f; });
+            link ("BassMonoFrequency", utilstage::bassHz, [] (double hz) { return utilstage::storedOf (utilstage::bassKnobOfHz (hz)); });
+        }
     }
     else if (tag == "Reverb")
     {

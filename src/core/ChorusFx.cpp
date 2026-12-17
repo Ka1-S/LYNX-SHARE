@@ -1,5 +1,7 @@
 #include "core/ChorusFx.h"
 
+#include "core/FxSleep.h"
+
 // FL's chorus family, exact engines (docs/analise/REA_rodada59.md). Clean-room: written from the behaviour, formulas
 // and data layouts described there; nothing of Image-Line's code or data is copied.
 //
@@ -219,6 +221,14 @@ struct Engine::Impl
             if (std::fabs ((double) s) < 1e-11)
                 s = 0.0f;
     }
+    // round 190zk: render's per-sample `phase[v] += inc[v]` and `w = (w + 1) & lineMask`, n times (unsigned and masked
+    // sums wrap the same way taken at once)
+    void rest (int n) noexcept
+    {
+        for (int v = 0; v < 3; ++v)
+            phase[v] += inc[v] * (std::uint32_t) n;
+        w = (w + n) & lineMask;
+    }
 };
 
 Engine::Engine() : d (std::make_unique<Impl>())
@@ -241,6 +251,7 @@ void Engine::load (const State& s) noexcept
 void Engine::reset (std::uint32_t p1, std::uint32_t p2, std::uint32_t p3) noexcept { d->reset (p1, p2, p3); }
 int Engine::param (int index) const noexcept { return d->raw[(std::size_t) index]; }
 void Engine::render (const float* in, float* out, int n) noexcept { d->render (in, out, n); }
+void Engine::rest (int n) noexcept { d->rest (n); }
 
 std::optional<State> parse (const std::vector<std::uint8_t>& state)
 {
@@ -305,11 +316,26 @@ public:
     {
         engine.setRate ((int) std::lround (sampleRate));
         engine.load (engine.raw()); // the rate-dependent values for this rate (as if FL had set it before the state)
+        restGuard.prepare (sampleRate); // round 190zk
     }
     // LYNX's reset = FL's "enabled" notification; the start phases FL draws at random are taken as 0
-    void reset() noexcept override { engine.reset(); }
+    void reset() noexcept override
+    {
+        engine.reset();
+        restGuard.reset(); // round 190zk
+    }
+    // Round 190zk (exact sleep, core/FxSleep.h): with zeros in, the cross filter and both delay lines hold +0 (b and a
+    // are >= 0, every read interpolates +0s, the wet sum is +0 + +0), whatever the LFOs read: no smoother, so the state
+    // is at rest at once but for the LFO phases and the write index, which a skipped block carries on (Engine::rest).
+    // reset() clears every other state (FL's "enabled": the start phases taken as 0, as a new engine).
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0);
+        if (restPass.skip())
+        {
+            engine.rest (n);
+            return;
+        }
         const auto s = fromParams (params.data());
         for (int i = 0; i < fruitychorusfx::params; ++i)
             if (s[(std::size_t) i] != engine.param (i))
@@ -343,6 +369,7 @@ private:
         }
     } engine;
     std::array<float, 1024> buf {};
+    fxsleep::Guard restGuard; // round 190zk
 };
 } // namespace
 
@@ -550,6 +577,18 @@ struct Core
         w = 0;
         std::fill (line.begin(), line.end(), 0.0f);
     }
+    // round 190zk: process() with zeros in and +0 everywhere in the lines and o[]: only the write position and the two
+    // phases per voice move (the same `++w` and frac steps, in the caller's rounding mode)
+    void rest (int n) noexcept
+    {
+        w = (std::uint16_t) (w + (unsigned) n);
+        for (int i = 0; i < n; ++i)
+            for (int l = 0; l < 4; ++l)
+            {
+                phM[l] = frac (incM[l] + phM[l]);
+                phV[l] = frac (incV[l] + phV[l]);
+            }
+    }
 };
 
 // RBJ low-/high-pass with α = sin ω (§2.4); designed in double, stored as float in the current rounding mode
@@ -699,6 +738,7 @@ struct Engine::Impl
             if (arachna)
             {
                 core[1].process (inL, inR);
+                heard1 = heard1 || inL != 0.0f || inR != 0.0f; // (round 190zk: -0 and, under DAZ, denormals write +0)
                 const auto& b = core[1].o;
                 sR = (((sR + b[7]) + b[6]) + (b[5] + b[4])) * bitsF (0x3E8FF594u);
                 sL = (((sL + b[3]) + b[2]) + (b[1] + b[0])) * bitsF (0x3E8FF594u);
@@ -728,6 +768,17 @@ struct Engine::Impl
             out[2 * i + 1] = inR * dry + yR * wet;
         }
     }
+    // round 190zk: n samples of render with zeros in, once the state is at rest (Engine::rest): no glide pending, fade
+    // at its end, lp / hp / lines / voice outputs at +0 (each write is +0 · gain + fb · +0, each read and filter step
+    // ends in + +0), so only the cores that run move, with render's rounding mode
+    void rest (int n) noexcept
+    {
+        CsrMode mode (0xE040u);
+        core[0].rest (n);
+        if (arachna)
+            core[1].rest (n);
+    }
+    bool heard1 = false; // round 190zk: core[1] has had sound in (it is cleared only when the engine is made)
 };
 
 Engine::Engine (int instance) : d (std::make_unique<Impl> (instance)) {}
@@ -747,6 +798,8 @@ void Engine::reset() noexcept
     d->core[0].clear();
 }
 void Engine::render (const float* in, float* out, int n) noexcept { d->render (in, out, n); }
+void Engine::rest (int n) noexcept { d->rest (n); }
+bool Engine::secondCoreHeard() const noexcept { return d->heard1; }
 
 std::uint32_t randState (int calls) noexcept
 {
@@ -814,10 +867,31 @@ public:
         engine.setRate (sampleRate);
         for (int i = 0; i < hyperchorusfx::params; ++i) // re-applied at this rate (FL loads the state after the rate)
             engine.setParam (i, engine.param (i));
+        restGuard.prepare (sampleRate); // round 190zk
     }
-    void reset() noexcept override { engine.reset(); }
+    // (round 190zk: FL's "disabled" leaves the ArachnaChor core as it is: clean again only if that core never heard sound)
+    void reset() noexcept override
+    {
+        engine.reset();
+        restGuard.reset();
+        if (! engine.secondCoreHeard())
+            restGuard.rested();
+    }
+    // Round 190zk (exact sleep, core/FxSleep.h): with zeros in, every delay line, voice output and filter of a clean
+    // Hyper Chorus holds +0 whatever its LFOs do (a line write is +0 · gain + fb · +0, the cubic read of +0s ends in
+    // + +0, the low / high pass ends in + c0 · +0 with c0 > 0, out = +0 · dry + +0 · wet). Parameter glides end within
+    // the guard's hold (|diff| < 1e-4 after a few hundred ms at any rate; a glide that stops short re-applies the same
+    // value), so a skipped block only carries on the write positions and LFO phases of the cores that run
+    // (Engine::rest). reset() keeps the second core and the phases: only a new effect, or one whose second core never
+    // heard sound, is clean (FreshOnly + rested()).
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0);
+        if (restPass.skip())
+        {
+            engine.rest (n);
+            return;
+        }
         const auto s = fromParams (params.data());
         for (int i = 0; i < hyperchorusfx::params; ++i)
         {
@@ -847,6 +921,7 @@ private:
     Engine engine;
     bool started = false;
     std::array<float, 1024> buf {};
+    fxsleep::Guard restGuard { fxsleep::Guard::FreshOnly {} }; // round 190zk
 };
 } // namespace
 
@@ -1172,13 +1247,10 @@ struct Engine::Impl
         const float c = (y2 - y0) * 0.5f, A = y1 - y2, B = A + c, D = (y3 - y1) * 0.5f + (B + A);
         return ((((D * f) - (D + B)) * f) + c) * f + y1;
     }
-    [[gnu::always_inline]] void sample (float& L, float& R, double tempo, double ppq) noexcept // (inlined: see render)
+    // the LFO for one sample (sync from the song position, the two shapes), the delay-time smoothers it feeds and the
+    // phase step (round 190zk: split out of sample() unchanged, so rest() runs the very same operations)
+    [[gnu::always_inline]] void lfoStep (float& lfoL, float& lfoR, double tempo, double ppq) noexcept
     {
-        if (mono)
-        {
-            const float v = (L + R) * 0.5f;
-            L = R = v;
-        }
         if (lastPpq < 0.0 && 0.0 <= ppq)
             started = true;
         lastPpq = ppq;
@@ -1192,7 +1264,6 @@ struct Engine::Impl
             inc = (float) ((tempo / 60.0) / period) * invFs;
         }
         const float p = phase, pr = (p + phaseDiff) - (float) (int) (p + phaseDiff);
-        float lfoL, lfoR;
         if (wave == 1)
         {
             lfoL = libSinf (p * 6.28318548f) * 0.5f + 0.5f;
@@ -1202,8 +1273,27 @@ struct Engine::Impl
             lfoL = tri (p), lfoR = tri (pr);
         dl = ((dd * lfoL + d1) - dl) * k + dl;
         dr = ((dd * lfoR + d1) - dr) * k + dr;
-        const float xL = fb * out[0] + L, xR = fb * out[1] + R;
         phase = (p + inc) - (float) (int) (p + inc);
+    }
+    // the mix and gain smoothers for one sample (round 190zk: split out of sample() unchanged)
+    [[gnu::always_inline]] void smoothStep (float& m, float& g) noexcept
+    {
+        m = (mixT - mixS) * k + mixS;
+        mixS = m;
+        g = (gainT - gainS) * k + gainS;
+        gainS = g;
+        gainS2 = (gainT - gainS2) * k + gainS2;
+    }
+    [[gnu::always_inline]] void sample (float& L, float& R, double tempo, double ppq) noexcept // (inlined: see render)
+    {
+        if (mono)
+        {
+            const float v = (L + R) * 0.5f;
+            L = R = v;
+        }
+        float lfoL, lfoR;
+        lfoStep (lfoL, lfoR, tempo, ppq);
+        const float xL = fb * out[0] + L, xR = fb * out[1] + R;
         float yL = pre.run (0, xL), yR = pre.run (1, xR);
         yL = bq2.run (0, bq1.run (0, yL));
         yR = bq2.run (1, bq1.run (1, yR));
@@ -1247,12 +1337,9 @@ struct Engine::Impl
             oR = oR + hiss * nf[1];
         }
         const float pL = post.run (0, oL), pR = post.run (1, oR);
-        const float m = (mixT - mixS) * k + mixS;
-        mixS = m;
+        float m, g;
+        smoothStep (m, g);
         const float dryArg = 1.0f - m;
-        const float g = (gainT - gainS) * k + gainS;
-        gainS = g;
-        gainS2 = (gainT - gainS2) * k + gainS2;
         const float dry = sqrtF (dryArg), wet = sqrtF (m);
         float sL = ((pL * wet) * polarity) + L * dry, sR = ((pR * wet) * polarity) + R * dry;
         if (gate)
@@ -1297,6 +1384,14 @@ struct Engine::Impl
         out[0] = out[1] = 0.0f;
         gateGain = 1.0f, gateCount = gateHold;
     }
+    // round 190zk: sample() with zeros in, at rest (Engine::rest): of what moves, only the LFO, the delay-time and the
+    // mix / gain smoothers (the lines, filters and feedback hold +0, the gate is open with the same count)
+    [[gnu::always_inline]] void restSample (double tempo, double ppq) noexcept
+    {
+        float lfoL, lfoR, m, g;
+        lfoStep (lfoL, lfoR, tempo, ppq);
+        smoothStep (m, g);
+    }
 };
 
 Engine::Engine (int instance) : d (std::make_unique<Impl> (instance)) {}
@@ -1325,6 +1420,19 @@ void Engine::flush() noexcept { d->flush(); }
         pos += step;
     }
 }
+// round 190zk: render's loop for a block of zeros at rest, without the audio (the same mode, positions and steps)
+void Engine::rest (int n, double tempo, double ppq, bool playing) noexcept
+{
+    CsrMode mode (0x8040u);
+    const double step = playing ? tempo / 60.0 / (double) d->fsF : 0.0;
+    double pos = playing ? ppq : -1.0;
+    for (int i = 0; i < n; ++i)
+    {
+        d->restSample (tempo, pos);
+        pos += step;
+    }
+}
+bool Engine::hissOn() const noexcept { return d->hiss > 0.0f; }
 
 std::optional<State> parse (const std::vector<std::uint8_t>& state)
 {
@@ -1399,11 +1507,46 @@ public:
         rate = sampleRate;
         engine.setRate (sampleRate);
         settleOrFlush();
+        restGuard.prepare (sampleRate); // round 190zk
+        restBlind = false;
     }
-    void reset() noexcept override { settleOrFlush(); }
+    void reset() noexcept override
+    {
+        settleOrFlush();
+        restGuard.reset(); // round 190zk
+        restBlind = false;
+    }
     void setSongPosition (double ticks) noexcept override { songTicks = ticks; }
     void setEngineRev (int rev) noexcept override { engineRev = rev; }
+    // Round 190zk (exact sleep, core/FxSleep.h): with Hiss at 0 and zeros in, a clean Vintage Chorus holds +0 in its
+    // delay lines, filters and feedback whatever its LFO does (each filter step ends in + b0 · +0 with b0 >= 0, the
+    // cubic read of +0s ends in + +0, the wet and dry sums of +0s are +0) and its gate (threshold 0) stays open with
+    // the same count. Its LFO and the delay-time smoothers it feeds, and the mix / gain smoothers, keep moving: a
+    // skipped block runs exactly those (Engine::rest: Impl::lfoStep and smoothStep, the code sample() runs, with
+    // render's chunks, song positions and rounding mode). Hiss > 0 is sound of its own (the noise generator, its
+    // filter, the post filter and the gate): from a block with it the guard is not asked until reset(), which clears
+    // all of that (flush / settle: lines, filters, gate; the noise seeds are read only with Hiss on).
     void process (float* left, float* right, int n, const EffectParams& params, double bpm) noexcept override
+    {
+        if (restBlind)
+        {
+            run (left, right, n, params, bpm);
+            return;
+        }
+        fxsleep::Pass restPass (restGuard, left, right, n, params, bpm);
+        if (restPass.skip())
+        {
+            const double beats = songTicks / (double) lynx::ppq;
+            for (int o = 0; o < n; o += 512)
+                engine.rest (std::min (512, n - o), bpm, beats + (double) o * bpm / 60.0 / rate, songTicks >= 0.0);
+            return;
+        }
+        run (left, right, n, params, bpm);
+        restBlind = engine.hissOn();
+    }
+
+private:
+    void run (float* left, float* right, int n, const EffectParams& params, double bpm) noexcept
     {
         const auto s = fromParams (params.data());
         bool changed = false;
@@ -1457,6 +1600,8 @@ private:
 
     static constexpr int warmUpSamples = 1536;
     Engine engine;
+    fxsleep::Guard restGuard; // round 190zk
+    bool restBlind = false;   // round 190zk: Hiss has been on since the last reset()
     bool started = false;
     int engineRev = 0;
     double songTicks = -1.0, rate = 44100.0;

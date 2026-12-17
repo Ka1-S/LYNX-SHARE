@@ -90,6 +90,9 @@ public:
     // after FL has been running for a while
     void settle() noexcept;
     void process (float* left, float* right, int n) noexcept; // in place
+    // round 190zk: n samples of zeros in with the audio state at rest (core/FxSleep.h): only what moves with time alone
+    // is carried on, with process()'s operations; false (nothing done) when that cannot be done exactly
+    bool rest (int n) noexcept;
 
     struct Dsp;
 

@@ -3,6 +3,7 @@
 #include "engine/CrossClipboard.h"
 #include "engine/ProjectFile.h"
 #include "core/CrossPaste.h"
+#include "core/Effects.h" // round 190zh (makeEffectSlot)
 #include "core/Groove.h"
 #include "ui/ProjectViewState.h" // round 190zc (juce_core only)
 #include <cstdio>
@@ -437,6 +438,38 @@ void mixerStereo190zc()
     EXPECT (back.has_value() && ! back->automations.empty() && back->automations.back().target == want);
 }
 
+// Round 190zh (audit C-automation a324c5): FL's slot switch, the track EQ, the master pitch and the main swing keep their
+// targets through a .lynx save and reopen, written by name (the slot, the EQ quantity · 3 + band kept)
+void flTargets190zh()
+{
+    auto song = source();
+    while (song.mixer.size() < 2)
+        song.mixer.emplace_back();
+    song.mixer[1].effects.push_back (makeEffectSlot (EffectKind::distortion));
+    const AutomationTarget targets[] { { AutomationTargetKind::effectEnabled, 1, 0, 0 }, { AutomationTargetKind::mixerEq, 1, 0, 7 },
+                                       { AutomationTargetKind::masterPitch, 0, 0, 0 }, { AutomationTargetKind::swing, 0, 0, 0 } };
+    for (const auto& t : targets)
+    {
+        Automation a;
+        a.name = "Target";
+        a.target = t;
+        AutomationPoint p;
+        p.tick = 0;
+        p.value = 0.75f;
+        a.points = { p };
+        song.automations.push_back (a);
+    }
+    const auto json = ProjectFile::toJson (song);
+    for (const auto* name : { "\"effectEnabled\"", "\"mixerEq\"", "\"masterPitch\"", "\"swing\"" })
+        EXPECT (json.contains (name));
+    juce::String error;
+    const auto back = ProjectFile::fromJson (json, error);
+    EXPECT (back.has_value() && back->automations.size() >= 4);
+    if (back.has_value() && back->automations.size() >= 4)
+        for (std::size_t k = 0; k < 4; ++k)
+            EXPECT (back->automations[back->automations.size() - 4 + k].target == targets[k]);
+}
+
 int main()
 {
     sideFolder().deleteRecursively();
@@ -448,6 +481,7 @@ int main()
     trialMark190qt();
     projectViews190zc();
     mixerStereo190zc();
+    flTargets190zh();
     sideFolder().deleteRecursively();
     std::printf ("cross-window clipboard tests: %d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

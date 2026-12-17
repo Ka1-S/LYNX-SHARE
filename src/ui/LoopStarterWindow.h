@@ -18,7 +18,8 @@ namespace lynx::loopstarterui
 // The configuration, presets and sample library (FL's when installed, else LYNX's own), read once.
 const loopstarter::Sources& sources();
 
-void open (AudioEngine& engine);
+// `startLoop` (round 190zg-A, the Start page's Launch Loop Starter): a new loop of the genre shown, as FL's "Start a new loop"
+void open (AudioEngine& engine, bool startLoop = false);
 
 // the per-channel actions (also used by the Channel Rack's menu)
 void replaceSamples (AudioEngine& engine, const std::vector<int>& channels); // locked ones stay when more than one

@@ -295,35 +295,12 @@
         return ok;
     }
 
-    // ------------------------------------------------------------------------------------------------ --editorshots
-    // Every native editor offscreen: each effect kind on insert 1 (the editor the mixer opens: Facet EQ's, a Pro editor,
-    // else the native one) and each instrument engine's channel window (FL's Default preset where the engine starts from
-    // one, LYNX's bank otherwise). <outdir>/<slug>.png + index.tsv (kind, slug, name, file, width, height, note).
-    bool runEditorShots190wi (const juce::File& outdir, const juce::String& onlyList)
+    // round 190zg: every editor --editorshots makes (the natives' effect editors, then the instruments' channel windows), one
+    // at a time, each in its own offline engine; also the text-fit gate's (its "Make the plugin editors count")
+    void forEachEditor190zg (const std::function<bool (const juce::String&)>& wanted,
+                             const std::function<void (juce::Component&, const juce::String&, const juce::String&, const juce::String&)>& visit,
+                             const std::function<void (const juce::String&, const juce::String&, const juce::String&)>& failed)
     {
-        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-        outdir.createDirectory();
-        juce::StringArray only;
-        only.addTokens (onlyList.toLowerCase(), ",", "");
-        only.removeEmptyStrings();
-        auto slug = [] (juce::String n) { return n.toLowerCase().retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789 -").trim().replaceCharacter (' ', '-'); };
-        auto wanted = [&] (const juce::String& name) { return only.isEmpty() || only.contains (name.toLowerCase()) || only.contains (slug (name)); };
-        juce::StringArray index { "kind\tslug\tname\tfile\twidth\theight\tnote" };
-        auto made = 0, failed = 0;
-        auto save = [&] (juce::Component& c, const juce::String& kind, const juce::String& name, const juce::String& note) {
-            const auto id = kind + "-" + slug (name);
-            if (c.getWidth() <= 0 || c.getHeight() <= 0)
-            {
-                index.add (kind + "\t" + id + "\t" + name + "\t\t0\t0\tempty editor");
-                ++failed;
-                return;
-            }
-            const auto file = outdir.getChildFile (id + ".png");
-            saveSnapshot (c, file.getFullPathName());
-            index.add (kind + "\t" + id + "\t" + name + "\t" + lynx::shot::file (file).getFileName() + "\t" + juce::String (c.getWidth()) + "\t"
-                       + juce::String (c.getHeight()) + "\t" + note);
-            ++made;
-        };
         static const std::set<lynx::EffectKind> skipped { lynx::EffectKind::plugin, lynx::EffectKind::parallel, lynx::EffectKind::hardwareInsert };
         for (int k = 0; k <= (int) lynx::lastEffectKind; ++k)
         {
@@ -334,8 +311,7 @@
             auto slot = lynx::natives::newEffect (kind, lynx::flStudioAccess());
             if (! slot)
             {
-                index.add ("fx\tfx-" + slug (name) + "\t" + name + "\t\t0\t0\tneeds FL Studio");
-                ++failed;
+                failed ("fx", name, "needs FL Studio");
                 continue;
             }
             lynx::AudioEngine offline (false);
@@ -351,13 +327,12 @@
                                                                                       : lynx::makeNativeEffectEditor (offline, 1, 0, 1.0f, 0);
             if (editor == nullptr)
             {
-                index.add ("fx\tfx-" + slug (name) + "\t" + name + "\t\t0\t0\tno editor");
-                ++failed;
+                failed ("fx", name, "no editor");
                 continue;
             }
             editor->setVisible (true);
             offline.dispatchPendingMessages();
-            save (*editor, "fx", name, facet ? "facet" : pro ? "pro" : "native");
+            visit (*editor, "fx", name, facet ? "facet" : pro ? "pro" : "native");
         }
         std::vector<std::pair<juce::String, lynx::ChannelDef>> channels;
         for (const auto& [name, kind] : std::vector<std::pair<const char*, lynx::InstrumentKind>> {
@@ -378,8 +353,7 @@
                 c = lynx::banks::defaultChannel (e.kind, e.name);
             if (! c)
             {
-                index.add ("inst\tinst-" + slug (e.name) + "\t" + e.name + "\t\t0\t0\tno channel (needs FL Studio)");
-                ++failed;
+                failed ("inst", e.name, "no channel (needs FL Studio)");
                 continue;
             }
             channels.push_back ({ e.name, *c });
@@ -398,15 +372,121 @@
             auto frame = lynx::makeChannelFrame (offline, 0, 0);
             if (frame == nullptr)
             {
-                index.add ("inst\tinst-" + slug (name) + "\t" + name + "\t\t0\t0\tno channel window");
-                ++failed;
+                failed ("inst", name, "no channel window");
                 continue;
             }
             frame->setVisible (true);
             offline.dispatchPendingMessages();
-            save (*frame, "inst", name, "channel window");
+            visit (*frame, "inst", name, "channel window");
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ --editorshots
+    // Every native editor offscreen: each effect kind on insert 1 (the editor the mixer opens: Facet EQ's, a Pro editor,
+    // else the native one) and each instrument engine's channel window (FL's Default preset where the engine starts from
+    // one, LYNX's bank otherwise). <outdir>/<slug>.png + index.tsv (kind, slug, name, file, width, height, note).
+    bool runEditorShots190wi (const juce::File& outdir, const juce::String& onlyList)
+    {
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        outdir.createDirectory();
+        juce::StringArray only;
+        only.addTokens (onlyList.toLowerCase(), ",", "");
+        only.removeEmptyStrings();
+        auto slug = [] (juce::String n) { return n.toLowerCase().retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789 -").trim().replaceCharacter (' ', '-'); };
+        auto wanted = [&] (const juce::String& name) { return only.isEmpty() || only.contains (name.toLowerCase()) || only.contains (slug (name)); };
+        juce::StringArray index { "kind\tslug\tname\tfile\twidth\theight\tnote" };
+        auto made = 0, failed = 0;
+        // Round 190zj: LYNX_EDITORSHOT_PAINTS=<n>: each editor is painted n more times off screen after its shot, and the
+        // message thread's instructions per paint (the median; platform::ThreadInstructions, Linux) go to <outdir>/paint.tsv:
+        // the paint gate's measure for plugin editors (--paintbench draws the main views only)
+        const auto paints = juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORSHOT_PAINTS", {}).getIntValue();
+        juce::StringArray paintRows { "slug\twidth\theight\tinstructions_median\tpaints" };
+        auto save = [&] (juce::Component& c, const juce::String& kind, const juce::String& name, const juce::String& note) {
+            const auto id = kind + "-" + slug (name);
+            if (c.getWidth() <= 0 || c.getHeight() <= 0)
+            {
+                index.add (kind + "\t" + id + "\t" + name + "\t\t0\t0\tempty editor");
+                ++failed;
+                return;
+            }
+            const auto file = outdir.getChildFile (id + ".png");
+            saveSnapshot (c, file.getFullPathName());
+            if (paints > 0)
+            {
+                const lynx::platform::ThreadInstructions counter;
+                std::vector<long long> counts;
+                for (int r = 0; r < paints; ++r)
+                {
+                    const auto i0 = counter.now();
+                    const auto image = lynx::shot::paint (c, lynx::theme::panel);
+                    const auto i1 = counter.now();
+                    if (i0 >= 0 && i1 >= i0 && image.isValid())
+                        counts.push_back (i1 - i0);
+                }
+                std::sort (counts.begin(), counts.end());
+                paintRows.add (id + "\t" + juce::String (c.getWidth()) + "\t" + juce::String (c.getHeight()) + "\t"
+                               + (counts.empty() ? juce::String ("-1") : juce::String ((juce::int64) counts[counts.size() / 2])) + "\t" + juce::String ((int) counts.size()));
+            }
+            index.add (kind + "\t" + id + "\t" + name + "\t" + lynx::shot::file (file).getFileName() + "\t" + juce::String (c.getWidth()) + "\t"
+                       + juce::String (c.getHeight()) + "\t" + note);
+            ++made;
+        };
+        forEachEditor190zg (wanted, [&] (juce::Component& c, const juce::String& kind, const juce::String& name, const juce::String& note) { save (c, kind, name, note); },
+                            [&] (const juce::String& kind, const juce::String& name, const juce::String& note) {
+                                index.add (kind + "\t" + kind + "-" + slug (name) + "\t" + name + "\t\t0\t0\t" + note);
+                                ++failed;
+                            });
+        // round 190zj (sub-round fxui): the editors whose page follows the slot's state, in a second state each:
+        // Distructor's module pages (Aperture, a low shelf, a chorus, an empty place) and Prism's Live EQ Three face
+        // (integration 5: after round 190zg's forEachEditor190zg, so only --editorshots makes them, as 190zj had it)
+        for (const auto& variant : { juce::String ("Distructor modules"), juce::String ("EQ Three face") })
+        {
+            if (! wanted (variant))
+                continue;
+            const auto distr = variant.startsWith ("Distructor");
+            auto slot = lynx::natives::newEffect (distr ? lynx::EffectKind::distructor : lynx::EffectKind::prismMultiband, lynx::flStudioAccess());
+            if (! slot)
+                continue;
+            if (distr)
+            {
+                const auto* t = lynx::stateparams::tableFor (lynx::EffectKind::distructor);
+                auto bytes = slot->state.vec();
+                namespace ds = lynx::distructor;
+                for (const auto& [index, raw] : std::vector<std::pair<int, int>> { { ds::stateControlIndex (0, 0), 0 }, { ds::stateControlIndex (0, 2), 15 },
+                                                                                  { ds::stateControlIndex (1, 0), 1 }, { ds::stateControlIndex (1, 3), 19 },
+                                                                                  { ds::stateControlIndex (2, 0), 2 }, { ds::stateControlIndex (2, 8), 2 } })
+                    bytes = t->with (bytes, index, raw);
+                if (const auto s = ds::parseBlob (bytes); s && s->modules.size() == 4) // (the fourth place empty: FL's "+")
+                {
+                    auto st = *s;
+                    st.modules.pop_back();
+                    bytes = ds::serialize (st);
+                }
+                slot->state = bytes;
+            }
+            else
+            {
+                slot->params[(std::size_t) lynx::dyn::prism::eqThreeFace] = 1.0f;
+                slot->params[(std::size_t) lynx::dyn::prism::eqThreeKill0 + 1] = 1.0f; // (M killed)
+                for (const auto& [p, v] : lynx::dyn::prism::eqThreeEdit (slot->params, lynx::dyn::prism::eqThreeKill0 + 1, 1.0f))
+                    slot->params[(std::size_t) p] = v;
+            }
+            lynx::AudioEngine offline (false);
+            auto song = lynx::Song::makeDefault();
+            song.mixer.resize (2);
+            song.mixer[1].effects.assign (1, *slot);
+            offline.setSong (std::move (song));
+            offline.dispatchPendingMessages();
+            auto editor = lynx::makeNativeEffectEditor (offline, 1, 0, 1.0f, 0);
+            if (editor == nullptr)
+                continue;
+            editor->setVisible (true);
+            offline.dispatchPendingMessages();
+            save (*editor, "fx", variant, "native (round 190zj variant)");
         }
         outdir.getChildFile ("index.tsv").replaceWithText (index.joinIntoString ("\n") + "\n");
+        if (paints > 0)
+            outdir.getChildFile ("paint.tsv").replaceWithText (paintRows.joinIntoString ("\n") + "\n");
         outdir.getChildFile ("textfit.txt").replaceWithText (textFitLog().joinIntoString ("\n") + "\n");
         const auto log = juce::SystemStats::getEnvironmentVariable ("LYNX_TEXTFIT_LOG", {});
         if (log.isNotEmpty())

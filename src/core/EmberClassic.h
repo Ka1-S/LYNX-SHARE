@@ -151,6 +151,31 @@ private:
             }
         }
 
+        // Round 190zk (CPU, the same samples): two channels' oversamplers in step, block by block — each one's stages and
+        // curve calls as process() runs them (its samples in the same order, its own state), so `f2 (a, b)` may work out
+        // channel a's and channel b's curve at oversampled sample i together
+        template <typename F2>
+        static void processPair (Os4& oa, Os4& ob, float* xa, float* xb, int n, F2&& f2) noexcept
+        {
+            constexpr int block = 64;
+            std::array<float, 2 * block> twiceA, twiceB;
+            std::array<float, 4 * block> fourA, fourB;
+            for (int start = 0; start < n; start += block)
+            {
+                const int m = std::min (block, n - start);
+                halfband::upBlock (oa.st[0], xa + start, m, twiceA.data());
+                halfband::upBlock (oa.st[1], twiceA.data(), 2 * m, fourA.data());
+                halfband::upBlock (ob.st[0], xb + start, m, twiceB.data());
+                halfband::upBlock (ob.st[1], twiceB.data(), 2 * m, fourB.data());
+                for (int i = 0; i < 4 * m; ++i)
+                    f2 (fourA[(std::size_t) i], fourB[(std::size_t) i]);
+                halfband::downBlock (oa.st[1], fourA.data(), 2 * m, twiceA.data());
+                halfband::downBlock (oa.st[0], twiceA.data(), m, xa + start);
+                halfband::downBlock (ob.st[1], fourB.data(), 2 * m, twiceB.data());
+                halfband::downBlock (ob.st[0], twiceB.data(), m, xb + start);
+            }
+        }
+
     private:
         struct Stage
         {
@@ -170,7 +195,10 @@ private:
         Os4 os;
         std::vector<float> dry;                 // delay line of the dry input (latency samples)
         std::vector<float> wetPad;              // the wet path's pad up to the latency
-        std::array<float, 64> styleHist {}, cutHist {};
+        // (round 190zk: each ring twice over, [i] = [i + 64], so a tap run reads one piece; the style ring holds the floats as
+        // doubles, the values its double taps multiplied)
+        std::array<double, 128> styleHist {};
+        std::array<float, 128> cutHist {};
         int dryPos = 0, stylePos = 0, cutPos = 0, padPos = 0;
     };
     static constexpr int maxBlock = 2048;
@@ -178,6 +206,8 @@ private:
     void block (float* left, float* right, int n) noexcept;
     float curve (float v, double& env, double& servo) const noexcept;
     float curveFast (float v, double& env, double& servo) const noexcept;
+    // round 190zk: curveFast on both channels at once (its four curve sides in the four lanes of one vector)
+    void curveFastPair (float& va, double& envA, double& servoA, float& vb, double& envB, double& servoB) const noexcept;
 
     double sr = 48000.0;
     Settings s;
@@ -187,6 +217,6 @@ private:
     std::array<float, 31> cut {};               // High cut taps (linear phase, centre at 15)
     double gain = 1.0, out = 1.0, dcA = 0.0, envA = 0.0, envR = 0.0, dryGain = 1.0, servoK = 0.0, servoLeak = 0.0, servoRest = 0.0;
     std::array<Channel, 2> ch;
-    std::vector<float> wet;
+    std::vector<float> wet, wet2;
 };
 } // namespace lynx::emberclassic

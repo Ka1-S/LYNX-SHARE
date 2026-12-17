@@ -627,6 +627,7 @@ public:
     // (the samples rendered since the chunk began: where the next note falls in it)
     void beginChunk (int) noexcept override { hwPos = 0; }
     void render (float*, float*, int n, float, float) noexcept override { hwPos += n; }
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override { return true; }
     void setFlWrapperVelocity (bool on) noexcept override { flVelocity = on; }
     void setNextNoteColour (int colour) noexcept override { nextColour = colour & 15; }

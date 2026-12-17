@@ -59,6 +59,7 @@ The Settings window has eight pages: Audio, MIDI, General, Theme, Files, LYNX ex
 | `Note names`, `Black notes` | English, Germanic or solfège names, with sharps or flats |
 | `Plugin style` | The look of the built-in plugin windows: automatic, or one style for every plugin |
 | `Animations`, `Animation rate` | Interface animations, and how often the playhead and meters move |
+| `Slower animation while LYNX SHARE is in the background` | Windows and macOS: while another program has the focus, the playhead and meters move at most 30 times a second (on by default; saves CPU) |
 | `Draw with the GPU (Direct2D)` | Turn off if the graphics driver crashes or the screen flickers |
 | Startup | Splash screen, startup sound, and looking for new plugins in the background at every start |
 | Editing | Typing keyboard to piano, keeping channel editors open, remembering the seek time, looping stretched pattern clips |

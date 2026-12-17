@@ -1466,7 +1466,7 @@ void IconButton::paintFlTile (juce::Graphics& g, bool highlighted, bool down)
     else if (on)
     {
         fill = fill.overlaidWith (onColour).interpolatedWith (fill.overlaidWith (onColour.brighter (0.12f)), h);
-        edge = colour::accent.withAlpha (0.5f);
+        edge = colour::accent.withAlpha (theme::alpha::line);
     }
     else if (h > 0.0f)
     {

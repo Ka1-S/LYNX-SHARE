@@ -10,6 +10,7 @@
 #include <array>
 #include <atomic>
 #include <bit>
+#include <limits>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -1033,6 +1034,7 @@ public:
             v.active = false;
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     // idle once no voice sounds and the effects' tails have been silent for 3 s (delay lines are up to 2 s)
     bool idle() const noexcept override
     {
@@ -1512,6 +1514,29 @@ public:
         mailbox.write (p);
         pitchCents.store (channel.sampler.pitch * 100.0f);
         endGrid.store (channel.engineRev >= 18, std::memory_order_relaxed); // (round 190yu, see render)
+        flStart.store (channel.engineRev >= 20, std::memory_order_relaxed); // (round 190zf, see noteOn)
+    }
+
+    // Round 190zf (ChannelDef::engineRev 20, fxinst/NOTES.md). engine_x64.dll's voice constructor seeds each of the 99
+    // voices' noise generators from one process-wide generator (x -> x * 0x1c3c718d - 0xaf2c25b) stepped 1000 times per
+    // voice, starting from 0 when the DLL loads, so the first voice's mallet noise starts from that generator's state after
+    // 1000 steps (FL's renders of the noise presets without "noise retrigger": the first hit from -36…-40 to -67 dB)
+    static constexpr std::uint32_t firstVoiceSeed() noexcept
+    {
+        std::uint32_t x = 0;
+        for (int i = 0; i < 1000; ++i)
+            x = x * 0x1c3c718du - 0xaf2c25bu;
+        return x;
+    }
+    // ... and FL hands the voice its velocity as a MIDI value: the note's Init.Vol (LYNX velocity v: (11^(1.28 v) - 1) / 10)
+    // goes back to trunc(127 ln(1 + 10 Init.Vol) / ln 21) in float (host side), and the morph uses sqrt(that / 127)
+    // (REA_rodada28 §2.2; FL's DnB MidTom first hit -45 -> -85 dB)
+    static double flVelocity (float velocity) noexcept
+    {
+        const auto iv = (std::pow (11.0, 1.28 * std::clamp ((double) velocity, 0.0, 1.0)) - 1.0) / 10.0;
+        const auto x = (float) iv * 10.0f + 1.0f;
+        const auto v7 = std::clamp ((int) ((float) std::log ((double) x) * 0.3284587264060974f * 127.0f), 0, 127);
+        return std::sqrt ((double) ((float) v7 * (1.0f / 127.0f)));
     }
 
     // automation (round 168p): the clip's 0…1 over the knob's range, taken at the next hit (as the page's knobs)
@@ -1543,7 +1568,18 @@ public:
         slide = {};
         slide.anchor (NAN); // (the channel porta's glide-in, round 168l; the live pitch is not tracked here)
         mailbox.read (raw);
-        computeParams (std::sqrt (std::clamp ((double) velocity, 0.0, 1.0)));
+        const auto fl20 = flStart.load (std::memory_order_relaxed);
+        if (constexpr auto s0 = firstVoiceSeed(); fl20 && ! hitOnce)
+            seed = s0; // (round 190zf: the first voice's noise state before its first hit)
+        hitOnce = true;
+        if (fl20)
+        {
+            if (! (velocity == flVelIn)) // (round 190zf: FL's law once per velocity, CPU)
+                flVelIn = velocity, flVelOut = flVelocity (velocity);
+            computeParams (flVelOut);
+        }
+        else
+            computeParams (std::sqrt (std::clamp ((double) velocity, 0.0, 1.0)));
         e = amp;
         if (retrig)
             seed = noiseSeed;
@@ -1568,6 +1604,7 @@ public:
 
     void noteOff (int) noexcept override {}
     void allNotesOff() noexcept override { sounding = false; }
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override { return ! sounding; }
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
@@ -1811,6 +1848,10 @@ private:
     std::array<float, 2> previous {}, current {};
     int silentFor = 0;
     std::atomic<bool> endGrid { false }; // round 190yu: the end test on the voice's own 512-sample grid (revision 18)
+    std::atomic<bool> flStart { false }; // round 190zf: FL's first noise state and MIDI velocity (revision 20)
+    bool hitOnce = false; // (round 190zf: a note has started since the instrument was made)
+    float flVelIn = std::numeric_limits<float>::quiet_NaN();
+    double flVelOut = 0.0;
     static constexpr int endEvery = 512;
     long long sinceHit = 0;
 };
@@ -2133,6 +2174,7 @@ public:
     }
 
     void allNotesOff() noexcept override { active = false; }
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override { return ! active; }
 
     // issue #271: a slide note's velocity moves the voice's Final.Vol (one voice: BooBass is monophonic)

@@ -120,6 +120,7 @@ inline constexpr std::string_view onSince0135Simple[] = { "mixer.loudnessSimple"
 // Playlist doesn't show), the areas' tones; and the Simple layout's wheel scrolls a track a notch (issues #488 / #489; no
 // FL gesture: the Pattern layout keeps FL's wheel)
 inline constexpr std::string_view onSince0135[] = {
+    "playlist.tempoBeatPreview", // round 190zk-C: visual only, a picture in the Tempo detection dialog
     "playlist.channelVolumeCue", // issue #376
     "playlist.insertSoloCue",    // issue #377
     "appearance.areaTones",      // issue #422: the areas' own tones (Theme.h colour::areas)
@@ -136,6 +137,13 @@ inline constexpr std::string_view onSince0135[] = {
     // (FL has them only in its main Edit menu); two menu items, no gesture: "FL-exact" turns it off
     "pianoRoll.undoItems",
     "record.captureReady", // round 190zb (F-captureMidi): a dot on Record, visual only; "FL-exact" turns it off
+    // round 190zk (round 190zh's owner decision 1): a slot an automation clip switches (new in 0.1.35) crossfades as the
+    // slot's own switch always did; "FL-exact" turns it off (FL's step)
+    "mixer.automatedSlotFade",
+    "mixer.sleepingSlots", // round 190zk (E-smartDisable a24bfd): a dim LED on a sleeping slot, visual only
+    // round 190zg (owner decision D6 of round 190zb, option a): the audio editor's undo keys follow Alternate undo mode, and
+    // undo for large samples starts on; "FL-exact" gives FL Edison's (Ctrl+Z toggles, the box starts unticked)
+    "audioEditor.alternateUndo", "audioEditor.largeUndo",
     "plugins.formatInTitle", // issue #522 (round 190zs): "[VST3]" in plugin windows' titles, visual only; "FL-exact" turns it off
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
@@ -155,6 +163,7 @@ inline constexpr std::string_view gestureOn[] = {
     "general.escClearsSelection", "playlist.dragMovesTracks", "editing.pasteOsFiles", "mixer.slotDragCopy",
     "rack.shiftDragSelection", "simple.wheelByTrack", "playlist.midiDrop", "browser.tabCompletes",
     "simple.pastePreview", // (round 190yv: Ctrl+V in the Simple layout)
+    "audioEditor.alternateUndo", // (round 190zg: Ctrl+Z in the audio editor)
 };
 // On by default and changing the sound or its timing (the page's intro names each one, from this list)
 inline constexpr std::string_view soundOn[] = {

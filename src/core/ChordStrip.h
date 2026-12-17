@@ -28,6 +28,7 @@
 #include <functional>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <random>
 #include <string>
@@ -58,6 +59,12 @@ struct Block
     int fixedBass = -1;          // FL's Fixed bass: a pitch class kept when the chord is regenerated; -1 = none
     Voicing voicing = Voicing::block;
     int colour = -1;             // FL's Color 1 … 8 (LYNX note colour 0 … 7); -1 = the channel's own
+    // Round 190zk-C (FL's render law, REA chordtool2-spec §1.2): the block's reference pitch (FL's reference_pitch: its
+    // main notes sit in [ref, ref + 11]) as a shift from the strip's default (12 x (octave + 1) + the key root nearest
+    // C), so the Octave and the key move every block with them. Generate nudges it, Invert and Transpose move it.
+    int refShift = 0;
+    // Round 190zk-C (FL's chord drag, REA chordtool2-spec §5): empty time before the block (a slide leaves a gap)
+    std::int64_t gap = 0;
 
     bool operator== (const Block&) const = default;
 };
@@ -67,14 +74,21 @@ struct Strip
     int tonic = 0;               // pitch class of the key
     bool minor = false;          // FL's "Major (Ionian)" / "Minor Natural (Aeolian)"
     std::vector<Block> blocks;
+    // Round 190zk-C: LYNX's "Smooth voicing" (root position, each chord inverted to stay close to the one before: the
+    // law before 190zk-C) instead of FL's render law (every block's notes in its reference window). voiceLead sets it.
+    bool lynxSmooth = false;
 
+    // block i's start (its gap included: the blocks before it, their gaps and its own); i = the count: the strip's end
     std::int64_t startOf (std::size_t i) const noexcept
     {
         std::int64_t t = 0;
         for (std::size_t k = 0; k < i && k < blocks.size(); ++k)
-            t += blocks[k].length;
+            t += blocks[k].gap + blocks[k].length;
+        if (i < blocks.size())
+            t += blocks[i].gap;
         return t;
     }
+    std::int64_t endOf (std::size_t i) const noexcept { return i < blocks.size() ? startOf (i) + blocks[i].length : startOf (i); }
     std::int64_t length() const noexcept { return startOf (blocks.size()); }
     bool operator== (const Strip&) const = default;
 };
@@ -200,6 +214,14 @@ inline int smoothInversion (Block b, int octave, const std::vector<int>& previou
 
 inline void voiceLead (Strip& s, int octave, bool smooth, bool lockedToo = false)
 {
+    s.lynxSmooth = smooth; // (round 190zk-C: off = FL's render law, where the inversion is read back from the notes)
+    if (! smooth)
+    {
+        for (auto& b : s.blocks)
+            if (! b.locked || lockedToo)
+                b.inversion = 0;
+        return;
+    }
     std::vector<int> previous;
     for (auto& b : s.blocks)
     {
@@ -207,6 +229,231 @@ inline void voiceLead (Strip& s, int octave, bool smooth, bool lockedToo = false
             b.inversion = smooth ? smoothInversion (b, octave, previous) : 0;
         previous = mainKeys (b, octave);
     }
+}
+
+// --- FL's render law (round 190zk-C; REA /mnt/e/lynx-work/dsp035_190zk/c/rea/chordtool2-spec.md §1) ----------------
+// FL places every main note's pitch class at the lowest pitch at or above the block's reference pitch (so the chord
+// sits in one octave window and consecutive chords share it: FL does no voice leading); with 4 or more notes the 7th
+// (else the 3rd) goes under the others; the bass is its pitch class at the lowest pitch at or above ref − 24 (two
+// octaves under the window); ⇕ is read back from which chord tone ends up lowest. LYNX's octave 4 = FL's Octave 5.
+
+// The key root nearest C (−5 … +6): C 0, D +2, F +5, F# +6, G −5, A −3 (FL's key offset of a new block's ref)
+inline int keyOffset (int tonic) noexcept { return pc (tonic + 5) - 5; }
+inline int defaultRef (const Strip& s, int octave) noexcept { return 12 * (std::clamp (octave, 0, 8) + 1) + keyOffset (s.tonic); }
+// The block's reference pitch (FL keeps it within 24 … 96)
+inline int refOf (const Strip& s, const Block& b, int octave) noexcept { return std::clamp (defaultRef (s, octave) + b.refShift, 24, 96); }
+
+namespace detail
+{
+inline int lowestAtOrAbove (int pitchClass, int floor) noexcept { return floor + pc (pitchClass - floor); }
+inline bool isThird (int iv) noexcept { return pc (iv) == 3 || pc (iv) == 4; }
+inline bool isSeventh (const Chord& c, int iv) noexcept
+{
+    const auto dim = std::find (c.intervals.begin(), c.intervals.end(), 6) != c.intervals.end()
+                     && std::find (c.intervals.begin(), c.intervals.end(), 3) != c.intervals.end()
+                     && std::find (c.intervals.begin(), c.intervals.end(), 10) == c.intervals.end();
+    return pc (iv) == 10 || pc (iv) == 11 || (dim && pc (iv) == 9); // (a diminished chord's 6th is its diminished 7th)
+}
+} // namespace detail
+
+// The main notes by FL's law, low to high, for reference pitch `ref` (Voicing, then the block's own `transpose`)
+inline std::vector<int> flMainKeys (const Block& b, int ref)
+{
+    std::vector<int> keys;
+    std::vector<int> classes;
+    for (auto iv : b.chord.intervals)
+        if (const auto c = pc (b.chord.root + iv); std::find (classes.begin(), classes.end(), c) == classes.end())
+            classes.push_back (c);
+    if (classes.empty())
+        return keys;
+    for (auto c : classes)
+        keys.push_back (detail::lowestAtOrAbove (c, ref));
+    std::sort (keys.begin(), keys.end());
+    // 4 or more notes: the 7th (else the 3rd) under the others, unless the lowest already is one of them
+    if (keys.size() >= 4)
+    {
+        const auto intervalOf = [&b] (int key) { return pc (key - b.chord.root); };
+        const auto lowest = intervalOf (keys.front());
+        if (! detail::isThird (lowest) && ! detail::isSeventh (b.chord, lowest))
+        {
+            int pick = -1;
+            for (std::size_t i = 0; i < keys.size(); ++i)
+                if (detail::isSeventh (b.chord, intervalOf (keys[i])))
+                    pick = (int) i;
+            if (pick < 0)
+                for (std::size_t i = 0; i < keys.size(); ++i)
+                    if (detail::isThird (intervalOf (keys[i])))
+                        pick = (int) i;
+            if (pick >= 0)
+            {
+                keys[(std::size_t) pick] -= 12;
+                std::sort (keys.begin(), keys.end());
+            }
+        }
+    }
+    switch (b.voicing)
+    {
+        case Voicing::block: break;
+        case Voicing::open:
+        {
+            // each note above the lowest that sits closer than 2 semitones to another rises an octave (again until none
+            // does); when none moved, the second lowest rises
+            bool movedAny = false;
+            for (int pass = 0; pass < 8; ++pass)
+            {
+                bool moved = false;
+                for (std::size_t i = 1; i < keys.size() && ! moved; ++i)
+                    for (std::size_t k = 0; k < keys.size(); ++k)
+                        if (k != i && std::abs (keys[i] - keys[k]) < 2)
+                        {
+                            keys[i] += 12;
+                            std::sort (keys.begin(), keys.end());
+                            moved = movedAny = true;
+                            break;
+                        }
+                if (! moved)
+                    break;
+            }
+            if (! movedAny && keys.size() >= 2)
+            {
+                keys[1] += 12;
+                std::sort (keys.begin(), keys.end());
+            }
+            break;
+        }
+        case Voicing::octave: keys.push_back (keys.front() + 12); break;
+        case Voicing::stacked:
+        {
+            const auto n = keys.size();
+            for (std::size_t i = 0; i < n; ++i)
+                keys.push_back (keys[i] + 12);
+            break;
+        }
+    }
+    for (auto& k : keys)
+        k += b.transpose;
+    std::sort (keys.begin(), keys.end());
+    keys.erase (std::unique (keys.begin(), keys.end()), keys.end());
+    return keys;
+}
+
+// The bass by FL's law: its pitch class at the lowest pitch at or above ref − 24, plus the block's bass octaves
+inline int flBassKey (const Block& b, int ref)
+{
+    const auto pitch = b.fixedBass >= 0 ? b.fixedBass : b.chord.bass >= 0 ? b.chord.bass : b.chord.root;
+    return detail::lowestAtOrAbove (pitch, ref - 24) + 12 * b.bassTranspose;
+}
+
+// What a block plays: FL's law, or LYNX's Smooth voicing when the strip uses it (the bass follows FL's law in both)
+inline std::vector<int> renderMain (const Strip& s, const Block& b, int octave)
+{
+    return s.lynxSmooth ? mainKeys (b, octave) : flMainKeys (b, refOf (s, b, octave));
+}
+inline int renderBass (const Strip& s, const Block& b, int octave) { return flBassKey (b, refOf (s, b, octave)); }
+
+// FL's ⇕ number, read back from the notes: 0 the root lowest, 1 the third (sus: the 2nd / 4th), 2 the fifth, 3 + n an
+// extra note (the n-th of the others, low to high)
+inline int shownInversion (const Strip& s, const Block& b, int octave)
+{
+    if (s.lynxSmooth)
+        return b.inversion;
+    const auto keys = renderMain (s, b, octave);
+    if (keys.empty())
+        return 0;
+    const auto iv = pc (keys.front() - b.transpose - b.chord.root);
+    if (iv == 0)
+        return 0;
+    if (iv == 3 || iv == 4 || iv == 2 || iv == 5)
+    {
+        // (a sus chord's 2nd / 4th; a chord with both a 3rd and a 4th counts the 4th as an extra)
+        const auto hasThird = std::any_of (b.chord.intervals.begin(), b.chord.intervals.end(), [] (int v) { return pc (v) == 3 || pc (v) == 4; });
+        if (iv == 3 || iv == 4 || ! hasThird)
+            return 1;
+    }
+    if (iv == 7 || iv == 6 || iv == 8)
+        return 2;
+    std::vector<int> extras;
+    for (auto v : b.chord.intervals)
+        if (const auto c = pc (v); c != 0 && c != 3 && c != 4 && c != 6 && c != 7 && c != 8)
+            extras.push_back (c);
+    std::sort (extras.begin(), extras.end());
+    const auto at = std::find (extras.begin(), extras.end(), iv);
+    return 3 + (at == extras.end() ? 0 : (int) (at - extras.begin()));
+}
+
+// FL's Invert › Up / Down (REA §1.4): the lowest main note rises above the highest (up) or the highest drops under the
+// lowest (down); the reference pitch follows so the next render keeps it, and the bass keeps its pitch
+inline void invert (Strip& s, Block& b, int octave, bool up)
+{
+    if (s.lynxSmooth)
+    {
+        b.inversion += up ? 1 : -1;
+        return;
+    }
+    auto keys = flMainKeys (b, refOf (s, b, octave));
+    if (keys.empty())
+        return;
+    const auto bass = renderBass (s, b, octave);
+    const auto ref = refOf (s, b, octave);
+    int target;
+    if (up)
+        target = keys.front() - b.transpose + 1; // (the old lowest's class now lands an octave up)
+    else
+    {
+        auto top = keys.back() - b.transpose;
+        while (top >= keys.front() - b.transpose)
+            top -= 12;
+        target = std::min (ref, top - 1);
+    }
+    b.refShift += std::clamp (target, 24, 96) - ref;
+    // the bass keeps its pitch (FL resets the bass octave for it)
+    for (int o = -3; o <= 3; ++o)
+    {
+        auto t = b;
+        t.bassTranspose = o;
+        if (renderBass (s, t, octave) == bass)
+        {
+            b.bassTranspose = o;
+            break;
+        }
+    }
+}
+
+// FL's Transpose (REA §1.6): a semitone moves the chord (it is renamed: C -> C#) and its window; an octave moves the
+// window only. LYNX's Smooth voicing keeps its own offset of the keys.
+inline void transpose (Strip& s, Block& b, int semitones)
+{
+    if (s.lynxSmooth)
+    {
+        b.transpose += semitones;
+        return;
+    }
+    const auto octaves = semitones / 12, rest = semitones - 12 * octaves;
+    if (rest != 0)
+    {
+        b.chord.root = pc (b.chord.root + rest);
+        if (b.chord.bass >= 0)
+            b.chord.bass = pc (b.chord.bass + rest);
+        if (b.fixedBass >= 0)
+            b.fixedBass = pc (b.fixedBass + rest);
+    }
+    b.refShift = std::clamp (b.refShift + semitones, -72, 72);
+}
+
+// FL's Generate nudge (REA §1.2): each unlocked block's reference pitch moves by round (g x 5 − 2.5), g a Gaussian
+// around 0.5 (σ 0.12) held to 0 … 1: about one block in five a step up, one in five a step down, rarely two
+inline void nudgeRefs (Strip& s, int octave, std::uint32_t seed)
+{
+    std::mt19937 random (seed * 2654435761u + 17u);
+    std::normal_distribution<double> gauss (0.5, 0.12);
+    for (auto& b : s.blocks)
+        if (! b.locked)
+        {
+            const auto g = std::clamp (gauss (random), 0.0, 1.0);
+            const auto step = (int) std::lround (g * 5.0 - 2.5);
+            const auto ref = refOf (s, b, octave);
+            b.refShift += std::clamp (ref + step, 24, 96) - ref;
+        }
 }
 
 // --- the generator (LYNX's table, FL's modes) ----------------------------------------------------
@@ -253,8 +500,10 @@ inline Chord triad (const Strip& s, int degree, bool seventh, bool ninth)
     return c;
 }
 
-// one degree for a block between two others (either may be -1 = none / not diatonic)
-inline int pickDegree (int before, int after, bool last, float adventure, std::mt19937& random, const float* bias = nullptr, int exclude = -1)
+// one degree for a block between two others (either may be -1 = none / not diatonic). `repeat`: the weight factor of
+// staying on the chord before (FL's Chord repeats; 0.15 = LYNX's default, two generated neighbours mostly differ)
+inline int pickDegree (int before, int after, bool last, float adventure, std::mt19937& random, const float* bias = nullptr, int exclude = -1,
+                       float repeat = 0.15f)
 {
     std::uniform_real_distribution<float> uniform (0.0f, 1.0f);
     float weights[7], total = 0.0f;
@@ -271,8 +520,8 @@ inline int pickDegree (int before, int after, bool last, float adventure, std::m
         if (last)
             w *= (d == 4 || d == 3) ? 2.0f : 1.0f;
         w = w * (1.0f - adventure) + adventure * 0.5f;
-        if (d == before) // FL's "Chord repeats" at its minimum: two generated neighbours differ
-            w *= 0.15f;
+        if (d == before) // FL's "Chord repeats" (LYNX's default 0.15: two generated neighbours mostly differ)
+            w *= repeat;
         if (bias != nullptr) // (after the Adventurous blend: the notes found weigh as much at any setting)
             w *= bias[d];
         weights[d] = w;
@@ -326,11 +575,28 @@ inline std::array<float, 7> accompanyBias (const Strip& s, const std::vector<Not
 }
 } // namespace detail
 
+// Round 190zk-C (FL's Advanced tab, REA chordtool2-spec §3; ledger D-chordTools:3.0:315883): the knobs of FL's tab that
+// LYNX's own generator can honour. The defaults give the generator as it was. FL's Non-Diatonic notes, Sampling
+// temperature (= LYNX's Adventurous) and Analysis context drive FL's trained model, which LYNX does not have.
+struct Advanced
+{
+    float repeats = 0.5f;      // FL's Chord repeats 0..1: more repeats from one chord to the next (0.5 = LYNX's default)
+    float extensions = 0.5f;   // FL's Extensions › Frequency 0..1 (0.5 = LYNX's default chance of a 7th / 9th)
+    int maxExtensions = 2;     // FL's Max per chord 1..3 (LYNX's generator adds up to two: 7th, 9th)
+    int loopLength = 4;        // FL's Lengths per loop 1, 2, 4, 8 (blocks per loop)
+    float loopBias = 0.0f;     // FL's Looping bias 0..1: the chance a block repeats the block a loop before
+    bool fixSeed = false;      // FL's Fix generate seed: Generate again keeps the seed (changes come from the knobs only)
+
+    float repeatFactor() const noexcept { return 0.15f * std::pow (16.0f, (std::clamp (repeats, 0.0f, 1.0f) - 0.5f) * 2.0f); }
+    float extensionScale() const noexcept { return std::clamp (extensions, 0.0f, 1.0f) * 2.0f; }
+    bool operator== (const Advanced&) const = default;
+};
+
 // A new chord for block `i` in the key, taking its neighbours as context (FL's Regenerate: "taking into account any
 // neighboring Chords"; FL's single-chord regenerate never gives the chord back, regenerate_bias 0). With `notes`, the
 // notes under the block bias the choice (FL's auto-accompany). The fixed bass stays.
 inline Chord regenerateChord (const Strip& s, std::size_t i, float adventure, std::uint32_t seed, bool lockedAfterOnly = false,
-                              bool excludeCurrent = false, const std::vector<Note>* notes = nullptr)
+                              bool excludeCurrent = false, const std::vector<Note>* notes = nullptr, const Advanced& adv = {})
 {
     std::mt19937 random (seed * 2654435761u + (std::uint32_t) i * 40503u + 17u);
     std::uniform_real_distribution<float> uniform (0.0f, 1.0f);
@@ -342,8 +608,13 @@ inline Chord regenerateChord (const Strip& s, std::size_t i, float adventure, st
         bias = detail::accompanyBias (s, *notes, s.startOf (i), s.startOf (i + 1));
     const auto current = excludeCurrent ? detail::degreeOf (s, s.blocks[i].chord) : -1;
     const auto plainFirst = i == 0 && after < 0 && current != 0 && (notes == nullptr || notes->empty());
-    const auto degree = plainFirst ? 0 : detail::pickDegree (before, after, i + 1 == s.blocks.size() && s.blocks.size() > 2, adventure, random, bias.data(), current);
-    return detail::triad (s, degree, uniform (random) < adventure * 0.6f, uniform (random) < adventure * 0.25f);
+    const auto degree = plainFirst ? 0 : detail::pickDegree (before, after, i + 1 == s.blocks.size() && s.blocks.size() > 2, adventure, random, bias.data(), current,
+                                                             adv.repeatFactor());
+    const auto ext = adv.extensionScale();
+    // (the 9th's draw first: the order GCC gave the two draws when they were arguments of one call)
+    const auto ninth = uniform (random) < adventure * 0.25f * ext;
+    const auto seventh = uniform (random) < adventure * 0.6f * ext;
+    return detail::triad (s, degree, seventh && adv.maxExtensions >= 1, ninth && adv.maxExtensions >= 2);
 }
 
 // FL's chord menu › Show alternatives: up to `count` other chords that fit between the block's neighbours, the most
@@ -593,13 +864,12 @@ inline Chord Result::chord() const
 inline void analyseStrip (Strip& s, const std::vector<Note>& notes)
 {
     std::vector<std::optional<Chord>> found (s.blocks.size());
-    std::int64_t t = 0;
     for (std::size_t i = 0; i < s.blocks.size(); ++i)
     {
+        const auto t = s.startOf (i);
         const auto r = analysis::analyse (notes, t, t + s.blocks[i].length, analysis::sequence());
         if (r.type >= 0)
             found[i] = r.chord();
-        t += s.blocks[i].length;
     }
     std::optional<Chord> first;
     for (const auto& f : found)
@@ -714,7 +984,8 @@ struct GenerateOptions
     float adventure = 0.3f;     // FL's Conventional – Adventurous slider
     std::uint32_t seed = 1;
     int octave = 4;
-    bool smoothVoicing = true;
+    bool smoothVoicing = false; // (round 190zk-C: LYNX's Smooth voicing, off = FL's render law)
+    Advanced advanced;          // (round 190zk-C: FL's Advanced tab, as far as LYNX's generator goes)
     bool accompany = true;      // FL's auto-accompany: off only in Replace all
 };
 
@@ -759,7 +1030,7 @@ inline void generate (Strip& s, const std::vector<Note>& existing, const Generat
             if (! s.blocks[i].locked)
             {
                 // (the next block counts only when it is locked: an unlocked one is about to change)
-                auto c = regenerateChord (s, i, o.adventure, o.seed, true, false, accompany);
+                auto c = regenerateChord (s, i, o.adventure, o.seed, true, false, accompany, o.advanced);
                 if (s.blocks[i].fixedBass >= 0)
                     c.bass = -1;
                 s.blocks[i].chord = c;
@@ -778,9 +1049,25 @@ inline void generate (Strip& s, const std::vector<Note>& existing, const Generat
             if (! changed && ! unlocked.empty())
             {
                 const auto i = unlocked[random() % unlocked.size()];
-                s.blocks[i].chord = regenerateChord (s, i, o.adventure, o.seed + 7u, false, true, accompany);
+                s.blocks[i].chord = regenerateChord (s, i, o.adventure, o.seed + 7u, false, true, accompany, o.advanced);
             }
         }
+        // FL's Looping bias: a block may repeat the block a loop before it (Lengths per loop)
+        if (o.advanced.loopBias > 0.0f)
+        {
+            std::mt19937 loopRandom (o.seed * 1103515245u + 12345u);
+            std::uniform_real_distribution<float> chance (0.0f, 1.0f);
+            const auto loop = (std::size_t) std::max (1, o.advanced.loopLength);
+            for (std::size_t i = loop; i < s.blocks.size(); ++i)
+                if (! s.blocks[i].locked && chance (loopRandom) < o.advanced.loopBias)
+                {
+                    s.blocks[i].chord = s.blocks[i - loop].chord;
+                    if (s.blocks[i].fixedBass >= 0)
+                        s.blocks[i].chord.bass = -1;
+                }
+        }
+        if (! o.smoothVoicing) // (round 190zk-C: FL nudges the unlocked blocks' windows on every Generate)
+            nudgeRefs (s, o.octave, o.seed);
     }
     voiceLead (s, o.octave, o.smoothVoicing);
 }
@@ -879,6 +1166,26 @@ inline std::optional<Block> learnBlock (const Block& old, const std::vector<int>
     return b;
 }
 
+// Round 190zk-C: the same in a strip: with FL's render law the lowest played main key becomes the block's reference
+// pitch (FL sets the chord's reference pitch from the played notes), so the block plays back as it was played.
+inline std::optional<Block> learnBlock (const Strip& s, const Block& old, const std::vector<int>& played, int octave)
+{
+    auto b = learnBlock (old, played, octave);
+    if (! b || s.lynxSmooth)
+        return b;
+    std::vector<int> keys;
+    for (auto k : played)
+        if (k >= 0 && k <= 127)
+            keys.push_back (k);
+    std::sort (keys.begin(), keys.end());
+    std::size_t bassCount = 0;
+    while (bassCount + 1 < keys.size() && keys[bassCount + 1] - keys[bassCount] >= 12 && pc (keys[bassCount]) == pc (keys[0]))
+        ++bassCount;
+    b->refShift = std::clamp (keys[bassCount], 24, 96) - defaultRef (s, octave);
+    b->inversion = 0;
+    return b;
+}
+
 inline std::optional<Chord> learnChord (const std::vector<int>& keys)
 {
     if (const auto b = learnBlock (Block {}, keys, 4))
@@ -955,14 +1262,165 @@ struct WriteOptions
 // The block index sounding at tick `t` (relative to the strip's start), or -1.
 inline int blockAt (const Strip& s, std::int64_t t)
 {
-    std::int64_t from = 0;
     for (std::size_t i = 0; i < s.blocks.size(); ++i)
-    {
-        if (t >= from && t < from + s.blocks[i].length)
+        if (const auto from = s.startOf (i); t >= from && t < from + s.blocks[i].length)
             return (int) i;
-        from += s.blocks[i].length;
-    }
     return -1;
+}
+
+// --- FL's chord drag in the strip (round 190zk-C; REA chordtool2-spec §5, FL shot f27: Chord nudge "slide", Snap "beat")
+enum class Nudge { slide, swap };
+
+// FL's Snap list for chord movements: none, 1/2 step, step, 1/3 beat, 1/2 beat, beat (ticks at LYNX's ppq)
+inline std::int64_t snapTicks (int index) noexcept
+{
+    switch (index)
+    {
+        case 1: return ppq / 8;
+        case 2: return ppq / 4;
+        case 3: return ppq / 3;
+        case 4: return ppq / 2;
+        case 5: return ppq;
+        default: return 1;
+    }
+}
+
+namespace detail
+{
+inline std::vector<std::int64_t> starts (const Strip& s)
+{
+    std::vector<std::int64_t> out;
+    for (std::size_t i = 0; i < s.blocks.size(); ++i)
+        out.push_back (s.startOf (i));
+    return out;
+}
+inline void setStarts (Strip& s, const std::vector<std::int64_t>& at)
+{
+    std::int64_t end = 0;
+    for (std::size_t i = 0; i < s.blocks.size() && i < at.size(); ++i)
+    {
+        s.blocks[i].gap = std::max<std::int64_t> (0, at[i] - end);
+        end += s.blocks[i].gap + s.blocks[i].length;
+    }
+}
+} // namespace detail
+
+// Moves block i to start `to` (ticks, snapped by the caller). Slide: the blocks in the way are pushed ahead edge to edge
+// (to the left only as far as the strip's start: "No space to slide into"). Swap: the block moves through the gaps;
+// once its edge passes the middle of a neighbour the two change places (the right one takes the left one's start, the
+// left one ends where the right one ended) and the drag goes on. Returns the block's index afterwards.
+inline int moveBlock (Strip& s, int i, std::int64_t to, Nudge nudge)
+{
+    const auto n = (int) s.blocks.size();
+    if (i < 0 || i >= n)
+        return i;
+    auto at = detail::starts (s);
+    if (nudge == Nudge::slide)
+    {
+        std::int64_t before = 0;
+        for (int k = 0; k < i; ++k)
+            before += s.blocks[(std::size_t) k].length;
+        at[(std::size_t) i] = std::max (before, to);
+        for (int k = i + 1; k < n; ++k)
+            at[(std::size_t) k] = std::max (at[(std::size_t) k], at[(std::size_t) k - 1] + s.blocks[(std::size_t) k - 1].length);
+        for (int k = i - 1; k >= 0; --k)
+            at[(std::size_t) k] = std::min (at[(std::size_t) k], at[(std::size_t) k + 1] - s.blocks[(std::size_t) k].length);
+        detail::setStarts (s, at);
+        return i;
+    }
+    // swap
+    for (int guard = 0; guard < 2 * n + 2; ++guard)
+    {
+        const auto len = s.blocks[(std::size_t) i].length;
+        if (to > at[(std::size_t) i] && i + 1 < n)
+        {
+            const auto next = at[(std::size_t) i + 1], nextLen = s.blocks[(std::size_t) i + 1].length;
+            if (to + len > next + nextLen / 2)
+            {
+                // the right one takes this one's start; this one ends where the right one ended
+                const auto end = next + nextLen;
+                const auto start = at[(std::size_t) i];
+                std::swap (s.blocks[(std::size_t) i], s.blocks[(std::size_t) i + 1]);
+                at[(std::size_t) i] = start;
+                at[(std::size_t) i + 1] = end - len;
+                ++i;
+                continue;
+            }
+        }
+        if (to < at[(std::size_t) i] && i > 0)
+        {
+            const auto prev = at[(std::size_t) i - 1], prevLen = s.blocks[(std::size_t) i - 1].length;
+            if (to < prev + prevLen / 2)
+            {
+                const auto start = prev;
+                const auto end = at[(std::size_t) i] + len;
+                std::swap (s.blocks[(std::size_t) i - 1], s.blocks[(std::size_t) i]);
+                at[(std::size_t) i - 1] = start;
+                at[(std::size_t) i] = end - s.blocks[(std::size_t) i].length;
+                --i;
+                continue;
+            }
+        }
+        break;
+    }
+    // within the gaps around it
+    const auto len = s.blocks[(std::size_t) i].length;
+    const auto lo = i > 0 ? at[(std::size_t) i - 1] + s.blocks[(std::size_t) i - 1].length : 0;
+    const auto hi = i + 1 < n ? at[(std::size_t) i + 1] - len : std::numeric_limits<std::int64_t>::max() / 4;
+    at[(std::size_t) i] = std::clamp (to, lo, std::max (lo, hi));
+    detail::setStarts (s, at);
+    return i;
+}
+
+// Drags block i's end (or its start) to `to`. The length stays at least max (a sixth of a beat, the snap); the edge
+// can't pass a neighbour, and a neighbour that touches the edge is resized with it (FL's match_neighbour).
+inline void resizeBlock (Strip& s, int i, std::int64_t to, bool endEdge, std::int64_t snap)
+{
+    const auto n = (int) s.blocks.size();
+    if (i < 0 || i >= n)
+        return;
+    const auto minLength = std::max<std::int64_t> (ppq / 6, snap);
+    auto at = detail::starts (s);
+    auto& b = s.blocks[(std::size_t) i];
+    if (endEdge)
+    {
+        const auto start = at[(std::size_t) i];
+        const auto end = start + b.length;
+        auto limit = std::numeric_limits<std::int64_t>::max() / 4;
+        bool touching = false;
+        if (i + 1 < n)
+        {
+            touching = at[(std::size_t) i + 1] == end;
+            limit = touching ? at[(std::size_t) i + 1] + s.blocks[(std::size_t) i + 1].length - minLength : at[(std::size_t) i + 1];
+        }
+        const auto newEnd = std::clamp (to, start + minLength, std::max (start + minLength, limit));
+        if (touching)
+        {
+            auto& next = s.blocks[(std::size_t) i + 1];
+            const auto nextEnd = at[(std::size_t) i + 1] + next.length;
+            at[(std::size_t) i + 1] = newEnd;
+            next.length = nextEnd - newEnd;
+        }
+        b.length = newEnd - start;
+    }
+    else
+    {
+        const auto end = at[(std::size_t) i] + b.length;
+        auto limit = std::int64_t (0);
+        bool touching = false;
+        if (i > 0)
+        {
+            const auto prevEnd = at[(std::size_t) i - 1] + s.blocks[(std::size_t) i - 1].length;
+            touching = prevEnd == at[(std::size_t) i];
+            limit = touching ? at[(std::size_t) i - 1] + minLength : prevEnd;
+        }
+        const auto newStart = std::clamp (to, limit, end - minLength);
+        if (touching)
+            s.blocks[(std::size_t) i - 1].length = newStart - at[(std::size_t) i - 1];
+        at[(std::size_t) i] = newStart;
+        b.length = end - newStart;
+    }
+    detail::setStarts (s, at);
 }
 
 // The notes a block renders (main and / or bass, LYNX's rhythm cells), absolute ticks.
@@ -996,9 +1454,9 @@ inline std::vector<Note> blockNotes (const Strip& s, std::size_t i, const WriteO
     }
     std::vector<int> keys;
     if (o.main && b.main)
-        keys = mainKeys (b, o.octave);
+        keys = renderMain (s, b, o.octave); // (round 190zk-C: FL's render law unless the strip uses LYNX's Smooth voicing)
     if (o.bass && b.bass)
-        keys.insert (keys.begin(), bassKey (b, o.octave));
+        keys.insert (keys.begin(), renderBass (s, b, o.octave));
     for (const auto& [t, len] : hits)
         for (auto k : keys)
         {

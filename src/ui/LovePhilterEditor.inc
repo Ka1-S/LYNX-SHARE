@@ -585,6 +585,79 @@
                          : tr ("Articulator: [RMB] add a point (hold and drag to place it)  [LMB] drag a point");
     }
 
+    // Round 190zj (B-Vocodex 3c7256): the ruler at the top of Vocodex's map editor, as FL draws it: the bands by name (LOW
+    // BASS … TREBLE) over the frequencies (20 … 10k), each at its place on the map's axis. The axis is Vocodex's frequency
+    // scale (REA_rodada20 §4.2.3: x = p·f/a under a = 65.41 Hz, else p + (1 − p)·ln(1 + (f − a)/(b − a)·b/a)/ln(1 + b/a),
+    // b = 21 096 Hz, p = 3/28), which puts FL's own marks where the capture shows them (1 kHz at 0.53 of the width).
+    // The band edges (30, 80, 250, 500 Hz, 2, 4, 6 kHz) were measured on the capture.
+    static float vxFrequencyX (double f)
+    {
+        constexpr double a = 65.40639132514966, b = 21096.16376391805, p = 3.0 / 28.0;
+        if (f < a)
+            return (float) (p * f / a);
+        return (float) (p + (1.0 - p) * std::log (1.0 + (f - a) / (b - a) * b / a) / std::log (1.0 + b / a));
+    }
+    std::unordered_map<std::uint64_t, float> vxRulerHeights; // (round 190zj: paintVxRuler's fitted name heights)
+    void paintVxRuler (juce::Graphics& g, juce::Rectangle<float> inner)
+    {
+        using namespace theme;
+        const auto s = scale();
+        const auto rowH = 13.0f * s;
+        auto ruler = inner.withHeight (rowH * 2.0f);
+        g.setColour (colour::bg2.withAlpha (0.92f));
+        g.fillRect (ruler);
+        const auto names = ruler.withHeight (rowH), marks = ruler.withTrimmedTop (rowH);
+        const auto xOf = [&] (double hz) { return inner.getX() + inner.getWidth() * vxFrequencyX (hz); };
+        const auto f = font (juce::jmax (7.0f, 9.0f * s), true);
+        struct Band { double from, to; const char* name; };
+        static const Band bands[] { { 30, 80, TR_NOOP ("Low bass") }, { 80, 250, TR_NOOP ("Bass") }, { 250, 500, TR_NOOP ("Low mid") },
+                                    { 500, 2000, TR_NOOP ("Mid") }, { 2000, 4000, TR_NOOP ("Upper mid") }, { 4000, 6000, TR_NOOP ("Pres") },
+                                    { 6000, 20000, TR_NOOP ("Treble") } };
+        for (const auto& band : bands)
+        {
+            const auto x0 = xOf (band.from), x1 = juce::jmin (inner.getRight(), xOf (band.to));
+            g.setColour (colour::gridBar);
+            g.drawVerticalLine ((int) x0, names.getY(), names.getBottom());
+            g.setColour (colour::textSecondary);
+            // (a short form where it is long; shrinks to 6.5 px before any "…" — the height measured once per text and
+            // width, so the ruler paints with one text layout per name: round 190zj paint gate)
+            const auto text = caps (std::strcmp (band.name, "Low mid") == 0 ? trc ("@band ruler: Low mid") : tr (band.name));
+            const auto box = juce::Rectangle<float> (x0 + 3.0f * s, names.getY(), x1 - x0 - 4.0f * s, rowH);
+            const auto key = (std::uint64_t) text.hashCode64() * 0x9e3779b97f4a7c15ull ^ (std::uint64_t) juce::roundToInt (f.getHeight() * 64.0f) << 20
+                             ^ (std::uint64_t) juce::roundToInt (box.getWidth() * 4.0f);
+            auto it = vxRulerHeights.find (key);
+            if (it == vxRulerHeights.end())
+            {
+                if (vxRulerHeights.size() > 256)
+                    vxRulerHeights.clear();
+                auto h = f.getHeight();
+                for (auto w = juce::GlyphArrangement::getStringWidth (f, text); w > box.getWidth() && h > 6.5f;)
+                {
+                    h = juce::jmax (6.5f, h - 0.5f);
+                    w = juce::GlyphArrangement::getStringWidth (f.withHeight (h), text);
+                }
+                it = vxRulerHeights.emplace (key, h).first;
+            }
+            g.setFont (it->second == f.getHeight() ? f : f.withHeight (it->second));
+            g.drawFittedText (text, box.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
+        }
+        for (const auto hz : { 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0 })
+        {
+            const auto x = xOf (hz);
+            g.setColour (colour::gridBar);
+            g.drawVerticalLine ((int) x, marks.getY(), marks.getBottom());
+            g.setColour (colour::gridBeat);
+            g.drawVerticalLine ((int) x, ruler.getBottom(), inner.getBottom());
+            g.setColour (colour::textSecondary);
+            g.setFont (f);
+            g.drawText (hz >= 1000.0 ? juce::String (juce::roundToInt (hz / 1000.0)) + "k" : juce::String (juce::roundToInt (hz)),
+                        juce::Rectangle<float> (x + 3.0f * s, marks.getY(), 30.0f * s, rowH).toNearestInt(), juce::Justification::centredLeft, false);
+        }
+        g.setColour (colour::gridBar);
+        g.drawHorizontalLine ((int) names.getBottom(), inner.getX(), inner.getRight());
+        g.drawHorizontalLine ((int) ruler.getBottom(), inner.getX(), inner.getRight());
+    }
+
     void paintPhilterCurve (juce::Graphics& g, juce::Rectangle<float> inner, const EffectSlot& fx)
     {
         using namespace theme;
@@ -609,7 +682,9 @@
             g.setColour (colour::gridBar);
             g.drawHorizontalLine ((int) inner.getCentreY(), inner.getX(), inner.getRight());
         }
-        const auto lines = kind == EffectKind::convolver ? 1 : lpMap() ? 4 : juce::jmax (1, (int) std::ceil (span));
+        if (kind == EffectKind::vocodex) // round 190zj (B-Vocodex 3c7256): FL's ruler over the map (capture vocodex_D-w0.png)
+            paintVxRuler (g, inner);
+        const auto lines = kind == EffectKind::convolver || kind == EffectKind::vocodex ? 1 : lpMap() ? 4 : juce::jmax (1, (int) std::ceil (span));
         g.setColour (colour::gridBeat);
         for (int i = 1; i < lines; ++i)
             g.drawVerticalLine ((int) (inner.getX() + inner.getWidth() * (float) i / (float) lines), inner.getY(), inner.getBottom());

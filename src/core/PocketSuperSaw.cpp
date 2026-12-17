@@ -866,6 +866,47 @@ struct Engine::Impl
         float* line[2] = { lineL.data(), lineR.data() };
         float* io[2] = { l, r };
         const auto hold = (int) (m.fs * 4.0);
+        // Round 190zk (A-PocketSuperSaw, bit for bit): the delay's 4-s hold after the last voice with the Delay mix at 0.
+        // No voice played, so the input is +0.0f everywhere; each output is y·0 + (+0) = +0 (the input as it is, never
+        // over 0.001), so the hold counts down by n; only the line and its filter move, by the same arithmetic as the
+        // loop below ((+0 + y)·feedback keeps the sign of a zero y as the loop's (x + y) does). Each channel's run is
+        // split at the wrap, so the loop is the line alone.
+        if (! played && delayMix == 0.0f && n > 0)
+        {
+            const auto fb = delayFeedback;
+            for (int c = 0; c < 2; ++c)
+            {
+                auto* ln = line[c];
+                auto pos = at[c], left = n;
+                auto state = lp[c];
+                while (left > 0)
+                {
+                    if (pos >= length)
+                        pos = 0;
+                    const auto run = std::min (left, length - pos);
+                    if (high)
+                        for (int i = pos; i < pos + run; ++i)
+                        {
+                            const auto z = ln[i] + 1e-30f;
+                            state += (z - state) * f;
+                            ln[i] = (0.0f + (z - state)) * fb;
+                        }
+                    else
+                        for (int i = pos; i < pos + run; ++i)
+                        {
+                            const auto z = ln[i] + 1e-30f;
+                            state += (z - state) * f;
+                            ln[i] = (0.0f + state) * fb;
+                        }
+                    pos += run;
+                    left -= run;
+                }
+                at[c] = pos;
+                lp[c] = state;
+            }
+            tail -= n;
+            return true;
+        }
         for (int i = 0; i < n; ++i)
         {
             float out[2];
@@ -1379,6 +1420,7 @@ public:
         if (cc == 1)
             engine.setModWheel (std::clamp (value, 0.0f, 1.0f));
     }
+    std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
     bool idle() const noexcept override { return engine.idle(); }
 
     void setSongPosition (double ticks) noexcept override

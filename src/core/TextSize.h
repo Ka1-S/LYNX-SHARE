@@ -88,4 +88,17 @@ inline Role roleOf (float size, const std::array<float, 5>& sizes) noexcept
             return (Role) i;
     return Role::display;
 }
+
+// Round 190zg-c (audits K-a11yVision 224258 / K-typography 2ff189): a size written as a number in a paint (a custom-painted
+// view's 9 px meter label, a 22 px device title) follows Text size too. Its role is the one whose 100 % size is nearest
+// (roleOf over the base sizes), and it is scaled as that role is: so the small captions and the large display figures,
+// which sit in boxes of a fixed size, stop at fixedBoxLimit. At 100 % the size is exactly the number written.
+inline constexpr std::array<float, 5> baseSizes { 11.0f, 12.0f, 13.0f, 15.0f, 20.0f }; // = ui/Theme.h type::base
+inline float scaledLiteral (float px, int percent) noexcept
+{
+    const auto role = roleOf (px, baseSizes);
+    // a literal below the caption size or above the display size is a fixed-box text (a meter scale, a big figure)
+    const auto r = px < baseSizes[0] || px > baseSizes[4] ? Role::caption : role;
+    return scaled (px, percent, r);
+}
 } // namespace lynx::textsize

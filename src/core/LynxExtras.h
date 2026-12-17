@@ -293,6 +293,13 @@ inline constexpr Item items[] = {
     { "audioEditor.wheelScrolls", TR_NOOP ("Audio editor"), TR_NOOP ("Wheel scrolls (LYNX)"),
       TR_NOOP ("In the audio editor the mouse wheel scrolls and Ctrl+wheel zooms, as in LYNX's earlier versions. Off, as in FL Studio's Edison: the wheel zooms around the mouse and Shift+wheel scrolls. Also in the audio editor's View menu."),
       "ui-options.txt:audioEditorWheelScrolls" },
+    // round 190zg (owner decision D6 of round 190zb, option a: LYNX's choices stay the default; "FL-exact" gives FL Edison's)
+    { "audioEditor.alternateUndo", TR_NOOP ("Audio editor"), TR_NOOP ("Undo keys follow Alternate undo mode (LYNX)"),
+      TR_NOOP ("In the audio editor, Ctrl+Z and Ctrl+Alt+Z do what Alternate undo mode gives them everywhere else in LYNX (on: Ctrl+Z steps back). Off, as in FL Studio's Edison: Ctrl+Z switches between undo and redo. Its only switch is here."),
+      "ui-options.txt:audioEditorAlternateUndo" },
+    { "audioEditor.largeUndo", TR_NOOP ("Audio editor"), TR_NOOP ("Undo for large samples on at start (LYNX)"),
+      TR_NOOP ("The audio editor starts with Edit › Enable undo for large samples ticked (the undo history has a memory cap). Off, as in FL Studio's Edison: it starts unticked, and an edit of a sample over 16 MiB clears the history. Also in the audio editor's Edit menu, for the session."),
+      "ui-options.txt:audioEditorLargeUndo" },
     // round 190qg (listed in rollup 0.1.32 step 2, off: it moves every toolbar button; round 190qk's EXTRAS.md § 5)
     { "toolbar.grouped", TR_NOOP ("Toolbar"), TR_NOOP ("Grouped look (framed panels, steady spacing)"),
       TR_NOOP ("The main toolbar draws each panel in a raised frame and keeps the panels in their places when the window is resized (the spare room goes into one gap). Off, as in FL Studio: sunk panels spread over the width. Pattern layout. Also in the toolbar's right-click menu."),
@@ -447,6 +454,10 @@ inline constexpr Item items[] = {
     { "playlist.fileMarkerHints", TR_NOOP ("Playlist"), TR_NOOP ("Name a file's markers in the hint bar (LYNX)"),
       TR_NOOP ("Pointing at a marker or region flag of a WAV on an audio clip shows its name and time in the hint bar. FL Studio draws the flags without names. Its only switch is here."),
       "ui-options.txt:fileMarkerHints" },
+    // round 190zk-C (ledger D-tempoDetect:4.0:ca8e89): FL's Tempo detection dialog has no picture of the beats
+    { "playlist.tempoBeatPreview", TR_NOOP ("Playlist"), TR_NOOP ("Beat preview in Tempo detection (LYNX)"),
+      TR_NOOP ("The Tempo detection dialog (an audio clip's Detect tempo) shows the sample's waveform with the beats the estimated tempo gives, bars brighter; pointing at a button shows that tempo's beats. FL Studio's dialog has text only. Its only switch is here."),
+      "ui-options.txt:tempoBeatPreview" },
     // #314 (round 190st): REAPER's stretch marker rate; FL has no stretch markers in its Playlist
     { "playlist.stretchSpeeds", TR_NOOP ("Playlist"), TR_NOOP ("Show stretch speeds on clips (LYNX)"),
       TR_NOOP ("While a stretch marker is pointed at or dragged, each part of the clip between two markers shows its playback speed (x1.25 faster, x0.80 slower) and a light tint. Its only switch is here."),
@@ -511,6 +522,15 @@ inline constexpr Item items[] = {
     { "audio.outputGuard", TR_NOOP ("Mixer"), TR_NOOP ("Output guard"),
       TR_NOOP ("On by default: when the sound turns invalid or runs away (far over 0 dBFS for a moment, as a filter or a feedback loop that blows up), the output is muted at once, every effect and plugin is reset (Stop sound), a notice says so, and the sound comes back once it is clean. A normal mix, however loud, is never touched. Off: the output is only clamped to full scale. Its only switch is here."),
       "ui-options.txt:outputGuard" },
+    // round 190zk (round 190zh's owner decision 1, core/Pdc.h automatedSlotFade): on by default, LYNX's crossfade as before;
+    // off (and "FL-exact"): FL's step
+    { "mixer.automatedSlotFade", TR_NOOP ("Mixer"), TR_NOOP ("Effect slots switched by automation fade (LYNX)"),
+      TR_NOOP ("On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here."),
+      "ui-options.txt:automatedSlotFade" },
+    // round 190zk (audit E-smartDisable a24bfd, core/MixerOps.h showSleepingSlots): visual only, on by default
+    { "mixer.sleepingSlots", TR_NOOP ("Mixer"), TR_NOOP ("Sleeping effect slots show a dim LED (LYNX)"),
+      TR_NOOP ("On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here."),
+      "ui-options.txt:sleepingSlots" },
     // round 190wx (0.1.35 robustness, C11): on by default; hosting only, no gesture, file or sound change
     { "plugins.crashProneSeparate", TR_NOOP ("Plugins"), TR_NOOP ("Crash-prone plugins run in a separate process (LYNX)"),
       TR_NOOP ("Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here."),

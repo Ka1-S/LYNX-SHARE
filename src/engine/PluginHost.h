@@ -249,6 +249,7 @@ public:
     int auxOutputCount() const noexcept override { return anyAux.load (std::memory_order_acquire) ? (int) outs.size() : 0; }
     int auxOutputTrack (int k) const noexcept override;
     const float* auxOutputData (int k, int side) const noexcept override;
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     // Round 190ok (owner decision D2): FL's generator smart disable (core/GeneratorSmartDisable.h). With the channel's
     // "Smart disable" on (ChannelDef::smartDisable, taken by configure), the wrapper's "Allow smart disable" and the
     // global switch, the plugin sleeps after 4 s of silent output with nothing sent to it: idle() then tells the rack not

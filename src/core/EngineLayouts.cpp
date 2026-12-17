@@ -144,21 +144,21 @@ Layout keplerLayout()
     v.push_back (section (988, 48, 86, 166, TR_NOOP ("Chorus")));
 
     v.push_back (toggle (11, 18, 37, 19, "Hold", TR_NOOP ("Hold"), boxed));
-    v.push_back (label (52, 18, 32, 18, TR_NOOP ("Octave"), alignLeft));
+    v.push_back (label (50, 18, 38, 18, TR_NOOP ("Octave"), alignLeft)); // (round 190zj: 38 wide, ru whole)
     v.push_back (tabs (88, 18, 66, 18, "Octave", "-1|0|+1", three));
-    v.push_back (label (836, 20, 40, 16, TR_NOOP ("Volume")));
+    v.push_back (label (816, 20, 66, 16, TR_NOOP ("Volume"))); // (round 190zj: 66 wide, ru "ГРОМКОСТЬ" whole)
     v.push_back (dial (896, 28, 24, "Volume", nullptr));
 
     v.push_back (toggle (17, 128, 33, 33, "Arp on", TR_NOOP ("On"), boxed));
     v.push_back (label (50, 68, 44, 14, TR_NOOP ("Mode")));
     v.push_back (radio (52, 88, 42, 76, "Arp mode", TR_NOOP ("Up|Up/dn|Down"), three));
-    v.push_back (label (92, 68, 34, 14, TR_NOOP ("Range")));
+    v.push_back (label (90, 68, 38, 14, TR_NOOP ("Range"))); // (round 190zj: 38 wide)
     v.push_back (radio (94, 88, 32, 76, "Arp range", "1|2|3", three));
     v.push_back (fader (139, 93, 23, 104, "Arp rate", TR_NOOP ("Rate")));
-    v.push_back (toggle (127, 68, 38, 16, "Arp sync", TR_NOOP ("Sync"))); // (inside the section, round 168q2)
+    v.push_back (toggle (128, 68, 38, 16, "Arp sync", TR_NOOP ("Sync"))); // (inside the section, round 168q2)
 
     v.push_back (fader (178, 93, 23, 104, "LFO rate", TR_NOOP ("Rate")));
-    v.push_back (toggle (172, 68, 30, 16, "LFO sync", TR_NOOP ("Sync")));
+    v.push_back (toggle (172, 68, 56, 16, "LFO sync", TR_NOOP ("Sync"))); // (round 190zj: 56 wide, "S…" before)
     v.push_back (fader (204, 93, 25, 104, "LFO delay", TR_NOOP ("Delay")));
     v.push_back (radio (234, 96, 42, 52, "LFO trig mode", TR_NOOP ("Auto|Man"), two));
     v.push_back (toggle (236, 168, 38, 22, "LFO trigger", TR_NOOP ("Trig"), boxed));
@@ -237,7 +237,7 @@ Layout keplerExoLayout()
     v.push_back (dial (620, 26, 22, "X offset", nullptr, bipolar));
     v.push_back (label (638, 16, 18, 20, "Y"));
     v.push_back (dial (668, 26, 22, "Y offset", nullptr, bipolar));
-    v.push_back (label (686, 16, 44, 20, TR_NOOP ("Detune")));
+    v.push_back (label (680, 16, 51, 20, TR_NOOP ("Detune"))); // (round 190zj: 51 wide, ru whole)
     v.push_back (dial (742, 26, 22, "Master detune", nullptr, bipolar));
     v.push_back (label (760, 16, 34, 20, TR_NOOP ("Vol")));
     v.push_back (dial (806, 26, 22, "Volume", nullptr));
@@ -276,7 +276,7 @@ Layout keplerExoLayout()
     v.push_back (fader (829, 108, 23, 104, "DCO2 sub phase", TR_NOOP ("Phase")));
     v.push_back (fader (855, 108, 23, 104, "DCO2 semitones", TR_NOOP ("Semi")));
     v.push_back (fader (881, 108, 23, 104, "DCO2 detune", TR_NOOP ("Fine")));
-    v.push_back (toggle (908, 80, 34, 14, "DCO2 sync", TR_NOOP ("Sync")));
+    v.push_back (toggle (898, 80, 44, 14, "DCO2 sync", TR_NOOP ("Sync"))); // (round 190zj: 44 wide, "SY…" before)
     v.push_back (fader (950, 108, 23, 104, "DCO1 level", "DCO1"));
     v.push_back (fader (976, 108, 23, 104, "DCO2 level", "DCO2"));
     v.push_back (fader (1002, 108, 23, 104, "Noise", TR_NOOP ("Noise")));

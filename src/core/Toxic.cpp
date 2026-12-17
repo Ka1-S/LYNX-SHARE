@@ -154,6 +154,7 @@ struct Patch
     std::array<float, paramCount> P {};
     std::array<Spectrum, 8> drawn {}; // wave 0 of operators 1…6 and LFOs 1/2
     std::array<std::uint8_t, 294> link = filledLink(); // the CC link map: parameter → MIDI CC, 0xFF = none (§2.1)
+    bool oldTag = false; // the older "TBio" state tag (its modulation sources use the old numbering, see oldSources)
     static std::array<std::uint8_t, 294> filledLink() noexcept
     {
         std::array<std::uint8_t, 294> a {};
@@ -170,6 +171,7 @@ std::optional<Patch> parseState (const std::vector<std::uint8_t>& s)
     if (std::memcmp (tag, "2iBT", 4) != 0 && std::memcmp (tag, "oiBT", 4) != 0 && std::memcmp (tag, "DiBT", 4) != 0)
         return std::nullopt;
     Patch p;
+    p.oldTag = std::memcmp (tag, "oiBT", 4) == 0;
     std::memcpy (p.P.data(), s.data() + paramsAt, 4 * paramCount);
     for (int k = 0; k < 8; ++k)
     {
@@ -186,6 +188,20 @@ std::optional<Patch> parseState (const std::vector<std::uint8_t>& s)
 }
 
 int waveOf (const Patch& p, int slot) noexcept { return i32 ((double) p.P[(std::size_t) (306 + slot)]); }
+
+// Round 190zf (ChannelDef::engineRev >= 20): a state with the older "TBio" tag numbers the eight modulation slots'
+// sources the old way; FL's state load (SaveRestoreState FUN_180041520) renumbers every nonzero source before the
+// parameters are set: s -> s + 3 for s = 1, 2 and s -> s + 4 from 3 on (so the old "velocity" 1 becomes 4, aftertouch,
+// and the old 4 becomes 8, MIDI CC 1), and stores the new number as the raw value. Measured: Pads "Anti-Warm" (TBio, an
+// old velocity slot on the filter resonance) plays FL's level and tone only with the renumbering (190zf banks/NOTES.md).
+void renumberOldSources (Patch& p) noexcept
+{
+    if (! p.oldTag)
+        return;
+    for (std::size_t k = 316; k < 324; ++k)
+        if (const auto t = i32 ((double) p.P[k]); t != 0)
+            p.P[k] = (float) ((t < 3 ? t : t + 1) + 3);
+}
 
 // ------------------------------------------------------------------------------------------------ built-in spectra
 
@@ -890,7 +906,13 @@ public:
     }
 
     // instance as FL creates it: constructor values, the rate, then the saved state (§1.2)
-    void init (double rate, const Patch& p, std::shared_ptr<const BuiltinSpectra> spectra, bool withEffects)
+    // instance as FL creates it: constructor values, the rate, then the saved state (§1.2). Round 190zf (ChannelDef::engineRev
+    // >= 20, `rateAfterState`): FL's render then sets the rate once more after the state (as GMS's extra render resets,
+    // round 190yu), so the smoothed values (filter, frequency shifts) and the output gain start at the state's values,
+    // the voices are reset, the LFO phases are 0 and the effects are re-rated before the first note. FL's renders of the
+    // factory bank: Bassrdum 3 7 -> 10 (the first hit's frequency-shift ramp), Volume Pedal II / Momentum / KBD Sequence /
+    // MajorChord 8 -> 10, Blade / PAD Lore 9, nothing worse (190zf banks/NOTES.md). Below 20: as before.
+    void init (double rate, const Patch& p, std::shared_ptr<const BuiltinSpectra> spectra, bool withEffects, bool rateAfterState = false)
     {
         builtins = std::move (spectra);
         patch = p;
@@ -913,6 +935,8 @@ public:
         load (defaults());
         rateSet (rate);
         load (p.P);
+        if (rateAfterState)
+            rateSet (rate);
     }
 
     // FUN_18002f9f0
@@ -1910,9 +1934,9 @@ public:
     bool sliding = false;
     float chunkL[chunk] {}, chunkR[chunk] {};
 
-    void init (double fs, const Patch& p, std::shared_ptr<const BuiltinSpectra> spectra, bool withEffects)
+    void init (double fs, const Patch& p, std::shared_ptr<const BuiltinSpectra> spectra, bool withEffects, bool rateAfterState = false)
     {
-        eng.init (fs, p, std::move (spectra), withEffects);
+        eng.init (fs, p, std::move (spectra), withEffects, rateAfterState);
         for (auto& h : held)
             h = Held {};
     }
@@ -2028,6 +2052,7 @@ struct Setup
     Patch patch {};
     std::shared_ptr<const BuiltinSpectra> spectra;
     bool valid = false;
+    bool rev20 = false; // (round 190zf: ChannelDef::engineRev >= 20, the rate set again after the state)
 };
 
 class ToxicInstrument final : public Instrument
@@ -2061,20 +2086,25 @@ public:
         delete retired.exchange (nullptr);
         pitchCents.store (channel.sampler.pitch * 100.0f);
         tempo.store (bpm > 0.0 ? (float) bpm : 125.0f);
-        if (channel.pluginState == state && channel.samplePath == dllPath)
+        const bool rev20 = channel.engineRev >= 20; // (round 190zf: renumberOldSources, Engine::init's rateAfterState)
+        if (channel.pluginState == state && channel.samplePath == dllPath && rev20 == atRev20)
             return;
         // only plain parameters changed (a knob of the editor): the playing engine takes them, the notes go on
-        if (channel.samplePath == dllPath && liveChange (state, channel.pluginState))
+        if (channel.samplePath == dllPath && rev20 == atRev20 && liveChange (state, channel.pluginState))
         {
             state = channel.pluginState;
             return;
         }
         state = channel.pluginState;
         dllPath = channel.samplePath;
+        atRev20 = rev20;
         auto s = std::make_unique<Setup>();
+        s->rev20 = rev20;
         s->spectra = builtinSpectra (dllPath);
         if (auto p = parseState (state); p && (! needsDll (*p) || s->spectra->usable))
         {
+            if (rev20)
+                renumberOldSources (*p);
             s->patch = *p;
             s->valid = true;
             // build the tables here (UI thread); the audio thread then finds them in the cache
@@ -2171,6 +2201,7 @@ public:
                 plugin->noteOff (k);
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     // round 190yp: with the sleep on, the plugin's answer is kept until a render, a note, a parameter or a new engine can
     // change it (its scan of the voices and keys cost a few instructions per sample on an idle channel)
     bool idle() const noexcept override
@@ -2188,10 +2219,15 @@ public:
         idleKnown = -1; // (round 190yp)
         take();
         plugin->eng.tempo = (double) tempo.load();
-        const auto vol = std::sqrt (((double) gl * gl + (double) gr * gr) * 0.5);
-        auto pan = vol > 0.0 ? std::atan2 ((double) gr, (double) gl) * (4.0 / 3.141592653589793) - 1.0 : 0.0;
-        if (std::fabs (pan) < 1e-9)
-            pan = 0.0;
+        if (! (gl == gainL && gr == gainR)) // (round 190zf, every revision, bit-exact: only when the gains change)
+        {
+            gainL = gl, gainR = gr;
+            gainVol = std::sqrt (((double) gl * gl + (double) gr * gr) * 0.5);
+            gainPan = gainVol > 0.0 ? std::atan2 ((double) gr, (double) gl) * (4.0 / 3.141592653589793) - 1.0 : 0.0;
+            if (std::fabs (gainPan) < 1e-9)
+                gainPan = 0.0;
+        }
+        const auto vol = gainVol, pan = gainPan;
         if (vol != channelVol || pan != channelPan)
         {
             channelVol = vol, channelPan = pan;
@@ -2212,7 +2248,7 @@ private:
     void applySetup() noexcept
     {
         // the engine is created like FL creates the plugin: constructor values, the rate, then the state (§1.2)
-        plugin->init (rate, setup->patch, setup->spectra, true);
+        plugin->init (rate, setup->patch, setup->spectra, true, setup->rev20);
     }
     void take() noexcept
     {
@@ -2249,7 +2285,7 @@ private:
         for (int i = 0; i < paramCount; ++i)
             if (std::memcmp (before.data() + paramsAt + 4 * i, after.data() + paramsAt + 4 * i, 4) != 0)
             {
-                if (! isLive (i))
+                if (! isLive (i) || (atRev20 && i >= 316 && i < 324 && after[8] == 'o')) // (an old-tag source: renumbered on a full load)
                     return false;
                 float x = 0.0f;
                 std::memcpy (&x, after.data() + paramsAt + 4 * i, 4);
@@ -2271,7 +2307,10 @@ private:
     LiveChannelPitch live; // (audio thread)
     std::vector<std::uint8_t> state;
     std::string dllPath;
+    bool atRev20 = false; // (round 190zf: the state was loaded at engine revision 20 or later)
     double rate = 44100.0, channelVol = 1.0, channelPan = 0.0;
+    float gainL = std::numeric_limits<float>::quiet_NaN(), gainR = 0.0f; // (round 190zf: the gains vol / pan were made from)
+    double gainVol = 0.0, gainPan = 0.0;
     float notePan[128] {};
     float nextPan = 0.0f, nextCents = 0.0f;
 };

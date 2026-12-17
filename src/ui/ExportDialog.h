@@ -20,6 +20,12 @@ juce::String exportAudioNow (AudioEngine& engine, int format, const juce::File& 
 // render with the Export window's remembered choices for that one format, in the progress window as every export; no
 // settings window. The Finish dock's "More options..." still opens the full Export window.
 void exportAudioQuick (AudioEngine& engine, const juce::File& suggestedFolder, const juce::String& suggestedName, int format);
+// Round 190zn (issue #517 check, src/ExportFreeze190zn.inc): the Export window's own start of a plain export (the backup
+// hook, the hold of the playing plugins, the job, the progress window and its thread), the result told to `done` (message
+// thread) instead of the hint bar or a box. Tests.
+// `hold` false: without the hold (the export makes its own plugin instances, as when the live engine can't lend them).
+void startWindowExportForCheck (AudioEngine& engine, const exportopts::Options& options, const juce::File& file, std::function<void (bool)> done,
+                                bool hold = true);
 // File › Export › "Master..." (Ctrl+Alt+M; round 168e): the Export window with the render mastered on the computer
 // (core/Mastering.h: a loudness target, −1 dBTP ceiling) where FL sends it to FL Cloud; "<project> (mastered)".
 // File › Export › "Project bones..." (REA round 168e, FUN_011edb50): the project's parts as files in a sub-folder of a

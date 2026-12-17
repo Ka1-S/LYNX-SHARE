@@ -281,6 +281,12 @@ std::vector<std::string> tableCategories();     // the menu's categories, in ord
 const Table& table (int index);
 // a built table or nullptr (any thread, the audio thread included: never builds)
 const Table* tableIfBuilt (int index) noexcept;
+// Round 190zj (ChannelDef::engineRev 21, fit/NOTES.md): a factory table's Live-fitted variant, or nullptr when the table has
+// none. "Shapes": its saw key rises through zero at the cycle's start, as Live's "Basic Shapes" does (before: a falling saw,
+// Live's positions 0.34 … 1 came out mirrored); "White Noise": Live's DC (−9.35 dB under the noise at C4) and level (+1.4
+// dB) [MEASURED w1 a0 pos0.5 / pos0.75, a8]. fitTable builds it (any thread but the audio thread), fitTableIfBuilt never builds.
+const Table* fitTable (int index);
+const Table* fitTableIfBuilt (int index) noexcept;
 // a frame's partial amplitudes and phases before the mipmaps (tests, the editor's drawing): `partials` values each
 void tableSpectrum (int index, int frame, float* amplitude, float* phase, int partials);
 // Live's table name ("Basic Shapes") → the closest LYNX table (−1: unknown name) and what differs, for the import report
@@ -436,6 +442,10 @@ public:
     // (the spectral oscillator); nullptr: none (the grains then read the sample itself; the spectral oscillator is silent)
     void setSampleLevels (const SampleLevels* levels) noexcept;
     void setSpectral (const SpectralData* spectral) noexcept;
+    // Round 190zj (ChannelDef::engineRev 21): the laws fitted on Live's W1 renders (Classic PW width, the fitted tables, Mono
+    // glide only while a key is held, Parallel / Split levels, the sub's pulse, the Clean filter's resonance); off = the
+    // code before them (control() and the voice loop unchanged: the fitted laws run in calls of their own)
+    void setLiveFit (bool on) noexcept;
     double param (int index) const noexcept;
     // velocity 0…1 (0 = note off), the note's own pitch offset in semitones, its slide (0…1, −1 = none) and pressure
     void note (int key, float velocity, float pitch = 0.0f, float slide = -1.0f, float pressure = 0.0f) noexcept;

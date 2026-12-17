@@ -1756,6 +1756,7 @@ public:
     {
         sampleRate = sr;
         length = (int) std::min<std::size_t> (buffer[0].size(), (std::size_t) (maxSeconds * sr) + 4);
+        restGuard.prepare (sr); // round 190zk
         reset();
     }
 
@@ -1765,10 +1766,26 @@ public:
         std::fill (buffer[1].begin(), buffer[1].end(), 0.0f);
         write = 0;
         phase = 0.0;
+        restGuard.reset(); // round 190zk
     }
 
-    void process (float* l, float* r, int n, const EffectParams& params, double) noexcept override
+    void process (float* l, float* r, int n, const EffectParams& params, double bpm) noexcept override
     {
+        // Round 190zk (M-nativeCpu ee81a1): asleep in silence, bit for bit (core/FxSleep.h). At rest the line holds +0.0f
+        // and every output is +0.0f; only the write position and the LFO phase move, stepped here as the loop steps them.
+        fxsleep::Pass restPass (restGuard, l, r, n, params, bpm);
+        if (restPass.skip())
+        {
+            const auto skipStep = chorusRateHz (params[0]) / sampleRate;
+            for (int i = 0; i < n; ++i)
+            {
+                phase += skipStep;
+                if (phase >= 1.0)
+                    phase -= 1.0;
+            }
+            write = (int) (((std::int64_t) write + n) % length);
+            return;
+        }
         const auto rate = chorusRateHz (params[0]);
         const auto depth = chorusDepthMs (params[1]) * 0.001 * sampleRate;
         const auto mix = params[2];
@@ -1808,6 +1825,7 @@ public:
     }
 
 private:
+    fxsleep::Guard restGuard; // round 190zk: core/FxSleep.h
     double sampleRate = 44100.0;
     std::array<std::vector<float>, 2> buffer;
     int length = 1, write = 0;
@@ -2121,6 +2139,7 @@ public:
     {
         sampleRate = sr;
         length = (int) std::min<std::size_t> (buffer[0].size(), (std::size_t) (maxSeconds * sr) + 8);
+        restGuard.prepare (sr); // round 190zk
         reset();
         if (reportsLatency) // (the slot's Window as made; its automation moves it with the blocks)
             latency.store (latencyFor (std::min (pitch::windowMs (initialWindow) * 0.001 * sampleRate, (double) length - 4.0)), std::memory_order_relaxed);
@@ -2132,6 +2151,7 @@ public:
         std::fill (buffer[1].begin(), buffer[1].end(), 0.0f);
         write = 0;
         phase = 0.0;
+        restGuard.reset(); // round 190zk
     }
 
     // Round 190wv (W4, E-pdc): the two heads sweep a delay of 1 … 1 + window samples under a sine-shaped crossfade, so the
@@ -2148,6 +2168,19 @@ public:
         const auto step = (1.0 - ratio) / window; // the delay grows (pitch down) or shrinks (pitch up)
         if (reportsLatency)
             latency.store (latencyFor (window), std::memory_order_relaxed);
+        // Round 190zk (M-nativeCpu ee81a1): asleep in silence, bit for bit (core/FxSleep.h). At rest the line holds +0.0f
+        // and every output is +0.0f; only the heads' phase and the write position move, stepped as the loop steps them.
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0);
+        if (restPass.skip())
+        {
+            for (int i = 0; i < n; ++i)
+            {
+                phase += step;
+                phase -= std::floor (phase);
+            }
+            write = (int) (((std::int64_t) write + n) % length);
+            return;
+        }
 
         for (int i = 0; i < n; ++i)
         {
@@ -2187,6 +2220,7 @@ private:
 
     static int latencyFor (double window) noexcept { return (int) std::lround (1.0 + 0.5 * window); }
 
+    fxsleep::Guard restGuard; // round 190zk: core/FxSleep.h
     std::array<std::vector<float>, 2> buffer;
     double sampleRate = 44100.0, phase = 0.0;
     int length = 1, write = 0;
@@ -3037,13 +3071,18 @@ public:
             latency.store ((*initial)[29] > 0.5f ? 257 : 9, std::memory_order_relaxed); // (pitcher::Pitcher::latency())
     }
 
-    void prepare (double sr) noexcept override { dsp.prepare (sr); }
+    void prepare (double sr) noexcept override
+    {
+        dsp.prepare (sr);
+        restGuard.prepare (sr); // round 190zk
+    }
     void reset() noexcept override
     {
         dsp.reset();
         dsp.allNotesOff();
         sounding = {};
         primed = false;
+        restGuard.reset(); // round 190zk
     }
     void setEngineRev (int rev) noexcept override { engineRev = rev; }
     // round 190oa (DP-81): the editor's input / output pitch strips, 1 + the pitch class (1 … 13 from C; 0 = none, as an
@@ -3066,11 +3105,31 @@ public:
     void midiNote (int key, int velocity, int) noexcept override
     {
         if (portRouting)
+        {
             dsp.noteOn (key, velocity);
+            restGuard.wake(); // round 190zk
+        }
     }
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
+        // Round 190zk (B-PitchCorrection): asleep in silence, bit for bit (core/FxSleep.h). Asleep, the Pitcher's
+        // positions move as n samples of silence would move them (pitcher::Pitcher::skipRest); a change of the held notes or
+        // the routing, or a Pitcher not at rest, runs the block.
+        {
+            const auto routedNow = p[(std::size_t) pcorr::portRoutingParam] > 0.5f;
+            NoteMask heldNow {};
+            for (int c = 0; ! routedNow && held != nullptr && c < heldCount; ++c)
+                heldNow[0] |= held[c][0], heldNow[1] |= held[c][1];
+            if (routedNow != portRouting || (! routedNow && heldNow != sounding) || ! primed || ! dsp.atRest())
+                restGuard.wake();
+        }
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0);
+        if (restPass.skip())
+        {
+            dsp.skipRest (n);
+            return;
+        }
         const auto routed = p[(std::size_t) pcorr::portRoutingParam] > 0.5f;
         if (routed != portRouting)
         {
@@ -3142,6 +3201,7 @@ public:
 
 private:
     static constexpr int preRoll = 256; // FL's render pre-roll (one block)
+    fxsleep::Guard restGuard; // round 190zk: core/FxSleep.h
     pitcher::Pitcher dsp;
     std::atomic<int> latency { 9 };
     int engineRev = 0;
@@ -3155,16 +3215,42 @@ private:
 class LoFi final : public Effect
 {
 public:
-    void prepare (double) noexcept override { reset(); }
+    void prepare (double sr) noexcept override
+    {
+        restGuard.prepare (sr); // round 190zk
+        reset();
+    }
     void reset() noexcept override
     {
         held[0] = held[1] = 0.0f;
         countdown = 0;
+        restGuard.reset(); // round 190zk
     }
 
     void process (float* l, float* r, int n, const EffectParams& params, double) noexcept override
     {
         const auto hold = lofi::holdSamples (params[0]);
+        // Round 190zk (M-nativeCpu ee81a1): asleep in silence, bit for bit (core/FxSleep.h). At rest both held values are
+        // the quantised +0.0f and the output is +0.0f; only the hold countdown moves (a new hold every `hold` samples).
+        fxsleep::Pass restPass (restGuard, l, r, n, params, 0.0);
+        if (restPass.skip())
+        {
+            if (hold >= 1)
+            {
+                // the loop's steps: --countdown <= 0 → hold (from 1 or below the next step gives `hold`)
+                auto c = std::max (countdown, 1);
+                if (n < c)
+                    c -= n;
+                else
+                    c = hold - (int) (((std::int64_t) n - c) % hold);
+                countdown = c;
+            }
+            else
+                for (int i = 0; i < n; ++i)
+                    if (--countdown <= 0)
+                        countdown = hold;
+            return;
+        }
         const auto step = (float) (2.0 / lofi::levels (params[1]));
         const auto mix = params[2];
         auto quantize = [step] (float x) { return step * std::floor (x / step + 0.5f); };
@@ -3183,6 +3269,7 @@ public:
     }
 
 private:
+    fxsleep::Guard restGuard; // round 190zk: core/FxSleep.h
     float held[2] {};
     int countdown = 0;
 };
@@ -3193,6 +3280,7 @@ public:
     void prepare (double sr) noexcept override
     {
         sampleRate = sr;
+        restGuard.prepare (sr); // round 190zk
         reset();
     }
 
@@ -3201,6 +3289,7 @@ public:
         for (auto& c : chains)
             c = {};
         phase = 0.0;
+        restGuard.reset(); // round 190zk
     }
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
@@ -3209,6 +3298,18 @@ public:
         const auto mix = std::clamp (p[1], 0.0f, 1.0f);
         const auto spread = std::clamp (p[2], 0.0f, 1.0f);
         const auto step = shift / sampleRate;
+        // Round 190zk (M-nativeCpu ee81a1): asleep in silence, bit for bit (core/FxSleep.h). At rest the allpass chains hold
+        // +0.0f and every output is +0.0f; only the oscillator's phase moves, stepped as the loop steps it.
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0);
+        if (restPass.skip())
+        {
+            for (int i = 0; i < n; ++i)
+            {
+                phase += step;
+                phase -= std::floor (phase);
+            }
+            return;
+        }
 
         for (int i = 0; i < n; ++i)
         {
@@ -3264,6 +3365,7 @@ private:
         }
     };
 
+    fxsleep::Guard restGuard; // round 190zk: core/FxSleep.h
     std::array<Chain, 2> chains {};
     double sampleRate = 44100.0, phase = 0.0;
 };
@@ -3520,11 +3622,13 @@ public:
     void setPlaying (bool on) noexcept override { playing = on; }
 
     // shaped value of x (0…1) with FL's tension t (raw −128…128): the X-Y curve, divided back by k
-    static double tension (double x, double t) noexcept
+    static double tension (double x, double t) noexcept { return tension (x, t, tensionK (t)); }
+    // (round 190zk: its k, which depends on t alone, kept while the knob stays)
+    static double tensionK (double t) noexcept { return std::abs (t) < 1e-9 ? 0.0 : (std::pow (1001.0, std::abs (t) / 128.0) - 1.0) * 0.1; }
+    static double tension (double x, double t, double k) noexcept
     {
         if (std::abs (t) < 1e-9)
             return x;
-        const auto k = (std::pow (1001.0, std::abs (t) / 128.0) - 1.0) * 0.1;
         const auto y = t > 0.0 ? k - (std::pow (k + 1.0, 1.0 - x) - 1.0) : std::pow (k + 1.0, x) - 1.0;
         return y / k;
     }
@@ -3557,25 +3661,57 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
     {
-        const auto amountRaw = (std::clamp ((double) p[1], 0.0, 1.0) * 2.0 - 1.0) * 256.0;
-        const auto tensionRaw = (std::clamp ((double) p[2], 0.0, 1.0) * 2.0 - 1.0) * 128.0;
-        const auto decayRaw = 5.0 + 123.0 * std::clamp ((double) p[3], 0.0, 1.0);
-        const auto perBeat = (std::pow (10001.0, decayRaw / 128.0) - 1.0) * 0.0192;
+        // round 190zk (B-PeakController): the knobs' curves (pow) only when a knob moved; the same values as before
+        if (! derivedKnown || p[1] != knob[0] || p[2] != knob[1] || p[3] != knob[2] || p[5] != knob[3] || p[6] != knob[4] || p[7] != knob[5])
+        {
+            knob = { p[1], p[2], p[3], p[5], p[6], p[7] };
+            derivedKnown = ! std::isnan (p[1]) && ! std::isnan (p[2]) && ! std::isnan (p[3]) && ! std::isnan (p[5]) && ! std::isnan (p[6]) && ! std::isnan (p[7]);
+            const auto amountRaw = (std::clamp ((double) p[1], 0.0, 1.0) * 2.0 - 1.0) * 256.0;
+            dTensionRaw = (std::clamp ((double) p[2], 0.0, 1.0) * 2.0 - 1.0) * 128.0;
+            dTensionK = tensionK (dTensionRaw);
+            const auto decayRaw = 5.0 + 123.0 * std::clamp ((double) p[3], 0.0, 1.0);
+            dPerBeat = (std::pow (10001.0, decayRaw / 128.0) - 1.0) * 0.0192;
+            dAmount = (amountRaw < 0.0 ? -1.0 : 1.0) * (std::pow (6.0, std::abs (amountRaw) / 256.0) - 1.0) * 0.4;
+            const auto lfoAmountRaw = (std::clamp ((double) p[5], 0.0, 1.0) * 2.0 - 1.0) * 256.0;
+            dLfoTension = (std::clamp ((double) p[6], 0.0, 1.0) * 2.0 - 1.0) * 128.0;
+            dLfoTensionK = tensionK (dLfoTension);
+            dPeriod = periodBeats (200.0 + std::clamp ((double) p[7], 0.0, 1.0) * 65336.0);
+            dLfoAmount = (lfoAmountRaw < 0.0 ? -1.0 : 1.0) * (std::pow (6.0, std::abs (lfoAmountRaw) / 256.0) - 1.0) * 0.2;
+        }
+        const auto tensionRaw = dTensionRaw;
+        const auto perBeat = dPerBeat;
         const auto beats = std::max (1.0, bpm) / 60.0 * n / sampleRate;
 
         float blockPeak = 0.0f;
-        for (int i = 0; i < n; ++i)
+        int first = 0;
+#if defined(__SSE2__) || defined(_M_X64)
+        // round 190zk: four at a time. MAXPS keeps its second operand where a value is NaN, as std::max keeps the peak so
+        // far; the largest of the same values, whatever the order (|x| is never −0)
+        {
+            const auto mask = _mm_castsi128_ps (_mm_set1_epi32 (0x7fffffff));
+            auto acc = _mm_setzero_ps();
+            for (; first + 4 <= n; first += 4)
+            {
+                acc = _mm_max_ps (_mm_and_ps (_mm_loadu_ps (l + first), mask), acc);
+                acc = _mm_max_ps (_mm_and_ps (_mm_loadu_ps (r + first), mask), acc);
+            }
+            alignas (16) float lanes[4];
+            _mm_store_ps (lanes, acc);
+            for (const auto v : lanes)
+                blockPeak = std::max (blockPeak, v);
+        }
+#endif
+        for (int i = first; i < n; ++i)
             blockPeak = std::max ({ blockPeak, std::abs (l[i]), std::abs (r[i]) });
         detector = std::max (0.0, detector - perBeat * beats);
         detector = std::max (detector, (double) blockPeak);
 
-        const auto amount = (amountRaw < 0.0 ? -1.0 : 1.0) * (std::pow (6.0, std::abs (amountRaw) / 256.0) - 1.0) * 0.4;
-        const auto peak = std::clamp (p[0] + amount * tension (detector, tensionRaw), 0.0, 1.0);
+        const auto amount = dAmount;
+        const auto peak = std::clamp (p[0] + amount * tension (detector, tensionRaw, dTensionK), 0.0, 1.0);
 
         // the LFO
-        const auto lfoAmountRaw = (std::clamp ((double) p[5], 0.0, 1.0) * 2.0 - 1.0) * 256.0;
-        const auto lfoTension = (std::clamp ((double) p[6], 0.0, 1.0) * 2.0 - 1.0) * 128.0;
-        const auto period = periodBeats (200.0 + std::clamp ((double) p[7], 0.0, 1.0) * 65336.0);
+        const auto lfoTension = dLfoTension;
+        const auto period = dPeriod;
         const auto shape = std::clamp ((int) std::lround (p[8] * 4.0f), 0, 4);
         const auto phaseOffset = std::clamp ((double) p[9], 0.0, 1.0);
         double cycles = 0.0;
@@ -3590,12 +3726,12 @@ public:
         if (playing)
             songBeats += beats;
         const auto whole = std::floor (cycles);
-        const auto lfoAmount = (lfoAmountRaw < 0.0 ? -1.0 : 1.0) * (std::pow (6.0, std::abs (lfoAmountRaw) / 256.0) - 1.0) * 0.2;
+        const auto lfoAmount = dLfoAmount;
         // round 190kl (issue #197): LYNX's extra shapes (core/PeakShapes.h) when one is picked; none = FL's shape, as before
         const auto extra = peakshapes::idOf (p[peakshapes::extraShapeParam]);
         const auto shaped = extra != 0 ? peakshapes::wave (extra, cycles - whole, (std::uint32_t) (std::int64_t) whole)
                                        : wave (shape, cycles - whole, (std::uint32_t) (std::int64_t) whole);
-        const auto lfo = std::clamp (p[4] + lfoAmount * tension (shaped, lfoTension), 0.0, 1.0);
+        const auto lfo = std::clamp (p[4] + lfoAmount * tension (shaped, lfoTension, dLfoTensionK), 0.0, 1.0);
 
         // outputs 0 = peak + LFO, 1 = peak, 2 = LFO; Ramp: at most 1/8 of the range per host tick (96 per quarter note)
         const double targets[3] { std::min (1.0, peak + lfo), peak, lfo };
@@ -3625,6 +3761,10 @@ private:
     int rev = 0;
     bool playing = false;
     float out[3] { -1.0f, -1.0f, -1.0f };
+    // round 190zk: the knobs (1, 2, 3, 5, 6, 7) the derived values were worked out from
+    bool derivedKnown = false;
+    std::array<float, 6> knob {};
+    double dTensionRaw = 0.0, dTensionK = 0.0, dPerBeat = 0.0, dAmount = 0.0, dLfoTension = 0.0, dLfoTensionK = 0.0, dPeriod = 1.0, dLfoAmount = 0.0;
 };
 
 class Utility final : public Effect
@@ -5632,6 +5772,11 @@ struct HiddenParam
 };
 const HiddenParam kHiddenWithControl[] {
     { EffectKind::ridgeStrip, (int) mixsuite::ridge::h32, "32C voicing" }, // round 190le
+    // round 190zj: Prism Multiband's Live EQ Three face (DynamicsSuite.h, dyn::prism::eqThreeFace)
+    { EffectKind::prismMultiband, dyn::prism::eqThreeFace, "EQ Three face" },
+    { EffectKind::prismMultiband, dyn::prism::eqThreeKill0, "Low kill" },
+    { EffectKind::prismMultiband, dyn::prism::eqThreeKill0 + 1, "Mid kill" },
+    { EffectKind::prismMultiband, dyn::prism::eqThreeKill0 + 2, "High kill" },
     // round 190yz: Live Utility's controls on LYNX's Utility (Effects.h, namespace utilstage)
     { EffectKind::utility, utilstage::phaseL, "Phase L" },
     { EffectKind::utility, utilstage::phaseR, "Phase R" },

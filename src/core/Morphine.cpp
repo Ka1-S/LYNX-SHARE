@@ -2341,6 +2341,7 @@ public:
             synth->noteOff (k);
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     // the effects run after the voices whether or not a voice sounds (no bypass, §2.11): idle once no voice is alive
     // and the output has stayed silent longer than the longest delay line (2 s)
     bool idle() const noexcept override { return synth == nullptr || (synth->idle() && quiet > (long long) (4.0 * rate)); }

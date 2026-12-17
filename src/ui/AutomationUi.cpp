@@ -103,7 +103,7 @@ public:
         g.setColour ((on ? theme::colour::accent.brighter (0.3f) : theme::colour::textSecondary).withAlpha (over ? 1.0f : 0.8f));
         g.drawEllipse (led, 1.0f);
         g.setColour (over ? theme::colour::textPrimary : theme::colour::textSecondary);
-        g.setFont (theme::font (10.0f, true));
+        g.setFont (theme::font (theme::px (10.0f), true));
         g.drawText (getButtonText(), getLocalBounds().withTrimmedLeft (13), juce::Justification::centredLeft);
     }
 };
@@ -1056,7 +1056,7 @@ public:
             const auto down = b == add && addMode;
             if (down) // FL: the + stays down, framed and lit
             {
-                g.setColour (colour::accent.withAlpha (0.18f));
+                g.setColour (colour::accent.withAlpha (theme::alpha::wash));
                 g.fillRoundedRectangle (r, 2.0f);
                 g.setColour (colour::accent);
                 g.drawRoundedRectangle (r, 2.0f, 1.0f);
@@ -1547,6 +1547,22 @@ juce::String describeAutomationTarget (AudioEngine& engine, const AutomationTarg
         case AutomationTargetKind::mixerVolume: return trackName + " - " + tr ("Volume");
         case AutomationTargetKind::mixerPan: return trackName + " - " + tr ("Pan");
         case AutomationTargetKind::mixerStereo: return trackName + " - " + tr ("Stereo separation"); // (round 190zc)
+        // round 190zh (a324c5): the track EQ's band quantities, FL's slot switch, the master pitch and the main swing
+        case AutomationTargetKind::mixerEq:
+        {
+            const auto band = t.param % 3 == 0 ? tr ("Low") : t.param % 3 == 1 ? tr ("Mid") : tr ("High");
+            const auto quantity = t.param / 3 == 0 ? tr ("Gain") : t.param / 3 == 1 ? tr ("Frequency") : tr ("Bandwidth");
+            return trackName + " - " + tr ("EQ") + " " + band + " " + quantity;
+        }
+        case AutomationTargetKind::effectEnabled:
+        {
+            juce::String effect = "FX " + juce::String (t.slot + 1);
+            if (t.index < (int) song.mixer.size() && t.slot >= 0 && t.slot < (int) song.mixer[(std::size_t) t.index].effects.size())
+                effect = utf8 (effectInfo (song.mixer[(std::size_t) t.index].effects[(std::size_t) t.slot].kind).name);
+            return trackName + " - " + effect + " - " + tr ("Enabled");
+        }
+        case AutomationTargetKind::masterPitch: return tr ("Master pitch");
+        case AutomationTargetKind::swing: return tr ("Swing");
 
         case AutomationTargetKind::channelParam:
             if (t.param == channelPitchParam) // (round 190py: the channel's PITCH knob, FL's channel parameter 4)
@@ -1916,9 +1932,13 @@ AutomationTarget hostFor (const AutomationTarget& t)
         case AutomationTargetKind::mixerVolume:
         case AutomationTargetKind::mixerPan:
         case AutomationTargetKind::mixerStereo: // (round 190zc)
+        case AutomationTargetKind::effectEnabled: // (round 190zh)
+        case AutomationTargetKind::mixerEq:
         case AutomationTargetKind::effectParam:
         case AutomationTargetKind::effectMix:
         case AutomationTargetKind::mixerSend: return { AutomationTargetKind::mixerVolume, t.index, 0, 0 };
+        case AutomationTargetKind::masterPitch:
+        case AutomationTargetKind::swing:
         case AutomationTargetKind::tempo:
         case AutomationTargetKind::vcaLevel:
         case AutomationTargetKind::crossfader:
@@ -2073,7 +2093,7 @@ public:
         addChildComponent (shape);
         sync.setButtonText (tr ("Sync"));
         sync.setTooltip (tr ("Tempo-synced (off: a rate in Hz)"));
-        sync.setColour (juce::TextButton::buttonOnColourId, theme::colour::accent.withAlpha (0.6f));
+        sync.setColour (juce::TextButton::buttonOnColourId, theme::colour::accent.withAlpha (theme::alpha::line));
         sync.onClick = [this] { edit ([] (Modulator& m) { m.sync = ! m.sync; }); };
         addChildComponent (sync);
         for (int r = 0; r < (int) std::size (modRates); ++r)
@@ -2104,7 +2124,7 @@ public:
         addChildComponent (source);
         unipolar.setButtonText (tr ("0..1"));
         unipolar.setTooltip (tr ("Unipolar: the modulator moves the value one way only (off: both ways)"));
-        unipolar.setColour (juce::TextButton::buttonOnColourId, theme::colour::accent.withAlpha (0.6f));
+        unipolar.setColour (juce::TextButton::buttonOnColourId, theme::colour::accent.withAlpha (theme::alpha::line));
         unipolar.onClick = [this] { edit ([] (Modulator& m) { m.unipolar = ! m.unipolar; }); };
         addChildComponent (unipolar);
         remove.setButtonText (juce::String::fromUTF8 ("\xc3\x97"));
@@ -2447,7 +2467,7 @@ private:
                 {
                     const auto v = m.unipolar ? (m.steps[(std::size_t) k] + 1.0f) * 0.5f : m.steps[(std::size_t) k];
                     const auto y = yOf (v);
-                    g.setColour ((k / 4) % 2 == 0 ? colour::accent.withAlpha (0.75f) : colour::accent.withAlpha (0.5f));
+                    g.setColour ((k / 4) % 2 == 0 ? colour::accent.withAlpha (theme::alpha::bold) : colour::accent.withAlpha (theme::alpha::line));
                     g.fillRect (juce::Rectangle<float>::leftTopRightBottom (r.getX() + w * (float) k + 1.0f, juce::jmin (y, zero), r.getX() + w * (float) (k + 1) - 1.0f,
                                                                             juce::jmax (y, zero) + 1.0f));
                 }

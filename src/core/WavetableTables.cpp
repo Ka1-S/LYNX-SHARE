@@ -522,9 +522,11 @@ enum class Gain
     fixed, // the shape recipe's own peak (`ref`)
     noise  // the noise tables' level (−8.4 dB RMS, frame 0 of mip 0)
 };
-std::unique_ptr<Table> buildMips (const std::vector<Spectrum>& frames, Gain rule, double ref);
+// (round 190zj: `level` scales the table's gain and `dc` is added to every sample after it, for the fitted variants only;
+// 1 / 0 leave the arithmetic as before)
+std::unique_ptr<Table> buildMips (const std::vector<Spectrum>& frames, Gain rule, double ref, double level = 1.0, double dc = 0.0);
 
-std::unique_ptr<Table> build (const Recipe& recipe)
+std::unique_ptr<Table> build (const Recipe& recipe, double level = 1.0, double dc = 0.0)
 {
     std::vector<Spectrum> frames ((std::size_t) frameCount);
     std::vector<double> wave ((std::size_t) shapeLength);
@@ -551,13 +553,13 @@ std::unique_ptr<Table> build (const Recipe& recipe)
         }
     }
     const auto noiseTable = std::string (recipe.category) == "Noise" || std::string (recipe.name) == "White Noise";
-    auto t = buildMips (frames, noiseTable ? Gain::noise : recipe.shape ? Gain::fixed : Gain::peak, shapePeak);
+    auto t = buildMips (frames, noiseTable ? Gain::noise : recipe.shape ? Gain::fixed : Gain::peak, shapePeak, level, dc);
     t->category = recipe.category;
     t->name = recipe.name;
     return t;
 }
 
-std::unique_ptr<Table> buildMips (const std::vector<Spectrum>& frames, Gain rule, double shapePeak)
+std::unique_ptr<Table> buildMips (const std::vector<Spectrum>& frames, Gain rule, double shapePeak, double level, double dc)
 {
     auto t = std::make_unique<Table>();
     // the mips, richest first; mip 0 sets the table's gain (below), then every frame is scaled and kept once: a frame bit for
@@ -617,9 +619,14 @@ std::unique_ptr<Table> buildMips (const std::vector<Spectrum>& frames, Gain rule
             }
             const auto ref = noiseTable ? rms : rule == Gain::fixed ? shapePeak : peak;
             g = ref > 1.0e-12 ? (float) (1.0 / ref) : 1.0f;
+            if (level != 1.0)
+                g = (float) (g * level);
         }
         for (auto& v : d)
             v *= g;
+        if (dc != 0.0)
+            for (auto& v : d)
+                v += (float) dc;
         for (int f = 0; f < frameCount; ++f)
         {
             const auto* fr = d.data() + (std::size_t) f * stride;
@@ -736,6 +743,68 @@ const Table* tableIfBuilt (int index) noexcept
     if (index < 0 || index >= tableCount())
         return nullptr;
     return built()[(std::size_t) index].load (std::memory_order_acquire);
+}
+
+// --- round 190zj: the Live-fitted variants (ChannelDef::engineRev 21, WavetableSynth.h)
+namespace
+{
+double risingSaw (double x) { return -saw (x + 0.5); } // rises through 0 at the cycle's start, jumps at its middle
+constexpr double noiseFitLevel = 1.174; // Live's White Noise over LYNX's, the noise at C4: +1.39 dB [MEASURED w1 a8]
+constexpr double noiseFitDc = -0.0462;  // its DC, in the table's units (−9.35 dB under the noise at C4) [MEASURED w1 a8]
+struct FitIndices
+{
+    int shapes = tableByName ("Shapes"), noise = tableByName ("White Noise");
+};
+const FitIndices& fitIndices()
+{
+    static const FitIndices f; // (made by the first fitTable, off the audio thread)
+    return f;
+}
+std::array<std::atomic<const Table*>, 2>& fitBuilt()
+{
+    static std::array<std::atomic<const Table*>, 2> list {};
+    return list;
+}
+int fitSlot (int index) noexcept
+{
+    const auto& f = fitIndices();
+    return index < 0 ? -1 : index == f.shapes ? 0 : index == f.noise ? 1 : -1;
+}
+} // namespace
+
+const Table* fitTable (int index)
+{
+    const auto k = fitSlot (index);
+    if (k < 0)
+        return nullptr;
+    auto& slot = fitBuilt()[(std::size_t) k];
+    if (const auto* t = slot.load (std::memory_order_acquire))
+        return t;
+    std::lock_guard<std::mutex> lock (buildLock);
+    if (const auto* t = slot.load (std::memory_order_acquire))
+        return t;
+    std::unique_ptr<Table> made;
+    if (k == 0)
+    {
+        // Live's "Basic Shapes": sine → triangle → a saw rising through 0 at the cycle's start → square [MEASURED w1 a0
+        // pos0.5: −25.6 dB against −5.8 dB for the falling saw, pos0.75 −21.1 against −4.2]
+        const Recipe r { "Basics", "Shapes", [] (double x, double t) {
+                            return morph ({ [] (double v) { return sine (v); }, [] (double v) { return tri (v); },
+                                            [] (double v) { return risingSaw (v); }, [] (double v) { return pulse (v, 0.5); } }, x, t);
+                        }, {} };
+        made = build (r);
+    }
+    else
+        made = build (recipes()[(std::size_t) index], noiseFitLevel, noiseFitDc);
+    const auto* t = made.release(); // (kept for the program's life, as the factory tables)
+    slot.store (t, std::memory_order_release);
+    return t;
+}
+
+const Table* fitTableIfBuilt (int index) noexcept
+{
+    const auto k = fitSlot (index);
+    return k < 0 ? nullptr : fitBuilt()[(std::size_t) k].load (std::memory_order_acquire);
 }
 
 void tableSpectrum (int index, int frame, float* amplitude, float* phase, int partials)

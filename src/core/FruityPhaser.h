@@ -52,6 +52,9 @@ public:
     int param (int index) const noexcept;
     // one FL render call (the right LFO is re-aligned to the left one at its start); in may equal out
     void render (const float* in, float* out, int n) noexcept;
+    // round 190zk: render's n samples of zeros with every all-pass state at +0 (core/FxSleep.h): only the LFO phases
+    // move (the left one by n steps, the right one re-aligned to it), as render leaves them
+    void rest (int n) noexcept;
 
 private:
     struct Impl;

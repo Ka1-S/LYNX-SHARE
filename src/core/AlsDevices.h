@@ -174,6 +174,7 @@ struct LiveUtility
     bool midSideOn = false;   // the Width control shows Mid/Side balance instead
     double midSide = 1.0;     // 0 mid only … 1 neutral … 2 side only
     double balance = 0.0;     // −1 … 1
+    double bassHz = 120.0;    // Bass Mono's frequency, 50 … 500 Hz (round 190zj: carried on LYNX's Utility stage)
     bool operator== (const LiveUtility&) const = default;
 };
 // out L = ll·L + rl·R, out R = lr·L + rr·R (before gain; the balance included)
@@ -193,9 +194,14 @@ StereoMatrix utilityMatrix (const LiveUtility& u) noexcept;
 // DC filter
 bool utilityIsExact (const LiveUtility& u) noexcept;
 LiveUtility readUtility (const xml::Element& device);
-bool utilityToUtility (const xml::Element& device, EffectSlot& slot, Notes& notes);
+// Round 190zj (190yz's follow-up): Bass Mono, or a width / balance whose matrix does not fit LYNX's ±2 coefficients, go on
+// the Utility's own Live controls (Effects.h, utilstage): the matrix then holds the phase switches, channel mode and Mono or
+// the mid/side balance (Live's order), the stage the width (M + w·S), Bass Mono and Live's balance law; *stage says so
+// (the importer links Width, Balance and Bass Mono's controls only then). Every other Utility imports as before.
+bool utilityToUtility (const xml::Element& device, EffectSlot& slot, Notes& notes, bool* stage = nullptr);
 // The other way, for the export (decision D: only what is exact): a LYNX Utility slot as Live's settings, nullopt
-// when it holds anything Live's device cannot say exactly (a balance, a free matrix)
+// when it holds anything Live's device cannot say exactly (LYNX's own balance law, a free matrix, the stage's phase
+// switches after a matrix; round 190zj: the stage's width, Bass Mono and Live balance are read back)
 std::optional<LiveUtility> liveUtilityOf (const EffectSlot& slot) noexcept;
 
 // ---- Reverb → Atrium (decay and high damping measured in round 190cz; the rest fitted by reading) --------------

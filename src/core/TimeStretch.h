@@ -29,10 +29,15 @@ struct StretchOptions
 {
     WarpModeSettings modes;
     double sourceBeats = 0.0;
+    // round 190zk-C: FL's Slice stretch (3) / Slice map (4) rendered as FL does (core/SliceStretch.h); 0 = not
+    int flSliceMode = 0;
     bool operator== (const StretchOptions&) const = default;
 };
 // The options a sampler's stretch uses (its warpModes and stretchBeats).
 StretchOptions stretchOptionsOf (const SamplerSettings& sampler);
+// Round 190zk-C: the same for a channel at engine revision `engineRev`: from 22 an FL project's Slice stretch / Slice map
+// (flStretchMode 3 / 4) is rendered by FL's slice law; before, LYNX's stand-in (the transients method) as it was.
+StretchOptions stretchOptionsOf (const SamplerSettings& sampler, int engineRev);
 // The part of `options` that changes what `method` renders, as text for cache keys: empty when it renders as the
 // defaults do (so every key made before 190fm stays the same).
 std::string stretchOptionsKey (const StretchOptions& options, StretchMethod method);

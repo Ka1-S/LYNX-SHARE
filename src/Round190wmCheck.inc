@@ -283,6 +283,33 @@
             }
             else
                 check ("#466: the channel strip was made", false);
+            // round 190zg: routed to the Master the box shows FL's "---" (FL 2026: "808 Kick (Master)", box "---"; LYNX
+            // showed "M..."), its hint still names the Master
+            engine.editSongStructural ([] (Song& s) { s.channels.back().mixerTrack = 0; });
+            if (auto strip = makeChannelHeaderControls (engine, (int) engine.getSong().channels.size() - 1))
+            {
+                strip->setSize (channelHeaderControlsWidth(), 64);
+                const auto [box, value] = channelTrackBoxForCheck (*strip);
+                check ("190zg: routed to the Master, the TRACK box shows FL's \"---\"", box == "---", box);
+                check ("190zg: its hint names the Master", value.contains (tr ("Master")), value);
+                // round 190zg (sub-round b's K-a11yScreenReader d5a8e4, the channel window's knobs): each header knob is a
+                // slider for a screen reader, with its name and its value
+                // (a handler exists only on screen: the strip goes on the desktop for the walk, as sub-round b's check does)
+                strip->addToDesktop (juce::ComponentPeer::windowIsTemporary);
+                strip->setVisible (true);
+                int sliders = 0;
+                juce::String firstTitle;
+                for (auto* child : strip->getChildren())
+                    if (auto* h = child->getAccessibilityHandler(); h != nullptr && h->getRole() == juce::AccessibilityRole::slider && h->getValueInterface() != nullptr)
+                    {
+                        if (firstTitle.isEmpty())
+                            firstTitle = h->getTitle();
+                        ++sliders;
+                    }
+                check ("190zg: the header's knobs read as sliders with a name (PAN VOL PITCH RANGE TRACK)", sliders >= 5 && firstTitle.isNotEmpty(),
+                       juce::String (sliders) + " " + firstTitle);
+                strip->removeFromDesktop();
+            }
         }
 
         // ===== #471: Tab / arrows move a focus ring over the dialog's buttons, Enter / Space press it ===================

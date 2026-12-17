@@ -50,7 +50,7 @@ inline void paintWideMeter (juce::Graphics& g, juce::Rectangle<int> area, const 
     if (tall)
     {
         g.setColour (colour::textSecondary);
-        g.setFont (font (7.0f));
+        g.setFont (font (theme::px (7.0f)));
         const auto all = area.getHeight() >= 60;
         for (const auto db : widemeter::marks)
         {

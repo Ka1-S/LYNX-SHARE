@@ -589,6 +589,8 @@ int main (int argc, char** argv)
             {
                 auto slot = *made;
                 slot.smartDisable = false;
+                if (const char* rv = std::getenv ("LYNX_NB_REV")) // (round 190zk: the wake check at another revision too)
+                    slot.engineRev = std::atoi (rv);
                 if (setting > 0)
                     for (std::size_t p = 0; p < slot.params.size() && p < info.params.size(); ++p)
                     {
@@ -793,6 +795,12 @@ int main (int argc, char** argv)
                 c->samplePath = (fs::path (flData) / "Patches" / "Packs" / "Loops" / "DL Pendulus.wav").string();
             items.push_back ({ e.name, *c });
         }
+        if (const char* rv = std::getenv ("LYNX_NB_REV")) // (round 190zj: the instruments' revision too, as the effects')
+            for (auto& item : items)
+                item.channel.engineRev = std::atoi (rv);
+        if (const char* rv = std::getenv ("LYNX_NB_CHANNEL_REV")) // (round 190zj: overrides LYNX_NB_REV for the instruments; an A/B of the instruments' revisions on the same build)
+            for (auto& it : items)
+                it.channel.engineRev = std::atoi (rv);
         std::map<int, Run> base, baseStopped;
         for (std::size_t k = 0; k < configs.size(); ++k)
         {

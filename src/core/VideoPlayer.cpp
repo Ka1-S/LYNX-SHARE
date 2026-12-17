@@ -501,6 +501,7 @@ public:
         }
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
     void setSongPosition (double ticks) noexcept override
     {
         const auto bpm = songBpm.load (std::memory_order_relaxed);

@@ -3413,6 +3413,28 @@ int crossoverSlopeDbOct (const EffectParams& p, int k) noexcept
     const auto s = own[pick (p[(std::size_t) (xoverSlope0 + std::clamp (k, 0, bands - 2))], 4)];
     return s > 0 ? s : slopeDbOct (p[Global::slope]);
 }
+std::vector<std::pair<int, float>> eqThreeEdit (const EffectParams& p, int param, float value)
+{
+    std::vector<std::pair<int, float>> out { { param, value } };
+    if (param >= eqThreeKill0 && param < eqThreeKill0 + 3)
+    {
+        std::array<bool, 3> on {};
+        for (int b = 0; b < 3; ++b)
+            on[(std::size_t) b] = (eqThreeKill0 + b == param ? value : p[(std::size_t) (eqThreeKill0 + b)]) < 0.5f;
+        const auto alive = (int) std::count (on.begin(), on.end(), true);
+        for (int b = 0; b < 3; ++b)
+            out.push_back ({ prism::param (b, fSolo), alive < 3 && on[(std::size_t) b] ? 1.0f : 0.0f });
+        if (alive == 0)
+            out.push_back ({ output, 0.0f }); // (no setting of Prism is silent: its lowest output, as the translator)
+        else if (p[(std::size_t) output] <= 0.0f)
+            out.push_back ({ output, 0.5f }); // (back from all killed: 0 dB)
+    }
+    else if (param == slope)
+        for (int k = 0; k < 2; ++k)
+            out.push_back ({ xoverSlope0 + k, crossoverSlopeValue (value > 0.75f ? 48 : 24) });
+    return out;
+}
+
 float crossoverSlopeValue (int dbOct) noexcept { return dbOct <= 0 ? 0.0f : (dbOct <= 12 ? 1.0f / 3.0f : (dbOct <= 24 ? 2.0f / 3.0f : 1.0f)); }
 float scFilterValue (double hz) noexcept { return (float) std::clamp (std::log (std::max (hz, 1.0) / 30.0) / std::log (1000.0), 0.0, 1.0); }
 int oversamplingOf (float v) noexcept { return 1 << pick (v, 3); }
@@ -4851,6 +4873,24 @@ private:
             {
                 // the crossover tree: each split takes the high part of the one before
                 float hl = xl, hr = xr;
+               #if LYNX_BIQUAD_SSE2
+                // round 190zk (CPU, the same samples): both channels through each split at once (LrSplit::run2)
+                {
+                    auto h = _mm_setr_ps (hl, hr, 0.0f, 0.0f);
+                    alignas (16) float lanes[4];
+                    for (int k = 0; k < ns - 1; ++k)
+                    {
+                        __m128 lo;
+                        split[(std::size_t) k].run2 (h, lo, h);
+                        _mm_store_ps (lanes, lo);
+                        bl[k] = lanes[0];
+                        br[k] = lanes[1];
+                    }
+                    _mm_store_ps (lanes, h);
+                    hl = lanes[0];
+                    hr = lanes[1];
+                }
+               #else
                 for (int k = 0; k < ns - 1; ++k)
                 {
                     float nl, nr;
@@ -4859,6 +4899,7 @@ private:
                     hl = nl;
                     hr = nr;
                 }
+               #endif
                 bl[ns - 1] = hl;
                 br[ns - 1] = hr;
             }
@@ -4871,6 +4912,23 @@ private:
                     linSc.process (el, er); // the detectors stay in time with the delayed bands
                 extL = el;
                 extR = er;
+               #if LYNX_BIQUAD_SSE2
+                {
+                    auto h = _mm_setr_ps (el, er, 0.0f, 0.0f);
+                    alignas (16) float lanes[4];
+                    for (int k = 0; k < ns - 1; ++k)
+                    {
+                        __m128 lo;
+                        scSplit[(std::size_t) k].run2 (h, lo, h);
+                        _mm_store_ps (lanes, lo);
+                        sl0[k] = lanes[0];
+                        sr0[k] = lanes[1];
+                    }
+                    _mm_store_ps (lanes, h);
+                    el = lanes[0];
+                    er = lanes[1];
+                }
+               #else
                 for (int k = 0; k < ns - 1; ++k)
                 {
                     float nl, nr;
@@ -4879,6 +4937,7 @@ private:
                     el = nl;
                     er = nr;
                 }
+               #endif
                 sl0[ns - 1] = el;
                 sr0[ns - 1] = er;
             }
@@ -5002,11 +5061,26 @@ private:
             {
                 float sl = bl[u], sr2 = br[u];
                 if (minimum) // round 144: the segment passes the all-passes of the crossovers above it
+                {
+                   #if LYNX_BIQUAD_SSE2
+                    if (u + 1 < ns - 1) // (round 190zk: both channels at once, LrSplit::allpass2)
+                    {
+                        auto v = _mm_setr_ps (sl, sr2, 0.0f, 0.0f);
+                        for (int j = u + 1; j < ns - 1; ++j)
+                            v = comp[(std::size_t) u][(std::size_t) j].allpass2 (v);
+                        alignas (16) float lanes[4];
+                        _mm_store_ps (lanes, v);
+                        sl = lanes[0];
+                        sr2 = lanes[1];
+                    }
+                   #else
                     for (int j = u + 1; j < ns - 1; ++j)
                     {
                         sl = comp[(std::size_t) u][(std::size_t) j].allpass (sl, 0);
                         sr2 = comp[(std::size_t) u][(std::size_t) j].allpass (sr2, 1);
                     }
+                   #endif
+                }
                 bandDelay[(std::size_t) u].process (sl, sr2);
                 band[(std::size_t) u][0][(std::size_t) i] = sl;
                 band[(std::size_t) u][1][(std::size_t) i] = sr2;
@@ -5693,6 +5767,70 @@ double gateCurve (const EffectParams& p, double x, double gap = 0.0) noexcept
     const auto start = thresholdDb (p[threshold]) - styleDefs[(int) st].offsetDb / std::max (1.0, r - 1.0) - gap;
     return -std::min (rangeDb (p[range]), kneeCurve (start - x, r - 1.0, kneeDb (p[knee])));
 }
+
+// Round 190zk-A (CPU, the same bits): gateCurve with its per-block part (the settings' laws: pow / exp / log) worked out
+// once per block. at (x, gap) runs gateCurve's own operations on the same values, in the same order: (threshold −
+// offset / max (1, r − 1)) − gap, then the knee — so it returns gateCurve (p, x, gap) bit for bit.
+struct CurveK
+{
+    explicit CurveK (const EffectParams& p) noexcept
+    {
+        const auto st = styleOf (p[style]);
+        kn = kneeDb (p[knee]);
+        if (st == Style::upward)
+        {
+            upward = true;
+            ut = upThresholdDb (p[upThreshold]);
+            upSlope = upRatioOf (p[upRatio]) - 1.0;
+            return;
+        }
+        const auto r = ratioOf (p[ratio]);
+        if (r <= 1.0001)
+        {
+            flat = true;
+            return;
+        }
+        base = thresholdDb (p[threshold]) - styleDefs[(int) st].offsetDb / std::max (1.0, r - 1.0);
+        slope = r - 1.0;
+        maxCut = rangeDb (p[sentry::range]); // (the member is not named `range`: p[range] would index by it)
+    }
+    double at (double x, double gap) const noexcept
+    {
+        if (upward)
+            return kneeCurve (x - ut, upSlope, kn);
+        if (flat)
+            return 0.0;
+        const auto start = base - gap;
+        return -std::min (maxCut, kneeCurve (start - x, slope, kn));
+    }
+
+    bool upward = false, flat = false;
+    double kn = 0.0, ut = 0.0, upSlope = 0.0, base = 0.0, slope = 0.0, maxCut = 0.0;
+};
+
+// Round 190zk-A (CPU, the same bits): a pure function's last input (its bits) and result — the same bits in give the
+// same bits out, so a level, gain or curve that holds still (silence, a settled gate) is converted once
+struct Memo
+{
+    template <typename F>
+    double operator() (double x, F f) noexcept
+    {
+        std::uint64_t k;
+        std::memcpy (&k, &x, sizeof k);
+        if (! valid || k != key)
+        {
+            key = k;
+            valid = true;
+            value = f (x);
+        }
+        return value;
+    }
+    void clear() noexcept { valid = false; }
+
+    std::uint64_t key = 0;
+    double value = 0.0;
+    bool valid = false;
+};
 } // namespace
 
 double hysteresisDb (Style s) noexcept { return styleDefs[(int) s].offsetDb; }
@@ -5764,11 +5902,15 @@ public:
         laOn = -1;
         osFactor = 0;
         configure (lastParams);
+        restGuard.prepare (rate); // round 190zk-A
         reset();
     }
 
     void reset() noexcept override
     {
+        restProven = false; // round 190zk-A: the state starts again (it is proven at rest anew)
+        probeRecorded = false;
+        restGuard.reset();
         delay.reset();
         gainDelay.reset();
         hp.reset();
@@ -5799,11 +5941,57 @@ public:
     float controlOutput (int k) const noexcept override { return meters.read (k); }
     void setSidechain (const float* l, const float* r) noexcept override
     {
+        restGuard.side (0, l, r); // round 190zk-A
         scL = l;
         scR = r;
     }
 
+    // Round 190zk-A: asleep in silence once its state is proven at rest (restProven), bit for bit — the method of round
+    // 190yp's Crest (RestProbe): the Guard (no hold of its own) only counts the zeros from there and wakes on any input,
+    // side input, setting or tempo. The proof: a block of zeros in (main and side) whose last sample leaves every value
+    // the per-sample loop moves exactly as it found it (a fixed point of one sample, so of any block length), zeros
+    // out, and the two rings it reads (the audio look-ahead and the gain look-ahead) uniform over the cells still to be
+    // read, so their positions make no difference. The Vocal style's noise reduction also steps every 32 samples: it is
+    // proven only at its floor (nothing heard: its gain back at 1, its levels and recovery exact zeros), where a step
+    // changes nothing but its pause clock, which a skipped block runs on (restSkip). Not with oversampling (the
+    // oversamplers' own lines are not probed): then it stays awake, as before.
     void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
+    {
+        if (restProven && (! restCandidate (p) || std::memcmp (p.data(), restParams.data(), sizeof (EffectParams)) != 0))
+            restProven = false;
+        if (restProven)
+        {
+            fxsleep::Pass restPass (restGuard, l, r, n, p, bpm);
+            if (restPass.skip())
+            {
+                restSkip (n);
+                scL = scR = nullptr;
+                return;
+            }
+            const bool quiet = inputZero (l, r, n);
+            run (l, r, n, p, bpm, false);
+            if (! quiet) // (zeros in leave a fixed point as it is)
+                restProven = false;
+            return;
+        }
+        const bool probe = n > 0 && fxsleep::enabled() && restCandidate (p) && inputZero (l, r, n);
+        run (l, r, n, p, bpm, probe);
+        if (probe && probeRecorded && fxsleep::zeros (l, r, n))
+        {
+            restProbe.compare();
+            restState (restProbe);
+            if (restProbe.finish() && restFloor (p) && restBlockStart (p) && restRings())
+            {
+                restProven = true;
+                restParams = p;
+                restGuard.rested();
+            }
+        }
+        probeRecorded = false;
+    }
+
+private:
+    void run (float* l, float* r, int n, const EffectParams& p, double bpm, bool probe) noexcept
     {
         if (n > maxBlock) // the oversampled path works on blocks of at most maxBlock samples
         {
@@ -5812,15 +6000,115 @@ public:
             for (int i = 0; i < n; i += maxBlock)
             {
                 if (sl != nullptr && sr2 != nullptr) { scL = sl + i; scR = sr2 + i; }
-                processBlock (l + i, r + i, std::min (maxBlock, n - i), p, bpm);
+                const auto m = std::min (maxBlock, n - i);
+                probeAt = probe && i + m == n ? m - 1 : -1; // (the probe records before the call's last sample)
+                processBlock (l + i, r + i, m, p, bpm);
             }
+            probeAt = -1;
             scL = scR = nullptr;
             return;
         }
+        probeAt = probe ? n - 1 : -1;
         processBlock (l, r, n, p, bpm);
+        probeAt = -1;
     }
 
-private:
+    // ---- round 190zk-A: the exact rest test (see process())
+    bool restCandidate (const EffectParams& p) const noexcept { return crest::oversamplingOf (p[oversampling]) == 1 && osFactor <= 1; }
+    bool inputZero (const float* l, const float* r, int n) const noexcept
+    {
+        if (! fxsleep::zeros (l, r, n))
+            return false;
+        if (scL == nullptr && scR == nullptr)
+            return true;
+        return scL != nullptr && scR != nullptr && fxsleep::zeros (scL, scR, n);
+    }
+    // every value the per-sample loop moves, but the pure counters (the noise reduction's step count and pause clock,
+    // run on by restSkip) and the rings (restRings)
+    template <typename Probe>
+    void restState (Probe& s) const noexcept
+    {
+        s.add (hp);
+        s.add (lp);
+        s.add (nrHp);
+        s.add (nrMs);
+        s.add (nrAll);
+        s.add (nrPeak);
+        s.add (nrRecovered);
+        s.add (nrTarget);
+        s.add (nrGain);
+        s.add (level);
+        s.add (gain);
+        s.add (gainDb1);
+        s.add (gainDb2);
+        s.add (meanSq);
+        s.add (shownDb);
+        s.add (shownGain);
+        s.add (isOpen);
+        s.add (holdLeft);
+        s.add (tFast);
+        s.add (tSlow);
+        s.add (tPrev);
+        s.add (tSince);
+        s.add (tArmed);
+    }
+    // the noise reduction's step (every 32 samples, not covered by a one-sample fixed point) changes nothing at its floor:
+    // a pause step keeps a recovery of +0 (min (+0, 1 − clamp) = +0), the depth of zero levels is 0, the target
+    // dbToGain (−0) = 1. Proven only there when it runs (the Vocal style with Law on)
+    bool restFloor (const EffectParams& p) const noexcept
+    {
+        if (! nrActive (p))
+            return true;
+        const auto bits = [] (double v) {
+            std::uint64_t b;
+            std::memcpy (&b, &v, sizeof b);
+            return b;
+        };
+        constexpr double one = 1.0;
+        return bits (nrRecovered) == 0 && bits (nrMs) == 0 && bits (nrAll) == 0 && bits (nrPeak) == 0 && bits (nrTarget) == bits (one);
+    }
+    // processBlock's own start leaves this state as it is: revision 1's take-over of a gain its poles have not followed
+    // (the transient trigger moves the gain alone) would set the poles at the next block
+    bool restBlockStart (const EffectParams& p) const noexcept
+    {
+        const bool rev1 = p[revision] >= 0.5f && gateLaws1[(int) styleOf (p[style])].own;
+        return ! (rev1 && gainDb2 <= -199.0 && gain > 1.0e-10);
+    }
+    bool nrActive (const EffectParams& p) const noexcept
+    {
+        const auto st = styleOf (p[style]);
+        const bool duck = on (p[ducking]) && st != Style::upward;
+        return st == Style::vocal && ! duck && ! transientTrigger (p) && on (p[law]); // (processBlock's `nr`)
+    }
+    // the cells still to be read (len back from the next write) hold one value: the positions make no difference
+    bool restRings() const noexcept
+    {
+        if (delay.len > 0
+            && ! (uniformRing (delay.l.data(), StereoDelay::capacity, delay.pos, delay.len)
+                  && uniformRing (delay.r.data(), StereoDelay::capacity, delay.pos, delay.len)))
+            return false;
+        return gainDelay.len <= 0 || uniformRing (gainDelay.d.data(), MonoDelay::capacity, gainDelay.pos, gainDelay.len);
+    }
+    // a skipped block: what a running block of zeros at the proven rest moves — the noise reduction's step count and
+    // pause clock, with its own operations — and the meters it writes (the reduction of the settled gain, zero peaks)
+    void restSkip (int n) noexcept
+    {
+        if (nrActive (restParams))
+        {
+            // (n samples of `if (++nrCount >= step) { nrCount = 0; nrGapMs += dt · 1000; }`, a step at a time)
+            const auto dt = (double) vocalNr::step / sr;
+            nrCount += n;
+            while (nrCount >= vocalNr::step)
+            {
+                nrCount -= vocalNr::step;
+                nrGapMs += dt * 1000.0;
+            }
+        }
+        meters.set (0, (float) std::clamp (std::max (0.0, restGr) / 30.0, 0.0, 1.0));
+        meters.set (2, 0.0f);
+        meters.set (3, 0.0f);
+    }
+
     void processBlock (float* l, float* r, int n, const EffectParams& p, double) noexcept
     {
         lastParams = p;
@@ -5931,8 +6219,20 @@ private:
             nrSmooth = coef (2.0, sr);
         }
 
+        // round 190zk-A (CPU, the same bits): the level gate's curve per block (CurveK = gateCurve), and per distinct
+        // level its dB, the opening / gap curves and their gains (the same calls on the same values, made once)
+        const CurveK curveK (p);
+        Memo c0Memo, cgMemo, t0Memo, tgMemo;
+        double lastGr = 0.0; // (the last sample's reduction term: the meter of a settled block, restSkip)
+
         for (int i = 0; i < n; ++i)
         {
+            if (i == probeAt) // round 190zk-A: the state before the last sample (process(): the rest test)
+            {
+                restProbe.record();
+                restState (restProbe);
+                probeRecorded = restProbe.finish();
+            }
             float sa = external ? scL[i] : l[i], sb = external ? scR[i] : r[i];
             if (nr)
             {
@@ -6015,7 +6315,7 @@ private:
                 const auto e = std::max (std::abs ((1.0 - detEmphasis) * sa + tEmph * dl), std::abs ((1.0 - detEmphasis) * sb + tEmph * dr));
                 tFast = e > tFast ? tFastA * tFast + (1.0 - tFastA) * e : tFastR * tFast + (1.0 - tFastR) * e;
                 tSlow = tFast > tSlow ? tSlowA * tSlow + (1.0 - tSlowA) * tFast : tSlowR * tSlow + (1.0 - tSlowR) * tFast;
-                const auto rise = gainToDb (tFast / std::max (tSlow, tThr));
+                const auto rise = riseMemo (tFast / std::max (tSlow, tThr), [] (double x) { return gainToDb (x); });
                 if (tArmed && tFast > tThr && rise > tRatio)
                 {
                     tSince = 0.0;
@@ -6029,12 +6329,13 @@ private:
                     targetDb = std::max (tFloor, transientCurveDb (tShape, tSince - tHold, tRelease));
                     tSince = targetDb <= tFloor ? -1.0 : tSince + tStep; // closed: it waits for the next onset
                 }
-                auto target = dbToGain (targetDb);
+                auto target = tGainMemo (targetDb, [] (double x) { return dbToGain (x); });
                 if (duck)
                     target = duckFloor / std::max (1e-9, target);
                 gain = target > gain ? tAttack * gain + (1.0 - tAttack) * target : target;
                 const auto g = gainDelay.process ((float) gain);
-                maxGr = std::max (maxGr, -gainToDb (gain));
+                lastGr = grMemo (gain, [] (double x) { return -gainToDb (x); });
+                maxGr = std::max (maxGr, lastGr);
                 float a = l[i], b = r[i];
                 delay.process (a, b);
                 if (over)
@@ -6050,16 +6351,19 @@ private:
             }
             // round tp172b: hysteresis — the gate opens on the opening curve and, once open, follows the curve shifted
             // down by the style's gap until the level falls under it
-            const auto levelDb = gainToDb (level);
+            // (round 190zk-A: gateCurve (p, levelDb[, gap]) and dbToGain of it, each worked out once per distinct value)
+            const auto levelDb = levelDbMemo (level, [] (double x) { return gainToDb (x); });
+            const auto curve0 = [&] { return c0Memo (levelDb, [&] (double x) { return curveK.at (x, 0.0); }); };
+            const auto curveGap = [&] { return cgMemo (levelDb, [&] (double x) { return curveK.at (x, gap); }); };
             if (gap > 0.0)
             {
-                if (gateCurve (p, levelDb) >= -1.0)
+                if (curve0() >= -1.0)
                     isOpen = true;
-                else if (gateCurve (p, levelDb, gap) < -1.0)
+                else if (curveGap() < -1.0)
                     isOpen = false;
             }
-            const auto curveDb = gateCurve (p, levelDb, isOpen ? gap : 0.0);
-            auto target = dbToGain (curveDb);
+            const auto curveDb = isOpen ? curveGap() : curve0(); // (isOpen only with a gap > 0)
+            auto target = isOpen ? tgMemo (curveDb, [] (double x) { return dbToGain (x); }) : t0Memo (curveDb, [] (double x) { return dbToGain (x); });
             if (duck) // ducking: an open gate is the deepest cut
                 target = duckFloor / std::max (1e-9, target);
             // the gain moves in the linear domain: opening with the attack, closing (after hold) with the release
@@ -6073,11 +6377,13 @@ private:
                         ; // (settled: nothing moves)
                     else if (attLin1)
                     {
-                        auto l1 = gainDb1 <= -199.0 ? 0.0 : dbToGain (gainDb1), l2 = gainDb2 <= -199.0 ? 0.0 : dbToGain (gainDb2);
+                        // (round 190zk-A: the four conversions memoised, the same calls on the same values)
+                        auto l1 = gainDb1 <= -199.0 ? 0.0 : lin1Memo (gainDb1, [] (double x) { return dbToGain (x); });
+                        auto l2 = gainDb2 <= -199.0 ? 0.0 : lin2Memo (gainDb2, [] (double x) { return dbToGain (x); });
                         l1 += (target - l1) * kA1;
                         l2 += (l1 - l2) * kA2;
-                        gainDb1 = std::max (-200.0, gainToDb (std::max (l1, 1e-10)));
-                        gainDb2 = std::max (-200.0, gainToDb (std::max (l2, 1e-10)));
+                        gainDb1 = std::max (-200.0, db1Memo (l1, [] (double x) { return gainToDb (std::max (x, 1e-10)); }));
+                        gainDb2 = std::max (-200.0, db2Memo (l2, [] (double x) { return gainToDb (std::max (x, 1e-10)); }));
                     }
                     else
                     {
@@ -6110,7 +6416,8 @@ private:
             else
                 gain = aR * gain + (1.0 - aR) * target;
             const auto total = nr ? std::min (gain, nrGain) : gain; // the deeper of the gate and the noise reduction
-            maxGr = std::max (maxGr, -gainToDb (total));
+            lastGr = grMemo (total, [] (double x) { return -gainToDb (x); });
+            maxGr = std::max (maxGr, lastGr);
             const auto g = gainDelay.process ((float) total);
             float a = l[i], b = r[i];
             delay.process (a, b);
@@ -6155,6 +6462,7 @@ private:
         meters.set (0, (float) std::clamp (maxGr / 30.0, 0.0, 1.0));
         meters.set (2, inPeak);
         meters.set (3, blockPeak (l, r, n));
+        restGr = lastGr; // (round 190zk-A)
         scL = scR = nullptr;
     }
 
@@ -6216,6 +6524,15 @@ private:
     const float* scL = nullptr;
     const float* scR = nullptr;
     LiveMeters meters;
+
+    // round 190zk-A: the exact rest (process()) and the memos of the per-sample conversions (caches: not state)
+    fxsleep::Guard restGuard { 0.0 };
+    RestProbe<512> restProbe;
+    EffectParams restParams {};
+    bool restProven = false, probeRecorded = false;
+    int probeAt = -1;     // the sample of this processBlock call before which the probe records (−1: none)
+    double restGr = 0.0;  // the last sample's reduction term of the last block (the meter a settled block writes)
+    Memo levelDbMemo, grMemo, riseMemo, tGainMemo, lin1Memo, lin2Memo, db1Memo, db2Memo;
 };
 } // namespace
 } // namespace sentry

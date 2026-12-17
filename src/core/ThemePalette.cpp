@@ -1,4 +1,5 @@
 #include "core/ThemePalette.h"
+#include "core/ColourVision.h"
 
 #include <algorithm>
 #include <cctype>
@@ -71,6 +72,41 @@ std::uint32_t readableTextOn (std::uint32_t background)
     return contrastRatio (white, background) * 1.7 >= contrastRatio (dark, background) ? white : dark;
 }
 
+// round 190zg-c: the note-only step's colour: the palette's own when it stays mergedBelow apart from the lit and the two
+// empty steps under every simulated vision (core/ColourVision.h); else the accent mixed towards white or black, the mix
+// that keeps the smallest of those differences largest
+std::uint32_t noteStepColour (const Palette& p)
+{
+    const auto worst = [&p] (std::uint32_t c) {
+        auto m = 1.0e9;
+        for (const auto v : visions)
+            for (const auto other : { p.accent, p.stepOff, p.stepOffAlt })
+                m = std::min (m, visionDifference (c, other, v));
+        return m;
+    };
+    auto best = p.stepNote;
+    auto bestScore = worst (best);
+    if (bestScore >= mergedBelow)
+        return best;
+    // the gentlest mix that passes, towards the panels' opposite first (paler on a dark theme, deeper on a light one);
+    // else the one that comes closest
+    const auto light = relativeLuminance (p.bg1) > 0.4;
+    for (const auto target : { light ? 0xff000000u : 0xffffffffu, light ? 0xffffffffu : 0xff000000u })
+        for (const auto amount : { 0.35, 0.45, 0.55, 0.65, 0.75 })
+        {
+            const auto c = mix (p.accent, target, amount);
+            const auto score = worst (c);
+            if (score >= mergedBelow)
+                return c;
+            if (score > bestScore)
+            {
+                best = c;
+                bestScore = score;
+            }
+        }
+    return best;
+}
+
 Palette derivePalette (std::uint32_t accentIn, std::uint32_t backgroundIn)
 {
     const auto accent = accentIn | 0xff000000u;
@@ -117,6 +153,10 @@ Palette derivePalette (std::uint32_t accentIn, std::uint32_t backgroundIn)
     // the Channel Rack's every-other beat group: clearly apart at a glance (Busy Works Beats' video, round 170a: "too
     // close of a color") yet a dull reddish grey like FL's, far from a lit step (round 170a2)
     p.stepOffAlt = mix (mix (p.stepOff, p.textPrimary, stepGroupLift), p.accent, stepGroupTint);
+    // round 190zg-c (audit K-a11yVision c72a4f): a step with only a Piano roll note is told from a lit and an empty step by
+    // its colour alone, so it must stay apart under colour-blind vision too (Graphite's pale accent left it 4.9 from the
+    // lit step; the Light theme kept the dark look's pale rose, 3.9 from its empty steps under protanopia)
+    p.stepNote = noteStepColour (p);
 
     // the contrast floors (round 190je): secondary text, disabled text and control outlines stay readable on every
     // background (the built-in look meets them as it is)

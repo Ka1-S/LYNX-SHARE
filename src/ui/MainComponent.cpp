@@ -389,7 +389,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     addChildComponent (updateBar);
     addChildComponent (remoteControlBar);
     remoteControlBar.setFont (theme::font (theme::type::small, true));
-    remoteControlBar.setColour (juce::Label::backgroundColourId, theme::colour::accent.withAlpha (0.16f));
+    remoteControlBar.setColour (juce::Label::backgroundColourId, theme::colour::accent.withAlpha (theme::alpha::wash));
     remoteControlBar.setColour (juce::Label::textColourId, theme::colour::textPrimary);
     remoteControlBar.setJustificationType (juce::Justification::centredLeft);
     updateBar.onVisibilityChanged = [this] { resized(); };
@@ -589,6 +589,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     PianoRollComponent::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); };
     PlaylistComponent::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); };
     ChannelRackComponent::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); }; // (round 190yl)
+    MixerStrips::keysHere = [this] { return focusContext() == keys::Context::mixer; }; // (round 190zg-b, C-mixer f869ab: the focus ring)
     SimpleDock::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); }; // (round 190yv, aca108)
     // round 190yl (C-controlMenu 846138): Live's Edit MIDI Map / Edit Key Map in a control's menu (Clip-launch)
     ui::onValueMenuEditMap = [this] (bool keyMode, const AutomationTarget& target) {
@@ -961,11 +962,13 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         {
             case AutomationTargetKind::mixerVolume: case AutomationTargetKind::mixerPan: case AutomationTargetKind::effectParam:
             case AutomationTargetKind::effectMix: case AutomationTargetKind::mixerSend: case AutomationTargetKind::mixerStereo:
+            case AutomationTargetKind::effectEnabled: case AutomationTargetKind::mixerEq: // (round 190zh)
                 if (t.index >= 0 && t.index < (int) song.mixer.size())
                 {
                     showPanel (Panel::mixer);
                     mixer.selectTrack (t.index);
-                    if (t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix)
+                    if (t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix
+                        || t.kind == AutomationTargetKind::effectEnabled)
                         mixer.selectSlot (t.slot);
                 }
                 break;
@@ -1098,6 +1101,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     ui::setHint (rackPatternSelector, tr ("Pattern the Channel Rack edits: [LMB] on the name: the list of patterns, on the arrows: previous / next  [Wheel] step") + "  " + tr ("[LMB] drag up / down: step through the patterns"));
     rackTitleTools.addAndMakeVisible (rackPatternSelector);
     rackTitleTools.addAndMakeVisible (rackFilterBox);
+    rackTitleTools.addAndMakeVisible (rackNameGrip); // (round 190zg-b, rack-0183)
     rackTitleTools.addAndMakeVisible (swingSlider);
     // the pattern length in bars (issue #12)
     rackLengthBox.onSet = [this] (int bars) {
@@ -1133,6 +1137,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         };
         place (rackPatternSelector, rackPatternSelectorWidth, 0, 3);
         place (rackFilterBox, rackFilterBoxWidth, 6, 3);
+        place (rackNameGrip, ui::RackNameGrip::width, 4, 3); // (round 190zg-b, rack-0183: FL's splitter, after the filter box)
         place (swingSlider, 26, 4, 0, true);
         place (rackLengthBox, rackLengthBoxWidth, 4, 3);
         // issue #461 (round 190xm): the buttons as tall as the boxes beside them (24 px, centred), not 28 px from the top
@@ -1349,7 +1354,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     // matter while working (playing, recording, metronome, recording options)
     {
         using namespace theme;
-        const auto onWash = colour::accent.withAlpha (0.24f), onIcon = colour::accentHover; // (round 170e3: a clearer "on")
+        const auto onWash = colour::accent.withAlpha (theme::alpha::tint), onIcon = colour::accentHover; // (round 170e3: a clearer "on")
         for (auto* b : { &playButton, &stopButton, &recordButton, &patternModeButton, &songModeButton })
             b->setFlat (true);
         playButton.setOnColour (onWash);
@@ -1495,6 +1500,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     setToolbarLayout (toolbarLayout, false); // icon sizes and row height (loaded with the UI options)
     if (persistent && toolbarLayout.uiScale != 100)
         juce::Desktop::getInstance().setGlobalScaleFactor ((float) toolbarLayout.uiScale / 100.0f);
+    if (persistent) // (round 190zg-c: the Interface size hint, once, after the window is up)
+        juce::Timer::callAfterDelay (2500, [safe = juce::Component::SafePointer<MainComponent> (this)] { if (safe != nullptr) safe->offerInterfaceSize(); });
 
     addChildComponent (chordNearHint);
     chordPanel.onMenu = [this] { showChordPanelMenu(); };
@@ -1755,6 +1762,11 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         if (safe != nullptr)
             safe->applyMacMenu();
     });
+    // round 190zn (issue #517): a backup copy as an export starts (core/ExportDone.h)
+    exportdone::beforeExport = [safe = juce::Component::SafePointer<MainComponent> (this)] {
+        if (safe != nullptr)
+            safe->backupBeforeExport();
+    };
 }
 
 MainComponent::~MainComponent()
@@ -1838,6 +1850,7 @@ MainComponent::~MainComponent()
     PianoRollComponent::shortcutText = nullptr;
     PlaylistComponent::shortcutText = nullptr;
     ChannelRackComponent::shortcutText = nullptr;
+    MixerStrips::keysHere = nullptr; // (round 190zg-b)
     SimpleDock::shortcutText = nullptr; // (round 190yv)
     ui::onValueMenuEditMap = nullptr;
     mapmode::onEditMap = nullptr; // (round 190yz)
@@ -2365,6 +2378,17 @@ void MainComponent::resized()
             // as FL 2026 does), down to 88 px; only then does a panel go
             if (const auto short_ = usedNow() + menuMin - layoutRoom; short_ > 0 && visible[(std::size_t) Group::output])
                 widths[(std::size_t) Group::output] -= juce::jlimit (0, juce::jmax (0, widths[(std::size_t) Group::output] - 88), short_);
+            // round 190zg-A (K-scaling 122545, owner decision 6 = A; helper E of 190yv): FL's compact displays before a panel
+            // folds: the time display and the tempo give up to 16 px (their digits shrink to fit, Toolbar.cpp), so at 1280 px
+            // the window buttons stay; never in place of a real fold
+            if (const auto short_ = usedNow() + menuMin - layoutRoom; short_ > 0 && short_ <= 16 && visible[(std::size_t) Group::transport])
+            {
+                const auto fromTime = juce::jlimit (0, juce::jmax (0, timeWidth - 86), short_);
+                const auto fromTempo = juce::jlimit (0, juce::jmax (0, tempoWidth - 72), short_ - fromTime);
+                timeWidth -= fromTime;
+                tempoWidth -= fromTempo;
+                widths[(std::size_t) Group::transport] -= fromTime + fromTempo;
+            }
             toolbarlayout::dropUntilFits (visible, widths, gap, layoutRoom, menuMin, compactRecord);
         }
         if (visible[(std::size_t) Group::transport] && usedNow() + menuMin > layoutRoom)
@@ -3707,6 +3731,29 @@ bool MainComponent::keyFromPluginView (const juce::KeyPress& key, bool optionOn)
 // Round 190on (research190oe P2): the command palette (Ctrl+Shift+Y, "?" and the toolbar's magnifier) — the same box
 // with the main menus' items, the LYNX extras' switches, the Settings pages and the recent projects too. Built on every
 // open (menus show what can run now; nothing is kept while the box is closed).
+// round 190zg-b (K-a11yKeyboard 8571de): each shown panel's context menu for its selection (ui::ContextMenuTarget::
+// contextMenuForPalette) under "<panel> > <what>"
+void MainComponent::addContextMenusToPalette (std::vector<PaletteItem>& items)
+{
+    const std::pair<ui::ContextMenuTarget*, const char*> targets[] = { { &rack, TR_NOOP ("Channel Rack") }, { &playlist, TR_NOOP ("Playlist") },
+                                                                       { &pianoRoll, TR_NOOP ("Piano Roll") }, { &mixer, TR_NOOP ("Mixer") },
+                                                                       { &browser, TR_NOOP ("Browser") } };
+    for (const auto& [target, name] : targets)
+    {
+        // (shown in this window: it and every parent up to here visible; isShowing() also needs the window on screen)
+        auto* component = dynamic_cast<juce::Component*> (target);
+        auto shown = component != nullptr && isParentOf (component);
+        for (auto* c = component; shown && c != nullptr && c != this; c = c->getParentComponent())
+            shown = c->isVisible();
+        if (! shown)
+            continue;
+        juce::String title;
+        const auto menu = target->contextMenuForPalette (title);
+        if (menu.getNumItems() > 0)
+            addMenuItems (items, menu, tr (name) + " > " + (title.isEmpty() ? tr ("Selection") : title)); // (apart from the panel menu's own rows)
+    }
+}
+
 std::vector<PaletteItem> MainComponent::commandPaletteItems()
 {
     std::vector<PaletteItem> items;
@@ -3746,6 +3793,10 @@ std::vector<PaletteItem> MainComponent::commandPaletteItems()
             addPanelMenuItems (panel, own);
             addMenuItems (items, own, tr (name));
         }
+        // round 190zg-b (K-a11yKeyboard 8571de): the right-click menus of what is selected (the Channel rack's channel, the
+        // Playlist's clip, the Piano roll's notes, the Mixer's track, the Browser's file), as Shift+F10 / the Menu key open
+        // them: their items run the same code, so no context-menu entry needs the mouse
+        addContextMenusToPalette (items);
     }
     // 3. the LYNX extras' switches, as Settings › LYNX extras switches them
     for (const auto& x : extras::items)
@@ -3893,6 +3944,13 @@ bool MainComponent::runAction (const std::string& id)
     if (actionFilterForCheck != nullptr && ! actionFilterForCheck (id))
         return true;
     auto is = [&id] (const char* name) { return id == name; };
+
+    // round 190zg-b: the Audio editor's and the Tracker's own actions (their windows run them on their keys; the command
+    // palette and a key the main window gets run them on the editor that has the focus, else the one used last)
+    if (const auto* own = keys::findAction (id); own != nullptr && own->context == keys::Context::audioEditor)
+        return audioEditorKeyAction (id);
+    if (const auto* own = keys::findAction (id); own != nullptr && own->context == keys::Context::tracker)
+        return trackerKeyAction (id);
 
     if (id == "simple.touchMode") // round 190pm (P23, LYNX extra): View › Touch mode (Simple layout)
     {
@@ -5036,6 +5094,10 @@ void MainComponent::loadUiSettings()
             ChannelRackComponent::nameAlignLeft = on;
         else if (key == "rackPreviewMute") // round 190mk (DE-33): FL's "Show a mute button on the piano roll preview"
             ChannelRackComponent::previewMuteButton = on;
+        else if (key == "rackFocusOnPlayback") // round 190zg-b (rack-0117): FL's "Focus selected channel on playback"
+            ChannelRackComponent::focusOnPlayback = on;
+        else if (key == "rackAutoResize") // round 190zg-b (rack-0101..0104): FL's Auto resize (0 off, 1 minimum, 2 maximum height)
+            ChannelRackComponent::autoResize = juce::jlimit (0, 2, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "tapperApplyTempo") // round 190ta: FL 25.2.5 remembers the tempo tapper's Apply tempo
             tempoTapperApplyTempo() = on;
         else if (key == "notesMode") // round 190tj: the Notes window's mode (itemnotes::Kind) and whether it floats
@@ -5083,7 +5145,7 @@ void MainComponent::loadUiSettings()
         else if (key == "pickerPanel") // issue #175: FL's Playlist menu › Picker panel › Enable
         {
             pickerPanelOn = on;
-            playlistArea.setPickerHidden (layoutStyle == layoutstyle::Style::simple || ! pickerPanelOn);
+            playlistArea.setPickerHidden (pickerHiddenIn (layoutStyle));
         }
         else if (key == "alternateUndo") // (rounds 167k-190b; round 190mz: an old 0 was the old default)
             undoSetting.legacyKey (on);
@@ -5105,6 +5167,8 @@ void MainComponent::loadUiSettings()
             const auto hz = line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue();
             ui::FrameTicker::rateLimit() = hz == 30 || hz == 60 || hz == -1 ? hz : 0;
         }
+        else if (key == "backgroundAnimationCap") // round 190zh (ui/FrameTicker.h; on unless saved off)
+            ui::FrameTicker::backgroundCap() = on;
         else if (key == "uiAnimations") // round 179a (ui/Motion.h)
             ui::motion::enabled() = on;
         else if (key == "artMotion")
@@ -5483,6 +5547,10 @@ void MainComponent::loadUiSettings()
             MixerStrips::showCorrelation = on;
         else if (key == "audioEditorWheelScrolls") // round 190ld's View › "Wheel scrolls (LYNX)", kept since rollup 0.1.32 step 2
             audioEditorWheelScrollsLynx() = on;
+        else if (key == "audioEditorAlternateUndo") // round 190zg (D6 of round 190zb): off = FL Edison's Ctrl+Z toggle
+            undokeys::audioEditorFollowsAlternate() = on;
+        else if (key == "audioEditorLargeUndo") // round 190zg (D6 of round 190zb): off = FL Edison's unticked start
+            setAudioEditorLargeUndoDefault (on);
         else if (key == "mixerLoudness") // round 190am (also starts the measurement)
             mixer.getStripsForSnapshot().setShowLoudness (on);
         else if (key == "mixerLoudnessSimple") // round 190y1: the Simple layout's own switch (on by default)
@@ -5557,6 +5625,8 @@ void MainComponent::saveUiSettings()
                                       + "\nrackNameAlignLeft=" + juce::String (ChannelRackComponent::nameAlignLeft ? 1 : 0)
                                       + "\nrackButtonWidth=" + juce::String (ChannelRackComponent::buttonWidthPercent)
                                       + "\nrackPreviewMute=" + juce::String (ChannelRackComponent::previewMuteButton ? 1 : 0)
+                                      + "\nrackFocusOnPlayback=" + juce::String (ChannelRackComponent::focusOnPlayback ? 1 : 0)
+                                      + "\nrackAutoResize=" + juce::String (ChannelRackComponent::autoResize)
                                       + "\ntapperApplyTempo=" + juce::String (tempoTapperApplyTempo() ? 1 : 0)
                                       + "\nnotesMode=" + juce::String (NotesPanel::lastMode) + "\nnotesFloating=" + juce::String (NotesPanel::lastFloating ? 1 : 0)
                                       + "\naudioTrackControls=" + juce::String (PlaylistComponent::showAudioTrackControls ? 1 : 0)
@@ -5601,6 +5671,7 @@ void MainComponent::saveUiSettings()
                                       + "\nrackCompletePreview=" + juce::String (ChannelRackComponent::completePreview.load() ? 1 : 0)
                                       + "\nreducedEffects=" + juce::String (skin::reducedEffects() ? 1 : 0)
                                       + "\nanimationRate=" + juce::String (ui::FrameTicker::rateLimit())
+                                      + "\nbackgroundAnimationCap=" + juce::String (ui::FrameTicker::backgroundCap() ? 1 : 0)
                                       + "\nuiAnimations=" + juce::String (ui::motion::enabled() ? 1 : 0)
                                       + "\nartMotion=" + juce::String (skin::artMotion() ? 1 : 0)
                                       + "\npluginStyle=" + juce::String (skin::forcedStyle() < 0 ? "Automatic" : skin::styleName ((skin::Style) skin::forcedStyle()))
@@ -5754,7 +5825,7 @@ void MainComponent::saveUiSettings()
                                       + "\nmetronomeOn=" + juce::String (engine.getTransport().metronome.load() ? 1 : 0)
                                       + "\nrecordCatchWindow=" + juce::String (engine.getRecordOptions().catchWindow)
                                       + "\nrecordCompensateOutput=" + juce::String (engine.getRecordOptions().compensateOutput ? 1 : 0)
-                                      + "\nrecordPostRoll=" + juce::String (engine.getRecordOptions().postRollBars) + "\nmixerUsedOnly=" + juce::String (MixerStrips::showUsedOnly ? 1 : 0) + "\nmixerWaveforms=" + juce::String (MixerStrips::meterWaveforms ? 1 : 0) + "\nmixerPeakValues=" + juce::String (MixerStrips::showPeakValues ? 1 : 0) + "\nmixerCorrelation=" + juce::String (MixerStrips::showCorrelation ? 1 : 0) + "\naudioEditorWheelScrolls=" + juce::String (audioEditorWheelScrollsLynx() ? 1 : 0) + "\nmixerLoudness=" + juce::String (MixerStrips::showLoudness ? 1 : 0) + "\nmixerLoudnessSimple=" + juce::String (MixerStrips::showLoudnessSimple ? 1 : 0) + "\nmixerPhase=" + juce::String (MixerStrips::showPhase ? 1 : 0) + "\nmixerGoniometer=" + juce::String (MixerStrips::phaseGoniometer ? 1 : 0) + "\nmixerStripInserts=" + juce::String (MixerStrips::showStripInserts ? 1 : 0) + "\ngrossBeatFlLocator=" + juce::String (gblocator::flStyle() ? 1 : 0) + "\nmixerKeepLostLinks=" + juce::String (MixerStrips::keepLostLinks ? 1 : 0) + "\nmixerFollowPlaylist=" + juce::String (MixerStrips::followPlaylist ? 1 : 0) + "\nmixerLayout=" + juce::String ((int) MixerStrips::layout)
+                                      + "\nrecordPostRoll=" + juce::String (engine.getRecordOptions().postRollBars) + "\nmixerUsedOnly=" + juce::String (MixerStrips::showUsedOnly ? 1 : 0) + "\nmixerWaveforms=" + juce::String (MixerStrips::meterWaveforms ? 1 : 0) + "\nmixerPeakValues=" + juce::String (MixerStrips::showPeakValues ? 1 : 0) + "\nmixerCorrelation=" + juce::String (MixerStrips::showCorrelation ? 1 : 0) + "\naudioEditorWheelScrolls=" + juce::String (audioEditorWheelScrollsLynx() ? 1 : 0) + "\naudioEditorAlternateUndo=" + juce::String (undokeys::audioEditorFollowsAlternate() ? 1 : 0) + "\naudioEditorLargeUndo=" + juce::String (audioEditorLargeUndoDefault() ? 1 : 0) + "\nmixerLoudness=" + juce::String (MixerStrips::showLoudness ? 1 : 0) + "\nmixerLoudnessSimple=" + juce::String (MixerStrips::showLoudnessSimple ? 1 : 0) + "\nmixerPhase=" + juce::String (MixerStrips::showPhase ? 1 : 0) + "\nmixerGoniometer=" + juce::String (MixerStrips::phaseGoniometer ? 1 : 0) + "\nmixerStripInserts=" + juce::String (MixerStrips::showStripInserts ? 1 : 0) + "\ngrossBeatFlLocator=" + juce::String (gblocator::flStyle() ? 1 : 0) + "\nmixerKeepLostLinks=" + juce::String (MixerStrips::keepLostLinks ? 1 : 0) + "\nmixerFollowPlaylist=" + juce::String (MixerStrips::followPlaylist ? 1 : 0) + "\nmixerLayout=" + juce::String ((int) MixerStrips::layout)
                                       + "\nquantizeSongJumps=" + juce::String (engine.quantizeSongJumps.load()) + "\n"
                                       + juce::String (newProjectDefaults().toText()));
     // round 190qk (core/ExtrasDefaults.h): the LYNX extras the user set, so the others follow a new default
@@ -5987,7 +6058,10 @@ void MainComponent::fitChannelRack (bool width)
     const auto maxWidth = juce::jmin (juce::jmax (300, workspace.getWidth() - 16 - workspace.getPanelBounds (Panel::channelRack).getX() - scrollbar - 8), rack.widthForSteps (16));
     const auto contentWidth = juce::jmin (rack.naturalWidth(), maxWidth); // the ghost steps only fill a wider rack
     const auto needsHorizontal = rack.naturalWidth() > contentWidth;
-    workspace.fitPanelContent (Panel::channelRack, width ? contentWidth + scrollbar : 0, rack.getHeight() + (needsHorizontal ? scrollbar : 0));
+    // round 190zg-b (rack-0103): FL's Auto resize › Maximum height: the desktop's height (fitPanelContent keeps it inside)
+    const auto height = ChannelRackComponent::autoResize == ChannelRackComponent::autoResizeMaximum ? workspace.getHeight()
+                                                                                                     : rack.getHeight() + (needsHorizontal ? scrollbar : 0);
+    workspace.fitPanelContent (Panel::channelRack, width ? contentWidth + scrollbar : 0, height);
     fittedChannelCount = (int) engine.getSong().channels.size();
 }
 
@@ -6625,7 +6699,7 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
         playlist.setSimpleAutomation (false); // (round 190jr: the Simple automation view belongs to the Simple layout)
     playlist.setLiveStyle (style == Style::clipLaunch);
     titlePlaylistPanel(); // (round 190xw)
-    playlistArea.setPickerHidden (style == Style::simple || ! pickerPanelOn);
+    playlistArea.setPickerHidden (pickerHiddenIn (style));
     if (style == Style::simple && simpleWorkflow != nullptr)
         simpleWorkflow->entered(); // (after the grid's title accessory is gone: the Add track button takes its place)
 
@@ -6661,12 +6735,20 @@ void MainComponent::hidePanelForTrackOnly()
     refreshPanelButtons();
 }
 
+// Round 190zg-A (audit K-consistency c9b8d2 / C-liveArrangement 7baa59): FL's Picker panel (patterns and clips) stays out of
+// the Simple layout and of Live's look in the Clip-launch layout (Live's Arrangement has no picker: its Browser holds the
+// sounds and the clips; capture uxcons2035_190yv raw/v04.png); the Pattern layout keeps FL's option
+bool MainComponent::pickerHiddenIn (layoutstyle::Style style) const
+{
+    return style == layoutstyle::Style::simple || (style == layoutstyle::Style::clipLaunch && theme::livelook::active()) || ! pickerPanelOn;
+}
+
 void MainComponent::setPickerPanelOn (bool on)
 {
     // FL's Playlist menu › Picker panel › Enable (issue #175): the Playlist without its Picker column; clicked clips are
     // still what the Pencil and the Brush paint (core/PaintTemplate.h). The Simple workflow never shows it.
     pickerPanelOn = on;
-    playlistArea.setPickerHidden (layoutStyle == layoutstyle::Style::simple || ! pickerPanelOn);
+    playlistArea.setPickerHidden (pickerHiddenIn (layoutStyle));
     saveUiSettings();
 }
 
@@ -7200,6 +7282,28 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
             action (menu, "rack.restretchAll", tr ("Restretch all"), restretchableChannels (engine.getSong()) > 0);
             menu.addSectionHeader (tr ("Options")); // (FL's SSMenu: "Mute removed steps" is in its Options part)
             {
+                // FL's "Auto resize" › Off / Minimum height / Maximum height, a line, Resize now (round 190zg-b, rack-0101..0104;
+                // captures fl28c.png, fl29-31-rack-submenus.png: radio items, Minimum height ticked; Resize now greyed while Off)
+                juce::PopupMenu resize;
+                const auto mode = ChannelRackComponent::autoResize;
+                const auto setMode = [this] (int m) {
+                    ChannelRackComponent::autoResize = m;
+                    if (m != ChannelRackComponent::autoResizeOff)
+                        fitChannelRack (false);
+                    saveUiSettings();
+                };
+                resize.addItem (juce::PopupMenu::Item (tr ("Off")).setTicked (mode == ChannelRackComponent::autoResizeOff)
+                                    .setAction ([setMode] { setMode (ChannelRackComponent::autoResizeOff); }));
+                resize.addItem (juce::PopupMenu::Item (tr ("Minimum height")).setTicked (mode == ChannelRackComponent::autoResizeMinimum)
+                                    .setAction ([setMode] { setMode (ChannelRackComponent::autoResizeMinimum); }));
+                resize.addItem (juce::PopupMenu::Item (tr ("Maximum height")).setTicked (mode == ChannelRackComponent::autoResizeMaximum)
+                                    .setAction ([setMode] { setMode (ChannelRackComponent::autoResizeMaximum); }));
+                resize.addSeparator();
+                resize.addItem (juce::PopupMenu::Item (tr ("Resize now")).setEnabled (mode != ChannelRackComponent::autoResizeOff)
+                                    .setAction ([this] { fitChannelRack (false); }));
+                menu.addSubMenu (tr ("Auto resize"), resize);
+            }
+            {
                 // FL's "Channel button width" › 100 % ... 400 %, Custom (N%), Size to fit (round 190mk, DE-39; capture 190mk
                 // A2.1: radio items, before "Channel name alignment")
                 juce::PopupMenu widths;
@@ -7242,6 +7346,12 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                 align.addItem (juce::PopupMenu::Item (tr ("Center")).setTicked (! ChannelRackComponent::nameAlignLeft).setAction ([set] { set (false); }));
                 menu.addSubMenu (tr ("Channel name alignment"), align);
             }
+            // FL 2026's next item but one (round 190zg-b, rack-0117; capture fl28c.png: after "Colorful channel controls",
+            // before "Mute removed steps"; off by default)
+            menu.addItem (tr ("Focus selected channel on playback"), true, ChannelRackComponent::focusOnPlayback, [this] {
+                ChannelRackComponent::focusOnPlayback = ! ChannelRackComponent::focusOnPlayback;
+                saveUiSettings();
+            });
             menu.addItem (tr ("Mute removed steps"), true, ChannelRackComponent::muteRemovedSteps, [this] {
                 ChannelRackComponent::muteRemovedSteps = ! ChannelRackComponent::muteRemovedSteps;
                 saveUiSettings();
@@ -9348,7 +9458,7 @@ void MainComponent::updateTransportStates (bool playing)
         shownPause = pause;
         playButton.setIcon (pause ? Icon::pause : Icon::play);
         playButton.setIconColourWhenOn (pause ? theme::colour::ledOn : theme::colour::accentHover);
-        playButton.setOnColour (pause ? juce::Colours::black.withAlpha (0.22f) : theme::colour::accent.withAlpha (0.24f)); // (FL: a dark pressed fill)
+        playButton.setOnColour (pause ? juce::Colours::black.withAlpha (0.22f) : theme::colour::accent.withAlpha (theme::alpha::tint)); // (FL: a dark pressed fill)
     }
     const auto recording = engine.isRecording();
     auto lit = recording;
@@ -9526,7 +9636,12 @@ void MainComponent::changeListenerCallback (juce::ChangeBroadcaster*)
         rackLoopButton.setToggleState (rack.isLoopingOn(), juce::dontSendNotification);
 
     if ((int) song.channels.size() != fittedChannelCount && fittedChannelCount >= 0) // a row was added or removed
-        fitChannelRack (false);
+    {
+        if (ChannelRackComponent::autoResize == ChannelRackComponent::autoResizeOff) // (round 190zg-b, rack-0101: FL's Auto resize › Off)
+            fittedChannelCount = (int) song.channels.size();
+        else
+            fitChannelRack (false);
+    }
 
     refreshKeyPanel(); // (undo, another project; cheap: it repaints only on a change)
     if (namesChanged || ! boxShowsCurrent || std::abs (swingSlider.getValue() - song.swing) > 1e-6)
@@ -9602,7 +9717,7 @@ void MainComponent::TempoDisplay::paint (juce::Graphics& g)
             g.fillRect (box);
         }
         const auto number = std::abs (rounded - std::round (rounded)) < 0.005 ? juce::String ((int) std::round (rounded)) : juce::String (rounded, 2);
-        const juce::Font big (font (15.0f, true)), unit (font (type::small));
+        const juce::Font big (font (theme::px (15.0f), true)), unit (font (type::small));
         const auto w1 = textcache::stringWidth (big, number), w2 = textcache::stringWidth (unit, "bpm");
         auto x = (float) box.getCentreX() - (w1 + 4.0f + w2) / 2.0f;
         const auto baseline = (float) box.getCentreY() + 5.0f;
@@ -9623,7 +9738,7 @@ void MainComponent::TempoDisplay::paint (juce::Graphics& g)
 
     if (dragging)
     {
-        g.setColour (colour::accent.withAlpha (0.6f));
+        g.setColour (colour::accent.withAlpha (theme::alpha::line));
         g.drawRoundedRectangle (area.reduced (0.5f), radius::md, 1.0f);
     }
 
@@ -11270,6 +11385,18 @@ void MainComponent::autosave()
             }
         });
     });
+}
+
+// Round 190zn (issue #517: LYNX froze during an export and the reporter lost the work since his last save): a backup
+// copy as an export starts, when the project has changes and the timed backups are on (Settings › General; off = none, as
+// for the timed ones). An export hands the playing plugins to the render (FL's way); the copy is written on its own
+// thread, so it reaches the disk even if the export never comes back. A LYNX extra: FL only backs up on its timer.
+void MainComponent::backupBeforeExport()
+{
+    if (autosaveMinutes <= 0 || ! engine.isModified() || engine.isRecording())
+        return;
+    autosaveTicks = 0;
+    autosave();
 }
 
 // Round 190yw (J-saveSafety:2153cf): FL's backup before a risky edit or a deletion (prefs::editBackup, FL's FUN_011ff450).
@@ -12969,6 +13096,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.rackStepsChannelColour = ChannelRackComponent::stepsChannelColour.load();
         o.reducedEffects = skin::reducedEffects();
         o.animationRate = ui::FrameTicker::rateLimit();
+        o.backgroundAnimationCap = ui::FrameTicker::backgroundCap();
         o.artMotion = skin::artMotion();
         o.uiAnimations = ui::motion::enabled();
         o.gpuRendering = gpuRenderingEnabled();
@@ -13034,6 +13162,7 @@ SettingsHooks MainComponent::settingsHooks()
         }
         theme::menus::setCompact (o.compactMenus);
         ui::FrameTicker::rateLimit() = o.animationRate; // (the tickers read it every frame)
+        ui::FrameTicker::backgroundCap() = o.backgroundAnimationCap;
         ui::motion::enabled() = o.uiAnimations;
         if (o.reducedEffects != skin::reducedEffects() || o.pluginStyle != skin::forcedStyle() || o.artMotion != skin::artMotion())
         {
@@ -15604,6 +15733,8 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
                                     : b.context == keys::Context::mixer       ? "Mixer"
                                     : b.context == keys::Context::playlist    ? "Playlist"
                                     : b.context == keys::Context::pianoRoll   ? "Piano roll"
+                                    : b.context == keys::Context::audioEditor ? "Audio editor" // (round 190zg-b)
+                                    : b.context == keys::Context::tracker     ? "Tracker"
                                                                                : "Channel rack")
                      << ")";
             functionKeys.push_back ({ juce::String (keys::displayString (b.chord)), text });
@@ -16177,3 +16308,5 @@ juce::Component* MainComponent::menuKeyPanel()
 }
 
 } // namespace lynx
+
+#include "ui/ScaleHint190zg.inc" // round 190zg-c: the one-time Interface size hint

@@ -108,6 +108,8 @@ public:
 
 private:
     bool onset (Band& b, float x, float threshold) const noexcept;
+    int bands (float x, float thr, Svf* f, Band* bd) const noexcept;
+    bool detectorAtRest (float thr) const noexcept; // round 190zk: zeros leave the bands' state as it is (TransporterFl.cpp)
     void compute (int n) noexcept;
 
     // constants
@@ -129,6 +131,7 @@ private:
     // the wrapper (TransientLooperImpl)
     float rate = -1, fadeCoef = 0, fade[2] {}, rawMinLen = 0, rawBounce = 0, tempo = 60;
     bool flushRequest = false, bypassFlag = false;
+    bool bandsAtRest = false; // round 190zk: this chunk's detector input is zeros and its bands rest (compute() skips them)
     long long mode = 0, lenIndex = 0, trigIndex = 0;
     std::vector<float> in[5], out[4];
 };

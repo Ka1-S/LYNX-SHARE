@@ -1024,7 +1024,7 @@ void WaveformDisplay::paint (juce::Graphics& g)
         const auto xb = displayX (reversed ? 1.0 - (double) loopStart : (double) loopEnd);
         if (loopEnd > loopStart)
         {
-            g.setColour (colour::accent.withAlpha (0.20f));
+            g.setColour (colour::accent.withAlpha (theme::alpha::wash));
             g.fillRect (juce::Rectangle<float>::leftTopRightBottom (xa, inner.getY(), juce::jmax (xa + 1.0f, xb), inner.getBottom()));
         }
         g.setColour (colour::accent);

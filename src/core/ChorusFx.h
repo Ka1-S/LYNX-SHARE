@@ -66,6 +66,9 @@ public:
     void reset (std::uint32_t phase1 = 0, std::uint32_t phase2 = 0, std::uint32_t phase3 = 0) noexcept;
     int param (int index) const noexcept;
     void render (const float* in, float* out, int n) noexcept; // interleaved stereo; in may equal out
+    // round 190zk: n samples of zeros in, with the delay lines and the filter at +0 (core/FxSleep.h): what render moves
+    // with time alone (the three LFO phases, the write index), with its operations
+    void rest (int n) noexcept;
 
 private:
     struct Impl;
@@ -107,6 +110,11 @@ public:
     float param (int index) const noexcept;
     void reset() noexcept; // FL's "disabled" notification: filters, cross-fade and the first chorus core cleared
     void render (const float* in, float* out, int n) noexcept; // interleaved stereo; in may equal out
+    // round 190zk: n samples of zeros in, every delay line, filter and voice output at +0, no parameter glide under way
+    // (core/FxSleep.h): what render moves with time alone (the running cores' write positions and LFO phases)
+    void rest (int n) noexcept;
+    // round 190zk: whether the ArachnaChor core (which reset() does not clear) has heard sound
+    bool secondCoreHeard() const noexcept;
 
 private:
     struct Impl;
@@ -151,6 +159,10 @@ public:
     void flush() noexcept;
     // ppq: song position in beats (negative = stopped), used only with LFO sync
     void render (const float* in, float* out, int n, double tempo = 120.0, double ppq = -1.0, bool playing = false) noexcept;
+    // round 190zk: render's run of n samples of zeros once at rest with Hiss off (core/FxSleep.h): only the LFO, the
+    // delay-time smoothers it feeds and the mix / gain smoothers move, with the same operations
+    void rest (int n, double tempo, double ppq, bool playing) noexcept;
+    bool hissOn() const noexcept; // round 190zk: the hiss generator runs (sound of its own)
 
 private:
     struct Impl;

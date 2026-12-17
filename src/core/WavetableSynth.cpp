@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <optional>
 #include <type_traits>
 
@@ -55,6 +57,8 @@ struct Laws
     double subLevel = 1.0;          // the sub at Gain 1 = an oscillator at Gain 1 [MEASURED s1]
 };
 constexpr Laws laws {};
+// Round 190zj (ChannelDef::engineRev 21, fit/NOTES.md): Classic PW fitted on Live's W1 renders, used by a channel at 21 on
+constexpr double pwFitSpan = 0.97;      // Classic PW: the wave takes 1 − 0.97 |PW| of the cycle [MEASURED x2 pw0.5 / pw1.0]
 
 // Live's synced LFO rates, index → bars per cycle [MEASURED l2: index 6 = 1 bar, 11 = 5/16, 15 = 1/8 at 120 BPM; the rest
 // follows the menu's order, MODEL]
@@ -64,13 +68,56 @@ constexpr double syncBars[22] { 8.0, 6.0, 4.0, 3.0, 2.0, 1.5, 1.0, 0.75, 0.5, 0.
 inline float clamp01 (float v) noexcept { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 inline float clampBi (float v) noexcept { return v < -1.0f ? -1.0f : v > 1.0f ? 1.0f : v; }
 
+// round 190zk (A-Helix): the last call of a pure function (a libm call on one input): the input's bits and the result. A
+// call with the same bits returns the stored result, which is exactly what the function returns for that input (the
+// same call on the same value, same rounding mode: deterministic), so the output stays bit for bit the same and only the
+// repeated call goes. The bits are compared, not the values: −0 after +0, or any NaN, reaches the function itself.
+template <typename In, typename Out>
+struct LastCall
+{
+    using Bits = std::conditional_t<sizeof (In) == 8, std::uint64_t, std::uint32_t>;
+    static_assert (sizeof (In) == sizeof (Bits));
+    Bits key = 0;
+    Out out {};
+    bool valid = false;
+    template <typename F>
+    HELIX_INLINE Out operator() (In x, F&& f) noexcept
+    {
+        Bits b;
+        std::memcpy (&b, &x, sizeof b);
+        if (! valid || b != key)
+            key = b, out = f (x), valid = true;
+        return out;
+    }
+};
+inline std::uint64_t bitsOf (double x) noexcept
+{
+    std::uint64_t b;
+    std::memcpy (&b, &x, sizeof b);
+    return b;
+}
+inline std::uint32_t bitsOf (float x) noexcept
+{
+    std::uint32_t b;
+    std::memcpy (&b, &x, sizeof b);
+    return b;
+}
+// (the libm calls the memos stand in front of, each exactly the expression it replaces)
+inline double pow2Of (double e) noexcept { return std::pow (2.0, e); }
+
 } // namespace
 
 double filterHz (double normalised) noexcept { return 20.0 * std::pow (2.0, 10.0 * std::clamp (normalised, 0.0, 1.0)); }
 double filterNorm (double hz) noexcept { return std::log2 (std::clamp (hz, 20.0, 20480.0) / 20.0) / 10.0; }
 double lfoSyncBeats (int index) noexcept { return 4.0 * syncBars[std::clamp (index, 0, 21)]; }
 int polyVoiceCount (int index) noexcept { return std::clamp (index, 0, 6) + 2; } // [DATA: 0…6, default 6 = 8 voices]
-double fmRatio (double fmPitch) noexcept { return std::pow (2.0, laws.fmOctaves * std::clamp (fmPitch, -1.0, 1.0)); }
+double fmRatio (double fmPitch) noexcept
+{
+    // round 190zk (A-Helix): pow (2, ±0) is 1 for every base (C Annex F), so a zero exponent (FM Pitch 0, the default)
+    // skips the call with the same value; the exponent is the same product as before
+    const auto e = laws.fmOctaves * std::clamp (fmPitch, -1.0, 1.0);
+    return e == 0.0 ? 1.0 : std::pow (2.0, e);
+}
 double syncRatio (double sync) noexcept { return 1.0 + laws.syncSpan * std::clamp (sync, 0.0, 1.0); }
 
 double unisonCents (int mode, double amount) noexcept
@@ -87,14 +134,16 @@ double unisonCents (int mode, double amount) noexcept
 namespace
 {
 // segment()'s body, inlined into the envelopes' step (190mi: the same arithmetic, so the same values)
-HELIX_INLINE float segmentInline (float x, float slope) noexcept
+// (round 190zk (A-Helix): `expK`, when given, remembers exp (−k): k depends only on the slope, which stays put over a
+// stage, so the envelope's steps call exp once instead of twice; the same expf on the same input, the same value)
+HELIX_INLINE float segmentInline (float x, float slope, LastCall<float, float>* expK = nullptr) noexcept
 {
     x = std::clamp (x, 0.0f, 1.0f);
     if (std::abs (slope) < 1.0e-4f)
         return x;
     // slope > 0: fast at first (an exponential approach); < 0: slow at first [MEASURED e1*, e2*]
     const auto k = (float) laws.slopeCurve * std::abs (slope);
-    const auto e = 1.0f - std::exp (-k);
+    const auto e = 1.0f - (expK != nullptr ? (*expK) (-k, [] (float a) { return std::exp (a); }) : std::exp (-k));
     if (slope > 0.0f)
         return (1.0f - std::exp (-k * x)) / e;
     return 1.0f - (1.0f - std::exp (-k * (1.0f - x))) / e;
@@ -657,6 +706,7 @@ struct Env
     float from = 0.0f;  // the level the stage started at
     float value = 0.0f;
     bool looping = false; // Loop mode: this release goes back to the attack while the key is held
+    LastCall<float, float> expK; // (round 190zk (A-Helix): the stage's exp (−k), segmentInline)
     void start (const EnvParams& e, bool fromNow) noexcept
     {
         from = fromNow ? value : e.initial;
@@ -696,7 +746,7 @@ void stepEnv (Env& v, const EnvParams& e, float dt, float scale, bool gate, cons
                     v.value = e.peak, v.from = e.peak, v.stage = decayStage, v.pos = 0.0f;
                     continue;
                 }
-                v.value = v.from + (e.peak - v.from) * segmentInline (v.pos, e.aSlope);
+                v.value = v.from + (e.peak - v.from) * segmentInline (v.pos, e.aSlope, &v.expK);
                 return;
             case decayStage:
                 advance (times[1]);
@@ -714,7 +764,7 @@ void stepEnv (Env& v, const EnvParams& e, float dt, float scale, bool gate, cons
                     v.stage = sustainStage;
                     return;
                 }
-                v.value = v.from + (e.sustain - v.from) * segmentInline (v.pos, e.dSlope);
+                v.value = v.from + (e.sustain - v.from) * segmentInline (v.pos, e.dSlope, &v.expK);
                 return;
             case sustainStage:
                 v.value = e.sustain;
@@ -732,7 +782,7 @@ void stepEnv (Env& v, const EnvParams& e, float dt, float scale, bool gate, cons
                     v.stage = offStage;
                     return;
                 }
-                v.value = v.from + (e.final - v.from) * segmentInline (v.pos, e.rSlope);
+                v.value = v.from + (e.final - v.from) * segmentInline (v.pos, e.rSlope, &v.expK);
                 return;
             case offStage: return;
         }
@@ -774,6 +824,11 @@ struct FilterCoefs
     float keyMod = 0.0f, keyRes = -1.0f, keyDrive = -1.0f;
     int keyCircuit = -1;
     bool keySteep = false;
+    // round 190zk (A-Helix): the inputs (bits) Helix+'s coefficients above (comb, formant, phaser) were made from: a step
+    // with the same type, Freq, Res, Morph and rate keeps them (nothing else writes them: the same values, no tan / pow)
+    std::uint64_t xKeyHz = 0, xKeyRate = 0;
+    std::uint32_t xKeyRes = 0, xKeyMorph = 0;
+    int xKeyType = -1;
 };
 
 struct FilterState
@@ -946,6 +1001,10 @@ struct Voice
     std::array<std::uint32_t, maxUnison> sSync {}, sSyncInc {};
     int sWarp = 0;
     float sWarpAmount = 0.0f;
+    // round 190zk (A-Helix): the sample's pow calls of the last step (speed, the note's Hz, each unison voice's detune),
+    // remembered with their inputs' bits: a step with the same input takes the same value without the call
+    LastCall<double, double> sSpeedMemo, sNoteHzMemo;
+    std::array<LastCall<double, double>, maxUnison> sRatioMemo {};
     // Helix round 3 (round 190mt): the step's switches (round 3 live, Clean, the granular and spectral oscillators), the
     // grains (each from its own read position of the sample or of a band-limited level), the partials (each a rotating
     // (cos, sin) pair with its amplitude, ramped over the step; SIMD four at a time)
@@ -1003,6 +1062,9 @@ struct Engine::Impl
     std::uint64_t clock = 0;
     float pitchOffset = 0.0f, bend = 0.0f, bendSource = 0.0f, modWheel = 0.0f, chanPressure = 0.0f;
     float lastNote = -1.0f;
+    bool fit = false; // round 190zj: ChannelDef::engineRev >= 21, the laws fitted on Live's W1 renders (Engine::setLiveFit)
+    bool fitAny = false, fitPw = false, fitRes = false, fitSub = false; // (190zj: what fitAfterControl / subStepFit may change, per block)
+    std::array<std::array<float, 2>, maxVoices> fitK {}, fitR {}; // (190zj: the damping fitAfterControl last wrote and its Res)
     std::uint32_t rng = 0x2545f491u;
     std::array<double, 2> lfoFree {};
     // the matrix's cells that are not 0 (rebuilt with the values)
@@ -1038,6 +1100,21 @@ struct Engine::Impl
     }
     std::array<Cell, allTargetCount * allSourceCount> cells {};
     int cellCount = 0;
+    // round 190zk (A-Helix): a cell reads LFO 1 / LFO 2 (worked out with the cells): a voice step whose LFO no cell reads
+    // skips the LFO's wave (its value goes nowhere; the phase, the held random value and the age still move as before)
+    std::array<bool, 2> lfoRead {};
+    // round 190zk (A-Helix): the control step's pure libm calls whose inputs follow the values, not the voice, so they
+    // repeat from step to step and voice to voice: each remembers its last input (bits) and result (LastCall: exact)
+    LastCall<double, double> timeMemo, uCentsMemo, uStackMemo;
+    std::array<LastCall<float, float>, 2> lfoShapeMemo {};
+    std::array<LastCall<float, float>, 6> envCbrtMemo {};      // [envelope][attack, decay]
+    std::array<LastCall<float, double>, oscCount> fmMemo {};   // fmRatio (fx1), per oscillator (control + oscStep)
+    std::array<LastCall<float, float>, oscCount> warpCMemo {}; // oscStep's Modern warp constant, per oscillator
+    std::array<LastCall<double, double>, oscCount> otherRatioMemo {};
+    // (the noise's one-pole coefficient from its Colour and the rate)
+    std::uint64_t noiseKeyC = 0, noiseKeyRate = 0;
+    float noiseCoefOut = 1.0f;
+    bool noiseKeyValid = false;
     float bufL[controlRate] {}, bufR[controlRate] {};
 
     // --- Helix+ (round 190mi)
@@ -1202,6 +1279,10 @@ struct Engine::Impl
                         else if (s >= plusSourceCount)
                             newMacrosUsed = true;
                     }
+        lfoRead = {};
+        for (int i = 0; i < cellCount; ++i)
+            if (const int from = cells[(std::size_t) i].source; from == src::lfo1 || from == src::lfo2)
+                lfoRead[from == src::lfo1 ? 0u : 1u] = true;
         refreshRound3();
     }
 
@@ -1211,6 +1292,9 @@ struct Engine::Impl
         {
             if (const auto* t = tableIfBuilt ((int) std::lround (p[(std::size_t) oscTableIndex (k)])))
                 factory[(std::size_t) k] = t;
+            if (fit) // (round 190zj: the table's Live-fitted variant, when it has one)
+                if (const auto* t = fitTableIfBuilt ((int) std::lround (p[(std::size_t) oscTableIndex (k)])))
+                    factory[(std::size_t) k] = t;
             // Helix+ 2: the oscillator's user table, when it plays one and the channel has it
             const bool own = plus2() && xp2 (ext2::userTable + k) > 0.5 && user[(std::size_t) k] != nullptr;
             tables[(std::size_t) k] = own ? user[(std::size_t) k] : factory[(std::size_t) k];
@@ -1228,8 +1312,9 @@ struct Engine::Impl
     {
         const auto glideTime = p[(std::size_t) glide];
         const auto target = (float) key + pitch;
-        // Glide: Mono only, a straight slide in semitones over the glide time [MEASURED g1, g2: no glide in Poly]
-        if (glideTime > 0.0005 && lastNote >= 0.0f && ip (monoPoly) == 0)
+        // Glide: Mono only, a straight slide in semitones over the glide time [MEASURED g1, g2: no glide in Poly]; round 190zj
+        // (fit): only while a key is held (legato) [MEASURED w1 g1: the note after a rest starts at its own pitch]
+        if (glideTime > 0.0005 && lastNote >= 0.0f && ip (monoPoly) == 0 && (legato || ! fit))
         {
             v.glideFrom = lastNote - target + (legato ? v.glideFrom * (1.0f - v.glidePos) : 0.0f);
             v.glidePos = 0.0f;
@@ -1482,13 +1567,21 @@ struct Engine::Impl
             const auto row = k == 0 ? tgt::lfo1 : tgt::lfo2;
             const auto hz = p[(std::size_t) (b + lfo::sync)] > 0.5 ? tempo / 60.0 / lfoSyncBeats (ip (b + lfo::syncedRate))
                                                                    : std::clamp (p[(std::size_t) (b + lfo::rate)], 0.01, 30.0);
-            const auto rateNow = hz * std::pow (2.0, laws.lfoRateOctaves * (double) mod[row + 2]);
+            // round 190zk (A-Helix): pow (2, ±0) is 1 for every base (C Annex F): an unmodulated rate (exponent 0) skips the
+            // call, the same value; the exponent is the same product as before
+            const auto rateOctaves = laws.lfoRateOctaves * (double) mod[row + 2];
+            const auto rateNow = hz * (rateOctaves == 0.0 ? 1.0 : std::pow (2.0, rateOctaves));
             auto& ph = v.lfoPhase[(std::size_t) k];
             const auto before = ph;
             ph += rateNow * dt;
             if (std::floor (ph) != std::floor (before))
                 v.lfoHeld[(std::size_t) k] = bipolarRandom();
             ph -= std::floor (ph);
+            v.lfoAge[(std::size_t) k] += dt; // (moved up from below the wave: nothing in between reads it)
+            // round 190zk (A-Helix): no cell reads this LFO: its value (s[lfo]) goes nowhere, so the wave (sin, shaping, the
+            // drawn shape: pure) is not worked out; the phase, the held random draw and the age moved above as before
+            if (! lfoRead[(std::size_t) k])
+                continue;
             const auto x = (float) ph;
             float y;
             switch (std::clamp (ip (b + lfo::type), 0, 4))
@@ -1508,9 +1601,8 @@ struct Engine::Impl
                 y = drawnLfo (&p[(std::size_t) (extBase + ext::points + k * ext::lfoPointsSize)], (double) x);
             // Shaping ("Morph" in Live's LFO panel) bends the wave towards its peaks (> 0) or its middle (< 0) [MODEL, l3 approx.]
             const auto shaping = clampBi (fp (b + lfo::shaping) + 2.0f * mod[row + 1]);
-            if (shaping != 0.0f)
-                y = std::copysign (std::pow (std::abs (y), std::exp2 (-2.0f * shaping)), y);
-            v.lfoAge[(std::size_t) k] += dt;
+            if (shaping != 0.0f) // (round 190zk: exp2 (−2 shaping) remembered: the same exp2f on the same input)
+                y = std::copysign (std::pow (std::abs (y), lfoShapeMemo[(std::size_t) k] (shaping, [] (float a) { return std::exp2 (-2.0f * a); })), y);
             const auto attack = fp (b + lfo::attack);
             const auto fade = attack > 0.0f ? clamp01 (v.lfoAge[(std::size_t) k] / attack) : 1.0f; // (a straight fade in [MEASURED l4])
             s[k == 0 ? src::lfo1 : src::lfo2] = y * clamp01 (fp (b + lfo::amount) + mod[row]) * fade;
@@ -1526,7 +1618,8 @@ struct Engine::Impl
         }
         // envelopes
         // Time: every envelope time × 10^Time [MEASURED e9: ×3.16 / ×0.32 at ±50 %]
-        const auto timeAll = (float) std::pow (10.0, std::clamp ((double) fp (timeScale) + 2.0 * mod[tgt::time], -1.0, 1.0));
+        // (round 190zk (A-Helix): pow (10, …) remembered: the same call on the same input, the same value)
+        const auto timeAll = (float) timeMemo (std::clamp ((double) fp (timeScale) + 2.0 * mod[tgt::time], -1.0, 1.0), [] (double a) { return std::pow (10.0, a); });
         for (int k = 0; k < 3; ++k)
         {
             const auto& e = envP[(std::size_t) k];
@@ -1543,7 +1636,10 @@ struct Engine::Impl
                         times[j] = std::clamp (times[j] + 20.0f * mod[row + j], 0.0f, 20.0f);
                     else
                     {
-                        const auto x = std::cbrt (std::clamp (times[j], 0.0f, 20.0f) / 20.0f) + mod[row + j];
+                        // (round 190zk (A-Helix): the knob's cube root remembered per envelope and stage: the same cbrtf on
+                        // the same input, the same value)
+                        const auto x = envCbrtMemo[(std::size_t) (k * 2 + j)] (std::clamp (times[j], 0.0f, 20.0f) / 20.0f, [] (float a) { return std::cbrt (a); })
+                                       + mod[row + j];
                         times[j] = 20.0f * std::pow (std::clamp (x, 0.0f, 1.0f), 3.0f);
                     }
                 }
@@ -1633,7 +1729,7 @@ struct Engine::Impl
             auto stretch = 1.0;
             const auto mode = v.mode[(std::size_t) k];
             if (mode == effectFm)
-                stretch = 1.0 + laws.fmIndex * v.fx2[(std::size_t) k] * fmRatio (v.fx1[(std::size_t) k]);
+                stretch = 1.0 + laws.fmIndex * v.fx2[(std::size_t) k] * fmMemo[(std::size_t) k] (v.fx1[(std::size_t) k], [] (float a) { return fmRatio (a); }); // (190zk: remembered)
             else if (mode == effectClassic) // (the squeezed cycle runs 1 / width faster; sync: the ratio)
                 stretch = syncRatio (v.fx2[(std::size_t) k]) / std::max (1.0 - std::abs ((double) v.fx1[(std::size_t) k]), 0.02);
             else if (mode == effectModern)
@@ -1645,13 +1741,14 @@ struct Engine::Impl
             }
             if (plusOn && v.warpMode[(std::size_t) k] != warp::off)
             {
-                const auto ratio = std::pow (2.0, (oscHz[(std::size_t) otherOsc (k)] - oscHz[(std::size_t) k]) / 12.0);
+                // (round 190zk (A-Helix): the pow remembered per oscillator: the same call on the same input, the same value)
+                const auto ratio = otherRatioMemo[(std::size_t) k] ((oscHz[(std::size_t) otherOsc (k)] - oscHz[(std::size_t) k]) / 12.0, pow2Of);
                 v.otherRatio[(std::size_t) k] = (float) ratio;
                 stretch *= warpStretch (v.warpMode[(std::size_t) k], v.warpAmount[(std::size_t) k], ratio);
             }
             if (uStack != 0)
-                stretch *= std::pow (2.0, (uStack == 6 ? 24 : uStack == 3 ? 24 : 12) / 12.0);
-            const auto top = hz * (uCount > 1 ? std::pow (2.0, uCents / 1200.0) : 1.0) * stretch;
+                stretch *= uStackMemo ((uStack == 6 ? 24 : uStack == 3 ? 24 : 12) / 12.0, pow2Of); // (190zk: remembered, exact)
+            const auto top = hz * (uCount > 1 ? uCentsMemo (uCents / 1200.0, pow2Of) : 1.0) * stretch; // (190zk: remembered, exact)
             auto powerLive = 0.0f, powerNow = 0.0f; // (Blend: the voices' summed power before and after)
             auto m = 0;
             while (m < mipCount - 1 && partialsAt[(std::size_t) m] * top > rate * 0.5)
@@ -1737,10 +1834,10 @@ struct Engine::Impl
             const auto g = clamp01 ((float) xp2 (ext2::sampleGain)) * level[tgt::sampleGain];
             const auto semis = notePitch + xp2 (ext2::sampleTranspose) + xp2 (ext2::sampleDetune) + laws.oscPitchSemis * mod[tgt::samplePitch]
                                - std::clamp (xp2 (ext2::sampleRoot), 0.0, 127.0);
-            const auto speed = std::pow (2.0, semis / 12.0) * sample->rate / rate;
+            const auto speed = v.sSpeedMemo (semis / 12.0, pow2Of) * sample->rate / rate; // (190zk: remembered, exact)
             v.sWarp = std::clamp ((int) roundHalfAway (xp2 (ext2::sampleWarpMode)), 0, warp::count - 1);
             v.sWarpAmount = clamp01 ((float) xp2 (ext2::sampleWarpAmount));
-            const auto noteHz = 440.0 * std::pow (2.0, (notePitch - 69.0) / 12.0);
+            const auto noteHz = 440.0 * v.sNoteHzMemo ((notePitch - 69.0) / 12.0, pow2Of); // (190zk: remembered, exact)
             for (int u = 0; u < uCount; ++u)
             {
                 const auto spread = uCount > 1 ? 2.0f * (float) u / (float) (uCount - 1) - 1.0f : 0.0f;
@@ -1748,7 +1845,7 @@ struct Engine::Impl
                 auto cents = uMode == unisonShimmer || uMode == unisonNoise ? ov.drift : uMode == unisonRandomNote ? uCents * 0.4f * ov.randomCents : uCents * spread;
                 if (uStack != 0)
                     cents += 100.0f * (float) unisonStackSemis (uStack, uCount >= 4 ? u / 2 : u);
-                const auto ratio = std::pow (2.0, cents / 1200.0);
+                const auto ratio = v.sRatioMemo[(std::size_t) u] (cents / 1200.0, pow2Of); // (190zk: remembered, exact)
                 v.sInc[(std::size_t) u] = speed * ratio;
                 v.sSyncInc[(std::size_t) u] = (std::uint32_t) (std::int64_t) (std::clamp (noteHz * ratio / rate, 0.0, 0.5) * 4294967296.0);
                 auto side = uCount > 1 ? ((u & 1) ? 1.0f : -1.0f) * uWidth : 0.0f;
@@ -1785,8 +1882,15 @@ struct Engine::Impl
             v.noiseGain = clamp01 ((float) xp (ext::noiseLevel) + mod[tgt::noiseLevel]) * (float) laws.centreGain;
             const auto c = std::clamp (xp (ext::noiseColour), 0.0, 1.0);
             v.noiseHigh = c > 0.5;
-            const auto hz = c <= 0.5 ? 150.0 * std::pow (20000.0 / 150.0, 2.0 * c) : 20.0 * std::pow (300.0, 2.0 * c - 1.0);
-            v.noiseCoef = (float) (1.0 - std::exp (-2.0 * pi * std::min (hz, rate * 0.45) / rate));
+            // round 190zk (A-Helix): the coefficient depends only on Colour and the rate: worked out when either changes (their
+            // bits), the same expressions as before, and kept otherwise (the same value without the pow and exp)
+            if (! noiseKeyValid || bitsOf (c) != noiseKeyC || bitsOf (rate) != noiseKeyRate)
+            {
+                noiseKeyValid = true, noiseKeyC = bitsOf (c), noiseKeyRate = bitsOf (rate);
+                const auto hz = c <= 0.5 ? 150.0 * std::pow (20000.0 / 150.0, 2.0 * c) : 20.0 * std::pow (300.0, 2.0 * c - 1.0);
+                noiseCoefOut = (float) (1.0 - std::exp (-2.0 * pi * std::min (hz, rate * 0.45) / rate));
+            }
+            v.noiseCoef = noiseCoefOut;
         }
         // the sub: an octave or two below oscillator 1's note [MEASURED s*]
         v.subGain = p[(std::size_t) subOn] > 0.5 ? clamp01 (fp (subGain)) * level[tgt::subGain] * (float) (laws.subLevel * laws.centreGain) : 0.0f;
@@ -1845,9 +1949,81 @@ struct Engine::Impl
         (void) songBeats;
     }
 
+    // round 190zj (ChannelDef::engineRev 21): the fitted laws that act on what control() made, in a call of their own so that
+    // control() and the voice loop compile as before (a channel below 21 runs the same instructions): Classic PW takes
+    // 1 − 0.97 |PW| of the cycle [MEASURED W1 x2 pw0.5: 0.515, pw1: 0.030; the mip keeps control()'s choice, made for the
+    // narrower 1 − |PW|] and the Clean filter's resonance follows exponent 0.84 [MEASURED W1 f01 lp24 / f04 bp24 res0.5:
+    // k 1.236, rms 0.09 dB over 11 partials; the driven circuits keep 190hs's law, which W1 f07 / f08 match]
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__ ((noinline))
+#endif
+    void fitAfterControl (Voice& v) noexcept
+    {
+        for (int k = 0; k < std::min (v.oscs, oscCount); ++k)
+            if (v.mode[(std::size_t) k] == effectClassic)
+                v.fx1[(std::size_t) k] *= (float) pwFitSpan;
+        auto& written = fitK[(std::size_t) (&v - voices.data())];
+        auto& writtenRes = fitR[(std::size_t) (&v - voices.data())];
+        for (std::size_t f = 0; f < 2; ++f)
+        {
+            auto& c = v.fc[f];
+            // (control() made the coefficients again when its inputs moved: they hold its damping then, not the one written here)
+            if (! c.on || c.circuit != 0 || c.xtype != xfilter::live || (c.k == written[f] && c.keyRes == writtenRes[f]))
+                continue;
+            const auto r = std::clamp (c.keyRes, 0.0f, 1.0f); // (Clean's resScale is 1)
+            const auto kmin = c.steep ? 0.267f : 0.067f;
+            c.k = kmin + (2.0f - kmin) * std::pow (1.0f - r, 0.84f);
+            const auto fhz = (float) std::min (c.hz, rate * 0.45);
+            const auto g = std::tan ((float) pi * fhz / (float) rate);
+            c.a1 = 1.0f / (1.0f + g * (g + c.k));
+            c.a2 = g * c.a1;
+            c.a3 = g * c.a2;
+            written[f] = c.k;
+            writtenRes[f] = c.keyRes;
+        }
+    }
+    // whether fitAfterControl's filter part changes anything for this voice now: a Clean filter with Res (at Res 0 both curves
+    // give the same damping, so the coefficients control() made are the fitted ones already)
+    // which fitted laws can act in this block (from the values and the matrix: once per block, not per voice step)
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__ ((noinline))
+#endif
+    void refreshFitWork() noexcept
+    {
+        const auto targets = [this] (int row) noexcept {
+            for (int i = 0; i < cellCount; ++i)
+                if (cells[(std::size_t) i].target == row)
+                    return true;
+            return false;
+        };
+        fitAny = fitPw = fitRes = fitSub = false;
+        if (! fit)
+            return;
+        for (int k = 0; k < oscCount; ++k)
+            fitPw = fitPw || std::clamp (ip (oscIndex (k, osc::effectMode)), 0, 3) == effectClassic;
+        for (int k = 0; k < 2; ++k)
+        {
+            const auto b = filterBase (k);
+            fitRes = fitRes || (p[(std::size_t) (b + flt::on)] > 0.5 && (fp (b + flt::res) != 0.0f || targets (tgt::filterRes + k * tgt::filterStride)));
+        }
+        fitSub = p[(std::size_t) subOn] > 0.5 && (fp (subTone) > 0.0f || targets (tgt::subTone));
+        fitAny = fitPw || fitRes;
+    }
+    static bool fitWork (const Voice& v) noexcept
+    {
+        for (const auto& c : v.fc)
+            if (c.on && c.circuit == 0 && c.keyRes != 0.0f)
+                return true;
+        return false;
+    }
+
     // Helix+'s filter types: their coefficients from Live's Freq / Res / Morph rows (round 190mi) [MODEL]
     void extCoefs (FilterCoefs& c, double hz, float res, int) const noexcept
     {
+        if (c.xtype == c.xKeyType && bitsOf (hz) == c.xKeyHz && bitsOf (res) == c.xKeyRes && bitsOf (c.morph) == c.xKeyMorph
+            && bitsOf (rate) == c.xKeyRate)
+            return; // (round 190zk (A-Helix): the same inputs as the coefficients' last making: they stand as made)
+        c.xKeyType = c.xtype, c.xKeyHz = bitsOf (hz), c.xKeyRes = bitsOf (res), c.xKeyMorph = bitsOf (c.morph), c.xKeyRate = bitsOf (rate);
         const auto r = std::clamp (res / 1.25f, 0.0f, 1.0f);
         switch (c.xtype)
         {
@@ -2063,12 +2239,17 @@ struct Engine::Impl
         const auto fx1 = v.fx1[(std::size_t) k], fx2 = v.fx2[(std::size_t) k];
         // effect constants
         const auto fmIdx = (float) (laws.fmIndex * fx2 / (2.0 * pi));       // turns of phase per unit of the modulator
-        const auto fmR = fmRatio (fx1);
-        const auto width = std::max (1.0f - std::abs (fx1), 1.0e-4f);     // Classic PW: the part of the cycle the wave takes
+        // round 190zk (A-Helix): fmRatio and the warp constant below remembered per oscillator with fx1's bits: the same
+        // calls on the same input, the same values, without a pow every step
+        const auto fmR = fmMemo[(std::size_t) k] (fx1, [] (float a) { return fmRatio (a); });
+        // Classic PW: the part of the cycle the wave takes (round 190zj, fit: 1 − 0.97 |PW| [MEASURED w1 x2 pw0.5: 0.515, pw1:
+        // 0.030 of the cycle]; before: 1 − |PW|, silent at PW 1)
+        const auto width = std::max (1.0f - std::abs (fx1), 1.0e-4f);
         const bool pwLate = fx1 < 0.0f;                                     // (PW < 0: the gap comes first [MEASURED x2 pw-0.5])
         const auto sync = syncRatio (fx2);
         const bool syncing = mode == effectClassic && fx2 > 1.0e-4f;
-        const auto warpC = fx1 == 0.0f ? 1.0f : std::pow (1.0f + (float) laws.warpCurve * fx1 * fx1, fx1 > 0.0f ? -1.0f : 1.0f);
+        const auto warpC = fx1 == 0.0f ? 1.0f
+                                       : warpCMemo[(std::size_t) k] (fx1, [] (float a) { return std::pow (1.0f + (float) laws.warpCurve * a * a, a > 0.0f ? -1.0f : 1.0f); });
         const auto foldG = 1.0f + (float) laws.foldSpan * fx2;
         const bool folding = mode == effectModern && fx2 > 1.0e-4f;
         // Helix+'s second warp (round 190mi): its constants; FM / AM / RM read the other oscillator's table, voice by voice
@@ -2982,6 +3163,59 @@ struct Engine::Impl
         }
     }
 
+    // round 190zj (ChannelDef::engineRev 21): the sub with Live's pulse; its own call, so subStep stays the code before it
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__ ((noinline))
+#endif
+    void subStepFit (Voice& v, int n, float* outL, float* outR) noexcept
+    {
+        if (v.subGain <= 0.0f)
+        {
+            v.subPhase += v.subInc * (std::uint32_t) n;
+            return;
+        }
+        // Tone: the sine crossfades into a 40 % pulse, all of it by Tone 0.4 [MEASURED s2, W4 s2: harmonics 2 / 3 / 4 at −10.5 /
+        // −13.6 / −12.4 dB and no 5th from 0.4 up]; the pulse's edges are smoothed (polyBLEP)
+        const auto mix = std::min (1.0f, v.subTone / 0.4f);
+        const auto dt = (float) v.subInc * (1.0f / 4294967296.0f);
+        constexpr float duty = 0.4f;
+        auto blep = [dt] (float t) noexcept {
+            if (t < dt)
+            {
+                t /= dt;
+                return t + t - t * t - 1.0f;
+            }
+            if (t > 1.0f - dt)
+            {
+                t = (t - 1.0f) / dt;
+                return t * t + t + t + 1.0f;
+            }
+            return 0.0f;
+        };
+        for (int i = 0; i < n; ++i)
+        {
+            const auto ph = (float) v.subPhase * (1.0f / 4294967296.0f);
+            auto y = std::sin (2.0f * (float) pi * ph);
+            if (mix > 0.0f)
+            {
+                // round 190zj (fit): Live's pulse is the other way up, its wider 60 % half high and centred on the sine's crest
+                // [MEASURED w1 s2 sub tone1.0: edges at 0.956 / 0.556 of the cycle, levels +0.74 / −1.12 of the sine's peak]
+                auto q0 = ph + 0.044f;
+                q0 -= std::floor (q0);
+                auto pulse = (q0 < 1.0f - duty ? 1.0f : -1.0f) - (1.0f - 2.0f * duty);
+                pulse += blep (q0);
+                auto q = q0 - (1.0f - duty);
+                q -= std::floor (q);
+                pulse -= blep (q);
+                y += (pulse * 0.92f - y) * mix;
+            }
+            y *= v.subGain;
+            outL[i] += y;
+            outR[i] += y;
+            v.subPhase += v.subInc;
+        }
+    }
+
     void render (float* left, float* right, int n, double tempo, double songBeats) noexcept
     {
         if (! fxOn())
@@ -3480,6 +3714,8 @@ struct Engine::Impl
                 {
                     const auto beat = songBeats >= 0.0 ? songBeats + tempo / 60.0 * pos / rate : -1.0;
                     control (v, controlRate, tempo, beat);
+                    if (fitAny && (fitPw || fitWork (v))) // (round 190zj)
+                        fitAfterControl (v);
                     v.counter = controlRate;
                 }
                 const auto c = std::min (v.counter, n - pos);
@@ -3508,7 +3744,22 @@ struct Engine::Impl
                             spectralStep (v, c, o1L, o1R);
                     }
                 }
-                subStep (v, c, o1L, o1R);
+                if (fit && route == routeSplit && v.subGain > 0.0f)
+                {
+                    // round 190zj (fit): in Split the sub feeds both filters, half to each [MEASURED w1 r4 split sub only lp300:
+                    // −6.0 dB at the note through filter 1, its upper partials through filter 2's high pass]
+                    float sL[controlRate] {}, sR[controlRate] {};
+                    subStepFit (v, c, sL, sR);
+                    for (int i = 0; i < c; ++i)
+                    {
+                        o1L[i] += 0.5f * sL[i], o1R[i] += 0.5f * sR[i];
+                        o2L[i] += 0.5f * sL[i], o2R[i] += 0.5f * sR[i];
+                    }
+                }
+                else if (fitSub && v.subTone > 0.0f) // (round 190zj; a sub without Tone is the same sine either way)
+                    subStepFit (v, c, o1L, o1R);
+                else
+                    subStep (v, c, o1L, o1R);
                 noiseStep (v, c, o1L, o1R);
                 const auto& c1 = v.fc[0];
                 const auto& c2 = v.fc[1];
@@ -3534,7 +3785,11 @@ struct Engine::Impl
                     {
                         const auto xl = o1L[i], xr = o1R[i];
                         if (c1.on && c2.on)
+                        {
                             l = filterSample (v.f1.l, xl, c1) + filterSample (v.f2.l, xl, c2), r = filterSample (v.f1.r, xr, c1) + filterSample (v.f2.r, xr, c2);
+                            if (fit) // (round 190zj: half of each filter [MEASURED w1 r2 parallel: −6.0 dB in every band, the DC too])
+                                l *= 0.5f, r *= 0.5f;
+                        }
                         else if (c1.on)
                             l = filterSample (v.f1.l, xl, c1), r = filterSample (v.f1.r, xr, c1);
                         else if (c2.on)
@@ -3593,6 +3848,16 @@ void Engine::setUserTable (int osc, const Table* t) noexcept
 void Engine::setSample (const SampleBuffer* s) noexcept { impl->sample = s; }
 void Engine::setSampleLevels (const SampleLevels* l) noexcept { impl->levels = l; }
 void Engine::setSpectral (const SpectralData* s) noexcept { impl->spectral = s; }
+void Engine::setLiveFit (bool on) noexcept // (round 190zj; the next setValues takes the tables)
+{
+    if (impl->fit == on)
+        return;
+    impl->fit = on;
+    impl->refreshFitWork();
+    for (auto& v : impl->voices) // (the filters' coefficients made again at the next step)
+        for (auto& c : v.fc)
+            c.keyRes = -1.0f;
+}
 
 void Engine::setValues (const double* values) noexcept
 {
@@ -3600,6 +3865,7 @@ void Engine::setValues (const double* values) noexcept
         impl->p[(std::size_t) i] = std::isfinite (values[i]) ? values[i] : defaults()[(std::size_t) i];
     impl->refresh();
     impl->takeTables();
+    impl->refreshFitWork(); // (round 190zj: which fitted laws can act, from the values and the matrix)
 }
 
 void Engine::setParam (int index, double value) noexcept
@@ -3611,6 +3877,8 @@ void Engine::setParam (int index, double value) noexcept
         impl->refresh();
     else if (index >= ext2Base) // (round 3: what plays, worked out again)
         impl->refreshRound3();
+    if (impl->fit) // (round 190zj)
+        impl->refreshFitWork();
 }
 
 double Engine::param (int index) const noexcept { return index >= 0 && index < stateSize ? impl->p[(std::size_t) index] : 0.0; }
@@ -4404,13 +4672,21 @@ public:
         bendRange.store ((float) std::max (1, channel.misc.pitchRange));
         const auto& d = wt::defaults();
         bool changed = false;
+        // round 190zj (ChannelDef::engineRev 21): the laws fitted on Live's W1 renders, and the tables' fitted variants built here
+        const bool fit = channel.engineRev >= 21;
+        if (liveFit.exchange (fit) != fit)
+            changed = true;
         for (int i = 0; i < wt::stateSize; ++i)
         {
             auto v = i < (int) channel.modelParams.size() ? channel.modelParams[(std::size_t) i] : (float) d[(std::size_t) i];
             if (! std::isfinite (v))
                 v = (float) d[(std::size_t) i];
             if (i == wt::tableBase || i == wt::tableBase + 1 || i == wt::oscTableIndex (2))
+            {
                 (void) wt::table ((int) std::lround (v));
+                if (fit)
+                    (void) wt::fitTable ((int) std::lround (v));
+            }
             if (values[(std::size_t) i].exchange (v) != v)
                 changed = true;
         }
@@ -4544,6 +4820,7 @@ public:
     }
     void allNotesOff() noexcept override { engine.allNotesOff(); }
     void panic() noexcept override { engine.reset(); }
+    std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
     bool idle() const noexcept override { return engine.idle(); }
 
     void setSongPosition (double ticks) noexcept override
@@ -4607,6 +4884,7 @@ private:
             state[(std::size_t) i] = values[(std::size_t) i].load (std::memory_order_relaxed);
         for (int k = 0; k < wt::oscCount; ++k)
             engine.setUserTable (k, tables[(std::size_t) k]);
+        engine.setLiveFit (liveFit.load (std::memory_order_relaxed)); // (round 190zj)
         engine.setSample (smp);
         engine.setSampleLevels (lev);
         engine.setSpectral (spec);
@@ -4639,6 +4917,7 @@ private:
     std::atomic<std::uint32_t> version { 1 };
     std::atomic<std::uint32_t> taken { 0 };
     std::atomic<float> tempo { 120.0f }, pitchCents { 0.0f }, bendRange { 2.0f };
+    std::atomic<bool> liveFit { false }; // (round 190zj: ChannelDef::engineRev >= 21)
     LiveChannelPitch live;
     float nextCents = 0.0f, nextModX = 0.5f, nextModY = 0.5f;
     double rate = 48000.0, lastTicks = -1.0, songBeats = 0.0;

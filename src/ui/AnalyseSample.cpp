@@ -221,6 +221,19 @@ juce::String keyText (const keyfollow::LoopKey& k)
     return juce::String (sampleanalysis::rootName (k)) + " " + (k.minor ? tr ("minor") : tr ("major"));
 }
 
+// round 190zk-C: a key's relation to the key shown, as the alternatives line names it
+juce::String relationText (keydetect::Relation r)
+{
+    switch (r)
+    {
+        case keydetect::Relation::relative: return tr ("relative");
+        case keydetect::Relation::fifthUp: return tr ("fifth up");
+        case keydetect::Relation::fifthDown: return tr ("fifth down");
+        case keydetect::Relation::parallel: return tr ("parallel");
+    }
+    return {};
+}
+
 juce::String bpmText (double bpm)
 {
     return std::abs (bpm - std::round (bpm)) < 0.05 ? juce::String (bpm, 0) : juce::String (bpm, 1);
@@ -245,6 +258,13 @@ public:
     std::function<void()> onDragOut;
     double excerptFrom = 0.0, excerptTo = 0.0; // fractions: the stretch the detectors read (a long file)
     bool started = false;
+    // round 190zk-C (ledger D-analyseSample:4.0:50b43f): the result drawn on the audio to check it — the beat grid at the
+    // tempo shown (bars brighter) and, under the waveform, the key of each section of a longer recording
+    double seconds = 0.0, bpm = 0.0, gridStart = 0.0;
+    int beatsPerBar = 4;
+    std::vector<keydetect::Section> sections;
+    std::optional<keyfollow::LoopKey> mainKey;
+    static constexpr int sectionBand = 14;
 
     void paint (juce::Graphics& g) override
     {
@@ -254,13 +274,16 @@ public:
         g.fillRoundedRectangle (r, 3.0f);
         if (excerptTo > excerptFrom)
         {
-            g.setColour (accentMuted.withAlpha (0.6f));
+            g.setColour (accentMuted.withAlpha (theme::alpha::line));
             g.fillRect (r.withLeft (r.getX() + (float) excerptFrom * r.getWidth()).withRight (r.getX() + (float) excerptTo * r.getWidth()).reduced (0.0f, 1.0f));
         }
+        const auto band = sections.empty() ? 0.0f : (float) sectionBand;
+        const auto area = r.withTrimmedBottom (band);
+        paintGrid (g, area);
         if (! peaks.empty())
         {
             g.setColour (textSecondary);
-            const auto mid = r.getCentreY(), half = r.getHeight() * 0.45f;
+            const auto mid = area.getCentreY(), half = area.getHeight() * 0.45f;
             const auto w = r.getWidth() / (float) peaks.size();
             for (std::size_t i = 0; i < peaks.size(); ++i)
             {
@@ -268,9 +291,62 @@ public:
                 g.fillRect (x, mid - peaks[i].second * half, std::max (1.0f, w), std::max (1.0f, (peaks[i].second - peaks[i].first) * half));
             }
         }
+        paintSections (g, r.withTop (r.getBottom() - band));
         g.setColour (textSecondary);
         g.setFont (theme::font (theme::type::caption));
         g.drawText (tr ("Drag to the Playlist or the Channel rack"), getLocalBounds().reduced (6, 3), juce::Justification::topRight);
+    }
+
+    void paintGrid (juce::Graphics& g, juce::Rectangle<float> r) const
+    {
+        if (! (bpm > 0.0) || ! (seconds > 0.0) || r.getWidth() <= 0.0f)
+            return;
+        const auto beat = 60.0 / bpm;
+        const auto perBar = std::max (1, beatsPerBar);
+        const auto pxPerBeat = (double) r.getWidth() * beat / seconds;
+        if (pxPerBeat * perBar < 4.0) // (too dense to read: nothing)
+            return;
+        const auto everyBeat = pxPerBeat >= 5.0;
+        // beat 0 at gridStart; the beats before it count back from there (bar lines on multiples of the bar)
+        const auto first = (long) std::floor (-gridStart / beat);
+        for (auto k = first;; ++k)
+        {
+            const auto t = gridStart + (double) k * beat;
+            if (t > seconds)
+                break;
+            if (t < 0.0)
+                continue;
+            const auto bar = ((k % perBar) + perBar) % perBar == 0;
+            if (! bar && ! everyBeat)
+                continue;
+            const auto x = r.getX() + (float) (t / seconds) * r.getWidth();
+            g.setColour (bar ? theme::colour::accent.withAlpha (0.55f) : theme::colour::textSecondary.withAlpha (0.22f));
+            g.fillRect (x, r.getY() + 1.0f, 1.0f, r.getHeight() - 2.0f);
+        }
+    }
+
+    void paintSections (juce::Graphics& g, juce::Rectangle<float> r) const
+    {
+        if (sections.empty() || ! (seconds > 0.0) || r.getHeight() <= 0.0f)
+            return;
+        using namespace theme::colour;
+        g.setFont (theme::font (theme::type::caption));
+        for (std::size_t i = 0; i < sections.size(); ++i)
+        {
+            const auto& sec = sections[i];
+            const auto x0 = r.getX() + (float) (sec.start / seconds) * r.getWidth();
+            const auto x1 = r.getX() + (float) std::min (1.0, (sec.start + sec.seconds) / seconds) * r.getWidth();
+            const auto cell = juce::Rectangle<float>::leftTopRightBottom (x0, r.getY(), x1, r.getBottom()).reduced (0.5f, 1.0f);
+            const auto differs = sec.key && mainKey && ! (*sec.key == *mainKey);
+            g.setColour ((i % 2 == 0 ? bg3 : bg2).withAlpha (0.9f));
+            g.fillRect (cell);
+            if (! sec.key)
+                continue;
+            const auto name = juce::String (keyfollow::keyName (*sec.key)).upToFirstOccurrenceOf (" ", false, false) + (sec.key->minor ? "m" : "");
+            g.setColour (differs ? accent : sec.sure ? textPrimary : textSecondary);
+            if (theme::font (theme::type::caption).getStringWidthFloat (name) + 4.0f <= cell.getWidth())
+                g.drawText (name, cell, juce::Justification::centred, false);
+        }
     }
     void mouseDown (const juce::MouseEvent&) override { started = false; }
     void mouseDrag (const juce::MouseEvent& e) override
@@ -317,7 +393,7 @@ public:
             label (*l, theme::type::body, false, textSecondary);
         for (auto* l : { &tempoValue, &keyValue, &lengthValue, &loudValue })
             label (*l, theme::type::body, true, textPrimary);
-        for (auto* l : { &tempoSure, &keySure, &hint })
+        for (auto* l : { &tempoSure, &keySure, &hint, &alsoLine })
             label (*l, theme::type::small, false, textSecondary);
         label (status, theme::type::small, false, textSecondary);
         label (rights, theme::type::caption, false, textSecondary);
@@ -377,7 +453,7 @@ public:
         linkBox.onReturnKey = [this] { fetch (linkBox.getText()); };
         addAndMakeVisible (linkBox);
 
-        setSize (560, 470);
+        setSize (560, 494); // (round 190zk-C: + the key's alternatives line, a taller waveform with its key band)
         show (std::move (s));
     }
 
@@ -428,6 +504,13 @@ public:
             s << ";bars=" << juce::String (sampleanalysis::barsAt (report->seconds, engine.getSong().bpm, engine.getSong().beatsPerBar), 3)
               << ";lufs=" << juce::String (report->loudness.integratedLufs, 2) << ";truePeak=" << juce::String (report->loudness.truePeakDb, 2)
               << ";seconds=" << juce::String (report->seconds, 3) << ";excerpt=" << (report->excerpt ? 1 : 0);
+            // (round 190zk-C) the key's neighbours, the grid's beat 0, the key sections
+            juce::StringArray alts, secs;
+            for (const auto& a : report->keyAlternatives)
+                alts.add (juce::String (keyfollow::keyName (a.key)) + "/" + keydetect::relationName (a.relation));
+            for (const auto& x : report->keySections)
+                secs.add (x.key ? juce::String (keyfollow::keyName (*x.key)) : juce::String ("-"));
+            s << ";alternatives=" << alts.joinIntoString (",") << ";gridStart=" << juce::String (report->gridStart, 3) << ";sections=" << secs.joinIntoString (",");
         }
         s << ";fetching=" << (fetching() ? 1 : 0) << ";getText=" << getButton.getButtonText() << ";tuneOffer=" << tuneOffer;
         s << ";status=" << status.getText();
@@ -478,7 +561,7 @@ public:
         else
             sourceLine.setBounds ({});
         r.removeFromTop (4);
-        wave.setBounds (r.removeFromTop (56));
+        wave.setBounds (r.removeFromTop (60));
         r.removeFromTop (8);
         auto valueRow = [&r] (juce::Label& caption, juce::Label& value, int valueWidth) {
             auto row = r.removeFromTop (24);
@@ -498,6 +581,7 @@ public:
             auto row = valueRow (keyCaption, keyValue, 240);
             keySure.setBounds (row.withTrimmedLeft (6));
         }
+        alsoLine.setBounds (r.removeFromTop (20).withTrimmedLeft (84)); // (round 190zk-C)
         hint.setBounds (r.removeFromTop (20).withTrimmedLeft (84));
         valueRow (lengthCaption, lengthValue, r.getWidth() - 84);
         valueRow (loudCaption, loudValue, r.getWidth() - 84);
@@ -1095,6 +1179,14 @@ private:
     {
         const auto& song = engine.getSong();
         const auto has = report.has_value();
+        // round 190zk-C: the grid at the tempo shown (÷2 / ×2 move it), the key sections
+        wave.seconds = has ? report->seconds : 0.0;
+        wave.bpm = has ? bpm : 0.0;
+        wave.gridStart = has ? report->gridStart : 0.0;
+        wave.beatsPerBar = std::max (1, song.beatsPerBar);
+        wave.sections = has ? report->keySections : std::vector<keydetect::Section> {};
+        wave.mainKey = has ? report->loop.key : std::nullopt;
+        wave.repaint();
         if (has)
         {
             info.setText (timeText (report->seconds) + "  " + juce::String (report->sampleRate / 1000.0, 1) + " kHz  "
@@ -1125,6 +1217,12 @@ private:
                 keySure.setText (report->keyUnsure ? tr ("Unsure ({0} %): check it by ear", { percent }) // (round 190xh)
                                                    : tr ("{0} % sure, {1}", { percent, r.keySource == loopanalysis::KeySource::name ? tr ("from the file name") : tr ("detected") }),
                                  juce::dontSendNotification);
+                // round 190zk-C (ledger D-keyDetect:4.0:b54724): the neighbours a listener would also consider, likeliest first
+                juce::StringArray alts;
+                for (const auto& a : report->keyAlternatives) // (the relative key is on the line above already)
+                    if (a.relation != keydetect::Relation::relative && alts.size() < 2)
+                        alts.add (keyText (a.key) + " (" + relationText (a.relation) + ")");
+                alsoLine.setText (alts.isEmpty() ? juce::String() : tr ("Also possible: {0}", { alts.joinIntoString (", ") }), juce::dontSendNotification);
                 const auto t = sampleanalysis::tuneHint (*r.key);
                 hint.setText (tr ("Pitch correction (NewTone, Auto-Tune): Key {0}, Scale {1}", { juce::String (t.key), r.key->minor ? tr ("Minor") : tr ("Major") }),
                               juce::dontSendNotification);
@@ -1133,6 +1231,7 @@ private:
             {
                 keyValue.setText (tr ("No clear key"), juce::dontSendNotification);
                 keySure.setText ({}, juce::dontSendNotification);
+                alsoLine.setText ({}, juce::dontSendNotification);
                 hint.setText (tr ("Drums, noise or a single chord: nothing to tune to."), juce::dontSendNotification);
             }
             const auto bars = sampleanalysis::barsAt (report->seconds, song.bpm, song.beatsPerBar);
@@ -1147,7 +1246,7 @@ private:
         else
         {
             info.setText (current.file.existsAsFile() ? tr ("Analysing...") : tr ("Drop an audio file or a link here, or open a file."), juce::dontSendNotification);
-            for (auto* l : { &tempoValue, &keyValue, &lengthValue, &loudValue, &tempoSure, &keySure, &hint })
+            for (auto* l : { &tempoValue, &keyValue, &lengthValue, &loudValue, &tempoSure, &keySure, &hint, &alsoLine })
                 l->setText ({}, juce::dontSendNotification);
         }
         const auto file = current.file.existsAsFile();
@@ -1174,6 +1273,7 @@ private:
     std::optional<sampleanalysis::Report> report;
     double bpm = 0.0; // what the panel shows and uses (÷2 / ×2 change it)
     int generation = 0;
+    juce::Label alsoLine; // (round 190zk-C) the key's alternatives
     juce::Label title, info, sourceLine, tempoCaption, tempoValue, tempoSure, keyCaption, keyValue, keySure, hint, lengthCaption, lengthValue, loudCaption,
         loudValue, status, rights, linkCaption;
     Wave wave;

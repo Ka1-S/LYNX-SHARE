@@ -474,6 +474,7 @@ public:
     }
     std::atomic<bool> voiceProps { true }; // (ChannelDef::engineRev >= 5)
 
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override { return engine == nullptr || engine->quiet(); }
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override

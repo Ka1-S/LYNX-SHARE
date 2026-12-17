@@ -267,6 +267,84 @@ public:
         }
     }
 
+    // Round 190zk (B-PitchCorrection, sleep in silence): what `n` samples of +0.0f input do to a Pitcher at rest — the
+    // delay lines, rings, detector filters and AMDF sums hold +0.0f, no period is detected (so every read head moves by
+    // exactly one sample, no splice runs: K = 0) and the gains G have settled. Then the audio state does not change and
+    // only the positions move: the write positions W / W2, the detector's ring and frame positions (detect() at a frame
+    // end finds no period again and leaves everything as it is), the read heads R (whole numbers: one step each) and the
+    // formant grain timers (the pass-through grain every 128 samples). They are moved here by the same counts.
+    void skipRest (int n) noexcept
+    {
+        if (N <= 0 || n <= 0)
+            return;
+        if (formantOn)
+        {
+            if (ref == 0)
+                std::copy (timer[0], timer[0] + 4, timer[1]);
+            else if (ref == 2)
+                std::copy (timer[1], timer[1] + 4, timer[0]);
+            for (auto& row : timer)
+                for (auto& t : row)
+                {
+                    // each sample: --t < 1 → 128 (P = 0: the pass-through grain)
+                    if (t < 1)
+                        t = 129; // (a fresh timer: its first step gives 128, as 129 would)
+                    const auto m = (int) ((((std::int64_t) t - n) % 128 + 128) % 128);
+                    t = m == 0 ? 128 : m;
+                }
+            W2 = (int) (((std::int64_t) W2 + n) % B);
+        }
+        if (ref == 0)
+            std::copy (R[0], R[0] + 4, R[1]);
+        else if (ref == 2)
+            std::copy (R[1], R[1] + 4, R[0]);
+        if (! formantOn)
+        {
+            for (auto& row : R)
+                for (auto& head : row)
+                {
+                    if (head == std::floor (head) && head >= 0.0f && head <= (float) (2 * L))
+                    {
+                        // each sample: r = head wrapped into [0, L), head = r + 1 (whole numbers: exact in float)
+                        auto r = (std::int64_t) head;
+                        while (r >= L)
+                            r -= L;
+                        head = (float) ((r + n - 1) % L + 1);
+                    }
+                    else
+                        for (int t = 0; t < n; ++t) // (not met at rest; the loop's own steps)
+                        {
+                            auto r = head;
+                            while (r >= (float) L)
+                                r = r - (float) L;
+                            while (r < 0.0f)
+                                r = r + (float) L;
+                            head = r + 1.0f;
+                        }
+                }
+            W = (int) (((std::int64_t) W + n) % L);
+        }
+        histPos = (int) (((std::int64_t) histPos + n) % N);
+        frameCount = (int) (((std::int64_t) frameCount + n) % N);
+    }
+    // whether the state is at rest as skipRest() needs it (the Guard's hold has let everything settle; this is its check)
+    bool atRest() const noexcept
+    {
+        for (int c = 0; c < 2; ++c)
+            if (period[c] != 0.0f || freq[c] != 0.0f || sm[c] != 0.0f)
+                return false;
+        for (const auto& row : K)
+            for (const auto k : row)
+                if (k != 0)
+                    return false;
+        if (formantOn)
+            for (const auto& row : timer)
+                for (const auto t : row)
+                    if (t > 128)
+                        return false;
+        return true;
+    }
+
     // round 190oa (DP-81, capture 190oa C11: FL's INPUT PITCH and OUTPUT PITCH strips): the detected pitch class of the
     // left (reference) channel, 0 … 12 from C (continuous, −1 = none), and where the correction takes it. Audio thread.
     float inputClass() const noexcept { return freq[0] > 0.0f && cls[0] >= 0.0f ? std::fmod (cls[0] + 12.0f, 12.0f) : -1.0f; }

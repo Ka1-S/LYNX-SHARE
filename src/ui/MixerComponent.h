@@ -14,6 +14,7 @@
 #include "core/MeterBallistics.h"
 #include "core/MixerLayout.h"
 #include "ui/DemoMode.h"
+#include "ui/AccessibilityLynx.h" // (round 190zg-b, K-a11yScreenReader d5a8e4)
 #include "ui/MenuKey.h" // (round 190yv, a11yKeyboard 4d044a)
 #include "core/MixerOps.h"
 #include "core/StripInserts.h"
@@ -667,6 +668,14 @@ private:
     void showMenu (int track);
 public:
     bool openMenuForSelected(); // round 190yv (a11yKeyboard 4d044a): the selected track's menu at its strip (Shift+F10 / Menu key)
+    juce::PopupMenu menuForPalette (juce::String& title); // round 190zg-b (8571de): that menu, not shown (the command palette)
+    // round 190zg-b (C-mixer f869ab; ui/MixerAccessibility190zg.inc): the selected strip's focus ring, shown once the keys
+    // moved the selection (a click hides it) while the Mixer has the keys (keysHere: MainComponent's focus, unset = yes)
+    bool keyRing = false;
+    static inline std::function<bool()> keysHere;
+    void showKeyRing() { keyRing = true; repaint(); }
+    bool keyRingShownForCheck() const noexcept { return keyRing; }
+    int a11yStripCountForCheck() const noexcept { return (int) a11yStrips.size(); }
 private:
     void askInsertCount(); // the "+" menu's "Increase number of tracks to..." (round 190fl)
     // the track menu's "Insert multiple..." (before track `at`) / the "+" menu's "Add multiple..." (`adding`: at the end);
@@ -679,6 +688,13 @@ private:
     ui::ValueSpec specFor (Part part, int track) const;
     void setValue (Part part, int track, double value);
     double valueOf (Part part, int track) const;
+    // round 190zg-b (K-a11yScreenReader d5a8e4; ui/MixerAccessibility190zg.inc): the strips' stand-ins for a screen reader,
+    // made only once one asks for the strips; and the keyboard's focus ring (C-mixer f869ab)
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
+    bool a11yOn = false;
+    std::vector<std::unique_ptr<a11y::Proxy>> a11yStrips;
+    void syncA11yStrips();
+    void paintKeyRing (juce::Graphics& g);
 
     AudioEngine& engine;
     int selected = 0;
@@ -834,6 +850,9 @@ public:
 private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void timerCallback() override;
+    // round 190zk (E-smartDisable a24bfd, LYNX extra "mixer.sleepingSlots"): bit i = the shown insert's slot i sleeps now
+    std::uint32_t sleepingSlots() const;
+    std::uint32_t asleepShown = 0;
     void showTip (int param, int slot, bool transient);
     // the input row above the slots (inserts only): arm switch, input source box with its level
     juce::Rectangle<int> armBounds() const;
@@ -1042,6 +1061,7 @@ class MixerComponent final : public juce::Component,
 public:
     explicit MixerComponent (AudioEngine& engine);
     bool openContextMenuFromKeyboard() override { return strips.openMenuForSelected(); } // round 190yv (4d044a)
+    juce::PopupMenu contextMenuForPalette (juce::String& title) override { return strips.menuForPalette (title); } // round 190zg-b (8571de)
     void resized() override;
 
     // Selects the first track that has effects (used by --snapshot mode).

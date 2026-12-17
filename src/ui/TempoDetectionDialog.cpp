@@ -14,11 +14,82 @@ namespace
 {
 // FL's dialog (shot PL-8): a darker text panel with a large "?" on its left, then the choices as a column of
 // equal buttons centred under it
+// round 190zk-C: the sample with the beats a tempo gives (beat 0 at its start)
+class BeatStrip final : public juce::Component
+{
+public:
+    std::vector<std::pair<float, float>> peaks;
+    double seconds = 0.0, bpm = 0.0;
+    int beatsPerBar = 4;
+    juce::String caption;
+
+    void paint (juce::Graphics& g) override
+    {
+        using namespace theme::colour;
+        const auto r = getLocalBounds().toFloat();
+        g.setColour (bg0);
+        g.fillRoundedRectangle (r, 3.0f);
+        if (! peaks.empty())
+        {
+            g.setColour (textSecondary.withAlpha (0.8f));
+            const auto mid = r.getCentreY(), half = r.getHeight() * 0.42f;
+            const auto w = r.getWidth() / (float) peaks.size();
+            for (std::size_t i = 0; i < peaks.size(); ++i)
+                g.fillRect (r.getX() + (float) i * w, mid - peaks[i].second * half, std::max (1.0f, w), std::max (1.0f, (peaks[i].second - peaks[i].first) * half));
+        }
+        if (bpm > 0.0 && seconds > 0.0)
+        {
+            const auto beat = 60.0 / bpm;
+            const auto px = (double) r.getWidth() * beat / seconds;
+            const auto perBar = std::max (1, beatsPerBar);
+            if (px * perBar >= 4.0)
+                for (int k = 0; (double) k * beat <= seconds + 1.0e-9; ++k)
+                {
+                    const auto bar = k % perBar == 0;
+                    if (! bar && px < 5.0)
+                        continue;
+                    const auto x = r.getX() + (float) ((double) k * beat / seconds) * r.getWidth();
+                    g.setColour (bar ? accent.withAlpha (0.65f) : textPrimary.withAlpha (0.25f));
+                    g.fillRect (x, r.getY() + 1.0f, 1.0f, r.getHeight() - 2.0f);
+                }
+        }
+        g.setColour (textSecondary);
+        g.setFont (theme::font (theme::type::caption));
+        g.drawText (caption, getLocalBounds().reduced (6, 3), juce::Justification::topLeft, false);
+    }
+};
+
 class TempoDetectionPanel final : public juce::Component
 {
 public:
     explicit TempoDetectionPanel (TempoDetectionRequest r) : request (std::move (r))
     {
+        if (tempopreview::shown && request.sample != nullptr && request.sample->frames() > 0 && request.sample->sampleRate > 0.0)
+        {
+            const auto& s = *request.sample;
+            const auto frames = s.frames();
+            strip.seconds = (double) frames / s.sampleRate;
+            strip.peaks.assign (480, { 0.0f, 0.0f });
+            float top = 1.0e-6f;
+            for (std::size_t c = 0; c < strip.peaks.size(); ++c)
+            {
+                const auto from = frames * c / strip.peaks.size(), to = std::max (from + 1, frames * (c + 1) / strip.peaks.size());
+                float lo = 0.0f, hi = 0.0f;
+                const auto step = std::max<std::size_t> (1, (to - from) / 512);
+                for (auto i = from; i < to && i < frames; i += step)
+                {
+                    const auto v = s.isStereo() ? 0.5f * (s.leftData()[i] + s.rightData()[i]) : s.leftData()[i];
+                    lo = std::min (lo, v);
+                    hi = std::max (hi, v);
+                }
+                strip.peaks[c] = { lo, hi };
+                top = std::max ({ top, -lo, hi });
+            }
+            for (auto& p : strip.peaks)
+                p = { p.first / top, p.second / top };
+            addAndMakeVisible (strip);
+            showBeats (0.0);
+        }
         text.setReadOnly (true);
         text.setMultiLine (true);
         text.setCaretVisible (false);
@@ -26,7 +97,7 @@ public:
         text.setColour (juce::TextEditor::backgroundColourId, juce::Colours::transparentBlack);
         text.setColour (juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
         text.setColour (juce::TextEditor::textColourId, theme::colour::textPrimary);
-        text.setFont (juce::Font (theme::font (15.0f)));
+        text.setFont (juce::Font (theme::font (theme::px (15.0f))));
         text.setIndents (0, 0);
         addAndMakeVisible (text);
         rebuild();
@@ -64,6 +135,7 @@ public:
         body << "\n\n" << tr ("If you simply wish to synchronize this sample with the project, select the project's tempo.") << "\n\n"
              << tr ("If you believe this sample should not be tempo-synchronized, select no tempo.");
         text.setText (body, false);
+        showBeats (0.0);
 
         buttons.clear();
         choices.clear();
@@ -71,10 +143,11 @@ public:
         {
             auto* button = buttons.add (new juce::TextButton (label (b)));
             button->onClick = [this, b] { choose (b); };
+            button->addMouseListener (this, false); // (round 190zk-C: pointing at it shows its beats)
             addAndMakeVisible (button);
             choices.push_back (b);
         }
-        const auto height = panelHeight + 14 + (int) choices.size() * 37 + 8;
+        const auto height = panelHeight + stripHeight() + 14 + (int) choices.size() * 37 + 8;
         if (auto* w = findParentComponentOfClass<juce::DialogWindow>(); w != nullptr && getHeight() != height)
             w->setContentComponentSize (552, height);
         else
@@ -102,7 +175,7 @@ public:
         g.setColour (theme::colour::bg3);
         g.fillRect (panel);
         g.setColour (theme::colour::textSecondary.withAlpha (0.55f));
-        g.setFont (theme::font (64.0f, true));
+        g.setFont (theme::font (theme::px (64.0f), true));
         g.drawText ("?", panel.withWidth (80).withTrimmedTop (8).removeFromTop (80), juce::Justification::centred, false);
     }
 
@@ -111,6 +184,8 @@ public:
         auto r = getLocalBounds();
         panel = r.removeFromTop (panelHeight);
         text.setBounds (panel.withTrimmedLeft (88).withTrimmedRight (16).withTrimmedTop (18).withTrimmedBottom (8));
+        if (stripHeight() > 0)
+            strip.setBounds (r.removeFromTop (stripHeight()).reduced (16, 0).withTrimmedTop (10));
         r.removeFromTop (14);
         for (auto* b : buttons)
         {
@@ -131,6 +206,32 @@ public:
     }
 
 private:
+    int stripHeight() const { return strip.isVisible() ? 62 : 0; }
+
+    // the beats of `bpm` (0: the estimate) on the strip
+    void showBeats (double bpm)
+    {
+        if (! strip.isVisible())
+            return;
+        if (bpm <= 0.0)
+            bpm = estimate.bpm;
+        strip.bpm = bpm;
+        strip.caption = bpm > 0.0 ? tr ("Beats at {0} BPM", { juce::String (tempodlg::bpmText (bpm)) }) : juce::String();
+        strip.repaint();
+    }
+    void mouseEnter (const juce::MouseEvent& e) override
+    {
+        for (int i = 0; i < buttons.size() && i < (int) choices.size(); ++i)
+            if (e.eventComponent == buttons[i])
+            {
+                const auto& b = choices[(std::size_t) i];
+                showBeats (b.choice == tempodlg::Choice::estimated || b.choice == tempodlg::Choice::project ? b.bpm : 0.0);
+            }
+    }
+    void mouseExit (const juce::MouseEvent&) override { showBeats (0.0); }
+
+    BeatStrip strip; // (round 190zk-C)
+
     void close()
     {
         if (auto* w = findParentComponentOfClass<juce::DialogWindow>())

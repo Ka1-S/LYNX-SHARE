@@ -27,6 +27,7 @@
 
 #include <cstring>
 #include <map>
+#include <unordered_map>
 #include <array>
 #include <optional>
 
@@ -81,6 +82,7 @@
 #include "platform/Paths.h"
 
 #include "core/PeakShapes.h"
+#include "core/DynamicsSuite.h" // (round 190zj: Prism's EQ Three face)
 #include "ui/DesignDisplays.inc" // round 168r: the graphs of the designed editors
 
 namespace lynx
@@ -100,6 +102,13 @@ bool hasStyle (const LayoutItem& item, std::uint32_t flag) noexcept
 }
 
 // a row of tabs drawn as a column (taller than wide: Maximus' band selector)
+// round 190zj: a Prism Multiband slot the .als import made from Live's EQ Three (its face: plugui::eqThreeLayout)
+bool eqThreeFaceOf (const EffectSlot& fx) noexcept
+{
+    return fx.kind == EffectKind::prismMultiband && fx.params.size() > (std::size_t) dyn::prism::eqThreeFace
+           && fx.params[(std::size_t) dyn::prism::eqThreeFace] >= 0.5f;
+}
+
 bool isVertical (const LayoutItem& item) noexcept
 {
     return item.type == Item::tabs && item.h > item.w * 1.2f;
@@ -184,6 +193,8 @@ public:
             if (kind == EffectKind::maximus) // Soundgoodizer runs on the Maximus engine: its own page
                 if (const auto blob = maximusfx::unpack (fx->state); blob && blob->build == hlfx::MaximusBuild::soundgoodizer)
                     layout = &plugui::soundgoodizerLayout();
+            if (eqThreeFaceOf (*fx)) // round 190zj: a Prism Multiband slot imported from Live's EQ Three shows Live's face
+                layout = &plugui::eqThreeLayout();
             if (isSoundgoodizerApprox (*fx)) // without FL's preset files: the same page drives the approximation
             {
                 sgApprox = true;
@@ -501,7 +512,11 @@ public:
     // Controls stored in the slot's state (core/StateParams.h: Maximus' bands, Delay Bank's banks, band tables...)
     // edit those bytes instead of EffectSlot::params
     // the header's undo / A-B / preset bar (round 129): every editor whose setting is its parameters
-    bool usesBar() const { return ! node.locate && ! stateBacked() && layout != &plugui::soundgoodizerLayout() && layout != nullptr; }
+    // (round 190zj: Distructor keeps its bar: its module controls live in the state, which the bar's undo and A / B keep too)
+    bool usesBar() const
+    {
+        return ! node.locate && (! stateBacked() || kind == EffectKind::distructor) && layout != &plugui::soundgoodizerLayout() && layout != nullptr;
+    }
 
     // an edit of this editor's slot (a mixer slot or a Patcher node's)
     void editSlot (std::function<void (EffectSlot&)> change)
@@ -559,7 +574,12 @@ public:
             const auto raw = plugui::stateRaw (kind, param, value);
             if (stateTable().get (fx->state, s) == raw)
                 return;
-            editSlot ([bytes = stateTable().with (fx->state, s, raw)] (EffectSlot& target) { target.state = bytes; });
+            auto bytes = stateTable().with (fx->state, s, raw);
+            if (bytes == fx->state.vec())
+                return; // (round 190zj: a control this state cannot take, e.g. a Distructor module that is not there)
+            if (usesBar())
+                bar.willEdit();
+            editSlot ([bytes = std::move (bytes)] (EffectSlot& target) { target.state = bytes; });
             return;
         }
         if (current() == nullptr || param < 0 || param >= maxEffectParams)
@@ -592,6 +612,13 @@ public:
             && param == plugui::paramIndex (kind, "LFO shape")) // round 190kl: stepping FL's Shape leaves LYNX's extra shape
         {
             setParams ({ { param, value }, { peakshapes::extraShapeParam, 0.0f } });
+            return;
+        }
+        if (layout == &plugui::eqThreeLayout()) // round 190zj: Live's EQ Three face (its kill keys and slope move other controls)
+        {
+            setParams (dyn::prism::eqThreeEdit (current()->params, param, juce::jlimit (0.0f, 1.0f, value)));
+            if (param == dyn::prism::eqThreeFace && value < 0.5f && track >= 0 && node.locate == nullptr)
+                NativeEffectWindows::switchEmberEditor (engine, track, slot, false); // (Prism's own page)
             return;
         }
         if (usesBar())
@@ -2894,7 +2921,7 @@ public: // (the class stays public from here, as before)
         using namespace theme;
         const auto s = scale();
         const juce::String id (item.display != nullptr ? item.display : "");
-        if (id != "faderscale" && id != "decayeq" && id != "pitchport" && id != "mbspeed") // round 137: the fader scale is bare text beside its fader (tp172b4: the decay EQ lies on the field)
+        if (id != "faderscale" && id != "decayeq" && id != "pitchport" && id != "mbspeed" && id != "vxgender") // (round 190zj: Vocodex's gender icons lie on the panel, as FL draws them) // round 137: the fader scale is bare text beside its fader (tp172b4: the decay EQ lies on the field)
             skin::well (g, r, radius::md * s, fx.enabled ? accent : juce::Colours::transparentBlack);
         const auto curveColour = fx.enabled ? accent : colour::textDisabled;
         const auto inner = r.reduced (6.0f * s);
@@ -5490,8 +5517,11 @@ public: // (the class stays public from here, as before)
             }
             juce::PopupMenu menu;
             for (int o = 0; o < (int) labels.size(); ++o)
-                menu.addItem (optionTexts (item)[(std::size_t) o], true, o == chosen,
-                              [this, param, v = plugui::optionValue (item, o)] { setValue (param, v); });
+                if (kind == EffectKind::distructor && labels[(std::size_t) o].size() > 1 && labels[(std::size_t) o][0] == '-')
+                    menu.addSectionHeader (lynx::utf8text::toJuce (labels[(std::size_t) o].substr (1))); // round 190zj: the cabinet list's headings
+                else
+                    menu.addItem (optionTexts (item)[(std::size_t) o], true, o == chosen,
+                                  [this, param, v = plugui::optionValue (item, o)] { setValue (param, v); });
             menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (r.toNearestInt())));
             return;
         }
@@ -6644,7 +6674,8 @@ public:
             {
                 const auto& table = stateTable();
                 for (int p = 0; p < (int) table.params.size(); ++p)
-                    bytes = table.with (bytes, p, table.params[(std::size_t) p].defaultValue);
+                    if (kind != EffectKind::distructor || p % distructor::stateControlsPerModule != 0) // (round 190zj: the modules stay)
+                        bytes = table.with (bytes, p, table.params[(std::size_t) p].defaultValue);
             }
             engine.editSong ([t = track, s = slot, info, bytes, state = stateBacked()] (Song& song) {
                 auto& fx = song.mixer[(std::size_t) t].effects[(std::size_t) s];
@@ -7903,7 +7934,7 @@ void open (AudioEngine& engine, int track, int slot)
     // round 136: Ember in its Classic voicing opens the layout editor (the Classic controls); the Pro editor is Ember's own
     const bool emberClassic = kind == EffectKind::ember && fxSlot.params.size() > (std::size_t) mixsuite::ember::voicing
                               && fxSlot.params[(std::size_t) mixsuite::ember::voicing] > 0.5f;
-    if (ProEditorWindows::handles (kind) && ! emberClassic) // display-first editors of the dynamics / saturation engines (REA round 114)
+    if (ProEditorWindows::handles (kind) && ! emberClassic && ! eqThreeFaceOf (fxSlot)) // display-first editors of the dynamics / saturation engines (REA round 114)
     {
         ProEditorWindows::open (engine, track, slot);
         return;
