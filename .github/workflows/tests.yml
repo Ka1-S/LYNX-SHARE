@@ -326,6 +326,22 @@ jobs:
           cat lv2scan.txt
           grep -q '^result=OK' lv2scan.txt
 
+      # Round 190zz (ledger F-jackAlsa 8d0c9e): the JACK device type opened for real in CI. jackd2's dummy backend needs no
+      # sound card, kernel module or real-time rights: LYNX --devicetest opens "system" through JACK, output and input, and
+      # must get its callbacks for a second. (ALSA still needs a card: snd-dummy is not loaded on GitHub's runners.)
+      - name: JACK device (jackd dummy backend)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends jackd2 > /dev/null
+          jackd --no-realtime -n lynxci -d dummy -r 48000 -p 256 > jackd.log 2>&1 &
+          jack=$!; sleep 3
+          JACK_DEFAULT_SERVER=lynxci LYNX_PROFILE_DIR="$PWD/jack-profile" perl -e 'alarm shift; exec @ARGV' 120 \
+            xvfb-run -a build/LYNX_artefacts/Release/LYNX --devicetest JACK system "$PWD/jack.txt" system || true
+          kill "$jack" || true
+          cat jack.txt || true; echo "--- jackd"; cat jackd.log || true
+          grep -Eq '^callbacks=[1-9]' jack.txt
+
       # Round 190wx (0.1.35 robustness, audit W5): damaged files never crash, hang, fill the disk or take the RAM. Small
       # damaged files (deep JSON / XML, a .dawproject clip that refers to itself, an SFZ that includes itself or doubles its
       # defines, a WAV whose data size lies, MIDI floods and a MIDI file without a time division) are opened the way File ›
