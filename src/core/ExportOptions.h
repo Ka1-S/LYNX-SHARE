@@ -62,8 +62,14 @@ enum class DitherMode : int
 {
     none,
     tpdf,   // ±1 LSB triangular noise
-    shaped  // the same with 2nd-order noise shaping (pushes the noise to the highs)
+    shaped, // the same with 2nd-order noise shaping (pushes the noise to the highs) = FL's "Dithering" box
+    // round 190zu-C (E-dither ce698a; export-only, saved in the export settings, never in .lynx): Live's Rectangular, and a
+    // psychoacoustic shaper (Wannamaker's F-weighted filter, core/Dither.h; not POW-r)
+    rectangular,
+    psycho
 };
+// the core dither kind of a mode other than none (core/Dither.h DitherKind: tpdf 0, shaped 1, rectangular 2, psycho 3)
+constexpr int ditherKindOf (DitherMode m) noexcept { return m == DitherMode::none ? -1 : (int) m - 1; }
 
 enum class Channels : int
 {

@@ -50,7 +50,7 @@ public:
     {
         if (ok && ! cancelled)
         {
-            const auto zones = autosample::zones (plan, paths);
+            const auto zones = autosample::zones (plan, paths, loops); // (round 190zu-C: FL's Loop panel, when on)
             const auto source = channel;
             const auto o = options;
             engine.editSong ([&] (Song& s) {
@@ -107,6 +107,7 @@ private:
                 return false;
             }
             paths.push_back (file.getFullPathName().toStdString());
+            loops.emplace_back (cuts[i].loopStart, cuts[i].loopEnd);
             setProgress (0.9 + 0.1 * (double) (i + 1) / (double) cuts.size());
         }
         return ! threadShouldExit() && paths.size() == cuts.size();
@@ -121,6 +122,7 @@ private:
     double sampleRate;
     std::string baseName; // read on the UI thread
     std::vector<std::string> paths;
+    std::vector<std::pair<std::int64_t, std::int64_t>> loops; // (round 190zu-C) each take's loop (none: 0, 0)
     bool ok = false;
     juce::String error;
 };

@@ -281,7 +281,7 @@ Options clamped (Options o)
     o.oggKbps = nearest (oggBitrates(), o.oggKbps);
     o.aacKbps = nearest (aacBitrates(), o.aacKbps);
     o.sampleRate = nearest (sampleRates(), o.sampleRate);
-    if ((int) o.dither < 0 || (int) o.dither > 2) o.dither = d.dither;
+    if ((int) o.dither < 0 || (int) o.dither > (int) DitherMode::psycho) o.dither = d.dither; // (round 190zu-C: + rectangular, psycho)
     if (o.resampling < 1 || o.resampling > 9) o.resampling = d.resampling; // (round 190zb_c)
     if ((int) o.tail < 0 || (int) o.tail > 2) o.tail = d.tail;
     if (! (o.maxTailSeconds >= 0.0)) o.maxTailSeconds = d.maxTailSeconds;

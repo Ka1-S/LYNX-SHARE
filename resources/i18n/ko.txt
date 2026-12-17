@@ -15329,3 +15329,19 @@ countries: kr
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "숨긴 플러그인 표시"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "펜: 드래그로 커브를 자유롭게 그리기  (Linux: Alt+드래그로 창이 움직이면 창 관리자의 이동 키를 Super로 설정)"
+
+# round 190zu-C (sidechain tap point, export dither kinds, dB pan laws)
+"Tap point" = "탭 위치"
+"Pre FX" = "Pre FX"
+"Post FX" = "Post FX"
+"Post Mixer" = "Post Mixer"
+"Rectangular" = "사각형"
+"Psychoacoustic (F-weighted)" = "심리음향 (F 가중)"
+"-3 dB (constant power)" = "-3 dB (정전력)"
+"-4.5 dB" = "-4.5 dB"
+"-6 dB (linear)" = "-6 dB (선형)"
+"0 dB (balance)" = "0 dB (밸런스)"
+"The dB laws (LYNX, as REAPER and Pro Tools name them): the center's level against a side panned hard; Mixer inserts only." = "dB 법칙 (LYNX, REAPER와 Pro Tools의 이름): 한쪽 끝으로 팬했을 때 대비 센터의 레벨; Mixer 인서트에만 적용."
+"S-curve (FL)" = "S 커브 (FL)"
+"Equal gain" = "등게인"
+"Crossfade shape" = "크로스페이드 모양"

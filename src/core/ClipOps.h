@@ -1111,6 +1111,62 @@ inline int createCrossfades (std::vector<Clip>& clips, int clicked, int side, co
     return changed;
 }
 
+// Round 190zu-C (E-fades 8015a3, a LYNX extra: FL and Live have no crossfade editor; REAPER / Pro Tools' shape pairs): a
+// crossfade made with a shape — FL's Create crossfade on the pair, then both sides of the overlap on one curve, mirrored
+// (the fade out is the fade in played backwards). Only the clips' own fade fields change (linearFades, fadeCurve, the
+// tensions: saved as before), so a pair nobody gives a shape keeps its bits. sCurve = FL's S (Create crossfade's own
+// curve, its fields reset); equalPower = sin / cos (the sum's power stays 1: two different takes); equalGain = straight
+// (the sum's amplitude stays 1: the same material); fastStart / slowStart = straight bent by FL's fade tension ±0.25 (the
+// handle's 25 %: in rises fast and out holds long, or the other way). With the project's automatic crossfades on, an
+// overlap plays FL's automatic S curve (Clip::crossfadeIn / Out) unless the shape is equalPower.
+enum class CrossfadeShape : int { sCurve, equalPower, equalGain, fastStart, slowStart };
+inline void setCrossfadeShape (Clip& a, Clip& b, CrossfadeShape shape) noexcept
+{
+    const auto linear = shape == CrossfadeShape::equalGain || shape == CrossfadeShape::fastStart || shape == CrossfadeShape::slowStart;
+    const auto power = shape == CrossfadeShape::equalPower;
+    const auto tension = shape == CrossfadeShape::fastStart ? fadeTensionFromHandle (0.25)
+                         : shape == CrossfadeShape::slowStart ? fadeTensionFromHandle (-0.25) : 0.0f;
+    a.linearFades = (std::uint8_t) (linear ? (a.linearFades | 2) : (a.linearFades & ~2));
+    b.linearFades = (std::uint8_t) (linear ? (b.linearFades | 1) : (b.linearFades & ~1));
+    a.fadeCurve = (std::uint8_t) (power ? (a.fadeCurve | 2) : (a.fadeCurve & ~2));
+    b.fadeCurve = (std::uint8_t) (power ? (b.fadeCurve | 1) : (b.fadeCurve & ~1));
+    a.fadeOutTension = tension;
+    b.fadeInTension = tension;
+}
+// Create crossfade (createCrossfades' pairs) with a shape; returns how many pairs changed
+inline int createShapedCrossfades (std::vector<Clip>& clips, int clicked, int side, const std::vector<int>& selection, CrossfadeShape shape)
+{
+    std::vector<std::pair<int, int>> pairs;
+    const auto pairOf = [&] (int a, int b) {
+        if (a >= 0 && b >= 0)
+            pairs.emplace_back (a, b);
+    };
+    if (clicked < 0 || clicked >= (int) clips.size())
+        return 0;
+    if (std::find (selection.begin(), selection.end(), clicked) == selection.end())
+    {
+        const auto other = crossfadeNeighbour (clips, clicked, side);
+        side == 0 ? pairOf (other, clicked) : pairOf (clicked, other);
+    }
+    else
+        for (auto i : selection)
+            if (i >= 0 && i < (int) clips.size())
+            {
+                if (const auto next = crossfadeNeighbour (clips, i, 1); next >= 0)
+                    pairOf (i, next);
+                else
+                    pairOf (crossfadeNeighbour (clips, i, 0), i);
+            }
+    int changed = 0;
+    for (const auto& [a, b] : pairs)
+        if (createCrossfade (clips[(std::size_t) a], clips[(std::size_t) b]))
+        {
+            setCrossfadeShape (clips[(std::size_t) a], clips[(std::size_t) b], shape);
+            ++changed;
+        }
+    return changed;
+}
+
 // The fade handle menu's "Create crossfade" is enabled (FUN_00d023d0) when one of the menu's clips has a neighbour on
 // that side that is as selected as it is (both selected or both not). Side -1 = no handle (FL's handle kind 0, the audio
 // clip menu): FUN_00d02310 takes the neighbour before, else the one after.

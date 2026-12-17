@@ -2379,7 +2379,7 @@ bool PatchNode::operator== (const PatchNode& o) const
 bool EffectSlot::operator== (const EffectSlot& o) const
 {
     if (kind != o.kind || enabled != o.enabled || params != o.params || mix != o.mix || ! (plugin == o.plugin) || sidechain != o.sidechain
-        || sidechain2 != o.sidechain2 || sendTracks != o.sendTracks || state != o.state || samplePath != o.samplePath || ! (substituteFor == o.substituteFor)
+        || sidechain2 != o.sidechain2 || sideTap != o.sideTap || sideMono != o.sideMono || sendTracks != o.sendTracks || state != o.state || samplePath != o.samplePath || ! (substituteFor == o.substituteFor)
         || presetName != o.presetName || abOther != o.abOther || abShowingB != o.abShowingB || branches.size() != o.branches.size()
         || links.size() != o.links.size() || ! (patcher == o.patcher) || row != o.row || look != o.look || goal != o.goal
         || goalAmount != o.goalAmount || displayView != o.displayView || lockState != o.lockState || ara != o.ara || ! (flOrigin == o.flOrigin) || ! (liveOrigin == o.liveOrigin) || engineRev != o.engineRev)

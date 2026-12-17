@@ -396,6 +396,16 @@ struct RackState
     // its effects and EQ, silenced by its mute), or −1 — one per insert with a pre-fader send, in sendTaps with slot −1.
     // No tap left (maxSendTaps): that insert's pre-fader sends play post-fader.
     std::vector<int> preTap;
+    // Round 190zu-C (EffectSlot::sideTap, Live's sidechain tap point): [track] the taps holding the insert's signal at its
+    // input (before its first slot) and after its slots, made when a slot's sidechain listens there (in sendTaps with slot
+    // −2 / −3), else −1; empty when no slot of the song uses one. sideTapOf: the tap `slot.sidechain` is read from (−1 =
+    // the source's output, FL's). No tap left (maxSendTaps): that sidechain hears the source's output.
+    std::vector<int> sidePreFxTap, sidePostFxTap;
+    int sideTapOf (const EffectSlot& slot) const noexcept;
+    void buildSideTaps();
+    // [track][slot] the mono sidechain's buffer of a slot with EffectSlot::sideMono (round 190zu-C), else nullptr
+    std::vector<std::vector<std::shared_ptr<std::array<float, 2 * SideLine::capacity>>>> sideMono;
+    float* sideMonoBuffer (int track, int slot) const noexcept;
     std::vector<std::vector<int>> mixerLayers;        // inserts with no dependencies among them, in order
     // "Allow threaded processing" off (PluginRef::threaded, REA round 134): those channels / inserts always run on the
     // calling (audio) thread, the others may go to the workers. Same layers as mixerLayers.
@@ -722,7 +732,15 @@ struct MixerMatrix
 // `volume` = the fader position (0..1, MixerTrack::volume), `pan` −1..1 (both possibly automated)
 MixerMatrix mixerMatrix (const MixerTrack& track, float volume, float pan, bool triangular) noexcept;
 // the same with the separation given (a live value, round 171c) instead of track.stereo
-MixerMatrix mixerMatrix (const MixerTrack& track, float volume, float pan, bool triangular, float stereo) noexcept;
+// round 190zu-C: `dbLaw` = Song::panLawDb (0 = FL's two laws by `triangular`, as before; 1…4 = the dB laws, panLawGains)
+MixerMatrix mixerMatrix (const MixerTrack& track, float volume, float pan, bool triangular, float stereo, int dbLaw = 0) noexcept;
+// Round 190zu-C (E-panLaws 822115): the gains of pan `p` (−1…1) under a dB law (Song::PanLawDb 1…4), each side 1 at its
+// own hard edge: −3 dB constant power cos / sin, −4.5 dB their geometric mean with the linear law, −6 dB linear, 0 dB
+// balance (only the far side falls). Pure gains: no channel folds into the other (REAPER's balance / Pro Tools' laws).
+void panLawGains (int dbLaw, float p, float& left, float& right) noexcept;
+// Round 190zu-C (EffectSlot::sideMono): a side input summed to mono, (L + R) / 2 into `out` (n ≤ RackState::SideLine::capacity),
+// returned as both sides; nullptr sides are returned as they are
+std::pair<const float*, const float*> monoSidechain (const float* l, const float* r, float* out, int n) noexcept;
 
 class RackRenderer
 {
@@ -1262,7 +1280,11 @@ private:
     void setSidechain (const RackState& state, const EffectSlot& slot, Effect& effect, int track, int index, int n) noexcept;
     // a side input of slot `index` of `track` (k as PdcPlan::sideDelay) from insert `source`: its buffer, or the slot's
     // delayed copy of it when the PDC plan delays it (round 190hq); {nullptr, nullptr} when it is silent
-    std::pair<const float*, const float*> sideInput (const RackState& state, int track, int index, int k, int source, bool sounding, int n) noexcept;
+    std::pair<const float*, const float*> sideInput (const RackState& state, int track, int index, int k, int source, bool sounding, int n,
+                                                     const float* fromL = nullptr, const float* fromR = nullptr) noexcept;
+    // round 190zu-C: an insert's Pre FX / Post FX sidechain taps (RackState::sidePreFxTap / sidePostFxTap), and a slot's
+    // sidechain summed to mono (monoSidechain, below)
+    void writeSideTap (const RackState& state, int t, bool postFx, bool silent, const float* l, const float* r, int n) noexcept;
     void connect (const RackState& state, const SlotConnections& c, Effect& effect, int track, int index, const float* l, const float* r, int n) noexcept;
     void updateAutomation (const RackState& state, double startTick) noexcept;
     void updateModulators (const RackState& state, double tick, int numSamples) noexcept; // round 177b

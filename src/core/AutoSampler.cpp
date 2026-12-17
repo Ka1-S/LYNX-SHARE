@@ -29,6 +29,12 @@ Options clamped (Options o)
     o.holdSeconds = std::clamp (o.holdSeconds, 0.05, 60.0);
     o.maxSeconds = std::clamp (o.maxSeconds, 0.05, 60.0);
     o.channels = std::clamp (o.channels, 0, 3);
+    o.loopStart = std::max (0.0, o.loopStart); // (round 190zu-C)
+    o.loopUnits = std::clamp (o.loopUnits, 0, 2);
+    o.loopBeatsPerBar = std::clamp (o.loopBeatsPerBar, 1, 64);
+    o.loopTuning.length = std::clamp (o.loopTuning.length, 0, 5000);
+    o.loopTuning.tension = std::clamp (o.loopTuning.tension, 0, 1000);
+    o.loopTuning.snap = std::clamp (o.loopTuning.snap, 1, 7);
     return o;
 }
 
@@ -187,7 +193,33 @@ std::vector<Cut> cutTakes (const float* left, const float* right, int frames, do
                 x *= gain;
         }
     }
+    if (o.loop) // (round 190zu-C: FL's Loop panel, after the declicks and the normalize, as FL's FUN_00c4f680)
+        for (std::size_t i = 0; i < cuts.size() && i < plan.takes.size(); ++i)
+            loopTake (cuts[i], sampleRate, plan.bpm, plan.takes[i].key, o);
     return cuts;
+}
+
+void loopTake (Cut& cut, double sampleRate, double bpm, int rootKey, const Options& options)
+{
+    const auto o = clamped (options);
+    const auto frames = (std::int64_t) cut.left.size();
+    if (! o.loop || frames < 2)
+        return;
+    // the start point in frames (FL: bars = beats per bar × the beat's samples, beats at the tempo, seconds; rounded)
+    const auto beats = o.loopUnits == 0 ? o.loopStart * o.loopBeatsPerBar : o.loopStart;
+    const auto seconds = o.loopUnits == 2 ? o.loopStart : beats * 60.0 / std::max (10.0, bpm);
+    auto start = (std::int64_t) std::nearbyint (seconds * sampleRate);
+    start = std::clamp<std::int64_t> (start, 0, frames - 1);
+    const auto end = frames - 1;
+    if (o.loopCrossfade)
+    {
+        std::vector<std::vector<float>*> channels { &cut.left };
+        if (! cut.right.empty())
+            channels.push_back (&cut.right);
+        start = flloop::tune (channels, start, end, sampleRate, (double) rootKey, o.loopTuning);
+    }
+    cut.loopStart = start;
+    cut.loopEnd = end;
 }
 
 std::vector<SampleZone> zones (const Plan& plan, const std::vector<std::string>& paths)
@@ -205,6 +237,21 @@ std::vector<SampleZone> zones (const Plan& plan, const std::vector<std::string>&
         z.highVelocity = t.highVelocity;
         out.push_back (z);
     }
+    return out;
+}
+
+std::vector<SampleZone> zones (const Plan& plan, const std::vector<std::string>& paths, const std::vector<std::pair<std::int64_t, std::int64_t>>& loops)
+{
+    auto out = zones (plan, paths);
+    for (std::size_t i = 0; i < out.size() && i < loops.size(); ++i)
+        if (loops[i].second > loops[i].first)
+        {
+            // (FL's loop end is the take's last frame, inclusive; a LYNX zone loops [start, end) with its end at most the
+            // sample's last frame (Instruments.cpp: a zone loop past it does not play), so the loop wraps at that frame)
+            out[i].loopStart = loops[i].first;
+            out[i].loopEnd = loops[i].second;
+            out[i].loopMode = 1; // continuous (FL's DirectWave loop mode 2)
+        }
     return out;
 }
 

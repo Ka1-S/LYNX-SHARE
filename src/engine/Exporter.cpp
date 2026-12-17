@@ -671,7 +671,7 @@ bool ExportJob::writeChannelsFile (std::vector<std::vector<float>>& data, const 
     {
         if (usesDither (options))
         {
-            Dither dither (bits, options.dither == DitherMode::shaped);
+            Dither dither (bits, (DitherKind) exportopts::ditherKindOf (options.dither), options.sampleRate); // (round 190zu-C: the kind)
             for (std::size_t done = 0; done < frames; done += 512)
                 dither.process (d.data() + done, (int) std::min<std::size_t> (512, frames - done), 0);
         }
@@ -924,6 +924,7 @@ bool ExportJob::openSink (Sink& sink, juce::String& error)
     render.ditherBits = usesDither (options) ? bits : 0;
     render.keepOvers = options.format == exportopts::Format::wav && bits == 32; // 32-bit float WAV keeps overs, as FL
     render.ditherShaping = options.dither == DitherMode::shaped;
+    render.ditherKind = exportopts::ditherKindOf (options.dither); // (round 190zu-C)
     return true;
 }
 
@@ -1012,7 +1013,7 @@ bool ExportJob::writeBuffered (std::vector<float>& left, std::vector<float>& rig
             dr = right;
             l = dl.data();
             r = dr.data();
-            Dither dither (fileBits (o), o.dither == DitherMode::shaped);
+            Dither dither (fileBits (o), (DitherKind) exportopts::ditherKindOf (o.dither), o.sampleRate); // (round 190zu-C: the kind)
             constexpr int block = 512; // the same block order as a streamed render
             for (int done = 0; done < frames; done += block)
             {
