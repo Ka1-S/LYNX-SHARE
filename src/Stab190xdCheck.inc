@@ -317,6 +317,11 @@
             const auto attach = PluginWindows::deferredAttachCheck (attachLog);
             log << attachLog;
             check ("#7: the VST3 view attaches once its window is on the screen", attach == "OK", attach);
+            // round 190zy-C (owner decision L4 A): the wrapper frame answers the click at once, "Loading <plugin>..."
+            juce::String loadingLog;
+            const auto loading = PluginWindows::loadingFrameCheck (loadingLog);
+            log << loadingLog;
+            check ("#7b: a plugin window opens loading and its editor comes after", loading == "OK", loading);
         }
 
         // #4: the update bar's ✕ and "Skip this version"; the crash dialog's update offer

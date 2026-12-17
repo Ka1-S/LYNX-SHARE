@@ -566,6 +566,12 @@
 #    for a JUCE-built VST3 synth's 2,855 parameters (each one lists 16 x 128 MIDI CC parameters). A word with no flag set is
 #    now only read (relaxed) and skipped; a set flag is taken and called back exactly as before, in the same order.
 
+# 397. (round 190zy-C) Linux / BSD, juce_gui_basics/native/juce_XWindowSystem_linux.cpp: setIcon (every secondary window LYNX
+#    opens gets the 128 px logo when its native window is made: ui/WindowOwner.cpp applyOwnership) read the icon three times
+#    pixel by pixel through Image::getPixelAt, which makes a BitmapData for every pixel: ~5.5 M instructions (~1.5 ms) of each
+#    plugin window's open. The same pixels (BitmapData::getPixelColour, as getPixelAt reads them) now come from one BitmapData
+#    per image: the same _NET_WM_ICON, colour and mask pixmaps.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -800,6 +806,15 @@ function(lynx_patch_juce_file file)
             "        // All of the nodes should have a parent|NL|        jassert (node.parent != nullptr);|NL|"
             "        // LYNX patch (issue #45): a monitor that touches no other one keeps its own place (physical / scale)|NL|        if (node.parent == nullptr)|NL|            node.logicalArea = node.display->totalArea.toDouble() / node.display->scale;|NL|")
     elseif(file MATCHES "juce_XWindowSystem_linux.cpp$")
+        lynx_juce_fix("X11 icon: one BitmapData for the _NET_WM_ICON pixels (fix 397)" "LYNX patch (fix 397, round 190zy-C): _NET_WM_ICON"
+            "    for (int y = 0; y < newIcon.getHeight(); ++y)|NL|        for (int x = 0; x < newIcon.getWidth(); ++x)|NL|            data[index++] = (unsigned long) newIcon.getPixelAt (x, y).getARGB();|NL|"
+            "    // LYNX patch (fix 397, round 190zy-C): _NET_WM_ICON's pixels from one BitmapData (getPixelAt made one per pixel)|NL|    {|NL|        const Image::BitmapData lynxPixels (newIcon, Image::BitmapData::readOnly);|NL||NL|        for (int y = 0; y < newIcon.getHeight(); ++y)|NL|            for (int x = 0; x < newIcon.getWidth(); ++x)|NL|                data[index++] = (unsigned long) lynxPixels.getPixelColour (x, y).getARGB();|NL|    }|NL|")
+        lynx_juce_fix("X11 icon: one BitmapData for the colour pixmap (fix 397)" "LYNX patch (fix 397, round 190zy-C): the colour pixmap"
+            "        for (int y = 0; y < (int) height; ++y)|NL|            for (int x = 0; x < (int) width; ++x)|NL|                colour[index++] = image.getPixelAt (x, y).getARGB();|NL|"
+            "        // LYNX patch (fix 397, round 190zy-C): the colour pixmap's pixels from one BitmapData|NL|        const Image::BitmapData lynxPixels (image, Image::BitmapData::readOnly);|NL||NL|        for (int y = 0; y < (int) height; ++y)|NL|            for (int x = 0; x < (int) width; ++x)|NL|                colour[index++] = lynxPixels.getPixelColour (x, y).getARGB();|NL|")
+        lynx_juce_fix("X11 icon: one BitmapData for the mask pixmap (fix 397)" "LYNX patch (fix 397, round 190zy-C): the mask pixmap"
+            "        auto msbfirst = (X11Symbols::getInstance()->xBitmapBitOrder (display) == MSBFirst);|NL||NL|        for (unsigned int y = 0; y < height; ++y)|NL|        {|NL|            for (unsigned int x = 0; x < width; ++x)|NL|            {|NL|                auto bit = (char) (1 << (msbfirst ? (7 - (x & 7)) : (x & 7)));|NL|                auto offset = y * stride + (x >> 3);|NL||NL|                if (image.getPixelAt ((int) x, (int) y).getAlpha() >= 128)"
+            "        auto msbfirst = (X11Symbols::getInstance()->xBitmapBitOrder (display) == MSBFirst);|NL|        // LYNX patch (fix 397, round 190zy-C): the mask pixmap's pixels from one BitmapData|NL|        const Image::BitmapData lynxPixels (image, Image::BitmapData::readOnly);|NL||NL|        for (unsigned int y = 0; y < height; ++y)|NL|        {|NL|            for (unsigned int x = 0; x < width; ++x)|NL|            {|NL|                auto bit = (char) (1 << (msbfirst ? (7 - (x & 7)) : (x & 7)));|NL|                auto offset = y * stride + (x >> 3);|NL||NL|                if (lynxPixels.getPixelColour ((int) x, (int) y).getAlpha() >= 128)")
         lynx_juce_fix("window background: the global (fix 58)" "LYNX patch (fix 58, issue #337): the background pixel"
             "static std::unordered_map<LinuxComponentPeer*, X11DragState> dragAndDropStateMap;"
             "static std::unordered_map<LinuxComponentPeer*, X11DragState> dragAndDropStateMap;|NL||NL|// LYNX patch (fix 58, issue #337): the background pixel of new opaque windows (0xFFRRGGBB; 0 = none, as JUCE makes them)|NL|unsigned long lynxX11WindowBackground = 0;")
