@@ -2588,7 +2588,9 @@ CustomizePanel::CustomizePanel (Host h, int startTab) : host (std::move (h))
         auto& b = tabButtons[(std::size_t) i];
         b.setButtonText (tr (tabNames[i]));
         b.setClickingTogglesState (false);
-        b.setConnectedEdges (juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
+        // (round 190zx, issue #525: the tabs stand 4 px apart, so none is joined to another; marked "connected" on both
+        // sides they lost the theme's rounded corners that every other button has)
+        b.setConnectedEdges (0);
         b.onClick = [this, i] { showTab (i); };
         addAndMakeVisible (b);
     }
