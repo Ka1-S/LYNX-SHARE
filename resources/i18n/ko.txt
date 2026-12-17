@@ -15548,3 +15548,4 @@ countries: kr
 "Time segments" = "시간 구간"
 "Helpers" = "도우미"
 "Time signature change" = "박자 변경"
+"Drop the groove file on a clip: the clip then plays through it" = "그루브 파일을 클립 위에 놓으세요. 그러면 클립이 그 그루브를 거쳐 재생됩니다"

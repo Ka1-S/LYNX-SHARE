@@ -15548,3 +15548,4 @@ countries: jp
 "Time segments" = "時間セグメント"
 "Helpers" = "補助"
 "Time signature change" = "拍子の変更"
+"Drop the groove file on a clip: the clip then plays through it" = "グルーヴファイルをクリップの上にドロップしてください。クリップはそのグルーヴを通して再生されます"

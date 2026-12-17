@@ -15544,3 +15544,4 @@ countries: tr
 "Time segments" = "Zaman bölümleri"
 "Helpers" = "Yardımcılar"
 "Time signature change" = "Ölçü değişikliği"
+"Drop the groove file on a clip: the clip then plays through it" = "Groove dosyasını bir klibin üzerine bırakın: klip artık onun üzerinden çalar"

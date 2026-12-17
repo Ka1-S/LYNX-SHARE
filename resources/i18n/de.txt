@@ -15550,3 +15550,4 @@ countries: de at ch li lu
 "Time segments" = "Zeitsegmente"
 "Helpers" = "Hilfen"
 "Time signature change" = "Taktartwechsel"
+"Drop the groove file on a clip: the clip then plays through it" = "Die Groove-Datei auf einen Clip ziehen: Der Clip spielt dann durch sie"

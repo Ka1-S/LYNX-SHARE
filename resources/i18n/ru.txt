@@ -15545,3 +15545,4 @@ countries: ru by kz
 "Time segments" = "Временные сегменты"
 "Helpers" = "Помощники"
 "Time signature change" = "Смена размера"
+"Drop the groove file on a clip: the clip then plays through it" = "Перетащите файл грува на клип: клип будет играть через этот грув"

@@ -15544,3 +15544,4 @@ countries: pl
 "Time segments" = "Segmenty czasu"
 "Helpers" = "Pomoce"
 "Time signature change" = "Zmiana metrum"
+"Drop the groove file on a clip: the clip then plays through it" = "Upuść plik groove na klip: klip będzie wtedy grany przez niego"

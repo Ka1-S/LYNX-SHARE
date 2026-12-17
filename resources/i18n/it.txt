@@ -15548,3 +15548,4 @@ countries: it ch sm
 "Time segments" = "Segmenti di tempo"
 "Helpers" = "Aiuti"
 "Time signature change" = "Cambio di tempo in chiave"
+"Drop the groove file on a clip: the clip then plays through it" = "Rilascia il file di groove su una clip: la clip suonerà attraverso di esso"

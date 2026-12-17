@@ -15548,3 +15548,4 @@ countries: es mx ar co cl pe ve
 "Time segments" = "Segmentos de tiempo"
 "Helpers" = "Ayudas"
 "Time signature change" = "Cambio de compás"
+"Drop the groove file on a clip: the clip then plays through it" = "Suelta el archivo de groove sobre un clip: el clip pasará a sonar a través de él"
