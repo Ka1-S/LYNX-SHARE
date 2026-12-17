@@ -836,10 +836,14 @@
             const auto slotsBefore = (int) engine.getSong().mixer[0].effects.size();
             dock.chooseForCheck (1);
             check ("0c4aa9 choosing a look puts it on the Master", (int) engine.getSong().mixer[0].effects.size() > slotsBefore);
-            const auto same = find (dock.hearMenu(), tr ("Same loudness as with the look"));
+            // (integration 190zw: each menu kept while its item is read: find() points into the menu, and a temporary
+            // menu is gone at the end of its statement; the hosted macOS run read a freed item here)
+            const auto menuBefore = dock.hearMenu();
+            const auto same = find (menuBefore, tr ("Same loudness as with the look"));
             const auto was = same != nullptr && same->isTicked;
-            run (dock.hearMenu(), tr ("Same loudness as with the look"));
-            const auto now = find (dock.hearMenu(), tr ("Same loudness as with the look"));
+            run (menuBefore, tr ("Same loudness as with the look"));
+            const auto menuAfter = dock.hearMenu();
+            const auto now = find (menuAfter, tr ("Same loudness as with the look"));
             check ("0c4aa9 \"Same loudness as with the look\" switches", now != nullptr && now->isTicked != was);
             dock.setFadeForCheck (true, 4.0);
             bool fadeShown = false;
