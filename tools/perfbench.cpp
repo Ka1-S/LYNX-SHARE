@@ -837,7 +837,12 @@ int main (int argc, char** argv)
                     const auto sb = renderahead::planSubBlock (model, tick, done, tpsNow);
                     model.offset = done;
                     renderBlock (sb.start, sb.samples, left.data() + pos + (std::size_t) done, right.data() + pos + (std::size_t) done);
-                    tick = sb.next;
+                    // (round 190zu-A: as AudioEngine since round 190wv — a block whose tempo moved tick by tick moves on with the
+                    // tempo the rack reported after it, Transport::tickExact; before, this model moved on with the tempo before
+                    // it, so under a moving tempo every block render-ahead had planned looked like a jump and was dropped)
+                    tick = renderer->tickExactBlock()
+                               ? renderahead::planSubBlock (model, tick, done, tpsNow, renderahead::transportTps (renderer->currentBpm(), sampleRate)).next
+                               : sb.next;
                     done += sb.samples;
                 }
             }
