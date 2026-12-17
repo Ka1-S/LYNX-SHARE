@@ -111,6 +111,8 @@
 #include "ui/BraidMatrix.h"
 #include "core/Braid.h"
 #include "core/PocketSuperSaw.h"
+#include "ui/ValueControl.h" // (round 190zv-C1: ui::isResetClick on the SuperSaw page)
+#include <set>
 #include "ui/FruitySlicerEditor.h"
 #include "ui/FlVoicePanel.h"
 #include "core/FruitySlicer.h"
@@ -541,6 +543,8 @@ public:
 private:
     bool menuClick = false;
 };
+
+#include "ui/PocketSuperSawPage.inc" // round 190zv-C1: FL Studio Mobile's SuperSaw page (sawpage::Page)
 
 // Physical-model channels (Sakura, Drumpad; REA_rodada28): knobs for the main raw FL parameters (0..1)
 class ModelPanel final : public juce::Component,
@@ -1182,6 +1186,29 @@ public:
                 add (index, name);
         const auto rows = ((int) knobs.size() + gridColumns() - 1) / gridColumns(); // the grid of resized()
         setSize (gridColumns() > 7 ? 12 + gridColumns() * 100 + 8 : 720, std::max (dx10 || threeOsc ? 500 : 384, 46 + rows * 110 + 8 + (granulizerModes ? 64 : 0)));
+        // round 190zv-C1 (A-PocketSuperSaw 71aa96): FL Studio Mobile's own SuperSaw page in place of the knob grid; its
+        // controls edit the (hidden) knobs, so undo, automation, menus and MIDI links are the knobs' own
+        if (pocketSuperSaw && ! modelKnobs.empty())
+        {
+            sawPage = std::make_unique<sawpage::Page> (
+                [this] (int index) -> juce::Slider* {
+                    for (const auto& [k, i] : modelKnobs)
+                        if (i == index)
+                            return k;
+                    return nullptr;
+                },
+                [this] (int, juce::Slider& k, juce::Rectangle<int> area) {
+                    if (auto* m = dynamic_cast<MenuSlider*> (&k); m != nullptr && m->onMenu != nullptr && sawPage != nullptr)
+                    {
+                        m->setBounds (area + sawPage->getPosition()); // (the menu opens at the page's control; the knob stays hidden)
+                        m->onMenu();
+                    }
+                });
+            for (auto& k : knobs)
+                k->setVisible (false);
+            addAndMakeVisible (*sawPage);
+            setSize (sawPage->getWidth() + 16, sawPage->getHeight() + 16);
+        }
 
         // a Granulizer node inside a Patcher (round 165c): no channel to drop a sample on, so its own Sample button
         if (granulizer && ref.index < 0)
@@ -2551,6 +2578,11 @@ public:
 
     void paint (juce::Graphics& g) override
     {
+        if (sawPage != nullptr) // round 190zv-C1: FLM's SuperSaw page paints itself; its edge in FLM's darkest grey
+        {
+            g.fillAll (juce::Colour (0xff21272b));
+            return;
+        }
         g.fillAll (theme::colour::bg2);
         if (layout != nullptr) // a plugin page in FL's arrangement: the plugin skin's canvas (round 170j: the art's when Themed)
         {
@@ -2665,7 +2697,7 @@ public:
                                ? trKeys ("Copies the sequence as notes, with its gate lengths, slides and accents: {0} pastes them in the Piano roll", { ui::keytext::action ("pianoRoll.paste") })
                                : tr ("Saves the sequence as a MIDI file, with its gate lengths, slides and accents");
         const auto full = description();
-        if (layout != nullptr && ! engineFilesMissing) // round 190in (FW-6): the line left the page; the page says it
+        if ((layout != nullptr || sawPage != nullptr) && ! engineFilesMissing) // round 190in (FW-6): the line left the page; the page says it
             return full;
         if (! engineFilesMissing && descriptionArea().contains (getMouseXYRelative()) && shownDescription() != full)
             return full;
@@ -2685,6 +2717,11 @@ public:
 
     void resized() override
     {
+        if (sawPage != nullptr) // (round 190zv-C1)
+        {
+            sawPage->setBounds (getLocalBounds().reduced (8));
+            return;
+        }
         if (sampleButton.isVisible())
             sampleButton.setBounds (getWidth() - 128, 4, 120, 24);
         if (layout != nullptr)
@@ -3338,6 +3375,7 @@ private:
     int drumPart = 0; // round 168p: the Drumaxx pad / DrumSynth Live key the per-part knobs edit
     std::vector<std::pair<juce::Slider*, const drumcontrols::Control*>> partKnobs;
     std::vector<std::pair<juce::Slider*, int>> modelKnobs; // a listed parameter's knob -> its index (issue #152)
+    std::unique_ptr<sawpage::Page> sawPage;                 // round 190zv-C1: Pocket SuperSaw's FLM page
     std::vector<const juce::Slider*> automatedShown;      // the knobs showing their automation now
     std::uint32_t shownGeneration = 0;
     std::vector<std::uint8_t> seenState;                   // the channel's state the knobs show (issue #152)
@@ -8851,6 +8889,59 @@ int showChannelLayoutPage (juce::Component& frame, int page)
             return count;
     return 0;
 }
+
+// --- round 190zv-C1: the SuperSaw page's check hooks (selftest pocketui190yz "supersaw")
+namespace sawpagecheck
+{
+namespace
+{
+sawpage::Page* pageIn (juce::Component& root)
+{
+    if (auto* p = dynamic_cast<sawpage::Page*> (&root))
+        return p;
+    for (auto* child : root.getChildren())
+        if (auto* p = pageIn (*child))
+            return p;
+    return nullptr;
+}
+} // namespace
+
+std::unique_ptr<juce::Component> make (const std::vector<float>& values)
+{
+    return std::make_unique<sawpage::CheckHost> (values.empty() ? pocketSuperSawDefaults() : values);
+}
+bool hasPage (juce::Component& root) { return pageIn (root) != nullptr; }
+std::vector<int> held (juce::Component& root)
+{
+    auto* p = pageIn (root);
+    return p != nullptr ? p->heldParams() : std::vector<int> {};
+}
+int tabCount() noexcept { return sawpage::Page::tabCount; }
+int controlsOn (juce::Component& root, int tab, int state)
+{
+    auto* p = pageIn (root);
+    return p != nullptr ? p->controlsOn (tab, state) : 0;
+}
+void showTab (juce::Component& root, int tab)
+{
+    if (auto* p = pageIn (root))
+        p->showTab (tab);
+}
+juce::String shownText (juce::Component& root, int param)
+{
+    auto* p = pageIn (root);
+    return p != nullptr ? p->shownText (param) : juce::String();
+}
+void setValue (juce::Component& root, int param, float v)
+{
+    if (auto* host = dynamic_cast<sawpage::CheckHost*> (&root); host != nullptr && param >= 0 && param < (int) host->knobs.size())
+    {
+        host->knobs[(std::size_t) param]->setValue (v, juce::dontSendNotification);
+        host->repaint();
+    }
+}
+juce::StringArray squeezed() { return sawpage::Page::squeezed(); }
+} // namespace sawpagecheck
 
 int channelFrameHeaderHeight() noexcept
 {
