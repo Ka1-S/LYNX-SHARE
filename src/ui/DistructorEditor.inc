@@ -74,7 +74,8 @@
             const auto area = dmPart (r, part);
             const auto on = dmPartEnabled (column, part);
             const auto hot = on && dmHoverColumn == column && dmHoverPart == part;
-            g.setColour (! on || ! fx.enabled ? colour::textDisabled : hot ? accent : colour::textSecondary);
+            // (FL: a usable part is lit, an unusable one barely shows)
+            g.setColour (! on ? colour::textDisabled.withAlpha (0.35f) : ! fx.enabled ? colour::textDisabled : hot ? accent : colour::textPrimary.withAlpha (0.85f));
             const auto c = area.getCentre();
             const auto u = juce::jmax (1.0f, s);
             if (part != 1) // ◀ / ▶
