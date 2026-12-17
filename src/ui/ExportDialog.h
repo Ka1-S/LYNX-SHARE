@@ -11,6 +11,13 @@ namespace lynx
 // format(s) of the last export (FL's File › Export › "Last exported format(s)"), 0 WAV, 1 MP3, 2 OGG, 3 FLAC = that
 // format alone (FL's "Wave file...", "MP3 file"...; REA round 139).
 void showExportDialog (AudioEngine& engine, const juce::File& suggestedFolder, const juce::String& suggestedName, int format = -1);
+// Round 190zz-b (G-audioExport e3c13c): `format` for the window opened on FL's MID box alone (FL's File › Export › "MIDI
+// file..." opens its render form so; FL's format number 7). Also makeExportPanel's.
+constexpr int exportFormatMidi = 7;
+// Round 190zz-b: the window's MID box: a check of the button, the "Also save" tick, what is greyed, the file it writes
+// (a .mid in `folder` read back: the notes File › Export › MIDI file writes). "OK" or "ERROR ..."; with `shotPrefix`,
+// pictures of the window with MID chosen at 100 % and 150 % (<prefix>-export-mid.png / @150).
+juce::String exportMidiCheck (AudioEngine& engine, const juce::File& folder, const juce::String& shotPrefix = {});
 // Round 190pl (--demo file.export): the song (or the pattern, as the window picks) rendered into `file` in `format` (0 WAV,
 // 1 MP3...) with the Export window's remembered choices, on the calling (message) thread, without a window. `seconds` and
 // `peak` (linear) of the render. Empty = written, else why not.
