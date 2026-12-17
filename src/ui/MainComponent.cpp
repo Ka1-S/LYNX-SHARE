@@ -6079,7 +6079,7 @@ void MainComponent::showWindowsTip()
     const auto shown = counter.existsAsFile() ? counter.loadFileAsString().trim().getIntValue() : 0;
     if (shown >= 3)
         return;
-    safewrite::replaceWithText (counter, juce::String (shown + 1));
+    safewrite::replaceWithTextLater (counter, juce::String (shown + 1)); // (round 190zs-B: read at the next start only; no fsync here)
 
     auto key = [this] (Panel p) {
         const auto chords = keyMap.chordsFor (panelAction (p));
@@ -12970,7 +12970,8 @@ void MainComponent::showChangedDefaultsNotice()
     const std::string running (JUCE_APPLICATION_VERSION_STRING);
     if (previous == running)
         return;
-    safewrite::replaceWithText (file, juce::String (JUCE_APPLICATION_VERSION_STRING) + "\n");
+    // (round 190zs-B, follow-up 5c: on the writer thread; read at the next start only, after this process flushed it)
+    safewrite::replaceWithTextLater (file, juce::String (JUCE_APPLICATION_VERSION_STRING) + "\n");
     if (demo::active() || ! onboardui::profileExistedAtStart()) // (a new profile: every default is new to it)
         return;
     const auto ids = extras::changedDefaults (previous, running, extras::userSet());

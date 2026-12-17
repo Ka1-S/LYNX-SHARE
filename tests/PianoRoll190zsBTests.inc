@@ -217,3 +217,29 @@ TEST (flcache190zsB_make_channel_same_with_and_without_cache)
     }
     natives::flcache::clear();
 }
+
+// --- follow-up 5c: the start-up settings writes left on the message thread go through safewrite's writer thread --------
+TEST (startupwrites190zsB_off_the_message_thread)
+{
+    using namespace i18ntest;
+    const auto main = readFile ("src/ui/MainComponent.cpp");
+    CHECK (main.find ("safewrite::replaceWithTextLater (counter, juce::String (shown + 1));") != std::string::npos);                  // windows-tip.txt
+    CHECK (main.find ("safewrite::replaceWithTextLater (file, juce::String (JUCE_APPLICATION_VERSION_STRING) + \"\\n\");") != std::string::npos); // defaults-seen.txt
+    const auto host = readFile ("src/engine/PluginHost.cpp");
+    CHECK (host.find ("safewrite::replaceWithTextLater (retried, \"3\\n\");") != std::string::npos); // scan-retry.txt
+    const auto browser = readFile ("src/ui/BrowserComponent.cpp");
+    // the view files: every writer through the writer thread (one order per file), every reader sees what waits
+    CHECK (browser.find ("safewrite::replaceWithText (file, lynx::utf8text::toJuce (v.toText()))") == std::string::npos);
+    CHECK (browser.find ("safewrite::replaceWithText (file(), lynx::utf8text::toJuce (v.toText()))") == std::string::npos);
+    CHECK (browser.find ("safewrite::replaceWithText (SampleBrowserHost::file()") == std::string::npos);
+    CHECK (browser.find ("safewrite::loadTextLatest (viewFile (Role::samples))") != std::string::npos);
+    // the indexer's hand-off file: written by the watcher's thread (startChild), not in start()
+    const auto start = browser.find ("    bool start (const std::vector<std::string>& folders)");
+    const auto child = browser.find ("    bool startChild (const juce::String& rootsText)");
+    CHECK (start != std::string::npos && child != std::string::npos);
+    if (start != std::string::npos && child != std::string::npos)
+    {
+        CHECK (browser.substr (start, child - start).find ("replaceWithText (indexRootsFile()") == std::string::npos);
+        CHECK (browser.substr (child, 1200).find ("replaceWithText (indexRootsFile(), rootsText)") != std::string::npos);
+    }
+}

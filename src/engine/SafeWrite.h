@@ -256,6 +256,7 @@ public:
         {
             const std::lock_guard<std::mutex> lock (mutex);
             pending[target.getFullPathName().toStdString()] = Job { target, text, asUnicode, writeHeaderBytes, lineFeed };
+            latest[target.getFullPathName().toStdString()] = text; // (round 190zs-B: readers see it before it is on disk)
             ++requested;
             if (! worker.joinable())
                 worker = std::thread ([this] { run(); });
@@ -288,6 +289,20 @@ public:
 
     static constexpr int debounceMs = 300;
 
+    // Round 190zs-B (follow-up 5c): the newest text asked for `target` that is not on the disk yet (pending, or being
+    // written): a reader of a file written through here (a view setting read back while its write waits) gets that
+    // instead of the older bytes on the disk. False: nothing waiting, the file is as written.
+    bool waitingText (const juce::File& target, juce::String& text)
+    {
+        const std::lock_guard<std::mutex> lock (mutex);
+        if (const auto it = latest.find (target.getFullPathName().toStdString()); it != latest.end())
+        {
+            text = it->second;
+            return true;
+        }
+        return false;
+    }
+
 private:
     struct Job
     {
@@ -319,6 +334,9 @@ private:
                 writeText (job.target, job.text, error, job.asUnicode, job.writeHeaderBytes, job.lineFeed);
             }
             lock.lock();
+            for (auto& [path, job] : jobs) // (on the disk now, unless a newer text for it waits)
+                if (! pending.contains (path))
+                    latest.erase (path);
             written = upTo; // (everything asked for up to the jobs taken; newer requests are pending)
             done.notify_all();
         }
@@ -327,6 +345,7 @@ private:
     std::mutex mutex;
     std::condition_variable wake, done;
     std::map<std::string, Job> pending;
+    std::map<std::string, juce::String> latest; // (round 190zs-B: asked for, not yet on the disk)
     std::uint64_t requested = 0, written = 0;
     bool quit = false, hurry = false;
     std::thread worker;
@@ -342,5 +361,13 @@ inline void replaceWithTextLater (const juce::File& target, const juce::String& 
 inline bool flushPendingWrites (int timeoutMs = 10000)
 {
     return LaterWriter::get().flush (timeoutMs);
+}
+
+// Round 190zs-B (follow-up 5c): a file written through replaceWithTextLater, read as it will be: the text still waiting
+// for the writer thread, else the file on the disk (juce::File::loadFileAsString)
+inline juce::String loadTextLatest (const juce::File& file)
+{
+    juce::String text;
+    return LaterWriter::get().waitingText (file, text) ? text : file.loadFileAsString();
 }
 } // namespace lynx::safewrite

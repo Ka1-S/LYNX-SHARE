@@ -2494,7 +2494,7 @@ PluginHost::PluginHost (bool keep)
                 known.clearBlacklistedFiles();
                 save();
             }
-            safewrite::replaceWithText (retried, "3\n");
+            safewrite::replaceWithTextLater (retried, "3\n"); // (round 190zs-B: off the message thread; read at the next start only)
         }
     }
     if (persistent)
