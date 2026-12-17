@@ -11361,6 +11361,11 @@ void MainComponent::confirmDiscard (std::function<void()> then)
                                  if (safe == nullptr)
                                      return;
                                  auto go = std::exchange (safe->afterDiscardQuestion, nullptr);
+                                 // (integration 190zw, monkey seed 3212: a second question window (made while the first was not
+                                 // the current modal, a popup above it) answered after the first had taken the request: nothing
+                                 // is left to run, and the recordings question then called an empty `then`, std::bad_function_call)
+                                 if (go == nullptr)
+                                     return;
                                  // Issue #506 (round 190yr): the answer ran inside JUCE's modal callback, before the question's
                                  // window was deleted, so File › Open's dialog (and Save as's) was launched while the question
                                  // still was the active window: on Windows the system dialog then opened behind the main
@@ -11434,7 +11439,8 @@ void MainComponent::offerToDeleteUnusedRecordings (bool keepsCurrentState, std::
 
     if (unused.empty() || ! askUnusedRecordings || ! persistent)
     {
-        then();
+        if (then != nullptr) // (integration 190zw: never an empty call)
+            then();
         return;
     }
 
@@ -11446,7 +11452,8 @@ void MainComponent::offerToDeleteUnusedRecordings (bool keepsCurrentState, std::
                          if (remove)
                              removeFiles (unused);
                          safe->engine.forgetRecordings (unused); // asked once per file
-                         then();
+                         if (then != nullptr)
+                             then();
                      });
 }
 
