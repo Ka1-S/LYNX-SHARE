@@ -1171,7 +1171,11 @@ struct ChannelDef
     // Patcher does (FL's render tests "Patcher (generator)" and "Sytrus" are bit-identical; before: the nodes at unit
     // gain and the gains on the Patcher's output, so Sytrus' bounded gain ramps ran longer: −24.0 dB ESR).
     // 22 (round 190zk-C): an FL project's Slice stretch / Slice map (flStretchMode 3 / 4) renders by FL's slice law (core/SliceStretch.h).
-    int engineRev = 22;
+    // 24 (round 190zv; 23 is round 190zq's, in round 190zu's branch): the SoundFont takes its filter's resonance off the
+    // level as FL's SoundFont Player does (0.5 dB per dB of initialFilterQ above 2.24 dB; FL 2026's renders of Default.sf2
+    // copies at Q 0…960 cB, core/SoundFont.cpp qCompensation). The round's other instrument fixes under 24 say so at
+    // their code ("Round 190zv (ChannelDef::engineRev 24)").
+    int engineRev = 24;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL

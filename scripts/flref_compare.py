@@ -61,6 +61,17 @@ def read_fl(path):
     return x[:, :2]
 
 
+def _integer_pcm(path):
+    """True when `path` is a .wav of 16- or 24-bit integer samples (FL's export clips those at full scale)."""
+    if not path.endswith('.wav'):
+        return False
+    try:
+        with wave.open(path, 'rb') as w:
+            return w.getsampwidth() in (2, 3)
+    except (wave.Error, EOFError, OSError):
+        return False
+
+
 def read_lynx(path):
     if path.endswith('.wav'):
         return read_fl(path)
@@ -162,6 +173,13 @@ def compare(flpath, lypath, mask=None):
     the unmasked comparison, bit-identical to before."""
     f = read_fl(flpath)
     l = read_lynx(lypath)
+    # round 190zv (190zf decision D6 a): FL's integer-PCM export clips at full scale, so a LYNX float render is clipped
+    # at +-1 the same way before it is compared with such a reference (a float reference, or a LYNX render that stays
+    # within +-1, compares exactly as before)
+    clipped = 0
+    if _integer_pcm(flpath) and len(l) and float(np.max(np.abs(l))) > 1.0:
+        clipped = int(np.count_nonzero(np.abs(l) > 1.0))
+        l = np.clip(l, -1.0, 1.0)
     r = {'fl_s': round(len(f) / SR, 2), 'lynx_s': round(len(l) / SR, 2),
          'fl_peak_db': round(db(float(np.max(np.abs(f))) if len(f) else 0), 2),
          'lynx_peak_db': round(db(float(np.max(np.abs(l))) if len(l) else 0), 2)}
@@ -171,6 +189,8 @@ def compare(flpath, lypath, mask=None):
     fl_silent = r['fl_peak_db'] < -90
     ly_silent = r['lynx_peak_db'] < -90
     r['silent'] = 'both' if fl_silent and ly_silent else 'fl' if fl_silent else 'lynx' if ly_silent else ''
+    if clipped:
+        r['lynx_clipped'] = clipped
     lag, corr = find_lag(f, l)
     r['lag'] = lag
     r['xcorr'] = round(corr, 4)

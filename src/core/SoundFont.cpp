@@ -931,6 +931,7 @@ struct Voice
     bool modulated = false;
     int playedKey = 60;
     float notePan = 0, velPart = 1, qDb = 0; // (the velocity's share of the level, the note's pan, the filter's Q in dB)
+    bool qGain = false; // (round 190zv: ChannelDef::engineRev >= 24, the filter Q's level compensation)
 };
 
 // Freeverb-style stereo reverb (mono in), buffers sized in prepare()
@@ -1137,6 +1138,7 @@ public:
         settings.write (s);
         polyLimit.store (channel.maxPolyphony > 0 ? channel.maxPolyphony : 0, std::memory_order_relaxed);
         voiceProps.store (channel.engineRev >= 5, std::memory_order_relaxed);
+        qGain.store (channel.engineRev >= 24, std::memory_order_relaxed);
     }
 
     // Issue #271 (round 190qo): FL's SoundFont Player follows a slide note's velocity and pan on the sounding note (FL
@@ -1726,6 +1728,13 @@ private:
         v.filterQ = std::pow (10.0f, qDb / 20.0f) * 0.7071f;
         v.qDb = qDb;
         v.filter.on = v.filterBaseCents < 13450.0f || qDb > 0.0f || r.modEnvToFilterFc != 0 || r.modLfoToFilterFc != 0 || param (pCutoffMod) > 0.0f;
+        v.qGain = qGain.load (std::memory_order_relaxed); // (round 190zv: the resonance's level compensation, revision 24)
+        if (v.qGain && v.filter.on)
+        {
+            const auto c = qCompensation (qDb);
+            v.levelBase *= c;
+            v.gainBase *= c;
+        }
         if (v.modulated) // (a modulator on the cut-off, the Q or their LFO / envelope routings)
             for (const auto& m : r.modulators)
                 v.filter.on = v.filter.on || (m.dest >= 8 && m.dest <= 11);
@@ -1764,6 +1773,16 @@ private:
     }
 
     std::atomic<bool> voiceProps { true }; // (ChannelDef::engineRev >= 5)
+    // Round 190zv (A-LYNXSoundfont, ChannelDef::engineRev 24): FL's SoundFont Player takes the filter's resonance off the
+    // level: 0.5 dB per dB of initialFilterQ above 2.24 dB, never a boost. Measured on FL 2026's /R renders of copies of
+    // FL's own Default.sf2 whose zones' Q was set to 0 / 54 / 100 / 200 / 400 / 960 cB (relative level -1.58 / -3.88 /
+    // -8.86 / -18.71 / -34.23 dB against Q 0; LYNX before: +0.02 / +0.03 / +0.07 / +0.52 / +13.0, its resonance only).
+    // The same filter and resonance as before; only the level moves. Below revision 24: no compensation, as before.
+    std::atomic<bool> qGain { true };
+    float qCompensation (float qDb) const noexcept
+    {
+        return qDb > 2.24f ? dbToGain (-0.5f * (qDb - 2.24f)) : 1.0f;
+    }
 
     std::uint32_t startingId = 0; // (the note id startNote gives its voices)
     float startingVelocity01 = 0.78125f; // (issue #271: the note's velocity, unrounded, for FL's velocity law)
@@ -1889,6 +1908,8 @@ private:
                 tremolo = lfoToVolume != 0.0f ? dbToGain (-0.1f * modLfo * lfoToVolume) : 1.0f;
                 // the level: the region's attenuation (EMU's 0.4) + the modulators' centibels (unscaled, as FluidSynth), 0…144 dB
                 gainBase = dbToGain (-0.1f * std::clamp (0.4f * r.attenuation + g[48], 0.0f, 1440.0f)) * v.velPart;
+                if (v.qGain && v.filter.on) // (round 190zv, revision 24: the modulated Q's level compensation)
+                    gainBase *= qCompensation (g[9] != 0.0f ? std::clamp (v.qDb + g[9] / 10.0f, 0.0f, 96.0f) : v.qDb);
                 mst = dbToGain (param (pVolume)) * (builtinDefault (v, 4) ? ccVolume * ccVolume : 1.0f) * (builtinDefault (v, 6) ? ccExpression * ccExpression : 1.0f);
                 if (g[17] != 0.0f || ! builtinDefault (v, 5))
                 {
