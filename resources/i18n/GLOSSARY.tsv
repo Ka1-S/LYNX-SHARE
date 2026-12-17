@@ -318,6 +318,9 @@ Release	-	a release	not this term
 Release	-	beta release	not this term
 Release	-	stable release	not this term
 Release	-	the release has	not this term
+Release	-	the release is not signed	not this term (round 190zt, signed updates)
+Release	-	the release's signature	not this term (round 190zt)
+Release	-	the release's checksums	not this term (round 190zt)
 Release	-	release the mouse	not this term
 Release	-	release to 	not this term
 Release	-	to release	not this term

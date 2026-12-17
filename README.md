@@ -663,7 +663,10 @@ Get the latest build from the [releases page](https://github.com/Ka1-S/LYNX-SHAR
 | **Linux** arm64 (aarch64), glibc 2.35+ | `LYNX-<v>-aarch64.AppImage` or `LYNX-<v>-linux-aarch64.tar.gz` | From 0.1.31. Raspberry Pi 4 / 5 with a 64-bit OS, Ubuntu / Debian / Fedora arm64. Built and self-tested on GitHub's arm64 runners. |
 
 Every file is built from the tagged source by GitHub Actions ([`release.yml`](.github/workflows/release.yml)) and
-listed with its SHA-256 in `SHA256SUMS.txt`. Once installed, LYNX SHARE tells you when a new version is out.
+listed with its SHA-256 in `SHA256SUMS.txt`, which is signed with the LYNX SHARE release key (`SHA256SUMS.txt.minisig`,
+[minisign](https://jedisct1.github.io/minisign/); public key `RWR95O34LJLpkq7cy7mzSjRuXqqUNw6RGTP7GoG+iqNiVEL0ihMSH4eT`,
+check with `minisign -Vm SHA256SUMS.txt -P <key>`). Once installed, LYNX SHARE tells you when a new version is out, and
+from 0.1.35 it installs an update only when that signature checks out.
 
 <details>
 <summary><strong>First launch on each system</strong></summary>

@@ -15544,3 +15544,9 @@ countries: fr be ch ca lu
 "Time segments" = "Segments de temps"
 "Helpers" = "Aides"
 "Time signature change" = "Changement de signature rythmique"
+# round 190zt (audit J-updater 7bb084): signed update metadata
+"the release is not signed (it has no SHA256SUMS.txt.minisig), and LYNX SHARE installs only signed releases: download it from lynx-share.com" = "la version n'est pas signée (elle n'a pas de SHA256SUMS.txt.minisig) et LYNX SHARE n'installe que les versions signées : téléchargez-la sur lynx-share.com"
+"the release's signature (SHA256SUMS.txt.minisig) can't be read, so LYNX SHARE does not install it" = "la signature de la version (SHA256SUMS.txt.minisig) est illisible, donc LYNX SHARE ne l'installe pas"
+"the release is not signed with LYNX SHARE's key, so LYNX SHARE does not install it" = "la version n'est pas signée avec la clé de LYNX SHARE, donc LYNX SHARE ne l'installe pas"
+"the release's checksums (SHA256SUMS.txt) do not match their signature, so LYNX SHARE does not install it" = "les sommes de contrôle de la version (SHA256SUMS.txt) ne correspondent pas à leur signature, donc LYNX SHARE ne l'installe pas"
+"the release's signature belongs to another release, so LYNX SHARE does not install it" = "la signature de la version appartient à une autre version, donc LYNX SHARE ne l'installe pas"

@@ -1,0 +1,69 @@
+# The core test suite under AddressSanitizer + UndefinedBehaviorSanitizer (round 190zt, audit 0.1.35 L-sanitizers 27db0e: no
+# sanitizer job in CI; the readers' fuzzing in fuzz.yml covers the file readers only).
+#
+# scripts/build-local.sh with clang++ and LYNX_OPT_FLAGS="-O1 -fsanitize=address,undefined" builds the JUCE-free core and its
+# tests (the same sources as Tests' Core job) and runs them through scripts/run-tests.sh (2 shards at a time: ASan's memory).
+# The suppression files of tests/sanitizers/ list third-party code only (lame / vorbis shifts; LYNX's own reports are fixed,
+# never suppressed). The job fails on a failing test or on ANY sanitizer report whose stack names a LYNX source file
+# (src/); the reports are in the run's summary and an artifact. The app's sanitizer pass (scripts/build-sanitize.sh +
+# --selftest under ASan) stays a RELEASE-CHECKLIST step: an ASan build of the whole app takes over an hour on a hosted runner.
+#
+# Weekly (Monday 04:41 UTC) and by hand. Read-only: contents: read, no secrets.
+name: Sanitizers (core suite)
+
+on:
+  schedule:
+    - cron: '41 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sanitize-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Core suite (ASan + UBSan, clang++)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build and test the core under ASan + UBSan
+        env:
+          CXX: clang++
+          CC: clang
+          LYNX_OPT_FLAGS: -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=null,return,unreachable
+          LYNX_TEST_JOBS: '2'
+        run: |
+          set -o pipefail
+          export ASAN_OPTIONS="detect_leaks=1:abort_on_error=0:halt_on_error=1:detect_stack_use_after_return=0:suppressions=$PWD/tests/sanitizers/asan.supp"
+          export LSAN_OPTIONS="suppressions=$PWD/tests/sanitizers/lsan.supp:print_suppressions=0"
+          export UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=0:suppressions=$PWD/tests/sanitizers/ubsan.supp"
+          ulimit -s 1048576 || true
+          ./scripts/build-local.sh 2>&1 | tee "$RUNNER_TEMP/suite.txt"
+      - name: Sanitizer reports
+        if: always()
+        run: |
+          log="$RUNNER_TEMP/suite.txt"
+          # every report and the lines after it (its stack), then the ones that name LYNX's own sources
+          grep -n -A 25 -E 'ERROR: (Address|Leak)Sanitizer|runtime error:' "$log" > sanitizer-reports.txt || true
+          total="$(grep -c -E 'ERROR: (Address|Leak)Sanitizer|runtime error:' "$log" || true)"
+          own="$(grep -E 'runtime error:' "$log" | grep -c '/src/' || true)"
+          asan="$(grep -c -E 'ERROR: (Address|Leak)Sanitizer' "$log" || true)"
+          {
+            echo "### Sanitizer reports: $total (ASan / LSan $asan, UBSan in src/ $own)"
+            echo '```'; head -200 sanitizer-reports.txt; echo '```'
+            grep -E '^[0-9]+ checks, [0-9]+ failures' "$log" | tail -1
+          } >> "$GITHUB_STEP_SUMMARY"
+          [[ "${asan:-0}" -eq 0 && "${own:-0}" -eq 0 ]]
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sanitizer-reports
+          retention-days: 30
+          if-no-files-found: ignore
+          path: |
+            sanitizer-reports.txt
+            build-local/lynx_tests.shards/

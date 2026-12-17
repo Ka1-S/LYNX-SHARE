@@ -10,7 +10,7 @@ namespace t190yk
 constexpr double rate = 48000.0;
 
 // `seconds` of 0.3 + 0.2 sin (440 Hz): its last frame is far from 0
-std::shared_ptr<lynx::SampleData> offsetSine (double seconds)
+inline std::shared_ptr<lynx::SampleData> offsetSine (double seconds)
 {
     auto d = std::make_shared<lynx::SampleData>();
     d->sampleRate = rate;
@@ -21,7 +21,7 @@ std::shared_ptr<lynx::SampleData> offsetSine (double seconds)
     return d;
 }
 
-std::vector<float> render (const lynx::Song& s, std::shared_ptr<lynx::SampleData> data, double seconds, double at = rate)
+inline std::vector<float> render (const lynx::Song& s, std::shared_ptr<lynx::SampleData> data, double seconds, double at = rate)
 {
     auto state = lynx::RackState::build (s, nullptr, at, [data] (const std::string&) -> std::shared_ptr<const lynx::SampleData> { return data; });
     lynx::RackRenderer rr;
@@ -39,7 +39,7 @@ std::vector<float> render (const lynx::Song& s, std::shared_ptr<lynx::SampleData
     return l;
 }
 
-lynx::Song baseSong (const lynx::ChannelDef& c)
+inline lynx::Song baseSong (const lynx::ChannelDef& c)
 {
     auto s = lynx::Song::makeDefault();
     s.bpm = 120.0;
@@ -51,7 +51,7 @@ lynx::Song baseSong (const lynx::ChannelDef& c)
 
 // a Sampler with FL's native voice (as the .flp import stores it) playing `notes` (beat, beats, key) from one pattern clip
 // per start (beats), each `clipBeats` long
-lynx::Song samplerSong (const std::vector<std::array<double, 3>>& notes, int rev, const std::vector<double>& starts = { 0.0 }, double clipBeats = 16.0)
+inline lynx::Song samplerSong (const std::vector<std::array<double, 3>>& notes, int rev, const std::vector<double>& starts = { 0.0 }, double clipBeats = 16.0)
 {
     lynx::ChannelDef c;
     c.instrument = lynx::InstrumentKind::sampler;
@@ -92,10 +92,10 @@ lynx::Song samplerSong (const std::vector<std::array<double, 3>>& notes, int rev
     return s;
 }
 
-lynx::Song samplerSong (int key, int rev) { return samplerSong ({ { 0.0, 2.0, (double) key } }, rev); }
+inline lynx::Song samplerSong (int key, int rev) { return samplerSong ({ { 0.0, 2.0, (double) key } }, rev); }
 
 // the 190wu audit's click (44.1 kHz, 50 ms: one sample of 0.9, then silence)
-std::shared_ptr<lynx::SampleData> click()
+inline std::shared_ptr<lynx::SampleData> click()
 {
     auto d = std::make_shared<lynx::SampleData>();
     d->sampleRate = 44100.0;
@@ -106,7 +106,7 @@ std::shared_ptr<lynx::SampleData> click()
 }
 
 // the samples where a click starts (over a tenth of the loudest one, 20 ms after the previous)
-std::vector<long> onsets (const std::vector<float>& x)
+inline std::vector<long> onsets (const std::vector<float>& x)
 {
     float top = 0.0f;
     for (const auto v : x)
@@ -119,7 +119,7 @@ std::vector<long> onsets (const std::vector<float>& x)
 }
 
 // an audio clip channel (declick mode 0) whose clip plays the first beat (0.5 s) of a 2 s sample
-lynx::Song clipSong (int rev)
+inline lynx::Song clipSong (int rev)
 {
     lynx::ChannelDef c;
     c.instrument = lynx::InstrumentKind::audioClip;
@@ -139,7 +139,7 @@ lynx::Song clipSong (int rev)
 }
 
 // the index of the end fade's first sample: the last sample that is not 0, minus the table's 440 more
-long fadeStart (const std::vector<float>& x)
+inline long fadeStart (const std::vector<float>& x)
 {
     long last = -1;
     for (long i = 0; i < (long) x.size(); ++i)

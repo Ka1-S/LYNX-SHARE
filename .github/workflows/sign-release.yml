@@ -277,4 +277,8 @@ jobs:
           $up = $names | ForEach-Object { "dist\$_" }
           gh release upload $env:TAG @up dist\SHA256SUMS.txt --clobber
           if ($LASTEXITCODE -ne 0) { throw "release upload failed" }
+          # round 190zt: SHA256SUMS.txt changed, so its minisign signature (if any) is stale: sign it again afterwards
+          gh release delete-asset $env:TAG SHA256SUMS.txt.minisig -y 2> $null
+          if ($LASTEXITCODE -eq 0) { Write-Output "::warning title=Sign SHA256SUMS.txt again::the old SHA256SUMS.txt.minisig was removed; run scripts/release/sign-sums.sh $env:TAG" }
+          $global:LASTEXITCODE = 0
           "Signed files uploaded to $env:TAG" | Out-File -Append $env:GITHUB_STEP_SUMMARY

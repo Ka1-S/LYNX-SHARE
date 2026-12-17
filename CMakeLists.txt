@@ -454,7 +454,8 @@ target_sources(lynx_core PRIVATE
 
 # in-app update check: versions, release list, build flavours, checksums, release notes (round 166b)
 target_sources(lynx_core PRIVATE
-    src/core/UpdateCheck.cpp)
+    src/core/UpdateCheck.cpp
+    src/core/Minisign.cpp) # (round 190zt: the signed SHA256SUMS.txt check)
 # the first-start audio check: verdict and the devices to try (round 190gh, B23)
 target_sources(lynx_core PRIVATE
     src/core/AudioCheck.cpp)
@@ -511,8 +512,9 @@ target_link_libraries(lynx_ysfx PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 target_link_libraries(lynx_core PUBLIC lynx_ysfx)
 
 # Monocypher 4.0.2 (BSD-2 / CC0; third_party/monocypher): Argon2id, BLAKE2b and XChaCha20-Poly1305 for the live
-# sessions' end-to-end encryption (round 169b)
-add_library(monocypher STATIC third_party/monocypher/monocypher.c)
+# sessions' end-to-end encryption (round 169b); its optional Ed25519 (monocypher-ed25519.c, SHA-512) for the updater's
+# minisign check (round 190zt)
+add_library(monocypher STATIC third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c)
 target_include_directories(monocypher PUBLIC third_party/monocypher)
 target_compile_options(monocypher PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:-w>)
 target_link_libraries(lynx_core PUBLIC monocypher)

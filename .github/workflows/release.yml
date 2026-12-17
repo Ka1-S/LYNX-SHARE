@@ -648,7 +648,8 @@ jobs:
       # Round 190xd (audit W6 gap 10: the crash server could not name the frames of most 0.1.31-0.1.34 reports): the symbols
       # of every build of this release in one asset, LYNX-<label>-symbols.zip: windows/LYNX.pdb (with windows/LYNX.exe from
       # the zip, `LYNX.exe --symbolize`), linux-x86_64.debug, linux-aarch64.debug, macos-universal.sym (symbol tables),
-      # commit.txt (the commit crash reports name). scripts/crash-symbols-fetch.sh lays them out for the crash ranking.
+      # macos-universal.dSYM.zip (round 190zt: the macOS line tables, when macos-app.yml made them), commit.txt (the commit
+      # crash reports name). scripts/crash-symbols-fetch.sh lays them out for the crash ranking.
       # Its name ends in none of the updater's suffixes below, and the crash ranking skips assets named "symbols".
       - name: Download the symbols
         uses: actions/download-artifact@v8
@@ -660,7 +661,8 @@ jobs:
           mkdir -p sym/windows
           [ -f symbols/LYNX-symbols/LYNX.pdb ] && cp symbols/LYNX-symbols/LYNX.pdb sym/windows/
           for f in symbols/LYNX-symbols-linux-x86_64/LYNX-linux-x86_64.debug symbols/LYNX-symbols-linux-aarch64/LYNX-linux-aarch64.debug \
-                   symbols/LYNX-symbols-macos-universal/LYNX-macos-universal.sym; do
+                   symbols/LYNX-symbols-macos-universal/LYNX-macos-universal.sym \
+                   symbols/LYNX-symbols-macos-universal/LYNX-macos-universal.dSYM.zip; do
             [ -f "$f" ] && cp "$f" "sym/$(basename "$f" | sed 's/^LYNX-//')"
           done
           echo "${GITHUB_SHA:0:10}" > sym/commit.txt
@@ -672,6 +674,8 @@ jobs:
       # LYNX-<label>-x86_64.AppImage (+ .zsync; versions up to 0.1.24 find it by this name, later ones through scripts/publish-appimage-update.sh), LYNX-<label>-linux-x86_64.tar.gz,
       # LYNX-<label>-aarch64.AppImage (+ .zsync) and LYNX-<label>-linux-aarch64.tar.gz (Linux arm64, from 0.1.31),
       # and SHA256SUMS.txt, which every download is checked against (no SHA256SUMS.txt line = no update from that file).
+      # Round 190zt: and SHA256SUMS.txt.minisig, its minisign signature (scripts/release/sign-sums.sh, run by hand at the end
+      # of the release with the owner's key): 0.1.35+ installs nothing from a release without a good one.
       - name: SHA256SUMS
         run: |
           cd dist
@@ -703,6 +707,12 @@ jobs:
               --notes "Built from \`$GITHUB_SHA\` by [this workflow run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
           fi
           gh release upload "$tag" dist/* --clobber
+          # round 190zt: a re-run replaced SHA256SUMS.txt, so an earlier signature is stale; the in-app updater (0.1.35+)
+          # installs nothing until SHA256SUMS.txt is signed again, last, by scripts/release/sign-sums.sh
+          if gh release delete-asset "$tag" SHA256SUMS.txt.minisig -y 2> /dev/null; then
+            echo "::warning title=Sign SHA256SUMS.txt again::the old SHA256SUMS.txt.minisig was removed"
+          fi
+          echo "::notice title=Sign the checksums last::once every file is on the release (macOS dmg, SignPath files), run scripts/release/sign-sums.sh $tag"
 
   # LYNX's plugins for other hosts (round 188b, docs/PLUGIN_EXPORT.md): a separate, optional download with its own
   # LYNX-Plugins-<label>-SHA256SUMS.txt. Its file names never end like the app's (the updater picks the app's by suffix).

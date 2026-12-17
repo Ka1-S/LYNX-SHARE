@@ -19790,7 +19790,22 @@ private:
         {
             lynx::AudioEngine offline (false);
             auto& host = offline.getPluginHost();
-            const auto added = host.addPluginFile (juce::File (pluginPath));
+            // (round 190zt, audit L-hostingGate e2fc87) an Audio Unit by its identifier: "AudioUnit:Effects/aufx,dely,appl"
+            const auto byId = pluginPath.startsWith ("AudioUnit:");
+            // (the host's format describes it; no file to scan, and the known list is not saved: a test route)
+            auto added = 0;
+            if (byId)
+            {
+                for (auto* format : host.getFormats().getFormats())
+                    if (pluginPath.startsWith (format->getName() + ":") && format->fileMightContainThisPluginType (pluginPath))
+                    {
+                        juce::OwnedArray<juce::PluginDescription> found;
+                        host.getKnownPlugins().scanAndAddFile (pluginPath, true, found, *format);
+                        added += found.size();
+                    }
+            }
+            else
+                added = host.addPluginFile (juce::File (pluginPath));
             report << "plugins_in_file=" << added << "\n";
 
             juce::PluginDescription instrument, effect;
@@ -19798,7 +19813,7 @@ private:
 
             for (const auto& type : host.getKnownPlugins().getTypes())
             {
-                if (juce::File (type.fileOrIdentifier).getFileName() != juce::File (pluginPath).getFileName()
+                if ((byId ? type.fileOrIdentifier != pluginPath : juce::File (type.fileOrIdentifier).getFileName() != juce::File (pluginPath).getFileName())
                     || (only.isNotEmpty() && type.name != only))
                     continue;
 

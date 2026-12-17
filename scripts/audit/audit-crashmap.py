@@ -136,7 +136,10 @@ def signature(r):
     for f in rest:
         if not SYS.match(f[1]):
             name = f[0] if f[0] and not f[0].startswith("py_tpbase") else ""
-            return f"{f[1]}+0x{f[2]}" + (f" {name[:60]}" if name else ""), f
+            # (round 190zt, audit L-crashLinux 441727) yabridge's library runs a bridged Windows plugin: its stalls and
+            # crashes are a plugin's, filed apart from LYNX's own
+            tag = "bridged plugin (yabridge) " if f[1].startswith("libyabridge") else ""
+            return tag + f"{f[1]}+0x{f[2]}" + (f" {name[:60]}" if name else ""), f
     return (f"{rest[0][1]}+0x{rest[0][2]}" if rest else "(unparsed)"), (rest[0] if rest else None)
 
 

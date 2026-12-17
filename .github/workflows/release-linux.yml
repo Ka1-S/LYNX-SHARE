@@ -310,4 +310,8 @@ jobs:
 
         gh release upload "$TAG" dist/* plugins/* SHA256SUMS.txt "LYNX-Plugins-$LABEL-SHA256SUMS.txt" --clobber
 
+        # round 190zt: SHA256SUMS.txt changed, so its signature (if any) is stale: sign it again (scripts/release/sign-sums.sh)
+
+        if gh release delete-asset "$TAG" SHA256SUMS.txt.minisig -y 2> /dev/null; then echo "::warning title=Sign SHA256SUMS.txt again::the old SHA256SUMS.txt.minisig was removed; run scripts/release/sign-sums.sh $TAG"; fi
+
         '

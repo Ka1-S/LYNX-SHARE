@@ -14,6 +14,11 @@
 //   download the new zip / dmg to Downloads (checked) and show it; the AppImage updates in place with
 //   appimageupdatetool (zsync) when it is installed, else downloads the new AppImage beside the old one; the tar.gz
 //   opens the release page.
+//   Round 190zt (audit J-updater 7bb084 / I-updateCheck a271b0): before any of that, the release's SHA256SUMS.txt must
+//   check out against SHA256SUMS.txt.minisig with LYNX SHARE's public key (core/UpdateCheck.h signedChecksumFor) and
+//   name the release's tag; else nothing is downloaded, installed or offered and the bar says why. The AppImage updated
+//   by appimageupdatetool must then have the signed SHA-256 (else the old AppImage goes back and the release's own
+//   AppImage is downloaded and checked). Going back to a release without a signature is refused the same way.
 // Test hooks: LYNX_UPDATE_URL (the release list; also enables the check under LYNX_TEST_MODE),
 // LYNX_UPDATE_FLAVOUR (installer, portable, macos, appimage, tarball, store), LYNX_UPDATE_VERSION (the running version).
 

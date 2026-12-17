@@ -15545,3 +15545,9 @@ countries: cn sg
 "Time segments" = "时间分段"
 "Helpers" = "辅助"
 "Time signature change" = "拍号变化"
+# round 190zt (audit J-updater 7bb084): signed update metadata
+"the release is not signed (it has no SHA256SUMS.txt.minisig), and LYNX SHARE installs only signed releases: download it from lynx-share.com" = "该版本未签名（没有 SHA256SUMS.txt.minisig），而 LYNX SHARE 只安装已签名的版本：请从 lynx-share.com 下载"
+"the release's signature (SHA256SUMS.txt.minisig) can't be read, so LYNX SHARE does not install it" = "无法读取该版本的签名（SHA256SUMS.txt.minisig），因此 LYNX SHARE 不会安装它"
+"the release is not signed with LYNX SHARE's key, so LYNX SHARE does not install it" = "该版本不是用 LYNX SHARE 的密钥签名的，因此 LYNX SHARE 不会安装它"
+"the release's checksums (SHA256SUMS.txt) do not match their signature, so LYNX SHARE does not install it" = "该版本的校验和（SHA256SUMS.txt）与其签名不符，因此 LYNX SHARE 不会安装它"
+"the release's signature belongs to another release, so LYNX SHARE does not install it" = "该版本的签名属于另一个版本，因此 LYNX SHARE 不会安装它"

@@ -143,7 +143,7 @@ CORE="$CORE src/core/Layer.cpp src/core/XyController.cpp src/core/FlCurve.cpp sr
 # crash / freeze reports: consent, anonymiser, report JSON, GitHub issue URL (round 159)
 CORE="$CORE src/core/CrashReport.cpp"
 # in-app update check: versions, release list, flavours, checksums, release notes (round 166b)
-CORE="$CORE src/core/UpdateCheck.cpp"
+CORE="$CORE src/core/UpdateCheck.cpp src/core/Minisign.cpp"
 # the first-start audio check: verdict and the devices to try (round 190gh, B23)
 CORE="$CORE src/core/AudioCheck.cpp"
 # the Browser's "Find similar samples" (round 190as)
@@ -202,6 +202,10 @@ WAVPACK="$WAVPACK $(ls build-local/libxmp/*.o | tr '\n' ' ')"
 mkdir -p build-local/monocypher
 obj=build-local/monocypher/monocypher.o
 [[ -f "$obj" && "$obj" -nt third_party/monocypher/monocypher.c ]] || $CC -c -O2 -w -Ithird_party/monocypher third_party/monocypher/monocypher.c -o "$obj"
+WAVPACK="$WAVPACK $obj"
+# its optional Ed25519 (the updater's minisign check, round 190zt)
+obj=build-local/monocypher/monocypher-ed25519.o
+[[ -f "$obj" && "$obj" -nt third_party/monocypher/monocypher-ed25519.c ]] || $CC -c -O2 -w -Ithird_party/monocypher third_party/monocypher/monocypher-ed25519.c -o "$obj"
 WAVPACK="$WAVPACK $obj"
 # ysfx + WDL's EEL2 (Apache-2.0 / zlib-style; third_party/ysfx): the JSFX runtime the tests check against upstream's
 # reference render (round 190pj; flags as CMakeLists.txt's lynx_ysfx: no @gfx, the GAS x86-64 code generator, empty on

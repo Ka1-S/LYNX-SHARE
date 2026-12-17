@@ -8,6 +8,8 @@
 #   <folder>/<commit>/LYNX                   Linux x86_64 symbol table (addr2line / llvm-symbolizer / nm)
 #   <folder>/<commit>/linux-aarch64/LYNX     Linux arm64
 #   <folder>/<commit>/macos/LYNX             macOS universal (atos -arch arm64|x86_64)
+#   <folder>/<commit>/macos/LYNX.dSYM        macOS line tables (from 0.1.35, round 190zt): llvm-symbolizer
+#                                            --obj=macos/LYNX.dSYM/Contents/Resources/DWARF/LYNX --default-arch arm64 0x100000000+offset
 #   <folder>/<commit>/win/LYNX.exe + LYNX.pdb  Windows (the exe from the release's windows-x64.zip; the exe names its PDB
 #                                            relatively: run the symbolizer inside win/, or `LYNX.exe --symbolize`)
 # A release already fetched (its commit folder exists) is skipped. Needs gh (GitHub CLI, any login or GH_TOKEN) and unzip.
@@ -38,6 +40,11 @@ for tag in "${tags[@]}"; do
     [ -f "$work/s/linux-x86_64.debug" ] && cp "$work/s/linux-x86_64.debug" "$out.part/LYNX"
     [ -f "$work/s/linux-aarch64.debug" ] && mkdir -p "$out.part/linux-aarch64" && cp "$work/s/linux-aarch64.debug" "$out.part/linux-aarch64/LYNX"
     [ -f "$work/s/macos-universal.sym" ] && mkdir -p "$out.part/macos" && cp "$work/s/macos-universal.sym" "$out.part/macos/LYNX"
+    # (round 190zt, audit L-crashMac d7ce45) the macOS line tables (from 0.1.35): macos/LYNX.dSYM beside the symbol table
+    if [ -f "$work/s/macos-universal.dSYM.zip" ]; then
+        mkdir -p "$out.part/macos"
+        unzip -q -o "$work/s/macos-universal.dSYM.zip" -d "$out.part/macos"
+    fi
     if [ -f "$work/s/windows/LYNX.pdb" ]; then
         mkdir -p "$out.part/win"
         cp "$work/s/windows/LYNX.pdb" "$out.part/win/"

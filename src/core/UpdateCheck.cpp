@@ -1,5 +1,7 @@
 #include "core/UpdateCheck.h"
 
+#include "core/Minisign.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -842,6 +844,85 @@ std::string Sha256Stream::finish()
 bool checksumMatches (const std::string& expected, const std::string& actual)
 {
     return isHex64 (expected) && isHex64 (actual) && lower (expected) == lower (actual);
+}
+
+// ================================================================================================================
+// signed checksums (round 190zt)
+// ================================================================================================================
+int signatureAsset (const std::vector<Asset>& assets)
+{
+    for (const char* name : { "sha256sums.txt.minisig", "sha256sums.minisig" })
+        for (int i = 0; i < (int) assets.size(); ++i)
+            if (lower (assets[(std::size_t) i].name) == name)
+                return i;
+    return -1;
+}
+
+std::string signedTag (const std::string& trustedComment)
+{
+    std::size_t start = 0;
+    while (start <= trustedComment.size())
+    {
+        auto end = trustedComment.find ('\t', start);
+        if (end == std::string::npos)
+            end = trustedComment.size();
+        const auto field = trustedComment.substr (start, end - start);
+        if (field.rfind ("tag:", 0) == 0)
+            return field.substr (4);
+        start = end + 1;
+    }
+    return {};
+}
+
+const char* sumsCheckId (SumsCheck s) noexcept
+{
+    switch (s)
+    {
+        case SumsCheck::ok: return "ok";
+        case SumsCheck::noSignature: return "no-signature";
+        case SumsCheck::badSignatureFile: return "bad-signature-file";
+        case SumsCheck::wrongKey: return "wrong-key";
+        case SumsCheck::badSignature: return "bad-signature";
+        case SumsCheck::otherRelease: return "other-release";
+        case SumsCheck::noLine: return "no-line";
+    }
+    return "bad-signature-file";
+}
+
+SignedChecksum signedChecksumFor (const std::string& sumsBytes, const std::string* minisigText, const std::string& fileName,
+                                  const std::string& tag, const std::string& publicKey)
+{
+    SignedChecksum result;
+    if (minisigText == nullptr)
+    {
+        result.status = SumsCheck::noSignature;
+        return result;
+    }
+    minisign::PublicKey key;
+    if (! minisign::parsePublicKey (publicKey, key))
+    {
+        result.status = SumsCheck::wrongKey; // (only a test passes another key; a broken one trusts nothing)
+        return result;
+    }
+    std::string comment;
+    switch (minisign::verify (key, *minisigText, sumsBytes.data(), sumsBytes.size(), &comment))
+    {
+        case minisign::Status::ok: break;
+        case minisign::Status::malformed:
+        case minisign::Status::unsupported: result.status = SumsCheck::badSignatureFile; return result;
+        case minisign::Status::wrongKey: result.status = SumsCheck::wrongKey; return result;
+        case minisign::Status::badSignature:
+        case minisign::Status::badComment: result.status = SumsCheck::badSignature; return result;
+    }
+    result.trustedComment = comment;
+    if (tag.empty() || signedTag (comment) != tag)
+    {
+        result.status = SumsCheck::otherRelease;
+        return result;
+    }
+    result.expected = checksumFor (sumsBytes, fileName);
+    result.status = result.expected.empty() ? SumsCheck::noLine : SumsCheck::ok;
+    return result;
 }
 
 // ================================================================================================================

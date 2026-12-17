@@ -4,3 +4,8 @@ repo	resources/demos/LYNX Demo - Sunrise.lynx
 perf	synth100
 perf	inserts50
 perf	automation
+# DAWproject and FL Studio Mobile through the import (audit L-goldRenders 29b134, round 190zt): the repository's fuzz seeds
+# (50 s / 47 s of sound; --export opens both since 190yh). No CI baseline line yet: NEW until the first CI run's hashes are
+# recorded (a local build renders every row with other hashes: compiler-dependent floating point)
+repo	tests/fuzz/seeds/dawproject/demo.dawproject
+repo	tests/fuzz/seeds/flm/demo.flm

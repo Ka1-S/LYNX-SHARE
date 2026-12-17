@@ -146,6 +146,9 @@ if (!file_exists($file)) { // the same report sent again (a lost answer) is stor
         'kind' => $report['kind'],
         'test' => (bool) ($report['test'] ?? false),
         'version' => $app['version'],
+        // round 190zt (audit J-crashReports 847505): the build the report came from, so a triage run can list and
+        // symbolise the reports of one build (scripts/release-health.py groups them by their top three own frames)
+        'commit' => (string) ($app['commit'] ?? ''),
         'startMode' => $app['startMode'] ?? '',
         'bytes' => strlen($data),
     ];
