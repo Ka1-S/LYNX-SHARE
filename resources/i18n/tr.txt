@@ -15553,9 +15553,9 @@ countries: tr
 
 # round 190zu-C (sidechain tap point, export dither kinds, dB pan laws)
 "Tap point" = "Alma noktası"
-"Pre FX" = "Pre FX"
-"Post FX" = "Post FX"
-"Post Mixer" = "Post Mixer"
+"Pre FX" = "FX öncesi"
+"Post FX" = "FX sonrası"
+"Post Mixer" = "Mixer sonrası"
 "Rectangular" = "Dikdörtgen"
 "Psychoacoustic (F-weighted)" = "Psikoakustik (F ağırlıklı)"
 "-3 dB (constant power)" = "-3 dB (sabit güç)"

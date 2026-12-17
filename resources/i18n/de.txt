@@ -15559,14 +15559,14 @@ countries: de at ch li lu
 
 # round 190zu-C (sidechain tap point, export dither kinds, dB pan laws)
 "Tap point" = "Abgriffpunkt"
-"Pre FX" = "Pre FX"
-"Post FX" = "Post FX"
-"Post Mixer" = "Post Mixer"
+"Pre FX" = "Pre-FX"
+"Post FX" = "Post-FX"
+"Post Mixer" = "Post-Mixer"
 "Rectangular" = "Rechteckig"
 "Psychoacoustic (F-weighted)" = "Psychoakustisch (F-gewichtet)"
 "-3 dB (constant power)" = "-3 dB (konstante Leistung)"
 "-4.5 dB" = "-4.5 dB"
-"-6 dB (linear)" = "-6 dB (linear)"
+"-6 dB (linear)" = "-6 dB (lineare Kurve)"
 "0 dB (balance)" = "0 dB (Balance)"
 "The dB laws (LYNX, as REAPER and Pro Tools name them): the center's level against a side panned hard; Mixer inserts only." = "Die dB-Gesetze (LYNX, benannt wie in REAPER und Pro Tools): der Pegel der Mitte gegenüber einer ganz zur Seite gepannten Spur; nur Mixer-Inserts."
 "S-curve (FL)" = "S-Kurve (FL)"

@@ -15554,9 +15554,9 @@ countries: ru by kz
 
 # round 190zu-C (sidechain tap point, export dither kinds, dB pan laws)
 "Tap point" = "Точка отбора"
-"Pre FX" = "Pre FX"
-"Post FX" = "Post FX"
-"Post Mixer" = "Post Mixer"
+"Pre FX" = "До FX"
+"Post FX" = "После FX"
+"Post Mixer" = "После Микшера"
 "Rectangular" = "Прямоугольный"
 "Psychoacoustic (F-weighted)" = "Психоакустический (F-взвешивание)"
 "-3 dB (constant power)" = "-3 дБ (постоянная мощность)"
