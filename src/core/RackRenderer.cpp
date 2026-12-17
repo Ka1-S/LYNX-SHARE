@@ -601,6 +601,23 @@ bool clipShiftWanted (const Song& song, std::size_t channel)
             return true;
     return false;
 }
+// Round 190zu (an edit's snapshot cost: the test above walked the whole Playlist once per channel, three times per build):
+// the channels with a pitched audio clip, from one walk; clipShiftWanted (song, channel, pitched) = clipShiftWanted (song, channel)
+std::vector<char> pitchedClipChannels (const Song& song)
+{
+    std::vector<char> out (song.channels.size(), 0);
+    for (const auto& c : song.playlist)
+        if (c.kind == ClipKind::audio && c.channel >= 0 && (std::size_t) c.channel < out.size() && c.pitch != 0.0f)
+            out[(std::size_t) c.channel] = 1;
+    return out;
+}
+bool clipShiftWanted (const Song& song, std::size_t channel, const std::vector<char>& pitched)
+{
+    if (channel >= song.channels.size() || song.channels[channel].instrument != InstrumentKind::audioClip
+        || song.channels[channel].sampler.keepPitch)
+        return false;
+    return channel < pitched.size() && pitched[channel] != 0;
+}
 
 // Round 190gn (A1, memory): how many voices of channel `c` can sound at once — a bound for the pitch shifters it can
 // use (at most 8, ShifterStock). Every note of the channel the song can play (each pattern clip's notes along the clip,
@@ -1057,6 +1074,14 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
     // which previous channel each channel was (round 168s, issue #32): by its instance tag, so inserting, removing or
     // moving channels keeps every other channel's running instrument (voices, loops, a plugin's live state); by position
     // only when the channel there is gone from the song (another project loaded over it, the old behaviour)
+    // round 190zu: the channels with a pitched audio clip, now and in the previous snapshot (made on first use)
+    const auto pitchedNow = pitchedClipChannels (song);
+    std::optional<std::vector<char>> pitchedPrevious;
+    const auto pitchedBefore = [&pitchedPrevious, previous]() -> const std::vector<char>& {
+        if (! pitchedPrevious)
+            pitchedPrevious = pitchedClipChannels (previous->song);
+        return *pitchedPrevious;
+    };
     auto channelOrigin = matchByInstance (song.channels.vec(), previous != nullptr ? &previous->song.channels.vec() : nullptr,
                                          previous != nullptr ? previous->instruments.size() : 0);
     for (std::size_t i = 0; i < channelOrigin.size(); ++i)
@@ -1146,7 +1171,7 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
                         // (round 190un: keep pitch turned on — Auto-warp, a stretch mode chosen — may keep it while its
                         // first stretch renders, below)
                         || (channel.sampler.keepPitch && factories.deferStretch && stretchDeferrable (previous->song.channels[p], channel)))
-                    && clipShiftWanted (previous->song, p) == clipShiftWanted (song, i)
+                    && clipShiftWanted (previous->song, p, pitchedBefore()) == clipShiftWanted (song, i, pitchedNow)
                     // FL's precomputed effects (round 167h): the sample is processed when the channel is built
                     && previous->song.channels[p].sampler.precompute == channel.sampler.precompute
                     && previous->song.channels[p].sampler.useLoopPoints == channel.sampler.useLoopPoints
@@ -1244,7 +1269,7 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
             state->restretched[i] = 1;
         }
         // FL 2026's clip pitch (round 167k): a channel with a pitched clip gets its pitch shifters even when it resamples
-        if (clipShiftWanted (song, i) && state->instruments.back() != nullptr)
+        if (clipShiftWanted (song, i, pitchedNow) && state->instruments.back() != nullptr)
         {
             state->instruments.back()->setClipShift (true);
             keyShiftLater.push_back (state->instruments.back().get());
@@ -1277,7 +1302,7 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
             const auto& channel = song.channels[i];
             const auto fresh = std::find (keyShiftLater.begin(), keyShiftLater.end(), instrument) != keyShiftLater.end();
             const auto shifts = (channel.instrument == InstrumentKind::sampler || channel.instrument == InstrumentKind::audioClip)
-                                && (channel.sampler.keepPitch || clipShiftWanted (song, i));
+                                && (channel.sampler.keepPitch || clipShiftWanted (song, i, pitchedNow));
             if (instrument == nullptr || ! shifts || ! shifterstock::planned())
                 continue;
             const auto kind = ShifterStock::kindOf (channel.sampler.stretchMethod);
@@ -2667,13 +2692,17 @@ void RackState::buildAutomationTables (const RackState* previous)
         return driven (a) && ! automation.isLive() && zoneAutomations[(std::size_t) a] == 0
                && automation.target.kind != AutomationTargetKind::none && automation.links.empty(); // (190gw: links bind below)
     };
+    // (round 190zu, an edit's snapshot cost: each automation's test once, not once per pair)
+    std::vector<char> plays ((std::size_t) count, 0);
+    for (int a = 0; a < count; ++a)
+        plays[(std::size_t) a] = playsClips (a) ? 1 : 0;
     for (int a = count - 1; a > 0; --a)
     {
-        if (automationFollowers[(std::size_t) a] != 0 || ! playsClips (a))
+        if (automationFollowers[(std::size_t) a] != 0 || plays[(std::size_t) a] == 0)
             continue;
         auto& group = automationGroups[(std::size_t) a];
         for (int b = 0; b < a; ++b)
-            if (playsClips (b) && automations[(std::size_t) b].target == automations[(std::size_t) a].target)
+            if (plays[(std::size_t) b] != 0 && automations[(std::size_t) b].target == automations[(std::size_t) a].target)
             {
                 group.push_back (b);
                 automationFollowers[(std::size_t) b] = 1;
@@ -5853,12 +5882,17 @@ RackState::SlotPlan RackState::planSlot (const RackState& state, int track, std:
     if ((std::size_t) track < state.effectParamAuto.size() && i < state.effectParamAuto[(std::size_t) track].size())
     {
         const auto& autos = state.effectParamAuto[(std::size_t) track][i];
-        p.firstAutomated = 0;
-        while (p.firstAutomated < p.used && autos[(std::size_t) p.firstAutomated] < 0)
-            ++p.firstAutomated;
-        p.endAutomated = p.used;
-        while (p.endAutomated > p.firstAutomated && autos[(std::size_t) p.endAutomated - 1] < 0)
-            --p.endAutomated;
+        if ((std::size_t) track < state.slotAutoBound.size() && state.slotAutoBound[(std::size_t) track] == 0)
+            p.firstAutomated = p.endAutomated = p.used; // (round 190zu: no slot parameter of the track is bound: what the scans below find)
+        else
+        {
+            p.firstAutomated = 0;
+            while (p.firstAutomated < p.used && autos[(std::size_t) p.firstAutomated] < 0)
+                ++p.firstAutomated;
+            p.endAutomated = p.used;
+            while (p.endAutomated > p.firstAutomated && autos[(std::size_t) p.endAutomated - 1] < 0)
+                --p.endAutomated;
+        }
     }
     // round 190wv (W4 P14): may sleep while playing (RackRenderer::runEffects): a built-in that may sleep stopped, with a
     // declared tail and no side input, of a kind whose settled state is all zeros (playSleepKind: checked bit for bit by
