@@ -1776,13 +1776,12 @@ public:
                     name = title.isNotEmpty() ? title : plugin.getName();
                 const auto insertName = context.track == 0 ? tr ("Master") : lynx::utf8text::toJuce (mixer[(std::size_t) context.track].name);
                 const auto where = insertName.isNotEmpty() ? insertName : tr ("Insert {0}", { juce::String (context.track) });
-                return juce::String::fromUTF8 (plugintitle::forSlot (name.toStdString(), formatTag.toStdString(), withFormat, where.toStdString(),
-                                                                     tr ("slot {0}", { juce::String (context.slot + 1) }).toStdString())
-                                                   .c_str());
+                return lynx::utf8text::toJuce (plugintitle::forSlot (name.toStdString(), formatTag.toStdString(), withFormat, where.toStdString(),
+                                                                     tr ("slot {0}", { juce::String (context.slot + 1) }).toStdString()));
             }
         }
         const auto name = title.isNotEmpty() ? title : plugin.getName(); // (#521: never an empty title)
-        return juce::String::fromUTF8 (plugintitle::nameWithFormat (name.toStdString(), formatTag.toStdString(), withFormat).c_str());
+        return lynx::utf8text::toJuce (plugintitle::nameWithFormat (name.toStdString(), formatTag.toStdString(), withFormat));
     }
     const juce::String& shownTitle() const noexcept { return shown; }
     const PluginWindows::WrapperContext& getContext() const noexcept { return context; }

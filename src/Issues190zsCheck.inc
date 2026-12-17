@@ -183,7 +183,7 @@
        #endif
         plugintitle::showFormat = keepFormat;
         // the title of anything else that is no Mixer slot: its name, never empty (#521)
-        check ("#521: a stand-alone title is never empty", juce::String::fromUTF8 (plugintitle::nameWithFormat ("Serum", "VST3", true).c_str()) == "Serum [VST3]");
+        check ("#521: a stand-alone title is never empty", lynx::utf8text::toJuce (plugintitle::nameWithFormat ("Serum", "VST3", true)) == "Serum [VST3]");
 
         // --- #524 ----------------------------------------------------------------------------------------------------
         {
