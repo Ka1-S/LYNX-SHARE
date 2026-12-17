@@ -15227,6 +15227,8 @@ countries: es mx ar co cl pe ve
 "Plugin format in plugin window titles (LYNX)" = "Formato del plugin en el título de sus ventanas (LYNX)"
 "A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "El título de la ventana de un plugin de terceros indica su formato tras el nombre, como \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 o AU; \"32-bit\" para un plugin en el puente de 32 bits). FL Studio no muestra el formato: desactívalo para los títulos de FL. Su único interruptor está aquí."
 "Delta: hear only what this effect changes" = "Delta: escuchar solo lo que cambia este efecto"
+
+# round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
 # round 190zk
 "Effect slots switched by automation fade (LYNX)" = "Las ranuras de efecto conmutadas por automatización hacen fundido (LYNX)"
 "On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "Activado por defecto: cuando un clip de automatización activa o desactiva una ranura de efecto del Mixer, la ranura hace un fundido cruzado de unos 3 ms, como hace su propio interruptor, así que el cambio nunca hace clic. Desactivado, como en FL Studio: la ranura se activa o desactiva al instante. Su único interruptor está aquí."

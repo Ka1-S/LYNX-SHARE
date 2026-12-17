@@ -9516,6 +9516,7 @@ TEST (harmor_engine)
     lynx::ChannelDef c;
     c.instrument = lynx::InstrumentKind::harmor;
     c.pluginState = blob;
+    c.engineRev = 22; // (round 190zq: the reference model's libm maths; revision 23's FastMath is -189 dB from it, Det190zqA2Tests)
     auto render = [] (const lynx::ChannelDef& def, int total, float gl, float gr, int offAt) {
         auto inst = lynx::makeInstrument (lynx::InstrumentKind::harmor);
         inst->configure (def, 120.0);
@@ -18607,3 +18608,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Look190zgTests.inc" // round 190zg-c (0.1.35 UX part 3, the look): Text size for literal sizes, colour-blind state pairs, theme fixes kept by tests
 #include "StaleDrag190znTests.inc" // round 190zn-B (issue #515): a drag whose release the window manager took ends at once
 #include "PianoRoll190zsBTests.inc" // round 190zs-B: issue #523 (Porta key), 5b FL preset cache, 5c start-up writes off the message thread
+#include "Engine190zqTests.inc" // round 190zq (0.1.35 engine part 9): a channel put in / moved mid-song keeps the others' sound (audio clips, per-channel state by identity)
+#include "Stretch190zqTests.inc" // round 190zq-C (0.1.35 engine part 9, B15): pitch track at the splice frames (exact)
+#include "Dsp190zqATests.inc" // round 190zq (sub-round A, 0.1.35 engine part 9): Lattice Mod / Echoform / Voice Shift sleep in silence bit for bit
+#include "Det190zqA2Tests.inc" // round 190zq-A2 (427611, ChannelDef::engineRev 23): DetMath in six engines, revision 22 kept, 23 within FastMath's error

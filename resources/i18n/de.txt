@@ -15087,6 +15087,10 @@ countries: de at ch li lu
 "Slower animation while LYNX SHARE is in the background (saves CPU)" = "Langsamere Animation, während LYNX SHARE im Hintergrund ist (spart CPU)"
 "Off: the playhead and meters keep the Animation rate while another program has the focus" = "Aus: Abspielposition und Pegelanzeigen behalten die Animationsrate, während ein anderes Programm den Fokus hat"
 
+# --- round 190yz (B14 part 2)
+# --- round 190yz: LYNX Utility, Live's balance law (toggle)
+# --- round 190yz: FL Studio Mobile module pages (Pocket editors)
+
 # --- round 190yz rackcmd (rack variation commands)
 "Variation Launch" = "Variation starten"
 "Variation Up" = "Variation hoch"

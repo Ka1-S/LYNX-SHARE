@@ -15227,6 +15227,8 @@ countries: jp
 "Plugin format in plugin window titles (LYNX)" = "プラグインウィンドウのタイトルにプラグイン形式を表示 (LYNX)"
 "A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "サードパーティ製プラグインのウィンドウタイトルの名前の後に形式を表示します (例: \"Compressor [VST3]\"。VST2、VST3、CLAP、LV2、AU。32 ビットブリッジ内のプラグインは \"32-bit\")。FL Studio は形式を表示しません。FL のタイトルにするにはオフにします。切り替えはここだけです。"
 "Delta: hear only what this effect changes" = "デルタ: このエフェクトが変える部分だけを聴く"
+
+# round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
 # round 190zk
 "Effect slots switched by automation fade (LYNX)" = "オートメーションで切り替わるエフェクトスロットをフェード (LYNX)"
 "On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "既定でオン：オートメーションクリップがミキサーのエフェクトスロットをオン／オフすると、スロット自体のスイッチと同じく約 3 ms でクロスフェードするので、切り替えでクリックノイズが出ません。オフ（FL Studio と同じ）：スロットは即座にオン／オフします。切り替えはここだけです。"

@@ -152,6 +152,16 @@ public:
     }
     // a parameter set outside process() (automation of a plugin-style parameter, a timed point): run the next block
     void wake() noexcept { quiet = 0; }
+    // Round 190zq: whether the guard counts the effect's state as clean now (nothing heard since its reset() or rested())
+    bool isClean() const noexcept { return clean; }
+    // Round 190zq: the effect's own word that its state now holds something zeros in do not take away (a noise source it
+    // feeds into its own lines while its output may still be zeros, e.g. a muted wet): not clean until its next reset()
+    // or rested(), whatever its input and output were
+    void dirty() noexcept
+    {
+        clean = false;
+        quiet = 0;
+    }
     // Round 190yp: the samples skipped since the last call (the blocks this Guard slept through). An effect whose rest
     // still moves with time alone (an LFO turning, a write index) replays exactly that much of it when it runs again, at
     // the start of its next block that is not skipped; reset() forgets them (the state starts again).

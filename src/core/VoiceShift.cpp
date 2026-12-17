@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/Effects.h"
+#include "core/FxSleep.h" // round 190zq: asleep in silence
 #include "core/MixSuite.h"
 #include "core/VocalPitch.h"
 
@@ -151,6 +152,7 @@ public:
         }
         rightLag = std::clamp ((int) std::lround (rightLagMs * 0.001 * sr), 0, lagRing - 1);
         dcA = (float) std::exp (-2.0 * 3.14159265358979323846 * 10.0 / sr);
+        restGuard.prepare (sr); // round 190zq
         reset();
     }
 
@@ -172,6 +174,8 @@ public:
         still = 1.0;
         apart = 0.0;
         dcX[0] = dcX[1] = dcY[0] = dcY[1] = 0.0f;
+        restGuard.reset(); // round 190zq
+        quietRun = 0;
     }
 
     void setHeldNotes (const NoteMask* channels, int count) noexcept override
@@ -182,7 +186,15 @@ public:
     bool followsHeldNotes() const noexcept override { return true; } // (round 190kz)
     bool followsHeldNotesWith (const EffectParams& p) const noexcept override { return midiChannelIndex (p[midi]) >= 0; } // (process())
 
-    void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
+    // Round 190zq (exact sleep, core/FxSleep.h): from a reset, or after a tail that atRest() found back at zero (the dry
+    // and lag rings +0.0f, each voice's detector and shifter ready to idle: vocal::PitchDetector::idleReady,
+    // Psola::idleReadyShifted), zeros in leave the rings as they are and write +0.0f, so once the guard has seen zeros in
+    // and out for its hold with the same settings and tempo a block of zeros is skipped. What moves with time alone is
+    // carried on with the loop's own operations (rest()): each voice's onset followers, its detector (idle: unvoiced
+    // estimates), the shift glide and the ratio it gives the shifter, the shifter's marks and grain schedule (idleShifted),
+    // the crossfades (still / apart), the drive's DC high-pass, the ring positions and the meters. Held MIDI notes enter
+    // through the block's own pitch (worked out above it), as when it runs.
+    void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
     {
         // round 137: the highest note held on the MIDI channel replaces the Pitch knob (relative to C4) / the robot note
         int midiNote = -1;
@@ -216,6 +228,15 @@ public:
         // overlap-add left a sung note up to half a period off its input; the switch fades over 20 ms
         const bool unshifted = md == Mode::transpose && midiNote < 0 && std::abs (pitchSt) < 1e-6 && std::abs (formantSt) < 1e-6;
         const auto fade = 1.0 - std::exp (-1.0 / (0.02 * sr));
+
+        fxsleep::Pass restPass (restGuard, l, stereo ? r : l, n, p, bpm); // (mono: the one channel twice)
+        if (restPass.skip())
+        {
+            rest (n, channels, stereo, pitchSt, formantSt, linked, md, amount, measured, rev1, aFast, aSlow, rise, floorGain, quiet,
+                  plainFor, glide, fShift, unshifted, fade);
+            return;
+        }
+        const bool quietIn = fxsleep::zeros (l, stereo ? r : l, n); // (round 190zq: a tail's zeros in, counted below)
 
         for (int i = 0; i < n; ++i)
         {
@@ -341,6 +362,15 @@ public:
         const auto& v0 = voices[0];
         meterSung.store ((float) v0.sung, std::memory_order_relaxed);
         meterOut.store (v0.sung > 0.0 ? (float) (v0.sung + v0.shift + pitchSt) : -1.0f, std::memory_order_relaxed);
+        // round 190zq: after a tail, checked twice a second of zeros in (atRest() scans the rings)
+        if (! quietIn)
+            quietRun = 0;
+        else if ((quietRun += n) >= (std::int64_t) (0.5 * sr) && ! restGuard.isClean())
+        {
+            quietRun = 0;
+            if (atRest())
+                restGuard.rested();
+        }
     }
 
     float controlOutput (int o) const noexcept override
@@ -352,6 +382,144 @@ public:
     int latencySamples() const noexcept override { return latency; }
 
 private:
+    // round 190zq: the whole state a block of zeros in would leave as it is, but for what rest() carries on
+    bool atRest() const noexcept
+    {
+        const auto zero = [] (const std::vector<float>& v) { return fxsleep::zeros (v.data(), v.data() + v.size() / 2, (int) (v.size() / 2)); };
+        if (! zero (dry) || ! zero (lagLine))
+            return false;
+        for (const auto& v : voices)
+            if (! v.det.idleReady() || ! v.psola.idleReadyShifted())
+                return false;
+        return true;
+    }
+
+    // round 190zq: a skipped block of n samples (see process()): the per-sample loop on +0.0f in, from a state atRest()
+    // describes, without what only shapes the output (+0.0f): the same statements on the state, in the same order
+    void rest (int n, int channels, bool stereo, double pitchSt, double formantSt, bool linked, Mode md, double amount, bool measured,
+               bool rev1, double aFast, double aSlow, double rise, double floorGain, double quiet, double plainFor, double glide,
+               double fShift, bool unshifted, double fade) noexcept
+    {
+        const auto sh = driveCurve (0.0f, amount); // (the drive of y = +0.0f)
+        // the whole block at once per voice when nothing its shifter is given moves inside it: the shift at its fixed
+        // point (the glide's step leaves it as it is), no onset window running (plainLeft 0 stays 0) and the fast follower
+        // at or under the onset floor (it only falls with zeros in, so the onset test stays false and the estimates'
+        // times inside the block do not matter: they are counted after)
+        bool batch = true;
+        for (int c = 0; c < channels && batch; ++c)
+        {
+            const auto& v = voices[(std::size_t) c];
+            batch = v.shift + (md == Mode::transpose ? 1.0 : glide) * (v.wanted - v.shift) == v.shift
+                    && (! rev1 || (v.plainLeft == 0.0 && ! (v.fast > floorGain)));
+        }
+        if (batch)
+        {
+            double shifted = 0.0;
+            for (int c = 0; c < channels; ++c)
+            {
+                auto& v = voices[(std::size_t) c];
+                v.psola.setUnvoicedShift (measured);
+                if (rev1)
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const auto mag = 0.0;
+                        v.fast += aFast * (mag - v.fast);
+                        v.slow += aSlow * (mag - v.slow);
+                    }
+                v.psola.setUnvoicedPlain (false);
+                for (int k = v.det.idle (n); k > 0; --k) // (unvoiced estimates)
+                {
+                    v.psola.setPitch (0.0, false);
+                    v.unvoicedFor += (double) hop / sr;
+                    if (v.unvoicedFor > 0.06)
+                    {
+                        v.sung = -1.0;
+                        v.target = -1;
+                    }
+                }
+                const auto semis = std::clamp (v.shift + pitchSt, -24.0, 24.0);
+                if (! (semis == v.ratioKey))
+                {
+                    v.ratioKey = semis;
+                    v.ratioOf = std::exp2 (semis / 12.0);
+                }
+                const auto ratio = v.ratioOf;
+                v.psola.setShift (ratio, linked ? ratio * fShift : fShift);
+                v.psola.idleShifted (n);
+                const auto formantTotal = linked ? semis + formantSt : formantSt;
+                shifted = std::max (shifted, std::abs (semis) + std::abs (formantTotal));
+            }
+            for (int i = 0; i < n; ++i)
+            {
+                still += ((unshifted ? 1.0 : 0.0) - still) * fade;
+                if (stereo)
+                    apart += (std::min (1.0, shifted / 0.5) * (1.0 - still) - apart) * fade;
+                if (amount > 0.0)
+                    for (int c = 0; c < channels; ++c)
+                    {
+                        dcY[c] = sh - dcX[c] + dcA * dcY[c];
+                        dcX[c] = sh;
+                    }
+            }
+        }
+        for (int i = 0, perSample = batch ? 0 : n; i < perSample; ++i)
+        {
+            double shifted = 0.0;
+            for (int c = 0; c < channels; ++c)
+            {
+                auto& v = voices[(std::size_t) c];
+                v.psola.setUnvoicedShift (measured);
+                if (rev1)
+                {
+                    const auto mag = 0.0; // (std::abs of +0.0f)
+                    v.fast += aFast * (mag - v.fast);
+                    v.slow += aSlow * (mag - v.slow);
+                    if (v.fast > floorGain && v.fast > rise * v.slow && v.slow < quiet && v.unvoicedFor > 0.0)
+                        v.plainLeft = plainFor;
+                    v.plainLeft = std::max (0.0, v.plainLeft - 1.0);
+                }
+                v.psola.setUnvoicedPlain (rev1 && v.plainLeft > 0.0);
+                if (v.det.idle (1) > 0) // (an estimate: unvoiced, the detector being ready to idle)
+                {
+                    v.psola.setPitch (0.0, false);
+                    v.unvoicedFor += (double) hop / sr;
+                    if (v.unvoicedFor > 0.06)
+                    {
+                        v.sung = -1.0;
+                        v.target = -1;
+                    }
+                }
+                v.shift += (md == Mode::transpose ? 1.0 : glide) * (v.wanted - v.shift);
+                const auto semis = std::clamp (v.shift + pitchSt, -24.0, 24.0);
+                if (! (semis == v.ratioKey))
+                {
+                    v.ratioKey = semis;
+                    v.ratioOf = std::exp2 (semis / 12.0);
+                }
+                const auto ratio = v.ratioOf;
+                v.psola.setShift (ratio, linked ? ratio * fShift : fShift);
+                v.psola.idleShifted (1);
+                const auto formantTotal = linked ? semis + formantSt : formantSt; // (the tilt's gain is a cache of its key)
+                shifted = std::max (shifted, std::abs (semis) + std::abs (formantTotal));
+            }
+            still += ((unshifted ? 1.0 : 0.0) - still) * fade;
+            if (stereo)
+                apart += (std::min (1.0, shifted / 0.5) * (1.0 - still) - apart) * fade;
+            if (amount > 0.0)
+                for (int c = 0; c < channels; ++c)
+                {
+                    dcY[c] = sh - dcX[c] + dcA * dcY[c];
+                    dcX[c] = sh;
+                }
+        }
+        dryPos += n;
+        if (stereo)
+            lagPos += n;
+        const auto& v0 = voices[0];
+        meterSung.store ((float) v0.sung, std::memory_order_relaxed);
+        meterOut.store (v0.sung > 0.0 ? (float) (v0.sung + v0.shift + pitchSt) : -1.0f, std::memory_order_relaxed);
+    }
+
     struct Voice
     {
         vocal::PitchDetector det;
@@ -375,6 +543,8 @@ private:
     std::atomic<float> meterSung { -1.0f }, meterOut { -1.0f }, meterMidi { 0.0f };
     const NoteMask* held = nullptr;
     int heldCount = 0;
+    fxsleep::Guard restGuard; // round 190zq: core/FxSleep.h
+    std::int64_t quietRun = 0; // round 190zq: samples of zeros in since the last sound (or the last rest check)
 };
 } // namespace
 

@@ -15224,6 +15224,7 @@ countries: ru by kz
 "Delta: hear only what this effect changes" = "Дельта: слышать только то, что меняет этот эффект"
 "Slower animation while LYNX SHARE is in the background (saves CPU)" = "Замедлять анимацию, когда LYNX SHARE в фоне (экономит ЦП)"
 "Off: the playhead and meters keep the Animation rate while another program has the focus" = "Выкл.: курсор воспроизведения и индикаторы сохраняют частоту анимации, пока фокус у другой программы"
+
 # round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
 # round 190zk
 "Effect slots switched by automation fade (LYNX)" = "Слоты эффектов, переключаемые автоматизацией, плавно переходят (LYNX)"

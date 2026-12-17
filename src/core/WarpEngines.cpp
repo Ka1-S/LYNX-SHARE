@@ -422,10 +422,15 @@ Channels texture (const Channels& in, long outFrames, double sampleRate, const s
 // ---------------------------------------------------------------------------------------------------------------
 // Beats: the pitch-aware detector
 
-PitchTrack pitchTrack (const float* mono, long frames, double sampleRate)
+namespace
+{
+// pitchTrack's work (round 190zq-C): every frame (`only` null) or only the frames `only` lists (the others stay NaN). A
+// frame's value depends on the decimated signal and the loudest frame's energy alone, so a frame computed alone is the
+// same number, bit for bit, as in the whole track.
+PitchTrack pitchTrackOf (const float* mono, long frames, double sampleRate, const std::vector<long>* only)
 {
     PitchTrack track;
-    track.hop = std::max (1L, (long) std::lround (sampleRate * 0.005));
+    track.hop = pitchTrackHop (sampleRate);
     if (frames <= 0 || ! (sampleRate > 0.0))
         return track;
     // decimate to about 11 kHz (a 63-tap windowed-sinc low pass first)
@@ -479,8 +484,12 @@ PitchTrack pitchTrack (const float* mono, long frames, double sampleRate)
         loudest = std::max (loudest, e);
     }
     std::vector<double> d ((std::size_t) tauMax + 2);
-    for (long i = 0; i < count; ++i)
+    const auto frameCount = only != nullptr ? (long) only->size() : count;
+    for (long n = 0; n < frameCount; ++n)
     {
+        const auto i = only != nullptr ? (*only)[(std::size_t) n] : n;
+        if (i < 0 || i >= count || ! std::isnan (track.semitones[(std::size_t) i]))
+            continue;
         if (! (energy[(std::size_t) i] > loudest * 1e-4))
             continue;
         const auto c = (long) ((double) (i * track.hop) / down) - window / 2; // (the frame is centred on the hop's time)
@@ -520,6 +529,22 @@ PitchTrack pitchTrack (const float* mono, long frames, double sampleRate)
         track.semitones[(std::size_t) i] = (float) (69.0 + 12.0 * std::log2 (f0 / 440.0));
     }
     return track;
+}
+} // namespace
+
+long pitchTrackHop (double sampleRate) noexcept
+{
+    return std::max (1L, (long) std::lround (sampleRate * 0.005));
+}
+
+PitchTrack pitchTrack (const float* mono, long frames, double sampleRate)
+{
+    return pitchTrackOf (mono, frames, sampleRate, nullptr);
+}
+
+PitchTrack pitchTrackAt (const float* mono, long frames, double sampleRate, const std::vector<long>& only)
+{
+    return pitchTrackOf (mono, frames, sampleRate, &only);
 }
 
 std::vector<long> pitchAwareCuts (const float* mono, long frames, double sampleRate, const std::vector<long>& levelCuts)

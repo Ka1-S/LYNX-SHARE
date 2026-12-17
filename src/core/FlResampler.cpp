@@ -1,3 +1,4 @@
+#include "core/DetMath.h" // round 190zq-A2: own maths at ChannelDef::engineRev 23
 #include "core/FlResampler.h"
 
 #include <algorithm>
@@ -188,6 +189,9 @@ void sincSeeds (const Kernel& k, double a0, double a1, double a2, double a3, flo
         && seedsFrom (k, polySine (a0), polySine (a1), polySine (a2), polySine (a3), seed, true))
         return;
 #endif
+    // (round 190zq: the library's sine at every revision. This path runs only for the seeds the guard above found too near a
+    // float's rounding edge, so FastMath's last-ulp difference flipped them, and the stretch engines downstream turned a
+    // flipped seed into whole-sample timing changes: Stroll Up's DEX clips at revision 23 were 17 samples off, -21 dB)
     seedsFrom (k, std::sin (a0), std::sin (a1), std::sin (a2), std::sin (a3), seed, false);
 }
 
@@ -316,7 +320,7 @@ void Kernel::setQuality (int quality) noexcept
     if (halfWidth > 6)
     {
         step = pi / (double) halfWidth;
-        twoCosStep = std::cos (step) * 2.0;
+        twoCosStep = dm::cos (step) * 2.0;
     }
     speed = -1.0;
 }
@@ -333,7 +337,7 @@ void Kernel::setSpeed (double s) noexcept
     if (magnitude > 1.0)
     {
         cutoff = pi / magnitude;
-        twoCosCutoff = std::cos (cutoff) * 2.0;
+        twoCosCutoff = dm::cos (cutoff) * 2.0;
     }
     else
     {
@@ -347,7 +351,7 @@ void Kernel::setSpeed (double s) noexcept
     {
         halfWidth = (int) width;
         step = pi / (double) halfWidth;
-        twoCosStep = std::cos (step) * 2.0;
+        twoCosStep = dm::cos (step) * 2.0;
     }
 }
 
@@ -372,6 +376,6 @@ double speedFor (float cents, double ratio) noexcept
     if (cents == 0.0f && ratio == 1.0)
         return 1.0;
     static const double perCent = (std::log (2.0) / 12.0) / 100.0;
-    return std::exp ((double) cents * perCent) * ratio;
+    return dm::exp ((double) cents * perCent) * ratio;
 }
 } // namespace lynx::flrs

@@ -253,8 +253,16 @@ void spliceAttacks (Planar& out, const Planar& in, const std::function<double (d
         // (round 190yt, Complex / Complex Pro's Transients switch, round 190yk's E-timeStretch 48f4fa: only hits are spliced
         // back; a pitched onset — a voice, a chord — stays stretched: splicing doubled a voice's spectral deviation from
         // Live's in round 175a. Pitched = the pitch track has a pitch 25 ms after the attack.)
-        const auto track = warpengine::pitchTrack (mono.data(), (long) mono.size(), sampleRate);
+        // (round 190zq-C: only the frames the attacks ask about are tracked, warpengine::pitchTrackAt — the same values as
+        // the whole track, which cost as much as the stretch itself: Complex with the switch cost +44…154 % over the plain
+        // render, now +7…25 %)
         const auto after = (long) (sampleRate * 0.025);
+        const auto hop = warpengine::pitchTrackHop (sampleRate);
+        std::vector<long> asked;
+        asked.reserve (attacks.size());
+        for (const auto a : attacks)
+            asked.push_back ((a + after) / hop);
+        const auto track = warpengine::pitchTrackAt (mono.data(), (long) mono.size(), sampleRate, asked);
         std::erase_if (attacks, [&] (long a) {
             if (track.hop <= 0)
                 return false;
