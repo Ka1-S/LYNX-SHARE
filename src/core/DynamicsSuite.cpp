@@ -4712,6 +4712,13 @@ private:
                 scSplit[(std::size_t) k].design (sr, L.xoverHz[(std::size_t) k], slope[(std::size_t) k]);
                 for (int j = 0; j < ns - 1; ++j)
                     comp[(std::size_t) j][(std::size_t) k].design (sr, L.xoverHz[(std::size_t) k], slope[(std::size_t) k]);
+               #if LYNX_BIQUAD_SSE2
+                // round 191a-C: their coefficients broadcast once per design, for run2 / allpass2
+                split[(std::size_t) k].pairs (splitP[(std::size_t) k]);
+                scSplit[(std::size_t) k].pairs (scSplitP[(std::size_t) k]);
+                for (int j = 0; j < ns - 1; ++j)
+                    comp[(std::size_t) j][(std::size_t) k].pairs (compP[(std::size_t) j][(std::size_t) k]);
+               #endif
             }
             lastF = L.xoverHz;
             lastSlope = slope;
@@ -4881,7 +4888,7 @@ private:
                     for (int k = 0; k < ns - 1; ++k)
                     {
                         __m128 lo;
-                        split[(std::size_t) k].run2 (h, lo, h);
+                        split[(std::size_t) k].run2 (h, lo, h, splitP[(std::size_t) k]);
                         _mm_store_ps (lanes, lo);
                         bl[k] = lanes[0];
                         br[k] = lanes[1];
@@ -4919,7 +4926,7 @@ private:
                     for (int k = 0; k < ns - 1; ++k)
                     {
                         __m128 lo;
-                        scSplit[(std::size_t) k].run2 (h, lo, h);
+                        scSplit[(std::size_t) k].run2 (h, lo, h, scSplitP[(std::size_t) k]);
                         _mm_store_ps (lanes, lo);
                         sl0[k] = lanes[0];
                         sr0[k] = lanes[1];
@@ -5067,7 +5074,7 @@ private:
                     {
                         auto v = _mm_setr_ps (sl, sr2, 0.0f, 0.0f);
                         for (int j = u + 1; j < ns - 1; ++j)
-                            v = comp[(std::size_t) u][(std::size_t) j].allpass2 (v);
+                            v = comp[(std::size_t) u][(std::size_t) j].allpass2 (v, compP[(std::size_t) u][(std::size_t) j]);
                         alignas (16) float lanes[4];
                         _mm_store_ps (lanes, v);
                         sl = lanes[0];
@@ -5554,6 +5561,11 @@ private:
     // round 150: up to 2·bands + 1 segments (the free layout's gaps), 2·bands crossovers
     std::array<Split, maxSegments - 1> split, scSplit;
     std::array<std::array<Split, maxSegments - 1>, maxSegments - 1> comp; // minimum phase: segment k's copy of split j's all-pass
+   #if LYNX_BIQUAD_SSE2
+    // round 191a-C: split / scSplit / comp's coefficients broadcast at each design (LrSplit::pairs)
+    std::array<LrSplit::Pairs, maxSegments - 1> splitP {}, scSplitP {};
+    std::array<std::array<LrSplit::Pairs, maxSegments - 1>, maxSegments - 1> compP {};
+   #endif
     std::array<double, maxSegments - 1> lastF {};
     const float* scL = nullptr;
     const float* scR = nullptr;

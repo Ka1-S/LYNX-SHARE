@@ -661,7 +661,10 @@ private:
 class Quell final : public Effect
 {
 public:
-    explicit Quell (const Tuning& t, const Track* tr = nullptr) : tuning (t), track (tr != nullptr ? *tr : measuredTrack()) {}
+    explicit Quell (const Tuning& t, const Track* tr = nullptr) : tuning (t), track (tr != nullptr ? *tr : measuredTrack())
+    {
+        refreshPairs();
+    }
 
     void prepare (double sampleRate) noexcept override
     {
@@ -677,6 +680,7 @@ public:
         openC = coef (tuning.openMs, sr);
         closeC = coef (tuning.closeMs, sr);
         restGuard.prepare (sr); // round 190zk
+        refreshPairs(); // (round 191a-C)
         reset();
     }
 
@@ -752,9 +756,9 @@ public:
                 for (int k = 0; k < bands - 1; ++k)
                 {
                     __m128 lo, hi;
-                    splitters[(std::size_t) k].run2 (rest, lo, hi);
+                    splitters[(std::size_t) k].run2 (rest, lo, hi, splitPairs[(std::size_t) k]);
                     for (int j = k + 1; j < bands - 1; ++j)
-                        lo = comp[(std::size_t) j][(std::size_t) k].allpass2 (lo);
+                        lo = comp[(std::size_t) j][(std::size_t) k].allpass2 (lo, compPairs[(std::size_t) j][(std::size_t) k]);
                     _mm_store_ps (lanes, lo);
                     band[0][k] = lanes[0];
                     band[1][k] = lanes[1];
@@ -878,6 +882,19 @@ private:
         storeMeters (sumRed, n);
     }
 
+    // round 191a-C: the splits' coefficients broadcast once per design (LrSplit::pairs) for run2 / allpass2
+    void refreshPairs() noexcept
+    {
+       #if LYNX_BIQUAD_SSE2
+        for (int k = 0; k < bands - 1; ++k)
+        {
+            splitters[(std::size_t) k].pairs (splitPairs[(std::size_t) k]);
+            for (int j = 0; j < bands - 1; ++j)
+                comp[(std::size_t) j][(std::size_t) k].pairs (compPairs[(std::size_t) j][(std::size_t) k]);
+        }
+       #endif
+    }
+
     fxsleep::Guard restGuard; // round 190zk: core/FxSleep.h
     int engineRev = 0;
     Tuning tuning;
@@ -886,6 +903,10 @@ private:
     std::array<LrSplit, bands - 1> splitters;
     // comp[j][k]: split j's all-pass applied to band k (k < j)
     std::array<std::array<LrSplit, bands - 1>, bands - 1> comp;
+   #if LYNX_BIQUAD_SSE2
+    std::array<LrSplit::Pairs, bands - 1> splitPairs {}; // round 191a-C: their coefficients broadcast (prepare)
+    std::array<std::array<LrSplit::Pairs, bands - 1>, bands - 1> compPairs {};
+   #endif
     std::array<double, bands> power {}, gainDb {};
     std::array<std::atomic<float>, bands + 1> meter {};
     fitted::Engine matchedEngine;
