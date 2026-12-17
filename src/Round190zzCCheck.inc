@@ -54,7 +54,7 @@
                 settle (10);
             return done();
         };
-        const auto near = [] (double a, double b) { return std::abs (a - b) < 0.001; };
+        const auto nearly = [] (double a, double b) { return std::abs (a - b) < 0.001; };
 
         AudioEngine engine { false };
         engine.setSong (Song::makeDefault());
@@ -93,7 +93,7 @@
                        juce::String ((int) waiting.size()) + " waiting");
                 server->allow ("127.0.0.1");
                 send (message ("/lynx/mixer/1/volume", { osc::floatArg (0.3) }));
-                check ("allowed: /lynx/mixer/1/volume 0.3 moves Insert 1's fader", waitFor ([&] { return near (song.mixer[1].volume, 0.3); }, 3000),
+                check ("allowed: /lynx/mixer/1/volume 0.3 moves Insert 1's fader", waitFor ([&] { return nearly (song.mixer[1].volume, 0.3); }, 3000),
                        juce::String (song.mixer[1].volume, 3));
                 // a bundle (TouchOSC sends one per frame): tempo, a mute, a channel's pan
                 std::vector<std::uint8_t> bundle { '#', 'b', 'u', 'n', 'd', 'l', 'e', 0, 0, 0, 0, 0, 0, 0, 0, 1 };
@@ -105,7 +105,7 @@
                 }
                 send (bundle);
                 check ("a bundle: tempo 133, Insert 2 muted, channel 1 panned left half",
-                       waitFor ([&] { return near (song.bpm, 133.0) && song.mixer[2].muted && near (song.channels[0].pan, -0.5); }, 3000),
+                       waitFor ([&] { return nearly (song.bpm, 133.0) && song.mixer[2].muted && nearly (song.channels[0].pan, -0.5); }, 3000),
                        juce::String (song.bpm) + " / " + juce::String ((int) song.mixer[2].muted) + " / " + juce::String (song.channels[0].pan, 3));
                 check ("OSC moves stay out of the undo history (as a MIDI link's)", ! engine.canUndo());
                 // garbage, a packet over the limit: dropped, counted, the endpoint goes on
@@ -116,7 +116,7 @@
                 send (big);
                 send (message ("/lynx/tempo/up"));
                 check ("malformed and oversized packets are dropped; the next one works",
-                       waitFor ([&] { return near (song.bpm, 134.0); }, 3000) && server->stats().malformed > stats0.malformed && server->stats().oversized > stats0.oversized,
+                       waitFor ([&] { return nearly (song.bpm, 134.0); }, 3000) && server->stats().malformed > stats0.malformed && server->stats().oversized > stats0.oversized,
                        juce::String (server->stats().malformed) + " malformed, " + juce::String (server->stats().oversized) + " oversized");
                 // feedback: the tempo comes back to the device
                 server->sendFeedbackNow();
@@ -135,7 +135,7 @@
                         for (const auto& m : got)
                         {
                             ++received;
-                            tempoBack = tempoBack || (m.address == "/lynx/tempo" && ! m.args.empty() && near (m.args[0].number(), 134.0));
+                            tempoBack = tempoBack || (m.address == "/lynx/tempo" && ! m.args.empty() && nearly (m.args[0].number(), 134.0));
                         }
                 }
                 check ("feedback: the device gets the values back (/lynx/tempo 134)", tempoBack, juce::String (received) + " messages");
@@ -160,7 +160,7 @@
                 const auto bpm = song.bpm;
                 send (message ("/lynx/tempo/up"));
                 settle (300);
-                check ("a forgotten device changes nothing again", near (song.bpm, bpm));
+                check ("a forgotten device changes nothing again", nearly (song.bpm, bpm));
             }
         }
 
@@ -224,7 +224,7 @@
                 check ("the pairing code gives a token", paired.status == 200 && token.length() == 64 && web->pairedBrowsers() == 1, juce::String (paired.status));
                 const auto state = http ("GET", "/state", me, { "X-Lynx-Token: " + token });
                 const auto parsed = juce::JSON::parse (state.body);
-                check ("/state: transport, tempo and the mixer", state.status == 200 && near ((double) parsed["bpm"], song.bpm) && parsed["mixer"].size() >= 3,
+                check ("/state: transport, tempo and the mixer", state.status == 200 && nearly ((double) parsed["bpm"], song.bpm) && parsed["mixer"].size() >= 3,
                        state.body.substring (0, 80));
                 if (zzcShots.isNotEmpty()) // (the page and a /state answer, for a picture in a browser: the round's mock server serves them)
                 {
@@ -232,7 +232,7 @@
                     juce::File (zzcShots + "-phone-state.json").replaceWithText (state.body);
                 }
                 const auto cmd = http ("POST", "/cmd", me, { "X-Lynx-Token: " + token }, "a=%2Flynx%2Fmixer%2F1%2Fvolume&v=0.66");
-                check ("/cmd moves Insert 1's fader", cmd.status == 202 && waitFor ([&] { return near (song.mixer[1].volume, 0.66); }, 3000),
+                check ("/cmd moves Insert 1's fader", cmd.status == 202 && waitFor ([&] { return nearly (song.mixer[1].volume, 0.66); }, 3000),
                        juce::String (cmd.status) + " / " + juce::String (song.mixer[1].volume, 3));
                 check ("/cmd from another page (Origin) is refused",
                        http ("POST", "/cmd", me, { "X-Lynx-Token: " + token, "Origin: http://evil.example" }, "a=%2Flynx%2Fplay").status == 403);

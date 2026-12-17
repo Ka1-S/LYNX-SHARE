@@ -515,6 +515,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "core/LiveChatLog.h" // round 190zz-C (Round190zzCCheck.inc)
 #include "engine/RemoteOsc.h"
 #include "engine/RemoteWeb.h"
+#include "core/RemoteWeb.h"
 #include "ui/LiveChat.h"
 #include "ui/RemoteOscDialog.h"
 #include "ui/SimpleWorkflow.h"
