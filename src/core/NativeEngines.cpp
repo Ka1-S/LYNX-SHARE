@@ -867,7 +867,21 @@ std::string needsText (InstrumentKind kind)
 std::optional<ChannelDef> makeChannel (InstrumentKind kind, const FlAccess& given)
 {
     // round 190zs-B (follow-up 5b): FL's preset folders and the preset files through the process' cache
-    const auto access = withFileCache (given);
+    auto access = withFileCache (given);
+    // round 190zy-B: within this one call, each path's "is the file there" is asked of the file system once (an FPC kit's
+    // 51 samples were each checked about five times while the preset was imported and its pads set: ~0.6 s of file-system
+    // calls per new FPC on WSL's /mnt/c). The answers are the file system's own; nothing is kept past the call.
+    if (access.fileExists)
+    {
+        auto memo = std::make_shared<std::map<std::string, bool>>();
+        access.fileExists = [inner = access.fileExists, memo] (const std::string& path) {
+            if (const auto it = memo->find (path); it != memo->end())
+                return it->second;
+            const bool there = inner (path);
+            memo->emplace (path, there);
+            return there;
+        };
+    }
     const auto* engine = instrumentEngine (kind);
     if (engine == nullptr)
         return std::nullopt;
