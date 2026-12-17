@@ -196,9 +196,9 @@ public:
         for (auto& e : editors)
             if (auto* box = dynamic_cast<juce::ComboBox*> (e.get()))
             {
-                const auto f = getLookAndFeel().getComboBoxFont (*box);
+                const auto f = theme::font (theme::type::body); // (the boxes' font at their 24 px; a box not yet sized has none)
                 for (int o = 0; o < box->getNumItems(); ++o)
-                    comboExtra = juce::jmax (comboExtra, (int) std::ceil (juce::GlyphArrangement::getStringWidth (f, box->getItemText (o))) + 34 - (valueBoxWidth + 36));
+                    comboExtra = juce::jmax (comboExtra, (int) std::ceil (juce::GlyphArrangement::getStringWidth (f, box->getItemText (o))) + comboChrome - (valueBoxWidth + 36));
             }
         const auto width = juce::jmax (500, 2 * theme::space::lg + columns * (columnWidth() + comboExtra) + (columns - 1) * columnGap) + buttonWidths().extra;
         // (the description takes the lines it needs: FL's scripts explain themselves in a paragraph, in its dark box)
@@ -260,10 +260,10 @@ public:
             {
                 // (round 190zp-a: at least as wide as its longest option and the arrow, inside the column: FL's "Quasi-Normal")
                 auto longest = 0.0f;
-                const auto f = getLookAndFeel().getComboBoxFont (*box);
+                const auto f = theme::font (theme::type::body); // (the boxes' font at their 24 px; a box not yet sized has none)
                 for (int o = 0; o < box->getNumItems(); ++o)
                     longest = juce::jmax (longest, juce::GlyphArrangement::getStringWidth (f, box->getItemText (o)));
-                cell = cell.withWidth (juce::jmin (cell.getWidth(), juce::jmax (valueBoxWidth + 36, (int) std::ceil (longest) + 34))).reduced (0, 2);
+                cell = cell.withWidth (juce::jmin (cell.getWidth(), juce::jmax (valueBoxWidth + 36, (int) std::ceil (longest) + comboChrome))).reduced (0, 2);
             }
             editors[i]->setBounds (cell);
         }
@@ -284,6 +284,7 @@ private:
     static constexpr int titleGrowth = ui::dialog::titleRowHeight + 1 - 26 - 8;
     // (round 190zp-a: FL's control cells: the name, the value box, the knob; the dark description box's inner margin)
     static constexpr int labelWidth = 130, valueBoxWidth = 70, columnGap = 20, descriptionPad = 8;
+    static constexpr int comboChrome = 48; // (a list box's arrow, gaps and its label's borders around the text: theme positionComboBoxText)
     static constexpr int columnWidth() { return labelWidth + 6 + valueBoxWidth + 36; }
     int columns = 1;
     // Round 190oo (design review 2, WG-13): the buttons take the width their translation needs (de "Übernehmen" was

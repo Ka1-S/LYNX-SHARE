@@ -263,7 +263,7 @@
             {
                 if (auto* box = dynamic_cast<juce::ComboBox*> (c))
                     for (int o = 0; o < box->getNumItems(); ++o)
-                        whole = whole && juce::GlyphArrangement::getStringWidth (box->getLookAndFeel().getComboBoxFont (*box), box->getItemText (o)) + 20.0f <= (float) box->getWidth();
+                        whole = whole && juce::GlyphArrangement::getStringWidth (box->getLookAndFeel().getComboBoxFont (*box), box->getItemText (o)) + 40.0f <= (float) box->getWidth(); // (arrow 14 + 12 + 2, the label's borders 10)
                 if (auto* s = dynamic_cast<juce::Slider*> (c); s != nullptr && s->getMinimum() < 0.0)
                     bipolar = (bool) s->getProperties().getWithDefault ("lynxBipolar", false);
             }
