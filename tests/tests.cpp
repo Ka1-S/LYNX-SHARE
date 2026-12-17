@@ -18602,3 +18602,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Keys190zgbTests.inc" // round 190zg-b (0.1.35 UX part 3, keys and accessibility): Audio editor / Tracker keys in the key map
 #include "Look190zgTests.inc" // round 190zg-c (0.1.35 UX part 3, the look): Text size for literal sizes, colour-blind state pairs, theme fixes kept by tests
 #include "StaleDrag190znTests.inc" // round 190zn-B (issue #515): a drag whose release the window manager took ends at once
+#include "LiveAutoFilter190zvATests.inc" // round 190zv-A (0.1.35 B4 Live rows): Live Auto Filter modulation laws (Peak Controller / Filter, revision 24)

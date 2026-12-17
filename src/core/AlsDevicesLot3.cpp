@@ -14,6 +14,7 @@
 #include "core/AnvilBus.h"
 #include "core/DynamicsSuite.h"
 #include "core/Effects.h"
+#include "core/LiveAutoFilter.h"
 #include "core/FacetEq.h"
 #include "core/MixSuite.h"
 #include "core/Rack.h"
@@ -537,7 +538,7 @@ float peakDecayValue (double ms, double bpm) noexcept
     return unit ((d - 5.0) / 123.0);
 }
 
-CutoffModulation cutoffModulation (double c0, double lfoDepth, double envDepth, bool turnOver) noexcept
+CutoffModulation cutoffModulation (double c0, double lfoDepth, double envDepth, bool turnOver, double envHeadroom, int points, double top) noexcept
 {
     // the output o = E'·peak + L'·(w + 1)/2 (bases 0) and the cutoff = y0 + S·o: S = ±(2L + |E|) carries both at full
     // scale without clipping the output; a negative E (or `turnOver`, an LFO alone) turns the curve over, and the LFO
@@ -545,15 +546,16 @@ CutoffModulation cutoffModulation (double c0, double lfoDepth, double envDepth, 
     CutoffModulation m;
     const auto L = std::abs (lfoDepth), E = envDepth;
     const auto sign = E < 0.0 || (turnOver && std::abs (E) < 1.0e-12) ? -1.0 : 1.0;
-    const auto span = std::max (2.0 * L + std::abs (E), 1.0e-6);
+    const auto span = std::max (2.0 * L + std::abs (E) * std::max (1.0, envHeadroom), 1.0e-6);
     const auto S = sign * span;
     m.invert = sign < 0.0;
     m.lfoAmount = peakLfoAmountValue (2.0 * L / span);
     m.peakAmount = peakAmountValue (std::abs (E) / span);
     const auto y0 = c0 - sign * L;
-    constexpr int points = 33;
-    for (int i = 0; i < points; ++i)
-        m.curve.push_back (unit (y0 + S * (double) i / (double) (points - 1)));
+    const auto n = std::max (2, points);
+    const auto highest = std::clamp (top, 0.0, 1.0);
+    for (int i = 0; i < n; ++i)
+        m.curve.push_back ((float) std::clamp (y0 + S * (double) i / (double) (n - 1), 0.0, highest));
     return m;
 }
 
@@ -612,7 +614,10 @@ void autoFilterModulation (const Element& device, const Context& context, Transl
     const auto random = type == 5 || (type == 6 && ! newer);
     // a falling saw alone (no envelope) is the rising one with the curve turned over
     const auto fallingSaw = lfoOn && ! envOn && type == 4;
-    const auto m = cutoffModulation (out.slot.params[1], lfoOn ? lfoDepth : 0.0, envOn ? envDepth : 0.0, fallingSaw);
+    // (round 190zv-A) the follower's level passes 1 on loud input and Live's cutoff follows it to the range's ends: the curve
+    // carries it up to 4 × (legacy) / 6 × (AutoFilter2), in 1025 points; the legacy device's cutoff stops at pitch 135
+    const auto m = cutoffModulation (out.slot.params[1], lfoOn ? lfoDepth : 0.0, envOn ? envDepth : 0.0, fallingSaw, newer ? 6.0 : 4.0, 1025,
+                                     newer ? 1.0 : (double) filterCutoffValue (hzOfLiveNote (135.0)));
     Translated::Modulator mod;
     mod.controller = makeEffectSlot (EffectKind::peakController);
     auto& p = mod.controller.params;
@@ -624,6 +629,10 @@ void autoFilterModulation (const Element& device, const Context& context, Transl
     p[6] = 0.5f;                                         // LFO tension (linear)
     p[10] = 0.0f;                                        // Mute off: the audio passes
     p[11] = 0.0f;                                        // Ramp off
+    // round 190zv-A: the controller plays Live's Auto Filter law (hidden; core/LiveAutoFilter.h, EffectSlot::engineRev 24 on):
+    // the follower's attack / release as the device's own, the LFO on the legacy device's grid (its lead set by Hz or synced)
+    const auto lfoSynced = newer || (int) manual (device, "Lfo/RateType", 0) == 1;
+    p[liveaf::lawParam] = liveaf::lawValue (newer ? liveaf::autoFilter2 : lfoSynced ? liveaf::legacySynced : liveaf::legacyFree);
     mod.param = 1;
     mod.curve = m.curve;
     if (envOn)
@@ -632,10 +641,13 @@ void autoFilterModulation (const Element& device, const Context& context, Transl
         const auto release = newer ? manual (device, "Envelope_Release", 0.25) * 1000.0 : manual (device, "Release", 200.0); // [DATA s / ms]
         const auto attack = newer ? manual (device, "Envelope_Attack", 0.001) * 1000.0 : manual (device, "Attack", 6.0);
         p[3] = peakDecayValue (release, context.bpm);
-        mod.notes.push_back (text ("envelope follower: amount %.2f as %.1f semitones at a full-scale peak (measured), release %.0f ms as a straight fall",
-                                   envRaw, envSemitones, release));
-        if (attack > 1.0)
-            mod.notes.push_back (text ("envelope follower attack %.1f ms (the Peak Controller rises at once)", attack));
+        // (round 190zv-A) the law's follower [MEASURED: the legacy device's Attack / Release are its time constants;
+        // AutoFilter2's measured at one setting, taken as proportional]
+        p[liveaf::attackParam] = liveaf::secondsValue (attack / 1000.0 * (newer ? liveaf::af2AttackScale : 1.0));
+        p[liveaf::releaseParam] = liveaf::secondsValue (release / 1000.0 * (newer ? liveaf::af2ReleaseScale : 1.0));
+        // (round 190zv-A: the controller follows with Live's attack / release and smoother at revision 24 on)
+        mod.notes.push_back (text ("envelope follower: amount %.2f as %.1f semitones per unit of its level (measured)", envRaw, envSemitones)
+                             + text (", attack %.1f ms, release %.0f ms", attack, release));
         if (manualBool (device, "SideChain/OnOff", false))
         {
             const auto side = sideInputOf (device);

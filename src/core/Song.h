@@ -1562,7 +1562,12 @@ struct EffectSlot
     // say so at their code ("Round 190zf (EffectSlot::engineRev 20)").
     // 22 (round 190zk; 21 is not used here: round 190zj's 21 is ChannelDef's): law 1 of LYNX's reverbs (Atrium, Epoch Verb, Foil Plate, Halo, Horizon) runs its tank without the
     // 1e-18 offset (renders run with flush-to-zero), so a reverb that has heard nothing sleeps; the round's other fixes under 22 say so at their code.
-    int engineRev = 22;
+    // 24 (round 190zv-A; 23 is round 190zq's): Live's Auto Filter modulation as an .als import carries it
+    // (core/LiveAutoFilter.h, measured on Live 12 renders): a Peak Controller holding the hidden Auto Filter law (set only
+    // by that translator) follows the envelope per sample with the device's attack / release and smoother and reads its
+    // LFO where the Filter will be at the end of the next block (on the legacy device's 100-sample grid); a Filter in its
+    // Live law runs a state-variable filter and glides a moved cutoff across the block. Below 24 both play as before.
+    int engineRev = 24;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot
