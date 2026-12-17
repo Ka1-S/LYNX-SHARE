@@ -221,7 +221,8 @@ public:
     static std::unique_ptr<juce::AlertWindow> makeSignatureWindow (int numerator, int denominator, juce::Component* associated);
     static inline int gridContrast = 1;
     static inline bool invertGrid = true;
-    static inline int timeSegments = 0;
+    static int initialTimeSegments(); // (round 190zy-C: the start value; LYNX_PR_TIME_SEGMENTS=0..4 for measurements)
+    static inline int timeSegments = initialTimeSegments();
     // Round 190on (research190oe P10, core/StackedLanes.h): stacked controller lanes. The LYNX extra's switch (Pattern and
     // Simple layouts; the Clip-launch layout always offers them) and the lane set, both kept in ui-options.txt
     // (prStackedLanesExtra, prStackedLanes). The "+" beside the bottom lane's chooser adds a lane above it.
@@ -277,6 +278,15 @@ public:
     std::function<double()> launchedPlayhead;
 
 private:
+    // round 190zy-C: the Time segments in view at this paint (their rectangle and the columns they cover wholly, [c0, c1)),
+    // and the rows' vertical runs: kept here so a paint allocates nothing once they have grown
+    struct ShadeSpan
+    {
+        juce::Rectangle<float> rect;
+        int c0 = 0, c1 = 0;
+    };
+    std::vector<ShadeSpan> shadeSpans;
+    std::vector<std::pair<int, int>> shadeRowRuns;
     // round 190im (R15): what the frame step saw of the view (a change it did not make = a scroll by hand), and the
     // song's publish count at the last mouse press (a gesture that changed it = an edit)
     double followSeenScroll = 0.0, followSeenZoom = 0.0;
