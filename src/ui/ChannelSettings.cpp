@@ -1744,7 +1744,9 @@ public:
     {
         if (item.label == nullptr || *item.label == 0)
             return {};
-        if (textcache::stringWidth (theme::font (7.0f, true), theme::caps (tr (item.label))) <= box.getWidth())
+        // (round 190zx: at the floor the captions really shrink to, 7 px times the layout's scale: a scaled editor such as
+        // Drumaxx drew "RETR..." at 10 px while this measured at 7 px)
+        if (textcache::stringWidth (theme::font (juce::jmax (7.0f, 7.0f * layoutFactor()), true), theme::caps (tr (item.label))) <= box.getWidth())
             return {};
         return ui::captionroom::shortForm (item.label);
     }
@@ -1838,7 +1840,7 @@ public:
                 && juce::String (item.label).length() > 2)
             {
                 const auto r = layoutRect (item);
-                const auto w = juce::GlyphArrangement::getStringWidth (theme::font (r.getHeight() * 0.6f, true), item.label);
+                const auto w = lynx::textcache::stringWidth (theme::font (r.getHeight() * 0.6f, true), item.label);
                 const auto left = (item.style & plugui::alignLeft) != 0;
                 const auto x0 = left ? r.getX() : r.getRight() - juce::jmin (w, r.getWidth());
                 if (pageArt == skin::Art::toxic)
@@ -1861,10 +1863,10 @@ public:
         if (fitCache.size() > 4096)
             fitCache.clear();
         auto h = font.getHeight();
-        for (auto w = juce::GlyphArrangement::getStringWidth (font, text); w > width && h > floor;)
+        for (auto w = lynx::textcache::stringWidth (font, text); w > width && h > floor;)
         {
             h = juce::jmax (floor, h - 0.5f);
-            w = juce::GlyphArrangement::getStringWidth (font.withHeight (h), text);
+            w = lynx::textcache::stringWidth (font.withHeight (h), text);
         }
         fitCache.emplace (key, h);
         return h;
@@ -1890,7 +1892,7 @@ public:
             const auto shown = caps (tr (text));
             const auto h = fittedHeight (shown, captionFont, r.getWidth(), juce::jmax (7.0f, 7.0f * f));
             g.setFont (h == captionFont.getHeight() ? captionFont : captionFont.withHeight (h));
-            g.drawFittedText (shown, r.toNearestInt(), j, 1, 1.0f);
+            lynx::textcache::drawFittedText (g, shown, r.toNearestInt(), j, 1, 1.0f);
             if (h != captionFont.getHeight())
                 g.setFont (captionFont); // (the items after it draw with the caption's font, as before)
         };
@@ -2027,7 +2029,7 @@ public:
                                 const auto h = fittedHeight (label, optionFont, cell.getWidth(), juce::jmax (7.0f, 7.0f * f));
                                 if (h != optionFont.getHeight())
                                     g.setFont (optionFont.withHeight (h));
-                                g.drawFittedText (label, cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                                lynx::textcache::drawFittedText (g, label, cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                                 if (h != optionFont.getHeight())
                                     g.setFont (optionFont);
                             }
@@ -2054,7 +2056,7 @@ public:
                             else
                             {
                                 g.setFont (keyFont.withHeight (h));
-                                g.drawFittedText (keyText, box.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                                lynx::textcache::drawFittedText (g, keyText, box.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                                 g.setFont (keyFont); // (as before, for the items after it)
                             }
                         }
@@ -2079,7 +2081,12 @@ public:
                     {
                         auto box = r;
                         if (item.label != nullptr)
-                            caption (item.label, roomyCaption (item, box.removeFromTop (12.0f * f)), false, juce::Justification::centred);
+                        {
+                            // (round 190zx, text-fit gate: Drumaxx's "RETR..." over its 20 px stepper: the short form, as knobs)
+                            const auto room = roomyCaption (item, box.removeFromTop (12.0f * f));
+                            const auto brief = briefCaption (item, room);
+                            caption (brief.isNotEmpty() ? brief.toRawUTF8() : item.label, room, false, juce::Justification::centred);
+                        }
                         skin::valuePlate (g, box, radius::sm * f);
                         g.setColour (colour::textPrimary);
                         g.setFont (font (juce::jmax (9.0f, 12.0f * f), true));
@@ -2095,7 +2102,7 @@ public:
                                         : transistorBass && juce::String (item.param) == "Program" ? juce::String (noteNames[((whole % 12) + 12) % 12]) + juce::String (whole / 12)
                                         : transistorBass && (juce::String (item.param) == "Sequence number" || juce::String (item.param) == "Patch number") ? juce::String (whole + 1)
                                                                                        : juce::String (whole);
-                        g.drawFittedText (text, box.withTrimmedRight (8.0f * f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                        lynx::textcache::drawFittedText (g, text, box.withTrimmedRight (8.0f * f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
                         g.setColour (colour::textSecondary);
                         g.drawText (juce::String::fromUTF8 ("\xe2\x96\xb4"), box.withTrimmedLeft (box.getWidth() - 10.0f * f).withHeight (box.getHeight() * 0.5f), juce::Justification::centred, false);
                         g.drawText (juce::String::fromUTF8 ("\xe2\x96\xbe"), box.withTrimmedLeft (box.getWidth() - 10.0f * f).withTrimmedTop (box.getHeight() * 0.5f), juce::Justification::centred, false);
@@ -2269,7 +2276,7 @@ public:
         auto text = [&] (const juce::String& t, juce::Colour c, juce::Justification j = juce::Justification::centred) {
             g.setColour (c);
             g.setFont (font (juce::jmax (8.0f, juce::jmin (12.0f * f, r.getHeight() * 0.62f))));
-            g.drawFittedText (t, r.reduced (4.0f * f, 1.0f).toNearestInt(), j, 1, 1.0f);
+            lynx::textcache::drawFittedText (g, t, r.reduced (4.0f * f, 1.0f).toNearestInt(), j, 1, 1.0f);
         };
         if (id == "drumaxxkit")
         {
@@ -2646,7 +2653,7 @@ public:
             else
             {
                 g.setFont (nameFont.withHeight (h));
-                g.drawFittedText (k->getName(), area, juce::Justification::centred, 1, 1.0f);
+                lynx::textcache::drawFittedText (g, k->getName(), area, juce::Justification::centred, 1, 1.0f);
                 g.setFont (nameFont);
             }
         }
@@ -2864,7 +2871,7 @@ private:
             skin::button (g, cell, false, false, accent, radius::sm * f);
             g.setColour (colour::textPrimary);
             g.setFont (font (juce::jmax (8.0f, juce::jmin (11.0f * f, cell.getHeight() * 0.5f)), true));
-            g.drawFittedText (caps[i], cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+            lynx::textcache::drawFittedText (g, caps[i], cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
         }
         g.setColour (colour::textSecondary);
         g.setFont (font (juce::jmax (8.0f, 10.0f * f)));
@@ -3018,7 +3025,7 @@ private:
         const auto text = tr ("Program {0}", { juce::String (prog->program + 1) }) + "   "
                         + (prog->sequencer ? tr ("sequencer on") : tr ("sequencer off"))
                         + (prog->transpose != 0 ? "   " + tr ("transpose {0}", { juce::String (prog->transpose) }) : juce::String());
-        g.drawFittedText (text, r.reduced (6.0f * f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
+        lynx::textcache::drawFittedText (g, text, r.reduced (6.0f * f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
     }
 
     // FL's program row (round 190mc, discussion #202; TSynthEditorForm): the sequence's and the patch's names (a click
@@ -3064,7 +3071,7 @@ private:
                 skin::button (g, cell, i == 1 && bank->edited, false, accent, radius::sm * f);
                 g.setColour (colour::textPrimary);
                 g.setFont (font (juce::jmax (8.0f, 10.0f * f), true));
-                g.drawFittedText ((i == 0 ? tr ("Read") : tr ("Write")).toUpperCase(), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f); // (FL: READ / WRITE)
+                lynx::textcache::drawFittedText (g, (i == 0 ? tr ("Read") : tr ("Write")).toUpperCase(), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f); // (FL: READ / WRITE)
             }
         }
     }
@@ -3206,7 +3213,7 @@ private:
             skin::button (g, cell, false, false, accent, radius::sm * f);
             g.setColour (colour::textPrimary);
             g.setFont (font (juce::jmax (8.0f, juce::jmin (10.0f * f, cell.getHeight() * 0.45f)), true));
-            g.drawFittedText (caps[i], cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+            lynx::textcache::drawFittedText (g, caps[i], cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
         }
     }
 
@@ -3228,7 +3235,7 @@ private:
         skin::button (g, cell, false, false, accent, radius::sm * f);
         g.setColour (colour::textPrimary);
         g.setFont (font (juce::jmax (8.0f, juce::jmin (10.0f * f, cell.getHeight() * 0.5f)), true));
-        g.drawFittedText (which == "tbseqmidicopy" ? tr ("Copy as MIDI") : tr ("Export MIDI..."), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+        lynx::textcache::drawFittedText (g, which == "tbseqmidicopy" ? tr ("Copy as MIDI") : tr ("Export MIDI..."), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
     }
 
     std::vector<Note> transistorBassNotes() const
@@ -4070,7 +4077,7 @@ public:
                 continue;
             const auto h = scaled (19.0f);
             g.setFont (theme::font (juce::jlimit (10.0f, 18.0f, scaled (12.5f)), true));
-            const auto w = (float) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), caption) + scaled (16.0f);
+            const auto w = (float) lynx::textcache::stringWidth (g.getCurrentFont(), caption) + scaled (16.0f);
             juce::Path tab;
             const auto x0 = r.getX() + scaled ((float) captionLeft);
             tab.startNewSubPath (x0, r.getY());
@@ -4128,7 +4135,7 @@ public:
             // 24 units); the file name gives the room up. English keeps its 24 units.
             // Round 190wt (audit W3 #3): English "File" was "F..." too: the label's own border takes 10 px of the 24, so
             // the caption takes its text's width plus that border (the file name still gets at least 112 units).
-            const auto fileNeeds = (juce::GlyphArrangement::getStringWidth (fileLabel.getFont(), fileLabel.getText())
+            const auto fileNeeds = (lynx::textcache::stringWidth (fileLabel.getFont(), fileLabel.getText())
                                     + (float) fileLabel.getBorderSize().getLeftAndRight() + 2.0f) / scale;
             const auto fileExtra = juce::jlimit (0, 40, (int) std::ceil (fileNeeds) - 24);
             fileLabel.setBounds (R (11, 15, 24 + fileExtra, 15));
@@ -5820,7 +5827,7 @@ public:
             }
             g.setColour (colour::textPrimary);
             g.setFont (font (theme::px (18.0f), true));
-            g.drawFittedText (digitText (spec), badge.withTrimmedRight (9.0f).reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centredRight, 1, 1.0f);
+            lynx::textcache::drawFittedText (g, digitText (spec), badge.withTrimmedRight (9.0f).reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centredRight, 1, 1.0f);
             if (joinLeft) // (round 190wt: RANGE's caption spans its whole column, past the badge, as FL's runs past it: "RA..." was cut)
                 caption = caption.withX (badge.getX()).withWidth (b.getWidth());
         }
@@ -5837,7 +5844,7 @@ public:
         // ru "ДИАПАЗОН", pl "PANORAMA" were "TON…", "ДИАП…", "PAN…"); English draws as before
         const auto text = caps (label);
         g.setFont (fittedFont (font (type::caption, true), text, (float) caption.toNearestInt().getWidth() - 4.0f)); // (2 px a side: >= 4 px between)
-        g.drawFittedText (text, caption.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+        lynx::textcache::drawFittedText (g, text, caption.toNearestInt(), juce::Justification::centred, 1, 1.0f);
     }
 
     void paint (juce::Graphics& g) override
@@ -5879,7 +5886,7 @@ public:
             // under the knob when the whole does not fit, as FL does; the hint bar keeps the whole)
             if (valueText.containsChar (' ') && textcache::stringWidth (g.getCurrentFont(), valueText) > valueArea.getWidth())
                 valueText = valueText.upToFirstOccurrenceOf (" ", false, false);
-            g.drawFittedText (valueText, valueArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+            lynx::textcache::drawFittedText (g, valueText, valueArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
         }
         g.setColour (theme::colour::textSecondary);
         drawCaption (g, caption);
@@ -6409,7 +6416,15 @@ public:
             };
             return s;
         };
-        timeGate = knob ([timeSpec] { return timeSpec (TR_NOOP ("Gate: long notes are cut to this length (Off = no limit)"), 1446, 1446, true); },
+        timeGate = knob ([timeSpec] {
+                             auto s = timeSpec (TR_NOOP ("Gate: long notes are cut to this length (Off = no limit)"), 1446, 1446, true);
+                             // round 190zx (FL 2026 capture fl-knobmenu-time-gate-set): FL's Set › 1/4 step .. 4 steps
+                             for (const auto& [name, beats] : std::initializer_list<std::pair<const char*, double>> {
+                                      { TR_NOOP ("1/4 step"), 1.0 / 16.0 }, { TR_NOOP ("1/2 step"), 1.0 / 8.0 }, { TR_NOOP ("1 step"), 0.25 },
+                                      { TR_NOOP ("2 steps"), 0.5 }, { TR_NOOP ("3 steps"), 0.75 }, { TR_NOOP ("4 steps"), 1.0 } })
+                                 s.presets.push_back ({ tr (name), (double) channelmisc::flTimeKnobValue (beats) });
+                             return s;
+                         },
                          [] (const ChannelDef& d) { return d.misc.gateBeats > 0.0f ? (double) channelmisc::flTimeKnobValue (d.misc.gateBeats) : 1446.0; },
                          [] (ChannelDef& d, double v) {
                              const auto i = juce::roundToInt (v);
@@ -6650,7 +6665,7 @@ public:
                 text << ": " << RootKeyboard::keyName (current()->misc.rootNote); // FL's "Root note: C5"
             const auto h = 19.0f * s;
             g.setFont (theme::font (juce::jlimit (10.0f, 18.0f, 12.5f * s), true));
-            const auto w = (float) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text) + 16.0f * s;
+            const auto w = (float) lynx::textcache::stringWidth (g.getCurrentFont(), text) + 16.0f * s;
             juce::Path tab;
             tab.startNewSubPath (r.getX(), r.getY());
             tab.lineTo (r.getX() + w, r.getY());
@@ -7007,8 +7022,12 @@ public:
         g.setColour (theme::colour::bg2);
         g.fillRoundedRectangle (nameArea.toFloat(), theme::radius::sm);
         g.setColour (current >= 0 ? theme::colour::textPrimary : theme::colour::textSecondary);
-        g.setFont (theme::font (theme::type::body));
-        g.drawText (current >= 0 ? currentName : tr ("Presets"), nameArea.reduced (6, 0), juce::Justification::centredLeft, true);
+        // (round 190zx, text-fit gate: "Pr..." in the narrow box of a small channel window: as the title look, the 7 px
+        // floor first and the "Presets" placeholder left out where even that does not fit)
+        const auto shown = current >= 0 ? currentName : tr ("Presets");
+        const auto inner = nameArea.reduced (6, 0).toFloat();
+        if (current >= 0 || textcache::stringWidth (theme::font (7.0f), shown) <= inner.getWidth())
+            ui::drawFittingText (g, shown, inner, juce::Justification::centredLeft, theme::font (theme::type::body), 7.0f);
     }
 
     void mouseMove (const juce::MouseEvent&) override
@@ -7382,7 +7401,7 @@ public:
         // (round 190zg: pt-BR "LIGADO" takes a smaller size rather than "LIGA…": FrameKnob::fittedFont)
         const auto text = caps (getButtonText());
         g.setFont (FrameKnob::fittedFont (font (type::caption, true), text, (float) getWidth()));
-        g.drawFittedText (text, juce::Rectangle<int> (0, (int) FrameKnob::headerCaptionTop, getWidth(), 10), juce::Justification::centred, 1, 1.0f);
+        lynx::textcache::drawFittedText (g, text, juce::Rectangle<int> (0, (int) FrameKnob::headerCaptionTop, getWidth(), 10), juce::Justification::centred, 1, 1.0f);
     }
 };
 

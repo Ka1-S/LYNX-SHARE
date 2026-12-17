@@ -435,9 +435,12 @@ struct RemoteControl::Impl final : juce::Thread
 #elif JUCE_WINDOWS
         pid = (juce::int64) GetCurrentProcessId();
 #endif
-        writeDiscovery (discovery, juce::JSON::toString (object ({
+        // round 190zx (190zs decision 9): the record is written (fsync + rename) at the start of the API's own thread,
+        // not on the message thread; the folder / file checks stay here, so a refused folder still stops the API at once
+        remote_files::checkDiscoveryTarget (discovery);
+        discoveryJson = juce::JSON::toString (object ({
             { "protocol", protocol }, { "host", "127.0.0.1" }, { "port", listener.getBoundPort() },
-            { "token", token }, { "pid", pid }, { "appVersion", JUCE_APPLICATION_VERSION_STRING } }), true));
+            { "token", token }, { "pid", pid }, { "appVersion", JUCE_APPLICATION_VERSION_STRING } }), true);
         startThread();
     }
 
@@ -627,6 +630,21 @@ struct RemoteControl::Impl final : juce::Thread
 
     void run() override
     {
+        try
+        {
+            writeDiscovery (discovery, discoveryJson);
+        }
+        catch (const std::exception& e)
+        {
+            juce::Logger::writeToLog ("LYNX Remote Control did not start: " + juce::String (e.what()));
+            state->active = false;
+            return;
+        }
+        catch (...)
+        {
+            state->active = false;
+            return;
+        }
         while (state->active && ! threadShouldExit())
         {
             if (listener.waitUntilReady (true, 100) <= 0)
@@ -642,6 +660,7 @@ struct RemoteControl::Impl final : juce::Thread
     juce::StreamingSocket listener;
     juce::File discovery;
     juce::String token;
+    juce::String discoveryJson; // (round 190zx: written by run())
 };
 
 RemoteControl::RemoteControl (std::unique_ptr<Impl> value) : impl (std::move (value)) {}

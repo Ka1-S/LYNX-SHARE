@@ -159,6 +159,9 @@ public:
     void recentDownloadsSwitched();
     static void recentDownloadsSwitchedEverywhere();
     void openRecentDownloadsForCheck(); // (--round190vjshot: the ALL tab with Recent downloads open)
+    // round 190zx (audit eee64a / f3bb83): what a drag of the selected row (file == File()) or of `file`'s row carries:
+    // the drag description (empty: no such row, or it does not drag) and the ghost picture, as a mouse drag makes them
+    juce::String dragForCheck (const juce::File& file, juce::Image& ghost) const;
     std::function<void()> onPreviewVolumeChanged;             // the preview volume knob moved (the main window saves it)
 
     // The sample preview volume slider on the preview strip (0..125%, engine.setPreviewVolume): follows the engine.

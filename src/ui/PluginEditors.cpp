@@ -389,7 +389,7 @@ public:
                 text = pluginheader::modeLine (kind, fx->params, engine.getSong().bpm);
         g.setColour (colour::textSecondary);
         g.setFont (font (type::small));
-        g.drawFittedText (text, area.reduced (10.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
+        lynx::textcache::drawFittedText (g, text, area.reduced (10.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
     }
 
     // round 135: the MIX caption of a LYNX engine toggles the mix lock (the reference reverbs: click the MIX label)
@@ -641,7 +641,7 @@ public:
     // whole value.
     static juce::String shortReadout (const juce::String& full, const juce::Font& f, float width)
     {
-        if (juce::GlyphArrangement::getStringWidth (f, full) <= width || ! full.contains (" ("))
+        if (lynx::textcache::stringWidth (f, full) <= width || ! full.contains (" ("))
             return full;
         return full.upToFirstOccurrenceOf (" (", false, false).trimEnd();
     }
@@ -907,7 +907,7 @@ public:
         g.setFont (font (type::small));
         g.setColour (colour::textSecondary);
         // where it is: only when it fits whole (round 170k2: no "(I…" stub beside the name)
-        if (const auto where = "(" + trackName() + ")"; ! plugui::hostedElsewhere && juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), where) <= text.getWidth() - 9.0f)
+        if (const auto where = "(" + trackName() + ")"; ! plugui::hostedElsewhere && lynx::textcache::stringWidth (g.getCurrentFont(), where) <= text.getWidth() - 9.0f)
             g.drawText (where, text.withTrimmedLeft (8.0f), juce::Justification::centredLeft, false);
 
         if (usesBar())
@@ -982,7 +982,7 @@ public:
         const auto locked = isMixItem (item) && pluginheader::isMixLocked (kind);
         if (locked) // round 135: the locked MIX caption is boxed in the accent colour
         {
-            const auto w = juce::jmin (r.getWidth(), juce::GlyphArrangement::getStringWidth (font (juce::jmax (8.0f, 9.5f * scale()), true), caps (tr (item.label))) + 10.0f);
+            const auto w = juce::jmin (r.getWidth(), lynx::textcache::stringWidth (font (juce::jmax (8.0f, 9.5f * scale()), true), caps (tr (item.label))) + 10.0f);
             g.setColour (accent.withAlpha (0.25f));
             g.fillRoundedRectangle (r.withSizeKeepingCentre (w, r.getHeight()), 3.0f);
             g.setColour (accent);
@@ -1253,7 +1253,7 @@ public: // (the class stays public from here, as before)
                     auto f = juce::Font (font (r.getHeight() * 0.78f, false));
                     f.setExtraKerningFactor (0.55f);
                     const auto gap = r.getHeight() * 0.35f;
-                    const auto w1 = juce::GlyphArrangement::getStringWidth (f, first), w2 = juce::GlyphArrangement::getStringWidth (f, second);
+                    const auto w1 = lynx::textcache::stringWidth (f, first), w2 = lynx::textcache::stringWidth (f, second);
                     auto x = r.getCentreX() - (w1 + gap + w2) * 0.5f;
                     g.setFont (f);
                     g.setColour (skin::captionColour().withAlpha (0.42f));
@@ -1270,7 +1270,7 @@ public: // (the class stays public from here, as before)
                     {
                         juce::Font f (font (r.getHeight() * 0.62f, true));
                         f.setExtraKerningFactor (0.12f);
-                        const auto tw = juce::jmin (r.getWidth() * 0.7f, juce::GlyphArrangement::getStringWidth (f, item.label));
+                        const auto tw = juce::jmin (r.getWidth() * 0.7f, lynx::textcache::stringWidth (f, item.label));
                         g.setFont (f);
                         g.drawText (item.label, r, juce::Justification::centred, false);
                         const auto gap = 8.0f * s, y = r.getCentreY() - 1.0f * s;
@@ -1335,7 +1335,7 @@ public: // (the class stays public from here, as before)
                     skin::valuePlate (g, box, radius::sm);
                     g.setColour (hot ? colour::textPrimary : colour::textSecondary);
                     g.setFont (font (juce::jmax (8.0f, 9.0f * s)));
-                    g.drawFittedText (valueText (param, value), box.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                    lynx::textcache::drawFittedText (g, valueText (param, value), box.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                 }
                 if (hasStyle (item, plugui::captionAbove))
                 {
@@ -1346,7 +1346,7 @@ public: // (the class stays public from here, as before)
                     g.setFont (font (juce::jmax (8.0f, 10.5f * s * skin::captionScale()), skin::captionScale() > 1.0f));
                     {
                         const auto box = below.withHeight (13.0f * s * skin::captionScale()).expanded (10.0f * s, 0.0f);
-                        g.drawFittedText (shortReadout (valueText (param, value), g.getCurrentFont(), box.getWidth()), box.toNearestInt(), juce::Justification::centred, 1, 1.0f); // (round 190ye)
+                        lynx::textcache::drawFittedText (g, shortReadout (valueText (param, value), g.getCurrentFont(), box.getWidth()), box.toNearestInt(), juce::Justification::centred, 1, 1.0f); // (round 190ye)
                     }
                 }
                 else if (hasStyle (item, plugui::hoverValue)) // round tp172b5: the caption, the value under it on hover / drag
@@ -1597,7 +1597,7 @@ public: // (the class stays public from here, as before)
                             }
                             g.setColour (o == chosen && fx.enabled ? juce::Colours::white : juce::Colours::white.withAlpha (hot ? 0.95f : 0.75f));
                             g.setFont (font (juce::jmax (7.0f, juce::jmin (h * 0.58f, 8.5f * s)), true));
-                            g.drawFittedText (caps (texts[(std::size_t) o]), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                            lynx::textcache::drawFittedText (g, caps (texts[(std::size_t) o]), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                             continue;
                         }
                         g.setColour (juce::Colours::black.withAlpha (0.5f));
@@ -1693,7 +1693,7 @@ public: // (the class stays public from here, as before)
                     skin::hwKey (g, key, on && fx.enabled, hot);
                     g.setColour (on ? juce::Colours::white : juce::Colours::white.withAlpha (0.7f));
                     g.setFont (font (juce::jmax (7.0f, k * 0.4f), true));
-                    g.drawFittedText (on ? tr ("ON") : tr ("OFF"), key.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                    lynx::textcache::drawFittedText (g, on ? tr ("ON") : tr ("OFF"), key.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                     g.setColour (skin::captionColour().getAlpha() > 0 ? skin::captionColour() : colour::textPrimary);
                     if (item.label != nullptr)
                         ui::drawFittingText (g, caps (tr (item.label)), r.withTrimmedLeft (k * 1.3f + 6.0f * s), juce::Justification::centredLeft,
@@ -1794,7 +1794,7 @@ public: // (the class stays public from here, as before)
                                              juce::Justification::centredLeft, menuFont, 7.0f);
                     }
                     if (hot)
-                        g.fillRect (juce::Rectangle<float> (r.getX(), r.getBottom() - 2.0f * s, juce::jmin (r.getWidth(), juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), t)), 1.0f * s));
+                        g.fillRect (juce::Rectangle<float> (r.getX(), r.getBottom() - 2.0f * s, juce::jmin (r.getWidth(), lynx::textcache::stringWidth (g.getCurrentFont(), t)), 1.0f * s));
                     break;
                 }
                 if (skin::ledReadouts() && hasStepArrows (item)) // round tp172d: EchoBoy's style display — a red LED window, step arrows left
@@ -1894,7 +1894,7 @@ public: // (the class stays public from here, as before)
         g.setFont (f);
         const auto area = r.reduced (5.0f * s, 0.0f).toNearestInt();
         g.setColour (juce::Colour (0xffff3020).withAlpha (enabled ? 1.0f : 0.45f));
-        g.drawFittedText (text, area, j, 1, 1.0f);
+        lynx::textcache::drawFittedText (g, text, area, j, 1, 1.0f);
     }
 
     // a small drawing of an EQ band's response (peak, shelves, cuts, band-pass, notch)
@@ -3020,7 +3020,7 @@ public: // (the class stays public from here, as before)
             const auto port = effectMidiInPort (fx);
             const juce::Font f (theme::font (juce::jmax (8.0f, 11.0f * scale())));
             const auto caption = tr ("MIDI Input Port Number:");
-            const auto w = juce::GlyphArrangement::getStringWidth (f, caption) + 6.0f * scale();
+            const auto w = lynx::textcache::stringWidth (f, caption) + 6.0f * scale();
             g.setFont (f);
             g.setColour (theme::colour::textSecondary);
             g.drawText (caption, r.withWidth (w).toNearestInt(), juce::Justification::centredLeft, false);
@@ -4248,7 +4248,7 @@ public: // (the class stays public from here, as before)
         {
             g.setColour (colour::bg2);
             g.setFont (font (juce::jmax (10.0f, juce::jmin (28.0f, r.getHeight() * 0.22f)), true));
-            g.drawFittedText (caps (utf8 (effectInfo (kind).name)), r.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+            lynx::textcache::drawFittedText (g, caps (utf8 (effectInfo (kind).name)), r.toNearestInt(), juce::Justification::centred, 1, 1.0f);
         }
 
         if (item.label != nullptr && *item.label != 0)
@@ -4306,7 +4306,7 @@ public: // (the class stays public from here, as before)
             g.setColour (colour::bg3);
             g.fillRect (plate);
             g.setColour (colour::textSecondary);
-            g.drawFittedText (caps (tr (range.name)), plate.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+            lynx::textcache::drawFittedText (g, caps (tr (range.name)), plate.toNearestInt(), juce::Justification::centred, 1, 1.0f);
         }
 
         drawParametricEqCurve (g, graph, fx.params, juce::jmax (8000.0, engine.getTransport().sampleRate.load()), fx.enabled, eqSelected, eqRange, false,

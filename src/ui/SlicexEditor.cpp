@@ -1,4 +1,5 @@
 #include "core/SampleFiles.h"
+#include "ui/BrowserFileDrop.h" // (round 190zx, issue #526)
 #include "engine/SafeText.h"
 #include "ui/SlicexEditor.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
@@ -1788,6 +1789,7 @@ private:
 
 class SlicexEditor final : public juce::Component,
                            public juce::FileDragAndDropTarget,
+                           public ui::BrowserFileDropTarget, // (round 190zx, issue #526: the Browser's own drag too)
                            private juce::ChangeListener,
                            private juce::Timer
 {

@@ -1,5 +1,5 @@
 ---
-source: efa5939535
+source: d48e28015d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Strona Ogólne okna Ustawienia, z kartami stron na górze](/assets/img/wiki/settings-general.webp)
@@ -58,6 +58,7 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 | `Nazwy nut`, `Czarne klawisze` | Nazwy angielskie, germańskie lub solfeżowe, z krzyżykami albo bemolami |
 | `Styl pluginów` | Wygląd okien wbudowanych pluginów: automatyczny albo jeden styl dla każdego pluginu |
 | `Animacje`, `Częstotliwość animacji` | Animacje interfejsu i to, jak często poruszają się kursor odtwarzania i mierniki |
+| `Wolniejsza animacja, gdy LYNX SHARE działa w tle` | Windows i macOS: gdy fokus ma inny program, kursor odtwarzania i mierniki poruszają się najwyżej 30 razy na sekundę (domyślnie włączone; oszczędza CPU) |
 | `Rysuj z użyciem GPU (Direct2D)` | Wyłącz, jeśli sterownik grafiki się wiesza albo ekran migocze |
 | Uruchamianie | Ekran powitalny, dźwięk startowy i szukanie nowych pluginów w tle przy każdym starcie |
 | Edycja | Klawiatura jako pianino, zostawianie otwartych edytorów kanałów, zapamiętywanie czasu przeszukiwania, zapętlanie rozciągniętych klipów patternów |

@@ -1,5 +1,5 @@
 ---
-source: 1bbce1aa88
+source: bdb709abb4
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Chaque titre ci-dessous est un problème. Si le vôtre n'y figure pas, signalez-le comme décrit à la fin.
@@ -92,6 +92,8 @@ Si c'est un seul projet qui plante, utilisez `Fichier › Ouvrir sans plugins ti
 | Linux | PipeWire (natif), JACK et ALSA. Au premier démarrage, LYNX SHARE ouvre le premier de ces pilotes qui a des périphériques |
 
 ASIO est un modèle de pilote Windows et n'existe que sous Windows. `Options › Assistant de configuration (langue, audio, dossiers de plugins)...` teste aussi le périphérique audio. Voir [Configuration audio](/wiki/audio-setup/).
+
+ASIO4ALL garde son propre choix de périphériques pour chaque programme, d'après le chemin du programme. Une nouvelle installation de LYNX SHARE, ou une nouvelle version dans un autre dossier, peut démarrer sur un périphérique choisi par ASIO4ALL lui-même, souvent pas votre interface. Si vous n'entendez rien avec ASIO4ALL, cliquez sur `Réglages du pilote...` et activez-y votre interface (et désactivez les autres périphériques).
 
 ### Linux : le son craque
 

@@ -12,7 +12,7 @@
 #include "ui/I18n.h"
 #include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a: menukey::place)
 #include "ui/Motion.h" // (issue #501, round 190yv: the read-out's glide and fade)
-#include "ui/TextCache.h" // (integration 190zw: drawFittingText measures and lays out through the cache)
+#include "ui/TextCache.h" // (round 190zx: drawFittingText)
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
 #include "ui/WindowOwner.h"
@@ -524,6 +524,13 @@ void addValueItems (juce::PopupMenu& menu, juce::Component& target, AudioEngine*
     addItemWithHint (menu, tr ("Reset ({0})", { spec.text (spec.defaultValue) }), true, [spec, set, engine] {
         namedValueEdit (engine, undonames::Action::valueReset, [&] { set (spec.defaultValue); });
     }, resetHint());
+    if (! spec.presets.empty()) // round 190zx: FL's "Set" submenu (Time GATE / Arpeggiator TIME: 1/4 step .. 4 steps)
+    {
+        juce::PopupMenu presets;
+        for (const auto& [name, value] : spec.presets)
+            presets.addItem (name, true, std::abs (current - value) < 1.0e-6, [set, value = value] { set (value); });
+        menu.addSubMenu (tr ("Set"), presets);
+    }
 
     if (engine != nullptr && spec.target)
         addAutomationItem (menu, *engine, *spec.target, true);
@@ -913,9 +920,9 @@ void hideValueTip()
 void drawFittingText (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, juce::Justification just, juce::Font font,
                       float minHeight, float room)
 {
-    // (integration 190zw: since round 190zp-a every plugin editor's caption, value, tab and menu text comes through here on
-    // every paint; JUCE 8 shapes the text again for each width and for drawFittedText. The widths and the laid-out line come
-    // from ui/TextCache.h: the same floats and the same glyphs, shaped once per text, font and box)
+    // round 190zx (owner: plugin windows' paint; integration 6 measured ui::drawFittingText 17.4 M -> 28.3 M instructions in
+    // Lattice Mod's paint after 190zp-a's caption room): the widths come from ui::textcache (shaped once per font and text,
+    // not at every paint) and the glyphs are drawn from its kept layouts; the same widths, sizes and glyphs as before
     room = juce::jmax (area.getWidth(), room);
     auto width = textcache::stringWidth (font, text);
     for (auto h = font.getHeight(); width > room && h > minHeight;)

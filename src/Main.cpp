@@ -317,6 +317,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
 #include "ui/PluginMonitorWindow.h"
 #include "ui/LoopStarterWindow.h" // (round 190zc-W: its check)
 #include "ui/TouchKeyboard.h"
+#include "core/ChannelMiscFx.h" // round 190zx: --round190zxshot (the Gate knob's Set values)
 #include "ui/AutomationUi.h"
 #include "core/GrossBeatLocator.h"
 #include "ui/PluginSkin.h"
@@ -2814,6 +2815,29 @@ public:
             return;
         }
 
+        if (args.contains ("--round190zxshot")) // round 190zx: the LYNX side of the pair shots (src/Round190zxCheck.inc)
+        {
+            setApplicationReturnValue (runRound190zxShot (args[args.indexOf ("--round190zxshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round190zxtest")) // round 190zx: #525 rounded tabs, Touch keyboard label, MIDI remote control, eee64a / f3bb83 (src/Round190zxCheck.inc)
+        {
+            juce::String log, result;
+            try
+            {
+                result = round190zxCheck (log);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[args.indexOf ("--round190zxtest") + 1].unquoted()).replaceWithText (log + "round190zx=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--issues190zstest")) // round 190zs: #521 / #522 titles, #524 Delta listen, 5d (src/Issues190zsCheck.inc)
         {
             juce::String log, result;
@@ -14377,6 +14401,8 @@ private:
         const auto hosting190zoAResult = hosting190zoACheck (hosting190zoALog);
         juce::String issues190zsLog; // round 190zs: #521 / #522 plugin window titles, #524 Delta listen (src/Issues190zsCheck.inc)
         const auto issues190zsResult = issues190zsCheck (issues190zsLog);
+        juce::String round190zxLog; // round 190zx: #525, the Touch keyboard's label, MIDI remote control, eee64a / f3bb83 (src/Round190zxCheck.inc)
+        const auto round190zxResult = round190zxCheck (round190zxLog);
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = undo190spCheck (undo190spLog);
@@ -16194,6 +16220,7 @@ private:
                         && resfix190zoDResult == "OK" // (round 190zo-D)
                         && hosting190zoAResult == "OK" // (round 190zo-A)
                         && issues190zsResult == "OK" // (round 190zs)
+                        && round190zxResult == "OK" // (round 190zx)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -16326,6 +16353,7 @@ private:
                << "resfix190zoD=" << resfix190zoDResult << (resfix190zoDResult == "OK" ? juce::String() : " | " + resfix190zoDLog.replace ("\n", "; ")) << "\n"
                << "hosting190zoA=" << hosting190zoAResult << (hosting190zoAResult == "OK" ? juce::String() : " | " + hosting190zoALog.replace ("\n", "; ")) << "\n"
                << "issues190zs=" << issues190zsResult << (issues190zsResult == "OK" ? juce::String() : " | " + issues190zsLog.replace ("\n", "; ")) << "\n"
+               << "round190zx=" << round190zxResult << (round190zxResult == "OK" ? juce::String() : " | " + round190zxLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -27583,6 +27611,7 @@ private:
 #include "Round190zcWCheck.inc" // round 190zc-W: 0.1.35 B13 tool windows (event editor Edit menu, shortcuts export, palette, Finish dock...)
 #include "Hosting190zoACheck.inc" // round 190zo-A: Remote API edits with big hosted plugin states
 #include "Issues190zsCheck.inc" // round 190zs: #521 / #522 plugin window titles, #524 Delta listen
+#include "Round190zxCheck.inc" // round 190zx: 0.1.35 polish (#525, Touch keyboard label, MIDI remote control, eee64a / f3bb83)
 #include "Round190zgCCheck.inc" // round 190zg-c: 0.1.35 UX part 3, the look
 #include "Round190zpCheck.inc" // round 190zp (lead): the Notes window's context keys, demo mode
 #include "Round190zpACheck.inc" // round 190zp-a: 0.1.35 UX part 4, the look (editor captions, Export window, F1 sheet)

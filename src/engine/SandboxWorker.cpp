@@ -265,11 +265,13 @@ private:
         juce::lynxTimedParamIndices = timedIndices.data();
         juce::lynxTimedParamOffsets = timedOffsets.data();
         juce::lynxTimedParamValues = timedValues.data();
+        const auto started = juce::Time::getHighResolutionTicks(); // (round 190zx: SharedBlock::childMs)
         if (frames > 0)
         {
             juce::AudioBuffer<float> buffer (pointers.data(), channels, frames);
             plugin->processBlock (buffer, midiBuffer);
         }
+        shared->childMs = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - started) * 1000.0;
         juce::lynxTimedParamCount = 0;
         // (rollup 0.1.30) what the plugin sent out, for the parent's buffer
         int outCount = 0;

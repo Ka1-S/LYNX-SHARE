@@ -1,5 +1,5 @@
 ---
-source: 2ade46d778
+source: 547ea287b0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Strona Audio w oknie Ustawienia, z jeszcze niewybranym urządzeniem wyjściowym](/assets/img/wiki/settings-audio.webp)
@@ -48,7 +48,8 @@ W Linuksie przy pierwszym uruchomieniu otwiera się pierwszy z PipeWire, JACK i 
 | `Odtwórz dźwięk testowy` | Odtwarza dźwięk testowy przez urządzenie wyjściowe |
 | `Nagrywaj audio z wejścia` | Nagrywa pierwsze dwa kanały wejścia do nowego insertu, gdy żaden insert nie jest uzbrojony |
 | `Format pliku` | Nagrania to WAV 24-bit lub WAV 32-bit float, z częstotliwością próbkowania urządzenia |
-| `Zmierz opóźnienie w obie strony` | Odtwarza 8 kliknięć z `Wyjście ping` do `Wejście ping` przez kabel lub pętlę zwrotną i mierzy opóźnienie, żeby ujęcia lądowały tam, gdzie je zagrałeś |
+| `Zmierz opóźnienie w obie strony` | Odtwarza 8 kliknięć z `Wyjście ping` do `Wejście ping` przez kabel lub pętlę zwrotną i mierzy opóźnienie, żeby ujęcia lądowały tam, gdzie je zagrałeś. Gdy kliknięcia wracają zbyt ciche (na przykład z prawie całkiem skręconego wyjścia słuchawkowego), przez 3 sekundy gra cichy szum i opóźnienie jest wyznaczane z niego |
+| `Mierz ponownie przy każdym otwarciu urządzenia` | Dla pętli zwrotnej, która zostaje podłączona: opóźnienie w obie strony może się nieco zmieniać przy każdym starcie sterownika, więc pomiar jest powtarzany sekundę po otwarciu urządzenia. Domyślnie wyłączone, bo odtwarza kliknięcia na wyjściu ping |
 | `Precyzyjna korekta (próbki)` | Przesuwa każde nowe ujęcie. Wartość dodatnia oznacza wcześniej na Playliście |
 | `Ścieżka metronomu` | Ścieżka Mixera, przez którą gra metronom. `---` to Master. Klik nigdy nie trafia do eksportu |
 | `Odtwarzaj obcięte nuty przy transporcie` | Odtwarza nuty, które przecinają pozycję startu |
@@ -116,6 +117,8 @@ Jeśli LYNX SHARE zakończy działanie podczas otwierania urządzenia, na przyk�
 - Z PipeWire, gdy nazwane urządzenie zostanie odłączone, LYNX SHARE wraca do `System default` i zachowuje rozmiar bufora.
 - Jeśli PipeWire otwiera urządzenie, ale nigdy nie prosi LYNX SHARE o dźwięk, po półtorej sekundy pojawia się komunikat. Dzieje się tak, gdy nie działa menedżer sesji (WirePlumber), który łączy strumienie. Uruchom go, na przykład poleceniem `systemctl --user start wireplumber`, albo wybierz ALSA.
 - `Stan` pokazuje też obciążenie procesora przez audio i liczy zerwania dźwięku (niedobory bufora). Gdy wejście jest otwarte, pokazuje latencję wejścia i pełną pętlę (round trip): zmierzoną, jeśli `Zmierz opóźnienie w obie strony` ma wynik dla tej konfiguracji, a w przeciwnym razie wartości sterownika.
+- Sterowniki często podają mniejsze opóźnienie, niż jest naprawdę. ASIO4ALL z interfejsem USB pomija około 4 ms, a `Windows Audio (współdzielony)` może pominąć dużo więcej. Bez pomiaru ujęcia lądują wtedy o tyle za późno. Zmierz opóźnienie w obie strony raz dla każdego sterownika, urządzenia, częstotliwości próbkowania i rozmiaru bufora, kablem lub pętlą zwrotną z wyjścia do wejścia. Bez pętli zwrotnej nic nie może go zmierzyć i używane są wartości sterownika.
+- ASIO4ALL zapamiętuje wybór urządzeń osobno dla każdego programu. Jeśli LYNX SHARE milczy z ASIO4ALL, kliknij `Ustawienia sterownika...` i włącz tam swój interfejs.
 - Sterowniki i urządzenia możesz wylistować bez otwierania okna. Zobacz `--devices` w [Wierszu poleceń](/wiki/command-line/).
 
 ## Jeśli przychodzisz z FL Studio: jego opcje bufora

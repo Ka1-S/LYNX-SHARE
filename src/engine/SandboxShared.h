@@ -108,6 +108,10 @@ struct SharedBlock
     // prepares it again when this differs from its own; before, it kept the rate it opened at, so an export at another
     // rate than the device's (with the playing instance, round 190jb) played it out of tune
     alignas (8) double sampleRate;
+    // round 190zx (audit H-bridge32 18abbc): how long the plugin's processBlock took in the child (ms; the child writes
+    // it). The parent's whole round trip minus this is what running it in a separate process / the 32-bit bridge costs
+    // per block (shown in the Plugin performance monitor)
+    alignas (8) double childMs;
 };
 // one layout for the 64-bit LYNX and the 32-bit bridge (x86 MinGW aligns doubles to 8 as x64 does; alignas pins it)
 static_assert (offsetof (SharedBlock, transport) == 40 && sizeof (SharedBlock::Transport) == 64, "SharedBlock layout");

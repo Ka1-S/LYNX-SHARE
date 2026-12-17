@@ -1,5 +1,5 @@
 ---
-source: efa5939535
+source: d48e28015d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Settings penceresinin General sayfası, üstte sayfa sekmeleri](/assets/img/wiki/settings-general.webp)
@@ -58,6 +58,7 @@ Ayarlar penceresinin sekiz sayfası vardır: Audio, MIDI, General, Theme, Files,
 | `Nota adları`, `Siyah tuşlar` | İngilizce, Germen veya solfej adları; diyez veya bemolle |
 | `Plugin stili` | Dahili plugin pencerelerinin görünümü: otomatik ya da her plugin için tek bir stil |
 | `Animasyonlar`, `Animasyon hızı` | Arayüz animasyonları ve çalma imlecinin ile ölçerlerin ne sıklıkla hareket ettiği |
+| `LYNX SHARE arka plandayken daha yavaş animasyon` | Windows ve macOS: Odak başka bir programdayken çalma imleci ve ölçerler saniyede en fazla 30 kez hareket eder (varsayılan olarak açık; CPU tasarrufu sağlar) |
 | `GPU ile çiz (Direct2D)` | Grafik sürücüsü çöküyorsa ya da ekran titriyorsa kapatın |
 | Startup | Açılış ekranı, açılış sesi ve her açılışta arka planda yeni plugin aramak |
 | Editing | Klavyeden piyano, kanal editörlerini açık tutmak, arama süresini hatırlamak, esnetilmiş pattern kliplerini döngüye almak |

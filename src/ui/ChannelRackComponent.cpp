@@ -3767,7 +3767,23 @@ void ChannelRackComponent::mouseDown (const juce::MouseEvent& e)
         }
 
         case Area::mute:
-            if (flmods::popup (e.mods) || flmods::ctrl (e.mods))
+            if (flmods::popup (e.mods))
+            {
+                // round 190zx (FL 2026 capture fl-rack-ledmenu: the mute switch's right-click is a menu, "Solo" and "Lock
+                // active/mute state" first; Ctrl+click still solos at once, Shift+click still locks)
+                juce::PopupMenu menu;
+                menu.addItem (tr ("Solo") + "\t" + tr ("Ctrl+click"), [this, row] {
+                    if (row < (int) engine.getSong().channels.size())
+                        solo (row);
+                });
+                const auto locked = engine.getSong().channels[(std::size_t) row].soloLock;
+                menu.addItem (tr ("Lock active/mute state") + "\t" + tr ("Shift+click"), true, locked, [this, row] {
+                    if (row < (int) engine.getSong().channels.size())
+                        toggleSoloLock (row);
+                });
+                menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+            }
+            else if (flmods::ctrl (e.mods))
                 solo (row);
             else if (e.mods.isShiftDown()) // round 190ih (DE-11), FL's manual: "Lock state - (Shift+Click) a Mute icon"
                 toggleSoloLock (row);
@@ -4326,7 +4342,7 @@ ui::Hint ChannelRackComponent::hintAt (juce::Point<int> p)
     switch (area)
     {
         case Area::mute:
-            h.text = name + " - " + tr ("Click: mute.  Ctrl+click or right-click: solo.  Alt+click: solo within its filter group.  Shift+click: lock the mute state");
+            h.text = name + " - " + tr ("Click: mute.  Ctrl+click: solo.  Right-click: Solo / Lock menu.  Alt+click: solo within its filter group.  Shift+click: lock the mute state");
             if (actsOnSelection (row, rackgroup::Control::muteSwitch, false)) // issue #390 (round 190ut, LYNX extra)
                 h.text << "  " << tr ("(every selected channel follows)");
             break;

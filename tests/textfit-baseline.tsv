@@ -5,18 +5,19 @@
 # Sampler window, Slicex, FPC, DirectWave and Gross Beat cut none; the other surfaces are at or under their old rows
 # round 190zp-a: the editors' captions take the free room beside them (up to halfway to where a neighbour's caption reaches), then the
 # language's short form (@knob caption:); read-outs / tabs / switches / menus the 7 px floor; Linux draws ja / ko / zh with LYNX CJK (run r5)
-en	25
-zh-Hans	10
-zh-Hant	10
-nl	69
-fr	115
-de	69
-id	64
-it	101
-ja	10
-ko	10
-pl	89
-pt-BR	127
-ru	132
-es	125
-tr	56
+# round 190zx: re-measured on the merged 0.1.35 head with 190zj's editors and this round's fixes (Helix's value menus / captions / tabs at the 7 px floor or a filter shape, EQUO's 10k / 20k, WaveShaper's stepper, Love Philter's ON, the channel window's preset box, the steppers' short forms): en 25 -> 0, CJK 10 -> 0, the others about halved again
+en	0
+zh-Hans	0
+zh-Hant	0
+nl	29
+fr	43
+de	28
+id	27
+it	40
+ja	0
+ko	0
+pl	39
+pt-BR	45
+ru	66
+es	58
+tr	22

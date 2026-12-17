@@ -1,5 +1,5 @@
 ---
-source: efa5939535
+source: d48e28015d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![设置窗口的常规页面，顶部是各个页面标签](/assets/img/wiki/settings-general.webp)
@@ -58,6 +58,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 | `音名`、`黑键` | 英语式、德语式或固定唱名式的音名，用升号或降号 |
 | `插件风格` | 内置插件窗口的外观：自动，或所有插件统一一种风格 |
 | `动画`、`动画速率` | 界面动画，以及播放头和电平表的刷新频率 |
+| `LYNX SHARE 在后台时降低动画速率` | Windows 和 macOS：当其他程序拥有焦点时，播放头和电平表每秒最多刷新 30 次（默认开启；节省 CPU） |
 | `使用GPU绘制（Direct2D）` | 如果显卡驱动崩溃或屏幕闪烁，请关闭它 |
 | 启动 | 启动画面、启动音效，以及每次启动时在后台查找新插件 |
 | 编辑 | 电脑键盘当钢琴、保持通道编辑器打开、记住定位时间、循环被拉伸的样式片段 |

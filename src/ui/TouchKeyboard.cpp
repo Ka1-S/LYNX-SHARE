@@ -22,6 +22,7 @@
 #include "ui/SettingsPages.h"
 #include "ui/SimpleLook.h"
 #include "ui/Theme.h"
+#include "ui/TextCache.h"
 #include "ui/ToolWindow.h"
 
 namespace lynx
@@ -1493,6 +1494,11 @@ public:
         if (id == "colour") return &colourButton;
         if (id == "preset") return &presetButton;
         if (id == "chordSet") return &chordSet;
+        if (id == "target") // (round 190zx: "Plays: ...", its text brought up to date first)
+        {
+            refreshForSnapshot();
+            return &target;
+        }
         return nullptr;
     }
     void touchChangedForCheck() { touchChanged(); }
@@ -1538,7 +1544,7 @@ public:
         }
         sustain.setBounds (bar.removeFromLeft (100));
         bar.removeFromLeft (8);
-        target.setBounds (bar);
+        const auto topFree = bar;
 
         auto row = area.removeFromTop (32).reduced (10, 4);
         const auto mode = scalekeys::current().mode;
@@ -1600,6 +1606,7 @@ public:
                 }
             }
         }
+        placeTarget (topFree, row.withTrimmedLeft (10));
         if (win && keys2.isVisible())
         {
             const auto [bottom, top] = touchpads::rowHeights (touchState(), (float) area.getHeight());
@@ -1615,6 +1622,28 @@ public:
     }
 
 private:
+    // round 190zx: "Plays: <channel>" took only what the top bar left (~50 px in English: "Plays: K..."). It now goes to
+    // the top bar when its whole text fits there, else to the free part of the second row when that one is wider
+    // (between the row's controls and Preset), else to the wider of the two (cut at the end, the name's start kept)
+    void placeTarget (juce::Rectangle<int> topFree, juce::Rectangle<int> rowFree)
+    {
+        targetTop = topFree;
+        targetRow = rowFree;
+        const auto need = juce::roundToInt (std::ceil (textcache::stringWidth (target.getFont(), target.getText())))
+                          + target.getBorderSize().getLeftAndRight() + 2;
+        const auto onTop = topFree.getWidth() >= need || topFree.getWidth() >= rowFree.getWidth();
+        target.setBounds (onTop ? topFree : rowFree.removeFromRight (juce::jmin (rowFree.getWidth(), need)));
+    }
+
+    void setTargetText (const juce::String& text)
+    {
+        if (target.getText() == text)
+            return;
+        target.setText (text, juce::dontSendNotification);
+        if (! targetTop.isEmpty() || ! targetRow.isEmpty())
+            placeTarget (targetTop, targetRow);
+    }
+
     void setMode (scalekeys::Mode mode)
     {
         releaseAll(); // (the notes held in the old mode stop)
@@ -1978,10 +2007,9 @@ private:
             lastChannel = channel;
         }
         const auto& song = engine.getSong();
-        target.setText (channel >= 0 && channel < (int) song.channels.size()
-                            ? tr ("Plays: {0}", { lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name) })
-                            : tr ("Select a channel in the Channel Rack"),
-                        juce::dontSendNotification);
+        setTargetText (channel >= 0 && channel < (int) song.channels.size()
+                           ? tr ("Plays: {0}", { lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name) })
+                           : tr ("Select a channel in the Channel Rack"));
         // the key, the shared settings and the project's chord set may change elsewhere
         const auto keyText = projectKeyText (song);
         if (keyButton.getButtonText() != tr ("Key: {0}", { keyText }))
@@ -2042,6 +2070,7 @@ public:
 
 private:
     juce::Label range, target, strumLabel;
+    juce::Rectangle<int> targetTop, targetRow; // (round 190zx: the two places "Plays: ..." can take)
     juce::ComboBox sizeBox, velocityMode, complexity, spread, chordSet;
     juce::Slider fixedVelocity, strum;
     juce::ToggleButton labels, lock, strumDown, sustain;

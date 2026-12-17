@@ -90,6 +90,15 @@ bool isBridged32 (const juce::AudioPluginInstance& plugin);
 // Any sandbox proxy (Options' separate process, "Make bridged" or the 32-bit bridge): its editor is a window of another
 // process, so it can't be docked inside the main window (issue #116).
 bool isSandboxedPlugin (const juce::AudioPluginInstance& plugin);
+// Round 190zx (audit H-bridge32 18abbc): what a sandboxed plugin's blocks cost since it was made: `blocks` answered,
+// `totalMs` of the audio thread's round trips and `pluginMs` of that inside the plugin's processBlock (the child's own
+// clock); totalMs - pluginMs is the cost of the separate process / 32-bit bridge. Zero for any other plugin.
+struct SandboxBlockCost
+{
+    std::uint64_t blocks = 0;
+    double totalMs = 0.0, pluginMs = 0.0;
+};
+SandboxBlockCost sandboxBlockCost (const juce::AudioPluginInstance& plugin);
 // Round 190ye (--selftest, shots): the stand-in a separate-process plugin's window shows (FL's TBridgedEditorForm), with
 // the given show / hide calls in place of the child's window; nullptr where plugins can't run in another process.
 std::unique_ptr<juce::AudioProcessorEditor> makeBridgedStandInForCheck (juce::AudioProcessor& processor, std::function<void (juce::int64)> show,

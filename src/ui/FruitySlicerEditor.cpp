@@ -1,4 +1,5 @@
 #include "core/SampleFiles.h"
+#include "ui/BrowserFileDrop.h" // (round 190zx, issue #526)
 #include "engine/SafeText.h"
 #include "ui/FruitySlicerEditor.h"
 #include "engine/SafeWrite.h"
@@ -282,6 +283,7 @@ public:
 // ---------------------------------------------------------------------------------------------------------------
 class FruitySlicerEditor final : public juce::Component,
                                  public juce::FileDragAndDropTarget,
+                                 public ui::BrowserFileDropTarget, // (round 190zx, issue #526: the Browser's own drag too)
                                  private juce::ChangeListener
 {
     struct Wheel

@@ -7,9 +7,11 @@
 #include "core/Preferences.h"
 #include "core/ChordReadout.h"
 
+#include <array>
 #include <atomic>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -657,6 +659,20 @@ private:
     void loadUiSettings();
     void saveUiSettings();
     bool persistent = true;
+    // round 190zx (190zp's monkey gate: a 2.1 s UI stall in setLayoutStyle): the three styles' workspace layout texts.
+    // A switch keeps the old style's text here and writes its file on safewrite's writer thread; the other styles' files
+    // are read once on a background thread (prefetchStyleLayouts, started with the first switch call), so a switch reads
+    // no file on the message thread unless that read has not finished yet. An entry with no value = not read yet; an
+    // empty string = the style has no saved layout.
+    struct StyleLayoutTexts
+    {
+        std::mutex lock;
+        std::array<std::optional<juce::String>, 3> text;
+        bool started = false; // (message thread only)
+    };
+    std::shared_ptr<StyleLayoutTexts> styleLayoutTexts = std::make_shared<StyleLayoutTexts>();
+    void prefetchStyleLayouts();
+    juce::String styleLayoutText (layoutstyle::Style style); // the saved text ("" = none); reads the file only on a miss
     // (round 190zo-D: setAsyncLynxOpen; LYNX_SYNC_OPEN=1 in the environment: the open as before, for A/B measurements)
     bool asyncLynxOpen = persistent && juce::SystemStats::getEnvironmentVariable ("LYNX_SYNC_OPEN", {}).isEmpty();
     bool nextOpenWithoutPlugins = false; // --no-plugins (round 190ap)

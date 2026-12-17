@@ -308,3 +308,4 @@ countries:
 "@knob caption: Slave to host playback" = "Slave to host"
 "@knob caption: Modulator" = "Mod"
 "@knob caption: Carrier" = "Car"
+"@knob caption: Retrig" = "Rtg"

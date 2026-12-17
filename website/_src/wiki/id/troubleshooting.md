@@ -1,5 +1,5 @@
 ---
-source: 1bbce1aa88
+source: bdb709abb4
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Setiap judul di bawah adalah satu masalah. Jika masalahmu tidak ada di sini, laporkan seperti dijelaskan di bagian akhir.
@@ -92,6 +92,8 @@ Jika hanya satu proyek yang membuatnya crash, pakai `File › Buka tanpa plugin 
 | Linux | PipeWire (native), JACK, dan ALSA. Pada peluncuran pertama LYNX SHARE membuka yang pertama di antaranya yang punya perangkat |
 
 ASIO adalah model driver Windows dan hanya ada di Windows. `Opsi › Wizard penyiapan (bahasa, audio, folder plugin)...` juga menguji perangkat audio. Lihat [Pengaturan audio](/wiki/audio-setup/).
+
+ASIO4ALL menyimpan pilihan perangkatnya sendiri untuk setiap program, berdasarkan path program tersebut. Instalasi baru LYNX SHARE, atau versi baru di folder lain, bisa mulai dengan perangkat yang dipilih ASIO4ALL sendiri, sering kali bukan interface Anda. Jika Anda tidak mendengar apa pun dengan ASIO4ALL, klik `Pengaturan driver...` lalu nyalakan interface Anda di sana (dan matikan perangkat lainnya).
 
 ### Linux: suara terputus-putus
 

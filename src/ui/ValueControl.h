@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 #include <functional>
 #include <optional>
 
@@ -44,6 +46,9 @@ struct ValueSpec
     // Hz): that spec, and the conversions from / to this control's value. Empty = this spec.
     std::shared_ptr<const ValueSpec> typeInSpec;
     std::function<double (double)> toTypeIn, fromTypeIn;
+    // round 190zx (FL 2026 capture: the Channel settings' Time GATE and Arpeggiator TIME knobs): FL's "Set" submenu right
+    // after Reset, values by name ("1/4 step" ... "4 steps"); empty = none
+    std::vector<std::pair<juce::String, double>> presets;
 
     juce::String text (double value) const;
     std::optional<double> parse (const juce::String& typed) const;

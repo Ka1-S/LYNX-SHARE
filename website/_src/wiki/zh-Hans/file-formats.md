@@ -1,5 +1,6 @@
 ---
-source: 16fe8a573b
+source: a7efb8c109
+review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36
 ---
 LYNX SHARE 把工程保存为 `.lynx` 文件。它也能打开其他程序的工程，加载常见的音频文件，并导出供其他程序使用的音频、MIDI 和工程。下表列出了 0.1.33 alpha 的所有格式。
 
@@ -43,6 +44,8 @@ LYNX SHARE 把工程保存为 `.lynx` 文件。它也能打开其他程序的工
 | `.ncw` | 作为采样或音频片段 | 不支持 | Kontakt 的压缩采样 |
 | `.fst` | 从浏览器 | 不支持 | FL Studio 原生插件的预设。仅限 LYNX SHARE 有对应引擎的插件 |
 | `.fsc` | 钢琴卷帘和事件编辑器 | 钢琴卷帘和事件编辑器 | FL Studio 乐谱和自动化文件 |
+| `.agr` | Groove Pool 的 `导入律动文件...` | 不支持 | Ableton Live 律动文件：模板的音符时值与重音，以及 Base、Quantize、Timing、Random 和 Velocity。Live 套装自带的 Groove Pool 随 `.als` 一起导入 |
+| `.scr` | 列在打字键盘菜单的 `布局` 下，来自 FL Studio 的 `Typing to piano` 文件夹和 LYNX SHARE 自己的文件夹 | 不支持 | FL Studio 打字键盘布局。部分支持：读取各键的音符和锁定的键 |
 | `.lynxpreset`、`.fxp`、`.fxb`、`.vstpreset` | 宿主插件预设菜单中的 `加载预设文件...` | `保存预设...` 和 `导出预设文件...` | 第三方插件预设。`.fxp` 和 `.fxb` 用于 VST2 插件，`.vstpreset` 用于 VST3 插件，并且只在插件于 LYNX SHARE 内部运行时可用 |
 | 视频文件 | `文件 › 导入 › 视频文件...` 会把视频放到播放列表上 | 导出窗口中的 `同时写出带此混音的视频` | 导入在 Windows 和 macOS 上使用系统解码器，在 Linux 上需要 FFmpeg。导出需要 FFmpeg |
 

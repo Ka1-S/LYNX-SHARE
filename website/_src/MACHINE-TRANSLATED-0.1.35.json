@@ -1,5 +1,5 @@
 {
- "note": "Machine translations made in round 190xn (0.1.35); native review planned for 0.1.36. Front matter \"review:\" marks each md body; catalog-wiki entries carry \"review\". Store listings: the \"Samples and presets\" line in store/listings/*.md (14 languages).",
+ "note": "Machine translations made in round 190xn (0.1.35); native review planned for 0.1.36. Front matter \"review:\" marks each md body; catalog-wiki entries carry \"review\". Store listings: the \"Samples and presets\" line in store/listings/*.md (14 languages). Round 190zx added machine-translated parts to wiki/file-formats (the .agr and .scr rows), wiki/audio-setup, wiki/settings, wiki/troubleshooting and the ui key faq.a5 (the .agr sentence).",
  "languages": {
   "de": {
    "articles_and_tutorials": [
@@ -35,7 +35,8 @@
     "wiki/sync-with-hardware",
     "wiki/touch-and-gamepad",
     "wiki/troubleshooting",
-    "wiki/updates"
+    "wiki/updates",
+    "wiki/file-formats"
    ],
    "plugin_pages": [
     "fx-anvil-bus",
@@ -85,7 +86,8 @@
     "wk.support.t",
     "wk.support.s",
     "faq.q22",
-    "faq.a22"
+    "faq.a22",
+    "faq.a5"
    ]
   },
   "es": {
@@ -122,7 +124,8 @@
     "wiki/sync-with-hardware",
     "wiki/touch-and-gamepad",
     "wiki/troubleshooting",
-    "wiki/updates"
+    "wiki/updates",
+    "wiki/file-formats"
    ],
    "plugin_pages": [
     "fx-anvil-bus",
@@ -172,7 +175,8 @@
     "wk.support.t",
     "wk.support.s",
     "faq.q22",
-    "faq.a22"
+    "faq.a22",
+    "faq.a5"
    ]
   },
   "fr": {
@@ -209,7 +213,8 @@
     "wiki/sync-with-hardware",
     "wiki/touch-and-gamepad",
     "wiki/troubleshooting",
-    "wiki/updates"
+    "wiki/updates",
+    "wiki/file-formats"
    ],
    "plugin_pages": [
     "fx-anvil-bus",
@@ -259,7 +264,8 @@
     "wk.support.t",
     "wk.support.s",
     "faq.q22",
-    "faq.a22"
+    "faq.a22",
+    "faq.a5"
    ]
   },
   "id": {
@@ -296,7 +302,8 @@
     "wiki/sync-with-hardware",
     "wiki/touch-and-gamepad",
     "wiki/troubleshooting",
-    "wiki/updates"
+    "wiki/updates",
+    "wiki/file-formats"
    ],
    "plugin_pages": [
     "fx-anvil-bus",
@@ -346,7 +353,8 @@
     "wk.support.t",
     "wk.support.s",
     "faq.q22",
-    "faq.a22"
+    "faq.a22",
+    "faq.a5"
    ]
   },
   "it": {
@@ -383,7 +391,8 @@
     "wiki/sync-with-hardware",
     "wiki/touch-and-gamepad",
     "wiki/troubleshooting",
-    "wiki/updates"
+    "wiki/updates",
+    "wiki/file-formats"
    ],
    "plugin_pages": [
     "fx-anvil-bus",
@@ -433,7 +442,8 @@
     "wk.support.t",
     "wk.support.s",
     "faq.q22",
-    "faq.a22"
+    "faq.a22",
+    "faq.a5"
    ]
   },
   "ja": {
@@ -470,7 +480,8 @@
     "wiki/sync-with-hardware",
     "wiki/touch-and-gamepad",
     "wiki/troubleshooting",
-    "wiki/updates"
+    "wiki/updates",
+    "wiki/file-formats"
    ],
    "plugin_pages": [
     "fx-anvil-bus",
@@ -520,7 +531,8 @@
     "wk.support.t",
     "wk.support.s",
     "faq.q22",
-    "faq.a22"
+    "faq.a22",
+    "faq.a5"
    ]
   },
   "ko": {
@@ -557,7 +569,8 @@
     "wiki/sync-with-hardware",
     "wiki/touch-and-gamepad",
     "wiki/troubleshooting",
-    "wiki/updates"
+    "wiki/updates",
+    "wiki/file-formats"
    ],
    "plugin_pages": [
     "fx-anvil-bus",
@@ -607,7 +620,8 @@
     "wk.support.t",
     "wk.support.s",
     "faq.q22",
-    "faq.a22"
+    "faq.a22",
+    "faq.a5"
    ]
   },
   "nl": {
@@ -644,7 +658,8 @@
     "wiki/sync-with-hardware",
     "wiki/touch-and-gamepad",
     "wiki/troubleshooting",
-    "wiki/updates"
+    "wiki/updates",
+    "wiki/file-formats"
    ],
    "plugin_pages": [
     "fx-anvil-bus",
@@ -694,7 +709,8 @@
     "wk.support.t",
     "wk.support.s",
     "faq.q22",
-    "faq.a22"
+    "faq.a22",
+    "faq.a5"
    ]
   },
   "pl": {
@@ -731,7 +747,8 @@
     "wiki/sync-with-hardware",
     "wiki/touch-and-gamepad",
     "wiki/troubleshooting",
-    "wiki/updates"
+    "wiki/updates",
+    "wiki/file-formats"
    ],
    "plugin_pages": [
     "fx-anvil-bus",
@@ -781,7 +798,8 @@
     "wk.support.t",
     "wk.support.s",
     "faq.q22",
-    "faq.a22"
+    "faq.a22",
+    "faq.a5"
    ]
   },
   "pt-BR": {
@@ -818,7 +836,8 @@
     "wiki/sync-with-hardware",
     "wiki/touch-and-gamepad",
     "wiki/troubleshooting",
-    "wiki/updates"
+    "wiki/updates",
+    "wiki/file-formats"
    ],
    "plugin_pages": [
     "fx-anvil-bus",
@@ -868,7 +887,8 @@
     "wk.support.t",
     "wk.support.s",
     "faq.q22",
-    "faq.a22"
+    "faq.a22",
+    "faq.a5"
    ]
   },
   "ru": {
@@ -905,7 +925,8 @@
     "wiki/sync-with-hardware",
     "wiki/touch-and-gamepad",
     "wiki/troubleshooting",
-    "wiki/updates"
+    "wiki/updates",
+    "wiki/file-formats"
    ],
    "plugin_pages": [
     "fx-anvil-bus",
@@ -955,7 +976,8 @@
     "wk.support.t",
     "wk.support.s",
     "faq.q22",
-    "faq.a22"
+    "faq.a22",
+    "faq.a5"
    ]
   },
   "tr": {
@@ -992,7 +1014,8 @@
     "wiki/sync-with-hardware",
     "wiki/touch-and-gamepad",
     "wiki/troubleshooting",
-    "wiki/updates"
+    "wiki/updates",
+    "wiki/file-formats"
    ],
    "plugin_pages": [
     "fx-anvil-bus",
@@ -1042,7 +1065,8 @@
     "wk.support.t",
     "wk.support.s",
     "faq.q22",
-    "faq.a22"
+    "faq.a22",
+    "faq.a5"
    ]
   },
   "zh-Hans": {
@@ -1079,7 +1103,8 @@
     "wiki/sync-with-hardware",
     "wiki/touch-and-gamepad",
     "wiki/troubleshooting",
-    "wiki/updates"
+    "wiki/updates",
+    "wiki/file-formats"
    ],
    "plugin_pages": [
     "fx-anvil-bus",
@@ -1129,7 +1154,8 @@
     "wk.support.t",
     "wk.support.s",
     "faq.q22",
-    "faq.a22"
+    "faq.a22",
+    "faq.a5"
    ]
   },
   "zh-Hant": {
@@ -1166,7 +1192,8 @@
     "wiki/sync-with-hardware",
     "wiki/touch-and-gamepad",
     "wiki/troubleshooting",
-    "wiki/updates"
+    "wiki/updates",
+    "wiki/file-formats"
    ],
    "plugin_pages": [
     "fx-anvil-bus",
@@ -1216,7 +1243,8 @@
     "wk.support.t",
     "wk.support.s",
     "faq.q22",
-    "faq.a22"
+    "faq.a22",
+    "faq.a5"
    ]
   }
  }

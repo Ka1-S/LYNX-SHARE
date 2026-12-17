@@ -959,8 +959,9 @@ Layout fruityWaveShaper()
     v.push_back (toggle (112, 312, 72, 14, "Smooth", TR_NOOP ("Smooth")));
     v.push_back (toggle (112, 332, 72, 14, "HQ", TR_NOOP ("HQ")));
     v.push_back (toggle (190, 332, 60, 14, "Center", TR_NOOP ("Center")));
-    v.push_back (label (188, 312, 60, 14, TR_NOOP ("Oversample"), alignLeft));
-    v.push_back (stepper (250, 310, 24, 18, "Oversampling", nullptr, 4));
+    // (round 190zx, text-fit gate: the 24 px stepper left its value 7 px, "..."; 34 px now, its caption 4 px further left)
+    v.push_back (label (184, 312, 56, 14, TR_NOOP ("Oversample"), alignLeft));
+    v.push_back (stepper (240, 310, 34, 18, "Oversampling", nullptr, 4));
     return l;
 }
 
