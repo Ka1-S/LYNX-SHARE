@@ -15216,3 +15216,6 @@ countries: tw hk mo
 "Loading samples..." = "正在載入取樣..."
 "Loading samples... {1} of {2}" = "正在載入取樣... {1}/{2}"
 "Play starts once the project has loaded" = "專案載入完成後開始播放"
+"Plugin format in plugin window titles (LYNX)" = "在外掛視窗標題中顯示外掛格式 (LYNX)"
+"A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "第三方外掛的視窗標題在名稱後顯示其格式，例如 \"Compressor [VST3]\"（VST2、VST3、CLAP、LV2 或 AU；32 位元橋接中的外掛為 \"32-bit\"）。FL Studio 不顯示格式：關閉即為 FL 的標題。唯一的開關在這裡。"
+"Delta: hear only what this effect changes" = "差異：只聽此效果改變的部分"

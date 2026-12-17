@@ -15216,3 +15216,6 @@ countries: ru by kz
 "Loading samples..." = "Загрузка сэмплов..."
 "Loading samples... {1} of {2}" = "Загрузка сэмплов... {1} из {2}"
 "Play starts once the project has loaded" = "Воспроизведение начнётся, когда проект загрузится"
+"Plugin format in plugin window titles (LYNX)" = "Формат плагина в заголовке его окон (LYNX)"
+"A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "В заголовке окна стороннего плагина после имени указан его формат, например «Compressor [VST3]» (VST2, VST3, CLAP, LV2 или AU; «32-bit» для плагина в 32-битном мосте). FL Studio формат не показывает: выключите для заголовков как в FL. Единственный переключатель — здесь."
+"Delta: hear only what this effect changes" = "Дельта: слышать только то, что меняет этот эффект"

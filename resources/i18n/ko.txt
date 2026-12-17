@@ -15216,3 +15216,6 @@ countries: kr
 "Loading samples..." = "샘플 불러오는 중..."
 "Loading samples... {1} of {2}" = "샘플 불러오는 중... {1}/{2}"
 "Play starts once the project has loaded" = "프로젝트를 다 불러오면 재생이 시작됩니다"
+"Plugin format in plugin window titles (LYNX)" = "플러그인 창 제목에 플러그인 형식 표시 (LYNX)"
+"A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "서드파티 플러그인 창 제목의 이름 뒤에 형식을 표시합니다. 예: \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 또는 AU, 32비트 브리지의 플러그인은 \"32-bit\"). FL Studio는 형식을 표시하지 않습니다. FL 제목으로 하려면 끄세요. 스위치는 여기에만 있습니다."
+"Delta: hear only what this effect changes" = "델타: 이 효과가 바꾸는 부분만 듣기"

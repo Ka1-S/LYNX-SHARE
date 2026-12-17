@@ -15216,3 +15216,6 @@ countries: pl
 "Loading samples..." = "Wczytywanie próbek..."
 "Loading samples... {1} of {2}" = "Wczytywanie próbek... {1} z {2}"
 "Play starts once the project has loaded" = "Odtwarzanie zacznie się po wczytaniu projektu"
+"Plugin format in plugin window titles (LYNX)" = "Format pluginu w tytule jego okien (LYNX)"
+"A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "Tytuł okna pluginu innej firmy podaje jego format po nazwie, np. „Compressor [VST3]” (VST2, VST3, CLAP, LV2 lub AU; „32-bit” dla pluginu w moście 32-bitowym). FL Studio nie pokazuje formatu: wyłącz, aby mieć tytuły jak w FL. Jedyny przełącznik jest tutaj."
+"Delta: hear only what this effect changes" = "Delta: słuchaj tylko tego, co zmienia ten efekt"

@@ -15216,3 +15216,6 @@ countries: jp
 "Loading samples..." = "サンプルを読み込み中..."
 "Loading samples... {1} of {2}" = "サンプルを読み込み中... {1}/{2}"
 "Play starts once the project has loaded" = "プロジェクトの読み込みが終わると再生が始まります"
+"Plugin format in plugin window titles (LYNX)" = "プラグインウィンドウのタイトルにプラグイン形式を表示 (LYNX)"
+"A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "サードパーティ製プラグインのウィンドウタイトルの名前の後に形式を表示します (例: \"Compressor [VST3]\"。VST2、VST3、CLAP、LV2、AU。32 ビットブリッジ内のプラグインは \"32-bit\")。FL Studio は形式を表示しません。FL のタイトルにするにはオフにします。切り替えはここだけです。"
+"Delta: hear only what this effect changes" = "デルタ: このエフェクトが変える部分だけを聴く"

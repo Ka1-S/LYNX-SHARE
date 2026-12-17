@@ -15219,3 +15219,6 @@ countries: id
 "Loading samples..." = "Memuat sample..."
 "Loading samples... {1} of {2}" = "Memuat sample... {1} dari {2}"
 "Play starts once the project has loaded" = "Pemutaran dimulai setelah proyek selesai dimuat"
+"Plugin format in plugin window titles (LYNX)" = "Format plugin di judul jendela plugin (LYNX)"
+"A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "Judul jendela plugin pihak ketiga menyebut formatnya setelah namanya, seperti \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2, atau AU; \"32-bit\" untuk plugin di jembatan 32-bit). FL Studio tidak menampilkan format: matikan untuk judul seperti FL. Satu-satunya sakelarnya ada di sini."
+"Delta: hear only what this effect changes" = "Delta: dengar hanya yang diubah efek ini"
