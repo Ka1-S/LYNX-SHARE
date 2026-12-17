@@ -4166,8 +4166,11 @@ bool RackView::isInterestedInDragSource (const SourceDetails& details)
 {
     if (impl->rack() == nullptr || details.sourceComponent == this) // (round 190yz: its own chain dragged out and back)
         return false;
+    // (issue #526, round 190zx: a sample from the Browser onto a Drum Rack, as a sample from the file manager: the pad
+    // under the mouse, else the selected / first free one; it said "Drop an instrument or sample here" but took only files)
+    const auto file = BrowserComponent::isBrowserDrag (details) ? BrowserComponent::draggedFile (details) : juce::File();
     return BrowserComponent::isEffectDrag (details) || BrowserComponent::isGeneratorDrag (details)
-           || (BrowserComponent::isBrowserDrag (details) && BrowserComponent::draggedFile (details).hasFileExtension ("fst;adv;adg"));
+           || (file.hasFileExtension ("fst;adv;adg")) || (impl->drum() && SampleLibrary::isSampleFile (file));
 }
 
 void RackView::itemDragMove (const SourceDetails& details)
@@ -4219,7 +4222,13 @@ void RackView::itemDropped (const SourceDetails& details)
         }
         return;
     }
-    impl->dropFile (BrowserComponent::draggedFile (details), p);
+    const auto file = BrowserComponent::draggedFile (details);
+    if (impl->drum() && SampleLibrary::isSampleFile (file)) // (issue #526)
+    {
+        impl->dropSamples ({ file.getFullPathName() }, p);
+        return;
+    }
+    impl->dropFile (file, p);
 }
 
 bool RackView::dropNodeForCheck (PatchNode node, juce::Point<int> at) { return impl->dropNode (std::move (node), at); }
