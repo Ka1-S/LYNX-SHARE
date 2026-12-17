@@ -532,6 +532,44 @@ PitchTrack pitchTrackOf (const float* mono, long frames, double sampleRate, cons
 }
 } // namespace
 
+struct FlatnessMeter::State
+{
+    explicit State (double sampleRate)
+        : size (sampleRate <= 50000.0 ? 2048 : sampleRate <= 100000.0 ? 4096 : 8192),
+          k0 (std::max (1, (int) (300.0 * size / sampleRate))), k1 (std::min (size / 2, (int) (8000.0 * size / sampleRate))), fft (size),
+          window ((std::size_t) size), frame ((std::size_t) size), spectrum ((std::size_t) (size / 2))
+    {
+        for (int i = 0; i < size; ++i)
+            window[(std::size_t) i] = 0.5 - 0.5 * std::cos (2.0 * pi * i / size);
+    }
+    int size, k0, k1;
+    signalsmith::linear::RealFFT<float> fft;
+    std::vector<double> window;
+    std::vector<float> frame;
+    std::vector<std::complex<float>> spectrum;
+};
+
+FlatnessMeter::FlatnessMeter (double sampleRate) : state (std::make_shared<State> (sampleRate)) {}
+
+double FlatnessMeter::at (const float* mono, long frames, long start)
+{
+    auto& s = *state;
+    for (int i = 0; i < s.size; ++i)
+    {
+        const auto t = start + i;
+        s.frame[(std::size_t) i] = t >= 0 && t < frames ? (float) (mono[t] * s.window[(std::size_t) i]) : 0.0f;
+    }
+    s.fft.fft (s.frame.data(), s.spectrum.data());
+    double logSum = 0.0, sum = 0.0;
+    for (int k = s.k0; k < s.k1; ++k)
+    {
+        const auto p = (double) std::norm (s.spectrum[(std::size_t) k]) + 1e-20;
+        logSum += std::log (p);
+        sum += p;
+    }
+    return std::exp (logSum / (s.k1 - s.k0)) / (sum / (s.k1 - s.k0));
+}
+
 long pitchTrackHop (double sampleRate) noexcept
 {
     return std::max (1L, (long) std::lround (sampleRate * 0.005));

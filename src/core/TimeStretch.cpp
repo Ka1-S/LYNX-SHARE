@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <limits>
+#include <memory>
 #include <numeric>
 
 #if defined(__clang__)
@@ -207,16 +209,41 @@ struct Envelope
     static constexpr int hop = 16, width = 64;
     std::vector<float> rms;
 
-    explicit Envelope (const std::vector<float>& x)
+    // the envelope of the first difference of `x` (x[0], then x[i] - x[i - 1], in float)
+    Envelope (const float* x, long n)
     {
-        const auto n = (long) x.size();
+        // (round 190zu-B: each frame's square once — every frame is in four windows; a float times a float is exact in a
+        // double, and each window adds the same values in the same order: the same envelope, bit for bit)
+        const std::unique_ptr<double[]> squaresOwned (new double[(std::size_t) std::max (1L, n)]);
+        auto* const squares = squaresOwned.get();
+        if (n > 0)
+            squares[0] = (double) x[0] * x[0];
+        for (long i = 1; i < n; ++i)
+        {
+            const auto d = x[i] - x[i - 1];
+            squares[i] = (double) d * d;
+        }
         rms.resize ((std::size_t) (n / hop + 1));
         for (std::size_t k = 0; k < rms.size(); ++k)
         {
             const auto from = (long) k * hop - width / 2;
+            const auto to = std::min (n, from + width);
             double e = 0.0;
-            for (long i = std::max (0L, from); i < std::min (n, from + width); ++i)
-                e += (double) x[(std::size_t) i] * x[(std::size_t) i];
+            const auto* q = squares;
+            auto i = std::max (0L, from);
+            for (; i + 8 <= to; i += 8) // (the same additions in the same order, eight to a loop step)
+            {
+                e += q[i];
+                e += q[i + 1];
+                e += q[i + 2];
+                e += q[i + 3];
+                e += q[i + 4];
+                e += q[i + 5];
+                e += q[i + 6];
+                e += q[i + 7];
+            }
+            for (; i < to; ++i)
+                e += q[i];
             rms[k] = (float) std::sqrt (e / width);
         }
     }
@@ -227,16 +254,50 @@ struct Envelope
     }
 };
 
-double correlation (const float* a, const float* b, long n)
+// (round 190zu-B: the same sums over values already in double — each frame is in many of the end search's windows)
+double correlation (const double* a, const double* b, long n)
 {
     double ab = 0.0, aa = 0.0, bb = 0.0;
-    for (long i = 0; i < n; ++i)
+    long i = 0;
+    for (; i + 4 <= n; i += 4) // (each sum in the same order, four frames to a loop step)
     {
-        ab += (double) a[i] * b[i];
-        aa += (double) a[i] * a[i];
-        bb += (double) b[i] * b[i];
+        ab += a[i] * b[i];
+        aa += a[i] * a[i];
+        bb += b[i] * b[i];
+        ab += a[i + 1] * b[i + 1];
+        aa += a[i + 1] * a[i + 1];
+        bb += b[i + 1] * b[i + 1];
+        ab += a[i + 2] * b[i + 2];
+        aa += a[i + 2] * a[i + 2];
+        bb += b[i + 2] * b[i + 2];
+        ab += a[i + 3] * b[i + 3];
+        aa += a[i + 3] * a[i + 3];
+        bb += b[i + 3] * b[i + 3];
+    }
+    for (; i < n; ++i)
+    {
+        ab += a[i] * b[i];
+        aa += a[i] * a[i];
+        bb += b[i] * b[i];
     }
     return aa > 0.0 && bb > 0.0 ? ab / std::sqrt (aa * bb) : 0.0;
+}
+
+// The sum of squares of n values (four running sums, so the loop vectorises; for a level, not bit-exact work)
+double sumOfSquares (const float* x, long n)
+{
+    float acc[4] = {};
+    long i = 0;
+    for (; i + 4 <= n; i += 4)
+    {
+        acc[0] += x[i] * x[i];
+        acc[1] += x[i + 1] * x[i + 1];
+        acc[2] += x[i + 2] * x[i + 2];
+        acc[3] += x[i + 3] * x[i + 3];
+    }
+    for (; i < n; ++i)
+        acc[0] += x[i] * x[i];
+    return (double) acc[0] + acc[1] + acc[2] + acc[3];
 }
 
 // Puts each detected attack of the input back, unstretched, over the spectral stretcher's output: the original from a
@@ -244,10 +305,16 @@ double correlation (const float* a, const float* b, long n)
 // block), with short crossfades placed where both signals correlate best.
 // `toOut`: where an input frame lands in the output (one ratio, or a warp map)
 void spliceAttacks (Planar& out, const Planar& in, const std::function<double (double)>& toOut, double sampleRate, double minRiseDb,
-                    double holdSeconds, bool percussiveOnly = false)
+                    double holdSeconds, bool percussiveOnly = false, const std::vector<long>* known = nullptr,
+                    const std::vector<float>* inMono = nullptr, bool regionLevel = false)
 {
-    const auto mono = monoOf (in);
-    auto attacks = stretchdetail::detectAttacks (mono.data(), (long) mono.size(), sampleRate, minRiseDb);
+    // (round 190zu-B, `inMono`: the caller's monoOf (in), when it made one)
+    std::vector<float> ownMono;
+    if (inMono == nullptr)
+        ownMono = monoOf (in);
+    const auto& mono = inMono != nullptr ? *inMono : ownMono;
+    // (`known`: the attacks of `in` at `minRiseDb`, already detected by the caller)
+    auto attacks = known != nullptr ? *known : stretchdetail::detectAttacks (mono.data(), (long) mono.size(), sampleRate, minRiseDb);
     if (percussiveOnly && ! attacks.empty())
     {
         // (round 190yt, Complex / Complex Pro's Transients switch, round 190yk's E-timeStretch 48f4fa: only hits are spliced
@@ -284,7 +351,14 @@ void spliceAttacks (Planar& out, const Planar& in, const std::function<double (d
     long lastEnd = 0;
     const auto search = (long) (sampleRate * 0.006);
     const auto holdMax = (long) (sampleRate * holdSeconds);
-    const auto outMono = monoOf (out);
+    // (round 190zu-B: the output's mono only where the end search reads it — the splices before an attack end before it, so
+    // these are the unspliced values as before — and the fades' raised cosines once; the same values, bit for bit)
+    std::vector<double> outMono, inMono2;
+    std::vector<double> fadeInW ((std::size_t) fadeIn), fadeOutW ((std::size_t) fadeOut);
+    for (long i = 0; i < fadeIn; ++i)
+        fadeInW[(std::size_t) i] = 0.5 - 0.5 * std::cos (pi * (double) i / (double) fadeIn);
+    for (long i = 0; i < fadeOut; ++i)
+        fadeOutW[(std::size_t) i] = 0.5 + 0.5 * std::cos (pi * (double) i / (double) fadeOut);
 
     for (std::size_t a = 0; a < attacks.size(); ++a)
     {
@@ -302,12 +376,26 @@ void spliceAttacks (Planar& out, const Planar& in, const std::function<double (d
         // the end of the unstretched part: where stretched and original agree best (least comb filtering in the fade)
         auto bestEnd = p + hold;
         double bestScore = -2.0;
-        for (long e = p + std::max (fadeOut, hold - search); e <= p + hold; e += 8)
+        const auto from = p + std::max (fadeOut, hold - search);
+        const auto upTo = std::min (m, p + hold + fadeOut);
+        if (upTo > from)
+        {
+            outMono.resize ((std::size_t) (upTo - from));
+            inMono2.resize ((std::size_t) (upTo - from));
+            for (long i = from; i < upTo; ++i)
+            {
+                outMono[(std::size_t) (i - from)] = out.ch.size() > 1 ? 0.5f * (out.ch[0][(std::size_t) i] + out.ch[1][(std::size_t) i])
+                                                                      : out.ch[0][(std::size_t) i];
+                const auto src = i - shift;
+                inMono2[(std::size_t) (i - from)] = src >= 0 && src < n ? mono[(std::size_t) src] : 0.0f;
+            }
+        }
+        for (long e = from; e <= p + hold; e += 8)
         {
             const auto src = e - shift;
             if (e + fadeOut > m || src + fadeOut > n || src < 0)
                 break;
-            const auto s = correlation (outMono.data() + e, mono.data() + src, fadeOut);
+            const auto s = correlation (outMono.data() + (e - from), inMono2.data() + (e - from), fadeOut);
             if (s > bestScore)
             {
                 bestScore = s;
@@ -322,20 +410,40 @@ void spliceAttacks (Planar& out, const Planar& in, const std::function<double (d
             continue;
         const auto end = std::min (bestEnd + fadeOut, std::min (m, n + shift));
         lastEnd = end;
+        auto gain = 1.0;
+        if (regionLevel)
+        {
+            // (round 190zu-B, General's percussive law: the region's original moved 30 % of the way, in dB, to the stretched
+            // signal's energy there, at most ±3 dB — all the way (or half) left the drums' real-time transposition rows quieter
+            // than before, none the loudness at 0.5x too high)
+            double es = 0.0, eo = 0.0;
+            for (std::size_t c = 0; c < out.ch.size(); ++c)
+            {
+                es += sumOfSquares (out.ch[c].data() + start, end - start);
+                eo += sumOfSquares (in.ch[c].data() + (start - shift), end - start);
+            }
+            if (es > 0.0 && eo > 0.0)
+                gain = std::clamp (std::pow (es / eo, 0.15), 0.7079457843841379, 1.4125375446227544);
+        }
 
         for (std::size_t c = 0; c < out.ch.size(); ++c)
         {
             auto& y = out.ch[c];
             const auto& x = in.ch[c];
-            for (long i = start; i < end; ++i)
-            {
-                double w = 1.0;
-                if (i < start + fadeIn)
-                    w = 0.5 - 0.5 * std::cos (pi * (double) (i - start) / (double) fadeIn);
-                else if (i >= bestEnd)
-                    w = 0.5 + 0.5 * std::cos (pi * (double) (i - bestEnd) / (double) fadeOut);
-                y[(std::size_t) i] = (float) ((1.0 - w) * y[(std::size_t) i] + w * x[(std::size_t) (i - shift)]);
-            }
+            const auto mix = [&] (long i, double w) {
+                const auto before = y[(std::size_t) i];
+                y[(std::size_t) i] = regionLevel ? (float) ((1.0 - w) * before + w * gain * x[(std::size_t) (i - shift)])
+                                                 : (float) ((1.0 - w) * before + w * x[(std::size_t) (i - shift)]);
+            };
+            // (round 190zu-B: the fade-in, the held part and the fade-out as three runs — the weights of the per-frame tests)
+            const auto inEnd = std::min (end, start + fadeIn);
+            long i = start;
+            for (; i < inEnd; ++i)
+                mix (i, fadeInW[(std::size_t) (i - start)]);
+            for (; i < std::min (end, bestEnd); ++i)
+                mix (i, 1.0);
+            for (; i < end; ++i)
+                mix (i, fadeOutW[(std::size_t) (i - bestEnd)]);
         }
     }
 }
@@ -648,28 +756,31 @@ std::uint32_t textureSeed (long frames) noexcept
     return 0x190ac5u ^ (std::uint32_t) ((std::uint64_t) frames * 2654435761u);
 }
 
-std::vector<long> detectAttacks (const float* mono, long frames, double sampleRate, double minRiseDb)
+std::vector<std::vector<long>> detectAttackSets (const float* mono, long frames, double sampleRate, const std::vector<double>& minRisesDb)
 {
     // An attack = the (high-passed) RMS envelope rising by at least `minRiseDb` within ~3 ms over its level just before, above an
-    // absolute floor; at most one per 50 ms (the strongest).
-    std::vector<long> found;
+    // absolute floor; at most one per 50 ms (the strongest). Round 190zu-B: the attacks at several thresholds from one envelope
+    // (each set = detectAttacks at that threshold, bit for bit).
+    std::vector<std::vector<long>> sets (minRisesDb.size());
     if (frames < 256)
-        return found;
+        return sets;
 
     // the envelope of the first difference: attacks carry high frequencies, the low-frequency tail of the previous hit
     // (a kick, a bass) does not mask them
-    std::vector<float> slope ((std::size_t) frames);
-    slope[0] = mono[0];
-    for (long i = 1; i < frames; ++i)
-        slope[(std::size_t) i] = mono[i] - mono[i - 1];
-    const Envelope env (slope);
+    const Envelope env (mono, frames);
     const auto& r = env.rms;
     const auto peak = *std::max_element (r.begin(), r.end());
     if (peak <= 0.0f)
-        return found;
+        return sets;
 
     const auto floorLevel = peak * 0.02f; // −34 dB below the loudest moment
-    const auto riseFactor = (float) std::pow (10.0, minRiseDb / 20.0);
+    auto lowestFactor = std::numeric_limits<float>::max();
+    std::vector<float> riseFactors;
+    for (const auto db : minRisesDb)
+    {
+        riseFactors.push_back ((float) std::pow (10.0, db / 20.0));
+        lowestFactor = std::min (lowestFactor, riseFactors.back());
+    }
     const auto ahead = std::max (1L, (long) (sampleRate * 0.003) / Envelope::hop);
     const auto behind = std::max (1L, (long) (sampleRate * 0.010) / Envelope::hop);
     const auto minGap = (long) (sampleRate * 0.05);
@@ -679,61 +790,97 @@ std::vector<long> detectAttacks (const float* mono, long frames, double sampleRa
         long frame;
         float rise;
     };
-    std::vector<Candidate> candidates;
+    std::vector<Candidate> all;
+    // level before: the maximum over the previous 10 ms (a decaying tail is not an attack). (Round 190zu-B: a running
+    // maximum — the window's values, kept in decreasing order — instead of rescanning the window at every frame.)
+    std::vector<long> window;
+    window.reserve (r.size());
+    std::size_t head = 0;
+    long pushed = 0;
     for (long k = behind; k + ahead < (long) r.size(); ++k)
     {
-        // level before: the maximum over the previous 10 ms (a decaying tail is not an attack)
-        float before = 0.0f;
-        for (long j = k - behind; j < k; ++j)
-            before = std::max (before, r[(std::size_t) j]);
+        for (; pushed < k; ++pushed)
+        {
+            while (window.size() > head && r[(std::size_t) window.back()] <= r[(std::size_t) pushed])
+                window.pop_back();
+            window.push_back (pushed);
+        }
+        while (window[head] < k - behind)
+            ++head;
+        const auto before = std::max (0.0f, r[(std::size_t) window[head]]);
         const auto after = r[(std::size_t) (k + ahead)];
         if (after < floorLevel)
             continue;
         const auto rise = after / std::max (before, peak * 1e-4f);
-        if (rise >= riseFactor)
-            candidates.push_back ({ k * Envelope::hop, rise });
+        if (rise >= lowestFactor)
+            all.push_back ({ k * Envelope::hop, rise });
     }
 
-    // keep the strongest of each cluster, at least `minGap` apart
-    std::sort (candidates.begin(), candidates.end(), [] (const Candidate& a, const Candidate& b) { return a.rise > b.rise; });
-    for (const auto& c : candidates)
-        if (std::none_of (found.begin(), found.end(), [&] (long f) { return std::abs (f - c.frame) < minGap; }))
-            found.push_back (c.frame);
-    std::sort (found.begin(), found.end());
-
-    // to the sample: the first 8-frame step whose level reaches half the attack's peak (the time map is exact only at
-    // the real start of the attack; the envelope frame can be a few ms early)
-    const auto look = (long) (sampleRate * 0.012);
-    for (auto& f : found)
+    std::vector<std::pair<long, long>> refined; // (an envelope frame and where it was refined to: the sets share most attacks)
+    for (std::size_t s = 0; s < sets.size(); ++s)
     {
-        const auto from = std::max (0L, f - (long) (sampleRate * 0.002));
-        const auto to = std::min (frames - 8, f + look);
-        double peakStep = 0.0;
-        for (long i = from; i < to; i += 8)
+        auto& found = sets[s];
+        std::vector<Candidate> candidates;
+        for (const auto& c : all)
+            if (c.rise >= riseFactors[s])
+                candidates.push_back (c);
+
+        // keep the strongest of each cluster, at least `minGap` apart
+        std::sort (candidates.begin(), candidates.end(), [] (const Candidate& a, const Candidate& b) { return a.rise > b.rise; });
+        for (const auto& c : candidates)
+            if (std::none_of (found.begin(), found.end(), [&] (long f) { return std::abs (f - c.frame) < minGap; }))
+                found.push_back (c.frame);
+        std::sort (found.begin(), found.end());
+
+        // to the sample: the first 8-frame step whose level reaches half the attack's peak (the time map is exact only at
+        // the real start of the attack; the envelope frame can be a few ms early)
+        const auto look = (long) (sampleRate * 0.012);
+        const auto known = refined.size();
+        for (auto& f : found)
         {
-            double e = 0.0;
-            for (long j = i; j < i + 8; ++j)
-                e = std::max (e, (double) std::abs (mono[j]));
-            peakStep = std::max (peakStep, e);
-        }
-        for (long i = from; i < to; i += 8)
-        {
-            double e = 0.0;
-            long at = i;
-            for (long j = i; j < i + 8; ++j)
-                if (std::abs (mono[j]) > e)
-                {
-                    e = std::abs (mono[j]);
-                    at = j;
-                }
-            if (e >= 0.5 * peakStep)
+            const auto hit = std::lower_bound (refined.begin(), refined.begin() + (std::ptrdiff_t) known, std::make_pair (f, std::numeric_limits<long>::min()));
+            if (hit != refined.begin() + (std::ptrdiff_t) known && hit->first == f)
             {
-                f = at;
-                break;
+                f = hit->second;
+                continue;
             }
+            const auto frame = f;
+            const auto from = std::max (0L, f - (long) (sampleRate * 0.002));
+            const auto to = std::min (frames - 8, f + look);
+            double peakStep = 0.0;
+            for (long i = from; i < to; i += 8)
+            {
+                double e = 0.0;
+                for (long j = i; j < i + 8; ++j)
+                    e = std::max (e, (double) std::abs (mono[j]));
+                peakStep = std::max (peakStep, e);
+            }
+            for (long i = from; i < to; i += 8)
+            {
+                double e = 0.0;
+                long at = i;
+                for (long j = i; j < i + 8; ++j)
+                    if (std::abs (mono[j]) > e)
+                    {
+                        e = std::abs (mono[j]);
+                        at = j;
+                    }
+                if (e >= 0.5 * peakStep)
+                {
+                    f = at;
+                    break;
+                }
+            }
+            refined.emplace_back (frame, f);
         }
+        std::sort (refined.begin(), refined.end());
     }
-    return found;
+    return sets;
+}
+
+std::vector<long> detectAttacks (const float* mono, long frames, double sampleRate, double minRiseDb)
+{
+    return std::move (detectAttackSets (mono, frames, sampleRate, { minRiseDb })[0]);
 }
 
 Preset presetFor (StretchMethod method) noexcept
@@ -1157,6 +1304,120 @@ bool complexTransients (StretchMethod method, const WarpModeSettings& modes) noe
     return method == StretchMethod::complex && modes.complexTransients;
 }
 
+// The fastest segment of a warp map (output / input frames)
+double fastestRatio (const StretchMap& map) noexcept
+{
+    auto fastest = 20.0;
+    for (std::size_t i = 1; i < map.size(); ++i)
+        fastest = std::min (fastest, (map[i].second - map[i - 1].second) / std::max (1e-12, map[i].first - map[i - 1].first));
+    return fastest;
+}
+
+double slowestRatio (const StretchMap& map) noexcept
+{
+    auto slowest = 0.05;
+    for (std::size_t i = 1; i < map.size(); ++i)
+        slowest = std::max (slowest, (map[i].second - map[i - 1].second) / std::max (1e-12, map[i].first - map[i - 1].first));
+    return slowest;
+}
+
+// Round 190zq-C / 190zu-B (revision StretchOptions::stretchRev, E-timeStretch fddc8b): whether a source is percussive — a
+// drum loop, a percussion stem. A hit = one of General's attacks (`attacks`: its 9 dB rises) whose first 46 ms are noise-like
+// (spectral flatness 300 Hz…8 kHz >= 0.03, keepFormants' noise gate); percussive = at least one hit a second AND hits are at
+// least half of the attacks. On the audit's materials drums (31 of 31 attacks are hits, flatness 0.25…0.58) and the click
+// probe (25 of 25, 0.60) are; the full mix (12 of 29, median 0.013: mostly tonal attacks), voices, speech, piano, chords and
+// sweeps are not. Decided as soon as the count settles (warpengine::FlatnessMeter, one frame at a time).
+bool percussiveSource (const std::vector<float>& mono, double sampleRate, const std::vector<long>& attacks)
+{
+    if (attacks.empty() || mono.empty() || ! (sampleRate > 0.0))
+        return false;
+    const auto seconds = (double) mono.size() / sampleRate;
+    const auto need = std::max ((std::size_t) std::ceil (seconds), (attacks.size() + 1) / 2);
+    if (attacks.size() < need)
+        return false;
+    std::size_t hits = 0;
+    warpengine::FlatnessMeter meter (sampleRate);
+    for (std::size_t i = 0; i < attacks.size(); ++i)
+    {
+        if (hits + (attacks.size() - i) < need)
+            return false;
+        if (meter.at (mono.data(), (long) mono.size(), attacks[i]) >= 0.03 && ++hits >= need)
+            return true;
+    }
+    return false;
+}
+
+// General's law from that revision: a percussive source stretched outside 0.9…1.1x takes the Transients preset (60 ms
+// blocks, attacks from 6 dB spliced back for 30 ms) — see SpliceLaw.
+bool generalTakesTransients (StretchMethod method, const StretchOptions& options, double fastest, double slowest) noexcept
+{
+    return method == StretchMethod::general && options.engineRev >= StretchOptions::stretchRev && (fastest < 0.9 || slowest > 1.1);
+}
+
+// The spectral modes' preset and the attacks their splice puts back (timeStretch / timeStretchMapped).
+// Round 190zu-B (revision StretchOptions::stretchRev, E-timeStretch fddc8b: round 190zq-C's General percussive law, made
+// "nothing worse"): a percussive source (percussiveSource) stretched outside 0.9…1.1x by General takes the Transients preset
+// — 60 ms blocks, attacks from 6 dB spliced back unstretched for 30 ms — with
+//  - the interval an even number of frames (10 ms at 48 kHz, 9.98 ms at 44.1 kHz): at exactly 2x an odd one (441) left the
+//    stretcher's input hop alternating 220 / 221 frames, a time factor just above 2, where it randomises its phases (more
+//    work, a noisier result);
+//  - each spliced region's original moved 30 % of the way (in dB) to the stretched signal's energy there (at most ±3 dB,
+//    spliceAttacks' regionLevel): kept whole while the time between them shrinks, the attacks raised the loudness at strong
+//    compression (the click probe at 0.5x: +2.99 dB over the source with 190zq-C's law);
+//  - one envelope for both attack sets (General's 9 dB ones for the test, the 6 dB ones for the splice) and the source's
+//    mono made once.
+// On the audit bank (drums and click, General, round trip at 0.5 / 0.8 / 0.95 / 1.05 / 1.25 / 2x and the real-time
+// transposition at 0.5 / 2x ±7 st; 20 rows): ViSQOL MOS 4.01 -> 4.21, spectral distance 2.55 -> 2.12 dB, onset correlation
+// 0.872 -> 0.887, attack sharpness loss 2.13 -> 1.45 dB, click pre-echo -37.0 -> -40.1 dB, |loudness| 1.13 -> 0.80 dB, MOS
+// against Rubber Band R3 4.29 -> 4.43; every metric's mean better in both phases, every other source renders as before (bit
+// for bit), and no render costs more instructions than revision 22's.
+struct SpliceLaw
+{
+    stretchdetail::Preset preset;
+    bool transients = false;   // (Complex's Transients switch: hits only)
+    bool percussive = false;   // (General's percussive law: the Transients preset, each region levelled)
+    std::vector<float> mono;   // (the source in mono, when made here)
+    std::vector<long> attacks; // (the splice's attacks, when found here)
+    bool known = false;
+};
+
+SpliceLaw spliceLawOf (const Planar& planar, double sampleRate, StretchMethod method, const StretchOptions& options, double fastest, double slowest)
+{
+    SpliceLaw law;
+    law.preset = stretchdetail::presetFor (method, options.modes);
+    law.transients = complexTransients (method, options.modes);
+    if (law.transients)
+        law.preset.attackRiseDb = transientsRiseDb, law.preset.holdSeconds = transientsHoldSeconds;
+    if (! generalTakesTransients (method, options, fastest, slowest))
+        return law;
+    const auto tr = stretchdetail::presetFor (StretchMethod::transients);
+    law.mono = monoOf (planar);
+    auto sets = stretchdetail::detectAttackSets (law.mono.data(), (long) law.mono.size(), sampleRate, { law.preset.attackRiseDb, tr.attackRiseDb });
+    law.known = true;
+    if (! percussiveSource (law.mono, sampleRate, sets[0]))
+    {
+        law.attacks = std::move (sets[0]); // (General's own law, its attacks found here once)
+        return law;
+    }
+    law.percussive = true;
+    law.preset = tr;
+    law.attacks = std::move (sets[1]);
+    const auto frames = std::max (2.0, 2.0 * std::floor (sampleRate * tr.intervalSeconds / 2.0));
+    law.preset.intervalSeconds = (frames + 0.25) / sampleRate; // (spectralStretch's lround: exactly `frames`)
+    return law;
+}
+
+// The spectral modes' render: the stretch, then the splice
+Planar spectralRender (const Planar& planar, const SpliceLaw& law, double sampleRate, const std::function<Planar()>& stretch,
+                       const std::function<double (double)>& toOut)
+{
+    auto out = stretch();
+    if (law.preset.attackRiseDb > 0.0)
+        spliceAttacks (out, planar, toOut, sampleRate, law.preset.attackRiseDb, law.preset.holdSeconds, law.transients,
+                       law.known ? &law.attacks : nullptr, law.mono.empty() ? nullptr : &law.mono, law.percussive);
+    return out;
+}
+
 // Live's Complex Pro with a transposition (round 190ik): the spectral stretch to the transposed length (along the warp map
 // scaled by it, when there is one), a band-limited resampling back to the clip's length (the transposition), and the
 // formant correction (Formants, Envelope)
@@ -1248,14 +1509,10 @@ std::shared_ptr<SampleData> timeStretch (const SampleData& in, double ratio, Str
     if (method == StretchMethod::beats)
         return sampleOf (beatsStretch (planar, outFrames, in.sampleRate, 0.0, linear, options.modes, options.sourceBeats, [r] (double y) { return y / r; }), in);
 
-    auto preset = stretchdetail::presetFor (method, options.modes);
-    const auto transients = complexTransients (method, options.modes);
-    if (transients)
-        preset.attackRiseDb = transientsRiseDb, preset.holdSeconds = transientsHoldSeconds;
-    auto out = spectralStretch (planar, outFrames, in.sampleRate, preset.blockSeconds, preset.intervalSeconds);
-    if (preset.attackRiseDb > 0.0)
-        spliceAttacks (out, planar, linear, in.sampleRate, preset.attackRiseDb, preset.holdSeconds, transients);
-    return sampleOf (std::move (out), in);
+    const auto law = spliceLawOf (planar, in.sampleRate, method, options, r, r);
+    return sampleOf (spectralRender (planar, law, in.sampleRate, [&] {
+        return spectralStretch (planar, outFrames, in.sampleRate, law.preset.blockSeconds, law.preset.intervalSeconds);
+    }, linear), in);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1418,14 +1675,10 @@ std::shared_ptr<SampleData> timeStretchMapped (const SampleData& in, const Stret
     if (semitones != 0.0) // (Complex Pro, round 190ik)
         return sampleOf (proStretch (planar, outFrames, in.sampleRate, semitones, options.modes, &map), in);
 
-    auto preset = stretchdetail::presetFor (method, options.modes);
-    const auto transients = complexTransients (method, options.modes);
-    if (transients)
-        preset.attackRiseDb = transientsRiseDb, preset.holdSeconds = transientsHoldSeconds;
-    auto out = spectralStretchMapped (planar, map, in.sampleRate, preset.blockSeconds, preset.intervalSeconds);
-    if (preset.attackRiseDb > 0.0)
-        spliceAttacks (out, planar, toOut, in.sampleRate, preset.attackRiseDb, preset.holdSeconds, transients);
-    return sampleOf (std::move (out), in);
+    const auto law = spliceLawOf (planar, in.sampleRate, method, options, fastestRatio (map), slowestRatio (map));
+    return sampleOf (spectralRender (planar, law, in.sampleRate, [&] {
+        return spectralStretchMapped (planar, map, in.sampleRate, law.preset.blockSeconds, law.preset.intervalSeconds);
+    }, toOut), in);
 }
 StretchOptions stretchOptionsOf (const SamplerSettings& sampler)
 {
@@ -1437,6 +1690,10 @@ StretchOptions stretchOptionsOf (const SamplerSettings& sampler, int engineRev)
     auto o = stretchOptionsOf (sampler);
     if (engineRev >= 22 && (sampler.flStretchMode == 3 || sampler.flStretchMode == 4)) // (round 190zk-C, revision 22)
         o.flSliceMode = sampler.flStretchMode;
+    // (round 190zq-C / 190zu-B: from StretchOptions::stretchRev — except a channel stretched in one of FL's own modes, an .flp
+    // import's or the FL pitch panel's (flStretchMode), which keeps rendering as before: every FL import bit for bit)
+    if (engineRev >= StretchOptions::stretchRev && sampler.flStretchMode == 0)
+        o.engineRev = engineRev;
     return o;
 }
 
@@ -1474,6 +1731,8 @@ std::string stretchOptionsKey (const StretchOptions& o, StretchMethod method)
         key += "|tr";
     if (o.flSliceMode == 3 || o.flSliceMode == 4) // (round 190zk-C: FL's Slice stretch / Slice map)
         key += "|fls" + std::to_string (o.flSliceMode);
+    if (o.engineRev >= StretchOptions::stretchRev && method == StretchMethod::general)
+        key += "|r" + std::to_string (StretchOptions::stretchRev); // (round 190zq-C: General's percussive law)
     return key;
 }
 } // namespace lynx

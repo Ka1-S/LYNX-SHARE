@@ -18603,5 +18603,6 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "StaleDrag190znTests.inc" // round 190zn-B (issue #515): a drag whose release the window manager took ends at once
 #include "Engine190zqTests.inc" // round 190zq (0.1.35 engine part 9): a channel put in / moved mid-song keeps the others' sound (audio clips, per-channel state by identity)
 #include "Stretch190zqTests.inc" // round 190zq-C (0.1.35 engine part 9, B15): pitch track at the splice frames (exact)
+#include "Stretch190zuBTests.inc" // round 190zu-B (0.1.35 engine part 10): General's percussive law (revision 23), exact splice savings
 #include "Dsp190zqATests.inc" // round 190zq (sub-round A, 0.1.35 engine part 9): Lattice Mod / Echoform / Voice Shift sleep in silence bit for bit
 #include "Det190zqA2Tests.inc" // round 190zq-A2 (427611, ChannelDef::engineRev 23): DetMath in six engines, revision 22 kept, 23 within FastMath's error
