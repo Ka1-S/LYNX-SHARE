@@ -1,5 +1,6 @@
 // FL Slayer's engine (REA_rodada68). Clean-room: our own code from the documented behaviour; field names are ours.
 #include "core/Slayer.h"
+#include "core/FileMemo.h"
 #include "core/Utf8Path.h"
 #include "core/HostSlide.h"
 #include "core/FxSleep.h"
@@ -184,10 +185,13 @@ std::shared_ptr<const DllData> loadDll (const std::string& saved)
     if (saved.empty() || nativedata::isOwn (saved))
         return nullptr;
     const auto path = nativedata::locate (saved); // (round 190rh: FL at another place of this computer)
+    // round 190zy-B: kept for the process while the file is unchanged (core/FileMemo.h; was a weak reference, so each
+    // usability check with no instance alive read and hashed the whole DLL again)
+    const auto stamp = filememo::stampOf (path);
     static std::mutex lock;
-    static std::map<std::string, std::weak_ptr<const DllData>> cache;
+    static std::map<std::string, filememo::Kept<const DllData>> cache;
     std::lock_guard<std::mutex> g (lock);
-    if (auto t = cache[path].lock())
+    if (auto t = filememo::find (cache, path, stamp))
         return t;
     std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
     if (! in)
@@ -198,7 +202,7 @@ std::shared_ptr<const DllData> loadDll (const std::string& saved)
     }
     if (! in)
         return nullptr;
-    const std::vector<std::uint8_t> b ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
+    const std::vector<std::uint8_t> b = filememo::readAll (in); // (round 190zy-B: at once)
     if (b.size() < 0x1000)
         return nullptr;
     std::ptrdiff_t moved = -1;
@@ -261,7 +265,7 @@ std::shared_ptr<const DllData> loadDll (const std::string& saved)
         rd (offset (0x100152e0) + 4 * (std::size_t) i, t->glideA[(std::size_t) i]);
         rd (offset (0x100152fc) + 4 * (std::size_t) i, t->glideB[(std::size_t) i]);
     }
-    cache[path] = t;
+    filememo::keep (cache, path, stamp, std::shared_ptr<const DllData> (t));
     return t;
 }
 

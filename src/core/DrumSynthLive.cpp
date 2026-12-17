@@ -1,4 +1,5 @@
 #include "core/DrumSynthLive.h"
+#include "core/FileMemo.h"
 #include "core/Utf8Path.h"
 #include "core/DrumParamRanges.h"
 #include "core/NativeData.h"
@@ -74,6 +75,7 @@ std::unique_ptr<Waves> ownWaves()
 }
 
 std::unique_ptr<Waves> loadFlWaves (const std::string& path);
+std::unique_ptr<Waves> loadFlWavesRead (const std::string& path);
 // what a channel plays: FL's waves; LYNX's own when its path says so or FL's are not on this computer (round 190rh); none
 // without a path (as before)
 std::unique_ptr<Waves> loadWaves (const std::string& saved)
@@ -86,7 +88,28 @@ std::unique_ptr<Waves> loadWaves (const std::string& saved)
     return ownWaves();
 }
 
+// round 190zy-B: what the file gave, kept for the process while it is unchanged (core/FileMemo.h): each usability
+// check and each new instance read and hashed the whole DLL before; a copy of the kept tables is the same data
 std::unique_ptr<Waves> loadFlWaves (const std::string& path)
+{
+    static std::mutex lock;
+    static std::map<std::string, filememo::Kept<const Waves>> cache;
+    const auto stamp = filememo::stampOf (path);
+    {
+        std::lock_guard<std::mutex> g (lock);
+        if (auto kept = filememo::find (cache, path, stamp))
+            return std::make_unique<Waves> (*kept);
+    }
+    auto made = loadFlWavesRead (path);
+    if (made != nullptr)
+    {
+        std::lock_guard<std::mutex> g (lock);
+        filememo::keep (cache, path, stamp, std::make_shared<const Waves> (*made));
+    }
+    return made;
+}
+
+std::unique_ptr<Waves> loadFlWavesRead (const std::string& path)
 {
     if (path.empty())
         return nullptr;
@@ -99,7 +122,7 @@ std::unique_ptr<Waves> loadFlWaves (const std::string& path)
     }
     if (! in)
         return nullptr;
-    const std::vector<std::uint8_t> b ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
+    const std::vector<std::uint8_t> b = filememo::readAll (in); // (round 190zy-B: at once)
     if (b.size() < 0x1000)
         return nullptr;
     if (const auto image = peImageSha256Hex (b); image != engineSha256 && image != engineImageSha256Fl25)

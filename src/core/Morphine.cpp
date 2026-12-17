@@ -1,4 +1,5 @@
 #include "core/Morphine.h"
+#include "core/FileMemo.h"
 #include "core/Utf8Path.h"
 #include "core/NativeData.h"
 #include "core/EngineParams.h"
@@ -461,7 +462,7 @@ std::shared_ptr<const NoiseSample> loadNoise (std::string path)
     }
     if (in)
     {
-        const std::vector<std::uint8_t> b ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
+        const std::vector<std::uint8_t> b = filememo::readAll (in); // (round 190zy-B: at once)
         auto u32 = [&] (std::size_t o) { std::uint32_t v; std::memcpy (&v, b.data() + o, 4); return v; };
         std::size_t i = 12;
         int tag = 0, ch = 0, bits = 0;

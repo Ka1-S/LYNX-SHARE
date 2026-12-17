@@ -1,4 +1,5 @@
 #include "core/PhysicalModels.h"
+#include "core/FileMemo.h"
 #include "core/Utf8Path.h"
 #include "core/Vfx.h"
 #include "core/DrumParamRanges.h"
@@ -1924,6 +1925,7 @@ std::unique_ptr<BooBassTables> ownBooBassTables()
 }
 
 std::unique_ptr<BooBassTables> loadBooBassTables (const std::string& path);
+std::unique_ptr<BooBassTables> loadBooBassTablesRead (const std::string& path);
 // what a channel plays: FL's multisample; LYNX's own when its path says so or FL's is not on this computer (round 190rh)
 std::unique_ptr<BooBassTables> booBassTablesFor (const std::string& saved)
 {
@@ -1935,7 +1937,28 @@ std::unique_ptr<BooBassTables> booBassTablesFor (const std::string& saved)
     return ownBooBassTables();
 }
 
+// round 190zy-B: what the file gave, kept for the process while it is unchanged (core/FileMemo.h): each usability
+// check and each new instance read and hashed the whole DLL before; a copy of the kept tables is the same data
 std::unique_ptr<BooBassTables> loadBooBassTables (const std::string& path)
+{
+    static std::mutex lock;
+    static std::map<std::string, filememo::Kept<const BooBassTables>> cache;
+    const auto stamp = filememo::stampOf (path);
+    {
+        std::lock_guard<std::mutex> g (lock);
+        if (auto kept = filememo::find (cache, path, stamp))
+            return std::make_unique<BooBassTables> (*kept);
+    }
+    auto made = loadBooBassTablesRead (path);
+    if (made != nullptr)
+    {
+        std::lock_guard<std::mutex> g (lock);
+        filememo::keep (cache, path, stamp, std::make_shared<const BooBassTables> (*made));
+    }
+    return made;
+}
+
+std::unique_ptr<BooBassTables> loadBooBassTablesRead (const std::string& path)
 {
     std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
     if (! in) // FL-style path on a system with '/' separators (the command-line tools on Linux)
@@ -1946,7 +1969,7 @@ std::unique_ptr<BooBassTables> loadBooBassTables (const std::string& path)
     }
     if (! in)
         return nullptr;
-    const std::vector<std::uint8_t> b ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
+    const std::vector<std::uint8_t> b = filememo::readAll (in); // (round 190zy-B: at once)
     if (b.size() < 0x1000)
         return nullptr;
     // the decoded builds: the tables' place is known. Another build: found by the six roots (round 190rh), then read by the same

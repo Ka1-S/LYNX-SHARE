@@ -2,6 +2,7 @@
 // formulas described in that document. Section numbers (§) below refer to it.
 
 #include "core/Kepler.h"
+#include "core/FileMemo.h"
 #include "core/Utf8Path.h"
 #include "core/ModelParams.h"
 #include "core/HostSlide.h"
@@ -617,6 +618,14 @@ std::vector<float> blitRows()
     return rows;
 }
 
+// round 190zy-B: the rows depend on nothing of the DLL: one copy made per process (every Kepler / Kepler Exo load copied
+// a fresh computation of the 16 384-point filter run)
+const std::vector<float>& sharedBlitRows()
+{
+    static const std::vector<float> rows = blitRows();
+    return rows;
+}
+
 // the two blocks in any build that has them (FL Studio 2025.1.6's engine holds the same bytes at other places, round 190rh)
 constexpr DataBlock lfoBlock { 0x5a1e3a413088fcf6ull, 4340, "bf93736f57996ca9be3b9c89c09b1f62025348bff5db362fe8ac57a34fec1056" };
 constexpr DataBlock noiseBlock { 0xb9dc6719de40fe64ull, 1364490, "f50b94a372ba2ab678d67727fe87329523141bb3f38f90addba3d4cc82bded44" };
@@ -631,7 +640,7 @@ std::shared_ptr<const Tables> ownTables (bool exo)
         std::copy (lfo.begin(), lfo.end(), t->lfo.begin());
         t->lfo[lfoPoints] = t->lfo[0];
         t->noise = nativedata::whiteNoise16 (noisePoints);
-        t->blit = blitRows();
+        t->blit = sharedBlitRows(); // (round 190zy-B: worked out once a process)
         return std::shared_ptr<const Tables> (std::move (t));
     };
     if (exo)
@@ -656,10 +665,13 @@ std::shared_ptr<const Tables> loadTables (const std::string& saved)
     if (saved.empty() || nativedata::isOwn (saved))
         return nullptr;
     const auto path = nativedata::locate (saved); // (round 190rh: FL at another place of this computer)
+    // round 190zy-B: kept for the process while the file is unchanged (core/FileMemo.h; was a weak reference, so each
+    // usability check with no instance alive read and hashed the whole DLL again)
+    const auto stamp = filememo::stampOf (path);
     static std::mutex lock;
-    static std::map<std::string, std::weak_ptr<const Tables>> cache;
+    static std::map<std::string, filememo::Kept<const Tables>> cache;
     std::lock_guard<std::mutex> g (lock);
-    if (auto t = cache[path].lock())
+    if (auto t = filememo::find (cache, path, stamp))
         return t;
 
     std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
@@ -671,7 +683,7 @@ std::shared_ptr<const Tables> loadTables (const std::string& saved)
     }
     if (! in)
         return nullptr;
-    const std::vector<std::uint8_t> b ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
+    const std::vector<std::uint8_t> b = filememo::readAll (in); // (round 190zy-B: at once)
     if (b.size() < 0x1000)
         return nullptr;
     const auto hash = peImageSha256Hex (b); // (a re-signed copy of the same build is the same image, round 169g)
@@ -739,8 +751,8 @@ std::shared_ptr<const Tables> loadTables (const std::string& saved)
         std::memcpy (crt.tail.data(), b.data() + to, 512);
         crtExp.store (&crt, std::memory_order_release);
     }
-    t->blit = blitRows();
-    cache[path] = t;
+    t->blit = sharedBlitRows(); // (round 190zy-B: worked out once a process)
+    filememo::keep (cache, path, stamp, std::shared_ptr<const Tables> (t));
     return t;
 }
 
