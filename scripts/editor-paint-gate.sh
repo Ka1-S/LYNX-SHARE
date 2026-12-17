@@ -14,7 +14,7 @@
 #              with the reason). The integration that lowers the editors' costs re-baselines with --update.
 # env:
 #   BASELINE=tests/editor-paint-baseline-ci-ubuntu.tsv   PAINTS=15   RETRIES=2   RUNS (update: 2; no baseline yet: 3)
-#   INSTR_TOL=2 (%)  INSTR_FLOOR=20000  TIME_TOL=25 (%)  TIME_FLOOR_US=60  MIN_US=150   (scripts/editor_paint_gate.py)
+#   INSTR_TOL=1 (%)  INSTR_FLOOR=20000  TIME_TOL=25 (%)  TIME_FLOOR_US=60  MIN_US=150   (scripts/editor_paint_gate.py)
 #   RUN="..."   a prefix for each app run (CI runs the whole script inside xvfb-run instead: the editors need a display)
 #   LYNX_FL_INSTALL / LYNX_NO_FL   as the app reads them (CI has no FL Studio; a baseline is only valid for the same setup)
 set -u

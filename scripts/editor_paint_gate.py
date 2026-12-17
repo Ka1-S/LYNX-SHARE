@@ -13,7 +13,7 @@ Several runs of the same build: each editor's lowest figure counts (noise on a s
 
 Two measures, the first one both sides have:
   - instructions (a local Linux machine): the same pixels retire nearly the same instructions on every run. An editor fails
-    when it retires more than its baseline by more than INSTR_TOL (default 2 %) and by more than INSTR_FLOOR (20,000).
+    when it retires more than its baseline by more than INSTR_TOL (default 1 %: a local run-to-run spread of at most 0.34 %) and by more than INSTR_FLOOR (20,000).
   - CPU time (GitHub's runners: their VMs expose no instruction counter). A runner's speed differs from run to run and from
     one CPU model to the next, so every editor's time is divided by the run's machine factor: the median, over the editors
     of at least MIN_US in the baseline, of now / baseline. An editor fails when its time over the factor is above its
@@ -35,7 +35,7 @@ def env_float(name, default):
         return default
 
 
-INSTR_TOL = env_float("INSTR_TOL", 2.0) / 100.0
+INSTR_TOL = env_float("INSTR_TOL", 1.0) / 100.0
 INSTR_FLOOR = env_float("INSTR_FLOOR", 20000.0)
 TIME_TOL = env_float("TIME_TOL", 25.0) / 100.0
 TIME_FLOOR_US = env_float("TIME_FLOOR_US", 60.0)
