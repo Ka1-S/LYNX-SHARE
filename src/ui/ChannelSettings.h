@@ -93,6 +93,7 @@ void showTab (juce::Component& root, int tab);
 juce::String shownText (juce::Component& root, int param);
 void setValue (juce::Component& root, int param, float v);
 juce::StringArray squeezed();
+juce::StringArray listOf (juce::Component& root, int param); // a drop-down stepper's options (Poly), else empty
 } // namespace sawpagecheck
 std::optional<juce::PopupMenu> channelWrapperMenu (juce::Component& root);
 // Rollup 0.1.31 step 7 (PR #248, tests): whether the channel window `root`'s header strip shows (nullopt: no channel frame),

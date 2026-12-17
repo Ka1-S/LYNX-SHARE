@@ -15346,7 +15346,6 @@ countries: fr be ch ca lu
 "Unison Pan" = "Pan unisson"
 "Dtn. Spread" = "Étal. désacc."
 "Unison Phase" = "Phase unisson"
-"Osc. Sync" = "Sync osc."
 "Kbd Trk" = "Suivi clav."
 "Vel Trk" = "Suivi vél."
 "Hertz" = "Hertz"

@@ -15517,7 +15517,6 @@ countries: br
 "Unison Pan" = "Pan uníssono"
 "Dtn. Spread" = "Espalh. desaf."
 "Unison Phase" = "Fase uníssono"
-"Osc. Sync" = "Sinc. osc."
 "Kbd Trk" = "Seg. tecl."
 "Vel Trk" = "Seg. vel."
 "Hertz" = "Hertz"

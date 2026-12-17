@@ -15346,7 +15346,6 @@ countries: nl be
 "Unison Pan" = "Unison-pan"
 "Dtn. Spread" = "Detune-spr."
 "Unison Phase" = "Unison-fase"
-"Osc. Sync" = "Osc-sync"
 "Kbd Trk" = "Toets-volg."
 "Vel Trk" = "Vel-volg."
 "Hertz" = "Hertz"

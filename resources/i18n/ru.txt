@@ -15346,7 +15346,6 @@ countries: ru by kz
 "Unison Pan" = "Пан. унис."
 "Dtn. Spread" = "Разбр. расстр."
 "Unison Phase" = "Фаза унис."
-"Osc. Sync" = "Синхр. осц."
 "Kbd Trk" = "След. клав."
 "Vel Trk" = "След. скор."
 "Hertz" = "Герцы"

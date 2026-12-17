@@ -7,8 +7,8 @@
 //
 // Every control edits one of the channel's own parameters through the ModelPanel's (hidden) knob of that parameter, so
 // undo, automation, the knob's right-click menu, MIDI links and the modulation rings stay as they were; no new
-// parameter and no DSP change. Not on FL's default shots (inferred, in FLM's style, CAPTURE REQUESTS of round 190zv-C1):
-// the SUPERSYNC state of OSC (Osc. Sync, Pulse Width, the sync envelope, Amount, Flip) and the LFO's Tmp Sync rate.
+// parameter and no DSP change. The SUPERSYNC state of OSC (Sync, Pulse Width, the sync envelope, Amount, Flip), the LFO's
+// Tmp Sync rate stepper and Poly's drop-down list follow FL's later shots (ss_osc_supersync, ss_lfo_tmpsync, ss_voices_up).
 
 namespace sawpage
 {
@@ -125,6 +125,11 @@ public:
         {
             case K::stepper:
             {
+                if (el.dropDown)
+                {
+                    showList (el);
+                    return;
+                }
                 const auto up = pos.y < y (el.y);
                 setValue (el.p, stepValue (el, juce::jlimit (0, (int) el.names.size() - 1, stepIndex (el) + (up ? 1 : -1))));
                 return;
@@ -188,6 +193,7 @@ private:
         bool bipolar = false, thick = false, capRight = false;
         std::vector<const char*> names;  // stepper / seg / list options (English; tr'd when drawn)
         bool countNames = false;         // stepper: names built from a count (n Voices...): not tr'd as they are
+        bool dropDown = false;           // stepper: a click opens the list of its options (FL's Poly, ss_voices_up.png)
     };
     std::vector<El> els;
     KnobOf knobOf;
@@ -288,7 +294,7 @@ private:
         els.push_back (slider (0, P (f::phasesOffset), col[6], oy, ot, ob, TR_NOOP ("Unison Phase"), false, 1));
         // the SUPERSYNC state (not on FL's default shot: FLM's own captions in the sync oscillator's parameter order)
         els.push_back (toggle (0, P (f::syncKbdDir), { 326.0f, 32.0f, 20.0f, 34.6f }, TR_NOOP ("Flip"), 358.8f, 48.75f, 2));
-        els.push_back (slider (0, P (f::sync), col[0], oy, ot, ob, TR_NOOP ("Osc. Sync"), false, 2));
+        els.push_back (slider (0, P (f::sync), col[0], oy, ot, ob, TR_NOOP ("Sync"), false, 2)); // (FL's ss_osc_supersync.png: "Sync")
         els.push_back (slider (0, P (f::syncPulseWidth), col[1], oy, ot, ob, TR_NOOP ("Pulse Width"), false, 2));
         els.push_back (slider (0, P (f::syncAttack), col[2], oy, ot, ob, TR_NOOP ("Attack"), false, 2));
         els.push_back (slider (0, P (f::syncDecay), col[3], oy, ot, ob, TR_NOOP ("Decay"), false, 2));
@@ -336,6 +342,7 @@ private:
 
         // VOICES (ss_voices.png): Poly, Transp, Slide, the three switches, the arpeggiator
         els.push_back (stepper (5, P (f::voices), 27.2f, TR_NOOP ("Poly"), { "1", "2", "3", "4", "5", "6", "7", "8" }, 0, true));
+        els.back().dropDown = true; // (a click lists "1 Voice" … "8 Voices", the current one marked)
         els.push_back (ring (5, P (f::transpose), 77.6f, 108.75f, 22.5f, TR_NOOP ("Transp")));
         els.push_back (slider (5, P (f::slideTime), 128.0f, 40.0f, 60.8f, 155.8f, TR_NOOP ("Slide")));
         els.push_back (toggle (5, P (f::slideHeld), { 160.5f, 35.0f, 20.0f, 35.0f }, TR_NOOP ("Legato"), 194.25f, 54.2f));
@@ -363,7 +370,15 @@ private:
         if (e.k == K::stepper || e.k == K::seg || e.k == K::list)
         {
             const auto i = e.k == K::stepper ? stepIndex (e) : e.k == K::seg ? (v != 0.0f ? 1 : 0) : juce::jlimit (0, 2, (int) (2.0f * v));
-            const juce::String name (e.names[(std::size_t) i]);
+            return optionName (e, i);
+        }
+        return valueTextOf (e, v);
+    }
+    // option i's name as the page prints it
+    juce::String optionName (const El& e, int i) const
+    {
+        {
+            const juce::String name (e.names[(std::size_t) juce::jlimit (0, (int) e.names.size() - 1, i)]);
             if (! e.countNames) return e.k == K::seg ? name : tr (name);
             switch (e.p + 1)
             {
@@ -374,6 +389,9 @@ private:
                 default: return name;
             }
         }
+    }
+    juce::String valueTextOf (const El& e, float v) const
+    {
         if (e.k == K::toggle) return on (e) ? tr ("On") : tr ("Off");
         switch (e.p + 1)
         {
@@ -389,6 +407,34 @@ private:
         }
     }
 
+    // FL's drop-down of a stepper's options (Poly): the names, the current one ticked
+    void showList (const El& el)
+    {
+        juce::PopupMenu menu;
+        const auto now = stepIndex (el);
+        for (int i = 0; i < (int) el.names.size(); ++i)
+            menu.addItem (i + 1, optionName (el, i), true, i == now);
+        juce::Component::SafePointer<Page> safe (this);
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (hitRect (el)).toNearestInt()),
+                            [safe, p = el.p, el] (int r) {
+                                if (safe != nullptr && r > 0)
+                                    safe->setValue (p, stepValue (el, r - 1));
+                            });
+    }
+
+public:
+    // the options a drop-down stepper lists (selftest), empty for the others
+    juce::StringArray listOf (int p) const
+    {
+        juce::StringArray out;
+        for (const auto& e : els)
+            if (e.p == p && e.k == K::stepper && e.dropDown)
+                for (int i = 0; i < (int) e.names.size(); ++i)
+                    out.add (optionName (e, i));
+        return out;
+    }
+
+private:
     // --- hit testing ----------------------------------------------------------------------------------------------
     juce::Rectangle<float> hitRect (const El& e) const
     {

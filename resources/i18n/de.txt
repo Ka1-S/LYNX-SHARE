@@ -15347,7 +15347,6 @@ countries: de at ch li lu
 "Unison Pan" = "Unisono-Pan"
 "Dtn. Spread" = "Verst.-Vert."
 "Unison Phase" = "Unisono-Phase"
-"Osc. Sync" = "Osz.-Sync"
 "Kbd Trk" = "Tast.-Folge"
 "Vel Trk" = "Vel.-Folge"
 "Hertz" = "Hertz"

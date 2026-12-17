@@ -15346,7 +15346,6 @@ countries: tw hk mo
 "Unison Pan" = "齊奏聲像"
 "Dtn. Spread" = "失諧擴散"
 "Unison Phase" = "齊奏相位"
-"Osc. Sync" = "振盪器同步"
 "Kbd Trk" = "鍵盤追蹤"
 "Vel Trk" = "力度追蹤"
 "Hertz" = "赫茲"
