@@ -1,4 +1,5 @@
 #include "core/StandIns.h"
+#include "core/UnitSplit.h"
 
 #include <algorithm>
 #include <cmath>
@@ -78,7 +79,8 @@ bool playsAutomation (const Song& s) noexcept
 void neutralise (Song& s)
 {
     // (round 190ff: with the song's chunking, whatever automation is taken away below — Song::automationChunks)
-    s.automationChunks = s.automationChunks || playsAutomation (s);
+    // (round 190zu-A: a song whose automation moves inside its units, core/UnitSplit.h, cuts no other unit's pieces)
+    s.automationChunks = s.automationChunks || (playsAutomation (s) && ! unitSplitSong (s));
     s.mode = PlayMode::song;
     s.loopStart = s.loopEnd = 0;
     s.performanceMode = false;
@@ -449,7 +451,8 @@ Song project (const Song& song, const std::function<bool (const PluginRef&)>& mi
         return song;
 
     auto out = song;
-    out.automationChunks = out.automationChunks || playsAutomation (song); // (round 190ff: the song's own chunking)
+    // (round 190ff: the song's own chunking; round 190zu-A: none when its automation moves inside its units)
+    out.automationChunks = out.automationChunks || (playsAutomation (song) && ! unitSplitSong (song));
     const bool songMode = song.mode == PlayMode::song;
     const int hiddenRow = lastRow (song) + 1; // a row of its own, past everything (never muted, never shown)
     // (a stem's tail never runs past the song's end: the song's length — where Song mode loops — stays the same)

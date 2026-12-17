@@ -46,6 +46,8 @@
 //   --firstblocks N (round 190xz) the wall time of each of the first N measured blocks
 //   --stoppedsleep  (round 190yp, M-idle) the renderer's sleep while stopped on (RackRenderer::setStoppedSleep), as the
 //                   app's live engine runs it (LYNX_STOPPED_SLEEP); with --stopped: the cost of an open, stopped project
+// LYNX_PB_REV=n / LYNX_PB_CHANNEL_REV=n: every effect slot / channel at engine revision n (round 190zu-A: 22 = the
+// automation's whole-mix grid of projects saved before revision 23; LYNX_UNIT_SPLIT=0 the same for any project)
 //   --autoslots N   (round 190zq) a Utility slot at the end of inserts 1…N, each with an automation clip on its first
 //                   parameter over the whole song; --plainslots N the same slots without clips (the difference = the cost
 //                   of automated slots: the pieces the automation cuts and the moving values)
@@ -573,6 +575,26 @@ int main (int argc, char** argv)
         for (auto& c : song.channels)
             docRev (c.patcher);
     }
+    // round 190zu-A: LYNX_PB_CHANNEL_REV=n gives every channel (and the generator nodes of Patchers) engine revision n, as
+    // LYNX_PB_REV does the slots: LYNX_PB_REV=22 / LYNX_PB_CHANNEL_REV=22 render as a project saved before revision 23
+    // (RackState::unitSplit's law needs every unit at 23: either switch alone gives the whole-mix grid)
+    if (const char* rev = std::getenv ("LYNX_PB_CHANNEL_REV"))
+    {
+        const auto n = std::atoi (rev);
+        std::function<void (PatcherDoc&)> docRev = [&] (PatcherDoc& doc) {
+            for (auto& node : doc.nodes)
+            {
+                node.channel.engineRev = n;
+                docRev (node.channel.patcher);
+                docRev (node.effect.patcher);
+            }
+        };
+        for (auto& c : song.channels)
+        {
+            c.engineRev = n;
+            docRev (c.patcher);
+        }
+    }
     // round 190op (P4): deactivated channels / inserts (RackState::build plays the projection: they are not loaded)
     for (const auto& spec : deactivateSpecs)
     {
@@ -815,7 +837,12 @@ int main (int argc, char** argv)
                     const auto sb = renderahead::planSubBlock (model, tick, done, tpsNow);
                     model.offset = done;
                     renderBlock (sb.start, sb.samples, left.data() + pos + (std::size_t) done, right.data() + pos + (std::size_t) done);
-                    tick = sb.next;
+                    // (round 190zu-A: as AudioEngine since round 190wv — a block whose tempo moved tick by tick moves on with the
+                    // tempo the rack reported after it, Transport::tickExact; before, this model moved on with the tempo before
+                    // it, so under a moving tempo every block render-ahead had planned looked like a jump and was dropped)
+                    tick = renderer->tickExactBlock()
+                               ? renderahead::planSubBlock (model, tick, done, tpsNow, renderahead::transportTps (renderer->currentBpm(), sampleRate)).next
+                               : sb.next;
                     done += sb.samples;
                 }
             }
@@ -1046,6 +1073,9 @@ int main (int argc, char** argv)
             for (std::size_t i = 0; i < rows.size() && i < shownRows; ++i)
                 std::printf ("  %6.2f%% of a core  %s\n", 100.0 * rows[i].first * 1e-6 / audioMs, rows[i].second.c_str());
         }
+        if (rep == 0 && renderer->splitPieceCount() > 0) // (round 190zu-A: RackState::unitSplit's law played)
+            std::printf ("unitsplit: %llu pieces played by the units' own automation law, %llu grid points inside them\n",
+                         (unsigned long long) renderer->splitPieceCount(), (unsigned long long) renderer->subPointCount());
         if (raw != nullptr && rep == 0)
         {
             std::ofstream r (raw, std::ios::binary);
