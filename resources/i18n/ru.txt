@@ -15327,3 +15327,18 @@ countries: ru by kz
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Показать скрытые плагины"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Карандаш: перетаскивание рисует кривую от руки  (Linux: если Alt+перетаскивание двигает окно, назначьте Super клавишей перемещения в оконном менеджере)"
+
+# round 190zv-C2 (Distructor captions as FL prints them; Platter / Soundboard pages as Live's panels)
+"Tracing Model" = "Модель трекинга"
+"Pinch" = "Пинч"
+"Crackle" = "Треск"
+"Inharm" = "Негарм."
+"Radius" = "Радиус"
+"Bdwidth" = "Полоса"
+"Bleed" = "Утечка"
+"Opening" = "Раскрыв."
+"Pos. L" = "Поз. L"
+"Pos. R" = "Поз. R"
+"Postgain" = "Пост-гейн"
+"Wet vol" = "Ур. wet"
+"Gate thresh" = "Порог гейта"

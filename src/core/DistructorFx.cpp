@@ -2744,7 +2744,7 @@ void Engine::process (float* left, float* right, int n) noexcept
 
 std::string moduleName (const ModuleState& m)
 {
-    static const char* types[] = { "Distortion", "Filter", "Chorus", "Amp/Cab" };
+    static const char* types[] = { "Distortion", "Filter", "Chorus", "Speaker" }; // (round 190zv: FL calls amp / cabinet "SPEAKER")
     return types[std::clamp (m.type, 0, 3)];
 }
 
@@ -2939,10 +2939,12 @@ constexpr const char* algorithmNames[18] = { "Blood overdrive", "Fast dist", "So
                                              "Harmor Flathat", "Harmor Cube", "Harmor Log", "Harmor Softsat", "Harmor Rubber",
                                              "Harmor Ribbon", "Harmor Sincrush", "Harmor Bitcrush", "Harmor Bitjam", "Wave folder",
                                              "Aperture", "Abrasive", "Crusher" };
-constexpr const char* filterNames[22] = { "LP6", "HP6", "LP12", "HP12", "BP12", "LP24", "HP24", "NOTCH", "Low pass 12 Alt",
-                                          "Band pass 12 Alt", "High pass 12 Alt", "Lowpass 24 Alt", "Peak", "Comb filter +",
-                                          "Comb filter -", "Vowel", "Phaser 1", "Phaser 2", "Phaser 3", "Low shelf", "High shelf",
-                                          "Allpass" };
+// (round 190zv: the names FL's filter-type menu shows, flshots/distr_F00 … F20; the descriptor table's own short names,
+// "LP6", "NOTCH", "Comb filter +", "Allpass"…, are not what FL's page prints)
+constexpr const char* filterNames[22] = { "Low pass 6", "High pass 6", "Low pass 12", "High pass 12", "Band pass 12", "Low pass 24",
+                                          "High pass 24", "Notch", "Low pass 12 Alt", "Band pass 12 Alt", "High pass 12 Alt",
+                                          "Low pass 24 Alt", "Peak", "Comb +", "Comb -", "Vowel", "Phaser 1", "Phaser 2", "Phaser 3",
+                                          "Low shelf", "High shelf", "All pass" };
 // the module controls' names and ranges (Module_x64's descriptor table: each algorithm / filter type / module kind lists
 // its controls with a minimum and maximum; the defaults are the module's initial controls)
 struct ControlInfo
@@ -3160,7 +3162,7 @@ std::string stateControlText (int index, int raw)
     if (index < 0 || index >= maxModules * stateControlsPerModule)
         return {};
     const auto e = index % stateControlsPerModule;
-    static constexpr const char* kinds[5] = { "Distortion", "Filter", "Chorus", "Amp/Cab", "" };
+    static constexpr const char* kinds[5] = { "Distortion", "Filter", "Chorus", "Speaker", "" }; // (round 190zv: FL's names)
     static constexpr const char* chorusModes[3] = { "Wide", "Mono", "Stereo" };
     switch (e)
     {

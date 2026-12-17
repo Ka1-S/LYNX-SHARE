@@ -15328,3 +15328,18 @@ countries: es mx ar co cl pe ve
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Mostrar plugins ocultos"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Lápiz: arrastrar dibuja la curva a mano alzada  (Linux: si Alt+arrastrar mueve la ventana, pon Super como tecla de mover del gestor de ventanas)"
+
+# round 190zv-C2 (Distructor captions as FL prints them; Platter / Soundboard pages as Live's panels)
+"Tracing Model" = "Modelo de tracing"
+"Pinch" = "Pinch"
+"Crackle" = "Crepitar"
+"Inharm" = "Inarm."
+"Radius" = "Radio"
+"Bdwidth" = "Anch. b."
+"Bleed" = "Fuga"
+"Opening" = "Apertura"
+"Pos. L" = "Pos. I"
+"Pos. R" = "Pos. D"
+"Postgain" = "Ganancia post"
+"Wet vol" = "Vol. wet"
+"Gate thresh" = "Umbral gate"

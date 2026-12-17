@@ -15328,3 +15328,18 @@ countries: jp
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "非表示のプラグインを表示"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "ペン: ドラッグでカーブをフリーハンド描画  (Linux: Alt+ドラッグでウィンドウが動く場合は、ウィンドウマネージャーの移動キーを Super に設定)"
+
+# round 190zv-C2 (Distructor captions as FL prints them; Platter / Soundboard pages as Live's panels)
+"Tracing Model" = "トレース モデル"
+"Pinch" = "ピンチ"
+"Crackle" = "クラックル"
+"Inharm" = "非調和"
+"Radius" = "半径"
+"Bdwidth" = "帯域幅"
+"Bleed" = "ブリード"
+"Opening" = "開口"
+"Pos. L" = "位置 L"
+"Pos. R" = "位置 R"
+"Postgain" = "ポストゲイン"
+"Wet vol" = "ウェット音量"
+"Gate thresh" = "ゲートしきい値"

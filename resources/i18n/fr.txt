@@ -15327,3 +15327,18 @@ countries: fr be ch ca lu
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Afficher les plugins masqués"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Crayon : glisser dessine la courbe à main levée  (Linux : si Alt+glisser déplace la fenêtre, choisissez Super comme touche de déplacement du gestionnaire de fenêtres)"
+
+# round 190zv-C2 (Distructor captions as FL prints them; Platter / Soundboard pages as Live's panels)
+"Tracing Model" = "Modèle de tracking"
+"Pinch" = "Pincement"
+"Crackle" = "Craquement"
+"Inharm" = "Inharm."
+"Radius" = "Rayon"
+"Bdwidth" = "Larg. b."
+"Bleed" = "Fuite"
+"Opening" = "Ouverture"
+"Pos. L" = "Pos. G"
+"Pos. R" = "Pos. D"
+"Postgain" = "Gain post"
+"Wet vol" = "Vol. wet"
+"Gate thresh" = "Seuil gate"

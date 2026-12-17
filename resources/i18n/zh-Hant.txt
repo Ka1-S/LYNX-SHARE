@@ -15327,3 +15327,18 @@ countries: tw hk mo
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "顯示隱藏的外掛"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "畫筆：拖曳徒手繪製曲線  （Linux：若 Alt+拖曳會移動視窗，請把視窗管理員的移動鍵設為 Super）"
+
+# round 190zv-C2 (Distructor captions as FL prints them; Platter / Soundboard pages as Live's panels)
+"Tracing Model" = "循跡模型"
+"Pinch" = "擠壓"
+"Crackle" = "劈啪聲"
+"Inharm" = "非諧波"
+"Radius" = "半徑"
+"Bdwidth" = "頻寬"
+"Bleed" = "滲漏"
+"Opening" = "開口"
+"Pos. L" = "位置 L"
+"Pos. R" = "位置 R"
+"Postgain" = "後置增益"
+"Wet vol" = "濕聲音量"
+"Gate thresh" = "門限閾值"

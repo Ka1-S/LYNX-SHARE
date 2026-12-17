@@ -15331,3 +15331,18 @@ countries: id
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Tampilkan plugin tersembunyi"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Pena: seret menggambar kurva bebas  (Linux: jika Alt+seret memindahkan jendela, atur tombol pindah window manager ke Super)"
+
+# round 190zv-C2 (Distructor captions as FL prints them; Platter / Soundboard pages as Live's panels)
+"Tracing Model" = "Model tracing"
+"Pinch" = "Pinch"
+"Crackle" = "Kresek"
+"Inharm" = "Inharm."
+"Radius" = "Jari-jari"
+"Bdwidth" = "Lebar pita"
+"Bleed" = "Bocoran"
+"Opening" = "Bukaan"
+"Pos. L" = "Pos. K"
+"Pos. R" = "Pos. Ka"
+"Postgain" = "Post gain"
+"Wet vol" = "Volume wet"
+"Gate thresh" = "Ambang gate"

@@ -167,6 +167,8 @@
 #include "core/VoiceShift.h"
 #include "core/PeakShapes.h" // rollup step 7: the copy for 0.1.28 self-test
 #include "core/DistructorFx.h" // (round 190zj: --editorshots variants)
+#include "core/Platter.h"    // (round 190zv: --editorshots variants, Live's Crack)
+#include "core/Soundboard.h" // (round 190zv: --editorshots variants, Live's Pipe Resonator)
 #include "core/DynamicsSuite.h"
 #include "core/StateParams.h" // (round 190zj)
 #include "core/TempoMarkers.h"
@@ -30398,6 +30400,16 @@ private:
                 for (const auto& c : std::vector<EditorCpuRun::Case> { { K::distructor, "Distructor", 0, demo }, { K::vocodex, "Vocodex", 0, demo },
                                                                       { K::grossBeat, "Gross Beat", 0, demo },
                                                                       { K::prismMultiband, "Prism Multiband (EQ Three face)", 1, demo, { { lynx::dyn::prism::eqThreeFace, 1.0f } } } })
+                    editorCpu->cases.push_back (c);
+        }
+        // round 190zv (sub-round C2): LYNX_EDITORCPU_SET=190zv: Distructor's tinted module pages and the new Platter /
+        // Soundboard pages, idle and animating
+        if (juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORCPU_SET", {}) == "190zv")
+        {
+            editorCpu->cases.clear();
+            for (const auto demo : { false, true })
+                for (const auto& c : std::vector<EditorCpuRun::Case> { { K::distructor, "Distructor", 0, demo }, { K::platter, "Platter", 0, demo },
+                                                                      { K::soundboard, "Soundboard", 0, demo } })
                     editorCpu->cases.push_back (c);
         }
         editorCpu->done = [this] { juce::MessageManager::callAsync ([this] { editorCpu.reset(); quit(); }); };

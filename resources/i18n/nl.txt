@@ -15327,3 +15327,18 @@ countries: nl be
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Verborgen plugins tonen"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Pen: slepen tekent de curve uit de vrije hand  (Linux: verplaatst Alt+slepen het venster, stel dan de verplaatstoets van je windowmanager in op Super)"
+
+# round 190zv-C2 (Distructor captions as FL prints them; Platter / Soundboard pages as Live's panels)
+"Tracing Model" = "Tracingmodel"
+"Pinch" = "Pinch"
+"Crackle" = "Gekraak"
+"Inharm" = "Inharm."
+"Radius" = "Straal"
+"Bdwidth" = "Bandbr."
+"Bleed" = "Lekkage"
+"Opening" = "Opening"
+"Pos. L" = "Pos. L"
+"Pos. R" = "Pos. R"
+"Postgain" = "Post-gain"
+"Wet vol" = "Wet-volume"
+"Gate thresh" = "Gatedrempel"
