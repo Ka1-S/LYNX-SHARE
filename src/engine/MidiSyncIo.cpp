@@ -816,7 +816,7 @@ juce::String MidiSyncIo::portSelfTest (bool& ok)
     }
     io.setRackLatencyMs (0.0);
     // round 190zz (ledger F-midiOutPort 747c2e): a plugin's SysEx reaches the port's devices whole, once, in its place
-    // among the channel messages; a cut one (its last piece missing, then a note) is never sent
+    // among the channel messages; a cut one (its last piece missing, then a note) is never sent (Synth B, now on port 5)
     {
         {
             const std::lock_guard<std::mutex> g (lock);
@@ -831,14 +831,14 @@ juce::String MidiSyncIo::portSelfTest (bool& ok)
             {
                 std::array<std::uint8_t, 3> piece {};
                 const auto n = midisync::sysexPiece (bytes, size, k, piece);
-                io.channelMessage (2, sample, piece.data(), n, 0);
+                io.channelMessage (5, sample, piece.data(), n, 0); // (Synth B moved to port 5 above)
             }
         };
         pieces (sysex, 9, 10, 99);
-        io.channelMessage (2, 20, noteOn, 3, 0);
+        io.channelMessage (5, 20, noteOn, 3, 0);
         pieces (sysex4, 4, 30, 99);
         pieces (sysex, 9, 40, 2); // (cut: its last piece never comes)
-        io.channelMessage (2, 50, noteOn, 3, 0);
+        io.channelMessage (5, 50, noteOn, 3, 0);
         std::this_thread::sleep_for (std::chrono::milliseconds (100));
         const std::lock_guard<std::mutex> g (lock);
         std::vector<std::vector<std::uint8_t>> toB;
@@ -846,7 +846,7 @@ juce::String MidiSyncIo::portSelfTest (bool& ok)
             if (m.device == "Synth B")
                 toB.push_back (m.bytes);
         const std::vector<std::vector<std::uint8_t>> expected { { sysex, sysex + 9 }, { 0x90, 70, 90 }, { sysex4, sysex4 + 4 }, { 0x90, 70, 90 } };
-        report << "SysEx to port 2: " << (int) toB.size() << " messages (expected 4: SysEx, note, SysEx, note; the cut SysEx left out)\n";
+        report << "SysEx to port 5: " << (int) toB.size() << " messages (expected 4: SysEx, note, SysEx, note; the cut SysEx left out)\n";
         if (toB != expected)
             fail ("SysEx pieces were not joined into whole messages in their order");
         if (find ("Synth A", { sysex, sysex + 9 }) != nullptr)
