@@ -330,6 +330,7 @@ public:
     static std::vector<std::pair<int, int>> liveColumnSlots();
     struct LiveColumnCell { int id = 0, x = 0, width = 0; };
     static std::vector<LiveColumnCell> liveColumnCells (int width);
+    static int liveNameMinimum (int width);
     static juce::String liveColumnText (int column, const juce::File& file, const juce::File& base);
     static inline bool labelRenameSkipped = false; // (checks: no rename box after Add Label)
     void addLiveLabelFromSearch();

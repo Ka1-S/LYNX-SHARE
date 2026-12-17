@@ -15395,7 +15395,7 @@ countries: ru by kz
 "@knob caption: Hold" = "Удерж."
 "@knob caption: Period" = "Период"
 "Add Label" = "Добавить метку"
-"Add Label: adds the current search results and active filters into a user label in the Browser's sidebar" = "Добавить метку: сохраняет текущие результаты поиска и активные фильтры как свою метку в боковой панели браузера"
+"Add Label: adds the current search results and active filters into a user label in the Browser's sidebar" = "Добавить метку: сохраняет текущие результаты поиска и активные фильтры как свою метку в боковой панели Browser"
 "Clear the search" = "Очистить поиск"
 "Results" = "Результаты"
 "Remove from Sidebar" = "Убрать из боковой панели"

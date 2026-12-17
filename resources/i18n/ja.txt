@@ -15387,7 +15387,7 @@ countries: jp
 "The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "見つかったノートを先に表示します。「ノートを追加」でプロジェクトに入れ、「キャンセル」で元のままにします。"
 "Track inspector on left side" = "トラックインスペクターを左側に"
 "Add Label" = "ラベルを追加"
-"Add Label: adds the current search results and active filters into a user label in the Browser's sidebar" = "ラベルを追加: 現在の検索結果と有効なフィルターをブラウザのサイドバーのユーザーラベルにします"
+"Add Label: adds the current search results and active filters into a user label in the Browser's sidebar" = "ラベルを追加: 現在の検索結果と有効なフィルターをブラウザーのサイドバーのユーザーラベルにします"
 "Clear the search" = "検索をクリア"
 "Results" = "結果"
 "Remove from Sidebar" = "サイドバーから削除"

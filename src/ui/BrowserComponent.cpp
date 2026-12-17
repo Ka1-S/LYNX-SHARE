@@ -2037,14 +2037,31 @@ public:
                     }
                 }
 
+            // (round 190zp-B: Live's list shows the extensions while its "Show File Extensions" is on, its default)
+            auto name = n.label.isNotEmpty() ? n.label
+                        : n.folder || ! isAudio (n.file) || (live && BrowserComponent::liveState().columns.extensions) ? n.file.getFileName()
+                                                                                                                    : n.file.getFileNameWithoutExtension();
+            const auto bold = (n.folder && n.expanded) || n.current || n.kind == Kind::project;
+
             const auto flatDetail = flat && n.kind == Kind::file && n.detail.isNotEmpty(); // "87%" of a similar sample
             if (flat && n.kind == Kind::file) // the folder it lives in, on the right (similar samples: how similar)
             {
                 const auto where = flatDetail ? n.detail : n.file.getParentDirectory().getRelativePathFrom (baseOf (n.file));
                 g.setFont (theme::font (theme::type::caption));
                 g.setColour (textDisabled);
-                const auto w = juce::jmin (text.getWidth() / 2, juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), where) + 4);
-                g.drawText (where, text.removeFromRight (w), juce::Justification::centredRight, true);
+                auto w = juce::jmin (text.getWidth() / 2, juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), where) + 4);
+                // round 190zp-B (lead's review): in Live's list the folder takes only what the name leaves (at least
+                // liveNameMinimum for the name), and none below 40 px; a similar sample's short "87%" always shows
+                if (live && ! flatDetail)
+                {
+                    const auto nameNeeds = juce::jmin (juce::GlyphArrangement::getStringWidthInt (theme::font (theme::type::small, bold), name) + 8,
+                                                       juce::jmax (BrowserComponent::liveNameMinimum (getWidth()), text.getWidth() / 2));
+                    w = juce::jmin (juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), where) + 4, text.getWidth() - nameNeeds);
+                    if (w < 40)
+                        w = 0;
+                }
+                if (w > 0)
+                    g.drawText (where, text.removeFromRight (w), juce::Justification::centredRight, true);
             }
 
             // round 190kx: a loop's bars, tempo and key on the right (the Simple layout, BandLab's loop rows)
@@ -2056,11 +2073,6 @@ public:
                 g.drawText (n.loopText, text.removeFromRight (w), juce::Justification::centredRight, true);
             }
 
-            // (round 190zp-B: Live's list shows the extensions while its "Show File Extensions" is on, its default)
-            const auto name = n.label.isNotEmpty() ? n.label
-                              : n.folder || ! isAudio (n.file) || (live && BrowserComponent::liveState().columns.extensions) ? n.file.getFileName()
-                                                                                                                          : n.file.getFileNameWithoutExtension();
-            const auto bold = (n.folder && n.expanded) || n.current || n.kind == Kind::project;
             // round 190iz: FL's tree face one step larger (FM-9); Live's list a step smaller. Round 190je: the FL tree is
             // condensed with FL-style labels on (theme::labelFont = theme::font while the option is off). Round 190yn: a name
             // wider than its row takes the condensed face at the same size first (theme::labelFontToFit, as the Mixer strip
@@ -2078,7 +2090,14 @@ public:
                 nameColour = textDisabled; // undone steps (redo)
             g.setColour (nameColour);
 
-            const auto nameWidth = juce::GlyphArrangement::getStringWidthInt (font, name);
+            auto nameWidth = juce::GlyphArrangement::getStringWidthInt (font, name);
+            // round 190zp-B (lead's review): a Live-look name still too long keeps its start and its end ("Attack Ki..01.wav"),
+            // so "Kick Hard" and "Kick Soft" never read the same (theme::fitMiddle, cached, as the Mixer's and rack's names)
+            if (live && nameWidth > text.getWidth() && text.getWidth() > 0)
+            {
+                name = theme::fitMiddle (name, font, (float) text.getWidth());
+                nameWidth = juce::GlyphArrangement::getStringWidthInt (font, name);
+            }
             g.drawText (name, text, juce::Justification::centredLeft, true);
 
             // the detail after the name, dimmed: "(insert)", "3x", "missing", a section's count
