@@ -13,7 +13,8 @@
 #             keeps them in LYNX-<arch>.dSYM; the shipped binary loses its debug map (strip -S) and is signed as before.
 #             universal merges the two dSYMs (lipo) into LYNX-macos-universal.dSYM.zip beside the symbol table. Repository
 #             variable LYNX_MAC_DSYM=0 switches it off (the first run after this change compiles with a cold ccache).
-#             universal also runs scripts/gold-gate.sh on the CI gold list (report only, audit L-goldRenders ad32db).
+#             universal also runs scripts/gold-gate.sh on the CI gold list (report only, audit L-goldRenders ad32db) and
+#             hosts Apple's AUDelay and AUMIDISynth (report only, audit L-hostingGate e2fc87).
 #   attach    (workflow_dispatch with a tag only)  attaches the dmg to that tag's GitHub release and adds its line to the
 #             release's SHA256SUMS.txt (the in-app updater checks every download against it)
 #
@@ -208,6 +209,25 @@ jobs:
           grep -q '^result=OK' selftest.txt
           "$bin" --showcase "$PWD/Demo.lynx" || true
           test -s Demo.lynx
+
+      # Round 190zt (audit L-hostingGate e2fc87 / H-au 48a76e: no macOS / Audio Unit hosting check): two of the Audio Units every
+      # Mac has (Apple's AUDelay effect and AUMIDISynth instrument) through LYNX's host, each in its own process with a fresh
+      # profile (`--plugintest AudioUnit:<type>/<subtype>,<manufacturer>`: listed, made, a 3 s render that plays, its state
+      # read back). Report only until its first runs are green (then drop continue-on-error).
+      - name: Audio Unit hosting (report only)
+        id: auhost
+        continue-on-error: true
+        run: |
+          bin=merged/LYNX.app/Contents/MacOS/LYNX
+          status=0; n=0
+          for id in "AudioUnit:Effects/aufx,dely,appl" "AudioUnit:Synths/aumu,msyn,appl"; do
+            n=$((n + 1))
+            LYNX_PROFILE_DIR="$PWD/au-profile-$n" perl -e 'alarm shift; exec @ARGV' 300 "$bin" --plugintest "$id" "$PWD/au-$n.txt" || true
+            echo "--- $id"; cat "au-$n.txt" || true
+            grep -q '^result=OK' "au-$n.txt" || status=1
+          done
+          { echo "### Audio Unit hosting (report only)"; for f in au-*.txt; do echo '```'; cat "$f"; echo '```'; done; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
 
       # Round 190zt (audit L-goldRenders ad32db: Linux had the only gold hashes): scripts/gold-gate.sh on the CI gold list
       # with the merged app (its native arm64 slice), against tests/gold/baseline-ci-macos.txt. Report only: a row without
