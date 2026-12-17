@@ -641,6 +641,8 @@
         int states = 0, differ = 0, using_ = 0;
         juce::String first;
         const auto compare = [&] {
+            for (int k = 0; k < 40; ++k) // (displays that move with each paint, e.g. a VU needle's inertia, settle first)
+                paint();
             lynx::setNativeEditorBasePicture (false);
             lynx::setChannelPanelBasePicture (false);
             const auto reference = paint();

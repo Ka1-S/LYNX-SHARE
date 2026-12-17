@@ -981,7 +981,12 @@ private:
             }
         if (key == baseCheckedKey && ! baseCheckedSame) // (the whole-paint check refused this layout: drawn as before)
             return false;
-        key.insert (key.begin() + 14, (std::int64_t) headerGeneration (g, fx));
+        // (a first paint with this layout is drawn straight: the header's picture is only read from the second on)
+        const auto layoutSeen = baseCandidate.size() == key.size() + 1 && std::equal (key.begin(), key.begin() + 14, baseCandidate.begin())
+                                && std::equal (key.begin() + 14, key.end(), baseCandidate.begin() + 15);
+        key.insert (key.begin() + 14, layoutSeen || usesBasePicture() ? (std::int64_t) headerGeneration (g, fx) : (std::int64_t) -1);
+        if (layoutSeen && baseCandidate[14] == -1)
+            baseCandidate[14] = key[14];
         if (key != baseKey)
         {
             // (made at the second paint in a row with the same key: the first frame of an editor, and each frame of a
@@ -3281,6 +3286,8 @@ public: // (the class stays public from here, as before)
         const juce::String id (item.display != nullptr ? item.display : "");
         if (displayWell (id) && ! (wellsInBase && baseWell (item, fx))) // (round 190zy-A: else the base picture has it)
             skin::well (g, r, radius::md * s, fx.enabled ? accent : juce::Colours::transparentBlack);
+        if (baseMode != 0) // (round 190zy-A: samePaints compares the base's part only: a display's content moves with each
+            return;        // paint, e.g. the VU needle's inertia, and is drawn over its own well the same way in both)
         const auto curveColour = fx.enabled ? accent : colour::textDisabled;
         const auto inner = r.reduced (6.0f * s);
         if (dynui::paint (g, id, r, s, fx, [this] (int k) { return liveMeter (k); }, dynHistory)) // the dynamics suite

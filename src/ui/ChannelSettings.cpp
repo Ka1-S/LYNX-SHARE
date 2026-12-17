@@ -2307,6 +2307,8 @@ public:
                 case plugui::Item::display:
                     if (! based) // (round 190zy-A: else the base picture has the well)
                         skin::well (g, r, radius::md * f);
+                    if (baseMode != 0) // (round 190zy-A: samePaints compares the base's part: a display's content is drawn
+                        break;         // over its own well the same way in both, and may move with each paint)
                     // round 168q: BeepMap's bitmap, its file row, the Granulizer's sample and grains, Transistor Bass's
                     // program and sequence
                     if (juce::String (item.display) == "drumhit") // round 190sy
