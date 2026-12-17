@@ -1,4 +1,5 @@
 #include "ui/LiveChat.h"
+#include "engine/SafeText.h"
 
 #include <algorithm>
 #include <memory>
@@ -71,7 +72,7 @@ struct ShotModel final : ChatModel
         l.name = name;
         l.colour = colour;
         l.at = at (h, m);
-        l.text = juce::String::fromUTF8 (text);
+        l.text = lynx::utf8text::toJuce (text);
         l.mine = mine;
         l.id = id;
         l.pending = pending;
