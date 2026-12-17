@@ -1795,7 +1795,7 @@ MainComponent::~MainComponent()
     ui::onValueMenuEditMap = nullptr;
     mapmode::onEditMap = nullptr; // (round 190yz)
     saveUiSettings();
-    workspace.saveState (true);
+    workspace.saveState (true); // (round 191a: also lands saveUiSettings' write, safewrite::flushPendingWrites)
     // Round 190fc (0.1.27 RC blocker B1): the Simple workflow goes while everything its Host reaches still exists. As a
     // member it was destroyed after `workspace` (declared later, destroyed first), and its destructor leaves the style
     // (SimpleWorkflow::left): Host::setTitleAccessory then reached the destroyed Workspace's panel frames — an access
@@ -4931,6 +4931,7 @@ juce::File MainComponent::uiSettingsFile() const
 
 void MainComponent::loadUiSettings()
 {
+    safewrite::flushPendingWrites(); // (round 191a: saveUiSettings writes off the message thread; a save on its way lands first)
     juce::StringArray lines;
     lines.addLines (uiSettingsFile().loadFileAsString());
     {
@@ -5769,7 +5770,10 @@ void MainComponent::saveUiSettings()
                                       + "\nquantizeSongJumps=" + juce::String (engine.quantizeSongJumps.load()) + "\n"
                                       + juce::String (newProjectDefaults().toText()));
     // round 190qk (core/ExtrasDefaults.h): the LYNX extras the user set, so the others follow a new default
-    safewrite::replaceWithText (uiSettingsFile(), text + juce::String (extras::noteUserChoices (text.toStdString())));
+    // round 191a (M-saveLoad 00d385): written off the message thread (safewrite::LaterWriter: the newest text ~0.3 s after
+    // the last change, checked as before). A setting changed while a playing project is saved waited here on the disk's
+    // journal behind the project's write. loadUiSettings and the close (workspace.saveState (true)) wait for it.
+    safewrite::replaceWithTextLater (uiSettingsFile(), text + juce::String (extras::noteUserChoices (text.toStdString())));
 }
 
 // --- transport -----------------------------------------------------------------------------------
@@ -6019,7 +6023,10 @@ void MainComponent::showWindowsTip()
     const auto shown = counter.existsAsFile() ? counter.loadFileAsString().trim().getIntValue() : 0;
     if (shown >= 3)
         return;
-    safewrite::replaceWithText (counter, juce::String (shown + 1));
+    // round 191a (M-saveLoad 00d385): off the message thread. This tip's timer fires a few seconds after the start, often
+    // while the first save of a playing project is being written; the checked write (flushed to the disk) then waited on
+    // the disk's journal behind the project's write: the message thread stalled 4.8 s in one run, 23 s in another
+    safewrite::replaceWithTextLater (counter, juce::String (shown + 1));
 
     auto key = [this] (Panel p) {
         const auto chords = keyMap.chordsFor (panelAction (p));
@@ -12885,7 +12892,7 @@ void MainComponent::showChangedDefaultsNotice()
     const std::string running (JUCE_APPLICATION_VERSION_STRING);
     if (previous == running)
         return;
-    safewrite::replaceWithText (file, juce::String (JUCE_APPLICATION_VERSION_STRING) + "\n");
+    safewrite::replaceWithTextLater (file, juce::String (JUCE_APPLICATION_VERSION_STRING) + "\n"); // (round 191a: as showWindowsTip)
     if (demo::active() || ! onboardui::profileExistedAtStart()) // (a new profile: every default is new to it)
         return;
     const auto ids = extras::changedDefaults (previous, running, extras::userSet());
