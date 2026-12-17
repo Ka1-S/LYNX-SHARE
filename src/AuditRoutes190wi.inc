@@ -460,6 +460,11 @@
                 }
             });
         }
+        // as the app: the Themed art moves while the song plays (MainComponent's timer tells skin), and the pointer rests
+        // outside the window (on the display's far corner: an editor under the pointer animates its art)
+        lynx::skin::setArtSongPlaying (playing != nullptr);
+        if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+            juce::Desktop::setMousePosition (display->totalArea.getBottomRight() - juce::Point<int> (1, 1));
         pump (600); // (the window mapped and painted, the timers started, the meters moving)
         const lynx::platform::ThreadInstructions counter;
         host.counting = true;
@@ -479,6 +484,7 @@
             audio.join();
             playing->deviceCallback().audioDeviceStopped();
         }
+        lynx::skin::setArtSongPlaying (false);
         host.removeFromDesktop();
         host.removeChildComponent (&c);
         if (oldParent != nullptr)
