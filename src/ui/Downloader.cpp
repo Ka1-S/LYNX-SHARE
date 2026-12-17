@@ -1602,6 +1602,11 @@ private:
 
     void startJsVersionQuery (const juce::File& program)
     {
+        // round 190zp (monkey gate stall): not while the page is not on screen. The palette's Settings index builds an
+        // off-screen panel and destroys it at once, and the destructor waited ~2 s for the program's version query
+        // (a 2 s UI stall on the palette's first open); the 1 s timer asks again once the page shows.
+        if (! isShowing())
+            return;
         jsVersionOf = program;
         jsVersion.clear();
         if (! program.existsAsFile() || (jsVersionThread != nullptr && jsVersionThread->isThreadRunning()))
@@ -1629,6 +1634,11 @@ private:
 
     void startVersionQuery (const juce::File& program)
     {
+        // round 190zp (monkey gate stall): not while the page is not on screen. The palette's Settings index builds an
+        // off-screen panel and destroys it at once, and the destructor waited ~2 s for the program's version query
+        // (a 2 s UI stall on the palette's first open); the 1 s timer asks again once the page shows.
+        if (! isShowing())
+            return;
         versionOf = program;
         version.clear();
         if (! program.existsAsFile() || (versionThread != nullptr && versionThread->isThreadRunning()))
