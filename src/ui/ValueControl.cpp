@@ -523,6 +523,13 @@ void addValueItems (juce::PopupMenu& menu, juce::Component& target, AudioEngine*
     addItemWithHint (menu, tr ("Reset ({0})", { spec.text (spec.defaultValue) }), true, [spec, set, engine] {
         namedValueEdit (engine, undonames::Action::valueReset, [&] { set (spec.defaultValue); });
     }, resetHint());
+    if (! spec.presets.empty()) // round 190zx: FL's "Set" submenu (Time GATE / Arpeggiator TIME: 1/4 step .. 4 steps)
+    {
+        juce::PopupMenu presets;
+        for (const auto& [name, value] : spec.presets)
+            presets.addItem (name, true, std::abs (current - value) < 1.0e-6, [set, value = value] { set (value); });
+        menu.addSubMenu (tr ("Set"), presets);
+    }
 
     if (engine != nullptr && spec.target)
         addAutomationItem (menu, *engine, *spec.target, true);

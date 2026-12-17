@@ -1766,7 +1766,18 @@ void PianoRollComponent::paint (juce::Graphics& g)
     // round 190jo (design190ia FM-18): the grid a step clearer (rows 1.07:1 and beat lines 1.15:1 before; FL's and Live's
     // users ask for a readable grid), derived from the theme's tokens so a theme still applies; the Playlist keeps its own
     const auto lift = [] (juce::Colour c, float amount) { return c.interpolatedWith (textPrimary, amount); };
-    const auto prBar = lift (gridBar, 0.06f), prBeat = lift (gridBeat, 0.05f), prStep = lift (gridStep, 0.035f);
+    // round 190zx: FL's View › Grid contrast / Invert grid (measured on FL 2026: row 52, lines Medium -10 / -18 / -36, Low
+    // half that, High twice; Invert grid off +12 / +24 / +52, i.e. about 1.3 x on the light side): Medium with Invert grid
+    // on is LYNX's look as before, bit for bit
+    const auto gridMix = [] (juce::Colour line) {
+        if (gridContrast == 1 && invertGrid)
+            return line;
+        const auto row = rowWhite;
+        const auto k = (gridContrast == 0 ? 0.5f : gridContrast == 2 ? 2.0f : 1.0f) * (invertGrid ? 1.0f : -1.3f);
+        const auto mix = [k] (juce::uint8 r, juce::uint8 l) { return (juce::uint8) juce::jlimit (0, 255, juce::roundToInt ((float) r + k * ((float) l - (float) r))); };
+        return juce::Colour (mix (row.getRed(), line.getRed()), mix (row.getGreen(), line.getGreen()), mix (row.getBlue(), line.getBlue()));
+    };
+    const auto prBar = gridMix (lift (gridBar, 0.06f)), prBeat = gridMix (lift (gridBeat, 0.05f)), prStep = gridMix (lift (gridStep, 0.035f));
     const auto prRowBlack = rowBlack.interpolatedWith (juce::Colours::black, 0.1f);
     // rollup 0.1.31 step 3 (owner: key regions looked much fainter than FL's, pair-01 of round 190nu): a row in the scale
     // (key regions, a chosen scale, Automatic) is the white-key row lifted above the 1 px row line, as FL's in-scale rows
@@ -1902,6 +1913,43 @@ void PianoRollComponent::paint (juce::Graphics& g)
         }
 
         drawVerticalGrid (grid);
+        // round 190zx (FL's View › Time segments, FL 2026 capture raw/fl-pr-ts-*.png): every other segment 6 levels darker
+        // over the rows and their lines (FL: 52 -> 46); 4 bars by default as FL; Markers: between the pattern's time
+        // markers (FL shades the whole roll while there are none)
+        if (timeSegments > 0 && ! liveLookNotes)
+        {
+            const auto shade = juce::Colours::black.withAlpha (0.115f);
+            const auto fromTick = (std::int64_t) std::floor (xToTick (grid.getX())), toTick = (std::int64_t) std::ceil (xToTick (grid.getRight()));
+            const auto fill = [&] (std::int64_t a, std::int64_t b) {
+                const auto x0 = std::max ((float) grid.getX(), (float) tickToX ((double) a)), x1 = std::min ((float) grid.getRight(), (float) tickToX ((double) b));
+                if (x1 > x0)
+                    g.fillRect (juce::Rectangle<float> (x0, (float) grid.getY(), x1 - x0, (float) grid.getHeight()));
+            };
+            g.setColour (shade);
+            if (timeSegments == 4)
+            {
+                std::vector<std::int64_t> cuts;
+                for (const auto& m : pattern.markers)
+                    cuts.push_back ((std::int64_t) m.tick);
+                std::sort (cuts.begin(), cuts.end());
+                std::int64_t from = std::min<std::int64_t> (fromTick, 0) - 1;
+                for (std::size_t i = 0; i <= cuts.size(); ++i)
+                {
+                    const auto to = i < cuts.size() ? cuts[i] : std::max (toTick, from) + 1;
+                    if (i % 2 == 0)
+                        fill (from, to);
+                    from = to;
+                }
+            }
+            else
+            {
+                const auto unit = timeSegments == 1 ? (std::int64_t) ppq : timeSegments == 2 ? (std::int64_t) bar : (std::int64_t) bar * 4;
+                if (unit > 0)
+                    for (auto i = (std::int64_t) std::floor ((double) fromTick / (double) unit); i * unit <= toTick; ++i)
+                        if ((i & 1) != 0)
+                            fill (i * unit, (i + 1) * unit);
+            }
+        }
         paintBackgroundWave (g, grid);
 
         // the time selection (Ctrl+drag on the ruler): Insert / Delete space, Trim
@@ -8202,6 +8250,29 @@ juce::PopupMenu PianoRollComponent::viewMenu()
 {
     // FL's EEViewMenu, its "Helpers" items (DFM)
     juce::PopupMenu menu;
+    {
+        // round 190zx: FL's View › Grid section (FL 2026 capture raw/fl-pr-viewmenu.png): Grid contrast, Invert grid, Time segments
+        auto safe = juce::Component::SafePointer<PianoRollComponent> (this);
+        const auto changed = [safe] {
+            if (safe != nullptr)
+                safe->repaint();
+            if (EditorGlobals::get().onOptionsChanged) // (saved with the ui settings)
+                EditorGlobals::get().onOptionsChanged();
+        };
+        menu.addSectionHeader (tr ("Grid"));
+        juce::PopupMenu contrast;
+        const char* contrastNames[] { TR_NOOP ("Low"), TR_NOOP ("Medium"), TR_NOOP ("High") };
+        for (int i = 0; i < 3; ++i)
+            contrast.addItem (tr (contrastNames[i]), true, gridContrast == i, [i, changed] { gridContrast = i; changed(); });
+        menu.addSubMenu (tr ("Grid contrast"), contrast);
+        menu.addItem (tr ("Invert grid"), true, invertGrid, [changed] { invertGrid = ! invertGrid; changed(); });
+        juce::PopupMenu segments;
+        const char* segmentNames[] { TR_NOOP ("None"), TR_NOOP ("Beats"), TR_NOOP ("Bars"), TR_NOOP ("4 bars"), TR_NOOP ("Markers") };
+        for (int i = 0; i < 5; ++i)
+            segments.addItem (tr (segmentNames[i]), true, timeSegments == i, [i, changed] { timeSegments = i; changed(); });
+        menu.addSubMenu (tr ("Time segments"), segments);
+        menu.addSectionHeader (tr ("Helpers"));
+    }
     menu.addItem (tr ("Note grid highlights") + keyText ("pianoRoll.gridHighlights"), true, gridHighlights, [this] { runAction ("pianoRoll.gridHighlights"); });
     menu.addSubMenu (tr ("Scale highlighting"), scaleHighlightMenu()); // (round 190jv; FL's EEAutoKeyMenu)
     menu.addItem (tr ("Show chord name for selection") + keyText ("pianoRoll.showChordName"), true, showChordName,
@@ -8551,6 +8622,25 @@ void PianoRollComponent::editPatternMarker (std::int64_t tick, int existing)
                              true);
 }
 
+std::unique_ptr<juce::AlertWindow> PianoRollComponent::makeSignatureWindow (int numerator, int denominator, juce::Component* associated)
+{
+    auto window = std::make_unique<juce::AlertWindow> (tr ("Time signature change"), juce::String(), juce::MessageBoxIconType::NoIcon, associated);
+    juce::StringArray numerators, denominators;
+    for (int n = 1; n <= 32; ++n)
+        numerators.add (juce::String (n));
+    for (int d : { 1, 2, 4, 8, 16, 32 })
+        denominators.add (juce::String (d));
+    window->addComboBox ("numerator", numerators, tr ("Numerator"));
+    window->addComboBox ("denominator", denominators, tr ("Denominator"));
+    for (const auto* id : { "numerator", "denominator" })
+        window->getComboBoxComponent (id)->getProperties().set ("lynxFlCombo", true);
+    window->getComboBoxComponent ("numerator")->setText (juce::String (numerator), juce::dontSendNotification);
+    window->getComboBoxComponent ("denominator")->setText (juce::String (denominator), juce::dontSendNotification);
+    window->addButton (tr ("Accept"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    window->setEscapeKeyCancels (true);
+    return window;
+}
+
 void PianoRollComponent::addPatternSignatureByKey()
 {
     const auto& song = engine.getSong();
@@ -8559,18 +8649,9 @@ void PianoRollComponent::addPatternSignatureByKey()
     const auto to = hasTime ? timeTo : (std::int64_t) -1;
     const auto current = noteedit::patternSignatureAt (currentPattern (song), from, song.meter());
 
-    auto* window = new juce::AlertWindow (tr ("Add time signature change..."), {}, juce::MessageBoxIconType::NoIcon, this);
-    juce::StringArray numerators, denominators;
-    for (int n = 1; n <= 32; ++n)
-        numerators.add (juce::String (n));
-    for (int d : { 1, 2, 4, 8, 16, 32 })
-        denominators.add (juce::String (d));
-    window->addComboBox ("numerator", numerators, tr ("Numerator"));
-    window->addComboBox ("denominator", denominators, tr ("Denominator"));
-    window->getComboBoxComponent ("numerator")->setText (juce::String (current.first), juce::dontSendNotification);
-    window->getComboBoxComponent ("denominator")->setText (juce::String (current.second), juce::dontSendNotification);
-    window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
-    window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    // round 190zx (FL 2026 capture raw/fl-timesig-x3.png): FL's "Time signature change" window, Numerator / Denominator
+    // in FL's boxes and one Accept button (Esc closes it, as FL's ×)
+    auto* window = makeSignatureWindow (current.first, current.second, this).release();
     juce::Component::SafePointer<PianoRollComponent> safe (this);
     window->enterModalState (true, juce::ModalCallbackFunction::create ([safe, from, to, window] (int result) {
                                  if (result != 1 || safe == nullptr)

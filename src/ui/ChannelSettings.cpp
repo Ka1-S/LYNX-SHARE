@@ -6409,7 +6409,15 @@ public:
             };
             return s;
         };
-        timeGate = knob ([timeSpec] { return timeSpec (TR_NOOP ("Gate: long notes are cut to this length (Off = no limit)"), 1446, 1446, true); },
+        timeGate = knob ([timeSpec] {
+                             auto s = timeSpec (TR_NOOP ("Gate: long notes are cut to this length (Off = no limit)"), 1446, 1446, true);
+                             // round 190zx (FL 2026 capture fl-knobmenu-time-gate-set): FL's Set › 1/4 step .. 4 steps
+                             for (const auto& [name, beats] : std::initializer_list<std::pair<const char*, double>> {
+                                      { TR_NOOP ("1/4 step"), 1.0 / 16.0 }, { TR_NOOP ("1/2 step"), 1.0 / 8.0 }, { TR_NOOP ("1 step"), 0.25 },
+                                      { TR_NOOP ("2 steps"), 0.5 }, { TR_NOOP ("3 steps"), 0.75 }, { TR_NOOP ("4 steps"), 1.0 } })
+                                 s.presets.push_back ({ tr (name), (double) channelmisc::flTimeKnobValue (beats) });
+                             return s;
+                         },
                          [] (const ChannelDef& d) { return d.misc.gateBeats > 0.0f ? (double) channelmisc::flTimeKnobValue (d.misc.gateBeats) : 1446.0; },
                          [] (ChannelDef& d, double v) {
                              const auto i = juce::roundToInt (v);
