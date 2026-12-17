@@ -2438,29 +2438,48 @@ public:
         if (n.folder || container == nullptr)
             return;
 
-        if (n.kind == Kind::plugin && (n.generator || n.effect)) // a plugin onto the Channel Rack / the Mixer (round 162)
-        {
-            dragStarted = true;
+        juce::Image ghost;
+        const auto description = dragPayload (n, ghost);
+        if (description.isEmpty())
+            return;
+        dragStarted = true;
+        if (n.kind == Kind::plugin && (n.generator || n.effect))
             draggedPlugin() = { n.generator, n.effect };
-            container->startDragging (juce::String (n.generator ? generatorDragDescription : effectDragDescription) + "|" + n.label, this,
-                                      juce::ScaledImage (dragImage (n)), true);
-            return;
-        }
+        container->startDragging (description, this, juce::ScaledImage (ghost), true);
+    }
 
-        if (n.kind == Kind::item && n.item.kind == projectcontents::Kind::pattern) // a pattern onto the Playlist
+    // round 190zx (refactored from mouseDrag for the checks of audit rows eee64a / f3bb83): what a drag of a row carries,
+    // its description (empty: the row does not drag) and its ghost picture: a plugin onto the Channel Rack / the Mixer
+    // (round 162), a pattern onto the Playlist, a file (a sample, a loop, a Recent downloads file...) anywhere files go
+    juce::String dragPayload (const Node& n, juce::Image& ghost) const
+    {
+        if (n.folder)
+            return {};
+        if (n.kind == Kind::plugin && (n.generator || n.effect))
         {
-            dragStarted = true;
-            container->startDragging (juce::String (patternDragDescription) + "|" + juce::String (n.item.index), this,
-                                      juce::ScaledImage (dragImage (n)), true);
-            return;
+            ghost = dragImage (n);
+            return juce::String (n.generator ? generatorDragDescription : effectDragDescription) + "|" + n.label;
         }
-
+        if (n.kind == Kind::item && n.item.kind == projectcontents::Kind::pattern)
+        {
+            ghost = dragImage (n);
+            return juce::String (patternDragDescription) + "|" + juce::String (n.item.index);
+        }
         if (n.file.existsAsFile())
         {
-            dragStarted = true;
-            container->startDragging (juce::String (dragDescription) + "|" + n.file.getFullPathName(), this, juce::ScaledImage (dragImage (n)),
-                                      true);
+            ghost = dragImage (n);
+            return juce::String (dragDescription) + "|" + n.file.getFullPathName();
         }
+        return {};
+    }
+
+    // round 190zx: the drag of the selected row (or of the first row showing `file`), for the checks
+    juce::String dragForCheck (const juce::File& file, juce::Image& ghost) const
+    {
+        for (int i = 0; i < (int) rows.size(); ++i)
+            if ((file == juce::File() && i == selected) || (file != juce::File() && rows[(std::size_t) i]->file == file))
+                return dragPayload (*rows[(std::size_t) i], ghost);
+        return {};
     }
 
     void mouseDoubleClick (const juce::MouseEvent& e) override
@@ -6240,6 +6259,16 @@ void BrowserComponent::recentDownloadsSwitchedEverywhere()
 {
     for (auto* b : liveBrowsers())
         b->recentDownloadsSwitched();
+}
+
+juce::String BrowserComponent::dragForCheck (const juce::File& file, juce::Image& ghost) const
+{
+    // (the tree, then the flat list of a search / the Loop Browser)
+    for (const auto* list : { tree.get(), results.get() })
+        if (list != nullptr)
+            if (auto d = list->dragForCheck (file, ghost); d.isNotEmpty())
+                return d;
+    return {};
 }
 
 void BrowserComponent::openRecentDownloadsForCheck()
