@@ -3,6 +3,7 @@
 #include "core/NativeData.h"
 #include "core/MidiControls.h" // round 190dw item 4
 #include "core/HostSlide.h"
+#include "core/FlCalls.h" // round 191a (E-determinism 242d6c)
 
 #include <algorithm>
 #include <array>
@@ -1265,6 +1266,11 @@ public:
         delete retired.exchange (nullptr);
         pitchCents.store (channel.sampler.pitch * 100.0f);
         tempo.store (bpm > 0.0 ? bpm : 120.0);
+        // round 191a (ChannelDef::engineRev 24, E-determinism 242d6c): FL's calls of one PPQ tick while the song plays
+        // (core/FlCalls.h, as SimSynth / Sawer / Harmor). The engine's 32-sample control blocks (§2.3: LFO, envelopes,
+        // effects) start again at every call, so a render followed the host's block size (FL's render test: +1.5 dB ESR
+        // between blocks of 64 and 256); FL's renders do not
+        flCalls.store (channel.engineRev >= 24, std::memory_order_relaxed);
         const auto variant = miniSynthIsFlm (channel);
         const auto mwLaw = miniSynthFlmMwLaw (channel);
         if (channel.pluginState == state && channel.samplePath == oscdata && variant == flmVariant && mwLaw == flmMwVariant)
@@ -1375,12 +1381,23 @@ public:
                 plugin.noteOff (k);
     }
 
-    std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
+    // (round 190zj: only setSongPosition; round 191a: with FL's calls, the tempo and the song's PPQ too, as one call)
+    std::uint8_t transportNeeds() const noexcept override
+    {
+        return flCalls.load (std::memory_order_relaxed) ? (std::uint8_t) (transportAll | transportAsOne) : (std::uint8_t) transportPosition;
+    }
+    void setTransport (double bpm, bool songPlays, int ppqOfSong, double ticks) noexcept override
+    {
+        calls.setTransport (bpm, songPlays, ppqOfSong, ticks);
+        setSongPosition (ticks);
+    }
+    void setSongPlaying (bool songPlays, int ppqOfSong) noexcept override { calls.setSongPlaying (songPlays, ppqOfSong); }
+    void setSongTempo (double bpm) noexcept override { calls.setSongTempo (bpm); }
     bool idle() const noexcept override
     {
         // the cheap test first; the plugin's scan of its 99 voices and 128 keys can only change through the calls
         // that touch the plugin (they clear idleKnown), so its answer is kept until then
-        if (quiet < (int) rate)
+        if (quiet < (int) rate || ! calls.drained())
             return false;
         if (! idleKnown)
             idleCached = plugin.idle(), idleKnown = true;
@@ -1393,6 +1410,8 @@ public:
         playing = lastTicks >= 0.0 && ticks != lastTicks;
         lastTicks = ticks;
         songBeats = ticks / (double) ppq;
+        if (flCalls.load (std::memory_order_relaxed)) // (round 191a: the calls' clock; setTransport already told it)
+            calls.setSongPosition (ticks);
     }
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
@@ -1413,13 +1432,28 @@ public:
         if (n <= 0)
             return;
         plugin.setPlaying (playing);
-        // render into the scratch buffers (the engine sums) and keep track of how long the output has been silent
+        // round 191a (ChannelDef::engineRev 24): FL's calls of one tick of the project's PPQ while the song plays
+        if (calls.playing() && flCalls.load (std::memory_order_relaxed))
+        {
+            calls.render (left, right, n, rate, tempo.load(), [this] (float* l, float* r, int len, double beats) { renderPiece (l, r, len, beats); });
+            return;
+        }
+        const auto rest = calls.stopped (left, right, n); // (the rest of a call when the song has just stopped)
+        if (rest < n)
+            renderPiece (left + rest, right + rest, n - rest, songBeats + (double) rest * plugin.eng.bpm / (60.0 * rate));
+    }
+
+private:
+    // one host call (a block, or one of FL's calls): rendered into the scratch buffers (the engine sums), added into l / r,
+    // and how long the output has been silent kept
+    void renderPiece (float* left, float* right, int n, double beats) noexcept
+    {
         for (int c0 = 0; c0 < n; c0 += maxChunk)
         {
             const auto cn = std::min (maxChunk, n - c0);
             std::fill (bufL, bufL + cn, 0.0f);
             std::fill (bufR, bufR + cn, 0.0f);
-            plugin.render (bufL, bufR, cn, songBeats + (double) c0 * plugin.eng.bpm / (60.0 * rate));
+            plugin.render (bufL, bufR, cn, beats + (double) c0 * plugin.eng.bpm / (60.0 * rate));
             bool loud = false;
             for (int i = 0; i < cn; ++i)
             {
@@ -1474,6 +1508,8 @@ private:
     std::string oscdata;
     double rate = 44100.0, channelVol = 1.0, channelPan = 0.0, lastTicks = -1.0, songBeats = 0.0;
     bool playing = false;
+    std::atomic<bool> flCalls { false }; // (round 191a)
+    FlCalls calls;
     int quiet = 0;
     mutable bool idleKnown = false, idleCached = false;
     float notePan[128] {};
