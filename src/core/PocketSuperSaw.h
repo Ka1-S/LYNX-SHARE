@@ -110,6 +110,9 @@ public:
     // which moves what render() would (the hold, the free LFO's phase) without the output
     bool holdResting() const noexcept;
     void skipHold (int n, double tempo) noexcept;
+    // Round 191a-C: whether the hold's walk may wait for the line's next read (on, the default) or runs block by block
+    // (off: the instrument turns it off while the transport plays, so a note after a short gap pays no deferred walk)
+    void setHoldDeferral (bool on) noexcept;
     int activeVoices() const noexcept;
     void seed (std::uint32_t s) noexcept; // the instance's random generator (tests)
 

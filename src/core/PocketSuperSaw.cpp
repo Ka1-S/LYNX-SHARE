@@ -640,6 +640,7 @@ struct Engine::Impl
     int tail = 0;
     // round 191a-C: the hold's line walk not done yet (samples) and the length / filter / feedback it runs with
     int holdPending = 0, holdLength = 1;
+    bool deferNow = true; // (the instrument: only while the transport is stopped, Engine::setHoldDeferral)
     float holdF = 0.0f, holdFb = 0.0f;
     bool holdHigh = false;
     float scratchL[512] {}, scratchR[512] {};
@@ -987,7 +988,7 @@ struct Engine::Impl
         if (! played && delayMix == 0.0f && n > 0)
         {
             const auto fb = delayFeedback;
-            if (! deferring()) // (tests, sleepcheck's sleep off: the walk block by block, as before)
+            if (! deferring() || ! deferNow) // (playing, tests, sleepcheck's sleep off: the walk block by block, as before)
             {
                 flushHold();
                 holdRun (n, length, f, high, fb);
@@ -1106,11 +1107,12 @@ struct Engine::Impl
             }
     }
 
-    // round 191a-C: no voice, no arpeggio, the module on, the Delay mix 0 and the hold running: render() would add +0
-    // and only move the hold (counted: effects()), the free LFO's phase and the set-up it works out
+    // round 191a-C: no voice, no arpeggio, the module on, the Delay mix 0 and the hold running (its walk deferred: the
+    // instrument's transport stopped): render() would add +0 and only move the hold (counted: effects()), the free LFO's
+    // phase and the set-up it works out
     bool holdResting() const noexcept
     {
-        if (m.P[flm::enable] < 0.5f || arpMode != 0 || tail < 1 || delayMix != 0.0f || ! deferring())
+        if (m.P[flm::enable] < 0.5f || arpMode != 0 || tail < 1 || delayMix != 0.0f || ! deferring() || ! deferNow)
             return false;
         for (const auto& v : voices)
             if (v.active())
@@ -1238,6 +1240,7 @@ void Engine::render (float* left, float* right, int n, double tempo, double song
 
 bool Engine::idle() const noexcept { return activeVoices() == 0 && impl->tail < 1; }
 bool Engine::holdResting() const noexcept { return impl->holdResting(); }
+void Engine::setHoldDeferral (bool on) noexcept { impl->deferNow = on; }
 
 void Engine::skipHold (int n, double tempo) noexcept
 {
@@ -1595,7 +1598,8 @@ public:
     // arpeggio, Delay mix 0: each block would add +0 and only count the hold down) and no new values wait for render's
     // take(). The rack then skips the channel (restedLastChunk) and each skipped chunk's time is given to the engine
     // (skipHold: the hold's count, the free LFO's phase) before anything else reaches it: catchUp() at the next
-    // beginChunk, note, setting or render.
+    // beginChunk, note, setting or render. Only while the transport is stopped (a stopped project: often no note follows
+    // for long): while it plays, every chunk renders and walks the line as before, so no block pays for another's walk.
     bool idle() const noexcept override
     {
         return engine.idle() || (version.load (std::memory_order_relaxed) == taken && engine.holdResting());
@@ -1603,6 +1607,7 @@ public:
     void beginChunk (int n) noexcept override
     {
         catchUp();
+        engine.setHoldDeferral (! playing); // (the walk deferred only while the transport is stopped)
         // (this chunk may be skipped: the rack asks idle() next, with nothing in between that reaches the engine)
         skipN = n > 0 && version.load (std::memory_order_relaxed) == taken && engine.holdResting() ? n : 0;
         skipBpm = (double) tempo.load();
@@ -1618,6 +1623,7 @@ public:
     void render (float* left, float* right, int n, float gainLeft, float gainRight) noexcept override
     {
         catchUp();
+        engine.setHoldDeferral (! playing);
         take();
         if (n <= 0 || engine.sampleRate() != rate)
             return;

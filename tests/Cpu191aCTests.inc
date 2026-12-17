@@ -111,7 +111,7 @@ inline std::vector<float> superSawScript (double rate, bool deferred, int varian
 // instrument says idle() is skipped (restedLastChunk), else the events and render(). fxsleep on: the instrument sleeps
 // through the delay's holds; off: it renders every chunk of a hold, as before. Automation-like setParameter calls in the
 // silences (the Delay mix raised after a hold ran out, and inside a hold).
-inline std::vector<float> superSawRack (double rate, bool sleepOn, std::uint64_t& skipped)
+inline std::vector<float> superSawRack (double rate, bool sleepOn, std::uint64_t& skipped, bool transportPlays = false)
 {
     lynx::fxsleep::setEnabled (sleepOn);
     auto inst = lynx::makePocketSuperSawInstrument();
@@ -136,6 +136,8 @@ inline std::vector<float> superSawRack (double rate, bool sleepOn, std::uint64_t
     {
         auto n = sizes[k++ % (int) std::size (sizes)];
         n = (int) std::min<std::int64_t> (n, total - pos);
+        if (transportPlays) // (the rack's setSongPosition before beginChunk: the ticks move while the transport plays)
+            inst->setSongPosition ((double) pos * 96.0 * 2.0 / rate);
         inst->beginChunk (n);
         const bool events = next < std::size (evs) && at (evs[next].t) < pos + n;
         std::fill (l.begin(), l.end(), 0.0f);
@@ -326,13 +328,18 @@ TEST (cpu191ac_pocket_supersaw_sleeps_through_the_hold_bit_for_bit)
     const bool wasOn = lynx::fxsleep::enabled();
     for (const double rate : { 48000.0, 44100.0 })
     {
-        std::uint64_t skippedOn = 0, skippedOff = 0;
+        std::uint64_t skippedOn = 0, skippedOff = 0, skippedPlaying = 0, skippedPlayingOff = 0;
         const auto on = cpu191ac::superSawRack (rate, true, skippedOn);
         const auto off = cpu191ac::superSawRack (rate, false, skippedOff);
         const bool same = cpu191ac::sameBits (on, off);
         CHECK (same);
         CHECK (cpu191ac::energyOf (on) > 0.0);
         CHECK (skippedOn > skippedOff + 100); // (it slept through the holds)
+        // while the transport plays it renders every chunk of a hold as before (no block pays for another's walk)
+        const auto playing = cpu191ac::superSawRack (rate, true, skippedPlaying, true);
+        const auto playingOff = cpu191ac::superSawRack (rate, false, skippedPlayingOff, true);
+        CHECK (cpu191ac::sameBits (playing, playingOff));
+        CHECK (skippedPlaying == skippedPlayingOff);
         if (! same || skippedOn <= skippedOff + 100)
             std::printf ("  191a-C Pocket SuperSaw rack at %.0f Hz: %s, skipped %llu / %llu chunks\n", rate, same ? "same" : "DIFF",
                          (unsigned long long) skippedOn, (unsigned long long) skippedOff);
