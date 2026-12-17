@@ -79,23 +79,55 @@ int main (int argc, char** argv)
     for (const auto& n : report.unsupported)
         std::printf ("unsupported: %s (%d)\n", n.first.c_str(), n.second);
     // (round 190zj) LYNX_ENGINE_REV=n: every channel's engine revision (ChannelDef::engineRev) set to n after the import (a
-    // quality gate renders one set at two revisions with one build: before / after a revision's laws)
-    if (const auto* rev = std::getenv ("LYNX_ENGINE_REV"))
+    // quality gate renders one set at two revisions with one build: before / after a revision's laws). (round 190zv-A)
+    // LYNX_FX_REV=n: every effect slot's engine revision (EffectSlot::engineRev) set to n (an effect law's before / after with
+    // one build). (integration 7, round 191b: also inside containers, as renderwav's caps: a Live rack imported as a Patcher
+    // keeps its devices as Patcher nodes, so a rack's generators and effects took the default revision and a rack track's
+    // render could not be attributed; now the Patcher's nodes (their effects, split-band heads, generator channels and
+    // nested Patchers) and a slot's branch chains are set too, in mixer slots and in Patcher channels)
+    const char* chRev = std::getenv ("LYNX_ENGINE_REV");
+    const char* fxRev = std::getenv ("LYNX_FX_REV");
+    if (chRev != nullptr || fxRev != nullptr)
     {
-        const auto n = std::atoi (rev);
+        struct Set
+        {
+            int fx, ch; // -1: unchanged
+            void patch (lynx::PatcherDoc& doc) const
+            {
+                for (auto& node : doc.nodes)
+                {
+                    slot (node.effect);
+                    channel (node.channel);
+                    for (auto& b : node.busHeads)
+                        if (b.head.has_value())
+                            slot (*b.head);
+                }
+            }
+            void slot (lynx::EffectSlot& s) const
+            {
+                if (fx >= 0)
+                    s.engineRev = fx;
+                for (auto& b : s.branches)
+                    for (auto& child : b.chain)
+                        slot (child);
+                patch (s.patcher);
+            }
+            void channel (lynx::ChannelDef& c) const
+            {
+                if (ch >= 0)
+                    c.engineRev = ch;
+                patch (c.patcher);
+            }
+        } const set { fxRev != nullptr ? std::atoi (fxRev) : -1, chRev != nullptr ? std::atoi (chRev) : -1 };
         for (auto& ch : song->channels)
-            ch.engineRev = n;
-        std::printf ("engineRev: %d\n", n);
-    }
-    // (round 190zv-A) LYNX_FX_REV=n: every effect slot's engine revision (EffectSlot::engineRev) set to n after the import
-    // (an effect law's before / after with one build)
-    if (const auto* rev = std::getenv ("LYNX_FX_REV"))
-    {
-        const auto n = std::atoi (rev);
+            set.channel (ch);
         for (auto& insert : song->mixer)
             for (auto& slot : insert.effects)
-                slot.engineRev = n;
-        std::printf ("effect engineRev: %d\n", n);
+                set.slot (slot);
+        if (chRev != nullptr)
+            std::printf ("engineRev: %d\n", set.ch);
+        if (fxRev != nullptr)
+            std::printf ("effect engineRev: %d\n", set.fx);
     }
     constexpr int rate = 48000;
     const int block = std::getenv ("LYNX_BLOCK") ? std::max (16, std::atoi (std::getenv ("LYNX_BLOCK"))) : 256;
