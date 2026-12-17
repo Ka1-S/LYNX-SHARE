@@ -874,7 +874,7 @@ juce::String MidiSyncIo::mtcChaseSelfTest (bool& ok)
     midisync::Generator g;
     g.setType (midisync::SyncType::mtc25);
     const auto t0 = juce::Time::getMillisecondCounterHiRes();
-    double master = 30.0, worstFrames = 0.0;
+    double master = 30.0, worstFrames = 0.0, generatorTicks = 0.0;
     auto startedAt = -1;
     const auto frame = 1.0 / 25.0;
     const auto ticksPerSecond = 120.0 * ppq / 60.0;
@@ -887,10 +887,12 @@ juce::String MidiSyncIo::mtcChaseSelfTest (bool& ok)
             {
                 midisync::Block block;
                 block.ticksPerSample = 1.0;
+                block.startTicks = generatorTicks; // (where the last block ended: else the generator sees a jump)
                 block.sampleRate = rate;
                 block.numSamples = n;
                 block.playing = true;
                 block.jumped = jumpAt0 && b == 0;
+                generatorTicks += n;
                 midisync::BlockMessages out;
                 g.process (block, master, out);
                 for (int i = 0; i < out.count; ++i)

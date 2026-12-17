@@ -118,8 +118,8 @@ TEST (io190zz_mtc_in_follows_lynx_own_mtc_out)
         for (int b = 0; b < 400; ++b) // (about 2.1 s)
         {
             Block block;
-            block.startTicks = 0.0;
             block.ticksPerSample = 960.0 * 2.0 / rate; // (any tempo: MTC follows seconds)
+            block.startTicks = b * n * block.ticksPerSample; // (where the last block ended: else the generator sees a jump)
             block.sampleRate = rate;
             block.numSamples = n;
             block.playing = true;
