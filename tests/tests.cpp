@@ -18626,3 +18626,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Look190zpATests.inc" // round 190zp-a (0.1.35 UX part 4, the look): plugin editors' caption room
 #include "Link190zpTests.inc" // round 190zp-B (0.1.35 UX part 4): Live's Link Tracks (shared time selection, linked clip edits)
 #include "Ux190zpcTests.inc" // round 190zp-c (0.1.35 UX part 4, sub-round C): Touch pads geometry, Custom actions
+#include "Remote190zzCTests.inc" // round 190zz-C (B10 remote / collaboration): OSC parser fuzz / round trip / address map / gate, phone remote rules, kept chat and presence cues, support thank-you state

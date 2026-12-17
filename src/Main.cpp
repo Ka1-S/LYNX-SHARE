@@ -512,6 +512,11 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "ui/LoopStarterWindow.h" // round 190zg-A (Round190zgACheck.inc)
 #include "ui/CjkFace.h" // round 190zp-a (Round190zpACheck.inc: the CJK face on Linux)
 #include "ui/SupportLynx.h" // round 190zp-a (Round190zpACheck.inc: issue #518)
+#include "core/LiveChatLog.h" // round 190zz-C (Round190zzCCheck.inc)
+#include "engine/RemoteOsc.h"
+#include "engine/RemoteWeb.h"
+#include "ui/LiveChat.h"
+#include "ui/RemoteOscDialog.h"
 #include "ui/SimpleWorkflow.h"
 #include "ui/DeleteFade.h"
 #include "ui/AraMenu.h"
@@ -1987,7 +1992,8 @@ public:
             quit();
             return;
         }
-        if (args.contains ("--livesoak") || args.contains ("--sessionraw") || args.contains ("--live190xftest"))
+        if (args.contains ("--livesoak") || args.contains ("--sessionraw") || args.contains ("--live190xftest")
+            || args.contains ("--liveremotelat")) // (round 190zz-C: the remote parameter latency)
         {
             // round 190xf: the live-session soak client, a raw peer, the live checks (engine/LiveSoak.h; scripts/live-soak-gate.sh)
             setApplicationReturnValue (lynx::livesoak::run (args));
@@ -2818,6 +2824,25 @@ public:
         if (args.contains ("--round190zxshot")) // round 190zx: the LYNX side of the pair shots (src/Round190zxCheck.inc)
         {
             setApplicationReturnValue (runRound190zxShot (args[args.indexOf ("--round190zxshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round190zzctest")) // round 190zz-C: OSC, the phone remote, the new windows' pictures (src/Round190zzCCheck.inc)
+        {
+            juce::String log, result;
+            const auto i = args.indexOf ("--round190zzctest");
+            const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            try
+            {
+                result = round190zzCCheck (log, shots);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190zzC=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
         }
@@ -9279,6 +9304,7 @@ public:
                 });
             lynx::remoteui::setRuntimeStatus (remoteControl != nullptr && remoteControl->active());
         });
+        lynx::remoteui::installOsc (*engine); // round 190zz-C: OSC and the phone remote (off unless Settings turn them on)
         if (lynx::demo::active()) // round 190np: --demo's view operations (ui.find, ui.click, ui.layout...) on the API
             lynx::RemoteControl::setExtension (lynx::demo::operations(), [this] (const juce::String& op, const juce::var& args) -> juce::var {
                 if (mainWindow == nullptr)
@@ -14403,6 +14429,8 @@ private:
         const auto issues190zsResult = issues190zsCheck (issues190zsLog);
         juce::String round190zxLog; // round 190zx: #525, the Touch keyboard's label, MIDI remote control, eee64a / f3bb83 (src/Round190zxCheck.inc)
         const auto round190zxResult = round190zxCheck (round190zxLog);
+        juce::String round190zzCLog; // round 190zz-C: OSC, the phone remote, chat cues / history, support once / monthly (src/Round190zzCCheck.inc)
+        const auto round190zzCResult = round190zzCCheck (round190zzCLog);
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = undo190spCheck (undo190spLog);
@@ -16221,6 +16249,7 @@ private:
                         && hosting190zoAResult == "OK" // (round 190zo-A)
                         && issues190zsResult == "OK" // (round 190zs)
                         && round190zxResult == "OK" // (round 190zx)
+                        && round190zzCResult == "OK" // (round 190zz-C)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -16354,6 +16383,7 @@ private:
                << "hosting190zoA=" << hosting190zoAResult << (hosting190zoAResult == "OK" ? juce::String() : " | " + hosting190zoALog.replace ("\n", "; ")) << "\n"
                << "issues190zs=" << issues190zsResult << (issues190zsResult == "OK" ? juce::String() : " | " + issues190zsLog.replace ("\n", "; ")) << "\n"
                << "round190zx=" << round190zxResult << (round190zxResult == "OK" ? juce::String() : " | " + round190zxLog.replace ("\n", "; ")) << "\n"
+               << "round190zzC=" << round190zzCResult << (round190zzCResult == "OK" ? juce::String() : " | " + round190zzCLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -27612,6 +27642,7 @@ private:
 #include "Hosting190zoACheck.inc" // round 190zo-A: Remote API edits with big hosted plugin states
 #include "Issues190zsCheck.inc" // round 190zs: #521 / #522 plugin window titles, #524 Delta listen
 #include "Round190zxCheck.inc" // round 190zx: 0.1.35 polish (#525, Touch keyboard label, MIDI remote control, eee64a / f3bb83)
+#include "Round190zzCCheck.inc" // round 190zz-C: OSC, the phone remote, the chat's presence cues and history, support once / monthly
 #include "Round190zgCCheck.inc" // round 190zg-c: 0.1.35 UX part 3, the look
 #include "Round190zpCheck.inc" // round 190zp (lead): the Notes window's context keys, demo mode
 #include "Round190zpACheck.inc" // round 190zp-a: 0.1.35 UX part 4, the look (editor captions, Export window, F1 sheet)
@@ -37266,10 +37297,13 @@ private:
             {
                 auto w = lynx::support::makeSupportWindow();
                 const auto texts = buttonTexts (*w);
-                check ("Support window: Donate on Ko-fi, Close", texts == juce::StringArray { lynx::tr ("Donate on Ko-fi"), lynx::tr ("Close") });
-                check ("Support window: Donate on Ko-fi points at the constant",
+                // (round 190zz-C, I-support 7887d2: once / monthly)
+                check ("Support window: Donate once, Donate monthly, Close",
+                       texts == juce::StringArray { lynx::tr ("Donate once"), lynx::tr ("Donate monthly"), lynx::tr ("Close") });
+                check ("Support window: both Donate buttons point at the constant",
                        dynamic_cast<lynx::ui::dialog::Dialog*> (w.get()) != nullptr
-                           && static_cast<lynx::ui::dialog::Dialog*> (w.get())->dialogButton (0)->getTooltip() == juce::String (lynx::links::donate));
+                           && static_cast<lynx::ui::dialog::Dialog*> (w.get())->dialogButton (0)->getTooltip() == juce::String (lynx::links::donate)
+                           && static_cast<lynx::ui::dialog::Dialog*> (w.get())->dialogButton (1)->getTooltip() == juce::String (lynx::links::donate));
                 check ("Support window title", w->getName() == lynx::tr ("Support LYNX SHARE"));
                 saveAlert (*w, "support");
             }

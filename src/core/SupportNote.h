@@ -10,6 +10,7 @@
 // This header holds the rules only (no JUCE), so the core tests check them.
 
 #include <charconv>
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -23,6 +24,10 @@ struct State
     int launches = 0;        // the person's starts counted so far
     int nextAt = firstStart; // the start from which the note may show
     bool show = true;        // Settings › General › "Show the support note"; "Don't show again" turns it off
+    // round 190zz-C (audit I-support:1.0:7887d2): when the person last opened the donation page from the Support window
+    // ("Donate once" / "Donate monthly"; ms since 1970, 0 = never). The window then thanks them, and the start-up note
+    // no longer shows. LYNX never knows whether a donation was made: nothing is unlocked or checked.
+    std::int64_t supportedAt = 0;
 
     bool operator== (const State&) const = default;
 };
@@ -42,8 +47,12 @@ inline bool countStart (State& s, bool quietRun) noexcept
         return false;
     if (s.launches < 1000000000)
         ++s.launches;
-    return s.show && s.launches >= s.nextAt;
+    return s.show && s.supportedAt == 0 && s.launches >= s.nextAt;
 }
+
+// round 190zz-C: the Support window opened the donation page (once or monthly) at `nowMs`
+inline void donated (State& s, std::int64_t nowMs) noexcept { s.supportedAt = nowMs > 0 ? nowMs : 1; }
+inline bool thanked (const State& s) noexcept { return s.supportedAt > 0; }
 
 // The card was put on screen: if it is left without an answer (the app closed meanwhile, playback started), it comes
 // back as after "Not now".
@@ -80,7 +89,8 @@ inline bool canShowNow (const Moment& m) noexcept { return m.windowShowing && ! 
 
 inline std::string toText (const State& s)
 {
-    return "launches=" + std::to_string (s.launches) + "\nnext=" + std::to_string (s.nextAt) + "\nshow=" + (s.show ? "1" : "0") + "\n";
+    return "launches=" + std::to_string (s.launches) + "\nnext=" + std::to_string (s.nextAt) + "\nshow=" + (s.show ? "1" : "0") + "\n"
+           + (s.supportedAt > 0 ? "supported=" + std::to_string (s.supportedAt) + "\n" : std::string()); // (only when set: round 190zz-C)
 }
 
 // Unknown lines are skipped; a missing or broken file gives the defaults (a first start).
@@ -109,6 +119,12 @@ inline State fromText (std::string_view text)
             s.nextAt = number (value, firstStart);
         else if (key == "show")
             s.show = value != "0";
+        else if (key == "supported") // (round 190zz-C)
+        {
+            std::int64_t n = 0;
+            const auto r = std::from_chars (value.data(), value.data() + value.size(), n);
+            s.supportedAt = r.ec == std::errc() && n > 0 ? n : 0;
+        }
     }
     return s;
 }

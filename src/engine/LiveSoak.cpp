@@ -14,6 +14,8 @@
 //   --sessionraw <code|@file> <out.txt> --relay URL --send hello-old|hello-v033|deep[:N]|deepsong[:N]|unadmitted
 //       a raw peer with the invite code (no LiveSessionManager, never let in): sends crafted sealed messages to everyone
 //       in the room and prints what comes back.
+//   --liveremotelat <report.txt> --relay URL --plugin <instrument.vst3> [--moves N]   (round 190zz-C)
+//       the felt latency of a guest's parameter move on a plugin the host plays for it (see runRemoteLatency)
 //   --live190xftest <report.txt> --relay URL
 //       the live checks of round 190xf in one process over a real relay: forward-secret channels and a guest before
 //       0.1.35 in the same session, chat delivery / order / unread / the 300-line trim / guest -> host -> guest, a chat
@@ -863,6 +865,7 @@ int runCheck (const juce::StringArray& args)
         o.journal = dir.getChildFile ("host journal.json");
         o.guestJournal = dir.getChildFile (p.name + " guest journal.json");
         o.noExchange = &p == &rui; // (Rui plays a copy before 0.1.35)
+        o.chatFolder = dir.getChildFile ("chats " + p.name); // (round 190zz-C)
         return o;
     };
     auto allLive = [&] {
@@ -1016,6 +1019,45 @@ int runCheck (const juce::StringArray& args)
         return false;
     }, 15000);
     check (back && arrived, "chat: the line Ana typed while reconnecting reached Lia");
+
+    // 5b. round 190zz-C (I-liveChat 676e6d / c5fa7c): presence cues and the kept chat
+    {
+        ana.live->chatTyping();
+        check (pumpUntil ([&] { return host.live->typingNames().contains ("Ana") && lia.live->typingNames().contains ("Ana"); }, 8000),
+               "cues: Ana is typing -> the host and Lia show it (" + host.live->typingNames().joinIntoString (",") + ")");
+        ana.live->sendChat ("cue line");
+        const auto pendingFirst = ! ana.live->getChat().empty() && ana.live->getChat().back().text == "cue line" && ana.live->getChat().back().pending;
+        auto delivered = [&] () -> const LiveSessionManager::ChatLine* {
+            for (const auto& l : ana.live->getChat())
+                if (l.text == "cue line" && ! l.pending && l.id > 0)
+                    return &l;
+            return nullptr;
+        };
+        const bool got = pumpUntil ([&] { return delivered() != nullptr
+                                                 && std::none_of (ana.live->getChat().begin(), ana.live->getChat().end(), [] (const auto& l) { return l.pending; }); }, 15000);
+        check (pendingFirst && got, "cues: Ana's line shows as sending, then delivered with the host's number (" + juce::String (got ? (int) delivered()->id : 0) + ")");
+        check (pumpUntil ([&] { return ! ana.live->typingNames().contains ("Ana") && ! host.live->typingNames().contains ("Ana"); }, 1000),
+               "cues: her line ends \"is typing\" on the host");
+        host.live->markChatRead();
+        lia.live->markChatRead();
+        const bool read = got && pumpUntil ([&] {
+            const auto* l = delivered();
+            return l != nullptr && ana.live->readBy (*l).contains ("Host") && ana.live->readBy (*l).contains ("Lia");
+        }, 15000);
+        check (read, "cues: Ana sees her line read by the host and Lia (" + (delivered() != nullptr ? ana.live->readBy (*delivered()).joinIntoString (", ") : juce::String()) + ")");
+        check (! ana.live->keepsChat() && LiveSessionManager::savedChats (dir.getChildFile ("chats Ana")).empty(), "kept chat: off by default, nothing written");
+        ana.live->setKeepChat (true);
+        const auto kept = LiveSessionManager::savedChats (dir.getChildFile ("chats Ana"));
+        check (ana.live->keepsChat() && kept.size() == 1 && kept[0].lines >= 1 && kept[0].file.getFileNameWithoutExtension() == ana.live->getRoomId(),
+               "kept chat: ticked, the room's lines are on Ana's computer only (" + juce::String (kept.empty() ? 0 : kept[0].lines) + " lines)");
+        lia.live->sendChat ("after keeping");
+        check (pumpUntil ([&] {
+                   const auto lines = LiveSessionManager::readSavedChat (dir.getChildFile ("chats Ana").getChildFile (ana.live->getRoomId() + ".txt"));
+                   return ! lines.empty() && lines.back().text == "after keeping";
+               }, 15000),
+               "kept chat: a new line is added to Ana's file");
+        check (LiveSessionManager::savedChats (dir.getChildFile ("chats Lia")).empty(), "kept chat: Lia did not tick it: nothing on her computer");
+    }
     check (ana.live->hasChannel (ana.live->hostRelayPeer()) && ana.live->getStats().channelsOpened == 2, "Ana's new connection has a new channel");
 
     // 6. a peer with the code that was never let in: what it sends is dropped before it is read (Rui leaves first: a
@@ -1074,14 +1116,190 @@ int runCheck (const juce::StringArray& args)
     host.live->leave();
     pumpUntil ([&] { return ! ana.live->isActive() && ! lia.live->isActive(); }, 15000);
     check (ana.ended.joinIntoString ("|").contains ("The host ended the live session"), "a guest is told the host ended: " + ana.ended.joinIntoString ("|"));
+    {
+        const auto kept = LiveSessionManager::savedChats (dir.getChildFile ("chats Ana")); // (round 190zz-C)
+        check (kept.size() == 1 && kept[0].lines >= 2, "kept chat: Ana's copy stays after the room closed (" + juce::String (kept.empty() ? 0 : kept[0].lines) + " lines)");
+    }
     dir.deleteRecursively();
     line (failures == 0 ? "RESULT OK" : "RESULT FAIL (" + juce::String (failures) + ")");
     return failures == 0 ? 0 : 1;
+}
+
+// Round 190zz-C (audit I-remotePlugins:2.0:45bf52): the felt latency of a remote parameter move. LYNX --liveremotelat
+// <report.txt> --relay URL --plugin <instrument.vst3> [--moves N]: a host shares the plugin, a guest without it plays a
+// riff through it (the host renders the guest's part), then the guest turns the plugin's first parameter N times. For
+// each move: when the host has the value (its running plugin plays it: what the host hears) and when the guest has the
+// new render (what the guest hears). scripts/live-remote-latency.sh runs it over a local relay under tc netem profiles.
+int runRemoteLatency (const juce::StringArray& args)
+{
+    const auto i = args.indexOf ("--liveremotelat");
+    const juce::File report (args[i + 1].unquoted());
+    const auto relay = argAfter (args, "--relay", "http://127.0.0.1:8082");
+    const auto pluginFile = argAfter (args, "--plugin");
+    const auto moves = juce::jlimit (1, 200, argAfter (args, "--moves", "12").getIntValue());
+    juce::String log;
+    auto line = [&] (const juce::String& s) {
+        log << s << "\n";
+        report.replaceWithText (log);
+    };
+    const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lynx-liveremotelat-" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+    struct Peer
+    {
+        juce::String name;
+        std::unique_ptr<AudioEngine> engine;
+        std::unique_ptr<LiveSessionManager> live;
+    };
+    Peer host, guest;
+    for (auto* p : { &host, &guest })
+    {
+        p->name = p == &host ? "Host" : "Rui";
+        p->engine = std::make_unique<AudioEngine> (false);
+        p->live = std::make_unique<LiveSessionManager> (*p->engine);
+    }
+    auto pumpUntil = [&] (const std::function<bool()>& done, int timeoutMs) {
+        const auto until = juce::Time::getMillisecondCounter() + (juce::uint32) timeoutMs;
+        while (juce::Time::getMillisecondCounter() < until)
+        {
+            for (auto* p : { &host, &guest })
+            {
+                p->live->pump();
+                p->engine->freeRetiredRacks();
+            }
+            if (done())
+                return true;
+            juce::Thread::sleep (1);
+        }
+        return false;
+    };
+    auto options = [&] (Peer& p) {
+        LiveSessionManager::Options o;
+        o.relay = relay;
+        o.name = p.name;
+        o.autoAccept = true;
+        o.inlineWork = true;
+        o.folder = dir.getChildFile (p.name + " media");
+        o.journal = dir.getChildFile ("host journal.json");
+        o.guestJournal = dir.getChildFile (p.name + " guest journal.json");
+        o.chatFolder = dir.getChildFile ("chats");
+        return o;
+    };
+    auto fail = [&] (const juce::String& why) {
+        line ("RESULT FAIL " + why);
+        dir.deleteRecursively();
+        return 1;
+    };
+    if (! juce::File (pluginFile).exists())
+        return fail ("no --plugin <instrument.vst3>");
+    host.engine->setSong (Song::makeDefault());
+    host.live->start (options (host));
+    if (! pumpUntil ([&] { return host.live->getState() == S::live; }, 30000))
+        return fail ("the host did not open a room: " + host.live->getStatus());
+    guest.live->join (host.live->getInviteCode(), options (guest));
+    if (! pumpUntil ([&] { return guest.live->getState() == S::live; }, 60000))
+        return fail ("the guest did not join: " + guest.live->getStatus());
+    auto& plugins = host.engine->getPluginHost();
+    plugins.addPluginFile (juce::File (pluginFile));
+    juce::PluginDescription instrument;
+    bool found = false;
+    for (const auto& type : plugins.getKnownPlugins().getTypes())
+        if (type.isInstrument && juce::File (type.fileOrIdentifier).getFileName() == juce::File (pluginFile).getFileName())
+            instrument = type, found = true;
+    if (! found || ! host.live->sharePlugin (instrument.createIdentifierString().toStdString(), true))
+        return fail ("the plugin could not be shared");
+    if (! pumpUntil ([&] { return guest.live->sharedPlugins().size() == 1; }, 15000) || guest.live->sharedPlugins().front().params.empty())
+        return fail ("the guest did not get the shared plugin (or it has no parameter)");
+    const auto param = guest.live->sharedPlugins().front().params.front();
+    guest.engine->editSong ([&] (Song& s) {
+        ChannelDef c;
+        c.name = "Remote";
+        c.instrument = InstrumentKind::plugin;
+        c.plugin = guest.live->sharedPluginRef (guest.live->sharedPlugins().front());
+        const auto* me = s.session.find (s.session.me);
+        c.mixerTrack = me != nullptr ? me->insertFirst : 0;
+        s.channels.push_back (c);
+        Pattern pat;
+        pat.name = "Remote riff";
+        for (int n = 0; n < 4; ++n)
+            pat.notes.push_back ({ (std::int64_t) n * ppq, ppq / 2, (int) s.channels.size() - 1, 57 + 2 * n, 0.9f });
+        s.patterns.push_back (pat);
+    });
+    auto place = [] (Peer& p) {
+        const auto& song = p.engine->getSong();
+        for (std::size_t c = 0; c < song.channels.size(); ++c)
+            if (song.channels[c].name == "Remote")
+                return remoteplug::Place { { live::Kind::channel, song.channels[c].uid, 0 }, -1 };
+        return remoteplug::Place {};
+    };
+    auto sources = [&] (Peer& p) {
+        juce::String all;
+        const auto& song = p.engine->getSong();
+        for (const auto& c : song.channels)
+            if (c.name == "Remote")
+                for (const auto& st : c.standIns)
+                {
+                    if (! juce::File (u8 (st.path)).existsAsFile())
+                        return juce::String();
+                    all << u8 (st.sourceHash) << ";";
+                }
+        return all;
+    };
+    using HS = LiveSessionManager::HostedState;
+    const auto t0 = wallMs();
+    if (! pumpUntil ([&] { return sources (guest).isNotEmpty() && guest.live->hostedState (place (guest)) == HS::upToDate; }, 120000))
+        return fail ("the first render never reached the guest");
+    line ("plugin " + instrument.name + ", parameter \"" + u8 (param.name) + "\", first render reached the guest in " + juce::String (wallMs() - t0, 0) + " ms");
+    std::vector<double> hostMs, guestMs;
+    for (int k = 0; k < moves; ++k)
+    {
+        const auto before = sources (guest);
+        const float value = k % 2 == 0 ? 0.85f : 0.15f;
+        const auto start = wallMs();
+        guest.engine->editSong ([&] (Song& s) {
+            if (auto* r = remoteplug::refAt (s, place (guest)))
+                remoteplug::setValue (*r, param.index, value);
+        }, false);
+        double atHost = -1.0, atGuest = -1.0;
+        pumpUntil ([&] {
+            if (atHost < 0.0)
+                if (const auto* r = remoteplug::refAt (host.engine->getSong(), place (host)); r != nullptr && std::abs (remoteplug::valueOf (*r, param.index, -1.0f) - value) < 0.002f)
+                    atHost = wallMs() - start;
+            if (atGuest < 0.0)
+            {
+                const auto now = sources (guest);
+                if (now.isNotEmpty() && now != before && guest.live->hostedState (place (guest)) == HS::upToDate)
+                    atGuest = wallMs() - start;
+            }
+            return atHost >= 0.0 && atGuest >= 0.0;
+        }, 60000);
+        line ("move " + juce::String (k + 1) + ": host has the value in " + juce::String (atHost, 1) + " ms, the guest hears the new render in " + juce::String (atGuest, 1) + " ms");
+        if (atHost >= 0.0) hostMs.push_back (atHost);
+        if (atGuest >= 0.0) guestMs.push_back (atGuest);
+        pumpUntil ([] { return false; }, 300);
+    }
+    auto stat = [] (std::vector<double> v) {
+        if (v.empty())
+            return juce::String ("{\"n\":0}");
+        std::sort (v.begin(), v.end());
+        const auto median = v.size() % 2 == 1 ? v[v.size() / 2] : 0.5 * (v[v.size() / 2 - 1] + v[v.size() / 2]);
+        const auto p95 = v[std::min (v.size() - 1, (std::size_t) (0.95 * (double) v.size()))];
+        return "{\"n\":" + juce::String ((int) v.size()) + ",\"median_ms\":" + juce::String (median, 1) + ",\"p95_ms\":" + juce::String (p95, 1)
+               + ",\"min_ms\":" + juce::String (v.front(), 1) + ",\"max_ms\":" + juce::String (v.back(), 1) + "}";
+    };
+    line ("JSON {\"moves\":" + juce::String (moves) + ",\"host\":" + stat (hostMs) + ",\"guest\":" + stat (guestMs) + ",\"rendered\":"
+          + juce::String (host.live->getStats().hostedRendered) + "}");
+    host.live->leave();
+    pumpUntil ([&] { return ! guest.live->isActive(); }, 15000);
+    dir.deleteRecursively();
+    const bool ok = (int) hostMs.size() == moves && (int) guestMs.size() == moves;
+    line (ok ? "RESULT OK" : "RESULT FAIL (" + juce::String (moves - (int) guestMs.size()) + " moves never reached the guest)");
+    return ok ? 0 : 1;
 }
 } // namespace
 
 int run (const juce::StringArray& args)
 {
+    if (args.contains ("--liveremotelat"))
+        return runRemoteLatency (args);
     if (args.contains ("--livesoak"))
         return runSoak (args);
     if (args.contains ("--sessionraw"))

@@ -7,6 +7,6 @@
 
 namespace lynx::livesoak
 {
-// -1 when none of --livesoak / --sessionraw / --live190xftest is on the command line, else the process exit code
+// -1 when none of --livesoak / --sessionraw / --live190xftest / --liveremotelat is on the command line, else the process exit code
 int run (const juce::StringArray& args);
 } // namespace lynx::livesoak
