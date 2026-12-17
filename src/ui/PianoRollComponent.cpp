@@ -1916,7 +1916,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
 
         drawVerticalGrid (grid);
         // round 190zx (FL's View › Time segments, FL 2026 capture raw/fl-pr-ts-*.png): every other segment about 6 levels
-        // darker over the rows and their lines (FL: 52 -> 46; LYNX's darker rows 28 -> 22); 4 bars by default as FL;
+        // darker over the rows and their lines (FL: 52 -> 46; LYNX's darker rows 28 -> 22); None by default (owner decision G2: FL's 4 bars costs paint);
         // Markers: between the pattern's time markers (FL shades the whole roll while there are none)
         if (timeSegments > 0 && ! liveLookNotes)
         {

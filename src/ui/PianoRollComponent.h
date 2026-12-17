@@ -214,12 +214,14 @@ public:
     // round 190zx (FL 2026 capture raw/fl-pr-*.png, FL's View › Grid): Grid contrast (0 Low, 1 Medium = FL's default and
     // LYNX's look until now, 2 High: the lines half / twice as far from the row), Invert grid (on = FL's default: dark
     // lines; off: light lines) and Time segments (0 None, 1 Beats, 2 Bars, 3 4 bars = FL's default, 4 Markers: every
-    // other segment darker). Per user (ui settings), as FL keeps them.
+    // other segment darker). Per user (ui settings), as FL keeps them. Time segments start at None, LYNX's look until
+    // now: FL's 4 bars cost Live's Patience piano roll +32 % paint instructions (a translucent fill over the whole grid
+    // height per segment) - owner decision G2.
     // round 190zx: FL's "Time signature change" window (Numerator / Denominator, Accept); the shots make it too
     static std::unique_ptr<juce::AlertWindow> makeSignatureWindow (int numerator, int denominator, juce::Component* associated);
     static inline int gridContrast = 1;
     static inline bool invertGrid = true;
-    static inline int timeSegments = 3;
+    static inline int timeSegments = 0;
     // Round 190on (research190oe P10, core/StackedLanes.h): stacked controller lanes. The LYNX extra's switch (Pattern and
     // Simple layouts; the Clip-launch layout always offers them) and the lane set, both kept in ui-options.txt
     // (prStackedLanesExtra, prStackedLanes). The "+" beside the bottom lane's chooser adds a lane above it.
