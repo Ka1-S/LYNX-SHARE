@@ -202,6 +202,10 @@ std::string platterParamText (int param, float v)
         case p::tracingWidth:
         case p::pinchWidth: return fmt ("%.2f", p::bandQ (v));
         case p::crackleDensity: return fmt ("%.1f", p::density (v));
+        case p::drive:
+        case p::tracingDrive:
+        case p::pinchDrive:
+        case p::crackleVolume: return fmt ("%.2f", (double) v); // (round 190zv: Live's 0.00 … 1.00, as its panel prints them)
         default: return fmt ("%.0f%%", v * 100.0);
     }
 }
