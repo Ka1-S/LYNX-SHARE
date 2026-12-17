@@ -11,11 +11,13 @@ struct Guard
 {
     int rounds = lynx::WorkerPool::tuning().blockRounds.load(), help = lynx::WorkerPool::tuning().helpPercent.load(),
         live = lynx::WorkerPool::tuning().liveRounds.load();
+    bool split = lynx::unitSplitEnabled().exchange (false); // (round 190zu-A: the grid's batching, see sched190kz::Guard)
     ~Guard()
     {
         lynx::WorkerPool::tuning().blockRounds = rounds;
         lynx::WorkerPool::tuning().helpPercent = help;
         lynx::WorkerPool::tuning().liveRounds = live;
+        lynx::unitSplitEnabled().store (split);
     }
 };
 
