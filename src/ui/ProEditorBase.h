@@ -11,7 +11,11 @@
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <array>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <string>
 #include <functional>
 #include <vector>
 
@@ -260,7 +264,22 @@ protected:
     }
 
     // --- parameters ----------------------------------------------------------------------------------
-    int P (const char* name) const { return plugui::paramIndex (kind, name); }
+    // round 190zt (integration 5 fix list: Hush De-esser's paint +1.9 %): the editors look their parameters up by name in
+    // their paint loops (Hush: ~3,500 lookups a paint, a string compare over the whole parameter list each, and its list
+    // grew); the answer is kept per name (the text compared, so a reused pointer never takes another name's index)
+    int P (const char* name) const
+    {
+        if (name == nullptr)
+            return -1;
+        auto& e = paramMemo[(std::size_t) ((reinterpret_cast<std::uintptr_t> (name) >> 3) % paramMemo.size())];
+        if (e.key != name || std::strcmp (e.text.c_str(), name) != 0)
+        {
+            e.key = name;
+            e.text = name;
+            e.index = plugui::paramIndex (kind, name);
+        }
+        return e.index;
+    }
     float v (int p) const
     {
         const auto* fx = current();
@@ -1473,6 +1492,13 @@ protected:
     AudioEngine& engine;
     int track, slot;
     EffectKind kind;
+    struct ParamMemo
+    {
+        const char* key = nullptr;
+        std::string text;
+        int index = -1;
+    };
+    mutable std::array<ParamMemo, 64> paramMemo; // (round 190zt: P's answers, see P)
     bool demo = false;
     pluginheader::PresetBar bar { engine, track, slot }; // undo / redo, A / B, presets (round 129)
     juce::Colour accent;   // the plugin family's accent (ui/PluginSkin.h)
