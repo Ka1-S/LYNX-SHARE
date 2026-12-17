@@ -105,6 +105,39 @@ struct LrSplit
         run2 (x, lo, hi);
         return _mm_add_ps (lo, hi);
     }
+
+    // Round 191a-C: run2 / allpass2 with the sections' coefficients broadcast beforehand (pairs (), after design ()):
+    // the same operations
+    struct Pairs
+    {
+        std::array<Biquad::Pair, maxSections> lp {}, hp {};
+    };
+    void pairs (Pairs& p) const noexcept
+    {
+        for (int k = 0; k < maxSections; ++k)
+        {
+            p.lp[(std::size_t) k] = lp[(std::size_t) k].pair();
+            p.hp[(std::size_t) k] = hp[(std::size_t) k].pair();
+        }
+    }
+    void run2 (__m128 x, __m128& lo, __m128& hi, const Pairs& p) noexcept
+    {
+        lo = x;
+        hi = x;
+        for (int k = 0; k < sections; ++k)
+        {
+            lo = lp[(std::size_t) k].process2 (lo, p.lp[(std::size_t) k]);
+            hi = hp[(std::size_t) k].process2 (hi, p.hp[(std::size_t) k]);
+        }
+        if (flip)
+            hi = _mm_xor_ps (hi, _mm_set1_ps (-0.0f));
+    }
+    __m128 allpass2 (__m128 x, const Pairs& p) noexcept
+    {
+        __m128 lo, hi;
+        run2 (x, lo, hi, p);
+        return _mm_add_ps (lo, hi);
+    }
    #endif
 
     // the split's all-pass (low + high), for keeping the other bands in phase

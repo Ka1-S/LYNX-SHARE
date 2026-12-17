@@ -87,8 +87,8 @@ private:
     };
     struct Hilbert
     {
-        float coef[8][4] {};
-        float st[8][4][4] {}; // x1, x2, y1, y2 per section
+        alignas (16) float coef[8][4] {};
+        alignas (16) float st[8][4][4] {}; // per section: x1, x2, y1, y2, each over the four lanes (round 191a-C: [k][field][lane])
         float delayed[4] {};
         void run (const float* in, float* a, float* b) noexcept; // a: first chain (one sample late), b: second
     };

@@ -76,6 +76,10 @@ int voiceLimit (float v) noexcept;                        // ⌊7v + 1⌋, 1…8
 const float* waveTable (double f, double fs) noexcept;
 int waveTableHarmonics (double f, double fs) noexcept;
 
+// Round 191a-C (tests): the delay's hold after the last voice (Delay mix 0) walks its line when the line is next read
+// (on, the default) or block by block (off, the old way); the samples are the same either way
+void setDeferredHold (bool on) noexcept;
+
 // The engine as the instrument drives it (audio thread, except the constructor and prepare).
 class Engine
 {
@@ -101,6 +105,14 @@ public:
     // adds n samples; songBeats ≥ 0 = the transport plays (the position at the first sample)
     void render (float* left, float* right, int n, double tempo, double songBeats) noexcept;
     bool idle() const noexcept; // no voice and no delay tail
+    // Round 191a-C: no voice, no arpeggio and the Delay mix at 0 while the delay's hold runs: a block would add +0 and only
+    // count the hold down, so the instrument may sleep through it if each skipped block is given to skipHold (n, tempo),
+    // which moves what render() would (the hold, the free LFO's phase) without the output
+    bool holdResting() const noexcept;
+    void skipHold (int n, double tempo) noexcept;
+    // Round 191a-C: whether the hold's walk may wait for the line's next read (on, the default) or runs block by block
+    // (off: the instrument turns it off while the transport plays, so a note after a short gap pays no deferred walk)
+    void setHoldDeferral (bool on) noexcept;
     int activeVoices() const noexcept;
     void seed (std::uint32_t s) noexcept; // the instance's random generator (tests)
 

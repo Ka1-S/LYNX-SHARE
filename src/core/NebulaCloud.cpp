@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/Denormals.h"
+#include "core/Simd.h" // round 191a-C
 
 namespace lynx::verbs::cloud
 {
@@ -236,18 +237,35 @@ struct Network::Impl
     template <int count>
     inline void lines (int first, const float* in, float* out, double modSine, double modCosine) noexcept
     {
-        for (int k = 0; k < count; ++k)
+        static_assert (count % 2 == 0);
+        // Round 191a-C (CPU, the same bits): two lines per SSE2 vector for the glide, the modulated length (std::clamp as
+        // libstdc++ has it, min (max (v, lo), hi): max_pd (lo, v) / min_pd (hi, t) pick the same operand), the whole /
+        // fractional split (cvttpd = the (int) cast) and the interpolator's coefficient; the delay lines stay scalar
+        const auto msv = _mm_set1_pd (modSine), mcv = _mm_set1_pd (modCosine);
+        const auto oneD = _mm_set1_pd (1.0), twoD = _mm_set1_pd (2.0), maxD = _mm_set1_pd (maxDelay), nearHalf = _mm_set1_pd (0.49999);
+        const auto oneF = _mm_set1_ps (1.0f);
+        const auto sign = _mm_set1_pd (-0.0);
+        for (int k = 0; k < count; k += 2)
         {
             const auto i = first + k;
-            length[i] += std::clamp (target[i] - length[i], -step[i], step[i]);
-            // (the loop itself is one sample long, hence the −1)
-            const auto d = std::clamp (length[i] + modSine * modCos[i] + modCosine * modSin[i] - 1.0, 2.0, maxDelay);
-            const auto whole = (int) (d - 0.49999);
-            const auto part = (float) (d - whole);
-            const auto a = (1.0f - part) / (1.0f + part);
-            auto* buffer = line[i];
-            buffer[pos] = in[k];
-            out[k] = reader[i] = a * buffer[(pos - whole) & mask] + buffer[(pos - whole - 1) & mask] - a * reader[i];
+            const auto st = _mm_loadu_pd (step + i);
+            auto len = _mm_loadu_pd (length + i);
+            len = _mm_add_pd (len, _mm_min_pd (st, _mm_max_pd (_mm_xor_pd (st, sign), _mm_sub_pd (_mm_loadu_pd (target + i), len))));
+            _mm_storeu_pd (length + i, len);
+            auto d = _mm_add_pd (_mm_add_pd (len, _mm_mul_pd (msv, _mm_loadu_pd (modCos + i))), _mm_mul_pd (mcv, _mm_loadu_pd (modSin + i)));
+            d = _mm_min_pd (maxD, _mm_max_pd (twoD, _mm_sub_pd (d, oneD)));
+            const auto whole = _mm_cvttpd_epi32 (_mm_sub_pd (d, nearHalf));
+            const auto part = _mm_cvtpd_ps (_mm_sub_pd (d, _mm_cvtepi32_pd (whole)));
+            alignas (16) float a[4];
+            alignas (16) int w[4];
+            _mm_store_ps (a, _mm_div_ps (_mm_sub_ps (oneF, part), _mm_add_ps (oneF, part)));
+            _mm_store_si128 ((__m128i*) (void*) w, whole);
+            for (int h = 0; h < 2; ++h)
+            {
+                auto* buffer = line[i + h];
+                buffer[pos] = in[k + h];
+                out[k + h] = reader[i + h] = a[h] * buffer[(pos - w[h]) & mask] + buffer[(pos - w[h] - 1) & mask] - a[h] * reader[i + h];
+            }
         }
     }
 

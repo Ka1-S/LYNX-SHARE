@@ -359,7 +359,14 @@ public:
         else
         {
             // ρ t² + (g + ρ) t + 1 = 0, t = x_l, ρ = (Ω_l / Ω_h)^{2n}; the numerically stable quadratic roots
-            const auto rho = std::pow (wl / wh, 2.0 * n);
+            // (round 191a-C: ρ depends on the crossovers and the order only: kept per (Ω_l, Ω_h, n), the same pow call's value)
+            if (! (rhoKey[0] == wl && rhoKey[1] == wh && rhoOrder == n))
+            {
+                rhoKept = std::pow (wl / wh, 2.0 * n);
+                rhoKey = { wl, wh };
+                rhoOrder = n;
+            }
+            const auto rho = rhoKept;
             const std::complex<double> b { g + rho, 0.0 };
             const auto sq = std::sqrt (std::complex<double> (b.real() * b.real() - 4.0 * rho, 0.0));
             const auto q = -0.5 * (b + sq); // b > 0, so b + √D never cancels
@@ -634,6 +641,10 @@ private:
     std::array<bool, 9> butterHave {};
     std::array<std::array<std::array<double, 2>, 8>, 2> zeroTrig {};
     std::array<double, 2> zeroPhase { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };
+    // round 191a-C: design()'s ρ = (Ω_l / Ω_h)^{2n}, kept with its inputs
+    std::array<double, 2> rhoKey { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };
+    int rhoOrder = 0;
+    double rhoKept = 0.0;
     std::array<int, 2> zeroOrder { 0, 0 };
     NarrowRatioCache narrowCache;
 };
