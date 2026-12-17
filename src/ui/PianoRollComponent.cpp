@@ -1726,7 +1726,7 @@ int PianoRollComponent::initialTimeSegments()
     // the paint gate compares Time segments None / 4 bars with one build); the user's choice (ui-options.txt) wins as before
     if (const auto* v = std::getenv ("LYNX_PR_TIME_SEGMENTS"); v != nullptr && v[0] >= '0' && v[0] <= '4' && v[1] == 0)
         return v[0] - '0';
-    return 0;
+    return 3; // FL 2026's default, 4 bars (owner decision G2 B: the paint gate passed with it, worst +0.71 %)
 }
 
 bool PianoRollComponent::liveNotes() const { return fitKeysToNotes && ! liveNoteColour.isTransparent() && theme::livelook::active(); }
@@ -1848,7 +1848,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
         g.reduceClipRegion (grid);
 
         // round 190zx (FL's View › Time segments, FL 2026 capture raw/fl-pr-ts-*.png): every other segment about 6 levels
-        // darker over the rows and their lines (FL: 52 -> 46; LYNX's darker rows 28 -> 22); Markers: between the pattern's
+        // darker over the rows and their lines (FL: 52 -> 46; LYNX's darker rows 28 -> 22); 4 bars by default; Markers: between the pattern's
         // time markers (FL shades the whole roll while there are none). The segments in view, left to right.
         // Round 190zy-C (owner decision G2 B): that shade was a translucent black over the whole grid height per segment,
         // a blending pass over half the grid (+32 % of Live's Patience piano roll frame with 4 bars). Now the columns a
@@ -1915,7 +1915,13 @@ void PianoRollComponent::paint (juce::Graphics& g)
             prStepShaded = shaded (prStep);
         }
         // [x0, x1) x [y, y + h) in `c` (opaque), the wholly shaded columns in its shaded colour
+        // (only the part inside what this paint may change: a playhead column repaint is 14 px wide)
+        const auto clipLeft = dirtyArea.getX(), clipRight = dirtyArea.getRight();
         const auto fillRun = [&] (juce::Colour c, int x0, int x1, int y, int h) {
+            x0 = std::max (x0, clipLeft);
+            x1 = std::min (x1, clipRight);
+            if (x1 <= x0)
+                return;
             auto x = x0;
             auto dark = c;
             auto darkMade = false;
@@ -2098,8 +2104,8 @@ void PianoRollComponent::paint (juce::Graphics& g)
                 }
                 for (const auto column : { s.c0 - 1, s.c1 })
                 {
-                    if (column == s.c1 && s.c1 == s.c0 - 1)
-                        continue; // (a segment inside one column: done once)
+                    if ((column == s.c1 && s.c1 == s.c0 - 1) || column < clipLeft || column >= clipRight)
+                        continue; // (a segment inside one column: done once; a column this paint does not change)
                     const juce::Graphics::ScopedSaveState edge (g);
                     g.reduceClipRegion (column, grid.getY(), 1, grid.getHeight());
                     g.fillRect (s.rect);
