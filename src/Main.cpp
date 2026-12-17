@@ -1459,6 +1459,19 @@ public:
                 return;
         }
 
+        if (args.contains ("--bridge32bench"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX.exe --bridge32bench <plugin 32-bit .dll> <its 64-bit .dll> report.txt (round 190zu-C): the cost of the
+            // 32-bit bridge against the same plugin in LYNX's process and in a 64-bit separate process (engine/Bridge32Test.cpp)
+            const auto i = args.indexOf ("--bridge32bench");
+            setApplicationReturnValue (lynx::runBridge32Bench (args[i + 1].unquoted(), args[i + 2].unquoted(), args[i + 3].unquoted()));
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
+
         if (args.contains ("--bridge32test"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
