@@ -669,7 +669,10 @@ std::vector<SlotSendTap> fruitySendsOf (const Song& song, int track)
                     out.push_back ({ s, target, o, true });
             continue;
         }
-        for (int o = 0; o < maxSlotSends; ++o)
+        // (round 190zu, an edit's snapshot cost: only Transmitter and EQUO have outputs past the first; slotSendTarget gives
+        // every other kind -1 there)
+        const auto outputs = slot.kind == EffectKind::transmitter || slot.kind == EffectKind::equo ? maxSlotSends : 1;
+        for (int o = 0; o < outputs; ++o)
             if (const auto target = slotSendTarget (slot, o); target > 0 && target < n && target != track)
                 out.push_back ({ s, target, o, slot.kind == EffectKind::transmitter || slot.kind == EffectKind::equo });
     }

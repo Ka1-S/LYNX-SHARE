@@ -428,7 +428,7 @@ struct RackState
     void applyVcas(); // VCA mutes into mixerAudible, the VCA chains (round 177a)
     void buildTaskGraph (const std::vector<int>& depth);
 
-    void buildAutomationTables();
+    void buildAutomationTables (const RackState* previous = nullptr); // (round 190zu: `previous` = the snapshot an edit builds from)
     // Round 190tk (FL's automation timing, docs/analise/REA_rodada190tk.md): for a song with FL's timing
     // (Song::flAutomationPpq), LYNX ticks per FL tick (0: LYNX's own timing) and the FL ticks at whose start a clip's value
     // may change, as sorted, disjoint [first, last] ranges of FL tick indices (a clip's start and end, the ticks its

@@ -839,6 +839,28 @@ std::vector<long> matchByInstance (const std::vector<T>& now, const std::vector<
     if (before == nullptr)
         return origin;
     usable = std::min (usable, before->size());
+    // round 190zu (an edit's snapshot cost, perf gate edit_instr): the common edit keeps every item where it was — the same
+    // tags in the same order, each tag once — and then each item is the one at its own index (what the maps below give
+    // for that case), found without building them
+    if (usable == now.size() && usable > 0)
+    {
+        auto same = true;
+        for (std::size_t k = 0; k < usable && same; ++k)
+            same = now[k].instance.id == (*before)[k].instance.id;
+        if (same)
+        {
+            std::vector<std::uint64_t> ids (usable);
+            for (std::size_t k = 0; k < usable; ++k)
+                ids[k] = now[k].instance.id;
+            std::sort (ids.begin(), ids.end());
+            if (std::adjacent_find (ids.begin(), ids.end()) == ids.end())
+            {
+                for (std::size_t k = 0; k < usable; ++k)
+                    origin[k] = (long) k;
+                return origin;
+            }
+        }
+    }
     std::map<std::uint64_t, std::size_t> wasAt;
     for (std::size_t k = 0; k < usable; ++k)
         wasAt.emplace ((*before)[k].instance.id, k);
@@ -1452,7 +1474,7 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
     state->sampleRate = sampleRate;
     state->builtOffline = offlineRendering();
     state->buildMidiRoutes();
-    state->buildAutomationTables();
+    state->buildAutomationTables (previous);
     {
         const loadtrace::Scope timing ("pdc");
         state->lowLatencyTracks = factories.lowLatencyTracks; // (round 190aq; empty in exports)
@@ -2344,7 +2366,7 @@ void RackState::buildTriggerClips (int count)
         std::stable_sort (clips.begin(), clips.end(), [] (const Clip& a, const Clip& b) { return a.start < b.start; });
 }
 
-void RackState::buildAutomationTables()
+void RackState::buildAutomationTables (const RackState* previous)
 {
     const Song& song = this->song; // (round 190sz: reads only; the lists may be shared with the engine's song)
     const auto& automations = song.automations;
@@ -2353,10 +2375,17 @@ void RackState::buildAutomationTables()
     automationClips.assign ((std::size_t) count, {});
     zoneAutomations.assign ((std::size_t) count, 0);
     // round 190zq: which automations have their points in tick order (the renderer's halving search, playAutomation)
+    // round 190zu (an edit's snapshot cost): a list still shared with the previous snapshot's is the same points: its flag
     automationSorted.assign ((std::size_t) count, 0);
     for (int a = 0; a < count; ++a)
     {
         const auto& points = automations[(std::size_t) a].points;
+        if (previous != nullptr && (std::size_t) a < previous->automationSorted.size() && (std::size_t) a < previous->song.automations.size()
+            && points.sharesWith (previous->song.automations[(std::size_t) a].points))
+        {
+            automationSorted[(std::size_t) a] = previous->automationSorted[(std::size_t) a];
+            continue;
+        }
         automationSorted[(std::size_t) a] = std::is_sorted (points.begin(), points.end(),
                                                             [] (const AutomationPoint& x, const AutomationPoint& y) { return x.tick < y.tick; }) ? 1 : 0;
     }
@@ -5992,7 +6021,8 @@ void RackState::buildUnitSplit()
     };
     std::vector<int> owner ((std::size_t) maxAutomations, -1);
     auto ok = true;
-    const auto own = [&] (int a, int unit, std::vector<int>& list) {
+    // (round 190zu, an edit's snapshot cost: most candidates are unbound (-1); that test inline, the rest out of line)
+    const auto ownMoving = [&] (int a, int unit, std::vector<int>& list) {
         if (! moving (a))
             return;
         if (owner[(std::size_t) a] >= 0 && owner[(std::size_t) a] != unit)
@@ -6000,6 +6030,10 @@ void RackState::buildUnitSplit()
         owner[(std::size_t) a] = unit;
         if (std::find (list.begin(), list.end(), a) == list.end())
             list.push_back (a);
+    };
+    const auto own = [&ownMoving] (int a, int unit, std::vector<int>& list) {
+        if (a >= 0)
+            ownMoving (a, unit, list);
     };
     const auto channels = song.channels.size();
     const auto tracks = song.mixer.size();
