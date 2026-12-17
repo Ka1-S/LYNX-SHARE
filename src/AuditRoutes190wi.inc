@@ -400,7 +400,9 @@
         // message thread's instructions per paint (the median; platform::ThreadInstructions, Linux) go to <outdir>/paint.tsv:
         // the paint gate's measure for plugin editors (--paintbench draws the main views only)
         const auto paints = juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORSHOT_PAINTS", {}).getIntValue();
-        juce::StringArray paintRows { "slug\twidth\theight\tinstructions_median\tpaints" };
+        // (round 190zy-C, CI's editor-paint gate scripts/editor-paint-gate.sh: a last column, the paints' median thread CPU time in
+        // microseconds, for runners without the instruction counter)
+        juce::StringArray paintRows { "slug\twidth\theight\tinstructions_median\tpaints\tcpu_us_median" };
         auto save = [&] (juce::Component& c, const juce::String& kind, const juce::String& name, const juce::String& note) {
             const auto id = kind + "-" + slug (name);
             if (c.getWidth() <= 0 || c.getHeight() <= 0)
@@ -415,17 +417,24 @@
             {
                 const lynx::platform::ThreadInstructions counter;
                 std::vector<long long> counts;
+                std::vector<double> cpuUs;
                 for (int r = 0; r < paints; ++r)
                 {
+                    const auto c0 = lynx::threadCpuSeconds();
                     const auto i0 = counter.now();
                     const auto image = lynx::shot::paint (c, lynx::theme::panel);
                     const auto i1 = counter.now();
+                    const auto c1 = lynx::threadCpuSeconds();
                     if (i0 >= 0 && i1 >= i0 && image.isValid())
                         counts.push_back (i1 - i0);
+                    if (image.isValid())
+                        cpuUs.push_back (1.0e6 * (c1 - c0));
                 }
                 std::sort (counts.begin(), counts.end());
+                std::sort (cpuUs.begin(), cpuUs.end());
                 paintRows.add (id + "\t" + juce::String (c.getWidth()) + "\t" + juce::String (c.getHeight()) + "\t"
-                               + (counts.empty() ? juce::String ("-1") : juce::String ((juce::int64) counts[counts.size() / 2])) + "\t" + juce::String ((int) counts.size()));
+                               + (counts.empty() ? juce::String ("-1") : juce::String ((juce::int64) counts[counts.size() / 2])) + "\t" + juce::String ((int) counts.size())
+                               + "\t" + (cpuUs.empty() ? juce::String ("-1") : juce::String (cpuUs[cpuUs.size() / 2], 1)));
             }
             index.add (kind + "\t" + id + "\t" + name + "\t" + lynx::shot::file (file).getFileName() + "\t" + juce::String (c.getWidth()) + "\t"
                        + juce::String (c.getHeight()) + "\t" + note);
