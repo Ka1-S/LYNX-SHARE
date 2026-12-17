@@ -2079,7 +2079,12 @@ public:
                     {
                         auto box = r;
                         if (item.label != nullptr)
-                            caption (item.label, roomyCaption (item, box.removeFromTop (12.0f * f)), false, juce::Justification::centred);
+                        {
+                            // (round 190zx, text-fit gate: Drumaxx's "RETR..." over its 20 px stepper: the short form, as knobs)
+                            const auto room = roomyCaption (item, box.removeFromTop (12.0f * f));
+                            const auto brief = briefCaption (item, room);
+                            caption (brief.isNotEmpty() ? brief.toRawUTF8() : item.label, room, false, juce::Justification::centred);
+                        }
                         skin::valuePlate (g, box, radius::sm * f);
                         g.setColour (colour::textPrimary);
                         g.setFont (font (juce::jmax (9.0f, 12.0f * f), true));
