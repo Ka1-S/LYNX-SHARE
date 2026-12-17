@@ -923,14 +923,16 @@ private:
     std::vector<std::int64_t> baseKey, baseCandidate;
     bool baseUsable = false, headerBarInBase = false, wellsInBase = false;
     // The header is in the base too (it shows no live value; its hover, preset name, A / B and LED change only with a
-    // gesture or an edit): its own pixels, drawn alone, are compared whenever a paint reaches its rows (and 40 below, where
-    // its glows end); another picture of it is a new generation, and the base is made again
+    // gesture or an edit, which repaint it): its own pixels (its rows and 40 below, where its glows end), drawn alone, are
+    // compared whenever a paint reaches its rows; another picture of it is a new generation, and the base is made again
     juce::Image headerShot;
     std::uint64_t headerGen = 0;
     std::uint64_t headerGeneration (juce::Graphics& g, const EffectSlot& fx)
     {
         const auto rows = headerArea().withTrimmedBottom (-40.0f).getSmallestIntegerContainer().getIntersection (getLocalBounds());
-        if (rows.isEmpty() || (headerShot.isValid() && ! g.clipRegionIntersects (rows)))
+        // (read when the paint reaches the header's own rows: whatever changes it repaints them; a live display's repaint
+        // under the header, 30 times a second, does not pay for it)
+        if (rows.isEmpty() || (headerShot.isValid() && ! g.clipRegionIntersects (headerArea().getSmallestIntegerContainer())))
             return headerGen;
         juce::Image shot (juce::Image::ARGB, rows.getWidth(), rows.getHeight(), true);
         {
