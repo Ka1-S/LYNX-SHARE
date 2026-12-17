@@ -14,6 +14,12 @@
 
 #include "core/FlAutoSlicer.h"
 #include "core/FlVoiceProcessor.h"
+#if defined(__SSE2__) || defined(_M_X64)
+ #include <emmintrin.h> // (round 190zy-B: sincFrame four lanes at a time)
+ #define LYNX_GRAN_SSE 1
+#else
+ #define LYNX_GRAN_SSE 0
+#endif
 
 // Port of our round-67 reference model (r67/py/granmodel.py, REA_rodada67). The model emulates the DLL's float32
 // arithmetic with numpy float32 scalars, doubles where the DLL computes in double and 80-bit long doubles where it uses
@@ -244,6 +250,39 @@ void sincFrame (const float* tl, const float* tr, int pts, double fr, double wa,
     const float inc[4] = { -6.28318548f, 6.28318548f, -6.28318548f, 6.28318548f };
     float acc[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
     const int i0 = pts - 1;
+#if LYNX_GRAN_SSE
+    // round 190zy-B: the loop below with its four lanes (x, r2, cur / prev, acc) in SSE registers: every lane goes
+    // through the same float operations in the same order (divps / mulps / addps / subps per lane = the scalar ones), the
+    // window weights of lanes 2 / 3 computed beside lanes 0 / 1 and the products added to the same accumulators. Bit-identical.
+    {
+        auto X = _mm_loadu_ps (x), CUR = _mm_loadu_ps (cur), PREV = _mm_loadu_ps (prev), ACC = _mm_setzero_ps();
+        const auto MUL = _mm_loadu_ps (mul), INC = _mm_loadu_ps (inc), one = _mm_set1_ps (1.0f), k64 = _mm_set1_ps (0.64f),
+                   k36 = _mm_set1_ps (0.36f);
+        const auto weight = [&] (__m128 o) noexcept { // lanes 0 / 1: (o[k] · r) · ((0.64 w) w + w + 0.36), w = o[2 + k]
+            const auto w = _mm_movehl_ps (o, o);
+            return _mm_add_ps (_mm_add_ps (_mm_mul_ps (_mm_mul_ps (k64, w), w), w), k36);
+        };
+        for (int it = 0; it < pts / 2; ++it)
+        {
+            const auto r = _mm_div_ps (one, X);
+            const auto x1 = _mm_mul_ps (_mm_mul_ps (X, r), r);
+            const auto R2 = _mm_sub_ps (_mm_add_ps (r, r), x1);
+            const auto O6 = PREV;
+            PREV = CUR;
+            CUR = _mm_sub_ps (_mm_mul_ps (CUR, MUL), O6);
+            const auto C01 = _mm_mul_ps (_mm_mul_ps (O6, R2), weight (O6));
+            X = _mm_add_ps (X, INC);
+            const auto f0 = i0 + 1 + 2 * it, b1 = i0 - 2 * it, f1 = i0 + 2 + 2 * it, b0 = i0 - 1 - 2 * it;
+            ACC = _mm_add_ps (ACC, _mm_mul_ps (_mm_unpacklo_ps (C01, C01), _mm_setr_ps (tl[f0], tr[f0], tl[b1], tr[b1])));
+            const auto O6b = PREV;
+            PREV = CUR;
+            CUR = _mm_sub_ps (_mm_mul_ps (CUR, MUL), O6b);
+            const auto C23 = _mm_mul_ps (_mm_mul_ps (O6b, _mm_movehl_ps (R2, R2)), weight (O6b));
+            ACC = _mm_add_ps (ACC, _mm_mul_ps (_mm_unpacklo_ps (C23, C23), _mm_setr_ps (tl[f1], tr[f1], tl[b0], tr[b0])));
+        }
+        _mm_storeu_ps (acc, ACC);
+    }
+#else
     for (int it = 0; it < pts / 2; ++it)
     {
         float r2[4];
@@ -294,6 +333,7 @@ void sincFrame (const float* tl, const float* tr, int pts, double fr, double wa,
         acc[2] = acc[2] + c23[1] * tl[b0];
         acc[3] = acc[3] + c23[1] * tr[b0];
     }
+#endif
     outL = (acc[2] + acc[0]) * 0.5f;
     outR = (acc[3] + acc[1]) * 0.5f;
 }
