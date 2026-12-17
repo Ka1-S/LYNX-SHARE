@@ -1,7 +1,7 @@
     // Round 190zx (0.1.35 polish and small leftovers): issue #525 (tab / segment buttons keep the theme's rounded corners
     // unless a neighbour really touches them), the Touch keyboard's "Plays: ..." label whole, FL's Options › "Enable MIDI
     // remote control" (the inputs released while off), the Loop Browser's gesture rows (audit C-loopBrowser eee64a) and
-    // Recent downloads' (C-recentDownloads f3bb83) named and run. Included in the app class of Main.cpp; --round190zxtest
+    // Recent downloads' (C-recentDownloads f3bb83) named and run, issue #526 (Browser drags onto the Drum Rack and FPC). Included in the app class of Main.cpp; --round190zxtest
     // <report> and --selftest "round190zx". Opens nothing on screen and leaves no modal behind (CI runs it without
     // LYNX_TEST_MODE); the settings files it touches are put back.
     juce::String round190zxCheck (juce::String& log)
@@ -97,7 +97,7 @@
             auto panel = makeTouchKeyboardPanelForCheck (engine);
             auto& p = *panel;
             touchActionForCheck (p, "reset");
-            for (const auto width : { 900, 760 })
+            for (const auto width : { 900, 1280 }) // (the window's smallest width, 900, and a wider one)
             {
                 p.setSize (width, 300);
                 auto* label = dynamic_cast<juce::Label*> (touchPartForCheck (p, "target"));
@@ -129,13 +129,15 @@
             AudioEngine engine { false };
             engine.setSong (Song::makeDefault());
             auto main = std::make_unique<MainComponent> (engine, false);
-            const auto options = main->menuForCheck (4, "Options");
+            main->setSize (1600, 900);
+            const auto optionsIndex = juce::jmax (0, main->getMenuNamesForSnapshot().indexOf (tr ("Options")));
+            const auto options = main->getMenuForSnapshot (optionsIndex);
             const auto* item = findItem (options, tr ("Enable MIDI remote control"));
             check ("remote control: in the Options menu, ticked", item != nullptr && item->isTicked);
             const auto before = engine.getMidiPrefs();
             runItem (options, tr ("Enable MIDI remote control"));
             const auto afterOff = engine.getMidiPrefs().remoteControl;
-            const auto options2 = main->menuForCheck (4, "Options");
+            const auto options2 = main->getMenuForSnapshot (optionsIndex);
             const auto* item2 = findItem (options2, tr ("Enable MIDI remote control"));
             runItem (options2, tr ("Enable MIDI remote control"));
             check ("remote control: the item switches it off and on", ! afterOff && item2 != nullptr && ! item2->isTicked && engine.getMidiPrefs().remoteControl);
@@ -169,6 +171,11 @@
             BrowserComponent browser (engine, BrowserComponent::Role::samples);
             browser.setSize (340, 620);
             browser.setLoopsShown (true);
+            // (only this check's library: the Places list also holds FL's packs where FL Studio is installed)
+            const auto places = browser.loopPlaces();
+            for (int i = 0; i < places.size(); ++i)
+                if (places[i] == library || library.isAChildOf (places[i]) || places[i].isAChildOf (library))
+                    browser.setLoopPlace (i);
             browser.loadLoopsForSnapshot();
             const auto all = browser.numLoopsShownForSnapshot();
             check ("eee64a loops listed", all == 4, juce::String (all));
@@ -244,6 +251,60 @@
                 check ("f3bb83 drag: any download row drags its own file", byName.endsWith ("older take.wav"), byName);
             }
             recentdownloads::testFolders().clear();
+        }
+
+        // ---- issue #526: a sample dragged from the Browser (the app's own drag, synthesized here as the Browser starts it:
+        // "lynx-arquivo|<file>") onto a Drum Rack pad loads it there, one undo step; the empty rack takes it; FPC (and the
+        // other editors that take files from the system: Slicex, DirectWave, Fruity Slicer) answer the same drag
+        {
+            const auto wav = folder.getChildFile ("526 snare.wav");
+            writeWaveDemo (wav, 120.0);
+            AudioEngine engine { false };
+            engine.setSong (Song::makeDefault());
+            engine.editSong ([] (Song& s) {
+                if (s.channels.empty())
+                    s.channels.resize (1);
+                s.channels[0].name = "Drum Rack";
+                s.channels[0].instrument = InstrumentKind::patcher;
+                s.channels[0].patcher = rack::makeDrumRack();
+            });
+            engine.dispatchPendingMessages();
+            auto view = RackWindows::makeChannelView (engine, 0, true);
+            view->setSize (720, 230);
+            juce::Component source; // (the Browser's tree row stands here)
+            const auto drag = [&] (const juce::File& f, juce::Point<int> at) {
+                return juce::DragAndDropTarget::SourceDetails (juce::var (juce::String (BrowserComponent::dragDescription) + "|" + f.getFullPathName()), &source, at);
+            };
+            const auto padKey = rack::drumFirstPad + 2; // (D1)
+            const auto padArea = view->padBounds (padKey);
+            check ("526 the Drum Rack shows pad D1", ! padArea.isEmpty());
+            check ("526 a Browser sample over a pad is welcome", view->isInterestedInDragSource (drag (wav, padArea.getCentre())));
+            check ("526 a Browser file that is not a sample is not", ! view->isInterestedInDragSource (drag (folder.getChildFile ("notes.txt"), padArea.getCentre())));
+            view->itemDropped (drag (wav, padArea.getCentre()));
+            engine.dispatchPendingMessages();
+            const auto filled = [&engine] {
+                const auto* r = rack::rackOf (engine.getSong().channels[0].patcher);
+                return r != nullptr ? rack::filledPadKeys (*r) : std::vector<int> {};
+            };
+            const auto keys = filled();
+            check ("526 the dropped sample is on the pad it was dropped on", keys.size() == 1 && keys[0] == padKey, juce::String ((int) keys.size()));
+            engine.undo();
+            engine.dispatchPendingMessages();
+            check ("526 one undo step takes it off again", filled().empty());
+            view->itemDropped (drag (wav, { 2, 2 })); // (outside the pads: the selected / first free pad)
+            engine.dispatchPendingMessages();
+            check ("526 a drop on the rack outside the pads fills a pad", filled().size() == 1);
+
+            engine.editSong ([] (Song& s) {
+                s.channels.resize (2);
+                s.channels[1].name = "FPC";
+                s.channels[1].instrument = InstrumentKind::fpc;
+            });
+            auto fpc = makeFpcEditor (engine, [] (Song& s) -> ChannelDef* { return s.channels.size() > 1 ? &s.channels[1] : nullptr; }, 1);
+            fpc->setSize (900, 520);
+            auto* target = dynamic_cast<juce::DragAndDropTarget*> (fpc.get());
+            check ("526 FPC answers the Browser's drag (it took only files from the system)",
+                   target != nullptr && target->isInterestedInDragSource (drag (wav, { 200, 300 })));
         }
 
         BrowserComponent::readPrefs = readPrefsBefore;

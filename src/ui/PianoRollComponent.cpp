@@ -1767,13 +1767,15 @@ void PianoRollComponent::paint (juce::Graphics& g)
     // users ask for a readable grid), derived from the theme's tokens so a theme still applies; the Playlist keeps its own
     const auto lift = [] (juce::Colour c, float amount) { return c.interpolatedWith (textPrimary, amount); };
     // round 190zx: FL's View › Grid contrast / Invert grid (measured on FL 2026: row 52, lines Medium -10 / -18 / -36, Low
-    // half that, High twice; Invert grid off +12 / +24 / +52, i.e. about 1.3 x on the light side): Medium with Invert grid
-    // on is LYNX's look as before, bit for bit
+    // half that, High twice; Invert grid off flips the lines to the other side of the row). Medium with Invert grid ticked
+    // is LYNX's look as before, bit for bit: LYNX's dark theme draws its lines lighter than the rows (FL's default, darker
+    // lines on mid-grey rows, is the same contrast the other way), so off puts them on the darker side, 0.8 x so the bar
+    // lines do not all clip to black on LYNX's dark rows
     const auto gridMix = [] (juce::Colour line) {
         if (gridContrast == 1 && invertGrid)
             return line;
         const auto row = rowWhite;
-        const auto k = (gridContrast == 0 ? 0.5f : gridContrast == 2 ? 2.0f : 1.0f) * (invertGrid ? 1.0f : -1.3f);
+        const auto k = (gridContrast == 0 ? 0.5f : gridContrast == 2 ? 2.0f : 1.0f) * (invertGrid ? 1.0f : -0.8f);
         const auto mix = [k] (juce::uint8 r, juce::uint8 l) { return (juce::uint8) juce::jlimit (0, 255, juce::roundToInt ((float) r + k * ((float) l - (float) r))); };
         return juce::Colour (mix (row.getRed(), line.getRed()), mix (row.getGreen(), line.getGreen()), mix (row.getBlue(), line.getBlue()));
     };
@@ -1913,12 +1915,12 @@ void PianoRollComponent::paint (juce::Graphics& g)
         }
 
         drawVerticalGrid (grid);
-        // round 190zx (FL's View › Time segments, FL 2026 capture raw/fl-pr-ts-*.png): every other segment 6 levels darker
-        // over the rows and their lines (FL: 52 -> 46); 4 bars by default as FL; Markers: between the pattern's time
-        // markers (FL shades the whole roll while there are none)
+        // round 190zx (FL's View › Time segments, FL 2026 capture raw/fl-pr-ts-*.png): every other segment about 6 levels
+        // darker over the rows and their lines (FL: 52 -> 46; LYNX's darker rows 28 -> 22); 4 bars by default as FL;
+        // Markers: between the pattern's time markers (FL shades the whole roll while there are none)
         if (timeSegments > 0 && ! liveLookNotes)
         {
-            const auto shade = juce::Colours::black.withAlpha (0.115f);
+            const auto shade = juce::Colours::black.withAlpha (0.2f);
             const auto fromTick = (std::int64_t) std::floor (xToTick (grid.getX())), toTick = (std::int64_t) std::ceil (xToTick (grid.getRight()));
             const auto fill = [&] (std::int64_t a, std::int64_t b) {
                 const auto x0 = std::max ((float) grid.getX(), (float) tickToX ((double) a)), x1 = std::min ((float) grid.getRight(), (float) tickToX ((double) b));
