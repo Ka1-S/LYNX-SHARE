@@ -6610,14 +6610,25 @@ public:
         arpDirection.addItemList ({ tr ("Off"), tr ("Up"), tr ("Down"), tr ("Up and down"), tr ("Random"), tr ("Up and down (sticky)") }, 1);
         arpDirection.setTooltip (tr ("Arpeggiator direction (Off = the notes play as written)"));
         arpDirection.onChange = [this] { edit ([d = arpDirection.getSelectedId() - 1] (ChannelDef& c) { c.arp.direction = juce::jlimit (0, 5, d); }); };
-        for (const auto& [text, beats] : arpSpeeds())
-            arpTime.addItem (tr (text), arpTime.getNumItems() + 1);
-        arpTime.setTooltip (tr ("Arpeggiator time: the length of each step"));
-        arpTime.onChange = [this] {
-            const auto i = arpTime.getSelectedId() - 1;
-            if (i >= 0 && i < (int) arpSpeeds().size())
-                edit ([b = arpSpeeds()[(std::size_t) i].second] (ChannelDef& c) { c.arp.stepBeats = b; });
-        };
+        // round 190zz (owner, 190zx decision A1 b; FL 2026 capture polish035_190zx/raw/fl-knobmenu-arp-time-set.png): FL's
+        // Arpeggiator TIME is a knob on FL's time-knob scale (the .flp's arpTime, 1024 = 1 step), its menu with Set › 1/4 step
+        // .. 4 steps right after Reset, as the Time GATE knob's; it replaces LYNX's list box (1/4 .. 1/32 + triplets). A value
+        // from a file the knob cannot show exactly (a triplet, more than 4 steps) stays as it is until the knob moves
+        arpTimeKnob = knob ([this, timeSpec] {
+                                const auto* c = current();
+                                const auto now = c != nullptr ? channelmisc::flTimeKnobValue (c->arp.stepBeats) : 1024;
+                                auto s = timeSpec (TR_NOOP ("Arpeggiator time: the length of each step"), juce::jmax (1446, now), 1024, false);
+                                for (const auto& [setName, beats] : std::initializer_list<std::pair<const char*, double>> {
+                                         { TR_NOOP ("1/4 step"), 1.0 / 16.0 }, { TR_NOOP ("1/2 step"), 1.0 / 8.0 }, { TR_NOOP ("1 step"), 0.25 },
+                                         { TR_NOOP ("2 steps"), 0.5 }, { TR_NOOP ("3 steps"), 0.75 }, { TR_NOOP ("4 steps"), 1.0 } })
+                                    s.presets.push_back ({ tr (setName), (double) channelmisc::flTimeKnobValue (beats) });
+                                return s;
+                            },
+                            [] (const ChannelDef& d) { return (double) channelmisc::flTimeKnobValue (d.arp.stepBeats); },
+                            [] (ChannelDef& d, double v) {
+                                d.arp.stepBeats = (float) std::clamp (channelmisc::flTimeKnobBeats (juce::roundToInt (v)), 1.0 / 192.0, 4.0);
+                            },
+                            TR_NOOP ("Time"));
         arpRange = knob ([name] { return countSpec (name() + " - " + tr ("Arpeggiator range (octaves)"), 4, 1); },
                          [] (const ChannelDef& d) { return (double) d.arp.range; },
                          [] (ChannelDef& d, double v) { d.arp.range = juce::jlimit (1, 4, juce::roundToInt (v)); }, TR_NOOP ("Range"));
@@ -6640,8 +6651,6 @@ public:
         addAndMakeVisible (cutSelf);
         addAndMakeVisible (arpDirection);
         arpDirection.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
-        addAndMakeVisible (arpTime);
-        arpTime.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
         refresh();
         engine.addChangeListener (this);
         setSize (preferredWidth, preferredHeight);
@@ -6764,16 +6773,20 @@ public:
         {
             auto mid = area.removeFromTop (row2H);
             // round 190zg: the Arpeggiator's boxes column is as wide as its longest item ("Auto (sustain)" was cut), up to
-            // what Echo can give while its seven knobs keep 42 px each
+            // what Echo can give while its seven knobs keep 42 px each. Round 190zz: the Arpeggiator has four knobs (FL's
+            // TIME joined GATE / Range / Repeat), so its knobs and Echo's seven share the row's room at one pitch (FL's
+            // panel is as tight); the boxes column keeps its width first, down to 112 px
+            const int knobRoom = mid.getWidth() - 100 - 2 * panelGap - (12 + 6) - 12; // (the two sections' insets, the boxes' gap)
             int boxesW = 112;
             {
                 int longest = 0;
-                for (auto* box : { &arpDirection, &arpTime, &arpChord })
+                for (auto* box : { &arpDirection, &arpChord })
                     for (int i = 0; i < box->getNumItems(); ++i)
                         longest = juce::jmax (longest, juce::GlyphArrangement::getStringWidthInt (bodyFont, box->getItemText (i)));
-                const int echoSpare = juce::jmax (0, mid.getWidth() - 100 - 256 - 2 * panelGap - 12 - 7 * 42);
-                boxesW = juce::jlimit (112, 112 + echoSpare, longest + 2 + 7 + 6 + 3 + 6); // (text, FL's "▸" and its gaps)
+                const int spare = juce::jmax (0, knobRoom - 11 * 38 - 112);
+                boxesW = juce::jlimit (112, 112 + spare, longest + 2 + 7 + 6 + 3 + 6); // (text, FL's "▸" and its gaps)
             }
+            const int arpKnobPitch = juce::jmin (56, (knobRoom - boxesW) / 11);
             {
                 auto group = section (mid.removeFromLeft (100), tr ("Group"));
                 row (group, { cut, cutBy });
@@ -6782,17 +6795,15 @@ public:
             }
             mid.removeFromLeft (panelGap);
             {
-                auto arp = section (mid.removeFromLeft (256 + boxesW - 112), tr ("Arpeggiator"));
+                auto arp = section (mid.removeFromLeft (12 + boxesW + 6 + 4 * arpKnobPitch), tr ("Arpeggiator"));
                 auto boxes = arp.removeFromLeft (boxesW);
                 arpDirection.setBounds (boxes.removeFromTop (22));
-                boxes.removeFromTop (4);
-                arpTime.setBounds (boxes.removeFromTop (22));
                 boxes.removeFromTop (4);
                 arpChord.setBounds (boxes.removeFromTop (22));
                 boxes.removeFromTop (4);
                 arpSlide.setBounds (boxes.removeFromTop (22));
                 arp.removeFromLeft (6);
-                row (arp, { arpRange, arpGate, arpRepeat });
+                row (arp, { arpTimeKnob, arpGate, arpRange, arpRepeat }); // (round 190zz: FL's order, TIME GATE Range Repeat)
             }
             mid.removeFromLeft (panelGap);
             {
@@ -6841,14 +6852,6 @@ private:
             { "m7", { 0, 3, 7, 10 } }, { "m9", { 0, 3, 7, 10, 14 } }, { TR_NOOP ("Octave"), { 0, 12 } },
         };
         return chords;
-    }
-
-    static const std::vector<std::pair<const char*, float>>& arpSpeeds()
-    {
-        static const std::vector<std::pair<const char*, float>> speeds { { "1/4", 1.0f },  { "1/8", 0.5f },
-                                                                         { TR_NOOP ("1/8 triplet"), 1.0f / 3.0f }, { "1/16", 0.25f },
-                                                                         { TR_NOOP ("1/16 triplet"), 1.0f / 6.0f }, { "1/32", 0.125f } };
-        return speeds;
     }
 
     const ChannelDef* current() const
@@ -6901,13 +6904,6 @@ private:
             if (chordId == 0)
                 arpChord.setText (tr ("Chord from FL"), juce::dontSendNotification);
         }
-        int speed = 0;
-        for (int i = 0; i < (int) arpSpeeds().size(); ++i)
-            if (std::abs (arpSpeeds()[(std::size_t) i].second - c->arp.stepBeats) < 1e-4f)
-                speed = i + 1;
-        arpTime.setSelectedId (speed, juce::dontSendNotification);
-        if (speed == 0)
-            arpTime.setText (tr ("{0} beats", { juce::String (c->arp.stepBeats, 3) }), juce::dontSendNotification);
         updating = false;
         repaint();
     }
@@ -6930,7 +6926,8 @@ private:
     juce::TextButton trackVol, trackKey;
     juce::ComboBox arpChord;
     juce::TextButton cutSelf;
-    juce::ComboBox arpDirection, arpTime;
+    juce::ComboBox arpDirection;
+    FrameKnob* arpTimeKnob = nullptr; // (round 190zz: FL's TIME knob, was a list box)
     std::vector<std::pair<juce::Rectangle<int>, juce::String>> sections;
 };
 

@@ -2815,6 +2815,12 @@ public:
             return;
         }
 
+        if (args.contains ("--round190zzshot")) // round 190zz: the LYNX side of the pair shots (src/Round190zzShot.inc)
+        {
+            setApplicationReturnValue (runRound190zzShot (args[args.indexOf ("--round190zzshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round190zxshot")) // round 190zx: the LYNX side of the pair shots (src/Round190zxCheck.inc)
         {
             setApplicationReturnValue (runRound190zxShot (args[args.indexOf ("--round190zxshot") + 1].unquoted()) ? 0 : 1);
@@ -27612,6 +27618,7 @@ private:
 #include "Hosting190zoACheck.inc" // round 190zo-A: Remote API edits with big hosted plugin states
 #include "Issues190zsCheck.inc" // round 190zs: #521 / #522 plugin window titles, #524 Delta listen
 #include "Round190zxCheck.inc" // round 190zx: 0.1.35 polish (#525, Touch keyboard label, MIDI remote control, eee64a / f3bb83)
+#include "Round190zzShot.inc" // round 190zz: the LYNX side of the Arpeggiator TIME / Time signature pair shots
 #include "Round190zgCCheck.inc" // round 190zg-c: 0.1.35 UX part 3, the look
 #include "Round190zpCheck.inc" // round 190zp (lead): the Notes window's context keys, demo mode
 #include "Round190zpACheck.inc" // round 190zp-a: 0.1.35 UX part 4, the look (editor captions, Export window, F1 sheet)
