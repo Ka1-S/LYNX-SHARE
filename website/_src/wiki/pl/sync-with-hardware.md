@@ -35,7 +35,7 @@ LYNX SHARE podąża wtedy za tempem zegara, Start, Continue, Stop i Song Positio
 
 ## Warto wiedzieć
 
-- LYNX SHARE może wysyłać MTC, ale nie umie za nim podążać. Aby podążać za czymś z zewnątrz, użyj MIDI clock.
+- Gdy nie przychodzi MIDI clock, LYNX SHARE podąża też za MIDI Time Code na tym samym wejściu: zaczyna od pozycji kodu czasowego, gra we własnym tempie projektu (MTC nie niesie tempa), trzyma się w granicach dwóch klatek i zatrzymuje się, gdy kod czasowy się zatrzyma. Wiersz poniżej pokazuje wtedy `Podąża za MIDI Time Code` i pozycję.
 - Tempo ustawiane przez zegar nie zmienia rozmiaru klipów audio. Ustaw ostateczne tempo w projekcie, jeśli audio ma pasować.
 - Możesz wysyłać synchronizację i jednocześnie grać nuty na syntezatorze sprzętowym. Zobacz [Granie na syntezatorze sprzętowym](/wiki/hardware-synth/).
 

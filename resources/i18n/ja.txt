@@ -15549,3 +15549,4 @@ countries: jp
 "Helpers" = "補助"
 "Time signature change" = "拍子の変更"
 "Drop the groove file on a clip: the clip then plays through it" = "グルーヴファイルをクリップの上にドロップしてください。クリップはそのグルーヴを通して再生されます"
+"Following MIDI Time Code {0}" = "MIDI タイムコードに追従中 {0}"

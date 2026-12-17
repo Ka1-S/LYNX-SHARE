@@ -15546,3 +15546,4 @@ countries: nl be
 "Helpers" = "Hulpmiddelen"
 "Time signature change" = "Maatsoortwisseling"
 "Drop the groove file on a clip: the clip then plays through it" = "Zet het groovebestand neer op een clip: de clip speelt er dan doorheen"
+"Following MIDI Time Code {0}" = "Volgt MIDI Time Code {0}"

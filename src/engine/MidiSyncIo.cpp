@@ -364,6 +364,7 @@ void MidiSyncIo::beginBlock (Transport& transport, double callbackMs, int numSam
         if (wasFollowing)
             transport.externalBpm.store (0.0, std::memory_order_relaxed);
         wasFollowing = false;
+        mtcStarted = false;
         waitingFirstPulse = false;
         appliedBpm.store (0.0, std::memory_order_relaxed);
         return;
@@ -414,6 +415,41 @@ void MidiSyncIo::beginBlock (Transport& transport, double callbackMs, int numSam
         else // pull in within ~0.5 s, at most ±5 % of the tempo
             applied = bpm * std::clamp (1.0 + error / (bpm * 16.0 * 0.5), 0.95, 1.05);
     }
+    // round 190zz (ledger F-midiSync a92e05, a LYNX extra: FL follows MIDI clock only): MIDI Time Code in. While no MIDI
+    // clock comes, a running MTC starts the transport at its position (at the song's own tempo: MTC has none), keeps it
+    // within 2 frames (a jump on the master's side relocates), and stops it when the quarter frames stop; a full-frame
+    // message while stopped locates. The position is the one heard: the device's and the rack's delay, the user's offset.
+    if (bpm <= 0.0)
+    {
+        const auto ticksPerSecond = transport.ticksPerSample() * transport.sampleRate.load (std::memory_order_relaxed);
+        const auto heard = nowSeconds + (heardLatencyMs() - clockOffsetMs.load (std::memory_order_relaxed)) * 0.001;
+        const auto playing = transport.playing.load (std::memory_order_relaxed);
+        if (clockIn.mtcRunning (nowSeconds) && ticksPerSecond > 0.0)
+        {
+            const auto target = std::max (0.0, clockIn.mtcSecondsAt (heard) * ticksPerSecond);
+            if (! playing)
+            {
+                transport.positionTicks.store (target, std::memory_order_relaxed);
+                transport.playing.store (true, std::memory_order_relaxed);
+                mtcStarted = true;
+            }
+            else if (std::abs (target - transport.positionTicks.load (std::memory_order_relaxed)) > 2.0 * clockIn.mtcFrameSeconds() * ticksPerSecond)
+                transport.positionTicks.store (target, std::memory_order_relaxed);
+        }
+        else if (mtcStarted)
+        {
+            transport.playing.store (false, std::memory_order_relaxed);
+            mtcStarted = false;
+        }
+        if (const auto located = clockIn.mtcLocated(); located != mtcLocatesSeen)
+        {
+            mtcLocatesSeen = located;
+            if (! transport.playing.load (std::memory_order_relaxed) && ticksPerSecond > 0.0)
+                transport.positionTicks.store (std::max (0.0, clockIn.mtcSecondsAt (nowSeconds) * ticksPerSecond), std::memory_order_relaxed);
+        }
+    }
+    else
+        mtcStarted = false;
     transport.externalBpm.store (applied, std::memory_order_relaxed);
     appliedBpm.store (bpm, std::memory_order_relaxed);
 }

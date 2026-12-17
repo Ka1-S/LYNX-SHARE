@@ -165,6 +165,8 @@ private:
     std::atomic<int> clockOffsetMs { 0 };
     bool waitingFirstPulse = false;          // audio thread: Start / Continue received, play on the first pulse
     bool wasFollowing = false;
+    bool mtcStarted = false;                 // audio thread (round 190zz): the transport plays because MTC runs
+    std::uint32_t mtcLocatesSeen = 0;        // audio thread (round 190zz): full-frame messages taken
     std::atomic<double> appliedBpm { 0.0 };
 
     // stats (sender thread / audio thread writes, UI reads)

@@ -15549,3 +15549,4 @@ countries: it ch sm
 "Helpers" = "Aiuti"
 "Time signature change" = "Cambio di tempo in chiave"
 "Drop the groove file on a clip: the clip then plays through it" = "Rilascia il file di groove su una clip: la clip suonerà attraverso di esso"
+"Following MIDI Time Code {0}" = "Segue il MIDI Time Code {0}"

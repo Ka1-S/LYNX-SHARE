@@ -15552,3 +15552,4 @@ countries: id
 "Helpers" = "Bantuan"
 "Time signature change" = "Perubahan tanda birama"
 "Drop the groove file on a clip: the clip then plays through it" = "Jatuhkan file groove ke sebuah klip: klip itu lalu diputar melaluinya"
+"Following MIDI Time Code {0}" = "Mengikuti MIDI Time Code {0}"

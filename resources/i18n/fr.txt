@@ -15545,3 +15545,4 @@ countries: fr be ch ca lu
 "Helpers" = "Aides"
 "Time signature change" = "Changement de signature rythmique"
 "Drop the groove file on a clip: the clip then plays through it" = "Déposez le fichier de groove sur un clip : le clip joue alors à travers lui"
+"Following MIDI Time Code {0}" = "Suit le MIDI Time Code {0}"

@@ -35,7 +35,7 @@ LYNX SHARE lalu mengikuti tempo clock, Start, Continue, Stop, dan Song Position 
 
 ## Perlu diketahui
 
-- LYNX SHARE bisa mengirim MTC tetapi tidak bisa mengikutinya. Untuk mengikuti sesuatu dari luar, pakai MIDI clock.
+- LYNX SHARE juga mengikuti MIDI Time Code di input yang sama bila tidak ada MIDI clock: ia mulai di posisi timecode, bermain dengan tempo proyek sendiri (MTC tidak membawa tempo), tetap dalam dua frame darinya, dan berhenti saat timecode berhenti. Baris di bawahnya lalu menampilkan `Mengikuti MIDI Time Code` dan posisinya.
 - Tempo yang ditetapkan oleh clock tidak mengubah ukuran audio clip. Atur tempo akhir di proyek jika kamu butuh audionya cocok.
 - Kamu bisa mengirim sinkronisasi sekaligus memainkan not ke synth hardware. Lihat [Memainkan synth hardware](/wiki/hardware-synth/).
 

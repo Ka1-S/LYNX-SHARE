@@ -3084,6 +3084,17 @@ private:
             text = tr ("Running: beat {0}, {1} BPM", { "17", "120.0" }); // --snapshot
         else if (! engine.getActiveMidiInputs().contains (lynx::utf8text::toJuce (p.clockInput)))
             text = tr ("Error: the input is not open (enable it in Settings › MIDI)");
+        else if (! sync.receiver().receiving (now) && sync.receiver().mtcRunning (now))
+        {
+            // round 190zz (F-midiSync a92e05, a LYNX extra): MIDI Time Code in, its position as hh:mm:ss:ff
+            const auto frame = juce::jmax (1.0e-3, sync.receiver().mtcFrameSeconds());
+            const auto frames = (juce::int64) std::floor (sync.receiver().mtcSecondsAt (now) / frame + 1.0e-6);
+            const auto perSecond = (juce::int64) std::lround (1.0 / frame);
+            const auto seconds = frames / juce::jmax ((juce::int64) 1, perSecond);
+            const auto two = [] (juce::int64 v) { return juce::String (v).paddedLeft ('0', 2); };
+            text = tr ("Following MIDI Time Code {0}", { two (seconds / 3600) + ":" + two (seconds / 60 % 60) + ":" + two (seconds % 60) + ":"
+                                                             + two (frames % juce::jmax ((juce::int64) 1, perSecond)) });
+        }
         else if (! sync.receiver().receiving (now))
             text = tr ("Ready, no clock");
         else if (sync.receiver().tooFast())

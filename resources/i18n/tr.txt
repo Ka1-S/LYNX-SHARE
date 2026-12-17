@@ -15545,3 +15545,4 @@ countries: tr
 "Helpers" = "Yardımcılar"
 "Time signature change" = "Ölçü değişikliği"
 "Drop the groove file on a clip: the clip then plays through it" = "Groove dosyasını bir klibin üzerine bırakın: klip artık onun üzerinden çalar"
+"Following MIDI Time Code {0}" = "MIDI Time Code izleniyor {0}"

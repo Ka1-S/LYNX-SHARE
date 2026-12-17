@@ -35,7 +35,7 @@ LYNX SHARE sigue entonces el tempo, el Start, el Continue, el Stop y el Song Pos
 
 ## Conviene saber
 
-- LYNX SHARE puede enviar MTC pero no puede seguirlo. Para seguir algo externo, usa MIDI clock.
+- LYNX SHARE también sigue el MIDI Time Code en la misma entrada cuando no llega MIDI clock: empieza en la posición del código de tiempo, toca al tempo propio del proyecto (el MTC no tiene tempo), se mantiene a menos de dos fotogramas y se detiene cuando el código se detiene. La línea de abajo muestra entonces `Siguiendo MIDI Time Code` y la posición.
 - Un tempo fijado por el reloj no cambia el tamaño de los clips de audio. Fija el tempo final en el proyecto si necesitas que el audio encaje.
 - Puedes enviar sincronización y además tocar notas en un sintetizador de hardware. Consulta [Tocar un sintetizador de hardware](/wiki/hardware-synth/).
 

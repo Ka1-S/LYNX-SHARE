@@ -162,6 +162,18 @@ public:
     double ticksAt (double seconds) const noexcept;
     // Transport commands for the audio thread (start / stop / continue / SPP), oldest first.
     bool popCommand (Command& c, double& ticks) noexcept;
+
+    // Round 190zz (ledger F-midiSync a92e05; a LYNX extra: FL's External clock sync follows MIDI clock only, REA 165f):
+    // MIDI Time Code in. Eight quarter frames (F1) make a timecode, the full-frame SysEx (F0 7F 7F 01 01 hh mm ss ff F7)
+    // sets one at once; the rate comes with it (24 / 25 / 29.97 drop / 30). MTC carries no tempo: the engine plays from the
+    // position at the song's own tempo. `mtcSecondsAt` = the master's position at `now` (the last whole timecode, +7/4 of a
+    // frame for the quarter frames' own time, + the time since, at most 0.15 s ahead); `mtcRunning` = quarter frames came in
+    // the last 0.25 s; `mtcLocated` counts the full-frame messages (a locate while stopped).
+    bool mtcRunning (double now) const noexcept;
+    double mtcSecondsAt (double now) const noexcept;
+    bool mtcKnown() const noexcept { return mtcStamp.load (std::memory_order_relaxed) >= 0.0; }
+    double mtcFrameSeconds() const noexcept { return mtcFrame.load (std::memory_order_relaxed); }
+    std::uint32_t mtcLocated() const noexcept { return mtcLocates.load (std::memory_order_relaxed); }
     bool tooFast() const noexcept { return fast.load (std::memory_order_relaxed); }   // over 522 BPM (FL: "Clock is too fast !")
 
     static constexpr int window = 96;          // pulses in the tempo estimate (four beats)
@@ -182,6 +194,12 @@ private:
 
     std::atomic<double> tempo { 0.0 }, lastPulse { -1.0 }, lastPulseTicks { 0.0 }, pulseSeconds { 0.0 };
     std::atomic<bool> isRunning { false }, fast { false };
+    // MTC in (round 190zz): MIDI thread state, then what the engine reads
+    void quarterFrame (std::uint8_t data, double seconds) noexcept;
+    std::array<std::uint8_t, 8> mtcPieces {};
+    std::uint8_t mtcSeen = 0; // (bit per piece of the sequence under way)
+    std::atomic<double> mtcSeconds { 0.0 }, mtcStamp { -1.0 }, mtcLastQuarter { -1.0 }, mtcFrame { 0.04 };
+    std::atomic<std::uint32_t> mtcLocates { 0 };
     struct Pending
     {
         Command command = Command::none;

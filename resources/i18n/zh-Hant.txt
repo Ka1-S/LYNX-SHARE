@@ -15545,3 +15545,4 @@ countries: tw hk mo
 "Helpers" = "輔助"
 "Time signature change" = "拍號變更"
 "Drop the groove file on a clip: the clip then plays through it" = "把律動檔案拖到片段上：該片段隨後依此律動播放"
+"Following MIDI Time Code {0}" = "正在跟隨 MIDI 時間碼 {0}"

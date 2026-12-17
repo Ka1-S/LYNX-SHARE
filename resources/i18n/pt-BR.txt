@@ -15719,3 +15719,4 @@ countries: br
 "Helpers" = "Auxiliares"
 "Time signature change" = "Mudança de fórmula de compasso"
 "Drop the groove file on a clip: the clip then plays through it" = "Solte o arquivo de groove sobre um clipe: o clipe passa a tocar através dele"
+"Following MIDI Time Code {0}" = "Seguindo o MIDI Time Code {0}"

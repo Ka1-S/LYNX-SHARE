@@ -99,3 +99,56 @@ TEST (io190zz_linux_joystick_xpad_layout_reads_as_xinput)
     CHECK (s.leftTrigger == 0 && s.rightTrigger == 255);
     CHECK (axis (s, Axis::rightTrigger) > 0.99f && axis (s, Axis::leftTrigger) == 0.0f);
 }
+
+// Round 190zz (ledger F-midiSync a92e05): MIDI Time Code in. LYNX's own MTC generator (round 165f) feeds the receiver: the
+// position it reads follows the sender's within a quarter frame at 24, 25, 29.97 drop and 30 fps; a full-frame message sets
+// the position at once; the quarter frames stopping means not running.
+TEST (io190zz_mtc_in_follows_lynx_own_mtc_out)
+{
+    using namespace lynx::midisync;
+    for (const auto type : { SyncType::mtc24, SyncType::mtc25, SyncType::mtc2997Drop, SyncType::mtc30 })
+    {
+        Generator g;
+        g.setType (type);
+        Receiver r;
+        constexpr double rate = 48000.0, start = 61.5; // (past a minute: 29.97's dropped labels count)
+        constexpr int n = 256;
+        double worst = 0.0;
+        auto sent = 0;
+        for (int b = 0; b < 400; ++b) // (about 2.1 s)
+        {
+            Block block;
+            block.startTicks = 0.0;
+            block.ticksPerSample = 960.0 * 2.0 / rate; // (any tempo: MTC follows seconds)
+            block.sampleRate = rate;
+            block.numSamples = n;
+            block.playing = true;
+            BlockMessages out;
+            const auto blockSeconds = start + b * (double) n / rate;
+            g.process (block, blockSeconds, out);
+            for (int i = 0; i < out.count; ++i)
+            {
+                const auto& m = out.items[(std::size_t) i];
+                const auto at = blockSeconds + m.sample / rate;
+                CHECK (r.feed (m.bytes.data(), m.size, at));
+                ++sent;
+                if (r.mtcRunning (at) && b > 20)
+                    worst = std::max (worst, std::abs (r.mtcSecondsAt (at) - at));
+            }
+        }
+        const auto frame = 1.0 / mtcRate (type).fps;
+        CHECK (sent > 100 && r.mtcKnown());
+        CHECK (worst < frame * 0.3);
+        // the quarter frames stop: not running a quarter of a second later
+        CHECK (! r.mtcRunning (start + 400.0 * n / rate + 0.3));
+    }
+    // a full-frame message (25 fps, 01:02:03:04) locates at once
+    Receiver r;
+    const std::uint8_t full[10] { 0xf0, 0x7f, 0x7f, 0x01, 0x01, (std::uint8_t) ((1 << 5) | 1), 2, 3, 4, 0xf7 };
+    CHECK (r.feed (full, 10, 5.0));
+    CHECK (r.mtcLocated() == 1 && std::abs (r.mtcSecondsAt (5.0) - (3723.0 + 4.0 / 25.0)) < 1.0e-9);
+    CHECK (! r.mtcRunning (5.0)); // (a locate is not a running clock)
+    // another SysEx is not the clock's
+    const std::uint8_t other[6] { 0xf0, 0x43, 0x10, 0x4c, 0x00, 0xf7 };
+    CHECK (! r.feed (other, 6, 5.1));
+}

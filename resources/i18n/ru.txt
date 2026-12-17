@@ -15546,3 +15546,4 @@ countries: ru by kz
 "Helpers" = "Помощники"
 "Time signature change" = "Смена размера"
 "Drop the groove file on a clip: the clip then plays through it" = "Перетащите файл грува на клип: клип будет играть через этот грув"
+"Following MIDI Time Code {0}" = "Следует за MIDI Time Code {0}"
