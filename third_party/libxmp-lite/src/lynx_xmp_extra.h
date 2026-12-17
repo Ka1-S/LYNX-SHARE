@@ -15,6 +15,8 @@ int lynx_xmp_sustain_loop(xmp_context ctx, int smp, int *start, int *end);
 int lynx_xmp_sample_ended(xmp_context ctx, int chn); /* round 190ob */
 int lynx_xmp_channel_pitch(xmp_context ctx, int chn, double *pitch, int *smp, double *pos); /* round 190om */
 int lynx_xmp_player_mode(xmp_context ctx); /* round 190om */
+int lynx_xmp_add_flow_mode(xmp_context ctx, int flags); /* round 190zz-b */
+int lynx_xmp_flow_loop_pattern_reset(void); /* round 190zz-b */
 
 #ifdef __cplusplus
 }
