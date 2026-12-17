@@ -536,7 +536,8 @@ TEST (dec190zuc_autosampler_loop_panel)
     std::printf ("  take %zu frames, loop %lld..%lld\n", b[0].left.size(), (long long) b[0].loopStart, (long long) b[0].loopEnd);
 }
 
-// Live's Split Stereo Pan (Mixer/PanMode 1): imported as the knobs' middle (pan) and their spread (width); PanMode 0 as before
+// Live's Split Stereo Pan (Mixer/PanMode 1): opens in 190zp-B's Split Stereo Pan Mode with the two knobs as they are (integration 7,
+// round 191b: 190zu-C imported it as the knobs' middle and their spread; integration 6 already had 190zp-B's exact mode); PanMode 0 as before
 TEST (dec190zuc_als_split_stereo_pan)
 {
     using namespace lynx;
@@ -565,17 +566,14 @@ TEST (dec190zuc_als_split_stereo_pan)
     const auto plain = als190xe::load (set (knobs (0, -1.0, 1.0)));
     const auto* p = bus (plain);
     CHECK (p != nullptr && std::abs (p->pan - 0.25f) < 1.0e-6f && p->stereo == 0.0f && ! p->swapChannels);
-    // split -0.2 / 0.6: pan 0.2, width 0.4 → folded 0.6 toward mono
+    CHECK (p != nullptr && ! p->splitPan);
+    // split -0.2 / 0.6: the two knobs kept, the Pan knob and the width untouched
     const auto split = als190xe::load (set (knobs (1, -0.2, 0.6)));
     const auto* q = bus (split);
-    CHECK (q != nullptr && std::abs (q->pan - 0.2f) < 1.0e-6f && q->stereo > 0.0f && ! q->swapChannels);
-    if (q != nullptr)
-        CHECK (std::abs ((std::pow (5.0, (double) q->stereo) - 1.0) / 4.0 - 0.6) < 1.0e-5);
-    // both knobs at one place: mono there; crossed knobs: the sides swap
-    const auto monoSong = als190xe::load (set (knobs (1, 0.5, 0.5)));
-    const auto* mono = bus (monoSong);
-    CHECK (mono != nullptr && std::abs (mono->stereo - 1.0f) < 1.0e-6f && std::abs (mono->pan - 0.5f) < 1.0e-6f);
+    CHECK (q != nullptr && q->splitPan && std::abs (q->panLeft + 0.2f) < 1.0e-6f && std::abs (q->panRight - 0.6f) < 1.0e-6f);
+    CHECK (q != nullptr && std::abs (q->pan - 0.25f) < 1.0e-6f && q->stereo == 0.0f && ! q->swapChannels);
+    // crossed knobs: kept crossed (the mode's own matrix swaps the sides)
     const auto crossedSong = als190xe::load (set (knobs (1, 1.0, -1.0)));
     const auto* crossed = bus (crossedSong);
-    CHECK (crossed != nullptr && crossed->swapChannels && crossed->stereo == 0.0f);
+    CHECK (crossed != nullptr && crossed->splitPan && crossed->panLeft == 1.0f && crossed->panRight == -1.0f && ! crossed->swapChannels);
 }
