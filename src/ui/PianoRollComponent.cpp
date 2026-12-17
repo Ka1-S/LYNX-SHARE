@@ -504,6 +504,16 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     slideButton.setIconColourWhenOn (theme::colour::accent);
     slideButton.setFlat (true);
     addAndMakeVisible (slideButton);
+    // issue #523 (round 190zs-B): FL's Porta toggle (TEventEditForm.PortaBtn, hint "Portamento", key O) beside Slide
+    portaButton.setClickingTogglesState (true);
+    portaButton.setTooltip (tr ("New notes are \"porta\" notes: they glide from the note before them (portamento)"));
+    ui::setQuickTip (portaButton, tr ("Porta notes"));
+    portaButton.setWantsKeyboardFocus (false);
+    portaButton.setMouseClickGrabsKeyboardFocus (false);
+    portaButton.setOnColour (theme::colour::bg6);
+    portaButton.setIconColourWhenOn (theme::colour::accent);
+    portaButton.setFlat (true);
+    addAndMakeVisible (portaButton);
     ui::setQuickTip (chordBox, tr ("Chord stamp"));
     ui::setQuickTip (scaleBox, tr ("Scale"));
     chordBox.iconLit = [this] { return chordBox.getSelectedId() > 1; };
@@ -522,7 +532,9 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     chordLabel.setFont (theme::font (theme::type::caption, true));
     chordLabel.setColour (juce::Label::textColourId, theme::colour::textPrimary);
     chordLabel.setTooltip (tr ("Chord: the chord of the keys held on the MIDI keyboard or the typing piano, else of the selected notes"));
-    chordLabel.setInterceptsMouseClicks (true, false);
+    // issue #523 (round 190zs-B): while it shows no chord it is part of the empty strip, which drags the window (the frame
+    // takes only presses on the editor itself): it takes clicks (for its tip) only while it names a chord
+    chordLabel.setInterceptsMouseClicks (false, false);
     addAndMakeVisible (chordLabel);
 
     // "Show chord name for selection" (round 168g): FL shows it as a hint 16 px into the editor's top-left corner
@@ -1217,6 +1229,7 @@ void PianoRollComponent::resized()
         c.setBounds ({});
     };
     placeBeforeScale (slideButton, h);
+    placeBeforeScale (portaButton, h); // (issue #523: FL's Porta toggle sits with Slide)
     placeBeforeScale (colourButton, h);
     // the chord stamp shrinks to its icon and arrow before it is hidden (discussion #10; FL's stamp is an icon button)
     placeBeforeScale (chordBox, 100 <= bar.getWidth() - reserved - keepForScale ? 100 : pianoroll::compactChordBoxWidth);
@@ -2992,6 +3005,37 @@ void PianoRollComponent::togglePorta()
     });
 }
 
+void PianoRollComponent::adoptNoteProperties (const Note& n)
+{
+    // FL (PianoPanelMouseUp 0xe67110): SlideBtn.Down := the note slides, PortaBtn.Down := its porta bit, the editor's note
+    // colour := its colour (velocity, pan, release, fine pitch, mod X / Y: the template, taken at the press; round 166e)
+    slideButton.setToggleState (n.slide, juce::dontSendNotification);
+    portaButton.setToggleState (n.porta, juce::dontSendNotification);
+    if (const auto colour = juce::jlimit (0, noteColourCount - 1, n.colour); colour != noteColour)
+    {
+        noteColour = colour;
+        colourButton.colourIndex = colour;
+        colourButton.repaint();
+    }
+}
+
+juce::Rectangle<int> PianoRollComponent::noteBoundsForTests (int index) const
+{
+    const auto& notes = currentPattern (engine.getSong()).notes;
+    return index >= 0 && index < (int) notes.size() ? noteRect (notes[(std::size_t) index]).toNearestInt() : juce::Rectangle<int>();
+}
+
+juce::Rectangle<int> PianoRollComponent::emptyTitleStripForTests() const
+{
+    // (the right end of the last control shown in the row: an empty chord label shows nothing)
+    auto right = 0;
+    for (auto* c : getChildren())
+        if (c->isVisible() && ! c->getBounds().isEmpty() && c->getY() < toolbarHeight && c->getBottom() > 0
+            && ! (c == &chordLabel && chordLabel.getText().isEmpty()))
+            right = juce::jmax (right, c->getRight());
+    return { right, 0, juce::jmax (0, getWidth() - titleInsetRight - right), toolbarHeight };
+}
+
 void PianoRollComponent::setNotesMuted (bool mute)
 {
     const auto target = selectionOrAll();
@@ -3015,6 +3059,7 @@ void PianoRollComponent::paintNoteAt (std::int64_t start, int key, bool monophon
     n.key = key;
     n.channel = engine.getSelectedChannel();
     n.slide = slideButton.getToggleState();
+    n.porta = portaButton.getToggleState(); // (issue #523: FL's Porta toggle, as Slide)
     n.colour = noteColour;
 
     std::vector<Note> stamp;
@@ -3094,6 +3139,7 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
     const AudioEngine::UndoGesture undoGesture (engine, AudioEngine::UndoGesture::begin); // (round 190jv: one undo step per gesture)
     // round 190rw: the press's own edits are done when it returns: from then on a song change is someone else's
     dragAbandoned = false;
+    adoptOnRelease = false; // (issue #523: set below when the press grabs or makes a note)
     const struct ArmWatch
     {
         PianoRollComponent& p;
@@ -3543,6 +3589,9 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
         grabOffset = n.start - snap (xToTick (e.x), snapOn);
         lastLength = n.length;
         noteTemplate.takeFrom (n); // FL: new notes get the clicked note's properties (round 166e)
+        // (issue #523: FL's PianoPanelMouseUp takes the note with the Draw, Paint, Paint drums and Slip tools: tool ids 0, 1,
+        // 10, 8 of TEventEditForm's buttons; not with Select)
+        adoptOnRelease = tool == EditTool::pencil || tool == EditTool::brush || tool == EditTool::drumPaint || tool == EditTool::slip;
         if (gesture::previewsGrabbedNote (rightEdge || leftEdge, wasSelected)) // FL: no sound on a resize or a selected grab
             previewEdit (n.key, n.velocity);
         return;
@@ -3578,6 +3627,7 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
     n.length = newNoteLength();
     n.channel = engine.getSelectedChannel();
     n.slide = slideButton.getToggleState();
+    n.porta = portaButton.getToggleState(); // (issue #523: FL's Porta toggle, as Slide)
     n.colour = noteColour;
 
     // the chord stamp's notes on the clicked key (round 190nu: or the Scale degree chord in the key of the click's region);
@@ -3609,6 +3659,7 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
     grabOffset = 0;
     previewEdit (n.key, n.velocity);
     holdStep = n.porta ? 2 : n.slide ? 1 : 0;
+    adoptOnRelease = tool == EditTool::pencil; // (issue #523: a click-and-hold may have made it slide / porta)
     if (! e.mods.isShiftDown() && ! e.mods.isAltDown() && flsettings::options().clickHold.load())
         armHold (Hold::cycle, e.getScreenPosition()); // round 190mr (DE-63): hold = slide, porta, plain…
 }
@@ -4462,6 +4513,12 @@ void PianoRollComponent::mouseUp (const juce::MouseEvent& e)
 
     if (drag == Drag::listen)
         stopListening();
+
+    // issue #523 (round 190zs-B): FL's PianoPanelMouseUp (0xe67110): after a press on a note (or a new note) with the Draw /
+    // Paint (drums) / Slip tool, the Slide and Porta toggles and the note colour become the note's, so the next notes match
+    if (std::exchange (adoptOnRelease, false) && (drag == Drag::move || drag == Drag::resize || drag == Drag::resizeLeft))
+        if (const auto& notes = currentPattern (engine.getSong()).notes; dragNote >= 0 && dragNote < (int) notes.size())
+            adoptNoteProperties (notes[(std::size_t) dragNote]);
 
     if (drag == Drag::move || drag == Drag::resize || drag == Drag::resizeLeft || drag == Drag::paint || drag == Drag::drumPaint
         || drag == Drag::stretch)
@@ -6171,7 +6228,10 @@ void PianoRollComponent::updateChordReadout()
     }
     const auto text = chordName (keys);
     if (chordLabel.getText() != text)
+    {
         chordLabel.setText (text, juce::dontSendNotification);
+        chordLabel.setInterceptsMouseClicks (text.isNotEmpty(), false); // (issue #523: empty, it is the window's drag strip)
+    }
     updateChordBubble();
 }
 
@@ -7242,6 +7302,7 @@ bool PianoRollComponent::runKeyAction (const std::string& id)
         }
 
     if (id == "pianoRoll.slide") slideButton.setToggleState (! slideButton.getToggleState(), juce::dontSendNotification);
+    else if (id == "pianoRoll.porta") portaButton.setToggleState (! portaButton.getToggleState(), juce::dontSendNotification); // (issue #523: FL's O)
     else if (id == "pianoRoll.previousChannel") stepChannel (-1, false);
     else if (id == "pianoRoll.nextChannel") stepChannel (1, false);
     else if (id == "pianoRoll.previousChannelWithNotes") stepChannel (-1, true);
@@ -7258,6 +7319,10 @@ void PianoRollComponent::refreshToolKeys (const std::function<juce::String (cons
     slideButton.setTooltip (tr ("New notes are \"slide\" notes: the currently sounding note glides to them (808 glide)")
                             + (slideKey.isNotEmpty() ? " (" + slideKey + ")" : juce::String()));
     ui::setQuickTip (slideButton, tr ("Slide notes"), slideKey);
+    const auto portaKey = keyOf ("pianoRoll.porta");
+    portaButton.setTooltip (tr ("New notes are \"porta\" notes: they glide from the note before them (portamento)")
+                            + (portaKey.isNotEmpty() ? " (" + portaKey + ")" : juce::String()));
+    ui::setQuickTip (portaButton, tr ("Porta notes"), portaKey);
 }
 
 juce::PopupMenu PianoRollComponent::midiMenu()
