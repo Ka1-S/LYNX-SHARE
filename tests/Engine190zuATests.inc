@@ -5,6 +5,8 @@
 // threads; (3) the moving values land where the old law put them (a song whose every unit is cut-invariant renders bit
 // for bit as before, at any device block); (4) a unit nothing automates renders as in the song without automation.
 
+#include "core/SynthPresets.h"
+
 namespace engine190zuA
 {
 using namespace lynx;
@@ -321,5 +323,38 @@ TEST (engine190zuA_unautomated_units_render_as_without_automation)
         const auto old = issue311::change (plain.out, off.out);
         std::printf ("  block %d: the unautomated insert with the old law's 128-sample pieces: change %.3g (new law: 0)\n", block, old);
         CHECK (old > 0.0); // (the old law cut it: the test can tell)
+    }
+}
+
+// Round 190zu-A (ChannelDef::engineRev 23): LYNX Synth's noise oscillator draws from each voice's own generator, so a noise
+// patch renders the same however the host cuts its blocks (before: the voices took turns on the channel's one generator
+// per block — uncorrelated noise between block sizes, the new law's largest sound change in big200 / synth100). The old
+// law stays at 22.
+TEST (engine190zuA_synth_noise_is_the_same_at_any_block_size)
+{
+    using namespace lynx;
+    using namespace engine190zuA;
+    const auto presets = synthPresets();
+    const auto noisy = std::find_if (presets.begin(), presets.end(), [] (const auto& p) {
+        return std::any_of (p.second.osc.begin(), p.second.osc.end(), [] (const auto& o) { return o.wave == Waveform::noise && o.level > 0.0f; });
+    });
+    CHECK (noisy != presets.end());
+    if (noisy == presets.end())
+        return;
+    auto s = ra190gq::makeSong (2);
+    for (auto& c : s.channels)
+        c.synth = noisy->second;
+    for (const auto rev : { 23, 22 })
+    {
+        auto song = s;
+        zuRevisions (song, rev);
+        const auto a = zuRender (song, 128, 1.0, true), b = zuRender (song, 256, 1.0, true), c = zuRender (song, 441, 1.0, true);
+        const auto ab = issue311::change (a.out, b.out), ac = issue311::change (a.out, c.out);
+        std::printf ("  %s at revision %d: blocks 128 vs 256 change %.3g, vs 441 %.3g\n", noisy->first.c_str(), rev, ab, ac);
+        CHECK (zuPeak (a.out) > 0.01);
+        if (rev >= 23)
+            CHECK (ab < 1.0e-3 && ac < 1.0e-3); // (what remains: float rounding where the blocks are cut, about -80 dB)
+        else
+            CHECK (ab > 0.1); // (the old law: each block size its own noise)
     }
 }

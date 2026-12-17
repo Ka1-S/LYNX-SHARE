@@ -1173,8 +1173,9 @@ struct ChannelDef
     // 22 (round 190zk-C): an FL project's Slice stretch / Slice map (flStretchMode 3 / 4) renders by FL's slice law (core/SliceStretch.h).
     // 23 (round 190zq-A2): FastMath in the six engines (FL Sampler's resampler, LYNX Model, Helix, Braid, Tetra, Harmor: core/DetMath.h).
     // Also 23 (round 190zu-A): an imported FL project's Harmor renders FL's calls of one PPQ tick while the song plays (core/FlCalls.h,
-    // as SimSynth); and a LYNX song whose channels and effect slots are all at 23 plays its automation inside the units it drives
-    // (RackState::unitSplit, core/UnitSplit.h) instead of cutting the whole mix into 128-sample pieces.
+    // as SimSynth); LYNX Synth's noise oscillator draws from each voice's own generator (the same samples at any host block size,
+    // as 190yu's drums); and a LYNX song whose channels and effect slots are all at 23 plays its automation inside the units it
+    // drives (RackState::unitSplit, core/UnitSplit.h) instead of cutting the whole mix into 128-sample pieces.
     int engineRev = 23;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
