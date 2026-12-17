@@ -1226,7 +1226,7 @@ private:
             return l;
         }
         l.ownLine = true;
-        const auto each = widest + 24; // the tick box and its gap (the 54 px a tick always had for "FLAC")
+        const auto each = widest + 28; // the tick box, its gap and 2 px to spare (round 190zp: +24 left Windows' "FLAC" 2 px short)
         l.rows = each * count <= width ? 1 : 2;
         l.ticks = width;
         return l;
