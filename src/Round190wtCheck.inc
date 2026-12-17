@@ -677,8 +677,7 @@
             // small captions then measured wider: 136 cuts here, 183 on 190zg's build, where a fresh --textfitgate counts 72.
             // The gate below runs with the app's look and an empty typeface cache, as the route does. LYNX_TEXTFIT_CHILD=1
             // still measures in a fresh LYNX, as integration 5 did.)
-            if (base >= 0 && juce::SystemStats::getEnvironmentVariable ("LYNX_TEXTFIT_CHILD", {}) == "1")
-            {
+            const auto viaRoute = [&] (juce::StringArray& out) {
                 // (integration 5, round 190zr: where a row gates, a fresh LYNX runs the --textfitgate route itself, as CI's
                 // Text-fit gate step does. Since round 190zg the gate counts every plugin editor, and inside the self-test
                 // the checks before this one leave state the editors read: CI-way runs counted 91 / 138 English cuts, 183 on
@@ -704,10 +703,16 @@
                 const auto finished = started && child.waitForProcessToFinish (600000);
                 if (started && ! finished)
                     child.kill();
-                measured = finished && dir.getChildFile ("report.txt").existsAsFile();
-                lines.addLines (dir.getChildFile ("en-textfit.txt").loadFileAsString());
-                lines.removeEmptyStrings();
+                const auto ok = finished && dir.getChildFile ("report.txt").existsAsFile();
+                out.addLines (dir.getChildFile ("en-textfit.txt").loadFileAsString());
+                out.removeEmptyStrings();
                 dir.deleteRecursively();
+                return ok;
+            };
+            const auto childRoute = juce::SystemStats::getEnvironmentVariable ("LYNX_TEXTFIT_CHILD", {}) == "1";
+            if (base >= 0 && childRoute)
+            {
+                measured = viaRoute (lines);
             }
             else
             {
@@ -742,6 +747,22 @@
                 juce::LookAndFeel::setDefaultLookAndFeel (lookBefore);
                 forgetFaces();
                 layoutstyle::setCurrent (layoutBefore);
+            }
+            // (integration 7, round 191b: 190zt measures in process again, and 190zx lowered the rows to the route's counts (en
+            // 0). In this integration's CI-way run on Linux the in-process count kept 3 cuts the route does not have (the File
+            // caption of the channel settings / Sampler window, "F…" in 19 px, after the checks before this one); CI's runner
+            // and a lone --round190wttest count 0. An in-process count over the row is checked again in a fresh LYNX, as CI's
+            // Text-fit step measures, and that count gates; both are logged.)
+            if (base >= 0 && ! childRoute && measured && lines.size() > base)
+            {
+                juce::StringArray routeLines;
+                const auto inProcess = lines.size();
+                log << "     (in process: " << inProcess << " cut: " << lines.joinIntoString ("; ").substring (0, 300) << ")\n";
+                if (viaRoute (routeLines))
+                {
+                    log << "     (the --textfitgate route in a fresh LYNX: " << routeLines.size() << " cut)\n";
+                    lines = routeLines;
+                }
             }
             check ("5 English text-fit gate: no more cut texts than tests/textfit-baseline.tsv", base < 0 || (measured && lines.size() <= base),
                    juce::String (measured ? "" : "the --textfitgate run gave no report; ") + juce::String (lines.size()) + " cut, baseline " + juce::String (base)
