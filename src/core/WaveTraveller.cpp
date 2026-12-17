@@ -1,6 +1,5 @@
 #include "core/WaveTraveller.h"
 #include "core/Vfx.h"
-#include "core/FlCalls.h" // round 191a (E-determinism 242d6c)
 
 #include <algorithm>
 #include <atomic>
@@ -881,7 +880,6 @@ public:
         take();
         engine.killAll();
         engine.setRate ((int) std::lround (sr));
-        rate = sr;
         // FL picks the render mode (windowed sinc, its render quality's 256 taps) when it exports, the 6-point
         // polynomial live (Dispatcher ProcessMode, REA §5)
         engine.setRenderTaps (offlineRendering() ? 256 : 0);
@@ -890,10 +888,6 @@ public:
     void configure (const ChannelDef& channel, double bpm) noexcept override
     {
         voiceProps.store (channel.engineRev >= 5); // (issue #271)
-        // round 191a (ChannelDef::engineRev 24, E-determinism 242d6c): FL's calls of one PPQ tick while the song plays
-        // (core/FlCalls.h): a voice's release and its engine's 512-sample pieces followed the host's blocks (FL's render
-        // test differed between host blocks of 64 and 256 at a release, -19.7 dB ESR there)
-        flCalls.store (channel.engineRev >= 24, std::memory_order_relaxed);
         delete retired.exchange (nullptr);
         pitchCents.store (channel.sampler.pitch * 100.0f);
         const auto tempo = (float) (bpm > 0.0 ? bpm : 140.0);
@@ -975,16 +969,8 @@ public:
 
     void panic() noexcept override { engine.killAll(); }
 
-    // (round 190zj: reads no transport call; round 191a: FL's calls read all three, as one)
-    std::uint8_t transportNeeds() const noexcept override
-    {
-        return flCalls.load (std::memory_order_relaxed) ? (std::uint8_t) (transportAll | transportAsOne) : (std::uint8_t) transportNone;
-    }
-    void setTransport (double bpm, bool songPlays, int ppqOfSong, double ticks) noexcept override { calls.setTransport (bpm, songPlays, ppqOfSong, ticks); }
-    void setSongTempo (double bpm) noexcept override { calls.setSongTempo (bpm); }
-    void setSongPlaying (bool songPlays, int ppqOfSong) noexcept override { calls.setSongPlaying (songPlays, ppqOfSong); }
-    void setSongPosition (double ticks) noexcept override { calls.setSongPosition (ticks); }
-    bool idle() const noexcept override { return engine.idle() && calls.drained(); }
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
+    bool idle() const noexcept override { return engine.idle(); }
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
     {
@@ -1001,21 +987,8 @@ public:
                 engine.setVoiceLevels (slot, (float) (vol * (double) volFactor[(std::size_t) slot]),
                                        (float) std::clamp ((double) notePan[(std::size_t) slot] + pan, -1.0, 1.0));
         }
-        if (calls.playing() && flCalls.load (std::memory_order_relaxed)) // (round 191a)
-        {
-            if (! engine.idle() || ! calls.drained())
-                calls.render (left, right, n, rate, (double) current.tempo, [this] (float* l, float* r, int len) { renderPiece (l, r, len); });
-            return;
-        }
-        const auto rest = calls.stopped (left, right, n); // (the rest of a call when the song has just stopped)
         if (engine.idle())
             return;
-        renderPiece (left + rest, right + rest, n - rest);
-    }
-
-private:
-    void renderPiece (float* left, float* right, int n) noexcept
-    {
         for (int done = 0; done < n;)
         {
             const auto len = std::min (blockSize, n - done);
@@ -1056,9 +1029,6 @@ private:
     Setup current;
     std::atomic<Setup*> incoming { nullptr }, retired { nullptr };
     std::atomic<float> pitchCents { 0.0f };
-    std::atomic<bool> flCalls { false }; // (round 191a)
-    FlCalls calls;
-    double rate = 44100.0;
     std::vector<std::uint8_t> lastState;
     float lastTempo = -1.0f;
     std::array<float, 2 * blockSize> buf {};
