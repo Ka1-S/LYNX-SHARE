@@ -8,6 +8,7 @@
 #include "core/Denormals.h"
 #include "core/FxSleep.h"
 #include "core/IldspMath.h"
+#include "core/Simd.h" // round 191a-C
 #include "core/Song.h"
 
 // Clean-room rebuild of FL's Frequency Shifter engine (docs/analise/REA_rodada154.md §4). Float32 like the engine,
@@ -212,19 +213,20 @@ void Engine::Hilbert::run (const float* in, float* a, float* b) noexcept
     {
         float v[4];
         std::memcpy (v, in, sizeof v);
+        // round 191a-C (CPU, the same bits): the four lanes of each section in one SSE vector (the engine's own layout),
+        // each lane's t = ((v + y2) · c) − x2 as before; the state kept field by field over the lanes
+        auto x = _mm_loadu_ps (v);
         for (int k = chain * 4; k < chain * 4 + 4; ++k)
-            for (int l = 0; l < 4; ++l)
-            {
-                auto& s = st[k][l]; // x1, x2, y1, y2
-                float t = v[l] + s[3];
-                t = t * coef[k][l];
-                t = t - s[1];
-                s[3] = s[2];
-                s[1] = s[0];
-                s[0] = v[l];
-                s[2] = t;
-                v[l] = t;
-            }
+        {
+            auto& s = st[k]; // x1, x2, y1, y2
+            const auto t = _mm_sub_ps (_mm_mul_ps (_mm_add_ps (x, _mm_load_ps (s[3])), _mm_load_ps (coef[k])), _mm_load_ps (s[1]));
+            _mm_store_ps (s[3], _mm_load_ps (s[2]));
+            _mm_store_ps (s[1], _mm_load_ps (s[0]));
+            _mm_store_ps (s[0], x);
+            _mm_store_ps (s[2], t);
+            x = t;
+        }
+        _mm_storeu_ps (v, x);
         if (chain == 0)
             std::memcpy (delayed, v, sizeof v);
         else
