@@ -751,8 +751,10 @@ public:
         };
 
         // round 190rk: one buffer per declared port (see extraInputPorts): the main ones, then silence / a scratch
-        std::array<clap_audio_buffer_t, 16> inBuffers {}, outBuffers {};
-        std::array<float*, 64> extraInPointers {}, extraOutPointers {};
+        // (round 190zy-C: ~2.7 KB were zeroed at every block for the 16 + 16 ports and 64 + 64 extra channels a plugin may have;
+        // only what the ports in use present is written now, each entry as the zeroed arrays gave it)
+        std::array<clap_audio_buffer_t, 16> inBuffers, outBuffers;
+        std::array<float*, 64> extraInPointers, extraOutPointers;
         uint32_t inCount = 0, outCount = 0;
         const auto hasMainInput = inputChannels > 0 || ! extraInputPorts.empty();
         if (hasMainInput)
@@ -770,6 +772,7 @@ public:
                 {
                     first = false;
                     auto& b = inBuffers[inCount++];
+                    b = {};
                     for (int k = 0; k < c && k < (int) sidePointers.size(); ++k)
                         sidePointers[(std::size_t) k] = buffer.getWritePointer (mainBusChannels + juce::jmin (k, sideChannels - 1));
                     b.data32 = sidePointers.data();
@@ -778,8 +781,11 @@ public:
                 }
                 first = false;
                 auto& b = inBuffers[inCount++];
+                b = {};
                 b.data32 = extraInPointers.data() + juce::jmin (channel, (int) extraInPointers.size() - 1);
                 b.channel_count = (uint32_t) c;
+                for (int k = juce::jmin (channel, (int) extraInPointers.size() - 1); k < juce::jmin (channel + c, (int) extraInPointers.size()); ++k)
+                    extraInPointers[(std::size_t) k] = nullptr; // (what it may read past the channels given)
                 for (int k = 0; k < c && channel < (int) extraInPointers.size() && channel < extraIn.getNumChannels(); ++k, ++channel)
                 {
                     extraIn.clear (channel, 0, n); // (silence: no sidechain source reaches a CLAP plugin yet)
@@ -793,8 +799,11 @@ public:
             for (const auto c : extraOutputPorts)
             {
                 auto& b = outBuffers[outCount++];
+                b = {};
                 b.data32 = extraOutPointers.data() + juce::jmin (channel, (int) extraOutPointers.size() - 1);
                 b.channel_count = (uint32_t) c;
+                for (int k = juce::jmin (channel, (int) extraOutPointers.size() - 1); k < juce::jmin (channel + c, (int) extraOutPointers.size()); ++k)
+                    extraOutPointers[(std::size_t) k] = nullptr; // (what it may read past the channels given)
                 for (int k = 0; k < c && channel < (int) extraOutPointers.size() && channel < extraOut.getNumChannels(); ++k, ++channel)
                 {
                     extraOut.clear (channel, 0, n);
