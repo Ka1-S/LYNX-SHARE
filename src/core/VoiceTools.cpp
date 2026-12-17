@@ -1152,6 +1152,9 @@ public:
         VoiceSetup vs[voices];
         for (int k = 0; k < voices; ++k)
             vs[k] = setup (p, k);
+       #if LYNX_BIQUAD_SSE2
+        const auto lowPair = lowShelf.pair(), highPair = highShelf.pair(); // (round 191a-C: this block's coefficients)
+       #endif
 
         // round 190mg: the sample loop is instantiated twice, so the paths without the splice law compile as before
         const auto run = [&]<bool kSplice>() {
@@ -1263,6 +1266,20 @@ public:
                     wetL += s.gl * y;
                     wetR += s.gr * y;
                 }
+               #if LYNX_BIQUAD_SSE2
+                if (lowOnV || highOnV) // (round 191a-C: both channels of each shelf at once, Biquad::process2: the same bits)
+                {
+                    auto w = _mm_setr_ps (wetL, wetR, 0.0f, 0.0f);
+                    if (lowOnV)
+                        w = lowShelf.process2 (w, lowPair);
+                    if (highOnV)
+                        w = highShelf.process2 (w, highPair);
+                    alignas (16) float lanes[4];
+                    _mm_store_ps (lanes, w);
+                    wetL = lanes[0];
+                    wetR = lanes[1];
+                }
+               #else
                 if (lowOnV)
                 {
                     wetL = lowShelf.process (wetL, 0);
@@ -1273,6 +1290,7 @@ public:
                     wetL = highShelf.process (wetL, 0);
                     wetR = highShelf.process (wetR, 1);
                 }
+               #endif
                 // the direct signal: rotated in the stereo field, delayed by half a window when aligned with the voices
                 direct[0].push (inL);
                 direct[1].push (inR);
