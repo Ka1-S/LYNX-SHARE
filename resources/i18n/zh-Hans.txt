@@ -15347,7 +15347,6 @@ countries: cn sg
 "Unison Pan" = "齐奏声像"
 "Dtn. Spread" = "失谐扩散"
 "Unison Phase" = "齐奏相位"
-"Osc. Sync" = "振荡器同步"
 "Kbd Trk" = "键盘跟踪"
 "Vel Trk" = "力度跟踪"
 "Hertz" = "赫兹"

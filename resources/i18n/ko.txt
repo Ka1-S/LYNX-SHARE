@@ -15347,7 +15347,6 @@ countries: kr
 "Unison Pan" = "유니즌 팬"
 "Dtn. Spread" = "디튠 간격"
 "Unison Phase" = "유니즌 위상"
-"Osc. Sync" = "Osc 싱크"
 "Kbd Trk" = "건반 추적"
 "Vel Trk" = "벨로시티 추적"
 "Hertz" = "헤르츠"

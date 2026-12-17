@@ -15346,7 +15346,6 @@ countries: tr
 "Unison Pan" = "Unison pan"
 "Dtn. Spread" = "Detune yayıl."
 "Unison Phase" = "Unison fazı"
-"Osc. Sync" = "Osc senk."
 "Kbd Trk" = "Klavye takip"
 "Vel Trk" = "Velocity takip"
 "Hertz" = "Hertz"

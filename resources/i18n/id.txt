@@ -15350,7 +15350,6 @@ countries: id
 "Unison Pan" = "Pan unison"
 "Dtn. Spread" = "Sebaran det."
 "Unison Phase" = "Fase unison"
-"Osc. Sync" = "Sinkron osc."
 "Kbd Trk" = "Ikuti kbd"
 "Vel Trk" = "Ikuti vel"
 "Hertz" = "Hertz"

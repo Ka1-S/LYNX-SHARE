@@ -8941,6 +8941,11 @@ void setValue (juce::Component& root, int param, float v)
     }
 }
 juce::StringArray squeezed() { return sawpage::Page::squeezed(); }
+juce::StringArray listOf (juce::Component& root, int param)
+{
+    auto* p = pageIn (root);
+    return p != nullptr ? p->listOf (param) : juce::StringArray();
+}
 } // namespace sawpagecheck
 
 int channelFrameHeaderHeight() noexcept

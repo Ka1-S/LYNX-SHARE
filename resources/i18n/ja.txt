@@ -15347,7 +15347,6 @@ countries: jp
 "Unison Pan" = "ユニゾンパン"
 "Dtn. Spread" = "デチューン幅"
 "Unison Phase" = "ユニゾン位相"
-"Osc. Sync" = "Oscシンク"
 "Kbd Trk" = "鍵盤追従"
 "Vel Trk" = "ベロシティ追従"
 "Hertz" = "ヘルツ"

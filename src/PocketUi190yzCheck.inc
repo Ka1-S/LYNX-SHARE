@@ -174,6 +174,13 @@
                         const auto got = sawpagecheck::shownText (*page, p);
                         check (name + ": parameter " + juce::String (p) + " at " + juce::String (x, 4) + " reads " + text, got == text, "shows \"" + got + "\"");
                     }
+                {
+                    // FL's ss_voices_up.png: a click on Poly lists "1 Voice" … "8 Voices"; the other steppers have no list
+                    const auto poly = sawpagecheck::listOf (*page, 50);
+                    check (name + ": Poly is a drop-down of 8 voice counts", poly.size() == 8 && sawpagecheck::listOf (*page, 3).isEmpty()
+                                                                                 && (! english || (poly[0] == "1 Voice" && poly[4] == "5 Voices" && poly[7] == "8 Voices")),
+                           poly.joinIntoString (" | "));
+                }
                 page->setVisible (true);
                 const auto shoot = [&] (const juce::String& suffix) {
                     if (shots.isNotEmpty())

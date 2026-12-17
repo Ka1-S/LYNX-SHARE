@@ -15347,7 +15347,6 @@ countries: es mx ar co cl pe ve
 "Unison Pan" = "Pan unísono"
 "Dtn. Spread" = "Disp. desaf."
 "Unison Phase" = "Fase unísono"
-"Osc. Sync" = "Sinc. osc."
 "Kbd Trk" = "Seg. tecl."
 "Vel Trk" = "Seg. vel."
 "Hertz" = "Hercios"

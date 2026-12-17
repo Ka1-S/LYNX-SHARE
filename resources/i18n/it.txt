@@ -15347,7 +15347,6 @@ countries: it ch sm
 "Unison Pan" = "Pan unisono"
 "Dtn. Spread" = "Distr. detune"
 "Unison Phase" = "Fase unisono"
-"Osc. Sync" = "Sync osc."
 "Kbd Trk" = "Insegui tast."
 "Vel Trk" = "Insegui vel."
 "Hertz" = "Hertz"

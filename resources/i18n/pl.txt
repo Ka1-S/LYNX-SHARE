@@ -15346,7 +15346,6 @@ countries: pl
 "Unison Pan" = "Pan unisonu"
 "Dtn. Spread" = "Rozrzut det."
 "Unison Phase" = "Faza unisonu"
-"Osc. Sync" = "Synchr. osc."
 "Kbd Trk" = "Śledz. klaw."
 "Vel Trk" = "Śledz. dyn."
 "Hertz" = "Herce"
