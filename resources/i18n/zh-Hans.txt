@@ -15547,3 +15547,5 @@ countries: cn sg
 "Time signature change" = "拍号变化"
 "Drop the groove file on a clip: the clip then plays through it" = "把律动文件拖到片段上：该片段随后按此律动播放"
 "Following MIDI Time Code {0}" = "正在跟随 MIDI 时间码 {0}"
+"@arpeggiator knob: Range" = "范围"
+"@echo knob: Pan" = "声像"

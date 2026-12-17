@@ -6477,7 +6477,7 @@ public:
                          [] (ChannelDef& d, double v) { d.misc.echo.feedback = (float) (2.0 * v); }, TR_NOOP ("Feed"));
         echoPan = knob ([name] { return ui::panSpec (name() + " - " + tr ("Delay pan: each echo moves this much")); },
                         [] (const ChannelDef& d) { return (double) d.misc.echo.pan; }, [] (ChannelDef& d, double v) { d.misc.echo.pan = (float) v; },
-                        TR_NOOP ("Pan"));
+                        TR_NOOP ("@echo knob: Pan")); // (round 190zz: Echo's knobs are narrower now, pl "Pan.")
         echoModX = knob ([name] { return ui::panSpec (name() + " - " + tr ("Delay Mod X: each echo moves the note's Mod X this much")); },
                          [] (const ChannelDef& d) { return (double) d.misc.echo.modX; }, [] (ChannelDef& d, double v) { d.misc.echo.modX = (float) v; },
                          TR_NOOP ("Mod X"));
@@ -6631,7 +6631,8 @@ public:
                             TR_NOOP ("Time"));
         arpRange = knob ([name] { return countSpec (name() + " - " + tr ("Arpeggiator range (octaves)"), 4, 1); },
                          [] (const ChannelDef& d) { return (double) d.arp.range; },
-                         [] (ChannelDef& d, double v) { d.arp.range = juce::jlimit (1, 4, juce::roundToInt (v)); }, TR_NOOP ("Range"));
+                         [] (ChannelDef& d, double v) { d.arp.range = juce::jlimit (1, 4, juce::roundToInt (v)); },
+                         TR_NOOP ("@arpeggiator knob: Range")); // (round 190zz: four knobs share the row now, it "Est.", ru "Диап.")
         arpGate = knob ([name] {
                             auto s = ui::percentSpec (name() + " - " + tr ("Arpeggio gate (past 100% the next note waits)"), 0.5);
                             s.minimum = 0.05;

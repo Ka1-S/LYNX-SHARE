@@ -15546,3 +15546,5 @@ countries: pl
 "Time signature change" = "Zmiana metrum"
 "Drop the groove file on a clip: the clip then plays through it" = "Upuść plik groove na klip: klip będzie wtedy grany przez niego"
 "Following MIDI Time Code {0}" = "Podąża za MIDI Time Code {0}"
+"@arpeggiator knob: Range" = "Zakres"
+"@echo knob: Pan" = "Pan."

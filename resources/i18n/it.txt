@@ -15338,7 +15338,7 @@ countries: it ch sm
 "Quick global link the queued controls (LYNX)" = "Collegamento globale rapido dei controlli in coda (LYNX)"
 # round 190zg: short forms where a channel window caption was cut at its 7 px floor (context keys)
 "@channel header: Pan" = "Pan"
-"@arpeggiator knob: Repeat" = "Ripetizioni"
+"@arpeggiator knob: Repeat" = "Ripet."
 "@cut group knob: Cut group" = "Gruppo"
 "@time stretching: Mode" = "Modo"
 # round 190zg (owner decision D6 of round 190zb: the audio editor's undo extras)
@@ -15550,3 +15550,5 @@ countries: it ch sm
 "Time signature change" = "Cambio di tempo in chiave"
 "Drop the groove file on a clip: the clip then plays through it" = "Rilascia il file di groove su una clip: la clip suonerà attraverso di esso"
 "Following MIDI Time Code {0}" = "Segue il MIDI Time Code {0}"
+"@arpeggiator knob: Range" = "Est."
+"@echo knob: Pan" = "Pan"

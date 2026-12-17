@@ -15550,3 +15550,5 @@ countries: kr
 "Time signature change" = "박자 변경"
 "Drop the groove file on a clip: the clip then plays through it" = "그루브 파일을 클립 위에 놓으세요. 그러면 클립이 그 그루브를 거쳐 재생됩니다"
 "Following MIDI Time Code {0}" = "MIDI 타임코드를 따르는 중 {0}"
+"@arpeggiator knob: Range" = "범위"
+"@echo knob: Pan" = "팬"
