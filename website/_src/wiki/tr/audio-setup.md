@@ -1,5 +1,5 @@
 ---
-source: 2ade46d778
+source: 547ea287b0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Ayarlar penceresinin Audio sayfası, henüz bir çıkış aygıtı seçilmemiş](/assets/img/wiki/settings-audio.webp)
@@ -48,7 +48,8 @@ Linux'ta ilk açılışta PipeWire, JACK ve ALSA arasından aygıtı olan ilki a
 | `Test sesi çal` | Çıkış aygıtından bir test sesi çalar |
 | `Giriş sesini kaydet` | Hiçbir insert kayda hazır değilken ilk iki giriş kanalını yeni bir insert'e kaydeder |
 | `Dosya formatı` | Kayıtlar, aygıtın örnekleme hızında WAV 24 bit veya WAV 32 bit float olur |
-| `Gidiş-dönüşü ölç` | `Ping çıkışı` çıkışından `Ping girişi` girişine bir kablo veya loopback üzerinden 8 tık çalar ve gecikmeyi ölçer; böylece kayıtlar çaldığınız yere oturur |
+| `Gidiş-dönüşü ölç` | `Ping çıkışı` çıkışından `Ping girişi` girişine bir kablo veya loopback üzerinden 8 tık çalar ve gecikmeyi ölçer; böylece kayıtlar çaldığınız yere oturur. Tıklar çok kısık dönerse (örneğin neredeyse sonuna kadar kısılmış bir kulaklık çıkışında), ardından 3 saniye boyunca hafif bir gürültü çalınır ve gecikme bundan bulunur |
+| `Aygıt her açıldığında yeniden ölç` | Bağlı kalan bir loopback için: gidiş-dönüş, bir sürücü her başladığında biraz değişebilir; bu yüzden ölçüm, aygıt açıldıktan bir saniye sonra yeniden yapılır. Varsayılan olarak kapalıdır, çünkü tıkları ping çıkışında çalar |
 | `İnce ayar (sample)` | Her yeni kaydı kaydırır. Pozitif değer Playlist'te daha erken demektir |
 | `Metronom kanalı` | Metronomun çaldığı Mixer izi. `---` Master'dır. Tık sesi export'a asla girmez |
 | `Aktarımda kesilmiş notaları çal` | Başlangıç konumunu aşan notaları çalar |
@@ -116,6 +117,8 @@ LYNX SHARE bir aygıtı açarken sona ererse, örneğin sürücü takılırsa, s
 - PipeWire'da adı verilmiş bir aygıtın fişi çekilirse LYNX SHARE `System default` seçeneğine döner ve arabellek boyutunu korur.
 - PipeWire aygıtı açar ama LYNX SHARE'den hiç ses istemezse, bir buçuk saniye sonra bir mesaj bunu söyler. Bu, akışları bağlayacak bir oturum yöneticisi (WirePlumber) çalışmadığında olur. Onu başlatın, örneğin `systemctl --user start wireplumber` ile, ya da ALSA'yı seçin.
 - `Durum` ayrıca ses CPU yükünü gösterir ve kopmaları (arabellek boşalmalarını) sayar. Açık bir girişle giriş gecikmesini ve gidiş-dönüşü gösterir: bu kurulum için `Gidiş-dönüşü ölç` bir sonuç verdiyse ölçülen değeri, yoksa sürücünün değerlerini.
+- Sürücüler çoğu zaman gerçekte olandan daha az gecikme bildirir. ASIO4ALL, bir USB arabirimiyle yaklaşık 4 ms'yi hesaba katmaz; `Windows Audio (paylaşımlı)` ise çok daha fazlasını atlayabilir. Ölçüm olmadan kayıtlar o kadar geç oturur. Gidiş-dönüşü her sürücü, aygıt, örnekleme hızı ve arabellek boyutu için bir kez, bir çıkıştan bir girişe kablo veya loopback ile ölçün. Loopback olmadan hiçbir şey onu ölçemez ve sürücünün değerleri kullanılır.
+- ASIO4ALL aygıt seçimini her program için ayrı tutar. LYNX SHARE ASIO4ALL ile ses vermiyorsa `Sürücü ayarları...` düğmesine tıklayın ve arabiriminizi orada açın.
 - Sürücüleri ve aygıtları pencereyi açmadan listeleyebilirsiniz. [Komut satırı](/wiki/command-line/) sayfasındaki `--devices` bölümüne bakın.
 
 ## FL Studio'dan gelenler için: arabellek seçenekleri

@@ -1,5 +1,5 @@
 ---
-source: efa5939535
+source: d48e28015d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La page Général de la fenêtre Réglages, avec les onglets de page en haut](/assets/img/wiki/settings-general.webp)
@@ -58,6 +58,7 @@ La fenêtre Réglages a huit pages : Audio, MIDI, Général, Thème, Fichiers, E
 | `Noms des notes`, `Touches noires` | Noms anglais, germaniques ou en solfège, avec dièses ou bémols |
 | `Style des plugins` | L'aspect des fenêtres des plugins intégrés : automatique, ou un seul style pour tous les plugins |
 | `Animations`, `Fréquence d'animation` | Les animations de l'interface, et la fréquence de mise à jour de la tête de lecture et des vumètres |
+| `Animation ralentie quand LYNX SHARE est en arrière-plan` | Windows et macOS : tant qu'un autre programme a le focus, la tête de lecture et les vumètres bougent au plus 30 fois par seconde (activé par défaut ; économise du CPU) |
 | `Dessiner avec le GPU (Direct2D)` | À désactiver si le pilote graphique plante ou si l'écran scintille |
 | Démarrage | Écran de démarrage, son de démarrage, et recherche de nouveaux plugins en arrière-plan à chaque démarrage |
 | Édition | Clavier de saisie vers piano, éditeurs de canal laissés ouverts, mémorisation du temps de positionnement, bouclage des clips de pattern étirés |

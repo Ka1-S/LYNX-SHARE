@@ -1,5 +1,6 @@
 ---
-source: 16fe8a573b
+source: a7efb8c109
+review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36
 ---
 LYNX SHARE zapisuje projekty jako pliki `.lynx`. Otwiera też projekty innych programów, wczytuje typowe pliki audio oraz eksportuje audio, MIDI i projekty dla innych programów. Tabela wylicza każdy format wersji 0.1.33 alpha.
 
@@ -43,6 +44,8 @@ Projekt otwarty z formatu innego programu to import. `Plik › Zapisz` pyta wted
 | `.ncw` | Jako sampel albo klip audio | Nie | Skompresowane sample Kontakta |
 | `.fst` | Z Browsera | Nie | Preset natywnego pluginu FL Studio. Tylko dla pluginów, do których LYNX SHARE ma silnik |
 | `.fsc` | Piano Roll i edytor zdarzeń | Piano Roll i edytor zdarzeń | Plik partii i automatyki FL Studio |
+| `.agr` | `Importuj plik groove...` w Groove Pool | Nie | Plik groove Ableton Live: timing i akcenty nut szablonu, Base, Quantize, Timing, Random i Velocity. Własny Groove Pool setu Live przychodzi razem z `.als` |
+| `.scr` | Na liście `Układ` w menu klawiatury do pisania, z folderu `Typing to piano` FL Studio i z własnego folderu LYNX SHARE | Nie | Układ klawiatury do pisania FL Studio. Częściowo: odczytywane są nuty klawiszy i zablokowane klawisze |
 | `.lynxpreset`, `.fxp`, `.fxb`, `.vstpreset` | `Wczytaj plik presetu...` w menu presetów hostowanego pluginu | `Zapisz preset...` i `Eksportuj plik presetu...` | Presety pluginów zewnętrznych. `.fxp` i `.fxb` dotyczą pluginów VST2, a `.vstpreset` pluginów VST3, i tylko dopóki plugin działa wewnątrz LYNX SHARE |
 | Plik wideo | `Plik › Importuj › Plik wideo...` umieszcza wideo na Playliście | `Zapisz też wideo z tym miksem` w oknie eksportu | Import używa dekoderów systemowych w Windows i macOS, a w Linuksie wymaga FFmpeg. Eksport wymaga FFmpeg |
 

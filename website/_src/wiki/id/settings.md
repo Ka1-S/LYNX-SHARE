@@ -1,5 +1,5 @@
 ---
-source: efa5939535
+source: d48e28015d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Halaman General di jendela Settings, dengan tab halaman di bagian atas](/assets/img/wiki/settings-general.webp)
@@ -58,6 +58,7 @@ Jendela Settings memiliki delapan halaman: Audio, MIDI, General, Theme, Files, L
 | `Nama not`, `Tuts hitam` | Nama Inggris, Jerman, atau solfegio, dengan kres atau mol |
 | `Gaya plugin` | Tampilan jendela plugin bawaan: otomatis, atau satu gaya untuk setiap plugin |
 | `Animasi`, `Laju animasi` | Animasi antarmuka, dan seberapa sering playhead dan meter bergerak |
+| `Animasi lebih lambat saat LYNX SHARE di latar belakang` | Windows dan macOS: selama program lain memegang fokus, playhead dan meter bergerak paling banyak 30 kali per detik (aktif secara bawaan; menghemat CPU) |
 | `Gambar dengan GPU (Direct2D)` | Matikan kalau driver grafis crash atau layar berkedip |
 | Startup | Splash screen, suara pembuka, dan mencari plugin baru di latar belakang pada setiap start |
 | Editing | Keyboard ketik ke piano, membiarkan editor channel tetap terbuka, mengingat waktu seek, me-loop clip pattern yang di-stretch |

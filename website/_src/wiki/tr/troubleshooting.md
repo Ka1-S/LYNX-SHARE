@@ -1,5 +1,5 @@
 ---
-source: 1bbce1aa88
+source: bdb709abb4
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Aşağıdaki her başlık bir sorundur. Sizinki burada yoksa sondaki anlatıma göre bildirin.
@@ -92,6 +92,8 @@ Bir güvenli başlangıç da erken durursa, sonraki **temiz başlangıç** olur.
 | Linux | PipeWire (yerel), JACK ve ALSA. İlk açılışta LYNX SHARE, bunlardan aygıtı olan ilkini açar |
 
 ASIO bir Windows sürücü modelidir ve yalnızca Windows'ta bulunur. `Seçenekler › Kurulum sihirbazı (dil, ses, plugin klasörleri)...` da ses aygıtını sınar. Bkz. [Ses ayarı](/wiki/audio-setup/).
+
+ASIO4ALL her program için, programın yoluna göre ayrı bir aygıt seçimi tutar. LYNX SHARE'in yeni bir kurulumu ya da başka bir klasördeki yeni bir sürümü, ASIO4ALL'ın kendi seçtiği bir aygıtla başlayabilir; bu çoğu zaman sizin arabiriminiz değildir. ASIO4ALL ile hiçbir şey duymuyorsanız `Sürücü ayarları...` düğmesine tıklayın ve arabiriminizi orada açın (diğer aygıtları da kapatın).
 
 ### Linux: ses bozuluyor
 

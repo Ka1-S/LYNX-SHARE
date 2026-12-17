@@ -1,5 +1,5 @@
 ---
-source: 1bbce1aa88
+source: bdb709abb4
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 下面每个标题是一个问题。如果没有你的问题，请按末尾所述的方式报告。
@@ -92,6 +92,8 @@ LYNX.exe --safe-mode
 | Linux | PipeWire（原生）、JACK 和 ALSA。首次启动时，LYNX SHARE 会打开其中第一个有设备的驱动 |
 
 ASIO 是 Windows 的驱动模型，只存在于 Windows 上。`选项 › 设置向导（语言、音频、插件文件夹）...` 也会测试音频设备。见[音频设置](/wiki/audio-setup/)。
+
+ASIO4ALL 会按程序路径为每个程序分别保存自己的设备选择。新安装的 LYNX SHARE，或放在另一个文件夹中的新版本，可能会以 ASIO4ALL 自行选择的设备启动，而那往往不是你的声卡。如果使用 ASIO4ALL 时听不到任何声音，请点击 `驱动程序设置...`，在那里打开你的声卡（并关闭其他设备）。
 
 ### Linux：声音断断续续
 

@@ -1,5 +1,5 @@
 ---
-source: 2ade46d778
+source: 547ea287b0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De pagina Audio van het venster Instellingen, nog zonder gekozen uitvoerapparaat](/assets/img/wiki/settings-audio.webp)
@@ -48,7 +48,8 @@ Op Linux opent de eerste start de eerste van PipeWire, JACK en ALSA die apparate
 | `Een testgeluid afspelen` | Speelt een testgeluid af via het uitvoerapparaat |
 | `Ingangsaudio opnemen` | Neemt de eerste twee ingangskanalen op in een nieuwe insert als er geen insert gearmd is |
 | `Bestandsformaat` | Opnames zijn WAV 24-bit of WAV 32-bit float, met de samplefrequentie van het apparaat |
-| `De round trip meten` | Speelt 8 klikken van de `Ping-uitgang` naar de `Ping-ingang` via een kabel of loopback en meet de vertraging, zodat takes landen waar je ze speelde |
+| `De round trip meten` | Speelt 8 klikken van de `Ping-uitgang` naar de `Ping-ingang` via een kabel of loopback en meet de vertraging, zodat takes landen waar je ze speelde. Komen de klikken te zacht terug (bijvoorbeeld via een koptelefoonuitgang die bijna helemaal dicht staat), dan volgt 3 seconden lang een zachte ruis en wordt de vertraging daaruit bepaald |
+| `Opnieuw meten telkens als het apparaat opent` | Voor een loopback die aangesloten blijft: de round trip kan bij elke start van een driver een beetje veranderen, dus de meting loopt opnieuw een seconde nadat het apparaat opent. Standaard uit, omdat het de klikken op de ping-uitgang afspeelt |
 | `Fijnafstelling (samples)` | Verschuift elke nieuwe take. Positief is eerder op de Playlist |
 | `Metronoomtrack` | De Mixer-track waarlangs de metronoom speelt. `---` is de Master. De klik zit nooit in een export |
 | `Afgekapte noten spelen bij transport` | Speelt noten af die de startpositie kruisen |
@@ -116,6 +117,8 @@ Als LYNX SHARE eindigt terwijl het een apparaat opent, bijvoorbeeld doordat de d
 - Met PipeWire valt LYNX SHARE terug op `System default` als een genoemd apparaat wordt losgekoppeld, en blijft de buffergrootte behouden.
 - Als PipeWire het apparaat opent maar LYNX SHARE nooit om audio vraagt, meldt een bericht dat na anderhalve seconde. Dat gebeurt als er geen sessiebeheerder (WirePlumber) draait om de streams te verbinden. Start hem, bijvoorbeeld met `systemctl --user start wireplumber`, of kies ALSA.
 - `Status` toont ook de audio-CPU-belasting en telt dropouts (buffer underruns). Is er een ingang open, dan toont het de ingangslatentie en de totale latentie (round trip): de gemeten waarde als `De round trip meten` voor deze opstelling een resultaat heeft, anders de cijfers van de driver.
+- Drivers melden vaak minder vertraging dan er echt is. ASIO4ALL met een USB-interface laat ongeveer 4 ms weg, en `Windows Audio (gedeeld)` kan veel meer weglaten. Zonder meting landen takes dan zoveel te laat. Meet de round trip één keer per driver, apparaat, samplerate en buffergrootte met een kabel of loopback van een uitgang naar een ingang. Zonder loopback kan niets hem meten, en worden de cijfers van de driver gebruikt.
+- ASIO4ALL onthoudt zijn apparaatkeuze per programma. Blijft LYNX SHARE stil met ASIO4ALL, klik dan op `Driverinstellingen...` en zet daar je interface aan.
 - Je kunt de drivers en apparaten tonen zonder het venster te openen. Zie `--devices` in [Opdrachtregel](/wiki/command-line/).
 
 ## Vanuit FL Studio: zijn bufferopties

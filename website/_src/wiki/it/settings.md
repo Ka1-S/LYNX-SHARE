@@ -1,5 +1,5 @@
 ---
-source: efa5939535
+source: d48e28015d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La pagina Generale della finestra Impostazioni, con le schede delle pagine in alto](/assets/img/wiki/settings-general.webp)
@@ -58,6 +58,7 @@ La finestra Impostazioni ha otto pagine: Audio, MIDI, Generale, Tema, File, LYNX
 | `Nomi delle note`, `Tasti neri` | Nomi inglesi, germanici o in solfeggio, con diesis o bemolle |
 | `Stile dei plugin` | L'aspetto delle finestre dei plugin integrati: automatico, o uno stile per tutti i plugin |
 | `Animazioni`, `Frequenza di animazione` | Le animazioni dell'interfaccia, e quanto spesso si muovono il cursore di riproduzione e gli indicatori |
+| `Animazione più lenta quando LYNX SHARE è in secondo piano` | Windows e macOS: mentre un altro programma ha il focus, il cursore di riproduzione e gli indicatori si muovono al massimo 30 volte al secondo (attiva di default; risparmia CPU) |
 | `Disegna con la GPU (Direct2D)` | Disattivala se il driver grafico va in crash o lo schermo sfarfalla |
 | Avvio | Schermata iniziale, suono di avvio e ricerca di nuovi plugin in background a ogni avvio |
 | Modifica | Tastiera del PC come pianoforte, mantenere aperti gli editor dei canali, ricordare il tempo di ricerca, mettere in loop le clip di pattern allungate |

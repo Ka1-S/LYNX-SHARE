@@ -1,5 +1,5 @@
 ---
-source: 1bbce1aa88
+source: bdb709abb4
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Każdy nagłówek poniżej to jeden problem. Jeśli twojego tu nie ma, zgłoś go tak, jak opisano na końcu.
@@ -92,6 +92,8 @@ Jeśli to jeden projekt się wywala, użyj `Plik › Otwórz bez pluginów innyc
 | Linux | PipeWire (natywny), JACK i ALSA. Przy pierwszym starcie LYNX SHARE otwiera pierwszy z nich, który ma urządzenia |
 
 ASIO to model sterowników Windows i istnieje tylko w Windows. `Opcje › Kreator konfiguracji (język, audio, foldery pluginów)...` także testuje urządzenie audio. Zobacz [Ustawienia audio](/wiki/audio-setup/).
+
+ASIO4ALL zapamiętuje własny wybór urządzeń dla każdego programu, według ścieżki programu. Nowa instalacja LYNX SHARE albo nowa wersja w innym folderze może wystartować na urządzeniu, które ASIO4ALL wybrał sam, często nie na twoim interfejsie. Jeśli z ASIO4ALL nic nie słychać, kliknij `Ustawienia sterownika...` i włącz tam swój interfejs (a pozostałe urządzenia wyłącz).
 
 ### Linux: dźwięk się rwie
 

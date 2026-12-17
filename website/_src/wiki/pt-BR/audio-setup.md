@@ -1,5 +1,5 @@
 ---
-source: 2ade46d778
+source: 547ea287b0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![A página Audio da janela Settings, ainda sem dispositivo de saída escolhido](/assets/img/wiki/settings-audio.webp)
@@ -48,7 +48,8 @@ No Linux, a primeira inicialização abre o primeiro entre PipeWire, JACK e ALSA
 | `Tocar um som de teste` | Toca um som de teste pelo dispositivo de saída |
 | `Gravar áudio da entrada` | Grava os dois primeiros canais de entrada em um novo insert quando nenhum insert está armado |
 | `Formato do arquivo` | As gravações são WAV de 24 bits ou WAV de 32 bits float, na taxa de amostragem do dispositivo |
-| `Medir a ida e volta` | Toca 8 cliques de `Saída do ping` para `Entrada do ping` por um cabo ou loopback e mede o atraso, para que os takes caiam onde você tocou |
+| `Medir a ida e volta` | Toca 8 cliques de `Saída do ping` para `Entrada do ping` por um cabo ou loopback e mede o atraso, para que os takes caiam onde você tocou. Quando os cliques voltam baixos demais (uma saída de fone quase no mínimo, por exemplo), segue um ruído baixo por 3 segundos e o atraso é calculado a partir dele |
+| `Medir de novo sempre que o dispositivo abrir` | Para um loopback que fica conectado: a ida e volta pode mudar um pouco cada vez que um driver inicia, então a medição roda de novo um segundo depois que o dispositivo abre. Desligado por padrão, porque toca os cliques na saída do ping |
 | `Ajuste fino (amostras)` | Desloca todo take novo. Positivo é mais cedo na Playlist |
 | `Faixa do metrônomo` | A faixa do Mixer por onde o metrônomo toca. `---` é o Master. O clique nunca entra numa exportação |
 | `Tocar notas truncadas no transporte` | Toca as notas que cruzam a posição inicial |
@@ -116,6 +117,8 @@ Se o LYNX SHARE terminar enquanto abre um dispositivo, por exemplo porque o driv
 - Com o PipeWire, quando um dispositivo nomeado é desconectado, o LYNX SHARE volta para `System default` e mantém o tamanho do buffer.
 - Se o PipeWire abre o dispositivo mas nunca pede áudio ao LYNX SHARE, uma mensagem avisa depois de um segundo e meio. Isso acontece quando nenhum gerenciador de sessão (WirePlumber) está rodando para conectar os fluxos. Inicie-o, por exemplo com `systemctl --user start wireplumber`, ou escolha ALSA.
 - O `Estado` também mostra a carga de CPU do áudio e conta as falhas (buffer underruns). Com uma entrada aberta, mostra a latência de entrada e a ida e volta: a medida, quando `Medir a ida e volta` tem um resultado para esta configuração, senão os números do driver.
+- Os drivers muitas vezes informam menos atraso do que realmente existe. O ASIO4ALL com uma interface USB deixa de fora cerca de 4 ms, e o `Windows Audio (compartilhado)` pode deixar de fora muito mais. Sem uma medição, os takes então caem esse tanto atrasados. Meça a ida e volta uma vez por driver, dispositivo, taxa de amostragem e tamanho de buffer, com um cabo ou loopback de uma saída para uma entrada. Sem loopback nada consegue medi-la, e são usados os números do driver.
+- O ASIO4ALL guarda a escolha de dispositivos para cada programa. Se o LYNX SHARE ficar mudo com o ASIO4ALL, clique em `Configurações do driver...` e ligue sua interface lá.
 - Você pode listar os drivers e dispositivos sem abrir a janela. Veja `--devices` em [Linha de comando](/wiki/command-line/).
 
 ## Vindo do FL Studio: as opções de buffer dele

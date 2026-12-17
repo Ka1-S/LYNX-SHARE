@@ -1,5 +1,5 @@
 ---
-source: 1bbce1aa88
+source: bdb709abb4
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Cada título de abajo es un problema. Si el tuyo no está, infórmalo como se describe al final.
@@ -92,6 +92,8 @@ Si es un proyecto concreto el que falla, usa `Archivo › Abrir sin plugins de t
 | Linux | PipeWire (nativo), JACK y ALSA. En el primer arranque, LYNX SHARE abre el primero de estos que tenga dispositivos |
 
 ASIO es un modelo de driver de Windows y existe solo en Windows. `Opciones › Asistente de configuración (idioma, audio, carpetas de plugins)...` también prueba el dispositivo de audio. Consulta [Configuración de audio](/wiki/audio-setup/).
+
+ASIO4ALL guarda su propia elección de dispositivos para cada programa, según la ruta del programa. Una instalación nueva de LYNX SHARE, o una versión nueva en otra carpeta, puede arrancar en un dispositivo que ASIO4ALL eligió por su cuenta, a menudo no tu interfaz. Si no oyes nada con ASIO4ALL, haz clic en `Configuración del driver...` y activa allí tu interfaz (y desactiva los demás dispositivos).
 
 ### Linux: el sonido se corta
 

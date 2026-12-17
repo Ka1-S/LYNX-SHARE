@@ -1,5 +1,5 @@
 ---
-source: 2ade46d778
+source: 547ea287b0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Halaman Audio di jendela Settings, belum ada perangkat output yang dipilih](/assets/img/wiki/settings-audio.webp)
@@ -48,7 +48,8 @@ Di Linux, saat pertama kali dijalankan, LYNX SHARE membuka yang pertama dari Pip
 | `Putar suara uji` | Memutar suara uji lewat perangkat output |
 | `Rekam audio input` | Merekam dua channel input pertama ke insert baru kalau tidak ada insert yang disiagakan |
 | `Format file` | Rekaman berupa WAV 24-bit atau WAV 32-bit float, dengan sample rate perangkat |
-| `Ukur round trip` | Memutar 8 klik dari `Output ping` ke `Input ping` lewat kabel atau loopback, lalu mengukur jedanya supaya take jatuh di tempat Anda memainkannya |
+| `Ukur round trip` | Memutar 8 klik dari `Output ping` ke `Input ping` lewat kabel atau loopback, lalu mengukur jedanya supaya take jatuh di tempat Anda memainkannya. Jika klik kembali terlalu pelan (misalnya dari output headphone yang volumenya hampir habis), noise pelan diputar selama 3 detik dan jedanya dihitung dari noise itu |
+| `Ukur ulang setiap kali perangkat dibuka` | Untuk loopback yang tetap terpasang: round trip bisa sedikit berubah setiap kali driver mulai, jadi pengukuran dijalankan lagi satu detik setelah perangkat terbuka. Mati secara bawaan, karena klik diputar di output ping |
 | `Penyesuaian halus (sample)` | Menggeser setiap take baru. Nilai positif berarti lebih awal di Playlist |
 | `Track metronom` | Track Mixer tempat metronom diputar. `---` berarti Master. Klik tidak pernah ikut dalam ekspor |
 | `Putar not terpotong saat transport` | Memainkan not yang melewati posisi awal |
@@ -116,6 +117,8 @@ Kalau LYNX SHARE berakhir saat sedang membuka perangkat, misalnya karena driver 
 - Dengan PipeWire, saat perangkat bernama dicabut, LYNX SHARE kembali ke `System default` dan mempertahankan ukuran buffer.
 - Jika PipeWire membuka perangkat tetapi tidak pernah meminta audio dari LYNX SHARE, sebuah pesan memberitahukannya setelah satu setengah detik. Ini terjadi saat tidak ada session manager (WirePlumber) yang berjalan untuk menghubungkan stream. Jalankan, misalnya dengan `systemctl --user start wireplumber`, atau pilih ALSA.
 - `Status` juga menampilkan beban CPU audio dan menghitung dropout (buffer underrun). Dengan input terbuka, ia menampilkan latensi input dan round trip: hasil ukur jika `Ukur round trip` sudah memiliki hasil untuk pengaturan ini, jika tidak angka dari driver.
+- Driver sering melaporkan jeda yang lebih kecil daripada yang sebenarnya. ASIO4ALL dengan interface USB melewatkan sekitar 4 ms, dan `Windows Audio (bersama)` bisa melewatkan jauh lebih banyak. Tanpa pengukuran, take lalu jatuh terlambat sebanyak itu. Ukur round trip sekali untuk setiap driver, perangkat, sample rate, dan ukuran buffer dengan kabel atau loopback dari output ke input. Tanpa loopback tidak ada yang bisa mengukurnya, dan angka dari driver yang dipakai.
+- ASIO4ALL menyimpan pilihan perangkatnya untuk setiap program. Jika LYNX SHARE tidak bersuara dengan ASIO4ALL, klik `Pengaturan driver...` lalu nyalakan interface Anda di sana.
 - Anda bisa menampilkan daftar driver dan perangkat tanpa membuka jendelanya. Lihat `--devices` di [Command line](/wiki/command-line/).
 
 ## Dari FL Studio: opsi buffer-nya

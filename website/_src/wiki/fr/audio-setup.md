@@ -1,5 +1,5 @@
 ---
-source: 2ade46d778
+source: 547ea287b0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La page Audio de la fenêtre Réglages, sans périphérique de sortie choisi pour l'instant](/assets/img/wiki/settings-audio.webp)
@@ -48,7 +48,8 @@ Sous Linux, le premier démarrage ouvre le premier de PipeWire, JACK et ALSA qui
 | `Jouer un son de test` | Joue un son de test sur le périphérique de sortie |
 | `Enregistrer l'audio de l'entrée` | Enregistre les deux premiers canaux d'entrée dans un nouvel insert quand aucun insert n'est armé |
 | `Format de fichier` | Les enregistrements sont en WAV 24 bits ou WAV 32 bits flottant, à la fréquence d'échantillonnage du périphérique |
-| `Mesurer l'aller-retour` | Joue 8 clics de `Sortie du ping` vers `Entrée du ping` par un câble ou un loopback, et mesure le retard pour que les prises tombent là où vous avez joué |
+| `Mesurer l'aller-retour` | Joue 8 clics de `Sortie du ping` vers `Entrée du ping` par un câble ou un loopback, et mesure le retard pour que les prises tombent là où vous avez joué. Si les clics reviennent trop faibles (une sortie casque presque entièrement baissée, par exemple), un bruit léger suit pendant 3 secondes et le retard est calculé à partir de ce bruit |
+| `Mesurer à nouveau à chaque ouverture du périphérique` | Pour un loopback qui reste branché : l'aller-retour peut varier un peu à chaque démarrage d'un pilote, donc la mesure est refaite une seconde après l'ouverture du périphérique. Désactivé par défaut, car les clics sont joués sur la sortie du ping |
 | `Ajustement fin (échantillons)` | Décale chaque nouvelle prise. Une valeur positive place la prise plus tôt dans la Playlist |
 | `Piste du métronome` | La piste du Mixer par laquelle passe le métronome. `---` est le Master. Le clic n'est jamais dans un export |
 | `Jouer les notes tronquées au transport` | Joue les notes qui traversent la position de départ |
@@ -116,6 +117,8 @@ Si LYNX SHARE se termine pendant l'ouverture d'un périphérique, par exemple pa
 - Avec PipeWire, quand un périphérique nommé est débranché, LYNX SHARE revient sur `System default` et garde la taille du tampon.
 - Si PipeWire ouvre le périphérique mais ne demande jamais d'audio à LYNX SHARE, un message le signale au bout d'une seconde et demie. Cela arrive quand aucun gestionnaire de session (WirePlumber) ne tourne pour connecter les flux. Démarrez-le, par exemple avec `systemctl --user start wireplumber`, ou choisissez ALSA.
 - `État` montre aussi la charge CPU audio et compte les coupures (underruns du tampon). Avec une entrée ouverte, il montre la latence d'entrée et l'aller-retour : la valeur mesurée quand `Mesurer l'aller-retour` a un résultat pour cette configuration, sinon les chiffres du pilote.
+- Les pilotes annoncent souvent moins de retard qu'il n'y en a vraiment. ASIO4ALL avec une interface USB en omet environ 4 ms, et `Windows Audio (partagé)` peut en omettre bien plus. Sans mesure, les prises tombent alors d'autant trop tard. Mesurez l'aller-retour une fois par pilote, périphérique, fréquence d'échantillonnage et taille de buffer, avec un câble ou un loopback d'une sortie vers une entrée. Sans loopback, rien ne peut le mesurer, et les chiffres du pilote sont utilisés.
+- ASIO4ALL garde son choix de périphériques pour chaque programme. Si LYNX SHARE reste muet avec ASIO4ALL, cliquez sur `Réglages du pilote...` et activez-y votre interface.
 - Vous pouvez lister les pilotes et les périphériques sans ouvrir la fenêtre. Voyez `--devices` dans [Ligne de commande](/wiki/command-line/).
 
 ## Si vous venez de FL Studio : ses options de tampon
