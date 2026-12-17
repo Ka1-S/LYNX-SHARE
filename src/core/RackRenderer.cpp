@@ -6419,10 +6419,38 @@ static bool flTickCallKind (EffectKind kind) noexcept
     return kind == EffectKind::squeeze;
 }
 
+// Round 191a (E-determinism 242d6c, EffectSlot::engineRev 24): FL effects whose render followed LYNX's host block size
+// (FL's render tests at host blocks 64 / 256 / 512 / 1024 differed): called per FL tick too, from revision 24. LAB:
+// LYNX_FLTICK_KINDS=<comma list of EffectKind numbers> replaces the list (the A/B against FL's renders that picks it).
+static bool flTickCallKind24 (EffectKind kind) noexcept
+{
+    static const std::vector<int> lab = [] {
+        std::vector<int> v;
+        if (const char* e = std::getenv ("LYNX_FLTICK_KINDS"))
+            for (const char* p = e; *p != 0;)
+            {
+                v.push_back (std::atoi (p));
+                while (*p != 0 && *p != ',')
+                    ++p;
+                if (*p == ',')
+                    ++p;
+            }
+        return v;
+    }();
+    static const bool labSet = std::getenv ("LYNX_FLTICK_KINDS") != nullptr;
+    if (labSet)
+        return std::find (lab.begin(), lab.end(), (int) kind) != lab.end();
+    return false;
+}
+static bool flTickCalls (const EffectSlot& slot) noexcept
+{
+    return (slot.engineRev >= 23 && flTickCallKind (slot.kind)) || (slot.engineRev >= 24 && flTickCallKind24 (slot.kind));
+}
+
 void RackRenderer::runGoalSlot (const RackState& state, const EffectSlot& slot, Effect& effect, std::size_t key, float* l, float* r, int n,
                                 const EffectParams& params, double bpm) noexcept
 {
-    if (slot.goal == 0 && slot.engineRev >= 23 && state.flTick > 0.0 && flTickCallKind (slot.kind) && chunkPlaying && chunkTps > 0.0)
+    if (slot.goal == 0 && state.flTick > 0.0 && flTickCalls (slot) && chunkPlaying && chunkTps > 0.0)
     {
         const double tick = chunkTick, tps = chunkTps;
         auto k = (std::int64_t) flTickOf (tick, tps, state.flTick) + 1; // (the next tick after the piece's first sample's)
