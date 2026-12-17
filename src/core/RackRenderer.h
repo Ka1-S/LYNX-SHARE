@@ -202,6 +202,7 @@ struct RackState
     // round 190zh (a324c5): FL's slot switch (0x1F00) and track EQ (0x1FD0…) targets. An insert's EQ entries are -1
     // unless a clip drives one of them (mixerEqBound: any of its nine), so an unbound insert renders as before
     std::vector<std::vector<int>> effectEnabledAuto;                             // [track][slot]: on / off
+    std::vector<char> slotAutoBound; // (round 190zu) [track]: some slot of it has a bound parameter / mix / switch above
     std::vector<std::array<int, fltarget::eqParams>> mixerEqAuto;                // [track][fltarget::eqParam]
     std::vector<char> mixerEqBound;
     struct RouteAuto

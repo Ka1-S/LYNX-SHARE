@@ -2455,6 +2455,7 @@ void RackState::buildAutomationTables (const RackState* previous)
     mixerStereoAuto.assign (song.mixer.size(), -1); // (round 190zc)
     vcaLevelAuto.assign (song.vcas.size(), -1);
     effectParamAuto.assign (song.mixer.size(), {});
+    slotAutoBound.assign (song.mixer.size(), 0); // (round 190zu)
     effectMixAuto.assign (song.mixer.size(), {});
     effectEnabledAuto.assign (song.mixer.size(), {}); // (round 190zh)
     {
@@ -2470,7 +2471,8 @@ void RackState::buildAutomationTables (const RackState* previous)
         none.fill (-1);
         effectParamAuto[t].assign (song.mixer[t].effects.size(), none);
         effectMixAuto[t].assign (song.mixer[t].effects.size(), -1);
-        effectEnabledAuto[t].assign (song.mixer[t].effects.size(), -1);
+        // (effectEnabledAuto[t] stays empty until a switch is bound on that track: every reader tests its size; round
+        // 190zu, an edit's snapshot cost)
     }
 
     pluginParams.clear();
@@ -2581,7 +2583,10 @@ void RackState::buildAutomationTables (const RackState* previous)
                 else if (song.mixer[(std::size_t) t.index].effects[(std::size_t) t.slot].isSubstitute())
                     used = false; // the missing plugin's parameters: kept for when it is back, they don't drive the substitute
                 else if (t.param >= 0 && t.param < maxEffectParams)
+                {
                     effectParamAuto[(std::size_t) t.index][(std::size_t) t.slot][(std::size_t) t.param] = a;
+                    slotAutoBound[(std::size_t) t.index] = 1;
+                }
                 else
                     used = false;
                 break;
@@ -2589,7 +2594,10 @@ void RackState::buildAutomationTables (const RackState* previous)
 
             case AutomationTargetKind::effectMix:
                 if (trackOk && t.slot >= 0 && t.slot < (int) song.mixer[(std::size_t) t.index].effects.size())
+                {
                     effectMixAuto[(std::size_t) t.index][(std::size_t) t.slot] = a;
+                    slotAutoBound[(std::size_t) t.index] = 1;
+                }
                 else
                     used = false;
                 break;
@@ -2599,7 +2607,12 @@ void RackState::buildAutomationTables (const RackState* previous)
             // round 190zh (a324c5): FL's slot switch, track EQ, master pitch and main swing
             case AutomationTargetKind::effectEnabled:
                 if (trackOk && t.slot >= 0 && t.slot < (int) song.mixer[(std::size_t) t.index].effects.size())
+                {
+                    if (auto& row = effectEnabledAuto[(std::size_t) t.index]; row.size() < song.mixer[(std::size_t) t.index].effects.size())
+                        row.assign (song.mixer[(std::size_t) t.index].effects.size(), -1);
                     effectEnabledAuto[(std::size_t) t.index][(std::size_t) t.slot] = a;
+                    slotAutoBound[(std::size_t) t.index] = 1;
+                }
                 else
                     used = false;
                 break;
@@ -6104,6 +6117,10 @@ void RackState::buildUnitSplit()
                 own (in.automation, unit, list);
         const auto slots = song.mixer[t].effects.size();
         splitSlotAutos[t].assign (slots, {});
+        // (round 190zu, an edit's snapshot cost: a track none of whose slots has a bound parameter, mix or switch has
+        // nothing to own below: its slots' lists stay empty, as the scan of every parameter found)
+        if (t >= slotAutoBound.size() || slotAutoBound[t] == 0)
+            continue;
         for (std::size_t s = 0; s < slots; ++s)
         {
             auto& slotList = splitSlotAutos[t][s];
