@@ -30297,7 +30297,7 @@ private:
     // --editorcpu: one editor after another; each phase runs 2 s to settle and 8 s measured
     struct EditorCpuRun final : juce::Timer
     {
-        struct Case { lynx::EffectKind kind; const char* name; int type; bool demo; std::vector<std::pair<int, float>> params {}; }; // type 0 native, 1 display-first, 2 Facet EQ
+        struct Case { lynx::EffectKind kind; const char* name; int type; bool demo; std::vector<std::pair<int, float>> params {}; }; // type 0 native, 1 display-first, 2 Facet EQ, 3 a Pocket SuperSaw channel window (round 190zv-C1)
         // round 190zj: the frames the editor's window painted while measured (a frame counter over the editor: an idle
         // editor paints none)
         struct FrameCounter final : juce::Component
@@ -30341,10 +30341,19 @@ private:
             song.mixer[1].effects.push_back (lynx::makeEffectSlot (c.kind));
             for (const auto& [index, value] : c.params) // (round 190zj: e.g. Prism's EQ Three face)
                 song.mixer[1].effects.back().params[(std::size_t) index] = value;
+            if (c.type == 3) // (round 190zv-C1: FL Studio Mobile's SuperSaw page, in its channel window)
+            {
+                lynx::ChannelDef ch;
+                ch.name = "SuperSaw";
+                ch.instrument = lynx::InstrumentKind::pocketSuperSaw;
+                song.channels.push_back (ch);
+                song.patterns.emplace_back();
+            }
             engine->setSong (std::move (song));
             engine->dispatchPendingMessages();
             lynx::setNativeEditorDemo (c.demo);
-            auto editor = c.type == 1 ? lynx::makeProEditor (*engine, 1, 0, c.demo) : c.type == 2 ? lynx::makeFacetEqEditor (*engine, 1, 0, c.demo)
+            auto editor = c.type == 3 ? lynx::makeChannelFrame (*engine, 0, 0)
+                        : c.type == 1 ? lynx::makeProEditor (*engine, 1, 0, c.demo) : c.type == 2 ? lynx::makeFacetEqEditor (*engine, 1, 0, c.demo)
                                                                                                    : lynx::makeNativeEffectEditor (*engine, 1, 0, 1.0f, 0);
             window = std::make_unique<juce::DocumentWindow> (juce::String ("LYNX editor CPU - ") + c.name, lynx::theme::colour::bg1, 0);
             window->setUsingNativeTitleBar (true);
@@ -30399,6 +30408,16 @@ private:
                                                                       { K::grossBeat, "Gross Beat", 0, demo },
                                                                       { K::prismMultiband, "Prism Multiband (EQ Three face)", 1, demo, { { lynx::dyn::prism::eqThreeFace, 1.0f } } } })
                     editorCpu->cases.push_back (c);
+        }
+        // round 190zv-C1: LYNX_EDITORCPU_SET=190zv-c1: the FL Studio Mobile tab pages it changed (Pocket Waveshaper, Multiband,
+        // Reverb 2, Reverb, Reverb Classic) and the Pocket SuperSaw channel window's FLM page, idle (an idle page paints nothing)
+        if (juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORCPU_SET", {}) == "190zv-c1")
+        {
+            editorCpu->cases.clear();
+            for (const auto& c : std::vector<EditorCpuRun::Case> { { K::pocketWaveshaper, "Pocket Waveshaper", 1, false }, { K::pocketMultiband, "Pocket Multiband Compressor", 1, false },
+                                                                  { K::pocketReverb2, "Pocket Reverb 2", 1, false }, { K::pocketReverb, "Pocket Reverb", 1, false },
+                                                                  { K::pocketReverbClassic, "Pocket Reverb Classic", 1, false }, { K::pocketReverb, "Pocket SuperSaw (channel window)", 3, false } })
+                editorCpu->cases.push_back (c);
         }
         editorCpu->done = [this] { juce::MessageManager::callAsync ([this] { editorCpu.reset(); quit(); }); };
         editorCpu->start();

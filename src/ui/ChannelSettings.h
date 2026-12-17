@@ -79,6 +79,21 @@ std::pair<juce::String, juce::String> channelTrackBoxForCheck (juce::Component& 
 // Round 190in (shots): the channel window as it shows docked (LYNX's title bar with FL's ▸, the two-tone title and the
 // presets), off the desktop, on tab `tab` (< 0 = Misc); and FL's ▸ wrapper menu of the channel window inside `root`.
 std::unique_ptr<juce::Component> makeChannelWindowForShot (AudioEngine& engine, int channel, int tab);
+// Round 190zv-C1 (selftest pocketui190yz "supersaw"): FL Studio Mobile's SuperSaw page on its own 59 values (LYNX's order),
+// whether `root` holds one (a Pocket SuperSaw channel window does), the parameters it holds, the controls tab `tab` shows in
+// `state` (bit 0 = SuperSync on, bit 1 = the LFO in Tmp Sync), the text it shows for a parameter, a value set (made pages)
+namespace sawpagecheck
+{
+std::unique_ptr<juce::Component> make (const std::vector<float>& values); // (empty: FLM's defaults)
+bool hasPage (juce::Component& root);
+std::vector<int> held (juce::Component& root);
+int tabCount() noexcept;
+int controlsOn (juce::Component& root, int tab, int state);
+void showTab (juce::Component& root, int tab);
+juce::String shownText (juce::Component& root, int param);
+void setValue (juce::Component& root, int param, float v);
+juce::StringArray squeezed();
+} // namespace sawpagecheck
 std::optional<juce::PopupMenu> channelWrapperMenu (juce::Component& root);
 // Rollup 0.1.31 step 7 (PR #248, tests): whether the channel window `root`'s header strip shows (nullopt: no channel frame),
 // and a press of the gear in its title bar (false: none; docked windows only)

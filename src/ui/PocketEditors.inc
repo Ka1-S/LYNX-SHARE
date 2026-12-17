@@ -288,9 +288,10 @@ protected:
             set ({ { el.p, (float) specFor (el.p).defaultValue } });
             return;
         }
-        if (el.t == T::toggle) // (round 190yz) a click flips the switch
+        if (el.t == T::toggle) // (round 190yz) a click flips the switch (round 190zv-C1: between its two `values` when given)
         {
-            set ({ { el.p, toggleOn (el) ? 0.0f : 1.0f } });
+            const auto two = el.values.size() == 2;
+            set ({ { el.p, toggleOn (el) ? (two ? el.values[0] : 0.0f) : (two ? el.values[1] : 1.0f) } });
             return;
         }
         dragEl = i;
@@ -451,7 +452,9 @@ protected:
                 const auto valH = e.valueBelow ? 14.0f * kScale : 0.0f;
                 if (e.caption != nullptr)
                 {
-                    if (fitCaptions) fitLabel (g, r.withHeight (capH).expanded (6.0f * kScale, 0.0f), caption (e), 9.0f, orange);
+                    if (fitCaptions) // (round 190zv-C1: a slider's caption room may be set by capW, its column)
+                        fitLabel (g, e.capW > 0.0f ? r.withHeight (capH).withSizeKeepingCentre (e.capW * kScale, capH) : r.withHeight (capH).expanded (6.0f * kScale, 0.0f),
+                                  caption (e), 9.0f, orange);
                     else label (g, r.withHeight (capH), caption (e), 9.5f, orange);
                 }
                 const auto track = r.withTrimmedTop (capH + 6.0f * kScale).withTrimmedBottom (valH + 4.0f * kScale);
@@ -566,13 +569,21 @@ protected:
             g.setColour (juce::Colours::white.withAlpha (0.35f));
             g.drawEllipse (juce::Rectangle<float> (d + 5.0f, d + 5.0f).withCentre (dot), 1.2f);
         }
-        const auto size = small ? 8.0f : juce::jlimit (9.0f, 11.5f, e.rad * 0.44f);
+        const auto size = e.size > 0.0f ? e.size : small ? 8.0f : juce::jlimit (9.0f, 11.5f, e.rad * 0.44f); // (round 190zv-C1: `size` sets it)
         fitLabel (g, juce::Rectangle<float> (rad * 1.75f, rad).withCentre (c), tr (valueText (e)), size, orange);
     }
     // a switch: a dark rounded pill, its dot orange at the top (or right) when on, grey at the bottom (or left) when off
     void paintToggle (juce::Graphics& g, const El& e, juce::Rectangle<float> r, juce::Colour orange)
     {
         const auto on = toggleOn (e);
+        if (e.look == 4) // (round 190zv-C1) Multiband's Solo: a dark disc with a light caption, filled light when on
+        {
+            const auto c = r.reduced (1.0f * kScale);
+            g.setColour (on ? cText() : cTrack());
+            g.fillEllipse (c);
+            fitLabel (g, c.reduced (4.0f * kScale, 0.0f), caption (e), 10.5f, on ? cCard() : cText());
+            return;
+        }
         if (e.look == 3) // a round button (Comb Filter's Snap, Spreader's Mono): filled light when on, a light ring when off
         {
             const auto c = r.reduced (1.0f * kScale);

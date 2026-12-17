@@ -500,9 +500,10 @@ private:
     }
 };
 
-// --- Waveshaper (FLM module 41): SHAPE (the shape list, Stereo Spread, the X / Y curve, X and Y), AMP, EQ and LFO.
-// Only the SHAPE page was shot in FL: AMP, EQ and LFO hold the module's other controls under FLM's own names in the
-// kit's plain order until their pages are captured (pocketui NOTES.md, CAPTURE REQUESTS).
+// --- Waveshaper (FLM module 41): SHAPE (the shape list, Stereo Spread, X and Y), AMP (Drive, Auto Gain, Post Gain,
+// Mix), EQ (Pre Filter: High Cut, Low Cut; Post EQ: Bass, Treble, Mid Freq, Mid Gain) and LFO (LFO Shape, Rate, Sync,
+// X Mod, Y Mod), the X / Y curve on every tab. Round 190zv-C1: AMP, EQ and LFO laid out after FL's shots of those tabs
+// (fxcap035_190zv/gui/flshots/wsh_amp, wsh_eq, wsh_lfo, wsh_lfo_sync.png; same reference units as SHAPE's w1.png).
 class PocketWaveshaperEditor final : public PocketPanel
 {
 public:
@@ -513,7 +514,7 @@ public:
         for (int k = 0; k < 7; ++k) shapes.push_back ((float) k / 6.0f); // round(6v)
         for (int k = 0; k < 10; ++k) rates.push_back (k == 9 ? 1.0f : ((float) k + 0.01f) / 9.0f);
         els.push_back (options (T::tabs, kPage, { -4.0f, 0.0f, 468.0f, 22.0f }, "SHAPE|AMP|EQ|LFO", {}));
-        // SHAPE (elements 1 … 6)
+        // SHAPE (elements 1 … 6; the curve, element 4, shows on every tab as in FL)
         els.push_back (textEl ({ 37.0f, 38.0f, 60.0f, 14.0f }, TR_NOOP ("Shape")));
         els.push_back (stepper (0, { 32.0f, 61.5f, 70.0f, 51.0f }, nullptr, shapes));
         els.push_back (fring (6, 67.0f, 182.0f, 27.0f, TR_NOOP ("Stereo Spread"), 141.0f, 90.0f));
@@ -521,51 +522,63 @@ public:
         els.push_back (fslider (2, 355.0f, 38.0f, 213.0f, "X", true));
         els.push_back (fslider (3, 427.0f, 38.0f, 213.0f, "Y", true));
         els[5].valueBelow = els[6].valueBelow = false;
-        // AMP (7 … 10)
-        els.push_back (fring (4, 70.0f, 110.0f, 30.0f, TR_NOOP ("Drive"), 64.0f, 90.0f));
-        auto autoGain = toggle (1, { 168.0f, 92.0f, 20.0f, 36.0f }, TR_NOOP ("Auto Gain"), 0, 64.0f);
-        autoGain.valueBelow = true;
-        autoGain.size = 138.0f;
-        autoGain.capW = 70.0f;
-        els.push_back (autoGain);
-        els.push_back (fring (5, 280.0f, 110.0f, 30.0f, TR_NOOP ("Post Gain"), 64.0f, 90.0f));
-        els.push_back (fring (7, 390.0f, 110.0f, 30.0f, TR_NOOP ("Mix"), 64.0f, 90.0f));
-        // EQ (11 … 16): Pre Filter, Post EQ
-        els.push_back (fring (9, 40.0f, 110.0f, 27.0f, TR_NOOP ("Low Cut"), 64.0f, 76.0f));
-        els.push_back (fring (8, 116.0f, 110.0f, 27.0f, TR_NOOP ("High Cut"), 64.0f, 76.0f));
-        els.push_back (fring (10, 208.0f, 110.0f, 27.0f, TR_NOOP ("Bass"), 64.0f, 76.0f));
-        els.push_back (fring (11, 284.0f, 110.0f, 27.0f, TR_NOOP ("Mid Freq"), 64.0f, 76.0f));
-        els.push_back (fring (12, 360.0f, 110.0f, 27.0f, TR_NOOP ("Mid Gain"), 64.0f, 76.0f));
-        els.push_back (fring (13, 436.0f, 110.0f, 27.0f, TR_NOOP ("Treble"), 64.0f, 76.0f));
-        // LFO (17 … 22)
-        els.push_back (stepper (14, { 10.0f, 60.0f, 70.0f, 76.0f }, TR_NOOP ("LFO Shape"), lfoShapes));
-        auto lfoSync = toggle (15, { 118.0f, 92.0f, 20.0f, 36.0f }, TR_NOOP ("LFO Sync"), 0, 64.0f);
-        lfoSync.valueBelow = true;
-        lfoSync.size = 138.0f;
-        lfoSync.capW = 70.0f;
-        els.push_back (lfoSync);
-        els.push_back (fring (17, 215.0f, 110.0f, 30.0f, TR_NOOP ("LFO Rate"), 64.0f, 90.0f));
-        els.push_back (stepper (16, { 180.0f, 60.0f, 70.0f, 76.0f }, TR_NOOP ("LFO Rate"), rates));
-        els.push_back (fring (18, 315.0f, 110.0f, 30.0f, TR_NOOP ("X Mod"), 64.0f, 90.0f));
-        els.push_back (fring (19, 410.0f, 110.0f, 30.0f, TR_NOOP ("Y Mod"), 64.0f, 90.0f));
+        const auto sw = [] (int p, float x, float top, const char* name, float capY, float stateY) {
+            auto e = toggle (p, { x - 10.0f, top, 20.0f, 36.0f }, name, 0, capY);
+            e.valueBelow = true;
+            e.size = stateY;
+            e.capW = 70.0f;
+            return e;
+        };
+        // AMP (7 … 10): Drive over Auto Gain on the left, Post Gain over Mix on the right
+        els.push_back (fring (4, 66.5f, 86.0f, 27.0f, TR_NOOP ("Drive"), 45.0f, 90.0f));
+        els.push_back (sw (1, 66.5f, 155.0f, TR_NOOP ("Auto Gain"), 139.5f, 206.0f));
+        els.push_back (fring (5, 390.5f, 86.0f, 27.0f, TR_NOOP ("Post Gain"), 45.0f, 90.0f));
+        els.push_back (fring (7, 390.5f, 182.0f, 27.0f, TR_NOOP ("Mix"), 139.5f, 90.0f));
+        // EQ (11 … 18): Pre Filter (High Cut over Low Cut rings), Post EQ (four short centred sliders)
+        els.push_back (textEl ({ 21.5f, 41.0f, 90.0f, 14.0f }, TR_NOOP ("Pre Filter"), 11.0f));
+        els.push_back (fring (8, 66.5f, 106.0f, 22.0f, TR_NOOP ("High Cut"), 68.5f, 76.0f));
+        els.back().size = 7.5f; // (FL prints "20.00 kHz" small in it)
+        els.push_back (fring (9, 66.5f, 188.5f, 22.0f, TR_NOOP ("Low Cut"), 152.5f, 76.0f));
+        els.push_back (textEl ({ 345.0f, 41.0f, 90.0f, 14.0f }, TR_NOOP ("Post EQ"), 11.0f));
+        for (const auto& [p, x, y0, y1, name] : std::initializer_list<std::tuple<int, float, float, float, const char*>> {
+                 { 10, 355.0f, 61.5f, 136.0f, TR_NOOP ("Bass") }, { 13, 426.0f, 61.5f, 136.0f, TR_NOOP ("Treble") },
+                 { 11, 355.0f, 136.5f, 214.0f, TR_NOOP ("Mid Freq") }, { 12, 426.0f, 136.5f, 214.0f, TR_NOOP ("Mid Gain") } })
+        {
+            auto e = fslider (p, x, y0, y1, name, true);
+            e.valueBelow = false;
+            e.capW = 66.0f;
+            els.push_back (e);
+        }
+        // LFO (19 … 25): LFO Shape, Rate (a slider; a stepper of beats while Sync is on), Sync, X Mod, Y Mod
+        els.push_back (textEl ({ 21.5f, 38.0f, 90.0f, 14.0f }, TR_NOOP ("LFO Shape")));
+        els.push_back (stepper (14, { 31.5f, 64.5f, 70.0f, 51.0f }, nullptr, lfoShapes));
+        els.push_back (textEl ({ 0.5f, 127.5f, 60.0f, 14.0f }, TR_NOOP ("Rate")));
+        auto free = fslider (17, 30.5f, 141.5f, 214.5f, nullptr);
+        free.valueBelow = false;
+        els.push_back (free);
+        els.push_back (stepper (16, { -4.5f, 154.6f, 70.0f, 48.75f }, nullptr, rates));
+        els.push_back (sw (15, 102.5f, 152.5f, TR_NOOP ("Sync"), 134.5f, 206.0f));
+        els.push_back (fring (18, 390.5f, 86.0f, 27.0f, TR_NOOP ("X Mod"), 45.0f, 90.0f));
+        els.push_back (fring (19, 390.5f, 182.0f, 27.0f, TR_NOOP ("Y Mod"), 139.5f, 90.0f));
         pageChanged();
         fillDemo();
     }
     juce::String title() const override { return "Pocket Waveshaper"; }
 
 private:
-    int pageOf (int i) const { return i <= 6 ? 0 : i <= 10 ? 1 : i <= 16 ? 2 : 3; }
+    static constexpr int rateSlider = 22, rateSteps = 23;
+    int pageOf (int i) const { return i == 4 ? -1 : i <= 6 ? 0 : i <= 10 ? 1 : i <= 18 ? 2 : 3; }
     void pageChanged() override
     {
         const auto sync = v (15) != 0.0f;
         for (int i = 1; i < (int) els.size(); ++i)
-            els[(std::size_t) i].visible = pageOf (i) == page && ! (i == 19 && sync) && ! (i == 20 && ! sync);
+            els[(std::size_t) i].visible = (pageOf (i) < 0 || pageOf (i) == page) && ! (i == rateSlider && sync) && ! (i == rateSteps && ! sync);
         repaint();
     }
     void tick() override
     {
         const auto sync = v (15) != 0.0f;
-        if (page == 3 && els[20].visible != sync) pageChanged();
+        if (page == 3 && els[rateSteps].visible != sync) pageChanged();
     }
     bool toggleOn (const El& e) const override { return v (e.p) != 0.0f; } // FLM: on = any value but 0
     // FLM's Auto-Gain also sets Post Gain: 0 dB when it turns on, −12 dB when it turns off
@@ -580,6 +593,8 @@ private:
     {
         static const char* const names[] { "Smooth", "Analog", "Moshpit", "Foldback", "Chainsaw", "Rectifuzz", "Cyclone" };
         if (e.p == 0) return names[juce::jlimit (0, 6, (int) std::round (6.0f * v (0)))];
+        // the synced rate as FLM's stepper prints it: round(9v) (FL's Sync shot: 0.5 -> "beat"; the engine's ⌊9v⌋ plays 3/4)
+        if (e.p == 16) return pocket::waveshaperParamText (16, (float) juce::jlimit (0, 9, (int) std::floor (9.0f * v (16) + 0.5f)) / 9.0f + 1.0e-4f);
         return PocketPanel::valueText (e);
     }
     void paintCard (juce::Graphics& g, const EffectSlot&) override
@@ -759,20 +774,27 @@ public:
         add (fslider (4, 375.0f, 32.0f, 147.0f, TR_NOOP ("Dry Mix")), 0);
         add (fslider (0, 433.0f, 32.0f, 147.0f, TR_NOOP ("Gain"), true), 0);
         add (options (T::tabs, 29, { 171.0f, 122.0f, 174.0f, 27.0f }, TR_NOOP ("Full") "|" TR_NOOP ("Safe"), { 0.0f, 1.0f }), 0);
-        // Low, Mid, High (not FL-checked): the band's state, Input Gain, Thres, Ratio, Attack, Release, Gain
+        // Low, Mid, High (round 190zv-C1, after FL's mbc_low / mbc_mid / mbc_high.png): Input Gain over Thres, Attack and
+        // Release with their values, the band's display, Ratio over Gain, the On / Bps / Mute list and Solo
         for (int b = 0; b < 3; ++b)
         {
             const auto base = 5 + 7 * b;
-            auto state = options (T::list, base + 6, { -4.0f, 31.0f, 51.0f, 87.0f }, TR_NOOP ("On") "|" TR_NOOP ("Bypass") "|" TR_NOOP ("Mute"),
+            add (fring (base, 25.0f, 69.0f, 17.0f, TR_NOOP ("Input Gain"), 39.0f, 56.0f), b + 1);
+            add (fring (base + 1, 25.0f, 129.0f, 17.0f, TR_NOOP ("Thres"), 99.0f, 56.0f), b + 1);
+            add (fslider (base + 3, 82.5f, 32.0f, 147.0f, TR_NOOP ("Attack")), b + 1);
+            add (fslider (base + 4, 141.0f, 32.0f, 147.0f, TR_NOOP ("Release")), b + 1);
+            auto ratio = fring (base + 2, 375.0f, 69.0f, 17.0f, TR_NOOP ("Ratio"), 39.0f, 56.0f);
+            ratio.size = 11.5f; // (FL prints the ratio big: "1.0")
+            add (ratio, b + 1);
+            add (fring (base + 5, 375.0f, 129.0f, 17.0f, TR_NOOP ("Gain"), 99.0f, 56.0f), b + 1);
+            auto state = options (T::list, base + 6, { 410.0f, 31.0f, 52.0f, 69.0f }, TR_NOOP ("On") "|" TR_NOOP ("Bps") "|" TR_NOOP ("Mute"),
                                   { 0.0f, 0.5f, 1.0f });
-            state.capW = 56.0f;
+            state.capW = -4.5f; // (the selection bar on the list's left)
             add (state, b + 1);
-            add (fslider (base, 82.5f, 32.0f, 147.0f, TR_NOOP ("Input Gain"), true), b + 1);
-            add (fslider (base + 1, 141.0f, 32.0f, 147.0f, TR_NOOP ("Thres")), b + 1);
-            add (fslider (base + 2, 200.0f, 32.0f, 147.0f, TR_NOOP ("Ratio")), b + 1);
-            add (fslider (base + 3, 258.0f, 32.0f, 147.0f, TR_NOOP ("Attack")), b + 1);
-            add (fslider (base + 4, 316.5f, 32.0f, 147.0f, TR_NOOP ("Release")), b + 1);
-            add (fslider (base + 5, 375.0f, 32.0f, 147.0f, TR_NOOP ("Gain"), true), b + 1);
+            // Solo: a round button; on = this band soloed (the Solo parameter's value of the band), off = All
+            auto solo = toggle (3, { 415.0f, 108.0f, 35.0f, 35.0f }, TR_NOOP ("Solo"), 4);
+            solo.values = { 0.0f, (float) (b + 1) / 3.0f };
+            add (solo, b + 1);
         }
         pageChanged();
         fillDemo();
@@ -781,6 +803,11 @@ public:
     bool usesHistory() const override { return true; }
 
 private:
+    bool toggleOn (const El& e) const override
+    {
+        if (e.p == 3 && e.values.size() == 2) return pocket::multibandSolo (v (3)) == pocket::multibandSolo (e.values[1]);
+        return PocketPagedPanel::toggleOn (e);
+    }
     int shownOption (const El& e) const override
     {
         if (e.p == 3) return pocket::multibandSolo (v (3));
@@ -797,8 +824,33 @@ private:
     void paintCard (juce::Graphics& g, const EffectSlot& fx) override
     {
         tabLine (g, 27.5f);
-        if (page != 0) return;
-        // the level scale under the page (FLM's marks), the output level along it
+        if (page != 0)
+        {
+            // a band's display (round 190zv-C1, FL's band tabs): a dark box with a middle line, the band's 0 dB line in
+            // white and its gain-reduction trace in orange under it (FL's idle shot: both on the 0 dB line; the trace while
+            // audio plays is not FL-checked)
+            const auto box = px ({ 170.5f, 42.5f, 174.5f, 106.5f });
+            g.setColour (cTrack());
+            g.fillRect (box);
+            g.setColour (juce::Colour (0xff40464b));
+            g.fillRect (box.getX(), box.getCentreY(), box.getWidth(), 1.0f);
+            g.fillRect (box.getX(), box.getBottom() - 1.0f, box.getWidth(), 1.0f);
+            const auto top = box.getY() + 9.0f * kScale;
+            g.setColour (cText());
+            g.fillRect (box.getX(), top - 1.0f, box.getWidth(), 1.0f);
+            juce::Path trace;
+            const int n = 120;
+            for (int k = 0; k < n; ++k)
+            {
+                const auto gr = juce::jlimit (0.0f, 24.0f, columnBack (n - 1 - k).gr);
+                const auto x = box.getX() + box.getWidth() * (float) k / (float) (n - 1);
+                const auto y = top + (box.getBottom() - 2.0f - top) * gr / 24.0f;
+                if (k == 0) trace.startNewSubPath (x, y); else trace.lineTo (x, y);
+            }
+            g.setColour (fx.enabled ? cOrange() : cLine());
+            g.strokePath (trace, juce::PathStrokeType (1.2f * kScale));
+        }
+        // the level scale under the page (FLM's marks; FL shows it on every tab), the output level along it
         static const std::pair<float, float> marks[] { { -60.0f, 20.0f }, { -50.0f, 82.5f }, { -40.0f, 146.0f }, { -30.0f, 210.0f },
                                                        { -20.0f, 273.0f }, { -10.0f, 336.5f }, { -5.0f, 369.0f }, { 0.0f, 400.0f },
                                                        { 3.0f, 419.0f }, { 6.0f, 438.5f } };
@@ -1103,22 +1155,26 @@ public:
         add (fslider (6, 296.0f, 32.0f, 164.5f, TR_NOOP ("Dry")), 0);
         add (fslider (7, 362.0f, 32.0f, 164.5f, TR_NOOP ("ER")), 0);
         add (fslider (8, 428.5f, 32.0f, 164.5f, TR_NOOP ("Wet")), 0);
-        // TUNE (not FL-checked)
-        add (fslider (10, 25.0f, 32.0f, 164.5f, TR_NOOP ("Delay")), 1);
-        add (fslider (12, 75.0f, 32.0f, 164.5f, TR_NOOP ("Mod")), 1);
-        add (fslider (13, 125.0f, 32.0f, 164.5f, TR_NOOP ("Bass")), 1);
-        add (fslider (14, 175.0f, 32.0f, 164.5f, TR_NOOP ("Separation")), 1);
-        add (fslider (15, 225.0f, 32.0f, 164.5f, TR_NOOP ("Speed")), 1);
-        add (fslider (16, 275.0f, 32.0f, 164.5f, TR_NOOP ("Cross")), 1);
-        add (fslider (17, 325.0f, 32.0f, 164.5f, TR_NOOP ("Pan"), true), 1);
-        for (const auto& [p, x, name] : std::initializer_list<std::tuple<int, float, const char*>> {
-                 { 9, 382.0f, TR_NOOP ("Side Input") }, { 11, 437.0f, TR_NOOP ("Tempo") } })
+        // TUNE (round 190zv-C1, after FL's rev2_tune.png): Side Input, Delay, Tempo; Mod, Bass, Separation over Speed,
+        // Cross, Pan
+        const auto sw = [] (int p, float x, const char* name) {
+            auto e = toggle (p, { x - 10.0f, 80.5f, 20.0f, 36.0f }, name, 0, 39.0f);
+            e.valueBelow = true;
+            e.size = 158.0f;
+            e.capW = 60.0f;
+            return e;
+        };
+        add (sw (9, 28.5f, TR_NOOP ("Side Input")), 1);
+        add (fslider (10, 95.5f, 32.0f, 164.5f, TR_NOOP ("Delay")), 1);
+        add (sw (11, 162.0f, TR_NOOP ("Tempo")), 1);
+        for (const auto& [p, x, y, capY, name] : std::initializer_list<std::tuple<int, float, float, float, const char*>> {
+                 { 12, 240.0f, 73.0f, 39.0f, TR_NOOP ("Mod") }, { 13, 329.0f, 73.0f, 39.0f, TR_NOOP ("Bass") },
+                 { 14, 418.0f, 73.0f, 39.0f, TR_NOOP ("Separation") }, { 15, 240.0f, 141.5f, 108.0f, TR_NOOP ("Speed") },
+                 { 16, 329.0f, 141.5f, 108.0f, TR_NOOP ("Cross") }, { 17, 418.0f, 141.5f, 108.0f, TR_NOOP ("Pan") } })
         {
-            auto sw = toggle (p, { x - 10.0f, 60.0f, 20.0f, 36.0f }, name, 0, 39.0f);
-            sw.valueBelow = true;
-            sw.size = 106.0f;
-            sw.capW = 54.0f;
-            add (sw, 1);
+            auto ring = fring (p, x, y, 21.0f, name, capY, 70.0f);
+            ring.size = 11.5f; // (FL's TUNE rings print their values big: "33%", "1.0")
+            add (ring, 1);
         }
         pageChanged();
         fillDemo();
@@ -1127,10 +1183,16 @@ public:
 
 private:
     // FLM's page prints MAIN's values without the space ("5.4kHz", "706Hz", "1.0s") and Size as a percent ("100%")
+    // TUNE (round 190zv-C1, FL's shot): Delay bare ("0"), Mod and Speed as percents ("33%"), Bass without its "x" ("1.0"),
+    // Separation and Pan from the centre ("0%"), Cross without the space ("500Hz")
     juce::String valueText (const El& e) const override
     {
         if (e.p == 2) return text (2) + "%";
-        if (e.p == 0 || e.p == 1 || e.p == 3 || e.p == 5) return text (e.p).removeCharacters (" ");
+        if (e.p == 0 || e.p == 1 || e.p == 3 || e.p == 5 || e.p == 16) return text (e.p).removeCharacters (" ");
+        if (e.p == 10) return text (10).upToFirstOccurrenceOf (" ", false, false);
+        if (e.p == 12 || e.p == 15) return juce::String (juce::roundToInt (100.0f * v (e.p))) + "%";
+        if (e.p == 13) return text (13).removeCharacters ("x");
+        if (e.p == 14 || e.p == 17) return juce::String (juce::roundToInt ((2.0f * v (e.p) - 1.0f) * 100.0f)) + "%";
         return PocketPagedPanel::valueText (e);
     }
     void paintCard (juce::Graphics& g, const EffectSlot&) override { tabLine (g, 27.5f); }
@@ -1151,13 +1213,13 @@ public:
                                                                { 4, 323.0f, TR_NOOP ("Early Refl.") }, { 6, 416.0f, TR_NOOP ("Room Size") } };
             for (const auto& [p, x, name] : mainRow)
                 add (fring (p, x, 84.0f, 30.0f, name, 39.0f, 84.0f), 0);
-            // TUNE, MIXER (not FL-checked)
-            const std::tuple<int, float, const char*> tune[] { { 5, 31.0f, TR_NOOP ("Predelay") }, { 7, 97.0f, TR_NOOP ("Diffusion") }, { 8, 163.0f, TR_NOOP ("Width") },
-                                                               { 9, 229.0f, TR_NOOP ("Low Cut") }, { 10, 295.0f, TR_NOOP ("High Cut") },
-                                                               { 11, 361.0f, TR_NOOP ("Mod Rate") }, { 12, 427.0f, TR_NOOP ("Mod Depth") } };
+            // TUNE, MIXER (round 190zv-C1, after FL's rev_tune / rev_mixer.png): seven sliders; Wet Level, Dry Level, Rev Pan
+            const std::tuple<int, float, const char*> tune[] { { 5, 28.5f, TR_NOOP ("Predelay") }, { 7, 95.5f, TR_NOOP ("Diffusion") }, { 8, 162.0f, TR_NOOP ("Width") },
+                                                               { 9, 228.5f, TR_NOOP ("Lo-Cut") }, { 10, 295.5f, TR_NOOP ("Hi-Cut") },
+                                                               { 11, 362.0f, TR_NOOP ("Mod Speed") }, { 12, 428.5f, TR_NOOP ("Mod Amount") } };
             for (const auto& [p, x, name] : tune)
-                add (fring (p, x, 84.0f, 24.0f, name, 39.0f, 64.0f), 1);
-            const std::tuple<int, float, const char*> mixer[] { { 3, 136.0f, TR_NOOP ("Pan") }, { 13, 229.5f, TR_NOOP ("Wet") }, { 14, 323.0f, TR_NOOP ("Dry") } };
+                add (tuneSlider (p, x, name, 66.0f), 1);
+            const std::tuple<int, float, const char*> mixer[] { { 13, 73.5f, TR_NOOP ("Wet Level") }, { 14, 229.0f, TR_NOOP ("Dry Level") }, { 3, 384.5f, TR_NOOP ("Rev Pan") } };
             for (const auto& [p, x, name] : mixer)
                 add (fring (p, x, 84.0f, 30.0f, name, 39.0f, 84.0f), 2);
         }
@@ -1166,28 +1228,18 @@ public:
             const std::tuple<int, float, const char*> mainRow[] { { 0, 73.5f, TR_NOOP ("Decay") }, { 1, 229.5f, TR_NOOP ("High Damp") }, { 2, 384.5f, TR_NOOP ("Mix") } };
             for (const auto& [p, x, name] : mainRow)
                 add (fring (p, x, 84.0f, 30.0f, name, 39.0f, 84.0f), 0);
-            // TUNE, MIXER (not FL-checked)
-            const std::pair<int, const char*> tuneList[] { { 3, TR_NOOP ("Predelay") }, { 4, TR_NOOP ("Room Size") }, { 5, TR_NOOP ("Diffusion") }, { 6, TR_NOOP ("Width") },
-                                                           { 7, TR_NOOP ("Low Cut") }, { 8, TR_NOOP ("High Cut") }, { 16, TR_NOOP ("Bass Mult") },
-                                                           { 17, TR_NOOP ("Crossover") }, { 18, TR_NOOP ("Mod Rate") }, { 19, TR_NOOP ("Mod Depth") } };
-            for (int k = 0; k < 10; ++k)
-            {
-                auto sl = fslider (tuneList[k].first, 22.0f + 46.5f * (float) k, 32.0f, 122.0f, tuneList[k].second);
-                sl.capW = 46.0f; // (ten sliders: a caption keeps to its own column)
-                add (sl, 1);
-            }
-            const std::pair<int, const char*> levels[] { { 9, TR_NOOP ("Input") }, { 10, TR_NOOP ("ER") }, { 11, TR_NOOP ("Dry") } };
-            for (int k = 0; k < 3; ++k)
-                add (fslider (levels[k].first, 30.0f + 60.0f * (float) k, 32.0f, 122.0f, levels[k].second), 2);
-            const std::pair<int, const char*> offs[] { { 12, TR_NOOP ("Input Off") }, { 13, TR_NOOP ("Dry Off") }, { 14, TR_NOOP ("ER Off") }, { 15, TR_NOOP ("Wet Off") } };
-            for (int k = 0; k < 4; ++k)
-            {
-                auto sw = toggle (offs[k].first, { 220.0f + 60.0f * (float) k, 60.0f, 20.0f, 36.0f }, offs[k].second, 0, 39.0f);
-                sw.valueBelow = true;
-                sw.size = 106.0f;
-                sw.capW = 58.0f;
-                add (sw, 2);
-            }
+            // TUNE, MIXER (round 190zv-C1, after FL's revc_tune / revc_mixer.png): eight sliders; Input, Early Refl. and Dry
+            // Level rings, Bass Mult. and CRSV sliders. FL's page has no control for Input / Dry / ER / Wet off (12 … 15).
+            const std::tuple<int, float, const char*> tuneList[] { { 3, 24.5f, TR_NOOP ("Predelay") }, { 4, 82.5f, TR_NOOP ("Room Size") }, { 5, 140.5f, TR_NOOP ("Diffusion") },
+                                                                   { 6, 199.0f, TR_NOOP ("Width") }, { 7, 258.0f, TR_NOOP ("Lo-Cut") }, { 8, 316.5f, TR_NOOP ("Hi-Cut") },
+                                                                   { 18, 374.5f, TR_NOOP ("Mod Speed") }, { 19, 432.5f, TR_NOOP ("Mod Amount") } };
+            for (const auto& [p, x, name] : tuneList)
+                add (tuneSlider (p, x, name, 58.0f), 1);
+            const std::tuple<int, float, const char*> levels[] { { 9, 47.5f, TR_NOOP ("Input") }, { 10, 151.0f, TR_NOOP ("Early Refl.") }, { 11, 255.0f, TR_NOOP ("Dry Level") } };
+            for (const auto& [p, x, name] : levels)
+                add (fring (p, x, 84.0f, 30.0f, name, 39.0f, 84.0f), 2);
+            add (tuneSlider (16, 345.5f, TR_NOOP ("Bass Mult."), 66.0f), 2);
+            add (tuneSlider (17, 423.5f, TR_NOOP ("CRSV"), 66.0f), 2);
         }
         pageChanged();
         fillDemo();
@@ -1195,9 +1247,19 @@ public:
     juce::String title() const override { return kind == EffectKind::pocketReverb ? "Pocket Reverb" : "Pocket Reverb Classic"; }
 
 private:
-    // FLM prints these rings plainly (⌊100v⌋, the shot's 40 / 80 / 40 / 25 / 100); the hint keeps the engine's units
+    // a TUNE / MIXER slider: no value under it (FL's shots), the caption kept to its column
+    static El tuneSlider (int p, float x, const char* name, float capW)
+    {
+        auto e = fslider (p, x, 32.0f, 118.5f, name);
+        e.valueBelow = false;
+        e.capW = capW;
+        return e;
+    }
+    // FLM prints these rings plainly (⌊100v⌋, the shot's 40 / 80 / 40 / 25 / 100); Rev Pan from the centre ("0"); the hint
+    // keeps the engine's units
     juce::String valueText (const El& e) const override
     {
+        if (e.t == T::ring && kind == EffectKind::pocketReverb && e.p == 3) return juce::String (juce::roundToInt ((v (3) - 0.5f) * 200.0f));
         if (e.t == T::ring) return baseText (v (e.p));
         return PocketPagedPanel::valueText (e);
     }
