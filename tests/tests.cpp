@@ -18612,3 +18612,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Engine190zuATests.inc" // round 190zu-A (190zq decision 1): automated values move inside their units (RackState::unitSplit, revision 23 LYNX songs); old law kept for rev 22 / FL
 #include "Decision190zuCTests.inc" // round 190zu-C (190zq owner decisions 9 / 11 / 12): Live's sidechain tap points + mono, export dither kinds, dB pan laws
 #include "LiveAutoFilter190zvATests.inc" // round 190zv-A (0.1.35 B4 Live rows): Live Auto Filter modulation laws (Peak Controller / Filter, revision 24)
+#include "Engine191aTests.inc" // round 191a (0.1.35 engine part 11): hosted VST3 / CLAP / VST2 parameters move inside their units (RackState::unitSplit, revision 23 LYNX songs); revision 22 / FL keep the old law
