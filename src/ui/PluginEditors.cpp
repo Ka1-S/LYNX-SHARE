@@ -60,6 +60,8 @@
 #include "core/HardwareInsert.h"
 #include "core/Diptych.h"
 #include "core/Surround.h" // round 190ya
+#include "core/DistructorFx.h" // round 190zz-A: the module bar and peak meters (ui/DistructorEditor.inc)
+#include "core/ChoiceText.h" // round 190zz-A: one text per choice (190zv O5)
 #include "engine/Text.h"
 #include "ui/DynamicsDisplays.h"
 #include "ui/HintBar.h"
@@ -1784,7 +1786,7 @@ public: // (the class stays public from here, as before)
                 if (hasStyle (item, plugui::plainMenu)) // round tp172d: the value as plain text (a click opens the menu)
                 {
                     const auto labels = plugui::optionLabels (item);
-                    auto t = chosen < (int) labels.size() ? tr (labels[(std::size_t) chosen]) : valueText (param, value);
+                    auto t = chosen < (int) labels.size() ? optionText (item, labels, chosen) : valueText (param, value);
                     if (skin::lowerCaptions())
                         t = t.toLowerCase();
                     g.setColour (skin::captionColour().withAlpha (hot ? 0.85f : 0.55f));
@@ -1808,7 +1810,7 @@ public: // (the class stays public from here, as before)
                         g.setColour (juce::Colours::white.withAlpha (0.85f));
                         drawSmallArrow (g, half.reduced (3.0f * s), up);
                     }
-                    ledReadout (g, r.withTrimmedLeft (16.0f * s), chosen < (int) labels.size() ? tr (lynx::utf8text::toJuce (labels[(std::size_t) chosen])) : valueText (param, value),
+                    ledReadout (g, r.withTrimmedLeft (16.0f * s), chosen < (int) labels.size() ? optionText (item, labels, chosen) : valueText (param, value),
                                 s, fx.enabled, juce::Justification::centredLeft);
                     break;
                 }
@@ -1858,7 +1860,7 @@ public: // (the class stays public from here, as before)
                     else if (kind == EffectKind::hardwareInsert) // the device's channel names (round 164d)
                         show (valueText (param, value), textArea.reduced (4.0f * s, 0.0f));
                     else if (chosen < (int) labels.size())
-                        show (tr (lynx::utf8text::toJuce (labels[(std::size_t) chosen])), textArea);
+                        show (optionText (item, labels, chosen), textArea);
                 }
                 break;
             }
@@ -2768,14 +2770,33 @@ public: // (the class stays public from here, as before)
     }
 
     // the captions of a radio's options (Gross Beat: the slot names saved in the state)
+    // round 190zz-A (190zv O5): the text of choice o, the same on the menu button and in its list (core/ChoiceText.h: the
+    // choice in its parameter's context "@Resolution: High", else its place in the list's translation, else the word)
+    static std::optional<std::string> tableText (const std::string& key)
+    {
+        const auto k = lynx::utf8text::toJuce (key);
+        const auto t = tr (k);
+        return t == k ? std::nullopt : std::optional<std::string> (t.toStdString());
+    }
+    juce::String optionText (const LayoutItem& item, const std::vector<std::string>& labels, int o) const
+    {
+        if (o < 0 || o >= (int) labels.size())
+            return {};
+        return lynx::utf8text::toJuce (lynx::choicetext::shown (tableText, item.param != nullptr ? item.param : "", item.options != nullptr ? item.options : "",
+                                                                labels, (std::size_t) o));
+    }
+
     std::vector<juce::String> optionTexts (const LayoutItem& item) const
     {
         std::vector<juce::String> out;
         const auto labels = plugui::optionLabels (item);
-        // the whole list is one translation ("Mono|Stereo|Ping pong|Off"); single words are translated alone
-        const auto whole = juce::StringArray::fromTokens (tr (lynx::utf8text::toJuce (item.options != nullptr ? item.options : "")), "|", "");
+        // round 190zz-A (190zv O5): each choice as the menu button shows it (optionText: its context key, else its place in
+        // the list's translation "Mono|Stereo|Ping pong|Off", else the word alone)
+        const std::string list = item.options != nullptr ? item.options : "";
+        const auto listText = tableText (list); // (looked up once for every choice)
+        const auto find = [&] (const std::string& key) { return key == list ? listText : tableText (key); };
         for (std::size_t o = 0; o < labels.size(); ++o)
-            out.push_back (whole.size() == (int) labels.size() ? whole[(int) o] : tr (lynx::utf8text::toJuce (labels[o])));
+            out.push_back (lynx::utf8text::toJuce (lynx::choicetext::shown (find, item.param != nullptr ? item.param : "", list, labels, o)));
         if (kind == EffectKind::grossBeat && item.columns > 0)
             if (const auto* fx = current())
             {
@@ -3002,10 +3023,20 @@ public: // (the class stays public from here, as before)
         using namespace theme;
         const auto s = scale();
         const juce::String id (item.display != nullptr ? item.display : "");
+        if (id == "distrbar") // round 190zz-A: Distructor's module bar (its own panel) and meters (in the well)
+        {
+            paintDistrBar (g, item, r, fx);
+            return;
+        }
         if (id != "faderscale" && id != "decayeq" && id != "pitchport" && id != "mbspeed" && id != "vxgender") // (round 190zj: Vocodex's gender icons lie on the panel, as FL draws them) // round 137: the fader scale is bare text beside its fader (tp172b4: the decay EQ lies on the field)
             skin::well (g, r, radius::md * s, fx.enabled ? accent : juce::Colours::transparentBlack);
         const auto curveColour = fx.enabled ? accent : colour::textDisabled;
         const auto inner = r.reduced (6.0f * s);
+        if (id == "distrmeter")
+        {
+            paintDistrMeter (g, item, r, fx);
+            return;
+        }
         if (dynui::paint (g, id, r, s, fx, [this] (int k) { return liveMeter (k); }, dynHistory)) // the dynamics suite
             return;
         if (designui::paint (g, id, r, s, fx, accent, designHistory, demoDisplays, item.param)) // round 168r
@@ -4264,6 +4295,7 @@ public: // (the class stays public from here, as before)
 #include "ui/GrossBeatEditor.inc"
 #include "ui/MaximusCurveEditor.inc"
 #include "ui/LovePhilterEditor.inc"
+#include "ui/DistructorEditor.inc"
 
     // --- the parametric EQ's graph (FL's Parametric EQ 2 arrangement) -----------------------------------
 
@@ -5074,6 +5106,8 @@ public: // (the class stays public from here, as before)
             return;
         if (kind == EffectKind::maximus && mxMouseMove (i >= 0 ? activeLayout().items[(std::size_t) i] : LayoutItem {}, p)) // round 168x
             return;
+        if (kind == EffectKind::distructor && dmMouseMove (i >= 0 ? activeLayout().items[(std::size_t) i] : LayoutItem {}, p)) // round 190zz-A
+            return;
         if ((kind == EffectKind::lovePhilter || kind == EffectKind::convolver || kind == EffectKind::vocodex) && lpMouseMove (i >= 0 ? activeLayout().items[(std::size_t) i] : LayoutItem {}, p)) // round 173d3
             return;
         if (i >= 0 && isWaveShaperGraph (activeLayout().items[(std::size_t) i])) // round 165: points and handles light up
@@ -5162,6 +5196,8 @@ public: // (the class stays public from here, as before)
             }
 
         if (kind == EffectKind::grossBeat && gbMouseDown (e, item, index)) // round 168m: the envelope editor and slot settings
+            return;
+        if (kind == EffectKind::distructor && distrMouseDown (e, item)) // round 190zz-A: the module bar
             return;
         if (isVocBands (item) && e.mods.isLeftButtonDown()) // round 190oa (DP-33): FL's band levels drawn with the mouse
         {
@@ -6421,6 +6457,8 @@ private:
             return { mxHint (item, p), {}, false, true };
         if (isPhilterCurve (item)) // round 173d3
             return { lpHint (item, p), {}, false, true };
+        if (isDistrBar (item)) // round 190zz-A
+            return { dmHint (item, p), {}, false, false };
         if (item.type == Item::display && juce::String (item.display) == "pitchport") // round 190ez
             return { tr ("MIDI input port number: drag up / down (\"...\" = none). The MIDI Out channels on this port play Pitcher's MIDI mode and Harmonize"), {}, false, false };
         if (item.type == Item::display && juce::String (item.display) == "equosend") // round 173d3: FL's hint
@@ -6885,6 +6923,8 @@ private:
             vocoderBandsTick();
         if (kind == EffectKind::fruityMultiband && ! node.locate) // round 190mf (DP-29): the band meters
             mbMetersTick();
+        if (kind == EffectKind::distructor) // round 190zz-A: the peak meters (only the strips that move)
+            dmMetersTick();
         if (! liveDisplays) return;
         learnScaleFromMidi();
         if (kind == EffectKind::hardwareInsert)

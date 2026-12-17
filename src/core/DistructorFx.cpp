@@ -2311,6 +2311,9 @@ std::optional<State> parse (const std::vector<std::uint8_t>& b)
         for (int k = 0; k < cnt && o + 4 <= b.size(); ++k, o += 4)
             if (k < maxModules)
                 s.order[(std::size_t) k] = i32At (b.data() + o);
+        // round 190zz-A: version 5 ends with an i32 (0) and SHOW PEAKMETERS (on = 1; the plug-in's state reader)
+        if (s.version >= 5 && o + 5 <= b.size())
+            s.meters = b[o + 4] == 1;
     }
     return s;
 }
@@ -2341,7 +2344,7 @@ std::vector<std::uint8_t> serialize (const State& s)
     for (auto x : s.order)
         putI32 (v, x);
     putI32 (v, 0);
-    v.push_back (1);
+    v.push_back (s.meters ? 1 : 0); // (round 190zz-A: SHOW PEAKMETERS; it was always written on)
     return v;
 }
 
@@ -2724,7 +2727,24 @@ bool Engine::rest (int n) noexcept
     return true;
 }
 
-void Engine::process (float* left, float* right, int n) noexcept
+void Engine::process (float* left, float* right, int n) noexcept { process (left, right, n, nullptr); }
+
+namespace
+{
+// round 190zz-A: the highest |L| and |R| of an interleaved block into p[0], p[1]
+void raisePeaks (const float* lr, int n, float* p) noexcept
+{
+    float l = p[0], r = p[1];
+    for (int i = 0; i < n; ++i)
+    {
+        l = std::max (l, std::fabs (lr[2 * i]));
+        r = std::max (r, std::fabs (lr[2 * i + 1]));
+    }
+    p[0] = l, p[1] = r;
+}
+} // namespace
+
+void Engine::process (float* left, float* right, int n, float* peaks) noexcept
 {
     if (n <= 0)
         return;
@@ -2733,9 +2753,16 @@ void Engine::process (float* left, float* right, int n) noexcept
         lr.resize ((std::size_t) n * 2);
     for (int i = 0; i < n; ++i)
         lr[(std::size_t) (2 * i)] = left[i], lr[(std::size_t) (2 * i + 1)] = right[i];
-    // the modules in their stored order (FUN_006a8a10), then the optional final soft clipper above 0.78125
-    for (auto& m : impl->mods)
-        m->processInterleaved (lr.data(), n);
+    // the modules in their stored order (FUN_006a8a10), then the optional final soft clipper above 0.78125; round 190zz-A:
+    // the meters as the plug-in takes them (the input, then each module's output; the clipper is not metered)
+    if (peaks != nullptr)
+        raisePeaks (lr.data(), n, peaks);
+    for (std::size_t m = 0; m < impl->mods.size(); ++m)
+    {
+        impl->mods[m]->processInterleaved (lr.data(), n);
+        if (peaks != nullptr && m < (std::size_t) maxModules)
+            raisePeaks (lr.data(), n, peaks + 2 * (m + 1));
+    }
     if (impl->st.clip)
         softClipBlock (lr.data(), 2 * n, 0.78125f);
     for (int i = 0; i < n; ++i)
@@ -2744,7 +2771,7 @@ void Engine::process (float* left, float* right, int n) noexcept
 
 std::string moduleName (const ModuleState& m)
 {
-    static const char* types[] = { "Distortion", "Filter", "Chorus", "Amp/Cab" };
+    static const char* types[] = { "Distortion", "Filter", "Chorus", "Speaker" }; // (round 190zz-A: FL's name of the kind)
     return types[std::clamp (m.type, 0, 3)];
 }
 
@@ -2914,9 +2941,23 @@ public:
                 engine.process (zl.data(), zr.data(), 512);
             }
         }
+        // round 190zz-A: the peak meters, only while an editor shows them (PeakView::want, counted down per block)
+        if (view.want.load (std::memory_order_relaxed) > 0)
+        {
+            view.want.fetch_sub (1, std::memory_order_relaxed);
+            std::array<float, 2 * PeakView::meters> peaks {};
+            for (int i = 0; i < n; i += 512)
+                engine.process (left + i, right + i, std::min (512, n - i), peaks.data());
+            for (std::size_t k = 0; k < peaks.size(); ++k) // (one writer: the highest since the editor took them)
+                if (peaks[k] > view.peak[k].load (std::memory_order_relaxed))
+                    view.peak[k].store (peaks[k], std::memory_order_relaxed);
+            return;
+        }
         for (int i = 0; i < n; i += 512) // FL's blocks of at most 512 frames
             engine.process (left + i, right + i, std::min (512, n - i));
     }
+
+    PeakView view; // round 190zz-A
 
 private:
     State state;
@@ -2930,6 +2971,11 @@ private:
 } // namespace
 
 std::unique_ptr<Effect> make (const std::vector<std::uint8_t>& blob) { return std::make_unique<DistructorEffect> (blob); }
+PeakView* peaksOf (Effect* fx) noexcept
+{
+    auto* d = dynamic_cast<DistructorEffect*> (fx);
+    return d != nullptr ? &d->view : nullptr;
+}
 void setImpulseFolder (const std::string& folder) { impulseFolder() = folder; }
 
 // ------------------------------------------------------------------------------------------------ round 190zj: state controls
@@ -3060,6 +3106,7 @@ const std::vector<StateControl>& stateControls()
                 v.push_back ({ prefix + info.name, info.minimum, info.maximum, std::clamp (moduleDefaults[(std::size_t) c], info.minimum, info.maximum) });
             }
         }
+        v.push_back ({ "Show peakmeters", 0, 1, 1 }); // (round 190zz-A: metersControl)
         return v;
     }();
     return list;
@@ -3067,11 +3114,13 @@ const std::vector<StateControl>& stateControls()
 
 std::optional<int> stateControl (const std::vector<std::uint8_t>& blob, int index)
 {
-    if (index < 0 || index >= maxModules * stateControlsPerModule)
+    if (index < 0 || index > metersControl)
         return std::nullopt;
     const auto& s = parsedView (blob);
     if (! s)
         return std::nullopt;
+    if (index == metersControl)
+        return s->meters ? 1 : 0;
     const auto m = index / stateControlsPerModule, e = index % stateControlsPerModule;
     if (m >= (int) s->modules.size())
         return e == 0 ? std::optional<int> (4) : std::nullopt; // no module here
@@ -3091,13 +3140,43 @@ std::optional<int> stateControl (const std::vector<std::uint8_t>& blob, int inde
     }
 }
 
+namespace
+{
+// a changed state in the blob's form (a bare FL state stays bare), with the cabinet files the blob carried for every
+// amp/cabinet module that still uses one
+std::vector<std::uint8_t> rewrap (const std::vector<std::uint8_t>& blob, const State& s)
+{
+    auto fl = serialize (s);
+    if (! (blob.size() >= 12 && std::memcmp (blob.data(), blobMagic, 4) == 0))
+        return fl;
+    std::map<int, std::vector<std::uint8_t>> files;
+    if (const auto all = parseBlob (blob))
+        for (const auto& old : all->modules)
+            if (old.type == (int) ModuleType::ampCab && ! old.impulseFile.empty())
+                files[old.impulse] = old.impulseFile;
+    std::map<int, std::vector<std::uint8_t>> keep;
+    for (const auto& mod : s.modules)
+        if (mod.type == (int) ModuleType::ampCab)
+            if (const auto it = files.find (mod.impulse); it != files.end())
+                keep.insert (*it);
+    return packBlob (fl, keep);
+}
+} // namespace
+
 std::vector<std::uint8_t> withStateControl (const std::vector<std::uint8_t>& blob, int index, int raw)
 {
-    if (index < 0 || index >= maxModules * stateControlsPerModule)
+    if (index < 0 || index > metersControl)
         return blob;
     auto s = parseBlob (blob);
     if (! s)
         return blob;
+    if (index == metersControl) // round 190zz-A: SHOW PEAKMETERS
+    {
+        if (s->meters == (raw != 0))
+            return blob;
+        s->meters = raw != 0;
+        return rewrap (blob, *s);
+    }
     const auto m = index / stateControlsPerModule, e = index % stateControlsPerModule;
     const auto& info = stateControls()[(std::size_t) index];
     raw = std::clamp (raw, info.minimum, info.maximum);
@@ -3138,29 +3217,17 @@ std::vector<std::uint8_t> withStateControl (const std::vector<std::uint8_t>& blo
             default: mod.p[(std::size_t) controlOfEntry (e)] = raw; break;
         }
     }
-    auto fl = serialize (*s);
-    if (! (blob.size() >= 12 && std::memcmp (blob.data(), blobMagic, 4) == 0))
-        return fl; // a bare FL state stays bare
-    // the cabinet files the blob carried, for every amp/cabinet module that still uses one
-    std::map<int, std::vector<std::uint8_t>> files;
-    if (const auto all = parseBlob (blob))
-        for (const auto& old : all->modules)
-            if (old.type == (int) ModuleType::ampCab && ! old.impulseFile.empty())
-                files[old.impulse] = old.impulseFile;
-    std::map<int, std::vector<std::uint8_t>> keep;
-    for (const auto& mod : s->modules)
-        if (mod.type == (int) ModuleType::ampCab)
-            if (const auto it = files.find (mod.impulse); it != files.end())
-                keep.insert (*it);
-    return packBlob (fl, keep);
+    return rewrap (blob, *s);
 }
 
 std::string stateControlText (int index, int raw)
 {
+    if (index == metersControl)
+        return raw != 0 ? "On" : "Off";
     if (index < 0 || index >= maxModules * stateControlsPerModule)
         return {};
     const auto e = index % stateControlsPerModule;
-    static constexpr const char* kinds[5] = { "Distortion", "Filter", "Chorus", "Amp/Cab", "" };
+    static constexpr const char* kinds[5] = { "Distortion", "Filter", "Chorus", "Speaker", "" }; // (round 190zz-A: FL's "SPEAKER")
     static constexpr const char* chorusModes[3] = { "Wide", "Mono", "Stereo" };
     switch (e)
     {
@@ -3195,5 +3262,166 @@ std::string stateControlText (int index, int raw)
         return std::abs (v) < 0.5 ? std::string ("0%") : (v > 0 ? "+" : "") + percentText (v);
     }
     return percentText ((raw - info.minimum) * 100.0 / std::max (1, info.maximum - info.minimum));
+}
+
+// ------------------------------------------------------------------------------------------------ round 190zz-A: the module bar
+// FL's editor (Distructor_x64.dll, REA in the NOTES of round 190zz-A; our own code): the swap of the ◀ / ▶ buttons, the
+// ⚙ menu's Remove and Add, and how the plug-in hands its four parameter blocks to the columns afterwards.
+int neighbourColumn (int column, bool right) noexcept
+{
+    return ((column + (right ? 1 : -1)) % maxModules + maxModules) % maxModules;
+}
+
+bool canSwap (const State& s, int a, int b) noexcept
+{
+    const auto n = (int) s.modules.size();
+    return a != b && a >= 0 && b >= 0 && a < n && b < n;
+}
+
+std::array<int, maxModules> reassignBlocks (const std::array<int, maxModules>& beforeIds, const std::array<int, maxModules>& beforeBlocks,
+                                            const std::array<int, maxModules>& afterIds) noexcept
+{
+    std::array<int, maxModules> blocks { 0, 1, 2, 3 };
+    std::array<bool, maxModules> taken {};
+    for (int column = 0; column < maxModules; ++column)
+    {
+        const auto id = afterIds[(std::size_t) column];
+        if (id < 0)
+            continue;
+        int was = -1;
+        for (int k = 0; k < maxModules && was < 0; ++k)
+            if (beforeIds[(std::size_t) k] == id)
+                was = k;
+        if (was < 0)
+            continue;
+        const auto block = std::clamp (beforeBlocks[(std::size_t) was], 0, maxModules - 1);
+        taken[(std::size_t) block] = true;
+        // the module's block goes into this column; the blocks from here on shift right until that block's old place
+        auto carry = block;
+        for (int k = column; k < maxModules; ++k)
+        {
+            const auto displaced = blocks[(std::size_t) k];
+            blocks[(std::size_t) k] = carry;
+            carry = displaced;
+            if (displaced == block)
+                break;
+        }
+    }
+    // the free blocks to the columns from the right (highest free block to the last column)
+    for (int block = maxModules - 1, column = maxModules - 1; block >= 0; --block)
+        if (! taken[(std::size_t) block])
+            blocks[(std::size_t) std::max (0, column--)] = block;
+    return blocks;
+}
+
+namespace
+{
+std::array<int, maxModules> columnIds (std::size_t modules) noexcept
+{
+    std::array<int, maxModules> ids { -1, -1, -1, -1 };
+    for (std::size_t k = 0; k < modules && k < (std::size_t) maxModules; ++k)
+        ids[k] = (int) k;
+    return ids;
+}
+} // namespace
+
+std::vector<std::uint8_t> withModulesSwapped (const std::vector<std::uint8_t>& blob, int a, int b)
+{
+    auto s = parseBlob (blob);
+    if (! s || ! canSwap (*s, a, b))
+        return blob;
+    const auto before = columnIds (s->modules.size());
+    auto after = before;
+    std::swap (s->modules[(std::size_t) a], s->modules[(std::size_t) b]);
+    std::swap (after[(std::size_t) a], after[(std::size_t) b]);
+    s->order = reassignBlocks (before, s->order, after);
+    return rewrap (blob, *s);
+}
+
+std::vector<std::uint8_t> withModuleRemoved (const std::vector<std::uint8_t>& blob, int column)
+{
+    auto s = parseBlob (blob);
+    if (! s || column < 0 || column >= (int) s->modules.size())
+        return blob;
+    const auto before = columnIds (s->modules.size());
+    std::array<int, maxModules> after { -1, -1, -1, -1 };
+    for (int k = 0, to = 0; k < (int) s->modules.size(); ++k)
+        if (k != column)
+            after[(std::size_t) to++] = k;
+    s->modules.erase (s->modules.begin() + column);
+    s->order = reassignBlocks (before, s->order, after);
+    return rewrap (blob, *s);
+}
+
+std::vector<std::uint8_t> withModuleAdded (const std::vector<std::uint8_t>& blob, ModuleType kind)
+{
+    auto s = parseBlob (blob);
+    if (! s || s->modules.size() >= (std::size_t) maxModules)
+        return blob;
+    s->modules.push_back (defaultModule (kind)); // (FL: the first empty column; the blocks stay)
+    return rewrap (blob, *s);
+}
+
+int columnOfBlock (const State& s, int block) noexcept
+{
+    for (int k = 0; k < maxModules; ++k)
+        if (s.order[(std::size_t) k] == block)
+            return k;
+    return -1;
+}
+
+int flParamOfSlotParam (const State& s, int slotParam) noexcept
+{
+    if (slotParam < 0 || slotParam >= 3 * maxModules)
+        return -1;
+    return std::clamp (s.order[(std::size_t) (slotParam / 3)], 0, maxModules - 1) * moduleParams + 36 + slotParam % 3;
+}
+
+int slotParamOfFlParam (const State& s, int flParam) noexcept
+{
+    if (flParam < 0 || flParam >= maxModules * moduleParams || flParam % moduleParams < 36 || flParam % moduleParams > 38)
+        return -1;
+    const auto column = columnOfBlock (s, flParam / moduleParams);
+    return column < 0 ? -1 : 3 * column + flParam % moduleParams - 36;
+}
+
+std::vector<std::uint8_t> flStateOf (const std::vector<std::uint8_t>& blob, const float* params)
+{
+    auto s = parseBlob (blob);
+    if (! s)
+        return {};
+    for (std::size_t m = 0; m < s->modules.size() && m < (std::size_t) maxModules; ++m)
+        for (int j = 0; j < 3; ++j)
+            s->modules[m].p[(std::size_t) (36 + j)] = (int) std::lround (std::clamp ((double) params[3 * m + (std::size_t) j], 0.0, 1.0) * 10000.0);
+    return serialize (*s);
+}
+
+void swapColumnParams (float* params, int a, int b) noexcept
+{
+    if (a < 0 || b < 0 || a >= maxModules || b >= maxModules)
+        return;
+    for (int j = 0; j < 3; ++j)
+        std::swap (params[3 * a + j], params[3 * b + j]);
+}
+
+void removeColumnParams (float* params, int column, int columns) noexcept
+{
+    columns = std::clamp (columns, 0, maxModules);
+    if (column < 0 || column >= columns)
+        return;
+    for (int k = column; k + 1 < columns; ++k)
+        for (int j = 0; j < 3; ++j)
+            params[3 * k + j] = params[3 * (k + 1) + j];
+    params[3 * (columns - 1)] = 0.5f, params[3 * (columns - 1) + 1] = 1.0f, params[3 * (columns - 1) + 2] = 0.5f; // (Module_x64's 5000 / 10000 / 5000)
+}
+
+// FL's meter scale (the plug-in's hint over its meters): height fraction f shows level (42^f − 1) / 41
+float meterFraction (float level) noexcept
+{
+    return level <= 0.0f ? 0.0f : (float) (std::log (41.0 * (double) level + 1.0) / std::log (42.0));
+}
+float meterLevel (float fraction) noexcept
+{
+    return (float) ((std::pow (42.0, (double) fraction) - 1.0) / 41.0);
 }
 } // namespace lynx::distructor

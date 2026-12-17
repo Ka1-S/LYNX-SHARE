@@ -12,6 +12,7 @@
 // module (input volume, mix, output volume) plus the final clipper so they can be edited and automated.
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -61,7 +62,10 @@ struct State
     int version = 5;
     std::vector<ModuleState> modules;
     bool clip = true; // the final soft clipper
+    // round 190zz-A (REA of the plug-in's editor, NOTES of 190zz-A): FL's parameter block of each column (FL's parameter id
+    // of column k's control c = order[k] · 49 + c); a module keeps its block when it moves
     std::array<int, maxModules> order { 0, 1, 2, 3 };
+    bool meters = true; // round 190zz-A: SHOW PEAKMETERS (the last byte of a version-5 state; on in older states)
 };
 
 // --- the LYNX effect slot -------------------------------------------------------------------------------------------
@@ -126,6 +130,52 @@ const char* algorithmName (int algorithm) noexcept;
 const char* filterTypeName (int type) noexcept;
 const char* impulseName (int impulse) noexcept;
 
+// --- Round 190zz-A (190zv decision O4): FL's module bar and peak meters ------------------------------------------------
+// Distructor_x64.dll's editor (REA, NOTES of round 190zz-A): under each module column a bar ◀ ⚙ ▶.
+//  - ◀ / ▶ swap the column's module with the previous / next column's (column 1's ◀ with column 4, column 4's ▶ with
+//    column 1), only when both hold a module. The modules are the processing order, so the order of processing changes;
+//    each module keeps its FL parameter block (State::order).
+//  - ⚙ on a module: "Remove" (FL asks first); on an empty column: "Add" Distortion / Filter / Chorus / Speaker (the new
+//    module goes to the first empty column). The modules after a removed one move one column left.
+// The slot parameters In / Mix / Out (3m…3m+2) belong to the column: the editor moves them with the modules
+// (swapColumnParams / removeColumnParams).
+// One more state control after the modules' (index maxModules · stateControlsPerModule): SHOW PEAKMETERS (0 / 1).
+constexpr int metersControl = maxModules * stateControlsPerModule;
+int neighbourColumn (int column, bool right) noexcept;            // the column ◀ / ▶ swaps with (wrapping)
+bool canSwap (const State& s, int a, int b) noexcept;              // both columns hold a module, a ≠ b
+std::vector<std::uint8_t> withModulesSwapped (const std::vector<std::uint8_t>& blob, int a, int b); // unchanged when it cannot
+std::vector<std::uint8_t> withModuleRemoved (const std::vector<std::uint8_t>& blob, int column);
+std::vector<std::uint8_t> withModuleAdded (const std::vector<std::uint8_t>& blob, ModuleType kind); // at the first empty column
+// FL's reassignment of the parameter blocks after the columns change (the plug-in's own rule): each column that still holds
+// a module of `before` keeps that module's block; the blocks left free go to the empty columns, from the right.
+// beforeIds / afterIds: an identity per column (−1 = empty); beforeBlocks: the blocks before
+std::array<int, maxModules> reassignBlocks (const std::array<int, maxModules>& beforeIds, const std::array<int, maxModules>& beforeBlocks,
+                                            const std::array<int, maxModules>& afterIds) noexcept;
+// the column whose FL parameter block is `block` (FL automation of parameter block · 49 + c goes to it); −1 = none
+int columnOfBlock (const State& s, int block) noexcept;
+// FL's parameter of a slot parameter In / Mix / Out (3c + j: block of column c · 49 + 36 + j) and back (−1 = none): FL's
+// automation follows the module's block, the slot parameters belong to the column
+int flParamOfSlotParam (const State& s, int slotParam) noexcept;
+int slotParamOfFlParam (const State& s, int flParam) noexcept;
+// the FL state for an .flp of an edited slot: the blob's FL state with each column's In / Mix / Out (slot parameters, 0…1)
+// written into its module's controls 36…38 (FL's 0…10000); empty = not a Distructor blob
+std::vector<std::uint8_t> flStateOf (const std::vector<std::uint8_t>& blob, const float* params);
+void swapColumnParams (float* params, int a, int b) noexcept;
+void removeColumnParams (float* params, int column, int columns) noexcept; // the columns after it move left; the last: defaults
+
+// The five peak meters (FL: input, then each column's module output; L and R): the effect measures them only while an
+// editor asks (PeakView::want), into peak[2k + c] as the highest |sample| since the editor last took them (exchange 0)
+struct PeakView
+{
+    static constexpr int meters = maxModules + 1;
+    std::array<std::atomic<float>, 2 * meters> peak {};
+    std::atomic<int> want { 0 }; // blocks left to measure (the editor tops it up each frame; the audio thread counts down)
+};
+PeakView* peaksOf (Effect* fx) noexcept; // nullptr: not a Distructor
+// FL's meter law (the scale 0…39 dB): the height fraction of level a (linear; 1 = 0 dB at the top) and back
+float meterFraction (float level) noexcept;
+float meterLevel (float fraction) noexcept;
+
 // One module (FL's Module_x64 instance): prepare(), then process() in place. Stereo interleaving is not used:
 // left/right buffers.
 class Module
@@ -175,6 +225,9 @@ public:
     // round 190zf: the third slot's chorus starts from the default plug-in's set-up (Module::setDefaultChorus); off by default
     void setDefaultChorus (bool on) noexcept;
     void process (float* left, float* right, int n) noexcept; // FL processes blocks of ≤ 512 frames
+    // round 190zz-A: the same, raising peaks[2k + c] to the block's highest |sample| at meter k (0 the input, k the
+    // output of column k − 1; c = L, R), as FL's plug-in measures them; the sound is the same
+    void process (float* left, float* right, int n, float* peaks) noexcept;
     // Round 190zk (H1): the effect's sleep in silence: n samples of zeros when every module can rest (each has had only
     // zeros in and out since it was made, its glides settled, nothing moving with time but what it carries on);
     // false: nothing changed, run process()

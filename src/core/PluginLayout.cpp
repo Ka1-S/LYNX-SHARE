@@ -4883,7 +4883,7 @@ bool displayTakesMouse (const char* display)
         return false;
     static const char* const ids[] { "eq", "xy", "sgamount", "sgpresets", "prismbands", "emberbands", "tunekeys", "tuneautokey",
                                      "pitchring", "waveshaper", "tssenvelope", "tsssend0", "tsssend1", "maxcurve", "equosend", "lpcurve", "cvcurve", "vxcurve", "vxmapsel", "pitchport",
-                                     "maxbands", "maxspeed", "vocbands" }; // (round 190oa, DP-27 / DP-33)
+                                     "maxbands", "maxspeed", "vocbands", "distrbar" }; // (round 190oa, DP-27 / DP-33; 190zz-A: Distructor's module bar)
     for (const auto* id : ids)
         if (std::strcmp (id, display) == 0)
             return true;

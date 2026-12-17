@@ -484,6 +484,45 @@
             offline.dispatchPendingMessages();
             save (*editor, "fx", variant, "native (round 190zj variant)");
         }
+        // round 190zz-A: Distructor's module bar and peak meters, with FL's own states of round 190zv's captions (the folder in
+        // LYNX_DISTR_STATES: distr_C.bin = three choruses and a speaker, distr_A16.bin = two modules, raw FL 0xD5 states), at
+        // 100 % and 150 %, and the meters with a synthetic signal (setNativeEditorDemo)
+        for (const auto& variant : { juce::String ("Distructor FL C"), juce::String ("Distructor FL C 150"), juce::String ("Distructor FL A16"),
+                                     juce::String ("Distructor FL A16 150"), juce::String ("Distructor meters") })
+        {
+            if (! wanted (variant))
+                continue;
+            const auto dir = juce::File (juce::SystemStats::getEnvironmentVariable ("LYNX_DISTR_STATES", {}));
+            const auto name = variant.contains ("A16") ? juce::String ("distr_A16.bin") : juce::String ("distr_C.bin");
+            juce::MemoryBlock raw;
+            if (! dir.getChildFile (name).loadFileAsData (raw))
+                continue;
+            const std::vector<std::uint8_t> flState ((const std::uint8_t*) raw.getData(), (const std::uint8_t*) raw.getData() + raw.getSize());
+            const auto st = lynx::distructor::parse (flState);
+            if (! st)
+                continue;
+            auto slot = lynx::natives::newEffect (lynx::EffectKind::distructor, lynx::flStudioAccess());
+            if (! slot)
+                continue;
+            slot->state = lynx::distructor::packBlob (flState, {});
+            lynx::distructor::toParams (*st, slot->params.data());
+            lynx::AudioEngine offline (false);
+            auto song = lynx::Song::makeDefault();
+            song.mixer.resize (2);
+            song.mixer[1].effects.assign (1, *slot);
+            offline.setSong (std::move (song));
+            offline.dispatchPendingMessages();
+            const auto demo = variant.contains ("meters");
+            lynx::setNativeEditorDemo (demo);
+            auto editor = lynx::makeNativeEffectEditor (offline, 1, 0, variant.endsWith ("150") ? 1.5f : 1.0f, 0);
+            if (editor != nullptr)
+            {
+                editor->setVisible (true);
+                offline.dispatchPendingMessages();
+                save (*editor, "fx", variant, "native (round 190zz-A variant)");
+            }
+            lynx::setNativeEditorDemo (false);
+        }
         outdir.getChildFile ("index.tsv").replaceWithText (index.joinIntoString ("\n") + "\n");
         if (paints > 0)
             outdir.getChildFile ("paint.tsv").replaceWithText (paintRows.joinIntoString ("\n") + "\n");
