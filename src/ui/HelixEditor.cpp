@@ -1,6 +1,7 @@
 // The Helix editor (ui/HelixEditor.h): Live's Wavetable layout (round 190ja shots), drawn by LYNX code.
 
 #include "ui/WindowHints.h"
+#include "ui/TextCache.h" // (round 190zx: widths shaped once, not at every paint)
 #include "engine/SafeText.h"
 #include "ui/HelixEditor.h"
 #include "engine/SafeWrite.h"
@@ -263,7 +264,7 @@ public:
             g.fillRect (r.reduced (0, 1));
             g.setColour (l.accent);
             g.setFont (theme::font (10.5f));
-            g.drawFittedText (text, r, juce::Justification::centred, 1, 1.0f);
+            lynx::textcache::drawFittedText (g, text, r, juce::Justification::centred, 1, 1.0f);
             return;
         }
         if (kind == Kind::vslider)
@@ -286,7 +287,7 @@ public:
             theme::livelook::drawKnob (g, r.toFloat().withSizeKeepingCentre (s, s), (float) position(), (float) spec().defaultValue);
             g.setColour (l.accent);
             g.setFont (theme::font (9.5f));
-            g.drawFittedText (text, valueRow, juce::Justification::centred, 1, 1.0f);
+            lynx::textcache::drawFittedText (g, text, valueRow, juce::Justification::centred, 1, 1.0f);
             return;
         }
         // knob: caption above, an arc ring with the value arc, the value below
@@ -328,7 +329,7 @@ public:
         g.drawLine ({ c.getPointOnCircumference (size * 0.15f, a1), tip }, 1.6f);
         g.setColour (l.text);
         g.setFont (theme::font (10.0f));
-        g.drawFittedText (text, valueRow, juce::Justification::centred, 1, 1.0f);
+        lynx::textcache::drawFittedText (g, text, valueRow, juce::Justification::centred, 1, 1.0f);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -455,7 +456,7 @@ public:
         // round 190zx (text-fit gate: "Lowp...", "Highp..." in the filter boxes; 190zp's note): where the name does not
         // fit, a filter type shows its response shape as Live's Wavetable does in its narrow filter box, then the arrow;
         // any other value shrinks to the 7 px floor (ui::drawFittingText)
-        if (juce::GlyphArrangement::getStringWidth (font, shown) > area.getWidth() && english != nullptr && drawFilterShape (g, english(), area))
+        if (lynx::textcache::stringWidth (font, shown) > area.getWidth() && english != nullptr && drawFilterShape (g, english(), area))
             return;
         ui::drawFittingText (g, shown, area, juce::Justification::centredLeft, font, 7.0f);
     }
@@ -1129,7 +1130,7 @@ public:
         {
             const auto r = cell (0, c).withY (0).withHeight (header);
             g.setColour (l.accent2);
-            g.drawFittedText (columnName (cols[(std::size_t) c]), r, juce::Justification::centred, 1, 1.0f);
+            lynx::textcache::drawFittedText (g, columnName (cols[(std::size_t) c]), r, juce::Justification::centred, 1, 1.0f);
             g.fillRect (r.getX() + 2, header - 2, r.getWidth() - 4, 1);
         }
         const auto rs = rows();
@@ -1141,7 +1142,7 @@ public:
             g.setColour (l.bg);
             g.fillRect (2, y + 1, nameWidth - 4, rowHeight - 2);
             g.setColour (l.text);
-            g.drawFittedText (rowName (t), juce::Rectangle<int> (6, y, nameWidth - 8, rowHeight), juce::Justification::centredLeft, 1, 1.0f);
+            lynx::textcache::drawFittedText (g, rowName (t), juce::Rectangle<int> (6, y, nameWidth - 8, rowHeight), juce::Justification::centredLeft, 1, 1.0f);
             for (int c = 0; c < (int) cols.size(); ++c)
             {
                 const auto r = cell (i, c).reduced (1);
@@ -1151,7 +1152,7 @@ public:
                 if (a != 0.0)
                 {
                     g.setColour (l.accent);
-                    g.drawFittedText (cellText (t, a), r.withTrimmedBottom (3), juce::Justification::centred, 1, 1.0f);
+                    lynx::textcache::drawFittedText (g, cellText (t, a), r.withTrimmedBottom (3), juce::Justification::centred, 1, 1.0f);
                     const auto bw = (int) std::lround (std::min (1.0, std::abs (a)) * (r.getWidth() / 2 - 2));
                     g.fillRect (a > 0 ? r.getCentreX() : r.getCentreX() - bw, r.getBottom() - 3, bw, 2);
                 }
@@ -2041,17 +2042,17 @@ public:
         {
             // (round 190zp-a, text-fit gate: "No sample: drop an …": the short "No sample" where the long one does not fit)
             auto empty = tr ("No sample: drop an audio file here");
-            if (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), empty) > (float) sampleName.getWidth())
+            if (lynx::textcache::stringWidth (g.getCurrentFont(), empty) > (float) sampleName.getWidth())
                 empty = tr ("No sample");
-            g.drawFittedText (data.sample.frames() > 0 ? u8 (data.sampleName) : empty, sampleName, juce::Justification::centredLeft, 1, 1.0f);
+            lynx::textcache::drawFittedText (g, data.sample.frames() > 0 ? u8 (data.sampleName) : empty, sampleName, juce::Justification::centredLeft, 1, 1.0f);
         }
         // (190mt) the granular and spectral sections say what they play: the channel's sample, its partials
         g.setColour (l.dim);
         const auto spectralNote = data.sample.frames() <= 0 ? tr ("No sample")
                                   : data.spectral.empty() ? tr ("Partials made when switched on")
                                                           : tr ("{0} partials", { juce::String (data.spectral.partials) });
-        g.drawFittedText (data.sample.frames() > 0 ? u8 (data.sampleName) : tr ("No sample"), grainName, juce::Justification::centredRight, 1, 1.0f);
-        g.drawFittedText (spectralNote, specName, juce::Justification::centredRight, 1, 1.0f);
+        lynx::textcache::drawFittedText (g, data.sample.frames() > 0 ? u8 (data.sampleName) : tr ("No sample"), grainName, juce::Justification::centredRight, 1, 1.0f);
+        lynx::textcache::drawFittedText (g, spectralNote, specName, juce::Justification::centredRight, 1, 1.0f);
         const auto t0 = sections[12];
         for (int k = 0; k < w::oscCount; ++k)
         {
@@ -2453,7 +2454,7 @@ public:
                           juce::Rectangle<int> (side.getX() + 8, formula.getBottom() + 30, side.getWidth() - 16, 44), juce::Justification::topLeft, 4, 1.0f);
         g.drawText (tr ("Import audio"), side.getX() + 8, slicing.getY() - 18, 200, 16, juce::Justification::centredLeft, false);
         g.setColour (error.isNotEmpty() ? l.accent : l.text);
-        g.drawFittedText (error.isNotEmpty() ? error : note, juce::Rectangle<int> (12, getHeight() - 22, getWidth() - 24, 18), juce::Justification::centredLeft, 1, 1.0f);
+        lynx::textcache::drawFittedText (g, error.isNotEmpty() ? error : note, juce::Rectangle<int> (12, getHeight() - 22, getWidth() - 24, 18), juce::Justification::centredLeft, 1, 1.0f);
     }
 
     void resized() override

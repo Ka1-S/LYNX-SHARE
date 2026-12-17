@@ -1,4 +1,5 @@
 #include "ui/PluginSkin.h"
+#include "ui/TextCache.h" // (round 190zx: widths shaped once, not at every paint)
 #include "ui/ImageCaches.h"
 #include "ui/ImageReadback.h" // round 190wv
 
@@ -576,7 +577,7 @@ TitleLook titleLook (Style s, float h)
 float titleWidth (const TitleLook& look, const juce::String& name, float size)
 {
     const auto f = juce::Font (theme::font (size, true)).withExtraKerningFactor (look.kerning);
-    return juce::GlyphArrangement::getStringWidth (f, look.upper ? name.toUpperCase() : name) + look.pad;
+    return lynx::textcache::stringWidth (f, look.upper ? name.toUpperCase() : name) + look.pad;
 }
 // the largest size from the style's own down to minSize at which the name fits `w`; 0 when even minSize does not
 float fittingSize (const TitleLook& look, const juce::String& name, float w, float minSize)
@@ -645,7 +646,7 @@ float titleText (juce::Graphics& g, juce::Rectangle<float> a, const juce::String
             const auto prefix = name.substring (0, n).trim();
             const auto prefixSize = juce::jmax (8.0f, top.getHeight() * 0.95f);
             g.setFont (juce::Font (theme::font (prefixSize, true)).withExtraKerningFactor (0.12f));
-            const auto prefixWidth = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), prefix.toUpperCase()) + 4.0f;
+            const auto prefixWidth = lynx::textcache::stringWidth (g.getCurrentFont(), prefix.toUpperCase()) + 4.0f;
             g.setColour (juce::Colours::white.withAlpha (0.62f));
             g.drawText (prefix.toUpperCase(), top.withTrimmedLeft (lowLook.pad > 8.0f ? 4.0f : 1.0f), juce::Justification::centredLeft, false);
             lastFit.size = size;
@@ -668,7 +669,7 @@ float drawTitleLine (juce::Graphics& g, juce::Rectangle<float> a, const juce::St
     if (currentStyle != Style::glow) return styles::titleText (g, a, name, accent, underline, currentStyle, size);
     // the name plate: big and bold, lit from behind in the accent
     g.setFont (juce::Font (theme::font (size, true)).withExtraKerningFactor (0.02f));
-    const auto w = juce::jmin (a.getWidth(), juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), name) + 2.0f);
+    const auto w = juce::jmin (a.getWidth(), lynx::textcache::stringWidth (g.getCurrentFont(), name) + 2.0f);
     const auto box = a.withWidth (w);
     if (! reduced)
     {
@@ -805,7 +806,7 @@ void sectionTitle (juce::Graphics& g, juce::Rectangle<float> strip, const juce::
     const BaseScope base;
     if (currentStyle != Style::glow) { styles::sectionTitle (g, strip, text, accent, fontSize, currentStyle); return; }
     g.setFont (juce::Font (theme::font (fontSize, true)).withExtraKerningFactor (0.1f));
-    const auto w = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text);
+    const auto w = lynx::textcache::stringWidth (g.getCurrentFont(), text);
     const auto dotD = juce::jmax (4.0f, fontSize * 0.5f);
     const auto x0 = strip.getCentreX() - (w + dotD + 7.0f) * 0.5f;
     const juce::Point<float> dc { x0 + dotD * 0.5f, strip.getCentreY() };

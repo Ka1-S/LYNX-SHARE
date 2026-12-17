@@ -1,4 +1,5 @@
 #include "ui/PluginPresetMenu.h"
+#include "ui/TextCache.h" // (round 190zx: widths shaped once, not at every paint)
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
@@ -547,7 +548,7 @@ void PresetBar::paint (juce::Graphics& g)
         // out where even that does not fit, the arrows stay)
         const auto shown = current.isEmpty() ? tr ("Presets") : current;
         const auto area = r.withTrimmedRight (4).toFloat();
-        if (! current.isEmpty() || juce::GlyphArrangement::getStringWidth (font (7.0f), shown) <= area.getWidth())
+        if (! current.isEmpty() || lynx::textcache::stringWidth (font (7.0f), shown) <= area.getWidth())
             ui::drawFittingText (g, shown, area, juce::Justification::centredRight, font (type::small), 7.0f);
         for (const auto left : { true, false })
         {

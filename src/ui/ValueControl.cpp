@@ -12,6 +12,7 @@
 #include "ui/I18n.h"
 #include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a: menukey::place)
 #include "ui/Motion.h" // (issue #501, round 190yv: the read-out's glide and fade)
+#include "ui/TextCache.h" // (round 190zx: drawFittingText)
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
 #include "ui/WindowOwner.h"
@@ -919,13 +920,16 @@ void hideValueTip()
 void drawFittingText (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, juce::Justification just, juce::Font font,
                       float minHeight, float room)
 {
+    // round 190zx (owner: plugin windows' paint; integration 6 measured ui::drawFittingText 17.4 M -> 28.3 M instructions in
+    // Lattice Mod's paint after 190zp-a's caption room): the widths come from ui::textcache (shaped once per font and text,
+    // not at every paint) and the glyphs are drawn from its kept layouts; the same widths, sizes and glyphs as before
     room = juce::jmax (area.getWidth(), room);
-    auto width = juce::GlyphArrangement::getStringWidth (font, text);
+    auto width = textcache::stringWidth (font, text);
     for (auto h = font.getHeight(); width > room && h > minHeight;)
     {
         h = juce::jmax (minHeight, h - 0.5f);
         font = font.withHeight (h);
-        width = juce::GlyphArrangement::getStringWidth (font, text);
+        width = textcache::stringWidth (font, text);
     }
     g.setFont (font);
     auto box = area;
@@ -936,7 +940,7 @@ void drawFittingText (juce::Graphics& g, const juce::String& text, juce::Rectang
               : just.testFlags (juce::Justification::right) ? area.withLeft (area.getRight() - w)
                                                             : area.withSizeKeepingCentre (w, area.getHeight());
     }
-    g.drawFittedText (text, box.toNearestInt(), just, 1, 1.0f);
+    textcache::drawFittedText (g, text, box.toNearestInt(), just, 1, 1.0f);
 }
 
 void setHint (juce::Component& c, const juce::String& text, bool hasMenu, bool automatable)

@@ -7,6 +7,7 @@
 // Only ProEditors.cpp includes it.
 
 #include <juce_dsp/juce_dsp.h>
+#include "ui/TextCache.h" // (round 190zx: widths shaped once, not at every paint)
 #include "engine/SafeText.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -694,7 +695,7 @@ protected:
         g.fillRect (area);
         g.setColour (colour::textSecondary);
         g.setFont (font (type::small));
-        g.drawFittedText (helpText (fx), area.reduced (10.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
+        lynx::textcache::drawFittedText (g, helpText (fx), area.reduced (10.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
     }
 
     void paintHeader (juce::Graphics& g, const EffectSlot& fx)
@@ -716,10 +717,10 @@ protected:
         g.setColour (colour::textSecondary);
         g.setFont (font (type::small));
         const auto where = trackName() + "  -  " + tr ("slot {0}", { juce::String (slot + 1) });
-        if (! plugui::hostedElsewhere && juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), where) <= text.getWidth()) // (round 188b)
+        if (! plugui::hostedElsewhere && lynx::textcache::stringWidth (g.getCurrentFont(), where) <= text.getWidth()) // (round 188b)
         {
             g.drawText (where, text, juce::Justification::centredLeft, true);
-            text.removeFromLeft (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), where) + 12.0f);
+            text.removeFromLeft (lynx::textcache::stringWidth (g.getCurrentFont(), where) + 12.0f);
         }
         bar.placeInGrid (h);
         bar.paint (g, accent);
@@ -742,7 +743,7 @@ protected:
         while (! parts.isEmpty())
         {
             const auto line = parts.joinIntoString ("  -  ");
-            if (juce::GlyphArrangement::getStringWidth (f, line) <= room)
+            if (lynx::textcache::stringWidth (f, line) <= room)
                 return line;
             parts.remove (parts.size() - 1);
         }
@@ -755,7 +756,7 @@ protected:
     static void drawTextFitting (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> r, juce::Justification j)
     {
         const auto font = g.getCurrentFont();
-        if (juce::GlyphArrangement::getStringWidth (font, text) <= r.getWidth())
+        if (lynx::textcache::stringWidth (font, text) <= r.getWidth())
         {
             g.drawText (text, r, j, true);
             return;
@@ -833,7 +834,7 @@ protected:
                                          : colour::textDisabled.interpolatedWith (colour::textSecondary, prefixHot ? 0.7f : 0.0f));
                         g.drawText ("AUTO", prefix, juce::Justification::centredLeft, false);
                         g.setColour (captionColour);
-                        g.drawText (caps (c.caption), capR.withLeft (prefix.getRight() + juce::GlyphArrangement::getStringWidth (f, " ")),
+                        g.drawText (caps (c.caption), capR.withLeft (prefix.getRight() + lynx::textcache::stringWidth (f, " ")),
                                     juce::Justification::centredLeft, false);
                     }
                     else
@@ -1029,7 +1030,7 @@ protected:
                 g.setFont (font (type::small));
                 g.setColour (colour::textDisabled);
                 const auto cap = c.caption + ":";
-                const auto cw = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), cap) + 6.0f;
+                const auto cw = lynx::textcache::stringWidth (g.getCurrentFont(), cap) + 6.0f;
                 g.drawText (cap, c.r.withWidth (cw).translated (6.0f, 0.0f), juce::Justification::centredLeft);
                 g.setColour (dragCtl == c.param && c.param >= 0 ? ac : colour::textPrimary);
                 g.setFont (font (type::small, true));
@@ -1053,8 +1054,8 @@ protected:
     {
         using namespace theme;
         const auto f = font (c.size == 2 ? type::small : type::caption, true);
-        const auto prefixW = juce::GlyphArrangement::getStringWidth (f, "AUTO");
-        const auto total = juce::GlyphArrangement::getStringWidth (f, "AUTO " + caps (c.caption));
+        const auto prefixW = lynx::textcache::stringWidth (f, "AUTO");
+        const auto total = lynx::textcache::stringWidth (f, "AUTO " + caps (c.caption));
         return { captionRow.getCentreX() - total * 0.5f, captionRow.getY(), prefixW, captionRow.getHeight() };
     }
     juce::Rectangle<float> autoPrefixAt (const Ctl& c) const // (the same row paintControl uses for a hoverValues knob)
