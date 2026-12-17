@@ -18,6 +18,7 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -1722,6 +1723,12 @@ std::string pluginInFrames (const std::vector<std::uintptr_t>& frames)
             continue;
         if (const auto i = watchedModuleOf (info.dli_fname); i >= 0)
             return watched[i].path;
+        // round 190zt (audit L-crashLinux 441727: yabridge editor stalls were most Linux hang reports and read "inside
+        // plugin: no"): a bridged Windows plugin's code runs in yabridge's own library (libyabridge-vst3.so / -clap /
+        // -vst2), which the chainloader in the plugin's folder loads; the watched module is only that chainloader. A stall
+        // in yabridge's library is a stall in a bridged plugin
+        if (std::string_view name (info.dli_fname); name.find ("/libyabridge") != std::string_view::npos)
+            return "yabridge (" + std::string (name.substr (name.rfind ('/') + 1)) + ")";
 #else
         (void) address;
 #endif
