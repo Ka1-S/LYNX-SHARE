@@ -2100,7 +2100,9 @@ private:
         const auto u2 = u * u;
         return u2 * (1.0 - u2) * (1.0 / 12.0);
     }
-    static double polyBlep4 (double t, double dt) noexcept
+    // (integration 7, round 191b: always inlined. With link-time optimisation GCC kept it a call in renderVoice's sample
+    // loop, which the plain build inlines: perfbench automation@128 +2.4 % instructions, the cell over 0.1.34 under LTO)
+    [[gnu::always_inline]] static inline double polyBlep4 (double t, double dt) noexcept
     {
         const auto w = dt + dt;
         if (t < w)
