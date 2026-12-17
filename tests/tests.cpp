@@ -9516,6 +9516,7 @@ TEST (harmor_engine)
     lynx::ChannelDef c;
     c.instrument = lynx::InstrumentKind::harmor;
     c.pluginState = blob;
+    c.engineRev = 22; // (round 190zq: the reference model's libm maths; revision 23's FastMath is -189 dB from it, Det190zqA2Tests)
     auto render = [] (const lynx::ChannelDef& def, int total, float gl, float gr, int offAt) {
         auto inst = lynx::makeInstrument (lynx::InstrumentKind::harmor);
         inst->configure (def, 120.0);
