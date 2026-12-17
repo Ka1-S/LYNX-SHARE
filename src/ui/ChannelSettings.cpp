@@ -1744,7 +1744,9 @@ public:
     {
         if (item.label == nullptr || *item.label == 0)
             return {};
-        if (textcache::stringWidth (theme::font (7.0f, true), theme::caps (tr (item.label))) <= box.getWidth())
+        // (round 190zx: at the floor the captions really shrink to, 7 px times the layout's scale: a scaled editor such as
+        // Drumaxx drew "RETR..." at 10 px while this measured at 7 px)
+        if (textcache::stringWidth (theme::font (juce::jmax (7.0f, 7.0f * layoutFactor()), true), theme::caps (tr (item.label))) <= box.getWidth())
             return {};
         return ui::captionroom::shortForm (item.label);
     }
