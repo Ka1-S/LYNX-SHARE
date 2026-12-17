@@ -36,7 +36,7 @@ mkdir -p "$run" "$gen"
 
 expected() { # <file name> -> the baseline's hash or nothing
     [[ -f "$baseline" ]] || return 0
-    awk -v b="$1" '/^#/ { next } { n = $0; sub(/^[0-9a-f]+ /, "", n); if (n == b) { print $1; exit } }' "$baseline"
+    awk -v b="$1" '{ sub(/\r$/, "") } /^#/ { next } { n = $0; sub(/^[0-9a-f]+ /, "", n); if (n == b) { print $1; exit } }' "$baseline"
 }
 locate() { # <kind> <name> -> the project file, or nothing (and the reason on fd 3)
     local kind="$1" name="$2" f=""
@@ -72,6 +72,7 @@ command -v nice > /dev/null && limit+=(nice -n 10)
 
 k=0; changed=0; identical=0; new=0; skipped=0; failed=0; hashes=()
 while IFS=$'\t' read -r -u 4 kind name; do
+    name="${name%$'\r'}" # (round 190zt: a Windows checkout's list has CRLF lines; the CR made every row "not found")
     [[ -z "$kind" || "$kind" == \#* ]] && continue
     [[ -n "${GOLD_ONLY:-}" ]] && ! grep -qE "$GOLD_ONLY" <<< "$name" && continue
     k=$((k + 1))
