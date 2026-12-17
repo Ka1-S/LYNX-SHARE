@@ -217,6 +217,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
  #include <sys/prctl.h> // (round 190ou: --multieditor255test LYNX_ME_PTRACE=1)
  #include <sys/socket.h> // (round 190rf: --qa190rfchild display)
  #include <fcntl.h> // (round 190th: src/Children190thCheck.inc)
+ #include <sys/resource.h> // (round 190zu: getrusage, src/MemSoak190zuCheck.inc)
  #include <signal.h>
  #include <sys/wait.h>
  #include <unistd.h>
@@ -1905,6 +1906,32 @@ public:
             return;
             wentOn = true; }))
                 return;
+        }
+
+        if (args.contains ("--coldstream"))
+        {
+            // LYNX --coldstream project report.txt [block] [seconds] (round 190zu, E-streaming 63a8b0): underruns of a play
+            // from a cold page cache (src/MemSoak190zuCheck.inc)
+            const auto i = args.indexOf ("--coldstream");
+            const auto block = i + 3 < args.size() ? args[i + 3].getIntValue() : 128;
+            const auto seconds = i + 4 < args.size() ? args[i + 4].getDoubleValue() : 20.0;
+            const auto text = coldStream190zu (juce::File (args[i + 1].unquoted()), block > 0 ? block : 128, seconds > 0.0 ? seconds : 20.0);
+            juce::File (args[i + 2].unquoted()).replaceWithText (text);
+            setApplicationReturnValue (text.contains ("result=OK") ? 0 : 1);
+            quit();
+            return;
+        }
+
+        if (args.contains ("--memsoak"))
+        {
+            // LYNX --memsoak project report.txt [minutes] [block] (round 190zu, M-memory a7498f): the project playing in the
+            // real window for `minutes` (30) with edits, undos, seeks and saves; memory growth per minute (src/MemSoak190zuCheck.inc)
+            const auto i = args.indexOf ("--memsoak");
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            const auto minutes = i + 3 < args.size() ? args[i + 3].getDoubleValue() : 30.0;
+            const auto block = i + 4 < args.size() ? args[i + 4].getIntValue() : 256;
+            runMemSoak190zu (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted()), minutes > 0.0 ? minutes : 30.0, block > 0 ? block : 256);
+            return;
         }
 
         if (args.contains ("--uiperf"))
@@ -27167,6 +27194,7 @@ private:
 #include "Issues190qrCheck.inc" // round 190qr: issues #274-#281 (markers, rack meter, zoom, extras)
 #include "NoFl190rhCheck.inc" // round 190rh: the FL natives without FL Studio
 #include "Downgrade0132_190tfCheck.inc" // round 190tf (rollup 0.1.33): Save a copy for LYNX SHARE 0.1.32
+#include "MemSoak190zuCheck.inc" // round 190zu (M-memory a7498f): --memsoak, a long session's memory growth
 #include "TrialMark190qtCheck.inc" // round 190qt: a project from an FL trial save goes back to FL as one (option A)
 #include "Community190riCheck.inc" // round 190ri: the 0.1.32 community batch
 #include "FlParity190tcCheck.inc" // round 190tc: FL parity block D part 1 (notes of no length, Shift+5 rows, ghosts, target links, slot names)
