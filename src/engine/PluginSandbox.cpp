@@ -1114,7 +1114,7 @@ public:
     RemotePlugin (std::unique_ptr<SandboxSession> s, const juce::PluginDescription& d, const juce::ValueTree& info, bool is32)
         : AudioPluginInstance (busesFor ((int) info["ins"], (int) info["outs"])), bits32 (is32), pid ((int) info["pid"]),
           group (s->owner().group), session (std::move (s)), description (d),
-          midiIn ((bool) info["midiIn"]), midiOut ((bool) info["midiOut"]), editor ((bool) info["editor"]),
+          midiIn ((bool) info["midiIn"]), midiOut ((bool) info["midiOut"]), editor ((int) info["editor"]),
           tail ((double) info["tail"]), lastState (info["state"].toString())
     {
         session->setPluginName (description.name);
@@ -1135,6 +1135,14 @@ public:
     const int pid;
     const juce::String group;
     bool dpiAware = true, scaleEditorDimensions = false; // FL's wrapper Settings › GUI (round 190oh)
+    juce::String editorTitle; // round 190zs (#521): the child's window title (empty: the plugin's name)
+    void setEditorTitle (const juce::String& t)
+    {
+        if (t == editorTitle)
+            return;
+        editorTitle = t;
+        session->tell (juce::ValueTree ("title").setProperty ("title", t, nullptr));
+    }
     void hangForTest() { session->tell (juce::ValueTree ("hang")); }
     void crashForTest() { session->tell (juce::ValueTree ("crash")); }
 
@@ -1155,13 +1163,22 @@ public:
     double getTailLengthSeconds() const override { return tail; }
     bool acceptsMidi() const override { return midiIn; }
     bool producesMidi() const override { return midiOut; }
-    bool hasEditor() const override { return editor; }
+    bool hasEditor() const override
+    {
+        if (editor < 0)
+        {
+            const auto answer = const_cast<RemotePlugin*> (this)->session->ask (juce::ValueTree ("hasEditor"), 10000);
+            editor = answer.isValid() && (bool) answer["has"] ? 1 : 0;
+        }
+        return editor > 0;
+    }
     juce::AudioProcessorEditor* createEditor() override
     {
         return new RemoteEditor (
             *this, [this] (juce::int64 owner) { session->tell (juce::ValueTree ("showEditor").setProperty ("owner", owner, nullptr)
                                                                  .setProperty ("dpiAware", dpiAware, nullptr)
-                                                                 .setProperty ("scaleDims", scaleEditorDimensions, nullptr)); },
+                                                                 .setProperty ("scaleDims", scaleEditorDimensions, nullptr)
+                                                                 .setProperty ("title", editorTitle, nullptr)); },
             [this] { session->tell (juce::ValueTree ("hideEditor")); });
     }
     int getNumPrograms() override { return 1; }
@@ -1287,7 +1304,11 @@ private:
 
     std::unique_ptr<SandboxSession> session;
     juce::PluginDescription description;
-    bool midiIn, midiOut, editor;
+    bool midiIn, midiOut;
+    // round 190zs (follow-up 5a): 1 / 0, or -1 = not asked yet. JUCE's VST3 host answers hasEditor() by making the plugin's
+    // editor view and throwing it away (a whole GUI built and torn down: ~17 ms for ZL Equalizer 2 on Linux, per instance);
+    // the child no longer does that while it opens the plugin, the window asks once when it is needed
+    mutable int editor;
     double tail;
     juce::String lastState;
     std::vector<RemoteParameter*> remoteParams;
@@ -1466,6 +1487,12 @@ void setSandboxedEditorScaling (juce::AudioPluginInstance& plugin, bool dpiAware
         remote->dpiAware = dpiAware, remote->scaleEditorDimensions = scaleEditorDimensions;
 }
 
+void setSandboxedEditorTitle (juce::AudioPluginInstance& plugin, const juce::String& title)
+{
+    if (auto* remote = dynamic_cast<RemotePlugin*> (&plugin))
+        remote->setEditorTitle (title);
+}
+
 std::unique_ptr<juce::AudioProcessorEditor> makeBridgedStandInForCheck (juce::AudioProcessor& processor, std::function<void (juce::int64)> show,
                                                                        std::function<void()> hide)
 {
@@ -1497,6 +1524,7 @@ int sandboxedPluginProcessId (const juce::AudioPluginInstance&) { return 0; }
 bool isSandboxedPlugin (const juce::AudioPluginInstance&) { return false; }
 std::unique_ptr<juce::AudioProcessorEditor> makeBridgedStandInForCheck (juce::AudioProcessor&, std::function<void (juce::int64)>, std::function<void()>) { return nullptr; }
 void setSandboxedEditorScaling (juce::AudioPluginInstance&, bool, bool) {}
+void setSandboxedEditorTitle (juce::AudioPluginInstance&, const juce::String&) {}
 int sandboxProcessCount() { return 0; }
 juce::String sandboxGroupOf (const juce::AudioPluginInstance&) { return {}; }
 void hangSandboxedPluginForTest (juce::AudioPluginInstance&) {}

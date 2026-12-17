@@ -20,6 +20,7 @@
 #include "core/MidiControls.h"
 #include "core/EditorLimit.h"
 #include "core/PinOnTop.h"
+#include "core/PluginTitle.h"
 #include "core/ResizeStorm.h"
 #include "core/Preferences.h"
 #include "core/FlWrapper.h"
@@ -42,6 +43,7 @@
 #include "ui/WrapperMenu.h"
 #include "ui/WindowPlaces.h"
 #include "ui/WindowHints.h"
+#include "ui/QuickPick.h"
 #include "ui/ChannelSettings.h"
 #include "platform/Paths.h"
 #include "platform/NativeEmbed.h"
@@ -1619,6 +1621,11 @@ public:
     EditorHost (std::shared_ptr<void> keepAlive, juce::AudioPluginInstance& p, const juce::String& t, PluginWindows::WrapperContext c)
         : owner (std::move (keepAlive)), plugin (p), title (t), context (c)
     {
+        // round 190zs (#522): the format once, while the plugin is known to be up (a plugin that crashes later is never
+        // called again, not even for its description)
+        formatTag = juce::String (plugintitle::formatTag (p.getPluginDescription().pluginFormatName.toStdString(), isBridged32 (p)));
+        shown = composeTitle();
+        setSandboxedEditorTitle (p, shown); // (a plugin in a separate process: its own window's title)
         crashguard::note (("opening the editor of " + plugin.getName()).toStdString()); // session breadcrumb (round 111)
         juce::AudioProcessorEditor* editor = plugin.createEditorIfNeeded();
         if (editor == nullptr)
@@ -1752,6 +1759,32 @@ public:
     // what reopening the editor elsewhere needs (issue #116: Detached closes it and opens it again, never re-parents it)
     std::shared_ptr<void> keepAlive() const { return owner; }
     const juce::String& hostTitle() const noexcept { return title; }
+    // Round 190zs (issues #521 / #522): what the window's title bar says. A Mixer slot's plugin: "<plugin> - <insert>
+    // (slot N)" as LYNX's own effect windows (its name as the slot shows it, so a renamed slot or insert follows within a
+    // second); anything else: the title it was opened with. The format after the name ("ZL Equalizer 2 [VST3]") while the
+    // LYNX extra "plugins.formatInTitle" is on (core/PluginTitle.h).
+    juce::String composeTitle() const
+    {
+        const auto withFormat = plugintitle::showFormat;
+        if (context.engine != nullptr && context.track >= 0 && context.slot >= 0)
+        {
+            const auto& mixer = context.engine->getSong().mixer;
+            if (context.track < (int) mixer.size() && context.slot < (int) mixer[(std::size_t) context.track].effects.size())
+            {
+                auto name = quickpick::slotName (*context.engine, mixer[(std::size_t) context.track].effects[(std::size_t) context.slot]);
+                if (name.isEmpty())
+                    name = title.isNotEmpty() ? title : plugin.getName();
+                const auto insertName = context.track == 0 ? tr ("Master") : lynx::utf8text::toJuce (mixer[(std::size_t) context.track].name);
+                const auto where = insertName.isNotEmpty() ? insertName : tr ("Insert {0}", { juce::String (context.track) });
+                return juce::String::fromUTF8 (plugintitle::forSlot (name.toStdString(), formatTag.toStdString(), withFormat, where.toStdString(),
+                                                                     tr ("slot {0}", { juce::String (context.slot + 1) }).toStdString())
+                                                   .c_str());
+            }
+        }
+        const auto name = title.isNotEmpty() ? title : plugin.getName(); // (#521: never an empty title)
+        return juce::String::fromUTF8 (plugintitle::nameWithFormat (name.toStdString(), formatTag.toStdString(), withFormat).c_str());
+    }
+    const juce::String& shownTitle() const noexcept { return shown; }
     const PluginWindows::WrapperContext& getContext() const noexcept { return context; }
 
     // tests / shots: the periodic check now (the crash notice follows the plugin), and the window's content
@@ -1933,6 +1966,10 @@ protected:
     // closeEditor's two steps (issue #495): the host off the screen, then the editor (the content) deleted
     virtual void hideHost() = 0;
     virtual void removeEditor() = 0;
+    // round 190zs (#521 / #522): the window shows a new title (the slot or insert renamed, the format switch moved)
+    virtual void retitle (const juce::String& newTitle, bool again) = 0;
+    juce::String formatTag; // "VST3", "VST2 32-bit"... (empty: none to show)
+    juce::String shown;     // the title shown now (composeTitle)
     bool editorResizable = false;
     bool keysFromPluginView = false; // issue #96: the editor's unused keys come back (listenForKeysPluginLeaves)
     bool editorClosed = false, hostStopped = false;
@@ -1953,6 +1990,18 @@ private:
         // the Plugin picker's picture of this plugin (round 171c): its editor once it has been drawn for a while
         if (++ticks == 15 && shownEditor != nullptr && shownEditor->isShowing() && ! hostMinimised())
             pluginthumbs::captureEditor (thumbKey, *shownEditor);
+        // round 190zs (#521): the title follows the slot's and the insert's names and the format switch (once a second);
+        // and it is written once more 0.3 s and 2 s after the window opened, so a window manager that read the window's
+        // title before it was there (an empty title bar until the window was used again) gets it
+        if (ticks % 10 == 5)
+            if (auto now = composeTitle(); now != shown)
+            {
+                shown = now;
+                retitle (shown, false);
+                setSandboxedEditorTitle (plugin, shown);
+            }
+        if (ticks == 3 || ticks == 20)
+            retitle (shown, true);
         const auto mouse = juce::Desktop::getInstance().getMainMouseSource().getScreenPosition().roundToInt();
         const auto active = hostActive() || (host.isShowing() && host.getScreenBounds().contains (mouse));
         if (auto* wrapped = dynamic_cast<WrappedEditor*> (shownContent))
@@ -2031,6 +2080,7 @@ public:
         : DocumentWindow (title, theme::colour::bg1, DocumentWindow::closeButton | DocumentWindow::minimiseButton, windowhints::addToDesktopNow),
           EditorHost (std::move (keepAlive), p, title, std::move (context))
     {
+        setName (shownTitle()); // (round 190zs, #521 / #522: composed by the host; set before the window is on the desktop)
         setUsingNativeTitleBar (true);
         useClassicRendering();
         if (keysFromPluginView)
@@ -2041,6 +2091,7 @@ public:
         setResizable (editorResizable, false);
         centreWithSize (getWidth(), getHeight());
         windowhints::show (*this, placeKeyFor (getContext())); // (round 190xm, issue #487: placed and sized before it is shown)
+        windowhints::setTitle (*this, getName(), true); // (round 190zs, #521: EWMH's _NET_WM_NAME too, from the start)
         revealEditorWhenReady (*this); // (round 190xd: the VST3 view attaches once this window is on the screen)
         keepAboveMainWindow (*this);
         startHost();
@@ -2136,6 +2187,8 @@ public:
     void removeEditor() override { clearContentComponent(); }
 
     void closeButtonPressed() override { closeHostOf (key()); }
+
+    void retitle (const juce::String& newTitle, bool again) override { windowhints::setTitle (*this, newTitle, again); }
 
     juce::Component& hostComponent() override { return *this; }
     bool hostActive() override { return isActiveWindow(); }
@@ -2287,7 +2340,7 @@ public:
         : EditorHost (std::move (keepAlive), p, title, std::move (context)),
           workspace (w)
     {
-        setName (title);
+        setName (shownTitle()); // (round 190zs, #521 / #522)
         setOpaque (true);
         setWantsKeyboardFocus (true);
         for (auto* b : { &minimiseButton, &closeButton })
@@ -2369,6 +2422,11 @@ public:
     bool hostMinimised() override { return minimised; }
 
     void hideHost() override { setVisible (false); }
+    void retitle (const juce::String& newTitle, bool) override // (round 190zs: drawn in its own title strip)
+    {
+        setName (newTitle);
+        repaint (getLocalBounds().removeFromTop (titleHeight));
+    }
 
     // the UI goes before the plugin (which may die together with the host's keep-alive)
     void removeEditor() override
@@ -2485,7 +2543,7 @@ public:
         if (titlePresets != nullptr && titlePresets->getParentComponent() == this)
             text.setRight (titlePresets->getX() - 6);
         // FL's two tones (round 190in, FW-5): "Name" bright, " (target)" dim
-        const auto title = hostTitle();
+        const auto title = getName(); // (round 190zs: the composed title, #521 / #522)
         const auto open = title.lastIndexOf (" (");
         const auto head = open > 0 && title.endsWithChar (')') ? title.substring (0, open) : title;
         g.setColour (colour::textPrimary);

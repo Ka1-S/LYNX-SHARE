@@ -228,6 +228,33 @@ void prepare (juce::Component&, const juce::String&) {}
 Seen seenForTest (juce::Component&) { return {}; }
 #endif
 
+void setTitle (juce::Component& window, const juce::String& title, bool again)
+{
+    const auto changed = window.getName() != title;
+    window.setName (title); // (JUCE: the peer's title, X11 WM_NAME)
+   #if JUCE_LINUX || JUCE_BSD
+    if (auto* peer = window.getPeer(); peer != nullptr && &peer->getComponent() == &window && x11::available() && (changed || again))
+    {
+        if (! changed)
+            peer->setTitle (title); // (WM_NAME written again: a property change the window manager sees)
+        x11::setName (peer->getNativeHandle(), title);
+    }
+   #else
+    juce::ignoreUnused (changed, again);
+   #endif
+}
+
+juce::String titleSeenForTest (juce::Component& window)
+{
+   #if JUCE_LINUX || JUCE_BSD
+    if (auto* peer = window.getPeer(); peer != nullptr && x11::available())
+        return x11::readNames (peer->getNativeHandle());
+   #else
+    juce::ignoreUnused (window);
+   #endif
+    return {};
+}
+
 void show (juce::Component& window, const juce::String& placeKey)
 {
     prepare (window, placeKey);

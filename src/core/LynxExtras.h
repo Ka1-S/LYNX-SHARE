@@ -515,6 +515,10 @@ inline constexpr Item items[] = {
     { "plugins.crashProneSeparate", TR_NOOP ("Plugins"), TR_NOOP ("Crash-prone plugins run in a separate process (LYNX)"),
       TR_NOOP ("Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here."),
       "ui-options.txt:crashProneSeparate" },
+    // issue #522 (round 190zs, core/PluginTitle.h): visual only, on by default; FL's plugin windows show no format
+    { "plugins.formatInTitle", TR_NOOP ("Plugins"), TR_NOOP ("Plugin format in plugin window titles (LYNX)"),
+      TR_NOOP ("A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here."),
+      "ui-options.txt:pluginFormatInTitle" },
     // issue #501 (round 190yr, ui/Motion.h smoothView): visual only, on by default and in FL-exact (FL's animations glide too)
     { "appearance.smoothView", TR_NOOP ("Appearance"), TR_NOOP ("The wheel's zoom and scroll glide into place"),
       TR_NOOP ("In the Playlist and the Piano roll a notch of the wheel scrolls, and Ctrl+wheel zooms, with a short ease-out instead of a jump, so the eye keeps its place. The Playlist's zoom glides where its window is drawn with the GPU (elsewhere it jumps, to keep drawing light). Off: both jump at once. Also switched off, with every other interface animation, by Settings › General › Animations."),

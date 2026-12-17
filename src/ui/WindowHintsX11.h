@@ -23,6 +23,10 @@ bool hasSizeLimits (void* window);
 // asks the window manager for the frame it will give the window (EWMH _NET_REQUEST_FRAME_EXTENTS) and waits up to
 // `timeoutMs` for its answer; false when the window manager doesn't do that or didn't answer
 bool requestFrame (void* window, int timeoutMs);
+// Round 190zs (issue #521): the title as EWMH's _NET_WM_NAME (UTF-8; JUCE writes only WM_NAME), written again even when
+// unchanged so the window manager gets a PropertyNotify for it; and both names as the X server has them (checks)
+void setName (void* window, const juce::String& title);
+juce::String readNames (void* window);
 
 struct Read
 {

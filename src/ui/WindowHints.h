@@ -53,6 +53,14 @@ juce::DialogWindow* launchAsync (juce::DialogWindow::LaunchOptions& options);
 // them at the time of mapping need prepare). Once per native window; the size hints follow the window from then on.
 void markSecondaryWindow (juce::Component& window);
 
+// Round 190zs (issue #521: a plugin window's title bar sometimes stayed empty on Linux until the window was used again):
+// names the window (JUCE writes the X11 WM_NAME) and, on Linux, writes EWMH's _NET_WM_NAME too, which window managers
+// read first. `again`: written even when the name is the same, so the window manager gets a property change for it (a
+// window manager that read the title before it was there catches up). Elsewhere: setName.
+void setTitle (juce::Component& window, const juce::String& title, bool again = false);
+// (checks) "WM_NAME=...|_NET_WM_NAME=..." as the X server has them for the window (Linux; empty elsewhere)
+juce::String titleSeenForTest (juce::Component& window);
+
 // tests: the hints a window's native window carries (Linux; empty elsewhere)
 struct Seen
 {
