@@ -874,7 +874,7 @@
 "faq.q4": "FL Studioのプロジェクトは開けますか？ 失われるものは？",
 "faq.a4": "<p><code>ファイル › 開く...</code> は <code>.flp</code> ファイルとFL Studioのzip形式のループパッケージ (<code>.zip</code>) を読み込みます。チャンネル、サンプル、パターン、アレンジ、オートメーション、ミキサー、インストール済みのサードパーティプラグインに対応します。FL Studioのネイティブプラグインは再現したエンジンで鳴り、大半は完全または完全に近く、一部は近似です。FLEXパックは開きません。インポートレポートに、近似したものや省いたものが一覧されます。<a href=\"/wiki/coming-from-fl-studio/\">FL Studioから来た方へ</a>をご覧ください。</p>",
 "faq.q5": "Ableton Liveのセットは開けますか？",
-"faq.a5": "<p>はい。Live 11と12で保存したセット (<code>.als</code>) を開けます。トラック、クリップ、ミキサー設定、オートメーション、VST2またはVST3プラグインが読み込まれます。Rack と Drum Rack はチェーンとマクロごと読み込まれ、Live標準のエフェクトとインストゥルメントの多く (EQ Eight、Compressor、Reverb、Auto Filter、Simpler、Driftなど) はLYNX SHARE独自のものになり、ほかは外されてインポートレポートに一覧で出ます。<a href=\"/wiki/coming-from-ableton/\">Ableton Liveから移る方へ</a>をご覧ください。</p>",
+"faq.a5": "<p>はい。Live 11と12で保存したセット (<code>.als</code>) を開けます。トラック、クリップ、ミキサー設定、オートメーション、VST2またはVST3プラグインが読み込まれます。Rack と Drum Rack はチェーンとマクロごと読み込まれ、Live標準のエフェクトとインストゥルメントの多く (EQ Eight、Compressor、Reverb、Auto Filter、Simpler、Driftなど) はLYNX SHARE独自のものになり、ほかは外されてインポートレポートに一覧で出ます。Liveのグルーヴファイル (<code>.agr</code>) はGroove Poolで開けます。<a href=\"/wiki/coming-from-ableton/\">Ableton Liveから移る方へ</a>をご覧ください。</p>",
 "faq.q6": "FL Studio Mobileのプロジェクトは開けますか？",
 "faq.a6": "<p>一部のみです。<code>.flm</code> は、アレンジ、サンプル、ドラムキット、DW SamplerとDirectWaveのプログラム、Slicer、MiniSynth、Transistor Bass、3x Osc、GMSynth、SuperSawのインストゥルメント、FL Studio Mobileのエフェクト、オートメーション、コードセットとともに開きます。ほかのインストゥルメントは内蔵シンセで鳴ります。</p>",
 "faq.q7": "プロジェクトをFL StudioやLiveに戻せますか？",

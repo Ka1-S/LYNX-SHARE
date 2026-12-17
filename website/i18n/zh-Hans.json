@@ -874,7 +874,7 @@
 "faq.q4": "它能打开我的 FL Studio 工程吗？会丢失什么？",
 "faq.a4": "<p><code>文件 › 打开...</code> 可读取 <code>.flp</code> 文件和 FL Studio 的压缩循环包（<code>.zip</code>）：通道、采样、样式、编排、自动化、混音器以及你已安装的第三方插件。FL Studio 的原生插件在重建的引擎上播放，其中大多数是精确或近乎精确的，少数是近似的。FLEX 包永远不会被打开。导入报告会列出哪些内容被近似处理或略去。见<a href=\"/wiki/coming-from-fl-studio/\">从 FL Studio 转来</a>。</p>",
 "faq.q5": "它能打开 Ableton Live 套装吗？",
-"faq.a5": "<p>可以，支持 Live 11 和 12 保存的套装（<code>.als</code>）：轨道、片段、混音器设置、自动化以及 VST2 或 VST3 插件。机架和 Drum Rack 会连同链和宏一起导入，Live 自己的许多效果器和乐器（EQ Eight、Compressor、Reverb、Auto Filter、Simpler、Drift 等）会变成 LYNX SHARE 自己的，其余的会被丢弃并列在导入报告中。见<a href=\"/wiki/coming-from-ableton/\">从 Ableton Live 转来</a>。</p>",
+"faq.a5": "<p>可以，支持 Live 11 和 12 保存的套装（<code>.als</code>）：轨道、片段、混音器设置、自动化以及 VST2 或 VST3 插件。机架和 Drum Rack 会连同链和宏一起导入，Live 自己的许多效果器和乐器（EQ Eight、Compressor、Reverb、Auto Filter、Simpler、Drift 等）会变成 LYNX SHARE 自己的，其余的会被丢弃并列在导入报告中。Live 的律动文件（<code>.agr</code>）可在 Groove Pool 中打开。见<a href=\"/wiki/coming-from-ableton/\">从 Ableton Live 转来</a>。</p>",
 "faq.q6": "它能打开 FL Studio Mobile 工程吗？",
 "faq.a6": "<p>部分支持。<code>.flm</code> 会连同编排、采样、鼓组、DW Sampler 和 DirectWave 程序、Slicer、MiniSynth、Transistor Bass、3x Osc、GMSynth 和 SuperSaw 乐器、FL Studio Mobile 的效果器、自动化和和弦集一起打开。其他乐器用内置合成器播放。</p>",
 "faq.q7": "我能把工程送回 FL Studio 或 Live 吗？",

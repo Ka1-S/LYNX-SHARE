@@ -874,7 +874,7 @@
 "faq.q4": "FL Studio 프로젝트를 열 수 있나요? 빠지는 것은 무엇인가요?",
 "faq.a4": "<p><code>파일 › 열기...</code>는 <code>.flp</code> 파일과 FL Studio의 압축 루프 패키지(<code>.zip</code>)를 읽습니다. 채널, 샘플, 패턴, 어레인지먼트, 오토메이션, 믹서, 설치되어 있는 서드파티 플러그인이 들어옵니다. FL Studio의 네이티브 플러그인은 다시 만든 엔진으로 재생되며, 대부분은 정확하거나 거의 정확하고 일부는 근사치입니다. FLEX 팩은 열리지 않습니다. 가져오기 보고서에 근사치로 처리했거나 빠진 항목이 나열됩니다. <a href=\"/wiki/coming-from-fl-studio/\">FL Studio에서 넘어오기</a>를 참고하세요.</p>",
 "faq.q5": "Ableton Live 세트를 열 수 있나요?",
-"faq.a5": "<p>네, Live 11과 12에서 저장한 세트(<code>.als</code>)를 엽니다. 트랙, 클립, 믹서 설정, 오토메이션, VST2 또는 VST3 플러그인이 들어옵니다. 랙과 Drum Rack은 체인과 매크로와 함께 들어오고, Live 자체의 이펙트와 악기 중 많은 수(EQ Eight, Compressor, Reverb, Auto Filter, Simpler, Drift 등)는 LYNX SHARE 자체의 것으로 바뀌며, 나머지는 빠지고 가져오기 보고서에 나열됩니다. <a href=\"/wiki/coming-from-ableton/\">Ableton Live에서 넘어오기</a>를 참고하세요.</p>",
+"faq.a5": "<p>네, Live 11과 12에서 저장한 세트(<code>.als</code>)를 엽니다. 트랙, 클립, 믹서 설정, 오토메이션, VST2 또는 VST3 플러그인이 들어옵니다. 랙과 Drum Rack은 체인과 매크로와 함께 들어오고, Live 자체의 이펙트와 악기 중 많은 수(EQ Eight, Compressor, Reverb, Auto Filter, Simpler, Drift 등)는 LYNX SHARE 자체의 것으로 바뀌며, 나머지는 빠지고 가져오기 보고서에 나열됩니다. Live의 그루브 파일(<code>.agr</code>)은 Groove Pool에서 열립니다. <a href=\"/wiki/coming-from-ableton/\">Ableton Live에서 넘어오기</a>를 참고하세요.</p>",
 "faq.q6": "FL Studio Mobile 프로젝트를 열 수 있나요?",
 "faq.a6": "<p>일부만 가져옵니다. <code>.flm</code>은 어레인지먼트, 샘플, 드럼 키트, DW Sampler와 DirectWave 프로그램, Slicer, MiniSynth, Transistor Bass, 3x Osc, GMSynth, SuperSaw 악기, FL Studio Mobile의 이펙트, 오토메이션, 코드 세트와 함께 열립니다. 다른 악기는 내장 신스로 재생됩니다.</p>",
 "faq.q7": "프로젝트를 FL Studio나 Live로 다시 보낼 수 있나요?",
