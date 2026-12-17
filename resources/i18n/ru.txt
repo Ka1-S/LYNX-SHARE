@@ -7213,6 +7213,9 @@ countries: ru by kz
 "Piano Roll snap (magnet): \"Main\" follows the snap in the toolbar, or pick this window's own; hold Alt while dragging to ignore it" = "Привязка Piano Roll (магнит): «Основная» следует привязке панели инструментов, или выберите свою для этого окна; удерживайте Alt при перетаскивании, чтобы её игнорировать"
 "Piano Roll snap" = "Привязка Piano Roll"
 "Slide notes" = "Ноты slide"
+"New notes are \"porta\" notes: they glide from the note before them (portamento)" = "Новые ноты — «porta»-ноты: они плавно скользят от предыдущей ноты (портаменто)"
+"Porta notes" = "Ноты porta"
+"Porta notes on/off (new notes)" = "Porta-ноты вкл./выкл. (новые ноты)"
 "Chord stamp" = "Штамп аккорда"
 "Playlist snap (magnet): \"Main\" follows the snap in the toolbar, or pick this window's own; hold Alt while dragging to ignore it" = "Привязка Playlist (магнит): «Основная» следует привязке панели инструментов, или выберите свою для этого окна; удерживайте Alt при перетаскивании, чтобы её игнорировать"
 "Playlist snap" = "Привязка Playlist"
@@ -15191,9 +15194,36 @@ countries: ru by kz
 "{0} failed to load: right-click it > Try again, or rescan all." = "Не удалось загрузить {0}: щёлкните правой кнопкой > Повторить или заново просканируйте всё."
 "{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0} не является файлом горячих клавиш. Выберите файл, сохранённый через Экспорт... в Горячие клавиши."
 "{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}: файл пропал. Найти новые плагины найдёт его, если он перемещён; правая кнопка > Убрать из списка убирает строку."
+# round 190zo-C: the RAM readout's breakdown, the samples' RAM budget
+"Memory" = "Память"
+"Cache settings..." = "Настройки кэша..."
+"Total" = "Всего"
+"LYNX SHARE and the processes it started, as the RAM readout counts them" = "LYNX SHARE и запущенные им процессы, как их считает индикатор RAM"
+"Samples in RAM" = "Сэмплы в RAM"
+"{0} samples decoded into memory, with their time-stretched copies" = "{0} сэмплов декодировано в память, вместе с их растянутыми копиями"
+"Samples read from the disk cache" = "Сэмплы из дискового кэша"
+"{0} long samples mapped from the disk ({1}); the system lets these pages go when it needs memory" = "{0} длинных сэмплов отображено с диска ({1}); система освобождает эти страницы, когда ей нужна память"
+"{0} steps kept (at most 100 steps or 1 GB)" = "{0} шагов сохранено (не более 100 шагов или 1 ГБ)"
+"Plugins, windows and the rest" = "Плагины, окна и остальное"
+"Plugins loaded inside LYNX SHARE, their editors, the engine, fonts and pictures" = "Плагины, загруженные внутри LYNX SHARE, их редакторы, движок, шрифты и изображения"
+"{0} processes: plugins in a sandbox or a bridge" = "{0} процессов: плагины в песочнице или мосте"
+"Sample copies on disk" = "Копии сэмплов на диске"
+"The disk cache, not memory: decoded and stretched copies of samples" = "Дисковый кэш, а не память: декодированные и растянутые копии сэмплов"
+"Samples in RAM at most" = "Сэмплы в RAM не более"
+"No limit" = "Без ограничения"
+"{0} audio clip samples over it are read from the disk cache" = "{0} сэмплов аудиоклипов сверх него читаются из дискового кэша"
+"Over it, audio clip samples are read from the disk cache instead" = "Сверх него сэмплы аудиоклипов читаются из дискового кэша"
+"[LMB] what the memory is made of" = "[LMB] из чего состоит память"
+"Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Декодированные сэмплы в памяти. Сверх этого сэмплы, которые играют только аудиоклипы, читаются из дискового кэша, как всегда длинные сэмплы: тот же звук, меньше памяти. Автоматически: четверть памяти этого компьютера"
+# round 190zo-D: the .lynx open behind the progress panel
+"Loading samples..." = "Загрузка сэмплов..."
+"Loading samples... {1} of {2}" = "Загрузка сэмплов... {1} из {2}"
+"Play starts once the project has loaded" = "Воспроизведение начнётся, когда проект загрузится"
+"Plugin format in plugin window titles (LYNX)" = "Формат плагина в заголовке его окон (LYNX)"
+"A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "В заголовке окна стороннего плагина после имени указан его формат, например «Compressor [VST3]» (VST2, VST3, CLAP, LV2 или AU; «32-bit» для плагина в 32-битном мосте). FL Studio формат не показывает: выключите для заголовков как в FL. Единственный переключатель — здесь."
+"Delta: hear only what this effect changes" = "Дельта: слышать только то, что меняет этот эффект"
 "Slower animation while LYNX SHARE is in the background (saves CPU)" = "Замедлять анимацию, когда LYNX SHARE в фоне (экономит ЦП)"
 "Off: the playhead and meters keep the Animation rate while another program has the focus" = "Выкл.: курсор воспроизведения и индикаторы сохраняют частоту анимации, пока фокус у другой программы"
-
 # round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
 # round 190zk
 "Effect slots switched by automation fade (LYNX)" = "Слоты эффектов, переключаемые автоматизацией, плавно переходят (LYNX)"
@@ -15201,7 +15231,6 @@ countries: ru by kz
 "Sleeping effect slots show a dim LED (LYNX)" = "Спящие слоты эффектов показывают тусклый индикатор (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "Включено по умолчанию: в слотах эффектов микшера индикатор эффекта, который Умное отключение исключило, пока на входе тишина, становится тусклым, и подсказка объясняет почему; он снова загорается, как только возвращается звук. FL Studio ничего не показывает. Переключатель есть только здесь."
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "Спит: на входе уже какое-то время тишина, поэтому эффект исключён, пока не вернётся звук (Умное отключение)"
-
 # round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "Щёлкните фрагмент, чтобы прослушать"
 "Higher: more slices (softer hits too)" = "Выше: больше фрагментов (и тихие удары)"
@@ -15235,7 +15264,6 @@ countries: ru by kz
 "Fix generate seed" = "Зафиксировать зерно генерации"
 "{0} key / MIDI mapping(s) of rack variation commands are left out" = "{0} назначение(я) клавиш / MIDI для команд вариаций рэка не сохраняются"
 "Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "Регуляторов Live в Utility (Фаза L / R, Ширина, Моно-бас, баланс Live) нет в этой версии: Utility применяет только свою матрицу и баланс: {0}"
-
 # --- round 190zj: Distructor module controls, Vocodex map ruler
 "Wet volume" = "Ур. wet"
 "Filter cut" = "Срез фильтра"
@@ -15263,7 +15291,6 @@ countries: ru by kz
 "Select an audio input and start recording in the Playlist." = "Выбрать аудиовход и начать запись в Playlist."
 "Remix" = "Ремикс"
 "NOTE: You are free to remix songs for personal use.\nJust don't publish them without the author's permission." = "ПРИМЕЧАНИЕ: делать ремиксы для личного использования можно свободно.\nНо не публикуйте их без разрешения автора."
-
 # round 190zg-b
 "Edit the next envelope (wave, volume, panning, stereo separation)" = "Править следующую огибающую (волна, громкость, панорама, стереоразделение)"
 "Cursor to the start" = "Курсор в начало"
@@ -15310,7 +15337,6 @@ countries: ru by kz
 "@arpeggiator knob: Repeat" = "Повтор"
 "@cut group knob: Cut group" = "Группа обрезки"
 "@time stretching: Mode" = "Режим"
-
 # round 190zg (owner decision D6 of round 190zb: the audio editor's undo extras)
 "Undo keys follow Alternate undo mode (LYNX)" = "Клавиши отмены следуют альтернативному режиму отмены (LYNX)"
 "In the audio editor, Ctrl+Z and Ctrl+Alt+Z do what Alternate undo mode gives them everywhere else in LYNX (on: Ctrl+Z steps back). Off, as in FL Studio's Edison: Ctrl+Z switches between undo and redo. Its only switch is here." = "В аудиоредакторе Ctrl+Z и Ctrl+Alt+Z делают то, что им задаёт альтернативный режим отмены везде в LYNX (вкл.: Ctrl+Z — шаг назад). Выкл., как в Edison из FL Studio: Ctrl+Z переключает между отменой и повтором. Переключатель только здесь."
@@ -15325,32 +15351,6 @@ countries: ru by kz
 "For a loopback that stays connected: the round trip can change a little each time a driver starts. Plays the clicks (and the noise) on the ping output a second after the device opens." = "Для постоянно подключенной петли: круговая задержка может немного меняться при каждом запуске драйвера. Играет щелчки (и шум) на выходе пинга через секунду после открытия устройства."
 "Not measured: drivers often report less than the real delay, so takes can land a few ms late. Measure the round trip with a cable (or loopback) from an output to an input." = "Не измерено: драйверы часто сообщают меньшую задержку, чем есть, поэтому дубли могут ложиться на несколько мс позже. Измерьте круговую задержку кабелем (или петлей) с выхода на вход."
 "ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open \"Driver settings...\" and switch your interface on there (and the others off)." = "ASIO4ALL работает с любым устройством, но запоминает устройство для каждой программы: если ничего не слышно, откройте \"Настройки драйвера...\" и включите там свой интерфейс (а остальные выключите)."
-
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Показать скрытые плагины"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Карандаш: перетаскивание рисует кривую от руки  (Linux: если Alt+перетаскивание двигает окно, назначьте Super клавишей перемещения в оконном менеджере)"
-# round 190zo-C: the RAM readout's breakdown, the samples' RAM budget
-"Memory" = "Память"
-"Cache settings..." = "Настройки кэша..."
-"Total" = "Всего"
-"LYNX SHARE and the processes it started, as the RAM readout counts them" = "LYNX SHARE и запущенные им процессы, как их считает индикатор RAM"
-"Samples in RAM" = "Сэмплы в RAM"
-"{0} samples decoded into memory, with their time-stretched copies" = "{0} сэмплов декодировано в память, вместе с их растянутыми копиями"
-"Samples read from the disk cache" = "Сэмплы из дискового кэша"
-"{0} long samples mapped from the disk ({1}); the system lets these pages go when it needs memory" = "{0} длинных сэмплов отображено с диска ({1}); система освобождает эти страницы, когда ей нужна память"
-"{0} steps kept (at most 100 steps or 1 GB)" = "{0} шагов сохранено (не более 100 шагов или 1 ГБ)"
-"Plugins, windows and the rest" = "Плагины, окна и остальное"
-"Plugins loaded inside LYNX SHARE, their editors, the engine, fonts and pictures" = "Плагины, загруженные внутри LYNX SHARE, их редакторы, движок, шрифты и изображения"
-"{0} processes: plugins in a sandbox or a bridge" = "{0} процессов: плагины в песочнице или мосте"
-"Sample copies on disk" = "Копии сэмплов на диске"
-"The disk cache, not memory: decoded and stretched copies of samples" = "Дисковый кэш, а не память: декодированные и растянутые копии сэмплов"
-"Samples in RAM at most" = "Сэмплы в RAM не более"
-"No limit" = "Без ограничения"
-"{0} audio clip samples over it are read from the disk cache" = "{0} сэмплов аудиоклипов сверх него читаются из дискового кэша"
-"Over it, audio clip samples are read from the disk cache instead" = "Сверх него сэмплы аудиоклипов читаются из дискового кэша"
-"[LMB] what the memory is made of" = "[LMB] из чего состоит память"
-"Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Декодированные сэмплы в памяти. Сверх этого сэмплы, которые играют только аудиоклипы, читаются из дискового кэша, как всегда длинные сэмплы: тот же звук, меньше памяти. Автоматически: четверть памяти этого компьютера"
-# round 190zo-D: the .lynx open behind the progress panel
-"Loading samples..." = "Загрузка сэмплов..."
-"Loading samples... {1} of {2}" = "Загрузка сэмплов... {1} из {2}"
-"Play starts once the project has loaded" = "Воспроизведение начнётся, когда проект загрузится"

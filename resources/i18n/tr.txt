@@ -7213,6 +7213,9 @@ countries: tr
 "Piano Roll snap (magnet): \"Main\" follows the snap in the toolbar, or pick this window's own; hold Alt while dragging to ignore it" = "Piano Roll snap'i (mıknatıs): \"Ana\" araç çubuğundaki snap'i izler, ya da bu pencereye özel birini seçin; yok saymak için sürüklerken Alt'ı basılı tutun"
 "Piano Roll snap" = "Piano Roll snap'i"
 "Slide notes" = "Slide notaları"
+"New notes are \"porta\" notes: they glide from the note before them (portamento)" = "Yeni notalar “porta” notalarıdır: önceki notadan kayarak gelirler (portamento)"
+"Porta notes" = "Porta notaları"
+"Porta notes on/off (new notes)" = "Porta notalar aç/kapat (yeni notalar)"
 "Chord stamp" = "Akor damgası"
 "Playlist snap (magnet): \"Main\" follows the snap in the toolbar, or pick this window's own; hold Alt while dragging to ignore it" = "Playlist snap'i (mıknatıs): \"Ana\" araç çubuğundaki snap'i izler, ya da bu pencereye özel birini seçin; yok saymak için sürüklerken Alt'ı basılı tutun"
 "Playlist snap" = "Playlist snap'i"
@@ -15191,9 +15194,36 @@ countries: tr
 "{0} failed to load: right-click it > Try again, or rescan all." = "{0} yüklenemedi: sağ tıklayın > Yeniden dene ya da hepsini yeniden tarayın."
 "{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0} bir kısayol dosyası değil. Kısayolları yönet içinde Dışa aktar... ile kaydedilmiş bir dosya seçin."
 "{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}: dosya kayıp. Yeni plugin bul taşınmışsa onu bulur; sağ tıklayın > Listeden kaldır satırı siler."
+# round 190zo-C: the RAM readout's breakdown, the samples' RAM budget
+"Memory" = "Bellek"
+"Cache settings..." = "Önbellek ayarları..."
+"Total" = "Toplam"
+"LYNX SHARE and the processes it started, as the RAM readout counts them" = "LYNX SHARE ve başlattığı işlemler, RAM göstergesinin saydığı gibi"
+"Samples in RAM" = "RAM'deki sample'lar"
+"{0} samples decoded into memory, with their time-stretched copies" = "Belleğe çözülmüş {0} sample, zaman esnetilmiş kopyalarıyla"
+"Samples read from the disk cache" = "Disk önbelleğinden okunan sample'lar"
+"{0} long samples mapped from the disk ({1}); the system lets these pages go when it needs memory" = "Diskten eşlenmiş {0} uzun sample ({1}); sistem belleğe ihtiyaç duyduğunda bu sayfaları bırakır"
+"{0} steps kept (at most 100 steps or 1 GB)" = "{0} adım tutuluyor (en fazla 100 adım veya 1 GB)"
+"Plugins, windows and the rest" = "Plugin'ler, pencereler ve geri kalanı"
+"Plugins loaded inside LYNX SHARE, their editors, the engine, fonts and pictures" = "LYNX SHARE içinde yüklü plugin'ler, editörleri, motor, yazı tipleri ve resimler"
+"{0} processes: plugins in a sandbox or a bridge" = "{0} süreç: sandbox veya köprüdeki plugin'ler"
+"Sample copies on disk" = "Diskteki sample kopyaları"
+"The disk cache, not memory: decoded and stretched copies of samples" = "Bellek değil, disk önbelleği: sample'ların çözülmüş ve esnetilmiş kopyaları"
+"Samples in RAM at most" = "RAM'deki sample'lar en fazla"
+"No limit" = "Sınır yok"
+"{0} audio clip samples over it are read from the disk cache" = "Bunun üzerindeki {0} ses klibi sample'ı disk önbelleğinden okunuyor"
+"Over it, audio clip samples are read from the disk cache instead" = "Bunun üzerinde ses klibi sample'ları disk önbelleğinden okunur"
+"[LMB] what the memory is made of" = "[LMB] belleğin neyden oluştuğu"
+"Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Bellekte tutulan çözülmüş sample'lar. Bunun üzerinde, yalnızca ses kliplerinin çaldığı sample'lar uzun sample'lar gibi disk önbelleğinden okunur: aynı ses, daha az bellek. Otomatik: bu bilgisayarın belleğinin dörtte biri"
+# round 190zo-D: the .lynx open behind the progress panel
+"Loading samples..." = "Sample'lar yükleniyor..."
+"Loading samples... {1} of {2}" = "Sample'lar yükleniyor... {1}/{2}"
+"Play starts once the project has loaded" = "Proje yüklenince çalma başlar"
+"Plugin format in plugin window titles (LYNX)" = "Plugin pencere başlığında plugin biçimi (LYNX)"
+"A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "Üçüncü taraf bir pluginin pencere başlığı, adından sonra biçimini gösterir: \"Compressor [VST3]\" gibi (VST2, VST3, CLAP, LV2 veya AU; 32 bit köprüdeki bir plugin için \"32-bit\"). FL Studio biçim göstermez: FL başlıkları için kapatın. Tek anahtarı buradadır."
+"Delta: hear only what this effect changes" = "Delta: yalnızca bu efektin değiştirdiğini dinle"
 "Slower animation while LYNX SHARE is in the background (saves CPU)" = "LYNX SHARE arka plandayken daha yavaş animasyon (CPU tasarrufu)"
 "Off: the playhead and meters keep the Animation rate while another program has the focus" = "Kapalı: başka bir program odaktayken çalma imleci ve göstergeler animasyon hızını korur"
-
 # round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
 # round 190zk
 "Effect slots switched by automation fade (LYNX)" = "Otomasyonla açılıp kapanan efekt yuvaları geçişli olur (LYNX)"
@@ -15201,7 +15231,6 @@ countries: tr
 "Sleeping effect slots show a dim LED (LYNX)" = "Uyuyan efekt yuvaları sönük bir LED gösterir (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "Varsayılan olarak açık: Mixer'ın efekt yuvalarında, girişi sessizken Smart disable'ın devre dışı bıraktığı bir efektin LED'i sönükleşir ve ipucu bunu söyler; ses geri gelir gelmez yeniden yanar. FL Studio hiçbir şey göstermez. Tek anahtarı buradadır."
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "Uyuyor: girişi bir süredir sessiz, bu yüzden ses geri gelene kadar bu efekt devre dışı (Smart disable)"
-
 # round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "Dinlemek için bir dilime tıklayın"
 "Higher: more slices (softer hits too)" = "Yüksek: daha çok dilim (yumuşak vuruşlar da)"
@@ -15235,7 +15264,6 @@ countries: tr
 "Fix generate seed" = "Üretim tohumunu sabitle"
 "{0} key / MIDI mapping(s) of rack variation commands are left out" = "Rack varyasyon komutları için {0} tuş / MIDI eşlemesi dışarıda kalır"
 "Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "Utility'nin Live kontrolleri (Faz L / R, Genişlik, Mono bas, Live dengesi) bu sürümde yok: Utility yalnızca matrisini ve dengesini uygular: {0}"
-
 # --- round 190zj: Distructor module controls, Vocodex map ruler
 "Wet volume" = "Wet seviyesi"
 "Filter cut" = "Filtre kesim"
@@ -15263,7 +15291,6 @@ countries: tr
 "Select an audio input and start recording in the Playlist." = "Bir ses girişi seçin ve Playlist'te kayda başlayın."
 "Remix" = "Remiks"
 "NOTE: You are free to remix songs for personal use.\nJust don't publish them without the author's permission." = "NOT: Şarkıları kişisel kullanım için serbestçe remiksleyebilirsiniz.\nAncak sahibinin izni olmadan yayımlamayın."
-
 # round 190zg-b
 "Edit the next envelope (wave, volume, panning, stereo separation)" = "Sonraki envelope'u düzenle (dalga, ses, pan, stereo ayrımı)"
 "Cursor to the start" = "İmleç başa"
@@ -15310,7 +15337,6 @@ countries: tr
 "@arpeggiator knob: Repeat" = "Tekrar"
 "@cut group knob: Cut group" = "Kesme grubu"
 "@time stretching: Mode" = "Mod"
-
 # round 190zg (owner decision D6 of round 190zb: the audio editor's undo extras)
 "Undo keys follow Alternate undo mode (LYNX)" = "Geri alma tuşları alternatif geri alma modunu izler (LYNX)"
 "In the audio editor, Ctrl+Z and Ctrl+Alt+Z do what Alternate undo mode gives them everywhere else in LYNX (on: Ctrl+Z steps back). Off, as in FL Studio's Edison: Ctrl+Z switches between undo and redo. Its only switch is here." = "Ses editöründe Ctrl+Z ve Ctrl+Alt+Z, alternatif geri alma modunun LYNX'in başka her yerinde onlara verdiği işi yapar (açık: Ctrl+Z bir adım geri gider). Kapalı, FL Studio'nun Edison'undaki gibi: Ctrl+Z geri al ile yinele arasında geçiş yapar. Tek anahtarı buradadır."
@@ -15325,32 +15351,6 @@ countries: tr
 "For a loopback that stays connected: the round trip can change a little each time a driver starts. Plays the clicks (and the noise) on the ping output a second after the device opens." = "Bağlı kalan bir loopback için: gidiş-dönüş, sürücü her başladığında biraz değişebilir. Aygıt açıldıktan bir saniye sonra ping çıkışında tıkları (ve gürültüyü) çalar."
 "Not measured: drivers often report less than the real delay, so takes can land a few ms late. Measure the round trip with a cable (or loopback) from an output to an input." = "Ölçülmedi: sürücüler genellikle gerçek gecikmeden daha azını bildirir, bu yüzden kayıtlar birkaç ms geç yerleşebilir. Gidiş-dönüşü bir çıkıştan bir girişe kablo (veya loopback) ile ölçün."
 "ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open \"Driver settings...\" and switch your interface on there (and the others off)." = "ASIO4ALL her aygıtla çalışır, ancak her program için aygıtını hatırlar: hiçbir şey duymuyorsanız \"Sürücü ayarları...\" penceresini açın ve arayüzünüzü orada açın (diğerlerini kapatın)."
-
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Gizli plugin'leri göster"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Kalem: sürükle eğriyi serbest çizer  (Linux: Alt+sürükle pencereyi taşıyorsa, pencere yöneticisinin taşıma tuşunu Super yapın)"
-# round 190zo-C: the RAM readout's breakdown, the samples' RAM budget
-"Memory" = "Bellek"
-"Cache settings..." = "Önbellek ayarları..."
-"Total" = "Toplam"
-"LYNX SHARE and the processes it started, as the RAM readout counts them" = "LYNX SHARE ve başlattığı işlemler, RAM göstergesinin saydığı gibi"
-"Samples in RAM" = "RAM'deki sample'lar"
-"{0} samples decoded into memory, with their time-stretched copies" = "Belleğe çözülmüş {0} sample, zaman esnetilmiş kopyalarıyla"
-"Samples read from the disk cache" = "Disk önbelleğinden okunan sample'lar"
-"{0} long samples mapped from the disk ({1}); the system lets these pages go when it needs memory" = "Diskten eşlenmiş {0} uzun sample ({1}); sistem belleğe ihtiyaç duyduğunda bu sayfaları bırakır"
-"{0} steps kept (at most 100 steps or 1 GB)" = "{0} adım tutuluyor (en fazla 100 adım veya 1 GB)"
-"Plugins, windows and the rest" = "Plugin'ler, pencereler ve geri kalanı"
-"Plugins loaded inside LYNX SHARE, their editors, the engine, fonts and pictures" = "LYNX SHARE içinde yüklü plugin'ler, editörleri, motor, yazı tipleri ve resimler"
-"{0} processes: plugins in a sandbox or a bridge" = "{0} süreç: sandbox veya köprüdeki plugin'ler"
-"Sample copies on disk" = "Diskteki sample kopyaları"
-"The disk cache, not memory: decoded and stretched copies of samples" = "Bellek değil, disk önbelleği: sample'ların çözülmüş ve esnetilmiş kopyaları"
-"Samples in RAM at most" = "RAM'deki sample'lar en fazla"
-"No limit" = "Sınır yok"
-"{0} audio clip samples over it are read from the disk cache" = "Bunun üzerindeki {0} ses klibi sample'ı disk önbelleğinden okunuyor"
-"Over it, audio clip samples are read from the disk cache instead" = "Bunun üzerinde ses klibi sample'ları disk önbelleğinden okunur"
-"[LMB] what the memory is made of" = "[LMB] belleğin neyden oluştuğu"
-"Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Bellekte tutulan çözülmüş sample'lar. Bunun üzerinde, yalnızca ses kliplerinin çaldığı sample'lar uzun sample'lar gibi disk önbelleğinden okunur: aynı ses, daha az bellek. Otomatik: bu bilgisayarın belleğinin dörtte biri"
-# round 190zo-D: the .lynx open behind the progress panel
-"Loading samples..." = "Sample'lar yükleniyor..."
-"Loading samples... {1} of {2}" = "Sample'lar yükleniyor... {1}/{2}"
-"Play starts once the project has loaded" = "Proje yüklenince çalma başlar"

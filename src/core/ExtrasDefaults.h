@@ -144,6 +144,7 @@ inline constexpr std::string_view onSince0135[] = {
     // round 190zg (owner decision D6 of round 190zb, option a): the audio editor's undo keys follow Alternate undo mode, and
     // undo for large samples starts on; "FL-exact" gives FL Edison's (Ctrl+Z toggles, the box starts unticked)
     "audioEditor.alternateUndo", "audioEditor.largeUndo",
+    "plugins.formatInTitle", // issue #522 (round 190zs): "[VST3]" in plugin windows' titles, visual only; "FL-exact" turns it off
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

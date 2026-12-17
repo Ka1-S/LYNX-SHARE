@@ -7214,6 +7214,9 @@ countries: it ch sm
 "Piano Roll snap (magnet): \"Main\" follows the snap in the toolbar, or pick this window's own; hold Alt while dragging to ignore it" = "Snap del Piano Roll (calamita): \"Principale\" segue lo snap della barra degli strumenti, oppure scegli quello di questa finestra; tieni Alt mentre trascini per ignorarlo"
 "Piano Roll snap" = "Snap del Piano Roll"
 "Slide notes" = "Note slide"
+"New notes are \"porta\" notes: they glide from the note before them (portamento)" = "Le nuove note sono note “porta”: scivolano dalla nota precedente (portamento)"
+"Porta notes" = "Note porta"
+"Porta notes on/off (new notes)" = "Note porta on/off (nuove note)"
 "Chord stamp" = "Timbro accordo"
 "Playlist snap (magnet): \"Main\" follows the snap in the toolbar, or pick this window's own; hold Alt while dragging to ignore it" = "Snap della Playlist (calamita): \"Principale\" segue lo snap della barra degli strumenti, oppure scegli quello di questa finestra; tieni Alt mentre trascini per ignorarlo"
 "Playlist snap" = "Snap della Playlist"
@@ -15196,13 +15199,40 @@ countries: it ch sm
 # round 190zc-D (Tools guide rows, plugin when / where lines; machine-translated, native review due)
 
 # round 190zc-W
+# round 190zo-C: the RAM readout's breakdown, the samples' RAM budget
+"Memory" = "Memoria"
+"Cache settings..." = "Impostazioni della cache..."
+"Total" = "Totale"
+"LYNX SHARE and the processes it started, as the RAM readout counts them" = "LYNX SHARE e i processi che ha avviato, come li conta l'indicatore della RAM"
+"Samples in RAM" = "Sample in RAM"
+"{0} samples decoded into memory, with their time-stretched copies" = "{0} sample decodificati in memoria, con le loro copie allungate nel tempo"
+"Samples read from the disk cache" = "Sample letti dalla cache su disco"
+"{0} long samples mapped from the disk ({1}); the system lets these pages go when it needs memory" = "{0} sample lunghi mappati dal disco ({1}); il sistema libera queste pagine quando gli serve memoria"
+"{0} steps kept (at most 100 steps or 1 GB)" = "{0} passi conservati (al massimo 100 passi o 1 GB)"
+"Plugins, windows and the rest" = "Plugin, finestre e il resto"
+"Plugins loaded inside LYNX SHARE, their editors, the engine, fonts and pictures" = "Plugin caricati dentro LYNX SHARE, i loro editor, il motore, i font e le immagini"
+"{0} processes: plugins in a sandbox or a bridge" = "{0} processi: plugin in una sandbox o in un bridge"
+"Sample copies on disk" = "Copie dei sample su disco"
+"The disk cache, not memory: decoded and stretched copies of samples" = "La cache su disco, non la memoria: copie decodificate e allungate dei sample"
+"Samples in RAM at most" = "Sample in RAM al massimo"
+"No limit" = "Nessun limite"
+"{0} audio clip samples over it are read from the disk cache" = "{0} sample di clip audio oltre il limite vengono letti dalla cache su disco"
+"Over it, audio clip samples are read from the disk cache instead" = "Oltre il limite, i sample delle clip audio vengono letti dalla cache su disco"
+"[LMB] what the memory is made of" = "[LMB] di cosa è fatta la memoria"
+"Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Sample decodificati tenuti in memoria. Oltre questo valore, i sample suonati solo da clip audio vengono letti dalla cache su disco, come succede sempre per i sample lunghi: lo stesso suono, meno memoria. Automatico: un quarto della memoria di questo computer"
+# round 190zo-D: the .lynx open behind the progress panel
+"Loading samples..." = "Caricamento dei campioni..."
+"Loading samples... {1} of {2}" = "Caricamento dei campioni... {1} di {2}"
+"Play starts once the project has loaded" = "La riproduzione parte quando il progetto è caricato"
+"Plugin format in plugin window titles (LYNX)" = "Formato del plugin nel titolo delle sue finestre (LYNX)"
+"A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "Il titolo della finestra di un plugin di terze parti indica il formato dopo il nome, come \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 o AU; \"32-bit\" per un plugin nel ponte a 32 bit). FL Studio non mostra il formato: disattiva per i titoli di FL. L'unico interruttore è qui."
+"Delta: hear only what this effect changes" = "Delta: ascolta solo ciò che questo effetto cambia"
 # round 190zk
 "Effect slots switched by automation fade (LYNX)" = "Gli slot effetto commutati dall'automazione fanno dissolvenza (LYNX)"
 "On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "Attiva di default: quando un clip di automazione accende o spegne uno slot effetto del Mixer, lo slot fa una dissolvenza incrociata di circa 3 ms, come fa il suo interruttore, così il cambio non fa mai clic. Spenta, come in FL Studio: lo slot si accende o si spegne subito. Il suo unico interruttore è qui."
 "Sleeping effect slots show a dim LED (LYNX)" = "Gli slot effetto addormentati mostrano un LED attenuato (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "Attiva di default: negli slot effetto del Mixer, il LED di un effetto che lo Smart disable ha escluso mentre il suo ingresso è in silenzio si attenua, e il suggerimento lo dice; si riaccende appena torna il suono. FL Studio non mostra nulla. Il suo unico interruttore è qui."
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "Addormentato: il suo ingresso è in silenzio da un po', quindi questo effetto è escluso finché non torna il suono (Smart disable)"
-
 # round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "Clicca una fetta per ascoltarla"
 "Higher: more slices (softer hits too)" = "Più alto: più fette (anche i colpi deboli)"
@@ -15236,7 +15266,6 @@ countries: it ch sm
 "Fix generate seed" = "Blocca il seme di generazione"
 "{0} key / MIDI mapping(s) of rack variation commands are left out" = "{0} assegnazione/i di tasto / MIDI dei comandi di variazione del rack vengono tralasciate"
 "Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "I controlli Live di Utility (Fase L / R, Ampiezza, Bassi mono, bilanciamento Live) non esistono in questa versione: Utility applica solo la sua matrice e il bilanciamento: {0}"
-
 # --- round 190zj: Distructor module controls, Vocodex map ruler
 "Wet volume" = "Vol. wet"
 "Filter cut" = "Taglio filtro"
@@ -15264,7 +15293,6 @@ countries: it ch sm
 "Select an audio input and start recording in the Playlist." = "Scegli un ingresso audio e inizia a registrare nella Playlist."
 "Remix" = "Remix"
 "NOTE: You are free to remix songs for personal use.\nJust don't publish them without the author's permission." = "NOTA: puoi remixare i brani per uso personale.\nMa non pubblicarli senza il permesso dell'autore."
-
 # round 190zg-b
 "Edit the next envelope (wave, volume, panning, stereo separation)" = "Modifica l'inviluppo successivo (onda, volume, panning, separazione stereo)"
 "Cursor to the start" = "Cursore all'inizio"
@@ -15311,7 +15339,6 @@ countries: it ch sm
 "@arpeggiator knob: Repeat" = "Ripetizioni"
 "@cut group knob: Cut group" = "Gruppo"
 "@time stretching: Mode" = "Modo"
-
 # round 190zg (owner decision D6 of round 190zb: the audio editor's undo extras)
 "Undo keys follow Alternate undo mode (LYNX)" = "I tasti annulla seguono la modalità annulla alternativa (LYNX)"
 "In the audio editor, Ctrl+Z and Ctrl+Alt+Z do what Alternate undo mode gives them everywhere else in LYNX (on: Ctrl+Z steps back). Off, as in FL Studio's Edison: Ctrl+Z switches between undo and redo. Its only switch is here." = "Nell'editor audio, Ctrl+Z e Ctrl+Alt+Z fanno ciò che la modalità annulla alternativa assegna loro nel resto di LYNX (attiva: Ctrl+Z torna indietro di un passo). Disattiva, come in Edison di FL Studio: Ctrl+Z alterna tra annulla e ripeti. Il suo unico interruttore è qui."
@@ -15326,32 +15353,6 @@ countries: it ch sm
 "For a loopback that stays connected: the round trip can change a little each time a driver starts. Plays the clicks (and the noise) on the ping output a second after the device opens." = "Per un loopback che resta collegato: l'andata e ritorno può cambiare un po' a ogni avvio di un driver. Suona i clic (e il rumore) sull'uscita del ping un secondo dopo l'apertura del dispositivo."
 "Not measured: drivers often report less than the real delay, so takes can land a few ms late. Measure the round trip with a cable (or loopback) from an output to an input." = "Non misurato: i driver spesso dichiarano meno del ritardo reale, quindi le take possono finire qualche ms in ritardo. Misura l'andata e ritorno con un cavo (o loopback) da un'uscita a un ingresso."
 "ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open \"Driver settings...\" and switch your interface on there (and the others off)." = "ASIO4ALL funziona con qualsiasi dispositivo, ma ricorda il dispositivo per ogni programma: se non senti niente, apri \"Impostazioni del driver...\" e attiva lì la tua interfaccia (e disattiva le altre)."
-
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Mostra i plugin nascosti"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Penna: trascina disegna la curva a mano libera  (Linux: se Alt+trascina sposta la finestra, imposta Super come tasto di spostamento del window manager)"
-# round 190zo-C: the RAM readout's breakdown, the samples' RAM budget
-"Memory" = "Memoria"
-"Cache settings..." = "Impostazioni della cache..."
-"Total" = "Totale"
-"LYNX SHARE and the processes it started, as the RAM readout counts them" = "LYNX SHARE e i processi che ha avviato, come li conta l'indicatore della RAM"
-"Samples in RAM" = "Sample in RAM"
-"{0} samples decoded into memory, with their time-stretched copies" = "{0} sample decodificati in memoria, con le loro copie allungate nel tempo"
-"Samples read from the disk cache" = "Sample letti dalla cache su disco"
-"{0} long samples mapped from the disk ({1}); the system lets these pages go when it needs memory" = "{0} sample lunghi mappati dal disco ({1}); il sistema libera queste pagine quando gli serve memoria"
-"{0} steps kept (at most 100 steps or 1 GB)" = "{0} passi conservati (al massimo 100 passi o 1 GB)"
-"Plugins, windows and the rest" = "Plugin, finestre e il resto"
-"Plugins loaded inside LYNX SHARE, their editors, the engine, fonts and pictures" = "Plugin caricati dentro LYNX SHARE, i loro editor, il motore, i font e le immagini"
-"{0} processes: plugins in a sandbox or a bridge" = "{0} processi: plugin in una sandbox o in un bridge"
-"Sample copies on disk" = "Copie dei sample su disco"
-"The disk cache, not memory: decoded and stretched copies of samples" = "La cache su disco, non la memoria: copie decodificate e allungate dei sample"
-"Samples in RAM at most" = "Sample in RAM al massimo"
-"No limit" = "Nessun limite"
-"{0} audio clip samples over it are read from the disk cache" = "{0} sample di clip audio oltre il limite vengono letti dalla cache su disco"
-"Over it, audio clip samples are read from the disk cache instead" = "Oltre il limite, i sample delle clip audio vengono letti dalla cache su disco"
-"[LMB] what the memory is made of" = "[LMB] di cosa è fatta la memoria"
-"Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Sample decodificati tenuti in memoria. Oltre questo valore, i sample suonati solo da clip audio vengono letti dalla cache su disco, come succede sempre per i sample lunghi: lo stesso suono, meno memoria. Automatico: un quarto della memoria di questo computer"
-# round 190zo-D: the .lynx open behind the progress panel
-"Loading samples..." = "Caricamento dei campioni..."
-"Loading samples... {1} of {2}" = "Caricamento dei campioni... {1} di {2}"
-"Play starts once the project has loaded" = "La riproduzione parte quando il progetto è caricato"

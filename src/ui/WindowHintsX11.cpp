@@ -117,6 +117,34 @@ void setTransientDialog (void* window, void* parent, bool ownTitleBar)
     x->xChangeProperty (d, w, atom (d, "_NET_WM_WINDOW_TYPE"), XA_ATOM, 32, PropModeReplace, (const unsigned char*) types.data(), (int) types.size());
 }
 
+void setName (void* window, const juce::String& title)
+{
+    auto* d = display();
+    if (d == nullptr || window == nullptr)
+        return;
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    auto* x = juce::X11Symbols::getInstance();
+    const auto* utf8 = title.toRawUTF8();
+    x->xChangeProperty (d, idOf (window), atom (d, "_NET_WM_NAME"), atom (d, "UTF8_STRING"), 8, PropModeReplace, (const unsigned char*) utf8,
+                        (int) std::strlen (utf8));
+    x->xFlush (d);
+}
+
+juce::String readNames (void* window)
+{
+    auto* d = display();
+    if (d == nullptr || window == nullptr)
+        return {};
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    auto text = [d, window] (Atom property) {
+        juce::XWindowSystemUtilities::GetXProperty prop (d, idOf (window), property, 0, 1024, false, AnyPropertyType);
+        if (! prop.success || prop.data == nullptr || prop.actualFormat != 8)
+            return juce::String ("<none>");
+        return juce::String::fromUTF8 ((const char*) prop.data, (int) prop.numItems);
+    };
+    return "WM_NAME=" + text (XA_WM_NAME) + "|_NET_WM_NAME=" + text (atom (d, "_NET_WM_NAME"));
+}
+
 void setSizeHints (void* window, juce::Rectangle<int> bounds, juce::Point<int> minSize, juce::Point<int> maxSize)
 {
     auto* d = display();

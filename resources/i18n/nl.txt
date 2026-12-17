@@ -7213,6 +7213,9 @@ countries: nl be
 "Piano Roll snap (magnet): \"Main\" follows the snap in the toolbar, or pick this window's own; hold Alt while dragging to ignore it" = "Piano Roll-snap (magneet): \"Hoofd\" volgt de snap in de werkbalk, of kies een eigen snap voor dit venster; houd Alt ingedrukt tijdens het slepen om hem te negeren"
 "Piano Roll snap" = "Piano Roll-snap"
 "Slide notes" = "Slide-noten"
+"New notes are \"porta\" notes: they glide from the note before them (portamento)" = "Nieuwe noten zijn \"porta\"-noten: ze glijden vanaf de noot ervoor (portamento)"
+"Porta notes" = "Porta-noten"
+"Porta notes on/off (new notes)" = "Porta-noten aan/uit (nieuwe noten)"
 "Chord stamp" = "Akkoordstempel"
 "Playlist snap (magnet): \"Main\" follows the snap in the toolbar, or pick this window's own; hold Alt while dragging to ignore it" = "Playlist-snap (magneet): \"Hoofd\" volgt de snap in de werkbalk, of kies een eigen snap voor dit venster; houd Alt ingedrukt tijdens het slepen om hem te negeren"
 "Playlist snap" = "Playlist-snap"
@@ -15191,9 +15194,36 @@ countries: nl be
 "{0} failed to load: right-click it > Try again, or rescan all." = "{0} kon niet worden geladen: klik met rechts > Opnieuw proberen, of scan alles opnieuw."
 "{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0} is geen sneltoetsenbestand. Kies een bestand dat met Exporteren... bij Sneltoetsen beheren is bewaard."
 "{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}: het bestand is weg. Nieuwe plugins zoeken vindt het als het is verplaatst; rechtsklikken > Verwijderen uit de lijst haalt de rij weg."
+# round 190zo-C: the RAM readout's breakdown, the samples' RAM budget
+"Memory" = "Geheugen"
+"Cache settings..." = "Cache-instellingen..."
+"Total" = "Totaal"
+"LYNX SHARE and the processes it started, as the RAM readout counts them" = "LYNX SHARE en de processen die het startte, zoals de RAM-weergave ze telt"
+"Samples in RAM" = "Samples in het RAM"
+"{0} samples decoded into memory, with their time-stretched copies" = "{0} samples gedecodeerd in het geheugen, met hun time-stretch-kopieën"
+"Samples read from the disk cache" = "Samples gelezen uit de schijfcache"
+"{0} long samples mapped from the disk ({1}); the system lets these pages go when it needs memory" = "{0} lange samples vanaf de schijf gemapt ({1}); het systeem geeft deze pagina's vrij als het geheugen nodig heeft"
+"{0} steps kept (at most 100 steps or 1 GB)" = "{0} stappen bewaard (hoogstens 100 stappen of 1 GB)"
+"Plugins, windows and the rest" = "Plugins, vensters en de rest"
+"Plugins loaded inside LYNX SHARE, their editors, the engine, fonts and pictures" = "Plugins geladen in LYNX SHARE, hun editors, de engine, lettertypen en afbeeldingen"
+"{0} processes: plugins in a sandbox or a bridge" = "{0} processen: plugins in een sandbox of een bridge"
+"Sample copies on disk" = "Samplekopieën op schijf"
+"The disk cache, not memory: decoded and stretched copies of samples" = "De schijfcache, geen geheugen: gedecodeerde en uitgerekte kopieën van samples"
+"Samples in RAM at most" = "Samples in het RAM maximaal"
+"No limit" = "Geen limiet"
+"{0} audio clip samples over it are read from the disk cache" = "{0} audioclip-samples erboven worden uit de schijfcache gelezen"
+"Over it, audio clip samples are read from the disk cache instead" = "Erboven worden audioclip-samples uit de schijfcache gelezen"
+"[LMB] what the memory is made of" = "[LMB] waaruit het geheugen bestaat"
+"Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Gedecodeerde samples in het geheugen. Daarboven worden samples die alleen audioclips afspelen uit de schijfcache gelezen, zoals lange samples altijd: hetzelfde geluid, minder geheugen. Automatisch: een kwart van het geheugen van deze computer"
+# round 190zo-D: the .lynx open behind the progress panel
+"Loading samples..." = "Samples laden..."
+"Loading samples... {1} of {2}" = "Samples laden... {1} van {2}"
+"Play starts once the project has loaded" = "Het afspelen begint zodra het project is geladen"
+"Plugin format in plugin window titles (LYNX)" = "Pluginformaat in de titel van pluginvensters (LYNX)"
+"A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here." = "De venstertitel van een plugin van derden toont na de naam het formaat, zoals \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 of AU; \"32-bit\" voor een plugin in de 32-bits brug). FL Studio toont geen formaat: zet dit uit voor de titels van FL. De enige schakelaar staat hier."
+"Delta: hear only what this effect changes" = "Delta: hoor alleen wat dit effect verandert"
 "Slower animation while LYNX SHARE is in the background (saves CPU)" = "Tragere animatie terwijl LYNX SHARE op de achtergrond staat (bespaart CPU)"
 "Off: the playhead and meters keep the Animation rate while another program has the focus" = "Uit: de afspeelkop en meters houden de animatiesnelheid terwijl een ander programma de focus heeft"
-
 # round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
 # round 190zk
 "Effect slots switched by automation fade (LYNX)" = "Effectslots die door automation schakelen faden (LYNX)"
@@ -15201,7 +15231,6 @@ countries: nl be
 "Sleeping effect slots show a dim LED (LYNX)" = "Slapende effectslots tonen een gedimde led (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "Standaard aan: in de effectslots van de Mixer wordt de led van een effect dat Smart disable overslaat terwijl de ingang stil is gedimd, en de hint zegt waarom; hij licht weer op zodra er geluid terugkomt. FL Studio toont niets. De enige schakelaar staat hier."
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "Slaapt: de ingang is al een tijdje stil, dus dit effect wordt overgeslagen tot er weer geluid komt (Smart disable)"
-
 # round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "Klik op een slice om hem te horen"
 "Higher: more slices (softer hits too)" = "Hoger: meer slices (ook zachte slagen)"
@@ -15235,7 +15264,6 @@ countries: nl be
 "Fix generate seed" = "Generatieseed vastzetten"
 "{0} key / MIDI mapping(s) of rack variation commands are left out" = "{0} toets- / MIDI-toewijzing(en) van rackvariatie-opdrachten vervallen"
 "Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "De Live-regelaars van Utility (Fase L / R, Breedte, Mono-bas, Live-balans) bestaan niet in deze versie: Utility speelt alleen zijn matrix en balans: {0}"
-
 # --- round 190zj: Distructor module controls, Vocodex map ruler
 "Wet volume" = "Wet-volume"
 "Filter cut" = "Filtercut"
@@ -15263,7 +15291,6 @@ countries: nl be
 "Select an audio input and start recording in the Playlist." = "Een audio-ingang kiezen en opnemen in de Playlist."
 "Remix" = "Remix"
 "NOTE: You are free to remix songs for personal use.\nJust don't publish them without the author's permission." = "LET OP: je mag nummers vrij remixen voor eigen gebruik.\nPubliceer ze alleen niet zonder toestemming van de maker."
-
 # round 190zg-b
 "Edit the next envelope (wave, volume, panning, stereo separation)" = "Volgende envelope bewerken (golf, volume, panning, stereoscheiding)"
 "Cursor to the start" = "Cursor naar het begin"
@@ -15310,7 +15337,6 @@ countries: nl be
 "@arpeggiator knob: Repeat" = "Herhalen"
 "@cut group knob: Cut group" = "Cut-groep"
 "@time stretching: Mode" = "Modus"
-
 # round 190zg (owner decision D6 of round 190zb: the audio editor's undo extras)
 "Undo keys follow Alternate undo mode (LYNX)" = "Ongedaan-maaktoetsen volgen de alternatieve modus voor ongedaan maken (LYNX)"
 "In the audio editor, Ctrl+Z and Ctrl+Alt+Z do what Alternate undo mode gives them everywhere else in LYNX (on: Ctrl+Z steps back). Off, as in FL Studio's Edison: Ctrl+Z switches between undo and redo. Its only switch is here." = "In de audio-editor doen Ctrl+Z en Ctrl+Alt+Z wat de alternatieve modus voor ongedaan maken ze overal elders in LYNX geeft (aan: Ctrl+Z gaat een stap terug). Uit, zoals in Edison van FL Studio: Ctrl+Z wisselt tussen ongedaan maken en opnieuw. De enige schakelaar is hier."
@@ -15325,32 +15351,6 @@ countries: nl be
 "For a loopback that stays connected: the round trip can change a little each time a driver starts. Plays the clicks (and the noise) on the ping output a second after the device opens." = "Voor een loopback die aangesloten blijft: de round trip kan bij elke start van een driver iets veranderen. Speelt de klikken (en de ruis) op de ping-uitgang een seconde nadat het apparaat opent."
 "Not measured: drivers often report less than the real delay, so takes can land a few ms late. Measure the round trip with a cable (or loopback) from an output to an input." = "Niet gemeten: drivers melden vaak minder dan de echte vertraging, dus takes kunnen een paar ms te laat landen. Meet de round trip met een kabel (of loopback) van een uitgang naar een ingang."
 "ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open \"Driver settings...\" and switch your interface on there (and the others off)." = "ASIO4ALL werkt met elk apparaat, maar onthoudt zijn apparaat per programma: als je niets hoort, open dan \"Driverinstellingen...\" en zet daar je interface aan (en de andere uit)."
-
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Verborgen plugins tonen"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Pen: slepen tekent de curve uit de vrije hand  (Linux: verplaatst Alt+slepen het venster, stel dan de verplaatstoets van je windowmanager in op Super)"
-# round 190zo-C: the RAM readout's breakdown, the samples' RAM budget
-"Memory" = "Geheugen"
-"Cache settings..." = "Cache-instellingen..."
-"Total" = "Totaal"
-"LYNX SHARE and the processes it started, as the RAM readout counts them" = "LYNX SHARE en de processen die het startte, zoals de RAM-weergave ze telt"
-"Samples in RAM" = "Samples in het RAM"
-"{0} samples decoded into memory, with their time-stretched copies" = "{0} samples gedecodeerd in het geheugen, met hun time-stretch-kopieën"
-"Samples read from the disk cache" = "Samples gelezen uit de schijfcache"
-"{0} long samples mapped from the disk ({1}); the system lets these pages go when it needs memory" = "{0} lange samples vanaf de schijf gemapt ({1}); het systeem geeft deze pagina's vrij als het geheugen nodig heeft"
-"{0} steps kept (at most 100 steps or 1 GB)" = "{0} stappen bewaard (hoogstens 100 stappen of 1 GB)"
-"Plugins, windows and the rest" = "Plugins, vensters en de rest"
-"Plugins loaded inside LYNX SHARE, their editors, the engine, fonts and pictures" = "Plugins geladen in LYNX SHARE, hun editors, de engine, lettertypen en afbeeldingen"
-"{0} processes: plugins in a sandbox or a bridge" = "{0} processen: plugins in een sandbox of een bridge"
-"Sample copies on disk" = "Samplekopieën op schijf"
-"The disk cache, not memory: decoded and stretched copies of samples" = "De schijfcache, geen geheugen: gedecodeerde en uitgerekte kopieën van samples"
-"Samples in RAM at most" = "Samples in het RAM maximaal"
-"No limit" = "Geen limiet"
-"{0} audio clip samples over it are read from the disk cache" = "{0} audioclip-samples erboven worden uit de schijfcache gelezen"
-"Over it, audio clip samples are read from the disk cache instead" = "Erboven worden audioclip-samples uit de schijfcache gelezen"
-"[LMB] what the memory is made of" = "[LMB] waaruit het geheugen bestaat"
-"Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Gedecodeerde samples in het geheugen. Daarboven worden samples die alleen audioclips afspelen uit de schijfcache gelezen, zoals lange samples altijd: hetzelfde geluid, minder geheugen. Automatisch: een kwart van het geheugen van deze computer"
-# round 190zo-D: the .lynx open behind the progress panel
-"Loading samples..." = "Samples laden..."
-"Loading samples... {1} of {2}" = "Samples laden... {1} van {2}"
-"Play starts once the project has loaded" = "Het afspelen begint zodra het project is geladen"

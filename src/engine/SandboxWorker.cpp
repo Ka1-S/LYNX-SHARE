@@ -425,6 +425,8 @@ void SandboxSlot::handle (const juce::ValueTree& message)
     }
     else if (message.hasType ("hang"))
         hang = true;
+    else if (message.hasType ("hasEditor")) // (round 190zs: asked once, when a window needs it)
+        worker.reply (message, juce::ValueTree ("editor").setProperty ("has", plugin != nullptr && plugin->hasEditor(), nullptr));
     else if (message.hasType ("showEditor") && plugin != nullptr && plugin->hasEditor())
     {
         // FL's wrapper Settings › GUI (round 190oh, P3), as in LYNX's own process (ui/PluginWindow.cpp): "DPI aware" off
@@ -438,9 +440,10 @@ void SandboxSlot::handle (const juce::ValueTree& message)
         std::optional<juce::ScopedDPIAwarenessDisabler> dpi;
         if (unaware)
             dpi.emplace();
+        const auto title = message["title"].toString(); // (round 190zs, #521: LYNX's "<plugin> - <insert> (slot N)")
         if (window == nullptr)
         {
-            window = std::make_unique<SandboxWindow> (plugin->getName());
+            window = std::make_unique<SandboxWindow> (title.isNotEmpty() ? title : plugin->getName());
             window->onUnusedKey = [this] (const juce::KeyPress& key) {
                 worker.send (juce::ValueTree ("key").setProperty ("code", key.getKeyCode(), nullptr)
                                                     .setProperty ("mods", key.getModifiers().getRawFlags(), nullptr)
@@ -457,9 +460,17 @@ void SandboxSlot::handle (const juce::ValueTree& message)
         if (! window->isOnDesktop())
             window->addToDesktop(); // (the native window exists before it is shown: its owner is set first)
         window->setAlwaysOnTop (! window->setOwner ((juce::int64) message["owner"]));
+        if (title.isNotEmpty())
+            window->setName (title);
         window->setVisible (true);
         window->toFront (true);
+        // round 190zs (#521): the title written again once the window is shown (a window manager that read it before it
+        // was there gets a property change)
+        if (auto* peer = window->getPeer())
+            peer->setTitle (window->getName());
     }
+    else if (message.hasType ("title") && window != nullptr && message["title"].toString().isNotEmpty())
+        window->setName (message["title"].toString());
     else if (message.hasType ("hideEditor") && window != nullptr)
         window->setVisible (false);
 }
@@ -486,12 +497,15 @@ juce::ValueTree SandboxSlot::open (const juce::ValueTree& message)
     blockSize = juce::jlimit (16, SharedBlock::maxFrames, (int) message["blockSize"]);
     juce::String error;
     applyFloatMode();
+    trace ("child: open " + description.name); // (round 190zs, follow-up 5a: where an instance's open goes)
     plugin = sandboxhost::open (description, sampleRate, blockSize, error);
+    trace ("child: made");
     if (plugin == nullptr)
         return fail (error.isEmpty() ? juce::String ("the plugin failed to open") : error);
 
     plugin->setPlayHead (this); // the host's position of each block (SharedBlock::transport)
     prepareInBlock();
+    trace ("child: prepared");
     if (const auto state = message["state"].toString(); state.isNotEmpty())
     {
         juce::MemoryBlock block;
@@ -504,7 +518,9 @@ juce::ValueTree SandboxSlot::open (const juce::ValueTree& message)
     reply.setProperty ("outs", plugin->getTotalNumOutputChannels(), nullptr);
     reply.setProperty ("midiIn", plugin->acceptsMidi(), nullptr);
     reply.setProperty ("midiOut", plugin->producesMidi(), nullptr);
-    reply.setProperty ("editor", plugin->hasEditor(), nullptr);
+    // round 190zs (follow-up 5a): not asked of a VST3 here (JUCE makes and destroys its editor view to answer): the
+    // parent asks "hasEditor" when a window needs it
+    reply.setProperty ("editor", description.pluginFormatName == "VST3" ? -1 : (int) plugin->hasEditor(), nullptr);
     reply.setProperty ("tail", plugin->getTailLengthSeconds(), nullptr);
     reply.setProperty ("latency", plugin->getLatencySamples(), nullptr);
    #if LYNX_POSIX_SANDBOX
@@ -512,7 +528,9 @@ juce::ValueTree SandboxSlot::open (const juce::ValueTree& message)
    #elif JUCE_WINDOWS
     reply.setProperty ("pid", (int) GetCurrentProcessId(), nullptr);
    #endif
+    trace ("child: state set");
     reply.setProperty ("state", juce::String (sandboxhost::captureState (*plugin)), nullptr);
+    trace ("child: state captured");
 
     juce::ValueTree params ("params");
     const auto& list = plugin->getParameters();
@@ -537,6 +555,7 @@ juce::ValueTree SandboxSlot::open (const juce::ValueTree& message)
 
     midiBuffer.ensureSize (8192);
     startThread (juce::Thread::Priority::highest);
+    trace ("child: parameters listed, audio thread started");
     reply.setProperty ("ok", true, nullptr);
     return reply;
 }

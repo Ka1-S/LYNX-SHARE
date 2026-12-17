@@ -9,6 +9,7 @@
 // imported exactly like an .flp channel or mixer slot: nothing of FL is stored in LYNX. Engines that need no FL data
 // start from LYNX's own defaults; the others say "requires FL Studio" in the menus when FL is not installed.
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -71,7 +72,35 @@ struct FlAccess
         std::map<std::pair<int, int>, bool> known; // (0 instrument / 1 effect, kind) -> available
     };
     std::shared_ptr<AvailabilityMemo> availability;
+    // Round 190zs-B (follow-up 5b): set by withFileCache (its listPresets / readFile already go through the cache)
+    bool fileCached = false;
 };
+
+// Round 190zs-B (follow-up 5b): every new channel of an FL engine (makeChannel) listed FL's preset folders again and read
+// its preset file again (130-400 ms warm through WSL's /mnt/c, FL Keys / FPC 1-5 s). A process-wide cache in front of an
+// access's listPresets and readFile:
+//  - a folder's listing is kept with the modification time of every folder it went through (the folder and the folders
+//    of its files); a call checks those times (one stat each) and lists again when one changed. A listing is only kept
+//    when none of its folders changed in the few seconds before it was made (the app's own listing is up to 5 s old);
+//  - a file's bytes are kept with its size and modification time (one stat a call); at most 16 MB a file, 64 MB in all
+//    (the least recently used go first).
+// Same answers as the access itself (same order, same bytes). Thread-safe. LYNX_FL_CACHE=0 turns it off (A/B, escape hatch).
+FlAccess withFileCache (const FlAccess& fl);
+namespace flcache
+{
+struct Stats
+{
+    std::uint64_t listHits = 0, listMisses = 0, readHits = 0, readMisses = 0;
+    std::size_t bytesHeld = 0, files = 0, listings = 0;
+};
+Stats stats();
+void clear();           // (tests, benches: the next calls are cold)
+bool enabled();         // LYNX_FL_CACHE is not "0" (and setEnabled)
+void setEnabled (bool); // (tests, benches)
+void setRecheckMs (int ms); // how long a checked listing is answered without a new look at its folders (1000; tests: 0)
+// a path of an access (FL's "\" folders on Linux included) as this computer's file system knows it
+std::string localPath (const std::string& path);
+} // namespace flcache
 
 // A file of that installation by its path relative to %FLStudioFactoryData%; empty = not available
 FlDataReader flDataReader (const FlAccess& fl);

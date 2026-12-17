@@ -5,6 +5,7 @@
 
 #include <utility>
 #include "core/WorkClock.h" // (issue #498)
+#include "core/PluginTitle.h" // round 190zs (#522)
 #include "core/InputExtras.h" // round 190yw
 #include "core/GaplessMp3.h" // round 190zb_c (G-audioDecode bc876b)
 #include "core/ClipCues.h" // (issues #376, #377)
@@ -374,6 +375,8 @@ bool readUiOption (const juce::String& key, bool on)
         metronome::extrasOn.store (on);
     else if (key == "captureReadyCue") // round 190zb (F-captureMidi)
         capturecue::shown = on;
+    else if (key == "pluginFormatInTitle") // round 190zs (#522)
+        plugintitle::showFormat = on;
     else if (key == "stepEditLengthKeys") // round 190zb (F-stepEdit)
         stepedit::lengthKeysOn = on;
     else
@@ -519,6 +522,7 @@ juce::String uiOptionsText()
            // (round 190zb, F-metronome: written only when set)
            + (metronome::extrasOn.load() ? juce::String ("\nmetronomeExtras=1") : juce::String())
            + (capturecue::shown ? juce::String() : juce::String ("\ncaptureReadyCue=0"))
+           + (plugintitle::showFormat ? juce::String() : juce::String ("\npluginFormatInTitle=0")) // (round 190zs, #522: written only when off)
            + (stepedit::lengthKeysOn ? juce::String ("\nstepEditLengthKeys=1") : juce::String())
            + (metronome::subdivisionSetting.load() != 1 ? "\nmetronomeSubdivisions=" + juce::String (metronome::subdivisionSetting.load()) : juce::String())
            + (metronome::accentSetting.load() != 0 ? "\nmetronomeAccents=" + juce::String ((juce::int64) metronome::accentSetting.load()) : juce::String());
@@ -703,6 +707,8 @@ std::optional<bool> extraOn (std::string_view id)
         return metronome::extrasOn.load();
     if (id == "record.captureReady") // round 190zb
         return capturecue::shown;
+    if (id == "plugins.formatInTitle") // round 190zs (#522)
+        return plugintitle::showFormat;
     if (id == "stepEdit.lengthKeys") // round 190zb
         return stepedit::lengthKeysOn;
     if (id == "typing.velocityKeys") // round 190yw
@@ -929,6 +935,8 @@ bool setExtra (std::string_view id, bool on)
         metronome::extrasOn.store (on);
     else if (id == "record.captureReady") // round 190zb (the main window's timer redraws the dot)
         capturecue::shown = on;
+    else if (id == "plugins.formatInTitle") // round 190zs (#522; open plugin windows follow within a second)
+        plugintitle::showFormat = on;
     else if (id == "stepEdit.lengthKeys") // round 190zb
     {
         stepedit::lengthKeysOn = on;

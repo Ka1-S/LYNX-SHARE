@@ -17982,6 +17982,10 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "FlmImport190fnTests.inc" // round 190fn: FLM resources folders (O1), FL Studio Mobile Rack in an .flp, META, short SEND
 #include "Bridge176aTests.inc"
 #include "Hosting190zoATests.inc" // round 190zo-A: PACE licence wrapper from the export directory
+#include "core/ExtrasDefaults.h"
+#include "core/PluginTitle.h"
+#include "PluginTitle190zsTests.inc" // round 190zs: plugin window titles (#521, #522)
+#include "DeltaListen190zsTests.inc" // round 190zs: Delta listen per effect slot (#524)
 #include "Issues178aTests.inc"
 #include "Mixer177aTests.inc"
 #include "ClipLauncher181aTests.inc"
@@ -18602,3 +18606,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Keys190zgbTests.inc" // round 190zg-b (0.1.35 UX part 3, keys and accessibility): Audio editor / Tracker keys in the key map
 #include "Look190zgTests.inc" // round 190zg-c (0.1.35 UX part 3, the look): Text size for literal sizes, colour-blind state pairs, theme fixes kept by tests
 #include "StaleDrag190znTests.inc" // round 190zn-B (issue #515): a drag whose release the window manager took ends at once
+#include "PianoRoll190zsBTests.inc" // round 190zs-B: issue #523 (Porta key), 5b FL preset cache, 5c start-up writes off the message thread

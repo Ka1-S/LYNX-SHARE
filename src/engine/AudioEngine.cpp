@@ -209,6 +209,106 @@ std::unordered_set<std::uint64_t> remoteFreshTargets (const Song& before, const 
     return fresh;
 }
 
+// Round 190zs (follow-up 5d of round 190zo): the hosted plugins a remote edit leaves as they were — a channel or a Mixer
+// slot at the same place, with the same instance, plugin and saved state, by instance id. Their live state is neither
+// captured for the edit nor part of its fence (remoteFenceOf): the edit does not restore them, and undo / redo of it
+// restore only what differs between its two songs. nullopt: the song before has a Patcher (the plugins inside it are not
+// followed here), so every live state is captured, as before.
+std::optional<std::unordered_set<std::uint64_t>> remoteUntouchedHosted (const Song& before, const Song& after)
+{
+    for (const auto& c : before.channels)
+        if (c.instrument == InstrumentKind::patcher)
+            return std::nullopt;
+    for (const auto& track : before.mixer)
+        for (const auto& fx : track.effects)
+            if (fx.kind == EffectKind::patcher)
+                return std::nullopt;
+    const auto samePlugin = [] (const PluginRef& a, const PluginRef& b) {
+        return a.id == b.id && a.playedBy == b.playedBy && (a.state.sharesWith (b.state) || a.state.str() == b.state.str());
+    };
+    std::unordered_set<std::uint64_t> same;
+    std::map<std::uint64_t, int> seen; // (an instance the edit doubled is not "as it was")
+    for (const auto& c : after.channels)
+        ++seen[c.instance.id];
+    for (const auto& track : after.mixer)
+        for (const auto& fx : track.effects)
+            ++seen[fx.instance.id];
+    for (std::size_t i = 0; i < std::min (before.channels.size(), after.channels.size()); ++i)
+    {
+        const auto& a = before.channels[i];
+        const auto& b = after.channels[i];
+        if (a.instrument == InstrumentKind::plugin && b.instrument == InstrumentKind::plugin && a.instance.id == b.instance.id && seen[b.instance.id] == 1
+            && samePlugin (a.plugin, b.plugin))
+            same.insert (a.instance.id);
+    }
+    for (std::size_t t = 0; t < std::min (before.mixer.size(), after.mixer.size()); ++t)
+        for (std::size_t k = 0; k < std::min (before.mixer[t].effects.size(), after.mixer[t].effects.size()); ++k)
+        {
+            const auto& a = before.mixer[t].effects[k];
+            const auto& b = after.mixer[t].effects[k];
+            if (a.kind == EffectKind::plugin && b.kind == EffectKind::plugin && a.instance.id == b.instance.id && seen[b.instance.id] == 1
+                && samePlugin (a.plugin, b.plugin))
+                same.insert (a.instance.id);
+        }
+    return same;
+}
+
+// (round 190zs, 5d) `next` was staged on the model before any capture: an instance whose state the edit did not set still
+// holds the model's bytes; it takes what was just captured for it (`base` = the model, `captured` = the model with the
+// captured states). Top-level channels and Mixer slots (a song with a Patcher captures before staging, as before).
+void carryCapturedStates (const Song& base, const Song& captured, Song& next)
+{
+    std::map<std::uint64_t, std::pair<const CowString*, const CowString*>> states; // id -> (model's, captured)
+    for (std::size_t i = 0; i < std::min (base.channels.size(), captured.channels.size()); ++i)
+        if (base.channels[i].instrument == InstrumentKind::plugin && ! captured.channels[i].plugin.state.sharesWith (base.channels[i].plugin.state))
+            states[base.channels[i].instance.id] = { &base.channels[i].plugin.state, &captured.channels[i].plugin.state };
+    for (std::size_t t = 0; t < std::min (base.mixer.size(), captured.mixer.size()); ++t)
+        for (std::size_t k = 0; k < std::min (base.mixer[t].effects.size(), captured.mixer[t].effects.size()); ++k)
+            if (base.mixer[t].effects[k].kind == EffectKind::plugin && ! captured.mixer[t].effects[k].plugin.state.sharesWith (base.mixer[t].effects[k].plugin.state))
+                states[base.mixer[t].effects[k].instance.id] = { &base.mixer[t].effects[k].plugin.state, &captured.mixer[t].effects[k].plugin.state };
+    if (states.empty())
+        return;
+    // (the same buffer as the model's; an empty state has none)
+    const auto unchanged = [] (const CowString& a, const CowString& b) { return a.sharesWith (b) || (a.empty() && b.empty()); };
+    const Song& seen = next;
+    for (std::size_t i = 0; i < seen.channels.size(); ++i)
+        if (const auto it = states.find (seen.channels[i].instance.id);
+            it != states.end() && seen.channels[i].instrument == InstrumentKind::plugin && unchanged (seen.channels[i].plugin.state, *it->second.first))
+            next.channels[i].plugin.state = *it->second.second;
+    for (std::size_t t = 0; t < seen.mixer.size(); ++t)
+        for (std::size_t k = 0; k < seen.mixer[t].effects.size(); ++k)
+            if (const auto it = states.find (seen.mixer[t].effects[k].instance.id);
+                it != states.end() && seen.mixer[t].effects[k].kind == EffectKind::plugin && unchanged (seen.mixer[t].effects[k].plugin.state, *it->second.first))
+                next.mixer[t].effects[k].plugin.state = *it->second.second;
+}
+
+// (round 190zs, 5d) undo / redo of a remote step that left `skip` as they were: those instances keep the state they have
+// now (`now`: the model with the states just captured) instead of taking the step's saved bytes, which were never captured
+// for it (the step did not change them, so moving across it must not either)
+void keepUntouchedStates (const Song& now, Song& target, const std::unordered_set<std::uint64_t>& skip)
+{
+    std::map<std::uint64_t, const CowString*> current;
+    for (const auto& c : now.channels)
+        if (c.instrument == InstrumentKind::plugin && skip.count (c.instance.id) > 0)
+            current[c.instance.id] = &c.plugin.state;
+    for (const auto& track : now.mixer)
+        for (const auto& fx : track.effects)
+            if (fx.kind == EffectKind::plugin && skip.count (fx.instance.id) > 0)
+                current[fx.instance.id] = &fx.plugin.state;
+    if (current.empty())
+        return;
+    const Song& seen = target;
+    for (std::size_t i = 0; i < seen.channels.size(); ++i)
+        if (const auto it = current.find (seen.channels[i].instance.id); it != current.end() && seen.channels[i].instrument == InstrumentKind::plugin
+                                                                          && ! seen.channels[i].plugin.state.sharesWith (*it->second))
+            target.channels[i].plugin.state = *it->second;
+    for (std::size_t t = 0; t < seen.mixer.size(); ++t)
+        for (std::size_t k = 0; k < seen.mixer[t].effects.size(); ++k)
+            if (const auto it = current.find (seen.mixer[t].effects[k].instance.id); it != current.end() && seen.mixer[t].effects[k].kind == EffectKind::plugin
+                                                                                      && ! seen.mixer[t].effects[k].plugin.state.sharesWith (*it->second))
+                target.mixer[t].effects[k].plugin.state = *it->second;
+}
+
 void adoptCapturedRemoteDevices (Song& model, RackState& published, Song&& captured)
 {
     // Capturing changes only saved hosted-state bytes. Keep the model and reuse baseline equal to the verified
@@ -1582,6 +1682,52 @@ int AudioEngine::lowLatencyBypassedLatency (int track, int slot) const noexcept
     return isSlotLowLatencyBypassed (track, slot) && (std::size_t) track < saved.size() && (std::size_t) slot < saved[(std::size_t) track].size()
                ? saved[(std::size_t) track][(std::size_t) slot]
                : 0;
+}
+
+std::vector<const Effect*> AudioEngine::deltaUnitsNow()
+{
+    std::vector<const Effect*> units;
+    deltaListened.erase (std::remove_if (deltaListened.begin(), deltaListened.end(), [] (const std::weak_ptr<Effect>& w) { return w.expired(); }),
+                         deltaListened.end());
+    for (const auto& weak : deltaListened)
+        if (const auto unit = weak.lock())
+            units.push_back (unit.get());
+    return units;
+}
+
+bool AudioEngine::slotDelta (int track, int slot) const
+{
+    if (deltaListened.empty()) // (painted for every slot: nothing to look up while none is on)
+        return false;
+    const auto unit = getEffect (track, slot);
+    if (unit == nullptr)
+        return false;
+    for (const auto& weak : deltaListened)
+        if (weak.lock() == unit)
+            return true;
+    return false;
+}
+
+void AudioEngine::setSlotDelta (int track, int slot, bool on)
+{
+    const auto unit = getEffect (track, slot);
+    if (unit == nullptr || slotDelta (track, slot) == on)
+        return;
+    if (on)
+        deltaListened.push_back (unit);
+    else
+        deltaListened.erase (std::remove_if (deltaListened.begin(), deltaListened.end(), [&unit] (const std::weak_ptr<Effect>& w) { return w.lock() == unit; }),
+                             deltaListened.end());
+    publishSong();
+}
+
+int AudioEngine::slotDeltaCount() const
+{
+    int n = 0;
+    for (int t = 0; t < (int) lastPublishedShape.deltaSlots.size(); ++t)
+        for (auto m = (unsigned) lastPublishedShape.deltaSlots[(std::size_t) t]; m != 0; m &= m - 1)
+            ++n;
+    return n;
 }
 
 int AudioEngine::lowLatencyBypassedCount() const noexcept
@@ -4723,6 +4869,7 @@ void AudioEngine::setSong (Song newSong)
     if (araHost != nullptr) // round 190kx: another project: its own ARA documents (made again from its archives)
         araHost->reset();
     undoStack.clear();
+    deltaListened.clear(); // (round 190zs, #524: Delta listen is this project's monitoring only)
     lastWheelControl = 0; // (round 190tv)
     redoStack.clear();
     sessionUndo.clear();
@@ -5154,7 +5301,7 @@ void AudioEngine::sessionStep (bool redo)
         {
             before = song;
             capturePluginStatesInto (*before, false);
-            if (remoteHistoryApiStep && ! checkRemoteHistory (from.back().deviceHash, *before)) return;
+            if (remoteHistoryApiStep && ! checkRemoteHistory (from.back().deviceHash, *before, from.back().fenceSkip.get())) return;
         }
         // Prepare the pending after-state, selective result and all conflict labels before touching either stack.
         auto step = from.back();
@@ -5170,6 +5317,8 @@ void AudioEngine::sessionStep (bool redo)
         std::vector<live::Key> skipped;
         auto next = redo ? live::selectiveRevert (current, step.second, step.first, &skipped)
                          : live::selectiveRevert (current, step.first, step.second, &skipped);
+        if (remote && step.fenceSkip != nullptr && before) // (round 190zs, 5d)
+            keepUntouchedStates (*before, next, *step.fenceSkip);
         const auto savedTargetHash = remote ? remoteDeviceStateHashOf (next) : juce::String();
         juce::StringArray names;
         for (const auto& key : skipped)
@@ -5185,6 +5334,9 @@ void AudioEngine::sessionStep (bool redo)
         movementMayHaveBegun = true;
         to.push_back (std::move (step));
         from.pop_back();
+        // round 190zs (5d): an adjacent remote step that left some devices out of its fence is checked by its own measure
+        const auto* adjacentSkip = remote && ! from.empty() && from.back().remote ? from.back().fenceSkip.get() : nullptr;
+        const auto adjacentSaved = adjacentSkip != nullptr ? remoteFenceOf (next, *adjacentSkip) : juce::String();
         sessionAfterOpen = false;
         keepProjectClock (next.info, song.info); // (round 190re)
         song = std::move (next);
@@ -5200,7 +5352,10 @@ void AudioEngine::sessionStep (bool redo)
             auto& incoming = redo ? to.back().second : to.back().first;
             incoming.channels = song.channels;
             incoming.mixer = song.mixer;
-            remote_history::acceptRestoredState (to.back(), from.empty() ? nullptr : &from.back(), savedTargetHash, fence);
+            remote_history::acceptRestoredState (to.back(), adjacentSkip != nullptr || from.empty() ? nullptr : &from.back(), savedTargetHash, fence);
+            to.back().fenceSkip = nullptr; // (its fence is the whole device state now)
+            if (adjacentSkip != nullptr && from.back().deviceHash == adjacentSaved)
+                from.back().deviceHash = remoteFenceOf (song, *adjacentSkip);
         }
         if (! names.isEmpty() && onSessionUndoSkipped) onSessionUndoSkipped (names);
     }
@@ -5243,7 +5398,7 @@ void AudioEngine::historyStep (bool redo)
         {
             before = song;
             capturePluginStatesInto (*before, false);
-            if (remoteHistoryApiStep && ! checkRemoteHistory (from.back().deviceHash, *before)) return;
+            if (remoteHistoryApiStep && ! checkRemoteHistory (from.back().deviceHash, *before, from.back().fenceSkip.get())) return;
         }
         const auto savedTargetHash = remote ? remoteDeviceStateHashOf (from.back().song) : juce::String();
         // The model's saved blob can differ from the running vendor's normalized blob. Redo must restore the
@@ -5264,8 +5419,14 @@ void AudioEngine::historyStep (bool redo)
         if (remote) to.push_back (std::move (*inverse));
         else
             to.push_back ({ std::move (song), false, {}, 0, from.back().action }); // (round 190td: the step keeps its name)
+        const auto stepSkip = from.back().fenceSkip; // (round 190zs, 5d)
         song = std::move (from.back().song);
         from.pop_back();
+        if (remote && stepSkip != nullptr && before)
+            keepUntouchedStates (*before, song, *stepSkip);
+        // round 190zs (5d): an adjacent remote step that left some devices out of its fence is checked by its own measure
+        const auto* adjacentSkip = remote && ! from.empty() && from.back().remote ? from.back().fenceSkip.get() : nullptr;
+        const auto adjacentSaved = adjacentSkip != nullptr ? remoteFenceOf (song, *adjacentSkip) : juce::String();
         // (round 190sp: what the step holds that the state before it does not: undo's step before is the song now,
         // redo's the step under it)
         to.back().bytes = songbytes::songAfter (to.back().song, redo ? (to.size() > 1 ? &to[to.size() - 2].song : nullptr) : &song);
@@ -5278,8 +5439,12 @@ void AudioEngine::historyStep (bool redo)
         publishSong();
         const auto fence = finishRemoteHistory (before);
         if (remote && ! remoteHistoryFailed)
-            remote_history::acceptRestoredState (to.back(), from.empty() ? nullptr : &from.back(),
+        {
+            remote_history::acceptRestoredState (to.back(), adjacentSkip != nullptr || from.empty() ? nullptr : &from.back(),
                                                  savedTargetHash, fence);
+            if (adjacentSkip != nullptr && from.back().deviceHash == adjacentSaved)
+                from.back().deviceHash = remoteFenceOf (song, *adjacentSkip);
+        }
     }
     catch (...)
     {
@@ -7007,6 +7172,7 @@ void AudioEngine::publishSong()
     // "Low latency while recording" (round 190aq): the live inserts' paths, for this snapshot only (not the song)
     publishedLowLatency = lowLatencyTracksNow();
     factories.lowLatencyTracks = publishedLowLatency;
+    factories.deltaUnits = deltaUnitsNow(); // (round 190zs, #524: Delta listen, this engine's monitoring only)
     // round 190kx: ARA. The host is made the first time the song has an audio clip channel edited in an ARA plugin (a song
     // without one never makes it); an export engine that renders with the live plugins borrows the live instances instead
     if ((araHost != nullptr || ara::anyAraChannel (played)) && ! liveInstrumentSource && AraHost::available())
@@ -7103,6 +7269,8 @@ void AudioEngine::publishSong()
     lastPublishedShape.latencies = state->latencies;
     lastPublishedShape.lowLatencySlots = state->lowLatencySlots; // (currentLatencies() reads them)
     lastPublishedShape.lowLatencySaved = state->lowLatencySaved;
+    lastPublishedShape.deltaSlots = state->deltaSlots;   // (round 190zs: the next build keeps their stages)
+    lastPublishedShape.deltaStages = state->deltaStages;
     lastPublishedShape.pdc = state->pdc;
     lastPublishedShape.bypassWhenIdle = state->bypassWhenIdle; // (round 190zd: setMetronomeTrack reads it between publishes)
     {
@@ -9708,9 +9876,28 @@ void AudioEngine::failRemoteHistory (bool uncertain)
     try { juce::Logger::writeToLog (remoteHistoryError); } catch (...) {}
 }
 
-bool AudioEngine::checkRemoteHistory (const juce::String& expected, const Song& current)
+juce::String AudioEngine::remoteFenceOf (const Song& snapshot, const std::unordered_set<std::uint64_t>& skip)
 {
-    if (expected.isNotEmpty() && expected == remoteDeviceStateHashOf (current)) return true;
+    Song devices;
+    {
+        const ShareCopies share; // (read only, so shared; the left-out states are dropped from this copy only)
+        devices.channels = snapshot.channels;
+        devices.mixer = snapshot.mixer;
+    }
+    const Song& seen = devices;
+    for (std::size_t i = 0; i < seen.channels.size(); ++i)
+        if (skip.count (seen.channels[i].instance.id) > 0 && ! seen.channels[i].plugin.state.empty())
+            devices.channels[i].plugin.state = CowString();
+    for (std::size_t t = 0; t < seen.mixer.size(); ++t)
+        for (std::size_t k = 0; k < seen.mixer[t].effects.size(); ++k)
+            if (skip.count (seen.mixer[t].effects[k].instance.id) > 0 && ! seen.mixer[t].effects[k].plugin.state.empty())
+                devices.mixer[t].effects[k].plugin.state = CowString();
+    return remoteDeviceStateHashOf (devices);
+}
+
+bool AudioEngine::checkRemoteHistory (const juce::String& expected, const Song& current, const std::unordered_set<std::uint64_t>* skip)
+{
+    if (expected.isNotEmpty() && expected == (skip != nullptr ? remoteFenceOf (current, *skip) : remoteDeviceStateHashOf (current))) return true;
     remoteHistoryFailed = true;
     remoteHistoryUncertain = false;
     remoteHistoryCode = "changed";
@@ -9760,22 +9947,91 @@ bool AudioEngine::editSongRemoteTransaction (const std::function<void (Song&)>& 
         for (std::size_t k = 0; k < song.mixer[t].effects.size(); ++k)
             if (auto unit = getEffect ((int) t, (int) k))
                 heldUnits.push_back (std::move (unit));
-    remoteCaptureRecord = &captured;
     const juce::ScopeGuard noRecord { [this] { remoteCaptureRecord = nullptr; remoteCaptureSkip = nullptr; } };
-    auto before = snapshotForRemoteControl();
-    remoteCaptureRecord = nullptr;
-    // (round 190zo-A, audit 190zl finding 2: the copies below share containers and plugin states until changed, as the
-    // undo history's do; the comparison and the check skip the states the edit did not touch. 8 x sonible smartEQ4
-    // (3.4 MB of state each) made every remote edit copy, serialise and decode all of them several times)
-    Song next;
+    // Round 190zs (follow-up 5d of round 190zo): only the hosted plugins the edit touches have their live state captured.
+    // The edit is staged on the model as it is; the instances it leaves exactly as they were (remoteUntouchedHosted:
+    // same place, instance, plugin and saved state) are not captured (sonible smartEQ4: ~0.5 s each on Windows, for every
+    // instance in the project, at every edit), are not restored by it or by its undo / redo, and are left out of its fence.
+    // A song with a Patcher captures every state first, as before.
+    Song before, next;
+    std::optional<std::unordered_set<std::uint64_t>> untouched;
+    std::unordered_set<const void*> skipUnits;                       // (the untouched instances' plugin adapters)
+    std::map<std::uint64_t, std::pair<int, int>> untouchedAt;        // id -> (channel, -1) or (track, slot)
+    std::map<std::uint64_t, std::shared_ptr<Instrument>> channelBefore; // id -> its running unit before the edit
+    std::map<std::uint64_t, std::shared_ptr<Effect>> effectBefore;
+    const auto hasPatcher = [] (const Song& s) {
+        for (const auto& c : s.channels)
+            if (c.instrument == InstrumentKind::patcher) return true;
+        for (const auto& track : s.mixer)
+            for (const auto& fx : track.effects)
+                if (fx.kind == EffectKind::patcher) return true;
+        return false;
+    };
+    if (hasPatcher (song))
     {
-        const ShareCopies share;
-        next = before;
+        remoteCaptureRecord = &captured;
+        before = snapshotForRemoteControl();
+        remoteCaptureRecord = nullptr;
+        // (round 190zo-A, audit 190zl finding 2: the copies below share containers and plugin states until changed, as the
+        // undo history's do; the comparison and the check skip the states the edit did not touch. 8 x sonible smartEQ4
+        // (3.4 MB of state each) made every remote edit copy, serialise and decode all of them several times)
+        {
+            const ShareCopies share;
+            next = before;
+        }
+        if (cancelled && cancelled()) throw RemoteError ("failed", "Remote operation cancelled before committing changes");
+        stage (next); // all parsing, validation and allocations happen before history is changed
+        if (cancelled && cancelled()) throw RemoteError ("failed", "Remote operation cancelled before committing changes");
+        if (sameRemoteJson (before, next)) return false;
     }
-    if (cancelled && cancelled()) throw RemoteError ("failed", "Remote operation cancelled before committing changes");
-    stage (next); // all parsing, validation and allocations happen before history is changed
-    if (cancelled && cancelled()) throw RemoteError ("failed", "Remote operation cancelled before committing changes");
-    if (sameRemoteJson (before, next)) return false;
+    else
+    {
+        Song base;
+        {
+            const ShareCopies share;
+            base = song;
+            next = base;
+        }
+        if (cancelled && cancelled()) throw RemoteError ("failed", "Remote operation cancelled before committing changes");
+        stage (next); // all parsing, validation and allocations happen before history is changed
+        if (cancelled && cancelled()) throw RemoteError ("failed", "Remote operation cancelled before committing changes");
+        if (sameRemoteJson (base, next)) return false; // (the live states are not part of a no-op: no capture at all)
+        untouched = remoteUntouchedHosted (base, next);
+        if (untouched)
+        {
+            for (std::size_t i = 0; i < base.channels.size(); ++i)
+                if (untouched->count (base.channels[i].instance.id) > 0)
+                {
+                    untouchedAt[base.channels[i].instance.id] = { (int) i, -1 };
+                    if (auto unit = getChannelInstrument ((int) i))
+                    {
+                        if (auto* a = dynamic_cast<PluginInstrument*> (unit.get())) skipUnits.insert (static_cast<const void*> (a));
+                        channelBefore[base.channels[i].instance.id] = std::move (unit);
+                    }
+                }
+            for (std::size_t t = 0; t < base.mixer.size(); ++t)
+                for (std::size_t k = 0; k < base.mixer[t].effects.size(); ++k)
+                    if (untouched->count (base.mixer[t].effects[k].instance.id) > 0)
+                    {
+                        untouchedAt[base.mixer[t].effects[k].instance.id] = { (int) t, (int) k };
+                        if (auto unit = getEffect ((int) t, (int) k))
+                        {
+                            if (auto* a = dynamic_cast<PluginEffect*> (unit.get())) skipUnits.insert (static_cast<const void*> (a));
+                            effectBefore[base.mixer[t].effects[k].instance.id] = std::move (unit);
+                        }
+                    }
+        }
+        {
+            const ShareCopies share;
+            before = base;
+        }
+        remoteCaptureRecord = &captured;
+        remoteCaptureSkip = untouched ? &skipUnits : nullptr;
+        capturePluginStatesInto (before, false); // (what snapshotForRemoteControl did, for the touched ones only)
+        remoteCaptureRecord = nullptr;
+        remoteCaptureSkip = nullptr;
+        carryCapturedStates (base, before, next);
+    }
     validateRemoteStates (next, &before);
     if (preserveRuntimeIdentity) preserveRemoteTags (before, next);
     Song capturedBefore;
@@ -9800,13 +10056,48 @@ bool AudioEngine::editSongRemoteTransaction (const std::function<void (Song&)>& 
             const ShareCopies share; // (round 190zo-A)
             committed = song;
         }
-        remoteCaptureSkip = &captured;
+        // round 190zs (5d): an untouched instance is still the unit it was (its place did not change). Should the publish have
+        // made it again anyway, the new unit gets the old one's live state (the old unit is still held here) and is captured
+        auto skipAfter = captured;
+        if (untouched)
+            for (const auto& [id, at] : untouchedAt)
+            {
+                // (the old unit's live state into the new unit: false = it could not take it)
+                const auto keep = [&skipAfter] (auto* oldPlugin, auto* newPlugin, bool same) {
+                    if (same)
+                    {
+                        if (newPlugin != nullptr) skipAfter.insert (static_cast<const void*> (newPlugin));
+                        return true;
+                    }
+                    if (oldPlugin == nullptr || newPlugin == nullptr)
+                        return true; // (no plugin before or after: nothing live to keep; the capture takes the new one)
+                    const auto live = oldPlugin->captureState();
+                    return ! live || newPlugin->restoreState (*live);
+                };
+                bool kept = true;
+                if (at.second < 0)
+                {
+                    const auto now = getChannelInstrument (at.first);
+                    const auto was = channelBefore.count (id) > 0 ? channelBefore[id] : nullptr;
+                    kept = keep (dynamic_cast<PluginInstrument*> (was.get()), dynamic_cast<PluginInstrument*> (now.get()), now == was);
+                }
+                else
+                {
+                    const auto now = getEffect (at.first, at.second);
+                    const auto was = effectBefore.count (id) > 0 ? effectBefore[id] : nullptr;
+                    kept = keep (dynamic_cast<PluginEffect*> (was.get()), dynamic_cast<PluginEffect*> (now.get()), now == was);
+                }
+                if (! kept)
+                    throw RemoteError ("uncertain", "A running device was made again by the edit and could not take its state back", true);
+            }
+        remoteCaptureSkip = &skipAfter;
         capturePluginStatesInto (committed, false);
         remoteCaptureSkip = nullptr;
-        const auto fence = remoteDeviceStateHashOf (committed);
+        const auto fence = untouched ? remoteFenceOf (committed, *untouched) : remoteDeviceStateHashOf (committed);
+        const auto skip = untouched ? std::make_shared<const std::unordered_set<std::uint64_t>> (*untouched) : nullptr;
         adoptCapturedRemoteDevices (song, lastPublishedShape, std::move (committed));
-        if (! undoStack.empty()) undoStack.back().deviceHash = fence;
-        if (sessionHistory && ! sessionUndo.empty()) sessionUndo.back().deviceHash = fence;
+        if (! undoStack.empty()) undoStack.back().deviceHash = fence, undoStack.back().fenceSkip = skip;
+        if (sessionHistory && ! sessionUndo.empty()) sessionUndo.back().deviceHash = fence, sessionUndo.back().fenceSkip = skip;
         remoteHistoryError.clear();
     }
     catch (...)

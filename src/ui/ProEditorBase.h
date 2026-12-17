@@ -608,7 +608,9 @@ protected:
         if (fx != nullptr && opaqueBody && paintShortcuts)
         {
             const auto all = getLocalBounds().toFloat();
-            const auto inner = bodyArea().toNearestInt().reduced (2);
+            // (round 190zs: 4 px in, not 2: a backdrop's rounded corner left the canvas showing 1 px past a 2 px inset at
+            // 150 % on Windows (CI paint190zoB, Shell Channel at 1161,82); the canvas is drawn under that ring too)
+            const auto inner = bodyArea().toNearestInt().reduced (4);
             for (const auto& strip : { getLocalBounds().withBottom (inner.getY()), getLocalBounds().withTop (inner.getBottom()),
                                        inner.withX (0).withRight (inner.getX()), inner.withLeft (inner.getRight()).withRight (getWidth()) })
                 if (! strip.isEmpty() && g.clipRegionIntersects (strip))
