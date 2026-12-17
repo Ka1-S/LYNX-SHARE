@@ -34,6 +34,7 @@
 <ol><li><code>オプション › オーディオ設定...</code> を開きます。</li><li>ドライバーを選びます。</li><li>出力デバイスを選びます。</li></ol>
 <div class="tablewrap"><table><thead><tr><th>システム</th><th>ドライバー</th></tr></thead><tbody><tr><td>Windows</td><td>Windows Audio (WASAPI)、DirectSound、ASIO、内蔵の LYNX ASIO ドライバー</td></tr><tr><td>macOS</td><td>Core Audio</td></tr><tr><td>Linux</td><td>PipeWire(ネイティブ)、JACK、ALSA。初回起動時は、LYNX SHARE がこの中でデバイスのある最初のものを開く</td></tr></tbody></table></div>
 <p>ASIO は Windows のドライバーモデルで、Windows にしかありません。<code>オプション › セットアップウィザード (言語、オーディオ、プラグインフォルダー)...</code> でも、オーディオデバイスをテストできます。<a href="/wiki/audio-setup/">オーディオの設定</a>を参照してください。</p>
+<p>ASIO4ALLは、プログラムのパスごとに独自のデバイス選択を保存します。LYNX SHAREを新しくインストールした場合や、別のフォルダーに新しいバージョンを入れた場合は、ASIO4ALLが自分で選んだデバイス (多くの場合お使いのインターフェースではないもの) で始まることがあります。ASIO4ALLで何も聞こえない場合は、<code>ドライバー設定...</code> をクリックし、そこでインターフェースをオンに (ほかのデバイスはオフに) してください。</p>
 <h3 id="linux-the-sound-breaks-up">Linux: 音が途切れる</h3>
 <p>オーディオスレッドは、リアルタイム優先度で動かす必要があります。</p>
 <ol><li><code>オプション › オーディオ設定...</code> を開いて、<code>状態</code> を読みます。スレッドがリアルタイム優先度を得たかどうかが表示されます。</li><li>得られていない場合は、rtkit をインストールします(<code>sudo apt install rtkit</code>、<code>sudo dnf install rtkit</code>、または <code>sudo pacman -S rtkit</code>)。あるいは、JACK の環境と同じように、リアルタイムの制限付きで自分を <code>オーディオ</code> グループに追加します。</li><li>一度ログアウトして、ログインし直します。</li></ol>

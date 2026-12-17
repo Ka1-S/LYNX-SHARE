@@ -34,6 +34,7 @@
 <ol><li>開啟 <code>選項 › 音訊設定...</code>。</li><li>選擇驅動程式。</li><li>選擇輸出裝置。</li></ol>
 <div class="tablewrap"><table><thead><tr><th>系統</th><th>驅動程式</th></tr></thead><tbody><tr><td>Windows</td><td>Windows Audio (WASAPI)、DirectSound、ASIO 和內建的 LYNX ASIO 驅動程式</td></tr><tr><td>macOS</td><td>Core Audio</td></tr><tr><td>Linux</td><td>PipeWire（原生）、JACK 和 ALSA。第一次啟動時，LYNX SHARE 會開啟其中第一個有裝置的</td></tr></tbody></table></div>
 <p>ASIO 是 Windows 的驅動程式模型，只存在於 Windows。<code>選項 › 設定精靈（語言、音訊、外掛資料夾）...</code> 也會測試音訊裝置。請參閱<a href="/wiki/audio-setup/">音訊設定</a>。</p>
+<p>ASIO4ALL 會依程式路徑為每個程式分別保存自己的裝置選擇。新安裝的 LYNX SHARE，或放在另一個資料夾中的新版本，可能會以 ASIO4ALL 自行選擇的裝置啟動，而那往往不是你的音訊介面。如果使用 ASIO4ALL 時聽不到任何聲音，請點選 <code>驅動程式設定...</code>，在那裡開啟你的音訊介面（並關閉其他裝置）。</p>
 <h3 id="linux-the-sound-breaks-up">Linux：聲音斷斷續續</h3>
 <p>音訊執行緒應以即時優先權執行。</p>
 <ol><li>開啟 <code>選項 › 音訊設定...</code> 並查看 <code>狀態</code>。它會顯示執行緒是否取得了即時優先權。</li><li>如果沒有，請安裝 rtkit（<code>sudo apt install rtkit</code>、<code>sudo dnf install rtkit</code> 或 <code>sudo pacman -S rtkit</code>），或者像 JACK 的設定那樣，把自己加入帶有即時限制的 <code>音訊</code> 群組。</li><li>登出後再登入。</li></ol>
