@@ -15194,13 +15194,14 @@ countries: it ch sm
 # round 190zc-D (Tools guide rows, plugin when / where lines; machine-translated, native review due)
 
 # round 190zc-W
+
+# round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
 # round 190zk
 "Effect slots switched by automation fade (LYNX)" = "Gli slot effetto commutati dall'automazione fanno dissolvenza (LYNX)"
 "On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "Attiva di default: quando un clip di automazione accende o spegne uno slot effetto del Mixer, lo slot fa una dissolvenza incrociata di circa 3 ms, come fa il suo interruttore, così il cambio non fa mai clic. Spenta, come in FL Studio: lo slot si accende o si spegne subito. Il suo unico interruttore è qui."
 "Sleeping effect slots show a dim LED (LYNX)" = "Gli slot effetto addormentati mostrano un LED attenuato (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "Attiva di default: negli slot effetto del Mixer, il LED di un effetto che lo Smart disable ha escluso mentre il suo ingresso è in silenzio si attenua, e il suggerimento lo dice; si riaccende appena torna il suono. FL Studio non mostra nulla. Il suo unico interruttore è qui."
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "Addormentato: il suo ingresso è in silenzio da un po', quindi questo effetto è escluso finché non torna il suono (Smart disable)"
-
 # round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "Clicca una fetta per ascoltarla"
 "Higher: more slices (softer hits too)" = "Più alto: più fette (anche i colpi deboli)"

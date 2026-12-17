@@ -943,6 +943,119 @@ void Psola::idle (int n) noexcept
     }
 }
 
+// Round 190zq: idle() with setUnvoicedShift on as well (Voice Shift's Measured law). process() of +0.0f with
+// idleReadyShifted(): as idle()'s comment says, but a grain whose nearest mark is unvoiced with a formant factor fu != 1
+// (setUnvoicedShift) is a shifted unvoiced grain: its half-lengths ha = shiftHop · fu, hs = ha / fu, its flat-topped
+// window summed into wsum, its hop hs; with fu = 1 (no mark, or a mark placed unshifted) the plain unvoiced grain of
+// idle(). The nearest mark is searched as process() does (every mark is unvoiced: its whole grain is in once its
+// position is). Every read is +0.0f, added to accumulators holding +0.0f.
+bool Psola::idleReadyShifted() const noexcept
+{
+    if (voiced)
+        return false;
+    for (int k = 0; k < markCount; ++k)
+        if (marks[(std::size_t) ((markHead + k) % maxMarks)].voiced)
+            return false;
+    for (int c = 0; c < 2; ++c)
+        if (! zeroBits (in[c].data(), in[c].size()) || ! zeroBits (acc[c].data(), acc[c].size()))
+            return false;
+    return true;
+}
+
+void Psola::idleShifted (int n) noexcept
+{
+    constexpr auto m = ringSize - 1;
+    const auto eEnd = now + n - 1 - delay; // the span's last output sample (input timeline)
+    // whether any mark held could give a shifted grain (fu != 1): else every grain's half-length is unvoicedHop
+    bool anyShifted = false;
+    for (int k = 0; k < markCount && unvoicedShift && ! anyShifted; ++k)
+        anyShifted = marks[(std::size_t) ((markHead + k) % maxMarks)].formant != 1.0f;
+    for (int i = 0; i < n; ++i)
+    {
+        envZ += envCoef * (0.0f - envZ); // (process(): mono = +0)
+        if (! std::isfinite (envZ))
+            envZ = 0.0f;
+        env[(std::size_t) (now & m)] = envZ;
+        ++now;
+        placeMarks();
+        if (unvoicedShift && markCount > 0) // (placeMarks adds at most one mark, the newest)
+            anyShifted = anyShifted || marks[(std::size_t) ((markHead + markCount - 1) % maxMarks)].formant != 1.0f;
+        // the largest half-length a grain can have now: past it the break below is certain, whichever mark is nearest
+        const auto hsMax = anyShifted ? (double) std::max (shiftHop, unvoicedHop) * 1.000001 + 1.0 : (double) unvoicedHop + 1.0;
+
+        const auto e = now - 1 - delay;
+        const auto last = (double) (now - 1);
+        const auto from = std::max (e, eEnd + 1); // (the window sums of the span's own outputs are cleared unread)
+        for (int guard = 0; guard < 64; ++guard)
+        {
+            if (nextSynth < (double) e - maxP)
+                nextSynth = (double) e;
+            if (nextSynth - 2.5 * maxP > (double) e)
+                break;
+            if (nextSynth - hsMax > (double) e) // (the search skipped: see hsMax)
+                break;
+            int best = -1;
+            double bestD = std::numeric_limits<double>::max();
+            for (int k = 0; k < markCount; ++k)
+            {
+                const auto& mk = marks[(std::size_t) ((markHead + k) % maxMarks)];
+                const auto need = mk.voiced ? mk.pos + mk.period + 2.0 : mk.pos;
+                if (need > last)
+                    continue;
+                const auto d = std::abs (mk.pos - nextSynth);
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = k;
+                }
+            }
+            const Mark* mk = best >= 0 ? &marks[(std::size_t) ((markHead + best) % maxMarks)] : nullptr;
+            const auto fu = unvoicedShift && mk != nullptr ? (double) mk->formant : 1.0;
+            const auto f = fu;
+            const auto ha = fu != 1.0 ? (double) shiftHop * fu : (double) unvoicedHop;
+            const auto hs = ha / f;
+            const auto ts = nextSynth;
+            if (ts - hs > (double) e)
+                break;
+            if (ts + std::max (hs, ha) + 2.0 > last)
+                break;
+            if (fu != 1.0)
+            {
+                const auto flat = 0.5 * hs * (1.0 - unvoicedTaper), ramp = unvoicedTaper * hs;
+                const auto q0 = std::max<std::int64_t> ((std::int64_t) std::ceil (ts - flat - ramp), from);
+                const auto q1 = std::min<std::int64_t> ((std::int64_t) std::floor (ts + flat + ramp), e + ringSize - 1);
+                for (auto o = q0; o <= q1; ++o)
+                {
+                    const auto d = std::abs ((double) o - ts) - flat;
+                    if (d >= ramp)
+                        continue;
+                    const auto w = d <= 0.0 ? 1.0f : (float) (0.5 + 0.5 * std::cos (pi * d / ramp));
+                    wsum[(std::size_t) (o & m)] += w;
+                }
+            }
+            else
+            {
+                const auto gain = (float) std::clamp (1.0, 0.25, 4.0);
+                const auto o0 = std::max<std::int64_t> ((std::int64_t) std::ceil (ts - hs), from);
+                const auto o1 = std::min<std::int64_t> ((std::int64_t) std::floor (ts + hs), e + ringSize - 1);
+                const auto invHs = 1.0 / hs;
+                for (auto o = o0; o <= o1; ++o)
+                {
+                    const auto u = ((double) o - ts) * invHs;
+                    if (u <= -1.0 || u >= 1.0)
+                        continue;
+                    const auto w = gain * (float) (0.5 + 0.5 * std::cos (pi * u));
+                    wsum[(std::size_t) (o & m)] += w;
+                }
+            }
+            nextSynth = ts + hs;
+            lastVoiced = false;
+        }
+        if (e >= 0)
+            wsum[(std::size_t) (e & m)] = 0.0f;
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Breath noise (round 190bb)
 

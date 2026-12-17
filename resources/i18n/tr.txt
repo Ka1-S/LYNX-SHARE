@@ -15199,7 +15199,6 @@ countries: tr
 "Sleeping effect slots show a dim LED (LYNX)" = "Uyuyan efekt yuvaları sönük bir LED gösterir (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "Varsayılan olarak açık: Mixer'ın efekt yuvalarında, girişi sessizken Smart disable'ın devre dışı bıraktığı bir efektin LED'i sönükleşir ve ipucu bunu söyler; ses geri gelir gelmez yeniden yanar. FL Studio hiçbir şey göstermez. Tek anahtarı buradadır."
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "Uyuyor: girişi bir süredir sessiz, bu yüzden ses geri gelene kadar bu efekt devre dışı (Smart disable)"
-
 # round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "Dinlemek için bir dilime tıklayın"
 "Higher: more slices (softer hits too)" = "Yüksek: daha çok dilim (yumuşak vuruşlar da)"

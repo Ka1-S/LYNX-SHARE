@@ -18,6 +18,7 @@
 
 #include "core/DirectWave.h"
 #include "core/FlSynths.h"
+#include "core/DetMath.h" // round 190zq-A2
 #include "core/FlResampler.h"
 #include "core/FlSettings.h"
 #include "core/TimeStretch.h"
@@ -2519,7 +2520,7 @@ public:
     // clipMode: Playlist audio clip (no transposition, stops on noteOff; it follows Reverse and the stretch)
     SamplerInstrument (std::shared_ptr<const SampleData> s, bool clip) : sample (std::move (s)), clipMode (clip) {}
     // FL's Sampler and audio clip channels are not plugins: "Reset plugins on transport" leaves their voices alone
-    void transportReset() noexcept override {}
+    void transportReset() noexcept override { const detmath::Scope ownMathScope (ownMath.load (std::memory_order_relaxed));;}
 
     // multi-sample: called before the instrument goes to the audio thread
     void setZones (std::vector<LoadedZone> z)
@@ -2567,8 +2568,15 @@ public:
         return &zones[(std::size_t) lastZone];
     }
 
+    // round 190zq-A2: from ChannelDef::engineRev 23 the FL resampler's maths (core/FlResampler.cpp: its sinc's seed
+    // sines, the kernel's cosines, the cents law's exp) run through core/DetMath.h (the same bits on every OS):
+    // each entry point below holds the switch for its thread (configure() sets it from the channel)
+    std::atomic<bool> ownMath { false };
+    detmath::Scope mathScope() const noexcept { return detmath::Scope (ownMath.load (std::memory_order_relaxed)); }
+
     void prepare (double sr) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         sampleRate = sr;
         preparedOffline = offlineRendering();
         quality = preparedOffline ? flrs::renderQualityNow().load (std::memory_order_relaxed) : flsettings::options().interpolation.load (std::memory_order_relaxed);
@@ -2582,6 +2590,8 @@ public:
 
     void configure (const ChannelDef& channel, double songBpm) noexcept override
     {
+        ownMath.store (channel.engineRev >= 23, std::memory_order_relaxed); // round 190zq-A2: own maths from revision 23 (core/DetMath.h)
+        const auto math = mathScope(); // round 190zq-A2
         // a Slicer's slices, key table, PLAY TO END and voice block come from its state, not from the channel (issue
         // #160): every configure takes them from it again. Before, the rack's next edit (a kept instrument is configured
         // with the bare channel) emptied the slice table and every key played the sample from its start. A channel
@@ -2719,10 +2729,11 @@ public:
         return data.sampleRate * (1.0 / sampleRate);
     }
 
-    void noteOn (int key, float velocity) noexcept override { noteOnAt (key, velocity, 0.0); }
+    void noteOn (int key, float velocity) noexcept override { const auto math = mathScope(); noteOnAt (key, velocity, 0.0); }
 
     void noteOnAt (int key, float velocity, double startSeconds) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         const auto noteGain = std::exchange (nextGain, 1.0f);
         // this note's clip fades and flags, taken now so a note that does not sound leaves none to the next one
         const auto clipFades = std::exchange (nextClip, {});
@@ -3263,6 +3274,7 @@ public:
 
     void setTempoRatio (double ratio, bool moves) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         tempoHooked = true; // (rollup 0.1.30: round 190hq's per-voice rate step below stands down, see render)
         tempoMoves = moves;
         const auto c = warpedTempo.load (std::memory_order_relaxed) && std::isfinite (ratio) && ratio > 0.0 ? std::clamp (ratio, 0.05, 20.0) : 1.0;
@@ -3276,8 +3288,8 @@ public:
         tempoC = c;
     }
 
-    void setNextClipPitch (float semitones) noexcept override { nextClipPitch = std::isfinite (semitones) ? semitones : 0.0f; }
-    void setNextClipStretch (float stretch) noexcept override { nextClipStretch = std::isfinite (stretch) && stretch > 0.0f ? stretch : 1.0f; }
+    void setNextClipPitch (float semitones) noexcept override { const auto math = mathScope(); nextClipPitch = std::isfinite (semitones) ? semitones : 0.0f; }
+    void setNextClipStretch (float stretch) noexcept override { const auto math = mathScope(); nextClipStretch = std::isfinite (stretch) && stretch > 0.0f ? stretch : 1.0f; }
 
     void useShifterStock (std::shared_ptr<ShifterStock> stock, int makeNow) override
     {
@@ -3340,6 +3352,7 @@ public:
 
     void pitchBend (float semitones) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         bendMul = clipMode || ! std::isfinite (semitones) ? 1.0 : std::exp2 ((double) std::clamp (semitones, -48.0f, 48.0f) / 12.0);
     }
 
@@ -3350,6 +3363,7 @@ public:
     // Audio thread (the rack calls it before each render); voices only, no lock.
     void setChannelPitchNow (float knob, float rest) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         liveRest = rest;
         const auto now = knob + rest;
         if (! std::isfinite (now))
@@ -3396,6 +3410,7 @@ public:
     // a VFX changes a sounding note (round 164b): its fine pitch, pan or volume
     void voiceProperty (int key, int prop, float value) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         if (! std::isfinite (value))
             return;
         for (auto& v : voices)
@@ -3435,6 +3450,7 @@ public:
 
     void setNextNoteExpression (float pan, float cents, bool porta) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         nextPan = pan;
         nextCents = cents;
         nextPorta = porta;
@@ -3443,12 +3459,14 @@ public:
     // issue #63: the note's Mod X / Y (0..1, 0.5 = centre) reach FL's voice filter as the note's Init.FCut / FRes
     void setNextNoteModulation (float modX, float modY) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         nextModX = std::isfinite (modX) ? std::clamp (modX, 0.0f, 1.0f) : 0.5f;
         nextModY = std::isfinite (modY) ? std::clamp (modY, 0.0f, 1.0f) : 0.5f;
     }
 
     void setNextClipFades (float elapsed, float remaining, float in, float out, std::uint16_t shape, float inTension, float outTension) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         nextClip = { elapsed, remaining, in, out };
         nextClipShape = shape;
         nextClipTension = { inTension, outTension };
@@ -3456,11 +3474,13 @@ public:
 
     void setNextClipEnvelope (int index, double tick) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         nextClipEnvelope = index;
         nextClipEnvTick = tick;
     }
     void setClipEnvelopes (const std::vector<ClipEnvelope>* table, double ticksPerSample) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         clipEnvelopes = table;
         clipEnvTps = std::isfinite (ticksPerSample) ? std::max (0.0, ticksPerSample) : 0.0;
     }
@@ -3502,6 +3522,7 @@ public:
 
     bool setNextNoteGain (float gain) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         nextGain = gain;
         return true;
     }
@@ -3545,6 +3566,7 @@ public:
     bool followsSlides() const noexcept override { return true; } // (round 168l: a Mono channel's notes)
     void slideTo (int key, float cents, float samples) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         if (clipMode)
             return;
 
@@ -3617,6 +3639,7 @@ public:
 
     void noteOff (int key) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         if (clipMode)
         {
             // the clip ended: its voice fades out quickly. A clip carries its own key (audioClipKey), so the next clip
@@ -3742,6 +3765,7 @@ public:
 
     void allNotesOff() noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         for (auto& v : voices)
             if (v.active)
                 v.stolen = true; // fade out instead of a hard cut
@@ -3751,6 +3775,7 @@ public:
     // groups" (FLEngine FUN_00d24160, REA_rodada167h §3)
     void cut() noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         if (clipMode)
         {
             allNotesOff();
@@ -3761,9 +3786,9 @@ public:
                 startCut (v, true);
     }
 
-    void setFastDeclick (bool fast) noexcept override { fastDeclick.store (fast, std::memory_order_relaxed); }
-    void setPanTriangular (bool on) noexcept override { panTriangular.store (on, std::memory_order_relaxed); }
-    void setVoiceShaper (VoiceShaper* s) noexcept override { shaper = s; }
+    void setFastDeclick (bool fast) noexcept override { const auto math = mathScope(); fastDeclick.store (fast, std::memory_order_relaxed); }
+    void setPanTriangular (bool on) noexcept override { const auto math = mathScope(); panTriangular.store (on, std::memory_order_relaxed); }
+    void setVoiceShaper (VoiceShaper* s) noexcept override { const auto math = mathScope(); shaper = s; }
 
     // FL's declickers (FUN_012c6ae0: release ms of modes 0…5, and the fast one) as a raised cosine over
     // max(1, round(ms·rate/1000)) frames: g = (1 + cos(k·π/(n+1))) / 2 (FUN_00977870, shape 3)
@@ -3881,6 +3906,7 @@ public:
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         const struct Advance
         {
             double& at;
@@ -4664,6 +4690,7 @@ public:
     // an automation clip on one of the Sampler's knobs (samplerparam, issue #12). Audio thread.
     void setParameter (int index, float value) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         if (index < 0 || index >= samplerparam::count)
             return;
         automatedKnob[(std::size_t) index].store (true, std::memory_order_relaxed);
@@ -4689,6 +4716,7 @@ public:
     // Issue #502 (round 190yt): a clip on the Levels adjustment's Mod X / Y offsets (revision 17 on). Audio thread.
     void setLevelModOffsets (float x, float y) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         if (! modOffsetsOnKnobs.load (std::memory_order_relaxed) || ! std::isfinite (x) || ! std::isfinite (y))
             return;
         x = std::clamp (x, -1.0f, 1.0f);
@@ -4712,9 +4740,10 @@ private:
 
 public:
     // round 190hq: the tempo of the block about to render (the renderer, while the tempo can move); 0 = the project's
-    void setSongTempo (double songBpm) noexcept override { liveBpm = songBpm; }
+    void setSongTempo (double songBpm) noexcept override { const auto math = mathScope(); liveBpm = songBpm; }
     void setSongPosition (double ticks) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         songTicks = ticks;
         // the song's sample position (FL's ticks fall at round(k · samples per tick) from the song start)
         const auto tps = (double) ppq * bpm.load() / (60.0 * sampleRate);

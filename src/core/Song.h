@@ -1171,7 +1171,8 @@ struct ChannelDef
     // Patcher does (FL's render tests "Patcher (generator)" and "Sytrus" are bit-identical; before: the nodes at unit
     // gain and the gains on the Patcher's output, so Sytrus' bounded gain ramps ran longer: −24.0 dB ESR).
     // 22 (round 190zk-C): an FL project's Slice stretch / Slice map (flStretchMode 3 / 4) renders by FL's slice law (core/SliceStretch.h).
-    int engineRev = 22;
+    // 23 (round 190zq-A2): FastMath in the six engines (FL Sampler's resampler, LYNX Model, Helix, Braid, Tetra, Harmor: core/DetMath.h).
+    int engineRev = 23;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -1558,7 +1559,9 @@ struct EffectSlot
     // say so at their code ("Round 190zf (EffectSlot::engineRev 20)").
     // 22 (round 190zk; 21 is not used here: round 190zj's 21 is ChannelDef's): law 1 of LYNX's reverbs (Atrium, Epoch Verb, Foil Plate, Halo, Horizon) runs its tank without the
     // 1e-18 offset (renders run with flush-to-zero), so a reverb that has heard nothing sleeps; the round's other fixes under 22 say so at their code.
-    int engineRev = 22;
+    // 23 (round 190zq, 190zj's Q1): in an imported FL project the mixer calls Fruity Squeeze once per FL tick, as FL's mixer
+    // does (RackRenderer.cpp flTickCallKind): its "silent call: untouched" test then stops the filter's ring where FL's does.
+    int engineRev = 23;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot

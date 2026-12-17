@@ -192,6 +192,13 @@ public:
     // (+0.0f each). Setters as before.
     bool idleReady() const noexcept;
     void idle (int n) noexcept;
+    // Round 190zq (Voice Shift's sleep in silence; additions only, process / placeMarks / idle are unchanged): the same
+    // with setUnvoicedShift on too. idleReadyShifted: idleReady() but for that switch. idleShifted (n), valid while
+    // idleReadyShifted() holds and the same setters are given: exactly the changes n calls of process() with +0.0f in make,
+    // the shifted unvoiced grains (each read at its nearest mark's formant factor, flat-topped) scheduled and summed as
+    // there, without their reads and the outputs (+0.0f each).
+    bool idleReadyShifted() const noexcept;
+    void idleShifted (int n) noexcept;
 
 private:
     struct Mark

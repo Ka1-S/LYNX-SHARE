@@ -15197,13 +15197,14 @@ countries: id
 # round 190zc-D (Tools guide rows, plugin when / where lines; machine-translated, native review due)
 
 # round 190zc-W
+
+# round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
 # round 190zk
 "Effect slots switched by automation fade (LYNX)" = "Slot efek yang dialihkan oleh otomasi memudar (LYNX)"
 "On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "Aktif secara default: saat clip otomasi menyalakan atau mematikan slot efek di Mixer, slot melakukan crossfade sekitar 3 ms, seperti sakelar slot itu sendiri, sehingga peralihan tidak pernah berbunyi klik. Nonaktif, seperti di FL Studio: slot langsung menyala atau mati. Satu-satunya sakelarnya ada di sini."
 "Sleeping effect slots show a dim LED (LYNX)" = "Slot efek yang tidur menampilkan LED redup (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "Aktif secara default: di slot efek Mixer, LED efek yang dikeluarkan oleh Smart disable selama inputnya hening menjadi redup, dan petunjuknya menjelaskan; LED menyala lagi begitu suara kembali. FL Studio tidak menampilkan apa pun. Satu-satunya sakelarnya ada di sini."
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "Tidur: inputnya sudah hening beberapa saat, jadi efek ini dikeluarkan sampai suara kembali (Smart disable)"
-
 # round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "Klik potongan untuk mendengarnya"
 "Higher: more slices (softer hits too)" = "Lebih tinggi: lebih banyak potongan (pukulan lembut juga)"

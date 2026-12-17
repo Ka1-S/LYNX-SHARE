@@ -15364,13 +15364,14 @@ countries: br
 # round 190zc-D (Tools guide rows, plugin when / where lines; machine-translated, native review due)
 
 # round 190zc-W
+
+# round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
 # round 190zk
 "Effect slots switched by automation fade (LYNX)" = "Slots de efeito ligados por automação fazem fade (LYNX)"
 "On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "Ligado por padrão: quando um clipe de automação liga ou desliga um slot de efeito do Mixer, o slot faz um crossfade de cerca de 3 ms, como o próprio botão do slot faz, e a troca nunca estala. Desligado, como no FL Studio: o slot liga ou desliga na hora. O único lugar para ligar é aqui."
 "Sleeping effect slots show a dim LED (LYNX)" = "Slots de efeito dormindo mostram o LED apagado (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "Ligado por padrão: nos slots de efeito do Mixer, o LED de um efeito que a Desativação inteligente deixou de fora enquanto a entrada está em silêncio fica apagado, e a dica explica o motivo; ele acende de novo assim que o som volta. O FL Studio não mostra nada. O único lugar para ligar é aqui."
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "Dormindo: a entrada está em silêncio há algum tempo, então este efeito fica de fora até o som voltar (Desativação inteligente)"
-
 # round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "Clique numa fatia para ouvi-la"
 "Higher: more slices (softer hits too)" = "Mais alto: mais fatias (também batidas suaves)"

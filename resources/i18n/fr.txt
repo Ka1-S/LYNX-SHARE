@@ -15199,7 +15199,6 @@ countries: fr be ch ca lu
 "Sleeping effect slots show a dim LED (LYNX)" = "Les emplacements d'effet endormis ont une LED atténuée (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "Activé par défaut : dans les emplacements d'effet du Mixer, la LED d'un effet que la Désactivation intelligente a mis de côté pendant que son entrée est silencieuse s'atténue, et son info-bulle le dit ; elle se rallume dès que le son revient. FL Studio n'affiche rien. Son seul interrupteur est ici."
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "Endormi : son entrée est silencieuse depuis un moment, cet effet est donc mis de côté jusqu'au retour du son (Désactivation intelligente)"
-
 # round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "Cliquez sur une tranche pour l'écouter"
 "Higher: more slices (softer hits too)" = "Plus haut : plus de tranches (coups doux inclus)"

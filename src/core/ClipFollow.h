@@ -63,9 +63,15 @@ struct Step
     int depth = 1;
 };
 
-inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& now)
+// channelNow (round 190zq, item 2): the number each channel of `before` has in `now` (−1 = gone), when channels were put in,
+// removed or moved between the two (RackState::channelFrom, by identity); null = the same numbers. Before, a channel put in
+// before others renumbered every later audio clip's channel, none matched, and every clip in progress started again.
+inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& now, const std::vector<int>* channelNow = nullptr)
 {
     Match m;
+    const auto channelOf = [channelNow] (const Clip& c) {
+        return channelNow != nullptr && c.channel >= 0 && (std::size_t) c.channel < channelNow->size() ? (*channelNow)[(std::size_t) c.channel] : c.channel;
+    };
     m.to.assign (before.size(), -1);
     const auto keyOf = [] (const Clip& c) {
         auto h = (std::uint64_t) (std::uint32_t) c.channel * 0x9E3779B97F4A7C15ull;
@@ -91,12 +97,14 @@ inline Match match (const std::vector<Clip>& before, const std::vector<Clip>& no
             const auto& c = before[o];
             if (c.kind != ClipKind::audio || m.to[o] >= 0)
                 continue;
-            const auto range = byKey.equal_range (keyOf (c));
+            auto mapped = c; // (its channel as numbered in `now`)
+            mapped.channel = channelOf (c);
+            const auto range = byKey.equal_range (keyOf (mapped));
             std::int32_t best = -1;
             for (auto it = range.first; it != range.second; ++it)
             {
                 const auto n = it->second;
-                if (used[(std::size_t) n] || ! same (c, now[(std::size_t) n]) || (exact && now[(std::size_t) n].length != c.length))
+                if (used[(std::size_t) n] || ! same (mapped, now[(std::size_t) n]) || (exact && now[(std::size_t) n].length != c.length))
                     continue;
                 if (best < 0 || std::abs ((std::int64_t) n - (std::int64_t) o) < std::abs ((std::int64_t) best - (std::int64_t) o))
                     best = n;

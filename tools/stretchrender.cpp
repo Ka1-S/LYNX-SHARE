@@ -6,7 +6,15 @@
 //   stretchrender <in.wav> <out.wav> --mode <general|transients|mono|beats|tones|texture|complex|complexpro>
 //                 --ratio <output length / input length> [--pitch <semitones>] [--law classic|measured]
 //                 [--beatslaw classic|measured|pitchaware] [--preserve 0-6] [--grain <ms>] [--flux <0-100>]
-//                 [--sourcebeats <beats>]
+//                 [--sourcebeats <beats>] [--formants <0-100>] [--envelope <8-256>] [--transients] [--rev <channel engine revision>]
+//                 [--realtime]
+// Round 190zq-C: --formants / --envelope = Complex Pro's Formants / Envelope; --transients = Complex / Complex Pro's Transients
+// switch; --rev = the channel's engine revision, passed through stretchOptionsOf as the app does; --realtime = a
+// transposition (--pitch) the way a keep-pitch sampler plays it (the modes that do not bake one: General, Drums, Vocal, Tones,
+// Complex): the offline stretch at --ratio, then the voice's real-time pitch shifter (VoicePitchShifter), block by block
+// (128 frames) as Instruments.cpp's readShifted feeds it: primed with primeLength (factor) frames, then each block takes the
+// source frames owed (128 / factor). The source is read `factor` times faster through a 32-point Kaiser-windowed sinc
+// (the app reads it with the channel's interpolation; the export's default is 32-point sinc).
 // Output: 32-bit float WAV at the input's rate (stereo when the input is), and "<out>.json" with mode, ratio, pitch,
 // law, frames in / out, the render's wall time (ms) and the length error (output frames vs ratio × input frames).
 // Build: CMake target `stretchrender` (LYNX_BUILD_TOOLS).
@@ -68,6 +76,92 @@ void writeWav (const std::string& path, const SampleData& s)
     }
 }
 
+// --realtime: `stretched` transposed by `semitones` through the voice pitch shifter, as a sampler voice plays it
+std::shared_ptr<SampleData> realtimeShift (const SampleData& stretched, double semitones, StretchMethod method)
+{
+    const auto factor = std::clamp (std::exp2 (semitones / 12.0), VoicePitchShifter::minFactor, VoicePitchShifter::maxFactor);
+    const auto frames = (long) stretched.left.size();
+    const auto stereo = ! stretched.right.empty();
+    const auto& L = stretched.left;
+    const auto& R = stereo ? stretched.right : stretched.left;
+    // the source read `factor` times faster: 32-point Kaiser-windowed sinc, cut-off lowered above unity
+    constexpr int taps = 32, half = taps / 2;
+    const auto cut = std::min (1.0, 1.0 / factor);
+    const auto i0 = [] (double v) {
+        double sum = 1.0, term = 1.0;
+        for (int k = 1; k < 30; ++k)
+        {
+            term *= (v / (2.0 * k)) * (v / (2.0 * k));
+            sum += term;
+        }
+        return sum;
+    };
+    std::vector<double> table (4097); // Kaiser (beta 8) over |x| = 0..1, linearly interpolated
+    for (std::size_t i = 0; i < table.size(); ++i)
+    {
+        const auto x = (double) i / 4096.0;
+        table[i] = i0 (8.0 * std::sqrt (std::max (0.0, 1.0 - x * x))) / i0 (8.0);
+    }
+    const auto kaiser = [&table] (double x) {
+        const auto u = std::min (1.0, std::abs (x)) * 4096.0;
+        const auto i = std::min ((std::size_t) u, (std::size_t) 4095);
+        return table[i] + (table[i + 1] - table[i]) * (u - (double) i);
+    };
+    double pos = 0.0;
+    const auto read = [&] (float& l, float& r) {
+        const auto base = (long) std::floor (pos);
+        const auto frac = pos - (double) base;
+        double sl = 0.0, sr = 0.0, norm = 0.0;
+        for (int k = -half + 1; k <= half; ++k)
+        {
+            const auto x = (double) k - frac;
+            const auto arg = 3.141592653589793 * x * cut;
+            const auto w = (std::abs (x) < 1e-12 ? 1.0 : std::sin (arg) / arg) * kaiser (x / (double) half);
+            norm += w;
+            const auto at = base + k;
+            if (at >= 0 && at < frames)
+            {
+                sl += w * L[(std::size_t) at];
+                sr += w * R[(std::size_t) at];
+            }
+        }
+        l = (float) (norm != 0.0 ? sl / norm : 0.0);
+        r = (float) (norm != 0.0 ? sr / norm : 0.0);
+        pos += factor;
+    };
+    VoicePitchShifter shifter;
+    shifter.allocate (stretched.sampleRate, method);
+    const auto prime = shifter.primeLength (factor);
+    std::vector<float> pl ((std::size_t) prime), pr ((std::size_t) prime);
+    for (int i = 0; i < prime; ++i)
+        read (pl[(std::size_t) i], pr[(std::size_t) i]);
+    shifter.start (pl.data(), pr.data(), prime);
+    constexpr int block = 128;
+    std::vector<float> inL (block * 4 + 2), inR (block * 4 + 2), outL (block), outR (block);
+    auto out = std::make_shared<SampleData>();
+    out->sampleRate = stretched.sampleRate;
+    out->left.reserve ((std::size_t) frames);
+    if (stereo)
+        out->right.reserve ((std::size_t) frames);
+    double owed = 0.0;
+    for (long done = 0; done < frames; done += block)
+    {
+        owed += block / factor;
+        const auto n = std::clamp ((int) owed, 0, (int) inL.size());
+        owed -= n;
+        for (int i = 0; i < n; ++i)
+            read (inL[(std::size_t) i], inR[(std::size_t) i]);
+        shifter.process (inL.data(), inR.data(), n, outL.data(), outR.data(), block);
+        for (int i = 0; i < block && done + i < frames; ++i)
+        {
+            out->left.push_back (outL[(std::size_t) i]);
+            if (stereo)
+                out->right.push_back (outR[(std::size_t) i]);
+        }
+    }
+    return out;
+}
+
 int usage()
 {
     std::fprintf (stderr, "usage: stretchrender --list\n"
@@ -81,7 +175,9 @@ int main (int argc, char** argv)
 {
     std::string in, out, modeName = "general";
     double ratio = 1.0, pitch = 0.0, grain = -1.0, flux = -1.0, sourceBeats = 0.0;
-    int preserve = -1;
+    int preserve = -1, rev = 0;
+    double formants = -1.0, envelope = -1.0;
+    bool transients = false, realtime = false;
     std::string law, beatsLaw;
     for (int i = 1; i < argc; ++i)
     {
@@ -111,6 +207,16 @@ int main (int argc, char** argv)
             flux = std::atof (next().c_str());
         else if (a == "--sourcebeats")
             sourceBeats = std::atof (next().c_str());
+        else if (a == "--formants")
+            formants = std::atof (next().c_str());
+        else if (a == "--envelope")
+            envelope = std::atof (next().c_str());
+        else if (a == "--transients")
+            transients = true;
+        else if (a == "--rev")
+            rev = std::atoi (next().c_str());
+        else if (a == "--realtime")
+            realtime = true;
         else if (a == "-h" || a == "--help")
             return usage();
         else if (in.empty())
@@ -157,8 +263,27 @@ int main (int argc, char** argv)
     }
     if (flux >= 0.0)
         options.modes.textureFlux = (float) flux;
+    if (formants >= 0.0)
+        options.modes.proFormants = (float) formants;
+    if (envelope > 0.0)
+        options.modes.proEnvelope = (float) envelope;
+    options.modes.complexTransients = transients;
+    {
+        // (the channel's revision as the app passes it: core/TimeStretch stretchOptionsOf)
+        SamplerSettings sampler;
+        sampler.warpModes = options.modes;
+        const auto o = stretchOptionsOf (sampler, rev);
+        options.flSliceMode = o.flSliceMode;
+    }
+    if (realtime && stretchBakesPitch (mode->method, options.modes))
+    {
+        std::fprintf (stderr, "stretchrender: --realtime is for the modes that do not bake a transposition\n");
+        return 2;
+    }
     const auto t0 = std::chrono::steady_clock::now();
-    const auto result = timeStretch (*input, ratio, mode->method, pitch, options);
+    auto result = timeStretch (*input, ratio, mode->method, realtime ? 0.0 : pitch, options);
+    if (realtime && result != nullptr && pitch != 0.0)
+        result = realtimeShift (*result, pitch, mode->method);
     const auto ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();
     if (result == nullptr || result->left.empty())
     {
@@ -171,7 +296,7 @@ int main (int argc, char** argv)
     j << "{\"mode\":\"" << mode->name << "\",\"method\":" << (int) mode->method << ",\"ratio\":" << ratio << ",\"pitch\":" << pitch
       << ",\"warp_law\":" << (int) options.modes.warpLaw << ",\"beats_law\":" << (int) options.modes.beatsLaw << ",\"bakes_pitch\":"
       << (stretchBakesPitch (mode->method, options.modes) ? "true" : "false") << ",\"rate\":" << input->sampleRate << ",\"frames_in\":" << input->left.size()
-      << ",\"frames_out\":" << result->left.size() << ",\"length_error_frames\":" << ((double) result->left.size() - expected) << ",\"ms\":" << ms << "}\n";
+      << ",\"frames_out\":" << result->left.size() << ",\"rev\":" << rev << ",\"realtime\":" << (realtime ? "true" : "false") << ",\"length_error_frames\":" << ((double) result->left.size() - expected) << ",\"ms\":" << ms << "}\n";
     std::printf ("stretchrender: %s x%.4f %+.2f st: %zu -> %zu frames (%.1f ms) -> %s\n", mode->name, ratio, pitch, input->left.size(), result->left.size(), ms,
                  out.c_str());
     return 0;

@@ -973,6 +973,7 @@ public:
         sampleRate = std::max (1, (int) std::lround (r));
         prepared = true;
         configured = false;
+        controlsKnown = false; // round 190zq
         if (hasParams0)
         {
             std::array<int, controls> c {};
@@ -996,16 +997,24 @@ public:
             return;
         if (! prepared)
             return;
-        std::array<int, controls> c {};
-        for (int i = 0; i < controls; ++i)
-            c[(std::size_t) i] = control (i, p[(std::size_t) i]);
-        if (! configured)
+        // round 190zq (M-lowBuffer, CPU, the same bits): the controls worked out again only when a parameter they read
+        // moved: control() is a function of its value, and setControls() of the values it already holds changes nothing
+        // (30 lround a block were a fixed cost per call: 5 % of Thief's extra work at 64 samples)
+        if (! configured || ! controlsKnown || paramsDiffer (p, controlsFrom, controls))
         {
-            engine.setup (c, sampleRate);
-            configured = true;
+            std::array<int, controls> c {};
+            for (int i = 0; i < controls; ++i)
+                c[(std::size_t) i] = control (i, p[(std::size_t) i]);
+            if (! configured)
+            {
+                engine.setup (c, sampleRate);
+                configured = true;
+            }
+            else
+                engine.setControls (c);
+            controlsFrom = p;
+            controlsKnown = true;
         }
-        else
-            engine.setControls (c);
         for (int off = 0; off < n; off += Engine::maxBlock)
             engine.process (left + off, right + off, std::min (Engine::maxBlock, n - off));
     }
@@ -1045,6 +1054,8 @@ private:
     EffectParams params0 {};
     int sampleRate = 44100;
     bool hasParams0 = false, prepared = false, configured = false, metersShown = false;
+    EffectParams controlsFrom {}; // round 190zq: the parameters the engine's controls were last worked out from
+    bool controlsKnown = false;
 };
 
 std::int32_t i32 (const std::vector<std::uint8_t>& d, std::size_t at) noexcept

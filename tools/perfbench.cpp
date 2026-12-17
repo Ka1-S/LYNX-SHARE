@@ -46,6 +46,9 @@
 //   --firstblocks N (round 190xz) the wall time of each of the first N measured blocks
 //   --stoppedsleep  (round 190yp, M-idle) the renderer's sleep while stopped on (RackRenderer::setStoppedSleep), as the
 //                   app's live engine runs it (LYNX_STOPPED_SLEEP); with --stopped: the cost of an open, stopped project
+//   --autoslots N   (round 190zq) a Utility slot at the end of inserts 1…N, each with an automation clip on its first
+//                   parameter over the whole song; --plainslots N the same slots without clips (the difference = the cost
+//                   of automated slots: the pieces the automation cuts and the moving values)
 //   --editswap N[:kind] (round 190zk, audit M-pdcReplan 7ab162 / 31f7b4, issue #427) every N measured blocks the song is
 //                   published again as the live engine publishes an edit (RackState::build from the running snapshot,
 //                   movePdcLines on) and the renderer swaps to it before the block. kind: same (the song as it is: a clip
@@ -375,6 +378,8 @@ int main (int argc, char** argv)
     bool gate = false;
     const bool playWarmup = scenario == "afterstop"; // (the warmup plays, the measured part is stopped)
     const char* raw = nullptr;
+    int autoSlots = 0;        // round 190zq (item 1): --autoslots N / --plainslots N
+    bool autoSlotsMoving = true;
     for (int i = 2; i < argc; ++i)
     {
         const std::string a = argv[i];
@@ -409,6 +414,11 @@ int main (int argc, char** argv)
             editSwap = std::max (0, std::atoi (v.c_str()));
             if (const auto colon = v.find (':'); colon != std::string::npos)
                 editKind = v.substr (colon + 1);
+        }
+        else if (a == "--autoslots" || a == "--plainslots") // (round 190zq, item 1: the cost of automated slots)
+        {
+            autoSlots = std::max (0, std::atoi (next()));
+            autoSlotsMoving = a == "--autoslots";
         }
         else if (a == "--units") // the renderer's own per-channel / per-slot CPU (as renderwav's LYNX_PROFILE)
             units = true;
@@ -492,6 +502,35 @@ int main (int argc, char** argv)
         return 2;
     }
 
+    // round 190zq (item 1, the cost of an automated slot): --autoslots N adds a Utility slot at the end of inserts 1…N
+    // (the Master when the mixer has no inserts) with an automation clip moving its first parameter over the whole song
+    // (a point every beat); --plainslots N adds the same slots without the clips: the two runs' difference is what the
+    // automation costs (the pieces it cuts and the values it moves)
+    if (autoSlots > 0)
+    {
+        std::int64_t end = 0;
+        for (const auto& c : song.playlist)
+            end = std::max (end, c.end());
+        end = std::max<std::int64_t> (end, (std::int64_t) 64 * ppq);
+        const auto inserts = std::max (1, (int) song.mixer.size() - 1);
+        for (int k = 0; k < autoSlots; ++k)
+        {
+            const auto track = song.mixer.size() > 1 ? 1 + k % inserts : 0;
+            auto& effects = song.mixer[(std::size_t) track].effects;
+            effects.push_back (makeEffectSlot (EffectKind::utility));
+            if (! autoSlotsMoving)
+                continue;
+            AutomationTarget target { AutomationTargetKind::effectParam, track, (int) effects.size() - 1, 0 };
+            const auto index = perfprojects::addAutomation (song, target, "Auto slot " + std::to_string (k + 1),
+                                                            perfprojects::wavePoints ((double) end / ppq, 1.0, 0.4f, 0.6f, k));
+            int lane = 0;
+            for (const auto& c : song.playlist)
+                lane = std::max (lane, c.track + 1);
+            perfprojects::addAutomationClip (song, index, lane, 0, end);
+        }
+        std::printf ("%s: %d Utility slots added%s\n", autoSlotsMoving ? "autoslots" : "plainslots", autoSlots,
+                     autoSlotsMoving ? ", each with an automation clip on its first parameter" : " (no automation)");
+    }
     const auto importMs = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - import0).count();
     // round 190of: LYNX_PB_SMARTALL=1 = FL's Tools > Macros > "Switch smart disable for all plugins" (every slot on), and
     // LYNX_PB_SLOTS=1 lists how many slots have it on as imported
@@ -608,6 +647,8 @@ int main (int argc, char** argv)
                 mixerops::insertTrack (swapSongs[1], 1);
             else if (editKind == "channel")
                 insertChannel (swapSongs[1], 0, ChannelDef {});
+            else if (editKind == "channelend") // (round 190zq: the same channel put in after the others: nothing moves)
+                insertChannel (swapSongs[1], (int) swapSongs[1].channels.size(), ChannelDef {});
             swapFactories.samples = provider;
             swapFactories.movePdcLines = true; // (AudioEngine: a live device's rebuild)
         }

@@ -15199,7 +15199,6 @@ countries: ru by kz
 "Sleeping effect slots show a dim LED (LYNX)" = "Спящие слоты эффектов показывают тусклый индикатор (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "Включено по умолчанию: в слотах эффектов микшера индикатор эффекта, который Умное отключение исключило, пока на входе тишина, становится тусклым, и подсказка объясняет почему; он снова загорается, как только возвращается звук. FL Studio ничего не показывает. Переключатель есть только здесь."
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "Спит: на входе уже какое-то время тишина, поэтому эффект исключён, пока не вернётся звук (Умное отключение)"
-
 # round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "Щёлкните фрагмент, чтобы прослушать"
 "Higher: more slices (softer hits too)" = "Выше: больше фрагментов (и тихие удары)"

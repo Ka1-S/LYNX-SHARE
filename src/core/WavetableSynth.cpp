@@ -2,6 +2,7 @@
 // sets / presets (the parameter set, ranges and defaults), [MEASURED] black-box Live 12.4 renders of the 190ja render
 // sets (docs/analise/REA_rodada190ja.md, the rows named), [MODEL] LYNX's own choice where no measurement decides.
 
+#include "core/DetMath.h" // round 190zq-A2: own maths at ChannelDef::engineRev 23
 #include "core/WavetableSynth.h"
 
 #include <algorithm>
@@ -103,12 +104,12 @@ inline std::uint32_t bitsOf (float x) noexcept
     return b;
 }
 // (the libm calls the memos stand in front of, each exactly the expression it replaces)
-inline double pow2Of (double e) noexcept { return std::pow (2.0, e); }
+inline double pow2Of (double e) noexcept { return dm::pow (2.0, e); }
 
 } // namespace
 
-double filterHz (double normalised) noexcept { return 20.0 * std::pow (2.0, 10.0 * std::clamp (normalised, 0.0, 1.0)); }
-double filterNorm (double hz) noexcept { return std::log2 (std::clamp (hz, 20.0, 20480.0) / 20.0) / 10.0; }
+double filterHz (double normalised) noexcept { return 20.0 * dm::pow (2.0, 10.0 * std::clamp (normalised, 0.0, 1.0)); }
+double filterNorm (double hz) noexcept { return dm::log2 (std::clamp (hz, 20.0, 20480.0) / 20.0) / 10.0; }
 double lfoSyncBeats (int index) noexcept { return 4.0 * syncBars[std::clamp (index, 0, 21)]; }
 int polyVoiceCount (int index) noexcept { return std::clamp (index, 0, 6) + 2; } // [DATA: 0…6, default 6 = 8 voices]
 double fmRatio (double fmPitch) noexcept
@@ -116,7 +117,7 @@ double fmRatio (double fmPitch) noexcept
     // round 190zk (A-Helix): pow (2, ±0) is 1 for every base (C Annex F), so a zero exponent (FM Pitch 0, the default)
     // skips the call with the same value; the exponent is the same product as before
     const auto e = laws.fmOctaves * std::clamp (fmPitch, -1.0, 1.0);
-    return e == 0.0 ? 1.0 : std::pow (2.0, e);
+    return e == 0.0 ? 1.0 : dm::pow (2.0, e);
 }
 double syncRatio (double sync) noexcept { return 1.0 + laws.syncSpan * std::clamp (sync, 0.0, 1.0); }
 
@@ -143,10 +144,10 @@ HELIX_INLINE float segmentInline (float x, float slope, LastCall<float, float>* 
         return x;
     // slope > 0: fast at first (an exponential approach); < 0: slow at first [MEASURED e1*, e2*]
     const auto k = (float) laws.slopeCurve * std::abs (slope);
-    const auto e = 1.0f - (expK != nullptr ? (*expK) (-k, [] (float a) { return std::exp (a); }) : std::exp (-k));
+    const auto e = 1.0f - (expK != nullptr ? (*expK) (-k, [] (float a) { return dm::exp (a); }) : dm::exp (-k));
     if (slope > 0.0f)
-        return (1.0f - std::exp (-k * x)) / e;
-    return 1.0f - (1.0f - std::exp (-k * (1.0f - x))) / e;
+        return (1.0f - dm::exp (-k * x)) / e;
+    return 1.0f - (1.0f - dm::exp (-k * (1.0f - x))) / e;
 }
 // std::lround's value (half away from zero) without the library call, for the finite values a state holds
 HELIX_INLINE std::int64_t roundHalfAway (double x) noexcept
@@ -222,7 +223,7 @@ double warpPhase (int mode, double a, double x) noexcept
         case warp::bendPlus: case warp::bendMinus: case warp::bendBoth:
         {
             const auto u = 2.0 * x - 1.0;
-            return 0.5 + 0.5 * std::copysign (std::pow (std::abs (u), bendPower (warpBipolar (mode, a))), u);
+            return 0.5 + 0.5 * std::copysign (dm::pow (std::abs (u), bendPower (warpBipolar (mode, a))), u);
         }
         case warp::pwm:
         {
@@ -235,7 +236,7 @@ double warpPhase (int mode, double a, double x) noexcept
             return x < m ? 0.5 * x / m : 0.5 + 0.5 * (x - m) / (1.0 - m);
         }
         case warp::mirror: return a > 1.0e-4 ? (x < 0.5 ? 2.0 * x : 2.0 - 2.0 * x) : x;
-        case warp::remap: return std::clamp (x - a * 0.15 * std::sin (2.0 * pi * x), 0.0, 0.9999999);
+        case warp::remap: return std::clamp (x - a * 0.15 * dm::sin (2.0 * pi * x), 0.0, 0.9999999);
         default: return x;
     }
 }
@@ -343,7 +344,7 @@ float chaosStep (int mode, ChaosState& c, double cycles) noexcept
                 c.seed ^= c.seed << 13, c.seed ^= c.seed >> 17, c.seed ^= c.seed << 5;
                 c.to = (float) ((double) (c.seed >> 8) / 8388608.0 - 1.0);
             }
-            const auto k = 0.5f - 0.5f * std::cos ((float) pi * c.phase);
+            const auto k = 0.5f - 0.5f * dm::cos ((float) pi * c.phase);
             return c.from + (c.to - c.from) * k;
         }
     }
@@ -382,7 +383,7 @@ int sampleLevelFor (double ratio) noexcept
     // 48 kHz): c × ratio ≤ 0.6, so up to a ratio of 1.2 the sample itself plays [MODEL]
     if (! (ratio > 1.2))
         return 0;
-    return std::min (2 * 12, (int) std::ceil (2.0 * std::log2 (ratio / 1.2) - 1.0e-9));
+    return std::min (2 * 12, (int) std::ceil (2.0 * dm::log2 (ratio / 1.2) - 1.0e-9));
 }
 
 namespace
@@ -394,7 +395,7 @@ struct GrainWindowTable
     GrainWindowTable()
     {
         for (int i = 0; i <= size + 1; ++i) // (a Hann window; the guard past 1 is 0)
-            v[(std::size_t) i] = i > size ? 0.0f : (float) (0.5 - 0.5 * std::cos (2.0 * pi * (double) i / size));
+            v[(std::size_t) i] = i > size ? 0.0f : (float) (0.5 - 0.5 * dm::cos (2.0 * pi * (double) i / size));
     }
 };
 const GrainWindowTable& grainTable() noexcept
@@ -438,7 +439,7 @@ struct SincTable
             for (int j = 0; j < taps; ++j)
             {
                 const auto x = (double) (j - 3) - frac; // (the tap's distance from the read position)
-                const auto sinc = std::abs (x) < 1.0e-12 ? 1.0 : std::sin (pi * 0.9 * x) / (pi * 0.9 * x);
+                const auto sinc = std::abs (x) < 1.0e-12 ? 1.0 : dm::sin (pi * 0.9 * x) / (pi * 0.9 * x);
                 const auto r = x / 4.0;
                 row[j] = sinc * i0 (5.0 * std::sqrt (std::max (0.0, 1.0 - r * r))) / i0 (5.0);
                 sum += row[j];
@@ -865,7 +866,7 @@ HELIX_INLINE float filterStage (Svf& s, float x, const FilterCoefs& c) noexcept
 HELIX_INLINE float filterSample (std::array<Svf, 2>& s, float x, const FilterCoefs& c) noexcept
 {
     if (c.circuit > 0)
-        x = 2.0f * std::tanh (x * c.drive * 0.5f); // (the driven circuits saturate softly; Clean ignores Drive [190hs c0]; the ceiling
+        x = 2.0f * dm::tanh (x * c.drive * 0.5f); // (the driven circuits saturate softly; Clean ignores Drive [190hs c0]; the ceiling
                                                    // fitted on the 135 presets of 190ja W3: ±3 left LYNX +1.3 dB louder, ±1 −1.5 dB)
     auto y = filterStage (s[0], x, c);
     if (c.steep)
@@ -879,7 +880,7 @@ constexpr int combLength = 4096; // a comb's delay line (samples; its lowest not
 inline float filterExt (FilterState& f, bool right, float x, const FilterCoefs& c, float* comb) noexcept
 {
     if (c.drive > 1.001f)
-        x = 2.0f * std::tanh (x * c.drive * 0.5f);
+        x = 2.0f * dm::tanh (x * c.drive * 0.5f);
     switch (c.xtype)
     {
         case xfilter::combPlus:
@@ -1570,7 +1571,7 @@ struct Engine::Impl
             // round 190zk (A-Helix): pow (2, ±0) is 1 for every base (C Annex F): an unmodulated rate (exponent 0) skips the
             // call, the same value; the exponent is the same product as before
             const auto rateOctaves = laws.lfoRateOctaves * (double) mod[row + 2];
-            const auto rateNow = hz * (rateOctaves == 0.0 ? 1.0 : std::pow (2.0, rateOctaves));
+            const auto rateNow = hz * (rateOctaves == 0.0 ? 1.0 : dm::pow (2.0, rateOctaves));
             auto& ph = v.lfoPhase[(std::size_t) k];
             const auto before = ph;
             ph += rateNow * dt;
@@ -1586,7 +1587,7 @@ struct Engine::Impl
             float y;
             switch (std::clamp (ip (b + lfo::type), 0, 4))
             {
-                case 0: y = std::sin (2.0f * (float) pi * x); break;
+                case 0: y = dm::sin (2.0f * (float) pi * x); break;
                 case 1: y = x < 0.25f ? 4.0f * x : x < 0.75f ? 2.0f - 4.0f * x : 4.0f * x - 4.0f; break;
                 case 2: // (falls from 0 at the start, jumps up at half the cycle [MEASURED l0 type2])
                 {
@@ -1602,7 +1603,7 @@ struct Engine::Impl
             // Shaping ("Morph" in Live's LFO panel) bends the wave towards its peaks (> 0) or its middle (< 0) [MODEL, l3 approx.]
             const auto shaping = clampBi (fp (b + lfo::shaping) + 2.0f * mod[row + 1]);
             if (shaping != 0.0f) // (round 190zk: exp2 (−2 shaping) remembered: the same exp2f on the same input)
-                y = std::copysign (std::pow (std::abs (y), lfoShapeMemo[(std::size_t) k] (shaping, [] (float a) { return std::exp2 (-2.0f * a); })), y);
+                y = std::copysign (dm::pow (std::abs (y), lfoShapeMemo[(std::size_t) k] (shaping, [] (float a) { return dm::exp2 (-2.0f * a); })), y);
             const auto attack = fp (b + lfo::attack);
             const auto fade = attack > 0.0f ? clamp01 (v.lfoAge[(std::size_t) k] / attack) : 1.0f; // (a straight fade in [MEASURED l4])
             s[k == 0 ? src::lfo1 : src::lfo2] = y * clamp01 (fp (b + lfo::amount) + mod[row]) * fade;
@@ -1619,7 +1620,7 @@ struct Engine::Impl
         // envelopes
         // Time: every envelope time × 10^Time [MEASURED e9: ×3.16 / ×0.32 at ±50 %]
         // (round 190zk (A-Helix): pow (10, …) remembered: the same call on the same input, the same value)
-        const auto timeAll = (float) timeMemo (std::clamp ((double) fp (timeScale) + 2.0 * mod[tgt::time], -1.0, 1.0), [] (double a) { return std::pow (10.0, a); });
+        const auto timeAll = (float) timeMemo (std::clamp ((double) fp (timeScale) + 2.0 * mod[tgt::time], -1.0, 1.0), [] (double a) { return dm::pow (10.0, a); });
         for (int k = 0; k < 3; ++k)
         {
             const auto& e = envP[(std::size_t) k];
@@ -1638,9 +1639,9 @@ struct Engine::Impl
                     {
                         // (round 190zk (A-Helix): the knob's cube root remembered per envelope and stage: the same cbrtf on
                         // the same input, the same value)
-                        const auto x = envCbrtMemo[(std::size_t) (k * 2 + j)] (std::clamp (times[j], 0.0f, 20.0f) / 20.0f, [] (float a) { return std::cbrt (a); })
+                        const auto x = envCbrtMemo[(std::size_t) (k * 2 + j)] (std::clamp (times[j], 0.0f, 20.0f) / 20.0f, [] (float a) { return dm::cbrt (a); })
                                        + mod[row + j];
-                        times[j] = 20.0f * std::pow (std::clamp (x, 0.0f, 1.0f), 3.0f);
+                        times[j] = 20.0f * dm::pow (std::clamp (x, 0.0f, 1.0f), 3.0f);
                     }
                 }
             EnvParams ep = e;
@@ -1723,7 +1724,7 @@ struct Engine::Impl
             const auto pan = clampBi (fp (b + osc::pan) + 2.0f * mod[row + tgt::oscPan]); // [MEASURED m11: Pan ← LFO 1 reaches a side at 0.5]
             const auto semis = notePitch + fp (b + osc::transpose) + fp (b + osc::detune) + laws.oscPitchSemis * mod[row + tgt::oscPitch];
             if (semis != v.keySemis[(std::size_t) k])
-                v.keySemis[(std::size_t) k] = semis, v.keyOscHz[(std::size_t) k] = 440.0 * std::pow (2.0, (semis - 69.0) / 12.0);
+                v.keySemis[(std::size_t) k] = semis, v.keyOscHz[(std::size_t) k] = 440.0 * dm::pow (2.0, (semis - 69.0) / 12.0);
             const auto hz = v.keyOscHz[(std::size_t) k];
             // the mip: no partial above Nyquist at the highest frequency the effect reaches
             auto stretch = 1.0;
@@ -1795,7 +1796,7 @@ struct Engine::Impl
                 if (auto& key = v.incKey[(std::size_t) k][(std::size_t) u]; key.hz != hz || key.cents != voiceCents || key.rate != rate)
                 {
                     key = { hz, rate, voiceCents };
-                    const auto f = hz * std::pow (2.0, voiceCents / 1200.0) / rate;
+                    const auto f = hz * dm::pow (2.0, voiceCents / 1200.0) / rate;
                     v.uInc[(std::size_t) k][(std::size_t) u] = (std::uint32_t) (std::int64_t) (std::clamp (f, 0.0, 0.5) * 4294967296.0);
                 }
                 // Live's pan: −3 dB each side in the middle; towards a side the near one rises to +3 dB as √|pan| and the far one
@@ -1887,8 +1888,8 @@ struct Engine::Impl
             if (! noiseKeyValid || bitsOf (c) != noiseKeyC || bitsOf (rate) != noiseKeyRate)
             {
                 noiseKeyValid = true, noiseKeyC = bitsOf (c), noiseKeyRate = bitsOf (rate);
-                const auto hz = c <= 0.5 ? 150.0 * std::pow (20000.0 / 150.0, 2.0 * c) : 20.0 * std::pow (300.0, 2.0 * c - 1.0);
-                noiseCoefOut = (float) (1.0 - std::exp (-2.0 * pi * std::min (hz, rate * 0.45) / rate));
+                const auto hz = c <= 0.5 ? 150.0 * dm::pow (20000.0 / 150.0, 2.0 * c) : 20.0 * dm::pow (300.0, 2.0 * c - 1.0);
+                noiseCoefOut = (float) (1.0 - dm::exp (-2.0 * pi * std::min (hz, rate * 0.45) / rate));
             }
             v.noiseCoef = noiseCoefOut;
         }
@@ -1900,7 +1901,7 @@ struct Engine::Impl
             if (semis != v.keySubSemis || rate != v.keySubRate)
             {
                 v.keySubSemis = semis, v.keySubRate = rate;
-                const auto f = 440.0 * std::pow (2.0, (semis - 69.0) / 12.0) / rate;
+                const auto f = 440.0 * dm::pow (2.0, (semis - 69.0) / 12.0) / rate;
                 v.subInc = (std::uint32_t) (std::int64_t) (std::clamp (f, 0.0, 0.5) * 4294967296.0);
             }
         }
@@ -1927,14 +1928,14 @@ struct Engine::Impl
                 c.keyFreq = freqKnob, c.keyMod = freqMod, c.keyRes = res, c.keyDrive = driveDb, c.keyCircuit = c.circuit, c.keySteep = c.steep;
                 c.keyRate = rate;
                 c.hz = filterHz (filterNorm (freqKnob) + freqMod);
-                c.drive = std::pow (10.0f, driveDb / 20.0f);
+                c.drive = dm::pow (10.0f, driveDb / 20.0f);
                 // resonance → damping [MEASURED 190hs f0x: 24 dB/oct peaks +6.9 / +22.9 dB at Res 0.5 / 1; above 1 = 1]
                 static constexpr float resScale[5] { 1.0f, 0.85f, 1.08f, 0.97f, 0.88f };
                 const auto r = std::clamp (res * resScale[c.circuit], 0.0f, 1.0f);
                 const auto kmin = c.steep ? 0.267f : 0.067f;
-                c.k = kmin + (2.0f - kmin) * std::pow (1.0f - r, 2.1f);
+                c.k = kmin + (2.0f - kmin) * dm::pow (1.0f - r, 2.1f);
                 const auto fhz = (float) std::min (c.circuit > 0 ? c.hz * 0.88 : c.hz, rate * 0.45);
-                const auto g = std::tan ((float) pi * fhz / (float) rate);
+                const auto g = dm::tan ((float) pi * fhz / (float) rate);
                 c.a1 = 1.0f / (1.0f + g * (g + c.k));
                 c.a2 = g * c.a1;
                 c.a3 = g * c.a2;
@@ -2042,7 +2043,7 @@ struct Engine::Impl
                 for (int b = 0; b < 3; ++b)
                 {
                     const auto fb = (float) std::min (f[(std::size_t) b] * shift, rate * 0.45);
-                    const auto g = std::tan ((float) pi * fb / (float) rate);
+                    const auto g = dm::tan ((float) pi * fb / (float) rate);
                     const auto kk = 0.5f - 0.44f * r;
                     c.fk[(std::size_t) b] = kk;
                     c.fa1[(std::size_t) b] = 1.0f / (1.0f + g * (g + kk));
@@ -2056,8 +2057,8 @@ struct Engine::Impl
                 // four all-passes spread around Freq (Morph spreads them up to ±1.5 octaves), Res feeds back
                 for (int i = 0; i < 4; ++i)
                 {
-                    const auto f = std::clamp (hz * std::pow (2.0, ((double) i - 1.5) * c.morph), 20.0, rate * 0.45);
-                    const auto t = std::tan (pi * f / rate);
+                    const auto f = std::clamp (hz * dm::pow (2.0, ((double) i - 1.5) * c.morph), 20.0, rate * 0.45);
+                    const auto t = dm::tan (pi * f / rate);
                     c.ap[(std::size_t) i] = (float) ((t - 1.0) / (t + 1.0));
                 }
                 c.apFeedback = 0.85f * r;
@@ -2249,7 +2250,7 @@ struct Engine::Impl
         const auto sync = syncRatio (fx2);
         const bool syncing = mode == effectClassic && fx2 > 1.0e-4f;
         const auto warpC = fx1 == 0.0f ? 1.0f
-                                       : warpCMemo[(std::size_t) k] (fx1, [] (float a) { return std::pow (1.0f + (float) laws.warpCurve * a * a, a > 0.0f ? -1.0f : 1.0f); });
+                                       : warpCMemo[(std::size_t) k] (fx1, [] (float a) { return dm::pow (1.0f + (float) laws.warpCurve * a * a, a > 0.0f ? -1.0f : 1.0f); });
         const auto foldG = 1.0f + (float) laws.foldSpan * fx2;
         const bool folding = mode == effectModern && fx2 > 1.0e-4f;
         // Helix+'s second warp (round 190mi): its constants; FM / AM / RM read the other oscillator's table, voice by voice
@@ -2263,7 +2264,7 @@ struct Engine::Impl
             pwmW = 1.0f - 0.95f * wa;
             asymM = (float) asymSplit (warpBipolar (w2, wa));
             flipAt = 1.0f - 0.5f * wa;
-            crushL = std::exp2 (1.0f + 7.0f * (1.0f - wa));
+            crushL = dm::exp2 (1.0f + 7.0f * (1.0f - wa));
             fmDepth = 2.0f * wa;
         }
         const bool xmod = w2 == warp::fm || w2 == warp::am || w2 == warp::rm;
@@ -2353,7 +2354,7 @@ struct Engine::Impl
                     auto g = 1.0f;
                     switch (w2)
                     {
-                        case warp::windowSync: g = std::sin ((float) pi * px); [[fallthrough]];
+                        case warp::windowSync: g = dm::sin ((float) pi * px); [[fallthrough]];
                         case warp::sync:
                         {
                             const auto q = px * syncK;
@@ -2363,7 +2364,7 @@ struct Engine::Impl
                         case warp::bendPlus: case warp::bendMinus: case warp::bendBoth:
                         {
                             const auto uu = 2.0f * px - 1.0f;
-                            px = 0.5f + 0.5f * std::copysign (std::pow (std::abs (uu), bendP), uu);
+                            px = 0.5f + 0.5f * std::copysign (dm::pow (std::abs (uu), bendP), uu);
                             break;
                         }
                         case warp::pwm:
@@ -2385,7 +2386,7 @@ struct Engine::Impl
                             const auto y = read (ph);
                             return px >= flipAt ? -y : y;
                         }
-                        case warp::remap: px = std::clamp (px - wa * 0.15f * std::sin (2.0f * (float) pi * px), 0.0f, 0.9999999f); break;
+                        case warp::remap: px = std::clamp (px - wa * 0.15f * dm::sin (2.0f * (float) pi * px), 0.0f, 0.9999999f); break;
                         case warp::crush:
                         {
                             const auto y = read (ph);
@@ -2413,7 +2414,7 @@ struct Engine::Impl
                     case effectFm:
                     {
                         const auto mphase = (float) uv.fmPhase * (1.0f / 4294967296.0f);
-                        auto off = fmIdx * std::sin (2.0f * (float) pi * mphase); // (turns; whole turns drop)
+                        auto off = fmIdx * dm::sin (2.0f * (float) pi * mphase); // (turns; whole turns drop)
                         off -= std::floor (off);
                         y = sample (uv.phase + (std::uint32_t) (std::int64_t) (off * 4294967296.0));
                         uv.fmPhase += fmInc;
@@ -2531,7 +2532,7 @@ struct Engine::Impl
         const bool syncing = w2 == warp::sync && wa > 1.0e-4f;
         const bool xmod = w2 == warp::fm || w2 == warp::am || w2 == warp::rm;
         const auto syncK = 1.0 + 15.0 * wa;
-        const auto crushL = std::exp2 (1.0f + 7.0f * (1.0f - wa));
+        const auto crushL = dm::exp2 (1.0f + 7.0f * (1.0f - wa));
         // oscillator 1's read for FM / AM / RM (its frames at its position, each voice from its phase at the step's start)
         const auto* ot = xmod ? tables[0] : nullptr;
         const float* oa = nullptr;
@@ -2699,13 +2700,13 @@ struct Engine::Impl
     {
         v.gPos = clamp01 ((float) xp3 (ext3::grainPosition) + mod[tgt::grainPos]);
         // Size and Density rows: ±1 = 4 octaves of their value
-        const auto size = std::clamp (xp3 (ext3::grainSize) * std::exp2 (4.0 * mod[tgt::grainSize]), 0.002, 1.0);
-        const auto density = std::clamp (xp3 (ext3::grainDensity) * std::exp2 (4.0 * mod[tgt::grainDensity]), 0.5, 400.0);
+        const auto size = std::clamp (xp3 (ext3::grainSize) * dm::exp2 (4.0 * mod[tgt::grainSize]), 0.002, 1.0);
+        const auto density = std::clamp (xp3 (ext3::grainDensity) * dm::exp2 (4.0 * mod[tgt::grainDensity]), 0.5, 400.0);
         v.gSpray = clamp01 ((float) xp3 (ext3::grainSpray) + mod[tgt::grainSpray]);
         v.gSpread = clamp01 ((float) xp3 (ext3::grainSpread));
         v.gPan = clampBi ((float) xp3 (ext3::grainPan));
         const auto semis = notePitch + xp3 (ext3::grainPitch) + laws.oscPitchSemis * mod[tgt::grainPitch] - std::clamp (xp2 (ext2::sampleRoot), 0.0, 127.0);
-        v.gInc = std::exp2 (semis / 12.0) * sample->rate / rate;
+        v.gInc = dm::exp2 (semis / 12.0) * sample->rate / rate;
         v.gInterval = (float) (rate / density);
         v.gWinInc = (float) (1.0 / (size * rate));
         // overlapping grains add up as noise does: the level kept near one grain's
@@ -2752,7 +2753,7 @@ struct Engine::Impl
     {
         const auto r1 = grainRandom (v), r2 = grainRandom (v);
         const auto place = (float) oscUnisonSpread (u, v.gUnison);
-        const auto inc = v.gInc * std::exp2 ((double) (v.gDetune * place) / 12.0);
+        const auto inc = v.gInc * dm::exp2 ((double) (v.gDetune * place) / 12.0);
         const auto span = (double) (sample->frames() - 4);
         const auto at = std::clamp ((double) v.gPos + 0.5 * (double) v.gSpray * (double) r1, 0.0, 1.0) * span;
         const auto lv = levels != nullptr ? std::min (sampleLevelFor (inc), (int) levels->levels.size()) : 0;
@@ -2915,8 +2916,8 @@ struct Engine::Impl
                     h ^= h >> 15, h *= 0x2c1b3c6du, h ^= h >> 12;
                     const auto ph = 2.0 * pi * (double) (h >> 8) / 16777216.0;
                     const auto j = (std::size_t) (u * stride + i);
-                    v.spC[j] = (float) std::cos (ph);
-                    v.spS[j] = (float) std::sin (ph);
+                    v.spC[j] = (float) dm::cos (ph);
+                    v.spS[j] = (float) dm::sin (ph);
                     v.spA[j] = 0.0f;
                     v.spCr[j] = 1.0f, v.spSr[j] = 0.0f;
                 }
@@ -2976,8 +2977,8 @@ struct Engine::Impl
         const auto f0 = std::min ((int) fpos, std::max (0, frames - 2));
         const auto f1 = std::min (f0 + 1, frames - 1);
         const auto wf = (float) (fpos - (double) f0);
-        const auto ratio0 = std::exp2 (key[6] / 12.0);
-        const auto rootHz = 440.0 * std::exp2 ((std::clamp (xp2 (ext2::sampleRoot), 0.0, 127.0) - 69.0) / 12.0);
+        const auto ratio0 = dm::exp2 (key[6] / 12.0);
+        const auto rootHz = 440.0 * dm::exp2 ((std::clamp (xp2 (ext2::sampleRoot), 0.0, 127.0) - 69.0) / 12.0);
         const auto e = spectralExponent (key[1]);
         const auto add = spectralShiftHz (key[2]);
         const auto tilt = key[3], band = key[4], width = key[5];
@@ -2985,7 +2986,7 @@ struct Engine::Impl
         const auto inv = 1.0f / (float) n;
         for (int u = 0; u < U; ++u)
         {
-            const auto ratio = U > 1 ? ratio0 * std::exp2 (detune * oscUnisonSpread (u, U) / 1200.0) : ratio0;
+            const auto ratio = U > 1 ? ratio0 * dm::exp2 (detune * oscUnisonSpread (u, U) / 1200.0) : ratio0;
             const auto base = (std::size_t) (u * stride);
             for (int i = 0; i < run; ++i)
             {
@@ -2998,7 +2999,7 @@ struct Engine::Impl
                     const auto a = a0 + (a1 - a0) * wf;
                     // (a track born or ending between the frames keeps its sounding frequency)
                     const auto hz = a0 > 0.0f && a1 > 0.0f ? h0 + (h1 - h0) * (double) wf : a0 > 0.0f ? h0 : h1;
-                    auto f = e == 1.0 ? hz * ratio : rootHz * ratio * std::pow (std::max (hz, 1.0) / rootHz, e);
+                    auto f = e == 1.0 ? hz * ratio : rootHz * ratio * dm::pow (std::max (hz, 1.0) / rootHz, e);
                     f += add;
                     auto gain = 1.0;
                     if (! (f >= 5.0 && f < top))
@@ -3008,11 +3009,11 @@ struct Engine::Impl
                         if (f > fade)
                             gain = (top - f) / (top - fade);
                         if (tilt != 0.0)
-                            gain *= std::min (16.0, std::pow (f / 1000.0, tilt));
+                            gain *= std::min (16.0, dm::pow (f / 1000.0, tilt));
                         if (width < 9.99)
                         {
-                            const auto d = std::abs (std::log2 (f / band)), half = 0.5 * width;
-                            gain *= d <= half ? 1.0 : d < half + 1.0 ? 0.5 + 0.5 * std::cos (pi * (d - half)) : 0.0;
+                            const auto d = std::abs (dm::log2 (f / band)), half = 0.5 * width;
+                            gain *= d <= half ? 1.0 : d < half + 1.0 ? 0.5 + 0.5 * dm::cos (pi * (d - half)) : 0.0;
                         }
                     }
                     target = (float) (a * gain);
@@ -3022,7 +3023,7 @@ struct Engine::Impl
                 const auto j = base + (std::size_t) i;
                 v.spDA[j] = (target - v.spA[j]) * inv;
                 if (w > 0.0) // (a silent partial keeps turning at its last speed)
-                    v.spCr[j] = (float) std::cos (w), v.spSr[j] = (float) std::sin (w);
+                    v.spCr[j] = (float) dm::cos (w), v.spSr[j] = (float) dm::sin (w);
             }
         }
     }
@@ -3146,7 +3147,7 @@ struct Engine::Impl
         for (int i = 0; i < n; ++i)
         {
             const auto ph = (float) v.subPhase * (1.0f / 4294967296.0f);
-            auto y = std::sin (2.0f * (float) pi * ph);
+            auto y = dm::sin (2.0f * (float) pi * ph);
             if (mix > 0.0f)
             {
                 auto pulse = (ph < duty ? 1.0f : -1.0f) - (2.0f * duty - 1.0f);
@@ -3287,8 +3288,8 @@ struct Engine::Impl
             coef[i] = _mm_setr_ps ((float) (ca[i] * ca[i]), (float) (ca[i] * ca[i]), (float) (cb[i] * cb[i]), (float) (cb[i] * cb[i]));
         const auto hz = shiftHz (std::clamp (xp2 (ext2::shift) + (double) fxShiftMod, -1.0, 1.0));
         const auto mix = (float) std::clamp (xp2 (ext2::shiftMix), 0.0, 1.0);
-        auto sn = std::sin (2.0 * pi * fx2.phase), cs = std::cos (2.0 * pi * fx2.phase);
-        const auto turnS = std::sin (2.0 * pi * hz / rate), turnC = std::cos (2.0 * pi * hz / rate);
+        auto sn = dm::sin (2.0 * pi * fx2.phase), cs = dm::cos (2.0 * pi * fx2.phase);
+        const auto turnS = dm::sin (2.0 * pi * hz / rate), turnC = dm::cos (2.0 * pi * hz / rate);
         for (int i = 0; i < n; ++i)
         {
             auto v = _mm_setr_ps (l[i], r[i], l[i], r[i]);
@@ -3326,9 +3327,9 @@ struct Engine::Impl
             fx2.eqKey = key;
             // RBJ's cookbook: shelves with S = 1, the bell with Q 0.9
             const auto make = [this] (int type, double f, double db) {
-                const auto A = std::pow (10.0, std::clamp (db, -18.0, 18.0) / 40.0);
+                const auto A = dm::pow (10.0, std::clamp (db, -18.0, 18.0) / 40.0);
                 const auto w0 = 2.0 * pi * std::clamp (f, 20.0, rate * 0.45) / rate;
-                const auto cw = std::cos (w0), sw = std::sin (w0);
+                const auto cw = dm::cos (w0), sw = dm::sin (w0);
                 double b0, b1, b2, a0, a1, a2;
                 if (type == 1)
                 {
@@ -3376,15 +3377,15 @@ struct Engine::Impl
         if (! m.mbWas || m.mbRate != rate)
         {
             m.xo1 = {}, m.xo2 = {}, m.env = {}, m.gain = { 1.0f, 1.0f, 1.0f }, m.gainStep = {}, m.count = 0;
-            m.xg1 = std::tan ((float) pi * 120.0f / (float) rate), m.xg2 = std::tan ((float) pi * 2500.0f / (float) rate);
+            m.xg1 = dm::tan ((float) pi * 120.0f / (float) rate), m.xg2 = dm::tan ((float) pi * 2500.0f / (float) rate);
             m.mbRate = rate, m.mbWas = true;
         }
         const auto depth = std::clamp ((float) xp2 (ext2::mbDepth) + fxDepthMod, 0.0f, 1.0f);
         const auto time = std::clamp ((float) xp2 (ext2::mbTime), 0.0f, 1.0f);
         const auto up = std::clamp ((float) xp2 (ext2::mbUp), 0.0f, 1.0f), down = std::clamp ((float) xp2 (ext2::mbDown), 0.0f, 1.0f);
-        const auto out = std::pow (10.0f, std::clamp ((float) xp2 (ext2::mbGain), -12.0f, 12.0f) / 20.0f);
-        const auto atk = 1.0f - std::exp (-1.0f / ((0.0005f + 0.0195f * time) * (float) rate));
-        const auto rel = 1.0f - std::exp (-1.0f / ((0.01f + 0.29f * time) * (float) rate));
+        const auto out = dm::pow (10.0f, std::clamp ((float) xp2 (ext2::mbGain), -12.0f, 12.0f) / 20.0f);
+        const auto atk = 1.0f - dm::exp (-1.0f / ((0.0005f + 0.0195f * time) * (float) rate));
+        const auto rel = 1.0f - dm::exp (-1.0f / ((0.01f + 0.29f * time) * (float) rate));
         const auto ratioDown = 1.0f + 9.0f * down, ratioUp = 1.0f + 5.0f * up;
         constexpr float k = 1.41421356f; // (Butterworth crossovers)
         const auto lp = [k] (float x, float g, float& ic1, float& ic2) noexcept {
@@ -3401,13 +3402,13 @@ struct Engine::Impl
                 // −80 dB), reached by a straight ramp over the 16
                 for (int b = 0; b < 3; ++b)
                 {
-                    const auto lev = 20.0f * std::log10 (m.env[(std::size_t) b] + 1.0e-9f);
+                    const auto lev = 20.0f * dm::log10 (m.env[(std::size_t) b] + 1.0e-9f);
                     auto g = 0.0f;
                     if (lev > -20.0f)
                         g -= (lev + 20.0f) * (1.0f - 1.0f / ratioDown);
                     else if (lev < -36.0f && lev > -80.0f)
                         g += std::min ((-36.0f - lev) * (1.0f - 1.0f / ratioUp), 24.0f) * std::min (1.0f, (lev + 80.0f) / 10.0f);
-                    const auto target = 1.0f + depth * (std::pow (10.0f, g / 20.0f) - 1.0f);
+                    const auto target = 1.0f + depth * (dm::pow (10.0f, g / 20.0f) - 1.0f);
                     m.gainStep[(std::size_t) b] = (target - m.gain[(std::size_t) b]) / 16.0f;
                 }
                 m.count = 16;
@@ -3447,9 +3448,9 @@ struct Engine::Impl
             const auto mode = std::clamp ((int) roundHalfAway (xp (ext::distMode)), 0, 3);
             const auto drive = (float) std::clamp (xp (ext::distDrive), 0.0, 1.0);
             const auto mix = (float) std::clamp (xp (ext::distMix), 0.0, 1.0);
-            const auto gain = std::pow (10.0f, drive * 36.0f / 20.0f);
-            const auto makeUp = std::pow (gain, -0.35f);
-            const auto levels = std::exp2 (16.0f - 13.0f * drive);
+            const auto gain = dm::pow (10.0f, drive * 36.0f / 20.0f);
+            const auto makeUp = dm::pow (gain, -0.35f);
+            const auto levels = dm::exp2 (16.0f - 13.0f * drive);
             const auto hold = 1.0f + 15.0f * drive;
             for (int i = 0; i < n; ++i)
                 for (int side = 0; side < 2; ++side)
@@ -3458,9 +3459,9 @@ struct Engine::Impl
                     float y;
                     switch (mode)
                     {
-                        case 0: y = std::tanh (x * gain) * makeUp; break;
+                        case 0: y = dm::tanh (x * gain) * makeUp; break;
                         case 1: y = std::clamp (x * gain, -1.0f, 1.0f) * makeUp; break;
-                        case 2: y = std::sin (x * gain * 1.5707963f) * makeUp; break;
+                        case 2: y = dm::sin (x * gain * 1.5707963f) * makeUp; break;
                         default:
                         {
                             // crush: fewer levels and a sample held `hold` samples
@@ -3493,8 +3494,8 @@ struct Engine::Impl
             auto* bl = fx.chorus.get();
             auto* br = bl + fx.chorusLen;
             // the LFO as a turning phasor (sin and cos: the sides 90° apart), set from the phase every block
-            auto sn = std::sin (2.0 * pi * fx.chorusPhase), cs = std::cos (2.0 * pi * fx.chorusPhase);
-            const auto turnS = std::sin (2.0 * pi * rateHz / rate), turnC = std::cos (2.0 * pi * rateHz / rate);
+            auto sn = dm::sin (2.0 * pi * fx.chorusPhase), cs = dm::cos (2.0 * pi * fx.chorusPhase);
+            const auto turnS = dm::sin (2.0 * pi * rateHz / rate), turnC = dm::cos (2.0 * pi * rateHz / rate);
             for (int i = 0; i < n; ++i)
             {
                 bl[fx.chorusPos] = l[i];
@@ -3530,7 +3531,7 @@ struct Engine::Impl
             const auto fb = (float) std::clamp (xp (ext::delayFeedback), 0.0, 0.95);
             const auto mix = (float) std::clamp (xp (ext::delayMix), 0.0, 1.0);
             const bool ping = xp (ext::delayPingPong) > 0.5;
-            const auto damp = (float) (1.0 - std::exp (-2.0 * pi * 6000.0 / rate));
+            const auto damp = (float) (1.0 - dm::exp (-2.0 * pi * 6000.0 / rate));
             auto* bl = fx.delay.get();
             auto* br = bl + fx.delayLen;
             for (int i = 0; i < n; ++i)
@@ -3573,7 +3574,7 @@ struct Engine::Impl
             for (int j = 0; j < 8; ++j)
             {
                 fx.rvLen[(std::size_t) j] = std::max (8, (int) (primes[j] * scale));
-                gains[(std::size_t) j] = (float) std::pow (10.0, -3.0 * fx.rvLen[(std::size_t) j] / (rate * rt60));
+                gains[(std::size_t) j] = (float) dm::pow (10.0, -3.0 * fx.rvLen[(std::size_t) j] / (rate * rt60));
                 if (fx.rvPos[(std::size_t) j] >= fx.rvLen[(std::size_t) j])
                     fx.rvPos[(std::size_t) j] = 0;
             }
@@ -4269,7 +4270,7 @@ std::string fmt (const char* f, double v)
     return b;
 }
 std::string timeText (double s) { return s < 1.0 ? fmt ("%.1f ms", s * 1000.0) : fmt ("%.2f s", s); }
-std::string dbText (double lin) { return lin <= 1.0e-5 ? std::string ("-inf dB") : fmt ("%.1f dB", 20.0 * std::log10 (lin)); }
+std::string dbText (double lin) { return lin <= 1.0e-5 ? std::string ("-inf dB") : fmt ("%.1f dB", 20.0 * dm::log10 (lin)); }
 std::string pctText (double v) { return fmt ("%.0f %%", v * 100.0); }
 } // namespace
 
@@ -4656,8 +4657,14 @@ public:
         (void) wt::table (0);
     }
 
+    // round 190zq-A2: from ChannelDef::engineRev 23 the engine's maths run through core/DetMath.h (the same bits on
+    // every OS): each entry point below holds the switch for its thread (configure() sets it from the channel)
+    std::atomic<bool> ownMath { false };
+    detmath::Scope mathScope() const noexcept { return detmath::Scope (ownMath.load (std::memory_order_relaxed)); }
+
     void prepare (double sampleRate) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         engine.prepare (sampleRate);
         rate = sampleRate;
         lastTicks = -1.0;
@@ -4667,6 +4674,8 @@ public:
     // UI thread: the channel's values (the tables they name are built here, never on the audio thread)
     void configure (const ChannelDef& channel, double bpm) noexcept override
     {
+        ownMath.store (channel.engineRev >= 23, std::memory_order_relaxed); // round 190zq-A2: own maths from revision 23 (core/DetMath.h)
+        const auto math = mathScope(); // round 190zq-A2
         tempo.store (bpm > 0.0 ? (float) bpm : 120.0f);
         pitchCents.store (channel.sampler.pitch * 100.0f);
         bendRange.store ((float) std::max (1, channel.misc.pitchRange));
@@ -4760,6 +4769,7 @@ public:
 
     void setParameter (int index, float value) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         const auto* p = wt::automatable (index) ? findEngineParam (helixEngineParams(), index) : nullptr;
         if (p == nullptr || ! std::isfinite (value))
             return;
@@ -4768,17 +4778,19 @@ public:
         engine.setParam (index, raw);
     }
 
-    void setNextNoteExpression (float, float cents, bool) noexcept override { nextCents = cents; }
-    void setNextNoteModulation (float modX, float modY) noexcept override { nextModX = modX, nextModY = modY; }
-    void setChannelPitchNow (float knob, float rest) noexcept override { live.set (knob, rest); }
-    void pitchBend (float semitones) noexcept override { engine.setPitchBend (std::isfinite (semitones) ? semitones : 0.0f, bendRange.load()); }
+    void setNextNoteExpression (float, float cents, bool) noexcept override { const auto math = mathScope(); nextCents = cents; }
+    void setNextNoteModulation (float modX, float modY) noexcept override { const auto math = mathScope(); nextModX = modX, nextModY = modY; }
+    void setChannelPitchNow (float knob, float rest) noexcept override { const auto math = mathScope(); live.set (knob, rest); }
+    void pitchBend (float semitones) noexcept override { const auto math = mathScope(); engine.setPitchBend (std::isfinite (semitones) ? semitones : 0.0f, bendRange.load()); }
     void controlChange (int cc, float value) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         if (cc == 1)
             engine.setModWheel (value);
     }
     void midiMessage (const std::uint8_t* bytes, int size) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         if (size >= 2 && (bytes[0] & 0xf0) == 0xd0) // channel pressure
             engine.setPressure ((float) bytes[1] / 127.0f);
         else if (size >= 3 && (bytes[0] & 0xf0) == 0xb0 && bytes[1] == 1)
@@ -4788,6 +4800,7 @@ public:
     // MPE (issue #108): a sounding note's own pitch, timbre (Live's Slide) and pressure, as matrix sources
     void voiceProperty (int key, int prop, float value) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         if (prop == 1)
             engine.notePitch (key, value * 0.01f);
         else if (prop == 3)
@@ -4797,34 +4810,38 @@ public:
     }
     void noteExpression (int key, int prop, float value, float) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         // (the channel's tuning is the engine's own pitch offset: only the note's cents move the voice)
         voiceProperty (key, prop, value);
     }
 
     void noteOn (int key, float velocity) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         take();
         engine.note (std::clamp (key, 0, 127), std::max (std::clamp (velocity, 0.0f, 1.0f), 1.0f / 127.0f), (nextCents - liveRest()) * 0.01f,
                      slideOf (nextModX), pressureOf (nextModY));
         nextCents = 0.0f, nextModX = 0.5f, nextModY = 0.5f;
     }
 
-    void noteOff (int key) noexcept override { engine.note (std::clamp (key, 0, 127), 0.0f); }
+    void noteOff (int key) noexcept override { const auto math = mathScope(); engine.note (std::clamp (key, 0, 127), 0.0f); }
     // FL's channel porta / Mono and slide notes (rollup 0.1.30, as round 190ix's Tetra): the voices take
     // HostSlide::pendingGlide at note on and glide to a slide note's pitch (`cents`: the note's cents, as noteOn's)
     bool followsChannelPorta() const noexcept override { return true; }
     void slideTo (int key, float cents, float samples) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         take();
         engine.slideTo ((float) std::clamp (key, 0, 127) + (cents - liveRest()) * 0.01f, samples);
     }
-    void allNotesOff() noexcept override { engine.allNotesOff(); }
-    void panic() noexcept override { engine.reset(); }
+    void allNotesOff() noexcept override { const auto math = mathScope(); engine.allNotesOff(); }
+    void panic() noexcept override { const auto math = mathScope(); engine.reset(); }
     std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
     bool idle() const noexcept override { return engine.idle(); }
 
     void setSongPosition (double ticks) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         playing = lastTicks >= 0.0 && ticks != lastTicks;
         lastTicks = ticks;
         songBeats = ticks / (double) ppq;
@@ -4832,6 +4849,7 @@ public:
 
     void render (float* left, float* right, int n, float gainLeft, float gainRight) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         take();
         if (n <= 0 || engine.sampleRate() != rate)
             return;

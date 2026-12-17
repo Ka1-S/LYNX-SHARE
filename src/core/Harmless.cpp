@@ -2540,9 +2540,17 @@ public:
         take();
         if (dirty)
             rebuild();
-        const auto vol = std::sqrt (((double) gl * gl + (double) gr * gr) * 0.5);
-        channelVol = vol;
-        channelPan = vol > 0.0 ? std::atan2 ((double) gr, (double) gl) * (4.0 / pi) - 1.0 : 0.0;
+        // (round 190zq, M-lowBuffer, CPU, the same bits: the volume and pan worked out again only when the gains move —
+        // a sqrt and an atan2 at every call)
+        if (! (gl == gainsFrom[0] && gr == gainsFrom[1]) || ! gainsKnown)
+        {
+            const auto vol = std::sqrt (((double) gl * gl + (double) gr * gr) * 0.5);
+            channelVol = vol;
+            channelPan = vol > 0.0 ? std::atan2 ((double) gr, (double) gl) * (4.0 / pi) - 1.0 : 0.0;
+            gainsFrom[0] = gl;
+            gainsFrom[1] = gr;
+            gainsKnown = true;
+        }
         sinceTicks += n;
         if (n <= 0)
             return;
@@ -2622,6 +2630,8 @@ private:
     }
 
     Engine engine;
+    float gainsFrom[2] {}; // round 190zq: the gains channelVol / channelPan were last worked out from
+    bool gainsKnown = false;
     Settings settings, incoming;
     Mailbox<Settings> mailbox;
     std::vector<std::uint8_t> compState; // (message thread: configure's last compressor state and its preset)

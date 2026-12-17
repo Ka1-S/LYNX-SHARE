@@ -152,6 +152,40 @@ jobs:
           args=(sets/xos-linux); names=linux
           for o in macos windows; do [ -d "sets/xos-$o" ] && { args+=("sets/xos-$o"); names="$names,$o"; }; done
           /usr/bin/python3 scripts/audit/audit-xos-compare.py "${args[@]}" --names "$names" --json xos.json --md xos.md --card-lines
+      # Round 190zq-A2 (audit E-determinism 427611): the six engines whose maths run through core/DetMath.h from
+      # ChannelDef::engineRev 23 (a new channel's) must render the same bits on every OS: Harmor (inst-15), Tetra (inst-54),
+      # Helix (inst-55), Braid (inst-56), LYNX Model (inst-57) and the FL Sampler's resampler (flp-sampler-pitch; on
+      # Windows: macOS arm64 still has no x87 long double for its interpolators, a later round's item). The rest of the set
+      # stays report-only; a difference here fails the job.
+      - name: Gate (the DetMath engines)
+        run: |
+          /usr/bin/python3 - <<'PY'
+          import json, sys
+          res = json.load (open ("xos.json"))
+          rows = {r["file"]: r for r in res["rows"]}
+          # (round 190zq, measured on the merged head, run 49923787056: Harmor, Tetra, Braid and LYNX Model identical on every
+          # OS; Helix -240 dB on macOS / Windows — its start-up wavetables, shared with revision-22 channels, are still made
+          # with the C library — and the FL Sampler -113.65 dB on Windows: both held at what they reach now, a worse value
+          # fails; making them identical is the next engine round's item)
+          gate = {"inst-15.wav": (None, None), "inst-54.wav": (None, None), "inst-55.wav": (None, -200.0), "inst-56.wav": (None, None),
+                  "inst-57.wav": (None, None), "flp-sampler-pitch.wav": ({"windows"}, -110.0)}
+          bad = []
+          for f, (only, floor) in gate.items():
+              r = rows.get (f)
+              if r is None:
+                  bad.append (f + ": not rendered")
+                  continue
+              for os_name, v in r["per_os"].items():
+                  if only is not None and os_name not in only:
+                      continue
+                  if v["state"] == "identical":
+                      continue
+                  esr = v.get ("esr_db")
+                  if floor is None or esr is None or esr > floor:
+                      bad.append (f"{f} on {os_name}: {v['state']} (ESR {esr} dB)")
+          print ("\n".join (bad) if bad else "the DetMath engines: identical on every OS")
+          sys.exit (1 if bad else 0)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: xos-compare

@@ -1,5 +1,6 @@
 // LYNX Model (core/physmod/LynxModel.h): tables, interpolation, the mallet exciter, voices, the instrument.
 
+#include "core/DetMath.h" // round 190zq-A2: own maths at ChannelDef::engineRev 23
 #include "core/physmod/LynxModel.h"
 
 #include <algorithm>
@@ -86,7 +87,7 @@ Table fallbackTable (int model)
     return t;
 }
 
-double keyHz (double key) noexcept { return 440.0 * std::pow (2.0, (key - 69.0) / 12.0); }
+double keyHz (double key) noexcept { return 440.0 * dm::pow (2.0, (key - 69.0) / 12.0); }
 
 // --- interpolation of mode sets ----------------------------------------------------------------------------------------
 constexpr int setCap = 96; // (two anchors' modes, before the strongest maxModes are kept)
@@ -104,7 +105,7 @@ struct ModeSet
 ModeSet fromAnchor (const Table& t, const TableAnchor& a, float key)
 {
     ModeSet s;
-    const auto toKey = std::pow (2.0f, (a.key - key) / 12.0f);
+    const auto toKey = dm::pow (2.0f, (a.key - key) / 12.0f);
     for (int k = 0; k < a.count && s.n < setCap; ++k)
     {
         const auto idx = (std::size_t) a.first + (std::size_t) k;
@@ -131,7 +132,7 @@ ModeSet fromAnchor (const Table& t, const TableAnchor& a, float key)
 
 float energyOf (const ModeSet& s, int k) noexcept
 {
-    const auto a = std::pow (10.0f, s.ampDb[k] / 20.0f);
+    const auto a = dm::pow (10.0f, s.ampDb[k] / 20.0f);
     return a * a * std::min (s.t60[k], 3.0f);
 }
 
@@ -148,7 +149,7 @@ ModeSet blend (const ModeSet& a, const ModeSet& b, float t, bool families = true
         return b;
     ModeSet o;
     const auto lerp = [t] (float x, float y) { return x + (y - x) * t; };
-    const auto glerp = [t] (float x, float y) { return std::exp (std::log (std::max (x, 1e-6f)) * (1.0f - t) + std::log (std::max (y, 1e-6f)) * t); };
+    const auto glerp = [t] (float x, float y) { return dm::exp (dm::log (std::max (x, 1e-6f)) * (1.0f - t) + dm::log (std::max (y, 1e-6f)) * t); };
     // pairs within 4 %, the closest first (a side line next to the main mode must not take the other set's main mode)
     int pairOf[setCap];
     bool used[setCap] {};
@@ -164,7 +165,7 @@ ModeSet blend (const ModeSet& a, const ModeSet& b, float t, bool families = true
     for (int i = 0; i < a.n; ++i)
         for (int j = 0; j < b.n && np < setCap * 8; ++j)
         {
-            const auto d = std::abs (std::log (b.ratio[j] / a.ratio[i]));
+            const auto d = std::abs (dm::log (b.ratio[j] / a.ratio[i]));
             if (families && a.fam[i] != 0 && b.fam[j] != 0 && a.fam[i] != absoluteFamily && b.fam[j] != absoluteFamily)
             {
                 if (a.fam[i] == b.fam[j])
@@ -194,7 +195,7 @@ ModeSet blend (const ModeSet& a, const ModeSet& b, float t, bool families = true
         else
         {
             o.ratio[o.n] = a.ratio[i];
-            o.ampDb[o.n] = a.ampDb[i] + fadeDb * std::log10 (1.0f - t);
+            o.ampDb[o.n] = a.ampDb[i] + fadeDb * dm::log10 (1.0f - t);
             o.t60[o.n] = a.t60[i];
             o.shape[o.n] = a.shape[i];
             o.invert[o.n] = a.invert[i];
@@ -206,7 +207,7 @@ ModeSet blend (const ModeSet& a, const ModeSet& b, float t, bool families = true
         if (! used[j])
         {
             o.ratio[o.n] = b.ratio[j];
-            o.ampDb[o.n] = b.ampDb[j] + fadeDb * std::log10 (t);
+            o.ampDb[o.n] = b.ampDb[j] + fadeDb * dm::log10 (t);
             o.t60[o.n] = b.t60[j];
             o.shape[o.n] = b.shape[j];
             o.invert[o.n] = b.invert[j];
@@ -234,8 +235,8 @@ ModeSet atVelocity (const Table& t, std::size_t first, std::size_t end, float v,
         auto s = fromAnchor (t, v <= lo.velocity ? lo : hi, key);
         const auto ref = v <= lo.velocity ? lo.velocity : hi.velocity;
         const auto r = std::max (v, 0.02f) / std::max (ref, 0.02f);
-        s.gainDb += 20.0f * std::log10 (r);
-        s.contact *= std::pow (r, -0.2f);
+        s.gainDb += 20.0f * dm::log10 (r);
+        s.contact *= dm::pow (r, -0.2f);
         return s;
     }
     if (v >= hi.velocity)
@@ -394,7 +395,7 @@ NoteModes interpolate (const Table& t, float key, float velocity)
     // beyond the recorded keys: the nearest key's modes transposed, the T60s shorter by 2^-0.5 per octave up (higher
     // bars ring shorter) and longer by 2^0.25 per octave down
     const auto beyond = lo == hi ? (key - t.anchors[lo].key) / 12.0f : 0.0f;
-    const auto t60Scale = beyond > 0.0f ? std::pow (2.0f, -0.5f * beyond) : beyond < 0.0f ? std::pow (2.0f, -0.25f * beyond) : 1.0f;
+    const auto t60Scale = beyond > 0.0f ? dm::pow (2.0f, -0.5f * beyond) : beyond < 0.0f ? dm::pow (2.0f, -0.25f * beyond) : 1.0f;
     // the strongest maxModes, then in frequency order
     int order[setCap];
     for (int k = 0; k < s.n; ++k)
@@ -405,17 +406,17 @@ NoteModes interpolate (const Table& t, float key, float velocity)
     const int n = std::min (s.n, maxModes - (t.onset == 0 && s.riseMs > 0.05f ? 4 : 0));
     std::sort (order, order + n, [&s] (int a, int b) { return s.ratio[a] < s.ratio[b]; });
     const auto base = keyHz (key);
-    const auto main = std::pow (10.0f, (s.gainDb + t.gainOffsetDb) / 20.0f);
+    const auto main = dm::pow (10.0f, (s.gainDb + t.gainOffsetDb) / 20.0f);
     float bestMain = 1e9f;
     for (int i = 0; i < n; ++i)
     {
         const int k = order[i];
         out.hz[(std::size_t) i] = (float) (base * s.ratio[k]);
-        out.amp[(std::size_t) i] = main * std::pow (10.0f, s.ampDb[k] / 20.0f);
+        out.amp[(std::size_t) i] = main * dm::pow (10.0f, s.ampDb[k] / 20.0f);
         out.t60[(std::size_t) i] = std::max (s.t60[k] * t60Scale, 0.005f);
         out.shape[(std::size_t) i] = s.shape[k];
         out.invert[(std::size_t) i] = s.invert[k];
-        if (const auto d = std::abs (std::log (s.ratio[k])); d < bestMain)
+        if (const auto d = std::abs (dm::log (s.ratio[k])); d < bestMain)
         {
             bestMain = d;
             out.mainHz = out.hz[(std::size_t) i];
@@ -424,7 +425,7 @@ NoteModes interpolate (const Table& t, float key, float velocity)
     out.count = n;
     out.gain = main;
     out.contact = s.contact;
-    out.noiseAmp = main * std::pow (10.0f, s.noiseDb / 20.0f);
+    out.noiseAmp = main * dm::pow (10.0f, s.noiseDb / 20.0f);
     out.noiseHz = s.noiseHz;
     out.noiseQ = s.noiseQ;
     out.noiseMs = s.noiseMs;
@@ -444,15 +445,15 @@ float modeShape (int beam, int shape, float u) noexcept
         const auto bx = b * x;
         if (beam == 1)
         {
-            const auto s = (std::cosh (b) + std::cos (b)) / (std::sinh (b) + std::sin (b));
-            return (float) (std::cosh (bx) - std::cos (bx) - s * (std::sinh (bx) - std::sin (bx)));
+            const auto s = (dm::cosh (b) + dm::cos (b)) / (dm::sinh (b) + dm::sin (b));
+            return (float) (dm::cosh (bx) - dm::cos (bx) - s * (dm::sinh (bx) - dm::sin (bx)));
         }
-        const auto s = (std::cosh (b) - std::cos (b)) / (std::sinh (b) - std::sin (b));
-        return (float) (std::cosh (bx) + std::cos (bx) - s * (std::sinh (bx) + std::sin (bx)));
+        const auto s = (dm::cosh (b) - dm::cos (b)) / (dm::sinh (b) - dm::sin (b));
+        return (float) (dm::cosh (bx) + dm::cos (bx) - s * (dm::sinh (bx) + dm::sin (bx)));
     }
     // higher orders: the interior's asymptotic form (the end terms have died out)
     const auto b = beam == 1 ? (2 * shape - 1) * 1.5707963267948966 : (2 * shape + 1) * 1.5707963267948966;
-    return (float) (beam == 1 ? std::sqrt (2.0) * std::sin (b * x - 0.7853981633974483) : std::sqrt (2.0) * std::cos (b * x + 0.7853981633974483));
+    return (float) (beam == 1 ? std::sqrt (2.0) * dm::sin (b * x - 0.7853981633974483) : std::sqrt (2.0) * dm::cos (b * x + 0.7853981633974483));
 }
 
 const char* modelName (int model) noexcept
@@ -506,7 +507,7 @@ std::string fixed (double v, int decimals)
     std::snprintf (b, sizeof (b), "%.*f", decimals, v);
     return b;
 }
-double releaseSeconds (double x) noexcept { return 0.03 * std::pow (600.0, std::clamp (x, 0.0, 1.0)); }
+double releaseSeconds (double x) noexcept { return 0.03 * dm::pow (600.0, std::clamp (x, 0.0, 1.0)); }
 bool releaseRings (double x) noexcept { return x >= 0.995; }
 } // namespace
 
@@ -578,7 +579,7 @@ struct Engine::Impl
 
     void setPoles (Voice& v, float semis) noexcept
     {
-        const auto scale = std::pow (2.0f, semis / 12.0f);
+        const auto scale = dm::pow (2.0f, semis / 12.0f);
         for (int k = 0; k < v.modes; ++k)
         {
             const auto w = (double) v.omega[k] * scale;
@@ -587,8 +588,8 @@ struct Engine::Impl
                 v.bank.pr[k] = v.bank.pi[k] = 0.0f;
                 continue;
             }
-            v.bank.pr[k] = (float) (v.rabs[k] * std::cos (w));
-            v.bank.pi[k] = (float) (v.rabs[k] * std::sin (w));
+            v.bank.pr[k] = (float) (v.rabs[k] * dm::cos (w));
+            v.bank.pi[k] = (float) (v.rabs[k] * dm::sin (w));
         }
         v.pitchUsed = semis;
     }
@@ -597,7 +598,7 @@ struct Engine::Impl
     {
         const auto& t = table();
         const auto sens = std::clamp (values[p::velocity], 0.0, 1.0);
-        const auto veff = sens <= 0.0 ? 1.0f : (float) std::pow ((double) std::clamp (velocity, 1.0f / 127.0f, 1.0f), 2.0 * sens);
+        const auto veff = sens <= 0.0 ? 1.0f : (float) dm::pow ((double) std::clamp (velocity, 1.0f / 127.0f, 1.0f), 2.0 * sens);
         const auto nm = interpolate (t, (float) key + cents * 0.01f, veff);
         v = Voice {};
         v.key = key;
@@ -607,22 +608,22 @@ struct Engine::Impl
 
         const auto hard = std::clamp (values[p::hardness], 0.0, 1.0);
         const auto tauRef = std::max ((double) nm.contact, 1.0e-5);
-        const auto tau = tauRef * std::pow (2.0, (0.5 - hard) * 3.0);
-        const auto cRef = std::exp (-1.0 / std::max (tauRef * rate, 0.05));
-        v.c = std::exp (-1.0 / std::max (tau * rate, 0.05));
+        const auto tau = tauRef * dm::pow (2.0, (0.5 - hard) * 3.0);
+        const auto cRef = dm::exp (-1.0 / std::max (tauRef * rate, 0.05));
+        v.c = dm::exp (-1.0 / std::max (tau * rate, 0.05));
         v.pulseLeft = std::min ((int) std::ceil (std::max (tau * rate, 0.05) * 18.0) + 2, 8192);
         v.pulseStart = true;
         // the force (1 - c)^2 (n + 1) c^n peaks at n = -1 / ln c - 1
-        v.peakAt = std::max (0, (int) std::lround (-1.0 / std::log (std::max (v.c, 1e-9)) - 1.0));
+        v.peakAt = std::max (0, (int) std::lround (-1.0 / dm::log (std::max (v.c, 1e-9)) - 1.0));
         v.pulsePos = 0;
 
         const auto pos = std::clamp (values[p::position], 0.0, 1.0);
         const auto u = t.posU0 + (t.posU1 - t.posU0) * (float) pos;
         const auto uRef = t.posU0 + (t.posU1 - t.posU0) * t.posRef;
-        const auto damp = std::pow (2.0, (0.5 - std::clamp (values[p::damping], 0.0, 1.0)) * 4.0);
+        const auto damp = dm::pow (2.0, (0.5 - std::clamp (values[p::damping], 0.0, 1.0)) * 4.0);
         const auto res = std::clamp (values[p::resonator], 0.0, 1.0);
-        const auto resGain = std::pow (10.0, 24.0 * (res - 0.5) / 20.0);
-        const auto resT60 = std::pow (2.0, -1.5 * (res - 0.5));
+        const auto resGain = dm::pow (10.0, 24.0 * (res - 0.5) / 20.0);
+        const auto resT60 = dm::pow (2.0, -1.5 * (res - 0.5));
         const auto tone = std::clamp (values[p::tone], -1.0, 1.0);
         int m = 0;
         const bool twins = t.onset == 0 && nm.riseMs > 0.05f;
@@ -637,10 +638,10 @@ struct Engine::Impl
             auto t60 = (double) nm.t60[(std::size_t) k] * damp * (resonated ? resT60 : 1.0);
             t60 = std::clamp (t60, 0.003, 120.0);
             // the contact's spectrum at this mode (exact for the two one-pole cascade): |H| = (1 - c)^2 / |1 - c e^-iw|^2
-            const auto hOf = [w] (double c) { return (1.0 - c) * (1.0 - c) / (1.0 - 2.0 * c * std::cos (w) + c * c); };
+            const auto hOf = [w] (double c) { return (1.0 - c) * (1.0 - c) / (1.0 - 2.0 * c * dm::cos (w) + c * c); };
             const auto h = hOf (v.c), hRef = hOf (cRef);
             auto target = (double) nm.amp[(std::size_t) k] * std::min (h / std::max (hRef, 1e-12), 8.0);
-            target *= std::pow (hz / nm.mainHz, 0.75 * tone);
+            target *= dm::pow (hz / nm.mainHz, 0.75 * tone);
             if (resonated)
                 target *= resGain;
             double sign = nm.invert[(std::size_t) k] ? -1.0 : 1.0;
@@ -650,7 +651,7 @@ struct Engine::Impl
                 target *= std::clamp (std::abs (a) / std::max (std::abs (r), 1e-6), 0.03, 4.0);
                 sign *= a < 0.0 ? -1.0 : 1.0;
             }
-            v.rabs[m] = (float) std::pow (10.0, -3.0 / (t60 * rate));
+            v.rabs[m] = (float) dm::pow (10.0, -3.0 / (t60 * rate));
             v.omega[m] = (float) w;
             v.amw[m] = resonated ? 1.0f : 0.0f;
             // a mode much faster than the contact (|H| < 0.1) would follow the force quasi-statically, a low thump the
@@ -665,7 +666,7 @@ struct Engine::Impl
         // so the pair grows as e^(-t/T) - e^(-t/rise)
         if (twins)
         {
-            const auto twinR = (float) std::exp (-1.0 / (nm.riseMs * 0.001 * rate));
+            const auto twinR = (float) dm::exp (-1.0 / (nm.riseMs * 0.001 * rate));
             for (int k = 0, end = m; k < end && m < maxModes; ++k)
                 if (v.amw[k] != 0.0f)
                 {
@@ -680,7 +681,7 @@ struct Engine::Impl
         // (round 190nm) the whole note's onset: the voice's output rises as 1 - e^(-t / rise)
         if (t.onset != 0 && nm.riseMs > 0.05f)
         {
-            v.onMul = (float) std::exp (-1.0 / (nm.riseMs * 0.001 * rate));
+            v.onMul = (float) dm::exp (-1.0 / (nm.riseMs * 0.001 * rate));
             v.onLeft = 1.0f;
             v.onSquared = t.onset == 2;
         }
@@ -695,22 +696,22 @@ struct Engine::Impl
             const auto hr = tauRef / tau;
             const auto fc = std::clamp ((double) nm.noiseHz * std::sqrt (hr), 60.0, 0.42 * rate);
             const auto q = std::clamp ((double) nm.noiseQ, 0.4, 8.0);
-            const auto g = std::tan (3.141592653589793 * fc / rate);
+            const auto g = dm::tan (3.141592653589793 * fc / rate);
             v.nk = (float) (1.0 / q);
             v.nTwo = t.noiseOrder == 2;
             v.a1 = (float) (1.0 / (1.0 + g * (g + 1.0 / q)));
             v.a2 = (float) (g * v.a1);
             v.a3 = (float) (g * v.a2);
-            v.nAmp = (float) ((double) nm.noiseAmp * std::pow (10.0, nDb / 20.0) * std::pow (hr, 0.7));
+            v.nAmp = (float) ((double) nm.noiseAmp * dm::pow (10.0, nDb / 20.0) * dm::pow (hr, 0.7));
             // Round 190yu (revision 18): the strike noise is white per sample, so at a higher rate the same amplitude
             // spread its power over more Hz and the band-passed click came out quieter (−3.0 dB at 96 kHz against
             // 48 kHz); × √(rate / 48 kHz) keeps its level per Hz, as an analog noise source band-limited at Nyquist
             if (rateNoise)
                 v.nAmp *= (float) std::sqrt (rate / 48000.0);
             v.nEnv = 1.0f;
-            v.nMul = (float) std::exp (-1.0 / (std::max ((double) nm.noiseMs, 0.5) * 0.001 * rate));
+            v.nMul = (float) dm::exp (-1.0 / (std::max ((double) nm.noiseMs, 0.5) * 0.001 * rate));
             v.nPeakAt = v.peakAt;
-            v.nPeak = (float) ((1.0 - v.c) * (1.0 - v.c) * (v.nPeakAt + 1) * std::pow (v.c, (double) v.nPeakAt));
+            v.nPeak = (float) ((1.0 - v.c) * (1.0 - v.c) * (v.nPeakAt + 1) * dm::pow (v.c, (double) v.nPeakAt));
             v.nPos = 0;
         }
         v.peakEnergy = 0.0f;
@@ -722,7 +723,7 @@ struct Engine::Impl
         const auto x = values[p::release];
         if (releaseRings (x))
             return;
-        const auto r = (float) std::pow (10.0, -3.0 / (releaseSeconds (x) * rate));
+        const auto r = (float) dm::pow (10.0, -3.0 / (releaseSeconds (x) * rate));
         bool changed = false;
         for (int k = 0; k < v.modes; ++k)
             if (v.rabs[k] > r)
@@ -855,7 +856,7 @@ struct Engine::Impl
 
     void applyMotor (float depth, double phaseEnd) noexcept
     {
-        const auto g = (float) (1.0 - depth * (0.5 - 0.5 * std::cos (phaseEnd)));
+        const auto g = (float) (1.0 - depth * (0.5 - 0.5 * dm::cos (phaseEnd)));
         for (auto& v : voices)
         {
             if (! v.active || v.amGain == g)
@@ -940,7 +941,7 @@ void Engine::render (float* left, float* right, int n) noexcept
     const auto motor = std::clamp (s.values[p::motor], 0.0, 10.0);
     const auto depth = (float) (0.8 * std::min (1.0, 2.0 * std::clamp (s.values[p::resonator], 0.0, 1.0)));
     const int step = motor > 0.05 ? 32 : maxBlock;
-    const auto gain = (float) std::pow (10.0, std::clamp (s.values[p::volume], -40.0, 6.0) / 20.0);
+    const auto gain = (float) dm::pow (10.0, std::clamp (s.values[p::volume], -40.0, 6.0) / 20.0);
     alignas (32) float mono[maxBlock];
     for (int pos = 0; pos < n; pos += step)
     {
@@ -1113,8 +1114,14 @@ public:
             values[(std::size_t) i].store ((float) d[(std::size_t) i]);
     }
 
+    // round 190zq-A2: from ChannelDef::engineRev 23 the engine's maths run through core/DetMath.h (the same bits on
+    // every OS): each entry point below holds the switch for its thread (configure() sets it from the channel)
+    std::atomic<bool> ownMath { false };
+    detmath::Scope mathScope() const noexcept { return detmath::Scope (ownMath.load (std::memory_order_relaxed)); }
+
     void prepare (double sampleRate) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         engine.prepare (sampleRate);
         rate = sampleRate;
         taken = 0;
@@ -1122,6 +1129,8 @@ public:
 
     void configure (const ChannelDef& channel, double) noexcept override
     {
+        ownMath.store (channel.engineRev >= 23, std::memory_order_relaxed); // round 190zq-A2: own maths from revision 23 (core/DetMath.h)
+        const auto math = mathScope(); // round 190zq-A2
         pitchCents.store (channel.sampler.pitch * 100.0f);
         const auto& d = lm::defaults();
         bool changed = false;
@@ -1140,6 +1149,7 @@ public:
 
     void setParameter (int index, float value) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         const auto* p = index >= 0 && index < lm::paramCount ? &lynxModelEngineParams()[(std::size_t) index] : nullptr;
         if (p == nullptr || ! std::isfinite (value))
             return;
@@ -1148,25 +1158,27 @@ public:
         engine.setParam (index, raw);
     }
 
-    void setNextNoteExpression (float, float cents, bool) noexcept override { nextCents = cents; }
-    void setChannelPitchNow (float knob, float rest) noexcept override { live.set (knob, rest); }
-    void pitchBend (float semitones) noexcept override { bend = std::isfinite (semitones) ? semitones : 0.0f; }
+    void setNextNoteExpression (float, float cents, bool) noexcept override { const auto math = mathScope(); nextCents = cents; }
+    void setChannelPitchNow (float knob, float rest) noexcept override { const auto math = mathScope(); live.set (knob, rest); }
+    void pitchBend (float semitones) noexcept override { const auto math = mathScope(); bend = std::isfinite (semitones) ? semitones : 0.0f; }
 
     void noteOn (int key, float velocity) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         take();
         engine.setRateNoise (rateNoise.load (std::memory_order_relaxed));
         engine.note (std::clamp (key, 0, 127), std::max (std::clamp (velocity, 0.0f, 1.0f), 1.0f / 127.0f), nextCents - liveRest());
         nextCents = 0.0f;
     }
-    void noteOff (int key) noexcept override { engine.note (std::clamp (key, 0, 127), 0.0f); }
-    void allNotesOff() noexcept override { engine.allNotesOff(); }
-    void panic() noexcept override { engine.reset(); }
+    void noteOff (int key) noexcept override { const auto math = mathScope(); engine.note (std::clamp (key, 0, 127), 0.0f); }
+    void allNotesOff() noexcept override { const auto math = mathScope(); engine.allNotesOff(); }
+    void panic() noexcept override { const auto math = mathScope(); engine.reset(); }
     std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override { return engine.idle(); }
 
     void render (float* left, float* right, int n, float gainLeft, float gainRight) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         take();
         if (n <= 0 || engine.sampleRate() != rate)
             return;

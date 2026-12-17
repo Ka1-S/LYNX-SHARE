@@ -15082,6 +15082,10 @@ countries: de at ch li lu
 "Slower animation while LYNX SHARE is in the background (saves CPU)" = "Langsamere Animation, während LYNX SHARE im Hintergrund ist (spart CPU)"
 "Off: the playhead and meters keep the Animation rate while another program has the focus" = "Aus: Abspielposition und Pegelanzeigen behalten die Animationsrate, während ein anderes Programm den Fokus hat"
 
+# --- round 190yz (B14 part 2)
+# --- round 190yz: LYNX Utility, Live's balance law (toggle)
+# --- round 190yz: FL Studio Mobile module pages (Pocket editors)
+
 # --- round 190yz rackcmd (rack variation commands)
 "Variation Launch" = "Variation starten"
 "Variation Up" = "Variation hoch"
@@ -15200,7 +15204,6 @@ countries: de at ch li lu
 "Sleeping effect slots show a dim LED (LYNX)" = "Schlafende Effekt-Slots zeigen eine gedimmte LED (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "Standardmäßig an: In den Effekt-Slots des Mixers wird die LED eines Effekts gedimmt, den Smart Disable auslässt, solange sein Eingang still ist, und der Hinweis sagt es; sie leuchtet wieder, sobald Klang zurückkommt. FL Studio zeigt nichts. Der einzige Schalter ist hier."
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "Schläft: Sein Eingang ist seit einer Weile still, daher wird dieser Effekt ausgelassen, bis wieder Klang kommt (Smart Disable)"
-
 # round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "Klicke auf ein Slice, um es zu hören"
 "Higher: more slices (softer hits too)" = "Höher: mehr Slices (auch leisere Schläge)"

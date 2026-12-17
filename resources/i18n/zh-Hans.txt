@@ -15200,7 +15200,6 @@ countries: cn sg
 "Sleeping effect slots show a dim LED (LYNX)" = "休眠的效果槽显示暗淡的指示灯 (LYNX)"
 "On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "默认开启：在混音器的效果槽中，输入静音期间被智能禁用排除的效果，其指示灯会变暗，提示中会说明原因；声音一回来就会重新亮起。FL Studio 不显示任何内容。此开关仅在这里。"
 "Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "休眠：输入已静音一段时间，因此在声音回来之前此效果被排除（智能禁用）"
-
 # round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "点击切片试听"
 "Higher: more slices (softer hits too)" = "越高切片越多(含弱击)"
