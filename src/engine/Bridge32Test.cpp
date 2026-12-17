@@ -1,6 +1,9 @@
 #include "engine/Bridge32Test.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <memory>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
@@ -422,5 +425,280 @@ int runBridge32Test (const juce::String& pluginArg, const juce::String& reportPa
     report << "result=" << (ok ? "OK" : "FAILED") << "\n";
     write();
     return ok ? 0 : 1;
+}
+// ============================================================================================================================
+// --bridge32bench (round 190zu-C, M-thirdPartyLoad 47d67e): measurement only, see Bridge32Test.h
+namespace
+{
+#if JUCE_WINDOWS
+// QueryThreadCycleTime / QueryProcessCycleTime, looked up at run time (exact cycle counts: tick-sampled CPU times are
+// bimodal on Windows, 190wa)
+using CycleFn = BOOL (WINAPI*) (HANDLE, PULONG64);
+CycleFn cycleFn (const char* name)
+{
+    return reinterpret_cast<CycleFn> (reinterpret_cast<void*> (GetProcAddress (GetModuleHandleA ("kernel32.dll"), name)));
+}
+
+std::uint64_t threadCycles()
+{
+    static const auto f = cycleFn ("QueryThreadCycleTime");
+    ULONG64 c = 0;
+    if (f != nullptr)
+        f (GetCurrentThread(), &c);
+    return (std::uint64_t) c;
+}
+
+std::uint64_t processCycles (HANDLE h)
+{
+    static const auto f = cycleFn ("QueryProcessCycleTime");
+    ULONG64 c = 0;
+    if (f != nullptr && h != nullptr)
+        f (h, &c);
+    return (std::uint64_t) c;
+}
+
+// one way of hosting the plugin
+struct BenchHost
+{
+    juce::String label;
+    std::unique_ptr<Instrument> instrument;
+    std::unique_ptr<Effect> effect;
+    int pid = 0;
+    double openMs = 0.0;
+    int latency = 0;
+   #if JUCE_WINDOWS
+    HANDLE process = nullptr;
+   #endif
+    std::uint32_t noise = 1;
+    std::vector<float> firstSecond; // left channel of its first second (256-sample blocks), for the lag check
+};
+
+void benchBlock (BenchHost& h, float* l, float* r, int n)
+{
+    static const EffectParams params {};
+    if (h.effect != nullptr)
+    {
+        for (int k = 0; k < n; ++k) // white noise at about −12 dBFS, the same sequence for every host
+        {
+            h.noise = h.noise * 1664525u + 1013904223u;
+            l[k] = ((float) (h.noise >> 8) / 16777216.0f - 0.5f) * 0.5f;
+            h.noise = h.noise * 1664525u + 1013904223u;
+            r[k] = ((float) (h.noise >> 8) / 16777216.0f - 0.5f) * 0.5f;
+        }
+        h.effect->process (l, r, n, params, 120.0);
+    }
+    else
+    {
+        std::fill (l, l + n, 0.0f);
+        std::fill (r, r + n, 0.0f);
+        h.instrument->render (l, r, n, 1.0f, 1.0f);
+    }
+}
+
+// the lag (samples) at which `b` best matches `a` (normalised correlation), within ±range
+std::pair<int, double> bestLag (const std::vector<float>& a, const std::vector<float>& b, int range)
+{
+    int best = 0;
+    double bestC = -2.0;
+    const auto n = (int) std::min (a.size(), b.size());
+    for (int lag = -range; lag <= range; ++lag)
+    {
+        double ab = 0.0, aa = 0.0, bb = 0.0;
+        for (int k = std::max (0, -lag); k < n && k + lag < n; ++k)
+        {
+            const double x = a[(std::size_t) k], y = b[(std::size_t) (k + lag)];
+            ab += x * y;
+            aa += x * x;
+            bb += y * y;
+        }
+        const auto c = aa > 0.0 && bb > 0.0 ? ab / std::sqrt (aa * bb) : 0.0;
+        if (c > bestC)
+        {
+            bestC = c;
+            best = lag;
+        }
+    }
+    return { best, bestC };
+}
+#endif
+} // namespace
+
+int runBridge32Bench (const juce::String& plugin32Arg, const juce::String& plugin64Arg, const juce::String& reportPath)
+{
+    juce::String report;
+    const auto write = [&] { juce::File (reportPath).replaceWithText (report); };
+   #if ! JUCE_WINDOWS
+    juce::ignoreUnused (plugin32Arg, plugin64Arg);
+    report << "result=SKIPPED (32-bit plugins are bridged on Windows x64 only)\n";
+    write();
+    return 0;
+   #else
+    if (! bridge32Supported())
+    {
+        report << "result=SKIPPED (32-bit plugins are bridged on Windows x64 only)\n";
+        write();
+        return 0;
+    }
+    setPluginSandboxAlerts (false);
+    const auto cwd = juce::File::getCurrentWorkingDirectory();
+    const auto path32 = cwd.getChildFile (plugin32Arg).getFullPathName();
+    const auto path64 = cwd.getChildFile (plugin64Arg).getFullPathName();
+    constexpr double rate = 48000.0;
+    report << "plugin32=" << path32 << " module_32bit=" << (isModule32Bit (path32) ? 1 : 0) << "\nplugin64=" << path64
+           << " module_32bit=" << (isModule32Bit (path64) ? 1 : 0) << "\nbridge=" << bridge32Executable().getFullPathName()
+           << " exists=" << (bridge32Executable().existsAsFile() ? 1 : 0) << "\n";
+
+    PluginHost host32 (false), host64 (false);
+    auto t0 = juce::Time::getMillisecondCounterHiRes();
+    host32.addPluginFile (juce::File (path32));
+    const auto scan32 = juce::Time::getMillisecondCounterHiRes() - t0;
+    t0 = juce::Time::getMillisecondCounterHiRes();
+    host64.addPluginFile (juce::File (path64));
+    const auto scan64 = juce::Time::getMillisecondCounterHiRes() - t0;
+    const auto types32 = host32.getKnownPlugins().getTypes();
+    const auto types64 = host64.getKnownPlugins().getTypes();
+    report << "scan_ms_32=" << juce::String (scan32, 1) << " found_32=" << types32.size() << " scan_ms_64=" << juce::String (scan64, 1)
+           << " found_64=" << types64.size() << "\n";
+    if (types32.isEmpty() || types64.isEmpty())
+    {
+        report << "result=FAILED (scan)\n";
+        write();
+        return 1;
+    }
+    const auto d32 = types32.getReference (0), d64 = types64.getReference (0);
+    const auto instrument = d64.isInstrument;
+    report << "name=" << d64.name << " format=" << d64.pluginFormatName << " instrument=" << (instrument ? 1 : 0) << " is32=" << (isPlugin32Bit (d32) ? 1 : 0)
+           << "\n";
+
+    std::vector<BenchHost> hosts (3);
+    hosts[0].label = "in_process64";
+    hosts[1].label = "separate64";
+    hosts[2].label = "bridge32";
+    for (std::size_t i = 0; i < hosts.size(); ++i)
+    {
+        auto& h = hosts[i];
+        juce::String error;
+        t0 = juce::Time::getMillisecondCounterHiRes();
+        std::unique_ptr<juce::AudioPluginInstance> instance;
+        if (i == 0)
+        {
+            instance = createRightInstance (host64.getFormats(), d64, rate, PluginHost::maxBlockSize, error);
+            if (instance != nullptr)
+                preparePlugin (*instance, rate, PluginHost::maxBlockSize);
+        }
+        else
+            instance = createSandboxedPlugin (i == 1 ? d64 : d32, rate, PluginHost::maxBlockSize, {}, error);
+        h.openMs = juce::Time::getMillisecondCounterHiRes() - t0;
+        if (instance == nullptr)
+        {
+            report << "open_" << h.label << "=FAILED " << error << "\n";
+            report << "result=FAILED (open)\n";
+            write();
+            return 1;
+        }
+        h.latency = instance->getLatencySamples();
+        h.pid = i == 0 ? (int) GetCurrentProcessId() : sandboxedPluginProcessId (*instance);
+        report << "open_ms_" << h.label << "=" << juce::String (h.openMs, 1) << " latency_" << h.label << "=" << h.latency << " pid=" << h.pid
+               << (i == 2 ? juce::String (" bridged32=") + (isBridged32 (*instance) ? "1" : "0") : juce::String()) << "\n";
+        if (i > 0)
+            h.process = OpenProcess (PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD) h.pid);
+        if (instrument)
+        {
+            auto v = std::make_unique<PluginInstrument> (std::move (instance), PluginHost::maxBlockSize);
+            for (const auto key : { 48, 55, 60, 64 }) // a held chord
+                v->noteOn (key, 0.8f);
+            h.instrument = std::move (v);
+        }
+        else
+            h.effect = std::make_unique<PluginEffect> (std::move (instance), PluginHost::maxBlockSize);
+    }
+
+    std::vector<float> l (PluginHost::maxBlockSize), r (PluginHost::maxBlockSize);
+
+    // the first second of each (256-sample blocks): the output's lag against the in-process one = the latency added
+    for (auto& h : hosts)
+    {
+        h.firstSecond.reserve (48000);
+        for (int done = 0; done < 48000; done += 256)
+        {
+            benchBlock (h, l.data(), r.data(), 256);
+            h.firstSecond.insert (h.firstSecond.end(), l.begin(), l.begin() + 256);
+        }
+    }
+    for (std::size_t i = 1; i < hosts.size(); ++i)
+    {
+        const auto [lag, corr] = bestLag (hosts[0].firstSecond, hosts[i].firstSecond, 2048);
+        double diff = 0.0, peak = 0.0;
+        for (std::size_t k = 0; k < hosts[0].firstSecond.size() && k < hosts[i].firstSecond.size(); ++k)
+        {
+            diff = std::max (diff, (double) std::abs (hosts[0].firstSecond[k] - hosts[i].firstSecond[k]));
+            peak = std::max (peak, (double) std::abs (hosts[i].firstSecond[k]));
+        }
+        report << "lag_" << hosts[i].label << "_vs_in_process64=" << lag << " corr=" << juce::String (corr, 6) << " max_abs_diff_at_lag0="
+               << juce::String (diff, 8) << " peak=" << juce::String (peak, 4) << "\n";
+    }
+
+    // the cost: per block size, 0.25 s of warm-up then 10 s of audio per host
+    const auto tickUs = 1.0e6 / (double) juce::Time::getHighResolutionTicksPerSecond();
+    report << "\n| block | host | us/block p50 | us/block p99 | us/block mean | cycles/block (LYNX thread + plugin process) | LYNX thread | plugin process | deadline us | misses |\n"
+           << "|---|---|---|---|---|---|---|---|---|---|\n";
+    juce::String keys;
+    for (const auto n : { 64, 128, 256, 512 })
+    {
+        const auto blocks = (int) (rate * 10.0) / n;
+        const auto deadline = (double) n / rate * 1.0e6;
+        double inUs = 0.0, inCycles = 0.0;
+        for (auto& h : hosts)
+        {
+            for (int k = 0; k < (int) (rate * 0.25) / n; ++k)
+                benchBlock (h, l.data(), r.data(), n);
+            std::vector<double> us ((std::size_t) blocks);
+            const auto c0 = threadCycles();
+            const auto p0 = h.process != nullptr ? processCycles (h.process) : 0;
+            for (int k = 0; k < blocks; ++k)
+            {
+                const auto b0 = juce::Time::getHighResolutionTicks();
+                benchBlock (h, l.data(), r.data(), n);
+                us[(std::size_t) k] = (double) (juce::Time::getHighResolutionTicks() - b0) * tickUs;
+            }
+            const auto own = (double) (threadCycles() - c0) / blocks;
+            const auto child = h.process != nullptr ? (double) (processCycles (h.process) - p0) / blocks : 0.0;
+            double mean = 0.0;
+            int misses = 0;
+            for (const auto u : us)
+            {
+                mean += u / blocks;
+                misses += u > deadline ? 1 : 0;
+            }
+            std::sort (us.begin(), us.end());
+            const auto p50 = us[us.size() / 2], p99 = us[us.size() * 99 / 100];
+            report << "| " << n << " | " << h.label << " | " << juce::String (p50, 2) << " | " << juce::String (p99, 2) << " | " << juce::String (mean, 2) << " | "
+                   << juce::String (own + child, 0) << " | " << juce::String (own, 0) << " | " << juce::String (child, 0) << " | "
+                   << juce::String (deadline, 0) << " | " << misses << " |\n";
+            keys << "bench_" << n << "_" << h.label << ": p50_us=" << juce::String (p50, 2) << " p99_us=" << juce::String (p99, 2) << " mean_us="
+                 << juce::String (mean, 2) << " cycles=" << juce::String (own + child, 0) << " thread_cycles=" << juce::String (own, 0)
+                 << " child_cycles=" << juce::String (child, 0) << " misses=" << misses << "\n";
+            if (h.label == "in_process64")
+            {
+                inUs = mean;
+                inCycles = own + child;
+            }
+            else
+                keys << "added_" << n << "_" << h.label << ": us_per_block=" << juce::String (mean - inUs, 2) << " cycles_per_block="
+                     << juce::String (own + child - inCycles, 0) << " x_cycles=" << juce::String (inCycles > 0.0 ? (own + child) / inCycles : 0.0, 2) << "\n";
+        }
+    }
+    report << "\n" << keys;
+    report << "added_latency: the bridge returns each block processed in the same call (no buffering); see lag_* above\n";
+
+    for (auto& h : hosts)
+        if (h.process != nullptr)
+            CloseHandle (h.process);
+    hosts.clear();
+    finishSandboxTeardowns (10000);
+    report << "result=OK\n";
+    write();
+    return 0;
+   #endif
 }
 } // namespace lynx
