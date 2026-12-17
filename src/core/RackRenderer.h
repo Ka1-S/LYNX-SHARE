@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdlib>
 #include <string_view>
 #include <atomic>
@@ -1388,6 +1389,31 @@ private:
     static constexpr int timedStep = 16;
     std::int64_t timedGridPos = -1;                                  // the chunk's place on the export grid (-1: no grid)
     std::array<float, RackState::maxAutomations> timedLast {};       // the last value sent per automation slot
+    // Round 191a (M-lowBuffer cc2c1b): each insert's level matrix (mixerMatrix: exp, the x87 pan law) worked out again only
+    // when one of its inputs changed since this insert's last block — a pure function, so the matrix is the same bits; at
+    // a device block of 64 it was ~50 instructions per sample of Thief (callgrind 190zu i4) recomputing unchanged faders
+    struct MatrixMemo
+    {
+        std::uint32_t volume = 0x7fc00001u, pan = 0, stereo = 0; // (a NaN pattern: the first block computes)
+        int law = 0;
+        bool triangular = false, invert = false, swap = false;
+        MixerMatrix m {};
+    };
+    std::array<MatrixMemo, maxMixerTracks> matrixMemo {};
+    MixerMatrix memoMatrix (int t, const MixerTrack& track, float volume, float pan, bool triangular, float stereo, int dbLaw) noexcept
+    {
+        if ((unsigned) t >= (unsigned) maxMixerTracks)
+            return mixerMatrix (track, volume, pan, triangular, stereo, dbLaw);
+        auto& c = matrixMemo[(std::size_t) t];
+        const auto v = std::bit_cast<std::uint32_t> (volume), p = std::bit_cast<std::uint32_t> (pan), s = std::bit_cast<std::uint32_t> (stereo);
+        if (v != c.volume || p != c.pan || s != c.stereo || dbLaw != c.law || triangular != c.triangular || track.invertPhase != c.invert
+            || track.swapChannels != c.swap)
+        {
+            c.m = mixerMatrix (track, volume, pan, triangular, stereo, dbLaw);
+            c.volume = v, c.pan = p, c.stereo = s, c.law = dbLaw, c.triangular = triangular, c.invert = track.invertPhase, c.swap = track.swapChannels;
+        }
+        return c.m;
+    }
     PieceValue<double> compensateTick { -1.0 };          // the song position of this block's automation (song mode), −1 = none
     PieceValue<double> compensateTicksPerSample { 0.0 }; // > 0: compensation on in this block
     // ---- Round 190zu-A (RackState::unitSplit): the grid points inside the piece being rendered ----------------------

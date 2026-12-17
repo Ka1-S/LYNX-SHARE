@@ -9037,7 +9037,7 @@ void RackRenderer::chunkMaster (const RackState& state, int numSamples, float* l
         const auto stereo = state.hasAutomation && ! state.mixerStereoAuto.empty() && state.mixerStereoAuto[0] >= 0
                                 ? automatedLevel (state, state.mixerStereoAuto[0], (separation + 1.0f) * 0.5f, 0) * 2.0f - 1.0f
                                 : separation;
-        level = mixerMatrix (master, volume, pan, song.panTriangular, stereo, song.panLawDb); // (round 190zu-C: the dB law)
+        level = memoMatrix (0, master, volume, pan, song.panTriangular, stereo, song.panLawDb); // (round 190zu-C: the dB law; round 191a: memo)
         target = master.muted ? MixerMatrix { 0.0f, 0.0f, 0.0f, 0.0f } : level;
         if (state.masterChannels > 2)
             bedGain = master.muted ? 0.0f : mixerMatrix (master, volume, 0.0f, song.panTriangular, 0.0f).ll;
@@ -10633,7 +10633,7 @@ void RackRenderer::processTrackT (const RackState& state, int t, int n, MeterBan
         const auto stereo = state.hasAutomation && (std::size_t) t < state.mixerStereoAuto.size() && state.mixerStereoAuto[(std::size_t) t] >= 0 // (round 190zc)
                                 ? automatedLevel (state, state.mixerStereoAuto[(std::size_t) t], (separation + 1.0f) * 0.5f, t) * 2.0f - 1.0f
                                 : separation;
-        level = mixerMatrix (track, volume, pan, state.song.panTriangular, stereo, state.song.panLawDb); // (round 190zu-C: the dB law)
+        level = memoMatrix (t, track, volume, pan, state.song.panTriangular, stereo, state.song.panLawDb); // (round 190zu-C: the dB law; round 191a: memo)
         if ((std::size_t) t < state.vcaChains.size() && ! state.vcaChains[(std::size_t) t].empty()) // VCA faders (round 177a)
         {
             auto g = 1.0f;
