@@ -189,7 +189,10 @@ void sincSeeds (const Kernel& k, double a0, double a1, double a2, double a3, flo
         && seedsFrom (k, polySine (a0), polySine (a1), polySine (a2), polySine (a3), seed, true))
         return;
 #endif
-    seedsFrom (k, dm::sin (a0), dm::sin (a1), dm::sin (a2), dm::sin (a3), seed, false);
+    // (round 190zq: the library's sine at every revision. This path runs only for the seeds the guard above found too near a
+    // float's rounding edge, so FastMath's last-ulp difference flipped them, and the stretch engines downstream turned a
+    // flipped seed into whole-sample timing changes: Stroll Up's DEX clips at revision 23 were 17 samples off, -21 dB)
+    seedsFrom (k, std::sin (a0), std::sin (a1), std::sin (a2), std::sin (a3), seed, false);
 }
 
 namespace
