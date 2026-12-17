@@ -23,6 +23,7 @@
 #include "engine/AraHost.h"
 #include "engine/FileSort.h"
 #include "platform/Paths.h"
+#include "core/PluginTitle.h" // round 190zs (src/Issues190zsCheck.inc, #521 / #522)
 #include "core/WorkClock.h" // round 190xm (src/Round190xmUi.inc, #498)
 #include "core/ClipCues.h" // round 190xm (src/Round190xmUi.inc, #376 / #377)
 #include "core/ModifierMap.h" // (rollup 0.1.33: round190tp's key names per platform)
@@ -2701,6 +2702,23 @@ public:
             return;
         }
 
+        if (args.contains ("--issues190zstest")) // round 190zs: #521 / #522 titles, #524 Delta listen, 5d (src/Issues190zsCheck.inc)
+        {
+            juce::String log, result;
+            try
+            {
+                result = issues190zsCheck (log);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[args.indexOf ("--issues190zstest") + 1].unquoted()).replaceWithText (log + "result=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--hosting190zoAtest")) // round 190zo-A: a Remote API edit with big hosted states (src/Hosting190zoACheck.inc)
         {
             runHosting190zoATest (args[args.indexOf ("--hosting190zoAtest") + 1].unquoted());
@@ -14099,6 +14117,8 @@ private:
         const auto resfix190zoDResult = resfix190zoDCheck (resfix190zoDLog);
         juce::String hosting190zoALog; // round 190zo-A: a Remote API edit with big hosted states (src/Hosting190zoACheck.inc)
         const auto hosting190zoAResult = hosting190zoACheck (hosting190zoALog);
+        juce::String issues190zsLog; // round 190zs: #521 / #522 plugin window titles, #524 Delta listen (src/Issues190zsCheck.inc)
+        const auto issues190zsResult = issues190zsCheck (issues190zsLog);
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = undo190spCheck (undo190spLog);
@@ -15880,6 +15900,7 @@ private:
                         && resfix190zoCResult == "OK" // (round 190zo-C)
                         && resfix190zoDResult == "OK" // (round 190zo-D)
                         && hosting190zoAResult == "OK" // (round 190zo-A)
+                        && issues190zsResult == "OK" // (round 190zs)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -16011,6 +16032,7 @@ private:
                << "resfix190zoC=" << resfix190zoCResult << (resfix190zoCResult == "OK" ? juce::String() : " | " + resfix190zoCLog.replace ("\n", "; ")) << "\n"
                << "resfix190zoD=" << resfix190zoDResult << (resfix190zoDResult == "OK" ? juce::String() : " | " + resfix190zoDLog.replace ("\n", "; ")) << "\n"
                << "hosting190zoA=" << hosting190zoAResult << (hosting190zoAResult == "OK" ? juce::String() : " | " + hosting190zoALog.replace ("\n", "; ")) << "\n"
+               << "issues190zs=" << issues190zsResult << (issues190zsResult == "OK" ? juce::String() : " | " + issues190zsLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -27057,6 +27079,7 @@ private:
 #include "ResFix190zoDCheck.inc" // round 190zo-D: long samples in the FLM players / Fruity Slicer, the .lynx open behind the progress panel
 #include "Round190zcWCheck.inc" // round 190zc-W: 0.1.35 B13 tool windows (event editor Edit menu, shortcuts export, palette, Finish dock...)
 #include "Hosting190zoACheck.inc" // round 190zo-A: Remote API edits with big hosted plugin states
+#include "Issues190zsCheck.inc" // round 190zs: #521 / #522 plugin window titles, #524 Delta listen
 #include "Round190yeCheck.inc" // round 190ye: audit batch B13 (UI text, window behaviour), the owner's X1-X4
 #include "Round190yiCheck.inc" // round 190yi: NOTES-SWEEP must-haves (A15a, B33, B38, C19)
 #include "Round190ylCheck.inc" // round 190yl: audit B7 / B8 and 190vp's S owner questions
