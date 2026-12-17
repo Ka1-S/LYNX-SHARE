@@ -7,9 +7,12 @@
 //  - Ember Saturator: the post-curve loop on both channels at once (SSE2 lanes) against channel by channel, random
 //    settings, odd blocks.
 //  - Quell Denoiser: reductionDb's per-block part worked out once (BandLaw) against the old formula.
+//  - Anvil Bus: softCurve / fastSin on four values per vector (nearbyint as glibc's arithmetic) against the scalar
+//    functions, every bit, over a wide spread of values (ties, ±0, tiny, huge, NaN / inf).
 //  - spectral::Fft (Timeprism, Harmonia, Live's Spectral Time / Resonator, Newtone, AudioFeatures): the stages from len 4
 //    on two butterflies per SSE vector, against the scalar loop as it was, forward and inverse, every size.
 
+#include "core/AnvilBus.h"
 #include "core/EmberClassic.h"
 #include "core/FxSleep.h"
 #include "core/Instruments.h"
@@ -371,4 +374,40 @@ TEST (cpu191ac_quell_band_law_bit_for_bit)
                 differ += std::memcmp (&a, &o, sizeof a) != 0 ? 1 : 0;
             }
     CHECK (differ == 0);
+}
+
+TEST (cpu191ac_anvil_curve_vector_bit_for_bit)
+{
+#if LYNX_BIQUAD_SSE2
+    std::mt19937 rng (1097);
+    std::vector<float> xs { 0.0f, -0.0f, 1.0e-40f, -1.0e-40f, 1.0e-30f, 0.5f, -0.5f, 1.5f, -1.5f, 2.5f, 3.14159265f, -3.14159265f,
+                            6.28318530718f, 1.0e7f, -1.0e7f, 8388607.5f, 8388608.0f, -8388609.0f, 3.0e9f, -3.0e9f,
+                            std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity(),
+                            std::numeric_limits<float>::quiet_NaN() };
+    for (int k = -64; k <= 64; ++k) // (the fold's reduction ties: x / 2π at k + ½, and its neighbours)
+        for (const float e : { -1.0e-6f, 0.0f, 1.0e-6f })
+            xs.push_back ((float) ((k + 0.5) * 6.283185307179586) + e);
+    std::uniform_real_distribution<float> u (-40.0f, 40.0f);
+    std::uniform_real_distribution<float> big (-1.0e6f, 1.0e6f);
+    for (int i = 0; i < 200000; ++i)
+        xs.push_back (i % 3 == 0 ? big (rng) : u (rng));
+    while (xs.size() % 4 != 0)
+        xs.push_back (0.25f);
+    int differ = 0;
+    for (std::size_t i = 0; i < xs.size(); i += 4)
+    {
+        alignas (16) float s4[4], c4[4];
+        _mm_store_ps (s4, lynx::anvil::fastSin4 (_mm_loadu_ps (xs.data() + i)));
+        _mm_store_ps (c4, lynx::anvil::softCurve4 (_mm_loadu_ps (xs.data() + i)));
+        for (int j = 0; j < 4; ++j)
+        {
+            const float a = lynx::anvil::fastSin (xs[i + (std::size_t) j]), b = lynx::anvil::softCurve (xs[i + (std::size_t) j]);
+            const bool nanA = a != a && s4[j] != s4[j], nanB = b != b && c4[j] != c4[j]; // (NaN payloads aside)
+            differ += (std::memcmp (&a, &s4[j], 4) != 0 && ! nanA) || (std::memcmp (&b, &c4[j], 4) != 0 && ! nanB) ? 1 : 0;
+        }
+    }
+    CHECK (differ == 0);
+    if (differ != 0)
+        std::printf ("  191a-C Anvil curve: %d values differ\n", differ);
+#endif
 }

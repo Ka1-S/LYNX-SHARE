@@ -70,8 +70,11 @@ public:
             // stateless curve now vectorises)
             for (int i = 0; i < len; ++i)
                 cur[i] = padIn (cur[i]);
-            for (int i = 0; i < len; ++i)
-                cur[i] = f (cur[i]);
+            if constexpr (requires { f.block (cur, len); }) // (round 191a-C: a curve with its own block form, the same values)
+                f.block (cur, len);
+            else
+                for (int i = 0; i < len; ++i)
+                    cur[i] = f (cur[i]);
             for (int level = stages - 1; level >= 0; --level, len /= 2)
             {
                 downBlock (st[(std::size_t) level], cur, len / 2, other);
