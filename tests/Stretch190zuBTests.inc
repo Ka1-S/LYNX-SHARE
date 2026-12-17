@@ -192,7 +192,7 @@ TEST (stretch190zub_channel_revision_in_the_options)
                                StretchMethod::complex })
         CHECK (stretchOptionsKey (stretchOptionsOf (sampler, 22), method) == stretchOptionsKey (stretchOptionsOf (sampler, StretchOptions::stretchRev), method));
     CHECK (stretchOptionsKey (stretchOptionsOf (sampler, 22), StretchMethod::general).empty());
-    CHECK (stretchOptionsKey (stretchOptionsOf (sampler, StretchOptions::stretchRev), StretchMethod::general) == "|r23");
+    CHECK (stretchOptionsKey (stretchOptionsOf (sampler, StretchOptions::stretchRev), StretchMethod::general) == (generalPercussiveLaw ? "|r23" : "")); // (round 191a-A: the law off)
     // a channel in one of FL's own stretch modes (an .flp import, the FL pitch panel): its options as before at any revision
     for (const int flMode : { -2, -1, 1, 2, 5, 6, 7, 8, 9 })
     {
@@ -244,7 +244,7 @@ TEST (stretch190zub_general_percussive_law)
             CHECK (a != nullptr && b != nullptr && c != nullptr && d != nullptr && e != nullptr && f != nullptr);
             if (a == nullptr || b == nullptr || c == nullptr || d == nullptr || e == nullptr || f == nullptr)
                 continue;
-            CHECK ((a->left != b->left) == ! inBand); // (inside 0.9…1.1x: as before)
+            CHECK ((a->left != b->left) == (generalPercussiveLaw && ! inBand)); // (inside 0.9…1.1x: as before; round 191a-A: the law off, as before)
             CHECK (b->left.size() == a->left.size() && b->right.size() == a->right.size());
             CHECK (c->left == d->left);
             CHECK (e->left == f->left);
@@ -265,7 +265,7 @@ TEST (stretch190zub_general_percussive_law)
         if (m1 != nullptr && m2 != nullptr && m3 != nullptr && m4 != nullptr)
         {
             CHECK (m1->left == m2->left);
-            CHECK (m3->left != m4->left);
+            CHECK ((m3->left != m4->left) == generalPercussiveLaw);
             CHECK (m3->left.size() == m4->left.size());
         }
     }

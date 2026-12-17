@@ -1348,15 +1348,17 @@ bool percussiveSource (const std::vector<float>& mono, double sampleRate, const 
 }
 
 // General's law from that revision: a percussive source stretched outside 0.9…1.1x takes the Transients preset (60 ms
-// blocks, attacks from 6 dB spliced back for 30 ms) — see SpliceLaw.
-bool generalTakesTransients (StretchMethod method, const StretchOptions& options, double fastest, double slowest) noexcept
+// blocks, attacks from 6 dB spliced back for 30 ms) — see SpliceLaw. Round 191a-A: switched off (generalPercussiveLaw,
+// TimeStretch.h): the code stays, General renders at revision 23 as at 22.
+bool percussiveLaw (StretchMethod method, const StretchOptions& options, double fastest, double slowest) noexcept
 {
-    return method == StretchMethod::general && options.engineRev >= StretchOptions::stretchRev && (fastest < 0.9 || slowest > 1.1);
+    return generalPercussiveLaw && method == StretchMethod::general && options.engineRev >= StretchOptions::stretchRev
+           && (fastest < 0.9 || slowest > 1.1);
 }
 
 // The spectral modes' preset and the attacks their splice puts back (timeStretch / timeStretchMapped).
 // Round 190zu-B (revision StretchOptions::stretchRev, E-timeStretch fddc8b: round 190zq-C's General percussive law, made
-// "nothing worse"): a percussive source (percussiveSource) stretched outside 0.9…1.1x by General takes the Transients preset
+// "nothing worse"; round 191a-A: switched off by generalPercussiveLaw, see TimeStretch.h): a percussive source (percussiveSource) stretched outside 0.9…1.1x by General takes the Transients preset
 // — 60 ms blocks, attacks from 6 dB spliced back unstretched for 30 ms — with
 //  - the interval an even number of frames (10 ms at 48 kHz, 9.98 ms at 44.1 kHz): at exactly 2x an odd one (441) left the
 //    stretcher's input hop alternating 220 / 221 frames, a time factor just above 2, where it randomises its phases (more
@@ -1388,7 +1390,7 @@ SpliceLaw spliceLawOf (const Planar& planar, double sampleRate, StretchMethod me
     law.transients = complexTransients (method, options.modes);
     if (law.transients)
         law.preset.attackRiseDb = transientsRiseDb, law.preset.holdSeconds = transientsHoldSeconds;
-    if (! generalTakesTransients (method, options, fastest, slowest))
+    if (! percussiveLaw (method, options, fastest, slowest))
         return law;
     const auto tr = stretchdetail::presetFor (StretchMethod::transients);
     law.mono = monoOf (planar);
@@ -1731,8 +1733,10 @@ std::string stretchOptionsKey (const StretchOptions& o, StretchMethod method)
         key += "|tr";
     if (o.flSliceMode == 3 || o.flSliceMode == 4) // (round 190zk-C: FL's Slice stretch / Slice map)
         key += "|fls" + std::to_string (o.flSliceMode);
-    if (o.engineRev >= StretchOptions::stretchRev && method == StretchMethod::general)
-        key += "|r" + std::to_string (StretchOptions::stretchRev); // (round 190zq-C: General's percussive law)
+    // (round 190zq-C: General's percussive law; round 191a-A: only while it is on — off, revision 23 renders as 22 and shares
+    // its cache entries, and turning the law on later gives its renders new keys)
+    if (generalPercussiveLaw && o.engineRev >= StretchOptions::stretchRev && method == StretchMethod::general)
+        key += "|r" + std::to_string (StretchOptions::stretchRev);
     return key;
 }
 } // namespace lynx

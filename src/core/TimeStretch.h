@@ -38,6 +38,14 @@ struct StretchOptions
     static constexpr int stretchRev = 23;
     bool operator== (const StretchOptions&) const = default;
 };
+// Round 191a-A (the coordinator's STRICT gate on round 190zu-B's General percussive law, 12-17: "no metric of any material
+// x phase group worse, or the law is switched off before release"): OFF. On 190zu-B's bank the law was better on every mean,
+// but the click probe's real-time transposition rows at 0.5x lost on |formant shift vs Rubber Band R3| (0.067 -> 0.097 st:
+// the levelled attacks lower the render's loudest frame towards R3's level, which lets one more frame into the audit's
+// formant comparison, gated 25 dB under the louder render); none of the variants that avoid it (expansion only, mild
+// compression, no level move at compression, 1.1…1.5x only; round 191a-A's HANDOFF) is free of other losses. Off, a
+// revision-23 channel's General stretch renders as revision 22's, bit for bit; true restores 190zu-B's law unchanged.
+inline constexpr bool generalPercussiveLaw = false;
 // The options a sampler's stretch uses (its warpModes and stretchBeats).
 StretchOptions stretchOptionsOf (const SamplerSettings& sampler);
 // Round 190zk-C: the same for a channel at engine revision `engineRev`: from 22 an FL project's Slice stretch / Slice map
