@@ -8640,6 +8640,7 @@ public:
         for (auto* label : { &numeratorLabel, &denominatorLabel })
         {
             label->setJustificationType (juce::Justification::centredRight);
+            label->setBorderSize ({}); // (the width below is the text's own: no inset that would cut "Denominator")
             label->setInterceptsMouseClicks (false, false);
             addAndMakeVisible (label);
         }
@@ -8660,7 +8661,7 @@ public:
             label->setFont (font);
         constexpr int rowH = 24, rowGap = 8, boxW = 64, labelGap = 8, pad = 12;
         const auto labelW = (int) std::ceil (juce::jmax (lynx::textcache::stringWidth (font, numeratorLabel.getText()),
-                                                         lynx::textcache::stringWidth (font, denominatorLabel.getText()))) + 2;
+                                                         lynx::textcache::stringWidth (font, denominatorLabel.getText()))) + 4;
         const auto formW = labelW + labelGap + boxW;
         const auto panelW = juce::jmin (getWidth() - 32, formW + 2 * pad + 24);
         const auto top = numerator->getY();
