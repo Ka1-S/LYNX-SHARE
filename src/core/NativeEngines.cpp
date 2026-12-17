@@ -512,7 +512,7 @@ std::vector<std::string> presetCandidates (const std::string& presetFolder, bool
 
     // round 190zs-B (follow-up 5b): with a POSIX root (Linux, macOS: FL's names matched ignoring case, each missing Default
     // file listed its folder twice: resolveFlPath, then the access's own lookup), the cached listing of the folder (it
-    // holds every Default.* LYNX looks for) says which are there: the same paths, with no file-system call
+    // holds every Default.* LYNX looks for) says which are missing: those cost no file-system call any more
     std::vector<std::string> folderListing;
     const auto localFolder = resolveFlPath (folder, access.roots);
     const auto fromListing = access.fileCached && access.listPresets && ! access.roots.data.empty() && access.roots.data.front() == '/' && ! localFolder.empty();
@@ -528,8 +528,11 @@ std::vector<std::string> presetCandidates (const std::string& presetFolder, bool
                 return e.size() == localFolder.size() + relative.size() && e.compare (0, localFolder.size(), localFolder) == 0
                        && lower (e.substr (localFolder.size())) == relative;
             });
-            if (it != folderListing.end() && std::find (out.begin(), out.end(), *it) == out.end())
-                out.push_back (*it);
+            // there (in any case): the path as before (resolveFlPath, one look at a file that is there; on a case-blind
+            // disk FL's own "default.fst" stays "Default.fst", as the access says it exists); not there: nothing to look at
+            if (it != folderListing.end())
+                if (const auto path = resolveFlPath (folder + "\\" + name, access.roots); exists (path) && std::find (out.begin(), out.end(), path) == out.end())
+                    out.push_back (path);
             continue;
         }
         if (const auto path = resolveFlPath (folder + "\\" + name, access.roots); exists (path) && std::find (out.begin(), out.end(), path) == out.end())
