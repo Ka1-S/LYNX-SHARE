@@ -15411,3 +15411,18 @@ countries: jp
 "@knob caption: Free" = "フリー"
 "@knob caption: Hold" = "ホールド"
 "@knob caption: Period" = "周期"
+
+# round 190zp-c (catch-up: patterns, control menu)
+"New pattern (find first / next empty)" = "新規パターン（最初 / 次の空きを検索）"
+"Edit patterns in" = "パターンの編集先"
+"Scroll to position" = "位置までスクロール"
+"Edit patterns in the piano roll when there are notes, otherwise use the channel rack" = "ノートがあればピアノロール、なければチャンネルラックでパターンを編集"
+"Always edit patterns in the channel rack" = "常にチャンネルラックでパターンを編集"
+"Always edit patterns in the piano roll" = "常にピアノロールでパターンを編集"
+"Adjust the position in the editor to where you clicked on the pattern clip" = "パターンクリップでクリックした位置にエディターの表示を合わせる"
+"Edit events in new window" = "新しいウィンドウでイベントを編集"
+"Opens this control's events in another event editor window" = "このコントロールのイベントを別のイベントエディターウィンドウで開く"
+"Piano roll or event editor" = "ピアノロールまたはイベントエディター"
+"Edit patterns in the event editor when there are events and no piano roll notes" = "イベントがあり、ピアノロールのノートがないときはイベントエディターでパターンを編集"
+"Piano Roll when it has notes, else the Event editor when it has events, else Channel Rack" = "ノートがあればピアノロール、なければイベントがあればイベントエディター、それ以外はチャンネルラック"
+"Only one" = "1 回のみ"

@@ -97,7 +97,7 @@
             {
                 juce::StringArray noRow, wrongGlyph, matched;
                 // (round 190zc lead: Pattern mode is the other half of the tb.mode row, whose target is the Song mode button)
-                const juce::StringArray elsewhere { tr ("New pattern"), tr ("Pattern options"), tr ("Snap on / off"), tr ("New project"), tr ("Pattern mode") };
+                const juce::StringArray elsewhere { tr ("New pattern"), tr ("New pattern (find first / next empty)"), tr ("Pattern options"), tr ("Snap on / off"), tr ("New project"), tr ("Pattern mode") };
                 for (auto* child : ui.getChildren())
                 {
                     auto* button = dynamic_cast<IconButton*> (child);

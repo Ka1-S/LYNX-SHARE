@@ -15411,3 +15411,18 @@ countries: ru by kz
 "Show in Explorer" = "Показать в проводнике"
 "Show Similar Files" = "Показать похожие файлы"
 "[LMB] show the saved search  [RMB] rename, remove, icon" = "[LMB] показать сохранённый поиск  [RMB] переименовать, убрать, значок"
+
+# round 190zp-c (catch-up: patterns, control menu)
+"New pattern (find first / next empty)" = "Новый паттерн (найти первый / следующий пустой)"
+"Edit patterns in" = "Редактировать паттерны в"
+"Scroll to position" = "Прокрутить к позиции"
+"Edit patterns in the piano roll when there are notes, otherwise use the channel rack" = "Редактировать паттерны в Piano Roll, если в них есть ноты, иначе в Channel rack"
+"Always edit patterns in the channel rack" = "Всегда редактировать паттерны в Channel rack"
+"Always edit patterns in the piano roll" = "Всегда редактировать паттерны в Piano Roll"
+"Adjust the position in the editor to where you clicked on the pattern clip" = "Перейти в редакторе к месту, где вы щёлкнули по клипу паттерна"
+"Edit events in new window" = "Редактировать события в новом окне"
+"Opens this control's events in another event editor window" = "Открывает события этого регулятора в ещё одном окне редактора событий"
+"Piano roll or event editor" = "Piano Roll или редактор событий"
+"Edit patterns in the event editor when there are events and no piano roll notes" = "Редактировать паттерны в редакторе событий, если в них есть события и нет нот Piano Roll"
+"Piano Roll when it has notes, else the Event editor when it has events, else Channel Rack" = "Piano Roll, если есть ноты, иначе редактор событий, если есть события, иначе Channel rack"
+"Only one" = "Только один"

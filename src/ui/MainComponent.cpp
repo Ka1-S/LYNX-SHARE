@@ -133,6 +133,7 @@
 #include "ui/WorkflowExtras.h" // round 190iu (issues #186, #191)
 #include "ui/QuickAddPalette.h"
 #include "ui/QuickPick.h"
+#include "ui/ValueControl.h" // (round 190zp-c: ui::setMenuItemHint)
 #include "core/FolderWatcher.h"
 #include "ui/PluginPickerView.h"
 #include "ui/ProjectPickerView.h"
@@ -849,16 +850,14 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             selectPattern (index);
     };
 
-    newPatternButton.setTooltip (tr ("New pattern"));
-    newPatternButton.onClick = [this]
-    {
-        engine.editSong ([] (Song& s) {
-            Pattern p;
-            p.name = newPatternName (s);
-            s.patterns.push_back (std::move (p));
-            s.currentPattern = (int) s.patterns.size() - 1;
-        });
-    };
+    // round 190zp-c (C-patterns 81f060, ledger mainmenu_toolbar-0389): FL's toolbar "+" (PatNextEmptyBtn, hint "New pattern
+    // (find first / next empty)"): a click runs FindFirstEmptyPatAction, a right-click FindNextEmptyPatAction; both reach
+    // FindFirstNextEmptyPatActionExecute (FLEngine 0xf20b70) -> FUN_012d8c20 with bit 0 (from the first pattern) for the
+    // first one only and bit 1 clear, so the rename box opens on the pattern found. The appended pattern of LYNX's
+    // other "New pattern" commands is appendNewPattern().
+    newPatternButton.setTooltip (tr ("New pattern (find first / next empty)"));
+    newPatternButton.onClick = [this] { runAction ("pattern.firstEmpty"); };
+    newPatternButton.onRightClick = [this] { nextEmptyPattern(); };
 
     swingSlider.setRange (0.0, 1.0, 0.01);
     swingSlider.setDoubleClickReturnValue (true, 0.0);
@@ -1198,13 +1197,13 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         const auto channel = engine.getSelectedChannel();
         if (! notes.empty() && std::none_of (notes.begin(), notes.end(), [channel] (const Note& n) { return n.channel == channel; }))
             engine.setSelectedChannel (notes.front().channel);
-        openPianoRoll();
+        openPianoRollAt (playlist.takeOpenedAtPatternTick());
     };
     // round 190qp: a clip of an instrument track in Track-only mode / the Simple layout (its channel already selected)
     playlist.onOpenTrackClipNotes = [this] (int track) {
         if (layoutStyle == layoutstyle::Style::simple && simpleWorkflow != nullptr && simpleWorkflow->openNotesOf (track))
             return;
-        openPianoRoll();
+        openPianoRollAt (playlist.takeOpenedAtPatternTick());
     };
     // FL 2026 (round 190so): a Picker pattern opens what "Edit patterns in" says, as a clip does; Alt changes nothing there.
     // PR #344's extra: always the Piano roll (core/PlaylistViewOptions.h › patternclipopen)
@@ -1212,14 +1211,17 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         const auto& song = engine.getSong();
         const auto p = song.currentPattern;
         const auto notes = p >= 0 && p < (int) song.patterns.size() && hasPianoRollNotes (song.patterns[(std::size_t) p]);
+        const auto* lane = p >= 0 && p < (int) song.patterns.size() ? PlaylistComponent::firstEventLane (song.patterns[(std::size_t) p]) : nullptr;
         if (patternclipopen::opensPianoRoll (PlaylistComponent::editPatternsIn, notes, false))
             openPianoRoll();
+        else if (patternclipopen::opensEventEditor (PlaylistComponent::editPatternsIn, notes, lane != nullptr, false))
+            openEventEditor (engine, lane->target); // (round 190zp-c: Piano roll or event editor)
         else
             showPanel (Panel::channelRack);
     };
     picker.onPatternMenu = [this] { makePatternMenu (picker.pickedPatterns()).showMenuAsync (juce::PopupMenu::Options().withMousePosition()); };
     picker.onOptionsChanged = [this] { saveUiSettings(); }; // (round 190yq: Show empty patterns)
-    picker.onNewPattern = [this] { newPatternButton.onClick(); };
+    picker.onNewPattern = [this] { appendNewPattern(); };
     playlist.onRenamePattern = [this] (int p) { showRenamePattern (p); };
     playlist.onGeneratorAdded = [this] (int channel, InstrumentKind kind) { rack.openGeneratorWindow (channel, kind); }; // round 190dx
     playlist.onViewOptionChanged = [this] { saveUiSettings(); };
@@ -5367,9 +5369,11 @@ void MainComponent::loadUiSettings()
         else if (key == "uiScale")
             toolbarLayout.uiScale = toolbarlayout::clampScale (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "editPatternsIn")
-            PlaylistComponent::editPatternsIn = juce::jlimit (0, 2, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
+            PlaylistComponent::editPatternsIn = juce::jlimit (0, 3, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "autosaveMinutes")
             autosaveMinutes = prefs::clampAutosaveMinutes (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
+        else if (key == "editPatternsScroll") // (round 190zp-c; written only when on)
+            PlaylistComponent::editPatternsScroll = on;
         else if (key == "autosaveBeforeRisky") // (round 190yw; written only when on)
             autosaveBeforeRisky = on;
         else if (key == "askUnusedRecordings")
@@ -5740,6 +5744,7 @@ void MainComponent::saveUiSettings()
                                       + "\ntoolbarPinOptions=" + lynx::utf8text::toJuce (toolbarlayout::pinOptionsToString (toolbarLayout)) // (round 190xm)
                                       + "\nautosaveMinutes=" + juce::String (autosaveMinutes) + "\nautosaveKeep=" + juce::String (autosaveKeep)
                                       + (autosaveBeforeRisky ? juce::String ("\nautosaveBeforeRisky=1") : juce::String()) // (round 190yw)
+                                      + (PlaylistComponent::editPatternsScroll ? juce::String ("\neditPatternsScroll=1") : juce::String()) // (round 190zp-c)
                                       + "\naskUnusedRecordings=" + juce::String (askUnusedRecordings ? 1 : 0)
                                       + "\naskSaveWindow=" + juce::String (askSaveWindow ? 1 : 0)
                                       + "\nmessagesHidden=" + messages::hiddenList()
@@ -6071,6 +6076,21 @@ void MainComponent::openPianoRoll()
 {
     showPanel (Panel::pianoRoll);
     pianoRoll.scrollToNotes();
+}
+
+void MainComponent::openPianoRollAt (double patternTick)
+{
+    // round 190zp-c: the Playlist menu's Edit patterns in › Scroll to position (FL's start time, see
+    // PlaylistComponent::openClipSource): the zoom stays (no fit to the whole pattern, which would leave nothing to
+    // scroll) and the view starts at that tick; -1 = FL's usual opening
+    if (patternTick < 0.0)
+    {
+        openPianoRoll();
+        return;
+    }
+    showPanel (Panel::pianoRoll);
+    pianoRoll.scrollToNotes (false);
+    pianoRoll.centreOnTick (patternTick, 0.0);
 }
 
 void MainComponent::saveLayoutAs()
@@ -7179,6 +7199,16 @@ void MainComponent::stepPatternFromSelector (int delta)
         selectPattern (stepPattern (song, delta));
 }
 
+void MainComponent::appendNewPattern()
+{
+    engine.editSong ([] (Song& s) {
+        Pattern p;
+        p.name = newPatternName (s);
+        s.patterns.push_back (std::move (p));
+        s.currentPattern = (int) s.patterns.size() - 1;
+    });
+}
+
 void MainComponent::nextEmptyPattern()
 {
     engine.editSong ([] (Song& s) { gotoNextEmptyPattern (s); });
@@ -7390,6 +7420,37 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                 for (juce::PopupMenu::MenuItemIterator it (tools); it.next();)
                     pickerPanel.addItem (it.getItem());
                 menu.addSubMenu (tr ("Picker panel"), pickerPanel);
+            }
+            {
+                // round 190zp-c (C-patterns 81f060): FL's Playlist menu › Edit patterns in (EEEditPatternsInMenu, after Target
+                // channel / Current clip source in FL's menu; its captions and hints): the setting of Settings › General,
+                // then "Scroll to position" (EEEditPatternsAdjustStartTimeMenu, off in FL's DFM)
+                juce::PopupMenu editIn;
+                const std::pair<const char*, const char*> choices[] {
+                    { TR_NOOP ("Automatic"), TR_NOOP ("Edit patterns in the piano roll when there are notes, otherwise use the channel rack") },
+                    { TR_NOOP ("Channel rack"), TR_NOOP ("Always edit patterns in the channel rack") },
+                    { TR_NOOP ("Piano roll"), TR_NOOP ("Always edit patterns in the piano roll") },
+                    { TR_NOOP ("Piano roll or event editor"), TR_NOOP ("Edit patterns in the event editor when there are events and no piano roll notes") },
+                };
+                for (int i = 0; i < 4; ++i)
+                    quickpick::addRadioItem (editIn, tr (choices[i].first), PlaylistComponent::editPatternsIn == i, [this, i] {
+                        PlaylistComponent::editPatternsIn = i;
+                        saveUiSettings();
+                    });
+                {
+                    int i = 0;
+                    for (juce::PopupMenu::MenuItemIterator it (editIn); it.next() && i < 4; ++i)
+                        ui::setMenuItemHint (it.getItem(), tr (choices[i].second));
+                }
+                editIn.addSeparator();
+                juce::PopupMenu::Item scroll (tr ("Scroll to position"));
+                scroll.setTicked (PlaylistComponent::editPatternsScroll).setAction ([this] {
+                    PlaylistComponent::editPatternsScroll = ! PlaylistComponent::editPatternsScroll;
+                    saveUiSettings();
+                });
+                ui::setMenuItemHint (scroll, tr ("Adjust the position in the editor to where you clicked on the pattern clip"));
+                editIn.addItem (std::move (scroll));
+                menu.addSubMenu (tr ("Edit patterns in"), editIn);
             }
             action (menu, "playlist.stretchMode", tr ("Stretch audio when resizing audio clips"), true, EditorGlobals::get().stretchOnResize);
             {
@@ -7650,7 +7711,7 @@ void MainComponent::toggleProjectPicker()
         if (safe == nullptr || index >= (int) safe->engine.getSong().patterns.size()) // (round 190rf: a tile of the song before)
             return;
         if (index < 0)
-            safe->newPatternButton.onClick();
+            safe->appendNewPattern();
         else
             safe->selectPattern (index);
     };
@@ -9082,7 +9143,7 @@ void MainComponent::showRackPatternList()
             menu.addItem (lynx::utf8text::toJuce (song.patterns[(std::size_t) i].name), true, i == song.currentPattern, [this, i] { selectPattern (i); });
 
     menu.addSeparator();
-    menu.addItem (tr ("New pattern"), [this] { newPatternButton.onClick(); });
+    menu.addItem (tr ("New pattern"), [this] { appendNewPattern(); });
     menu.addItem (tr ("Rename and color the pattern") + shortcutText ("pattern.rename"), [this] { runAction ("pattern.rename"); });
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&rackPatternSelector));
 }
@@ -10098,7 +10159,7 @@ void MainComponent::setQuickTips()
     tip (gridBox, tr ("Snap"));
     tip (snapToggleButton, tr ("Snap on / off"));
     tip (patternBox, tr ("Pattern"));
-    tip (newPatternButton, tr ("New pattern"));
+    tip (newPatternButton, tr ("New pattern (find first / next empty)"), "pattern.firstEmpty"); // (FL's hint, round 190zp-c)
     tip (patternMenuButton, tr ("Pattern options"));
     tip (perfMeter, tr ("CPU, memory and polyphony"));
     tip (chordPanel, tr ("Detected chord"));
@@ -13199,7 +13260,7 @@ SettingsHooks MainComponent::settingsHooks()
             setStretchedClipsLoop (o.stretchedClipsLoop);
             self.repaint(); // the Playlist draws what plays
         }
-        PlaylistComponent::editPatternsIn = juce::jlimit (0, 2, o.editPatternsIn);
+        PlaylistComponent::editPatternsIn = juce::jlimit (0, 3, o.editPatternsIn);
         knobwheel::mode() = knobwheel::clamp (o.knobWheel); // (issue #302)
         if (macmenu::clamp (o.macMenuBar) != macmenu::mode()) // (issue #322: the menus in or out of macOS's menu bar)
         {
@@ -14573,7 +14634,7 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
                             : tr ("Automation for last tweaked parameter"))
                           + shortcutText ("automation.lastTweaked"),
                       last.has_value(), false, [this] { runAction ("automation.lastTweaked"); });
-        menu.addItem (tr ("Pattern"), [this] { newPatternButton.onClick(); });
+        menu.addItem (tr ("Pattern"), [this] { appendNewPattern(); });
         menu.addItem (tr ("Plugin manager..."), [this] { showPluginManager(); });
         // round 190zb_c (H-scan ac4ab4): FL's Add › Refresh plugin list (fast scan): new plugin files listed, no plugin code run
         menu.addItem (tr ("Refresh plugin list (fast scan)"), ! engine.getPluginHost().backgroundScan().running, false,

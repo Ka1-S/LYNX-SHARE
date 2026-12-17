@@ -54,7 +54,7 @@ struct GeneralOptions
     // round 177d (pain point 10, LYNX's own; off = FL, which shows the value in the hint bar only): the value of the
     // control under the mouse also shows next to the cursor (round 190qk: stays off by default — it cost idle CPU in --uiperf)
     bool hoverValues = false;
-    int editPatternsIn = 0;     // 0 = Piano Roll when it has notes, 1 = Channel Rack, 2 = Piano Roll
+    int editPatternsIn = 0;     // 0 = Piano Roll when it has notes, 1 = Channel Rack, 2 = Piano Roll, 3 = ... or Event editor
     int knobWheel = 0;          // issue #302 (round 190sr): core/KnobWheel.h — 0 always (FL), 1 only with Ctrl, 2 never
     int macMenuBar = 0;         // issue #322 (round 190sw): core/MacMenuBar.h — 0 macOS's menu bar, 1 both (FL), 2 in the window
     int undoLevels = prefs::defaultUndoLevels;

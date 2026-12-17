@@ -15414,3 +15414,18 @@ countries: id
 "Show in Explorer" = "Tampilkan di Explorer"
 "Show Similar Files" = "Tampilkan file serupa"
 "[LMB] show the saved search  [RMB] rename, remove, icon" = "[LMB] tampilkan pencarian tersimpan  [RMB] ganti nama, hapus, ikon"
+
+# round 190zp-c (catch-up: patterns, control menu)
+"New pattern (find first / next empty)" = "Pattern baru (cari kosong pertama / berikutnya)"
+"Edit patterns in" = "Edit pattern di"
+"Scroll to position" = "Gulir ke posisi"
+"Edit patterns in the piano roll when there are notes, otherwise use the channel rack" = "Edit pattern di Piano roll jika ada not, jika tidak di Channel Rack"
+"Always edit patterns in the channel rack" = "Selalu edit pattern di Channel Rack"
+"Always edit patterns in the piano roll" = "Selalu edit pattern di Piano roll"
+"Adjust the position in the editor to where you clicked on the pattern clip" = "Sesuaikan posisi di editor ke tempat Anda mengklik klip pattern"
+"Edit events in new window" = "Edit event di jendela baru"
+"Opens this control's events in another event editor window" = "Membuka event kontrol ini di jendela editor event lain"
+"Piano roll or event editor" = "Piano roll atau editor event"
+"Edit patterns in the event editor when there are events and no piano roll notes" = "Edit pattern di editor event jika ada event dan tidak ada not Piano roll"
+"Piano Roll when it has notes, else the Event editor when it has events, else Channel Rack" = "Piano roll jika ada not, jika tidak editor event jika ada event, jika tidak Channel Rack"
+"Only one" = "Hanya satu"

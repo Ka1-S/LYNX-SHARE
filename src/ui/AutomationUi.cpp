@@ -2885,6 +2885,7 @@ void hintAutomationItems (juce::PopupMenu& menu)
 {
     static const std::pair<const char*, const char*> hints[] {
         { "Edit events in the pattern", "Opens this control's events in the event editor of the current pattern" },
+        { "Edit events in new window", "Opens this control's events in another event editor window" },
         { "Edit events in piano roll", "Opens this control's events in the Piano roll's event lane" },
         { "Init song with this position", "The song starts with this control at its current value" },
         { "Delete initial value", "The song no longer sets this control when it starts" },
@@ -2921,6 +2922,9 @@ void addAutomationItem (juce::PopupMenu& menu, AudioEngine& engine, const Automa
         menu.addSectionHeader (tr ("Automation"));
     // (the tempo too, issue #86: "Edit events" as in FL; "Edit events in piano roll" is a LYNX addition, FL greyed it in our tests)
     menu.addItem (tr ("Edit events in the pattern"), [&engine, target] { openEventEditor (engine, target); });
+    // round 190zp-c (C-controlMenu 04b814, ledger wrapper_wheel-0028): FL's Param_EditNewMenu "Edit events in new window"
+    // (WheelMenu, right under Edit events): the same editor in a window of its own
+    menu.addItem (tr ("Edit events in new window"), [&engine, target] { openEventEditor (engine, target, true); });
     if (onEditEventsInPianoRoll)
         menu.addItem (tr ("Edit events in piano roll"), [target] {
             if (onEditEventsInPianoRoll)

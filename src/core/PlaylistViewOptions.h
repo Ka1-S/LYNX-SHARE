@@ -268,10 +268,18 @@ inline bool& enabled() noexcept
 }
 
 // What a double click opens: true = the Piano roll, false = the Channel rack. `editPatternsIn`: 0 Automatic, 1 Channel
-// rack, 2 Piano roll (Settings › General); `other`: Alt on a clip (the Picker passes false).
+// rack, 2 Piano roll, 3 Piano roll or event editor (Settings › General; round 190zp-c: FL's EEEditPatternsInPROrEEMenu);
+// `other`: Alt on a clip (the Picker passes false).
 inline bool opensPianoRoll (int editPatternsIn, bool hasNotes, bool other) noexcept
 {
-    const auto pianoRoll = enabled() || editPatternsIn == 2 || (editPatternsIn == 0 && hasNotes);
+    const auto pianoRoll = enabled() || editPatternsIn == 2 || ((editPatternsIn == 0 || editPatternsIn == 3) && hasNotes);
     return other ? ! pianoRoll : pianoRoll;
+}
+
+// FL's "Piano roll or event editor" (hint: "Edit patterns in the event editor when there are events and no piano roll
+// notes"): true when the double click opens the pattern's events in the Event editor instead of the Channel rack
+inline bool opensEventEditor (int editPatternsIn, bool hasNotes, bool hasEvents, bool other) noexcept
+{
+    return ! other && ! enabled() && editPatternsIn == 3 && ! hasNotes && hasEvents;
 }
 } // namespace lynx::patternclipopen

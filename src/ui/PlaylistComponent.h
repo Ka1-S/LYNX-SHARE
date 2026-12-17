@@ -1,5 +1,6 @@
 #pragma once
 
+#include <utility>
 #include "engine/CrossClipboard.h" // (round 190yv: the paste preview keeps an incoming payload)
 #include "ui/AccessibilityLynx.h" // (round 190zg-b, K-a11yScreenReader d5a8e4)
 #include "ui/MenuKey.h" // (round 190yv, a11yKeyboard 4d044a)
@@ -159,6 +160,20 @@ public:
     // Double-click on a pattern clip opens it in: 0 = the Piano Roll when it has piano-roll notes, else the
     // Channel Rack; 1 = always the Channel Rack; 2 = always the Piano Roll. Alt+double-click opens the other one.
     static inline int editPatternsIn = 0;
+    // FL's Playlist menu › Edit patterns in › "Scroll to position" (EEEditPatternsAdjustStartTimeMenu, round 190zp-c; off as
+    // in FL's DFM): a double-click on a pattern clip opens the editor at the bar of the clip where it was clicked
+    static inline bool editPatternsScroll = false;
+    // The first of a pattern's event-editor lanes that holds events (nullptr: none), for "Piano roll or event editor"
+    static const PatternEvents* firstEventLane (const Pattern& pattern) noexcept
+    {
+        for (const auto& lane : pattern.events)
+            if (! lane.events.empty())
+                return &lane;
+        return nullptr;
+    }
+    // The pattern tick the last double-click asked the editor to start at (-1: none); reading it clears it
+    double takeOpenedAtPatternTick() noexcept { return std::exchange (openedAtPatternTick, -1.0); }
+    void openClipAtForCheck (int clip, double songTick) { clickedSongTick = songTick; openClipSource (clip, false); clickedSongTick = -1.0; }
     // FL 2026's Playlist menu › View › Track headers (round 190w; FL's defaults): the record / input buttons on audio
     // tracks, and a stereo level meter beside the header of audio tracks (their mixer track) and instrument tracks
     // (their channel's mixer track). Kept with the UI settings.
@@ -1362,6 +1377,7 @@ private:
     juce::PopupMenu buildFlTrackMenu (int track);
     void addSimpleTrackItems (juce::PopupMenu& menu, int track);
     void openClipSource (int clip, bool other); // double click: the clip's pattern / automation (Alt: the other editor)
+    double clickedSongTick = -1.0, openedAtPatternTick = -1.0; // (round 190zp-c: Scroll to position)
     juce::Rectangle<int> trackLed (int track) const;   // the mute LED on the right of a header (Simple headers: the M button)
     // the Simple headers' controls (round 184a): empty with FL's headers, a row too short or a track without an insert
     bool simpleHeaders = false;

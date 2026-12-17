@@ -15411,3 +15411,18 @@ countries: tw hk mo
 "@knob caption: Free" = "自由"
 "@knob caption: Hold" = "保持"
 "@knob caption: Period" = "週期"
+
+# round 190zp-c (catch-up: patterns, control menu)
+"New pattern (find first / next empty)" = "新增樣式（尋找第一個 / 下一個空樣式）"
+"Edit patterns in" = "樣式編輯位置"
+"Scroll to position" = "捲動到位置"
+"Edit patterns in the piano roll when there are notes, otherwise use the channel rack" = "有音符時在鋼琴捲軸中編輯樣式，否則在通道機架中編輯"
+"Always edit patterns in the channel rack" = "一律在通道機架中編輯樣式"
+"Always edit patterns in the piano roll" = "一律在鋼琴捲軸中編輯樣式"
+"Adjust the position in the editor to where you clicked on the pattern clip" = "將編輯器的位置調整到你在樣式片段上點擊的位置"
+"Edit events in new window" = "在新視窗中編輯事件"
+"Opens this control's events in another event editor window" = "在另一個事件編輯器視窗中開啟此控制項的事件"
+"Piano roll or event editor" = "鋼琴捲軸或事件編輯器"
+"Edit patterns in the event editor when there are events and no piano roll notes" = "有事件且沒有鋼琴捲軸音符時，在事件編輯器中編輯樣式"
+"Piano Roll when it has notes, else the Event editor when it has events, else Channel Rack" = "有音符時用鋼琴捲軸，否則有事件時用事件編輯器，否則用通道機架"
+"Only one" = "僅一次"
