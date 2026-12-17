@@ -1,5 +1,6 @@
 #include "core/Harmor.h"
 #include "core/DetMath.h" // round 190zq-A2: own maths at ChannelDef::engineRev 23
+#include "core/FlCalls.h" // round 190zu-A: FL's calls at ChannelDef::engineRev 23 (FL imports)
 #include "core/HarmorResynth.h"
 #include "core/HostSlide.h"
 #include "core/HarmlessFx.h"
@@ -6792,6 +6793,15 @@ public:
         ownMath.store (channel.engineRev >= 23, std::memory_order_relaxed); // round 190zq-A2: own maths from revision 23 (core/DetMath.h)
         const auto math = mathScope(); // round 190zq-A2
         const auto b = songBpm > 0.0 ? songBpm : 120.0;
+        // round 190zu-A (E-determinism 242d6c; ChannelDef::engineRev 23, an imported FL project's channel: flOrigin): FL's
+        // calls of one tick of the project's PPQ while the song plays (core/FlCalls.h, as SimSynth / Sawer: an export
+        // renders whole calls, live play the host's blocks). FL's render test "Harmor" against FL: −20.1 / −21.7 / −31.9 /
+        // −23.5 dB ESR at host blocks 64 / 128 / 256 / 512 before, −76.4 dB at every block size with them; the 10-preset
+        // bank: Default −31.4 / −23.6 → −69.7, Dub steppy −25.7 / −20.9 → −28.5, none worse, every one the same samples
+        // at any block. LYNX_HARMOR_FLCALLS=0 switches them off (measurements)
+        static const bool callsOn = [] { const char* e = std::getenv ("LYNX_HARMOR_FLCALLS"); return e == nullptr || std::atoi (e) != 0; }();
+        flCalls.store (callsOn && channel.engineRev >= 23 && ! channel.flOrigin.empty(), std::memory_order_relaxed);
+        callTempo.store (b, std::memory_order_relaxed);
         pitchCents.store (channel.sampler.pitch * 100.0f);
         const std::lock_guard<std::mutex> lock (mutex);
         retired.reset();
@@ -6925,8 +6935,15 @@ public:
         applyAutomated (index, raw);
     }
 
-    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
-    bool idle() const noexcept override { return engine.idle() && engine.rackQuiet(); }
+    // (round 190zj: reads no transport call; round 190zu-A: but FL's calls do, when on)
+    std::uint8_t transportNeeds() const noexcept override
+    {
+        return flCalls.load (std::memory_order_relaxed) ? (std::uint8_t) (transportAll | transportAsOne) : (std::uint8_t) transportNone;
+    }
+    void setSongPlaying (bool playing, int ppqOfSong) noexcept override { calls.setSongPlaying (playing, ppqOfSong); }
+    void setSongTempo (double tempo) noexcept override { calls.setSongTempo (tempo); }
+    void setSongPosition (double ticks) noexcept override { calls.setSongPosition (ticks); }
+    bool idle() const noexcept override { return engine.idle() && engine.rackQuiet() && calls.drained(); }
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
     {
@@ -6941,6 +6958,20 @@ public:
             channelVol = vol, channelPan = pan;
             engine.setChannelLevels (vol, pan);
         }
+        // round 190zu-A (revision 23, FL imports; see configure): FL's calls of one PPQ tick while the song plays
+        if (calls.playing() && flCalls.load (std::memory_order_relaxed))
+        {
+            calls.render (left, right, n, rate, callTempo.load (std::memory_order_relaxed), [this] (float* l, float* r, int len) { renderPiece (l, r, len); });
+            return;
+        }
+        const auto rest = calls.stopped (left, right, n); // (the rest of a call when the song has just stopped)
+        if (rest < n)
+            renderPiece (left + rest, right + rest, n - rest);
+    }
+
+private:
+    void renderPiece (float* left, float* right, int n) noexcept
+    {
         for (int done = 0; done < n; done += Engine::maxHostBlock)
         {
             const auto m = std::min (Engine::maxHostBlock, n - done);
@@ -6951,7 +6982,6 @@ public:
         }
     }
 
-private:
     // a patch built by configure() replaces the playing one (the old one is released on the UI thread)
     void take() noexcept
     {
@@ -7006,6 +7036,9 @@ private:
     int engineRev = 1;
     double bpm = 120.0, rate = 44100.0, channelVol = 1.0, channelPan = 0.0;
     float nextPan = 0.0f, nextCents = 0.0f;
+    std::atomic<bool> flCalls { false };          // round 190zu-A: FL's calls (configure: revision 23, FL imports)
+    std::atomic<double> callTempo { 120.0 };      // (their tempo when the song gives none)
+    FlCalls calls;
 };
 } // namespace
 
