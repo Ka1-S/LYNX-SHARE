@@ -1131,6 +1131,7 @@ public:
     ~RemotePlugin() override { retireSession (std::move (session)); } // (never waits here: issue #159)
 
     bool dead() const noexcept { return session->isDead(); }
+    std::atomic<std::uint64_t> costBlocks { 0 }, costTotalUs { 0 }, costPluginUs { 0 }; // (round 190zx: processBlock)
     const bool bits32;
     const int pid;
     const juce::String group;
@@ -1260,6 +1261,8 @@ public:
         shared->mode = pendingMode.exchange (0, std::memory_order_acq_rel);
         shared->resetFirst = pendingReset.exchange (0, std::memory_order_acq_rel);
         shared->sampleRate = getSampleRate(); // (round 190yb: preparePlugin set it; the child follows)
+        shared->childMs = -1.0;                // (round 190zx: the child's time, written by it)
+        const auto callStarted = juce::Time::getHighResolutionTicks();
 
         // a healthy plugin responds in well under one block; live, a late one costs this block (silence), not the whole
         // callback (round 190wx); an export waits for the plugin (a block dropped there was a gap in the file)
@@ -1274,6 +1277,15 @@ public:
             std::memcpy (buffer.getWritePointer (c), shared->audio[c], sizeof (float) * (std::size_t) frames);
         for (int c = channels; c < buffer.getNumChannels(); ++c)
             buffer.clear (c, 0, frames);
+        // round 190zx (H-bridge32 18abbc): the block's whole round trip and the plugin's own part of it, summed in
+        // microseconds for the Plugin performance monitor (sandboxBlockCost)
+        if (const auto inChild = shared->childMs; inChild >= 0.0)
+        {
+            const auto totalMs = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - callStarted) * 1000.0;
+            costBlocks.fetch_add (1, std::memory_order_relaxed);
+            costTotalUs.fetch_add ((std::uint64_t) std::llround (std::max (0.0, totalMs) * 1000.0), std::memory_order_relaxed);
+            costPluginUs.fetch_add ((std::uint64_t) std::llround (std::max (0.0, std::min (inChild, totalMs)) * 1000.0), std::memory_order_relaxed);
+        }
 
         // rollup 0.1.30: the buffer holds the plugin's own output afterwards, as in LYNX's process (SharedBlock::midiOut)
         midi.clear();
@@ -1481,6 +1493,18 @@ bool isSandboxedPlugin (const juce::AudioPluginInstance& plugin)
     return dynamic_cast<const RemotePlugin*> (&plugin) != nullptr;
 }
 
+SandboxBlockCost sandboxBlockCost (const juce::AudioPluginInstance& plugin)
+{
+    SandboxBlockCost cost;
+    if (const auto* remote = dynamic_cast<const RemotePlugin*> (&plugin))
+    {
+        cost.blocks = remote->costBlocks.load (std::memory_order_relaxed);
+        cost.totalMs = (double) remote->costTotalUs.load (std::memory_order_relaxed) / 1000.0;
+        cost.pluginMs = (double) remote->costPluginUs.load (std::memory_order_relaxed) / 1000.0;
+    }
+    return cost;
+}
+
 void setSandboxedEditorScaling (juce::AudioPluginInstance& plugin, bool dpiAware, bool scaleEditorDimensions)
 {
     if (auto* remote = dynamic_cast<RemotePlugin*> (&plugin))
@@ -1522,6 +1546,7 @@ int sandboxTeardownsRunning() { return 0; }
 bool isBridged32 (const juce::AudioPluginInstance&) { return false; }
 int sandboxedPluginProcessId (const juce::AudioPluginInstance&) { return 0; }
 bool isSandboxedPlugin (const juce::AudioPluginInstance&) { return false; }
+SandboxBlockCost sandboxBlockCost (const juce::AudioPluginInstance&) { return {}; }
 std::unique_ptr<juce::AudioProcessorEditor> makeBridgedStandInForCheck (juce::AudioProcessor&, std::function<void (juce::int64)>, std::function<void()>) { return nullptr; }
 void setSandboxedEditorScaling (juce::AudioPluginInstance&, bool, bool) {}
 void setSandboxedEditorTitle (juce::AudioPluginInstance&, const juce::String&) {}

@@ -155,6 +155,17 @@ running in a separate process or in the 32-bit bridge, and on Windows, Linux and
 SHARE's own panels the drag stays LYNX SHARE's, so the Channel rack, the Playlist and the Mixer take it as before. You
 can also drag a sample out to another program.
 
+## What a separate process or the 32-bit bridge costs
+
+A plugin that runs in a separate process (Settings › Plugins, "Make bridged", a crash-prone plugin) or in the 32-bit
+bridge gets its audio, notes and parameters through shared memory once per audio block, and the audio thread waits for
+the answer. That round trip is extra time on top of the plugin's own work. **Options › Plugin performance monitor...**
+shows it in each such plugin's row, after where it sits: "separate process +0.08 ms a block" or "32-bit bridge +0.15
+ms a block", averaged since the window opened (the plugin's own time in its process is not counted in that number; the
+row's Now / Average / Peak columns still show the whole call). Compare it with your buffer's length (256 samples at
+48 kHz = 5.3 ms): a few hundredths of a millisecond is normal; if it comes near the buffer, run that plugin in LYNX
+SHARE's own process again or use a larger buffer.
+
 ## Plugin windows that look too big, too small or cut off (Windows)
 
 Open the plugin's window, click the wrapper settings tab (the gear) and look at **Settings › GUI**, as in FL Studio:

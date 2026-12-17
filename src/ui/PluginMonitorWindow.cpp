@@ -1,10 +1,14 @@
 #include "ui/PluginMonitorWindow.h"
+#include <map>
+#include <set>
 #include "ui/ExportDialog.h" // (round 190zp-c: freezeChannel / unfreezeChannel)
 #include "engine/SafeText.h"
 
 #include "core/PluginMonitor.h"
 #include "core/RackRenderer.h"
 #include "engine/AudioEngine.h"
+#include "engine/PluginHost.h"    // (round 190zx: PluginInstrument / PluginEffect)
+#include "engine/PluginSandbox.h" // (round 190zx: sandboxBlockCost)
 #include "ui/I18n.h"
 #include "ui/RowHover.h"
 #include "ui/SettingsPages.h"
@@ -583,11 +587,56 @@ private:
         if (s.channel >= 0)
         {
             const auto name = s.channel < (int) song.channels.size() ? lynx::utf8text::toJuce (song.channels[(std::size_t) s.channel].name) : juce::String();
-            return tr ("Channel {0}", { juce::String (s.channel + 1) }) + (name.isNotEmpty() && name != lynx::utf8text::toJuce (s.name) ? " - " + name : juce::String());
+            return tr ("Channel {0}", { juce::String (s.channel + 1) }) + (name.isNotEmpty() && name != lynx::utf8text::toJuce (s.name) ? " - " + name : juce::String())
+                   + processCost (s);
         }
         const auto track = s.track == 0 ? tr ("Master") : tr ("Insert {0}", { juce::String (s.track) });
-        return track + "  ·  " + tr ("slot {0}", { juce::String (s.slot + 1) });
+        return track + "  ·  " + tr ("slot {0}", { juce::String (s.slot + 1) }) + processCost (s);
     }
+
+    // round 190zx (audit H-bridge32 18abbc): a plugin in a separate process or the 32-bit bridge pays a round trip per
+    // block; its row says what that costs on average since the window opened ("32-bit bridge +0.12 ms a block"): the
+    // audio thread's whole call minus the plugin's own processBlock time in the child (SandboxBlockCost)
+    juce::String processCost (const perfmon::Source& s) const
+    {
+        if (! s.plugin)
+            return {};
+        const juce::AudioPluginInstance* instance = nullptr;
+        std::shared_ptr<void> hold; // (keeps the plugin alive while it is read)
+        if (s.channel >= 0)
+        {
+            auto instrument = engine.getChannelInstrument (s.channel);
+            if (auto* p = dynamic_cast<PluginInstrument*> (instrument.get()))
+                instance = &p->getInstance();
+            hold = instrument;
+        }
+        else if (s.track >= 0 && s.slot >= 0)
+        {
+            auto effect = engine.getEffect (s.track, s.slot);
+            if (auto* p = dynamic_cast<PluginEffect*> (effect.get()))
+                instance = &p->getInstance();
+            hold = effect;
+        }
+        if (instance == nullptr || ! isSandboxedPlugin (*instance))
+            return {};
+        const auto now = sandboxBlockCost (*instance);
+        auto& base = costBase[s.key];
+        if (base.blocks > now.blocks) // (another instance in that slot since)
+            base = {};
+        if (base.blocks == 0 && now.blocks > 0 && ! costSeen.count (s.key))
+        {
+            base = now; // (counted from the window's first look at it)
+            costSeen.insert (s.key);
+        }
+        const auto kind = isBridged32 (*instance) ? tr ("32-bit bridge") : tr ("separate process");
+        const auto blocks = now.blocks - base.blocks;
+        if (blocks < 8)
+            return "  ·  " + kind;
+        const auto perBlock = ((now.totalMs - base.totalMs) - (now.pluginMs - base.pluginMs)) / (double) blocks;
+        return "  ·  " + tr ("{0} +{1} ms a block", { kind, juce::String (std::max (0.0, perBlock), 2) });
+    }
+    mutable std::map<int, SandboxBlockCost> costBase;
+    mutable std::set<int> costSeen;
 
     void timerCallback() override
     {
