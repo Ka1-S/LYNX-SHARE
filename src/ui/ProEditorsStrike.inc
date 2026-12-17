@@ -174,6 +174,38 @@ private:
 
     // a module: the brushed silver frame (lit from the top), screws top and bottom, the black capsule inside
     static juce::Rectangle<float> capsuleOf (juce::Rectangle<float> frame) { return frame.reduced (20.0f, 50.0f); }
+    // the body's fixed base: its fill and the two brushed modules (1,800 brush strokes): it starts with an opaque fill of
+    // the body, so a picture of it is the same pixels whatever lies under the body
+    void drawBodyBase (juce::Graphics& g, juce::Rectangle<float> body) const
+    {
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2a2c30), 0.0f, body.getY(), juce::Colour (0xff141518), 0.0f, body.getBottom(), false));
+        g.fillRect (body);
+        const auto left = juce::Rectangle<float> (12.0f, y0 + 8.0f, 274.0f, 648.0f);
+        const auto right = juce::Rectangle<float> (294.0f, y0 + 8.0f, 274.0f, 648.0f);
+        module (g, left, 189);
+        module (g, right, 190);
+    }
+    // round 190zy-A: the body's base drawn once into a picture and copied in (with the paint shortcuts, at scale 1; the
+    // self-test paint190zoB compares the whole paint with the shortcuts off)
+    juce::Image bodyBase;
+    juce::Rectangle<float> bodyBaseArea;
+    bool paintBodyBase (juce::Graphics& g, juce::Rectangle<float> body)
+    {
+        if (! paintShortcuts || ! ui::paintCache() || body.isEmpty() || g.getInternalContext().getPhysicalPixelScaleFactor() != 1.0f
+            || body != body.toNearestInt().toFloat())
+            return false;
+        if (bodyBase.isNull() || bodyBaseArea != body)
+        {
+            bodyBaseArea = body;
+            bodyBase = juce::Image (juce::Image::ARGB, (int) body.getWidth(), (int) body.getHeight(), true);
+            juce::Graphics bg (bodyBase);
+            bg.setOrigin (-body.toNearestInt().getPosition());
+            drawBodyBase (bg, body);
+        }
+        g.drawImageAt (bodyBase, (int) body.getX(), (int) body.getY());
+        return true;
+    }
+
     void module (juce::Graphics& g, juce::Rectangle<float> frame, int seed) const
     {
         g.setColour (juce::Colours::black.withAlpha (0.5f));
@@ -335,12 +367,8 @@ private:
     {
         namespace s = strike;
         const auto body = bodyArea();
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2a2c30), 0.0f, body.getY(), juce::Colour (0xff141518), 0.0f, body.getBottom(), false));
-        g.fillRect (body);
-        const auto left = juce::Rectangle<float> (12.0f, y0 + 8.0f, 274.0f, 648.0f);
-        const auto right = juce::Rectangle<float> (294.0f, y0 + 8.0f, 274.0f, 648.0f);
-        module (g, left, 189);
-        module (g, right, 190);
+        if (! paintBodyBase (g, body))
+            drawBodyBase (g, body);
         const auto enabled = fx.enabled;
         const auto demoLive = demo; // --plugui pictures: show the lamps as they look on a drum loop
 

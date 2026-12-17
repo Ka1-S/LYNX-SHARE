@@ -22,6 +22,7 @@
 #include "ui/DynamicsDisplays.h"
 #include "ui/ParametricEqEditor.h"
 #include "ui/ProEditorBase.h"
+#include "ui/PaintAB.h" // (round 190zy-A: Strike's body base)
 #include "ui/WindowOwner.h"
 
 namespace lynx

@@ -316,6 +316,7 @@
         juce::StringArray rows { "slug\twidth\theight\topen_instr\topen_ms\tpaint_instr\tidle_fps\tidle_area_px_s\tidle_instr_s\t"
                                  "play_fps\tplay_area_px_s\tplay_instr_s\theap_open\trss_open\theap_left\trss_left" };
         int ms = 2000;
+        long long heapStart = 0, rssStart = 0; // (the run's start: memory.txt)
     };
     std::unique_ptr<EditorBench190zy> editorBench190zy;
 
@@ -339,12 +340,19 @@
     }
     // (the hooks forEachEditor190zg calls: no-ops without LYNX_EDITORBENCH) the editor's creation starts / ends
     std::unique_ptr<lynx::platform::ThreadInstructions> benchCounter190zy;
+    lynx::AudioEngine* visitEngine190zy = nullptr; // (the engine of the editor being visited: the base check edits its slot)
     void benchOpenStart190zy (lynx::AudioEngine& engine)
     {
+        visitEngine190zy = &engine;
         if (editorBench190zy == nullptr)
             return;
         editorBench190zy->engine = &engine;
         editorBench190zy->pending = {};
+        // LYNX_EDITORBENCH_COLD=1: each editor opens with the skin's editor caches empty (as one opened again a while after
+        // the last editor closed: EditorCacheUse released them), for the open cost of that trade
+        static const bool cold = juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORBENCH_COLD", {}) == "1";
+        if (cold)
+            lynx::skin::releaseEditorCaches();
         editorBench190zy->heap0 = heapBytes190zy();
         editorBench190zy->rss0 = rssBytes190zy();
         benchCounter190zy = std::make_unique<lynx::platform::ThreadInstructions>();
@@ -606,6 +614,73 @@
         }
     }
 
+    // Round 190zy-A: LYNX_EDITORBASECHECK=1 with --editorshots: each editor painted whole with the static base pictures
+    // (NativeEffectEditor / the channel pages' ModelPanel: canvas + sections drawn once) and without them, in several
+    // states (effects: as made, every parameter at 0, at 1, two seeded random sets; channel windows: each page of the
+    // designed panel), twice with them (the picture made, then reused); every pixel compared. Row: slug, how many base
+    // pictures the editor drew from, states, paints that differ, the first differing pixel.
+    juce::String editorBaseCheck190zy (juce::Component& c, const juce::String& id, bool effect)
+    {
+        const auto paint = [&c] { return lynx::shot::paint (c, lynx::theme::panel); };
+        const auto same = [] (const juce::Image& a, const juce::Image& b, juce::String& where) {
+            if (a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight())
+            {
+                where = "size";
+                return false;
+            }
+            const juce::Image::BitmapData pa (a, juce::Image::BitmapData::readOnly), pb (b, juce::Image::BitmapData::readOnly);
+            for (int y = 0; y < pa.height; ++y)
+                for (int x = 0; x < pa.width; ++x)
+                    if (pa.getPixelColour (x, y) != pb.getPixelColour (x, y))
+                    {
+                        where = juce::String (x) + "," + juce::String (y);
+                        return false;
+                    }
+            return true;
+        };
+        int states = 0, differ = 0, using_ = 0;
+        juce::String first;
+        const auto compare = [&] {
+            lynx::setNativeEditorBasePicture (false);
+            lynx::setChannelPanelBasePicture (false);
+            const auto reference = paint();
+            lynx::setNativeEditorBasePicture (true);
+            lynx::setChannelPanelBasePicture (true);
+            const auto made = paint(), reused = paint();
+            using_ = juce::jmax (using_, lynx::nativeEditorsUsingBasePicture (c) + lynx::channelPanelsUsingBasePicture (c));
+            ++states;
+            for (const auto* image : { &made, &reused })
+                if (juce::String where; ! same (reference, *image, where))
+                {
+                    ++differ;
+                    if (first.isEmpty())
+                        first = "state " + juce::String (states) + " at " + where;
+                }
+        };
+        compare();
+        if (effect && visitEngine190zy != nullptr)
+        {
+            juce::Random random (190);
+            for (int state = 0; state < 4; ++state)
+            {
+                visitEngine190zy->editSong ([&random, state] (lynx::Song& song) {
+                    if (song.mixer.size() > 1 && ! song.mixer[1].effects.empty())
+                        for (auto& v : song.mixer[1].effects[0].params)
+                            v = state == 0 ? 0.0f : state == 1 ? 1.0f : random.nextFloat();
+                });
+                visitEngine190zy->dispatchPendingMessages();
+                compare();
+            }
+        }
+        else if (! effect)
+            for (int page = 1, pages = lynx::showChannelLayoutPage (c, 0); page < pages; ++page)
+            {
+                lynx::showChannelLayoutPage (c, page);
+                compare();
+            }
+        return id + "\t" + juce::String (using_) + "\t" + juce::String (states) + "\t" + juce::String (differ) + "\t" + first;
+    }
+
     // ------------------------------------------------------------------------------------------------ --editorshots
     // Every native editor offscreen: each effect kind on insert 1 (the editor the mixer opens: Facet EQ's, a Pro editor,
     // else the native one) and each instrument engine's channel window (FL's Default preset where the engine starts from
@@ -626,6 +701,8 @@
         // the paint gate's measure for plugin editors (--paintbench draws the main views only)
         const auto paints = juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORSHOT_PAINTS", {}).getIntValue();
         juce::StringArray paintRows { "slug\twidth\theight\tinstructions_median\tpaints" };
+        const auto baseCheck = juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORBASECHECK", {}) == "1"; // (round 190zy-A)
+        juce::StringArray baseRows { "slug\tbase_pictures\tstates\tdiffer\tfirst" };
         // round 190zy-A: LYNX_EDITORBENCH=1: bench.tsv (see EditorBench190zy), first its "base" row: an empty opaque window
         // of 600 x 400 on an engine like an effect's (the loop's, the window's and the engine's own floor)
         editorBench190zy.reset();
@@ -633,6 +710,8 @@
         if (juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORBENCH", {}) == "1")
         {
             editorBench190zy = std::make_unique<EditorBench190zy>();
+            editorBench190zy->heapStart = heapBytes190zy();
+            editorBench190zy->rssStart = rssBytes190zy();
             editorBench190zy->ms = juce::jlimit (200, 20000, juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORBENCH_MS", "2000").getIntValue());
             lynx::AudioEngine offline (false);
             auto song = lynx::Song::makeDefault();
@@ -703,6 +782,8 @@
             if (editorBench190zy != nullptr)
                 editorBench190zy->pending = id + "\t" + juce::String (c.getWidth()) + "\t" + juce::String (c.getHeight()) + "\t"
                                             + benchEditor190zy (c, firstPaint, firstPaintMs, heapOpen, rssOpen, paintMedian);
+            if (baseCheck) // (round 190zy-A, after the picture and the measures: it changes the editor's state)
+                baseRows.add (editorBaseCheck190zy (c, id, kind == "fx"));
             index.add (kind + "\t" + id + "\t" + name + "\t" + lynx::shot::file (file).getFileName() + "\t" + juce::String (c.getWidth()) + "\t"
                        + juce::String (c.getHeight()) + "\t" + note);
             ++made;
@@ -768,7 +849,20 @@
         if (paints > 0)
             outdir.getChildFile ("paint.tsv").replaceWithText (paintRows.joinIntoString ("\n") + "\n");
         if (editorBench190zy != nullptr)
+        {
             outdir.getChildFile ("bench.tsv").replaceWithText (editorBench190zy->rows.joinIntoString ("\n") + "\n");
+            // what the run left in memory after every editor closed, then after the skin's editor caches are emptied (as
+            // EditorCacheUse does a while after the last editor closes)
+            juce::String memory;
+            memory << "heap_kept_after_all_editors\t" << (heapBytes190zy() - editorBench190zy->heapStart) << "\nrss_kept_after_all_editors\t"
+                   << (rssBytes190zy() - editorBench190zy->rssStart) << "\n";
+            lynx::skin::releaseEditorCaches();
+            memory << "heap_kept_after_release\t" << (heapBytes190zy() - editorBench190zy->heapStart) << "\nrss_kept_after_release\t"
+                   << (rssBytes190zy() - editorBench190zy->rssStart) << "\n";
+            outdir.getChildFile ("memory.txt").replaceWithText (memory);
+        }
+        if (baseCheck)
+            outdir.getChildFile ("basecheck.tsv").replaceWithText (baseRows.joinIntoString ("\n") + "\n");
         editorBench190zy.reset();
         benchCounter190zy.reset();
         outdir.getChildFile ("textfit.txt").replaceWithText (textFitLog().joinIntoString ("\n") + "\n");

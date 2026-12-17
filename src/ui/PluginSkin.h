@@ -237,6 +237,19 @@ struct StyleScope
 // The animated part of an editor's art (falling petals, a pulsing glow, twinkling stars...), a transparent layer
 // over the editor that takes no mouse clicks. It repaints only the small areas that move, at ≤ 30 Hz, and only
 // while the editor is on screen, the style is Themed and artMotion() is on; otherwise it shows a still frame.
+// Round 190zy-A: held by every plugin editor while it lives. The skin's picture caches (canvas layers, knob pictures,
+// bloom sprites, the art's masks, title outlines) are emptied editorCacheReleaseMs after the last holder went (a new
+// editor in between keeps them): the pictures an editor made do not stay for the rest of the session.
+struct EditorCacheUse
+{
+    EditorCacheUse();
+    ~EditorCacheUse();
+    EditorCacheUse (const EditorCacheUse&) = delete;
+    EditorCacheUse& operator= (const EditorCacheUse&) = delete;
+};
+inline constexpr int editorCacheReleaseMs = 20000;
+void releaseEditorCaches(); // (now; the bench and the checks)
+
 class ArtLayer final : public juce::Component, private juce::Timer
 {
 public:

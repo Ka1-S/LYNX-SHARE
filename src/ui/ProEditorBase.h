@@ -42,6 +42,8 @@ class ProEditor : public juce::Component,
                   private juce::ChangeListener,
                   private juce::Timer
 {
+    skin::EditorCacheUse editorCacheUse; // (round 190zy-A: the skin's pictures emptied a while after the last editor closes)
+
 public:
     ProEditor (AudioEngine& e, int t, int s, EffectKind k, bool demoMode, int width, int height)
         : engine (e), track (t), slot (s), kind (k), demo (demoMode), accent (skin::accentFor (k)), fft (fftOrder)

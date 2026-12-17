@@ -95,6 +95,8 @@
 #include "ui/I18n.h"
 #include "ui/Motion.h"
 #include "ui/PluginSkin.h"
+#include "ui/ImageReadback.h" // (round 190zy-A: the base picture)
+#include "ui/PaintAB.h"
 #include "ui/Theme.h"
 #include "ui/TextCache.h"
 #include "ui/CaptionRoom.h" // round 190zp-a
@@ -1717,9 +1719,29 @@ public:
         const auto f = layoutFactor();
         if (textcache::stringWidth (theme::font (juce::jmax (8.0f, 9.5f * f), true), theme::caps (tr (item.label))) <= box.getWidth())
             return box;
-        return ui::captionroom::widen (box, layoutRect (item), getLocalBounds().toFloat(), 30.0f * f, 3.0f * f, j, [&] (auto&& visit) {
-            for (const auto& other : layout->items)
-                if (&other != &item && conditionHolds (other))
+        // round 190zy-A: kept per caption box until the layout, the size, the language or the shown items change; which
+        // items show is read once per paint (paintSerial), not once per neighbour and caption
+        const auto& items = layout->items;
+        if (roomPaint != paintSerial || roomShown.size() != items.size())
+        {
+            roomPaint = paintSerial;
+            std::vector<bool> shown (items.size());
+            for (std::size_t k = 0; k < items.size(); ++k)
+                shown[k] = conditionHolds (items[k]);
+            auto geometry = std::make_tuple (layout, getWidth(), getHeight(), f, layoutTop(), lynx::i18n::current());
+            if (shown != roomShown || geometry != roomGeometry)
+            {
+                roomShown = std::move (shown);
+                roomGeometry = std::move (geometry);
+                roomBoxes.clear();
+            }
+        }
+        const RoomKey key { (int) (&item - items.data()), box.getX(), box.getY(), box.getWidth(), box.getHeight(), j.getFlags() };
+        if (const auto known = roomBoxes.find (key); known != roomBoxes.end())
+            return known->second;
+        const auto room = ui::captionroom::widen (box, layoutRect (item), getLocalBounds().toFloat(), 30.0f * f, 3.0f * f, j, [&] (auto&& visit) {
+            for (std::size_t k = 0; k < items.size(); ++k)
+                if (const auto& other = items[k]; &other != &item && roomShown[k])
                 {
                     // (a neighbour's own caption reaches past its item: a fader's 16 units each side, a knob's at least 52 wide)
                     auto extent = layoutRect (other);
@@ -1736,7 +1758,174 @@ public:
                     visit (other.type == plugui::Item::section ? layoutRect (other) : extent, other.type == plugui::Item::section);
                 }
         });
+        roomBoxes.emplace (key, room);
+        return room;
     }
+    // --- round 190zy-A: the static base picture ------------------------------------------------------------------------
+    // The panel's background, its canvas, the shown sections with their titles and the displays' wells, drawn as paint()
+    // draws them, kept in a picture (drawn at the panel's place in its window) and copied in at each paint (the sections'
+    // glass was a third to a half of a channel window's paint). Made again when the size, style, art, accent, page,
+    // language, palette or the shown sections / displays change (at the 2nd paint with the same key). The picture moves the
+    // sections and wells ahead of the items listed before them, so it is used only after a whole paint with it gave the
+    // same pixels as one without it (samePaints); at the display's scale 1, not on macOS (as NativeEffectEditor's).
+public:
+   #if JUCE_MAC
+    static inline bool baseCache = false;
+   #else
+    static inline bool baseCache = true;
+   #endif
+    bool usesBasePicture() const { return baseUsable && baseImage.isValid(); }
+
+private:
+    juce::Image baseImage;
+    std::vector<std::int64_t> baseKey, baseCandidate;
+    bool baseUsable = false, based = false;
+    skin::EditorCacheUse editorCacheUse; // (round 190zy-A: the skin's pictures emptied a while after the last editor closes)
+
+    bool paintBase (juce::Graphics& g)
+    {
+        if (baseMode == 1 || ! baseCache || ! ui::paintCache() || layout == nullptr || engineFilesMissing || getWidth() <= 0 || getHeight() <= 0
+            || g.getInternalContext().getPhysicalPixelScaleFactor() != 1.0f)
+            return false;
+        if (baseMode == 2) // (the base check's paint with the picture just made)
+        {
+            if (usesBasePicture())
+                g.drawImageAt (baseImage, 0, 0);
+            return usesBasePicture();
+        }
+        const auto& items = layout->items;
+        const auto canvasStyle = themedNow() ? skin::Style::themed : skin::style();
+        const auto itemStyle = skin::resolve (panelStyle(), pageArt);
+        // (where this lies in its window: the base is drawn there, as the window's paint draws it)
+        const auto* top = getTopLevelComponent();
+        const auto off = top != nullptr && top != this ? top->getLocalPoint (this, juce::Point<int>()) : juce::Point<int>();
+        if (off.x < 0 || off.y < 0 || off.x > getWidth() || off.y > getHeight())
+            return false;
+        std::vector<std::int64_t> key { getWidth(), getHeight(), off.x, off.y, (std::int64_t) panelAccent().getARGB(), (std::int64_t) theme::colour::bg2.getARGB(),
+                                        (std::int64_t) canvasStyle, (std::int64_t) itemStyle, (std::int64_t) pageArt, page, layoutTop(),
+                                        (std::int64_t) (std::intptr_t) layout, (std::int64_t) theme::paletteStampNow(), skin::reducedEffects() ? 1 : 0,
+                                        lynx::i18n::current().hashCode64(), ui::pictureLossCount() };
+        for (int i = 0; i < (int) items.size(); ++i)
+            if (inBase (items[(std::size_t) i]))
+                key.push_back (i);
+        if (key != baseKey)
+        {
+            // (made at the second paint in a row with the same key: the first frame of an editor, and each frame of a
+            // resize drag, is drawn straight, without the picture's extra work)
+            if (key != baseCandidate)
+            {
+                baseCandidate = std::move (key);
+                baseImage = {};
+                baseUsable = false;
+                return false;
+            }
+            baseKey = std::move (key);
+            baseImage = {};
+            fontsAfterSections.clear();
+            baseUsable = true; // (the whole-paint check below decides)
+            if (baseUsable)
+            {
+                // (drawn at the panel's place in its window, as on screen: gradients round by device coordinates)
+                juce::Image image (juce::Image::ARGB, off.x + getWidth(), off.y + getHeight(), true);
+                {
+                    juce::Graphics ig (image);
+                    ig.setOrigin (off);
+                    ig.reduceClipRegion (getLocalBounds());
+                    ig.fillAll (theme::colour::bg2);
+                    {
+                        const skin::StyleScope styleScope (canvasStyle, pageArt);
+                        skin::canvas (ig, getLocalBounds().toFloat(), panelAccent());
+                    }
+                    const skin::StyleScope styleScope (itemStyle, pageArt);
+                    for (const auto& item : items)
+                        if (inBase (item))
+                            paintBaseElement (ig, item);
+                }
+                baseImage = off.isOrigin() ? image : image.getClippedImage ({ off.x, off.y, getWidth(), getHeight() });
+                // The whole paint with the picture must be the paint without it (what a section's title leaves to the
+                // items after it, e.g. its font, is part of it: Poizone's mode buttons): checked once per key, else the
+                // panel draws as before
+                if (! samePaints (off))
+                {
+                    baseImage = {};
+                    baseUsable = false;
+                }
+            }
+        }
+        if (! usesBasePicture())
+            return false;
+        g.drawImageAt (baseImage, 0, 0);
+        return true;
+    }
+    int baseMode = 0; // (1: paint() without the picture, 2: with the one made, as it is: samePaints)
+    // the font a section's title leaves in the Graphics (drawn once into a 1 px picture; kept with the base picture)
+    std::map<const plugui::LayoutItem*, juce::Font> fontsAfterSections;
+    juce::Font fontAfterSection (const plugui::LayoutItem& item)
+    {
+        if (const auto known = fontsAfterSections.find (&item); known != fontsAfterSections.end())
+            return known->second;
+        juce::Image dummy (juce::Image::ARGB, 1, 1, true);
+        juce::Graphics dg (dummy);
+        paintBaseElement (dg, item);
+        return fontsAfterSections.emplace (&item, dg.getCurrentFont()).first->second;
+    }
+    // the panel's own paint (not its children) without and with the base picture, at its place in its window: the same?
+    bool samePaints (juce::Point<int> off)
+    {
+        const auto basedBefore = based;
+        const auto render = [this, off] (int mode) {
+            juce::Image image (juce::Image::ARGB, off.x + getWidth(), off.y + getHeight(), true);
+            {
+                juce::Graphics vg (image);
+                vg.setOrigin (off);
+                vg.reduceClipRegion (getLocalBounds()); // (as the window's paint clips it)
+                const juce::ScopedValueSetter<int> using_ (baseMode, mode);
+                paint (vg);
+            }
+            return image;
+        };
+        const auto without = render (1), with = render (2);
+        based = basedBefore;
+        const juce::Image::BitmapData a (without, juce::Image::BitmapData::readOnly), b (with, juce::Image::BitmapData::readOnly);
+        for (int y = 0; y < a.height; ++y)
+            if (std::memcmp (a.getLinePointer (y), b.getLinePointer (y), (std::size_t) (a.width * a.pixelStride)) != 0)
+            {
+                static const bool diag = juce::SystemStats::getEnvironmentVariable ("LYNX_BASE_DIAG", {}) == "1";
+                if (diag)
+                    std::fprintf (stderr, "BASE_DIAG panel: the paint with the base differs from the paint without it, row %d\n", y);
+                return false;
+            }
+        return true;
+    }
+
+    // the base picture's elements: the shown sections (with their titles) and the shown displays' wells, drawn as
+    // paintLayout draws them (inside its style scope)
+    bool inBase (const plugui::LayoutItem& item) const
+    {
+        return (item.type == plugui::Item::section || item.type == plugui::Item::display) && conditionHolds (item);
+    }
+    void paintBaseElement (juce::Graphics& g, const plugui::LayoutItem& item)
+    {
+        const auto f = layoutFactor();
+        const auto r = layoutRect (item);
+        if (item.type == plugui::Item::display)
+        {
+            skin::well (g, r, theme::radius::md * f);
+            return;
+        }
+        skin::section (g, r, theme::radius::lg * f, (item.style & plugui::raised) != 0, panelAccent());
+        if (item.label != nullptr && (item.style & plugui::boxed) == 0)
+            skin::sectionTitle (g, r.withHeight (16.0f * f).translated (0.0f, 1.0f * f), theme::caps (tr (item.label)), panelAccent(), juce::jmax (8.0f, 10.0f * f));
+    }
+
+public:
+    // (round 190zy-A: roomyCaption's memory; paintSerial counts paintLayout() calls)
+    using RoomKey = std::tuple<int, float, float, float, float, int>;
+    mutable std::map<RoomKey, juce::Rectangle<float>> roomBoxes;
+    mutable std::vector<bool> roomShown;
+    mutable std::tuple<const plugui::Layout*, int, int, float, int, juce::String> roomGeometry { nullptr, 0, 0, 0.0f, 0, {} };
+    mutable std::uint64_t roomPaint = 0;
+    std::uint64_t paintSerial = 0;
 
     // round 190zp-a: the language's short form of a caption that does not fit `box` even at the captions' 7 px floor
     // ("@knob caption: <English>", ui/CaptionRoom.h); empty: the caption as it is
@@ -1875,6 +2064,7 @@ public:
 
     void paintLayout (juce::Graphics& g)
     {
+        ++paintSerial; // (round 190zy-A: roomyCaption reads which items show once per paint)
         using namespace theme;
         const skin::StyleScope styleScope (skin::resolve (panelStyle(), pageArt), pageArt);
         const auto accent = pageAccent(); // (the art's own light when Themed)
@@ -1967,6 +2157,12 @@ public:
                     }
                     break;
                 case plugui::Item::section:
+                    if (based) // (round 190zy-A: in the base picture; the items after it get the font its title leaves)
+                    {
+                        if (item.label != nullptr && (item.style & plugui::boxed) == 0)
+                            g.setFont (fontAfterSection (item));
+                        break;
+                    }
                     skin::section (g, r, radius::lg * f, (item.style & plugui::raised) != 0, panelAccent());
                     if (item.label != nullptr && (item.style & plugui::boxed) == 0)
                         skin::sectionTitle (g, r.withHeight (16.0f * f).translated (0.0f, 1.0f * f), caps (tr (item.label)), panelAccent(), juce::jmax (8.0f, 10.0f * f));
@@ -2109,7 +2305,8 @@ public:
                     }
                     break;
                 case plugui::Item::display:
-                    skin::well (g, r, radius::md * f);
+                    if (! based) // (round 190zy-A: else the base picture has the well)
+                        skin::well (g, r, radius::md * f);
                     // round 168q: BeepMap's bitmap, its file row, the Granulizer's sample and grains, Transistor Bass's
                     // program and sequence
                     if (juce::String (item.display) == "drumhit") // round 190sy
@@ -2156,7 +2353,7 @@ public:
                         const auto n = name.fromFirstOccurrenceOf (" ", false, false).getIntValue();
                         const auto slot = name.startsWith ("LFO") ? 5 + n : n - 1;
                         const auto inner = r.reduced (5.0f * f, 6.0f * f);
-                        const auto shape = toxicWaveShape (def.pluginState, def.samplePath, slot, 96);
+                        const auto& shape = toxicWaveShapeCached (def, slot);
                         if (shape.empty())
                         {
                             g.setColour (colour::textSecondary);
@@ -2616,11 +2813,16 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (theme::colour::bg2);
-        if (layout != nullptr) // a plugin page in FL's arrangement: the plugin skin's canvas (round 170j: the art's when Themed)
+        // round 190zy-A: the background, the canvas and the sections from the base picture (paintBase), else as before
+        based = layout != nullptr && paintBase (g);
+        if (! based)
         {
-            const skin::StyleScope styleScope (themedNow() ? skin::Style::themed : skin::style(), pageArt);
-            skin::canvas (g, getLocalBounds().toFloat(), panelAccent());
+            g.fillAll (theme::colour::bg2);
+            if (layout != nullptr) // a plugin page in FL's arrangement: the plugin skin's canvas (round 170j: the art's when Themed)
+            {
+                const skin::StyleScope styleScope (themedNow() ? skin::Style::themed : skin::style(), pageArt);
+                skin::canvas (g, getLocalBounds().toFloat(), panelAccent());
+            }
         }
         g.setColour (theme::colour::textPrimary);
         g.setFont (theme::font (layout != nullptr ? theme::type::body : theme::type::title));
@@ -2833,6 +3035,33 @@ private:
     // --- round 168q: the displays of the group-D pages ---------------------------------------------------------
 
     const ChannelDef* channelNow() const { return ref.get (engine); }
+
+    // round 190zy-A: Toxic Biohazard's wave cycles (the "toxicwave" displays): toxicWaveShape sums 128 harmonics at 96
+    // points and looks FL's DLL up on disk (a file-system call per display and paint): kept per slot until the plugin's
+    // state or DLL path changes (the same values)
+    struct ToxicWave
+    {
+        std::vector<std::uint8_t> state;
+        std::string path;
+        std::vector<float> shape;
+        bool made = false;
+    };
+    std::array<ToxicWave, 8> toxicWaves;
+    const std::vector<float>& toxicWaveShapeCached (const ChannelDef& def, int slot)
+    {
+        static const std::vector<float> none;
+        if (slot < 0 || slot >= (int) toxicWaves.size())
+            return none;
+        auto& w = toxicWaves[(std::size_t) slot];
+        if (! w.made || w.state != def.pluginState.vec() || w.path != def.samplePath)
+        {
+            w.state = def.pluginState.vec();
+            w.path = def.samplePath;
+            w.shape = toxicWaveShape (def.pluginState, def.samplePath, slot, 96);
+            w.made = true;
+        }
+        return w.shape;
+    }
 
     // BeepMap: the bitmap, stretched to the display (red = left, green = right, as the engine reads it)
     void paintBeepMapImage (juce::Graphics& g, juce::Rectangle<float> r)
@@ -8919,6 +9148,19 @@ std::unique_ptr<juce::Component> makeChannelModulationPanel (AudioEngine& engine
 std::unique_ptr<juce::Component> makeChannelPrecomputePanel (AudioEngine& engine, int channel)
 {
     return std::make_unique<PrecomputePanel> (engine, ChannelRef::rack (channel));
+}
+
+void setChannelPanelBasePicture (bool on)
+{
+    ModelPanel::baseCache = on;
+}
+
+int channelPanelsUsingBasePicture (juce::Component& c)
+{
+    auto n = dynamic_cast<ModelPanel*> (&c) != nullptr && dynamic_cast<ModelPanel*> (&c)->usesBasePicture() ? 1 : 0;
+    for (auto* child : c.getChildren())
+        n += channelPanelsUsingBasePicture (*child);
+    return n;
 }
 
 int showChannelLayoutPage (juce::Component& frame, int page)

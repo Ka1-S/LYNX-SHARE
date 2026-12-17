@@ -72,4 +72,8 @@ juce::String grossBeatPaintStats (bool reset);
 void setGrossBeatDiagnostics (int mask);
 // round 170k2: the smallest size its window allows (the header still shows the whole name); {} for another component
 juce::Point<int> nativeEditorMinimumSize (juce::Component& editor);
+// round 190zy-A: the native effect editors' static base picture (canvas + sections) on / off (off: drawn as before; the
+// editor shots' base check), and how many native editors inside `c` drew from it in their last paint
+void setNativeEditorBasePicture (bool on);
+int nativeEditorsUsingBasePicture (juce::Component& c);
 } // namespace lynx

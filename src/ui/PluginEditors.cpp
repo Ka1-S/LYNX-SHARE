@@ -74,6 +74,8 @@
 #include "core/EffectPresets.h"
 #include "ui/PluginHeader.h"
 #include "ui/PluginSkin.h"
+#include "ui/ImageReadback.h" // (round 190zy-A: the base picture)
+#include "ui/PaintAB.h"
 #include "ui/Theme.h"
 #include "ui/ValueControl.h"
 #include "ui/CaptionRoom.h" // round 190zp-a
@@ -435,6 +437,12 @@ public:
 
     bool visible (const LayoutItem& item) const
     {
+        if (paintShownSet) // (round 190zy-A: inside paint(), read once for all its items)
+        {
+            const auto& items = activeLayout().items;
+            if (const auto k = &item - items.data(); k >= 0 && k < (std::ptrdiff_t) paintShown.size() && &items[(std::size_t) k] == &item)
+                return paintShown[(std::size_t) k] != 0;
+        }
         const auto* fx = current();
         return fx != nullptr && plugui::isShown (kind, item, page, fx->params, &fx->state.vec());
     }
@@ -829,11 +837,18 @@ public:
     void paint (juce::Graphics& g) override
     {
         const PaintCount counted (kind == EffectKind::grossBeat, g);
+        ++paintSerial; // (round 190zy-A: roomyCaption reads which items show once per paint)
         using namespace theme;
         const skin::StyleScope styleScope (editorStyle(), artNow());
         accent = editorStyle() == skin::Style::themed ? skin::artAccent (artNow()) : familyAccent.get();
-        skin::canvas (g, getLocalBounds().toFloat(), accent);
         const auto* fx = current();
+        // round 190zy-A: which items show, read once for this paint (visible() was asked per item, per neighbour of a
+        // caption and per section ordinal: O(items²) condition look-ups a paint)
+        const ShownForPaint shownForPaint (*this, fx);
+        // round 190zy-A: the canvas and the sections from the base picture (paintBase), else drawn as before
+        const auto based = fx != nullptr && paintBase (g, *fx);
+        if (! based)
+            skin::canvas (g, getLocalBounds().toFloat(), accent);
 
         if (fx == nullptr)
         {
@@ -846,12 +861,13 @@ public:
         // round 190ih: Gross Beat's live parts (the locator, the playing cells) repaint small areas 30 times a second
         // while the song plays: only the items they touch are drawn then (its 72 slot thumbnails are not cheap)
         const auto cull = artLayer != nullptr || kind == EffectKind::grossBeat;
-        if (! cull || g.clipRegionIntersects (headerArea().getSmallestIntegerContainer()))
+        if (! based && (! cull || g.clipRegionIntersects (headerArea().getSmallestIntegerContainer()))) // (round 190zy-A: else in the base)
             paintHeader (g, *fx);
 
         const auto& items = activeLayout().items;
+        const juce::ScopedValueSetter<bool> wellsSkipped (wellsInBase, based); // (paintDisplay leaves the base's wells out)
         for (int i = 0; i < (int) items.size(); ++i)
-            if (visible (items[(std::size_t) i])
+            if (visible (items[(std::size_t) i]) && ! (based && items[(std::size_t) i].type == Item::section)
                 && (! cull || g.clipRegionIntersects (rectOf (items[(std::size_t) i]).expanded (40.0f, 24.0f).getSmallestIntegerContainer())))
             {
                 // round 170j: a partial repaint of the art draws only what it touches; round 170c: a control another mode bypasses is drawn dimmed
@@ -866,6 +882,231 @@ public:
             paintHelpLine (g);
     }
 
+    // --- round 190zy-A: the paint's shown items and the static base picture ------------------------------------------
+    struct ShownForPaint
+    {
+        ShownForPaint (NativeEffectEditor& e, const EffectSlot* fx) : editor (e), was (e.paintShownSet)
+        {
+            const auto& items = e.activeLayout().items;
+            e.paintShown.assign (items.size(), 0);
+            if (fx != nullptr)
+                for (std::size_t k = 0; k < items.size(); ++k)
+                    e.paintShown[k] = plugui::isShown (e.kind, items[k], e.page, fx->params, &fx->state.vec()) ? 1 : 0;
+            e.paintShownSet = true;
+        }
+        ~ShownForPaint() { editor.paintShownSet = was; } // (a paint inside a paint: the base check)
+        NativeEffectEditor& editor;
+        const bool was;
+    };
+    std::vector<char> paintShown;
+    bool paintShownSet = false;
+    skin::EditorCacheUse editorCacheUse; // (round 190zy-A: the skin's pictures emptied a while after the last editor closes)
+
+public:
+    // Round 190zy-A: the editor's static base: the canvas, the header, the shown sections with their titles and the
+    // displays' wells, drawn as paint() draws them, kept in a picture (drawn at the editor's place in its window) and copied
+    // in at each paint (the sections' glass alone was up to half of a themed editor's paint). Made again when the size,
+    // style, accent, page, language, palette, the shown sections / displays or the header's own pixels change (at the 2nd
+    // paint with the same key: a first frame and a resize drag are drawn straight). The picture moves the sections and
+    // wells ahead of the controls listed before them, so it is used only after a whole paint with it gave the same pixels
+    // as one without it (samePaints, once per layout key); at the display's scale 1 (a copy, no resampling), not on macOS
+    // (CoreGraphics, as the Pro editors' paint shortcuts). baseCache = false: drawn as before (--editorshots' base check).
+   #if JUCE_MAC
+    static inline bool baseCache = false;
+   #else
+    static inline bool baseCache = true;
+   #endif
+    bool usesBasePicture() const { return baseUsable && baseImage.isValid(); }
+
+private:
+    juce::Image baseImage;
+    std::vector<std::int64_t> baseKey, baseCandidate;
+    bool baseUsable = false, headerBarInBase = false, wellsInBase = false;
+    // The header is in the base too (it shows no live value; its hover, preset name, A / B and LED change only with a
+    // gesture or an edit): its own pixels, drawn alone, are compared whenever a paint reaches its rows (and 40 below, where
+    // its glows end); another picture of it is a new generation, and the base is made again
+    juce::Image headerShot;
+    std::uint64_t headerGen = 0;
+    std::uint64_t headerGeneration (juce::Graphics& g, const EffectSlot& fx)
+    {
+        const auto rows = headerArea().withTrimmedBottom (-40.0f).getSmallestIntegerContainer().getIntersection (getLocalBounds());
+        if (rows.isEmpty() || (headerShot.isValid() && ! g.clipRegionIntersects (rows)))
+            return headerGen;
+        juce::Image shot (juce::Image::ARGB, rows.getWidth(), rows.getHeight(), true);
+        {
+            juce::Graphics hg (shot);
+            paintHeader (hg, fx);
+        }
+        const auto same = [] (const juce::Image& a, const juce::Image& b) {
+            if (! a.isValid() || ! b.isValid() || a.getBounds() != b.getBounds())
+                return false;
+            const juce::Image::BitmapData pa (a, juce::Image::BitmapData::readOnly), pb (b, juce::Image::BitmapData::readOnly);
+            for (int y = 0; y < pa.height; ++y)
+                if (std::memcmp (pa.getLinePointer (y), pb.getLinePointer (y), (std::size_t) (pa.width * pa.pixelStride)) != 0)
+                    return false;
+            return true;
+        };
+        if (! same (shot, headerShot))
+        {
+            headerShot = shot;
+            ++headerGen;
+        }
+        return headerGen;
+    }
+
+    bool paintBase (juce::Graphics& g, const EffectSlot& fx)
+    {
+        if (baseMode == 1 || ! baseCache || ! ui::paintCache() || getWidth() <= 0 || getHeight() <= 0 || g.getInternalContext().getPhysicalPixelScaleFactor() != 1.0f)
+            return false;
+        if (baseMode == 2) // (the base check's paint with the picture just made)
+        {
+            if (usesBasePicture())
+                g.drawImageAt (baseImage, 0, 0);
+            return usesBasePicture();
+        }
+        const auto& items = activeLayout().items;
+        // (where this lies in its window: the base is drawn there, as the window's paint draws it)
+        const auto* top = getTopLevelComponent();
+        const auto off = top != nullptr && top != this ? top->getLocalPoint (this, juce::Point<int>()) : juce::Point<int>();
+        if (off.x < 0 || off.y < 0 || off.x > getWidth() || off.y > getHeight())
+            return false;
+        std::vector<std::int64_t> key { getWidth(), getHeight(), (std::int64_t) accent.getARGB(), (std::int64_t) editorStyle(), (std::int64_t) artNow(),
+                                        fx.enabled ? 1 : 0, page, (std::int64_t) (std::intptr_t) &activeLayout(), (std::int64_t) theme::paletteStampNow(),
+                                        skin::reducedEffects() ? 1 : 0, lynx::i18n::current().hashCode64(), ui::pictureLossCount(), off.x, off.y };
+        for (int i = 0; i < (int) items.size(); ++i)
+            if (inBase (i, fx))
+            {
+                key.push_back (i);
+                key.push_back (plugui::isIdle (kind, items[(std::size_t) i], fx.params) ? 1 : 0);
+            }
+        if (key == baseCheckedKey && ! baseCheckedSame) // (the whole-paint check refused this layout: drawn as before)
+            return false;
+        key.insert (key.begin() + 14, (std::int64_t) headerGeneration (g, fx));
+        if (key != baseKey)
+        {
+            // (made at the second paint in a row with the same key: the first frame of an editor, and each frame of a
+            // resize drag, is drawn straight, without the picture's extra work)
+            if (key != baseCandidate)
+            {
+                baseCandidate = std::move (key);
+                baseImage = {};
+                baseUsable = false;
+                return false;
+            }
+            baseKey = std::move (key);
+            baseImage = {};
+            baseUsable = true; // (the whole-paint check below decides)
+            if (baseUsable)
+            {
+                // (drawn at the editor's place in its window, as on screen: gradients round by device coordinates)
+                juce::Image image (juce::Image::ARGB, off.x + getWidth(), off.y + getHeight(), true);
+                {
+                    juce::Graphics ig (image);
+                    ig.setOrigin (off);
+                    skin::canvas (ig, getLocalBounds().toFloat(), accent);
+                    paintHeader (ig, fx); // (in paint()'s order: the header, then the items)
+                    for (int i = 0; i < (int) items.size(); ++i)
+                        if (inBase (i, fx))
+                            paintBaseElement (ig, i, fx);
+                }
+                baseImage = off.isOrigin() ? image : image.getClippedImage ({ off.x, off.y, getWidth(), getHeight() });
+                // The whole paint with the picture must be the paint without it (what paint() leaves to the items after
+                // the header and a section, e.g. a font, is part of it): checked once per layout, size, style and set of
+                // shown sections (not again for a new picture of the header), else the editor draws as before
+                auto layoutKey = baseKey;
+                layoutKey.erase (layoutKey.begin() + 14); // (the header's generation)
+                if (layoutKey != baseCheckedKey)
+                {
+                    baseCheckedKey = std::move (layoutKey);
+                    baseCheckedSame = samePaints (off);
+                }
+                if (! baseCheckedSame)
+                {
+                    baseImage = {};
+                    baseUsable = false;
+                }
+            }
+        }
+        if (! usesBasePicture())
+            return false;
+        g.drawImageAt (baseImage, 0, 0);
+        return true;
+    }
+    int baseMode = 0; // (1: paint() without the picture, 2: with the one made, as it is: samePaints)
+    std::vector<std::int64_t> baseCheckedKey;
+    bool baseCheckedSame = false;
+    // the editor's own paint (not its children) without and with the base picture, at its place in its window: the same?
+    bool samePaints (juce::Point<int> off)
+    {
+        const auto render = [this, off] (int mode) {
+            juce::Image image (juce::Image::ARGB, off.x + getWidth(), off.y + getHeight(), true);
+            {
+                juce::Graphics vg (image);
+                vg.setOrigin (off);
+                vg.reduceClipRegion (getLocalBounds()); // (as the window's paint clips it)
+                const juce::ScopedValueSetter<int> using_ (baseMode, mode);
+                paint (vg);
+            }
+            return image;
+        };
+        const auto without = render (1), with = render (2);
+        const juce::Image::BitmapData a (without, juce::Image::BitmapData::readOnly), b (with, juce::Image::BitmapData::readOnly);
+        for (int y = 0; y < a.height; ++y)
+            if (std::memcmp (a.getLinePointer (y), b.getLinePointer (y), (std::size_t) (a.width * a.pixelStride)) != 0)
+                return baseDiag (-1, y);
+        return true;
+    }
+
+    // the displays drawn on a well (paintDisplay's first layer); round 137: the fader scale is bare text beside its fader;
+    // tp172b4: the decay EQ lies on the field; round 190zj: Vocodex's gender icons lie on the panel, as FL draws them
+    static bool displayWell (const juce::String& id)
+    {
+        return id != "faderscale" && id != "decayeq" && id != "pitchport" && id != "mbspeed" && id != "vxgender";
+    }
+    // round 190zy-A: a shown display whose well goes into the base picture (not one drawn dimmed: its well is inside the
+    // item's transparency layer)
+    bool baseWell (const LayoutItem& item, const EffectSlot& fx) const
+    {
+        return item.type == Item::display && displayWell (item.display != nullptr ? item.display : "") && ! plugui::isIdle (kind, item, fx.params);
+    }
+    bool inBase (int i, const EffectSlot& fx) const
+    {
+        const auto& item = activeLayout().items[(std::size_t) i];
+        return visible (item) && (item.type == Item::section || baseWell (item, fx));
+    }
+    // base element `i` drawn as paint() draws it: a section whole, a display's well alone
+    void paintBaseElement (juce::Graphics& g, int i, const EffectSlot& fx)
+    {
+        const auto& item = activeLayout().items[(std::size_t) i];
+        if (item.type == Item::section)
+        {
+            const auto idle = plugui::isIdle (kind, item, fx.params);
+            if (idle) g.beginTransparencyLayer (0.35f);
+            paintItem (g, item, i, fx);
+            if (idle) g.endTransparencyLayer();
+            return;
+        }
+        skin::setOnDarkFill (onDarkFill (i));
+        skin::well (g, rectOf (item), theme::radius::md * scale(), fx.enabled ? accent : juce::Colours::transparentBlack);
+        skin::setOnDarkFill (false);
+    }
+
+    bool baseDiag (int section, int item) const // (LYNX_BASE_DIAG=1: why an editor draws without its base picture; false)
+    {
+        static const bool on = juce::SystemStats::getEnvironmentVariable ("LYNX_BASE_DIAG", {}) == "1";
+        if (on && section < 0)
+            std::fprintf (stderr, "BASE_DIAG native kind %d: the paint with the base differs from the paint without it, row %d\n", (int) kind, item);
+        else if (on)
+        {
+            const auto& items = activeLayout().items;
+            std::fprintf (stderr, "BASE_DIAG native kind %d section %d '%s' %s, item %d '%s' %s\n", (int) kind, section, items[(std::size_t) section].label ? items[(std::size_t) section].label : "",
+                          rectOf (items[(std::size_t) section]).toString().toRawUTF8(), item, item >= 0 && items[(std::size_t) item].label ? items[(std::size_t) item].label : "",
+                          item >= 0 ? rectOf (items[(std::size_t) item]).toString().toRawUTF8() : "header");
+        }
+        return false;
+    }
+
+public:
     juce::Rectangle<float> headerArea() const { return { 0.0f, 0.0f, (float) getWidth(), headerHeight }; }
     // round 190in (design190ia FW-9): the header's slots come from the one grid every native editor shares
     pluginheader::HeaderSlots slots() const { return pluginheader::headerSlots (headerArea()); }
@@ -874,20 +1115,28 @@ public:
     juce::Rectangle<float> prevButton() const { return slots().prev; }
     juce::Rectangle<float> presetBox() const { return slots().preset; }
 
+    // the header's first layers: the bar, the options arrow, LYNX's mark and the bypass LED (its glow reaches a few
+    // pixels under the header: round 190zy-A puts these into the base picture, under the sections, as paint() orders them)
+    void paintHeaderStart (juce::Graphics& g, const EffectSlot& fx)
+    {
+        using namespace theme;
+        const auto grid = slots();
+        skin::headerBar (g, headerArea(), accent);
+        // options menu (FL's arrow at the left of the plugin's title)
+        drawArrow (g, grid.menu, 0.0f, hoverHeader == 1 ? accent : colour::textSecondary);
+        // LYNX's mark (not in the compact grid), bypass LED, name, where it is
+        if (! grid.logo.isEmpty())
+            skin::brandMark (g, grid.logo);
+        skin::powerLed (g, grid.led, pluginheader::ledDiameter, fx.enabled);
+    }
+
     void paintHeader (juce::Graphics& g, const EffectSlot& fx)
     {
         using namespace theme;
         const auto area = headerArea();
         const auto grid = slots();
-        skin::headerBar (g, area, accent);
-
-        // options menu (FL's arrow at the left of the plugin's title)
-        drawArrow (g, grid.menu, 0.0f, hoverHeader == 1 ? accent : colour::textSecondary);
-
-        // LYNX's mark (not in the compact grid), bypass LED, name, where it is
-        if (! grid.logo.isEmpty())
-            skin::brandMark (g, grid.logo);
-        skin::powerLed (g, grid.led, pluginheader::ledDiameter, fx.enabled);
+        if (! headerBarInBase) // (round 190zy-A: else the base picture has these four, drawn right after the canvas as here)
+            paintHeaderStart (g, fx);
         const auto name = headerName();
         auto text = grid.title;
         if (usesBar())
@@ -1015,12 +1264,40 @@ public:
             return box;
         const auto s = scale();
         const auto& items = activeLayout().items;
-        return ui::captionroom::widen (box, rectOf (item), getLocalBounds().toFloat(), 36.0f, 3.0f * s, j, [&] (auto&& visit) { // (36 px: inside the cull margin of paint())
-            for (const auto& other : items)
-                if (&other != &item && visible (other))
+        // round 190zy-A: the room depends on the layout, the size and which items show; it is kept per caption box until
+        // one of them changes. Which items show is read once per paint (paintSerial), not once per neighbour and caption
+        if (roomPaint != paintSerial || roomShown.size() != items.size())
+        {
+            roomPaint = paintSerial;
+            std::vector<bool> shown (items.size());
+            for (std::size_t k = 0; k < items.size(); ++k)
+                shown[k] = visible (items[k]);
+            const auto geometry = std::make_tuple (&activeLayout(), getWidth(), getHeight(), s, headerHeight, lynx::i18n::current());
+            if (shown != roomShown || geometry != roomGeometry)
+            {
+                roomShown = std::move (shown);
+                roomGeometry = geometry;
+                roomBoxes.clear();
+            }
+        }
+        const RoomKey key { (int) (&item - items.data()), box.getX(), box.getY(), box.getWidth(), box.getHeight(), j.getFlags() };
+        if (const auto known = roomBoxes.find (key); known != roomBoxes.end())
+            return known->second;
+        const auto room = ui::captionroom::widen (box, rectOf (item), getLocalBounds().toFloat(), 36.0f, 3.0f * s, j, [&] (auto&& visit) { // (36 px: inside the cull margin of paint())
+            for (std::size_t k = 0; k < items.size(); ++k)
+                if (const auto& other = items[k]; &other != &item && roomShown[k])
                     visit (other.type == Item::section ? rectOf (other) : captionExtent (other), other.type == Item::section);
         });
+        roomBoxes.emplace (key, room);
+        return room;
     }
+    // (round 190zy-A: roomyCaption's memory; paintSerial counts paint() calls)
+    using RoomKey = std::tuple<int, float, float, float, float, int>;
+    mutable std::map<RoomKey, juce::Rectangle<float>> roomBoxes;
+    mutable std::vector<bool> roomShown;
+    mutable std::tuple<const plugui::Layout*, int, int, float, float, juce::String> roomGeometry { nullptr, 0, 0, 0.0f, 0.0f, {} };
+    mutable std::uint64_t roomPaint = 0;
+    std::uint64_t paintSerial = 0;
 
     // round 190zp-a: where an item's own caption may already reach (a fader's caption is 18 units wider on each side, a
     // caption-above knob's 10, a knob with captionW that wide): a neighbour's caption that grows stops halfway to it
@@ -3002,7 +3279,7 @@ public: // (the class stays public from here, as before)
         using namespace theme;
         const auto s = scale();
         const juce::String id (item.display != nullptr ? item.display : "");
-        if (id != "faderscale" && id != "decayeq" && id != "pitchport" && id != "mbspeed" && id != "vxgender") // (round 190zj: Vocodex's gender icons lie on the panel, as FL draws them) // round 137: the fader scale is bare text beside its fader (tp172b4: the decay EQ lies on the field)
+        if (displayWell (id) && ! (wellsInBase && baseWell (item, fx))) // (round 190zy-A: else the base picture has it)
             skin::well (g, r, radius::md * s, fx.enabled ? accent : juce::Colours::transparentBlack);
         const auto curveColour = fx.enabled ? accent : colour::textDisabled;
         const auto inner = r.reduced (6.0f * s);
@@ -7746,6 +8023,19 @@ void NativeEffectWindow::closeButtonPressed()
 void setNativeEditorDemo (bool on)
 {
     demoDisplays = on;
+}
+
+void setNativeEditorBasePicture (bool on)
+{
+    NativeEffectEditor::baseCache = on;
+}
+
+int nativeEditorsUsingBasePicture (juce::Component& c)
+{
+    auto n = dynamic_cast<NativeEffectEditor*> (&c) != nullptr && dynamic_cast<NativeEffectEditor*> (&c)->usesBasePicture() ? 1 : 0;
+    for (auto* child : c.getChildren())
+        n += nativeEditorsUsingBasePicture (*child);
+    return n;
 }
 
 juce::Point<int> nativeEditorMinimumSize (juce::Component& editor)
