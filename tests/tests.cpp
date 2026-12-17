@@ -18582,3 +18582,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "RackCmd190yzTests.inc" // round 190yz rackcmd (0.1.35 B14 part 2): rack variation commands (MIDI / Key Map Mode), chain / pad extract to a new track
 #include "EventEdit190zcWTests.inc" // round 190zc-W (0.1.35 B13 tool windows): FL's event editor Edit menu, Relocate events, Auto smoothing
 #include "ResFix190zoDTests.inc" // round 190zo-D (D1): FLM DW Sampler / Slicer and Fruity Slicer read a mapped (> 30 s) sample whole
+#include "PianoRoll190zsBTests.inc" // round 190zs-B: issue #523 (Porta key), 5b FL preset cache, 5c start-up writes off the message thread

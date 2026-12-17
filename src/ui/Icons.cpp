@@ -623,6 +623,12 @@ Shape make (Icon icon)
             fi.addRectangle (10.5f, 6.0f, 3.0f, 4.0f);
             fi.addRectangle (10.5f, 14.0f, 3.0f, 4.0f);
             break;
+        case Icon::porta: // round 190zs-B (issue #523): a low note and a high one, a glide curving from the first into the second
+            fi.addRoundedRectangle (3.0f, 15.0f, 7.0f, 4.5f, 1.25f);
+            fi.addRoundedRectangle (14.0f, 4.5f, 7.0f, 4.5f, 1.25f);
+            st.startNewSubPath (10.0f, 17.25f);
+            st.cubicTo (13.5f, 17.25f, 10.5f, 6.75f, 14.0f, 6.75f);
+            break;
         case Icon::overflow: // round 190qg: "»", two chevrons pointing right
             polyline (st, { { 6.0f, 7.0f }, { 11.0f, 12.0f }, { 6.0f, 17.0f } });
             polyline (st, { { 13.0f, 7.0f }, { 18.0f, 12.0f }, { 13.0f, 17.0f } });

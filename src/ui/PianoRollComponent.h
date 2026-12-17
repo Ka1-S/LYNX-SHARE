@@ -126,6 +126,16 @@ public:
     void fireHoldForSnapshot() { holdReadsMouse = false; holdFired (holdSerial); holdReadsMouse = true; }
     void releaseForSnapshot (juce::Point<int> at);
     void dragForSnapshot (juce::Point<int> at, juce::ModifierKeys mods = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier)); // (round 190mv)
+    // round 190zs-B (issue #523): the new-note toggles and colour as the toolbar shows them; the toolbar row's empty strip
+    bool slideToggleForTests() const { return slideButton.getToggleState(); }
+    bool portaToggleForTests() const { return portaButton.getToggleState(); }
+    int noteColourForTests() const noexcept { return noteColour; }
+    juce::Component& portaButtonForTests() noexcept { return portaButton; }
+    juce::Component& slideButtonForTests() noexcept { return slideButton; }
+    // the toolbar row past its last shown control, up to the window's buttons (titleInsetRight): the frame drags the
+    // window from there, so nothing of the editor may take the press (issue #523 d)
+    juce::Rectangle<int> emptyTitleStripForTests() const;
+    juce::Rectangle<int> noteBoundsForTests (int index) const; // (where pattern note `index` is drawn)
     bool holdPendingForSnapshot() const noexcept { return hold != Hold::none; }
     std::int64_t gridTicksForSnapshot() const { return gridTicks(); }
     juce::PopupMenu moreMenuForSnapshot() { return moreMenu(); } // --userfixshot190ib (issue #183's item)
@@ -706,6 +716,12 @@ private:
     // its menu), with the Scale degree chord and its options on top
     ScaleBox chordBox { Icon::chord };
     IconButton slideButton { "slide", Icon::slide }; // new notes slide (like FL's slide tool)
+    // issue #523 (round 190zs-B): FL's Porta toggle beside Slide (FL 2026's TEventEditForm.PortaBtn, hint "Portamento", key O):
+    // new notes are porta notes. Clicking a note with the Draw / Paint tools sets both toggles and the note colour from it
+    // (FL's PianoPanelMouseUp 0xe67110, REA in B/NOTES.md)
+    IconButton portaButton { "porta", Icon::porta };
+    bool adoptOnRelease = false; // the press grabbed (or made) a note whose slide / porta / colour the release takes
+    void adoptNoteProperties (const Note& n); // the toggles and the note colour from a clicked note (FL)
     // scale highlighted on the keyboard rows. Issue #203 (round 190ll): its list held every scale on each of the 12
     // roots (C Major, C# Major, ... B Locrian). In the FL layout a click opens FL's View › Scale highlighting menu
     // instead (its "Root note" and "Scale" sections: one root, one scale); docked in the Clip-launch and Simple layouts
