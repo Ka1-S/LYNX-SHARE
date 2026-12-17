@@ -175,10 +175,14 @@
                     items.add (it.getItem().text);
                     fl = fl || (it.getItem().subMenu != nullptr && it.getItem().subMenu->getNumItems() > 0);
                 }
+            // (integration 190zw: since round 190zp-B the key is written in the platform's key names, "⌘K" on macOS;
+            // sessionkeys::caption, core/KeyText.h)
+            const auto keyMapKey = lynx::utf8text::toJuce (sessionkeys::caption ({ 'K', keys::ctrl }));
             check ("control menu: Live's order in Clip-launch",
                    items.size() == 7 && items[0] == tr ("Show Automation") && items[1] == tr ("Show Automation In New Lane")
                        && items[2] == tr ("Return to Default") && items[3].startsWith (tr ("Edit MIDI Map"))
-                       && items[4] == tr ("Edit Key Map") + "\tCtrl+K" && items[5] == tr ("Copy Parameter Name"),
+                       && items[4] == tr ("Edit Key Map") + keyMapKey && (keytext::displayOs() == modmap::Os::mac || keyMapKey == "\tCtrl+K")
+                       && items[5] == tr ("Copy Parameter Name"),
                    items.joinIntoString (" | ").replace ("\t", " "));
             check ("control menu: FL's items one step away", fl && items[6] == tr ("More (FL Studio's menu)"));
         }
