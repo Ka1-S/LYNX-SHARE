@@ -2691,10 +2691,29 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                 }
                 to.pan = std::clamp (to.pan + r.pan, -1.0f, 1.0f);
             };
+            // Round 191a-B (A-FLFLStudioMobile, A-GMSynthFLM; ChannelDef::engineRev 24): FL hands a native generator its
+            // channel volume and pan only as two events (MIDI volume, MIDI pan). The "FL Studio Mobile Rack" plugin turns
+            // them into its output gain (V / 127 and a constant-power pan, −5.09 dB at FL's defaults); the "FL Studio
+            // Mobile" app plugin keeps them and never reads them: it plays the app's master at unity whatever FL's channel
+            // volume or pan (REA of both FL 2026 plugins, /mnt/e/lynx-work/engine035k_191a/b/REA-FLM.md). So the app's
+            // channel plays at 0 dB, centred (FL's 78 % had made LYNX 5.1 dB quieter than FL on every synth); the app's own
+            // rack, send and master levels stay as imported. Below revision 24: FL's channel volume and pan, as before.
+            const auto appAtUnity = [flmApp] (ChannelDef& to) {
+                if (flmApp && to.engineRev >= 24)
+                {
+                    to.volume = 1.0f; // (LYNX's channel curve: (11^1 − 1) / 10 = 1)
+                    to.pan = 0.0f;
+                    // (FL's Levels adjustment reaches a native generator through the same two values [INFERRED: FL folds
+                    // it into the channel's volume / pan]: also not heard; Mod X / Y stay)
+                    to.misc.levels.volume = 1.0f;
+                    to.misc.levels.pan = 0.0f;
+                }
+            };
             if (auto rack = flmApp ? importFlmAppState (c.pluginState, flmOptions, song.bpm, def.name, &why)
                                    : importFlmRackState (c.pluginState, flmOptions, song.bpm, def.name, &why);
                 rack && ! rack->children.empty())
             {
+                appAtUnity (def);
                 // round 190jv (FLM_FORMAT §8.2): several instruments. Every one of them plays every note inside its key
                 // range, as in a .flm: the channel becomes a Layer at 0 dB, centred, unpitched (it only hands its notes
                 // on), and each child is the rack's instrument on FL's channel exactly as a one-instrument rack would be
@@ -2741,6 +2760,7 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
             }
             else if (rack)
             {
+                appAtUnity (def);
                 onFlChannel (def, rack->channel);
                 if (rack->insertUsed)
                 {
