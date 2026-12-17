@@ -12,6 +12,7 @@
 #include "ui/I18n.h"
 #include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a: menukey::place)
 #include "ui/Motion.h" // (issue #501, round 190yv: the read-out's glide and fade)
+#include "ui/TextCache.h" // (integration 190zw: drawFittingText measures and lays out through the cache)
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
 #include "ui/WindowOwner.h"
@@ -912,13 +913,16 @@ void hideValueTip()
 void drawFittingText (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, juce::Justification just, juce::Font font,
                       float minHeight, float room)
 {
+    // (integration 190zw: since round 190zp-a every plugin editor's caption, value, tab and menu text comes through here on
+    // every paint; JUCE 8 shapes the text again for each width and for drawFittedText. The widths and the laid-out line come
+    // from ui/TextCache.h: the same floats and the same glyphs, shaped once per text, font and box)
     room = juce::jmax (area.getWidth(), room);
-    auto width = juce::GlyphArrangement::getStringWidth (font, text);
+    auto width = textcache::stringWidth (font, text);
     for (auto h = font.getHeight(); width > room && h > minHeight;)
     {
         h = juce::jmax (minHeight, h - 0.5f);
         font = font.withHeight (h);
-        width = juce::GlyphArrangement::getStringWidth (font, text);
+        width = textcache::stringWidth (font, text);
     }
     g.setFont (font);
     auto box = area;
@@ -929,7 +933,7 @@ void drawFittingText (juce::Graphics& g, const juce::String& text, juce::Rectang
               : just.testFlags (juce::Justification::right) ? area.withLeft (area.getRight() - w)
                                                             : area.withSizeKeepingCentre (w, area.getHeight());
     }
-    g.drawFittedText (text, box.toNearestInt(), just, 1, 1.0f);
+    textcache::drawFittedText (g, text, box.toNearestInt(), just, 1, 1.0f);
 }
 
 void setHint (juce::Component& c, const juce::String& text, bool hasMenu, bool automatable)

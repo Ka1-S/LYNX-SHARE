@@ -23,6 +23,7 @@
 #include "ui/I18n.h"
 #include "ui/PluginHeader.h"
 #include "ui/PluginSkin.h"
+#include "ui/TextCache.h" // (integration 190zw: the gesture line and fitted captions measured through the cache)
 #include "ui/Theme.h"
 #include "ui/ValueControl.h"
 
@@ -742,7 +743,7 @@ protected:
         while (! parts.isEmpty())
         {
             const auto line = parts.joinIntoString ("  -  ");
-            if (juce::GlyphArrangement::getStringWidth (f, line) <= room)
+            if (textcache::stringWidth (f, line) <= room)
                 return line;
             parts.remove (parts.size() - 1);
         }
@@ -755,7 +756,7 @@ protected:
     static void drawTextFitting (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> r, juce::Justification j)
     {
         const auto font = g.getCurrentFont();
-        if (juce::GlyphArrangement::getStringWidth (font, text) <= r.getWidth())
+        if (textcache::stringWidth (font, text) <= r.getWidth())
         {
             g.drawText (text, r, j, true);
             return;
