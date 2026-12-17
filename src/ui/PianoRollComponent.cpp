@@ -1,3 +1,4 @@
+#include "ui/QuickPick.h" // (round 190zp-c)
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
 #include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
@@ -11,6 +12,7 @@
 #include "ui/Motion.h"
 #include "ui/FileChoosers.h"
 #include "ui/PianoRollComponent.h"
+#include "ui/QuickPick.h" // (round 190zp-c)
 
 #include "core/SelectionKeep.h"
 #include "core/ZoomAnchor.h"
@@ -3593,6 +3595,7 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
 
     std::vector<int> added;
     editNotes ([&] (Pattern& p) { added = noteedit::paste (p, stamp, 0); });
+    stampUsed(); // (round 190zp-c: Stamp › Only one)
     dragNote = added.front(); // the root leads the drag
     dragIndices = added;
     dragOriginals = stamp;
@@ -8067,10 +8070,19 @@ juce::PopupMenu PianoRollComponent::editMenu()
     return menu;
 }
 
+void PianoRollComponent::stampUsed()
+{
+    if (stampOnlyOne && chordBox.getSelectedId() > 1)
+        chordBox.setSelectedId (1, juce::sendNotificationSync);
+}
+
 juce::PopupMenu PianoRollComponent::stampMenu()
 {
-    // the toolbar chord box's items, the chosen one ticked ("Note" = no stamp: single notes)
+    // the toolbar chord box's items, the chosen one ticked ("Note" = no stamp: single notes); round 190zp-c: FL's first
+    // item "Only one" (EEChordTempMenu) above them
     juce::PopupMenu menu;
+    menu.addItem (tr ("Only one"), true, stampOnlyOne, [this] { stampOnlyOne = ! stampOnlyOne; });
+    menu.addSeparator();
     for (int i = 0; i < chordBox.getNumItems(); ++i)
     {
         const auto id = chordBox.getItemId (i);
@@ -8561,6 +8573,33 @@ juce::PopupMenu PianoRollComponent::patternMarkerMenu (int index)
                              repaint();
                          }),
                          true, juce::Image(), keyregions::isKeyMarker (m));
+        // round 190zp-c (C-patterns 81f060, ledger playlist-0013): FL's EEMarkerMenu › Action › "Pattern length"
+        // (EEMarkerMode6Menu, .flp marker type 6): the pattern ends at this marker (its set length, one undo step); the
+        // other markers of the pattern lose that action. None makes it a plain marker again (the length stays).
+        menu.addSectionHeader (tr ("Action"));
+        const auto setAction = [this, index] (int action) {
+            engine.editSong ([index, action] (Song& song) {
+                auto& pattern = currentPattern (song);
+                auto& list = pattern.markers;
+                if (index < 0 || index >= (int) list.size())
+                    return;
+                if (action == Marker::patternLength)
+                {
+                    for (auto& other : list)
+                        if (other.action == Marker::patternLength)
+                            other.action = Marker::none;
+                    if (const auto tick = list[(std::size_t) index].tick; tick > 0)
+                    {
+                        pattern.lengthTicks = tick;
+                        pattern.draftLength = false;
+                    }
+                }
+                list[(std::size_t) index].action = action;
+            });
+            repaint();
+        };
+        quickpick::addRadioItem (menu, tr ("None"), m.action == Marker::none, [setAction] { setAction (Marker::none); });
+        quickpick::addRadioItem (menu, tr ("Pattern length"), m.action == Marker::patternLength, [setAction] { setAction (Marker::patternLength); });
     }
     menu.addSeparator();
     menu.addSubMenu (tr ("Time markers"), markersMenu());

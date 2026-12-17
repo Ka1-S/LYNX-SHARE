@@ -3,6 +3,7 @@
 
 #include "core/CustomActions.h"
 #include "core/TouchPads.h"
+#include "core/PlaylistViewOptions.h"
 
 TEST (ux190zpc_touch_pads_show_the_middle_of_128_bottom_left_lowest)
 {
@@ -115,4 +116,18 @@ TEST (ux190zpc_issue519_wheel_gesture_latch_timing)
     lynx::controls::WheelScrollLatch scroll;
     scroll.scrolled (5000.0);
     CHECK (scroll.scrolling (5399.0) && ! scroll.scrolling (5400.0) && ! scroll.scrolling (4999.0));
+}
+
+TEST (ux190zpc_edit_patterns_in_piano_roll_or_event_editor)
+{
+    // FL's Playlist menu › Edit patterns in › "Piano roll or event editor" (choice 3): notes -> the Piano roll; events and no
+    // notes -> the Event editor; neither -> the Channel rack; Alt still swaps Piano roll / Channel rack
+    using namespace lynx::patternclipopen;
+    CHECK (opensPianoRoll (3, true, false));
+    CHECK (! opensPianoRoll (3, false, false));
+    CHECK (opensEventEditor (3, false, true, false));
+    CHECK (! opensEventEditor (3, true, true, false));
+    CHECK (! opensEventEditor (3, false, false, false));
+    CHECK (! opensEventEditor (3, false, true, true));
+    CHECK (! opensEventEditor (0, false, true, false)); // (Automatic keeps FL's rule: the Channel rack)
 }

@@ -15411,3 +15411,18 @@ countries: tr
 "Show in Explorer" = "Gezginde göster"
 "Show Similar Files" = "Benzer dosyaları göster"
 "[LMB] show the saved search  [RMB] rename, remove, icon" = "[LMB] kayıtlı aramayı göster  [RMB] yeniden adlandır, kaldır, simge"
+
+# round 190zp-c (catch-up: patterns, control menu)
+"New pattern (find first / next empty)" = "Yeni pattern (ilk / sonraki boş olanı bul)"
+"Edit patterns in" = "Pattern'leri şurada düzenle"
+"Scroll to position" = "Konuma kaydır"
+"Edit patterns in the piano roll when there are notes, otherwise use the channel rack" = "Nota varsa pattern'leri Piano Roll'da, yoksa Channel Rack'te düzenle"
+"Always edit patterns in the channel rack" = "Pattern'leri her zaman Channel Rack'te düzenle"
+"Always edit patterns in the piano roll" = "Pattern'leri her zaman Piano Roll'da düzenle"
+"Adjust the position in the editor to where you clicked on the pattern clip" = "Editördeki konumu pattern klibinde tıkladığınız yere ayarla"
+"Edit events in new window" = "Olayları yeni pencerede düzenle"
+"Opens this control's events in another event editor window" = "Bu kontrolün olaylarını başka bir olay editörü penceresinde açar"
+"Piano roll or event editor" = "Piano Roll veya olay editörü"
+"Edit patterns in the event editor when there are events and no piano roll notes" = "Olaylar varsa ve Piano Roll notası yoksa pattern'leri olay editöründe düzenle"
+"Piano Roll when it has notes, else the Event editor when it has events, else Channel Rack" = "Nota varsa Piano Roll, yoksa olay varsa olay editörü, o da yoksa Channel Rack"
+"Only one" = "Yalnızca bir"

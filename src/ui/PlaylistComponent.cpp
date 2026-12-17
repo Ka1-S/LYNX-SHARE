@@ -18213,11 +18213,14 @@ void PlaylistComponent::mouseDoubleClick (const juce::MouseEvent& e)
             return;
         }
 
+    clickedSongTick = xToTick (e.x);
     openClipSource (hit, e.mods.isAltDown());
+    clickedSongTick = -1.0;
 }
 
 void PlaylistComponent::openClipSource (int hit, bool other)
 {
+    openedAtPatternTick = -1.0;
     if (hit < 0 || hit >= (int) engine.getSong().playlist.size())
         return;
 
@@ -18243,6 +18246,14 @@ void PlaylistComponent::openClipSource (int hit, bool other)
     }
     else if (clip.kind == ClipKind::pattern)
     {
+        // FL's "Scroll to position" (FUN_012d2920 with the flag at 0x15e0558 set): the editor's start time is the click's
+        // place in the clip rounded down to whole units (here bars), plus the clip's offset
+        if (editPatternsScroll && clickedSongTick >= (double) clip.start)
+        {
+            const auto bar = std::max<std::int64_t> (1, engine.getSong().meter().bar());
+            const auto local = (std::int64_t) clickedSongTick - clip.start;
+            openedAtPatternTick = (double) (local / bar * bar + std::max<std::int64_t> (0, clip.offset));
+        }
         // round 190qp (Discord, 0.1.31): in Track-only mode and the Simple layout a clip on an instrument track opens its
         // instrument's notes, empty or not (Alt: the other editor, as below). The Pattern layout keeps FL's rule.
         if (! other && (trackonly::active() || simpleHeaders))
@@ -18253,16 +18264,33 @@ void PlaylistComponent::openClipSource (int hit, bool other)
                     onOpenTrackClipNotes (clip.track);
                 else if (onOpenPianoRoll)
                     onOpenPianoRoll();
+                openedAtPatternTick = -1.0;
                 return;
             }
         const auto pianoRoll = patternclipopen::opensPianoRoll (editPatternsIn, clip.pattern < (int) engine.getSong().patterns.size()
                                                                                     && hasPianoRollNotes (engine.getSong().patterns[(std::size_t) clip.pattern]),
                                                                  other);
+        // round 190zp-c: FL's "Piano roll or event editor" — no piano roll notes but events: the Event editor, on the
+        // pattern's first lane with events
+        if (! pianoRoll && clip.pattern >= 0 && clip.pattern < (int) engine.getSong().patterns.size())
+        {
+            const auto& pattern = engine.getSong().patterns[(std::size_t) clip.pattern];
+            if (const auto* lane = firstEventLane (pattern);
+                lane != nullptr && patternclipopen::opensEventEditor (editPatternsIn, hasPianoRollNotes (pattern), true, other))
+            {
+                const auto target = lane->target; // (copied first: the edit below may replace the song)
+                engine.editSong ([p = clip.pattern] (Song& s) { s.currentPattern = p; }, false);
+                openedAtPatternTick = -1.0;
+                openEventEditor (engine, target);
+                return;
+            }
+        }
 
         if (pianoRoll && onOpenPianoRoll)
             onOpenPianoRoll();
         else if (! pianoRoll && onOpenPattern)
             onOpenPattern();
+        openedAtPatternTick = -1.0;
     }
 }
 

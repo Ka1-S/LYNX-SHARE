@@ -600,6 +600,7 @@ private:
     // patterns
     void selectPattern (int index);
     void nextEmptyPattern();
+    void appendNewPattern(); // (round 190zp-c: the "New pattern" commands other than the toolbar's "+")
     void insertPatternHere();
     void deleteCurrentPattern();
     void splitPatternByChannelNow();
@@ -960,6 +961,7 @@ public:
 private:
     std::uint32_t shownLiveNote = 0;
     void openPianoRoll();
+    void openPianoRollAt (double patternTick); // (round 190zp-c: -1 = openPianoRoll())
     void toggleMode();
     void refreshModeButton();
     void showPatternMenu();
@@ -1336,6 +1338,8 @@ public:
     juce::PopupMenu pinnedBarMenu();  // (round 190zp-c: Customise190ss.inc's menus as builders, for the checks)
     juce::PopupMenu workTimeMenu();
     juce::PopupMenu presetItemsForCheck() { juce::PopupMenu m; addPresetItems (m); return m; }
+    IconButton& newPatternButtonForCheck() noexcept { return newPatternButton; } // (round 190zp-c, C-patterns 81f060)
+    juce::PopupMenu playlistPanelMenuForCheck() { juce::PopupMenu m; addPanelMenuItems (Panel::playlist, m); return m; }
 private:
     void updateLookFields();                                // the main window's timer: signature, quantisation, states
     void refreshSaveStatus();

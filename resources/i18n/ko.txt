@@ -15403,3 +15403,18 @@ countries: kr
 "Show in Explorer" = "탐색기에서 보기"
 "Show Similar Files" = "유사한 파일 보기"
 "[LMB] show the saved search  [RMB] rename, remove, icon" = "[LMB] 저장된 검색 보기  [RMB] 이름 변경, 제거, 아이콘"
+
+# round 190zp-c (catch-up: patterns, control menu)
+"New pattern (find first / next empty)" = "새 패턴 (첫 번째 / 다음 빈 패턴 찾기)"
+"Edit patterns in" = "패턴 편집 위치"
+"Scroll to position" = "위치로 스크롤"
+"Edit patterns in the piano roll when there are notes, otherwise use the channel rack" = "노트가 있으면 피아노 롤에서, 없으면 채널 랙에서 패턴 편집"
+"Always edit patterns in the channel rack" = "항상 채널 랙에서 패턴 편집"
+"Always edit patterns in the piano roll" = "항상 피아노 롤에서 패턴 편집"
+"Adjust the position in the editor to where you clicked on the pattern clip" = "패턴 클립에서 클릭한 위치로 에디터 위치 맞추기"
+"Edit events in new window" = "새 창에서 이벤트 편집"
+"Opens this control's events in another event editor window" = "이 컨트롤의 이벤트를 다른 이벤트 에디터 창에서 엽니다"
+"Piano roll or event editor" = "피아노 롤 또는 이벤트 에디터"
+"Edit patterns in the event editor when there are events and no piano roll notes" = "이벤트가 있고 피아노 롤 노트가 없으면 이벤트 에디터에서 패턴 편집"
+"Piano Roll when it has notes, else the Event editor when it has events, else Channel Rack" = "노트가 있으면 피아노 롤, 없으면 이벤트가 있을 때 이벤트 에디터, 그 외에는 채널 랙"
+"Only one" = "한 번만"

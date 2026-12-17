@@ -15411,3 +15411,18 @@ countries: it ch sm
 "Show in Explorer" = "Mostra in Esplora risorse"
 "Show Similar Files" = "Mostra file simili"
 "[LMB] show the saved search  [RMB] rename, remove, icon" = "[LMB] mostra la ricerca salvata  [RMB] rinomina, rimuovi, icona"
+
+# round 190zp-c (catch-up: patterns, control menu)
+"New pattern (find first / next empty)" = "Nuovo pattern (cerca il primo / prossimo vuoto)"
+"Edit patterns in" = "Modifica i pattern in"
+"Scroll to position" = "Scorri alla posizione"
+"Edit patterns in the piano roll when there are notes, otherwise use the channel rack" = "Modifica i pattern nella Piano Roll se hanno note, altrimenti nel Channel Rack"
+"Always edit patterns in the channel rack" = "Modifica sempre i pattern nel Channel Rack"
+"Always edit patterns in the piano roll" = "Modifica sempre i pattern nella Piano Roll"
+"Adjust the position in the editor to where you clicked on the pattern clip" = "Porta l'editor nel punto in cui hai cliccato sulla clip del pattern"
+"Edit events in new window" = "Modifica gli eventi in una nuova finestra"
+"Opens this control's events in another event editor window" = "Apre gli eventi di questo controllo in un'altra finestra dell'editor degli eventi"
+"Piano roll or event editor" = "Piano Roll o editor degli eventi"
+"Edit patterns in the event editor when there are events and no piano roll notes" = "Modifica i pattern nell'editor degli eventi se hanno eventi e nessuna nota della Piano Roll"
+"Piano Roll when it has notes, else the Event editor when it has events, else Channel Rack" = "Piano Roll se ha note, altrimenti l'editor degli eventi se ha eventi, altrimenti Channel Rack"
+"Only one" = "Solo uno"

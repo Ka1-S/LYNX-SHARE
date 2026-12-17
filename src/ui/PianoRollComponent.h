@@ -751,6 +751,16 @@ private:
     void showKeyMenu (int key); // right-click on the keyboard: key labels of the channel
     std::vector<int> chordIntervals() const;
     bool chordTopDown = false; // the chord stamp puts the clicked key on top (FL 2026's top-down mode)
+    // FL's Stamp › "Only one" (EEChordTempMenu, AutoCheck, off in FL's DFM; round 190zp-c): the chosen stamp is used for one
+    // click, then the stamp goes back to (none)
+    bool stampOnlyOne = false;
+    void stampUsed();
+public:
+    juce::PopupMenu stampMenuForCheck() { return stampMenu(); }
+    void stampUsedForCheck() { stampUsed(); }
+    int stampIdForCheck() const { return chordBox.getSelectedId(); }
+    void setStampIdForCheck (int id) { chordBox.setSelectedId (id, juce::sendNotificationSync); }
+private:
     // --- round 190nu (discussion #105; core/KeyRegions.h): key regions and the Scale degree chord ----------------------
     static constexpr int degreeStampId = 1000; // the chord box's "Scale degree chord" item
 public:

@@ -902,5 +902,216 @@
             }
         }
 
+        // ---- C-patterns 81f060 (catch-up): the toolbar "+" finds the first / next empty pattern (FL's PatNextEmptyBtn), the
+        // Playlist menu's Edit patterns in › Scroll to position, the Piano roll marker's Action › Pattern length
+        {
+            AudioEngine engine { false };
+            auto song = Song::makeDefault();
+            const auto bar = song.meter().bar();
+            song.patterns.resize (4);
+            for (int i = 0; i < 4; ++i)
+            {
+                song.patterns[(std::size_t) i] = Pattern {};
+                song.patterns[(std::size_t) i].name = "P" + std::to_string (i + 1);
+            }
+            Note n;
+            n.channel = 0;
+            song.patterns[0].notes.push_back (n);
+            n.start = 31 * bar; // (a long pattern: its view can start at bar 4 whatever the roll's width)
+            song.patterns[0].notes.push_back (n);
+            song.patterns[2].notes.push_back (n);
+            song.currentPattern = 2;
+            Clip clip;
+            clip.kind = ClipKind::pattern;
+            clip.pattern = 0;
+            clip.track = 0;
+            clip.start = 0;
+            clip.length = 32 * bar;
+            song.playlist.push_back (clip);
+            engine.setSong (song);
+            auto main = std::make_unique<MainComponent> (engine, false);
+            main->setSize (1400, 860);
+            auto* modal = juce::ModalComponentManager::getInstance();
+            const auto renameOpen = [modal] {
+                const auto open = modal->getNumModalComponents() > 0;
+                modal->cancelAllModalComponents();
+                const auto end = juce::Time::getMillisecondCounter() + 300u; // (the box goes when its dismissal is handled)
+                while (juce::Time::getMillisecondCounter() < end)
+                {
+                   #if JUCE_LINUX || JUCE_WINDOWS
+                    for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                   #elif JUCE_MAC
+                    for (int i = 0; i < 256 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
+                   #endif
+                    juce::Thread::sleep (2);
+                }
+                return open;
+            };
+            auto& plus = main->newPatternButtonForCheck();
+            check ("81f060 the \"+\" carries FL's hint \"New pattern (find first / next empty)\"", plus.getTooltip() == tr ("New pattern (find first / next empty)"),
+                   plus.getTooltip());
+            if (plus.onClick)
+                plus.onClick();
+            check ("81f060 a click on \"+\": the first empty pattern (P2), and its rename box opens",
+                   engine.getSong().currentPattern == 1 && engine.getSong().patterns.size() == 4 && renameOpen(),
+                   juce::String (engine.getSong().currentPattern) + " of " + juce::String ((int) engine.getSong().patterns.size()));
+            if (plus.onRightClick)
+                plus.onRightClick();
+            check ("81f060 a right-click on \"+\": the next empty pattern after it (P4), and its rename box opens",
+                   engine.getSong().currentPattern == 3 && engine.getSong().patterns.size() == 4 && renameOpen(),
+                   juce::String (engine.getSong().currentPattern) + " of " + juce::String ((int) engine.getSong().patterns.size()));
+
+            // Playlist menu › Edit patterns in
+            const auto editInBefore = PlaylistComponent::editPatternsIn;
+            const auto scrollBefore = PlaylistComponent::editPatternsScroll;
+            PlaylistComponent::editPatternsIn = 0;
+            PlaylistComponent::editPatternsScroll = false;
+            const auto editIn = [find] (const juce::PopupMenu& panel) {
+                const auto* sub = find (panel, tr ("Edit patterns in"));
+                return sub != nullptr && sub->subMenu != nullptr ? *sub->subMenu : juce::PopupMenu();
+            };
+            auto menu = editIn (main->playlistPanelMenuForCheck());
+            juce::StringArray missing;
+            for (const auto& row : { tr ("Automatic"), tr ("Channel rack"), tr ("Piano roll"), tr ("Scroll to position") })
+                if (find (menu, row) == nullptr)
+                    missing.add (row);
+            check ("81f060 Playlist menu › Edit patterns in: Automatic / Channel rack / Piano roll / Scroll to position", missing.isEmpty(),
+                   missing.joinIntoString (" | "));
+            check ("81f060 ... with FL's hints",
+                   find (menu, tr ("Automatic")) != nullptr
+                       && ui::menuItemHint (*find (menu, tr ("Automatic"))).isNotEmpty() && find (menu, tr ("Scroll to position")) != nullptr
+                       && ui::menuItemHint (*find (menu, tr ("Scroll to position"))).isNotEmpty());
+            run (menu, tr ("Channel rack"));
+            check ("81f060 ... Channel rack sets it", PlaylistComponent::editPatternsIn == 1);
+            PlaylistComponent::editPatternsIn = 0;
+            run (editIn (main->playlistPanelMenuForCheck()), tr ("Scroll to position"));
+            check ("81f060 ... Scroll to position switches on", PlaylistComponent::editPatternsScroll);
+            zpcSnapMenu (editIn (main->playlistPanelMenuForCheck()), "playlist-edit-patterns-in");
+            auto& playlist = main->getPlaylistForSnapshot();
+            PlaylistComponent::editPatternsIn = 2; // (the pattern's notes are steps: Automatic would open the Channel rack)
+            playlist.openClipAtForCheck (0, (double) (3 * bar + bar / 2));
+            PlaylistComponent::editPatternsIn = 0;
+            const auto scrolled = main->getPianoRollForSnapshot().scrollTicksForTests();
+            check ("81f060 a double-click in the clip's 4th bar opens the Piano roll there (bar 4 at the left edge)", scrolled == (double) (3 * bar),
+                   juce::String (scrolled) + " vs " + juce::String (3 * bar) + ", roll " + juce::String (main->getPianoRollForSnapshot().getWidth()) + " px");
+            check ("81f060 ... and the request is used once", playlist.takeOpenedAtPatternTick() < 0.0);
+            // "Piano roll or event editor": a pattern with events and no notes opens in the Event editor
+            check ("81f060 ... and FL's 4th choice \"Piano roll or event editor\" with its hint", find (menu, tr ("Piano roll or event editor")) != nullptr
+                                                                                              && ui::menuItemHint (*find (menu, tr ("Piano roll or event editor"))).isNotEmpty());
+            PlaylistComponent::editPatternsScroll = false;
+            engine.editSong ([bar] (Song& s) {
+                Pattern events;
+                events.name = "Events only";
+                PatternEvents lane;
+                lane.target = { AutomationTargetKind::channelVolume, 0, 0, 0 };
+                lane.events.push_back ({ 0, 0.25f });
+                events.events.push_back (lane);
+                s.patterns.push_back (events);
+                Clip c;
+                c.kind = ClipKind::pattern;
+                c.pattern = (int) s.patterns.size() - 1;
+                c.track = 1;
+                c.start = 0;
+                c.length = bar;
+                s.playlist.push_back (c);
+            });
+            int eventsClip = -1;
+            for (int i = 0; i < (int) engine.getSong().playlist.size(); ++i)
+                if (engine.getSong().playlist[(std::size_t) i].pattern == (int) engine.getSong().patterns.size() - 1)
+                    eventsClip = i;
+            const auto editorWindows = [] {
+                int count = 0;
+                for (int i = 0; i < juce::TopLevelWindow::getNumTopLevelWindows(); ++i)
+                    if (auto* w = juce::TopLevelWindow::getTopLevelWindow (i); w != nullptr && w->getName() == tr ("Event editor"))
+                        ++count;
+                return count;
+            };
+            run (editIn (main->playlistPanelMenuForCheck()), tr ("Piano roll or event editor"));
+            const auto editorsBefore = editorWindows();
+            playlist.openClipAtForCheck (eventsClip, 0.0);
+            check ("81f060 ... it opens a pattern with events and no notes in the Event editor", PlaylistComponent::editPatternsIn == 3 && editorWindows() == editorsBefore + 1
+                                                                                                    && engine.getSong().currentPattern == (int) engine.getSong().patterns.size() - 1,
+                   juce::String (PlaylistComponent::editPatternsIn) + " / " + juce::String (editorWindows() - editorsBefore));
+            for (int i = juce::TopLevelWindow::getNumTopLevelWindows(); --i >= 0;)
+                if (auto* w = juce::TopLevelWindow::getTopLevelWindow (i); w != nullptr && w->getName() == tr ("Event editor"))
+                    if (auto* doc = dynamic_cast<juce::DocumentWindow*> (w))
+                        doc->closeButtonPressed();
+            PlaylistComponent::editPatternsIn = editInBefore;
+            PlaylistComponent::editPatternsScroll = scrollBefore;
+
+            // Piano roll › a marker's Action › Pattern length
+            auto& roll = main->getPianoRollForSnapshot();
+            engine.editSong ([bar] (Song& s) {
+                s.currentPattern = 0;
+                Marker m;
+                m.tick = 2 * bar;
+                m.name = "Two";
+                s.patterns[0].markers.push_back (m);
+            });
+            // (the Action items are on the menu's first level; the Key/scale submenu has a "None" of its own)
+            const auto top = [plain] (const juce::PopupMenu& m, const juce::String& text) -> const juce::PopupMenu::Item* {
+                for (juce::PopupMenu::MenuItemIterator it (m, false); it.next();)
+                    if (plain (it.getItem().text) == text)
+                        return &it.getItem();
+                return nullptr;
+            };
+            const auto runTop = [top] (const juce::PopupMenu& m, const juce::String& text) {
+                if (const auto* item = top (m, text); item != nullptr && item->action)
+                    item->action();
+            };
+            auto markerMenu = roll.getPatternMarkerMenuForSnapshot (0);
+            check ("81f060 the Piano roll marker menu: Action › None / Pattern length",
+                   top (markerMenu, tr ("None")) != nullptr && top (markerMenu, tr ("Pattern length")) != nullptr);
+            runTop (markerMenu, tr ("Pattern length"));
+            const auto& p0 = engine.getSong().patterns[0];
+            check ("81f060 ... Pattern length: the marker gets FL's action 6 and the pattern ends there (2 bars)",
+                   ! p0.markers.empty() && p0.markers[0].action == Marker::patternLength && p0.effectiveLength (engine.getSong().meter()) == 2 * bar,
+                   juce::String (p0.effectiveLength (engine.getSong().meter())));
+            zpcSnapMenu (roll.getPatternMarkerMenuForSnapshot (0), "pianoroll-marker-action");
+            runTop (roll.getPatternMarkerMenuForSnapshot (0), tr ("None"));
+            // C-pianoRoll 0ad88b: Stamp › Only one (FL's EEChordTempMenu): one click with the stamp, then (none)
+            roll.setStampIdForCheck (3);
+            const auto stampBefore = roll.stampIdForCheck();
+            roll.stampUsedForCheck();
+            check ("0ad88b without Stamp › Only one the stamp stays after a click", roll.stampIdForCheck() == stampBefore && stampBefore > 1,
+                   juce::String (roll.stampIdForCheck()));
+            check ("0ad88b Stamp › Only one is FL's first stamp item", top (roll.stampMenuForCheck(), tr ("Only one")) != nullptr);
+            runTop (roll.stampMenuForCheck(), tr ("Only one"));
+            check ("0ad88b ... ticked once chosen", top (roll.stampMenuForCheck(), tr ("Only one")) != nullptr && top (roll.stampMenuForCheck(), tr ("Only one"))->isTicked);
+            roll.stampUsedForCheck();
+            check ("0ad88b ... and after one click the stamp is back to (none)", roll.stampIdForCheck() == 1, juce::String (roll.stampIdForCheck()));
+            runTop (roll.stampMenuForCheck(), tr ("Only one")); // (back off)
+            check ("81f060 ... None: a plain marker again", ! engine.getSong().patterns[0].markers.empty() && engine.getSong().patterns[0].markers[0].action == Marker::none);
+        }
+
+        // ---- C-controlMenu 04b814 (catch-up): the control menu's "Edit events in new window" (FL's Param_EditNewMenu)
+        {
+            AudioEngine engine { false };
+            engine.setSong (Song::makeDefault());
+            const AutomationTarget volume { AutomationTargetKind::channelVolume, 0, 0, 0 };
+            juce::PopupMenu menu;
+            addAutomationItem (menu, engine, volume, true);
+            const auto* item = find (menu, tr ("Edit events in new window"));
+            check ("04b814 \"Edit events in new window\" is there, with its hint", item != nullptr && ui::menuItemHint (*item).isNotEmpty());
+            const auto windows = [] {
+                int count = 0;
+                for (int i = 0; i < juce::TopLevelWindow::getNumTopLevelWindows(); ++i)
+                    if (auto* w = juce::TopLevelWindow::getTopLevelWindow (i); w != nullptr && w->getName() == tr ("Event editor"))
+                        ++count;
+                return count;
+            };
+            const auto before = windows();
+            run (menu, tr ("Edit events in the pattern"));
+            const auto one = windows();
+            run (menu, tr ("Edit events in new window"));
+            const auto two = windows();
+            check ("04b814 ... it opens a second window for the same control (Edit events keeps one)", one == before + 1 && two == before + 2,
+                   juce::String (before) + "/" + juce::String (one) + "/" + juce::String (two));
+            for (int i = juce::TopLevelWindow::getNumTopLevelWindows(); --i >= 0;)
+                if (auto* w = juce::TopLevelWindow::getTopLevelWindow (i); w != nullptr && w->getName() == tr ("Event editor"))
+                    if (auto* doc = dynamic_cast<juce::DocumentWindow*> (w))
+                        doc->closeButtonPressed();
+        }
+
         return result;
     }

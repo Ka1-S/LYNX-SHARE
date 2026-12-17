@@ -474,8 +474,9 @@ public:
         autoClipsAtPlayback.setTooltip (tr ("On: a new automation clip starts at the song position (without a time selection). Off: at the start of the song"));
 
         styleLabel (editInLabel, tr ("Double-click on a pattern clip opens"));
-        const char* choices[] = { TR_NOOP ("Piano Roll when it has piano-roll notes, else Channel Rack"), TR_NOOP ("Channel Rack"), TR_NOOP ("Piano Roll") };
-        for (int i = 0; i < 3; ++i)
+        const char* choices[] = { TR_NOOP ("Piano Roll when it has piano-roll notes, else Channel Rack"), TR_NOOP ("Channel Rack"), TR_NOOP ("Piano Roll"),
+                                  TR_NOOP ("Piano Roll when it has notes, else the Event editor when it has events, else Channel Rack") };
+        for (int i = 0; i < 4; ++i)
             editInBox.addItem (tr (choices[i]), i + 1);
         editInBox.setSelectedId (options.editPatternsIn + 1, juce::dontSendNotification);
         editInBox.onChange = [this] { change ([&] { options.editPatternsIn = editInBox.getSelectedId() - 1; }); };
