@@ -1928,17 +1928,18 @@ void PianoRollComponent::paint (juce::Graphics& g)
             g.setColour (shade);
             if (timeSegments == 4)
             {
-                std::vector<std::int64_t> cuts;
-                for (const auto& m : pattern.markers)
-                    cuts.push_back ((std::int64_t) m.tick);
-                std::sort (cuts.begin(), cuts.end());
+                // (the markers in tick order without a container: the next one after `from` each time; a pattern has few)
                 std::int64_t from = std::min<std::int64_t> (fromTick, 0) - 1;
-                for (std::size_t i = 0; i <= cuts.size(); ++i)
+                for (int i = 0; from <= toTick; ++i)
                 {
-                    const auto to = i < cuts.size() ? cuts[i] : std::max (toTick, from) + 1;
+                    auto to = std::numeric_limits<std::int64_t>::max();
+                    for (const auto& m : pattern.markers)
+                        if (m.tick > from && m.tick < to)
+                            to = m.tick;
+                    const auto end = to == std::numeric_limits<std::int64_t>::max() ? std::max (toTick, from) + 1 : to;
                     if (i % 2 == 0)
-                        fill (from, to);
-                    from = to;
+                        fill (from, end);
+                    from = end;
                 }
             }
             else
