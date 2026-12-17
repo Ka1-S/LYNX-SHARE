@@ -56,13 +56,19 @@ locate() { # <kind> <name> -> the project file, or nothing (and the reason on fd
             if [[ ! -f "$gen/$name.lynx" ]]; then
                 # (core/PerfProjects.h: the same code makes the same song, bit for bit)
                 LYNX_PROFILE_DIR="$run/perfgen-profile" XDG_CACHE_HOME="$run/perfgen-cache" LYNX_TEST_MODE=1 \
-                    timeout -k 30 600 "$app" --perfgen "$gen" "$gen/perfgen-$name.txt" "$name" > "$gen/perfgen-$name.out" 2>&1
+                    "${limit[@]}" "$app" --perfgen "$gen" "$gen/perfgen-$name.txt" "$name" > "$gen/perfgen-$name.out" 2>&1
             fi
             f="$(find "$gen" -maxdepth 2 -name "$name.lynx" -type f | head -1)" ;;
         *) echo "unknown kind $kind" >&3; return 0 ;;
     esac
     [[ -n "$f" && -f "$f" ]] && echo "$f" || echo "not found" >&3
 }
+
+# (round 190zt, audit L-goldRenders ad32db: the same script on the Windows runner's Git Bash and on macOS) the time limit
+# and the lower priority where the system has them: macOS has no `timeout`, a Git Bash may lack `nice`
+limit=()
+if command -v timeout > /dev/null; then limit=(timeout -k 30 "${TMO:-1800}"); elif command -v gtimeout > /dev/null; then limit=(gtimeout -k 30 "${TMO:-1800}"); fi
+command -v nice > /dev/null && limit+=(nice -n 10)
 
 k=0; changed=0; identical=0; new=0; skipped=0; failed=0; hashes=()
 while IFS=$'\t' read -r -u 4 kind name; do
@@ -84,9 +90,9 @@ while IFS=$'\t' read -r -u 4 kind name; do
     # did), else none at all (LYNX_NO_FL: a CI runner and a desktop with FL installed render the same)
     if [[ -n "${FL_DIR:-}" ]]; then flenv=(LYNX_FL_INSTALL="$FL_DIR"); else flenv=(LYNX_NO_FL=1); fi
     env -u LYNX_FL_INSTALL -u LYNX_NO_FL HOME="$run/home" LYNX_PROFILE_DIR="$run/profile" XDG_CACHE_HOME="$run/cache" XDG_CONFIG_HOME="$run/config" \
-        LYNX_TEST_MODE=1 "${flenv[@]}" timeout -k 30 "${TMO:-1800}" nice -n 10 "$app" --export "$file" "$wav" > "$out/last-export.out" 2>&1
+        LYNX_TEST_MODE=1 "${flenv[@]}" "${limit[@]}" "$app" --export "$file" "$wav" > "$out/last-export.out" 2>&1
     rc=$?
-    h="$(md5sum < "$wav" 2>/dev/null | cut -c1-12)"
+    if command -v md5sum > /dev/null; then h="$(md5sum < "$wav" 2>/dev/null | cut -c1-12)"; else h="$(md5 -q "$wav" 2>/dev/null | cut -c1-12)"; fi
     [[ -s "$wav" ]] || h=""
     if [[ -z "$h" ]]; then status="FAILED (export rc=$rc, no WAV)"; failed=$((failed + 1))
     elif [[ -z "$g" ]]; then status=NEW; new=$((new + 1))
@@ -98,7 +104,7 @@ while IFS=$'\t' read -r -u 4 kind name; do
         mkdir -p "$mismatch"; sb="$(tr -c 'A-Za-z0-9.\n' '_' <<< "$base")"
         [[ -s "$wav" ]] && cp "$wav" "$mismatch/$sb-$h.wav"
         cp "$out/last-export.out" "$mismatch/$sb-${h:-none}.out"
-        echo "$(date '+%F %T') $base: hash ${h:-none} (expected ${g:-none}), export rc=$rc, wav $(stat -c %s "$wav" 2>/dev/null || echo 0) bytes" >> "$mismatch/index.txt"
+        echo "$(date '+%F %T') $base: hash ${h:-none} (expected ${g:-none}), export rc=$rc, wav $(wc -c < "$wav" 2>/dev/null | tr -d ' ' || echo 0) bytes" >> "$mismatch/index.txt"
     fi
     find "$run" -name head.wav -delete
 done 4< "$list"

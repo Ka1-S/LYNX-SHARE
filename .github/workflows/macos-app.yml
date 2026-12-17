@@ -8,6 +8,13 @@
 #   universal (macos-15)  lipo -create of every Mach-O file of the two apps into one universal LYNX.app, self-test and
 #             demo project on it (native arm64), scripts/package-macos.sh (ad-hoc signs the merged bundle) ->
 #             LYNX-<label>-macos-universal.dmg
+#   (round 190zt, audit L-crashMac d7ce45, owner checklist O6 "dSYM first, no account needed") each architecture builds
+#             with line tables (-gline-tables-only; the code is the same, the objects only gain debug sections) and dsymutil
+#             keeps them in LYNX-<arch>.dSYM; the shipped binary loses its debug map (strip -S) and is signed as before.
+#             universal merges the two dSYMs (lipo) into LYNX-macos-universal.dSYM.zip beside the symbol table. Repository
+#             variable LYNX_MAC_DSYM=0 switches it off (the first run after this change compiles with a cold ccache).
+#             universal also runs scripts/gold-gate.sh on the CI gold list (report only, audit L-goldRenders ad32db) and
+#             hosts Apple's AUDelay and AUMIDISynth (report only, audit L-hostingGate e2fc87).
 #   attach    (workflow_dispatch with a tag only)  attaches the dmg to that tag's GitHub release and adds its line to the
 #             release's SHA256SUMS.txt (the in-app updater checks every download against it)
 #
@@ -76,6 +83,7 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 1500M
       CCACHE_COMPILERCHECK: content
+      DSYM: ${{ vars.LYNX_MAC_DSYM != '0' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -99,17 +107,39 @@ jobs:
           echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
           mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
 
+      # (round 190zt, d7ce45) with DSYM=1: line tables in every object (C, C++, Objective-C/C++), and the full-LTO link
+      # keeps its object (-object_path_lto) so that dsymutil finds the line tables of the code LTO made
       - name: Build (${{ matrix.arch }})
         run: |
           ccache --zero-stats > /dev/null
+          dbg=()
+          if [[ "$DSYM" == 1 ]]; then
+            dbg=(-DCMAKE_C_FLAGS=-gline-tables-only -DCMAKE_CXX_FLAGS=-gline-tables-only -DCMAKE_OBJC_FLAGS=-gline-tables-only
+                 -DCMAKE_OBJCXX_FLAGS=-gline-tables-only "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-object_path_lto,$PWD/build/LYNX-lto.o")
+          fi
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
-            -DCMAKE_OSX_ARCHITECTURES="${{ matrix.arch }}" \
+            -DCMAKE_OSX_ARCHITECTURES="${{ matrix.arch }}" "${dbg[@]}" \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
           # -j 2 on macOS (rollup 0.1.32 step 12): the macos-15 runner has 3 cores and 7 GB; three UI objects at once (clang peaks
           # 1.1-1.9 GB each) made it swap: single files took 17-41 min (seconds on Linux). Runner RAM, as round 190ov's Windows JOBS=2.
           cmake --build build --target LYNX -- -k 0 -j 2
           ccache --show-stats || true
           lipo -info build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX
+          bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX
+          if [[ "$DSYM" == 1 ]]; then
+            # (round 190zt, d7ce45) the line tables into LYNX-<arch>.dSYM (from the objects and the LTO object), then the
+            # shipped binary without its debug map (object paths of this runner) and signed ad hoc again, as the linker
+            # had signed it; package-macos.sh signs the merged bundle anyway
+            dsymutil "$bin" -o "LYNX-${{ matrix.arch }}.dSYM"
+            dwarfdump --uuid "LYNX-${{ matrix.arch }}.dSYM"
+            hex="$(otool -l "LYNX-${{ matrix.arch }}.dSYM/Contents/Resources/DWARF/LYNX" | grep -A4 'sectname __debug_line$' | awk '$1 == "size" {print $2; exit}')"
+            n=$(( ${hex:-0} ))
+            echo "__debug_line in the dSYM: $n bytes"
+            [[ "$n" -gt 1000000 ]] || { echo "::error::the dSYM has no line tables"; exit 1; }
+            strip -S "$bin"
+            codesign --force --sign - "$bin"
+            tar -cf "LYNX-dsym-${{ matrix.arch }}.tar" "LYNX-${{ matrix.arch }}.dSYM"
+          fi
           # (a tar keeps the bundle's symbolic links and modes through the artifact)
           tar -C build/LYNX_artefacts/Release -cf "LYNX-app-${{ matrix.arch }}.tar" LYNX.app
 
@@ -123,6 +153,14 @@ jobs:
         with:
           name: macos-app-${{ matrix.arch }}
           path: LYNX-app-${{ matrix.arch }}.tar
+          if-no-files-found: error
+          retention-days: 3
+
+      - uses: actions/upload-artifact@v7
+        if: env.DSYM == '1'
+        with:
+          name: macos-dsym-${{ matrix.arch }}
+          path: LYNX-dsym-${{ matrix.arch }}.tar
           if-no-files-found: error
           retention-days: 3
 
@@ -172,17 +210,87 @@ jobs:
           "$bin" --showcase "$PWD/Demo.lynx" || true
           test -s Demo.lynx
 
+      # Round 190zt (audit L-hostingGate e2fc87 / H-au 48a76e: no macOS / Audio Unit hosting check): two of the Audio Units every
+      # Mac has (Apple's AUDelay effect and AUMIDISynth instrument) through LYNX's host, each in its own process with a fresh
+      # profile (`--plugintest AudioUnit:<type>/<subtype>,<manufacturer>`: listed, made, a 3 s render that plays, its state
+      # read back). Report only until its first runs are green (then drop continue-on-error).
+      - name: Audio Unit hosting (report only)
+        id: auhost
+        continue-on-error: true
+        run: |
+          bin=merged/LYNX.app/Contents/MacOS/LYNX
+          status=0; n=0
+          for id in "AudioUnit:Effects/aufx,dely,appl" "AudioUnit:Synths/aumu,msyn,appl"; do
+            n=$((n + 1))
+            LYNX_PROFILE_DIR="$PWD/au-profile-$n" perl -e 'alarm shift; exec @ARGV' 300 "$bin" --plugintest "$id" "$PWD/au-$n.txt" || true
+            echo "--- $id"; cat "au-$n.txt" || true
+            grep -q '^result=OK' "au-$n.txt" || status=1
+          done
+          { echo "### Audio Unit hosting (report only)"; for f in au-*.txt; do echo '```'; cat "$f"; echo '```'; done; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+
+      # Round 190zt (audit L-goldRenders ad32db: Linux had the only gold hashes): scripts/gold-gate.sh on the CI gold list
+      # with the merged app (its native arm64 slice), against tests/gold/baseline-ci-macos.txt. Report only: a row without
+      # a baseline line is NEW; the first runs' hashes become the baseline once two runs agree (gold-gate.sh --update).
+      - name: Gold renders (report only)
+        id: gold
+        continue-on-error: true
+        run: |
+          TMO=900 scripts/gold-gate.sh merged/LYNX.app/Contents/MacOS/LYNX "$PWD/gold" --list tests/gold/ci-list.tsv \
+            --baseline tests/gold/baseline-ci-macos.txt
+      - name: Gold renders summary
+        if: ${{ !cancelled() }}
+        run: |
+          { echo "### Gold renders (macOS, report only: ${{ steps.gold.outcome }})"; echo '```'; cat gold/gold.txt 2>/dev/null || echo "no gold.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: gold-macos
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            gold/gold.txt
+            gold/gold-mismatch/
+
       # round 190xd (audit W6 gap 10): the merged binary's symbol table for crash reports, kept beside the dmg (release.yml's
-      # publish job puts it in LYNX-<label>-symbols.zip). Release builds carry no DWARF (no -g), so a dSYM made here would hold
-      # nothing more than this symbol table; `atos -o LYNX-macos-universal.sym -arch arm64 -l 0x100000000 <address>` names a frame
+      # publish job puts it in LYNX-<label>-symbols.zip); `atos -o LYNX-macos-universal.sym -arch arm64 -l 0x100000000 <address>`
+      # names a frame. Round 190zt (d7ce45, O6): with the build jobs' dSYMs (DSYM=1) also LYNX-macos-universal.dSYM.zip, the two
+      # architectures' line tables in one dSYM (lipo), whose UUIDs match the shipped binary's slices: `atos -o
+      # LYNX.dSYM/Contents/Resources/DWARF/LYNX -arch arm64 -l 0x100000000 <address>` (or llvm-symbolizer --obj=... --default-arch
+      # arm64) names the function AND the file and line (scripts/crash-symbols-fetch.sh unpacks it, audit-crashrank.py uses it)
+      - uses: actions/download-artifact@v8
+        if: vars.LYNX_MAC_DSYM != '0'
+        with:
+          pattern: macos-dsym-*
+          path: dsyms
+          merge-multiple: true
       - name: Keep the symbols
-        run: cp merged/LYNX.app/Contents/MacOS/LYNX LYNX-macos-universal.sym
+        run: |
+          cp merged/LYNX.app/Contents/MacOS/LYNX LYNX-macos-universal.sym
+          if [[ -f dsyms/LYNX-dsym-arm64.tar && -f dsyms/LYNX-dsym-x86_64.tar ]]; then
+            mkdir -p dsyms/arm64 dsyms/x86_64
+            tar -C dsyms/arm64 -xf dsyms/LYNX-dsym-arm64.tar
+            tar -C dsyms/x86_64 -xf dsyms/LYNX-dsym-x86_64.tar
+            cp -R dsyms/arm64/LYNX-arm64.dSYM LYNX.dSYM
+            d=Contents/Resources/DWARF
+            rm -f "LYNX.dSYM/$d/"*
+            lipo -create "dsyms/arm64/LYNX-arm64.dSYM/$d/LYNX" "dsyms/x86_64/LYNX-x86_64.dSYM/$d/LYNX" -output "LYNX.dSYM/$d/LYNX"
+            # the dSYM's UUIDs must be the shipped binary's (dwarfdump prints "UUID: <id> (<arch>) <path>")
+            want="$(dwarfdump --uuid merged/LYNX.app/Contents/MacOS/LYNX | awk '{print $2, $3}' | sort)"
+            have="$(dwarfdump --uuid LYNX.dSYM | awk '{print $2, $3}' | sort)"
+            echo "binary: $want"; echo "dSYM:   $have"
+            [[ "$want" == "$have" ]] || { echo "::error::the dSYM's UUIDs are not the binary's"; exit 1; }
+            ditto -c -k --keepParent LYNX.dSYM LYNX-macos-universal.dSYM.zip
+            ls -la LYNX-macos-universal.dSYM.zip
+          fi
 
       - name: Upload symbols
         uses: actions/upload-artifact@v7
         with:
           name: LYNX-symbols-macos-universal
-          path: LYNX-macos-universal.sym
+          path: |
+            LYNX-macos-universal.sym
+            LYNX-macos-universal.dSYM.zip
           retention-days: 90
           if-no-files-found: warn
 
