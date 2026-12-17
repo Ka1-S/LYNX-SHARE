@@ -379,14 +379,17 @@ TEST (als190ed_auto_filter_modulation_is_a_linked_peak_controller)
     for (const auto& a : song->automations)
         if (a.isLive() && a.target == AutomationTarget { AutomationTargetKind::effectParam, busInsert, 1, 1 })
             link = &a;
-    CHECK (link != nullptr && link->source.track == busInsert && link->source.slot == 0 && link->source.output == 0 && link->curve.size() == 33);
+    CHECK (link != nullptr && link->source.track == busInsert && link->source.slot == 0 && link->source.output == 0 && link->curve.size() == 1025); // (round 190zv-A: 1025 points)
     if (link != nullptr && fx.size() == 2)
     {
         // ±1 octave of LFO and +2 octaves of envelope in the cutoff's units (log2 1000 octaves per unit)
         const double perOct = 1.0 / 9.965784284662087;
         const double c0 = fx[1].params[1];
-        // (round 190ek: ModHub is 0.94 semitone per unit at a full-scale peak [MEASURED])
-        CHECK (near (link->curve.front(), c0 - perOct, 1.0e-4) && near (link->curve.back(), c0 - perOct + (2.0 + 2.0 * 0.94) * perOct, 1.0e-4));
+        // (round 190ek: ModHub 0.94 semitone per unit at a full-scale peak [MEASURED]; round 190zv-A: 1.0 per unit of the
+        // follower's level, the law the controller now plays, the curve carrying 4 × the envelope's full scale and
+        // stopping at the legacy device's highest cutoff, pitch 135)
+        CHECK (near (link->curve.front(), c0 - perOct, 1.0e-4) && near ((link->curve[1] - link->curve[0]) * 1024.0, (2.0 + 4.0 * 2.0) * perOct, 1.0e-4));
+        CHECK (near (link->curve.back(), alsdev::filterCutoffValue (alsdev::hzOfLiveNote (135.0)), 1.0e-6));
         // the controller: no base, a quarter-note LFO, the envelope's amount and release
         CHECK (fx[0].params[0] == 0.0f && fx[0].params[4] == 0.0f && fx[0].params[10] == 0.0f && fx[0].params[11] == 0.0f);
         CHECK (near (fx[0].params[7], alsdev::peakLfoSpeedValue (1.0), 1.0e-6) && near (fx[0].params[3], alsdev::peakDecayValue (200.0, 120.0), 1.0e-6));

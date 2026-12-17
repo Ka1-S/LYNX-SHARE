@@ -1176,7 +1176,11 @@ struct ChannelDef
     // as SimSynth); LYNX Synth's noise oscillator draws from each voice's own generator (the same samples at any host block size,
     // as 190yu's drums); and a LYNX song whose channels and effect slots are all at 23 plays its automation inside the units it
     // drives (RackState::unitSplit, core/UnitSplit.h) instead of cutting the whole mix into 128-sample pieces.
-    int engineRev = 23;
+    // 24 (round 190zv; 23 is round 190zq's, in round 190zu's branch): the SoundFont takes its filter's resonance off the
+    // level as FL's SoundFont Player does (0.5 dB per dB of initialFilterQ above 2.24 dB; FL 2026's renders of Default.sf2
+    // copies at Q 0…960 cB, core/SoundFont.cpp qCompensation). The round's other instrument fixes under 24 say so at
+    // their code ("Round 190zv (ChannelDef::engineRev 24)").
+    int engineRev = 24;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -1579,7 +1583,12 @@ struct EffectSlot
     // does (RackRenderer.cpp flTickCallKind): its "silent call: untouched" test then stops the filter's ring where FL's does.
     // Also 23 (round 190zu-A): a LYNX song whose channels and slots are all at 23 plays its automation inside the units it
     // drives (RackState::unitSplit): a slot whose values move is called per sub-range of the 128-sample grid, the others whole.
-    int engineRev = 23;
+    // 24 (round 190zv-A; 23 is round 190zq's): Live's Auto Filter modulation as an .als import carries it
+    // (core/LiveAutoFilter.h, measured on Live 12 renders): a Peak Controller holding the hidden Auto Filter law (set only
+    // by that translator) follows the envelope per sample with the device's attack / release and smoother and reads its
+    // LFO where the Filter will be at the end of the next block (on the legacy device's 100-sample grid); a Filter in its
+    // Live law runs a state-variable filter and glides a moved cutoff across the block. Below 24 both play as before.
+    int engineRev = 24;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot

@@ -541,12 +541,21 @@ struct CutoffModulation
     bool invert = false;
     std::vector<float> curve;
 };
-CutoffModulation cutoffModulation (double c0, double lfoDepth, double envDepth, bool turnOver = false) noexcept;
+// (round 190zv-A) `envHeadroom`: the curve carries the envelope up to that many times its full-scale level (Live's follower
+// passes 1 on loud noise: 1.9 × its rms for the legacy device, up to ~4.5 for AutoFilter2's peak detector); `points`: the
+// curve's length (a cutoff range corner falls between two points and is cut across: 1025 points keep that within 0.3
+// semitone); `top`: the highest cutoff (the legacy device stops at its pitch 135, 19.91 kHz [MEASURED f32])
+CutoffModulation cutoffModulation (double c0, double lfoDepth, double envDepth, bool turnOver = false, double envHeadroom = 1.0, int points = 33,
+                                   double top = 1.0) noexcept;
 // (round 190ek, measured in Live 12.4 by round 190ei: the cutoff tracked on noise and on a sine staircase) the depths in
 // semitones of the cutoff: the older device's LfoAmount is semitones as it stands, its ModHub 0.94 semitone per unit at a
 // full-scale peak; the new device's Lfo_Amount 94 and Envelope_Amount 96 semitones per 1.0
-constexpr double legacyEnvelopeSemitonesPerUnit = 0.94;
-constexpr double af2LfoSemitonesPerUnit = 94.0;
+// Round 190zv-A (the cutoff fitted per sample from the same renders, core/LiveAutoFilter.h): ModHub is 1.0 semitone per
+// unit of the follower's output (attack / release one-pole + smoother; the 0.94 above was that output's ripple on a
+// sine read as its peak), Lfo_Amount 96 semitones per 1.0 (48.000 fitted at 0.5, 95.998 at 1.0; the 94 was a tracker's
+// coarse read near the cutoff's ends)
+constexpr double legacyEnvelopeSemitonesPerUnit = 1.0;
+constexpr double af2LfoSemitonesPerUnit = 96.0;
 constexpr double af2EnvelopeSemitonesPerUnit = 96.0;
 // the new device's synced rates (Lfo_SyncedRate 0 … 21) in quarter notes: the older table turned round, 8 bars … 1/64
 // [MEASURED: 9 = 1.5 beats]

@@ -79,6 +79,43 @@ def make(template, n, plugin=None):
     return f, name, ch, new_idx
 
 
+SLOT_INDEX = 0x62
+
+
+def make_effect(template, n, plugin=None):
+    """Round 190zv: N instances of one mixer-slot effect in the same insert. The slot's events (0xC9 name … 0xD5 state,
+    and its closing 0x62 slot index when the file has one) are copied N − 1 times right after it, each copy with the next
+    slot number in its 0xD4 record (and 0x62); the insert's audio passes through all N in series. The template's slots
+    after the effect must be empty (FL's render tests use slot 0 only)."""
+    f = flplib.unscrambled_copy(template)
+    want = (plugin or "").lower()
+    recs = [r for r in flplib.plugin_records(f) if r.where == "slot" and (not want or r.name.lower() == want)]
+    if not recs:
+        raise ValueError(f"no mixer slot with plugin {plugin!r} in the template")
+    rec = recs[0]
+    start = max(i for i in range(rec.state_event + 1) if f.events[i].id == flplib.EV_PLUGIN_INTERNAL_NAME)
+    end = rec.state_event + 1
+    if end < len(f.events) and f.events[end].id == SLOT_INDEX:
+        end += 1
+    if rec.slot + n > 10:
+        raise ValueError(f"{n} instances from slot {rec.slot} do not fit in an insert's 10 slots")
+    used = {r.slot for r in flplib.plugin_records(f) if r.where == "slot" and r.index == rec.index}
+    copies = []
+    for k in range(1, n):
+        slot = rec.slot + k
+        if slot in used:
+            raise ValueError(f"slot {slot} of insert {rec.index} is not empty")
+        for e in f.events[start:end]:
+            c = flplib.Event(e.id, e.value, e.data)
+            if c.id == flplib.EV_PLUGIN_NEW and len(c.data) >= 8:
+                c.data = c.data[:4] + struct.pack("<i", slot) + c.data[8:]
+            if c.id == SLOT_INDEX:
+                c.value = slot
+            copies.append(c)
+    f.events = f.events[:end] + copies + f.events[end:]
+    return f, rec.name, rec.index, [rec.slot + k for k in range(1, n)]
+
+
 def notes_per_channel(f):
     out = {}
     for e in f.events:
@@ -185,6 +222,7 @@ def main(argv=None):
     ap.add_argument("out", nargs="?")
     ap.add_argument("--instances", type=int, default=8)
     ap.add_argument("--plugin", help="the generator's internal name (default: the first plugin channel)")
+    ap.add_argument("--effect", action="store_true", help="the plugin is a mixer-slot effect: copies go into the next slots of its insert (round 190zv)")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args(argv)
     if a.selftest:
@@ -197,6 +235,11 @@ def main(argv=None):
         return 0
     if a.cmd == "summary" and a.template:
         summary(a.template, a.item, a.instances, a.root, a.card_lines)
+        return 0
+    if a.cmd == "make" and a.template and a.out and a.effect:
+        f, name, ins, slots = make_effect(flplib.read_file(a.template), a.instances, a.plugin)
+        flplib.write_file(a.out, f)
+        print(f"{a.out}: {name} in insert {ins}, copies in slots {slots}")
         return 0
     if a.cmd == "make" and a.template and a.out:
         f, name, ch, new = make(flplib.read_file(a.template), a.instances, a.plugin)

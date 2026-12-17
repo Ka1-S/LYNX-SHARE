@@ -2209,18 +2209,72 @@ std::optional<EffectSlot> flmRackFxSlot (const std::vector<std::uint8_t>& state,
     return container;
 }
 
+namespace
+{
+std::optional<FlmRackChannel> importRackOf (flm::Rack rack, const FlmImportOptions& options, double bpm, const std::string& channelName,
+                                            std::string* why);
+} // namespace
+
 std::optional<FlmRackChannel> importFlmRackState (const std::vector<std::uint8_t>& state, const FlmImportOptions& options, double bpm,
                                                   const std::string& channelName, std::string* why)
+{
+    auto decoded = rackOfPluginState (state);
+    if (! decoded)
+    {
+        if (why != nullptr)
+            *why = "FL Studio Mobile Rack (state not readable)";
+        return std::nullopt;
+    }
+    return importRackOf (std::move (*decoded), options, bpm, channelName, why);
+}
+
+// Round 190zv (A-GMSynthFLM, A-FLFLStudioMobile; FL captures of round 190zv: three projects FL saved with the "FL Studio
+// Mobile" generator holding one SuperSaw / GMSynth / 3x Osc channel, and FL's renders of them): the generator's state is
+// "SSLF" + u32 size + a whole FLM project ("10LF" HEAD KEYB … the racks, then the channels), not a single rack. FL's notes
+// play the project's instrument channel; with one such channel its rack is imported exactly as an "FL Studio Mobile Rack"
+// generator's. A project with several instrument channels, or none, keeps the stand-in (the caller names it).
+std::optional<FlmRackChannel> importFlmAppState (const std::vector<std::uint8_t>& state, const FlmImportOptions& options, double bpm,
+                                                 const std::string& channelName, std::string* why)
 {
     const auto fail = [why] (const std::string& text) -> std::optional<FlmRackChannel> {
         if (why != nullptr)
             *why = text;
         return std::nullopt;
     };
-    auto decoded = rackOfPluginState (state);
-    if (! decoded)
-        return fail ("FL Studio Mobile Rack (state not readable)");
-    auto rack = std::move (*decoded);
+    if (state.size() < 16 || std::memcmp (state.data(), "SSLF", 4) != 0)
+        return fail ("FL Studio Mobile (state not readable)");
+    std::uint32_t size = 0;
+    std::memcpy (&size, state.data() + 4, 4);
+    const auto body = std::min<std::size_t> (size, state.size() - 8);
+    auto project = flm::parse ({ state.data() + 8, body });
+    if (! project || project->racks.size() != project->channels.size())
+        return fail ("FL Studio Mobile (state not readable)");
+    std::vector<std::size_t> instruments;
+    for (std::size_t i = 0; i < project->racks.size(); ++i)
+    {
+        const auto& rack = project->racks[i];
+        if (project->channels[i].kind != flm::kindNormal || ! rack.kit.empty())
+            continue;
+        if (std::any_of (rack.modules.begin(), rack.modules.end(), [] (const flm::Module& m) { return flm::isGenerator (m.type); }))
+            instruments.push_back (i);
+    }
+    if (instruments.empty())
+        return fail ("FL Studio Mobile (no instrument channel)");
+    if (instruments.size() > 1)
+        return fail ("FL Studio Mobile (several instrument channels: not reproduced yet)");
+    return importRackOf (project->racks[instruments.front()], options, bpm, channelName, why);
+}
+
+namespace
+{
+std::optional<FlmRackChannel> importRackOf (flm::Rack rack, const FlmImportOptions& options, double bpm, const std::string& channelName,
+                                            std::string* why)
+{
+    const auto fail = [why] (const std::string& text) -> std::optional<FlmRackChannel> {
+        if (why != nullptr)
+            *why = text;
+        return std::nullopt;
+    };
     rack.kind = flm::kindNormal;
     // what one channel of FL's cannot hold the way FLM plays it: drum slots (their own channels in a .flm; FLM's own FLP
     // export never puts a kit in this generator, FLM_FORMAT §8.1), note effects (baked into a .flm's notes; an .flp's
@@ -2363,6 +2417,7 @@ std::optional<FlmRackChannel> importFlmRackState (const std::vector<std::uint8_t
     }
     return out;
 }
+} // namespace
 
 std::optional<Song> importFlmProject (const flm::Project& project, const FlmImportOptions& options)
 {

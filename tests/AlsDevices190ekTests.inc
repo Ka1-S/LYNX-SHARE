@@ -108,7 +108,7 @@ TEST (als190ek_auto_filter_rates_and_depths_are_live_s)
     CHECK (near (autoFilter2LfoBeats (3, 1.0, 0.8, 9, 3, 120.0), 1.0) && near (autoFilter2LfoBeats (4, 1.0, 0.8, 9, 3, 120.0), 2.25));
     CHECK (near (autoFilter2LfoBeats (5, 1.0, 0.8, 9, 3, 120.0, &synced), 0.75) && synced);
     constexpr double unitsPerSemitone = 1.0 / 12.0 / 9.965784284662087;
-    // Lfo_Amount 0.5 → ±47 semitones [MEASURED 46.9 / 47.5], time mode 1 (0.8 s)
+    // Lfo_Amount 0.5 → ±47 semitones [MEASURED 46.9 / 47.5], time mode 1 (0.8 s) (round 190zv-A: ±48, fitted 48.000)
     {
         const auto t = als190ed::translate (als190ek::autoFilter2 (0.5, 1));
         CHECK (t.has_value() && t->modulator.has_value());
@@ -116,7 +116,7 @@ TEST (als190ek_auto_filter_rates_and_depths_are_live_s)
         {
             const auto c0 = (double) t->slot.params[1];
             const auto& m = *t->modulator;
-            CHECK (near (m.curve.front(), c0 - 47.0 * unitsPerSemitone, 1.0e-4) && near (m.curve.back(), c0 + 47.0 * unitsPerSemitone, 1.0e-4));
+            CHECK (near (m.curve.front(), c0 - 48.0 * unitsPerSemitone, 1.0e-4) && near (m.curve.back(), c0 + 48.0 * unitsPerSemitone, 1.0e-4));
             CHECK (near (m.controller.params[7], peakLfoSpeedValue (1.6), 1.0e-6) && m.controller.params[8] == 0.0f);
             CHECK (als190ek::hasNote (m.notes, "LFO rate 1.25 Hz held"));
         }
@@ -124,13 +124,14 @@ TEST (als190ek_auto_filter_rates_and_depths_are_live_s)
     // Envelope_Amount 0.5 → 48 semitones at a full-scale peak [MEASURED 47.8 per unit of peak]
     {
         const auto t = als190ed::translate (als190ek::autoFilter2 (0.0, 0, 0.5));
-        CHECK (t && t->modulator && near (t->modulator->curve.back() - t->modulator->curve.front(), 48.0 * unitsPerSemitone, 1.0e-4));
+        // (round 190zv-A: the curve carries 6 × the envelope's full scale, in 1025 points: the slope per full scale)
+        CHECK (t && t->modulator && near ((t->modulator->curve[1] - t->modulator->curve.front()) * 1024.0 / 6.0, 48.0 * unitsPerSemitone, 1.0e-4));
     }
     // the older device's ModHub: 0.94 semitone per unit at a full-scale peak [MEASURED at ±60: 56.4 semitones per unit of
     // peak, linear in the peak from −36 to −9 dBFS]; 30 here, so the curve stays inside the cutoff's range
     {
         const auto t = als190ed::translate (als190ek::autoFilterAt1Hz (0.0, 0, 30.0));
-        CHECK (t && t->modulator && near (t->modulator->curve.back() - t->modulator->curve.front(), 28.2 * unitsPerSemitone, 1.0e-4));
+        CHECK (t && t->modulator && near ((t->modulator->curve[1] - t->modulator->curve.front()) * 1024.0 / 4.0, 30.0 * unitsPerSemitone, 1.0e-4)); // (round 190zv-A: 1.0 per unit, 4 × headroom)
     }
     // shapes [MEASURED on the older device at 1 Hz]: 6 = random steps, four a cycle (as 5); the triangle starts at its
     // bottom (the controller's at its top: half a cycle on); a falling saw alone = the rising one, curve turned over

@@ -167,6 +167,8 @@
 #include "core/VoiceShift.h"
 #include "core/PeakShapes.h" // rollup step 7: the copy for 0.1.28 self-test
 #include "core/DistructorFx.h" // (round 190zj: --editorshots variants)
+#include "core/Platter.h"    // (round 190zv: --editorshots variants, Live's Crack)
+#include "core/Soundboard.h" // (round 190zv: --editorshots variants, Live's Pipe Resonator)
 #include "core/DynamicsSuite.h"
 #include "core/StateParams.h" // (round 190zj)
 #include "core/TempoMarkers.h"
@@ -13913,8 +13915,8 @@ private:
             const auto rels = lynx::olderlynx::releases();
             if (oscParam < 0)
                 rollup032Result = "ERROR set-up: no 3x Osc FL target";
-            else if (song.channels[(std::size_t) first].engineRev != 23 || song.channels[(std::size_t) fontChannel].engineRev != 23) // (round 190zq-A2: 23, FastMath in six engines; round 190zk-C: 22, FL's Slice stretch / Slice map; round 190zj: 21, DX10's FL calls and the Patcher's generator gains; round 190zf: 20, Sytrus' operator volume / filter lanes and the round's instrument fixes; round 190zb: 19, GMS parameter numbers; round 190yu: 18, GMS render resets and the DSP health fixes; round 190yt: 17, #502's Mod X / Y offset clips; round 190yk: 16, the Sampler's end reads and the audio clips' edges; rollup 190yj: 15, Sytrus' FLAT on a moving cutoff (round 190wp's 7, moved); round 190wp: 7; round 190wv: 8, the export render mode; round 190yg: 14, SimSynth / Sytrus / Drumaxx / PoiZone FL calls; round 190qo: 5, issue #271's slide velocity; round 190qz: 6; round 190xo: 9, Braid's LFO 1 transformers; round 190xs: 10, Harmless / Harmor latency; round 190xx: 11, Harmless's pre-roll; round 190y3: 12, Sawer's FL rate sets; round 190y8: 13, Sawer's rate sets after the state)
-                rollup032Result = "ERROR set-up: a new channel is not at revision 23";
+            else if (song.channels[(std::size_t) first].engineRev != 24 || song.channels[(std::size_t) fontChannel].engineRev != 24) // (round 190zv: 24, the SoundFont's resonance level; round 190zq-A2: 23, FastMath in six engines; round 190zk-C: 22, FL's Slice stretch / Slice map; round 190zj: 21, DX10's FL calls and the Patcher's generator gains; round 190zf: 20, Sytrus' operator volume / filter lanes and the round's instrument fixes; round 190zb: 19, GMS parameter numbers; round 190yu: 18, GMS render resets and the DSP health fixes; round 190yt: 17, #502's Mod X / Y offset clips; round 190yk: 16, the Sampler's end reads and the audio clips' edges; rollup 190yj: 15, Sytrus' FLAT on a moving cutoff (round 190wp's 7, moved); round 190wp: 7; round 190wv: 8, the export render mode; round 190yg: 14, SimSynth / Sytrus / Drumaxx / PoiZone FL calls; round 190qo: 5, issue #271's slide velocity; round 190qz: 6; round 190xo: 9, Braid's LFO 1 transformers; round 190xs: 10, Harmless / Harmor latency; round 190xx: 11, Harmless's pre-roll; round 190y3: 12, Sawer's FL rate sets; round 190y8: 13, Sawer's rate sets after the state)
+                rollup032Result = "ERROR set-up: a new channel is not at revision 24";
             else if (rels.size() != 6 || rels[0] != "0.1.33" || rels[1] != "0.1.32" || rels[2] != "0.1.31" || rels[3] != "0.1.30" || rels[4] != "0.1.28" || rels[5] != "0.1.27") // (rollup 0.1.34, round 190vo: 0.1.33 first)
                 rollup032Result = "ERROR the release list: " + rels.joinIntoString (" ");
             for (const auto* release : { "0.1.31", "0.1.30", "0.1.28" })
@@ -30441,7 +30443,7 @@ private:
     // --editorcpu: one editor after another; each phase runs 2 s to settle and 8 s measured
     struct EditorCpuRun final : juce::Timer
     {
-        struct Case { lynx::EffectKind kind; const char* name; int type; bool demo; std::vector<std::pair<int, float>> params {}; }; // type 0 native, 1 display-first, 2 Facet EQ
+        struct Case { lynx::EffectKind kind; const char* name; int type; bool demo; std::vector<std::pair<int, float>> params {}; }; // type 0 native, 1 display-first, 2 Facet EQ, 3 a Pocket SuperSaw channel window (round 190zv-C1)
         // round 190zj: the frames the editor's window painted while measured (a frame counter over the editor: an idle
         // editor paints none)
         struct FrameCounter final : juce::Component
@@ -30485,10 +30487,19 @@ private:
             song.mixer[1].effects.push_back (lynx::makeEffectSlot (c.kind));
             for (const auto& [index, value] : c.params) // (round 190zj: e.g. Prism's EQ Three face)
                 song.mixer[1].effects.back().params[(std::size_t) index] = value;
+            if (c.type == 3) // (round 190zv-C1: FL Studio Mobile's SuperSaw page, in its channel window)
+            {
+                lynx::ChannelDef ch;
+                ch.name = "SuperSaw";
+                ch.instrument = lynx::InstrumentKind::pocketSuperSaw;
+                song.channels.push_back (ch);
+                song.patterns.emplace_back();
+            }
             engine->setSong (std::move (song));
             engine->dispatchPendingMessages();
             lynx::setNativeEditorDemo (c.demo);
-            auto editor = c.type == 1 ? lynx::makeProEditor (*engine, 1, 0, c.demo) : c.type == 2 ? lynx::makeFacetEqEditor (*engine, 1, 0, c.demo)
+            auto editor = c.type == 3 ? lynx::makeChannelFrame (*engine, 0, 0)
+                        : c.type == 1 ? lynx::makeProEditor (*engine, 1, 0, c.demo) : c.type == 2 ? lynx::makeFacetEqEditor (*engine, 1, 0, c.demo)
                                                                                                    : lynx::makeNativeEffectEditor (*engine, 1, 0, 1.0f, 0);
             window = std::make_unique<juce::DocumentWindow> (juce::String ("LYNX editor CPU - ") + c.name, lynx::theme::colour::bg1, 0);
             window->setUsingNativeTitleBar (true);
@@ -30542,6 +30553,26 @@ private:
                 for (const auto& c : std::vector<EditorCpuRun::Case> { { K::distructor, "Distructor", 0, demo }, { K::vocodex, "Vocodex", 0, demo },
                                                                       { K::grossBeat, "Gross Beat", 0, demo },
                                                                       { K::prismMultiband, "Prism Multiband (EQ Three face)", 1, demo, { { lynx::dyn::prism::eqThreeFace, 1.0f } } } })
+                    editorCpu->cases.push_back (c);
+        }
+        // round 190zv-C1: LYNX_EDITORCPU_SET=190zv-c1: the FL Studio Mobile tab pages it changed (Pocket Waveshaper, Multiband,
+        // Reverb 2, Reverb, Reverb Classic) and the Pocket SuperSaw channel window's FLM page, idle (an idle page paints nothing)
+        if (juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORCPU_SET", {}) == "190zv-c1")
+        {
+            editorCpu->cases.clear();
+            for (const auto& c : std::vector<EditorCpuRun::Case> { { K::pocketWaveshaper, "Pocket Waveshaper", 1, false }, { K::pocketMultiband, "Pocket Multiband Compressor", 1, false },
+                                                                  { K::pocketReverb2, "Pocket Reverb 2", 1, false }, { K::pocketReverb, "Pocket Reverb", 1, false },
+                                                                  { K::pocketReverbClassic, "Pocket Reverb Classic", 1, false }, { K::pocketReverb, "Pocket SuperSaw (channel window)", 3, false } })
+                editorCpu->cases.push_back (c);
+        }
+        // round 190zv (sub-round C2): LYNX_EDITORCPU_SET=190zv: Distructor's tinted module pages and the new Platter /
+        // Soundboard pages, idle and animating
+        if (juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORCPU_SET", {}) == "190zv")
+        {
+            editorCpu->cases.clear();
+            for (const auto demo : { false, true })
+                for (const auto& c : std::vector<EditorCpuRun::Case> { { K::distructor, "Distructor", 0, demo }, { K::platter, "Platter", 0, demo },
+                                                                      { K::soundboard, "Soundboard", 0, demo } })
                     editorCpu->cases.push_back (c);
         }
         editorCpu->done = [this] { juce::MessageManager::callAsync ([this] { editorCpu.reset(); quit(); }); };

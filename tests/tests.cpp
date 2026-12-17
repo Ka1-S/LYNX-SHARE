@@ -16201,6 +16201,7 @@ TEST (newtone_rack_follows_transport)
 #include "HardcoreTests.inc"
 #include "DistructorTests.inc"
 #include "Fxui190zjTests.inc" // round 190zj (sub-round fxui)
+#include "Fxcap190zvC2Tests.inc" // round 190zv (sub-round C2)
 
 // --- missing files (core/MissingFiles.h) ------------------------------------------------------------------------
 
@@ -18337,6 +18338,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Pr190jvTests.inc" // round 190jv: Piano roll Scale highlighting › Automatic (FL's key guess)
 #include "PrArp190jvTests.inc" // round 190jv: FL's Piano roll arpeggiator patterns (TPRArpForm law)
 #include "Flm190jvTests.inc" // round 190jv: FL Studio Mobile racks with several instruments / an effect first (BUILD-LIST 19)
+#include "FlmApp190zvTests.inc" // round 190zv: the "FL Studio Mobile" generator (the whole app) plays its instrument channel
 #include "FlmExport190ogTests.inc" // round 190og: Save a copy as FL Studio Mobile project (.flm), the writer, the LYNX chunk
 #include "Spin190kbTests.inc" // round 190kb: the worker pool's waiting (statistics, tuning, bounded task-graph waits, adaptive spin)
 #include "Beat190krTests.inc" // round 190kr: the worker pool wakes only the workers a chunk's work needs; the same samples
@@ -18609,3 +18611,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Engine190zuTests.inc" // round 190zu (0.1.35 engine part 10, lead): item 4, solo renders of stretched audio clips repeat
 #include "Engine190zuATests.inc" // round 190zu-A (190zq decision 1): automated values move inside their units (RackState::unitSplit, revision 23 LYNX songs); old law kept for rev 22 / FL
 #include "Decision190zuCTests.inc" // round 190zu-C (190zq owner decisions 9 / 11 / 12): Live's sidechain tap points + mono, export dither kinds, dB pan laws
+#include "LiveAutoFilter190zvATests.inc" // round 190zv-A (0.1.35 B4 Live rows): Live Auto Filter modulation laws (Peak Controller / Filter, revision 24)

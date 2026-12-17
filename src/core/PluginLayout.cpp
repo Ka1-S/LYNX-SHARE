@@ -20,6 +20,7 @@
 #include "core/MaximusFx.h"
 #include "core/MixSuite.h"
 #include "core/MultibandDelayFx.h"
+#include "core/Soundboard.h" // (round 190zv: Soundboard's page shows Ratio / Radius by the object)
 #include "core/StateParams.h"
 #include "core/Toxic.h"
 
@@ -2467,6 +2468,109 @@ Layout timeprismLayout()
     return l;
 }
 
+Layout captionsAbove (Layout l); // (below)
+
+// round 190zv (sub-round C2, ledger B-Platter 86673e): Platter, LYNX's record-wear effect (Live's Vinyl Distortion imports
+// onto it). Live's panel, left to right and top to bottom [Live 12 Vinyl Distortion panel shot at 100 %,
+// /mnt/e/lynx-work/fxcap035_190zv/gui/liveshots/live-vinyl-corpus-looper-100.png]: TRACING MODEL — its band picture, then
+// On, the band's drive, Freq, B (the band's width); PINCH — Soft | Hard, Stereo | Mono, its band picture, On, drive,
+// Freq, B; on the right CRACKLE (Volume, Density) over Drive. Live's number boxes are LYNX's number boxes (drag to
+// change, or step with the arrows); the band pictures are LYNX's own, drawn from Platter's own band filters (ui/DesignDisplays.inc "platterband")
+Layout platterLayout()
+{
+    Layout l;
+    l.width = 500;
+    l.height = 340;
+    auto& v = l.items;
+    struct Band
+    {
+        const char *title, *on, *drive, *freq, *width;
+        float y;
+    };
+    v.push_back (label (16, 8, 300, 18, TR_NOOP ("Tracing Model"), alignLeft));
+    v.push_back (label (16, 156, 70, 24, TR_NOOP ("Pinch"), alignLeft));
+    v.push_back (tabs (90, 156, 128, 24, "Hard", "Soft|Hard", { 0.0f, 1.0f })); // (each word translated alone)
+    v.push_back (tabs (232, 156, 148, 24, "Mono", TR_NOOP ("Stereo|Mono"), { 0.0f, 1.0f }));
+    for (const auto& b : { Band { "Tracing", "Tracing", "Tracing drive", "Tracing freq.", "Tracing width", 28 },
+                           Band { "Pinch", "Pinch", "Pinch drive", "Pinch freq.", "Pinch width", 186 } })
+    {
+        v.push_back (display (16, b.y, 364, b.title[0] == 'T' ? 84.0f : 106.0f, "platterband", b.on));
+        const auto row = b.y + (b.title[0] == 'T' ? 92.0f : 114.0f);
+        v.push_back (toggle (16, row, 44, 24, b.on, TR_NOOP ("On"), boxed));
+        v.push_back (stepper (66, row, 52, 24, b.drive, nullptr, 0));
+        v.push_back (label (124, row, 50, 24, TR_NOOP ("Freq")));
+        v.push_back (stepper (178, row, 108, 24, b.freq, nullptr, 0));
+        v.push_back (label (292, row, 22, 24, "B"));
+        v.push_back (stepper (318, row, 62, 24, b.width, nullptr, 0));
+    }
+    v.push_back (section (392, 8, 100, 254, TR_NOOP ("Crackle")));
+    v.push_back (dial (442, 86, 40, "Crackle volume", TR_NOOP ("Volume")));
+    v.push_back (dial (442, 186, 40, "Crackle density", TR_NOOP ("Density")));
+    v.push_back (dial (442, 298, 40, "Drive", TR_NOOP ("Drive")));
+    return captionsAbove (l);
+}
+
+// round 190zv (sub-round C2, ledger B-Soundboard aa2934 / B-LiveCorpus eb6812): Soundboard, LYNX's resonant body (Live's
+// Corpus imports onto it). Live's panel, left to right [the same Live shot]: the object panel — Type and Quality menus
+// over the object's picture, Decay and Material under it, Width / Pos. L / Pos. R beside it — with Bright, Inharm, Ratio
+// and Hit under the panel; Tune and Spread; the Filter (On, Freq, Bdwidth); Bleed, Gain, Dry/Wet. The picture is LYNX's
+// own (ui/DesignDisplays.inc "soundboardbody": the object by Type, the hit point and the two listening points). Live's
+// MIDI input strip, the note box under Tune, Fine (MIDI frequency) and the LFO section have no Soundboard control:
+// not shown. Ratio is Live's knob for the membrane and the plate; a pipe or a tube shows Radius in its place and Opening
+// in the panel [placement not on a capture: CAPTURE REQUEST in the round's NOTES]
+Layout soundboardLayout()
+{
+    Layout l;
+    l.width = 760;
+    l.height = 330;
+    auto& v = l.items;
+    namespace s = soundboard;
+    const auto tubeLo = s::kindValue (s::Kind::pipe) - 0.05f;
+    v.push_back (section (8, 8, 452, 210, nullptr, boxed));
+    // (whole-list translations: the words alone have other senses in the tables, e.g. Tube = a valve, High = treble)
+    v.push_back (menuOf (18, 16, 190, 22, "Type", nullptr, TR_NOOP ("Beam|Marimba|String|Membrane|Plate|Pipe|Tube")));
+    v.push_back (menuOf (220, 16, 90, 22, "Quality", nullptr, TR_NOOP ("Eco|Mid|High|Full")));
+    v.push_back (display (18, 44, 296, 136, "soundboardbody"));
+    v.push_back (label (18, 186, 52, 22, TR_NOOP ("Decay"), alignLeft));
+    v.push_back (stepper (72, 186, 72, 22, "Decay", nullptr, 0));
+    v.push_back (label (150, 186, 70, 22, TR_NOOP ("Material"), alignLeft));
+    v.push_back (stepper (222, 186, 72, 22, "Material", nullptr, 0));
+    v.push_back (when (label (302, 186, 62, 22, TR_NOOP ("Opening"), alignLeft), "Type", tubeLo, 1.0f));
+    v.push_back (when (stepper (366, 186, 84, 22, "Opening", nullptr, 0), "Type", tubeLo, 1.0f));
+    struct Field
+    {
+        float y;
+        const char *param, *caption;
+    };
+    for (const auto& f : { Field { 22, "Width", TR_NOOP ("Width") }, Field { 74, "Listen L", TR_NOOP ("Pos. L") }, Field { 126, "Listen R", TR_NOOP ("Pos. R") } })
+    {
+        v.push_back (label (330, f.y - 6, 120, 18, f.caption));
+        v.push_back (stepper (330, f.y + 12, 120, 20, f.param, nullptr, 0));
+    }
+    v.push_back (dial (66, 262, 36, "Brightness", TR_NOOP ("Bright"), bipolar));
+    v.push_back (dial (170, 262, 36, "Inharmonics", TR_NOOP ("Inharm"), bipolar));
+    {
+        auto ratio = when (dial (274, 262, 36, "Ratio", TR_NOOP ("Ratio")), "Type", 0.0f, tubeLo);
+        ratio.idleParam = "Type"; // (Live greys Ratio out unless the object is a membrane or a plate)
+        ratio.idleMin = 0.0f, ratio.idleMax = s::kindValue (s::Kind::membrane) - 0.05f;
+        v.push_back (ratio);
+    }
+    v.push_back (when (dial (274, 262, 36, "Radius", TR_NOOP ("Radius")), "Type", tubeLo, 1.0f));
+    v.push_back (dial (390, 262, 36, "Hit", TR_NOOP ("Hit")));
+    v.push_back (section (468, 8, 96, 314, nullptr, boxed));
+    v.push_back (dial (516, 62, 40, "Tune", TR_NOOP ("Tune")));
+    v.push_back (slider (Item::hslider, 478, 270, 76, 34, "Spread", TR_NOOP ("Spread"), bipolar));
+    v.push_back (section (572, 8, 88, 314, nullptr, boxed));
+    v.push_back (toggle (582, 16, 68, 22, "Filter", TR_NOOP ("Filter")));
+    v.push_back (dial (616, 150, 36, "Filter freq.", TR_NOOP ("Freq")));
+    v.push_back (dial (616, 262, 36, "Filter width", TR_NOOP ("Bdwidth")));
+    v.push_back (section (668, 8, 84, 314, nullptr, boxed));
+    v.push_back (dial (710, 62, 36, "Bleed", TR_NOOP ("Bleed")));
+    v.push_back (dial (710, 162, 36, "Gain", TR_NOOP ("Gain")));
+    v.push_back (dial (710, 262, 40, "Dry/Wet", TR_NOOP ("Dry/Wet")));
+    return captionsAbove (l);
+}
+
 // round 190fk: Anvil Bus, LYNX's drum-bus processor (the editor draws the forged-steel look, ui/PluginArtEffects.inc).
 // Round 190gx: the controls in the reference's four columns, top to bottom [Live 12.4 Drum Buss panel shot,
 // /mnt/e/lynx-work/live190gu/drumbus/live-drumbuss-panel-type0-drive25.png]: Drive, the three types stacked, Trim, Comp |
@@ -4201,7 +4305,9 @@ const std::vector<EffectKind>& ownLayoutKinds()
                                                  EffectKind::crossover, EffectKind::pitchShift, EffectKind::freqShift, EffectKind::rhythmGain,
                                                  EffectKind::volumeGate,
                                                  // round 190yz
-                                                 EffectKind::timeprism };
+                                                 EffectKind::timeprism,
+                                                 // round 190zv (sub-round C2)
+                                                 EffectKind::platter, EffectKind::soundboard };
     return kinds;
 }
 
@@ -4282,6 +4388,8 @@ const Layout& layoutFor (EffectKind kind)
         case EffectKind::anvilBus: l = anvilLayout(); break;
         case EffectKind::diptych: l = diptychLayout(); break; // round 190vk
         case EffectKind::timeprism: l = timeprismLayout(); break; // round 190yz
+        case EffectKind::platter: l = platterLayout(); break; // round 190zv (sub-round C2)
+        case EffectKind::soundboard: l = soundboardLayout(); break; // round 190zv (sub-round C2)
         case EffectKind::surroundPanner: l = surroundPannerLayout(); break; // round 190ya
         case EffectKind::epochVerb: l = captionsAbove (epochVerbLayout()); break;
         case EffectKind::atrium: l = captionsAbove (atriumLayout()); break;

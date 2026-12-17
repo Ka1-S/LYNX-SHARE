@@ -5,13 +5,21 @@
 TEST (pocketui190yz_page_captions_are_translated_and_pages_registered)
 {
     using namespace i18ntest;
-    const auto pages = readFile ("src/ui/PocketEditors190yz.inc");
+    // (round 190zv-C1: and FL Studio Mobile's SuperSaw page, src/ui/PocketSuperSawPage.inc, its tr ("...") texts too)
+    const auto saw = readFile ("src/ui/PocketSuperSawPage.inc");
+    const auto pages = readFile ("src/ui/PocketEditors190yz.inc") + saw;
     std::set<std::string> keys;
     for (std::size_t at = pages.find ("TR_NOOP (\""); at != std::string::npos; at = pages.find ("TR_NOOP (\"", at + 1))
     {
         const auto from = at + 10;
         keys.insert (pages.substr (from, pages.find ('"', from) - from));
     }
+    for (std::size_t at = saw.find ("tr (\""); at != std::string::npos; at = saw.find ("tr (\"", at + 1))
+    {
+        const auto from = at + 5;
+        keys.insert (saw.substr (from, saw.find ('"', from) - from));
+    }
+    CHECK (keys.count ("ModWheel Amount") == 1 && keys.count ("{0} Voices") == 1);
     CHECK (keys.size() > 60);
     int tables = 0, missing = 0;
     for (const auto& entry : std::filesystem::directory_iterator ("resources/i18n"))
@@ -28,6 +36,7 @@ TEST (pocketui190yz_page_captions_are_translated_and_pages_registered)
     }
     CHECK (tables == 14);
     CHECK (missing == 0);
+    CHECK (readFile ("src/ui/ChannelSettings.cpp").find ("#include \"ui/PocketSuperSawPage.inc\"") != std::string::npos);
     const auto editors = readFile ("src/ui/ProEditors.cpp");
     for (const auto* cls : { "PocketCompressorEditor", "PocketAutoduckEditor", "PocketFlangerEditor", "PocketPhaserEditor", "PocketSpacerEditor",
                              "PocketSpreaderEditor", "PocketTremoloEditor", "PocketWowFlutterEditor", "PocketWaveshaperEditor", "PocketCombEditor",
