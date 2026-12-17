@@ -324,7 +324,34 @@ private:
         {
             const auto n = b.count;
             float sl = 0.0f, sr = 0.0f;
-            for (int i = 0; i < n; ++i)
+            int i = 0;
+            // Round 191a-C (CPU, the same bits): four partials' rotations and amplitude steps in SSE lanes (the scalar
+            // loop's float operations per lane), then their products added to the sums one by one in the partials' order
+            for (; i + 4 <= n; i += 4)
+            {
+                const auto re = _mm_loadu_ps (b.re.data() + i), im = _mm_loadu_ps (b.im.data() + i);
+                const auto wr = _mm_loadu_ps (b.wr.data() + i), wi = _mm_loadu_ps (b.wi.data() + i);
+                const auto nr = _mm_sub_ps (_mm_mul_ps (re, wr), _mm_mul_ps (im, wi));
+                const auto ni = _mm_add_ps (_mm_mul_ps (re, wi), _mm_mul_ps (im, wr));
+                _mm_storeu_ps (b.re.data() + i, nr);
+                _mm_storeu_ps (b.im.data() + i, ni);
+                const auto aL = _mm_add_ps (_mm_loadu_ps (b.ampL.data() + i), _mm_loadu_ps (b.dAmpL.data() + i));
+                const auto aR = _mm_add_ps (_mm_loadu_ps (b.ampR.data() + i), _mm_loadu_ps (b.dAmpR.data() + i));
+                _mm_storeu_ps (b.ampL.data() + i, aL);
+                _mm_storeu_ps (b.ampR.data() + i, aR);
+                alignas (16) float pl[4], pr[4];
+                _mm_store_ps (pl, _mm_mul_ps (ni, aL));
+                _mm_store_ps (pr, _mm_mul_ps (ni, aR));
+                sl += pl[0];
+                sl += pl[1];
+                sl += pl[2];
+                sl += pl[3];
+                sr += pr[0];
+                sr += pr[1];
+                sr += pr[2];
+                sr += pr[3];
+            }
+            for (; i < n; ++i)
             {
                 const auto re = b.re[(std::size_t) i], im = b.im[(std::size_t) i];
                 const auto nr = re * b.wr[(std::size_t) i] - im * b.wi[(std::size_t) i];
