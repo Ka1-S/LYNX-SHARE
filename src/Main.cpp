@@ -1460,6 +1460,19 @@ public:
                 return;
         }
 
+        if (args.contains ("--bridge32bench"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX.exe --bridge32bench <plugin 32-bit .dll> <its 64-bit .dll> report.txt (round 190zu-C): the cost of the
+            // 32-bit bridge against the same plugin in LYNX's process and in a 64-bit separate process (engine/Bridge32Test.cpp)
+            const auto i = args.indexOf ("--bridge32bench");
+            setApplicationReturnValue (lynx::runBridge32Bench (args[i + 1].unquoted(), args[i + 2].unquoted(), args[i + 3].unquoted()));
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
+
         if (args.contains ("--bridge32test"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
@@ -3590,6 +3603,16 @@ public:
             const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
             const auto result = round190zgbCheck (log, shots);
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190zgb=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--dec190zuctest"))
+        {
+            // LYNX --dec190zuctest report.txt (round 190zu-C: the .lynx fields sideTap / sideMono / panLawDb; src/Decision190zuCCheck.inc)
+            juce::String log;
+            const auto result = decision190zuCCheck (log);
+            juce::File (args[args.indexOf ("--dec190zuctest") + 1].unquoted()).replaceWithText (log + "dec190zuc=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -23362,6 +23385,10 @@ private:
     // --rtstress --backuptest N (round 177d): while the project plays, a device's MIDI clock (10/s) and active sensing
     // (3/s) arrive, and the project counts as changed. N > 0 also forces a backup every N seconds on top of the timed ones.
     // The report tells how many backups were written, when, and what the MIDI counters did.
+    // --rtstress --savetest N [--savedir folder] (round 190zu-C, M-saveLoad 00d385): the same, but each forced write is the
+    // in-app save (Ctrl+S: plugin states read on the message thread, the file written on a worker) into the folder; the
+    // report adds the longest message-thread stall (the 100 ms timer's late ticks), each save's call and write times and
+    // the callbacks' load histogram while a save runs (from its call to 0.5 s after its file is written) against the rest
     struct BackupTest final : juce::Timer
     {
         lynx::AudioEngine* engine = nullptr;
@@ -23370,9 +23397,39 @@ private:
         int ticks = 0, forced = 0;
         std::uint64_t seenOver = 0, seenNear = 0;
         juce::String misses; // each callback over (or near) its deadline: how long after the last forced backup
+        // round 190zu-C: the save test
+        bool saves = false;
+        juce::File saveDir;
+        double lastTickMs = 0.0, longestGapMs = 0.0;
+        struct Tally // (shared with the save's completion, which may come after the test ended)
+        {
+            double savingUntilMs = 0.0, longestWriteMs = 0.0;
+            bool writing = false;
+            int written = 0;
+            juce::String log;
+        };
+        std::shared_ptr<Tally> tally = std::make_shared<Tally>();
+        std::array<std::uint64_t, lynx::RtStats::bins> seenHist {}, histSaving {}, histOther {};
+        std::uint64_t overSaving = 0, nearSaving = 0, overOther = 0, nearOther = 0;
 
         void timerCallback() override
         {
+            if (saves) // (round 190zu-C) the message thread's stall, and the callbacks' loads since the last tick
+            {
+                const auto t = juce::Time::getMillisecondCounterHiRes();
+                if (lastTickMs > 0.0)
+                    longestGapMs = juce::jmax (longestGapMs, t - lastTickMs);
+                lastTickMs = t;
+                const auto s = engine->getRtStats().snapshot();
+                const auto inSave = tally->writing || t < tally->savingUntilMs;
+                for (std::size_t b = 0; b < s.histogram.size(); ++b)
+                {
+                    (inSave ? histSaving : histOther)[b] += s.histogram[b] - seenHist[b];
+                    seenHist[b] = s.histogram[b];
+                }
+                (inSave ? overSaving : overOther) += s.overBudget - seenOver;
+                (inSave ? nearSaving : nearOther) += s.nearBudget - seenNear;
+            }
             engine->injectMidiInput (juce::MidiMessage (0xf8));
             if (++ticks % 3 == 0)
                 engine->injectMidiInput (juce::MidiMessage (0xfe));
@@ -23385,12 +23442,29 @@ private:
                 seenOver = s.overBudget;
                 seenNear = s.nearBudget;
             }
-            if (everyMs > 0.0 && now - lastForcedMs >= everyMs)
+            if (everyMs > 0.0 && now - lastForcedMs >= everyMs && ! (saves && tally->writing))
             {
                 lastForcedMs = now;
                 ++forced;
-                ui->backupNowForTest();
-                longestCallMs = juce::jmax (longestCallMs, juce::Time::getMillisecondCounterHiRes() - now);
+                if (saves)
+                {
+                    tally->writing = true;
+                    const auto file = saveDir.getChildFile ("save-" + juce::String (forced % 2) + ".lynx");
+                    ui->saveNowForTest (file, [t = tally, now, file] {
+                        const auto end = juce::Time::getMillisecondCounterHiRes();
+                        t->writing = false;
+                        t->savingUntilMs = end + 500.0;
+                        ++t->written;
+                        t->longestWriteMs = juce::jmax (t->longestWriteMs, end - now);
+                        t->log << "    save " << t->written << ": written in " << juce::String (end - now, 1) << " ms (" << file.getSize() << " bytes)\n";
+                    });
+                }
+                else
+                    ui->backupNowForTest();
+                const auto call = juce::Time::getMillisecondCounterHiRes() - now;
+                longestCallMs = juce::jmax (longestCallMs, call);
+                if (saves)
+                    tally->log << "    save " << forced << ": message-thread call " << juce::String (call, 2) << " ms\n";
             }
         }
     };
@@ -23399,7 +23473,8 @@ private:
     void startBackupTest()
     {
         const auto& cli = juce::JUCEApplication::getCommandLineParameterArray();
-        const auto at = cli.indexOf ("--backuptest");
+        const auto saveAt = cli.indexOf ("--savetest"); // (round 190zu-C)
+        const auto at = saveAt >= 0 ? saveAt : cli.indexOf ("--backuptest");
         auto* ui = mainWindow != nullptr ? dynamic_cast<lynx::MainComponent*> (mainWindow->getContentComponent()) : nullptr;
         if (at < 0 || ui == nullptr)
             return;
@@ -23407,6 +23482,16 @@ private:
         backupTest->engine = engine.get();
         backupTest->ui = ui;
         backupTest->everyMs = cli[at + 1].getDoubleValue() * 1000.0;
+        if (saveAt >= 0)
+        {
+            backupTest->saves = true;
+            const auto dirAt = cli.indexOf ("--savedir");
+            backupTest->saveDir = dirAt >= 0 && dirAt + 1 < cli.size() ? juce::File (cli[dirAt + 1].unquoted())
+                                                                      : juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lynx-savetest");
+            backupTest->saveDir.createDirectory();
+            if (backupTest->everyMs <= 0.0) // (--savetest 0: no save, the same statistics: the control run)
+                backupTest->everyMs = 0.0;
+        }
         backupTest->startMs = backupTest->lastForcedMs = juce::Time::getMillisecondCounterHiRes();
         // (the project counts as changed, so a backup has something to write; the Master's fader is down, so a long run
         // makes no sound: everything else is processed as usual)
@@ -23423,6 +23508,34 @@ private:
             return {};
         backupTest->stopTimer();
         juce::String text;
+        if (backupTest->saves) // (round 190zu-C)
+        {
+            auto& b = *backupTest;
+            const auto hist = [] (const std::array<std::uint64_t, lynx::RtStats::bins>& h) {
+                juce::String t;
+                std::uint64_t n = 0;
+                int top = -1;
+                for (std::size_t i = 0; i < h.size(); ++i)
+                {
+                    n += h[i];
+                    if (h[i] > 0)
+                    {
+                        t << " " << (int) (i * 10) << "%:" << (juce::int64) h[i];
+                        top = (int) i;
+                    }
+                }
+                return juce::String ((juce::int64) n) + " callbacks, highest bin " + (top >= 0 ? juce::String (top * 10) + "-" + juce::String (top * 10 + 10) + " %" : juce::String ("-"))
+                       + " |" + t;
+            };
+            text << "  save test: " << b.forced << " saves called, " << b.tally->written << " written; longest message-thread call "
+                 << juce::String (b.longestCallMs, 2) << " ms, longest write " << juce::String (b.tally->longestWriteMs, 1) << " ms; longest gap of the 100 ms timer "
+                 << juce::String (b.longestGapMs, 1) << " ms\n";
+            text << "  save test: while saving: over " << (juce::int64) b.overSaving << ", near " << (juce::int64) b.nearSaving << "; " << hist (b.histSaving) << "\n";
+            text << "  save test: otherwise:    over " << (juce::int64) b.overOther << ", near " << (juce::int64) b.nearOther << "; " << hist (b.histOther) << "\n";
+            text << b.tally->log;
+            backupTest.reset();
+            return text;
+        }
         const auto played = engine->getMidiPlayed();
         text << "  backup test: MIDI light count " << (int) engine->getMidiActivity() << ", played count " << (int) played << " (clock and active sensing only)\n";
         text << "  backup test: " << backupTest->forced << " forced, longest forced call on the message thread "
@@ -27253,6 +27366,7 @@ private:
 #include "Round190zgACheck.inc" // round 190zg-A: audit B7 + B8 part 3, layouts (Clip-launch, Simple, Start page, toolbar)
 #include "Round190zgBCheck.inc" // round 190zg-b: keys in the key map, palette context menus, screen-reader handlers
 #include "Round190znBCheck.inc" // round 190zn-B: 0.1.35 issues #515 (stale Alt+drag on X11), #514 (header knob menu), #516 (hide / rename in the list)
+#include "Decision190zuCCheck.inc" // round 190zu-C: the .lynx fields of the sidechain tap point and the dB pan laws
 #include "Round190yeCheck.inc" // round 190ye: audit batch B13 (UI text, window behaviour), the owner's X1-X4
 #include "Round190yiCheck.inc" // round 190yi: NOTES-SWEEP must-haves (A15a, B33, B38, C19)
 #include "Round190ylCheck.inc" // round 190yl: audit B7 / B8 and 190vp's S owner questions
@@ -30212,6 +30326,8 @@ private:
                         const auto mode = args[args.indexOf ("--dither") + 1];
                         options.dither = mode == "none" ? lynx::exportopts::DitherMode::none
                                          : mode == "tpdf" ? lynx::exportopts::DitherMode::tpdf
+                                         : mode == "rectangular" ? lynx::exportopts::DitherMode::rectangular // (round 190zu-C)
+                                         : mode == "psycho" ? lynx::exportopts::DitherMode::psycho
                                                           : lynx::exportopts::DitherMode::shaped;
                     }
                     report << "bits=" << (output.hasFileExtension ("flac") ? options.flacBits : output.hasFileExtension ("aif;aiff") ? options.aiffBits : options.wavBits)

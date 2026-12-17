@@ -15332,3 +15332,19 @@ countries: id
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Tampilkan plugin tersembunyi"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Pena: seret menggambar kurva bebas  (Linux: jika Alt+seret memindahkan jendela, atur tombol pindah window manager ke Super)"
+
+# round 190zu-C (sidechain tap point, export dither kinds, dB pan laws)
+"Tap point" = "Titik ambil"
+"Pre FX" = "Pre FX"
+"Post FX" = "Post FX"
+"Post Mixer" = "Post Mixer"
+"Rectangular" = "Persegi"
+"Psychoacoustic (F-weighted)" = "Psikoakustik (bobot F)"
+"-3 dB (constant power)" = "-3 dB (daya konstan)"
+"-4.5 dB" = "-4.5 dB"
+"-6 dB (linear)" = "-6 dB (linear)"
+"0 dB (balance)" = "0 dB (keseimbangan)"
+"The dB laws (LYNX, as REAPER and Pro Tools name them): the center's level against a side panned hard; Mixer inserts only." = "Hukum dB (LYNX, dinamai seperti REAPER dan Pro Tools): level tengah dibandingkan satu sisi yang di-pan penuh; hanya insert Mixer."
+"S-curve (FL)" = "Kurva S (FL)"
+"Equal gain" = "Gain sama"
+"Crossfade shape" = "Bentuk crossfade"

@@ -146,14 +146,19 @@ struct GlueStatic
 GlueStatic glueStatic (int index) noexcept;
 // Compressor's look-ahead choices [DOC]: 0, 1, 10 ms
 double compressorLookaheadMs (int index) noexcept;
-// A side-chain input the device names: the set's track id (−1 = none or not a track), and whether Live taps it
-// somewhere LYNX cannot (LYNX's side chain is the insert's post-fader output)
+// A side-chain input the device names: the set's track id (−1 = none or not a track), Live's tap point (round 190zu-C:
+// EffectSlot::SideTap — "TrackOut" Post Mixer, "PreFxOut" Pre FX, "PostFxOut" Post FX) and whether Live taps it
+// somewhere LYNX cannot (inside the track's device chain: then LYNX takes the insert's output)
 struct SideInput
 {
     bool on = false;
     int trackId = -1;
     bool otherTap = false;
+    std::uint8_t tap = 0; // (int) EffectSlot::SideTap
 };
+// Live's routing name of a tap point ("TrackOut", "PreFxOut", "PostFxOut") and its chooser's text (round 190zu-C)
+const char* liveSideTapName (std::uint8_t tap) noexcept;
+const char* liveSideTapText (std::uint8_t tap) noexcept;
 // (exposed for lot 2: Gate, Multiband Dynamics and the Expand mode read the same routing)
 SideInput sideInputOf (const xml::Element& device);
 bool compressorToCrest (const xml::Element& device, EffectSlot& slot, Notes& notes, SideInput& side);

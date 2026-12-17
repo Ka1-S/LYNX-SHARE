@@ -587,11 +587,17 @@ bool RenderAhead::computePartition (const RackState& state, const Block& block, 
         const auto& effects = song.mixer[(std::size_t) t].effects;
         const auto* connections = (std::size_t) t < state.slotConnections.size() ? &state.slotConnections[(std::size_t) t] : nullptr;
         for (std::size_t i = 0; i < effects.size(); ++i)
+        {
             for (const auto source : { effects[i].sidechain, effects[i].sidechain2,
                                        connections != nullptr && i < connections->size() ? (*connections)[i].mainSource : -1,
                                        connections != nullptr && i < connections->size() ? (*connections)[i].sideSource : -1 })
                 if (okTrack (source) && source != t && p.live[(std::size_t) track (source)] == 0)
                     addSlot (RackRenderer::Split::Kind::track, source);
+            // (round 190zu-C: a Pre FX / Post FX sidechain reads the source's tap)
+            if (const auto tap = state.sideTapOf (effects[i]); tap >= 0 && tap < RackState::maxSendTaps && okTrack (effects[i].sidechain)
+                && effects[i].sidechain != t && p.live[(std::size_t) track (effects[i].sidechain)] == 0)
+                addSlot (RackRenderer::Split::Kind::tap, tap);
+        }
     }
     if (overflow)
         return false;

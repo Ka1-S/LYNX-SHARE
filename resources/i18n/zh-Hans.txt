@@ -15327,3 +15327,19 @@ countries: cn sg
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "显示隐藏的插件"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "画笔：拖动徒手绘制曲线  （Linux：若 Alt+拖动会移动窗口，请把窗口管理器的移动键设为 Super）"
+
+# round 190zu-C (sidechain tap point, export dither kinds, dB pan laws)
+"Tap point" = "取样点"
+"Pre FX" = "Pre FX"
+"Post FX" = "Post FX"
+"Post Mixer" = "Post Mixer"
+"Rectangular" = "矩形"
+"Psychoacoustic (F-weighted)" = "心理声学 (F 计权)"
+"-3 dB (constant power)" = "-3 dB (恒定功率)"
+"-4.5 dB" = "-4.5 dB"
+"-6 dB (linear)" = "-6 dB (线性)"
+"0 dB (balance)" = "0 dB (平衡)"
+"The dB laws (LYNX, as REAPER and Pro Tools name them): the center's level against a side panned hard; Mixer inserts only." = "dB 声像定律 (LYNX，沿用 REAPER 与 Pro Tools 的叫法)：中间位置相对于完全偏到一侧时的电平；仅用于 Mixer 插槽。"
+"S-curve (FL)" = "S 曲线 (FL)"
+"Equal gain" = "等增益"
+"Crossfade shape" = "交叉淡化形状"

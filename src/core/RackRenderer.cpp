@@ -1689,6 +1689,8 @@ void RackState::buildMixerGraph()
         }
     }
 
+    buildSideTaps(); // (round 190zu-C: after the sends' taps, so an old song's tap numbers stay as they were)
+
     mixerLayers.clear();
 
     for (auto t : mixerOrder)
@@ -3073,7 +3075,21 @@ MixerMatrix mixerMatrix (const MixerTrack& track, float volume, float pan, bool 
     return mixerMatrix (track, volume, pan, triangular, track.stereo);
 }
 
-MixerMatrix mixerMatrix (const MixerTrack& track, float volume, float pan, bool triangular, float stereo) noexcept
+void panLawGains (int dbLaw, float p, float& left, float& right) noexcept
+{
+    const auto a = (double) (std::clamp (p, -1.0f, 1.0f) + 1.0f) * 0.5; // 0 = hard left, 1 = hard right
+    const auto b = 1.0 - a;                                                // (each side from its own distance: symmetric, exact ends)
+    constexpr double halfPi = 1.5707963267948966;
+    switch (dbLaw)
+    {
+        case 1: left = (float) std::sin (b * halfPi), right = (float) std::sin (a * halfPi); break;
+        case 2: left = (float) std::sqrt (std::sin (b * halfPi) * b), right = (float) std::sqrt (std::sin (a * halfPi) * a); break;
+        case 3: left = (float) b, right = (float) a; break;
+        default: left = (float) std::min (1.0, 2.0 * b), right = (float) std::min (1.0, 2.0 * a); break;
+    }
+}
+
+MixerMatrix mixerMatrix (const MixerTrack& track, float volume, float pan, bool triangular, float stereo, int dbLaw) noexcept
 {
     // FL keeps the fader as an int (12800 = 0 dB), the pan ±6400 and the separation ±64; LYNX keeps them /16000,
     // /6400 and /64. Float arithmetic as FL's, the circular kernel in x87 extended precision (flvp::panLaw).
@@ -3081,7 +3097,7 @@ MixerMatrix mixerMatrix (const MixerTrack& track, float volume, float pan, bool 
     const auto p = std::clamp (pan, -1.0f, 1.0f);
     const auto sep = std::clamp (stereo, -1.0f, 1.0f);
     MixerMatrix m;
-    if (x == 1.0f && p == 0.0f && sep == 0.0f) // FL's fast path: exactly unity
+    if (x == 1.0f && p == 0.0f && sep == 0.0f && dbLaw == 0) // FL's fast path: exactly unity
     {
         m.ll = m.rr = track.invertPhase ? -1.0f : 1.0f;
         m.rl = m.lr = 0.0f;
@@ -3095,7 +3111,13 @@ MixerMatrix mixerMatrix (const MixerTrack& track, float volume, float pan, bool 
         if (track.invertPhase)
             g = -g;
         float gl, gr;
-        if (triangular) // FUN_006a39c0: the louder side keeps the level
+        if (dbLaw != 0) // round 190zu-C: a dB law (pure gains, no fold)
+        {
+            panLawGains (dbLaw, p, gl, gr);
+            gl *= g;
+            gr *= g;
+        }
+        else if (triangular) // FUN_006a39c0: the louder side keeps the level
         {
             const auto v = g * sqrt2 * sin45;
             if (std::signbit (p))
@@ -3106,7 +3128,7 @@ MixerMatrix mixerMatrix (const MixerTrack& track, float volume, float pan, bool 
         else
             flvp::panLaw (p, g * sqrt2, gl, gr);
         float fl = 0.0f, fr = 0.0f; // the share of each side that folds into the other
-        if (p != 0.0f)
+        if (p != 0.0f && dbLaw == 0)
         {
             if (p < 0.0f)
                 fl = 1.0f - gr / g;
@@ -6110,8 +6132,85 @@ void RackState::buildUnitSplit()
     unitSplit = true;
 }
 
+// Round 190zu-C (EffectSlot::sideTap / sideMono, E-routing dfa6c9): Live's sidechain tap points. An insert a slot's
+// sidechain listens to at its input (Pre FX) or after its slots (Post FX) gets a tap of that point (sendTaps, slot −2 /
+// −3); the slot reads it instead of the insert's output (FL's tap). No slot with a tap: nothing is made (old songs keep
+// their taps and their sound).
+void RackState::buildSideTaps()
+{
+    sidePreFxTap.clear();
+    sidePostFxTap.clear();
+    sideMono.clear();
+    const auto tracks = (int) song.mixer.size();
+    for (int t = 1; t < tracks; ++t)
+        for (std::size_t i = 0; i < song.mixer[(std::size_t) t].effects.size(); ++i)
+        {
+            const auto& slot = song.mixer[(std::size_t) t].effects[i];
+            if (slot.sideMono && slot.sidechain >= 0)
+            {
+                if (sideMono.size() < (std::size_t) tracks)
+                    sideMono.resize ((std::size_t) tracks);
+                auto& list = sideMono[(std::size_t) t];
+                if (list.size() <= i)
+                    list.resize (i + 1);
+                list[i] = std::make_shared<std::array<float, 2 * SideLine::capacity>>();
+            }
+            const auto source = slot.sidechain;
+            if (slot.sideTap == EffectSlot::SideTap::postMixer || source <= 0 || source >= tracks || source == t)
+                continue;
+            if (sidePreFxTap.empty())
+            {
+                sidePreFxTap.assign ((std::size_t) tracks, -1);
+                sidePostFxTap.assign ((std::size_t) tracks, -1);
+            }
+            const auto post = slot.sideTap == EffectSlot::SideTap::postFx;
+            auto& tap = (post ? sidePostFxTap : sidePreFxTap)[(std::size_t) source];
+            if (tap < 0 && (int) sendTaps.size() < maxSendTaps)
+            {
+                tap = (int) sendTaps.size();
+                sendTaps.push_back ({ source, post ? -3 : -2, 0 });
+            }
+        }
+}
+
+float* RackState::sideMonoBuffer (int track, int slot) const noexcept
+{
+    if ((std::size_t) track >= sideMono.size() || (std::size_t) slot >= sideMono[(std::size_t) track].size())
+        return nullptr;
+    auto* b = sideMono[(std::size_t) track][(std::size_t) slot].get();
+    return b != nullptr ? b->data() : nullptr; // (the slot's own buffer: only this slot's renderer writes it)
+}
+
+int RackState::sideTapOf (const EffectSlot& slot) const noexcept
+{
+    if (slot.sideTap == EffectSlot::SideTap::postMixer || slot.sidechain < 0 || (std::size_t) slot.sidechain >= sidePreFxTap.size())
+        return -1;
+    return (slot.sideTap == EffectSlot::SideTap::postFx ? sidePostFxTap : sidePreFxTap)[(std::size_t) slot.sidechain];
+}
+
+void RackRenderer::writeSideTap (const RackState& state, int t, bool postFx, bool silent, const float* l, const float* r, int n) noexcept
+{
+    const auto& taps = postFx ? state.sidePostFxTap : state.sidePreFxTap;
+    const auto tap = (std::size_t) t < taps.size() ? taps[(std::size_t) t] : -1;
+    if (tap < 0 || tap >= RackState::maxSendTaps || silent || trackZeros (t))
+        return; // (not written: tapActive stays 0, the listeners hear silence)
+    std::memcpy (tapBuffer (tap, 0), l, sizeof (float) * (std::size_t) n);
+    std::memcpy (tapBuffer (tap, 1), r, sizeof (float) * (std::size_t) n);
+    tapActive[(std::size_t) tap] = 1;
+}
+
+std::pair<const float*, const float*> monoSidechain (const float* l, const float* r, float* out, int n) noexcept
+{
+    if (l == nullptr || r == nullptr)
+        return { l, r };
+    n = std::min (n, RackState::SideLine::capacity);
+    for (int i = 0; i < n; ++i)
+        out[i] = 0.5f * (l[i] + r[i]);
+    return { out, out };
+}
+
 std::pair<const float*, const float*> RackRenderer::sideInput (const RackState& state, int track, int index, int k, int source,
-                                                              bool sounding, int n) noexcept
+                                                              bool sounding, int n, const float* fromL, const float* fromR) noexcept
 {
     const RackState::SideLine* line = nullptr;
     if ((std::size_t) track < state.sideLines.size() && (std::size_t) index < state.sideLines[(std::size_t) track].size())
@@ -6119,8 +6218,10 @@ std::pair<const float*, const float*> RackRenderer::sideInput (const RackState& 
     // FL's "When recording or not playing" source: no compensation now (as its routes)
     if (line != nullptr && pdcBypassNow && (std::size_t) source < state.bypassWhenIdle.size() && state.bypassWhenIdle[(std::size_t) source] != 0)
         line = nullptr;
+    const auto* inL = fromL != nullptr ? fromL : trackInput (source, 0); // (round 190zu-C: a Pre FX / Post FX tap)
+    const auto* inR = fromR != nullptr ? fromR : trackInput (source, 1);
     if (line == nullptr || line->delay == nullptr)
-        return sounding ? std::pair { trackInput (source, 0), trackInput (source, 1) } : std::pair<const float*, const float*> { nullptr, nullptr };
+        return sounding ? std::pair { inL, inR } : std::pair<const float*, const float*> { nullptr, nullptr };
     // round 190hq (B13): the source, as late as the slot's own input. A silent source still drains what the line holds.
     auto& delay = *line->delay;
     if (! sounding && delay.silent())
@@ -6130,7 +6231,7 @@ std::pair<const float*, const float*> RackRenderer::sideInput (const RackState& 
     auto* outR = out + RackState::SideLine::capacity;
     std::memset (out, 0, sizeof (float) * (std::size_t) n);
     std::memset (outR, 0, sizeof (float) * (std::size_t) n);
-    delay.mixInto (sounding ? trackInput (source, 0) : nullptr, sounding ? trackInput (source, 1) : nullptr, 1.0f, out, outR, n);
+    delay.mixInto (sounding ? inL : nullptr, sounding ? inR : nullptr, 1.0f, out, outR, n);
     return { out, outR };
 }
 
@@ -6142,8 +6243,16 @@ void RackRenderer::setSidechain (const RackState& state, const EffectSlot& slot,
         const auto source = second ? slot.sidechain2 : slot.sidechain;
         if (source < 0 || source == track || source >= (int) state.song.mixer.size())
             continue;
-        const auto active = (std::size_t) source < trackActive.size() && trackActive[(std::size_t) source] != 0;
-        const auto [left, right] = sideInput (state, track, index, second ? 1 : 0, source, active, n);
+        // round 190zu-C: a Pre FX / Post FX tap of the source (Live's), else its output (FL's); mono when asked
+        const auto tap = second ? -1 : state.sideTapOf (slot);
+        const auto tapped = tap >= 0 && tap < RackState::maxSendTaps;
+        const auto active = tapped ? tapActive[(std::size_t) tap] != 0
+                                   : (std::size_t) source < trackActive.size() && trackActive[(std::size_t) source] != 0;
+        auto [left, right] = sideInput (state, track, index, second ? 1 : 0, source, active, n, tapped ? tapBuffer (tap, 0) : nullptr,
+                                        tapped ? tapBuffer (tap, 1) : nullptr);
+        if (! second && slot.sideMono)
+            if (auto* mono = state.sideMonoBuffer (track, index))
+                std::tie (left, right) = monoSidechain (left, right, mono, n);
         if (second)
             effect.setSidechain2 (left, right);
         else
@@ -8764,7 +8873,7 @@ void RackRenderer::chunkMaster (const RackState& state, int numSamples, float* l
         const auto stereo = state.hasAutomation && ! state.mixerStereoAuto.empty() && state.mixerStereoAuto[0] >= 0
                                 ? automatedLevel (state, state.mixerStereoAuto[0], (separation + 1.0f) * 0.5f, 0) * 2.0f - 1.0f
                                 : separation;
-        level = mixerMatrix (master, volume, pan, song.panTriangular, stereo);
+        level = mixerMatrix (master, volume, pan, song.panTriangular, stereo, song.panLawDb); // (round 190zu-C: the dB law)
         target = master.muted ? MixerMatrix { 0.0f, 0.0f, 0.0f, 0.0f } : level;
         if (state.masterChannels > 2)
             bedGain = master.muted ? 0.0f : mixerMatrix (master, volume, 0.0f, song.panTriangular, 0.0f).ll;
@@ -10360,7 +10469,7 @@ void RackRenderer::processTrackT (const RackState& state, int t, int n, MeterBan
         const auto stereo = state.hasAutomation && (std::size_t) t < state.mixerStereoAuto.size() && state.mixerStereoAuto[(std::size_t) t] >= 0 // (round 190zc)
                                 ? automatedLevel (state, state.mixerStereoAuto[(std::size_t) t], (separation + 1.0f) * 0.5f, t) * 2.0f - 1.0f
                                 : separation;
-        level = mixerMatrix (track, volume, pan, state.song.panTriangular, stereo);
+        level = mixerMatrix (track, volume, pan, state.song.panTriangular, stereo, state.song.panLawDb); // (round 190zu-C: the dB law)
         if ((std::size_t) t < state.vcaChains.size() && ! state.vcaChains[(std::size_t) t].empty()) // VCA faders (round 177a)
         {
             auto g = 1.0f;
@@ -10426,6 +10535,7 @@ void RackRenderer::processTrackT (const RackState& state, int t, int n, MeterBan
     lastMeterGain[(std::size_t) t] = { std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f, 0.0f };
 
     tap (RecordSource::externalAndMixer, l, r);
+    writeSideTap (state, t, false, silent, l, r, n); // (round 190zu-C: Live's Pre FX sidechain tap)
 
     // an idle insert (round 166d, up to 500 of them): no effects, no built-in EQ and nothing came in this block. Its
     // output is silence whatever the fader does, so it stays inactive and the tracks it feeds skip it (the same
@@ -10452,6 +10562,7 @@ void RackRenderer::processTrackT (const RackState& state, int t, int n, MeterBan
 
     runEffects (state, t, n);
     tap (RecordSource::postEffects, l, r);
+    writeSideTap (state, t, true, silent, l, r, n); // (round 190zu-C: Live's Post FX sidechain tap)
     if (! state.song.cleanMixer && trackEqMayRun (state, track, t))
         store();
     if (moving != nullptr && (std::size_t) t < state.mixerEqBound.size() && state.mixerEqBound[(std::size_t) t] != 0)
@@ -10707,6 +10818,9 @@ void RackRenderer::importTrack (const RackState& state, int t, int n) noexcept
                 tapActive[(std::size_t) tap] = (char) take (split->tapSlot[(std::size_t) tap], tapBuffer (tap, 0), tapBuffer (tap, 1));
     if (const auto pre = (std::size_t) t < state.preTap.size() ? state.preTap[(std::size_t) t] : -1; pre >= 0 && pre < RackState::maxSendTaps)
         tapActive[(std::size_t) pre] = (char) take (split->tapSlot[(std::size_t) pre], tapBuffer (pre, 0), tapBuffer (pre, 1));
+    for (const auto* taps : { &state.sidePreFxTap, &state.sidePostFxTap }) // (round 190zu-C: its Pre FX / Post FX sidechain taps)
+        if (const auto tap = (std::size_t) t < taps->size() ? (*taps)[(std::size_t) t] : -1; tap >= 0 && tap < RackState::maxSendTaps)
+            tapActive[(std::size_t) tap] = (char) take (split->tapSlot[(std::size_t) tap], tapBuffer (tap, 0), tapBuffer (tap, 1));
 }
 
 void RackRenderer::shareTimesWith (RackRenderer& other) noexcept

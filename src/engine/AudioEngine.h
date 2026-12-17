@@ -1373,6 +1373,7 @@ public:
         int trimSamples = 0;  // PDC: discards this much from the start and renders the same amount extra at the end
         int ditherBits = 0;   // > 0: TPDF dither (with noise shaping unless ditherShaping is false) for this bit depth
         bool ditherShaping = true;
+        int ditherKind = -1;  // round 190zu-C: ≥ 0 = a DitherKind (core/Dither.h: rectangular, psycho…); −1 = by ditherShaping
         // FL's "HQ for all plugins": render qualities and HQ switches on (off: the playback quality)
         bool hqAllPlugins = true;
         // round 190zb_c: FL's Quality › Resampling, the sampler channels' interpolation (core/FlResampler.h index 1..9)

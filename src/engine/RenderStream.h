@@ -35,6 +35,7 @@ public:
         bool keepOvers = false;        // false: samples above 0 dBFS are clamped to ±1 first
         int ditherBits = 0;            // > 0: TPDF dither for this bit depth
         bool ditherShaping = true;
+        int ditherKind = -1;           // round 190zu-C: ≥ 0 = a DitherKind; −1 = by ditherShaping, as before
         juce::AudioFormatWriter* output = nullptr;
         std::function<void (const float*, const float*, int)> capture; // the kept samples, as `output` gets them
         // Round 190gj: while the length is still to be found (an exact length known only once the mix has ended:
@@ -44,7 +45,9 @@ public:
 
     explicit RenderStream (Setup s) : setup (std::move (s))
     {
-        if (setup.ditherBits > 0)
+        if (setup.ditherBits > 0 && setup.ditherKind >= 0)
+            dither.emplace (setup.ditherBits, (DitherKind) setup.ditherKind, setup.sampleRate);
+        else if (setup.ditherBits > 0)
             dither.emplace (setup.ditherBits, setup.ditherShaping);
     }
 

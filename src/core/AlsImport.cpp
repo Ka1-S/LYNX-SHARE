@@ -754,6 +754,7 @@ bool nativeEffectFrom (Ctx& ctx, const Element& d, EffectSlot& slot, std::vector
         if (it != ctx.insertOfTrack.end())
         {
             t->slot.sidechain = it->second;
+            t->slot.sideTap = (EffectSlot::SideTap) t->side.tap; // (round 190zu-C: Live's Pre FX / Post FX / Post Mixer)
             if (t->side.otherTap)
                 t->notes.approximated.push_back ("side-chain input taken after the source track's fader");
         }
@@ -3788,6 +3789,21 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
         const auto mixer = t.path ("DeviceChain/Mixer");
         m.volume = mapValue (ValueMap::fader, mixer.number ("Volume/Manual", 1));
         m.pan = (float) std::clamp (mixer.number ("Pan/Manual", 0), -1.0, 1.0);
+        // round 190zu-C (E-panLaws 822115): Live's Split Stereo Pan (Mixer/PanMode 1: one knob per side, SplitStereoPanL / R
+        // −1…1 [DATA: every Live 12 set writes PanMode 0 and the knobs at −1 / 1]). A LYNX insert has one pan and a stereo
+        // separation: the nearest is the knobs' middle as the pan and their spread as the width (narrowed toward mono, the
+        // sides swapped when the left knob is right of the right one); listed as approximated
+        if ((int) mixer.number ("PanMode", 0) == 1)
+        {
+            const auto l = std::clamp (mixer.number ("SplitStereoPanL/Manual", -1.0), -1.0, 1.0);
+            const auto r = std::clamp (mixer.number ("SplitStereoPanR/Manual", 1.0), -1.0, 1.0);
+            m.pan = (float) ((l + r) * 0.5);
+            const auto width = (r - l) * 0.5; // 1 = as recorded, 0 = mono
+            const auto fold = 1.0 - std::abs (width);
+            m.stereo = fold > 0.0 ? (float) std::clamp (std::log (4.0 * fold + 1.0) / std::log (5.0), 0.0, 1.0) : 0.0f;
+            m.swapChannels = width < 0.0;
+            ctx.note (&FlpImportReport::approximated, "Split Stereo Pan (as one pan and a stereo width)");
+        }
         m.muted = ! mixer.boolean ("Speaker/Manual", true);
         m.solo = mixer.boolean ("SoloSink", false);
         // round 190kc: Live's Crossfade Assign (CrossFadeState 0 A, 1 none, 2 B)

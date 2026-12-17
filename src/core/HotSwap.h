@@ -133,6 +133,8 @@ inline Target swapEffect (Song& song, const Target& target, EffectSlot fresh)
     {
         fresh.sidechain = slot.sidechain;
         fresh.sidechain2 = slot.sidechain2;
+        fresh.sideTap = slot.sideTap; // (round 190zu-C)
+        fresh.sideMono = slot.sideMono;
     }
     slot = std::move (fresh);
     return { Kind::effect, slot.instance.id };

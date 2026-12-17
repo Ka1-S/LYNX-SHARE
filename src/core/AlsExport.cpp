@@ -445,6 +445,7 @@ struct Exporter
     // its macros (the slot's parameters 0…15, 0..1 = Live's 0…127, as the import reads them) keep their envelopes
     std::map<std::pair<int, int>, int> rackDeviceAt;
     std::vector<int> exportReturns; // round 190kc: the inserts written as return tracks, in order
+    std::map<int, int> trackIdOfInsert; // round 190zu-C: insert → the Id of the Live track that carries it (side-chain sources)
 
     void note (const std::string& what)
     {
@@ -1166,6 +1167,15 @@ struct Exporter
         const auto device = doc.root();
         out = fromElement (device);
         out.value ("On/Manual", boolean (fx.enabled));
+        // round 190zu-C: the side-chain input names its source by this set's track Id and Live's tap point (Pre FX / Post FX
+        // / Post Mixer, EffectSlot::sideTap); the device as imported named the old set's Id
+        if (auto* target = out.at ("SideChain/RoutedInput/Routable/Target"); target != nullptr && fx.sidechain > 0)
+            if (const auto id = trackIdOfInsert.find (fx.sidechain); id != trackIdOfInsert.end())
+            {
+                target->set ("Value", "AudioIn/Track." + std::to_string (id->second) + "/" + alsdev::liveSideTapName ((std::uint8_t) fx.sideTap));
+                if (auto* lower = out.at ("SideChain/RoutedInput/Routable/LowerDisplayString"))
+                    lower->set ("Value", alsdev::liveSideTapText ((std::uint8_t) fx.sideTap));
+            }
         if (! fx.title.empty())
             out.value ("UserName", fx.title);
         ++result.liveDevicesWritten;
@@ -2552,6 +2562,10 @@ struct Exporter
         std::vector<int> trackIds (ordered.size());
         for (std::size_t i = 0; i < ordered.size(); ++i)
             trackIds[i] = 8 + (int) i;
+        trackIdOfInsert.clear();
+        for (std::size_t i = 0; i < ordered.size(); ++i)
+            if (ordered[i].insert > 0 && ordered[i].ownsInsert)
+                trackIdOfInsert.emplace (ordered[i].insert, trackIds[i]);
         std::vector<Node> nodes;
         int clipId = 0;
         for (std::size_t i = 0; i < ordered.size(); ++i)

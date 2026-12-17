@@ -7,6 +7,7 @@
 #include "core/Preferences.h"
 #include "core/ChordReadout.h"
 
+#include <mutex>
 #include <atomic>
 #include <map>
 #include <memory>
@@ -89,6 +90,9 @@ public:
     // which must outlive the window); --tempomarkershot paints it
     static juce::AlertWindow* buildSaveCopyWindow (const juce::String& json, std::shared_ptr<juce::TextEditor> list);
     void backupNowForTest() { autosave(); } // --rtstress --backuptest (round 177d)
+    // --rtstress --savetest (round 190zu-C, M-saveLoad 00d385): the in-app save (Ctrl+S's writeProjectFile) to `file`;
+    // `done` runs on the message thread once the file is written
+    void saveNowForTest (const juce::File& file, std::function<void()> done) { writeProjectFile (file, std::move (done), false); }
     // `restoreUserSettings`: load/save the workspace layout, key map and UI options from the user
     // settings (off for --snapshot, which must look the same on every machine).
     explicit MainComponent (AudioEngine& engine, bool restoreUserSettings = true);
@@ -246,7 +250,7 @@ public:
     void reopenProjectWindows (const std::vector<juce::String>& keys); // (round 190oa, DF-130)
     void applyProjectWindowLayout (const ProjectFile::WindowLayout& layout);
     bool layoutInSaves = false; // (--details190mrshot: the off-screen window keeps its layout in saves too)
-    void warnIfProjectTooBig (const juce::File& file); // round 190mr (DF-147)
+    void warnIfProjectTooBig (const juce::File& file, std::int64_t bytes = -1); // round 190mr (DF-147); bytes -1: read the file's size
     // round 190mr (DF-34): something dragged inside LYNX over a window button shows that window in front (FL's toolbar)
     void revealPanelUnderDrag();
     int dragRevealPanel = -1;
@@ -668,6 +672,17 @@ private:
     juce::PopupMenu menuForCustomize (const std::string& id);
     void menuItemSelected (int, int) override {}
     void rememberRecent (const juce::File& file);
+    // round 190zu-C: recentes.txt written on a worker (the newest text; the destructor waits for it)
+    struct RecentWriter
+    {
+        std::mutex mutex;
+        juce::String pending;
+        bool running = false;
+        juce::WaitableEvent idle { true };
+    };
+    std::shared_ptr<RecentWriter> recentWriter = std::make_shared<RecentWriter>();
+    juce::String recentWritten;
+    void writeRecentInBackground (const juce::String& text);
     void forgetRecent (const juce::File& file); // round 190yl: off File › Open recent's list (the start page's row menu)
     void locateRecent (const juce::File& file); // round 190yl: a moved project: off the list, then File › Open from its old folder
     // `picked`: the patterns picked in the Playlist picker when the menu opens from there (FL renders all of them)
@@ -782,9 +797,12 @@ private:
         std::function<void()> onSaved; // message thread, after a good write
         bool ok = false, backupOk = false, finished = false;
         juce::String error, backupError; // (backupError: why the copy failed; round 190xu, audit J-saveSafety row 1336)
+        std::int64_t bytes = -1; // round 190zu-C: the written file's size, known on the worker (-1: not written)
+        bool rotated = false;    // round 190zu-C: the worker rotated the backups after a good copy
         juce::WaitableEvent written { true }; // (manual reset: it stays signalled once the file is written)
     };
     std::shared_ptr<SaveJob> pendingSave;
+    std::int64_t pendingSaveBytes = -1; // round 190zu-C: the size of the file finishSave's onSaved reports (-1: unknown)
     // the copy of the song and the layout go to the worker; `onSaved` runs on the message thread after a good write
     void writeProjectInBackground (const juce::File& file, bool keepReplacedCopy, std::function<void()> onSaved);
     void finishSave (const std::shared_ptr<SaveJob>& job);
@@ -847,6 +865,9 @@ private:
     void startLiveFromCommandLine();     // --live-host code.txt / --live-join CODE|@code.txt (scripted GUI checks)
     void collectSamples();
     void rotateBackups (const juce::String& stem);
+    // round 190zu-C: the same for any thread (a save's worker rotates after its copy: the deletions waited on the disk's
+    // journal behind the project's write when they ran on the message thread)
+    static void rotateBackupsIn (const juce::File& folder, const juce::String& stem, int keep);
 public:
     // Round 190xd (audit W6 J-saveSafety): deletes the hidden ".<stem>_temp<hex>.lynx" files a save cut short left in
     // `folder` (stem "" = any project's; safety::isStaleSaveTemp) that are older than this session's start (a save running

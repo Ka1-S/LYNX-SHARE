@@ -15326,3 +15326,19 @@ countries: nl be
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Verborgen plugins tonen"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Pen: slepen tekent de curve uit de vrije hand  (Linux: verplaatst Alt+slepen het venster, stel dan de verplaatstoets van je windowmanager in op Super)"
+
+# round 190zu-C (sidechain tap point, export dither kinds, dB pan laws)
+"Tap point" = "Aftakpunt"
+"Pre FX" = "Pre FX"
+"Post FX" = "Post FX"
+"Post Mixer" = "Post Mixer"
+"Rectangular" = "Rechthoekig"
+"Psychoacoustic (F-weighted)" = "Psychoakoestisch (F-gewogen)"
+"-3 dB (constant power)" = "-3 dB (constant vermogen)"
+"-4.5 dB" = "-4.5 dB"
+"-6 dB (linear)" = "-6 dB (lineair)"
+"0 dB (balance)" = "0 dB (balans)"
+"The dB laws (LYNX, as REAPER and Pro Tools name them): the center's level against a side panned hard; Mixer inserts only." = "De dB-wetten (LYNX, genoemd zoals in REAPER en Pro Tools): het niveau van het midden tegenover een volledig naar één kant gepande kant; alleen Mixer-inserts."
+"S-curve (FL)" = "S-curve (FL)"
+"Equal gain" = "Gelijke versterking"
+"Crossfade shape" = "Crossfadevorm"

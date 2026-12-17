@@ -15329,3 +15329,19 @@ countries: jp
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "非表示のプラグインを表示"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "ペン: ドラッグでカーブをフリーハンド描画  (Linux: Alt+ドラッグでウィンドウが動く場合は、ウィンドウマネージャーの移動キーを Super に設定)"
+
+# round 190zu-C (sidechain tap point, export dither kinds, dB pan laws)
+"Tap point" = "取り出し位置"
+"Pre FX" = "Pre FX"
+"Post FX" = "Post FX"
+"Post Mixer" = "Post Mixer"
+"Rectangular" = "矩形"
+"Psychoacoustic (F-weighted)" = "心理音響 (F 特性)"
+"-3 dB (constant power)" = "-3 dB (定電力)"
+"-4.5 dB" = "-4.5 dB"
+"-6 dB (linear)" = "-6 dB (リニア)"
+"0 dB (balance)" = "0 dB (バランス)"
+"The dB laws (LYNX, as REAPER and Pro Tools name them): the center's level against a side panned hard; Mixer inserts only." = "dB 則 (LYNX、REAPER と Pro Tools の呼び方): 片側に振り切ったときに対するセンターのレベル。Mixer のインサートのみ。"
+"S-curve (FL)" = "S カーブ (FL)"
+"Equal gain" = "等ゲイン"
+"Crossfade shape" = "クロスフェードの形"
