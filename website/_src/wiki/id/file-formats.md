@@ -1,5 +1,6 @@
 ---
-source: 16fe8a573b
+source: a7efb8c109
+review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36
 ---
 LYNX SHARE menyimpan proyek sebagai file `.lynx`. Program ini juga membuka proyek dari program lain, memuat file audio yang umum, dan mengekspor audio, MIDI, dan proyek untuk program lain. Tabel mencantumkan setiap format di 0.1.33 alpha.
 
@@ -43,6 +44,8 @@ Proyek yang dibuka dari format program lain adalah impor. `File › Simpan` lalu
 | `.ncw` | Sebagai sample atau clip audio | Tidak | Sample terkompresi Kontakt |
 | `.fst` | Dari Browser | Tidak | Preset plugin bawaan FL Studio. Hanya untuk plugin yang memiliki engine di LYNX SHARE |
 | `.fsc` | Piano Roll dan Editor event | Piano Roll dan Editor event | File skor dan otomasi FL Studio |
+| `.agr` | `Impor file groove...` di Groove Pool | Tidak | File groove Ableton Live: timing dan aksen not dari templat, Base, Quantize, Timing, Random, dan Velocity. Groove Pool milik set Live ikut masuk bersama `.als` |
+| `.scr` | Tercantum di `Tata letak` pada menu keyboard ketik, dari folder `Typing to piano` milik FL Studio dan folder milik LYNX SHARE sendiri | Tidak | Tata letak keyboard ketik FL Studio. Sebagian: not tiap tombol dan tombol yang dikunci dibaca |
 | `.lynxpreset`, `.fxp`, `.fxb`, `.vstpreset` | `Muat file preset...` di menu preset plugin yang di-host | `Simpan preset...` dan `Ekspor file preset...` | Preset plugin pihak ketiga. `.fxp` dan `.fxb` untuk plugin VST2 dan `.vstpreset` untuk plugin VST3, dan hanya selama plugin berjalan di dalam LYNX SHARE |
 | File video | `File › Impor › File video...` menaruh video di Playlist | `Tulis juga video dengan mix ini` di jendela ekspor | Impor memakai decoder sistem di Windows dan macOS, dan membutuhkan FFmpeg di Linux. Ekspor membutuhkan FFmpeg |
 

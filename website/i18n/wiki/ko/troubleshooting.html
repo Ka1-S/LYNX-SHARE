@@ -34,6 +34,7 @@
 <ol><li><code>옵션 › 오디오 설정...</code> 메뉴를 엽니다.</li><li>드라이버를 고릅니다.</li><li>출력 장치를 고릅니다.</li></ol>
 <div class="tablewrap"><table><thead><tr><th>시스템</th><th>드라이버</th></tr></thead><tbody><tr><td>Windows</td><td>Windows Audio (WASAPI), DirectSound, ASIO, 내장 LYNX ASIO 드라이버</td></tr><tr><td>macOS</td><td>Core Audio</td></tr><tr><td>Linux</td><td>PipeWire(네이티브), JACK, ALSA. 처음 시작하면 LYNX SHARE는 이 중 장치가 있는 첫 번째 드라이버를 엽니다</td></tr></tbody></table></div>
 <p>ASIO는 Windows 드라이버 모델이어서 Windows에만 있습니다. <code>옵션 › 설정 마법사(언어, 오디오, 플러그인 폴더)...</code> 메뉴에서도 오디오 장치를 테스트합니다. <a href="/wiki/audio-setup/">오디오 설정</a>을 참고하세요.</p>
+<p>ASIO4ALL은 프로그램의 경로를 기준으로 프로그램마다 자체 장치 선택을 저장합니다. LYNX SHARE를 새로 설치했거나 새 버전을 다른 폴더에 넣으면 ASIO4ALL이 스스로 고른 장치로 시작할 수 있는데, 대개 사용하는 인터페이스가 아닙니다. ASIO4ALL에서 아무 소리도 들리지 않으면 <code>드라이버 설정...</code>를 클릭하고 거기서 인터페이스를 켜세요(다른 장치는 끄세요).</p>
 <h3 id="linux-the-sound-breaks-up">Linux: 소리가 끊김</h3>
 <p>오디오 스레드는 실시간 우선순위로 실행되어야 합니다.</p>
 <ol><li><code>옵션 › 오디오 설정...</code>를 열고 <code>상태</code>를 읽습니다. 오디오 스레드가 실시간 우선순위를 받았는지 표시됩니다.</li><li>받지 못했다면 rtkit를 설치하거나(<code>sudo apt install rtkit</code>, <code>sudo dnf install rtkit</code>, <code>sudo pacman -S rtkit</code>), JACK 환경처럼 실시간 제한이 설정된 <code>오디오</code> 그룹에 사용자를 추가합니다.</li><li>로그아웃했다가 다시 로그인합니다.</li></ol>

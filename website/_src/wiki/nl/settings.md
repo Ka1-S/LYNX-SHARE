@@ -1,5 +1,5 @@
 ---
-source: efa5939535
+source: d48e28015d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De pagina General van het venster Settings, met de paginatabs bovenaan](/assets/img/wiki/settings-general.webp)
@@ -58,6 +58,7 @@ Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Best
 | `Nootnamen`, `Zwarte toetsen` | Engelse, Germaanse of solfège-namen, met kruisen of mollen |
 | `Pluginstijl` | Het uiterlijk van de ingebouwde pluginvensters: automatisch, of één stijl voor elke plugin |
 | `Animaties`, `Animatiesnelheid` | Interface-animaties, en hoe vaak de afspeelkop en de meters bewegen |
+| `Tragere animatie terwijl LYNX SHARE op de achtergrond staat` | Windows en macOS: zolang een ander programma de focus heeft, bewegen de afspeelkop en de meters hoogstens 30 keer per seconde (standaard aan; bespaart CPU) |
 | `Tekenen met de GPU (Direct2D)` | Zet uit als het grafische stuurprogramma crasht of het scherm flikkert |
 | Opstarten | Splashscreen, opstartgeluid, en bij elke start op de achtergrond zoeken naar nieuwe plugins |
 | Bewerken | Typtoetsenbord als piano, kanaaleditors open houden, de seektijd onthouden, uitgerekte patternclips loopen |

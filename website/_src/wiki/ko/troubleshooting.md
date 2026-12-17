@@ -1,5 +1,5 @@
 ---
-source: 1bbce1aa88
+source: bdb709abb4
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 아래의 각 제목이 문제 하나입니다. 해당하는 문제가 없으면 끝에 설명한 대로 보고해 주세요.
@@ -92,6 +92,8 @@ LYNX.exe --safe-mode
 | Linux | PipeWire(네이티브), JACK, ALSA. 처음 시작하면 LYNX SHARE는 이 중 장치가 있는 첫 번째 드라이버를 엽니다 |
 
 ASIO는 Windows 드라이버 모델이어서 Windows에만 있습니다. `옵션 › 설정 마법사(언어, 오디오, 플러그인 폴더)...` 메뉴에서도 오디오 장치를 테스트합니다. [오디오 설정](/wiki/audio-setup/)을 참고하세요.
+
+ASIO4ALL은 프로그램의 경로를 기준으로 프로그램마다 자체 장치 선택을 저장합니다. LYNX SHARE를 새로 설치했거나 새 버전을 다른 폴더에 넣으면 ASIO4ALL이 스스로 고른 장치로 시작할 수 있는데, 대개 사용하는 인터페이스가 아닙니다. ASIO4ALL에서 아무 소리도 들리지 않으면 `드라이버 설정...`를 클릭하고 거기서 인터페이스를 켜세요(다른 장치는 끄세요).
 
 ### Linux: 소리가 끊김
 

@@ -1,5 +1,5 @@
 ---
-source: 1bbce1aa88
+source: bdb709abb4
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Elke kop hieronder is één probleem. Staat het jouwe er niet bij, meld het dan zoals aan het einde beschreven.
@@ -92,6 +92,8 @@ Als één project de crash veroorzaakt, gebruik dan `Bestand › Openen zonder p
 | Linux | PipeWire (native), JACK en ALSA. Bij een eerste start opent LYNX SHARE de eerste hiervan die apparaten heeft |
 
 ASIO is een Windows-drivermodel en bestaat alleen op Windows. `Opties › Installatiewizard (taal, audio, pluginmappen)...` test ook het audioapparaat. Zie [Audio instellen](/wiki/audio-setup/).
+
+ASIO4ALL onthoudt per programma een eigen apparaatkeuze, op basis van het pad van het programma. Een nieuwe installatie van LYNX SHARE, of een nieuwe versie in een andere map, kan starten op een apparaat dat ASIO4ALL zelf koos, vaak niet je interface. Hoor je niets met ASIO4ALL, klik dan op `Driverinstellingen...` en zet daar je interface aan (en de andere apparaten uit).
 
 ### Linux: het geluid valt weg
 

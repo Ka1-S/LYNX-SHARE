@@ -1,5 +1,5 @@
 ---
-source: 2ade46d778
+source: 547ea287b0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Die Seite Audio im Einstellungsfenster, noch ohne gewähltes Ausgabegerät](/assets/img/wiki/settings-audio.webp)
@@ -48,7 +48,8 @@ Unter Linux öffnet der erste Start das erste von PipeWire, JACK und ALSA, das G
 | `Testton abspielen` | Spielt einen Testton über das Ausgabegerät |
 | `Eingangsaudio aufnehmen` | Nimmt die ersten beiden Eingangskanäle in einem neuen Insert auf, wenn kein Insert scharfgeschaltet ist |
 | `Dateiformat` | Aufnahmen sind WAV 24-Bit oder WAV 32-Bit Float, mit der Samplerate des Geräts |
-| `Round Trip messen` | Spielt 8 Klicks vom `Ping-Ausgang` zum `Ping-Eingang` über ein Kabel oder Loopback und misst die Verzögerung, damit Takes dort landen, wo du gespielt hast |
+| `Round Trip messen` | Spielt 8 Klicks vom `Ping-Ausgang` zum `Ping-Eingang` über ein Kabel oder Loopback und misst die Verzögerung, damit Takes dort landen, wo du gespielt hast. Kommen die Klicks zu leise zurück (etwa bei einem fast ganz heruntergedrehten Kopfhörerausgang), folgt 3 Sekunden lang ein leises Rauschen, und die Verzögerung wird daraus bestimmt |
+| `Bei jedem Öffnen des Geräts neu messen` | Für ein Loopback, das angeschlossen bleibt: Der Round Trip kann sich bei jedem Treiberstart etwas ändern, daher läuft die Messung eine Sekunde nach dem Öffnen des Geräts erneut. Standardmäßig aus, weil dabei die Klicks auf dem Ping-Ausgang laufen |
 | `Feinabstimmung (Samples)` | Verschiebt jeden neuen Take. Positive Werte liegen in der Playlist früher |
 | `Metronom-Spur` | Die Mixer-Spur, über die das Metronom läuft. `---` ist der Master. Der Klick ist nie in einem Export |
 | `Abgeschnittene Noten beim Transport spielen` | Spielt Noten, die über die Startposition hinausgehen |
@@ -116,6 +117,8 @@ Beendet sich LYNX SHARE, während es ein Gerät öffnet, zum Beispiel weil der T
 - Wird mit PipeWire ein benanntes Gerät abgesteckt, fällt LYNX SHARE auf `System default` zurück und behält die Puffergröße.
 - Öffnet PipeWire das Gerät, fragt LYNX SHARE aber nie nach Audio, meldet eine Nachricht das nach anderthalb Sekunden. Das passiert, wenn kein Sitzungsmanager (WirePlumber) läuft, der die Streams verbindet. Starte ihn, zum Beispiel mit `systemctl --user start wireplumber`, oder wähle ALSA.
 - `Status` zeigt auch die CPU-Last des Audios und zählt Aussetzer (Buffer Underruns). Ist ein Eingang geöffnet, zeigt es die Eingangslatenz und die Gesamtlatenz (Round Trip): die gemessene, wenn `Round Trip messen` für dieses Setup ein Ergebnis hat, sonst die Angaben des Treibers.
+- Treiber melden oft weniger Verzögerung, als tatsächlich vorhanden ist. ASIO4ALL mit einem USB-Interface lässt etwa 4 ms weg, und `Windows Audio (gemeinsam)` kann viel mehr weglassen. Ohne Messung landen Takes dann um so viel zu spät. Miss den Round Trip einmal pro Treiber, Gerät, Samplerate und Puffergröße mit einem Kabel oder Loopback von einem Ausgang zu einem Eingang. Ohne Loopback kann nichts ihn messen, und es gelten die Angaben des Treibers.
+- ASIO4ALL merkt sich seine Geräteauswahl für jedes Programm. Bleibt LYNX SHARE mit ASIO4ALL stumm, klicke auf `Treibereinstellungen...` und schalte dort dein Interface ein.
 - Du kannst die Treiber und Geräte auflisten, ohne das Fenster zu öffnen. Siehe `--devices` unter [Kommandozeile](/wiki/command-line/).
 
 ## Von FL Studio kommend: seine Puffer-Optionen

@@ -1,5 +1,6 @@
 ---
-source: 16fe8a573b
+source: a7efb8c109
+review: machine-translated parts (.agr and .scr rows, round 190zx), native review due in 0.1.36
 ---
 LYNX SHARE는 프로젝트를 `.lynx` 파일로 저장합니다. 다른 프로그램의 프로젝트도 열고, 흔히 쓰는 오디오 파일을 불러오며, 오디오와 MIDI, 다른 프로그램용 프로젝트를 내보냅니다. 표에 0.1.33 알파의 모든 형식이 있습니다.
 
@@ -43,6 +44,8 @@ LYNX SHARE는 프로젝트를 `.lynx` 파일로 저장합니다. 다른 프로�
 | `.ncw` | 샘플 또는 오디오 클립으로 | 불가 | Kontakt의 압축 샘플 |
 | `.fst` | 브라우저에서 | 불가 | FL Studio 기본 플러그인의 프리셋. LYNX SHARE에 엔진이 있는 플러그인만 해당 |
 | `.fsc` | 피아노 롤과 이벤트 에디터 | 피아노 롤과 이벤트 에디터 | FL Studio 스코어 및 오토메이션 파일 |
+| `.agr` | Groove Pool의 `그루브 파일 가져오기...` | 불가 | Ableton Live 그루브 파일: 템플릿의 노트 타이밍과 악센트, Base, Quantize, Timing, Random, Velocity. Live 세트 자체의 Groove Pool은 `.als`와 함께 들어옵니다 |
+| `.scr` | 타이핑 키보드 메뉴의 `레이아웃` 아래에 표시되며, FL Studio의 `Typing to piano` 폴더와 LYNX SHARE 자체 폴더에서 가져옵니다 | 불가 | FL Studio 타이핑 키보드 레이아웃. 일부 지원: 키의 노트와 잠긴 키를 읽습니다 |
 | `.lynxpreset`, `.fxp`, `.fxb`, `.vstpreset` | 호스팅된 플러그인의 프리셋 메뉴에서 `프리셋 파일 불러오기...` | `프리셋 저장...`와 `프리셋 파일 내보내기...` | 서드파티 플러그인 프리셋. `.fxp`와 `.fxb`는 VST2 플러그인용, `.vstpreset`은 VST3 플러그인용이며, 플러그인이 LYNX SHARE 안에서 실행 중일 때만 쓸 수 있습니다 |
 | 비디오 파일 | `파일 › 가져오기 › 비디오 파일...`이 플레이리스트에 비디오를 놓습니다 | 내보내기 창의 `이 믹스로 비디오도 쓰기` | 가져오기는 Windows와 macOS에서 시스템 디코더를 쓰고 Linux에서는 FFmpeg이 필요합니다. 내보내기에는 FFmpeg이 필요합니다 |
 

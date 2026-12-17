@@ -1,5 +1,5 @@
 ---
-source: efa5939535
+source: d48e28015d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![設定視窗的一般頁面，頂部有各頁面的分頁](/assets/img/wiki/settings-general.webp)
@@ -58,6 +58,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 | `音名`、`黑鍵` | 英文、德文或固定唱名的音名，使用升記號或降記號 |
 | `外掛風格` | 內建外掛視窗的外觀：自動，或為所有外掛使用同一種風格 |
 | `動畫`、`動畫速率` | 介面動畫，以及播放頭和電平表移動的頻率 |
+| `LYNX SHARE 在背景時降低動畫速率` | Windows 和 macOS：當其他程式取得焦點時，播放頭和電平表每秒最多移動 30 次（預設開啟；節省 CPU） |
 | `使用GPU繪製（Direct2D）` | 如果顯示驅動程式當機或畫面閃爍，請關閉 |
 | 啟動 | 啟動畫面、啟動音效，以及每次啟動時在背景尋找新外掛 |
 | 編輯 | 電腦鍵盤當鋼琴、保持通道編輯器開啟、記住搜尋時間、讓被拉長的樣式片段循環 |

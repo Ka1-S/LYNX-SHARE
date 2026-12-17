@@ -1,5 +1,5 @@
 ---
-source: efa5939535
+source: d48e28015d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La página General de la ventana Configuración, con las pestañas de página arriba](/assets/img/wiki/settings-general.webp)
@@ -58,6 +58,7 @@ La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archi
 | `Nombres de notas`, `Teclas negras` | Nombres ingleses, germánicos o de solfeo, con sostenidos o bemoles |
 | `Estilo de plugins` | El aspecto de las ventanas de los plugins integrados: automático, o un estilo para todos los plugins |
 | `Animaciones`, `Frecuencia de animación` | Animaciones de la interfaz, y con qué frecuencia se mueven el cursor de reproducción y los medidores |
+| `Animación más lenta mientras LYNX SHARE está en segundo plano` | Windows y macOS: mientras otro programa tiene el foco, el cursor de reproducción y los medidores se mueven como mucho 30 veces por segundo (activado por defecto; ahorra CPU) |
 | `Dibujar con la GPU (Direct2D)` | Desactívalo si el driver gráfico falla o la pantalla parpadea |
 | Inicio | Pantalla de inicio, sonido de inicio, y búsqueda de plugins nuevos en segundo plano en cada arranque |
 | Edición | Teclado del ordenador como piano, mantener abiertos los editores de canal, recordar el tiempo de búsqueda, repetir en bucle los clips de patrón estirados |

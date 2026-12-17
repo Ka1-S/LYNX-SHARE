@@ -1,5 +1,5 @@
 ---
-source: efa5939535
+source: d48e28015d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Die Seite Allgemein des Einstellungsfensters, mit den Seitenreitern oben](/assets/img/wiki/settings-general.webp)
@@ -58,6 +58,7 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 | `Notennamen`, `Schwarze Tasten` | Englische, germanische oder Solmisationsnamen, mit Kreuzen oder Bs |
 | `Plugin-Stil` | Das Aussehen der eingebauten Plugin-Fenster: automatisch oder ein Stil für alle Plugins |
 | `Animationen`, `Animationsrate` | Animationen der Oberfläche und wie oft sich Abspielcursor und Pegelanzeigen bewegen |
+| `Langsamere Animation, während LYNX SHARE im Hintergrund ist` | Windows und macOS: Solange ein anderes Programm den Fokus hat, bewegen sich Abspielcursor und Pegelanzeigen höchstens 30-mal pro Sekunde (standardmäßig an; spart CPU) |
 | `Mit der GPU zeichnen (Direct2D)` | Schalte es aus, wenn der Grafiktreiber abstürzt oder der Bildschirm flackert |
 | Start | Startbildschirm, Startklang und das Suchen nach neuen Plugins im Hintergrund bei jedem Start |
 | Bearbeiten | Tastatur-Klavier, Kanal-Editoren offen halten, die Suchzeit merken, gedehnte Pattern-Clips loopen |
