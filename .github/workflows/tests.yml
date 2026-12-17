@@ -473,6 +473,36 @@ jobs:
           done
           exit $status
 
+      # Round 190zz (ledger H-au 48a76e): Audio Unit hosting on macOS. Apple's own Audio Units (part of macOS: no download,
+      # no licence) through LYNX's host, one process each with a time limit (--hostlifecycle, engine/HostingTests.cpp): scan,
+      # load, process (finite output), state (saved and loaded back), params (set and read back), latency, MIDI, reload. An
+      # instrument (DLSMusicDevice) must sound after its notes. hosting-au-*.json are an artifact.
+      - name: Audio Unit hosting (Apple's own Audio Units)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX
+          status=0; k=0
+          for id in "AudioUnit:Effects/aufx,dely,appl" "AudioUnit:Effects/aufx,lpas,appl" "AudioUnit:Effects/aufx,mrev,appl" \
+                    "AudioUnit:Effects/aufx,dcmp,appl" "AudioUnit:Synths/aumu,dls ,appl"; do
+            k=$((k + 1)); out="$PWD/hosting-au-$k.json"
+            LYNX_PROFILE_DIR="$PWD/au-profile-$k" LYNX_TEST_MODE=1 perl -e 'alarm shift; exec @ARGV' 300 "$bin" --hostlifecycle "$id" "$out" \
+              --cases scan,load,process,state,params,latency,midi,reload || true
+            echo "--- $id"; cat "$out" 2>/dev/null || { echo "(no report)"; cat "$out.progress" 2>/dev/null; }
+            echo
+            grep -q '"fail":0' "$out" 2>/dev/null && grep -q '"scan":{"status":"pass"' "$out" || status=1
+          done
+          exit $status
+
+      - name: Upload the Audio Unit hosting reports
+        if: always() && runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hosting-au
+          path: hosting-au-*.json
+          retention-days: 7
+          if-no-files-found: ignore
+
       # (the gold step above continues on error so that every later step runs; its failure fails the job here)
       - name: Gold renders result
         if: always() && runner.os == 'Linux' && steps.gold.outcome == 'failure'
