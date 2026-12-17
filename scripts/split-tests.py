@@ -138,7 +138,7 @@ def scan(text):
         m = ident.match(text, i)
         if m:
             word = m.group(0)
-            at_ns_scope = all(s != "O" for s in stack)
+            at_ns_scope = all(s != "O" and s != "I" for s in stack)
             if at_ns_scope and not stmt_tokens:
                 stmt_start = i
             if at_ns_scope and word == "TEST" and not stmt_tokens:
@@ -171,7 +171,14 @@ def scan(text):
                 stmt_tokens = []
                 i += 1
                 continue
-            if all(s != "O" and s != "T" for s in stack) and stmt_tokens:
+            if all(s in "AN" for s in stack) and stmt_tokens.count("(") > stmt_tokens.count(")"):
+                # a braced initializer inside a declaration's parentheses (a default argument `= { 0.0 }`): not a body;
+                # the declaration goes on after its '}' (round 190zt: the tokens were reset there, so every later
+                # definition of the namespace lost its `inline` and the split chunks linked duplicates)
+                stack.append("I")
+                i += 1
+                continue
+            if all(s != "O" and s != "T" and s != "I" for s in stack) and stmt_tokens:
                 if "operator" in stmt_tokens and ("new" in stmt_tokens or "delete" in stmt_tokens) and "A" not in stack:
                     # a replacement operator new / delete: one definition in the program (chunk 0), never inline
                     only_first.append([stmt_start, None])
@@ -188,25 +195,27 @@ def scan(text):
             if alloc_depth is not None and len(stack) == alloc_depth:
                 only_first[-1][1] = i + 1
                 alloc_depth = None
-            if kind == "T":
+            if kind == "I":
+                pass  # (the declaration around it goes on)
+            elif kind == "T":
                 tests[-1]["close"] = i
                 stmt_tokens = []
             elif kind in "AN":
                 stmt_tokens = []
-            elif all(s != "O" and s != "T" for s in stack):
+            elif all(s != "O" and s != "T" and s != "I" for s in stack):
                 # end of a class / function / initializer body at namespace scope
                 if stmt_tokens and stmt_tokens[0] not in ("struct", "class", "union", "enum") and not top_level_eq(stmt_tokens):
                     stmt_tokens = []  # a function definition ends without ';' (an '=' inside its parameters is a default)
             i += 1
             continue
         if c == ";":
-            if all(s != "O" and s != "T" for s in stack):
+            if all(s != "O" and s != "T" and s != "I" for s in stack):
                 if stmt_tokens:
                     note_definition(stack, stmt_tokens, stmt_start, inline_at, ";")
                 stmt_tokens = []
             i += 1
             continue
-        if all(s != "O" and s != "T" for s in stack):
+        if all(s != "O" and s != "T" and s != "I" for s in stack):
             if not stmt_tokens and c not in "()[]<>,":
                 stmt_start = i
             stmt_tokens.append(c)
