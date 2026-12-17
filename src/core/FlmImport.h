@@ -108,4 +108,8 @@ struct FlmRackChannel
 };
 std::optional<FlmRackChannel> importFlmRackState (const std::vector<std::uint8_t>& pluginState, const FlmImportOptions& options,
                                                   double bpm, const std::string& channelName, std::string* why = nullptr);
+// Round 190zv: the "FL Studio Mobile" generator (the whole FLM app inside FL): its state is "SSLF" + a whole FLM project;
+// its one instrument channel's rack is imported as importFlmRackState imports a rack. nullopt (`why`) with none or several.
+std::optional<FlmRackChannel> importFlmAppState (const std::vector<std::uint8_t>& pluginState, const FlmImportOptions& options,
+                                                 double bpm, const std::string& channelName, std::string* why = nullptr);
 } // namespace lynx

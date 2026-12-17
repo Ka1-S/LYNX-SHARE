@@ -2637,7 +2637,10 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
         // every instrument track as one) on the .flm importer's engines: the rack's instrument on this channel, the
         // rack's level, pan and effects on an insert of their own in front of the channel's FL insert (placed below,
         // once the mixer exists). FL's channel settings stay FL's. What LYNX cannot rebuild keeps the stand-in (listed).
-        const auto flmRack = c.type == flp::ChannelType::instrument && c.pluginName == "FL Studio Mobile Rack" && ! c.pluginState.empty();
+        // Round 190zv: also the "FL Studio Mobile" generator (the whole app; its state is a whole FLM project whose one
+        // instrument channel plays FL's notes: FlmImport importFlmAppState), on the same path
+        const auto flmApp = c.type == flp::ChannelType::instrument && c.pluginName == "FL Studio Mobile" && ! c.pluginState.empty();
+        const auto flmRack = flmApp || (c.type == flp::ChannelType::instrument && c.pluginName == "FL Studio Mobile Rack" && ! c.pluginState.empty());
         std::vector<ChannelDef> flmRackChildren; // round 190jv: a rack's instruments, pushed right after this channel
         if (flmRack)
         {
@@ -2688,7 +2691,9 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                 }
                 to.pan = std::clamp (to.pan + r.pan, -1.0f, 1.0f);
             };
-            if (auto rack = importFlmRackState (c.pluginState, flmOptions, song.bpm, def.name, &why); rack && ! rack->children.empty())
+            if (auto rack = flmApp ? importFlmAppState (c.pluginState, flmOptions, song.bpm, def.name, &why)
+                                   : importFlmRackState (c.pluginState, flmOptions, song.bpm, def.name, &why);
+                rack && ! rack->children.empty())
             {
                 // round 190jv (FLM_FORMAT §8.2): several instruments. Every one of them plays every note inside its key
                 // range, as in a .flm: the channel becomes a Layer at 0 dB, centred, unpitched (it only hands its notes
@@ -2732,7 +2737,7 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                 if (! rack->noteEffects.empty())
                     flmRackNoteFx.push_back ({ (int) song.channels.size(), std::move (rack->noteEffects) });
                 if (options.report != nullptr)
-                    ++options.report->converted["FL Studio Mobile Rack"];
+                    ++options.report->converted[flmApp ? "FL Studio Mobile" : "FL Studio Mobile Rack"];
             }
             else if (rack)
             {
@@ -2745,7 +2750,7 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                 if (! rack->noteEffects.empty()) // round 190jv
                     flmRackNoteFx.push_back ({ (int) song.channels.size(), std::move (rack->noteEffects) });
                 if (options.report != nullptr)
-                    ++options.report->converted["FL Studio Mobile Rack"];
+                    ++options.report->converted[flmApp ? "FL Studio Mobile" : "FL Studio Mobile Rack"];
             }
             else if (options.report != nullptr)
                 ++options.report->unsupported[why + "; played with a LYNX SHARE synth preset"];

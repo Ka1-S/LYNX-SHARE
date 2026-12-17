@@ -385,6 +385,123 @@
     // Every native editor offscreen: each effect kind on insert 1 (the editor the mixer opens: Facet EQ's, a Pro editor,
     // else the native one) and each instrument engine's channel window (FL's Default preset where the engine starts from
     // one, LYNX's bank otherwise). <outdir>/<slug>.png + index.tsv (kind, slug, name, file, width, height, note).
+    // Round 190zv (sub-round C2): the editors in the states of the round's reference captures. (1) Distructor as each FL
+    // capture project left it: LYNX_EDITORSHOT_FLP=<folder> imports every distr_*.flp there (flshot states: four modules of
+    // one kind per project) and shoots the first Distructor found, "Distructor flp <name>"; then Distructor's menus (module
+    // kind, algorithm, filter type, the ⚙ menu) as JUCE draws them, fx-distructor-menus.png. (2) Platter and Soundboard in
+    // the Live panel shot's settings (Vinyl Distortion "Crack", Corpus "Pipe Resonator") and Soundboard's seven objects.
+    template <typename Wanted, typename Save>
+    void editorShots190zv (const juce::File& outdir, const Wanted& wanted, const Save& save)
+    {
+        const auto shoot = [&] (const lynx::EffectSlot& slot, const juce::String& variant, const juce::String& note) {
+            lynx::AudioEngine offline (false);
+            auto song = lynx::Song::makeDefault();
+            song.mixer.resize (2);
+            song.mixer[1].effects.assign (1, slot);
+            offline.setSong (std::move (song));
+            offline.dispatchPendingMessages();
+            auto editor = lynx::makeNativeEffectEditor (offline, 1, 0, 1.0f, 0);
+            if (editor == nullptr)
+                return;
+            editor->setVisible (true);
+            offline.dispatchPendingMessages();
+            save (*editor, "fx", variant, note);
+        };
+        const auto flpDir = juce::File (juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORSHOT_FLP", {}));
+        if (flpDir.isDirectory() && wanted ("Distructor flp"))
+        {
+            auto files = flpDir.findChildFiles (juce::File::findFiles, false, "distr_*.flp");
+            files.sort();
+            for (const auto& f : files)
+            {
+                juce::MemoryBlock block;
+                if (! f.loadFileAsData (block))
+                    continue;
+                try
+                {
+                    const auto* b = static_cast<const std::uint8_t*> (block.getData());
+                    const auto project = flp::parseProject (std::vector<std::uint8_t> (b, b + block.getSize()));
+                    lynx::FlpImportOptions options;
+                    const auto song = lynx::importFlp (project, options);
+                    const lynx::EffectSlot* found = nullptr;
+                    for (const auto& track : song.mixer)
+                        for (const auto& fx : track.effects)
+                            if (found == nullptr && fx.kind == lynx::EffectKind::distructor)
+                                found = &fx;
+                    if (found != nullptr)
+                        shoot (*found, "Distructor flp " + f.getFileNameWithoutExtension(), "native (round 190zv: " + f.getFileName() + ")");
+                }
+                catch (const std::exception&)
+                {
+                }
+            }
+        }
+        if (wanted ("Distructor menus"))
+        {
+            // the menus the module column opens, built as the editor builds them (ui/PluginEditors.cpp: the option list,
+            // one item per option, the chosen one ticked; the cabinet list's headings as section headers)
+            const auto& layout = lynx::plugui::layoutFor (lynx::EffectKind::distructor);
+            juce::StringArray names;
+            std::vector<juce::PopupMenu> menus;
+            std::set<juce::String> seen;
+            for (const auto& item : layout.items)
+            {
+                if (item.type != lynx::plugui::Item::menu || item.param == nullptr || item.options == nullptr || item.x > 204.0f)
+                    continue; // (module 1's column only)
+                const juce::String key = juce::String (item.param) + "|" + item.options;
+                if (! seen.insert (key).second)
+                    continue;
+                juce::PopupMenu menu;
+                const auto labels = lynx::plugui::optionLabels (item);
+                const auto whole = juce::StringArray::fromTokens (lynx::tr (lynx::utf8text::toJuce (item.options)), "|", "");
+                for (std::size_t o = 0; o < labels.size(); ++o)
+                    if (labels[o].size() > 1 && labels[o][0] == '-')
+                        menu.addSectionHeader (lynx::utf8text::toJuce (labels[o].substr (1)));
+                    else
+                        menu.addItem (whole.size() == (int) labels.size() ? whole[(int) o] : lynx::tr (lynx::utf8text::toJuce (labels[o])), true, o == 0, [] {});
+                names.add (juce::String (item.param) + (item.label != nullptr ? juce::String (" / ") + item.label : juce::String()));
+                menus.push_back (menu);
+            }
+            if (! menus.empty())
+                saveMenus (names, menus, outdir.getChildFile ("fx-distructor-menus.png").getFullPathName());
+        }
+        // Platter as Live's "Crack" (Tracing off at 684 Hz / 0.32, Pinch on at 1 kHz / 3.00, soft, stereo, density 10)
+        const auto withParams = [] (lynx::EffectKind kind, const std::vector<std::pair<const char*, float>>& values) {
+            auto slot = lynx::makeEffectSlot (kind);
+            for (const auto& [name, v] : values)
+                if (const auto p = lynx::plugui::paramIndex (kind, name); p >= 0 && p < (int) slot.params.size())
+                    slot.params[(std::size_t) p] = v;
+            return slot;
+        };
+        if (wanted ("Platter Crack"))
+        {
+            namespace pl = lynx::platter;
+            shoot (withParams (lynx::EffectKind::platter, { { "Drive", 0.0f }, { "Tracing", 0.0f }, { "Tracing drive", 0.5f },
+                                                             { "Tracing freq.", pl::bandHzValue (684.0) }, { "Tracing width", pl::bandQValue (0.32) },
+                                                             { "Pinch", 1.0f }, { "Pinch drive", 0.5f }, { "Pinch freq.", pl::bandHzValue (1000.0) },
+                                                             { "Pinch width", pl::bandQValue (3.0) }, { "Hard", 0.0f }, { "Mono", 0.0f },
+                                                             { "Crackle volume", 0.0f }, { "Crackle density", 0.2f } }),
+                   "Platter Crack", "native (round 190zv: Live's Crack)");
+        }
+        // Soundboard as Live's "Pipe Resonator" (String, Decay 1.32 s, Tune 65.41 Hz, Pos. L / R 30 %), then each object
+        namespace sb = lynx::soundboard;
+        for (int k = -1; k < sb::kinds; ++k)
+        {
+            const auto variant = k < 0 ? juce::String ("Soundboard Pipe Resonator") : "Soundboard " + juce::String (sb::kindName ((sb::Kind) k));
+            if (! wanted (variant))
+                continue;
+            auto slot = withParams (lynx::EffectKind::soundboard, { { "Type", sb::kindValue (k < 0 ? sb::Kind::string : (sb::Kind) k) },
+                                                                    { "Tune", 0.2465f }, { "Decay", 0.505f }, { "Listen L", 0.3f }, { "Listen R", 0.3f } });
+            if (k >= 0)
+            {
+                slot.params[(std::size_t) sb::listenL] = 0.3f;
+                slot.params[(std::size_t) sb::listenR] = 0.7f;
+                slot.params[(std::size_t) sb::hit] = 0.35f;
+            }
+            shoot (slot, variant, "native (round 190zv)");
+        }
+    }
+
     bool runEditorShots190wi (const juce::File& outdir, const juce::String& onlyList)
     {
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
@@ -484,6 +601,7 @@
             offline.dispatchPendingMessages();
             save (*editor, "fx", variant, "native (round 190zj variant)");
         }
+        editorShots190zv (outdir, wanted, save);
         outdir.getChildFile ("index.tsv").replaceWithText (index.joinIntoString ("\n") + "\n");
         if (paints > 0)
             outdir.getChildFile ("paint.tsv").replaceWithText (paintRows.joinIntoString ("\n") + "\n");

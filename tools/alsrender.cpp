@@ -87,6 +87,16 @@ int main (int argc, char** argv)
             ch.engineRev = n;
         std::printf ("engineRev: %d\n", n);
     }
+    // (round 190zv-A) LYNX_FX_REV=n: every effect slot's engine revision (EffectSlot::engineRev) set to n after the import
+    // (an effect law's before / after with one build)
+    if (const auto* rev = std::getenv ("LYNX_FX_REV"))
+    {
+        const auto n = std::atoi (rev);
+        for (auto& insert : song->mixer)
+            for (auto& slot : insert.effects)
+                slot.engineRev = n;
+        std::printf ("effect engineRev: %d\n", n);
+    }
     constexpr int rate = 48000;
     const int block = std::getenv ("LYNX_BLOCK") ? std::max (16, std::atoi (std::getenv ("LYNX_BLOCK"))) : 256;
     const auto total = (std::size_t) (seconds * rate);
@@ -109,18 +119,37 @@ int main (int argc, char** argv)
         if (! filter.empty() && name.find (filter) == std::string::npos)
             continue;
         auto solo = *song;
+        // (round 190zv-A) the inserts whose effects drive one of this channel's inserts through a link (a side-chained
+        // envelope follower: its Peak Controller sits at the end of the source track's insert): their channels play too,
+        // their faders at 0 (Live's per-track export hears only this track, the side chain still listens)
+        std::vector<int> sideInserts;
+        if (! std::getenv ("LYNX_ALS_OLD"))
+        {
+            const auto own = std::clamp (song->channels[c].mixerTrack, 0, (int) song->mixer.size() - 1);
+            for (const auto& a : song->automations)
+                if (a.isLive() && a.source.channel < 0 && a.source.track >= 0 && a.source.track != own && a.target.kind == lynx::AutomationTargetKind::effectParam
+                    && a.target.index == own)
+                    sideInserts.push_back (a.source.track);
+        }
         if (audio)
         {
-            solo.channels = { song->channels[c] };
+            std::vector<int> keepChannels { (int) c };
+            for (std::size_t j = 0; j < song->channels.size(); ++j)
+                if (j != c && std::find (sideInserts.begin(), sideInserts.end(), song->channels[j].mixerTrack) != sideInserts.end())
+                    keepChannels.push_back ((int) j);
+            solo.channels.clear();
+            for (const auto j : keepChannels)
+                solo.channels.push_back (song->channels[(std::size_t) j]);
             solo.patterns.clear();
             std::vector<lynx::Clip> kept;
             for (const auto& clip : song->playlist)
-                if (clip.kind == lynx::ClipKind::audio && clip.channel == (int) c)
-                {
-                    auto k = clip;
-                    k.channel = 0;
-                    kept.push_back (k);
-                }
+                if (clip.kind == lynx::ClipKind::audio)
+                    if (const auto it = std::find (keepChannels.begin(), keepChannels.end(), clip.channel); it != keepChannels.end())
+                    {
+                        auto k = clip;
+                        k.channel = (int) (it - keepChannels.begin());
+                        kept.push_back (k);
+                    }
             solo.playlist = kept;
         }
         else
@@ -132,6 +161,12 @@ int main (int argc, char** argv)
             // the inserts this channel reaches: its own, the ones its inserts send to, and Master
             std::vector<bool> reached (solo.mixer.size(), false);
             std::vector<int> todo { std::clamp (song->channels[c].mixerTrack, 0, (int) solo.mixer.size() - 1) }; // (song: round 190wl renders an audio track as a song of its one channel)
+            for (const auto t : sideInserts) // (round 190zv-A)
+                if (t >= 0 && t < (int) solo.mixer.size())
+                {
+                    todo.push_back (t);
+                    solo.mixer[(std::size_t) t].volume = 0.0f;
+                }
             while (! todo.empty())
             {
                 const auto t = todo.back();

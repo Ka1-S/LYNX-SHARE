@@ -1316,6 +1316,8 @@ public: // (the class stays public from here, as before)
                 look.value = value;
                 look.bipolar = hasStyle (item, plugui::bipolar);
                 look.accent = item.colour >= 0 ? peqview::bandColour (item.colour) : accent;
+                if (kind == EffectKind::distructor && item.colour >= 0)
+                    look.ring = look.accent; // round 190zv: the module kind's colour in the Themed style too (its art lights rings in `ring`)
                 look.hover = glow;
                 look.active = index == dragItem;
                 look.enabled = fx.enabled;
@@ -1639,6 +1641,22 @@ public: // (the class stays public from here, as before)
             case Item::toggle:
             {
                 const auto on = (value >= 0.5f) != hasStyle (item, plugui::inverted) && ! hasStyle (item, plugui::momentary);
+                // round 190zv: Distructor's switches light in their module kind's colour (FL's per-kind modules)
+                const auto accent = kind == EffectKind::distructor && item.colour >= 0 ? peqview::bandColour (item.colour) : this->accent;
+                if (kind == EffectKind::distructor && item.colour >= 0 && ! hasStyle (item, plugui::boxed)) // CENTER / SMOOTH: FL's
+                {                                                                                          // round light, lit in that colour
+                    const auto d = juce::jmin (r.getHeight() * 0.62f, 12.0f * s);
+                    const auto led = juce::Rectangle<float> (d, d).withCentre ({ r.getX() + 9.0f * s, r.getCentreY() });
+                    g.setColour (juce::Colours::black.withAlpha (0.6f));
+                    g.fillEllipse (led.expanded (1.5f * s));
+                    const auto c = on && fx.enabled ? accent : accent.withSaturation (0.25f).darker (0.75f);
+                    g.setGradientFill (juce::ColourGradient (c.brighter (0.4f), led.getX(), led.getY(), c.darker (0.3f), led.getRight(), led.getBottom(), false));
+                    g.fillEllipse (led);
+                    g.setColour (on && fx.enabled ? colour::textPrimary : colour::textSecondary);
+                    if (item.label != nullptr)
+                        ui::drawFittingText (g, caps (tr (item.label)), r.withTrimmedLeft (21.0f * s), juce::Justification::centredLeft, font (juce::jmax (8.0f, 9.5f * s), true), 7.0f);
+                    break;
+                }
                 if (hasStyle (item, plugui::batToggle)) // round tp172d (slice 8): AUTO MAKEUP — a bat toggle, the caption above
                 {                                        // (lit while on, lever up), OFF under it (lit while off)
                     const auto f = font (juce::jmax (8.0f, 10.5f * s * skin::captionScale()), true);
@@ -1813,7 +1831,8 @@ public: // (the class stays public from here, as before)
                     break;
                 }
                 const auto off = chosen == 0 && kind == EffectKind::parametricEq;
-                if (item.colour >= 0)
+                const auto tintedText = kind == EffectKind::distructor && item.colour >= 0; // round 190zv: FL's per-kind module text
+                if (item.colour >= 0 && ! tintedText)
                 {
                     const auto c = peqview::bandColour (item.colour);
                     g.setColour ((fx.enabled && ! off ? c : c.withSaturation (0.0f).darker (0.6f)).withAlpha (hot ? 1.0f : 0.85f));
@@ -1845,7 +1864,7 @@ public: // (the class stays public from here, as before)
                         }
                         textArea = r.reduced (edge, 0.0f);
                     }
-                    g.setColour (colour::textPrimary);
+                    g.setColour (tintedText && fx.enabled ? peqview::bandColour (item.colour) : colour::textPrimary);
                     // (round 190zp-a, text-fit gate: the choice shown in a menu box takes the 7 px floor before any "…")
                     const auto menuFont = font (juce::jmax (9.0f, juce::jmin (12.0f * s, r.getHeight() * 0.55f)), true);
                     const auto show = [&] (const juce::String& t, juce::Rectangle<float> area) {
@@ -1857,6 +1876,10 @@ public: // (the class stays public from here, as before)
                         show (tr (peakshapes::name (extra)), textArea);
                     else if (kind == EffectKind::hardwareInsert) // the device's channel names (round 164d)
                         show (valueText (param, value), textArea.reduced (4.0f * s, 0.0f));
+                    else if (chosen < (int) labels.size() && kind == EffectKind::soundboard) // round 190zv: the list's own translation, as
+                        show (optionTexts (item)[(std::size_t) chosen], textArea); // its menu shows
+                    else if (chosen < (int) labels.size() && tintedText && item.y < 30.0f) // round 190zv: FL writes the module kind in capitals
+                        show (caps (tr (lynx::utf8text::toJuce (labels[(std::size_t) chosen]))), textArea);
                     else if (chosen < (int) labels.size())
                         show (tr (lynx::utf8text::toJuce (labels[(std::size_t) chosen])), textArea);
                 }

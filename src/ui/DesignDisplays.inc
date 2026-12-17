@@ -11,6 +11,8 @@
 #include <optional>
 
 #include "core/DistructorFx.h"
+#include "core/Platter.h"    // (round 190zv: "platterband")
+#include "core/Soundboard.h" // (round 190zv: "soundboardbody")
 #include "core/LiveHistory.h"
 #include "core/EffectResponse.h"
 
@@ -28,7 +30,7 @@ inline bool handles (const char* id) noexcept
     if (id == nullptr)
         return false;
     for (const auto* d : { "fxresponse", "fxtransfer", "spreadfield", "fshift", "lowlifter", "peakmeter", "delaytaps", "reverbspace",
-                           "chorusvoices", "utilitymatrix", "rhythmcurve", "pitchshift", "distructormodule", "vxgender" })
+                           "chorusvoices", "utilitymatrix", "rhythmcurve", "pitchshift", "distructormodule", "vxgender", "platterband", "soundboardbody" })
         if (std::strcmp (id, d) == 0)
             return true;
     return false;
@@ -589,6 +591,199 @@ inline void paintGenderIcons (juce::Graphics& g, juce::Rectangle<float> a, float
         g.drawLine (c.x - r * 0.7f, (top + bottom) * 0.5f, c.x + r * 0.7f, (top + bottom) * 0.5f, w);
     }
 }
+// round 190zv (sub-round C2, B-Platter 86673e): one of Platter's two bands as a picture (Live's Vinyl Distortion draws
+// its Tracing Model and Pinch bands in two such panels). LYNX's own drawing of LYNX's own filters (core/Platter.h): the
+// magnitude over 20 Hz … 20 kHz (log across, linear up), Tracing = a one-pole high pass at f · 2^(−0.2 w³) into a
+// resonant low pass (Q 1.5) at f · 2^(0.35 w³), scaled to 1 at f; Pinch = a band pass with Q = the width. A ring marks
+// the band's frequency. The band's On switch lights the curve
+inline void paintPlatterBand (juce::Graphics& g, juce::Rectangle<float> a, float s, const EffectSlot& fx, juce::Colour c, const char* param)
+{
+    namespace pl = platter;
+    const auto pinch = param != nullptr && std::strcmp (param, "Pinch") == 0;
+    const auto at = [&] (int k) { return k < (int) fx.params.size() ? fx.params[(std::size_t) k] : 0.0f; };
+    const auto f0 = pl::bandHz (at (pinch ? pl::pinchFreq : pl::tracingFreq));
+    const auto w = pl::bandQ (at (pinch ? pl::pinchWidth : pl::tracingWidth));
+    const auto lit = fx.enabled && pl::on (at (pinch ? pl::pinchOn : pl::tracingOn));
+    const auto w3 = w * w * w, fh = f0 * std::pow (2.0, 0.35 * w3), fl = f0 * std::pow (2.0, -0.2 * w3);
+    const auto raw = [&] (double hz) {
+        if (pinch)
+        {
+            const auto x = hz / f0, q = std::max (w, 0.05);
+            return (x / q) / std::sqrt ((1.0 - x * x) * (1.0 - x * x) + (x / q) * (x / q));
+        }
+        const auto h = hz / fl, x = hz / fh;
+        return h / std::sqrt (1.0 + h * h) / std::sqrt ((1.0 - x * x) * (1.0 - x * x) + (x / 1.5) * (x / 1.5));
+    };
+    const auto norm = raw (f0) > 1.0e-9 ? 1.0 / raw (f0) : 1.0;
+    // the grid: octave lines (Live's panel has a log grid too) and a line at the band's full level
+    g.setColour (colour::gridBeat);
+    for (double hz = 31.25; hz < 20000.0; hz *= 2.0)
+        g.drawVerticalLine ((int) freqX (hz, a), a.getY(), a.getBottom());
+    const auto top = a.getY() + a.getHeight() * 0.18f;
+    const auto yOf = [&] (double m) { return a.getBottom() - (a.getBottom() - top) * (float) juce::jlimit (0.0, 1.25, m) / 1.0f; };
+    g.drawHorizontalLine ((int) yOf (1.0), a.getX(), a.getRight());
+    juce::Path p;
+    const auto steps = juce::jmax (32, (int) (a.getWidth() / (2.0f * juce::jmax (0.5f, s))));
+    for (int i = 0; i <= steps; ++i)
+    {
+        const auto hz = 20.0 * std::pow (1000.0, (double) i / (double) steps);
+        const juce::Point<float> pt { freqX (hz, a), juce::jmax (a.getY(), yOf (raw (hz) * norm)) };
+        if (i == 0)
+            p.startNewSubPath (pt);
+        else
+            p.lineTo (pt);
+    }
+    const auto line = lit ? c : colour::textDisabled;
+    auto fill = p;
+    fill.lineTo (a.getRight(), a.getBottom());
+    fill.lineTo (a.getX(), a.getBottom());
+    fill.closeSubPath();
+    g.setGradientFill (juce::ColourGradient (line.withAlpha (lit ? 0.22f : 0.08f), 0.0f, top, line.withAlpha (0.0f), 0.0f, a.getBottom(), false));
+    g.fillPath (fill);
+    stroke (g, p, line, s, lit);
+    const juce::Point<float> handle { freqX (f0, a), yOf (1.0) };
+    g.setColour (lit ? colour::textPrimary : colour::textDisabled);
+    g.drawEllipse (juce::Rectangle<float> (11.0f * s, 11.0f * s).withCentre (handle), juce::jmax (1.2f, 1.6f * s));
+}
+
+// round 190zv (sub-round C2, B-Soundboard aa2934): Soundboard's object (Live's Corpus shows the resonating object with
+// its hit and listening points). LYNX's own line drawing of each of Soundboard's seven objects (beam, marimba bar, string,
+// membrane, plate, pipe, tube: core/Soundboard.h Kind), drawn from the panel's centre in a slanted view; along the
+// object's length the hit point (a ring) and the left / right listening points (L, R), each at Soundboard's own
+// position law p = 0.5 + 0.225 · x (core/Soundboard.h)
+inline void paintSoundboardBody (juce::Graphics& g, juce::Rectangle<float> a, float s, const EffectSlot& fx, juce::Colour c)
+{
+    namespace sbd = soundboard;
+    const auto at = [&] (int k) { return k < (int) fx.params.size() ? fx.params[(std::size_t) k] : 0.0f; };
+    const auto kind = sbd::kindOf (at (sbd::type));
+    const auto ink = fx.enabled ? colour::textSecondary : colour::textDisabled;
+    const auto lw = juce::jmax (1.0f, 1.3f * s);
+    // the slanted view: the object's length runs from `from` to `to`; depth goes up-right by `depth`
+    const auto len = juce::jmin (a.getWidth() * 0.62f, a.getHeight() * 1.5f);
+    const auto mid = a.getCentre().translated (0.0f, a.getHeight() * 0.06f);
+    const juce::Point<float> along { len * 0.5f * 0.94f, -len * 0.5f * 0.34f }; // (half the length, slanted up to the right)
+    const juce::Point<float> depth { len * 0.16f, len * 0.09f };                   // (into the picture: down-right)
+    const auto from = mid - along, to = mid + along;
+    const auto pointAt = [&] (double p) { return from + (to - from) * (float) p; };
+    g.setColour (ink);
+    const auto quad = [&] (juce::Point<float> p0, juce::Point<float> p1, juce::Point<float> p2, juce::Point<float> p3) {
+        juce::Path q;
+        q.startNewSubPath (p0);
+        q.lineTo (p1);
+        q.lineTo (p2);
+        q.lineTo (p3);
+        q.closeSubPath();
+        g.strokePath (q, juce::PathStrokeType (lw));
+    };
+    const auto ring = [&] (juce::Point<float> centre, float rx, float ry, bool filled) {
+        const auto e = juce::Rectangle<float> (2.0f * rx, 2.0f * ry).withCentre (centre);
+        if (filled)
+        {
+            g.setColour (ink.withAlpha (0.35f));
+            g.fillEllipse (e);
+            g.setColour (ink);
+        }
+        g.drawEllipse (e, lw);
+    };
+    const auto bar = [&] (float thick, float wide) { // a bar: its top face and its front side
+        const auto d = depth * wide;
+        const juce::Point<float> down { 0.0f, thick };
+        quad (from - d * 0.5f, to - d * 0.5f, to + d * 0.5f, from + d * 0.5f);
+        quad (from + d * 0.5f, to + d * 0.5f, to + d * 0.5f + down, from + d * 0.5f + down);
+        g.drawLine ({ to - d * 0.5f, to - d * 0.5f + down }, lw);
+        g.drawLine ({ to - d * 0.5f + down, to + d * 0.5f + down }, lw);
+    };
+    switch (kind)
+    {
+        case sbd::Kind::beam:
+            bar (len * 0.05f, 0.6f);
+            break;
+        case sbd::Kind::marimba:
+        {
+            bar (len * 0.06f, 1.0f);
+            for (const auto p : { 0.224, 0.776 }) // (a bar rests on its two nodal points: a post under each, its foot across)
+            {
+                const auto top = pointAt (p) + depth * 0.5f + juce::Point<float> (0.0f, len * 0.06f);
+                const auto foot = top + juce::Point<float> (0.0f, len * 0.12f);
+                g.drawLine ({ top, foot }, lw);
+                g.drawLine ({ foot, foot - depth }, lw);
+            }
+            break;
+        }
+        case sbd::Kind::string:
+        {
+            const juce::Point<float> lift { 0.0f, -len * 0.08f };
+            const auto d = depth * 1.2f;
+            quad (from - d * 0.5f, to - d * 0.5f, to + d * 0.5f, from + d * 0.5f); // (the board)
+            for (const auto& end : { from, to })
+                g.drawLine ({ end, end + lift }, lw); // (the bridges)
+            g.drawLine ({ from + lift, to + lift }, lw * 1.2f);
+            break;
+        }
+        case sbd::Kind::membrane:
+        {
+            const auto rx = len * 0.5f, ry = len * 0.2f;
+            ring (mid, rx, ry, false);
+            const juce::Point<float> down { 0.0f, len * 0.16f };
+            g.drawLine ({ mid.translated (-rx, 0.0f), mid.translated (-rx, 0.0f) + down }, lw);
+            g.drawLine ({ mid.translated (rx, 0.0f), mid.translated (rx, 0.0f) + down }, lw);
+            juce::Path rim;
+            rim.addCentredArc (mid.x + down.x, mid.y + down.y, rx, ry, 0.0f, juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi * 3.0f, true);
+            g.strokePath (rim, juce::PathStrokeType (lw));
+            break;
+        }
+        case sbd::Kind::plate:
+        {
+            const auto d = depth * 2.2f;
+            quad (from - d * 0.5f, to - d * 0.5f, to + d * 0.5f, from + d * 0.5f);
+            break;
+        }
+        case sbd::Kind::pipe:
+        case sbd::Kind::tube:
+        {
+            const auto r = len * 0.11f;
+            const juce::Point<float> n { -along.y, along.x }; // (across the pipe)
+            const auto unit = n / std::max (1.0f, n.getDistanceFromOrigin());
+            g.drawLine ({ from + unit * r, to + unit * r }, lw);
+            g.drawLine ({ from - unit * r, to - unit * r }, lw);
+            const auto angle = std::atan2 (along.y, along.x);
+            for (const auto& [end, closed] : { std::pair<juce::Point<float>, bool> { from, kind == sbd::Kind::tube }, { to, false } })
+            {
+                juce::Path e;
+                e.addEllipse (-r * 0.45f, -r, r * 0.9f, 2.0f * r);
+                e.applyTransform (juce::AffineTransform::rotation (angle).translated (end));
+                if (closed) // (a tube is closed at one end)
+                {
+                    g.setColour (ink.withAlpha (0.35f));
+                    g.fillPath (e);
+                    g.setColour (ink);
+                }
+                g.strokePath (e, juce::PathStrokeType (lw));
+            }
+            break;
+        }
+    }
+    // the points: hit (a ring in the accent) and the two listening points (L, R)
+    const auto posOf = [&] (int k) { return 0.5 + 0.225 * (double) juce::jlimit (0.0f, 1.0f, at (k)); };
+    const auto onObject = [&] (double p) {
+        auto pt = pointAt (p);
+        if (kind == sbd::Kind::string)
+            pt = pt.translated (0.0f, -len * 0.08f);
+        return pt;
+    };
+    g.setFont (font (juce::jmax (8.0f, 9.5f * s), true));
+    for (const auto& [k, text] : { std::pair<int, const char*> { sbd::listenL, "L" }, { sbd::listenR, "R" } })
+    {
+        const auto pt = onObject (posOf (k));
+        const auto tick = juce::Rectangle<float> (5.0f * s, 5.0f * s).withCentre (pt);
+        g.setColour (fx.enabled ? colour::textPrimary : colour::textDisabled);
+        g.fillRect (tick);
+        g.drawText (text, juce::Rectangle<float> (14.0f * s, 12.0f * s).withCentre (pt.translated (0.0f, k == sbd::listenL ? -12.0f * s : 12.0f * s)).toNearestInt(),
+                    juce::Justification::centred, false);
+    }
+    g.setColour (fx.enabled ? c : colour::textDisabled);
+    g.drawEllipse (juce::Rectangle<float> (13.0f * s, 13.0f * s).withCentre (onObject (posOf (sbd::hit))), juce::jmax (1.5f, 2.0f * s));
+}
 } // namespace detail
 
 inline bool paint (juce::Graphics& g, const juce::String& id, juce::Rectangle<float> area, float s, const EffectSlot& fx, juce::Colour accent,
@@ -622,6 +817,10 @@ inline bool paint (juce::Graphics& g, const juce::String& id, juce::Rectangle<fl
         detail::paintPitchShift (g, a, s, fx, c);
     else if (id == "vxgender")
         detail::paintGenderIcons (g, area, s);
+    else if (id == "platterband") // round 190zv
+        detail::paintPlatterBand (g, a, s, fx, c, param);
+    else if (id == "soundboardbody") // round 190zv
+        detail::paintSoundboardBody (g, a, s, fx, c);
     else if (id == "distructormodule")
         detail::paintDistructorModule (g, area.reduced (1.0f), s, fx, param);
     else if (id == "peakmeter")

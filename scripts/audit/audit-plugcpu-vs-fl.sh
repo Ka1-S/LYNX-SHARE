@@ -3,7 +3,7 @@
 # Studio, in exact CPU cycles on Windows (cyclemeter.exe, 190wa), in a quiet window. Top items only.
 #
 #   audit-plugcpu-vs-fl.sh <ITEM> --template <one-instance.flp> [--plugin NAME] [--instances 8] [--reps 3]
-#       [--seconds 20] [--lynx-exe 'C:\…\LYNX.exe'] [--apps "lx fl"] [--round 190xx] [--root DIR] [--run]
+#       [--seconds 20] [--lynx-exe 'C:\…\LYNX.exe'] [--apps "lx fl"] [--round 190xx] [--root DIR] [--effect] [--run]
 #   audit-plugcpu-vs-fl.sh --selftest
 #
 # Without --run (default) it only writes the two projects and prints the plan: x1.flp = the template (one instance of
@@ -27,13 +27,13 @@ REPO="$(cd "$HERE/../.." && pwd)"
 PS=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
 FL='C:\Program Files\Image-Line\FL Studio 2026\FL64.exe'
 ROOT="${AUDIT035_ROOT:-/mnt/e/lynx-work/audit035}"
-ITEM=""; TEMPLATE=""; PLUGIN=""; N=8; REPS=3; SECS=20; LYNX_EXE=""; APPS="lx fl"; ROUND=190wi; RUN=0; SELFTEST=0
+ITEM=""; TEMPLATE=""; PLUGIN=""; EFFECT=0; N=8; REPS=3; SECS=20; LYNX_EXE=""; APPS="lx fl"; ROUND=190wi; RUN=0; SELFTEST=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --template) TEMPLATE="$2"; shift 2 ;; --plugin) PLUGIN="$2"; shift 2 ;; --instances) N="$2"; shift 2 ;;
         --reps) REPS="$2"; shift 2 ;; --seconds) SECS="$2"; shift 2 ;; --lynx-exe) LYNX_EXE="$2"; shift 2 ;;
         --apps) APPS="$2"; shift 2 ;; --round) ROUND="$2"; shift 2 ;; --root) ROOT="$2"; shift 2 ;;
-        --run) RUN=1; shift ;; --selftest) SELFTEST=1; shift ;;
+        --run) RUN=1; shift ;; --effect) EFFECT=1; shift ;; --selftest) SELFTEST=1; shift ;;
         -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         -*) echo "unknown option $1" >&2; exit 2 ;;
         *) ITEM="$1"; shift ;;
@@ -62,7 +62,7 @@ fi
 [[ -n "$ITEM" && -n "$TEMPLATE" ]] || { echo "usage: $0 <ITEM> --template <one-instance.flp> [...] (--help)" >&2; exit 2; }
 D="${ITEM%%-*}"; OUT="$ROOT/evidence/$D/$ITEM/plugcpu"; mkdir -p "$OUT"
 cp -f "$TEMPLATE" "$OUT/x1.flp"
-pargs=(make "$TEMPLATE" "$OUT/x$N.flp" --instances "$N"); [[ -n "$PLUGIN" ]] && pargs+=(--plugin "$PLUGIN")
+pargs=(make "$TEMPLATE" "$OUT/x$N.flp" --instances "$N"); [[ -n "$PLUGIN" ]] && pargs+=(--plugin "$PLUGIN"); (( EFFECT )) && pargs+=(--effect)
 python3 "$HERE/plugcpu_flp.py" "${pargs[@]}" || { echo "could not make x$N.flp" >&2; exit 3; }
 
 echo "plan for $ITEM ($N instances, $REPS reps, $SECS s counted per run, apps: $APPS):"

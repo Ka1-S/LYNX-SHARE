@@ -730,16 +730,16 @@ const std::vector<Page>& pages()
     static const std::vector<Page> list {
         { 0, 0, 0, { { 0, TR_NOOP ("Pre band"), 12, 30, 46 }, { 1, TR_NOOP ("Color"), 77, 30, 46 }, { 2, TR_NOOP ("Pre amp"), 142, 30, 46 },
                      { 3, TR_NOOP ("Post gain"), 12, 105, 46 }, { 4, TR_NOOP ("Post filter"), 77, 105, 46 } }, 5, "X100" },
-        { 0, 1, 1, { { 16, TR_NOOP ("Pre amp"), 12, 60, 62 }, { 17, TR_NOOP ("Threshold"), 142, 30, 46 }, { 18, TR_NOOP ("Post gain"), 81, 30, 46 },
+        { 0, 1, 1, { { 16, TR_NOOP ("Pre amp"), 12, 60, 62 }, { 17, TR_NOOP ("Threshold"), 142, 30, 46 }, { 18, TR_NOOP ("Postgain"), 81, 30, 46 },
                      { 19, TR_NOOP ("Mix"), 81, 105, 46 } }, 20, TR_NOOP ("Type") },
         { 0, 2, 2, { { 21, TR_NOOP ("Threshold"), 12, 50, 78 }, { 22, TR_NOOP ("Post gain"), 110, 50, 78 } } },
-        { 0, 3, 13, { { 23, TR_NOOP ("Pre amp"), 65, 56, 70 }, { 24, TR_NOOP ("Asymmetry"), 12, 30, 46 }, { 25, TR_NOOP ("Wet volume"), 142, 30, 46 },
+        { 0, 3, 13, { { 23, TR_NOOP ("Pre amp"), 65, 56, 70 }, { 24, TR_NOOP ("Asymmetry"), 12, 30, 46 }, { 25, TR_NOOP ("Wet vol"), 142, 30, 46 },
                       { 26, TR_NOOP ("Dry mix"), 12, 105, 46 }, { 27, TR_NOOP ("Filter cut"), 142, 105, 46 } } },
         { 0, 14, 14, { { 6, TR_NOOP ("Pre amp"), 34, 30, 54 }, { 7, TR_NOOP ("Crossover"), 42, 109, 38 }, { 8, TR_NOOP ("Asymmetry"), 118, 109, 38 },
                        { 9, TR_NOOP ("Threshold"), 110, 30, 54 } } },
         { 0, 15, 15, { { 10, TR_NOOP ("Pre amp"), 12, 30, 46 }, { 11, TR_NOOP ("Crossover"), 77, 30, 46 }, { 12, TR_NOOP ("Asymmetry"), 142, 30, 46 },
                        { 13, TR_NOOP ("Threshold"), 12, 105, 46 }, { 14, TR_NOOP ("Warp point"), 77, 105, 46 } }, 15, TR_NOOP ("Mode") },
-        { 0, 16, 16, { { 28, TR_NOOP ("Pre amp"), 12, 30, 46 }, { 29, TR_NOOP ("Gate threshold"), 77, 30, 46 }, { 30, TR_NOOP ("Dry/wet"), 142, 30, 46 },
+        { 0, 16, 16, { { 28, TR_NOOP ("Pre amp"), 12, 30, 46 }, { 29, TR_NOOP ("Gate thresh"), 77, 30, 46 }, { 30, TR_NOOP ("Dry/wet"), 142, 30, 46 },
                        { 31, TR_NOOP ("Post gain"), 12, 105, 46 }, { 32, TR_NOOP ("Noise BP"), 77, 105, 46 } }, 33, TR_NOOP ("Filter") },
         { 0, 17, 17, { { 34, TR_NOOP ("Rate crush"), 12, 50, 78 }, { 35, TR_NOOP ("Bit crush"), 110, 50, 78 } } },
         { 1, 0, 1, { { 39, TR_NOOP ("Cutoff"), 40, 30, 118 } } },
@@ -778,16 +778,28 @@ Layout distructorLayout()
     constexpr float top = 6.0f, header = 45.0f;
     // the kind (Type: 0…3, 4 = no module) as a 0…1 range; an algorithm / filter type range likewise
     const auto kindRange = [] (LayoutItem i, const char* type, int kind) { return when (std::move (i), type, (kind - 0.5f) / 4.0f, (kind + 0.5f) / 4.0f); };
+    // round 190zv: FL draws each module in its kind's colour (knob arcs, power and CENTER / SMOOTH lights, the kind's
+    // name and the menu text: distortion rose, filter green, chorus blue, speaker lilac; flshots/distr_A00, F00, C):
+    // the editor's band colours of those hues (ui/PluginEditors.cpp reads `colour` on Distructor's toggles and menus)
+    const auto tinted = [] (LayoutItem i, int kind) {
+        static constexpr int colours[4] = { 0, 3, 5, 6 };
+        i.colour = colours[std::clamp (kind, 0, 3)];
+        return i;
+    };
     for (int m = 0; m < 4; ++m)
     {
         const auto x = 8.0f + 204.0f * (float) m, y0 = top + header;
         const auto* type = setting (m, 0);
         v.push_back (section (x, top, 196, 322, nullptr, boxed));
-        // the header: the module kind (a click picks another kind: a new module of it) and its power switch
-        v.push_back (when (menu (x + 6, top + 10, 140, 26, type, "Distortion|Filter|Chorus|Amp/Cab", { 0.0f, 0.25f, 0.5f, 0.75f }), type, 0.0f, 0.875f));
-        v.push_back (when (toggle (x + 152, top + 12, 38, 22, setting (m, 1), TR_NOOP ("On"), boxed), type, 0.0f, 0.875f));
+        // the header: the module kind (a click picks another kind: a new module of it) and its power switch, in the
+        // kind's colour (round 190zv: FL's kind names, DISTORTION / FILTER / CHORUS / SPEAKER, flshots/dm_kind.png)
+        for (int kind = 0; kind < 4; ++kind)
+        {
+            v.push_back (tinted (kindRange (menu (x + 6, top + 10, 140, 26, type, "Distortion|Filter|Chorus|Speaker", { 0.0f, 0.25f, 0.5f, 0.75f }), type, kind), kind));
+            v.push_back (tinted (kindRange (toggle (x + 152, top + 12, 38, 22, setting (m, 1), TR_NOOP ("On"), boxed), type, kind), kind));
+        }
         // an empty place: FL's "+" adds a module (after the last one)
-        v.push_back (when (menu (x + 48, top + 286, 100, 24, type, "+|Distortion|Filter|Chorus|Amp/Cab", { 1.0f, 0.0f, 0.25f, 0.5f, 0.75f }), type, 0.875f, 1.0f));
+        v.push_back (when (menu (x + 48, top + 286, 100, 24, type, "+|Distortion|Filter|Chorus|Speaker", { 1.0f, 0.0f, 0.25f, 0.5f, 0.75f }), type, 0.875f, 1.0f));
         // the knobs of each page (caption above, as FL draws them)
         for (const auto& page : pages())
         {
@@ -804,29 +816,29 @@ Layout distructorLayout()
             {
                 const auto info = distructor::stateControls()[(std::size_t) distructor::stateControlOfControl (m, k.control)];
                 const auto bip = info.minimum < 0 || k.control == 7 || k.control == 8 || k.control == 11 || k.control == 12;
-                v.push_back (shown (knob (x + k.x + k.d * 0.5f, y0 + k.y + k.d * 0.5f, k.d, control (m, k.control), k.caption, 0,
-                                          noCaption | (bip ? bipolar : 0u) | (k.d >= 60 ? big : 0u))));
+                v.push_back (tinted (shown (knob (x + k.x + k.d * 0.5f, y0 + k.y + k.d * 0.5f, k.d, control (m, k.control), k.caption, 0,
+                                                  noCaption | (bip ? bipolar : 0u) | (k.d >= 60 ? big : 0u))), page.kind));
                 v.push_back (shown (label (x + k.x + k.d * 0.5f - 34.0f, y0 + k.y - 15.0f, 68, 12, k.caption)));
             }
             if (page.button >= 0)
             {
                 v.push_back (shown (label (x + 132, y0 + 100, 60, 12, page.buttonCaption)));
-                v.push_back (shown (toggle (x + 152, y0 + 117, 20, 20, control (m, page.button), nullptr, boxed)));
+                v.push_back (tinted (shown (toggle (x + 152, y0 + 117, 20, 20, control (m, page.button), nullptr, boxed)), page.kind));
             }
         }
         // the row under the knobs: CENTER (distortion) or the smoothing (filter), the oversampling, then the menu of the
         // algorithm / filter type / chorus mode / cabinet
-        v.push_back (kindRange (toggle (x + 8, y0 + 165, 74, 20, setting (m, 5), TR_NOOP ("Center")), type, 0));
-        v.push_back (kindRange (toggle (x + 8, y0 + 165, 74, 20, setting (m, 6), TR_NOOP ("Smooth")), type, 1));
+        v.push_back (tinted (kindRange (toggle (x + 8, y0 + 165, 74, 20, setting (m, 5), TR_NOOP ("Center")), type, 0), 0));
+        v.push_back (tinted (kindRange (toggle (x + 8, y0 + 165, 74, 20, setting (m, 6), TR_NOOP ("Smooth")), type, 1), 1));
         for (int kind = 0; kind < 2; ++kind)
         {
             v.push_back (kindRange (label (x + 80, y0 + 167, 72, 16, TR_NOOP ("Oversampling")), type, kind));
             v.push_back (kindRange (stepper (x + 154, y0 + 165, 36, 20, setting (m, 4), nullptr, 4), type, kind));
         }
-        v.push_back (kindRange (menu (x + 40, y0 + 194, 116, 22, setting (m, 2), joined (18, distructor::algorithmName)), type, 0));
-        v.push_back (kindRange (menu (x + 40, y0 + 194, 116, 22, setting (m, 3), joined (22, distructor::filterTypeName)), type, 1));
-        v.push_back (kindRange (menu (x + 40, y0 + 194, 116, 22, setting (m, 8), "Wide|Mono|Stereo"), type, 2));
-        v.push_back (kindRange (menu (x + 24, y0 + 194, 148, 22, setting (m, 7), joined (59, distructor::impulseName)), type, 3));
+        v.push_back (tinted (kindRange (menu (x + 40, y0 + 194, 116, 22, setting (m, 2), joined (18, distructor::algorithmName)), type, 0), 0));
+        v.push_back (tinted (kindRange (menu (x + 40, y0 + 194, 116, 22, setting (m, 3), joined (22, distructor::filterTypeName)), type, 1), 1));
+        v.push_back (tinted (kindRange (menu (x + 40, y0 + 194, 116, 22, setting (m, 8), "Wide|Mono|Stereo"), type, 2), 2));
+        v.push_back (tinted (kindRange (menu (x + 24, y0 + 194, 148, 22, setting (m, 7), joined (59, distructor::impulseName)), type, 3), 3));
         // IN / MIX / OUT (the slot parameters), captions above
         static const char* const gains[4][3] = { { "M1 In", "M1 Mix", "M1 Out" }, { "M2 In", "M2 Mix", "M2 Out" },
                                                  { "M3 In", "M3 Mix", "M3 Out" }, { "M4 In", "M4 Mix", "M4 Out" } };
@@ -836,7 +848,8 @@ Layout distructorLayout()
         {
             const auto cx = x + 39.0f + 58.5f * (float) j;
             v.push_back (when (label (cx - 30, y0 + 226, 60, 12, gainCaptions[j]), type, 0.0f, 0.875f));
-            v.push_back (when (knob (cx, y0 + 256, 28, gains[m][j], gainCaptions[j], 0, noCaption), type, 0.0f, 0.875f));
+            for (int kind = 0; kind < 4; ++kind)
+                v.push_back (tinted (kindRange (knob (cx, y0 + 256, 28, gains[m][j], gainCaptions[j], 0, noCaption), type, kind), kind));
         }
     }
     v.push_back (toggle (10, 336, 180, 20, "Clipper", TR_NOOP ("Soft clip output")));
