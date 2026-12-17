@@ -110,6 +110,10 @@ TEST (flcache190zsB_listing_follows_the_folders)
     natives::flcache::setEnabled (true);
 
     // a listing just checked is answered as it is for a second (several channels made at once)
+    Tree::settle (folder);
+    Tree::settle (folder / "Pads");
+    natives::flcache::setRecheckMs (0);
+    fl.listPresets (folder.string()); // (kept: its folders are quiet again)
     natives::flcache::setRecheckMs (60000);
     const auto now = fl.listPresets (folder.string());
     const auto listed = *t.listings;
