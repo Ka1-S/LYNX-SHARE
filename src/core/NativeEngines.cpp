@@ -256,7 +256,11 @@ Stamp stampOf (const std::string& local)
     if (::stat (local.c_str(), &st) != 0)
         return s;
     s.size = (std::int64_t) st.st_size;
+   #if defined(__APPLE__)
+    s.mtime = (std::int64_t) st.st_mtimespec.tv_sec * 1000000000LL + (std::int64_t) st.st_mtimespec.tv_nsec; // (macOS: st_mtimespec)
+   #else
     s.mtime = (std::int64_t) st.st_mtim.tv_sec * 1000000000LL + (std::int64_t) st.st_mtim.tv_nsec;
+   #endif
    #endif
     return s;
 }
