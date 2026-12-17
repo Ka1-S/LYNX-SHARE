@@ -1884,6 +1884,18 @@ public:
         if (fixedPitch)
             for (std::size_t o = 0; o < 3; ++o)
                 fixedStep[o] = std::min (0.49, v.phaseDelta * ratios[o] * v.pitchMul * bendMul);
+        // round 191a (perf gate automation@128, CPU only): with a fixed pitch, no FM / AM and the shapes without state or
+        // tables, each oscillator's values for up to 64 samples are worked out first — the same calls with the same phase
+        // and step, in the same order per oscillator — and the sample loop then reads them: the shape's switch is taken
+        // once per oscillator and chunk instead of per sample, every value and every sum the same bits
+        const auto basicShape = [] (Waveform w) { return w == Waveform::sine || w == Waveform::triangle || w == Waveform::saw || w == Waveform::square; };
+        const auto chunked = fixedPitch && ! osc3Modulates && ! evolving
+                             && (settings.osc[0].level <= 0.0f || basicShape (settings.osc[0].wave))
+                             && (settings.osc[1].level <= 0.0f || basicShape (settings.osc[1].wave))
+                             && (settings.osc[2].level <= 0.0f || basicShape (settings.osc[2].wave));
+        constexpr int valueChunk = 64;
+        float oscValues[3][valueChunk];
+        int chunkBase = 0, chunkEnd = 0;
         for (int i = 0; i < n; ++i)
         {
             if (evolving) // evolving spectrum: the two frames around the note's age
@@ -1951,6 +1963,27 @@ public:
                 }
             }
 
+            if (chunked) // (round 191a)
+            {
+                if (i == chunkEnd)
+                {
+                    chunkBase = i;
+                    const auto m = std::min (valueChunk, n - i);
+                    for (std::size_t o = 0; o < 3; ++o)
+                        if (const auto& osc = settings.osc[o]; osc.level > 0.0f)
+                            oscillatorChunk<law20> (osc.wave, osc.level, v.phase[o], fixedStep[o], oscValues[o], m);
+                    chunkEnd = i + m;
+                }
+                for (std::size_t o = 0; o < 3; ++o)
+                {
+                    if (settings.osc[o].level <= 0.0f)
+                        continue;
+                    const auto value = oscValues[o][i - chunkBase];
+                    sum += value * oscPanL[o];
+                    sumR += value * oscPanR[o];
+                }
+            }
+            else
             for (std::size_t o = 0; o < (osc3Modulates ? 2u : 3u); ++o)
             {
                 const auto& osc = settings.osc[o];
@@ -2125,6 +2158,30 @@ private:
         const bool after = t < w, before = t > 1.0 - w;
         out = (after ? blamp4Tail (t / dt) : 0.0) + (before ? blamp4Tail ((1.0 - t) / dt) : 0.0);
         return after || before;
+    }
+
+    // round 191a: one oscillator's values × its level for m samples at a fixed step (renderVoice's chunked path): the calls
+    // renderVoice's sample loop makes, in its order, with the shape known per chunk
+    template <bool law20>
+    void oscillatorChunk (Waveform w, float level, double& phase, double delta, float* out, int m) noexcept
+    {
+        const auto run = [&] (auto shape) __attribute__ ((always_inline)) {
+            for (int q = 0; q < m; ++q)
+            {
+                out[q] = level * oscillator<law20> (shape, phase, delta);
+                phase += delta;
+                if (phase >= 1.0)
+                    phase -= 1.0;
+            }
+        };
+        switch (w)
+        {
+            case Waveform::sine: run (Waveform::sine); break;
+            case Waveform::triangle: run (Waveform::triangle); break;
+            case Waveform::saw: run (Waveform::saw); break;
+            case Waveform::square: run (Waveform::square); break;
+            default: run (w); break;
+        }
     }
 
     template <bool law20>

@@ -6938,7 +6938,12 @@ void RackRenderer::runEffectsT (const RackState& state, int track, int n) noexce
                 setSidechain (state, slot, *fx, track, (int) i, n);
             if (connections != nullptr)
                 connect (state, *connections, *fx, track, (int) i, l, r, n);
-            timed (key, [&] { runGoalSlot (state, slot, *fx, key, l, r, n, params, bpm); });
+            timed (key, [&] { // (round 191a: the plain call inline — runGoalSlot's own first test, without the call per slot)
+                if (slot.goal == 0 && ! (state.flTick > 0.0 && flTickCalls (slot)))
+                    fx->process (l, r, n, params, bpm);
+                else
+                    runGoalSlot (state, slot, *fx, key, l, r, n, params, bpm);
+            });
         }
         else
         {
@@ -6950,7 +6955,12 @@ void RackRenderer::runEffectsT (const RackState& state, int track, int n) noexce
             if (connections != nullptr)
                 connect (state, *connections, *fx, track, (int) i, l, r, n);
             const auto& shown = overrideParams != nullptr && track == overrideTrack && (int) i == overrideSlot ? *overrideParams : slot.params;
-            timed (key, [&] { runGoalSlot (state, slot, *fx, key, l, r, n, shown, bpm); });
+            timed (key, [&] { // (round 191a: the plain call inline — runGoalSlot's own first test, without the call per slot)
+                if (slot.goal == 0 && ! (state.flTick > 0.0 && flTickCalls (slot)))
+                    fx->process (l, r, n, shown, bpm);
+                else
+                    runGoalSlot (state, slot, *fx, key, l, r, n, shown, bpm);
+            });
         }
 
         // an effect that output NaN / inf (an unstable setting): this block of it is muted and its state reset, so the
