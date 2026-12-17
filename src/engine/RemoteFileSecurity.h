@@ -204,6 +204,15 @@ inline void writeDiscovery (const juce::File& file, const juce::String& json)
 }
 #endif
 
+// Round 190zx: the checks writeDiscovery starts with (a private folder, made if missing; an existing record must be a
+// private regular file), without the write: the app runs them on the message thread so a refused folder still stops the
+// API at once, and leaves the write (its fsync) to the API's own thread.
+inline void checkDiscoveryTarget (const juce::File& file)
+{
+    ensurePrivateDirectory (file.getParentDirectory());
+    if (file.exists()) checkPrivateFile (file);
+}
+
 inline void removeDiscoveryIfOwned (const juce::File& file, const juce::String& token)
 {
     checkPrivateFile (file);
