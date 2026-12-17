@@ -10,7 +10,6 @@
 // A file that changed (an FL update) is read again; a path whose file is not there is never kept.
 
 #include <algorithm>
-#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <istream>
@@ -86,27 +85,17 @@ struct Kept
 {
     Stamp stamp;
     std::shared_ptr<T> data;
-    std::int64_t checkedMs = 0; // when the file was last seen with `stamp`
 };
 
-inline std::int64_t steadyMs() noexcept
-{
-    return (std::int64_t) std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::steady_clock::now().time_since_epoch()).count();
-}
-
-// a stamp seen this recently is trusted without looking at the file again (several channels made at once: one look;
-// a file system call costs milliseconds on a slow disk such as WSL's /mnt/c)
-constexpr std::int64_t recheckMs = 2000;
-
 // The kept data of `path`, or null (then `stamp` holds the file's stamp for keep()). The caller holds its own lock.
-// Without a look at the file: while an instance still holds the data (as the weak references answered before) or the
-// file was seen unchanged in the last recheckMs.
+// Without a look at the file only while something else still holds the data (as the weak references answered before);
+// otherwise the file's stamp is compared (a file rewritten in place, as tests do, is read again at once).
 template <typename T>
 std::shared_ptr<T> find (std::map<std::string, Kept<T>>& cache, const std::string& path, Stamp& stamp)
 {
     const auto it = cache.find (path);
     if (it != cache.end() && it->second.data != nullptr
-        && (it->second.data.use_count() > 1 || steadyMs() - it->second.checkedMs < recheckMs))
+        && it->second.data.use_count() > 1)
     {
         stamp = it->second.stamp;
         return it->second.data;
@@ -114,7 +103,6 @@ std::shared_ptr<T> find (std::map<std::string, Kept<T>>& cache, const std::strin
     stamp = stampOf (path);
     if (it == cache.end() || ! stamp.valid() || ! (it->second.stamp == stamp))
         return nullptr;
-    it->second.checkedMs = steadyMs();
     return it->second.data;
 }
 
@@ -123,7 +111,7 @@ template <typename T>
 void keep (std::map<std::string, Kept<T>>& cache, const std::string& path, const Stamp& stamp, std::shared_ptr<T> data)
 {
     if (stamp.valid() && data != nullptr)
-        cache[path] = Kept<T> { stamp, std::move (data), steadyMs() };
+        cache[path] = Kept<T> { stamp, std::move (data) };
     else
         cache.erase (path);
 }

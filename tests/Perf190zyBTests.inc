@@ -153,8 +153,8 @@ TEST (perf190zyb_convolver_resample_two_lanes_is_the_scalar_kernel)
     CHECK (e0 > 1e-6 && std::isfinite (e0));
 }
 
-// core/FileMemo.h: a file's stamp follows its size and time; the kept data is handed out for the same stamp, without a look
-// at the file while an instance holds it or within recheckMs of the last look, and read again once the file changed
+// core/FileMemo.h: a file's stamp follows its size and time; the kept data is handed out for the same stamp (without a look
+// at the file while something else holds it) and read again once the file changed
 TEST (perf190zyb_file_memo_follows_the_file)
 {
     namespace fs = std::filesystem;
@@ -183,9 +183,7 @@ TEST (perf190zyb_file_memo_follows_the_file)
         std::ofstream o (path, std::ios::binary);
         o << "abcdefgh";
     }
-    CHECK (filememo::find (cache, path, seen) != nullptr); // looked at recently: trusted
-    cache[path].checkedMs = 0;                               // long ago
-    CHECK (filememo::find (cache, path, seen) != nullptr);  // but `got` still holds it (an instance alive): as before
+    CHECK (filememo::find (cache, path, seen) != nullptr); // `got` still holds it (an instance alive): as before
     got.reset();
     CHECK (filememo::find (cache, path, seen) == nullptr);  // changed: read again
     CHECK (seen.valid() && seen.size == 8);
