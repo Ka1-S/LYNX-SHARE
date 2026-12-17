@@ -91,10 +91,22 @@ def load_releases(path):
     return rel
 
 
+def mac_arch(report):
+    """The macOS slice a report's frames come from: arm64 (Apple silicon, or a build named so) or x86_64."""
+    app = report.get("app") or {}
+    cpu = (report.get("system") or {}).get("cpu") or ""
+    build = app.get("build") or ""
+    if "x86_64" in build:
+        return "x86_64"
+    return "arm64" if "arm64" in build or cpu.startswith("Apple") else "x86_64"
+
+
 class Sym:
     """Function names for app frames. Layout: DIR/<commit>/LYNX (Linux ELF with symbols, e.g. the release's
-    LYNX-linux-x86_64.debug) and DIR/<commit>/win/LYNX.exe + LYNX.pdb (the release exe and the CI artifact LYNX-symbols:
-    the exe names the PDB relatively, so the symbolizer runs inside that folder). One symbolizer call per binary."""
+    LYNX-linux-x86_64.debug), DIR/<commit>/win/LYNX.exe + LYNX.pdb (the release exe and the CI artifact LYNX-symbols:
+    the exe names the PDB relatively, so the symbolizer runs inside that folder) and (round 190zt, audit L-crashMac d7ce45)
+    DIR/<commit>/macos/LYNX.dSYM (the macOS line tables, from 0.1.35: frames get file and line; a report's module offset is
+    from the Mach-O header, so the address is 0x100000000 + offset in the report's slice). One symbolizer call per binary."""
 
     def __init__(self, d):
         self.d = Path(d) if d else None
@@ -107,22 +119,36 @@ class Sym:
         self.cache = {}
         self.want = collections.defaultdict(set)
 
-    def target(self, commit, windows):
+    def target(self, commit, windows, mac=None):
         if not self.d or not self.tool or not commit:
             return None
-        b = self.d / commit / ("win/LYNX.exe" if windows else "LYNX")
+        if mac:
+            b = self.d / commit / "macos/LYNX.dSYM/Contents/Resources/DWARF/LYNX"
+        else:
+            b = self.d / commit / ("win/LYNX.exe" if windows else "LYNX")
         return b if b.exists() else None
 
-    def add(self, commit, windows, offsets):
-        b = self.target(commit, windows)
+    def add(self, commit, windows, offsets, mac=None):
+        b = self.target(commit, windows, mac)
         if b:
-            self.want[b].update(offsets)
+            self.want[(b, mac)].update(offsets)
 
     def resolve(self):
         import struct
-        for b, offs in self.want.items():
+        for (b, mac), offs in self.want.items():
             offs = sorted(offs)
             base = 0
+            if mac:
+                p = subprocess.run([self.tool, "--obj=" + str(b), "--default-arch=" + mac, "--functions=short", "--inlining=false",
+                                    "--demangle"] + [hex(0x100000000 + int(o, 16)) for o in offs], capture_output=True, text=True,
+                                   timeout=1800, errors="replace", env=self.env)
+                blocks = [x.split("\n") for x in p.stdout.strip().split("\n\n")]
+                for o, blk in zip(offs, blocks):
+                    fn = blk[0] if blk else "?"
+                    loc = blk[1] if len(blk) > 1 else ""
+                    loc = re.sub(r"^.*?/(src|third_party|juce-patched|_deps)/", r"\1/", loc)
+                    self.cache[(str(b), mac, o)] = fn[:90] + (f" ({loc})" if loc and not loc.startswith("??") else "")
+                continue
             if b.suffix.lower() == ".exe":
                 head = b.read_bytes()[:4096]
                 pe = struct.unpack_from("<I", head, 0x3C)[0]
@@ -154,9 +180,11 @@ class Sym:
                 self.cache[(str(b), o)] = fn[:90] + (f" ({loc})" if loc and not loc.startswith("??") else "")
         self.want.clear()
 
-    def names(self, commit, windows, offsets):
-        b = self.target(commit, windows)
-        return [self.cache.get((str(b), o), "?") for o in offsets] if b else []
+    def names(self, commit, windows, offsets, mac=None):
+        b = self.target(commit, windows, mac)
+        if not b:
+            return []
+        return [self.cache.get((str(b), mac, o) if mac else (str(b), o), "?") for o in offsets]
 
 
 def analyse(reports_dir, releases, symdir=None):
@@ -175,7 +203,8 @@ def analyse(reports_dir, releases, symdir=None):
         reps.append({"id": r.get("id"), "version": app.get("version") or "?", "commit": (app.get("commit") or "").replace("-dirty", ""),
                      "os": cm.osname(r), "kind": r.get("kind"), "machine": cm.machine_hash(r), "sig": sig,
                      "created": ts(r.get("created")) or ts(r.get("received")), "received": ts(r.get("received")),
-                     "app_offs": app_offs, "windows": cm.osname(r) == "Windows", "macos": cm.osname(r) == "macOS", "steps_last": ((r.get("steps") or [""])[-1] if isinstance(r.get("steps"), list) else "")})
+                     "app_offs": app_offs, "windows": cm.osname(r) == "Windows", "macos": cm.osname(r) == "macOS",
+                     "mac_arch": mac_arch(r) if cm.osname(r) == "macOS" else None, "steps_last": ((r.get("steps") or [""])[-1] if isinstance(r.get("steps"), list) else "")})
     sym = Sym(symdir)
     # per version x OS
     vt = collections.defaultdict(lambda: {"reports": collections.Counter(), "machines": set(), "crash_machines": set(), "hang_machines": set()})
@@ -222,13 +251,13 @@ def analyse(reports_dir, releases, symdir=None):
             attr[r["signature"]] = (r.get("items") or [], r.get("attributed_by"), r.get("why"))
     for g in sg.values():
         sm = g["sample"] or {}
-        if sm and not sm.get("macos"):
-            sym.add(sm.get("commit"), sm.get("windows"), sm.get("app_offs", []))
+        if sm:
+            sym.add(sm.get("commit"), sm.get("windows"), sm.get("app_offs", []), sm.get("mac_arch"))
     sym.resolve()
     sigs = []
     for s, g in sorted(sg.items(), key=lambda kv: (-len(kv[1]["machines"]), -kv[1]["reports"])):
         sm = g["sample"] or {}
-        names = sym.names(sm.get("commit"), sm.get("windows"), sm.get("app_offs", [])) if sm and not sm.get("macos") else []
+        names = sym.names(sm.get("commit"), sm.get("windows"), sm.get("app_offs", []), sm.get("mac_arch")) if sm else []
         it, by, why = attr.get(s, ([], None, None))
         sigs.append({"signature": s, "machines": len(g["machines"]), "reports": g["reports"], "kinds": dict(g["kinds"]),
                      "versions": dict(sorted(g["versions"].items(), key=lambda kv: vkey(kv[0]))), "os": dict(g["os"]),
