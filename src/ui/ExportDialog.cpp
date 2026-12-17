@@ -1216,16 +1216,16 @@ private:
     {
         AlsoLayout l;
         const auto count = offeredFormats();
-        if (count <= 4) // (as before: four ticks of 54 px)
-        {
-            l.ticks = count * 54;
+        int widest = 0;
+        for (int i = 0; i < count; ++i)
+            widest = juce::jmax (widest, juce::GlyphArrangement::getStringWidthInt (theme::font (theme::type::body), formatName ((exportopts::Format) i)));
+        if (count <= 4) // (as before: four ticks of 54 px; round 190zp: wider when the font needs it, e.g. Windows' "FLAC" at 100 %:
+        {               // the tick box, its gap and the name, as the Export window's check measures it)
+            l.ticks = count * juce::jmax (54, widest + 28);
             l.ownLine = theme::labelColumnWidth ({ &alsoLabel }, 0, 400) > (width - l.ticks) * 11 / 10; // a slight squeeze is fine
             return l;
         }
         l.ownLine = true;
-        int widest = 0;
-        for (int i = 0; i < count; ++i)
-            widest = juce::jmax (widest, juce::GlyphArrangement::getStringWidthInt (theme::font (theme::type::body), formatName ((exportopts::Format) i)));
         const auto each = widest + 24; // the tick box and its gap (the 54 px a tick always had for "FLAC")
         l.rows = each * count <= width ? 1 : 2;
         l.ticks = width;
