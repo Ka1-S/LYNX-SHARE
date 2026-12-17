@@ -671,7 +671,13 @@
             const auto base = baseline.existsAsFile() ? textFitBaseline190wt (baseline, "en") : -1;
             juce::StringArray lines;
             auto measured = true;
-            if (base >= 0)
+            // (round 190zt, integration 5 fix item 3: the count is measured in process again. What the checks before left was
+            // JUCE's typeface cache: a font first used while JUCE's own look was the default (the Browser roots and History
+            // items build components before the app's look is set) keeps the typeface JUCE's look chose, and the editors'
+            // small captions then measured wider: 136 cuts here, 183 on 190zg's build, where a fresh --textfitgate counts 72.
+            // The gate below runs with the app's look and an empty typeface cache, as the route does. LYNX_TEXTFIT_CHILD=1
+            // still measures in a fresh LYNX, as integration 5 did.)
+            if (base >= 0 && juce::SystemStats::getEnvironmentVariable ("LYNX_TEXTFIT_CHILD", {}) == "1")
             {
                 // (integration 5, round 190zr: where a row gates, a fresh LYNX runs the --textfitgate route itself, as CI's
                 // Text-fit gate step does. Since round 190zg the gate counts every plugin editor, and inside the self-test
@@ -705,14 +711,16 @@
             }
             else
             {
-                // (as the --textfitgate route measures: the app's look and the default Pattern layout, whatever the checks
-                // before left; no row on this system, so the count is only logged)
+                // (as the --textfitgate route measures: the app's look, an empty typeface cache and the default Pattern
+                // layout, whatever the checks before left; without a row on this system the count is only logged)
                 const auto layoutBefore = layoutstyle::current();
                 layoutstyle::setCurrent (layoutstyle::Style::pattern);
                 auto* lookBefore = &juce::LookAndFeel::getDefaultLookAndFeel();
                 juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+                juce::Typeface::clearTypefaceCache(); // (round 190zt: typefaces cached under another look go)
                 lines = textFitGate190wt ("en");
                 juce::LookAndFeel::setDefaultLookAndFeel (lookBefore);
+                juce::Typeface::clearTypefaceCache();
                 layoutstyle::setCurrent (layoutBefore);
             }
             check ("5 English text-fit gate: no more cut texts than tests/textfit-baseline.tsv", base < 0 || (measured && lines.size() <= base),
