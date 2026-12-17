@@ -97,6 +97,19 @@ inline std::unordered_multimap<std::uint64_t, Entry>& hashed()
     return map;
 }
 
+struct Width
+{
+    juce::Font font;
+    juce::String text;
+    float width;
+};
+
+inline std::unordered_multimap<std::uint64_t, Width>& widths()
+{
+    static std::unordered_multimap<std::uint64_t, Width> map;
+    return map;
+}
+
 template <typename Make>
 inline const juce::GlyphArrangement& getHashed (const Call& call, const juce::Font& font, const juce::String& text, const Make& make)
 {
@@ -203,13 +216,7 @@ inline float stringWidth (const juce::Font& font, const juce::String& text)
 {
     if (! ui::paintCache())
         return juce::GlyphArrangement::getStringWidth (font, text);
-    struct Entry
-    {
-        juce::Font font;
-        juce::String text;
-        float width;
-    };
-    static std::unordered_multimap<std::uint64_t, Entry> map;
+    auto& map = detail::widths();
     const auto height = detail::thousandths (font.getHeight()), scale = detail::thousandths (font.getHorizontalScale());
     auto h = detail::mixHash (detail::mixHash (detail::mixHash (0x9e3779b97f4a7c15ull, (std::uint64_t) height), (std::uint64_t) scale),
                               (std::uint64_t) text.hashCode64());
@@ -222,7 +229,17 @@ inline float stringWidth (const juce::Font& font, const juce::String& text)
     if (map.size() > 4000) // (readouts of a long session: start again rather than grow)
         map.clear();
     const auto width = juce::GlyphArrangement::getStringWidth (font, text);
-    map.emplace (h, Entry { font, text, width });
+    map.emplace (h, detail::Width { font, text, width });
     return width;
+}
+
+// Round 190zp-a: every kept layout and width forgotten. They are keyed by the font's name and style, not by the face JUCE
+// found for them; after Typeface::clearTypefaceCache (another default look, another face behind "<Sans-Serif>") they
+// would still give the old face's glyphs and widths.
+inline void clearAll()
+{
+    detail::cache().clear();
+    detail::hashed().clear();
+    detail::widths().clear();
 }
 } // namespace lynx::textcache

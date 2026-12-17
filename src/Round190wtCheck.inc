@@ -674,8 +674,30 @@
             layoutstyle::setCurrent (layoutstyle::Style::pattern);
             auto* lookBefore = &juce::LookAndFeel::getDefaultLookAndFeel();
             juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            // (round 190zp-a: JUCE's typeface cache keeps the face it found for a font name and style through the default look of
+            // the time it was first asked; checks before this one measure with the default look set to none, JUCE's own, whose
+            // face is the system's (DejaVu Sans here, wider than LYNX's Open Sans). Measured with those faces the WM leg at 200 %
+            // cut 102 English texts where the gate alone cuts 25. The caches that hold those faces (JUCE's, LYNX's fonts, the
+            // text layouts and widths, the drawn images) are emptied with the look switch, and again when the look goes back,
+            // so each look draws with its own faces)
+            const auto forgetFaces = [] {
+                juce::Typeface::clearTypefaceCache();
+                theme::clearFontCache();
+                textcache::clearAll();
+                ui::clearImageCaches();
+            };
+            const auto cachedFace = [] {
+                const auto f = theme::font (9.5f, true);
+                auto* face = f.getTypefacePtr().get();
+                return (face != nullptr ? face->getName() + "/" + face->getStyle() : juce::String ("none")) + ", \"PREDELAY\" "
+                       + juce::String (juce::GlyphArrangement::getStringWidth (f, "PREDELAY"), 1) + " px";
+            };
+            const auto faceBefore = cachedFace();
+            forgetFaces();
+            log << "     (text-fit faces: " << faceBefore << " as the checks before left them, " << cachedFace() << " in the app's look)\n";
             const auto lines = textFitGate190wt ("en");
             juce::LookAndFeel::setDefaultLookAndFeel (lookBefore);
+            forgetFaces();
             layoutstyle::setCurrent (layoutBefore);
             const auto base = baseline.existsAsFile() ? textFitBaseline190wt (baseline, "en") : -1;
             check ("5 English text-fit gate: no more cut texts than tests/textfit-baseline.tsv", base < 0 || lines.size() <= base,
