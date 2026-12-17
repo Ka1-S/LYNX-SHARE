@@ -18629,3 +18629,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Ux190zpcTests.inc" // round 190zp-c (0.1.35 UX part 4, sub-round C): Touch pads geometry, Custom actions
 #include "Io190zzTests.inc" // round 190zz (0.1.35 B10 / B11, lead): SysEx to the hardware MIDI ports
 #include "Formats190zzbTests.inc" // round 190zz-b (0.1.35 B11 formats): export MID box, SF2 levels, downgrade targets, modules, LMMS, substitutes
+#include "Remote190zzCTests.inc" // round 190zz-C (B10 remote / collaboration): OSC parser fuzz / round trip / address map / gate, phone remote rules, kept chat and presence cues, support thank-you state

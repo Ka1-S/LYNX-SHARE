@@ -43,6 +43,7 @@
 #include "ui/Dialogs.h"
 #include "ui/MapMode.h"
 #include "ui/MappingCurve.h" // round 190zb
+#include "ui/RemoteOscDialog.h" // round 190zz-C: OSC and the phone remote
 #include "ui/I18n.h"
 #include "ui/MixerComponent.h"
 #include "ui/AudioEditor.h" // (rollup 0.1.32 step 2: the audio editor's wheel extra)
@@ -242,6 +243,10 @@ public:
         remoteControl.setEnabled (hooks.setGeneral != nullptr);
         remoteControl.setTooltip (tr ("Allows authenticated local applications to read and edit this project."));
         styleNote (remoteStatus, tr (remoteui::status()));
+        add (oscButton); // round 190zz-C (I-remoteControl fc6f76 / 6ea82d, LYNX's own): OSC and the phone remote
+        oscButton.setButtonText (tr ("OSC and phone remote..."));
+        oscButton.setTooltip (tr ("Control LYNX SHARE from TouchOSC, Lemur or a phone or tablet (off until you turn it on)"));
+        oscButton.onClick = [] { remoteui::showOscDialog(); };
         startTimerHz (2);
 
         styleLabel (languageLabel, tr ("Language"));
@@ -894,6 +899,7 @@ public:
             words (checkUpdates, "update new version online privacy");
             words (channelBox, "update channel stable beta prerelease test version");
             words (remoteControl, "API automation script local control");
+            words (oscButton, "OSC TouchOSC Lemur phone tablet web remote network");
         }
 
         for (auto* b : { &templateBox, &startupProjectBox, &newTrackSlotsBox, &longestWaitBox, &languageBox, &fontBox, &textSizeBox, &scaleBox, &menuBox, &macMenuBox, &wavesBox, &noteNamesBox, &blackNotesBox, &pluginStyleBox, &animationBox, &editInBox, &knobWheelBox, &undoBox, &longestWaitBox, &autosaveBox, &keepBox, &crashBox, &sandboxBox, &dataSizeBox, &shortcutSetBox, &channelBox, &cacheBudgetBox })
@@ -1063,6 +1069,7 @@ private:
         r.section (remoteTitle);
         remoteControl.setBounds (r.full (24));
         remoteStatus.setBounds (r.full (36));
+        oscButton.setBounds (r.full (26).removeFromLeft (juce::jmin (260, width - 40)));
         if (updatesTitle.isVisible())
         {
             r.section (updatesTitle);
@@ -1319,6 +1326,7 @@ private:
     juce::StringArray fontNames;
     juce::ToggleButton remoteControl;
     juce::Label remoteStatus;
+    juce::TextButton oscButton; // (round 190zz-C)
     juce::HyperlinkButton translationLink;
     juce::ComboBox reduceMotionBox, animationBox, crashBox, languageBox, scaleBox, menuBox, wavesBox, noteNamesBox, blackNotesBox, pluginStyleBox, editInBox, knobWheelBox, macMenuBox, undoBox, autosaveBox, keepBox, longestWaitBox, sandboxBox, channelBox;
     juce::ToggleButton backgroundSlow; // (round 190zh)

@@ -1023,6 +1023,62 @@ records); the stems travel as media and the guest hears them. Playing the host's
   "values, never a state"; choosing a program / preset by index; a per-guest cap on hosted instances and the host's
   CPU meter for them; undo for a parameter change; the shared list surviving a host restart.
 
+#### Felt latency of a remote parameter move (round 190zz-C, audit I-remotePlugins:2.0:45bf52)
+
+`LYNX --liveremotelat report.txt --relay URL --plugin X.vst3 --moves N` (src/engine/LiveSoak.cpp) runs a host and a
+guest in one process: the host shares the plugin, the guest plays a 4-note riff through it, then turns the plugin's
+first parameter N times. Per move it times **when the host has the value** (its running instance plays it: what the
+host hears) and **when the guest has the new render** (the new stems arrived and the editor says *Up to date*: what
+the guest hears). `scripts/live-remote-latency.sh` runs it over a local relay inside `unshare -Urn` with `tc netem` on
+the loopback (each client <-> relay pass delayed; one hop = two passes). TABLE190ZZC
+
+#### P5-A1b: guests share their own plugins — design (not built; audit I-remotePlugins:0.5:566eb6)
+
+A1 made the renderer a property of the *part* (`PluginRef::playedBy`, `remoteplug::toRender`: the participant a
+part's plugin is played by renders it for its owner), so a guest's plugin needs no new rendering model. What it needs:
+
+1. **Opt-in on both sides.** The host gets "Guests may share their plugins" in *People and permissions* (off by
+   default; per guest). A guest who may gets *File › Online session › Share plugins with the session...* (A1's list
+   and licence notice, worded for the guest).
+2. **Wire.** guest → host `offer {plugins}` (A1's `shared` entries, from `PluginHost::describeForSharing` on the
+   guest); the host checks the guest may share, caps it (32 plugins, 1024 parameters each, the same `remoteplug::clean`)
+   and puts it in its `shared` list with an `owner` tag per entry, sent to everyone (the guest's own entries come back
+   too). `Shared` gets `owner` (0 / missing = the host: older copies keep working).
+3. **Authority.** `remoteplug::sanitize` allows `playedBy` = the host *or* the owner of that plugin id in the current
+   shared list, never anyone else; a part whose owner left or stopped sharing keeps its last stems (A1's *away* /
+   *no longer shared* states, with the owner's name).
+4. **Rendering and values.** The owner guest runs `hostedTick` for the parts it plays (A1 runs it on the host only)
+   and renders them for their owners through its live stand-in worker; the stems travel as media to the part's owner
+   via the host like any other medium (the guest's media limit counts them).
+5. **The end.** As A1: everyone keeps audio stand-ins only; the owner's real state never left its computer.
+
+Effort: about two rounds (wire + authority + UI one, rendering on a guest and the end-to-end livetest leg with a
+plugin on the guest the other). Tests: `tests/Remote190aiTests.inc`'s cases with a guest owner; `--livetest
+--plugin` with the plugin added on Ana instead of the host.
+
+#### Presence, room discovery, a room that outlives everyone (audit I-onlineSessions:1.0:83cbad; round 190zz-C)
+
+Built: the session chat's **presence list** — every participant with their colour, *here since* / *away since*
+(this computer's clock, from when it saw them come or go), *playing, bar N* (their playhead), *recording*, *typing...*
+— and the chat's cues (§ chat below). Not built (open): **cursors / selection** (a `presence` field with the selected
+pattern / clips and their drawing on the Playlist and Piano roll: those windows' rounds), **room discovery** (a list of
+open rooms needs a relay endpoint and an opt-in "listed" flag: relay work on the VPS), **a room that survives every
+participant restarting** (the host's journal already resumes the room after the host restarts while guests wait; a
+room with nobody in it needs the relay to keep it past its idle timeout: relay work).
+
+#### Chat: history and presence cues (round 190zz-C, audit I-liveChat c5fa7c / 676e6d)
+
+The 190zb decision "chat history storage", taken with the recommended option: **local-only, opt-in, per room**. The
+chat window's **Keep this chat on this computer** (off by default) writes the room's lines to
+`Live session/Chats/<room>.txt` in the profile (`core/LiveChatLog.h`: at most 1000 lines); nothing is stored on the
+relay and each person decides for their own computer; unticking deletes the file. Joining the same room again shows
+the kept lines first (*Earlier in this room*) and keeps going. *File › Online session › Saved chats...* reads and
+deletes them any time, also after the session. Cues: the host numbers every line (`id` in `chat`, snapshots carry it);
+a person with the chat open reports the last line they saw (`seen {id}`, guest → host) and the host passes everybody's
+on (`reads {reads: [[tag, id], ...]}`): your last line shows *Delivered* or *Read by Ana, Lia*; a guest's line shows
+*Sending...* until the host has passed it on; `typing` (at most every 2.5 s, passed on at most once a second per
+person) shows *Ana is typing...* for 6 s. Older copies ignore the new messages and fields.
+
 ### 9.1 What is free and what might cost money
 
 - **Free**: P1, P2, P3 entirely. The rendezvous runs on the Hostinger plan the user already pays for (tiny traffic:

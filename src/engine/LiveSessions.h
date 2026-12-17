@@ -82,6 +82,8 @@ public:
         std::function<bool (const PluginRef&)> missing;
         // tests (round 190xf): a guest that sends no key exchange, like a copy before 0.1.35
         bool noExchange = false;
+        // round 190zz-C: where kept chats go (default: chatFolder(); tests: their own)
+        juce::File chatFolder;
     };
 
     // What a host's journal says (the start-up question "resume the session?").
@@ -118,6 +120,9 @@ public:
         double position = 0.0; // the playhead (ticks)
         live::Permissions permissions; // (host: what this guest may do; guests: their own)
         bool keepFull = false;
+        // round 190zz-C (I-onlineSessions:1.0:83cbad, the presence list): since when (this computer's clock, ms since
+        // 1970) the person is here (online) or away, as this computer saw it
+        juce::int64 since = 0;
     };
 
     struct ChatLine
@@ -127,6 +132,10 @@ public:
         std::uint32_t colour = 0;
         juce::int64 at = 0; // ms since 1970 (the host's clock)
         bool mine = false;
+        // round 190zz-C (presence cues, core/LiveChatLog.h): the host's number of the line (0: not numbered — an older
+        // host, or not passed on yet); `pending`: typed here by a guest, not yet passed on by the host ("Sending...")
+        std::uint32_t id = 0;
+        bool pending = false;
     };
 
     // The host: opens a room on the relay (background) and waits for guests; the invite code is ready when the state is
@@ -150,6 +159,30 @@ public:
     const std::deque<ChatLine>& getChat() const noexcept { return chat; }
     int unreadChat() const noexcept { return unread; }
     void markChatRead();
+    // Round 190zz-C (audit I-liveChat:1.0:676e6d, presence cues; core/LiveChatLog.h): this person is typing (the chat's
+    // text box calls it on every change; it is sent at most every 2.5 s); who is typing now (not this person); who has
+    // read a line (its writer and this person aside).
+    void chatTyping();
+    juce::StringArray typingNames() const;
+    juce::StringArray readBy (const ChatLine& line) const;
+    // Round 190zz-C (audit I-liveChat:1.5:c5fa7c; 190zb decision, recommended: local-only, opt-in, per room): keep this
+    // room's chat on this computer (off by default; the file stays after the session: savedChats()). Joining a room
+    // whose chat is kept turns it on again and shows its earlier lines (getChatHistory()).
+    void setKeepChat (bool on);
+    bool keepsChat() const noexcept { return keepChat; }
+    const std::deque<ChatLine>& getChatHistory() const noexcept { return chatHistory; }
+    juce::String getRoomId() const { return roomId; }
+    std::int64_t barTicksForChat() const; // (the presence list's "playing, bar N")
+    static juce::File defaultChatFolder();
+    struct SavedChat
+    {
+        juce::File file;
+        juce::String title;
+        juce::Time saved;
+        int lines = 0;
+    };
+    static std::vector<SavedChat> savedChats (const juce::File& folder = {}); // newest first
+    static std::vector<ChatLine> readSavedChat (const juce::File& file);
     // Follow the host's transport (guests): play, stop and jump with the host.
     void setFollowTransport (bool on);
     bool isFollowingTransport() const noexcept { return following; }
@@ -412,6 +445,22 @@ private:
     std::deque<ChatLine> chat;
     int unread = 0;
     std::deque<juce::String> chatOutbox; // round 190xf: a guest's lines typed while its connection is down (sent when back)
+    // round 190zz-C: line numbers, who read up to where, who is typing; the kept chat (core/LiveChatLog.h)
+    std::uint32_t chatSeq = 0, seenSent = 0;
+    std::map<std::uint32_t, std::uint32_t> chatReads;
+    std::map<std::uint32_t, juce::int64> typingUntil, typingRelayed;
+    juce::int64 typingSentMs = 0;
+    bool keepChat = false;
+    std::deque<ChatLine> chatHistory;
+    void openChatLog();
+    void saveChatLog();
+    juce::File chatLogFile() const;
+    void onSeen (std::uint32_t tag, std::uint32_t id);
+    void sendReads();
+    void onTyping (std::uint32_t tag);
+    void resetChatCues();
+    std::map<std::uint32_t, std::pair<bool, juce::int64>> presenceSince; // tag -> (here, since)
+    void stampPresence();
     bool following = false;
     live::HostTransport hostTransport;
     bool haveHostTransport = false;
