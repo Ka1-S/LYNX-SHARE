@@ -82,6 +82,8 @@ public:
                     s->setNumDecimalPlacesToDisplay (c.type == T::knobInt ? 0 : 3);
                     s->setValue (c.value, juce::dontSendNotification);
                     s->setTextBoxStyle (juce::Slider::TextBoxLeft, false, valueBoxWidth, 22);
+                    if (lo < 0.0 && hi > 0.0) // (FL: an offset's knob draws from its centre, round 190zp-a)
+                        s->getProperties().set ("lynxBipolar", true);
                     s->onValueChange = [this, i, p = s.get()] {
                         form.controls[i].value = p->getValue();
                         changed();
@@ -189,7 +191,16 @@ public:
         // (round 190zp-a: FL's two columns of controls when a script asks for many, as its Humanize Tool's nine)
         columns = form.controls.size() > 5 ? 2 : 1;
         const auto rows = ((int) form.controls.size() + columns - 1) / columns;
-        const auto width = juce::jmax (500, 2 * theme::space::lg + columns * columnWidth() + (columns - 1) * columnGap) + buttonWidths().extra;
+        // (round 190zp-a: a column wide enough for its longest list option, as FL's "Quasi-Normal")
+        int comboExtra = 0;
+        for (auto& e : editors)
+            if (auto* box = dynamic_cast<juce::ComboBox*> (e.get()))
+            {
+                const auto f = theme::font (theme::type::body); // (the boxes' font at their 24 px; a box not yet sized has none)
+                for (int o = 0; o < box->getNumItems(); ++o)
+                    comboExtra = juce::jmax (comboExtra, (int) std::ceil (juce::GlyphArrangement::getStringWidth (f, box->getItemText (o))) + comboChrome - (valueBoxWidth + 36));
+            }
+        const auto width = juce::jmax (500, 2 * theme::space::lg + columns * (columnWidth() + comboExtra) + (columns - 1) * columnGap) + buttonWidths().extra;
         // (the description takes the lines it needs: FL's scripts explain themselves in a paragraph, in its dark box)
         if (! form.description.empty())
         {
@@ -245,8 +256,15 @@ public:
             cell.removeFromLeft (6);
             if (dynamic_cast<juce::Slider*> (editors[i].get()) != nullptr)
                 cell = cell.withWidth (juce::jmin (cell.getWidth(), valueBoxWidth + 36)); // (FL: the box, the knob beside it)
-            else if (dynamic_cast<juce::ComboBox*> (editors[i].get()) != nullptr)
-                cell = cell.withWidth (juce::jmin (cell.getWidth(), valueBoxWidth + 36)).reduced (0, 2);
+            else if (auto* box = dynamic_cast<juce::ComboBox*> (editors[i].get()))
+            {
+                // (round 190zp-a: at least as wide as its longest option and the arrow, inside the column: FL's "Quasi-Normal")
+                auto longest = 0.0f;
+                const auto f = theme::font (theme::type::body); // (the boxes' font at their 24 px; a box not yet sized has none)
+                for (int o = 0; o < box->getNumItems(); ++o)
+                    longest = juce::jmax (longest, juce::GlyphArrangement::getStringWidth (f, box->getItemText (o)));
+                cell = cell.withWidth (juce::jmin (cell.getWidth(), juce::jmax (valueBoxWidth + 36, (int) std::ceil (longest) + comboChrome))).reduced (0, 2);
+            }
             editors[i]->setBounds (cell);
         }
         juce::ignoreUnused (rows);
@@ -266,6 +284,7 @@ private:
     static constexpr int titleGrowth = ui::dialog::titleRowHeight + 1 - 26 - 8;
     // (round 190zp-a: FL's control cells: the name, the value box, the knob; the dark description box's inner margin)
     static constexpr int labelWidth = 130, valueBoxWidth = 70, columnGap = 20, descriptionPad = 8;
+    static constexpr int comboChrome = 48; // (a list box's arrow, gaps and its label's borders around the text: theme positionComboBoxText)
     static constexpr int columnWidth() { return labelWidth + 6 + valueBoxWidth + 36; }
     int columns = 1;
     // Round 190oo (design review 2, WG-13): the buttons take the width their translation needs (de "Übernehmen" was
