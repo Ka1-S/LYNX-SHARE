@@ -40,6 +40,7 @@
 #include "core/Scheduler.h"
 #include "core/Vfx.h"
 #include "core/Song.h"
+#include "core/UnitSplit.h"
 
 namespace lynx
 {
@@ -81,6 +82,10 @@ double flAutomationTicksOf (const Song& song) noexcept;
 // consecutive snapshots so voices are not cut off when the song is edited.
 // Round 190wv (W4 P14): an effect kind that may sleep while playing once settled to exact zeros (RackRenderer.cpp's list)
 bool playSleepKind (EffectKind kind) noexcept;
+
+// Round 190zu-A: whether new snapshots may take RackState::unitSplit (on unless LYNX_UNIT_SPLIT=0; tests and the A/B
+// measurements switch it to compare the two laws on one build). Read when a snapshot is built.
+std::atomic<bool>& unitSplitEnabled() noexcept;
 
 struct RackState
 {
@@ -570,6 +575,30 @@ struct RackState
     static SlotPlan planSlot (const RackState& state, int track, std::size_t slot) noexcept;
     void buildSlotPlans();
 
+    // Round 190zu-A (190zq's owner decision 1, item 1): the automated values move inside the units they drive. In LYNX's
+    // own songs (LYNX's automation timing, not an imported FL project) whose channels and effect slots are all at revision
+    // 23 or later, a playing block is no longer cut into the automation's 128-sample pieces as a whole: it is cut only
+    // where a song without automation is (its own size, the tempo's stretches), and each unit a moving value drives —
+    // the effect slot, the insert's fader / pan / separation / EQ and the routes coming in, the channel's levels —
+    // renders its part of a piece in sub-ranges that start on the same 128-sample grid (counted from where playback
+    // started), with the values there (RackRenderer::planSubPoints). Every other unit renders the piece whole. FL
+    // projects, songs with older units and what this does not cover (hosted plugins' and Patchers' parameters, controllers,
+    // modulators, links, the clips pattern steps start, the global targets) keep the whole-mix grid, bit for bit.
+    bool unitSplit = false;
+    std::vector<int> splitSlots;                               // the automation slots that move inside a unit
+    std::vector<std::vector<int>> splitChannelAutos;           // [channel] its own moving slots (empty: renders whole)
+    std::vector<std::vector<int>> splitChannelBindings;        // [channel] its instrument's knobs (pluginParams indices) that move
+    std::vector<std::vector<int>> splitTrackAutos;             // [track] its fader, pan, separation, EQ, routes coming in
+    std::vector<std::vector<std::vector<int>>> splitSlotAutos; // [track][slot] its parameters, mix and switch
+    void buildUnitSplit();
+    const std::vector<int>* splitAutosOfSlot (int track, std::size_t slot) const noexcept
+    {
+        if (! unitSplit || (std::size_t) track >= splitSlotAutos.size() || slot >= splitSlotAutos[(std::size_t) track].size()
+            || splitSlotAutos[(std::size_t) track][slot].empty())
+            return nullptr;
+        return &splitSlotAutos[(std::size_t) track][slot];
+    }
+
     // Builds the next state reusing the instruments from `previous` when the
     // channel changed neither instrument nor sample, and the effects when the slot has the
     // same type. Runs on the UI thread (allocates).
@@ -956,6 +985,9 @@ public:
     // Round 190kz (sched): blocks rendered batched (every piece's serial part first, the units' pieces in one task-graph
     // round: processBatched), and how many of them did go to the workers in that one round (diagnostics, A/B)
     std::uint64_t batchedBlockCount() const noexcept { return batchedBlocks; }
+    // round 190zu-A: pieces played by RackState::unitSplit's law, and the grid points made inside them
+    std::uint64_t splitPieceCount() const noexcept { return splitPieces; }
+    std::uint64_t subPointCount() const noexcept { return subPointsTotal; }
     std::uint64_t batchedRoundCount() const noexcept { return batchedRounds; }
     // Round 190lv (sched2): batched blocks of a project with live controllers, run as two rounds (the controllers' sources
     // and what feeds them, then the rest; processBatched's liveBatch)
@@ -1249,6 +1281,13 @@ private:
     void resetNoteTools (const RackState& state) noexcept;
     void renderChannel (const RackState& state, int channel, int n) noexcept;
     void processTrack (const RackState& state, int track, int n, MeterBank* meters) noexcept;
+    // round 190zu-A: each compiled twice — Parts = false is the code as it was, for every unit no grid point moves inside
+    // (the dispatchers above choose; RackState::unitSplit)
+    template <bool Parts> void renderChannelT (const RackState& state, int channel, int n) noexcept;
+    template <bool Parts> void processTrackT (const RackState& state, int track, int n, MeterBank* meters) noexcept;
+    template <bool Parts> void pullInputsT (const RackState& state, int track, int n) noexcept;
+    template <bool Parts> void runEffectsT (const RackState& state, int track, int n) noexcept;
+    bool movingSlotsIn (const RackState& state, int track) const noexcept;
     void runSilencedTrack (const RackState& state, int track, int n, const MixerMatrix& level, MeterBank* meters, bool cutEffectSends) noexcept;
     void pullInputs (const RackState& state, int track, int n) noexcept;
     void updatePdcBypass (const RackState& state, bool playing) noexcept;
@@ -1309,6 +1348,74 @@ private:
     std::array<float, RackState::maxAutomations> timedLast {};       // the last value sent per automation slot
     PieceValue<double> compensateTick { -1.0 };          // the song position of this block's automation (song mode), −1 = none
     PieceValue<double> compensateTicksPerSample { 0.0 }; // > 0: compensation on in this block
+    // ---- Round 190zu-A (RackState::unitSplit): the grid points inside the piece being rendered ----------------------
+    // planSubPoints (the serial part, before the piece) finds them and works out every moving slot's value at each, as
+    // updateAutomation would at a piece starting there; keepSubStart (after the piece's updateAutomation) keeps the
+    // values the piece starts with. A unit the slots drive renders sub-range k with row k's values (row 0: the piece's,
+    // row k: point k − 1's; writeSubValues writes only its own slots, which nothing else reads). commitSubPoints (after
+    // the units) leaves the last point's values for the next piece, which goes on from it.
+    static constexpr int maxSubPoints = 8;
+    int subCount = 0;                                  // 0: the piece is one range for every unit
+    std::array<int, maxSubPoints> subAt {};            // where each point is in the piece
+    std::array<double, maxSubPoints> subTick {};       // the song position a piece starting there would have
+    std::array<double, maxSubPoints> subSongTick {};   // and its linear song tick (the PDC compensation's position)
+    std::vector<float> subValues = std::vector<float> ((std::size_t) (maxSubPoints + 1) * RackState::maxAutomations, 0.0f);
+    std::uint64_t subPointsTotal = 0, splitPieces = 0; // (diagnostics: points made, pieces played by this law)
+    void planSubPoints (const RackState& state, std::int64_t pos, int n, double base, int done, double tps) noexcept;
+    struct ChannelGains
+    {
+        float volume, pan, gl, gr;
+    };
+    [[gnu::noinline]] ChannelGains channelPoint (const RackState& state, int i, Instrument& instrument, const std::vector<int>& moving, int row) noexcept;
+    void keepSubStart (const RackState& state) noexcept;
+    void commitSubPoints (const RackState& state) noexcept;
+    void writeSubValues (const std::vector<int>& slots, int row) noexcept
+    {
+        const auto* v = subValues.data() + (std::size_t) row * RackState::maxAutomations;
+        for (const auto a : slots)
+            automationValues[(std::size_t) a] = v[(std::size_t) a];
+    }
+    // runs fn (offset, samples) once per sub-range of an n-sample piece with the unit's `moving` slots at that range's
+    // values (and the PDC compensation's position there); the slots hold the piece's own again after it (the unit's next
+    // stage starts from them; commitSubPoints leaves the last point's once every unit is done)
+    template <typename Fn>
+    [[gnu::always_inline]] void forSubRanges (const std::vector<int>& moving, int n, Fn&& fn) noexcept
+    {
+        for (int part = 0; part <= subCount; ++part)
+        {
+            const auto from = part == 0 ? 0 : subAt[(std::size_t) part - 1];
+            const auto to = part < subCount ? subAt[(std::size_t) part] : n;
+            writeSubValues (moving, part);
+            subSongTickNow() = part == 0 ? -1.0 : subSongTick[(std::size_t) part - 1];
+            fn (from, to - from);
+        }
+        subSongTickNow() = -1.0;
+        writeSubValues (moving, 0);
+    }
+    // the moving slots of insert t (its fader, pan, separation, EQ, routes in) while this piece has grid points, else null
+    const std::vector<int>* movingOfTrack (const RackState& state, int t) const noexcept
+    {
+        return subCount > 0 && (std::size_t) t < state.splitTrackAutos.size() && ! state.splitTrackAutos[(std::size_t) t].empty()
+                   ? &state.splitTrackAutos[(std::size_t) t] : nullptr;
+    }
+    // the PDC compensation's position inside a sub-range (−1: the piece's, compensateTick), per thread (a unit's task)
+    static double& subSongTickNow() noexcept
+    {
+        thread_local double tick = -1.0;
+        return tick;
+    }
+    struct ScopedSubTick
+    {
+        explicit ScopedSubTick (double tick) noexcept { subSongTickNow() = tick; }
+        ~ScopedSubTick() { subSongTickNow() = -1.0; }
+        ScopedSubTick (const ScopedSubTick&) = delete;
+        ScopedSubTick& operator= (const ScopedSubTick&) = delete;
+    };
+    double compensationTick() const noexcept
+    {
+        const auto t = subSongTickNow();
+        return t >= 0.0 ? t : (double) compensateTick;
+    }
     float automated (int automation, float base) const noexcept;
     // Round 190zh (a324c5): the master pitch now, in cents: its clip's value by FL's law (FL 0x40000002, fltarget), else
     // Song::masterPitch as it is (before the clip's first point, or no clip)
@@ -1623,7 +1730,7 @@ private:
     std::atomic<bool> profiling { false };
     std::atomic<bool> stoppedSleep { false }; // round 190ts (setStoppedSleep)
     std::atomic<bool> renderModeSwitch { false }; // round 190wv (armRenderModeSwitch)
-    bool sleepNow() const noexcept { return ! chunkPlaying && stoppedSleep.load (std::memory_order_relaxed); }
+    [[gnu::always_inline]] bool sleepNow() const noexcept { return ! chunkPlaying && stoppedSleep.load (std::memory_order_relaxed); }
     // round 190yt (190yp's D3): a native instrument quiet under −120 dB for a second, stopped, sleeps (renderChannel);
     // the samples each channel has stayed that quiet while the stopped engine sleeps (0 otherwise). LYNX_QUIET_SLEEP=0
     // switches it off (A/B).

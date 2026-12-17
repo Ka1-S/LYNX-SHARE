@@ -1,4 +1,5 @@
 #include "core/Song.h"
+#include "core/UnitSplit.h"
 #include "core/TempoMap.h"
 #include "core/ModelParams.h"
 #include "core/FlSynths.h"
@@ -2618,11 +2619,14 @@ Song makeBounceSong (const Song& song, int track)
     // (round 190wr: in the pieces the mix's render plays — the automation chunks while anything is automated, as the
     // freeze's stems keep them since round 190ff, and FL's tick cuts: takeTargetAway — so the stem's own render and the
     // split render's tap of the insert are the same samples when the Master's automation is the song's only one)
+    // (round 190zu-A: only for a song that plays the whole-mix grid, core/UnitSplit.h — one whose automation moves inside
+    // its units cuts no insert's pieces for the Master's automation)
     out.automationChunks = out.automationChunks
-                           || std::any_of (out.automations.begin(), out.automations.end(), [] (const Automation& a) { return a.target.kind != AutomationTargetKind::none; })
-                           || std::any_of (out.patterns.begin(), out.patterns.end(), [] (const Pattern& p) {
-                                  return std::any_of (p.events.begin(), p.events.end(), [] (const PatternEvents& lane) { return lane.target.kind != AutomationTargetKind::none; });
-                              });
+                           || (! unitSplitSong (song)
+                               && (std::any_of (out.automations.begin(), out.automations.end(), [] (const Automation& a) { return a.target.kind != AutomationTargetKind::none; })
+                                   || std::any_of (out.patterns.begin(), out.patterns.end(), [] (const Pattern& p) {
+                                          return std::any_of (p.events.begin(), p.events.end(), [] (const PatternEvents& lane) { return lane.target.kind != AutomationTargetKind::none; });
+                                      })));
     for (auto& a : out.automations)
         if (onMaster (a.target))
             takeTargetAway (a);
