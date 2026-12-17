@@ -150,6 +150,7 @@ TEST (ui190vm_preset_change_while_notes_sound_then_stop)
 // #412: Live's Ctrl+D (Duplicate) in the Clip-launch layout; FL's Ctrl+D (Deselect) and Ctrl+B elsewhere
 TEST (ui190vm_live_ctrl_d_duplicates)
 {
+    const KeyNamesAs190zp windowsKeyNames; // (integration 190zw: round 190zp-B's captions come from keytext, "⌘D" on macOS; Windows names here)
     using namespace lynx;
     using keys::Chord;
     CHECK (livekeys::commandFor (Chord { 'D', keys::ctrl }, layoutstyle::Style::clipLaunch) == livekeys::Command::duplicate);
