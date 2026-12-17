@@ -4002,8 +4002,7 @@ struct TopFade
 };
 const TopFade& topFade()
 {
-    static const TopFade t;
-    return t;
+    return detmath::perScope<TopFade>(); // (round 190zu: one per maths, whoever asks first)
 }
 
 struct Record

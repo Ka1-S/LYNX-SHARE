@@ -400,8 +400,7 @@ struct GrainWindowTable
 };
 const GrainWindowTable& grainTable() noexcept
 {
-    static const GrainWindowTable t;
-    return t;
+    return detmath::perScope<GrainWindowTable>(); // (round 190zu: one per maths, whoever asks first)
 }
 HELIX_INLINE float grainWindowInline (const float* tab, float x) noexcept
 {
@@ -451,8 +450,7 @@ struct SincTable
 };
 const SincTable& sincTable() noexcept
 {
-    static const SincTable t;
-    return t;
+    return detmath::perScope<SincTable>(); // (round 190zu: one per maths, whoever asks first)
 }
 // d: a level's samples (guards around), pos ≥ 0 inside them
 HELIX_INLINE float sincRead (const float* d, double pos, const float* table) noexcept
@@ -1217,6 +1215,10 @@ struct Engine::Impl
     Impl()
     {
         (void) sincTable(), (void) grainTable(); // (190mt: built here, never on the audio thread)
+        {
+            const detmath::Scope fast (true); // (round 190zu: and the revision-23 maths' own, detmath::perScope)
+            (void) sincTable(), (void) grainTable();
+        }
         const auto& d = defaults();
         std::copy (d.begin(), d.end(), p.begin());
         for (int m = 0; m < mipCount; ++m)
