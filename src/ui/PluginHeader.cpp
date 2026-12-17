@@ -797,6 +797,32 @@ void addSidechainPicker (juce::PopupMenu& menu, AudioEngine& engine, int track, 
             text << " (" << tr ("loop") << ")";
         menu.addItem (text, ! loop, current == t, [pick, t] { pick (t); });
     }
+    // round 190zu-C (E-routing dfa6c9): where the source is tapped, as Live's "Audio From" second chooser (Post Mixer = FL's
+    // tap, the default), and the sidechain summed to mono
+    if (! second && current > 0)
+    {
+        auto setTap = [&engine, track, slot] (EffectSlot::SideTap tap, int mono) {
+            engine.editSong ([&] (Song& s) {
+                if (track < (int) s.mixer.size() && slot < (int) s.mixer[(std::size_t) track].effects.size())
+                {
+                    auto& e = s.mixer[(std::size_t) track].effects[(std::size_t) slot];
+                    e.sideTap = tap;
+                    if (mono >= 0)
+                        e.sideMono = mono != 0;
+                }
+            });
+        };
+        juce::PopupMenu taps;
+        const std::array<std::pair<EffectSlot::SideTap, juce::String>, 3> choices { { { EffectSlot::SideTap::postMixer, tr ("Post Mixer") },
+                                                                                      { EffectSlot::SideTap::preFx, tr ("Pre FX") },
+                                                                                      { EffectSlot::SideTap::postFx, tr ("Post FX") } } };
+        for (const auto& [tap, name] : choices)
+            taps.addItem (name, true, fx.sideTap == tap, [setTap, tap = tap] { setTap (tap, -1); });
+        taps.addSeparator();
+        taps.addItem (tr ("Mono"), true, fx.sideMono, [setTap, tap = fx.sideTap, mono = fx.sideMono] { setTap (tap, mono ? 0 : 1); });
+        menu.addSeparator();
+        menu.addSubMenu (tr ("Tap point"), taps);
+    }
 }
 
 void showSidechainPicker (AudioEngine& engine, int track, int slot, juce::Component* target, juce::Rectangle<int> area, bool second)

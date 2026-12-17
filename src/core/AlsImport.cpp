@@ -755,6 +755,7 @@ bool nativeEffectFrom (Ctx& ctx, const Element& d, EffectSlot& slot, std::vector
         if (it != ctx.insertOfTrack.end())
         {
             t->slot.sidechain = it->second;
+            t->slot.sideTap = (EffectSlot::SideTap) t->side.tap; // (round 190zu-C: Live's Pre FX / Post FX / Post Mixer)
             if (t->side.otherTap)
                 t->notes.approximated.push_back ("side-chain input taken after the source track's fader");
         }

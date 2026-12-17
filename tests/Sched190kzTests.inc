@@ -10,10 +10,14 @@ namespace sched190kz
 struct Guard
 {
     int rounds = lynx::WorkerPool::tuning().blockRounds.load(), help = lynx::WorkerPool::tuning().helpPercent.load();
+    // (round 190zu-A: these tests batch the whole-mix 128 grid's pieces, the law of FL projects and songs below revision
+    // 23; a revision-23 LYNX song now plays its automation inside its units, RackState::unitSplit, with nothing to batch)
+    bool split = lynx::unitSplitEnabled().exchange (false);
     ~Guard()
     {
         lynx::WorkerPool::tuning().blockRounds = rounds;
         lynx::WorkerPool::tuning().helpPercent = help;
+        lynx::unitSplitEnabled().store (split);
     }
 };
 

@@ -1,4 +1,5 @@
 #include "core/Song.h"
+#include "core/UnitSplit.h"
 #include "core/TempoMap.h"
 #include "core/ModelParams.h"
 #include "core/FlSynths.h"
@@ -668,7 +669,10 @@ std::vector<SlotSendTap> fruitySendsOf (const Song& song, int track)
                     out.push_back ({ s, target, o, true });
             continue;
         }
-        for (int o = 0; o < maxSlotSends; ++o)
+        // (round 190zu, an edit's snapshot cost: only Transmitter and EQUO have outputs past the first; slotSendTarget gives
+        // every other kind -1 there)
+        const auto outputs = slot.kind == EffectKind::transmitter || slot.kind == EffectKind::equo ? maxSlotSends : 1;
+        for (int o = 0; o < outputs; ++o)
             if (const auto target = slotSendTarget (slot, o); target > 0 && target < n && target != track)
                 out.push_back ({ s, target, o, slot.kind == EffectKind::transmitter || slot.kind == EffectKind::equo });
     }
@@ -2379,7 +2383,7 @@ bool PatchNode::operator== (const PatchNode& o) const
 bool EffectSlot::operator== (const EffectSlot& o) const
 {
     if (kind != o.kind || enabled != o.enabled || params != o.params || mix != o.mix || ! (plugin == o.plugin) || sidechain != o.sidechain
-        || sidechain2 != o.sidechain2 || sendTracks != o.sendTracks || state != o.state || samplePath != o.samplePath || ! (substituteFor == o.substituteFor)
+        || sidechain2 != o.sidechain2 || sideTap != o.sideTap || sideMono != o.sideMono || sendTracks != o.sendTracks || state != o.state || samplePath != o.samplePath || ! (substituteFor == o.substituteFor)
         || presetName != o.presetName || abOther != o.abOther || abShowingB != o.abShowingB || branches.size() != o.branches.size()
         || links.size() != o.links.size() || ! (patcher == o.patcher) || row != o.row || look != o.look || goal != o.goal
         || goalAmount != o.goalAmount || displayView != o.displayView || lockState != o.lockState || ara != o.ara || ! (flOrigin == o.flOrigin) || ! (liveOrigin == o.liveOrigin) || engineRev != o.engineRev)
@@ -2618,11 +2622,14 @@ Song makeBounceSong (const Song& song, int track)
     // (round 190wr: in the pieces the mix's render plays — the automation chunks while anything is automated, as the
     // freeze's stems keep them since round 190ff, and FL's tick cuts: takeTargetAway — so the stem's own render and the
     // split render's tap of the insert are the same samples when the Master's automation is the song's only one)
+    // (round 190zu-A: only for a song that plays the whole-mix grid, core/UnitSplit.h — one whose automation moves inside
+    // its units cuts no insert's pieces for the Master's automation)
     out.automationChunks = out.automationChunks
-                           || std::any_of (out.automations.begin(), out.automations.end(), [] (const Automation& a) { return a.target.kind != AutomationTargetKind::none; })
-                           || std::any_of (out.patterns.begin(), out.patterns.end(), [] (const Pattern& p) {
-                                  return std::any_of (p.events.begin(), p.events.end(), [] (const PatternEvents& lane) { return lane.target.kind != AutomationTargetKind::none; });
-                              });
+                           || (! unitSplitSong (song)
+                               && (std::any_of (out.automations.begin(), out.automations.end(), [] (const Automation& a) { return a.target.kind != AutomationTargetKind::none; })
+                                   || std::any_of (out.patterns.begin(), out.patterns.end(), [] (const Pattern& p) {
+                                          return std::any_of (p.events.begin(), p.events.end(), [] (const PatternEvents& lane) { return lane.target.kind != AutomationTargetKind::none; });
+                                      })));
     for (auto& a : out.automations)
         if (onMaster (a.target))
             takeTargetAway (a);

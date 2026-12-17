@@ -261,7 +261,18 @@ TEST (livefreeze190ff_track_freeze_rules)
     liveFreeze190ffFreeze (lanesFrozen, 0, lanesFiles);
     const auto lanesPlayed = lynx::standins::project (lanesFrozen, [] (const lynx::PluginRef&) { return false; });
     CHECK (std::all_of (lanesPlayed.automations.begin(), lanesPlayed.automations.end(), [] (const lynx::Automation& a) { return a.target.kind == lynx::AutomationTargetKind::none; }));
-    CHECK (lanesPlayed.automationChunks && ! lanes.automationChunks);
+    // (round 190zu-A: a song whose automation moves inside its units, RackState::unitSplit, cuts no unit for it: its
+    // projection plays without the chunks then; a song of the old law — its units at revision 22 — keeps them)
+    CHECK (lanesPlayed.automationChunks == ! lynx::unitSplitSong (lanes) && ! lanes.automationChunks);
+    {
+        auto old = lanes;
+        for (auto& c : old.channels)
+            c.engineRev = 22;
+        auto oldFrozen = old;
+        Freeze190ayFiles oldFiles;
+        liveFreeze190ffFreeze (oldFrozen, 0, oldFiles);
+        CHECK (! lynx::unitSplitSong (old) && lynx::standins::project (oldFrozen, [] (const lynx::PluginRef&) { return false; }).automationChunks);
+    }
     auto lanesKickLive = lanes, lanesKickIce = lanesPlayed;
     lanesKickLive.channels[0].muted = lanesKickIce.channels[0].muted = true;
     const auto kick = freeze190ayCompare (liveFreeze190ffRender (lanesKickLive, song.songLength(), {}, true), liveFreeze190ffRender (lanesKickIce, song.songLength(), {}, true));

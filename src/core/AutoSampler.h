@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "core/FlLoopTuner.h"
 #include "core/Song.h"
 
 namespace lynx::autosample
@@ -30,6 +31,16 @@ struct Options
     bool normalize = false;        // one gain for every take, so the velocity layers keep their levels
     bool insertEffects = false;    // record through the channel's mixer insert effects
     bool masterEffects = false;    // and the Master's
+    // Round 190zu-C (E-fades 7e7f30): FL's Loop panel (TDWPRenderForm DWLoopingBox; FL's defaults): "Enable" (the take loops
+    // from "Start point" to its last frame, the zone loops continuously: FL's DirectWave loop mode 2), "Start point" in
+    // "Time units" (0 bars, 1 beats, 2 seconds; at the render's tempo, bars of loopBeatsPerBar beats), "Crossfade" (FL's
+    // loop crossfade, core/FlLoopTuner.h: Length / Tension / Snap; it moves the loop start)
+    bool loop = false;
+    double loopStart = 0.0;
+    int loopUnits = 0;
+    int loopBeatsPerBar = 4;
+    bool loopCrossfade = false;
+    flloop::Settings loopTuning;
 };
 
 struct Take
@@ -64,6 +75,7 @@ Song makeRenderSong (const Song& song, int channel, const Plan& plan, const Opti
 struct Cut
 {
     std::vector<float> left, right; // right empty for mono
+    std::int64_t loopStart = 0, loopEnd = 0; // (round 190zu-C) frames; loopEnd <= loopStart = no loop
 };
 // Cuts the render (`frames` long at `sampleRate`) into the takes: from each note's start to the end of its sound
 // (silence below −90 dBFS for 50 ms, or the slot's end) or hold + max length; declick, mono and normalize as asked.
@@ -71,6 +83,10 @@ std::vector<Cut> cutTakes (const float* left, const float* right, int frames, do
 
 // The sampler zones of the takes (paths[i] = the file of take i).
 std::vector<SampleZone> zones (const Plan& plan, const std::vector<std::string>& paths);
+// (round 190zu-C) the same with each take's loop (Cut::loopStart / loopEnd; loops[i] = { start, end }, the end inclusive)
+std::vector<SampleZone> zones (const Plan& plan, const std::vector<std::string>& paths, const std::vector<std::pair<std::int64_t, std::int64_t>>& loops);
+// (round 190zu-C) FL's loop of one take (`options.loop`): from the start point to its last frame, crossfaded when asked
+void loopTake (Cut& cut, double sampleRate, double bpm, int rootKey, const Options& options);
 
 // The sampler channel that plays them: the source channel's name + " (sampled)", its volume and pan, and its mixer insert
 // unless the takes already went through the insert's effects; notes fade out over a short release after their end.

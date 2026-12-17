@@ -14,6 +14,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <vector>
 
 namespace lynx::warpengine
@@ -54,6 +55,18 @@ PitchTrack pitchTrack (const float* mono, long frames, double sampleRate);
 // splices ask about a few frames; each value is the whole track's, bit for bit, at a fraction of its cost).
 PitchTrack pitchTrackAt (const float* mono, long frames, double sampleRate, const std::vector<long>& only);
 long pitchTrackHop (double sampleRate) noexcept; // (5 ms)
+// Round 190zq-C / 190zu-B: the spectral flatness (300 Hz…8 kHz, 0…1; tonal sound <= 0.003, noise and hits >= 0.03) of the
+// 46 ms frame (2048 frames at 44.1 / 48 kHz) starting at a frame of a signal, one frame at a time (one FFT and window for all)
+class FlatnessMeter
+{
+public:
+    explicit FlatnessMeter (double sampleRate);
+    double at (const float* mono, long frames, long start);
+
+private:
+    struct State;
+    std::shared_ptr<State> state;
+};
 
 // The pitch-aware onsets: `levelCuts` (the level detector's cuts, already refined) minus the ones a pitch glide or vibrato
 // explains, plus the legato pitch steps of pitched sound (a step of ≥ 0.8 semitone that happens within 60 ms and lasts).

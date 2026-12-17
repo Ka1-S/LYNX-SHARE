@@ -1217,6 +1217,7 @@ struct SynthVoice
     int controlCountdown = 0;
     int age = 0;
     std::uint32_t noteId = 0; // the note it plays (round 190ej): only that note's end releases it
+    Noise noise;              // round 190zu-A (ChannelDef::engineRev 23): the voice's own noise oscillator
 };
 
 // Settings exchange without blocking the audio thread: the UI writes under a short flag and audio
@@ -1277,6 +1278,7 @@ public:
     void configure (const ChannelDef& channel, double songBpm) noexcept override
     {
         blep4Law.store (channel.engineRev >= 20, std::memory_order_relaxed); // round 190zf (see blep4Tail)
+        voiceNoise.store (channel.engineRev >= 23, std::memory_order_relaxed); // round 190zu-A (see noiseNow)
         bpm.store (std::max (1.0, songBpm)); // first: the synced LFO uses it when reading the settings
         channelPitch.store (channel.sampler.pitch * 100.0f); // the channel's PITCH knob (issue #14)
         updateFrames (channel.synth);
@@ -1429,6 +1431,11 @@ public:
         }
 
         *target = {};
+        if (voiceNoise.load (std::memory_order_relaxed)) // (round 190zu-A: its own noise, seeded from the channel's generator)
+        {
+            noise.next();
+            target->noise.state = noise.state | 1u;
+        }
         target->active = true;
         target->key = key;
         target->noteId = startingNoteId();
@@ -1869,6 +1876,7 @@ public:
     template <bool law20>
     void renderVoice (SynthVoice& v, float* __restrict left, float* __restrict right, int n, float gl, float gr) noexcept
     {
+        noiseNow = voiceNoise.load (std::memory_order_relaxed) ? &v.noise : &noise; // (round 190zu-A)
         // round 190zf (CPU, every revision): no modulation and nothing gliding — the oscillators' phase steps are the same
         // at every sample of the block (the expression below, evaluated once)
         const auto fixedPitch = ! modulated && v.glideLeft <= 0;
@@ -2157,7 +2165,7 @@ private:
                 s -= polyBlep (phase < 0.5 ? phase + 0.5 : phase - 0.5, dt);
                 return s;
             }
-            case Waveform::noise: return noise.next();
+            case Waveform::noise: return noiseNow->next();
             case Waveform::spectral:
             {
                 // the table with harmonics up to 1024 >> j stays below Nyquist: j = lowest level that fits
@@ -2356,6 +2364,13 @@ private:
     double bendMul = 1.0; // the pitch wheel (round 162), audio thread
     bool nextPorta = false;
     Noise noise;
+    // Round 190zu-A (ChannelDef::engineRev 23): the noise oscillator draws from the voice's own generator (seeded from the
+    // channel's at its note on), as 190yu's drums do. Before, the voices rendered one after another per host block and
+    // took turns on the channel's one generator, so a noise patch's samples depended on the host's block size (and on
+    // where a piece was cut: block 128 against 256, LYNX Synth's noise presets were uncorrelated, +0.9 dB ESR). The old
+    // law stays below 23. renderVoice points noiseNow at the voice's or the channel's generator.
+    std::atomic<bool> voiceNoise { false };
+    Noise* noiseNow = &noise;
     std::array<SynthVoice, 16> voices {};
     std::atomic<bool> blep4Law { false }; // round 190zf: the channel's revision is 20 or later (configure)
 };

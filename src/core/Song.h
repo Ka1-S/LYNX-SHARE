@@ -1172,6 +1172,10 @@ struct ChannelDef
     // gain and the gains on the Patcher's output, so Sytrus' bounded gain ramps ran longer: −24.0 dB ESR).
     // 22 (round 190zk-C): an FL project's Slice stretch / Slice map (flStretchMode 3 / 4) renders by FL's slice law (core/SliceStretch.h).
     // 23 (round 190zq-A2): FastMath in the six engines (FL Sampler's resampler, LYNX Model, Helix, Braid, Tetra, Harmor: core/DetMath.h).
+    // Also 23 (round 190zu-A): an imported FL project's Harmor renders FL's calls of one PPQ tick while the song plays (core/FlCalls.h,
+    // as SimSynth); LYNX Synth's noise oscillator draws from each voice's own generator (the same samples at any host block size,
+    // as 190yu's drums); and a LYNX song whose channels and effect slots are all at 23 plays its automation inside the units it
+    // drives (RackState::unitSplit, core/UnitSplit.h) instead of cutting the whole mix into 128-sample pieces.
     int engineRev = 23;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
@@ -1506,6 +1510,18 @@ struct EffectSlot
     std::string title;
     int sidechain = -1;   // mixer track whose (post-fader) output feeds the effect's detector (compressor); −1 = none
     int sidechain2 = -1;  // second side input (vocoder carrier); −1 = none
+    // Round 190zu-C (E-routing dfa6c9, owner decision 9 = (a)): where `sidechain` is taken from its insert, Live's "Audio
+    // From" second chooser [DATA: SideChain/RoutedInput/Routable/Target "AudioIn/Track.<id>/PreFxOut" "Pre FX",
+    // ".../PostFxOut" "Post FX", ".../TrackOut" "Post Mixer"]. postMixer = FL's tap, the default: the source's output
+    // after its effects, EQ, fader, pan and mute, the buffer its sends use (REA_rodada2 §2.1, REA_rodada22 FUN_01277bd0).
+    // preFx = the insert's input (what came in, before its first slot); postFx = after its effect slots (before its EQ and
+    // fader). Both are silent while the source insert is muted, as its pre-fader sends. Saved ("sideTap") only when not
+    // postMixer; .als import / export carry it.
+    enum class SideTap : std::uint8_t { postMixer, preFx, postFx };
+    SideTap sideTap = SideTap::postMixer;
+    // Round 190zu-C: the detector hears `sidechain` summed to mono ((L + R) / 2 on both sides). Saved ("sideMono") only
+    // when on.
+    bool sideMono = false;
     // Extra stereo outputs sent to other inserts (round 167b, FL's Transmitter: [0] the transient part, [1] the
     // sustain part, after their tilt and section effect and before their level / on switch); 0 = not sent
     std::array<int, 2> sendTracks { 0, 0 };
@@ -1561,6 +1577,8 @@ struct EffectSlot
     // 1e-18 offset (renders run with flush-to-zero), so a reverb that has heard nothing sleeps; the round's other fixes under 22 say so at their code.
     // 23 (round 190zq, 190zj's Q1): in an imported FL project the mixer calls Fruity Squeeze once per FL tick, as FL's mixer
     // does (RackRenderer.cpp flTickCallKind): its "silent call: untouched" test then stops the filter's ring where FL's does.
+    // Also 23 (round 190zu-A): a LYNX song whose channels and slots are all at 23 plays its automation inside the units it
+    // drives (RackState::unitSplit): a slot whose values move is called per sub-range of the 128-sample grid, the others whole.
     int engineRev = 23;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
@@ -3650,6 +3668,11 @@ struct Song
     // mixer's centre 0 dB, +3 dB on the side panned to), triangular = linear (the louder side stays at the level, the
     // other falls to 0). It sets the mixer inserts' pan (FLEngine FUN_0127b050) and the FL Sampler voices' pan.
     bool panTriangular = false;
+    // Round 190zu-C (E-panLaws 822115, owner decision 12 = (a)): the mixer's pan law after FL's two, as REAPER / Pro Tools
+    // name them: 0 = FL's (panTriangular above, as every project before); 1 = constant power −3 dB; 2 = −4.5 dB; 3 = −6 dB
+    // (linear); 4 = 0 dB (balance). Inserts and the Master (RackRenderer panLawGains); the Sampler channels' own pan keeps
+    // FL's law. Saved ("panLawDb") only when not 0; an .flp export writes FL's law (panTriangular).
+    std::uint8_t panLawDb = 0;
     // Issue #289 (round 190ya, a LYNX extra; FL Studio's Master is stereo): the Master's channel count, 2 (stereo, every
     // project before), 6 (5.1), 8 (7.1) or 12 (7.1.4); core/Surround.h names the channels. Channels 1-2 are the Master's
     // own pair (its effects, EQ, pan); the others take the inserts routed to them (MixerTrack::masterChannel), pass its

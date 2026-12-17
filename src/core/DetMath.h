@@ -164,6 +164,30 @@ public:
 private:
     bool before;
 };
+
+// Round 190zu: a table every channel of the process shares (a function-local static made on first use) was made by whichever
+// thread asked for it first, inside whatever Scope that thread held at that moment (a revision-23 channel's render, a
+// revision-22 one, the rack's build). Its contents, and every render that read it, then depended on who came first: an old
+// project rendered after a new one in the same process, or two channels of different revisions racing on two workers.
+// perScope<Table>() keeps one table per maths: the C library's for the code outside a Scope (revision 22 and below, the
+// UI, the build), FastMath's for a revision-23 engine's, each made once under its own Scope whoever asks first.
+template <class Table>
+const Table& perScope() noexcept
+{
+    if (ownFlag())
+    {
+        static const Table fast = [] {
+            const Scope s (true);
+            return Table();
+        }();
+        return fast;
+    }
+    static const Table library = [] {
+        const Scope s (false);
+        return Table();
+    }();
+    return library;
+}
 } // namespace lynx::detmath
 
 namespace lynx::dm

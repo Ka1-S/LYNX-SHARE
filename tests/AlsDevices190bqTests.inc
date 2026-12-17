@@ -384,7 +384,8 @@ TEST (als190bq_compressor_becomes_crest)
     CHECK (std::abs (kneeDb (p[knee]) - 6.0) < 1e-4 && std::abs (rangeDb (p[range]) - 60.0) < 1e-6);
     CHECK (std::abs (lookaheadMs (p[lookahead]) - 10.0) < 1e-4 && maxLookaheadMs (p[maxLookahead]) == 10.0);
     CHECK (std::abs (trimDb (p[output]) - 3.0) < 1e-4 && std::abs (p[mix] - 0.7f) < 1e-6);
-    CHECK (t->side.on && t->side.trackId == 20 && t->side.otherTap && p[scExternal] == 1.0f);
+    // (round 190zu-C: Post FX is a tap LYNX takes now, EffectSlot::sideTap; before, any tap but "PostMixerOut" was "other")
+    CHECK (t->side.on && t->side.trackId == 20 && ! t->side.otherTap && t->side.tap == (std::uint8_t) EffectSlot::SideTap::postFx && p[scExternal] == 1.0f);
     CHECK (std::abs (scLevelDb (p[scLevel]) - 6.0) < 1e-3);               // 1.995 linear = +6 dB
     CHECK (facet::shape (p[(std::size_t) scParam (0, 0)]) == facet::Shape::lowCut && std::abs (facet::hz (p[(std::size_t) scParam (0, 1)]) / 200.0 - 1.0) < 1e-4);
     CHECK (std::abs (facet::q (p[(std::size_t) scParam (0, 3)]) - 1.0) < 1e-3);

@@ -111,10 +111,20 @@ struct SineTable
             v[(std::size_t) i] = (float) dm::sin (2.0 * pi * i / 4096.0);
     }
 };
+// Round 190zu: one table per maths (detmath::perScope's reason; this table is not the same bits both ways: 2 of its 4097
+// points differ between the C library's sine and FastMath's), made when the program starts, so the per-sample read takes
+// one thread-local flag and no first-use test
+const SineTable sineLibrary = [] {
+    const detmath::Scope s (false);
+    return SineTable();
+}();
+const SineTable sineFast = [] {
+    const detmath::Scope s (true);
+    return SineTable();
+}();
 inline const SineTable& sineTable() noexcept
 {
-    static const SineTable table;
-    return table;
+    return detmath::ownFlag() ? sineFast : sineLibrary;
 }
 inline float sine (float t) noexcept
 {
@@ -967,6 +977,8 @@ struct Voice
     HostSlide host;
 };
 } // namespace
+
+float sineTablePoint (int i) noexcept { return sineTable().v[(std::size_t) std::clamp (i, 0, 4096)]; }
 
 int polyVoiceCount (int index) noexcept
 {

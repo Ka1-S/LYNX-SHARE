@@ -18621,9 +18621,13 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "PianoRoll190zsBTests.inc" // round 190zs-B: issue #523 (Porta key), 5b FL preset cache, 5c start-up writes off the message thread
 #include "Engine190zqTests.inc" // round 190zq (0.1.35 engine part 9): a channel put in / moved mid-song keeps the others' sound (audio clips, per-channel state by identity)
 #include "Stretch190zqTests.inc" // round 190zq-C (0.1.35 engine part 9, B15): pitch track at the splice frames (exact)
+#include "Stretch190zuBTests.inc" // round 190zu-B (0.1.35 engine part 10): General's percussive law (revision 23), exact splice savings
 #include "Dsp190zqATests.inc" // round 190zq (sub-round A, 0.1.35 engine part 9): Lattice Mod / Echoform / Voice Shift sleep in silence bit for bit
 #include "Det190zqA2Tests.inc" // round 190zq-A2 (427611, ChannelDef::engineRev 23): DetMath in six engines, revision 22 kept, 23 within FastMath's error
 #include "Look190zpATests.inc" // round 190zp-a (0.1.35 UX part 4, the look): plugin editors' caption room
 #include "Link190zpTests.inc" // round 190zp-B (0.1.35 UX part 4): Live's Link Tracks (shared time selection, linked clip edits)
 #include "Ux190zpcTests.inc" // round 190zp-c (0.1.35 UX part 4, sub-round C): Touch pads geometry, Custom actions
 #include "Update190ztTests.inc" // round 190zt (audit J-updater 7bb084, I-updateCheck a271b0): signed update metadata (minisign over SHA256SUMS.txt)
+#include "Engine190zuTests.inc" // round 190zu (0.1.35 engine part 10, lead): item 4, solo renders of stretched audio clips repeat
+#include "Engine190zuATests.inc" // round 190zu-A (190zq decision 1): automated values move inside their units (RackState::unitSplit, revision 23 LYNX songs); old law kept for rev 22 / FL
+#include "Decision190zuCTests.inc" // round 190zu-C (190zq owner decisions 9 / 11 / 12): Live's sidechain tap points + mono, export dither kinds, dB pan laws

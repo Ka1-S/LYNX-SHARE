@@ -274,6 +274,7 @@ int main (int argc, char** argv)
         sampler.warpModes = options.modes;
         const auto o = stretchOptionsOf (sampler, rev);
         options.flSliceMode = o.flSliceMode;
+        options.engineRev = o.engineRev;
     }
     if (realtime && stretchBakesPitch (mode->method, options.modes))
     {

@@ -143,6 +143,8 @@ std::string sourceName (int source);
 std::string targetName (int target);
 // Live's element name of an automatable value ("MeldVoice_EngineA_Oscillator_Macro1", "Volume"…)
 std::string liveName (int index);
+// Round 190zu (tests): point i (0…4096) of the sine table the code on this thread reads now (its DetMath scope's)
+float sineTablePoint (int i) noexcept;
 } // namespace braid
 
 std::unique_ptr<Instrument> makeBraidInstrument();

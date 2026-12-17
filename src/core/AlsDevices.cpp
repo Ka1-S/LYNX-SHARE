@@ -89,10 +89,30 @@ SideInput sideInputOf (const Element& device)
         if (end != rest.c_str())
         {
             s.trackId = (int) id;
-            s.otherTap = std::string_view (end) != "/PostMixerOut";
+            // round 190zu-C: Live 12 writes "TrackOut" for Post Mixer [DATA: luizen-WithPlugins.als, LowerDisplayString
+            // "Post Mixer"] (the check before looked for "PostMixerOut", which Live never writes)
+            const std::string_view tap (end);
+            if (tap == "/TrackOut" || tap == "/PostMixerOut")
+                s.tap = (std::uint8_t) EffectSlot::SideTap::postMixer;
+            else if (tap == "/PreFxOut")
+                s.tap = (std::uint8_t) EffectSlot::SideTap::preFx;
+            else if (tap == "/PostFxOut")
+                s.tap = (std::uint8_t) EffectSlot::SideTap::postFx;
+            else
+                s.otherTap = true;
         }
     }
     return s;
+}
+
+const char* liveSideTapName (std::uint8_t tap) noexcept
+{
+    return tap == (std::uint8_t) EffectSlot::SideTap::preFx ? "PreFxOut" : tap == (std::uint8_t) EffectSlot::SideTap::postFx ? "PostFxOut" : "TrackOut";
+}
+
+const char* liveSideTapText (std::uint8_t tap) noexcept
+{
+    return tap == (std::uint8_t) EffectSlot::SideTap::preFx ? "Pre FX" : tap == (std::uint8_t) EffectSlot::SideTap::postFx ? "Post FX" : "Post Mixer";
 }
 
 double dbOfGain (double linear) noexcept { return linear > 0.0 ? std::max (-200.0, 20.0 * std::log10 (linear)) : -200.0; }

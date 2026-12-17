@@ -687,7 +687,8 @@ public:
                                                             tr ("Hardware outputs, one channel each (LYNX)"), tr ("Master channels, 5.1 / 7.1 / 7.1.4 (LYNX)") },
                tr ("Hardware outputs: one file with a channel for each audio device output, as the Mixer's output boxes send the inserts there (5.1 / 7.1 beds, stems for a live rig). WAV or AIFF; the Master goes to its own outputs")
                    + "\n" + tr ("Master channels: one file with the Master's channels (its output menu's Master channels); a WAV carries the speaker layout. A stereo export folds them down to stereo"));
-        combo (ditherLabel, tr ("Dither"), ditherBox, { tr ("Off"), tr ("TPDF"), tr ("TPDF + noise shaping") },
+        // (round 190zu-C, E-dither ce698a: + Live's Rectangular and a psychoacoustic shaper, after FL's TPDF + noise shaping)
+        combo (ditherLabel, tr ("Dither"), ditherBox, { tr ("Off"), tr ("TPDF"), tr ("TPDF + noise shaping"), tr ("Rectangular"), tr ("Psychoacoustic (F-weighted)") },
                tr ("Hides the rounding noise of 16 and 24 bit files (noise shaping moves it where the ear is least sensitive)"));
         // round 190zb_c (G-audioExport e3c13c): FL's Quality › "Resampling" (TRenderForm QualityInterpolationCombo), its
         // items and section headings in FL's order; the id is FL's interpolation index (core/FlResampler.h)

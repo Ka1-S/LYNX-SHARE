@@ -1281,6 +1281,10 @@ juce::var effectToVar (const EffectSlot& slot)
         e->setProperty ("sidechain", slot.sidechain);
     if (slot.sidechain2 >= 0)
         e->setProperty ("sidechain2", slot.sidechain2);
+    if (slot.sideTap != EffectSlot::SideTap::postMixer) // round 190zu-C: Live's Pre FX / Post FX sidechain tap (else FL's)
+        e->setProperty ("sideTap", slot.sideTap == EffectSlot::SideTap::preFx ? "preFx" : "postFx");
+    if (slot.sideMono) // round 190zu-C: the sidechain summed to mono
+        e->setProperty ("sideMono", true);
     if (slot.sendTracks[0] > 0) // a Transmitter's transient / sustain sends (round 167b)
         e->setProperty ("sendTransient", slot.sendTracks[0]);
     if (slot.sendTracks[1] > 0)
@@ -1392,6 +1396,9 @@ std::optional<EffectSlot> effectFromVar (const juce::var& e)
         slot.substituteFor = pluginFromVar (e["substituteFor"]);
     slot.sidechain = juce::jlimit (-1, maxMixerTracks - 1, (int) e.getProperty ("sidechain", -1));
     slot.sidechain2 = juce::jlimit (-1, maxMixerTracks - 1, (int) e.getProperty ("sidechain2", -1));
+    if (const auto tap = e.getProperty ("sideTap", "").toString(); tap.isNotEmpty()) // (round 190zu-C)
+        slot.sideTap = tap == "preFx" ? EffectSlot::SideTap::preFx : tap == "postFx" ? EffectSlot::SideTap::postFx : EffectSlot::SideTap::postMixer;
+    slot.sideMono = (bool) e.getProperty ("sideMono", false);
     slot.sendTracks[0] = juce::jlimit (0, maxMixerTracks - 1, (int) e.getProperty ("sendTransient", 0));
     slot.sendTracks[1] = juce::jlimit (0, maxMixerTracks - 1, (int) e.getProperty ("sendSustain", 0));
     slot.samplePath = e.getProperty ("sample", "").toString().toStdString();
@@ -3261,6 +3268,8 @@ juce::String toJson (const Song& song, bool stampVersion)
         root->setProperty ("mutedInsertsSkip", true);
     if (song.fastDeclick)
         root->setProperty ("fastDeclick", true);
+    if (song.panLawDb != 0) // round 190zu-C: a dB pan law after FL's two
+        root->setProperty ("panLawDb", juce::String (std::array<const char*, 5> { "", "-3", "-4.5", "-6", "0" }[std::min<std::size_t> (song.panLawDb, 4)]));
     if (song.panTriangular)
         root->setProperty ("panLaw", "triangular");
     if (song.masterChannels != 2) // (issue #289, round 190ya: absent = stereo, as every project before)
@@ -4446,6 +4455,8 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
     song.mutedInsertsSkip = (bool) root.getProperty ("mutedInsertsSkip", false); // (LYNX option, round 190y)
     song.fastDeclick = (bool) root.getProperty ("fastDeclick", false);
     song.panTriangular = root.getProperty ("panLaw", "circular").toString() == "triangular";
+    if (const auto law = root.getProperty ("panLawDb", "").toString(); law.isNotEmpty()) // (round 190zu-C)
+        song.panLawDb = law == "-3" ? 1 : law == "-4.5" ? 2 : law == "-6" ? 3 : law == "0" ? 4 : 0;
     song.masterChannels = surround::layoutOf ((int) root.getProperty ("masterChannels", 2)); // (issue #289, round 190ya)
     song.masterFoldDown = (bool) root.getProperty ("masterFoldDown", false);
     song.flPluginLevels = root.getProperty ("pluginLevels", "lynx").toString() == "fl";

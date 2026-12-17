@@ -1193,6 +1193,7 @@ RenderStream::Setup AudioEngine::streamSetup (const RenderOptions& options, int 
     setup.keepOvers = options.keepOvers;
     setup.ditherBits = options.ditherBits;
     setup.ditherShaping = options.ditherShaping;
+    setup.ditherKind = options.ditherKind;
     setup.output = options.output;
     setup.capture = options.capture;
     return setup;

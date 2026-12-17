@@ -208,8 +208,25 @@ public:
         add (panLawLabel);
         panLaw.addItem (tr ("Circular"), 1);
         panLaw.addItem (tr ("Triangular"), 2);
-        panLaw.setTooltip (tr ("Circular: center at 0 dB, +3 dB on the side panned to. Triangular: the louder side keeps its level. Mixer inserts and Sampler channels."));
-        panLaw.onChange = [this] { edit ([on = panLaw.getSelectedId() == 2] (Song& s) { s.panTriangular = on; }); };
+        // round 190zu-C (E-panLaws 822115): the dB laws after FL's two (REAPER / Pro Tools), for the Mixer only
+        panLaw.addSeparator();
+        panLaw.addItem (tr ("-3 dB (constant power)"), 3);
+        panLaw.addItem (tr ("-4.5 dB"), 4);
+        panLaw.addItem (tr ("-6 dB (linear)"), 5);
+        panLaw.addItem (tr ("0 dB (balance)"), 6);
+        panLaw.setTooltip (tr ("Circular: center at 0 dB, +3 dB on the side panned to. Triangular: the louder side keeps its level. Mixer inserts and Sampler channels.")
+                           + "\n" + tr ("The dB laws (LYNX, as REAPER and Pro Tools name them): the center's level against a side panned hard; Mixer inserts only."));
+        panLaw.onChange = [this] {
+            edit ([id = panLaw.getSelectedId()] (Song& s) {
+                if (id >= 3)
+                    s.panLawDb = (std::uint8_t) (id - 2);
+                else
+                {
+                    s.panLawDb = 0;
+                    s.panTriangular = id == 2;
+                }
+            });
+        };
         add (panLaw);
 
         // round 190qx: one-line tooltips where a control had neither a tooltip nor a note, and the words people type into
@@ -330,7 +347,7 @@ private:
         compFade.setValue (s.compCrossfadeMs, juce::dontSendNotification);
         truncated.setToggleState (s.playTruncatedNotes, juce::dontSendNotification);
         fastDeclick.setToggleState (s.fastDeclick, juce::dontSendNotification);
-        panLaw.setSelectedId (s.panTriangular ? 2 : 1, juce::dontSendNotification);
+        panLaw.setSelectedId (s.panLawDb != 0 ? s.panLawDb + 2 : s.panTriangular ? 2 : 1, juce::dontSendNotification);
         timeMode.setSelectedId (s.timeSignatureMode ? 2 : 1, juce::dontSendNotification);
         showTimeMode (s.timeSignatureMode);
         loadClipFades();

@@ -6849,6 +6849,22 @@ juce::PopupMenu PlaylistComponent::fadeHandleMenu (int index, int side, bool cli
                       engine.editSong ([index, side, chosen] (Song& s) { clipops::createCrossfades (s.playlist.edit(), index, side, chosen); });
                       repaint();
                   });
+    if (! clipMenu && clipops::canCreateCrossfade (song.playlist, menuClips, side, selection))
+    {
+        // round 190zu-C (E-fades 8015a3, a LYNX extra as REAPER / Pro Tools' crossfade shapes): Create crossfade with a shape
+        juce::PopupMenu shapes;
+        const std::array<std::pair<clipops::CrossfadeShape, juce::String>, 5> items { { { clipops::CrossfadeShape::sCurve, tr ("S-curve (FL)") },
+                                                                                        { clipops::CrossfadeShape::equalPower, tr ("Equal power") },
+                                                                                        { clipops::CrossfadeShape::equalGain, tr ("Equal gain") },
+                                                                                        { clipops::CrossfadeShape::fastStart, tr ("Fast start") },
+                                                                                        { clipops::CrossfadeShape::slowStart, tr ("Slow start") } } };
+        for (const auto& [shape, name] : items)
+            shapes.addItem (name, [this, index, side, chosen = selection, shape = shape] {
+                engine.editSong ([index, side, chosen, shape] (Song& s) { clipops::createShapedCrossfades (s.playlist.edit(), index, side, chosen, shape); });
+                repaint();
+            });
+        menu.addSubMenu (tr ("Crossfade shape"), shapes);
+    }
     if (! clipMenu)
     {
         menu.addItem (tr ("Copy value"), [lengthMs] { copiedFadeMs = lengthMs; hasCopiedFade = true; });
