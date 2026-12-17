@@ -2774,7 +2774,7 @@ public: // (the class stays public from here, as before)
     // choice in its parameter's context "@Resolution: High", else its place in the list's translation, else the word)
     static std::optional<std::string> tableText (const std::string& key)
     {
-        const auto k = juce::String::fromUTF8 (key.c_str());
+        const auto k = lynx::utf8text::toJuce (key);
         const auto t = tr (k);
         return t == k ? std::nullopt : std::optional<std::string> (t.toStdString());
     }
@@ -2782,8 +2782,8 @@ public: // (the class stays public from here, as before)
     {
         if (o < 0 || o >= (int) labels.size())
             return {};
-        return juce::String::fromUTF8 (lynx::choicetext::shown (tableText, item.param != nullptr ? item.param : "", item.options != nullptr ? item.options : "",
-                                                                labels, (std::size_t) o).c_str());
+        return lynx::utf8text::toJuce (lynx::choicetext::shown (tableText, item.param != nullptr ? item.param : "", item.options != nullptr ? item.options : "",
+                                                                labels, (std::size_t) o));
     }
 
     std::vector<juce::String> optionTexts (const LayoutItem& item) const
@@ -2796,7 +2796,7 @@ public: // (the class stays public from here, as before)
         const auto listText = tableText (list); // (looked up once for every choice)
         const auto find = [&] (const std::string& key) { return key == list ? listText : tableText (key); };
         for (std::size_t o = 0; o < labels.size(); ++o)
-            out.push_back (juce::String::fromUTF8 (lynx::choicetext::shown (find, item.param != nullptr ? item.param : "", list, labels, o).c_str()));
+            out.push_back (lynx::utf8text::toJuce (lynx::choicetext::shown (find, item.param != nullptr ? item.param : "", list, labels, o)));
         if (kind == EffectKind::grossBeat && item.columns > 0)
             if (const auto* fx = current())
             {
