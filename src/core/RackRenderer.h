@@ -1425,6 +1425,7 @@ private:
     static constexpr int maxSubPoints = 8;
     int subCount = 0;                                  // 0: the piece is one range for every unit
     std::int64_t subPos = 0;                           // (round 191a: the piece's place on the export grid)
+    bool subPiece = false;                             // (round 191a: planSubPoints ran for the piece being rendered)
     std::array<int, maxSubPoints> subAt {};            // where each point is in the piece
     std::array<double, maxSubPoints> subTick {};       // the song position a piece starting there would have
     std::array<double, maxSubPoints> subSongTick {};   // and its linear song tick (the PDC compensation's position)

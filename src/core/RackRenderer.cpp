@@ -4387,6 +4387,7 @@ void RackRenderer::planSubPoints (const RackState& state, std::int64_t pos, int 
 {
     subCount = 0;
     subPos = pos;
+    subPiece = true;
     ++splitPieces;
     if (state.splitSlots.empty())
         return;
@@ -8485,11 +8486,14 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
     // they belong to the blocks of this chunk)
     if (state.hasAutomation && playing)
     {
-        if (subCount > 0 && state.splitHosted) [[unlikely]] // (round 191a: a hosted plugin's value moves inside its unit)
+        // (round 191a: a piece of RackState::unitSplit's law with a hosted plugin's value moving: its changes on the export's
+        // grid per sub-range — also with no point inside the piece, where the old law's piece was the cell itself)
+        if (subPiece && state.splitHosted) [[unlikely]]
             queueTimedParts (state, startTick, numSamples, continuing);
         else
             queueTimedPluginParams (state, startTick, numSamples, continuing);
     }
+    subPiece = false;
 
     // every insert's buffer starts the chunk as zeros (round 190gp: marked, not stored: trackBuffer stores them when the
     // insert is first written or worked on; an insert nobody feeds, whose effects are smart-disabled, never is)
