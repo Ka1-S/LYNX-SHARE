@@ -8,6 +8,7 @@
 #include <cstring>
 #include <optional>
 
+#include "core/FxSleep.h" // round 191a-C: fxsleep::enabled()
 #include "core/HostSlide.h"
 #include "core/ModelParams.h"
 
@@ -601,6 +602,20 @@ const std::array<float, flmParamCount>& defaults() noexcept
 
 // --- the module
 
+namespace
+{
+std::atomic<bool> deferredHold { true }; // round 191a-C (tests): the hold's line walk deferred (on) or block by block
+} // namespace
+
+void setDeferredHold (bool on) noexcept { deferredHold.store (on, std::memory_order_relaxed); }
+
+namespace
+{
+// round 191a-C: the hold deferred (and the instrument asleep through it, PocketSuperSawInstrument::idle) while fxsleep
+// is on (sleepcheck's A/B) and the tests leave it on
+bool deferring() noexcept { return deferredHold.load (std::memory_order_relaxed) && fxsleep::enabled(); }
+} // namespace
+
 struct Engine::Impl
 {
     Shared m;
@@ -623,6 +638,10 @@ struct Engine::Impl
     int at[2] = { 0, 0 };
     float lp[2] = { 0.0f, 0.0f };
     int tail = 0;
+    // round 191a-C: the hold's line walk not done yet (samples) and the length / filter / feedback it runs with
+    int holdPending = 0, holdLength = 1;
+    float holdF = 0.0f, holdFb = 0.0f;
+    bool holdHigh = false;
     float scratchL[512] {}, scratchR[512] {};
 
     Impl()
@@ -838,6 +857,97 @@ struct Engine::Impl
             noteOn (key, velocity, pan, pitch);
     }
 
+    // the hold's walk of the line (no voice, Delay mix 0: the input is +0.0f): only the line and its filter move, by
+    // the arithmetic of effects()' loop ((+0 + y)·feedback keeps the sign of a zero y as the loop's (x + y) does).
+    // Each channel's run is split at the wrap, so the loop is the line alone.
+    void holdRun (int n, int length, float f, bool high, float fb) noexcept
+    {
+        float* line[2] = { lineL.data(), lineR.data() };
+        if (at[0] == at[1]) // (always: both lines move together) round 191a-C: both channels in one pass, each its own chain
+        {
+            auto* const a = line[0];
+            auto* const b = line[1];
+            auto pos = at[0], left = n;
+            auto sa = lp[0], sb = lp[1];
+            while (left > 0)
+            {
+                if (pos >= length)
+                    pos = 0;
+                const auto run = std::min (left, length - pos);
+                if (high)
+                    for (int i = pos; i < pos + run; ++i)
+                    {
+                        const auto za = a[i] + 1e-30f, zb = b[i] + 1e-30f;
+                        sa += (za - sa) * f;
+                        sb += (zb - sb) * f;
+                        a[i] = (0.0f + (za - sa)) * fb;
+                        b[i] = (0.0f + (zb - sb)) * fb;
+                    }
+                else
+                    for (int i = pos; i < pos + run; ++i)
+                    {
+                        const auto za = a[i] + 1e-30f, zb = b[i] + 1e-30f;
+                        sa += (za - sa) * f;
+                        sb += (zb - sb) * f;
+                        a[i] = (0.0f + sa) * fb;
+                        b[i] = (0.0f + sb) * fb;
+                    }
+                pos += run;
+                left -= run;
+            }
+            at[0] = at[1] = pos;
+            lp[0] = sa;
+            lp[1] = sb;
+            return;
+        }
+        for (int c = 0; c < 2; ++c)
+        {
+            auto* ln = line[c];
+            auto pos = at[c], left = n;
+            auto state = lp[c];
+            while (left > 0)
+            {
+                if (pos >= length)
+                    pos = 0;
+                const auto run = std::min (left, length - pos);
+                if (high)
+                    for (int i = pos; i < pos + run; ++i)
+                    {
+                        const auto z = ln[i] + 1e-30f;
+                        state += (z - state) * f;
+                        ln[i] = (0.0f + (z - state)) * fb;
+                    }
+                else
+                    for (int i = pos; i < pos + run; ++i)
+                    {
+                        const auto z = ln[i] + 1e-30f;
+                        state += (z - state) * f;
+                        ln[i] = (0.0f + state) * fb;
+                    }
+                pos += run;
+                left -= run;
+            }
+            at[c] = pos;
+            lp[c] = state;
+        }
+    }
+
+    bool sameHold (int length, float f, bool high, float fb) const noexcept
+    {
+        return length == holdLength && high == holdHigh && std::memcmp (&f, &holdF, sizeof f) == 0
+               && std::memcmp (&fb, &holdFb, sizeof fb) == 0;
+    }
+
+    // the walk the hold still owes the line, before anything reads it
+    void flushHold() noexcept
+    {
+        if (holdPending <= 0)
+            return;
+        const auto n = holdPending;
+        holdPending = 0;
+        holdRun (n, holdLength, holdF, holdHigh, holdFb);
+    }
+
     // §3.6: distortion / trim on the blocks where a voice played, then the delay while it has a tail
     bool effects (float* l, float* r, int n, double tempo, bool played) noexcept
     {
@@ -868,45 +978,33 @@ struct Engine::Impl
         const auto hold = (int) (m.fs * 4.0);
         // Round 190zk (A-PocketSuperSaw, bit for bit): the delay's 4-s hold after the last voice with the Delay mix at 0.
         // No voice played, so the input is +0.0f everywhere; each output is y·0 + (+0) = +0 (the input as it is, never
-        // over 0.001), so the hold counts down by n; only the line and its filter move, by the same arithmetic as the
-        // loop below ((+0 + y)·feedback keeps the sign of a zero y as the loop's (x + y) does). Each channel's run is
-        // split at the wrap, so the loop is the line alone.
+        // over 0.001), so the hold counts down by n; only the line and its filter move (holdRun).
+        // Round 191a-C (A-PocketSuperSaw, bit for bit): with the Delay mix at 0 nothing reads the line during the hold, so
+        // its walk is not done block by block but counted (holdPending) and done in one run, with the same operations in
+        // the same order, just before anything reads the line again (a voice plays, the mix goes up, the line's length,
+        // filter or feedback change). A hold that ends with no note after it costs no line work at all (the instrument
+        // sleeps when the hold is over and the walk waits for the next note).
         if (! played && delayMix == 0.0f && n > 0)
         {
             const auto fb = delayFeedback;
-            for (int c = 0; c < 2; ++c)
+            if (! deferring()) // (tests, sleepcheck's sleep off: the walk block by block, as before)
             {
-                auto* ln = line[c];
-                auto pos = at[c], left = n;
-                auto state = lp[c];
-                while (left > 0)
-                {
-                    if (pos >= length)
-                        pos = 0;
-                    const auto run = std::min (left, length - pos);
-                    if (high)
-                        for (int i = pos; i < pos + run; ++i)
-                        {
-                            const auto z = ln[i] + 1e-30f;
-                            state += (z - state) * f;
-                            ln[i] = (0.0f + (z - state)) * fb;
-                        }
-                    else
-                        for (int i = pos; i < pos + run; ++i)
-                        {
-                            const auto z = ln[i] + 1e-30f;
-                            state += (z - state) * f;
-                            ln[i] = (0.0f + state) * fb;
-                        }
-                    pos += run;
-                    left -= run;
-                }
-                at[c] = pos;
-                lp[c] = state;
+                flushHold();
+                holdRun (n, length, f, high, fb);
+                tail -= n;
+                return true;
             }
+            if (holdPending > 0 && ! sameHold (length, f, high, fb))
+                flushHold();
+            holdLength = length;
+            holdF = f;
+            holdHigh = high;
+            holdFb = fb;
+            holdPending += n;
             tail -= n;
             return true;
         }
+        flushHold();
         for (int i = 0; i < n; ++i)
         {
             float out[2];
@@ -1008,6 +1106,52 @@ struct Engine::Impl
             }
     }
 
+    // round 191a-C: no voice, no arpeggio, the module on, the Delay mix 0 and the hold running: render() would add +0
+    // and only move the hold (counted: effects()), the free LFO's phase and the set-up it works out
+    bool holdResting() const noexcept
+    {
+        if (m.P[flm::enable] < 0.5f || arpMode != 0 || tail < 1 || delayMix != 0.0f || ! deferring())
+            return false;
+        for (const auto& v : voices)
+            if (v.active())
+                return false;
+        return true;
+    }
+
+    // render() of n samples (≤ 512) in that state without its output: the same steps in the same order
+    void skipRender (int n, double tempo) noexcept
+    {
+        if (m.P[flm::enable] < 0.5f || n <= 0)
+            return;
+        if (! (tempo > 0.0))
+            tempo = 120.0;
+        if (monoSwitched)
+        {
+            monoSwitched = false;
+            if (m.P[flm::mono] != 0.0f)
+                for (int i = 1; i < maxVoices; ++i)
+                    voices[i].reset();
+        }
+        if (envDirty)
+            updateEnvelopes();
+        if (lfoDirty)
+            updateLfo();
+        const auto period = m.lfoMode == 2 ? (float) ((m.lfoBeat * 60.0) / tempo)
+                                           : (float) lfoPeriodSeconds (m.P[flm::lfoRate] + (m.mwDest == 8 ? m.mwTerm() : 0.0f));
+        m.lfoInc = 1.0 / ((double) period * m.fs);
+        if (arpMode == 0 && delayMix == 0.0f)
+        {
+            (void) effects (nullptr, nullptr, n, tempo, false); // (no voice: the hold's count only, its walk deferred)
+            const auto p = (double) n * m.lfoInc + m.lfoFree;
+            m.lfoFree = p - (double) (int) p;
+        }
+        else // (a setting moved after the rack's question: the block as render() runs it, its output dropped)
+        {
+            float l[512] {}, r[512] {};
+            render (l, r, n, tempo, -1.0);
+        }
+    }
+
     void reset() noexcept
     {
         std::fill (lineL.begin(), lineL.end(), 0.0f);
@@ -1020,6 +1164,7 @@ struct Engine::Impl
             v.reset();
         lastKey = -1;
         tail = 0;
+        holdPending = 0; // (the line is cleared: the walk it owed is moot)
         m.lfoFree = 0.0;
         arpClock = 0.0;
         arpIndex = 0;
@@ -1092,6 +1237,13 @@ void Engine::render (float* left, float* right, int n, double tempo, double song
 }
 
 bool Engine::idle() const noexcept { return activeVoices() == 0 && impl->tail < 1; }
+bool Engine::holdResting() const noexcept { return impl->holdResting(); }
+
+void Engine::skipHold (int n, double tempo) noexcept
+{
+    for (int pos = 0; pos < n; pos += 512) // (as render() splits it)
+        impl->skipRender (std::min (512, n - pos), tempo);
+}
 
 int Engine::activeVoices() const noexcept
 {
@@ -1340,6 +1492,7 @@ public:
 
     void prepare (double sampleRate) noexcept override
     {
+        skipN = 0; // (round 191a-C: a full reset)
         engine.prepare (sampleRate);
         rate = sampleRate;
         lastTicks = -1.0;
@@ -1367,6 +1520,7 @@ public:
 
     void setParameter (int index, float value) noexcept override
     {
+        catchUp();
         if (index == midictl::ccBase + 1 && std::isfinite (value)) // round 190dw item 4: an imported .flm mod-wheel lane
         {
             engine.setModWheel (std::clamp (value, 0.0f, 1.0f));
@@ -1392,6 +1546,7 @@ public:
     // bend range (as FLM's does), so the wheel's throw (−1…1) goes to the engine and every voice follows at its next tick
     void pitchBend (float semitones) noexcept override
     {
+        catchUp();
         engine.setPitchBend (std::isfinite (semitones) ? semitones / wheelRange.load() : 0.0f);
     }
     // FL's channel Porta / Mono and slide notes (round 168l, issue #14): the voices take the rack's glide at note on
@@ -1399,11 +1554,13 @@ public:
     bool followsChannelPorta() const noexcept override { return true; }
     void slideTo (int key, float cents, float samples) noexcept override
     {
+        catchUp();
         engine.slideTo (std::clamp (key, 0, 127), cents - liveRest(), samples);
     }
 
     void noteOn (int key, float velocity) noexcept override
     {
+        catchUp();
         take();
         // FLM's note: the velocity as it is (0 would be a note off), pan 0…1
         engine.note (std::clamp (key, 0, 127), std::max (std::clamp (velocity, 0.0f, 1.0f), 1.0f / 255.0f),
@@ -1412,16 +1569,44 @@ public:
         nextCents = 0.0f;
     }
 
-    void noteOff (int key) noexcept override { engine.note (std::clamp (key, 0, 127), 0.0f); }
-    void allNotesOff() noexcept override { engine.allNotesOff(); }
-    void panic() noexcept override { engine.reset(); }
+    void noteOff (int key) noexcept override
+    {
+        catchUp();
+        engine.note (std::clamp (key, 0, 127), 0.0f);
+    }
+    void allNotesOff() noexcept override
+    {
+        catchUp();
+        engine.allNotesOff();
+    }
+    void panic() noexcept override
+    {
+        catchUp();
+        engine.reset();
+    }
     void controlChange (int cc, float value) noexcept override
     {
+        catchUp();
         if (cc == 1)
             engine.setModWheel (std::clamp (value, 0.0f, 1.0f));
     }
     std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
-    bool idle() const noexcept override { return engine.idle(); }
+    // Round 191a-C (A-PocketSuperSaw, bit for bit): idle too while the delay's hold runs with nothing to hear (no voice, no
+    // arpeggio, Delay mix 0: each block would add +0 and only count the hold down) and no new values wait for render's
+    // take(). The rack then skips the channel (restedLastChunk) and each skipped chunk's time is given to the engine
+    // (skipHold: the hold's count, the free LFO's phase) before anything else reaches it: catchUp() at the next
+    // beginChunk, note, setting or render.
+    bool idle() const noexcept override
+    {
+        return engine.idle() || (version.load (std::memory_order_relaxed) == taken && engine.holdResting());
+    }
+    void beginChunk (int n) noexcept override
+    {
+        catchUp();
+        // (this chunk may be skipped: the rack asks idle() next, with nothing in between that reaches the engine)
+        skipN = n > 0 && version.load (std::memory_order_relaxed) == taken && engine.holdResting() ? n : 0;
+        skipBpm = (double) tempo.load();
+    }
 
     void setSongPosition (double ticks) noexcept override
     {
@@ -1432,6 +1617,7 @@ public:
 
     void render (float* left, float* right, int n, float gainLeft, float gainRight) noexcept override
     {
+        catchUp();
         take();
         if (n <= 0 || engine.sampleRate() != rate)
             return;
@@ -1452,6 +1638,20 @@ public:
     }
 
 private:
+    // round 191a-C: the chunk the rack skipped while the hold rested, given to the engine as render() would have run it
+    // (in its 512-sample pieces, at the tempo of its beginChunk); a chunk the rack rendered after all needs nothing
+    void catchUp() noexcept
+    {
+        if (skipN <= 0)
+            return;
+        const auto n = skipN;
+        skipN = 0;
+        if (! restedLastChunk)
+            return;
+        for (int pos = 0; pos < n; pos += chunk)
+            engine.skipHold (std::min (chunk, n - pos), skipBpm);
+    }
+
     // the part of a note's cents that is the channel's (fine tune + main pitch): the voices get it live with the knob
     float liveRest() const noexcept { return std::isnan (live.rest) ? 0.0f : live.rest; }
 
@@ -1473,6 +1673,8 @@ private:
     std::atomic<float> tempo { 120.0f }, pitchCents { 0.0f }, wheelRange { 2.0f };
     LiveChannelPitch live; // (audio thread)
     float nextPan = 0.0f, nextCents = 0.0f;
+    int skipN = 0;        // round 191a-C: the samples of the chunk that began while the hold rested (catchUp)
+    double skipBpm = 120.0;
     double rate = 44100.0, lastTicks = -1.0, songBeats = 0.0;
     bool playing = false;
     float bufL[chunk] {}, bufR[chunk] {};

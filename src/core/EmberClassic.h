@@ -82,6 +82,10 @@ struct Settings
     bool operator== (const Settings&) const = default;
 };
 
+// Round 191a-C (tests): block()'s post-curve loop on both channels at once (on, the default) or channel by channel (off,
+// the old way); the samples are the same either way
+void setPairedPost (bool on) noexcept;
+
 class Engine
 {
 public:
@@ -195,10 +199,7 @@ private:
         Os4 os;
         std::vector<float> dry;                 // delay line of the dry input (latency samples)
         std::vector<float> wetPad;              // the wet path's pad up to the latency
-        // (round 190zk: each ring twice over, [i] = [i + 64], so a tap run reads one piece; the style ring holds the floats as
-        // doubles, the values its double taps multiplied)
-        std::array<double, 128> styleHist {};
-        std::array<float, 128> cutHist {};
+        // (the style / High cut rings are the engine's styleRing / cutRing: round 191a-C)
         int dryPos = 0, stylePos = 0, cutPos = 0, padPos = 0;
     };
     static constexpr int maxBlock = 2048;
@@ -217,6 +218,14 @@ private:
     std::array<float, 31> cut {};               // High cut taps (linear phase, centre at 15)
     double gain = 1.0, out = 1.0, dcA = 0.0, envA = 0.0, envR = 0.0, dryGain = 1.0, servoK = 0.0, servoLeak = 0.0, servoRest = 0.0;
     std::array<Channel, 2> ch;
+    // The style FIR's and the High cut's rings of both channels, interleaved: channel c's sample at ring position p is
+    // [2p + c]. (Round 190zk: each ring twice over, [p] = [p + 64], so a tap run reads one piece; the style ring holds the
+    // floats as doubles, the values its double taps multiplied.) Round 191a-C: interleaved, so that with both channels at
+    // the same position (always, unless a block ran one channel alone) one vector load reads both channels' tap
+    alignas (16) std::array<double, 256> styleRing {};
+    alignas (16) std::array<float, 256> cutRing {};
     std::vector<float> wet, wet2;
+    // round 191a-C: block()'s post-curve part (High cut, DC, style FIR, High cut FIR, dry mix) on both channels at once
+    void postPair (float* left, float* right, int n, double wetMix, double dryMix, int lat) noexcept;
 };
 } // namespace lynx::emberclassic

@@ -86,23 +86,46 @@ const Tuning& defaultTuning() noexcept
     return t;
 }
 
+namespace
+{
+// round 191a-C (CPU, the same bits): reductionDb's values that depend on the band and the Amount alone, worked out once
+// per block instead of per band and sample; reduce() is reductionDb's own arithmetic on them, in its order
+struct BandLaw
+{
+    double thr = 0.0, range = 0.0, cut = 0.0, half = 0.0, slope = 1.0, knee = 0.0;
+
+    BandLaw() = default;
+    BandLaw (const Tuning& t, int b, double amount) noexcept
+    {
+        b = std::clamp (b, 0, bands - 1);
+        amount = std::clamp (amount, 0.0, 1.0);
+        thr = t.thr0[b] + (t.thr1[b] - t.thr0[b]) * amount;
+        range = t.range0[b] + (t.range1[b] - t.range0[b]) * amount;
+        cut = t.floorCut0[b] + (t.floorCut1[b] - t.floorCut0[b]) * amount;
+        half = 0.5 * t.knee;
+        slope = t.slope;
+        knee = t.knee;
+    }
+
+    double reduce (double levelDb) const noexcept
+    {
+        // soft-knee downward expander: below the knee the reduction grows by `slope` dB per dB
+        const auto under = thr - levelDb;
+        double r;
+        if (under <= -half)
+            r = 0.0;
+        else if (under >= half || knee <= 0.0)
+            r = slope * under;
+        else
+            r = slope * (under + half) * (under + half) / (2.0 * knee);
+        return std::min (range, std::max (0.0, r)) + cut;
+    }
+};
+} // namespace
+
 double reductionDb (const Tuning& t, int b, double levelDb, double amount) noexcept
 {
-    b = std::clamp (b, 0, bands - 1);
-    amount = std::clamp (amount, 0.0, 1.0);
-    const auto thr = t.thr0[b] + (t.thr1[b] - t.thr0[b]) * amount;
-    const auto range = t.range0[b] + (t.range1[b] - t.range0[b]) * amount;
-    const auto cut = t.floorCut0[b] + (t.floorCut1[b] - t.floorCut0[b]) * amount;
-    // soft-knee downward expander: below the knee the reduction grows by `slope` dB per dB
-    const auto under = thr - levelDb, half = 0.5 * t.knee;
-    double r;
-    if (under <= -half)
-        r = 0.0;
-    else if (under >= half || t.knee <= 0.0)
-        r = t.slope * under;
-    else
-        r = t.slope * (under + half) * (under + half) / (2.0 * t.knee);
-    return std::min (range, std::max (0.0, r)) + cut;
+    return BandLaw (t, b, amount).reduce (levelDb);
 }
 
 namespace
@@ -714,6 +737,10 @@ public:
         }
         matchedOn = false;
         std::array<double, bands> sumRed {};
+        std::array<BandLaw, bands> law; // round 191a-C: reductionDb's per-block part (the same bits)
+        for (int b = 0; b < bands; ++b)
+            law[(std::size_t) b] = BandLaw (tuning, b, amt);
+        const bool fast = engineRev >= 10;
         for (int i = 0; i < n; ++i)
         {
             float band[2][bands];
@@ -763,9 +790,8 @@ public:
                 // round 190ym (EffectSlot::engineRev 10, 190yf's D4): LYNX's own log10 / exp2 (under 1e-15 relative:
                 // the float gains match the C library's but for the last bit now and then) instead of two libm calls
                 // per band and sample
-                const bool fast = engineRev >= 10;
                 const auto levelDb = 10.0 * (fast ? fastmath::log10 (2.0 * pw + 1e-30) : std::log10 (2.0 * pw + 1e-30)); // a sine reads its peak level
-                const auto target = -reductionDb (tuning, b, levelDb, amt);
+                const auto target = -law[(std::size_t) b].reduce (levelDb);
                 auto& g = gainDb[(std::size_t) b];
                 g = target + (g - target) * (target > g ? openC : closeC);
                 sumRed[(std::size_t) b] += -g;
