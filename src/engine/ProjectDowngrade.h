@@ -20,7 +20,10 @@
 
 namespace lynx::olderlynx
 {
-// The releases a copy can be saved for, newest first ("0.1.33", "0.1.32", "0.1.31", "0.1.30", "0.1.28", "0.1.27").
+// The releases a copy can be saved for, newest first ("0.1.33", "0.1.32", "0.1.31", "0.1.30", "0.1.29", "0.1.28", "0.1.27";
+// round 190zz-b: 0.1.29, 0.1.28's format). None before 0.1.27: 0.1.27 is the first release with this window's format
+// history (its step list); a 0.1.26 step would need an inventory of what 0.1.27 added to the file (about 520 lines of
+// ProjectFile.cpp between the two tags).
 juce::StringArray releases();
 
 // One thing the copy loses or changes. `text` is an English UI string (TR_NOOP) with an optional "{0}" filled by

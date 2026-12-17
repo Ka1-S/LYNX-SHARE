@@ -15570,3 +15570,6 @@ countries: de at ch li lu
 "@FFT quality: Medium" = "Mittel"
 "@FFT quality: High" = "Hoch"
 "Wide|Mono|Stereo" = "Breit|Mono|Stereo"
+"Also write the song's notes as a MIDI file (same name, .mid)" = "Auch die Noten des Songs als MIDI-Datei schreiben (gleicher Name, .mid)"
+"Frozen channels of an instrument this release lacks play their frozen audio there (Unfreeze would leave them silent): {0}" = "Eingefrorene Kanäle eines Instruments, das diese Version nicht hat, spielen dort ihr eingefrorenes Audio (Auftauen ließe sie verstummen): {0}"
+"To keep their sound in this release, freeze these channels (channel menu › Freeze) and save the copy again: {0}" = "Um ihren Klang in dieser Version zu behalten, diese Kanäle einfrieren (Kanalmenü › Einfrieren) und die Kopie erneut speichern: {0}"

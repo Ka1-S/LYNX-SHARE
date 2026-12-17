@@ -1114,7 +1114,17 @@ std::optional<Song> importModule (const std::vector<std::uint8_t>& bytes, const 
     song.muteRunsEffects = true;
 
     // ---- the song as libxmp plays it
+    // Round 190zz-b (audit G-modules 903e64: alonely.it, an IT file saved by OpenMPT 1.19, ended 47 s early, and nothing
+    // said so): libxmp plays every IT file by Impulse Tracker 2.10's pattern-loop rule (a finished SBx loop leaves its
+    // target on the next row, for every later pattern too), so a song that ends each pattern with SB1 loops only the first
+    // time. OpenMPT, which made the file, resets the loop target / count at each new pattern (libopenmpt 0.8.4: 150.8 s,
+    // LYNX before: 103.7 s): an IT whose header names OpenMPT (Cwt/v 0x5xxx) plays by that rule here as well.
+    if (bytes.size() >= 0x2C && std::memcmp (bytes.data(), "IMPM", 4) == 0 && (((int) bytes[0x29] << 8 | (int) bytes[0x28]) >> 12) == 0x5)
+        lynx_xmp_add_flow_mode (ctx.c, lynx_xmp_flow_loop_pattern_reset());
     auto flow = walk (ctx, mod, options.maxSeconds);
+    // (a module that never ends — or one longer than the limit — is cut at maxSeconds: said in the report, round 190zz-b)
+    if (flow.seconds > options.maxSeconds && flow.loopPos < 0)
+        count (report, &FlpImportReport::notReproduced, "The module plays on past " + std::to_string ((int) (options.maxSeconds / 60.0)) + " minutes: the song is cut there");
     summary.seconds = flow.seconds;
     summary.playedRows = (std::int64_t) flow.rows.size();
     const auto rpb = chooseRowsPerBeat (flow.rows);

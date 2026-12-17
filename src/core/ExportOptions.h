@@ -141,6 +141,12 @@ struct Options
     // more formats written from the same render (FL's WAV / MP3 / OGG / FLAC / M4A boxes can be ticked together, LYNX adds
     // AIFF): a mask of `1 << Format`, besides `format` (whose settings window shows); 0 = only `format`
     std::uint32_t moreFormats = 0;
+    // Round 190zz-b (G-audioExport e3c13c): FL 2026's MID box in the render form's Output format row (between FLAC and M4A;
+    // File › Export › "MIDI file..." opens the same form with it ticked; LastExportedFormats bit 7, flMidiBit): the song's
+    // notes as a Standard MIDI File (engine/MidiFileIo saveSong / savePattern, File › Export › MIDI file's writer).
+    // 0 = no MIDI file (as before), 1 = MID alone (the notes only, nothing rendered: `format` is kept for next time),
+    // 2 = a .mid as well, beside the audio file(s), same name. Saved ("midiFile") only when set.
+    int midiFile = 0;
     Channels channels = Channels::stereo;
     // FL's "Extra data" (WAVRenderForm AcidBox / LoopMarkersBox / PlaylistMarkersBox, REA_rodada167l §3), WAV files
     // only: "Tempo information" (an acid chunk: tempo, beats, meter; off by default), "Loop markers" (a smpl chunk
@@ -194,9 +200,13 @@ constexpr std::uint32_t flFormatBit (Format f) noexcept
 {
     return f == Format::wav ? 0x8u : f == Format::mp3 ? 0x10u : f == Format::ogg ? 0x20u : f == Format::flac ? 0x40u : f == Format::aac ? 0x200u : 0u;
 }
+constexpr std::uint32_t flMidiBit = 0x80u; // (round 190zz-b: FL's MID box; Options::midiFile)
 std::uint32_t flLastExportedMask (const Options& o) noexcept; // the mask of the formats `o` writes
 Options withFlLastExported (Options o, std::uint32_t mask);    // `o` with the formats of an FL mask (invalid → WAV)
 Options withSingleFormat (Options o, Format f);                // what an FL File › Export › "<format> file..." entry opens
+Options withMidiOnly (Options o);                              // FL's File › Export › "MIDI file...": MID alone (round 190zz-b)
+// The main file's extension: ".mid" for MID alone (midiFile 1), else extension (format) (round 190zz-b).
+const char* fileExtension (const Options& o);
 
 // Bits per sample written to the file (32 = float WAV; MP3/OGG/M4A encode from floats or 16 bits and report 16).
 int fileBits (const Options& o) noexcept;

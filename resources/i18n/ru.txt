@@ -15565,3 +15565,6 @@ countries: ru by kz
 "@FFT quality: Medium" = "Среднее"
 "@FFT quality: High" = "Высокое"
 "Wide|Mono|Stereo" = "Широкий|Моно|Стерео"
+"Also write the song's notes as a MIDI file (same name, .mid)" = "Также записать ноты песни в MIDI-файл (то же имя, .mid)"
+"Frozen channels of an instrument this release lacks play their frozen audio there (Unfreeze would leave them silent): {0}" = "Замороженные каналы инструмента, которого нет в этой версии, играют там своё замороженное аудио (Разморозка сделает их беззвучными): {0}"
+"To keep their sound in this release, freeze these channels (channel menu › Freeze) and save the copy again: {0}" = "Чтобы сохранить их звук в этой версии, заморозьте эти каналы (меню канала › Заморозить) и сохраните копию снова: {0}"

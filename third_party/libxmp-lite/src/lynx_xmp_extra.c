@@ -85,3 +85,20 @@ int lynx_xmp_player_mode(xmp_context opaque)
 {
 	return ((struct context_data *)opaque)->m.read_event_type;
 }
+
+/* Round 190zz-b (audit G-modules 903e64): add flow-mode flags (FLOW_* of common.h) to the loaded module and scan its
+ * sequences again with them (the length, the order times and the end of the song follow). Returns the new mode. */
+int lynx_xmp_add_flow_mode(xmp_context opaque, int flags)
+{
+	struct context_data *ctx = (struct context_data *)opaque;
+	struct module_data *m = &ctx->m;
+	m->flow_mode |= flags;
+	libxmp_scan_sequences(ctx);
+	return m->flow_mode;
+}
+
+/* FLOW_LOOP_PATTERN_RESET (common.h): a pattern-loop target / count reset at each position change. */
+int lynx_xmp_flow_loop_pattern_reset(void)
+{
+	return FLOW_LOOP_PATTERN_RESET;
+}

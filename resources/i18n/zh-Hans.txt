@@ -15565,3 +15565,6 @@ countries: cn sg
 "@FFT quality: Medium" = "中"
 "@FFT quality: High" = "高"
 "Wide|Mono|Stereo" = "宽|单声道|立体声"
+"Also write the song's notes as a MIDI file (same name, .mid)" = "同时把歌曲的音符写成 MIDI 文件（同名，.mid）"
+"Frozen channels of an instrument this release lacks play their frozen audio there (Unfreeze would leave them silent): {0}" = "此版本没有的乐器的已冻结通道在那里播放其冻结的音频（解冻会让它们无声）：{0}"
+"To keep their sound in this release, freeze these channels (channel menu › Freeze) and save the copy again: {0}" = "要在此版本中保留它们的声音，请冻结这些通道（通道菜单 › 冻结）并重新保存副本：{0}"
