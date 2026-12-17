@@ -1107,10 +1107,12 @@
             const auto two = windows();
             check ("04b814 ... it opens a second window for the same control (Edit events keeps one)", one == before + 1 && two == before + 2,
                    juce::String (before) + "/" + juce::String (one) + "/" + juce::String (two));
+            // (deleted now, not closed: a tool window's close deletes it a message later, and these hold this block's
+            // engine, gone by then; Windows CI and a local run crashed in a later check's paint of such an editor)
             for (int i = juce::TopLevelWindow::getNumTopLevelWindows(); --i >= 0;)
                 if (auto* w = juce::TopLevelWindow::getTopLevelWindow (i); w != nullptr && w->getName() == tr ("Event editor"))
-                    if (auto* doc = dynamic_cast<juce::DocumentWindow*> (w))
-                        doc->closeButtonPressed();
+                    delete w;
+            check ("04b814 ... the check's Event editor windows are gone before its engine", windows() == 0, juce::String (windows()));
         }
 
         return result;
