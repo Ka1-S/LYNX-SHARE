@@ -1,5 +1,11 @@
 #include "ui/GamepadInput.h"
 
+#if JUCE_LINUX
+ #include <cerrno>
+ #include <fcntl.h>
+ #include <linux/joystick.h>
+ #include <unistd.h>
+#endif
 #if JUCE_WINDOWS
  #ifndef WIN32_LEAN_AND_MEAN
   #define WIN32_LEAN_AND_MEAN
@@ -41,13 +47,20 @@ GamepadInput::GamepadInput (Handler onChanges) : handler (std::move (onChanges))
         }
 #endif
     lastTime = juce::Time::getMillisecondCounterHiRes() / 1000.0;
-    if (getState != nullptr)
+#if JUCE_LINUX
+    linuxJoystick = true; // round 190zz (F-touchGamepad ea7b37): /dev/input/js* (the kernel's joystick interface)
+#endif
+    if (getState != nullptr || linuxJoystick)
         startTimerHz (60);
 }
 
 GamepadInput::~GamepadInput()
 {
     stopTimer();
+#if JUCE_LINUX
+    if (joystickFd >= 0)
+        ::close (joystickFd);
+#endif
 #if JUCE_WINDOWS
     if (library != nullptr)
         FreeLibrary (static_cast<HMODULE> (library));
@@ -90,8 +103,58 @@ void GamepadInput::timerCallback()
                     padIndex = i;
         }
     }
+#if JUCE_LINUX
+    if (linuxJoystick)
+        s = readLinuxJoystick();
+#endif
     apply (s, dt);
 }
+
+#if JUCE_LINUX
+// Round 190zz (ledger F-touchGamepad ea7b37): the first /dev/input/js0..3 that opens (looked for once a second while none
+// is open), read without blocking; its events (linux/joystick.h js_event) update the axes and buttons, which become the
+// XInput state (core/GamepadMap.h fromJoydev). The pad unplugged (ENODEV) closes it: not connected until one opens again.
+gamepad::State GamepadInput::readLinuxJoystick()
+{
+    if (joystickFd < 0 && --searchCountdown <= 0)
+    {
+        searchCountdown = 60;
+        for (int i = 0; i < maxPads && joystickFd < 0; ++i)
+        {
+            const auto path = "/dev/input/js" + std::to_string (i);
+            joystickFd = ::open (path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        }
+        joydev = {};
+    }
+    if (joystickFd < 0)
+        return {};
+    js_event e {};
+    for (int guard = 0; guard < 4096; ++guard) // (a full queue is at most a few hundred events)
+    {
+        const auto got = ::read (joystickFd, &e, sizeof (e));
+        if (got != (ssize_t) sizeof (e))
+        {
+            if (got < 0 && errno != EAGAIN && errno != EINTR)
+            {
+                ::close (joystickFd);
+                joystickFd = -1;
+                return {};
+            }
+            break;
+        }
+        const auto type = e.type & ~JS_EVENT_INIT;
+        if (type == JS_EVENT_BUTTON && e.number < joydev.buttons.size())
+            joydev.buttons[e.number] = e.value != 0;
+        else if (type == JS_EVENT_AXIS && e.number < joydev.axes.size())
+        {
+            joydev.axes[e.number] = e.value;
+            if ((e.type & JS_EVENT_INIT) == 0 && (e.number == 2 || e.number == 5))
+                joydev.triggersSeen[e.number == 2 ? 0 : 1] = true;
+        }
+    }
+    return gamepad::fromJoydev (joydev);
+}
+#endif
 
 void GamepadInput::apply (const gamepad::State& now, double seconds)
 {

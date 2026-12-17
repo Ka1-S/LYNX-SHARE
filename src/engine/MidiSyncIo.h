@@ -67,6 +67,7 @@ public:
     bool sending() const noexcept { return anySync.load (std::memory_order_relaxed); }
     // Round 190jl, audio thread: a short message a MIDI Out channel (or a plugin) sent on `port`, at `sample` of the
     // device block (beginBlock's), from MIDI input `source` (0 = none). Queued for every output device on that port.
+    // Round 190zz: also a piece of a SysEx (core/MidiSync.h sysexPiece); the sender sends the joined message.
     void channelMessage (int port, int sample, const std::uint8_t* bytes, int size, int source) noexcept;
     bool hasPorts() const noexcept { return anyPorts.load (std::memory_order_relaxed); }
     // message / audio thread: every note a port device was sent and that still sounds ends (a note off for each; transport
@@ -91,6 +92,7 @@ public:
         std::uint64_t sent = 0, dropped = 0;
         double meanLateMs = 0.0, maxLateMs = 0.0;   // send time − due time, last second
         double meanBlockUs = 0.0, maxBlockUs = 0.0; // audio-thread cost of the sync per block, last second
+        bool realtimeSender = false;                // round 190zz: the sender thread got the real-time class (Linux)
     };
     Stats stats() const;
 
@@ -129,12 +131,15 @@ private:
         std::atomic<std::uint64_t> echoMask { 0 }; // the input sources (bit s & 63) whose own messages it does not get
         SpscQueue<Timed, 2048> portQueue;    // audio → sender
         std::array<std::uint16_t, 128> held {}; // sender thread: [key] the channels a note sounds on at the device
+        midisync::SysexJoiner sysex;         // sender thread (round 190zz): a plugin's SysEx joined from its pieces
+        bool sysexSkipping = false;          // audio thread (round 190zz): a piece of this SysEx did not fit the queue
         std::atomic<std::uint32_t> opened { 0 }; // raised when another device is opened in the slot
         std::uint32_t seenOpened = 0;        // sender thread
     };
     std::array<Slot, maxOutputs> slots;
     juce::CriticalSection outputLock;        // the devices (message, sender, render threads; never the audio thread)
     std::atomic<bool> anySync { false }, dry { false }, anyNotesOff { false }, anyPorts { false };
+    std::atomic<bool> realtimeSender { false }; // round 190zz: the sender thread runs in the real-time class (Linux)
     std::atomic<std::uint32_t> portNotesOffRequests { 0 };
     std::uint32_t portNotesOffSeen = 0;      // audio thread
     std::array<std::uint64_t, 4> portBits {}; // message thread (configure)

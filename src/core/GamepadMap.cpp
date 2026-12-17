@@ -30,6 +30,33 @@ float trigger (std::uint8_t raw) noexcept
 }
 } // namespace
 
+State fromJoydev (const Joydev& j) noexcept
+{
+    State s;
+    s.connected = true;
+    constexpr Button order[] { Button::a, Button::b, Button::x, Button::y, Button::leftShoulder, Button::rightShoulder,
+                               Button::back, Button::start, Button::count /* Guide: no XInput bit */, Button::leftThumb, Button::rightThumb };
+    for (std::size_t k = 0; k < j.buttons.size(); ++k)
+        if (j.buttons[k] && order[k] != Button::count)
+            s.buttons = (std::uint16_t) (s.buttons | mask (order[k]));
+    const auto hatX = j.axes[6], hatY = j.axes[7];
+    if (hatY < -16384) s.buttons = (std::uint16_t) (s.buttons | mask (Button::up));
+    if (hatY > 16384) s.buttons = (std::uint16_t) (s.buttons | mask (Button::down));
+    if (hatX < -16384) s.buttons = (std::uint16_t) (s.buttons | mask (Button::left));
+    if (hatX > 16384) s.buttons = (std::uint16_t) (s.buttons | mask (Button::right));
+    const auto flipped = [] (std::int16_t v) { return (std::int16_t) std::clamp (-(int) v, -32768, 32767); };
+    s.leftX = j.axes[0];
+    s.leftY = flipped (j.axes[1]);
+    s.rightX = j.axes[3];
+    s.rightY = flipped (j.axes[4]);
+    const auto trigger = [] (std::int16_t v, bool seen) {
+        return (std::uint8_t) (seen ? std::clamp ((int) std::lround (((double) v + 32767.0) * 255.0 / 65534.0), 0, 255) : 0);
+    };
+    s.leftTrigger = trigger (j.axes[2], j.triggersSeen[0]);
+    s.rightTrigger = trigger (j.axes[5], j.triggersSeen[1]);
+    return s;
+}
+
 std::uint16_t mask (Button b) noexcept
 {
     switch (b)

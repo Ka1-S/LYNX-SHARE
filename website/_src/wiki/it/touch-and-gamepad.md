@@ -26,7 +26,7 @@ Per suonare le note con un dito, vedi la tastiera touch in [Controller MIDI](/wi
 
 ## Controller di gioco
 
-Un controller di gioco comanda il trasporto e si può collegare a qualsiasi controllo. Funziona su Windows con controller in stile Xbox. Sugli altri sistemi, spuntarla mostra `I controller di gioco non sono ancora supportati su questo sistema. Usa invece un controller MIDI.`
+Un controller di gioco comanda il trasporto e si può collegare a qualsiasi controllo. Funziona su Windows e Linux con controller in stile Xbox. Su macOS, spuntarla mostra `I controller di gioco non sono ancora supportati su questo sistema. Usa invece un controller MIDI.`
 
 1. Collega il controller.
 2. Apri `Opzioni › Impostazioni MIDI...` (`F10`) e spunta `Usa un controller di gioco`.

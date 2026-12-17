@@ -26,7 +26,7 @@ Zum Spielen von Noten mit dem Finger siehe die Touch-Klaviatur unter [MIDI-Contr
 
 ## Gamecontroller
 
-Ein Gamecontroller steuert den Transport und lässt sich mit jedem Bedienelement verknüpfen. Er funktioniert unter Windows mit Controllern im Xbox-Stil. Auf anderen Systemen erscheint beim Ankreuzen `Gamecontroller werden auf diesem System noch nicht unterstützt. Stattdessen einen MIDI-Controller verwenden.`
+Ein Gamecontroller steuert den Transport und lässt sich mit jedem Bedienelement verknüpfen. Er funktioniert unter Windows und Linux mit Controllern im Xbox-Stil. Unter macOS erscheint beim Ankreuzen `Gamecontroller werden auf diesem System noch nicht unterstützt. Stattdessen einen MIDI-Controller verwenden.`
 
 1. Schließe den Controller an.
 2. Öffne `Optionen › MIDI-Einstellungen...` (`F10`) und hake `Gamecontroller verwenden` an.

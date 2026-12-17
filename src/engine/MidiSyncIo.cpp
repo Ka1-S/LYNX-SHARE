@@ -11,6 +11,11 @@
 #include <random>
 #include <thread>
 
+#if JUCE_LINUX || JUCE_BSD
+#include <pthread.h>
+#include <sched.h>
+#include <sys/prctl.h>
+#endif
 #if JUCE_WINDOWS
 extern "C" __declspec (dllimport) unsigned int __stdcall timeBeginPeriod (unsigned int);
 extern "C" __declspec (dllimport) unsigned int __stdcall timeEndPeriod (unsigned int);
@@ -198,6 +203,12 @@ void MidiSyncIo::channelMessage (int port, int sample, const std::uint8_t* bytes
             continue;
         if (source > 0 && (slot.echoMask.load (std::memory_order_relaxed) >> (source & 63) & 1u) != 0)
             continue; // (the device's own input: it played it already)
+        // round 190zz: once a SysEx piece did not fit, the rest of that message stays out (the sender never sends it cut)
+        const auto piece = midisync::isSysexPiece (bytes, size);
+        if (! piece || bytes[0] == 0xF0)
+            slot.sysexSkipping = false;
+        if (piece && slot.sysexSkipping)
+            continue;
         Timed t;
         // heard with the block's audio (one buffer + the device's latency), as FL sends them when the audio is played
         // (REA midiout190jl: FL's MIDI thread sends what the played position reached; the master sync offset is the
@@ -208,7 +219,10 @@ void MidiSyncIo::channelMessage (int port, int sample, const std::uint8_t* bytes
         t.message.size = (std::uint8_t) size;
         std::copy (bytes, bytes + size, t.message.bytes.begin());
         if (! slot.portQueue.push (t))
+        {
             droppedCount.fetch_add (1, std::memory_order_relaxed);
+            slot.sysexSkipping = piece;
+        }
     }
 }
 
@@ -447,6 +461,17 @@ void MidiSyncIo::run()
 #if JUCE_WINDOWS
     timeBeginPeriod (1); // 1 ms sleeps for this thread's waits
 #endif
+#if JUCE_LINUX || JUCE_BSD
+    // round 190zz (ledger F-midiOutPort dce1f1: up to 7.8 ms late on Linux): this thread's sleeps end when asked (no timer
+    // slack), and it takes the real-time FIFO class at a low priority when the system allows it (an rtprio limit, as
+    // docs/LINUX.md sets up for the audio thread); without that permission it stays as it was
+    prctl (PR_SET_TIMERSLACK, 1UL, 0UL, 0UL, 0UL);
+    {
+        sched_param param {};
+        param.sched_priority = std::max (1, sched_get_priority_min (SCHED_FIFO) + 9);
+        realtimeSender.store (pthread_setschedparam (pthread_self(), SCHED_FIFO, &param) == 0);
+    }
+#endif
     std::array<std::deque<Timed>, maxOutputs> pending, pendingPort;
     while (! threadShouldExit())
     {
@@ -498,10 +523,26 @@ void MidiSyncIo::run()
                     while (! queue->empty() && queue->front().dueMs <= now + 0.05)
                     {
                         const auto& t = queue->front();
+                        const auto port = queue == &pendingPort[(std::size_t) i];
                         if (t.message.size == 0)
                             releasePortNotes (slot); // (a stop / panic marker)
+                        else if (! port)
+                            sendNow (slot, t.message.bytes.data(), (int) t.message.size, t.dueMs, -1);
                         else
-                            sendNow (slot, t.message.bytes.data(), (int) t.message.size, t.dueMs, queue == &pendingPort[(std::size_t) i] ? t.message.sample : -1);
+                            switch (slot.sysex.feed (t.message.bytes.data(), (int) t.message.size)) // (round 190zz: SysEx pieces)
+                            {
+                                case midisync::SysexJoiner::Result::notSysex:
+                                    sendNow (slot, t.message.bytes.data(), (int) t.message.size, t.dueMs, t.message.sample);
+                                    break;
+                                case midisync::SysexJoiner::Result::complete:
+                                    sendNow (slot, slot.sysex.message().data(), (int) slot.sysex.message().size(), t.dueMs, t.message.sample);
+                                    break;
+                                case midisync::SysexJoiner::Result::piece:
+                                    break;
+                                case midisync::SysexJoiner::Result::dropped:
+                                    droppedCount.fetch_add (1, std::memory_order_relaxed);
+                                    break;
+                            }
                         queue->pop_front();
                         now = juce::Time::getMillisecondCounterHiRes();
                     }
@@ -565,6 +606,7 @@ MidiSyncIo::Stats MidiSyncIo::stats() const
     const auto bn = self.blockN.exchange (0);
     s.meanBlockUs = bn > 0 ? self.blockSum.exchange (0.0) / (double) bn : 0.0;
     s.maxBlockUs = self.blockMax.exchange (0.0);
+    s.realtimeSender = realtimeSender.load();
     lastStats = s;
     return s;
 }
@@ -737,6 +779,43 @@ juce::String MidiSyncIo::portSelfTest (bool& ok)
                    << juce::String (due - t1, 3) << ")\n";
     }
     io.setRackLatencyMs (0.0);
+    // round 190zz (ledger F-midiOutPort 747c2e): a plugin's SysEx reaches the port's devices whole, once, in its place
+    // among the channel messages; a cut one (its last piece missing, then a note) is never sent
+    {
+        {
+            const std::lock_guard<std::mutex> g (lock);
+            sent.clear();
+        }
+        const std::uint8_t sysex[] { 0xF0, 0x43, 0x10, 0x4C, 0x00, 0x00, 0x7E, 0x00, 0xF7 }; // (9 bytes: 3 pieces)
+        const std::uint8_t sysex4[] { 0xF0, 0x7E, 0x7F, 0xF7 };                            // (4 bytes: the last piece is F7 alone)
+        const std::uint8_t noteOn[3] { 0x90, 70, 90 };
+        io.beginBlock (transport, juce::Time::getMillisecondCounterHiRes() + 5.0, 256);
+        const auto pieces = [&io] (const std::uint8_t* bytes, int size, int sample, int upTo) {
+            for (int k = 0; k < std::min (upTo, midisync::sysexPieceCount (size)); ++k)
+            {
+                std::array<std::uint8_t, 3> piece {};
+                const auto n = midisync::sysexPiece (bytes, size, k, piece);
+                io.channelMessage (2, sample, piece.data(), n, 0);
+            }
+        };
+        pieces (sysex, 9, 10, 99);
+        io.channelMessage (2, 20, noteOn, 3, 0);
+        pieces (sysex4, 4, 30, 99);
+        pieces (sysex, 9, 40, 2); // (cut: its last piece never comes)
+        io.channelMessage (2, 50, noteOn, 3, 0);
+        std::this_thread::sleep_for (std::chrono::milliseconds (100));
+        const std::lock_guard<std::mutex> g (lock);
+        std::vector<std::vector<std::uint8_t>> toB;
+        for (const auto& m : sent)
+            if (m.device == "Synth B")
+                toB.push_back (m.bytes);
+        const std::vector<std::vector<std::uint8_t>> expected { { sysex, sysex + 9 }, { 0x90, 70, 90 }, { sysex4, sysex4 + 4 }, { 0x90, 70, 90 } };
+        report << "SysEx to port 2: " << (int) toB.size() << " messages (expected 4: SysEx, note, SysEx, note; the cut SysEx left out)\n";
+        if (toB != expected)
+            fail ("SysEx pieces were not joined into whole messages in their order");
+        if (find ("Synth A", { sysex, sysex + 9 }) != nullptr)
+            fail ("a SysEx reached a device on another port");
+    }
     io.stopThread (1000);
     report << (ok ? "OK" : "FAILED") << "\n";
     return report;
@@ -860,7 +939,7 @@ juce::String MidiSyncIo::selfTest (const juce::String& outputName, const juce::S
         io.lastStatsMs = 0.0;
         const auto s = io.stats();
         report << "sender: sent=" << (juce::int64) s.sent << " dropped=" << (juce::int64) s.dropped << " late mean ms=" << juce::String (s.meanLateMs, 3)
-               << " max ms=" << juce::String (s.maxLateMs, 3) << " (5 s)\n";
+               << " max ms=" << juce::String (s.maxLateMs, 3) << " (5 s)" << (s.realtimeSender ? " real-time sender" : "") << "\n";
         io.stopThread (1000);
         if (! lates.empty())
         {

@@ -26,7 +26,7 @@ Parmakla nota çalmak için [MIDI kontrolcüleri](/wiki/midi-controllers/) sayfa
 
 ## Oyun kumandası
 
-Bir oyun kumandası transport'u çalar ve her kontrole bağlanabilir. Windows'ta Xbox tarzı kumandalarla çalışır. Diğer sistemlerde işaretlediğinizde `Oyun kumandaları bu sistemde henüz desteklenmiyor. Bunun yerine bir MIDI denetleyici kullanın.` görünür.
+Bir oyun kumandası transport'u çalar ve her kontrole bağlanabilir. Windows ve Linux'ta Xbox tarzı kumandalarla çalışır. macOS'ta işaretlediğinizde `Oyun kumandaları bu sistemde henüz desteklenmiyor. Bunun yerine bir MIDI denetleyici kullanın.` görünür.
 
 1. Kumandayı takın.
 2. `Seçenekler › MIDI ayarları...` (`F10`) seçeneğini açın ve `Oyun kumandası kullan` kutusunu işaretleyin.

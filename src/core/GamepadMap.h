@@ -43,6 +43,18 @@ constexpr int axisCount = (int) Axis::count;
 
 // The XINPUT_GAMEPAD_* bit of a button.
 std::uint16_t mask (Button b) noexcept;
+
+// Round 190zz (ledger F-touchGamepad ea7b37): Linux's joystick interface (/dev/input/js*, linux/joystick.h) as the Linux
+// kernel's xpad driver lays out an XInput-style pad: buttons 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 Back, 7 Start, 8 Guide,
+// 9 / 10 the sticks' clicks; axes 0 / 1 the left stick, 2 LT, 3 / 4 the right stick, 5 RT, 6 / 7 the D-pad (−32767 left
+// / up). Its sticks' Y grows downwards and its triggers go from −32767 (released) to 32767: turned into the XInput state.
+struct Joydev
+{
+    std::array<std::int16_t, 8> axes {};
+    std::array<bool, 11> buttons {};
+    bool triggersSeen[2] {}; // (a trigger axis reads 0 until it first moves: released, not half pressed)
+};
+State fromJoydev (const Joydev& j) noexcept;
 inline bool pressed (const State& s, Button b) noexcept { return s.connected && (s.buttons & mask (b)) != 0; }
 
 // An axis after its dead zone (XInput's recommended ones: 7849 / 8689 on the left / right stick, 30 on a trigger),
