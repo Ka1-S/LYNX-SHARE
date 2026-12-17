@@ -10,6 +10,7 @@
 #include "core/EchoSuite.h"
 #include "core/LynxTune.h"
 #include "core/PeakShapes.h"
+#include "core/LiveAutoFilter.h"
 #include "core/LynxVerbs.h"
 #include "core/LimiterLaw.h"
 
@@ -1563,6 +1564,7 @@ public:
         restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
         last.fill (-1.0f);
+        liveSet = false; // round 190zv-A
         reset();
     }
 
@@ -1571,13 +1573,34 @@ public:
         restGuard.reset(); // round 190yf
         biquad.reset();
         second.reset();
+        svf.reset(); // round 190zv-A
+        svf2.reset();
+    }
+
+    void setEngineRev (int rev) noexcept override
+    {
+        if ((rev >= 24) != (engineRev >= 24))
+        {
+            last.fill (-1.0f); // (the next block sets the filter up by the revision's law)
+            liveSet = false;
+        }
+        engineRev = rev;
     }
 
     void process (float* l, float* r, int n, const EffectParams& params, double) noexcept override
     {
         fxsleep::Pass restPass (restGuard, l, r, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
         if (restPass.skip())
+        {
+            glideFrom = params[1]; // (round 190zv-A: asleep, the Live law's cutoff wakes where its link has it)
             return;
+        }
+        // round 190zv-A (EffectSlot::engineRev 24): the Live law runs the state-variable filter and glides its cutoff
+        if (params[filterLiveLaw] >= 0.5f && engineRev >= 24)
+        {
+            processLive (l, r, n, params);
+            return;
+        }
         if (params[0] != last[0] || params[1] != last[1] || params[2] != last[2] || params[4] != last[4]
             || params[filterLiveLaw] != last[filterLiveLaw])
         {
@@ -1636,12 +1659,69 @@ public:
     int tailSamples() const noexcept override { return tail; }
 
 private:
+    // round 190zv-A: the Live law at revision 24 (core/LiveAutoFilter.h): the state-variable filter, the same response as
+    // the biquad at a fixed cutoff; a cutoff that moved since the block before glides there sample by sample (in the
+    // cutoff's own log scale) across this block, as Live's filter moves under its LFO and envelope follower
+    [[gnu::noinline]] void processLive (float* l, float* r, int n, const EffectParams& params) noexcept
+    {
+        if (params[0] != last[0] || params[2] != last[2] || params[4] != last[4] || params[filterLiveLaw] != last[filterLiveLaw] || ! liveSet)
+        {
+            const auto wasSteep = liveSet && filterSteep (last[4]);
+            type = filterType (params[0]);
+            q = (double) logRange (params[2], 0.5f, 48.0f);
+            skirt = type == 2 ? (float) q : 1.0f;
+            steep = filterSteep (params[4]);
+            svf.set (sampleRate, filterHz (params[1]), q);
+            svf2.set (sampleRate, filterHz (params[1]), filterSecondStageQ (q));
+            if (steep && ! wasSteep)
+                svf2.reset();
+            if (! liveSet)
+                glideFrom = params[1];
+            liveSet = true;
+            last[1] = -1.0f; // (the tail below)
+        }
+        if (params[1] != last[1])
+        {
+            biquad.filter (sampleRate, type, filterHz (params[1]), q); // (only the tail's length reads it)
+            if (steep)
+                second.filter (sampleRate, type, filterHz (params[1]), filterSecondStageQ (q));
+            tail = tailOf (tailOf (biquad) + (steep ? tailOf (second) : 0.0));
+        }
+        last = params;
+        const auto from = (double) glideFrom, to = (double) params[1];
+        glideFrom = params[1];
+        const auto moving = from != to;
+        const auto mix = params[3];
+        const auto out = 2.0f * params[filterLiveGain];
+        for (int i = 0; i < n; ++i)
+        {
+            if (moving)
+            {
+                const auto hz = 20.0 * std::pow (1000.0, std::clamp (liveaf::glide (from, to, i, n), 0.0, 1.0)); // (filterHz's scale)
+                svf.setCutoff (sampleRate, hz);
+                if (steep)
+                    svf2.setCutoff (sampleRate, hz);
+            }
+            const auto wl = steep ? svf2.process (svf.process (l[i], 0, type), 0, type) : svf.process (l[i], 0, type);
+            const auto wr = steep ? svf2.process (svf.process (r[i], 1, type), 1, type) : svf.process (r[i], 1, type);
+            l[i] = (l[i] + (skirt * (float) wl - l[i]) * mix) * out;
+            r[i] = (r[i] + (skirt * (float) wr - r[i]) * mix) * out;
+        }
+    }
+
     double sampleRate = 44100.0;
     Biquad biquad, second;
     bool steep = false, live = false;
     float skirt = 1.0f;
     EffectParams last {};
     int tail = -1;
+    int engineRev = 0;
+    // round 190zv-A
+    liveaf::Svf svf, svf2;
+    float glideFrom = 0.0f;
+    bool liveSet = false;
+    int type = 0;
+    double q = 0.707;
 };
 
 // ---------------------------------------------------------------------------
@@ -3617,6 +3697,8 @@ public:
         freePhase = 0.0;
         for (auto& o : out)
             o = -1.0f;
+        follower.reset(); // round 190zv-A
+        freeSamples = 0.0;
     }
     void setSongPosition (double ticks) noexcept override { songBeats = ticks / (double) ppq; }
     void setPlaying (bool on) noexcept override { playing = on; }
@@ -3681,6 +3763,13 @@ public:
         const auto tensionRaw = dTensionRaw;
         const auto perBeat = dPerBeat;
         const auto beats = std::max (1.0, bpm) / 60.0 * n / sampleRate;
+        // round 190zv-A (EffectSlot::engineRev 24): Live's Auto Filter law, set only by its translator (core/LiveAutoFilter.h)
+        if (p[liveaf::lawParam] > 0.0f && rev >= 24) // (one compare for every other controller)
+            if (const auto law = liveaf::lawOf (p[liveaf::lawParam]); law != liveaf::none)
+            {
+                processLive (law, l, r, n, p, bpm, beats);
+                return;
+            }
 
         float blockPeak = 0.0f;
         int first = 0;
@@ -3750,6 +3839,69 @@ public:
     }
 
     float controlOutput (int output) const noexcept override { return std::max (0.0f, out[(std::size_t) std::clamp (output, 0, 2)]); }
+
+    // round 190zv-A (EffectSlot::engineRev 24, hidden law [liveaf::lawParam] set only by the Auto Filter translator): Live's
+    // Auto Filter modulation. A link's value reaches the Filter one block later, and the Filter glides to it across that
+    // block (its own Live law): so the outputs stand for the end of the NEXT block (this block's length taken for it).
+    // The envelope follower runs per sample (attack / release one-pole, then the smoother; the value the smoother will have
+    // reached by then, its input held); the LFO is read at that time, on the legacy device's 100-sample grid or, for
+    // AutoFilter2, as it is. Base, amounts, tensions, speed, shape, phase, Ramp and Mute keep their meaning.
+    [[gnu::noinline]] void processLive (int law, float* l, float* r, int n, const EffectParams& p, double bpm, double beats) noexcept
+    {
+        const auto legacy = law != liveaf::autoFilter2;
+        const auto attackMs = liveaf::secondsOf (p[liveaf::attackParam]) * 1000.0, releaseMs = liveaf::secondsOf (p[liveaf::releaseParam]) * 1000.0;
+        if (law != followerLaw || attackMs != followerAttack || releaseMs != followerRelease || sampleRate != followerRate)
+        {
+            followerLaw = law;
+            followerAttack = attackMs;
+            followerRelease = releaseMs;
+            followerRate = sampleRate;
+            follower.set (attackMs, releaseMs, legacy ? liveaf::legacySmoothMs : liveaf::af2SmoothMs, sampleRate);
+        }
+        follower.process (l, r, n);
+        const auto level = follower.predict (n);
+        const auto peak = std::clamp (p[0] + dAmount * tension (level, dTensionRaw, dTensionK), 0.0, 1.0);
+
+        // the LFO at the last sample of the next block, in samples from the song's start (or from the start, stopped)
+        const auto samplesPerBeat = sampleRate * 60.0 / std::max (1.0, bpm);
+        const auto start = playing ? songBeats * samplesPerBeat : freeSamples;
+        const auto at = start + 2.0 * n - 1.0;
+        if (playing)
+            songBeats += beats;
+        else
+            freeSamples += n;
+        const auto periodSamples = std::max (1.0, dPeriod * samplesPerBeat);
+        const auto shape = std::clamp ((int) std::lround (p[8] * 4.0f), 0, 4);
+        const auto phaseOffset = std::clamp ((double) p[9], 0.0, 1.0);
+        const auto extra = peakshapes::idOf (p[peakshapes::extraShapeParam]);
+        const auto wave01 = [&] (double m) noexcept {
+            const auto cycles = m / periodSamples + phaseOffset;
+            const auto whole = std::floor (cycles);
+            return extra != 0 ? peakshapes::wave (extra, cycles - whole, (std::uint32_t) (std::int64_t) whole)
+                              : wave (shape, cycles - whole, (std::uint32_t) (std::int64_t) whole);
+        };
+        double shaped = 0.0;
+        if (! legacy)
+            shaped = wave01 (at);
+        else
+            shaped = liveaf::legacyLfo (wave01, at, sampleRate, law == liveaf::legacySynced || shape == 3 ? liveaf::leadLate48 : liveaf::leadFree48);
+        const auto lfo = std::clamp (p[4] + dLfoAmount * tension (shaped, dLfoTension, dLfoTensionK), 0.0, 1.0);
+
+        const double targets[3] { std::min (1.0, peak + lfo), peak, lfo };
+        const auto ramp = p[11] >= 0.5f;
+        const auto step = (float) (beats * 96.0 * 0.125);
+        for (int o = 0; o < 3; ++o)
+        {
+            const auto t = (float) targets[o];
+            out[o] = ! ramp || out[o] < 0.0f ? t : std::clamp (t, out[o] - step, out[o] + step);
+        }
+        if (p[10] >= 0.5f) // Mute
+        {
+            std::fill (l, l + n, 0.0f);
+            std::fill (r, r + n, 0.0f);
+        }
+    }
+
     // round 190qz (EffectSlot::engineRev 3 on): FL's Peak Controller sends nothing until it has processed a block (a slot
     // bypassed from the start leaves its links' targets at their own values; FL render of RawFL's "3xOsc #5" with the slot
     // off). Below revision 3 it sent 0 from the start, as before.
@@ -3765,6 +3917,10 @@ private:
     bool derivedKnown = false;
     std::array<float, 6> knob {};
     double dTensionRaw = 0.0, dTensionK = 0.0, dPerBeat = 0.0, dAmount = 0.0, dLfoTension = 0.0, dLfoTensionK = 0.0, dPeriod = 1.0, dLfoAmount = 0.0;
+    // round 190zv-A: Live's Auto Filter law (processLive)
+    liveaf::Follower follower;
+    int followerLaw = -1;
+    double followerAttack = -1.0, followerRelease = -1.0, followerRate = -1.0, freeSamples = 0.0;
 };
 
 class Utility final : public Effect
