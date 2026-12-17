@@ -767,13 +767,18 @@ public:
         for (const auto& [p, x, name] : std::initializer_list<std::tuple<int, float, const char*>> {
                  { 26, 200.0f, TR_NOOP ("Low Width") }, { 27, 258.0f, TR_NOOP ("Mid Width") }, { 28, 316.5f, TR_NOOP ("High Width") } })
         {
-            auto w = fslider (p, x, 32.0f, 147.0f, name, true);
-            w.valueBelow = false; // the Full / Safe switch sits under them
+            // (round 190zv-C1, FL's m0.png) a short track centred on the knob's middle: the caption on its own, the
+            // handle from y 64 to 109; the Full / Safe switch sits under them
+            add (textEl ({ x - 27.0f, 32.0f, 54.0f, 14.0f }, name), 0);
+            auto w = fslider (p, x, 51.0f, 120.0f, nullptr, true);
+            w.valueBelow = false;
             add (w, 0);
         }
         add (fslider (4, 375.0f, 32.0f, 147.0f, TR_NOOP ("Dry Mix")), 0);
         add (fslider (0, 433.0f, 32.0f, 147.0f, TR_NOOP ("Gain"), true), 0);
-        add (options (T::tabs, 29, { 171.0f, 122.0f, 174.0f, 27.0f }, TR_NOOP ("Full") "|" TR_NOOP ("Safe"), { 0.0f, 1.0f }), 0);
+        auto mode = options (T::tabs, 29, { 171.0f, 122.0f, 174.0f, 27.0f }, TR_NOOP ("Full") "|" TR_NOOP ("Safe"), { 0.0f, 1.0f });
+        mode.wideBar = true; // (round 190zv-C1: FL's bar spans the chosen mode's half, on a grey lane under both)
+        add (mode, 0);
         // Low, Mid, High (round 190zv-C1, after FL's mbc_low / mbc_mid / mbc_high.png): Input Gain over Thres, Attack and
         // Release with their values, the band's display, Ratio over Gain, the On / Bps / Mute list and Solo
         for (int b = 0; b < 3; ++b)

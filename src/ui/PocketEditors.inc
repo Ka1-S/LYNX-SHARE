@@ -116,6 +116,7 @@ protected:
         bool full = false, grow = false;
         float rad = 0.0f, capY = -1.0f, capW = 0.0f, size = 0.0f;
         int look = 0;
+        bool wideBar = false; // (round 190zv-C1) tabs: a full-width bar under each option, the chosen one light (Multiband's Full / Safe)
     };
     std::vector<El> els;
     static El ring (int p, juce::Rectangle<float> r, const char* caption)
@@ -500,7 +501,15 @@ protected:
                 }
                 g.setColour (cText());
                 const auto cell = optionRect (e, sel);
-                if (e.t == T::tabs)
+                if (e.t == T::tabs && e.wideBar)
+                {
+                    const auto bar = 3.5f * kScale;
+                    g.setColour (cLine());
+                    g.fillRect (r.withTop (r.getBottom() - bar));
+                    g.setColour (cText());
+                    g.fillRect (cell.withTop (cell.getBottom() - bar));
+                }
+                else if (e.t == T::tabs)
                     g.fillRect (juce::Rectangle<float> (cell.getWidth() * 0.82f, 2.5f * kScale).withCentre ({ cell.getCentreX(), cell.getBottom() - 1.5f * kScale }));
                 else if (e.capW != 0.0f) // (round 190yz) the selection bar on its own dark lane at r.x + capW (left when < 0)
                 {
