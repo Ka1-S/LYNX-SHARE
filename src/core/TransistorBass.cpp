@@ -124,7 +124,7 @@ std::shared_ptr<const DllData> loadDll (const std::string& saved)
     const auto path = nativedata::locate (saved); // (round 190rh: FL at another place of this computer)
     // round 190zy-B: kept for the process while the file is unchanged (core/FileMemo.h; was a weak reference, so each
     // usability check with no instance alive read and hashed the whole DLL again)
-    const auto stamp = filememo::stampOf (path);
+    filememo::Stamp stamp;
     static std::mutex lock;
     static std::map<std::string, filememo::Kept<const DllData>> cache;
     std::lock_guard<std::mutex> g (lock);

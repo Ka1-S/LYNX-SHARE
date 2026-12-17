@@ -94,7 +94,7 @@ std::unique_ptr<Waves> loadFlWaves (const std::string& path)
 {
     static std::mutex lock;
     static std::map<std::string, filememo::Kept<const Waves>> cache;
-    const auto stamp = filememo::stampOf (path);
+    filememo::Stamp stamp;
     {
         std::lock_guard<std::mutex> g (lock);
         if (auto kept = filememo::find (cache, path, stamp))
