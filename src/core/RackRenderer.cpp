@@ -6030,7 +6030,7 @@ void RackState::buildUnitSplit()
         || crossfaderAutomation >= 0 || masterPitchAutomation >= 0 || swingAutomation >= 0 || masterChannels > 2 || ! bedInputs.empty()
         || std::any_of (vcaLevelAuto.begin(), vcaLevelAuto.end(), [] (int a) { return a >= 0; })
         || std::any_of (pluginParams.begin(), pluginParams.end(),
-                        [this] (const PluginParamBinding& b) { return b.channel < 0 || ! splittableChannelParam (song, b.channel, b.param); }))
+                        [&song] (const PluginParamBinding& b) { return b.channel < 0 || ! splittableChannelParam (song, b.channel, b.param); }))
         return;
     // (a Playlist automation lane's value moves with the song too: its curve, or a clip of its target where one plays)
     std::vector<char> isLane ((std::size_t) maxAutomations, 0);
