@@ -15,6 +15,8 @@
 #                        live instances (VST3), CLAP extensions, sample-accurate automation (VST3), VST2 64-bit and 32-bit
 #                        (LYNX-bridge32.exe). Each case one process with a timeout; the summary lists every case.
 #   gold      (windows)  round 190zt (audit L-goldRenders ad32db): scripts/gold-gate.sh on the CI gold list, report only
+#   monkey    (windows)  round 190zt (audit L-uiMonkey ba7bad): tools/ui_monkey.py --windows --api-only, one seed per layout
+#                        (main and by hand only), report only
 # Runs on every push to main, wip/** and selftest/** (code changes only: docs, site and Markdown pushes skip it; a newer
 # push to the same branch cancels the older run, main keeps every run), and by hand (workflow_dispatch). A commit message
 # with "[check:round190us]" names the focused check. Read-only: contents: read, no secrets, no release.
@@ -281,6 +283,54 @@ jobs:
           path: |
             gold/gold.txt
             gold/gold-mismatch/
+
+  # Round 190zt (audit 0.1.35 L-uiMonkey ba7bad: the UI monkey never ran on Windows outside a hand run): tools/ui_monkey.py
+  # --windows (round 190rf: LYNX.exe on a hidden desktop of its own as a low-integrity process that writes only to its run
+  # folder, tools/winsandbox.py) with Remote Control / --demo operations (--api-only: no OS input), one seed per layout
+  # (Pattern, Clip-launch, Simple), MINUTES each. A run passes when it ends by its timer with no crash file and no UI stall.
+  # On main and by hand only (about 20 minutes); report only until its first runs are green (then drop continue-on-error).
+  monkey:
+    name: UI monkey (windows-latest, API operations, report only)
+    needs: build
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: LYNX-selftest-bin
+          path: bin
+
+      - name: UI monkey, one seed per layout
+        shell: bash
+        env:
+          MINUTES: '5'
+        run: |
+          status=0; seed=3301
+          for layout in pattern clipLaunch simple; do
+            out="$RUNNER_TEMP/monkey/$layout"
+            python tools/ui_monkey.py --windows --api-only --app "$PWD/bin/LYNX.exe" --out "$out" --seed $seed --minutes "$MINUTES" --layout $layout \
+              > "$RUNNER_TEMP/monkey-$layout.log" 2>&1 || true
+            r="$(python -c 'import json,sys; r=json.load(open(sys.argv[1])); bad=r.get("sanitizer_reports") or r.get("ui_stalls"); print(r.get("status","?") + (" +reports" if bad else ""))' "$out/result.json" 2> /dev/null || echo "no result")"
+            echo "$layout seed $seed: $r" | tee -a "$RUNNER_TEMP/monkey-summary.txt"
+            [[ "$r" == timeout ]] || status=1
+            seed=$((seed + 1))
+          done
+          { echo "### UI monkey (Windows, API operations)"; echo '```'; cat "$RUNNER_TEMP/monkey-summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p monkey && cp -r "$RUNNER_TEMP"/monkey-*.* monkey/ 2> /dev/null || true
+          for d in "$RUNNER_TEMP"/monkey/*; do [[ -f "$d/result.json" ]] && cp "$d/result.json" "monkey/$(basename "$d")-result.json"; done
+          exit $status
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: monkey-windows
+          retention-days: 14
+          if-no-files-found: ignore
+          path: monkey/
 
   # Round 190xq (audit 0.1.35 L-hostingGate): the plugin hosting gate on Windows, every case in its own process with a
   # time limit and a fresh profile (scripts/ci-hosting-gate.ps1); a case fails on a missing "result=OK" (or its own pass
