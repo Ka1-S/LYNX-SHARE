@@ -6421,8 +6421,12 @@ static bool flTickCallKind (EffectKind kind) noexcept
 }
 
 // Round 191a (E-determinism 242d6c, EffectSlot::engineRev 24): FL effects whose render followed LYNX's host block size
-// (FL's render tests at host blocks 64 / 256 / 512 / 1024 differed): called per FL tick too, from revision 24. LAB:
-// LYNX_FLTICK_KINDS=<comma list of EffectKind numbers> replaces the list (the A/B against FL's renders that picks it).
+// (FL's render tests at host blocks 64 / 256 / 512 / 1024 differed), called per FL tick too from revision 24 where FL's
+// /R renders of their render tests got closer at every block and none further: Transporter (block spread -41.7 ->
+// -54.9 dB; vs FL -17.92 -> -18.00 dB ESR after gain at 256 / 1024) and EQUO (-56.2 -> -58.0 dB; -22.20 -> -22.21).
+// Measured and left out: Fast LP / Filter (0.02 dB further from FL at 64), PanOMatic (0.01 dB at 256), Gross Beat (far
+// worse: its slots follow the host's calls), Scratcher (no change). LAB: LYNX_FLTICK_KINDS=<comma list of EffectKind
+// numbers> replaces the list (the A/B against FL's renders that picked it).
 static bool flTickCallKind24 (EffectKind kind) noexcept
 {
     static const std::vector<int> lab = [] {
@@ -6441,7 +6445,7 @@ static bool flTickCallKind24 (EffectKind kind) noexcept
     static const bool labSet = std::getenv ("LYNX_FLTICK_KINDS") != nullptr;
     if (labSet)
         return std::find (lab.begin(), lab.end(), (int) kind) != lab.end();
-    return false;
+    return kind == EffectKind::flTransporter || kind == EffectKind::equo;
 }
 static bool flTickCalls (const EffectSlot& slot) noexcept
 {
