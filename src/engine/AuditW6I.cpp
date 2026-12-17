@@ -1263,7 +1263,7 @@ int runFuzz (const juce::StringArray& args)
 
 // --- the update check's decisions on a real release list ---------------------------------------------------------------
 // --updatecheck <releases.json> <out.json>: for each running version x build flavour, what core/UpdateCheck offers (the
-// newest newer release, its asset for that flavour, the SHA256SUMS asset), and a few version comparisons.
+// newest newer release, its asset for that flavour, the SHA256SUMS asset and its signature), and a few version comparisons.
 int runUpdateCheck (const juce::StringArray& args)
 {
     const auto i = args.indexOf ("--updatecheck");
@@ -1283,8 +1283,9 @@ int runUpdateCheck (const juce::StringArray& args)
             if (best >= 0)
             {
                 const auto& r = releases[(std::size_t) best];
-                const int a = update::assetFor (flavour, r.assets), sums = update::checksumsAsset (r.assets);
-                row ("offered", u8 (r.tag)) ("asset", a >= 0 ? u8 (r.assets[(std::size_t) a].name) : juce::String()) ("sums", sums >= 0 ? u8 (r.assets[(std::size_t) sums].name) : juce::String());
+                const int a = update::assetFor (flavour, r.assets), sums = update::checksumsAsset (r.assets), sig = update::signatureAsset (r.assets);
+                row ("offered", u8 (r.tag)) ("asset", a >= 0 ? u8 (r.assets[(std::size_t) a].name) : juce::String()) ("sums", sums >= 0 ? u8 (r.assets[(std::size_t) sums].name) : juce::String())
+                    ("signature", sig >= 0 ? u8 (r.assets[(std::size_t) sig].name) : juce::String()); // (round 190zt: 0.1.35+ needs it)
             }
             else
                 row ("offered", juce::var());

@@ -513,40 +513,103 @@ void fail (const juce::String& why)
     c.setPhase (Phase::failed);
 }
 
-// downloads the flavour's asset to `dest` and checks it against SHA256SUMS.txt; on the worker thread
-bool fetchVerified (Controller& c, const update::Asset& asset, const update::Asset* sums, const juce::File& dest, juce::String& failure)
+// round 190zt: a small file exactly as the server sent it (SHA256SUMS.txt: its bytes are what the signature covers)
+bool fetchBytes (Controller& c, const juce::String& url, std::string& bytes, juce::String& failure)
 {
-    if (sums == nullptr)
+    const auto file = updateFolder().getChildFile ("fetch-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt()) + ".tmp");
+    const bool ok = c.download (url, file, 0, true, failure);
+    if (ok)
+    {
+        juce::MemoryBlock data;
+        file.loadFileAsData (data);
+        bytes.assign (static_cast<const char*> (data.getData()), data.getSize());
+    }
+    file.deleteFile();
+    return ok;
+}
+
+// round 190zt (audit J-updater 7bb084 / I-updateCheck a271b0): the SHA-256 `asset` must have, from the release's
+// SHA256SUMS.txt once SHA256SUMS.txt.minisig checks out with LYNX SHARE's public key and names `tag`
+// (core/UpdateCheck.h signedChecksumFor); on the worker thread. Empty, with `failure`, when it can't be trusted: then
+// nothing is installed or offered.
+std::string signedChecksum (Controller& c, const std::string& tag, const std::vector<update::Asset>& assets, const update::Asset& asset,
+                            juce::String& failure)
+{
+    const auto sumsIndex = update::checksumsAsset (assets);
+    if (sumsIndex < 0)
     {
         failure = tr ("the release has no checksums (SHA256SUMS.txt)");
-        return false;
+        return {};
     }
-    juce::String sumsText;
-    if (! c.fetchText (fromUtf8 (sums->url), sumsText, failure))
-        return false;
-    const auto expected = update::checksumFor (utf8 (sumsText), asset.name);
-    if (expected.empty())
+    std::string sums;
+    if (! fetchBytes (c, fromUtf8 (assets[(std::size_t) sumsIndex].url), sums, failure))
+        return {};
+    std::optional<std::string> signature;
+    if (const auto sigIndex = update::signatureAsset (assets); sigIndex >= 0)
     {
-        failure = tr ("SHA256SUMS.txt has no line for {0}", { fromUtf8 (asset.name) });
-        return false;
+        std::string text;
+        if (! fetchBytes (c, fromUtf8 (assets[(std::size_t) sigIndex].url), text, failure))
+            return {};
+        signature = std::move (text);
     }
+    const auto checked = update::signedChecksumFor (sums, signature ? &*signature : nullptr, asset.name, tag);
+    log ("SHA256SUMS.txt of " + fromUtf8 (tag) + ": signature " + update::sumsCheckId (checked.status)
+         + (checked.trustedComment.empty() ? juce::String() : " (" + fromUtf8 (checked.trustedComment).replaceCharacter ('\t', ' ') + ")"));
+    switch (checked.status)
+    {
+        case update::SumsCheck::ok: return checked.expected;
+        case update::SumsCheck::noSignature:
+            failure = tr ("the release is not signed (it has no SHA256SUMS.txt.minisig), and LYNX SHARE installs only signed releases: download it from lynx-share.com");
+            break;
+        case update::SumsCheck::badSignatureFile:
+            failure = tr ("the release's signature (SHA256SUMS.txt.minisig) can't be read, so LYNX SHARE does not install it");
+            break;
+        case update::SumsCheck::wrongKey:
+            failure = tr ("the release is not signed with LYNX SHARE's key, so LYNX SHARE does not install it");
+            break;
+        case update::SumsCheck::badSignature:
+            failure = tr ("the release's checksums (SHA256SUMS.txt) do not match their signature, so LYNX SHARE does not install it");
+            break;
+        case update::SumsCheck::otherRelease:
+            failure = tr ("the release's signature belongs to another release, so LYNX SHARE does not install it");
+            break;
+        case update::SumsCheck::noLine: failure = tr ("SHA256SUMS.txt has no line for {0}", { fromUtf8 (asset.name) }); break;
+    }
+    return {};
+}
+
+// SHA-256 of a file read in chunks
+std::string fileSha256 (const juce::File& file, bool& readable)
+{
+    update::Sha256Stream hash;
+    juce::FileInputStream in (file);
+    readable = in.openedOk();
+    if (! readable)
+        return {};
+    juce::HeapBlock<char> buffer (1 << 16);
+    for (int n; (n = in.read (buffer, 1 << 16)) > 0;)
+        hash.add (buffer, (std::size_t) n);
+    return hash.finish();
+}
+
+// downloads the flavour's asset to `dest` and checks it against the release's signed SHA256SUMS.txt; on the worker thread
+bool fetchVerified (Controller& c, const std::string& tag, const std::vector<update::Asset>& assets, const update::Asset& asset,
+                    const juce::File& dest, juce::String& failure)
+{
+    const auto expected = signedChecksum (c, tag, assets, asset, failure); // (round 190zt: before the download)
+    if (expected.empty())
+        return false;
     const auto part = dest.getSiblingFile (dest.getFileName() + ".part");
     c.progress = 0.0f;
     if (! c.download (fromUtf8 (asset.url), part, asset.size, false, failure))
         return false;
-    update::Sha256Stream hash;
+    bool readable = false;
+    const auto actual = fileSha256 (part, readable);
+    if (! readable)
     {
-        juce::FileInputStream in (part);
-        if (! in.openedOk())
-        {
-            failure = tr ("can't read {0}", { part.getFullPathName() });
-            return false;
-        }
-        juce::HeapBlock<char> buffer (1 << 16);
-        for (int n; (n = in.read (buffer, 1 << 16)) > 0;)
-            hash.add (buffer, (std::size_t) n);
+        failure = tr ("can't read {0}", { part.getFullPathName() });
+        return false;
     }
-    const auto actual = hash.finish();
     if (! update::checksumMatches (expected, actual))
     {
         part.deleteFile();
@@ -560,7 +623,7 @@ bool fetchVerified (Controller& c, const update::Asset& asset, const update::Ass
         failure = tr ("can't write {0}", { dest.getFullPathName() });
         return false;
     }
-    log ("downloaded and checked " + dest.getFullPathName() + " (sha256 " + fromUtf8 (actual) + ")");
+    log ("downloaded and checked " + dest.getFullPathName() + " (sha256 " + fromUtf8 (actual) + ", signed)");
     return true;
 }
 
@@ -576,14 +639,12 @@ void downloadThen (const juce::File& dest, std::function<void (const juce::File&
         return;
     }
     const auto asset = assets[(std::size_t) index];
-    const auto sumsIndex = update::checksumsAsset (assets);
-    const std::optional<update::Asset> sums = sumsIndex >= 0 ? std::optional<update::Asset> (assets[(std::size_t) sumsIndex]) : std::nullopt;
     const auto target = dest.isDirectory() ? dest.getChildFile (fromUtf8 (asset.name)) : dest;
     c.progress = 0.0f;
     log ("downloading " + fromUtf8 (asset.url) + " to " + target.getFullPathName());
-    const bool started = c.run ([&c, asset, sums, target, onDone] {
+    const bool started = c.run ([&c, tag = c.release.tag, assets, asset, target, onDone] {
         juce::String failure;
-        const bool ok = fetchVerified (c, asset, sums ? &*sums : nullptr, target, failure);
+        const bool ok = fetchVerified (c, tag, assets, asset, target, failure);
         c.post ([ok, failure, target, onDone] {
             if (ok)
                 onDone (target);
@@ -785,6 +846,8 @@ void askToDeleteOldCopy()
                                         }));
 }
 
+void appImageDownload (const juce::File& current);
+
 void appImageUpdate()
 {
     auto& c = controller();
@@ -793,12 +856,28 @@ void appImageUpdate()
     // AppImageUpdate's command-line tool: the zsync update information embedded by scripts/package-linux.sh
     // (zsync|https://lynx-share.com/update/...) fetches only the changed blocks, then -O replaces the file
     // (going back downloads the older AppImage: the tool only knows the newest one)
-    if (const auto tool = findInPath ("appimageupdatetool"); current != juce::File() && tool != juce::File() && overrideUrl().isEmpty() && ! c.rollingBack)
+    // Round 190zt: the release's signed SHA256SUMS.txt is checked first (no good signature: nothing runs), and the file
+    // the tool made must have the AppImage's signed SHA-256; when it hasn't (the zsync file named another version, or
+    // was changed), the old AppImage goes back in place and the release's own AppImage is downloaded and checked instead.
+    const auto index = update::assetFor (flavour(), c.release.assets);
+    if (const auto tool = findInPath ("appimageupdatetool"); current != juce::File() && tool != juce::File() && overrideUrl().isEmpty() && ! c.rollingBack && index >= 0)
     {
         c.progress = -1.0f;
         c.setPhase (Phase::working);
         log ("running " + tool.getFullPathName() + " -O " + current.getFullPathName());
-        c.run ([&c, tool, current] {
+        c.run ([&c, tool, current, tag = c.release.tag, assets = c.release.assets, asset = c.release.assets[(std::size_t) index]] {
+            juce::String failure;
+            const auto expected = signedChecksum (c, tag, assets, asset, failure);
+            if (expected.empty())
+            {
+                c.post ([failure] {
+                    if (failure != cancelledMarker)
+                        fail (failure);
+                    else
+                        controller().setPhase (Phase::available);
+                });
+                return;
+            }
             auto child = std::make_unique<juce::ChildProcess>();
             bool ok = false;
             juce::String output;
@@ -814,9 +893,35 @@ void appImageUpdate()
                 const std::lock_guard<std::mutex> lock (c.active);
                 c.process = nullptr;
             }
+            bool notSigned = false;
+            if (ok)
+            {
+                bool readable = false;
+                const auto actual = fileSha256 (current, readable);
+                if (! update::checksumMatches (expected, actual))
+                {
+                    // (the tool keeps the replaced file as "<file>.zs-old": it goes back in place)
+                    // (it can't be put back: the unchecked file is renamed, never left where it would start)
+                    const auto old = current.getSiblingFile (current.getFileName() + ".zs-old");
+                    const bool back = old.existsAsFile() && old.moveFileTo (current);
+                    if (! back)
+                        current.moveFileTo (current.getSiblingFile (current.getFileName() + ".unverified"));
+                    log ("appimageupdatetool's AppImage is not the signed one (sha256 " + fromUtf8 (actual) + ", signed " + fromUtf8 (expected)
+                         + "): " + (back ? "the old AppImage is back" : "renamed to .unverified"));
+                    if (back)
+                        current.setExecutePermission (true);
+                    ok = false;
+                    notSigned = true;
+                }
+            }
             const auto cancelled = c.isCancelled();
-            c.post ([ok, cancelled, output, current] {
+            c.post ([ok, cancelled, output, current, notSigned] {
                 log ("appimageupdatetool: " + output.trim().getLastCharacters (2000));
+                if (notSigned)
+                {
+                    appImageDownload (current); // (the release's own AppImage, checked)
+                    return;
+                }
                 if (ok)
                 {
                     controller().result = current;
@@ -833,7 +938,12 @@ void appImageUpdate()
         return;
     }
    #endif
-    // no AppImageUpdate: the new AppImage beside the old one (Downloads when that folder can't be written)
+    appImageDownload (current);
+}
+
+// no AppImageUpdate: the new AppImage beside the old one (Downloads when that folder can't be written)
+void appImageDownload (const juce::File& current)
+{
     auto folder = current != juce::File() ? current.getParentDirectory() : downloadsFolder();
     if (! folder.hasWriteAccess())
         folder = downloadsFolder();
@@ -910,6 +1020,51 @@ void swapMacUpdate()
     });
 }
 
+// the tar.gz build: the release page opens (the user installs by hand) only once the release's signed SHA256SUMS.txt has
+// a line for the tar.gz (round 190zt: no Linux download is offered from a release whose signature does not check out)
+void openPageSigned()
+{
+    auto& c = controller();
+    auto open = [] {
+        auto& ctl = controller();
+        if (! platform::testMode())
+            juce::URL (releasePage (ctl.release)).launchInDefaultBrowser();
+        else // (round 190hl: test runs never open the browser)
+            platform::testModeLog ("update: open " + releasePage (ctl.release));
+        // round 190hl: the tar.gz build records it like the zip and the dmg (the user installs the other version
+        // by hand): going back skips the version left, so the older version doesn't offer it again at once
+        recordSwitch();
+    };
+    const auto index = update::assetFor (flavour(), c.release.assets);
+    if (index < 0) // (no tar.gz in the release: its page, as before)
+    {
+        open();
+        return;
+    }
+    const auto asset = c.release.assets[(std::size_t) index];
+    c.progress = -1.0f;
+    const bool started = c.run ([&c, tag = c.release.tag, assets = c.release.assets, asset, open] {
+        juce::String failure;
+        const auto expected = signedChecksum (c, tag, assets, asset, failure);
+        c.post ([expected, failure, asset, open] {
+            auto& ctl = controller();
+            if (expected.empty())
+            {
+                if (failure != cancelledMarker)
+                    fail (failure);
+                else
+                    ctl.setPhase (ctl.rollingBack ? Phase::idle : Phase::available);
+                return;
+            }
+            log ("signed: " + fromUtf8 (asset.name) + " sha256 " + fromUtf8 (expected));
+            ctl.setPhase (ctl.rollingBack ? Phase::idle : Phase::available);
+            open();
+        });
+    });
+    if (started)
+        c.setPhase (Phase::downloading);
+}
+
 void startUpdate()
 {
     if (offline::enabled())
@@ -943,15 +1098,7 @@ void startUpdate()
             });
             break;
         case update::Method::appImageUpdate: appImageUpdate(); break;
-        case update::Method::openPage:
-            if (! platform::testMode())
-                juce::URL (releasePage (c.release)).launchInDefaultBrowser();
-            else // (round 190hl: test runs never open the browser)
-                platform::testModeLog ("update: open " + releasePage (c.release));
-            // round 190hl: the tar.gz build records it like the zip and the dmg (the user installs the other version
-            // by hand): going back skips the version left, so the older version doesn't offer it again at once
-            recordSwitch();
-            break;
+        case update::Method::openPage: openPageSigned(); break;
         case update::Method::none: break;
     }
 }

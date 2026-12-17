@@ -120,7 +120,9 @@ is kept for three hours (`update-cache.json` in the settings folder), so LYNX SH
   for updates unless you choose *Help › Check for updates…*. The choice is kept in `updates.txt` in the settings folder
   (with the version you skipped, if any).
 - **Updating** happens only when you click *Update*: the new release file comes from GitHub and is checked against the
-  release's `SHA256SUMS.txt` before it is used. The Windows installer version then installs it over itself (after
+  release's `SHA256SUMS.txt` before it is used; since 0.1.35 that `SHA256SUMS.txt` must also carry a valid signature
+  (`SHA256SUMS.txt.minisig`, made with the LYNX SHARE release key whose public half is built into the app), or nothing
+  is installed. The signature check runs on your computer; the signature file comes from the same GitHub release. The Windows installer version then installs it over itself (after
   asking to save your project) and starts again; the portable and macOS versions save the file to your Downloads
   folder; the Linux AppImage updates itself through AppImageUpdate when it is installed; the Linux .tar.gz opens the
   release page.

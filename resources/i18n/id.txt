@@ -15331,3 +15331,9 @@ countries: id
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Tampilkan plugin tersembunyi"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Pena: seret menggambar kurva bebas  (Linux: jika Alt+seret memindahkan jendela, atur tombol pindah window manager ke Super)"
+# round 190zt (audit J-updater 7bb084): signed update metadata
+"the release is not signed (it has no SHA256SUMS.txt.minisig), and LYNX SHARE installs only signed releases: download it from lynx-share.com" = "rilis ini tidak ditandatangani (tidak ada SHA256SUMS.txt.minisig), dan LYNX SHARE hanya memasang rilis yang ditandatangani: unduh dari lynx-share.com"
+"the release's signature (SHA256SUMS.txt.minisig) can't be read, so LYNX SHARE does not install it" = "tanda tangan rilis (SHA256SUMS.txt.minisig) tidak dapat dibaca, jadi LYNX SHARE tidak memasangnya"
+"the release is not signed with LYNX SHARE's key, so LYNX SHARE does not install it" = "rilis ini tidak ditandatangani dengan kunci LYNX SHARE, jadi LYNX SHARE tidak memasangnya"
+"the release's checksums (SHA256SUMS.txt) do not match their signature, so LYNX SHARE does not install it" = "checksum rilis (SHA256SUMS.txt) tidak cocok dengan tanda tangannya, jadi LYNX SHARE tidak memasangnya"
+"the release's signature belongs to another release, so LYNX SHARE does not install it" = "tanda tangan rilis ini milik rilis lain, jadi LYNX SHARE tidak memasangnya"

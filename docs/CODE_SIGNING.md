@@ -131,7 +131,8 @@ Inputs: `tag` (e.g. `v0.1.34-beta`), `signing_request_id` (optional), `dry_run` 
    self-tests the signed `LYNX.exe` and runs an install/uninstall of the new installer. Only then it uploads
    `LYNX.exe`, `LYNX-<label>-windows-x64.zip`, `LYNX-<label>-setup-x64.exe` and a `SHA256SUMS.txt` with those three lines
    updated (`--clobber`). Any failure leaves the release exactly as it was. The Store package is not touched (the Store
-   signs it).
+   signs it). Changing `SHA256SUMS.txt` removes the release's `SHA256SUMS.txt.minisig` (now stale): sign it again with
+   `scripts/release/sign-sums.sh <tag>` (below).
 5. **`dry_run: true`** only does step 1 (download, unpack, hash, upload the SignPath input as a workflow artifact): no
    SignPath request, no change to the release. Use it to check a tag before the first real run.
 
@@ -148,3 +149,21 @@ configuration lists `LYNX.exe` and `LYNX-bridge32.exe`); it contains the signed 
   README.
 - If an installer is added (`scripts/make-installer.sh`), add it to the `build`/`package` jobs and to the artifact
   configuration so it is signed too.
+
+## Signed update metadata (minisign, round 190zt)
+
+The in-app updater of 0.1.35 and newer installs an update (or, for the Linux .tar.gz, opens its download page) only when
+the release's `SHA256SUMS.txt` checks out against `SHA256SUMS.txt.minisig` with the public key built into the app
+(`src/core/UpdateCheck.h` `releasePublicKey`, key id 92E9922CF8EDE47D) and the signature's trusted comment names the
+release's tag. This is independent of Authenticode and works on every system.
+
+- **The key** is the owner's minisign Ed25519 key (password-protected secret key; never in the repository or in CI).
+- **When:** last, once every file is on the release (Windows files from `release.yml` or **Sign release**, the macOS dmg,
+  any Linux re-upload). Each workflow that rewrites `SHA256SUMS.txt` deletes the stale `SHA256SUMS.txt.minisig` and warns.
+- **How:** `LYNX_MINISIGN_KEY=<secret key> LYNX_MINISIGN_PASS_FILE=<password file> LYNX_SIGN_WORK=<folder on disk>
+  scripts/release/sign-sums.sh <tag>`. It downloads `SHA256SUMS.txt` and every file it lists, checks them
+  (`sha256sum --strict -c`), signs with the trusted comment `timestamp:<t><TAB>file:SHA256SUMS.txt<TAB>tag:<tag>`, checks the
+  signature with the app's public key, makes sure the release's `SHA256SUMS.txt` did not change meanwhile, and uploads
+  `SHA256SUMS.txt.minisig`. `--check <tag>` (no key) checks a release as the app does.
+- **Going back** to a release without a signature is refused like an update: sign the previous release's
+  `SHA256SUMS.txt` once with the same script (it checks that release's files first).

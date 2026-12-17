@@ -15327,3 +15327,9 @@ countries: tw hk mo
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "顯示隱藏的外掛"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "畫筆：拖曳徒手繪製曲線  （Linux：若 Alt+拖曳會移動視窗，請把視窗管理員的移動鍵設為 Super）"
+# round 190zt (audit J-updater 7bb084): signed update metadata
+"the release is not signed (it has no SHA256SUMS.txt.minisig), and LYNX SHARE installs only signed releases: download it from lynx-share.com" = "此版本未簽署（沒有 SHA256SUMS.txt.minisig），而 LYNX SHARE 只安裝已簽署的版本：請從 lynx-share.com 下載"
+"the release's signature (SHA256SUMS.txt.minisig) can't be read, so LYNX SHARE does not install it" = "無法讀取此版本的簽章（SHA256SUMS.txt.minisig），因此 LYNX SHARE 不會安裝它"
+"the release is not signed with LYNX SHARE's key, so LYNX SHARE does not install it" = "此版本不是以 LYNX SHARE 的金鑰簽署，因此 LYNX SHARE 不會安裝它"
+"the release's checksums (SHA256SUMS.txt) do not match their signature, so LYNX SHARE does not install it" = "此版本的檢查碼（SHA256SUMS.txt）與其簽章不符，因此 LYNX SHARE 不會安裝它"
+"the release's signature belongs to another release, so LYNX SHARE does not install it" = "此版本的簽章屬於另一個版本，因此 LYNX SHARE 不會安裝它"

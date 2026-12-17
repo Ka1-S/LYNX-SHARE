@@ -222,3 +222,8 @@ jobs:
           sha256sum -- *.dmg >> SHA256SUMS.txt
           cat SHA256SUMS.txt
           gh release upload "$TAG" ./*.dmg SHA256SUMS.txt --clobber
+          # round 190zt: SHA256SUMS.txt changed, so its signature (if any) is stale: the app refuses a release until
+          # scripts/release/sign-sums.sh signs it again (RELEASE-CHECKLIST: sign last)
+          if gh release delete-asset "$TAG" SHA256SUMS.txt.minisig -y 2> /dev/null; then
+            echo "::warning title=Sign SHA256SUMS.txt again::the old SHA256SUMS.txt.minisig was removed; run scripts/release/sign-sums.sh $TAG"
+          fi

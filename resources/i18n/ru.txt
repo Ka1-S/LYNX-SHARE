@@ -15327,3 +15327,9 @@ countries: ru by kz
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "Показать скрытые плагины"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Карандаш: перетаскивание рисует кривую от руки  (Linux: если Alt+перетаскивание двигает окно, назначьте Super клавишей перемещения в оконном менеджере)"
+# round 190zt (audit J-updater 7bb084): signed update metadata
+"the release is not signed (it has no SHA256SUMS.txt.minisig), and LYNX SHARE installs only signed releases: download it from lynx-share.com" = "выпуск не подписан (у него нет SHA256SUMS.txt.minisig), а LYNX SHARE устанавливает только подписанные выпуски: скачайте его с lynx-share.com"
+"the release's signature (SHA256SUMS.txt.minisig) can't be read, so LYNX SHARE does not install it" = "подпись выпуска (SHA256SUMS.txt.minisig) не читается, поэтому LYNX SHARE его не устанавливает"
+"the release is not signed with LYNX SHARE's key, so LYNX SHARE does not install it" = "выпуск подписан не ключом LYNX SHARE, поэтому LYNX SHARE его не устанавливает"
+"the release's checksums (SHA256SUMS.txt) do not match their signature, so LYNX SHARE does not install it" = "контрольные суммы выпуска (SHA256SUMS.txt) не совпадают с подписью, поэтому LYNX SHARE его не устанавливает"
+"the release's signature belongs to another release, so LYNX SHARE does not install it" = "подпись выпуска относится к другому выпуску, поэтому LYNX SHARE его не устанавливает"

@@ -374,7 +374,7 @@ APP_SOURCES+=(src/core/CrashReport.cpp src/ui/CrashReporter.cpp)
 # opt-in anonymous session counter (round 190xv)
 APP_SOURCES+=(src/ui/SessionCounter.cpp)
 # in-app update check + Update button (round 166b)
-APP_SOURCES+=(src/core/UpdateCheck.cpp src/ui/Updater.cpp)
+APP_SOURCES+=(src/core/UpdateCheck.cpp src/core/Minisign.cpp src/ui/Updater.cpp)
 APP_SOURCES+=(src/core/AudioCheck.cpp src/ui/AudioCheck.cpp)
 # visual plugins: Wave Candy, Visualizer, video export (round 164c)
 APP_SOURCES+=(src/core/VisualFx.cpp src/ui/VisualEditors.cpp)
@@ -479,6 +479,11 @@ mkdir -p "$OUT/monocypher"
 obj="$OUT/monocypher/monocypher.o"
 if [[ ! -f "$obj" || third_party/monocypher/monocypher.c -nt "$obj" || third_party/monocypher/monocypher.h -nt "$obj" ]]; then
     cached "$obj" "$TP_KEY_monocypher" -- "$ZIG" cc -target "$TARGET" -O2 -w -Ithird_party/monocypher -c third_party/monocypher/monocypher.c -o "$obj"
+fi
+# its optional Ed25519 (the updater's minisign check, round 190zt)
+obj="$OUT/monocypher/monocypher-ed25519.o"
+if [[ ! -f "$obj" || third_party/monocypher/monocypher-ed25519.c -nt "$obj" || third_party/monocypher/monocypher-ed25519.h -nt "$obj" ]]; then
+    cached "$obj" "$TP_KEY_monocypher" -- "$ZIG" cc -target "$TARGET" -O2 -w -Ithird_party/monocypher -c third_party/monocypher/monocypher-ed25519.c -o "$obj"
 fi
 
 # the commit the build comes from (crash reports name it)

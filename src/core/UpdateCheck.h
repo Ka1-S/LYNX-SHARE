@@ -157,6 +157,44 @@ private:
 // `actual` (any case) equals `expected` and both are 64 hex digits.
 bool checksumMatches (const std::string& expected, const std::string& actual);
 
+// --- signed checksums (round 190zt, audit J-updater 7bb084 / I-updateCheck a271b0) ----------------------------------
+// SHA256SUMS.txt comes from the same release as the download, so on its own it only catches a damaged download. Since
+// 0.1.35 the release also carries SHA256SUMS.txt.minisig, made at release time with the owner's minisign key (Ed25519;
+// scripts/release/sign-sums.sh), and LYNX SHARE trusts a checksum only after that signature checks out with the public
+// key compiled in here. No signature, a bad one or one from another key: nothing is installed (or, for the tar.gz,
+// offered), whatever the checksum says.
+//
+// The trusted comment (signed too) names the release: "timestamp:<unix>\tfile:SHA256SUMS.txt\ttag:<tag>", and the tag
+// must be the release's own, so a genuine SHA256SUMS.txt of an older release can't be passed off as a newer one's.
+constexpr const char* releasePublicKey = "RWR95O34LJLpkq7cy7mzSjRuXqqUNw6RGTP7GoG+iqNiVEL0ihMSH4eT"; // key id 92E9922CF8EDE47D
+// "SHA256SUMS.txt.minisig" (minisign's own name for it), else "SHA256SUMS.minisig"; -1 when the release has neither
+int signatureAsset (const std::vector<Asset>& assets);
+// The tag a trusted comment names ("tag:<tag>" among its tab-separated fields), "" when none
+std::string signedTag (const std::string& trustedComment);
+
+enum class SumsCheck
+{
+    ok,
+    noSignature,       // the release has no SHA256SUMS.txt.minisig
+    badSignatureFile,  // not a minisign signature LYNX reads (or not Ed25519)
+    wrongKey,          // signed, but not with LYNX SHARE's key
+    badSignature,      // SHA256SUMS.txt (or its trusted comment) was changed after it was signed
+    otherRelease,      // a good signature for another release's SHA256SUMS.txt (its trusted comment names another tag)
+    noLine             // signed, but SHA256SUMS.txt has no line for the file
+};
+const char* sumsCheckId (SumsCheck) noexcept; // "ok", "no-signature", "bad-signature-file", "wrong-key", "bad-signature", "other-release", "no-line"
+
+struct SignedChecksum
+{
+    SumsCheck status = SumsCheck::noSignature;
+    std::string expected;       // the file's SHA-256 (lower-case hex) when ok
+    std::string trustedComment; // when the signature checked out
+};
+// Checks `sumsBytes` (SHA256SUMS.txt exactly as downloaded) against `minisigText` (nullptr: the release has none) with
+// `publicKey` (base64, default: LYNX SHARE's), that the trusted comment names `tag`, then looks up `fileName`.
+SignedChecksum signedChecksumFor (const std::string& sumsBytes, const std::string* minisigText, const std::string& fileName,
+                                  const std::string& tag, const std::string& publicKey = releasePublicKey);
+
 // --- release notes ----------------------------------------------------------------------------------------------
 struct NoteLine
 {

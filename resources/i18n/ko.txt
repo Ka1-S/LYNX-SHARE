@@ -15328,3 +15328,9 @@ countries: kr
 # round 190zn-B (issues #515, #516)
 "Show hidden plugins" = "숨긴 플러그인 표시"
 "Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "펜: 드래그로 커브를 자유롭게 그리기  (Linux: Alt+드래그로 창이 움직이면 창 관리자의 이동 키를 Super로 설정)"
+# round 190zt (audit J-updater 7bb084): signed update metadata
+"the release is not signed (it has no SHA256SUMS.txt.minisig), and LYNX SHARE installs only signed releases: download it from lynx-share.com" = "이 릴리스는 서명되지 않았습니다(SHA256SUMS.txt.minisig가 없음). LYNX SHARE는 서명된 릴리스만 설치합니다: lynx-share.com에서 다운로드하세요"
+"the release's signature (SHA256SUMS.txt.minisig) can't be read, so LYNX SHARE does not install it" = "릴리스의 서명(SHA256SUMS.txt.minisig)을 읽을 수 없어 LYNX SHARE가 설치하지 않습니다"
+"the release is not signed with LYNX SHARE's key, so LYNX SHARE does not install it" = "이 릴리스는 LYNX SHARE의 키로 서명되지 않아 LYNX SHARE가 설치하지 않습니다"
+"the release's checksums (SHA256SUMS.txt) do not match their signature, so LYNX SHARE does not install it" = "릴리스의 체크섬(SHA256SUMS.txt)이 서명과 일치하지 않아 LYNX SHARE가 설치하지 않습니다"
+"the release's signature belongs to another release, so LYNX SHARE does not install it" = "릴리스의 서명이 다른 릴리스의 것이라 LYNX SHARE가 설치하지 않습니다"
