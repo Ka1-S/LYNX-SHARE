@@ -6,6 +6,7 @@
 #include "core/Braid.h"
 
 #include <algorithm>
+#include <limits>
 #include <cmath>
 #include <cstring>
 
@@ -944,6 +945,13 @@ struct EngineVoice
     FilterCoefs fc {};
     bool filterOn = false;
     float delay = 0.0f; // B Delay: seconds still to wait
+    // round 190zq (the cost of revision 23's DetMath, CPU win-back): the control step's transcendental calls remembered with
+    // their input; the same input gives the remembered value, the same bits as calling again (each voice keeps one
+    // revision for its life). NaN = nothing remembered yet.
+    double pitchIn = std::numeric_limits<double>::quiet_NaN(), pitchOut = 0.0;
+    double cutModIn = std::numeric_limits<double>::quiet_NaN(), cutModOut = 0.0;
+    double tanIn = std::numeric_limits<double>::quiet_NaN(), tanOut = 0.0;
+    float driveIn = std::numeric_limits<float>::quiet_NaN(), driveOut = 0.0f;
 };
 
 struct Voice
@@ -1311,7 +1319,10 @@ struct Engine::Impl
                     off = std::round (off);
                 semis += off;
             }
-            const auto hz = 440.0 * dm::exp2 ((semis - 69.0) / 12.0);
+            const auto pitchArg = (semis - 69.0) / 12.0;
+            if (! (pitchArg == e.pitchIn)) // (round 190zq: remembered, see EngineVoice)
+                e.pitchIn = pitchArg, e.pitchOut = dm::exp2 (pitchArg);
+            const auto hz = 440.0 * e.pitchOut;
             e.f = (float) std::min (hz / rate, 0.49);
             e.m1 = clamp01 ((float) ev (k, eng::oscMacro1) + modSum (vo, t0 + tgt::oscMacro1));
             e.m2 = clamp01 ((float) ev (k, eng::oscMacro2) + modSum (vo, t0 + tgt::oscMacro2));
@@ -1319,17 +1330,25 @@ struct Engine::Impl
             e.filterOn = ev (k, eng::filterOn) >= 0.5;
             if (e.filterOn)
             {
-                const auto fhz = std::clamp (ev (k, eng::filterFreq) * dm::exp2 (modSum (vo, t0 + tgt::filterFreq) * laws.filterModOctaves), 20.0,
-                                             rate * 0.45);
+                const auto cutArg = modSum (vo, t0 + tgt::filterFreq) * laws.filterModOctaves;
+                if (! (cutArg == e.cutModIn))
+                    e.cutModIn = cutArg, e.cutModOut = dm::exp2 (cutArg);
+                const auto fhz = std::clamp (ev (k, eng::filterFreq) * e.cutModOut, 20.0, rate * 0.45);
                 auto& c = e.fc;
                 c.type = (int) std::lround (ev (k, eng::filterType));
                 c.m1 = clamp01 ((float) ev (k, eng::filterMacro1) + modSum (vo, t0 + tgt::filterMacro1));
                 c.m2 = clamp01 ((float) ev (k, eng::filterMacro2) + modSum (vo, t0 + tgt::filterMacro2));
                 c.fc = (float) (fhz / rate);
-                c.g = (float) dm::tan (pi * std::min (fhz / rate, 0.45));
+                const auto tanArg = pi * std::min (fhz / rate, 0.45);
+                if (! (tanArg == e.tanIn))
+                    e.tanIn = tanArg, e.tanOut = dm::tan (tanArg);
+                c.g = (float) e.tanOut;
                 c.k = 2.0f - 1.95f * c.m1;  // Q (macro 1 on most types)
                 c.k2 = 2.0f - 1.95f * c.m2; // Q (macro 2 on the EQs)
-                c.drive = dm::pow (10.0f, 24.0f * c.m2 / 20.0f); // Drive: +24 dB at 1
+                const auto driveArg = 24.0f * c.m2 / 20.0f;
+                if (! (driveArg == e.driveIn))
+                    e.driveIn = driveArg, e.driveOut = dm::pow (10.0f, driveArg);
+                c.drive = e.driveOut; // Drive: +24 dB at 1
                 if (c.type == 12)
                 {
                     static constexpr float f1[5] { 730, 530, 270, 570, 300 }, f2[5] { 1090, 1840, 2290, 840, 870 };
