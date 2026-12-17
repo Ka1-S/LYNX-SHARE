@@ -15718,3 +15718,6 @@ countries: br
 "Time segments" = "Segmentos de tempo"
 "Helpers" = "Auxiliares"
 "Time signature change" = "Mudança de fórmula de compasso"
+"Also write the song's notes as a MIDI file (same name, .mid)" = "Grava também as notas da música como arquivo MIDI (mesmo nome, .mid)"
+"Frozen channels of an instrument this release lacks play their frozen audio there (Unfreeze would leave them silent): {0}" = "Canais congelados de um instrumento que esta versão não tem tocam lá o seu áudio congelado (Descongelar os deixaria mudos): {0}"
+"To keep their sound in this release, freeze these channels (channel menu › Freeze) and save the copy again: {0}" = "Para manter o som deles nesta versão, congele estes canais (menu do canal › Congelar) e salve a cópia de novo: {0}"

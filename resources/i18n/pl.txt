@@ -15544,3 +15544,6 @@ countries: pl
 "Time segments" = "Segmenty czasu"
 "Helpers" = "Pomoce"
 "Time signature change" = "Zmiana metrum"
+"Also write the song's notes as a MIDI file (same name, .mid)" = "Zapisz także nuty utworu jako plik MIDI (ta sama nazwa, .mid)"
+"Frozen channels of an instrument this release lacks play their frozen audio there (Unfreeze would leave them silent): {0}" = "Zamrożone kanały instrumentu, którego ta wersja nie ma, odtwarzają tam swoje zamrożone audio (Odmrożenie je wyciszy): {0}"
+"To keep their sound in this release, freeze these channels (channel menu › Freeze) and save the copy again: {0}" = "Aby zachować ich brzmienie w tej wersji, zamroź te kanały (menu kanału › Zamroź) i zapisz kopię ponownie: {0}"

@@ -15544,3 +15544,6 @@ countries: tr
 "Time segments" = "Zaman bölümleri"
 "Helpers" = "Yardımcılar"
 "Time signature change" = "Ölçü değişikliği"
+"Also write the song's notes as a MIDI file (same name, .mid)" = "Şarkının notalarını da MIDI dosyası olarak yaz (aynı ad, .mid)"
+"Frozen channels of an instrument this release lacks play their frozen audio there (Unfreeze would leave them silent): {0}" = "Bu sürümde olmayan bir enstrümanın dondurulmuş kanalları orada dondurulmuş seslerini çalar (Çözmek onları sessiz bırakır): {0}"
+"To keep their sound in this release, freeze these channels (channel menu › Freeze) and save the copy again: {0}" = "Bu sürümde seslerini korumak için bu kanalları dondurun (kanal menüsü › Dondur) ve kopyayı yeniden kaydedin: {0}"

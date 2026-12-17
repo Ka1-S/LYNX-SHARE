@@ -15548,3 +15548,6 @@ countries: kr
 "Time segments" = "시간 구간"
 "Helpers" = "도우미"
 "Time signature change" = "박자 변경"
+"Also write the song's notes as a MIDI file (same name, .mid)" = "곡의 노트도 MIDI 파일로 저장(같은 이름, .mid)"
+"Frozen channels of an instrument this release lacks play their frozen audio there (Unfreeze would leave them silent): {0}" = "이 릴리스에 없는 악기의 프리즈된 채널은 그곳에서 프리즈된 오디오를 재생합니다(프리즈 해제 시 무음): {0}"
+"To keep their sound in this release, freeze these channels (channel menu › Freeze) and save the copy again: {0}" = "이 릴리스에서 소리를 유지하려면 이 채널들을 프리즈(채널 메뉴 › 프리즈)한 뒤 사본을 다시 저장하세요: {0}"

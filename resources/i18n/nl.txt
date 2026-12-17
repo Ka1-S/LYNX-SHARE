@@ -15545,3 +15545,6 @@ countries: nl be
 "Time segments" = "Tijdsegmenten"
 "Helpers" = "Hulpmiddelen"
 "Time signature change" = "Maatsoortwisseling"
+"Also write the song's notes as a MIDI file (same name, .mid)" = "Ook de noten van het nummer als MIDI-bestand schrijven (zelfde naam, .mid)"
+"Frozen channels of an instrument this release lacks play their frozen audio there (Unfreeze would leave them silent): {0}" = "Bevroren kanalen van een instrument dat deze versie niet heeft, spelen daar hun bevroren audio (Ontdooien maakt ze stil): {0}"
+"To keep their sound in this release, freeze these channels (channel menu › Freeze) and save the copy again: {0}" = "Om hun klank in deze versie te houden: bevries deze kanalen (kanaalmenu › Bevriezen) en sla de kopie opnieuw op: {0}"

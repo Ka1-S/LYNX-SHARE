@@ -15551,3 +15551,6 @@ countries: id
 "Time segments" = "Segmen waktu"
 "Helpers" = "Bantuan"
 "Time signature change" = "Perubahan tanda birama"
+"Also write the song's notes as a MIDI file (same name, .mid)" = "Tulis juga not lagu sebagai file MIDI (nama sama, .mid)"
+"Frozen channels of an instrument this release lacks play their frozen audio there (Unfreeze would leave them silent): {0}" = "Channel beku dari instrumen yang tidak ada di rilis ini memutar audio bekunya di sana (Mencairkan akan membuatnya senyap): {0}"
+"To keep their sound in this release, freeze these channels (channel menu › Freeze) and save the copy again: {0}" = "Agar suaranya tetap di rilis ini, bekukan channel ini (menu channel › Bekukan) lalu simpan salinannya lagi: {0}"

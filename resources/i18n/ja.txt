@@ -15548,3 +15548,6 @@ countries: jp
 "Time segments" = "時間セグメント"
 "Helpers" = "補助"
 "Time signature change" = "拍子の変更"
+"Also write the song's notes as a MIDI file (same name, .mid)" = "曲のノートもMIDIファイルとして書き出す (同じ名前、.mid)"
+"Frozen channels of an instrument this release lacks play their frozen audio there (Unfreeze would leave them silent): {0}" = "このリリースにない音源のフリーズしたチャンネルは、そこでフリーズしたオーディオを再生します (フリーズ解除すると無音になります): {0}"
+"To keep their sound in this release, freeze these channels (channel menu › Freeze) and save the copy again: {0}" = "このリリースで音を保つには、これらのチャンネルをフリーズして (チャンネルメニュー › フリーズ) コピーを保存し直してください: {0}"
