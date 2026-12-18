@@ -3578,7 +3578,16 @@ void LiveSessionManager::addChat (ChatLine line)
     typingUntil.erase (line.tag); // (round 190zz-C: a line ends "is typing...")
     chat.push_back (line);
     while (chat.size() > live::chatKeep)
+    {
+        // (round 190zz-C: a kept chat keeps the lines the window lets go, up to its own limit)
+        if (keepChat && ! chat.front().pending)
+        {
+            chatHistory.push_back (chat.front());
+            while (chatHistory.size() > livechat::keepLines)
+                chatHistory.pop_front();
+        }
         chat.pop_front();
+    }
     if (! line.mine)
         unread = std::min (unread + 1, (int) chat.size()); // (round 190xf: never more than the lines kept)
     if (keepChat && ! line.pending)

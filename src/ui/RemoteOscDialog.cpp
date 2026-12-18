@@ -270,7 +270,7 @@ private:
                             o->allow (a);
                         setOscSettings (st);
                         juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<OscPanel> (this)] { if (safe) safe->refresh (true); });
-                    }, true);
+                    }, false); // (SG-21: Close stays the one accent button)
                     add (tr ("Ignore"), [this, a] {
                         if (auto* o = oscServer())
                             o->ignore (a);

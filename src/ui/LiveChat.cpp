@@ -88,7 +88,10 @@ struct ShotModel final : ChatModel
     }
     std::vector<Line> history() override
     {
-        return { line (1, "Ana", 0xFFE5484D, 21, 40, "Tomorrow at three, same room?"), line (2, "Rui", 0xFF3D9BE9, 21, 41, "Yes, see you then", true) };
+        auto a = line (1, "Ana", 0xFFE5484D, 21, 40, "Tomorrow at three, same room?"), b = line (2, "Rui", 0xFF3D9BE9, 21, 41, "Yes, see you then", true);
+        a.at -= 24 * 3600 * 1000LL; // (the day before)
+        b.at -= 24 * 3600 * 1000LL;
+        return { a, b };
     }
     std::vector<Person> people() override
     {
@@ -148,7 +151,7 @@ public:
                 g.fillEllipse (dot);
             else
                 g.drawEllipse (dot, 1.4f);
-            const auto name = p.name + (p.me ? " (" + tr ("you") + ")" : juce::String()) + (p.host ? " · " + tr ("host") : juce::String());
+            const auto name = p.name + (p.me ? " (" + tr ("you") + ")" : juce::String()) + (p.host ? juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 ")) + tr ("host") : juce::String());
             juce::String what;
             if (! here)
                 what = tr ("away since {0}", { timeOf (p.since) });
@@ -267,7 +270,7 @@ private:
         log.insertTextAtCaret (line.name + (line.mine ? " (" + tr ("you") + ")" : juce::String()) + "  ");
         log.setColour (juce::TextEditor::textColourId, colour::textSecondary);
         log.setFont (juce::Font (font (theme::px (12.0f))));
-        log.insertTextAtCaret (timeOf (line.at) + (meta.isNotEmpty() && line.pending ? "  ·  " + meta : juce::String()) + "\n");
+        log.insertTextAtCaret (timeOf (line.at) + (meta.isNotEmpty() && line.pending ? juce::String (juce::CharPointer_UTF8 ("  \xc2\xb7  ")) + meta : juce::String()) + "\n");
         log.setColour (juce::TextEditor::textColourId, colour::textPrimary);
         log.setFont (juce::Font (font (theme::px (13.0f))));
         log.insertTextAtCaret (line.text + "\n");
@@ -477,7 +480,7 @@ private:
         g.drawText (tr ("{0}'s session", { c.title.isNotEmpty() ? c.title : tr ("someone else") }), 8, 3, w - 12, 18, juce::Justification::centredLeft, true);
         g.setColour (colour::textSecondary);
         g.setFont (font (type::small));
-        g.drawText (c.saved.toString (true, true, false, true) + "  ·  " + tr ("{0} lines", { juce::String (c.lines) }), 8, 21, w - 12, 16,
+        g.drawText (c.saved.toString (true, true, false, true) + juce::String (juce::CharPointer_UTF8 ("  \xc2\xb7  ")) + tr ("{0} lines", { juce::String (c.lines) }), 8, 21, w - 12, 16,
                     juce::Justification::centredLeft, true);
     }
     void selectedRowsChanged (int last) override { show (last); }

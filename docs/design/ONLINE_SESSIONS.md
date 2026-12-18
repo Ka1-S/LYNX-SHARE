@@ -1030,7 +1030,32 @@ guest in one process: the host shares the plugin, the guest plays a 4-note riff 
 first parameter N times. Per move it times **when the host has the value** (its running instance plays it: what the
 host hears) and **when the guest has the new render** (the new stems arrived and the editor says *Up to date*: what
 the guest hears). `scripts/live-remote-latency.sh` runs it over a local relay inside `unshare -Urn` with `tc netem` on
-the loopback (each client <-> relay pass delayed; one hop = two passes). TABLE190ZZC
+the loopback (each client <-> relay pass delayed; one hop = two passes).
+
+Measured 2026-12-17 (round 190zz-C, Linux, LYNX Release build, the DPF *Kars* synth, 10 moves per profile, a busy
+machine: other builds ran meanwhile, so read the medians, not single moves). "Host" = the host's running plugin has
+the value (what the host hears); "guest" = the guest has the new render (what the guest hears). Raw data:
+`/mnt/e/lynx-work/io035_190zz/C/data/latency/`.
+
+| profile (per loopback pass) | client <-> relay RTT | host median / p95 | guest median / p95 | moves the guest never got (60 s) |
+| --- | --- | --- | --- | --- |
+| clean | 0.08 ms | 94 / 105 ms | 2.8 / 11.2 s | 0 / 10 |
+| delay 60 ± 15 ms | 118 ms | 196 / 226 ms | 2.2 / 5.8 s | 0 / 10 |
+| loss 3.5 %, 20 ± 5 ms, reorder | 40 ms | 96 / 354 ms | 2.2 / 2.4 s | 0 / 10 (2 / 10 in a second run) |
+| far 120 ± 30 ms | 236 ms | 343 / 704 ms | 2.1 / 2.4 s | 2 / 10 |
+| lossy 8 %, 40 ± 10 ms | 78 ms | 106 / 192 ms | 3.6 / 7.9 s | 0 / 10 |
+
+Reading: the **host hears a guest's knob move within about one round trip** (≈ 100 ms on a LAN-like link, 200–350 ms
+across continents). The **guest hears it after about 2.2 s**: almost all of it is the live stand-ins' wait of 2 s
+after the last change (`standInDelayMs`, so a knob being turned is rendered once, not 30 times), then the render and
+the stems' transfer; outliers (5–11 s) are moves that landed while the previous render was still running or being
+sent. **Open finding:** under the *far* profile (and once under *loss*) 2 of 10 moves' renders never reached the guest
+within 60 s although the host had the value — a stall to investigate in the live-session code (P5-A1 render
+scheduling or the stems' media transfer under delay / loss). Also seen: for Kars the parameter list A1 sends holds only
+JUCE's "MIDI Ch. n CC m" stand-ins (the route looks for the first other name and found none; the real parameters are
+probably cut by the 1024-parameter cap — not checked further), so a guest cannot reach Kars's own knobs: the MIDI CC
+filter of `describeForSharing` misses this plugin. The timing above does not depend on which parameter moves (any
+value change renders again).
 
 #### P5-A1b: guests share their own plugins — design (not built; audit I-remotePlugins:0.5:566eb6)
 

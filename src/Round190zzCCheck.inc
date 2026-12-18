@@ -93,7 +93,8 @@
                        juce::String ((int) waiting.size()) + " waiting");
                 server->allow ("127.0.0.1");
                 send (message ("/lynx/mixer/1/volume", { osc::floatArg (0.3) }));
-                check ("allowed: /lynx/mixer/1/volume 0.3 moves Insert 1's fader", waitFor ([&] { return nearly (song.mixer[1].volume, 0.3); }, 3000),
+                const bool moved = waitFor ([&] { return nearly (song.mixer[1].volume, 0.3); }, 3000); // (before the detail text is made)
+                check ("allowed: /lynx/mixer/1/volume 0.3 moves Insert 1's fader", moved,
                        juce::String (song.mixer[1].volume, 3));
                 // a bundle (TouchOSC sends one per frame): tempo, a mute, a channel's pan
                 std::vector<std::uint8_t> bundle { '#', 'b', 'u', 'n', 'd', 'l', 'e', 0, 0, 0, 0, 0, 0, 0, 0, 1 };
@@ -104,8 +105,8 @@
                     bundle.insert (bundle.end(), part.begin(), part.end());
                 }
                 send (bundle);
-                check ("a bundle: tempo 133, Insert 2 muted, channel 1 panned left half",
-                       waitFor ([&] { return nearly (song.bpm, 133.0) && song.mixer[2].muted && nearly (song.channels[0].pan, -0.5); }, 3000),
+                const bool bundled = waitFor ([&] { return nearly (song.bpm, 133.0) && song.mixer[2].muted && nearly (song.channels[0].pan, -0.5); }, 3000);
+                check ("a bundle: tempo 133, Insert 2 muted, channel 1 panned left half", bundled,
                        juce::String (song.bpm) + " / " + juce::String ((int) song.mixer[2].muted) + " / " + juce::String (song.channels[0].pan, 3));
                 check ("OSC moves stay out of the undo history (as a MIDI link's)", ! engine.canUndo());
                 // garbage, a packet over the limit: dropped, counted, the endpoint goes on
@@ -115,8 +116,9 @@
                 big[0] = '/';
                 send (big);
                 send (message ("/lynx/tempo/up"));
+                const bool goesOn = waitFor ([&] { return nearly (song.bpm, 134.0); }, 3000);
                 check ("malformed and oversized packets are dropped; the next one works",
-                       waitFor ([&] { return nearly (song.bpm, 134.0); }, 3000) && server->stats().malformed > stats0.malformed && server->stats().oversized > stats0.oversized,
+                       goesOn && server->stats().malformed > stats0.malformed && server->stats().oversized > stats0.oversized,
                        juce::String (server->stats().malformed) + " malformed, " + juce::String (server->stats().oversized) + " oversized");
                 // feedback: the tempo comes back to the device
                 server->sendFeedbackNow();
@@ -152,7 +154,8 @@
                     }
                     send (many);
                 }
-                check ("a flood from one device hits its rate limit", waitFor ([&] { return server->stats().limited > limited0; }, 3000),
+                const bool limited = waitFor ([&] { return server->stats().limited > limited0; }, 3000);
+                check ("a flood from one device hits its rate limit", limited,
                        juce::String (server->stats().limited - limited0) + " packets limited");
                 send (message ("/lynx/stop"));
                 check ("/lynx/stop: not playing", waitFor ([&] { return ! engine.getTransport().playing.load(); }, 2000));
@@ -232,7 +235,8 @@
                     juce::File (zzcShots + "-phone-state.json").replaceWithText (state.body);
                 }
                 const auto cmd = http ("POST", "/cmd", me, { "X-Lynx-Token: " + token }, "a=%2Flynx%2Fmixer%2F1%2Fvolume&v=0.66");
-                check ("/cmd moves Insert 1's fader", cmd.status == 202 && waitFor ([&] { return nearly (song.mixer[1].volume, 0.66); }, 3000),
+                const bool commanded = cmd.status == 202 && waitFor ([&] { return nearly (song.mixer[1].volume, 0.66); }, 3000);
+                check ("/cmd moves Insert 1's fader", commanded,
                        juce::String (cmd.status) + " / " + juce::String (song.mixer[1].volume, 3));
                 check ("/cmd from another page (Origin) is refused",
                        http ("POST", "/cmd", me, { "X-Lynx-Token: " + token, "Origin: http://evil.example" }, "a=%2Flynx%2Fplay").status == 403);

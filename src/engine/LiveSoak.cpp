@@ -1129,7 +1129,8 @@ int runCheck (const juce::StringArray& args)
 // <report.txt> --relay URL --plugin <instrument.vst3> [--moves N]: a host shares the plugin, a guest without it plays a
 // riff through it (the host renders the guest's part), then the guest turns the plugin's first parameter N times. For
 // each move: when the host has the value (its running plugin plays it: what the host hears) and when the guest has the
-// new render (what the guest hears). scripts/live-remote-latency.sh runs it over a local relay under tc netem profiles.
+// new render (what the guest hears; it includes the live stand-ins' 2 s wait after the last change, standInDelayMs, as
+// in the app). scripts/live-remote-latency.sh runs it over a local relay under tc netem profiles.
 int runRemoteLatency (const juce::StringArray& args)
 {
     const auto i = args.indexOf ("--liveremotelat");
@@ -1208,7 +1209,14 @@ int runRemoteLatency (const juce::StringArray& args)
         return fail ("the plugin could not be shared");
     if (! pumpUntil ([&] { return guest.live->sharedPlugins().size() == 1; }, 15000) || guest.live->sharedPlugins().front().params.empty())
         return fail ("the guest did not get the shared plugin (or it has no parameter)");
-    const auto param = guest.live->sharedPlugins().front().params.front();
+    // the first real parameter (not one of the MIDI CC stand-ins some plugins list first)
+    auto param = guest.live->sharedPlugins().front().params.front();
+    for (const auto& p : guest.live->sharedPlugins().front().params)
+        if (! juce::String (p.name).startsWithIgnoreCase ("MIDI "))
+        {
+            param = p;
+            break;
+        }
     guest.engine->editSong ([&] (Song& s) {
         ChannelDef c;
         c.name = "Remote";
