@@ -121,8 +121,9 @@ PY
 }
 [ -n "$PERFBENCH" ] && evict "$PERFBENCH"; [ -n "$LYNX_APP" ] && evict "$LYNX_APP"; [ -n "${BASE_PERFBENCH:-}" ] && evict "$BASE_PERFBENCH"
 
-# (round 191h-C, perf-xos.yml: macOS has no /proc/cpuinfo nor nproc; Git Bash on Windows has both)
-cpu_name () { grep -m1 'model name' /proc/cpuinfo 2> /dev/null | cut -d: -f2 | sed 's/^ //' || true; [ -r /proc/cpuinfo ] || sysctl -n machdep.cpu.brand_string 2> /dev/null || true; }
+# (round 191h-C, perf-xos.yml: macOS has no /proc/cpuinfo nor nproc; Git Bash on Windows has both, its model name padded
+# with spaces, trimmed here: Linux's has none)
+cpu_name () { grep -m1 'model name' /proc/cpuinfo 2> /dev/null | cut -d: -f2 | sed 's/^ //; s/ *$//' || true; [ -r /proc/cpuinfo ] || sysctl -n machdep.cpu.brand_string 2> /dev/null || true; }
 threads_n () { nproc 2> /dev/null || sysctl -n hw.ncpu 2> /dev/null || echo '?'; }
 loadavg () { [ -r /proc/loadavg ] && cut -d' ' -f1 /proc/loadavg || sysctl -n vm.loadavg 2> /dev/null | tr -d '{}' | awk '{print $1}'; }
 { echo "$(uname -sm), $(cpu_name), $(threads_n) threads, $(git rev-parse --short HEAD 2> /dev/null)"; } > "$OUT/machine.txt"
