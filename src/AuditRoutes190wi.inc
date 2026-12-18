@@ -656,7 +656,18 @@
                 {
                     ++differ;
                     if (first.isEmpty())
+                    {
                         first = "state " + juce::String (states) + " at " + where;
+                        // LYNX_EDITORBASECHECK_SAVE=<dir>: the pair (without | with the base) of the first difference
+                        if (const auto dir = juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORBASECHECK_SAVE", {}); dir.isNotEmpty())
+                        {
+                            juce::File (dir).createDirectory();
+                            juce::PNGImageFormat png;
+                            for (const auto& [file, picture] : { std::pair { id + "-without.png", &reference }, std::pair { id + "-with.png", image } })
+                                if (auto out = juce::File (dir).getChildFile (file).createOutputStream())
+                                    png.writeImageToStream (*picture, *out);
+                        }
+                    }
                 }
         };
         compare();
