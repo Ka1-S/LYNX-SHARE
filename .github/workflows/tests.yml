@@ -326,6 +326,28 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+      # Round 191d (NOTES-SWEEP C13; #433's class: a user's own settings file crashed every start of 0.1.33): LYNX starts
+      # with every LYNX extra on / off in each layout, every key-map action pinned, a reporter's file and damaged copies
+      # (empty, cut, random, a 2 MB line, bad numbers) of ui-options.txt / workspace.txt / keys.json, then quits; the
+      # usual profiles also run the layout-switch check (round190ws). ~5 minutes.
+      - name: Profile matrix (dirty settings files)
+        if: runner.os == 'Linux'
+        shell: bash
+        timeout-minutes: 12
+        run: xvfb-run -a bash scripts/profile-matrix.sh --app build/LYNX_artefacts/Release/LYNX --out "$PWD/profile-matrix"
+
+      - name: Upload the profile matrix
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: profile-matrix
+          path: |
+            profile-matrix/MATRIX.md
+            profile-matrix/*/run.log
+            profile-matrix/*/*.txt
+          retention-days: 14
+          if-no-files-found: ignore
+
       # Issue #85: no LV2 child while nothing changed, one when something did; a child that fails changes nothing
       - name: LV2 scan
         if: runner.os == 'Linux'
