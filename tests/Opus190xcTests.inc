@@ -410,6 +410,15 @@ TEST (downloader190xc_format_order_and_javascript_runtime)
     }
     CHECK (dl::formatSelector (false).find ("ext=mp3") < dl::formatSelector (false).find ("ext=m4a"));
     CHECK (dl::formatSelector (true).find ("ext=m4a") < dl::formatSelector (true).find ("ext=mp3"));
+    // (round 191d, B46) a WebM with an unnamed codec (Commons "unknown") right after Opus / Vorbis, before any transcode
+    for (const auto m4a : { false, true })
+    {
+        const auto f = dl::formatSelector (m4a);
+        CHECK (f.find ("bestaudio[ext=webm]") != std::string::npos);
+        CHECK (f.find ("acodec=vorbis") < f.find ("[ext=webm]"));
+        CHECK (f.find ("[ext=webm]") < f.find ("ext=mp3"));
+        CHECK (f.find ("[ext=webm]") < f.find ("ext=m4a"));
+    }
     // the runtime handed over by path, before "--"; the link still last
     const std::string link = "https://example.org/a";
     const auto args = dl::downloadArguments (link, "/tmp/w", false, dl::maxFileBytes, "/home/u/.local/share/LYNX/tools/deno");
