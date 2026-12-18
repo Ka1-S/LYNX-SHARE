@@ -1,0 +1,251 @@
+# The Windows updater's install path, end to end on a GitHub runner (round 191h-C, audit J-updater 237afb / bbb0dc): no
+# test reached the real installer route (download, signed checksums, the --apply-update helper, NSIS, restart) before.
+#   build    (ubuntu)   LYNX.exe cross-compiled as windows-selftest.yml builds it (-O2, no LTO: the update route, not the
+#                       release's speed, is under test) with LYNX_UPDATER_TEST_KEY=1: a CI test build whose updater trusts a
+#                       second key, LYNX_UPDATER_TEST_PUBKEY, in test mode (src/ui/Updater.cpp; release workflows refuse such
+#                       a binary, scripts/release/no-test-key.sh); and a fake installer that fails half-way (it overwrites
+#                       LYNX.exe, adds a file and exits 2)
+#   install  (windows)  1. the real 0.1.34 (v0.1.34-beta's installer, its SHA-256 checked against the release's
+#                          SHA256SUMS.txt) installed silently into a scratch folder
+#                       2. 0.1.34 -> this commit: 0.1.34's own helper (--apply-update, what its updater runs after the
+#                          download) installs this commit's installer (makensis, as release.yml packs it)
+#                       3. a failed installer (bbb0dc): this commit's helper runs the fake installer: the folder must be
+#                          this commit's again, byte for byte, and the fake's extra file gone
+#                       4. Go back -> 0.1.34 through the app: this commit's LYNX.exe in test mode with LYNX_UPDATE_GO_BACK=1
+#                          against a fixture server on 127.0.0.1 (a release list naming v0.1.34-beta, its real installer,
+#                          a SHA256SUMS.txt signed with a minisign key made in this job for this run only, the tag in its
+#                          trusted comment); the folder must hold 0.1.34's LYNX.exe again
+# Runs by hand (workflow_dispatch, once this file is on the default branch) and on a push to audit-ci/updater**.
+# Read-only: contents: read, no secrets (the minisign key is made and dropped inside the install job).
+name: Updater (Windows install path)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['audit-ci/updater**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: updater-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+  BASE_TAG: v0.1.34-beta
+  # minisign 2.0.1 for Windows (jedisct1/minisign's release; its .minisig checked with the author's key when pinned)
+  MINISIGN_URL: https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-win64.zip
+  MINISIGN_SHA256: c96dba875b7b8ad9c0e5f1341182ee1854f03f8b0315dfd7faa39a9770297bf9
+
+jobs:
+  build:
+    name: Build LYNX.exe (update test key) and a failing installer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - name: Cache toolchain
+        id: cache
+        uses: actions/cache@v5
+        with:
+          path: ~/opt
+          key: toolchain-zig${{ env.ZIG_VERSION }}-juce${{ env.JUCE_VERSION }}-${{ env.ZIG_SHA256 }}-${{ env.JUCE_SHA256 }}
+      - name: Download Zig and JUCE
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          mkdir -p ~/opt && cd ~/opt
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xf zig.tar.xz && rm zig.tar.xz
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          tar xzf juce.tar.gz && mv "JUCE-$JUCE_VERSION" "juce-$JUCE_VERSION" && rm juce.tar.gz
+      - name: Build LYNX.exe (Zig cross compile, LYNX_UPDATER_TEST_KEY=1)
+        shell: bash
+        env:
+          LYNX_UPDATER_TEST_KEY: '1'
+        run: |
+          ulimit -s 1048576 || true
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 \
+            ./scripts/build-windows-zig.sh 2>&1 | grep -v '^1 warning generated\.$'
+          ./scripts/fetch-onnxruntime.sh windows build-win
+          # (the marker the release workflows refuse: this binary must hold it)
+          if ./scripts/release/no-test-key.sh build-win/LYNX.exe; then echo "::error::the test build has no update test key"; exit 1; fi
+      - name: A failing installer (NSIS-like /S /D=<folder>; writes half an install, exits 2)
+        shell: bash
+        run: |
+          mkdir -p fake
+          cat > fake/fail.c << 'EOF'
+          #include <windows.h>
+          #include <stdio.h>
+          #include <string.h>
+          int main (void)
+          {
+              const char* d = strstr (GetCommandLineA(), "/D="); /* (last and unquoted, as NSIS takes it) */
+              if (d == NULL)
+                  return 3;
+              char p[2048];
+              FILE* f;
+              snprintf (p, sizeof p, "%s\\LYNX.exe", d + 3);
+              if ((f = fopen (p, "wb")) != NULL) { fputs ("half written by a failed installer", f); fclose (f); }
+              snprintf (p, sizeof p, "%s\\from-the-failed-installer.txt", d + 3);
+              if ((f = fopen (p, "wb")) != NULL) { fputs ("x", f); fclose (f); }
+              snprintf (p, sizeof p, "%s\\installed-files.txt", d + 3);
+              if ((f = fopen (p, "ab")) != NULL) { fputs ("from-the-failed-installer.txt\r\n", f); fclose (f); }
+              return 2;
+          }
+          EOF
+          "$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" cc -target x86_64-windows-gnu -O2 fake/fail.c -o fake/fail-setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: updater-bin
+          retention-days: 2
+          if-no-files-found: error
+          path: |
+            build-win/LYNX.exe
+            build-win/onnxruntime.dll
+            fake/fail-setup.exe
+
+  install:
+    name: 0.1.34 -> this commit -> failed installer -> Go back (windows-latest)
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: updater-bin
+          path: bin
+      - name: Install path
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $t = $env:RUNNER_TEMP
+          $inst = "$t\LYNX install"   # (a space in the path, as under "Program Files")
+          $log = "$t\updater-steps.txt"; Set-Content $log ''
+          function Note ($s) { Write-Host $s; Add-Content $log $s }
+          function Hash ($f) { (Get-FileHash -Algorithm SHA256 $f).Hash.ToLower() }
+          function Lynx-Stop { Get-Process LYNX, LYNX-updater -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2 }
+          # the helper (a copy of a LYNX.exe) and what it starts run in test mode, each with its own profile
+          function Run-Helper ($helperExe, $setup, $profile) {
+            $env:LYNX_TEST_MODE = '1'; $env:LYNX_OFFLINE = ''; $env:LYNX_PROFILE_DIR = $profile
+            $upd = Split-Path $setup
+            Remove-Item "$upd\result.txt" -ErrorAction SilentlyContinue
+            $p = Start-Process $helperExe -ArgumentList '--apply-update', "`"$setup`"", "`"$inst`"", '0' -PassThru
+            for ($i = 0; $i -lt 300 -and -not (Test-Path "$upd\result.txt"); $i++) { Start-Sleep 2 }
+            Start-Sleep 5; Lynx-Stop
+            if (-not (Test-Path "$upd\result.txt")) { throw "the helper wrote no result.txt" }
+            $r = Get-Content "$upd\result.txt" -Raw; Note "helper result: $($r -replace "`r?`n", ' ')"
+            Get-Content "$profile\Temp\LYNX-update\update.log" -ErrorAction SilentlyContinue | ForEach-Object { Note "  log: $_" }
+            return $r
+          }
+
+          # --- 1. the real 0.1.34 ------------------------------------------------------------------------------------
+          $base = "$t\base"; New-Item -ItemType Directory -Force $base | Out-Null
+          gh release download $env:BASE_TAG -R $env:GITHUB_REPOSITORY -p 'LYNX-*-setup-x64.exe' -p 'SHA256SUMS.txt' -D $base
+          $baseSetup = Get-ChildItem "$base\LYNX-*-setup-x64.exe" | Select-Object -First 1
+          $want = (Select-String -Path "$base\SHA256SUMS.txt" -Pattern ([regex]::Escape($baseSetup.Name) + '$')).Line.Split(' ')[0].ToLower()
+          if ((Hash $baseSetup.FullName) -ne $want) { throw "$($baseSetup.Name): SHA-256 differs from the release's SHA256SUMS.txt" }
+          Start-Process $baseSetup.FullName -ArgumentList '/S', "/D=$inst" -Wait
+          if (-not (Test-Path "$inst\LYNX.exe")) { throw "0.1.34's installer did not install LYNX.exe" }
+          $h034 = Hash "$inst\LYNX.exe"
+          Note "1. installed $env:BASE_TAG ($((Get-Item "$inst\LYNX.exe").VersionInfo.FileVersion), LYNX.exe $h034)"
+
+          # --- this commit's installer, packed as release.yml packs it ----------------------------------------------
+          $version = (Select-String -Path CMakeLists.txt -Pattern '^project\(LYNX VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          $stage = "$t\stage"; New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item bin\build-win\LYNX.exe, bin\build-win\onnxruntime.dll, LICENSE, THIRD_PARTY.md, PRIVACY.md $stage
+          & "$env:ProgramFiles\Git\bin\bash.exe" scripts/collect-licenses.sh ("$stage\licenses" -replace '\\', '/')
+          $nsis = (Get-Command makensis -ErrorAction SilentlyContinue).Source
+          if (-not $nsis) { $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe" }
+          if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress; $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe" }
+          $upd = "$t\upd"; New-Item -ItemType Directory -Force $upd | Out-Null
+          $headSetup = "$upd\LYNX-$version-ci-setup-x64.exe"
+          & $nsis -V2 -INPUTCHARSET UTF8 "-DVERSION=$version" "-DVIVERSION=$version.0" "-DSTAGE=$stage" "-DOUTFILE=$headSetup" "-DICON=$PWD\resources\LYNX.ico" resources\installer\LYNX.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed ($LASTEXITCODE)" }
+          $hHead = Hash "$stage\LYNX.exe"
+
+          # --- 2. 0.1.34 -> this commit (0.1.34's own helper) ---------------------------------------------------------
+          Copy-Item "$inst\LYNX.exe" "$upd\LYNX-updater.exe" -Force
+          "from=0.1.34`r`nrollback=0`r`nversion=$version`r`n" | Set-Content "$upd\installing.txt" -NoNewline
+          $r = Run-Helper "$upd\LYNX-updater.exe" $headSetup "$t\profile-2"
+          if ($r -notmatch 'result=ok') { throw "2. 0.1.34's helper did not install this commit" }
+          if ((Hash "$inst\LYNX.exe") -ne $hHead) { throw "2. the installed LYNX.exe is not this commit's" }
+          Note "2. 0.1.34 -> this commit: installed (LYNX.exe $hHead)"
+
+          # --- 3. a failed installer, this commit's helper (bbb0dc) ---------------------------------------------------
+          $before = @{}; Get-ChildItem $inst -Recurse -File | ForEach-Object { $before[$_.FullName.Substring($inst.Length)] = Hash $_.FullName }
+          $fail = "$t\fail"; New-Item -ItemType Directory -Force $fail | Out-Null
+          Copy-Item bin\fake\fail-setup.exe "$fail\fail-setup.exe"
+          Copy-Item "$inst\LYNX.exe" "$fail\LYNX-updater.exe" -Force
+          $r = Run-Helper "$fail\LYNX-updater.exe" "$fail\fail-setup.exe" "$t\profile-3"
+          if ($r -notmatch 'result=failed') { throw "3. a failing installer was not reported as failed" }
+          $after = @{}; Get-ChildItem $inst -Recurse -File | ForEach-Object { $after[$_.FullName.Substring($inst.Length)] = Hash $_.FullName }
+          $diff = @(); foreach ($k in ($before.Keys + $after.Keys | Sort-Object -Unique)) { if ($before[$k] -ne $after[$k]) { $diff += $k } }
+          if ($diff.Count -gt 0) { throw "3. after the failed installer the folder differs from this commit's install: $($diff -join ', ')" }
+          if ($r -notmatch 'put back') { throw "3. the helper did not say it put the previous version back" }
+          Note "3. failed installer: the folder is this commit's install again ($($before.Count) files, byte for byte)"
+
+          # --- 4. Go back -> 0.1.34 through the app (signed fixture release, a key of this run) -------------------------
+          $ms = "$t\minisign"; New-Item -ItemType Directory -Force $ms | Out-Null
+          Invoke-WebRequest $env:MINISIGN_URL -OutFile "$ms\ms.zip"
+          if ((Hash "$ms\ms.zip") -ne $env:MINISIGN_SHA256) { throw "minisign zip: SHA-256 differs" }
+          Expand-Archive "$ms\ms.zip" $ms
+          $minisign = "$ms\minisign-win64\x86_64\minisign.exe"
+          & $minisign -G -W -p "$ms\ci.pub" -s "$ms\ci.key" | Out-Null
+          $pub = (Get-Content "$ms\ci.pub")[1].Trim()
+          $fx = "$t\fixture"; New-Item -ItemType Directory -Force "$fx\$env:BASE_TAG" | Out-Null
+          Copy-Item $baseSetup.FullName "$fx\$env:BASE_TAG\"
+          $sums = "$fx\$env:BASE_TAG\SHA256SUMS.txt"
+          [IO.File]::WriteAllText($sums, "$(Hash $baseSetup.FullName)  $($baseSetup.Name)`n")
+          $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+          & $minisign -S -s "$ms\ci.key" -m $sums -x "$sums.minisig" -t "timestamp:$stamp`tfile:SHA256SUMS.txt`ttag:$env:BASE_TAG" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "minisign -S failed" }
+          Remove-Item "$ms\ci.key"   # (the secret half goes at once: the signature is all the run needs)
+          $port = 8765; $u = "http://127.0.0.1:$port/$env:BASE_TAG"
+          $assets = @(
+            @{ name = $baseSetup.Name; browser_download_url = "$u/$($baseSetup.Name)"; size = (Get-Item $baseSetup.FullName).Length },
+            @{ name = 'SHA256SUMS.txt'; browser_download_url = "$u/SHA256SUMS.txt"; size = (Get-Item $sums).Length },
+            @{ name = 'SHA256SUMS.txt.minisig'; browser_download_url = "$u/SHA256SUMS.txt.minisig"; size = (Get-Item "$sums.minisig").Length })
+          $list = @(@{ tag_name = $env:BASE_TAG; name = "LYNX SHARE $env:BASE_TAG"; body = 'fixture'; html_url = 'https://example.invalid/'; draft = $false; prerelease = $true; assets = $assets })
+          [IO.File]::WriteAllText("$fx\releases.json", (ConvertTo-Json -InputObject $list -Depth 6))
+          $server = Start-Process python -ArgumentList '-m', 'http.server', "$port", '--bind', '127.0.0.1', '--directory', "`"$fx`"" -PassThru -WindowStyle Hidden
+          Start-Sleep 3
+          $p4 = "$t\profile-4"
+          $env:LYNX_TEST_MODE = '1'; $env:LYNX_PROFILE_DIR = $p4
+          $env:LYNX_UPDATE_URL = "http://127.0.0.1:$port/releases.json"; $env:LYNX_UPDATE_GO_BACK = '1'
+          $env:LYNX_UPDATE_VERSION = '0.1.35'  # (this commit's version until CMakeLists.txt says 0.1.35: older = 0.1.34)
+          $env:LYNX_UPDATER_TEST_PUBKEY = $pub
+          $app = Start-Process "$inst\LYNX.exe" -PassThru
+          $res = "$p4\Temp\LYNX-update\result.txt"
+          for ($i = 0; $i -lt 300 -and -not (Test-Path $res); $i++) { Start-Sleep 2 }
+          Start-Sleep 10; Lynx-Stop
+          Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+          Get-Content "$p4\Temp\LYNX-update\update.log" -ErrorAction SilentlyContinue | ForEach-Object { Note "  log: $_" }
+          if (-not (Test-Path $res)) { throw "4. Go back wrote no result.txt (update.log above)" }
+          $r = Get-Content $res -Raw; Note "helper result: $($r -replace "`r?`n", ' ')"
+          if ($r -notmatch 'result=ok') { throw "4. Go back to 0.1.34 failed" }
+          if (-not (Select-String -Path "$p4\Temp\LYNX-update\update.log" -Pattern 'the CI test key checked SHA256SUMS.txt: ok' -Quiet)) { throw "4. the signed fixture was not checked with the run's key" }
+          if ((Hash "$inst\LYNX.exe") -ne $h034) { throw "4. the installed LYNX.exe is not 0.1.34's again" }
+          Note "4. Go back -> $env:BASE_TAG through the app: installed (signature by this run's key: ok; LYNX.exe $h034)"
+          "### Updater install path (Windows)`n``````n$(Get-Content $log -Raw)``````" | Add-Content $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: updater-windows
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/updater-steps.txt
+            ${{ runner.temp }}/profile-*/Temp/LYNX-update/*.log
+            ${{ runner.temp }}/profile-*/Temp/LYNX-update/*.txt
+            ${{ runner.temp }}/upd/result.txt
+            ${{ runner.temp }}/fail/result.txt

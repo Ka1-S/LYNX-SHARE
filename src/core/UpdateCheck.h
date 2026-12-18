@@ -324,6 +324,14 @@ const std::vector<InstallEntry>& installEntries();
 // The entries a version older than them doesn't install (empty when `installed` is not valid).
 std::vector<std::string> entriesNewerThan (const Version& installed);
 
+// --- keeping the installed version until the new one is in (round 191h-C, audit J-updater bbb0dc) -----------------
+// The Windows helper (--apply-update) moves the install folder's own entries aside before the installer runs and puts
+// them back when it fails (an exit code other than 0, or no end within its time): the version that was installed keeps
+// working. "Its own entries" are the names the installer listed in installed-files.txt (since 0.1.31; one top-level
+// name per line, CRLF); a name with a path separator, a drive, "." or ".." is never one (the list is a file in a
+// user-writable folder), and without a list the names every installer writes (resources/installer/InstalledFiles.nsh).
+std::vector<std::string> ownedInstallNames (const std::string& installedFilesText);
+
 // An automatic check reuses the cached release list for this long (GitHub allows 60 unauthenticated calls an hour
 // per address; LYNX started many times a day asks once every few hours).
 constexpr std::int64_t cacheLifetimeMs = 3LL * 60 * 60 * 1000;

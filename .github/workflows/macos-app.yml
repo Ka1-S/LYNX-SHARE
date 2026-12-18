@@ -126,6 +126,7 @@ jobs:
           ccache --show-stats || true
           lipo -info build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX
           bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX
+          ./scripts/release/no-test-key.sh "$bin" # (round 191h-C: never a build that trusts the CI update test key)
           if [[ "$DSYM" == 1 ]]; then
             # (round 190zt, d7ce45) the line tables into LYNX-<arch>.dSYM (from the objects and the LTO object), then the
             # shipped binary without its debug map (object paths of this runner) and signed ad hoc again, as the linker
