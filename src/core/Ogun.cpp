@@ -26,6 +26,10 @@
 #include "core/ModelParamsSynths.h"
 #include "core/Inflate.h"
 #include "core/PlateReverb.h"
+#if defined(__x86_64__) || defined(_M_X64)
+ #include <emmintrin.h> // (round 190zy-B: biquadRun)
+ #include "core/CpuFeatures.h"
+#endif
 
 #if defined(__clang__)
 #pragma clang fp contract(off)
@@ -1527,6 +1531,31 @@ Coef design (int dtype, double A, double p3, double sn, double cs) noexcept
 // and values below 2^-24 zeroed. st: x1[2], x2[2], y1[2], y2[2]
 void biquadRun (const Coef& k, double* st, float* L, float* R, int n) noexcept
 {
+#ifdef OGUN_X86
+    // round 190zy-B: both channels in one SSE2 register (lane 0 left, lane 1 right): each lane runs the scalar loop's
+    // double operations in the same order (mulpd / subpd / addpd per lane = mulsd / subsd / addsd), so bit for bit the same
+    if (cpu::level() >= cpu::sse2) // (LYNX_CPU=baseline / tests: the scalar loop)
+    {
+        const auto b0 = _mm_set1_pd (k.b0), b1 = _mm_set1_pd (k.b1), b2 = _mm_set1_pd (k.b2), a1 = _mm_set1_pd (k.a1), a2 = _mm_set1_pd (k.a2);
+        auto x1 = _mm_set_pd (st[1], st[0]), x2 = _mm_set_pd (st[3], st[2]), y1 = _mm_set_pd (st[5], st[4]), y2 = _mm_set_pd (st[7], st[6]);
+        for (int i = 0; i < n; ++i)
+        {
+            const auto xv = _mm_cvtps_pd (_mm_unpacklo_ps (_mm_load_ss (L + i), _mm_load_ss (R + i)));
+            const auto yv = _mm_add_pd (_mm_mul_pd (xv, b0),
+                                        _mm_sub_pd (_mm_add_pd (_mm_sub_pd (_mm_mul_pd (x1, b1), _mm_mul_pd (y2, a2)), _mm_mul_pd (x2, b2)),
+                                                    _mm_mul_pd (y1, a1)));
+            const auto yf = _mm_cvtpd_ps (yv);
+            _mm_store_ss (L + i, yf);
+            _mm_store_ss (R + i, _mm_shuffle_ps (yf, yf, 1));
+            x2 = x1, x1 = xv, y2 = y1, y1 = yv;
+        }
+        _mm_storel_pd (st + 0, x1), _mm_storeh_pd (st + 1, x1);
+        _mm_storel_pd (st + 2, x2), _mm_storeh_pd (st + 3, x2);
+        _mm_storel_pd (st + 4, y1), _mm_storeh_pd (st + 5, y1);
+        _mm_storel_pd (st + 6, y2), _mm_storeh_pd (st + 7, y2);
+    }
+    else
+#endif
     for (int ch = 0; ch < 2; ++ch)
     {
         float* x = ch == 0 ? L : R;

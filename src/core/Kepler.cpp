@@ -2,6 +2,7 @@
 // formulas described in that document. Section numbers (§) below refer to it.
 
 #include "core/Kepler.h"
+#include "core/FileMemo.h"
 #include "core/Utf8Path.h"
 #include "core/ModelParams.h"
 #include "core/HostSlide.h"
@@ -16,6 +17,7 @@
 #include <atomic>
 #include <cctype>
 #include <cmath>
+#include <limits>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -194,6 +196,42 @@ float crtPow2f (const CrtExp& t, float y) noexcept
 #endif
     return crtPow2SwF (t, y);
 }
+
+// forward (round 190zy-B: Pow2Memo below)
+double powD (double a, double b) noexcept;
+float powF (float a, float b) noexcept;
+
+// Round 190zy-B: the last argument and result of one per-sample power of two of a voice (pitch → increment, cutoff), so
+// a held pitch / cutoff does not run the CRT pow again every sample. Exact: the same function of the same argument
+// (== compares the value; ±0 give 1 either way; NaN never matches and is computed), and the CRT table pointer the
+// result was made with is part of the key (it is set once, when a DLL's tables load). Each memo serves one call site,
+// which always runs in the same rounding mode (the render's).
+struct Pow2MemoD
+{
+    double in = std::numeric_limits<double>::quiet_NaN(), out = 0.0;
+    const CrtExp* table = nullptr;
+    double operator() (double x) noexcept
+    {
+        const auto* t = crtExp.load (std::memory_order_acquire);
+        if (x == in && t == table)
+            return out;
+        in = x, table = t, out = powD (2.0, x);
+        return out;
+    }
+};
+struct Pow2MemoF
+{
+    float in = std::numeric_limits<float>::quiet_NaN(), out = 0.0f;
+    const CrtExp* table = nullptr;
+    float operator() (float x) noexcept
+    {
+        const auto* t = crtExp.load (std::memory_order_acquire);
+        if (x == in && t == table)
+            return out;
+        in = x, table = t, out = powF (2.0f, x);
+        return out;
+    }
+};
 
 // powers of two through the library above once a DLL's tables are loaded (exp2 before that); other bases (parameter
 // laws, outside the render) in extended precision rounded to double
@@ -580,6 +618,14 @@ std::vector<float> blitRows()
     return rows;
 }
 
+// round 190zy-B: the rows depend on nothing of the DLL: one copy made per process (every Kepler / Kepler Exo load copied
+// a fresh computation of the 16 384-point filter run)
+const std::vector<float>& sharedBlitRows()
+{
+    static const std::vector<float> rows = blitRows();
+    return rows;
+}
+
 // the two blocks in any build that has them (FL Studio 2025.1.6's engine holds the same bytes at other places, round 190rh)
 constexpr DataBlock lfoBlock { 0x5a1e3a413088fcf6ull, 4340, "bf93736f57996ca9be3b9c89c09b1f62025348bff5db362fe8ac57a34fec1056" };
 constexpr DataBlock noiseBlock { 0xb9dc6719de40fe64ull, 1364490, "f50b94a372ba2ab678d67727fe87329523141bb3f38f90addba3d4cc82bded44" };
@@ -594,7 +640,7 @@ std::shared_ptr<const Tables> ownTables (bool exo)
         std::copy (lfo.begin(), lfo.end(), t->lfo.begin());
         t->lfo[lfoPoints] = t->lfo[0];
         t->noise = nativedata::whiteNoise16 (noisePoints);
-        t->blit = blitRows();
+        t->blit = sharedBlitRows(); // (round 190zy-B: worked out once a process)
         return std::shared_ptr<const Tables> (std::move (t));
     };
     if (exo)
@@ -619,10 +665,13 @@ std::shared_ptr<const Tables> loadTables (const std::string& saved)
     if (saved.empty() || nativedata::isOwn (saved))
         return nullptr;
     const auto path = nativedata::locate (saved); // (round 190rh: FL at another place of this computer)
+    // round 190zy-B: kept for the process while the file is unchanged (core/FileMemo.h; was a weak reference, so each
+    // usability check with no instance alive read and hashed the whole DLL again)
+    filememo::Stamp stamp;
     static std::mutex lock;
-    static std::map<std::string, std::weak_ptr<const Tables>> cache;
+    static std::map<std::string, filememo::Kept<const Tables>> cache;
     std::lock_guard<std::mutex> g (lock);
-    if (auto t = cache[path].lock())
+    if (auto t = filememo::find (cache, path, stamp))
         return t;
 
     std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
@@ -634,7 +683,7 @@ std::shared_ptr<const Tables> loadTables (const std::string& saved)
     }
     if (! in)
         return nullptr;
-    const std::vector<std::uint8_t> b ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
+    const std::vector<std::uint8_t> b = filememo::readAll (in); // (round 190zy-B: at once)
     if (b.size() < 0x1000)
         return nullptr;
     const auto hash = peImageSha256Hex (b); // (a re-signed copy of the same build is the same image, round 169g)
@@ -702,8 +751,8 @@ std::shared_ptr<const Tables> loadTables (const std::string& saved)
         std::memcpy (crt.tail.data(), b.data() + to, 512);
         crtExp.store (&crt, std::memory_order_release);
     }
-    t->blit = blitRows();
-    cache[path] = t;
+    t->blit = sharedBlitRows(); // (round 190zy-B: worked out once a process)
+    filememo::keep (cache, path, stamp, std::shared_ptr<const Tables> (t));
     return t;
 }
 
@@ -1131,6 +1180,8 @@ struct Voice
     // rate-derived
     float fs = 44100.0f;
     double incScale = 1.0 / 88200.0, rate = 44100.0;
+    Pow2MemoD incPow; // (round 190zy-B: sample() / sampleExo()'s pitch and cutoff powers)
+    Pow2MemoF cutPow, inc2Pow;
     // Kepler Exo (REA_rodada167d §3): DCO2, cross-modulation, AM, VCA source, matrix sources and amounts
     Osc osc2;
     bool dco2On = false;
@@ -2501,7 +2552,7 @@ private:
         common = common + midiPitch;
         s = s + common;
         s = s + mod;
-        auto inc = powD (2.0, (double) s * 1.0005) * 440.0 * v.incScale;
+        auto inc = v.incPow ((double) s * 1.0005) * 440.0 * v.incScale;
         if (inc >= 0.25)
             inc = 0.25;
         inc = std::max (inc, 0.0);
@@ -2520,7 +2571,7 @@ private:
         kf = kf * v.p[0x27];
         kf = kf + c2;
         kf = kf + e;
-        auto cut = powF (2.0f, kf) * v.cutoffHz;
+        auto cut = v.cutPow (kf) * v.cutoffHz;
         cut = cut >= 5.0f ? std::min (cut, 30000.0f) : 5.0f;
         v.laneCut = cut;
         v.laneRes = v.resonance;
@@ -3247,7 +3298,7 @@ private:
         s = s + envTerm;
         if (v.dco2On)
             s = s + modShape (v, v.xmodShape21, (float) v.osc2.phase, v.osc2.shapeOut) * v.p[0x1d];
-        auto inc = powD (2.0, (double) s * 1.0005) * 440.0 * v.incScale;
+        auto inc = v.incPow ((double) s * 1.0005) * 440.0 * v.incScale;
         if (inc >= 0.25)
             inc = 0.25;
         inc = std::max (inc, 0.0);
@@ -3265,7 +3316,7 @@ private:
             x = x + env2 * v.env2Dco2;
             x = x + v.fine2;
             x = x + modShape (v, v.xmodShape12, (float) v.osc.phase, v.osc.shapeOut) * v.p[0x1c];
-            auto f = powF (2.0f, x) * 440.0f * (float) v.incScale;
+            auto f = v.inc2Pow (x) * 440.0f * (float) v.incScale;
             f = f >= 0.25f ? 0.25f : f;
             f = std::max (f, 0.0f);
             v.osc2.inc = (double) f;
@@ -3282,7 +3333,7 @@ private:
         kf = kf + e;
         if (v.filterFm != 0.0f)
             kf = kf + modShape (v, v.fmShape, (float) v.osc.phase, v.osc.shapeOut) * v.filterFm;
-        auto cut = powF (2.0f, kf) * v.cutoffHz;
+        auto cut = v.cutPow (kf) * v.cutoffHz;
         cut = cut >= 5.0f ? std::min (cut, 30000.0f) : 5.0f;
         v.laneCut = cut;
         v.laneRes = v.resonance;

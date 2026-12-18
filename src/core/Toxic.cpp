@@ -37,7 +37,9 @@
 #if (defined(__x86_64__) || defined(_M_X64)) && (defined(__SSE2__) || defined(_M_X64))
  #define LYNX_TOXIC_SSE 1
  #include <emmintrin.h>
+ #include <immintrin.h> // (round 190zy-B: Osc::renderAvx2)
  #include <cstdlib>
+ #include "core/CpuFeatures.h"
 #else
  #define LYNX_TOXIC_SSE 0
 #endif
@@ -448,9 +450,12 @@ struct Osc // FUN_180029da0 / FUN_180029ec0 / FUN_180029cc0 / FUN_180029fa0 (§3
         const auto g = (lanes + 3) / 4 * 4;
         const auto kk = k * 0.001f;
        #if LYNX_TOXIC_SSE
-        if (sseLanes())
+        if (sseLanes() && cpu::level() >= cpu::sse2) // (round 190zy-B: LYNX_CPU=baseline / tests: the scalar loop)
         {
-            renderSse (n, g, kk, outL, outR);
+            if (cpu::hasAvx2())
+                renderAvx2 (n, g, kk, outL, outR);
+            else
+                renderSse (n, g, kk, outL, outR);
             return;
         }
        #endif
@@ -567,6 +572,125 @@ struct Osc // FUN_180029da0 / FUN_180029ec0 / FUN_180029cc0 / FUN_180029fa0 (§3
                 M[(std::size_t) r.dst] = out[(std::size_t) r.src] * r.amount + M[(std::size_t) r.dst];
         }
     }
+
+    // Round 190zy-B: renderSse eight lanes at a time on a CPU with AVX2 (core/CpuFeatures.h: picked at run time; LYNX_CPU=sse2
+    // keeps renderSse). Every lane goes through the same operations in the same order as in renderSse (256-bit forms of the
+    // same instructions; "avx2" only, never "fma", and fp-contract is off in this file): vcvttps2dq, vminps (1, en) and the
+    // integer phase adds behave per element exactly as their 128-bit forms. The table rows of eight lanes are transposed
+    // in two 4 x 4 halves (the 128-bit lanes of the registers), and the pan sums keep renderSse's order: each group of four
+    // lanes summed ((1 + 0) + 2) + 3, the groups added in turn. A last group of four lanes (g not a multiple of 8) runs
+    // renderSse's 4-lane body (VEX-encoded here).
+    LYNX_TARGET_AVX2 void renderAvx2 (int n, int g, float kk, float* outL, float* outR) noexcept
+    {
+        static constexpr float zeros[4 * 256] {};
+        const auto scaleM = _mm256_set1_ps (16777215.0f), toFrac = _mm256_set1_ps (5.96046448e-08f), one = _mm256_set1_ps (1.0f),
+                   kkv = _mm256_set1_ps (kk);
+        const auto low24 = _mm256_set1_epi32 (0xffffff);
+        const auto scaleM4 = _mm_set1_ps (16777215.0f), toFrac4 = _mm_set1_ps (5.96046448e-08f), one4 = _mm_set1_ps (1.0f),
+                   kkv4 = _mm_set1_ps (kk);
+        const auto low24x4 = _mm_set1_epi32 (0xffffff);
+        alignas (32) float pl[8], pr[8];
+        alignas (32) std::int32_t seg[8];
+        const int g8 = g & ~7;
+        for (int s = 0; s < n; ++s)
+        {
+            const auto tt = t;
+            const auto ttv = _mm256_set1_ps (tt);
+            float accL = 0.0f, accR = 0.0f;
+            int q = 0;
+            for (; q < g8; q += 8)
+            {
+                const auto Q = (std::size_t) q;
+                const auto iv = _mm256_cvttps_epi32 (_mm256_mul_ps (scaleM, _mm256_loadu_ps (&M[Q])));
+                const auto phv = _mm256_loadu_si256 ((const __m256i*) &ph[Q]);
+                const auto incv = _mm256_loadu_si256 ((const __m256i*) &inc[Q]);
+                const auto rd = _mm256_add_epi32 (_mm256_slli_epi32 (iv, 8), phv);
+                _mm256_storeu_si256 ((__m256i*) &ph[Q], _mm256_add_epi32 (phv, incv));
+                _mm256_storeu_si256 ((__m256i*) &inc[Q], _mm256_add_epi32 (incv, _mm256_loadu_si256 ((const __m256i*) &dinc[Q])));
+                _mm256_store_si256 ((__m256i*) seg, _mm256_srli_epi32 (rd, 24));
+                const auto fr = _mm256_mul_ps (_mm256_cvtepi32_ps (_mm256_and_si256 (rd, low24)), toFrac);
+                const auto eo = _mm256_loadu_ps (&e[Q]);
+                const auto en = _mm256_add_ps (_mm256_mul_ps (_mm256_sub_ps (_mm256_loadu_ps (&etgt[Q]), eo), _mm256_loadu_ps (&ecoef[Q])), eo);
+                _mm256_storeu_ps (&e[Q], _mm256_min_ps (one, en));
+                const float* c[8];
+                for (int j = 0; j < 8; ++j)
+                    c[j] = (tab[Q + (std::size_t) j] != nullptr ? tab[Q + (std::size_t) j] : zeros) + 4 * seg[j];
+                // rows: lane j (low half) and lane j + 4 (high half); the in-lane 4 x 4 transpose gives c0…c3 of all eight
+                const auto r0 = _mm256_insertf128_ps (_mm256_castps128_ps256 (_mm_loadu_ps (c[0])), _mm_loadu_ps (c[4]), 1);
+                const auto r1 = _mm256_insertf128_ps (_mm256_castps128_ps256 (_mm_loadu_ps (c[1])), _mm_loadu_ps (c[5]), 1);
+                const auto r2 = _mm256_insertf128_ps (_mm256_castps128_ps256 (_mm_loadu_ps (c[2])), _mm_loadu_ps (c[6]), 1);
+                const auto r3 = _mm256_insertf128_ps (_mm256_castps128_ps256 (_mm_loadu_ps (c[3])), _mm_loadu_ps (c[7]), 1);
+                const auto t0 = _mm256_unpacklo_ps (r0, r1), t1 = _mm256_unpacklo_ps (r2, r3);
+                const auto t2 = _mm256_unpackhi_ps (r0, r1), t3 = _mm256_unpackhi_ps (r2, r3);
+                const auto c0 = _mm256_shuffle_ps (t0, t1, _MM_SHUFFLE (1, 0, 1, 0)), c1 = _mm256_shuffle_ps (t0, t1, _MM_SHUFFLE (3, 2, 3, 2));
+                const auto c2 = _mm256_shuffle_ps (t2, t3, _MM_SHUFFLE (1, 0, 1, 0)), c3 = _mm256_shuffle_ps (t2, t3, _MM_SHUFFLE (3, 2, 3, 2));
+                const auto w = _mm256_add_ps (_mm256_mul_ps (_mm256_add_ps (_mm256_mul_ps (_mm256_add_ps (_mm256_mul_ps (c3, fr), c2), fr), c1), fr), c0);
+                const auto lev = _mm256_add_ps (_mm256_mul_ps (_mm256_add_ps (_mm256_mul_ps (_mm256_add_ps (_mm256_mul_ps (ttv, _mm256_loadu_ps (&L3[Q])),
+                                                                                                             _mm256_loadu_ps (&L2[Q])), ttv),
+                                                                             _mm256_loadu_ps (&L1[Q])), ttv),
+                                                _mm256_loadu_ps (&L0[Q]));
+                const auto y = _mm256_mul_ps (_mm256_mul_ps (w, eo), lev);
+                _mm256_storeu_ps (&out[Q], y);
+                const auto gl = _mm256_loadu_ps (&gL[Q]), gr = _mm256_loadu_ps (&gR[Q]);
+                _mm256_storeu_ps (&gL[Q], _mm256_add_ps (_mm256_mul_ps (_mm256_sub_ps (_mm256_loadu_ps (&gLt[Q]), gl), kkv), gl));
+                _mm256_storeu_ps (&gR[Q], _mm256_add_ps (_mm256_mul_ps (_mm256_sub_ps (_mm256_loadu_ps (&gRt[Q]), gr), kkv), gr));
+                _mm256_store_ps (pl, _mm256_mul_ps (gl, y));
+                _mm256_store_ps (pr, _mm256_mul_ps (y, gr));
+                const auto sl0 = ((pl[1] + pl[0]) + pl[2]) + pl[3], sl1 = ((pl[5] + pl[4]) + pl[6]) + pl[7];
+                const auto sr0 = ((pr[1] + pr[0]) + pr[2]) + pr[3], sr1 = ((pr[5] + pr[4]) + pr[6]) + pr[7];
+                if (q == 0)
+                    accL = sl0, accR = sr0;
+                else
+                    accL = sl0 + accL, accR = sr0 + accR;
+                accL = sl1 + accL, accR = sr1 + accR;
+            }
+            if (q < g) // the last four lanes: renderSse's body
+            {
+                const auto Q = (std::size_t) q;
+                const auto ttv4 = _mm_set1_ps (tt);
+                const auto iv = _mm_cvttps_epi32 (_mm_mul_ps (scaleM4, _mm_loadu_ps (&M[Q])));
+                const auto phv = _mm_loadu_si128 ((const __m128i*) &ph[Q]);
+                const auto incv = _mm_loadu_si128 ((const __m128i*) &inc[Q]);
+                const auto rd = _mm_add_epi32 (_mm_slli_epi32 (iv, 8), phv);
+                _mm_storeu_si128 ((__m128i*) &ph[Q], _mm_add_epi32 (phv, incv));
+                _mm_storeu_si128 ((__m128i*) &inc[Q], _mm_add_epi32 (incv, _mm_loadu_si128 ((const __m128i*) &dinc[Q])));
+                _mm_store_si128 ((__m128i*) seg, _mm_srli_epi32 (rd, 24));
+                const auto fr = _mm_mul_ps (_mm_cvtepi32_ps (_mm_and_si128 (rd, low24x4)), toFrac4);
+                const auto eo = _mm_loadu_ps (&e[Q]);
+                const auto en = _mm_add_ps (_mm_mul_ps (_mm_sub_ps (_mm_loadu_ps (&etgt[Q]), eo), _mm_loadu_ps (&ecoef[Q])), eo);
+                _mm_storeu_ps (&e[Q], _mm_min_ps (one4, en));
+                const float* c[4];
+                for (int j = 0; j < 4; ++j)
+                    c[j] = (tab[Q + (std::size_t) j] != nullptr ? tab[Q + (std::size_t) j] : zeros) + 4 * seg[j];
+                auto c0 = _mm_loadu_ps (c[0]), c1 = _mm_loadu_ps (c[1]), c2 = _mm_loadu_ps (c[2]), c3 = _mm_loadu_ps (c[3]);
+                _MM_TRANSPOSE4_PS (c0, c1, c2, c3);
+                const auto w = _mm_add_ps (_mm_mul_ps (_mm_add_ps (_mm_mul_ps (_mm_add_ps (_mm_mul_ps (c3, fr), c2), fr), c1), fr), c0);
+                const auto lev = _mm_add_ps (_mm_mul_ps (_mm_add_ps (_mm_mul_ps (_mm_add_ps (_mm_mul_ps (ttv4, _mm_loadu_ps (&L3[Q])),
+                                                                                                  _mm_loadu_ps (&L2[Q])), ttv4),
+                                                                    _mm_loadu_ps (&L1[Q])), ttv4),
+                                             _mm_loadu_ps (&L0[Q]));
+                const auto y = _mm_mul_ps (_mm_mul_ps (w, eo), lev);
+                _mm_storeu_ps (&out[Q], y);
+                const auto gl = _mm_loadu_ps (&gL[Q]), gr = _mm_loadu_ps (&gR[Q]);
+                _mm_storeu_ps (&gL[Q], _mm_add_ps (_mm_mul_ps (_mm_sub_ps (_mm_loadu_ps (&gLt[Q]), gl), kkv4), gl));
+                _mm_storeu_ps (&gR[Q], _mm_add_ps (_mm_mul_ps (_mm_sub_ps (_mm_loadu_ps (&gRt[Q]), gr), kkv4), gr));
+                _mm_store_ps (pl, _mm_mul_ps (gl, y));
+                _mm_store_ps (pr, _mm_mul_ps (y, gr));
+                const auto sl = ((pl[1] + pl[0]) + pl[2]) + pl[3];
+                const auto sr = ((pr[1] + pr[0]) + pr[2]) + pr[3];
+                if (q == 0)
+                    accL = sl, accR = sr;
+                else
+                    accL = sl + accL, accR = sr + accR;
+            }
+            outL[s] = accL, outR[s] = accR;
+            for (int i = 0; i < g; ++i)
+                M[(std::size_t) i] = 20.0f;
+            t = tt + dt;
+            for (const auto& r : routes)
+                M[(std::size_t) r.dst] = out[(std::size_t) r.src] * r.amount + M[(std::size_t) r.dst];
+        }
+    }
    #endif
 };
 
@@ -609,6 +733,9 @@ struct Voice
     void opsSetup (int n) noexcept;
     void filterSetup (int n) noexcept;
     float ladder (float x, int o, float k, float p, float R, float oneB, float b) noexcept;
+   #if LYNX_TOXIC_SSE
+    __m128 ladder2 (__m128 x, float k, float p, float R, float oneB, float b, __m128* S) const noexcept;
+   #endif
     void render (float* outL, float* outR, int n) noexcept;
 };
 
@@ -1840,6 +1967,44 @@ float Voice::ladder (float x, int o, float k, float p, float R, float oneB, floa
     return (((c0 * u + c1 * s3) + c2 * s4) * oneB) + b * x;
 }
 
+#if LYNX_TOXIC_SSE
+// Round 190zy-B: ladder() for both channels at once (lane 0 left, lane 1 right; the eight states of each channel kept
+// in registers across the block as S[j] = { st[j], st[8 + j] }): every lane runs ladder()'s float operations in the same
+// order (saturate's |v| as andnot of the sign, its clamp "a >= 1 → 1" as minps (1, a): NaN kept as the scalar keeps it)
+__m128 Voice::ladder2 (__m128 x, float k, float p, float R, float oneB, float b, __m128* S) const noexcept
+{
+    const auto v = _mm_sub_ps (x, _mm_mul_ps (S[7], _mm_set1_ps (res * R)));
+    auto a = _mm_mul_ps (_mm_andnot_ps (_mm_set1_ps (-0.0f), v), _mm_set1_ps (0.0666666701f));
+    a = _mm_min_ps (_mm_set1_ps (1.0f), a);
+    const auto g = _mm_add_ps (_mm_mul_ps (_mm_sub_ps (_mm_mul_ps (_mm_sub_ps (_mm_set1_ps (4.0f), _mm_mul_ps (a, _mm_set1_ps (2.0f))), a),
+                                                       _mm_set1_ps (3.0f)),
+                                           a),
+                               _mm_set1_ps (1.0f));
+    const auto u = _mm_mul_ps (v, g);
+    const auto P = _mm_set1_ps (p), K = _mm_set1_ps (k);
+    const auto p0 = S[0];
+    S[0] = u;
+    const auto s1 = _mm_sub_ps (_mm_mul_ps (_mm_add_ps (u, p0), P), _mm_mul_ps (K, S[4]));
+    S[4] = s1;
+    const auto p1 = S[1];
+    S[1] = s1;
+    const auto s2 = _mm_sub_ps (_mm_mul_ps (_mm_add_ps (s1, p1), P), _mm_mul_ps (K, S[5]));
+    S[5] = s2;
+    const auto p2 = S[2];
+    S[2] = s2;
+    const auto s3 = _mm_sub_ps (_mm_mul_ps (_mm_add_ps (s2, p2), P), _mm_mul_ps (K, S[6]));
+    S[6] = s3;
+    const auto p3 = S[3];
+    S[3] = s3;
+    const auto s4 = _mm_sub_ps (_mm_mul_ps (_mm_add_ps (s3, p3), P), _mm_mul_ps (S[7], K));
+    S[7] = s4;
+    return _mm_add_ps (_mm_mul_ps (_mm_add_ps (_mm_add_ps (_mm_mul_ps (_mm_set1_ps (c0), u), _mm_mul_ps (_mm_set1_ps (c1), s3)),
+                                               _mm_mul_ps (_mm_set1_ps (c2), s4)),
+                                   _mm_set1_ps (oneB)),
+                       _mm_mul_ps (_mm_set1_ps (b), x));
+}
+#endif
+
 void Voice::render (float* outL, float* outR, int n) noexcept // FUN_180038d00
 {
     const auto& T = ladderTable().t;
@@ -1854,6 +2019,12 @@ void Voice::render (float* outL, float* outR, int n) noexcept // FUN_180038d00
             blk = blockLen;
         n -= m;
         osc.render (m, nl, bufL, bufR);
+       #if LYNX_TOXIC_SSE
+        const bool lanes = cpu::level() >= cpu::sse2; // (LYNX_CPU=baseline / tests: ladder() per channel)
+        __m128 S[8];
+        for (std::size_t j = 0; j < 8; ++j)
+            S[j] = _mm_unpacklo_ps (_mm_load_ss (&st[j]), _mm_load_ss (&st[8 + j]));
+       #endif
         for (int i = 0; i < m; ++i)
         {
             const auto xl = bufL[i], xr = bufR[i];
@@ -1866,8 +2037,19 @@ void Voice::render (float* outL, float* outR, int n) noexcept // FUN_180038d00
                 const auto ix = std::min (std::max (i32 ((double) (e * EA) + U), 0), 65535);
                 const auto* c = T.data() + 3 * (std::size_t) ix;
                 U = U + Uinc;
-                yl = ladder (xl, 0, c[0], c[1], c[2], oneB, b);
-                yr = ladder (xr, 8, c[0], c[1], c[2], oneB, b);
+               #if LYNX_TOXIC_SSE
+                if (lanes)
+                {
+                    const auto y = ladder2 (_mm_unpacklo_ps (_mm_set_ss (xl), _mm_set_ss (xr)), c[0], c[1], c[2], oneB, b, S);
+                    yl = _mm_cvtss_f32 (y);
+                    yr = _mm_cvtss_f32 (_mm_shuffle_ps (y, y, 1));
+                }
+                else
+               #endif
+                {
+                    yl = ladder (xl, 0, c[0], c[1], c[2], oneB, b);
+                    yr = ladder (xr, 8, c[0], c[1], c[2], oneB, b);
+                }
             }
             e = (fet - e) * fek + e;
             fe = e > 1.0f ? 1.0f : e;
@@ -1889,6 +2071,13 @@ void Voice::render (float* outL, float* outR, int n) noexcept // FUN_180038d00
             outR[p] = yr * a + outR[p];
             ++p;
         }
+       #if LYNX_TOXIC_SSE
+        for (std::size_t j = 0; lanes && j < 8; ++j)
+        {
+            _mm_store_ss (&st[j], S[j]);
+            _mm_store_ss (&st[8 + j], _mm_shuffle_ps (S[j], S[j], 1));
+        }
+       #endif
     }
 }
 
