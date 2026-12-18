@@ -1,5 +1,5 @@
 ---
-source: 547ea287b0
+source: 6da1c6e236
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La page Audio de la fenêtre Réglages, sans périphérique de sortie choisi pour l'instant](/assets/img/wiki/settings-audio.webp)
@@ -119,6 +119,8 @@ Si LYNX SHARE se termine pendant l'ouverture d'un périphérique, par exemple pa
 - `État` montre aussi la charge CPU audio et compte les coupures (underruns du tampon). Avec une entrée ouverte, il montre la latence d'entrée et l'aller-retour : la valeur mesurée quand `Mesurer l'aller-retour` a un résultat pour cette configuration, sinon les chiffres du pilote.
 - Les pilotes annoncent souvent moins de retard qu'il n'y en a vraiment. ASIO4ALL avec une interface USB en omet environ 4 ms, et `Windows Audio (partagé)` peut en omettre bien plus. Sans mesure, les prises tombent alors d'autant trop tard. Mesurez l'aller-retour une fois par pilote, périphérique, fréquence d'échantillonnage et taille de buffer, avec un câble ou un loopback d'une sortie vers une entrée. Sans loopback, rien ne peut le mesurer, et les chiffres du pilote sont utilisés.
 - ASIO4ALL garde son choix de périphériques pour chaque programme. Si LYNX SHARE reste muet avec ASIO4ALL, cliquez sur `Réglages du pilote...` et activez-y votre interface.
+- Sur un Mac, pour enregistrer depuis un périphérique et écouter sur un autre (par exemple un micro USB et les haut-parleurs intégrés), réunissez-les dans Configuration audio et MIDI : "+" › "Créer un périphérique agrégé", cochez les deux périphériques et activez "Correction de la dérive" pour celui qui n'est pas la source d'horloge. Choisissez ensuite le périphérique agrégé comme `Périphérique de sortie` et `Périphérique d'entrée`. Deux périphériques séparés gardent chacun leur horloge et, sur une longue prise, ils dérivent l'un par rapport à l'autre, ce qui peut produire des clics.
+- Les casques et enceintes Bluetooth ajoutent leur propre retard, souvent de 100 à 300 ms, que le pilote ne signale pas, et beaucoup de casques passent en mode basse qualité tant que leur micro est ouvert. Enregistrez et jouez en direct avec un casque filaire ou la sortie de votre interface ; le Bluetooth convient pour réécouter.
 - Vous pouvez lister les pilotes et les périphériques sans ouvrir la fenêtre. Voyez `--devices` dans [Ligne de commande](/wiki/command-line/).
 
 ## Si vous venez de FL Studio : ses options de tampon

@@ -35,31 +35,38 @@ const char* const folderNames[] = { TR_NOOP ("Swing"), TR_NOOP ("Classic swing")
 
 // A groove file of the user's (.agr; as saved it may be gzip-packed, round 190zb_c: or the older binary form) into the
 // pool. Returns the new id, 0: not read.
-std::uint32_t importGrooveFile (AudioEngine& engine, const juce::File& file)
+bool readGrooveFile (const juce::File& file, Groove& g)
 {
     juce::MemoryBlock data;
     if (! file.loadFileAsData (data) || data.getSize() == 0)
-        return 0;
+        return false;
     std::string text;
     const auto* bytes = static_cast<const std::uint8_t*> (data.getData());
     if (gzip::isGzip (bytes, data.getSize()))
     {
         const auto plain = gzip::decompress (bytes, data.getSize(), 16u << 20);
         if (! plain)
-            return 0;
+            return false;
         text.assign (plain->begin(), plain->end());
     }
     else
         text.assign (static_cast<const char*> (data.getData()), data.getSize());
-    Groove g;
     std::string error;
     if (! groove::parseAgr (std::move (text), g, &error))
+        return false;
+    if (g.name.empty())
+        g.name = file.getFileNameWithoutExtension().toStdString();
+    return true;
+}
+
+std::uint32_t importGrooveFile (AudioEngine& engine, const juce::File& file)
+{
+    Groove g;
+    if (! readGrooveFile (file, g))
     {
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not read the groove file: try another one"), file.getFileName());
         return 0;
     }
-    if (g.name.empty())
-        g.name = file.getFileNameWithoutExtension().toStdString();
     std::uint32_t id = 0;
     engine.editSong ([&] (Song& s) { id = groove::add (s.grooves, g); });
     return id;

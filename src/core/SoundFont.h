@@ -35,6 +35,12 @@
 
 namespace lynx::sf
 {
+// Round 190zz-b (G-samplerFormats 194524): from this ChannelDef::engineRev on (revision number pending the lead's OK), a
+// SoundFont 2 voice's volume envelope runs on FluidSynth's 960 cB scale, as FL's Soundfont Player does: its decay and
+// release fall 96 dB per stage time (was 100 dB) and its sustain level is 0.96 × the font's centibels (FLUID_PEAK_
+// ATTENUATION; FL 2026 renders of STR_Ensemble notes 60 / 72 and Default.sf2: release −27.1 / −26.6 / −181.2 dB/s in
+// FL, −27.1 / −26.5 / −180.9 in FluidSynth 2.4.8, −28.3 / −27.4 / −188.8 in LYNX before). SFZ regions keep theirs.
+constexpr int envelope96Rev = 27;
 // --- the font --------------------------------------------------------------------------------------------------------
 
 struct Envelope

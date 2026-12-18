@@ -293,6 +293,7 @@ Options clamped (Options o)
     if ((int) o.stems < 0 || (int) o.stems > (int) Stems::channelsDry) o.stems = d.stems;
     if ((int) o.channels < 0 || (int) o.channels > (int) Channels::masterChannels) o.channels = d.channels;
     o.moreFormats &= allFormatsMask & ~(1u << (int) o.format);
+    if (o.midiFile < 0 || o.midiFile > 2) o.midiFile = d.midiFile; // (round 190zz-b)
     if (! (o.masterLufs >= -30.0 && o.masterLufs <= -5.0)) o.masterLufs = d.masterLufs;
     return o;
 }
@@ -313,6 +314,8 @@ std::int64_t estimatedBytes (const Options& o, double seconds) noexcept
         return 0;
     const auto channels = o.channels == Channels::stereo || o.channels == Channels::hardwareOutputs || o.channels == Channels::masterChannels ? 2.0 : 1.0; // (hardware outputs: at least 2)
     std::int64_t total = 0; // every format the export writes (FL's disk space counts all ticked boxes)
+    if (o.midiFile == 1) // (round 190zz-b: MID alone renders no audio; FL's form says "Disk space: 0 B")
+        return 0;
     for (const auto f : allFormats)
         if (f == o.format || (o.moreFormats & (1u << (int) f)) != 0)
         switch (f)
@@ -338,11 +341,13 @@ std::vector<Format> formatsOf (const Options& o)
 
 std::uint32_t flLastExportedMask (const Options& o) noexcept
 {
+    if (o.midiFile == 1) // (round 190zz-b: MID alone)
+        return flMidiBit;
     std::uint32_t mask = flFormatBit (o.format);
     for (const auto f : allFormats)
         if ((o.moreFormats & (1u << (int) f)) != 0)
             mask |= flFormatBit (f);
-    return mask;
+    return mask | (o.midiFile == 2 ? flMidiBit : 0u);
 }
 
 Options withFlLastExported (Options o, std::uint32_t mask)
@@ -353,7 +358,10 @@ Options withFlLastExported (Options o, std::uint32_t mask)
     for (const auto f : allFormats)
         if (flFormatBit (f) != 0 && (mask & flFormatBit (f)) != 0)
             chosen.push_back (f);
-    if (chosen.empty()) // only a format LYNX writes elsewhere (MIDI): WAV
+    // round 190zz-b: the MID box (bit 7): alone = the notes only (the audio format stays WAV for next time), with audio
+    // boxes = a .mid beside them
+    o.midiFile = (mask & flMidiBit) == 0 ? 0 : chosen.empty() ? 1 : 2;
+    if (chosen.empty())
         chosen.push_back (Format::wav);
     o.format = chosen.front();
     o.moreFormats = 0;
@@ -366,7 +374,20 @@ Options withSingleFormat (Options o, Format f)
 {
     o.format = f;
     o.moreFormats = 0;
+    o.midiFile = 0; // (round 190zz-b)
     return o;
+}
+
+Options withMidiOnly (Options o)
+{
+    o.moreFormats = 0;
+    o.midiFile = 1;
+    return o;
+}
+
+const char* fileExtension (const Options& o)
+{
+    return o.midiFile == 1 ? ".mid" : extension (o.format);
 }
 
 std::vector<Note> midiExportNotes (const Song& original)
@@ -595,6 +616,7 @@ std::string toText (const Options& o)
       << "showWhenDone=" << (o.showWhenDone ? 1 : 0) << "\n"
       << "disableMaxPolyphony=" << (o.disableMaxPolyphony ? 1 : 0) << "\n"
       << "moreFormats=" << o.moreFormats << "\n"
+      << (o.midiFile != 0 ? "midiFile=" + std::to_string (o.midiFile) + "\n" : std::string()) // (round 190zz-b: only when set)
       << "channels=" << (int) o.channels << "\n"
       << "saveTempo=" << (o.saveTempo ? 1 : 0) << "\n"
       << "loopMarkers=" << (o.loopMarkers ? 1 : 0) << "\n"
@@ -645,6 +667,7 @@ Options fromText (const std::string& text)
     o.showWhenDone = toInt (kv, "showWhenDone", d.showWhenDone ? 1 : 0) != 0;
     o.disableMaxPolyphony = toInt (kv, "disableMaxPolyphony", d.disableMaxPolyphony ? 1 : 0) != 0;
     o.moreFormats = (std::uint32_t) std::clamp (toInt (kv, "moreFormats", 0), 0, (int) allFormatsMask);
+    o.midiFile = toInt (kv, "midiFile", d.midiFile); // (round 190zz-b)
     o.channels = (Channels) toInt (kv, "channels", (int) d.channels);
     o.saveTempo = toInt (kv, "saveTempo", d.saveTempo ? 1 : 0) != 0;
     o.loopMarkers = toInt (kv, "loopMarkers", d.loopMarkers ? 1 : 0) != 0;
@@ -1484,7 +1507,7 @@ std::string sameAsLastFile (const LastExport& last, const std::string& projectNa
     const auto slash = last.file.find_last_of ("/\\");
     if (slash == std::string::npos)
         return {};
-    return last.file.substr (0, slash + 1) + name + extension (last.options.format);
+    return last.file.substr (0, slash + 1) + name + fileExtension (last.options); // (round 190zz-b: .mid for MID alone)
 }
 
 void applyTail (std::vector<float>& left, std::vector<float>& right, std::int64_t loopFrames, TailMode mode)

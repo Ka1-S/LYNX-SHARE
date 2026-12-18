@@ -772,10 +772,14 @@ Layout distructorLayout()
     using namespace distructorui;
     Layout l;
     l.fl = "Distructor";
-    l.width = 824;
-    l.height = 364;
+    // round 190zz-A (190zv decision O4): FL's form as its DFM places it (Distructor_x64.dll, 924 × 385; NOTES of 190zz-A):
+    // five peak meters (20 wide, x 4 + 224k), the four module columns between them (200 × 321 at x 26 + 224m), under each
+    // column its bar ◀ ⚙ ▶ (y 327, 20 high), then SOFT CLIP OUTPUT and SHOW PEAKMETERS (y 358). The module pages keep
+    // round 190zj's places inside their column (centred: + 2)
+    l.width = 924;
+    l.height = 385;
     auto& v = l.items;
-    constexpr float top = 6.0f, header = 45.0f;
+    constexpr float top = 4.0f, header = 45.0f;
     // the kind (Type: 0…3, 4 = no module) as a 0…1 range; an algorithm / filter type range likewise
     const auto kindRange = [] (LayoutItem i, const char* type, int kind) { return when (std::move (i), type, (kind - 0.5f) / 4.0f, (kind + 0.5f) / 4.0f); };
     // round 190zv: FL draws each module in its kind's colour (knob arcs, power and CENTER / SMOOTH lights, the kind's
@@ -786,20 +790,29 @@ Layout distructorLayout()
         i.colour = colours[std::clamp (kind, 0, 3)];
         return i;
     };
+    for (int k = 0; k <= 4; ++k) // the peak meters (input, then each column's output), shown with SHOW PEAKMETERS
+    {
+        auto meter = when (display (4.0f + 224.0f * (float) k, top, 20, 346, "distrmeter"), "Show peakmeters", 0.5f, 1.0f);
+        meter.steps = k;
+        v.push_back (meter);
+    }
     for (int m = 0; m < 4; ++m)
     {
-        const auto x = 8.0f + 204.0f * (float) m, y0 = top + header;
+        const auto x = 28.0f + 224.0f * (float) m, y0 = top + header;
         const auto* type = setting (m, 0);
-        v.push_back (section (x, top, 196, 322, nullptr, boxed));
+        v.push_back (section (x - 2.0f, top, 200, 321, nullptr, boxed));
+        // the bar under the column: ◀ / ▶ swap the module with its neighbour, ⚙ its menu (Remove; on an empty column "+": Add)
+        auto bar = display (x - 2.0f, top + 323, 200, 20, "distrbar");
+        bar.steps = m;
+        v.push_back (bar);
         // the header: the module kind (a click picks another kind: a new module of it) and its power switch, in the
-        // kind's colour (round 190zv: FL's kind names, DISTORTION / FILTER / CHORUS / SPEAKER, flshots/dm_kind.png)
+        // kind's colour (round 190zv: FL's kind names, DISTORTION / FILTER / CHORUS / SPEAKER, flshots/dm_kind.png; round
+        // 190zz-A: "Speaker", as FL's kind menu)
         for (int kind = 0; kind < 4; ++kind)
         {
             v.push_back (tinted (kindRange (menu (x + 6, top + 10, 140, 26, type, "Distortion|Filter|Chorus|Speaker", { 0.0f, 0.25f, 0.5f, 0.75f }), type, kind), kind));
             v.push_back (tinted (kindRange (toggle (x + 152, top + 12, 38, 22, setting (m, 1), TR_NOOP ("On"), boxed), type, kind), kind));
         }
-        // an empty place: FL's "+" adds a module (after the last one)
-        v.push_back (when (menu (x + 48, top + 286, 100, 24, type, "+|Distortion|Filter|Chorus|Speaker", { 1.0f, 0.0f, 0.25f, 0.5f, 0.75f }), type, 0.875f, 1.0f));
         // the knobs of each page (caption above, as FL draws them)
         for (const auto& page : pages())
         {
@@ -843,15 +856,16 @@ Layout distructorLayout()
         static const char* const gains[4][3] = { { "M1 In", "M1 Mix", "M1 Out" }, { "M2 In", "M2 Mix", "M2 Out" },
                                                  { "M3 In", "M3 Mix", "M3 Out" }, { "M4 In", "M4 Mix", "M4 Out" } };
         static const char* const gainCaptions[3] = { TR_NOOP ("In"), TR_NOOP ("Mix"), TR_NOOP ("Out") };
-        v.push_back (when (section (x + 4, y0 + 221, 188, 54, nullptr, boxed | raised), type, 0.0f, 0.875f));
+        v.push_back (when (section (x + 4, y0 + 219, 188, 52, nullptr, boxed | raised), type, 0.0f, 0.875f));
         for (int j = 0; j < 3; ++j)
         {
             const auto cx = x + 39.0f + 58.5f * (float) j;
-            v.push_back (when (label (cx - 30, y0 + 226, 60, 12, gainCaptions[j]), type, 0.0f, 0.875f));
+            v.push_back (when (label (cx - 30, y0 + 223, 60, 12, gainCaptions[j]), type, 0.0f, 0.875f));
             for (int kind = 0; kind < 4; ++kind)
-                v.push_back (tinted (kindRange (knob (cx, y0 + 256, 28, gains[m][j], gainCaptions[j], 0, noCaption), type, kind), kind));
+                v.push_back (tinted (kindRange (knob (cx, y0 + 252, 28, gains[m][j], gainCaptions[j], 0, noCaption), type, kind), kind));
         }
     }
-    v.push_back (toggle (10, 336, 180, 20, "Clipper", TR_NOOP ("Soft clip output")));
+    v.push_back (toggle (7, 358, 128, 20, "Clipper", TR_NOOP ("Soft clip output")));
+    v.push_back (toggle (140, 358, 140, 20, "Show peakmeters", TR_NOOP ("Show peakmeters")));
     return l;
 }

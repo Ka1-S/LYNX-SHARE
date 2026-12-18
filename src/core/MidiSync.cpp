@@ -278,6 +278,10 @@ void Receiver::reset() noexcept
     pulseSeconds.store (0.0);
     isRunning.store (false);
     fast.store (false);
+    mtcSeen = 0;
+    mtcSeconds.store (0.0);
+    mtcStamp.store (-1.0);
+    mtcLastQuarter.store (-1.0);
 }
 
 void Receiver::pushCommand (Command c, double ticks) noexcept
@@ -398,6 +402,24 @@ bool Receiver::feed (const std::uint8_t* bytes, int size, double seconds) noexce
             sppTicks = positionTicks; // a Continue without an SPP resumes where it stopped
             pushCommand (Command::stop, positionTicks);
             return true;
+        case 0xf1: // round 190zz: an MTC quarter frame
+            if (size >= 2)
+                quarterFrame (bytes[1], seconds);
+            return true;
+        case 0xf0: // round 190zz: MTC's full-frame message (a locate); any other SysEx is not the clock's
+        {
+            if (size < 10 || bytes[1] != 0x7f || bytes[3] != 0x01 || bytes[4] != 0x01 || bytes[9] != 0xf7)
+                return false;
+            const auto code = (bytes[5] >> 5) & 3;
+            const auto rate = mtcRate (code == 0 ? SyncType::mtc24 : code == 1 ? SyncType::mtc25 : code == 2 ? SyncType::mtc2997Drop : SyncType::mtc30);
+            const Timecode tc { bytes[5] & 0x1f, bytes[6] & 0x3f, bytes[7] & 0x3f, bytes[8] & 0x1f };
+            mtcFrame.store (1.0 / rate.fps, std::memory_order_relaxed);
+            mtcSeconds.store ((double) timecodeToFrame (tc, rate) / rate.fps, std::memory_order_relaxed);
+            mtcStamp.store (seconds, std::memory_order_relaxed);
+            mtcSeen = 0;
+            mtcLocates.fetch_add (1, std::memory_order_relaxed);
+            return true;
+        }
         case 0xf2:
             if (size < 3)
                 return true;
@@ -409,6 +431,42 @@ bool Receiver::feed (const std::uint8_t* bytes, int size, double seconds) noexce
         default:
             return false;
     }
+}
+
+void Receiver::quarterFrame (std::uint8_t data, double seconds) noexcept
+{
+    const auto piece = (data >> 4) & 7;
+    if (piece == 0)
+        mtcSeen = 0; // (a sequence starts: the pieces before belong to the last one)
+    mtcPieces[(std::size_t) piece] = (std::uint8_t) (data & 0x0f);
+    mtcSeen = (std::uint8_t) (mtcSeen | (1u << piece));
+    mtcLastQuarter.store (seconds, std::memory_order_relaxed);
+    if (piece != 7 || mtcSeen != 0xff)
+        return;
+    const auto& p = mtcPieces;
+    const auto code = (p[7] >> 1) & 3;
+    const auto rate = mtcRate (code == 0 ? SyncType::mtc24 : code == 1 ? SyncType::mtc25 : code == 2 ? SyncType::mtc2997Drop : SyncType::mtc30);
+    const Timecode tc { p[6] | ((p[7] & 1) << 4), p[4] | ((p[5] & 3) << 4), p[2] | ((p[3] & 3) << 4), p[0] | ((p[1] & 1) << 4) };
+    // the timecode is the frame piece 0 was sent on; piece 7 comes 7 quarter frames later
+    mtcFrame.store (1.0 / rate.fps, std::memory_order_relaxed);
+    mtcSeconds.store ((double) timecodeToFrame (tc, rate) / rate.fps + 7.0 / (4.0 * rate.fps), std::memory_order_relaxed);
+    mtcStamp.store (seconds, std::memory_order_relaxed);
+    mtcSeen = 0;
+}
+
+bool Receiver::mtcRunning (double now) const noexcept
+{
+    const auto last = mtcLastQuarter.load (std::memory_order_relaxed);
+    return last >= 0.0 && now - last < 0.25 && mtcKnown();
+}
+
+double Receiver::mtcSecondsAt (double now) const noexcept
+{
+    const auto stamp = mtcStamp.load (std::memory_order_relaxed);
+    const auto base = mtcSeconds.load (std::memory_order_relaxed);
+    if (stamp < 0.0 || ! mtcRunning (now))
+        return base;
+    return base + std::clamp (now - stamp, 0.0, 0.15);
 }
 
 std::string statusText (const Receiver& r, double now)

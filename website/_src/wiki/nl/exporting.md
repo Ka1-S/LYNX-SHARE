@@ -1,9 +1,9 @@
 ---
-source: ab7feb140b
+source: caf3b50c7b
 ---
 ![Het exportvenster met WAV gekozen: bereik, staart en bestanden links, formaat rechts, mixopties eronder](/assets/img/wiki/export.webp)
 
-Alles wat LYNX SHARE verlaat gaat via `Bestand › Exporteren`. De audioformaten (WAV, MP3, OGG, FLAC, AIFF en M4A) delen één exportvenster. MIDI, FL Studio-projecten, Ableton Live-sets, DAWproject-bestanden en gezipte projecten hebben eigen items in hetzelfde menu.
+Alles wat LYNX SHARE verlaat gaat via `Bestand › Exporteren`. De audioformaten (WAV, MP3, OGG, FLAC, AIFF en M4A) delen één exportvenster. MIDI, FL Studio-projecten, Ableton Live-sets, DAWproject-bestanden en gezipte projecten hebben eigen items in hetzelfde menu. Het formaat `MID` in het exportvenster schrijft de noten als MIDI-bestand, alleen of naast de audio (`Ook opslaan`), en `Bestand › Exporteren › MIDI-bestand...` opent het venster met `MID` gekozen.
 
 ## Het nummer als WAV exporteren
 

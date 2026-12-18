@@ -438,6 +438,22 @@ jobs:
           cat lv2scan.txt
           grep -q '^result=OK' lv2scan.txt
 
+      # Round 190zz (ledger F-jackAlsa 8d0c9e): the JACK device type opened for real in CI. jackd2's dummy backend needs no
+      # sound card, kernel module or real-time rights: LYNX --devicetest opens "system" through JACK, output and input, and
+      # must get its callbacks for a second. (ALSA still needs a card: snd-dummy is not loaded on GitHub's runners.)
+      - name: JACK device (jackd dummy backend)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends jackd2 > /dev/null
+          jackd --no-realtime -n lynxci -d dummy -r 48000 -p 256 > jackd.log 2>&1 &
+          jack=$!; sleep 3
+          JACK_DEFAULT_SERVER=lynxci LYNX_PROFILE_DIR="$PWD/jack-profile" perl -e 'alarm shift; exec @ARGV' 120 \
+            xvfb-run -a build/LYNX_artefacts/Release/LYNX --devicetest JACK system "$PWD/jack.txt" system || true
+          kill "$jack" || true
+          cat jack.txt || true; echo "--- jackd"; cat jackd.log || true
+          grep -Eq '^callbacks=[1-9]' jack.txt
+
       # Round 190wx (0.1.35 robustness, audit W5): damaged files never crash, hang, fill the disk or take the RAM. Small
       # damaged files (deep JSON / XML, a .dawproject clip that refers to itself, an SFZ that includes itself or doubles its
       # defines, a WAV whose data size lies, MIDI floods and a MIDI file without a time division) are opened the way File ›
@@ -584,6 +600,36 @@ jobs:
             grep -q '^result=OK' "$report" || status=1
           done
           exit $status
+
+      # Round 190zz (ledger H-au 48a76e): Audio Unit hosting on macOS. Apple's own Audio Units (part of macOS: no download,
+      # no licence) through LYNX's host, one process each with a time limit (--hostlifecycle, engine/HostingTests.cpp): scan,
+      # load, process (finite output), state (saved and loaded back), params (set and read back), latency, MIDI, reload. An
+      # instrument (DLSMusicDevice) must sound after its notes. hosting-au-*.json are an artifact.
+      - name: Audio Unit hosting (Apple's own Audio Units)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX
+          status=0; k=0
+          for id in "AudioUnit:Effects/aufx,dely,appl" "AudioUnit:Effects/aufx,lpas,appl" "AudioUnit:Effects/aufx,mrev,appl" \
+                    "AudioUnit:Effects/aufx,dcmp,appl" "AudioUnit:Synths/aumu,dls ,appl"; do
+            k=$((k + 1)); out="$PWD/hosting-au-$k.json"
+            LYNX_PROFILE_DIR="$PWD/au-profile-$k" LYNX_TEST_MODE=1 perl -e 'alarm shift; exec @ARGV' 300 "$bin" --hostlifecycle "$id" "$out" \
+              --cases scan,load,process,state,params,latency,midi,reload || true
+            echo "--- $id"; cat "$out" 2>/dev/null || { echo "(no report)"; cat "$out.progress" 2>/dev/null; }
+            echo
+            grep -q '"fail":0' "$out" 2>/dev/null && grep -q '"scan":{"status":"pass"' "$out" || status=1
+          done
+          exit $status
+
+      - name: Upload the Audio Unit hosting reports
+        if: always() && runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hosting-au
+          path: hosting-au-*.json
+          retention-days: 7
+          if-no-files-found: ignore
 
       # (the gold step above continues on error so that every later step runs; its failure fails the job here)
       - name: Gold renders result

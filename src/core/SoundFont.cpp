@@ -692,6 +692,7 @@ const SincTable& sinc16()
 }
 
 // SF2 volume envelope: attack linear in amplitude (or dB-linear: "EMU"), decay / release linear in dB over 100 dB
+// (round 190zz-b: over `range` dB — 96, FluidSynth's and FL's 960 cB scale, from sf::envelope96Rev on; 100 before)
 struct AmpEnv
 {
     enum Stage : std::uint8_t { delay, attack, hold, decay, sustain, release, done };
@@ -702,13 +703,17 @@ struct AmpEnv
     float db = 100;            // current attenuation (decay / sustain / release)
     float attackLevel = 0;     // current amplitude in the attack
     bool emu = false;
+    float range = 100.0f;      // round 190zz-b: the dB a decay / release stage falls in its time (96 or 100)
 
-    void start (float d, float a, float h, float dc, float sGain, float r, bool emuCurve) noexcept
+    void start (float d, float a, float h, float dc, float sGain, float r, bool emuCurve, bool scale96 = false) noexcept
     {
         delayS = d, attackS = a, holdS = h, decayS = dc, releaseS = std::max (minRelease, r);
+        range = scale96 ? 96.0f : 100.0f;
         sustainDb = sGain <= 1.0e-5f ? 100.0f : std::clamp (-20.0f * std::log10 (sGain), 0.0f, 100.0f);
+        if (scale96) // (FluidSynth: sustain 1 − cB / 1000 of the 960 cB scale)
+            sustainDb = sGain <= 1.0e-5f ? range : std::min (sustainDb * 0.96f, range);
         emu = emuCurve;
-        stage = delay, t = 0, db = 100, attackLevel = 0;
+        stage = delay, t = 0, db = range, attackLevel = 0;
         advance (0);
     }
 
@@ -719,7 +724,7 @@ struct AmpEnv
             case delay: return 0.0f;
             case attack: return attackLevel;
             case done: return 0.0f;
-            default: return db >= 100.0f ? 0.0f : dbToGain (-db);
+            default: return db >= range ? 0.0f : dbToGain (-db);
         }
     }
 
@@ -728,9 +733,9 @@ struct AmpEnv
         if (stage == done || stage == release)
             return;
         if (stage == delay)
-            db = 100.0f;
+            db = range;
         else if (stage == attack)
-            db = attackLevel <= 1.0e-5f ? 100.0f : -20.0f * std::log10 (attackLevel);
+            db = attackLevel <= 1.0e-5f ? range : -20.0f * std::log10 (attackLevel);
         stage = release, t = 0;
     }
 
@@ -769,19 +774,19 @@ struct AmpEnv
                     break;
                 case decay:
                 {
-                    db = decayS > 0.0f ? (float) (100.0 * t / decayS) : 100.0f;
+                    db = decayS > 0.0f ? (float) ((double) range * t / decayS) : range;
                     if (db < sustainDb)
                         return;
-                    db = sustainDb, stage = sustainDb >= 100.0f ? done : sustain;
+                    db = sustainDb, stage = sustainDb >= range ? done : sustain;
                     return;
                 }
                 case sustain:
                     return;
                 case release:
                 {
-                    db += (float) (100.0 * dt / releaseS);
+                    db += (float) ((double) range * dt / releaseS);
                     dt = 0;
-                    if (db >= 100.0f)
+                    if (db >= range)
                         stage = done;
                     return;
                 }
@@ -1139,6 +1144,7 @@ public:
         polyLimit.store (channel.maxPolyphony > 0 ? channel.maxPolyphony : 0, std::memory_order_relaxed);
         voiceProps.store (channel.engineRev >= 5, std::memory_order_relaxed);
         qGain.store (channel.engineRev >= 24, std::memory_order_relaxed);
+        envelope96.store (channel.engineRev >= envelope96Rev, std::memory_order_relaxed); // (round 190zz-b)
     }
 
     // Issue #271 (round 190qo): FL's SoundFont Player follows a slide note's velocity and pan on the sounding note (FL
@@ -1692,7 +1698,8 @@ private:
         if (param (pDecay) > 0.0f) decay = knobSeconds (param (pDecay));
         if (param (pSustain) > 0.0f) sustainGain = param (pSustain);
         if (param (pRelease) > 0.0f) rel = knobSeconds (param (pRelease));
-        v.amp.start (mt (r.ampEnv.delay, 0.0f, 33), attack, hold, decay, sustainGain, rel, param (pEmuEnvelope) >= 0.5f);
+        v.amp.start (mt (r.ampEnv.delay, 0.0f, 33), attack, hold, decay, sustainGain, rel, param (pEmuEnvelope) >= 0.5f,
+                     ! r.sfz && envelope96.load (std::memory_order_relaxed)); // (round 190zz-b)
         v.mod.start (mt (r.modEnv.delay, 0.0f, 25), mt (r.modEnv.attack, 0.0f, 26), keyAdjust (mt (r.modEnv.hold, r.modEnv.keynumToHold, 27), r.modEnv.keynumToHold),
                      keyAdjust (mt (r.modEnv.decay, r.modEnv.keynumToDecay, 28), r.modEnv.keynumToDecay),
                      v.modulated ? std::clamp (r.modEnv.sustain - g[29] / 1000.0f, 0.0f, 1.0f) : r.modEnv.sustain, mt (r.modEnv.release, 0.0f, 30));
@@ -1783,6 +1790,7 @@ private:
     {
         return qDb > 2.24f ? dbToGain (-0.5f * (qDb - 2.24f)) : 1.0f;
     }
+    std::atomic<bool> envelope96 { false }; // (round 190zz-b: ChannelDef::engineRev >= sf::envelope96Rev)
 
     std::uint32_t startingId = 0; // (the note id startNote gives its voices)
     float startingVelocity01 = 0.78125f; // (issue #271: the note's velocity, unrounded, for FL's velocity law)

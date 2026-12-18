@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Dois extras do LYNX SHARE tornam o app jogável sem mouse e teclado. Os dois vêm desligados até você ligá-los, e podem ser ignorados sem custo algum.
@@ -26,7 +26,7 @@ Para tocar notas com o dedo, veja o teclado de toque em [Controladores MIDI](/wi
 
 ## Controle de videogame
 
-Um controle de videogame comanda o transporte e pode ser vinculado a qualquer controle. Funciona no Windows com controles estilo Xbox. Em outros sistemas, marcar a opção mostra `Controles de videogame ainda não são compatíveis com este sistema. Use um controlador MIDI em vez disso.`
+Um controle de videogame comanda o transporte e pode ser vinculado a qualquer controle. Funciona no Windows e no Linux com controles estilo Xbox. No macOS, marcar a opção mostra `Controles de videogame ainda não são compatíveis com este sistema. Use um controlador MIDI em vez disso.`
 
 1. Ligue o controle.
 2. Abra `Opções › Configurações de MIDI...` (`F10`) e marque `Usar um controle de videogame`.

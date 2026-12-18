@@ -11,6 +11,6 @@
 <p>그러면 LYNX SHARE가 클럭의 템포, Start, Continue, Stop, Song Position Pointer를 따라갑니다. 작은 타이밍 흔들림마다 튀지 않도록 몇 박에 걸쳐 템포를 평균하고, 0.1 BPM 미만의 변화는 무시합니다. 박에서 벗어나면 속도를 조금 바꿔서 되돌아옵니다. 차이가 크면 올바른 위치로 점프합니다.</p>
 <p><code>외부 동기화 오프셋(밀리초)</code>는 양수이면 LYNX SHARE를 늦게, 음수이면 일찍 재생합니다. 아래 줄에 상태가 표시됩니다. <code>클럭 없음</code>, <code>준비됨, 클럭 없음</code>, <code>Receiving clock ... BPM</code>, <code>Running: beat ..., ... BPM</code>, <code>클럭이 너무 빠릅니다!</code> 중 하나입니다.</p>
 <h2 id="good-to-know">알아 두기</h2>
-<ul><li>LYNX SHARE는 MTC를 보낼 수는 있지만 따라갈 수는 없습니다. 외부를 따라가려면 MIDI 클럭을 쓰세요.</li><li>클럭이 정한 템포는 오디오 클립의 크기를 바꾸지 않습니다. 오디오가 맞아야 한다면 프로젝트에서 최종 템포를 설정하세요.</li><li>동기 신호를 보내면서 하드웨어 신스에 노트도 연주할 수 있습니다. <a href="/wiki/hardware-synth/">하드웨어 신스 연주하기</a>를 참고하세요.</li></ul>
+<ul><li>MIDI 클럭이 오지 않을 때 LYNX SHARE는 같은 입력의 MIDI 타임코드도 따릅니다. 타임코드 위치에서 시작해 프로젝트 자체 템포로 재생하고(MTC에는 템포가 없습니다), 두 프레임 안으로 맞춰 두며, 타임코드가 멈추면 함께 멈춥니다. 아래 줄에는 &quot;MIDI 타임코드를 따르는 중&quot;과 위치가 표시됩니다.</li><li>클럭이 정한 템포는 오디오 클립의 크기를 바꾸지 않습니다. 오디오가 맞아야 한다면 프로젝트에서 최종 템포를 설정하세요.</li><li>동기 신호를 보내면서 하드웨어 신스에 노트도 연주할 수 있습니다. <a href="/wiki/hardware-synth/">하드웨어 신스 연주하기</a>를 참고하세요.</li></ul>
 <h2 id="related">관련 문서</h2>
 <ul><li><a href="/wiki/midi-controllers/">MIDI 컨트롤러</a></li><li><a href="/wiki/hardware-synth/">하드웨어 신스 연주하기</a></li><li><a href="/wiki/audio-setup/">오디오 설정</a></li></ul>

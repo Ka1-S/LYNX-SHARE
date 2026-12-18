@@ -285,13 +285,15 @@ TEST (lmms190tx_effects_and_instrument_chains)
     const auto& s = *r.song;
     // the track's own chain: an insert of its own in front of mixer channel 1
     CHECK (s.mixer.size() == 3 && s.channels[0].mixerTrack == 2 && ! s.mixer[2].toMaster && s.mixer[2].sends.size() == 1 && s.mixer[2].sends[0].target == 1);
-    CHECK (s.mixer[2].effects.size() == 2 && s.mixer[2].effects[0].kind == EffectKind::utility && s.mixer[2].effects[1].kind == EffectKind::utility);
+    // (round 190zz-b: caps Plate2x2 is no longer dropped: LYNX's Reverb, listed as approximated)
+    CHECK (s.mixer[2].effects.size() == 3 && s.mixer[2].effects[0].kind == EffectKind::utility && s.mixer[2].effects[1].kind == EffectKind::reverb
+           && s.mixer[2].effects[2].kind == EffectKind::utility);
     // Amplifier 200 %, pan −50: left ×2, right ×1 (LMMS's linear balance); the matrix swaps L / R, switched off, wet 50 %
     const auto& amp = s.mixer[2].effects[0].params;
     CHECK (std::abs (amp[2] - 1.0f) < 1.0e-6f && std::abs (amp[5] - 0.75f) < 1.0e-6f && std::abs (amp[3] - 0.5f) < 1.0e-6f);
-    const auto& m = s.mixer[2].effects[1];
+    const auto& m = s.mixer[2].effects[2];
     CHECK (! m.enabled && std::abs (m.mix - 0.5f) < 1.0e-6f && std::abs (m.params[2] - 0.5f) < 1.0e-6f && std::abs (m.params[3] - 0.75f) < 1.0e-6f);
-    CHECK (has (r.report.droppedEffects, "LADSPA Plate2x2 (caps)") && has (r.report.converted, "Amplifier"));
+    CHECK (has (r.report.approximated, "LADSPA Plate2x2 (caps)") && ! has (r.report.droppedEffects, "Plate2x2") && has (r.report.converted, "Amplifier"));
 }
 
 TEST (lmms190tx_automation_tempo_and_lmms13_names)

@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Twee extra's van LYNX SHARE maken de app bespeelbaar zonder muis en toetsenbord. Beide staan uit totdat je ze aanzet, en je kunt ze zonder nadeel negeren.
@@ -26,7 +26,7 @@ Om noten met een vinger te spelen, zie het touchtoetsenbord in [MIDI-controllers
 
 ## Gamecontroller
 
-Een gamecontroller bedient het transport en kan aan elke regelaar worden gekoppeld. Het werkt op Windows met controllers in Xbox-stijl. Op andere systemen toont het aanvinken `Gamecontrollers worden op dit systeem nog niet ondersteund. Gebruik in plaats daarvan een MIDI-controller.`
+Een gamecontroller bedient het transport en kan aan elke regelaar worden gekoppeld. Het werkt op Windows en Linux met controllers in Xbox-stijl. Op macOS toont het aanvinken `Gamecontrollers worden op dit systeem nog niet ondersteund. Gebruik in plaats daarvan een MIDI-controller.`
 
 1. Sluit de controller aan.
 2. Open `Opties › MIDI-instellingen...` (`F10`) en vink `Een gamecontroller gebruiken` aan.

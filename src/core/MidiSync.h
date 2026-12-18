@@ -10,6 +10,8 @@
 #include <atomic>
 #include <cstdint>
 #include <string>
+#include <vector>
+#include <algorithm>
 
 #include "core/LiveEventQueue.h"
 
@@ -160,6 +162,18 @@ public:
     double ticksAt (double seconds) const noexcept;
     // Transport commands for the audio thread (start / stop / continue / SPP), oldest first.
     bool popCommand (Command& c, double& ticks) noexcept;
+
+    // Round 190zz (ledger F-midiSync a92e05; a LYNX extra: FL's External clock sync follows MIDI clock only, REA 165f):
+    // MIDI Time Code in. Eight quarter frames (F1) make a timecode, the full-frame SysEx (F0 7F 7F 01 01 hh mm ss ff F7)
+    // sets one at once; the rate comes with it (24 / 25 / 29.97 drop / 30). MTC carries no tempo: the engine plays from the
+    // position at the song's own tempo. `mtcSecondsAt` = the master's position at `now` (the last whole timecode, +7/4 of a
+    // frame for the quarter frames' own time, + the time since, at most 0.15 s ahead); `mtcRunning` = quarter frames came in
+    // the last 0.25 s; `mtcLocated` counts the full-frame messages (a locate while stopped).
+    bool mtcRunning (double now) const noexcept;
+    double mtcSecondsAt (double now) const noexcept;
+    bool mtcKnown() const noexcept { return mtcStamp.load (std::memory_order_relaxed) >= 0.0; }
+    double mtcFrameSeconds() const noexcept { return mtcFrame.load (std::memory_order_relaxed); }
+    std::uint32_t mtcLocated() const noexcept { return mtcLocates.load (std::memory_order_relaxed); }
     bool tooFast() const noexcept { return fast.load (std::memory_order_relaxed); }   // over 522 BPM (FL: "Clock is too fast !")
 
     static constexpr int window = 96;          // pulses in the tempo estimate (four beats)
@@ -180,6 +194,12 @@ private:
 
     std::atomic<double> tempo { 0.0 }, lastPulse { -1.0 }, lastPulseTicks { 0.0 }, pulseSeconds { 0.0 };
     std::atomic<bool> isRunning { false }, fast { false };
+    // MTC in (round 190zz): MIDI thread state, then what the engine reads
+    void quarterFrame (std::uint8_t data, double seconds) noexcept;
+    std::array<std::uint8_t, 8> mtcPieces {};
+    std::uint8_t mtcSeen = 0; // (bit per piece of the sequence under way)
+    std::atomic<double> mtcSeconds { 0.0 }, mtcStamp { -1.0 }, mtcLastQuarter { -1.0 }, mtcFrame { 0.04 };
+    std::atomic<std::uint32_t> mtcLocates { 0 };
     struct Pending
     {
         Command command = Command::none;
@@ -200,4 +220,92 @@ double fitBpm (const double* times, int count) noexcept;
 // plugins on transport" on (FUN_011c89c0, REA_rodada167l §6): midiOutShortMsg (0x7bb0 + ch) = CC 123 value 0 on the
 // 16 channels, nothing else (no CC 64, unlike the init / after-render reset). `out` gets 16 × 3 bytes.
 void transportNotesOff (std::array<std::uint8_t, 48>& out) noexcept;
+// --- SysEx to the hardware ports (round 190zz, ledger F-midiOutPort 747c2e) -----------------------------------------
+// The port pipeline (a plugin's output → the rack → MidiSyncIo's queue → the sender thread) carries fixed 3-byte
+// messages, so a SysEx (F0 … F7) a plugin sends to its wrapper's output port goes in pieces of up to 3 bytes, all at
+// the same sample: the first starts with F0, the next ones hold data bytes only (< 0x80), the last ends with F7. The
+// sender joins them and sends the whole message once its F7 arrives. A piece that went missing (a queue was full) never
+// lets a cut message out: the audio side skips the rest of a message once a piece was dropped, and the joiner throws
+// away a message that a new F0 or any status byte interrupts, and one that passes its byte limit.
+constexpr int sysexPieceCount (int size) noexcept { return size <= 0 ? 0 : (size + 2) / 3; }
+// Whole SysEx (F0 … F7, data bytes between) that can go out as pieces.
+inline bool sysexSendable (const std::uint8_t* bytes, int size) noexcept
+{
+    if (bytes == nullptr || size < 2 || bytes[0] != 0xF0 || bytes[size - 1] != 0xF7)
+        return false;
+    for (int k = 1; k < size - 1; ++k)
+        if (bytes[k] >= 0x80)
+            return false;
+    return true;
+}
+// Piece `index` of a SysEx of `size` bytes: its first byte and its length (1…3).
+inline int sysexPiece (const std::uint8_t* bytes, int size, int index, std::array<std::uint8_t, 3>& out) noexcept
+{
+    const auto from = index * 3, n = std::min (3, size - from);
+    out = { bytes[from], n > 1 ? bytes[from + 1] : std::uint8_t { 0 }, n > 2 ? bytes[from + 2] : std::uint8_t { 0 } };
+    return n;
+}
+// A port message that is a SysEx piece (an F0 start, a data continuation, or a last piece that is the F7 alone)
+inline bool isSysexPiece (const std::uint8_t* bytes, int size) noexcept
+{
+    return bytes != nullptr && size >= 1 && (bytes[0] == 0xF0 || bytes[0] == 0xF7 || bytes[0] < 0x80);
+}
+
+// The sender thread's joiner, one per output device (not real-time: it owns a buffer reserved once).
+class SysexJoiner
+{
+public:
+    static constexpr std::size_t maxBytes = 65536;
+    enum class Result
+    {
+        notSysex, // a channel message: send it as it is
+        piece,    // taken, the message goes on
+        complete, // message() holds a whole F0 … F7
+        dropped   // a broken piece or an over-long message: nothing to send
+    };
+    Result feed (const std::uint8_t* bytes, int size)
+    {
+        if (! isSysexPiece (bytes, size))
+        {
+            if (open)
+                cut++;
+            open = false;
+            return Result::notSysex;
+        }
+        if (bytes[0] == 0xF0)
+        {
+            if (open)
+                cut++;
+            buffer.clear();
+            if (buffer.capacity() < 256)
+                buffer.reserve (256);
+            open = true;
+        }
+        else if (! open)
+            return Result::dropped; // (a stray continuation: its start was lost)
+        for (int k = 0; k < size; ++k)
+        {
+            if (buffer.size() >= maxBytes || (k > 0 && bytes[k] >= 0x80 && bytes[k] != 0xF7))
+            {
+                open = false;
+                cut++;
+                return Result::dropped;
+            }
+            buffer.push_back (bytes[k]);
+            if (bytes[k] == 0xF7)
+            {
+                open = false;
+                return k + 1 == size ? Result::complete : (cut++, Result::dropped);
+            }
+        }
+        return Result::piece;
+    }
+    const std::vector<std::uint8_t>& message() const noexcept { return buffer; }
+    int cutCount() const noexcept { return cut; }
+
+private:
+    std::vector<std::uint8_t> buffer;
+    bool open = false;
+    int cut = 0;
+};
 } // namespace lynx::midisync

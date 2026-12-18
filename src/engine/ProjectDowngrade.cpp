@@ -159,6 +159,28 @@ void addOnce (juce::StringArray& list, const juce::String& item)
 
 void flattenEffects (juce::var& root, const juce::StringArray& kinds, const char* loss, Losses& lost);
 
+// Round 190zz-b (G-lynxDowngrade 9c4643: "a LYNX-only instrument missing in the old release becomes a silent Sampler,
+// Tetra in 0.1.27: -19 dB"): a channel whose instrument the release lacks still sounds there when it is frozen — a
+// channel freeze ("freeze", round 190ay) is read by every release a copy is for, and plays its rendered audio in the
+// instrument's place. Such channels are named apart (nothing lost while they stay frozen); for the others, one more line
+// says how to keep their sound (freeze them, then save the copy). Track and levels freezes are not counted: the older
+// releases drop or do not read them.
+bool playsFrozenAudio (const juce::DynamicObject& c)
+{
+    const auto f = c.getProperty ("freeze");
+    return f.isObject() && f["stems"].isArray() && f["stems"].size() > 0;
+}
+
+void standInLines (const juce::StringArray& frozen, const juce::StringArray& silent, Losses& lost)
+{
+    if (! frozen.isEmpty())
+        lost.push_back ({ TR_NOOP ("Frozen channels of an instrument this release lacks play their frozen audio there (Unfreeze would leave them silent): {0}"),
+                          listOf (frozen), false });
+    if (! silent.isEmpty())
+        lost.push_back ({ TR_NOOP ("To keep their sound in this release, freeze these channels (channel menu › Freeze) and save the copy again: {0}"),
+                          listOf (silent), true });
+}
+
 // Rollup 0.1.30 (round 190il): what the other 0.1.30 rounds save that 0.1.28 cannot hold (round 190hq's step above
 // knew only its own). Each loss is reported only when the project has it.
 void toRelease0128FromRollup030 (juce::var& root, Losses& lost)
@@ -187,12 +209,19 @@ void toRelease0128FromRollup030 (juce::var& root, Losses& lost)
     // (silent) keeps the channel, its notes and its routing; DirectWave states (rounds 190hz / 190ii) get their short zone
     // records completed as DirectWave reads them, since 0.1.28 skipped them (FL's version-36 programs lost their loops)
     {
-        juce::StringArray tetra, helix, braid;
+        juce::StringArray tetra, helix, braid, frozen, silent; // (round 190zz-b: frozen / silent)
         forEachChannel (root, [&] (juce::DynamicObject& c, int i) {
             const auto instrument = c.getProperty ("instrument").toString();
             if (instrument == "tetra" || instrument == "helix" || instrument == "braid") // (rollup step 3: Helix, round 190ja, as Tetra; Braid, 190ko; LYNX Model, 190ni: the 0.1.30 step)
             {
-                (instrument == "tetra" ? tetra : instrument == "helix" ? helix : braid).add (channelName (juce::var (&c), i));
+                const auto name = channelName (juce::var (&c), i);
+                if (playsFrozenAudio (c))
+                    frozen.add (name);
+                else
+                {
+                    (instrument == "tetra" ? tetra : instrument == "helix" ? helix : braid).add (name);
+                    silent.add (name);
+                }
                 c.setProperty ("instrument", "sampler");
                 drop (c, "modelParams");
                 drop (c, "pluginState");
@@ -218,6 +247,7 @@ void toRelease0128FromRollup030 (juce::var& root, Losses& lost)
             lost.push_back ({ TR_NOOP ("Helix is not in this release: its channels become empty Samplers and play nothing: {0}"), listOf (helix), true });
         if (! braid.isEmpty())
             lost.push_back ({ TR_NOOP ("Braid is not in this release: its channels become empty Samplers and play nothing: {0}"), listOf (braid), true });
+        standInLines (frozen, silent, lost);
     }
 
     // notes: index 19 holds a note's MPE curves (round 190hy); rollup step 11: index 20 its FL note repeat (round 190ma,
@@ -1165,7 +1195,7 @@ void toRelease0128FromRollup030 (juce::var& root, Losses& lost)
     }
 }
 
-// --- 0.1.29 / 0.1.30 → 0.1.28 ------------------------------------------------------------------------------------------
+// --- 0.1.30 → 0.1.29 / 0.1.28 (one format) ------------------------------------------------------------------------------------------
 void toRelease0128 (juce::var& root, Losses& lost)
 {
     auto& o = *objectOf (root);
@@ -1608,11 +1638,11 @@ void toRelease0130 (juce::var& root, Losses& lost)
     // round 190ni: LYNX Model. 0.1.30 would play an unknown instrument as its basic synth: an empty Sampler (silent) keeps
     // the channel, its notes and its routing, as Tetra / Helix / Braid in the copy for 0.1.28
     {
-        juce::StringArray lynxModel;
+        juce::StringArray lynxModel, frozen; // (round 190zz-b: frozen channels keep their sound)
         forEachChannel (root, [&] (juce::DynamicObject& c, int i) {
             if (c.getProperty ("instrument").toString() != "lynxmodel")
                 return;
-            lynxModel.add (channelName (juce::var (&c), i));
+            (playsFrozenAudio (c) ? frozen : lynxModel).add (channelName (juce::var (&c), i));
             c.setProperty ("instrument", "sampler");
             drop (c, "modelParams");
             drop (c, "pluginState");
@@ -1620,6 +1650,7 @@ void toRelease0130 (juce::var& root, Losses& lost)
         });
         if (! lynxModel.isEmpty())
             lost.push_back ({ TR_NOOP ("LYNX Model is not in this release: its channels become empty Samplers and play nothing: {0}"), listOf (lynxModel), true });
+        standInLines (frozen, lynxModel, lost);
     }
 
     // round 190ov: FL automation clips linked to several controls (target links on an FL import). 0.1.30 plays target links
@@ -3098,7 +3129,12 @@ struct Step
     void (*apply) (juce::var&, Losses&);
 };
 // newest first: a copy for release R runs every step down to R's
-constexpr Step steps[] = { { "0.1.33", toRelease0133 }, { "0.1.32", toRelease0132 }, { "0.1.31", toRelease0131 }, { "0.1.30", toRelease0130 }, { "0.1.28", toRelease0128 }, { "0.1.27", toRelease0127 } };
+// Round 190zz-b (G-lynxDowngrade 8b3e08): 0.1.29 (v0.1.29-alpha, 2026-11-15, eight hours after 0.1.28) was 0.1.28's hotfix
+// (the Updater's "Go back", the first block of playback): its project format is 0.1.28's, so its copy is the 0.1.28 copy
+// stamped 0.1.29 (the 0.1.28 entry then changes nothing more).
+void sameFormatAs0129 (juce::var&, Losses&) {}
+constexpr Step steps[] = { { "0.1.33", toRelease0133 }, { "0.1.32", toRelease0132 }, { "0.1.31", toRelease0131 }, { "0.1.30", toRelease0130 },
+                           { "0.1.29", toRelease0128 }, { "0.1.28", sameFormatAs0129 }, { "0.1.27", toRelease0127 } };
 } // namespace
 
 // Round 190tj (issue #358, core/ItemNotes.h): the Notes window's notes on Playlist tracks, Mixer inserts, markers and

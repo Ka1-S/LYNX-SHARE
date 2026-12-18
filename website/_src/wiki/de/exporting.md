@@ -1,9 +1,9 @@
 ---
-source: ab7feb140b
+source: caf3b50c7b
 ---
 ![Das Export-Fenster mit gewähltem WAV: Bereich, Ausklang und Dateien links, Format rechts, Mix-Optionen darunter](/assets/img/wiki/export.webp)
 
-Alles, was LYNX SHARE verlässt, läuft über `Datei › Exportieren`. Die Audioformate (WAV, MP3, OGG, FLAC, AIFF und M4A) teilen sich ein Export-Fenster. MIDI, FL-Studio-Projekte, Ableton-Live-Sets, DAWproject-Dateien und gezippte Projekte haben eigene Einträge im selben Menü.
+Alles, was LYNX SHARE verlässt, läuft über `Datei › Exportieren`. Die Audioformate (WAV, MP3, OGG, FLAC, AIFF und M4A) teilen sich ein Export-Fenster. MIDI, FL-Studio-Projekte, Ableton-Live-Sets, DAWproject-Dateien und gezippte Projekte haben eigene Einträge im selben Menü. Das Format `MID` im Exportfenster schreibt die Noten als MIDI-Datei, allein oder neben dem Audio (`Auch speichern`), und `Datei › Exportieren › MIDI-Datei...` öffnet das Fenster mit `MID` gewählt.
 
 ## Den Song als WAV exportieren
 

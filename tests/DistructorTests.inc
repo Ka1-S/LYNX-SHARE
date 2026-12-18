@@ -135,7 +135,7 @@ TEST (distructor190zj_module_controls_in_the_state)
 
     const auto* table = stateparams::tableFor (EffectKind::distructor);
     CHECK (table != nullptr);
-    CHECK ((int) table->params.size() == maxModules * stateControlsPerModule);
+    CHECK ((int) table->params.size() == maxModules * stateControlsPerModule + 1); // (round 190zz-A: + SHOW PEAKMETERS)
     CHECK (table->name (stateControlOfControl (0, 16)) == std::string ("M1 Fast dist pre amp"));
     CHECK (table->name (stateControlIndex (3, 0)) == std::string ("M4 Type"));
     CHECK (stateControlOfControl (0, 37) == -1); // In / Mix / Out stay slot parameters
@@ -253,4 +253,151 @@ TEST (distructor190zj_module_controls_in_the_state)
             CHECK (moved != withModule);
             CHECK (render (withModule) != render (moved));
         }
+}
+
+// Round 190zz-A (190zv decision O4): FL's module bar (Distructor_x64.dll's editor, REA in the round's NOTES): ◀ / ▶ swap
+// neighbouring modules (wrapping), the ⚙ menu removes / adds one, every module keeps its FL parameter block (the state's
+// processing-order list), SHOW PEAKMETERS is the state's last byte; the meters read the input and each module's output
+TEST (distructor190zz_module_bar_and_meters)
+{
+    using namespace lynx;
+    using namespace lynx::distructor;
+    // FL's own saved states: the blocks of moved modules (presets Smooth fold, Subtle) and SHOW PEAKMETERS
+    {
+        State st;
+        st.modules = { defaultModule (ModuleType::filter), defaultModule (ModuleType::distortion) };
+        st.order = { 1, 0, 2, 3 };
+        const auto bytes = serialize (st);
+        CHECK (bytes.back() == 1); // (on: what LYNX always wrote)
+        const auto back = parse (bytes);
+        CHECK (back && back->order == st.order && back->meters);
+        auto off = st;
+        off.meters = false;
+        const auto offBytes = serialize (off);
+        CHECK (offBytes.size() == bytes.size() && offBytes.back() == 0);
+        CHECK (parse (offBytes) && ! parse (offBytes)->meters);
+        auto v4 = offBytes; // a version-4 state has no such byte: on
+        v4[0] = 4;
+        v4.pop_back();
+        CHECK (parse (v4) && parse (v4)->meters);
+        CHECK (columnOfBlock (st, 0) == 1 && columnOfBlock (st, 1) == 0 && columnOfBlock (st, 3) == 3);
+        // FL's automation follows the module's block: FL parameter 49 + 37 (block 1's Mix) is column 0's slot parameter 1
+        CHECK (slotParamOfFlParam (st, 49 + 37) == 1 && slotParamOfFlParam (st, 36) == 3 && slotParamOfFlParam (st, 5) == -1);
+        CHECK (flParamOfSlotParam (st, 1) == 49 + 37 && flParamOfSlotParam (st, 5) == 38 && flParamOfSlotParam (st, 12) == -1);
+        // an .flp of an edited slot: the columns' In / Mix / Out in their modules
+        std::array<float, effectParams> gains {};
+        gains[0] = 0.25f, gains[1] = 0.5f, gains[2] = 1.0f;
+        const auto fl = parse (flStateOf (packBlob (serialize (st), {}), gains.data()));
+        CHECK (fl && fl->modules[0].p[36] == 2500 && fl->modules[0].p[37] == 5000 && fl->modules[0].p[38] == 10000 && fl->order == st.order);
+        CHECK (flStateOf ({ 1, 2, 3 }, gains.data()).empty());
+    }
+    // ◀ / ▶: the neighbours wrap; only two filled columns swap
+    CHECK (neighbourColumn (0, false) == 3 && neighbourColumn (3, true) == 0 && neighbourColumn (1, true) == 2 && neighbourColumn (2, false) == 1);
+    State st;
+    auto dist = defaultModule (ModuleType::distortion);
+    dist.algorithm = 1;
+    st.modules = { dist, defaultModule (ModuleType::filter), defaultModule (ModuleType::chorus), defaultModule (ModuleType::ampCab) };
+    st.modules[3].impulse = 3;
+    const std::vector<std::uint8_t> impulse { 9, 8, 7 };
+    const auto blob = packBlob (serialize (st), { { 3, impulse } });
+    const auto swapped = withModulesSwapped (blob, 0, 3); // column 1's ◀
+    const auto s1 = parseBlob (swapped);
+    CHECK (s1 && s1->modules.size() == 4);
+    if (s1 && s1->modules.size() == 4)
+    {
+        CHECK (s1->modules[0].type == 3 && s1->modules[3].type == 0 && s1->modules[3].algorithm == 1);
+        CHECK ((s1->order == std::array<int, 4> { 3, 1, 2, 0 })); // (each module keeps its block)
+        CHECK (s1->modules[0].impulseFile == impulse); // (the cabinet file moves with its module)
+    }
+    CHECK (withModulesSwapped (swapped, 0, 3) == blob); // (swapped back: the same bytes)
+    // the FL state round trip of a moved module: what LYNX writes reads back the same
+    if (s1)
+    {
+        const auto again = parse (serialize (*s1));
+        CHECK (again && again->order == s1->order && again->modules.size() == 4 && again->modules[0].type == 3);
+    }
+    // Remove: the modules after it move left, the freed block goes to the empty column (FL: Smooth fold's [1, 0, 2, 3]
+    // shape); the slot parameters of the columns move along
+    const auto removed = parseBlob (withModuleRemoved (blob, 1));
+    CHECK (removed && removed->modules.size() == 3);
+    if (removed && removed->modules.size() == 3)
+    {
+        CHECK (removed->modules[0].type == 0 && removed->modules[1].type == 2 && removed->modules[2].type == 3);
+        CHECK ((removed->order == std::array<int, 4> { 0, 2, 3, 1 }));
+        CHECK (removed->modules[2].impulseFile == impulse);
+    }
+    // a swap with an empty column does nothing; Add fills the first empty column
+    const auto three = withModuleRemoved (blob, 3);
+    CHECK (withModulesSwapped (three, 2, 3) == three);
+    CHECK (withModulesSwapped (three, 0, 3) == three);
+    const auto added = parseBlob (withModuleAdded (three, ModuleType::chorus));
+    CHECK (added && added->modules.size() == 4 && added->modules[3].type == 2);
+    CHECK (withModuleAdded (blob, ModuleType::chorus) == blob); // (four already)
+    // FL's block rule on its own: a module that moves keeps its block; blocks of emptied columns go right
+    CHECK ((reassignBlocks ({ 0, 1, 2, 3 }, { 0, 1, 2, 3 }, { 1, 0, 2, 3 }) == std::array<int, 4> { 1, 0, 2, 3 }));
+    CHECK ((reassignBlocks ({ 0, 1, -1, -1 }, { 1, 0, 2, 3 }, { 1, 0, -1, -1 }) == std::array<int, 4> { 0, 1, 2, 3 }));
+    CHECK ((reassignBlocks ({ 0, 1, 2, 3 }, { 0, 1, 2, 3 }, { 0, 2, 3, -1 }) == std::array<int, 4> { 0, 2, 3, 1 }));
+    // the slot parameters of the columns
+    std::array<float, effectParams> p {};
+    for (int i = 0; i < 12; ++i)
+        p[(std::size_t) i] = (float) i;
+    swapColumnParams (p.data(), 0, 3);
+    CHECK (p[0] == 9.0f && p[2] == 11.0f && p[9] == 0.0f && p[11] == 2.0f && p[3] == 3.0f);
+    removeColumnParams (p.data(), 1, 4);
+    CHECK (p[3] == 6.0f && p[6] == 0.0f && p[9] == 0.5f && p[10] == 1.0f && p[11] == 0.5f);
+    // SHOW PEAKMETERS is a state control (index metersControl), on by default
+    const auto* table = stateparams::tableFor (EffectKind::distructor);
+    CHECK (table != nullptr && table->name (metersControl) == std::string ("Show peakmeters"));
+    CHECK (table->get (blob, metersControl).value_or (-1) == 1);
+    const auto hidden = table->with (blob, metersControl, 0);
+    CHECK (table->get (hidden, metersControl).value_or (-1) == 0 && parseBlob (hidden) && parseBlob (hidden)->modules[3].impulseFile == impulse);
+    CHECK (table->with (hidden, metersControl, 1) == blob);
+    // FL's meter law: 0 dB at the top, the scale's 39 dB at 10.1 % of the height
+    CHECK (std::abs (meterFraction (1.0f) - 1.0f) < 1e-6f && meterFraction (0.0f) == 0.0f);
+    CHECK (std::abs (meterFraction (std::pow (10.0f, -39.0f / 20.0f)) - 0.1012f) < 0.002f);
+    CHECK (std::abs (meterLevel (meterFraction (0.3f)) - 0.3f) < 1e-5f);
+    // the meters: the input and each module's output; the sound is the same with or without them
+    {
+        State m;
+        auto d = defaultModule (ModuleType::distortion);
+        d.algorithm = 1;
+        m.modules = { d, defaultModule (ModuleType::filter) };
+        Engine a, b;
+        a.prepare (44100.0, 512), b.prepare (44100.0, 512);
+        a.set (m), b.set (m);
+        std::vector<float> l1 (512), r1 (512), l2 (512), r2 (512);
+        for (int i = 0; i < 512; ++i)
+            l1[(std::size_t) i] = l2[(std::size_t) i] = 0.5f * std::sin (0.05f * (float) i), r1[(std::size_t) i] = r2[(std::size_t) i] = 0.25f * std::sin (0.03f * (float) i);
+        std::array<float, 2 * PeakView::meters> peaks {};
+        a.process (l1.data(), r1.data(), 512);
+        b.process (l2.data(), r2.data(), 512, peaks.data());
+        CHECK (l1 == l2 && r1 == r2);
+        CHECK (std::abs (peaks[0] - 0.5f) < 0.01f && std::abs (peaks[1] - 0.25f) < 0.01f);
+        CHECK (peaks[2] > 0.0f && peaks[4] > 0.0f && peaks[6] == 0.0f && peaks[8] == 0.0f); // (two modules)
+        float outPeak = 0.0f;
+        for (auto x : l2)
+            outPeak = std::max (outPeak, std::abs (x));
+        CHECK (peaks[4] >= outPeak - 1e-6f); // (the last module's output before the clipper)
+    }
+    // the effect measures only while an editor asks
+    {
+        State one;
+        one.modules = { defaultModule (ModuleType::distortion) };
+        auto fx = make (serialize (one));
+        auto* view = peaksOf (fx.get());
+        CHECK (view != nullptr && peaksOf (nullptr) == nullptr);
+        if (view != nullptr)
+        {
+            fx->prepare (44100.0);
+            EffectParams p2 {};
+            toParams (one, p2.data());
+            std::vector<float> l (256, 0.3f), r (256, -0.2f);
+            fx->process (l.data(), r.data(), 256, p2, 0.0);
+            CHECK (view->peak[0].load() == 0.0f);
+            view->want = 4;
+            std::fill (l.begin(), l.end(), 0.3f), std::fill (r.begin(), r.end(), -0.2f);
+            fx->process (l.data(), r.data(), 256, p2, 0.0);
+            CHECK (std::abs (view->peak[0].load() - 0.3f) < 1e-6f && std::abs (view->peak[1].load() - 0.2f) < 1e-6f && view->want.load() == 3);
+        }
+    }
 }

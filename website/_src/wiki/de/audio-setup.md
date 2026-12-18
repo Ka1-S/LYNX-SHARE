@@ -1,5 +1,5 @@
 ---
-source: 547ea287b0
+source: 6da1c6e236
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Die Seite Audio im Einstellungsfenster, noch ohne gewähltes Ausgabegerät](/assets/img/wiki/settings-audio.webp)
@@ -119,6 +119,8 @@ Beendet sich LYNX SHARE, während es ein Gerät öffnet, zum Beispiel weil der T
 - `Status` zeigt auch die CPU-Last des Audios und zählt Aussetzer (Buffer Underruns). Ist ein Eingang geöffnet, zeigt es die Eingangslatenz und die Gesamtlatenz (Round Trip): die gemessene, wenn `Round Trip messen` für dieses Setup ein Ergebnis hat, sonst die Angaben des Treibers.
 - Treiber melden oft weniger Verzögerung, als tatsächlich vorhanden ist. ASIO4ALL mit einem USB-Interface lässt etwa 4 ms weg, und `Windows Audio (gemeinsam)` kann viel mehr weglassen. Ohne Messung landen Takes dann um so viel zu spät. Miss den Round Trip einmal pro Treiber, Gerät, Samplerate und Puffergröße mit einem Kabel oder Loopback von einem Ausgang zu einem Eingang. Ohne Loopback kann nichts ihn messen, und es gelten die Angaben des Treibers.
 - ASIO4ALL merkt sich seine Geräteauswahl für jedes Programm. Bleibt LYNX SHARE mit ASIO4ALL stumm, klicke auf `Treibereinstellungen...` und schalte dort dein Interface ein.
+- Um auf einem Mac mit einem Gerät aufzunehmen und über ein anderes abzuspielen (zum Beispiel ein USB-Mikrofon und die eingebauten Lautsprecher), fasse beide in Audio-MIDI-Setup zu einem zusammen: "+" › "Aggregatgerät erstellen", beide Geräte ankreuzen und "Drift-Korrektur" für das Gerät einschalten, das nicht die Taktquelle ist. Wähle dann das Aggregatgerät als `Ausgabegerät` und `Eingabegerät`. Zwei getrennte Geräte behalten ihren eigenen Takt und laufen bei langen Aufnahmen auseinander, was knacken kann.
+- Bluetooth-Kopfhörer und -Lautsprecher fügen eine eigene Verzögerung hinzu, oft 100 bis 300 ms, die der Treiber nicht meldet, und viele Headsets schalten in einen Modus mit geringer Qualität, solange ihr Mikrofon offen ist. Nimm über kabelgebundene Kopfhörer oder den Ausgang deines Interfaces auf und spiele live darüber; zum Anhören ist Bluetooth in Ordnung.
 - Du kannst die Treiber und Geräte auflisten, ohne das Fenster zu öffnen. Siehe `--devices` unter [Kommandozeile](/wiki/command-line/).
 
 ## Von FL Studio kommend: seine Puffer-Optionen

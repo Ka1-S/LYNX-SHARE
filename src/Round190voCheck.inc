@@ -159,7 +159,7 @@
         // ---- 3. the copy for 0.1.32 = this copy, then the 0.1.32 step: the Diptych line once, the slots the same
         {
             const auto releases = olderlynx::releases();
-            if (releases.joinIntoString (" ") != "0.1.33 0.1.32 0.1.31 0.1.30 0.1.28 0.1.27")
+            if (releases.joinIntoString (" ") != "0.1.33 0.1.32 0.1.31 0.1.30 0.1.29 0.1.28 0.1.27")
                 return "ERROR the release list: " + releases.joinIntoString (" ");
             for (const auto* release : { "0.1.32", "0.1.31", "0.1.30", "0.1.28" })
             {

@@ -27,7 +27,7 @@ For playing notes with a finger, see the touch keyboard in [MIDI controllers](/w
 
 ## Game controller
 
-A game controller plays the transport and can be linked to any control. It works on Windows with Xbox-style controllers. On other systems, ticking it shows `Game controllers are not supported on this system yet. Use a MIDI controller instead.`
+A game controller plays the transport and can be linked to any control. It works on Windows and Linux with Xbox-style controllers. On macOS, ticking it shows `Game controllers are not supported on this system yet. Use a MIDI controller instead.`
 
 1. Plug in the controller.
 2. Open `Options › MIDI settings...` (`F10`) and tick `Use a game controller`.

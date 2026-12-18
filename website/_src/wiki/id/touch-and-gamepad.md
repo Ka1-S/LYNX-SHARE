@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Dua fitur tambahan LYNX SHARE membuat aplikasi bisa dimainkan tanpa mouse dan keyboard. Keduanya mati sampai kamu menyalakannya, dan keduanya boleh diabaikan tanpa biaya apa pun.
@@ -26,7 +26,7 @@ Untuk memainkan not dengan jari, lihat keyboard sentuh di [Kontroler MIDI](/wiki
 
 ## Game controller
 
-Game controller menjalankan transport dan bisa ditautkan ke kontrol apa pun. Ia berfungsi di Windows dengan kontroler bergaya Xbox. Di sistem lain, mencentangnya menampilkan `Pengontrol game belum didukung di sistem ini. Gunakan kontroler MIDI saja.`
+Game controller menjalankan transport dan bisa ditautkan ke kontrol apa pun. Ia berfungsi di Windows dan Linux dengan kontroler bergaya Xbox. Di macOS, mencentangnya menampilkan `Pengontrol game belum didukung di sistem ini. Gunakan kontroler MIDI saja.`
 
 1. Colokkan kontrolernya.
 2. Buka `Opsi › Pengaturan MIDI...` (`F10`) dan centang `Gunakan pengontrol game`.

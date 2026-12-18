@@ -82,6 +82,8 @@ void addMenuItems (juce::PopupMenu& menu, Context c)
     // round 169j: chat, following the host, permissions during the session
     const auto unread = c.live.unreadChat();
     menu.addItem (tr ("Session chat...") + (unread > 0 ? " (" + juce::String (unread) + ")" : juce::String()), active, false, [c] { showChat (c.live); });
+    // round 190zz-C (I-liveChat c5fa7c): the chats kept on this computer, also after the session
+    menu.addItem (tr ("Saved chats..."), hasSavedChats(), false, [] { showSavedChats(); });
     if (! c.live.isHost())
         menu.addItem (tr ("Follow the host's transport"), active, c.live.isFollowingTransport(), [c] { c.live.setFollowTransport (! c.live.isFollowingTransport()); });
     else

@@ -1,5 +1,5 @@
 ---
-source: 547ea287b0
+source: 6da1c6e236
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La página Audio de la ventana Configuración, sin ningún dispositivo de salida elegido todavía](/assets/img/wiki/settings-audio.webp)
@@ -119,6 +119,8 @@ Si LYNX SHARE termina mientras abre un dispositivo, por ejemplo porque el driver
 - `Estado` también muestra la carga de CPU del audio y cuenta los cortes (buffer underruns). Con una entrada abierta muestra la latencia de entrada y la de ida y vuelta: la medida cuando `Medir la ida y vuelta` tiene un resultado para esta configuración y, si no, las cifras del driver.
 - Los drivers suelen informar menos retardo del que hay en realidad. ASIO4ALL con una interfaz USB omite unos 4 ms, y `Windows Audio (compartido)` puede omitir mucho más. Sin una medición, las tomas caen entonces ese tiempo tarde. Mide la ida y vuelta una vez por driver, dispositivo, frecuencia de muestreo y tamaño de buffer, con un cable o un loopback de una salida a una entrada. Sin loopback nada puede medirla, y se usan las cifras del driver.
 - ASIO4ALL guarda su elección de dispositivos para cada programa. Si LYNX SHARE no suena con ASIO4ALL, haz clic en `Configuración del driver...` y activa allí tu interfaz.
+- En un Mac, para grabar desde un dispositivo y reproducir por otro (por ejemplo, un micrófono USB y los altavoces integrados), únelos en uno solo en Configuración de Audio MIDI: "+" › "Crear dispositivo agregado", marca los dos dispositivos y activa "Corrección de deriva" en el que no es la fuente de reloj. Luego elige el dispositivo agregado como `Dispositivo de salida` e `Dispositivo de entrada`. Dos dispositivos separados mantienen cada uno su propio reloj y en una toma larga se desfasan, lo que puede producir clics.
+- Los auriculares y altavoces Bluetooth añaden un retardo propio, a menudo de 100 a 300 ms, que el controlador no informa, y muchos auriculares pasan a un modo de baja calidad mientras su micrófono está abierto. Graba y toca en directo con auriculares con cable o con la salida de tu interfaz; Bluetooth sirve para escuchar.
 - Puedes listar los drivers y dispositivos sin abrir la ventana. Mira `--devices` en [Línea de comandos](/wiki/command-line/).
 
 ## Si vienes de FL Studio: sus opciones de búfer

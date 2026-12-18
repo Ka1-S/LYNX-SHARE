@@ -213,10 +213,10 @@ public:
     static inline bool songBarsRuler = false; // round 177d: the ruler numbers song bars (off = FL: pattern bars)
     // round 190zx (FL 2026 capture raw/fl-pr-*.png, FL's View › Grid): Grid contrast (0 Low, 1 Medium = FL's default and
     // LYNX's look until now, 2 High: the lines half / twice as far from the row), Invert grid (on = FL's default: dark
-    // lines; off: light lines) and Time segments (0 None, 1 Beats, 2 Bars, 3 4 bars = FL's default, 4 Markers: every
-    // other segment darker). Per user (ui settings), as FL keeps them. Time segments start at 4 bars, FL 2026's default
-    // (owner decision G2 B, round 190zy-C: drawn in the grid's own fills it adds <= 0.71 % to a piano roll frame; it was +32 %
-    // as a translucent fill over the whole grid height per segment); a saved choice stays.
+    // lines, round 190zz; off: light lines, LYNX's look before 0.1.35) and Time segments (0 None, 1 Beats, 2 Bars, 3 4 bars
+    // = FL's default, 4 Markers: every other segment darker). Per user (ui settings), as FL keeps them. Time segments start
+    // at 4 bars, FL 2026's default (owner decision G2 B, round 190zy-C: drawn in the grid's own fills it adds <= 0.71 % to a
+    // piano roll frame; it was +32 % as a translucent fill over the whole grid height per segment); a saved choice stays.
     // round 190zx: FL's "Time signature change" window (Numerator / Denominator, Accept); the shots make it too
     static std::unique_ptr<juce::AlertWindow> makeSignatureWindow (int numerator, int denominator, juce::Component* associated);
     static inline int gridContrast = 1;

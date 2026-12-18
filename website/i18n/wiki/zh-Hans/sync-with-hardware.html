@@ -11,6 +11,6 @@
 <p>之后 LYNX SHARE 会跟随时钟的速度、Start、Continue、Stop 和 Song Position Pointer。它会在几拍内对速度取平均，以免随每一次细小的时间抖动而跳变，并忽略小于 0.1 BPM 的变化。如果它偏离了节拍，会通过小幅度的速度变化拉回来。差距很大时，它会直接跳到正确的位置。</p>
 <p><code>外部同步偏移（毫秒）</code> 在正值时让 LYNX SHARE 更晚播放，负值时更早播放。下面一行显示状态：<code>无时钟</code>、<code>就绪，无时钟</code>、<code>Receiving clock ... BPM</code>、<code>Running: beat ..., ... BPM</code> 或 <code>时钟过快！</code>。</p>
 <h2 id="good-to-know">须知</h2>
-<ul><li>LYNX SHARE 可以发送 MTC，但不能跟随它。要跟随外部设备，请使用 MIDI clock。</li><li>由时钟设定的速度不会改变音频片段的大小。如果需要音频匹配，请在工程中设定最终速度。</li><li>你可以一边发送同步，一边向硬件合成器演奏音符。见<a href="/wiki/hardware-synth/">演奏硬件合成器</a>。</li></ul>
+<ul><li>没有 MIDI clock 时，LYNX SHARE 也会跟随同一输入上的 MIDI 时间码：从时间码的位置开始，按项目自己的速度播放（MTC 不带速度信息），与它的偏差保持在两帧以内，时间码停止时也随之停止。下方一行随后显示 「正在跟随 MIDI 时间码」 和位置。</li><li>由时钟设定的速度不会改变音频片段的大小。如果需要音频匹配，请在工程中设定最终速度。</li><li>你可以一边发送同步，一边向硬件合成器演奏音符。见<a href="/wiki/hardware-synth/">演奏硬件合成器</a>。</li></ul>
 <h2 id="related">相关页面</h2>
 <ul><li><a href="/wiki/midi-controllers/">MIDI 控制器</a></li><li><a href="/wiki/hardware-synth/">演奏硬件合成器</a></li><li><a href="/wiki/audio-setup/">音频设置</a></li></ul>

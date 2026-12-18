@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Dos extras de LYNX SHARE hacen que la app se pueda tocar sin ratón ni teclado. Ambos están desactivados hasta que los activas, y ambos se pueden ignorar sin ningún coste.
@@ -26,7 +26,7 @@ Para tocar notas con un dedo, consulta el teclado táctil en [Controladores MIDI
 
 ## Mando de juego
 
-Un mando de juego controla el transporte y se puede vincular a cualquier control. Funciona en Windows con mandos de tipo Xbox. En otros sistemas, al marcarla aparece `Los mandos de juego aún no son compatibles con este sistema. Usa un controlador MIDI en su lugar.`
+Un mando de juego controla el transporte y se puede vincular a cualquier control. Funciona en Windows y Linux con mandos de tipo Xbox. En macOS, al marcarla aparece `Los mandos de juego aún no son compatibles con este sistema. Usa un controlador MIDI en su lugar.`
 
 1. Conecta el mando.
 2. Abre `Opciones › Configuración MIDI...` (`F10`) y marca `Usar un mando de juego`.

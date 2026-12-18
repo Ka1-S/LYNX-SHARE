@@ -117,6 +117,13 @@ juce::String AudioEngine::midiOutPortSelfTest()
     juce::StringArray errors;
     if (! ok)
         errors.add ("sender: " + report.replace ("\n", " | "));
+    {
+        auto mtcOk = true; // round 190zz (F-midiSync a92e05): MIDI Time Code in, in memory
+        const auto mtc = MidiSyncIo::mtcChaseSelfTest (mtcOk);
+        report << mtc;
+        if (! mtcOk)
+            errors.add ("MTC in: " + mtc.replace ("\n", " | "));
+    }
 
     // --- 2. end to end ------------------------------------------------------------------------------------------------
     struct Sent

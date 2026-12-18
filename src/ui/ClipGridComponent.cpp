@@ -1020,7 +1020,8 @@ public:
                || BrowserComponent::isGeneratorDrag (details) || BrowserComponent::isEffectDrag (details) // (issue #152 point 6)
                || BrowserComponent::draggedPattern (details) >= 0
                || SampleLibrary::isSampleFile (BrowserComponent::draggedFile (details))
-               || workflowextras::isMidiFile (BrowserComponent::draggedFile (details).getFullPathName()); // (round 190iu)
+               || workflowextras::isMidiFile (BrowserComponent::draggedFile (details).getFullPathName()) // (round 190iu)
+               || BrowserComponent::draggedFile (details).hasFileExtension ("agr"); // (round 190zz: a groove file onto a clip)
     }
     void itemDragEnter (const SourceDetails& details) override { itemDragMove (details); }
     void itemDragMove (const SourceDetails& details) override
@@ -1101,7 +1102,9 @@ public:
         }
         else if (const auto pattern = BrowserComponent::draggedPattern (details); pattern >= 0)
             putPattern (hit.track, hit.scene, pattern);
-        else if (const auto file = BrowserComponent::draggedFile (details); file.existsAsFile() && workflowextras::isMidiFile (file.getFullPathName()))
+        else if (const auto file = BrowserComponent::draggedFile (details); file.existsAsFile() && file.hasFileExtension ("agr"))
+            grooveFileDropped (file, hit.track, hit.scene); // (round 190zz)
+        else if (file.existsAsFile() && workflowextras::isMidiFile (file.getFullPathName()))
             workflowextras::dropMidiOnSlot (engine, { file.getFullPathName() }, hit.track, hit.scene); // (round 190iu, issue #191.2)
         else if (file.existsAsFile())
             putAudioFile (file, hit.track, hit.scene);
@@ -1140,10 +1143,32 @@ public:
         notify (GridPick::select);
     }
 
+    // Round 190zz (ledger G-grooveFiles 28cea1, Live: a groove file dragged onto a clip): the groove joins the pool and the
+    // clip plays through it, one undo step; a slot with no clip (or a clip a groove does not apply to) says so
+    bool grooveFileDropped (const juce::File& file, int track, int scene)
+    {
+        Groove g;
+        if (! readGrooveFile (file, g))
+        {
+            ui::postHint ({ tr ("Could not read the groove file: try another one"), {} }, 3000);
+            return false;
+        }
+        auto trial = engine.getSong(); // (a refused drop leaves no undo step and no groove in the pool)
+        if (! groove::setClipGroove (trial, track, scene, groove::add (trial.grooves, g)))
+        {
+            ui::postHint ({ tr ("Drop the groove file on a clip: the clip then plays through it"), {} }, 3000);
+            return false;
+        }
+        engine.editSong (undonames::Action::clipEdit, [&g, track, scene] (Song& s) { groove::setClipGroove (s, track, scene, groove::add (s.grooves, g)); });
+        repaint();
+        return true;
+    }
+
     bool isInterestedInFileDrag (const juce::StringArray& files) override
     {
         return std::any_of (files.begin(), files.end(), [] (const juce::String& f) { return SampleLibrary::isSampleFile (juce::File (f)); })
-               || workflowextras::anyMidiFile (files); // (round 190iu, issue #191.2: .mid files and plugins' MIDI drags)
+               || workflowextras::anyMidiFile (files) // (round 190iu, issue #191.2: .mid files and plugins' MIDI drags)
+               || (files.size() == 1 && juce::File (files[0]).hasFileExtension ("agr")); // (round 190zz: a groove file onto a clip)
     }
     void fileDragEnter (const juce::StringArray&, int x, int y) override { setDropCell ({ x, y }); }
     void fileDragMove (const juce::StringArray&, int x, int y) override { setDropCell ({ x, y }); }
@@ -1154,6 +1179,11 @@ public:
         setDropCell ({ -1, -1 });
         if (hit.track < 0 || hit.scene < 0)
             return;
+        if (files.size() == 1 && juce::File (files[0]).hasFileExtension ("agr")) // (round 190zz)
+        {
+            grooveFileDropped (juce::File (files[0]), hit.track, hit.scene);
+            return;
+        }
         auto scene = hit.scene; // (several files: one below the other in the track)
         if (workflowextras::anyMidiFile (files)) // round 190iu (issue #191.2): MIDI files first, each in the next slot down
         {

@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Due extra di LYNX SHARE rendono l'app suonabile senza mouse e tastiera. Entrambi sono spenti finché non li attivi, e si possono ignorare senza alcun costo.
@@ -26,7 +26,7 @@ Per suonare le note con un dito, vedi la tastiera touch in [Controller MIDI](/wi
 
 ## Controller di gioco
 
-Un controller di gioco comanda il trasporto e si può collegare a qualsiasi controllo. Funziona su Windows con controller in stile Xbox. Sugli altri sistemi, spuntarla mostra `I controller di gioco non sono ancora supportati su questo sistema. Usa invece un controller MIDI.`
+Un controller di gioco comanda il trasporto e si può collegare a qualsiasi controllo. Funziona su Windows e Linux con controller in stile Xbox. Su macOS, spuntarla mostra `I controller di gioco non sono ancora supportati su questo sistema. Usa invece un controller MIDI.`
 
 1. Collega il controller.
 2. Apri `Opzioni › Impostazioni MIDI...` (`F10`) e spunta `Usa un controller di gioco`.

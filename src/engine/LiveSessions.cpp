@@ -6,6 +6,7 @@
 #include "engine/SafeWrite.h"
 
 #include "core/LiveRekey.h" // round 190on (removing a guest)
+#include "core/LiveChatLog.h" // round 190zz-C (chat history and presence cues)
 
 #include <algorithm>
 #include <atomic>
@@ -414,6 +415,7 @@ void LiveSessionManager::start (const Options& o)
     away.clear();
     stats = {};
     chat.clear();
+    resetChatCues(); // (round 190zz-C)
     unread = 0;
     following = false;
     abandoned = resuming = false;
@@ -512,7 +514,10 @@ void LiveSessionManager::start (const Options& o)
 
 void LiveSessionManager::onRoomCreated (const juce::String& room, const juce::String& hostTok)
 {
+    const bool sameRoom = roomId == room; // (registered again after a relay restart: the same room)
     roomId = room;
+    if (! sameRoom)
+        openChatLog(); // (round 190zz-C)
     hostToken = hostTok;
     invite.room = utf8 (room);
     keys = livecrypto::derive (invite);
@@ -534,6 +539,7 @@ void LiveSessionManager::join (const juce::String& code, const Options& o)
     people.clear();
     stats = {};
     chat.clear();
+    resetChatCues(); // (round 190zz-C)
     unread = 0;
     following = false;
     abandoned = resuming = false;
@@ -565,6 +571,7 @@ void LiveSessionManager::join (const juce::String& code, const Options& o)
     invite = *parsed;
     keys = livecrypto::derive (invite);
     roomId = str (invite.room);
+    openChatLog(); // (round 190zz-C)
     inviteCode = str (livecrypto::formatCode (invite));
     mediaFolder = options.folder != juce::File() ? options.folder : sessionpack::receivedRoot().getChildFile ("Live sessions").getChildFile (roomId);
     connect();
@@ -1314,6 +1321,10 @@ void LiveSessionManager::handleMessage (int from, const juce::var& m)
             sendSnapshot (from);
         else if (t == "chat")
             onChatMessage (from, m);
+        else if (t == "seen") // round 190zz-C: the last chat line this guest saw
+            onSeen (peer.tag, (std::uint32_t) juce::jlimit ((juce::int64) 0, (juce::int64) chatSeq, (juce::int64) m["id"]));
+        else if (t == "typing")
+            onTyping (peer.tag);
         else if (t == "need")
         {
             peer.need = keysFromVar (m["keys"]);
@@ -1429,8 +1440,35 @@ void LiveSessionManager::handleMessage (int from, const juce::var& m)
         line.colour = (std::uint32_t) (juce::int64) m["colour"];
         line.at = (juce::int64) m["at"];
         line.mine = line.tag == me;
+        line.id = (std::uint32_t) juce::jlimit ((juce::int64) 0, (juce::int64) 0x7fffffff, (juce::int64) m["id"]); // (round 190zz-C; 0 from older hosts)
+        if (line.mine) // (round 190zz-C: delivered — the line shown as "Sending..." is this one)
+        {
+            const auto pending = std::find_if (chat.begin(), chat.end(), [&line] (const ChatLine& c) { return c.pending && c.text == line.text; });
+            if (pending != chat.end())
+                chat.erase (pending);
+        }
         if (line.text.isNotEmpty())
             addChat (line);
+    }
+    else if (t == "reads") // round 190zz-C: the last line each person saw
+    {
+        bool changed = false;
+        if (const auto* list = m["reads"].getArray())
+            for (const auto& r : *list)
+                if (r.isArray() && r.size() == 2)
+                    changed = livechat::noteSeen (chatReads, (std::uint32_t) (int) r[0], (std::uint32_t) juce::jlimit ((juce::int64) 0, (juce::int64) 0x7fffffff, (juce::int64) r[1])) || changed;
+        if (changed && onChange)
+            onChange();
+    }
+    else if (t == "typing")
+    {
+        const auto tag = (std::uint32_t) (int) m["tag"];
+        if (tag != me)
+        {
+            typingUntil[tag] = juce::Time::currentTimeMillis() + livechat::typingShowsMs;
+            if (onChange)
+                onChange();
+        }
     }
     else if (t == "transport")
     {
@@ -1469,6 +1507,7 @@ void LiveSessionManager::handleMessage (int from, const juce::var& m)
                     p.permissions = myPerms, p.keepFull = keepFull;
                 people.push_back (p);
             }
+        stampPresence(); // (round 190zz-C)
         if (onChange)
             onChange();
     }
@@ -1764,9 +1803,17 @@ void LiveSessionManager::sendSnapshot (int to, bool resumed)
         set (o, "text", chat[i].text);
         set (o, "colour", (juce::int64) chat[i].colour);
         set (o, "at", chat[i].at);
+        if (chat[i].id > 0)
+            set (o, "id", (juce::int64) chat[i].id); // (round 190zz-C)
         lines.add (o);
     }
     set (m, "chat", lines);
+    {
+        juce::Array<juce::var> reads; // (round 190zz-C: who saw up to where)
+        for (const auto& [who, id] : chatReads)
+            reads.add (juce::Array<juce::var> { (int) who, (juce::int64) id });
+        set (m, "reads", reads);
+    }
     sendJson (to, m);
     sendShared (to); // P5-A1: the plugins the host shares
     if (haveHostTransport || engine.getTransport().playing.load())
@@ -1872,6 +1919,7 @@ void LiveSessionManager::sendPeople (bool force)
         out.add (o);
     }
     people = list;
+    stampPresence(); // (round 190zz-C)
     const auto now = juce::Time::currentTimeMillis();
     if (! force && digest == lastPeople && now - lastPeopleMs < 5000)
         return;
@@ -1937,9 +1985,15 @@ void LiveSessionManager::onSnapshot (const juce::var& m)
                 line.text = str (live::cleanChat (utf8 (v["text"].toString())));
                 line.colour = (std::uint32_t) (juce::int64) v["colour"];
                 line.at = (juce::int64) v["at"];
+                line.mine = line.tag == me;
+                line.id = (std::uint32_t) juce::jlimit ((juce::int64) 0, (juce::int64) 0x7fffffff, (juce::int64) v["id"]); // (round 190zz-C)
                 if (line.text.isNotEmpty())
                     chat.push_back (line);
             }
+        if (const auto* list = m["reads"].getArray()) // (round 190zz-C)
+            for (const auto& r : *list)
+                if (r.isArray() && r.size() == 2)
+                    livechat::noteSeen (chatReads, (std::uint32_t) (int) r[0], (std::uint32_t) juce::jlimit ((juce::int64) 0, (juce::int64) 0x7fffffff, (juce::int64) r[1]));
     }
     if (resumed)
     {
@@ -3184,6 +3238,7 @@ bool LiveSessionManager::resumeHost (const juce::File& file, const Options& o)
     away.clear();
     stats = {};
     chat.clear();
+    resetChatCues(); // (round 190zz-C)
     unread = 0;
     following = false;
     abandoned = resuming = false;
@@ -3218,6 +3273,7 @@ bool LiveSessionManager::resumeHost (const juce::File& file, const Options& o)
     invite = *parsed;
     keys = livecrypto::derive (invite);
     roomId = str (invite.room);
+    openChatLog(); // (round 190zz-C)
     hostToken = j["hostToken"].toString();
     inviteCode = str (livecrypto::formatCode (invite));
     keepFull = options.guestsKeepFull;
@@ -3427,6 +3483,7 @@ bool LiveSessionManager::resumeGuest (const juce::File& file, const Options& o)
     people.clear();
     stats = {};
     chat.clear();
+    resetChatCues(); // (round 190zz-C)
     unread = 0;
     following = false;
     abandoned = resuming = false;
@@ -3448,6 +3505,7 @@ bool LiveSessionManager::resumeGuest (const juce::File& file, const Options& o)
     invite = *parsed;
     keys = livecrypto::derive (invite);
     roomId = str (invite.room);
+    openChatLog(); // (round 190zz-C)
     inviteCode = str (livecrypto::formatCode (invite));
     myPerms = {};
     myPerms.editEverything = (bool) j["perms"]["editEverything"];
@@ -3517,11 +3575,23 @@ juce::String LiveSessionManager::digest()
 
 void LiveSessionManager::addChat (ChatLine line)
 {
+    typingUntil.erase (line.tag); // (round 190zz-C: a line ends "is typing...")
     chat.push_back (line);
     while (chat.size() > live::chatKeep)
+    {
+        // (round 190zz-C: a kept chat keeps the lines the window lets go, up to its own limit)
+        if (keepChat && ! chat.front().pending)
+        {
+            chatHistory.push_back (chat.front());
+            while (chatHistory.size() > livechat::keepLines)
+                chatHistory.pop_front();
+        }
         chat.pop_front();
+    }
     if (! line.mine)
         unread = std::min (unread + 1, (int) chat.size()); // (round 190xf: never more than the lines kept)
+    if (keepChat && ! line.pending)
+        saveChatLog();
     if (onChat)
         onChat (line);
     if (onChange)
@@ -3530,6 +3600,24 @@ void LiveSessionManager::addChat (ChatLine line)
 
 void LiveSessionManager::markChatRead()
 {
+    // round 190zz-C: the last numbered line of someone else's this person has now seen goes to the host ("seen"), which
+    // passes everybody's on ("reads")
+    std::uint32_t newest = 0;
+    for (const auto& line : chat)
+        if (! line.mine && line.id > newest)
+            newest = line.id;
+    if (newest > seenSent && state == State::live)
+    {
+        seenSent = newest;
+        if (host)
+            onSeen (session::hostTag, newest);
+        else if (hostPeer != 0)
+        {
+            auto m = message ("seen");
+            set (m, "id", (juce::int64) newest);
+            sendJson (hostPeer, m);
+        }
+    }
     if (unread == 0)
         return;
     unread = 0;
@@ -3542,12 +3630,25 @@ void LiveSessionManager::sendChat (const juce::String& text)
     const auto clean = str (live::cleanChat (utf8 (text)));
     if (clean.isEmpty())
         return;
+    // round 190zz-C: a guest's line shows at once as "Sending..." until the host has passed it on
+    const auto pendingLine = [&] {
+        ChatLine line;
+        line.tag = me;
+        line.name = nameOf (me);
+        line.text = clean;
+        line.colour = colourOf (me);
+        line.at = juce::Time::currentTimeMillis();
+        line.mine = true;
+        line.pending = true;
+        addChat (line);
+    };
     if (! host && (state == State::reconnecting || state == State::waitingHost))
     {
         // round 190xf: a guest's connection is down for a moment: the line goes out when it is back (in order)
         chatOutbox.push_back (clean);
         while (chatOutbox.size() > 20)
             chatOutbox.pop_front();
+        pendingLine();
         return;
     }
     if (state != State::live)
@@ -3557,7 +3658,10 @@ void LiveSessionManager::sendChat (const juce::String& text)
         auto m = message ("chat");
         set (m, "text", clean);
         sendJson (hostPeer, m);
-        return; // (it comes back from the host, in everyone's order)
+        // (it comes back from the host, in everyone's order; a line from the outbox already shows as sending)
+        if (std::none_of (chat.begin(), chat.end(), [&clean] (const ChatLine& c) { return c.pending && c.text == clean; }))
+            pendingLine();
+        return;
     }
     ChatLine line;
     line.tag = session::hostTag;
@@ -3566,6 +3670,7 @@ void LiveSessionManager::sendChat (const juce::String& text)
     line.colour = colourOf (session::hostTag);
     line.at = juce::Time::currentTimeMillis();
     line.mine = true;
+    line.id = ++chatSeq; // (round 190zz-C)
     addChat (line);
     auto m = message ("chat");
     set (m, "tag", (int) line.tag);
@@ -3573,6 +3678,7 @@ void LiveSessionManager::sendChat (const juce::String& text)
     set (m, "text", line.text);
     set (m, "colour", (juce::int64) line.colour);
     set (m, "at", line.at);
+    set (m, "id", (juce::int64) line.id);
     sendToGuests (m);
 }
 
@@ -3588,6 +3694,7 @@ void LiveSessionManager::onChatMessage (int from, const juce::var& m)
     line.text = clean;
     line.colour = it->second.colour;
     line.at = juce::Time::currentTimeMillis();
+    line.id = ++chatSeq; // (round 190zz-C)
     addChat (line);
     auto out = message ("chat");
     set (out, "tag", (int) line.tag);
@@ -3595,7 +3702,204 @@ void LiveSessionManager::onChatMessage (int from, const juce::var& m)
     set (out, "text", line.text);
     set (out, "colour", (juce::int64) line.colour);
     set (out, "at", line.at);
+    set (out, "id", (juce::int64) line.id);
     sendToGuests (out);
+}
+
+// --- round 190zz-C: presence cues (core/LiveChatLog.h) ---------------------------------------------------------------
+
+void LiveSessionManager::resetChatCues()
+{
+    chatSeq = 0;
+    seenSent = 0;
+    chatReads.clear();
+    typingUntil.clear();
+    typingRelayed.clear();
+    typingSentMs = 0;
+    keepChat = false;
+    chatHistory.clear();
+    presenceSince.clear();
+}
+
+void LiveSessionManager::stampPresence()
+{
+    const auto now = juce::Time::currentTimeMillis();
+    for (auto& p : people)
+    {
+        const bool here = p.online || p.me;
+        auto& seen = presenceSince[p.tag];
+        if (seen.second == 0 || seen.first != here)
+            seen = { here, now };
+        p.since = seen.second;
+    }
+}
+
+void LiveSessionManager::onSeen (std::uint32_t tag, std::uint32_t id)
+{
+    if (! host || ! livechat::noteSeen (chatReads, tag, id))
+        return;
+    sendReads();
+    if (onChange)
+        onChange();
+}
+
+void LiveSessionManager::sendReads()
+{
+    juce::Array<juce::var> reads;
+    for (const auto& [who, id] : chatReads)
+        reads.add (juce::Array<juce::var> { (int) who, (juce::int64) id });
+    auto m = message ("reads");
+    set (m, "reads", reads);
+    sendToGuests (m);
+}
+
+void LiveSessionManager::chatTyping()
+{
+    if (state != State::live)
+        return;
+    const auto now = juce::Time::currentTimeMillis();
+    if (now - typingSentMs < livechat::typingEveryMs)
+        return;
+    typingSentMs = now;
+    auto m = message ("typing");
+    if (host)
+    {
+        set (m, "tag", (int) session::hostTag);
+        sendToGuests (m);
+    }
+    else if (hostPeer != 0)
+        sendJson (hostPeer, m);
+}
+
+void LiveSessionManager::onTyping (std::uint32_t tag)
+{
+    // the host passes one person's "typing" on at most once a second (a guest cannot flood the others)
+    const auto now = juce::Time::currentTimeMillis();
+    auto& last = typingRelayed[tag];
+    if (now - last < livechat::relayTypingEveryMs)
+        return;
+    last = now;
+    typingUntil[tag] = now + livechat::typingShowsMs;
+    auto m = message ("typing");
+    set (m, "tag", (int) tag);
+    sendToGuests (m);
+    if (onChange)
+        onChange();
+}
+
+juce::StringArray LiveSessionManager::typingNames() const
+{
+    juce::StringArray names;
+    const auto now = juce::Time::currentTimeMillis();
+    for (const auto& [tag, until] : typingUntil)
+        if (tag != me && until > now)
+            names.add (nameOf (tag));
+    return names;
+}
+
+juce::StringArray LiveSessionManager::readBy (const ChatLine& line) const
+{
+    juce::StringArray names;
+    for (const auto who : livechat::readers (chatReads, line.id, line.tag, me))
+        names.add (nameOf (who));
+    return names;
+}
+
+// --- round 190zz-C: the kept chat (local-only, opt-in, per room) ------------------------------------------------------
+
+std::int64_t LiveSessionManager::barTicksForChat() const
+{
+    return std::max<std::int64_t> (1, (std::int64_t) engine.getSong().barTicks());
+}
+
+juce::File LiveSessionManager::defaultChatFolder()
+{
+    return defaultJournal().getSiblingFile ("Chats");
+}
+
+juce::File LiveSessionManager::chatLogFile() const
+{
+    if (! livechat::safeRoom (utf8 (roomId)))
+        return {};
+    return (options.chatFolder != juce::File() ? options.chatFolder : defaultChatFolder()).getChildFile (roomId + ".txt");
+}
+
+void LiveSessionManager::openChatLog()
+{
+    keepChat = false;
+    chatHistory.clear();
+    const auto file = chatLogFile();
+    if (file == juce::File() || ! file.existsAsFile())
+        return;
+    keepChat = true; // (this room's chat was kept here: it goes on being kept)
+    for (auto& line : readSavedChat (file))
+        chatHistory.push_back (std::move (line));
+}
+
+void LiveSessionManager::saveChatLog()
+{
+    const auto file = chatLogFile();
+    if (file == juce::File())
+        return;
+    livechat::Log log;
+    log.room = utf8 (roomId);
+    log.title = utf8 (host ? hostName() : nameOf (session::hostTag));
+    for (const auto* lines : { &chatHistory, &chat })
+        for (const auto& l : *lines)
+            if (! l.pending)
+                log.lines.push_back ({ l.at, utf8 (l.name), utf8 (l.text), l.colour, l.mine });
+    if (log.lines.size() > livechat::keepLines)
+        log.lines.erase (log.lines.begin(), log.lines.end() - (std::ptrdiff_t) livechat::keepLines);
+    file.getParentDirectory().createDirectory();
+    safewrite::replaceWithText (file, str (livechat::toText (log)));
+}
+
+void LiveSessionManager::setKeepChat (bool on)
+{
+    if (on == keepChat)
+        return;
+    keepChat = on;
+    if (on)
+        saveChatLog();
+    else if (const auto file = chatLogFile(); file != juce::File())
+        file.deleteFile(); // (not kept any more: this room's file goes)
+    if (onChange)
+        onChange();
+}
+
+std::vector<LiveSessionManager::SavedChat> LiveSessionManager::savedChats (const juce::File& folder)
+{
+    std::vector<SavedChat> out;
+    const auto dir = folder != juce::File() ? folder : defaultChatFolder();
+    for (const auto& f : dir.findChildFiles (juce::File::findFiles, false, "*.txt"))
+    {
+        if (f.getSize() > 4 * 1024 * 1024)
+            continue;
+        const auto log = livechat::fromText (f.loadFileAsString().toStdString());
+        if (log.room.empty() && log.lines.empty())
+            continue;
+        out.push_back ({ f, str (log.title), f.getLastModificationTime(), (int) log.lines.size() });
+    }
+    std::sort (out.begin(), out.end(), [] (const SavedChat& a, const SavedChat& b) { return a.saved > b.saved; });
+    return out;
+}
+
+std::vector<LiveSessionManager::ChatLine> LiveSessionManager::readSavedChat (const juce::File& file)
+{
+    std::vector<ChatLine> out;
+    if (file.getSize() > 4 * 1024 * 1024)
+        return out;
+    for (const auto& l : livechat::fromText (file.loadFileAsString().toStdString()).lines)
+    {
+        ChatLine line;
+        line.name = str (l.name);
+        line.text = str (l.text);
+        line.colour = l.colour;
+        line.at = l.at;
+        line.mine = l.mine;
+        out.push_back (line);
+    }
+    return out;
 }
 
 void LiveSessionManager::sendTransport()

@@ -1,5 +1,5 @@
 ---
-source: 133cd474e0
+source: db58a76a31
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Sync, iki makineyi aynı tempoda ve şarkıda aynı yerde tutar. LYNX SHARE lider (gönderen) ya da takipçi (clock alan) olabilir. İkisi de MIDI sayfasındadır: `Seçenekler › MIDI ayarları...` veya `F10`.
@@ -35,7 +35,7 @@ LYNX SHARE bundan sonra clock'un tempo, Start, Continue, Stop ve Song Position P
 
 ## Bilmekte fayda var
 
-- LYNX SHARE MTC gönderebilir ama onu izleyemez. Dışarıdaki bir şeyi izlemek için MIDI clock kullanın.
+- MIDI clock gelmediğinde LYNX SHARE aynı girişteki MIDI Time Code'u da izler: zaman kodunun konumundan başlar, projenin kendi temposunda çalar (MTC tempo taşımaz), iki kare içinde kalır ve zaman kodu durunca durur. Alttaki satır o zaman "MIDI Time Code izleniyor" ve konumu gösterir.
 - Clock tarafından belirlenen bir tempo ses kliplerini yeniden boyutlandırmaz. Sesin uyması gerekiyorsa son tempoyu projede ayarlayın.
 - Sync gönderip aynı anda bir donanım synth'ine nota da çalabilirsiniz. Bkz. [Donanım synth'i çalmak](/wiki/hardware-synth/).
 

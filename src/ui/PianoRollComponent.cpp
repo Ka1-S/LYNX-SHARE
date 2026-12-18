@@ -1777,15 +1777,15 @@ void PianoRollComponent::paint (juce::Graphics& g)
     // users ask for a readable grid), derived from the theme's tokens so a theme still applies; the Playlist keeps its own
     const auto lift = [] (juce::Colour c, float amount) { return c.interpolatedWith (textPrimary, amount); };
     // round 190zx: FL's View › Grid contrast / Invert grid (measured on FL 2026: row 52, lines Medium -10 / -18 / -36, Low
-    // half that, High twice; Invert grid off flips the lines to the other side of the row). Medium with Invert grid ticked
-    // is LYNX's look as before, bit for bit: LYNX's dark theme draws its lines lighter than the rows (FL's default, darker
-    // lines on mid-grey rows, is the same contrast the other way), so off puts them on the darker side, 0.8 x so the bar
-    // lines do not all clip to black on LYNX's dark rows
+    // half that, High twice; Invert grid off flips the lines to the other side of the row). Round 190zz (owner, 190zx
+    // decision G1 b): as in FL, Invert grid ticked (the default) draws the lines DARKER than the rows (0.8 x so the bar
+    // lines do not all clip to black on LYNX's dark rows); unticked = LYNX's earlier look, lines lighter than the rows,
+    // bit for bit at Medium
     const auto gridMix = [] (juce::Colour line) {
-        if (gridContrast == 1 && invertGrid)
+        if (gridContrast == 1 && ! invertGrid)
             return line;
         const auto row = rowWhite;
-        const auto k = (gridContrast == 0 ? 0.5f : gridContrast == 2 ? 2.0f : 1.0f) * (invertGrid ? 1.0f : -0.8f);
+        const auto k = (gridContrast == 0 ? 0.5f : gridContrast == 2 ? 2.0f : 1.0f) * (invertGrid ? -0.8f : 1.0f);
         const auto mix = [k] (juce::uint8 r, juce::uint8 l) { return (juce::uint8) juce::jlimit (0, 255, juce::roundToInt ((float) r + k * ((float) l - (float) r))); };
         return juce::Colour (mix (row.getRed(), line.getRed()), mix (row.getGreen(), line.getGreen()), mix (row.getBlue(), line.getBlue()));
     };
@@ -8784,22 +8784,104 @@ void PianoRollComponent::editPatternMarker (std::int64_t tick, int existing)
                              true);
 }
 
+namespace
+{
+// round 190zz (owner, FL 2026 capture polish035_190zx/raw/fl-timesig-x3.png): FL's "Time signature change" window lays its two
+// fields out as a form, each label right-aligned BESIDE its box inside an inset panel, and Accept under the panel's right
+// edge. JUCE's AlertWindow puts a combo box's label above it, so the boxes are added without labels and this window places
+// them, its own two labels and the button after JUCE's layout (which runs again on a look-and-feel change)
+class SignatureWindow final : public juce::AlertWindow
+{
+public:
+    SignatureWindow (juce::Component* associated)
+        : juce::AlertWindow (tr ("Time signature change"), juce::String(), juce::MessageBoxIconType::NoIcon, associated)
+    {
+        for (auto* label : { &numeratorLabel, &denominatorLabel })
+        {
+            label->setJustificationType (juce::Justification::centredRight);
+            label->setBorderSize ({}); // (the width below is the text's own: no inset that would cut "Denominator")
+            label->setInterceptsMouseClicks (false, false);
+            addAndMakeVisible (label);
+        }
+    }
+
+    void placeFields()
+    {
+        auto* numerator = getComboBoxComponent ("numerator");
+        auto* denominator = getComboBoxComponent ("denominator");
+        juce::Button* accept = nullptr;
+        for (auto* child : getChildren())
+            if (auto* b = dynamic_cast<juce::TextButton*> (child))
+                accept = b;
+        if (numerator == nullptr || denominator == nullptr || accept == nullptr)
+            return;
+        const auto font = getLookAndFeel().getAlertWindowMessageFont();
+        for (auto* label : { &numeratorLabel, &denominatorLabel })
+            label->setFont (font);
+        constexpr int rowH = 24, rowGap = 8, boxW = 64, labelGap = 8, pad = 12;
+        const auto labelW = (int) std::ceil (juce::jmax (lynx::textcache::stringWidth (font, numeratorLabel.getText()),
+                                                         lynx::textcache::stringWidth (font, denominatorLabel.getText()))) + 4;
+        const auto formW = labelW + labelGap + boxW;
+        const auto panelW = juce::jmin (getWidth() - 32, formW + 2 * pad + 24);
+        const auto top = numerator->getY();
+        panel = { (getWidth() - panelW) / 2, top - 4, panelW, 2 * pad + 2 * rowH + rowGap };
+        auto rows = panel.reduced (pad);
+        const auto formX = panel.getX() + (panel.getWidth() - formW) / 2;
+        const auto place = [&] (juce::Label& label, juce::ComboBox& box) {
+            const auto row = rows.removeFromTop (rowH);
+            label.setBounds (formX, row.getY(), labelW, rowH);
+            box.setBounds (formX + labelW + labelGap, row.getY(), boxW, rowH);
+            rows.removeFromTop (rowGap);
+        };
+        place (numeratorLabel, *numerator);
+        place (denominatorLabel, *denominator);
+        const auto buttonY = panel.getBottom() + 12;
+        accept->setTopLeftPosition (panel.getRight() - accept->getWidth(), buttonY);
+        setSize (getWidth(), buttonY + accept->getHeight() + 14);
+        repaint();
+    }
+
+    void lookAndFeelChanged() override
+    {
+        juce::AlertWindow::lookAndFeelChanged();
+        placeFields();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        juce::AlertWindow::paint (g);
+        if (panel.isEmpty())
+            return;
+        // FL's inset panel: a shade darker than the window's body, with its edge
+        g.setColour (theme::colour::bg1);
+        g.fillRoundedRectangle (panel.toFloat(), 3.0f);
+        g.setColour (theme::colour::border);
+        g.drawRoundedRectangle (panel.toFloat().reduced (0.5f), 3.0f, 1.0f);
+    }
+
+private:
+    juce::Label numeratorLabel { {}, tr ("Numerator") }, denominatorLabel { {}, tr ("Denominator") };
+    juce::Rectangle<int> panel;
+};
+} // namespace
+
 std::unique_ptr<juce::AlertWindow> PianoRollComponent::makeSignatureWindow (int numerator, int denominator, juce::Component* associated)
 {
-    auto window = std::make_unique<juce::AlertWindow> (tr ("Time signature change"), juce::String(), juce::MessageBoxIconType::NoIcon, associated);
+    auto window = std::make_unique<SignatureWindow> (associated);
     juce::StringArray numerators, denominators;
     for (int n = 1; n <= 32; ++n)
         numerators.add (juce::String (n));
     for (int d : { 1, 2, 4, 8, 16, 32 })
         denominators.add (juce::String (d));
-    window->addComboBox ("numerator", numerators, tr ("Numerator"));
-    window->addComboBox ("denominator", denominators, tr ("Denominator"));
+    window->addComboBox ("numerator", numerators, {}); // (round 190zz: the labels sit beside the boxes, SignatureWindow)
+    window->addComboBox ("denominator", denominators, {});
     for (const auto* id : { "numerator", "denominator" })
         window->getComboBoxComponent (id)->getProperties().set ("lynxFlCombo", true);
     window->getComboBoxComponent ("numerator")->setText (juce::String (numerator), juce::dontSendNotification);
     window->getComboBoxComponent ("denominator")->setText (juce::String (denominator), juce::dontSendNotification);
     window->addButton (tr ("Accept"), 1, juce::KeyPress (juce::KeyPress::returnKey));
     window->setEscapeKeyCancels (true);
+    window->placeFields();
     return window;
 }
 

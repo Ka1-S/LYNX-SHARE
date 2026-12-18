@@ -519,6 +519,12 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "ui/LoopStarterWindow.h" // round 190zg-A (Round190zgACheck.inc)
 #include "ui/CjkFace.h" // round 190zp-a (Round190zpACheck.inc: the CJK face on Linux)
 #include "ui/SupportLynx.h" // round 190zp-a (Round190zpACheck.inc: issue #518)
+#include "core/LiveChatLog.h" // round 190zz-C (Round190zzCCheck.inc)
+#include "engine/RemoteOsc.h"
+#include "engine/RemoteWeb.h"
+#include "core/RemoteWeb.h"
+#include "ui/LiveChat.h"
+#include "ui/RemoteOscDialog.h"
 #include "ui/SimpleWorkflow.h"
 #include "ui/DeleteFade.h"
 #include "ui/AraMenu.h"
@@ -2033,7 +2039,8 @@ public:
             quit();
             return;
         }
-        if (args.contains ("--livesoak") || args.contains ("--sessionraw") || args.contains ("--live190xftest"))
+        if (args.contains ("--livesoak") || args.contains ("--sessionraw") || args.contains ("--live190xftest")
+            || args.contains ("--liveremotelat")) // (round 190zz-C: the remote parameter latency)
         {
             // round 190xf: the live-session soak client, a raw peer, the live checks (engine/LiveSoak.h; scripts/live-soak-gate.sh)
             setApplicationReturnValue (lynx::livesoak::run (args));
@@ -2861,9 +2868,34 @@ public:
             return;
         }
 
+        if (args.contains ("--round190zzshot")) // round 190zz: the LYNX side of the pair shots (src/Round190zzShot.inc)
+        {
+            setApplicationReturnValue (runRound190zzShot (args[args.indexOf ("--round190zzshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round190zxshot")) // round 190zx: the LYNX side of the pair shots (src/Round190zxCheck.inc)
         {
             setApplicationReturnValue (runRound190zxShot (args[args.indexOf ("--round190zxshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round190zzctest")) // round 190zz-C: OSC, the phone remote, the new windows' pictures (src/Round190zzCCheck.inc)
+        {
+            juce::String log, result;
+            const auto i = args.indexOf ("--round190zzctest");
+            const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            try
+            {
+                result = round190zzCCheck (log, shots);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190zzC=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
         }
@@ -7198,6 +7230,18 @@ public:
             quit();
             return;
         }
+        // --formats190zzbshot <outdir> (round 190zz-b): src/Formats190zzbCheck.inc with pictures; <outdir>/formats190zzb-checks.txt
+        if (args.contains ("--formats190zzbshot"))
+        {
+            const juce::File out (args[args.indexOf ("--formats190zzbshot") + 1].unquoted());
+            out.createDirectory();
+            juce::String log;
+            const auto r = formats190zzbCheck (log, out.getFullPathName());
+            out.getChildFile ("formats190zzb-checks.txt").replaceWithText (log + "result=" + r + "\n");
+            setApplicationReturnValue (r == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         // --formats190zbcshot <outdir> (round 190zb_c): src/Formats190zbcShot.inc
         if (args.contains ("--formats190zbcshot"))
         {
@@ -9396,6 +9440,7 @@ public:
                 });
             lynx::remoteui::setRuntimeStatus (remoteControl != nullptr && remoteControl->active());
         });
+        lynx::remoteui::installOsc (*engine); // round 190zz-C: OSC and the phone remote (off unless Settings turn them on)
         if (lynx::demo::active()) // round 190np: --demo's view operations (ui.find, ui.click, ui.layout...) on the API
             lynx::RemoteControl::setExtension (lynx::demo::operations(), [this] (const juce::String& op, const juce::var& args) -> juce::var {
                 if (mainWindow == nullptr)
@@ -14171,9 +14216,9 @@ private:
             const auto rels = lynx::olderlynx::releases();
             if (oscParam < 0)
                 rollup032Result = "ERROR set-up: no 3x Osc FL target";
-            else if (song.channels[(std::size_t) first].engineRev != 24 || song.channels[(std::size_t) fontChannel].engineRev != 24) // (round 190zv: 24, the SoundFont's resonance level; round 190zq-A2: 23, FastMath in six engines; round 190zk-C: 22, FL's Slice stretch / Slice map; round 190zj: 21, DX10's FL calls and the Patcher's generator gains; round 190zf: 20, Sytrus' operator volume / filter lanes and the round's instrument fixes; round 190zb: 19, GMS parameter numbers; round 190yu: 18, GMS render resets and the DSP health fixes; round 190yt: 17, #502's Mod X / Y offset clips; round 190yk: 16, the Sampler's end reads and the audio clips' edges; rollup 190yj: 15, Sytrus' FLAT on a moving cutoff (round 190wp's 7, moved); round 190wp: 7; round 190wv: 8, the export render mode; round 190yg: 14, SimSynth / Sytrus / Drumaxx / PoiZone FL calls; round 190qo: 5, issue #271's slide velocity; round 190qz: 6; round 190xo: 9, Braid's LFO 1 transformers; round 190xs: 10, Harmless / Harmor latency; round 190xx: 11, Harmless's pre-roll; round 190y3: 12, Sawer's FL rate sets; round 190y8: 13, Sawer's rate sets after the state)
-                rollup032Result = "ERROR set-up: a new channel is not at revision 24";
-            else if (rels.size() != 6 || rels[0] != "0.1.33" || rels[1] != "0.1.32" || rels[2] != "0.1.31" || rels[3] != "0.1.30" || rels[4] != "0.1.28" || rels[5] != "0.1.27") // (rollup 0.1.34, round 190vo: 0.1.33 first)
+            else if (song.channels[(std::size_t) first].engineRev != 27 || song.channels[(std::size_t) fontChannel].engineRev != 27) // (round 190zz-B: 27, the SoundFont envelope; round 190zv: 24, the SoundFont's resonance level; round 190zq-A2: 23, FastMath in six engines; round 190zk-C: 22, FL's Slice stretch / Slice map; round 190zj: 21, DX10's FL calls and the Patcher's generator gains; round 190zf: 20, Sytrus' operator volume / filter lanes and the round's instrument fixes; round 190zb: 19, GMS parameter numbers; round 190yu: 18, GMS render resets and the DSP health fixes; round 190yt: 17, #502's Mod X / Y offset clips; round 190yk: 16, the Sampler's end reads and the audio clips' edges; rollup 190yj: 15, Sytrus' FLAT on a moving cutoff (round 190wp's 7, moved); round 190wp: 7; round 190wv: 8, the export render mode; round 190yg: 14, SimSynth / Sytrus / Drumaxx / PoiZone FL calls; round 190qo: 5, issue #271's slide velocity; round 190qz: 6; round 190xo: 9, Braid's LFO 1 transformers; round 190xs: 10, Harmless / Harmor latency; round 190xx: 11, Harmless's pre-roll; round 190y3: 12, Sawer's FL rate sets; round 190y8: 13, Sawer's rate sets after the state)
+                rollup032Result = "ERROR set-up: a new channel is not at revision 27";
+            else if (rels.size() != 7 || rels[0] != "0.1.33" || rels[1] != "0.1.32" || rels[2] != "0.1.31" || rels[3] != "0.1.30" || rels[4] != "0.1.29" || rels[5] != "0.1.28" || rels[6] != "0.1.27") // (rollup 0.1.34, round 190vo: 0.1.33 first; round 190zz-b: 0.1.29)
                 rollup032Result = "ERROR the release list: " + rels.joinIntoString (" ");
             for (const auto* release : { "0.1.31", "0.1.30", "0.1.28" })
             {
@@ -14526,6 +14571,8 @@ private:
         const auto issues191cResult = issues191cCheck (issues191cLog);
         juce::String round190zxLog; // round 190zx: #525, the Touch keyboard's label, MIDI remote control, eee64a / f3bb83 (src/Round190zxCheck.inc)
         const auto round190zxResult = round190zxCheck (round190zxLog);
+        juce::String round190zzCLog; // round 190zz-C: OSC, the phone remote, chat cues / history, support once / monthly (src/Round190zzCCheck.inc)
+        const auto round190zzCResult = round190zzCCheck (round190zzCLog);
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = undo190spCheck (undo190spLog);
@@ -14876,6 +14923,10 @@ private:
         // (src/Formats190zjCheck.inc)
         juce::String formats190zjLog;
         const auto formats190zjResult = formats190zjCheck (formats190zjLog);
+        // round 190zz-b: the Export window's MID box, the copy for 0.1.29, frozen stand-ins in older copies
+        // (src/Formats190zzbCheck.inc)
+        juce::String formats190zzbLog;
+        const auto formats190zzbResult = formats190zzbCheck (formats190zzbLog);
         // round 190ut: #389 a linked track's M and the Mixer's switch, #390 the rack's selection knobs, item 132 FL's Playlist
         // Ctrl / Shift selection and Slice Shift (src/Round190utCheck.inc)
         juce::String round190utLog;
@@ -16333,7 +16384,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK" && round190wcResult == "OK" && round190wmResult == "OK" && perf190wvResult == "OK" && bugs190wpResult == "OK" && round190wrResult == "OK" && round190wsResult == "OK" && round190wtResult == "OK" && round190xaResult == "OK" && round190xcResult == "OK" && stab190xdResult == "OK" && als190xeResult == "OK" && formats190xpResult == "OK" && round190wxResult == "OK" && round190xrResult == "OK" && round190xvResult == "OK" && round190xyResult == "OK" && round190y1Result == "OK" && round190y9Result == "OK" && round190yaResult == "OK" && braid190xsResult == "OK" && round190xmResult == "OK" && round190xtResult == "OK" && round190xwResult == "OK" && round190y0Result == "OK" && round190y2Result == "OK" && round190y6Result == "OK" && round190yeResult == "OK" && round190yiResult == "OK" && formatsci190yhResult == "OK" && round190ylResult == "OK" && round190yoResult == "OK" && round190yqResult == "OK" && round190yrResult == "OK" && round190yvResult == "OK" && issue512Result == "OK" && pocketui190yzResult == "OK" && midi190zbaResult == "OK" && round190zcDResult == "OK" && round190zcWResult == "OK" && formats190zjResult == "OK" && round190zgAResult == "OK" && round190zgbResult == "OK" && round190zgcResult == "OK" && round190znBResult == "OK" && paint190zoBResult == "OK" && pianoRoll190zsBResult == "OK" && round190zpResult == "OK" && round190zpAResult == "OK" && round190zpBResult == "OK" && round190zpcResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK" && round190wcResult == "OK" && round190wmResult == "OK" && perf190wvResult == "OK" && bugs190wpResult == "OK" && round190wrResult == "OK" && round190wsResult == "OK" && round190wtResult == "OK" && round190xaResult == "OK" && round190xcResult == "OK" && stab190xdResult == "OK" && als190xeResult == "OK" && formats190xpResult == "OK" && round190wxResult == "OK" && round190xrResult == "OK" && round190xvResult == "OK" && round190xyResult == "OK" && round190y1Result == "OK" && round190y9Result == "OK" && round190yaResult == "OK" && braid190xsResult == "OK" && round190xmResult == "OK" && round190xtResult == "OK" && round190xwResult == "OK" && round190y0Result == "OK" && round190y2Result == "OK" && round190y6Result == "OK" && round190yeResult == "OK" && round190yiResult == "OK" && formatsci190yhResult == "OK" && round190ylResult == "OK" && round190yoResult == "OK" && round190yqResult == "OK" && round190yrResult == "OK" && round190yvResult == "OK" && issue512Result == "OK" && pocketui190yzResult == "OK" && midi190zbaResult == "OK" && round190zcDResult == "OK" && round190zcWResult == "OK" && formats190zjResult == "OK" && round190zgAResult == "OK" && round190zgbResult == "OK" && round190zgcResult == "OK" && round190znBResult == "OK" && paint190zoBResult == "OK" && pianoRoll190zsBResult == "OK" && round190zpResult == "OK" && round190zpAResult == "OK" && round190zpBResult == "OK" && round190zpcResult == "OK" && formats190zzbResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -16345,6 +16396,7 @@ private:
                         && issues190zsResult == "OK" // (round 190zs)
                         && issues191cResult == "OK" // (round 191c)
                         && round190zxResult == "OK" // (round 190zx)
+                        && round190zzCResult == "OK" // (round 190zz-C)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -16479,6 +16531,7 @@ private:
                << "issues190zs=" << issues190zsResult << (issues190zsResult == "OK" ? juce::String() : " | " + issues190zsLog.replace ("\n", "; ")) << "\n"
                << "issues191c=" << issues191cResult << (issues191cResult == "OK" ? juce::String() : " | " + issues191cLog.replace ("\n", "; ")) << "\n"
                << "round190zx=" << round190zxResult << (round190zxResult == "OK" ? juce::String() : " | " + round190zxLog.replace ("\n", "; ")) << "\n"
+               << "round190zzC=" << round190zzCResult << (round190zzCResult == "OK" ? juce::String() : " | " + round190zzCLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -16584,6 +16637,7 @@ private:
                << "round190xc=" << round190xcResult << (round190xcResult == "OK" ? juce::String() : " | " + round190xcLog.replace ("\n", "; ")) << "\n"
                << "round190vo=" << round190voResult << (round190voResult == "OK" ? juce::String() : " | " + round190voLog.replace ("\n", "; ")) << "\n"
                << "formats190zj=" << formats190zjResult << (formats190zjResult == "OK" ? juce::String() : " | " + formats190zjLog.replace ("\n", "; ")) << "\n"
+               << "formats190zzb=" << formats190zzbResult << (formats190zzbResult == "OK" ? juce::String() : " | " + formats190zzbLog.replace ("\n", "; ")) << "\n"
                << "round190vk=" << round190vkResult << (round190vkResult == "OK" ? juce::String() : " | " + round190vkLog.replace ("\n", "; ")) << "\n"
                << "round190ut=" << round190utResult << (round190utResult == "OK" ? juce::String() : " | " + round190utLog.replace ("\n", "; ")) << "\n"
                << "round190uv=" << round190uvResult << (round190uvResult == "OK" ? juce::String() : " | " + round190uvLog.replace ("\n", "; ")) << "\n"
@@ -27845,6 +27899,8 @@ private:
 #include "Issues190zsCheck.inc" // round 190zs: #521 / #522 plugin window titles, #524 Delta listen
 #include "Issues191cCheck.inc" // round 191c: #529 scan bar, #530 menus on mixed-scale monitors
 #include "Round190zxCheck.inc" // round 190zx: 0.1.35 polish (#525, Touch keyboard label, MIDI remote control, eee64a / f3bb83)
+#include "Round190zzShot.inc" // round 190zz: the LYNX side of the Arpeggiator TIME / Time signature pair shots
+#include "Round190zzCCheck.inc" // round 190zz-C: OSC, the phone remote, the chat's presence cues and history, support once / monthly
 #include "Round190zgCCheck.inc" // round 190zg-c: 0.1.35 UX part 3, the look
 #include "Round190zpCheck.inc" // round 190zp (lead): the Notes window's context keys, demo mode
 #include "Round190zpACheck.inc" // round 190zp-a: 0.1.35 UX part 4, the look (editor captions, Export window, F1 sheet)
@@ -27905,6 +27961,7 @@ private:
 #include "Round190xaCheck.inc" // round 190xa (0.1.35 "Get from a link" part C): Use in project; the user's own downloader
 #include "Round190voCheck.inc" // round 190vo (rollup 0.1.34): Save a copy for LYNX SHARE 0.1.33
 #include "Formats190zjCheck.inc" // round 190zj: the copy for older releases drops 0.1.35's rack command mappings and Utility Live controls with a line
+#include "Formats190zzbCheck.inc" // round 190zz-b: Export window MID box, copy for 0.1.29, frozen stand-ins in older copies
 #include "Round190vkCheck.inc" // round 190vk (issue #398): Diptych, the dimension chorus
 #include "Round190uvCheck.inc" // round 190uv: #393 every text naming a key shows the platform's key
 #include "Round190teCheck.inc" // round 190te: #356 latency-compensated transport (LYNX extra), item 58 XDND finished accepted, item 82 Time markers Delete
@@ -37531,10 +37588,13 @@ private:
             {
                 auto w = lynx::support::makeSupportWindow();
                 const auto texts = buttonTexts (*w);
-                check ("Support window: Donate on Ko-fi, Close", texts == juce::StringArray { lynx::tr ("Donate on Ko-fi"), lynx::tr ("Close") });
-                check ("Support window: Donate on Ko-fi points at the constant",
+                // (round 190zz-C, I-support 7887d2: once / monthly)
+                check ("Support window: Donate once, Donate monthly, Close",
+                       texts == juce::StringArray { lynx::tr ("Donate once"), lynx::tr ("Donate monthly"), lynx::tr ("Close") });
+                check ("Support window: both Donate buttons point at the constant",
                        dynamic_cast<lynx::ui::dialog::Dialog*> (w.get()) != nullptr
-                           && static_cast<lynx::ui::dialog::Dialog*> (w.get())->dialogButton (0)->getTooltip() == juce::String (lynx::links::donate));
+                           && static_cast<lynx::ui::dialog::Dialog*> (w.get())->dialogButton (0)->getTooltip() == juce::String (lynx::links::donate)
+                           && static_cast<lynx::ui::dialog::Dialog*> (w.get())->dialogButton (1)->getTooltip() == juce::String (lynx::links::donate));
                 check ("Support window title", w->getName() == lynx::tr ("Support LYNX SHARE"));
                 saveAlert (*w, "support");
             }

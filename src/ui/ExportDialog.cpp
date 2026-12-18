@@ -376,6 +376,20 @@ juce::StringArray offeredFormatNames()
     return names;
 }
 
+// Round 190zz-b (G-audioExport e3c13c): FL 2026's render form has a MID box right after FLAC (live190gu
+// fl-export-midi-file-render-form.png: WAV MP3 OGG FLAC MID M4A). The format row and the "Also save" row put it there too:
+// WAV MP3 OGG FLAC MID AIFF [M4A] (AIFF is LYNX's own). A slot is a place in those rows; midSlot is MID's.
+constexpr int midSlot = 4;
+int formatSlots() { return offeredFormats() + 1; }
+int formatOfSlot (int slot) { return slot < midSlot ? slot : slot == midSlot ? -1 : slot - 1; } // −1 = MID
+int slotOfFormat (exportopts::Format f) { return (int) f < midSlot ? (int) f : (int) f + 1; }
+juce::StringArray formatRowNames()
+{
+    auto names = offeredFormatNames();
+    names.insert (midSlot, "MID");
+    return names;
+}
+
 // `o` without the formats this system cannot write (M4A without an AAC encoder: WAV instead, and no M4A "also")
 exportopts::Options withOfferedFormats (exportopts::Options o)
 {
@@ -383,6 +397,34 @@ exportopts::Options withOfferedFormats (exportopts::Options o)
         o.format = exportopts::Format::wav;
     o.moreFormats &= (1u << offeredFormats()) - 1u;
     return exportopts::clamped (o);
+}
+
+// Round 190zz-b (G-audioExport e3c13c): the MID box's file — File › Export › "MIDI file..."'s writer (engine/MidiFileIo):
+// the arrangement's notes for the Song and Playlist-selection ranges, the current pattern's for the Pattern range. Empty =
+// written, else why not.
+juce::String writeExportMidi (const Song& song, const exportopts::Options& o, const juce::File& file)
+{
+    juce::String error;
+    file.getParentDirectory().createDirectory();
+    if (o.range == exportopts::Range::pattern)
+        return MidiFileIo::savePattern (song, song.currentPattern, file, error) ? juce::String() : error.isNotEmpty() ? error : juce::String ("The MIDI file could not be written");
+    if (song.mode == PlayMode::song)
+        return MidiFileIo::saveSong (song, file, error) ? juce::String() : error.isNotEmpty() ? error : juce::String ("The MIDI file could not be written");
+    auto copy = song; // (the Song range of a project left in pattern mode: the arrangement, as the audio render)
+    copy.mode = PlayMode::song;
+    return MidiFileIo::saveSong (copy, file, error) ? juce::String() : error.isNotEmpty() ? error : juce::String ("The MIDI file could not be written");
+}
+
+// What a written MIDI file left out (File › Export › MIDI file's list, round 190yh), or nothing when it holds everything.
+juce::String midiExportLossText (const Song& song, const juce::File& file)
+{
+    const auto losses = exportopts::midiExportLosses (song);
+    if (losses.empty())
+        return {};
+    auto text = tr ("{0} saved.", { file.getFileName() }) + "\n\n" + tr ("Not carried over or approximated:");
+    for (const auto& loss : losses)
+        text << "\n- " << lynx::utf8text::toJuce (loss.text).replace ("{0}", juce::String (loss.count));
+    return text;
 }
 
 // A row of buttons where exactly one is on (the output format).
@@ -411,6 +453,7 @@ public:
     }
 
     void setSelected (int index) { if (auto* b = buttons[index]) b->setToggleState (true, juce::dontSendNotification); }
+    void setItemEnabled (int index, bool on) { if (auto* b = buttons[index]) b->setEnabled (on); } // (round 190zz-b)
     // round 190pl: component IDs for --demo ("<prefix><id>" per button, in order)
     void setIds (const juce::String& prefix, const juce::StringArray& ids)
     {
@@ -527,6 +570,8 @@ public:
         }
         if (initialFormat >= 0 && initialFormat < offeredFormats())
             options = withSingleFormat (options, (Format) initialFormat);
+        else if (initialFormat == exportFormatMidi && clip == nullptr && onlyTracks.empty()) // (round 190zz-b: FL's MID box alone)
+            options = withMidiOnly (options);
         const auto& song = engine.getSong();
         // the range follows what is playing unless a selection was the last choice and still exists
         if (clip == nullptr && (options.range != Range::selection || ! hasSelection (song)))
@@ -637,7 +682,7 @@ public:
         addAndMakeVisible (formatButtons);
         // round 190pl: the window's controls by component ID (--demo, docs/DEMO_MODE.md)
         setComponentID ("export.window");
-        formatButtons.setIds ("export.format.", { "wav", "mp3", "ogg", "flac", "aiff", "m4a" });
+        formatButtons.setIds ("export.format.", { "wav", "mp3", "ogg", "flac", "mid", "aiff", "m4a" });
         exportButton.setComponentID ("export.start");
         cancelButton.setComponentID ("export.cancel");
         rangeBox.setComponentID ("export.range");
@@ -654,6 +699,17 @@ public:
             addChildComponent (alsoToggles[(std::size_t) i]);
             alsoToggles[(std::size_t) i].setVisible (i < offeredFormats()); // (M4A: where the system can encode it)
         }
+        // round 190zz-b: FL's MID box (the notes as a Standard MIDI File, File › Export › MIDI file's writer)
+        alsoMidi.setButtonText ("MID");
+        alsoMidi.setTooltip (tr ("Also write the song's notes as a MIDI file (same name, .mid)"));
+        alsoMidi.setComponentID ("export.alsoMidi");
+        alsoMidi.onClick = [this] { readControls(); };
+        addAndMakeVisible (alsoMidi);
+        // (a render to an audio clip, a list of mixer tracks: audio only, as FL locks its format boxes there)
+        midiOffered = clip == nullptr && onlyTracks.empty();
+        formatButtons.setItemEnabled (midSlot, midiOffered);
+        if (! midiOffered)
+            options.midiFile = 0;
         combo (depthLabel, tr ("Bit depth"), depthBox, { tr ("16 bits (integer)"), tr ("24 bits (integer)"), tr ("32 bits (float)") });
         juce::StringArray mp3Items, oggItems, aacItems;
         for (auto k : mp3Bitrates())
@@ -900,7 +956,9 @@ public:
     // --snapshot: the window with this format chosen (0 WAV, 1 MP3, 2 OGG, 3 FLAC) and a few options set
     void setFormatForSnapshot (int format)
     {
-        options.format = (exportopts::Format) juce::jlimit (0, offeredFormats() - 1, format);
+        options.midiFile = format == exportFormatMidi ? 1 : 0; // (round 190zz-b)
+        if (format != exportFormatMidi)
+            options.format = (exportopts::Format) juce::jlimit (0, offeredFormats() - 1, format);
         if (format == 3)
         {
             options.tail = exportopts::TailMode::wrap;
@@ -928,6 +986,9 @@ public:
         options.master = true;
         options.stems = exportopts::Stems::none;
         options.stemsIncludeMaster = false;
+        midiOffered = false; // (round 190zz-b: a mastered render is audio)
+        options.midiFile = 0;
+        formatButtons.setItemEnabled (midSlot, false);
         settingsui::styleLabel (masterLabel, tr ("Loudness"));
         addAndMakeVisible (masterLabel);
         for (auto t : mastering::targets())
@@ -1139,7 +1200,7 @@ public:
             if (! layout.ownLine) // as before round 165o
                 alsoLabel.setBounds (also.removeFromLeft (juce::jmax (juce::jmin (70, also.getWidth() - layout.ticks),
                                                                       juce::jmin (theme::labelColumnWidth ({ &alsoLabel }, 70, 130), also.getWidth() - layout.ticks))));
-            const auto count = offeredFormats();
+            const auto count = formatSlots(); // (round 190zz-b: MID after FLAC, as the format row)
             const auto perRow = (count + layout.rows - 1) / layout.rows;
             const auto w = also.getWidth() / perRow;
             for (int i = 0; i < count; ++i)
@@ -1149,7 +1210,8 @@ public:
                     right.removeFromTop (2);
                     also = right.removeFromTop (22);
                 }
-                alsoToggles[(std::size_t) i].setBounds (also.removeFromLeft (w));
+                const auto f = formatOfSlot (i);
+                (f < 0 ? alsoMidi : alsoToggles[(std::size_t) f]).setBounds (also.removeFromLeft (w));
             }
         }
         right.removeFromTop (gap);
@@ -1221,9 +1283,9 @@ private:
     AlsoLayout alsoLayout (int width) const
     {
         AlsoLayout l;
-        const auto count = offeredFormats();
-        int widest = 0;
-        for (int i = 0; i < count; ++i)
+        const auto count = formatSlots(); // (round 190zz-b: and MID)
+        int widest = juce::GlyphArrangement::getStringWidthInt (theme::font (theme::type::body), "MID");
+        for (int i = 0; i < offeredFormats(); ++i)
             widest = juce::jmax (widest, juce::GlyphArrangement::getStringWidthInt (theme::font (theme::type::body), formatName ((exportopts::Format) i)));
         if (count <= 4) // (as before: four ticks of 54 px; round 190zp: wider when the font needs it, e.g. Windows' "FLAC" at 100 %:
         {               // the tick box, its gap and the name, as the Export window's check measures it)
@@ -1530,7 +1592,7 @@ private:
         stemsCurrent.setToggleState (options.stemsIncludeCurrent, n);
         sectionsToggle.setToggleState (options.sections, n);
         songSectionsToggle.setToggleState (options.songSections, n);
-        formatButtons.setSelected ((int) options.format);
+        formatButtons.setSelected (options.midiFile == 1 ? midSlot : slotOfFormat (options.format)); // (round 190zz-b)
         depthBox.setSelectedItemIndex (options.format == Format::flac   ? (options.flacBits == 16 ? 0 : 1)
                                        : options.format == Format::aiff ? (options.aiffBits == 16 ? 0 : 1)
                                                                         : (options.wavBits == 16 ? 0 : options.wavBits == 24 ? 1 : 2),
@@ -1560,7 +1622,8 @@ private:
         loopMarkersToggle.setToggleState (options.loopMarkers, n);
         playlistMarkersToggle.setToggleState (options.playlistMarkers, n);
         for (int i = 0; i < exportopts::formatCount; ++i)
-            alsoToggles[(std::size_t) i].setToggleState (i == (int) options.format || (options.moreFormats & (1u << i)) != 0, n);
+            alsoToggles[(std::size_t) i].setToggleState ((i == (int) options.format && options.midiFile != 1) || (options.moreFormats & (1u << i)) != 0, n);
+        alsoMidi.setToggleState (options.midiFile != 0, n); // (round 190zz-b)
         nameEditor.setText (lynx::utf8text::toJuce (options.nameTemplate), n);
         refresh();
         refreshName();
@@ -1613,7 +1676,7 @@ private:
         if (song.currentPattern >= 0 && song.currentPattern < (int) song.patterns.size())
             c.pattern = song.patterns[(std::size_t) song.currentPattern].name;
         const auto folder = exportFolder();
-        const auto ext = juce::String (extension (options.format));
+        const auto ext = juce::String (fileExtension (options)); // (round 190zz-b: .mid for MID alone)
         c.exists = [folder, ext] (const std::string& name) { return folder.getChildFile (lynx::utf8text::toJuce (name) + ext).exists(); };
         return c;
     }
@@ -1637,7 +1700,7 @@ private:
             return true;
         return naming && (exportnaming::hasFolders (options.nameTemplate) || (saveextras::exportNoDialog() && exportFolder().isDirectory()));
     }
-    juce::File directTarget() const { return exportFolder().getChildFile (resolvedName() + juce::String (exportopts::extension (options.format))); }
+    juce::File directTarget() const { return exportFolder().getChildFile (resolvedName() + juce::String (exportopts::fileExtension (options))); }
 
     void chooseExportFolder()
     {
@@ -1661,6 +1724,20 @@ public:
     void clickExportForCheck() { chooseFile(); }
     juce::File directTargetForCheck() const { return directTarget(); }
     juce::File exportFolderForCheck() const { return exportFolder(); }
+    // round 190zz-b: the MID box
+    void clickFormatSlotForCheck (int slot)
+    {
+        formatButtons.setSelected (slot);
+        readControls();
+    }
+    void setAlsoMidiForCheck (bool on)
+    {
+        alsoMidi.setToggleState (on, juce::dontSendNotification);
+        readControls();
+    }
+    bool audioSettingsEnabledForCheck() const { return depthBox.isEnabled() || ditherBox.isEnabled() || rateBox.isEnabled(); }
+    bool alsoMidiEnabledForCheck() const { return alsoMidi.isEnabled(); }
+    juce::String summaryForCheck() const { return infoLabel.getText(); }
     // the Export button's path without the system dialog: true when it wrote / would write without asking (the file is
     // `*started`); false when it would open the file dialog
     std::function<void (const juce::File&)> startExportForCheck;
@@ -1671,7 +1748,7 @@ private:
     {
         if (! naming)
             return;
-        const auto ext = juce::String (exportopts::extension (options.format));
+        const auto ext = juce::String (exportopts::fileExtension (options)); // (round 190zz-b)
         // round 190qp: with folders in the name Export... writes straight there, so the line shows the whole path
         auto text = tr ("File:") + " " + (writesWithoutDialog() ? directTarget().getFullPathName() : resolvedName() + ext);
         if (options.stems != exportopts::Stems::none)
@@ -1736,6 +1813,7 @@ private:
     {
         using namespace exportopts;
         const auto previousFormat = options.format;
+        const auto previousMidi = options.midiFile; // (round 190zz-b)
         options.range = (Range) juce::jmax (0, rangeBox.getSelectedItemIndex());
         options.loops = loopsBox.getSelectedItemIndex() + 1;
         options.tail = (TailMode) juce::jmax (0, tailBox.getSelectedItemIndex());
@@ -1749,7 +1827,15 @@ private:
         options.songSections = songSectionsShown && songSectionsToggle.getToggleState(); // (round 190ol)
         if (naming) // (round 190ng)
             options.nameTemplate = nameEditor.getText().toStdString();
-        options.format = (Format) formatButtons.getSelected();
+        // round 190zz-b: the MID button = the notes alone (the audio format stays for next time); the MID tick beside an
+        // audio format = a .mid as well (the main MID's tick was only shown ticked)
+        if (const auto slot = formatButtons.getSelected(); slot == midSlot && midiOffered)
+            options.midiFile = 1;
+        else
+        {
+            options.format = (Format) juce::jmax (0, formatOfSlot (slot));
+            options.midiFile = midiOffered && previousMidi != 1 && alsoMidi.getToggleState() ? 2 : 0;
+        }
         if (options.format == previousFormat)
         {
             const auto depth = depthBox.getSelectedItemIndex();
@@ -1798,14 +1884,14 @@ private:
         realtime = realtimeToggle.isVisible() && realtimeToggle.getToggleState();
         options.moreFormats = 0;
         for (int i = 0; i < offeredFormats(); ++i) // (the previous main format's box was only shown ticked)
-            if (i != (int) previousFormat && alsoToggles[(std::size_t) i].getToggleState())
+            if ((i != (int) previousFormat || previousMidi == 1) && alsoToggles[(std::size_t) i].getToggleState() && options.midiFile != 1)
                 options.moreFormats |= 1u << i;
         options = clamped (options); // (the main format is not "more")
         // (round 190ap: the preset's name stayed only while the choices were still the preset's; issue #355, round 190td:
         // it stays, with the "modified" mark, so Update can keep the change)
         updatePresetButtons();
 
-        if (options.format != previousFormat)
+        if (options.format != previousFormat || (options.midiFile == 1) != (previousMidi == 1))
             writeControls(); // the bit depth list changes with the format
         else
             refresh();
@@ -1867,14 +1953,20 @@ private:
         // (round 190vt: FL's Current box splits mixer tracks only; greyed without a Current track in the Mixer)
         stemsCurrent.setEnabled (! realtime && options.stems == Stems::mixerTracks && clip == nullptr && mixerops::currentTrack (engine.getSong()) > 0);
         normalizeToggle.setEnabled (! masterMode); // (the mastering sets the level)
-        const auto ditherable = (options.format == Format::wav && options.wavBits != 32) || options.format == Format::flac || options.format == Format::aiff;
+        const auto midiAlone = options.midiFile == 1; // (round 190zz-b: FL greys the audio formats' settings and Dithering)
+        const auto ditherable = ! midiAlone && ((options.format == Format::wav && options.wavBits != 32) || options.format == Format::flac || options.format == Format::aiff);
         ditherBox.setEnabled (ditherable);
         ditherLabel.setEnabled (ditherable);
         const auto f = options.format;
         for (int i = 0; i < offeredFormats(); ++i)
-            alsoToggles[(std::size_t) i].setEnabled (i != (int) f && clip == nullptr);
+            alsoToggles[(std::size_t) i].setEnabled (i != (int) f && clip == nullptr && ! midiAlone);
+        alsoMidi.setEnabled (midiOffered && ! midiAlone);
+        for (auto* c : std::initializer_list<juce::Component*> { &depthLabel, &depthBox, &bitrateLabel, &mp3Box, &oggBox, &aacBox, &compressionLabel, &flacLevelBox })
+            c->setEnabled (! midiAlone);
+        if (midiAlone)
+            rateBox.setEnabled (false);
         // (WAV only: FL writes them into WAV files)
-        const auto wav = f == Format::wav || (options.moreFormats & (1u << (int) Format::wav)) != 0;
+        const auto wav = ! midiAlone && (f == Format::wav || (options.moreFormats & (1u << (int) Format::wav)) != 0);
         for (auto* t : { &tempoToggle, &loopMarkersToggle, &playlistMarkersToggle })
             t->setEnabled (wav);
         depthLabel.setVisible (f == Format::wav || f == Format::flac || f == Format::aiff);
@@ -1970,6 +2062,7 @@ private:
                 kept.stems = beforeMaster.stems;
                 kept.stemsIncludeMaster = beforeMaster.stemsIncludeMaster;
                 kept.normalize = beforeMaster.normalize;
+                kept.midiFile = beforeMaster.midiFile; // (round 190zz-b)
             }
             safewrite::replaceWithText (exportSettingsFile(), juce::String (exportopts::toText (kept)));
         }
@@ -1981,7 +2074,7 @@ private:
         rememberChoices();
 
         const auto o = options;
-        const auto extension = juce::String (exportopts::extension (o.format));
+        const auto extension = juce::String (exportopts::fileExtension (o)); // (round 190zz-b: .mid for MID alone)
 
         // FL renders the armed tracks straight to their "Record to" files, without a file dialog (round 167a [SHOT s33])
         if (! onlyTracks.empty() && ! realtime && o.stems != exportopts::Stems::none && ! o.stemsIncludeMaster)
@@ -2097,6 +2190,34 @@ private:
             return;
         }
         const auto o = options;
+        // round 190zz-b (G-audioExport e3c13c): FL's MID box — the notes as a Standard MIDI File, written at once (no
+        // render); alone, that is the whole export
+        if (o.midiFile != 0)
+        {
+            const auto midiTarget = o.midiFile == 1 ? file : file.withFileExtension (".mid");
+            const auto error = writeExportMidi (engine.getSong(), o, midiTarget);
+            if (o.midiFile == 1)
+            {
+                if (onlyTracks.empty())
+                    lastFolder = base != juce::File() ? base : file.getParentDirectory();
+                if (persistent && additions)
+                    safewrite::replaceWithText (exportLastFile(), lynx::utf8text::toJuce (exportopts::lastExportToText ({ o, file.getFullPathName().toStdString() })));
+                const auto lossText = error.isEmpty() ? midiExportLossText (engine.getSong(), file) : juce::String();
+                close(); // deletes this panel: no `this` after this point
+                if (error.isNotEmpty())
+                    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export: see the reason below, then try again"), error);
+                else
+                {
+                    if (o.showWhenDone)
+                        file.revealToUser();
+                    if (lossText.isNotEmpty())
+                        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Export MIDI file"), lossText);
+                }
+                return;
+            }
+            if (error.isNotEmpty()) // (the audio export goes on; the MIDI file's failure is told)
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export: see the reason below, then try again"), error);
+        }
         auto& engineRef = engine;
         const auto tracks = onlyTracks;
         const auto after = afterRender;
@@ -2192,7 +2313,9 @@ private:
     std::vector<exportopts::Preset> presets;
     exportopts::LastExport lastExport;
     bool snapshotLast = false; // --versionsshot: the last export's folder need not exist
-    Segmented formatButtons { offeredFormatNames() };
+    Segmented formatButtons { formatRowNames() }; // (round 190zz-b: with MID)
+    juce::ToggleButton alsoMidi;                   // round 190zz-b: FL's MID box in the "Also save" row
+    bool midiOffered = true;                       // (not for a render to an audio clip or a list of mixer tracks)
     juce::Label depthLabel, bitrateLabel, compressionLabel, rateLabel, channelsLabel, ditherLabel, resamplingLabel;
     juce::ComboBox depthBox, mp3Box, oggBox, aacBox, flacLevelBox, rateBox, channelsBox, ditherBox, resamplingBox;
     juce::ToggleButton normalizeToggle, masterFxToggle, insertFxToggle, trimToggle, hqToggle, showToggle, polyToggle, warmUpToggle, realtimeToggle;
@@ -3269,6 +3392,80 @@ juce::String exportFolderTemplateCheck (AudioEngine& engine, const juce::File& f
         panel.setExportFolder (before);
     }
     folder.getChildFile ("BOUNCE").deleteRecursively();
+    return failed.isEmpty() ? juce::String ("OK") : "ERROR " + failed.joinIntoString ("; ");
+}
+
+juce::String exportMidiCheck (AudioEngine& engine, const juce::File& folder, const juce::String& shotPrefix)
+{
+    juce::StringArray failed;
+    const auto expect = [&failed] (const char* what, bool ok, const juce::String& detail = {}) {
+        if (! ok)
+            failed.add (juce::String (what) + (detail.isEmpty() ? juce::String() : " (" + detail + ")"));
+    };
+    folder.createDirectory();
+    const auto before = ExportPanel::baseFolderAfterForCheck();
+    const auto& song = engine.getSong();
+    {
+        ExportPanel panel (engine, folder, "Song", false, 0);
+        panel.setSize (panel.getWidth(), panel.getHeight());
+        panel.setExportFolder (folder);
+        // the MID button: the notes alone, a .mid, the audio settings greyed (FL's form), "Disk space: 0 B"
+        panel.clickFormatSlotForCheck (midSlot);
+        auto o = panel.optionsForCheck();
+        expect ("MID alone", o.midiFile == 1, juce::String (o.midiFile));
+        expect ("the format stays WAV for next time", o.format == exportopts::Format::wav);
+        expect ("a .mid target", panel.directTargetForCheck().hasFileExtension ("mid"), panel.directTargetForCheck().getFileName());
+        expect ("audio settings greyed", ! panel.audioSettingsEnabledForCheck());
+        expect ("FL's Disk space: 0 B", exportopts::estimatedBytes (o, 60.0) == 0);
+        expect ("FL's LastExportedFormats bit 7", exportopts::flLastExportedMask (o) == exportopts::flMidiBit);
+        if (shotPrefix.isNotEmpty())
+            for (const auto scale : { 1.0f, 1.5f })
+            {
+                const juce::File png (shotPrefix + (scale > 1.0f ? "-export-mid@150.png" : "-export-mid.png"));
+                png.deleteFile();
+                juce::FileOutputStream out (png);
+                juce::PNGImageFormat().writeImageToStream (panel.createComponentSnapshot (panel.getLocalBounds(), true, scale), out);
+            }
+        // Export... with a folder in the name (no file dialog): the file is written at once, File › Export › MIDI file's notes
+        const auto when = juce::Time (2026, 11, 17, 15, 0, 0, 0, true);
+        panel.setNameTemplateForSnapshot ("/MIDI/$project", when);
+        const auto target = folder.getChildFile ("MIDI").getChildFile ("Song.mid");
+        target.deleteFile();
+        expect ("writes without the dialog", panel.writesWithoutDialogForCheck());
+        panel.clickExportForCheck();
+        expect ("the .mid is written", target.existsAsFile(), target.getFullPathName());
+        juce::String error;
+        const auto notes = MidiFileIo::loadNotes (target, 0, error);
+        auto songMode = song;
+        songMode.mode = PlayMode::song;
+        const auto wanted = exportopts::midiExportNotes (songMode).size();
+        expect ("its notes are the MIDI export's", notes.has_value() && notes->size() == wanted,
+                juce::String (notes.has_value() ? (int) notes->size() : -1) + " of " + juce::String ((int) wanted) + " " + error);
+        // back on WAV: the MID tick = a .mid as well (bit 7 beside WAV's bit 3), the audio settings back
+        panel.clickFormatSlotForCheck (0);
+        expect ("WAV again, no MIDI", panel.optionsForCheck().midiFile == 0 && panel.optionsForCheck().format == exportopts::Format::wav);
+        expect ("audio settings back", panel.audioSettingsEnabledForCheck());
+        expect ("the MID tick is offered", panel.alsoMidiEnabledForCheck());
+        panel.setAlsoMidiForCheck (true);
+        o = panel.optionsForCheck();
+        expect ("WAV + MID", o.midiFile == 2 && o.format == exportopts::Format::wav, juce::String (o.midiFile));
+        expect ("FL mask WAV + MID", exportopts::flLastExportedMask (o) == (0x8u | exportopts::flMidiBit));
+        expect ("the main file stays .wav", juce::String (exportopts::fileExtension (o)) == ".wav");
+        if (shotPrefix.isNotEmpty())
+        {
+            const juce::File png (shotPrefix + "-export-wav-also-mid.png");
+            png.deleteFile();
+            juce::FileOutputStream out (png);
+            juce::PNGImageFormat().writeImageToStream (panel.createComponentSnapshot (panel.getLocalBounds(), true, 1.0f), out);
+        }
+        panel.setExportFolder (before);
+    }
+    {
+        // a list of mixer tracks (FL's "Render mixer tracks" form): audio only, the MID button off
+        ExportPanel panel (engine, juce::File(), "Song", false, -1, { 1 });
+        expect ("no MID for mixer track renders", ! panel.alsoMidiEnabledForCheck());
+    }
+    folder.getChildFile ("MIDI").deleteRecursively();
     return failed.isEmpty() ? juce::String ("OK") : "ERROR " + failed.joinIntoString ("; ");
 }
 

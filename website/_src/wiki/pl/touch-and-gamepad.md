@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Dwa dodatki LYNX SHARE pozwalają grać w aplikacji bez myszy i klawiatury. Oba są wyłączone, dopóki ich nie włączysz, i można je zignorować bez żadnego kosztu.
@@ -26,7 +26,7 @@ O graniu nut palcem przeczytasz przy klawiaturze dotykowej w [Kontrolerach MIDI]
 
 ## Kontroler do gier
 
-Kontroler do gier steruje transportem i można go powiązać z dowolną kontrolką. Działa w Windows z kontrolerami w stylu Xbox. W innych systemach po zaznaczeniu pojawia się `Kontrolery do gier nie są jeszcze obsługiwane w tym systemie. Zamiast tego użyj kontrolera MIDI.`
+Kontroler do gier steruje transportem i można go powiązać z dowolną kontrolką. Działa w Windows i Linuksie z kontrolerami w stylu Xbox. W macOS po zaznaczeniu pojawia się `Kontrolery do gier nie są jeszcze obsługiwane w tym systemie. Zamiast tego użyj kontrolera MIDI.`
 
 1. Podłącz kontroler.
 2. Otwórz `Opcje › Ustawienia MIDI...` (`F10`) i zaznacz `Używaj kontrolera do gier`.

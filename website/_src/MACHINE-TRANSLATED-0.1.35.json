@@ -1,5 +1,5 @@
 {
- "note": "Machine translations made in round 190xn (0.1.35); native review planned for 0.1.36. Front matter \"review:\" marks each md body; catalog-wiki entries carry \"review\". Store listings: the \"Samples and presets\" line in store/listings/*.md (14 languages). Round 190zx added machine-translated parts to wiki/file-formats (the .agr and .scr rows), wiki/audio-setup, wiki/settings, wiki/troubleshooting and the ui key faq.a5 (the .agr sentence).",
+ "note": "Machine translations made in round 190xn (0.1.35); native review planned for 0.1.36. Front matter \"review:\" marks each md body; catalog-wiki entries carry \"review\". Store listings: the \"Samples and presets\" line in store/listings/*.md (14 languages). Round 190zx added machine-translated parts to wiki/file-formats (the .agr and .scr rows), wiki/audio-setup, wiki/settings, wiki/troubleshooting and the ui key faq.a5 (the .agr sentence). Round 190zz added machine-translated lines to wiki/audio-setup (a Mac aggregate device; Bluetooth delay), wiki/sync-with-hardware (following MIDI Time Code) and wiki/touch-and-gamepad (Linux pads).",
  "languages": {
   "de": {
    "articles_and_tutorials": [

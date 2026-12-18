@@ -3736,8 +3736,9 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
     if (! device.enabled)
         return;
 
-    // the external clock LYNX follows (round 165f): clock, start / stop / continue, song position
-    if (m.getRawDataSize() > 0 && (m.getRawData()[0] >= 0xf2) && (source != nullptr || rawPort)
+    // the external clock LYNX follows (round 165f): clock, start / stop / continue, song position; round 190zz: MIDI Time
+    // Code too (quarter frames F1, the full-frame SysEx; other SysEx goes on as before)
+    if (m.getRawDataSize() > 0 && (m.getRawData()[0] >= 0xf0) && (source != nullptr || rawPort)
         && midiSync.handleInput (source != nullptr ? source->getName() : lynx::utf8text::toJuce (deviceName), m))
         return;
 

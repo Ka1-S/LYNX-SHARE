@@ -1180,7 +1180,10 @@ struct ChannelDef
     // level as FL's SoundFont Player does (0.5 dB per dB of initialFilterQ above 2.24 dB; FL 2026's renders of Default.sf2
     // copies at Q 0…960 cB, core/SoundFont.cpp qCompensation). The round's other instrument fixes under 24 say so at
     // their code ("Round 190zv (ChannelDef::engineRev 24)").
-    int engineRev = 24;
+    // (25 and 26: not used; they were set aside for rounds 190zu and 190zy, which needed none of their own.)
+    // 27 (round 190zz-B, ledger G-samplerFormats 194524): the SoundFont volume envelope on FL's / FluidSynth's 960 cB scale
+    // (decay / release over 96 dB, sustain 0.96 x cB; core/SoundFont.h envelope96Rev).
+    int engineRev = 27;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL

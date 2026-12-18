@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Zwei Extras von LYNX SHARE machen die App ohne Maus und Tastatur spielbar. Beide sind aus, bis du sie einschaltest, und beide kannst du ohne Nachteil ignorieren.
@@ -26,7 +26,7 @@ Zum Spielen von Noten mit dem Finger siehe die Touch-Klaviatur unter [MIDI-Contr
 
 ## Gamecontroller
 
-Ein Gamecontroller steuert den Transport und lässt sich mit jedem Bedienelement verknüpfen. Er funktioniert unter Windows mit Controllern im Xbox-Stil. Auf anderen Systemen erscheint beim Ankreuzen `Gamecontroller werden auf diesem System noch nicht unterstützt. Stattdessen einen MIDI-Controller verwenden.`
+Ein Gamecontroller steuert den Transport und lässt sich mit jedem Bedienelement verknüpfen. Er funktioniert unter Windows und Linux mit Controllern im Xbox-Stil. Unter macOS erscheint beim Ankreuzen `Gamecontroller werden auf diesem System noch nicht unterstützt. Stattdessen einen MIDI-Controller verwenden.`
 
 1. Schließe den Controller an.
 2. Öffne `Optionen › MIDI-Einstellungen...` (`F10`) und hake `Gamecontroller verwenden` an.

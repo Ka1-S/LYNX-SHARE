@@ -25,5 +25,7 @@ void addGrooveMenuItems (juce::PopupMenu& menu, AudioEngine& engine, juce::Compo
 // Round 190zb_c (G-grooveFiles): a groove file (.agr: XML, gzip-packed XML or the older binary form) into the pool, its id
 // (0: not read; the user is told); a groove of the pool written as an .agr file (false: not written)
 std::uint32_t importGrooveFile (AudioEngine& engine, const juce::File& file);
+// Round 190zz (G-grooveFiles 28cea1): only the reading (no pool, no message): false when the file is not a groove file
+bool readGrooveFile (const juce::File& file, Groove& groove);
 bool exportGrooveFile (const Groove& groove, const juce::File& file);
 } // namespace lynx

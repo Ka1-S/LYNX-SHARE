@@ -1,3 +1,4 @@
+#include "core/MidiSync.h" // (round 190zz: SysEx pieces to the hardware ports)
 #include "engine/PluginHost.h"
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
@@ -760,6 +761,20 @@ void PluginInstrument::collectMidiOutput (const juce::MidiBuffer& buffer) noexce
             h.size = (std::uint8_t) event.numBytes;
             h.source = 0;
             h.bytes = { event.data[0], event.data[1], event.numBytes > 2 ? event.data[2] : (std::uint8_t) 0 };
+        }
+        // round 190zz (ledger F-midiOutPort 747c2e): a SysEx goes to the port's devices too, in 3-byte pieces at its sample
+        // (core/MidiSync.h; the sender joins them), whole or not at all
+        else if (hardwareOut && event.numBytes >= 2 && event.data[0] == 0xF0 && midisync::sysexSendable (event.data, event.numBytes)
+                 && hardwareMidiCount + midisync::sysexPieceCount (event.numBytes) <= (int) hardwareMidi.size())
+        {
+            const auto sample = hardwareBlockAt + (hardwarePositions ? juce::jmax (0, event.samplePosition) : 0);
+            for (int k = 0; k < midisync::sysexPieceCount (event.numBytes); ++k)
+            {
+                auto& h = hardwareMidi[(std::size_t) hardwareMidiCount++];
+                h.sample = sample;
+                h.source = 0;
+                h.size = (std::uint8_t) midisync::sysexPiece (event.data, event.numBytes, k, h.bytes);
+            }
         }
     }
 }

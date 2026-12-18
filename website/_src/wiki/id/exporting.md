@@ -1,9 +1,9 @@
 ---
-source: ab7feb140b
+source: caf3b50c7b
 ---
 ![Jendela ekspor dengan WAV terpilih: rentang, tail, dan file di kiri, format di kanan, opsi mix di bawah](/assets/img/wiki/export.webp)
 
-Semua yang keluar dari LYNX SHARE lewat `File › Ekspor`. Format audio (WAV, MP3, OGG, FLAC, AIFF, dan M4A) memakai satu jendela ekspor. MIDI, proyek FL Studio, set Ableton Live, file DAWproject, dan proyek zip memiliki entri sendiri di menu yang sama.
+Semua yang keluar dari LYNX SHARE lewat `File › Ekspor`. Format audio (WAV, MP3, OGG, FLAC, AIFF, dan M4A) memakai satu jendela ekspor. MIDI, proyek FL Studio, set Ableton Live, file DAWproject, dan proyek zip memiliki entri sendiri di menu yang sama. Format `MID` di jendela ekspor menulis not sebagai file MIDI, sendiri atau di samping audio (`Simpan juga`), dan `File › Ekspor › File MIDI...` membuka jendela itu dengan `MID` terpilih.
 
 ## Mengekspor lagu sebagai WAV
 

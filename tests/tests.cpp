@@ -16209,6 +16209,7 @@ TEST (newtone_rack_follows_transport)
 }
 #include "HardcoreTests.inc"
 #include "DistructorTests.inc"
+#include "ChoiceText190zz.inc" // round 190zz-A (190zv O5)
 #include "Fxui190zjTests.inc" // round 190zj (sub-round fxui)
 #include "Fxcap190zvC2Tests.inc" // round 190zv (sub-round C2)
 
@@ -18635,3 +18636,6 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Decision190zuCTests.inc" // round 190zu-C (190zq owner decisions 9 / 11 / 12): Live's sidechain tap points + mono, export dither kinds, dB pan laws
 #include "LiveAutoFilter190zvATests.inc" // round 190zv-A (0.1.35 B4 Live rows): Live Auto Filter modulation laws (Peak Controller / Filter, revision 24)
 #include "Perf190zyBTests.inc" // round 190zy-B (0.1.35 plugin performance): native engines' vector paths = their scalar bits; FL data files kept per process
+#include "Io190zzTests.inc" // round 190zz (0.1.35 B10 / B11, lead): SysEx to the hardware MIDI ports
+#include "Formats190zzbTests.inc" // round 190zz-b (0.1.35 B11 formats): export MID box, SF2 levels, downgrade targets, modules, LMMS, substitutes
+#include "Remote190zzCTests.inc" // round 190zz-C (B10 remote / collaboration): OSC parser fuzz / round trip / address map / gate, phone remote rules, kept chat and presence cues, support thank-you state

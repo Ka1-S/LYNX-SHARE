@@ -59,7 +59,7 @@ lang=pick(q)||pick(saved);
 if(!lang){var nl=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];for(var i=0;i<nl.length&&!lang;i++)lang=pick(nl[i]);}
 lang=lang||"en";
 if(q&&pick(q))try{localStorage.setItem("lynx-lang",lang);}catch(e){}
-window.LYNX_LANG=lang;window.LYNX_V="2f40dc66";
+window.LYNX_LANG=lang;window.LYNX_V="0a1aee22";
 var F={"ja":"JP","ko":"KR","zh-Hans":"SC","zh-Hant":"TC"};
 (window.LYNX_FONT=function(l){if(!F[l]||document.getElementById("cjk-"+l))return;var k=document.createElement("link");k.id="cjk-"+l;k.rel="stylesheet";
   k.href="https://fonts.googleapis.com/css2?family=Noto+Sans+"+F[l]+":wght@400;500;700&display=swap";document.head.appendChild(k);})(lang);
@@ -77,7 +77,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=2f40dc66">
+<link rel="stylesheet" href="/assets/site.css?v=0a1aee22">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -102,7 +102,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <p>LYNX SHARE then follows the clock's tempo, Start, Continue, Stop and Song Position Pointer. It averages the tempo over a few beats so it does not jump on every small timing wobble, and it ignores changes under 0.1 BPM. If it drifts away from the beat, it pulls back by a small speed change. A large gap makes it jump to the right place.</p>
 <p><code>External sync offset (milliseconds)</code> plays LYNX SHARE later with a positive value and earlier with a negative one. The line below shows the state: <code>No clock</code>, <code>Ready, no clock</code>, <code>Receiving clock ... BPM</code>, <code>Running: beat ..., ... BPM</code>, or <code>Clock is too fast!</code>.</p>
 <h2 id="good-to-know">Good to know</h2>
-<ul><li>LYNX SHARE can send MTC but cannot follow it. To follow something outside, use MIDI clock.</li><li>A tempo that is set by the clock does not resize audio clips. Set the final tempo in the project if you need the audio to match.</li><li>You can send sync and also play notes to a hardware synth. See <a href="/wiki/hardware-synth/">Play a hardware synth</a>.</li></ul>
+<ul><li>LYNX SHARE also follows MIDI Time Code on the same input when no MIDI clock comes: it starts at the timecode's position, plays at the project's own tempo (MTC has no tempo), stays within two frames of it and stops when the timecode stops. The line below then shows &quot;Following MIDI Time Code&quot; and the position.</li><li>A tempo that is set by the clock does not resize audio clips. Set the final tempo in the project if you need the audio to match.</li><li>You can send sync and also play notes to a hardware synth. See <a href="/wiki/hardware-synth/">Play a hardware synth</a>.</li></ul>
 <h2 id="related">Related</h2>
 <ul><li><a href="/wiki/midi-controllers/">MIDI controllers</a></li><li><a href="/wiki/hardware-synth/">Play a hardware synth</a></li><li><a href="/wiki/audio-setup/">Audio setup</a></li></ul></div></div><nav class="wpn"><a href="/wiki/hardware-synth/"><span data-i18n="wiki.prev">Previous</span><b data-i18n="wk.hardware-synth.t">Play a hardware synth</b></a><a href="/wiki/remote-api/" style="text-align:right"><span data-i18n="wiki.next">Next</span><b data-i18n="wk.remote-api.t">Remote API</b></a></nav></article></div>
 </main>
@@ -114,8 +114,8 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
   <p class="legal" data-i18n="legal">LYNX SHARE is an independent project, not affiliated with or endorsed by Image-Line, Ableton or BandLab. FL Studio and FL Studio Mobile are trademarks of Image-Line Software; Ableton and Live are trademarks of Ableton AG; BandLab is a trademark of BandLab Technologies.</p>
 </div></footer>
 <script>window.LYNX_EN={"dl.yours":"Your system","aria.step":"{0}, step {1}","ws.none":"Nothing found","ws.ph":"Search the wiki"};</script>
-<script src="/assets/site.js?v=2f40dc66" defer></script>
-<script src="/assets/wiki.js?v=2f40dc66" defer></script>
-<script src="/assets/motion.js?v=2f40dc66" defer></script>
+<script src="/assets/site.js?v=0a1aee22" defer></script>
+<script src="/assets/wiki.js?v=0a1aee22" defer></script>
+<script src="/assets/motion.js?v=0a1aee22" defer></script>
 </body>
 </html>

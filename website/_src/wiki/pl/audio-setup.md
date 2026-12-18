@@ -1,5 +1,5 @@
 ---
-source: 547ea287b0
+source: 6da1c6e236
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Strona Audio w oknie Ustawienia, z jeszcze niewybranym urządzeniem wyjściowym](/assets/img/wiki/settings-audio.webp)
@@ -119,6 +119,8 @@ Jeśli LYNX SHARE zakończy działanie podczas otwierania urządzenia, na przyk�
 - `Stan` pokazuje też obciążenie procesora przez audio i liczy zerwania dźwięku (niedobory bufora). Gdy wejście jest otwarte, pokazuje latencję wejścia i pełną pętlę (round trip): zmierzoną, jeśli `Zmierz opóźnienie w obie strony` ma wynik dla tej konfiguracji, a w przeciwnym razie wartości sterownika.
 - Sterowniki często podają mniejsze opóźnienie, niż jest naprawdę. ASIO4ALL z interfejsem USB pomija około 4 ms, a `Windows Audio (współdzielony)` może pominąć dużo więcej. Bez pomiaru ujęcia lądują wtedy o tyle za późno. Zmierz opóźnienie w obie strony raz dla każdego sterownika, urządzenia, częstotliwości próbkowania i rozmiaru bufora, kablem lub pętlą zwrotną z wyjścia do wejścia. Bez pętli zwrotnej nic nie może go zmierzyć i używane są wartości sterownika.
 - ASIO4ALL zapamiętuje wybór urządzeń osobno dla każdego programu. Jeśli LYNX SHARE milczy z ASIO4ALL, kliknij `Ustawienia sterownika...` i włącz tam swój interfejs.
+- Aby na Macu nagrywać z jednego urządzenia i odtwarzać przez inne (na przykład mikrofon USB i wbudowane głośniki), połącz je w jedno w aplikacji Konfiguracja audio MIDI: "+" › "Utwórz urządzenie zagregowane", zaznacz oba urządzenia i włącz "Korekcję dryfu" dla tego, które nie jest źródłem zegara. Następnie wybierz urządzenie zagregowane jako `Urządzenie wyjściowe` i `Urządzenie wejściowe`. Dwa osobne urządzenia mają własne zegary i przy długim nagraniu rozjeżdżają się, co może dawać trzaski.
+- Słuchawki i głośniki Bluetooth dodają własne opóźnienie, często od 100 do 300 ms, którego sterownik nie zgłasza, a wiele zestawów słuchawkowych przełącza się w tryb niskiej jakości, gdy ich mikrofon jest otwarty. Nagrywaj i graj na żywo przez słuchawki przewodowe lub wyjście interfejsu; do odsłuchu Bluetooth wystarczy.
 - Sterowniki i urządzenia możesz wylistować bez otwierania okna. Zobacz `--devices` w [Wierszu poleceń](/wiki/command-line/).
 
 ## Jeśli przychodzisz z FL Studio: jego opcje bufora

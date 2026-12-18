@@ -1,5 +1,5 @@
 ---
-source: 133cd474e0
+source: db58a76a31
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 A sincronização mantém duas máquinas no mesmo andamento e no mesmo ponto da música. O LYNX SHARE pode ser o líder (ele envia) ou o seguidor (ele recebe um clock). Os dois ficam na página MIDI: `Opções › Configurações de MIDI...` ou `F10`.
@@ -35,7 +35,7 @@ O LYNX SHARE passa então a seguir o andamento, o Start, o Continue, o Stop e o 
 
 ## Bom saber
 
-- O LYNX SHARE pode enviar MTC, mas não pode segui-lo. Para seguir algo de fora, use MIDI clock.
+- O LYNX SHARE também segue o MIDI Time Code na mesma entrada quando não chega MIDI clock: começa na posição do timecode, toca no andamento do próprio projeto (o MTC não tem andamento), fica a no máximo dois quadros dele e para quando o timecode para. A linha abaixo mostra então "Seguindo o MIDI Time Code" e a posição.
 - Um andamento definido pelo clock não redimensiona clipes de áudio. Defina o andamento final no projeto se precisar que o áudio combine.
 - Você pode enviar sincronização e também tocar notas em um sintetizador externo. Veja [Tocar um sintetizador externo](/wiki/hardware-synth/).
 

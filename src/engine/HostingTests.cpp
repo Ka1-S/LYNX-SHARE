@@ -99,6 +99,25 @@ bool typeIsFrom (const juce::PluginDescription& t, const juce::String& path)
 
 std::optional<juce::PluginDescription> firstType (PluginHost& host, const juce::String& path, bool preferEffect = false)
 {
+    // round 190zz (ledger H-au 48a76e): an Audio Unit by its identifier ("AudioUnit:Effects/aufx,dely,appl", the form
+    // JUCE's PluginDescription::fileOrIdentifier has), so macOS CI can run Apple's own Audio Units (no download, no
+    // licence) through the lifecycle; a component bundle path goes the file way as before
+    if (path.startsWith ("AudioUnit:"))
+    {
+        juce::OwnedArray<juce::PluginDescription> found;
+        for (auto* format : host.getFormats().getFormats())
+            if (format->getName() == "AudioUnit")
+                format->findAllTypesForFile (found, path);
+        std::optional<juce::PluginDescription> any, effect;
+        for (const auto* t : found)
+        {
+            if (! any)
+                any = *t;
+            if (! t->isInstrument && ! effect)
+                effect = *t;
+        }
+        return preferEffect && effect ? effect : any;
+    }
     host.addPluginFile (juce::File (path));
     std::optional<juce::PluginDescription> any, effect;
     for (const auto& t : host.getKnownPlugins().getTypes())
@@ -2229,6 +2248,8 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
             type = firstType (host, pluginPath);
             for (const auto& t : host.getKnownPlugins().getTypes())
                 types += typeIsFrom (t, pluginPath) ? 1 : 0;
+            if (type && types == 0 && pluginPath.startsWith ("AudioUnit:")) // (round 190zz: an AU by identifier is not listed)
+                types = 1;
         });
         if (type)
         {
