@@ -559,6 +559,16 @@
 #    folder), a file is written only when it is missing or its bytes differ, and the folder is kept: a second start
 #    writes none. When that folder cannot be made, the temporary folder as before.
 
+# 420. (round 191c, the 0.1.35 final fix round; numbers from 420 given by the coordinator) Every platform,
+#    juce_graphics/contexts/juce_GraphicsContext.cpp + fonts/juce_Font.cpp: Graphics keeps the lines it shaped for
+#    drawText / drawFittedText / drawSingleLineText / drawMultiLineText (GlyphArrangementCache, 1024 since fix 46), keyed
+#    by the font's options (name, style, height...), not by the face JUCE found for that font. Typeface::clearTypefaceCache
+#    emptied the faces and the software renderer's glyphs but not those lines, so after another default look (another
+#    face behind "<Sans-Serif>") a text drawn again in the same box was the old face's line: the self-test's in-process
+#    text-fit gate counted the channel settings' "File" caption as "F..." (shaped earlier with JUCE's own look's wider
+#    DejaVu Sans) where a fresh LYNX counts none. clearTypefaceCache now raises a generation, and each of those caches
+#    empties itself at its next use when the generation moved. Nothing else changes: the same lines are shaped again.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -978,6 +988,20 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("drawFittedText's key, cheap fields first (fix 46)" "LYNX patch (round 190ms, fix 46): key order, drawFittedText"
             "        auto tie() const noexcept { return std::tie (font, text, area, justification, maximumNumberOfLines, minimumHorizontalScale); }"
             "        // LYNX patch (round 190ms, fix 46): key order, drawFittedText: the cheap fields first, the font last|NL|        auto tie() const noexcept { return std::tie (area, justification, maximumNumberOfLines, minimumHorizontalScale, text, font); }")
+        # --- fix 420 (round 191c): the shaped lines forgotten with the typeface cache (see 420. above)
+        lynx_juce_fix("text arrangement caches follow the typeface cache: generation (fix 420)" "LYNX patch (round 191c, fix 420): raised by"
+            "//==============================================================================|NL|namespace|NL|{|NL|    struct ConfiguredArrangement"
+            "//==============================================================================|NL|// LYNX patch (round 191c, fix 420): raised by Typeface::clearTypefaceCache (juce_Font.cpp, in this same translation|NL|// unit). The shaped lines kept below are keyed by the font's options, not by the face found for them: after the|NL|// typeface cache is emptied (another default look, so another face behind \"<Sans-Serif>\") they still drew the old|NL|// face's lines, e.g. a caption cut with \"...\" in a wider face, found again for the same text, font and box.|NL|static std::atomic<uint32> lynxGlyphArrangementGeneration { 0 };|NL||NL|//==============================================================================|NL|namespace|NL|{|NL|    struct ConfiguredArrangement")
+        lynx_juce_fix("text arrangement caches follow the typeface cache: emptied (fix 420)" "LYNX patch (round 191c, fix 420): emptied"
+            "            const ScopedTryLock stl (lock);|NL|            return stl.isLocked() ? cache.get (args, std::forward<ConfigureArrangement> (configureArrangement))|NL|                                  : configureArrangement (args);"
+            "            const ScopedTryLock stl (lock);|NL||NL|            if (! stl.isLocked())|NL|                return configureArrangement (args);|NL||NL|            // LYNX patch (round 191c, fix 420): emptied when the typeface cache was (lynxGlyphArrangementGeneration)|NL|            if (const auto lynxNow = lynxGlyphArrangementGeneration.load (std::memory_order_relaxed); lynxNow != lynxGeneration)|NL|            {|NL|                cache = {};|NL|                lynxGeneration = lynxNow;|NL|            }|NL||NL|            return ConfiguredArrangement { cache.get (args, std::forward<ConfigureArrangement> (configureArrangement)) };")
+        lynx_juce_fix("text arrangement caches follow the typeface cache: seen (fix 420)" "LYNX patch (round 191c, fix 420): the generation"
+            "        LruCache<ArrangementArgs, ConfiguredArrangement, 1024> cache;"
+            "        LruCache<ArrangementArgs, ConfiguredArrangement, 1024> cache;|NL|        uint32 lynxGeneration = 0; // LYNX patch (round 191c, fix 420): the generation the cache's lines were shaped in")
+    elseif(file MATCHES "juce_Font.cpp$")
+        lynx_juce_fix("text arrangement caches follow the typeface cache: raised (fix 420)" "LYNX patch (round 191c, fix 420): the shaped lines"
+            "    TypefaceCache::getInstance()->clear();|NL||NL|    RenderingHelpers::SoftwareRendererSavedState::clearGlyphCache();"
+            "    TypefaceCache::getInstance()->clear();|NL||NL|    // LYNX patch (round 191c, fix 420): the shaped lines Graphics keeps go too (juce_GraphicsContext.cpp)|NL|    ++lynxGlyphArrangementGeneration;|NL||NL|    RenderingHelpers::SoftwareRendererSavedState::clearGlyphCache();")
     elseif(file MATCHES "juce_SimpleShapedText.cpp$")
         lynx_juce_fix("no walk back over no glyphs" "LYNX patch (issue #142): no glyphs"
             "                        auto it = glyphs.cend();|NL||NL|                        while (--it != glyphs.begin())"
@@ -1379,6 +1403,7 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_graphics/native/juce_RenderingHelpers.h")
     lynx_patch_juce_file("${juce_dir}/modules/juce_graphics/fonts/juce_LruCache.h")
     lynx_patch_juce_file("${juce_dir}/modules/juce_graphics/contexts/juce_GraphicsContext.cpp")
+    lynx_patch_juce_file("${juce_dir}/modules/juce_graphics/fonts/juce_Font.cpp") # (fix 420)
     lynx_patch_juce_file("${juce_dir}/modules/juce_audio_processors/format_types/juce_VST3Common.h")
     lynx_patch_juce_file("${juce_dir}/modules/juce_audio_processors/format_types/juce_VST3PluginFormat.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_audio_processors/processors/juce_AudioPluginInstance.cpp") # (fix 64)

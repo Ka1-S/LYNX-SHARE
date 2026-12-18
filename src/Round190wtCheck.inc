@@ -748,22 +748,12 @@
                 forgetFaces();
                 layoutstyle::setCurrent (layoutBefore);
             }
-            // (integration 7, round 191b: 190zt measures in process again, and 190zx lowered the rows to the route's counts (en
-            // 0). In this integration's CI-way run on Linux the in-process count kept 3 cuts the route does not have (the File
-            // caption of the channel settings / Sampler window, "F…" in 19 px, after the checks before this one); CI's runner
-            // and a lone --round190wttest count 0. An in-process count over the row is checked again in a fresh LYNX, as CI's
-            // Text-fit step measures, and that count gates; both are logged.)
-            if (base >= 0 && ! childRoute && measured && lines.size() > base)
-            {
-                juce::StringArray routeLines;
-                const auto inProcess = lines.size();
-                log << "     (in process: " << inProcess << " cut: " << lines.joinIntoString ("; ").substring (0, 300) << ")\n";
-                if (viaRoute (routeLines))
-                {
-                    log << "     (the --textfitgate route in a fresh LYNX: " << routeLines.size() << " cut)\n";
-                    lines = routeLines;
-                }
-            }
+            // (round 191c: integration 7 measured the count over the row again in a fresh LYNX: in process, its CI-way run
+            // kept 3 cuts, the File caption of the channel settings / Sampler window drawn "F…". That was JUCE's own cache
+            // of shaped lines (Graphics' drawFittedText), keyed by the font's options and not by the face: a line shaped by a
+            // check before this one, in JUCE's look's DejaVu Sans, was found again for the same text and box. JUCE fix 420
+            // empties it with the typeface cache (forgetFaces above), so the in-process count is the route's and gates
+            // alone.)
             check ("5 English text-fit gate: no more cut texts than tests/textfit-baseline.tsv", base < 0 || (measured && lines.size() <= base),
                    juce::String (measured ? "" : "the --textfitgate run gave no report; ") + juce::String (lines.size()) + " cut, baseline " + juce::String (base)
                        + (lines.size() > base ? ": " + lines.joinIntoString ("; ").substring (0, 600) : juce::String()));
