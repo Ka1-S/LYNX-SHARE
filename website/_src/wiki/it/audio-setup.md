@@ -1,5 +1,5 @@
 ---
-source: 547ea287b0
+source: 6da1c6e236
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La pagina Audio della finestra Impostazioni, senza ancora un dispositivo di uscita scelto](/assets/img/wiki/settings-audio.webp)
@@ -119,7 +119,7 @@ Se LYNX SHARE termina mentre sta aprendo un dispositivo, per esempio perché il 
 - `Stato` mostra anche il carico CPU dell'audio e conta i dropout (buffer underrun). Con un ingresso aperto mostra la latenza di ingresso e il round trip: quello misurato quando `Misura l'andata e ritorno` ha un risultato per questa configurazione, altrimenti i valori del driver.
 - I driver spesso dichiarano meno ritardo di quello reale. ASIO4ALL con un'interfaccia USB ne tralascia circa 4 ms, e `Windows Audio (condiviso)` può tralasciarne molto di più. Senza una misura, le take finiscono quindi in ritardo di altrettanto. Misura l'andata e ritorno una volta per driver, dispositivo, frequenza di campionamento e dimensione del buffer, con un cavo o un loopback da un'uscita a un ingresso. Senza loopback niente può misurarla, e si usano i valori del driver.
 - ASIO4ALL ricorda la scelta dei dispositivi per ogni programma. Se LYNX SHARE resta muto con ASIO4ALL, fai clic su `Impostazioni del driver...` e attiva lì la tua interfaccia.
-- Su un Mac, per registrare da un dispositivo e ascoltare da un altro (per esempio un microfono USB e gli altoparlanti integrati), uniscili in Configurazione MIDI Audio: `+` › `Crea dispositivo aggregato`, seleziona entrambi i dispositivi e attiva `Correzione deriva` per quello che non è la sorgente di clock. Poi scegli il dispositivo aggregato come `Output device` e `Input device`. Due dispositivi separati tengono ciascuno il proprio clock e in una ripresa lunga si sfasano, il che può causare clic.
+- Su un Mac, per registrare da un dispositivo e ascoltare da un altro (per esempio un microfono USB e gli altoparlanti integrati), uniscili in Configurazione MIDI Audio: "+" › "Crea dispositivo aggregato", seleziona entrambi i dispositivi e attiva "Correzione deriva" per quello che non è la sorgente di clock. Poi scegli il dispositivo aggregato come `Dispositivo di uscita` e `Dispositivo di ingresso`. Due dispositivi separati tengono ciascuno il proprio clock e in una ripresa lunga si sfasano, il che può causare clic.
 - Cuffie e altoparlanti Bluetooth aggiungono un ritardo proprio, spesso da 100 a 300 ms, che il driver non riporta, e molte cuffie passano a una modalità di bassa qualità mentre il loro microfono è aperto. Registra e suona dal vivo con cuffie a filo o con l'uscita della tua interfaccia; il Bluetooth va bene per riascoltare.
 - Puoi elencare i driver e i dispositivi senza aprire la finestra. Vedi `--devices` in [Riga di comando](/wiki/command-line/).
 

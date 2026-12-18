@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Dua fitur tambahan LYNX SHARE membuat aplikasi bisa dimainkan tanpa mouse dan keyboard. Keduanya mati sampai kamu menyalakannya, dan keduanya boleh diabaikan tanpa biaya apa pun.

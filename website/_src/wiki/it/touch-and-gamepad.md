@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Due extra di LYNX SHARE rendono l'app suonabile senza mouse e tastiera. Entrambi sono spenti finché non li attivi, e si possono ignorare senza alcun costo.

@@ -1,5 +1,5 @@
 ---
-source: 133cd474e0
+source: db58a76a31
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 同步可讓兩台機器維持相同的速度，並停在歌曲中的同一個位置。LYNX SHARE 可以當領導者（傳送時脈），也可以當跟隨者（接收時脈）。兩者都在 MIDI 頁面：`選項 › MIDI設定...` 或 `F10`。
@@ -35,7 +35,7 @@ LYNX SHARE 接著會跟隨時脈的速度、Start、Continue、Stop 和 Song Pos
 
 ## 注意事項
 
-- 沒有 MIDI clock 時，LYNX SHARE 也會跟隨同一輸入上的 MIDI 時間碼：從時間碼的位置開始，按專案自己的速度播放（MTC 不帶速度資訊），與它的偏差保持在兩格以內，時間碼停止時也隨之停止。下方一行隨後顯示 `正在跟隨 MIDI 時間碼` 和位置。
+- 沒有 MIDI clock 時，LYNX SHARE 也會跟隨同一輸入上的 MIDI 時間碼：從時間碼的位置開始，按專案自己的速度播放（MTC 不帶速度資訊），與它的偏差保持在兩格以內，時間碼停止時也隨之停止。下方一行隨後顯示 「正在跟隨 MIDI 時間碼」 和位置。
 - 由時脈設定的速度不會調整音訊片段的大小。如果需要音訊吻合，請在專案中設定最終速度。
 - 你可以一邊傳送同步，一邊把音符演奏給硬體合成器。請參閱[演奏硬體合成器](/wiki/hardware-synth/)。
 

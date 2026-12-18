@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Dos extras de LYNX SHARE hacen que la app se pueda tocar sin ratón ni teclado. Ambos están desactivados hasta que los activas, y ambos se pueden ignorar sin ningún coste.

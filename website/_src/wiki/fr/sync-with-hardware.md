@@ -1,5 +1,5 @@
 ---
-source: 133cd474e0
+source: db58a76a31
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 La synchro garde deux machines sur le même tempo et au même endroit du morceau. LYNX SHARE peut être le meneur (il envoie) ou le suiveur (il reçoit une horloge). Les deux se trouvent sur la page MIDI : `Options › Réglages MIDI...` ou `F10`.
@@ -35,7 +35,7 @@ LYNX SHARE suit alors le tempo de l'horloge, ainsi que Start, Continue, Stop et 
 
 ## Bon à savoir
 
-- LYNX SHARE suit aussi le MIDI Time Code sur la même entrée quand aucune horloge MIDI n'arrive : il démarre à la position du timecode, joue au tempo propre du projet (le MTC n'a pas de tempo), reste à moins de deux images et s'arrête quand le timecode s'arrête. La ligne en dessous affiche alors `Suit le MIDI Time Code` et la position.
+- LYNX SHARE suit aussi le MIDI Time Code sur la même entrée quand aucune horloge MIDI n'arrive : il démarre à la position du timecode, joue au tempo propre du projet (le MTC n'a pas de tempo), reste à moins de deux images et s'arrête quand le timecode s'arrête. La ligne en dessous affiche alors "Suit le MIDI Time Code" et la position.
 - Un tempo réglé par l'horloge ne redimensionne pas les clips audio. Réglez le tempo final dans le projet si vous avez besoin que l'audio corresponde.
 - Vous pouvez envoyer la synchro et aussi jouer des notes vers un synthé matériel. Voir [Jouer un synthé matériel](/wiki/hardware-synth/).
 

@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 İki LYNX SHARE ekstrası uygulamayı fare ve klavye olmadan çalınabilir kılar. İkisi de siz açana kadar kapalıdır ve ikisi de hiçbir bedeli olmadan yok sayılabilir.

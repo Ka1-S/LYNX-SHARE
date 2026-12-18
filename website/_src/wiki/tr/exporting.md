@@ -1,9 +1,9 @@
 ---
-source: ab7feb140b
+source: caf3b50c7b
 ---
 ![WAV seçili dışa aktarma penceresi: solda aralık, kuyruk ve dosyalar, sağda format, altta miks seçenekleri](/assets/img/wiki/export.webp)
 
-LYNX SHARE'den çıkan her şey `Dosya › Dışa aktar` üzerinden geçer. Ses formatları (WAV, MP3, OGG, FLAC, AIFF ve M4A) tek bir dışa aktarma penceresini paylaşır. MIDI, FL Studio projeleri, Ableton Live setleri, DAWproject dosyaları ve sıkıştırılmış projelerin aynı menüde kendi girişleri vardır.
+LYNX SHARE'den çıkan her şey `Dosya › Dışa aktar` üzerinden geçer. Ses formatları (WAV, MP3, OGG, FLAC, AIFF ve M4A) tek bir dışa aktarma penceresini paylaşır. MIDI, FL Studio projeleri, Ableton Live setleri, DAWproject dosyaları ve sıkıştırılmış projelerin aynı menüde kendi girişleri vardır. Dışa aktarma penceresindeki `MID` biçimi notaları tek başına ya da sesin yanında (`Ayrıca kaydet`) bir MIDI dosyası olarak yazar; `Dosya › Dışa aktar › MIDI dosyası...` pencereyi `MID` seçili olarak açar.
 
 ## Şarkıyı WAV olarak dışa aktarmak
 

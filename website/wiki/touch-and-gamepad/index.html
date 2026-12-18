@@ -59,7 +59,7 @@ lang=pick(q)||pick(saved);
 if(!lang){var nl=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];for(var i=0;i<nl.length&&!lang;i++)lang=pick(nl[i]);}
 lang=lang||"en";
 if(q&&pick(q))try{localStorage.setItem("lynx-lang",lang);}catch(e){}
-window.LYNX_LANG=lang;window.LYNX_V="29b95a61";
+window.LYNX_LANG=lang;window.LYNX_V="85e2b688";
 var F={"ja":"JP","ko":"KR","zh-Hans":"SC","zh-Hant":"TC"};
 (window.LYNX_FONT=function(l){if(!F[l]||document.getElementById("cjk-"+l))return;var k=document.createElement("link");k.id="cjk-"+l;k.rel="stylesheet";
   k.href="https://fonts.googleapis.com/css2?family=Noto+Sans+"+F[l]+":wght@400;500;700&display=swap";document.head.appendChild(k);})(lang);
@@ -77,7 +77,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=29b95a61">
+<link rel="stylesheet" href="/assets/site.css?v=85e2b688">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -97,7 +97,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <p>In the <a href="/wiki/simple-layout/">Simple layout</a> Touch mode also makes the controls finger-sized (the same as <code>Large controls (touch size)</code> in the <code>View</code> menu). The two-finger scroll and the pinch work in the Simple layout only. In the other layouts you get tap, drag and long press.</p>
 <p>For playing notes with a finger, see the touch keyboard in <a href="/wiki/midi-controllers/">MIDI controllers</a>.</p>
 <h2 id="game-controller">Game controller</h2>
-<p>A game controller plays the transport and can be linked to any control. It works on Windows with Xbox-style controllers. On other systems, ticking it shows <code>Game controllers are not supported on this system yet. Use a MIDI controller instead.</code></p>
+<p>A game controller plays the transport and can be linked to any control. It works on Windows and Linux with Xbox-style controllers. On macOS, ticking it shows <code>Game controllers are not supported on this system yet. Use a MIDI controller instead.</code></p>
 <ol><li>Plug in the controller.</li><li>Open <code>Options › MIDI settings...</code> (<code>F10</code>) and tick <code>Use a game controller</code>.</li><li>LYNX SHARE shows <code>Game controller connected</code>. It shows <code>Game controller disconnected</code> when you pull it out.</li></ol>
 <h3 id="the-default-map">The default map</h3>
 <div class="tablewrap"><table><thead><tr><th>Control</th><th>What it does</th></tr></thead><tbody><tr><td><code>A</code></td><td>Play / stop</td></tr><tr><td><code>B</code></td><td>Record</td></tr><tr><td><code>X</code></td><td>Undo</td></tr><tr><td><code>Y</code></td><td>Metronome</td></tr><tr><td>D-pad up / down</td><td>Previous track / next track</td></tr><tr><td>D-pad left / right</td><td>One bar back / one bar forward</td></tr><tr><td><code>LB</code> / <code>RB</code></td><td>Previous pattern / next pattern</td></tr><tr><td><code>Start</code></td><td>The export window</td></tr><tr><td><code>Back</code> (hold)</td><td>Shows a picture of the whole map</td></tr><tr><td><code>LT</code> / <code>RT</code></td><td>The selected track's volume down / up while held, 12 dB per second at full press</td></tr><tr><td>Left stick, left and right</td><td>The selected track's pan</td></tr><tr><td>Right stick</td><td>Free: link it to any knob</td></tr></tbody></table></div>
@@ -116,8 +116,8 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
   <p class="legal" data-i18n="legal">LYNX SHARE is an independent project, not affiliated with or endorsed by Image-Line, Ableton or BandLab. FL Studio and FL Studio Mobile are trademarks of Image-Line Software; Ableton and Live are trademarks of Ableton AG; BandLab is a trademark of BandLab Technologies.</p>
 </div></footer>
 <script>window.LYNX_EN={"dl.yours":"Your system","aria.step":"{0}, step {1}","ws.none":"Nothing found","ws.ph":"Search the wiki"};</script>
-<script src="/assets/site.js?v=29b95a61" defer></script>
-<script src="/assets/wiki.js?v=29b95a61" defer></script>
-<script src="/assets/motion.js?v=29b95a61" defer></script>
+<script src="/assets/site.js?v=85e2b688" defer></script>
+<script src="/assets/wiki.js?v=85e2b688" defer></script>
+<script src="/assets/motion.js?v=85e2b688" defer></script>
 </body>
 </html>

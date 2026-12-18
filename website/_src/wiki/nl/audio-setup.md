@@ -1,5 +1,5 @@
 ---
-source: 547ea287b0
+source: 6da1c6e236
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De pagina Audio van het venster Instellingen, nog zonder gekozen uitvoerapparaat](/assets/img/wiki/settings-audio.webp)
@@ -119,7 +119,7 @@ Als LYNX SHARE eindigt terwijl het een apparaat opent, bijvoorbeeld doordat de d
 - `Status` toont ook de audio-CPU-belasting en telt dropouts (buffer underruns). Is er een ingang open, dan toont het de ingangslatentie en de totale latentie (round trip): de gemeten waarde als `De round trip meten` voor deze opstelling een resultaat heeft, anders de cijfers van de driver.
 - Drivers melden vaak minder vertraging dan er echt is. ASIO4ALL met een USB-interface laat ongeveer 4 ms weg, en `Windows Audio (gedeeld)` kan veel meer weglaten. Zonder meting landen takes dan zoveel te laat. Meet de round trip één keer per driver, apparaat, samplerate en buffergrootte met een kabel of loopback van een uitgang naar een ingang. Zonder loopback kan niets hem meten, en worden de cijfers van de driver gebruikt.
 - ASIO4ALL onthoudt zijn apparaatkeuze per programma. Blijft LYNX SHARE stil met ASIO4ALL, klik dan op `Driverinstellingen...` en zet daar je interface aan.
-- Wil je op een Mac opnemen met het ene apparaat en afspelen via een ander (bijvoorbeeld een USB-microfoon en de ingebouwde luidsprekers), voeg ze dan samen in Audio-MIDI-configuratie: `+` › `Maak samengesteld apparaat aan`, vink beide apparaten aan en zet `Driftcorrectie` aan voor het apparaat dat niet de klokbron is. Kies daarna het samengestelde apparaat als `Output device` en `Input device`. Twee losse apparaten houden elk hun eigen klok en lopen bij een lange opname uit elkaar, wat kan klikken.
+- Wil je op een Mac opnemen met het ene apparaat en afspelen via een ander (bijvoorbeeld een USB-microfoon en de ingebouwde luidsprekers), voeg ze dan samen in Audio-MIDI-configuratie: "+" › "Maak samengesteld apparaat aan", vink beide apparaten aan en zet "Driftcorrectie" aan voor het apparaat dat niet de klokbron is. Kies daarna het samengestelde apparaat als `Uitvoerapparaat` en `Invoerapparaat`. Twee losse apparaten houden elk hun eigen klok en lopen bij een lange opname uit elkaar, wat kan klikken.
 - Bluetooth-koptelefoons en -luidsprekers voegen een eigen vertraging toe, vaak 100 tot 300 ms, die de driver niet meldt, en veel headsets schakelen naar een modus met lage kwaliteit zolang hun microfoon open is. Neem op en speel live via een bedrade koptelefoon of de uitgang van je audio-interface; om terug te luisteren is Bluetooth prima.
 - Je kunt de drivers en apparaten tonen zonder het venster te openen. Zie `--devices` in [Opdrachtregel](/wiki/command-line/).
 

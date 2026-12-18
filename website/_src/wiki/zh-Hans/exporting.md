@@ -1,9 +1,9 @@
 ---
-source: ab7feb140b
+source: caf3b50c7b
 ---
 ![选择了 WAV 的导出窗口：左侧是范围、尾音和文件，右侧是格式，下方是混音选项](/assets/img/wiki/export.webp)
 
-所有从 LYNX SHARE 输出的内容都通过 `文件 › 导出`。音频格式（WAV、MP3、OGG、FLAC、AIFF 和 M4A）共用一个导出窗口。MIDI、FL Studio 工程、Ableton Live 套装、DAWproject 文件和压缩工程在同一个菜单中各有自己的条目。
+所有从 LYNX SHARE 输出的内容都通过 `文件 › 导出`。音频格式（WAV、MP3、OGG、FLAC、AIFF 和 M4A）共用一个导出窗口。MIDI、FL Studio 工程、Ableton Live 套装、DAWproject 文件和压缩工程在同一个菜单中各有自己的条目。 导出窗口的 `MID` 格式把音符写成 MIDI 文件，可以单独写出，也可以与音频并排写出（`同时保存`）；`文件 › 导出 › MIDI文件...` 会在选中 `MID` 的状态下打开该窗口。
 
 ## 把歌曲导出为 WAV
 

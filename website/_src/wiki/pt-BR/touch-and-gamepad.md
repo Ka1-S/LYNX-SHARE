@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Dois extras do LYNX SHARE tornam o app jogável sem mouse e teclado. Os dois vêm desligados até você ligá-los, e podem ser ignorados sem custo algum.

@@ -1,9 +1,9 @@
 ---
-source: ab7feb140b
+source: caf3b50c7b
 ---
 ![WAV가 선택된 내보내기 창: 왼쪽에 범위, 테일, 파일, 오른쪽에 형식, 아래쪽에 믹스 옵션](/assets/img/wiki/export.webp)
 
-LYNX SHARE 밖으로 나가는 모든 것은 `파일 › 내보내기`를 거칩니다. 오디오 형식(WAV, MP3, OGG, FLAC, AIFF, M4A)은 내보내기 창 하나를 함께 씁니다. MIDI, FL Studio 프로젝트, Ableton Live 세트, DAWproject 파일, 압축 프로젝트는 같은 메뉴에 각자 항목이 있습니다.
+LYNX SHARE 밖으로 나가는 모든 것은 `파일 › 내보내기`를 거칩니다. 오디오 형식(WAV, MP3, OGG, FLAC, AIFF, M4A)은 내보내기 창 하나를 함께 씁니다. MIDI, FL Studio 프로젝트, Ableton Live 세트, DAWproject 파일, 압축 프로젝트는 같은 메뉴에 각자 항목이 있습니다. 내보내기 창의 `MID` 형식은 노트를 MIDI 파일로, 단독으로 또는 오디오 옆에 (`함께 저장`) 씁니다. `파일 › 내보내기 › MIDI 파일...`은 `MID`가 선택된 상태로 이 창을 엽니다.
 
 ## 곡을 WAV로 내보내기
 

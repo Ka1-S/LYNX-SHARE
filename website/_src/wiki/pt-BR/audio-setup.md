@@ -1,5 +1,5 @@
 ---
-source: 547ea287b0
+source: 6da1c6e236
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![A página Audio da janela Settings, ainda sem dispositivo de saída escolhido](/assets/img/wiki/settings-audio.webp)
@@ -119,7 +119,7 @@ Se o LYNX SHARE terminar enquanto abre um dispositivo, por exemplo porque o driv
 - O `Estado` também mostra a carga de CPU do áudio e conta as falhas (buffer underruns). Com uma entrada aberta, mostra a latência de entrada e a ida e volta: a medida, quando `Medir a ida e volta` tem um resultado para esta configuração, senão os números do driver.
 - Os drivers muitas vezes informam menos atraso do que realmente existe. O ASIO4ALL com uma interface USB deixa de fora cerca de 4 ms, e o `Windows Audio (compartilhado)` pode deixar de fora muito mais. Sem uma medição, os takes então caem esse tanto atrasados. Meça a ida e volta uma vez por driver, dispositivo, taxa de amostragem e tamanho de buffer, com um cabo ou loopback de uma saída para uma entrada. Sem loopback nada consegue medi-la, e são usados os números do driver.
 - O ASIO4ALL guarda a escolha de dispositivos para cada programa. Se o LYNX SHARE ficar mudo com o ASIO4ALL, clique em `Configurações do driver...` e ligue sua interface lá.
-- No Mac, para gravar de um dispositivo e ouvir por outro (por exemplo, um microfone USB e os alto-falantes embutidos), junte os dois em um só no Configuração de Áudio e MIDI: `+` › `Criar Dispositivo Agregado`, marque os dois dispositivos e ligue `Correção de Desvio` no que não é a fonte de clock. Depois escolha o dispositivo agregado como `Output device` e `Input device`. Dois dispositivos separados mantêm cada um o seu próprio clock e, numa tomada longa, eles se desencontram, o que pode dar estalos.
+- No Mac, para gravar de um dispositivo e ouvir por outro (por exemplo, um microfone USB e os alto-falantes embutidos), junte os dois em um só no Configuração de Áudio e MIDI: "+" › "Criar Dispositivo Agregado", marque os dois dispositivos e ligue "Correção de Desvio" no que não é a fonte de clock. Depois escolha o dispositivo agregado como `Dispositivo de saída` e `Dispositivo de entrada`. Dois dispositivos separados mantêm cada um o seu próprio clock e, numa tomada longa, eles se desencontram, o que pode dar estalos.
 - Fones e caixas Bluetooth adicionam um atraso próprio, muitas vezes de 100 a 300 ms, que o driver não informa, e muitos headsets passam para um modo de baixa qualidade enquanto o microfone deles está aberto. Grave e toque ao vivo com fones com fio ou com a saída da sua interface; Bluetooth serve para ouvir depois.
 - Você pode listar os drivers e dispositivos sem abrir a janela. Veja `--devices` em [Linha de comando](/wiki/command-line/).
 

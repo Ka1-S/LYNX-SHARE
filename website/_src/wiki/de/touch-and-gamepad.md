@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Zwei Extras von LYNX SHARE machen die App ohne Maus und Tastatur spielbar. Beide sind aus, bis du sie einschaltest, und beide kannst du ohne Nachteil ignorieren.

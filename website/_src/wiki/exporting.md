@@ -6,7 +6,7 @@ glyph: tb.export
 ---
 ![The export window with WAV selected: range, tail and files on the left, format on the right, mix options below](/assets/img/wiki/export.webp)
 
-Everything that leaves LYNX SHARE goes through `File › Export`. The audio formats (WAV, MP3, OGG, FLAC, AIFF and M4A) share one export window. MIDI, FL Studio projects, Ableton Live sets, DAWproject files and zipped projects have their own entries in the same menu.
+Everything that leaves LYNX SHARE goes through `File › Export`. The audio formats (WAV, MP3, OGG, FLAC, AIFF and M4A) share one export window. MIDI, FL Studio projects, Ableton Live sets, DAWproject files and zipped projects have their own entries in the same menu. The export window's `MID` format writes the notes as a MIDI file, alone or beside the audio (`Also save`), and `File › Export › MIDI file...` opens the window with `MID` chosen.
 
 ## Export the song as a WAV
 

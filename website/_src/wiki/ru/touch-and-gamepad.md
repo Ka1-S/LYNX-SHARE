@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Два дополнения LYNX SHARE позволяют играть без мыши и клавиатуры. Оба выключены, пока вы их не включите, и оба можно спокойно игнорировать.

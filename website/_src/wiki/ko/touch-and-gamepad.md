@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE의 두 가지 추가 기능은 마우스와 키보드 없이도 앱을 다룰 수 있게 해 줍니다. 둘 다 켜기 전까지는 꺼져 있으며, 무시해도 아무 부담이 없습니다.

@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE 有兩項額外功能，讓你不用滑鼠和鍵盤也能操作。兩者在你開啟之前都是關閉的，不用也沒有任何損失。

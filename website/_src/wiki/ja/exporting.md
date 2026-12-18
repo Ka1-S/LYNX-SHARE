@@ -1,9 +1,9 @@
 ---
-source: ab7feb140b
+source: caf3b50c7b
 ---
 ![WAVを選んだエクスポートウィンドウ。左に範囲、テール、ファイル、右に形式、下にミックスのオプション](/assets/img/wiki/export.webp)
 
-LYNX SHAREから出ていくものはすべて `ファイル › エクスポート` を通ります。オーディオ形式 (WAV、MP3、OGG、FLAC、AIFF、M4A) は、1つのエクスポートウィンドウを共有します。MIDI、FL Studioのプロジェクト、Ableton Live セット、DAWprojectファイル、Zip圧縮したプロジェクトは、同じメニューにそれぞれ専用の項目があります。
+LYNX SHAREから出ていくものはすべて `ファイル › エクスポート` を通ります。オーディオ形式 (WAV、MP3、OGG、FLAC、AIFF、M4A) は、1つのエクスポートウィンドウを共有します。MIDI、FL Studioのプロジェクト、Ableton Live セット、DAWprojectファイル、Zip圧縮したプロジェクトは、同じメニューにそれぞれ専用の項目があります。 書き出しウィンドウの `MID` 形式はノートを MIDI ファイルとして単独で、またはオーディオと並べて (`同時に保存`) 書き出します。`ファイル › エクスポート › MIDIファイル...` は `MID` を選んだ状態でこのウィンドウを開きます。
 
 ## 曲をWAVにエクスポートする
 

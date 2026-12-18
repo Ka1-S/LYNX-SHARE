@@ -1,5 +1,5 @@
 ---
-source: 133cd474e0
+source: db58a76a31
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Sync houdt twee apparaten op hetzelfde tempo en op dezelfde plek in de song. LYNX SHARE kan de leider zijn (het stuurt) of de volger (het ontvangt een klok). Beide staan op de MIDI-pagina: `Opties › MIDI-instellingen...` of `F10`.
@@ -35,7 +35,7 @@ LYNX SHARE volgt dan het tempo, Start, Continue, Stop en Song Position Pointer v
 
 ## Goed om te weten
 
-- LYNX SHARE volgt op dezelfde ingang ook MIDI Time Code als er geen MIDI clock binnenkomt: het start op de positie van de timecode, speelt in het eigen tempo van het project (MTC heeft geen tempo), blijft binnen twee frames ervan en stopt als de timecode stopt. De regel eronder toont dan `Volgt MIDI Time Code` en de positie.
+- LYNX SHARE volgt op dezelfde ingang ook MIDI Time Code als er geen MIDI clock binnenkomt: het start op de positie van de timecode, speelt in het eigen tempo van het project (MTC heeft geen tempo), blijft binnen twee frames ervan en stopt als de timecode stopt. De regel eronder toont dan "Volgt MIDI Time Code" en de positie.
 - Een tempo dat door de klok wordt bepaald, past audioclips niet aan. Stel het uiteindelijke tempo in het project in als de audio moet passen.
 - Je kunt sync versturen en ook noten naar een hardwaresynth spelen. Zie [Een hardwaresynth bespelen](/wiki/hardware-synth/).
 

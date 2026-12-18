@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Dwa dodatki LYNX SHARE pozwalają grać w aplikacji bez myszy i klawiatury. Oba są wyłączone, dopóki ich nie włączysz, i można je zignorować bez żadnego kosztu.

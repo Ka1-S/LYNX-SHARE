@@ -1,5 +1,5 @@
 ---
-source: 06619d7a27
+source: cf4365cd92
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Twee extra's van LYNX SHARE maken de app bespeelbaar zonder muis en toetsenbord. Beide staan uit totdat je ze aanzet, en je kunt ze zonder nadeel negeren.
