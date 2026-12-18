@@ -13,6 +13,12 @@
             if (! ok && result == "OK")
                 result = "ERROR " + what;
         };
+#if JUCE_MAC
+        // (round 191f: as 190sk's and 190sq's checks: the selftest has no message pump on macOS, and
+        // juce::detail::dispatchNextMessageOnSystemQueue exists only in JUCE's Linux and Windows message loops)
+        log << "skipped on macOS (the selftest has no message pump there)\n";
+        return result;
+#else
         const auto settle = [] (int ms) {
             const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
             do
@@ -170,6 +176,7 @@
             check ("B6 ... and goes with the job", after == none, after.toDisplayString (false));
         }
         return result;
+#endif
     }
 
     // --round191dashot <prefix>: the LYNX side of the pair shots (100 % and 150 %): the Pattern layout's Browser (ALL tab), the
@@ -177,6 +184,10 @@
     bool runRound191daShot (const juce::String& prefix)
     {
         using namespace lynx;
+#if JUCE_MAC
+        juce::ignoreUnused (prefix); // (round 191f: no message pump on macOS, as round191daCheck above)
+        return false;
+#else
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         const juce::ScopedValueSetter<bool> shown (ui::showingForShots(), true);
         const auto save = [&prefix] (juce::Component& c, const juce::String& name) {
@@ -246,4 +257,5 @@
             save (box, "disabled-label");
         }
         return true;
+#endif
     }

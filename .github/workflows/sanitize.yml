@@ -15,6 +15,10 @@ on:
   schedule:
     - cron: '41 4 * * 1'
   workflow_dispatch:
+  # (round 191f: a dispatch needs this file on the default branch, which it is not before the 0.1.35 merge; a push to
+  # sanitize/<name> runs it for that commit)
+  push:
+    branches: ['sanitize/**']
 
 permissions:
   contents: read
