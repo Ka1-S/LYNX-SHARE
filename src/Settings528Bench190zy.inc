@@ -19,8 +19,10 @@
             const auto start = juce::Time::getMillisecondCounterHiRes();
             while (juce::Time::getMillisecondCounterHiRes() - start < forMs)
             {
+               #if JUCE_LINUX || JUCE_WINDOWS
                 for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
-                juce::Thread::sleep (1);
+               #endif
+                juce::Thread::sleep (1); // (macOS: no such call in juce::detail; the bench's windows are painted off screen there)
             }
         };
         const auto countComponents = [] (juce::Component& c) {
