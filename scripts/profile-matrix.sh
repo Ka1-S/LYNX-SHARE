@@ -6,6 +6,7 @@
 # optional project), runs WAIT seconds, then gets SIGTERM; a crash, an early exit, a hang at quit or a new crash file in
 # the profile fails the run. Some profiles also run one self-test check (CHECKS) and need its "<check>=OK" / "result=OK".
 #
+# env HANG_BT="<gdb>" saves the stacks of a process that hangs at quit (<profile>/hang-bt.txt).
 # usage: profile-matrix.sh --app LYNX --out DIR [--project P] [--wait 12] [--checks "round190ws"] [--only a,b] [--list]
 #        profile-matrix.sh --selftest
 # Needs a display (DISPLAY set, e.g. under xvfb-run -a) and python3. Exit 0 only when every run passes; DIR/MATRIX.md
@@ -91,7 +92,11 @@ run_one () { # <profile dir> <name>; prints one table row, returns 0 on pass
   if [ $alive = 1 ]; then
     kill -TERM $pid 2>/dev/null
     for _ in $(seq 1 60); do kill -0 $pid 2>/dev/null || break; sleep 0.25; done
-    if kill -0 $pid 2>/dev/null; then kill -KILL $pid 2>/dev/null; verdict="hang at quit"; fi
+    if kill -0 $pid 2>/dev/null; then
+      # HANG_BT=<gdb command> (round 191d): every thread's stack of the hung process into <profile>/hang-bt.txt first
+      [ -n "${HANG_BT:-}" ] && timeout 120 $HANG_BT -batch -p $pid -ex "thread apply all bt 30" > "$P/hang-bt.txt" 2>&1
+      kill -KILL $pid 2>/dev/null; verdict="hang at quit"
+    fi
   fi
   wait $pid; rc=$?
   sig=-; [ $rc -gt 128 ] && sig=$((rc - 128))
