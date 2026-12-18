@@ -429,7 +429,7 @@ TEST (distructor191f_fl_automation_follows_the_module_block_and_an_edited_slot_e
     // an edited slot: FL's Distructor with the columns' gains and the clipper
     slot.params[4] = 0.25f;
     slot.params[12] = 0.0f;
-    const auto out = freshNativeState (slot);
+    const auto out = flpexport::freshNativeState (slot);
     CHECK (out && out->first == "Distructor");
     if (out)
     {
