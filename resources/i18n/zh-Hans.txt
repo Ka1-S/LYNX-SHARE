@@ -14420,6 +14420,7 @@ countries: cn sg
 # round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
 "This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "此文件已损坏或不完整，因此 LYNX 没有打开它，也没有做任何更改。请打开备份或较早的副本，或重新获取该文件。"
 "Detail: {0}" = "详情：{0}"
+"Technical detail (in English): {0}" = "技术详情（英文）：{0}"
 "Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "不再等待此插件的窗口。它会以失败状态列出：稍后可右键 > 重试来响应它的窗口。"
 "Waiting for {0}: it shows a window (a license or first-run box). Answer it, or Skip." = "正在等待 {0}：它显示了一个窗口（许可证或首次运行）。请响应该窗口，或点击跳过。"
 "Plugin scan: {0} shows a window (a license or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "插件扫描：{0} 显示了一个窗口（许可证或首次运行）并在等待你。请响应该窗口，或在插件管理器中点击跳过。"
@@ -15705,3 +15706,13 @@ countries: cn sg
 "{0}'s session" = "{0} 的会话"
 "{0}: allowed" = "{0}：已允许"
 "{0}: waiting" = "{0}：等待中"
+
+# --- round 191d (NOTES-SWEEP C35 Plugin monitor tracks line, A15d first tour cards)
+"Each mixer track in all: its effects plus the instruments of the channels routed to it" = "每条混音器轨道的总和：它的效果器加上路由到它的通道的乐器"
+"Heaviest mixer tracks: {0}" = "最重的混音器轨道：{0}"
+"Your first beat" = "你的第一个节拍"
+"Click steps on the Channel rack's rows to place drum hits, then press Space to hear the pattern loop." = "点击通道机架各行上的步进来放置鼓点，然后按空格键循环试听这个样式。"
+"In a new project, to hear something in the first minute." = "在新工程里，第一分钟就听到声音。"
+"Your first clip" = "你的第一个片段"
+"Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "把一个 Loop 从浏览器拖到片段网格的空槽位，然后点击槽位的播放按钮：片段会合拍开始。"
+"In a new set, to hear something in the first minute." = "在新的 Set 里，第一分钟就听到声音。"

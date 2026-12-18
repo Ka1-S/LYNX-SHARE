@@ -320,6 +320,9 @@ public:
 
     // --snapshot: the tree is listed synchronously; kept for the snapshot code
     void waitForListing (int timeoutMs);
+    // round 191d (notes C3): --paintbench LYNX_PAINTBENCH_FREEZE=1 waits until the search index has finished its pass, so the
+    // Browser's counters are the same in every run; false when it did not finish in time
+    bool waitForSearchIndexForSnapshot (int timeoutMs);
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override; // round 190zp-B: the Live look's Name header and Tags row
 
@@ -733,6 +736,8 @@ private:
     juce::Array<juce::File> allRoots; // every folder root (hidden ones too)
     juce::StringArray allRootNames;
     std::vector<browserview::RootKind> allRootKinds;
+    int flRootRank (int rootIndex) const; // round 191d (A15c): a root's place in FL 2026's Browser order
+    static constexpr int flRootRankLynx = 100; // (LYNX's own roots: Documents, Music, Desktop, Downloads, the user's folders)
     std::map<juce::String, juce::Array<juce::File>> rootAlso; // a merged root's other folders, by its path (round 178a)
     juce::Array<juce::File> mergedInto (const juce::File& root) const;              // a root's merged folders (none: empty)
     juce::Array<juce::File> withMerged (const juce::Array<juce::File>& folders) const; // the folders and theirs

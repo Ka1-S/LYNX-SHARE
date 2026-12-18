@@ -14419,6 +14419,7 @@ countries: jp
 # round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
 "This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "このファイルは破損しているか不完全なため、LYNX は開かず、何も変更していません。バックアップや以前のコピーを開くか、ファイルをもう一度入手してください。"
 "Detail: {0}" = "詳細: {0}"
+"Technical detail (in English): {0}" = "技術的な詳細 (英語): {0}"
 "Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "このプラグインのウィンドウを待つのをやめます。失敗として一覧に残ります: 後でウィンドウに応答するには 右クリック > 再試行。"
 "Waiting for {0}: it shows a window (a license or first-run box). Answer it, or Skip." = "{0} を待っています: ウィンドウ (ライセンスまたは初回起動) を表示しています。応答するか、スキップしてください。"
 "Plugin scan: {0} shows a window (a license or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "プラグインのスキャン: {0} がウィンドウ (ライセンスまたは初回起動) を表示して応答を待っています。応答するか、プラグインマネージャーでスキップしてください。"
@@ -15708,3 +15709,13 @@ countries: jp
 "{0}'s session" = "{0} のセッション"
 "{0}: allowed" = "{0}: 許可済み"
 "{0}: waiting" = "{0}: 待機中"
+
+# --- round 191d (NOTES-SWEEP C35 Plugin monitor tracks line, A15d first tour cards)
+"Each mixer track in all: its effects plus the instruments of the channels routed to it" = "各ミキサートラックの合計: そのエフェクトと、そこへルーティングされたチャンネルのインストゥルメント"
+"Heaviest mixer tracks: {0}" = "最も重いミキサートラック: {0}"
+"Your first beat" = "はじめてのビート"
+"Click steps on the Channel rack's rows to place drum hits, then press Space to hear the pattern loop." = "チャンネルラックの行のステップをクリックしてドラムを置き、Space を押してパターンをループで聴きます。"
+"In a new project, to hear something in the first minute." = "新しいプロジェクトで、最初の 1 分で音を出すとき。"
+"Your first clip" = "はじめてのクリップ"
+"Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "ブラウザーからループをクリップグリッドの空のスロットへドラッグし、スロットの再生ボタンをクリックします: クリップがテンポに合わせて始まります。"
+"In a new set, to hear something in the first minute." = "新しいセットで、最初の 1 分で音を出すとき。"

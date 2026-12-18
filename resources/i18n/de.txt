@@ -14419,6 +14419,7 @@ countries: de at ch li lu
 # round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
 "This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "Diese Datei ist beschädigt oder unvollständig. LYNX hat sie daher nicht geöffnet, und nichts wurde geändert. Eine Sicherung oder eine frühere Kopie davon öffnen oder die Datei noch einmal anfordern."
 "Detail: {0}" = "Detail: {0}"
+"Technical detail (in English): {0}" = "Technisches Detail (auf Englisch): {0}"
 "Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "Nicht mehr auf das Fenster dieses Plugins warten. Es wird als fehlgeschlagen geführt: Rechtsklick > Erneut versuchen, um sein Fenster später zu beantworten."
 "Waiting for {0}: it shows a window (a license or first-run box). Answer it, or Skip." = "Warten auf {0}: Es zeigt ein Fenster (Lizenz oder erster Start). Das Fenster beantworten oder Überspringen."
 "Plugin scan: {0} shows a window (a license or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "Plugin-Suche: {0} zeigt ein Fenster (Lizenz oder erster Start) und wartet auf eine Antwort. Das Fenster beantworten oder Überspringen im Plugin-Manager."
@@ -15710,3 +15711,13 @@ countries: de at ch li lu
 "{0}'s session" = "Session von {0}"
 "{0}: allowed" = "{0}: erlaubt"
 "{0}: waiting" = "{0}: wartet"
+
+# --- round 191d (NOTES-SWEEP C35 Plugin monitor tracks line, A15d first tour cards)
+"Each mixer track in all: its effects plus the instruments of the channels routed to it" = "Jeder Mixer-Insert insgesamt: seine Effekte plus die Instrumente der Kanäle, die zu ihm geroutet sind"
+"Heaviest mixer tracks: {0}" = "Schwerste Mixer-Inserts: {0}"
+"Your first beat" = "Ihr erster Beat"
+"Click steps on the Channel rack's rows to place drum hits, then press Space to hear the pattern loop." = "Klicken Sie Steps in den Zeilen des Channel Rack an, um Drum-Schläge zu setzen, und drücken Sie dann die Leertaste, um das Pattern in Schleife zu hören."
+"In a new project, to hear something in the first minute." = "In einem neuen Projekt, um in der ersten Minute etwas zu hören."
+"Your first clip" = "Ihr erster Clip"
+"Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Ziehen Sie einen Loop aus dem Browser auf einen leeren Slot des Clip-Rasters und klicken Sie dann auf die Play-Taste des Slots: Der Clip startet im Takt."
+"In a new set, to hear something in the first minute." = "In einem neuen Set, um in der ersten Minute etwas zu hören."

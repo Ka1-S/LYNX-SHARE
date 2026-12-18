@@ -14419,6 +14419,7 @@ countries: pl
 # round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
 "This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "Ten plik jest uszkodzony lub niekompletny, więc LYNX go nie otworzył i nic nie zostało zmienione. Otwórz kopię zapasową lub wcześniejszą kopię albo poproś o plik ponownie."
 "Detail: {0}" = "Szczegóły: {0}"
+"Technical detail (in English): {0}" = "Szczegóły techniczne (po angielsku): {0}"
 "Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "Przestań czekać na okno tego pluginu. Będzie na liście jako nieudany: prawy klik > Spróbuj ponownie, aby odpowiedzieć na jego okno później."
 "Waiting for {0}: it shows a window (a license or first-run box). Answer it, or Skip." = "Czekam na {0}: pokazuje okno (licencji lub pierwszego uruchomienia). Odpowiedz na nie albo Pomiń."
 "Plugin scan: {0} shows a window (a license or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "Skanowanie pluginów: {0} pokazuje okno (licencji lub pierwszego uruchomienia) i czeka na ciebie. Odpowiedz na nie albo Pomiń w Menedżerze pluginów."
@@ -15704,3 +15705,13 @@ countries: pl
 "{0}'s session" = "Sesja: {0}"
 "{0}: allowed" = "{0}: dozwolone"
 "{0}: waiting" = "{0}: oczekuje"
+
+# --- round 191d (NOTES-SWEEP C35 Plugin monitor tracks line, A15d first tour cards)
+"Each mixer track in all: its effects plus the instruments of the channels routed to it" = "Każda ścieżka miksera łącznie: jej efekty plus instrumenty kanałów do niej skierowanych"
+"Heaviest mixer tracks: {0}" = "Najcięższe ścieżki miksera: {0}"
+"Your first beat" = "Twój pierwszy beat"
+"Click steps on the Channel rack's rows to place drum hits, then press Space to hear the pattern loop." = "Klikaj kroki w wierszach Channel rack, aby wstawić uderzenia perkusji, a potem naciśnij Spację, aby usłyszeć pattern w pętli."
+"In a new project, to hear something in the first minute." = "W nowym projekcie, aby coś usłyszeć w pierwszej minucie."
+"Your first clip" = "Twój pierwszy klip"
+"Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Przeciągnij pętlę z Browser na pusty slot siatki klipów, a potem kliknij przycisk odtwarzania slotu: klip startuje w rytmie."
+"In a new set, to hear something in the first minute." = "W nowym secie, aby coś usłyszeć w pierwszej minucie."

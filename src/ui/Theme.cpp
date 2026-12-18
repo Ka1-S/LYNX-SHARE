@@ -3047,7 +3047,7 @@ void LookAndFeel::drawLabel (juce::Graphics& g, juce::Label& label)
 
     if (! label.isBeingEdited())
     {
-        const auto alpha = label.isEnabled() ? 1.0f : 0.5f;
+        const auto alpha = label.isEnabled() ? 1.0f : colour::disabledAlpha; // (round 191d, NOTES-SWEEP C8: the one disabled alpha; was 0.5)
         const auto font = getLabelFont (label);
         g.setColour (label.findColour (juce::Label::textColourId).withMultipliedAlpha (alpha));
         g.setFont (font);

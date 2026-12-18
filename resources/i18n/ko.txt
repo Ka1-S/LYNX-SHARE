@@ -14419,6 +14419,7 @@ countries: kr
 # round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
 "This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "이 파일은 손상되었거나 불완전하여 LYNX가 열지 않았으며, 아무것도 변경되지 않았습니다. 백업이나 이전 사본을 열거나, 파일을 다시 받으세요."
 "Detail: {0}" = "세부 정보: {0}"
+"Technical detail (in English): {0}" = "기술 세부 정보(영어): {0}"
 "Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "이 플러그인의 창을 더 이상 기다리지 않습니다. 실패로 목록에 남습니다: 나중에 창에 응답하려면 우클릭 > 다시 시도."
 "Waiting for {0}: it shows a window (a license or first-run box). Answer it, or Skip." = "{0} 대기 중: 창(라이선스 또는 첫 실행)을 표시하고 있습니다. 응답하거나 건너뛰기를 누르세요."
 "Plugin scan: {0} shows a window (a license or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "플러그인 스캔: {0}이(가) 창(라이선스 또는 첫 실행)을 표시하고 응답을 기다립니다. 응답하거나 플러그인 관리자에서 건너뛰기를 누르세요."
@@ -15708,3 +15709,13 @@ countries: kr
 "{0}'s session" = "{0}의 세션"
 "{0}: allowed" = "{0}: 허용됨"
 "{0}: waiting" = "{0}: 대기 중"
+
+# --- round 191d (NOTES-SWEEP C35 Plugin monitor tracks line, A15d first tour cards)
+"Each mixer track in all: its effects plus the instruments of the channels routed to it" = "각 믹서 트랙의 합계: 그 이펙트와 그 트랙으로 라우팅된 채널의 악기"
+"Heaviest mixer tracks: {0}" = "가장 무거운 믹서 트랙: {0}"
+"Your first beat" = "첫 비트"
+"Click steps on the Channel rack's rows to place drum hits, then press Space to hear the pattern loop." = "채널 랙의 행에서 스텝을 클릭해 드럼 히트를 놓은 뒤 Space를 눌러 패턴을 반복해서 들어 보세요."
+"In a new project, to hear something in the first minute." = "새 프로젝트에서 첫 1분 안에 소리를 들으려면."
+"Your first clip" = "첫 클립"
+"Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "브라우저에서 루프를 클립 그리드의 빈 슬롯으로 끌어다 놓고 슬롯의 재생 버튼을 클릭하세요. 클립이 박자에 맞춰 시작됩니다."
+"In a new set, to hear something in the first minute." = "새 세트에서 첫 1분 안에 소리를 들으려면."

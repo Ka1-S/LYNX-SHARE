@@ -14419,6 +14419,7 @@ countries: nl be
 # round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
 "This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "Dit bestand is beschadigd of onvolledig, dus LYNX heeft het niet geopend en er is niets gewijzigd. Open een back-up of een eerdere kopie, of vraag het bestand opnieuw op."
 "Detail: {0}" = "Detail: {0}"
+"Technical detail (in English): {0}" = "Technisch detail (in het Engels): {0}"
 "Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "Niet meer wachten op het venster van deze plugin. Hij staat in de lijst als mislukt: rechtsklik > Opnieuw proberen om zijn venster later te beantwoorden."
 "Waiting for {0}: it shows a window (a license or first-run box). Answer it, or Skip." = "Wachten op {0}: hij toont een venster (licentie of eerste start). Beantwoord het, of Overslaan."
 "Plugin scan: {0} shows a window (a license or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "Plugins scannen: {0} toont een venster (licentie of eerste start) en wacht op jou. Beantwoord het, of Overslaan in Pluginbeheer."
@@ -15705,3 +15706,13 @@ countries: nl be
 "{0}'s session" = "Sessie van {0}"
 "{0}: allowed" = "{0}: toegestaan"
 "{0}: waiting" = "{0}: wacht"
+
+# --- round 191d (NOTES-SWEEP C35 Plugin monitor tracks line, A15d first tour cards)
+"Each mixer track in all: its effects plus the instruments of the channels routed to it" = "Elke mixertrack in totaal: zijn effecten plus de instrumenten van de kanalen die erheen gerouteerd zijn"
+"Heaviest mixer tracks: {0}" = "Zwaarste mixertracks: {0}"
+"Your first beat" = "Je eerste beat"
+"Click steps on the Channel rack's rows to place drum hits, then press Space to hear the pattern loop." = "Klik stappen aan in de rijen van de Channel Rack om drumslagen te zetten en druk dan op Spatie om het pattern in een lus te horen."
+"In a new project, to hear something in the first minute." = "In een nieuw project, om in de eerste minuut iets te horen."
+"Your first clip" = "Je eerste clip"
+"Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Sleep een loop uit de Browser naar een lege slot van het clipraster en klik dan op de afspeelknop van de slot: de clip start in de maat."
+"In a new set, to hear something in the first minute." = "In een nieuwe set, om in de eerste minuut iets te horen."

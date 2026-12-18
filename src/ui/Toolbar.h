@@ -256,6 +256,7 @@ class PerformanceMeter final : public juce::Component,
 {
 public:
     void setValues (double cpu01, std::int64_t memoryBytes, int polyphony);
+    static inline std::int64_t benchMemory = 0; // round 191d (notes C3): --paintbench's frozen RAM read-out (0 = live)
     // Real-time health (REA round 87): callbacks that missed their deadline (the crackles), the highest load since
     // the last update and the heaviest channels / effects ("name 12%").
     // `deviceUnderruns`: the driver's own count (−1: it does not report one), shown like FL's "N underruns".

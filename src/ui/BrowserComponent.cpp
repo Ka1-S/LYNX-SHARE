@@ -6097,6 +6097,33 @@ browserview::ContentFilter BrowserComponent::activeFilter() const
     return browserplaces::tabFilter ((browserplaces::Tab) tab, view.filter);
 }
 
+// round 191d (NOTES-SWEEP A15c; round 190wt FL-PROOF Q5, FL 2026's ALL tab): a folder root's place in FL's Browser. FL lists
+// Current project, Recent files, Plugin database, Plugin presets, Channel presets, Mixer presets, Scores, then the rest
+// alphabetically by FL's folder names (Backup, Clipboard files, Demo projects, Packs, Recorded, Rendered, Speech). LYNX's
+// own roots (flRootRankLynx and up) follow, in the order they are found.
+int BrowserComponent::flRootRank (int i) const
+{
+    using browserview::RootKind;
+    if (i < 0 || i >= allRoots.size() || i >= (int) allRootKinds.size())
+        return flRootRankLynx + 100;
+    const auto folderName = allRoots[i].getFileName();
+    switch (allRootKinds[(std::size_t) i])
+    {
+        case RootKind::pluginPresets:  return 10; // FL's "Plugin presets" (LYNX's own plugin presets)
+        case RootKind::flPresets:      return folderName == "Generators" ? 11 // FL's Plugin presets › Generators
+                                            : folderName == "Mixer presets" ? 30 : 20; // FL's Channel presets (3x Osc)
+        case RootKind::flMidi:         return 40; // Scores
+        case RootKind::backup:         return 50;
+        case RootKind::clipboardFiles: return 51;
+        case RootKind::flDemos:        return 52; // FL's "Demo projects"
+        case RootKind::flSamples:      return 53; // FL's "Packs"
+        case RootKind::recorded:       return 54;
+        case RootKind::rendered:       return 55;
+        case RootKind::speech:         return allRoots[i] == speechui::userSpeechFolder() ? 57 : 56;
+        default:                       return flRootRankLynx + (allRootKinds[(std::size_t) i] == RootKind::user ? 10 : 0);
+    }
+}
+
 void BrowserComponent::rebuildTree()
 {
     using browserplaces::Category;
@@ -6160,15 +6187,27 @@ void BrowserComponent::rebuildTree()
         top.push_back (FileTree::makePluginDatabase (*this, openPluginFolders));
         browserStartupMark ("  browser: the Plugin database tree");
     }
+    // round 191d (NOTES-SWEEP A15c, FL-PROOF Q5 of round 190wt): the Pattern layout's ALL tab lists the folder roots in FL
+    // 2026's order (Plugin presets, Channel presets, Mixer presets, Scores, then FL's alphabetical rest by FL's folder
+    // names); LYNX's own roots (Recent downloads, LYNX sounds, Documents, Music, …) follow FL's
+    const bool flOrder = ! liveLayout && allLike && layoutstyle::current() == layoutstyle::Style::pattern;
     // round 190vj (LYNX extra "browser.recentDownloads", on): Recent downloads, while a Downloads folder exists
-    if ((liveLayout ? cat == Category::all : (allLike || tab == soundsTab)) && showsRecentDownloads())
-        top.push_back (FileTree::makeDownloads (downloadsOpen));
+    auto pushDownloads = [&] {
+        if ((liveLayout ? cat == Category::all : (allLike || tab == soundsTab)) && showsRecentDownloads())
+            top.push_back (FileTree::makeDownloads (downloadsOpen));
+    };
+    if (! flOrder)
+        pushDownloads();
     // round 190ke (owner decision D2): LYNX's own content with its tags, in the Simple layout. Round 190ye (ledger C-browser
     // 563b37, UX-browser-B01): in the Pattern layout too when no FL Studio sounds are on this PC (no FL samples (Packs)
     // root): a user without FL had no sound to click in the Browser at all
-    if (! liveLayout && (layoutstyle::current() == layoutstyle::Style::simple || (layoutstyle::current() == layoutstyle::Style::pattern && noFlSounds()))
-        && (allLike || tab == presetsTab || tab == soundsTab))
-        top.push_back (FileTree::makeFactoryRoot (*this, openFactoryFolders));
+    auto pushFactory = [&] {
+        if (! liveLayout && (layoutstyle::current() == layoutstyle::Style::simple || (layoutstyle::current() == layoutstyle::Style::pattern && noFlSounds()))
+            && (allLike || tab == presetsTab || tab == soundsTab))
+            top.push_back (FileTree::makeFactoryRoot (*this, openFactoryFolders));
+    };
+    if (! flOrder)
+        pushFactory();
 
     if (liveLayout && cat == Category::templates) // round 190iz: Live's Templates: the user's project templates
     {
@@ -6180,14 +6219,14 @@ void BrowserComponent::rebuildTree()
         }
     }
     else if (liveLayout || allLike || tab == presetsTab || tab == soundsTab)
-        for (int i = 0; i < allRoots.size(); ++i)
-        {
+    {
+        auto pushRoot = [&] (int i) {
             if (! showsRoot (i))
-                continue;
+                return;
             if (const auto merged = withMerged ({ allRoots[i] });
                 std::all_of (merged.begin(), merged.end(), [this] (const juce::File& f) { return filterHides (f); }))
-                continue; // nothing in it is listed under the content filter (round 164)
-            // the FL folders keep their colour by position; the user's own folders share one
+                return; // nothing in it is listed under the content filter (round 164)
+            // the FL folders keep their colour by position (the order they are found in); the user's own folders share one
             auto colour = rootColour (i < 9 ? i : 99);
             auto n = FileTree::makeFolder (allRoots[i], allRootNames[i], colour);
             n->also = mergedInto (allRoots[i]);
@@ -6196,7 +6235,26 @@ void BrowserComponent::rebuildTree()
             if (liveLayout && cat == Category::folder) // (Live's place: its content at once)
                 n->expanded = true;
             top.push_back (std::move (n));
+        };
+        if (flOrder)
+        {
+            std::vector<int> order;
+            for (int i = 0; i < allRoots.size() && i < (int) allRootKinds.size(); ++i)
+                order.push_back (i);
+            std::stable_sort (order.begin(), order.end(), [this] (int a, int b) { return flRootRank (a) < flRootRank (b); });
+            for (const auto i : order)
+                if (flRootRank (i) < flRootRankLynx)
+                    pushRoot (i);
+            pushDownloads();
+            pushFactory();
+            for (const auto i : order)
+                if (flRootRank (i) >= flRootRankLynx)
+                    pushRoot (i);
         }
+        else
+            for (int i = 0; i < allRoots.size(); ++i)
+                pushRoot (i);
+    }
 
     finish();
     // Live's Drums (round 190iz): the sample places searched for drum words, in the results list
@@ -6528,6 +6586,11 @@ BrowserComponent::~BrowserComponent()
 void BrowserComponent::waitForListing (int)
 {
     // the tree lists folders synchronously when they open
+}
+
+bool BrowserComponent::waitForSearchIndexForSnapshot (int timeoutMs)
+{
+    return searcher->service->waitIdle (timeoutMs);
 }
 
 void BrowserComponent::resized()

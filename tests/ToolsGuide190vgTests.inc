@@ -35,7 +35,7 @@ TEST (toolsguide190vg_rows_and_tour)
     for (const auto s : { lynx::layoutstyle::Style::pattern, lynx::layoutstyle::Style::clipLaunch, lynx::layoutstyle::Style::simple })
     {
         const auto stops = tourStops (s);
-        CHECK (stops.size() == 6);
+        CHECK (stops.size() == (s == lynx::layoutstyle::Style::simple ? 6u : 7u)); // (round 191d, A15d: + the first step in a new song)
         for (const auto& id : stops)
         {
             const auto* i = findItem (id);

@@ -175,10 +175,14 @@ std::string formatSelector (bool canDecodeM4a)
     // round 190xc; never in an MPEG-4 file, which LYNX doesn't read for them)
     const std::string lossless = "bestaudio[ext=flac]/bestaudio[ext=wav]";
     const std::string opus = "bestaudio[acodec=opus][ext!=mp4][ext!=m4a]", vorbis = "bestaudio[acodec=vorbis][ext!=mp4][ext!=m4a]";
+    // (round 191d, NOTES-SWEEP B46: a WebM whose audio codec the site does not name, e.g. a Wikimedia Commons source file
+    // listed as "unknown", still holds Opus or Vorbis (the only audio codecs WebM allows): take the source file before a
+    // transcode. The choice is made from the format list yt-dlp already has, no extra request)
+    const std::string webm = "bestaudio[ext=webm]";
     const std::string mp3 = "bestaudio[ext=mp3]", m4a = "bestaudio[ext=m4a]";
     if (canDecodeM4a)
-        return lossless + "/" + opus + "/" + vorbis + "/" + m4a + "/" + mp3 + "/bestaudio/best";
-    return lossless + "/" + opus + "/" + vorbis + "/" + mp3 + "/" + m4a + "/bestaudio/best";
+        return lossless + "/" + opus + "/" + vorbis + "/" + webm + "/" + m4a + "/" + mp3 + "/bestaudio/best";
+    return lossless + "/" + opus + "/" + vorbis + "/" + webm + "/" + mp3 + "/" + m4a + "/bestaudio/best";
 }
 
 std::vector<std::string> downloadArguments (const std::string& url, const std::string& folder, bool canDecodeM4a, std::int64_t maxBytes,

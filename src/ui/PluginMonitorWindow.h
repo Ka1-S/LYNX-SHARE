@@ -33,6 +33,8 @@ bool pluginMonitorRowCommandForCheck (juce::Component& panel, int row, int comma
 // round 190zp-c (C-pluginMonitor fb5edd): a row's menu as built (checks; nothing opens)
 juce::PopupMenu pluginMonitorRowMenuForCheck (juce::Component& panel, int row);
 int pluginMonitorSortForCheck (juce::Component& panel, int column); // (c01379: a header click; the sort it gives)
+// Round 191d (NOTES-SWEEP C35): the line under the table naming the heaviest mixer tracks in all (empty: none yet)
+juce::String pluginMonitorTracksTextForCheck (juce::Component& panel);
 
 // Round 190gg (B5): the dropouts in a sentence or two, for the CPU meter's hint and this window (empty: none yet):
 // how many since the start, when the last one was, and why (the processing, naming the slowest call of that block, or

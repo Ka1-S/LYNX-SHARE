@@ -62,6 +62,17 @@ enum class SortBy
     spikes
 };
 
+// Round 191d (NOTES-SWEEP C35, pro-audit PD-RDO-02 "CPU per track"): what each mixer track costs in all: its effect slots
+// plus the instruments of the channels routed to it (ChannelDef::mixerTrack), `current` added up, highest first (ties: the
+// lower track first); tracks that cost nothing are left out. Sends are not followed (each source counts once).
+struct TrackSum
+{
+    int track = 0;      // 0 = Master
+    double current = 0.0;
+    int sources = 0;    // how many instruments and slots were added
+};
+std::vector<TrackSum> trackSums (const std::vector<Row>& rows, const Song& song);
+
 class Monitor
 {
 public:

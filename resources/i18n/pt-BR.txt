@@ -14597,6 +14597,7 @@ countries: br
 # round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
 "This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "Este arquivo está danificado ou incompleto, então o LYNX não o abriu e nada foi alterado. Abra um backup ou uma cópia anterior dele, ou peça o arquivo de novo."
 "Detail: {0}" = "Detalhe: {0}"
+"Technical detail (in English): {0}" = "Detalhe técnico (em inglês): {0}"
 "Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "Parar de esperar pela janela deste plugin. Ele fica listado como falho: clique com o botão direito > Tentar de novo para responder à janela depois."
 "Waiting for {0}: it shows a window (a license or first-run box). Answer it, or Skip." = "Esperando {0}: ele mostra uma janela (de licença ou de primeiro uso). Responda a ela, ou clique em Pular."
 "Plugin scan: {0} shows a window (a license or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "Busca de plugins: {0} mostra uma janela (de licença ou de primeiro uso) e espera por você. Responda a ela, ou clique em Pular no Gerenciador de plugins."
@@ -15878,3 +15879,13 @@ countries: br
 "{0}'s session" = "Sessão de {0}"
 "{0}: allowed" = "{0}: permitido"
 "{0}: waiting" = "{0}: aguardando"
+
+# --- round 191d (NOTES-SWEEP C35 Plugin monitor tracks line, A15d first tour cards)
+"Each mixer track in all: its effects plus the instruments of the channels routed to it" = "Cada faixa do mixer no total: seus efeitos mais os instrumentos dos canais roteados para ela"
+"Heaviest mixer tracks: {0}" = "Faixas do mixer mais pesadas: {0}"
+"Your first beat" = "Sua primeira batida"
+"Click steps on the Channel rack's rows to place drum hits, then press Space to hear the pattern loop." = "Clique nos passos das linhas do Channel Rack para colocar batidas de bateria e pressione Espaço para ouvir o pattern em loop."
+"In a new project, to hear something in the first minute." = "Num projeto novo, para ouvir algo no primeiro minuto."
+"Your first clip" = "Seu primeiro clipe"
+"Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Arraste um loop do Browser para um slot vazio da grade de clipes e clique no botão de play do slot: o clipe começa no tempo certo."
+"In a new set, to hear something in the first minute." = "Num set novo, para ouvir algo no primeiro minuto."

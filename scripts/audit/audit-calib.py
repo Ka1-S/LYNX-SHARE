@@ -382,7 +382,7 @@ def cmd_compare(a) -> int:
             r["parity"] = {k: c.get(k) for k in ("esr_db", "rms_db", "spec_db", "env_corr", "lag")}
             r["parity"]["score"] = fxp.score(c)
         rows[name] = r
-    ev_dir = str(al.evidence_dir(a.item))
+    ev_dir = str(al.evidence_dir(a.item, a.root))  # (round 191d, NOTES-SWEEP B46: --root, never the shared folder)
     al.write_json(os.path.join(ev_dir, f"calib-{a.kind}.json"), {"item": a.item, "rows": rows, "tool": TOOL})
     for k, r in rows.items():
         print(k, "FL fails:", r.get("fl_fail"), "LYNX fails:", r.get("lynx_fail"), "parity:", (r.get("parity") or {}).get("score"))

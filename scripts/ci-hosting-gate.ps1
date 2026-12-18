@@ -47,6 +47,10 @@ $cases = @(
     # LYNX's own VST2 host, 64-bit and 32-bit (LYNX-bridge32.exe next to LYNX.exe)
     @{ Name = 'vst2-64'; Args = @('--vst2test', (Join-Path $Fixtures 'LYNX Test Synth.dll'), '{r}') }
     @{ Name = 'vst2-32-bridge'; Args = @('--vst2test', (Join-Path $Fixtures 'LYNX Test Synth 32.dll'), '{r}') }
+    # round 191d (NOTES-SWEEP C12, QUALITY-SCORECARD gap: issue #450's class): a VST2 with 8 programs, each program set
+    # between blocks while a note plays, then programs changed on the message thread while an audio thread plays. The report
+    # is --hostlifecycle's JSON: every listed case must say "pass" (a skip = the fixture lost its programs = a failure)
+    @{ Name = 'vst2-programs'; Args = @('--hostlifecycle', (Join-Path $Fixtures 'LYNX Test Synth1like.dll'), '{r}', '--cases', 'scan,load,programs,programs_race'); Json = @('scan', 'load', 'programs', 'programs_race') }
 )
 
 $rows = @('| Case | Result | Exit | Seconds | Detail |', '|---|---|---:|---:|---|')
@@ -71,7 +75,20 @@ foreach ($c in $cases) {
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
     $text = if (Test-Path $report) { Get-Content $report -Raw } else { '' }
     $ok = (-not $timedOut) -and ($text -match '(?m)^result=OK') -and ((-not $c.Also) -or ($text -match "(?m)$($c.Also)"))
-    $detail = if ($timedOut) { "no end after $TimeoutSeconds s" } elseif (-not $text) { 'no report' } else {
+    $jsonDetail = ''
+    if ($c.Json) {
+        # (round 191d) a JSON report (--hostlifecycle): no failed case, and every named case ran and passed
+        $ok = $false
+        if (-not $timedOut -and $text) {
+            try {
+                $j = $text | ConvertFrom-Json
+                $states = @($c.Json | ForEach-Object { $s = $j.cases.$_.status; if ($s) { "$_=$s" } else { "$_=missing" } })
+                $ok = ($j.fail -eq 0) -and (@($states | Where-Object { $_ -notmatch '=pass$' }).Count -eq 0)
+                $jsonDetail = ($states -join ', ') + " (pass $($j.pass), fail $($j.fail))"
+            } catch { $jsonDetail = 'report is not JSON' }
+        }
+    }
+    $detail = if ($timedOut) { "no end after $TimeoutSeconds s" } elseif (-not $text) { 'no report' } elseif ($c.Json) { $jsonDetail } else {
         (($text -split "`n") | Where-Object { $_ -match 'FAIL|^result=' } | Select-Object -First 3) -join ' / ' }
     $exit = if ($timedOut) { '-' } else { $proc.ExitCode }
     Write-Host "--- $($c.Name): $(if ($ok) { 'OK' } else { 'FAILED' }) (exit $exit, $seconds s)"

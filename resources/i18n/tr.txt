@@ -14419,6 +14419,7 @@ countries: tr
 # round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
 "This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "Bu dosya hasarlı veya eksik, bu yüzden LYNX onu açmadı ve hiçbir şey değişmedi. Bir yedeği veya daha eski bir kopyasını açın ya da dosyayı yeniden isteyin."
 "Detail: {0}" = "Ayrıntı: {0}"
+"Technical detail (in English): {0}" = "Teknik ayrıntı (İngilizce): {0}"
 "Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "Bu pluginin penceresini beklemeyi bırak. Başarısız olarak listelenir: penceresini sonra yanıtlamak için sağ tık > Tekrar dene."
 "Waiting for {0}: it shows a window (a license or first-run box). Answer it, or Skip." = "{0} bekleniyor: bir pencere gösteriyor (lisans veya ilk açılış). Yanıtlayın ya da Atla."
 "Plugin scan: {0} shows a window (a license or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "Plugin taraması: {0} bir pencere gösteriyor (lisans veya ilk açılış) ve sizi bekliyor. Yanıtlayın ya da Plugin yöneticisinde Atla."
@@ -15704,3 +15705,13 @@ countries: tr
 "{0}'s session" = "{0} oturumu"
 "{0}: allowed" = "{0}: izinli"
 "{0}: waiting" = "{0}: bekliyor"
+
+# --- round 191d (NOTES-SWEEP C35 Plugin monitor tracks line, A15d first tour cards)
+"Each mixer track in all: its effects plus the instruments of the channels routed to it" = "Her mixer kanalı toplamda: efektleri ile ona yönlendirilen kanalların enstrümanları"
+"Heaviest mixer tracks: {0}" = "En ağır mixer kanalları: {0}"
+"Your first beat" = "İlk ritminiz"
+"Click steps on the Channel rack's rows to place drum hits, then press Space to hear the pattern loop." = "Davul vuruşları koymak için Channel Rack satırlarındaki adımlara tıklayın, sonra pattern'i döngüde duymak için Boşluk tuşuna basın."
+"In a new project, to hear something in the first minute." = "Yeni bir projede, ilk dakikada bir şey duymak için."
+"Your first clip" = "İlk klibiniz"
+"Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Browser'dan bir loop'u klip ızgarasının boş bir slotuna sürükleyin, sonra slotun çal düğmesine tıklayın: klip tempoda başlar."
+"In a new set, to hear something in the first minute." = "Yeni bir sette, ilk dakikada bir şey duymak için."

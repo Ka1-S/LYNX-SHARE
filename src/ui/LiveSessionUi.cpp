@@ -183,7 +183,7 @@ void showInvite (Context c)
     if (auto* e = w->getTextEditor ("code"))
     {
         e->setReadOnly (true);
-        e->setFont (font (16.0f, true));
+        e->setFont (font (px (16.0f), true)); // (round 191d, NOTES-SWEEP C7: follows Text size)
         e->setJustification (juce::Justification::centred);
     }
     w->addButton (tr ("Copy"), 1, juce::KeyPress (juce::KeyPress::returnKey));

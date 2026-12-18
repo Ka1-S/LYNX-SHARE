@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """audit-errors.py: user-facing error texts and whether they name a next step (protocol K §4.5, round 190wi).
 
-Scans the user-facing string literals of ``src/`` (``tr ("…")``, ``TR_NOOP ("…")``, ``TRANS ("…")``) and keeps the ones
+Scans the user-facing string literals of ``src/`` (``tr ("…")``, ``trKeys ("…", { … })``, ``TR_NOOP ("…")``, ``TRANS ("…")``) and keeps the ones
 that report a failure (could not / can't / failed / not found / missing / invalid / unsupported / denied / corrupt …).
 Each distinct text is then checked for a NEXT STEP: an imperative or advice that tells the user what to do (try,
 check, choose, open, install, rescan, restart, save, update, enable, connect, free, move, select, drag, see, make sure,
@@ -35,7 +35,9 @@ import auditlib as al  # noqa: E402
 
 TOOL = "audit-errors.py"
 ITEM = "K-errors"
-LIT = re.compile(r'(?:\btr|TR_NOOP|TRANS|NEEDS_TRANS)\s*\(\s*((?:"(?:[^"\\\n]|\\.)*"\s*)+)\)')
+# (round 191d, NOTES-SWEEP B33: trKeys ("… {0} …", { keys }) and tr ("… {0} …", value) texts count too: the literal may be
+# followed by a comma. Before this, 66 formatted texts were never read: 152 -> 219 texts, 31 -> 68 without a next step)
+LIT = re.compile(r'(?:\btr|\btrKeys|TR_NOOP|TRANS|NEEDS_TRANS)\s*\(\s*((?:"(?:[^"\\\n]|\\.)*"\s*)+)[),]')
 ERROR = re.compile(
     r"\b(could ?n[o']t|can ?n[o']t|can't|cannot|unable to|failed|fails|failure|not found|was not found|were not found|"
     r"is missing|are missing|missing:|invalid|not supported|unsupported|denied|corrupt\w*|damaged|is not installed|"
@@ -178,20 +180,24 @@ def selftest() -> None:
             'auto e = tr ("The device failed: you can choose another one in Options › Audio.");',
             'auto fl = TR_NOOP ("Unsupported format");',
             'auto lbl = tr ("Volume");',
+            'auto k = trKeys ("The take could not be kept. Press {0} to record it again.", { ui::keytext::action ("rec") });',
+            'auto k2 = trKeys ("Could not find the sample {0}", { name });',
             'AlertWindow::show (tr ("Could not render"),\n                   tr ("Free some disk space, then render again."));']) + "\n")
         (repo / "src/XCheck.inc").write_text('check (tr ("This test failed badly"));\n')
         fl = t.tmp / "fl.txt"
         fl.write_text("Unsupported format\n")
         os.environ["AUDIT_BUILD"] = "selftest"
         s = main_run(repo, root, str(fl), True, "C-x", True)
-        t.check(s["counted"] == 6 and s["fl_texts"] == 1, f"6 error texts + 1 FL ({s['counted']}, {s['fl_texts']})")
-        t.check(s["with_next_step"] == 4, f"4 with a next step ({s['with_next_step']})")
-        t.check(s["per_item"].get("C-x", {}).get("errors") == 6, "owned by C-x via the code column")
-        t.check(s["score"] == 2, f"67 % -> 2 ({s['score']})")
+        t.check(s["counted"] == 8 and s["fl_texts"] == 1, f"8 error texts (2 trKeys) + 1 FL ({s['counted']}, {s['fl_texts']})")
+        t.check(s["with_next_step"] == 5, f"5 with a next step ({s['with_next_step']})")
+        t.check(s["per_item"].get("C-x", {}).get("errors") == 8, "owned by C-x via the code column")
+        t.check(s["score"] == 2, f"62 % -> 2 ({s['score']})")
         t.check(rows_nearby(root), "title + body: the body's next step counts (nearby)")
         rows = {r["text"]: r for r in al.read_tsv(root / "evidence/K/K-errors/errors.tsv")}
         t.check(rows["This plugin could not be loaded. Rescan it in the Plugin manager."]["next_step"] == "yes", "joined literal + rescan")
         t.check(not any("test failed" in k for k in rows), "check files skipped")
+        t.check(rows.get("The take could not be kept. Press {0} to record it again.", {}).get("next_step") == "yes", "a trKeys text is read (B33)")
+        t.check(rows.get("Could not find the sample {0}", {}).get("next_step") == "no", "a trKeys text without a next step is listed (B33)")
 
 
 def main() -> None:

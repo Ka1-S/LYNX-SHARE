@@ -461,6 +461,12 @@ public:
         note.setColour (juce::Label::textColourId, theme::colour::textDisabled);
         note.setText (tr ("100% = one processor core busy for the whole time the audio lasts"), juce::dontSendNotification);
         addAndMakeVisible (note);
+        // round 191d (NOTES-SWEEP C35, pro-audit PD-RDO-02): the heaviest mixer tracks in all (core/PluginMonitor.h trackSums)
+        tracksLine.setFont (theme::font (theme::type::small));
+        tracksLine.setColour (juce::Label::textColourId, theme::colour::textSecondary);
+        tracksLine.setMinimumHorizontalScale (1.0f);
+        tracksLine.setTooltip (tr ("Each mixer track in all: its effects plus the instruments of the channels routed to it"));
+        addChildComponent (tracksLine);
         // round 190gg (B5): the dropouts and their cause, over the table's foot
         dropoutLine.setFont (theme::font (theme::type::small));
         dropoutLine.setColour (juce::Label::textColourId, theme::colour::warning);
@@ -570,6 +576,11 @@ public:
         auto bottom = area.removeFromBottom (20);
         total.setBounds (bottom.removeFromLeft (bottom.getWidth() / 2));
         note.setBounds (bottom);
+        if (tracksLine.isVisible()) // (round 191d, C35)
+        {
+            area.removeFromBottom (2);
+            tracksLine.setBounds (area.removeFromBottom (18));
+        }
         if (dropoutLine.isVisible())
         {
             area.removeFromBottom (2);
@@ -675,6 +686,33 @@ private:
         refreshRows();
     }
 
+    // round 191d (NOTES-SWEEP C35): "Heaviest mixer tracks: Insert 3 14%, Master 6%, Insert 1 2.1%" (the three highest;
+    // empty when nothing costs anything yet)
+    juce::String tracksText (const std::vector<perfmon::TrackSum>& sums) const
+    {
+        juce::StringArray parts;
+        for (const auto& t : sums)
+        {
+            if (parts.size() == 3)
+                break;
+            if (t.current < 0.05)
+                continue;
+            parts.add ((t.track == 0 ? tr ("Master") : tr ("Insert {0}", { juce::String (t.track) })) + " " + percent (t.current));
+        }
+        return parts.isEmpty() ? juce::String() : tr ("Heaviest mixer tracks: {0}", { parts.joinIntoString (", ") });
+    }
+
+    void setTracksText (const juce::String& text)
+    {
+        tracksLine.setText (text, juce::dontSendNotification);
+        if (tracksLine.isVisible() != text.isNotEmpty())
+            tracksLine.setVisible (text.isNotEmpty()); // (refreshRows lays out after)
+    }
+
+public:
+    juce::String tracksTextForCheck() const { return tracksLine.getText(); } // (round 191d: checks)
+
+private:
     void setDropoutText (const juce::String& text)
     {
         dropoutLine.setText (text, juce::dontSendNotification);
@@ -701,6 +739,7 @@ private:
                                                             : tr ("No third-party plugins in this project. Switch off Plugins only to see LYNX SHARE's own.");
         }
         total.setText (tr ("Whole rack: {0} (peak {1})", { percent (monitor.rackCurrent()), percent (monitor.rackPeak()) }), juce::dontSendNotification);
+        setTracksText (tracksText (perfmon::trackSums (monitor.rows(), engine.getSong())));
         resized();
         table.repaint();
     }
@@ -708,7 +747,7 @@ private:
     AudioEngine& engine;
     bool measuring = true, wasPlaying = false;
     perfmon::Monitor monitor;
-    juce::Label findLabel, total, note, dropoutLine;
+    juce::Label findLabel, total, note, dropoutLine, tracksLine;
     juce::TextEditor find;
     juce::ToggleButton pluginsOnly, freeze, resetOnPlay;
     juce::TextButton reset { tr ("Reset") };
@@ -733,6 +772,13 @@ juce::String pluginMonitorTextForCheck (juce::Component& panel)
 {
     auto* p = dynamic_cast<PluginMonitorPanel*> (&panel);
     return p != nullptr ? p->tableForCheck().tableText() : juce::String();
+}
+
+// round 191d (NOTES-SWEEP C35): the heaviest-tracks line as shown
+juce::String pluginMonitorTracksTextForCheck (juce::Component& panel)
+{
+    auto* p = dynamic_cast<PluginMonitorPanel*> (&panel);
+    return p != nullptr ? p->tracksTextForCheck() : juce::String ("no panel");
 }
 
 juce::String pluginMonitorEmptyTextForCheck (juce::Component& panel, const juce::String& find, bool pluginsOnly)

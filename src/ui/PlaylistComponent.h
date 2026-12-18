@@ -1025,6 +1025,8 @@ private:
     // PR #268 (Pattern layout, the LYNX extra darkenMutedTracks): a track switched off (its LED dark) steps back under a
     // dark veil - its lane, clips and automation lanes; drawn over the cached picture and in paint() alike
     void paintMutedTracks (juce::Graphics& g);
+    void paintStemProgress (juce::Graphics& g); // round 191d (NOTES-SWEEP B6): the stem extraction's bar on its source clip
+    int stemClipShown = -1;                     // (round 191d, B6: the clip it was drawn on, to repaint it when it moves on)
     void paintHeldClip (juce::Graphics& g, int index); // round 190im: one audio / automation clip as paint() draws it
     struct HeldTitlesKey // round 190ig: what the held clip titles were last found for
     {

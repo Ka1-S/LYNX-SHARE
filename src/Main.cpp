@@ -321,6 +321,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
 #include "ui/NewProjectDialog.h"
 #include "ui/SaveProjectDialog.h"
 #include "ui/PluginMonitorWindow.h"
+#include "core/PluginMonitor.h" // round 191d-A: perfmon::trackSums (src/Round191dACheck.inc)
 #include "ui/LoopStarterWindow.h" // (round 190zc-W: its check)
 #include "ui/TouchKeyboard.h"
 #include "core/ChannelMiscFx.h" // round 190zx: --round190zxshot (the Gate knob's Set values)
@@ -2896,6 +2897,47 @@ public:
             }
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190zzC=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round191dBtest")) // round 191d sub-round B: Cancel stops a project's reading (src/Round191dBCheck.inc)
+        {
+            juce::String log, result;
+            try
+            {
+                result = round191dBCheck (log);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[args.indexOf ("--round191dBtest") + 1].unquoted()).replaceWithText (log + "round191dB=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round191datest") || args.contains ("--round191dashot")) // round 191d-A: NOTES-SWEEP A15c, B24, C8, C35, A15d (src/Round191dACheck.inc)
+        {
+            const auto shotMode = args.contains ("--round191dashot");
+            const auto i = args.indexOf (shotMode ? "--round191dashot" : "--round191datest");
+            if (shotMode)
+                setApplicationReturnValue (runRound191daShot (args[i + 1].unquoted()) ? 0 : 1);
+            else
+            {
+                juce::String log, result;
+                try
+                {
+                    result = round191daCheck (log);
+                }
+                catch (const std::exception& e)
+                {
+                    log << "FAIL threw: " << e.what() << "\n";
+                    result = "FAILED";
+                }
+                juce::File (args[i + 1].unquoted()).replaceWithText (log + "round191da=" + result + "\n");
+                setApplicationReturnValue (result == "OK" ? 0 : 1);
+            }
             quit();
             return;
         }
@@ -14573,6 +14615,10 @@ private:
         const auto round190zxResult = round190zxCheck (round190zxLog);
         juce::String round190zzCLog; // round 190zz-C: OSC, the phone remote, chat cues / history, support once / monthly (src/Round190zzCCheck.inc)
         const auto round190zzCResult = round190zzCCheck (round190zzCLog);
+        juce::String round191daLog; // round 191d-A: NOTES-SWEEP A15c, B24, C8, C35, A15d (src/Round191dACheck.inc)
+        const auto round191daResult = round191daCheck (round191daLog);
+        juce::String round191dBLog; // round 191d sub-round B: Cancel stops a project's reading (src/Round191dBCheck.inc)
+        const auto round191dBResult = round191dBCheck (round191dBLog);
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = undo190spCheck (undo190spLog);
@@ -16397,6 +16443,8 @@ private:
                         && issues191cResult == "OK" // (round 191c)
                         && round190zxResult == "OK" // (round 190zx)
                         && round190zzCResult == "OK" // (round 190zz-C)
+                        && round191dBResult == "OK" // (round 191d sub-round B)
+                        && round191daResult == "OK" // (round 191d-A)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -16532,6 +16580,8 @@ private:
                << "issues191c=" << issues191cResult << (issues191cResult == "OK" ? juce::String() : " | " + issues191cLog.replace ("\n", "; ")) << "\n"
                << "round190zx=" << round190zxResult << (round190zxResult == "OK" ? juce::String() : " | " + round190zxLog.replace ("\n", "; ")) << "\n"
                << "round190zzC=" << round190zzCResult << (round190zzCResult == "OK" ? juce::String() : " | " + round190zzCLog.replace ("\n", "; ")) << "\n"
+               << "round191dB=" << round191dBResult << (round191dBResult == "OK" ? juce::String() : " | " + round191dBLog.replace ("\n", "; ")) << "\n"
+               << "round191da=" << round191daResult << (round191daResult == "OK" ? juce::String() : " | " + round191daLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -27901,6 +27951,7 @@ private:
 #include "Round190zxCheck.inc" // round 190zx: 0.1.35 polish (#525, Touch keyboard label, MIDI remote control, eee64a / f3bb83)
 #include "Round190zzShot.inc" // round 190zz: the LYNX side of the Arpeggiator TIME / Time signature pair shots
 #include "Round190zzCCheck.inc" // round 190zz-C: OSC, the phone remote, the chat's presence cues and history, support once / monthly
+#include "Round191dBCheck.inc" // round 191d sub-round B (NOTES-SWEEP B19): Cancel stops a project's reading
 #include "Round190zgCCheck.inc" // round 190zg-c: 0.1.35 UX part 3, the look
 #include "Round190zpCheck.inc" // round 190zp (lead): the Notes window's context keys, demo mode
 #include "Round190zpACheck.inc" // round 190zp-a: 0.1.35 UX part 4, the look (editor captions, Export window, F1 sheet)
@@ -27912,6 +27963,7 @@ private:
 #include "Decision190zuCCheck.inc" // round 190zu-C: the .lynx fields of the sidechain tap point and the dB pan laws
 #include "Round190yeCheck.inc" // round 190ye: audit batch B13 (UI text, window behaviour), the owner's X1-X4
 #include "Round190yiCheck.inc" // round 190yi: NOTES-SWEEP must-haves (A15a, B33, B38, C19)
+#include "Round191dACheck.inc" // round 191d-A: NOTES-SWEEP must-haves (A15c, B24, C8, C35, A15d)
 #include "Round190ylCheck.inc" // round 190yl: audit B7 / B8 and 190vp's S owner questions
 #include "Round190ylShot.inc" // round 190yl: its shots
 #include "Safety190zbbShot.inc" // round 190zb_b: crash offer, update channel, settings transfer, safe start, notices, cache
@@ -36574,6 +36626,21 @@ private:
                 juce::Thread::sleep (5);
             }
             text << "settled " << settle << " ms after the open (LYNX_PAINTBENCH_SETTLE)\n";
+        }
+        // LYNX_PAINTBENCH_FREEZE=1 (round 191d, notes C3: the "desktop" frame came out in several states from run to run): the
+        // toolbar's RAM read-out shows a fixed 512 MB (it read "-" or the process's own size, ~35 px of every view), and the
+        // run waits until the Browser's search index has finished its pass (its counters changed while it walked the
+        // folders). Opt-in like LYNX_PAINTBENCH_WAVEFORMS, so a build that has it compares fairly with one that has not.
+        if (juce::SystemStats::getEnvironmentVariable ("LYNX_PAINTBENCH_FREEZE", {}) == "1")
+        {
+            lynx::toolbar::PerformanceMeter::benchMemory = (std::int64_t) 512 * 1024 * 1024;
+            ui.setMetersForSnapshot (0.0, lynx::toolbar::PerformanceMeter::benchMemory, 0);
+            const auto indexed = ui.getBrowserForSnapshot().waitForSearchIndexForSnapshot (60000);
+           #if JUCE_LINUX || JUCE_WINDOWS
+            while (juce::detail::dispatchNextMessageOnSystemQueue (true)) {}
+           #endif
+            offline.dispatchPendingMessages();
+            text << "frozen RAM read-out 512 MB, search index " << (indexed ? "idle" : "still busy after 60 s") << " (LYNX_PAINTBENCH_FREEZE)\n";
         }
         const auto& song = offline.getSong();
         text << "channels " << (int) song.channels.size() << ", patterns " << (int) song.patterns.size() << ", playlist clips " << (int) song.playlist.size()

@@ -18424,6 +18424,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issues190odTests.inc" // round 190od: issues #236, #238, #239, #240
 #include "Issues190oqTests.inc" // round 190oq: issues #243 (ARA insert, tempo map), #252 (start page)
 #include "Perf190ofTests.inc" // round 190of: the monitor's Longest / Spikes, the split CPU meter (P24), latency check
+#include "Notes191dATests.inc" // round 191d-A (NOTES-SWEEP C35): the Plugin performance monitor's per-track sums
 #include "Tracker190obTests.inc" // round 190ob (0.1.31): tracker follow-ups (module volume automation, the default key)
 #include "Gap190ogTests.inc" // round gap190og (0.1.31): Live Duplicate Loop, Crop Clip, velocity Randomize, mappable transport, Edit menu on devices
 #include "Host190ohTests.inc" // round 190oh: plugin host review, FL's wrapper Settings › GUI (P3)
@@ -18643,3 +18644,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Engine191aTests.inc" // round 191a (0.1.35 engine part 11): hosted VST3 / CLAP / VST2 parameters move inside their units (RackState::unitSplit, revision 23 LYNX songs); revision 22 / FL keep the old law
 #include "Cpu191aCTests.inc" // round 191a-C (0.1.35 engine part 11, B2): exact CPU wins (Pocket SuperSaw hold, Ember paired post, Quell band law)
 #include "Stretch191aATests.inc" // round 191a-A (0.1.35 engine part 11): General's percussive law switched off (STRICT gate), revision 23 = 22 bit for bit
+#include "Notes191dBTests.inc" // round 191d sub-round B (NOTES-SWEEP B18): the optional reader clamps (gzip sniff prefix, ZIP name index, IT shared samples, .als group nesting and pass x note budget)

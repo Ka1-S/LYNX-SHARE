@@ -66,6 +66,8 @@ bool Reader::open (const std::uint8_t* data, std::size_t size, std::string* erro
     bytes = data;
     length = size;
     list.clear();
+    exactIndex.clear();
+    normalisedIndex.clear();
     if (data == nullptr || size < 22)
         return fail (error, "not a ZIP archive (too short)");
     // the end record: the last signature within the comment's reach
@@ -144,18 +146,20 @@ bool Reader::open (const std::uint8_t* data, std::size_t size, std::string* erro
         list.push_back (std::move (info));
         pos += 46 + nameLen + extraLen + commentLen;
     }
+    for (std::size_t i = 0; i < list.size(); ++i) // (the first of equal names wins, as the scan found it)
+    {
+        exactIndex.emplace (list[i].name, (int) i);
+        normalisedIndex.emplace (normalised (list[i].name), (int) i);
+    }
     return true;
 }
 
 int Reader::find (std::string_view name) const
 {
-    for (std::size_t i = 0; i < list.size(); ++i)
-        if (list[i].name == name)
-            return (int) i;
-    const auto want = normalised (name);
-    for (std::size_t i = 0; i < list.size(); ++i)
-        if (normalised (list[i].name) == want)
-            return (int) i;
+    if (const auto it = exactIndex.find (std::string (name)); it != exactIndex.end())
+        return it->second;
+    if (const auto it = normalisedIndex.find (normalised (name)); it != normalisedIndex.end())
+        return it->second;
     return -1;
 }
 
