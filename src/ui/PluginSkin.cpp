@@ -30,7 +30,7 @@ std::vector<std::function<void()>>& editorCacheClears()
     static std::vector<std::function<void()>> clears;
     return clears;
 }
-bool registerEditorCache (std::function<void()> clear)
+bool registerImageCacheForEditors (std::function<void()> clear)
 {
     editorCacheClears().push_back (clear);
     return lynx::ui::registerImageCache (std::move (clear));
@@ -186,7 +186,7 @@ void cachedLayer (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour acce
     key = key * 11u + (std::uint64_t) currentArt;
     key ^= (std::uint64_t) accent.getARGB() * 0x9e3779b97f4a7c15ull;
     static std::map<std::uint64_t, juce::Image> cache;
-    static const bool registered = registerEditorCache ([] { cache.clear(); }); (void) registered;
+    static const bool registered = registerImageCacheForEditors ([] { cache.clear(); }); (void) registered;
     auto it = cache.find (key);
     if (it == cache.end())
     {
@@ -432,7 +432,7 @@ void bloom (juce::Graphics& g, juce::Point<float> c, float radius, juce::Colour 
     const auto level = juce::jlimit (1, 64, (int) std::lround (alpha * 64.0f));
     const auto key = (std::uint64_t) colour.withAlpha ((juce::uint8) 255).getARGB() * 67u + (std::uint64_t) level;
     static std::unordered_map<std::uint64_t, juce::Image> sprites;
-    static const bool registered = registerEditorCache ([] { sprites.clear(); }); (void) registered;
+    static const bool registered = registerImageCacheForEditors ([] { sprites.clear(); }); (void) registered;
     static int lossSeen = lynx::ui::pictureLossCount(); // (round 190wv: sprites drawn without readback, lost with their device)
     if (const auto lost = lynx::ui::pictureLossCount(); lost != lossSeen)
     {
@@ -752,7 +752,7 @@ void drawFilledText (juce::Graphics& g, const juce::String& text, juce::Rectangl
                      + bits (font.getHorizontalScale()) + (font.isUnderlined() ? "u" : "") + "\x01" + bits (area.getX()) + bits (area.getY()) + bits (area.getWidth())
                      + bits (area.getHeight()) + juce::String (justification.getFlags());
     static std::unordered_map<juce::String, juce::Path> outlines;
-    static const bool registered = registerEditorCache ([] { outlines.clear(); }); (void) registered;
+    static const bool registered = registerImageCacheForEditors ([] { outlines.clear(); }); (void) registered;
     auto it = outlines.find (key);
     if (it == outlines.end())
     {
@@ -1012,10 +1012,10 @@ void knob (juce::Graphics& g, juce::Rectangle<float> boundsIn, const KnobLook& k
     key ^= (std::uint64_t) k.capTint.getARGB() * 0xc2b2ae3d27d4eb4full;
     key ^= ((std::uint64_t) k.ring.getARGB() * 0x165667b19e3779f9ull) ^ (k.noArc ? 0x27d4eb2f165667c5ull : 0u); // round 190ld
 
-    static std::unordered_map<std::uint64_t, juce::Image> cache;
-    // round 190zy-A: the pictures made while a plugin editor was open; the release after the last editor closed drops
-    // only those (the main views' knobs keep theirs: lynx::ui::clearImageCaches still empties all)
+    // round 190zy-A: editorMade = the pictures made while a plugin editor was open; the release after the last editor
+    // closed drops only those (the main views' knobs keep theirs: lynx::ui::clearImageCaches still empties all)
     static std::unordered_set<std::uint64_t> editorMade;
+    static std::unordered_map<std::uint64_t, juce::Image> cache;
     static const bool registered = lynx::ui::registerImageCache ([] { cache.clear(); editorMade.clear(); }); (void) registered;
     static const bool released = [] {
         editorCacheClears().push_back ([] {

@@ -1402,6 +1402,13 @@ public:
             showAutomation();
             updateHitLight();
         }
+        else if (baseImage.isValid()) // (round 190zy-A: a hidden or minimised page keeps no base picture)
+        {
+            baseImage = {};
+            baseKey.clear();
+            baseCandidate.clear();
+            baseUsable = false;
+        }
         if (transistorBass && ref.index >= 0 && ++programTicks >= 3) // (10 times a second, as before)
         {
             programTicks = 0;
@@ -1769,10 +1776,13 @@ public:
     // sections and wells ahead of the items listed before them, so it is used only after a whole paint with it gave the
     // same pixels as one without it (samePaints); at the display's scale 1, not on macOS (as NativeEffectEditor's).
 public:
-   #if JUCE_MAC
-    static inline bool baseCache = false;
-   #else
+    // (Linux only: on Windows JUCE 8 makes a juce::Image a Direct2D bitmap AND a software copy, and the window paints
+    // at the display's scale where the picture is not used anyway; CI's Windows build measured +12-16 MB private per
+    // open editor on the integrated head: round 190zy-A keeps the pictures off there and on macOS)
+   #if JUCE_LINUX
     static inline bool baseCache = true;
+   #else
+    static inline bool baseCache = false;
    #endif
     bool usesBasePicture() const { return baseUsable && baseImage.isValid(); }
 
@@ -1808,6 +1818,20 @@ private:
         for (int i = 0; i < (int) items.size(); ++i)
             if (inBase (items[(std::size_t) i]))
                 key.push_back (i);
+        // (and which other items show: one appearing ahead of a section changes the order the base takes over)
+        std::int64_t shownBits = 0;
+        for (int i = 0; i < (int) items.size(); ++i)
+        {
+            const auto& it = items[(std::size_t) i]; // (an item without a page or condition always shows)
+            const auto conditional = it.page >= 0 || it.whenParam != nullptr || it.when2Param != nullptr || it.when3Param != nullptr;
+            shownBits = shownBits * 3 + (conditional && conditionHolds (it) ? 1 : 0);
+            if ((i & 31) == 31)
+            {
+                key.push_back (shownBits);
+                shownBits = 0;
+            }
+        }
+        key.push_back (shownBits);
         if (key != baseKey)
         {
             // (made at the second paint in a row with the same key: the first frame of an editor, and each frame of a
@@ -1822,7 +1846,7 @@ private:
             baseKey = std::move (key);
             baseImage = {};
             fontsAfterSections.clear();
-            baseUsable = true; // (the whole-paint check below decides)
+            baseUsable = ! baseOverlapsEarlierItem(); // (and then the whole-paint check below)
             if (baseUsable)
             {
                 // (drawn at the panel's place in its window, as on screen: gradients round by device coordinates)
@@ -1856,6 +1880,19 @@ private:
             return false;
         g.drawImageAt (baseImage, 0, 0);
         return true;
+    }
+    // an item listed ahead of a section or well whose own rectangle meets it: what it draws there may move with a value,
+    // which the whole-paint check sees in one state only
+    bool baseOverlapsEarlierItem() const
+    {
+        const auto& items = layout->items;
+        for (int i = 0; i < (int) items.size(); ++i)
+            if (inBase (items[(std::size_t) i]))
+                for (int k = 0; k < i; ++k)
+                    if (! inBase (items[(std::size_t) k]) && items[(std::size_t) k].type != plugui::Item::section && conditionHolds (items[(std::size_t) k])
+                        && layoutRect (items[(std::size_t) k]).intersects (layoutRect (items[(std::size_t) i]).expanded (2.0f)))
+                        return true;
+        return false;
     }
     int baseMode = 0; // (1: paint() without the picture, 2: with the one made, as it is: samePaints)
     // the font a section's title leaves in the Graphics (drawn once into a 1 px picture; kept with the base picture)

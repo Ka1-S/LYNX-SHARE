@@ -911,10 +911,13 @@ public:
     // wells ahead of the controls listed before them, so it is used only after a whole paint with it gave the same pixels
     // as one without it (samePaints, once per layout key); at the display's scale 1 (a copy, no resampling), not on macOS
     // (CoreGraphics, as the Pro editors' paint shortcuts). baseCache = false: drawn as before (--editorshots' base check).
-   #if JUCE_MAC
-    static inline bool baseCache = false;
-   #else
+    // (Linux only: on Windows JUCE 8 makes a juce::Image a Direct2D bitmap AND a software copy, and the window paints
+    // at the display's scale where the picture is not used anyway; CI's Windows build measured +12-16 MB private per
+    // open editor on the integrated head: round 190zy-A keeps the pictures off there and on macOS)
+   #if JUCE_LINUX
     static inline bool baseCache = true;
+   #else
+    static inline bool baseCache = false;
    #endif
     bool usesBasePicture() const { return baseUsable && baseImage.isValid(); }
 
@@ -981,6 +984,19 @@ private:
                 key.push_back (i);
                 key.push_back (plugui::isIdle (kind, items[(std::size_t) i], fx.params) ? 1 : 0);
             }
+        // (and which other items show: one that appears ahead of a section, e.g. Gemini's fader when its switch is off,
+        // changes the order the base takes over, so the whole-paint check runs again)
+        std::int64_t shownBits = 0;
+        for (int i = 0; i < (int) items.size(); ++i)
+        {
+            shownBits = shownBits * 3 + (visible (items[(std::size_t) i]) ? 1 : 0);
+            if ((i & 31) == 31)
+            {
+                key.push_back (shownBits);
+                shownBits = 0;
+            }
+        }
+        key.push_back (shownBits);
         if (key == baseCheckedKey && ! baseCheckedSame) // (the whole-paint check refused this layout: drawn as before)
             return false;
         // (a first paint with this layout is drawn straight: the header's picture is only read from the second on)
@@ -1002,7 +1018,13 @@ private:
             }
             baseKey = std::move (key);
             baseImage = {};
-            baseUsable = true; // (the whole-paint check below decides)
+            baseUsable = ! baseOverlapsEarlierItem (fx); // (and then the whole-paint check below)
+            if (! baseUsable) // (remembered as refused: later paints of this layout skip the key's header picture)
+            {
+                baseCheckedKey = baseKey;
+                baseCheckedKey.erase (baseCheckedKey.begin() + 14);
+                baseCheckedSame = false;
+            }
             if (baseUsable)
             {
                 // (drawn at the editor's place in its window, as on screen: gradients round by device coordinates)
@@ -1038,6 +1060,30 @@ private:
             return false;
         g.drawImageAt (baseImage, 0, 0);
         return true;
+    }
+    // a shown control listed ahead of a section or well whose own rectangle meets it (Gemini Doubler's fader across a
+    // section's rim): what it draws there moves with its value, which the whole-paint check sees in one state only
+    bool baseOverlapsEarlierItem (const EffectSlot& fx) const
+    {
+        const auto& items = activeLayout().items;
+        for (int i = 0; i < (int) items.size(); ++i)
+            if (inBase (i, fx))
+                for (int k = 0; k < i; ++k)
+                    if (items[(std::size_t) k].type != Item::section && visible (items[(std::size_t) k]) && ! inBase (k, fx)
+                        && rectOf (items[(std::size_t) k]).intersects (rectOf (items[(std::size_t) i]).expanded (2.0f)))
+                        return baseDiag (i, k);
+        return false;
+    }
+    // the pictures go when the editor is hidden or minimised (made again at its 2nd paint; the check's verdict stays)
+    void releaseBasePicture()
+    {
+        if (baseImage.isNull() && headerShot.isNull())
+            return;
+        baseImage = {};
+        headerShot = {};
+        baseKey.clear();
+        baseCandidate.clear();
+        baseUsable = false;
     }
     int baseMode = 0; // (1: paint() without the picture, 2: with the one made, as it is: samePaints)
     std::vector<std::int64_t> baseCheckedKey;
@@ -7146,7 +7192,11 @@ public:
 private:
     void timerCallback() override
     {
-        if (! isShowing()) return; // a hidden editor costs nothing
+        if (! isShowing()) // a hidden editor costs nothing (round 190zy-A: nor keeps its base picture)
+        {
+            releaseBasePicture();
+            return;
+        }
         if (artLayer != nullptr && ! artLayer->animating() && isMouseOver (true)) // round 190zp: the art moves under the pointer
             artLayer->kick();
         if (! node.locate && shownSlot.changed (engine.getAutomationDisplay(), track, slot)) // the controls follow their automation
