@@ -1150,6 +1150,8 @@ public:
     static void noteClipOnlySamplesOf (const Song& song);
     // a test hook (the --selftest check): each preloaded file waits this long first, as a slow disk would
     static std::atomic<int> preloadDelayMsForTest;
+    // the same for prepareFlpImport's sample reads (round 191d, B19: the cancel check of --selftest round191dB)
+    static std::atomic<int> prepareDelayMsForTest;
     // The RAM budget's clip-only samples back to this engine's song (an open that was cancelled noted another one's)
     void restoreClipOnlySamples();
     // While a project opens behind the panel: Play (startPlayback, from any source) is remembered instead of playing the
@@ -1363,8 +1365,11 @@ public:
     };
     // Settings › General: a Live set's Session clips go to the clip grid (false, the default) or the Playlist (round 181c)
     static inline std::atomic<bool> alsSessionOnPlaylist { false };
+    // `cancel` (round 191d, B19; may be null): set from another thread when the open is cancelled; the reading stops at
+    // its next step (between the read, the parse, the import's sample probes and the sample files, never inside one
+    // file's decode) and returns with ok == false and error "cancelled"
     static void prepareFlpImport (const juce::File& file, const std::map<std::string, std::string>& relocations, SampleLibrary& library,
-                                  PreparedFlp& out);
+                                  PreparedFlp& out, const std::atomic<bool>* cancel = nullptr);
     // one hosted plugin of the queue (message thread); false when the queue is done
     bool preloadNextPlugin (PreparedFlp& prepared);
     // Before importing the open project again: leaves out of `prepared`'s plugin queue those the song already runs
