@@ -1957,13 +1957,17 @@ public:
             // automation@128: renderVoice +3.6 % under LTO). Unrolled, both builds run the very same 113-instruction
             // body for the three oscillators (callgrind: equal counts block by block) and drop the loop's own work:
             // renderVoice -4.5 % plain, -7.8 % LTO. Same operations in the same order: the same samples.)
-#pragma GCC unroll 3
-            for (std::size_t o = 0; o < (osc3Modulates ? 2u : 3u); ++o)
+            // (round 191e: GCC 13, the Linux release's compiler, does not unroll a loop whose trip count is not a constant
+            // (2 or 3 here) for `#pragma GCC unroll`: the CI's LTO build kept the loop and its register moves, 111
+            // instructions per voice-sample against 0.1.34's 102, perfbench automation@128 over 0.1.34. For it the three
+            // iterations are written out, in the loop's order; GCC 15 unrolls the loop itself into a body 10 instructions
+            // shorter than the written-out calls give it (callgrind, automation@128), so other compilers keep the loop.)
+            const auto oscAt = [&] (std::size_t o) __attribute__ ((always_inline))
             {
                 const auto& osc = settings.osc[o];
 
                 if (osc.level <= 0.0f)
-                    continue;
+                    return;
 
                 const auto delta = fixedPitch ? fixedStep[o] : std::min (0.49, v.phaseDelta * ratios[o] * v.pitchMul * bendMul);
                 auto phase = v.phase[o];
@@ -1978,7 +1982,17 @@ public:
                 v.phase[o] += delta;
                 if (v.phase[o] >= 1.0) // delta < 0.5: at most one wrap (no floor, which is a function call on CPUs without SSE4)
                     v.phase[o] -= 1.0;
-            }
+            };
+#if defined(__GNUC__) && ! defined(__clang__) && __GNUC__ < 14
+            oscAt (0);
+            oscAt (1);
+            if (! osc3Modulates)
+                oscAt (2);
+#else
+#pragma GCC unroll 3
+            for (std::size_t o = 0; o < (osc3Modulates ? 2u : 3u); ++o)
+                oscAt (o);
+#endif
 
             if (settings.am) // (o1·g1 + o2·g2)·(1 − g3·o3), REA_rodada6 §3; ring (Sytrus): 1 − g3 + g3·o3, rodada18 §2
             {

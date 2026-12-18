@@ -40,7 +40,16 @@ struct Kernel
     double step = 0.2617993877991494, twoCosStep = 0.0;     // π/N and 2·cos(π/N)
 
     void setQuality (int quality) noexcept;
-    void setSpeed (double speed) noexcept;
+    // (round 191e: the unchanged speed's early return inline. The sampler's voices call this at every sample, nearly
+    // always with the speed of the sample before; the call itself cost perfbench "stream" ~14 instructions per voice and
+    // sample, and GCC 13 with link-time optimisation two more than 0.1.34 inside it. A NaN still goes to the set-up, as
+    // before: NaN != NaN.)
+    void setSpeed (double s) noexcept
+    {
+        if (s != speed)
+            changeSpeed (s);
+    }
+    [[gnu::noinline]] void changeSpeed (double s) noexcept; // the set-up for a new speed (setSpeed)
 };
 
 // Source frames around a read position: taps t = 0 … 2N−1 hold frames i−N+1 … i+N (i = the integer part of the

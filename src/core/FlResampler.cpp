@@ -325,10 +325,8 @@ void Kernel::setQuality (int quality) noexcept
     speed = -1.0;
 }
 
-void Kernel::setSpeed (double s) noexcept
+void Kernel::changeSpeed (double s) noexcept
 {
-    if (s == speed)
-        return;
     speed = s;
     if (halfWidth <= 6)
         return;
