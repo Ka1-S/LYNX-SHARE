@@ -1,0 +1,159 @@
+# Performance cells on Windows and macOS (round 191h-C, audit L-perfGates 4e22ae). tests.yml gates perfbench's cells on
+# ubuntu-24.04 only (tests/perf/baseline-ci-ubuntu.json); this runs the same cells (scripts/perf-gate.sh, APP=0: perfbench's
+# audio CPU per block size, import / build / rebuild / edit, peak memory, output hashes; the synthetic projects of
+# core/PerfProjects.h) on the two other release OSes, each against its own baseline:
+#   windows  perfbench cross-compiled on ubuntu with Zig 0.14.1 (x86_64-windows-gnu, the Windows release's toolchain, as
+#            determinism-xos.yml builds its tools), run on windows-latest; tests/perf/baseline-ci-windows.json. Windows
+#            has no instruction counter without a driver: perfbench reports the calling thread's CPU cycles
+#            (QueryThreadCycleTime: cycles_per_sample, edit_cycles) and takes its CPU times from the cycle counters, not
+#            from GetThreadTimes' tick-sampled (bimodal) times.
+#   macos    perfbench built natively with Apple clang on macos-15 (arm64); tests/perf/baseline-ci-macos.json; the calling
+#            thread's instructions where the kernel counts them (proc_pidinfo PROC_PIDTHREADCOUNTS; a virtual machine may
+#            count none: then instr_per_sample is "not measured").
+# Report only (runner noise) for two releases: a regression is listed in the run's summary and does not fail it, until the
+# repository variable LYNX_PERF_XOS_GATE is 1. Without a baseline the run measures once and uploads
+# baseline-candidate.json; the baseline is committed once two runs' candidates agree.
+# Runs by hand (workflow_dispatch, once this file is on the default branch), weekly, and on a push to audit-ci/perfxos**.
+# Read-only: contents: read, no secrets.
+name: Performance (Windows, macOS)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 3 * * 2'
+  push:
+    branches: ['audit-ci/perfxos**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-xos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+
+jobs:
+  windows-build:
+    name: Build perfbench (Windows, Zig cross)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Zig (checksum verified) and Ninja
+        run: |
+          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q ninja-build && break; [ $i = 6 ] && exit 1; sleep 30; done
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/zig" && tar xJf zig.tar.xz -C "$RUNNER_TEMP/zig" --strip-components 1 && rm zig.tar.xz
+      - name: Build (CMake, Zig c++ -target x86_64-windows-gnu)
+        run: |
+          Z="$RUNNER_TEMP/zig/zig"; W="$RUNNER_TEMP/zigwrap"; mkdir -p "$W"
+          printf '#!/bin/sh\nexec "%s" cc -target x86_64-windows-gnu "$@"\n' "$Z" > "$W/zcc"
+          printf '#!/bin/sh\nexec "%s" c++ -target x86_64-windows-gnu "$@"\n' "$Z" > "$W/zcxx"
+          printf '#!/bin/sh\nexec "%s" ar "$@"\n' "$Z" > "$W/zar"
+          printf '#!/bin/sh\nexec "%s" ranlib "$@"\n' "$Z" > "$W/zranlib"
+          chmod +x "$W"/*
+          cat > "$W/toolchain.cmake" << EOF
+          set(CMAKE_SYSTEM_NAME Windows)
+          set(CMAKE_SYSTEM_PROCESSOR x86_64)
+          set(CMAKE_C_COMPILER "$W/zcc")
+          set(CMAKE_CXX_COMPILER "$W/zcxx")
+          set(CMAKE_AR "$W/zar")
+          set(CMAKE_RANLIB "$W/zranlib")
+          set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+          EOF
+          # (the core calls timeBeginPeriod: winmm, which the app's own build links)
+          cmake -S . -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$W/toolchain.cmake" \
+            -DLYNX_BUILD_APP=OFF -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=ON "-DCMAKE_EXE_LINKER_FLAGS=-lwinmm"
+          cmake --build build-win --target perfbench -- -k 0 -j 3
+          ls -la build-win/perfbench.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: perfxos-windows-bin
+          retention-days: 3
+          if-no-files-found: error
+          path: build-win/perfbench.exe
+
+  windows:
+    name: Perf cells (windows-latest)
+    needs: windows-build
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: LF line endings (the scripts run in Git Bash)
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: perfxos-windows-bin
+          path: bin
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Perf cells (report only until LYNX_PERF_XOS_GATE is 1)
+        continue-on-error: ${{ vars.LYNX_PERF_XOS_GATE != '1' }}
+        shell: bash
+        run: |
+          # (perf-gate.sh calls python3; the Windows runner's Python is python.exe)
+          mkdir -p "$RUNNER_TEMP/py3"; printf '#!/bin/sh\nexec python "$@"\n' > "$RUNNER_TEMP/py3/python3"; chmod +x "$RUNNER_TEMP/py3/python3"
+          export PATH="$RUNNER_TEMP/py3:$PATH"
+          bin/perfbench.exe calibrate
+          PROFILE=ci-windows APP=0 PERFBENCH=bin/perfbench.exe scripts/perf-gate.sh compare "$PWD/perfxos"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perfxos-windows
+          retention-days: 30
+          path: |
+            perfxos/*.txt
+            perfxos/*.json
+            perfxos/*.md
+
+  macos:
+    name: Perf cells (macos-15)
+    runs-on: macos-15
+    timeout-minutes: 150
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 600M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          brew list ninja > /dev/null 2>&1 || brew install ninja
+          brew list ccache > /dev/null 2>&1 || brew install ccache
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-perfxos-macos-${{ github.sha }}
+          restore-keys: ccache-perfxos-macos-
+      - name: Build perfbench (no JUCE)
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DLYNX_BUILD_APP=OFF -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=ON
+          cmake --build build --target perfbench -- -k 0 -j 3
+          ccache --show-stats || true
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .ccache
+          key: ccache-perfxos-macos-${{ github.sha }}
+      - name: Perf cells (report only until LYNX_PERF_XOS_GATE is 1)
+        continue-on-error: ${{ vars.LYNX_PERF_XOS_GATE != '1' }}
+        run: |
+          build/perfbench calibrate
+          PROFILE=ci-macos APP=0 PERFBENCH=build/perfbench scripts/perf-gate.sh compare "$PWD/perfxos"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perfxos-macos
+          retention-days: 30
+          path: |
+            perfxos/*.txt
+            perfxos/*.json
+            perfxos/*.md

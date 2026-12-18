@@ -109,6 +109,8 @@ trap cleanup EXIT
 # open working set read ~8 MB higher than the same file's after a cold start (more of the code mapped per fault)
 evict () { [ -n "${1:-}" ] && [ -f "$1" ] && python3 - "$1" <<'PY' || true
 import os, sys
+if not hasattr(os, "posix_fadvise"):  # (Windows, macOS: no page-cache advice; the cells start as they are)
+    sys.exit(0)
 fd = os.open(sys.argv[1], os.O_RDONLY)
 try:
     os.fsync(fd)
@@ -119,13 +121,17 @@ PY
 }
 [ -n "$PERFBENCH" ] && evict "$PERFBENCH"; [ -n "$LYNX_APP" ] && evict "$LYNX_APP"; [ -n "${BASE_PERFBENCH:-}" ] && evict "$BASE_PERFBENCH"
 
-{ echo "$(uname -sm), $(grep -m1 'model name' /proc/cpuinfo 2> /dev/null | cut -d: -f2 | sed 's/^ //'), $(nproc) threads, $(git rev-parse --short HEAD 2> /dev/null)"; } > "$OUT/machine.txt"
+# (round 191h-C, perf-xos.yml: macOS has no /proc/cpuinfo nor nproc; Git Bash on Windows has both)
+cpu_name () { grep -m1 'model name' /proc/cpuinfo 2> /dev/null | cut -d: -f2 | sed 's/^ //' || true; [ -r /proc/cpuinfo ] || sysctl -n machdep.cpu.brand_string 2> /dev/null || true; }
+threads_n () { nproc 2> /dev/null || sysctl -n hw.ncpu 2> /dev/null || echo '?'; }
+loadavg () { [ -r /proc/loadavg ] && cut -d' ' -f1 /proc/loadavg || sysctl -n vm.loadavg 2> /dev/null | tr -d '{}' | awk '{print $1}'; }
+{ echo "$(uname -sm), $(cpu_name), $(threads_n) threads, $(git rev-parse --short HEAD 2> /dev/null)"; } > "$OUT/machine.txt"
 
 calibrate () { quiet; "${PIN[@]}" "$PERFBENCH" calibrate > "$OUT/calib-$1.txt" 2>&1; } # (gated as the cells: the times are divided by it)
 bench () { # cell (scenario@block) run
   local s=${1%@*} b=${1#*@} extra=()
   quiet
-  echo "load $(cut -d' ' -f1 /proc/loadavg)" > "$OUT/bench-$1-$2.txt"
+  echo "load $(loadavg)" > "$OUT/bench-$1-$2.txt"
   timeout 1200 "${PIN[@]}" "$PERFBENCH" "$(scenario_arg "$s")" --block "$b" --seconds "$SECONDS_AUDIO" --reps "$REPS" --gate "${extra[@]}" >> "$OUT/bench-$1-$2.txt" 2>&1 \
     || echo "perf-gate: perfbench $1 failed (exit $?)" | tee -a "$OUT/errors.txt" >&2
 }
