@@ -57,6 +57,13 @@ constexpr double pi = 3.141592653589793;
 
 inline double dbToGain (double db) noexcept { return std::pow (10.0, db / 20.0); }
 inline double gainToDb (double g) noexcept { return 20.0 * std::log10 (std::max (g, 1e-12)); }
+// Round 191g-A (CPU, the same bits): a level under which gainToDb (g) is surely below `db` (−200 < db < 200), so a test
+// "gainToDb (g) − db ≤ −0" needs no log10 there. 1e-9 under 10^(db / 20) is 8.7e-9 dB, which is ~10^5 times the error
+// of any log10 / pow within a few ulp (≤ 1e-13 dB here), so the computed gainToDb (g) is below db for every g under it.
+inline double surelyBelowDb (double db) noexcept { return db > -200.0 && db < 200.0 ? std::pow (10.0, db / 20.0) * (1.0 - 1e-9) : 0.0; }
+// Round 191g-A (CPU, the same bits): (float) dbToGain (−gr). Under 1e-9 dB the double is within 1.2e-10 of 1 (any pow
+// within a few ulp), and every double within 2^-25 of 1 rounds to 1.0f: no pow needed there.
+inline float reductionGainF (double gr) noexcept { return gr < 1e-9 && gr > -1e-9 ? 1.0f : (float) dbToGain (-gr); }
 inline double logMap (float v, double lo, double hi) noexcept { return lo * std::pow (hi / lo, (double) std::clamp (v, 0.0f, 1.0f)); }
 inline double lin (float v, double lo, double hi) noexcept { return lo + (hi - lo) * (double) std::clamp (v, 0.0f, 1.0f); }
 inline bool on (float v) noexcept { return v >= 0.5f; }
@@ -2625,8 +2632,14 @@ private:
         constexpr double knee = 3.0;
         double maxGr = 0.0, maxDet = 0.0;
 
+        // round 191g-A (CPU, the same bits): under the knee's foot (over ≤ −knee) nothing is wanted whatever `full` is
+        // (allround only lowers `over`): a level surely there skips both log10s (see surelyBelowDb)
+        const auto kneeFoot = surelyBelowDb (thr - knee);
+
         // gain reduction (dB) wanted for a detected level `s` (and the full-band level in allround mode)
         auto wanted = [&] (double s, double full) {
+            if (s < kneeFoot)
+                return std::min (0.0, range);
             auto over = gainToDb (s) - thr;
             if (allroundMode) // the sibilance must also stand out from the whole signal (steady highs in a mix trigger less)
                 over -= 0.5 * std::max (0.0, gainToDb (full) - gainToDb (s) - 6.0);
@@ -2697,8 +2710,8 @@ private:
                     grCh[c] = want > grCh[c] ? attack * grCh[c] + (1.0 - attack) * want : release * grCh[c] + (1.0 - release) * want;
                     maxGr = std::max (maxGr, grCh[c]);
                 }
-                gA = (float) dbToGain (-grCh[0]);
-                gB = lanes == 2 ? (float) dbToGain (-grCh[1]) : gA; // (round 190zf, CPU: one lane, one pow)
+                gA = reductionGainF (grCh[0]);
+                gB = lanes == 2 ? reductionGainF (grCh[1]) : gA; // (round 190zf, CPU: one lane, one pow)
             }
             else if (linked)
             {
@@ -2707,7 +2720,7 @@ private:
                 maxDet = std::max (maxDet, env);
                 const auto want = wanted (env, full);
                 gr = want > gr ? attack * gr + (1.0 - attack) * want : release * gr + (1.0 - release) * want;
-                gA = gB = (float) dbToGain (-gr);
+                gA = gB = reductionGainF (gr);
                 maxGr = std::max (maxGr, gr);
             }
             else
@@ -2722,8 +2735,8 @@ private:
                     grCh[c] = want > grCh[c] ? attack * grCh[c] + (1.0 - attack) * want : release * grCh[c] + (1.0 - release) * want;
                     maxGr = std::max (maxGr, grCh[c]);
                 }
-                gA = (float) dbToGain (-grCh[0]);
-                gB = (float) dbToGain (-grCh[1]);
+                gA = reductionGainF (grCh[0]);
+                gB = reductionGainF (grCh[1]);
             }
 
             if (listening)
@@ -3012,6 +3025,12 @@ public:
         const auto hRel = c (t.highReleaseMs), h1a = c (t.highGainAttackMs), h1r = c (t.highGainReleaseMs);
         const auto h2Rel = c (t.high2ReleaseMs), h2a = c (t.high2GainAttackMs), h2r = c (t.high2GainReleaseMs);
         const auto t2 = t.high2Threshold + t.high2Curve * (1.0 - highAmount) * (1.0 - highAmount);
+        // round 191g-A (CPU, the same bits): a detector surely under its threshold gives max (0, ·) = 0 without its log10
+        // (surelyBelowDb: 20 log10 (e) − threshold is then negative, whatever log10's last bits)
+        const auto belowM = surelyBelowDb (t.midThreshold), belowH = surelyBelowDb (t.highThreshold), below2 = surelyBelowDb (t2);
+        const auto over = [] (double e, double below, double threshold) noexcept {
+            return e < below ? -1.0 : 20.0 * std::log10 (e) - threshold;
+        };
         for (int i = 0; i < n; ++i)
         {
             const double xl = l[i], xr = r[i];
@@ -3022,12 +3041,12 @@ public:
             if (pm >= envM) { envM = pm; holdM = mHold; }
             else if (holdM > 0.0) holdM -= 1.0;
             else envM = pm + (envM - pm) * mRel;
-            const auto gmTarget = -0.75 * std::max (0.0, 20.0 * std::log10 (envM + 1e-30) - t.midThreshold);
+            const auto gmTarget = -0.75 * std::max (0.0, over (envM + 1e-30, belowM, t.midThreshold));
             gM = gmTarget < gM ? gmTarget : gmTarget + (gM - gmTarget) * mGr;
             // high, stage 1: peak, 4:1, 2-pole gain smoothing
             const auto ph = std::max (std::fabs (hl), std::fabs (hr));
             envH = ph > envH ? ph : ph + (envH - ph) * hRel;
-            const auto g1Target = -0.75 * std::max (0.0, 20.0 * std::log10 (envH + 1e-30) - t.highThreshold);
+            const auto g1Target = -0.75 * std::max (0.0, over (envH + 1e-30, belowH, t.highThreshold));
             const auto k1 = g1Target < g1b ? h1a : h1r;
             g1a = g1Target + (g1a - g1Target) * k1;
             g1b = g1a + (g1b - g1a) * k1;
@@ -3036,7 +3055,7 @@ public:
             const auto g2 = std::pow (10.0, g2b / 20.0);
             const auto p2 = ph * g1 * g2;
             env2 = p2 >= env2 ? p2 : p2 + (env2 - p2) * h2Rel;
-            const auto g2Target = -t.high2Slope * std::max (0.0, 20.0 * std::log10 (env2 + 1e-30) - t2);
+            const auto g2Target = -t.high2Slope * std::max (0.0, over (env2 + 1e-30, below2, t2));
             const auto k2 = g2Target < g2b ? h2a : h2r;
             g2a = g2Target + (g2a - g2Target) * k2;
             g2b = g2a + (g2b - g2a) * k2;

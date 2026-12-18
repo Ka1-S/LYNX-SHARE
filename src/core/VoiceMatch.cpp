@@ -10,6 +10,7 @@
  #include <cstdlib>
 #endif
 #include <iterator>
+#include <limits>
 
 namespace lynx::vmatch
 {
@@ -1602,6 +1603,10 @@ void Leveler::process (float* l, float* r, int n, const Settings& s) noexcept
     const double* tb = idleFor (s, true);
     const double* ta = idleFor (s, false);
     double maxGr = 0.0;
+    // round 191g-A (CPU, the same bits): the block's deepest reduction for the meter, −gainToDb (g), worked out only for a
+    // g within 1e-9 of the smallest so far: a g above that is 8.7e-9 dB less reduction, ~10^5 times any log10's error,
+    // so its −gainToDb (g) is below the maximum already held and max() would keep that maximum
+    double gMin = std::numeric_limits<double>::infinity();
     for (int i = 0; i < n; ++i)
     {
         const auto scSample = [&] (int c)
@@ -1680,7 +1685,11 @@ void Leveler::process (float* l, float* r, int n, const Settings& s) noexcept
             ty[c][0] = t;
             *ch[c] = (float) t;
         }
-        maxGr = std::max (maxGr, -gainToDb (g));
+        if (g <= gMin * (1.0 + 1e-9))
+        {
+            gMin = std::min (gMin, g);
+            maxGr = std::max (maxGr, -gainToDb (g));
+        }
     }
     last = (float) maxGr;
 }
