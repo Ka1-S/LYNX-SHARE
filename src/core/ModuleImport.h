@@ -78,6 +78,29 @@ struct ModuleImportOptions
 std::uint64_t itSampleBytesBound (const std::uint8_t* data, std::size_t size);
 inline constexpr std::uint64_t maxModuleSampleBytes = 1ull << 30;
 
+// Round 191h-B (audit G-modules 903e64): the level OpenMPT mixes an IT file it saved at. OpenMPT stores a "mix levels"
+// mode per song (song-extension chunk "PMM." after "STPM": Original, 1.17RC1, 1.17RC2, 1.17RC3, Compatible,
+// Compatible FT2; a file "made with ModPlug" without the chunk plays Original, any other IT Compatible), the sample
+// pre-amp (header mv, or chunk "SPA." past 128) and the global volume (header gv × 2, or chunk "DGV."). libxmp — and so
+// the import's 0.25 per side at the centre — ignores all three except gv. The law (from reading libopenmpt 0.8.4's
+// mixer, BSD; re-stated, no code taken), a full-volume voice at the centre, per side:
+//   Compatible / Compatible FT2: pre-amp / 256;  1.17RC3: pre-amp / 128;
+//   Original / 1.17RC1 / 1.17RC2: pre-amp / (4 · T), T = 96 96 96 112 128 136 144 152 160 164 168 172 176 180 184 188
+//   for min (channels, 31) / 2 (OpenMPT's channel-count attenuation table);
+// times the global volume / 256. `gainDb` = that over the import's level (0.25 · gv / 128); 0 for any other file.
+// Only for IT files whose header names OpenMPT / ModPlug (Cwt/v 0x5xxx, or 0x0888 = OpenMPT 1.17 / 1.18).
+struct OpenMptMixLevel
+{
+    bool openMpt = false; // an IT file saved by OpenMPT (or ModPlug Tracker 1.17 / 1.18)
+    int mode = -1;        // 0 Original … 5 Compatible FT2 (-1: not an OpenMPT IT)
+    int preAmp = 0;       // the sample pre-amp OpenMPT uses
+    int globalVolume = 0; // OpenMPT's start global volume (0…256)
+    int channels = 0;     // the channel count the law used
+    double gainDb = 0.0;  // OpenMPT's level over the import's (libxmp's) level
+};
+OpenMptMixLevel openMptMixLevel (const std::uint8_t* data, std::size_t size, int channels);
+const char* openMptMixLevelName (int mode) noexcept;
+
 // Whether `name` ends with one of the formats LYNX imports (.mod .xm .s3m .it, any case).
 bool isModuleFileName (const std::string& name);
 // The extensions as a JUCE-style wildcard list ("*.mod;*.xm;*.s3m;*.it") and as "mod;xm;s3m;it".

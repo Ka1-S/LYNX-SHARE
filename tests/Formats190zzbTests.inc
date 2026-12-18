@@ -123,7 +123,7 @@ TEST (formats190zzb_lmms_ladspa_on_natives)
         <effect name="ladspaeffect" on="1" wet="1"><ladspacontrols ports="9"><port07><data value="2.0"/></port07><port08><data value="6345"/></port08>
         <port011 data="0.7"/><port012 data="1"/><port013 data="20"/></ladspacontrols>
         <key><attribute name="file" value="calf"/><attribute name="plugin" value="Reverb"/></key></effect>
-        <effect name="ladspaeffect" on="1" wet="1"><ladspacontrols ports="1"/><key><attribute name="file" value="tap_echo"/><attribute name="plugin" value="tap_stereo_echo"/></key></effect>
+        <effect name="ladspaeffect" on="1" wet="1"><ladspacontrols ports="1"/><key><attribute name="file" value="tap_reverb"/><attribute name="plugin" value="tap_reverb"/></key></effect>
         </fxchain></fxchannel></fxmixer>)";
     const auto r = import (bytes (project (instrumentTrack ("Osc", tosc(), ""), R"(bpm="120")", mixer)));
     CHECK (r.song.has_value());
@@ -144,7 +144,7 @@ TEST (formats190zzb_lmms_ladspa_on_natives)
     const auto g = std::pow (10.0, -3.0 * 0.0312 / 2.0);
     CHECK (fx[3].kind == EffectKind::reverb && std::abs (fx[3].params[0] - (float) ((g - 0.7) / 0.28)) < 1.0e-5f && std::abs (fx[3].params[3] - 0.7f) < 1.0e-6f
            && std::abs (fx[3].params[7] - 0.02f) < 1.0e-6f);
-    // the TAP echo stays dropped, by name
+    // the TAP reverb stays dropped, by name (round 191h-B: the TAP echo it named before lands on LYNX's Delay now)
     CHECK (has (r.report.converted, "freeverb3") && has (r.report.converted, "LADSPA amp (cmt)") && has (r.report.approximated, "LADSPA Reverb (calf)")
-           && has (r.report.droppedEffects, "tap_stereo_echo"));
+           && has (r.report.droppedEffects, "tap_reverb"));
 }
