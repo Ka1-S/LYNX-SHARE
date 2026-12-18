@@ -15722,3 +15722,18 @@ countries: id
 "Your first clip" = "Clip pertama Anda"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Seret loop dari Browser ke slot kosong di kisi clip, lalu klik tombol putar slot itu: clip mulai tepat pada ketukan."
 "In a new set, to hear something in the first minute." = "Di set baru, untuk mendengar sesuatu di menit pertama."
+# round 191i: per-layout words (C-settings 6fa113: Settings without FL's name in Clip-launch / Simple)
+"Time division: beats per bar and steps per beat. Time signature: traditional time signatures (numerator / denominator)." = "Pembagian waktu: ketukan per bar dan step per ketukan. Birama: tanda birama tradisional (pembilang / penyebut)."
+"The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off: only sixteenths swing." = "Swing menggeser not 1/8 off-beat (\"and\" di tiap ketukan) alih-alih not 1/16 off-beat. Mati: hanya not 1/16 yang swing."
+"Clip fades and crossfades (with every switch off, clips play without fades or crossfades)" = "Fade dan crossfade clip (dengan semua sakelar mati, clip diputar tanpa fade atau crossfade)"
+"No fades" = "Tanpa fade"
+"S curve: the default fade curve. Straight: a straight fade" = "Kurva S: kurva fade default. Lurus: fade lurus"
+"S curve: the automatic crossfade (the two pieces add up to the uncut sound). Equal power: constant power, as a comp's switches" = "Kurva S: crossfade otomatis (kedua potongan bila dijumlahkan menjadi suara yang tidak terpotong). Daya sama: daya konstan, seperti sakelar sebuah comp"
+"A cut makes the pieces overlap by the default crossfade: the right piece starts earlier (left), the left piece goes on longer (right), or half each. With Automatic crossfades on, an S curve crossfade is the automatic one" = "Pemotongan membuat potongan saling tumpang tindih sebesar crossfade default: potongan kanan mulai lebih awal (kiri), potongan kiri berlanjut lebih lama (kanan), atau setengah-setengah. Dengan Crossfade otomatis aktif, crossfade kurva S adalah crossfade otomatis"
+"Off: the pieces join seamlessly. Also in Settings › LYNX extras" = "Mati: potongan menyambung mulus. Juga di Pengaturan › Ekstra LYNX"
+"Every switch off and the lengths and shapes back to their defaults" = "Semua sakelar mati dan panjang serta bentuk kembali ke default"
+"BPM counts quarter notes: {0} = {1}" = "BPM menghitung not seperempat: {0} = {1}"
+# round 191i: FL's Picker panel › Sort › Audio (C-patterns 6d1565)
+"By mixer track number" = "Menurut nomor track mixer"
+# round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
+"Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "Klik dengan Pensil ({0}) untuk menaruh pattern yang sedang Anda edit; kotak pattern di bilah alat menyebut yang mana."

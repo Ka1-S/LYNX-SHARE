@@ -15719,3 +15719,18 @@ countries: jp
 "Your first clip" = "はじめてのクリップ"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "ブラウザーからループをクリップグリッドの空のスロットへドラッグし、スロットの再生ボタンをクリックします: クリップがテンポに合わせて始まります。"
 "In a new set, to hear something in the first minute." = "新しいセットで、最初の 1 分で音を出すとき。"
+# round 191i: per-layout words (C-settings 6fa113: Settings without FL's name in Clip-launch / Simple)
+"Time division: beats per bar and steps per beat. Time signature: traditional time signatures (numerator / denominator)." = "タイムディビジョン: 1 小節の拍数と 1 拍のステップ数。拍子: 一般的な拍子 (分子 / 分母)。"
+"The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off: only sixteenths swing." = "スウィングが裏拍の 16 分音符ではなく裏拍の 8 分音符（各拍の「エン」）を動かします。オフ: 16 分音符だけがスウィングします。"
+"Clip fades and crossfades (with every switch off, clips play without fades or crossfades)" = "クリップのフェードとクロスフェード (すべてのスイッチをオフにすると、クリップはフェードもクロスフェードもなしで再生されます)"
+"No fades" = "フェードなし"
+"S curve: the default fade curve. Straight: a straight fade" = "S カーブ：既定のフェードカーブ。直線：直線フェード"
+"S curve: the automatic crossfade (the two pieces add up to the uncut sound). Equal power: constant power, as a comp's switches" = "S カーブ：自動クロスフェード (2 つの断片を足すとカットしていない音になります)。イコールパワー：コンプのスイッチのように一定のパワー"
+"A cut makes the pieces overlap by the default crossfade: the right piece starts earlier (left), the left piece goes on longer (right), or half each. With Automatic crossfades on, an S curve crossfade is the automatic one" = "カットすると、断片が既定のクロスフェード分だけ重なります。右の断片が早く始まる (左)、左の断片が長く続く (右)、または半分ずつです。自動クロスフェード がオンのとき、S カーブのクロスフェードが自動クロスフェードです"
+"Off: the pieces join seamlessly. Also in Settings › LYNX extras" = "オフ：断片は継ぎ目なくつながります。設定 › LYNX の追加機能 にもあります"
+"Every switch off and the lengths and shapes back to their defaults" = "すべてのスイッチをオフにし、長さとカーブを既定に戻します"
+"BPM counts quarter notes: {0} = {1}" = "BPM は 4 分音符で数えます: {0} = {1}"
+# round 191i: FL's Picker panel › Sort › Audio (C-patterns 6d1565)
+"By mixer track number" = "ミキサートラック番号順"
+# round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
+"Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "鉛筆 ({0}) でクリックすると、編集中のパターンを配置します。ツールバーのパターンボックスにどれか表示されます。"

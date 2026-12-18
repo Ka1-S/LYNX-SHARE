@@ -15719,3 +15719,18 @@ countries: it ch sm
 "Your first clip" = "Il tuo primo clip"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Trascina un loop dal Browser su uno slot vuoto della griglia di clip, poi fai clic sul pulsante play dello slot: il clip parte a tempo."
 "In a new set, to hear something in the first minute." = "In un set nuovo, per sentire qualcosa nel primo minuto."
+# round 191i: per-layout words (C-settings 6fa113: Settings without FL's name in Clip-launch / Simple)
+"Time division: beats per bar and steps per beat. Time signature: traditional time signatures (numerator / denominator)." = "Divisione del tempo: movimenti per battuta e step per movimento. Indicazione di tempo: indicazioni tradizionali (numeratore / denominatore)."
+"The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off: only sixteenths swing." = "Lo swing sposta gli ottavi in levare (il \"e\" di ogni battito) invece dei sedicesimi in levare. Disattivato: solo i sedicesimi hanno lo swing."
+"Clip fades and crossfades (with every switch off, clips play without fades or crossfades)" = "Fade e crossfade delle clip (con tutti gli interruttori disattivati, le clip suonano senza fade né crossfade)"
+"No fades" = "Nessun fade"
+"S curve: the default fade curve. Straight: a straight fade" = "Curva S: la curva di fade predefinita. Lineare: un fade lineare"
+"S curve: the automatic crossfade (the two pieces add up to the uncut sound). Equal power: constant power, as a comp's switches" = "Curva S: il crossfade automatico (i due pezzi sommati danno il suono non tagliato). Potenza costante: potenza costante, come gli interruttori di un comp"
+"A cut makes the pieces overlap by the default crossfade: the right piece starts earlier (left), the left piece goes on longer (right), or half each. With Automatic crossfades on, an S curve crossfade is the automatic one" = "Un taglio fa sovrapporre i pezzi in base al crossfade predefinito: il pezzo di destra inizia prima (sinistra), quello di sinistra prosegue più a lungo (destra), o metà per parte. Con Dissolvenze incrociate automatiche attivo, un crossfade a curva S è quello automatico"
+"Off: the pieces join seamlessly. Also in Settings › LYNX extras" = "Disattivato: i pezzi si uniscono senza stacchi. Anche in Impostazioni › Extra di LYNX"
+"Every switch off and the lengths and shapes back to their defaults" = "Tutti gli interruttori disattivati e durate e forme ai valori predefiniti"
+"BPM counts quarter notes: {0} = {1}" = "I BPM contano semiminime: {0} = {1}"
+# round 191i: FL's Picker panel › Sort › Audio (C-patterns 6d1565)
+"By mixer track number" = "Per numero di traccia del Mixer"
+# round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
+"Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "Fai clic con la Matita ({0}) per posizionare il pattern che stai modificando; la casella pattern della barra degli strumenti dice quale."

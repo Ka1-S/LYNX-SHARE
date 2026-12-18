@@ -15715,3 +15715,18 @@ countries: fr be ch ca lu
 "Your first clip" = "Votre premier clip"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Glissez une boucle du Browser sur un slot vide de la grille de clips, puis cliquez sur le bouton de lecture du slot : le clip démarre en rythme."
 "In a new set, to hear something in the first minute." = "Dans un nouveau set, pour entendre quelque chose dès la première minute."
+# round 191i: per-layout words (C-settings 6fa113: Settings without FL's name in Clip-launch / Simple)
+"Time division: beats per bar and steps per beat. Time signature: traditional time signatures (numerator / denominator)." = "Division du temps : temps par mesure et pas par temps. Signature rythmique : signatures traditionnelles (numérateur / dénominateur)."
+"The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off: only sixteenths swing." = "Le swing décale les croches à contretemps (le « et » de chaque temps) au lieu des doubles croches à contretemps. Désactivé : seules les doubles croches swinguent."
+"Clip fades and crossfades (with every switch off, clips play without fades or crossfades)" = "Fondus et fondus enchaînés de clips (avec tous les interrupteurs désactivés, les clips jouent sans fondus ni fondus enchaînés)"
+"No fades" = "Sans fondus"
+"S curve: the default fade curve. Straight: a straight fade" = "Courbe en S : la courbe de fondu par défaut. Droite : un fondu droit"
+"S curve: the automatic crossfade (the two pieces add up to the uncut sound). Equal power: constant power, as a comp's switches" = "Courbe en S : le fondu enchaîné automatique (les deux morceaux s'additionnent pour redonner le son non coupé). Puissance égale : puissance constante, comme les interrupteurs d'un comp"
+"A cut makes the pieces overlap by the default crossfade: the right piece starts earlier (left), the left piece goes on longer (right), or half each. With Automatic crossfades on, an S curve crossfade is the automatic one" = "Une coupe fait chevaucher les morceaux selon le fondu enchaîné par défaut : le morceau de droite commence plus tôt (gauche), celui de gauche continue plus longtemps (droite), ou moitié-moitié. Avec Fondus enchaînés automatiques activé, un fondu enchaîné en courbe en S est l'automatique"
+"Off: the pieces join seamlessly. Also in Settings › LYNX extras" = "Désactivé : les morceaux se joignent sans raccord. Aussi dans Réglages › Extras LYNX"
+"Every switch off and the lengths and shapes back to their defaults" = "Tous les interrupteurs désactivés et les durées et formes revenues à leurs valeurs par défaut"
+"BPM counts quarter notes: {0} = {1}" = "Le BPM compte des noires : {0} = {1}"
+# round 191i: FL's Picker panel › Sort › Audio (C-patterns 6d1565)
+"By mixer track number" = "Par numéro de piste du Mixer"
+# round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
+"Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "Cliquez avec le Crayon ({0}) pour placer le pattern que vous éditez ; la case pattern de la barre d'outils indique lequel."
