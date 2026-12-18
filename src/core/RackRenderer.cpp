@@ -1537,7 +1537,12 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
     // Nor its wrapped third-party plugins (issue #143, REA_rodada190x): Surge XT (VST3) renders the same in FL with
     // and without "cut itself" — the group FL's default template gives every new channel (0x84 = 0x10001) — while
     // LYNX's choke, landing after the note on at the same sample, ended every note as it started: silent channels.
-    const auto flCutsIt = [] (InstrumentKind k) {
+    // Round 191g (ChannelDef::engineRev 28; 191g-B's B-Patcher:2.0 finding): a Patcher is one of FL's plugin generators,
+    // so its group does not cut it either (FL's "Patcher (generator)" render test: the default group 0x10001 left on, a
+    // new note cut the old Sytrus voice's release, a ~415-sample residual per note change, -50.2 dB; uncut -89.6 dB).
+    const auto flCutsIt = [] (InstrumentKind k, int rev) {
+        if (k == InstrumentKind::patcher && rev >= 28)
+            return false;
         switch (k)
         {
             case InstrumentKind::sakura: case InstrumentKind::drumpad: case InstrumentKind::boobass:
@@ -1561,7 +1566,7 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
     for (std::size_t c = 0; c < channels.size(); ++c)
         if (channels[c].cutGroup > 0)
             for (std::size_t d = 0; d < channels.size(); ++d)
-                if (channels[d].cutBy == channels[c].cutGroup && flCutsIt (channels[d].instrument)
+                if (channels[d].cutBy == channels[c].cutGroup && flCutsIt (channels[d].instrument, channels[d].engineRev)
                     && ! (d == c && channels[c].cutOthersOnly)) // (round 190fe: FLM's groups spare the pad that plays)
                 {
                     state->cutTargets[c].push_back ((int) d);
