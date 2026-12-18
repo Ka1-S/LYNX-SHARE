@@ -304,7 +304,7 @@ public:
             resized();
         };
         // the translations added in 0.1.20: an invitation to improve them (GitHub issue form)
-        translationLink.setFont (juce::FontOptions (13.0f), false, juce::Justification::centredLeft);
+        translationLink.setFont (theme::font (theme::type::body), false, juce::Justification::centredLeft); // (round 191i, 224258: the body role, 13 px at 100 %)
         // (round 190sc: the theme's link colour, as every other link; the red accent read as an error and was 4.0:1 on the page)
         add (translationLink);
         updateTranslationLink();
@@ -1309,8 +1309,9 @@ private:
     {
         const auto index = fontBox.getSelectedId() - 2;
         const auto family = juce::isPositiveAndBelow (index, fontNames.size()) ? fontNames[index] : theme::defaultUiFont();
-        fontPreview.setFont (family.isNotEmpty() ? juce::Font (juce::FontOptions (family, 14.0f, juce::Font::plain))
-                                                 : juce::Font (juce::FontOptions (14.0f)));
+        // (round 191i, K-a11yVision 224258: the preview follows Text size; the chosen family needs its own font)
+        fontPreview.setFont (family.isNotEmpty() ? juce::Font (juce::FontOptions (family, theme::px (14.0f), juce::Font::plain))
+                                                 : theme::font (theme::px (14.0f)));
         fontReset.setEnabled (fontBox.getSelectedId() != 1);
     }
 

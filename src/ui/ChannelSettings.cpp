@@ -7329,8 +7329,8 @@ public:
             // (round 190zp-a, text-fit gate: "Pr…" in a narrow title: the 7 px floor first; the "Presets" placeholder is left
             // out where even that does not fit, the arrows stay)
             const auto shown = current >= 0 ? currentName : tr ("Presets");
-            if (current >= 0 || textcache::stringWidth (font (7.0f), shown) <= (float) nameArea.getWidth())
-                ui::drawFittingText (g, shown, nameArea.toFloat(), juce::Justification::centredRight, font (type::small), 7.0f);
+            if (current >= 0 || textcache::stringWidth (font (px (7.0f)), shown) <= (float) nameArea.getWidth()) // (round 191i, 224258: px)
+                ui::drawFittingText (g, shown, nameArea.toFloat(), juce::Justification::centredRight, font (type::small), px (7.0f));
             for (const auto left : { true, false })
             {
                 const auto r = (left ? prevArea : nextArea).toFloat();
@@ -7349,8 +7349,8 @@ public:
         // floor first and the "Presets" placeholder left out where even that does not fit)
         const auto shown = current >= 0 ? currentName : tr ("Presets");
         const auto inner = nameArea.reduced (6, 0).toFloat();
-        if (current >= 0 || textcache::stringWidth (theme::font (7.0f), shown) <= inner.getWidth())
-            ui::drawFittingText (g, shown, inner, juce::Justification::centredLeft, theme::font (theme::type::body), 7.0f);
+        if (current >= 0 || textcache::stringWidth (theme::font (theme::px (7.0f)), shown) <= inner.getWidth()) // (round 191i, 224258: px)
+            ui::drawFittingText (g, shown, inner, juce::Justification::centredLeft, theme::font (theme::type::body), theme::px (7.0f));
     }
 
     void mouseMove (const juce::MouseEvent&) override
