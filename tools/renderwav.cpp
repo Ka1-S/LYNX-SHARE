@@ -208,6 +208,9 @@ int main (int argc, char** argv)
 
     lynx::FlpImportOptions options;
     options.roots = { flRoot, flRoot + "/Data", "" };
+    // round 191g-C: LYNX_CHANNEL_REV_SET also reaches the import's own revision-gated choices (FlpImportOptions::channelRev)
+    if (const char* e = std::getenv ("LYNX_CHANNEL_REV_SET"); e != nullptr && std::atoi (e) > 0)
+        options.channelRev = std::atoi (e);
     options.fileExists = [&] (const std::string& p) { return std::filesystem::exists (toLocal (p)); };
     options.readFile = [&] (const std::string& p) { // (the rack compressors' presets of Harmless/Harmor)
         std::ifstream f (toLocal (p), std::ios::binary);

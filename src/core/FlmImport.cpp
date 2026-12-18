@@ -2233,6 +2233,31 @@ std::optional<FlmRackChannel> importFlmRackState (const std::vector<std::uint8_t
 // "SSLF" + u32 size + a whole FLM project ("10LF" HEAD KEYB … the racks, then the channels), not a single rack. FL's notes
 // play the project's instrument channel; with one such channel its rack is imported exactly as an "FL Studio Mobile Rack"
 // generator's. A project with several instrument channels, or none, keeps the stand-in (the caller names it).
+bool flmThreeOscArpConverts (const std::vector<std::uint8_t>& state, bool app)
+{
+    if (state.size() < 16 || std::memcmp (state.data(), "SSLF", 4) != 0)
+        return true;
+    std::uint32_t size = 0;
+    std::memcpy (&size, state.data() + 4, 4);
+    const auto body = std::min<std::size_t> (size, state.size() - 8);
+    const auto project = flm::parse ({ state.data() + 8, body }, nullptr, ! app);
+    if (! project)
+        return true;
+    for (const auto& rack : project->racks)
+        for (const auto& m : rack.modules)
+        {
+            if (m.type != flm::module::threeOsc || m.params.size() < 146)
+                continue;
+            // (threeOscState's reading of 139 direction, 142 range, 145 chord)
+            const auto v = [&m] (std::size_t k) { return std::isfinite (m.params[k]) ? std::clamp ((double) m.params[k], 0.0, 1.0) : 0.0; };
+            if (std::lround (5.0 * v (139)) <= 0)
+                continue;
+            if (std::lround (6.0 * v (142)) == 0 || std::lround (90.0 * v (145) - 2.0) > 0)
+                return false;
+        }
+    return true;
+}
+
 std::optional<FlmRackChannel> importFlmAppState (const std::vector<std::uint8_t>& state, const FlmImportOptions& options, double bpm,
                                                  const std::string& channelName, std::string* why)
 {

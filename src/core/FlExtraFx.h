@@ -63,6 +63,23 @@ std::string paramText (int param, float value);
 // "bar:step:tick" (tick 0–23 of the sixteenth), Min:Sec:Hundredths → "m:ss:cc". Bars follow the song's time signature
 // changes in song mode; `meter` applies otherwise.
 std::string clockText (const Song& song, double ticks, Meter meter, Display d);
+// FL's state (round 191g-C, B-FruityBigClock: FL 2026 saved once per display mode and colour, gui/proj/bc*.flp of the
+// round's folder): 6 bytes — u8 version (2), u8 upper display (1 = Bar:Beat:Tick, FL's default; 0 = Bar:Step:Tick: a click
+// on the upper clock toggles them), u8 colour scheme (0 FL's default grey, 1 orange on brown, 2 cyan on dark, 3 green LCD,
+// 4 green on black: a click on the clock's face steps through them), 3 bytes 0. The lower clock always shows
+// Min:Sec:Hundredths. An empty state is FL's default (a new instance).
+struct FlState
+{
+    bool beats = true; // upper clock Bar:Beat:Tick (else Bar:Step:Tick)
+    int colour = 0;    // 0…4
+};
+constexpr int colours = 5;
+std::optional<FlState> parseFl (const std::vector<std::uint8_t>& state);
+std::vector<std::uint8_t> writeFl (const FlState& s);
+// The slot for FL's state: [0] Display from the upper clock; the state itself is kept in EffectSlot::state (FL's bytes:
+// the colour scheme, and the export writes it back). false when the state is not one this reads (the slot keeps its
+// defaults).
+bool fromFl (const std::vector<std::uint8_t>& state, EffectSlot& slot);
 } // namespace bigclock
 
 // ------------------------------------------------------------------------------------------------ Tuner
