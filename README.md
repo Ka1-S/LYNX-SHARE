@@ -792,8 +792,8 @@ is approximated, what is missing) and the plan in [`docs/ROADMAP.md`](docs/ROADM
 
 LYNX SHARE is free and open source, made by an independent developer. If it helps your music, you can support it on
 [Ko-fi](https://ko-fi.com/lynxshare). Donations keep the project going: they pay for the server (VPS) behind sharing,
-the relay and the tests, the AI tools and tokens used in development, the website, the Apple developer account for
-signed Mac builds, and the reference plugins used to check the sound quality. Donating is optional and never unlocks
+the relay and the tests, the AI tools and tokens used in development, the website, later an Apple developer account
+for signed Mac builds, and the reference plugins used to check the sound quality. Donating is optional and never unlocks
 anything: everything in LYNX SHARE stays free for everyone. In the app: Help › Support LYNX SHARE...
 
 ## Building

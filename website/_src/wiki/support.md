@@ -19,7 +19,7 @@ Donations pay for what keeps the project running:
 - the server behind sharing, the relay and the tests;
 - the AI tools and tokens used in development;
 - the website;
-- the Apple developer account, for signed Mac builds;
+- later, an Apple developer account, for signed Mac builds;
 - the reference plugins used to check the sound quality.
 
 ## What it never changes

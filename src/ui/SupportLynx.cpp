@@ -32,7 +32,7 @@ public:
     {
         paragraphs = { tr ("LYNX SHARE is free and open source, made by an independent developer."),
                        tr ("Donations keep the project going. They pay for the server (VPS) behind sharing, the relay and the tests; the AI tools "
-                           "and tokens used in development; the website; the Apple developer account for signed Mac builds; and the reference "
+                           "and tokens used in development; the website; later, an Apple developer account for signed Mac builds; and the reference "
                            "plugins used to check the sound quality."),
                        tr ("Donating is optional and never unlocks anything. Everything in LYNX SHARE stays free for everyone.") };
         int h = 6;

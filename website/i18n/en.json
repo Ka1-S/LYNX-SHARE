@@ -530,7 +530,7 @@
 "home.comm2": "<a href=\"https://github.com/Kenneth-Cho-InfoSec/Radiant\" rel=\"noopener\">Radiant</a> is an independent, unofficial Android adaptation of LYNX SHARE for tablets and phones. It is a separate community project, not an official LYNX SHARE release, and it is not maintained or reviewed by us.",
 "home.srcN": "Build instructions for each system are in <a href=\"https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/SETUP_DEV.md\">docs/SETUP_DEV.md</a>.",
 "sup.t": "Support LYNX SHARE",
-"sup.p1": "LYNX SHARE is free and open source, made by an independent developer. Donations keep the project going: they pay for the server behind sharing, the relay and the tests, the AI tools used in development, this website, the Apple developer account for signed Mac builds, and the reference plugins used to check the sound quality.",
+"sup.p1": "LYNX SHARE is free and open source, made by an independent developer. Donations keep the project going: they pay for the server behind sharing, the relay and the tests, the AI tools used in development, this website, later an Apple developer account for signed Mac builds, and the reference plugins used to check the sound quality.",
 "sup.p2": "Donating is optional and never unlocks anything. Everything in LYNX SHARE stays free for everyone.",
 "sup.btn": "Support on Ko-fi",
 "sig.title": "Code signing policy",

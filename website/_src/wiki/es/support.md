@@ -1,5 +1,5 @@
 ---
-source: 6287589a88
+source: ae58dd0c65
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE es gratuito y de código abierto, hecho por un desarrollador independiente. Apoyarlo es opcional.
@@ -18,7 +18,7 @@ Las donaciones pagan lo que mantiene el proyecto en marcha:
 - el servidor detrás de compartir, el relay y las pruebas;
 - las herramientas de IA y los tokens usados en el desarrollo;
 - el sitio web;
-- la cuenta de desarrollador de Apple, para compilaciones firmadas de Mac;
+- más adelante, una cuenta de desarrollador de Apple, para compilaciones firmadas de Mac;
 - los plugins de referencia usados para comprobar la calidad del sonido.
 
 ## Lo que nunca cambia

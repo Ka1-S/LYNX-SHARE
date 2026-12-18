@@ -10009,7 +10009,7 @@ countries: tw hk mo
 "Support LYNX SHARE..." = "支持 LYNX SHARE..."
 "Support LYNX SHARE" = "支持 LYNX SHARE"
 "LYNX SHARE is free and open source, made by an independent developer." = "LYNX SHARE 是免費的開源軟體，由一位獨立開發者製作。"
-"Donations keep the project going. They pay for the server (VPS) behind sharing, the relay and the tests; the AI tools and tokens used in development; the website; the Apple developer account for signed Mac builds; and the reference plugins used to check the sound quality." = "捐款讓專案得以繼續。捐款用於支付分享、中繼與測試背後的伺服器（VPS）、開發中使用的 AI 工具與權杖、網站、用於簽署 Mac 版本的 Apple 開發者帳號，以及用來檢查音質的參考外掛。"
+"Donations keep the project going. They pay for the server (VPS) behind sharing, the relay and the tests; the AI tools and tokens used in development; the website; later, an Apple developer account for signed Mac builds; and the reference plugins used to check the sound quality." = "捐款讓專案得以繼續。捐款用於支付分享、中繼與測試背後的伺服器（VPS）、開發中使用的 AI 工具與權杖、網站、日後用於簽署 Mac 版本的 Apple 開發者帳號，以及用來檢查音質的參考外掛。"
 "Donating is optional and never unlocks anything. Everything in LYNX SHARE stays free for everyone." = "捐款完全自願，不會解鎖任何內容。LYNX SHARE 的一切對所有人始終免費。"
 "Donate on Ko-fi" = "在 Ko-fi 上捐款"
 "LYNX SHARE is free and open source. Donations are optional and help it keep going." = "LYNX SHARE 是免費的開源軟體。捐款完全自願，能幫助它繼續發展。"

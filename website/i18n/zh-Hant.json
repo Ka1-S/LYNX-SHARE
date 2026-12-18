@@ -530,7 +530,7 @@
 "home.comm2": "<a href=\"https://github.com/Kenneth-Cho-InfoSec/Radiant\" rel=\"noopener\">Radiant</a>是 LYNX SHARE 面向平板與手機的獨立非官方 Android 改作版。它是獨立的社群專案，並非 LYNX SHARE 的官方版本，我們也不負責維護或審核。",
 "home.srcN": "各系統的建置說明在 <a href=\"https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/SETUP_DEV.md\">docs/SETUP_DEV.md</a>。",
 "sup.t": "支持 LYNX SHARE",
-"sup.p1": "LYNX SHARE 是免費的開源軟體，由一位獨立開發者製作。捐款讓專案得以繼續：捐款用於支付分享、中繼與測試背後的伺服器、開發中使用的 AI 工具、本網站、用於簽署 Mac 版本的 Apple 開發者帳號，以及用來檢查音質的參考外掛。",
+"sup.p1": "LYNX SHARE 是免費的開源軟體，由一位獨立開發者製作。捐款讓專案得以繼續：捐款用於支付分享、中繼與測試背後的伺服器、開發中使用的 AI 工具、本網站、日後用於簽署 Mac 版本的 Apple 開發者帳號，以及用來檢查音質的參考外掛。",
 "sup.p2": "捐款完全自願，不會解鎖任何內容。LYNX SHARE 的一切對所有人始終免費。",
 "sup.btn": "在 Ko-fi 上支持",
 "sig.title": "程式碼簽署政策",

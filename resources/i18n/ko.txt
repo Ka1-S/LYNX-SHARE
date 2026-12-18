@@ -10009,7 +10009,7 @@ countries: kr
 "Support LYNX SHARE..." = "LYNX SHARE 후원하기..."
 "Support LYNX SHARE" = "LYNX SHARE 후원하기"
 "LYNX SHARE is free and open source, made by an independent developer." = "LYNX SHARE는 무료 오픈 소스이며, 독립 개발자가 만듭니다."
-"Donations keep the project going. They pay for the server (VPS) behind sharing, the relay and the tests; the AI tools and tokens used in development; the website; the Apple developer account for signed Mac builds; and the reference plugins used to check the sound quality." = "후원은 프로젝트를 계속 이어 가게 합니다. 공유, 릴레이, 테스트를 위한 서버(VPS), 개발에 쓰는 AI 도구와 토큰, 웹사이트, 서명된 Mac 빌드를 위한 Apple 개발자 계정, 그리고 음질 확인에 쓰는 레퍼런스 플러그인 비용에 쓰입니다."
+"Donations keep the project going. They pay for the server (VPS) behind sharing, the relay and the tests; the AI tools and tokens used in development; the website; later, an Apple developer account for signed Mac builds; and the reference plugins used to check the sound quality." = "후원은 프로젝트를 계속 이어 가게 합니다. 공유, 릴레이, 테스트를 위한 서버(VPS), 개발에 쓰는 AI 도구와 토큰, 웹사이트, 나중에는 서명된 Mac 빌드를 위한 Apple 개발자 계정, 그리고 음질 확인에 쓰는 레퍼런스 플러그인 비용에 쓰입니다."
 "Donating is optional and never unlocks anything. Everything in LYNX SHARE stays free for everyone." = "후원은 선택 사항이며 아무것도 잠금 해제하지 않습니다. LYNX SHARE의 모든 것은 누구에게나 계속 무료입니다."
 "Donate on Ko-fi" = "Ko-fi에서 후원하기"
 "LYNX SHARE is free and open source. Donations are optional and help it keep going." = "LYNX SHARE는 무료 오픈 소스입니다. 후원은 선택 사항이며 프로젝트가 계속되도록 돕습니다."

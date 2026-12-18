@@ -1,5 +1,5 @@
 ---
-source: 6287589a88
+source: ae58dd0c65
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE는 독립 개발자가 만든 무료 오픈 소스입니다. 후원은 선택 사항입니다.
@@ -18,7 +18,7 @@ LYNX SHARE는 독립 개발자가 만든 무료 오픈 소스입니다. 후원�
 - 공유, 릴레이, 테스트를 위한 서버
 - 개발에 쓰는 AI 도구와 토큰
 - 웹사이트
-- 서명된 Mac 빌드를 위한 Apple 개발자 계정
+- 나중에는 서명된 Mac 빌드를 위한 Apple 개발자 계정
 - 소리 품질을 확인하는 데 쓰는 레퍼런스 플러그인
 
 ## 절대 바뀌지 않는 것

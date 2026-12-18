@@ -1,5 +1,5 @@
 ---
-source: 6287589a88
+source: ae58dd0c65
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE 是免費且開放原始碼的，由一位獨立開發者製作。支持它是自由選擇的。
@@ -18,7 +18,7 @@ LYNX SHARE 是免費且開放原始碼的，由一位獨立開發者製作。支
 - 分享功能、中繼伺服器和測試背後的伺服器；
 - 開發時使用的 AI 工具和 token；
 - 網站；
-- Apple 開發者帳號，用於簽章的 Mac 版本；
+- 日後的 Apple 開發者帳號，用於簽章的 Mac 版本；
 - 用來檢查音質的參考外掛。
 
 ## 絕不會改變的事

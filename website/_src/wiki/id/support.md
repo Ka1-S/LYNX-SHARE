@@ -1,5 +1,5 @@
 ---
-source: 6287589a88
+source: ae58dd0c65
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE gratis dan open source, dibuat oleh seorang developer independen. Mendukungnya bersifat opsional.
@@ -18,7 +18,7 @@ Donasi membayar hal-hal yang menjaga proyek ini tetap berjalan:
 - server di balik fitur berbagi, relay, dan pengujian;
 - alat AI dan token yang dipakai dalam pengembangan;
 - situs web;
-- akun developer Apple, untuk build Mac yang ditandatangani;
+- nanti, akun developer Apple, untuk build Mac yang ditandatangani;
 - plugin referensi yang dipakai untuk memeriksa kualitas suara.
 
 ## Yang tidak pernah berubah

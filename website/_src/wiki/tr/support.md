@@ -1,5 +1,5 @@
 ---
-source: 6287589a88
+source: ae58dd0c65
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE ücretsiz ve açık kaynaklıdır, bağımsız bir geliştirici tarafından yapılır. Desteklemek isteğe bağlıdır.
@@ -18,7 +18,7 @@ Bağışlar, projeyi ayakta tutan şeylerin parasını öder:
 - paylaşımın, relay'in ve testlerin arkasındaki sunucu;
 - geliştirmede kullanılan yapay zeka araçları ve token'lar;
 - web sitesi;
-- imzalı Mac derlemeleri için Apple geliştirici hesabı;
+- ileride, imzalı Mac derlemeleri için bir Apple geliştirici hesabı;
 - ses kalitesini denetlemek için kullanılan referans plugin'ler.
 
 ## Neyi asla değiştirmez
