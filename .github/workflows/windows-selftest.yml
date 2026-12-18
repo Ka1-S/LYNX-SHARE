@@ -346,6 +346,11 @@ jobs:
           { echo "### UI monkey (Windows, OS input)"; echo '```'; cat "$RUNNER_TEMP/monkey-os-summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           mkdir -p monkey && cp "$RUNNER_TEMP"/monkey-os-*.* monkey/ 2> /dev/null || true
           for d in "$RUNNER_TEMP"/monkey-os/*; do [[ -f "$d/result.json" ]] && cp "$d/result.json" "monkey/os-$(basename "$d")-result.json"; [[ -f "$d/actions.jsonl" ]] && cp "$d/actions.jsonl" "monkey/os-$(basename "$d")-actions.jsonl"; done
+          # (the UI stall / hang reports the results name, with their stacks: run 50310756369's seed 3403 hung at quit)
+          for f in "$RUNNER_TEMP"/monkey-os/*/profile/LYNX/autosave/hang*.txt "$RUNNER_TEMP"/monkey/*/profile/LYNX/autosave/hang*.txt; do
+            [[ -f "$f" ]] || continue; l="$(basename "$(dirname "$(dirname "$(dirname "$(dirname "$f")")")")")"
+            case "$f" in */monkey-os/*) l="os-$l" ;; esac; cp "$f" "monkey/$l-$(basename "$f" | tr ' ' '_')"
+          done
           exit $status
 
       - uses: actions/upload-artifact@v7
