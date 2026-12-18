@@ -1,0 +1,149 @@
+# macOS Audio Unit hosting with a third-party plugin (round 191h-C, audit L-hostingGate e2fc87): Apple's own Audio Units
+# run per push (tests.yml App macos-15, --hostlifecycle) and in macos-app.yml (--plugintest); this adds a real third-party
+# Audio Unit, Surge XT 1.3.4 (GPL-3, free; the official release's macOS installer, md5 checked against the release's own
+# md5sum.txt and SHA-256 pinned here), installed with its factory data by its own package, then through LYNX's host:
+#   --plugintest     AudioUnit:<type>/<subtype>,<manufacturer> (listed, made, a 3 s render that plays, its state read back)
+#   --hostlifecycle  scan, load, process, state, params, latency, midi, reload (engine/HostingTests.cpp)
+# and the same plugin's VST3 and CLAP through --plugintest (same binary, three formats: a failure that only one format
+# shows is the host's).
+# LYNX is built for arm64 only (the runner's), no LTO, as Tests' App job builds it (the hosting path, not the release's
+# speed, is under test); ccache between runs of this workflow.
+# Runs by hand (workflow_dispatch, once this file is on the default branch), weekly, and on a push to audit-ci/machost**
+# (verification branches). Read-only: contents: read, no secrets.
+name: Hosting (macOS)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 6 * * 4'
+  push:
+    branches: ['audit-ci/machost**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hosting-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+  SURGE_VERSION: 1.3.4
+  # (sha256sum of the release's surge-xt-macOS-1.3.4.dmg, 416,715,686 bytes; its md5 8d64166483e704f7b07fd1893b3c4dd9 is
+  # the release's md5sum.txt line, checked too)
+  SURGE_DMG_SHA256: b56e8d51a8dc2382ae668c9ff4e96bae38dbd452af4e584d5a5ef50ab2d09b07
+
+jobs:
+  au:
+    name: Surge XT Audio Unit through LYNX (macos-15, arm64)
+    runs-on: macos-15
+    # (a cold build of the app takes ~2-4 h on the 3-core runner at -j 2)
+    timeout-minutes: 340
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build dependencies
+        run: |
+          brew list ninja > /dev/null 2>&1 || brew install ninja
+          brew list ccache > /dev/null 2>&1 || brew install ccache
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-hostmac-${{ github.sha }}
+          restore-keys: |
+            ccache-hostmac-
+            ccache-app-macos-15-
+
+      - name: JUCE (checksum verified)
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+
+      # (started before the build: the download and the installer run while nothing else needs the network)
+      - name: Surge XT (official installer, checksums verified)
+        run: |
+          base="https://github.com/surge-synthesizer/releases-xt/releases/download/$SURGE_VERSION"
+          dmg="surge-xt-macOS-$SURGE_VERSION.dmg"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$dmg" "$base/$dmg"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/surge-md5sum.txt" "$base/md5sum.txt"
+          echo "$SURGE_DMG_SHA256  $RUNNER_TEMP/$dmg" | shasum -a 256 -c -
+          want="$(awk -v f="releases/$dmg" '$2 == f {print $1}' "$RUNNER_TEMP/surge-md5sum.txt")"
+          got="$(md5 -q "$RUNNER_TEMP/$dmg")"
+          echo "md5 release $want, file $got"; [ -n "$want" ] && [ "$want" = "$got" ]
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/surge-dmg" "$RUNNER_TEMP/$dmg"
+          pkg="$(find "$RUNNER_TEMP/surge-dmg" -maxdepth 2 -name '*.pkg' | head -1)"
+          echo "package: $pkg"; pkgutil --check-signature "$pkg" || true
+          sudo installer -pkg "$pkg" -target /
+          hdiutil detach "$RUNNER_TEMP/surge-dmg" || true
+          rm -f "$RUNNER_TEMP/$dmg"
+          ls -d "/Library/Audio/Plug-Ins/Components/Surge XT"*.component "/Library/Audio/Plug-Ins/VST3/Surge XT"*.vst3 \
+                "/Library/Audio/Plug-Ins/CLAP/Surge XT"*.clap 2> /dev/null || true
+          # (the system's Audio Unit list: Surge XT's identifier as macOS registered it)
+          auval -a 2> /dev/null | grep -i -E 'surge|VmbA' | tee "$RUNNER_TEMP/surge-auval.txt" || true
+
+      - name: Build LYNX (arm64, no LTO)
+        run: |
+          ccache --zero-stats > /dev/null
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 -DLYNX_LTO=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
+          # (-j 2: the macos-15 runner has 3 cores and 7 GB; see tests.yml's App job)
+          cmake --build build --target LYNX -- -k 0 -j 2
+          ccache --show-stats || true
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .ccache
+          key: ccache-hostmac-${{ github.sha }}
+
+      - name: Surge XT through LYNX's host (AU, VST3, CLAP)
+        run: |
+          bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX
+          mkdir -p hosting
+          # the identifier macOS lists (auval -a: "aumu SgXT VmbA  -  Surge Synth Team: Surge XT"), else Surge XT's own codes
+          id="$(awk 'tolower($0) ~ /surge xt/ && $1 == "aumu" {printf "AudioUnit:Synths/%s,%s,%s", $1, $2, $3; exit}' "$RUNNER_TEMP/surge-auval.txt")"
+          [ -n "$id" ] || id="AudioUnit:Synths/aumu,SgXT,VmbA"
+          echo "Surge XT AU: $id"
+          status=0; n=0
+          run () { # name, then the LYNX arguments
+            local name=$1; shift; n=$((n + 1))
+            local rc=0
+            LYNX_PROFILE_DIR="$PWD/hosting/profile-$n" LYNX_TEST_MODE=1 perl -e 'alarm shift; exec @ARGV' 300 "$bin" "$@" > "hosting/$name.log" 2>&1 || rc=$?
+            echo "--- $name (exit $rc)"
+          }
+          run plugintest-au --plugintest "$id" "$PWD/hosting/plugintest-au.txt"
+          run lifecycle-au --hostlifecycle "$id" "$PWD/hosting/lifecycle-au.json" --cases scan,load,process,state,params,latency,midi,reload
+          run plugintest-vst3 --plugintest "/Library/Audio/Plug-Ins/VST3/Surge XT.vst3" "$PWD/hosting/plugintest-vst3.txt"
+          run plugintest-clap --plugintest "/Library/Audio/Plug-Ins/CLAP/Surge XT.clap" "$PWD/hosting/plugintest-clap.txt"
+          for f in plugintest-au plugintest-vst3 plugintest-clap; do
+            echo "=== $f"; cat "hosting/$f.txt" 2> /dev/null || { echo "(no report)"; tail -20 "hosting/$f.log"; }
+            grep -q '^result=OK' "hosting/$f.txt" 2> /dev/null || status=1
+          done
+          echo "=== lifecycle-au"; cat hosting/lifecycle-au.json 2> /dev/null || { echo "(no report)"; cat hosting/lifecycle-au.json.progress 2> /dev/null; }
+          grep -q '"fail":0' hosting/lifecycle-au.json 2> /dev/null && grep -q '"scan":{"status":"pass"' hosting/lifecycle-au.json || status=1
+          {
+            echo "### Surge XT $SURGE_VERSION through LYNX's host (macOS arm64)"
+            echo "AU identifier: \`$id\`"
+            for f in plugintest-au plugintest-vst3 plugintest-clap; do echo "#### $f"; echo '```'; cat "hosting/$f.txt" 2> /dev/null || echo "(no report)"; echo '```'; done
+            echo "#### lifecycle-au"; echo '```'; cat hosting/lifecycle-au.json 2> /dev/null || echo "(no report)"; echo; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hosting-macos
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            hosting/*.txt
+            hosting/*.json
+            hosting/*.log

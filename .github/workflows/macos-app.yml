@@ -259,6 +259,34 @@ jobs:
           { echo "### Audio Unit hosting (report only)"; for f in au-*.txt; do echo '```'; cat "$f"; echo '```'; done; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
 
+      # Round 191h-C (audit L-hostingGate e2fc87): a third-party Audio Unit too, Surge XT (GPL-3, free; the release's official
+      # installer, md5 = the release's md5sum.txt line, SHA-256 pinned as in hosting-macos.yml, which also runs its VST3 / CLAP
+      # and --hostlifecycle weekly), through the merged app. Report only until its first release runs are green.
+      - name: Surge XT Audio Unit hosting (report only)
+        continue-on-error: true
+        env:
+          SURGE_VERSION: 1.3.4
+          SURGE_DMG_SHA256: b56e8d51a8dc2382ae668c9ff4e96bae38dbd452af4e584d5a5ef50ab2d09b07
+        run: |
+          base="https://github.com/surge-synthesizer/releases-xt/releases/download/$SURGE_VERSION"
+          dmg="surge-xt-macOS-$SURGE_VERSION.dmg"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$dmg" "$base/$dmg"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/surge-md5sum.txt" "$base/md5sum.txt"
+          echo "$SURGE_DMG_SHA256  $RUNNER_TEMP/$dmg" | shasum -a 256 -c -
+          [ "$(awk -v f="releases/$dmg" '$2 == f {print $1}' "$RUNNER_TEMP/surge-md5sum.txt")" = "$(md5 -q "$RUNNER_TEMP/$dmg")" ]
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/surge-dmg" "$RUNNER_TEMP/$dmg"
+          sudo installer -pkg "$(find "$RUNNER_TEMP/surge-dmg" -maxdepth 2 -name '*.pkg' | head -1)" -target /
+          hdiutil detach "$RUNNER_TEMP/surge-dmg" || true
+          rm -f "$RUNNER_TEMP/$dmg"
+          id="$(auval -a 2> /dev/null | awk 'tolower($0) ~ /surge xt/ && $1 == "aumu" {printf "AudioUnit:Synths/%s,%s,%s", $1, $2, $3; exit}')"
+          [ -n "$id" ] || id="AudioUnit:Synths/aumu,SgXT,VmbA"
+          bin=merged/LYNX.app/Contents/MacOS/LYNX
+          rc=0
+          LYNX_PROFILE_DIR="$PWD/au-profile-surge" perl -e 'alarm shift; exec @ARGV' 300 "$bin" --plugintest "$id" "$PWD/au-surge.txt" || rc=$?
+          echo "--- $id (exit $rc)"; cat au-surge.txt || true
+          { echo "### Surge XT Audio Unit hosting (report only): $id"; echo '```'; cat au-surge.txt 2> /dev/null || echo "(no report)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -q '^result=OK' au-surge.txt
+
       # Round 190zt (audit L-goldRenders ad32db: Linux had the only gold hashes): scripts/gold-gate.sh on the CI gold list
       # with the merged app (its native arm64 slice), against tests/gold/baseline-ci-macos.txt. Report only: a row without
       # a baseline line is NEW; the first runs' hashes become the baseline once two runs agree (gold-gate.sh --update).
