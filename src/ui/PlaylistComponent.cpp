@@ -20970,6 +20970,32 @@ juce::PopupMenu PatternPicker::pickerMenu()
         edited();
     });
     sort.addSubMenu (tr ("Patterns"), sortMenu);
+    // round 191i (C-patterns 6d1565): FL's Sort › Audio / Automations (main form DFM EEPickerSortAudioClips* /
+    // EEPickerSortAutomations*, FL's captions; core/RackOps.h sortAudioClipChannels / sortAutomations)
+    const auto otherEdited = [safe] {
+        if (safe != nullptr)
+        {
+            safe->pickedOther.clear(); // (the indices moved)
+            safe->repaint();
+        }
+    };
+    int audioChannels = 0;
+    for (const auto& c : song.channels)
+        audioChannels += c.instrument == InstrumentKind::audioClip ? 1 : 0;
+    juce::PopupMenu sortAudio, sortAutoMenu;
+    for (const auto& [text, by] : { std::pair { TR_NOOP ("By name"), ClipSourceSort::name }, std::pair { TR_NOOP ("By color"), ClipSourceSort::colour },
+                                    std::pair { TR_NOOP ("By mixer track number"), ClipSourceSort::mixerTrack } })
+        sortAudio.addItem (tr (text), audioChannels > 1, false, [this, by, otherEdited] {
+            engine.editSong ([by] (Song& s) { sortAudioClipChannels (s, by); });
+            otherEdited();
+        });
+    sort.addSubMenu (tr ("Audio"), sortAudio);
+    for (const auto& [text, by] : { std::pair { TR_NOOP ("By name"), ClipSourceSort::name }, std::pair { TR_NOOP ("By color"), ClipSourceSort::colour } })
+        sortAutoMenu.addItem (tr (text), song.automations.size() > 1, false, [this, by, otherEdited] {
+            engine.editSong ([by] (Song& s) { lynx::sortAutomations (s, by); });
+            otherEdited();
+        });
+    sort.addSubMenu (tr ("Automations"), sortAutoMenu);
     menu.addSubMenu (tr ("Sort"), sort);
     menu.addSeparator();
     // LYNX's own (not in FL)
