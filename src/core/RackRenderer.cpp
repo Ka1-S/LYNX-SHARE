@@ -1997,9 +1997,11 @@ void RackState::buildPdc (const RackState* previous)
     std::vector<std::vector<int>> slotLatency (effects.size());
     auto next = latencies.begin() + (std::ptrdiff_t) instruments.size();
 
-    for (std::size_t t = 0; t < effects.size(); ++t)
-        for (std::size_t s = 0; s < effects[t].size(); ++s)
-            slotLatency[t].push_back (*next++);
+    for (std::size_t t = 0; t < effects.size(); ++t) // (round 191f: each insert's list made at its size, not grown slot by slot)
+    {
+        slotLatency[t].assign (next, next + (std::ptrdiff_t) effects[t].size());
+        next += (std::ptrdiff_t) effects[t].size();
+    }
 
     pdc = computePdc (song, channelLatency, slotLatency, sampleRate, pdcCurrentSource);
 
