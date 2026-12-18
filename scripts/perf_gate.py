@@ -382,6 +382,15 @@ def ab(d, show=False):
     out += ["| %s |" % " | ".join(r) for r in rows]
     if failed:
         out += ["", "**Regressed (A/B):** " + ", ".join(failed)]
+    # Round 191e: a machine without a readable instruction counter (perf_event; some CI VMs: the GitHub runner of
+    # 0f248fbe6e's run was an AMD EPYC VM that read none, 191c's an Intel Xeon that did) measures no instruction cell, and
+    # the strict gate then checked the time cells only: said in the summary and, on GitHub, as a warning on the run.
+    counted = [k for k in set(b["metrics"]) & set(n["metrics"]) if k.rsplit("/", 1)[-1] in ("instr_per_sample", "edit_instr")]
+    if strict and not counted:
+        note = "No instruction counter on this machine: the instruction cells were not measured; this run checked the time cells only."
+        out += ["", "**%s**" % note]
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            print("::warning title=Perf A/B without instruction counts::%s" % note)
     text = "\n".join(out) + "\n"
     open(os.path.join(d, "summary-ab.md"), "w").write(text)
     if show:

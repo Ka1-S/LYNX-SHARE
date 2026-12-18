@@ -257,3 +257,10 @@ class StrictAbTests(unittest.TestCase):
 
     def test_the_same_count_is_not_lower(self):
         self.assertEqual(self.ab(10000, 10000, strict=True)[0], 1)
+
+    def test_a_machine_without_the_counter_says_the_instruction_cells_were_not_checked(self):
+        # (round 191e: the CPU counter read as unavailable gives no instruction cell on either side)
+        rc, text = self.ab(-1, -1, strict=True)
+        self.assertEqual(rc, 0)
+        self.assertIn("No instruction counter on this machine", text)
+        self.assertNotIn("No instruction counter", self.ab(10000, 9980, strict=True)[1])
