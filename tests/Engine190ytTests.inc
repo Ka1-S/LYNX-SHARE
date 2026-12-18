@@ -158,7 +158,7 @@ TEST (engine190yt_stopped_quiet_instruments_sleep)
     s.mode = PlayMode::pattern;
     const double rate = 44100.0;
     const int block = 256, playBlocks = (int) (0.5 * rate / block), stopBlocks = (int) (30.0 * rate / block);
-    double sleptAt = -1.0;
+    double sleptAt = -1.0, restedAt = -1.0; // (round 191a-C: the instrument may rest through the hold itself, idle())
     auto run = [&] (bool sleep, std::vector<float>& out) {
         auto state = RackState::build (s, nullptr, rate);
         RackRenderer r;
@@ -176,6 +176,8 @@ TEST (engine190yt_stopped_quiet_instruments_sleep)
             out.insert (out.end(), l.begin(), l.end());
             if (sleep && sleptAt < 0.0 && r.channelQuietAsleep (*state, 0))
                 sleptAt = (double) (b + 1) * block / rate;
+            if (sleep && ! playing && restedAt < 0.0 && state->instruments[0] != nullptr && state->instruments[0]->idle())
+                restedAt = (double) (b + 1) * block / rate;
             if (! sleep)
                 CHECK (! r.channelQuietAsleep (*state, 0));
         }
@@ -200,8 +202,9 @@ TEST (engine190yt_stopped_quiet_instruments_sleep)
     std::printf ("  D3 %s stopped: asleep from %.2f s (play 0.5 s), output zero earlier than awake from %.2f s, worst difference %.3g (−120 dB = 1e-6)\n",
                  kind == InstrumentKind::sakura ? "Sakura" : "Pocket SuperSaw", sleptAt, firstZero < asleep.size() ? (double) firstZero / rate : -1.0, worst);
     CHECK (worst < 1.0e-6);
-    if (kind == InstrumentKind::pocketSuperSaw) // (its delay's 4 s hold: it sleeps by itself only after that)
-        CHECK (sleptAt > 0.0 && sleptAt < 4.5);
+    if (kind == InstrumentKind::pocketSuperSaw) // (its delay's 4 s hold: it sleeps by itself only after that; round 191a-C:
+        // or it rests through the hold — idle() while nothing is heard, the rack skipping it — from the stop on)
+        CHECK ((sleptAt > 0.0 && sleptAt < 4.5) || (restedAt > 0.0 && restedAt < 4.5));
   }
 }
 
