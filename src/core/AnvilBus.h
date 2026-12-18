@@ -244,6 +244,38 @@ inline float fastSin (float x) noexcept
     return x * (1.0f + x2 * (-1.0f / 6.0f + x2 * (1.0f / 120.0f + x2 * (-1.0f / 5040.0f + x2 * (1.0f / 362880.0f)))));
 }
 
+#if LYNX_BIQUAD_SSE2 // (core/Biquad.h: SSE2 on x86, sse2neon on ARM64)
+// Round 191a-C (CPU, the same bits): softCurve and fastSin on four values per SSE vector. Each lane runs the scalar
+// functions' float operations in their order; std::nearbyint (a libm call per value) becomes glibc nearbyintf's own
+// arithmetic below 2^23, (t + 2^23·sign) − 2^23·sign with the sign of t put back (the round-to-nearest result, ±0
+// included); at and above 2^23 (and for NaN) t is kept, as nearbyintf returns it. The branches become selects.
+inline __m128 softCurve4 (__m128 u) noexcept
+{
+    return _mm_div_ps (u, _mm_sqrt_ps (_mm_add_ps (_mm_set1_ps (1.0f), _mm_mul_ps (u, u))));
+}
+inline __m128 fastSin4 (__m128 x) noexcept
+{
+    constexpr float twoPi = 6.28318530718f, pi = 3.14159265359f, halfPi = 1.57079632679f;
+    const auto signMask = _mm_set1_ps (-0.0f), two23 = _mm_set1_ps (8388608.0f);
+    const auto t = _mm_mul_ps (x, _mm_set1_ps (1.0f / twoPi));
+    const auto sign = _mm_and_ps (t, signMask);
+    const auto small = _mm_cmplt_ps (_mm_andnot_ps (signMask, t), two23);
+    const auto m = _mm_or_ps (sign, two23);
+    const auto r = _mm_or_ps (_mm_sub_ps (_mm_add_ps (t, m), m), sign);
+    const auto n = _mm_or_ps (_mm_and_ps (small, r), _mm_andnot_ps (small, t));
+    x = _mm_sub_ps (x, _mm_mul_ps (_mm_set1_ps (twoPi), n));
+    const auto gt = _mm_cmpgt_ps (x, _mm_set1_ps (halfPi)), lt = _mm_cmplt_ps (x, _mm_set1_ps (-halfPi));
+    const auto low = _mm_or_ps (_mm_and_ps (lt, _mm_sub_ps (_mm_set1_ps (-pi), x)), _mm_andnot_ps (lt, x));
+    x = _mm_or_ps (_mm_and_ps (gt, _mm_sub_ps (_mm_set1_ps (pi), x)), _mm_andnot_ps (gt, low));
+    const auto x2 = _mm_mul_ps (x, x);
+    auto q = _mm_add_ps (_mm_set1_ps (-1.0f / 5040.0f), _mm_mul_ps (x2, _mm_set1_ps (1.0f / 362880.0f)));
+    q = _mm_add_ps (_mm_set1_ps (1.0f / 120.0f), _mm_mul_ps (x2, q));
+    q = _mm_add_ps (_mm_set1_ps (-1.0f / 6.0f), _mm_mul_ps (x2, q));
+    q = _mm_add_ps (_mm_set1_ps (1.0f), _mm_mul_ps (x2, q));
+    return _mm_mul_ps (x, q);
+}
+#endif
+
 class Engine
 {
 public:
@@ -465,6 +497,36 @@ private:
         return y + (f - y) * foldMixf;
     }
 
+    // round 191a-C: curve() over a block (the oversampler's stateless pass, Oversampler::process's `block` hook), four
+    // values per vector, the same operations per value
+    void curveBlock (float* x, int n) const noexcept
+    {
+        int i = 0;
+       #if LYNX_BIQUAD_SSE2
+        const bool fold = foldMix > 0.0;
+        const auto kf = _mm_set1_ps (foldKf), inv = _mm_set1_ps (foldInv), mixf = _mm_set1_ps (foldMixf);
+        for (; i + 4 <= n; i += 4)
+        {
+            const auto u = _mm_loadu_ps (x + i);
+            auto y = softCurve4 (u);
+            if (fold)
+            {
+                const auto f = _mm_mul_ps (fastSin4 (_mm_mul_ps (kf, u)), inv);
+                y = _mm_add_ps (y, _mm_mul_ps (_mm_sub_ps (f, y), mixf));
+            }
+            _mm_storeu_ps (x + i, y);
+        }
+       #endif
+        for (; i < n; ++i)
+            x[i] = curve (x[i]);
+    }
+    struct CurveFn
+    {
+        const Engine* e;
+        float operator() (float u) const noexcept { return e->curve (u); }
+        void block (float* x, int n) const noexcept { e->curveBlock (x, n); }
+    };
+
     void chunk (float* l, float* r, int n, const float* p) noexcept
     {
         Settings s;
@@ -525,7 +587,7 @@ private:
             l[i] *= g;
             r[i] *= g;
         }
-        auto f = [this] (float u) noexcept { return curve (u); };
+        CurveFn f { this }; // (round 191a-C: with its block form for the oversampler)
         os[0].process (l, n, f);
         os[1].process (r, n, f);
         const auto sg = (float) stageGain;

@@ -1180,6 +1180,8 @@ struct ChannelDef
     // level as FL's SoundFont Player does (0.5 dB per dB of initialFilterQ above 2.24 dB; FL 2026's renders of Default.sf2
     // copies at Q 0…960 cB, core/SoundFont.cpp qCompensation). The round's other instrument fixes under 24 say so at
     // their code ("Round 190zv (ChannelDef::engineRev 24)").
+    // Also 24 (round 191a-B): an imported FL Studio Mobile app channel plays at unity (FL hands the app its channel volume /
+    // pan as MIDI only), and the SoundFont takes FL's EMU-envelope level law and FL's "Standard" 8-tap resampling.
     // (25 and 26: not used; they were set aside for rounds 190zu and 190zy, which needed none of their own.)
     // 27 (round 190zz-B, ledger G-samplerFormats 194524): the SoundFont volume envelope on FL's / FluidSynth's 960 cB scale
     // (decay / release over 96 dB, sustain 0.96 x cB; core/SoundFont.h envelope96Rev).
@@ -1591,6 +1593,8 @@ struct EffectSlot
     // by that translator) follows the envelope per sample with the device's attack / release and smoother and reads its
     // LFO where the Filter will be at the end of the next block (on the legacy device's 100-sample grid); a Filter in its
     // Live law runs a state-variable filter and glides a moved cutoff across the block. Below 24 both play as before.
+    // Also 24 (round 191a, E-determinism 242d6c): in an imported FL project the mixer calls FL's Transporter and EQUO once
+    // per FL tick, as Fruity Squeeze at 23 (RackRenderer.cpp flTickCallKind24).
     int engineRev = 24;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin

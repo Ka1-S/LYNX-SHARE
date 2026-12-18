@@ -86,23 +86,46 @@ const Tuning& defaultTuning() noexcept
     return t;
 }
 
+namespace
+{
+// round 191a-C (CPU, the same bits): reductionDb's values that depend on the band and the Amount alone, worked out once
+// per block instead of per band and sample; reduce() is reductionDb's own arithmetic on them, in its order
+struct BandLaw
+{
+    double thr = 0.0, range = 0.0, cut = 0.0, half = 0.0, slope = 1.0, knee = 0.0;
+
+    BandLaw() = default;
+    BandLaw (const Tuning& t, int b, double amount) noexcept
+    {
+        b = std::clamp (b, 0, bands - 1);
+        amount = std::clamp (amount, 0.0, 1.0);
+        thr = t.thr0[b] + (t.thr1[b] - t.thr0[b]) * amount;
+        range = t.range0[b] + (t.range1[b] - t.range0[b]) * amount;
+        cut = t.floorCut0[b] + (t.floorCut1[b] - t.floorCut0[b]) * amount;
+        half = 0.5 * t.knee;
+        slope = t.slope;
+        knee = t.knee;
+    }
+
+    double reduce (double levelDb) const noexcept
+    {
+        // soft-knee downward expander: below the knee the reduction grows by `slope` dB per dB
+        const auto under = thr - levelDb;
+        double r;
+        if (under <= -half)
+            r = 0.0;
+        else if (under >= half || knee <= 0.0)
+            r = slope * under;
+        else
+            r = slope * (under + half) * (under + half) / (2.0 * knee);
+        return std::min (range, std::max (0.0, r)) + cut;
+    }
+};
+} // namespace
+
 double reductionDb (const Tuning& t, int b, double levelDb, double amount) noexcept
 {
-    b = std::clamp (b, 0, bands - 1);
-    amount = std::clamp (amount, 0.0, 1.0);
-    const auto thr = t.thr0[b] + (t.thr1[b] - t.thr0[b]) * amount;
-    const auto range = t.range0[b] + (t.range1[b] - t.range0[b]) * amount;
-    const auto cut = t.floorCut0[b] + (t.floorCut1[b] - t.floorCut0[b]) * amount;
-    // soft-knee downward expander: below the knee the reduction grows by `slope` dB per dB
-    const auto under = thr - levelDb, half = 0.5 * t.knee;
-    double r;
-    if (under <= -half)
-        r = 0.0;
-    else if (under >= half || t.knee <= 0.0)
-        r = t.slope * under;
-    else
-        r = t.slope * (under + half) * (under + half) / (2.0 * t.knee);
-    return std::min (range, std::max (0.0, r)) + cut;
+    return BandLaw (t, b, amount).reduce (levelDb);
 }
 
 namespace
@@ -638,7 +661,10 @@ private:
 class Quell final : public Effect
 {
 public:
-    explicit Quell (const Tuning& t, const Track* tr = nullptr) : tuning (t), track (tr != nullptr ? *tr : measuredTrack()) {}
+    explicit Quell (const Tuning& t, const Track* tr = nullptr) : tuning (t), track (tr != nullptr ? *tr : measuredTrack())
+    {
+        refreshPairs();
+    }
 
     void prepare (double sampleRate) noexcept override
     {
@@ -654,6 +680,7 @@ public:
         openC = coef (tuning.openMs, sr);
         closeC = coef (tuning.closeMs, sr);
         restGuard.prepare (sr); // round 190zk
+        refreshPairs(); // (round 191a-C)
         reset();
     }
 
@@ -714,6 +741,10 @@ public:
         }
         matchedOn = false;
         std::array<double, bands> sumRed {};
+        std::array<BandLaw, bands> law; // round 191a-C: reductionDb's per-block part (the same bits)
+        for (int b = 0; b < bands; ++b)
+            law[(std::size_t) b] = BandLaw (tuning, b, amt);
+        const bool fast = engineRev >= 10;
         for (int i = 0; i < n; ++i)
         {
             float band[2][bands];
@@ -725,9 +756,9 @@ public:
                 for (int k = 0; k < bands - 1; ++k)
                 {
                     __m128 lo, hi;
-                    splitters[(std::size_t) k].run2 (rest, lo, hi);
+                    splitters[(std::size_t) k].run2 (rest, lo, hi, splitPairs[(std::size_t) k]);
                     for (int j = k + 1; j < bands - 1; ++j)
-                        lo = comp[(std::size_t) j][(std::size_t) k].allpass2 (lo);
+                        lo = comp[(std::size_t) j][(std::size_t) k].allpass2 (lo, compPairs[(std::size_t) j][(std::size_t) k]);
                     _mm_store_ps (lanes, lo);
                     band[0][k] = lanes[0];
                     band[1][k] = lanes[1];
@@ -763,9 +794,8 @@ public:
                 // round 190ym (EffectSlot::engineRev 10, 190yf's D4): LYNX's own log10 / exp2 (under 1e-15 relative:
                 // the float gains match the C library's but for the last bit now and then) instead of two libm calls
                 // per band and sample
-                const bool fast = engineRev >= 10;
                 const auto levelDb = 10.0 * (fast ? fastmath::log10 (2.0 * pw + 1e-30) : std::log10 (2.0 * pw + 1e-30)); // a sine reads its peak level
-                const auto target = -reductionDb (tuning, b, levelDb, amt);
+                const auto target = -law[(std::size_t) b].reduce (levelDb);
                 auto& g = gainDb[(std::size_t) b];
                 g = target + (g - target) * (target > g ? openC : closeC);
                 sumRed[(std::size_t) b] += -g;
@@ -852,6 +882,19 @@ private:
         storeMeters (sumRed, n);
     }
 
+    // round 191a-C: the splits' coefficients broadcast once per design (LrSplit::pairs) for run2 / allpass2
+    void refreshPairs() noexcept
+    {
+       #if LYNX_BIQUAD_SSE2
+        for (int k = 0; k < bands - 1; ++k)
+        {
+            splitters[(std::size_t) k].pairs (splitPairs[(std::size_t) k]);
+            for (int j = 0; j < bands - 1; ++j)
+                comp[(std::size_t) j][(std::size_t) k].pairs (compPairs[(std::size_t) j][(std::size_t) k]);
+        }
+       #endif
+    }
+
     fxsleep::Guard restGuard; // round 190zk: core/FxSleep.h
     int engineRev = 0;
     Tuning tuning;
@@ -860,6 +903,10 @@ private:
     std::array<LrSplit, bands - 1> splitters;
     // comp[j][k]: split j's all-pass applied to band k (k < j)
     std::array<std::array<LrSplit, bands - 1>, bands - 1> comp;
+   #if LYNX_BIQUAD_SSE2
+    std::array<LrSplit::Pairs, bands - 1> splitPairs {}; // round 191a-C: their coefficients broadcast (prepare)
+    std::array<std::array<LrSplit::Pairs, bands - 1>, bands - 1> compPairs {};
+   #endif
     std::array<double, bands> power {}, gainDb {};
     std::array<std::atomic<float>, bands + 1> meter {};
     fitted::Engine matchedEngine;
@@ -1105,6 +1152,9 @@ public:
         VoiceSetup vs[voices];
         for (int k = 0; k < voices; ++k)
             vs[k] = setup (p, k);
+       #if LYNX_BIQUAD_SSE2
+        const auto lowPair = lowShelf.pair(), highPair = highShelf.pair(); // (round 191a-C: this block's coefficients)
+       #endif
 
         // round 190mg: the sample loop is instantiated twice, so the paths without the splice law compile as before
         const auto run = [&]<bool kSplice>() {
@@ -1216,6 +1266,20 @@ public:
                     wetL += s.gl * y;
                     wetR += s.gr * y;
                 }
+               #if LYNX_BIQUAD_SSE2
+                if (lowOnV || highOnV) // (round 191a-C: both channels of each shelf at once, Biquad::process2: the same bits)
+                {
+                    auto w = _mm_setr_ps (wetL, wetR, 0.0f, 0.0f);
+                    if (lowOnV)
+                        w = lowShelf.process2 (w, lowPair);
+                    if (highOnV)
+                        w = highShelf.process2 (w, highPair);
+                    alignas (16) float lanes[4];
+                    _mm_store_ps (lanes, w);
+                    wetL = lanes[0];
+                    wetR = lanes[1];
+                }
+               #else
                 if (lowOnV)
                 {
                     wetL = lowShelf.process (wetL, 0);
@@ -1226,6 +1290,7 @@ public:
                     wetL = highShelf.process (wetL, 0);
                     wetR = highShelf.process (wetR, 1);
                 }
+               #endif
                 // the direct signal: rotated in the stereo field, delayed by half a window when aligned with the voices
                 direct[0].push (inL);
                 direct[1].push (inR);

@@ -1,6 +1,7 @@
 #include "core/EmberClassic.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <complex>
 
@@ -308,10 +309,10 @@ void Engine::reset() noexcept
         std::fill (c.dry.begin(), c.dry.end(), 0.0f);
         std::fill (c.wetPad.begin(), c.wetPad.end(), 0.0f);
         c.padPos = 0;
-        c.styleHist.fill (0.0);
-        c.cutHist.fill (0.0f);
         c.dryPos = c.stylePos = c.cutPos = 0;
     }
+    styleRing.fill (0.0);
+    cutRing.fill (0.0f);
 }
 
 void Engine::set (const Settings& settings, const StyleModel* model)
@@ -528,6 +529,13 @@ void Engine::curveFastPair (float& va, double& envA_, double& servoA, float& vb,
     vb = one ((double) rs[2], (double) rs[3], envB_, servoB);
 }
 
+namespace
+{
+std::atomic<bool> pairedPost { true }; // round 191a-C (tests)
+} // namespace
+
+void setPairedPost (bool on) noexcept { pairedPost.store (on, std::memory_order_relaxed); }
+
 void Engine::process (float* left, float* right, int n) noexcept
 {
     for (int off = 0; off < n; off += maxBlock)
@@ -562,6 +570,13 @@ void Engine::block (float* left, float* right, int n) noexcept
         auto& b = ch[1];
         Os4::processPair (a.os, b.os, wet.data(), wet2.data(), n,
                           [this, &a, &b] (float& va, float& vb) noexcept { curveFastPair (va, a.env, a.servo, vb, b.env, b.servo); });
+        // round 191a-C: both channels' rings at one position (the case unless a block ran one channel alone): the rest of
+        // the block on both at once
+        if (a.stylePos == b.stylePos && a.cutPos == b.cutPos && pairedPost.load (std::memory_order_relaxed))
+        {
+            postPair (left, right, n, wetMix, dryMix, lat);
+            return;
+        }
     }
     for (int c = 0; c < 2; ++c)
     {
@@ -606,15 +621,15 @@ void Engine::block (float* left, float* right, int n) noexcept
             k.wetPad[(size_t) k.padPos] = (float) y0;
             k.padPos = (k.padPos + 1) % (int) k.wetPad.size();
             // style FIR (causal) then the High cut FIR (centre 15)
-            k.styleHist[(size_t) k.stylePos] = k.styleHist[(size_t) k.stylePos + 64] = (double) (float) y;
+            styleRing[(size_t) (2 * k.stylePos + c)] = styleRing[(size_t) (2 * (k.stylePos + 64) + c)] = (double) (float) y;
             double acc = 0.0;
-            const double* sh = k.styleHist.data() + k.stylePos + 64; // (sh[−j] = the ring's (stylePos − j) & 63)
-            for (int j = 0; j < styleFirTaps; ++j) acc += m.fir[(size_t) j] * sh[-j];
+            const double* sh = styleRing.data() + 2 * (k.stylePos + 64) + c; // (sh[−2j] = the ring's (stylePos − j) & 63)
+            for (int j = 0; j < styleFirTaps; ++j) acc += m.fir[(size_t) j] * sh[-2 * j];
             k.stylePos = (k.stylePos + 1) & 63;
-            k.cutHist[(size_t) k.cutPos] = k.cutHist[(size_t) k.cutPos + 64] = (float) acc;
+            cutRing[(size_t) (2 * k.cutPos + c)] = cutRing[(size_t) (2 * (k.cutPos + 64) + c)] = (float) acc;
             double w = 0.0;
-            const float* chh = k.cutHist.data() + k.cutPos + 64;
-            for (int j = 0; j < 2 * cutHalf + 1; ++j) w += cut[(size_t) j] * chh[-j];
+            const float* chh = cutRing.data() + 2 * (k.cutPos + 64) + c;
+            for (int j = 0; j < 2 * cutHalf + 1; ++j) w += cut[(size_t) j] * chh[-2 * j];
             k.cutPos = (k.cutPos + 1) & 63;
             // dry: the input delayed by the wet path's latency
             const float d = k.dry[(size_t) k.dryPos];
@@ -623,5 +638,95 @@ void Engine::block (float* left, float* right, int n) noexcept
             x[i] = (float) (wetMix * w * out + dryMix * d);
         }
     }
+}
+
+// Round 191a-C (CPU, the same samples): block()'s loop after the curve, for both channels at once — lane 0 = channel 0
+// (wet), lane 1 = channel 1 (wet2). Each lane runs the per-channel loop's operations in its order (the one-pole filters,
+// the DC blocker, the style FIR summed from tap 0, the High cut's float products summed in double from tap 0, the mix);
+// SSE2's packed double / float arithmetic rounds each lane as the scalar instructions do (no fused multiply-add), so
+// every sample is the same bits. The pad and dry rings stay per channel.
+void Engine::postPair (float* left, float* right, int n, double wetMix, double dryMix, int lat) noexcept
+{
+    auto& a = ch[0];
+    auto& b = ch[1];
+    const auto lb0 = _mm_set1_pd (postLow.b0), lb1 = _mm_set1_pd (postLow.b1), la1 = _mm_set1_pd (postLow.a1);
+    const auto hb0 = _mm_set1_pd (postHigh.b0), hb1 = _mm_set1_pd (postHigh.b1), ha1 = _mm_set1_pd (postHigh.a1);
+    auto zl = _mm_loadu_pd (postLow.z), zh = _mm_loadu_pd (postHigh.z);
+    auto dcX = _mm_set_pd (b.dcX, a.dcX), dcY = _mm_set_pd (b.dcY, a.dcY);
+    const auto dca = _mm_set1_pd (dcA), wm = _mm_set1_pd (wetMix), dm = _mm_set1_pd (dryMix), og = _mm_set1_pd (out);
+    alignas (16) double fir2[styleFirTaps][2];
+    for (int j = 0; j < styleFirTaps; ++j)
+        fir2[j][0] = fir2[j][1] = m.fir[(size_t) j];
+    alignas (16) float cut4[2 * cutHalf + 1][4];
+    for (int j = 0; j < 2 * cutHalf + 1; ++j)
+        cut4[j][0] = cut4[j][1] = cut4[j][2] = cut4[j][3] = cut[(size_t) j];
+    const int padSize = (int) a.wetPad.size();
+    int pos = a.stylePos; // (= every ring position of both channels)
+    double* const sr2 = styleRing.data();
+    float* const cr2 = cutRing.data();
+    for (int i = 0; i < n; ++i)
+    {
+        // postLow, postHigh (OnePole::process: y = b0·x + z, z = b1·x − a1·y, the float of y)
+        auto x = _mm_cvtps_pd (_mm_setr_ps (wet[(size_t) i], wet2[(size_t) i], 0.0f, 0.0f));
+        auto y = _mm_add_pd (_mm_mul_pd (lb0, x), zl);
+        zl = _mm_sub_pd (_mm_mul_pd (lb1, x), _mm_mul_pd (la1, y));
+        x = _mm_cvtps_pd (_mm_cvtpd_ps (y));
+        y = _mm_add_pd (_mm_mul_pd (hb0, x), zh);
+        zh = _mm_sub_pd (_mm_mul_pd (hb1, x), _mm_mul_pd (ha1, y));
+        const auto v = _mm_cvtps_pd (_mm_cvtpd_ps (y));
+        // DC blocker
+        const auto y0 = _mm_add_pd (_mm_sub_pd (v, dcX), _mm_mul_pd (dca, dcY));
+        dcX = v;
+        dcY = y0;
+        // pad to Ember's latency
+        alignas (16) float y0f[4];
+        _mm_store_ps (y0f, _mm_cvtpd_ps (y0));
+        const float ya = a.wetPad[(size_t) a.padPos], yb = b.wetPad[(size_t) b.padPos];
+        a.wetPad[(size_t) a.padPos] = y0f[0];
+        b.wetPad[(size_t) b.padPos] = y0f[1];
+        a.padPos = (a.padPos + 1) % padSize;
+        b.padPos = (b.padPos + 1) % padSize;
+        // style FIR (causal)
+        const auto yy = _mm_set_pd ((double) yb, (double) ya);
+        _mm_store_pd (sr2 + 2 * pos, yy);
+        _mm_store_pd (sr2 + 2 * (pos + 64), yy);
+        auto acc = _mm_setzero_pd();
+        const double* sh = sr2 + 2 * (pos + 64);
+        for (int j = 0; j < styleFirTaps; ++j)
+            acc = _mm_add_pd (acc, _mm_mul_pd (_mm_load_pd (fir2[j]), _mm_load_pd (sh - 2 * j)));
+        // the High cut FIR (centre 15): float products, summed in double
+        const auto accf = _mm_cvtpd_ps (acc);
+        _mm_store_sd ((double*) (void*) (cr2 + 2 * pos), _mm_castps_pd (accf));
+        _mm_store_sd ((double*) (void*) (cr2 + 2 * (pos + 64)), _mm_castps_pd (accf));
+        auto w = _mm_setzero_pd();
+        const float* chh = cr2 + 2 * (pos + 64);
+        for (int j = 0; j < 2 * cutHalf + 1; ++j)
+        {
+            const auto h = _mm_castpd_ps (_mm_load_sd ((const double*) (const void*) (chh - 2 * j)));
+            w = _mm_add_pd (w, _mm_cvtps_pd (_mm_mul_ps (_mm_load_ps (cut4[j]), h)));
+        }
+        pos = (pos + 1) & 63;
+        // dry: the input delayed by the wet path's latency
+        const float da = a.dry[(size_t) a.dryPos], db = b.dry[(size_t) b.dryPos];
+        a.dry[(size_t) a.dryPos] = left[i];
+        b.dry[(size_t) b.dryPos] = right[i];
+        a.dryPos = (a.dryPos + 1) % lat;
+        b.dryPos = (b.dryPos + 1) % lat;
+        const auto mix = _mm_add_pd (_mm_mul_pd (_mm_mul_pd (wm, w), og), _mm_mul_pd (dm, _mm_set_pd ((double) db, (double) da)));
+        alignas (16) float o[4];
+        _mm_store_ps (o, _mm_cvtpd_ps (mix));
+        left[i] = o[0];
+        right[i] = o[1];
+    }
+    _mm_storeu_pd (postLow.z, zl);
+    _mm_storeu_pd (postHigh.z, zh);
+    alignas (16) double t[2];
+    _mm_store_pd (t, dcX);
+    a.dcX = t[0];
+    b.dcX = t[1];
+    _mm_store_pd (t, dcY);
+    a.dcY = t[0];
+    b.dcY = t[1];
+    a.stylePos = b.stylePos = a.cutPos = b.cutPos = pos;
 }
 } // namespace lynx::emberclassic

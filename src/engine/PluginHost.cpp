@@ -2348,7 +2348,8 @@ void PluginEffect::process (float* left, float* right, int n, const EffectParams
         else
             view.clear();
         feedSide (view, done, count);
-        const TimedParameterQueue::Scope timedChanges (timed, done, count); // (round 190jg)
+        // (round 191a: a call for a sub-range of the chunk — RackState::unitSplit — starts at hostBlockOffset; 0 otherwise)
+        const TimedParameterQueue::Scope timedChanges (timed, hostBlockOffset() + done, count); // (round 190jg)
         if (const auto code = runBlock (BlockCall { plugin.get(), &view, &midi }, crashed, name); code != 0)
         {
             midi.clear();

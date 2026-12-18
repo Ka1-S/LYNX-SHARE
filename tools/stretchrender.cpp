@@ -7,7 +7,7 @@
 //                 --ratio <output length / input length> [--pitch <semitones>] [--law classic|measured]
 //                 [--beatslaw classic|measured|pitchaware] [--preserve 0-6] [--grain <ms>] [--flux <0-100>]
 //                 [--sourcebeats <beats>] [--formants <0-100>] [--envelope <8-256>] [--transients] [--rev <channel engine revision>]
-//                 [--realtime]
+//                 [--realtime] [--map <in s>:<out s>,<in s>:<out s>,...] [--beatsloop 0-2] [--beatsenv 0-100]
 // Round 190zq-C: --formants / --envelope = Complex Pro's Formants / Envelope; --transients = Complex / Complex Pro's Transients
 // switch; --rev = the channel's engine revision, passed through stretchOptionsOf as the app does; --realtime = a
 // transposition (--pitch) the way a keep-pitch sampler plays it (the modes that do not bake one: General, Drums, Vocal, Tones,
@@ -15,6 +15,9 @@
 // (128 frames) as Instruments.cpp's readShifted feeds it: primed with primeLength (factor) frames, then each block takes the
 // source frames owed (128 / factor). The source is read `factor` times faster through a 32-point Kaiser-windowed sinc
 // (the app reads it with the channel's interpolation; the export's default is 32-point sinc).
+// Round 191a-A: --map = a warp map (input seconds : output seconds, at least 3 points) rendered by timeStretchMapped, as a
+// clip with warp markers (--ratio is then ignored; the output's length is the map's); --beatsloop / --beatsenv = Beats'
+// Transient Loop Mode (0 off, 1 forward, 2 back and forth) and Transient Envelope.
 // Output: 32-bit float WAV at the input's rate (stereo when the input is), and "<out>.json" with mode, ratio, pitch,
 // law, frames in / out, the render's wall time (ms) and the length error (output frames vs ratio × input frames).
 // Build: CMake target `stretchrender` (LYNX_BUILD_TOOLS).
@@ -178,7 +181,9 @@ int main (int argc, char** argv)
     int preserve = -1, rev = 0;
     double formants = -1.0, envelope = -1.0;
     bool transients = false, realtime = false;
-    std::string law, beatsLaw;
+    std::string law, beatsLaw, mapText;
+    int beatsLoop = -1;
+    double beatsEnv = -1.0;
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
@@ -217,6 +222,12 @@ int main (int argc, char** argv)
             rev = std::atoi (next().c_str());
         else if (a == "--realtime")
             realtime = true;
+        else if (a == "--map")
+            mapText = next();
+        else if (a == "--beatsloop")
+            beatsLoop = std::atoi (next().c_str());
+        else if (a == "--beatsenv")
+            beatsEnv = std::atof (next().c_str());
         else if (a == "-h" || a == "--help")
             return usage();
         else if (in.empty())
@@ -268,6 +279,27 @@ int main (int argc, char** argv)
     if (envelope > 0.0)
         options.modes.proEnvelope = (float) envelope;
     options.modes.complexTransients = transients;
+    if (beatsLoop >= 0)
+        options.modes.beatsLoop = (std::uint8_t) std::clamp (beatsLoop, 0, 2);
+    if (beatsEnv >= 0.0)
+        options.modes.beatsEnvelope = (float) std::clamp (beatsEnv, 0.0, 100.0);
+    StretchMap map;
+    for (std::size_t from = 0; ! mapText.empty() && from < mapText.size();)
+    {
+        const auto comma = std::min (mapText.find (',', from), mapText.size());
+        const auto item = mapText.substr (from, comma - from);
+        const auto colon = item.find (':');
+        if (colon != std::string::npos)
+            map.emplace_back (std::atof (item.substr (0, colon).c_str()) * input->sampleRate, std::atof (item.substr (colon + 1).c_str()) * input->sampleRate);
+        from = comma + 1;
+    }
+    if (! mapText.empty() && (map.size() < 3 || realtime))
+    {
+        std::fprintf (stderr, "stretchrender: --map needs at least 3 points (and no --realtime)\n");
+        return 2;
+    }
+    if (map.size() >= 3)
+        ratio = (map.back().second - map.front().second) / std::max (1e-9, map.back().first - map.front().first);
     {
         // (the channel's revision as the app passes it: core/TimeStretch stretchOptionsOf)
         SamplerSettings sampler;
@@ -282,7 +314,8 @@ int main (int argc, char** argv)
         return 2;
     }
     const auto t0 = std::chrono::steady_clock::now();
-    auto result = timeStretch (*input, ratio, mode->method, realtime ? 0.0 : pitch, options);
+    auto result = map.size() >= 3 ? timeStretchMapped (*input, map, mode->method, pitch, options)
+                                  : timeStretch (*input, ratio, mode->method, realtime ? 0.0 : pitch, options);
     if (realtime && result != nullptr && pitch != 0.0)
         result = realtimeShift (*result, pitch, mode->method);
     const auto ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();

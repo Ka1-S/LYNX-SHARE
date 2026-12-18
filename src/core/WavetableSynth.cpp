@@ -5,6 +5,7 @@
 #include "core/DetMath.h" // round 190zq-A2: own maths at ChannelDef::engineRev 23
 #include "core/WavetableSynth.h"
 
+#include <limits>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -967,6 +968,11 @@ struct Voice
     std::array<std::array<std::uint32_t, maxUnison>, oscCount> uInc {};
     std::array<std::array<float, maxUnison>, oscCount> uPosOffset {};
     std::array<int, oscCount> mip {};
+    // round 191a-C: the top frequency the mip level was last found for (the level is a function of it and the rate)
+    std::array<double, oscCount> mipTop { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(),
+                                          std::numeric_limits<double>::quiet_NaN() };
+    std::array<double, oscCount> mipRate { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(),
+                                           std::numeric_limits<double>::quiet_NaN() }; // (and the rate it was found at)
     std::array<float, oscCount> fx1 {}, fx2 {}, gain {};
     std::array<int, oscCount> mode {};
     float subGain = 0.0f, subTone = 0.0f;
@@ -1753,10 +1759,16 @@ struct Engine::Impl
                 stretch *= uStackMemo ((uStack == 6 ? 24 : uStack == 3 ? 24 : 12) / 12.0, pow2Of); // (190zk: remembered, exact)
             const auto top = hz * (uCount > 1 ? uCentsMemo (uCents / 1200.0, pow2Of) : 1.0) * stretch; // (190zk: remembered, exact)
             auto powerLive = 0.0f, powerNow = 0.0f; // (Blend: the voices' summed power before and after)
-            auto m = 0;
-            while (m < mipCount - 1 && partialsAt[(std::size_t) m] * top > rate * 0.5)
-                ++m;
-            v.mip[(std::size_t) k] = m;
+            // (round 191a-C: the search only when the top frequency moved: the same level for the same value)
+            if (! (v.mipTop[(std::size_t) k] == top && v.mipRate[(std::size_t) k] == rate))
+            {
+                v.mipRate[(std::size_t) k] = rate;
+                auto m = 0;
+                while (m < mipCount - 1 && partialsAt[(std::size_t) m] * top > rate * 0.5)
+                    ++m;
+                v.mip[(std::size_t) k] = m;
+                v.mipTop[(std::size_t) k] = top;
+            }
             // each unison voice: detune, side, position offset
             for (int u = 0; u < uCount; ++u)
             {

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdlib>
 #include <string_view>
 #include <atomic>
@@ -612,7 +613,7 @@ struct RackState
     // the effect slot, the insert's fader / pan / separation / EQ and the routes coming in, the channel's levels —
     // renders its part of a piece in sub-ranges that start on the same 128-sample grid (counted from where playback
     // started), with the values there (RackRenderer::planSubPoints). Every other unit renders the piece whole. FL
-    // projects, songs with older units and what this does not cover (hosted plugins' and Patchers' parameters, controllers,
+    // projects, songs with older units and what this does not cover (Patchers' parameters, routed hosted plugins, controllers,
     // modulators, links, the clips pattern steps start, the global targets) keep the whole-mix grid, bit for bit.
     bool unitSplit = false;
     std::vector<int> splitSlots;                               // the automation slots that move inside a unit
@@ -620,7 +621,21 @@ struct RackState
     std::vector<std::vector<int>> splitChannelBindings;        // [channel] its instrument's knobs (pluginParams indices) that move
     std::vector<std::vector<int>> splitTrackAutos;             // [track] its fader, pan, separation, EQ, routes coming in
     std::vector<std::vector<std::vector<int>>> splitSlotAutos; // [track][slot] its parameters, mix and switch
+    // Round 191a (190zu's owner decision 3): hosted VST3 / CLAP / VST2 plugins in the law too. A hosted effect slot's moving
+    // parameters (pluginParams indices; its automations are in splitSlotAutos too) are set at each grid point before its
+    // sub-range, and a hosted instrument's through splitChannelBindings (channelPoint), as the old pieces set them at their
+    // start; sample-accurate plugins also get the timed changes inside each sub-range that the old 128-sample piece there
+    // queued (RackRenderer::queueTimedParts). A slot routed to / from other inserts keeps the old grid for the song.
+    std::vector<std::vector<std::vector<int>>> splitSlotBindings; // [track][slot] its hosted plugin's parameters that move
+    bool splitHosted = false;                                  // a hosted plugin's parameter moves inside its unit
     void buildUnitSplit();
+    const std::vector<int>* splitBindingsOfSlot (int track, std::size_t slot) const noexcept
+    {
+        if ((std::size_t) track >= splitSlotBindings.size() || slot >= splitSlotBindings[(std::size_t) track].size()
+            || splitSlotBindings[(std::size_t) track][slot].empty())
+            return nullptr;
+        return &splitSlotBindings[(std::size_t) track][slot];
+    }
     const std::vector<int>* splitAutosOfSlot (int track, std::size_t slot) const noexcept
     {
         if (! unitSplit || (std::size_t) track >= splitSlotAutos.size() || slot >= splitSlotAutos[(std::size_t) track].size()
@@ -1384,12 +1399,42 @@ private:
     // plugins (Instrument / Effect::setParameterAt), after the chunk's values. Clip automation and lanes (not pattern
     // events: a chunk already ends at each of those). Checked every timedStep samples of the export grid (a ramp moves
     // in steps that size instead of the chunk's 128), and a jump (Hold, Stairs, a step drawn) at its own sample.
-    void queueTimedPluginParams (const RackState& state, double startTick, int numSamples, bool continuing) noexcept;
+    // (offsetBase: added to every change's offset — round 191a, a unit's sub-range inside a piece of RackState::unitSplit)
+    void queueTimedPluginParams (const RackState& state, double startTick, int numSamples, bool continuing, int offsetBase = 0) noexcept;
+    // Round 191a: the timed changes of a piece played by RackState::unitSplit's law with a hosted plugin's parameter
+    // moving: per sub-range, what queueTimedPluginParams queued for the old law's 128-sample piece starting there (its
+    // song position, its place on the export grid), the offsets counted from the piece's start
+    [[gnu::noinline]] void queueTimedParts (const RackState& state, double startTick, int numSamples, bool continuing) noexcept;
     // issue #446 (round 190wc): followPlaylistMutes for this renderer's channels, into `events`
     void followMutesNow (const RackState& state, double startTick, double tps, bool wrap, const TrackMask* skipTracks) noexcept;
     static constexpr int timedStep = 16;
     std::int64_t timedGridPos = -1;                                  // the chunk's place on the export grid (-1: no grid)
     std::array<float, RackState::maxAutomations> timedLast {};       // the last value sent per automation slot
+    // Round 191a (M-lowBuffer cc2c1b): each insert's level matrix (mixerMatrix: exp, the x87 pan law) worked out again only
+    // when one of its inputs changed since this insert's last block — a pure function, so the matrix is the same bits; at
+    // a device block of 64 it was ~50 instructions per sample of Thief (callgrind 190zu i4) recomputing unchanged faders
+    struct MatrixMemo
+    {
+        std::uint32_t volume = 0x7fc00001u, pan = 0, stereo = 0; // (a NaN pattern: the first block computes)
+        int law = 0;
+        bool triangular = false, invert = false, swap = false;
+        MixerMatrix m {};
+    };
+    std::array<MatrixMemo, maxMixerTracks> matrixMemo {};
+    MixerMatrix memoMatrix (int t, const MixerTrack& track, float volume, float pan, bool triangular, float stereo, int dbLaw) noexcept
+    {
+        if ((unsigned) t >= (unsigned) maxMixerTracks)
+            return mixerMatrix (track, volume, pan, triangular, stereo, dbLaw);
+        auto& c = matrixMemo[(std::size_t) t];
+        const auto v = std::bit_cast<std::uint32_t> (volume), p = std::bit_cast<std::uint32_t> (pan), s = std::bit_cast<std::uint32_t> (stereo);
+        if (v != c.volume || p != c.pan || s != c.stereo || dbLaw != c.law || triangular != c.triangular || track.invertPhase != c.invert
+            || track.swapChannels != c.swap)
+        {
+            c.m = mixerMatrix (track, volume, pan, triangular, stereo, dbLaw);
+            c.volume = v, c.pan = p, c.stereo = s, c.law = dbLaw, c.triangular = triangular, c.invert = track.invertPhase, c.swap = track.swapChannels;
+        }
+        return c.m;
+    }
     PieceValue<double> compensateTick { -1.0 };          // the song position of this block's automation (song mode), −1 = none
     PieceValue<double> compensateTicksPerSample { 0.0 }; // > 0: compensation on in this block
     // ---- Round 190zu-A (RackState::unitSplit): the grid points inside the piece being rendered ----------------------
@@ -1400,6 +1445,8 @@ private:
     // the units) leaves the last point's values for the next piece, which goes on from it.
     static constexpr int maxSubPoints = 8;
     int subCount = 0;                                  // 0: the piece is one range for every unit
+    std::int64_t subPos = 0;                           // (round 191a: the piece's place on the export grid)
+    bool subPiece = false;                             // (round 191a: planSubPoints ran for the piece being rendered)
     std::array<int, maxSubPoints> subAt {};            // where each point is in the piece
     std::array<double, maxSubPoints> subTick {};       // the song position a piece starting there would have
     std::array<double, maxSubPoints> subSongTick {};   // and its linear song tick (the PDC compensation's position)

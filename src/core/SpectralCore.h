@@ -10,7 +10,13 @@
 #include <cmath>
 #include <complex>
 #include <cstdint>
+#include <utility>
 #include <vector>
+
+#include "core/Simd.h"
+#ifndef LYNX_SPECTRAL_SSE
+ #define LYNX_SPECTRAL_SSE 1 // round 191a-C: Fft::run's stages from len 4 on in SSE (sse2neon on ARM64); 0 = the scalar loop
+#endif
 
 namespace lynx::spectral
 {
@@ -38,20 +44,71 @@ public:
                 r |= ((i >> b) & 1) << (bits - 1 - b);
             rev[(std::size_t) i] = r;
         }
+        // round 191a-C: the bit-reversal's swaps (i < rev[i], in run()'s order) as a list
+        swaps.clear();
+        for (int i = 0; i < n; ++i)
+            if (i < rev[(std::size_t) i])
+                swaps.push_back ({ i, rev[(std::size_t) i] });
+        // round 191a-C: each stage's twiddles (half ≥ 2) in run()'s vector order, two butterflies per 8 floats:
+        // (wr, wr, wr', wr') and (−wi, wi, −wi', wi') of twiddle j·step and (j + 1)·step
+        lanes.assign ((std::size_t) std::max (0, 4 * n), 0.0f);
+        std::size_t at = 0;
+        for (int len = 4; len <= n; len <<= 1)
+        {
+            const int half = len >> 1, step = n / len;
+            for (int j = 0; j < half; j += 2)
+            {
+                const auto& t0 = twiddle[(std::size_t) (j * step)];
+                const auto& t1 = twiddle[(std::size_t) ((j + 1) * step)];
+                const float w[8] = { t0.real(), t0.real(), t1.real(), t1.real(), -t0.imag(), t0.imag(), -t1.imag(), t1.imag() };
+                std::copy (w, w + 8, lanes.begin() + (std::ptrdiff_t) at);
+                at += 8;
+            }
+        }
     }
     int size() const noexcept { return n; }
     // forward (e^-iωt); inverse = conjugate twiddles, unscaled
     void run (cpx* a, bool inverse) const noexcept
     {
+       #if LYNX_SPECTRAL_SSE
+        for (const auto& sw : swaps) // (round 191a-C: the same swaps in the same order, without the test per index)
+            std::swap (a[sw.first], a[sw.second]);
+       #else
         for (int i = 0; i < n; ++i)
             if (i < rev[(std::size_t) i])
                 std::swap (a[i], a[rev[(std::size_t) i]]);
+       #endif
         // (round 190wv, W4 P15: the product written out — the same ac − bd, ad + bc as std::complex's, without its
         //  NaN recovery call, which finite audio never takes — and the direction chosen once per stage: the same bits)
         const float sign = inverse ? -1.0f : 1.0f;
         for (int len = 2; len <= n; len <<= 1)
         {
             const int half = len >> 1, step = n / len;
+           #if LYNX_SPECTRAL_SSE
+            if (half >= 2)
+                break; // (the stages from len 4 on: below)
+            if (n >= 4)
+            {
+                // round 191a-C: the first stage (len 2, twiddle 0) two butterflies per vector, as the stages below:
+                // U = (u, u'), X = (x, x') gathered from a[i], a[i + 1], a[i + 2], a[i + 3], the results put back
+                const auto& t = twiddle[0];
+                const float wr = t.real(), wi = sign * t.imag();
+                const auto w1 = _mm_set1_ps (wr), w2 = _mm_setr_ps (-wi, wi, -wi, wi);
+                float* const f = reinterpret_cast<float*> (a);
+                for (int i = 0; i < n; i += 4)
+                {
+                    const auto p = _mm_loadu_ps (f + 2 * i), q = _mm_loadu_ps (f + 2 * i + 4);
+                    const auto u = _mm_shuffle_ps (p, q, _MM_SHUFFLE (1, 0, 1, 0));
+                    const auto x = _mm_shuffle_ps (p, q, _MM_SHUFFLE (3, 2, 3, 2));
+                    const auto xs = _mm_shuffle_ps (x, x, _MM_SHUFFLE (2, 3, 0, 1));
+                    const auto v = _mm_add_ps (_mm_mul_ps (x, w1), _mm_mul_ps (xs, w2));
+                    const auto sum = _mm_add_ps (u, v), dif = _mm_sub_ps (u, v);
+                    _mm_storeu_ps (f + 2 * i, _mm_shuffle_ps (sum, dif, _MM_SHUFFLE (1, 0, 1, 0)));
+                    _mm_storeu_ps (f + 2 * i + 4, _mm_shuffle_ps (sum, dif, _MM_SHUFFLE (3, 2, 3, 2)));
+                }
+                continue;
+            }
+           #endif
             for (int i = 0; i < n; i += len)
                 for (int j = 0; j < half; ++j)
                 {
@@ -63,12 +120,43 @@ public:
                     a[i + j + half] = u - v;
                 }
         }
+       #if LYNX_SPECTRAL_SSE
+        // Round 191a-C (CPU, the same bits): the stages from len 4 on, two butterflies per vector (a complex pair is
+        // re, im, re', im'). Each lane runs the scalar butterfly's float operations: v = x·W1 + swap (x)·W2 gives
+        // re = xr·wr + xi·(−wi) = xr·wr − xi·wi and im = xi·wr + xr·wi (= xr·wi + xi·wr: an add is exact in either
+        // order); the inverse's sign · wi is W2 with its signs flipped. Then u + v, u − v as std::complex adds them.
+        float* const f = reinterpret_cast<float*> (a);
+        const auto flip = _mm_set1_ps (inverse ? -0.0f : 0.0f);
+        const float* tab = lanes.data();
+        for (int len = 4; len <= n; len <<= 1)
+        {
+            const int half = len >> 1;
+            for (int i = 0; i < n; i += len)
+            {
+                const float* w = tab;
+                for (int j = 0; j < half; j += 2, w += 8)
+                {
+                    const auto w1 = _mm_loadu_ps (w), w2 = _mm_xor_ps (_mm_loadu_ps (w + 4), flip);
+                    float* const pu = f + 2 * (i + j);
+                    float* const px = f + 2 * (i + j + half);
+                    const auto x = _mm_loadu_ps (px), u = _mm_loadu_ps (pu);
+                    const auto xs = _mm_shuffle_ps (x, x, _MM_SHUFFLE (2, 3, 0, 1));
+                    const auto v = _mm_add_ps (_mm_mul_ps (x, w1), _mm_mul_ps (xs, w2));
+                    _mm_storeu_ps (pu, _mm_add_ps (u, v));
+                    _mm_storeu_ps (px, _mm_sub_ps (u, v));
+                }
+            }
+            tab += 4 * half;
+        }
+       #endif
     }
 
 private:
     int n = 0;
     std::vector<cpx> twiddle;
     std::vector<int> rev;
+    std::vector<float> lanes; // round 191a-C: the vector stages' twiddles (prepare)
+    std::vector<std::pair<int, int>> swaps; // round 191a-C: the bit-reversal's swaps (prepare)
 };
 
 // Splits the packed transform Z of (l + i r) into the two real signals' half spectra (bins 0 … n/2)

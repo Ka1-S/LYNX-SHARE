@@ -25,22 +25,34 @@ struct TimedDc final : lynx::Effect
         if (index == 0)
             level = value;
     }
+    // (round 191a: as PluginEffect's TimedParameterQueue — the changes of the chunk, a new chunk drops the last one's, and a
+    // call for a sub-range of the chunk (RackState::unitSplit) applies those of its samples, counted from hostBlockOffset())
+    std::uint64_t added = ~std::uint64_t { 0 };
     void setParameterAt (int index, float value, int offset) noexcept override
     {
+        if (const auto now = lynx::hostTimeline().chunk.load(); now != added)
+        {
+            added = now;
+            pending.clear();
+        }
         if (index == 0)
             pending.push_back ({ offset, value });
         ++timedCalls;
     }
     void process (float* left, float* right, int n, const lynx::EffectParams&, double) noexcept override
     {
+        if (lynx::hostTimeline().chunk.load() != added)
+            pending.clear();
+        const auto from = lynx::hostBlockOffset();
         std::size_t next = 0;
+        while (next < pending.size() && pending[next].offset < from)
+            ++next;
         for (int i = 0; i < n; ++i)
         {
-            while (next < pending.size() && pending[next].offset <= i)
+            while (next < pending.size() && pending[next].offset <= from + i)
                 level = pending[next++].value;
             left[i] = right[i] = level;
         }
-        pending.clear();
     }
 };
 

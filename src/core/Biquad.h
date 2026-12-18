@@ -39,6 +39,22 @@ struct Biquad
         _mm_storeu_pd (z2, _mm_sub_pd (_mm_mul_pd (_mm_set1_pd (b2), xd), _mm_mul_pd (_mm_set1_pd (a2), y)));
         return _mm_cvtpd_ps (y);
     }
+
+    // Round 191a-C: process2 with its coefficients broadcast beforehand (pair(), once per design instead of five
+    // broadcasts per call): the same operations
+    struct Pair
+    {
+        __m128d b0, b1, b2, a1, a2;
+    };
+    Pair pair() const noexcept { return { _mm_set1_pd (b0), _mm_set1_pd (b1), _mm_set1_pd (b2), _mm_set1_pd (a1), _mm_set1_pd (a2) }; }
+    __m128 process2 (__m128 x, const Pair& k) noexcept
+    {
+        const auto xd = _mm_cvtps_pd (x);
+        const auto y = _mm_add_pd (_mm_mul_pd (k.b0, xd), _mm_loadu_pd (z1));
+        _mm_storeu_pd (z1, _mm_add_pd (_mm_sub_pd (_mm_mul_pd (k.b1, xd), _mm_mul_pd (k.a1, y)), _mm_loadu_pd (z2)));
+        _mm_storeu_pd (z2, _mm_sub_pd (_mm_mul_pd (k.b2, xd), _mm_mul_pd (k.a2, y)));
+        return _mm_cvtpd_ps (y);
+    }
    #endif
 
     // both channels of a block, with state in locals (same result as per-sample process())

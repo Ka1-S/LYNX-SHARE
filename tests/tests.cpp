@@ -18356,6 +18356,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "PrArp190jvTests.inc" // round 190jv: FL's Piano roll arpeggiator patterns (TPRArpForm law)
 #include "Flm190jvTests.inc" // round 190jv: FL Studio Mobile racks with several instruments / an effect first (BUILD-LIST 19)
 #include "FlmApp190zvTests.inc" // round 190zv: the "FL Studio Mobile" generator (the whole app) plays its instrument channel
+#include "Fx191aBTests.inc" // round 191a-B: SoundFont EMU-envelope velocity law (revision 24)
 #include "FlmExport190ogTests.inc" // round 190og: Save a copy as FL Studio Mobile project (.flm), the writer, the LYNX chunk
 #include "Spin190kbTests.inc" // round 190kb: the worker pool's waiting (statistics, tuning, bounded task-graph waits, adaptive spin)
 #include "Beat190krTests.inc" // round 190kr: the worker pool wakes only the workers a chunk's work needs; the same samples
@@ -18639,3 +18640,6 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Io190zzTests.inc" // round 190zz (0.1.35 B10 / B11, lead): SysEx to the hardware MIDI ports
 #include "Formats190zzbTests.inc" // round 190zz-b (0.1.35 B11 formats): export MID box, SF2 levels, downgrade targets, modules, LMMS, substitutes
 #include "Remote190zzCTests.inc" // round 190zz-C (B10 remote / collaboration): OSC parser fuzz / round trip / address map / gate, phone remote rules, kept chat and presence cues, support thank-you state
+#include "Engine191aTests.inc" // round 191a (0.1.35 engine part 11): hosted VST3 / CLAP / VST2 parameters move inside their units (RackState::unitSplit, revision 23 LYNX songs); revision 22 / FL keep the old law
+#include "Cpu191aCTests.inc" // round 191a-C (0.1.35 engine part 11, B2): exact CPU wins (Pocket SuperSaw hold, Ember paired post, Quell band law)
+#include "Stretch191aATests.inc" // round 191a-A (0.1.35 engine part 11): General's percussive law switched off (STRICT gate), revision 23 = 22 bit for bit

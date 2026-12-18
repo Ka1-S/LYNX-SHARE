@@ -234,8 +234,25 @@ struct Lcg
     }
 };
 
-// radix-2 complex FFT in double (forward, scaled by 1/n)
-void fftForwardScaled (std::vector<std::complex<double>>& a)
+// the twiddles fftForwardScaled works out, stage by stage (len 2, 4, …, n: k = 0 … len / 2 − 1 at len / 2 − 1 + k), with
+// its own expressions (round 191a-C: made once per size, off the audio thread, instead of a cos and a sin per k per call)
+std::vector<std::complex<double>> fftTwiddles (std::size_t n)
+{
+    std::vector<std::complex<double>> tw (n > 1 ? n - 1 : 0);
+    for (std::size_t len = 2; len <= n; len <<= 1)
+    {
+        const auto half = len / 2;
+        for (std::size_t k = 0; k < half; ++k)
+        {
+            const double ang = -2.0 * 3.141592653589793238462643383 * (double) k / (double) len;
+            tw[half - 1 + k] = std::complex<double> (std::cos (ang), std::sin (ang));
+        }
+    }
+    return tw;
+}
+
+// radix-2 complex FFT in double (forward, scaled by 1/n); `tw` = fftTwiddles (n)
+void fftForwardScaled (std::vector<std::complex<double>>& a, const std::vector<std::complex<double>>& tw)
 {
     const auto n = a.size();
     for (std::size_t i = 1, j = 0; i < n; ++i)
@@ -252,8 +269,7 @@ void fftForwardScaled (std::vector<std::complex<double>>& a)
         const auto half = len / 2;
         for (std::size_t k = 0; k < half; ++k)
         {
-            const double ang = -2.0 * 3.141592653589793238462643383 * (double) k / (double) len;
-            const std::complex<double> w (std::cos (ang), std::sin (ang));
+            const std::complex<double> w = tw[half - 1 + k];
             for (std::size_t i = 0; i < n; i += len)
             {
                 const auto u = a[i + k];
@@ -543,6 +559,7 @@ struct Engine::Psola
     int fftN = 4096, frameLen = 2048, frameAlloc = 8916, framePos = 0, binLo = 0, binHi = 0;
     std::vector<float> frame, frameWin, mag;
     std::vector<std::complex<double>> spec;
+    std::vector<std::complex<double>> twiddles; // round 191a-C: fftTwiddles (fftN)
     float magExp = 0.2f, harmWidth = 2.0f, detected = 60.0f, f0 = 60.0f, smoothA = 0, smoothB = 0;
     float peakPos[100] {}, peakAmp[100] {};
     // delay / feedback
@@ -619,6 +636,8 @@ struct Engine::Psola
         fftN = (int) rate > 89999 ? 8192 : 4096;
         mag.assign ((std::size_t) fftN, 0.0f);
         spec.assign ((std::size_t) fftN, {});
+        if (twiddles.size() + 1 != (std::size_t) fftN)
+            twiddles = fftTwiddles ((std::size_t) fftN); // (round 191a-C)
         f0 = detected = 60.0f;
         pitchMode = 1;
         smoothA = rate * floatOf (0x33f37a97u);
@@ -736,9 +755,12 @@ struct Engine::Psola
             spec[(std::size_t) i] = { (double) frame[(std::size_t) i], 0.0 };
         for (int i = used; i < fftN; ++i)
             spec[(std::size_t) i] = {};
-        fftForwardScaled (spec);
+        fftForwardScaled (spec, twiddles);
         const double ex = (double) (magExp * 0.5f);
-        for (int i = 0; i < fftN; ++i)
+        // round 191a-C (CPU, the same result): the magnitudes the search below reads — the peaks' bins up to
+        // min (binHi, fftN − 1) + 1 and the candidates' harmonics below fftN / 4 — and no others (no one else reads them)
+        const int read = std::min (fftN, std::max (fftN / 4, std::min (binHi, fftN - 1) + 1));
+        for (int i = 0; i < read; ++i)
         {
             const auto& c = spec[(std::size_t) i];
             const double p = c.real() * c.real() + c.imag() * c.imag();

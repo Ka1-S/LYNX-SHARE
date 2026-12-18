@@ -1243,7 +1243,7 @@ private:
                     ch[c][i] *= preNorm;
         }
         for (int c = 0; c < 2; ++c)
-            os[(std::size_t) c].process (ch[c], n, [this] (float x) noexcept { return lookup (x); });
+            os[(std::size_t) c].process (ch[c], n, LookupFn { this }); // (round 191a-C: with its block form)
         for (int c = 0; c < 2; ++c)
             for (int i = 0; i < n; ++i)
             {
@@ -1283,6 +1283,44 @@ private:
         const auto t = (float) (pos - i);
         return table[(std::size_t) i] + (table[(std::size_t) i + 1] - table[(std::size_t) i]) * t;
     }
+
+    // Round 191a-C (CPU, the same bits): lookup() over the oversampler's block, two values per SSE2 double vector for the
+    // position (its double arithmetic, cvttpd = the (int) cast, the float of the fraction), the table reads scalar and the
+    // interpolation in float lanes; a pair with a value beyond the table takes lookup() value by value
+    void lookupBlock (float* x, int n) const noexcept
+    {
+        int i = 0;
+       #if LYNX_BIQUAD_SSE2
+        const auto range = _mm_set1_pd (tableRange), scale = _mm_set1_pd ((tableSize - 1) / (2.0 * tableRange));
+        const auto zero = _mm_setzero_pd(), top = _mm_set1_pd ((double) (tableSize - 1));
+        const float* const tb = table.data();
+        for (; i + 2 <= n; i += 2)
+        {
+            const auto pos = _mm_mul_pd (_mm_add_pd (_mm_cvtps_pd (_mm_castpd_ps (_mm_load_sd ((const double*) (const void*) (x + i)))), range), scale);
+            const auto inside = _mm_and_pd (_mm_cmpgt_pd (pos, zero), _mm_cmplt_pd (pos, top));
+            if (_mm_movemask_pd (inside) != 3)
+            {
+                x[i] = lookup (x[i]);
+                x[i + 1] = lookup (x[i + 1]);
+                continue;
+            }
+            const auto idx = _mm_cvttpd_epi32 (pos);
+            const auto t = _mm_cvtpd_ps (_mm_sub_pd (pos, _mm_cvtepi32_pd (idx)));
+            alignas (16) int k[4];
+            _mm_store_si128 ((__m128i*) (void*) k, idx);
+            const auto a = _mm_setr_ps (tb[k[0]], tb[k[1]], 0.0f, 0.0f), b = _mm_setr_ps (tb[k[0] + 1], tb[k[1] + 1], 0.0f, 0.0f);
+            _mm_store_sd ((double*) (void*) (x + i), _mm_castps_pd (_mm_add_ps (a, _mm_mul_ps (_mm_sub_ps (b, a), t))));
+        }
+       #endif
+        for (; i < n; ++i)
+            x[i] = lookup (x[i]);
+    }
+    struct LookupFn
+    {
+        const DriveStage* d;
+        float operator() (float x) const noexcept { return d->lookup (x); }
+        void block (float* x, int n) const noexcept { d->lookupBlock (x, n); }
+    };
 
     static constexpr int chunk = 256, ringSize = 1024;
     static constexpr int tableSize = 4097;
