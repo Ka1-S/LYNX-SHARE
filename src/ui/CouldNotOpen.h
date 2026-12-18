@@ -19,7 +19,7 @@ inline juce::String readableReason (const juce::String& error)
     if (! error.contains (mark))
         return error;
     return tr ("This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again.")
-           + "\n\n" + tr ("Detail: {0}", { error.fromFirstOccurrenceOf (mark, false, false) });
+           + "\n\n" + tr ("Technical detail (in English): {0}", { error.fromFirstOccurrenceOf (mark, false, false) }); // (round 191d, NOTES-SWEEP B24: the reader's own words stay English, marked as such)
 }
 
 // The box's text: the full path, a blank line, the reason (the reason alone when it already names the path).

@@ -367,6 +367,14 @@ inline const std::vector<Item>& items()
           TR_NOOP ("To see the song's chords while you write or play along."), "", "panel:playlist", "panel:playlist",
           pattern | clipLaunch },
         // ---- help and search
+        // round 191d (NOTES-SWEEP A15d, decision 190yi D5): the in-app tutorial's first card in the Pattern and Clip-launch
+        // layouts: the first step in a new song (the Simple layout has its first-song tour). LYNX's own texts.
+        { "start.pattern", G::help, TR_NOOP ("Your first beat"),
+          TR_NOOP ("Click steps on the Channel rack's rows to place drum hits, then press Space to hear the pattern loop."),
+          TR_NOOP ("In a new project, to hear something in the first minute."), "", "panel:channelRack", "panel:channelRack", pattern },
+        { "start.clipLaunch", G::help, TR_NOOP ("Your first clip"),
+          TR_NOOP ("Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time."),
+          TR_NOOP ("In a new set, to hear something in the first minute."), "", "panel:clipGrid", "panel:clipGrid", clipLaunch },
         { "help.palette", G::help, TR_NOOP ("Command palette"),
           TR_NOOP ("Type a few letters to find and run any command, menu item, setting or LYNX extra."),
           TR_NOOP ("When you know what you want but not where it is."), "view.commandPalette", "action:view.commandPalette", "id:palette", every },
@@ -406,14 +414,15 @@ inline const Item* findItem (const std::string& id)
 }
 
 // --- the tour of the main windows ----------------------------------------------------------------------------------
-// Six stops per layout, each a row's Show me; the last one says where the Tools guide is.
+// Six stops per layout, each a row's Show me; the last one says where the Tools guide is. Round 191d (NOTES-SWEEP A15d):
+// the Pattern and Clip-launch tours start with the first step in a new song (seven stops); Simple's first stop is one.
 inline std::vector<std::string> tourStops (layoutstyle::Style s)
 {
     switch (s)
     {
-        case layoutstyle::Style::clipLaunch: return { "win.browser", "win.clipGrid", "win.detail", "win.playlist", "win.mixer", "help.hintBar" };
+        case layoutstyle::Style::clipLaunch: return { "start.clipLaunch", "win.browser", "win.clipGrid", "win.detail", "win.playlist", "win.mixer", "help.hintBar" };
         case layoutstyle::Style::simple: return { "simple.addTrack", "simple.dock", "simple.loops", "simple.key", "simple.finish", "help.hintBar" };
-        default: return { "win.browser", "win.channelRack", "win.pianoRoll", "win.playlist", "win.mixer", "help.hintBar" };
+        default: return { "start.pattern", "win.browser", "win.channelRack", "win.pianoRoll", "win.playlist", "win.mixer", "help.hintBar" };
     }
 }
 

@@ -201,11 +201,11 @@ public:
         const auto [letter, sharp] = has ? st::keynote (reading.note) : std::pair<std::string, bool> { "-", false };
         const auto noteBox = juce::Rectangle<float> (90.0f, 60.0f).withCentre (c.translated (0.0f, -6.0f));
         g.setColour (state);
-        g.setFont (font (52.0f, true));
+        g.setFont (font (px (52.0f), true)); // (round 191d, NOTES-SWEEP C7: follows Settings › Text size; the number at 100 %)
         g.drawText (utf8 (letter), noteBox, juce::Justification::centred, false);
         if (sharp)
         {
-            g.setFont (font (22.0f, true));
+            g.setFont (font (px (22.0f), true));
             g.drawText ("#", noteBox.withTrimmedLeft (noteBox.getWidth() * 0.5f + 14.0f).withHeight (28.0f), juce::Justification::centredLeft, false);
         }
         if (has)

@@ -548,8 +548,9 @@ void PresetBar::paint (juce::Graphics& g)
         // out where even that does not fit, the arrows stay)
         const auto shown = current.isEmpty() ? tr ("Presets") : current;
         const auto area = r.withTrimmedRight (4).toFloat();
-        if (! current.isEmpty() || lynx::textcache::stringWidth (font (7.0f), shown) <= area.getWidth())
-            ui::drawFittingText (g, shown, area, juce::Justification::centredRight, font (type::small), 7.0f);
+        constexpr float fitFloorPx = 7.0f; // (the fitting's floor, not a text size: round 191d, NOTES-SWEEP C7)
+        if (! current.isEmpty() || lynx::textcache::stringWidth (font (fitFloorPx), shown) <= area.getWidth())
+            ui::drawFittingText (g, shown, area, juce::Justification::centredRight, font (type::small), fitFloorPx);
         for (const auto left : { true, false })
         {
             const auto a = (left ? prevArea : nextArea).toFloat();

@@ -14419,6 +14419,7 @@ countries: tw hk mo
 # round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
 "This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "此檔案已損壞或不完整，因此 LYNX 沒有開啟它，也沒有做任何變更。請開啟備份或較早的副本，或重新取得該檔案。"
 "Detail: {0}" = "詳細資訊：{0}"
+"Technical detail (in English): {0}" = "技術詳細資訊（英文）：{0}"
 "Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "不再等待此外掛的視窗。它會以失敗狀態列出：稍後可右鍵 > 重試來回應它的視窗。"
 "Waiting for {0}: it shows a window (a license or first-run box). Answer it, or Skip." = "正在等待 {0}：它顯示了一個視窗（授權或首次執行）。請回應該視窗，或按跳過。"
 "Plugin scan: {0} shows a window (a license or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "外掛掃描：{0} 顯示了一個視窗（授權或首次執行）並在等待你。請回應該視窗，或在外掛管理器中按跳過。"
@@ -15628,3 +15629,13 @@ countries: tw hk mo
 "Gate thresh" = "門限閾值"
 "Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "樑|馬林巴|弦|膜|板|管|閉管"
 "Eco|Mid|High|Full" = "節能|中|高|完整"
+
+# --- round 191d (NOTES-SWEEP C35 Plugin monitor tracks line, A15d first tour cards)
+"Each mixer track in all: its effects plus the instruments of the channels routed to it" = "每條混音器軌道的總和：它的效果器加上路由到它的通道的樂器"
+"Heaviest mixer tracks: {0}" = "最重的混音器軌道：{0}"
+"Your first beat" = "你的第一個節拍"
+"Click steps on the Channel rack's rows to place drum hits, then press Space to hear the pattern loop." = "點擊通道機架各列上的步進來放置鼓點，然後按空白鍵循環試聽這個樣式。"
+"In a new project, to hear something in the first minute." = "在新專案裡，第一分鐘就聽到聲音。"
+"Your first clip" = "你的第一個片段"
+"Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "把一個 Loop 從瀏覽器拖到片段格線的空槽位，然後點擊槽位的播放按鈕：片段會合拍開始。"
+"In a new set, to hear something in the first minute." = "在新的 Set 裡，第一分鐘就聽到聲音。"

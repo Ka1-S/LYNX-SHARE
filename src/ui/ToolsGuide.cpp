@@ -129,6 +129,7 @@ Icon glyphFor (const std::string& id)
         { "tb.stepEdit", Icon::stepEdit }, { "tb.multilink", Icon::link }, { "tb.punch", Icon::punch }, { "tb.masterPitch", Icon::tuningFork },
         { "tb.open", Icon::open }, { "tb.redo", Icon::redo }, { "tb.recordOptions", Icon::mic }, { "tb.detectedChord", Icon::pianoRoll },
         { "tool.chordStamp", Icon::chord }, { "help.palette", Icon::search },
+        { "start.pattern", Icon::channelRack }, { "start.clipLaunch", Icon::sessionView }, // (round 191d, A15d: the window it starts in)
     };
     const auto it = glyphs.find (id);
     return it == glyphs.end() ? Icon::none : it->second;

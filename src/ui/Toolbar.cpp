@@ -4784,7 +4784,7 @@ void PinnedBar::paint (juce::Graphics& g)
             juce::Path clip;
             clip.addRoundedRectangle (box, radius::sm);
             g.reduceClipRegion (clip);
-            g.setColour (own.withAlpha (st.enabled ? 1.0f : 0.5f));
+            g.setColour (own.withAlpha (st.enabled ? 1.0f : colour::disabledAlpha)); // (round 191d, NOTES-SWEEP C8; was 0.5)
             g.fillRect (box.withWidth (4.0f));
             g.restoreState();
         }
