@@ -18645,3 +18645,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Cpu191aCTests.inc" // round 191a-C (0.1.35 engine part 11, B2): exact CPU wins (Pocket SuperSaw hold, Ember paired post, Quell band law)
 #include "Stretch191aATests.inc" // round 191a-A (0.1.35 engine part 11): General's percussive law switched off (STRICT gate), revision 23 = 22 bit for bit
 #include "Notes191dBTests.inc" // round 191d sub-round B (NOTES-SWEEP B18): the optional reader clamps (gzip sniff prefix, ZIP name index, IT shared samples, .als group nesting and pass x note budget)
+#include "Dsp191gATests.inc" // round 191g-A (0.1.35 leftovers, own effects): the exact CPU wins' claims (libm skips, phase wraps, Prism's copied designs, Voice Shift's rest fast paths) and Glow Leveler's revision-28 side-chain refit
