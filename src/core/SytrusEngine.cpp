@@ -7,6 +7,7 @@
 // (rne), int() is truncation.
 
 #include "core/SytrusEngine.h"
+#include "core/CpuFeatures.h"
 #include "core/FlGeneratorRanges.h"
 #include "core/HostSlide.h"
 #include "core/FxSleep.h" // round 190yp (D3): the rack skips an idle Sytrus, its running time replayed
@@ -1080,6 +1081,41 @@ void fft (std::vector<cd>& a, bool inverse)
             std::swap (a[i], a[j]);
     }
     const auto& w = twiddles (n, inverse);
+#if defined(__SSE2__)
+    // Round 191g-B (A-Sytrus:4.5:ed805e, the note-on spikes: each new note's band-limited tables are one inverse FFT of
+    // 4 096 points per operator, built on the audio thread): one butterfly per SSE2 vector. The same operations in the
+    // same order as the scalar loop below (the compiler's complex product: re = br·c − bi·d, im = br·d + bi·c, each
+    // product rounded on its own, no contraction; −x is a sign flip), so the same bits. LYNX_CPU=baseline / tests: the
+    // scalar loop.
+    if (cpu::level() >= cpu::sse2)
+    {
+        auto* d = reinterpret_cast<double*> (a.data());
+        const auto* wd = reinterpret_cast<const double*> (w.data());
+        const __m128d flipRe = _mm_set_pd (0.0, -0.0); // lane 0 (re) negated, lane 1 (im) kept
+        for (std::size_t len = 2; len <= n; len <<= 1)
+        {
+            const auto step = n / len;
+            const auto half = len / 2;
+            for (std::size_t i = 0; i < n; i += len)
+            {
+                double* lo = d + 2 * i;
+                double* hi = d + 2 * (i + half);
+                for (std::size_t k = 0; k < half; ++k)
+                {
+                    const __m128d W = _mm_loadu_pd (wd + 2 * k * step); // (c, d)
+                    const __m128d B = _mm_loadu_pd (hi + 2 * k);        // (br, bi)
+                    const __m128d U = _mm_loadu_pd (lo + 2 * k);
+                    const __m128d t1 = _mm_mul_pd (_mm_unpacklo_pd (B, B), W);                       // (br·c, br·d)
+                    const __m128d t2 = _mm_mul_pd (_mm_unpackhi_pd (B, B), _mm_shuffle_pd (W, W, 1)); // (bi·d, bi·c)
+                    const __m128d V = _mm_add_pd (t1, _mm_xor_pd (t2, flipRe));                      // (br·c − bi·d, br·d + bi·c)
+                    _mm_storeu_pd (lo + 2 * k, _mm_add_pd (U, V));
+                    _mm_storeu_pd (hi + 2 * k, _mm_sub_pd (U, V));
+                }
+            }
+        }
+        return;
+    }
+#endif
     for (std::size_t len = 2; len <= n; len <<= 1)
     {
         const auto step = n / len;
@@ -1128,6 +1164,13 @@ std::vector<double> irfft (const std::vector<cd>& X, std::size_t n)
     irfftInto (X, n, a, y);
     return y;
 }
+} // namespace
+
+// (round 191g-B: tests compare the FFT's vector butterflies with its scalar loop)
+void testing::fft (std::vector<std::complex<double>>& a, bool inverse) { lynx::sytrus::fft (a, inverse); }
+
+namespace
+{
 
 // ------------------------------------------------------------------------------------------------------------------
 // operator wavetable (§2.3; round 23 §2): 16 384 points + guard
