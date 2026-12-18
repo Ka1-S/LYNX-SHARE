@@ -544,13 +544,15 @@ public:
     // scaled picture is made once per box size and display scale and blitted; only when it is wholly opaque (an opaque
     // picture covers its box completely, so blitting it gives the pixels resampling there gave) and the box lands on
     // whole device pixels. Otherwise drawn as before.
-    static bool drawScaledThumbnail (juce::Graphics& g, Item& item, juce::Rectangle<int> box)
+    bool drawScaledThumbnail (juce::Graphics& g, Item& item, juce::Rectangle<int> box) const
     {
         if (! ui::paintCaches528() || ! item.thumbnail.isValid() || box.isEmpty())
             return false;
         const auto scale = g.getInternalContext().getPhysicalPixelScaleFactor();
         const auto pw = (float) box.getWidth() * scale, ph = (float) box.getHeight() * scale;
-        if (std::abs (pw - std::round (pw)) > 0.001f || std::abs (ph - std::round (ph)) > 0.001f)
+        const auto corner = getTopLevelComponent()->getLocalPoint (this, box.getPosition().toFloat()) * scale;
+        const auto whole = [] (float v) { return std::abs (v - std::round (v)) <= 0.001f; };
+        if (! whole (pw) || ! whole (ph) || ! whole (corner.x) || ! whole (corner.y)) // (whole device pixels only)
             return false;
         if (! item.scaled.isValid() || item.scaledW != box.getWidth() || item.scaledH != box.getHeight() || item.scaledScale != scale)
         {

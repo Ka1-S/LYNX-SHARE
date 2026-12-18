@@ -97,7 +97,11 @@ private:
             return false;
         const auto scale = g.getInternalContext().getPhysicalPixelScaleFactor();
         const auto physical = (float) size * scale;
-        if (std::abs (physical - std::round (physical)) > 0.001f)
+        // (and only where the picture's corner lands on a whole device pixel: a scroll position that puts it between two,
+        // at 150 %, would resample the picture, up to 73 levels off the shapes)
+        const auto corner = getTopLevelComponent()->getLocalPoint (this, origin.toFloat()) * scale;
+        const auto whole = [] (float v) { return std::abs (v - std::round (v)) <= 0.001f; };
+        if (! whole (physical) || ! whole (corner.x) || ! whole (corner.y))
             return false;
         if (! wheel.isValid() || wheelSize != size || wheelScale != scale || wheelBrightness != picker.brightness)
         {
