@@ -239,13 +239,24 @@ juce::Font uiFont (float size, bool bold = false)
 void tooltipIfCut (juce::Component& c, juce::SettableTooltipClient& tip, const juce::Font& f, const juce::String& text,
                    juce::Rectangle<int> area, int lines)
 {
-    static const juce::Identifier autoTip ("lynxAutoTooltip");
+    static const juce::Identifier autoTip ("lynxAutoTooltip"), checkedId ("lynxCutChecked");
     auto& props = c.getProperties();
     const auto own = tip.getTooltip();
     if (own.isNotEmpty() && own != props[autoTip].toString())
         return;
+    // issue #528 (round 190zy): the answer is kept per text, font, box and lines, so a label painted again with the same
+    // ones asks nothing; the check shaped the text up to three times at every paint (a wrapped note: always three)
+    auto key = (std::uint64_t) text.hashCode64();
+    for (const auto v : { (std::uint64_t) f.getTypefaceName().hashCode64(), (std::uint64_t) f.getTypefaceStyle().hashCode64(),
+                          (std::uint64_t) std::llround ((double) f.getHeight() * 1000.0), (std::uint64_t) std::llround ((double) f.getHorizontalScale() * 1000.0),
+                          (std::uint64_t) (std::uint32_t) area.getWidth(), (std::uint64_t) (std::uint32_t) area.getHeight(), (std::uint64_t) (std::uint32_t) lines })
+        key = (key ^ v) * 1099511628211ull;
+    const auto keyVar = juce::var ((juce::int64) key);
+    if (const auto* seen = props.getVarPointer (checkedId); seen != nullptr && *seen == keyVar && own == props[autoTip].toString())
+        return;
+    props.set (checkedId, keyVar);
     bool cut = false;
-    if (text.isNotEmpty() && area.getWidth() > 4 && juce::GlyphArrangement::getStringWidth (f, text) > (float) area.getWidth())
+    if (text.isNotEmpty() && area.getWidth() > 4 && textcache::stringWidth (f, text) > (float) area.getWidth())
     {
         juce::GlyphArrangement fitted, full;
         fitted.addFittedText (f, text, 0.0f, 0.0f, (float) area.getWidth(), (float) juce::jmax (1, area.getHeight()),
@@ -2263,7 +2274,7 @@ void LookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& butto
     const auto font = floorValue != nullptr ? fitToWidth (uiFont (fontSize), button.getButtonText(), (float) textArea.getWidth(), (float) *floorValue)
                                             : uiFont (fontSize);
     g.setFont (font);
-    g.drawFittedText (button.getButtonText(), textArea, juce::Justification::centredLeft, 2, 1.0f);
+    textcache::drawFittedText (g, button.getButtonText(), textArea, juce::Justification::centredLeft, 2, 1.0f); // (issue #528, as drawLabel)
     tooltipIfCut (button, button, font, button.getButtonText(), textArea, 2);
 }
 
@@ -3044,7 +3055,9 @@ void LookAndFeel::drawLabel (juce::Graphics& g, juce::Label& label)
         static const juce::Identifier oneLineId ("lynxOneLine"); // (round 190oo PAT-18, positionComboBoxText)
         const auto lines = (bool) label.getProperties().getWithDefault (oneLineId, false) ? 1 : juce::jmax (1, (int) ((float) textArea.getHeight() / font.getHeight()));
         // (issue #379, round 190ul: never squeezed, whatever minimum scale the label asks for; cut with "…")
-        g.drawFittedText (label.getText(), textArea, label.getJustificationType(), lines, 1.0f);
+        // (issue #528, round 190zy: the laid-out lines kept by ui::textcache, the same glyphs: Graphics::drawFittedText
+        // shaped every label's text at every paint, and a Settings page full of notes cost ~80 M instructions a frame)
+        textcache::drawFittedText (g, label.getText(), textArea, label.getJustificationType(), lines, 1.0f);
         tooltipIfCut (label, label, font, label.getText(), textArea, lines);
     }
 

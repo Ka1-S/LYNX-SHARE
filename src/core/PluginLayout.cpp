@@ -5086,17 +5086,29 @@ std::vector<std::string> optionLabels (const LayoutItem& item)
     return out;
 }
 
+// round 190zy-A: optionLabels (item).size() without building the strings (optionAt ran it once per option, at every
+// paint of a list box or tab row)
+static int optionCount (const LayoutItem& item) noexcept
+{
+    if (item.options == nullptr)
+        return 0;
+    auto n = 1;
+    for (const char* p = item.options; *p != 0; ++p)
+        n += *p == '|' ? 1 : 0;
+    return n;
+}
+
 float optionValue (const LayoutItem& item, int option)
 {
     if (option >= 0 && option < (int) item.values.size())
         return item.values[(std::size_t) option];
-    const auto n = (int) optionLabels (item).size();
+    const auto n = optionCount (item);
     return n > 1 ? (float) option / (float) (n - 1) : 0.0f;
 }
 
 int optionAt (const LayoutItem& item, float value)
 {
-    const auto n = (int) optionLabels (item).size();
+    const auto n = optionCount (item);
     auto best = 0;
     auto distance = 2.0f;
     for (int o = 0; o < n; ++o)

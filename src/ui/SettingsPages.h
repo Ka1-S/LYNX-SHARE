@@ -140,6 +140,9 @@ std::unique_ptr<juce::Component> makeLinkPage (AudioEngine& engine, const Settin
 bool lynxExtraOn (AudioEngine& engine, const SettingsHooks& hooks, std::string_view id);
 void setLynxExtra (AudioEngine& engine, const SettingsHooks& hooks, std::string_view id, bool on, bool persistent);
 
+// Issue #527 (round 190zy, pair shots only): true = Settings rows laid out as before (a long caption on its own line).
+bool& rowsBefore527() noexcept;
+
 // The autosave folder (%APPDATA%\LYNX\autosave).
 juce::File autosaveFolder();
 

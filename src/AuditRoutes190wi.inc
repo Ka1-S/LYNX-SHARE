@@ -295,6 +295,228 @@
         return ok;
     }
 
+    // ------------------------------------------------------------------------------------------- editor bench (190zy-A)
+    // Round 190zy-A: LYNX_EDITORBENCH=1 with --editorshots (Linux) adds <outdir>/bench.tsv, one row per editor (and a "base"
+    // row: an empty window of the same kind, the loop's own floor):
+    //   open_instr / open_ms   message thread: the editor's creation (make + setVisible + the engine's messages) + its first paint
+    //   paint_instr            the median of LYNX_EDITORSHOT_PAINTS full off-screen paints (= paint.tsv)
+    //   idle_*                 the editor in a real top-level window (DISPLAY), the message loop turning for LYNX_EDITORBENCH_MS
+    //                          (default 2000) with the engine stopped: frames painted / s, painted area (the clip's bounds, px / s)
+    //                          and message-thread instructions / s (timers + paints + the loop)
+    //   play_*                 the same while the offline engine plays (its device callback driven from a thread at the block
+    //                          rate, 512 at 48 kHz: insert 1 gets the default song's Kick, an instrument's pattern has 4 notes)
+    //   heap_open / rss_open   heap in use (mallinfo2) and RSS after the creation + first paint, minus before the creation
+    //   heap_left / rss_left   the same after the editor is destroyed (what stays: caches, leaks)
+    struct EditorBench190zy
+    {
+        lynx::AudioEngine* engine = nullptr;
+        long long heap0 = 0, rss0 = 0, createInstr = -1;
+        double createMs = 0.0;
+        juce::String pending; // the row up to the RAM-after-close columns
+        juce::StringArray rows { "slug\twidth\theight\topen_instr\topen_ms\tpaint_instr\tidle_fps\tidle_area_px_s\tidle_instr_s\t"
+                                 "play_fps\tplay_area_px_s\tplay_instr_s\theap_open\trss_open\theap_left\trss_left" };
+        int ms = 2000;
+        long long heapStart = 0, rssStart = 0; // (the run's start: memory.txt)
+    };
+    std::unique_ptr<EditorBench190zy> editorBench190zy;
+
+    static long long heapBytes190zy()
+    {
+       #if JUCE_LINUX
+        const auto m = mallinfo2();
+        return (long long) (m.uordblks + m.hblkhd);
+       #else
+        return 0;
+       #endif
+    }
+    static long long rssBytes190zy()
+    {
+       #if JUCE_LINUX
+        const auto fields = juce::StringArray::fromTokens (juce::File ("/proc/self/statm").loadFileAsString(), " ", "");
+        return fields.size() > 1 ? fields[1].getLargeIntValue() * (long long) sysconf (_SC_PAGESIZE) : 0;
+       #else
+        return 0;
+       #endif
+    }
+    // (the hooks forEachEditor190zg calls: no-ops without LYNX_EDITORBENCH) the editor's creation starts / ends
+    std::unique_ptr<lynx::platform::ThreadInstructions> benchCounter190zy;
+    lynx::AudioEngine* visitEngine190zy = nullptr; // (the engine of the editor being visited: the base check edits its slot)
+    void benchOpenStart190zy (lynx::AudioEngine& engine)
+    {
+        visitEngine190zy = &engine;
+        if (editorBench190zy == nullptr)
+            return;
+        editorBench190zy->engine = &engine;
+        editorBench190zy->pending = {};
+        // LYNX_EDITORBENCH_COLD=1: each editor opens with the skin's editor caches empty (as one opened again a while after
+        // the last editor closed: EditorCacheUse released them), for the open cost of that trade
+        static const bool cold = juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORBENCH_COLD", {}) == "1";
+        if (cold)
+            lynx::skin::releaseEditorCaches();
+        editorBench190zy->heap0 = heapBytes190zy();
+        editorBench190zy->rss0 = rssBytes190zy();
+        benchCounter190zy = std::make_unique<lynx::platform::ThreadInstructions>();
+        editorBench190zy->createInstr = benchCounter190zy->now();
+        editorBench190zy->createMs = juce::Time::getMillisecondCounterHiRes();
+    }
+    void benchOpenEnd190zy()
+    {
+        if (editorBench190zy == nullptr || benchCounter190zy == nullptr)
+            return;
+        const auto now = benchCounter190zy->now();
+        editorBench190zy->createInstr = editorBench190zy->createInstr >= 0 && now >= editorBench190zy->createInstr ? now - editorBench190zy->createInstr : -1;
+        editorBench190zy->createMs = juce::Time::getMillisecondCounterHiRes() - editorBench190zy->createMs;
+    }
+    void benchAfterClose190zy (lynx::AudioEngine& engine)
+    {
+        if (editorBench190zy == nullptr)
+            return;
+        engine.dispatchPendingMessages();
+        if (editorBench190zy->pending.isNotEmpty())
+            editorBench190zy->rows.add (editorBench190zy->pending + "\t" + juce::String (heapBytes190zy() - editorBench190zy->heap0) + "\t"
+                                        + juce::String (rssBytes190zy() - editorBench190zy->rss0));
+        editorBench190zy->pending = {};
+        editorBench190zy->engine = nullptr;
+    }
+    // the loop turned for `ms` with `c` in a real window: frames / s, area / s, instructions / s
+    struct LoopFigures190zy
+    {
+        double fps = -1.0, area = -1.0, instr = -1.0;
+    };
+    static LoopFigures190zy benchLoop190zy (juce::Component& c, int ms, lynx::AudioEngine* playing)
+    {
+        LoopFigures190zy f;
+       #if JUCE_LINUX
+        struct Host final : juce::Component
+        {
+            long long frames = 0;
+            double area = 0.0;
+            bool counting = false;
+            void paintOverChildren (juce::Graphics& g) override
+            {
+                if (! counting)
+                    return;
+                ++frames;
+                const auto r = g.getClipBounds();
+                area += (double) r.getWidth() * (double) r.getHeight();
+            }
+        };
+        struct StandIn final : juce::AudioIODevice
+        {
+            StandIn() : juce::AudioIODevice ("editorbench", "test") {}
+            juce::StringArray getOutputChannelNames() override { return { "L", "R" }; }
+            juce::StringArray getInputChannelNames() override { return {}; }
+            juce::Array<double> getAvailableSampleRates() override { return { 48000.0 }; }
+            juce::Array<int> getAvailableBufferSizes() override { return { 512 }; }
+            int getDefaultBufferSize() override { return 512; }
+            juce::String open (const juce::BigInteger&, const juce::BigInteger&, double, int) override { return {}; }
+            void close() override {}
+            bool isOpen() override { return true; }
+            void start (juce::AudioIODeviceCallback*) override {}
+            void stop() override {}
+            bool isPlaying() override { return true; }
+            juce::String getLastError() override { return {}; }
+            int getCurrentBufferSizeSamples() override { return 512; }
+            double getCurrentSampleRate() override { return 48000.0; }
+            int getCurrentBitDepth() override { return 32; }
+            juce::BigInteger getActiveOutputChannels() const override
+            {
+                juce::BigInteger b;
+                b.setRange (0, 2, true);
+                return b;
+            }
+            juce::BigInteger getActiveInputChannels() const override { return {}; }
+            int getOutputLatencyInSamples() override { return 0; }
+            int getInputLatencyInSamples() override { return 0; }
+        };
+        const auto pump = [] (int forMs) {
+            const auto start = juce::Time::getMillisecondCounterHiRes();
+            while (juce::Time::getMillisecondCounterHiRes() - start < forMs)
+            {
+                for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                juce::Thread::sleep (1);
+            }
+        };
+        auto* const oldParent = c.getParentComponent();
+        const auto oldBounds = c.getBounds();
+        Host host;
+        host.setOpaque (false);
+        host.setSize (c.getWidth(), c.getHeight());
+        host.addAndMakeVisible (c);
+        c.setTopLeftPosition (0, 0);
+        host.addToDesktop (juce::ComponentPeer::windowAppearsOnTaskbar);
+        host.setVisible (true);
+        StandIn device;
+        std::atomic<bool> run { true };
+        std::thread audio;
+        if (playing != nullptr)
+        {
+            playing->deviceCallback().audioDeviceAboutToStart (&device);
+            playing->play();
+            audio = std::thread ([&run, playing] {
+                std::vector<float> l (512), r (512);
+                float* outs[] = { l.data(), r.data() };
+                juce::AudioIODeviceCallbackContext context;
+                auto next = juce::Time::getMillisecondCounterHiRes();
+                while (run.load())
+                {
+                    playing->deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 512, context);
+                    next += 512.0 * 1000.0 / 48000.0;
+                    const auto wait = next - juce::Time::getMillisecondCounterHiRes();
+                    if (wait > 0.0)
+                        juce::Thread::sleep ((int) wait);
+                }
+            });
+        }
+        // as the app: the Themed art moves while the song plays (MainComponent's timer tells skin), and the pointer rests
+        // outside the window (on the display's far corner: an editor under the pointer animates its art)
+        lynx::skin::setArtSongPlaying (playing != nullptr);
+        if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+            juce::Desktop::setMousePosition (display->totalArea.getBottomRight() - juce::Point<int> (1, 1));
+        pump (600); // (the window mapped and painted, the timers started, the meters moving)
+        const lynx::platform::ThreadInstructions counter;
+        host.counting = true;
+        const auto i0 = counter.now();
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        pump (ms);
+        const auto seconds = (juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0;
+        const auto i1 = counter.now();
+        host.counting = false;
+        f.fps = (double) host.frames / seconds;
+        f.area = host.area / seconds;
+        f.instr = i0 >= 0 && i1 >= i0 ? (double) (i1 - i0) / seconds : -1.0;
+        if (playing != nullptr)
+        {
+            playing->stop();
+            run.store (false);
+            audio.join();
+            playing->deviceCallback().audioDeviceStopped();
+        }
+        lynx::skin::setArtSongPlaying (false);
+        host.removeFromDesktop();
+        host.removeChildComponent (&c);
+        if (oldParent != nullptr)
+            oldParent->addChildComponent (c);
+        c.setBounds (oldBounds);
+        c.setVisible (true);
+        pump (50);
+       #else
+        juce::ignoreUnused (c, ms, playing);
+       #endif
+        return f;
+    }
+    // the figures of one editor (in save, after its picture and the paint median); the RAM-after-close columns follow
+    juce::String benchEditor190zy (juce::Component& c, long long firstPaint, double firstPaintMs, long long heapOpen, long long rssOpen, long long paintMedian)
+    {
+        auto& b = *editorBench190zy;
+        const auto idle = benchLoop190zy (c, b.ms, nullptr);
+        const auto play = b.engine != nullptr ? benchLoop190zy (c, b.ms, b.engine) : LoopFigures190zy {};
+        const auto open = b.createInstr >= 0 && firstPaint >= 0 ? b.createInstr + firstPaint : -1;
+        auto n = [] (double v) { return juce::String (v, 1); };
+        return juce::String (open) + "\t" + juce::String (b.createMs + firstPaintMs, 2) + "\t" + juce::String (paintMedian) + "\t" + n (idle.fps) + "\t" + n (idle.area) + "\t"
+               + n (idle.instr) + "\t" + n (play.fps) + "\t" + n (play.area) + "\t" + n (play.instr) + "\t" + juce::String (heapOpen) + "\t" + juce::String (rssOpen);
+    }
+
     // round 190zg: every editor --editorshots makes (the natives' effect editors, then the instruments' channel windows), one
     // at a time, each in its own offline engine; also the text-fit gate's (its "Make the plugin editors count")
     void forEachEditor190zg (const std::function<bool (const juce::String&)>& wanted,
@@ -323,6 +545,7 @@
             const bool facet = kind == lynx::EffectKind::facetEq;
             const bool pro = lynx::ProEditorWindows::handles (kind)
                              && ! (kind == lynx::EffectKind::ember && slot->params[(std::size_t) lynx::mixsuite::ember::voicing] > 0.5f);
+            benchOpenStart190zy (offline);
             auto editor = facet ? lynx::makeFacetEqEditor (offline, 1, 0, false) : pro ? lynx::makeProEditor (offline, 1, 0, false)
                                                                                       : lynx::makeNativeEffectEditor (offline, 1, 0, 1.0f, 0);
             if (editor == nullptr)
@@ -332,7 +555,10 @@
             }
             editor->setVisible (true);
             offline.dispatchPendingMessages();
+            benchOpenEnd190zy();
             visit (*editor, "fx", name, facet ? "facet" : pro ? "pro" : "native");
+            editor.reset(); // (round 190zy-A: as at the scope's end, before the engine; the bench reads the memory after it)
+            benchAfterClose190zy (offline);
         }
         std::vector<std::pair<juce::String, lynx::ChannelDef>> channels;
         for (const auto& [name, kind] : std::vector<std::pair<const char*, lynx::InstrumentKind>> {
@@ -367,8 +593,12 @@
             song.mixer = lynx::Song::defaultMixer (2);
             song.channels.push_back (channel);
             song.patterns.emplace_back();
+            if (editorBench190zy != nullptr) // (round 190zy-A: notes for the bench's playing measure)
+                for (int step : { 0, 4, 8, 12 })
+                    song.patterns.back().toggleStep (0, step);
             offline.setSong (std::move (song));
             offline.dispatchPendingMessages();
+            benchOpenStart190zy (offline);
             auto frame = lynx::makeChannelFrame (offline, 0, 0);
             if (frame == nullptr)
             {
@@ -377,8 +607,91 @@
             }
             frame->setVisible (true);
             offline.dispatchPendingMessages();
+            benchOpenEnd190zy();
             visit (*frame, "inst", name, "channel window");
+            frame.reset(); // (round 190zy-A: as at the scope's end, before the engine)
+            benchAfterClose190zy (offline);
         }
+    }
+
+    // Round 190zy-A: LYNX_EDITORBASECHECK=1 with --editorshots: each editor painted whole with the static base pictures
+    // (NativeEffectEditor / the channel pages' ModelPanel: canvas + sections drawn once) and without them, in several
+    // states (effects: as made, every parameter at 0, at 1, two seeded random sets; channel windows: each page of the
+    // designed panel), twice with them (the picture made, then reused); every pixel compared. Row: slug, how many base
+    // pictures the editor drew from, states, paints that differ, the first differing pixel.
+    juce::String editorBaseCheck190zy (juce::Component& c, const juce::String& id, bool effect)
+    {
+        const auto paint = [&c] { return lynx::shot::paint (c, lynx::theme::panel); };
+        const auto same = [] (const juce::Image& a, const juce::Image& b, juce::String& where) {
+            if (a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight())
+            {
+                where = "size";
+                return false;
+            }
+            const juce::Image::BitmapData pa (a, juce::Image::BitmapData::readOnly), pb (b, juce::Image::BitmapData::readOnly);
+            for (int y = 0; y < pa.height; ++y)
+                for (int x = 0; x < pa.width; ++x)
+                    if (pa.getPixelColour (x, y) != pb.getPixelColour (x, y))
+                    {
+                        where = juce::String (x) + "," + juce::String (y);
+                        return false;
+                    }
+            return true;
+        };
+        int states = 0, differ = 0, using_ = 0;
+        juce::String first;
+        const auto compare = [&] {
+            for (int k = 0; k < 40; ++k) // (displays that move with each paint, e.g. a VU needle's inertia, settle first)
+                paint();
+            lynx::setNativeEditorBasePicture (false);
+            lynx::setChannelPanelBasePicture (false);
+            const auto reference = paint();
+            lynx::setNativeEditorBasePicture (true);
+            lynx::setChannelPanelBasePicture (true);
+            const auto made = paint(), reused = paint();
+            using_ = juce::jmax (using_, lynx::nativeEditorsUsingBasePicture (c) + lynx::channelPanelsUsingBasePicture (c));
+            ++states;
+            for (const auto* image : { &made, &reused })
+                if (juce::String where; ! same (reference, *image, where))
+                {
+                    ++differ;
+                    if (first.isEmpty())
+                    {
+                        first = "state " + juce::String (states) + " at " + where;
+                        // LYNX_EDITORBASECHECK_SAVE=<dir>: the pair (without | with the base) of the first difference
+                        if (const auto dir = juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORBASECHECK_SAVE", {}); dir.isNotEmpty())
+                        {
+                            juce::File (dir).createDirectory();
+                            juce::PNGImageFormat png;
+                            for (const auto& [file, picture] : { std::pair { id + "-without.png", &reference }, std::pair { id + "-with.png", image } })
+                                if (auto out = juce::File (dir).getChildFile (file).createOutputStream())
+                                    png.writeImageToStream (*picture, *out);
+                        }
+                    }
+                }
+        };
+        compare();
+        if (effect && visitEngine190zy != nullptr)
+        {
+            juce::Random random (190);
+            for (int state = 0; state < 4; ++state)
+            {
+                visitEngine190zy->editSong ([&random, state] (lynx::Song& song) {
+                    if (song.mixer.size() > 1 && ! song.mixer[1].effects.empty())
+                        for (auto& v : song.mixer[1].effects[0].params)
+                            v = state == 0 ? 0.0f : state == 1 ? 1.0f : random.nextFloat();
+                });
+                visitEngine190zy->dispatchPendingMessages();
+                compare();
+            }
+        }
+        else if (! effect)
+            for (int page = 1, pages = lynx::showChannelLayoutPage (c, 0); page < pages; ++page)
+            {
+                lynx::showChannelLayoutPage (c, page);
+                compare();
+            }
+        return id + "\t" + juce::String (using_) + "\t" + juce::String (states) + "\t" + juce::String (differ) + "\t" + first;
     }
 
     // ------------------------------------------------------------------------------------------------ --editorshots
@@ -517,7 +830,42 @@
         // message thread's instructions per paint (the median; platform::ThreadInstructions, Linux) go to <outdir>/paint.tsv:
         // the paint gate's measure for plugin editors (--paintbench draws the main views only)
         const auto paints = juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORSHOT_PAINTS", {}).getIntValue();
-        juce::StringArray paintRows { "slug\twidth\theight\tinstructions_median\tpaints" };
+        // (round 190zy-C, CI's editor-paint gate scripts/editor-paint-gate.sh: a last column, the paints' median thread CPU time in
+        // microseconds, for runners without the instruction counter)
+        juce::StringArray paintRows { "slug\twidth\theight\tinstructions_median\tpaints\tcpu_us_median" };
+        const auto baseCheck = juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORBASECHECK", {}) == "1"; // (round 190zy-A)
+        juce::StringArray baseRows { "slug\tbase_pictures\tstates\tdiffer\tfirst" };
+        // round 190zy-A: LYNX_EDITORBENCH=1: bench.tsv (see EditorBench190zy), first its "base" row: an empty opaque window
+        // of 600 x 400 on an engine like an effect's (the loop's, the window's and the engine's own floor)
+        editorBench190zy.reset();
+       #if JUCE_LINUX
+        if (juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORBENCH", {}) == "1")
+        {
+            editorBench190zy = std::make_unique<EditorBench190zy>();
+            editorBench190zy->heapStart = heapBytes190zy();
+            editorBench190zy->rssStart = rssBytes190zy();
+            editorBench190zy->ms = juce::jlimit (200, 20000, juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORBENCH_MS", "2000").getIntValue());
+            lynx::AudioEngine offline (false);
+            auto song = lynx::Song::makeDefault();
+            song.mixer.resize (2);
+            offline.setSong (std::move (song));
+            offline.dispatchPendingMessages();
+            struct Blank final : juce::Component
+            {
+                void paint (juce::Graphics& g) override { g.fillAll (lynx::theme::panel); }
+            };
+            benchOpenStart190zy (offline);
+            auto blank = std::make_unique<Blank>();
+            blank->setOpaque (true);
+            blank->setSize (600, 400);
+            blank->setVisible (true);
+            benchOpenEnd190zy();
+            const auto heapOpen = heapBytes190zy() - editorBench190zy->heap0, rssOpen = rssBytes190zy() - editorBench190zy->rss0;
+            editorBench190zy->pending = "base\t600\t400\t" + benchEditor190zy (*blank, 0, 0.0, heapOpen, rssOpen, -1);
+            blank.reset();
+            benchAfterClose190zy (offline);
+        }
+       #endif
         auto save = [&] (juce::Component& c, const juce::String& kind, const juce::String& name, const juce::String& note) {
             const auto id = kind + "-" + slug (name);
             if (c.getWidth() <= 0 || c.getHeight() <= 0)
@@ -526,24 +874,55 @@
                 ++failed;
                 return;
             }
+            // round 190zy-A: the bench's first paint (part of the open cost) and the memory after it, before the picture
+            long long firstPaint = -1, heapOpen = 0, rssOpen = 0;
+            double firstPaintMs = 0.0;
+            if (editorBench190zy != nullptr)
+            {
+                {
+                    const lynx::platform::ThreadInstructions counter;
+                    const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                    const auto i0 = counter.now();
+                    const auto image = lynx::shot::paint (c, lynx::theme::panel);
+                    const auto i1 = counter.now();
+                    firstPaintMs = juce::Time::getMillisecondCounterHiRes() - t0;
+                    firstPaint = i0 >= 0 && i1 >= i0 && image.isValid() ? i1 - i0 : -1;
+                } // (the picture itself freed before the memory is read)
+                heapOpen = heapBytes190zy() - editorBench190zy->heap0;
+                rssOpen = rssBytes190zy() - editorBench190zy->rss0;
+            }
             const auto file = outdir.getChildFile (id + ".png");
             saveSnapshot (c, file.getFullPathName());
+            long long paintMedian = -1;
             if (paints > 0)
             {
                 const lynx::platform::ThreadInstructions counter;
                 std::vector<long long> counts;
+                std::vector<double> cpuUs;
                 for (int r = 0; r < paints; ++r)
                 {
+                    const auto c0 = lynx::threadCpuSeconds();
                     const auto i0 = counter.now();
                     const auto image = lynx::shot::paint (c, lynx::theme::panel);
                     const auto i1 = counter.now();
+                    const auto c1 = lynx::threadCpuSeconds();
                     if (i0 >= 0 && i1 >= i0 && image.isValid())
                         counts.push_back (i1 - i0);
+                    if (image.isValid())
+                        cpuUs.push_back (1.0e6 * (c1 - c0));
                 }
                 std::sort (counts.begin(), counts.end());
+                std::sort (cpuUs.begin(), cpuUs.end());
+                paintMedian = counts.empty() ? -1 : counts[counts.size() / 2];
                 paintRows.add (id + "\t" + juce::String (c.getWidth()) + "\t" + juce::String (c.getHeight()) + "\t"
-                               + (counts.empty() ? juce::String ("-1") : juce::String ((juce::int64) counts[counts.size() / 2])) + "\t" + juce::String ((int) counts.size()));
+                               + (counts.empty() ? juce::String ("-1") : juce::String ((juce::int64) counts[counts.size() / 2])) + "\t" + juce::String ((int) counts.size())
+                               + "\t" + (cpuUs.empty() ? juce::String ("-1") : juce::String (cpuUs[cpuUs.size() / 2], 1)));
             }
+            if (editorBench190zy != nullptr)
+                editorBench190zy->pending = id + "\t" + juce::String (c.getWidth()) + "\t" + juce::String (c.getHeight()) + "\t"
+                                            + benchEditor190zy (c, firstPaint, firstPaintMs, heapOpen, rssOpen, paintMedian);
+            if (baseCheck) // (round 190zy-A, after the picture and the measures: it changes the editor's state)
+                baseRows.add (editorBaseCheck190zy (c, id, kind == "fx"));
             index.add (kind + "\t" + id + "\t" + name + "\t" + lynx::shot::file (file).getFileName() + "\t" + juce::String (c.getWidth()) + "\t"
                        + juce::String (c.getHeight()) + "\t" + note);
             ++made;
@@ -594,17 +973,38 @@
             song.mixer[1].effects.assign (1, *slot);
             offline.setSong (std::move (song));
             offline.dispatchPendingMessages();
+            benchOpenStart190zy (offline);
             auto editor = lynx::makeNativeEffectEditor (offline, 1, 0, 1.0f, 0);
             if (editor == nullptr)
                 continue;
             editor->setVisible (true);
             offline.dispatchPendingMessages();
+            benchOpenEnd190zy();
             save (*editor, "fx", variant, "native (round 190zj variant)");
+            editor.reset();
+            benchAfterClose190zy (offline);
         }
         editorShots190zv (outdir, wanted, save);
         outdir.getChildFile ("index.tsv").replaceWithText (index.joinIntoString ("\n") + "\n");
         if (paints > 0)
             outdir.getChildFile ("paint.tsv").replaceWithText (paintRows.joinIntoString ("\n") + "\n");
+        if (editorBench190zy != nullptr)
+        {
+            outdir.getChildFile ("bench.tsv").replaceWithText (editorBench190zy->rows.joinIntoString ("\n") + "\n");
+            // what the run left in memory after every editor closed, then after the skin's editor caches are emptied (as
+            // EditorCacheUse does a while after the last editor closes)
+            juce::String memory;
+            memory << "heap_kept_after_all_editors\t" << (heapBytes190zy() - editorBench190zy->heapStart) << "\nrss_kept_after_all_editors\t"
+                   << (rssBytes190zy() - editorBench190zy->rssStart) << "\n";
+            lynx::skin::releaseEditorCaches();
+            memory << "heap_kept_after_release\t" << (heapBytes190zy() - editorBench190zy->heapStart) << "\nrss_kept_after_release\t"
+                   << (rssBytes190zy() - editorBench190zy->rssStart) << "\n";
+            outdir.getChildFile ("memory.txt").replaceWithText (memory);
+        }
+        if (baseCheck)
+            outdir.getChildFile ("basecheck.tsv").replaceWithText (baseRows.joinIntoString ("\n") + "\n");
+        editorBench190zy.reset();
+        benchCounter190zy.reset();
         outdir.getChildFile ("textfit.txt").replaceWithText (textFitLog().joinIntoString ("\n") + "\n");
         const auto log = juce::SystemStats::getEnvironmentVariable ("LYNX_TEXTFIT_LOG", {});
         if (log.isNotEmpty())

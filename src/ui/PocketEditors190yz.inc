@@ -623,10 +623,18 @@ private:
         const auto shape = juce::jlimit (0, 6, (int) std::round (6.0f * v (0)));
         juce::Path curve;
         const int n = 160;
+        // round 190zy-A: the curve's points depend on the shape and the two knobs only, and each costs waveshaperCurve's
+        // 40,000 settling ticks: worked out once per setting (the same values), not at every paint
+        if (const auto key = std::make_tuple (shape, v (e.p), v (e.py)); key != curveKey)
+        {
+            curveKey = key;
+            for (int k = 0; k <= n; ++k)
+                curveOut[(std::size_t) k] = juce::jlimit (-1.0f, 1.0f, pocket::waveshaperCurve (shape, -1.0f + 2.0f * (float) k / (float) n, v (e.p), v (e.py)));
+        }
         for (int k = 0; k <= n; ++k)
         {
             const auto in = -1.0f + 2.0f * (float) k / (float) n;
-            const auto out = juce::jlimit (-1.0f, 1.0f, pocket::waveshaperCurve (shape, in, v (e.p), v (e.py)));
+            const auto out = curveOut[(std::size_t) k];
             const auto cx = r.getX() + r.getWidth() * (in + 1.0f) * 0.5f, cy = r.getBottom() - r.getHeight() * (out + 1.0f) * 0.5f;
             if (k == 0) curve.startNewSubPath (cx, cy); else curve.lineTo (cx, cy);
         }
@@ -640,6 +648,8 @@ private:
         const auto r = px (el.r);
         set ({ { el.p, juce::jlimit (0.0f, 1.0f, (at.x - r.getX()) / r.getWidth()) }, { el.py, juce::jlimit (0.0f, 1.0f, (r.getBottom() - at.y) / r.getHeight()) } });
     }
+    std::tuple<int, float, float> curveKey { -1, 0.0f, 0.0f }; // (round 190zy-A: the curve below was worked out for)
+    std::array<float, 161> curveOut {};
 };
 
 // ================================================================================================================

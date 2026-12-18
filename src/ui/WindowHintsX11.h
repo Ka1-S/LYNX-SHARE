@@ -27,6 +27,9 @@ bool requestFrame (void* window, int timeoutMs);
 // unchanged so the window manager gets a PropertyNotify for it; and both names as the X server has them (checks)
 void setName (void* window, const juce::String& title);
 juce::String readNames (void* window);
+// Round 190zy-C: what JUCE has drawn so far goes to the X server now (XFlush), before the message thread is busy for long
+// (a plugin's editor being made under its "Loading" frame)
+void flush();
 
 struct Read
 {

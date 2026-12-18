@@ -422,8 +422,10 @@ void applyOwnership (juce::Component& window)
             // (Image::getPixelAt, then a colour and a mask pixmap) and sends it as _NET_WM_ICON: the 512 px logo cost ~90 M
             // instructions (~25 ms) on every editor window opened, 90 % of a native editor's open. A 128 px icon (what a
             // task bar or a window switcher shows) is 16 times less, and a window keeps the one its native window got.
+            // (round 190zy-C: "lynxIconLater": a plugin window opening loading gets it once its frame is on the screen,
+            // applyWindowIconNow: the first icon of a session is ~8 ms, the logo decoded and scaled)
             const auto stamp = (juce::int64) (juce::pointer_sized_int) peer;
-            if ((juce::int64) window.getProperties().getWithDefault ("lynxIconPeer", 0) != stamp)
+            if ((juce::int64) window.getProperties().getWithDefault ("lynxIconPeer", 0) != stamp && ! (bool) window.getProperties()["lynxIconLater"])
             {
                 peer->setIcon (logoAt (128));
                 window.getProperties().set ("lynxIconPeer", stamp);
@@ -1236,6 +1238,23 @@ void linkedWindowFocused (juce::Component& window)
 void forwardUnusedPluginKeys (juce::Component& window)
 {
     window.addKeyListener (&keyForwarder()); // (JUCE adds it once)
+}
+
+void applyWindowIconNow (juce::Component& window)
+{
+    if (! window.getProperties().contains ("lynxIconLater"))
+        return;
+    window.getProperties().remove ("lynxIconLater");
+   #if JUCE_LINUX || JUCE_BSD
+    if (auto* top = dynamic_cast<juce::TopLevelWindow*> (&window); top != nullptr && ! nativechild::isAttached (window))
+        if (auto* peer = top->getPeer())
+            if (const auto stamp = (juce::int64) (juce::pointer_sized_int) peer;
+                (juce::int64) window.getProperties().getWithDefault ("lynxIconPeer", 0) != stamp)
+            {
+                peer->setIcon (logoAt (128));
+                window.getProperties().set ("lynxIconPeer", stamp);
+            }
+   #endif
 }
 
 void keepAboveMainWindow (juce::Component& window)

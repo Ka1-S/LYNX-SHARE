@@ -63,6 +63,11 @@ void closeAll();
 // attach. A stand-in plugin that calls itself VST3 opens its window; its editor must first count as showing from the
 // message loop after open() returned, with the window's native window there. "OK" or "ERROR ...", the steps in `log`.
 juce::String deferredAttachCheck (juce::String& log);
+// Round 190zy-C (owner decision L4 A): --selftest "stab190xd" #7b: a stand-in plugin whose editor takes 300 ms to make opens
+// with FL's wrapper: open() returns at once with the frame showing "Loading <plugin>..." (no editor made yet), the editor
+// is made from the message loop after that frame was painted and then fills the frame at its own size. "OK" or "ERROR ...",
+// the steps in `log`; `loadingPng` (optional): a picture of the frame while it loads.
+juce::String loadingFrameCheck (juce::String& log, const juce::File& loadingPng = {});
 // Closes now the windows whose plugin is no longer in the song (removed, replaced, its channel deleted); a timer
 // also does it on its own while a window is open.
 void closeOrphans();

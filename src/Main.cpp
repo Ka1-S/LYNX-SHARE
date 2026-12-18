@@ -490,6 +490,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "core/Reeverb2.h"
 #include "core/VoiceTools.h"
 #include "platform/ThreadInstructions.h" // (rollup step 9: --paintbench counts instructions)
+#include "ui/ColourPicker.h" // (round 190zy, issue #528: ui::paintCaches528 for --settingsscroll190zy pair shots)
 #include "ui/FacetEqEditor.h"
 #include "core/RackRenderer.h"
 #include "ui/ProEditors.h"
@@ -7462,6 +7463,15 @@ public:
             const auto i = args.indexOf ("--editorshots");
             const auto only = args.contains ("--only") ? args[args.indexOf ("--only") + 1].unquoted() : juce::String();
             setApplicationReturnValue (runEditorShots190wi (juce::File (args[i + 1].unquoted()), only) ? 0 : 1);
+            quit();
+            return;
+        }
+        // --settingsscroll190zy <report.tsv> [page,page...] (round 190zy, issue #528): src/Settings528Bench190zy.inc
+        if (args.contains ("--settingsscroll190zy"))
+        {
+            const auto i = args.indexOf ("--settingsscroll190zy");
+            const auto only = args.size() > i + 2 && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            setApplicationReturnValue (settingsScroll190zy (juce::File (args[i + 1].unquoted()), only) ? 0 : 1);
             quit();
             return;
         }
@@ -27717,6 +27727,7 @@ private:
 #include "Paint190zoBCheck.inc" // round 190zo-B: the Pro editors' paint shortcuts give the same pixels
 #include "PianoRoll190zsBCheck.inc" // round 190zs-B (issue #523): Porta toggle, carried note properties, the drag strip
 #include "Create190zoBBench.inc" // round 190zo-B: native instrument creation on the UI path (--createbench190zob)
+#include "Settings528Bench190zy.inc" // round 190zy (issue #528): a Settings page's scroll frame cost (--settingsscroll190zy)
 #include "FlCache190zsBBench.inc" // round 190zs-B (follow-up 5b): makeChannel with and without the FL file cache
 #include "PresetLoad190yw.inc" // round 190yw: --presetload (audit G-presets:3.0)
 #include "AutoModesShot190pa.inc" // round 190pa

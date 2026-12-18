@@ -9,6 +9,10 @@ namespace lynx::ui
 // LYNX's colour picker (round 162d, issues #8 / #9): a hue/saturation wheel, a brightness strip, H / S / V sliders, a
 // hex field and a before/after preview. Used by Options › Theme (accent, background, workspace) and by the
 // "Rename and color" dialogs of mixer tracks, channels, patterns and playlist tracks.
+// Issue #528 (round 190zy): the Theme page's picture caches (the colour wheel, the preset thumbnails) are used while
+// this is true (default); the pair shots switch it off to draw the before picture in the same build.
+bool& paintCaches528() noexcept;
+
 class ColourPicker final : public juce::Component
 {
 public:

@@ -16,6 +16,9 @@ class Workspace;
 // without staying above other programs: on Windows, the main window becomes their "owner".
 void setMainWindowForOwnership (juce::Component* mainWindow);
 void keepAboveMainWindow (juce::Component& window); // call after the window is visible; sets the LYNX icon
+// Round 190zy-C (Linux / BSD): a window given the property "lynxIconLater" before keepAboveMainWindow gets the LYNX icon only
+// here (a plugin window opening with its "Loading" frame: after that frame was painted). Elsewhere it only drops the property.
+void applyWindowIconNow (juce::Component& window);
 // (it stays owned when JUCE recreates the native window later, e.g. setResizable after it is shown)
 // The main window's native handle (HWND / X11 Window id; nullptr without one): a plugin's window in a separate
 // process is kept above it (round 162d).

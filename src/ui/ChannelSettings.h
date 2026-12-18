@@ -119,4 +119,8 @@ int showChannelLayoutPage (juce::Component& frame, int page);
 // the synth and the sampler, the Envelope / instrument tab — editing the node `locate` finds. Null: no page for it.
 bool hasNodeEditor (const ChannelDef& channel) noexcept;
 std::unique_ptr<juce::Component> makeNodeChannelFrame (AudioEngine& engine, std::function<ChannelDef* (Song&)> locate);
+// round 190zy-A: the designed plugin pages' static base picture (background, canvas, sections) on / off (off: drawn as
+// before; the editor shots' base check), and how many pages inside `c` drew from it in their last paint
+void setChannelPanelBasePicture (bool on);
+int channelPanelsUsingBasePicture (juce::Component& c);
 } // namespace lynx

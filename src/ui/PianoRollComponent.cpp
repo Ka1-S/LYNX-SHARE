@@ -55,6 +55,7 @@
 #include "core/Rack.h"
 
 #include <array>
+#include <cstdlib>
 #include "engine/MidiFileIo.h"
 #include "engine/Mp3Format.h"
 #include "core/PianoRollTools.h"
@@ -1719,6 +1720,15 @@ void PianoRollComponent::paintOverview (juce::Graphics& g, juce::Rectangle<float
     }
 }
 
+int PianoRollComponent::initialTimeSegments()
+{
+    // round 190zy-C: LYNX_PR_TIME_SEGMENTS=<0..4> sets the start value for measurements (--paintbench reads no ui-options.txt;
+    // the paint gate compares Time segments None / 4 bars with one build); the user's choice (ui-options.txt) wins as before
+    if (const auto* v = std::getenv ("LYNX_PR_TIME_SEGMENTS"); v != nullptr && v[0] >= '0' && v[0] <= '4' && v[1] == 0)
+        return v[0] - '0';
+    return 3; // FL 2026's default, 4 bars (owner decision G2 B: the paint gate passed with it, worst +0.71 %)
+}
+
 bool PianoRollComponent::liveNotes() const { return fitKeysToNotes && ! liveNoteColour.isTransparent() && theme::livelook::active(); }
 
 void PianoRollComponent::paint (juce::Graphics& g)
@@ -1789,17 +1799,34 @@ void PianoRollComponent::paint (juce::Graphics& g)
     // issue #205 (round 190lw): a selected note's row band (FL 2026 capture: BANDNOTE)
     const auto rowBand = [] (juce::Colour row, bool live) { return row.interpolatedWith (textPrimary, live ? 0.10f : 0.10f); };
 
-    auto drawVerticalGrid = [&] (juce::Rectangle<int> area) {
+    // round 190zy-C (owner decision G2 B): View › Time segments' shade drawn in the grid's own solid fills (see the grid
+    // below); set there: whether it is, and the lines' shaded colours
+    auto solidShade = false;
+    juce::Colour prBarShaded, prBeatShaded, prStepShaded;
+
+    auto drawVerticalGrid = [&] (juce::Rectangle<int> area, bool shaded = false) {
         // grid lines: bar > beat > snap (unless too dense)
         const auto step = snapGrid * pixelsPerTick >= 6.0 ? snapGrid : (std::int64_t) ppq;
         const auto first = (std::int64_t) std::floor (scrollTicks / (double) step);
         const auto last = (std::int64_t) std::ceil (xToTick (area.getRight()) / (double) step);
+        std::size_t span = 0; // (the lines go left to right, as the shaded spans)
 
         for (auto i = first; i <= last; ++i)
         {
             const auto tick = i * step;
             const auto x = (float) tickToX ((double) tick);
-            g.setColour (tick % bar == 0 ? prBar : tick % ppq == 0 ? prBeat : prStep);
+            const auto kind = tick % bar == 0 ? 0 : tick % ppq == 0 ? 1 : 2;
+            auto inShade = false;
+            if (shaded && solidShade)
+            {
+                while (span < shadeSpans.size() && shadeSpans[span].c1 <= (int) x)
+                    ++span;
+                inShade = span < shadeSpans.size() && shadeSpans[span].c0 <= (int) x;
+            }
+            if (inShade)
+                g.setColour (kind == 0 ? prBarShaded : kind == 1 ? prBeatShaded : prStepShaded);
+            else
+                g.setColour (kind == 0 ? prBar : kind == 1 ? prBeat : prStep);
             g.drawVerticalLine ((int) x, (float) area.getY(), (float) area.getBottom());
         }
     };
@@ -1819,6 +1846,114 @@ void PianoRollComponent::paint (juce::Graphics& g)
     {
         juce::Graphics::ScopedSaveState state (g);
         g.reduceClipRegion (grid);
+
+        // round 190zx (FL's View › Time segments, FL 2026 capture raw/fl-pr-ts-*.png): every other segment about 6 levels
+        // darker over the rows and their lines (FL: 52 -> 46; LYNX's darker rows 28 -> 22); 4 bars by default; Markers: between the pattern's
+        // time markers (FL shades the whole roll while there are none). The segments in view, left to right.
+        // Round 190zy-C (owner decision G2 B): that shade was a translucent black over the whole grid height per segment,
+        // a blending pass over half the grid (+32 % of Live's Patience piano roll frame with 4 bars). Now the columns a
+        // segment covers wholly get the rows, the lines and the empty grid in their shaded colours (the same blend of each
+        // opaque colour, worked out once: the same pixels), and only a segment's two edge columns, which it may cover in
+        // part, are blended as before. LYNX_PAINT_SAVINGS=0, a scaled or GPU context, a translucent theme colour: as before.
+        const auto shadeOn = timeSegments > 0 && ! liveLookNotes;
+        const auto segmentShade = juce::Colours::black.withAlpha (0.2f);
+        shadeSpans.clear();
+        if (shadeOn)
+        {
+            const auto fromTick = (std::int64_t) std::floor (xToTick (grid.getX())), toTick = (std::int64_t) std::ceil (xToTick (grid.getRight()));
+            const auto add = [&] (std::int64_t a, std::int64_t b) {
+                const auto x0 = std::max ((float) grid.getX(), (float) tickToX ((double) a)), x1 = std::min ((float) grid.getRight(), (float) tickToX ((double) b));
+                if (x1 > x0)
+                {
+                    const juce::Rectangle<float> r (x0, (float) grid.getY(), x1 - x0, (float) grid.getHeight());
+                    // the columns it covers wholly: past the column of its left edge, before the column of its right edge
+                    shadeSpans.push_back ({ r, (int) std::floor (r.getX()) + 1, (int) std::floor (r.getRight()) });
+                }
+            };
+            if (timeSegments == 4)
+            {
+                // (the markers in tick order without a container: the next one after `from` each time; a pattern has few)
+                std::int64_t from = std::min<std::int64_t> (fromTick, 0) - 1;
+                for (int i = 0; from <= toTick; ++i)
+                {
+                    auto to = std::numeric_limits<std::int64_t>::max();
+                    for (const auto& m : pattern.markers)
+                        if (m.tick > from && m.tick < to)
+                            to = m.tick;
+                    const auto end = to == std::numeric_limits<std::int64_t>::max() ? std::max (toTick, from) + 1 : to;
+                    if (i % 2 == 0)
+                        add (from, end);
+                    from = end;
+                }
+            }
+            else
+            {
+                const auto unit = timeSegments == 1 ? (std::int64_t) ppq : timeSegments == 2 ? (std::int64_t) bar : (std::int64_t) bar * 4;
+                if (unit > 0)
+                    for (auto i = (std::int64_t) std::floor ((double) fromTick / (double) unit); i * unit <= toTick; ++i)
+                        if ((i & 1) != 0)
+                            add (i * unit, (i + 1) * unit);
+            }
+        }
+        const auto shadePixel = segmentShade.getPixelARGB();
+        // an opaque colour as the shade's blend leaves it (JUCE's software renderer: PixelARGB::blend, what the fill did)
+        const auto shaded = [shadePixel] (juce::Colour c) {
+            auto p = c.getPixelARGB();
+            p.blend (shadePixel);
+            return juce::Colour (p);
+        };
+        // (the CPU renderer at one pixel per unit only: there the blend's result is known to the bit and every fill covers whole
+        // pixels. Scaled, a fill's edges are anti-aliased and the pieces would seam; Direct2D / CoreGraphics blend on their own)
+        auto& context = g.getInternalContext();
+        solidShade = ! shadeSpans.empty() && ui::paintSavings() && dynamic_cast<juce::LowLevelGraphicsSoftwareRenderer*> (&context) != nullptr
+                     && context.getPhysicalPixelScaleFactor() == 1.0f && bg1.isOpaque() && rowWhite.isOpaque() && rowBlack.isOpaque()
+                     && textPrimary.isOpaque() && prBar.isOpaque() && prBeat.isOpaque() && prStep.isOpaque();
+        if (solidShade)
+        {
+            prBarShaded = shaded (prBar);
+            prBeatShaded = shaded (prBeat);
+            prStepShaded = shaded (prStep);
+        }
+        // [x0, x1) x [y, y + h) in `c` (opaque), the wholly shaded columns in its shaded colour
+        // (only the part inside what this paint may change: a playhead column repaint is 14 px wide)
+        const auto clipLeft = dirtyArea.getX(), clipRight = dirtyArea.getRight();
+        const auto fillRun = [&] (juce::Colour c, int x0, int x1, int y, int h) {
+            x0 = std::max (x0, clipLeft);
+            x1 = std::min (x1, clipRight);
+            if (x1 <= x0)
+                return;
+            auto x = x0;
+            auto dark = c;
+            auto darkMade = false;
+            for (const auto& s : shadeSpans)
+            {
+                if (s.c1 <= x || s.c0 >= s.c1)
+                    continue;
+                if (s.c0 >= x1)
+                    break;
+                const auto a = std::max (s.c0, x), b = std::min (s.c1, x1);
+                if (a > x)
+                {
+                    g.setColour (c);
+                    g.fillRect (x, y, a - x, h);
+                }
+                if (! darkMade)
+                {
+                    dark = shaded (c);
+                    darkMade = true;
+                }
+                g.setColour (dark);
+                g.fillRect (a, y, b - a, h);
+                x = b;
+            }
+            if (x1 > x)
+            {
+                g.setColour (c);
+                g.fillRect (x, y, x1 - x, h);
+            }
+        };
+        // the rows' vertical runs (the grid outside them shows bg1, shaded as well)
+        shadeRowRuns.clear();
 
         const auto autoRows = isAutoScale();
         const auto chosenScale = scaleIndex() > 0; // (round 190kd: read once per paint, not per row)
@@ -1878,10 +2013,22 @@ void PianoRollComponent::paint (juce::Graphics& g)
                 row = rowBand (row, liveLookNotes);
             else if (key == hover.key && drag == Drag::none)
                 row = row.interpolatedWith (textPrimary, 0.04f); // the row under the mouse
+            if (solidShade)
+            {
+                if (! shadeRowRuns.empty() && shadeRowRuns.back().first == y + rowHeight)
+                    shadeRowRuns.back().first = y; // (the next key's row lies right above: one run)
+                else
+                    shadeRowRuns.push_back ({ y, y + rowHeight });
+            }
             if (regionRows.empty())
             {
-                g.setColour (row);
-                g.fillRect (grid.getX(), y, grid.getWidth(), rowHeight);
+                if (solidShade)
+                    fillRun (row, grid.getX(), grid.getRight(), y, rowHeight);
+                else
+                {
+                    g.setColour (row);
+                    g.fillRect (grid.getX(), y, grid.getWidth(), rowHeight);
+                }
             }
             else
                 for (const auto& r : regionRows)
@@ -1896,61 +2043,73 @@ void PianoRollComponent::paint (juce::Graphics& g)
                         else if (key == hover.key && drag == Drag::none)
                             shade = shade.interpolatedWith (textPrimary, 0.04f);
                     }
-                    g.setColour (shade);
-                    g.fillRect (r.x0, y, r.x1 - r.x0, rowHeight);
+                    if (solidShade)
+                        fillRun (shade, r.x0, r.x1, y, rowHeight);
+                    else
+                    {
+                        g.setColour (shade);
+                        g.fillRect (r.x0, y, r.x1 - r.x0, rowHeight);
+                    }
                 }
             // (round 190jn: Live's darker line under each row; round 190jo FM-15: FL's 1 px line under every row, the note
             // sits above it)
             if (liveLookNotes || rowHeight >= 10)
             {
-                g.setColour (liveLookNotes ? juce::Colour (0xff3d4548) : prStep);
-                g.drawHorizontalLine (y + rowHeight - 1, (float) grid.getX(), (float) grid.getRight());
+                if (solidShade) // (the Live look never shades)
+                    fillRun (prStep, grid.getX(), grid.getRight(), y + rowHeight - 1, 1);
+                else
+                {
+                    g.setColour (liveLookNotes ? juce::Colour (0xff3d4548) : prStep);
+                    g.drawHorizontalLine (y + rowHeight - 1, (float) grid.getX(), (float) grid.getRight());
+                }
             }
 
             if (! padRows.empty() || key % 12 == (folded() ? scaleRoot() : 0)) // folded: the octave line under each root (pads: each row)
             {
-                g.setColour (prBeat);
-                g.drawHorizontalLine (y + rowHeight - 1, (float) grid.getX(), (float) grid.getRight());
-            }
-        }
-
-        drawVerticalGrid (grid);
-        // round 190zx (FL's View › Time segments, FL 2026 capture raw/fl-pr-ts-*.png): every other segment about 6 levels
-        // darker over the rows and their lines (FL: 52 -> 46; LYNX's darker rows 28 -> 22); None by default (owner decision G2: FL's 4 bars costs paint);
-        // Markers: between the pattern's time markers (FL shades the whole roll while there are none)
-        if (timeSegments > 0 && ! liveLookNotes)
-        {
-            const auto shade = juce::Colours::black.withAlpha (0.2f);
-            const auto fromTick = (std::int64_t) std::floor (xToTick (grid.getX())), toTick = (std::int64_t) std::ceil (xToTick (grid.getRight()));
-            const auto fill = [&] (std::int64_t a, std::int64_t b) {
-                const auto x0 = std::max ((float) grid.getX(), (float) tickToX ((double) a)), x1 = std::min ((float) grid.getRight(), (float) tickToX ((double) b));
-                if (x1 > x0)
-                    g.fillRect (juce::Rectangle<float> (x0, (float) grid.getY(), x1 - x0, (float) grid.getHeight()));
-            };
-            g.setColour (shade);
-            if (timeSegments == 4)
-            {
-                // (the markers in tick order without a container: the next one after `from` each time; a pattern has few)
-                std::int64_t from = std::min<std::int64_t> (fromTick, 0) - 1;
-                for (int i = 0; from <= toTick; ++i)
+                if (solidShade)
+                    fillRun (prBeat, grid.getX(), grid.getRight(), y + rowHeight - 1, 1);
+                else
                 {
-                    auto to = std::numeric_limits<std::int64_t>::max();
-                    for (const auto& m : pattern.markers)
-                        if (m.tick > from && m.tick < to)
-                            to = m.tick;
-                    const auto end = to == std::numeric_limits<std::int64_t>::max() ? std::max (toTick, from) + 1 : to;
-                    if (i % 2 == 0)
-                        fill (from, end);
-                    from = end;
+                    g.setColour (prBeat);
+                    g.drawHorizontalLine (y + rowHeight - 1, (float) grid.getX(), (float) grid.getRight());
                 }
             }
-            else
+        }
+        if (solidShade)
+        {
+            // the grid outside the rows shows bg1 (the frame's first fill): shaded there too
+            std::sort (shadeRowRuns.begin(), shadeRowRuns.end());
+            auto top = grid.getY();
+            for (const auto& [from, to] : shadeRowRuns)
             {
-                const auto unit = timeSegments == 1 ? (std::int64_t) ppq : timeSegments == 2 ? (std::int64_t) bar : (std::int64_t) bar * 4;
-                if (unit > 0)
-                    for (auto i = (std::int64_t) std::floor ((double) fromTick / (double) unit); i * unit <= toTick; ++i)
-                        if ((i & 1) != 0)
-                            fill (i * unit, (i + 1) * unit);
+                if (from > top)
+                    fillRun (bg1, grid.getX(), grid.getRight(), top, std::min (from, grid.getBottom()) - top);
+                top = std::max (top, to);
+            }
+            if (grid.getBottom() > top)
+                fillRun (bg1, grid.getX(), grid.getRight(), top, grid.getBottom() - top);
+        }
+
+        drawVerticalGrid (grid, true);
+        // the Time segments' shade (see above): the edge columns of each segment, or the whole of it the way it was drawn
+        if (! shadeSpans.empty())
+        {
+            g.setColour (segmentShade);
+            for (const auto& s : shadeSpans)
+            {
+                if (! solidShade)
+                {
+                    g.fillRect (s.rect);
+                    continue;
+                }
+                for (const auto column : { s.c0 - 1, s.c1 })
+                {
+                    if ((column == s.c1 && s.c1 == s.c0 - 1) || column < clipLeft || column >= clipRight)
+                        continue; // (a segment inside one column: done once; a column this paint does not change)
+                    const juce::Graphics::ScopedSaveState edge (g);
+                    g.reduceClipRegion (column, grid.getY(), 1, grid.getHeight());
+                    g.fillRect (s.rect);
+                }
             }
         }
         paintBackgroundWave (g, grid);
