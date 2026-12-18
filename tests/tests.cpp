@@ -18614,3 +18614,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "LiveAutoFilter190zvATests.inc" // round 190zv-A (0.1.35 B4 Live rows): Live Auto Filter modulation laws (Peak Controller / Filter, revision 24)
 #include "Engine191aTests.inc" // round 191a (0.1.35 engine part 11): hosted VST3 / CLAP / VST2 parameters move inside their units (RackState::unitSplit, revision 23 LYNX songs); revision 22 / FL keep the old law
 #include "Cpu191aCTests.inc" // round 191a-C (0.1.35 engine part 11, B2): exact CPU wins (Pocket SuperSaw hold, Ember paired post, Quell band law)
+#include "Stretch191aATests.inc" // round 191a-A (0.1.35 engine part 11): General's percussive law switched off (STRICT gate), revision 23 = 22 bit for bit
