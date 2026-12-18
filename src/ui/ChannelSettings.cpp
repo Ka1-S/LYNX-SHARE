@@ -1,4 +1,5 @@
 #include "core/ChoiceText.h" // round 190zz (item 1e on the generator pages)
+#include "ui/I18nEntry.h"
 #include <unordered_map>
 #include <optional>
 #include "engine/SafeText.h"
@@ -553,9 +554,10 @@ static juce::String choiceShown190zz (const plugui::LayoutItem& item, const std:
     if (o < 0 || o >= (int) labels.size())
         return {};
     const auto find = [] (const std::string& key) -> std::optional<std::string> {
-        const auto k = lynx::utf8text::toJuce (key);
-        const auto t = tr (k);
-        return t == k ? std::nullopt : std::optional<std::string> (t.toStdString());
+        // (as the effect editors' tableText: an entry that keeps the English text counts, ui/I18nEntry.h)
+        if (const auto t = lynx::trEntry (lynx::utf8text::toJuce (key)))
+            return t->toStdString();
+        return std::nullopt;
     };
     return lynx::utf8text::toJuce (lynx::choicetext::shown (find, item.param != nullptr ? item.param : "", item.options != nullptr ? item.options : "",
                                                             labels, (std::size_t) o));
