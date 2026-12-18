@@ -1185,6 +1185,10 @@ struct ChannelDef
     // (25 and 26: not used; they were set aside for rounds 190zu and 190zy, which needed none of their own.)
     // 27 (round 190zz-B, ledger G-samplerFormats 194524): the SoundFont volume envelope on FL's / FluidSynth's 960 cB scale
     // (decay / release over 96 dB, sustain 0.96 x cB; core/SoundFont.h envelope96Rev).
+    // 28 (round 191g-B, A-GMS:4.0:610f30): GMS's song lock of a tempo-synced LFO sets the first LFO's phase for either LFO,
+    // as FL's GMS does (both locks write LFO 1's phase; LFO 2's own phase only runs on), so a synced LFO 2 drives LFO 1's
+    // phase while the song plays (FL's "Prophet Alive LS": its sync-ratio LFO follows LFO 2's 8-beat phase). The default
+    // below stays 27 (the parent sets it).
     int engineRev = 27;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth

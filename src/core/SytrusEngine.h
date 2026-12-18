@@ -31,6 +31,8 @@ namespace testing
 {
 // the engine's radix-2 FFT (tests: its SSE2 butterflies give the scalar loop's bits)
 void fft (std::vector<std::complex<double>>& a, bool inverse);
+// irfft of n points of a spectrum 0 above bin `top` (bandLimited's path); top >= n: the full irfft
+void irfft (const std::vector<std::complex<double>>& X, std::size_t n, std::size_t top, std::vector<double>& y);
 }
 
 // Parses a Sytrus plugin state (record 0xD5 of an FL project, or an .fst's state) of any version FL's presets use (5…25;

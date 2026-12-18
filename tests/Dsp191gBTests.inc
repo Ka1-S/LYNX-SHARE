@@ -60,6 +60,44 @@ TEST (dsp191gb_sytrus_fft_vector_butterflies_are_the_scalar_bits)
         }
 }
 
+TEST (dsp191gb_sytrus_band_irfft_is_the_full_irfft)
+{
+    using cd = std::complex<double>;
+    // bandLimited's tables: a spectrum that is 0 above bin `top` (some of the zeros negative, as X · 0 can give), its
+    // band-pruned irfft against the full one, at the scalar and the vector dispatch: every value equal (a zero may
+    // differ in sign only, which the tables turn into +0)
+    int checked = 0, unequal = 0;
+    for (const std::size_t n : { (std::size_t) 4096, (std::size_t) 16384 })
+        for (const std::size_t top : { (std::size_t) 0, (std::size_t) 1, (std::size_t) 7, (std::size_t) 50, (std::size_t) 333,
+                                       (std::size_t) 1000, n / 4, n / 2 - 2, n / 2 - 1, n / 2 })
+        {
+            std::vector<cd> X (n / 2 + 1);
+            std::uint32_t rng = 0x9e3779b9u + (std::uint32_t) (n + top);
+            for (std::size_t k = 0; k <= n / 2; ++k)
+            {
+                rng = rng * 1664525u + 1013904223u;
+                const auto re = ((double) (rng >> 8) / 16777216.0 - 0.5) / (1.0 + (double) k);
+                rng = rng * 1664525u + 1013904223u;
+                const auto im = ((double) (rng >> 8) / 16777216.0 - 0.5) / (1.0 + (double) k);
+                X[k] = k <= top ? cd (re, im) : cd ((rng & 1) ? -0.0 : 0.0, (rng & 2) ? -0.0 : 0.0);
+            }
+            for (const int level : { (int) lynx::cpu::baseline, -1 })
+            {
+                std::vector<double> full, band;
+                codegen190kz::atLevel (level, [&] { lynx::sytrus::testing::irfft (X, n, n, full); return 0; });
+                codegen190kz::atLevel (level, [&] { lynx::sytrus::testing::irfft (X, n, top, band); return 0; });
+                CHECK (full.size() == n && band.size() == n);
+                for (std::size_t i = 0; i < n && i < band.size(); ++i)
+                    if (! (full[i] == band[i]))
+                        ++unequal;
+                ++checked;
+            }
+        }
+    std::printf ("  band irfft: %d spectra, %d values unequal\n", checked, unequal);
+    CHECK (checked == 40);
+    CHECK (unequal == 0);
+}
+
 TEST (dsp191gb_sytrus_renders_the_scalar_bits)
 {
     using namespace lynx;
@@ -83,4 +121,43 @@ TEST (dsp191gb_helix_paired_filters_are_the_scalar_bits)
     std::printf ("  Helix: %d bank presets at both levels, %d differ\n", played, differ);
     CHECK (played >= 10);
     CHECK (differ == 0);
+}
+
+// GMS, ChannelDef revision 28 (A-GMS:4.0:610f30): FL's song lock of a tempo-synced LFO writes LFO 1's phase for either LFO
+// (FUN_1800f5f00 hands FUN_1800efb10 LFO 1's phase address twice). "Prophet Alive LS" (LFO 1 free on the sync ratio,
+// LFO 2 synced 8 beats) plays differently from 28 while the song plays; stopped, and for a preset without a synced LFO 2
+// ("Synth Epic Builder"), 28 plays as 27 bit for bit.
+TEST (dsp191gb_gms_synced_lfo2_locks_lfo1_from_revision_28)
+{
+    using namespace lynx;
+    if (realFlpDir.empty())
+        return;
+    const auto dir = std::filesystem::path (realFlpDir) / "Patches" / "Plugin presets" / "Generators" / "GMS";
+    auto load = [&] (const char* rel) {
+        const auto path = dir / rel;
+        return std::filesystem::exists (path) ? natives::channelFromPresetFile (InstrumentKind::gms, path.string(), natives142::flAccess())
+                                              : std::nullopt;
+    };
+    const auto prophet = load ("Leads & Synths/Prophet Alive LS.gmsynth"), epic = load ("WiseLabs/Synth Epic Builder.gmsynth");
+    if (! prophet || ! epic)
+    {
+        std::printf ("  GMS presets not here (they come from FL's install)\n");
+        return;
+    }
+    auto run = [&] (const std::optional<ChannelDef>& preset, int rev, bool playing) {
+        auto d = *preset;
+        d.engineRev = rev;
+        auto inst = makeInstrument (d.instrument);
+        if (inst == nullptr)
+            return std::vector<float> {};
+        inst->prepare (44100.0);
+        inst->configure (d, 120.0);
+        return engine190yg::run (*inst, { 256 }, playing, engine190yg::song());
+    };
+    const auto p27 = run (prophet, 27, true), p28 = run (prophet, 28, true);
+    CHECK (! p27.empty() && noflnatives190rh::rms (p27) > 1e-4);
+    CHECK (p27 != p28);
+    CHECK (run (prophet, 27, false) == run (prophet, 28, false)); // (stopped: no song lock)
+    CHECK (run (epic, 27, true) == run (epic, 28, true));         // (no synced LFO 2: nothing moves)
+    std::printf ("  Prophet Alive rms revision 27 %.5f, 28 %.5f\n", noflnatives190rh::rms (p27), noflnatives190rh::rms (p28));
 }
