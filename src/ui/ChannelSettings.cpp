@@ -1836,7 +1836,7 @@ private:
             baseKey = std::move (key);
             baseImage = {};
             fontsAfterSections.clear();
-            baseUsable = true; // (the whole-paint check below decides)
+            baseUsable = ! baseOverlapsEarlierItem(); // (and then the whole-paint check below)
             if (baseUsable)
             {
                 // (drawn at the panel's place in its window, as on screen: gradients round by device coordinates)
@@ -1870,6 +1870,19 @@ private:
             return false;
         g.drawImageAt (baseImage, 0, 0);
         return true;
+    }
+    // an item listed ahead of a section or well whose own rectangle meets it: what it draws there may move with a value,
+    // which the whole-paint check sees in one state only
+    bool baseOverlapsEarlierItem() const
+    {
+        const auto& items = layout->items;
+        for (int i = 0; i < (int) items.size(); ++i)
+            if (inBase (items[(std::size_t) i]))
+                for (int k = 0; k < i; ++k)
+                    if (! inBase (items[(std::size_t) k]) && items[(std::size_t) k].type != plugui::Item::section && conditionHolds (items[(std::size_t) k])
+                        && layoutRect (items[(std::size_t) k]).intersects (layoutRect (items[(std::size_t) i]).expanded (2.0f)))
+                        return true;
+        return false;
     }
     int baseMode = 0; // (1: paint() without the picture, 2: with the one made, as it is: samePaints)
     // the font a section's title leaves in the Graphics (drawn once into a 1 px picture; kept with the base picture)

@@ -1015,7 +1015,13 @@ private:
             }
             baseKey = std::move (key);
             baseImage = {};
-            baseUsable = true; // (the whole-paint check below decides)
+            baseUsable = ! baseOverlapsEarlierItem (fx); // (and then the whole-paint check below)
+            if (! baseUsable) // (remembered as refused: later paints of this layout skip the key's header picture)
+            {
+                baseCheckedKey = baseKey;
+                baseCheckedKey.erase (baseCheckedKey.begin() + 14);
+                baseCheckedSame = false;
+            }
             if (baseUsable)
             {
                 // (drawn at the editor's place in its window, as on screen: gradients round by device coordinates)
@@ -1051,6 +1057,19 @@ private:
             return false;
         g.drawImageAt (baseImage, 0, 0);
         return true;
+    }
+    // a shown control listed ahead of a section or well whose own rectangle meets it (Gemini Doubler's fader across a
+    // section's rim): what it draws there moves with its value, which the whole-paint check sees in one state only
+    bool baseOverlapsEarlierItem (const EffectSlot& fx) const
+    {
+        const auto& items = activeLayout().items;
+        for (int i = 0; i < (int) items.size(); ++i)
+            if (inBase (i, fx))
+                for (int k = 0; k < i; ++k)
+                    if (items[(std::size_t) k].type != Item::section && visible (items[(std::size_t) k]) && ! inBase (k, fx)
+                        && rectOf (items[(std::size_t) k]).intersects (rectOf (items[(std::size_t) i]).expanded (2.0f)))
+                        return baseDiag (i, k);
+        return false;
     }
     int baseMode = 0; // (1: paint() without the picture, 2: with the one made, as it is: samePaints)
     std::vector<std::int64_t> baseCheckedKey;
