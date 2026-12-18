@@ -28,8 +28,8 @@
                 for (const auto& id : tourStops (s))
                     if (const auto* i = findItem (id); i == nullptr || (i->layouts & layoutBit (s)) == 0)
                         bad.add (juce::String (id));
-            check ("the tour: six stops per layout, each a row of that layout", bad.isEmpty() && tourStops (layoutstyle::Style::pattern).size() == 6
-                                                                                    && tourStops (layoutstyle::Style::clipLaunch).size() == 6
+            check ("the tour: six stops per layout, each a row of that layout", bad.isEmpty() && tourStops (layoutstyle::Style::pattern).size() == 7 // (round 191d, A15d: + the first step)
+                                                                                    && tourStops (layoutstyle::Style::clipLaunch).size() == 7
                                                                                     && tourStops (layoutstyle::Style::simple).size() == 6,
                    bad.joinIntoString (", "));
             bad.clear();
@@ -248,7 +248,7 @@
                 settle (40);
                 guide.settleForCheck();
                 walk = walk && guide.tourStep() == 0;
-                check (L + ": the tour starts at stop 1, Next and Back move it", walk && stops == 6);
+                check (L + ": the tour starts at stop 1, Next and Back move it", walk && stops == (style == layoutstyle::Style::simple ? 6 : 7)); // (round 191d, A15d)
                 guide.clickForCheck ("skip");
                 settle (10);
                 check (L + ": Skip tour ends it", ! guide.coachShowing() && guide.tourStep() == -1 && guide.state().tourDone);
@@ -258,7 +258,7 @@
                     settle (40);
                     guide.settleForCheck();
                     if (guide.tourStep() != i || ! guide.coachShowing() || guide.ringForCheck().isEmpty() || guide.coachTargetForCheck() == nullptr)
-                        stopFails.add (juce::String (i + 1) + " " + juce::String (toolsguide::tourStops (style)[(std::size_t) juce::jmin (i, 5)]));
+                        stopFails.add (juce::String (i + 1) + " " + juce::String (toolsguide::tourStops (style)[(std::size_t) juce::jmin (i, (int) toolsguide::tourStops (style).size() - 1)]));
                     guide.clickForCheck ("next");
                 }
                 settle (20);

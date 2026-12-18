@@ -304,6 +304,49 @@ bool separateToFiles (const stemsplit::Options& options, const SampleData& sampl
     return true;
 }
 
+} // namespace (reopened below)
+
+namespace stemprogress
+{
+Shown& shown()
+{
+    static Shown s;
+    return s;
+}
+
+namespace
+{
+std::vector<std::pair<const void*, std::function<void()>>>& listeners()
+{
+    static std::vector<std::pair<const void*, std::function<void()>>> list;
+    return list;
+}
+} // namespace
+
+void setShown (Shown now)
+{
+    auto& s = shown();
+    // (a step of a tenth of a percent or more, or a new clip / the end: the bar moves by a pixel at most otherwise)
+    if (now.clipUid == s.clipUid && std::abs (now.progress - s.progress) < 0.001)
+        return;
+    s = now;
+    const auto copy = listeners();
+    for (const auto& l : copy)
+        if (l.second)
+            l.second();
+}
+
+void addListener (const void* key, std::function<void()> changed) { listeners().push_back ({ key, std::move (changed) }); }
+
+void removeListener (const void* key)
+{
+    auto& list = listeners();
+    list.erase (std::remove_if (list.begin(), list.end(), [key] (const auto& l) { return l.first == key; }), list.end());
+}
+} // namespace stemprogress
+
+namespace
+{
 // One "Extract stems" job (round 167x): the download, the separation and the WAVs on a low-priority worker, a progress
 // window that never blocks the message thread. Cancel closes the window at once and the job winds down behind it
 // (ONNX Runtime's terminate flag ends a running segment; a thread is never killed). The result lands as one undo step.
@@ -339,6 +382,7 @@ public:
         stopTimer();
         window.reset();
         active() = nullptr;
+        stemprogress::setShown ({}); // (round 191d, B6: the clip's bar goes)
     }
 
     static StemJob*& active()
@@ -386,6 +430,7 @@ private:
     void timerCallback() override
     {
         shownProgress = progress.load();
+        stemprogress::setShown ({ clipUid, shownProgress }); // (round 191d, B6: the source clip shows it too)
         {
             const std::lock_guard<std::mutex> lock (statusLock);
             if (window != nullptr && status != shownStatus)

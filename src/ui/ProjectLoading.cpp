@@ -541,7 +541,7 @@ public:
 
         auto area = box.reduced (20, 16);
         g.setColour (theme::colour::textPrimary);
-        g.setFont (juce::Font (theme::font (15.0f, true)));
+        g.setFont (juce::Font (theme::font (theme::px (15.0f), true))); // (round 191d, NOTES-SWEEP C7: follows Text size)
         g.drawFittedText (tr ("Opening {0}", { file.getFileNameWithoutExtension() }), area.removeFromTop (22), juce::Justification::centredLeft, 1);
         area.removeFromTop (12);
 

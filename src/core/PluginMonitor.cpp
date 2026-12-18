@@ -157,4 +157,26 @@ std::vector<Row> Monitor::rows (const std::string& find, SortBy sort) const
     });
     return out;
 }
+
+std::vector<TrackSum> trackSums (const std::vector<Row>& rows, const Song& song)
+{
+    std::map<int, TrackSum> sums;
+    for (const auto& r : rows)
+    {
+        auto track = r.source.track;
+        if (r.source.channel >= 0)
+            track = r.source.channel < (int) song.channels.size() ? song.channels[(std::size_t) r.source.channel].mixerTrack : -1;
+        if (track < 0 || r.current <= 0.0)
+            continue;
+        auto& t = sums[track];
+        t.track = track;
+        t.current += r.current;
+        ++t.sources;
+    }
+    std::vector<TrackSum> out;
+    for (const auto& [track, t] : sums)
+        out.push_back (t);
+    std::stable_sort (out.begin(), out.end(), [] (const TrackSum& a, const TrackSum& b) { return a.current > b.current; });
+    return out;
+}
 } // namespace lynx::perfmon

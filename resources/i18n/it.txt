@@ -14419,6 +14419,7 @@ countries: it ch sm
 # round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
 "This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "Questo file è danneggiato o incompleto, quindi LYNX non l'ha aperto e non è stato cambiato nulla. Apri un backup o una copia precedente, oppure richiedi di nuovo il file."
 "Detail: {0}" = "Dettaglio: {0}"
+"Technical detail (in English): {0}" = "Dettaglio tecnico (in inglese): {0}"
 "Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "Smetti di aspettare la finestra di questo plugin. Resta nell'elenco come non riuscito: clic destro > Riprova per rispondere alla sua finestra più tardi."
 "Waiting for {0}: it shows a window (a license or first-run box). Answer it, or Skip." = "In attesa di {0}: mostra una finestra (di licenza o di primo avvio). Rispondi, oppure Salta."
 "Plugin scan: {0} shows a window (a license or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "Scansione plugin: {0} mostra una finestra (di licenza o di primo avvio) e ti aspetta. Rispondi, oppure Salta in Gestione plugin."
@@ -15632,3 +15633,13 @@ countries: it ch sm
 "Gate thresh" = "Soglia gate"
 "Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Trave|Marimba|Corda|Membrana|Piastra|Canna|Tubo"
 "Eco|Mid|High|Full" = "Eco|Media|Alta|Piena"
+
+# --- round 191d (NOTES-SWEEP C35 Plugin monitor tracks line, A15d first tour cards)
+"Each mixer track in all: its effects plus the instruments of the channels routed to it" = "Ogni traccia del mixer in totale: i suoi effetti più gli strumenti dei canali instradati verso di essa"
+"Heaviest mixer tracks: {0}" = "Tracce del mixer più pesanti: {0}"
+"Your first beat" = "Il tuo primo beat"
+"Click steps on the Channel rack's rows to place drum hits, then press Space to hear the pattern loop." = "Fai clic sui passi delle righe del Channel Rack per mettere colpi di batteria, poi premi Spazio per ascoltare il pattern in loop."
+"In a new project, to hear something in the first minute." = "In un progetto nuovo, per sentire qualcosa nel primo minuto."
+"Your first clip" = "Il tuo primo clip"
+"Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Trascina un loop dal Browser su uno slot vuoto della griglia di clip, poi fai clic sul pulsante play dello slot: il clip parte a tempo."
+"In a new set, to hear something in the first minute." = "In un set nuovo, per sentire qualcosa nel primo minuto."

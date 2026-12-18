@@ -973,6 +973,7 @@ public:
                                 false);
         owner.paintTrackSelectionDim (g); // (over the picture: the selection changes without the lanes being painted again)
         owner.paintMutedTracks (g); // (over the picture: a mute changes without the lanes being painted again)
+        owner.paintStemProgress (g); // (round 191d, B6: over the picture too)
         owner.paintStickyTitles (g);
         if (! owner.gpuPlayhead.isShowing()) // (round 190ip: the GPU moves it while playing)
             owner.paintPlayhead (g);
@@ -1428,6 +1429,24 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
     : engine (e)
 {
     ui::menukey::refuseSyntheticClick (*this); // round 190yv (a11yKeyboard 4d044a): a right-click erases clips
+    // round 191d (NOTES-SWEEP B6): a stem extraction's progress, drawn on its source clip (paintStemProgress)
+    stemprogress::addListener (this, [this] {
+        const auto& song = engine.getSong();
+        const auto uid = stemprogress::shown().clipUid;
+        if (uid == 0 && stemClipShown < 0)
+            return;
+        auto dirty = stemClipShown >= 0 && stemClipShown < (int) song.playlist.size() ? clipBounds (stemClipShown) : juce::Rectangle<int>();
+        stemClipShown = -1;
+        for (int i = 0; uid != 0 && i < (int) song.playlist.size(); ++i)
+            if (song.playlist[(std::size_t) i].uid == uid)
+            {
+                stemClipShown = i;
+                dirty = dirty.isEmpty() ? clipBounds (i) : dirty.getUnion (clipBounds (i));
+                break;
+            }
+        if (! dirty.isEmpty())
+            repaint (dirty.expanded (1));
+    });
     // round 190jc (design190ia SG-18): the drop lane as a component the first-song tour can ring (transparent, no clicks)
     dropLaneProbe.setComponentID ("simple.dropLane");
     dropLaneProbe.setInterceptsMouseClicks (false, false);
@@ -1677,6 +1696,7 @@ void PlaylistComponent::renameArrangement()
 
 PlaylistComponent::~PlaylistComponent()
 {
+    stemprogress::removeListener (this); // (round 191d, B6)
     EditorGlobals::get().removeChangeListener (this);
     engine.removeChangeListener (this);
     if (auto* cache = ui::WaveformCache::getInstanceWithoutCreating())
@@ -3182,6 +3202,8 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
         if (! cachePainting) // (the cached picture gets it from PlayheadCache::paint)
             paintTrackSelectionDim (g);
             paintMutedTracks (g);
+        if (! cachePainting) // (round 191d, B6: as over the cached picture)
+            paintStemProgress (g);
 
         if (! cachePainting) // round 190ig: FL's held clip titles, last before the playhead (as over the cached picture)
             paintStickyTitles (g);
@@ -4131,6 +4153,31 @@ void PlaylistComponent::paintOverview (juce::Graphics& g, juce::Rectangle<float>
         g.setColour (c.muted ? base.withAlpha (0.35f) : base);
         g.fillRect (x, y, w, juce::jmax (1.0f, rowHeight - (rowHeight >= 3.0f ? 0.5f : 0.0f)));
     }
+}
+
+// Round 191d (NOTES-SWEEP B6, audit W2 D-stems "progress drawn on the source clip"; LYNX's own: FL shows only its progress
+// window): while "Extract stems from sample" runs, a 3 px bar along the bottom of its source clip fills with the progress
+// (a dim full bar while it is not known yet: the model download, the first segment). Nothing is drawn without a job.
+void PlaylistComponent::paintStemProgress (juce::Graphics& g)
+{
+    const auto shown = stemprogress::shown();
+    if (shown.clipUid == 0)
+        return;
+    const auto& song = engine.getSong();
+    int index = stemClipShown >= 0 && stemClipShown < (int) song.playlist.size() && song.playlist[(std::size_t) stemClipShown].uid == shown.clipUid ? stemClipShown : -1;
+    for (int i = 0; index < 0 && i < (int) song.playlist.size(); ++i)
+        if (song.playlist[(std::size_t) i].uid == shown.clipUid)
+            index = i;
+    if (index < 0)
+        return;
+    const auto clip = clipBounds (index).getIntersection (gridArea());
+    if (clip.getWidth() < 4 || clip.getHeight() < 6)
+        return;
+    const auto bar = clip.toFloat().reduced (2.0f, 0.0f).removeFromBottom (5.0f).withTrimmedBottom (2.0f);
+    g.setColour (theme::colour::bg0.withAlpha (0.75f));
+    g.fillRect (bar);
+    g.setColour (theme::colour::accent.withAlpha (shown.progress < 0.0 ? 0.35f : 1.0f));
+    g.fillRect (shown.progress < 0.0 ? bar : bar.withWidth (bar.getWidth() * (float) juce::jlimit (0.0, 1.0, shown.progress)));
 }
 
 void PlaylistComponent::paintMutedTracks (juce::Graphics& g)
