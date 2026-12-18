@@ -12,7 +12,9 @@
 #            count none: then instr_per_sample is "not measured").
 # Report only (runner noise) for two releases: a regression is listed in the run's summary and does not fail it, until the
 # repository variable LYNX_PERF_XOS_GATE is 1. Without a baseline the run measures once and uploads
-# baseline-candidate.json; the baseline is committed once two runs' candidates agree.
+# baseline-candidate.json; the baseline is committed once two runs' candidates agree (Windows: within 5 %). macOS's
+# hosted VMs never agree (build / rebuild up to x3.8 between runs): its baseline is the best of two runs, kept for the
+# report, and LYNX_PERF_XOS_GATE should stay off for the macOS job (round 191h-C).
 # Runs by hand (workflow_dispatch, once this file is on the default branch), weekly, and on a push to audit-ci/perfxos**.
 # Read-only: contents: read, no secrets.
 name: Performance (Windows, macOS)
