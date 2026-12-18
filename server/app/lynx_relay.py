@@ -571,5 +571,8 @@ def make_app() -> web.Application:
 
 
 if __name__ == "__main__":
+    # round 191d (NOTES-SWEEP B27): aiohttp waits up to 60 s by default for open handlers at shutdown; every peer has been
+    # told "relay restarting" (4004) by then and comes back on its own, so a stuck handler (a peer that never answers the
+    # close, a slow writer) may hold a restart for at most 3 s (server/tests/test_relay_restart.py)
     web.run_app(make_app(), host=env_str("LYNX_RELAY_HOST", "127.0.0.1"), port=env_int("LYNX_RELAY_PORT", 8082),
-                access_log=None)
+                access_log=None, shutdown_timeout=env_int("LYNX_RELAY_SHUTDOWN_S", 3))
