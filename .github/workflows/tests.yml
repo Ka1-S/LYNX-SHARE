@@ -195,6 +195,17 @@ jobs:
             perflto-work/*.log
           retention-days: 14
           if-no-files-found: ignore
+      # (the two binaries when the gate fails: callgrind them locally to find the cell's cost, e.g. with --dump-instr=yes)
+      - name: Upload the two LTO perfbenches
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perflto-binaries
+          path: |
+            perflto-work/perfbench-*-lto
+            perflto-work/perfbench-*-lto.stamp
+          retention-days: 7
+          if-no-files-found: ignore
 
   app:
     name: App (${{ matrix.os }})
