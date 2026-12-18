@@ -981,6 +981,19 @@ private:
                 key.push_back (i);
                 key.push_back (plugui::isIdle (kind, items[(std::size_t) i], fx.params) ? 1 : 0);
             }
+        // (and which other items show: one that appears ahead of a section, e.g. Gemini's fader when its switch is off,
+        // changes the order the base takes over, so the whole-paint check runs again)
+        std::int64_t shownBits = 0;
+        for (int i = 0; i < (int) items.size(); ++i)
+        {
+            shownBits = shownBits * 3 + (visible (items[(std::size_t) i]) ? 1 : 0);
+            if ((i & 31) == 31)
+            {
+                key.push_back (shownBits);
+                shownBits = 0;
+            }
+        }
+        key.push_back (shownBits);
         if (key == baseCheckedKey && ! baseCheckedSame) // (the whole-paint check refused this layout: drawn as before)
             return false;
         // (a first paint with this layout is drawn straight: the header's picture is only read from the second on)

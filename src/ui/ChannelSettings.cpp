@@ -1808,6 +1808,20 @@ private:
         for (int i = 0; i < (int) items.size(); ++i)
             if (inBase (items[(std::size_t) i]))
                 key.push_back (i);
+        // (and which other items show: one appearing ahead of a section changes the order the base takes over)
+        std::int64_t shownBits = 0;
+        for (int i = 0; i < (int) items.size(); ++i)
+        {
+            const auto& it = items[(std::size_t) i]; // (an item without a page or condition always shows)
+            const auto conditional = it.page >= 0 || it.whenParam != nullptr || it.when2Param != nullptr || it.when3Param != nullptr;
+            shownBits = shownBits * 3 + (conditional && conditionHolds (it) ? 1 : 0);
+            if ((i & 31) == 31)
+            {
+                key.push_back (shownBits);
+                shownBits = 0;
+            }
+        }
+        key.push_back (shownBits);
         if (key != baseKey)
         {
             // (made at the second paint in a row with the same key: the first frame of an editor, and each frame of a
