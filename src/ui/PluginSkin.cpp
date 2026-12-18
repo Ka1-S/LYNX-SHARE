@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstring>
 #include <unordered_map>
+#include <unordered_set>
 
 #if JUCE_WINDOWS
 extern "C" __declspec (dllimport) int __stdcall SystemParametersInfoW (unsigned int, unsigned int, void*, unsigned int);
@@ -19,6 +20,48 @@ static int lynxSystemParametersInfoW (unsigned int a, unsigned int b, void* c, u
 
 namespace lynx::skin
 {
+// round 190zy-A: the skin's picture caches that grow with the editors shown (the canvas layers, the knob pictures, the
+// bloom sprites, the art's masks, the title outlines) are emptied a while after the last plugin editor closed
+// (EditorCacheUse), so the memory an editor's pictures took does not stay for the rest of the session
+namespace
+{
+std::vector<std::function<void()>>& editorCacheClears()
+{
+    static std::vector<std::function<void()>> clears;
+    return clears;
+}
+bool registerEditorCache (std::function<void()> clear)
+{
+    editorCacheClears().push_back (clear);
+    return lynx::ui::registerImageCache (std::move (clear));
+}
+int editorCacheUsers = 0;
+std::uint64_t editorCacheEpoch = 0; // (an editor opened since the last one closed: that release is off)
+} // namespace
+
+EditorCacheUse::EditorCacheUse()
+{
+    ++editorCacheUsers;
+    ++editorCacheEpoch;
+}
+
+EditorCacheUse::~EditorCacheUse()
+{
+    if (--editorCacheUsers > 0 || juce::MessageManager::getInstanceWithoutCreating() == nullptr)
+        return;
+    const auto epoch = ++editorCacheEpoch;
+    juce::Timer::callAfterDelay (editorCacheReleaseMs, [epoch] {
+        if (editorCacheUsers == 0 && editorCacheEpoch == epoch)
+            releaseEditorCaches();
+    });
+}
+
+void releaseEditorCaches()
+{
+    for (auto& clear : editorCacheClears())
+        clear();
+}
+
 namespace
 {
 constexpr float pi = juce::MathConstants<float>::pi;
@@ -143,7 +186,7 @@ void cachedLayer (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour acce
     key = key * 11u + (std::uint64_t) currentArt;
     key ^= (std::uint64_t) accent.getARGB() * 0x9e3779b97f4a7c15ull;
     static std::map<std::uint64_t, juce::Image> cache;
-    static const bool registered = lynx::ui::registerImageCache ([] { cache.clear(); }); (void) registered;
+    static const bool registered = registerEditorCache ([] { cache.clear(); }); (void) registered;
     auto it = cache.find (key);
     if (it == cache.end())
     {
@@ -389,7 +432,7 @@ void bloom (juce::Graphics& g, juce::Point<float> c, float radius, juce::Colour 
     const auto level = juce::jlimit (1, 64, (int) std::lround (alpha * 64.0f));
     const auto key = (std::uint64_t) colour.withAlpha ((juce::uint8) 255).getARGB() * 67u + (std::uint64_t) level;
     static std::unordered_map<std::uint64_t, juce::Image> sprites;
-    static const bool registered = lynx::ui::registerImageCache ([] { sprites.clear(); }); (void) registered;
+    static const bool registered = registerEditorCache ([] { sprites.clear(); }); (void) registered;
     static int lossSeen = lynx::ui::pictureLossCount(); // (round 190wv: sprites drawn without readback, lost with their device)
     if (const auto lost = lynx::ui::pictureLossCount(); lost != lossSeen)
     {
@@ -701,19 +744,34 @@ float drawTitleLine (juce::Graphics& g, juce::Rectangle<float> a, const juce::St
 void drawFilledText (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, juce::Justification justification)
 {
     if (text.isEmpty() || area.isEmpty()) return;
-    juce::GlyphArrangement glyphs;
-    glyphs.addCurtailedLineOfText (g.getCurrentFont(), text, 0.0f, 0.0f, area.getWidth(), true);
-    glyphs.justifyGlyphs (0, glyphs.getNumGlyphs(), area.getX(), area.getY(), area.getWidth(), area.getHeight(), justification);
-    juce::Path outline;
-    for (int i = 0; i < glyphs.getNumGlyphs(); ++i)
+    // round 190zy-A: the outline is made once per font, text, box and justification (shaping, the bidi pass and a path per
+    // glyph ran at every paint: a third of a small editor's paint, its title); the same path, the same pixels
+    const auto& font = g.getCurrentFont();
+    const auto bits = [] (float v) { std::uint32_t u = 0; std::memcpy (&u, &v, sizeof (u)); return juce::String::toHexString ((juce::int64) u); };
+    const auto key = text + "\x01" + font.getTypefaceName() + "\x01" + font.getTypefaceStyle() + "\x01" + bits (font.getHeight()) + bits (font.getExtraKerningFactor())
+                     + bits (font.getHorizontalScale()) + (font.isUnderlined() ? "u" : "") + "\x01" + bits (area.getX()) + bits (area.getY()) + bits (area.getWidth())
+                     + bits (area.getHeight()) + juce::String (justification.getFlags());
+    static std::unordered_map<juce::String, juce::Path> outlines;
+    static const bool registered = registerEditorCache ([] { outlines.clear(); }); (void) registered;
+    auto it = outlines.find (key);
+    if (it == outlines.end())
     {
-        auto& glyph = glyphs.getGlyph (i);
-        if (glyph.isWhitespace()) continue;
-        juce::Path one;
-        glyph.createPath (one);
-        if (! one.isEmpty()) outline.addPath (one);
+        if (outlines.size() > 512) outlines.clear(); // (a long session's keys: start again rather than grow)
+        juce::GlyphArrangement glyphs;
+        glyphs.addCurtailedLineOfText (font, text, 0.0f, 0.0f, area.getWidth(), true);
+        glyphs.justifyGlyphs (0, glyphs.getNumGlyphs(), area.getX(), area.getY(), area.getWidth(), area.getHeight(), justification);
+        juce::Path outline;
+        for (int i = 0; i < glyphs.getNumGlyphs(); ++i)
+        {
+            auto& glyph = glyphs.getGlyph (i);
+            if (glyph.isWhitespace()) continue;
+            juce::Path one;
+            glyph.createPath (one);
+            if (! one.isEmpty()) outline.addPath (one);
+        }
+        it = outlines.emplace (key, std::move (outline)).first;
     }
-    if (! outline.isEmpty()) g.fillPath (outline);
+    if (! it->second.isEmpty()) g.fillPath (it->second);
 }
 
 juce::String rendererProbeReport()
@@ -955,17 +1013,35 @@ void knob (juce::Graphics& g, juce::Rectangle<float> boundsIn, const KnobLook& k
     key ^= ((std::uint64_t) k.ring.getARGB() * 0x165667b19e3779f9ull) ^ (k.noArc ? 0x27d4eb2f165667c5ull : 0u); // round 190ld
 
     static std::unordered_map<std::uint64_t, juce::Image> cache;
-    static const bool registered = lynx::ui::registerImageCache ([] { cache.clear(); }); (void) registered;
+    // round 190zy-A: the pictures made while a plugin editor was open; the release after the last editor closed drops
+    // only those (the main views' knobs keep theirs: lynx::ui::clearImageCaches still empties all)
+    static std::unordered_set<std::uint64_t> editorMade;
+    static const bool registered = lynx::ui::registerImageCache ([] { cache.clear(); editorMade.clear(); }); (void) registered;
+    static const bool released = [] {
+        editorCacheClears().push_back ([] {
+            for (const auto k : editorMade)
+                cache.erase (k);
+            editorMade.clear();
+        });
+        return true;
+    }(); (void) released;
     static int lossSeen = lynx::ui::pictureLossCount(); // (round 190wv: knobs drawn without readback, lost with their device)
     if (const auto lost = lynx::ui::pictureLossCount(); lost != lossSeen)
     {
         cache.clear();
+        editorMade.clear();
         lossSeen = lost;
     }
     auto it = cache.find (key);
     if (it == cache.end())
     {
-        if (cache.size() > 1500) cache.clear();
+        if (cache.size() > 1500)
+        {
+            cache.clear();
+            editorMade.clear();
+        }
+        if (editorCacheUsers > 0)
+            editorMade.insert (key);
         juce::Image img (juce::Image::ARGB, px, px, true);
         {
             // round 190wv (W4 item 1, Windows): a knob picture is only ever drawn to a window; JUCE's readback of each new

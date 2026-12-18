@@ -63,16 +63,37 @@
         return part == 0 ? a.pat[(std::size_t) pattern] : part == 1 ? a.lfo : a.maps[(std::size_t) part - 2];
     }
 
+    static const philter::DocEnv& lpEnvIn (const philter::Doc& d, int unit, int target, int part, int pattern)
+    {
+        return lpEnvIn (const_cast<philter::Doc&> (d), unit, target, part, pattern); // (reads only)
+    }
+
     std::optional<philter::DocEnv> lpEnv() const
     {
         const auto* fx = lpFx();
         if (fx == nullptr || lpOther())
             return std::nullopt;
-        auto d = philter::readDoc (fx->state);
+        const auto& d = lpDocOf (*fx);
         if (! d)
             return std::nullopt;
         return lpEnvIn (*d, lpUnit(), lpTarget(), lpPart(), lpPattern());
     }
+
+    // round 190zy-A: the slot's parsed document, kept until its state changes (readDoc inflates FL's data: it ran at
+    // every paint and every hover before)
+    const std::optional<philter::Doc>& lpDocOf (const EffectSlot& fx) const
+    {
+        if (! lpDocMade || fx.state.vec() != lpDocBytes)
+        {
+            lpDocBytes = fx.state.vec();
+            lpDocCached = philter::readDoc (fx.state);
+            lpDocMade = true;
+        }
+        return lpDocCached;
+    }
+    mutable std::vector<std::uint8_t> lpDocBytes;
+    mutable std::optional<philter::Doc> lpDocCached;
+    mutable bool lpDocMade = false;
 
     static std::vector<LpPoint> lpPointsOf (const philter::DocEnv& e)
     {
