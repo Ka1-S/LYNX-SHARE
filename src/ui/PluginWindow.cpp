@@ -2026,6 +2026,11 @@ private:
         {
             PluginWindows::onGesture (plugin, moved, true);
             PluginWindows::onGesture (plugin, moved, false);
+            if (PluginWindows::onEditorEdit) // (round 191c: a move without a gesture joins the undo step of the moves after it)
+            {
+                PluginWindows::onEditorEdit (plugin, true, false);
+                PluginWindows::onEditorEdit (plugin, false, false);
+            }
         }
     }
     void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
@@ -2033,9 +2038,19 @@ private:
     void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int index) override { gesture (index, false); }
     void gesture (int index, bool starting)
     {
-        if (juce::MessageManager::getInstanceWithoutCreating() != nullptr && juce::MessageManager::getInstance()->isThisTheMessageThread())
-            changes.gesture (index, starting);
         auto* p = &plugin;
+        if (juce::MessageManager::getInstanceWithoutCreating() != nullptr && juce::MessageManager::getInstance()->isThisTheMessageThread())
+        {
+            changes.gesture (index, starting);
+            // (round 191c: the undo step's state before the gesture is taken now, before the plugin moves anything)
+            if (PluginWindows::onEditorEdit)
+                PluginWindows::onEditorEdit (*p, starting, true);
+        }
+        else
+            juce::MessageManager::callAsync ([p, starting] {
+                if (PluginWindows::onEditorEdit)
+                    PluginWindows::onEditorEdit (*p, starting, true);
+            });
         juce::MessageManager::callAsync ([p, index, starting] {
             if (PluginWindows::onGesture)
                 PluginWindows::onGesture (*p, index, starting);
@@ -2658,6 +2673,7 @@ private:
 } // namespace
 
 std::function<void (const juce::AudioPluginInstance&, int, bool)> PluginWindows::onGesture;
+std::function<void (const juce::AudioPluginInstance&, bool, bool)> PluginWindows::onEditorEdit;
 
 namespace
 {

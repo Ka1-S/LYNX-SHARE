@@ -282,5 +282,72 @@
                        unit (1, 1) != nullptr ? juce::String (unit (1, 1)->live) : juce::String ("gone"));
             }
         }
+        // --- round 191c (H-pluginState, 190zz decision D1): a change in a hosted plugin's own editor is one undo step -----
+        {
+            AudioEngine e (false);
+            auto* format = new Issues190zsStateFormat();
+            e.getPluginHost().getFormats().addFormat (format); // (owned by the format manager)
+            const auto d = Issues190zsStatePlugin::description();
+            e.getPluginHost().getKnownPlugins().addType (d);
+            auto s = Song::makeDefault();
+            if (s.mixer.size() < 2)
+                s.mixer = Song::defaultMixer (3);
+            EffectSlot fx;
+            fx.kind = EffectKind::plugin;
+            fx.plugin.id = d.createIdentifierString().toStdString();
+            fx.plugin.name = "LYNX state check";
+            fx.plugin.state = juce::MemoryBlock ("saved-a", 7).toBase64Encoding().toStdString();
+            fx.smartDisable = false;
+            s.mixer[1].effects.push_back (fx);
+            e.setSong (s);
+            auto* adapter = dynamic_cast<PluginEffect*> (e.getEffect (1, 0).get());
+            auto* p = adapter != nullptr ? dynamic_cast<Issues190zsStatePlugin*> (&adapter->getInstance()) : nullptr;
+            check ("191c: the stand-in plugin runs", p != nullptr && p->live == "saved-a");
+            if (p != nullptr)
+            {
+                const auto& plugin = adapter->getInstance();
+                const auto steps = e.getHistorySize();
+                const auto savedNow = [&e] { return e.getSong().mixer[1].effects[0].plugin.state.str(); };
+                // two parameters' gestures that overlap: one step, taken when the last one ends
+                e.pluginEditBegin (plugin, true);
+                e.pluginEditBegin (plugin, true);
+                p->live = "gesture one";
+                e.pluginEditEnd (plugin, true);
+                const auto heldNoStep = e.getHistorySize() == steps;
+                e.pluginEditEnd (plugin, true);
+                const auto live1 = adapter->captureState();
+                check ("191c: two overlapping gestures are one step, taken at the end; the song holds the new state",
+                       heldNoStep && e.getHistorySize() == steps + 1 && live1 && savedNow() == *live1,
+                       juce::String (e.getHistorySize() - steps) + " steps");
+                e.undo();
+                check ("191c: undo sets the running plugin's state back (and the song's)", p->live == "saved-a" && savedNow() == fx.plugin.state.str(),
+                       juce::String (p->live));
+                e.redo();
+                check ("191c: redo sets the new state again", p->live == "gesture one" && live1 && savedNow() == *live1, juce::String (p->live));
+                // moves its window saw without a gesture: those within the quiet gap are one step
+                p->live = "move 1";
+                e.pluginEditBegin (plugin, false);
+                e.pluginEditEnd (plugin, false);
+                p->live = "move 2";
+                e.pluginEditBegin (plugin, false);
+                e.pluginEditEnd (plugin, false);
+                const auto waits = e.getHistorySize() == steps + 1;
+                e.flushPluginEdits();
+                check ("191c: moves without gestures join one step after the quiet gap", waits && e.getHistorySize() == steps + 2,
+                       juce::String (e.getHistorySize() - steps) + " steps");
+                e.undo();
+                check ("191c: its undo goes back to the state after the gesture before", p->live == "gesture one", juce::String (p->live));
+                // a gesture that changes nothing makes no step
+                const auto before = e.getHistorySize();
+                e.pluginEditBegin (plugin, true);
+                e.pluginEditEnd (plugin, true);
+                check ("191c: a gesture that changes nothing makes no step", e.getHistorySize() == before);
+                // a jump in the history passes the steps and the plugin follows
+                e.jumpToHistory (e.getHistorySize() - 1);
+                check ("191c: a jump forward in the history sets the plugin's state too", p->live == "move 2", juce::String (p->live));
+                e.jumpToHistory (0);
+                check ("191c: a jump back to the start too", p->live == "saved-a", juce::String (p->live));
+            }
+        }
         return result;
     }

@@ -973,6 +973,19 @@ public:
     float currentTargetValue (const AutomationTarget& target) const;
     // Parameter `param` of a hosted plugin (a channel's instrument or a slot's effect) as an automation target.
     std::optional<AutomationTarget> targetOfPlugin (const juce::AudioPluginInstance& plugin, int param) const;
+    // Round 191c (H-pluginState, 190zz decision D1): what the user changes in a hosted plugin's own editor is one undo step
+    // per gesture. pluginEditBegin / pluginEditEnd bracket a gesture of `plugin` (a channel's or a mixer slot's; not one
+    // inside a Patcher); gestures of several parameters that overlap join one step. `real`: the plugin's own begin / end of
+    // a gesture (its state is captured at the begin and the step taken at the end); else a move its window saw without
+    // one (the step starts from the state the song holds and joins the moves that follow within pluginEditQuietMs). The
+    // song keeps the state from before in the step and the new one now; the running instance is not made again. Undo /
+    // redo (and a jump in the history) set the state back on the running instance. Nothing in a live session (its history
+    // is per user). UI thread.
+    void pluginEditBegin (const juce::AudioPluginInstance& plugin, bool real);
+    void pluginEditEnd (const juce::AudioPluginInstance& plugin, bool real);
+    // the steps of the gestures that have ended, without the quiet gap (before undo / redo; tests). UI thread.
+    void flushPluginEdits();
+    static constexpr int pluginEditQuietMs = 400;
     // Number of points recorded as automation since recording started (tests, hint bar).
     int getRecordedAutomationPoints() const noexcept { return recordedAutomationPoints; }
     // Names a new recorded automation (the UI sets it to its readable target names).
@@ -2270,7 +2283,8 @@ private:
     // `fenceSkip` (round 190zs, follow-up 5d): the hosted instances a remote edit left as they were (not captured, not in
     // its fence: remoteFenceOf); nullptr = every device is in the fence
     struct HistoryEntry { Song song; bool remote = false; juce::String deviceHash; std::size_t bytes = 0; undonames::Action action = undonames::Action::none;
-                          std::shared_ptr<const std::unordered_set<std::uint64_t>> fenceSkip; };
+                          std::shared_ptr<const std::unordered_set<std::uint64_t>> fenceSkip;
+                          std::uint64_t pluginInstance = 0; }; // (round 191c: the step of a plugin editor's gesture: this hosted plugin's state)
     std::deque<HistoryEntry> undoStack, redoStack;
     void trimUndoHistory(); // to maxUndoSteps and maxUndoBytes (the oldest undo steps go)
     // undo per user (round 169b): each local step as (before, after); `sessionAfterOpen` = the last step's "after" is
@@ -2302,6 +2316,33 @@ private:
     juce::Time tweakPress, lastPushPress;
     double tweakMs = -1.0e9, lastPushMs = -1.0e9;
     std::size_t lastPushSize = 0;
+    std::uint64_t undoPushes = 0; // (round 191c: steps saveUndoStep pushed)
+    // round 191c: the plugin editor gestures in progress (or ended, within the quiet gap), by the plugin they belong to
+    struct PluginEdit
+    {
+        std::uint64_t instance = 0; // the slot's instance tag
+        std::string before;         // its state before the first gesture
+        int open = 0;               // real gestures begun and not ended
+        std::uint64_t serial = 0;   // raised by every begin / end (a quiet-gap timer of an older one does nothing)
+    };
+    std::map<const juce::AudioPluginInstance*, PluginEdit> pluginEdits;
+    void finishPluginEdit (const juce::AudioPluginInstance* plugin);
+    // where the top-level plugin `plugin` runs or, when it is null, the one tagged `instance`: a channel's (channel >= 0) or
+    // a mixer slot's (track, slot), with its running adapter (PluginInstrument / PluginEffect, held while this is)
+    struct PluginPlace
+    {
+        int channel = -1, track = -1, slot = -1;
+        std::uint64_t instance = 0;
+        std::shared_ptr<void> unit;
+        PluginInstrument* instrument = nullptr;
+        PluginEffect* effect = nullptr;
+        std::optional<std::string> capture() const;
+        bool restore (const std::string& state) const;
+    };
+    std::optional<PluginPlace> placeOfPlugin (const juce::AudioPluginInstance* plugin, std::uint64_t instance);
+    const CowString& savedStateOf (const PluginPlace& place) const;
+    void setSavedState (const PluginPlace& place, const std::string& state); // (the song only: no publish, no step)
+    void restorePluginEditStates (const std::set<std::uint64_t>& instances);
     // round 190tv: the control the next edit's wheel notch belongs to (set just before it), and the last wheel step's
     std::uint64_t pendingWheelControl = 0, lastWheelControl = 0;
     double pendingWheelMs = -1.0e9, lastWheelMs = -1.0e9;

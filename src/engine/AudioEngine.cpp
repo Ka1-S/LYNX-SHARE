@@ -5105,6 +5105,7 @@ void AudioEngine::saveUndoStep()
             const ShareCopies share;
             undoStack.push_back ({ song, remote, {}, 0, action });
         }
+        ++undoPushes;
         undoStack.back().bytes = songbytes::songAfter (undoStack.back().song, undoStack.size() > 1 ? &undoStack[undoStack.size() - 2].song : nullptr);
         redoStack.clear();
         trimUndoHistory();
@@ -5503,9 +5504,11 @@ void AudioEngine::historyStep (bool redo)
         // Moving song into a temporary may already change the live model even if push_back throws.
         movementMayHaveBegun = true;
         const auto clock = song.info;
+        const auto pluginInstance = from.back().pluginInstance; // (round 191c)
         if (remote) to.push_back (std::move (*inverse));
         else
             to.push_back ({ std::move (song), false, {}, 0, from.back().action }); // (round 190td: the step keeps its name)
+        to.back().pluginInstance = pluginInstance;
         const auto stepSkip = from.back().fenceSkip; // (round 190zs, 5d)
         song = std::move (from.back().song);
         from.pop_back();
@@ -5524,6 +5527,8 @@ void AudioEngine::historyStep (bool redo)
         lastUndoPress = {};
         gestureSaved = false;
         publishSong();
+        if (pluginInstance != 0) // (round 191c: a plugin editor's gesture: the running plugin takes the state back)
+            restorePluginEditStates ({ pluginInstance });
         const auto fence = finishRemoteHistory (before);
         if (remote && ! remoteHistoryFailed)
         {
@@ -5545,6 +5550,7 @@ void AudioEngine::undo()
     lastWheelControl = 0; // (round 190tv: a wheel run ends at a history move)
     if (isEditGestureHeld()) // (round 190rw: never under a held drag)
         return;
+    flushPluginEdits(); // (round 191c: a plugin editor's ended gesture is its own step first)
     remoteHistoryFailed = false;
     remoteHistoryUncertain = false;
     remoteHistoryError.clear();
@@ -5558,6 +5564,7 @@ void AudioEngine::redo()
     lastWheelControl = 0; // (round 190tv: a wheel run ends at a history move)
     if (isEditGestureHeld()) // (round 190rw: never under a held drag)
         return;
+    flushPluginEdits(); // (round 191c: a plugin editor's ended gesture is its own step first)
     remoteHistoryFailed = false;
     remoteHistoryUncertain = false;
     remoteHistoryError.clear();
@@ -5628,6 +5635,7 @@ void AudioEngine::jumpToHistory (int index)
     lastWheelControl = 0; // (round 190tv: a wheel run ends at a history move)
     if (isEditGestureHeld()) // (round 190rw: never under a held drag)
         return;
+    flushPluginEdits(); // (round 191c)
     index = juce::jlimit (0, getHistorySize() - 1, index);
 
     if (index == getHistoryPosition())
@@ -5666,9 +5674,13 @@ void AudioEngine::jumpToHistory (int index)
         return;
     }
     // move through the stacks, then publish once
+    std::set<std::uint64_t> plugins; // (round 191c: the plugin editors' steps passed: their plugins take the state back)
     while (getHistoryPosition() > index && ! undoStack.empty())
     {
         redoStack.push_back ({ std::move (song), undoStack.back().remote, {}, 0, undoStack.back().action });
+        redoStack.back().pluginInstance = undoStack.back().pluginInstance;
+        if (undoStack.back().pluginInstance != 0)
+            plugins.insert (undoStack.back().pluginInstance);
         song = std::move (undoStack.back().song);
         undoStack.pop_back();
         redoStack.back().bytes = songbytes::songAfter (redoStack.back().song, &song); // (round 190sp)
@@ -5677,6 +5689,9 @@ void AudioEngine::jumpToHistory (int index)
     while (getHistoryPosition() < index && ! redoStack.empty())
     {
         undoStack.push_back ({ std::move (song), redoStack.back().remote, {}, 0, redoStack.back().action });
+        undoStack.back().pluginInstance = redoStack.back().pluginInstance;
+        if (redoStack.back().pluginInstance != 0)
+            plugins.insert (redoStack.back().pluginInstance);
         song = std::move (redoStack.back().song);
         redoStack.pop_back();
         undoStack.back().bytes = songbytes::songAfter (undoStack.back().song, undoStack.size() > 1 ? &undoStack[undoStack.size() - 2].song : nullptr);
@@ -5687,6 +5702,8 @@ void AudioEngine::jumpToHistory (int index)
     gestureSaved = false;
     levelsPending = false;
     publishSong();
+    if (! plugins.empty())
+        restorePluginEditStates (plugins);
     historyStepStamp = songStamp;
 }
 
@@ -7765,6 +7782,158 @@ std::optional<AutomationTarget> AudioEngine::targetOfPlugin (const juce::AudioPl
                 return AutomationTarget { AutomationTargetKind::effectParam, t, s, param };
 
     return std::nullopt;
+}
+
+// ---- round 191c (H-pluginState, 190zz decision D1): a plugin editor's gesture is one undo step -------------------------
+
+std::optional<std::string> AudioEngine::PluginPlace::capture() const
+{
+    return instrument != nullptr ? instrument->captureState() : effect != nullptr ? effect->captureState() : std::nullopt;
+}
+
+bool AudioEngine::PluginPlace::restore (const std::string& state) const
+{
+    return instrument != nullptr ? instrument->restoreState (state) : effect != nullptr && effect->restoreState (state);
+}
+
+std::optional<AudioEngine::PluginPlace> AudioEngine::placeOfPlugin (const juce::AudioPluginInstance* plugin, std::uint64_t instance)
+{
+    const Song& seen = song;
+    for (int c = 0; c < (int) seen.channels.size(); ++c)
+        if (seen.channels[(std::size_t) c].instrument == InstrumentKind::plugin && seen.channels[(std::size_t) c].plugin.playedBy == 0)
+        {
+            auto unit = getChannelInstrument (c);
+            auto* p = dynamic_cast<PluginInstrument*> (unit.get());
+            if (p != nullptr && (plugin != nullptr ? &p->getInstance() == plugin : seen.channels[(std::size_t) c].instance.id == instance))
+                return PluginPlace { c, -1, -1, seen.channels[(std::size_t) c].instance.id, std::move (unit), p, nullptr };
+        }
+    for (int t = 0; t < (int) seen.mixer.size(); ++t)
+        for (int k = 0; k < (int) seen.mixer[(std::size_t) t].effects.size(); ++k)
+        {
+            const auto& fx = seen.mixer[(std::size_t) t].effects[(std::size_t) k];
+            if (fx.kind != EffectKind::plugin || fx.plugin.playedBy != 0)
+                continue;
+            auto unit = getEffect (t, k);
+            auto* p = dynamic_cast<PluginEffect*> (unit.get());
+            if (p != nullptr && (plugin != nullptr ? &p->getInstance() == plugin : fx.instance.id == instance))
+                return PluginPlace { -1, t, k, fx.instance.id, std::move (unit), nullptr, p };
+        }
+    return std::nullopt;
+}
+
+const CowString& AudioEngine::savedStateOf (const PluginPlace& place) const
+{
+    const Song& seen = song;
+    return place.channel >= 0 ? seen.channels[(std::size_t) place.channel].plugin.state
+                              : seen.mixer[(std::size_t) place.track].effects[(std::size_t) place.slot].plugin.state;
+}
+
+void AudioEngine::setSavedState (const PluginPlace& place, const std::string& state)
+{
+    if (savedStateOf (place).str() == state)
+        return; // (a container shared with the history stays shared)
+    if (place.channel >= 0)
+        song.channels[(std::size_t) place.channel].plugin.state = state;
+    else
+        song.mixer[(std::size_t) place.track].effects[(std::size_t) place.slot].plugin.state = state;
+}
+
+void AudioEngine::pluginEditBegin (const juce::AudioPluginInstance& plugin, bool real)
+{
+    if (sessionHistory || ! flsettings::options().undoKnobTweaks.load()) // (FL's "Undo knob tweaks" off: no step, no capture)
+        return;
+    auto it = pluginEdits.find (&plugin);
+    if (it == pluginEdits.end())
+    {
+        const auto place = placeOfPlugin (&plugin, 0);
+        if (! place)
+            return;
+        PluginEdit edit;
+        edit.instance = place->instance;
+        // a real gesture: the state as it is now (before the plugin moves anything); a move seen without one has already
+        // happened: the state the song holds (taken at the last step, the open or the last save)
+        std::optional<std::string> now;
+        if (real)
+            now = place->capture();
+        edit.before = now ? std::move (*now) : savedStateOf (*place).str();
+        it = pluginEdits.emplace (&plugin, std::move (edit)).first;
+    }
+    if (real)
+        ++it->second.open;
+    ++it->second.serial;
+}
+
+void AudioEngine::pluginEditEnd (const juce::AudioPluginInstance& plugin, bool real)
+{
+    auto it = pluginEdits.find (&plugin);
+    if (it == pluginEdits.end())
+        return;
+    if (real && it->second.open > 0)
+        --it->second.open;
+    const auto serial = ++it->second.serial;
+    if (it->second.open > 0)
+        return; // (another parameter's gesture is still held: one step for them all)
+    if (real)
+    {
+        finishPluginEdit (&plugin);
+        return;
+    }
+    juce::Timer::callAfterDelay (pluginEditQuietMs, [this, alive = previewAlive, key = &plugin, serial] {
+        if (! alive->load())
+            return;
+        if (const auto at = pluginEdits.find (key); at != pluginEdits.end() && at->second.serial == serial && at->second.open == 0)
+            finishPluginEdit (key);
+    });
+}
+
+void AudioEngine::flushPluginEdits()
+{
+    std::vector<const juce::AudioPluginInstance*> ended;
+    for (const auto& [key, edit] : pluginEdits)
+        if (edit.open == 0)
+            ended.push_back (key);
+    for (const auto* key : ended)
+        finishPluginEdit (key);
+}
+
+void AudioEngine::finishPluginEdit (const juce::AudioPluginInstance* plugin)
+{
+    const auto it = pluginEdits.find (plugin);
+    if (it == pluginEdits.end())
+        return;
+    const auto edit = std::move (it->second);
+    pluginEdits.erase (it);
+    // (by its tag: the plugin may have gone or moved since its gesture began)
+    const auto place = placeOfPlugin (nullptr, edit.instance);
+    if (! place || sessionHistory)
+        return;
+    const auto after = place->capture();
+    if (! after || *after == edit.before)
+        return; // (nothing changed: no step)
+    // the step holds the state before the gesture, the song the state after it; the running instance stays as it is
+    setSavedState (*place, edit.before);
+    nameNextStep (undonames::Action::channelEdit); // ("knob tweak", FL's name of a plugin's control change)
+    lastUndoPress = {}; // (its own step: never joined to the press of an edit before it)
+    gestureSaved = false;
+    const auto pushes = undoPushes;
+    saveUndoStep();
+    modified = true;
+    if (undoPushes != pushes && ! undoStack.empty())
+        undoStack.back().pluginInstance = edit.instance;
+    setSavedState (*place, *after);
+    ++songStamp;
+    sendChangeMessage();
+}
+
+void AudioEngine::restorePluginEditStates (const std::set<std::uint64_t>& instances)
+{
+    for (const auto id : instances)
+        if (const auto place = placeOfPlugin (nullptr, id))
+        {
+            const auto& wanted = savedStateOf (*place).str();
+            if (const auto live = place->capture(); ! live || *live != wanted)
+                place->restore (wanted);
+        }
 }
 
 void AudioEngine::takeRecordedBends()

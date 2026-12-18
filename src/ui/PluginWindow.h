@@ -113,6 +113,10 @@ std::unique_ptr<juce::Component> makeCrashNoticePanel (const juce::String& plugi
 // A parameter gesture in an open plugin editor (`starting` = begin, else end), on the UI thread; the plugin is only
 // compared, it may be gone (REA round 143: Last tweaked, automation recording).
 extern std::function<void (const juce::AudioPluginInstance&, int, bool)> onGesture;
+// Round 191c (H-pluginState): the same moves for the undo history, `real` = the plugin's own begin / end of a gesture
+// (called at once on the UI thread, before the plugin moves anything), else a move seen without one (a begin and an end
+// together, after it happened). The plugin is only compared, it may be gone.
+extern std::function<void (const juce::AudioPluginInstance&, bool starting, bool real)> onEditorEdit;
 // `window` is a plugin's window and that plugin has "Allow LYNX to process keyboard presses" on (issue #96)
 bool letsHostProcessKeys (juce::Component& window);
 // (round 187a's check) a PNG of a plugin window's Wrapper settings page

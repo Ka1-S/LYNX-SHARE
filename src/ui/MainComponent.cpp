@@ -1432,6 +1432,13 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
                 engine.tweakReleased (*t);
         }
     };
+    // round 191c (H-pluginState): a change in a hosted plugin's own editor is one undo step per gesture
+    PluginWindows::onEditorEdit = [this] (const juce::AudioPluginInstance& plugin, bool starting, bool real) {
+        if (starting)
+            engine.pluginEditBegin (plugin, real);
+        else
+            engine.pluginEditEnd (plugin, real);
+    };
     engine.nameAutomation = [this] (const AutomationTarget& t) { return describeAutomationTarget (engine, t).toStdString(); };
     externaldrag::install(); // issue #174: drags onto a hosted plugin's own editor become the system's file drag
     ui::installTypeAhead(); // issue #182: type-to-jump in menus, dropdowns and lists (JUCE fix 37)
@@ -1904,6 +1911,7 @@ MainComponent::~MainComponent()
     themeui::previewStartupSound = nullptr;
     onEditEventsInPianoRoll = nullptr;
     PluginWindows::onGesture = nullptr;
+    PluginWindows::onEditorEdit = nullptr;
     modring::setArmed (-1);
     modring::setEngine (nullptr);
    #if JUCE_PLUGINHOST_VST3
