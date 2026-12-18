@@ -7,6 +7,7 @@ blocks that need a render or a GUI run say which command produces their input, a
 Usage:
   quality-scorecard.py parity  [--ledger L] [--overrides O]   block 1: % FL/Live-exact, different, missing per area
   quality-scorecard.py all     [--out DIR] [--version V]      every block; writes scorecard-V.json/.md
+  quality-scorecard.py thirdparty                             block 8 alone (docs/data/parity-3p.json, round 191d)
       [--renderwav B]     re-run FL's 82 render tests with this renderwav first (block 2, ~3 min, light)
       [--corpus-app APP]  re-run the headless corpus import pass (block 4, ~25 min, <= 1.2 GB)
       [--crash "V1 V2"]   re-fetch crash-service stats and i18n/a11y counts (blocks 6-7; key read from its file)
@@ -226,6 +227,21 @@ def i18n_auto(repo):
     return round(100 - 100 * bad / len(langs), 1), bad
 
 
+def block_3p(repo):
+    """Round 191d (NOTES-SWEEP C24): the third-party parity table as data (docs/data/parity-3p.json, scripts/parity-3p.py):
+    the mean fxparity of the measured originals (0-10 -> /100), how many are measured, the vendor means."""
+    path = os.path.join(repo, 'docs', 'data', 'parity-3p.json')
+    if not os.path.exists(path):
+        return dict(error=f'{path} missing (scripts/parity-3p.py build)')
+    d = json.load(open(path, encoding='utf-8'))
+    al = d['summary']['all']
+    vend = {k: v['mean'] for k, v in d['summary'].items() if k != 'all' and v['mean'] is not None}
+    low = sorted(vend.items(), key=lambda kv: kv[1])[:3]
+    return dict(score=round(10 * al['mean'], 1) if al['mean'] is not None else None,
+                parts=dict(measured=al['measured'], plugins=al['plugins'], lowest_vendors=', '.join(f'{k} {v}' for k, v in low)),
+                vendors=vend, made=d.get('made'))
+
+
 def scorecard(a):
     res = collections.OrderedDict(version=a.version, date=datetime.date.today().isoformat())
     p = parity(a.ledger, a.status, a.overrides)
@@ -258,6 +274,7 @@ def scorecard(a):
         rc, log = run(['bash', f'{a.tools}/remeasure.sh', os.path.join(a.out, 'remeasure')] + a.crash.split(), timeout=2 * 3600)
         res['B7_remeasure_log'] = log[-500:]
     res['B7_stability'] = block_parts(f'{a.tools}/b7-parts.tsv')
+    res['B8_third_party'] = block_3p(a.repo)
     return res
 
 
@@ -268,7 +285,8 @@ def scorecard_md(res):
     L.append(f"| 1 Parity (FL 2026 rows, Pattern layout) | {b1['score']} % | Live 12 rows (Clip-launch): {b1['live']} % |")
     for key, name, unit in (('B2_native_plugins', '2 Native plugins', '/100'), ('B3_hosting', '3 Third-party hosting', '% proven'),
                             ('B4_formats', '4 Formats', '% proven fidelity'), ('B5_daw_sound', '5 DAW sound', '/100'),
-                            ('B6_design', '6 Design', '/100'), ('B7_stability', '7 Stability', '/100')):
+                            ('B6_design', '6 Design', '/100'), ('B7_stability', '7 Stability', '/100'),
+                            ('B8_third_party', '8 Third-party parity (mean fxparity of the measured originals)', '/100')):
         b = res.get(key, {})
         L.append(f"| {name} | {b.get('score')} {unit} | {json.dumps(b.get('parts', ''))[:160] if b.get('parts') else ''} |")
     L += ['', '## Block 1 per area', '', parity_md(b1['table'])]
@@ -277,7 +295,7 @@ def scorecard_md(res):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=['parity', 'all'])
+    ap.add_argument('cmd', choices=['parity', 'all', 'thirdparty'])
     ap.add_argument('--tools', default=TOOLS, help='folder of the block tools and their TSV inputs')
     ap.add_argument('--repo', default=REPO)
     ap.add_argument('--rt', default=f'{DATA}/b2-rendertests-r033.jsonl', help='FL render-test scores (JSONL) to read / write')
@@ -292,6 +310,9 @@ def main():
     ap.add_argument('--out', default='.')
     ap.add_argument('--version', default=datetime.date.today().isoformat())
     a = ap.parse_args()
+    if a.cmd == 'thirdparty':
+        print(json.dumps(block_3p(a.repo), indent=1))
+        return 0
     if a.cmd == 'parity':
         res = parity(a.ledger, a.status, a.overrides)
         print(json.dumps(res, indent=1) if a.json else parity_md(res))
