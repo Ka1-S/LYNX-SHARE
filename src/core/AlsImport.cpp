@@ -1985,11 +1985,20 @@ int patternFromMidiClip (Ctx& ctx, const Element& clip, int channel, double leng
             groupOfNote[(int) numberAttr (id, "NoteId", -1)] = group;
     }
     const auto curvesOfNote = perNoteCurvesOf (clip);
+    // round 191d (B18, robust035_190wx's optional clamps): notes × passes is the work of a looped clip (up to 4096 passes
+    // each tried for every note; a damaged loop over a big clip was billions of tries, most adding nothing); a real set
+    // stays far below this budget, a damaged one stops at it with the notes read so far
+    std::uint64_t passWork = 0;
+    constexpr std::uint64_t maxPassWork = 64ull << 20;
     for (const auto& keyTrack : clip.path ("Notes/KeyTracks").children ("KeyTrack"))
     {
+        if (passWork > maxPassWork || p.notes.size() >= saferead::maxPatternNotes)
+            break;
         const auto key = (int) keyTrack.number ("MidiKey", 60);
         for (const auto& n : keyTrack.path ("Notes").children ("MidiNoteEvent"))
         {
+            if ((passWork += passes.size()) > maxPassWork || p.notes.size() >= saferead::maxPatternNotes)
+                break;
             const auto t = numberAttr (n, "Time"), d = numberAttr (n, "Duration", 0.25);
             const auto grouped = groupOfNote.find ((int) numberAttr (n, "NoteId", -1));
             const auto curves = n.hasAttr ("NoteId") ? curvesOfNote.find ((int) numberAttr (n, "NoteId", -1)) : curvesOfNote.end();
@@ -3276,8 +3285,9 @@ bool isAlsData (const std::uint8_t* data, std::size_t size)
     std::string head;
     if (gzip::isGzip (data, size))
     {
-        // only the start is needed: inflate a bounded prefix
-        const auto all = gzip::decompress (data, size);
+        // only the start is needed: inflate a bounded prefix (round 191d, B18: it inflated the whole set, up to 512 MB,
+        // for a sniff of 512 bytes)
+        const auto all = gzip::decompressPrefix (data, size, 512);
         if (! all)
             return false;
         head.assign (all->begin(), all->begin() + (std::ptrdiff_t) std::min<std::size_t> (all->size(), 512));
@@ -3738,7 +3748,8 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
             // track before its members)
             {
                 const auto parent = groupDepth.find (tracks[i].value ("TrackGroupId", "-1"));
-                const auto depth = row.grouped ? (parent != groupDepth.end() ? parent->second + 1 : 1) : 0;
+                // (round 191d, B18: a damaged set's chain of groups no longer nests without end: saferead::maxTrackNest)
+                const auto depth = row.grouped ? std::min (parent != groupDepth.end() ? parent->second + 1 : 1, saferead::maxTrackNest + 1) : 0;
                 row.nest = std::max (0, depth - 1);
                 if (kind == "GroupTrack")
                     groupDepth[tracks[i].attr ("Id")] = depth;

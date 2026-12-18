@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace lynx::zip
@@ -47,6 +48,9 @@ private:
     const std::uint8_t* bytes = nullptr;
     std::size_t length = 0;
     std::vector<EntryInfo> list;
+    // round 191d (B18): find() by name in O(1): an archive of n entries looked up m times was O(n·m) (the first index of
+    // each exact and each normalised name, built once by open)
+    std::unordered_map<std::string, int> exactIndex, normalisedIndex;
 };
 
 struct NewEntry

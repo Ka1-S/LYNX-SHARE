@@ -111,6 +111,9 @@ inline constexpr double minFileRate = 1000.0, maxFileRate = 768000.0;
 inline constexpr std::size_t maxImportedClips = 1000000;
 // Notes one imported pattern may hold (a looped clip's passes copy its notes; round 190yb: a damaged loop made billions)
 inline constexpr std::size_t maxPatternNotes = 2000000;
+// Folder levels an imported track may sit at (round 191d, B18: a damaged set's chain of groups nested every row one
+// level deeper; real sets use a handful)
+inline constexpr int maxTrackNest = 32;
 // The most frames any sample may claim (streamed from disk): 4 hours at 192 kHz.
 inline constexpr std::uint64_t maxStreamFrames = 4ull * 3600ull * 192000ull;
 } // namespace lynx::saferead

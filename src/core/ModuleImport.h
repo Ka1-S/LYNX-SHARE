@@ -73,6 +73,11 @@ struct ModuleImportOptions
     bool volumeAsPatternEvents = true;
 };
 
+// Round 191d (B18): an upper bound of the bytes libxmp would decode for the samples of an IT file (0: not an IT file).
+// importModule refuses a file past maxModuleSampleBytes as damaged.
+std::uint64_t itSampleBytesBound (const std::uint8_t* data, std::size_t size);
+inline constexpr std::uint64_t maxModuleSampleBytes = 1ull << 30;
+
 // Whether `name` ends with one of the formats LYNX imports (.mod .xm .s3m .it, any case).
 bool isModuleFileName (const std::string& name);
 // The extensions as a JUCE-style wildcard list ("*.mod;*.xm;*.s3m;*.it") and as "mod;xm;s3m;it".

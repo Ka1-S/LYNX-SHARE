@@ -41,16 +41,17 @@ bool isGzip (const std::uint8_t* data, std::size_t size) noexcept
     return size >= 18 && data[0] == 0x1F && data[1] == 0x8B && data[2] == 8;
 }
 
-std::optional<std::vector<std::uint8_t>> decompress (const std::uint8_t* data, std::size_t size, std::size_t maxSize)
+namespace
 {
-    if (! isGzip (data, size))
-        return std::nullopt;
+// where the DEFLATE stream of a gzip member starts (0: a broken header)
+std::size_t deflateStart (const std::uint8_t* data, std::size_t size) noexcept
+{
     const auto flags = data[3];
     std::size_t pos = 10;
     if ((flags & 4) != 0) // FEXTRA
     {
         if (pos + 2 > size)
-            return std::nullopt;
+            return 0;
         pos += 2 + (std::size_t) (data[pos] | (data[pos + 1] << 8));
     }
     for (const auto bit : { 8, 16 }) // FNAME, FCOMMENT: zero-terminated
@@ -63,6 +64,17 @@ std::optional<std::vector<std::uint8_t>> decompress (const std::uint8_t* data, s
     if ((flags & 2) != 0) // FHCRC
         pos += 2;
     if (pos + 8 > size)
+        return 0;
+    return pos;
+}
+} // namespace
+
+std::optional<std::vector<std::uint8_t>> decompress (const std::uint8_t* data, std::size_t size, std::size_t maxSize)
+{
+    if (! isGzip (data, size))
+        return std::nullopt;
+    const auto pos = deflateStart (data, size);
+    if (pos == 0)
         return std::nullopt;
     auto out = inflateZlib (data + pos, size - pos - 8, true, maxSize);
     if (! out)
@@ -73,6 +85,16 @@ std::optional<std::vector<std::uint8_t>> decompress (const std::uint8_t* data, s
     if (le32 (tail + 4) != (std::uint32_t) out->size() || le32 (tail) != crc32 (out->data(), out->size()))
         return std::nullopt;
     return out;
+}
+
+std::optional<std::vector<std::uint8_t>> decompressPrefix (const std::uint8_t* data, std::size_t size, std::size_t maxBytes)
+{
+    if (! isGzip (data, size))
+        return std::nullopt;
+    const auto pos = deflateStart (data, size);
+    if (pos == 0)
+        return std::nullopt;
+    return inflatePrefix (data + pos, size - pos - 8, true, maxBytes);
 }
 
 std::vector<std::uint8_t> compressStored (const std::uint8_t* data, std::size_t size)

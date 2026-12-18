@@ -250,7 +250,13 @@ struct Flow
     std::vector<PlayedRow> rows;
     int loopPos = -1, loopRow = -1;
     double seconds = 0.0;
+    bool cutByBudget = false; // (round 191d) stopped by maxChannelFrames
 };
+
+// round 191d (B18, robust035_190wx's optional clamps): what the walk keeps is ~12 bytes per channel per frame; a song cut
+// at maxSeconds could still keep 64 channels × ~100 frames/s × 3600 s (~280 MB, then the notes, curves and automation
+// built from it). Past this many channel-frames (~24 M: 64 channels × 100 fps × ~65 min) the song is cut there.
+constexpr std::int64_t maxChannelFrames = 24ll << 20;
 
 Flow walk (Context& ctx, const xmp_module& mod, double maxSeconds)
 {
@@ -265,8 +271,14 @@ Flow walk (Context& ctx, const xmp_module& mod, double maxSeconds)
     xmp_frame_info fi {};
     PlayedRow* current = nullptr;
     const auto chn = std::clamp (mod.chn, 0, XMP_MAX_CHANNELS);
+    std::int64_t channelFrames = 0;
     while (xmp_play_frame (ctx.c) == 0)
     {
+        if ((channelFrames += std::max (1, chn)) > maxChannelFrames)
+        {
+            flow.cutByBudget = true;
+            break;
+        }
         xmp_get_frame_info (ctx.c, &fi);
         if (fi.loop_count > 0)
         {
@@ -1073,6 +1085,39 @@ bool isModuleFileName (const std::string& name)
 const char* moduleWildcards() noexcept { return "*.mod;*.xm;*.s3m;*.it"; }
 const char* moduleExtensions() noexcept { return "mod;xm;s3m;it"; }
 
+std::uint64_t itSampleBytesBound (const std::uint8_t* data, std::size_t size)
+{
+    // the IT header (ITTECH.TXT): "IMPM", OrdNum / InsNum / SmpNum at 0x20 / 0x22 / 0x24, the order list at 0xC0, then
+    // the instrument and the sample header pointers; a sample header ("IMPS"): Flg at 0x12, Length (in samples) at 0x30,
+    // the data pointer at 0x48
+    const auto u16 = [data] (std::size_t at) { return (std::uint32_t) (data[at] | (data[at + 1] << 8)); };
+    const auto u32 = [data] (std::size_t at) { return (std::uint32_t) data[at] | ((std::uint32_t) data[at + 1] << 8) | ((std::uint32_t) data[at + 2] << 16) | ((std::uint32_t) data[at + 3] << 24); };
+    if (size < 0xC0 || std::memcmp (data, "IMPM", 4) != 0)
+        return 0;
+    const auto orders = u16 (0x20), instruments = u16 (0x22), samples = std::min<std::uint32_t> (u16 (0x24), 255);
+    const auto table = (std::size_t) 0xC0 + orders + (std::size_t) instruments * 4;
+    std::uint64_t total = 0;
+    for (std::uint32_t i = 0; i < samples; ++i)
+    {
+        if (table + (std::size_t) i * 4 + 4 > size)
+            break;
+        const auto header = (std::size_t) u32 (table + (std::size_t) i * 4);
+        if (header + 0x50 > size || std::memcmp (data + header, "IMPS", 4) != 0)
+            continue;
+        const auto flags = data[header + 0x12];
+        const auto length = (std::uint64_t) std::min<std::uint32_t> (u32 (header + 0x30), 0x10000000u); // (libxmp's MAX_SAMPLE_SIZE)
+        const auto at = (std::uint64_t) u32 (header + 0x48);
+        if ((flags & 0x01) == 0 || length <= 1 || at >= size)
+            continue;
+        const auto left = (std::uint64_t) size - at;
+        const auto frameBytes = (std::uint64_t) ((flags & 0x02) != 0 ? 2 : 1) * ((flags & 0x04) != 0 ? 2 : 1);
+        // libxmp reads an uncompressed sample only as far as the file goes, and gives a compressed one (IT 2.14) at
+        // most 8 samples per byte left; samples whose pointers share one place in the file each count in full
+        total += (flags & 0x08) != 0 ? std::min (length, left * 8) * frameBytes : std::min (length * frameBytes, left);
+    }
+    return total;
+}
+
 std::optional<Song> importModule (const std::vector<std::uint8_t>& bytes, const ModuleImportOptions& options, std::string* error)
 {
     auto fail = [error] (const char* why) -> std::optional<Song> {
@@ -1082,6 +1127,10 @@ std::optional<Song> importModule (const std::vector<std::uint8_t>& bytes, const 
     };
     if (bytes.size() < 64)
         return fail ("not a module LYNX can read (.mod, .xm, .s3m, .it)");
+    // round 191d (B18): an IT file whose sample headers point many samples at the same data (or claim compressed lengths
+    // far past it) makes libxmp decode each one in full: gigabytes from a small file
+    if (itSampleBytesBound (bytes.data(), bytes.size()) > maxModuleSampleBytes)
+        return fail ("this module is damaged: its samples would need more than 1 GB of memory; try opening it in OpenMPT and saving it again");
     Context ctx;
     if (xmp_load_module_from_memory (ctx.c, bytes.data(), (long) bytes.size()) != 0)
         return fail ("this module is damaged or not a module LYNX can read (.mod, .xm, .s3m, .it); try opening it in OpenMPT and saving it again");
@@ -1115,6 +1164,8 @@ std::optional<Song> importModule (const std::vector<std::uint8_t>& bytes, const 
 
     // ---- the song as libxmp plays it
     auto flow = walk (ctx, mod, options.maxSeconds);
+    if (flow.cutByBudget)
+        count (report, &FlpImportReport::notReproduced, "Module song past what the import keeps (cut there)");
     summary.seconds = flow.seconds;
     summary.playedRows = (std::int64_t) flow.rows.size();
     const auto rpb = chooseRowsPerBeat (flow.rows);

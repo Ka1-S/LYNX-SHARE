@@ -30,7 +30,8 @@ from pathlib import Path
 UNITY = 10000.0 / 12800.0
 SOUNDFONT = {".sf2", ".sf3", ".sfz"}
 AUDIO = {".wav", ".flac", ".ogg", ".wv", ".aif", ".aiff", ".mp3"}
-PROJECT = {".lynx", ".flp", ".mmp", ".mmpz", ".dawproject", ".mid", ".midi", ".zip", ".als", ".band", ".blx", ".flm", ".json"}
+PROJECT = {".lynx", ".flp", ".mmp", ".mmpz", ".dawproject", ".mid", ".midi", ".zip", ".als", ".band", ".blx", ".flm", ".json",
+           ".mod", ".xm", ".s3m", ".it"}  # (round 191d: tracker modules too, the IT shared-samples seed)
 RENDER = {"dw-wavof-frames-wrap.flp"}  # (a DirectWave zone is read when the channel plays)
 
 
