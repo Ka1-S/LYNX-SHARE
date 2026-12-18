@@ -15628,3 +15628,5 @@ countries: tr
 "Gate thresh" = "Gate eşiği"
 "Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Kiriş|Marimba|Tel|Zar|Plaka|Boru|Tüp"
 "Eco|Mid|High|Full" = "Eko|Orta|Yüksek|Tam"
+"Scanning plugins… {0} %" = "Plugin'ler taranıyor… {0} %"
+"Scanning plugins…" = "Plugin'ler taranıyor…"

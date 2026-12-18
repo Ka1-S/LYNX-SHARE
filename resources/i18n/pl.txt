@@ -15628,3 +15628,5 @@ countries: pl
 "Gate thresh" = "Próg bramki"
 "Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Belka|Marimba|Struna|Membrana|Płyta|Piszczałka|Rura"
 "Eco|Mid|High|Full" = "Eko|Średnia|Wysoka|Pełna"
+"Scanning plugins… {0} %" = "Skanowanie pluginów… {0} %"
+"Scanning plugins…" = "Skanowanie pluginów…"

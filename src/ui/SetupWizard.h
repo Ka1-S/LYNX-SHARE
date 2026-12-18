@@ -1,8 +1,12 @@
 #pragma once
 
+#include <optional>
+
 #include <functional>
 
 #include <juce_gui_basics/juce_gui_basics.h>
+
+#include "engine/PluginHost.h"
 
 namespace lynx
 {
@@ -35,6 +39,11 @@ void setupWizardAfterWelcomeCard();
 // rows, and whether it shows the "no audio device" row with its Audio settings / Continue without audio buttons
 bool setupWizardAsksLanguageForTests (juce::Component& content);
 bool setupWizardShowsNoDeviceForTests (juce::Component& content);
+
+// Issue #529 (round 191c, pictures and checks): the plugin scan's state the next wizards show instead of the running
+// scan's (nullopt: the real one). Returns whether that wizard's scan bar is shown and what it says.
+void setupWizardScanStateForShots (std::optional<PluginHost::ScanState> state);
+bool setupWizardScanBarForTests (juce::Component& content, juce::String& text);
 
 // Whether the wizard was finished or skipped once (%APPDATA%\LYNX\setup-done.txt).
 bool setupWizardDone();

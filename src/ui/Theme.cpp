@@ -3228,14 +3228,16 @@ void LookAndFeel::drawProgressBar (juce::Graphics& g, juce::ProgressBar& bar, in
 {
     juce::ignoreUnused (bar);
     const auto r = juce::Rectangle<int> (width, height).toFloat();
-    fillRounded (g, r, r.getHeight() / 2, bg0);
+    // issue #529: the buttons' corner radius (a bar as tall as a button was a pill beside them)
+    const auto corner = juce::jmin (radius::md, r.getHeight() / 2);
+    fillRounded (g, r, corner, bg0);
 
     if (progress >= 0.0 && progress <= 1.0)
-        fillRounded (g, r.withWidth (juce::jmax (r.getHeight(), (float) (r.getWidth() * progress))), r.getHeight() / 2, accent);
+        fillRounded (g, r.withWidth (juce::jmax (corner * 2.0f, (float) (r.getWidth() * progress))), corner, accent);
     else // indeterminate: a sliding segment
     {
         const auto t = (float) std::fmod (juce::Time::getMillisecondCounterHiRes() / 1200.0, 1.0);
-        fillRounded (g, r.withWidth (r.getWidth() * 0.3f).withX (r.getX() + (r.getWidth() * 1.3f) * t - r.getWidth() * 0.3f), r.getHeight() / 2,
+        fillRounded (g, r.withWidth (r.getWidth() * 0.3f).withX (r.getX() + (r.getWidth() * 1.3f) * t - r.getWidth() * 0.3f), corner,
                      accent.withAlpha (theme::alpha::strong));
     }
 

@@ -15632,3 +15632,5 @@ countries: jp
 "Gate thresh" = "ゲートしきい値"
 "Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "ビーム|マリンバ|弦|膜|板|パイプ|チューブ"
 "Eco|Mid|High|Full" = "エコ|中|高|最高"
+"Scanning plugins… {0} %" = "プラグインをスキャン中… {0} %"
+"Scanning plugins…" = "プラグインをスキャン中…"

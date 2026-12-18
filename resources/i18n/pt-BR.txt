@@ -15802,3 +15802,5 @@ countries: br
 "Gate thresh" = "Limiar gate"
 "Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Viga|Marimba|Corda|Membrana|Placa|Cano|Tubo"
 "Eco|Mid|High|Full" = "Eco|Média|Alta|Completa"
+"Scanning plugins… {0} %" = "Procurando plugins… {0} %"
+"Scanning plugins…" = "Procurando plugins…"

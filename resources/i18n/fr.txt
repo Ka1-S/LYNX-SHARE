@@ -15628,3 +15628,5 @@ countries: fr be ch ca lu
 "Gate thresh" = "Seuil gate"
 "Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Poutre|Marimba|Corde|Membrane|Plaque|Tuyau|Tube"
 "Eco|Mid|High|Full" = "Éco|Moyenne|Haute|Complète"
+"Scanning plugins… {0} %" = "Recherche des plugins… {0} %"
+"Scanning plugins…" = "Recherche des plugins…"

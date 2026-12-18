@@ -15629,3 +15629,5 @@ countries: ru by kz
 "Gate thresh" = "Порог гейта"
 "Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Балка|Маримба|Струна|Мембрана|Пластина|Труба|Трубка"
 "Eco|Mid|High|Full" = "Эконом|Средн.|Высок.|Полное"
+"Scanning plugins… {0} %" = "Сканирование плагинов… {0} %"
+"Scanning plugins…" = "Сканирование плагинов…"

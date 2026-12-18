@@ -15629,3 +15629,5 @@ countries: nl be
 "Gate thresh" = "Gatedrempel"
 "Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Balk|Marimba|Snaar|Membraan|Plaat|Pijp|Buis"
 "Eco|Mid|High|Full" = "Eco|Middel|Hoog|Volledig"
+"Scanning plugins… {0} %" = "Plugins scannen… {0} %"
+"Scanning plugins…" = "Plugins scannen…"

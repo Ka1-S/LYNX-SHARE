@@ -30,6 +30,7 @@ extern std::function<void()> openAudioSettings; // (ui/MixerComponent.h: Setting
 namespace
 {
 bool afterWelcomeCard = false; // round 190yv (ac1f8a): setupWizardAfterWelcomeCard, used by the next wizard made
+std::optional<PluginHost::ScanState> shotScanState; // issue #529 (round 191c): setupWizardScanStateForShots
 
 juce::File setupFile()
 {
@@ -525,8 +526,8 @@ private:
 
     void updateScanStatus()
     {
-        const auto s = engine.getPluginHost().backgroundScan();
-        progress = s.running ? s.progress : (s.finished > 0 ? 1.0 : 0.0);
+        const auto s = shotScanState ? *shotScanState : engine.getPluginHost().backgroundScan();
+        progress = s.running ? s.progress : 0.0;
         const auto count = engine.getPluginHost().getKnownPlugins().getNumTypes();
         if (s.running)
             scanStatus.setText (tr ("Scanning in the background: {0}", { s.file }), juce::dontSendNotification);
@@ -536,7 +537,15 @@ private:
             scanStatus.setText (tr ("{0} plugins known. Scanning runs in the background; you can close this window.", { juce::String (count) }),
                                 juce::dontSendNotification);
         scanNow.setEnabled (! s.running);
-        progressBar.setVisible (s.running || s.finished > 0);
+        // issue #529: the bar shows only while a scan runs, and says what it is; a finished scan is the line below's (the
+        // bar stayed full, a red pill with no text)
+        if (s.running)
+        {
+            barText = s.progress >= 0.0f && s.progress <= 1.0f ? tr ("Scanning plugins… {0} %", { juce::String (juce::roundToInt (s.progress * 100.0f)) })
+                                                               : tr ("Scanning plugins…");
+            progressBar.setTextToDisplay (barText);
+        }
+        progressBar.setVisible (s.running);
     }
 
     void timerCallback() override
@@ -561,6 +570,11 @@ private:
 
 public:
     bool asksLanguage() const { return ! cardAsked; } // round 190yv (ac1f8a, tests)
+    bool scanBar (juce::String& text) const
+    {
+        text = progressBar.isVisible() ? barText : juce::String();
+        return progressBar.isVisible();
+    }
     bool showsNoDevice() const { return noDeviceNote.isVisible(); }
 
 private:
@@ -596,6 +610,7 @@ private:
     juce::TextButton scanNow { tr ("Scan now") }, skip { tr ("Skip") }, finish { tr ("Finish") };
     double progress = 0.0;
     juce::ProgressBar progressBar { progress };
+    juce::String barText; // (issue #529: what the bar says while a scan runs)
     juce::ToggleButton scanAtStart { tr ("Look for new plugins in the background at every start") };
     juce::ToggleButton menuEntry { tr ("Show LYNX SHARE in the applications menu and open .lynx files with it") };
     // round 190ns (issue #233): the automatic update check, the only connection LYNX SHARE makes by itself
@@ -712,6 +727,17 @@ bool setupWizardAsksLanguageForTests (juce::Component& content)
 {
     auto* w = dynamic_cast<SetupWizard*> (&content);
     return w != nullptr && w->asksLanguage();
+}
+
+void setupWizardScanStateForShots (std::optional<PluginHost::ScanState> state)
+{
+    shotScanState = std::move (state);
+}
+
+bool setupWizardScanBarForTests (juce::Component& content, juce::String& text)
+{
+    auto* w = dynamic_cast<SetupWizard*> (&content);
+    return w != nullptr && w->scanBar (text);
 }
 
 bool setupWizardShowsNoDeviceForTests (juce::Component& content)

@@ -15628,3 +15628,5 @@ countries: tw hk mo
 "Gate thresh" = "門限閾值"
 "Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "樑|馬林巴|弦|膜|板|管|閉管"
 "Eco|Mid|High|Full" = "節能|中|高|完整"
+"Scanning plugins… {0} %" = "正在掃描外掛… {0} %"
+"Scanning plugins…" = "正在掃描外掛…"

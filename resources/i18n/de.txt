@@ -15634,3 +15634,5 @@ countries: de at ch li lu
 "Gate thresh" = "Gate-Schwelle"
 "Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Balken|Marimba|Saite|Membran|Platte|Pfeife|Röhre"
 "Eco|Mid|High|Full" = "Eco|Mittel|Hoch|Voll"
+"Scanning plugins… {0} %" = "Plugins werden gesucht… {0} %"
+"Scanning plugins…" = "Plugins werden gesucht…"

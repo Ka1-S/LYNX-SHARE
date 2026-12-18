@@ -15635,3 +15635,5 @@ countries: id
 "Gate thresh" = "Ambang gate"
 "Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Balok|Marimba|Senar|Membran|Pelat|Pipa|Tabung"
 "Eco|Mid|High|Full" = "Eko|Sedang|Tinggi|Penuh"
+"Scanning plugins… {0} %" = "Memindai plugin… {0} %"
+"Scanning plugins…" = "Memindai plugin…"

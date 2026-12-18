@@ -15632,3 +15632,5 @@ countries: it ch sm
 "Gate thresh" = "Soglia gate"
 "Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Trave|Marimba|Corda|Membrana|Piastra|Canna|Tubo"
 "Eco|Mid|High|Full" = "Eco|Media|Alta|Piena"
+"Scanning plugins… {0} %" = "Scansione dei plugin… {0} %"
+"Scanning plugins…" = "Scansione dei plugin…"

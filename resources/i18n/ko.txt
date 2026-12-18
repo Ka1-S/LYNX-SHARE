@@ -15632,3 +15632,5 @@ countries: kr
 "Gate thresh" = "게이트 스레숄드"
 "Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "빔|마림바|현|막|판|파이프|튜브"
 "Eco|Mid|High|Full" = "에코|중간|높음|최고"
+"Scanning plugins… {0} %" = "플러그인 스캔 중… {0} %"
+"Scanning plugins…" = "플러그인 스캔 중…"

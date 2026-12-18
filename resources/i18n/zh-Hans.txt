@@ -15629,3 +15629,5 @@ countries: cn sg
 "Gate thresh" = "门限阈值"
 "Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "梁|马林巴|弦|膜|板|管|闭管"
 "Eco|Mid|High|Full" = "节能|中|高|完整"
+"Scanning plugins… {0} %" = "正在扫描插件… {0} %"
+"Scanning plugins…" = "正在扫描插件…"

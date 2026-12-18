@@ -15632,3 +15632,5 @@ countries: es mx ar co cl pe ve
 "Gate thresh" = "Umbral gate"
 "Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Viga|Marimba|Cuerda|Membrana|Placa|Caño|Tubo"
 "Eco|Mid|High|Full" = "Eco|Media|Alta|Completa"
+"Scanning plugins… {0} %" = "Escaneando plugins… {0} %"
+"Scanning plugins…" = "Escaneando plugins…"
