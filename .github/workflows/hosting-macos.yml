@@ -128,7 +128,10 @@ jobs:
             grep -q '^result=OK' "hosting/$f.txt" 2> /dev/null || status=1
           done
           echo "=== lifecycle-au"; cat hosting/lifecycle-au.json 2> /dev/null || { echo "(no report)"; cat hosting/lifecycle-au.json.progress 2> /dev/null; }
-          grep -q '"fail":0' hosting/lifecycle-au.json 2> /dev/null && grep -q '"scan":{"status":"pass"' hosting/lifecycle-au.json || status=1
+          # (params is reported, not gated, for the Audio Unit: an AU's getValue asks the plugin itself, and Surge XT snaps
+          # its choice parameters to their own grid while publishing them as continuous: run 50318727204, 126 of 256
+          # read-backs, first "B LFO 4 Trigger Mode"; VST3 / CLAP read back the host's value, hosting-windows.yml passes)
+          python3 scripts/lifecycle_verdict.py hosting/lifecycle-au.json --report params || status=1
           {
             echo "### Surge XT $SURGE_VERSION through LYNX's host (macOS arm64)"
             echo "AU identifier: \`$id\`"
