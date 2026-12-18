@@ -27,6 +27,7 @@
 //    Matrix) are converted, VST effects become the plugin; LADSPA / LV2 / the rest are listed in the report.
 // JUCE-free (tests: tests/Lmms190txTests.inc).
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -90,5 +91,25 @@ float levelMultiplier (double gain) noexcept;
 double envelopeSeconds (double knob) noexcept;
 // The top of LMMS's cutoff envelope: the cutoff plus amount · |amount| · 6000 Hz (kept in 20 Hz…20 kHz)
 double cutoffPeakHz (double cutoff, double amount) noexcept;
+// Round 191h-B (audit G-lmms b3400d): caps Eq (Tim Goetze's 10-band octave equaliser, LMMS's most used LADSPA EQ) —
+// ten parallel band-passes at 31.25 Hz · 2^i (Q 1.414), each times its gain and a flatness trim, summed — as its
+// response (dB) at `hz`; `bandDb` = its ten band gains (−48…+24 dB)
+double capsEqResponseDb (const std::array<double, 10>& bandDb, double sampleRate, double hz) noexcept;
+// LYNX's Parametric EQ (7 bands, LYNX law) fitted to that response: least squares on a log grid over 31 Hz…16 kHz, both
+// curves floored at −30 dB (deeper cuts count as −30), greedy band placement then a coordinate refinement. `rmsDb` /
+// `maxDb`: the error left on the grid (optional).
+EffectParams capsEqOnParametricEq (const std::array<double, 10>& bandDb, double* rmsDb = nullptr, double* maxDb = nullptr);
+// Round 191h-B (audit G-lmms 4e2063): LMMS's Kicker sweeps f = end + (start − end)(1 − (t / L)^slope) and plays at
+// 1 − (t / L)^env until its length L; LYNX's Kick (its DSP unchanged) at min + (max − min) e^(−ln 1000 · t / Tp) and
+// e^(−ln 1000 · t / Ta). `kickerOnKick` fits max / min / Tp (the sweep, in cents weighted by Kicker's level) and Ta (the
+// level in dB, floored at −60) over the first 400 ms, within the Kick's ranges, from round 190tx's mapping (matched where
+// Kicker has fallen 20 dB) — so the fit is never worse than it. `onePitch` (start and end from the note): the level only.
+struct KickerFit
+{
+    double maxHz = 0.0, minHz = 0.0, pitchDecayMs = 0.0, ampDecayMs = 0.0;
+    double sweepCents = 0.0, levelDb = 0.0;             // the fit's RMS error
+    double sweepCentsBefore = 0.0, levelDbBefore = 0.0; // round 190tx's mapping's
+};
+KickerFit kickerOnKick (double startHz, double endHz, double lengthMs, double env, double slope, bool onePitch);
 } // namespace lmms
 } // namespace lynx

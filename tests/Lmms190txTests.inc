@@ -261,8 +261,10 @@ TEST (lmms190tx_audiofileprocessor_kicker_sf2_and_others)
     CHECK (a.useLoopPoints && a.loopStart == (std::int64_t) std::llround (0.5 * 22049) && a.loopEnd == (std::int64_t) std::llround (0.75 * 22049));
     CHECK (has (r.report.notReproduced, "stutter") && has (r.report.notReproduced, "DrumSynth"));
     CHECK (ch[1].instrument == InstrumentKind::sampler && ch[1].samplePath.empty() && r.report.missingSamples == 0);
-    CHECK (ch[2].instrument == InstrumentKind::kick && lynxdrums::value (ch[2], lynxdrums::param::maxFreq) == 200.0f
-           && lynxdrums::value (ch[2], lynxdrums::param::minFreq) == 50.0f && lynxdrums::value (ch[2], lynxdrums::param::ampDecay) <= 300.0f);
+    // (round 191h-B: the sweep and level fitted to Kicker's power laws, lmms::kickerOnKick; before: max 200, min 50 as saved)
+    const auto kickFit = lmms::kickerOnKick (200.0, 50.0, 300.0, 0.2, 0.1, false);
+    CHECK (ch[2].instrument == InstrumentKind::kick && lynxdrums::value (ch[2], lynxdrums::param::maxFreq) == (float) kickFit.maxHz
+           && lynxdrums::value (ch[2], lynxdrums::param::minFreq) == (float) kickFit.minHz && lynxdrums::value (ch[2], lynxdrums::param::ampDecay) == (float) kickFit.ampDecayMs);
     CHECK (ch[3].instrument == InstrumentKind::soundfont && ch[3].samplePath == "/fonts/gm.sf2" && ch[3].name == "Bass");
     CHECK (ch[4].instrument == InstrumentKind::sampler && ch[4].samplePath.empty() && ch[4].name == "Pad (ZynAddSubFX)" && has (r.report.notReproduced, "ZynAddSubFX"));
     CHECK (ch[5].instrument == InstrumentKind::plugin && ch[5].plugin.foreign.format == ForeignPlugin::Format::vst2 && ch[5].plugin.foreign.name == "Dexed");

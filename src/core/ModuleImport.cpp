@@ -1082,6 +1082,101 @@ bool isModuleFileName (const std::string& name)
     return ext == "mod" || ext == "xm" || ext == "s3m" || ext == "it";
 }
 
+const char* openMptMixLevelName (int mode) noexcept
+{
+    static const char* const names[] = { "Original (MPT 1.16)", "OpenMPT 1.17RC1", "OpenMPT 1.17RC2", "OpenMPT 1.17RC3", "Compatible", "Compatible (FT2)" };
+    return mode >= 0 && mode < 6 ? names[mode] : "";
+}
+
+OpenMptMixLevel openMptMixLevel (const std::uint8_t* data, std::size_t size, int channels)
+{
+    OpenMptMixLevel r;
+    if (data == nullptr || size < 0xC0 || std::memcmp (data, "IMPM", 4) != 0)
+        return r;
+    const auto u16 = [data] (std::size_t at) { return (int) (data[at] | (data[at + 1] << 8)); };
+    const auto cwtv = u16 (0x28), cmwt = u16 (0x2A);
+    const int gv = data[0x30], mv = data[0x31];
+    const bool openMptTag = std::memcmp (data + 0x3C, "OMPT", 4) == 0;
+    if ((cwtv & 0xF000) != 0x5000 && cwtv != 0x0888 && cmwt != 0x0888)
+        return r;
+    r.openMpt = true;
+    // a file "made with ModPlug" (OpenMPT's "OMPT" tag, or the 1.17 / 1.18 marker 0x0888) starts at Original, an
+    // OpenMPT compatibility export at Compatible; the song extensions say the rest
+    r.mode = (openMptTag || cwtv == 0x0888 || cmwt == 0x0888) ? 0 : 4;
+    r.preAmp = std::min (mv, 128);
+    r.globalVolume = std::min (gv * 2, 256);
+    int channelChunk = 0;
+    // the song extensions: "STPM", then chunks of a 4-byte id (ASCII), a 16-bit size and the value (little-endian);
+    // they are the file's last bytes, so the last "STPM" that starts a valid chunk run is theirs
+    for (auto at = size; at >= 4;)
+    {
+        const auto* found = static_cast<const std::uint8_t*> (nullptr);
+        for (auto i = at - 4; ; --i)
+        {
+            if (std::memcmp (data + i, "STPM", 4) == 0)
+            {
+                found = data + i;
+                break;
+            }
+            if (i == 0)
+                break;
+        }
+        if (found == nullptr)
+            break;
+        at = (std::size_t) (found - data);
+        int mode = -1, preAmp = -1, globalVolume = -1, chunkChannels = 0, known = 0;
+        for (auto q = at + 4; q + 6 <= size;)
+        {
+            const auto code = (std::uint32_t) data[q] | ((std::uint32_t) data[q + 1] << 8) | ((std::uint32_t) data[q + 2] << 16) | ((std::uint32_t) data[q + 3] << 24);
+            const auto length = (std::size_t) u16 (q + 4);
+            if (std::memcmp (data + q, "228\x04", 4) == 0 || (code & 0x80808080u) != 0 || (code & 0x60606060u) == 0 || q + 6 + length > size)
+                break;
+            std::uint32_t value = 0;
+            for (std::size_t k = 0; k < std::min<std::size_t> (length, 4); ++k)
+                value |= (std::uint32_t) data[q + 6 + k] << (8 * k);
+            // (ids are written reversed: "PMM." is stored ".MMP")
+            if (std::memcmp (data + q, ".MMP", 4) == 0)
+                mode = (int) value, ++known;
+            else if (std::memcmp (data + q, ".APS", 4) == 0)
+                preAmp = (int) value, ++known;
+            else if (std::memcmp (data + q, ".VGD", 4) == 0)
+                globalVolume = (int) value, ++known;
+            else if (std::memcmp (data + q, "...C", 4) == 0)
+                chunkChannels = (int) value, ++known;
+            else if (std::memcmp (data + q, ".VWC", 4) == 0 || std::memcmp (data + q, "VWSL", 4) == 0 || std::memcmp (data + q, "..TD", 4) == 0)
+                ++known;
+            q += 6 + length;
+        }
+        if (known > 0)
+        {
+            if (mode >= 0)
+                r.mode = mode < 6 ? mode : 0; // (OpenMPT reads an unknown mode as Original)
+            if (preAmp >= 0)
+                r.preAmp = std::min (preAmp, 2000);
+            if (globalVolume >= 0)
+                r.globalVolume = std::min (globalVolume, 256);
+            channelChunk = chunkChannels;
+            break;
+        }
+        if (at == 0)
+            break;
+    }
+    r.channels = std::clamp (std::max (channels, channelChunk), 1, 31);
+    static constexpr int attenuation[16] = { 96, 96, 96, 112, 128, 136, 144, 152, 160, 164, 168, 172, 176, 180, 184, 188 };
+    double centre = 0.0;
+    if (r.mode == 4 || r.mode == 5)
+        centre = r.preAmp / 256.0;
+    else if (r.mode == 3)
+        centre = r.preAmp / 128.0;
+    else
+        centre = r.preAmp / (4.0 * attenuation[r.channels / 2]);
+    const auto openMptLevel = centre * r.globalVolume / 256.0;
+    const auto importLevel = 0.25 * (gv > 0 ? gv : 128) / 128.0; // (libxmp's global volume is in the velocities)
+    if (openMptLevel > 0.0)
+        r.gainDb = 20.0 * std::log10 (openMptLevel / importLevel);
+    return r;
+}
+
 const char* moduleWildcards() noexcept { return "*.mod;*.xm;*.s3m;*.it"; }
 const char* moduleExtensions() noexcept { return "mod;xm;s3m;it"; }
 
@@ -1184,6 +1279,20 @@ std::optional<Song> importModule (const std::vector<std::uint8_t>& bytes, const 
     song.tracker.rowsPerBeat = rpb;
     const std::int64_t rt = ppq / rpb;
 
+    // ---- round 191h-B (audit G-modules 903e64): an IT file OpenMPT saved plays at OpenMPT's level (its mix-levels mode,
+    // sample pre-amp and global volume; libxmp, and so this import before, ignored the mode and the pre-amp: alonely.it
+    // −8.5 dB, ants_journey.it −11.2 dB, 82730-dawn.it +4.1 dB against libopenmpt 0.8.4)
+    const auto mixLevel = openMptMixLevel (bytes.data(), bytes.size(), mod.chn);
+    if (mixLevel.openMpt && std::abs (mixLevel.gainDb) >= 0.005)
+    {
+        char buffer[160];
+        std::snprintf (buffer, sizeof buffer, "Module level as OpenMPT mixes it (mix levels %s, pre-amp %d): %+.1f dB",
+                       openMptMixLevelName (mixLevel.mode), mixLevel.preAmp, mixLevel.gainDb);
+        // (1.17RC3 pans softly: a voice off the centre is not louder on its side there; the import keeps libxmp's pans)
+        count (report, mixLevel.mode == 3 ? &FlpImportReport::approximated : &FlpImportReport::converted, buffer);
+    }
+    const auto mixLevelDb = mixLevel.openMpt ? (float) mixLevel.gainDb : 0.0f;
+
     // ---- instruments → Sampler channels
     std::vector<int> channelOfInstrument ((std::size_t) std::max (0, mod.ins), -1);
     std::map<int, WrittenSample> written;
@@ -1208,6 +1317,8 @@ std::optional<Song> importModule (const std::vector<std::uint8_t>& bytes, const 
         // notes' velocities. (LYNX's pan law is constant power, libxmp's linear: round 190ob adapts the pans and this gain below.)
         channel.volume = ChannelDef {}.volume;
         channel.sampler.gainDb = (float) (20.0 * std::log10 (0.25 / (double) channelGain (channel.volume)));
+        if (mixLevelDb != 0.0f)
+            channel.sampler.gainDb = std::clamp (channel.sampler.gainDb + mixLevelDb, -24.0f, 24.0f); // (the Gain knob's range)
         channel.sampler.release = 0.003f; // a note ends where its channel's next note, off or cut is (not one-shot)
         // zones: each run of keys playing the same sample with the same transpose
         int key = 0;
