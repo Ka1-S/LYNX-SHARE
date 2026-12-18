@@ -568,7 +568,9 @@ int main (int argc, char** argv)
     // while playing (RackRenderer.cpp's playSleepKinds). Lines: "wake <kind> <name> <setting> <hash> <slot-blocks skipped>"
     if (wake > 0)
     {
-        const Config c { 48000.0, 512 };
+        // (round 191g-A: LYNX_NB_WAKE_RATE runs the same check at another rate, e.g. 44100 / 96000)
+        const char* wakeRate = std::getenv ("LYNX_NB_WAKE_RATE");
+        const Config c { wakeRate != nullptr && std::atof (wakeRate) > 0.0 ? std::atof (wakeRate) : 48000.0, 512 };
         currentRate = c.rate;
         progs[c.rate] = programme (c.rate, 16.0);
         static const std::set<EffectKind> skipped { EffectKind::plugin, EffectKind::parallel, EffectKind::hardwareInsert };
