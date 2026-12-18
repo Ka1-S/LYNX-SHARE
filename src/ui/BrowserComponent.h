@@ -320,6 +320,9 @@ public:
 
     // --snapshot: the tree is listed synchronously; kept for the snapshot code
     void waitForListing (int timeoutMs);
+    // round 191d (notes C3): --paintbench LYNX_PAINTBENCH_FREEZE=1 waits until the search index has finished its pass, so the
+    // Browser's counters are the same in every run; false when it did not finish in time
+    bool waitForSearchIndexForSnapshot (int timeoutMs);
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override; // round 190zp-B: the Live look's Name header and Tags row
 
