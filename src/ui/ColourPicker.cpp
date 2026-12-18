@@ -7,6 +7,12 @@
 
 namespace lynx::ui
 {
+bool& paintCaches528() noexcept
+{
+    static bool on = true;
+    return on;
+}
+
 // --- the hue/saturation wheel ----------------------------------------------------------------------------------------
 class ColourPicker::Wheel final : public juce::Component
 {
@@ -19,7 +25,8 @@ public:
         if (size <= 4)
             return;
         const auto origin = juce::Point<int> ((getWidth() - size) / 2, (getHeight() - size) / 2);
-        paintWheel (g, origin.toFloat(), size);
+        if (! paintCachedWheel (g, origin, size))
+            paintWheel (g, origin.toFloat(), size);
 
         // the marker
         const auto radius = (float) size * 0.5f - 1.0f;
@@ -78,7 +85,38 @@ private:
         g.fillEllipse (juce::Rectangle<float> (radius * 2.0f + 1.0f, radius * 2.0f + 1.0f).withCentre (centre));
     }
 
+    // Issue #528 (round 190zy): the 360 wedges and the grey fade drawn once into a picture per size, display scale and
+    // brightness, then blitted (the Theme page's scroll frames spent 16 % here). Only in an opaque window: issue #180's
+    // see-through "Custom color" box showed no picture under Direct2D, so there (and with no window yet) the shapes are
+    // drawn as before. The picture's anti-aliased rim is blended once more onto the page, which may move a rim pixel by
+    // a level or two (measured: see the round's HANDOFF).
+    bool paintCachedWheel (juce::Graphics& g, juce::Point<int> origin, int size)
+    {
+        auto* peer = getPeer();
+        if (! paintCaches528() || peer == nullptr || (peer->getStyleFlags() & juce::ComponentPeer::windowIsSemiTransparent) != 0)
+            return false;
+        const auto scale = g.getInternalContext().getPhysicalPixelScaleFactor();
+        const auto physical = (float) size * scale;
+        if (std::abs (physical - std::round (physical)) > 0.001f)
+            return false;
+        if (! wheel.isValid() || wheelSize != size || wheelScale != scale || wheelBrightness != picker.brightness)
+        {
+            wheel = juce::Image (juce::Image::ARGB, (int) std::round (physical), (int) std::round (physical), true, juce::SoftwareImageType());
+            juce::Graphics wg (wheel);
+            wg.addTransform (juce::AffineTransform::scale (scale));
+            paintWheel (wg, {}, size);
+            wheelSize = size;
+            wheelScale = scale;
+            wheelBrightness = picker.brightness;
+        }
+        g.drawImageTransformed (wheel, juce::AffineTransform::scale (1.0f / scale).translated ((float) origin.x, (float) origin.y), false);
+        return true;
+    }
+
     ColourPicker& picker;
+    juce::Image wheel;
+    int wheelSize = 0;
+    float wheelScale = 0.0f, wheelBrightness = -1.0f;
 };
 
 // --- the brightness strip ---------------------------------------------------------------------------------------------

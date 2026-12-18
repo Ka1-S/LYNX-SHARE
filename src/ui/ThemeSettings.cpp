@@ -14,6 +14,7 @@
 #include "ui/FileChoosers.h"
 #include "ui/I18n.h"
 #include "ui/SettingsPages.h"
+#include "ui/TextCache.h" // (issue #528, round 190zy: the preset names)
 #include "ui/Theme.h"
 #include "ui/WindowOwner.h"
 #include "engine/SafeParse.h"
@@ -532,7 +533,50 @@ public:
         themes::Spec spec;
         juce::File file; // a user's preset (none: built in)
         juce::Image thumbnail;
+        // issue #528 (round 190zy): the thumbnail scaled once to its box at the display's scale (see drawScaledThumbnail)
+        juce::Image scaled;
+        int scaledW = 0, scaledH = 0;
+        float scaledScale = 0.0f;
+        bool scaledOpaque = false;
     };
+
+    // Issue #528 (round 190zy): the thumbnails were resampled at every paint (40 % of the Theme page's scroll frames). The
+    // scaled picture is made once per box size and display scale and blitted; only when it is wholly opaque (an opaque
+    // picture covers its box completely, so blitting it gives the pixels resampling there gave) and the box lands on
+    // whole device pixels. Otherwise drawn as before.
+    static bool drawScaledThumbnail (juce::Graphics& g, Item& item, juce::Rectangle<int> box)
+    {
+        if (! ui::paintCaches528() || ! item.thumbnail.isValid() || box.isEmpty())
+            return false;
+        const auto scale = g.getInternalContext().getPhysicalPixelScaleFactor();
+        const auto pw = (float) box.getWidth() * scale, ph = (float) box.getHeight() * scale;
+        if (std::abs (pw - std::round (pw)) > 0.001f || std::abs (ph - std::round (ph)) > 0.001f)
+            return false;
+        if (! item.scaled.isValid() || item.scaledW != box.getWidth() || item.scaledH != box.getHeight() || item.scaledScale != scale)
+        {
+            item.scaled = juce::Image (juce::Image::ARGB, (int) std::round (pw), (int) std::round (ph), true, juce::SoftwareImageType());
+            {
+                juce::Graphics sg (item.scaled);
+                sg.drawImageWithin (item.thumbnail, 0, 0, item.scaled.getWidth(), item.scaled.getHeight(), juce::RectanglePlacement::fillDestination);
+            }
+            item.scaledOpaque = true;
+            const juce::Image::BitmapData px (item.scaled, juce::Image::BitmapData::readOnly);
+            for (int y = 0; y < px.height && item.scaledOpaque; ++y)
+                for (int x = 0; x < px.width; ++x)
+                    if (px.getPixelColour (x, y).getAlpha() != 255)
+                    {
+                        item.scaledOpaque = false;
+                        break;
+                    }
+            item.scaledW = box.getWidth();
+            item.scaledH = box.getHeight();
+            item.scaledScale = scale;
+        }
+        if (! item.scaledOpaque)
+            return false;
+        g.drawImageTransformed (item.scaled, juce::AffineTransform::scale (1.0f / scale).translated ((float) box.getX(), (float) box.getY()), false);
+        return true;
+    }
 
     std::function<void (int)> onPick;
     // issue #237 (round 190od): `frame` = room for the chosen thumbnail's frame (2 px, drawn outside the picture), so
@@ -578,14 +622,15 @@ public:
         {
             const auto cell = cellOf (i);
             const auto thumb = cell.withHeight (thumbHeight (getWidth()));
-            g.drawImageWithin (list[(std::size_t) i].thumbnail, thumb.getX(), thumb.getY(), thumb.getWidth(), thumb.getHeight(),
-                               juce::RectanglePlacement::fillDestination);
+            if (! drawScaledThumbnail (g, list[(std::size_t) i], thumb))
+                g.drawImageWithin (list[(std::size_t) i].thumbnail, thumb.getX(), thumb.getY(), thumb.getWidth(), thumb.getHeight(),
+                                   juce::RectanglePlacement::fillDestination);
             const auto on = i == chosen, over = i == hovered;
             g.setColour (on ? colour::accent : over ? colour::textSecondary : colour::borderStrong);
             g.drawRect (thumb.expanded (on ? 2 : 1), on ? 2 : 1);
             g.setColour (on ? colour::textPrimary : colour::textSecondary);
             g.setFont (font (type::body, on));
-            g.drawFittedText (list[(std::size_t) i].name, cell.withTop (thumb.getBottom() + 3).withHeight (nameHeight - 3), juce::Justification::centred, 1, 1.0f);
+            textcache::drawFittedText (g, list[(std::size_t) i].name, cell.withTop (thumb.getBottom() + 3).withHeight (nameHeight - 3), juce::Justification::centred, 1, 1.0f);
         }
     }
     void mouseMove (const juce::MouseEvent& e) override { setHovered (indexAt (e.getPosition())); }

@@ -484,6 +484,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "core/Reeverb2.h"
 #include "core/VoiceTools.h"
 #include "platform/ThreadInstructions.h" // (rollup step 9: --paintbench counts instructions)
+#include "ui/ColourPicker.h" // (round 190zy, issue #528: ui::paintCaches528 for --settingsscroll190zy pair shots)
 #include "ui/FacetEqEditor.h"
 #include "core/RackRenderer.h"
 #include "ui/ProEditors.h"

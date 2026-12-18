@@ -118,6 +118,93 @@
             panel.reset();
             pump (50);
         }
+        // issue #528: with LYNX_SETTINGS528_SHOTS=<folder>, the Theme page (in a window, so its caches run) scrolled to 0, 1, 7,
+        // 33 and 120 px and drawn at 100 % and 150 %, once with its picture caches off (as before) and once on; theme528.tsv
+        // lists for each pair the pixels that differ and the largest channel difference, and a differing pair is saved
+        if (const auto dir = juce::SystemStats::getEnvironmentVariable ("LYNX_SETTINGS528_SHOTS", {}); dir.isNotEmpty())
+        {
+            juce::File folder (dir);
+            folder.createDirectory();
+            juce::StringArray lines { "scale\toffset\tpixels\tdiffering\tmax_diff" };
+            AudioEngine offline (false);
+            offline.setSong (Song::makeDefault());
+            offline.dispatchPendingMessages();
+            auto panel = makeSettingsPanel (offline, SettingsPage::theme, false);
+            juce::Component host;
+            host.setOpaque (true);
+            host.setSize (960, 720);
+            panel->setBounds (host.getLocalBounds());
+            host.addAndMakeVisible (*panel);
+            host.addToDesktop (juce::ComponentPeer::windowAppearsOnTaskbar);
+            host.setVisible (true);
+            pump (500);
+            juce::Viewport* view = nullptr;
+            std::function<void (juce::Component&)> find = [&] (juce::Component& c) {
+                if (auto* v = dynamic_cast<juce::Viewport*> (&c); v != nullptr && v->isShowing() && v->getViewedComponent() != nullptr)
+                    if (view == nullptr || v->getViewedComponent()->getHeight() > view->getViewedComponent()->getHeight())
+                        view = v;
+                for (auto* k : c.getChildren())
+                    find (*k);
+            };
+            find (*panel);
+            // (the offsets at the top cover the preset thumbnails; the same steps from just above the colour wheel cover it)
+            std::vector<int> offsets { 0, 1, 7, 33, 120 };
+            ui::ColourPicker* picker = nullptr;
+            std::function<void (juce::Component&)> findPicker = [&] (juce::Component& c) {
+                if (auto* p = dynamic_cast<ui::ColourPicker*> (&c); p != nullptr && picker == nullptr)
+                    picker = p;
+                for (auto* k : c.getChildren())
+                    findPicker (*k);
+            };
+            findPicker (*panel);
+            if (picker != nullptr && view != nullptr)
+            {
+                const auto top = view->getViewedComponent()->getLocalPoint (picker, juce::Point<int>()).y - 120;
+                const auto maxY = juce::jmax (0, view->getViewedComponent()->getHeight() - view->getViewHeight());
+                for (const auto step : { 0, 1, 7, 33, 120 })
+                    offsets.push_back (juce::jlimit (0, maxY, top + step));
+            }
+            for (const auto scale : { 1.0f, 1.5f })
+                for (const auto offset : offsets)
+                {
+                    if (view != nullptr)
+                        view->setViewPosition (0, offset);
+                    ui::paintCaches528() = false;
+                    const auto before = host.createComponentSnapshot (host.getLocalBounds(), true, scale);
+                    ui::paintCaches528() = true;
+                    host.createComponentSnapshot (host.getLocalBounds(), true, scale); // (the caches made)
+                    const auto after = host.createComponentSnapshot (host.getLocalBounds(), true, scale);
+                    int differing = 0, maxDiff = 0;
+                    const juce::Image::BitmapData a (before, juce::Image::BitmapData::readOnly), b (after, juce::Image::BitmapData::readOnly);
+                    for (int y = 0; y < a.height; ++y)
+                        for (int x = 0; x < a.width; ++x)
+                        {
+                            const auto p = a.getPixelColour (x, y), q = b.getPixelColour (x, y);
+                            const auto d = juce::jmax (std::abs ((int) p.getRed() - (int) q.getRed()), std::abs ((int) p.getGreen() - (int) q.getGreen()),
+                                                       std::abs ((int) p.getBlue() - (int) q.getBlue()), std::abs ((int) p.getAlpha() - (int) q.getAlpha()));
+                            differing += d > 0 ? 1 : 0;
+                            maxDiff = juce::jmax (maxDiff, d);
+                        }
+                    const auto tag = juce::String (juce::roundToInt (scale * 100.0f)) + "-" + juce::String (offset);
+                    lines.add (juce::String (scale, 2) + "\t" + juce::String (offset) + "\t" + juce::String (a.width * a.height) + "\t" + juce::String (differing) + "\t"
+                               + juce::String (maxDiff));
+                    if (differing > 0 || offset == 0)
+                    {
+                        juce::PNGImageFormat png;
+                        for (const auto& [img, name] : { std::pair<const juce::Image*, const char*> { &before, "before" }, { &after, "after" } })
+                            if (auto os = folder.getChildFile ("theme528-" + tag + "-" + name + ".png").createOutputStream(); os != nullptr && os->openedOk())
+                            {
+                                os->setPosition (0);
+                                os->truncate();
+                                png.writeImageToStream (*img, *os);
+                            }
+                    }
+                }
+            ui::paintCaches528() = true;
+            folder.getChildFile ("theme528.tsv").replaceWithText (lines.joinIntoString ("\n") + "\n");
+            host.removeFromDesktop();
+            host.removeChildComponent (panel.get());
+        }
         // issue #527: with LYNX_SETTINGS527_SHOTS=<folder>, Settings › General scrolled to "Number of effect slots on new mixer
         // tracks", laid out as before (row527-before.png) and now (row527-after.png), at 960 px and at 720 px wide
         if (const auto dir = juce::SystemStats::getEnvironmentVariable ("LYNX_SETTINGS527_SHOTS", {}); dir.isNotEmpty())
