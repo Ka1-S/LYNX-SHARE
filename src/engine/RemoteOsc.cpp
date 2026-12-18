@@ -210,7 +210,10 @@ struct RemoteOsc::Impl final : juce::Thread, juce::Timer
 
     void run() override
     {
-        std::vector<std::uint8_t> buffer (osc::maxPacket + 1);
+        // (room for any UDP datagram, 64 KiB: Windows' recvfrom refuses a datagram larger than the buffer (WSAEMSGSIZE, read
+        // returns -1) where Linux truncates it, so a smaller buffer left an oversized packet uncounted on Windows; the size
+        // check in receive() drops it the same way on both, round 190zz, Windows CI round190zzC)
+        std::vector<std::uint8_t> buffer (65536);
         while (! threadShouldExit() && shared->alive)
         {
             if (socket.waitUntilReady (true, 100) <= 0)
