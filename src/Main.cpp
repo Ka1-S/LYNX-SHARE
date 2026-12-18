@@ -24,6 +24,9 @@
 #include "engine/FileSort.h"
 #include "platform/Paths.h"
 #include "core/PluginTitle.h" // round 190zs (src/Issues190zsCheck.inc, #521 / #522)
+#if JUCE_LINUX // round 191c (src/Issues191cCheck.inc, #530): JUCE fix 421's stand-in display list
+namespace juce { extern std::function<Array<Displays::Display> (float)> lynxDisplaysForChecks; }
+#endif
 #include "core/WorkClock.h" // round 190xm (src/Round190xmUi.inc, #498)
 #include "core/ClipCues.h" // round 190xm (src/Round190xmUi.inc, #376 / #377)
 #include "core/ModifierMap.h" // (rollup 0.1.33: round190tp's key names per platform)
@@ -2876,6 +2879,58 @@ public:
                 result = "FAILED";
             }
             juce::File (args[args.indexOf ("--round190zxtest") + 1].unquoted()).replaceWithText (log + "round190zx=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--displayreport")) // round 191c (issue #530): what LYNX knows of the monitors, for a report
+        {
+            // LYNX --displayreport <file>: the display list JUCE made (logical areas, physical top-left, scale, DPI, main),
+            // the mouse where JUCE reads it, the session's scale settings and, where the tools exist, xrandr's monitors and
+            // the X resources and GNOME's scaling factor as the desktop has them (JUCE looks for gsettings / dconf in
+            // /usr/bin only). Nothing is sent anywhere; the file is the user's to attach.
+            juce::String r;
+            r << "LYNX SHARE " << JUCE_APPLICATION_VERSION_STRING << " display report\n";
+            for (const auto* name : { "XDG_SESSION_TYPE", "XDG_CURRENT_DESKTOP", "WAYLAND_DISPLAY", "DISPLAY", "GDK_SCALE", "GDK_DPI_SCALE", "QT_SCALE_FACTOR" })
+                r << name << "=" << juce::SystemStats::getEnvironmentVariable (name, "(unset)") << "\n";
+            r << "global scale " << juce::Desktop::getInstance().getGlobalScaleFactor() << "\n";
+            for (const auto& d : juce::Desktop::getInstance().getDisplays().displays)
+                r << "display logical " << d.totalArea.toString() << " user " << d.userArea.toString() << " physical top-left "
+                  << d.topLeftPhysical.toString() << " scale " << d.scale << " dpi " << juce::String (d.dpi, 1) << (d.isMain ? " main" : "") << "\n";
+            r << "mouse (logical) " << juce::Desktop::getInstance().getMainMouseSource().getScreenPosition().toString() << "\n";
+            const auto runTool = [&r] (const juce::String& command) {
+                juce::ChildProcess p;
+                r << "$ " << command << "\n";
+                if (p.start (command, juce::ChildProcess::wantStdOut | juce::ChildProcess::wantStdErr) && p.waitForProcessToFinish (3000))
+                    r << p.readAllProcessOutput().trimEnd() << "\n";
+                else
+                {
+                    p.kill();
+                    r << "(not available)\n";
+                }
+            };
+            runTool ("xrandr --listmonitors");
+            runTool ("xrdb -query");
+            runTool ("gsettings get org.gnome.desktop.interface scaling-factor");
+            runTool ("gsettings get org.gnome.mutter experimental-features");
+            juce::File (args[args.indexOf ("--displayreport") + 1].unquoted()).replaceWithText (r);
+            quit();
+            return;
+        }
+        if (args.contains ("--issues191ctest")) // round 191c: #529, #530 (src/Issues191cCheck.inc); [shot prefix] writes the #529 pictures
+        {
+            juce::String log, result;
+            const auto i = args.indexOf ("--issues191ctest");
+            try
+            {
+                result = issues191cCheck (log, i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String());
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "result=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -14457,6 +14512,8 @@ private:
         const auto hosting190zoAResult = hosting190zoACheck (hosting190zoALog);
         juce::String issues190zsLog; // round 190zs: #521 / #522 plugin window titles, #524 Delta listen (src/Issues190zsCheck.inc)
         const auto issues190zsResult = issues190zsCheck (issues190zsLog);
+        juce::String issues191cLog; // round 191c: #529 scan bar, #530 menus on mixed-scale monitors (src/Issues191cCheck.inc)
+        const auto issues191cResult = issues191cCheck (issues191cLog);
         juce::String round190zxLog; // round 190zx: #525, the Touch keyboard's label, MIDI remote control, eee64a / f3bb83 (src/Round190zxCheck.inc)
         const auto round190zxResult = round190zxCheck (round190zxLog);
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
@@ -16276,6 +16333,7 @@ private:
                         && resfix190zoDResult == "OK" // (round 190zo-D)
                         && hosting190zoAResult == "OK" // (round 190zo-A)
                         && issues190zsResult == "OK" // (round 190zs)
+                        && issues191cResult == "OK" // (round 191c)
                         && round190zxResult == "OK" // (round 190zx)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
@@ -16409,6 +16467,7 @@ private:
                << "resfix190zoD=" << resfix190zoDResult << (resfix190zoDResult == "OK" ? juce::String() : " | " + resfix190zoDLog.replace ("\n", "; ")) << "\n"
                << "hosting190zoA=" << hosting190zoAResult << (hosting190zoAResult == "OK" ? juce::String() : " | " + hosting190zoALog.replace ("\n", "; ")) << "\n"
                << "issues190zs=" << issues190zsResult << (issues190zsResult == "OK" ? juce::String() : " | " + issues190zsLog.replace ("\n", "; ")) << "\n"
+               << "issues191c=" << issues191cResult << (issues191cResult == "OK" ? juce::String() : " | " + issues191cLog.replace ("\n", "; ")) << "\n"
                << "round190zx=" << round190zxResult << (round190zxResult == "OK" ? juce::String() : " | " + round190zxLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
@@ -27773,6 +27832,7 @@ private:
 #include "Round190zcWCheck.inc" // round 190zc-W: 0.1.35 B13 tool windows (event editor Edit menu, shortcuts export, palette, Finish dock...)
 #include "Hosting190zoACheck.inc" // round 190zo-A: Remote API edits with big hosted plugin states
 #include "Issues190zsCheck.inc" // round 190zs: #521 / #522 plugin window titles, #524 Delta listen
+#include "Issues191cCheck.inc" // round 191c: #529 scan bar, #530 menus on mixed-scale monitors
 #include "Round190zxCheck.inc" // round 190zx: 0.1.35 polish (#525, Touch keyboard label, MIDI remote control, eee64a / f3bb83)
 #include "Round190zgCCheck.inc" // round 190zg-c: 0.1.35 UX part 3, the look
 #include "Round190zpCheck.inc" // round 190zp (lead): the Notes window's context keys, demo mode
