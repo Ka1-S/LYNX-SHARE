@@ -1951,6 +1951,13 @@ public:
                 }
             }
 
+            // (round 191c: unrolled. With link-time optimisation GCC kept this loop's counter and bound in the registers of
+            // the sample index and the output pointers, and moved them out and back around it at every voice and sample:
+            // 99 instructions per voice-sample against the plain build's 92 (callgrind --dump-instr, perfbench
+            // automation@128: renderVoice +3.6 % under LTO). Unrolled, both builds run the very same 113-instruction
+            // body for the three oscillators (callgrind: equal counts block by block) and drop the loop's own work:
+            // renderVoice -4.5 % plain, -7.8 % LTO. Same operations in the same order: the same samples.)
+#pragma GCC unroll 3
             for (std::size_t o = 0; o < (osc3Modulates ? 2u : 3u); ++o)
             {
                 const auto& osc = settings.osc[o];
