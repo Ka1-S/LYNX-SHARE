@@ -93,11 +93,29 @@ SETS = {
         "rule": "1 kHz stereo sines; the EBU's own set (authentic programme, true-peak cases) is a manual download: the site "
                 "refuses scripted clients (403); put its WAVs in <data>/ebu-loudness/official/ and re-run fetch",
         "est_mb_per_item": 20, "n": 9},
+    # round 191d (NOTES-SWEEP B48): real songs the smart tools got wrong in a round, kept as regression rows (key only
+    # where the song has no steady tempo). Each row: file name, source URL, licence, reference key, optional local copy.
+    "lynx-regressions": {
+        "tools": ["key"], "licence": "per row (see REGRESSION_ROWS): CC BY / CC0 music from Wikimedia Commons",
+        "licence_url": "https://commons.wikimedia.org/wiki/Commons:Licensing",
+        "url": "per row", "rule": "every row of REGRESSION_ROWS, whole file, converted to stereo WAV with ffmpeg",
+        "est_mb_per_item": 35, "n": 1},
     "vctk-demand": {
         "tools": [], "licence": "VCTK-DEMAND (Valentini 2017): CC BY 4.0", "licence_url": "https://datashare.ed.ac.uk/handle/10283/2791",
         "url": "manual", "rule": "noisy / clean test sets: the DataShare links answer with an HTML page to scripted clients; "
                                  "download the two test zips by hand into <data>/vctk-demand/ (≈ 150 MB)", "est_mb_per_item": 0, "n": 0},
 }
+
+
+# round 191d (NOTES-SWEEP B48): songs a round saw the analyser get wrong. "local" = a copy already on this PC (no request).
+REGRESSION_ROWS = [
+    {"name": "gymnopedie-no1", "key": "D major", "tempo": "free",
+     "title": "Gymnopedie No. 1 (Erik Satie, performed by Kevin MacLeod)", "licence": "CC BY 3.0 (Kevin MacLeod, incompetech.com)",
+     "page": "https://commons.wikimedia.org/wiki/File:Gymnopedie_No._1..ogg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/b/b7/Gymnopedie_No._1..ogg",
+     "local": "/mnt/e/lynx-work/linkimport035_190xa/winrun/live/live190xa/Downloaded/Gymnopedie No. 1..ogg",
+     "seen": "round 190xa: LYNX's Analyse sample said E minor / 117 BPM at low confidence (D major, free tempo)"},
+]
 
 
 # ---------------------------------------------------------------------------------------------------------- range IO
@@ -456,6 +474,30 @@ def fetch_ebu(w, n, seconds):
     return {"cases": [e["case"] for e in exp]}
 
 
+def fetch_regressions(w, rows=None):
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise SystemExit("ffmpeg is needed to convert the regression songs")
+    got, licences = 0, []
+    for r in rows or REGRESSION_ROWS:
+        src = r["local"] if r.get("local") and Path(r["local"]).exists() else None
+        raw = w.dir / "src" / Path(r["url"]).name
+        if not src:
+            raw.parent.mkdir(parents=True, exist_ok=True)
+            raw.write_bytes(get_bytes(r["url"]))
+            src = str(raw)
+        wav = w.dir / "audio" / f"{r['name']}.wav"
+        wav.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run([ffmpeg, "-nostdin", "-loglevel", "error", "-y", "-i", src, "-ac", "2", str(wav)], check=True)
+        if raw.exists():
+            raw.unlink()
+        w.written.append(wav)
+        w.row("key", f"audio/{r['name']}.wav", r["key"])
+        licences.append(f"{r['name']}: {r['title']}, {r['licence']}, {r['page']}")
+        got += 1
+    return {"items": got, "rows": licences}
+
+
 def fetch(name, data, n=None, seconds=30.0):
     w = SetWriter(data, name)
     spec = SETS[name]
@@ -474,6 +516,8 @@ def fetch(name, data, n=None, seconds=30.0):
         extra = fetch_giantsteps(w, n, name.split("-")[1])
     elif name == "ebu-loudness":
         extra = fetch_ebu(w, n, seconds)
+    elif name == "lynx-regressions":
+        extra = fetch_regressions(w)
     else:
         raise SystemExit(f"{name}: {spec['rule']}")
     return w.finish(extra)
@@ -555,6 +599,16 @@ def selftest():
         lm = (d / "data" / "ebu-loudness" / "MANIFEST-loudness.tsv").read_text().splitlines()
         t.check(len(lm) == 10 and lm[1].endswith("\tI=-23.0"), f"EBU manifest {lm[:2]}")
         t.check(plan(list(SETS), d) < 14000, "planned sizes fit the 14 GB budget")
+        # (round 191d, B48) the regression rows: a local source -> WAV + key manifest, no request
+        if shutil.which("ffmpeg"):
+            src = d / "tone.wav"
+            auditlib.write_wav(src, np.stack([auditlib.sine(293.66, 1, 8000, 0.3)] * 2, 1), 8000, 16)
+            w3 = SetWriter(d / "data", "lynx-regressions")
+            w3.finish(fetch_regressions(w3, [{"name": "tone", "key": "D major", "title": "t", "licence": "CC0", "page": "p",
+                                              "url": "https://invalid.example/none.ogg", "local": str(src)}]))
+            km = (d / "data" / "lynx-regressions" / "MANIFEST-key.tsv").read_text().splitlines()
+            t.check(km == ["audio\treference", "audio/tone.wav\tD major"], f"regression manifest {km}")
+        t.check(any(r["name"] == "gymnopedie-no1" and r["key"] == "D major" for r in REGRESSION_ROWS), "Gymnopedie row (B48)")
 
 
 def main(argv=None):

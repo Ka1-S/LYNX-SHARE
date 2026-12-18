@@ -10,7 +10,8 @@ Inputs: the crash service's full reports (one JSON per report, as `audit-crashma
 only used there, never here), the GitHub releases list (`gh api repos/Ka1-S/LYNX-SHARE/releases` saved to a file: tag,
 publish time, asset download counts), optional symbols (`DIR/<commit>/LYNX`: an ELF with symbols, e.g. the release's
 `LYNX-linux-x86_64.debug`) for function names of the top frames.
-Rules: reports with `test: true` are dropped (test-mode runs). A machine = audit-crashmap's machine hash (OS, CPU, cores,
+Rules: reports with `test: true` are dropped (test-mode runs); so are forks / renamed copies of LYNX.exe and builds no
+release tag names (round 191d: --commits, default the repository's v* tags). A machine = audit-crashmap's machine hash (OS, CPU, cores,
 memory, OS version without the kernel). A signature = audit-crashmap's signature (first non-system frame after the crash
 handler; a Windows exception line as is). Version = the report's app.version, the hotfix number kept (0.1.31.1).
 Rates: crash machines (kinds crash + hang) per 1k downloads of that OS's packages of that release (lower bound: most users
@@ -42,6 +43,44 @@ _spec.loader.exec_module(cm)
 
 DEFAULT_REPORTS = "/mnt/e/lynx-work/190wy/crash/full"
 CRASHY = ("crash", "hang")
+REPO = HERE.parent.parent
+
+
+# --- round 191d (NOTES-SWEEP C19 / QUALITY-SCORECARD S8): forks and renamed copies are not LYNX SHARE's field crashes.
+# A report counts only when (1) no frame names another program (a renamed LYNX.exe, e.g. "NowWaves-Painel.exe", is a fork:
+# 37 reports in the 190wy set claimed 0.1.31.1) and (2) its commit is the commit of a release tag (release builds may say
+# "-dirty"; that suffix is ignored). Without a commit list (no tags, no --commits) only rule (1) applies.
+def release_commits(path=None, repo=REPO):
+    """{commit (10 hex)} of the release tags: from a file (lines "<tag> <commit>", '#' comments) or from the repo's tags."""
+    out = set()
+    if path:
+        for line in Path(path).read_text().splitlines():
+            parts = line.split("#")[0].split()
+            if parts:
+                out.add(parts[-1][:10].lower())
+        return out
+    try:
+        txt = subprocess.run(["git", "-C", str(repo), "for-each-ref", "refs/tags/v*", "--format=%(refname:short) %(*objectname) %(objectname)"],
+                             capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return out
+    for line in txt.splitlines():
+        parts = line.split()
+        if len(parts) >= 2:
+            out.add(parts[1][:10].lower())  # the peeled commit of an annotated tag, else the tag's own object (a lightweight tag)
+    return out
+
+
+def foreign_reason(report, commits=None):
+    """'' for a LYNX SHARE release report, else why it is left out ("renamed exe X" / "not a release build C")."""
+    for (_, mod, _) in cm.frames(cm.stack_text(report)):
+        if mod.lower().endswith(".exe") and mod.lower() not in ("lynx.exe", "lynx share.exe"):
+            return f"renamed exe {mod}"
+    if commits:
+        c = ((report.get("app") or {}).get("commit") or "").replace("-dirty", "").lower()[:10]
+        if c and c not in commits:
+            return f"not a release build {c}"
+    return ""
 
 
 def ts(s):
@@ -187,14 +226,19 @@ class Sym:
         return [self.cache.get((str(b), mac, o) if mac else (str(b), o), "?") for o in offsets]
 
 
-def analyse(reports_dir, releases, symdir=None):
+def analyse(reports_dir, releases, symdir=None, commits=None):
     reps = []
+    ignored = collections.Counter()
     for f in sorted(Path(reports_dir).glob("*.json")):
         try:
             r = json.loads(f.read_text())
         except Exception:  # noqa: BLE001
             continue
         if r.get("test"):
+            continue
+        why = foreign_reason(r, commits)
+        if why:
+            ignored["renamed exe" if why.startswith("renamed") else "not a release build"] += 1  # (round 191d, C19 S8)
             continue
         app = r.get("app") or {}
         sig, _ = cm.signature(r)
@@ -309,14 +353,15 @@ def analyse(reports_dir, releases, symdir=None):
         v = first_ver[s["signature"]]
         if v:
             newclass[base_version(v)].append({"signature": s["signature"], "machines": s["machines"], "reports": s["reports"]})
-    return {"reports_used": len(reps), "dropped_test": None, "rates": rates, "signatures": sigs, "reach": reach,
+    return {"reports_used": len(reps), "dropped_test": None, "ignored": dict(ignored), "rates": rates, "signatures": sigs, "reach": reach,
             "new_signatures_per_version": {k: sorted(v, key=lambda e: -e["machines"])[:10] for k, v in newclass.items()},
             "releases": releases}
 
 
 def md(res, top=30):
     L = ["# Crash map (audit 0.1.35 W6, round 190wy): field crash / hang rates, top signatures, update reach", "",
-         f"Reports used (test-mode reports dropped): {res['reports_used']}.", "",
+         f"Reports used (test-mode reports dropped): {res['reports_used']}. Left out as not LYNX SHARE releases (forks, renamed "
+         f"copies, own builds): {', '.join(f'{k} {v}' for k, v in (res.get('ignored') or {}).items()) or 'none'}.", "",
          "## Rates per version and OS (machines that sent a crash or hang report per 1k downloads of that OS's packages; a lower bound)",
          "| Version | OS | reports (crash / hang / unclean / manual) | machines | crash machines | hang machines | downloads | per 1k (crash+hang) |",
          "|---|---|---|---:|---:|---:|---:|---:|"]
@@ -352,9 +397,18 @@ def selftest():
     w(2, "0.1.2", "crash", "2026-01-05T00:00:00+00:00", "/x/LYNX(+0x10) [0x1]\n")
     rel = {"0.1.1": {"published": "2025-12-30T00:00:00Z", "downloads": {"Linux": 100}},
            "0.1.2": {"published": "2026-01-03T00:00:00Z", "downloads": {"Linux": 200}}}
-    res = analyse(rep, rel)
+    # (round 191d, C19 S8) a fork (renamed exe) and a build that no release tag names are left out
+    (rep / "3.json").write_text(json.dumps({"id": "3", "kind": "crash", "test": False, "created": "2026-01-05T00:00:00+00:00",
+                                            "app": {"version": "0.1.2", "commit": "0a6d774dbb-dirty"}, "system": sysm,
+                                            "crash": {"text": "exception 0xc0000005 at NowWaves-Painel.exe+0x1b960c\n0: NowWaves-Painel.exe+0x1b960c\n"}, "steps": []}))
+    (rep / "4.json").write_text(json.dumps({"id": "4", "kind": "crash", "test": False, "created": "2026-01-05T00:00:00+00:00",
+                                            "app": {"version": "0.1.2", "commit": "fff0000000"}, "system": sysm,
+                                            "crash": {"text": "/x/LYNX(+0x10) [0x1]\n"}, "steps": []}))
+    res = analyse(rep, rel, commits={"abc"})
     ok = res["reports_used"] == 2 and res["signatures"][0]["machines"] == 1 and res["signatures"][0]["reports"] == 2
     ok = ok and res["reach"] and res["reach"][0]["moved_up_later"] == 1 and res["rates"][0]["per_1k_downloads"] == 10.0
+    ok = ok and res["ignored"] == {"renamed exe": 1, "not a release build": 1}
+    ok = ok and foreign_reason({"app": {"commit": "abc-dirty"}, "kind": "crash", "crash": {"text": "0: LYNX.exe+0x1\n"}}, {"abc"}) == ""
     shutil.rmtree(d)
     print("selftest", "PASS" if ok else "FAIL")
     return 0 if ok else 1
@@ -366,6 +420,7 @@ def main(argv=None):
     ap.add_argument("--reports", default=DEFAULT_REPORTS)
     ap.add_argument("--releases", default="/mnt/e/lynx-work/190wy/crash/releases.json")
     ap.add_argument("--symbols")
+    ap.add_argument("--commits", help="release commits, lines '<tag> <commit>' (default: this repository's v* tags)")
     ap.add_argument("--out", default="/mnt/e/lynx-work/audit035/evidence/L/crashrank.json")
     ap.add_argument("--md", default="/mnt/e/lynx-work/audit035/evidence/L/CRASHMAP-W6.md")
     ap.add_argument("--top", type=int, default=30)
@@ -373,7 +428,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
-    res = analyse(a.reports, load_releases(a.releases), a.symbols)
+    res = analyse(a.reports, load_releases(a.releases), a.symbols, release_commits(a.commits))
     Path(a.out).write_text(json.dumps(res, indent=1, default=str))
     Path(a.md).write_text(md(res, a.top))
     print(f"reports {res['reports_used']}, signatures {len(res['signatures'])} → {a.out}, {a.md}")

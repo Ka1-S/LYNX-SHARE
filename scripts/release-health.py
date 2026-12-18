@@ -90,7 +90,10 @@ def frames3_key(report):
     return " | ".join(own) if own else cm.signature(report)[0]
 
 
-def load_reports(reports_dir):
+IGNORED = collections.Counter()  # (round 191d, C19 S8) reports left out by load_reports: forks / renamed exes / own builds
+
+
+def load_reports(reports_dir, commits=None):
     out = []
     for f in sorted(Path(reports_dir).glob("*.json")):
         try:
@@ -98,6 +101,10 @@ def load_reports(reports_dir):
         except Exception:  # noqa: BLE001
             continue
         if r.get("test"):
+            continue
+        why = cr.foreign_reason(r, commits)  # (round 191d, NOTES-SWEEP C19 S8: forks and renamed copies are not ours)
+        if why:
+            IGNORED["renamed exe" if why.startswith("renamed") else "not a release build"] += 1
             continue
         out.append(r)
     return out
@@ -173,14 +180,15 @@ def analyse(version, reports, releases, symdir=None, sessions=None, prev=None, t
     return {"version": version, "prev": prev, "rates": rates,
             "sessions": {v: session_summary(table, v) for v in (prev, version) if v},
             "top": [row(k, g) for k, g in mine[:top]], "gone": [row(k, g) for k, g in gone[:top]],
-            "groups_total": len(mine)}
+            "groups_total": len(mine), "ignored": dict(IGNORED)}
 
 
 def md(res):
     v, p = res["version"], res["prev"]
     L = [f"# Release health: LYNX SHARE {v}", "",
          f"Made by scripts/release-health.py (round 190zt). Previous version: {p or '-'}. Crash and hang reports are opt-in "
-         "(a lower bound); sessions come from the opt-in session counter (off by default).", "",
+         "(a lower bound); sessions come from the opt-in session counter (off by default). Left out as not LYNX SHARE "
+         f"releases (forks, renamed copies, own builds): {', '.join(f'{k} {n}' for k, n in (res.get('ignored') or {}).items()) or 'none'}.", "",
          "## Sessions (opt-in counter)"]
     for ver in (v, p):
         rows = res["sessions"].get(ver) if ver else None
@@ -230,13 +238,17 @@ def selftest():
         w("0.1.2", "hang", "Mac OSX 15", "Apple M2", "LYNX UI thread not responding\n0: libsystem_c.dylib+0x1\n1: LYNX+0x50\n")
         w("0.1.1", "crash", "Windows 11", "C", "0: LYNX.exe+0x77\n")
         w("0.1.2", "crash", "Linux 6", "A", "0: LYNX+0x10\n1: LYNX+0x20\n2: LYNX+0x30\n")
+        # (round 191d, C19 S8) a fork: a renamed exe sending its own crashes as 0.1.2 is left out
+        w("0.1.2", "crash", "Windows 11", "D", "exception 0xc0000005 at NowWaves-Painel.exe+0x1b960c\n0: NowWaves-Painel.exe+0x1b960c\n")
         (d / "s.json").write_text(json.dumps({"ok": True, "columns": ["day", "version", "os", "arch", "ended", "minutes", "n"], "rows": [
             ["2026-01-05", "0.1.2", "linux", "x86_64", "clean", "5-30", 96], ["2026-01-05", "0.1.2", "linux", "x86_64", "crash", "0-5", 3],
             ["2026-01-05", "0.1.2", "linux", "x86_64", "hang", "0-5", 1], ["2026-01-06", "0.1.2", "macos", "arm64", "unclean", "120+", 4]]}))
         rel = {"0.1.1": {"published": "2025-12-30T00:00:00Z", "downloads": {"Windows": 100}},
                "0.1.2": {"published": "2026-01-03T00:00:00Z", "downloads": {"Linux": 1000, "macOS": 10}}}
-        res = analyse("0.1.2", load_reports(rep), rel, None, d / "s.json")
-        ok = res["prev"] == "0.1.1"
+        IGNORED.clear()
+        res = analyse("0.1.2", load_reports(rep, {"abc"}), rel, None, d / "s.json")
+        ok_ignored = res["ignored"] == {"renamed exe": 1}
+        ok = res["prev"] == "0.1.1" and ok_ignored
         top = res["top"]
         ok = ok and len(top) == 2 and top[0]["group"] == "LYNX+0x10 | LYNX+0x20 | LYNX+0x30" and top[0]["machines"] == 2 and top[0]["reports"] == 3
         ok = ok and top[0]["new"] and any(r["group"].startswith("LYNX+0x50") for r in top)
@@ -246,7 +258,7 @@ def selftest():
         ok = ok and allrow["sessions"] == 104 and allrow["crash_free"] == round(100.0 * 100 / 104, 2) and allrow["unclean"] == 4
         ok = ok and len(res["gone"]) == 1 and res["gone"][0]["group"] == "LYNX.exe+0x77" and res["gone"][0]["reports"] == 1
         text = md(res)
-        ok = ok and "crash-free" in text and "too few to rank" in text and "NEW" in text
+        ok = ok and "crash-free" in text and "too few to rank" in text and "NEW" in text and "renamed exe 1" in text
         print("selftest", "PASS" if ok else "FAIL")
         if not ok:
             print(json.dumps(res, indent=1, default=str)[:3000])
@@ -263,6 +275,7 @@ def main(argv=None):
     ap.add_argument("--releases", default="/mnt/e/lynx-work/190wy/crash/releases.json")
     ap.add_argument("--symbols")
     ap.add_argument("--sessions")
+    ap.add_argument("--commits", help="release commits, lines '<tag> <commit>' (default: this repository's v* tags)")
     ap.add_argument("--prev")
     ap.add_argument("--top", type=int, default=10)
     ap.add_argument("--out")
@@ -274,7 +287,7 @@ def main(argv=None):
     if not a.version:
         ap.error("the version is needed (e.g. 0.1.35)")
     version = base(a.version.lstrip("v"))
-    res = analyse(version, load_reports(a.reports), cr.load_releases(a.releases), a.symbols, a.sessions, a.prev, a.top)
+    res = analyse(version, load_reports(a.reports, cr.release_commits(a.commits)), cr.load_releases(a.releases), a.symbols, a.sessions, a.prev, a.top)
     out = Path(a.out or f"/mnt/e/lynx-work/tracker/CRASH-{version}.md")
     out.write_text(md(res))
     if a.json:
