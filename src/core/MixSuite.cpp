@@ -1849,6 +1849,7 @@ public:
             c.scWeighting = on (p[scWeighting]) ? 1 : 0;
             c.cellLaw = on (p[cellLaw]) ? 1 : 0; // round 190lf (hidden)
             c.rateIdle = engineRev >= 18; // round 190yu: the idle response at the running rate (VoiceMatch.h)
+            c.rateSideChain = engineRev >= 28; // round 191g-A: the side chain's 48 kHz response at every rate (VoiceMatch.h)
             const auto mx = std::clamp (p[mix], 0.0f, 1.0f);
             const int hz = analogHz (p[analog]);
             const auto trimGain = (float) dbToGain (trimDb (p[trim]));

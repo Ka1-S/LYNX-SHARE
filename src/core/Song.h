@@ -1595,6 +1595,9 @@ struct EffectSlot
     // Live law runs a state-variable filter and glides a moved cutoff across the block. Below 24 both play as before.
     // Also 24 (round 191a, E-determinism 242d6c): in an imported FL project the mixer calls FL's Transporter and EQUO once
     // per FL tick, as Fruity Squeeze at 23 (RackRenderer.cpp flTickCallKind24).
+    // 28 (round 191g-A): Glow Leveler's Opto classic voicing keeps its side chain's 48 kHz response at the other rates (its
+    // filters fitted once per rate to the 48 kHz design's level, VoiceMatch opto::Settings::rateSideChain; 48 kHz the
+    // same bits; before, the cookbook design at the running rate heard 14.5 kHz 1.6 dB louder at 96 kHz).
     int engineRev = 24;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
