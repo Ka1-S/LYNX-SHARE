@@ -30,6 +30,11 @@ a desktop of its own that is never shown, as a low-integrity process that can wr
 (tools/winsandbox.py), and drives it with the Remote Control / --demo operations only (no operating-system input at
 all: --api-only, which Linux runs may use too). A hang is ended by the harness after LYNX's own hang watch has written
 the main thread's stack to <out>/profile/.../autosave/hang *.txt.
+
+Windows with operating-system input (round 191h-C, audit L-uiMonkey ba7bad): `--windows --os-input` adds the real-input
+actions (x_click, x_drag, x_wheel, x_key, Escape) to the same sandbox: tools/wininput.py plays them through SendInput on
+the run's hidden desktop, which it makes the input desktop for the run. GitHub-hosted runners only (it takes the screen,
+mouse and keyboard over): refused anywhere else. result.json then has "os_input": the events sent and refused.
 """
 import argparse
 import json
@@ -90,6 +95,8 @@ class Monkey:
         self.actions = self.load_actions()
         self.saves = 0
         self.count = 0
+        self.input = None  # (round 191h-C: tools/wininput.py's SendInput driver with --windows --os-input)
+        self.input_stats = None
 
     # --- process ---------------------------------------------------------------------------------------------------
     def env(self):
@@ -129,7 +136,8 @@ class Monkey:
         if self.a.windows:
             import winsandbox
             winsandbox.label_low(self.out)
-            self.proc = winsandbox.start_sandboxed(args, self.env(), self.out, f"lynx-monkey-{os.getpid()}", self.out / "lynx.out")
+            self.desktop = f"lynx-monkey-{os.getpid()}"
+            self.proc = winsandbox.start_sandboxed(args, self.env(), self.out, self.desktop, self.out / "lynx.out")
         else:
             self.stdout = open(self.out / "lynx.out", "ab")
             self.proc = subprocess.Popen(args, env=self.env(), stdin=subprocess.DEVNULL, stdout=self.stdout, stderr=subprocess.STDOUT,
@@ -143,6 +151,9 @@ class Monkey:
                 try:
                     self.client = Client(disc)
                     self.call("ui.window", timeout_ok=True)
+                    if self.a.windows and self.a.os_input and self.input is None:
+                        import wininput
+                        self.input = wininput.Driver(self.desktop)
                     return True
                 except Exception:
                     pass
@@ -174,6 +185,10 @@ class Monkey:
         return ids or ["edit.undo", "edit.redo"]
 
     def xdo(self, *args):
+        if self.a.windows:  # (round 191h-C: SendInput on the hidden desktop; an API-only run sends no OS input at all)
+            if self.input is not None:
+                self.input.run(args)
+            return
         subprocess.run([self.a.xdotool] + [str(x) for x in args], env={**os.environ, "DISPLAY": self.a.display},
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
 
@@ -377,6 +392,9 @@ class Monkey:
                 except subprocess.TimeoutExpired:
                     self.proc.kill()
                 rc = self.proc.poll()
+        if self.input is not None:
+            self.input_stats = self.input.close()
+            self.input = None
         reports = sorted(p.name for p in self.out.glob("san.*"))
         if self.a.windows:  # LYNX's own crash and hang files (its crash guard; no sanitizer there)
             reports += sorted(str(p.relative_to(self.out)) for p in self.profile.rglob("crash *.txt"))
@@ -391,6 +409,8 @@ class Monkey:
         result = {"status": status, "detail": detail, "actions": self.count, "rc": rc, "seed": self.a.seed,
                   "layout": self.a.layout, "project": self.a.project, "sanitizer_reports": reports,
                   "ui_stalls": stalls, "seconds": round(time.time() - self.t0, 1)}
+        if self.input_stats is not None:
+            result["os_input"] = self.input_stats
         (self.out / "result.json").write_text(json.dumps(result, indent=1))
         if self.a.windows:  # (the run's caches, hundreds of MB on the system drive: the logs and crash files stay)
             import shutil
@@ -565,6 +585,8 @@ def parse():
     p.add_argument("--display", default="")
     p.add_argument("--windows", action="store_true", help="LYNX.exe on a hidden desktop, low integrity (tools/winsandbox.py)")
     p.add_argument("--api-only", action="store_true", help="Remote Control / --demo operations only, no OS input")
+    p.add_argument("--os-input", action="store_true",
+                   help="with --windows: real input too (SendInput on the hidden desktop, tools/wininput.py; GitHub-hosted runners only)")
     p.add_argument("--out", required=True)
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--minutes", type=float, default=5)
@@ -585,7 +607,13 @@ def parse():
     p.add_argument("--sweep-layouts", nargs="*", default=LAYOUTS, choices=LAYOUTS)
     p.add_argument("--max-points", type=int, default=0, help="hover sweep: stop after this many points (0: all)")
     a = p.parse_args()
-    a.api_only = a.api_only or a.windows
+    if a.os_input and (not a.windows or a.api_only):
+        p.error("--os-input goes with --windows (and not with --api-only)")
+    if a.os_input:
+        import wininput
+        if not wininput.allowed():
+            p.error("--os-input takes over the screen, mouse and keyboard: only on a GitHub-hosted runner")
+    a.api_only = a.api_only or (a.windows and not a.os_input)
     if not a.windows and not a.display:
         p.error("--display is needed (or --windows)")
     if a.hover_sweep and (a.windows or a.api_only):
