@@ -71,7 +71,7 @@ jobs:
             cp winpaint/run2/report.txt winpaint/run2/report-vs-run1.txt
             python3 scripts/window_paint_callgrind.py check "$PWD/winpaint/run2" tests/perf/window-paint-callgrind-ci-ubuntu.tsv || rc=1
           fi
-          { echo "### Window paint counts (callgrind)"; echo '```'; cat winpaint/run1/notes.txt winpaint/run2/report-vs-run1.txt winpaint/run2/report.txt 2> /dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### Window paint counts (callgrind)"; echo '```'; cat winpaint/run1/notes.txt winpaint/run2/report-vs-run1.txt winpaint/run2/report.txt 2> /dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
