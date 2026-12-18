@@ -126,6 +126,9 @@ jobs:
         run: |
           brew list ninja > /dev/null 2>&1 || brew install ninja
           brew list ccache > /dev/null 2>&1 || brew install ccache
+          # (perf-gate.sh needs bash 4+ (associative arrays; macOS ships 3.2) and GNU timeout)
+          brew list bash > /dev/null 2>&1 || brew install bash
+          brew list coreutils > /dev/null 2>&1 || brew install coreutils
       - uses: actions/cache/restore@v4
         with:
           path: .ccache
@@ -147,7 +150,8 @@ jobs:
         continue-on-error: ${{ vars.LYNX_PERF_XOS_GATE != '1' }}
         run: |
           build/perfbench calibrate
-          PROFILE=ci-macos APP=0 PERFBENCH=build/perfbench scripts/perf-gate.sh compare "$PWD/perfxos"
+          export PATH="$(brew --prefix coreutils)/libexec/gnubin:$PATH"
+          PROFILE=ci-macos APP=0 PERFBENCH=build/perfbench "$(brew --prefix)/bin/bash" scripts/perf-gate.sh compare "$PWD/perfxos"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
