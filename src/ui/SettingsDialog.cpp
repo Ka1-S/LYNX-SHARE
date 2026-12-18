@@ -20,6 +20,7 @@
 #include "engine/PluginHost.h"
 #include "engine/JsfxFormat.h"
 #include "ui/I18n.h"
+#include "ui/LayoutWords.h" // round 191i (C-settings 6fa113): FL's name only in the Pattern layout
 #if LYNX_DOWNLOADER
  #include "ui/Downloader.h" // round 190xa: Settings › Downloader (GitHub and site builds only)
 #endif
@@ -89,7 +90,8 @@ public:
         add (timeModeLabel);
         timeMode.addItem (tr ("Set as time division"), 1);
         timeMode.addItem (tr ("Set as time signature"), 2);
-        timeMode.setTooltip (tr ("Time division: FL Studio's original system (beats per bar, steps per beat). Time signature: traditional time signatures (numerator / denominator)."));
+        timeMode.setTooltip (layoutwords::fl (TR_NOOP ("Time division: FL Studio's original system (beats per bar, steps per beat). Time signature: traditional time signatures (numerator / denominator)."),
+                                              TR_NOOP ("Time division: beats per bar and steps per beat. Time signature: traditional time signatures (numerator / denominator).")));
         timeMode.onChange = [this] {
             edit ([on = timeMode.getSelectedId() == 2] (Song& s) { s.timeSignatureMode = on; });
             showTimeMode (timeMode.getSelectedId() == 2);
@@ -128,7 +130,8 @@ public:
         swing.onValueChange = [this] { edit ([v = (float) (swing.getValue() / 100.0)] (Song& s) { s.swing = v; }); };
         // issue #479 (round 190yt, LYNX extra; FL has none): the swing on eighths, for this project; off = FL's sixteenths
         swingEighths.setButtonText (tr ("Swing on 8th notes (LYNX)"));
-        swingEighths.setTooltip (tr ("The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off, as in FL Studio: only sixteenths swing."));
+        swingEighths.setTooltip (layoutwords::fl (TR_NOOP ("The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off, as in FL Studio: only sixteenths swing."),
+                                                  TR_NOOP ("The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off: only sixteenths swing.")));
         swingEighths.onClick = [this] { edit ([on = swingEighths.getToggleState()] (Song& s) { s.swingEighths = on; }); };
         add (swingEighths);
         pitch.onValueChange = [this] { edit ([v = (float) pitch.getValue()] (Song& s) { s.masterPitch = v; }); };
@@ -359,7 +362,8 @@ private:
     void initClipFades()
     {
         using namespace fadedefaults;
-        styleLabel (clipFadesNote, tr ("Clip fades and crossfades (LYNX; FL Studio has none of these: with every switch off LYNX does what FL does)"));
+        styleLabel (clipFadesNote, layoutwords::fl (TR_NOOP ("Clip fades and crossfades (LYNX; FL Studio has none of these: with every switch off LYNX does what FL does)"),
+                                                   TR_NOOP ("Clip fades and crossfades (with every switch off, clips play without fades or crossfades)")));
         clipFadesNote.setFont (theme::font (theme::type::small, true));
         add (clipFadesNote);
         styleLabel (fadeLenLabel, tr ("Default fade"));
@@ -397,7 +401,7 @@ private:
         splitFades.setButtonText (tr ("A cut gives both pieces a fade at the cut (LYNX)"));
         for (auto* t : { &importedFades, &recordedFades, &splitFades })
             add (*t);
-        clipFadesDefault.setButtonText (tr ("FL's (no fades)"));
+        clipFadesDefault.setButtonText (layoutwords::fl (TR_NOOP ("FL's (no fades)"), TR_NOOP ("No fades")));
         add (clipFadesDefault);
 
         const auto changeFades = [this] (std::function<void (Defaults&)> change) {
@@ -421,19 +425,22 @@ private:
         const auto words = [] (juce::Component& c, const char* text) { c.getProperties().set ("lynxSearchText", text); };
         fadeLen.setTooltip (tr ("The fade the switches below give a clip's ends (double-click: 5 ms, REAPER's default)"));
         words (fadeLen, "fade length default fade in fade out declick");
-        fadeShape.setTooltip (tr ("S curve: FL's default fade curve. Straight: FL's straight fade"));
+        fadeShape.setTooltip (layoutwords::fl (TR_NOOP ("S curve: FL's default fade curve. Straight: FL's straight fade"), TR_NOOP ("S curve: the default fade curve. Straight: a straight fade")));
         xfadeLen.setTooltip (tr ("How far the two pieces of a cut overlap when a crossfade at a cut is chosen (double-click: 10 ms)"));
         words (xfadeLen, "crossfade length split overlap");
-        xfadeShape.setTooltip (tr ("S curve: FL's automatic crossfade (the two pieces add up to the uncut sound). Equal power: constant power, as a comp's switches"));
-        splitXfade.setTooltip (tr ("A cut makes the pieces overlap by the default crossfade: the right piece starts earlier (left), the left piece goes on longer (right), or half each. With Automatic crossfades on, an S curve crossfade is FL's automatic one"));
+        xfadeShape.setTooltip (layoutwords::fl (TR_NOOP ("S curve: FL's automatic crossfade (the two pieces add up to the uncut sound). Equal power: constant power, as a comp's switches"),
+                                                 TR_NOOP ("S curve: the automatic crossfade (the two pieces add up to the uncut sound). Equal power: constant power, as a comp's switches")));
+        splitXfade.setTooltip (layoutwords::fl (TR_NOOP ("A cut makes the pieces overlap by the default crossfade: the right piece starts earlier (left), the left piece goes on longer (right), or half each. With Automatic crossfades on, an S curve crossfade is FL's automatic one"),
+                                                 TR_NOOP ("A cut makes the pieces overlap by the default crossfade: the right piece starts earlier (left), the left piece goes on longer (right), or half each. With Automatic crossfades on, an S curve crossfade is the automatic one")));
         words (splitXfade, "split crossfade cut knife slice");
         importedFades.setTooltip (tr ("Also in Settings › LYNX extras"));
         words (importedFades, "import drop fade new audio clip");
         recordedFades.setTooltip (tr ("Also in Settings › LYNX extras"));
         words (recordedFades, "record take fade audio clip");
-        splitFades.setTooltip (tr ("Off: the pieces join seamlessly, as in FL Studio. Also in Settings › LYNX extras"));
+        splitFades.setTooltip (layoutwords::fl (TR_NOOP ("Off: the pieces join seamlessly, as in FL Studio. Also in Settings › LYNX extras"), TR_NOOP ("Off: the pieces join seamlessly. Also in Settings › LYNX extras")));
         words (splitFades, "split cut knife slice fade click");
-        clipFadesDefault.setTooltip (tr ("Every switch off and the lengths and shapes back to their defaults: LYNX does what FL Studio does"));
+        clipFadesDefault.setTooltip (layoutwords::fl (TR_NOOP ("Every switch off and the lengths and shapes back to their defaults: LYNX does what FL Studio does"),
+                                                       TR_NOOP ("Every switch off and the lengths and shapes back to their defaults")));
     }
 
     void layoutClipFades (juce::Rectangle<int>& area)
@@ -503,7 +510,7 @@ private:
         const auto rounded = std::round (tempo.getValue() / quarters * 100.0) / 100.0;
         const auto name = compound ? (unit == 8 ? tr ("dotted quarter") : tr ("dotted eighth"))
                           : unit == 2 ? tr ("half note") : unit == 8 ? tr ("eighth note") : tr ("sixteenth note");
-        beatHint.setText (tr ("BPM counts quarter notes, as in FL Studio: {0} = {1}",
+        beatHint.setText (layoutwords::fl (TR_NOOP ("BPM counts quarter notes, as in FL Studio: {0} = {1}"), TR_NOOP ("BPM counts quarter notes: {0} = {1}"),
                               { name, juce::String (rounded, rounded == std::round (rounded) ? 0 : 2) }),
                           juce::dontSendNotification);
     }

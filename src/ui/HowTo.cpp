@@ -3,6 +3,7 @@
 
 #include "ui/I18n.h"
 #include "ui/Theme.h"
+#include "ui/KeyText.h" // round 191i (K-docs 7d9424)
 
 #ifndef TR_NOOP
  #define TR_NOOP(text) text
@@ -23,7 +24,8 @@ struct Guide
 // (FL Studio's gestures in the Pattern layout's windows, Live's in the Clip-launch ones, BandLab's in Simple)
 const Guide guides[windowCount] = {
     { "playlist", TR_NOOP ("How to use the Playlist"), "pattern-tour",
-      { TR_NOOP ("Click with the Pencil (P) to place the pattern you're editing; the toolbar's pattern box says which one."),
+      { // round 191i (K-docs 7d9424): the Pencil's key from the key map (stepText)
+        TR_NOOP ("Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one."),
         TR_NOOP ("Drag a sample, a loop or a MIDI file from the Browser onto a track."),
         TR_NOOP ("Right-click a clip to delete it. Drag a clip's edge to make it longer or shorter."),
         TR_NOOP ("Song mode (beside Play) plays the whole Playlist; Pattern mode plays only the pattern."),
@@ -144,7 +146,7 @@ public:
     {
         int h = 16 + 24 + 6;
         for (int i = 0; i < stepCount (window); ++i)
-            h += linesHeight (tr (step (window, i))) + 6;
+            h += linesHeight (stepText (window, i)) + 6;
         return h + 10 + 28 + 14;
     }
 
@@ -160,7 +162,7 @@ public:
         g.setFont (theme::font (theme::type::body));
         for (int i = 0; i < stepCount (window); ++i)
         {
-            const auto text = tr (step (window, i));
+            const auto text = stepText (window, i);
             const auto h = linesHeight (text);
             auto line = r.removeFromTop (h);
             // a numbered dot in the accent
@@ -228,6 +230,23 @@ int stepCount (Window w) noexcept
 }
 
 const char* step (Window w, int index) noexcept { return juce::isPositiveAndBelow (index, stepCount (w)) ? guide (w).steps[index] : ""; }
+
+juce::String stepText (Window w, int index)
+{
+    // round 191i (K-docs 7d9424): a step that names a key says "{0}"; the key comes from the live key map (the user's own
+    // keys, the platform's names), so the help never goes stale after a remap
+    static constexpr struct
+    {
+        const char* guideId;
+        int step;
+        const char* action;
+    } keyed[] = { { "playlist", 0, "playlist.tool.pencil" } };
+    const auto* text = step (w, index);
+    for (const auto& k : keyed)
+        if (index == k.step && juce::String (guide (w).id) == k.guideId)
+            return trKeys (text, { ui::keytext::action (k.action) });
+    return tr (text);
+}
 
 juce::String siteUrl (const juce::String& path)
 {

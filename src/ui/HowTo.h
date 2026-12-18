@@ -20,6 +20,7 @@ const char* windowId (Window w) noexcept;     // "playlist" (the card's componen
 const char* title (Window w) noexcept;        // English key: "How to use the Playlist"
 int stepCount (Window w) noexcept;
 const char* step (Window w, int index) noexcept; // English keys, plain sentences
+juce::String stepText (Window w, int index);     // round 191i: the step translated, a named key from the key map
 const char* tutorialSlug (Window w) noexcept; // the Learn page: https://lynx-share.com/learn/<slug>/
 juce::String tutorialUrl (Window w);          // with ?lang= for the app's language
 // Round 190rs (G-20): any page of lynx-share.com ("learn/", "wiki/", "faq/"), with ?lang= for the app's language
