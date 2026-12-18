@@ -1,6 +1,7 @@
 # editor-paint gate baseline (scripts/editor-paint-gate.sh): per editor its size, the median instructions and CPU
 # microseconds of one off-screen paint (-1: not counted on that machine); the lowest of the runs
 # 2026-12-18 2fd408bc13 on GitHub ubuntu-24.04 (Tests run 50239899065: run-1 + 2 retries of the editors it flagged, lowest per editor), PAINTS=15; re-baselined by round 190zy after 190zy-A lowered 168 editors by > 1 % (the machine factor is the editors' median ratio, so a broad drop must be re-baselined)
+# 2026-12-18 round 191f (integration 8): the five editors whose size the merged layouts changed (190zz-A Distructor 924 x 411; 190zv Platter, Soundboard, Pocket SuperSaw) and the nine variants 190zv added, from Tests run 50275066274 (a550abb92e) divided by its machine factor 0.951; the other rows as 190zy left them
 slug	width	height	instructions	cpu_us
 fx-aether	720	538	-1	3749.8
 fx-anvil-bus	600	376	-1	1012.0
@@ -17,8 +18,8 @@ fx-crossover	420	282	-1	612.9
 fx-delay	420	282	-1	579.3
 fx-diptych	640	346	-1	1444.6
 fx-distortion	400	222	-1	491.8
-fx-distructor	824	390	-1	2808.8
-fx-distructor-modules	824	390	-1	2316.4
+fx-distructor	924	411	-1	3227.4
+fx-distructor-modules	924	411	-1	2777.0
 fx-echoform	1006	406	-1	2438.0
 fx-edison	456	206	-1	787.7
 fx-effector	436	438	-1	868.0
@@ -95,7 +96,8 @@ fx-peak-controller	521	240	-1	1139.6
 fx-pitch-correction	523	378	-1	1010.4
 fx-pitch-shift	400	246	-1	611.5
 fx-pitch-shifter	744	306	-1	2839.6
-fx-platter	604	206	-1	1093.4
+fx-platter	500	386	-1	1369.6
+fx-platter-crack	500	386	-1	1345.6
 fx-pocket-autoduck	674	263	-1	1349.2
 fx-pocket-chorus	322	122	-1	571.1
 fx-pocket-comb-filter	674	280	-1	1476.9
@@ -133,7 +135,15 @@ fx-rhythmic-envelope	520	376	-1	2518.5
 fx-ridge-strip	780	790	-1	5077.2
 fx-sentry-gate	730	398	-1	2732.2
 fx-shell-channel	1000	576	-1	4359.9
-fx-soundboard	604	290	-1	1536.9
+fx-soundboard	760	376	-1	1741.6
+fx-soundboard-beam	760	376	-1	2320.0
+fx-soundboard-marimba	760	376	-1	2332.2
+fx-soundboard-membrane	760	376	-1	1776.2
+fx-soundboard-pipe	760	376	-1	1786.0
+fx-soundboard-pipe-resonator	760	376	-1	2332.1
+fx-soundboard-plate	760	376	-1	1746.3
+fx-soundboard-string	760	376	-1	2334.2
+fx-soundboard-tube	760	376	-1	1780.9
 fx-spiral-echo	530	256	-1	1048.1
 fx-spreader	540	281	-1	975.8
 fx-squeeze	321	249	-1	651.0
@@ -189,7 +199,7 @@ inst-minisynth	913	562	-1	4911.1
 inst-morphine	1124	522	-1	2122.0
 inst-ogun	716	607	-1	2012.4
 inst-plucked	466	257	-1	732.6
-inst-pocket-supersaw	920	870	-1	2375.6
+inst-pocket-supersaw	604	337	-1	809.1
 inst-poizone	1086	670	-1	3923.0
 inst-sakura	1085	727	-1	3333.7
 inst-sawer	1072	782	-1	5572.8
