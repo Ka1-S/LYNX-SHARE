@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <optional>
@@ -939,6 +940,28 @@ juce::String num (double v, int decimals = 0)
 {
     return juce::String (v, decimals);
 }
+
+// Round 190zy-C (LYNX_PB_HOSTING=<file>): the work of one call only, per block, on a thread of its own (FTZ/DAZ as the
+// audio threads): `prepare (b)` outside the count, then `call (b)` counted; the median per block
+template <typename Prepare, typename Call>
+double callMedian (int blocks, Prepare&& prepare, Call&& call)
+{
+    std::vector<double> work ((std::size_t) blocks);
+    std::thread audio ([&] {
+        const lynx::ScopedFlushDenormals noDenormals;
+        WorkCounter counter;
+        for (int b = 0; b < blocks; ++b)
+        {
+            prepare (b);
+            const auto w0 = counter.now();
+            call (b);
+            work[(std::size_t) b] = (double) (counter.now() - w0);
+        }
+    });
+    audio.join();
+    std::nth_element (work.begin(), work.begin() + (std::ptrdiff_t) (work.size() / 2), work.end());
+    return work.empty() ? 0.0 : work[work.size() / 2];
+}
 } // namespace
 
 int runPluginBench (const juce::String& listOrPlugin, const juce::String& reportPath, int block, double rate, double seconds, int typesPerFile,
@@ -1108,6 +1131,21 @@ int runPluginBench (const juce::String& listOrPlugin, const juce::String& report
 
             // LYNX's wrapper (the effect slot / channel instrument adapter) around the same instance: what LYNX adds
             double wrapMedian = 0.0, releaseMs = 0.0;
+            // round 190zy-C (LYNX_PB_HOSTING=<file>): LYNX's own cost around the plugin per block, by calls alone (no test signal
+            // computed inside the count): the bare processBlock (the format's host: JUCE's VST3 / LV2, LYNX's CLAP) and the
+            // adapter's process / render around it (the adapter = wrap - bare); the automation path per parameter (K parameters
+            // set through the adapter, then its block: (that - wrap) / K); the cost of the parameters alone (a block with
+            // none changed: what the format's host scans every block, in the bare figure)
+            const auto hostingFile = juce::SystemStats::getEnvironmentVariable ("LYNX_PB_HOSTING", {});
+            juce::String hostingRow;
+            const auto hostingBlocks = juce::jmax (200, signalBlocks);
+            std::vector<float> tone ((std::size_t) block * 64);
+            for (std::size_t i = 0; i < tone.size(); ++i)
+            {
+                const auto a = juce::MathConstants<double>::twoPi * 110.0 / rate * (double) i;
+                tone[i] = 0.2f * (float) (std::sin (a) + 0.5 * std::sin (3.0 * a) + 0.25 * std::sin (7.0 * a));
+            }
+            const auto toneAt = [&tone, block] (int b) { return tone.data() + (std::size_t) ((b % 63) * block); };
             {
                 std::vector<float> l ((std::size_t) block), r ((std::size_t) block);
                 double angle = 0.0;
@@ -1130,6 +1168,37 @@ int runPluginBench (const juce::String& listOrPlugin, const juce::String& report
                         return 0.0f;
                     });
                     wrapMedian = wrap.median();
+                    if (hostingFile.isNotEmpty())
+                    {
+                        auto& inst = wrapped->getInstance();
+                        juce::AudioBuffer<float> bare (juce::jmax (2, inst.getTotalNumInputChannels(), inst.getTotalNumOutputChannels()), block);
+                        juce::MidiBuffer none;
+                        const auto clearWrap = [&] (int) {
+                            std::fill (l.begin(), l.end(), 0.0f);
+                            std::fill (r.begin(), r.end(), 0.0f);
+                        };
+                        // (the chord still held: the adapter's notes went in above; the bare calls send none)
+                        const auto bareMed = callMedian (hostingBlocks, [&] (int) { bare.clear(); }, [&] (int) { inst.processBlock (bare, none); });
+                        const auto wrapMed = callMedian (hostingBlocks, clearWrap, [&] (int) { wrapped->render (l.data(), r.data(), block, 1.0f, 1.0f); });
+                        const auto count = (int) inst.getParameters().size(), k = juce::jmin (count, 256);
+                        auto paramMed = 0.0, setMed = 0.0;
+                        if (k > 0)
+                        {
+                            paramMed = callMedian (hostingBlocks, clearWrap, [&] (int b) {
+                                for (int i = 0; i < k; ++i)
+                                    wrapped->setParameter (i, ((b + i) & 1) != 0 ? 0.25f : 0.75f);
+                                wrapped->render (l.data(), r.data(), block, 1.0f, 1.0f);
+                            });
+                            // the K calls alone (LYNX's automation path into the format's parameter objects)
+                            setMed = callMedian (hostingBlocks, clearWrap, [&] (int b) {
+                                for (int i = 0; i < k; ++i)
+                                    wrapped->setParameter (i, ((b + i) & 1) != 0 ? 0.25f : 0.75f);
+                            });
+                        }
+                        hostingRow << num (bareMed) << "\t" << num (wrapMed) << "\t" << num (wrapMed - bareMed) << "\t" << count << "\t" << k << "\t"
+                                   << (k > 0 ? num ((paramMed - wrapMed) / k, 1) : juce::String ("-")) << "\t"
+                                   << (k > 0 ? num (setMed / k, 1) : juce::String ("-"));
+                    }
                     wrapped->allNotesOff();
                     timedRelease (wrapped);
                 }
@@ -1156,6 +1225,41 @@ int runPluginBench (const juce::String& listOrPlugin, const juce::String& report
                         return 0.0f;
                     });
                     wrapMedian = wrap.median();
+                    if (hostingFile.isNotEmpty())
+                    {
+                        auto& inst = wrapped->getInstance();
+                        juce::AudioBuffer<float> bare (juce::jmax (2, inst.getTotalNumInputChannels(), inst.getTotalNumOutputChannels()), block);
+                        juce::MidiBuffer none;
+                        const auto feedBare = [&] (int b) {
+                            bare.clear();
+                            bare.copyFrom (0, 0, toneAt (b), block);
+                            bare.copyFrom (1, 0, toneAt (b), block);
+                        };
+                        const auto feedWrap = [&] (int b) {
+                            std::memcpy (l.data(), toneAt (b), sizeof (float) * (std::size_t) block);
+                            std::memcpy (r.data(), toneAt (b), sizeof (float) * (std::size_t) block);
+                        };
+                        const auto bareMed = callMedian (hostingBlocks, feedBare, [&] (int) { inst.processBlock (bare, none); });
+                        const auto wrapMed = callMedian (hostingBlocks, feedWrap, [&] (int) { wrapped->process (l.data(), r.data(), block, params, 120.0); });
+                        const auto count = (int) inst.getParameters().size(), k = juce::jmin (count, 256);
+                        auto paramMed = 0.0, setMed = 0.0;
+                        if (k > 0)
+                        {
+                            paramMed = callMedian (hostingBlocks, feedWrap, [&] (int b) {
+                                for (int i = 0; i < k; ++i)
+                                    wrapped->setParameter (i, ((b + i) & 1) != 0 ? 0.25f : 0.75f);
+                                wrapped->process (l.data(), r.data(), block, params, 120.0);
+                            });
+                            // the K calls alone (LYNX's automation path into the format's parameter objects)
+                            setMed = callMedian (hostingBlocks, feedWrap, [&] (int b) {
+                                for (int i = 0; i < k; ++i)
+                                    wrapped->setParameter (i, ((b + i) & 1) != 0 ? 0.25f : 0.75f);
+                            });
+                        }
+                        hostingRow << num (bareMed) << "\t" << num (wrapMed) << "\t" << num (wrapMed - bareMed) << "\t" << count << "\t" << k << "\t"
+                                   << (k > 0 ? num ((paramMed - wrapMed) / k, 1) : juce::String ("-")) << "\t"
+                                   << (k > 0 ? num (setMed / k, 1) : juce::String ("-"));
+                    }
                     timedRelease (wrapped);
                 }
             }
@@ -1211,6 +1315,14 @@ int runPluginBench (const juce::String& listOrPlugin, const juce::String& report
                 << num (sigMed > 0 ? (wrapMedian - sigMed) / sigMed * 100.0 : 0.0, 1) << "\t" << num (editorMs, 1) << "\t" << num (editorMb, 1) << "\t"
                 << num (releaseMs, 1) << "\t" << note << "\n";
             juce::File (reportPath).replaceWithText (out); // (what was reached, if a plugin crashes the run)
+            if (hostingRow.isNotEmpty())
+            {
+                const juce::File hosting (hostingFile);
+                if (! hosting.existsAsFile())
+                    hosting.replaceWithText ("plugin\tformat\tkind\tblock\tbare_instr\twrap_instr\tadapter_instr\tparameters\tset_per_block\tper_param_instr\tper_param_set_instr\n");
+                hosting.appendText (type.name + "\t" + type.pluginFormatName + "\t" + (instrument ? "instrument" : "effect") + "\t" + juce::String (block) + "\t"
+                                    + hostingRow + "\n");
+            }
         }
     }
     juce::File (reportPath).replaceWithText (out + "result=OK\n");

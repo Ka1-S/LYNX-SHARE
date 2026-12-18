@@ -2321,17 +2321,17 @@ void PluginEffect::process (float* left, float* right, int n, const EffectParams
     {
         const auto count = juce::jmin (blockSize, n - done);
         juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), count);
-        view.clear();
-        if (! replaceMain)
+        // round 190zy-C: channels 0 / 1 take the input right away, so only the others are cleared (the same samples, half the
+        // writes of a stereo plugin's block); an insert's input 1 with no source is silence, the whole buffer cleared as before
+        if (! replaceMain || inL != nullptr)
         {
-            view.copyFrom (0, 0, left + done, count);
-            view.copyFrom (1, 0, right + done, count);
+            for (int c = 2; c < view.getNumChannels(); ++c)
+                view.clear (c, 0, count);
+            view.copyFrom (0, 0, (replaceMain ? inL : left) + done, count);
+            view.copyFrom (1, 0, (replaceMain ? inR : right) + done, count);
         }
-        else if (inL != nullptr)
-        {
-            view.copyFrom (0, 0, inL + done, count);
-            view.copyFrom (1, 0, inR + done, count);
-        }
+        else
+            view.clear();
         feedSide (view, done, count);
         const TimedParameterQueue::Scope timedChanges (timed, done, count); // (round 190jg)
         if (const auto code = runBlock (BlockCall { plugin.get(), &view, &midi }, crashed, name); code != 0)

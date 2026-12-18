@@ -43,10 +43,14 @@
 #include "ui/WrapperMenu.h"
 #include "ui/WindowPlaces.h"
 #include "ui/WindowHints.h"
+#if JUCE_LINUX || JUCE_BSD
+ #include "ui/WindowHintsX11.h" // (round 190zy-C: the loading frame flushed before the editor is made)
+#endif
 #include "ui/QuickPick.h"
 #include "ui/ChannelSettings.h"
 #include "platform/Paths.h"
 #include "platform/NativeEmbed.h"
+#include "platform/ThreadInstructions.h"
 #include "ui/Theme.h"
 
 #if JUCE_WINDOWS
@@ -65,6 +69,49 @@ namespace lynx
 {
 namespace
 {
+// Round 190zy-C: LYNX_EDITOROPEN_TRACE=<file> appends, for each plugin window opened, the message thread's instructions
+// (Linux) and milliseconds from the click (PluginWindows::open) to each step: the frame made, its first paint, the plugin's
+// editor made, the editor in the frame, the first paint with it. Off without the variable (one environment read per open).
+struct OpenTrace
+{
+    static OpenTrace& get()
+    {
+        static OpenTrace t;
+        return t;
+    }
+    void begin (const juce::String& plugin)
+    {
+        file = juce::SystemStats::getEnvironmentVariable ("LYNX_EDITOROPEN_TRACE", {});
+        if (file.isEmpty())
+            return;
+        if (counter == nullptr)
+            counter = std::make_unique<platform::ThreadInstructions>();
+        name = plugin;
+        line = name;
+        i0 = counter->now();
+        t0 = juce::Time::getMillisecondCounterHiRes();
+        waitingForEditorPaint = false;
+    }
+    void mark (const char* step)
+    {
+        if (file.isEmpty() || counter == nullptr)
+            return;
+        line << "\t" << step << "=" << juce::String ((juce::int64) (counter->now() - i0)) << "/" << juce::String (juce::Time::getMillisecondCounterHiRes() - t0, 1);
+    }
+    void end()
+    {
+        if (file.isEmpty())
+            return;
+        juce::File (file).appendText (line + "\n");
+        file.clear();
+    }
+    juce::String file, name, line;
+    std::unique_ptr<platform::ThreadInstructions> counter;
+    long long i0 = 0;
+    double t0 = 0.0;
+    bool waitingForEditorPaint = false;
+};
+
 // Round 190xt (190xk finding): the keyboard focus to the plugin's own view inside `window` (Windows: the first child
 // window of the editor that is not one of JUCE's; elsewhere the plugin's view takes it on its own click). True: given.
 bool focusPluginViewIn (juce::Component& window)
@@ -1203,7 +1250,10 @@ public:
                 addAndMakeVisible (*effectControls);
         pluginTab.onClick = [this] { show (false); };
         settingsTab.onClick = [this] { show (true); };
-        addAndMakeVisible (editor.get());
+        if (editor != nullptr)
+            addAndMakeVisible (editor.get());
+        else
+            loadingText = tr ("Loading {0}...", { plugin.getName() }); // (round 190zy-C: the editor comes a moment later)
         addChildComponent (page);
         addChildComponent (notice);
         notice.setPluginName (plugin.getName());
@@ -1253,6 +1303,31 @@ public:
     }
 
     bool isEditorResizable() const { return editor != nullptr && editor->isResizable(); }
+
+    // Round 190zy-C (owner decision L4 A, ledger C-pluginWrapper 820578): the wrapper shown at once with "Loading <plugin>..."
+    // in the editor's place; the host makes the plugin's editor once that has been painted and hands it over here. The
+    // window takes the editor's size, as when it opened with it; `keepSize`: a resizable editor fills the size the window
+    // has now (the size kept with the project, as a window opened with it was given)
+    bool isLoading() const noexcept { return editor == nullptr && loadingText.isNotEmpty(); }
+    bool hasLoadingSize() const { return getWidth() == juce::jmax (minimumWidth(), loadingWidth) && getHeight() == loadingHeight + currentHeaderHeight(); }
+    std::function<void()> onLoadingPainted; // (once, from the first paint of the loading body)
+    void attachEditor (juce::AudioProcessorEditor* e, bool keepSize)
+    {
+        loadingText.clear();
+        editor.reset (e);
+        if (editor == nullptr)
+            return;
+        // (hidden until show() decides: a VST3 view waiting for its window is shown by EditorHost, round 190xd)
+        addChildComponent (editor.get());
+        if (keepSize)
+        {
+            const juce::ScopedValueSetter<bool> keep (keepingSize, true);
+            show (settings);
+        }
+        else
+            show (settings);
+        repaint();
+    }
     bool hostProcessesKeys() const { return page.hostProcessesKeys(); }
     void showPage (bool showSettings) { show (showSettings); }
     void openPresetMenu() { presets.openMenu(); } // (tests / shots)
@@ -1332,6 +1407,28 @@ public:
 
     void paint (juce::Graphics& g) override
     {
+        // round 190zy-C: the editor on its way (see attachEditor)
+        if (OpenTrace::get().waitingForEditorPaint && editor != nullptr)
+        {
+            OpenTrace::get().waitingForEditorPaint = false;
+            juce::MessageManager::callAsync ([] { // (after this paint)
+                OpenTrace::get().mark ("editor_painted");
+                OpenTrace::get().end();
+            });
+        }
+        if (isLoading() && ! settings && ! down)
+        {
+            if (onLoadingPainted)
+                juce::MessageManager::callAsync ([] { OpenTrace::get().mark ("frame_painted"); });
+            const auto body = getLocalBounds().withTrimmedTop (currentHeaderHeight());
+            g.setColour (theme::colour::bg1);
+            g.fillRect (body);
+            g.setColour (theme::colour::textSecondary);
+            g.setFont (theme::font (14.0f));
+            g.drawFittedText (loadingText, body.reduced (12), juce::Justification::centred, 2);
+            if (onLoadingPainted)
+                juce::MessageManager::callAsync ([done = std::exchange (onLoadingPainted, nullptr)] { done(); });
+        }
         // round 190in (FW-7): FL's 46 px strip, as the channel window's (bg3, a line under it, a line after each tab)
         const auto hh = currentHeaderHeight();
         if (hh > 0)
@@ -1454,6 +1551,10 @@ private:
     {
         if (down) // (the notice: at least a readable size, the editor's when that is larger)
             setSize (juce::jmax (minimumWidth(), getWidth()), juce::jmax (150 + currentHeaderHeight(), getHeight()));
+        else if (keepingSize)
+            return; // (round 190zy-C: a resizable editor arriving in a window of a kept size fills it: resized())
+        else if (isLoading()) // (round 190zy-C: the loading body until the editor comes)
+            setSize (juce::jmax (minimumWidth(), loadingWidth), loadingHeight + currentHeaderHeight());
         else if (editor != nullptr)
         {
             // PR #259: a fixed-size editor (most VST2/VST3 UIs) never stretches to fill the header's width, so a window
@@ -1518,6 +1619,11 @@ private:
     }
 
     std::unique_ptr<juce::AudioProcessorEditor> editor;
+    juce::String loadingText; // (round 190zy-C: not empty while the editor is on its way)
+    bool keepingSize = false;
+public:
+    static constexpr int loadingWidth = 420, loadingHeight = 220; // (the loading body when no size was kept)
+private:
     WrapperSettingsPage page;
     CrashNotice notice;
     pluginpresetui::PresetBar presets;
@@ -1609,6 +1715,7 @@ juce::String detachedWithoutEntryCheckImpl (juce::AudioPluginInstance& plugin)
 }
 
 void setDetachedAndReopen (juce::AudioPluginInstance& plugin, bool detached, bool store = true);
+void closeHostOf (const juce::AudioPluginInstance* plugin); // (round 190zy-C: EditorHost::finishLoading)
 
 // What a plugin editor's host does, whether it is a window of its own (detached) or a frame docked in the desktop: it
 // keeps the plugin alive while it is open, makes the editor (with FL's wrapper header when there is an engine) and
@@ -1618,7 +1725,10 @@ class EditorHost : private juce::AudioProcessorListener, private juce::Timer
     std::shared_ptr<void> owner; // (first member: released last, after the editor)
 
 public:
-    EditorHost (std::shared_ptr<void> keepAlive, juce::AudioPluginInstance& p, const juce::String& t, PluginWindows::WrapperContext c)
+    // `deferEditor` (round 190zy-C, owner decision L4 A): with FL's wrapper (an engine), the frame opens with "Loading
+    // <plugin>..." and the plugin's editor is made once that has been painted (finishLoading)
+    EditorHost (std::shared_ptr<void> keepAlive, juce::AudioPluginInstance& p, const juce::String& t, PluginWindows::WrapperContext c,
+                bool deferEditor = false)
         : owner (std::move (keepAlive)), plugin (p), title (t), context (c)
     {
         // round 190zs (#522): the format once, while the plugin is known to be up (a plugin that crashes later is never
@@ -1627,18 +1737,23 @@ public:
         shown = composeTitle();
         setSandboxedEditorTitle (p, shown); // (a plugin in a separate process: its own window's title)
         crashguard::note (("opening the editor of " + plugin.getName()).toStdString()); // session breadcrumb (round 111)
-        juce::AudioProcessorEditor* editor = plugin.createEditorIfNeeded();
-        if (editor == nullptr)
-            editor = new juce::GenericAudioProcessorEditor (plugin); // plugin without a UI
-        crashguard::note (("editor open: " + plugin.getName()).toStdString());
-
-        editorResizable = editor->isResizable();
-        shownEditor = editor;
+        loading = deferEditor && c.engine != nullptr && c.find;
+        juce::AudioProcessorEditor* editor = nullptr;
+        if (! loading)
+        {
+            editor = plugin.createEditorIfNeeded();
+            if (editor == nullptr)
+                editor = new juce::GenericAudioProcessorEditor (plugin); // plugin without a UI
+            crashguard::note (("editor open: " + plugin.getName()).toStdString());
+            editorResizable = editor->isResizable();
+            shownEditor = editor;
+        }
         // (issue #96: as in FL, what it leaves unused plays the typing keyboard. A plugin in another process has its
         // own keyboard: issue #99 is that case, this path stays away from it.)
         if (sandboxedPluginProcessId (plugin) == 0 && ! isSandboxedPluginDead (plugin))
         {
-            listenForKeysPluginLeaves (*editor);
+            if (editor != nullptr)
+                listenForKeysPluginLeaves (*editor);
             keysFromPluginView = true; // (the window marks itself: SecondaryKeyForwarder hands it what the view leaves)
         }
         thumbKey = plugin.getPluginDescription().createIdentifierString().toStdString();
@@ -1662,13 +1777,67 @@ public:
         // sends the visibility message first), or with no native window yet in a docked frame on its way to the
         // desktop. The view waits hidden until the host's native window exists and is on the screen, one message
         // turn later (revealEditorWhenReady)
-        if (attachDeferred (plugin))
+        if (editor != nullptr && attachDeferred (plugin))
         {
             editor->setVisible (false);
             editor->getProperties().set ("lynxAttachDeferred", true);
             ++deferredAttachCount();
         }
     }
+
+    // Round 190zy-C: the editor of a frame that opened loading is made now (once its "Loading" body was painted, or when
+    // something needs the editor: a test, a shot), under the crash guard as PluginWindows::open made it before. A plugin
+    // that crashes making it is switched off (the "Plugin crashed" prompt follows) and the frame closes. Message thread.
+    void finishLoading()
+    {
+        if (! loading || editorClosed)
+            return;
+        loading = false;
+        auto* wrapped = dynamic_cast<WrappedEditor*> (shownContent);
+        if (wrapped == nullptr)
+            return;
+        wrapped->onLoadingPainted = nullptr;
+        ++loadedLaterCount();
+        // the "Loading" body on the screen before the plugin keeps the message thread busy
+        if (auto* peer = hostComponent().getPeer())
+            peer->performAnyPendingRepaintsNow();
+       #if JUCE_LINUX || JUCE_BSD
+        if (windowhints::x11::available())
+            windowhints::x11::flush();
+       #endif
+        applyWindowIconNow (hostComponent()); // (the window's icon, left for now: see the PluginWindow)
+        crashguard::note (("making the editor of " + plugin.getName()).toStdString());
+        OpenTrace::get().mark ("before_editor");
+        if (! callPluginFromUi (plugin, "making its editor", [this] { plugin.createEditorIfNeeded(); }))
+        {
+            closeHostOf (&plugin);
+            return;
+        }
+        OpenTrace::get().mark ("editor_made");
+        juce::AudioProcessorEditor* editor = plugin.getActiveEditor();
+        if (editor == nullptr)
+            editor = new juce::GenericAudioProcessorEditor (plugin); // plugin without a UI
+        crashguard::note (("editor open: " + plugin.getName()).toStdString());
+        editorResizable = editor->isResizable();
+        shownEditor = editor;
+        if (keysFromPluginView)
+            listenForKeysPluginLeaves (*editor);
+        if (attachDeferred (plugin)) // (round 190xd: its view attaches a message turn after it is in the window)
+        {
+            editor->setVisible (false);
+            editor->getProperties().set ("lynxAttachDeferred", true);
+            ++deferredAttachCount();
+        }
+        // a resizable editor fills a window that opened at the size kept for it; anything else takes its own size
+        wrapped->attachEditor (editor, editorResizable && ! wrapped->hasLoadingSize());
+        editorAttached();
+        revealEditorWhenReady (hostComponent());
+        OpenTrace::get().mark ("attached");
+        OpenTrace::get().waitingForEditorPaint = ! OpenTrace::get().file.isEmpty();
+    }
+    bool isLoading() const noexcept { return loading; }
+    // (tests: editors made after their frame opened)
+    static int& loadedLaterCount() noexcept { static int n = 0; return n; }
 
     virtual ~EditorHost() override { stopHost(); }
 
@@ -1788,7 +1957,13 @@ public:
 
     // tests / shots: the periodic check now (the crash notice follows the plugin), and the window's content
     void pollNow() { timerCallback(); }
-    juce::Component* contentForShot() const noexcept { return shownContent; }
+    // (round 190zy-C: a frame still loading makes its editor first: the tests and shots look at the editor)
+    juce::Component* contentForShot()
+    {
+        finishLoading();
+        return shownContent;
+    }
+    juce::Component* contentNow() const noexcept { return shownContent; }
 
     // Issue #495 (round 190xm): the first half of closing (destroyHost): the host leaves the screen and the editor is
     // deleted while the window and the plugin are still alive. On macOS the plugin's view first gives the window's first
@@ -1967,6 +2142,9 @@ protected:
     virtual void removeEditor() = 0;
     // round 190zs (#521 / #522): the window shows a new title (the slot or insert renamed, the format switch moved)
     virtual void retitle (const juce::String& newTitle, bool again) = 0;
+    // round 190zy-C: the editor was made into the open frame (finishLoading): what the host does with it then
+    virtual void editorAttached() {}
+    bool loading = false; // (round 190zy-C: the frame shows "Loading <plugin>..." until finishLoading)
     juce::String formatTag; // "VST3", "VST2 32-bit"... (empty: none to show)
     juce::String shown;     // the title shown now (composeTitle)
     bool editorResizable = false;
@@ -2075,9 +2253,10 @@ juce::String placeKeyFor (const PluginWindows::WrapperContext& context)
 class PluginWindow final : public juce::DocumentWindow, public EditorHost
 {
 public:
-    PluginWindow (std::shared_ptr<void> keepAlive, juce::AudioPluginInstance& p, const juce::String& title, PluginWindows::WrapperContext context)
+    PluginWindow (std::shared_ptr<void> keepAlive, juce::AudioPluginInstance& p, const juce::String& title, PluginWindows::WrapperContext context,
+                  bool deferEditor = false)
         : DocumentWindow (title, theme::colour::bg1, DocumentWindow::closeButton | DocumentWindow::minimiseButton, windowhints::addToDesktopNow),
-          EditorHost (std::move (keepAlive), p, title, std::move (context))
+          EditorHost (std::move (keepAlive), p, title, std::move (context), deferEditor)
     {
         setName (shownTitle()); // (round 190zs, #521 / #522: composed by the host; set before the window is on the desktop)
         setUsingNativeTitleBar (true);
@@ -2092,6 +2271,8 @@ public:
         windowhints::show (*this, placeKeyFor (getContext())); // (round 190xm, issue #487: placed and sized before it is shown)
         windowhints::setTitle (*this, getName(), true); // (round 190zs, #521: EWMH's _NET_WM_NAME too, from the start)
         revealEditorWhenReady (*this); // (round 190xd: the VST3 view attaches once this window is on the screen)
+        if (isLoading())
+            getProperties().set ("lynxIconLater", true); // (round 190zy-C: its icon after the loading frame: finishLoading)
         keepAboveMainWindow (*this);
         startHost();
         // round 190ao: LYNX's "Pin on top", remembered with the plugin in the project
@@ -2103,6 +2284,26 @@ public:
             if (ref != nullptr && ref->pinned && pinnable())
                 setPinned (true, false);
         }
+        // round 190zy-C (owner decision L4 A): opened loading, the editor is made a message turn after the "Loading" body
+        // was first painted (on the screen by then), or after half a second when no paint came (a window kept hidden)
+        if (auto* wrapped = dynamic_cast<WrappedEditor*> (shownContent); wrapped != nullptr && isLoading())
+        {
+            const juce::Component::SafePointer<PluginWindow> safe (this);
+            wrapped->onLoadingPainted = [safe] {
+                if (safe != nullptr)
+                    safe->finishLoading();
+            };
+            juce::Timer::callAfterDelay (500, [safe] {
+                if (safe != nullptr)
+                    safe->finishLoading();
+            });
+        }
+    }
+
+    void editorAttached() override
+    {
+        setResizable (editorResizable, false);
+        keepViewWaiting(); // (round 190xd)
     }
 
     // A plugin in a separate process shows its editor in a window of that process: LYNX can't keep that one in front.
@@ -2832,15 +3033,23 @@ void pinnedWindowsChanged()
         keeper->startTimerHz (8);
 }
 
-std::unique_ptr<EditorHost> makeHost (std::shared_ptr<void> owner, juce::AudioPluginInstance& plugin, const juce::String& title,
-                                      PluginWindows::WrapperContext context)
+// whether makeHost makes a docked frame (else a window of its own)
+bool hostIsDocked (const juce::AudioPluginInstance& plugin, const PluginWindows::WrapperContext& context, const juce::String& title)
 {
     // issue #191: opened from a floating panel window in the Clip-launch or Simple layout, a docked frame would be behind
     // that window (it lives in the main window): the editor opens as a window of its own this time (not saved)
     const auto fromFloating = layoutstyle::current() != layoutstyle::Style::pattern && openedFromFloatingPanel();
-    if (! opensDetached (plugin, context, title) && ! fromFloating)
+    return ! opensDetached (plugin, context, title) && ! fromFloating;
+}
+
+// `deferEditor` (round 190zy-C): a window of its own (never docked: the caller decided) opens with "Loading <plugin>..."
+// and makes the editor after
+std::unique_ptr<EditorHost> makeHost (std::shared_ptr<void> owner, juce::AudioPluginInstance& plugin, const juce::String& title,
+                                      PluginWindows::WrapperContext context, bool deferEditor = false)
+{
+    if (! deferEditor && hostIsDocked (plugin, context, title))
         return std::make_unique<DockedPluginFrame> (std::move (owner), plugin, title, std::move (context), *dockWorkspace());
-    return std::make_unique<PluginWindow> (std::move (owner), plugin, title, std::move (context));
+    return std::make_unique<PluginWindow> (std::move (owner), plugin, title, std::move (context), deferEditor);
 }
 
 // Issue #116: FL's plugin menu › Detached. The editor closes and opens again in the other host (never re-parented:
@@ -3071,7 +3280,7 @@ std::optional<juce::PopupMenu> wrapperMenuForSnapshot (juce::AudioPluginInstance
 static WrappedEditor* wrappedEditorOf (juce::Component& window)
 {
     if (auto* host = dynamic_cast<EditorHost*> (&window))
-        return dynamic_cast<WrappedEditor*> (host->contentForShot());
+        return dynamic_cast<WrappedEditor*> (host->contentNow());
     return nullptr;
 }
 
@@ -3151,22 +3360,37 @@ void open (std::shared_ptr<void> owner, juce::AudioPluginInstance& plugin, const
     std::optional<juce::ScopedDPIAwarenessDisabler> dpi;
     if (unaware)
         dpi.emplace();
-    if (! callPluginFromUi (plugin, "making its editor", [&plugin] { plugin.createEditorIfNeeded(); }))
+    // Round 190zy-C (owner decision L4 A, ledger C-pluginWrapper 820578): a plugin's own editor takes from a few ms to over a
+    // second to make (Surge XT 1.26 s, Valhalla 0.7 s), and the click on the plugin answered only then. A plugin in LYNX's
+    // process with FL's wrapper, in a window of its own, now opens the wrapper at once with "Loading <plugin>..." in the
+    // editor's place, and the editor is made (under the same crash guard) once that is on the screen (EditorHost::
+    // finishLoading). Not deferred: a plugin in a separate process (its window is that process's; LYNX's part is instant),
+    // a docked frame, an editor made DPI-unaware or with its dimensions scaled (made inside the scopes above), no wrapper.
+    const auto deferEditor = context.engine != nullptr && context.find && ! isSandboxedPlugin (plugin) && ! unaware && ! scaleDims
+                             && ! hostIsDocked (plugin, context, title) && plugin.getActiveEditor() == nullptr;
+    OpenTrace::get().begin (plugin.getName());
+    if (! deferEditor && ! callPluginFromUi (plugin, "making its editor", [&plugin] { plugin.createEditorIfNeeded(); }))
         return;
+    if (! deferEditor)
+        OpenTrace::get().mark ("editor_made");
     if (unaware || scaleDims)
         if (auto* editor = plugin.getActiveEditor())
             platform::setEditorScaling (*editor, unaware, scaleDims);
     // round 190oa (DF-130): the window keeps its place with the project (FL's wrapper record)
     const auto placeKey = placeKeyFor (context);
-    open[&plugin] = makeHost (std::move (owner), plugin, title, std::move (context));
+    open[&plugin] = makeHost (std::move (owner), plugin, title, std::move (context), deferEditor);
     dpi.reset();
+    OpenTrace::get().mark ("frame_made");
+    OpenTrace::get().waitingForEditorPaint = ! deferEditor && ! OpenTrace::get().file.isEmpty();
     if (auto* window = dynamic_cast<juce::Component*> (open[&plugin].get()); window != nullptr && placeKey.isNotEmpty())
     {
         windowplaces::tag (*window, placeKey);
         // round 190pw (PR #259): the window is the size of the page it shows, so a place kept while the Wrapper settings
         // showed is the wrong size for the editor it opens on: a fixed-size editor's window takes the editor's size
-        // again (the place gives the position); a resizable one keeps the size the user gave it
-        if (auto* wrapped = dynamic_cast<WrappedEditor*> (open[&plugin]->contentForShot()); wrapped != nullptr && ! wrapped->isEditorResizable())
+        // again (the place gives the position); a resizable one keeps the size the user gave it (a loading frame: when
+        // its editor comes, EditorHost::finishLoading)
+        if (auto* wrapped = dynamic_cast<WrappedEditor*> (open[&plugin]->contentNow());
+            wrapped != nullptr && ! wrapped->isEditorResizable() && ! open[&plugin]->isLoading())
             wrapped->showPage (false);
     }
     if (auto* frame = dynamic_cast<DockedPluginFrame*> (open[&plugin].get())) // (the header gear's choice, PR #256)
@@ -3554,6 +3778,118 @@ juce::String deferredAttachCheck (juce::String& log)
     check ("the view attached from the message loop afterwards", probe->seen.shown && ! probe->seen.insideOpen);
     check ("with the window's native window there", probe->seen.hadPeer);
     check ("the reveal counted it on the screen", EditorHost::revealedOnScreenCount() == shownBefore + 1);
+    close (*probe);
+    settle (100);
+    check ("the window closed", ! isOpen (*probe));
+    return result;
+   #endif
+}
+
+namespace
+{
+// round 190zy-C: a stand-in plugin whose editor takes `makeMs` to make (as a big synth's does), counted
+class SlowEditorProbe final : public juce::AudioPluginInstance
+{
+public:
+    explicit SlowEditorProbe (int ms)
+        : AudioPluginInstance (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)), makeMs (ms) {}
+    int made = 0;
+    const int makeMs;
+    const juce::String getName() const override { return "LYNX loading probe"; }
+    void fillInPluginDescription (juce::PluginDescription& d) const override
+    {
+        d.name = getName();
+        d.pluginFormatName = "CLAP";
+        d.fileOrIdentifier = "lynx-loading-probe";
+    }
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override { b.clear(); }
+    double getTailLengthSeconds() const override { return 0.0; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    juce::AudioProcessorEditor* createEditor() override
+    {
+        ++made;
+        juce::Thread::sleep (makeMs);
+        return new Editor (*this);
+    }
+    bool hasEditor() const override { return true; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+
+private:
+    struct Editor final : juce::AudioProcessorEditor
+    {
+        explicit Editor (SlowEditorProbe& p) : juce::AudioProcessorEditor (p) { setSize (560, 300); }
+        void paint (juce::Graphics& g) override { g.fillAll (juce::Colours::darkslategrey); }
+    };
+};
+} // namespace
+
+juce::String loadingFrameCheck (juce::String& log, const juce::File& loadingPng)
+{
+    juce::String result = "OK";
+    const auto check = [&] (const juce::String& what, bool ok, const juce::String& detail = {}) {
+        log << (ok ? "ok   " : "FAIL ") << what << (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()) << "\n";
+        if (! ok && result == "OK")
+            result = "ERROR " + what;
+    };
+   #if ! (JUCE_LINUX || JUCE_WINDOWS)
+    juce::ignoreUnused (loadingPng);
+    log << "skipped on this platform (the check pumps the message queue)\n";
+    return result;
+   #else
+    const auto settle = [] (int ms) {
+        const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+        do
+        {
+            for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+            juce::Thread::sleep (1);
+        } while (juce::Time::getMillisecondCounter() < end);
+    };
+    AudioEngine engine (false);
+    auto probe = std::make_shared<SlowEditorProbe> (300);
+    WrapperContext context;
+    context.engine = &engine;
+    context.find = [] (Song&) -> PluginRef* { return nullptr; };
+    const auto loadedBefore = EditorHost::loadedLaterCount();
+    const auto t0 = juce::Time::getMillisecondCounterHiRes();
+    open (probe, *probe, "LYNX loading probe", context);
+    const auto openMs = juce::Time::getMillisecondCounterHiRes() - t0;
+    check ("the window opened", isOpen (*probe));
+    const auto it = windows().find (probe.get());
+    auto* host = it != windows().end() ? it->second.get() : nullptr;
+    auto* wrapped = host != nullptr ? dynamic_cast<WrappedEditor*> (host->contentNow()) : nullptr;
+    check ("open() returned with the plugin's editor not made yet", probe->made == 0 && host != nullptr && host->isLoading(),
+           juce::String (openMs, 1) + " ms");
+    check ("the frame shows FL's wrapper with the loading body", wrapped != nullptr && wrapped->isLoading() && wrapped->getWidth() > 0);
+    auto png = loadingPng;
+    if (png == juce::File() && juce::SystemStats::getEnvironmentVariable ("LYNX_LOADING_SHOT", {}).isNotEmpty())
+        png = juce::File (juce::SystemStats::getEnvironmentVariable ("LYNX_LOADING_SHOT", {}));
+    if (png != juce::File() && wrapped != nullptr)
+    {
+        const auto image = wrapped->createComponentSnapshot (wrapped->getLocalBounds(), true, 1.0f);
+        png.deleteFile();
+        juce::FileOutputStream out (png);
+        if (out.openedOk())
+            juce::PNGImageFormat().writeImageToStream (image, out);
+    }
+    for (int k = 0; k < 100 && probe->made == 0; ++k)
+        settle (20);
+    settle (50);
+    check ("the editor was made from the message loop afterwards, once", probe->made == 1 && EditorHost::loadedLaterCount() == loadedBefore + 1
+           && host != nullptr && ! host->isLoading());
+    auto* editor = probe->getActiveEditor();
+    check ("the editor is in the frame, showing", editor != nullptr && wrapped != nullptr && editor->getParentComponent() == wrapped && editor->isShowing());
+    check ("the frame took the editor's size", editor != nullptr && wrapped != nullptr && wrapped->getWidth() == 560 && editor->getWidth() == 560
+                                                   && (wrapped->getHeight() - editor->getHeight() == 46 || wrapped->getHeight() - editor->getHeight() == 36),
+           wrapped != nullptr ? juce::String (wrapped->getWidth()) + "x" + juce::String (wrapped->getHeight()) : juce::String());
     close (*probe);
     settle (100);
     check ("the window closed", ! isOpen (*probe));

@@ -130,6 +130,15 @@ void setName (void* window, const juce::String& title)
     x->xFlush (d);
 }
 
+void flush()
+{
+    if (auto* d = display())
+    {
+        juce::XWindowSystemUtilities::ScopedXLock lock;
+        juce::X11Symbols::getInstance()->xFlush (d);
+    }
+}
+
 juce::String readNames (void* window)
 {
     auto* d = display();

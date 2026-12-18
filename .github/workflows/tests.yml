@@ -214,6 +214,31 @@ jobs:
             --baseline "$PWD/tests/textfit-baseline.tsv" || { cat textfit/report.txt; tail -n +1 textfit/*-textfit.txt; exit 1; }
           cat textfit/report.txt
 
+      # Round 190zy-C: the plugin editors' paint gate. Every native plugin editor (--editorshots) painted 15 times off screen; its
+      # median cost per paint against tests/editor-paint-baseline-ci-ubuntu.tsv (this runner's GCC build). The runners count no
+      # instructions, so the CPU time decides: each editor's time over the run's machine factor (the editors' median ratio to
+      # the baseline) may be 25 % over its row; failing editors are painted again twice first (scripts/editor-paint-gate.sh). A
+      # changed editor size fails until the baseline is written again (--update, in the commit that changes it).
+      - name: Editor paint gate
+        id: editorpaint
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          xvfb-run -a -s "-screen 0 1600x900x24" scripts/editor-paint-gate.sh build/LYNX_artefacts/Release/LYNX "$PWD/editorpaint"
+
+      - name: Upload the editor paint gate results
+        if: always() && runner.os == 'Linux' && steps.editorpaint.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: editorpaint-results
+          path: |
+            editorpaint/report.txt
+            editorpaint/baseline-new.tsv
+            editorpaint/*/paint.tsv
+            editorpaint/*.log
+          retention-days: 14
+          if-no-files-found: ignore
+
       # Round 190xd (audit W6 gap 6), blocking since round 190yh: the second Linux self-test leg: openbox as the window
       # manager, the interface at 200 % (Gdk/WindowScalingFactor 2 through xsettingsd, GDK_SCALE=2), then two screens
       # (Xinerama) for the window-order, layout cycle, quit-after-Clip-launch and menu-sweep checks (scripts/selftest-wm.sh).
