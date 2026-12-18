@@ -200,7 +200,8 @@ jobs:
           if ((Hash "$ms\ms.zip") -ne $env:MINISIGN_SHA256) { throw "minisign zip: SHA-256 differs" }
           Expand-Archive "$ms\ms.zip" $ms
           $minisign = "$ms\minisign-win64\x86_64\minisign.exe"
-          & $minisign -G -W -p "$ms\ci.pub" -s "$ms\ci.key" | Out-Null
+          # (-E: an Ed25519 key, as LYNX SHARE's release key; minisign 2 makes SLH-DSA keys by default, which the app does not read)
+          & $minisign -G -E -W -p "$ms\ci.pub" -s "$ms\ci.key" | Out-Null
           $pub = (Get-Content "$ms\ci.pub")[1].Trim()
           $fx = "$t\fixture"; New-Item -ItemType Directory -Force "$fx\$env:BASE_TAG" | Out-Null
           Copy-Item $baseSetup.FullName "$fx\$env:BASE_TAG\"
