@@ -204,8 +204,19 @@ def fshift(A, B):
     A, B = A[:n], B[:n]
     la = 20 * np.log10(np.sqrt((A ** 2).mean(1)) + 1e-12)
     lb = 20 * np.log10(np.sqrt((B ** 2).mean(1)) + 1e-12)
-    top = max(la.max(), lb.max())
-    keep = (la > top - 25) & (lb > top - 25)
+    gate = os.environ.get("AUDIT_FSH_GATE", "joint")
+    if gate == "ref":
+        # round 191g: the frames are the reference's (A's) own loud frames (within 25 dB of A's loudest): which frames count
+        # no longer depends on the render under test at all
+        keep = la > la.max() - 25
+    elif gate == "own":
+        # round 191g: each render's frames within 25 dB of its OWN loudest frame (gain-invariant: a level change of one
+        # render no longer moves which frames of the other one count; 191a-A's click row: one frame of R3 admitted by
+        # 0.03 dB because LYNX's top fell 1.2 dB)
+        keep = (la > la.max() - 25) & (lb > lb.max() - 25)
+    else:
+        top = max(la.max(), lb.max())
+        keep = (la > top - 25) & (lb > top - 25)
     if keep.sum() < 3:
         return float("nan"), float("nan")
     Ea, Eb = cepenv(A[keep]), cepenv(B[keep])
