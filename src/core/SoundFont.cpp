@@ -1160,7 +1160,8 @@ class SoundFontInstrument final : public Instrument
 public:
     explicit SoundFontInstrument (std::shared_ptr<FontHandle> h) : handle (std::move (h))
     {
-        (void) sinc8(), (void) sinc16(), (void) flStandard();
+        (void) sinc8(), (void) sinc16();
+        flTable = &flStandard(); // (round 191a-B: built once, off the audio thread)
         Settings s;
         const auto d = defaultParams();
         for (int i = 0; i < paramCount; ++i)
@@ -1874,6 +1875,7 @@ private:
     // The same filter and resonance as before; only the level moves. Below revision 24: no compensation, as before.
     std::atomic<bool> qGain { true };
     std::atomic<bool> flResampling { true }; // (round 191a-B, ChannelDef::engineRev >= 24: FL's Standard kernel)
+    const FlStandardTable* flTable = nullptr;
     float qCompensation (float qDb) const noexcept
     {
         return qDb > 2.24f ? dbToGain (-0.5f * (qDb - 2.24f)) : 1.0f;
@@ -1921,10 +1923,20 @@ private:
         {
             if (flLevel == copyLevel)
                 return fetch (font, v, i);
-            const auto* c = flStandard().row (flLevel, f);
+            const auto* c = flTable->row (flLevel, f);
+            constexpr auto half = FlStandardTable::taps / 2;
+            const auto& r = *v.region;
             float acc = 0;
+            // the 8 taps inside the sample and short of the loop's end: read them directly (the same arithmetic as fetch)
+            if (i - half >= (std::int64_t) r.start && i + half <= (std::int64_t) (v.looping ? std::min (r.loopEnd, r.end) : r.end))
+            {
+                const auto* s = font.samples.data() + (i - half);
+                for (int k = 0; k < FlStandardTable::taps; ++k)
+                    acc += c[k] * ((float) s[k] * (1.0f / 32768.0f));
+                return acc;
+            }
             for (int k = 0; k < FlStandardTable::taps; ++k)
-                acc += c[k] * fetch (font, v, i + k - FlStandardTable::taps / 2);
+                acc += c[k] * fetch (font, v, i + k - half);
             return acc;
         }
         if (quality == 1)
