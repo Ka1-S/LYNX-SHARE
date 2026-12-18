@@ -62,6 +62,7 @@
 #include "core/Surround.h" // round 190ya
 #include "core/DistructorFx.h" // round 190zz-A: the module bar and peak meters (ui/DistructorEditor.inc)
 #include "core/ChoiceText.h" // round 190zz-A: one text per choice (190zv O5)
+#include "ui/I18nEntry.h"
 #include "engine/Text.h"
 #include "ui/DynamicsDisplays.h"
 #include "ui/HintBar.h"
@@ -2774,9 +2775,10 @@ public: // (the class stays public from here, as before)
     // choice in its parameter's context "@Resolution: High", else its place in the list's translation, else the word)
     static std::optional<std::string> tableText (const std::string& key)
     {
-        const auto k = lynx::utf8text::toJuce (key);
-        const auto t = tr (k);
-        return t == k ? std::nullopt : std::optional<std::string> (t.toStdString());
+        // (an entry that keeps the English text, e.g. "Classic|Vintage", counts: the list's names stay as they are)
+        if (const auto t = lynx::trEntry (lynx::utf8text::toJuce (key)))
+            return t->toStdString();
+        return std::nullopt;
     }
     juce::String optionText (const LayoutItem& item, const std::vector<std::string>& labels, int o) const
     {

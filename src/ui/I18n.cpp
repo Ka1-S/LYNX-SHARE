@@ -1,4 +1,5 @@
 #include "ui/I18n.h"
+#include "ui/I18nEntry.h"
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
@@ -92,6 +93,14 @@ juce::String translated (const juce::String& english)
 juce::String tr (const juce::String& english)
 {
     return translated (english);
+}
+
+std::optional<juce::String> trEntry (const juce::String& english)
+{
+    if (const auto map = textMap())
+        if (const auto it = map->find (english); it != map->end())
+            return withPlatformKeys (english, it->second);
+    return std::nullopt;
 }
 
 juce::String tr (const char* englishUtf8)
