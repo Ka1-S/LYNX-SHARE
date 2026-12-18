@@ -556,7 +556,7 @@ public:
             return false;
         if (! item.scaled.isValid() || item.scaledW != box.getWidth() || item.scaledH != box.getHeight() || item.scaledScale != scale)
         {
-            item.scaled = juce::Image (juce::Image::ARGB, (int) std::round (pw), (int) std::round (ph), true, juce::SoftwareImageType());
+            item.scaled = juce::Image (juce::Image::ARGB, (int) std::round (pw), (int) std::round (ph), true); // (the platform's own type, as the wheel's)
             {
                 juce::Graphics sg (item.scaled);
                 sg.drawImageWithin (item.thumbnail, 0, 0, item.scaled.getWidth(), item.scaled.getHeight(), juce::RectanglePlacement::fillDestination);

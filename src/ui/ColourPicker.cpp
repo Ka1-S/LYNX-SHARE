@@ -105,7 +105,7 @@ private:
             return false;
         if (! wheel.isValid() || wheelSize != size || wheelScale != scale || wheelBrightness != picker.brightness)
         {
-            wheel = juce::Image (juce::Image::ARGB, (int) std::round (physical), (int) std::round (physical), true, juce::SoftwareImageType());
+            wheel = juce::Image (juce::Image::ARGB, (int) std::round (physical), (int) std::round (physical), true); // (the platform's own image type: a software picture drawn into a Direct2D window is uploaded at every paint)
             juce::Graphics wg (wheel);
             wg.addTransform (juce::AffineTransform::scale (scale));
             paintWheel (wg, {}, size);
