@@ -126,17 +126,19 @@ struct Line
         const auto f = _mm_movelh_ps (fA, fB);
         alignas (16) int iv[4];
         _mm_store_si128 ((__m128i*) iv, _mm_unpacklo_epi64 (iA, iB));
-        alignas (16) float xm1[4], x0[4], x1[4], x2[4];
+        // (round 191g-A: each delay's four points with one load unless they wrap, then transposed: readFracLines4)
         const auto* b = buf.data();
+        __m128 q[4];
         for (int k = 0; k < 4; ++k)
         {
             const auto base = pos - iv[k];
-            xm1[k] = b[(std::size_t) ((base + 1) & mask)];
-            x0[k] = b[(std::size_t) (base & mask)];
-            x1[k] = b[(std::size_t) ((base - 1) & mask)];
-            x2[k] = b[(std::size_t) ((base - 2) & mask)];
+            const auto start = (base - 2) & mask;
+            q[k] = start <= mask - 3 ? _mm_loadu_ps (b + start)
+                                     : _mm_setr_ps (b[(std::size_t) start], b[(std::size_t) ((base - 1) & mask)], b[(std::size_t) (base & mask)],
+                                                    b[(std::size_t) ((base + 1) & mask)]);
         }
-        const auto m1 = _mm_load_ps (xm1), p0 = _mm_load_ps (x0), p1 = _mm_load_ps (x1), p2 = _mm_load_ps (x2);
+        _MM_TRANSPOSE4_PS (q[0], q[1], q[2], q[3]);
+        const auto m1 = q[3], p0 = q[2], p1 = q[1], p2 = q[0];
         const auto half = _mm_set1_ps (0.5f);
         const auto c1 = _mm_mul_ps (half, _mm_sub_ps (p1, m1));
         const auto c2 = _mm_sub_ps (_mm_add_ps (_mm_sub_ps (m1, _mm_mul_ps (_mm_set1_ps (2.5f), p0)), _mm_mul_ps (_mm_set1_ps (2.0f), p1)),
@@ -155,17 +157,21 @@ inline __m128 readFracLines4 (const Line* const* l, __m128d dA, __m128d dB) noex
     const auto f = _mm_movelh_ps (_mm_cvtpd_ps (_mm_sub_pd (dA, _mm_cvtepi32_pd (iA))), _mm_cvtpd_ps (_mm_sub_pd (dB, _mm_cvtepi32_pd (iB))));
     alignas (16) int iv[4];
     _mm_store_si128 ((__m128i*) iv, _mm_unpacklo_epi64 (iA, iB));
-    alignas (16) float xm1[4], x0[4], x1[4], x2[4];
+    // round 191g-A (CPU, the same values): each line's four points are next to each other in its ring (x2, x1, x0, xm1
+    // upwards), so one load takes them unless they wrap round the ring's end; then the 4 × 4 transpose gives each
+    // point's four lines
+    __m128 q[4];
     for (int k = 0; k < 4; ++k)
     {
         const auto* b = l[k]->buf.data();
         const auto mask = l[k]->mask, base = l[k]->pos - iv[k];
-        xm1[k] = b[(std::size_t) ((base + 1) & mask)];
-        x0[k] = b[(std::size_t) (base & mask)];
-        x1[k] = b[(std::size_t) ((base - 1) & mask)];
-        x2[k] = b[(std::size_t) ((base - 2) & mask)];
+        const auto start = (base - 2) & mask;
+        q[k] = start <= mask - 3 ? _mm_loadu_ps (b + start)
+                                 : _mm_setr_ps (b[(std::size_t) start], b[(std::size_t) ((base - 1) & mask)], b[(std::size_t) (base & mask)],
+                                                b[(std::size_t) ((base + 1) & mask)]);
     }
-    const auto m1 = _mm_load_ps (xm1), p0 = _mm_load_ps (x0), p1 = _mm_load_ps (x1), p2 = _mm_load_ps (x2);
+    _MM_TRANSPOSE4_PS (q[0], q[1], q[2], q[3]);
+    const auto m1 = q[3], p0 = q[2], p1 = q[1], p2 = q[0];
     const auto half = _mm_set1_ps (0.5f);
     const auto c1 = _mm_mul_ps (half, _mm_sub_ps (p1, m1));
     const auto c2 = _mm_sub_ps (_mm_add_ps (_mm_sub_ps (m1, _mm_mul_ps (_mm_set1_ps (2.5f), p0)), _mm_mul_ps (_mm_set1_ps (2.0f), p1)),
@@ -1248,6 +1254,22 @@ struct Engine::Impl
                                                onsetLine[k][j].mask - 2);
         const auto bwOn = absorb[0].bw.a != 0.0f, lcOn = absorb[0].lc.a != 1.0f;
         const auto bwA = absorb[0].bw.a, lcA = absorb[0].lc.a;
+       #if LYNX_BIQUAD_SSE2
+        // round 191g-A (CPU, the same bits): the 8-line tank's absorption one-poles four lines per vector (their states
+        // held here for the block, the same float operations lane by lane), and only its loop all-passes that are on
+        alignas (16) float bwZ[lineCount], bwAv[lineCount], lcZ[lineCount], lcAv[lineCount];
+        for (int i = 0; i < lineCount; ++i)
+        {
+            bwZ[i] = absorb[i].bw.z;
+            bwAv[i] = absorb[i].bw.a;
+            lcZ[i] = absorb[i].lc.z;
+            lcAv[i] = absorb[i].lc.a;
+        }
+        int apOn[lineCount], apCount = 0;
+        for (int i = 0; i < lineCount; ++i)
+            if (apG[i] != 0.0f)
+                apOn[apCount++] = i;
+       #endif
         // (the tank's stored energy does not depend on its size, so 32 lines read at 1 / √32 would be 6 dB under the
         // 8-line tank: read at its 1 / √8, the levels of the front-ends hold)
         const auto denseNorm = (float) (1.0 / std::sqrt ((double) lineCount));
@@ -1269,6 +1291,19 @@ struct Engine::Impl
                     longestTap = std::max (longestTap, bD[c][k]);
             chunk = std::clamp (dif[0].mask + 1 - longestTap, 1, maxChunk);
         }
+        // round 191g-A (CPU, the same bits): the unmodulated early taps the same way as the build-up taps — tap by tap over
+        // the chunk (pass 1b), each sample's sum still taken in tap order from +0, then the early all-passes sample by
+        // sample (pass 1c); the chunk again short enough that its own writes into the raw line never reach a tap's read
+        const auto earlyOn = early != 0.0f || send != 0.0f;
+        const auto earlyFir = earlyOn && ! (eModDepth > 0.0);
+        if (earlyFir)
+        {
+            int longestTap = 1;
+            for (int c = 0; c < 2; ++c)
+                for (int k = 0; k < earlyTaps; ++k)
+                    longestTap = std::max (longestTap, eD[c][k]);
+            chunk = std::min (chunk, std::clamp (std::min (raw[0].mask, raw[1].mask) + 1 - longestTap, 1, maxChunk));
+        }
         float eB[2][maxChunk], pinB[2][maxChunk], vB[2][maxChunk];
         float firB[2][4][maxChunk]; // (the build's sum per sample: in group 0 alone, or in the four split groups)
 
@@ -1287,7 +1322,7 @@ struct Engine::Impl
                 pinB[c][j] = p;
                 raw[c].write (p);
                 float er = 0.0f;
-                if ((early != 0.0f || send != 0.0f) && eModDepth > 0.0)
+                if (earlyOn && eModDepth > 0.0)
                 {
                     double eLfo[4];
                     if (FastMod)
@@ -1306,20 +1341,7 @@ struct Engine::Impl
                     const auto longest = (double) (raw[c].mask - 3);
                     er = modulatedTaps<earlyTaps> (raw[c], eD[c], eW[c], eLfo, longest); // (round 190zk: as the loop it replaces)
                 }
-                else if (early != 0.0f || send != 0.0f)
-                    for (int k = 0; k < earlyTaps; ++k)
-                        er += eW[c][k] * raw[c].read (eD[c][k]);
-                if (eApG != 0.0f)
-                    for (auto& a : earlyAp[c])
-                        er = a.process (er, eApG);
-                eB[c][j] = er;
-                auto v = p;
-                for (int k = 0; k < 4; ++k)
-                    if (inG[k] != 0.0f)
-                        v = inAp[c][k].process (v, inG[k]);
-                vB[c][j] = v;
-                if (build)
-                    dif[c].write (v);
+                eB[c][j] = er; // (the unmodulated taps: pass 1b; the all-passes: pass 1c; the input all-passes: pass 1d)
             }
             eModPhase += eModInc;
             if (eModPhase > 2.0 * pi)
@@ -1329,6 +1351,100 @@ struct Engine::Impl
                 const auto rc = eC * eRc - eS * eRs;
                 eS = eS * eRc + eC * eRs;
                 eC = rc;
+            }
+        }
+        // pass 1b: the unmodulated early taps (as the loop they replace: sample j's tap at delay d reads the line at
+        // first + j + 1 - d, contiguous until the ring wraps)
+        if (earlyFir)
+            for (int c = 0; c < 2; ++c)
+            {
+                const auto& line = raw[c];
+                const auto size = line.mask + 1;
+                auto* __restrict acc = eB[c];
+                std::fill (acc, acc + m, 0.0f);
+                const auto first = (line.pos - m) & line.mask;
+                for (int k = 0; k < earlyTaps; ++k)
+                {
+                    const auto w = eW[c][k];
+                    const auto start = (first + 1 - eD[c][k]) & line.mask;
+                    const auto run = std::min (m, size - start);
+                    const auto* __restrict src = line.buf.data() + start;
+                    for (int q = 0; q < run; ++q)
+                        acc[q] += w * src[q];
+                    const auto* __restrict wrapped = line.buf.data();
+                    for (int q = run; q < m; ++q)
+                        acc[q] += w * wrapped[q - run];
+                }
+            }
+        // pass 1c: the early all-passes, sample by sample
+        if (eApG != 0.0f)
+            for (int c = 0; c < 2; ++c)
+                for (int j = 0; j < m; ++j)
+                {
+                    auto er = eB[c][j];
+                    for (auto& a : earlyAp[c])
+                        er = a.process (er, eApG);
+                    eB[c][j] = er;
+                }
+        // pass 1d (round 191g-A, CPU, the same bits): the input all-passes one after the other over the chunk (each its own
+        // state, sample by sample as before), then the build line's writes in sample order
+        for (int c = 0; c < 2; ++c)
+        {
+            auto* __restrict v = vB[c];
+            std::copy (pinB[c], pinB[c] + m, v);
+            for (int k = 0; k < 4; ++k)
+                if (inG[k] != 0.0f)
+                {
+                    auto& ap = inAp[c][k];
+                    const auto g = inG[k];
+                    for (int j = 0; j < m; ++j)
+                        v[j] = ap.process (v[j], g);
+                }
+            if (build)
+                for (int j = 0; j < m; ++j)
+                    dif[c].write (v[j]);
+        }
+        // pass 1e (round 191g-A, CPU, the same bits): the onset network never hears the tank either: its three diffusion
+        // steps one after the other over the chunk (each step's lines written and read sample by sample as before)
+        float onB[2][maxChunk], onOutB[2][maxChunk];
+        if (onsetOn)
+        {
+            float oc[onsetChans][maxChunk], front[2][maxChunk];
+            for (int j = 0; j < m; ++j)
+            {
+                oc[0][j] = pinB[0][j] * r2;
+                oc[1][j] = pinB[1][j] * r2;
+                oc[2][j] = pinB[0][j] * r2;
+                oc[3][j] = pinB[1][j] * r2;
+                front[0][j] = front[1][j] = 0.0f;
+            }
+            for (int k = 0; k < onsetSteps; ++k)
+                for (int j = 0; j < m; ++j)
+                {
+                    float dl[onsetChans];
+                    for (int q = 0; q < onsetChans; ++q)
+                    {
+                        onsetLine[k][q].write (oc[q][j]);
+                        dl[q] = onsetSign[k][q] * onsetLine[k][q].read (onsetD[k][q]);
+                    }
+                    const auto a0 = dl[0] + dl[1], a1 = dl[0] - dl[1], a2 = dl[2] + dl[3], a3 = dl[2] - dl[3];
+                    oc[0][j] = 0.5f * (a0 + a2);
+                    oc[1][j] = 0.5f * (a1 + a3);
+                    oc[2][j] = 0.5f * (a0 - a2);
+                    oc[3][j] = 0.5f * (a1 - a3);
+                    if (k + 1 < onsetSteps)
+                    {
+                        front[0][j] += oc[0][j];
+                        front[1][j] += oc[1][j];
+                    }
+                }
+            for (int j = 0; j < m; ++j)
+            {
+                // two of the four channels (each holds every path), at the input's energy
+                onB[0][j] = 1.41421356f * oc[0][j];
+                onB[1][j] = 1.41421356f * oc[1][j];
+                onOutB[0][j] = onsetLevel * (onB[0][j] + onsetFront * 1.41421356f * front[0][j]);
+                onOutB[1][j] = onsetLevel * (onB[1][j] + onsetFront * 1.41421356f * front[1][j]);
             }
         }
         // pass 2: the build-up taps (as the loops they replace: tap 0 reads the sample just written, i.e. 1 write ago)
@@ -1362,7 +1478,7 @@ struct Engine::Impl
         for (int j = 0; j < m; ++j)
         {
             const auto t = t0 + j;
-            float e[2] = { eB[0][j], eB[1][j] }, d[2], pin[2] = { pinB[0][j], pinB[1][j] };
+            float e[2] = { eB[0][j], eB[1][j] }, d[2];
             float dg[2][4] {};
             for (int c = 0; c < 2; ++c)
             {
@@ -1398,36 +1514,14 @@ struct Engine::Impl
                     splitIn[c][3] = splitShare * (q[0] + (-q[1]) + (-q[2]) + q[3]);
                 }
 
-            // onset: three diffusion steps on four channels
+            // onset: three diffusion steps on four channels (round 191g-A: worked out in pass 1e)
             float on[2] = { 0.0f, 0.0f }, onOut[2] = { 0.0f, 0.0f };
             if (onsetOn)
             {
-                float oc[onsetChans] = { pin[0] * r2, pin[1] * r2, pin[0] * r2, pin[1] * r2 };
-                float front[2] = { 0.0f, 0.0f };
-                for (int k = 0; k < onsetSteps; ++k)
-                {
-                    float dl[onsetChans];
-                    for (int j = 0; j < onsetChans; ++j)
-                    {
-                        onsetLine[k][j].write (oc[j]);
-                        dl[j] = onsetSign[k][j] * onsetLine[k][j].read (onsetD[k][j]);
-                    }
-                    const auto a0 = dl[0] + dl[1], a1 = dl[0] - dl[1], a2 = dl[2] + dl[3], a3 = dl[2] - dl[3];
-                    oc[0] = 0.5f * (a0 + a2);
-                    oc[1] = 0.5f * (a1 + a3);
-                    oc[2] = 0.5f * (a0 - a2);
-                    oc[3] = 0.5f * (a1 - a3);
-                    if (k + 1 < onsetSteps)
-                    {
-                        front[0] += oc[0];
-                        front[1] += oc[1];
-                    }
-                }
-                // two of the four channels (each holds every path), at the input's energy
-                on[0] = 1.41421356f * oc[0];
-                on[1] = 1.41421356f * oc[1];
-                onOut[0] = onsetLevel * (on[0] + onsetFront * 1.41421356f * front[0]);
-                onOut[1] = onsetLevel * (on[1] + onsetFront * 1.41421356f * front[1]);
+                on[0] = onB[0][j];
+                on[1] = onB[1][j];
+                onOut[0] = onOutB[0][j];
+                onOut[1] = onOutB[1][j];
             }
 
             // late tank
@@ -1576,9 +1670,11 @@ struct Engine::Impl
                     const Line* const hi4[4] { &lines[4], &lines[5], &lines[6], &lines[7] };
                     _mm_storeu_ps (sOut, readFracLines4 (lo4, _mm_load_pd (dl), _mm_load_pd (dl + 2)));
                     _mm_storeu_ps (sOut + 4, readFracLines4 (hi4, _mm_load_pd (dl + 4), _mm_load_pd (dl + 6)));
-                    for (int i = 0; i < lineCount; ++i)
-                        if (apG[i] != 0.0f)
-                            sOut[i] = loopAp[i].process (sOut[i], apG[i]);
+                    for (int q = 0; q < apCount; ++q)
+                    {
+                        const auto i = apOn[q];
+                        sOut[i] = loopAp[i].process (sOut[i], apG[i]);
+                    }
                 }
                #else
                 for (int i = 0; i < lineCount; ++i)
@@ -1597,12 +1693,31 @@ struct Engine::Impl
                 }
                #endif
                 loopShelvesOf<lineCount> (sOut, shB0, shB1, shA1, shZ);
+               #if LYNX_BIQUAD_SSE2
+                if (bwOn)
+                    for (int h = 0; h < lineCount; h += 4)
+                    {
+                        const auto x = _mm_loadu_ps (sOut + h);
+                        const auto z = _mm_add_ps (x, _mm_mul_ps (_mm_load_ps (bwAv + h), _mm_sub_ps (_mm_load_ps (bwZ + h), x)));
+                        _mm_store_ps (bwZ + h, z);
+                        _mm_storeu_ps (sOut + h, z);
+                    }
+                if (lcOn)
+                    for (int h = 0; h < lineCount; h += 4)
+                    {
+                        const auto x = _mm_loadu_ps (sOut + h);
+                        const auto z = _mm_add_ps (x, _mm_mul_ps (_mm_load_ps (lcAv + h), _mm_sub_ps (_mm_load_ps (lcZ + h), x)));
+                        _mm_store_ps (lcZ + h, z);
+                        _mm_storeu_ps (sOut + h, _mm_sub_ps (x, z));
+                    }
+               #else
                 if (bwOn)
                     for (int i = 0; i < lineCount; ++i)
                         sOut[i] = absorb[i].bw.lp (sOut[i]);
                 if (lcOn)
                     for (int i = 0; i < lineCount; ++i)
                         sOut[i] -= absorb[i].lc.lp (sOut[i]);
+               #endif
 
                 lateL = (sOut[0] + sOut[1] + sOut[2] - sOut[3] + sOut[4] + sOut[5] - sOut[6] + sOut[7]) * norm;
                 lateR = (sOut[0] - sOut[1] + sOut[2] + sOut[3] + sOut[4] - sOut[5] + sOut[6] + sOut[7]) * norm;
@@ -1712,6 +1827,13 @@ struct Engine::Impl
             R[t] = (mid - side) * gain;
         }
         } // (the chunks)
+       #if LYNX_BIQUAD_SSE2
+        for (int i = 0; i < lineCount; ++i)
+        {
+            absorb[i].bw.z = bwZ[i];
+            absorb[i].lc.z = lcZ[i];
+        }
+       #endif
         if (toneOn)
             for (int k = 0; k < engineBands; ++k)
                 if (geqOn[k])
@@ -4232,7 +4354,8 @@ protected:
             wow += wowInc;
             if (wow > 2.0 * pi)
                 wow -= 2.0 * pi;
-            const auto w = 1.0 + wowDepth * std::sin (wow);
+            // (round 191g-A, CPU, the same bits: with no wow, 1 + 0 · sin (wow) is 1 for a finite wow: no sin)
+            const auto w = wowDepth == 0.0 ? 1.0 : 1.0 + wowDepth * std::sin (wow);
             float y[2] = { echo[0].readFrac (std::max (2.0, spreadL * w)), echo[1].readFrac (std::max (2.0, spreadR * w)) };
             float x[2] = { l[i], r[i] };
             for (int c = 0; c < 2; ++c)
