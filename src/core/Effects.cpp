@@ -478,66 +478,127 @@ public:
         const auto sidechain = useSidechain;
         useSidechain = false;
         float peakIn = 0.0f, peakOut = 0.0f, maxGr = 0.0f;
-        const auto wetMix = basic.wetMix;
+        const auto wetMix = basic.wetMix, dryMix = 1.0f - wetMix;
         const auto trim = basic.trim;
 
-        for (int i = 0; i < n; ++i)
+        // (round 191e: per 64 samples, the same operations on the same values in the same order, in three loops. (1) The
+        // detector's peaks of the input and the input's peak. (2) A chunk with the envelope at rest, no peak over the knee
+        // and nothing else moving the gain (level match off) has a gain of exactly `makeup` at every sample: the envelope
+        // stays 0 (0 + release · 0), so it is applied straight away. (3) Otherwise each sample's gain is worked out first
+        // (the detector, the envelope and the two maths calls, log10f and powf) and applied in a loop with no call. In one
+        // loop every value live across those calls was saved and loaded around each: with GCC 13 and link-time
+        // optimisation (the Linux release's build) 12 instructions per sample more than 0.1.34's, perfbench inserts50@256
+        // only 0.2 % under 0.1.34; and a compressor at rest went through the whole detector at every sample. The output
+        // peak comes from the applying loops when the output limiter is off and is read after it when it is on, as before.)
+        constexpr int gainChunk = 64;
+        float gains[gainChunk], peaks[gainChunk];
+        const auto kneeGain = fet ? fetKneeGain : thresholdGain;
+        // (a rest that stays at 0 needs finite coefficients: a NaN one turns the envelope into NaN, as before)
+        const auto restKeeps = ! levelMatch && std::isfinite (release) && std::isfinite (fetTail) && std::isfinite (fetDeep);
+        for (int at = 0; at < n; at += gainChunk)
         {
-            peakIn = std::max (peakIn, std::max (std::abs (l[i]), std::abs (r[i])));
-            // linked stereo peak detector, "hard knee" curve; below the threshold the log is not needed.
-            // With sidechain, the detector listens to the other track (kick ducking)
-            const auto peak = sidechain ? (sideL != nullptr ? std::max (std::abs (sideL[i]), std::abs (sideR[i])) : 0.0f)
-                                        : std::max (std::abs (l[i]), std::abs (r[i]));
-            float reductionDb;
-            if (fet)
+            const auto end = std::min (n, at + gainChunk);
+            auto anyOver = true;
+            if (! sidechain) // (1) the detector listens to the input: its peaks are the input's
             {
-                reductionDb = 0.0f;
-                if (peak > fetKneeGain)
+                anyOver = false;
+                for (int i = at; i < end; ++i)
                 {
-                    const auto over = gainToDb (peak) - threshold;
-                    reductionDb = slope * (over >= 0.5f * fetKnee ? over : (over + 0.5f * fetKnee) * (over + 0.5f * fetKnee) / (2.0f * fetKnee));
+                    const auto peak = std::max (std::abs (l[i]), std::abs (r[i]));
+                    peaks[i - at] = peak;
+                    peakIn = std::max (peakIn, peak);
+                    anyOver = anyOver || peak > kneeGain;
                 }
-                if (reductionDb > envelopeDb)
-                    envelopeDb = reductionDb + attack * (envelopeDb - reductionDb);
-                else
-                    envelopeDb = std::max (reductionDb, envelopeDb - envelopeDb * (fetTail + envelopeDb * fetDeep));
             }
             else
-            {
-                reductionDb = peak > thresholdGain ? (gainToDb (peak) - threshold) * slope : 0.0f; // the change (≥ 0)
+                for (int i = at; i < end; ++i)
+                    peakIn = std::max (peakIn, std::max (std::abs (l[i]), std::abs (r[i])));
 
-                // the envelope rises with the attack and falls with the release
-                const auto coeff = reductionDb > envelopeDb ? attack : release;
-                envelopeDb = reductionDb + coeff * (envelopeDb - reductionDb);
+            if (! anyOver && restKeeps && envelopeDb == 0.0f) // (2) at rest
+            {
+                envelopeDb = 0.0f; // (a -0 becomes +0 at the first sample)
+                for (int i = at; i < end; ++i)
+                {
+                    const auto inL = l[i], inR = r[i];
+                    const auto outL = (inL * makeup * wetMix + inL * dryMix) * trim;
+                    const auto outR = (inR * makeup * wetMix + inR * dryMix) * trim;
+                    l[i] = outL;
+                    r[i] = outR;
+                    peakOut = std::max (peakOut, std::max (std::abs (outL), std::abs (outR)));
+                }
+                maxGr = std::max (maxGr, envelopeDb);
+                continue;
             }
 
-            if (envelopeDb < 1.0e-4f)
-                envelopeDb = 0.0f; // no audible reduction: skip the pow
-
-            auto gain = envelopeDb > 0.0f ? dbToGain (expand ? envelopeDb : -envelopeDb) * makeup : makeup;
-
-            if (levelMatch)
+            for (int i = at; i < end; ++i) // (3)
             {
-                const auto in = 0.5f * (l[i] * l[i] + r[i] * r[i]);
-                inPower = in + powerCoeff * (inPower - in);
-                const auto out = in * gain * gain;
-                outPower = out + powerCoeff * (outPower - out);
-                // follow only while there is signal (silence keeps the last match)
-                const auto target = inPower > 1.0e-8f && outPower > 1.0e-12f ? std::clamp (std::sqrt (inPower / outPower), 0.25f, 4.0f) : autoGain;
-                autoGain = target + gainCoeff * (autoGain - target);
-                gain *= autoGain;
-            }
+                // linked stereo peak detector, "hard knee" curve; below the threshold the log is not needed.
+                // With sidechain, the detector listens to the other track (kick ducking)
+                const auto peak = sidechain ? (sideL != nullptr ? std::max (std::abs (sideL[i]), std::abs (sideR[i])) : 0.0f)
+                                            : peaks[i - at];
+                float reductionDb;
+                if (fet)
+                {
+                    reductionDb = 0.0f;
+                    if (peak > fetKneeGain)
+                    {
+                        const auto over = gainToDb (peak) - threshold;
+                        reductionDb = slope * (over >= 0.5f * fetKnee ? over : (over + 0.5f * fetKnee) * (over + 0.5f * fetKnee) / (2.0f * fetKnee));
+                    }
+                    if (reductionDb > envelopeDb)
+                        envelopeDb = reductionDb + attack * (envelopeDb - reductionDb);
+                    else
+                        envelopeDb = std::max (reductionDb, envelopeDb - envelopeDb * (fetTail + envelopeDb * fetDeep));
+                }
+                else
+                {
+                    reductionDb = peak > thresholdGain ? (gainToDb (peak) - threshold) * slope : 0.0f; // the change (≥ 0)
 
-            l[i] = (l[i] * gain * wetMix + l[i] * (1.0f - wetMix)) * trim;
-            r[i] = (r[i] * gain * wetMix + r[i] * (1.0f - wetMix)) * trim;
-            maxGr = std::max (maxGr, envelopeDb);
+                    // the envelope rises with the attack and falls with the release
+                    const auto coeff = reductionDb > envelopeDb ? attack : release;
+                    envelopeDb = reductionDb + coeff * (envelopeDb - reductionDb);
+                }
+
+                if (envelopeDb < 1.0e-4f)
+                    envelopeDb = 0.0f; // no audible reduction: skip the pow
+
+                auto gain = envelopeDb > 0.0f ? dbToGain (expand ? envelopeDb : -envelopeDb) * makeup : makeup;
+
+                if (levelMatch)
+                {
+                    const auto in = 0.5f * (l[i] * l[i] + r[i] * r[i]);
+                    inPower = in + powerCoeff * (inPower - in);
+                    const auto out = in * gain * gain;
+                    outPower = out + powerCoeff * (outPower - out);
+                    // follow only while there is signal (silence keeps the last match)
+                    const auto target = inPower > 1.0e-8f && outPower > 1.0e-12f ? std::clamp (std::sqrt (inPower / outPower), 0.25f, 4.0f) : autoGain;
+                    autoGain = target + gainCoeff * (autoGain - target);
+                    gain *= autoGain;
+                }
+
+                gains[i - at] = gain;
+                maxGr = std::max (maxGr, envelopeDb);
+            }
+            for (int i = at; i < end; ++i)
+            {
+                const auto inL = l[i], inR = r[i];
+                const auto gain = gains[i - at];
+                const auto outL = (inL * gain * wetMix + inL * dryMix) * trim;
+                const auto outR = (inR * gain * wetMix + inR * dryMix) * trim;
+                l[i] = outL;
+                r[i] = outR;
+                peakOut = std::max (peakOut, std::max (std::abs (outL), std::abs (outR)));
+            }
         }
         if (params[12] >= 0.5f)
+        {
             outputLimit (l, r, n);
+            peakOut = 0.0f;
+            for (int i = 0; i < n; ++i)
+                peakOut = std::max (peakOut, std::max (std::abs (l[i]), std::abs (r[i])));
+        }
         else
             meterLimit.store (0.0f, std::memory_order_relaxed);
-        for (int i = 0; i < n; ++i)
-            peakOut = std::max (peakOut, std::max (std::abs (l[i]), std::abs (r[i])));
         meterGr.store (std::clamp ((expand ? 0.0f : maxGr) / 30.0f, 0.0f, 1.0f), std::memory_order_relaxed);
         meterChange.store (expand ? maxGr : -maxGr, std::memory_order_relaxed); // round 152: signed (the expansion's boost > 0)
         meterIn.store (std::min (peakIn, 1.0f), std::memory_order_relaxed);
