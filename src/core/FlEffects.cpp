@@ -1738,6 +1738,19 @@ std::vector<std::string> flPluginsForEffect (EffectKind kind)
         default: return {};
     }
 }
+std::optional<FlParamMap> effectParamFromFl (const std::string& pluginName, int k, const EffectSlot& slot)
+{
+    auto map = effectParamFromFl (pluginName, k);
+    if (map && pluginName == "Distructor" && slot.kind == EffectKind::distructor && map->param < 3 * distructor::maxModules)
+        if (const auto s = distructor::parseBlob (slot.state.vec()))
+        {
+            map->param = distructor::slotParamOfFlParam (*s, k);
+            if (map->param < 0)
+                return std::nullopt;
+        }
+    return map;
+}
+
 std::optional<FlParamMap> effectParamFromFl (const std::string& pluginName, int k)
 {
     auto is = [&] (const char* n) { return pluginName == n; };

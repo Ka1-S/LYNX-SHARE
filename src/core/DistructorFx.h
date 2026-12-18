@@ -158,7 +158,7 @@ int columnOfBlock (const State& s, int block) noexcept;
 int flParamOfSlotParam (const State& s, int slotParam) noexcept;
 int slotParamOfFlParam (const State& s, int flParam) noexcept;
 // the FL state for an .flp of an edited slot: the blob's FL state with each column's In / Mix / Out (slot parameters, 0…1)
-// written into its module's controls 36…38 (FL's 0…10000); empty = not a Distructor blob
+// written into its module's controls 36…38 (FL's 0…10000) and the clipper (slot parameter 12); empty = not a Distructor blob
 std::vector<std::uint8_t> flStateOf (const std::vector<std::uint8_t>& blob, const float* params);
 void swapColumnParams (float* params, int a, int b) noexcept;
 void removeColumnParams (float* params, int column, int columns) noexcept; // the columns after it move left; the last: defaults

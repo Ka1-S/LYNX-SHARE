@@ -401,3 +401,39 @@ TEST (distructor190zz_module_bar_and_meters)
         }
     }
 }
+
+#include "core/FlpExport.h" // (round 191f: freshNativeState)
+
+TEST (distructor191f_fl_automation_follows_the_module_block_and_an_edited_slot_exports)
+{
+    // round 191f (190zz-A's note for the integration): FL automation of a module's In / Mix / Out (block · 49 + 36…38)
+    // lands on the column that holds that block, and an edited slot goes back to FL as FL's own Distructor
+    using namespace lynx;
+    using namespace lynx::distructor;
+    State st;
+    st.modules = { defaultModule (ModuleType::filter), defaultModule (ModuleType::distortion), defaultModule (ModuleType::chorus) };
+    st.order = { 1, 0, 2, 3 }; // (block 1 in column 0, block 0 in column 1)
+    auto slot = makeEffectSlot (EffectKind::distructor);
+    slot.state = packBlob (serialize (st), {});
+    toParams (st, slot.params.data());
+    const auto mix0 = effectParamFromFl ("Distructor", 37, slot);      // block 0's Mix: column 1
+    const auto in1 = effectParamFromFl ("Distructor", 49 + 36, slot);  // block 1's In: column 0
+    CHECK (mix0 && mix0->param == 4 && in1 && in1->param == 0);
+    CHECK (effectParamFromFl ("Distructor", 49 + 36) && effectParamFromFl ("Distructor", 49 + 36)->param == 3); // (by name alone: the column)
+    State plain = st;
+    plain.order = { 0, 1, 2, 3 };
+    auto same = slot;
+    same.state = packBlob (serialize (plain), {});
+    for (int k : { 36, 37, 38, 49 + 36, 2 * 49 + 38, 3 * 49 + 37 })
+        CHECK (effectParamFromFl ("Distructor", k, same) && effectParamFromFl ("Distructor", k, same)->param == effectParamFromFl ("Distructor", k)->param);
+    // an edited slot: FL's Distructor with the columns' gains and the clipper
+    slot.params[4] = 0.25f;
+    slot.params[12] = 0.0f;
+    const auto out = freshNativeState (slot);
+    CHECK (out && out->first == "Distructor");
+    if (out)
+    {
+        const auto back = parse (out->second);
+        CHECK (back && back->order == st.order && back->modules.size() == 3 && back->modules[1].p[37] == 2500 && ! back->clip);
+    }
+}

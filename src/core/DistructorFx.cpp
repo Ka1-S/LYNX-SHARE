@@ -3395,6 +3395,7 @@ std::vector<std::uint8_t> flStateOf (const std::vector<std::uint8_t>& blob, cons
     for (std::size_t m = 0; m < s->modules.size() && m < (std::size_t) maxModules; ++m)
         for (int j = 0; j < 3; ++j)
             s->modules[m].p[(std::size_t) (36 + j)] = (int) std::lround (std::clamp ((double) params[3 * m + (std::size_t) j], 0.0, 1.0) * 10000.0);
+    s->clip = params[12] >= 0.5f; // (round 191f: the clipper, slot parameter 12, as toParams reads it)
     return serialize (*s);
 }
 

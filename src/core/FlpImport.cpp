@@ -1216,7 +1216,7 @@ static int flPatcherParam (const PatchNode& node, const std::string& flPlugin, i
         return node.channel.instrument == InstrumentKind::plugin ? p : -1;
     if (node.effect.kind == EffectKind::plugin)
         return p;
-    if (const auto map = effectParamFromFl (canonicalFlEffectName (flPlugin), p))
+    if (const auto map = effectParamFromFl (canonicalFlEffectName (flPlugin), p, node.effect))
         return map->param;
     return -1;
 }
@@ -3353,7 +3353,7 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                 }
                 else if (target.effect.kind == EffectKind::plugin)
                     w.toPort = dst->index;
-                else if (const auto map = effectParamFromFl (canonicalFlEffectName (flTarget.plugin), dst->index))
+                else if (const auto map = effectParamFromFl (canonicalFlEffectName (flTarget.plugin), dst->index, target.effect))
                 {
                     w.toPort = map->param;
                     if (map->convert)
@@ -3403,7 +3403,7 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
             const auto& flTarget = graph->nodes[(std::size_t) port->node];
             if (target.generator ? target.channel.instrument == InstrumentKind::plugin : target.effect.kind == EffectKind::plugin)
                 p.param = port->index;
-            else if (const auto map = target.generator ? std::nullopt : effectParamFromFl (canonicalFlEffectName (flTarget.plugin), port->index))
+            else if (const auto map = target.generator ? std::nullopt : effectParamFromFl (canonicalFlEffectName (flTarget.plugin), port->index, target.effect))
             {
                 p.param = map->param;
                 if (map->convert)
@@ -4265,7 +4265,7 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                 }
                 else if (target.kind == AutomationTargetKind::effectParam && fx.kind != EffectKind::plugin)
                 {
-                    if (const auto mapped = effectParamFromFl (found->second.second, target.param))
+                    if (const auto mapped = effectParamFromFl (found->second.second, target.param, fx))
                     {
                         target.param = mapped->param;
                         valueMap = mapped->convert;

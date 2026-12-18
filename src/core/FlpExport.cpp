@@ -50,6 +50,7 @@
 #include "core/ApexLimiter.h"
 #include "core/ConvolverFx.h"
 #include "core/FruityDynamics.h" // round 190wx: the exact engines whose automation goes back with FL's control numbers
+#include "core/DistructorFx.h"
 #include "core/LovePhilter.h"
 #include "core/LuxeVerb.h"
 #include "core/Reeverb2.h"
@@ -505,6 +506,7 @@ int flControlCount (EffectKind kind) noexcept
         case EffectKind::vintagePhaser: return vintagePhaserParamCount;
         case EffectKind::flPitchShifter: return psfl::numParams; // (the 13 knobs, engine, detector, tempo sync: all FL's)
         case EffectKind::luxeVerb: return luxeVerbParamCount;   // (the 49 controls and the 4 sync switches; the Space engine is LYNX's)
+        case EffectKind::distructor: return distructor::effectParams; // (round 191f: In / Mix / Out x 4 and the clipper, all in FL's state)
         default: return -1;
     }
 }
@@ -529,6 +531,10 @@ std::optional<std::pair<std::string, std::vector<std::uint8_t>>> freshNativeStat
     const auto& p = s.params;
     switch (s.kind)
     {
+        case EffectKind::distructor: // (round 191f, 190zz-A's note: an edited Distructor, its modules moved / added / removed)
+            if (auto st = distructor::flStateOf (s.state.vec(), p.data()); ! st.empty())
+                return P { "Distructor", st };
+            return std::nullopt;
         case EffectKind::fruityBalance: return P { "Fruity Balance", flstate::balance (p) };
         case EffectKind::fruityPanOMatic: return P { "Fruity PanOMatic", flstate::panOMatic (p) };
         case EffectKind::fruitySend: return P { "Fruity Send", flstate::send (p) };
@@ -1677,7 +1683,7 @@ struct Converter
                     // inverse of its value conversion
                     param = -1;
                     for (int k = 0; k < 512 && param < 0; ++k)
-                        if (const auto map = effectParamFromFl (plugin, k); map && map->param == t.param)
+                        if (const auto map = effectParamFromFl (plugin, k, song.mixer[(std::size_t) t.index].effects[(std::size_t) t.slot]); map && map->param == t.param)
                         {
                             param = k;
                             if (valueMap != nullptr && map->convert)

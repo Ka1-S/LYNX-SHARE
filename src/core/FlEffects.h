@@ -52,6 +52,10 @@ struct FlParamMap
     std::function<float (float)> convert;
 };
 std::optional<FlParamMap> effectParamFromFl (const std::string& pluginName, int flParam);
+// round 191f (190zz-A's note): the same for a slot whose state is known. Distructor's In / Mix / Out (FL parameter
+// block · 49 + 36…38) belong to FL's module blocks, LYNX's slot parameters to the columns: a state whose module order is
+// not 0, 1, 2, 3 (FL presets Smooth fold, Subtle, Fuzzy..., moved modules) maps by distructor::slotParamOfFlParam
+std::optional<FlParamMap> effectParamFromFl (const std::string& pluginName, int flParam, const EffectSlot& slot);
 
 // Head of a Patcher branch leaving bus `bus` of a Frequency Splitter or Stereo Shaper
 // (REA_rodada17 §1-2). Splitter: bus 0 = sum of the bands; bus k = the band whose destination (word
