@@ -691,6 +691,74 @@ const SincTable& sinc16()
     return t;
 }
 
+// Round 191a-B (A-LYNXSoundfont, ChannelDef::engineRev 24): FL's SoundFont Player "Standard" resampling (REA of FL 2026's
+// Soundfont Player_x64.dll, /mnt/e/lynx-work/engine035k_191a/b/REA-SFINTERP.md): an 8-tap Kaiser-windowed sinc (β 14.9645,
+// the window of a 144.5 dB stop band) whose cut-off falls a semitone a level, c = 2^(−level / 12), level =
+// ⌊12 · log2 (ratio)⌋ (0 up to ratio 1, at most 63); the taps are NOT normalised, so the level falls as the ratio
+// rises (−0.22 / −0.72 / −2.18 / −4.30 dB at ratios 1.5 / 1.89 / 2.67 / 3.78, as FL's renders: −0.25 / −0.79 / −2.24 /
+// −4.37); the kernel sits half a sample late (tap time t = k + 0.5 − 4 − frac). A ratio of exactly 1 copies the samples.
+// LYNX keeps 512 phases (FL 4096) and takes the nearest one, as its other sinc tables.
+struct FlStandardTable
+{
+    static constexpr int taps = 8, phases = 512, levels = 64;
+    std::vector<float> c; // levels × (phases + 1) rows of taps
+
+    static double besselI0 (double x) noexcept
+    {
+        double sum = 1.0, term = 1.0;
+        for (int k = 1; k < 60; ++k)
+        {
+            term *= (x / (2.0 * k)) * (x / (2.0 * k));
+            sum += term;
+            if (term < sum * 1.0e-17)
+                break;
+        }
+        return sum;
+    }
+    FlStandardTable()
+    {
+        constexpr double beta = 0.1102 * (144.49439791871097 - 8.7); // (−20 · log10 (2^−24) dB)
+        const auto i0b = besselI0 (beta);
+        constexpr auto rowTaps = (std::size_t) (phases + 1) * (std::size_t) taps;
+        c.assign ((std::size_t) levels * rowTaps, 0.0f);
+        // the window and the tap times do not depend on the level: once
+        std::vector<double> tt (rowTaps), ww (rowTaps);
+        for (int p = 0; p <= phases; ++p)
+            for (int k = 0; k < taps; ++k)
+            {
+                const auto t = (double) k + 0.5 - taps / 2.0 - (double) p / phases;
+                const auto x = t / (taps / 2.0);
+                tt[(std::size_t) p * taps + (std::size_t) k] = t;
+                ww[(std::size_t) p * taps + (std::size_t) k] = std::abs (x) >= 1.0 ? 0.0 : besselI0 (beta * std::sqrt (1.0 - x * x)) / i0b;
+            }
+        for (int l = 0; l < levels; ++l)
+        {
+            const auto cut = std::min (1.0, std::exp2 (-l / 12.0));
+            for (std::size_t j = 0; j < rowTaps; ++j)
+            {
+                const auto t = tt[j], w = ww[j];
+                const auto h = std::abs (t) < 1.0e-10 ? cut * w : std::sin (3.14159265358979 * cut * t) / (3.14159265358979 * t) * w;
+                c[(std::size_t) l * rowTaps + j] = (float) h;
+            }
+        }
+    }
+    static int levelOf (double ratio) noexcept
+    {
+        return ratio <= 1.0 ? 0 : std::clamp ((int) std::floor (12.0 * std::log2 (ratio)), 0, levels - 1);
+    }
+    const float* row (int level, float frac) const noexcept
+    {
+        const auto p = std::min (phases, (int) (frac * phases + 0.5f));
+        return c.data() + ((std::size_t) level * (std::size_t) (phases + 1) + (std::size_t) p) * (std::size_t) taps;
+    }
+};
+
+const FlStandardTable& flStandard()
+{
+    static const FlStandardTable t;
+    return t;
+}
+
 // SF2 volume envelope: attack linear in amplitude (or dB-linear: "EMU"), decay / release linear in dB over 100 dB
 struct AmpEnv
 {
@@ -1093,6 +1161,7 @@ public:
     explicit SoundFontInstrument (std::shared_ptr<FontHandle> h) : handle (std::move (h))
     {
         (void) sinc8(), (void) sinc16();
+        flTable = &flStandard(); // (round 191a-B: built once, off the audio thread)
         Settings s;
         const auto d = defaultParams();
         for (int i = 0; i < paramCount; ++i)
@@ -1139,6 +1208,8 @@ public:
         polyLimit.store (channel.maxPolyphony > 0 ? channel.maxPolyphony : 0, std::memory_order_relaxed);
         voiceProps.store (channel.engineRev >= 5, std::memory_order_relaxed);
         qGain.store (channel.engineRev >= 24, std::memory_order_relaxed);
+        emuVelocity.store (channel.engineRev >= 24, std::memory_order_relaxed); // (round 191a-B)
+        flResampling.store (channel.engineRev >= 24, std::memory_order_relaxed); // (round 191a-B)
     }
 
     // Issue #271 (round 190qo): FL's SoundFont Player follows a slide note's velocity and pan on the sounding note (FL
@@ -1421,6 +1492,26 @@ private:
     {
         constexpr float at100 = (99.0f / 127.0f) * (99.0f / 127.0f); // (the SF2 curve's level at FL's velocity 100 = MIDI 99)
         return at100 * std::pow (std::clamp (velocity01, 0.0f, 1.0f) / 0.78125f, 0.75f);
+    }
+    // Round 191a-B (A-LYNXSoundfont, ChannelDef::engineRev 24): FL's player turns a voice's centibels into gain by its
+    // "EMU volume envelope" option (REA of FL 2026's Soundfont Player_x64.dll, REA-SFINTERP.md: on 10^(−cB / 200), off
+    // 2^(−cB / 160)), the SF2 default velocity curve's centibels included. FL's /R renders of FL's own Default.sf2 (one
+    // centred voice, filter open) at velocities 10 / 64 / 100 / 127 / 128 with the option on and off
+    // (/mnt/e/lynx-work/engine035k_191a/b/flr): on, 40·log10(v / 127) dB from velocity 127 (−4.153 / −11.905 / −44.153 dB
+    // at 100 / 64 / 10, within 0.001 dB); off, 15.05·log10(v / 127) (−1.562 / −16.614 at 100 / 10); both bit-identical at
+    // 127, and velocity 128 plays exactly as 127 in both. Below revision 24 the 15-dB law above alone, as before (velocity
+    // 128 a little louder than 127).
+    std::atomic<bool> emuVelocity { true };
+    float flVelocityGainOf (float velocity01) const noexcept
+    {
+        if (! emuVelocity.load (std::memory_order_relaxed))
+            return flVelocityGain (velocity01);
+        constexpr float top = 127.0f / 128.0f; // (FL's velocity 127; 128 plays as 127)
+        const auto v = std::min (std::clamp (velocity01, 0.0f, 1.0f), top);
+        const auto x = v / top;
+        if (param (pEmuEnvelope) < 0.5f)
+            return flVelocityGain (top) * std::pow (x, 0.75257499f); // (2^(400 · log10 (x) / 160))
+        return flVelocityGain (top) * x * x;
     }
     float velocityGain01 (float v01) const noexcept
     {
@@ -1707,8 +1798,12 @@ private:
         const auto sfzVelocity = r.sfz && (int) param (pVelocityCurve) == 0; // SFZ's amp_veltrack curve, unless overridden
         const auto v01 = (float) vel / 127.0f;
         v.levelBase = dbToGain (-0.04f * r.attenuation);
+        // round 191a-B (revision 24): with FL's "EMU volume envelope" off the font's attenuation is 2^(−cB / 160), not
+        // EMU's 0.4 · cB / 10 dB (FL's renders of Default.sf2 at +200 cB: −7.526 dB off, −8.000 dB on)
+        if (emuVelocity.load (std::memory_order_relaxed) && ! r.sfz && param (pEmuEnvelope) < 0.5f)
+            v.levelBase = std::exp2 (-r.attenuation / 160.0f);
         const auto velGain = sfzVelocity ? 1.0f - r.ampVelTrack + r.ampVelTrack * v01 * v01
-                                         : flVelocityLaw() ? flVelocityGain (startingVelocity01) : velocityGain (vel);
+                                         : flVelocityLaw() ? flVelocityGainOf (startingVelocity01) : velocityGain (vel);
         v.gainBase = v.levelBase * velGain;
         v.velPart = v.modulated && ! builtinDefault (v, 0) ? 1.0f : velGain; // (the font's velocity → attenuation instead)
         v.regionPan = r.pan * 2.0f;
@@ -1753,7 +1848,7 @@ private:
                     const auto v01 = std::clamp (value, 1.0f / 127.0f, 1.0f); // (startNote's round(v · 127) / 127, unrounded)
                     const auto sfzVelocity = r.sfz && (int) param (pVelocityCurve) == 0;
                     const auto velGain = sfzVelocity ? 1.0f - r.ampVelTrack + r.ampVelTrack * v01 * v01
-                                                     : flVelocityLaw() ? flVelocityGain (value) : velocityGain01 (v01);
+                                                     : flVelocityLaw() ? flVelocityGainOf (value) : velocityGain01 (v01);
                     v.gainBase = v.levelBase * velGain;
                     v.filterBaseCents = v.cutoffBase - (param (pVelocityToCutoff) >= 0.5f && builtinDefault (v, 1) ? 2400.0f * (1.0f - v01) : 0.0f);
                     if (v.modulated) // (round 190yb: the modulators' velocity source moves with it)
@@ -1779,6 +1874,8 @@ private:
     // -8.86 / -18.71 / -34.23 dB against Q 0; LYNX before: +0.02 / +0.03 / +0.07 / +0.52 / +13.0, its resonance only).
     // The same filter and resonance as before; only the level moves. Below revision 24: no compensation, as before.
     std::atomic<bool> qGain { true };
+    std::atomic<bool> flResampling { true }; // (round 191a-B, ChannelDef::engineRev >= 24: FL's Standard kernel)
+    const FlStandardTable* flTable = nullptr;
     float qCompensation (float qDb) const noexcept
     {
         return qDb > 2.24f ? dbToGain (-0.5f * (qDb - 2.24f)) : 1.0f;
@@ -1812,7 +1909,8 @@ private:
         return (float) font.samples[(std::size_t) i] * (1.0f / 32768.0f);
     }
 
-    float interpolate (const Font& font, const Voice& v, double pos, int quality) const noexcept
+    static constexpr int copyLevel = 1000; // (FL: a ratio of exactly 1 copies the samples)
+    float interpolate (const Font& font, const Voice& v, double pos, int quality, int flLevel = -1) const noexcept
     {
         const auto i = (std::int64_t) pos;
         const auto f = (float) (pos - (double) i);
@@ -1820,6 +1918,26 @@ private:
         {
             const auto a = fetch (font, v, i), b = fetch (font, v, i + 1);
             return a + (b - a) * f;
+        }
+        if (quality == 1 && flLevel >= 0) // (round 191a-B: FL's Standard, revision 24)
+        {
+            if (flLevel == copyLevel)
+                return fetch (font, v, i);
+            const auto* c = flTable->row (flLevel, f);
+            constexpr auto half = FlStandardTable::taps / 2;
+            const auto& r = *v.region;
+            float acc = 0;
+            // the 8 taps inside the sample and short of the loop's end: read them directly (the same arithmetic as fetch)
+            if (i - half >= (std::int64_t) r.start && i + half <= (std::int64_t) (v.looping ? std::min (r.loopEnd, r.end) : r.end))
+            {
+                const auto* s = font.samples.data() + (i - half);
+                for (int k = 0; k < FlStandardTable::taps; ++k)
+                    acc += c[k] * ((float) s[k] * (1.0f / 32768.0f));
+                return acc;
+            }
+            for (int k = 0; k < FlStandardTable::taps; ++k)
+                acc += c[k] * fetch (font, v, i + k - half);
+            return acc;
         }
         if (quality == 1)
         {
@@ -1841,6 +1959,7 @@ private:
     {
         const auto dt = (float) n / rate;
         const auto quality = (int) param (pResampling);
+        const auto flStandardOn = flResampling.load (std::memory_order_relaxed);
         const auto bendCents = bend * (rpnBend >= 0 ? rpnBend : param (pBendRange)) * 100.0f;
         const auto master = dbToGain (param (pVolume)) * ccVolume * ccVolume * ccExpression * ccExpression;
         const auto revMult = levelMultiplier (param (pReverbAmount)), choMult = levelMultiplier (param (pChorusAmount));
@@ -1943,6 +2062,8 @@ private:
             auto pos = v.pos;
             auto g = g0;
             bool ended = false;
+            // round 191a-B: FL's Standard kernel's cut-off level for this block's ratio (−1: LYNX's Hermite, before 24)
+            const auto flLevel = quality == 1 && flStandardOn ? (step == 1.0 ? copyLevel : FlStandardTable::levelOf (step)) : -1;
             for (int i = 0; i < n; ++i)
             {
                 if (! v.looping && pos >= (double) r.end - 1.0)
@@ -1950,7 +2071,7 @@ private:
                     ended = true;
                     break;
                 }
-                auto s = interpolate (font, v, pos, quality);
+                auto s = interpolate (font, v, pos, quality, flLevel);
                 if (v.filter.on)
                     s = v.filter.process (s);
                 g += gStep;

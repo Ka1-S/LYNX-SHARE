@@ -121,15 +121,17 @@ TEST (sf190zv_resonance_level_compensation_at_revision_24)
     auto c = sf::makeChannel (path, 0, 0);
     CHECK (c.engineRev == ChannelDef {}.engineRev && c.engineRev >= 24);
     c.modelParams[(std::size_t) sf::pResonance] = 0.5f; // (LYNX's resonance knob: 12 dB of Q)
+    c.modelParams[(std::size_t) sf::pResampling] = 0.0f; // (round 191a-B: Crunchy, so revision 24's Standard kernel stays out)
     auto old = c;
     old.engineRev = 23;
     const auto now = render (c), before = render (old);
     std::printf ("  soundfont resonance level: rev 24 %.5f, rev 23 %.5f (%.2f dB)\n", now, before, 20.0 * std::log10 (now / before));
     CHECK (before > 0.0 && std::abs (20.0 * std::log10 (now / before) + 0.5 * (12.0 - 2.24)) < 0.05);
-    // no resonance: the same level at both revisions
+    // no resonance: the same level at both revisions (round 191a-B: within 0.01 dB — revision 24's velocity law
+    // without the EMU option is 15.05 dB a decade from velocity 127, −0.003 dB at velocity 100)
     c.modelParams[(std::size_t) sf::pResonance] = 0.0f;
     old.modelParams[(std::size_t) sf::pResonance] = 0.0f;
-    CHECK (render (c) == render (old));
+    CHECK (std::abs (20.0 * std::log10 (render (c) / render (old))) < 0.01);
     std::error_code ec;
     std::filesystem::remove_all (folder, ec);
 }

@@ -18339,6 +18339,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "PrArp190jvTests.inc" // round 190jv: FL's Piano roll arpeggiator patterns (TPRArpForm law)
 #include "Flm190jvTests.inc" // round 190jv: FL Studio Mobile racks with several instruments / an effect first (BUILD-LIST 19)
 #include "FlmApp190zvTests.inc" // round 190zv: the "FL Studio Mobile" generator (the whole app) plays its instrument channel
+#include "Fx191aBTests.inc" // round 191a-B: SoundFont EMU-envelope velocity law (revision 24)
 #include "FlmExport190ogTests.inc" // round 190og: Save a copy as FL Studio Mobile project (.flm), the writer, the LYNX chunk
 #include "Spin190kbTests.inc" // round 190kb: the worker pool's waiting (statistics, tuning, bounded task-graph waits, adaptive spin)
 #include "Beat190krTests.inc" // round 190kr: the worker pool wakes only the workers a chunk's work needs; the same samples
