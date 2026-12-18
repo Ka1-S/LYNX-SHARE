@@ -374,6 +374,12 @@ TEST (als191ha_device_envelope_export_census)
         ++notes[n.substr (0, n.find (':'))];
     for (const auto& [n, k] : notes)
         std::printf ("als191ha census: %d x %s\n", k, n.c_str());
+    std::map<std::string, int> missed; // which envelopes stay behind, by name
+    for (const auto& n : result.notes)
+        if (n.rfind ("Automation not exported", 0) == 0)
+            ++missed[n];
+    for (const auto& [n, k] : missed)
+        std::printf ("als191ha census:   %d x %s\n", k, n.c_str());
     int devices = 0;
     for (const auto& a : song->automations)
         devices += a.target.kind == lynx::AutomationTargetKind::effectParam || a.target.kind == lynx::AutomationTargetKind::channelParam;
