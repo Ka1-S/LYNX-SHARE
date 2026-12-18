@@ -481,61 +481,57 @@ public:
         const auto wetMix = basic.wetMix, dryMix = 1.0f - wetMix;
         const auto trim = basic.trim;
 
-        // (round 191e: per 64 samples, the same operations on the same values in the same order, in three loops. (1) The
-        // detector's peaks of the input and the input's peak. (2) A chunk with the envelope at rest, no peak over the knee
-        // and nothing else moving the gain (level match off) has a gain of exactly `makeup` at every sample: the envelope
-        // stays 0 (0 + release · 0), so it is applied straight away. (3) Otherwise each sample's gain is worked out first
-        // (the detector, the envelope and the two maths calls, log10f and powf) and applied in a loop with no call. In one
-        // loop every value live across those calls was saved and loaded around each: with GCC 13 and link-time
-        // optimisation (the Linux release's build) 12 instructions per sample more than 0.1.34's, perfbench inserts50@256
-        // only 0.2 % under 0.1.34; and a compressor at rest went through the whole detector at every sample. The output
-        // peak comes from the applying loops when the output limiter is off and is read after it when it is on, as before.)
+        // (round 191e: per 64 samples, the same operations on the same values in the same order.
+        // - At rest (the envelope at 0, no peak of the chunk over the knee, level match off, finite coefficients, no
+        //   sidechain) the envelope stays exactly 0 (0 + release · 0) and the gain is `makeup` at every sample: applied
+        //   straight away, without the detector.
+        // - Otherwise each sample's gain is worked out first (the detector, the envelope and the two maths calls, log10f
+        //   and powf), then applied, with the input and output peaks, in a loop with no call. In one loop every value
+        //   live across the calls was saved and loaded around each of them: with GCC 13 and link-time optimisation (the
+        //   Linux release's build) 12 instructions per sample more than 0.1.34's, perfbench inserts50@256 only 0.2 % under
+        //   0.1.34.
+        // The output peak comes from the applying loops when the output limiter is off and is read after it when it is
+        // on, as before.)
         constexpr int gainChunk = 64;
-        float gains[gainChunk], peaks[gainChunk];
+        float gains[gainChunk];
         const auto kneeGain = fet ? fetKneeGain : thresholdGain;
-        // (a rest that stays at 0 needs finite coefficients: a NaN one turns the envelope into NaN, as before)
-        const auto restKeeps = ! levelMatch && std::isfinite (release) && std::isfinite (fetTail) && std::isfinite (fetDeep);
+        // (a rest stays at 0 only with finite coefficients: a NaN one turns the envelope into NaN, as before)
+        const auto restKeeps = ! levelMatch && ! sidechain && std::isfinite (release) && std::isfinite (fetTail) && std::isfinite (fetDeep);
         for (int at = 0; at < n; at += gainChunk)
         {
             const auto end = std::min (n, at + gainChunk);
-            auto anyOver = true;
-            if (! sidechain) // (1) the detector listens to the input: its peaks are the input's
+            if (restKeeps && envelopeDb == 0.0f)
             {
-                anyOver = false;
+                auto anyOver = false;
                 for (int i = at; i < end; ++i)
+                    if (std::max (std::abs (l[i]), std::abs (r[i])) > kneeGain)
+                    {
+                        anyOver = true;
+                        break;
+                    }
+                if (! anyOver) // at rest
                 {
-                    const auto peak = std::max (std::abs (l[i]), std::abs (r[i]));
-                    peaks[i - at] = peak;
-                    peakIn = std::max (peakIn, peak);
-                    anyOver = anyOver || peak > kneeGain;
+                    envelopeDb = 0.0f; // (a -0 becomes +0 at the first sample)
+                    for (int i = at; i < end; ++i)
+                    {
+                        const auto inL = l[i], inR = r[i];
+                        peakIn = std::max (peakIn, std::max (std::abs (inL), std::abs (inR)));
+                        const auto outL = (inL * makeup * wetMix + inL * dryMix) * trim;
+                        const auto outR = (inR * makeup * wetMix + inR * dryMix) * trim;
+                        l[i] = outL;
+                        r[i] = outR;
+                        peakOut = std::max (peakOut, std::max (std::abs (outL), std::abs (outR)));
+                    }
+                    maxGr = std::max (maxGr, envelopeDb);
+                    continue;
                 }
             }
-            else
-                for (int i = at; i < end; ++i)
-                    peakIn = std::max (peakIn, std::max (std::abs (l[i]), std::abs (r[i])));
-
-            if (! anyOver && restKeeps && envelopeDb == 0.0f) // (2) at rest
-            {
-                envelopeDb = 0.0f; // (a -0 becomes +0 at the first sample)
-                for (int i = at; i < end; ++i)
-                {
-                    const auto inL = l[i], inR = r[i];
-                    const auto outL = (inL * makeup * wetMix + inL * dryMix) * trim;
-                    const auto outR = (inR * makeup * wetMix + inR * dryMix) * trim;
-                    l[i] = outL;
-                    r[i] = outR;
-                    peakOut = std::max (peakOut, std::max (std::abs (outL), std::abs (outR)));
-                }
-                maxGr = std::max (maxGr, envelopeDb);
-                continue;
-            }
-
-            for (int i = at; i < end; ++i) // (3)
+            for (int i = at; i < end; ++i)
             {
                 // linked stereo peak detector, "hard knee" curve; below the threshold the log is not needed.
                 // With sidechain, the detector listens to the other track (kick ducking)
                 const auto peak = sidechain ? (sideL != nullptr ? std::max (std::abs (sideL[i]), std::abs (sideR[i])) : 0.0f)
-                                            : peaks[i - at];
+                                            : std::max (std::abs (l[i]), std::abs (r[i]));
                 float reductionDb;
                 if (fet)
                 {
@@ -582,6 +578,7 @@ public:
             for (int i = at; i < end; ++i)
             {
                 const auto inL = l[i], inR = r[i];
+                peakIn = std::max (peakIn, std::max (std::abs (inL), std::abs (inR)));
                 const auto gain = gains[i - at];
                 const auto outL = (inL * gain * wetMix + inL * dryMix) * trim;
                 const auto outR = (inR * gain * wetMix + inR * dryMix) * trim;
