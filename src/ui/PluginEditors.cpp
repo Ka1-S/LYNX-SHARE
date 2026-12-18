@@ -911,10 +911,13 @@ public:
     // wells ahead of the controls listed before them, so it is used only after a whole paint with it gave the same pixels
     // as one without it (samePaints, once per layout key); at the display's scale 1 (a copy, no resampling), not on macOS
     // (CoreGraphics, as the Pro editors' paint shortcuts). baseCache = false: drawn as before (--editorshots' base check).
-   #if JUCE_MAC
-    static inline bool baseCache = false;
-   #else
+    // (Linux only: on Windows JUCE 8 makes a juce::Image a Direct2D bitmap AND a software copy, and the window paints
+    // at the display's scale where the picture is not used anyway; CI's Windows build measured +12-16 MB private per
+    // open editor on the integrated head: round 190zy-A keeps the pictures off there and on macOS)
+   #if JUCE_LINUX
     static inline bool baseCache = true;
+   #else
+    static inline bool baseCache = false;
    #endif
     bool usesBasePicture() const { return baseUsable && baseImage.isValid(); }
 
@@ -1070,6 +1073,17 @@ private:
                         && rectOf (items[(std::size_t) k]).intersects (rectOf (items[(std::size_t) i]).expanded (2.0f)))
                         return baseDiag (i, k);
         return false;
+    }
+    // the pictures go when the editor is hidden or minimised (made again at its 2nd paint; the check's verdict stays)
+    void releaseBasePicture()
+    {
+        if (baseImage.isNull() && headerShot.isNull())
+            return;
+        baseImage = {};
+        headerShot = {};
+        baseKey.clear();
+        baseCandidate.clear();
+        baseUsable = false;
     }
     int baseMode = 0; // (1: paint() without the picture, 2: with the one made, as it is: samePaints)
     std::vector<std::int64_t> baseCheckedKey;
@@ -7178,7 +7192,11 @@ public:
 private:
     void timerCallback() override
     {
-        if (! isShowing()) return; // a hidden editor costs nothing
+        if (! isShowing()) // a hidden editor costs nothing (round 190zy-A: nor keeps its base picture)
+        {
+            releaseBasePicture();
+            return;
+        }
         if (artLayer != nullptr && ! artLayer->animating() && isMouseOver (true)) // round 190zp: the art moves under the pointer
             artLayer->kick();
         if (! node.locate && shownSlot.changed (engine.getAutomationDisplay(), track, slot)) // the controls follow their automation

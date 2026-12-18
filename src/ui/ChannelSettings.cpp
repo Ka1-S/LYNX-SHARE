@@ -1402,6 +1402,13 @@ public:
             showAutomation();
             updateHitLight();
         }
+        else if (baseImage.isValid()) // (round 190zy-A: a hidden or minimised page keeps no base picture)
+        {
+            baseImage = {};
+            baseKey.clear();
+            baseCandidate.clear();
+            baseUsable = false;
+        }
         if (transistorBass && ref.index >= 0 && ++programTicks >= 3) // (10 times a second, as before)
         {
             programTicks = 0;
@@ -1769,10 +1776,13 @@ public:
     // sections and wells ahead of the items listed before them, so it is used only after a whole paint with it gave the
     // same pixels as one without it (samePaints); at the display's scale 1, not on macOS (as NativeEffectEditor's).
 public:
-   #if JUCE_MAC
-    static inline bool baseCache = false;
-   #else
+    // (Linux only: on Windows JUCE 8 makes a juce::Image a Direct2D bitmap AND a software copy, and the window paints
+    // at the display's scale where the picture is not used anyway; CI's Windows build measured +12-16 MB private per
+    // open editor on the integrated head: round 190zy-A keeps the pictures off there and on macOS)
+   #if JUCE_LINUX
     static inline bool baseCache = true;
+   #else
+    static inline bool baseCache = false;
    #endif
     bool usesBasePicture() const { return baseUsable && baseImage.isValid(); }
 

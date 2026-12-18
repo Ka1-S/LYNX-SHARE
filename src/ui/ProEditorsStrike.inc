@@ -191,6 +191,10 @@ private:
     juce::Rectangle<float> bodyBaseArea;
     bool paintBodyBase (juce::Graphics& g, juce::Rectangle<float> body)
     {
+       #if ! JUCE_LINUX
+        juce::ignoreUnused (g, body); // (as the editors' base pictures: Linux only, a Direct2D picture is two copies)
+        return false;
+       #endif
         if (! paintShortcuts || ! ui::paintCache() || body.isEmpty() || g.getInternalContext().getPhysicalPixelScaleFactor() != 1.0f
             || body != body.toNearestInt().toFloat())
             return false;
