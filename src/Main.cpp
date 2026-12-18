@@ -10632,12 +10632,16 @@ private:
             const auto projectBpm = player.getTransport().bpm.load();
             // off (FL's preview): nothing is prepared, the file plays as it is
             player.previewFile (loop);
-            const auto offOk = ! player.getPreviewTiming().pending && ! player.getPreviewTiming().inTime;
+            // round 191c: a file not decoded yet is decoded on the preview's worker (previewFile returned before it was)
+            const auto decodedLater = player.getPreviewTiming().loading;
+            player.finishPreviewJobs();
+            const auto offOk = decodedLater && ! player.getPreviewTiming().loading && ! player.getPreviewTiming().pending && ! player.getPreviewTiming().inTime;
             player.setPreviewInTime (true);
-            player.previewFile (hit); // a one-shot: as it always played, at once
+            player.previewFile (hit); // a one-shot: as it always played, once decoded
+            player.finishPreviewJobs();
             const auto hitOk = ! player.getPreviewTiming().pending && ! player.getPreviewTiming().inTime;
             player.previewFile (loop);
-            const auto queued = player.getPreviewTiming().pending || std::abs (projectBpm - 120.0) < 0.2;
+            const auto queued = player.getPreviewTiming().pending || player.getPreviewTiming().loading || std::abs (projectBpm - 120.0) < 0.2;
             player.finishPreviewJobs();
             const auto timing = player.getPreviewTiming();
             previewPrepareMs = player.getLastPreviewPrepareMs();

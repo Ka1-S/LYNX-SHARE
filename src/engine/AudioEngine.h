@@ -542,12 +542,20 @@ public:
         previewtempo::Source source = previewtempo::Source::none;
         double prepareMs = 0.0;     // from previewFile to the sample handed to the player (tempo + stretch; 0 = cached)
         std::size_t frames = 0;     // the played sample's length
+        bool loading = false;       // round 191c: the file is being decoded off the message thread: nothing sounds yet
     };
     const PreviewTiming& getPreviewTiming() const noexcept { return previewTiming; }
     // An in-time preview's progress 0..1 (0 while it is prepared or waits for its beat), −1 when none plays.
     double getPreviewInTimeProgress() const noexcept;
     // Waits for the preview being prepared and starts it (tests and tools: no message loop needed). UI thread.
     void finishPreviewJobs();
+    // Round 191c (monkey stalls of 2-8 s: a Browser click decoded the file on the message thread): `path` decoded on the
+    // preview's worker, after any decode a preview asked for before (one decode serves both: the library's cache shares
+    // it), then `done` on the message thread with the sample (nullptr: unreadable). The decode is skipped, and `done` not
+    // called, when `wanted` no longer holds `serial` by the time the worker gets to it (a newer file was asked for).
+    // A file something already holds is handed back at once (no worker). UI thread.
+    void loadSampleLater (const juce::String& path, std::shared_ptr<const std::atomic<std::uint64_t>> wanted, std::uint64_t serial,
+                          std::function<void (std::shared_ptr<const SampleData>)> done);
     // How long the last prepared preview took (tempo detection + stretch), in ms (diagnostics).
     double getLastPreviewPrepareMs() const noexcept { return lastPreviewPrepareMs; }
     // How many previews started on a beat (diagnostics, tests).
@@ -1711,6 +1719,11 @@ private:
     void setPreviewRange (const SampleData* sample); // (before each playBrowser of a real sample)
     PreviewTiming previewTiming;
     std::uint64_t previewSerial = 0;                              // raised by every previewFile: a stale job's result is dropped
+    std::atomic<std::uint64_t> previewSerialNow { 0 };            // round 191c: previewSerial for the worker (a stale decode is skipped)
+    std::shared_ptr<const SampleData> previewHeld;                // round 191c: the last previewed file, decoded (a click on it again
+                                                                  // plays at once, not after another decode); dropped by a stop
+    // round 191c: previewFile once the file is decoded (at once when it was, else on the message thread after the worker)
+    void previewLoaded (const juce::String& path, std::shared_ptr<const SampleData> sample);
     double previewHandedAtMs = 0.0;                               // when the sample went to the player
     std::shared_ptr<std::atomic<bool>> previewAlive = std::make_shared<std::atomic<bool>> (true);
     std::map<juce::String, previewtempo::Found> previewTempos;    // by path (the file's tempo, found once)
@@ -1730,6 +1743,7 @@ private:
         PreviewTiming timing;
         previewtempo::Found found;
         bool detected = false; // the tempo was read from the audio now: kept for the next click
+        bool decodedOnly = false; // round 191c: only the file was decoded (previewLoaded goes on with it)
     };
     std::mutex previewResultLock;
     std::vector<PreviewResult> previewResults; // worker → message thread

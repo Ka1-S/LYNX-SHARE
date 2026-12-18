@@ -4007,18 +4007,22 @@ public:
     }
 
     // round 190iz: what the preview plays (FL's 5 s from the start or from a Shift+Click, or all of it)
-    void show (const juce::File& f, bool playing, double fromFraction, bool full)
+    void show (const juce::File& f, bool playing, double fromFraction, bool full, bool decodeHere = false)
     {
         startFraction = juce::jlimit (0.0, 1.0, fromFraction);
         playFull = full;
-        show (f, playing);
+        show (f, playing, decodeHere);
     }
 
-    void show (const juce::File& f, bool playing)
+    // `decodeHere` (round 191c): the file decoded before this returns (pictures for the docs and checks); else on the
+    // preview's worker, and its waveform and details show once it is decoded (the Browser's click no longer waits for it)
+    void show (const juce::File& f, bool playing, bool decodeHere = false)
     {
         if (f != file)
         {
             file = f;
+            wantedSample->fetch_add (1, std::memory_order_acq_rel); // (a decode still queued for the file before is skipped)
+            awaitingSample = false;
             peaks.clear();
             seconds = 0.0;
             info.clear();
@@ -4039,37 +4043,73 @@ public:
                     info = tr ("No notes");
             }
             else if (isAudio (f))
-                if (const auto sample = browser.engine.getSampleLibrary().load (f.getFullPathName()); sample != nullptr && sample->frames() > 0)
+            {
+                const auto path = f.getFullPathName();
+                if (decodeHere)
+                    takeSample (browser.engine.getSampleLibrary().load (path));
+                else
                 {
-                    // 256 peaks over the whole file
-                    const auto frames = sample->frames();
-                    constexpr std::size_t count = 256;
-                    peaks.assign (count, 0.0f);
-                    const auto* l = sample->leftData();
-                    const auto* r = sample->rightData();
-                    const auto stride = std::max<std::size_t> (1, frames / (count * 64)); // look at up to 64 points per peak
-
-                    for (std::size_t i = 0; i < count; ++i)
-                    {
-                        const auto from = frames * i / count, to = juce::jmax (from + 1, frames * (i + 1) / count);
-                        float m = 0.0f;
-                        for (auto k = from; k < to && k < frames; k += stride)
-                            m = juce::jmax (m, std::abs (l[k]), std::abs (r[k]));
-                        peaks[i] = m;
-                    }
-
-                    const auto top = *std::max_element (peaks.begin(), peaks.end());
-                    if (top > 1.0e-6f) // normalised: quiet files are still readable
-                        for (auto& p : peaks)
-                            p /= top;
-
-                    seconds = (double) frames / juce::jmax (1.0, sample->sampleRate);
-                    info = juce::String (seconds, seconds < 10.0 ? 2 : 1) + " s  " + juce::String (juce::roundToInt (sample->sampleRate / 100.0) / 10.0, 1)
-                           + " kHz  " + (sample->isStereo() ? tr ("stereo") : tr ("mono"));
+                    awaitingSample = true;
+                    awaitingPlay = playing;
+                    browser.engine.loadSampleLater (path, wantedSample, wantedSample->load (std::memory_order_acquire),
+                                                    [safe = juce::Component::SafePointer<PreviewStrip> (this), f] (std::shared_ptr<const SampleData> sample) {
+                                                        if (safe != nullptr && safe->file == f && safe->awaitingSample)
+                                                            safe->sampleArrived (std::move (sample));
+                                                    });
                 }
+            }
         }
+        else if (awaitingSample)
+            awaitingPlay = playing; // (the same file asked for again before its decode ended)
 
         if (playing && seconds > 0.0)
+        {
+            startedAt = juce::Time::getMillisecondCounterHiRes();
+            startTimerHz (30);
+        }
+        updateControls();
+        repaint();
+    }
+
+    // round 191c: the file's peaks, length and details from its decoded sample (nothing when it could not be read)
+    void takeSample (std::shared_ptr<const SampleData> sample)
+    {
+        if (sample == nullptr || sample->frames() == 0)
+            return;
+        // 256 peaks over the whole file
+        const auto frames = sample->frames();
+        constexpr std::size_t count = 256;
+        peaks.assign (count, 0.0f);
+        const auto* l = sample->leftData();
+        const auto* r = sample->rightData();
+        const auto stride = std::max<std::size_t> (1, frames / (count * 64)); // look at up to 64 points per peak
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            const auto from = frames * i / count, to = juce::jmax (from + 1, frames * (i + 1) / count);
+            float m = 0.0f;
+            for (auto k = from; k < to && k < frames; k += stride)
+                m = juce::jmax (m, std::abs (l[k]), std::abs (r[k]));
+            peaks[i] = m;
+        }
+
+        const auto top = *std::max_element (peaks.begin(), peaks.end());
+        if (top > 1.0e-6f) // normalised: quiet files are still readable
+            for (auto& p : peaks)
+                p /= top;
+
+        seconds = (double) frames / juce::jmax (1.0, sample->sampleRate);
+        info = juce::String (seconds, seconds < 10.0 ? 2 : 1) + " s  " + juce::String (juce::roundToInt (sample->sampleRate / 100.0) / 10.0, 1)
+               + " kHz  " + (sample->isStereo() ? tr ("stereo") : tr ("mono"));
+    }
+
+    // round 191c: the decode asked for by show() is done (on the message thread); a preview that started meanwhile is
+    // drawn from now
+    void sampleArrived (std::shared_ptr<const SampleData> sample)
+    {
+        awaitingSample = false;
+        takeSample (std::move (sample));
+        if (std::exchange (awaitingPlay, false) && seconds > 0.0)
         {
             startedAt = juce::Time::getMillisecondCounterHiRes();
             startTimerHz (30);
@@ -4317,6 +4357,9 @@ private:
     std::optional<bool> shownPlaying; // the Play / Stop state the button shows
     std::vector<Note> midiNotes;      // round 190qi: a MIDI file's notes (its preview)
     bool awaitingWaveform = false;    // (round 190y7) the last paint found no waveform yet for the file
+    // round 191c: the file's decode (AudioEngine::loadSampleLater) is still on the worker; a preview asked for meanwhile
+    bool awaitingSample = false, awaitingPlay = false;
+    std::shared_ptr<std::atomic<std::uint64_t>> wantedSample = std::make_shared<std::atomic<std::uint64_t>> (0);
     unsigned seenRepaintAll = 0;      // (round 190y7) WaveformCache::repaintAllCount() when last repainted for it
 };
 
@@ -6605,7 +6648,7 @@ void BrowserComponent::paint (juce::Graphics& g)
 
 void BrowserComponent::showPreviewForSnapshot (const juce::File& file)
 {
-    strip->show (file, false);
+    strip->show (file, false, true);
 }
 
 void BrowserComponent::fileSelected (const juce::File& file, bool preview)
@@ -8523,7 +8566,7 @@ void BrowserComponent::hoverRowForSnapshot (const juce::String& label)
 
 void BrowserComponent::showPreviewPlayedForSnapshot (const juce::File& file, double fromFraction)
 {
-    strip->show (file, true, fromFraction, false);
+    strip->show (file, true, fromFraction, false, true);
 }
 
 void BrowserComponent::toggleStarredItem (const std::string& item)

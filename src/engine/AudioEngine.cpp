@@ -1999,10 +1999,76 @@ void AudioEngine::previewFile (const juce::File& file, double startFraction, boo
     previewStartFraction = startFraction; // (round 190iz: kept for the in-time preview prepared on the worker)
     previewFull = full || fullSamplePreview;
     ++previewSerial; // (a preview still being prepared is dropped)
+    previewSerialNow.store (previewSerial, std::memory_order_release);
     previewTiming = {};
     if (preview == nullptr)
         return;
-    auto sample = file.existsAsFile() ? samples.load (file.getFullPathName()) : nullptr;
+    if (! file.existsAsFile())
+    {
+        previewHeld = nullptr;
+        setPreviewRange (nullptr);
+        preview->playBrowser (nullptr);
+        return;
+    }
+    const auto path = file.getFullPathName();
+    if (auto sample = samples.findLoaded (path))
+    {
+        previewLoaded (path, std::move (sample)); // (decoded already: at once, as it always played)
+        return;
+    }
+
+    // Round 191c: the decode (seconds for a long file on a busy disk: the monkey's 2-8 s UI stalls under load) runs on the
+    // preview's worker; what was playing stops now, and the file plays as soon as it is decoded unless another file was
+    // clicked meanwhile
+    preview->playBrowser (nullptr);
+    previewTiming.path = path;
+    previewTiming.loading = true;
+    previewJobs.post ([this, alive = previewAlive, serial = previewSerial, path]() {
+        if (! alive->load() || previewSerialNow.load (std::memory_order_acquire) != serial)
+            return; // (a newer click: its own decode comes next)
+        auto sample = samples.load (path);
+        {
+            const std::lock_guard<std::mutex> lock (previewResultLock);
+            PreviewResult r;
+            r.serial = serial;
+            r.path = path;
+            r.sample = sample;
+            r.out = std::move (sample);
+            r.decodedOnly = true;
+            previewResults.push_back (std::move (r));
+        }
+        juce::MessageManager::callAsync ([this, alive] {
+            if (alive->load())
+                takePreviewResults();
+        });
+    });
+}
+
+void AudioEngine::loadSampleLater (const juce::String& path, std::shared_ptr<const std::atomic<std::uint64_t>> wanted, std::uint64_t serial,
+                                   std::function<void (std::shared_ptr<const SampleData>)> done)
+{
+    if (auto held = samples.findLoaded (path))
+    {
+        done (std::move (held));
+        return;
+    }
+    previewJobs.post ([this, alive = previewAlive, path, wanted = std::move (wanted), serial, done = std::move (done)]() mutable {
+        if (! alive->load() || (wanted != nullptr && wanted->load (std::memory_order_acquire) != serial))
+            return;
+        auto sample = samples.load (path);
+        juce::MessageManager::callAsync ([alive, sample = std::move (sample), done = std::move (done)]() mutable {
+            if (alive->load())
+                done (std::move (sample));
+        });
+    });
+}
+
+void AudioEngine::previewLoaded (const juce::String& path, std::shared_ptr<const SampleData> sample)
+{
+    previewTiming = {};
+    previewHeld = sample;
+    if (preview == nullptr)
+        return;
     if (! previewInTime || sample == nullptr)
     {
         setPreviewRange (sample.get());
@@ -2012,8 +2078,7 @@ void AudioEngine::previewFile (const juce::File& file, double startFraction, boo
 
     // "Preview in time" (round 190aq, core/PreviewTempo.h): the file's tempo from its ACID beats or its name (cheap,
     // here), else from LYNX's tempo detection (on the worker); a file that can have none plays as it always did
-    const auto path = file.getFullPathName();
-    const auto name = file.getFileName().toStdString();
+    const auto name = juce::File (path).getFileName().toStdString();
     const auto external = transport.overrideBpm(); // (an external clock's or the Link session's tempo)
     const auto projectBpm = external > 0.0 ? external : transport.bpm.load (std::memory_order_relaxed);
     auto found = previewtempo::quick (*sample, name);
@@ -2115,6 +2180,11 @@ void AudioEngine::takePreviewResults()
         }
         if (r.serial != previewSerial || preview == nullptr)
             continue; // another file was clicked meanwhile (or the preview was stopped)
+        if (r.decodedOnly) // (round 191c: the file is decoded; its tempo and stretch, when wanted, come next)
+        {
+            previewLoaded (r.path, std::move (r.sample));
+            continue;
+        }
         lastPreviewPrepareMs = r.timing.prepareMs;
         if (! r.timing.inTime)
         {
@@ -2129,8 +2199,17 @@ void AudioEngine::takePreviewResults()
 
 void AudioEngine::finishPreviewJobs()
 {
-    previewJobs.waitIdle();
-    takePreviewResults();
+    // (round 191c: a decoded file may post its tempo / stretch job in takePreviewResults: that one is waited for too)
+    for (;;)
+    {
+        previewJobs.waitIdle();
+        {
+            const std::lock_guard<std::mutex> lock (previewResultLock);
+            if (previewResults.empty())
+                break;
+        }
+        takePreviewResults();
+    }
 }
 
 void AudioEngine::startPreviewInTime (const juce::String& path, std::shared_ptr<const SampleData> sample, const PreviewTiming& timing)
