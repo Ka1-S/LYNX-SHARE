@@ -1273,7 +1273,7 @@ struct Imp
         r.name = name;
         r.colour = colour;
         r.grouped = depth > 0;
-        r.nest = std::max (0, depth - 1);
+        r.nest = std::clamp (depth - 1, 0, saferead::maxTrackNest); // (round 191d, B18: as the .als import)
         if (notes)
         {
             ChannelDef c;

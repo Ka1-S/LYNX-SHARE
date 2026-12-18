@@ -30,6 +30,7 @@ struct PrepareState
 {
     AudioEngine::PreparedFlp prepared;
     std::atomic<bool> done { false };
+    std::atomic<bool> cancel { false }; // (round 191d, B19: the reading stops at its next step; see prepareFlpImport)
 };
 std::mutex prepareMutex;
 std::condition_variable prepareIdle;
@@ -68,13 +69,15 @@ public:
         addChildComponent (skipButton);
         // round 190wx (0.1.35 robustness): a big file can take a while to read; after a moment the panel offers Cancel.
         // The project you had stays as it was (nothing of the new one has reached the engine yet) and is usable at once:
-        // the plugin search stops, and a reading still running (it has no point to stop at) finishes alone in the
-        // background, its result dropped; the next open's reading waits for it
+        // the plugin search stops, and a reading still running is told to stop (round 191d, B19: at its next step:
+        // between the read, the parse, the import's sample probes and the sample files) and ends alone in the background,
+        // its result dropped; the next open's reading waits for it
         cancelButton.setButtonText (tr ("Cancel"));
         cancelButton.setComponentID ("projectLoading.cancel");
         cancelButton.onClick = [this] {
             cancelled = true;
             abort = true;
+            prep->cancel = true;
             cancelButton.setEnabled (false);
             statusText = tr ("Cancelling... Your current project stays open.");
             repaint();
@@ -89,6 +92,7 @@ public:
         engine.getPluginHost().onInstantiate = nullptr;
         stopTimer();
         abort = true;
+        prep->cancel = true; // (round 191d: the window closing waits only for the reading's current step)
         if (worker.joinable())
             worker.join();
         running = false;
@@ -243,7 +247,7 @@ private:
             }
             try
             {
-                AudioEngine::prepareFlpImport (f, {}, library, state->prepared);
+                AudioEngine::prepareFlpImport (f, {}, library, state->prepared, &state->cancel);
             }
             catch (const std::exception& e)
             {

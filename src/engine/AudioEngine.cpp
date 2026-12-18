@@ -4910,6 +4910,7 @@ void AudioEngine::setSong (Song newSong)
 // ---------------------------------------------------------------------------------------------------------------
 // Round 190zo-D: the asynchronous .lynx open's reading (ui/ProjectLoading openLynxWithProgress)
 std::atomic<int> AudioEngine::preloadDelayMsForTest { 0 };
+std::atomic<int> AudioEngine::prepareDelayMsForTest { 0 };
 
 std::vector<std::string> AudioEngine::samplesToPreload (SampleLibrary& library, const Song& song)
 {
@@ -6097,8 +6098,19 @@ std::vector<std::string> flmFactoryRoots()
 }
 
 void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::string, std::string>& relocations, SampleLibrary& library,
-                                    PreparedFlp& out)
+                                    PreparedFlp& out, const std::atomic<bool>* cancel)
 {
+    // round 191d (B19): a cancelled open's reading stops at its next step instead of running to its end in the background
+    const auto cancelled = [cancel] { return cancel != nullptr && cancel->load (std::memory_order_relaxed); };
+    struct ReadCancelled {};
+    const auto stopIfCancelled = [&cancelled] {
+        if (cancelled())
+            throw ReadCancelled {};
+    };
+    const auto slowDiskForTest = [] {
+        if (const auto ms = prepareDelayMsForTest.load (std::memory_order_relaxed); ms > 0)
+            std::this_thread::sleep_for (std::chrono::milliseconds (ms));
+    };
     juce::MemoryBlock data;
     // a GarageBand project (round 190ic): a .band package folder, read file by file by its import
     const auto bandFolder = ProjectPackage::garageBandPackage (file);
@@ -6119,6 +6131,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
 
     try
     {
+        stopIfCancelled();
         loadtrace::stage (0.20, 0.30, TR_NOOP ("Reading the project..."));
         const auto started = std::chrono::steady_clock::now();
         const auto* fileBytes = static_cast<const std::uint8_t*> (data.getData());
@@ -6139,6 +6152,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
         if (! liveSet && ! mobileProject && ! garageBand && ! dawProject && ! bandLab && ! module && ! lmmsProject)
             project = flp::parseProject ({ fileBytes, data.getSize() });
         loadtrace::add ("parse", loadtrace::msSince (started));
+        stopIfCancelled();
 
         FlpImportOptions options;
         options.roots = findFlStudioRoots (flStudioImportWaitMs); // (round 190rh: the result depends on FL's files, so a slow drive is waited for)
@@ -6152,16 +6166,16 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
             return ok;
         });
         auto folderIndex = std::make_shared<FolderIndex>(); // (round 190yh: one listing per folder, not a query per file; round 190xe's listing: rollup 190yj)
-        options.fileExists = [roots, folderIndex] (const std::string& path) {
-            if (! roots->rootAvailable (path))
+        options.fileExists = [roots, folderIndex, cancelled] (const std::string& path) {
+            if (cancelled() || ! roots->rootAvailable (path)) // (round 191d: a cancelled import's probes end at once)
                 return false;
             const auto t = std::chrono::steady_clock::now();
             const auto exists = folderIndex->fileExists (path);
             loadtrace::add ("probe_file", loadtrace::msSince (t));
             return exists;
         };
-        options.readFile = [roots] (const std::string& path) {
-            if (! roots->rootAvailable (path))
+        options.readFile = [roots, cancelled] (const std::string& path) {
+            if (cancelled() || ! roots->rootAvailable (path))
                 return std::vector<std::uint8_t> {};
             const auto t = std::chrono::steady_clock::now();
             juce::MemoryBlock data;
@@ -6171,13 +6185,19 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
             return std::vector<std::uint8_t> (bytes, bytes + data.getSize());
         };
         auto decoded = std::make_shared<std::vector<std::shared_ptr<const SampleData>>>();
-        options.sampleFrames = [&library, decoded] (const std::string& path) -> std::int64_t {
+        options.sampleFrames = [&library, decoded, cancelled, slowDiskForTest] (const std::string& path) -> std::int64_t {
+            if (cancelled())
+                return 0;
+            slowDiskForTest();
             const auto sample = library.load (lynx::utf8text::toJuce (path));
             if (sample != nullptr)
                 decoded->push_back (sample); // kept: the rack uses it next (it was decoded twice before)
             return sample != nullptr ? (std::int64_t) sample->frames() : 0;
         };
-        options.sampleSeconds = [&library, decoded] (const std::string& path) -> double {
+        options.sampleSeconds = [&library, decoded, cancelled, slowDiskForTest] (const std::string& path) -> double {
+            if (cancelled())
+                return 0.0;
+            slowDiskForTest();
             const auto sample = library.load (lynx::utf8text::toJuce (path));
             if (sample == nullptr || sample->sampleRate <= 0.0)
                 return 0.0;
@@ -6366,6 +6386,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
             }
             loadtrace::add ("import", loadtrace::msSince (t));
         }
+        stopIfCancelled();
         loadtrace::add ("missing_roots", 0.0, (int) roots->missingRoots().size());
         loadtrace::add ("probe_skipped", 0.0, roots->skipped());
 
@@ -6430,8 +6451,9 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
         std::mutex keep;
         std::vector<std::size_t> undecodable; // (round 190yh) found on disk, not decoded: they play silent
         auto worker = [&] {
-            for (auto i = next++; i < paths.size(); i = next++)
+            for (auto i = next++; i < paths.size() && ! cancelled(); i = next++)
             {
+                slowDiskForTest();
                 const auto t = std::chrono::steady_clock::now();
                 auto sample = library.load (lynx::utf8text::toJuce (paths[i]));
                 loadtrace::add ("sample_decode", loadtrace::msSince (t));
@@ -6455,6 +6477,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
         worker();
         for (auto& t : pool)
             t.join();
+        stopIfCancelled();
         for (auto& d : *decoded)
             out.decoded.push_back (std::move (d));
         // (round 190yh, audit G-audioDecode: a sample that exists but could not be decoded counted nowhere: no report line,
@@ -6524,7 +6547,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
             const auto stretchStarted = std::chrono::steady_clock::now();
             std::atomic<std::size_t> nextStretch { 0 };
             auto stretchWorker = [&] {
-                for (auto i = nextStretch++; i < stretches.size(); i = nextStretch++)
+                for (auto i = nextStretch++; i < stretches.size() && ! cancelled(); i = nextStretch++)
                     if (auto stretched = ! stretches[i].variant.empty()
                                              ? library.loadStretchedSpan (lynx::utf8text::toJuce (stretches[i].path), stretches[i].variant,
                                                                           stretches[i].span, stretches[i].ratio, stretches[i].method, stretches[i].semitones,
@@ -6545,7 +6568,14 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
             loadtrace::add ("stretch_wall", loadtrace::msSince (stretchStarted), (int) stretches.size());
         }
         loadtrace::add ("samples_wall", loadtrace::msSince (decodeStarted), (int) paths.size());
+        stopIfCancelled();
         out.ok = true;
+    }
+    catch (const ReadCancelled&)
+    {
+        out.ok = false;
+        out.error = "cancelled";
+        out.decoded.clear();
     }
     catch (const flp::Error& e)
     {
