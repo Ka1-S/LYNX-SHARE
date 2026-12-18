@@ -38,6 +38,9 @@ done
 if [[ "$target" == windows ]]; then
     "$ZIG" cc -shared -O2 -target x86_64-windows-gnu "$tp/lynx_test_vst2.c" -luser32 -o "$out/LYNX Test Synth.dll"
     "$ZIG" cc -shared -O2 -target x86-windows-gnu "$tp/lynx_test_vst2.c" -luser32 -o "$out/LYNX Test Synth 32.dll"
+    # round 191d (NOTES-SWEEP C12): "Synth1like" (8 programs + Synth1's 32-bit heap pointer habit, issue #450) for the
+    # hosting gate's program-change cases (programs between blocks, programs changed while the audio thread plays)
+    "$ZIG" cc -shared -O2 -target x86_64-windows-gnu -DLYNX_TEST_VST2_SYNTH1LIKE "$tp/lynx_test_vst2.c" -luser32 -o "$out/LYNX Test Synth1like.dll"
 fi
 find "$out" \( -name '*.pdb' -o -name '*.lib' \) -delete
 find "$out" -type f | sort
