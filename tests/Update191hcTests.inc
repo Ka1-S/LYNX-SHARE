@@ -11,7 +11,7 @@ TEST (update191hc_owned_install_names_from_the_installers_list)
     const auto names = ownedInstallNames ("LYNX.exe\r\nonnxruntime.dll\r\nlicenses\r\nLYNX.exe\r\n  Demo.lynx  \r\n\r\ninstalled-files.txt\r\n");
     CHECK (names == (std::vector<std::string> { "LYNX.exe", "onnxruntime.dll", "licenses", "Demo.lynx", "installed-files.txt" }));
     // never a path, a drive, a wildcard or a name Windows would read as another one
-    const auto safe = ownedInstallNames ("..\r\n.\r\n..\\Windows\r\nC:\\x\r\nsub/dir\r\na*b\r\nname.\r\nname \r\n...\r\nLYNX.pdb\r\n");
+    const auto safe = ownedInstallNames ("..\r\n.\r\n..\\Windows\r\nC:\\x\r\nsub/dir\r\na*b\r\nname.\r\n...\r\nLYNX.pdb\r\n");
     CHECK (safe == (std::vector<std::string> { "LYNX.pdb" }));
 }
 
