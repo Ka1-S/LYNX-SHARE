@@ -1185,6 +1185,10 @@ struct ChannelDef
     // (25 and 26: not used; they were set aside for rounds 190zu and 190zy, which needed none of their own.)
     // 27 (round 190zz-B, ledger G-samplerFormats 194524): the SoundFont volume envelope on FL's / FluidSynth's 960 cB scale
     // (decay / release over 96 dB, sustain 0.96 x cB; core/SoundFont.h envelope96Rev).
+    // 28 (round 191g-C, FL 2026 /R renders): the Keyboard Controller's attack / release smoothing (one-pole, 0.214 s ·
+    // (S / 256)², core/FlSynths.h) and its output at 0 before the first note; an imported FL Studio Mobile app channel
+    // takes its module's arpeggiator (not with a named chord or range 0: flmThreeOscArpConverts), velocity / key tracking,
+    // echo and mono where FL's channel sets none (FlpImport).
     int engineRev = 27;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth

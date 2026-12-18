@@ -1940,7 +1940,17 @@ std::optional<KeyboardControllerData> parseKeyboardController (const std::vector
     std::memcpy (&out.noteOffValue, d.data() + 548, 4);
     out.noteOffValue = std::isfinite (out.noteOffValue) ? std::clamp (out.noteOffValue, 0.0f, 1.0f) : 0.0f;
     out.autoRelease = d[552] != 0;
+    std::int32_t att = 0, rel = 0;
+    std::memcpy (&att, d.data() + 4, 4);
+    std::memcpy (&rel, d.data() + 8, 4);
+    out.attack = std::clamp (att, 0, 256);
+    out.release = std::clamp (rel, 0, 256);
     return out;
+}
+double keyboardSmoothingSeconds (int s) noexcept
+{
+    const auto x = std::clamp (s, 0, 256) / 256.0;
+    return 0.214 * x * x;
 }
 std::vector<std::uint8_t> defaultKeyboardController()
 {

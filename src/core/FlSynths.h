@@ -110,13 +110,19 @@ float controllerMapValue (const ControllerArticulator& a, int map, float x) noex
 inline float controllerCombine (const ControllerArticulator& a, float v, float part) noexcept { return a.bipolar ? v + part : v * part; }
 
 // Fruity Keyboard Controller (REA_rodada16 §1.4): value of each key (0..131) and the note-off value
-// (with auto release). Its smoothing (attack/release 0..256) has no known time scale and is left out.
+// (with auto release). Its smoothing (attack / release 0..256, state bytes 4 / 8): round 191g-C measured FL 2026's law
+// on /R renders (A-KeyboardController:1.0; S = 0…256 into a channel volume): the output moves to each new value as a
+// one-pole, attack while it rises and release while it falls, time constant keyboardSmoothingSeconds (S) ≈
+// 0.214 s · (S / 256)² (S 32 / 64 / 128 / 256: 3.4 / 13.4 / 53.5 / 214 ms; FL 4.5 / 14.5 / 48 / 214 ms after its own
+// channel-volume declick). ChannelDef::engineRev 28 plays it; below 28 the value jumps as before.
 struct KeyboardControllerData
 {
     std::array<float, 132> keys {};
     float noteOffValue = 0.0f;
     bool autoRelease = false;
+    int attack = 0, release = 0; // FL's smoothing knobs 0…256 (round 191g-C)
 };
+double keyboardSmoothingSeconds (int s) noexcept;
 std::optional<KeyboardControllerData> parseKeyboardController (const std::vector<std::uint8_t>& state);
 // Writes `data` into a version 3 state (round 165c, the Keyboard Controller's editor): the other bytes of a valid `state`
 // (smoothing, the UI's key range, "link") are kept; anything else becomes a new state with FL's defaults.

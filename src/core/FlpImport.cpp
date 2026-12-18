@@ -1357,6 +1357,8 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
         channelMap[c.index] = (int) song.channels.size();
 
         ChannelDef def;
+        if (options.channelRev > 0) // (round 191g-C: tests / lab tools)
+            def.engineRev = options.channelRev;
         def.name = c.name.empty() ? "Channel " + std::to_string (c.index + 1) : c.name;
         sampleUser = (c.type == flp::ChannelType::audioClip ? "Audio clip: " : "") + def.name;
         def.instrument = guessInstrument (def.name, c.type);
@@ -2651,7 +2653,9 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
             std::string why;
             // the rack's instrument on FL's channel: the engine and its settings, FL's channel settings on top
             // (round 190jv: also each instrument of a rack with several, on a copy of FL's channel)
-            const auto onFlChannel = [] (ChannelDef& to, const ChannelDef& r) {
+            // (round 191g-C: whether the module's arpeggiator is taken at engineRev 28)
+            const auto moduleArp = flmThreeOscArpConverts (c.pluginState, flmApp);
+            const auto onFlChannel = [moduleArp] (ChannelDef& to, const ChannelDef& r) {
                 to.instrument = r.instrument;
                 to.pluginState = r.pluginState;
                 to.modelParams = r.modelParams;
@@ -2690,6 +2694,24 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     to.volume = (float) std::clamp (std::log (10.0 * std::max (0.0, gain) + 1.0) / std::log (11.0), 0.0, 1.0);
                 }
                 to.pan = std::clamp (to.pan + r.pan, -1.0f, 1.0f);
+                // Round 191g-C (A-3xOsc:6.0, ChannelDef::engineRev 28; FL 2026's renders of FL Studio Mobile's 3x Osc inside
+                // FL, round folder flr/x3): the module plays its own arpeggiator, velocity / key tracking and echo inside the
+                // plugin, so they apply to FL's notes as well (FL: velocity -> pan 0.8 pans velocity 10 / 64 / 127 to
+                // -9.2 / -0.9 / +8.1 dB R-L; LYNX before: centred). FL's channel keeps its own where it sets one. The arp
+                // only where it converts closer to FL (flmThreeOscArpConverts: not with a named chord or range 0).
+                if (to.engineRev >= 28)
+                {
+                    if (moduleArp && ! to.arp.enabled() && r.arp.enabled())
+                        to.arp = r.arp;
+                    const auto neutral = [] (const NoteTracking& t) { return t.pan == 0.0f && t.modX == 0.0f && t.modY == 0.0f; };
+                    if (neutral (to.misc.velocity) && ! neutral (r.misc.velocity))
+                        to.misc.velocity = r.misc.velocity;
+                    if (neutral (to.misc.key) && ! neutral (r.misc.key))
+                        to.misc.key = r.misc.key;
+                    if (! to.misc.echo.enabled() && r.misc.echo.enabled())
+                        to.misc.echo = r.misc.echo;
+                    to.misc.mono = to.misc.mono || r.misc.mono;
+                }
             };
             // Round 191a-B (A-FLFLStudioMobile, A-GMSynthFLM; ChannelDef::engineRev 24): FL hands a native generator its
             // channel volume and pan only as two events (MIDI volume, MIDI pan). The "FL Studio Mobile Rack" plugin turns

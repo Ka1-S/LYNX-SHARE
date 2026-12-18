@@ -1262,7 +1262,11 @@ std::optional<EffectSlot> effectFromFl (const std::string& pluginName, const std
         return slot;
     }
     if (pluginName == "Fruity Big Clock")
-        return makeEffectSlot (EffectKind::bigClock);
+    {
+        auto slot = makeEffectSlot (EffectKind::bigClock);
+        flextra::bigclock::fromFl (state, slot); // round 191g-C: the upper clock's mode and the colour scheme
+        return slot;
+    }
     if (pluginName == "Tuner")
     {
         auto slot = makeEffectSlot (EffectKind::tuner);
