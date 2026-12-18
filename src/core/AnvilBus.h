@@ -244,7 +244,14 @@ inline float fastSin (float x) noexcept
     return x * (1.0f + x2 * (-1.0f / 6.0f + x2 * (1.0f / 120.0f + x2 * (-1.0f / 5040.0f + x2 * (1.0f / 362880.0f)))));
 }
 
-#if LYNX_BIQUAD_SSE2 // (core/Biquad.h: SSE2 on x86, sse2neon on ARM64)
+// round 191f: x86 only. Through sse2neon on ARM64 the four-value curve gave other bits than the scalar one (CI Core
+// ubuntu-24.04-arm: 80,591 of the test's values differ), so ARM64 keeps the scalar curve, the law both paths follow.
+#if LYNX_BIQUAD_SSE2 && (defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86))
+ #define LYNX_ANVIL_CURVE4 1
+#else
+ #define LYNX_ANVIL_CURVE4 0
+#endif
+#if LYNX_ANVIL_CURVE4 // (core/Biquad.h's SSE2; x86 only, see above)
 // Round 191a-C (CPU, the same bits): softCurve and fastSin on four values per SSE vector. Each lane runs the scalar
 // functions' float operations in their order; std::nearbyint (a libm call per value) becomes glibc nearbyintf's own
 // arithmetic below 2^23, (t + 2^23·sign) − 2^23·sign with the sign of t put back (the round-to-nearest result, ±0
@@ -502,7 +509,7 @@ private:
     void curveBlock (float* x, int n) const noexcept
     {
         int i = 0;
-       #if LYNX_BIQUAD_SSE2
+       #if LYNX_ANVIL_CURVE4
         const bool fold = foldMix > 0.0;
         const auto kf = _mm_set1_ps (foldKf), inv = _mm_set1_ps (foldInv), mixf = _mm_set1_ps (foldMixf);
         for (; i + 4 <= n; i += 4)

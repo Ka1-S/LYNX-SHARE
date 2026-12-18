@@ -385,7 +385,7 @@ TEST (cpu191ac_quell_band_law_bit_for_bit)
 
 TEST (cpu191ac_anvil_curve_vector_bit_for_bit)
 {
-#if LYNX_BIQUAD_SSE2
+#if LYNX_ANVIL_CURVE4 // (round 191f: x86 only; ARM64 runs the scalar curve)
     std::mt19937 rng (1097);
     std::vector<float> xs { 0.0f, -0.0f, 1.0e-40f, -1.0e-40f, 1.0e-30f, 0.5f, -0.5f, 1.5f, -1.5f, 2.5f, 3.14159265f, -3.14159265f,
                             6.28318530718f, 1.0e7f, -1.0e7f, 8388607.5f, 8388608.0f, -8388609.0f, 3.0e9f, -3.0e9f,
