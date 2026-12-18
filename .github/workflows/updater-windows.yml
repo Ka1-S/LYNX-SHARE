@@ -226,14 +226,22 @@ jobs:
           $env:LYNX_UPDATE_VERSION = '0.1.35'  # (this commit's version until CMakeLists.txt says 0.1.35: older = 0.1.34)
           $env:LYNX_UPDATER_TEST_PUBKEY = $pub
           $app = Start-Process "$inst\LYNX.exe" -PassThru
-          $res = "$p4\Temp\LYNX-update\result.txt"
-          for ($i = 0; $i -lt 300 -and -not (Test-Path $res); $i++) { Start-Sleep 2 }
-          Start-Sleep 10; Lynx-Stop
+          # (the helper restarts the installed 0.1.34, which reads and removes result.txt and logs "after start: update
+          # result ..."; it inherits this step's LYNX_UPDATE_GO_BACK / LYNX_UPDATE_VERSION too and would go back again
+          # (run 50328779698): the fixture server stops at the first result, so that second try finds nothing)
+          $ulog = "$p4\Temp\LYNX-update\update.log"
+          for ($i = 0; $i -lt 600; $i++) {
+            if ((Test-Path $ulog) -and (Select-String -Path $ulog -Pattern 'after start: update result|helper: FAILED|failed:' -Quiet)) { break }
+            Start-Sleep 1
+          }
           Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
-          Get-Content "$p4\Temp\LYNX-update\update.log" -ErrorAction SilentlyContinue | ForEach-Object { Note "  log: $_" }
-          if (-not (Test-Path $res)) { throw "4. Go back wrote no result.txt (update.log above)" }
-          $r = Get-Content $res -Raw; Note "helper result: $($r -replace "`r?`n", ' ')"
-          if ($r -notmatch 'result=ok') { throw "4. Go back to 0.1.34 failed" }
+          Start-Sleep 5; Lynx-Stop
+          Get-Content $ulog -ErrorAction SilentlyContinue | ForEach-Object { Note "  log: $_" }
+          $first = Select-String -Path $ulog -Pattern 'after start: update result (\w+)' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $first) { throw "4. Go back: the restarted app logged no update result (update.log above)" }
+          Note "helper result (as the restarted app read it): $($first.Matches[0].Groups[1].Value)"
+          if ($first.Matches[0].Groups[1].Value -ne 'ok') { throw "4. Go back to 0.1.34 failed" }
+          if ((Select-String -Path $ulog -Pattern 'helper: installed' -AllMatches).Count -ne 1) { throw "4. Go back ran the installer more than once" }
           if (-not (Select-String -Path "$p4\Temp\LYNX-update\update.log" -Pattern 'the CI test key checked SHA256SUMS.txt: ok' -Quiet)) { throw "4. the signed fixture was not checked with the run's key" }
           if ((Hash "$inst\LYNX.exe") -ne $h034) { throw "4. the installed LYNX.exe is not 0.1.34's again" }
           Note "4. Go back -> $env:BASE_TAG through the app: installed (signature by this run's key: ok; LYNX.exe $h034)"
