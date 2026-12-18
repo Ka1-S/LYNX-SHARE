@@ -218,3 +218,42 @@ class OutputLevelTests(unittest.TestCase):
         b = json.load(open(path))
         self.assertEqual(b["level_tolerance"]["scenarios"], ["big200"])
         self.assertAlmostEqual(b["info"]["rms_db/big200@256"], -20.0)
+
+
+class StrictAbTests(unittest.TestCase):
+    """Round 191c: perf-gate.sh lto (0.1.34 vs this build, LTO on both sides) holds the instruction cells to "lower"."""
+
+    def side(self, top, name, instr, cpu=50.0):
+        d = os.path.join(top, name)
+        os.makedirs(d)
+        write(d, "calib-1-a.txt", "GATE scenario=calibrate calib_ms=10.000\n")
+        write(d, "bench-big200@256-1.txt", "load 1\n" + bench_line(cpu, instr=instr))
+
+    def ab(self, base_instr, new_instr, strict):
+        top = tempfile.mkdtemp()
+        self.side(top, "base", base_instr)
+        self.side(top, "new", new_instr)
+        old = os.environ.get("PERF_GATE_AB_STRICT")
+        os.environ["PERF_GATE_AB_STRICT"] = "1" if strict else "0"
+        try:
+            rc = perf_gate.ab(top)
+        finally:
+            if old is None:
+                del os.environ["PERF_GATE_AB_STRICT"]
+            else:
+                os.environ["PERF_GATE_AB_STRICT"] = old
+        return rc, open(os.path.join(top, "summary-ab.md")).read()
+
+    def test_a_few_more_instructions_pass_the_plain_ab_but_not_the_strict_one(self):
+        self.assertEqual(self.ab(10000, 10020, strict=False)[0], 0)
+        rc, text = self.ab(10000, 10020, strict=True)
+        self.assertEqual(rc, 1)
+        self.assertIn("FAIL (not lower)", text)
+
+    def test_strictly_fewer_instructions_pass_with_their_margin(self):
+        rc, text = self.ab(10000, 9980, strict=True)
+        self.assertEqual(rc, 0)
+        self.assertIn("lower by 20", text)
+
+    def test_the_same_count_is_not_lower(self):
+        self.assertEqual(self.ab(10000, 10000, strict=True)[0], 1)

@@ -349,6 +349,11 @@ def ab(d, show=False):
     threshold, every wall-clock cell included (this comparison is the A/B that confirms a time failure)."""
     b, n = collect(os.path.join(d, "base"), pick=median), collect(os.path.join(d, "new"), pick=median)
     thresholds = dict(DEFAULT_THRESHOLDS)
+    # Round 191c (perf-gate.sh lto: the release gate against 0.1.34, LTO on both sides): PERF_GATE_AB_STRICT=1 holds the
+    # instruction cells to "lower than the base" (no threshold: the counts are exact), and the margin is shown; the time
+    # cells keep their thresholds. PERF_GATE_AB_BASE / PERF_GATE_AB_NEW name the two sides in the table.
+    strict = os.environ.get("PERF_GATE_AB_STRICT") == "1"
+    base_name, new_name = os.environ.get("PERF_GATE_AB_BASE", "main"), os.environ.get("PERF_GATE_AB_NEW", "new")
     rows, failed = [], []
     for key in sorted(set(b["metrics"]) | set(n["metrics"])):
         if key not in b["metrics"] or key not in n["metrics"]:
@@ -356,17 +361,24 @@ def ab(d, show=False):
             continue
         bv, nv = b["metrics"][key], n["metrics"][key]
         rel, floor = threshold_for(key, thresholds)
-        worse = nv > bv * (1.0 + rel) and nv - bv > floor
         runs = "%d / %d" % (len(b["runs"].get(key, [])), len(n["runs"].get(key, [])))
+        exact = key.rsplit("/", 1)[-1] in ("instr_per_sample", "edit_instr")
+        if strict and exact:
+            worse = nv >= bv
+            verdict = "FAIL (not lower)" if worse else "lower by %s" % fmt(bv - nv)
+            rows.append((key, fmt(bv), fmt(nv), "%+.2f%%" % (100.0 * (nv - bv) / bv if bv > 0 else 0.0), "%s (runs %s)" % (verdict, runs)))
+        else:
+            worse = nv > bv * (1.0 + rel) and nv - bv > floor
+            verdict = "FAIL" if worse else ("better" if nv < bv * (1.0 - rel) and bv - nv > floor else "ok")
+            rows.append((key, fmt(bv), fmt(nv), "%+.1f%%" % (100.0 * (nv - bv) / bv if bv > 0 else 0.0), "%s (limit +%.0f%%, runs %s)" % (verdict, 100 * rel, runs)))
         if worse:
             failed.append(key)
-        verdict = "FAIL" if worse else ("better" if nv < bv * (1.0 - rel) and bv - nv > floor else "ok")
-        rows.append((key, fmt(bv), fmt(nv), "%+.1f%%" % (100.0 * (nv - bv) / bv if bv > 0 else 0.0), "%s (limit +%.0f%%, runs %s)" % (verdict, 100 * rel, runs)))
     out = ["# Performance A/B (interleaved): %s" % ("FAILED" if failed else "passed"), "",
-           "main: %s, calibration median %.2f ms (runs %s)" % (b["machine"], b["calib_ms"], ", ".join("%.2f" % x for x in b["calib_runs"])),
-           "new: %s, calibration median %.2f ms (runs %s)" % (n["machine"], n["calib_ms"], ", ".join("%.2f" % x for x in n["calib_runs"])), "",
-           "Median of each side's runs; times divided by the side's median calibration; lower is better.", "",
-           "| metric | main | new | change | verdict |", "|---|---|---|---|---|"]
+           "%s: %s, calibration median %.2f ms (runs %s)" % (base_name, b["machine"], b["calib_ms"], ", ".join("%.2f" % x for x in b["calib_runs"])),
+           "%s: %s, calibration median %.2f ms (runs %s)" % (new_name, n["machine"], n["calib_ms"], ", ".join("%.2f" % x for x in n["calib_runs"])), "",
+           "Median of each side's runs; times divided by the side's median calibration; lower is better."
+           + (" Instruction cells (instr_per_sample, edit_instr) must be lower than %s's." % base_name if strict else ""), "",
+           "| metric | %s | %s | change | verdict |" % (base_name, new_name), "|---|---|---|---|---|"]
     out += ["| %s |" % " | ".join(r) for r in rows]
     if failed:
         out += ["", "**Regressed (A/B):** " + ", ".join(failed)]

@@ -13,7 +13,7 @@
 # same bytes every time) and, with FL=1, FL Studio's demo songs Thief and Exoplanet plus Live's Patience from the
 # local installs (never committed). CI runs the synthetic ones (.github/workflows/tests.yml, profile ci-ubuntu).
 #
-# usage: scripts/perf-gate.sh [compare|update|measure|ab] [results dir]
+# usage: scripts/perf-gate.sh [compare|update|measure|ab|lto] [results dir]
 #   compare (default)  measure, then compare with tests/perf/baseline-$PROFILE.json; exit 1 on a regression
 #   update             measure twice and write the baseline (after a reviewed, intended change: commit it with a reason)
 #   measure            measure only (results.json)
@@ -21,6 +21,16 @@
 #                      and this one, measured alternately in this session, ROUNDS (>= 5, default 5) rounds (main, new, new,
 #                      main, ...), a calibration before and after each side's run; perf_gate.py ab compares median with
 #                      median (summary-ab.md): how a wall-clock failure of compare is confirmed or dismissed
+#   lto                (round 191c) the release gate against 0.1.34 with link-time optimisation on BOTH sides, as the shipped
+#                      app is built: `ab` with BASE_PERFBENCH = 0.1.34's perfbench and PERFBENCH = this checkout's, each
+#                      built by scripts/perf-lto-build.sh with -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON (when missing or stale;
+#                      LTO_BUILD=0: never built here, both must exist). The instruction cells (instr_per_sample, edit_instr)
+#                      must be LOWER than 0.1.34's (PERF_GATE_AB_STRICT=1); summary-ab.md gives every cell's margin.
+#                      0.1.34's plain perfbench (the gate's old reference) is not comparable: GCC inlines differently with
+#                      LTO (round 191b: 0.1.35's automation@128 was 2 % under it without LTO and 1.4 % over it with LTO).
+#                      env: LTO_BASE_REF (default v0.1.34-beta), LTO_BASE_PERFBENCH / LTO_PERFBENCH (the two binaries;
+#                      default $LTO_WORK/perfbench-<ref>-lto and $LTO_WORK/perfbench-head-lto), LTO_WORK and the rest of
+#                      perf-lto-build.sh's
 # env:
 #   PROFILE=local         baseline name (local = this machine; ci-ubuntu = GitHub's ubuntu-24.04 runners)
 #   PERFBENCH=path        tools/perfbench build (default: build-linux/perfbench, then build/perfbench)
@@ -48,7 +58,8 @@ FL_ROOT=${FL_ROOT:-"/mnt/c/Program Files/Image-Line/FL Studio 2026"}
 LIVE_DEMO=${LIVE_DEMO:-"/mnt/c/ProgramData/Ableton/Live 12 Trial/Resources/Core Library/Lessons/Demo Songs/Chuck Sutton - Patience (Live 12 Suite Demo).als"}
 first () { for f in "$@"; do [ -x "$f" ] && { echo "$f"; return; }; done; }
 PERFBENCH=${PERFBENCH:-$(first build-linux/perfbench build/perfbench)}
-[ -n "$PERFBENCH" ] && [ -x "$PERFBENCH" ] || { echo "perf-gate: no perfbench (build the 'perfbench' target, or set PERFBENCH)" >&2; exit 2; }
+# (lto: both perfbenches are built further down, scripts/perf-lto-build.sh)
+[ "$mode" = lto ] || { [ -n "$PERFBENCH" ] && [ -x "$PERFBENCH" ]; } || { echo "perf-gate: no perfbench (build the 'perfbench' target, or set PERFBENCH)" >&2; exit 2; }
 if [ "${APP:-1}" != 0 ]; then LYNX_APP=${LYNX_APP:-$(first build-linux/LYNX_artefacts/Release/LYNX build/LYNX_artefacts/Release/LYNX)}; else LYNX_APP=; fi
 mkdir -p "$OUT"
 PIN=(); [ -n "${CORES:-}" ] && PIN=(taskset -c "$CORES")
@@ -85,7 +96,11 @@ if [ -n "$LYNX_APP" ] && [ -z "${DISPLAY:-}" ] && [ -n "${XVFB:-}" ]; then
   d=$((90 + RANDOM % 9)); "$XVFB" ":$d" -screen 0 1920x1080x24 -nolisten tcp > "$OUT/xvfb.log" 2>&1 & XPID=$!
   export DISPLAY=":$d"; sleep 2
 fi
-cleanup () { [ -n "$XPID" ] && kill "$XPID" 2> /dev/null; [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "$OUT/summary.md" ] && cat "$OUT/summary.md" >> "$GITHUB_STEP_SUMMARY"; return 0; }
+cleanup () {
+  [ -n "$XPID" ] && kill "$XPID" 2> /dev/null
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then for f in "${TOP:-$OUT}/summary.md" "${TOP:-$OUT}/summary-ab.md"; do [ -f "$f" ] && cat "$f" >> "$GITHUB_STEP_SUMMARY"; done; fi
+  return 0
+}
 trap cleanup EXIT
 
 # (round 190yy, 190ys' decision 2) every binary is measured from the same page-cache state: its pages are written back and
@@ -102,7 +117,7 @@ finally:
     os.close(fd)
 PY
 }
-evict "$PERFBENCH"; [ -n "$LYNX_APP" ] && evict "$LYNX_APP"; [ -n "${BASE_PERFBENCH:-}" ] && evict "$BASE_PERFBENCH"
+[ -n "$PERFBENCH" ] && evict "$PERFBENCH"; [ -n "$LYNX_APP" ] && evict "$LYNX_APP"; [ -n "${BASE_PERFBENCH:-}" ] && evict "$BASE_PERFBENCH"
 
 { echo "$(uname -sm), $(grep -m1 'model name' /proc/cpuinfo 2> /dev/null | cut -d: -f2 | sed 's/^ //'), $(nproc) threads, $(git rev-parse --short HEAD 2> /dev/null)"; } > "$OUT/machine.txt"
 
@@ -171,7 +186,21 @@ case $mode in
       python3 scripts/perf_gate.py compare "$OUT" "$BASELINE" > /dev/null && { cat "$OUT/summary.md"; exit 0; }
     done
     cat "$OUT/summary.md"; exit 1 ;;
-  ab)
+  ab|lto)
+    if [ "$mode" = lto ]; then
+      LTO_WORK=${LTO_WORK:-$ROOT/build-perf-lto}; export LTO_WORK
+      LTO_BASE_REF=${LTO_BASE_REF:-v0.1.34-beta}
+      BASE_PERFBENCH=${LTO_BASE_PERFBENCH:-$LTO_WORK/perfbench-$LTO_BASE_REF-lto}
+      PERFBENCH=${LTO_PERFBENCH:-$LTO_WORK/perfbench-head-lto}
+      if [ "${LTO_BUILD:-1}" != 0 ]; then
+        scripts/perf-lto-build.sh "$LTO_BASE_REF" "$BASE_PERFBENCH" || exit 2
+        scripts/perf-lto-build.sh HEAD "$PERFBENCH" || exit 2
+      fi
+      [ -x "$PERFBENCH" ] || { echo "perf-gate: lto: no LTO perfbench of this checkout at $PERFBENCH" >&2; exit 2; }
+      export PERF_GATE_AB_STRICT=${PERF_GATE_AB_STRICT:-1} PERF_GATE_AB_BASE="${PERF_GATE_AB_BASE:-$LTO_BASE_REF (LTO)}" PERF_GATE_AB_NEW="${PERF_GATE_AB_NEW:-$(git rev-parse --short HEAD) (LTO)}"
+      for f in "$BASE_PERFBENCH" "$PERFBENCH"; do echo "perf-gate: lto: $f: $(cat "$f.stamp" 2> /dev/null || echo 'no stamp')"; done | tee "$OUT/lto-binaries.txt"
+      evict "$BASE_PERFBENCH"; evict "$PERFBENCH"
+    fi
     [ -n "${BASE_PERFBENCH:-}" ] && [ -x "$BASE_PERFBENCH" ] || { echo "perf-gate: ab needs BASE_PERFBENCH (main's perfbench)" >&2; exit 2; }
     ROUNDS=${ROUNDS:-5}; [ "$ROUNDS" -lt 5 ] && ROUNDS=5
     TOP=$OUT; NEW_PERFBENCH=$PERFBENCH
@@ -188,5 +217,5 @@ case $mode in
     done
     python3 scripts/perf_gate.py ab "$TOP" > /dev/null; rc=$?
     cat "$TOP/summary-ab.md"; exit $rc ;;
-  *) echo "usage: $0 [compare|update|measure|ab] [results dir]" >&2; exit 2 ;;
+  *) echo "usage: $0 [compare|update|measure|ab|lto] [results dir]" >&2; exit 2 ;;
 esac

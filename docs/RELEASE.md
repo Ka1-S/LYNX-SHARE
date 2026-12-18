@@ -55,6 +55,18 @@ Steps:
    reported, not failed. A time failure counts when its instruction cell moved too, or when the interleaved A/B against
    main confirms it: build main's perfbench, then `BASE_PERFBENCH=<main's perfbench> FL=1 CORES=7-11 scripts/perf-gate.sh
    ab` (main and this build alternately, at least 5 rounds, median against median, `summary-ab.md`).
+   **Against the last release, with link-time optimisation on both sides (since 0.1.35, round 191c):** the shipped app is
+   linked with LTO (`LYNX_LTO`), while `build-linux/perfbench`, the Tests workflow's build and the old reference perfbench
+   of 0.1.34 have none, and GCC inlines differently with it (0.1.35's automation@128 measured 2 % under 0.1.34 without LTO
+   and 1.4 % over it with LTO). The release gate is therefore `CORES=7-11 scripts/perf-gate.sh lto`: it builds 0.1.34's
+   perfbench (`LTO_BASE_REF`, default `v0.1.34-beta`, in its own worktree against its own JUCE copy) and this checkout's,
+   both with `-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON` (`scripts/perf-lto-build.sh`; a stamp with the commit and the
+   compiler skips a build that is current; `LTO_WORK` holds both, keep it between releases; locally pass the build-slot
+   script as `BUILD_WRAP` and the devroot's flags as `CMAKE_ARGS_FILE`), then runs the interleaved A/B: every instruction
+   cell (`instr_per_sample` at 64 / 128 / 256 and `edit_instr`) must be LOWER than 0.1.34's (`PERF_GATE_AB_STRICT=1`), and
+   `summary-ab.md` gives each cell's margin. CI runs it on `main`, the integration branches (`wip/int*`) and by hand
+   (*Tests* › *Perf vs 0.1.34 (LTO both sides)*; 0.1.34's binary stays in the Actions cache). For the next release, set
+   `LTO_BASE_REF` to that release's tag.
    A UI change (a round, before it lands): `scripts/paint-gate.sh <LYNX before> <LYNX after>` on FL's Thief AND Live's
    Patience (an .flp and an .als: the FL and the Live paths of every view; since round 190pb, after a design round gated
    on Thief alone let Patience's Channel rack and Clip-launch arrangement get 44 % and 72 % dearer), instruction counts per
