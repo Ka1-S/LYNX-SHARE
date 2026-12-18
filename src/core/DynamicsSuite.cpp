@@ -5152,12 +5152,20 @@ private:
                                 continue;
                             const auto [ga, gb] = gainAt (b, i);
                             const double gc[2] { (double) ga * panA[(std::size_t) b], (double) gb * panB[(std::size_t) b] };
+                            bool leftNow = false; // (round 191g-A: the left filter designed at this step)
                             for (int c = 0; c < 2; ++c)
                                 if (std::abs (gc[c] - dynGain[(std::size_t) b][(std::size_t) c]) > 1e-7)
                                 {
                                     dynGain[(std::size_t) b][(std::size_t) c] = gc[c];
-                                    dynBand[(std::size_t) b][(std::size_t) c].designM (wl[(std::size_t) b], wh[(std::size_t) b],
-                                                                                       codeL[(std::size_t) b], codeH[(std::size_t) b], std::max (gc[c], 1e-6), narrow152);
+                                    // round 191g-A (CPU, the same bits): the right filter takes the left one's design when
+                                    // the left one was designed at this step from the same gain (linked stereo: every step);
+                                    // the other arguments (crossovers, side codes, the narrow law) are this step's for both
+                                    if (c == 1 && leftNow && gc[0] == gc[1])
+                                        dynBand[(std::size_t) b][1].takeDesign (dynBand[(std::size_t) b][0]);
+                                    else
+                                        dynBand[(std::size_t) b][(std::size_t) c].designM (wl[(std::size_t) b], wh[(std::size_t) b],
+                                                                                           codeL[(std::size_t) b], codeH[(std::size_t) b], std::max (gc[c], 1e-6), narrow152);
+                                    leftNow = c == 0;
                                 }
                         }
                     const double xl = d0[i], xr = d1[i];
