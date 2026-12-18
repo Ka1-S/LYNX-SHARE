@@ -18031,6 +18031,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Dspfix190yzTests.inc" // round 190yz: Lattice Mod's bounded tap glide, Utility's Live controls, Pitch shift's reported delay
 #include "AlsDevices190fmTests.inc"
 #include "Als190xeTests.inc" // round 190xe: envelopes as Live plays them, lot 7 guitar devices (after the Als / AlsDevices helpers)
+#include "Als191haTests.inc" // round 191h-A: lot 8 Live devices, Auto Pan-Tremolo rate table, edited devices back to Live (after Als190xeTests.inc)
 #include "Formats190xpTests.inc" // round 190xp: LV2_PATH, AIFF / FLAC / RF64 markers, the WAV marker round trip
 #include "Merge180cTests.inc"
 #include "Slicer180cTests.inc"

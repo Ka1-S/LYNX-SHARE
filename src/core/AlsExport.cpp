@@ -22,6 +22,8 @@
 #include <utility>
 
 #include "core/AlsDevices.h"
+#include "core/Braid.h"
+#include "core/FmSynth.h"
 #include "core/AlsImport.h"
 #include "core/AlsSkeleton.h"
 #include "core/ChannelLoops.h" // round 190y6 (issue #451)
@@ -1165,6 +1167,46 @@ struct Exporter
         return ! ch.liveOrigin.empty() && (ch.instrument == InstrumentKind::tetra || ch.instrument == InstrumentKind::braid);
     }
 
+    // Round 191h-A (G-alsExport 874f25): an edited Operator (Tetra) / Meld (Braid) goes back as Live's device with the
+    // edited values written into it — exact, since both keep Live's units (alsdev::instrumentValueLinks: the state index and
+    // the element). False: a changed value has no element (Meld's modulation matrix, a LYNX-only value, the wheel's range):
+    // those stay as imported and the caller says so.
+    bool liveInstrumentEdits (const xml::Element& origin, const ChannelDef& ch, Node& device)
+    {
+        ChannelDef imported;
+        alsdev::Notes ignored;
+        const auto ok = ch.instrument == InstrumentKind::tetra ? alsdev::operatorToTetra (origin, imported, ignored) : alsdev::meldToBraid (origin, imported, ignored);
+        if (! ok || imported.instrument != ch.instrument)
+            return false;
+        std::set<int> written;
+        for (const auto& link : alsdev::instrumentValueLinks (origin))
+        {
+            if (link.index < 0 || (std::size_t) link.index >= ch.modelParams.size() || (std::size_t) link.index >= imported.modelParams.size())
+                continue;
+            const auto now = ch.modelParams[(std::size_t) link.index];
+            written.insert (link.index);
+            if (now == imported.modelParams[(std::size_t) link.index])
+                continue;
+            auto* element = device.at (link.path);
+            if (element == nullptr)
+                continue;
+            auto* target = element->child ("Manual") != nullptr ? element->child ("Manual") : element;
+            const auto old = target->get ("Value");
+            target->set ("Value", old == "true" || old == "false" ? boolean (now >= 0.5f) : num ((double) now));
+        }
+        auto pitchRange = ch.misc.pitchRange == imported.misc.pitchRange;
+        if (! pitchRange && ch.instrument == InstrumentKind::tetra) // Operator's own wheel range (semitones, as the import reads it)
+            if (auto* range = device.at ("Globals/PitchBendRange"); range != nullptr && range->child ("Manual") != nullptr)
+            {
+                range->child ("Manual")->set ("Value", num ((double) ch.misc.pitchRange));
+                pitchRange = true;
+            }
+        bool rest = ch.modelParams.size() != imported.modelParams.size() || ! pitchRange;
+        for (std::size_t i = 0; ! rest && i < ch.modelParams.size(); ++i)
+            rest = written.count ((int) i) == 0 && ch.modelParams[i] != imported.modelParams[i];
+        return ! rest;
+    }
+
     bool liveOriginDevice (const EffectSlot& fx, const std::string& where, Node& out)
     {
         if (fx.liveOrigin.empty())
@@ -1197,7 +1239,7 @@ struct Exporter
             note ("Changes made in LYNX to a device imported from Live are not exported (it goes back as imported): " + where);
             return true;
         }
-        bool unmapped = false;
+        bool unmapped = false, inexact = false;
         for (std::size_t i = 0; i < fx.params.size(); ++i)
         {
             if (std::abs (fx.params[i] - t->slot.params[i]) < 1.0e-6f)
@@ -1211,12 +1253,27 @@ struct Exporter
             }
             double best = 0.0;
             if (! liveValueFor (*link, device, (double) fx.params[i], best))
+            {
+                inexact = true;
                 continue;
+            }
             const auto manualValue = manualNode->get ("Value");
-            manualNode->set ("Value", manualValue == "true" || manualValue == "false" ? boolean (best >= 0.5) : num (best));
+            const auto isBool = manualValue == "true" || manualValue == "false";
+            if (isBool)
+                best = best >= 0.5 ? 1.0 : 0.0;
+            // round 191h-A (G-alsExport 874f25): only where the inverse is exact — Live's value read back through the import's
+            // law gives LYNX's value (within a 1/2000 of the control's travel); else the device keeps its imported value
+            if (std::abs ((double) link->value (best) - (double) fx.params[i]) > 5.0e-4)
+            {
+                inexact = true;
+                continue;
+            }
+            manualNode->set ("Value", isBool ? boolean (best >= 0.5) : num (best));
         }
         if (unmapped)
             note ("Settings changed in LYNX that have no counterpart in Live's " + t->from + " are not exported: " + where);
+        if (inexact)
+            note ("Settings changed in LYNX that Live's " + t->from + " cannot hold exactly are not exported (it keeps them as imported): " + where);
         return true;
     }
 
@@ -2629,10 +2686,11 @@ struct Exporter
                     xml::Document doc;
                     if (doc.parse (ch.liveOrigin.xml()) && doc.root())
                     {
-                        addDevice (n, fromElement (doc.root()));
-                        ++result.liveDevicesWritten;
-                        if (liveOriginFingerprint (ch) != ch.liveOrigin.fingerprint)
+                        auto device = fromElement (doc.root());
+                        if (liveOriginFingerprint (ch) != ch.liveOrigin.fingerprint && ! liveInstrumentEdits (doc.root(), ch, device))
                             note ("Changes made in LYNX to an instrument imported from Live are not exported (Live's device goes back as imported): " + ch.name);
+                        addDevice (n, std::move (device));
+                        ++result.liveDevicesWritten;
                     }
                 }
                 else if (rack::isRack (ch)) // (round 183c: an Instrument Rack)
@@ -2984,6 +3042,42 @@ struct Exporter
                                     return x;
                                 };
                             }
+                    break;
+                // round 191h-A (G-alsExport b27041): a parameter of an instrument written back as its Live device (an
+                // Operator's on Tetra, a Meld's on Braid: liveInstrument) — the device parameter's own envelope, the value
+                // in Live's units (both engines keep them: low + v · span, the import's law turned round). The convention
+                // (PointeeId = the parameter's AutomationTarget Id) is the one Live's own saves use for instrument
+                // parameters (Patience's Meld, Drift and Simpler envelopes [DATA])
+                case AutomationTargetKind::channelParam:
+                    if (a.target.index >= 0 && a.target.index < (int) song.channels.size() && liveInstrument (song.channels[(std::size_t) a.target.index]))
+                    {
+                        const auto& ch = song.channels[(std::size_t) a.target.index];
+                        Node* trackNode = nullptr;
+                        for (std::size_t i = 0; i < ordered.size() && trackNode == nullptr; ++i)
+                            if (ordered[i].kind == LiveTrack::Kind::midi && ordered[i].channel == a.target.index && i < trackList->kids.size())
+                                trackNode = &trackList->kids[i];
+                        auto* devices = trackNode != nullptr ? trackNode->at ("DeviceChain/DeviceChain/Devices") : nullptr;
+                        const auto tag = ch.instrument == InstrumentKind::tetra ? "Operator" : "InstrumentMeld";
+                        Node* deviceNode = nullptr;
+                        for (std::size_t k = 0; devices != nullptr && k < devices->kids.size() && deviceNode == nullptr; ++k)
+                            if (devices->kids[k].name == tag)
+                                deviceNode = &devices->kids[k];
+                        if (deviceNode == nullptr)
+                            break;
+                        std::string element;
+                        if (ch.instrument == InstrumentKind::braid)
+                            element = a.target.param >= 0 && a.target.param < braid::paramCount ? braid::liveName (a.target.param) : std::string();
+                        else if (xml::Document origin; origin.parse (ch.liveOrigin.xml()) && origin.root())
+                            for (const auto& link : alsdev::instrumentValueLinks (origin.root()))
+                                if (link.index == a.target.param)
+                                    element = link.path;
+                        const auto& table = ch.instrument == InstrumentKind::tetra ? tetraEngineParams() : braidEngineParams();
+                        const auto* ep = findEngineParam (table, a.target.param);
+                        if (element.empty() || ep == nullptr || (direct = deviceNode->at (element + "/AutomationTarget")) == nullptr)
+                            break;
+                        owner = trackNode;
+                        map = [lo = (double) ep->low, span = (double) (ep->high - ep->low)] (float v) { return lo + std::clamp ((double) v, 0.0, 1.0) * span; };
+                    }
                     break;
                 case AutomationTargetKind::tempo:
                     owner = main;

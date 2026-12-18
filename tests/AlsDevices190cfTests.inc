@@ -516,7 +516,9 @@ TEST (als190cf_filter_saturation_eq_chorus_pan_redux)
            near (pan->slot.params[0] * 64.0, 1.0, 1.0e-5) && shown (pan->slot, 1) == "+50%"); // a quarter note per cycle, half depth
     const auto freePan = als190cf::translate (lfo (180.0, 0));
     CHECK (freePan && autopan::sourceOf (freePan->slot.params[autopan::source]) == autopan::Source::lfo && near (autopan::rateHz (freePan->slot.params[autopan::rate]), 2.0, 1.0e-3));
-    CHECK (! als190cf::translate (lfo (0.0, 1)).has_value() && ! als190cf::translate (lfo (360.0, 0)).has_value()); // a tremolo: not translated
+    // a tremolo (round 191h-A: Fruity PanOMatic's volume LFO, before: not translated)
+    const auto trem = als190cf::translate (lfo (0.0, 1)), trem2 = als190cf::translate (lfo (360.0, 0));
+    CHECK (trem && trem->slot.kind == EffectKind::fruityPanOMatic && trem2 && trem2->slot.kind == EffectKind::fruityPanOMatic);
 
     // Redux: 11025 Hz, 8 bits
     const auto redux = als190cf::translate ("<Redux2 Id=\"8\">" + als190cf::on() + par ("SampleRate", 11025.0) + par ("Jitter", 0.3) + par ("BitDepth", 8) + par ("DryWet", 1.0) + "</Redux2>");

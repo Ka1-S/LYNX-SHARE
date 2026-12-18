@@ -884,6 +884,14 @@ std::optional<Translated> effectFromLiveDevice (const Element& device, const Con
         t.to = "Auto-pan";
         t.approximate = true;
         ok = autoPanToAutoPan (device, context, t);
+        if (! ok) // (round 191h-A) its sides in phase: a tremolo
+        {
+            t = Translated {};
+            t.from = "Auto Pan";
+            t.to = "Fruity PanOMatic (volume LFO)";
+            t.approximate = true;
+            ok = autoPanTremoloTo (device, context, t);
+        }
     }
     else if (tag == "Redux2")
     {
@@ -1038,10 +1046,52 @@ std::optional<Translated> effectFromLiveDevice (const Element& device, const Con
         t.approximate = true;
         ok = phaserFlangerTo (device, t);
     }
+    // ---- lot 8 (round 191h-A) ----
+    else if (tag == "Shifter")
+    {
+        t.from = "Shifter";
+        t.approximate = true;
+        ok = shifterTo (device, context, t);
+    }
+    else if (tag == "FrequencyShifter")
+    {
+        t.from = "Frequency Shifter";
+        t.approximate = true;
+        ok = frequencyShifterTo (device, context, t);
+    }
+    else if (tag == "Phaser")
+    {
+        t.from = "Phaser";
+        t.to = "Fruity Phaser";
+        t.approximate = true;
+        ok = phaserLegacyTo (device, context, t);
+    }
+    else if (tag == "Flanger")
+    {
+        t.from = "Flanger";
+        t.to = "Fruity Flanger";
+        t.approximate = true;
+        ok = flangerLegacyTo (device, context, t);
+    }
+    else if (tag == "FilterDelay")
+    {
+        t.from = "Filter Delay";
+        t.to = "Filter Delay rack (Utility, Echoform)";
+        t.approximate = true;
+        ok = filterDelayToRack (device, context, t);
+    }
+    else if (tag == "AutoShift")
+    {
+        t.from = "Auto Shift";
+        t.to = "LYNX Tune";
+        t.approximate = true;
+        ok = autoShiftToTune (device, t);
+    }
     if (! ok)
         return std::nullopt;
     // round 190xe: lot 7's laws are read from the presets, not yet measured against Live's sound: the report says so
-    if (tag == "Amp" || tag == "Cabinet" || tag == "Pedal" || tag == "Tube")
+    if (tag == "Amp" || tag == "Cabinet" || tag == "Pedal" || tag == "Tube" || tag == "Shifter" || tag == "FrequencyShifter" || tag == "Phaser"
+        || tag == "Flanger" || tag == "FilterDelay" || tag == "AutoShift" || (tag == "AutoPan" && t.slot.kind == EffectKind::fruityPanOMatic) || tag == "AutoPan2")
         t.notes.approximated.push_back ("approximated (its sound is not yet measured against Live's)");
     t.slot.enabled = device.boolean ("On/Manual", true);
     return t;

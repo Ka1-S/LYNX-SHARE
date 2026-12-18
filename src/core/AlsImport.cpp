@@ -6,6 +6,8 @@
 #include "core/ClipEnvelope.h"
 #include "core/AlsDevices.h"
 #include "core/Braid.h"
+#include "core/FmSynth.h"
+#include "core/WavetableSynth.h"
 #include "core/Effects.h"
 #include "core/Rack.h"
 #include "core/LayoutStyle.h"
@@ -1404,6 +1406,20 @@ bool instrumentFrom (Ctx& ctx, const Element& device, ChannelDef& channel, std::
                 ctx.note (&FlpImportReport::partialEffects, "Operator: " + n);
             for (const auto& n : notes.dropped)
                 ctx.note (&FlpImportReport::partialEffects, "Operator: " + n + " (not applied)");
+            // round 191h-A (G-alsImport 5f37f9): envelopes on Operator's parameters move Tetra's (Tetra keeps Operator's
+            // units: the 0..1 automation value is (v − low) / span, as Meld's on Braid)
+            if (depth == 0 && ! ctx.inDrumPad)
+                for (const auto& link : alsdev::instrumentValueLinks (device))
+                {
+                    const auto id = device.path (link.path).path ("AutomationTarget").attr ("Id");
+                    if (id.empty() || ctx.automated.count (id) == 0 || link.index < 0 || link.index >= (int) tetraEngineParams().size())
+                        continue;
+                    const auto& ep = tetraEngineParams()[(std::size_t) link.index];
+                    const auto lo = (double) ep.low, span = std::max (1.0e-9, (double) (ep.high - ep.low));
+                    ctx.channelTargets.push_back ({ id, Target { AutomationTarget { AutomationTargetKind::channelParam, -1, 0, link.index }, ValueMap::plain,
+                                                                 "Operator " + ep.name,
+                                                                 [lo, span] (double v) { return (float) std::clamp ((v - lo) / span, 0.0, 1.0); } } });
+                }
             return true;
         }
     }
@@ -1421,6 +1437,24 @@ bool instrumentFrom (Ctx& ctx, const Element& device, ChannelDef& channel, std::
                 ctx.note (&FlpImportReport::partialEffects, "Wavetable: " + n);
             for (const auto& n : notes.dropped)
                 ctx.note (&FlpImportReport::partialEffects, "Wavetable: " + n + " (not applied)");
+            // round 191h-A (G-alsImport 5f37f9): envelopes on Wavetable's parameters move Helix's (Helix keeps Wavetable's
+            // units: (v − low) / span)
+            if (depth == 0 && ! ctx.inDrumPad)
+            {
+                const auto& names = alsdev::helixLiveNames();
+                const auto& params = helixEngineParams();
+                for (int i = 0; i < (int) names.size() && i < (int) params.size(); ++i)
+                {
+                    const auto id = device.path (names[(std::size_t) i]).path ("AutomationTarget").attr ("Id");
+                    if (id.empty() || ctx.automated.count (id) == 0)
+                        continue;
+                    const auto& ep = params[(std::size_t) i];
+                    const auto lo = (double) ep.low, span = std::max (1.0e-9, (double) (ep.high - ep.low));
+                    ctx.channelTargets.push_back ({ id, Target { AutomationTarget { AutomationTargetKind::channelParam, -1, 0, ep.index }, ValueMap::plain,
+                                                                 "Wavetable " + ep.name,
+                                                                 [lo, span] (double v) { return (float) std::clamp ((v - lo) / span, 0.0, 1.0); } } });
+                }
+            }
             return true;
         }
     }
@@ -1468,6 +1502,28 @@ bool instrumentFrom (Ctx& ctx, const Element& device, ChannelDef& channel, std::
                 ctx.note (&FlpImportReport::partialEffects, tag + ": " + n);
             for (const auto& n : notes.dropped)
                 ctx.note (&FlpImportReport::partialEffects, tag + ": " + n + " (not applied)");
+            return true;
+        }
+    }
+    // (round 191h-A, G-alsImport fa1194) Analog, Collision (its struck bars), Electric: the nearest LYNX instrument, no
+    // engine of their own (core/AlsDevicesLot8.cpp); the report lists the pair as fitted and what has no place
+    if (tag == "UltraAnalog" || tag == "Collision" || tag == "LoungeLizard")
+    {
+        alsdev::Notes notes;
+        ChannelDef c = channel;
+        const auto from = tag == "UltraAnalog" ? std::string ("Analog") : tag == "Collision" ? std::string ("Collision") : std::string ("Electric");
+        const auto ok = tag == "UltraAnalog" ? alsdev::analogToSynth (device, c, ctx.song.bpm, notes)
+                        : tag == "Collision"  ? alsdev::collisionToLynxModel (device, c, notes)
+                                              : alsdev::electricToLynxModel (device, c, notes);
+        if (ok)
+        {
+            channel = std::move (c);
+            ctx.note (&FlpImportReport::partialEffects, from + (channel.instrument == InstrumentKind::lynxModel ? " -> LYNX Model" : " -> built-in synth")
+                                                            + " (settings fitted to LYNX's engine)");
+            for (const auto& n : notes.approximated)
+                ctx.note (&FlpImportReport::partialEffects, from + ": " + n);
+            for (const auto& n : notes.dropped)
+                ctx.note (&FlpImportReport::partialEffects, from + ": " + n + " (not applied)");
             return true;
         }
     }
