@@ -226,6 +226,11 @@
             const auto o = windows::others();
             return pid > 0 && std::any_of (o.begin(), o.end(), [pid] (const windows::Entry& e) { return e.pid == pid; });
         };
+        // (round 191c, integration 6's CI run 4: A never saw B in the registry while B saw A. Both made the settings folder's
+        // "Windows" folder at the same moment and B's mkdir lost the race, so B's entry was never written: LynxWindows'
+        // writeEntry now takes a folder another process made meanwhile. Each side says how long the meeting took.)
+        const auto meetingFrom = juce::Time::getMillisecondCounterHiRes();
+        const auto met = [&] { line ("met after " + juce::String ((juce::Time::getMillisecondCounterHiRes() - meetingFrom) / 1000.0, 1) + " s"); };
         if (isA)
         {
             runKey = myPid;
@@ -238,6 +243,7 @@
                        runKey = parts.joinIntoString (" ");
                        return true;
                    }, 120));
+            met();
             line ("run " + runKey);
             for (const auto& step : steps)
             {
@@ -311,6 +317,7 @@
                        runKey = pid + " " + myPid;
                        return true;
                    }, 120));
+            met();
             line ("run " + runKey);
             mark ("b-ready");
             const auto pasteChecks = [&] (const juce::String& step) {

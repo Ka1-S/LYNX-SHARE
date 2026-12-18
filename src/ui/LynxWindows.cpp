@@ -228,7 +228,11 @@ void deliver (const juce::String& line)
 
 void writeEntry (const Entry& e)
 {
-    if (folder().createDirectory())
+    // (round 191c: two windows started together both make the folder; JUCE's createDirectory fails for the one whose mkdir
+    // comes second (EEXIST), and that window's entry was never written: the other window never listed it. A folder that
+    // exists after the attempt, whoever made it, takes the entry.)
+    const auto dir = folder();
+    if (dir.createDirectory().wasOk() || dir.isDirectory())
         safewrite::replaceWithText (entryFile (e.pid), juce::JSON::toString (toVar (e)));
 }
 
