@@ -157,7 +157,37 @@ TEST (dsp191gb_gms_synced_lfo2_locks_lfo1_from_revision_28)
     const auto p27 = run (prophet, 27, true), p28 = run (prophet, 28, true);
     CHECK (! p27.empty() && noflnatives190rh::rms (p27) > 1e-4);
     CHECK (p27 != p28);
-    CHECK (run (prophet, 27, false) == run (prophet, 28, false)); // (stopped: no song lock)
+    // stopped (GMS reads the transport from the song position moving between blocks: held at 0, no song lock)
+    auto stopped = [&] (int rev) {
+        auto d = *prophet;
+        d.engineRev = rev;
+        auto inst = makeInstrument (d.instrument);
+        std::vector<float> out;
+        if (inst == nullptr)
+            return out;
+        inst->prepare (44100.0);
+        inst->configure (d, 120.0);
+        std::vector<float> l (256), r (256);
+        for (int b = 0; b < 3 * 44100 / 256; ++b)
+        {
+            inst->setSongTempo (0.0);
+            inst->setSongPlaying (false, 96);
+            inst->setSongPosition (0.0);
+            if (b == 0)
+                inst->noteOn (48, 0.8f);
+            if (b == 44100 / 256)
+                inst->noteOff (48);
+            std::fill (l.begin(), l.end(), 0.0f);
+            std::fill (r.begin(), r.end(), 0.0f);
+            inst->render (l.data(), r.data(), 256, 1.0f, 1.0f);
+            out.insert (out.end(), l.begin(), l.end());
+            out.insert (out.end(), r.begin(), r.end());
+        }
+        return out;
+    };
+    const auto s27 = stopped (27);
+    CHECK (noflnatives190rh::rms (s27) > 1e-4);
+    CHECK (s27 == stopped (28));
     CHECK (run (epic, 27, true) == run (epic, 28, true));         // (no synced LFO 2: nothing moves)
     std::printf ("  Prophet Alive rms revision 27 %.5f, 28 %.5f\n", noflnatives190rh::rms (p27), noflnatives190rh::rms (p28));
 }
