@@ -1018,7 +1018,10 @@ private:
             }
             baseKey = std::move (key);
             baseImage = {};
-            baseUsable = ! baseOverlapsEarlierItem (fx); // (and then the whole-paint check below)
+            // (round 190zy, lead: Gemini Doubler draws its fader's track past the fader's own rectangle, over a section's rim
+            // in one state (every parameter at 0: 224 px up to 86 levels in the base check); the overlap rule cannot see the
+            // track, so its editor keeps the straight paint)
+            baseUsable = ! baseOverlapsEarlierItem (fx) && kind != EffectKind::geminiDoubler; // (and then the whole-paint check below)
             if (! baseUsable) // (remembered as refused: later paints of this layout skip the key's header picture)
             {
                 baseCheckedKey = baseKey;
