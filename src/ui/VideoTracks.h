@@ -102,6 +102,10 @@ public:
     // Shot routes / tests (rollup 0.1.31 step 3, #193 flake): waits until every thumbnail strip asked for so far is made
     // (they come from a background thread). False when one is still being made after `timeoutMs`.
     static bool waitForThumbnails (int timeoutMs);
+    // round 191i (C-videoTracks 2da502): the header menu of video track `track` and the lane menu at clip `clip` (-1: an
+    // empty spot) and x, as built (checks; nothing opens)
+    juce::PopupMenu headerMenuForCheck (int track);
+    juce::PopupMenu laneMenuForCheck (int track, int clip, int x);
 
 private:
     void timerCallback() override;
@@ -117,6 +121,8 @@ private:
     int xOf (double songSeconds) const;
     void showMenu (const Hit& hit, juce::Point<int> at);
     void showHeaderMenu (int track);
+    juce::PopupMenu laneMenu (const Hit& hit, juce::Point<int> at); // (round 191i: builders of the two menus above)
+    juce::PopupMenu headerMenu (int track);
     void extractAudio (int track, int clip);
 
     AudioEngine& engine;

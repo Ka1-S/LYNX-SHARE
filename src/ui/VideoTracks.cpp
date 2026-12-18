@@ -1160,7 +1160,15 @@ void VideoLanesView::showHeaderMenu (int track)
 {
     if (track < 0)
         return;
+    headerMenu (track).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+}
+
+// round 191i (C-videoTracks 2da502): the header and lane menus are builders, so the checks name and run their rows
+juce::PopupMenu VideoLanesView::headerMenu (int track)
+{
     juce::PopupMenu m;
+    if (track < 0 || track >= (int) engine.getSong().videoTracks.size())
+        return m;
     const auto& song = engine.getSong();
     m.addItem (tr ("Rename and color..."), [this, track] {
         const auto& s = engine.getSong();
@@ -1198,10 +1206,29 @@ void VideoLanesView::showHeaderMenu (int track)
                 s.videoTracks.erase (s.videoTracks.begin() + track);
         });
     });
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+    return m;
 }
 
 void VideoLanesView::showMenu (const Hit& h, juce::Point<int> at)
+{
+    laneMenu (h, at).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+}
+
+juce::PopupMenu VideoLanesView::headerMenuForCheck (int track)
+{
+    return headerMenu (track);
+}
+
+juce::PopupMenu VideoLanesView::laneMenuForCheck (int track, int clip, int x)
+{
+    Hit h;
+    h.track = track;
+    h.clip = clip;
+    h.part = clip >= 0 ? Hit::body : Hit::none;
+    return laneMenu (h, { x, 0 });
+}
+
+juce::PopupMenu VideoLanesView::laneMenu (const Hit& h, juce::Point<int> at)
 {
     juce::PopupMenu m;
     const auto& song = engine.getSong();
@@ -1300,7 +1327,7 @@ void VideoLanesView::showMenu (const Hit& h, juce::Point<int> at)
     m.addItem (tr ("Burn-in timecode"), true, song.video.burnIn, [this] {
         engine.editSong (undonames::Action::videoSettings, [] (Song& s) { s.video.burnIn = ! s.video.burnIn; });
     });
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+    return m;
 }
 
 void VideoLanesView::extractAudio (int track, int clipIndex)
