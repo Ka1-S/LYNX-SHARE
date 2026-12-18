@@ -4174,9 +4174,9 @@ void PlaylistComponent::paintStemProgress (juce::Graphics& g)
     if (clip.getWidth() < 4 || clip.getHeight() < 6)
         return;
     const auto bar = clip.toFloat().reduced (2.0f, 0.0f).removeFromBottom (5.0f).withTrimmedBottom (2.0f);
-    g.setColour (colour::bg0.withAlpha (0.75f));
+    g.setColour (theme::colour::bg0.withAlpha (0.75f));
     g.fillRect (bar);
-    g.setColour (colour::accent.withAlpha (shown.progress < 0.0 ? 0.35f : 1.0f));
+    g.setColour (theme::colour::accent.withAlpha (shown.progress < 0.0 ? 0.35f : 1.0f));
     g.fillRect (shown.progress < 0.0 ? bar : bar.withWidth (bar.getWidth() * (float) juce::jlimit (0.0, 1.0, shown.progress)));
 }
 

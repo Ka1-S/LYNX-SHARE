@@ -15,8 +15,11 @@
         };
         const auto settle = [] (int ms) {
             const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
-            while (juce::Time::getMillisecondCounter() < end)
-                juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+            do
+            {
+                for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                juce::Thread::sleep (2);
+            } while (juce::Time::getMillisecondCounter() < end);
         };
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
 
@@ -182,8 +185,11 @@
         };
         const auto settle = [] (int ms) {
             const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
-            while (juce::Time::getMillisecondCounter() < end)
-                juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+            do
+            {
+                for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                juce::Thread::sleep (2);
+            } while (juce::Time::getMillisecondCounter() < end);
         };
         {
             layoutstyle::setCurrent (layoutstyle::Style::pattern);
