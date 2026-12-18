@@ -569,6 +569,12 @@
 #    DejaVu Sans) where a fresh LYNX counts none. clearTypefaceCache now raises a generation, and each of those caches
 #    empties itself at its next use when the generation moved. Nothing else changes: the same lines are shaped again.
 
+# 421. (round 191c, issue #530) Linux / BSD only, juce_gui_basics/native/juce_Windowing_linux.cpp: Displays::findDisplays takes
+#    its list from juce::lynxDisplaysForChecks when that function is set (physical areas and scales, as XWindowSystem makes
+#    them; updateToLogical then runs as for the X server's). Only the self-test sets it, to run a reporter's monitor layout
+#    (issue #530: three monitors with mixed scales under XWayland) through JUCE's own mapping and menu placement; unset, it
+#    changes nothing.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
