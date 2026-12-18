@@ -168,7 +168,7 @@ retry_cells () { # run number; the cells perf_gate.py listed
   calibrate "$n-b"
 }
 
-echo "perf-gate: $mode, profile $PROFILE, results in $OUT; perfbench $PERFBENCH; app ${LYNX_APP:-none}; extra: ${EXTRA[*]:-none}"
+echo "perf-gate: $mode, profile $PROFILE, results in $OUT; perfbench $([ "$mode" = lto ] && echo "(the two LTO builds, below)" || echo "$PERFBENCH"); app ${LYNX_APP:-none}; extra: ${EXTRA[*]:-none}"
 case $mode in
   measure) measure_all 1; python3 scripts/perf_gate.py collect "$OUT" > /dev/null; echo "perf-gate: $OUT/results.json" ;;
   update) measure_all 1; measure_all 2; mkdir -p "$(dirname "$BASELINE")"; python3 scripts/perf_gate.py update "$OUT" "$BASELINE" ;;
