@@ -506,7 +506,6 @@ int flControlCount (EffectKind kind) noexcept
         case EffectKind::vintagePhaser: return vintagePhaserParamCount;
         case EffectKind::flPitchShifter: return psfl::numParams; // (the 13 knobs, engine, detector, tempo sync: all FL's)
         case EffectKind::luxeVerb: return luxeVerbParamCount;   // (the 49 controls and the 4 sync switches; the Space engine is LYNX's)
-        case EffectKind::distructor: return distructor::effectParams; // (round 191f: In / Mix / Out x 4 and the clipper, all in FL's state)
         default: return -1;
     }
 }
@@ -525,16 +524,20 @@ bool onlyFlSettings (const EffectSlot& s, int count)
 
 std::optional<std::pair<std::string, std::vector<std::uint8_t>>> freshNativeState (const EffectSlot& s)
 {
+    // round 191f (190zz-A's note): an edited Distructor (modules moved / added / removed, gains changed) as FL's own: its
+    // modules live in the slot's state, so a slot without one has nothing to write (not one of freshNativeKinds)
+    if (s.kind == EffectKind::distructor)
+    {
+        if (auto st = distructor::flStateOf (s.state.vec(), s.params.data()); ! st.empty())
+            return std::pair<std::string, std::vector<std::uint8_t>> { "Distructor", std::move (st) };
+        return std::nullopt;
+    }
     if (! onlyFlSettings (s, flControlCount (s.kind)))
         return std::nullopt;
     using P = std::pair<std::string, std::vector<std::uint8_t>>;
     const auto& p = s.params;
     switch (s.kind)
     {
-        case EffectKind::distructor: // (round 191f, 190zz-A's note: an edited Distructor, its modules moved / added / removed)
-            if (auto st = distructor::flStateOf (s.state.vec(), p.data()); ! st.empty())
-                return P { "Distructor", st };
-            return std::nullopt;
         case EffectKind::fruityBalance: return P { "Fruity Balance", flstate::balance (p) };
         case EffectKind::fruityPanOMatic: return P { "Fruity PanOMatic", flstate::panOMatic (p) };
         case EffectKind::fruitySend: return P { "Fruity Send", flstate::send (p) };
