@@ -11355,7 +11355,10 @@ void MainComponent::confirmDiscard (std::function<void()> then)
         return;
     }
     afterDiscardQuestion = std::move (guarded);
-    if (discardQuestion != nullptr && discardQuestion->isCurrentlyModal())
+    // (round 191c, integration 6's item 5: any question still open answers the request, also one that is not the foremost
+    // modal (a popup above it); only the foremost one did, so a second question window could be made and answered after
+    // the first had taken the request. A question already answered is no longer in the modal stack.)
+    if (discardQuestion != nullptr && discardQuestion->isCurrentlyModal (false))
     {
         discardQuestion->toFront (true);
         return;

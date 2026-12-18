@@ -489,6 +489,37 @@
                 }
             check ("408 the question from the toolbar's Open project, File > New and a dropped project, answered Cancel / Discard / Save, asked twice", allOk, why);
 
+            // round 191c (integration 6's item 5, monkey seed 3212): a second request while the question is open but not the
+            // foremost modal (a window above it) still stacks no second question; the one question answers it
+            {
+                Ui u;
+                makeUi (u);
+                edit (u);
+                u.main->newProjectForCheck();
+                settle (20);
+                juce::Component::SafePointer<juce::Component> q (u.main->discardQuestionForCheck());
+                auto* above = new juce::AlertWindow ("191c", "above the question", juce::MessageBoxIconType::NoIcon);
+                above->enterModalState (true, nullptr, true);
+                settle (10);
+                const auto notForemost = q != nullptr && ! q->isCurrentlyModal() && q->isCurrentlyModal (false);
+                const auto before = modals();
+                u.main->newProjectForCheck();
+                u.main->chooseFileToOpenForCheck();
+                settle (10);
+                const auto one = modals() == before && u.main->discardQuestionForCheck() == q.getComponent();
+                above->exitModalState (0);
+                settle (20);
+                if (q != nullptr)
+                    q->exitModalState (0); // Cancel: nothing runs, the project stays as it is
+                settle (60);
+                const auto answered = q == nullptr && u.main->discardQuestionForCheck() == nullptr && u.engine.isModified();
+                closeModals();
+                check ("191c a popup above the discard question: a second and third request stack no second question; one answer ends it",
+                       notForemost && one && answered,
+                       juce::String (notForemost ? "" : "the question was not under the popup; ") + (one ? "" : "a second question window; ")
+                           + (answered ? "" : "the question did not end with its answer"));
+            }
+
             // the window closed while the question is open: the answer comes after it, and runs nothing
             {
                 auto u = std::make_unique<Ui>();
