@@ -6545,6 +6545,11 @@ void BrowserComponent::waitForListing (int)
     // the tree lists folders synchronously when they open
 }
 
+bool BrowserComponent::waitForSearchIndexForSnapshot (int timeoutMs)
+{
+    return searcher->service->waitIdle (timeoutMs);
+}
+
 void BrowserComponent::resized()
 {
     auto area = getLocalBounds().reduced (4);

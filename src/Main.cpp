@@ -36495,6 +36495,21 @@ private:
             }
             text << "settled " << settle << " ms after the open (LYNX_PAINTBENCH_SETTLE)\n";
         }
+        // LYNX_PAINTBENCH_FREEZE=1 (round 191d, notes C3: the "desktop" frame came out in several states from run to run): the
+        // toolbar's RAM read-out shows a fixed 512 MB (it read "-" or the process's own size, ~35 px of every view), and the
+        // run waits until the Browser's search index has finished its pass (its counters changed while it walked the
+        // folders). Opt-in like LYNX_PAINTBENCH_WAVEFORMS, so a build that has it compares fairly with one that has not.
+        if (juce::SystemStats::getEnvironmentVariable ("LYNX_PAINTBENCH_FREEZE", {}) == "1")
+        {
+            lynx::toolbar::PerformanceMeter::benchMemory = (std::int64_t) 512 * 1024 * 1024;
+            ui.setMetersForSnapshot (0.0, lynx::toolbar::PerformanceMeter::benchMemory, 0);
+            const auto indexed = ui.getBrowserForSnapshot().waitForSearchIndexForSnapshot (60000);
+           #if JUCE_LINUX || JUCE_WINDOWS
+            while (juce::detail::dispatchNextMessageOnSystemQueue (true)) {}
+           #endif
+            offline.dispatchPendingMessages();
+            text << "frozen RAM read-out 512 MB, search index " << (indexed ? "idle" : "still busy after 60 s") << " (LYNX_PAINTBENCH_FREEZE)\n";
+        }
         const auto& song = offline.getSong();
         text << "channels " << (int) song.channels.size() << ", patterns " << (int) song.patterns.size() << ", playlist clips " << (int) song.playlist.size()
              << ", inserts " << (int) song.mixer.size() << "\n";

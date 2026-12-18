@@ -1098,7 +1098,7 @@ void PerformanceMeter::setValues (double cpu01, std::int64_t memoryBytes, int po
 {
     cpu = cpu01;
     cpuSmoothed = cpuSmoothed <= 0.0 ? cpu01 : cpuSmoothed * 0.8 + cpu01 * 0.2;
-    memory = memoryBytes;
+    memory = benchMemory > 0 ? benchMemory : memoryBytes;
     voices = polyphony;
     peakVoices = juce::jmax (peakVoices, polyphony);
     // FL's CPU graph (round 190kn): one point per update, the newest on the right
