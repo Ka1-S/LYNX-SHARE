@@ -981,6 +981,15 @@ bool threeOscState (Ctx& ctx, const flm::Module& m, ChannelDef& c)
     put (0x60 + 0x168, std::clamp (rnd (7.0 * v (110)), 0, 7));
     if (! threeOscStateUsable (state))
         return false;
+    // Round 191k-A: inside FL, Free Run (146…148) as LYNX's version-15 state (core/ThreeOsc.cpp Params::freeRun; FL's
+    // .flp import keeps it at ChannelDef::engineRev 32 on). A .flm import keeps version 14 (FLM's own counter not measured)
+    const bool freeRun[3] = { v (146) > 0.5, v (147) > 0.5, v (148) > 0.5 };
+    if (ctx.options.insideFl && (freeRun[0] || freeRun[1] || freeRun[2]))
+    {
+        put (0, 15);
+        state.resize (state.size() + 4, 0);
+        put (460, (freeRun[0] ? 1 : 0) | (freeRun[1] ? 2 : 0) | (freeRun[2] ? 4 : 0));
+    }
 
     c.instrument = InstrumentKind::threeosc;
     c.pluginState = std::move (state);
@@ -1020,6 +1029,11 @@ bool threeOscState (Ctx& ctx, const flm::Module& m, ChannelDef& c)
     misc.velocity.pan = (float) std::clamp (8.0 * (v (126) - 0.5), -1.0, 1.0);
     misc.velocity.modX = (float) (2.0 * (v (127) - 0.5));
     misc.velocity.modY = (float) (2.0 * (v (128) - 0.5));
+    if (ctx.options.insideFl && v (126) != 0.5) // (round 191k-A: FLM's own velocity -> pan law, core/Song.h NoteTracking)
+    {
+        misc.velocity.flmPan = (float) (4.0 * (v (126) - 0.5));
+        misc.velocity.flmMid = (float) (0.1 * (std::exp (2.2480268 * v (125)) - 1.0));
+    }
     misc.echo.echoes = std::clamp (rnd (9.0 * v (130) + 1.0), 1, 10);
     misc.echo.feedback = (float) (2.0 * v (131));
     misc.echo.timeBeats = (float) std::clamp (2.0 * v (132), 1.0 / 192.0, 16.0);
@@ -1050,7 +1064,7 @@ bool threeOscState (Ctx& ctx, const flm::Module& m, ChannelDef& c)
         partial = chord > 0 || v (140) >= 1.0 || rnd (6.0 * v (142)) == 0 || rnd (6.0 * v (142)) > 4; // a named chord, Hold, ranges LYNX lacks
     }
     for (std::size_t k = 0; k < 3; ++k) // a custom shape without a file (round 190dw item 4: else it is read), Free Run
-        partial = partial || (rnd (6.0 * v (1 + k)) == 6 && c.samplePath.empty()) || v (146 + k) > 0.5;
+        partial = partial || (rnd (6.0 * v (1 + k)) == 6 && c.samplePath.empty()) || (v (146 + k) > 0.5 && ! ctx.options.insideFl);
     partial = partial || 2.0 * v (114) * threeOscFlmLevel > 4.0;
     ctx.note (&FlpImportReport::converted, "FL Studio Mobile: 3x Osc");
     if (partial)

@@ -344,7 +344,7 @@ TEST (tools190zkc_slice_modes_only_from_revision_22)
     }
     sampler.flStretchMode = 5; // (Auto stays as it was)
     CHECK (lynx::stretchOptionsOf (sampler, 22).flSliceMode == 0);
-    CHECK (lynx::ChannelDef {}.engineRev == 28); // (round 191g: 28; round 190zz-B: 27; round 190zv: 24; round 190zq-A2: 23)
+    CHECK (lynx::ChannelDef {}.engineRev == 32); // (round 191k-A: 32; round 191g: 28; round 190zz-B: 27; round 190zv: 24; round 190zq-A2: 23)
     // an old channel's stretch renders bit-identical to the stretch without the options' new field
     std::vector<float> x (44100, 0.0f);
     for (int i = 0; i < 4; ++i)

@@ -98,7 +98,10 @@ public:
     {
         rate = sampleRate > 0.0 ? sampleRate : 48000.0;
         for (int r = 0; r < 5; ++r)
+        {
+            stft[(std::size_t) r].setDeferred (deferred); // (round 191k-A)
             stft[(std::size_t) r].prepare (frameSizeOf (r));
+        }
         // the spectral delay's ring: frames × bins is the same at every resolution (2 · seconds · rate per channel)
         ringCells = (std::size_t) (2.0 * maxDelaySeconds * rate) + (std::size_t) maxFrame * 8;
         ringL.assign (ringCells, {});
@@ -112,8 +115,8 @@ public:
         sprayR.assign ((std::size_t) bins, 0.0f);
         tmpL.assign ((std::size_t) bins, {});
         tmpR.assign ((std::size_t) bins, {});
-        dry.assign ((std::size_t) maxFrame, {});
-        pad.assign ((std::size_t) maxFrame, {});
+        dry.assign ((std::size_t) maxLatency, {});
+        pad.assign ((std::size_t) maxLatency, {});
         reset();
     }
     void reset() noexcept
@@ -140,7 +143,15 @@ public:
         timesValid = false;
     }
     // always the largest frame's latency (it does not change with Resolution: the smaller frames wait the difference)
-    int latency() const noexcept { return maxFrame; }
+    int latency() const noexcept { return deferred ? maxLatency : maxFrame; }
+
+    // Round 191k-A (EffectSlot::engineRev 32, owner decision A2, M-nativeCpu:4.5 / B-Timeprism:2.0): from 32 every frame's
+    // work is spread over the next hop (spectral::Stft's deferred mode) and the largest frame's hop is added to the
+    // latency (4096 + 1024 samples, reported to PDC): Ultra's 4096-sample frame no longer lands whole in the host block
+    // where its hop ends (~88x the other blocks at 128 samples). The output is the one below 32, one hop (1024 samples)
+    // later, bit for bit. Before prepare().
+    void setRevision (int rev) noexcept { deferred = rev >= 32; }
+    bool isDeferred() const noexcept { return deferred; }
 
     void process (float* l, float* r, int n, const float* p, double bpm) noexcept
     {
@@ -158,6 +169,7 @@ public:
         }
         auto& s = stft[(std::size_t) res];
         const auto N = s.frameSize();
+        const auto dryLen = latency(), padLen = dryLen - s.latency(); // (below 32: maxFrame and maxFrame − N)
         const auto inGain = std::clamp (p[input], 0.0f, 1.0f);
         const auto wet = std::clamp (p[mix], 0.0f, 1.0f);
         const auto dryGain = (float) dryLaw (wet), wetGain = (float) wetLaw (wet);
@@ -171,20 +183,26 @@ public:
                 auto& d = dry[(std::size_t) dryPos];
                 dl[i] = d[0], dr[i] = d[1];
                 d = { l[pos + i], r[pos + i] };
-                dryPos = (dryPos + 1) % maxFrame;
+                dryPos = (dryPos + 1) % dryLen;
                 l[pos + i] *= inGain;
                 r[pos + i] *= inGain;
             }
-            s.process (l + pos, r + pos, c, [&] (spectral::cpx* L, spectral::cpx* R) { frame (L, R, s, p, bpm); });
+            if (deferred)
+            {
+                Job job { *this, s, p, bpm };
+                s.processDeferred (l + pos, r + pos, c, job);
+            }
+            else
+                s.process (l + pos, r + pos, c, [&] (spectral::cpx* L, spectral::cpx* R) { frame (L, R, s, p, bpm); });
             for (int i = 0; i < c; ++i)
             {
                 // a smaller frame waits the difference to the latency
-                if (N < maxFrame)
+                if (padLen > 0)
                 {
                     auto& w = pad[(std::size_t) padPos];
                     const auto wl = w[0], wr = w[1];
                     w = { l[pos + i], r[pos + i] };
-                    padPos = (padPos + 1) % (maxFrame - N);
+                    padPos = (padPos + 1) % padLen;
                     l[pos + i] = wl, r[pos + i] = wr;
                 }
                 l[pos + i] = l[pos + i] * wetGain + dl[i] * dryGain;
@@ -222,10 +240,18 @@ public:
     void rest (int n, const float* p) noexcept
     {
         auto& s = stft[(std::size_t) current];
-        const auto N = s.frameSize(), hop = s.hopSize();
-        dryPos = (int) (((std::int64_t) dryPos + n) % maxFrame);
-        if (N < maxFrame)
-            padPos = (int) (((std::int64_t) padPos + n) % (maxFrame - N));
+        const auto hop = s.hopSize();
+        const auto dryLen = latency(), padLen = dryLen - s.latency();
+        dryPos = (int) (((std::int64_t) dryPos + n) % dryLen);
+        if (padLen > 0)
+            padPos = (int) (((std::int64_t) padPos + n) % padLen);
+        if (deferred)
+        {
+            // (round 191k-A: the frames' time-only moves come from their passes, run with no spectrum)
+            Job job { *this, s, p, 0.0 };
+            s.skipDeferred (n, job);
+            return;
+        }
         const auto frames = s.skip (n);
         const auto fz = on (p[freezerOn]), dl = on (p[delayOn]);
         const auto hz = shiftHz (p[shift]);
@@ -245,6 +271,7 @@ public:
 
 private:
     static constexpr int slots = 8, block = 256;
+    static constexpr int maxLatency = maxFrame + maxFrame / 4; // (round 191k-A: the deferred mode's, Ultra's hop added)
     struct Freeze
     {
         bool active = false;
@@ -546,6 +573,425 @@ private:
         }
         ++frameIndex;
     }
+
+    // ---- round 191k-A: the frame in passes (spectral::Stft's deferred mode) ----------------------------------------
+    // frame() cut into passes over the bins, each the same operations on the same values in the same order as frame()'s
+    // loops (a bin's work never reads another bin's result of the same pass, except where a pass ends first: the
+    // delay's reads before its writes, the onset's sums before the freezer's decisions). The settings are the frame's
+    // own (the call where its hop ended, as frame() had them). With no spectrum (a skipped frame of zeros) a pass moves
+    // only what rest() moves: the delay's shift phase, the freezer's clock; end() counts the frame.
+    enum PassKind { delayTimesPass, delayReadPass, delayWritePass, flowPass, phasePass, outPass };
+    struct Plan
+    {
+        int count = 0;
+        std::array<PassKind, 8> kind {};
+        std::array<int, 8> cost {};
+    };
+    struct Job
+    {
+        Engine& e;
+        const spectral::Stft& s;
+        const float* p;
+        double bpm;
+        void begin() noexcept { e.frameBegin (s, p, bpm); }
+        int passes() const noexcept { return e.plan.count; }
+        int passUnits (int) const noexcept { return e.fBins; }
+        int passCost (int i) const noexcept { return e.plan.cost[(std::size_t) i]; }
+        void pass (spectral::cpx* L, spectral::cpx* R, int i, int k0, int k1) noexcept { e.framePass (L, R, e.plan.kind[(std::size_t) i], k0, k1); }
+        void end() noexcept { ++e.frameIndex; }
+    };
+
+    void frameBegin (const spectral::Stft& s, const float* p, double bpm) noexcept
+    {
+        std::copy (p, p + count, fp.begin());
+        fBpm = bpm;
+        fN = s.frameSize(), fHop = s.hopSize(), fBins = s.bins();
+        plan.count = 0;
+        const auto add = [this] (PassKind k, int cost) {
+            plan.kind[(std::size_t) plan.count] = k;
+            plan.cost[(std::size_t) plan.count++] = cost;
+        };
+        const auto addDelay = [&] {
+            const auto hopS = hopSeconds (fHop);
+            fMaxFrames = (int) (ringCells / (std::size_t) fBins);
+            fKey = { delaySeconds (fp.data(), fBpm), tiltOf (fp[tilt]), sprayOf (fp[spray]), maskOf (fp[mask]),
+                     (double) std::clamp (fp[stereo], 0.0f, 1.0f), hopS, (double) fBins, (double) fN, (double) fMaxFrames };
+            if (! (timesValid && fKey == timesKey))
+                add (delayTimesPass, 300);
+            add (delayReadPass, 29);
+            add (delayWritePass, 48);
+        };
+        const auto addFreezer = [&] {
+            int active = 0;
+            for (const auto& f : freezes)
+                active += f.active ? 1 : 0;
+            add (flowPass, 80);
+            add (phasePass, 275 + (refineLeft > 0 ? 180 : 0));
+            add (outPass, 7 + 150 * active);
+        };
+        const auto fz = on (fp[freezerOn]), dl = on (fp[delayOn]);
+        if (on (fp[order]))
+        {
+            if (dl)
+                addDelay();
+            if (fz)
+                addFreezer();
+        }
+        else
+        {
+            if (fz)
+                addFreezer();
+            if (dl)
+                addDelay();
+        }
+    }
+
+    void framePass (spectral::cpx* L, spectral::cpx* R, PassKind kind, int k0, int k1) noexcept
+    {
+        const auto N = fN, hop = fHop, bins = fBins;
+        const auto* p = fp.data();
+        switch (kind)
+        {
+            case delayTimesPass:
+            {
+                // delayTimes()'s loop
+                if (L == nullptr)
+                    return;
+                if (k0 == 0)
+                    timesKey = fKey, timesValid = true;
+                const auto tl = fKey[1], sp = fKey[2], mk = fKey[3], st = fKey[4], hopS = fKey[5], T = fKey[0];
+                const auto tiltR = tl * (1.0 - 2.0 * st);
+                for (int k = k0; k < k1; ++k)
+                {
+                    const auto hz = std::max (1.0, (double) k * rate / N);
+                    const auto x = std::clamp (std::log2 (hz / 20.0) / 10.0, 0.0, 1.0);
+                    const auto w = maskWeight (x, mk);
+                    const auto sprayLs = sp * w * sprayL[(std::size_t) k];
+                    const auto sprayRs = sp * w * ((1.0 - st) * sprayL[(std::size_t) k] + st * sprayR[(std::size_t) k]);
+                    const auto dL = T + tiltOffset (x, tl, mk) + sprayLs, dR = T + tiltOffset (x, tiltR, mk) + sprayRs;
+                    delayOffL[(std::size_t) k] = std::clamp ((int) std::lround (dL / hopS), 1, fMaxFrames - 1);
+                    delayOffR[(std::size_t) k] = std::clamp ((int) std::lround (dR / hopS), 1, fMaxFrames - 1);
+                }
+                return;
+            }
+            case delayReadPass:
+            {
+                // delay()'s set-up and its reads
+                if (k0 == 0)
+                {
+                    const auto hz = shiftHz (p[shift]);
+                    turnShift (hz, hop);
+                    if (L == nullptr)
+                        return;
+                    const auto fb = std::clamp (p[feedback], 0.0f, 1.0f);
+                    const auto dmix = std::clamp (p[delayMix], 0.0f, 1.0f);
+                    dFb = fb, dDry = (float) dryLaw (dmix), dWet = (float) wetLaw (dmix);
+                    dSlot = (std::size_t) (frameIndex % fMaxFrames);
+                    dWhole = (int) std::lround (hz * N / rate);
+                    dStill = dWhole == 0 && hz == 0.0;
+                    dTurn = std::polar (1.0f, (float) shiftPhase);
+                    dNow = (int) (frameIndex % fMaxFrames);
+                }
+                if (L == nullptr)
+                    return;
+                const auto maxFrames = fMaxFrames, now = dNow;
+                const int* const offL = delayOffL.data();
+                const int* const offR = delayOffR.data();
+                const spectral::cpx* const rL = ringL.data();
+                const spectral::cpx* const rR = ringR.data();
+                spectral::cpx* const tL = tmpL.data();
+                spectral::cpx* const tR = tmpR.data();
+                for (int k = k0; k < k1; ++k)
+                {
+                    auto fl = now - offL[k], fr = now - offR[k];
+                    fl += fl < 0 ? maxFrames : 0;
+                    fr += fr < 0 ? maxFrames : 0;
+                    tL[k] = rL[(std::size_t) fl * (std::size_t) bins + (std::size_t) k];
+                    tR[k] = rR[(std::size_t) fr * (std::size_t) bins + (std::size_t) k];
+                }
+                return;
+            }
+            case delayWritePass:
+            {
+                if (L == nullptr)
+                    return;
+                const auto fb = dFb, dry = dDry, wet = dWet;
+                const auto whole = dWhole;
+                const auto turn = dTurn;
+                const auto still = dStill;
+                const spectral::cpx* const tL = tmpL.data();
+                const spectral::cpx* const tR = tmpR.data();
+                spectral::cpx* const wL = ringL.data() + dSlot * (std::size_t) bins;
+                spectral::cpx* const wR = ringR.data() + dSlot * (std::size_t) bins;
+                for (int k = k0; k < k1; ++k)
+                {
+                    spectral::cpx sl {}, sr {};
+                    if (still)
+                        sl = tL[k], sr = tR[k];
+                    else if (const auto from = k - whole; from > 0 && from < bins - 1)
+                        sl = tL[from] * turn, sr = tR[from] * turn;
+                    wL[k] = L[k] + fb * sl;
+                    wR[k] = R[k] + fb * sr;
+                    L[k] = L[k] * dry + sl * wet;
+                    R[k] = R[k] * dry + sr * wet;
+                }
+                return;
+            }
+            case flowPass:
+            {
+                // freezer()'s onset sums
+                if (L == nullptr)
+                    return;
+                if (k0 == 0)
+                    fFlux = 0.0f, fTotal = 1.0e-9f;
+                auto flux = fFlux, total = fTotal; // (the same sums in the same order, in registers)
+                float* const last = lastMag.data();
+                for (int k = std::max (k0, 1); k < k1; ++k)
+                {
+                    const auto m = std::abs (L[k]) + std::abs (R[k]);
+                    flux += std::max (0.0f, m - last[k]);
+                    total += m;
+                    last[k] = m;
+                }
+                fFlux = flux, fTotal = total;
+                return;
+            }
+            case phasePass:
+            {
+                // freezer()'s decisions, then the captures' spectra (store()) and the input's phases
+                if (k0 == 0)
+                {
+                    if (L == nullptr)
+                    {
+                        sinceFreeze += hopSeconds (hop);
+                        return;
+                    }
+                    decide (bins, hop, N, p, fBpm);
+                }
+                if (L == nullptr)
+                    return;
+                float* const lastL = lastPhL.data();
+                float* const lastR = lastPhR.data();
+                if (storeA < 0 && storeB < 0)
+                {
+                    for (int k = k0; k < k1; ++k)
+                        lastL[k] = std::arg (L[k]), lastR[k] = std::arg (R[k]);
+                    return;
+                }
+                for (int k = k0; k < k1; ++k)
+                {
+                    const auto phL = std::arg (L[k]), phR = std::arg (R[k]);
+                    for (const auto slot : { storeA, storeB })
+                    {
+                        if (slot < 0)
+                            continue;
+                        const auto o = (std::size_t) slot * (std::size_t) bins + (std::size_t) k;
+                        const auto expected = (float) (2.0 * spectral::pi * k * hop / N);
+                        frozenMagL[o] = std::abs (L[k]);
+                        frozenMagR[o] = std::abs (R[k]);
+                        frozenDphL[o] = expected + princarg (phL - lastPhL[(std::size_t) k] - expected);
+                        frozenDphR[o] = expected + princarg (phR - lastPhR[(std::size_t) k] - expected);
+                        phaseL[o] = phL;
+                        phaseR[o] = phR;
+                    }
+                    lastL[k] = phL, lastR[k] = phR;
+                }
+                return;
+            }
+            case outPass:
+            {
+                // freezer()'s output: the input, silence, or the sum of the freezes
+                if (L == nullptr)
+                    return;
+                if (k0 == 0)
+                {
+                    bool any = false;
+                    for (const auto& f : freezes)
+                        any = any || f.active;
+                    outMode = any ? 2 : (! on (p[freezeMode]) || ! on (p[freeze]) ? 0 : 1);
+                    sounding = 0;
+                    if (any)
+                    {
+                        everFrozen = true;
+                        const auto hopS = hopSeconds (hop);
+                        for (std::size_t i = 0; i < freezes.size(); ++i)
+                        {
+                            auto& f = freezes[i];
+                            if (! f.active)
+                                continue;
+                            stepFade (f, hopS);
+                            if (f.active)
+                                soundingSlot[(std::size_t) sounding++] = (int) i;
+                        }
+                    }
+                }
+                if (outMode == 0)
+                    return;
+                if (outMode == 1)
+                {
+                    for (int k = k0; k < k1; ++k)
+                        L[k] = R[k] = {};
+                    return;
+                }
+                for (int k = k0; k < k1; ++k)
+                {
+                    spectral::cpx sumL {}, sumR {};
+                    for (int i = 0; i < sounding; ++i)
+                    {
+                        const auto& f = freezes[(std::size_t) soundingSlot[(std::size_t) i]];
+                        const auto g = f.level;
+                        const auto o = (std::size_t) f.slot * (std::size_t) bins + (std::size_t) k;
+                        auto& pl = phaseL[o];
+                        auto& pr = phaseR[o];
+                        pl = princarg (pl + frozenDphL[o]);
+                        pr = princarg (pr + frozenDphR[o]);
+                        sumL += std::polar (frozenMagL[o] * g, pl);
+                        sumR += std::polar (frozenMagR[o] * g, pr);
+                    }
+                    L[k] = sumL, R[k] = sumR;
+                }
+                return;
+            }
+        }
+    }
+
+    // freezer()'s decisions between its onset sums and its phases (the same order; store() is left to the phase pass:
+    // storeA = the refined freeze's slot, storeB = a new capture's)
+    void decide (int bins, int hop, int N, const float* p, double bpm) noexcept
+    {
+        const auto hopS = hopSeconds (hop);
+        const auto total = fTotal, flux = fFlux;
+        frameTotal = total;
+        storeA = storeB = -1;
+        if (refineLeft > 0 && refineSlot >= 0)
+        {
+            --refineLeft;
+            if (total > refineBest)
+            {
+                refineBest = total;
+                storeA = refineSlot;
+            }
+        }
+        const auto onsetValue = flux / total;
+        const auto manual = ! on (p[freezeMode]);
+        const auto envelope = on (p[fadeType]);
+        const auto fadeInS = fadeInSeconds (p[fadeIn]), fadeOutS = fadeOutSeconds (p[fadeOut]);
+        sinceFreeze += hopS;
+        if (manual)
+        {
+            const auto want = on (p[freeze]) && (manualHeld || total > 1.0e-4f * (float) N);
+            if (want && ! manualHeld)
+                storeB = captureSlot (hop, fadeInS, fadeOutS, 1.0e12, false);
+            if (! want && manualHeld)
+                for (auto& f : freezes)
+                    if (f.active)
+                        f.stage = 2;
+            manualHeld = want;
+        }
+        else
+        {
+            const auto sync = on (p[retrigger]);
+            const auto every = sync ? (on (p[syncUnits]) ? divisionBeats (stepOf (p[intervalBeats], 22)) * 60.0 / std::max (bpm, 1.0)
+                                                         : intervalSeconds (p[interval]))
+                                    : 0.0;
+            bool trigger = false;
+            if (! on (p[freeze]))
+                trigger = false;
+            else if (sync)
+                trigger = sinceFreeze >= every - 0.5 * hopS;
+            else
+            {
+                const auto threshold = 0.6f * std::pow (1.0f - std::clamp (p[sensitivity], 0.0f, 0.999f), 2.0f) + 0.02f;
+                trigger = onsetValue > threshold && lastFlux <= threshold && sinceFreeze > 0.05;
+                lastFlux = onsetValue;
+            }
+            if (trigger)
+            {
+                sinceFreeze = 0.0;
+                if (envelope)
+                    storeB = captureSlot (hop, fadeInS, fadeOutS, 0.0, true);
+                else
+                {
+                    const auto xf = std::max (hopS, sync ? (double) std::clamp (p[crossfade], 0.0f, 1.0f) * every : fadeInS);
+                    storeB = captureSlot (hop, xf, xf, 1.0e12, false);
+                }
+            }
+        }
+        (void) bins;
+    }
+    // capture() without its store() (the phase pass stores the spectrum)
+    int captureSlot (int hop, double fadeInS, double fadeOutS, double hold, bool envelope) noexcept
+    {
+        int slot = -1;
+        for (int i = 0; i < slots; ++i)
+            if (! freezes[(std::size_t) i].active)
+            {
+                slot = i;
+                break;
+            }
+        if (slot < 0)
+        {
+            slot = 0;
+            for (int i = 1; i < slots; ++i)
+                if (freezes[(std::size_t) i].level < freezes[(std::size_t) slot].level)
+                    slot = i;
+        }
+        if (! envelope)
+            for (auto& f : freezes)
+                if (f.active)
+                    f.stage = 2, f.outStep = (float) (hopSeconds (hop) / std::max (fadeInS, hopSeconds (hop)));
+        refineSlot = slot, refineLeft = 4, refineBest = frameTotal;
+        auto& f = freezes[(std::size_t) slot];
+        f.active = true;
+        f.slot = slot;
+        f.level = 0.0f;
+        f.stage = 0;
+        f.inStep = (float) (hopSeconds (hop) / std::max (fadeInS, hopSeconds (hop)));
+        f.outStep = (float) (hopSeconds (hop) / std::max (fadeOutS, hopSeconds (hop)));
+        f.holdLeft = hold;
+        return slot;
+    }
+    // freezer()'s fade step of one freeze per frame
+    static void stepFade (Freeze& f, double hopS) noexcept
+    {
+        switch (f.stage)
+        {
+            case 0:
+                f.level = std::min (1.0f, f.level + f.inStep);
+                if (f.level >= 1.0f)
+                    f.stage = 1;
+                break;
+            case 1:
+                f.holdLeft -= hopS;
+                if (f.holdLeft <= 0.0)
+                    f.stage = 2;
+                break;
+            default:
+                f.level -= f.outStep;
+                if (f.level <= 0.0f)
+                {
+                    f.level = 0.0f;
+                    f.active = false;
+                }
+                break;
+        }
+    }
+
+    bool deferred = false;
+    Plan plan;
+    std::array<float, count> fp {};
+    double fBpm = 120.0;
+    int fN = 0, fHop = 0, fBins = 0, fMaxFrames = 1;
+    std::array<double, 9> fKey {};
+    float fFlux = 0.0f, fTotal = 1.0e-9f;
+    float dFb = 0.0f, dDry = 0.0f, dWet = 0.0f;
+    std::size_t dSlot = 0;
+    int dWhole = 0, dNow = 0;
+    bool dStill = true;
+    spectral::cpx dTurn {};
+    int storeA = -1, storeB = -1;
+    int outMode = 0, sounding = 0;
+    std::array<int, slots> soundingSlot {};
 
     double rate = 48000.0;
     std::array<spectral::Stft, 5> stft;

@@ -54,6 +54,9 @@ struct Params
     std::array<std::int32_t, paramCount> P {};
     std::array<std::uint8_t, 3> inv {};
     bool am = false, hq = false;
+    // round 191k-A: LYNX's version 15 (version 14 + one int at 0x1cc, bit k = osc k + 1): FL Studio Mobile's per-
+    // oscillator Free Run (an FLM 3x Osc inside FL, ChannelDef::engineRev 32 on). Older states: off
+    std::array<bool, 3> freeRun {};
 };
 
 // FUN_00738580 (load): versions below 10 (4 fields per oscillator, the version word doubling as osc 1's shape), 10 and
@@ -108,6 +111,9 @@ bool parse (const std::vector<std::uint8_t>& d, Params& out, std::vector<std::ui
         p.hq = (byte (88) & 1) != 0; // (a state without this byte: 0, not confirmed — the plugin's stack holds garbage)
         if (version >= 14 && size >= 0x1c8 && snapshot != nullptr)
             snapshot->assign (body + 0x5c, body + 0x5c + snapshotSize);
+        if (version == 15 && size >= 0x1cc) // (round 191k-A: LYNX's own version; FL's plugin writes 14)
+            for (int k = 0; k < 3; ++k)
+                p.freeRun[(std::size_t) k] = (i32At (body + 0x1c8) >> k & 1) != 0;
     }
     out = p;
     return true;
@@ -115,7 +121,10 @@ bool parse (const std::vector<std::uint8_t>& d, Params& out, std::vector<std::ui
 
 bool parseNormalised (const std::vector<std::uint8_t>& d, Params& out)
 {
-    return d.size() >= (std::size_t) stateSize && i32At (d.data()) == 14 && parse (d, out, nullptr);
+    if (d.size() < (std::size_t) stateSize)
+        return false;
+    const auto version = i32At (d.data());
+    return (version == 14 || (version == 15 && d.size() >= (std::size_t) stateSize + 4)) && parse (d, out, nullptr);
 }
 
 std::pair<int, int> rangeOf (int index) noexcept
@@ -481,7 +490,8 @@ public:
     }
 
     // FUN_00739a40 (TriggerVoice); returns the voice record index
-    int trigger (int key, float finalPitch, float finalVol, float finalPan) noexcept
+    // freeClock (round 191k-A): FL Studio Mobile's module sample counter at this note (−1 = no Free Run)
+    int trigger (int key, float finalPitch, float finalVol, float finalPan, std::int64_t freeClock = -1) noexcept
     {
         steal();
         if (count >= maxVoices)
@@ -502,6 +512,15 @@ public:
             {
                 v.phL[(std::size_t) k] += (random (randWidth) - (randWidth >> 1)) * 0x100u;
                 v.phR[(std::size_t) k] += (random (randWidth) - (randWidth >> 1)) * 0x100u;
+            }
+            // round 191k-A: an oscillator on Free Run starts where it would be had it run since the module's counter
+            // began (FLM 0x1807d9c50: + f / fs × the counter; here the phase increment × the counter, mod 2^32)
+            const auto& o = osc[(std::size_t) k];
+            if (freeClock >= 0 && P.freeRun[(std::size_t) k] && ! o.noise)
+            {
+                const auto clock = (std::uint32_t) (std::uint64_t) freeClock;
+                v.phL[(std::size_t) k] += increment (finalPitch + (float) o.cents) * clock;
+                v.phR[(std::size_t) k] += increment (finalPitch + (float) o.cents + (float) o.det) * clock;
             }
         }
         v.stereo = stereo;
@@ -856,9 +875,16 @@ std::vector<std::uint8_t> threeOscNormalisedState (const std::vector<std::uint8_
     std::vector<std::uint8_t> own;
     if (! parse (state, p, &own))
         return {};
-    std::vector<std::uint8_t> out ((std::size_t) stateSize, 0);
-    const std::int32_t version = 14;
+    // (round 191k-A: version 15 only with a Free Run oscillator, 4 bytes more; else version 14 as before)
+    const auto free = p.freeRun[0] || p.freeRun[1] || p.freeRun[2];
+    std::vector<std::uint8_t> out ((std::size_t) stateSize + (free ? 4u : 0u), 0);
+    const std::int32_t version = free ? 15 : 14;
     std::memcpy (out.data(), &version, 4);
+    if (free)
+    {
+        const std::int32_t bits = (p.freeRun[0] ? 1 : 0) | (p.freeRun[1] ? 2 : 0) | (p.freeRun[2] ? 4 : 0);
+        std::memcpy (out.data() + stateSize, &bits, 4);
+    }
     std::memcpy (out.data() + 4, p.P.data(), 4 * (std::size_t) paramCount);
     for (int k = 0; k < 3; ++k)
         out[0x58 + (std::size_t) k] = p.inv[(std::size_t) k];
@@ -1043,6 +1069,7 @@ public:
         // round 190rt (issue #311): the Misc tab's Levels adjustment Mod X / Y offsets add to the block's Mod X / Y (FL render)
         const auto levelX = mobile ? 0.0f : channel.misc.levels.modX, levelY = mobile ? 0.0f : channel.misc.levels.modY;
         levelsLive.store (channel.engineRev >= 17 && ! mobile, std::memory_order_relaxed); // (issue #502)
+        freeRunLive.store (channel.engineRev >= 32, std::memory_order_relaxed); // (round 191k-A: Free Run, a version-15 state)
         if (channel.pluginState == state && ppq == lastPpq && tempo == lastTempo && channel.samplePath == wavePath && mobile == lastMobile
             && levelX == lastLevelX && levelY == lastLevelY)
             return;
@@ -1143,8 +1170,12 @@ public:
         const auto k = std::clamp (key, 0, 127);
         const auto knob = pitchCents.load();
         const auto finalPitch = (float) (100.0 * (k - 60) + (double) knob + (double) nextCents);
+        // round 191k-A (ChannelDef::engineRev 32): FLM's Free Run reads the module's sample counter; inside FL's renders
+        // it stands at the song's sample + 460 (FL 2026's /R renders flr/keep/fr_*: the oscillator's phase is locked to
+        // the song's time, 2π f (t + 460 / fs) from the note's own start at the song's sample t; 256 more in one of four)
+        const auto freeClock = freeRunLive.load (std::memory_order_relaxed) ? (std::int64_t) std::llround (songSample) + 460 : (std::int64_t) -1;
         const auto slot = engine.trigger (k, finalPitch, (float) (channelVol * (double) initVol),
-                                          (float) std::clamp ((double) nextPan + channelPan, -1.0, 1.0));
+                                          (float) std::clamp ((double) nextPan + channelPan, -1.0, 1.0), freeClock);
         engine.voices[(std::size_t) slot].slide.anchor (live.ref (knob));
         volFactor[(std::size_t) slot] = initVol;
         slotVel[(std::size_t) slot] = (float) vel;
@@ -1252,6 +1283,8 @@ public:
     {
         const auto playing = lastTicks >= 0.0 && ticks != lastTicks;
         lastTicks = ticks;
+        // (round 191k-A: the song's sample at this call, for Free Run; render() adds the samples it plays)
+        songSample = ticks / (double) ppq * 60.0 / (current.tempo > 0.0 ? current.tempo : 140.0) * rate;
         if (playing && ! current.mobile) // (FLM's module clock runs free, in whole samples)
             tickPhase = ticks / (double) ppq * (double) current.ppq;
     }
@@ -1320,6 +1353,7 @@ public:
             tickPhase = len == toNext ? next : tickPhase + (double) len * perSample;
             done += len;
         }
+        songSample += (double) n; // (round 191k-A)
     }
 
 private:
@@ -1470,6 +1504,8 @@ private:
     std::array<float, maxVoices> volFactor {}, notePan {};
     std::array<std::uint32_t, maxVoices> slotNote {}; // each voice slot's note id (round 190ej)
     double rate = 44100.0, channelVol = 1.0, channelPan = 0.0, tickPhase = 0.0, lastTicks = -1.0;
+    double songSample = 0.0;             // round 191k-A: the song's sample (setSongPosition + the samples rendered since)
+    std::atomic<bool> freeRunLive { false }; // round 191k-A: ChannelDef::engineRev ≥ 32
     double firedTick = -1.0e300; // (round 190tk) the last tick whose NewTick ran
     float nextPan = 0.0f, nextCents = 0.0f;
     float nextModX = 0.5f, nextModY = 0.5f;

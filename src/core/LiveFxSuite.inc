@@ -230,6 +230,9 @@ public:
         engine.reset();
     }
     int latencySamples() const noexcept override { return engine.latency(); }
+    // Round 191k-A: from EffectSlot::engineRev 32 the frames' work is spread over a hop, one hop more of latency
+    // (timeprism::Engine::setRevision)
+    void setEngineRev (int rev) noexcept override { engine.setRevision (rev); }
     // Round 190zk: asleep in silence, bit for bit — a skipped block moves only what moves with time
     // (timeprism::Engine::rest); settings where the freezer would read a zero's sign or start a freeze run every block
     // (timeprism::Engine::restable). Only a fresh device sleeps: after sound the delay's ring keeps its echoes.

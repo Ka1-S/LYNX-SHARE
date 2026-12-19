@@ -30,14 +30,25 @@ double velocityVolume (double velocity128) noexcept
 }
 } // namespace
 
-float trackedPan (const ChannelMisc& misc, int key, float velocity, float notePan) noexcept
+float trackedPan (const ChannelMisc& misc, int key, float velocity, float notePan, int engineRev) noexcept
 {
     auto pan = (double) notePan;
     if (misc.key.pan != 0.0f)
         pan += (double) (key - (120 - misc.key.mid)) / 48.0 * misc.key.pan;
-    if (misc.velocity.pan != 0.0f)
+    if (misc.velocity.flmPan != 0.0f && engineRev >= 32)
+        pan += (double) misc.velocity.flmPan * (flmVelocity (velocity) - (double) misc.velocity.flmMid);
+    else if (misc.velocity.pan != 0.0f)
         pan += 0.275 * misc.velocity.pan * (velocityVolume (velocity * 128.0) - velocityVolume ((double) misc.velocity.mid));
     return (float) std::clamp (pan, -1.0, 1.0);
+}
+
+double flmVelocity (float velocity) noexcept
+{
+    // FL's velocity v = round(128 · velocity) reaches the module as (min(v, 126) − 1) / 127: FL 2026's renders of round
+    // 191k-A give w · 127 = 9, 39, 63, 89, 109, 125 for v = 10, 40, 64, 90, 110, 127, and silence at v = 1 (the level is
+    // linear in the same w). [EXEC] (v = 128 not rendered: taken as 127.)
+    const auto v = std::clamp ((int) std::nearbyint ((double) velocity * 128.0), 1, 126);
+    return (double) (v - 1) / 127.0;
 }
 
 std::pair<float, float> trackedModulation (const ChannelMisc& misc, int key, float velocity, float modX, float modY) noexcept

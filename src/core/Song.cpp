@@ -2476,6 +2476,11 @@ Song makeExportSong (const Song& song, bool wholeSong, std::int64_t tailTicks, s
         out.playlist.push_back (tail);
     }
 
+    // round 191k-A (Song::flRenderStop): an FL project's whole song stops one FL tick before its end
+    out.flRenderStop = wholeSong && song.flAutomationPpq > 0 && musicLength > 0
+                           ? std::max<std::int64_t> (1, musicLength - std::max<std::int64_t> (1, std::llround ((double) ppq / (double) song.flAutomationPpq)))
+                           : 0;
+
     out.mode = PlayMode::song;
     out.loopStart = out.loopEnd = 0; // export ignores the loop region
     return out;

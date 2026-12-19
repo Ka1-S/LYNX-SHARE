@@ -820,6 +820,9 @@ Song makeRenderSong (const Song& original, const Options& o, std::int64_t tailTi
     }
 
     musicTicks = length * loops;
+    // (round 191k-A: FL's stop one tick before the end only for the whole song once, as FL's render; makeExportSong set it)
+    if (o.range != Range::song || followsMarkers || loops > 1)
+        base.flRenderStop = 0;
 
     // the tail: an empty pattern after the music (plus a bar of slack, like makeExportSong)
     if (tailTicks > 0)

@@ -2197,6 +2197,8 @@ juce::var channelToVar (const ChannelDef& c)
                                                             m.echo.timeBeats, m.echo.pingPong, m.echo.fat });
         misc->setProperty ("velocityTracking", juce::Array<juce::var> { m.velocity.mid, m.velocity.pan, m.velocity.modX, m.velocity.modY });
         misc->setProperty ("keyTracking", juce::Array<juce::var> { m.key.mid, m.key.pan, m.key.modX, m.key.modY });
+        if (m.velocity.flmPan != 0.0f) // (round 191k-A: FLM's velocity -> pan law; only when set)
+            misc->setProperty ("velocityTrackingFlm", juce::Array<juce::var> { m.velocity.flmPan, m.velocity.flmMid });
         misc->setProperty ("pitchRange", m.pitchRange);
         misc->setProperty ("mainPitch", m.mainPitch);
         misc->setProperty ("rootNote", m.rootNote);
@@ -2661,6 +2663,11 @@ ChannelDef channelFromVar (const juce::var& c, const Song& song)
         };
         tracking (misc["velocityTracking"], m.velocity);
         tracking (misc["keyTracking"], m.key);
+        if (const auto& f = misc["velocityTrackingFlm"]; f.isArray() && f.size() >= 2) // (round 191k-A)
+        {
+            m.velocity.flmPan = juce::jlimit (-2.0f, 2.0f, (float) (double) f[0]);
+            m.velocity.flmMid = juce::jlimit (0.0f, 1.0f, (float) (double) f[1]);
+        }
         m.pitchRange = juce::jlimit (0, 48, (int) misc.getProperty ("pitchRange", 2));
         m.mainPitch = (bool) misc.getProperty ("mainPitch", true);
         m.rootNote = juce::jlimit (0, 127, (int) misc.getProperty ("rootNote", 60));
