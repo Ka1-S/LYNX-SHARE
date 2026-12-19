@@ -48,6 +48,28 @@ jobs:
       - name: Paint allocation lint
         run: /usr/bin/python3 tools/paint_alloc_lint.py
 
+  # Round 191h (audit 0.1.35 L-releaseProcess fb8a56: 49 % of the fixes added no test): every fix of a field bug since
+  # the last release tag (a GitHub issue labelled bug, or a fix that says it came from a crash report / Discord) has a
+  # test in a commit that names the issue (scripts/release/fieldbug-gate.py; exceptions with their reason in
+  # tests/fieldbug-exceptions.tsv). Report only here (old history of the range has gaps); the release checklist runs it
+  # blocking before the tag.
+  fieldbugs:
+    name: Field-bug fixes have a test (report)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Field-bug fixes since the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/release/fieldbug-gate.py --selftest
+          python3 scripts/release/fieldbug-gate.py --report-only --report fieldbugs.txt
+          echo "### Field-bug fixes without a test" >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^(field-bug|NO TEST)' fieldbugs.txt | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY" || true
+
   # Round 190wt: the translation tables (placeholders, escapes, % signs, missing keys) and the terminology gate:
   # a language may not get worse than resources/i18n/terms-baseline.tsv (glossary terms, entries left in English).
   i18n:
