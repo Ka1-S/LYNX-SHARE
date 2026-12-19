@@ -293,3 +293,42 @@
         return result;
 #endif
     }
+
+    // --round191jshot <prefix>: the LYNX side of the #531 pair shot (100 % and 150 %): the Note inspector of a note of no length
+    // (FL: "Step properties", Duration "Infinite") and of an ordinary 12-tick note (FL: Duration 0:00:12)
+    bool runRound191jShot (const juce::String& prefix)
+    {
+        using namespace lynx;
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        const juce::ScopedValueSetter<bool> shown (ui::showingForShots(), true);
+        AudioEngine offline (false);
+        auto song = Song::makeDefault();
+        song.patterns.clear();
+        Pattern p;
+        p.name = "Keys";
+        for (int k = 0; k < 2; ++k)
+        {
+            Note n;
+            n.key = 60;
+            n.start = (std::int64_t) k * 4 * ppq;
+            n.length = k == 0 ? ticksPerStep : 12;
+            n.held = k == 0;
+            n.velocity = 100.0f / 128.0f;
+            p.notes.push_back (n);
+        }
+        p.sortNotes();
+        song.patterns.push_back (p);
+        song.currentPattern = 0;
+        offline.setSong (song);
+        bool ok = true;
+        for (const auto& [index, name] : { std::pair { 0, juce::String ("infinite") }, std::pair { 1, juce::String ("12ticks") } })
+        {
+            auto inspector = makeNoteInspector (offline, { index }, index);
+            if (inspector == nullptr)
+                return false;
+            savePng (shot::snapshot (*inspector), prefix + "-" + name + ".png");
+            savePng (inspector->createComponentSnapshot (inspector->getLocalBounds(), true, 1.5f), prefix + "-" + name + "@150.png");
+            ok = ok && juce::File (prefix + "-" + name + ".png").existsAsFile();
+        }
+        return ok;
+    }

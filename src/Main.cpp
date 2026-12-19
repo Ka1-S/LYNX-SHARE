@@ -322,6 +322,8 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
 #include "ui/SaveProjectDialog.h"
 #include "ui/PluginMonitorWindow.h"
 #include "core/PluginMonitor.h" // round 191d-A: perfmon::trackSums (src/Round191dACheck.inc)
+#include "core/InputExtras.h" // round 191j: inputextras::menuShortcuts (src/Round191jCheck.inc)
+#include "core/NoLength.h" // round 191j (src/Round191jCheck.inc)
 #include "ui/LoopStarterWindow.h" // (round 190zc-W: its check)
 #include "ui/TouchKeyboard.h"
 #include "core/ChannelMiscFx.h" // round 190zx: --round190zxshot (the Gate knob's Set values)
@@ -2914,6 +2916,12 @@ public:
             }
             juce::File (args[args.indexOf ("--round191dBtest") + 1].unquoted()).replaceWithText (log + "round191dB=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round191jshot")) // round 191j: the LYNX side of the #531 pair shot (src/Round191jCheck.inc)
+        {
+            setApplicationReturnValue (runRound191jShot (args[args.indexOf ("--round191jshot") + 1].unquoted()) ? 0 : 1);
             quit();
             return;
         }
