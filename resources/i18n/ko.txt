@@ -15719,3 +15719,6 @@ countries: kr
 "Your first clip" = "첫 클립"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "브라우저에서 루프를 클립 그리드의 빈 슬롯으로 끌어다 놓고 슬롯의 재생 버튼을 클릭하세요. 클립이 박자에 맞춰 시작됩니다."
 "In a new set, to hear something in the first minute." = "새 세트에서 첫 1분 안에 소리를 들으려면."
+"Shortcuts work while a menu is open (LYNX)" = "메뉴가 열려 있어도 단축키 작동 (LYNX)"
+"A shortcut with Ctrl, Alt or Cmd, or a function key, pressed while a menu or a right-click menu is open closes the menu and runs, as in most apps. Off, as in FL Studio: the open menu keeps those keys and nothing happens. Its only switch is here." = "메뉴나 오른쪽 클릭 메뉴가 열려 있을 때 Ctrl, Alt 또는 Cmd가 들어간 단축키나 기능 키를 누르면 메뉴가 닫히고 그 동작이 실행됩니다(대부분의 앱처럼). 끄면 FL Studio처럼 열린 메뉴가 그 키를 받고 아무 일도 일어나지 않습니다. 전환은 여기에서만 할 수 있습니다."
+"A note of no length, as FL Studio's \"Infinite\" duration (Duration at 0): it has no end of its own, like a Channel rack step. Good for slide and porta notes" = "길이가 없는 노트로, FL Studio의 \"Infinite\" 길이(Duration 0)와 같습니다. 채널 랙의 스텝처럼 자체 끝이 없습니다. 슬라이드와 포르타 노트에 좋습니다"

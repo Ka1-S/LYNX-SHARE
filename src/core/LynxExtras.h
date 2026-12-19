@@ -574,6 +574,10 @@ inline constexpr Item items[] = {
     { "pianoRoll.undoItems", TR_NOOP ("Piano Roll"), TR_NOOP ("Undo in the Piano roll's Edit menu (LYNX)"),
       TR_NOOP ("The Piano roll's Edit menu starts with the main Edit menu's Undo and Undo backwards (Undo and Redo in the Clip-launch and Simple layouts). FL Studio has them only in its main Edit menu: switch this off for FL's Piano roll menu. Its only switch is here."),
       "ui-options.txt:pianoRollUndoItems" },
+    // issue #533 (round 191j, core/InputExtras.h): on by default (FL does nothing with these keys while a menu is open)
+    { "menus.shortcutsClose", TR_NOOP ("Editing"), TR_NOOP ("Shortcuts work while a menu is open (LYNX)"),
+      TR_NOOP ("A shortcut with Ctrl, Alt or Cmd, or a function key, pressed while a menu or a right-click menu is open closes the menu and runs, as in most apps. Off, as in FL Studio: the open menu keeps those keys and nothing happens. Its only switch is here."),
+      "ui-options.txt:menuShortcutsClose" },
     // round 190zb (audit F-captureMidi:4.0:75b034, core/CaptureCue.h): on by default (a dot only, no gesture)
     { "record.captureReady", TR_NOOP ("Recording"), TR_NOOP ("Dot on Record when Capture MIDI has notes (LYNX)"),
       TR_NOOP ("A small dot on the Record button shows that notes were played without recording since the last Capture MIDI, as Ableton Live lights its Capture button. FL Studio has no such dot: switch this off for FL's look. Its only switch is here."),

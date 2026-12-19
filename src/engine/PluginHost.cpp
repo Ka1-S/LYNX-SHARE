@@ -2377,10 +2377,14 @@ namespace
 // only the folders that hold .lv2 bundles (not the VST2/VST3/CLAP ones, which only filled the log with errors)
 juce::FileSearchPath lv2Folders (const juce::FileSearchPath& paths)
 {
-    juce::FileSearchPath lv2;
+    // issue #532 (round 191j, core/Lv2Path.h): a folder reached twice through a link (/usr/lib64 -> /usr/lib) once
+    std::vector<std::string> wanted;
     for (int i = 0; i < paths.getNumPaths(); ++i)
         if (paths[i].isDirectory() && ! paths[i].findChildFiles (juce::File::findDirectories, false, "*.lv2").isEmpty())
-            lv2.addIfNotAlreadyThere (paths[i]);
+            wanted.push_back (paths[i].getFullPathName().toStdString());
+    juce::FileSearchPath lv2;
+    for (const auto& folder : lv2path::distinctFolders (wanted))
+        lv2.addIfNotAlreadyThere (juce::File (lynx::utf8text::toJuce (folder)));
     return lv2;
 }
 

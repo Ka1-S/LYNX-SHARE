@@ -15719,3 +15719,6 @@ countries: jp
 "Your first clip" = "はじめてのクリップ"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "ブラウザーからループをクリップグリッドの空のスロットへドラッグし、スロットの再生ボタンをクリックします: クリップがテンポに合わせて始まります。"
 "In a new set, to hear something in the first minute." = "新しいセットで、最初の 1 分で音を出すとき。"
+"Shortcuts work while a menu is open (LYNX)" = "メニューを開いている間もショートカットが効く (LYNX)"
+"A shortcut with Ctrl, Alt or Cmd, or a function key, pressed while a menu or a right-click menu is open closes the menu and runs, as in most apps. Off, as in FL Studio: the open menu keeps those keys and nothing happens. Its only switch is here." = "メニューや右クリックメニューを開いている間に、Ctrl・Alt・Cmd 付きのショートカットまたはファンクションキーを押すと、メニューが閉じてその操作が実行されます（多くのアプリと同じ）。オフにすると FL Studio と同じく、開いているメニューがそのキーを受け取り、何も起きません。切り替えはここだけです。"
+"A note of no length, as FL Studio's \"Infinite\" duration (Duration at 0): it has no end of its own, like a Channel rack step. Good for slide and porta notes" = "長さのないノート。FL Studio の \"Infinite\" デュレーション（Duration を 0）と同じで、チャンネルラックのステップのように自身の終わりを持ちません。スライドやポルタのノートに便利です"

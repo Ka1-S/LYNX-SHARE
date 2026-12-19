@@ -15715,3 +15715,6 @@ countries: pl
 "Your first clip" = "Twój pierwszy klip"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Przeciągnij pętlę z Browser na pusty slot siatki klipów, a potem kliknij przycisk odtwarzania slotu: klip startuje w rytmie."
 "In a new set, to hear something in the first minute." = "W nowym secie, aby coś usłyszeć w pierwszej minucie."
+"Shortcuts work while a menu is open (LYNX)" = "Skróty działają przy otwartym menu (LYNX)"
+"A shortcut with Ctrl, Alt or Cmd, or a function key, pressed while a menu or a right-click menu is open closes the menu and runs, as in most apps. Off, as in FL Studio: the open menu keeps those keys and nothing happens. Its only switch is here." = "Skrót z Ctrl, Alt lub Cmd albo klawisz funkcyjny naciśnięty przy otwartym menu lub menu kontekstowym zamyka menu i zostaje wykonany, jak w większości aplikacji. Wyłączone, jak w FL Studio: otwarte menu zatrzymuje te klawisze i nic się nie dzieje. Jedyny przełącznik jest tutaj."
+"A note of no length, as FL Studio's \"Infinite\" duration (Duration at 0): it has no end of its own, like a Channel rack step. Good for slide and porta notes" = "Nuta bez długości, jak długość \"Infinite\" w FL Studio (Duration na 0): nie ma własnego końca, jak krok w Channel rack. Dobra do nut slide i porta"

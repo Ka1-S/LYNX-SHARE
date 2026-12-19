@@ -7,6 +7,7 @@
 #include <algorithm>
 
 #include "core/NoteEdit.h"
+#include "core/NoLength.h" // (issue #531: "Infinite")
 #include "core/NoteTools.h"
 #include "core/NoteRepeat.h"
 #include "core/NoteConditions.h"
@@ -1199,6 +1200,22 @@ public:
         }
         slide.setButtonText (tr ("Slide"));
         porta.setButtonText (tr ("Porta"));
+        // issue #531 (round 191j, core/NoLength.h setInfinite): FL's "Infinite" duration (its Duration wheel at 0, also typed
+        // here as 0 or "Infinite" in Length) as a button of its own, as asked: the note gets no length
+        infinite.setButtonText (tr ("Infinite"));
+        infinite.setTooltip (tr ("A note of no length, as FL Studio's \"Infinite\" duration (Duration at 0): it has no end of its own, like a Channel rack step. Good for slide and porta notes"));
+        infinite.setColour (juce::ToggleButton::tickColourId, theme::colour::accent);
+        infinite.onClick = [this] {
+            infiniteTouched = true;
+            if (single) // (the Length row follows the button)
+            {
+                length.editor.setText (infinite.getToggleState() ? tr ("Infinite")
+                                                                 : juce::String (noteedit::formatTime (nolength::is (shown) ? (std::int64_t) ticksPerStep : shown.length, engine.getSong().meter(), true)),
+                                       juce::dontSendNotification);
+                length.touched = true;
+            }
+        };
+        addAndMakeVisible (infinite);
 
         single = indices.size() == 1;
         for (auto* row : { &time, &length })
@@ -1215,11 +1232,14 @@ public:
         }
         time.label.setText (tr ("Time (bar:step:tick)"), juce::dontSendNotification);
         length.label.setText (tr ("Length (bars:steps:ticks)"), juce::dontSendNotification);
+        length.editor.setComponentID ("noteInspector.length"); // (issue #531: found by --selftest "round191j")
+        infinite.setComponentID ("noteInspector.infinite");
 
         applyButton.setButtonText (tr ("Apply"));
         revertButton.setButtonText (tr ("Revert"));
         applyButton.setColour (juce::TextButton::buttonColourId, theme::colour::accent);
         applyButton.onClick = [this] { apply(); };
+        applyButton.setComponentID ("noteInspector.apply");
         revertButton.onClick = [this] { load(); };
         // FL's Reset (TPRNotePropForm ResetBtn): the levels back to their defaults (FL's wheel defaults VEL 100/128,
         // PAN / REL 64, MOD 128, PITCH 120 = LYNX's note defaults)
@@ -1258,8 +1278,10 @@ public:
         }
 
         auto toggles = area.removeFromTop (rowHeight);
-        slide.setBounds (toggles.removeFromLeft (toggles.getWidth() / 2));
-        porta.setBounds (toggles);
+        const auto third = toggles.getWidth() / 3;
+        slide.setBounds (toggles.removeFromLeft (third));
+        porta.setBounds (toggles.removeFromLeft (third));
+        infinite.setBounds (toggles); // (issue #531)
 
         if (single)
             for (auto* row : { &time, &length })
@@ -1355,9 +1377,11 @@ private:
         slide.setToggleState (shown.slide, juce::dontSendNotification);
         porta.setToggleState (shown.porta, juce::dontSendNotification);
         slideTouched = portaTouched = false;
+        infinite.setToggleState (nolength::is (shown), juce::dontSendNotification); // (issue #531: FL's Duration "Infinite")
+        infiniteTouched = false;
         const auto bpb = engine.getSong().meter();
         time.editor.setText (noteedit::formatTime (shown.start, bpb), juce::dontSendNotification);
-        length.editor.setText (noteedit::formatTime (shown.length, bpb, true), juce::dontSendNotification);
+        length.editor.setText (nolength::is (shown) ? tr ("Infinite") : juce::String (noteedit::formatTime (shown.length, bpb, true)), juce::dontSendNotification);
         time.touched = length.touched = false;
         time.editor.setColour (juce::TextEditor::outlineColourId, theme::colour::borderStrong);
         length.editor.setColour (juce::TextEditor::outlineColourId, theme::colour::borderStrong);
@@ -1375,10 +1399,21 @@ private:
             ok = false;
         }
 
-        if (single && length.touched && (! noteedit::parseTime (length.editor.getText().toStdString(), bpb, len, true) || len <= 0))
+        // issue #531: "Infinite" (or a length of 0, FL's Duration wheel at 0) makes a note of no length
+        auto makeInfinite = ! single && infiniteTouched && infinite.getToggleState();
+        auto makeFinite = ! single && infiniteTouched && ! infinite.getToggleState();
+        if (single && length.touched)
         {
-            length.editor.setColour (juce::TextEditor::outlineColourId, theme::colour::warning);
-            ok = false;
+            const auto typed = length.editor.getText().trim();
+            if (typed.equalsIgnoreCase ("Infinite") || typed.equalsIgnoreCase (tr ("Infinite")))
+                makeInfinite = true;
+            else if (! noteedit::parseTime (typed.toStdString(), bpb, len, true) || len < 0)
+            {
+                length.editor.setColour (juce::TextEditor::outlineColourId, theme::colour::warning);
+                ok = false;
+            }
+            else
+                makeInfinite = len == 0;
         }
 
         std::uint8_t cycleLength = 0;
@@ -1429,12 +1464,26 @@ private:
                     n.cycle = cycleLength;
                     n.cycleMask = cycleLength > 1 ? cycleMask : 0;
                 }
+                const auto wasInfinite = nolength::is (n); // (issue #531: a note of no length stays one when only Slide changes)
                 if (slideTouched) n.slide = slide.getToggleState();
                 if (portaTouched) n.porta = porta.getToggleState();
+                auto finite = makeFinite;
                 if (single)
                 {
                     n.start = start;
-                    n.length = len;
+                    if (length.touched && ! makeInfinite) // a length typed (or the Infinite button switched off): an ordinary note
+                    {
+                        n.length = len;
+                        n.held = false;
+                        finite = true;
+                    }
+                }
+                if (finite)
+                    nolength::setInfinite (n, false);
+                else if (makeInfinite || wasInfinite) // (issue #531; a slide switched on or off: its no-length form, core/StepSlide.h)
+                {
+                    n.held = false;
+                    nolength::make (n);
                 }
             }
 
@@ -1453,10 +1502,10 @@ private:
     std::vector<Note> originals;
     int focus = 0, patternIndex = 0;
     Note shown;
-    bool single = false, slideTouched = false, portaTouched = false;
+    bool single = false, slideTouched = false, portaTouched = false, infiniteTouched = false;
     juce::Label title;
     SliderRow velocity, pan, release, finePitch, modX, modY, repeat, colour, chance, velocityRange, ratchets, ratchetVelocity, condition;
-    juce::ToggleButton slide, porta;
+    juce::ToggleButton slide, porta, infinite; // (issue #531: infinite = FL's "Infinite" duration, a note of no length)
     TextRow time, length, cycle;
     juce::TextButton applyButton, revertButton, resetButton;
 };

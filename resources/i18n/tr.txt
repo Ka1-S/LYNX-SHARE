@@ -15715,3 +15715,6 @@ countries: tr
 "Your first clip" = "İlk klibiniz"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Browser'dan bir loop'u klip ızgarasının boş bir slotuna sürükleyin, sonra slotun çal düğmesine tıklayın: klip tempoda başlar."
 "In a new set, to hear something in the first minute." = "Yeni bir sette, ilk dakikada bir şey duymak için."
+"Shortcuts work while a menu is open (LYNX)" = "Bir menü açıkken kısayollar çalışır (LYNX)"
+"A shortcut with Ctrl, Alt or Cmd, or a function key, pressed while a menu or a right-click menu is open closes the menu and runs, as in most apps. Off, as in FL Studio: the open menu keeps those keys and nothing happens. Its only switch is here." = "Bir menü veya sağ tık menüsü açıkken basılan Ctrl, Alt ya da Cmd içeren bir kısayol veya bir işlev tuşu menüyü kapatır ve çalışır, çoğu uygulamada olduğu gibi. Kapalı, FL Studio'daki gibi: açık menü bu tuşları alır ve hiçbir şey olmaz. Tek anahtarı burada."
+"A note of no length, as FL Studio's \"Infinite\" duration (Duration at 0): it has no end of its own, like a Channel rack step. Good for slide and porta notes" = "Uzunluğu olmayan bir nota, FL Studio'nun \"Infinite\" süresi gibi (Duration 0'da): kendi sonu yoktur, bir Channel Rack adımı gibi. Slide ve porta notaları için uygundur"

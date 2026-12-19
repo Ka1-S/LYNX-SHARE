@@ -15715,3 +15715,6 @@ countries: tw hk mo
 "Your first clip" = "你的第一個片段"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "把一個 Loop 從瀏覽器拖到片段格線的空槽位，然後點擊槽位的播放按鈕：片段會合拍開始。"
 "In a new set, to hear something in the first minute." = "在新的 Set 裡，第一分鐘就聽到聲音。"
+"Shortcuts work while a menu is open (LYNX)" = "選單開啟時快速鍵仍然有效 (LYNX)"
+"A shortcut with Ctrl, Alt or Cmd, or a function key, pressed while a menu or a right-click menu is open closes the menu and runs, as in most apps. Off, as in FL Studio: the open menu keeps those keys and nothing happens. Its only switch is here." = "選單或右鍵選單開啟時，按下帶 Ctrl、Alt 或 Cmd 的快速鍵或功能鍵會關閉選單並執行該動作，與大多數應用程式相同。關閉時與 FL Studio 相同：開啟的選單會接收這些按鍵，什麼也不會發生。唯一的開關在這裡。"
+"A note of no length, as FL Studio's \"Infinite\" duration (Duration at 0): it has no end of its own, like a Channel rack step. Good for slide and porta notes" = "沒有長度的音符，與 FL Studio 的 \"Infinite\" 時長（Duration 為 0）相同：它沒有自己的結尾，就像通道機架中的一個步進。適合滑音和滑奏音符"
