@@ -25,3 +25,5 @@ C13	src/ui/Splash\.cpp$	the splash wordmark (art, fixed card)
 C12	src/ui/Splash\.cpp$	the splash wordmark (art, fixed card; round 190zp-a: as C13)
 C12	src/ui/VisualGl\.cpp$	the GL render thread draws its error overlay: theme fonts (the message thread's typeface cache) are not used there
 C13	src/ui/VisualGl\.cpp$	the GL render thread draws its error overlay: theme fonts (the message thread's typeface cache) are not used there
+# C6 (round 191i): FL's Newtone editor menu shows Newtone's own keys, handled inside the editor (not key map actions, so a remap cannot make them stale)
+C6	src/ui/NewtoneEditor\.cpp$	plugin face keys (FL's Newtone menu, handled by the editor itself)

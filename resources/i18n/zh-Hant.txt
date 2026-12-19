@@ -15715,3 +15715,18 @@ countries: tw hk mo
 "Your first clip" = "你的第一個片段"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "把一個 Loop 從瀏覽器拖到片段格線的空槽位，然後點擊槽位的播放按鈕：片段會合拍開始。"
 "In a new set, to hear something in the first minute." = "在新的 Set 裡，第一分鐘就聽到聲音。"
+# round 191i: per-layout words (C-settings 6fa113: Settings without FL's name in Clip-launch / Simple)
+"Time division: beats per bar and steps per beat. Time signature: traditional time signatures (numerator / denominator)." = "時間劃分：每小節拍數和每拍步數。拍號：傳統拍號（分子 / 分母）。"
+"The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off: only sixteenths swing." = "搖擺移動反拍的八分音符（每拍的「and」），而不是反拍的十六分音符。關閉：只有十六分音符搖擺。"
+"Clip fades and crossfades (with every switch off, clips play without fades or crossfades)" = "片段淡化與交叉淡化 (所有開關關閉時，片段播放時不帶淡化或交叉淡化)"
+"No fades" = "無淡化"
+"S curve: the default fade curve. Straight: a straight fade" = "S 曲線：預設淡化曲線。直線：直線淡化"
+"S curve: the automatic crossfade (the two pieces add up to the uncut sound). Equal power: constant power, as a comp's switches" = "S 曲線：自動交叉淡化 (兩段相加等於未切割的聲音)。等功率：恆定功率，如壓縮器的開關"
+"A cut makes the pieces overlap by the default crossfade: the right piece starts earlier (left), the left piece goes on longer (right), or half each. With Automatic crossfades on, an S curve crossfade is the automatic one" = "切割會讓兩段依預設交叉淡化重疊：右段提前開始 (左)，左段延長 (右)，或各佔一半。開啟 自動交叉淡化 時，S 曲線交叉淡化就是自動交叉淡化"
+"Off: the pieces join seamlessly. Also in Settings › LYNX extras" = "關閉：各段無縫連接。也在 設定 › LYNX 附加功能 中"
+"Every switch off and the lengths and shapes back to their defaults" = "所有開關關閉，長度和曲線恢復預設"
+"BPM counts quarter notes: {0} = {1}" = "BPM 以四分音符計數：{0} = {1}"
+# round 191i: FL's Picker panel › Sort › Audio (C-patterns 6d1565)
+"By mixer track number" = "按混音器軌道編號"
+# round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
+"Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "用鉛筆 ({0}) 按一下可放置你正在編輯的樣式；工具列的樣式方塊會顯示是哪一個。"

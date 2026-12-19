@@ -15716,3 +15716,18 @@ countries: ru by kz
 "Your first clip" = "Ваш первый клип"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Перетащите луп из Browser в пустой слот сетки клипов, затем нажмите кнопку воспроизведения слота: клип стартует в такт."
 "In a new set, to hear something in the first minute." = "В новом сете, чтобы услышать что-то в первую же минуту."
+# round 191i: per-layout words (C-settings 6fa113: Settings without FL's name in Clip-launch / Simple)
+"Time division: beats per bar and steps per beat. Time signature: traditional time signatures (numerator / denominator)." = "Деление времени: долей в такте и шагов на долю. Размер: традиционные музыкальные размеры (числитель / знаменатель)."
+"The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off: only sixteenths swing." = "Свинг сдвигает слабые восьмые («и» каждой доли) вместо слабых шестнадцатых. Выключено: свингуют только шестнадцатые."
+"Clip fades and crossfades (with every switch off, clips play without fades or crossfades)" = "Фейды и кроссфейды клипов (при всех выключенных переключателях клипы играют без фейдов и кроссфейдов)"
+"No fades" = "Без фейдов"
+"S curve: the default fade curve. Straight: a straight fade" = "S-кривая: кривая фейда по умолчанию. Прямая: прямой фейд"
+"S curve: the automatic crossfade (the two pieces add up to the uncut sound). Equal power: constant power, as a comp's switches" = "S-кривая: автоматический кроссфейд (две части в сумме дают неразрезанный звук). Равная мощность: постоянная мощность, как переключатели компа"
+"A cut makes the pieces overlap by the default crossfade: the right piece starts earlier (left), the left piece goes on longer (right), or half each. With Automatic crossfades on, an S curve crossfade is the automatic one" = "Разрез заставляет части перекрываться на кроссфейд по умолчанию: правая часть начинается раньше (слева), левая продолжается дольше (справа) или по половине. При включённом Автоматические кроссфейды кроссфейд S-кривой — это автоматический кроссфейд"
+"Off: the pieces join seamlessly. Also in Settings › LYNX extras" = "Выкл.: части соединяются без шва. Также в Настройки › Дополнения LYNX"
+"Every switch off and the lengths and shapes back to their defaults" = "Все переключатели выключены, длины и формы возвращены к значениям по умолчанию"
+"BPM counts quarter notes: {0} = {1}" = "BPM считается в четвертях: {0} = {1}"
+# round 191i: FL's Picker panel › Sort › Audio (C-patterns 6d1565)
+"By mixer track number" = "По номеру канала микшера"
+# round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
+"Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "Щёлкните Карандашом ({0}), чтобы поставить редактируемый паттерн; поле паттерна на панели инструментов показывает, какой именно."

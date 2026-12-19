@@ -18651,3 +18651,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Dsp191gBTests.inc" // round 191g-B (0.1.35 leftover instrument rows): Sytrus FFT butterflies and Helix paired filters = their scalar bits
 #include "Dsp191gCTests.inc" // round 191g-C (0.1.35 FL captures): Fruity Big Clock state, Keyboard Controller smoothing (revision 28)
 #include "Formats191hbTests.inc" // round 191h-B (0.1.35 leftover formats): OpenMPT mix levels, LMMS LADSPA effects / Kicker on natives
+#include "Ui191iTests.inc" // round 191i (0.1.35 leftover UI and views rows): the Picker panel's Sort › Audio / Automations

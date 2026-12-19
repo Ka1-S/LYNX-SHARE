@@ -15719,3 +15719,18 @@ countries: kr
 "Your first clip" = "첫 클립"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "브라우저에서 루프를 클립 그리드의 빈 슬롯으로 끌어다 놓고 슬롯의 재생 버튼을 클릭하세요. 클립이 박자에 맞춰 시작됩니다."
 "In a new set, to hear something in the first minute." = "새 세트에서 첫 1분 안에 소리를 들으려면."
+# round 191i: per-layout words (C-settings 6fa113: Settings without FL's name in Clip-launch / Simple)
+"Time division: beats per bar and steps per beat. Time signature: traditional time signatures (numerator / denominator)." = "시간 분할: 마디당 박과 박당 스텝. 박자표: 전통적인 박자표 (분자 / 분모)."
+"The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off: only sixteenths swing." = "스윙이 오프비트 16분음표 대신 오프비트 8분음표(각 박의 \"앤\")를 움직입니다. 꺼짐: 16분음표만 스윙합니다."
+"Clip fades and crossfades (with every switch off, clips play without fades or crossfades)" = "클립 페이드와 크로스페이드 (모든 스위치를 끄면 클립이 페이드나 크로스페이드 없이 재생됩니다)"
+"No fades" = "페이드 없음"
+"S curve: the default fade curve. Straight: a straight fade" = "S 커브: 기본 페이드 커브. 직선: 직선 페이드"
+"S curve: the automatic crossfade (the two pieces add up to the uncut sound). Equal power: constant power, as a comp's switches" = "S 커브: 자동 크로스페이드 (두 조각을 더하면 자르지 않은 소리가 됩니다). 등전력: 컴프의 스위치처럼 일정한 전력"
+"A cut makes the pieces overlap by the default crossfade: the right piece starts earlier (left), the left piece goes on longer (right), or half each. With Automatic crossfades on, an S curve crossfade is the automatic one" = "컷을 하면 조각들이 기본 크로스페이드만큼 겹칩니다. 오른쪽 조각이 더 일찍 시작하거나 (왼쪽), 왼쪽 조각이 더 오래 이어지거나 (오른쪽), 반반씩 나뉩니다. 자동 크로스페이드가 켜져 있으면 S 커브 크로스페이드가 자동 크로스페이드입니다"
+"Off: the pieces join seamlessly. Also in Settings › LYNX extras" = "꺼짐: 조각들이 이음매 없이 이어집니다. 설정 › LYNX 추가 기능에도 있음"
+"Every switch off and the lengths and shapes back to their defaults" = "모든 스위치를 끄고 길이와 모양을 기본값으로 되돌립니다"
+"BPM counts quarter notes: {0} = {1}" = "BPM은 4분음표로 셉니다: {0} = {1}"
+# round 191i: FL's Picker panel › Sort › Audio (C-patterns 6d1565)
+"By mixer track number" = "믹서 트랙 번호순"
+# round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
+"Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "연필({0})로 클릭하면 편집 중인 패턴을 배치합니다. 툴바의 패턴 상자에 어느 패턴인지 표시됩니다."

@@ -15715,3 +15715,18 @@ countries: tr
 "Your first clip" = "İlk klibiniz"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Browser'dan bir loop'u klip ızgarasının boş bir slotuna sürükleyin, sonra slotun çal düğmesine tıklayın: klip tempoda başlar."
 "In a new set, to hear something in the first minute." = "Yeni bir sette, ilk dakikada bir şey duymak için."
+# round 191i: per-layout words (C-settings 6fa113: Settings without FL's name in Clip-launch / Simple)
+"Time division: beats per bar and steps per beat. Time signature: traditional time signatures (numerator / denominator)." = "Zaman bölümü: ölçü başına vuruş ve vuruş başına adım. Ölçü birimi: geleneksel ölçü birimleri (pay / payda)."
+"The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off: only sixteenths swing." = "Swing, zayıf zamandaki onaltılıklar yerine zayıf zamandaki sekizlikleri (her vuruşun \"ve\"si) kaydırır. Kapalı: yalnızca onaltılıklar swing yapar."
+"Clip fades and crossfades (with every switch off, clips play without fades or crossfades)" = "Klip fade'leri ve crossfade'leri (tüm anahtarlar kapalıyken klipler fade ve crossfade olmadan çalar)"
+"No fades" = "Fade yok"
+"S curve: the default fade curve. Straight: a straight fade" = "S eğrisi: varsayılan fade eğrisi. Düz: düz bir fade"
+"S curve: the automatic crossfade (the two pieces add up to the uncut sound). Equal power: constant power, as a comp's switches" = "S eğrisi: otomatik crossfade (iki parça kesilmemiş sesi verecek şekilde toplanır). Eşit güç: sabit güç, bir comp'un anahtarları gibi"
+"A cut makes the pieces overlap by the default crossfade: the right piece starts earlier (left), the left piece goes on longer (right), or half each. With Automatic crossfades on, an S curve crossfade is the automatic one" = "Bir kesim, parçaları varsayılan crossfade kadar üst üste bindirir: sağ parça daha erken başlar (sol), sol parça daha uzun sürer (sağ) ya da yarı yarıya. Otomatik çapraz geçişler açıkken S eğrisi crossfade otomatik olandır"
+"Off: the pieces join seamlessly. Also in Settings › LYNX extras" = "Kapalı: parçalar kesintisiz birleşir. Ayrıca Ayarlar › LYNX ekstraları içinde"
+"Every switch off and the lengths and shapes back to their defaults" = "Tüm anahtarlar kapalı, uzunluklar ve şekiller varsayılana döndü"
+"BPM counts quarter notes: {0} = {1}" = "BPM dörtlükleri sayar: {0} = {1}"
+# round 191i: FL's Picker panel › Sort › Audio (C-patterns 6d1565)
+"By mixer track number" = "Mixer kanalı numarasına göre"
+# round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
+"Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "Düzenlediğiniz pattern'i yerleştirmek için Kalem ({0}) ile tıklayın; araç çubuğundaki pattern kutusu hangisi olduğunu söyler."

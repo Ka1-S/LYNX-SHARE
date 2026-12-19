@@ -15716,3 +15716,18 @@ countries: cn sg
 "Your first clip" = "你的第一个片段"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "把一个 Loop 从浏览器拖到片段网格的空槽位，然后点击槽位的播放按钮：片段会合拍开始。"
 "In a new set, to hear something in the first minute." = "在新的 Set 里，第一分钟就听到声音。"
+# round 191i: per-layout words (C-settings 6fa113: Settings without FL's name in Clip-launch / Simple)
+"Time division: beats per bar and steps per beat. Time signature: traditional time signatures (numerator / denominator)." = "时间划分：每小节拍数和每拍步数。拍号：传统拍号（分子 / 分母）。"
+"The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off: only sixteenths swing." = "摇摆移动反拍的八分音符（每拍的“and”），而不是反拍的十六分音符。关闭：只有十六分音符摇摆。"
+"Clip fades and crossfades (with every switch off, clips play without fades or crossfades)" = "片段淡化与交叉淡化 (所有开关关闭时，片段播放时不带淡化或交叉淡化)"
+"No fades" = "无淡化"
+"S curve: the default fade curve. Straight: a straight fade" = "S 曲线：默认淡化曲线。直线：直线淡化"
+"S curve: the automatic crossfade (the two pieces add up to the uncut sound). Equal power: constant power, as a comp's switches" = "S 曲线：自动交叉淡化 (两段相加等于未切割的声音)。等功率：恒定功率，如压缩器的开关"
+"A cut makes the pieces overlap by the default crossfade: the right piece starts earlier (left), the left piece goes on longer (right), or half each. With Automatic crossfades on, an S curve crossfade is the automatic one" = "切割会让两段按默认交叉淡化重叠：右段提前开始 (左)，左段延长 (右)，或各占一半。开启 自动交叉淡化 时，S 曲线交叉淡化就是自动交叉淡化"
+"Off: the pieces join seamlessly. Also in Settings › LYNX extras" = "关闭：各段无缝连接。也在 设置 › LYNX 附加功能 中"
+"Every switch off and the lengths and shapes back to their defaults" = "所有开关关闭，长度和曲线恢复默认"
+"BPM counts quarter notes: {0} = {1}" = "BPM 按四分音符计数：{0} = {1}"
+# round 191i: FL's Picker panel › Sort › Audio (C-patterns 6d1565)
+"By mixer track number" = "按混音器轨道编号"
+# round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
+"Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "用铅笔 ({0}) 单击可放置你正在编辑的样式；工具栏的样式框会显示是哪一个。"

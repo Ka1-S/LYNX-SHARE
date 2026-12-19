@@ -15716,3 +15716,18 @@ countries: nl be
 "Your first clip" = "Je eerste clip"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Sleep een loop uit de Browser naar een lege slot van het clipraster en klik dan op de afspeelknop van de slot: de clip start in de maat."
 "In a new set, to hear something in the first minute." = "In een nieuwe set, om in de eerste minuut iets te horen."
+# round 191i: per-layout words (C-settings 6fa113: Settings without FL's name in Clip-launch / Simple)
+"Time division: beats per bar and steps per beat. Time signature: traditional time signatures (numerator / denominator)." = "Tijdverdeling: tellen per maat en stappen per tel. Maatsoort: traditionele maatsoorten (teller / noemer)."
+"The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off: only sixteenths swing." = "De swing verschuift de achtsten op de offbeat (de \"en\" van elke tel) in plaats van de zestienden op de offbeat. Uit: alleen zestienden swingen."
+"Clip fades and crossfades (with every switch off, clips play without fades or crossfades)" = "Clip-fades en crossfades (met alle schakelaars uit spelen clips zonder fades of crossfades)"
+"No fades" = "Geen fades"
+"S curve: the default fade curve. Straight: a straight fade" = "S-curve: de standaard fade-curve. Recht: een rechte fade"
+"S curve: the automatic crossfade (the two pieces add up to the uncut sound). Equal power: constant power, as a comp's switches" = "S-curve: de automatische crossfade (de twee stukken samen geven het ongeknipte geluid). Gelijk vermogen: constant vermogen, zoals de schakelaars van een comp"
+"A cut makes the pieces overlap by the default crossfade: the right piece starts earlier (left), the left piece goes on longer (right), or half each. With Automatic crossfades on, an S curve crossfade is the automatic one" = "Een knip laat de stukken overlappen met de standaard crossfade: het rechterstuk begint eerder (links), het linkerstuk loopt langer door (rechts), of de helft elk. Met Automatische crossfades aan is een S-curve-crossfade de automatische"
+"Off: the pieces join seamlessly. Also in Settings › LYNX extras" = "Uit: de stukken sluiten naadloos aan. Ook in Instellingen › LYNX-extra's"
+"Every switch off and the lengths and shapes back to their defaults" = "Alle schakelaars uit en de lengtes en vormen terug naar de standaardwaarden"
+"BPM counts quarter notes: {0} = {1}" = "BPM telt kwartnoten: {0} = {1}"
+# round 191i: FL's Picker panel › Sort › Audio (C-patterns 6d1565)
+"By mixer track number" = "Op mixertracknummer"
+# round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
+"Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "Klik met het Potlood ({0}) om het pattern te plaatsen dat je bewerkt; het patternvak van de werkbalk zegt welke het is."

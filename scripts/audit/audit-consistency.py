@@ -193,7 +193,10 @@ def measure(src: dict, exceptions: list | None = None) -> list[dict]:
         f"exceptions (Live-exact wording) {sum(listed.values())}: " + ", ".join(f"{k} {v}" for k, v in listed.items()) if listed else "")
 
     keys = r"(?:Ctrl|Alt|Shift|Cmd|Del|Delete|Ins|Insert|F[0-9]{1,2}|Enter|Esc|Tab|Space|Home|End|PgUp|PgDn|Backspace)"
-    n, per = count_re(src, r'"[^"\n]*\\t' + keys + r'[^"\n]*"')
+    # (round 191i, K-consistency ea7f32: code only, as C12: comments that show the format ("\\tCtrl+Q") and the self-test
+    # checks that compare a menu row with the caption it must show are no captions; exceptions = keys a plugin face handles
+    # itself, which the key map does not hold)
+    n, per = count_re(except_for("C6", code_src), r'"[^"\n]*\\t' + keys + r'[^"\n]*"')
     add("C6", 'inline "\\t<key>" shortcut captions', n, 0, per)
 
     fmts = Counter()

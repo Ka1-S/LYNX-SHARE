@@ -426,6 +426,120 @@ void sortPatterns (Song& song, PatternSort by)
     reorderPatterns (song, order);
 }
 
+namespace
+{
+// (round 191i) `positions` (ascending indices) sorted by `key`: the permutation that puts them in that order in their own places
+template <typename Less>
+void sortInPlaces (std::vector<int>& order, const std::vector<int>& positions, Less less)
+{
+    auto sorted = positions;
+    std::stable_sort (sorted.begin(), sorted.end(), less);
+    for (std::size_t k = 0; k < positions.size(); ++k)
+        order[(std::size_t) positions[k]] = sorted[k];
+}
+
+bool colourBefore (std::uint32_t a, std::uint32_t b)
+{
+    if ((a == 0) != (b == 0))
+        return b == 0;
+    return a != 0 && colourKey (a) < colourKey (b);
+}
+} // namespace
+
+void sortAudioClipChannels (Song& song, ClipSourceSort by)
+{
+    std::vector<int> order (song.channels.size()), positions;
+    std::iota (order.begin(), order.end(), 0);
+    for (int c = 0; c < (int) song.channels.size(); ++c)
+        if (song.channels[(std::size_t) c].instrument == InstrumentKind::audioClip)
+            positions.push_back (c);
+    if (positions.size() < 2)
+        return;
+    const auto& ch = song.channels;
+    sortInPlaces (order, positions, [&ch, by] (int a, int b) {
+        const auto& x = ch[(std::size_t) a];
+        const auto& y = ch[(std::size_t) b];
+        switch (by)
+        {
+            case ClipSourceSort::name: return lowered (x.name) < lowered (y.name);
+            case ClipSourceSort::colour: return colourBefore (x.colour, y.colour);
+            case ClipSourceSort::mixerTrack: return (x.mixerTrack <= 0 ? 1 << 20 : x.mixerTrack) < (y.mixerTrack <= 0 ? 1 << 20 : y.mixerTrack);
+        }
+        return false;
+    });
+    permuteChannels (song, order);
+}
+
+void permuteAutomations (Song& song, const std::vector<int>& order)
+{
+    const auto count = (int) song.automations.size();
+    if ((int) order.size() != count)
+        return;
+    std::vector<int> newIndexOf ((std::size_t) count, -1);
+    for (int k = 0; k < count; ++k)
+    {
+        const auto old = order[(std::size_t) k];
+        if (old < 0 || old >= count || newIndexOf[(std::size_t) old] >= 0)
+            return; // (not a permutation)
+        newIndexOf[(std::size_t) old] = k;
+    }
+    const auto remap = [&newIndexOf, count] (int& a) {
+        if (a >= 0 && a < count)
+            a = newIndexOf[(std::size_t) a];
+    };
+    decltype (song.automations) moved;
+    for (const auto old : order)
+        moved.push_back (song.automations[(std::size_t) old]);
+    song.automations = std::move (moved);
+    for (auto& p : song.patterns)
+        if (! p.autoNotes.empty())
+            for (auto& n : p.autoNotes)
+                remap (n.channel);
+    for (auto& track : song.playlistTracks)
+    {
+        for (auto& l : track.lanes)
+            remap (l.automation);
+        for (auto& v : track.versions)
+            for (auto& l : v.lanes)
+                remap (l.automation);
+    }
+    song.forEachClipList ([&remap] (std::vector<Clip>& clips) {
+        for (auto& c : clips)
+            if (c.kind == ClipKind::automation)
+                remap (c.automation);
+    });
+    remap (song.trackRange.laneAutomation); // (the lane ranges: Song::removeAutomation leaves them, a permutation must not)
+    for (auto& r : song.moreRanges)
+        remap (r.laneAutomation);
+}
+
+void sortAutomations (Song& song, ClipSourceSort by)
+{
+    const auto count = (int) song.automations.size();
+    if (count < 2)
+        return;
+    // the rack rows' places (their rackSlot values, in the rack's order) before the sort
+    const auto before = rackauto::rows (song);
+    std::vector<int> slots;
+    for (const auto& r : before)
+        slots.push_back (song.automations[(std::size_t) r.automation].rackSlot);
+    std::vector<int> order ((std::size_t) count), all ((std::size_t) count);
+    std::iota (all.begin(), all.end(), 0);
+    const auto& au = song.automations;
+    sortInPlaces (order, all, [&au, by] (int a, int b) {
+        const auto& x = au[(std::size_t) a];
+        const auto& y = au[(std::size_t) b];
+        return by == ClipSourceSort::colour ? colourBefore (x.colour, y.colour) : lowered (x.name) < lowered (y.name);
+    });
+    permuteAutomations (song, order);
+    // the listed rows take the places in the new order (k-th listed automation -> the k-th place)
+    const auto flags = rackauto::clipFlags (song);
+    std::size_t k = 0;
+    for (int a = 0; a < count && k < slots.size(); ++a)
+        if (flags[(std::size_t) a] != 0)
+            song.automations[(std::size_t) a].rackSlot = slots[k++];
+}
+
 std::vector<std::vector<int>> identicalPatterns (const Song& song)
 {
     std::vector<std::vector<int>> groups;

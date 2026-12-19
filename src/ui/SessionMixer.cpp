@@ -1455,7 +1455,7 @@ void SessionMixerComponent::paintMeter (juce::Graphics& g, int insert, juce::Rec
         }
     }
     // the scale: 0 ... 60 dB below 0, with ticks
-    g.setFont (theme::font (9.0f));
+    g.setFont (theme::font (theme::px (9.0f))); // (round 191i, K-a11yVision 224258: Text size reaches it; 9 px at 100 %)
     for (const auto db : scaleLabels)
     {
         const auto y = yOf ((float) -db);

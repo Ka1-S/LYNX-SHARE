@@ -155,6 +155,18 @@ int deletePatterns (Song& song, std::vector<int> indices);
 void reorderPatterns (Song& song, const std::vector<int>& order);
 enum class PatternSort : std::uint8_t { name, colour };
 void sortPatterns (Song& song, PatternSort by);
+// Round 191i (C-patterns 6d1565): FL's Playlist menu › Picker panel › Sort › Audio (By name / By color / By mixer track
+// number) and › Automations (By name / By color) (FL 2026 main form DFM: EEPickerSortAudioClips* / EEPickerSortAutomations*;
+// REA of FLEngine_x64.dll: both handlers look up the channel filter group "Audio" / "Automation" and call FL's channel sort
+// (0x1042800) for that group). In LYNX the audio clip channels change places among the rows they hold in the Channel rack
+// (the other channels stay where they are); the automations are sorted in the Picker's list and their Channel rack rows
+// take the sorted order in the places the rows held. Stable: equal keys keep their order; uncoloured ones after the coloured.
+enum class ClipSourceSort : std::uint8_t { name, colour, mixerTrack };
+void sortAudioClipChannels (Song& song, ClipSourceSort by);
+void sortAutomations (Song& song, ClipSourceSort by); // (mixerTrack: as name)
+// Puts automation `order[k]` at index k (a permutation of every automation): pattern automation steps, Playlist automation
+// clips, automation lanes (and their track versions) and the arrangements' lane ranges follow.
+void permuteAutomations (Song& song, const std::vector<int>& order);
 // Groups of patterns with the same content (notes, events, length, loops, markers, Loop Starter genre; the name and colour may differ),
 // each group ascending, only groups of two or more.
 std::vector<std::vector<int>> identicalPatterns (const Song& song);

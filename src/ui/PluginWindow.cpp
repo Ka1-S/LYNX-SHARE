@@ -1424,7 +1424,7 @@ public:
             g.setColour (theme::colour::bg1);
             g.fillRect (body);
             g.setColour (theme::colour::textSecondary);
-            g.setFont (theme::font (14.0f));
+            g.setFont (theme::font (theme::px (14.0f))); // (round 191i, K-a11yVision 224258: Text size reaches it)
             g.drawFittedText (loadingText, body.reduced (12), juce::Justification::centred, 2);
             if (onLoadingPainted)
                 juce::MessageManager::callAsync ([done = std::exchange (onLoadingPainted, nullptr)] { done(); });
