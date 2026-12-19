@@ -291,6 +291,7 @@ APP_SOURCES+=(src/core/PluginCatalog.cpp src/ui/PluginPicker.cpp)
 APP_SOURCES+=(src/core/PluginDbFolder.cpp)
 APP_SOURCES+=(src/core/FolderWatcher.cpp)
 APP_SOURCES+=(src/core/MissingFiles.cpp src/core/ProjectSafety.cpp src/ui/MissingFilesDialog.cpp src/ui/SettingsDialog.cpp)
+APP_SOURCES+=(src/ui/ProjectFilesWindow.cpp) # round 191k-B (191h D4): File › Project files...
 # Online Sessions P1: stable ids, parts, stand-ins, packages and their dialogs (round 168a)
 APP_SOURCES+=(src/core/SessionIds.cpp src/core/SessionParts.cpp src/core/StandIns.cpp src/engine/SessionPack.cpp src/ui/SessionDialogs.cpp)
 # Online Sessions P2: live sessions over the relay (round 169b)

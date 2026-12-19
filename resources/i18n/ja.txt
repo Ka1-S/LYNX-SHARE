@@ -15719,3 +15719,18 @@ countries: jp
 "Your first clip" = "はじめてのクリップ"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "ブラウザーからループをクリップグリッドの空のスロットへドラッグし、スロットの再生ボタンをクリックします: クリップがテンポに合わせて始まります。"
 "In a new set, to hear something in the first minute." = "新しいセットで、最初の 1 分で音を出すとき。"
+
+# round 191k-B (191h D3 fast plugin scan in the Browser, D4 File > Project files..., issue #536 step preview)
+"Off: a fast scan lists the new plugin files without verifying them (VST3 plugins that carry their own description and CLAP plugins become usable at once)." = "オフ: 高速スキャンは新しいプラグインファイルを検証せずに一覧にします (自身の説明を持つ VST3 プラグインと CLAP プラグインはすぐに使えます)。"
+"A plugin scan is running: try again when it ends." = "プラグインスキャンの実行中です: 終わってからもう一度試してください。"
+"Verifying {0}..." = "{0} を検証中..."
+"{0} could not be verified: the Plugin manager lists why." = "{0} を検証できませんでした: 理由はプラグインマネージャーに表示されます。"
+"Not verified (found by a fast scan)" = "未検証 (高速スキャンで検出)"
+"[double-click] verify it, then add it" = "[ダブルクリック] 検証してから追加"
+"The plugins found in the plugin folders have been added to the Browser in Plugin database > Installed. Plugins have not been verified as working or categorized." = "プラグインフォルダーで見つかったプラグインを Browser のプラグインデータベース > インストール済み に追加しました。プラグインは動作の検証も分類もされていません。"
+"Project files..." = "プロジェクトファイル..."
+"Project files" = "プロジェクトファイル"
+"unused" = "未使用"
+"{0} samples used in project, {1} missing, {2} unused recordings" = "プロジェクトで使用中のサンプル {0}、見つからない {1}、未使用の録音 {2}"
+"Play a step's sound when it is turned on (LYNX)" = "ステップをオンにしたときにその音を鳴らす (LYNX)"
+"Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here." = "Channel Rack のステップシーケンサーでクリックしてステップをオンにすると、曲が停止中なら、そのチャンネルがチャンネルのミキサートラックを通して一度鳴ります。オフにしたステップは鳴らず、元に戻す履歴にも何も追加されません。FL Studio ではステップのクリックは無音です。このスイッチはここだけです。"

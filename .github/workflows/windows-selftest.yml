@@ -8,6 +8,7 @@
 #                        and LYNX's own test plugins for Windows (tools/testplugin, zig cc)
 #   selftest  (windows)  release.yml's "Self-test" step (no LYNX_TEST_MODE, a fresh profile), then, when one is named, one
 #                        check alone with its shots (`--<name>test <report> <shots>`); the reports and shots are artifacts
+#                        (round 191k-2: and --pdcreplantest191k's callback table, report only)
 #   hosting   (windows)  round 190xq (audit 0.1.35 L-hostingGate, QUALITY-SCORECARD gap 4: Windows, most users, had no
 #                        automatic hosting check; #450 and the FabFilter CLAP crash shipped unseen): the Linux App job's
 #                        hosting steps on Windows with the same test plugins: crashing plugin guard (CLAP + VST3, process
@@ -214,6 +215,22 @@ jobs:
           Get-Content selftest.txt
           if ($p.ExitCode -ne 0 -or -not (Select-String -Path selftest.txt -Pattern '^result=OK' -Quiet)) { throw "self-test failed (exit $($p.ExitCode))" }
 
+      # Round 191k-2 (audit M-pdcReplan 7ab162): the audio callbacks while PDC is re-planned. A song plays an audio clip
+      # through LYNX Test Heavy (512 samples of latency, real work per frame) on insert 1; the clip is moved 10 times and an
+      # insert added and removed 5 times through the normal edit paths, no input injected. Each callback is timed against
+      # its budget (256 frames at 48 kHz on a paced stand-in device: hosted runners have no audio device); the report has
+      # the median / p99 / worst table and the private profile's glitch log. Report only: a shared runner's timing is too
+      # noisy to fail on (the step fails only when the test itself fails: no callbacks, an edit not applied).
+      - name: PDC re-plan callbacks (report only)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $p = Start-Process bin\LYNX.exe -ArgumentList '--pdcreplantest191k', "$PWD\pdcreplan.txt", "$PWD\bin\fixtures\LYNX Test Heavy.vst3", '--buffer', '256', '--device', 'dummy' -Wait -PassThru
+          Get-Content pdcreplan.txt
+          Get-Content pdcreplan.txt | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          if ($p.ExitCode -ne 0 -or -not (Select-String -Path pdcreplan.txt -Pattern '^result=OK' -Quiet)) { throw "--pdcreplantest191k failed (exit $($p.ExitCode))" }
+
       - name: Focused check
         if: ${{ !cancelled() }}
         shell: pwsh
@@ -239,6 +256,7 @@ jobs:
           path: |
             selftest.txt
             focused.txt
+            pdcreplan.txt
             shots/
 
   # Round 190zt (audit 0.1.35 L-goldRenders ad32db: the gold renders had Linux hashes only): scripts/gold-gate.sh on this

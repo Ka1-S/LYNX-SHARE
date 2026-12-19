@@ -39,6 +39,13 @@
             offline.dispatchPendingMessages();
             look (ui, "desktop-panels");
             look (ui.getBrowserForSnapshot(), "browser");
+            {
+                // round 191k-B (191h D4): File › Project files... with every kind of row, its buttons enabled
+                ProjectFilesActions actions;
+                actions.missingFiles = actions.purgeUnusedClips = actions.deleteUnusedAndSave = actions.collectAndSave = actions.openProjectFolder = [] {};
+                auto files = makeProjectFilesPanel (projectFilesSnapshotInfo(), actions, 1);
+                look (*files, "project-files");
+            }
             ui.togglePluginPickerForSnapshot();
             offline.dispatchPendingMessages();
             if (auto* picker = ui.pluginPickerForSnapshot())

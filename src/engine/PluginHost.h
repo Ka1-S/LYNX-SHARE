@@ -547,6 +547,8 @@ public:
     void startBackgroundFastScan() { startBackgroundFastScan (pluginFolders()); }
     // the files a fast scan listed that no scan has described or marked as failed since
     juce::StringArray unverifiedFiles() const;
+    // round 191k-B (191h D3): the plugin files the latest fast scan found (described or not): FL's Installed › New folders
+    juce::StringArray newPluginFiles() const;
     // FL's "Verify plugins" check box (on by default; plugin-scan.txt "verify=0" when off). UI thread.
     bool verifyPlugins() const;
     void setVerifyPlugins (bool on);

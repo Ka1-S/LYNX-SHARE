@@ -78,6 +78,7 @@
 #include "core/Pdc.h" // round 190zk: automatedSlotFade (LYNX extra "mixer.automatedSlotFade")
 #include "core/TrackHeaderLayout.h" // round 190wm (issue #476: trackheader::ioOneClick)
 #include "core/PlaylistMouseExtras.h" // round 190xm (#477, #489, #490)
+#include "core/StepPreview.h" // issue #536 (round 191k-B)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -335,6 +336,8 @@ bool readUiOption (const juce::String& key, bool on)
         rackgroup::shiftDrag() = on;
     else if (key == "rackSelectionControls") // issue #390 (round 190ut, LYNX extra, off)
         rackgroup::plainGestures() = on;
+    else if (key == "rackStepPreview") // issue #536 (round 191k-B, LYNX extra, on)
+        steppreview::enabled() = on;
     else if (key == "cloneKeepsNames") // issue #407 (round 190vq, LYNX extra, on)
         patternclone::keepNames() = on;
     else if (key == "uniqueClonesChannels") // issue #456 (round 190wm, LYNX extra, off)
@@ -481,6 +484,7 @@ juce::String uiOptionsText()
            + "\nrackShiftDragSelection=" + juce::String (rackgroup::shiftDrag() ? 1 : 0) // (round 190ut, issue #390)
            + "\nrackStepLengths=" + juce::String (rowgrid::offered() ? 1 : 0) // (round 190y6, issue #451)
            + "\nrackSelectionControls=" + juce::String (rackgroup::plainGestures() ? 1 : 0)
+           + "\nrackStepPreview=" + juce::String (steppreview::enabled() ? 1 : 0) // (round 191k-B, issue #536)
            + "\ncloneKeepsNames=" + juce::String (patternclone::keepNames() ? 1 : 0) // (round 190vq, issue #407)
            // (round 190wm: issues #456, #476, #467, #468)
            + "\nuniqueClonesChannels=" + juce::String (patternclone::uniqueClonesChannels() ? 1 : 0) + "\nioOneClick=" + juce::String (trackheader::ioOneClick() ? 1 : 0)
@@ -761,6 +765,8 @@ std::optional<bool> extraOn (std::string_view id)
         return rowgrid::offered();
     if (id == "rack.selectionControls")
         return rackgroup::plainGestures();
+    if (id == "rack.stepPreview") // round 191k-B (issue #536)
+        return steppreview::enabled();
     if (id == "patterns.cloneKeepsNames") // round 190vq (issue #407)
         return patternclone::keepNames();
     if (id == "patterns.uniqueClonesChannels") // round 190wm (issue #456)
@@ -997,6 +1003,8 @@ bool setExtra (std::string_view id, bool on)
         rowgrid::offered() = on;
     else if (id == "rack.selectionControls")
         rackgroup::plainGestures() = on;
+    else if (id == "rack.stepPreview") // round 191k-B (issue #536)
+        steppreview::enabled() = on;
     else if (id == "patterns.cloneKeepsNames") // round 190vq (issue #407)
         patternclone::keepNames() = on;
     else if (id == "patterns.uniqueClonesChannels") // round 190wm (issue #456)

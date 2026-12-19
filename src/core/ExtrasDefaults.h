@@ -145,6 +145,7 @@ inline constexpr std::string_view onSince0135[] = {
     // undo for large samples starts on; "FL-exact" gives FL Edison's (Ctrl+Z toggles, the box starts unticked)
     "audioEditor.alternateUndo", "audioEditor.largeUndo",
     "plugins.formatInTitle", // issue #522 (round 190zs): "[VST3]" in plugin windows' titles, visual only; "FL-exact" turns it off
+    "rack.stepPreview", // issue #536 (round 191k-B): a step turned on plays its channel once; "FL-exact" turns it off
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)
@@ -164,6 +165,7 @@ inline constexpr std::string_view gestureOn[] = {
     "rack.shiftDragSelection", "simple.wheelByTrack", "playlist.midiDrop", "browser.tabCompletes",
     "simple.pastePreview", // (round 190yv: Ctrl+V in the Simple layout)
     "audioEditor.alternateUndo", // (round 190zg: Ctrl+Z in the audio editor)
+    "rack.stepPreview", // (issue #536, round 191k-B: a step click plays the channel)
 };
 // On by default and changing the sound or its timing (the page's intro names each one, from this list)
 inline constexpr std::string_view soundOn[] = {

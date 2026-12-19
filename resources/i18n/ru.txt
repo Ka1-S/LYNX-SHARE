@@ -15716,3 +15716,18 @@ countries: ru by kz
 "Your first clip" = "Ваш первый клип"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Перетащите луп из Browser в пустой слот сетки клипов, затем нажмите кнопку воспроизведения слота: клип стартует в такт."
 "In a new set, to hear something in the first minute." = "В новом сете, чтобы услышать что-то в первую же минуту."
+
+# round 191k-B (191h D3 fast plugin scan in the Browser, D4 File > Project files..., issue #536 step preview)
+"Off: a fast scan lists the new plugin files without verifying them (VST3 plugins that carry their own description and CLAP plugins become usable at once)." = "Выкл.: быстрое сканирование добавляет новые файлы плагинов без проверки (плагины VST3 с собственным описанием и плагины CLAP можно использовать сразу)."
+"A plugin scan is running: try again when it ends." = "Идёт сканирование плагинов: попробуйте снова, когда оно закончится."
+"Verifying {0}..." = "Проверка {0}..."
+"{0} could not be verified: the Plugin manager lists why." = "Не удалось проверить {0}: причина указана в Менеджере плагинов."
+"Not verified (found by a fast scan)" = "Не проверен (найден быстрым сканированием)"
+"[double-click] verify it, then add it" = "[двойной щелчок] проверить, затем добавить"
+"The plugins found in the plugin folders have been added to the Browser in Plugin database > Installed. Plugins have not been verified as working or categorized." = "Плагины, найденные в папках плагинов, добавлены в Browser в разделе База плагинов > Установленные. Плагины не проверены и не распределены по категориям."
+"Project files..." = "Файлы проекта..."
+"Project files" = "Файлы проекта"
+"unused" = "не используется"
+"{0} samples used in project, {1} missing, {2} unused recordings" = "Сэмплов в проекте: {0}, отсутствует: {1}, неиспользуемых записей: {2}"
+"Play a step's sound when it is turned on (LYNX)" = "Проигрывать звук шага при его включении (LYNX)"
+"Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here." = "Щелчок, включающий шаг в пошаговом секвенсоре Channel Rack, один раз проигрывает его канал через дорожку микшера канала, когда композиция остановлена. Выключенный шаг остаётся беззвучным, и в историю отмены ничего не добавляется. В FL Studio щелчки по шагам беззвучны. Единственный переключатель — здесь."

@@ -872,6 +872,8 @@ void stopMissingFilesSearch (juce::Component& panel)
         p->stopSearchForSnapshot();
 }
 
+juce::String missingFilesUserName (const std::string& user) { return userName (user); }
+
 juce::String missingFilesSelfTest()
 {
     // issue #165: JUCE's ListBox asks for rows past the end too (more of them at a larger interface size); the window

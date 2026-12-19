@@ -15719,3 +15719,18 @@ countries: es mx ar co cl pe ve
 "Your first clip" = "Tu primer clip"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Arrastra un loop del Browser a un slot vacío de la cuadrícula de clips y haz clic en el botón de reproducción del slot: el clip arranca a tiempo."
 "In a new set, to hear something in the first minute." = "En un set nuevo, para oír algo en el primer minuto."
+
+# round 191k-B (191h D3 fast plugin scan in the Browser, D4 File > Project files..., issue #536 step preview)
+"Off: a fast scan lists the new plugin files without verifying them (VST3 plugins that carry their own description and CLAP plugins become usable at once)." = "Desactivado: un escaneo rápido lista los nuevos archivos de plugin sin verificarlos (los plugins VST3 que traen su propia descripción y los plugins CLAP se pueden usar al momento)."
+"A plugin scan is running: try again when it ends." = "Hay un escaneo de plugins en curso: vuelve a intentarlo cuando termine."
+"Verifying {0}..." = "Verificando {0}..."
+"{0} could not be verified: the Plugin manager lists why." = "No se pudo verificar {0}: el Gestor de plugins indica el motivo."
+"Not verified (found by a fast scan)" = "No verificado (encontrado por un escaneo rápido)"
+"[double-click] verify it, then add it" = "[doble clic] verificarlo y luego añadirlo"
+"The plugins found in the plugin folders have been added to the Browser in Plugin database > Installed. Plugins have not been verified as working or categorized." = "Los plugins encontrados en las carpetas de plugins se han añadido al Browser en Base de plugins > Instalados. Los plugins no se han verificado ni categorizado."
+"Project files..." = "Archivos del proyecto..."
+"Project files" = "Archivos del proyecto"
+"unused" = "sin usar"
+"{0} samples used in project, {1} missing, {2} unused recordings" = "{0} samples usados en el proyecto, {1} faltan, {2} grabaciones sin usar"
+"Play a step's sound when it is turned on (LYNX)" = "Reproducir el sonido de un paso al activarlo (LYNX)"
+"Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here." = "Al activar un paso con un clic en el secuenciador de pasos del Channel Rack, su canal suena una vez, por la pista del mezclador del canal, con la canción detenida. Un paso desactivado sigue en silencio y no se añade nada al historial de deshacer. En FL Studio los clics en los pasos son silenciosos. Su único interruptor está aquí."

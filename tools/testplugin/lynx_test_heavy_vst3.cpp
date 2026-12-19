@@ -443,7 +443,14 @@ Factory factory;
 
 extern "C"
 {
+#if defined(_WIN32)
 __declspec (dllexport) IPluginFactory* PLUGIN_API GetPluginFactory() { return static_cast<IPluginFactory2*> (&factory); }
 __declspec (dllexport) bool InitDll() { return true; }
 __declspec (dllexport) bool ExitDll() { return true; }
+#else
+// (round 191k-2: a Linux build too, the bundle's Contents/x86_64-linux/<name>.so, as the test synth's)
+__attribute__ ((visibility ("default"))) IPluginFactory* PLUGIN_API GetPluginFactory() { return static_cast<IPluginFactory2*> (&factory); }
+__attribute__ ((visibility ("default"))) bool ModuleEntry (void*) { return true; }
+__attribute__ ((visibility ("default"))) bool ModuleExit() { return true; }
+#endif
 }
