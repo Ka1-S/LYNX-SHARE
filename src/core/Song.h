@@ -1194,7 +1194,7 @@ struct ChannelDef
     // (S / 256)², core/FlSynths.h) and its output at 0 before the first note; an imported FL Studio Mobile app channel
     // takes its module's arpeggiator (not with a named chord or range 0: flmThreeOscArpConverts), velocity / key tracking,
     // echo and mono where FL's channel sets none (FlpImport).
-    int engineRev = 27;
+    int engineRev = 28;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -1607,7 +1607,8 @@ struct EffectSlot
     // 28 (round 191g-A): Glow Leveler's Opto classic voicing keeps its side chain's 48 kHz response at the other rates (its
     // filters fitted once per rate to the 48 kHz design's level, VoiceMatch opto::Settings::rateSideChain; 48 kHz the
     // same bits; before, the cookbook design at the running rate heard 14.5 kHz 1.6 dB louder at 96 kHz).
-    int engineRev = 24;
+    // (25 to 27: not used here; they are ChannelDef's.)
+    int engineRev = 28;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot
