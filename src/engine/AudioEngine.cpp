@@ -6112,12 +6112,22 @@ std::vector<std::string> liveLibraryRoots()
 AlsImportOptions livePresetImportOptions (const juce::File& preset)
 {
     AlsImportOptions o;
+    // (round 191h-A) Live 12 keeps an "Ableton Folder Info" in every device folder of its Core Library too
+    // ([DATA] Devices/Instruments/Simpler/Ableton Folder Info), so the first marked ancestor is not the library: a
+    // folder named "Core Library" / "User Library" wins, else every marked ancestor, nearest first (each one only adds
+    // candidates; the first file that exists is taken). Before, a Core Library Simpler / Sampler preset found no sample.
+    std::vector<std::string> marked;
     for (auto dir = preset.getParentDirectory(); dir.exists() && dir != dir.getParentDirectory(); dir = dir.getParentDirectory())
-        if (dir.getChildFile ("Ableton Folder Info").isDirectory() || dir.getFileName() == "Core Library" || dir.getFileName() == "User Library")
+    {
+        if (dir.getFileName() == "Core Library" || dir.getFileName() == "User Library")
         {
-            o.libraryRoots.push_back (dir.getFullPathName().toStdString());
+            marked.insert (marked.begin(), dir.getFullPathName().toStdString());
             break;
         }
+        if (dir.getChildFile ("Ableton Folder Info").isDirectory())
+            marked.push_back (dir.getFullPathName().toStdString());
+    }
+    o.libraryRoots = std::move (marked);
     for (auto& r : liveLibraryRoots())
         if (std::find (o.libraryRoots.begin(), o.libraryRoots.end(), r) == o.libraryRoots.end())
             o.libraryRoots.push_back (std::move (r));

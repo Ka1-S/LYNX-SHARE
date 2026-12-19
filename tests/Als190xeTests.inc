@@ -283,7 +283,7 @@ inline bool exportedDevice (const std::string& xml, const std::string& tag, cons
 }
 } // namespace als190xe
 
-// Auto Pan-Tremolo's panner (rate in Hz, and in sixteenths) → Auto-pan; its tremolo stays untranslated; Spectrum → Wave Candy
+// Auto Pan-Tremolo's panner (rate in Hz, and in sixteenths) → Auto-pan; Spectrum → Wave Candy
 TEST (als190xe_autopan2_and_spectrum_translate)
 {
     using namespace lynx;
@@ -302,9 +302,12 @@ TEST (als190xe_autopan2_and_spectrum_translate)
         CHECK (std::abs (autopan::rateHz (a->slot.params[autopan::rate]) - 0.26) < 0.01);
         CHECK (std::abs (a->slot.params[1] - 0.665f) < 1e-3);
     }
-    const auto b = pan (0, 2); // 16 sixteenths = 4 beats a cycle
+    // (round 191h-A: Modulation_TimeMode by AutoFilter2's table — 5 = sixteenths, 2 = the synced list; the tremolo on
+    // Fruity PanOMatic: Als191haTests.inc)
+    const auto b = pan (0, 5); // 16 sixteenths = 4 beats a cycle
     CHECK (b.has_value() && b->slot.params[autopan::source] == 0.0f && std::abs (b->slot.params[0] - 4.0f / 64.0f) < 1e-6);
-    CHECK (! pan (1, 0).has_value()); // the tremolo
+    const auto t = pan (1, 0); // the tremolo
+    CHECK (t.has_value() && t->slot.kind == EffectKind::fruityPanOMatic);
     const auto c = als190xe::device ("SpectrumAnalyzer", "");
     CHECK (c.has_value() && c->slot.kind == EffectKind::waveCandy && ! c->approximate);
 }
@@ -500,7 +503,8 @@ TEST (als190xe_operator_goes_back_as_operator)
     CHECK (std::none_of (out.notes.begin(), out.notes.end(), [] (const std::string& n) { return n.find ("Instrument not exported") != std::string::npos; }));
     // edited in LYNX: Live's device still goes back, and the report says the edit is not in it
     auto edited = *song;
-    edited.channels[(std::size_t) tetra].modelParams[0] += 0.25f;
+    // (round 191h-A: an edited value with an element of its own now goes back in it, Als191haTests.inc; this Operator holds no PitchBendRange for the wheel's range)
+    edited.channels[(std::size_t) tetra].misc.pitchRange += 7;
     const auto out2 = lynx::exportAls (edited);
     CHECK (countOperators (out2.xml, nullptr) == 1);
     CHECK (std::any_of (out2.notes.begin(), out2.notes.end(), [] (const std::string& n) { return n.find ("instrument imported from Live") != std::string::npos; }));

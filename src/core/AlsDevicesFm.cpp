@@ -27,15 +27,24 @@ struct Reader
 {
     const Element& device;
     std::vector<float>& state;
+    std::vector<InstrumentValueLink>* record = nullptr; // (round 191h-A) every value copied as Live stores it, for the export
     void put (int index, const std::string& path, double scale = 1.0)
     {
         if (has (device, path))
+        {
             state[(std::size_t) index] = (float) (manual (device, path, 0.0) * scale);
+            if (record != nullptr && scale == 1.0)
+                record->push_back ({ index, path });
+        }
     }
     void flag (int index, const std::string& path)
     {
         if (has (device, path))
+        {
             state[(std::size_t) index] = manualBool (device, path, false) ? 1.0f : 0.0f;
+            if (record != nullptr)
+                record->push_back ({ index, path });
+        }
     }
     void envelope (int base, const std::string& path)
     {
@@ -52,12 +61,36 @@ bool nonZero (const Element& device, const std::string& path, double neutral = 0
 }
 } // namespace
 
-bool operatorToTetra (const Element& device, ChannelDef& channel, Notes& notes)
+namespace
+{
+bool operatorToTetraImpl (const Element& device, ChannelDef& channel, Notes& notes, std::vector<InstrumentValueLink>* record);
+}
+
+bool operatorToTetra (const Element& device, ChannelDef& channel, Notes& notes) { return operatorToTetraImpl (device, channel, notes, nullptr); }
+
+std::vector<InstrumentValueLink> instrumentValueLinks (const Element& device)
+{
+    std::vector<InstrumentValueLink> out;
+    if (device.name() == "Operator")
+    {
+        ChannelDef scratch;
+        Notes notes;
+        if (! operatorToTetraImpl (device, scratch, notes, &out))
+            out.clear();
+    }
+    else if (device.name() == "InstrumentMeld")
+        out = meldValueLinks (device);
+    return out;
+}
+
+namespace
+{
+bool operatorToTetraImpl (const Element& device, ChannelDef& channel, Notes& notes, std::vector<InstrumentValueLink>* record)
 {
     if (! device.path ("Operator.0/Envelope") || ! device.path ("Globals/Algorithm"))
         return false;
     auto state = tetraDefaults();
-    Reader r { device, state };
+    Reader r { device, state, record };
     for (int k = 0; k < fm::opCount; ++k)
     {
         const auto b = fm::opBase (k);
@@ -83,7 +116,11 @@ bool operatorToTetra (const Element& device, ChannelDef& channel, Notes& notes)
         {
             const auto path = s + "UserHarmonics/Harmonics." + std::to_string (h);
             if (device.path (path))
+            {
                 state[(std::size_t) (fm::harmonicsBase + k * fm::harmonics + h)] = (float) std::clamp (device.number (path, 0.0), 0.0, 1.0);
+                if (record != nullptr)
+                    record->push_back ({ fm::harmonicsBase + k * fm::harmonics + h, path });
+            }
         }
         const auto on = manualBool (device, s + "IsOn", k == 0);
         if (on && nonZero (device, s + "Tune/VelCoarseScale"))
@@ -99,9 +136,17 @@ bool operatorToTetra (const Element& device, ChannelDef& channel, Notes& notes)
     r.put (fm::g::tone, "Globals/Tone");
     r.put (fm::g::spread, "Globals/SpreadAmount");
     if (device.path ("Globals/NumVoices"))
+    {
         state[(std::size_t) fm::g::voices] = (float) device.number ("Globals/NumVoices", 5.0);
+        if (record != nullptr)
+            record->push_back ({ fm::g::voices, "Globals/NumVoices" });
+    }
     if (device.path ("Globals/RetriggerMode"))
+    {
         state[(std::size_t) fm::g::retrigger] = device.boolean ("Globals/RetriggerMode", true) ? 1.0f : 0.0f;
+        if (record != nullptr)
+            record->push_back ({ fm::g::retrigger, "Globals/RetriggerMode" });
+    }
     r.flag (fm::g::glideOn, "Globals/PortamentoOn");
     r.put (fm::g::glideTime, "Globals/PortamentoTime");
     r.put (fm::g::envTime, "EnvScale/EnvTime");
@@ -174,4 +219,5 @@ bool operatorToTetra (const Element& device, ChannelDef& channel, Notes& notes)
         channel.misc.pitchRange = std::clamp ((int) std::lround (manual (device, "Globals/PitchBendRange", 5.0)), 0, 48);
     return true;
 }
+} // namespace
 } // namespace lynx::alsdev

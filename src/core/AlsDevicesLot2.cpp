@@ -851,8 +851,9 @@ bool autoPanToAutoPan (const Element& device, const Context& context, Translated
         return false;
     // Phase [DATA 0 … 360°]: the right channel's LFO against the left's. 180° is a panner; near 0° / 360° both sides
     // move together (a tremolo), which LYNX's Auto-pan cannot do: the device then stays untranslated
-    const auto phase = manual (device, "Lfo/Phase", 180.0);
-    if (std::abs (phase - 180.0) > 1.0)
+    // (round 191h-A) a phase from 90° to 270° pans (listed when not 180°); nearer 0° the caller makes a tremolo
+    const auto phase = std::fmod (std::abs (manual (device, "Lfo/Phase", 180.0)), 360.0);
+    if (phase < 90.0 || phase > 270.0)
         return false;
     out.slot = makeEffectSlot (EffectKind::autoPan);
     auto& p = out.slot.params;
@@ -876,6 +877,8 @@ bool autoPanToAutoPan (const Element& device, const Context& context, Translated
     p[2] = 0.0f;
     p[3] = 0.5f;
     out.notes.approximated.push_back ("LFO shape (Auto-pan moves in a triangle)");
+    if (std::abs (phase - 180.0) > 1.0)
+        out.notes.approximated.push_back (text ("the sides %.0f° apart as a pan (180°)", phase));
     if (manual (device, "Lfo/Offset", 0.0) > 0.5)
         out.notes.dropped.push_back ("LFO offset");
     if ((int) manual (device, "Lfo/StereoMode", 0) != 0)
