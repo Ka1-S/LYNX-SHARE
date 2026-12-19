@@ -303,11 +303,14 @@ jobs:
       # tests/selftest-plan.txt (scripts/selftest-plan.py --groups 3) deals the heaviest checks out first. A group's report
       # says OK for the checks the others ran: the step passes only when every group says result=OK. The window-manager
       # leg below still runs the whole self-test in one process (every check in one order, as in a user's session).
+      # macOS stays one process (n=1): JUCE takes the home folder there from NSHomeDirectory(), not $HOME, so groups would
+      # share ~/Library/Caches/LYNX (the temp folder) and ~/Library's settings (CI 50513195470: one group deleted another's
+      # natives tone file, "SILENT 2 [Fruity Granulizer, Wave Traveller]", plus round190znB / round190vm failures).
       - name: Self-test
         shell: bash
         run: |
           bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX; [[ "$RUNNER_OS" == Linux ]] && bin=build/LYNX_artefacts/Release/LYNX
-          n=3; pids=()
+          n=3; [[ "$RUNNER_OS" == macOS ]] && n=1; pids=()
           for k in $(seq 0 $((n - 1))); do
             # (a display number each: two `xvfb-run -a` started together can pick the same one)
             run=(); [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -n $((91 + k)))
@@ -376,7 +379,10 @@ jobs:
         shell: bash
         run: |
           for i in 1 2 3 4 5 6; do sudo apt-get install -y -q valgrind && break; [ $i = 6 ] && exit 1; sleep 30; done
-          xvfb-run -a -s "-screen 0 1600x900x24" python3 scripts/window_paint_callgrind.py compare build/LYNX_artefacts/Release/LYNX "$PWD/windowpaint"
+          # (191h: a home folder of its own, empty as window-paint.yml's fresh runner where the baseline was measured: the
+          # steps before this one leave files in the runner's home, and the Browser draws what it finds there, +4.6 %)
+          mkdir -p "$RUNNER_TEMP/windowpaint-home"
+          HOME="$RUNNER_TEMP/windowpaint-home" xvfb-run -a -s "-screen 0 1600x900x24" python3 scripts/window_paint_callgrind.py compare build/LYNX_artefacts/Release/LYNX "$PWD/windowpaint"
 
       - name: Upload the window paint counts
         if: always() && runner.os == 'Linux' && steps.windowpaint.outcome != 'skipped'
