@@ -7,6 +7,7 @@
 // (rne), int() is truncation.
 
 #include "core/SytrusEngine.h"
+#include "core/CpuFeatures.h"
 #include "core/FlGeneratorRanges.h"
 #include "core/HostSlide.h"
 #include "core/FxSleep.h" // round 190yp (D3): the rack skips an idle Sytrus, its running time replayed
@@ -1080,6 +1081,41 @@ void fft (std::vector<cd>& a, bool inverse)
             std::swap (a[i], a[j]);
     }
     const auto& w = twiddles (n, inverse);
+#if defined(__SSE2__)
+    // Round 191g-B (A-Sytrus:4.5:ed805e, the note-on spikes: each new note's band-limited tables are one inverse FFT of
+    // 4 096 points per operator, built on the audio thread): one butterfly per SSE2 vector. The same operations in the
+    // same order as the scalar loop below (the compiler's complex product: re = br·c − bi·d, im = br·d + bi·c, each
+    // product rounded on its own, no contraction; −x is a sign flip), so the same bits. LYNX_CPU=baseline / tests: the
+    // scalar loop.
+    if (cpu::level() >= cpu::sse2)
+    {
+        auto* d = reinterpret_cast<double*> (a.data());
+        const auto* wd = reinterpret_cast<const double*> (w.data());
+        const __m128d flipRe = _mm_set_pd (0.0, -0.0); // lane 0 (re) negated, lane 1 (im) kept
+        for (std::size_t len = 2; len <= n; len <<= 1)
+        {
+            const auto step = n / len;
+            const auto half = len / 2;
+            for (std::size_t i = 0; i < n; i += len)
+            {
+                double* lo = d + 2 * i;
+                double* hi = d + 2 * (i + half);
+                for (std::size_t k = 0; k < half; ++k)
+                {
+                    const __m128d W = _mm_loadu_pd (wd + 2 * k * step); // (c, d)
+                    const __m128d B = _mm_loadu_pd (hi + 2 * k);        // (br, bi)
+                    const __m128d U = _mm_loadu_pd (lo + 2 * k);
+                    const __m128d t1 = _mm_mul_pd (_mm_unpacklo_pd (B, B), W);                       // (br·c, br·d)
+                    const __m128d t2 = _mm_mul_pd (_mm_unpackhi_pd (B, B), _mm_shuffle_pd (W, W, 1)); // (bi·d, bi·c)
+                    const __m128d V = _mm_add_pd (t1, _mm_xor_pd (t2, flipRe));                      // (br·c − bi·d, br·d + bi·c)
+                    _mm_storeu_pd (lo + 2 * k, _mm_add_pd (U, V));
+                    _mm_storeu_pd (hi + 2 * k, _mm_sub_pd (U, V));
+                }
+            }
+        }
+        return;
+    }
+#endif
     for (std::size_t len = 2; len <= n; len <<= 1)
     {
         const auto step = n / len;
@@ -1121,6 +1157,115 @@ void irfftInto (const std::vector<cd>& X, std::size_t n, std::vector<cd>& a, std
         y[i] = a[i].real() / (double) n;
 }
 
+// Round 191g-B (A-Sytrus:4.5:ed805e, the note-on spikes): irfftInto for a spectrum that is 0 above bin `top`, as
+// bandLimited's are (the band limit leaves most of the 4 096 / 16 384 bins at 0). The same butterflies on the same
+// values as fft(), minus work whose result is known exactly:
+//  (a) after the bit reversal, the block of `len` points that stage `len` combines at i holds the bins j0 + t·n/len
+//      (j0 = i's bit reversal in log2(n/len) bits, t < len): when top < j0 < n/len − top they are all in the zero band
+//      and the block stays 0, so it is skipped;
+//  (b) the twiddle of k = 0 is exactly (1, 0) (cos 0, sin 0): b·(1, 0) = b;
+//  (c) the last stage's imaginary parts, which irfft drops, are not computed.
+// Only the sign of a zero can differ from the full FFT's, and a signed zero only ever reaches results that are 0
+// themselves (x ± 0 = x, x·0 = ±0); bandLimited turns every 0 into +0 (|v| < kTiny), so its tables keep their bits.
+void irfftBand (const std::vector<cd>& X, std::size_t n, std::size_t top, std::vector<cd>& a, std::vector<double>& y)
+{
+    if (top + 1 >= n / 2)
+    {
+        irfftInto (X, n, a, y);
+        return;
+    }
+    std::size_t L = 0;
+    while (((std::size_t) 1 << L) < n)
+        ++L;
+    auto rev = [] (std::size_t x, std::size_t bits) noexcept {
+        std::size_t r = 0;
+        for (std::size_t b = 0; b < bits; ++b, x >>= 1)
+            r = (r << 1) | (x & 1);
+        return r;
+    };
+    // the Hermitian input of irfftInto, placed where fft()'s bit reversal moves it (bins above `top` stay 0)
+    a.assign (n, cd());
+    a[0] = cd (X[0].real(), 0.0);
+    for (std::size_t k = 1; k <= top; ++k)
+    {
+        a[rev (k, L)] = X[k];
+        a[rev (n - k, L)] = std::conj (X[k]);
+    }
+    const auto& w = twiddles (n, true);
+    auto* d = reinterpret_cast<double*> (a.data());
+    const auto* wd = reinterpret_cast<const double*> (w.data());
+#if defined(__SSE2__)
+    const bool vec = cpu::level() >= cpu::sse2;
+#endif
+    auto block = [&] (std::size_t i, std::size_t half, std::size_t step) noexcept {
+        double* lo = d + 2 * i;
+        double* hi = d + 2 * (i + half);
+#if defined(__SSE2__)
+        if (vec) // (one butterfly per SSE2 vector, as fft()'s)
+        {
+            const __m128d flipRe = _mm_set_pd (0.0, -0.0);
+            {
+                const __m128d B = _mm_loadu_pd (hi), U = _mm_loadu_pd (lo);
+                _mm_storeu_pd (lo, _mm_add_pd (U, B));
+                _mm_storeu_pd (hi, _mm_sub_pd (U, B));
+            }
+            for (std::size_t k = 1; k < half; ++k)
+            {
+                const __m128d W = _mm_loadu_pd (wd + 2 * k * step);
+                const __m128d B = _mm_loadu_pd (hi + 2 * k);
+                const __m128d U = _mm_loadu_pd (lo + 2 * k);
+                const __m128d t1 = _mm_mul_pd (_mm_unpacklo_pd (B, B), W);
+                const __m128d t2 = _mm_mul_pd (_mm_unpackhi_pd (B, B), _mm_shuffle_pd (W, W, 1));
+                const __m128d V = _mm_add_pd (t1, _mm_xor_pd (t2, flipRe));
+                _mm_storeu_pd (lo + 2 * k, _mm_add_pd (U, V));
+                _mm_storeu_pd (hi + 2 * k, _mm_sub_pd (U, V));
+            }
+            return;
+        }
+#endif
+        for (std::size_t k = 0; k < half; ++k)
+        {
+            const double br = hi[2 * k], bi = hi[2 * k + 1];
+            double vr = br, vi = bi;
+            if (k != 0)
+            {
+                const double c = wd[2 * k * step], s = wd[2 * k * step + 1];
+                vr = br * c - bi * s, vi = br * s + bi * c;
+            }
+            const double ur = lo[2 * k], ui = lo[2 * k + 1];
+            lo[2 * k] = ur + vr, lo[2 * k + 1] = ui + vi;
+            hi[2 * k] = ur - vr, hi[2 * k + 1] = ui - vi;
+        }
+    };
+    std::size_t lb = 1;
+    for (std::size_t len = 2; len < n; len <<= 1, ++lb)
+    {
+        const auto blocks = n / len, half = len / 2;
+        if (blocks > 2 * top + 1)
+        {
+            for (std::size_t j0 = 0; j0 <= top; ++j0)
+                block (rev (j0, L - lb) * len, half, blocks);
+            for (std::size_t j0 = blocks - top; j0 < blocks; ++j0)
+                block (rev (j0, L - lb) * len, half, blocks);
+        }
+        else
+            for (std::size_t i = 0; i < n; i += len)
+                block (i, half, blocks);
+    }
+    // the last stage (len = n, step 1): the real parts only
+    y.resize (n);
+    const auto half = n / 2;
+    for (std::size_t k = 0; k < half; ++k)
+    {
+        const double br = d[2 * (k + half)], ur = d[2 * k];
+        double vr = br;
+        if (k != 0)
+            vr = br * wd[2 * k] - d[2 * (k + half) + 1] * wd[2 * k + 1];
+        y[k] = (ur + vr) / (double) n;
+        y[k + half] = (ur - vr) / (double) n;
+    }
+}
+
 std::vector<double> irfft (const std::vector<cd>& X, std::size_t n)
 {
     std::vector<cd> a;
@@ -1128,6 +1273,21 @@ std::vector<double> irfft (const std::vector<cd>& X, std::size_t n)
     irfftInto (X, n, a, y);
     return y;
 }
+} // namespace
+
+// (round 191g-B: tests compare the FFT's vector butterflies with its scalar loop)
+void testing::fft (std::vector<std::complex<double>>& a, bool inverse) { lynx::sytrus::fft (a, inverse); }
+void testing::irfft (const std::vector<std::complex<double>>& X, std::size_t n, std::size_t top, std::vector<double>& y)
+{
+    std::vector<cd> a;
+    if (top >= n)
+        irfftInto (X, n, a, y);
+    else
+        irfftBand (X, n, top, a, y);
+}
+
+namespace
+{
 
 // ------------------------------------------------------------------------------------------------------------------
 // operator wavetable (§2.3; round 23 §2): 16 384 points + guard
@@ -3673,7 +3833,8 @@ struct Engine::Impl
                 g[(std::size_t) k] *= ((double) hi * 0.3183098861837907) * std::sin ((double) k * (kPi / (double) hi)) / (double) k;
         for (int k = 0; k <= Nb / 2; ++k)
             X[(std::size_t) k] *= g[(std::size_t) k];
-        irfftInto (X, (std::size_t) Nb, bandA, bandY);
+        // (round 191g-B: bins above max(lo − 1, hi) are 0 here: g is 0 there)
+        irfftBand (X, (std::size_t) Nb, (std::size_t) std::min<long long> (std::max (lo - 1, hi), Nb / 2), bandA, bandY);
         const auto& y = bandY;
         b.t.resize ((std::size_t) Nb + 1);
         for (int i = 0; i < Nb; ++i)

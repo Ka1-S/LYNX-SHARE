@@ -54,6 +54,12 @@
  #include <mmsystem.h>
 #endif
 
+#if defined(__linux__)
+ #include <linux/perf_event.h>
+ #include <sys/ioctl.h>
+ #include <sys/syscall.h>
+ #include <unistd.h>
+#endif
 #include "WavReader.h"
 #include "core/FlpImport.h"
 #include "core/PluginSubstitutes.h"
@@ -632,6 +638,25 @@ int main (int argc, char** argv)
         }
     }
 
+    // round 191g-B: LYNX_BLOCKINSTR=1 counts the user-space instructions of every block (Linux perf counter) and prints
+    // the median / p99 / worst block and where the worst ones are (exact numbers for the spikes of a preset's note-ons)
+    std::vector<long long> blockInstr;
+#if defined(__linux__)
+    int instrFd = -1;
+    if (std::getenv ("LYNX_BLOCKINSTR") != nullptr)
+    {
+        perf_event_attr a {};
+        a.type = PERF_TYPE_HARDWARE;
+        a.size = sizeof (a);
+        a.config = PERF_COUNT_HW_INSTRUCTIONS;
+        a.disabled = 1;
+        a.exclude_kernel = 1;
+        a.exclude_hv = 1;
+        instrFd = (int) syscall (SYS_perf_event_open, &a, 0, -1, -1, 0);
+        if (instrFd < 0)
+            std::printf ("LYNX_BLOCKINSTR: no instruction counter here\n");
+    }
+#endif
     for (std::size_t pos = 0; pos < totalSamples; pos += blockSize)
     {
         const auto n = (int) std::min<std::size_t> (blockSize, totalSamples - pos);
@@ -640,7 +665,20 @@ int main (int argc, char** argv)
         const auto c0 = threadCpuMs();
         const auto allocsBefore = allocs::count.load();
         allocs::counting.store (countAllocs);
+#if defined(__linux__)
+        if (instrFd >= 0)
+            ioctl (instrFd, PERF_EVENT_IOC_RESET, 0), ioctl (instrFd, PERF_EVENT_IOC_ENABLE, 0);
+#endif
         renderer.process (state.get(), playing, tick, n, left.data() + pos, right.data() + pos);
+#if defined(__linux__)
+        if (instrFd >= 0)
+        {
+            ioctl (instrFd, PERF_EVENT_IOC_DISABLE, 0);
+            long long v = -1;
+            if (::read (instrFd, &v, sizeof (v)) == (ssize_t) sizeof (v))
+                blockInstr.push_back (v);
+        }
+#endif
         allocs::counting.store (false);
         blocksWithAllocs += allocs::count.load() != allocsBefore;
         wallMs.push_back (std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count());
@@ -661,6 +699,26 @@ int main (int argc, char** argv)
                                  lynx::effectInfo (song.mixer[t].effects[k].kind).name, latenciesBefore[index], after[index]);
     }
     std::printf ("render: %.0f ms\n", std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - started).count());
+    if (! blockInstr.empty())
+    {
+        auto v = blockInstr;
+        std::sort (v.begin(), v.end());
+        const auto med = (double) std::max (1LL, v[v.size() / 2]);
+        const auto p99 = (double) v[std::min (v.size() - 1, (std::size_t) (0.99 * (double) v.size()))];
+        long long sum = 0;
+        for (auto x : blockInstr)
+            sum += x;
+        std::printf ("block instructions: %zu blocks, per sample %.1f, median %.0f, p99 %.0f, worst %lld; p99 / median %.3f, worst / median %.3f\n",
+                     v.size(), (double) sum / (double) totalSamples, med, p99, v.back(), p99 / med, (double) v.back() / med);
+        std::vector<std::size_t> order (blockInstr.size());
+        for (std::size_t i = 0; i < order.size(); ++i)
+            order[i] = i;
+        std::sort (order.begin(), order.end(), [&] (std::size_t a, std::size_t b) { return blockInstr[a] > blockInstr[b]; });
+        std::printf ("worst blocks:");
+        for (std::size_t i = 0; i < order.size() && i < 8; ++i)
+            std::printf (" %.3fs=%.2fx", (double) (order[i] * (std::size_t) blockSize) / sampleRate, (double) blockInstr[order[i]] / med);
+        std::printf ("\n");
+    }
     {
         auto report = [&] (const char* what, std::vector<double> v) {
             if (v.empty())

@@ -1446,6 +1446,8 @@ public:
     // than the constructor and the rate set (fitted on FL's GMS renders: the first note of "Default" then equals FL's
     // within -78 dB; the voice phases are the LCG's draws of those resets). 0 = as before (channels saved before).
     int extraResets = 0, seededExtra = 0;
+    // round 191g-B (ChannelDef::engineRev 28 on): FL's song lock of a synced LFO writes LFO 1's phase, for either LFO
+    bool lockIntoFirst = false;
     bool lastActive = false;
     // Round 190yp (owner decision D3: an instrument idles once every voice and tail is silent, bit for bit). still: after
     // the last process() no voice is active, every effect but the output EQ returned without running (with no voice and
@@ -1762,8 +1764,13 @@ public:
         {
             const auto lock = playing && par (26 + l) == 0.0f;
             const auto r = lfoRate (par (34 + l), par (36 + l), tempo, lock, lock ? (float) (songpos * 4.0) : 0.0f);
+            // Round 191g-B (A-GMS:4.0:610f30, ChannelDef::engineRev 28): FUN_1800f5f00 hands FUN_1800efb10 the address of
+            // LFO 1's phase (+0x47bc) for both LFOs (asm 0x1800f5f78 and 0x1800f6005, both `lea rdi, [rbx + 0x47bc]`), so
+            // while the host plays, a synced LFO 2 with retrigger off sets LFO 1's phase at every chunk, after LFO 1's own
+            // lock, and LFO 2's phase (+0x47c0) only runs on. FL's render of "Prophet Alive LS" (LFO 1 free 0.71 Hz on the
+            // sync ratio, LFO 2 synced 8 beats): its sync ratio follows a 0.250 Hz sine from phase 0 (fit, ev/gms-prophet.md).
             if (r.hasPhase)
-                lfoPh[l] = r.phase;
+                lfoPh[lockIntoFirst ? 0 : l] = r.phase;
             lfoInc[l] = (float) ((double) r.f / fs);
         }
         pushFx();
@@ -2335,6 +2342,7 @@ public:
             calls.store (callsOwned.get(), std::memory_order_release);
         }
         flCalls.store (channel.engineRev >= 20, std::memory_order_release);
+        lfoLockFirst.store (channel.engineRev >= 28, std::memory_order_relaxed); // round 191g-B: FL's LFO song lock
         const auto variant = gmsIsFlm (channel);
         if (channel.pluginState == state && channel.samplePath == wavesDir && variant == flmVariant)
             return;
@@ -2551,6 +2559,7 @@ private:
         armed = false, idleKnown = -1; // (round 190yp)
         take();
         plugin.eng.tempo = tempo.load();
+        plugin.eng.lockIntoFirst = lfoLockFirst.load (std::memory_order_relaxed); // (round 191g-B: revision 28)
         if (! (gl == gainL && gr == gainR)) // (round 190zf, every revision, bit-exact: only when the gains change)
         {
             gainL = gl, gainR = gr;
@@ -2644,6 +2653,7 @@ private:
     std::atomic<Setup*> incoming { nullptr }, retired { nullptr };
     std::atomic<float> pitchCents { 0.0f }, tempo { 140.0f };
     std::atomic<int> renderResets { 0 }; // round 190yu: FL's render resets (ChannelDef::engineRev 18 on)
+    std::atomic<bool> lfoLockFirst { false }; // round 191g-B: a synced LFO's song lock sets LFO 1's phase (ChannelDef::engineRev 28 on)
     LiveChannelPitch live; // (audio thread)
     std::vector<std::uint8_t> state;
     std::string wavesDir;
