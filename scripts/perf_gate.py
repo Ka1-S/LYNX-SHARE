@@ -74,6 +74,11 @@ DEFAULT_THRESHOLDS = {
     "opentime_load_norm": [0.30, 40.0],
     "opentime_rss_mb": [0.12, 32.0],
     "idle_cpu_pct": [0.50, 1.5],
+    # (round 191h-C, L-perfGates 4e22ae) Windows has no instruction counter without a driver: perfbench reports the calling
+    # thread's CPU cycles there (QueryThreadCycleTime), per sample and per edit; exact counts of time, not of work, so they
+    # move with the runner's clock and memory like a time (wider limits than the instruction cells)
+    "cycles_per_sample": [0.15, 100.0],
+    "edit_cycles": [0.20, 200000.0],
 }
 
 NUM = r"(-?[0-9.]+)"
@@ -122,6 +127,8 @@ def collect(d, pick=min):
                 add(base + "cpu_norm", float(g["cpu_pct"]) / calib)
                 if float(g["instr_per_sample"]) > 0:
                     add(base + "instr_per_sample", float(g["instr_per_sample"]))
+                if float(g.get("cycles_per_sample", -1)) > 0:  # (round 191h-C: Windows)
+                    add(base + "cycles_per_sample", float(g["cycles_per_sample"]))
                 if cell.endswith("@256"):  # (the project's load: once per scenario is enough)
                     add(base + "build_norm", float(g["build_ms"]) / calib)
                     add(base + "rebuild_norm", float(g["rebuild_ms"]) / calib)
@@ -129,6 +136,8 @@ def collect(d, pick=min):
                         add(base + "edit_norm", float(g["edit_ms"]) / calib)
                     if float(g.get("edit_instr", -1)) > 0:
                         add(base + "edit_instr", float(g["edit_instr"]))
+                    if float(g.get("edit_cycles", -1)) > 0:
+                        add(base + "edit_cycles", float(g["edit_cycles"]))
                     add(base + "import_norm", float(g["import_ms"]) / calib)
                     add(base + "rss_mb", float(g["rss_mb"]))
                 info["hash/" + cell] = g["hash"]

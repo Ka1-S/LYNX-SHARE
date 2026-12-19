@@ -552,7 +552,20 @@ std::string signedChecksum (Controller& c, const std::string& tag, const std::ve
             return {};
         signature = std::move (text);
     }
-    const auto checked = update::signedChecksumFor (sums, signature ? &*signature : nullptr, asset.name, tag);
+    auto checked = update::signedChecksumFor (sums, signature ? &*signature : nullptr, asset.name, tag);
+#if LYNX_UPDATER_TEST_KEY
+    // Round 191h-C (audit J-updater 237afb): CI test builds only (CMake -DLYNX_UPDATER_TEST_KEY=ON, or
+    // LYNX_UPDATER_TEST_KEY=1 for scripts/build-windows-zig.sh; release workflows check the marker below is absent): a
+    // second trusted key, the public key in LYNX_UPDATER_TEST_PUBKEY, read in test mode only, so the install-path job
+    // (.github/workflows/updater-windows.yml) can sign its fixture release with a key made for that one run. The release
+    // key is tried first and the outcome is logged with the marker.
+    if (checked.status == update::SumsCheck::wrongKey && platform::testMode())
+        if (const auto testKey = env ("LYNX_UPDATER_TEST_PUBKEY"); testKey.isNotEmpty())
+        {
+            checked = update::signedChecksumFor (sums, signature ? &*signature : nullptr, asset.name, tag, utf8 (testKey));
+            log (juce::String ("LYNX-UPDATER-TEST-KEY build: the CI test key checked SHA256SUMS.txt: ") + update::sumsCheckId (checked.status));
+        }
+#endif
     log ("SHA256SUMS.txt of " + fromUtf8 (tag) + ": signature " + update::sumsCheckId (checked.status)
          + (checked.trustedComment.empty() ? juce::String() : " (" + fromUtf8 (checked.trustedComment).replaceCharacter ('\t', ' ') + ")"));
     switch (checked.status)
@@ -1739,6 +1752,69 @@ bool runApplyHelper (const juce::StringArray& args)
         }
         Sleep (200);
     }
+    // Round 191h-C (audit J-updater bbb0dc): the installed version's own entries (installed-files.txt) are copied aside
+    // first, so a failed installer (an exit code other than 0, or no end in 10 minutes) leaves the version that was
+    // installed, not half of each: what it wrote goes and the copies go back (core/UpdateCheck.h ownedInstallNames).
+    // Without room for them (twice their size free) it installs as before, without a way back.
+    const auto keep = setup.getSiblingFile ("previous");
+    juce::StringArray kept;
+    {
+        keep.deleteRecursively();
+        juce::int64 bytes = 0;
+        const auto names = update::ownedInstallNames (utf8 (folder.getChildFile ("installed-files.txt").loadFileAsString()));
+        for (const auto& n : names)
+        {
+            const auto entry = folder.getChildFile (fromUtf8 (n));
+            if (entry.isDirectory())
+                for (const auto& f : entry.findChildFiles (juce::File::findFiles, true))
+                    bytes += f.getSize();
+            else if (entry.existsAsFile())
+                bytes += entry.getSize();
+        }
+        if (keep.getParentDirectory().getBytesFreeOnVolume() < 2 * bytes + (64 << 20))
+            log ("helper: " + juce::String (bytes >> 20) + " MB to keep aside and not enough free space: installing without a way back");
+        else if (keep.createDirectory())
+        {
+            for (const auto& n : names)
+            {
+                const auto entry = folder.getChildFile (fromUtf8 (n));
+                if (! entry.exists())
+                    continue;
+                const auto to = keep.getChildFile (fromUtf8 (n));
+                if (! (entry.isDirectory() ? entry.copyDirectoryTo (to) : entry.copyFileTo (to)))
+                {
+                    log ("helper: could not keep " + entry.getFullPathName() + " aside: installing without a way back");
+                    keep.deleteRecursively();
+                    kept.clear();
+                    break;
+                }
+                kept.add (fromUtf8 (n));
+            }
+            if (kept.size() > 0)
+                log ("helper: kept aside in " + keep.getFullPathName() + ": " + kept.joinIntoString (", "));
+        }
+    }
+    // the failed installer's entries (its own list's and ours) go, the kept copies come back; true when all of them did
+    auto restore = [&] {
+        if (kept.isEmpty())
+            return false;
+        juce::StringArray names (kept);
+        for (const auto& n : update::ownedInstallNames (utf8 (folder.getChildFile ("installed-files.txt").loadFileAsString())))
+            names.addIfNotAlreadyThere (fromUtf8 (n));
+        bool ok = true;
+        for (const auto& n : names)
+            if (const auto entry = folder.getChildFile (n); entry.exists())
+                ok = (entry.isDirectory() ? entry.deleteRecursively() : entry.deleteFile()) && ok;
+        for (const auto& n : kept)
+        {
+            const auto from = keep.getChildFile (n), to = folder.getChildFile (n);
+            ok = (from.isDirectory() ? from.copyDirectoryTo (to) : from.copyFileTo (to)) && ok;
+        }
+        log ("helper: " + juce::String (ok ? "put back the previous version: " : "could not put back all of the previous version: ") + kept.joinIntoString (", "));
+        if (ok)
+            keep.deleteRecursively();
+        return ok;
+    };
     // NSIS: /S silent, /D=<folder> last and unquoted (it may contain spaces)
     auto command = "\"" + setup.getFullPathName() + "\" /S /D=" + folder.getFullPathName();
     STARTUPINFOW si {};
@@ -1747,22 +1823,35 @@ bool runApplyHelper (const juce::StringArray& args)
     std::wstring line (command.toWideCharPointer());
     if (! CreateProcessW (nullptr, line.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi))
     {
-        finish (false, "can't start the installer (error " + juce::String ((int) GetLastError()) + ")");
+        const auto error = (int) GetLastError();
+        keep.deleteRecursively(); // (nothing was changed)
+        finish (false, "can't start the installer (error " + juce::String (error) + ")");
         return true;
     }
     const auto waited = WaitForSingleObject (pi.hProcess, 600000);
+    if (waited == WAIT_TIMEOUT) // (round 191h-C: ended before the folder is put back)
+    {
+        TerminateProcess (pi.hProcess, 1);
+        WaitForSingleObject (pi.hProcess, 10000);
+    }
     DWORD code = 1;
     GetExitCodeProcess (pi.hProcess, &code);
     CloseHandle (pi.hThread);
     CloseHandle (pi.hProcess);
+    const auto back = [&] { return restore() ? juce::String ("; the previous version was put back") : juce::String(); };
     if (waited == WAIT_TIMEOUT)
-        finish (false, "the installer did not finish");
+        finish (false, "the installer did not finish" + back());
     else
     {
         // round 190nr: an older version's installer leaves what newer versions added (0.1.29 kept 0.1.30's licenses\)
         if (code == 0)
+        {
             removeNewerLeftovers (folder, setup.getSiblingFile ("installing.txt"));
-        finish (code == 0, code == 0 ? juce::String() : "installer exit code " + juce::String ((int) code));
+            keep.deleteRecursively();
+            finish (true, {});
+        }
+        else
+            finish (false, "installer exit code " + juce::String ((int) code) + back());
     }
    #else
     juce::ignoreUnused (at);

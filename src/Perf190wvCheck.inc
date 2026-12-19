@@ -34,6 +34,9 @@
         const auto written = file.loadFileAsString() == "after";
         check ("a lone request is written by itself after the pause", written,
                juce::String (juce::Time::getMillisecondCounterHiRes() - askedAt, 0) + " ms");
+        // (round 191h: the writer is the whole app's: another check's settings save can still wait for its pause here, as
+        // under --selftest-group, where fewer checks run before this one. Written first, then nothing is pending)
+        lynx::safewrite::flushPendingWrites();
         check ("a flush with nothing pending returns at once", lynx::safewrite::flushPendingWrites (50));
         dir.deleteRecursively();
 

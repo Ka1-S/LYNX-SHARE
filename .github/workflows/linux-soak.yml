@@ -9,7 +9,12 @@
 # Ubuntu 24.04 limits unprivileged user namespaces through AppArmor; the sandbox needs them, so the job lifts that limit on
 # its own throw-away runner first.
 #
-# Weekly (Wednesday 05:17 UTC) and by hand (minutes per seed). Read-only: contents: read, no secrets.
+# Round 191h-C (L-crashLinux ded1b9): the same gate under XWayland too, the X server most Linux desktops now give X11 apps
+# (GNOME / KDE on Wayland): weston (X11 backend inside an Xvfb, for a seat) with its Xwayland (weston is the X window
+# manager there, rootless, as on a desktop), checked to be Xwayland (the XWAYLAND extension) before the runs. Its own step and result folder.
+#
+# Weekly (Wednesday 05:17 UTC), by hand (minutes per seed, legs) and on a push to audit-ci/soak** (verification branches).
+# Read-only: contents: read, no secrets.
 name: Linux soak (UI monkey, window manager)
 
 on:
@@ -20,6 +25,11 @@ on:
       minutes:
         description: 'Minutes per seeded run (8 runs)'
         default: '3'
+      legs:
+        description: 'Legs to run: openbox, xwayland or both (space separated)'
+        default: 'openbox xwayland'
+  push:
+    branches: ['audit-ci/soak**']
 
 permissions:
   contents: read
@@ -44,11 +54,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Build dependencies, Xvfb, openbox, xdotool
+      - name: Build dependencies, Xvfb, openbox, xdotool, weston + Xwayland
         run: |
           for i in 1 2 3 4 5 6; do
             sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev \
-              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev openbox xdotool && break
+              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev openbox xdotool \
+              weston xwayland x11-utils && break
             [ $i = 6 ] && exit 1; sleep 30
           done
 
@@ -74,6 +85,9 @@ jobs:
           ccache --show-stats || true
 
       - name: UI monkey gate (Xvfb + openbox)
+        id: openbox
+        if: contains(inputs.legs || 'openbox xwayland', 'openbox')
+        continue-on-error: true
         env:
           MINUTES: ${{ inputs.minutes || '3' }}
         run: |
@@ -90,10 +104,62 @@ jobs:
           { echo "### UI monkey (openbox)"; echo '```'; cat /tmp/monkey/summary.txt 2> /dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
 
+      # (round 191h-C, ded1b9) weston with --xwayland: weston opens the X display socket at once and starts Xwayland on the
+      # first X client; the display is the one weston's log names (else the X socket that appeared). Weston runs on its X11
+      # backend inside an Xvfb (:96), not --backend=headless: the headless backend has no seat, and Xwayland 23.2 then dies
+      # (SIGSEGV at 0xa0) on the first pointer request of an X client (run 50316823709: every LYNX start after the first).
+      - name: UI monkey gate (weston + Xwayland)
+        id: xwayland
+        if: contains(inputs.legs || 'openbox xwayland', 'xwayland')
+        continue-on-error: true
+        env:
+          MINUTES: ${{ inputs.minutes || '3' }}
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 > /dev/null 2>&1 || true
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-run"; mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
+          ls /tmp/.X11-unix 2> /dev/null | sort > /tmp/x-before.txt || true
+          weston --version || true
+          Xvfb :96 -screen 0 1920x1080x24 -nolisten tcp > /tmp/xvfb96.log 2>&1 &
+          xvfb=$!
+          sleep 2
+          echo X96 >> /tmp/x-before.txt; sort -o /tmp/x-before.txt /tmp/x-before.txt
+          start_weston () { DISPLAY=:96 weston --backend=x11 "$@" --xwayland --width=1920 --height=1080 --socket=lynx-wl --idle-time=0 > /tmp/weston.log 2>&1 & wpid=$!; sleep 3; kill -0 "$wpid" 2> /dev/null; }
+          # (weston 12+ names the renderer with --renderer; older ones --use-pixman)
+          start_weston --renderer=pixman || start_weston --use-pixman || start_weston || { cat /tmp/weston.log; exit 1; }
+          grep -i 'seat' /tmp/weston.log | head -3 || true
+          d=
+          for i in $(seq 1 30); do
+            d="$(grep -o 'listening on display :[0-9]*' /tmp/weston.log | grep -o ':[0-9]*' | head -1)"
+            [ -n "$d" ] && break
+            n="$(ls /tmp/.X11-unix 2> /dev/null | sort | comm -13 /tmp/x-before.txt - | head -1)"; [ -n "$n" ] && { d=":${n#X}"; break; }
+            sleep 1
+          done
+          [ -n "$d" ] || { echo "::error::weston opened no X display"; cat /tmp/weston.log; exit 1; }
+          echo "Xwayland display $d"
+          DISPLAY="$d" xdpyinfo > /tmp/xdpyinfo.txt 2>&1 || true
+          grep -E 'vendor string|dimensions' /tmp/xdpyinfo.txt || true
+          grep -q 'XWAYLAND' /tmp/xdpyinfo.txt || { echo "::error::the X server on $d is not Xwayland"; cat /tmp/xdpyinfo.txt /tmp/weston.log; exit 1; }
+          rc=0
+          scripts/monkey-gate.sh "$PWD/build/LYNX_artefacts/Release/LYNX" /tmp/monkey-xwayland "$d" || rc=$?
+          kill "$wpid" "$xvfb" 2> /dev/null || true
+          cp /tmp/weston.log /tmp/xdpyinfo.txt /tmp/monkey-xwayland/ 2> /dev/null || true
+          if grep -q 'Segmentation fault\|died on signal' /tmp/weston.log; then echo "::warning::Xwayland died during the runs (weston.log in the artifact)"; fi
+          { echo "### UI monkey (weston + Xwayland, $d)"; echo '```'; cat /tmp/monkey-xwayland/summary.txt 2> /dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+
+      # (each leg continues on error so that the other runs; either one failing fails the job here)
+      - name: Result
+        if: always()
+        run: |
+          echo "openbox: ${{ steps.openbox.outcome }}, xwayland: ${{ steps.xwayland.outcome }}"
+          [ "${{ steps.openbox.outcome }}" != failure ] && [ "${{ steps.xwayland.outcome }}" != failure ]
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: monkey-runs
           retention-days: 14
           if-no-files-found: ignore
-          path: /tmp/monkey/
+          path: |
+            /tmp/monkey/
+            /tmp/monkey-xwayland/

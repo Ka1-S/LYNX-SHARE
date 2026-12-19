@@ -284,7 +284,7 @@ APP_SOURCES+=(src/ui/AutoLookEditor.cpp)
 # Helix: LYNX's own wavetable synth and the import of Live's Wavetable onto it (round 190ja)
 APP_SOURCES+=(src/core/WavetableSynth.cpp src/core/WavetableTables.cpp src/core/WavetableUser.cpp src/core/AlsDevicesWt.cpp)
 # Braid (Live's Meld) and the spectral effects' import, round 190ko
-APP_SOURCES+=(src/core/Braid.cpp src/core/BraidParams.cpp src/core/AlsDevicesLot6.cpp src/core/AlsDevicesLot7.cpp)
+APP_SOURCES+=(src/core/Braid.cpp src/core/BraidParams.cpp src/core/AlsDevicesLot6.cpp src/core/AlsDevicesLot7.cpp src/core/AlsDevicesLot8.cpp)
 # onboarding: FL Studio integration (plugin database, sample relocation), background scan, setup wizard
 APP_SOURCES+=(src/core/FlPluginDb.cpp src/engine/FlStudio.cpp src/ui/SetupWizard.cpp)
 APP_SOURCES+=(src/core/PluginCatalog.cpp src/ui/PluginPicker.cpp)
@@ -394,6 +394,14 @@ if [[ "$LYNX_DOWNLOADER" != 0 ]]; then
     DOWNLOADER_FILES="src/Main.cpp src/ui/AnalyseSample.cpp src/ui/SettingsDialog.cpp src/ui/MainComponent.cpp src/ui/I18n.cpp src/ui/Downloader.cpp"
 fi
 export DOWNLOADER_FILES
+# Round 191h-C (audit J-updater 237afb): LYNX_UPDATER_TEST_KEY=1 = a CI test build whose src/ui/Updater.cpp trusts a second
+# update key in test mode (CMakeLists.txt's option of the same name says why); never in a release
+LYNX_UPDATER_TEST_KEY="${LYNX_UPDATER_TEST_KEY:-0}"
+if [[ "$LYNX_UPDATER_TEST_KEY" == 1 ]]; then
+    [[ "${GITHUB_REF:-}" == refs/tags/* ]] && { echo "LYNX_UPDATER_TEST_KEY is for CI test builds, never for a release ($GITHUB_REF)" >&2; exit 1; }
+    echo "the update test key: IN (a CI test build; never ship it)"
+fi
+export LYNX_UPDATER_TEST_KEY
 echo "the downloader: $([[ "$LYNX_DOWNLOADER" != 0 ]] && echo "in (GitHub / site build)" || echo "out (Microsoft Store build)")"
 APP_SOURCES+=(src/core/ClipTools.cpp src/ui/ClipToolsDialog.cpp) # round 190xy (#367: Tame sibilance, Level the clip)
 APP_SOURCES+=(src/core/FpcEnvelopeEdit.cpp src/core/RawMidi.cpp src/engine/RawMidiInput.cpp src/ui/WindowHints.cpp src/ui/WindowHintsX11.cpp src/ui/MacUpdateInstall.cpp) # round 190xm (#472 FPC envelope, #474 raw MIDI, #487 #499 window hints, #441 mac update)
@@ -503,6 +511,7 @@ printf '%s\n' "${APP_SOURCES[@]}" | xargs -P "$JOBS" -I{} bash -c '
     [[ "$src" == src/ui/CrashReporter.cpp ]] && extra="-iquote $OUT"
     [[ "$src" == src/engine/AbletonLink.cpp ]] && extra="-isystem third_party/link/include -isystem third_party/link/asio/include"
     [[ " $DOWNLOADER_FILES " == *" $src "* ]] && extra="$extra -DLYNX_DOWNLOADER=1"
+    [[ "$src" == src/ui/Updater.cpp && "${LYNX_UPDATER_TEST_KEY:-0}" == 1 ]] && extra="$extra -DLYNX_UPDATER_TEST_KEY=1"
     common="$COMMON_STR"; [[ " $LYNX_WIN_LTO_SKIP " == *" $src "* ]] && common="$NOLTO_COMMON_STR"
     [[ "$LYNX_WIN_LTO_SCOPE" == core && "$src" != src/core/* && "$src" != src/flp/* ]] && common="$NOLTO_COMMON_STR"
     cached_pp "$obj" -- $ZIG c++ $common $extra -Wall -Wextra -Werror=return-type -c "$src" -o "$obj"'

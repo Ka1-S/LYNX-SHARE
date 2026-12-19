@@ -18031,6 +18031,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Dspfix190yzTests.inc" // round 190yz: Lattice Mod's bounded tap glide, Utility's Live controls, Pitch shift's reported delay
 #include "AlsDevices190fmTests.inc"
 #include "Als190xeTests.inc" // round 190xe: envelopes as Live plays them, lot 7 guitar devices (after the Als / AlsDevices helpers)
+#include "Als191haTests.inc" // round 191h-A: lot 8 Live devices, Auto Pan-Tremolo rate table, edited devices back to Live (after Als190xeTests.inc)
 #include "Formats190xpTests.inc" // round 190xp: LV2_PATH, AIFF / FLAC / RF64 markers, the WAV marker round trip
 #include "Merge180cTests.inc"
 #include "Slicer180cTests.inc"
@@ -18633,6 +18634,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Link190zpTests.inc" // round 190zp-B (0.1.35 UX part 4): Live's Link Tracks (shared time selection, linked clip edits)
 #include "Ux190zpcTests.inc" // round 190zp-c (0.1.35 UX part 4, sub-round C): Touch pads geometry, Custom actions
 #include "Update190ztTests.inc" // round 190zt (audit J-updater 7bb084, I-updateCheck a271b0): signed update metadata (minisign over SHA256SUMS.txt)
+#include "Update191hcTests.inc" // round 191h-C (audit J-updater bbb0dc): the Windows helper keeps the installed version aside (ownedInstallNames)
 #include "Engine190zuTests.inc" // round 190zu (0.1.35 engine part 10, lead): item 4, solo renders of stretched audio clips repeat
 #include "Engine190zuATests.inc" // round 190zu-A (190zq decision 1): automated values move inside their units (RackState::unitSplit, revision 23 LYNX songs); old law kept for rev 22 / FL
 #include "Decision190zuCTests.inc" // round 190zu-C (190zq owner decisions 9 / 11 / 12): Live's sidechain tap points + mono, export dither kinds, dB pan laws
@@ -18648,3 +18650,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Dsp191gATests.inc" // round 191g-A (0.1.35 leftovers, own effects): the exact CPU wins' claims (libm skips, phase wraps, Prism's copied designs, Voice Shift's rest fast paths) and Glow Leveler's revision-28 side-chain refit
 #include "Dsp191gBTests.inc" // round 191g-B (0.1.35 leftover instrument rows): Sytrus FFT butterflies and Helix paired filters = their scalar bits
 #include "Dsp191gCTests.inc" // round 191g-C (0.1.35 FL captures): Fruity Big Clock state, Keyboard Controller smoothing (revision 28)
+#include "Formats191hbTests.inc" // round 191h-B (0.1.35 leftover formats): OpenMPT mix levels, LMMS LADSPA effects / Kicker on natives

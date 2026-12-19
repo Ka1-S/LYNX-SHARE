@@ -9,3 +9,8 @@ perf	automation
 # recorded (a local build renders every row with other hashes: compiler-dependent floating point)
 repo	tests/fuzz/seeds/dawproject/demo.dawproject
 repo	tests/fuzz/seeds/flm/demo.flm
+# A hosted plugin (audit L-goldRenders 29b134, round 191h): LYNX Test Synth (VST3, tools/testplugin, built by tests.yml's
+# "Short export of a booting synth" step) in a channel; rendered only with GOLD_PLUGINS (tests.yml "Gold render with a
+# hosted plugin"), which `--export --plugin` scans first; the project names the plugin with a placeholder path hash, so
+# the export plays the scanned file wherever it was built (same format, name and class ID). SKIPPED in the other gold runs.
+hosted	tests/gold/hosted/test-synth-vst3.lynx

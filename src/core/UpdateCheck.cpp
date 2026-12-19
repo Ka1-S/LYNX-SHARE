@@ -1270,6 +1270,27 @@ std::vector<std::string> entriesNewerThan (const Version& installed)
     return out;
 }
 
+std::vector<std::string> ownedInstallNames (const std::string& installedFilesText)
+{
+    std::vector<std::string> out;
+    std::istringstream in (installedFilesText);
+    std::string line;
+    while (std::getline (in, line))
+    {
+        const auto name = trim (line);
+        // (Windows drops a name's trailing dots and spaces: "..." or "a." would name something else)
+        if (name.empty() || name.back() == '.' || name.back() == ' ' || name.find_first_of ("/\\:*?\"<>|") != std::string::npos)
+            continue;
+        if (std::find (out.begin(), out.end(), name) == out.end())
+            out.push_back (name);
+    }
+    if (out.empty()) // (no list, or nothing usable in it: what every installer since 0.1.31 owns)
+        out = { "LYNX.exe", "LYNX.pdb", "onnxruntime.dll", "LICENSE", "THIRD_PARTY.md", "PRIVACY.md", "licenses", "Demo.lynx",
+                "LYNX-bridge32.exe", "lynx-asio.dll", "lynx-asio32.dll", "Register LYNX ASIO.bat", "Unregister LYNX ASIO.bat",
+                "Uninstall.exe", "installed-files.txt" };
+    return out;
+}
+
 InstallingNote parseInstalling (const std::string& text)
 {
     InstallingNote note;

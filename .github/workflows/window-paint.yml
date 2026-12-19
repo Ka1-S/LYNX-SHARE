@@ -1,0 +1,87 @@
+# Window and dialog paint counts under callgrind on GitHub's ubuntu runner (round 191h-C, audit L-perfGates 3ab354):
+# scripts/window_paint_callgrind.py on LYNX built as Tests' App ubuntu job builds it. The run measures twice and compares
+# the second run with the first (the counts are exact: the two must agree within the gate's 1 %), then with the stored
+# baseline tests/perf/window-paint-callgrind-ci-ubuntu.tsv when there is one. tests.yml runs the same compare per push once
+# the baseline is in (the step is in round 191h-C's HANDOFF for the lead); this workflow is how a baseline is made again
+# (its artifact holds baseline-new.tsv).
+# Runs by hand (workflow_dispatch, once this file is on the default branch) and on a push to audit-ci/winpaint**.
+# Read-only: contents: read, no secrets.
+name: Window paint (callgrind)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['audit-ci/winpaint**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: window-paint-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+
+jobs:
+  paint:
+    name: Window paint counts (ubuntu-24.04, callgrind)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build dependencies, Xvfb, valgrind
+        run: |
+          for i in 1 2 3 4 5 6; do
+            sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev \
+              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev valgrind && break
+            [ $i = 6 ] && exit 1; sleep 30
+          done
+      # (Tests' App ubuntu cache: main saves it; this job only reads it)
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-ubuntu-24.04-${{ github.sha }}
+          restore-keys: ccache-app-ubuntu-24.04-
+      - name: JUCE (checksum verified)
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+      - name: Build (as Tests' App job)
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          cmake --build build --target LYNX -- -k 0 -j 3
+          ccache --show-stats || true
+      - name: Window paint counts, twice
+        run: |
+          app=build/LYNX_artefacts/Release/LYNX
+          run=(xvfb-run -a -s "-screen 0 1600x900x24")
+          # 1: measure (no baseline: baseline-new.tsv); 2: the same binary against run 1 (exact counts: they must agree)
+          "${run[@]}" python3 scripts/window_paint_callgrind.py compare "$app" "$PWD/winpaint/run1" "$PWD/winpaint/none.tsv"
+          rc=0
+          "${run[@]}" python3 scripts/window_paint_callgrind.py compare "$app" "$PWD/winpaint/run2" "$PWD/winpaint/run1/baseline-new.tsv" || rc=1
+          if [ -f tests/perf/window-paint-callgrind-ci-ubuntu.tsv ]; then
+            cp winpaint/run2/report.txt winpaint/run2/report-vs-run1.txt
+            python3 scripts/window_paint_callgrind.py check "$PWD/winpaint/run2" tests/perf/window-paint-callgrind-ci-ubuntu.tsv || rc=1
+          fi
+          { echo "### Window paint counts (callgrind)"; echo '```'; cat winpaint/run1/notes.txt winpaint/run2/report-vs-run1.txt winpaint/run2/report.txt 2> /dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window-paint
+          retention-days: 30
+          if-no-files-found: ignore
+          path: |
+            winpaint/*/counts.tsv
+            winpaint/*/notes.txt
+            winpaint/*/report.txt
+            winpaint/*/baseline-new.tsv
+            winpaint/*/*.log

@@ -1,0 +1,6 @@
+# Fixes of field bugs that need no regression test of their own (scripts/release/fieldbug-gate.py, round 191h).
+# One line each: "#<issue>" or a commit prefix (10 hex digits), a TAB, the reason. Lines starting with "# " are comments.
+# Only for fixes whose result no automatic check can read (a test-tool change, a text-only change); a fix that a check
+# could read gets the check instead.
+89d93e68df	test tooling only: the UI monkey's own key list (no LYNX code changed)
+43f75f419e	test tooling only: ui_monkey's random-action list and its result line (no LYNX code changed)

@@ -93,6 +93,26 @@
  #include <sys/syscall.h>
  #include <unistd.h>
 #endif
+#if defined(_WIN32) // (round 191h-C, L-perfGates 4e22ae: perfbench on Windows, perf-xos.yml)
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+ #include <psapi.h>
+struct rusage // (no getrusage here: the spike report's page-fault / context-switch columns read 0)
+{
+    long ru_minflt = 0, ru_majflt = 0, ru_nvcsw = 0, ru_nivcsw = 0;
+};
+constexpr int RUSAGE_THREAD = 1;
+inline int getrusage (int, rusage* u) { *u = rusage {}; return 0; }
+#endif
+#if defined(__APPLE__) // (round 191h-C: the calling thread's instructions and cycles, proc_pidinfo PROC_PIDTHREADCOUNTS)
+ #include <libproc.h>
+ #include <pthread.h>
+ #include <sys/proc_info.h>
+ #include <sys/sysctl.h>
+ #include <unistd.h>
+#endif
 
 #include "WavReader.h"
 #include "core/DemoSongs.h"
@@ -136,10 +156,47 @@ void applySwitches()
         setSynthVoiceLanes (! off ("LYNX_SYNTH_LANES"));
 }
 
-#if defined(_WIN32) // (no thread CPU clock here: the process' CPU time)
-using clockid_t = int;
-constexpr clockid_t CLOCK_THREAD_CPUTIME_ID = 0, CLOCK_PROCESS_CPUTIME_ID = 1;
-double cpuMs (clockid_t) { return 1000.0 * (double) std::clock() / CLOCKS_PER_SEC; }
+#if defined(_WIN32)
+// (round 191h-C, L-perfGates 4e22ae) the thread's / process' CPU time from their cycle counters (QueryThreadCycleTime /
+// QueryProcessCycleTime: counted at every switch, exact) at the rate the counter runs on this machine, measured once
+// against the performance counter while this thread spins. GetThreadTimes is tick-sampled (15.6 ms steps, and bimodal
+// for threads that wake with the tick, COMMON-RULES 190wa); std::clock is wall time with MinGW's runtime.
+#undef CLOCK_THREAD_CPUTIME_ID // (winpthreads' clock_gettime reads GetThreadTimes: tick-sampled)
+#undef CLOCK_PROCESS_CPUTIME_ID
+constexpr int CLOCK_THREAD_CPUTIME_ID = 0, CLOCK_PROCESS_CPUTIME_ID = 1;
+unsigned long long threadCycles()
+{
+    ULONG64 c = 0;
+    QueryThreadCycleTime (GetCurrentThread(), &c);
+    return (unsigned long long) c;
+}
+unsigned long long processCycles()
+{
+    ULONG64 c = 0;
+    QueryProcessCycleTime (GetCurrentProcess(), &c);
+    return (unsigned long long) c;
+}
+double cyclesPerMs()
+{
+    static const double rate = [] {
+        LARGE_INTEGER f {}, a {}, b {};
+        QueryPerformanceFrequency (&f);
+        double best = 0.0;
+        for (int k = 0; k < 3; ++k) // (the highest of three 30 ms spins: a switch away only lowers it)
+        {
+            QueryPerformanceCounter (&a);
+            const auto c0 = threadCycles();
+            do
+                QueryPerformanceCounter (&b);
+            while ((double) (b.QuadPart - a.QuadPart) < 0.03 * (double) f.QuadPart);
+            const auto ms = 1000.0 * (double) (b.QuadPart - a.QuadPart) / (double) f.QuadPart;
+            best = std::max (best, (double) (threadCycles() - c0) / ms);
+        }
+        return best > 0.0 ? best : 1.0;
+    }();
+    return rate;
+}
+double cpuMs (int clock) { return (double) (clock == CLOCK_THREAD_CPUTIME_ID ? threadCycles() : processCycles()) / cyclesPerMs(); }
 #else
 double cpuMs (clockid_t clock)
 {
@@ -180,13 +237,63 @@ struct InstructionCounter
             v = -1;
         return v;
     }
+#elif defined(_WIN32)
+    // (round 191h-C) no instruction counter without a driver: the calling thread's CPU cycles (QueryThreadCycleTime), which
+    // the GATE line reports as cycles_per_sample / edit_cycles, never as instructions
+    static constexpr bool cycles = true;
+    unsigned long long total = 0, since = 0;
+    bool running = false;
+    void start() { total = 0; since = threadCycles(); running = true; }
+    void pause() { if (running) total += threadCycles() - since; running = false; }
+    void resume() { if (! running) since = threadCycles(); running = true; }
+    long long read() const { return (long long) (total + (running ? threadCycles() - since : 0)); }
+#elif defined(__APPLE__) && defined(PROC_PIDTHREADCOUNTS)
+    // (round 191h-C) the calling thread's instructions, summed over the performance levels (proc_pidinfo
+    // PROC_PIDTHREADCOUNTS, macOS 13+); -1 where the kernel counts none (a virtual machine without the counters)
+    unsigned long long total = 0, since = 0;
+    bool running = false;
+    static long long now()
+    {
+        static const int levels = [] {
+            int n = 0;
+            size_t size = sizeof (n);
+            return sysctlbyname ("hw.nperflevels", &n, &size, nullptr, 0) == 0 && n > 0 && n <= 8 ? n : 1;
+        }();
+        std::uint64_t tid = 0;
+        pthread_threadid_np (nullptr, &tid);
+        alignas (8) unsigned char buffer[sizeof (proc_threadcounts) + 8 * sizeof (proc_threadcounts_data)] {};
+        const auto size = (int) (sizeof (proc_threadcounts) + (size_t) levels * sizeof (proc_threadcounts_data));
+        if (proc_pidinfo (getpid(), PROC_PIDTHREADCOUNTS, tid, buffer, size) != size)
+            return -1;
+        const auto* counts = reinterpret_cast<const proc_threadcounts*> (buffer);
+        unsigned long long sum = 0;
+        for (int k = 0; k < levels; ++k)
+            sum += counts->ptc_counts[k].ptcd_instructions;
+        return sum > 0 ? (long long) sum : -1;
+    }
+    void start() { total = 0; const auto v = now(); since = v < 0 ? 0 : (unsigned long long) v; running = v >= 0; }
+    void pause() { const auto v = now(); if (running && v >= 0) total += (unsigned long long) v - since; running = false; }
+    void resume() { const auto v = now(); if (v >= 0) { since = (unsigned long long) v; running = true; } }
+    long long read() const
+    {
+        const auto v = running ? now() : 0;
+        if (running && v < 0)
+            return -1;
+        const auto sum = total + (running ? (unsigned long long) v - since : 0);
+        return sum > 0 ? (long long) sum : -1;
+    }
 #else
     void start() {}
     void pause() {}
     void resume() {}
     long long read() { return -1; }
 #endif
+#if ! defined(_WIN32)
+    static constexpr bool cycles = false;
+#endif
 };
+// (round 191h-C) the counter's unit in the human-readable lines
+constexpr const char* counterUnit = InstructionCounter::cycles ? "cycles" : "instructions";
 
 std::string toLocal (std::string p)
 {
@@ -214,7 +321,11 @@ Song importProject (const std::string& path)
 // the process' peak resident memory in MB (-1 when unknown)
 double peakRssMb()
 {
-#if ! defined(_WIN32)
+#if defined(_WIN32)
+    PROCESS_MEMORY_COUNTERS counters {};
+    if (K32GetProcessMemoryInfo (GetCurrentProcess(), &counters, sizeof (counters)))
+        return (double) counters.PeakWorkingSetSize / 1048576.0; // (round 191h-C: the peak working set)
+#else
     rusage usage {};
     if (getrusage (RUSAGE_SELF, &usage) == 0)
  #if defined(__APPLE__)
@@ -336,19 +447,31 @@ void* operator new (std::size_t size, std::align_val_t al)
 {
     pbNoteAlloc (size);
     const auto a = std::max<std::size_t> ((std::size_t) al, sizeof (void*));
+#if defined(_WIN32) // (round 191h-C: no aligned_alloc in the Windows C runtime; the aligned deletes below free it)
+    if (auto* p = _aligned_malloc ((size + a - 1) / a * a, a))
+#else
     if (auto* p = std::aligned_alloc (a, (size + a - 1) / a * a))
+#endif
         return p;
     throw std::bad_alloc();
 }
 void* operator new[] (std::size_t size, std::align_val_t al) { return operator new (size, al); }
+inline void pbAlignedFree (void* p) noexcept
+{
+#if defined(_WIN32)
+    _aligned_free (p);
+#else
+    std::free (p);
+#endif
+}
 void operator delete (void* p) noexcept { std::free (p); }
 void operator delete[] (void* p) noexcept { std::free (p); }
 void operator delete (void* p, std::size_t) noexcept { std::free (p); }
 void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete (void* p, std::align_val_t) noexcept { std::free (p); }
-void operator delete[] (void* p, std::align_val_t) noexcept { std::free (p); }
-void operator delete (void* p, std::size_t, std::align_val_t) noexcept { std::free (p); }
-void operator delete[] (void* p, std::size_t, std::align_val_t) noexcept { std::free (p); }
+void operator delete (void* p, std::align_val_t) noexcept { pbAlignedFree (p); }
+void operator delete[] (void* p, std::align_val_t) noexcept { pbAlignedFree (p); }
+void operator delete (void* p, std::size_t, std::align_val_t) noexcept { pbAlignedFree (p); }
+void operator delete[] (void* p, std::size_t, std::align_val_t) noexcept { pbAlignedFree (p); }
 
 int main (int argc, char** argv)
 {
@@ -1044,9 +1167,9 @@ int main (int argc, char** argv)
         cpu.push_back (used);
         nsPerSample.push_back (used * 1e6 / (double) totalSamples);
         instr.push_back (instructions);
-        std::printf ("rep %d: cpu %.1f ms (%.2f%% of a core), wall %.1f ms, %.1f ns/sample, %.3f G instructions (%.0f/sample), "
+        std::printf ("rep %d: cpu %.1f ms (%.2f%% of a core), wall %.1f ms, %.1f ns/sample, %.3f G %s (%.0f/sample), "
                      "block p99 %.1f%% of budget, hash %016llx\n",
-                     rep, used, 100.0 * used / audioMs, wallMs, used * 1e6 / (double) totalSamples, (double) instructions * 1e-9,
+                     rep, used, 100.0 * used / audioMs, wallMs, used * 1e6 / (double) totalSamples, (double) instructions * 1e-9, counterUnit,
                      (double) instructions / (double) totalSamples, 100.0 * p99 / budget, (unsigned long long) h);
         std::printf ("rep %d: allocations while rendering: %lld (%lld bytes), any thread\n", rep, pbAllocs.load() - allocs0, pbAllocBytes.load() - allocBytes0);
         if (units && rep == 0)
@@ -1088,10 +1211,10 @@ int main (int argc, char** argv)
         return v[v.size() / 2];
     };
     const auto audioMs = 1000.0 * (double) totalSamples / sampleRate;
-    std::printf ("RESULT %s block=%d threads=%d: median cpu %.1f ms = %.2f%% of a core, %.1f ns/sample, %.0f instructions/sample, "
+    std::printf ("RESULT %s block=%d threads=%d: median cpu %.1f ms = %.2f%% of a core, %.1f ns/sample, %.0f %s/sample, "
                  "hash %016llx%s\n",
                  scenario.c_str(), blockSize, threads, median (cpu), 100.0 * median (cpu) / audioMs, median (nsPerSample),
-                 (double) median (instr) / (double) totalSamples, (unsigned long long) firstHash, sameHash ? "" : " (HASH VARIES BETWEEN REPS)");
+                 (double) median (instr) / (double) totalSamples, counterUnit, (unsigned long long) firstHash, sameHash ? "" : " (HASH VARIES BETWEEN REPS)");
     // rep 0's build decodes the samples (a project's load); the later ones build everything new from decoded samples
     // (the reps must not share instruments: their outputs are compared). An edit's snapshot (perfgate190id) is a
     // build from the previous one, as AudioEngine publishes it: unchanged channels and effects are kept.
@@ -1138,11 +1261,13 @@ int main (int argc, char** argv)
         std::printf ("GATE scenario=%s block=%d threads=%d seconds=%.2f cpu_pct=%.3f ns_per_sample=%.2f instr_per_sample=%.0f import_ms=%.2f "
                      "build_ms=%.2f rebuild_ms=%.2f edit_ms=%.2f rss_mb=%.1f hash=%016llx hash_stable=%d",
                      scenario.c_str(), blockSize, threads, audioMs / 1000.0, 100.0 * median (cpu) / audioMs, median (nsPerSample),
-                     median (instr) < 0 ? -1.0 : (double) median (instr) / (double) totalSamples, importMs, firstBuild, rebuild, edit, peakRssMb(),
+                     median (instr) < 0 || InstructionCounter::cycles ? -1.0 : (double) median (instr) / (double) totalSamples, importMs, firstBuild, rebuild, edit, peakRssMb(),
                      (unsigned long long) firstHash, sameHash ? 1 : 0);
         std::printf (" out_rms_db=%.5f out_peak_db=%.5f", firstLevel.first, firstLevel.second);
         if (editInstructions > 0)
-            std::printf (" edit_instr=%.0f", editInstructions);
+            std::printf (InstructionCounter::cycles ? " edit_cycles=%.0f" : " edit_instr=%.0f", editInstructions);
+        if (InstructionCounter::cycles && median (instr) > 0) // (round 191h-C: Windows, the calling thread's CPU cycles)
+            std::printf (" cycles_per_sample=%.0f", (double) median (instr) / (double) totalSamples);
         if (paced)
             std::printf (" dropouts_per_min=%.2f overruns_per_min=%.2f", median (droppedPerMin), median (overPerMin));
         std::printf ("\n");

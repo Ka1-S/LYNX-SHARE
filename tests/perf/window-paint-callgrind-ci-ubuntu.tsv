@@ -1,0 +1,31 @@
+# window paint counts under callgrind (scripts/window_paint_callgrind.py): instructions of one
+# createComponentSnapshot per window / editor, from --windowshots and --editorshots --only parametric-eq,fruity-limiter,3x-osc,fpc,reverb
+# window-paint.yml run 50314870683 (508d9659ac, GitHub ubuntu-24.04, GCC Release no LTO): the higher of its two runs per window (they agreed within 0.6 %)
+window	size	instructions
+action-search	1600x900	65728423
+browser	252x790	5976219
+channel-rack	1600x900	25716542
+clip-grid	1600x578	27571938
+desktop	1600x900	43515184
+desktop-panels	1600x900	42457696
+fx-fruity-limiter	633x332	121571318
+fx-parametric-eq	707x382	129558220
+fx-reverb	460x316	64966450
+inst-3x-osc	720x546	6389951
+inst-fpc	988x505	14734287
+layout-cliplaunch	1600x900	44312769
+layout-simple	1600x900	31438161
+mixer	1600x900	30276629
+piano-roll	1600x900	36894618
+playlist	1600x900	26656576
+plugin-picker	1600x900	380441524
+settings-audio	745x656	14579187
+settings-extras	745x656	22875362
+settings-files	745x656	15932030
+settings-general	745x656	17723536
+settings-info	745x656	12242330
+settings-midi	745x656	20536448
+settings-project	745x656	14937893
+settings-theme	745x656	48940138
+setup-wizard	1600x900	82209823
+tracker	900x560	11339957

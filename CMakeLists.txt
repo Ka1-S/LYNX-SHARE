@@ -213,6 +213,7 @@ add_library(lynx_core STATIC
     src/core/BraidParams.cpp
     src/core/AlsDevicesLot6.cpp
     src/core/AlsDevicesLot7.cpp
+    src/core/AlsDevicesLot8.cpp
     src/core/Morphine.cpp
     src/core/FruitKick.cpp
     src/core/BassDrum.cpp
@@ -1011,6 +1012,18 @@ if(LYNX_BUILD_APP)
         pkg_check_modules(GIO REQUIRED gio-2.0)
         target_include_directories(LYNX SYSTEM PRIVATE ${GIO_INCLUDE_DIRS})
         target_link_libraries(LYNX PRIVATE ${CMAKE_DL_LIBS})
+    endif()
+    # Round 191h-C (audit J-updater 237afb): CI test builds only. ON compiles a second trusted update key into
+    # src/ui/Updater.cpp, read in test mode from LYNX_UPDATER_TEST_PUBKEY (.github/workflows/updater-windows.yml signs its
+    # fixture release with a key made for that run). Never in a release: a tag build refuses it here, and the release
+    # workflows check that the shipped binaries hold no "LYNX-UPDATER-TEST-KEY" marker.
+    option(LYNX_UPDATER_TEST_KEY "CI test builds only: trust a second update key from LYNX_UPDATER_TEST_PUBKEY in test mode" OFF)
+    if(LYNX_UPDATER_TEST_KEY)
+        if("$ENV{GITHUB_REF}" MATCHES "^refs/tags/")
+            message(FATAL_ERROR "LYNX_UPDATER_TEST_KEY is for CI test builds, never for a release (GITHUB_REF $ENV{GITHUB_REF})")
+        endif()
+        message(WARNING "LYNX_UPDATER_TEST_KEY=ON: a CI test build that trusts a second update key in test mode; never ship it")
+        set_source_files_properties(src/ui/Updater.cpp PROPERTIES COMPILE_DEFINITIONS LYNX_UPDATER_TEST_KEY=1)
     endif()
     # Ableton Link 4.1.1 (GPL-2.0-or-later, used under the GPLv3; third_party/link, round 190gl) with its bundled Asio
     # (Boost licence): header-only, used by src/engine/AbletonLink.cpp alone (it sets Link's and Asio's macros itself)

@@ -88,3 +88,11 @@ cd /mnt/c/Users/<you>/lynx-test
 ```
 
 Always pass `< /dev/null` to `LYNX.exe` inside shell loops (it reads stdin).
+
+The self-test can run in parts at once, as CI does: `--selftest <report> <demo> --selftest-group k/N --selftest-plan
+tests/selftest-plan.txt` runs every block and the k-th share of the checks (each part in its own settings / profile / temp
+folders: HOME, XDG_CONFIG_HOME, LYNX_PROFILE_DIR, TMPDIR); every part's report must say `result=OK`.
+`LYNX_SELFTEST_TIMES=<file>` writes each check's time; `python3 scripts/selftest-plan.py <file> --groups N --out
+tests/selftest-plan.txt` evens the parts out again after checks were added. `--export <project> <out> --plugin <file>`
+scans a plugin file into the export's empty profile first (the hosted-plugin gold row, `GOLD_PLUGINS` in
+scripts/gold-gate.sh).

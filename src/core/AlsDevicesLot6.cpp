@@ -105,6 +105,21 @@ bool meldToBraid (const Element& device, ChannelDef& channel, Notes& notes)
     return true;
 }
 
+std::vector<InstrumentValueLink> meldValueLinks (const Element& device)
+{
+    // (round 191h-A, G-alsExport 874f25) the values meldToBraid copies as Live stores them (not the modulation matrix)
+    std::vector<InstrumentValueLink> out;
+    if (device.name() != "InstrumentMeld")
+        return out;
+    for (int i = 0; i < braid::paramCount; ++i)
+    {
+        double v = 0.0;
+        if (readValue (device, braid::liveName (i), v))
+            out.push_back ({ i, braid::liveName (i) });
+    }
+    return out;
+}
+
 std::vector<std::pair<std::string, int>> braidAutomatable (const Element& device)
 {
     std::vector<std::pair<std::string, int>> out;

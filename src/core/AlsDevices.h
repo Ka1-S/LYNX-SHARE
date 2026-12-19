@@ -62,8 +62,16 @@
 //   Cabinet                        → Facet EQ (a speaker's band per cabinet and mic position)
 //   Pedal                          → Ember Saturator (tube / transistor / fuzz, the tone stack on band 1)
 //   Dynamic Tube                   → Ember Saturator (tube)
-//   Auto Pan-Tremolo (AutoPan2)    → Auto-pan (the panner, a rate in Hz or sixteenths; the tremolo stays untranslated)
+//   Auto Pan-Tremolo (AutoPan2)    → Auto-pan (the panner) or Fruity PanOMatic (the tremolo; round 191h-A)
 //   Spectrum                       → Wave Candy (its spectrum view; not approximated: neither touches the sound)
+// Lot 8 (round 191h-A, AlsDevicesLot8.cpp; laws [ASSUMED], every one reported as approximated):
+//   Shifter                        → Pitch shift (Pitch mode) or FL's Frequency Shifter (Frequency / Ring mode)
+//   Frequency Shifter (legacy)     → FL's Frequency Shifter
+//   Phaser, Flanger (legacy)       → Fruity Phaser, Fruity Flanger
+//   Auto Pan (legacy) in phase     → Fruity PanOMatic's volume LFO (a tremolo)
+//   Filter Delay                   → an Audio Effect Rack "Filter Delay": per line Utility (its input) → Echoform, a dry chain
+//   Auto Shift                     → LYNX Tune (correction, retune time, key, transpose, formants, vibrato)
+//   Collision (struck bars), Electric → LYNX Model (marimba … tubular bells; kalimba); Analog → the built-in synth
 
 #include <array>
 #include <functional>
@@ -435,6 +443,17 @@ bool looperToSlot (const xml::Element& device, Translated& out);
 // ================================================================================================ lot 6 (190ko)
 // Meld → Braid (core/Braid.h keeps Meld's units: every value and the 50 × 19 matrix copied as Live stores them)
 bool meldToBraid (const xml::Element& device, ChannelDef& channel, Notes& notes);
+// (round 191h-A, G-alsExport 874f25) the values an instrument translator copies as Live stores them — Tetra keeps
+// Operator's units, Braid Meld's: the state index (ChannelDef::modelParams) and the element's path in the device; the
+// .als export writes an edited value back into that element's Manual (or its plain Value). Operator and Meld (not Meld's
+// modulation matrix); empty for any other device
+struct InstrumentValueLink
+{
+    int index = 0;
+    std::string path;
+};
+std::vector<InstrumentValueLink> instrumentValueLinks (const xml::Element& device);
+std::vector<InstrumentValueLink> meldValueLinks (const xml::Element& device);
 // Meld's automatable parameters: (AutomationTarget Id, Braid's parameter index) — Live's values are Braid's own units
 std::vector<std::pair<std::string, int>> braidAutomatable (const xml::Element& device);
 // Spectral Time → Timeprism, Spectral Resonator → Harmonia (core/Timeprism.h, core/Harmonia.h have the measured laws)
@@ -460,6 +479,45 @@ bool autoPan2ToAutoPan (const xml::Element& device, double bpm, Translated& out)
 bool spectrumToWaveCandy (const xml::Element& device, Translated& out);
 // (round 190xe) Phaser-Flanger (PhaserNew): Fruity Phaser / Fruity Flanger / Orbit's Doubler by its Mode
 bool phaserFlangerTo (const xml::Element& device, Translated& out);
+// (round 191h-A) the Phaser and Flanger laws of Phaser-Flanger, shared with the legacy Phaser and Flanger: a rate in Hz,
+// the sweep's amount 0 … 1 around the centre (Hz) or the delay (ms), feedback −1 … 1, dry / wet 0 … 1, the right side's
+// LFO offset (°), an output gain (linear), the notches, the flanger's inverted wet
+struct ModFxSettings
+{
+    double hz = 0.5, amount = 0.5, feedback = 0.0, dryWet = 1.0, offset = 0.0, gain = 1.0, centreHz = 1000.0, notches = 8.0, delayMs = 2.5;
+    bool invertWet = false;
+};
+void fruityPhaserOf (const ModFxSettings& settings, Translated& out);
+void fruityFlangerOf (const ModFxSettings& settings, Translated& out);
+// (round 191h-A) Auto Pan-Tremolo's LFO period in quarter notes, read by Auto Filter's (AutoFilter2) Lfo_TimeMode table —
+// the one table for both (autoFilter2LfoBeats); `synced` = it follows the tempo
+double autoPan2Beats (const xml::Element& device, double bpm, bool* synced = nullptr);
+int autoPan2PanOMaticShape (int waveform) noexcept;
+
+// ================================================================================================ lot 8 (191h-A)
+// (core/AlsDevicesLot8.cpp has the list and the evidence)
+// FL's Frequency Shifter's Frequency control (its 20 kHz range) for a shift in Hz (ring: the ring modulator's 0 … 20 kHz)
+float flShifterFrequencyValue (double hz, bool ring) noexcept;
+bool shifterTo (const xml::Element& device, const Context& context, Translated& out);          // Shifter
+bool frequencyShifterTo (const xml::Element& device, const Context& context, Translated& out); // Frequency Shifter (legacy)
+bool phaserLegacyTo (const xml::Element& device, const Context& context, Translated& out);     // Phaser (legacy)
+bool flangerLegacyTo (const xml::Element& device, const Context& context, Translated& out);    // Flanger (legacy)
+// Fruity PanOMatic's LFO period (s, FL's law at 44.1 kHz) for its Speed (0 … 55000), and the speed nearest a period
+double panOMaticPeriodSeconds (int speed) noexcept;
+int panOMaticSpeedFor (double seconds) noexcept;
+// A tremolo of `depth` (the gain between 1 and 1 − depth) with a cycle of `seconds` on Fruity PanOMatic's volume LFO;
+// `shape` PanOMatic's 0 sine, 1 triangle, 2 square, −1 another wave (as a sine, listed)
+bool tremoloToPanOMatic (double depth, double seconds, int shape, Translated& out);
+bool autoPanTremoloTo (const xml::Element& device, const Context& context, Translated& out);   // Auto Pan (legacy), in phase
+bool filterDelayToRack (const xml::Element& device, const Context& context, Translated& out);  // Filter Delay
+bool autoShiftToTune (const xml::Element& device, Translated& out);                             // Auto Shift → LYNX Tune
+// The instruments with no engine of their own (no new DSP): Collision's struck bars (Beam, Marimba, Plate, Pipe, Tube
+// resonators) and Electric's tines on LYNX Model, Analog on the built-in synth. False: not that device, or (Collision) a
+// string / membrane resonator LYNX Model has no model for
+int collisionModel (int resonatorType, double decay) noexcept; // lm::Model, −1 = none
+bool collisionToLynxModel (const xml::Element& device, ChannelDef& channel, Notes& notes);
+bool electricToLynxModel (const xml::Element& device, ChannelDef& channel, Notes& notes);
+bool analogToSynth (const xml::Element& device, ChannelDef& channel, double bpm, Notes& notes);
 
 // nullopt: not one of the devices above, or its element lacks the parameters (then the importer does what it did
 // before: the device is dropped and listed)

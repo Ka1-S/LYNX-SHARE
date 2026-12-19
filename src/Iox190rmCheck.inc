@@ -14,7 +14,10 @@
         juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx-unpacked", {}, false);
         ~HeadlessUnpacked() { dir.deleteRecursively(); }
     };
-    static bool openHeadless (lynx::AudioEngine& loader, juce::File input, const juce::File& unpacked, juce::String& error)
+    // `adjust` (round 191h): called on a .lynx / .json project's song before the engine gets it (--export --plugin re-points
+    // its hosted plugins there)
+    static bool openHeadless (lynx::AudioEngine& loader, juce::File input, const juce::File& unpacked, juce::String& error,
+                              const std::function<void (lynx::Song&)>& adjust = {})
     {
         using namespace lynx;
         if (! input.existsAsFile() && ! input.isDirectory())
@@ -47,7 +50,11 @@
         else if (input.hasFileExtension (juce::String (ProjectFile::extension).substring (1)) || input.hasFileExtension ("json"))
         {
             if (auto song = ProjectFile::load (input, error))
+            {
+                if (adjust)
+                    adjust (*song);
                 loader.setSong (std::move (*song)), ok = true;
+            }
         }
         else
             ok = loader.importFlpFile (input, error);

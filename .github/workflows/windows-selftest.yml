@@ -16,7 +16,7 @@
 #                        (LYNX-bridge32.exe). Each case one process with a timeout; the summary lists every case.
 #   gold      (windows)  round 190zt (audit L-goldRenders ad32db): scripts/gold-gate.sh on the CI gold list, report only
 #   monkey    (windows)  round 190zt (audit L-uiMonkey ba7bad): tools/ui_monkey.py --windows --api-only, one seed per layout
-#                        (main and by hand only), report only
+#                        (main and by hand only), report only; round 191h-C: then --os-input (SendInput), one seed per layout
 # Runs on every push to main, wip/** and selftest/** (code changes only: docs, site and Markdown pushes skip it; a newer
 # push to the same branch cancels the older run, main keeps every run), and by hand (workflow_dispatch). A commit message
 # with "[check:round190us]" names the focused check. Read-only: contents: read, no secrets, no release.
@@ -290,11 +290,11 @@ jobs:
   # (Pattern, Clip-launch, Simple), MINUTES each. A run passes when it ends by its timer with no crash file and no UI stall.
   # On main and by hand only (about 20 minutes); report only until its first runs are green (then drop continue-on-error).
   monkey:
-    name: UI monkey (windows-latest, API operations, report only)
+    name: UI monkey (windows-latest, API operations + OS input, report only)
     needs: build
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     continue-on-error: true
     steps:
       - uses: actions/checkout@v5
@@ -322,6 +322,35 @@ jobs:
           { echo "### UI monkey (Windows, API operations)"; echo '```'; cat "$RUNNER_TEMP/monkey-summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           mkdir -p monkey && cp -r "$RUNNER_TEMP"/monkey-*.* monkey/ 2> /dev/null || true
           for d in "$RUNNER_TEMP"/monkey/*; do [[ -f "$d/result.json" ]] && cp "$d/result.json" "monkey/$(basename "$d")-result.json"; done
+          exit $status
+
+      # Round 191h-C (audit L-uiMonkey ba7bad): the same sandbox with real OS input too (--os-input: clicks, drags, the wheel
+      # and keys through SendInput on the run's hidden desktop, tools/wininput.py, which makes it the input desktop for the
+      # run: GitHub-hosted runners only). One seed per layout; result.json's os_input counts the events sent and refused.
+      - name: UI monkey with OS input (SendInput), one seed per layout
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          MINUTES: '5'
+        run: |
+          status=0; seed=3401
+          for layout in pattern clipLaunch simple; do
+            out="$RUNNER_TEMP/monkey-os/$layout"
+            python tools/ui_monkey.py --windows --os-input --app "$PWD/bin/LYNX.exe" --out "$out" --seed $seed --minutes "$MINUTES" --layout $layout \
+              > "$RUNNER_TEMP/monkey-os-$layout.log" 2>&1 || true
+            r="$(python -c 'import json,sys; r=json.load(open(sys.argv[1])); bad=r.get("sanitizer_reports") or r.get("ui_stalls"); o=r.get("os_input") or {}; print(r.get("status","?") + (" +reports" if bad else "") + " (os input: %s sent, %s refused)" % (o.get("sent","?"), o.get("failed","?")))' "$out/result.json" 2> /dev/null || echo "no result")"
+            echo "$layout seed $seed: $r" | tee -a "$RUNNER_TEMP/monkey-os-summary.txt"
+            [[ "$r" == "timeout (os input: "* ]] || status=1
+            seed=$((seed + 1))
+          done
+          { echo "### UI monkey (Windows, OS input)"; echo '```'; cat "$RUNNER_TEMP/monkey-os-summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p monkey && cp "$RUNNER_TEMP"/monkey-os-*.* monkey/ 2> /dev/null || true
+          for d in "$RUNNER_TEMP"/monkey-os/*; do [[ -f "$d/result.json" ]] && cp "$d/result.json" "monkey/os-$(basename "$d")-result.json"; [[ -f "$d/actions.jsonl" ]] && cp "$d/actions.jsonl" "monkey/os-$(basename "$d")-actions.jsonl"; done
+          # (the UI stall / hang reports the results name, with their stacks: run 50310756369's seed 3403 hung at quit)
+          for f in "$RUNNER_TEMP"/monkey-os/*/profile/LYNX/autosave/hang*.txt "$RUNNER_TEMP"/monkey/*/profile/LYNX/autosave/hang*.txt; do
+            [[ -f "$f" ]] || continue; l="$(basename "$(dirname "$(dirname "$(dirname "$(dirname "$f")")")")")"
+            case "$f" in */monkey-os/*) l="os-$l" ;; esac; cp "$f" "monkey/$l-$(basename "$f" | tr ' ' '_')"
+          done
           exit $status
 
       - uses: actions/upload-artifact@v7

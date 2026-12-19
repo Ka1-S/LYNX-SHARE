@@ -12,6 +12,8 @@
 #   --update    write the run's hashes into the baseline file (after the owner approved every CHANGED render)
 # env: FL_DIR (FL Studio's install folder; fl-* rows are skipped without it), GOLD_EXTRA (':'-separated project files for
 #      the list's "extra" rows), TMO (seconds per export, default 1800), GOLD_ONLY (a grep -E pattern of names to run),
+#      GOLD_PLUGINS (':'-separated plugin files for the list's "hosted" rows: a repository project with a hosted plugin,
+#      exported with `--plugin <file>` for each; without it those rows are SKIPPED; round 191h, L-goldRenders 29b134),
 #      plus LD_LIBRARY_PATH / DISPLAY as LYNX needs them (an export opens no window and needs no display).
 # Each export starts with an empty profile and render cache (<out>/run). A hash that differs keeps its evidence in
 # <out>/gold-mismatch/ (the WAV, LYNX's output, an index line). <out>/gold.txt: one line per project, then the total.
@@ -52,6 +54,9 @@ locate() { # <kind> <name> -> the project file, or nothing (and the reason on fd
             for p in ${GOLD_EXTRA:-}; do [[ "$(basename "$p")" == "$name" && -f "$p" ]] && f="$p"; done
             [[ -n "$f" ]] || { echo "not in GOLD_EXTRA" >&3; return 0; } ;;
         repo) f="$here/$name" ;;
+        hosted) # (round 191h) a repository project that plays a plugin file of GOLD_PLUGINS (CI builds the test plugins)
+            [[ -n "${GOLD_PLUGINS:-}" ]] || { echo "no GOLD_PLUGINS" >&3; return 0; }
+            f="$here/$name" ;;
         perf)
             if [[ ! -f "$gen/$name.lynx" ]]; then
                 # (core/PerfProjects.h: the same code makes the same song, bit for bit)
@@ -90,8 +95,10 @@ while IFS=$'\t' read -r -u 4 kind name; do
     # FL's data when FL_DIR is given (FL's own instruments read their samples / presets from it, as the release baseline
     # did), else none at all (LYNX_NO_FL: a CI runner and a desktop with FL installed render the same)
     if [[ -n "${FL_DIR:-}" ]]; then flenv=(LYNX_FL_INSTALL="$FL_DIR"); else flenv=(LYNX_NO_FL=1); fi
+    plugargs=()
+    if [[ "$kind" == hosted ]]; then IFS=':' read -r -a plugs <<< "$GOLD_PLUGINS"; for p in "${plugs[@]}"; do plugargs+=(--plugin "$p"); done; fi
     env -u LYNX_FL_INSTALL -u LYNX_NO_FL HOME="$run/home" LYNX_PROFILE_DIR="$run/profile" XDG_CACHE_HOME="$run/cache" XDG_CONFIG_HOME="$run/config" \
-        LYNX_TEST_MODE=1 "${flenv[@]}" "${limit[@]}" "$app" --export "$file" "$wav" > "$out/last-export.out" 2>&1
+        LYNX_TEST_MODE=1 "${flenv[@]}" "${limit[@]}" "$app" --export "$file" "$wav" ${plugargs[@]+"${plugargs[@]}"} > "$out/last-export.out" 2>&1
     rc=$?
     if command -v md5sum > /dev/null; then h="$(md5sum < "$wav" 2>/dev/null | cut -c1-12)"; else h="$(md5 -q "$wav" 2>/dev/null | cut -c1-12)"; fi
     [[ -s "$wav" ]] || h=""

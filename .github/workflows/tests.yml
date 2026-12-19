@@ -48,6 +48,28 @@ jobs:
       - name: Paint allocation lint
         run: /usr/bin/python3 tools/paint_alloc_lint.py
 
+  # Round 191h (audit 0.1.35 L-releaseProcess fb8a56: 49 % of the fixes added no test): every fix of a field bug since
+  # the last release tag (a GitHub issue labelled bug, or a fix that says it came from a crash report / Discord) has a
+  # test in a commit that names the issue (scripts/release/fieldbug-gate.py; exceptions with their reason in
+  # tests/fieldbug-exceptions.tsv). Report only here (old history of the range has gaps); the release checklist runs it
+  # blocking before the tag.
+  fieldbugs:
+    name: Field-bug fixes have a test (report)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Field-bug fixes since the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/release/fieldbug-gate.py --selftest
+          python3 scripts/release/fieldbug-gate.py --report-only --report fieldbugs.txt
+          echo "### Field-bug fixes without a test" >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^(field-bug|NO TEST)' fieldbugs.txt | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY" || true
+
   # Round 190wt: the translation tables (placeholders, escapes, % signs, missing keys) and the terminology gate:
   # a language may not get worse than resources/i18n/terms-baseline.tsv (glossary terms, entries left in English).
   i18n:
@@ -275,17 +297,37 @@ jobs:
           path: .ccache
           key: ccache-app-${{ matrix.os }}-${{ github.sha }}
 
+      # Round 191h (audit L-selftest 17b2a0: the self-test took 12.5 min on ubuntu and 14 on macOS, most of it waiting, not
+      # computing): three groups at once (--selftest-group k/3, src/SelfTestPlan191h.inc: every group runs the blocks, the
+      # 168 LYNX_SELFTEST_CHECK checks are dealt out), each in settings, temp and profile folders of its own;
+      # tests/selftest-plan.txt (scripts/selftest-plan.py --groups 3) deals the heaviest checks out first. A group's report
+      # says OK for the checks the others ran: the step passes only when every group says result=OK. The window-manager
+      # leg below still runs the whole self-test in one process (every check in one order, as in a user's session).
+      # macOS stays one process (n=1): JUCE takes the home folder there from NSHomeDirectory(), not $HOME, so groups would
+      # share ~/Library/Caches/LYNX (the temp folder) and ~/Library's settings (CI 50513195470: one group deleted another's
+      # natives tone file, "SILENT 2 [Fruity Granulizer, Wave Traveller]", plus round190znB / round190vm failures).
       - name: Self-test
         shell: bash
         run: |
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            bin=build/LYNX_artefacts/Release/LYNX; run=(xvfb-run -a)
-          else
-            bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX; run=()
-          fi
-          "${run[@]}" "$bin" --selftest "$PWD/selftest.txt" "$PWD/selftest-demo.lynx" || true
-          cat selftest.txt
-          grep -q '^result=OK' selftest.txt
+          bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX; [[ "$RUNNER_OS" == Linux ]] && bin=build/LYNX_artefacts/Release/LYNX
+          n=3; [[ "$RUNNER_OS" == macOS ]] && n=1; pids=()
+          for k in $(seq 0 $((n - 1))); do
+            # (a display number each: two `xvfb-run -a` started together can pick the same one)
+            run=(); [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -n $((91 + k)))
+            d="$PWD/selftest-$k"; mkdir -p "$d/home" "$d/cfg" "$d/prof" "$d/tmp"
+            HOME="$d/home" XDG_CONFIG_HOME="$d/cfg" LYNX_PROFILE_DIR="$d/prof" TMPDIR="$d/tmp" \
+              "${run[@]}" "$bin" --selftest "$d/selftest.txt" "$d/selftest-demo.lynx" --selftest-group $k/$n \
+              --selftest-plan tests/selftest-plan.txt > "$d/run.out" 2>&1 &
+            pids+=($!)
+          done
+          for p in "${pids[@]}"; do wait "$p" || true; done
+          ok=0
+          for k in $(seq 0 $((n - 1))); do
+            echo "::group::selftest group $k/$n"; cat "selftest-$k/selftest.txt" || tail -n 50 "selftest-$k/run.out"; echo "::endgroup::"
+            grep -aE '^(selftest_group=|result=)' "selftest-$k/selftest.txt" || true
+            grep -q '^result=OK' "selftest-$k/selftest.txt" && ok=$((ok + 1))
+          done
+          [[ $ok == "$n" ]]
 
       # Round 190wt (audit W3, K-i18n-fit): the text-fit gate. Every cut text of the main windows (Labels, buttons and the
       # text the views paint themselves, src/ui/TextFitProbe.h) per language, against tests/textfit-baseline.tsv: a change
@@ -323,6 +365,36 @@ jobs:
             editorpaint/baseline-new.tsv
             editorpaint/*/paint.tsv
             editorpaint/*.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # Round 191h-C (audit L-perfGates 3ab354): the dialogs, tool windows and most used editors had no paint measure: their
+      # exact paint instructions under callgrind (scripts/window_paint_callgrind.py: --windowshots + --editorshots --only,
+      # one count per picture) against tests/perf/window-paint-callgrind-ci-ubuntu.tsv (this runner's GCC build); the ten
+      # gated ones may grow 1 % (and 50,000 instructions), the rest are reported. A changed picture size fails until the
+      # baseline is written again (`update`, or window-paint.yml's artifact).
+      - name: Window paint counts (callgrind)
+        id: windowpaint
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          for i in 1 2 3 4 5 6; do sudo apt-get install -y -q valgrind && break; [ $i = 6 ] && exit 1; sleep 30; done
+          # (191h: a home folder of its own, empty as window-paint.yml's fresh runner where the baseline was measured: the
+          # steps before this one leave files in the runner's home, and the Browser draws what it finds there, +4.6 %)
+          mkdir -p "$RUNNER_TEMP/windowpaint-home"
+          HOME="$RUNNER_TEMP/windowpaint-home" xvfb-run -a -s "-screen 0 1600x900x24" python3 scripts/window_paint_callgrind.py compare build/LYNX_artefacts/Release/LYNX "$PWD/windowpaint"
+
+      - name: Upload the window paint counts
+        if: always() && runner.os == 'Linux' && steps.windowpaint.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windowpaint-results
+          path: |
+            windowpaint/counts.tsv
+            windowpaint/report.txt
+            windowpaint/notes.txt
+            windowpaint/baseline-new.tsv
+            windowpaint/*.log
           retention-days: 14
           if-no-files-found: ignore
 
@@ -572,6 +644,20 @@ jobs:
           grep -E 'hosted|^short_export=|^result=' boot.txt
           grep -q '^result=OK' boot.txt
 
+      # Round 191h (audit 0.1.35 L-goldRenders 29b134: no hosted-plugin project in the gold list): the CI gold list's
+      # "hosted" row, a .lynx playing LYNX Test Synth (the VST3 the step above built), exported with `--plugin` (scanned
+      # into the empty profile first) and its hash compared with the ubuntu baseline like the other gold rows. Continues on
+      # error; "Gold renders result" at the end fails the job.
+      - name: Gold render with a hosted plugin (VST3)
+        id: goldhosted
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        shell: bash
+        run: |
+          GOLD_ONLY=hosted GOLD_PLUGINS="$PWD/boot-plugin/LYNX Test Synth.vst3" scripts/gold-gate.sh build/LYNX_artefacts/Release/LYNX \
+            "$PWD/gold-hosted" --list tests/gold/ci-list.tsv --baseline tests/gold/baseline-ci-ubuntu.txt
+          grep -h plugin_repointed gold-hosted/run/*.txt 2> /dev/null || true
+
       # Round 190jb (FL renders with the plugin instances that play): an export made with the Export window's hold renders
       # with the live engine's instance. The test synth's seeded mode gives every instance its own pitches: the export
       # must equal playback (a new instance can't), playback after it must equal playback before it, the plugin back at
@@ -649,6 +735,38 @@ jobs:
           done
           exit $status
 
+      # Round 191h-C (audit L-hostingGate e2fc87): a third-party Audio Unit per push too: Surge XT 1.3.4 (GPL-3, free; the
+      # release's official installer, SHA-256 pinned, md5 = the release's md5sum.txt line; hosting-macos.yml runs the same
+      # weekly with its VST3 and CLAP), through --hostlifecycle as Apple's own above. The 417 MB installer is cached.
+      - name: Surge XT installer (cached)
+        if: runner.os == 'macOS'
+        uses: actions/cache@v5
+        with:
+          path: ~/surge-dmg
+          key: surge-xt-1.3.4-macos-b56e8d51
+      - name: Audio Unit hosting (Surge XT)
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          SURGE_VERSION: 1.3.4
+          SURGE_DMG_SHA256: b56e8d51a8dc2382ae668c9ff4e96bae38dbd452af4e584d5a5ef50ab2d09b07
+        run: |
+          dmg="$HOME/surge-dmg/surge-xt-macOS-$SURGE_VERSION.dmg"; mkdir -p "$HOME/surge-dmg"
+          [ -f "$dmg" ] || curl -fsSL --retry 3 -o "$dmg" "https://github.com/surge-synthesizer/releases-xt/releases/download/$SURGE_VERSION/surge-xt-macOS-$SURGE_VERSION.dmg"
+          echo "$SURGE_DMG_SHA256  $dmg" | shasum -a 256 -c -
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/surge-dmg" "$dmg"
+          sudo installer -pkg "$(find "$RUNNER_TEMP/surge-dmg" -maxdepth 2 -name '*.pkg' | head -1)" -target /
+          hdiutil detach "$RUNNER_TEMP/surge-dmg" || true
+          id="$(auval -a 2> /dev/null | awk 'tolower($0) ~ /surge xt/ && $1 == "aumu" {printf "AudioUnit:Synths/%s,%s,%s", $1, $2, $3; exit}')"
+          [ -n "$id" ] || id="AudioUnit:Synths/aumu,SgXT,VmbA"
+          bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX
+          out="$PWD/hosting-au-surge.json"
+          LYNX_PROFILE_DIR="$PWD/au-profile-surge" LYNX_TEST_MODE=1 perl -e 'alarm shift; exec @ARGV' 300 "$bin" --hostlifecycle "$id" "$out" \
+            --cases scan,load,process,state,params,latency,midi,reload || true
+          echo "--- $id"; cat "$out" 2> /dev/null || { echo "(no report)"; cat "$out.progress" 2> /dev/null; }
+          # (params reported, not gated: an AU read-back asks the plugin, and Surge XT snaps its choice parameters)
+          python3 scripts/lifecycle_verdict.py "$out" --report params
+
       - name: Upload the Audio Unit hosting reports
         if: always() && runner.os == 'macOS'
         uses: actions/upload-artifact@v4
@@ -660,9 +778,9 @@ jobs:
 
       # (the gold step above continues on error so that every later step runs; its failure fails the job here)
       - name: Gold renders result
-        if: always() && runner.os == 'Linux' && steps.gold.outcome == 'failure'
+        if: always() && runner.os == 'Linux' && (steps.gold.outcome == 'failure' || steps.goldhosted.outcome == 'failure')
         shell: bash
         run: |
-          echo "Gold renders (no FL data) failed: a render changed (see its log and the gold-mismatch artifact)"
-          grep -E 'CHANGED|FAILED|GOLD DONE' gold/gold.txt 2> /dev/null || true
+          echo "Gold renders failed: a render changed (see its log and the gold-mismatch artifact)"
+          grep -E 'CHANGED|FAILED|GOLD DONE' gold/gold.txt gold-hosted/gold.txt 2> /dev/null || true
           exit 1

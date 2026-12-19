@@ -231,49 +231,87 @@ bool tubeToEmber (const Element& device, Translated& out)
 }
 // ================================================================================================ Auto Pan-Tremolo → Auto-pan
 // Live 12's Auto Pan-Tremolo (AutoPan2) [DATA: the Core Library's 23 presets]: Mode 0 pans (Modulation_Phase 180°: the
-// right side's LFO against the left's, as the legacy Auto Pan's Phase), Mode 1 is the tremolo. Modulation_TimeMode 0 =
-// Modulation_Frequency in Hz (the legacy device's Frequency: "Pan Subtle Panning" 0.26 Hz = "Subtle Stereo (Legacy)"
-// 0.261 Hz), 2 = Modulation_Sixteenth sixteenth notes per cycle [ASSUMED from the name: "Pan Sixteenth Stutter" 16];
-// Modulation_Amount 0 … 1 as the legacy LfoAmount. Only the panner with a rate in Hz or in sixteenths is translated: the
-// tremolo, other phases and the synced rates keep the device untranslated (LYNX's Auto-pan cannot do them).
+// right side's LFO against the left's, as the legacy Auto Pan's Phase), Mode 1 is the tremolo; Modulation_Amount 0 … 1 as
+// the legacy LfoAmount. The rate: round 191h-A reads Modulation_TimeMode by the table of Live 12.4's other new device of
+// the same generation, Auto Filter (AutoFilter2's Lfo_TimeMode, measured in round 190ei): 0 Hz, 1 time (s), 2 synced
+// (SyncedRate 0 … 21 = 8 bars … 1/64), 3 triplet, 4 dotted, 5 sixteenths — one table, autoFilter2LfoBeats [ASSUMED for
+// this device: the presets' names agree ("Trem Ghost Pump" 12 = 1/4, "… Vintage Eights" 15 = 1/8, "Pan Sixteenth
+// Stutter" 17 = 1/16, "Trem Soft Eights" mode 5 with 2 sixteenths); 190xe had read mode 2 as a count of sixteenths].
+// A pan (Mode 0 with the phase between 90° and 270°) goes on Auto-pan; a tremolo (Mode 1, or a phase nearer 0°) on
+// Fruity PanOMatic's volume LFO (tremoloToPanOMatic, core/AlsDevicesLot8.cpp).
+double autoPan2Beats (const Element& device, double bpm, bool* synced)
+{
+    return autoFilter2LfoBeats ((int) manual (device, "Modulation_TimeMode", 0), manual (device, "Modulation_Frequency", 1.0),
+                                manual (device, "Modulation_Time", 1.0), (int) manual (device, "Modulation_SyncedRate", 12),
+                                manual (device, "Modulation_Sixteenth", 4.0), bpm, synced);
+}
+
+// Modulation_Waveform [DATA 0 … 8; ASSUMED: 0 sine, 1 triangle, 5 square (the "Trem Gate …" presets)] → PanOMatic's sine,
+// triangle, square (−1 = none of them)
+int autoPan2PanOMaticShape (int waveform) noexcept { return waveform == 0 ? 0 : waveform == 1 ? 1 : waveform == 5 ? 2 : -1; }
+
 bool autoPan2ToAutoPan (const Element& device, double bpm, Translated& out)
 {
     if (! has (device, "Mode") || ! has (device, "Modulation_Amount") || ! has (device, "Modulation_TimeMode"))
         return false;
-    if ((int) manual (device, "Mode", 0) != 0 || std::abs (manual (device, "Modulation_Phase", 180.0) - 180.0) > 1.0)
-        return false;
-    const auto timeMode = (int) manual (device, "Modulation_TimeMode", 0);
-    if (timeMode != 0 && timeMode != 2)
-        return false;
-    out.slot = makeEffectSlot (EffectKind::autoPan);
-    auto& p = out.slot.params;
-    const Put put { device, out };
-    if (timeMode == 2)
+    // StereoMode 0 = Phase (the sides Modulation_Phase apart), 1 = Spin (the sides at rates Spin apart: as a pan here)
+    const auto spin = (int) manual (device, "Modulation_StereoMode", 0) != 0;
+    const auto phase = spin ? 180.0 : std::fmod (std::abs (manual (device, "Modulation_Phase", 180.0)), 360.0);
+    const auto tremolo = (int) manual (device, "Mode", 0) != 0 || phase < 90.0 || phase > 270.0;
+    bool synced = false;
+    const auto beats = std::max (autoPan2Beats (device, bpm, &synced), 1.0e-3);
+    const auto timeMode = std::clamp ((int) manual (device, "Modulation_TimeMode", 0), 0, 5);
+    if (tremolo)
     {
-        p[autopan::source] = 0.0f; // the song-locked LFO: a period in beats (v · 64)
-        p[0] = unit (std::max (1.0, manual (device, "Modulation_Sixteenth", 4.0)) / 4.0 / 64.0);
+        // the tremolo [ASSUMED: Live's gain falls from 1 to 1 − Amount over the cycle]
+        if (! tremoloToPanOMatic (manual (device, "Modulation_Amount", 1.0), beats * 60.0 / std::max (bpm, 1.0),
+                                  autoPan2PanOMaticShape ((int) manual (device, "Modulation_Waveform", 0)), out))
+            return false;
+        out.to = "Fruity PanOMatic (volume LFO)";
+        if ((int) manual (device, "Mode", 0) == 0)
+            out.notes.approximated.push_back (text ("panning with the sides %.0f° apart as a tremolo (both sides together)", phase));
+        if (synced)
+            out.notes.approximated.push_back (text ("synced rate held at %.3g s per cycle (the set's tempo; PanOMatic runs free)", beats * 60.0 / std::max (bpm, 1.0)));
     }
     else
     {
-        p[autopan::source] = 0.5f; // the free LFO: a rate in Hz
-        const auto hz = manual (device, "Modulation_Frequency", 1.0);
-        put ("Modulation_Frequency", autopan::rate, [] (double v) { return autopan::rateValue (v); }, 1.0);
-        if (hz > 10.0)
-            out.notes.approximated.push_back (text ("rate %.1f Hz (Auto-pan: up to 10 Hz)", hz));
-        p[0] = unit (std::max (bpm, 1.0) / 60.0 / std::max (hz, 0.01) / 64.0);
+        out.slot = makeEffectSlot (EffectKind::autoPan);
+        out.to = "Auto-pan";
+        auto& p = out.slot.params;
+        const Put put { device, out };
+        if (synced || timeMode == 1)
+        {
+            p[autopan::source] = 0.0f; // the song-locked LFO: a period in beats (v · 64)
+            p[0] = unit (beats / 64.0);
+            if (timeMode == 1)
+                out.notes.approximated.push_back (text ("a cycle of %.3g s held as %.3g beats (the set's tempo)", manual (device, "Modulation_Time", 1.0), beats));
+        }
+        else
+        {
+            p[autopan::source] = 0.5f; // the free LFO: a rate in Hz
+            const auto hz = manual (device, "Modulation_Frequency", 1.0);
+            put ("Modulation_Frequency", autopan::rate, [] (double v) { return autopan::rateValue (v); }, 1.0);
+            if (hz > 10.0)
+                out.notes.approximated.push_back (text ("rate %.1f Hz (Auto-pan: up to 10 Hz)", hz));
+            p[0] = unit (std::max (bpm, 1.0) / 60.0 / std::max (hz, 0.01) / 64.0);
+        }
+        put ("Modulation_Amount", 1, [] (double v) { return unit (0.5 + 0.5 * v); }, 1.0); // depth: ±100 % around the centre
+        p[2] = 0.0f;
+        p[3] = 0.5f;
+        out.notes.approximated.push_back ("LFO shape (Auto-pan moves in a triangle)");
+        if (std::abs (phase - 180.0) > 1.0)
+            out.notes.approximated.push_back (text ("the sides %.0f° apart as a pan (180°)", phase));
     }
-    put ("Modulation_Amount", 1, [] (double v) { return unit (0.5 + 0.5 * v); }, 1.0); // depth: ±100 % around the centre
-    p[2] = 0.0f;
-    p[3] = 0.5f;
-    out.notes.approximated.push_back ("LFO shape (Auto-pan moves in a triangle)");
     if (manual (device, "Modulation_PhaseOffset", 0.0) > 0.5)
         out.notes.dropped.push_back ("LFO offset");
-    if ((int) manual (device, "Modulation_StereoMode", 0) != 0 || manual (device, "Modulation_Spin", 0.0) > 1.0e-3)
-        out.notes.dropped.push_back ("Spin");
+    if (spin && (int) manual (device, "Mode", 0) == 0)
+        out.notes.dropped.push_back ("Spin (the sides' rates apart: panned at 180° instead)");
     if (manualBool (device, "Modulation_Invert", false))
         out.notes.dropped.push_back ("Invert");
     if (manual (device, "AttackTime", 0.0) > 1.0e-3)
         out.notes.dropped.push_back ("Attack (the LFO fading in)");
+    if (std::abs (manual (device, "DynamicFrequencyModulation", 0.0)) > 1.0e-3)
+        out.notes.dropped.push_back ("dynamic frequency modulation");
     return true;
 }
 
@@ -310,6 +348,61 @@ float flangerCurveInverse (double y, double k) noexcept
 }
 }
 
+// (round 191h-A, G-presets) the Phaser and Flanger laws of Live's Phaser-Flanger, shared with the legacy Phaser and
+// Flanger devices (core/AlsDevicesLot8.cpp)
+void fruityPhaserOf (const ModFxSettings& s, Translated& out)
+{
+    out.slot = makeEffectSlot (EffectKind::fruityPhaser);
+    auto& p = out.slot.params;
+    const auto hz = std::max (0.0, s.hz);
+    const auto amount = std::clamp (s.amount, 0.0, 1.0);
+    const auto large = hz > 2.0;
+    p[3] = large ? 1.0f : 0.0f;
+    p[0] = unit (std::log (1.0 + std::min (hz / (large ? 10.0 : 2.0), 1.0) * (std::exp (4.0) - 1.0)) / 4.0);
+    if (hz > 10.0)
+        out.notes.approximated.push_back (text ("rate %.1f Hz (Fruity Phaser: up to 10 Hz)", hz));
+    const auto centre = std::clamp (std::log (std::max (s.centreHz, 20.0) / 20.0) / std::log (1000.0), 0.0, 1.0);
+    p[1] = unit (centre - 0.5 * amount);
+    p[2] = unit (centre + 0.5 * amount);
+    p[4] = unit (std::min (std::clamp (s.offset, 0.0, 360.0), 180.0) / 180.0);
+    const auto notches = (int) std::lround (s.notches);
+    p[5] = unit ((double) (std::clamp (notches, 3, 23) - 1) / 22.0);
+    if (notches > 23)
+        out.notes.approximated.push_back (text ("%.0f notches (Fruity Phaser: 23 stages at most)", notches));
+    else if (notches < 3)
+        out.notes.approximated.push_back (text ("%.0f notches (Fruity Phaser: 3 stages at least)", notches));
+    p[6] = unit (std::abs (std::clamp (s.feedback, -1.0, 1.0)));
+    p[7] = unit (1.0 - std::clamp (s.dryWet, 0.0, 1.0));
+    p[8] = unit (std::max (0.0, s.gain) / 2.0);
+    out.notes.approximated.push_back ("the sweep's depth (Center Frequency and Amount placed on Fruity Phaser's low and high depth)");
+}
+
+void fruityFlangerOf (const ModFxSettings& s, Translated& out)
+{
+    out.slot = makeEffectSlot (EffectKind::fruityFlanger);
+    auto& p = out.slot.params;
+    const auto hz = std::max (0.0, s.hz);
+    const auto amount = std::clamp (s.amount, 0.0, 1.0);
+    const auto feedback = std::clamp (s.feedback, -1.0, 1.0);
+    const auto dryWet = std::clamp (s.dryWet, 0.0, 1.0);
+    const auto gain = std::max (0.0, s.gain);
+    const auto delayMs = std::max (0.0, s.delayMs);
+    p[0] = flangerCurveInverse (delayMs / 20.0, -0.8);
+    p[1] = flangerCurveInverse (amount * delayMs / 20.0, -0.8);
+    p[2] = flangerCurveInverse (hz / 5.0, -0.9);
+    if (hz > 5.0)
+        out.notes.approximated.push_back (text ("rate %.1f Hz (Fruity Flanger: up to 5 Hz)", hz));
+    if (delayMs > 20.0)
+        out.notes.approximated.push_back (text ("delay %.1f ms (Fruity Flanger: up to 20 ms)", delayMs));
+    p[3] = unit (std::clamp (s.offset, 0.0, 360.0) / 360.0);
+    p[6] = unit (std::abs (feedback));
+    p[7] = feedback < 0.0 ? 1.0f : 0.0f;
+    p[8] = s.invertWet ? 1.0f : 0.0f;
+    p[9] = unit ((1.0 - dryWet) * gain * 0.7);
+    p[10] = unit (dryWet * gain * 0.7);
+    out.notes.approximated.push_back ("dry / wet levels and the LFO shape");
+}
+
 bool phaserFlangerTo (const Element& device, Translated& out)
 {
     if (! has (device, "Mode") || ! has (device, "DryWet"))
@@ -321,47 +414,24 @@ bool phaserFlangerTo (const Element& device, Translated& out)
     const auto dryWet = std::clamp (manual (device, "DryWet", 1.0), 0.0, 1.0);
     const auto offset = std::clamp (manual (device, "Modulation_PhaseOffset", 0.0), 0.0, 360.0);
     const auto gain = std::max (0.0, manual (device, "OutputGain", 1.0));
+    ModFxSettings s;
+    s.hz = hz;
+    s.amount = amount;
+    s.feedback = feedback;
+    s.dryWet = dryWet;
+    s.offset = offset;
+    s.gain = gain;
     if (mode == 0)
     {
-        out.slot = makeEffectSlot (EffectKind::fruityPhaser);
-        auto& p = out.slot.params;
-        const auto large = hz > 2.0;
-        p[3] = large ? 1.0f : 0.0f;
-        p[0] = unit (std::log (1.0 + std::min (hz / (large ? 10.0 : 2.0), 1.0) * (std::exp (4.0) - 1.0)) / 4.0);
-        if (hz > 10.0)
-            out.notes.approximated.push_back (text ("rate %.1f Hz (Fruity Phaser: up to 10 Hz)", hz));
-        const auto centre = std::clamp (std::log (std::max (manual (device, "CenterFrequency", 1000.0), 20.0) / 20.0) / std::log (1000.0), 0.0, 1.0);
-        p[1] = unit (centre - 0.5 * amount);
-        p[2] = unit (centre + 0.5 * amount);
-        p[4] = unit (std::min (offset, 180.0) / 180.0);
-        const auto notches = (int) std::lround (manual (device, "Notches", 8.0));
-        p[5] = unit ((double) (std::clamp (notches, 3, 23) - 1) / 22.0);
-        if (notches > 23)
-            out.notes.approximated.push_back (text ("%.0f notches (Fruity Phaser: 23 stages at most)", notches));
-        p[6] = unit (std::abs (feedback));
-        p[7] = unit (1.0 - dryWet);
-        p[8] = unit (gain / 2.0);
-        out.notes.approximated.push_back ("the sweep's depth (Center Frequency and Amount placed on Fruity Phaser's low and high depth)");
+        s.centreHz = manual (device, "CenterFrequency", 1000.0);
+        s.notches = manual (device, "Notches", 8.0);
+        fruityPhaserOf (s, out);
     }
     else if (mode == 1)
     {
-        out.slot = makeEffectSlot (EffectKind::fruityFlanger);
-        auto& p = out.slot.params;
-        const auto delayMs = std::max (0.0, manual (device, "FlangerDelayTime", 0.0025)) * 1000.0;
-        p[0] = flangerCurveInverse (delayMs / 20.0, -0.8);
-        p[1] = flangerCurveInverse (amount * delayMs / 20.0, -0.8);
-        p[2] = flangerCurveInverse (hz / 5.0, -0.9);
-        if (hz > 5.0)
-            out.notes.approximated.push_back (text ("rate %.1f Hz (Fruity Flanger: up to 5 Hz)", hz));
-        if (delayMs > 20.0)
-            out.notes.approximated.push_back (text ("delay %.1f ms (Fruity Flanger: up to 20 ms)", delayMs));
-        p[3] = unit (offset / 360.0);
-        p[6] = unit (std::abs (feedback));
-        p[7] = feedback < 0.0 ? 1.0f : 0.0f;
-        p[8] = manualBool (device, "InvertWet", false) ? 1.0f : 0.0f;
-        p[9] = unit ((1.0 - dryWet) * gain * 0.7);
-        p[10] = unit (dryWet * gain * 0.7);
-        out.notes.approximated.push_back ("dry / wet levels and the LFO shape");
+        s.delayMs = std::max (0.0, manual (device, "FlangerDelayTime", 0.0025)) * 1000.0;
+        s.invertWet = manualBool (device, "InvertWet", false);
+        fruityFlangerOf (s, out);
     }
     else if (mode == 2)
     {
