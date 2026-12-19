@@ -102,6 +102,7 @@ public:
 
 private:
     void analyse() noexcept;
+    int fastForward (int n) noexcept; // round 191g-A: idle()'s samples once its histories hold one zero
 
     struct Biquad
     {
@@ -128,6 +129,9 @@ private:
     std::vector<float> lin;     // round 190li: a linear copy of the analysed span (maxFull)
     std::vector<double> sums;   // round 190li: the difference function's sums per lag
     PitchEstimate est;
+    // round 191g-A: idle()'s run of one written value (its bits) since the last push(), and `written` after idle()
+    std::int64_t restStamp = -1, restRun = 0;
+    std::uint32_t restBits = 0;
 };
 
 // Offline analysis of a whole signal (the Newtone engine): one estimate every `hop` samples; frame k describes the
@@ -211,6 +215,8 @@ private:
 
     void placeMarks() noexcept;
     float readIn (int ch, double pos) const noexcept;
+    int quietSamples (int most, double hsMax) const noexcept; // round 191g-A: idleShifted's runs of time alone
+    bool idleWindow (double hs, float gain, double invHs) noexcept; // round 191g-A: its whole grains' weights
 
     double sr = 44100.0, maxP = 600.0;
     int delay = 1200, unvoicedHop = 256, lag = 0, shiftHop = 512;
@@ -231,6 +237,10 @@ private:
     std::vector<double> markScore;         // round 190li: the candidates' correlations
     float envZ = 0.0f;
     float envCoef = 0.0f; // round 190li: the 900 Hz low-pass's coefficient (prepare())
+    // round 191g-A: idleShifted's plain unvoiced grain weights for the half-length idleWeightsHs (entry k + h)
+    std::vector<float> idleWeights;
+    double idleWeightsHs = 0.0;
+    float idleWeightsGain = 0.0f;
 };
 // ---------------------------------------------------------------------------------------------------------------------
 // Breath noise (round 190bb, LYNX Tune's Breathiness; issue #103). Aspiration noise for a voice, written from textbook

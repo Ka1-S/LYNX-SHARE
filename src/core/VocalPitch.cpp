@@ -1,6 +1,8 @@
 #include "core/VocalPitch.h"
 
 #include <algorithm>
+#include <bit>
+#include <cstdint>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -236,6 +238,8 @@ void PitchDetector::reset() noexcept
     est = {};
     lastTau = 0.0;
     sinceVoiced = 1 << 20;
+    restStamp = -1; // (round 191g-A: idle() counts its run of zeros again)
+    restRun = 0;
 }
 
 bool PitchDetector::push (float x) noexcept
@@ -292,14 +296,37 @@ int PitchDetector::idle (int n) noexcept
 {
     constexpr auto dm = maxDecimated - 1;
     int estimates = 0;
+    // round 191g-A (CPU, the same state): the run of identical zeros (±0, one bit pattern) idle() has written since
+    // the last push(); once both histories hold only it and the low-pass sections are a fixed point of a zero in (one
+    // more step gives the same bits), the rest of the call moves only the counters (fastForward)
+    if (written != restStamp)
+        restRun = 0;
+    const auto needRun = (std::int64_t) std::max (maxFull, (maxDecimated + 1) * dec);
     for (int i = 0; i < n; ++i)
     {
+        if (restRun >= needRun && threshold < 1.0f && (restBits & 0x7fffffffu) == 0u)
+        {
+            auto next = lp;
+            const auto y = next[1].run (next[0].run (0.0f));
+            if (std::bit_cast<std::uint32_t> (y) == restBits && std::memcmp (&next, &lp, sizeof (lp)) == 0)
+            {
+                estimates += fastForward (n - i);
+                break;
+            }
+        }
         // push (0.0f)
         auto y = lp[1].run (lp[0].run (0.0f));
         if (! std::isfinite (y))
         {
             reset();
             y = 0.0f;
+        }
+        if (const auto bits = std::bit_cast<std::uint32_t> (y); bits == restBits && restRun > 0)
+            ++restRun;
+        else
+        {
+            restBits = bits;
+            restRun = 1;
         }
         full[(std::size_t) (written & (maxFull - 1))] = y;
         ++written;
@@ -332,6 +359,35 @@ int PitchDetector::idle (int n) noexcept
         if (sinceVoiced < 1 << 20)
             ++sinceVoiced;
     }
+    restStamp = written;
+    return estimates;
+}
+
+// Round 191g-A: n samples of idle() once the histories hold only one zero (restBits) and the low-pass is a fixed point:
+// each push (0.0f) writes that zero over itself, so only the counters move; every due estimate sees a constant span of
+// that zero (analyse()'s known result: level √(0 / window) = +0, clarity +0, unvoiced, sinceVoiced counted up)
+int PitchDetector::fastForward (int n) noexcept
+{
+    int estimates = 0;
+    written += n;
+    restRun += n;
+    const auto total = (std::int64_t) phase + n;
+    const auto steps = total / dec;
+    phase = (int) (total % dec);
+    for (std::int64_t k = 0; k < steps; ++k)
+    {
+        ++writtenDec;
+        if (++hopCount < hopDec || writtenDec < window + tauMax + 1)
+            continue;
+        hopCount = 0;
+        ++estimates;
+        est.level = 0.0f;
+        est.clarity = 0.0f;
+        est.voiced = false;
+        if (sinceVoiced < 1 << 20)
+            ++sinceVoiced;
+    }
+    restStamp = written;
     return estimates;
 }
 
@@ -533,7 +589,7 @@ std::vector<PitchFrame> analysePitch (const float* x, int n, double sampleRate, 
 // TD-PSOLA
 
 Psola::Psola() : env ((std::size_t) ringSize, 0.0f), wsum ((std::size_t) ringSize, 0.0f), markLin ((std::size_t) ringSize / 2, 0.0f),
-                 markScore ((std::size_t) ringSize / 8, 0.0)
+                 markScore ((std::size_t) ringSize / 8, 0.0), idleWeights ((std::size_t) (2 * 2048 + 1), 0.0f)
 {
     for (int c = 0; c < 2; ++c)
     {
@@ -962,6 +1018,40 @@ bool Psola::idleReadyShifted() const noexcept
     return true;
 }
 
+// Round 191g-A (CPU, the same state): how many of the next `most` samples of idleShifted() are time alone — placeMarks
+// would neither place, restart nor forget a mark and the grain loop would leave at its first tests — so only the low-
+// passed input's history (+0.0f written over it, envZ being +0 and staying so) and the output's cleared window sums
+// move. Each test is "a value below a threshold that rises with time", so if none holds at the last sample of a run
+// none holds before it: the longest such run is found by bisection on that last sample.
+int Psola::quietSamples (int most, double hsMax) const noexcept
+{
+    if (voiced && period > 0.0) // (the voiced marks search the waveform: not time alone)
+        return 0;
+    const auto quiet = [&] (int k) noexcept {
+        const auto at = now + k; // `now` after the k-th sample's step
+        const auto lastPm = (double) (at - 1 - lag);
+        if (nextMark < lastPm - 2.0 * maxP || nextMark <= lastPm)
+            return false;
+        if (markCount > 1 && marks[(std::size_t) markHead].pos < (double) (at - 1 - delay) - 2.0 * maxP - 8.0)
+            return false;
+        const auto e = (double) (at - 1 - delay);
+        if (nextSynth < e - maxP)
+            return false;
+        return nextSynth - 2.5 * maxP > e || nextSynth - hsMax > e;
+    };
+    if (most <= 0 || ! quiet (1))
+        return 0;
+    if (quiet (most))
+        return most;
+    int lo = 1, hi = most; // quiet (lo), not quiet (hi)
+    while (hi - lo > 1)
+    {
+        const auto mid = lo + (hi - lo) / 2;
+        (quiet (mid) ? lo : hi) = mid;
+    }
+    return lo;
+}
+
 void Psola::idleShifted (int n) noexcept
 {
     constexpr auto m = ringSize - 1;
@@ -972,6 +1062,24 @@ void Psola::idleShifted (int n) noexcept
         anyShifted = marks[(std::size_t) ((markHead + k) % maxMarks)].formant != 1.0f;
     for (int i = 0; i < n; ++i)
     {
+        // round 191g-A (CPU, the same state): a run of samples that are time alone (quietSamples) in one go — the
+        // history gets envZ (+0, unchanged by its step), each output's window sum is cleared, time moves
+        if (std::bit_cast<std::uint32_t> (envZ) == 0u)
+        {
+            const auto hsMaxNow = anyShifted ? (double) std::max (shiftHop, unvoicedHop) * 1.000001 + 1.0 : (double) unvoicedHop + 1.0;
+            if (const auto k = quietSamples (n - i, hsMaxNow); k > 0)
+            {
+                for (int s = 0; s < k; ++s)
+                {
+                    env[(std::size_t) ((now + s) & m)] = envZ;
+                    if (const auto e = now + s - delay; e >= 0)
+                        wsum[(std::size_t) (e & m)] = 0.0f;
+                }
+                now += k;
+                i += k - 1;
+                continue;
+            }
+        }
         envZ += envCoef * (0.0f - envZ); // (process(): mono = +0)
         if (! std::isfinite (envZ))
             envZ = 0.0f;
@@ -1039,14 +1147,36 @@ void Psola::idleShifted (int n) noexcept
                 const auto o0 = std::max<std::int64_t> ((std::int64_t) std::ceil (ts - hs), from);
                 const auto o1 = std::min<std::int64_t> ((std::int64_t) std::floor (ts + hs), e + ringSize - 1);
                 const auto invHs = 1.0 / hs;
-                for (auto o = o0; o <= o1; ++o)
+                // round 191g-A (CPU, the same sums): a grain on a whole sample with a whole half-length (every unvoiced
+                // grain of a silence) reads (double) o − ts = k exactly, so its weights are a table of k (made with the
+                // same expression, kept per half-length)
+                const auto whole = hs == std::floor (hs) && ts == std::floor (ts) && hs > 0.0 && hs <= 65536.0 && std::abs (ts) < 0x1p52;
+                if (whole && idleWindow (hs, gain, invHs))
                 {
-                    const auto u = ((double) o - ts) * invHs;
-                    if (u <= -1.0 || u >= 1.0)
-                        continue;
-                    const auto w = gain * (float) (0.5 + 0.5 * std::cos (pi * u));
-                    wsum[(std::size_t) (o & m)] += w;
+                    const auto t = (std::int64_t) ts, h = (std::int64_t) hs;
+                    for (auto o = o0; o <= o1; ++o)
+                    {
+                        if (const auto k = o - t; k > -h && k < h)
+                        {
+                            wsum[(std::size_t) (o & m)] += idleWeights[(std::size_t) (k + h)];
+                            continue;
+                        }
+                        // (the window's two ends, |k| = h: the loop's own test and value)
+                        const auto u = ((double) o - ts) * invHs;
+                        if (u <= -1.0 || u >= 1.0)
+                            continue;
+                        wsum[(std::size_t) (o & m)] += gain * (float) (0.5 + 0.5 * std::cos (pi * u));
+                    }
                 }
+                else
+                    for (auto o = o0; o <= o1; ++o)
+                    {
+                        const auto u = ((double) o - ts) * invHs;
+                        if (u <= -1.0 || u >= 1.0)
+                            continue;
+                        const auto w = gain * (float) (0.5 + 0.5 * std::cos (pi * u));
+                        wsum[(std::size_t) (o & m)] += w;
+                    }
             }
             nextSynth = ts + hs;
             lastVoiced = false;
@@ -1054,6 +1184,27 @@ void Psola::idleShifted (int n) noexcept
         if (e >= 0)
             wsum[(std::size_t) (e & m)] = 0.0f;
     }
+}
+
+// Round 191g-A: idleShifted's plain unvoiced grain weights for a whole half-length h, entry k + h = the loop's
+// gain · (float) (0.5 + 0.5 cos (π u)), u = (double) k · (1 / h), for −h < k < h (|u| < 1 there; the loop skips |u| ≥ 1,
+// which for whole k and h is |k| ≥ h). False (the loop computes them) if the table has no room.
+bool Psola::idleWindow (double hs, float gain, double invHs) noexcept
+{
+    const auto h = (std::int64_t) hs;
+    if (2 * h + 1 > (std::int64_t) idleWeights.size())
+        return false;
+    if (! (idleWeightsHs == hs && idleWeightsGain == gain))
+    {
+        for (auto k = -h + 1; k < h; ++k)
+        {
+            const auto u = (double) k * invHs;
+            idleWeights[(std::size_t) (k + h)] = gain * (float) (0.5 + 0.5 * std::cos (pi * u));
+        }
+        idleWeightsHs = hs;
+        idleWeightsGain = gain;
+    }
+    return true;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
