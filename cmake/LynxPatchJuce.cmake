@@ -597,17 +597,17 @@
 #    names are now skipped (JUCE could not open them anyway; LYNX's macOS listing already skipped them), the others made
 #    with their length. Reproduced with the 0.1.34 release on Arch (glibc 2.44) and in the self-test (round191j).
 
-# 472. (round 191j, issue #532, the start-up hang files) Every platform that hosts LV2, juce_audio_processors/format_types/
-#    juce_LV2PluginFormat.cpp: loadAllPluginsFromPaths names each folder to lilv as it was first named in that world (by its
-#    real path). The format's constructor loads JUCE's defaults (/usr/lib64/lv2 when it exists) and LYNX then its own list
-#    (/usr/lib/lv2): on Arch / CachyOS / Fedora-style systems, where /usr/lib64 links to /usr/lib, lilv read every bundle
-#    a second time under the other name, on the message thread at start-up ("Duplicate plugin" for each plugin).
-
 # 471. (round 191j, issue #533) Every platform, juce_gui_basics/menus/juce_PopupMenu.cpp: a key an open menu has no use for
 #    asks `lynxMenuShortcutHook` (set by LYNX: one of its shortcuts with Ctrl / Cmd / Alt, or a function key, and the LYNX
 #    extra "menus.shortcutsClose" on); yes: the whole menu closes (as Esc) and the key then reaches the window the menu
 #    belongs to, as if no menu had been open. FL Studio 2026 ignores such keys while a menu is open (F9, Ctrl+Z with the
 #    File menu open: nothing, captured 12-19); the extra's switch gives FL's way back. Null hook: as before.
+
+# 472. (round 191j, issue #532, the start-up hang files) Every platform that hosts LV2, juce_audio_processors/format_types/
+#    juce_LV2PluginFormat.cpp: loadAllPluginsFromPaths names each folder to lilv as it was first named in that world (by its
+#    real path). The format's constructor loads JUCE's defaults (/usr/lib64/lv2 when it exists) and LYNX then its own list
+#    (/usr/lib/lv2): on Arch / CachyOS / Fedora-style systems, where /usr/lib64 links to /usr/lib, lilv read every bundle
+#    a second time under the other name, on the message thread at start-up ("Duplicate plugin" for each plugin).
 
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
