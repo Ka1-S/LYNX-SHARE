@@ -110,7 +110,7 @@ TEST (dsp191gc_flm_module_arp_velocity_pan_at_28)
         const auto s = importFlp (t::project (state), o);
         return s.channels.empty() ? ChannelDef {} : s.channels[0];
     };
-    const auto before = lead (plain, 0), now = lead (plain, 28), now27 = lead (plain, 27);
+    const auto before = lead (plain, 27), now = lead (plain, 28), now27 = lead (plain, 24); // (lead: the default is 28 now, so "before" names 27)
     CHECK (! before.arp.enabled() && before.misc.velocity.pan == 0.0f); // below 28: as before
     CHECK (now27.arp == before.arp && now27.misc.velocity.pan == before.misc.velocity.pan);
     CHECK (now.engineRev == 28 && now.arp.enabled() && now.misc.velocity.pan == 1.0f); // (8 (v − 0.5) kept in −1…1)
