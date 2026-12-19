@@ -133,8 +133,10 @@
                 menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&ui), [&picked] (int r) { picked = r; });
                 auto* m = juce::Component::getCurrentlyModalComponent();
                 keyUsed = m != nullptr && m->keyPressed (key);
+                // (read at once: the menu's own close is synchronous; on a CI runner, where LYNX is not the foreground
+                // app, JUCE's menu timer closes any menu soon after, so a later look would see it closed anyway)
+                closed = m != nullptr && juce::Component::getCurrentlyModalComponent() == nullptr;
                 settle (80);
-                closed = juce::Component::getCurrentlyModalComponent() == nullptr;
                 return picked;
             };
 
