@@ -597,6 +597,12 @@
 #    names are now skipped (JUCE could not open them anyway; LYNX's macOS listing already skipped them), the others made
 #    with their length. Reproduced with the 0.1.34 release on Arch (glibc 2.44) and in the self-test (round191j).
 
+# 472. (round 191j, issue #532, the start-up hang files) Every platform that hosts LV2, juce_audio_processors/format_types/
+#    juce_LV2PluginFormat.cpp: loadAllPluginsFromPaths names each folder to lilv as it was first named in that world (by its
+#    real path). The format's constructor loads JUCE's defaults (/usr/lib64/lv2 when it exists) and LYNX then its own list
+#    (/usr/lib/lv2): on Arch / CachyOS / Fedora-style systems, where /usr/lib64 links to /usr/lib, lilv read every bundle
+#    a second time under the other name, on the message thread at start-up ("Duplicate plugin" for each plugin).
+
 # 471. (round 191j, issue #533) Every platform, juce_gui_basics/menus/juce_PopupMenu.cpp: a key an open menu has no use for
 #    asks `lynxMenuShortcutHook` (set by LYNX: one of its shortcuts with Ctrl / Cmd / Alt, or a function key, and the LYNX
 #    extra "menus.shortcutsClose" on); yes: the whole menu closes (as Esc) and the key then reaches the window the menu
@@ -1344,6 +1350,9 @@ function(lynx_patch_juce_file file)
             "            peer->addVBlankListener (this);|NL|"
             "            peer->addVBlankListener (this);|NL|           #if JUCE_WINDOWS|NL|            lynxVBlankListenerAdded (*peer); // LYNX patch (round 190gv): the window's vertical blanks start again|NL|           #endif|NL|")
     elseif(file MATCHES "juce_LV2PluginFormat.cpp$")
+        lynx_juce_fix("LV2 folders by their real path (fix 472)" "LYNX patch (round 191j, fix 472, issue #532)"
+            "    void loadAllPluginsFromPaths (const FileSearchPath& path)|NL|    {|NL|        const auto joined = path.toStringWithSeparator (LILV_PATH_SEP);|NL|        world->loadAllFromPaths (world->newString (joined.toRawUTF8()));|NL|    }"
+            "    // LYNX patch (round 191j, fix 472, issue #532): a folder is named to lilv the way it was first named in this world. The|NL|    // constructor loads JUCE's default folders (/usr/lib64/lv2 where that exists) and LYNX then loads its own (/usr/lib/lv2):|NL|    // on Arch, CachyOS, Manjaro and Fedora-style systems /usr/lib64 is a link to /usr/lib, so lilv took the same bundles|NL|    // under a second name and read every one of them again (\"Duplicate plugin\" for each, twice the start-up scan on the|NL|    // message thread: the reporter's hang files). A folder met twice in one list is passed once.|NL|    void loadAllPluginsFromPaths (const FileSearchPath& path)|NL|    {|NL|        StringArray folders;|NL||NL|        for (int i = 0; i < path.getNumPaths(); ++i)|NL|        {|NL|            auto spelling = path[i].getFullPathName();|NL|           #if JUCE_LINUX || JUCE_BSD || JUCE_MAC|NL|            auto real = spelling;|NL||NL|            if (char* resolved = ::realpath (spelling.toRawUTF8(), nullptr))|NL|            {|NL|                real = String::fromUTF8 (resolved);|NL|                ::free (resolved);|NL|            }|NL||NL|            if (const auto known = lynxLoadedFolders.find (real); known != lynxLoadedFolders.end())|NL|                spelling = known->second;|NL|            else|NL|                lynxLoadedFolders.emplace (real, spelling);|NL|           #endif|NL||NL|            folders.addIfNotAlreadyThere (spelling);|NL|        }|NL||NL|        const auto joined = folders.joinIntoString (LILV_PATH_SEP);|NL|        world->loadAllFromPaths (world->newString (joined.toRawUTF8()));|NL|    }|NL||NL|    std::map<String, String> lynxLoadedFolders; // LYNX patch (fix 472): real folder -> the name lilv got it under")
         lynx_juce_fix("LV2 UI extension a UI lists but does not give (fix 54)" "LYNX patch (fix 54): a UI that lists"
             "        if (auto* lv2Descriptor = get())|NL|            if (auto* extension = lv2Descriptor->extension_data)|NL|                return OptionalExtension<Extension> (readUnaligned<Extension> (extension (uid)));"
             "        if (auto* lv2Descriptor = get())|NL|            if (auto* extension = lv2Descriptor->extension_data)|NL|                if (const auto* data = extension (uid)) // LYNX patch (fix 54): a UI that lists an extension may still give none|NL|                    return OptionalExtension<Extension> (readUnaligned<Extension> (data));")
