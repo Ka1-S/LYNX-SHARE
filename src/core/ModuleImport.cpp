@@ -51,6 +51,14 @@ struct Context
 {
     xmp_context c = xmp_create_context();
     bool loaded = false, playing = false;
+    // (round 191f: libxmp's random generator starts from the time; a constant seed makes every import of a module the same)
+    Context()
+    {
+        if (c != nullptr)
+            lynx_xmp_seed_random (c, 0x4c594e58u);
+    }
+    Context (const Context&) = delete;
+    Context& operator= (const Context&) = delete;
     ~Context()
     {
         if (playing)

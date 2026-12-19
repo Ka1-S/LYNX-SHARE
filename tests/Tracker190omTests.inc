@@ -403,3 +403,30 @@ TEST (tracker190om_survey_a_module)
         for (const auto& [what, n] : *list)
             std::printf ("  report: %s x%d\n", what.c_str(), n);
 }
+
+// Round 191f (191h-B's finding: amidreaming.it imported differently from run to run): libxmp seeds the random generator
+// of its random LFO waveform and of IT's random volume / pan variation with time(NULL) when a context is made, so a module
+// using them read another song each second. The import seeds it with a constant (lynx_xmp_seed_random): two imports a
+// second apart give the same random vibrato.
+TEST (tracker191f_random_vibrato_imports_the_same_every_time)
+{
+    using namespace tracker190om;
+    std::vector<Cell> cells { { 0, 0, 0, 1, 428, 0xE, 0x43 } }; // C-2, E43: vibrato waveform random
+    for (int r = 1; r < 8; ++r)
+        cells.push_back ({ 0, r, 0, 0, 0, 0x4, 0x8F }); // 48F: vibrato, speed 8, depth 15
+    const auto bytes = mod (cells, { 0 });
+    const auto first = tracker190nw::importOf (bytes);
+    std::this_thread::sleep_for (std::chrono::milliseconds (1100)); // (libxmp's own seed: the time, in seconds)
+    const auto second = tracker190nw::importOf (bytes);
+    CHECK (first.song.has_value() && second.song.has_value());
+    if (! first.song || ! second.song)
+        return;
+    const auto* a = tracker190nw::noteAt (*first.song, 0, 0, 60);
+    const auto* b = tracker190nw::noteAt (*second.song, 0, 0, 60);
+    CHECK (a != nullptr && b != nullptr);
+    if (a == nullptr || b == nullptr)
+        return;
+    CHECK (a->curves.has() && a->curves->moves (NoteCurveLane::pitch)); // (the random vibrato is there)
+    CHECK (a->curves == b->curves);
+    CHECK (first.summary.pitchCurvePoints == second.summary.pitchCurvePoints);
+}

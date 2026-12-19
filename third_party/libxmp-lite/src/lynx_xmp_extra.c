@@ -6,6 +6,7 @@
 #include "mixer.h"
 #include "period.h"
 #include "virtual.h"
+#include "rng.h"
 #include "lynx_xmp_extra.h"
 
 #include <math.h>
@@ -101,4 +102,13 @@ int lynx_xmp_add_flow_mode(xmp_context opaque, int flags)
 int lynx_xmp_flow_loop_pattern_reset(void)
 {
 	return FLOW_LOOP_PATTERN_RESET;
+}
+
+/* Round 191f: libxmp seeds the player's random generator (the random LFO waveform, IT's random volume / pan variation) with
+ * time(NULL) when a context is made, so a module using them imported differently each second (amidreaming.it). The import
+ * sets a constant seed (xorshift32: any value but 0). */
+void lynx_xmp_seed_random(xmp_context opaque, unsigned seed)
+{
+	struct context_data *ctx = (struct context_data *)opaque;
+	libxmp_set_random(&ctx->rng, seed != 0 ? seed : 1u);
 }
