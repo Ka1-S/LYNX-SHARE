@@ -4961,6 +4961,8 @@ public:
         {
             data.keyboard = true;
             data.keys = *keyboard;
+            data.keyboardSmoothing = channel.engineRev >= 28; // (round 191g-C)
+            keyboardFromZero.store (data.keyboardSmoothing, std::memory_order_relaxed);
         }
         else if (auto parsed = parseEnvelopeController (channel.controllerState))
         {
@@ -5017,7 +5019,7 @@ public:
         {
             heldKey = key;
             if (key >= 0 && key < (int) data.keys.keys.size())
-                values[0] = data.keys.keys[(std::size_t) key];
+                setKeyboardValue (data.keys.keys[(std::size_t) key]);
             return;
         }
         ControllerNote note;
@@ -5047,7 +5049,7 @@ public:
         if (data.keyboard)
         {
             if (key == heldKey && data.keys.autoRelease)
-                values[0] = data.keys.noteOffValue;
+                setKeyboardValue (data.keys.noteOffValue);
             return;
         }
         for (auto& v : voices)
@@ -5066,7 +5068,24 @@ public:
     {
         const auto changed = mailbox.read (data);
         if (data.keyboard)
+        {
+            // Round 191g-C (ChannelDef::engineRev 28, FL 2026's renders): the output starts at 0 (FL's render: the target
+            // silent before the first note) and glides to each new value with the attack / release smoothing
+            if (data.keyboardSmoothing)
+            {
+                if (! keyStarted.load (std::memory_order_relaxed))
+                    values[0] = 0.0f;
+                else if (values[0] != keyTarget)
+                {
+                    const auto tau = keyboardSmoothingSeconds (keyTarget > values[0] ? data.keys.attack : data.keys.release);
+                    const auto step = tau <= 0.0 ? 1.0 : 1.0 - std::exp (-(double) n / (tau * sampleRate));
+                    values[0] += (float) ((keyTarget - values[0]) * step);
+                    if (std::abs (keyTarget - values[0]) < 1.0e-6f)
+                        values[0] = keyTarget;
+                }
+            }
             return;
+        }
         // the editor moved Mod X / Y: that value wins over the last automation value
         if (data.articulators.modX != seenModX)
         {
@@ -5115,6 +5134,9 @@ public:
             return lastKey.load (std::memory_order_relaxed);
         if (output == lastVelocityOutput)
             return lastVelocity.load (std::memory_order_relaxed);
+        // (round 191g-C, revision 28: a Keyboard Controller sends 0 until its first note, also before its first block)
+        if (output == 0 && keyboardFromZero.load (std::memory_order_relaxed) && ! keyStarted.load (std::memory_order_relaxed))
+            return 0.0f;
         return output >= 0 && output < (int) values.size() ? values[(std::size_t) output] : 0.0f;
     }
     static constexpr int lastKeyOutput = 8, lastVelocityOutput = 9;
@@ -5138,6 +5160,7 @@ private:
         double beat = 0.5;
         bool keyboard = false;
         KeyboardControllerData keys {};
+        bool keyboardSmoothing = false; // revision 28 (round 191g-C)
     };
     // a "global" LFO follows the song position instead of restarting on each note
     double globalPhase (std::size_t k) const noexcept
@@ -5148,6 +5171,23 @@ private:
     }
 
     int heldKey = -1;
+    // Keyboard Controller (round 191g-C, revision 28): the value the output glides to, and whether a note set one yet
+    float keyTarget = 0.0f;
+    std::atomic<bool> keyStarted { false }, keyboardFromZero { false };
+    void setKeyboardValue (float v) noexcept
+    {
+        if (! data.keyboardSmoothing)
+        {
+            values[0] = v;
+            return;
+        }
+        keyTarget = v;
+        if (! keyStarted.load (std::memory_order_relaxed))
+            values[0] = 0.0f;
+        keyStarted.store (true, std::memory_order_relaxed);
+        if (keyboardSmoothingSeconds (v > values[0] ? data.keys.attack : data.keys.release) <= 0.0)
+            values[0] = v;
+    }
     struct Voice
     {
         bool active = false;

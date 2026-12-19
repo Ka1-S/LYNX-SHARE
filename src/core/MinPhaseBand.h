@@ -375,8 +375,11 @@ public:
             {
                 const auto& tr = t[ti];
                 // s^{2n} = (−1)^n · t · Ω_l^{2n}: 2n solutions on a circle, the left-half-plane ones kept
-                const auto radius = wl * std::pow (std::abs (tr), 0.5 / n);
-                const auto phase = std::arg (tr) + (n % 2 != 0 ? pi : 0.0);
+                // (round 191g-A, CPU, the same bits: a real negative t — the usual case — has |t| = −t and arg t = ±π
+                //  exactly, as hypot (x, ±0) = |x| and atan2 (±0, x < 0) = ±π: no hypot / atan2 call there)
+                const bool realNeg = tr.imag() == 0.0 && tr.real() < 0.0;
+                const auto radius = wl * std::pow (realNeg ? -tr.real() : std::abs (tr), 0.5 / n);
+                const auto phase = (realNeg ? std::copysign (pi, tr.imag()) : std::arg (tr)) + (n % 2 != 0 ? pi : 0.0);
                 // (round 190yu: a real t, the usual case, gives the same phase at every gain step: its angles' cosines and
                 //  sines are kept per root, as above)
                 auto& trig = zeroTrig[(std::size_t) ti];
@@ -470,6 +473,16 @@ public:
             s = {};
     }
 
+    // round 191g-A (CPU, the same bits): o's design (its sections, gain and the kept parts it was made from) without
+    // its running state, for a band that would design again from the same arguments (the design is a function of
+    // them alone: what it keeps are the same doubles it would work out)
+    void takeDesign (const Band& o) noexcept
+    {
+        const auto kept = state;
+        *this = o;
+        state = kept;
+    }
+
     double process (double x) noexcept
     {
         for (int k = 0; k < count; ++k)
@@ -557,6 +570,19 @@ private:
     }
     struct Digital { double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0; };
 
+    // whether a root counts as complex, |Im r| > 1e-9 · |r| (|r|: hypot). Round 191g-A (CPU, the same answer): the
+    // larger part m = max (|Re r|, |Im r|) bounds |r| to [m, √2 · m] (any hypot within an ulp too), so |Im r| above
+    // 1.5e-9 · m or under 0.99e-9 · m settles it; only between them is |r| worked out
+    static bool complexRoot (const std::complex<double>& r) noexcept
+    {
+        const auto ai = std::abs (r.imag()), m = std::max (std::abs (r.real()), ai);
+        if (ai > 1.5e-9 * m)
+            return true;
+        if (ai < 0.99e-9 * m)
+            return false;
+        return ai > 1e-9 * std::abs (r);
+    }
+
     static int sections (const std::complex<double>* roots, int n, std::array<Analog, 4>& out) noexcept
     {
         int k = 0;
@@ -565,7 +591,7 @@ private:
         for (int i = 0; i < n; ++i)
         {
             const auto& r = roots[i];
-            if (std::abs (r.imag()) > 1e-9 * std::abs (r))
+            if (complexRoot (r))
             {
                 if (r.imag() > 0.0 && k < 4) // one of each conjugate pair
                     out[(std::size_t) k++] = { 1.0, -2.0 * r.real(), std::norm (r) };
@@ -589,7 +615,7 @@ private:
         for (int i = 0; i < n; ++i)
         {
             const auto& r = roots[i];
-            if (std::abs (r.imag()) > 1e-9 * std::abs (r))
+            if (complexRoot (r))
             {
                 if (r.imag() > 0.0 && k < maxSections)
                     out[(std::size_t) k++] = { 1.0, -2.0 * r.real(), std::norm (r) };

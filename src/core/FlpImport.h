@@ -73,6 +73,11 @@ struct FlpImportOptions
     bool fpcAsPads = false;       // FPC → one sampler channel per pad (the import before round 190q) instead of one FPC channel
     bool fpcAsChannel = false;    // FPC → always one FPC channel, also a kit with pads on other inserts or without a sample
                                   // (a kit preset loaded onto a channel: natives::channelFromPresetFile)
+
+    // Round 191g-C (tests, lab tools; not saved): the ChannelDef::engineRev the imported channels start at (0 = the
+    // default). The import's own revision-gated choices (e.g. the FL Studio Mobile app channel's module settings, 28) read
+    // it, so a lab render can show a revision before it becomes the default.
+    int channelRev = 0;
 };
 
 // Converts an FL Studio project to our model. Sampler channels whose

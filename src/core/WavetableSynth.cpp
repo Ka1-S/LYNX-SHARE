@@ -13,7 +13,9 @@
 #include <cstring>
 #include <optional>
 #include <type_traits>
+#include <utility>
 
+#include "core/CpuFeatures.h"
 #include "core/HostSlide.h"
 #include "core/ModelParams.h"
 #include "core/Simd.h"
@@ -873,6 +875,77 @@ HELIX_INLINE float filterSample (std::array<Svf, 2>& s, float x, const FilterCoe
     return y;
 }
 
+#if defined(__SSE2__)
+// Round 191g-B (A-Helix:3.0:13244a): Live's filter on both sides at once, the left side in lane 0 and the right in lane 1,
+// for the Clean circuit (no per-side tanh). Every lane does Svf::process's and filterStage's operations in their order
+// (float products and sums rounded one by one, no contraction), so each side gets the same bits as filterSample; the
+// states live in registers through a control step instead of in the voice between every sample.
+struct SvfPair
+{
+    __m128 ic1 = _mm_setzero_ps(), ic2 = _mm_setzero_ps();
+    HELIX_INLINE void load (const Svf& l, const Svf& r) noexcept
+    {
+        ic1 = _mm_setr_ps (l.ic1, r.ic1, 0.0f, 0.0f);
+        ic2 = _mm_setr_ps (l.ic2, r.ic2, 0.0f, 0.0f);
+    }
+    HELIX_INLINE void store (Svf& l, Svf& r) const noexcept
+    {
+        l.ic1 = _mm_cvtss_f32 (ic1), r.ic1 = _mm_cvtss_f32 (_mm_shuffle_ps (ic1, ic1, 1));
+        l.ic2 = _mm_cvtss_f32 (ic2), r.ic2 = _mm_cvtss_f32 (_mm_shuffle_ps (ic2, ic2, 1));
+    }
+};
+
+struct PairCoefs
+{
+    __m128 k, a1, a2, a3, f;
+    int type = 0, i = 0;
+    bool steep = false;
+    explicit PairCoefs (const FilterCoefs& c) noexcept
+        : k (_mm_set1_ps (c.k)), a1 (_mm_set1_ps (c.a1)), a2 (_mm_set1_ps (c.a2)), a3 (_mm_set1_ps (c.a3)), f (_mm_setzero_ps()),
+          type (c.type), steep (c.steep)
+    {
+        if (type > 3)
+        {
+            const auto m = c.morph * 4.0f;
+            i = std::min ((int) m, 3);
+            f = _mm_set1_ps (m - (float) i);
+        }
+    }
+};
+
+HELIX_INLINE __m128 filterStagePair (SvfPair& s, __m128 x, const PairCoefs& c) noexcept
+{
+    const auto two = _mm_set1_ps (2.0f);
+    const auto v3 = _mm_sub_ps (x, s.ic2);
+    const auto v1 = _mm_add_ps (_mm_mul_ps (c.a1, s.ic1), _mm_mul_ps (c.a2, v3));
+    const auto v2 = _mm_add_ps (_mm_add_ps (s.ic2, _mm_mul_ps (c.a2, s.ic1)), _mm_mul_ps (c.a3, v3));
+    s.ic1 = _mm_sub_ps (_mm_mul_ps (two, v1), s.ic1);
+    s.ic2 = _mm_sub_ps (_mm_mul_ps (two, v2), s.ic2);
+    const auto lp = v2, bp = v1;
+    const auto hp = _mm_sub_ps (_mm_sub_ps (x, _mm_mul_ps (c.k, v1)), v2);
+    switch (c.type)
+    {
+        case 0: return lp;
+        case 1: return hp;
+        case 2: return bp;
+        case 3: return _mm_add_ps (lp, hp);
+        default:
+        {
+            const __m128 outs[5] { lp, bp, hp, _mm_add_ps (lp, hp), lp };
+            return _mm_add_ps (outs[c.i], _mm_mul_ps (_mm_sub_ps (outs[c.i + 1], outs[c.i]), c.f));
+        }
+    }
+}
+
+HELIX_INLINE __m128 filterSamplePair (SvfPair* s, __m128 x, const PairCoefs& c) noexcept
+{
+    auto y = filterStagePair (s[0], x, c);
+    if (c.steep)
+        y = filterStagePair (s[1], y, c);
+    return y;
+}
+#endif
+
 constexpr int combLength = 4096; // a comb's delay line (samples; its lowest note at 48 kHz: 11.7 Hz)
 
 // Helix+'s filter types (round 190mi) [MODEL]; `comb` is this voice's line for this filter and side
@@ -1534,7 +1607,14 @@ struct Engine::Impl
         // (190ml: Helix+ 2's rows are cleared only when its block is live: nothing reads them otherwise)
         float mod[allTargetCount];
         float level[allTargetCount];
+#if defined(__SSE2__)
+        // (round 191g-B: the 56 zeros as 14 vector stores; std::fill became a `rep stos`, ~10 % of a control step)
+        static_assert (plusTargetCount % 4 == 0);
+        [&]<std::size_t... q> (std::index_sequence<q...>) HELIX_LAMBDA_INLINE { (_mm_storeu_ps (mod + 4 * q, _mm_setzero_ps()), ...); }
+            (std::make_index_sequence<(std::size_t) plusTargetCount / 4> {});
+#else
         std::fill (mod, mod + plusTargetCount, 0.0f);
+#endif
         std::fill (level, level + plusTargetCount, 1.0f);
         if (plus2On)
         {
@@ -3708,6 +3788,9 @@ struct Engine::Impl
 
     void renderVoices (float* left, float* right, int n, double tempo, double songBeats) noexcept
     {
+#if defined(__SSE2__)
+        const bool pairedFilters = cpu::level() >= cpu::sse2; // (round 191g-B; LYNX_CPU=baseline / tests: the scalar loop)
+#endif
         for (int k = 0; k < 2; ++k)
         {
             const auto b = lfoBase (k);
@@ -3785,6 +3868,65 @@ struct Engine::Impl
                     v.counter -= c;
                     continue;
                 }
+#if defined(__SSE2__)
+                if ((! c1.on || c1.circuit <= 0) && (! c2.on || c2.circuit <= 0) && pairedFilters) // (round 191g-B: both sides at once, the same bits)
+                {
+                    SvfPair s1[2], s2[2];
+                    const PairCoefs p1 (c1), p2 (c2);
+                    if (c1.on)
+                        s1[0].load (v.f1.l[0], v.f1.r[0]), s1[1].load (v.f1.l[1], v.f1.r[1]);
+                    if (c2.on)
+                        s2[0].load (v.f2.l[0], v.f2.r[0]), s2[1].load (v.f2.l[1], v.f2.r[1]);
+                    const bool halfBoth = fit && route == routeParallel && c1.on && c2.on;
+                    auto amp = v.amp;
+                    const auto ampStep = v.ampStep;
+                    for (int i = 0; i < c; ++i)
+                    {
+                        const auto x1 = _mm_setr_ps (o1L[i], o1R[i], 0.0f, 0.0f);
+                        __m128 y;
+                        if (route == routeSerial)
+                        {
+                            y = x1;
+                            if (c1.on)
+                                y = filterSamplePair (s1, y, p1);
+                            if (c2.on)
+                                y = filterSamplePair (s2, y, p2);
+                        }
+                        else if (route == routeParallel)
+                        {
+                            if (c1.on && c2.on)
+                            {
+                                y = _mm_add_ps (filterSamplePair (s1, x1, p1), filterSamplePair (s2, x1, p2));
+                                if (halfBoth)
+                                    y = _mm_mul_ps (y, _mm_set1_ps (0.5f));
+                            }
+                            else if (c1.on)
+                                y = filterSamplePair (s1, x1, p1);
+                            else if (c2.on)
+                                y = filterSamplePair (s2, x1, p2);
+                            else
+                                y = x1;
+                        }
+                        else
+                        {
+                            const auto x2 = _mm_setr_ps (o2L[i], o2R[i], 0.0f, 0.0f);
+                            y = _mm_add_ps (c1.on ? filterSamplePair (s1, x1, p1) : x1, c2.on ? filterSamplePair (s2, x2, p2) : x2);
+                        }
+                        amp += ampStep;
+                        const auto l = _mm_cvtss_f32 (y), r = _mm_cvtss_f32 (_mm_shuffle_ps (y, y, 1));
+                        left[pos + i] += l * amp * vol;
+                        right[pos + i] += r * amp * vol;
+                    }
+                    v.amp = amp;
+                    if (c1.on)
+                        s1[0].store (v.f1.l[0], v.f1.r[0]), s1[1].store (v.f1.l[1], v.f1.r[1]);
+                    if (c2.on)
+                        s2[0].store (v.f2.l[0], v.f2.r[0]), s2[1].store (v.f2.l[1], v.f2.r[1]);
+                    pos += c;
+                    v.counter -= c;
+                    continue;
+                }
+#endif
                 for (int i = 0; i < c; ++i)
                 {
                     float l, r;

@@ -181,6 +181,34 @@ std::string clockText (const Song& song, double ticks, Meter meter, Display d)
     }
     return text;
 }
+
+std::optional<FlState> parseFl (const std::vector<std::uint8_t>& state)
+{
+    if (state.empty())
+        return FlState {}; // a new instance: FL's defaults
+    if (state.size() < 3 || state[0] != 2)
+        return std::nullopt;
+    FlState s;
+    s.beats = state[1] != 0;
+    s.colour = std::clamp ((int) state[2], 0, colours - 1);
+    return s;
+}
+
+std::vector<std::uint8_t> writeFl (const FlState& s)
+{
+    return { 2, (std::uint8_t) (s.beats ? 1 : 0), (std::uint8_t) std::clamp (s.colour, 0, colours - 1), 0, 0, 0 };
+}
+
+bool fromFl (const std::vector<std::uint8_t>& state, EffectSlot& slot)
+{
+    const auto s = parseFl (state);
+    if (! s)
+        return false;
+    slot.params[display] = displayValue (s->beats ? Display::barBeatTick : Display::barStepTick);
+    if (! state.empty())
+        slot.state = state;
+    return true;
+}
 } // namespace bigclock
 
 // ================================================================================================ Tuner

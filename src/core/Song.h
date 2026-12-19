@@ -1185,7 +1185,16 @@ struct ChannelDef
     // (25 and 26: not used; they were set aside for rounds 190zu and 190zy, which needed none of their own.)
     // 27 (round 190zz-B, ledger G-samplerFormats 194524): the SoundFont volume envelope on FL's / FluidSynth's 960 cB scale
     // (decay / release over 96 dB, sustain 0.96 x cB; core/SoundFont.h envelope96Rev).
-    int engineRev = 27;
+    // 28 (round 191g lead, 191g-B's B-Patcher:2.0 finding): a Patcher channel is not cut by its cut group, as FL leaves its
+    // plugin generators uncut (RackState flCutsIt; the default group 0x10001 cut the old voice's release at each new note).
+    // 28 (round 191g-B, A-GMS:4.0:610f30): GMS's song lock of a tempo-synced LFO sets the first LFO's phase for either LFO,
+    // as FL's GMS does (both locks write LFO 1's phase; LFO 2's own phase only runs on), so a synced LFO 2 drives LFO 1's
+    // phase while the song plays (FL's "Prophet Alive LS": its sync-ratio LFO follows LFO 2's 8-beat phase).
+    // 28 (round 191g-C, FL 2026 /R renders): the Keyboard Controller's attack / release smoothing (one-pole, 0.214 s ·
+    // (S / 256)², core/FlSynths.h) and its output at 0 before the first note; an imported FL Studio Mobile app channel
+    // takes its module's arpeggiator (not with a named chord or range 0: flmThreeOscArpConverts), velocity / key tracking,
+    // echo and mono where FL's channel sets none (FlpImport).
+    int engineRev = 28;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -1595,7 +1604,11 @@ struct EffectSlot
     // Live law runs a state-variable filter and glides a moved cutoff across the block. Below 24 both play as before.
     // Also 24 (round 191a, E-determinism 242d6c): in an imported FL project the mixer calls FL's Transporter and EQUO once
     // per FL tick, as Fruity Squeeze at 23 (RackRenderer.cpp flTickCallKind24).
-    int engineRev = 24;
+    // 28 (round 191g-A): Glow Leveler's Opto classic voicing keeps its side chain's 48 kHz response at the other rates (its
+    // filters fitted once per rate to the 48 kHz design's level, VoiceMatch opto::Settings::rateSideChain; 48 kHz the
+    // same bits; before, the cookbook design at the running rate heard 14.5 kHz 1.6 dB louder at 96 kHz).
+    // (25 to 27: not used here; they are ChannelDef's.)
+    int engineRev = 28;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot

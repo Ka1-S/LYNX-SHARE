@@ -955,6 +955,16 @@ const Track& measuredTrack() noexcept
 // =====================================================================================================================
 namespace gemini
 {
+// Round 191g-A (CPU, the same bits): x − floor (x) for a phase just stepped. In (0, 2) floor (x) is 0 or 1 and in
+// (−1, 0) it is −1, so the difference is x, x − 1 or x + 1 exactly; anywhere else (±0, ≤ −1, ≥ 2, inf / NaN) floor itself
+inline double wrapPhase (double x) noexcept
+{
+    if (x > 0.0 && x < 2.0)
+        return x >= 1.0 ? x - 1.0 : x;
+    if (x > -1.0 && x < 0.0) // (floor −1: x − (−1))
+        return x + 1.0;
+    return x - std::floor (x);
+}
 double outputDb (float v) noexcept { return -24.0 + 24.0 * clamp01 (v); }
 double gainDb (float v) noexcept { return -48.0 + 48.0 * clamp01 (v); }
 double panDegrees (float v) noexcept { return -45.0 + 90.0 * clamp01 (v); }
@@ -1177,7 +1187,7 @@ public:
                     }
                     // triangle LFO on the pitch
                     v.lfo += s.lfoInc;
-                    v.lfo -= std::floor (v.lfo);
+                    v.lfo = wrapPhase (v.lfo); // (round 191g-A: − floor, exact)
                     const auto tri = v.lfo < 0.5 ? 4.0 * v.lfo - 1.0 : 3.0 - 4.0 * v.lfo;
                     auto ratio = std::pow (2.0, (s.cents + s.depth * tri) / 1200.0);
                     if (s.octave)
@@ -1253,12 +1263,12 @@ public:
                     }
                     // two read taps half a window apart sweep the window at (1 − ratio) samples per sample
                     v.phase += (1.0 - ratio) / window;
-                    v.phase -= std::floor (v.phase);
+                    v.phase = wrapPhase (v.phase); // (round 191g-A: − floor, exact)
                     float y = 0.0f;
                     for (int t = 0; t < 2; ++t)
                     {
                         auto ph = v.phase + 0.5 * t;
-                        ph -= std::floor (ph);
+                        ph = wrapPhase (ph); // (round 191g-A: − floor, exact)
                         const auto w = (float) std::sin (pi * ph); // power-complementary crossfade of the two grains
                         y += w * v.line.at (1.0 + s.delay + voiceExtra + ph * window);
                     }
@@ -1395,7 +1405,7 @@ private:
             for (int i = 0; i < n; ++i)
             {
                 v.lfo += s.lfoInc;
-                v.lfo -= std::floor (v.lfo);
+                v.lfo = wrapPhase (v.lfo); // (round 191g-A: − floor, exact)
                 double ratio = held;
                 if (! still || i == 0)
                 {
@@ -1440,7 +1450,7 @@ private:
                 else
                 {
                     v.phase += (1.0 - ratio) / window;
-                    v.phase -= std::floor (v.phase);
+                    v.phase = wrapPhase (v.phase); // (round 191g-A: − floor, exact)
                 }
             }
         }

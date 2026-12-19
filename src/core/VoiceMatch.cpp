@@ -10,6 +10,8 @@
  #include <cstdlib>
 #endif
 #include <iterator>
+#include <limits>
+#include <mutex>
 
 namespace lynx::vmatch
 {
@@ -1472,10 +1474,147 @@ constexpr ExposureLaw exposure190dm { { 36.271937, 1.541935, 0.574018, 24369.555
                                       393.962736, 2439.62311, 4.239615, 1.232323 };
 } // namespace
 
+// Round 191g-A (Glow Leveler, EffectSlot::engineRev 28): the biquad at `rate` whose level in Hz is the 48 kHz design's
+// of the cookbook peaking filter (hz, q, db): its five coefficients (out: b0, b1, b2, a1, a2, a0 = 1) fitted by Nelder–Mead
+// (from the cookbook design at `rate`, four restarts of at most 2000 steps) to the 48 kHz level at 40 log-spaced points
+// from 50 Hz to min (16 kHz, 0.45 · rate), poles and zeros kept inside the unit circle (minimum phase, as the cookbook
+// filter). The 48 kHz design's bilinear squeeze near its Nyquist is part of the voicing, so that is the response kept; a
+// biquad at 96 kHz cannot follow it above ~16 kHz, and a fit up to 19 kHz traded 7–8 kHz for it. fxprobe's sweep
+// (20 Hz … 15 kHz) then differs from 48 kHz's by at most 0.12 / 0.31 dB at 44.1 / 96 kHz (was 0.38 / 1.18 dB at 14.5 kHz),
+// and no frequency moved further from it than 0.02 dB (a peaking filter refitted as (hz, q, db) left 0.42 dB at 7.2 kHz).
+static void fitBiquad48 (double hz, double q, double db, double rate, double* out) noexcept
+{
+    constexpr int points = 40, dims = 5;
+    const auto cookbook = [hz, q, db] (double sr, double* x) noexcept { // x: b0, b1, b2, a1, a2 (a0 = 1)
+        const double A = std::pow (10.0, db / 40.0), w = 2.0 * pi * std::min (hz, 0.45 * sr) / sr, al = std::sin (w) / (2.0 * q),
+                     cw = std::cos (w), a0 = 1.0 + al / A;
+        x[0] = (1.0 + al * A) / a0, x[1] = -2.0 * cw / a0, x[2] = (1.0 - al * A) / a0, x[3] = -2.0 * cw / a0, x[4] = (1.0 - al / A) / a0;
+    };
+    const auto levelDb = [] (const double* x, std::complex<double> z) noexcept {
+        const auto z2 = z * z;
+        return 10.0 * std::log10 (std::max (std::norm ((x[0] + x[1] * z + x[2] * z2) / (1.0 + x[3] * z + x[4] * z2)), 1e-24));
+    };
+    const double top = std::min (16000.0, 0.45 * rate);
+    std::complex<double> zr[points];
+    double want[points], x48[dims];
+    cookbook (48000.0, x48);
+    for (int i = 0; i < points; ++i)
+    {
+        const double at = 50.0 * std::pow (top / 50.0, (double) i / (points - 1));
+        want[i] = levelDb (x48, std::polar (1.0, -2.0 * pi * at / 48000.0));
+        zr[i] = std::polar (1.0, -2.0 * pi * at / rate);
+    }
+    // a second-order polynomial 1 + c1 z + c2 z² with both roots inside the unit circle
+    const auto inside = [] (double c1, double c2) noexcept { return std::abs (c2) < 0.999 && std::abs (c1) < 1.0 + c2 - 1e-6; };
+    const auto cost = [&] (const double* x) noexcept {
+        if (! inside (x[3], x[4]) || x[0] == 0.0 || ! inside (x[1] / x[0], x[2] / x[0]))
+            return 1e30;
+        double e = 0.0;
+        for (int i = 0; i < points; ++i)
+        {
+            const auto d = levelDb (x, zr[i]) - want[i];
+            e += d * d;
+        }
+        return e;
+    };
+    double x[dims];
+    cookbook (rate, x);
+    for (int restart = 0; restart < 4; ++restart)
+    {
+        double v[dims + 1][dims], c[dims + 1];
+        for (int k = 0; k <= dims; ++k)
+        {
+            for (int j = 0; j < dims; ++j)
+                v[k][j] = x[j] + (k == j + 1 ? 0.02 : 0.0);
+            c[k] = cost (v[k]);
+        }
+        for (int it = 0; it < 2000; ++it)
+        {
+            int order[dims + 1];
+            for (int k = 0; k <= dims; ++k)
+                order[k] = k;
+            std::sort (order, order + dims + 1, [&] (int a, int b) { return c[a] < c[b]; });
+            const int worst = order[dims];
+            if (c[worst] - c[order[0]] < 1e-14)
+                break;
+            double mid[dims] {};
+            for (int k = 0; k < dims; ++k)
+                for (int j = 0; j < dims; ++j)
+                    mid[j] += v[order[k]][j] / dims;
+            const auto along = [&] (double t, double* o) { for (int j = 0; j < dims; ++j) o[j] = mid[j] + t * (v[worst][j] - mid[j]); };
+            double r[dims], e[dims];
+            along (-1.0, r);
+            const auto cr = cost (r);
+            if (cr < c[order[0]])
+            {
+                along (-2.0, e);
+                const auto ce = cost (e);
+                if (ce < cr) { std::copy (e, e + dims, v[worst]); c[worst] = ce; }
+                else { std::copy (r, r + dims, v[worst]); c[worst] = cr; }
+            }
+            else if (cr < c[order[dims - 1]])
+            {
+                std::copy (r, r + dims, v[worst]);
+                c[worst] = cr;
+            }
+            else
+            {
+                along (0.5, e);
+                const auto ck = cost (e);
+                if (ck < c[worst]) { std::copy (e, e + dims, v[worst]); c[worst] = ck; }
+                else
+                    for (int k = 1; k <= dims; ++k) // shrink towards the best
+                    {
+                        for (int j = 0; j < dims; ++j)
+                            v[order[k]][j] = v[order[0]][j] + 0.5 * (v[order[k]][j] - v[order[0]][j]);
+                        c[order[k]] = cost (v[order[k]]);
+                    }
+            }
+        }
+        const int best = (int) (std::min_element (c, c + dims + 1) - c);
+        std::copy (v[best], v[best] + dims, x);
+    }
+    std::copy (x, x + dims, out);
+}
+
+// Round 191g-A: the refitted side-chain filter (Settings::rateSideChain) of input (hz, q, db) at the running rate, through
+// the instance's memo m and a process-wide table (the fit takes 2–4 ms: it runs in prepare(), once per rate and filter)
+void Leveler::fittedPeaking (FitMemo& m, double hz, double q, double db) noexcept
+{
+    if (m.rate == sr && m.in[0] == hz && m.in[1] == q && m.in[2] == db)
+        return;
+    struct Entry { double rate = 0.0, in[3] {}, out[5] {}; };
+    static std::mutex lock;
+    static Entry table[32];
+    static int used = 0, replaced = 0;
+    const std::lock_guard<std::mutex> hold (lock);
+    m.rate = sr;
+    m.in[0] = hz, m.in[1] = q, m.in[2] = db;
+    for (int k = 0; k < used; ++k)
+        if (table[k].rate == sr && table[k].in[0] == hz && table[k].in[1] == q && table[k].in[2] == db)
+        {
+            std::copy (table[k].out, table[k].out + 5, m.out);
+            return;
+        }
+    fitBiquad48 (hz, q, db, sr, m.out);
+    auto& e = table[used < 32 ? used++ : replaced++ % 32];
+    e.rate = sr;
+    e.in[0] = hz, e.in[1] = q, e.in[2] = db;
+    std::copy (m.out, m.out + 5, e.out);
+}
+
 void Leveler::prepare (double sampleRate) noexcept
 {
     sr = sampleRate;
     reset();
+    if (sr != 48000.0 && sr > 0.0)
+    {
+        const auto& w = scWeighting190fx;
+        const double in[5][3] { { scHz, scQ, scDb }, { scHz172, scQ172, scDb172 }, { scLowHz172, scLowQ172, scLowDb172 },
+                                { w.highHz, w.highQ, w.highDb }, { w.lowHz, w.lowQ, w.lowDb } };
+        for (int k = 0; k < 5; ++k)
+            fittedPeaking (scFit[k], in[k][0], in[k][1], in[k][2]);
+    }
 }
 
 // Round 190yu: the idle filter (3rd order, measured at 48 kHz) at the running rate: read as the bilinear transform
@@ -1554,25 +1693,34 @@ void Leveler::process (float* l, float* r, int n, const Settings& s) noexcept
         return;
     }
     const double dt = 1.0 / sr;
-    if (scDesignedRate != sr)
+    if (scDesignedRate != sr || scDesignedFit != s.rateSideChain)
     {
         scDesignedRate = sr;
-        const auto peaking = [this] (Biquad& f, double hz, double q, double db)
+        scDesignedFit = s.rateSideChain;
+        const bool fit = s.rateSideChain && sr != 48000.0; // round 191g-A (revision 28): the 48 kHz response in Hz
+        const auto peaking = [this, fit] (Biquad& f, double hz, double q, double db, int memo)
         {
+            if (fit)
+            {
+                auto& m = scFit[memo];
+                fittedPeaking (m, hz, q, db);
+                f.set (m.out[0], m.out[1], m.out[2], 1.0, m.out[3], m.out[4]);
+                return;
+            }
             const double A = std::pow (10.0, db / 40.0), w = 2.0 * pi * std::min (hz, 0.45 * sr) / sr, al = std::sin (w) / (2.0 * q), cw = std::cos (w);
             f.set (1 + al * A, -2 * cw, 1 - al * A, 1 + al / A, -2 * cw, 1 - al / A);
         };
-        peaking (sc, scHz, scQ, scDb);
-        peaking (sc172, scHz172, scQ172, scDb172);
-        peaking (scLow172, scLowHz172, scLowQ172, scLowDb172);
+        peaking (sc, scHz, scQ, scDb, 0);
+        peaking (sc172, scHz172, scQ172, scDb172, 1);
+        peaking (scLow172, scLowHz172, scLowQ172, scLowDb172, 2);
 #ifdef LYNX_LAB190FX
         if (const char* e = std::getenv ("LYNX_LAB_SCW"))
             std::sscanf (e, "%lf,%lf,%lf,%lf,%lf,%lf", &scWeighting190fx.highHz, &scWeighting190fx.highQ, &scWeighting190fx.highDb,
                          &scWeighting190fx.lowHz, &scWeighting190fx.lowQ, &scWeighting190fx.lowDb);
 #endif
         const auto& w = scWeighting190fx;
-        peaking (scHigh190, w.highHz, w.highQ, w.highDb);
-        peaking (scLow190, w.lowHz, w.lowQ, w.lowDb);
+        peaking (scHigh190, w.highHz, w.highQ, w.highDb, 3);
+        peaking (scLow190, w.lowHz, w.lowQ, w.lowDb, 4);
         // the 1 kHz gain of the emphasis it replaces minus its own (dB), so the level laws fitted at 1 kHz hold
         const auto magDb = [this] (const Biquad& f, double hz)
         {
@@ -1602,6 +1750,10 @@ void Leveler::process (float* l, float* r, int n, const Settings& s) noexcept
     const double* tb = idleFor (s, true);
     const double* ta = idleFor (s, false);
     double maxGr = 0.0;
+    // round 191g-A (CPU, the same bits): the block's deepest reduction for the meter, −gainToDb (g), worked out only for a
+    // g within 1e-9 of the smallest so far: a g above that is 8.7e-9 dB less reduction, ~10^5 times any log10's error,
+    // so its −gainToDb (g) is below the maximum already held and max() would keep that maximum
+    double gMin = std::numeric_limits<double>::infinity();
     for (int i = 0; i < n; ++i)
     {
         const auto scSample = [&] (int c)
@@ -1680,7 +1832,11 @@ void Leveler::process (float* l, float* r, int n, const Settings& s) noexcept
             ty[c][0] = t;
             *ch[c] = (float) t;
         }
-        maxGr = std::max (maxGr, -gainToDb (g));
+        if (g <= gMin * (1.0 + 1e-9))
+        {
+            gMin = std::min (gMin, g);
+            maxGr = std::max (maxGr, -gainToDb (g));
+        }
     }
     last = (float) maxGr;
 }

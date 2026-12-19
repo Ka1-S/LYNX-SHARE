@@ -332,6 +332,17 @@ struct Shaper
 };
 
 // xorshift noise, uniform in [−1, 1)
+// Round 191g-A (CPU, the same bits): x − floor (x) for a phase just stepped. In (0, 2) floor (x) is 0 or 1 and in
+// (−1, 0) it is −1, so the difference is x, x − 1 or x + 1 exactly; anywhere else (±0, ≤ −1, ≥ 2, inf / NaN) floor itself
+inline double wrapPhase (double x) noexcept
+{
+    if (x > 0.0 && x < 2.0)
+        return x >= 1.0 ? x - 1.0 : x;
+    if (x > -1.0 && x < 0.0) // (floor −1: x − (−1))
+        return x + 1.0;
+    return x - std::floor (x);
+}
+
 struct Noise
 {
     std::uint32_t s = 0x9e3779b9u;
@@ -362,7 +373,7 @@ struct RandomLfo
         phase += rate / sr;
         if (phase >= 1.0)
         {
-            phase -= std::floor (phase);
+            phase = wrapPhase (phase); // (round 191g-A: − floor, exact)
             from = to;
             to = noise.next();
         }
@@ -375,7 +386,7 @@ struct RandomLfo
         phase += rate / sr;
         if (phase >= 1.0)
         {
-            phase -= std::floor (phase);
+            phase = wrapPhase (phase); // (round 191g-A: − floor, exact)
             from = to;
             to = noise.next();
         }
@@ -432,7 +443,7 @@ struct Shifter
         h.analytic (x, re, im);
         const auto c = (float) std::cos (twoPi * phase), s = (float) std::sin (twoPi * phase);
         phase += hz / sr;
-        phase -= std::floor (phase);
+        phase = wrapPhase (phase); // (round 191g-A: − floor, exact)
         up = re * c + im * s;
         down = re * c - im * s;
     }
@@ -463,18 +474,18 @@ struct PitchShifter
     void restPhase (double ratio) noexcept
     {
         phase += (1.0 - ratio) / window;
-        phase -= std::floor (phase);
+        phase = wrapPhase (phase); // (round 191g-A: − floor, exact)
     }
     float process (float x, double ratio) noexcept
     {
         line.push (x);
         phase += (1.0 - ratio) / window;
-        phase -= std::floor (phase);
+        phase = wrapPhase (phase); // (round 191g-A: − floor, exact)
         float y = 0.0f;
         for (int k = 0; k < 2; ++k)
         {
             auto p = phase + 0.5 * k;
-            p -= std::floor (p);
+            p = wrapPhase (p); // (round 191g-A: − floor, exact)
             const auto g = (float) std::sin (pi * p);
             y += g * g * line.at (3.0 + p * window);
         }
@@ -3499,7 +3510,7 @@ private:
                 for (auto& s : ch) // (Shifter::both's phase step; its all-passes hold +0)
                 {
                     s.shifter.phase += hz / sr;
-                    s.shifter.phase -= std::floor (s.shifter.phase);
+                    s.shifter.phase = wrapPhase (s.shifter.phase); // (round 191g-A: − floor, exact)
                 }
             }
             for (auto& s : ch)
@@ -4584,30 +4595,44 @@ private:
                     bounded = bounded || std::abs ((tap[(std::size_t) c][(std::size_t) k] - tapNow[(std::size_t) c][(std::size_t) k]) * glideA) > 0.9;
         if constexpr (Rest) // round 190zk: a skipped block (see process())
         {
+            // round 191g-A (CPU, the same bits): each moving state on its own over the block (none reads another), with
+            // the same statements per sample; a tap whose step left it as it was (every bit) is at its fixed point and
+            // stays there for the rest of the block
             const bool diffRuns = useDiff && diffG > 0.0f;
+            for (int c = 0; c < 2; ++c)
+                for (int k = 0; k < nTaps; ++k)
+                {
+                    auto& t = tapNow[(std::size_t) c][(std::size_t) k];
+                    const auto to = tap[(std::size_t) c][(std::size_t) k];
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const auto before = t;
+                        if (bounded)
+                            t += std::clamp ((to - t) * glideA, -0.9, 0.9);
+                        else
+                            t += (to - t) * glideA;
+                        if (std::memcmp (&before, &t, sizeof (t)) == 0)
+                            break;
+                    }
+                }
+            const auto vibStep = vibHz / sr;
             for (int i = 0; i < n; ++i)
+                vibPhase = wrapPhase (vibPhase + vibStep);
+            for (auto& s : ch)
             {
-                for (int c = 0; c < 2; ++c)
+                if (detuneAmp > 0.0)
                     for (int k = 0; k < nTaps; ++k)
                     {
-                        auto& t = tapNow[(std::size_t) c][(std::size_t) k];
-                        if (bounded)
-                            t += std::clamp ((tap[(std::size_t) c][(std::size_t) k] - t) * glideA, -0.9, 0.9);
-                        else
-                            t += (tap[(std::size_t) c][(std::size_t) k] - t) * glideA;
+                        auto& lfo = s.detune[(std::size_t) k];
+                        for (int i = 0; i < n; ++i)
+                            lfo.advance (detuneHz, sr);
                     }
-                vibPhase += vibHz / sr;
-                vibPhase -= std::floor (vibPhase);
-                for (auto& s : ch)
-                {
-                    if (detuneAmp > 0.0)
-                        for (int k = 0; k < nTaps; ++k)
-                            s.detune[(std::size_t) k].advance (detuneHz, sr);
-                    if (useDrive) // (post: on the wet; pre: on the loop's input; one draw a sample either way)
+                if (useDrive) // (post: on the wet; pre: on the loop's input; one draw a sample either way)
+                    for (int i = 0; i < n; ++i)
                         s.noise.next();
-                    if (diffRuns)
+                if (diffRuns)
+                    for (int i = 0; i < n; ++i)
                         s.diffLfo.advance (diffRate, sr);
-                }
             }
             for (auto& s : ch)
             {
@@ -4629,8 +4654,7 @@ private:
                     else
                         t += (tap[(std::size_t) c][(std::size_t) k] - t) * glideA;
                 }
-            vibPhase += vibHz / sr;
-            vibPhase -= std::floor (vibPhase);
+            vibPhase = wrapPhase (vibPhase + vibHz / sr); // (round 191g-A: vibPhase − floor (vibPhase), exact)
             float wet[2];
             const float in[2] = { l[i], r[i] };
             // round 137: Input pan (the reference's InputPan, measured [EXEC]): what enters the taps

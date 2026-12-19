@@ -13,6 +13,7 @@
 // it exports a project (§1.2, §7.2; most demo patches then run 8× oversampled); during live playback it uses the live
 // pair (0x30C/0x304) and 4 096-point tables, as FL plays them.
 
+#include <complex>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -25,6 +26,14 @@ namespace lynx
 namespace sytrus
 {
 struct Patch; // parsed state + wavetables (immutable, shared)
+
+namespace testing
+{
+// the engine's radix-2 FFT (tests: its SSE2 butterflies give the scalar loop's bits)
+void fft (std::vector<std::complex<double>>& a, bool inverse);
+// irfft of n points of a spectrum 0 above bin `top` (bandLimited's path); top >= n: the full irfft
+void irfft (const std::vector<std::complex<double>>& X, std::size_t n, std::size_t top, std::vector<double>& y);
+}
 
 // Parses a Sytrus plugin state (record 0xD5 of an FL project, or an .fst's state) of any version FL's presets use (5…25;
 // round 190su, issue #288: the layouts of versions 5–16 in docs/analise/REA_rodada190su.md). nullptr if the state
