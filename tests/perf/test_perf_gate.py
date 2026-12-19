@@ -141,6 +141,20 @@ class PerfGateTests(unittest.TestCase):
         d = self.results(paint=3.0, instr=10000000)
         self.assertEqual(perf_gate.compare(d, b), 1)
 
+    # round 191h-C (L-perfGates 4e22ae): Windows' perfbench reports the thread's CPU cycles, never as instructions
+    def test_windows_cycle_counts_are_collected_apart_from_instructions(self):
+        d = self.results()
+        write(d, "bench-big200@256-1.txt", "load 1\n" + bench_line(50.0).rstrip("\n") + " edit_ms=1 edit_cycles=4000000 cycles_per_sample=2500\n")
+        m = perf_gate.collect(d)["metrics"]
+        self.assertAlmostEqual(m["bench/big200@256/cycles_per_sample"], 2500.0)
+        self.assertAlmostEqual(m["bench/big200@256/edit_cycles"], 4000000.0)
+        self.assertNotIn("bench/big200@256/instr_per_sample", m)
+        self.assertNotIn("bench/big200@256/edit_instr", m)
+        b = self.baseline(d)
+        write(d, "bench-big200@256-1.txt", "load 1\n" + bench_line(50.0).rstrip("\n") + " edit_ms=1 edit_cycles=4000000 cycles_per_sample=3500\n")
+        self.assertEqual(perf_gate.compare(d, b), 1)  # (+40 %: past the cycle cell's +15 %)
+        self.assertIn("bench:big200@256", open(os.path.join(d, "retry.txt")).read())
+
     def test_only_named_metrics_are_added_to_a_cpu_models_baseline(self):
         b = self.baseline(self.results(cpu=50.0))
         d = self.results(cpu=70.0, instr=10000000)

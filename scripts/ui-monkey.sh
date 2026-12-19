@@ -11,7 +11,9 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 out="$1"; shift
 mkdir -p "$out"
-ro="${MONKEY_RO:-$HOME $(findmnt -rn -o TARGET | grep -E "^/mnt/[a-z]$" | tr "\n" " ")}"
+# (round 191h-C: `|| true`: a machine with no drive under /mnt/<letter>, as GitHub's runners, made grep's status end the
+# script here at once under set -e / pipefail, silently: linux-soak.yml's runs all had "no result")
+ro="${MONKEY_RO:-$HOME $(findmnt -rn -o TARGET | grep -E "^/mnt/[a-z]$" | tr "\n" " " || true)}"
 for d in $ro; do
     case "$(realpath "$out")/" in "$(realpath "$d")"/*) echo "ui-monkey: the run folder must be outside $d (it is read-only in the sandbox)" >&2; exit 2 ;; esac
 done
