@@ -309,9 +309,9 @@
         for (int k = 0; k < 2; ++k)
         {
             Note n;
-            n.key = 60;
-            n.start = (std::int64_t) k * 4 * ppq;
-            n.length = k == 0 ? ticksPerStep : 12;
+            n.key = 36; // (FL's shot: inf531.flp's note, C3 at 1:03:00; FL's 0:00:12 = 12 of FL's 96 ticks a beat)
+            n.start = (std::int64_t) k * 4 * ppq + 2 * ticksPerStep;
+            n.length = k == 0 ? ticksPerStep : ppq / 8;
             n.held = k == 0;
             n.velocity = 100.0f / 128.0f;
             p.notes.push_back (n);
