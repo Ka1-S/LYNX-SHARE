@@ -21,6 +21,20 @@ inline bool velocityKeys = false;      // ui-options.txt "typingVelocityKeys"
 // menu's): a LYNX extra, on by default (no FL gesture changes, two menu items only); off and in FL-exact the Piano roll's
 // Edit menu is FL's.
 inline bool pianoRollUndo = true;      // ui-options.txt "pianoRollUndoItems"
+// "menus.shortcutsClose" (issue #533, round 191j; cmake/LynxPatchJuce.cmake fix 471): a shortcut pressed while a menu or
+// a context menu is open closes it and runs, as menus do in macOS apps and most editors. FL Studio 2026 keeps such keys
+// in the open menu and does nothing (File menu open + F9 / Ctrl+Z: no Mixer, no undo; captured 12-19). A LYNX extra, on by
+// default (no FL gesture changes: FL does nothing there); off, and in FL-exact, the menu keeps the key as FL's does.
+inline bool menuShortcuts = true;      // ui-options.txt "menuShortcutsClose"
+
+// Which keys an open menu hands on (when one of LYNX's shortcuts has them): those with Ctrl, Cmd or Alt, and the function
+// keys F1-F24 (FL's window keys F5-F9 among them). Plain keys stay the menu's: letters jump to items (accelerators,
+// type-to-jump), arrows / Return / Space / Esc move in it and choose, and FL's Delete with a menu open does nothing
+// (REA_rodada165z-b row 7). Shift alone does not count.
+constexpr bool menuKeyLeaves (bool ctrl, bool command, bool alt, bool functionKey, bool isShortcut, bool extraOn) noexcept
+{
+    return extraOn && isShortcut && (ctrl || command || alt || functionKey);
+}
 
 // Whether the map modes may be on in a layout: always in Clip-launch; in Pattern with the extra; never in Simple
 constexpr bool mapModesAllowed (bool clipLaunch, bool patternLayout, bool extraOn) noexcept

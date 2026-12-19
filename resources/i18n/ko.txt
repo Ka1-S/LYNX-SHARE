@@ -15734,3 +15734,6 @@ countries: kr
 "By mixer track number" = "믹서 트랙 번호순"
 # round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
 "Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "연필({0})로 클릭하면 편집 중인 패턴을 배치합니다. 툴바의 패턴 상자에 어느 패턴인지 표시됩니다."
+"Shortcuts work while a menu is open (LYNX)" = "메뉴가 열려 있어도 단축키 작동 (LYNX)"
+"A shortcut with Ctrl, Alt or Cmd, or a function key, pressed while a menu or a right-click menu is open closes the menu and runs, as in most apps. Off, as in FL Studio: the open menu keeps those keys and nothing happens. Its only switch is here." = "메뉴나 오른쪽 클릭 메뉴가 열려 있을 때 Ctrl, Alt 또는 Cmd가 들어간 단축키나 기능 키를 누르면 메뉴가 닫히고 그 동작이 실행됩니다(대부분의 앱처럼). 끄면 FL Studio처럼 열린 메뉴가 그 키를 받고 아무 일도 일어나지 않습니다. 전환은 여기에서만 할 수 있습니다."
+"A note of no length, as FL Studio's \"Infinite\" duration (Duration at 0): it has no end of its own, like a Channel rack step. Good for slide and porta notes" = "길이가 없는 노트로, FL Studio의 \"Infinite\" 길이(Duration 0)와 같습니다. 채널 랙의 스텝처럼 자체 끝이 없습니다. 슬라이드와 포르타 노트에 좋습니다"

@@ -39,6 +39,21 @@ inline bool make (Note& n) noexcept
     return true;
 }
 
+// Issue #531 (round 191j): FL's Note properties call a note of no length "Infinite": its Duration wheel turned down to 0
+// shows "Infinite" (below 0 it stays there), Accept makes the note one of no length (drawn as the pill), and such a note's
+// window is titled "Step properties" with Duration "Infinite" (FL 2026 captured 12-19, issues035_191j/gui). On: make(n).
+// Off: an ordinary note one step long (a slide of no length too), its start, key and the rest kept. True when it changed.
+inline bool setInfinite (Note& n, bool on) noexcept
+{
+    if (on)
+        return make (n);
+    if (! is (n))
+        return false;
+    n.held = false;
+    n.length = ticksPerStep;
+    return true;
+}
+
 // how a note of no length plays on a channel
 enum class Rule : std::uint8_t
 {

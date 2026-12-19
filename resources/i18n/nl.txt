@@ -15731,3 +15731,6 @@ countries: nl be
 "By mixer track number" = "Op mixertracknummer"
 # round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
 "Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "Klik met het Potlood ({0}) om het pattern te plaatsen dat je bewerkt; het patternvak van de werkbalk zegt welke het is."
+"Shortcuts work while a menu is open (LYNX)" = "Sneltoetsen werken als er een menu open is (LYNX)"
+"A shortcut with Ctrl, Alt or Cmd, or a function key, pressed while a menu or a right-click menu is open closes the menu and runs, as in most apps. Off, as in FL Studio: the open menu keeps those keys and nothing happens. Its only switch is here." = "Een sneltoets met Ctrl, Alt of Cmd, of een functietoets, ingedrukt terwijl een menu of contextmenu open is, sluit het menu en wordt uitgevoerd, zoals in de meeste apps. Uit, zoals in FL Studio: het open menu houdt die toetsen en er gebeurt niets. De enige schakelaar ervoor is hier."
+"A note of no length, as FL Studio's \"Infinite\" duration (Duration at 0): it has no end of its own, like a Channel rack step. Good for slide and porta notes" = "Een noot zonder lengte, zoals de duur \"Infinite\" in FL Studio (Duration op 0): hij heeft geen eigen einde, zoals een stap in het Channel Rack. Handig voor slide- en porta-noten"

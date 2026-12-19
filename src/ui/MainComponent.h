@@ -221,6 +221,9 @@ public:
     static std::function<void (const juce::KeyPress&)> keySeenForCheck; // (tests: every key MainComponent::keyPressed gets)
     static std::function<void()> exitForCheck; // (round 190uk: file.exit calls it instead of quitting)
     keys::KeyMap& keyMapForOsKeys() noexcept { return keyMap; } // (round 190uk: macOS's key monitor asks for the user's keys)
+    // issue #533 (round 191j): whether an open menu hands this key on to run (JUCE fix 471's hook; core/InputExtras.h)
+    bool menuKeyLeaves (const juce::KeyPress& key) const;
+    static inline std::vector<MainComponent*> menuShortcutOwners; // (the live windows; the newest one's key map answers the hook)
     // round 190mz (--undoshot190mz): Settings › General › "Alternate undo mode"
     bool getAlternateUndo() const noexcept { return alternateUndo; }
     void setAlternateUndoForSnapshot (bool on) noexcept { alternateUndo = on; }

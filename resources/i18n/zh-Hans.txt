@@ -15731,3 +15731,6 @@ countries: cn sg
 "By mixer track number" = "按混音器轨道编号"
 # round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
 "Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "用铅笔 ({0}) 单击可放置你正在编辑的样式；工具栏的样式框会显示是哪一个。"
+"Shortcuts work while a menu is open (LYNX)" = "菜单打开时快捷键仍然有效 (LYNX)"
+"A shortcut with Ctrl, Alt or Cmd, or a function key, pressed while a menu or a right-click menu is open closes the menu and runs, as in most apps. Off, as in FL Studio: the open menu keeps those keys and nothing happens. Its only switch is here." = "菜单或右键菜单打开时，按下带 Ctrl、Alt 或 Cmd 的快捷键或功能键会关闭菜单并执行该操作，与大多数应用相同。关闭时与 FL Studio 相同：打开的菜单会接收这些按键，什么也不会发生。唯一的开关在这里。"
+"A note of no length, as FL Studio's \"Infinite\" duration (Duration at 0): it has no end of its own, like a Channel rack step. Good for slide and porta notes" = "没有长度的音符，与 FL Studio 的 \"Infinite\" 时长（Duration 为 0）相同：它没有自己的结尾，就像通道机架中的一个步进。适合滑音和滑奏音符"

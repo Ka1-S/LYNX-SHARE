@@ -15734,3 +15734,6 @@ countries: jp
 "By mixer track number" = "ミキサートラック番号順"
 # round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
 "Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "鉛筆 ({0}) でクリックすると、編集中のパターンを配置します。ツールバーのパターンボックスにどれか表示されます。"
+"Shortcuts work while a menu is open (LYNX)" = "メニューを開いている間もショートカットが効く (LYNX)"
+"A shortcut with Ctrl, Alt or Cmd, or a function key, pressed while a menu or a right-click menu is open closes the menu and runs, as in most apps. Off, as in FL Studio: the open menu keeps those keys and nothing happens. Its only switch is here." = "メニューや右クリックメニューを開いている間に、Ctrl・Alt・Cmd 付きのショートカットまたはファンクションキーを押すと、メニューが閉じてその操作が実行されます（多くのアプリと同じ）。オフにすると FL Studio と同じく、開いているメニューがそのキーを受け取り、何も起きません。切り替えはここだけです。"
+"A note of no length, as FL Studio's \"Infinite\" duration (Duration at 0): it has no end of its own, like a Channel rack step. Good for slide and porta notes" = "長さのないノート。FL Studio の \"Infinite\" デュレーション（Duration を 0）と同じで、チャンネルラックのステップのように自身の終わりを持ちません。スライドやポルタのノートに便利です"

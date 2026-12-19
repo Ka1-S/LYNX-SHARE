@@ -5,9 +5,14 @@
 // there. Entries are separated by ':' (';' on Windows), may start with "~/", and only absolute folders count. No JUCE.
 
 #include <cstddef>
+#include <cstdlib>
 #include <map>
 #include <string>
 #include <vector>
+
+#if ! defined(_WIN32)
+ #include <climits>
+#endif
 
 namespace lynx::lv2path
 {
@@ -244,6 +249,34 @@ inline std::vector<ManifestPlugin> manifestPlugins (const std::string& ttl)
     for (auto& p : out)
         if (const auto b = binaries.find (p.uri); b != binaries.end())
             p.binary = b->second;
+    return out;
+}
+// Issue #532 (round 191j): the folders with the same real folder once, in their order (the first spelling kept). On Arch,
+// CachyOS, Manjaro and Fedora-style systems /usr/lib64 is a link to /usr/lib, so the standard folders /usr/lib/lv2 and
+// /usr/lib64/lv2 are one folder: lilv read every bundle twice at start-up, on the message thread ("Duplicate plugin"
+// warnings, twice the time: the reporter's start-up hang files). A folder whose real path cannot be read (missing, no
+// permission) is kept as written; Windows: as written.
+inline std::vector<std::string> distinctFolders (const std::vector<std::string>& folders)
+{
+    std::vector<std::string> out, seen;
+    for (const auto& folder : folders)
+    {
+        auto real = folder;
+       #if ! defined(_WIN32)
+        if (char* resolved = ::realpath (folder.c_str(), nullptr))
+        {
+            real = resolved;
+            std::free (resolved);
+        }
+       #endif
+        bool known = false;
+        for (const auto& s : seen)
+            known = known || s == real;
+        if (known)
+            continue;
+        seen.push_back (real);
+        out.push_back (folder);
+    }
     return out;
 }
 } // namespace lynx::lv2path

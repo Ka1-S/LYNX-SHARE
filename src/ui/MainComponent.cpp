@@ -6,6 +6,10 @@
 #include "engine/SafeText.h"
 #include "core/WorkClock.h"
 #include "core/InputExtras.h" // round 190yw: map modes in the Pattern layout, typing keyboard velocity keys
+namespace juce
+{
+extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake/LynxPatchJuce.cmake fix 471, juce_PopupMenu.cpp)
+}
 #include "core/StartupGuard.h" // round 190vu (issue #433): the safe start
 #include "core/SettingsTransfer.h" // round 190zb_b
 #include "core/ChangedDefaults.h" // round 190zb_b
@@ -631,6 +635,10 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     };
 
     EventEditorHooks::onOptionsChanged = [this] { saveUiSettings(); };
+    // issue #533 (round 191j, cmake/LynxPatchJuce.cmake fix 471): a shortcut pressed with a menu open closes the menu and runs
+    // (the LYNX extra "menus.shortcutsClose", core/InputExtras.h)
+    menuShortcutOwners.push_back (this);
+    juce::lynxMenuShortcutHook = [] (const juce::KeyPress& key) { return ! menuShortcutOwners.empty() && menuShortcutOwners.back()->menuKeyLeaves (key); };
     // round 190zc-W (C-pluginMonitor fb5edd): the monitor's rows open, bypass and show their plugin
     PluginMonitorHooks::openChannel = [this] (int channel) { rack.toggleEditor (channel, true); };
     PluginMonitorHooks::openEffect = [this] (int track, int slot) {
@@ -1808,6 +1816,9 @@ MainComponent::~MainComponent()
         projectviews::save();
     }
     EventEditorHooks::onOptionsChanged = nullptr;
+    menuShortcutOwners.erase (std::remove (menuShortcutOwners.begin(), menuShortcutOwners.end(), this), menuShortcutOwners.end()); // (issue #533)
+    if (menuShortcutOwners.empty())
+        juce::lynxMenuShortcutHook = nullptr;
     PluginMonitorHooks::openChannel = nullptr;
     PluginMonitorHooks::openEffect = nullptr;
     PluginMonitorHooks::showInMixer = nullptr; // (round 190zc-W: the hook saves this window's settings)
@@ -3272,6 +3283,24 @@ juce::Rectangle<int> MainComponent::getToolStripAreaForSnapshot (bool playlistSt
 }
 
 // --- keys --------------------------------------------------------------------------------------
+
+// Issue #533 (round 191j): whether an open menu hands this key on (core/InputExtras.h menuKeyLeaves): a key with Ctrl / Cmd /
+// Alt or a function key that runs something here — an action of the key map in the focused panel (or the user's own key),
+// or a key the system keeps for LYNX's own action (Alt+F4: File › Exit)
+bool MainComponent::menuKeyLeaves (const juce::KeyPress& key) const
+{
+    const auto mods = key.getModifiers();
+    const auto code = key.getKeyCode();
+    const auto functionKey = code >= juce::KeyPress::F1Key && code <= juce::KeyPress::F24Key;
+    if (! inputextras::menuKeyLeaves (mods.isCtrlDown(), mods.isCommandDown(), mods.isAltDown(), functionKey, true, inputextras::menuShortcuts))
+        return false;
+    const auto chord = chordFromKeyPress (key);
+    std::string osAction;
+    if (oskeysui::route (key, keyMap, &osAction) == oskeysui::Route::toAction)
+        return true;
+    return ! keyMap.findUserBound (chord, focusContext(), false).empty() || ! keyMap.find (chord, focusContext(), false).empty()
+        || ! keyMap.find (chord, keys::Context::global, false).empty();
+}
 
 keys::Context MainComponent::focusContext() const
 {

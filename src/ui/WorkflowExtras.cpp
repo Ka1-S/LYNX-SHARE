@@ -289,6 +289,8 @@ bool readUiOption (const juce::String& key, bool on)
         inputextras::velocityKeys = on;
     else if (key == "pianoRollUndoItems") // round 190yw (J-undo, LYNX extra, on)
         inputextras::pianoRollUndo = on;
+    else if (key == "menuShortcutsClose") // issue #533 (round 191j, LYNX extra, on)
+        inputextras::menuShortcuts = on;
     else if (key == "mp3GaplessNew") // round 190zb_c (G-audioDecode bc876b, LYNX extra, off)
         gaplessmp3::newSamples = on;
     else if (key == "channelVolumeCue") // issue #376 (round 190xm)
@@ -519,6 +521,7 @@ juce::String uiOptionsText()
            + (inputextras::velocityKeys ? juce::String ("\ntypingVelocityKeys=1") : juce::String())
            + (gaplessmp3::newSamples ? juce::String ("\nmp3GaplessNew=1") : juce::String()) // (round 190zb_c: written only when on)
            + "\npianoRollUndoItems=" + juce::String (inputextras::pianoRollUndo ? 1 : 0) // (round 190yw, J-undo: on by default)
+           + (inputextras::menuShortcuts ? juce::String() : juce::String ("\nmenuShortcutsClose=0")) // (issue #533: written only when off)
            // (round 190zb, F-metronome: written only when set)
            + (metronome::extrasOn.load() ? juce::String ("\nmetronomeExtras=1") : juce::String())
            + (capturecue::shown ? juce::String() : juce::String ("\ncaptureReadyCue=0"))
@@ -715,6 +718,8 @@ std::optional<bool> extraOn (std::string_view id)
         return inputextras::velocityKeys;
     if (id == "pianoRoll.undoItems") // round 190yw (J-undo)
         return inputextras::pianoRollUndo;
+    if (id == "menus.shortcutsClose") // issue #533 (round 191j)
+        return inputextras::menuShortcuts;
     if (id == "files.mp3Gapless") // round 190zb_c (G-audioDecode bc876b)
         return gaplessmp3::newSamples;
     if (id == "playlist.channelVolumeCue") // issue #376 (round 190xm)
@@ -946,6 +951,8 @@ bool setExtra (std::string_view id, bool on)
         inputextras::velocityKeys = on;
     else if (id == "pianoRoll.undoItems") // round 190yw (J-undo)
         inputextras::pianoRollUndo = on;
+    else if (id == "menus.shortcutsClose") // issue #533 (round 191j)
+        inputextras::menuShortcuts = on;
     else if (id == "files.mp3Gapless") // round 190zb_c (G-audioDecode bc876b): MP3 samples added from now on
         gaplessmp3::newSamples = on;
     else if (id == "playlist.channelVolumeCue") // issue #376 (round 190xm)

@@ -588,6 +588,27 @@
 #    (issue #530: three monitors with mixed scales under XWayland) through JUCE's own mapping and menu placement; unset, it
 #    changes nothing.
 
+# 470. (round 191j, issue #532: 0.1.34 aborted at every start on a CachyOS PC, "munmap_chunk(): invalid pointer" / "malloc():
+#    invalid size (unsorted)" in the Browser's indexer thread; numbers from 470 given by the coordinator) Linux / BSD only,
+#    juce_core/native/juce_CommonFile_linux.cpp: DirectoryIterator made each name with String (CharPointer_UTF8 (d_name)),
+#    which sizes the copy by the characters it decodes but copies the raw bytes. A name that is not valid UTF-8 (Latin-1 /
+#    CP1252 from another system; 0xE0 'a-grave' + ASCII decodes as the text's end) wrote past its heap block: every folder
+#    listing that met one (the Browser's indexer at start-up, the file browser, plugin folders) corrupted the heap. Such
+#    names are now skipped (JUCE could not open them anyway; LYNX's macOS listing already skipped them), the others made
+#    with their length. Reproduced with the 0.1.34 release on Arch (glibc 2.44) and in the self-test (round191j).
+
+# 472. (round 191j, issue #532, the start-up hang files) Every platform that hosts LV2, juce_audio_processors/format_types/
+#    juce_LV2PluginFormat.cpp: loadAllPluginsFromPaths names each folder to lilv as it was first named in that world (by its
+#    real path). The format's constructor loads JUCE's defaults (/usr/lib64/lv2 when it exists) and LYNX then its own list
+#    (/usr/lib/lv2): on Arch / CachyOS / Fedora-style systems, where /usr/lib64 links to /usr/lib, lilv read every bundle
+#    a second time under the other name, on the message thread at start-up ("Duplicate plugin" for each plugin).
+
+# 471. (round 191j, issue #533) Every platform, juce_gui_basics/menus/juce_PopupMenu.cpp: a key an open menu has no use for
+#    asks `lynxMenuShortcutHook` (set by LYNX: one of its shortcuts with Ctrl / Cmd / Alt, or a function key, and the LYNX
+#    extra "menus.shortcutsClose" on); yes: the whole menu closes (as Esc) and the key then reaches the window the menu
+#    belongs to, as if no menu had been open. FL Studio 2026 ignores such keys while a menu is open (F9, Ctrl+Z with the
+#    File menu open: nothing, captured 12-19); the extra's switch gives FL's way back. Null hook: as before.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -751,6 +772,15 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("the arrow keys scroll a long menu (fix 66)" "LYNX patch (fix 66): the arrow keys"
             "                if (canBeTriggered (mic->item) || hasActiveSubMenu (mic->item))|NL|                {|NL|                    setCurrentlyHighlightedChild (mic);|NL|                    return;|NL|                }"
             "                if (canBeTriggered (mic->item) || hasActiveSubMenu (mic->item))|NL|                {|NL|                    // LYNX patch (fix 66): the arrow keys bring the row they highlight into view (fix 65's way, as|NL|                    // the type-to-jump); JUCE only highlighted it, off screen past the rows in view of a long menu|NL|                    ensureItemComponentIsVisible (*mic, -1);|NL|                    setCurrentlyHighlightedChild (mic);|NL|                    return;|NL|                }")
+        lynx_juce_fix("shortcuts with a menu open: the hook (fix 471)" "LYNX patch (round 191j, fix 471, issue #533): a shortcut pressed"
+            "namespace PopupMenuSettings|NL|{|NL|    const int scrollZone = 24;"
+            "// LYNX patch (round 191j, fix 471, issue #533): a shortcut pressed while a menu is open. Set by LYNX (ui/MainComponent.cpp):|NL|// true for a key that runs one of its shortcuts (one with Ctrl / Cmd / Alt, or a function key); the menu then closes and|NL|// the key goes to the window as if no menu had been open. Null (or false): the menu keeps the key, as before.|NL|bool (*lynxMenuShortcutHook) (const KeyPress& key) = nullptr;|NL||NL|namespace PopupMenuSettings|NL|{|NL|    const int scrollZone = 24;")
+        lynx_juce_fix("shortcuts with a menu open: leaving (fix 471)" "LYNX patch (round 191j, fix 471, issue #533): a key the menu"
+            "    bool keyPressed (const KeyPress& key) override|NL|    {|NL|        if (key.isKeyCode (KeyPress::downKey))"
+            "    // LYNX patch (round 191j, fix 471, issue #533): a key the menu has no use for that is one of LYNX's shortcuts closes the|NL|    // whole menu, then reaches the window the menu belongs to (its target component's, else the active one), after the|NL|    // menu's own result has gone out|NL|    bool lynxShortcutLeaves (const KeyPress& key)|NL|    {|NL|        if (lynxMenuShortcutHook == nullptr || ! lynxMenuShortcutHook (key))|NL|            return false;|NL||NL|        Component::SafePointer<Component> target (componentAttachedTo.get());|NL|        dismissMenu (nullptr); // (may delete this window: nothing of it is used below)|NL||NL|        MessageManager::callAsync ([key, target]|NL|        {|NL|            ComponentPeer* peer = target != nullptr ? target->getPeer() : nullptr;|NL||NL|            if (peer == nullptr)|NL|                if (auto* active = TopLevelWindow::getActiveTopLevelWindow())|NL|                    peer = active->getPeer();|NL||NL|            if (peer == nullptr && ComponentPeer::getNumPeers() > 0)|NL|                peer = ComponentPeer::getPeer (0);|NL||NL|            if (peer != nullptr)|NL|                peer->handleKeyPress (key);|NL|        });|NL||NL|        return true;|NL|    }|NL||NL|    bool keyPressed (const KeyPress& key) override|NL|    {|NL|        if (key.isKeyCode (KeyPress::downKey))")
+        lynx_juce_fix("shortcuts with a menu open: the keys (fix 471)" "LYNX patch (round 191j, fix 471, issue #533): a shortcut closes"
+            "        else if (! (lynxTypingNow() ? lynxMenuTypeAhead (key) || lynxMenuMnemonic (key) : lynxMenuMnemonic (key) || lynxMenuTypeAhead (key))) // LYNX patch (round 170a): accelerator letters; LYNX patch (round 190ib): type-to-jump after them|NL|        {|NL|            return false;|NL|        }"
+            "        else if (! (lynxTypingNow() ? lynxMenuTypeAhead (key) || lynxMenuMnemonic (key) : lynxMenuMnemonic (key) || lynxMenuTypeAhead (key)) // LYNX patch (round 170a): accelerator letters; LYNX patch (round 190ib): type-to-jump after them|NL|                 && ! lynxShortcutLeaves (key)) // LYNX patch (round 191j, fix 471, issue #533): a shortcut closes the menu and runs|NL|        {|NL|            return false;|NL|        }")
     elseif(file MATCHES "juce_ListBox.cpp$")
         lynx_juce_fix("list type-to-jump: the hook" "LYNX patch (round 190ib, issue #182): type-to-jump"
             "bool ListBox::keyPressed (const KeyPress& key)|NL|{|NL|"
@@ -1320,6 +1350,9 @@ function(lynx_patch_juce_file file)
             "            peer->addVBlankListener (this);|NL|"
             "            peer->addVBlankListener (this);|NL|           #if JUCE_WINDOWS|NL|            lynxVBlankListenerAdded (*peer); // LYNX patch (round 190gv): the window's vertical blanks start again|NL|           #endif|NL|")
     elseif(file MATCHES "juce_LV2PluginFormat.cpp$")
+        lynx_juce_fix("LV2 folders by their real path (fix 472)" "LYNX patch (round 191j, fix 472, issue #532)"
+            "    void loadAllPluginsFromPaths (const FileSearchPath& path)|NL|    {|NL|        const auto joined = path.toStringWithSeparator (LILV_PATH_SEP);|NL|        world->loadAllFromPaths (world->newString (joined.toRawUTF8()));|NL|    }"
+            "    // LYNX patch (round 191j, fix 472, issue #532): a folder is named to lilv the way it was first named in this world. The|NL|    // constructor loads JUCE's default folders (/usr/lib64/lv2 where that exists) and LYNX then loads its own (/usr/lib/lv2):|NL|    // on Arch, CachyOS, Manjaro and Fedora-style systems /usr/lib64 is a link to /usr/lib, so lilv took the same bundles|NL|    // under a second name and read every one of them again (\"Duplicate plugin\" for each, twice the start-up scan on the|NL|    // message thread: the reporter's hang files). A folder met twice in one list is passed once.|NL|    void loadAllPluginsFromPaths (const FileSearchPath& path)|NL|    {|NL|        StringArray folders;|NL||NL|        for (int i = 0; i < path.getNumPaths(); ++i)|NL|        {|NL|            auto spelling = path[i].getFullPathName();|NL|           #if JUCE_LINUX || JUCE_BSD || JUCE_MAC|NL|            auto real = spelling;|NL||NL|            if (char* resolved = ::realpath (spelling.toRawUTF8(), nullptr))|NL|            {|NL|                real = String::fromUTF8 (resolved);|NL|                ::free (resolved);|NL|            }|NL||NL|            if (const auto known = lynxLoadedFolders.find (real); known != lynxLoadedFolders.end())|NL|                spelling = known->second;|NL|            else|NL|                lynxLoadedFolders.emplace (real, spelling);|NL|           #endif|NL||NL|            folders.addIfNotAlreadyThere (spelling);|NL|        }|NL||NL|        const auto joined = folders.joinIntoString (LILV_PATH_SEP);|NL|        world->loadAllFromPaths (world->newString (joined.toRawUTF8()));|NL|    }|NL||NL|    std::map<String, String> lynxLoadedFolders; // LYNX patch (fix 472): real folder -> the name lilv got it under")
         lynx_juce_fix("LV2 UI extension a UI lists but does not give (fix 54)" "LYNX patch (fix 54): a UI that lists"
             "        if (auto* lv2Descriptor = get())|NL|            if (auto* extension = lv2Descriptor->extension_data)|NL|                return OptionalExtension<Extension> (readUnaligned<Extension> (extension (uid)));"
             "        if (auto* lv2Descriptor = get())|NL|            if (auto* extension = lv2Descriptor->extension_data)|NL|                if (const auto* data = extension (uid)) // LYNX patch (fix 54): a UI that lists an extension may still give none|NL|                    return OptionalExtension<Extension> (readUnaligned<Extension> (data));")
@@ -1343,6 +1376,13 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("event loop: queued events before sleeping, part 2 (fix 59)" "// LYNX patch (fix 59, issue #347): a connection whose library already read events into"
             "            if (runLoop->dispatchPendingEvents())|NL|                break;|NL||NL|            if (returnIfNoPendingMessages)|NL|                return false;"
             "            if (runLoop->dispatchPendingEvents())|NL|                break;|NL||NL|            // LYNX patch (fix 59, issue #347): a connection whose library already read events into its own queue (Xlib|NL|            // during any round trip: a timer's isShowing() reads a window property) is not readable, so poll() slept|NL|            // with them unhandled. During a drag from a Wayland app through XWayland nothing else arrives on the X socket|NL|            // and the bridge waits for the XdndStatus of its last XdndPosition: the drop outline stopped until the next|NL|            // unrelated X event|NL|            if (lynxFdWithQueuedEvents != nullptr)|NL|                if (const auto queuedFd = lynxFdWithQueuedEvents(); queuedFd >= 0)|NL|                {|NL|                    runLoop->dispatchEvent (queuedFd);|NL|                    break;|NL|                }|NL||NL|            if (returnIfNoPendingMessages)|NL|                return false;")
+    elseif(file MATCHES "juce_CommonFile_linux.cpp$")
+        lynx_juce_fix("directory names that are not UTF-8: skipped (fix 470)" "LYNX patch (round 191j, fix 470, issue #532): a name"
+            "                if (fnmatch (wildcardUTF8, de->d_name, FNM_CASEFOLD) == 0)|NL|                {|NL|                    filenameFound = CharPointer_UTF8 (de->d_name);"
+            "                // LYNX patch (round 191j, fix 470, issue #532): a name that is not valid UTF-8 (a Latin-1 or CP1252 name made by|NL|                // another system: \"Voila take.wav\" with the byte 0xE0 for its a-grave) is skipped, as LYNX's macOS listing skips it. String's raw-pointer|NL|                // constructor sizes the copy by the characters it decodes but copies the raw bytes, so such a name wrote past|NL|                // the end of its heap block (0xE0 + ASCII decodes as the end of the text: the whole rest went past it); the|NL|                // corrupted heap aborted LYNX at start-up in the Browser's indexer. JUCE could not open such a file anyway.|NL|                if (fnmatch (wildcardUTF8, de->d_name, FNM_CASEFOLD) == 0 && lynxIsValidUtf8Name (de->d_name))|NL|                {|NL|                    filenameFound = String::fromUTF8 (de->d_name, (int) strlen (de->d_name));")
+        lynx_juce_fix("directory names that are not UTF-8: the check (fix 470)" "LYNX patch (round 191j, fix 470, issue #532): RFC 3629"
+            "private:|NL|    String parentDir, wildCard;|NL|    DIR* dir;"
+            "    // LYNX patch (round 191j, fix 470, issue #532): RFC 3629 UTF-8 (no overlong forms, no surrogates, nothing past U+10FFFF)|NL|    static bool lynxIsValidUtf8Name (const char* name) noexcept|NL|    {|NL|        auto* p = reinterpret_cast<const unsigned char*> (name);|NL||NL|        while (*p != 0)|NL|        {|NL|            const auto c = *p;|NL||NL|            if (c < 0x80)|NL|            {|NL|                ++p;|NL|                continue;|NL|            }|NL||NL|            int extra = 0;|NL|            unsigned char low = 0x80, high = 0xbf;|NL||NL|            if (c >= 0xc2 && c <= 0xdf)       extra = 1;|NL|            else if (c >= 0xe0 && c <= 0xef)  { extra = 2; low = c == 0xe0 ? 0xa0 : 0x80; high = c == 0xed ? 0x9f : 0xbf; }|NL|            else if (c >= 0xf0 && c <= 0xf4)  { extra = 3; low = c == 0xf0 ? 0x90 : 0x80; high = c == 0xf4 ? 0x8f : 0xbf; }|NL|            else                              return false;|NL||NL|            if (p[1] < low || p[1] > high) // (the text's end fails here too)|NL|                return false;|NL||NL|            for (int i = 2; i <= extra; ++i)|NL|                if ((p[i] & 0xc0) != 0x80)|NL|                    return false;|NL||NL|            p += extra + 1;|NL|        }|NL||NL|        return true;|NL|    }|NL||NL|private:|NL|    String parentDir, wildCard;|NL|    DIR* dir;")
     elseif(file MATCHES "juce_NamedPipe_posix.cpp$")
         # --- fix 63 (rollup 0.1.33 step 23, issue #359 follow-up)
         lynx_juce_fix("named pipes closed on exec (fix 63)" "LYNX patch (fix 63, issue #359)"
@@ -1449,6 +1489,10 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_NamedPipe_posix.cpp") # (fix 63)
     lynx_patch_juce_file("${juce_dir}/modules/juce_core/json/juce_JSON.cpp") # (fix 93)
+    # (Linux / BSD only: the file is compiled there only; a macOS, Windows or zig script run leaves it alone)
+    if(UNIX AND NOT APPLE AND NOT CMAKE_SCRIPT_MODE_FILE)
+        lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_CommonFile_linux.cpp") # (fix 470)
+    endif()
     # (macOS only, round 190vq: a Linux or Windows configure never rewrites it in a JUCE checkout that others share)
     if(APPLE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_NSViewComponentPeer_mac.mm") # (fix 67)

@@ -324,6 +324,8 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
 #include "ui/SaveProjectDialog.h"
 #include "ui/PluginMonitorWindow.h"
 #include "core/PluginMonitor.h" // round 191d-A: perfmon::trackSums (src/Round191dACheck.inc)
+#include "core/InputExtras.h" // round 191j: inputextras::menuShortcuts (src/Round191jCheck.inc)
+#include "core/NoLength.h" // round 191j (src/Round191jCheck.inc)
 #include "ui/LoopStarterWindow.h" // (round 190zc-W: its check)
 #include "ui/TouchKeyboard.h"
 #include "core/ChannelMiscFx.h" // round 190zx: --round190zxshot (the Gate knob's Set values)
@@ -2915,6 +2917,30 @@ public:
                 result = "FAILED";
             }
             juce::File (args[args.indexOf ("--round191dBtest") + 1].unquoted()).replaceWithText (log + "round191dB=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round191jshot")) // round 191j: the LYNX side of the #531 pair shot (src/Round191jCheck.inc)
+        {
+            setApplicationReturnValue (runRound191jShot (args[args.indexOf ("--round191jshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round191jtest")) // round 191j: #532 names that are not UTF-8, #533 shortcuts with a menu open, #531 "Infinite" (src/Round191jCheck.inc)
+        {
+            const auto i = args.indexOf ("--round191jtest");
+            juce::String log, result;
+            try
+            {
+                result = round191jCheck (log);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round191j=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -14674,6 +14700,8 @@ private:
         const auto round190zzCResult = LYNX_SELFTEST_CHECK (round190zzCCheck (round190zzCLog));
         juce::String round191daLog; // round 191d-A: NOTES-SWEEP A15c, B24, C8, C35, A15d (src/Round191dACheck.inc)
         const auto round191daResult = LYNX_SELFTEST_CHECK (round191daCheck (round191daLog));
+        juce::String round191jLog; // round 191j: #532 names that are not UTF-8, #533 shortcuts with a menu open, #531 "Infinite" (src/Round191jCheck.inc)
+        const auto round191jResult = LYNX_SELFTEST_CHECK (round191jCheck (round191jLog));
         juce::String round191dBLog; // round 191d sub-round B: Cancel stops a project's reading (src/Round191dBCheck.inc)
         const auto round191dBResult = LYNX_SELFTEST_CHECK (round191dBCheck (round191dBLog));
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
@@ -16508,6 +16536,7 @@ private:
                         && round190zzCResult == "OK" // (round 190zz-C)
                         && round191dBResult == "OK" // (round 191d sub-round B)
                         && round191daResult == "OK" // (round 191d-A)
+                        && round191jResult == "OK" // (round 191j)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -16645,6 +16674,7 @@ private:
                << "round190zzC=" << round190zzCResult << (round190zzCResult == "OK" ? juce::String() : " | " + round190zzCLog.replace ("\n", "; ")) << "\n"
                << "round191dB=" << round191dBResult << (round191dBResult == "OK" ? juce::String() : " | " + round191dBLog.replace ("\n", "; ")) << "\n"
                << "round191da=" << round191daResult << (round191daResult == "OK" ? juce::String() : " | " + round191daLog.replace ("\n", "; ")) << "\n"
+               << "round191j=" << round191jResult << (round191jResult == "OK" ? juce::String() : " | " + round191jLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -28029,6 +28059,7 @@ private:
 #include "Round190yeCheck.inc" // round 190ye: audit batch B13 (UI text, window behaviour), the owner's X1-X4
 #include "Round190yiCheck.inc" // round 190yi: NOTES-SWEEP must-haves (A15a, B33, B38, C19)
 #include "Round191dACheck.inc" // round 191d-A: NOTES-SWEEP must-haves (A15c, B24, C8, C35, A15d)
+#include "Round191jCheck.inc" // round 191j: issues #532 (names that are not UTF-8), #533 (shortcuts with a menu open), #531 ("Infinite")
 #include "Round190ylCheck.inc" // round 190yl: audit B7 / B8 and 190vp's S owner questions
 #include "Round190ylShot.inc" // round 190yl: its shots
 #include "Safety190zbbShot.inc" // round 190zb_b: crash offer, update channel, settings transfer, safe start, notices, cache

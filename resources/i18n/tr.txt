@@ -15730,3 +15730,6 @@ countries: tr
 "By mixer track number" = "Mixer kanalı numarasına göre"
 # round 191i: the How-to step names the Pencil's key from the key map (K-docs 7d9424)
 "Click with the Pencil ({0}) to place the pattern you're editing; the toolbar's pattern box says which one." = "Düzenlediğiniz pattern'i yerleştirmek için Kalem ({0}) ile tıklayın; araç çubuğundaki pattern kutusu hangisi olduğunu söyler."
+"Shortcuts work while a menu is open (LYNX)" = "Bir menü açıkken kısayollar çalışır (LYNX)"
+"A shortcut with Ctrl, Alt or Cmd, or a function key, pressed while a menu or a right-click menu is open closes the menu and runs, as in most apps. Off, as in FL Studio: the open menu keeps those keys and nothing happens. Its only switch is here." = "Bir menü veya sağ tık menüsü açıkken basılan Ctrl, Alt ya da Cmd içeren bir kısayol veya bir işlev tuşu menüyü kapatır ve çalışır, çoğu uygulamada olduğu gibi. Kapalı, FL Studio'daki gibi: açık menü bu tuşları alır ve hiçbir şey olmaz. Tek anahtarı burada."
+"A note of no length, as FL Studio's \"Infinite\" duration (Duration at 0): it has no end of its own, like a Channel rack step. Good for slide and porta notes" = "Uzunluğu olmayan bir nota, FL Studio'nun \"Infinite\" süresi gibi (Duration 0'da): kendi sonu yoktur, bir Channel Rack adımı gibi. Slide ve porta notaları için uygundur"
