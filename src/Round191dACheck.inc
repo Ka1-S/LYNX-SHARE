@@ -23,11 +23,7 @@
             const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
             do
             {
-#if JUCE_LINUX || JUCE_WINDOWS
                 for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
-#elif JUCE_MAC // (round 191h-C: JUCE has dispatchNextMessageOnSystemQueue on Linux / Windows only; as Stab190rpCheck.inc)
-                for (int i = 0; i < 256 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
-#endif
                 juce::Thread::sleep (2);
             } while (juce::Time::getMillisecondCounter() < end);
         };
@@ -202,11 +198,7 @@
             const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
             do
             {
-#if JUCE_LINUX || JUCE_WINDOWS
                 for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
-#elif JUCE_MAC // (round 191h-C: JUCE has dispatchNextMessageOnSystemQueue on Linux / Windows only; as Stab190rpCheck.inc)
-                for (int i = 0; i < 256 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
-#endif
                 juce::Thread::sleep (2);
             } while (juce::Time::getMillisecondCounter() < end);
         };
