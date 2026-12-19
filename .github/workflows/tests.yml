@@ -572,6 +572,20 @@ jobs:
           grep -E 'hosted|^short_export=|^result=' boot.txt
           grep -q '^result=OK' boot.txt
 
+      # Round 191h (audit 0.1.35 L-goldRenders 29b134: no hosted-plugin project in the gold list): the CI gold list's
+      # "hosted" row, a .lynx playing LYNX Test Synth (the VST3 the step above built), exported with `--plugin` (scanned
+      # into the empty profile first) and its hash compared with the ubuntu baseline like the other gold rows. Continues on
+      # error; "Gold renders result" at the end fails the job.
+      - name: Gold render with a hosted plugin (VST3)
+        id: goldhosted
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        shell: bash
+        run: |
+          GOLD_ONLY=hosted GOLD_PLUGINS="$PWD/boot-plugin/LYNX Test Synth.vst3" scripts/gold-gate.sh build/LYNX_artefacts/Release/LYNX \
+            "$PWD/gold-hosted" --list tests/gold/ci-list.tsv --baseline tests/gold/baseline-ci-ubuntu.txt
+          grep -h plugin_repointed gold-hosted/run/*.txt 2> /dev/null || true
+
       # Round 190jb (FL renders with the plugin instances that play): an export made with the Export window's hold renders
       # with the live engine's instance. The test synth's seeded mode gives every instance its own pitches: the export
       # must equal playback (a new instance can't), playback after it must equal playback before it, the plugin back at
@@ -660,9 +674,9 @@ jobs:
 
       # (the gold step above continues on error so that every later step runs; its failure fails the job here)
       - name: Gold renders result
-        if: always() && runner.os == 'Linux' && steps.gold.outcome == 'failure'
+        if: always() && runner.os == 'Linux' && (steps.gold.outcome == 'failure' || steps.goldhosted.outcome == 'failure')
         shell: bash
         run: |
-          echo "Gold renders (no FL data) failed: a render changed (see its log and the gold-mismatch artifact)"
-          grep -E 'CHANGED|FAILED|GOLD DONE' gold/gold.txt 2> /dev/null || true
+          echo "Gold renders failed: a render changed (see its log and the gold-mismatch artifact)"
+          grep -E 'CHANGED|FAILED|GOLD DONE' gold/gold.txt gold-hosted/gold.txt 2> /dev/null || true
           exit 1

@@ -30841,9 +30841,49 @@ private:
                     }
             }
 
+            // --plugin <file> (repeatable; round 191h, audit L-goldRenders 29b134: a gold row with a hosted plugin): the file is
+            // scanned into this profile's plugin list first (an empty profile knows no plugin), and a .lynx's hosted plugin
+            // whose identifier is not in the list but differs from a scanned one only in the folder (JUCE's identifier holds
+            // a hash of the file's path: the repository's project names the plugin where it was built) plays that one
+            const auto& argList = juce::JUCEApplication::getCommandLineParameterArray();
+            juce::StringArray pluginFiles;
+            for (int k = 0; k + 1 < argList.size(); ++k)
+                if (argList[k] == "--plugin")
+                    pluginFiles.add (juce::File (argList[k + 1].unquoted()).getFullPathName());
+            std::function<void (lynx::Song&)> repoint;
+            if (! pluginFiles.isEmpty())
+            {
+                auto& host = loader.getPluginHost();
+                host.scanFiles (pluginFiles, {});
+                repoint = [&host, &report] (lynx::Song& song) {
+                    const auto moved = [&host] (const std::string& id) -> juce::String {
+                        const auto text = lynx::utf8text::toJuce (id);
+                        if (text.isEmpty() || host.find (text) != nullptr)
+                            return {};
+                        // "<format>-<name>-<path hash>-<uid>": the same text without the path hash
+                        const auto withoutHash = [] (const juce::String& t) {
+                            const auto uid = t.lastIndexOfChar ('-'), hash = t.substring (0, uid).lastIndexOfChar ('-');
+                            return uid > 0 && hash > 0 ? t.substring (0, hash) + t.substring (uid) : juce::String();
+                        };
+                        const auto want = withoutHash (text);
+                        for (const auto& d : host.getKnownPlugins().getTypes())
+                            if (const auto other = d.createIdentifierString(); want.isNotEmpty() && withoutHash (other) == want)
+                                return other;
+                        return {};
+                    };
+                    for (auto& c : song.channels)
+                        if (const auto to = moved (c.plugin.id); to.isNotEmpty())
+                            report << "plugin_repointed=" << lynx::utf8text::toJuce (c.plugin.id) << " -> " << to << "\n", c.plugin.id = to.toStdString();
+                    for (auto& track : song.mixer)
+                        for (auto& fx : track.effects)
+                            if (const auto to = moved (fx.plugin.id); fx.kind == lynx::EffectKind::plugin && to.isNotEmpty())
+                                report << "plugin_repointed=" << lynx::utf8text::toJuce (fx.plugin.id) << " -> " << to << "\n", fx.plugin.id = to.toStdString();
+                };
+            }
+
             // every project File › Open reads: .flp, .als, modules, LMMS as before, and (round 190yh) .dawproject, .flm,
             // GarageBand / BandLab, MIDI and packages, which went to the .lynx reader and failed with no message
-            ok = openHeadless (loader, input, unpacked.dir, error);
+            ok = openHeadless (loader, input, unpacked.dir, error, repoint);
 
             // M4A without a system AAC encoder (Linux): said before anything is rendered
             if (ok && juce::File (outputPath).hasFileExtension ("m4a;aac") && ! lynx::aac::available())
