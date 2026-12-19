@@ -1,0 +1,9 @@
+# The self-test's heaviest checks, heaviest first: --selftest-group deals these out between the groups in turn
+# (src/SelfTestPlan191h.inc). Written by scripts/selftest-plan.py from a whole run's LYNX_SELFTEST_TIMES file;
+# that run: 1017 s; 3 groups without this plan: 315 / 400 / 484 s, with it: 402 / 376 / 420 s.
+autoLiveCheck  # 84.3 s
+stab190rpCheck  # 61.0 s
+yannik190sqCheck  # 55.4 s
+startPageScroll190raCheck  # 53.9 s
+round190unCheck  # 52.8 s
+menuWindows190skCheck  # 51.0 s

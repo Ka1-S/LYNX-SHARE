@@ -297,17 +297,34 @@ jobs:
           path: .ccache
           key: ccache-app-${{ matrix.os }}-${{ github.sha }}
 
+      # Round 191h (audit L-selftest 17b2a0: the self-test took 12.5 min on ubuntu and 14 on macOS, most of it waiting, not
+      # computing): three groups at once (--selftest-group k/3, src/SelfTestPlan191h.inc: every group runs the blocks, the
+      # 168 LYNX_SELFTEST_CHECK checks are dealt out), each in settings, temp and profile folders of its own;
+      # tests/selftest-plan.txt (scripts/selftest-plan.py --groups 3) deals the heaviest checks out first. A group's report
+      # says OK for the checks the others ran: the step passes only when every group says result=OK. The window-manager
+      # leg below still runs the whole self-test in one process (every check in one order, as in a user's session).
       - name: Self-test
         shell: bash
         run: |
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            bin=build/LYNX_artefacts/Release/LYNX; run=(xvfb-run -a)
-          else
-            bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX; run=()
-          fi
-          "${run[@]}" "$bin" --selftest "$PWD/selftest.txt" "$PWD/selftest-demo.lynx" || true
-          cat selftest.txt
-          grep -q '^result=OK' selftest.txt
+          bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX; [[ "$RUNNER_OS" == Linux ]] && bin=build/LYNX_artefacts/Release/LYNX
+          n=3; pids=()
+          for k in $(seq 0 $((n - 1))); do
+            # (a display number each: two `xvfb-run -a` started together can pick the same one)
+            run=(); [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -n $((91 + k)))
+            d="$PWD/selftest-$k"; mkdir -p "$d/home" "$d/cfg" "$d/prof" "$d/tmp"
+            HOME="$d/home" XDG_CONFIG_HOME="$d/cfg" LYNX_PROFILE_DIR="$d/prof" TMPDIR="$d/tmp" \
+              "${run[@]}" "$bin" --selftest "$d/selftest.txt" "$d/selftest-demo.lynx" --selftest-group $k/$n \
+              --selftest-plan tests/selftest-plan.txt > "$d/run.out" 2>&1 &
+            pids+=($!)
+          done
+          for p in "${pids[@]}"; do wait "$p" || true; done
+          ok=0
+          for k in $(seq 0 $((n - 1))); do
+            echo "::group::selftest group $k/$n"; cat "selftest-$k/selftest.txt" || tail -n 50 "selftest-$k/run.out"; echo "::endgroup::"
+            grep -aE '^(selftest_group=|result=)' "selftest-$k/selftest.txt" || true
+            grep -q '^result=OK' "selftest-$k/selftest.txt" && ok=$((ok + 1))
+          done
+          [[ $ok == "$n" ]]
 
       # Round 190wt (audit W3, K-i18n-fit): the text-fit gate. Every cut text of the main windows (Labels, buttons and the
       # text the views paint themselves, src/ui/TextFitProbe.h) per language, against tests/textfit-baseline.tsv: a change

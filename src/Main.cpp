@@ -2,6 +2,7 @@
 #include "engine/SafeText.h"
 #include <random> // round 190sp (src/Undo190spCheck.inc)
 #include <tuple> // round 190xd (src/Stab190xdCheck.inc)
+#include <source_location> // round 191h (src/SelfTestPlan191h.inc)
 #include "engine/DeviceSetupSave.h" // issue #512 (src/Issue512Check.inc)
 #if defined(__linux__)
  #include <malloc.h> // round 190sp: mallinfo2 (src/Undo190spCheck.inc)
@@ -10139,10 +10140,51 @@ private:
     // Round 190xd (audit W6 L-sanitizers: under ASan runSelfTest's frame passed 60 MB: every block's locals had a slot of their
     // own, use-after-scope instrumentation forbids sharing them): each block of runSelfTest runs in a function of its own,
     // never inlined, so the frame holds one block at a time and the ASan selftest runs on a normal stack.
+    // (round 191h, audit L-selftest 17b2a0: each block's source line for the timing file and the groups: src/SelfTestPlan191h.inc)
+   #include "SelfTestPlan191h.inc"
     template <typename Body>
-    LYNX_SELFTEST_NOINLINE static void selfTestBlock (Body&& body) { body(); }
+    LYNX_SELFTEST_NOINLINE static void selfTestBlock (Body&& body, std::source_location at = std::source_location::current())
+    {
+        const auto started = juce::Time::getMillisecondCounterHiRes();
+        selfTestBlockBegins ((int) at.line(), nullptr, false); // (every group runs the blocks: 37 of 1017 s)
+        body();
+        selfTestBlockEnds ((int) at.line(), started, true);
+    }
+    // (round 191h) a check called without a block, as LYNX_SELFTEST_CHECK (fooCheck (fooLog)): timed like a block and, under
+    // --selftest-group, run by its group only: in the other groups a juce::String result reads "OK" (results of other types
+    // always run). The expression's text names it for the group plan's heavy list.
     template <typename Body>
-    LYNX_SELFTEST_NOINLINE static auto selfTestCall (Body&& body) { return body(); }
+    LYNX_SELFTEST_NOINLINE static auto selfTestCheck (const char* name, Body&& body, std::source_location at = std::source_location::current())
+    {
+        using Result = std::decay_t<decltype (body())>;
+        constexpr auto skippable = std::is_same_v<Result, juce::String>;
+        const auto started = juce::Time::getMillisecondCounterHiRes();
+        const auto runs = selfTestBlockBegins ((int) at.line(), name, skippable);
+        struct Ends
+        {
+            int line;
+            double started;
+            bool runs;
+            ~Ends() { selfTestBlockEnds (line, started, runs); }
+        } ends { (int) at.line(), started, runs };
+        if constexpr (skippable)
+            if (! runs)
+                return juce::String ("OK");
+        return body();
+    }
+   #define LYNX_SELFTEST_CHECK(...) selfTestCheck (#__VA_ARGS__, [&] { return __VA_ARGS__; })
+    template <typename Body>
+    LYNX_SELFTEST_NOINLINE static auto selfTestCall (Body&& body, std::source_location at = std::source_location::current())
+    {
+        const auto started = juce::Time::getMillisecondCounterHiRes();
+        struct Ends // (the value is returned after the time is written; every group runs these)
+        {
+            int line;
+            double started;
+            ~Ends() { selfTestBlockEnds (line, started, true); }
+        } ends { (int) at.line(), started };
+        return body();
+    }
     // Round 190xd: the same for initialise's longer blocks (command-line tests and start-up steps). Its frame held every
     // block's locals at once: 1.6 MB in Release (GCC; a Windows main thread has 1 MB) and 24 MB under ASan. A block that
     // returned from initialise still does: startupBlock is false unless the block ran to its end (wentOn).
@@ -10152,6 +10194,7 @@ private:
     static_assert (sizeof (lynx::AudioEngine) < 512 * 1024, "AudioEngine grew past 512 KB: keep its large members on the heap");
     void runSelfTest (const juce::String& reportPath, const juce::String& demoProjectPath)
     {
+        selfTestPlanStart (juce::JUCEApplication::getCommandLineParameterArray()); // (round 191h: timing file, --selftest-group)
         lynx::AudioEngine offline (false);
         const auto peak = offline.renderOffline (2.0, 48000.0);
         const auto audioOk = peak > 0.01f && peak < 10.0f;
@@ -10204,7 +10247,7 @@ private:
         runMidi190zbaShot ({}, &midi190zbaResult);
         // round 190qx (src/Optionsux190qx.inc): the extras page by area, the Settings options for the palette, tooltips,
         // Reset this page, the window tips, the How-to guides, the notices
-        const auto optionsux190qxResult = runOptionsux190qxSelftest (offline);
+        const auto optionsux190qxResult = LYNX_SELFTEST_CHECK (runOptionsux190qxSelftest (offline));
 
         // project format round trip, with accents in the name
         auto original = lynx::Song::makeDefault();
@@ -11153,9 +11196,9 @@ private:
             catch (const std::exception& e) { return "ERROR " + lynx::utf8text::toJuce (e.what()); }
         });
 
-        const auto hostedStateContentionResult = lynx::pluginStateContentionSelfTest();
-        const auto modulators190oxResult = lynx::modulators190oxSelfTest(); // round 190ox: modulators stage 2
-        const auto generatorSmartResult = lynx::generatorSmartDisableSelfTest(); // (round 190ok, D2)
+        const auto hostedStateContentionResult = LYNX_SELFTEST_CHECK (lynx::pluginStateContentionSelfTest());
+        const auto modulators190oxResult = LYNX_SELFTEST_CHECK (lynx::modulators190oxSelfTest()); // round 190ox: modulators stage 2
+        const auto generatorSmartResult = LYNX_SELFTEST_CHECK (lynx::generatorSmartDisableSelfTest()); // (round 190ok, D2)
 
         // recording from the PC keyboard: a one-beat note lands in the pattern, in a single undo step
         // (Blend on: this checks that the take joins the pattern's notes; a new install starts with Blend off)
@@ -11904,7 +11947,7 @@ private:
 
         // Online Sessions P2 (round 169b): live sessions without a network (the JSON round trip of every entity, replicas
         // through it, the invite code's keys)
-        const auto liveResult = lynx::livetest::selfTest (&rich);
+        const auto liveResult = LYNX_SELFTEST_CHECK (lynx::livetest::selfTest (&rich));
 
         // issue #67: every built-in effect's parameters, named and hidden (the Parametric EQ's FL law, processing, band
         // mask...), at odd values, through a project save and reload: the same floats back
@@ -11969,10 +12012,10 @@ private:
         });
 
         // round 170j: the Themed plugin style (its resolution with and without art; every art draws)
-        const auto artResult = lynx::skin::artSelfTest();
+        const auto artResult = LYNX_SELFTEST_CHECK (lynx::skin::artSelfTest());
 
         // round 177b: a plugin's sidechain bus gets the slot's sidechain (one-click sidechain)
-        const auto sidechainResult = lynx::pluginSidechainSelfTest();
+        const auto sidechainResult = LYNX_SELFTEST_CHECK (lynx::pluginSidechainSelfTest());
         // round 190pj (issue #241): JSFX scripts in slots, their state, PDC, MIDI, file policy, the copy for older releases
         // (rollup 0.1.31 step 7: the message thread's floating-point environment before and after it, reported and put back:
         // the Linux arm64 self-test's float round trips, renders and paint tiles after this item differed from x86's: EEL2's
@@ -11990,7 +12033,7 @@ private:
            #endif
         };
         const auto fpModeBeforeJsfx = fpModeNow();
-        const auto jsfxResult = lynx::jsfx::selfTest ({});
+        const auto jsfxResult = LYNX_SELFTEST_CHECK (lynx::jsfx::selfTest ({}));
         const auto fpModeAfterJsfx = fpModeNow();
         std::fesetenv (&fpBeforeJsfx);
         const auto jsfxFpResult = fpModeAfterJsfx == fpModeBeforeJsfx ? juce::String ("OK")
@@ -11999,21 +12042,21 @@ private:
 
         // round 190qi: the slot menu's Recent section, a plugin hidden from the lists, one row per plugin's formats, a MIDI
         // file's preview schedule (src/Picker190qiShot.inc)
-        const auto picker190qiResult = picker190qiSelfTest (juce::File::getSpecialLocation (juce::File::tempDirectory));
+        const auto picker190qiResult = LYNX_SELFTEST_CHECK (picker190qiSelfTest (juce::File::getSpecialLocation (juce::File::tempDirectory)));
         // round 190ap: the Versions panel's list of files, and its labels on disk beside them
-        const auto versionsResult = lynx::versionsSelfTest();
+        const auto versionsResult = LYNX_SELFTEST_CHECK (lynx::versionsSelfTest());
         // round 190ap: a project opened with its plugins off creates none of them and saves their settings unchanged
-        const auto pluginsOffResult = lynx::pluginsOffSelfTest();
-        const auto missingFilesResult = lynx::missingFilesSelfTest(); // issue #165
+        const auto pluginsOffResult = LYNX_SELFTEST_CHECK (lynx::pluginsOffSelfTest());
+        const auto missingFilesResult = LYNX_SELFTEST_CHECK (lynx::missingFilesSelfTest()); // issue #165
         // round 190cj: a dancer's own native window stays where the stage put it (it drifted off the screen: JUCE
         // moved a transparent child window by the main window's client offset on every repaint)
         juce::String danceWindowDetail;
-        const auto danceWindowResult = lynx::danceWindowSelfTest (&danceWindowDetail);
+        const auto danceWindowResult = LYNX_SELFTEST_CHECK (lynx::danceWindowSelfTest (&danceWindowDetail));
         // issue #161: a click in a panel (a native child window that takes no focus on a click) of an inactive main
         // window activates it (back from another app, Space played nothing until the Browser was clicked)
-        const auto clickActivationResult = lynx::nativechild::clickActivationSelfTest();
+        const auto clickActivationResult = LYNX_SELFTEST_CHECK (lynx::nativechild::clickActivationSelfTest());
         // round 190jy (queue item 44): the holes the native panels get under a docked editor drawn by the main window
-        const auto editorHolesResult = lynx::nativechild::editorHolesSelfTest();
+        const auto editorHolesResult = LYNX_SELFTEST_CHECK (lynx::nativechild::editorHolesSelfTest());
 
         // round 177b: automation lanes come back from a project (track, automation, height, folded)
         juce::String lanesResult = "OK";
@@ -13425,7 +13468,7 @@ private:
         // the Play one kept); 190ob's tracker volume automation (a channel Volume multiplier clip: kept point for point);
         // 190on's stacked lanes and palette are profile settings and 190og's .flm export keeps no settings (the song is the
         // same after an export). The 0.1.30 copy keeps every key but the three dropped ones and has exactly three lines
-        const auto autolinks190ovResult = runAutoLinks190ovCheck(); // round 190ov (src/AutoLinks190ovCheck.inc)
+        const auto autolinks190ovResult = LYNX_SELFTEST_CHECK (runAutoLinks190ovCheck()); // round 190ov (src/AutoLinks190ovCheck.inc)
         juce::String rollup031s5Result = "OK";
         selfTestBlock ([&] {
             auto song = lynx::Song::makeDefault();
@@ -14473,7 +14516,7 @@ private:
         // 860 px wide on its plugin tab, 568 on Misc): a Synth channel's window (docked look) on its plugin tab, then Misc
         // (another size), back (the first size again), and with the header hidden by the gear, each less the header
         // round 190qf (PR #260 by codewithamoako): FL 2026.2's effect slots, up to 25 per insert (src/Slots260Shot190qf.inc)
-        const auto slots260Result = slots260Checks ({});
+        const auto slots260Result = LYNX_SELFTEST_CHECK (slots260Checks ({}));
 
         juce::String perTab259Result = "OK";
         selfTestBlock ([&] {
@@ -14533,26 +14576,26 @@ private:
         });
 
         // hotfix 0.1.31.1 (round 190qp): a docked window's place in the dock's coordinates (src/HotfixUi190qp.inc)
-        const auto hotfixPlacesResult = hotfixPlaces190qpCheck();
+        const auto hotfixPlacesResult = LYNX_SELFTEST_CHECK (hotfixPlaces190qpCheck());
         // hotfix 0.1.31.2 (round 190ra): every list of the start page scrolled and painted (src/Hotfix190ra.inc)
-        const auto startPageScrollResult = startPageScroll190raCheck();
+        const auto startPageScrollResult = LYNX_SELFTEST_CHECK (startPageScroll190raCheck());
 
         // round 190pv (issue #258): a cloned channel's own automation clip drives its sound (src/Issue258Test.inc: the app's
         // engine, render-ahead off and on; Transistor Bass when FL Studio is here, LYNX Synth always)
         juce::String issue258Log;
-        const auto issue258Result = issue258Check (issue258Log);
+        const auto issue258Result = LYNX_SELFTEST_CHECK (issue258Check (issue258Log));
         // round 190qp (0.1.31.1, issue #253 / Discord): an imported FL project's mixer volume, send level and Fruity Filter
         // cutoff automation heard and shown through the app's engine, as imported, with a flat lane added and with the
         // clips moved into lanes, render-ahead off / on, Clip-launch's override (src/Hotfix190qpTest.inc)
         juce::String autolive190qpLog;
-        const auto autolive190qpResult = autoLiveCheck (autoLiveFlSong(), autolive190qpLog, 2, true);
+        const auto autolive190qpResult = LYNX_SELFTEST_CHECK (autoLiveCheck (autoLiveFlSong(), autolive190qpLog, 2, true));
         // round 190qs (issue #282): FL's trial mark travels with its plugin in Export to FL Studio (src/Issue282Check.inc)
         juce::String issue282Log;
-        const auto issue282Result = issue282Check (issue282Log);
+        const auto issue282Result = LYNX_SELFTEST_CHECK (issue282Check (issue282Log));
         // round 190qt (owner's option A): a project from an FL trial save goes back to FL as one (src/TrialMark190qtCheck.inc)
         // round 190rh: the FL natives without FL Studio (src/NoFl190rhCheck.inc)
         juce::String nofl190rhLog;
-        auto nofl190rhResult = noFl190rhCheck (nofl190rhLog);
+        auto nofl190rhResult = LYNX_SELFTEST_CHECK (noFl190rhCheck (nofl190rhLog));
         // round 190tf (rollup 0.1.33): Save a copy for LYNX SHARE 0.1.32 (src/Downgrade0132_190tfCheck.inc)
         juce::String downgrade0132Log;
         juce::String downgrade0132Result;
@@ -14564,18 +14607,18 @@ private:
         if (nofl190rhResult == "OK")
             nofl190rhResult = flFolder190rhCheck (nofl190rhLog);
         juce::String trialmark190qtLog;
-        const auto trialmark190qtResult = trialMark190qtCheck (trialmark190qtLog);
+        const auto trialmark190qtResult = LYNX_SELFTEST_CHECK (trialMark190qtCheck (trialmark190qtLog));
 
         // round 190qr (issues #274-#281): markers' Delete, the rack's time signature, FL's deepest zoom and the samples drawn
         // there, the zoom-around-the-song-position and gain-handle extras (src/Issues190qrCheck.inc)
         juce::String issues190qrLog;
-        const auto issues190qrResult = issues190qrCheck (issues190qrLog);
+        const auto issues190qrResult = LYNX_SELFTEST_CHECK (issues190qrCheck (issues190qrLog));
         // round 190rc (0.1.32 backlog): #288 native generator presets, ... (src/Backlog190rcCheck.inc)
         // round 190ri (0.1.32 community batch): track renders, transpose, scale box, Alt+C, clone names, unique samples
         juce::String community190riLog;
-        const auto community190riResult = community190riCheck (community190riLog);
+        const auto community190riResult = LYNX_SELFTEST_CHECK (community190riCheck (community190riLog));
         juce::String flParity190tcLog; // round 190tc: FL parity block D part 1 (src/FlParity190tcCheck.inc)
-        const auto flParity190tcResult = flParity190tcCheck (flParity190tcLog);
+        const auto flParity190tcResult = LYNX_SELFTEST_CHECK (flParity190tcCheck (flParity190tcLog));
         // round 190rw (0.1.32 Q1 part A): the song replaced under a held drag in every editor (src/Q1a190rwCheck.inc)
         juce::String q1a190rwResult;
         selfTestBlock ([&] {
@@ -14584,107 +14627,107 @@ private:
             q1aReport.deleteFile();
         });
         juce::String backlog190rcLog;
-        const auto backlog190rcResult = backlog190rcCheck (backlog190rcLog);
+        const auto backlog190rcResult = LYNX_SELFTEST_CHECK (backlog190rcCheck (backlog190rcLog));
         // round 190rm (0.1.32 import / export sweep): MIDI tempo map / chunks / meter, FLM losses, DAWproject samples (src/Iox190rmCheck.inc)
         juce::String iox190rmLog;
-        const auto iox190rmResult = iox190rmCheck (iox190rmLog);
+        const auto iox190rmResult = LYNX_SELFTEST_CHECK (iox190rmCheck (iox190rmLog));
         // round 190rt (issues #310 / #311): an existing clip linked from Link to controller; the voice block's tab of
         // 3x Osc, DX10, Granulizer and BeepMap (src/Issues190rtShot.inc)
         juce::String issues190rtLog;
-        const auto issues190rtResult = issues190rtCheck (issues190rtLog);
+        const auto issues190rtResult = LYNX_SELFTEST_CHECK (issues190rtCheck (issues190rtLog));
         // round 190rn (perf round 10): the undo history's memory cap (src/Perf190rnCheck.inc)
         juce::String perf190rnLog;
-        const auto perf190rnResult = perf190rnCheck (perf190rnLog);
+        const auto perf190rnResult = LYNX_SELFTEST_CHECK (perf190rnCheck (perf190rnLog));
         // round 190sb (stage Q2): FL's plugin database kept between starts (src/Perf190sbCheck.inc)
         juce::String perf190sbLog;
-        const auto perf190sbResult = perf190sbCheck (perf190sbLog);
+        const auto perf190sbResult = LYNX_SELFTEST_CHECK (perf190sbCheck (perf190sbLog));
         // round 190tg (QUEUE item 85): the disk caches' integrity check (src/CacheCheck190tgCheck.inc)
         juce::String cachecheck190tgLog;
-        const auto cachecheck190tgResult = cachecheck190tgCheck (cachecheck190tgLog);
+        const auto cachecheck190tgResult = LYNX_SELFTEST_CHECK (cachecheck190tgCheck (cachecheck190tgLog));
         juce::String resfix190zoCLog; // round 190zo-C: the long samples' cache writes, the RAM budget (src/ResFix190zoCCheck.inc)
-        const auto resfix190zoCResult = resfix190zoCCheck (resfix190zoCLog);
+        const auto resfix190zoCResult = LYNX_SELFTEST_CHECK (resfix190zoCCheck (resfix190zoCLog));
         juce::String resfix190zoDLog; // round 190zo-D: long samples in the FLM players, the .lynx open behind the panel (src/ResFix190zoDCheck.inc)
-        const auto resfix190zoDResult = resfix190zoDCheck (resfix190zoDLog);
+        const auto resfix190zoDResult = LYNX_SELFTEST_CHECK (resfix190zoDCheck (resfix190zoDLog));
         juce::String hosting190zoALog; // round 190zo-A: a Remote API edit with big hosted states (src/Hosting190zoACheck.inc)
-        const auto hosting190zoAResult = hosting190zoACheck (hosting190zoALog);
+        const auto hosting190zoAResult = LYNX_SELFTEST_CHECK (hosting190zoACheck (hosting190zoALog));
         juce::String issues190zsLog; // round 190zs: #521 / #522 plugin window titles, #524 Delta listen (src/Issues190zsCheck.inc)
-        const auto issues190zsResult = issues190zsCheck (issues190zsLog);
+        const auto issues190zsResult = LYNX_SELFTEST_CHECK (issues190zsCheck (issues190zsLog));
         juce::String issues191cLog; // round 191c: #529 scan bar, #530 menus on mixed-scale monitors (src/Issues191cCheck.inc)
-        const auto issues191cResult = issues191cCheck (issues191cLog);
+        const auto issues191cResult = LYNX_SELFTEST_CHECK (issues191cCheck (issues191cLog));
         juce::String round190zxLog; // round 190zx: #525, the Touch keyboard's label, MIDI remote control, eee64a / f3bb83 (src/Round190zxCheck.inc)
-        const auto round190zxResult = round190zxCheck (round190zxLog);
+        const auto round190zxResult = LYNX_SELFTEST_CHECK (round190zxCheck (round190zxLog));
         juce::String round190zzCLog; // round 190zz-C: OSC, the phone remote, chat cues / history, support once / monthly (src/Round190zzCCheck.inc)
-        const auto round190zzCResult = round190zzCCheck (round190zzCLog);
+        const auto round190zzCResult = LYNX_SELFTEST_CHECK (round190zzCCheck (round190zzCLog));
         juce::String round191daLog; // round 191d-A: NOTES-SWEEP A15c, B24, C8, C35, A15d (src/Round191dACheck.inc)
-        const auto round191daResult = round191daCheck (round191daLog);
+        const auto round191daResult = LYNX_SELFTEST_CHECK (round191daCheck (round191daLog));
         juce::String round191dBLog; // round 191d sub-round B: Cancel stops a project's reading (src/Round191dBCheck.inc)
-        const auto round191dBResult = round191dBCheck (round191dBLog);
+        const auto round191dBResult = LYNX_SELFTEST_CHECK (round191dBCheck (round191dBLog));
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
-        const auto undo190spResult = undo190spCheck (undo190spLog);
+        const auto undo190spResult = LYNX_SELFTEST_CHECK (undo190spCheck (undo190spLog));
         // round 190sk (Discord norenkae: "export to DAWproject does nothing"): the File menu's "..." items open their windows
         // through the real menu; DAWproject and FLM written through it (src/MenuWindows190skCheck.inc)
         juce::String menuwindows190skLog;
-        const auto menuwindows190skResult = menuWindows190skCheck (menuwindows190skLog);
+        const auto menuwindows190skResult = LYNX_SELFTEST_CHECK (menuWindows190skCheck (menuwindows190skLog));
         // round 190sk: audio2000's Linux issues #330-#342 (src/Issues330skCheck.inc)
         juce::String issues330skLog;
-        const auto issues330skResult = issues330skCheck (issues330skLog);
+        const auto issues330skResult = LYNX_SELFTEST_CHECK (issues330skCheck (issues330skLog));
         // round 190sq: yannik's #346 (desktop-entry field codes, "Could not open" names the path), #251 follow-up (the
         // project folder of "Always collect and save") and #347 (the drop outline follows an XWayland drag)
         juce::String yannik190sqLog;
-        const auto yannik190sqResult = yannik190sqCheck (yannik190sqLog);
+        const auto yannik190sqResult = LYNX_SELFTEST_CHECK (yannik190sqCheck (yannik190sqLog));
         // round 190xe (0.1.35, Live interop): translated Live devices kept through a .lynx save and written back to .als
         // (src/Als190xeCheck.inc)
         juce::String als190xeLog;
-        const auto als190xeResult = als190xeCheck (als190xeLog);
+        const auto als190xeResult = LYNX_SELFTEST_CHECK (als190xeCheck (als190xeLog));
         // round 190xp (0.1.35, formats batch B11): sample-file markers by content (src/Formats190xpCheck.inc)
         juce::String formats190xpLog;
-        const auto formats190xpResult = formats190xpCheck (formats190xpLog);
+        const auto formats190xpResult = LYNX_SELFTEST_CHECK (formats190xpCheck (formats190xpLog));
         // round 190sv: #334 (the XDND relay into a plugin's editor), #290 (touchpad pinch on Linux), #304 (command markers)
         juce::String batch334svLog;
-        const auto batch334svResult = batch334svCheck (batch334svLog);
+        const auto batch334svResult = LYNX_SELFTEST_CHECK (batch334svCheck (batch334svLog));
         // round 190ta: the 0.1.33 REA gap-hunt's small FL-exact fixes (src/Rea190taCheck.inc)
         juce::String rea190taLog;
-        const auto rea190taResult = rea190taCheck (rea190taLog);
+        const auto rea190taResult = LYNX_SELFTEST_CHECK (rea190taCheck (rea190taLog));
         // round 190td: the 0.1.33 details follow-ups (undo names per layout, the Esc switch, ...; src/Details190tdCheck.inc)
         juce::String details190tdLog;
-        const auto details190tdResult = details190tdCheck (details190tdLog);
+        const auto details190tdResult = LYNX_SELFTEST_CHECK (details190tdCheck (details190tdLog));
         // round 190ti: Slicex's pitch automation paths (FL 2026's), the Playlist's Add key marker (src/Round190tiCheck.inc)
         juce::String round190tiLog;
-        const auto round190tiResult = round190tiCheck (round190tiLog);
+        const auto round190tiResult = LYNX_SELFTEST_CHECK (round190tiCheck (round190tiLog));
         // round 190tn: the native effects' preset box and LYNX's own banks (issue #363, src/Round190tnCheck.inc)
         juce::String round190tnLog;
-        const auto round190tnResult = round190tnCheck (round190tnLog);
+        const auto round190tnResult = LYNX_SELFTEST_CHECK (round190tnCheck (round190tnLog));
         // round 190tp: track header drag / keys, Ctrl+V of the file manager's files, File › Import › Audio file... (src/Round190tpCheck.inc)
         juce::String round190tpLog;
-        const auto round190tpResult = round190tpCheck (round190tpLog);
+        const auto round190tpResult = LYNX_SELFTEST_CHECK (round190tpCheck (round190tpLog));
         // round 190tr: #300 Customize › Menus, #349 the defaults for clip fades and crossfades (src/Round190trCheck.inc)
         juce::String round190trLog;
-        const auto round190trResult = round190trCheck (round190trLog);
+        const auto round190trResult = LYNX_SELFTEST_CHECK (round190trCheck (round190trLog));
         // round 190tk: FL's automation timing for imported FL projects (src/Round190tkCheck.inc)
         juce::String round190tkLog;
-        const auto round190tkResult = round190tkCheck (round190tkLog);
+        const auto round190tkResult = LYNX_SELFTEST_CHECK (round190tkCheck (round190tkLog));
         // round 190tm: Reload re-reads the file, the Playlist ▾ Time markers, Song mode key markers, muted clips (src/Round190tmCheck.inc)
         juce::String round190tmLog;
-        const auto round190tmResult = round190tmCheck (round190tmLog);
+        const auto round190tmResult = LYNX_SELFTEST_CHECK (round190tmCheck (round190tmLog));
         // round 190to: FL's per-insert effects switch, the Master's / Current column's icons, Extra large (src/Round190toCheck.inc)
         juce::String round190toLog;
-        const auto round190toResult = round190toCheck (round190toLog);
+        const auto round190toResult = LYNX_SELFTEST_CHECK (round190toCheck (round190toLog));
         // round 190ub: #371, armed inserts record their routed audio without an input device (src/Round190ubCheck.inc)
         juce::String round190ubLog;
-        const auto round190ubResult = round190ubCheck (round190ubLog);
+        const auto round190ubResult = LYNX_SELFTEST_CHECK (round190ubCheck (round190ubLog));
         // round 190uk: issue #378, the keys each system keeps reach it (src/Round190ukCheck.inc)
         juce::String round190ukLog;
-        const auto round190ukResult = round190ukCheck (round190ukLog);
+        const auto round190ukResult = LYNX_SELFTEST_CHECK (round190ukCheck (round190ukLog));
         // round 190ua: issue #370, an effect dragged from a mixer slot onto another insert is copied (src/Round190uaCheck.inc)
         juce::String round190uaLog;
-        const auto round190uaResult = round190uaCheck (round190uaLog);
+        const auto round190uaResult = LYNX_SELFTEST_CHECK (round190uaCheck (round190uaLog));
         // round 190ud: #375, the live pitch on sounding notes and clips, M4A / AAC samples (src/Round190udCheck.inc)
         juce::String round190udLog;
-        const auto round190udResult = round190udCheck (round190udLog);
+        const auto round190udResult = LYNX_SELFTEST_CHECK (round190udCheck (round190udLog));
         // round 190un: #381, a tempo change never blocks the message thread on a long warped clip (src/Round190unCheck.inc)
         juce::String round190unLog;
-        const auto round190unResult = round190unCheck (round190unLog);
+        const auto round190unResult = LYNX_SELFTEST_CHECK (round190unCheck (round190unLog));
         // round 190uz: #397, the export sounds as playback does through FL natives on the Master (src/engine/Export397Test.cpp)
         juce::String round190uzLog;
         const auto round190uzResult = selfTestCall ([&round190uzLog] {
@@ -14699,57 +14742,57 @@ private:
         });
         // round 190vh: the Browser lists m4a / aac; every audio list equals sampleFileExtensions (src/Round190vhCheck.inc)
         juce::String round190vhLog;
-        const auto round190vhResult = round190vhCheck (round190vhLog);
+        const auto round190vhResult = LYNX_SELFTEST_CHECK (round190vhCheck (round190vhLog));
         // round 190wp: crash a07c8bfb's window-order loop, #478's sandbox channels (src/Bugs190wpCheck.inc)
         juce::String bugs190wpLog;
-        const auto bugs190wpResult = bugs190wpCheck (bugs190wpLog);
+        const auto bugs190wpResult = LYNX_SELFTEST_CHECK (bugs190wpCheck (bugs190wpLog));
         // round 190vl: #401 / #403 the quick tip's bubble under the pointer, the readout and Master row paths; #402 the dialogs at
         // small heights (src/Round190vlCheck.inc)
         juce::String round190vlLog;
-        const auto round190vlResult = round190vlCheck (round190vlLog);
+        const auto round190vlResult = LYNX_SELFTEST_CHECK (round190vlCheck (round190vlLog));
         // round 190vq: #411 the Piano roll Chopper, #407 Clone keeps names, #412 the shortcut set (src/Round190vqCheck.inc)
         juce::String round190vqLog;
-        const auto round190vqResult = round190vqCheck (round190vqLog);
+        const auto round190vqResult = LYNX_SELFTEST_CHECK (round190vqCheck (round190vqLog));
         // round 190wv: W4 P3, the layout saved off the message thread (src/Perf190wvCheck.inc)
         juce::String perf190wvLog;
-        const auto perf190wvResult = perf190wvCheck (perf190wvLog);
+        const auto perf190wvResult = LYNX_SELFTEST_CHECK (perf190wvCheck (perf190wvLog));
         // round 190vy: #437 the wheel gesture latch on the Theme page (src/Round190vyCheck.inc)
         juce::String round190vyLog;
-        const auto round190vyResult = round190vyCheck (round190vyLog);
+        const auto round190vyResult = LYNX_SELFTEST_CHECK (round190vyCheck (round190vyLog));
         // round 190wc: #457 the wheel setting, #459 / #460 the pins, #455 Simple's + and Add (src/Round190wcCheck.inc)
         juce::String round190wcLog;
-        const auto round190wcResult = round190wcCheck (round190wcLog);
+        const auto round190wcResult = LYNX_SELFTEST_CHECK (round190wcCheck (round190wcLog));
         // round 190wm: 0.1.35's second batch (src/Round190wmCheck.inc)
         juce::String round190wmLog;
-        const auto round190wmResult = round190wmCheck (round190wmLog);
+        const auto round190wmResult = LYNX_SELFTEST_CHECK (round190wmCheck (round190wmLog));
         // round 190wr (0.1.35 fix batch 4): the smart jobs, the smart tools in the palette and the guide (src/Round190wrCheck.inc)
         juce::String round190wrLog;
-        const auto round190wrResult = round190wrCheck (round190wrLog);
+        const auto round190wrResult = LYNX_SELFTEST_CHECK (round190wrCheck (round190wrLog));
         // round 190ws: the Clip-launch re-entry crash (0.1.32-0.1.34); every layout transition, 20 cycles (src/Round190wsCheck.inc)
         juce::String round190wsLog;
-        const auto round190wsResult = round190wsCheck (round190wsLog);
+        const auto round190wsResult = LYNX_SELFTEST_CHECK (round190wsCheck (round190wsLog));
         // round 190wt: 0.1.35 UX fix batch 5, audit W3 (src/Round190wtCheck.inc)
         juce::String round190wtLog;
-        const auto round190wtResult = round190wtCheck (round190wtLog);
+        const auto round190wtResult = LYNX_SELFTEST_CHECK (round190wtCheck (round190wtLog));
         // round 190xs: Braid's modulation matrix page (src/Braid190xsCheck.inc)
         juce::String braid190xsLog;
-        const auto braid190xsResult = braid190xsCheck (braid190xsLog);
+        const auto braid190xsResult = LYNX_SELFTEST_CHECK (braid190xsCheck (braid190xsLog));
         // round 190vt: the 0.1.34 REA quick wins, FL / Live / FL Studio Mobile (src/Round190vtCheck.inc)
         juce::String round190vtLog;
-        const auto round190vtResult = round190vtCheck (round190vtLog);
+        const auto round190vtResult = LYNX_SELFTEST_CHECK (round190vtCheck (round190vtLog));
         // round 190vm: the 0.1.34 UI round's app checks (src/Round190vmCheck.inc)
         juce::String round190vmLog;
-        const auto round190vmResult = round190vmCheck (round190vmLog);
+        const auto round190vmResult = LYNX_SELFTEST_CHECK (round190vmCheck (round190vmLog));
         // round 190xm: 0.1.35's GitHub issues batch (src/Round190xmCheck.inc)
         juce::String round190xmLog;
-        const auto round190xmResult = round190xmCheck (round190xmLog);
+        const auto round190xmResult = LYNX_SELFTEST_CHECK (round190xmCheck (round190xmLog));
         // round 190vu: issue #433, the safe start after a start that did not finish; the start-up project's fallbacks
         // (src/Round190vuCheck.inc)
         juce::String round190vuLog;
-        const auto round190vuResult = round190vuCheck (round190vuLog);
+        const auto round190vuResult = LYNX_SELFTEST_CHECK (round190vuCheck (round190vuLog));
         // round 190xd: the 0.1.35 stability batch 8 (src/Stab190xdCheck.inc)
         juce::String stab190xdLog;
-        const auto stab190xdResult = stab190xdCheck (stab190xdLog);
+        const auto stab190xdResult = LYNX_SELFTEST_CHECK (stab190xdCheck (stab190xdLog));
         // round 190vi: #400, every export and save into Unicode folders and file names (src/engine/UnicodePath190viTest.cpp)
         juce::String round190viLog;
         const auto round190viResult = selfTestCall ([&round190viLog] {
@@ -14758,257 +14801,257 @@ private:
         });
         // round 190ue: PR #373, FL's Save as window for a new project (src/Round190ueCheck.inc)
         juce::String round190ueLog;
-        const auto round190ueResult = round190ueCheck (round190ueLog);
+        const auto round190ueResult = LYNX_SELFTEST_CHECK (round190ueCheck (round190ueLog));
         // round 190xt: 0.1.35's FL-exact UX texts and the Clip-launch KLM gaps (src/Round190xtCheck.inc)
         juce::String round190xtLog;
-        const auto round190xtResult = round190xtCheck (round190xtLog);
+        const auto round190xtResult = LYNX_SELFTEST_CHECK (round190xtCheck (round190xtLog));
         // round 190xw: 0.1.35's layout model (B8) and round 190xt's UI leftovers (src/Round190xwCheck.inc)
         juce::String round190xwLog;
-        const auto round190xwResult = round190xwCheck (round190xwLog);
+        const auto round190xwResult = LYNX_SELFTEST_CHECK (round190xwCheck (round190xwLog));
         // round 190y0: issue #426's razor edits and two 190xw layout fix-ups (src/Round190y0Check.inc)
         juce::String round190y0Log;
-        const auto round190y0Result = round190y0Check (round190y0Log);
+        const auto round190y0Result = LYNX_SELFTEST_CHECK (round190y0Check (round190y0Log));
         // round 190y2: issue #426 part 2 (a range's stretch, several ranges) and 190xw's leftovers (src/Round190y2Check.inc)
         juce::String round190y2Log;
-        const auto round190y2Result = round190y2Check (round190y2Log);
+        const auto round190y2Result = LYNX_SELFTEST_CHECK (round190y2Check (round190y2Log));
         // round 190y6: issue #451, a Channel rack row's own step length (polyrhythm) and loop points in its steps (src/Round190y6Check.inc)
         juce::String round190y6Log;
-        const auto round190y6Result = round190y6Check (round190y6Log);
+        const auto round190y6Result = LYNX_SELFTEST_CHECK (round190y6Check (round190y6Log));
         // round 190ye: audit batch B13 (UI text, window behaviour) and the owner's X1-X4 (src/Round190yeCheck.inc)
         juce::String round190yeLog;
-        const auto round190yeResult = round190yeCheck (round190yeLog);
+        const auto round190yeResult = LYNX_SELFTEST_CHECK (round190yeCheck (round190yeLog));
         // round 190yo: audit batch B14 (FPC multi-sample drop, Drum Rack pad copy, chain Cut / Copy / Paste, zone menu, FLEX
         // stand-ins; src/Round190yoCheck.inc)
         juce::String round190yoLog;
-        const auto round190yoResult = round190yoCheck (round190yoLog);
+        const auto round190yoResult = LYNX_SELFTEST_CHECK (round190yoCheck (round190yoLog));
         // round 190yz: the FL Studio Mobile module pages of 18 more Pocket effects (src/PocketUi190yzCheck.inc)
         juce::String pocketui190yzLog;
-        const auto pocketui190yzResult = pocketUi190yzCheck (pocketui190yzLog);
+        const auto pocketui190yzResult = LYNX_SELFTEST_CHECK (pocketUi190yzCheck (pocketui190yzLog));
         // round 190yq: audit batch B13 (Show empty patterns, row hover, Edison's keys, FL's rescan hint; src/Round190yqCheck.inc)
         juce::String round190yqLog;
-        const auto round190yqResult = round190yqCheck (round190yqLog);
+        const auto round190yqResult = LYNX_SELFTEST_CHECK (round190yqCheck (round190yqLog));
         // round 190yr: 0.1.35 GitHub issues (#479 swing hint, #501 glide switch, #503 spacers, #504 denominator, #505 type-in
         // box, #508 silence at start; src/Round190yrCheck.inc)
         juce::String round190yrLog;
-        const auto round190yrResult = round190yrCheck (round190yrLog);
+        const auto round190yrResult = LYNX_SELFTEST_CHECK (round190yrCheck (round190yrLog));
         // round 190yv: audit B7 + B8 part 2 (mixer spacers #503, read-out glide #501, Light / High contrast, BooBass's table,
         // the Simple paste preview, the Clip-launch Arrangement's drop text; src/Round190yvCheck.inc)
         juce::String round190yvLog;
-        const auto round190yvResult = round190yvCheck (round190yvLog);
+        const auto round190yvResult = LYNX_SELFTEST_CHECK (round190yvCheck (round190yvLog));
         // round 190zc: audit B13 / B5 / B6 (views kept per project, the Session mixer's empty strip, the Remote control
         // order; src/Round190zcCheck.inc)
         juce::String round190zcLog;
-        const auto round190zcResult = round190zcCheck (round190zcLog);
+        const auto round190zcResult = LYNX_SELFTEST_CHECK (round190zcCheck (round190zcLog));
         // round 190zc-D: the Tools guide's toolbar / chord rows, glyphs, plugin when / where, detail pane, dimmed chips
         // (src/Round190zcDCheck.inc)
         juce::String round190zcDLog;
-        const auto round190zcDResult = round190zcDCheck (round190zcDLog);
+        const auto round190zcDResult = LYNX_SELFTEST_CHECK (round190zcDCheck (round190zcDLog));
         // round 190zc-W: 0.1.35 B13 tool windows (src/Round190zcWCheck.inc)
         juce::String round190zcWLog;
-        const auto round190zcWResult = round190zcWCheck (round190zcWLog);
+        const auto round190zcWResult = LYNX_SELFTEST_CHECK (round190zcWCheck (round190zcWLog));
         // round 190zo-B (audit 190zl finding 5): the Pro editors' paint shortcuts give the same pixels (src/Paint190zoBCheck.inc)
         juce::String paint190zoBLog;
-        const auto paint190zoBResult = paint190zoBCheck (paint190zoBLog);
+        const auto paint190zoBResult = LYNX_SELFTEST_CHECK (paint190zoBCheck (paint190zoBLog));
         // round 190zg-A: audit B7 + B8 part 3, layouts (Clip-launch new set, Live's header meters, Simple dock tabs, the
         // Sampler's starter kits, the Start page's task starters, the toolbar at 1280 px; src/Round190zgACheck.inc)
         juce::String round190zgALog;
-        const auto round190zgAResult = round190zgACheck (round190zgALog);
+        const auto round190zgAResult = LYNX_SELFTEST_CHECK (round190zgACheck (round190zgALog));
         // round 190zg-b: Audio editor / Tracker keys, palette context menus, screen-reader handlers, the Mixer's focus ring,
         // FL's rack options (src/Round190zgBCheck.inc)
         juce::String round190zgbLog;
-        const auto round190zgbResult = round190zgbCheck (round190zgbLog);
+        const auto round190zgbResult = LYNX_SELFTEST_CHECK (round190zgbCheck (round190zgbLog));
         // round 190zg-c: 0.1.35 UX part 3, the look (icon reference, alpha scale, Help links, Interface size hint; src/Round190zgCCheck.inc)
         juce::String round190zgcLog;
-        const auto round190zgcResult = round190zgcCheck (round190zgcLog);
+        const auto round190zgcResult = LYNX_SELFTEST_CHECK (round190zgcCheck (round190zgcLog));
         // round 190zn-B: issues #515 (a drag whose release the window manager took), #514 (the header knobs' menu), #516 (Hide /
         // Rename in the Find an effect list; src/Round190znBCheck.inc)
         juce::String round190znBLog;
-        const auto round190znBResult = round190znBCheck (round190znBLog);
+        const auto round190znBResult = LYNX_SELFTEST_CHECK (round190znBCheck (round190znBLog));
         juce::String pianoRoll190zsBLog; // round 190zs-B (issue #523): Porta toggle, note properties, drag strip
-        const auto pianoRoll190zsBResult = pianoRoll190zsBCheck (pianoRoll190zsBLog);
+        const auto pianoRoll190zsBResult = LYNX_SELFTEST_CHECK (pianoRoll190zsBCheck (pianoRoll190zsBLog));
         // round 190zp (lead): the Notes window's context keys, demo mode (src/Round190zpCheck.inc)
         juce::String round190zpLog;
-        const auto round190zpResult = round190zpCheck (round190zpLog);
+        const auto round190zpResult = LYNX_SELFTEST_CHECK (round190zpCheck (round190zpLog));
         // round 190zp-a: 0.1.35 UX part 4, the look (editor captions, Export window at 150 % Text size, error box titles,
         // the F1 sheet's columns; src/Round190zpACheck.inc)
         juce::String round190zpALog;
-        const auto round190zpAResult = round190zpACheck (round190zpALog, {}, false);
+        const auto round190zpAResult = LYNX_SELFTEST_CHECK (round190zpACheck (round190zpALog, {}, false));
         // round 190zp-B: Live's Link Tracks, the Session Overview strip, the clip grid's track width (src/Round190zpBCheck.inc)
         juce::String round190zpBLog;
-        const auto round190zpBResult = round190zpBCheck (round190zpBLog);
+        const auto round190zpBResult = LYNX_SELFTEST_CHECK (round190zpBCheck (round190zpBLog));
         // round 190zp-c: 0.1.35 UX part 4 sub-round C (Touch pads, tool windows per project, Mixer state, a11y, key captions,
         // Custom actions; src/Round190zpCCheck.inc)
         juce::String round190zpcLog;
-        const auto round190zpcResult = round190zpcCheck (round190zpcLog);
+        const auto round190zpcResult = LYNX_SELFTEST_CHECK (round190zpcCheck (round190zpcLog));
         // round 190yi: NOTES-SWEEP must-haves (welcome card wording, drop strip note, Plugin manager next steps, the report's
         // start mode; src/Round190yiCheck.inc)
         juce::String round190yiLog;
-        const auto round190yiResult = round190yiCheck (round190yiLog);
+        const auto round190yiResult = LYNX_SELFTEST_CHECK (round190yiCheck (round190yiLog));
         // round 190yl: audit batches B7 / B8 (Live's keys in Clip-launch, the clip grid's undo names, motion) and 190vp's S
         // owner questions (src/Round190ylCheck.inc)
         juce::String round190ylLog;
-        const auto round190ylResult = round190ylCheck (round190ylLog);
+        const auto round190ylResult = LYNX_SELFTEST_CHECK (round190ylCheck (round190ylLog));
         // round 190ug: the 0.1.34 Ableton Live study's .als clip envelopes and Create Follow Action Chain (src/Round190ugCheck.inc)
         juce::String round190ugLog;
-        const auto round190ugResult = round190ugCheck (round190ugLog);
+        const auto round190ugResult = LYNX_SELFTEST_CHECK (round190ugCheck (round190ugLog));
         // round 190tv: #364, FL's tempo digits, the target mixer track box, a wheel spin = one undo step (src/Round190tvCheck.inc)
         juce::String round190tvLog;
-        const auto round190tvResult = round190tvCheck (round190tvLog);
+        const auto round190tvResult = LYNX_SELFTEST_CHECK (round190tvCheck (round190tvLog));
         // round 190tx: #362, LMMS .mmp / .mmpz projects through the open path (src/Round190txCheck.inc)
         juce::String round190txLog;
-        const auto round190txResult = round190txCheck (round190txLog);
+        const auto round190txResult = LYNX_SELFTEST_CHECK (round190txCheck (round190txLog));
         // round 190sr: #350, #349, QUEUE 0.1.33 items 42 / 43 (src/SmallBugs190srCheck.inc)
         juce::String smallbugs190srLog;
-        const auto smallbugs190srResult = smallBugs190srCheck (smallbugs190srLog);
+        const auto smallbugs190srResult = LYNX_SELFTEST_CHECK (smallBugs190srCheck (smallbugs190srLog));
         // round 190sr: the quick wins (src/QuickWins190srCheck.inc)
         juce::String quickwins190srLog;
-        const auto quickwins190srResult = quickWins190srCheck (quickwins190srLog);
+        const auto quickwins190srResult = LYNX_SELFTEST_CHECK (quickWins190srCheck (quickwins190srLog));
         // round 190st: the Slice tool's line and Escape, issues #339 / #340 (src/AudioEdit190stShot.inc)
         juce::String audioedit190stLog;
-        const auto audioedit190stResult = audioedit190stCheck (audioedit190stLog);
+        const auto audioedit190stResult = LYNX_SELFTEST_CHECK (audioedit190stCheck (audioedit190stLog));
         // round 190sy: the Kick / Snare / Clap / Hat editors and docked rack windows (src/DrumSynth190syCheck.inc)
         juce::String drumsynth190syLog;
-        const auto drumsynth190syResult = drumSynth190syCheck (drumsynth190syLog);
+        const auto drumsynth190syResult = LYNX_SELFTEST_CHECK (drumSynth190syCheck (drumsynth190syLog));
         // round 190sw: #292 the routing cables, #322 macOS's menu bar, #289 the hardware outputs export (src/Batch292Check190sw.inc)
         juce::String batch292_190swLog;
-        const auto batch292_190swResult = batch292Check190sw (batch292_190swLog);
+        const auto batch292_190swResult = LYNX_SELFTEST_CHECK (batch292Check190sw (batch292_190swLog));
         // round 190te: #356 the latency-compensated transport (LYNX extra), item 58 XDND drops finished as accepted, item 82
         // the Playlist's Time markers › Delete (src/Round190teCheck.inc)
         juce::String round190teLog;
-        const auto round190teResult = round190teCheck (round190teLog);
+        const auto round190teResult = LYNX_SELFTEST_CHECK (round190teCheck (round190teLog));
         // round 190ts: sleep while stopped (Patcher graphs and built-in effects; src/Round190tsCheck.inc)
         juce::String round190tsLog;
-        const auto round190tsResult = round190tsCheck (round190tsLog);
+        const auto round190tsResult = LYNX_SELFTEST_CHECK (round190tsCheck (round190tsLog));
         // round 190ty: #369, the Chord helper reads the key from all the chords and the scale set (src/Round190tyCheck.inc)
         juce::String round190tyLog;
-        const auto round190tyResult = round190tyCheck (round190tyLog);
+        const auto round190tyResult = LYNX_SELFTEST_CHECK (round190tyCheck (round190tyLog));
         // round 190uc: #372, Newtone's knobs move; its preview / Send to Playlist through a 48 kHz / 1024 device (src/Round190ucCheck.inc)
         juce::String round190ucLog;
-        const auto round190ucResult = round190ucCheck (round190ucLog);
+        const auto round190ucResult = LYNX_SELFTEST_CHECK (round190ucCheck (round190ucLog));
         // round 190uf: Discord sidthenugget, stretched clips repeat right after their notes (src/Round190ufCheck.inc)
         juce::String round190ufLog;
-        const auto round190ufResult = round190ufCheck (round190ufLog);
+        const auto round190ufResult = LYNX_SELFTEST_CHECK (round190ufCheck (round190ufLog));
         // round 190ul: issue #379, text that doesn't fit is cut with "…", never squeezed (src/Round190ulCheck.inc)
         juce::String round190ulLog;
-        const auto round190ulResult = round190ulCheck (round190ulLog);
+        const auto round190ulResult = LYNX_SELFTEST_CHECK (round190ulCheck (round190ulLog));
         // round 190uy: the Online session version notice for 0.1.32 guests and hosts (src/Round190uyCheck.inc)
         juce::String round190uyLog;
-        const auto round190uyResult = round190uyCheck (round190uyLog);
+        const auto round190uyResult = LYNX_SELFTEST_CHECK (round190uyCheck (round190uyLog));
         // round 190vz: the version notice for a 0.1.33 peer (Diptych) and the gate that follows the downgrade steps (src/Round190vzCheck.inc)
         juce::String round190vzLog;
-        const auto round190vzResult = round190vzCheck (round190vzLog);
+        const auto round190vzResult = LYNX_SELFTEST_CHECK (round190vzCheck (round190vzLog));
         // round 190wx: 0.1.35 robustness, damaged files refused with a reason (src/Round190wxCheck.inc)
         juce::String round190wxLog;
-        const auto round190wxResult = round190wxCheck (round190wxLog);
+        const auto round190wxResult = LYNX_SELFTEST_CHECK (round190wxCheck (round190wxLog));
         // round 190xr: 0.1.35 batch B10, FL's Disk recording options, step-edit keys, offline mode (src/Round190xrCheck.inc)
         juce::String round190xrLog;
-        const auto round190xrResult = round190xrCheck (round190xrLog);
+        const auto round190xrResult = LYNX_SELFTEST_CHECK (round190xrCheck (round190xrLog));
         // round 190xv: 0.1.35 NOTES-SWEEP, the opt-in session counter (never sends here), CPU buffer hint, Master M / LRA (src/Round190xvCheck.inc)
         juce::String round190xvLog;
-        const auto round190xvResult = round190xvCheck (round190xvLog);
+        const auto round190xvResult = LYNX_SELFTEST_CHECK (round190xvCheck (round190xvLog));
         // round 190xy: issue #367, the audio clip tools Tame sibilance / Level the clip (src/ClipTools190xyCheck.inc)
         juce::String round190xyLog;
-        const auto round190xyResult = round190xyCheck (round190xyLog);
+        const auto round190xyResult = LYNX_SELFTEST_CHECK (round190xyCheck (round190xyLog));
         // round 190y1: issue #315 Create pre-FX volume automation, the Master phase panel, the waveform zoom, the Simple
         // layout's loudness panel (src/Round190y1Check.inc)
         juce::String round190y1Log;
-        const auto round190y1Result = round190y1Check (round190y1Log);
+        const auto round190y1Result = LYNX_SELFTEST_CHECK (round190y1Check (round190y1Log));
         // round 190y9: FL interop part 2, the Playlist's wheel gestures in the Pattern layout (src/Round190y9Check.inc)
         juce::String round190y9Log;
-        const auto round190y9Result = round190y9Check (round190y9Log);
+        const auto round190y9Result = LYNX_SELFTEST_CHECK (round190y9Check (round190y9Log));
         // issue #512 (round 190yw): the PipeWire buffer size kept across a restart (src/Issue512Check.inc)
         juce::String issue512Log;
-        const auto issue512Result = issue512Check (issue512Log);
+        const auto issue512Result = LYNX_SELFTEST_CHECK (issue512Check (issue512Log));
         // round 190ya: issue #289, the N-channel Master, the fold-down, the Surround Panner (src/Round190yaCheck.inc)
         juce::String round190yaLog;
-        const auto round190yaResult = round190yaCheck (round190yaLog);
+        const auto round190yaResult = LYNX_SELFTEST_CHECK (round190yaCheck (round190yaLog));
         // round 190yh: 64-bit float / multichannel WAV, the undecodable-sample report, the headless .dawproject / .zip open,
         // Move pattern's undo step (src/Formatsci190yhCheck.inc)
         juce::String formatsci190yhLog;
-        const auto formatsci190yhResult = formatsci190yhCheck (formatsci190yhLog);
+        const auto formatsci190yhResult = LYNX_SELFTEST_CHECK (formatsci190yhCheck (formatsci190yhLog));
         // round 190uo: issue #383, a plain click on the overview strip above the ruler leaves the view (src/Round190uoCheck.inc)
         juce::String round190uoLog;
-        const auto round190uoResult = round190uoCheck (round190uoLog);
+        const auto round190uoResult = LYNX_SELFTEST_CHECK (round190uoCheck (round190uoLog));
         // round 190up: PR #384, FL's Shift / Ctrl selection in the Piano roll and the PR's Shift extra (src/Round190upCheck.inc)
         juce::String round190upLog;
-        const auto round190upResult = round190upCheck (round190upLog);
+        const auto round190upResult = LYNX_SELFTEST_CHECK (round190upCheck (round190upLog));
         // round 190uq: Discord sidthenugget 12-03, the Simple layout's double-click, "+" row and Add menu; an empty Song mode
         // never wraps (src/Round190uqCheck.inc)
         juce::String round190uqLog;
-        const auto round190uqResult = round190uqCheck (round190uqLog);
+        const auto round190uqResult = LYNX_SELFTEST_CHECK (round190uqCheck (round190uqLog));
         // round 190ur: issues #385 (helper processes out of macOS's Dock / ⌘Tab) and #387 (the palette's Esc), src/Round190urCheck.inc
         juce::String round190urLog;
-        const auto round190urResult = round190urCheck (round190urLog);
+        const auto round190urResult = LYNX_SELFTEST_CHECK (round190urCheck (round190urLog));
         // round 190us: issue #388 (the font list in its own faces) and queue item 134 (Clip-launch plays on past the song's
         // end; the plugins' transport) (src/Round190usCheck.inc)
         juce::String round190usLog;
-        const auto round190usResult = round190usCheck (round190usLog);
+        const auto round190usResult = LYNX_SELFTEST_CHECK (round190usCheck (round190usLog));
         // round 190ve (rollup 0.1.34): JUCE fix 66, the arrow keys scroll a long menu or list (src/Round190veCheck.inc)
         juce::String round190veLog;
-        const auto round190veResult = round190veCheck (round190veLog);
+        const auto round190veResult = LYNX_SELFTEST_CHECK (round190veCheck (round190veLog));
         // round 190vg (0.1.34 block D): the Tools guide, Show me and the tour (src/Round190vgCheck.inc)
         juce::String round190vgLog;
-        const auto round190vgResult = round190vgCheck (round190vgLog);
+        const auto round190vgResult = LYNX_SELFTEST_CHECK (round190vgCheck (round190vgLog));
         // round 190vj (0.1.34 block C): the Analyse sample panel, Recent downloads, Get from a link (src/Round190vjCheck.inc)
         juce::String round190vjLog;
-        const auto round190vjResult = round190vjCheck (round190vjLog);
+        const auto round190vjResult = LYNX_SELFTEST_CHECK (round190vjCheck (round190vjLog));
         // round 190xa (0.1.35 "Get from a link" part C): Use in project, and in builds with it the user's downloader
         // (src/Round190xaCheck.inc)
         juce::String round190xaLog;
-        const auto round190xaResult = round190xaCheck (round190xaLog);
+        const auto round190xaResult = LYNX_SELFTEST_CHECK (round190xaCheck (round190xaLog));
         // round 190xc: Opus / WebM reading, and in builds with it the downloader's JavaScript runtime (src/Round190xcCheck.inc)
         juce::String round190xcLog;
-        const auto round190xcResult = round190xcCheck (round190xcLog);
+        const auto round190xcResult = LYNX_SELFTEST_CHECK (round190xcCheck (round190xcLog));
         // round 190vk (issue #398): Diptych, the dimension chorus (src/Round190vkCheck.inc)
         juce::String round190vkLog;
-        const auto round190vkResult = round190vkCheck (round190vkLog);
+        const auto round190vkResult = LYNX_SELFTEST_CHECK (round190vkCheck (round190vkLog));
         // round 190vo (rollup 0.1.34): Save a copy for LYNX SHARE 0.1.33 (src/Round190voCheck.inc)
         juce::String round190voLog;
-        const auto round190voResult = copyFor0133Check ({}, round190voLog);
+        const auto round190voResult = LYNX_SELFTEST_CHECK (copyFor0133Check ({}, round190voLog));
         // round 190zj: the copy for 0.1.33 and older drops 190yz's rack command mappings / Utility Live controls with a line
         // (src/Formats190zjCheck.inc)
         juce::String formats190zjLog;
-        const auto formats190zjResult = formats190zjCheck (formats190zjLog);
+        const auto formats190zjResult = LYNX_SELFTEST_CHECK (formats190zjCheck (formats190zjLog));
         // round 190zz-b: the Export window's MID box, the copy for 0.1.29, frozen stand-ins in older copies
         // (src/Formats190zzbCheck.inc)
         juce::String formats190zzbLog;
-        const auto formats190zzbResult = formats190zzbCheck (formats190zzbLog);
+        const auto formats190zzbResult = LYNX_SELFTEST_CHECK (formats190zzbCheck (formats190zzbLog));
         // round 190ut: #389 a linked track's M and the Mixer's switch, #390 the rack's selection knobs, item 132 FL's Playlist
         // Ctrl / Shift selection and Slice Shift (src/Round190utCheck.inc)
         juce::String round190utLog;
-        const auto round190utResult = round190utCheck (round190utLog);
+        const auto round190utResult = LYNX_SELFTEST_CHECK (round190utCheck (round190utLog));
         // round 190uv: issue #393, every text naming a key shows the platform's key (src/Round190uvCheck.inc)
         juce::String round190uvLog;
-        const auto round190uvResult = round190uvCheck (round190uvLog);
+        const auto round190uvResult = LYNX_SELFTEST_CHECK (round190uvCheck (round190uvLog));
 
         // round 190rb (0.1.32 quality release): the crash / memory fixes of the crash reports, the sanitizer build and the
         // UI monkey test (src/Qa190rbCheck.inc)
         juce::String qa190rbLog;
-        const auto qa190rbResult = qa190rbCheck (qa190rbLog);
+        const auto qa190rbResult = LYNX_SELFTEST_CHECK (qa190rbCheck (qa190rbLog));
         // round 190rv (0.1.32 open bug issues): #317 the native editors' header LED, #319 the pin keeps the window (src/Bugs190rvCheck.inc)
         juce::String bugs190rvLog;
-        const auto bugs190rvResult = bugs190rvCheck (bugs190rvLog);
+        const auto bugs190rvResult = LYNX_SELFTEST_CHECK (bugs190rvCheck (bugs190rvLog));
         // round 190sa (0.1.32 Q6): a sound dropped on the Simple timeline is a new track, the hint names the timeline (src/Q6Check190sa.inc)
         juce::String q6190saLog;
-        const auto q6190saResult = q6190saCheck (q6190saLog);
+        const auto q6190saResult = LYNX_SELFTEST_CHECK (q6190saCheck (q6190saLog));
         // round 190sg (issue #325): a sample dropped on an audio clip replaces its channel's sample, as FL (src/Issue325Check190sg.inc)
         juce::String issue325Log;
-        const auto issue325Result = issue325Check (issue325Log);
+        const auto issue325Result = LYNX_SELFTEST_CHECK (issue325Check (issue325Log));
         // round 190sj (issue #327): every key of the F1 shortcut sheet runs its key-map action in its panel (src/KeySheetCheck190sj.inc)
         juce::String keysheet190sjLog;
-        const auto keysheet190sjResult = keySheet190sjCheck (keysheet190sjLog);
+        const auto keysheet190sjResult = LYNX_SELFTEST_CHECK (keySheet190sjCheck (keysheet190sjLog));
         // round 190tb (0.1.33 details pass): FL's hint readouts, pointers and arrows (src/Details190tbCheck.inc)
         juce::String details190tbLog;
-        const auto details190tbResult = details190tbCheck (details190tbLog);
+        const auto details190tbResult = LYNX_SELFTEST_CHECK (details190tbCheck (details190tbLog));
         // round 190th (issue #359): what a plugin's child processes get from LYNX (src/Children190thCheck.inc)
         juce::String children190thLog;
-        const auto children190thResult = children190thCheck (children190thLog);
+        const auto children190thResult = LYNX_SELFTEST_CHECK (children190thCheck (children190thLog));
         // round 190tj (issue #358): the Notes window (src/Notes190tjCheck.inc)
         juce::String notes190tjLog;
-        const auto notes190tjResult = notes190tjCheck (notes190tjLog);
+        const auto notes190tjResult = LYNX_SELFTEST_CHECK (notes190tjCheck (notes190tjLog));
         // round 190rp (0.1.32 Q4, stability): src/Stab190rpCheck.inc
         juce::String stab190rpLog;
-        const auto stab190rpResult = stab190rpCheck (stab190rpLog);
+        const auto stab190rpResult = LYNX_SELFTEST_CHECK (stab190rpCheck (stab190rpLog));
 
         // round 190qh (research190qa R5, Mixer QoL): FL's rule for a switched-off slot through the app's own publish
         // (D2-MX9, REA 190qc: its latency leaves the plan at once, a muted insert keeps it), the theme's own meter
@@ -15078,7 +15121,7 @@ private:
         runFeel190qeTest ({}, {}, {}, &feel190qeResult);
         // round 190qg: every toolbar item on the toolbar or in its overflow at every preset, Interface size and width
         juce::String toolbar190qgLog;
-        const auto toolbar190qgResult = toolbar190qgCheck (toolbar190qgLog);
+        const auto toolbar190qgResult = LYNX_SELFTEST_CHECK (toolbar190qgCheck (toolbar190qgLog));
 
         // round 190qu (Discord 11-24): automation clips into lanes play what they played (held value between clips, the
         // control's own value before, FL's MIN / MAX), in the engine's first 1024 slots, and back into clips; FL's Split by
@@ -15742,8 +15785,8 @@ private:
         // look and feel, as in the app)
         auto& lookBefore = juce::LookAndFeel::getDefaultLookAndFeel();
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-        const auto fontsResult = lynx::theme::fontSelfTest();
-        auto paintCachesResult = lynx::theme::paintCacheSelfTest(); // (round 190gr)
+        const auto fontsResult = LYNX_SELFTEST_CHECK (lynx::theme::fontSelfTest());
+        auto paintCachesResult = LYNX_SELFTEST_CHECK (lynx::theme::paintCacheSelfTest()); // (round 190gr)
         if (paintCachesResult.startsWith ("OK")) // (round 190ki: the Pattern toolbar's cached FL tiles, the pixels of painting them straight)
         selfTestBlock ([&] {
             const auto tiles = lynx::flTileCacheSelfTest();
@@ -15833,6 +15876,7 @@ private:
         // the .flp export reports them; Capture automation writes the last gesture of each moved control in one undo step.
         juce::String trackstates190opResult = "OK";
         selfTestBlock ([&] {
+            const SelfTestPatternLayout patternLayout; // (round 191h: Pattern layout, lanes off, whatever ran before)
             lynx::Song song;
             song.mixer = lynx::Song::defaultMixer (4);
             song.bpm = 120.0;
@@ -16038,6 +16082,7 @@ private:
         // as before); a range Delete / Duplicate on two tracks changes only them and is one undo step, undone bit for bit.
         juce::String automodes190paResult = "OK";
         selfTestBlock ([&] {
+            const SelfTestPatternLayout patternLayout; // (round 191h: Pattern layout, lanes off, whatever ran before)
             const auto bar = (std::int64_t) 4 * lynx::ppq;
             lynx::Song song;
             song.mixer = lynx::Song::defaultMixer (4);
@@ -16384,7 +16429,7 @@ private:
                 rackauto190owResult = "ERROR copy for 0.1.28";
         });
 
-        const auto motionOverlayResult = lynx::ui::MotionOverlay::selfTest(); // (round 190ip)
+        const auto motionOverlayResult = LYNX_SELFTEST_CHECK (lynx::ui::MotionOverlay::selfTest()); // (round 190ip)
         // round 190bm (0.1.25 showed the Mixer and the Playlist black): their cached pictures shown on native and
         // software targets against straight paints (ui/PictureCheck.h; --picturetest runs more sizes and scales)
         juce::String picturesResult = "OK";
@@ -16415,13 +16460,13 @@ private:
                 juce::File (reportPath).replaceWithText ("(opening the editor of " + key + ")\n");
         });
         // round 190ci: a fault leaves a crash file, also on a stack Windows cannot walk (that FPC fault left none)
-        const auto faultResult = faultReportSelfTest();
-        const auto stemsResult = stemsSinglePassSelfTest(); // round 190gj
-        const auto exportFormatsResult = lynx::shortexport::formatsCheck(); // AIFF and M4A (owner decision D5)
-        const auto hotfix190qpWfResult = hotfix190qpWfCheck(); // round 190qp (0.1.31.1): track clips' notes, Export... with folders
-        const auto sweep190reResult = sweep190reSelfTest(); // round 190re: the 0.1.32 regression sweep's fast part (src/Sweep190re.inc)
-        const auto renderAgainResult = lynx::renderagain::check(); // round 190ou: offline renders made again
-        const auto determinismResult = lynx::determinism190po::check(); // round 190po: one render on any threads (Windows' x87)
+        const auto faultResult = LYNX_SELFTEST_CHECK (faultReportSelfTest());
+        const auto stemsResult = LYNX_SELFTEST_CHECK (stemsSinglePassSelfTest()); // round 190gj
+        const auto exportFormatsResult = LYNX_SELFTEST_CHECK (lynx::shortexport::formatsCheck()); // AIFF and M4A (owner decision D5)
+        const auto hotfix190qpWfResult = LYNX_SELFTEST_CHECK (hotfix190qpWfCheck()); // round 190qp (0.1.31.1): track clips' notes, Export... with folders
+        const auto sweep190reResult = LYNX_SELFTEST_CHECK (sweep190reSelfTest()); // round 190re: the 0.1.32 regression sweep's fast part (src/Sweep190re.inc)
+        const auto renderAgainResult = LYNX_SELFTEST_CHECK (lynx::renderagain::check()); // round 190ou: offline renders made again
+        const auto determinismResult = LYNX_SELFTEST_CHECK (lynx::determinism190po::check()); // round 190po: one render on any threads (Windows' x87)
         juce::LookAndFeel::setDefaultLookAndFeel (&lookBefore);
         const auto ok = editorsResult.startsWith ("OK") && ! faultResult.startsWith ("ERROR") && stemsResult == "OK" && exportFormatsResult.startsWith ("OK")
                         && mixerBasics == "OK" && fontsResult == "OK" && paintCachesResult.startsWith ("OK") && picturesResult == "OK" && audioOk && projectOk && trackModes122Ok && richOk && hwOutOk && hostKeysOk && pluginLevelsOk && flp168jOk && clipFades180dOk && blocksOk && takeoverOk && compOk && polyOk && latencyOk && preSendOk && lowLatencyOk && previewInTimeOk && substituteOk && patcherOk && rackResult == "OK" && nativesOk && undoOk && projectSaveOk && recordOk && recordUndoOk && cancelRecordOk && midiOk && packageOk
@@ -16455,7 +16500,7 @@ private:
                         && editorHolesResult.startsWith ("OK") && picker190qiResult == "OK";
 
         juce::String report;
-        report << "connections=" << offline.getNumGraphConnections() << "\n"
+        report << selfTestPlanLine() << "connections=" << offline.getNumGraphConnections() << "\n" // (round 191h: the group line first)
                << "peak=" << peak << "\n"
                << "stems_single_pass=" << stemsResult << "\n"
                << "export_formats=" << exportFormatsResult << "\n"
