@@ -28,6 +28,7 @@ inline constexpr const char* englishDisplay =
     "\042Clip-launch workflow: switch between clip view and device view\042 = \042Clip-launch layout: switch between clip view and device view\042\n"
     "\042The Simple workflow: tracks and a timeline, loops, pads and quick recording, all in one window. What would you like to do?\042 = \042The Simple layout: tracks and a timeline, loops, pads and quick recording, all in one window. What would you like to do?\042\n"
     "\042Simple workflow pad settings (mode, tone, release, group): {0}\042 = \042Simple layout pad settings (mode, tone, release, group): {0}\042\n"
+    "\042{0} one-knob effect(s) of the Simple workflow keep their settings but lose their one knob\042 = \042{0} one-knob effect(s) of the Simple layout keep their settings but lose their one knob\042\n"
     "\042Clip-launch workflow: show or hide the Info View\042 = \042Clip-launch layout: show or hide the Info View\042\n"
     "\n"
     "// round 190ri (issue #296): US English in what the app shows (colour -> color, centre -> center, grey -> gray, licence -> license...)\n"
