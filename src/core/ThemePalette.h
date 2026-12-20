@@ -173,8 +173,13 @@ ImageFit imageFitFromId (const std::string& id);
 // "channels.colors." / "pattern.defaultcolor" / "forms.eventeditform.playlist.track.background"): Tracks = the colour
 // drawn for Playlist tracks, mixer tracks and channels that have no colour of their own (FL's grey #485156 unless set).
 // The project keeps "no colour" (0): a theme changes the look, never the project's data.
-enum class Dot : int { selection = 0, highlight, mute, option, steps, meters, waves, text, tracks };
-constexpr int dotCount = 9;
+// Round 191m (issue #422, OCTAV3R: "the theme editor could change areas separately"): LYNX's area dots after FL's, in a
+// row of their own: the colour of the top bar, the Browser, the Mixer, and the title strips of instrument and effect
+// windows (0 = the tone LYNX works out from the theme: ui/Theme.h colour::areas).
+enum class Dot : int { selection = 0, highlight, mute, option, steps, meters, waves, text, tracks, topBar, browser, mixer, instruments, effects };
+constexpr int dotCount = 14;
+constexpr int flDotCount = 9;      // the first row: FL's dots (and Tracks)
+constexpr int firstAreaDot = 9;    // Dot::topBar
 const char* dotId (Dot dot); // "selection", "highlight", ... (the .lynxtheme keys)
 
 // A theme: what a .lynxtheme file holds and what Options › Theme edits.

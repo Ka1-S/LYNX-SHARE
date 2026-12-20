@@ -9448,6 +9448,12 @@ void RackRenderer::mixLiveInputTrack (const RackState& state, int t, bool record
     if (t == 0 ? track.monitor == InputMonitor::off
                : ! inputMonitored (track.monitor, liveInput->armed[(std::size_t) t].load (std::memory_order_relaxed), playing, recording))
         return;
+    // issue #468 (round 191m): the loop guard heard the output come back on the input (core/LoopGuard.h): held, as with
+    // monitoring off
+    if (liveInput->monitorHeld.load (std::memory_order_relaxed))
+        return;
+    if (first >= 0 && first + count <= 64)
+        liveInput->monitoredMask.fetch_or (((count > 1 ? 3ull : 1ull) << first), std::memory_order_relaxed);
 
     auto* dl = trackBuffer (t, 0);
     auto* dr = trackBuffer (t, 1);

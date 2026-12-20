@@ -50,8 +50,13 @@ juce::String githubUrl (const crashreport::ReportInput& input);
 void send (const juce::String& json, const juce::String& id, std::function<void (bool sent, const juce::String& message)> done = {});
 // The reports an earlier run could not send: one more try each (start-up)
 void retryPending();
-// Shutdown: give an upload in flight a moment, never block for long
+// Shutdown: give an upload in flight a moment (3 s), then stop it; the upload thread ends by itself (issue #517, round
+// 191m: it used to be killed at exit, which aborted LYNX), never block for long
 void shutdown();
+bool uploadThreadRunning(); // (after shutdown: false)
+// --selftest "round191m" C (issue #517): an upload to a local endpoint that never answers, then shutdown(): "OK" when it
+// returned in time, the thread ended and the report stayed for the next start (no try counted)
+juce::String shutdownCheck191m();
 // Synchronous upload, for `LYNX.exe --send-test-report` (returns "" on success, else the error)
 juce::String sendNow (const juce::String& json);
 juce::String endpoint(); // https://lynx-share.com/api/crash.php (LYNX_CRASH_ENDPOINT overrides, for tests)

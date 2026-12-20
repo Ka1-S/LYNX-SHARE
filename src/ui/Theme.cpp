@@ -3172,7 +3172,9 @@ void LookAndFeel::drawDocumentWindowTitleBar (juce::DocumentWindow& window, juce
     if (w * h == 0)
         return;
 
-    g.fillAll (bg1);
+    // round 191m (issue #422): a docked channel window's title (an instrument's) in the instrument windows' tone
+    const auto tone = (int) window.getProperties().getWithDefault ("lynxTitleTone", 0);
+    g.fillAll (tone != 0 ? colour::areas::pluginTitle (tone == 1) : bg1);
     g.setColour (border);
     g.fillRect (0, h - 1, w, 1);
 

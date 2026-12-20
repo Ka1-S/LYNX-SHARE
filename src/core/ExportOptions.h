@@ -174,6 +174,11 @@ struct Options
     bool songSections = false;
     // Issue #215 (round 190ng): the file name's template with wildcards (core/ExportNaming.h; "$project" = as before)
     std::string nameTemplate = "$project";
+    // Issue #483 (round 191m; not saved, set by the Export window as it starts a render): with several formats, what in
+    // the main file's name becomes what in another format's (the wildcards that depend on the format, $bitdepth /
+    // $bitdepthunit / $format, filled for that format: exportnaming::formatRename), by Format. Empty: the same name, as
+    // before.
+    std::vector<std::pair<std::string, std::string>> formatRenames;
 
     bool operator== (const Options&) const = default;
 };

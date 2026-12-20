@@ -2750,7 +2750,9 @@ public:
         using namespace theme;
         g.fillAll (colour::bg1);
         auto strip = getLocalBounds().removeFromTop (titleHeight);
-        g.setColour (colour::bg3);
+        // round 191m (issue #422, OCTAV3R's "4": the title strip as the Mixer's bar, one tone for instruments and another
+        // for effects; the LYNX extra "Each area keeps a tone of its own" off: bg3 as before; Settings › Theme's area dots)
+        g.setColour (colour::areas::pluginTitle (getContext().channel));
         g.fillRect (strip);
         g.setColour (colour::border);
         g.fillRect (strip.removeFromBottom (1));

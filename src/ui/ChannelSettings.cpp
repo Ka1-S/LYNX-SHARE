@@ -8849,6 +8849,7 @@ public:
             {
                 setTitleBarTextCentred (false);
                 getProperties().set ("lynxTitleTwoTone", true);
+                getProperties().set ("lynxTitleTone", modulation ? 0 : 1); // (round 191m, issue #422: the instrument windows' tone)
                 getProperties().set ("lynxTitleLeft", 44); // room for both titleMenu and headerToggle
                 titleMenu.onClick = [this, frame] { frame->showWrapperMenu (titleMenu); };
                 Component::addAndMakeVisible (titleMenu);

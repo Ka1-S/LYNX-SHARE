@@ -160,6 +160,12 @@ struct LiveInput
     // audio -> UI: peak of each insert's input source, monitored or not
     MeterBank meters;
 
+    // Issue #468 (round 191m, core/LoopGuard.h): the device input channels an insert monitored (bit c = channel c; the
+    // renderer adds them, the engine takes them after each block for the loop guard), and the guard's hold: while it is
+    // set, no insert hears a device input (as with monitoring off; meters, takes and taps go on)
+    std::atomic<std::uint64_t> monitoredMask { 0 };
+    std::atomic<bool> monitorHeld { false };
+
     // Recording taps (round 168x, issue #41: FL's "Record" positions after the input). While a take records insert
     // `track` at `point` (RecordSource), the renderer copies the insert's signal at that point into `data` (the audio
     // callback's block: sample i of the block at index i). The UI sets track / point before the takes are published

@@ -609,6 +609,15 @@
 #    (/usr/lib/lv2): on Arch / CachyOS / Fedora-style systems, where /usr/lib64 links to /usr/lib, lilv read every bundle
 #    a second time under the other name, on the message thread at start-up ("Duplicate plugin" for each plugin).
 
+# 490. (round 191m, issue #519: in Settings › Project the Tempo / Beats per bar / Default fade bars moved the page while
+#    the wheel set their value; numbers from 490 given by the coordinator) Every platform, juce_gui_basics/widgets/
+#    juce_Slider.cpp: a bar slider (LinearBar / LinearBarVertical) listens to its value box, so a wheel event over the box
+#    reached Slider::mouseWheelMove twice: once passed up by the box's own handler, then again as the box's listener. With
+#    the slider's own wheel off (LYNX's slider contract, ui/ValueControl.cpp, which turns the value and keeps the page
+#    still), the second call passed the event up once more, after the contract had put the page back, so the page moved
+#    with the value; and a page scroll over a bar went twice as far. The listener's copy is now ignored (JUCE's own wheel
+#    already skipped it by its time stamp).
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -781,6 +790,10 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("shortcuts with a menu open: the keys (fix 471)" "LYNX patch (round 191j, fix 471, issue #533): a shortcut closes"
             "        else if (! (lynxTypingNow() ? lynxMenuTypeAhead (key) || lynxMenuMnemonic (key) : lynxMenuMnemonic (key) || lynxMenuTypeAhead (key))) // LYNX patch (round 170a): accelerator letters; LYNX patch (round 190ib): type-to-jump after them|NL|        {|NL|            return false;|NL|        }"
             "        else if (! (lynxTypingNow() ? lynxMenuTypeAhead (key) || lynxMenuMnemonic (key) : lynxMenuMnemonic (key) || lynxMenuTypeAhead (key)) // LYNX patch (round 170a): accelerator letters; LYNX patch (round 190ib): type-to-jump after them|NL|                 && ! lynxShortcutLeaves (key)) // LYNX patch (round 191j, fix 471, issue #533): a shortcut closes the menu and runs|NL|        {|NL|            return false;|NL|        }")
+    elseif(file MATCHES "juce_Slider.cpp$")
+        lynx_juce_fix("a bar slider takes the wheel once (fix 490)" "LYNX patch (round 191m, fix 490, issue #519)"
+            "void Slider::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& wheel)|NL|{|NL|    if (! (isEnabled() && pimpl->mouseWheelMove (e, wheel)))"
+            "void Slider::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& wheel)|NL|{|NL|    // LYNX patch (round 191m, fix 490, issue #519): a bar slider listens to its value box (Pimpl::lookAndFeelChanged), so a wheel|NL|    // event over the box came here twice: passed up by the box's own handler, then as the box's listener. That copy is|NL|    // ignored: with the wheel off it passed the event up a second time (the page scrolled twice, and after LYNX's slider|NL|    // contract had kept it still); with the wheel on, the time stamp check below skipped it already.|NL|    if (e.eventComponent != this && e.eventComponent != nullptr && e.eventComponent == pimpl->valueBox.get())|NL|        return;|NL||NL|    if (! (isEnabled() && pimpl->mouseWheelMove (e, wheel)))")
     elseif(file MATCHES "juce_ListBox.cpp$")
         lynx_juce_fix("list type-to-jump: the hook" "LYNX patch (round 190ib, issue #182): type-to-jump"
             "bool ListBox::keyPressed (const KeyPress& key)|NL|{|NL|"
@@ -1468,6 +1481,7 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/mouse/juce_DragAndDropContainer.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/menus/juce_PopupMenu.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/widgets/juce_ListBox.cpp")
+    lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/widgets/juce_Slider.cpp") # (fix 490)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_Windowing_linux.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/desktop/juce_Displays.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_XWindowSystem_linux.cpp")

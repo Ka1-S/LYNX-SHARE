@@ -522,6 +522,11 @@ inline constexpr Item items[] = {
     { "audio.outputGuard", TR_NOOP ("Mixer"), TR_NOOP ("Output guard"),
       TR_NOOP ("On by default: when the sound turns invalid or runs away (far over 0 dBFS for a moment, as a filter or a feedback loop that blows up), the output is muted at once, every effect and plugin is reset (Stop sound), a notice says so, and the sound comes back once it is clean. A normal mix, however loud, is never touched. Off: the output is only clamped to full scale. Its only switch is here."),
       "ui-options.txt:outputGuard" },
+    // round 191m (issue #468, audio2000's armed-track loop): on by default; no sound changes unless the output comes back
+    // on a monitored input
+    { "audio.loopGuard", TR_NOOP ("Mixer"), TR_NOOP ("Input loop guard"),
+      TR_NOOP ("On by default: when what LYNX plays comes back on an input an armed track is listening to (the input is a monitor of the output, a loopback, or a microphone at the speakers), the input is no longer heard, so the sound can't go round and grow; a notice says so and has a button to hear the input again. Recording goes on. Off: the input is always heard as the track's monitoring says. Its only switch is here."),
+      "ui-options.txt:loopGuard" },
     // round 190zk (round 190zh's owner decision 1, core/Pdc.h automatedSlotFade): on by default, LYNX's crossfade as before;
     // off (and "FL-exact"): FL's step
     { "mixer.automatedSlotFade", TR_NOOP ("Mixer"), TR_NOOP ("Effect slots switched by automation fade (LYNX)"),
@@ -549,7 +554,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:panelFade" },
     // issue #422 (round 190xm, ui/Theme.h colour::areas): visual only, on by default
     { "appearance.areaTones", TR_NOOP ("Appearance"), TR_NOOP ("Each area keeps a tone of its own (LYNX)"),
-      TR_NOOP ("The top bar gets a baked-in band, the Browser a slightly deeper, cooler tint behind its names and the Mixer a deeper well with a lit top edge, so the areas stand apart. Worked out from the theme's colors. Off: one surface everywhere. Its only switch is here."),
+      TR_NOOP ("The top bar gets a baked-in band, the Browser a slightly deeper, cooler tint behind its names, the Mixer a deeper well with a lit top edge, and the title strips of plugin windows a cool tone for instruments and a warm one for effects, so the areas stand apart. Worked out from the theme's colors; Settings › Theme's area dots set an area's own color. Off: one surface everywhere. Its only switch is here."),
       "ui-options.txt:areaTones" },
     // issues #376 / #377 (round 190xm, core/ClipCues.h): visual only, on by default
     { "playlist.channelVolumeCue", TR_NOOP ("Playlist"), TR_NOOP ("Clips say when their channel is at -inf dB (LYNX)"),

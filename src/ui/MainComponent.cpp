@@ -10860,6 +10860,24 @@ void MainComponent::outputGuardTripped()
     ui::notify (notice);
 }
 
+// Issue #468 (round 191m): the input loop guard held the monitoring of every device input (core/LoopGuard.h): what LYNX
+// played came back on a monitored input (audio2000's case: ALSA's default input on PipeWire was the monitor of the output,
+// and a new Voice / audio track starts armed), so every sound went round and grew. The notice says what to change; its
+// button lets the input be heard again (the guard trips again if the loop is still there).
+void MainComponent::loopGuardTripped()
+{
+    ui::Notice notice;
+    notice.kind = ui::Notice::Kind::problem;
+    notice.id = "audio.loopGuard";
+    notice.text = tr ("The input is no longer heard: LYNX's own sound came back on the audio input and went round in a loop");
+    notice.detail = tr ("The input is a monitor of the output, a loopback or a microphone at the speakers. Choose another input in Settings › Audio, or use headphones. The switch: Settings › LYNX extras › Input loop guard.");
+    notice.actionText = tr ("Hear the input again");
+    notice.action = [this] { engine.resumeInputMonitoring(); };
+    notice.holdMs = 20000;
+    notice.help = "audio-setup";
+    ui::notify (notice);
+}
+
 // Issue #498 (round 190xm): Project info's working time runs as FL's (all the time the project is open) unless the LYNX
 // extra "Working time counts only while you work" is on: then it pauses while LYNX is in the background or after 5
 // minutes without input (playback and recording count as work). Checked once a second.
@@ -10944,6 +10962,8 @@ void MainComponent::timerCallback()
         outputGuardSeen = trips;
         outputGuardTripped();
     }
+    if (engine.loopGuardTick()) // issue #468 (round 191m): a monitored input brought the output back (core/LoopGuard.h)
+        loopGuardTripped();
     revealPanelUnderDrag(); // round 190mr (DF-34)
     // LYNX command markers (issue #304, round 190sv): a "!stop" marker stopped playback where it is; the rest of Stop (back
     // to where Play started) is done here. A "!metronome" marker switched the click: the button follows

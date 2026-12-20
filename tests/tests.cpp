@@ -18653,3 +18653,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Formats191hbTests.inc" // round 191h-B (0.1.35 leftover formats): OpenMPT mix levels, LMMS LADSPA effects / Kicker on natives
 #include "Ui191iTests.inc" // round 191i (0.1.35 leftover UI and views rows): the Picker panel's Sort › Audio / Automations
 #include "Issues191jTests.inc" // round 191j (issues #531 / #532 / #533): FL's "Infinite" = no length, names that are not UTF-8, LV2 folders through a link once, shortcuts with a menu open
+#include "Issues191mTests.inc" // round 191m (issues #468 input loop guard, #483 names per format, #519, #517)
