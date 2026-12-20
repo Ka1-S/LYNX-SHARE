@@ -246,6 +246,8 @@ int main (int argc, char** argv)
             std::ifstream f (argv[++i], std::ios::binary);
             const std::vector<std::uint8_t> bytes ((std::istreambuf_iterator<char> (f)), {});
             const auto state = fabfilter::parseState (bytes);
+            if (const char* rv = std::getenv ("LYNX_EFFECT_REV_SET")) // (round 191k-C: translators that read the slot's revision)
+                slot.engineRev = std::atoi (rv);
             const int n = translate != nullptr && state ? translate (*state, slot) : 0;
             std::printf ("translated %d parameters (state %s, %u values)\n", n, state ? "read" : "not read", state ? state->count : 0u);
             if (n == 0) // as a substitute slot that cannot read the state: the effect's defaults
