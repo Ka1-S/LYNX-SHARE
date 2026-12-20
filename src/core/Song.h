@@ -1639,10 +1639,10 @@ struct EffectSlot
     // Live law runs a state-variable filter and glides a moved cutoff across the block. Below 24 both play as before.
     // Also 24 (round 191a, E-determinism 242d6c): in an imported FL project the mixer calls FL's Transporter and EQUO once
     // per FL tick, as Fruity Squeeze at 23 (RackRenderer.cpp flTickCallKind24).
+    // (25 to 27: not used here; they are ChannelDef's.)
     // 28 (round 191g-A): Glow Leveler's Opto classic voicing keeps its side chain's 48 kHz response at the other rates (its
     // filters fitted once per rate to the 48 kHz design's level, VoiceMatch opto::Settings::rateSideChain; 48 kHz the
     // same bits; before, the cookbook design at the running rate heard 14.5 kHz 1.6 dB louder at 96 kHz).
-    // (25 to 27: not used here; they are ChannelDef's.)
     // (29 to 31: not used here; they are rounds 191h, 191i and 191j's.)
     // 32 (round 191k-A, owner decision A2): Timeprism spreads each spectral frame's work over the next hop and reports
     // that hop as latency to PDC (4096 + 1024 samples; core/Timeprism.h setRevision, spectral::Stft's deferred mode):
