@@ -2951,9 +2951,15 @@ public:
         {
             const auto i = args.indexOf ("--round191ntest");
             juce::String log, result;
+            // the optional plugin file (a .clap / .vst3 / .so / .dll that exists); anything else after the report is not
+            // one (CI's focused check passes a shots folder there)
+            juce::String plugin;
+            if (args.size() > i + 2 && ! args[i + 2].startsWith ("--"))
+                if (const juce::File f (args[i + 2].unquoted()); f.exists() && f.hasFileExtension ("clap;vst3;so;dll;component"))
+                    plugin = f.getFullPathName();
             try
             {
-                result = round191nCheck (log, args.size() > i + 2 && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String());
+                result = round191nCheck (log, plugin);
             }
             catch (const std::exception& e)
             {
