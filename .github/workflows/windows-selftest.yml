@@ -226,7 +226,9 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          $p = Start-Process bin\LYNX.exe -ArgumentList '--pdcreplantest191k', "$PWD\pdcreplan.txt", "$PWD\bin\fixtures\LYNX Test Heavy.vst3", '--buffer', '256', '--device', 'dummy' -Wait -PassThru
+          # (Start-Process joins the arguments with spaces: the plugin's path is quoted, as scripts/ci-hosting-gate.ps1 does)
+          $plugin = '"' + "$PWD\bin\fixtures\LYNX Test Heavy.vst3" + '"'
+          $p = Start-Process bin\LYNX.exe -ArgumentList '--pdcreplantest191k', "$PWD\pdcreplan.txt", $plugin, '--buffer', '256', '--device', 'dummy' -Wait -PassThru
           Get-Content pdcreplan.txt
           Get-Content pdcreplan.txt | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           if ($p.ExitCode -ne 0 -or -not (Select-String -Path pdcreplan.txt -Pattern '^result=OK' -Quiet)) { throw "--pdcreplantest191k failed (exit $($p.ExitCode))" }

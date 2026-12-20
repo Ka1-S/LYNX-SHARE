@@ -46,6 +46,14 @@
             made.add ("browser-fastscan.png");
             saveSnapshot (ui, folder.getChildFile ("browser-fastscan-window.png").getFullPathName());
             made.add ("browser-fastscan-window.png");
+            // the File menu around FL's place for "Delete unused files and save project" (after Save as template...)
+            const auto fileMenu = ui.getMenuForSnapshot (0); // (an iterator over a temporary menu would read freed items)
+            juce::StringArray items;
+            for (juce::PopupMenu::MenuItemIterator it (fileMenu); it.next();)
+                items.add (it.getItem().isSeparator ? juce::String ("---") : it.getItem().text);
+            const auto at = items.indexOf (lynx::tr ("Project files..."));
+            made.add ("File menu: " + (at < 0 ? juce::String ("NO Project files... item")
+                                              : items.joinIntoString (" | ", juce::jmax (0, at - 3), juce::jmin (6, items.size() - juce::jmax (0, at - 3)))));
         }
         {
             lynx::ProjectFilesActions actions;

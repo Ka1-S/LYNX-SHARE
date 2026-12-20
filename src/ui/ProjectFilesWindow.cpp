@@ -323,7 +323,13 @@ ProjectFilesInfo projectFilesSnapshotInfo()
 {
     ProjectFilesInfo info;
     info.projectName = "My song";
-    info.projectFile = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("LYNX").getChildFile ("Projects").getChildFile ("My song.lynx");
+    // (a made-up place, the same in every shot: not this computer's own folders)
+   #if JUCE_WINDOWS
+    const juce::String root ("C:\\Users\\Producer\\Documents\\LYNX\\Projects");
+   #else
+    const juce::String root ("/Users/producer/Documents/LYNX/Projects");
+   #endif
+    info.projectFile = juce::File (root).getChildFile ("My song.lynx");
     const auto folder = info.projectFile.getParentDirectory();
     auto at = [&folder] (const char* rel) { return folder.getChildFile (rel).getFullPathName().toStdString(); };
     info.entries = {
@@ -347,9 +353,10 @@ juce::String projectFilesSelfTest()
     actions.deleteUnusedAndSave = [&ran] { ++ran; };
     actions.collectAndSave = [&ran] { ++ran; };
     ProjectFilesPanel panel (info, actions);
+    // (software images: a native one on Windows (Direct2D) is drawn only when its Graphics ends, and the pixels are read here)
     for (const auto scale : { 1.0f, 1.5f })
     {
-        juce::Image image (juce::Image::ARGB, juce::roundToInt (760 * scale), juce::roundToInt (560 * scale), true);
+        juce::Image image (juce::Image::ARGB, juce::roundToInt (760 * scale), juce::roundToInt (560 * scale), true, juce::SoftwareImageType());
         juce::Graphics g (image);
         g.addTransform (juce::AffineTransform::scale (scale));
         panel.setBounds (0, 0, 760, 560);
@@ -358,9 +365,12 @@ juce::String projectFilesSelfTest()
     // every kind of row paints something; a row past the end paints nothing
     for (int row = 0; row <= (int) info.entries.size(); ++row)
     {
-        juce::Image image (juce::Image::ARGB, 700, 46, true);
-        juce::Graphics g (image);
-        const auto rows = panel.paintRowForTest (row, g, 700);
+        juce::Image image (juce::Image::ARGB, 700, 46, true, juce::SoftwareImageType());
+        int rows = 0;
+        {
+            juce::Graphics g (image);
+            rows = panel.paintRowForTest (row, g, 700);
+        }
         bool any = false;
         for (int y = 0; y < 46 && ! any; ++y)
             for (int x = 0; x < 700 && ! any; ++x)

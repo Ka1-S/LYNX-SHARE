@@ -30,14 +30,17 @@ TEST (follow191kb_project_files_lists_used_missing_and_unused_recordings)
     lynx::Song song;
     lynx::ChannelDef kick;
     kick.name = "Kick";
+    kick.instrument = lynx::InstrumentKind::sampler;
     kick.samplePath = "/proj/Samples/kick.wav";
     song.channels.push_back (kick);
     lynx::ChannelDef snare;
     snare.name = "Snare";
+    snare.instrument = lynx::InstrumentKind::sampler;
     snare.samplePath = "/old/drive/snare.wav";
     song.channels.push_back (snare);
     lynx::ChannelDef kick2;
     kick2.name = "Kick 2";
+    kick2.instrument = lynx::InstrumentKind::sampler;
     kick2.samplePath = "/proj/Samples/kick.wav"; // (one file, two users: listed once)
     song.channels.push_back (kick2);
 
