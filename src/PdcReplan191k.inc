@@ -446,7 +446,15 @@
         auto waited = std::make_shared<int> (0);
         auto edits = std::make_shared<std::function<void (int)>>();
         auto editMs = std::make_shared<std::array<std::vector<double>, 2>>();
-        *edits = [this, step, fail, timing, edits, editMs, finish] (int k) {
+        auto heavyLinesBefore = std::make_shared<int> (0); // (the plugin's log lines when the edits start)
+        auto heavyLinesSeen = std::make_shared<int> (0);   // (... and after the edit before, to tell which edit did what)
+        const auto heavyLines = [heavyLog] {
+            juce::StringArray lines;
+            heavyLog.readLines (lines);
+            lines.removeEmptyStrings();
+            return lines;
+        };
+        *edits = [this, step, fail, timing, edits, editMs, finish, heavyLinesBefore, heavyLinesSeen, heavyLines] (int k) {
             if (engine == nullptr)
                 return;
             // edits 1..10: the clip one beat later / earlier; 11..20: an insert in before insert 1, then out again
@@ -469,9 +477,35 @@
                 step ("PDC after the edits: " + juce::String (engine->getLatencySamples()) + " samples");
                 if (engine->getLatencySamples() < 512)
                     fail ("the plugin's latency is no longer compensated");
+                // a re-plan must keep the plugin's instance: no instance made by the 20 edits (an older instance let go is
+                // reported, not failed: it is not the one playing once a new one plays)
+                auto during = heavyLines();
+                if (during.size() > std::max (*heavyLinesSeen, *heavyLinesBefore))
+                {
+                    auto after = during;
+                    after.removeRange (0, std::max (*heavyLinesSeen, *heavyLinesBefore));
+                    step ("LYNX Test Heavy in the 400 ms after edit 20: " + after.joinIntoString (", "));
+                }
+                during.removeRange (0, *heavyLinesBefore);
+                step ("LYNX Test Heavy instances made or destroyed from edit 1 on: " + (during.isEmpty() ? juce::String ("none") : during.joinIntoString (", ")));
+                if (during.joinIntoString (" ").contains ("create"))
+                    fail ("the edits made the plugin again (its instance did not survive the re-plan)");
                 juce::Timer::callAfterDelay (1000, [finish] { (*finish)(); });
                 return;
             }
+            // (the plugin's log lines: those since the edit before came in the 400 ms after it, those the edit's own call made)
+            const auto newLines = [heavyLines, heavyLinesSeen, heavyLinesBefore] {
+                auto lines = heavyLines();
+                const auto seen = std::max (*heavyLinesSeen, *heavyLinesBefore);
+                *heavyLinesSeen = lines.size();
+                lines.removeRange (0, seen);
+                return lines.joinIntoString (", ");
+            };
+            const auto between = newLines();
+            if (between.isNotEmpty())
+                step ("LYNX Test Heavy " + (k == 1 ? juce::String ("while playing, before edit 1") : "in the 400 ms after edit " + juce::String (k - 1)) + ": " + between);
+            if (k == 1)
+                *heavyLinesBefore = *heavyLinesSeen; // (the edits' own lines start here)
             const auto t0 = juce::Time::getMillisecondCounterHiRes();
             juce::String what;
             if (k <= 10)
@@ -504,11 +538,13 @@
             const auto ms = juce::Time::getMillisecondCounterHiRes() - t0;
             (*editMs)[k <= 10 ? 0 : 1].push_back (ms);
             timing->edit.store (k, std::memory_order_release);
-            step ("edit " + juce::String (k) + ": " + what + "; " + juce::String (ms, 2) + " ms; PDC " + juce::String (engine->getLatencySamples()) + " samples");
+            const auto own = newLines();
+            step ("edit " + juce::String (k) + ": " + what + "; " + juce::String (ms, 2) + " ms; PDC " + juce::String (engine->getLatencySamples()) + " samples"
+                  + (own.isEmpty() ? juce::String() : "; LYNX Test Heavy in the edit's call: " + own));
             juce::Timer::callAfterDelay (400, [edits, k] { (*edits) (k + 1); });
         };
         auto start = std::make_shared<std::function<void()>>();
-        *start = [this, step, fail, timing, waited, start, edits, finish] {
+        *start = [this, step, fail, timing, waited, start, edits, finish, heavyLinesBefore, heavyLines] {
             if (engine == nullptr)
                 return;
             const auto latency = engine->getLatencySamples();
@@ -524,6 +560,8 @@
                 (*finish)();
                 return;
             }
+            *heavyLinesBefore = heavyLines().size();
+            step ("LYNX Test Heavy instances before the edits: " + heavyLines().joinIntoString (", "));
             engine->seek (0.0);
             engine->play();
             timing->recording.store (true, std::memory_order_release);
