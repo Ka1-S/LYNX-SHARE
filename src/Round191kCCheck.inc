@@ -65,9 +65,15 @@
         // ---- 191h D6: the 0.1.26 target
         {
             check ("D6 the targets, newest first, down to 0.1.26",
-                   olderlynx::releases().joinIntoString (" ") == "0.1.33 0.1.32 0.1.31 0.1.30 0.1.29 0.1.28 0.1.27 0.1.26");
-            const auto plain = olderlynx::forRelease (Song::makeDefault(), "0.1.26");
-            check ("D6 the default song: nothing lost", plain.ok && plain.lost.empty());
+                   olderlynx::releases().joinIntoString (" ") == "0.1.34 0.1.33 0.1.32 0.1.31 0.1.30 0.1.29 0.1.28 0.1.27 0.1.26");
+            // the default song: the 0.1.26 step adds no line to the 0.1.27 copy's (those are the older steps')
+            const auto plain = olderlynx::forRelease (Song::makeDefault(), "0.1.26"), plain127 = olderlynx::forRelease (Song::makeDefault(), "0.1.27");
+            juce::StringArray added;
+            for (const auto& l : plain.lost)
+                if (! linesOf (plain127).contains (juce::String (l.text)))
+                    added.add (juce::String (l.text));
+            log << "     default song, 0.1.27 copy: " << linesOf (plain127).replace ("\n", " | ") << "\n";
+            check ("D6 the default song: no 0.1.26 line" + (added.isEmpty() ? juce::String() : " (" + added.joinIntoString (" | ") + ")"), plain.ok && added.isEmpty());
             auto song = Song::makeDefault();
             song.channels[0].misc.levels.volume = 0.5f;
             song.channels[1].sampler.stretchMul = 2;
@@ -108,7 +114,7 @@
                 state[60] = 5;
                 c1->setProperty ("instrument", "threeosc");
                 c1->setProperty ("pluginState", juce::Base64::toBase64 (state.data(), state.size()));
-                for (const char* release : { "0.1.33", "0.1.26" })
+                for (const char* release : { "0.1.34", "0.1.33", "0.1.26" })
                 {
                     const auto copy = olderlynx::forRelease (juce::JSON::toString (json, true), release);
                     const auto text = linesOf (copy);
@@ -120,6 +126,87 @@
                                && text.contains ("3x Osc Free Run is not in that LYNX version") && ! copy.json.contains ("velocityTrackingFlm") && read
                                && decoded.getDataSize() == 60 && static_cast<const std::uint8_t*> (decoded.getData())[0] == 14);
                 }
+            }
+        }
+        // ---- D6 (the release prep's addition): the 0.1.34 target. A project with 0.1.35's additions: every 0.1.35 key
+        // goes with its line, the revisions are written as 0.1.34's (6 / 3), the Surround Panner keeps its slot as a
+        // switched-off Utility (the limiter after it stays in slot 2), the automation of a 0.1.35 target stays in its place
+        // as an unlinked clip, the channels and inserts keep their order. LYNX_191KC_DIR: the project and its copy are also
+        // written there (source.lynx, copy-0.1.34.lynx) for the check against the 0.1.34 binary (--convert190rm)
+        {
+            auto plain = olderlynx::forRelease (Song::makeDefault(), "0.1.34");
+            check ("D6 0.1.34: the newest target", olderlynx::releases()[0] == "0.1.34");
+            check ("D6 0.1.34: the default song loses nothing (" + linesOf (plain).replace ("\n", " | ") + ")", plain.ok && plain.lost.empty());
+            auto song = Song::makeDefault();
+            song.mixer.resize (juce::jmax<std::size_t> (song.mixer.size(), 3));
+            song.mixer[1].effects.clear();
+            song.mixer[1].effects.push_back (makeEffectSlot (EffectKind::surroundPanner));
+            song.mixer[1].effects.push_back (makeEffectSlot (EffectKind::limiter));
+            song.mixer[1].effects.back().sideTap = EffectSlot::SideTap::preFx;
+            song.mixer[1].effects.back().sidechain = 2;
+            song.mixer[2].effects.push_back (makeEffectSlot (EffectKind::fruityDelay3));
+            song.mixer[2].splitPan = true;
+            song.mixer[2].panLeft = -1.0f;
+            song.mixer[2].panRight = 1.0f;
+            song.masterChannels = 6;
+            song.swingEighths = true;
+            song.swing = 0.3f;
+            song.panLawDb = 1;
+            song.channels[4].velocityFx.on = true;
+            song.channels[4].velocityFx.random = 10.0f;
+            song.channels[0].mp3Gapless = true;
+            Automation swingClip;
+            swingClip.name = "Swing";
+            swingClip.target = { AutomationTargetKind::swing, 0, 0, 0 };
+            swingClip.points.push_back ({ 0, 0.2f, 0.0f });
+            swingClip.points.push_back ({ 3840, 0.8f, 0.0f });
+            Automation volClip;
+            volClip.name = "Vol";
+            volClip.target = { AutomationTargetKind::mixerVolume, 2, 0, 0 };
+            volClip.points.push_back ({ 0, 0.5f, 0.0f });
+            song.automations.push_back (swingClip);
+            song.automations.push_back (volClip);
+            const auto source = ProjectFile::toJson (song, false);
+            const auto copy = olderlynx::forRelease (source, "0.1.34");
+            const auto root = juce::JSON::parse (copy.json);
+            const auto text = linesOf (copy);
+            log << "     0.1.34 copy lines: " << text.replace ("\n", " | ") << "\n";
+            check ("D6 0.1.34: stamped 0.1.34", copy.ok && root["savedBy"].toString() == "0.1.34");
+            for (const auto* key : { "masterChannels", "swingEighths", "panLawDb", "velocityFx", "mp3Gapless", "splitPan", "sideTap", "surroundPanner" })
+                check (juce::String ("D6 0.1.34: no \"") + key + "\" in the copy", ! copy.json.contains (juce::String ("\"") + key + "\""));
+            check ("D6 0.1.34: the Surround Panner a switched-off Utility in slot 1, the limiter still in slot 2 with its side chain",
+                   root["mixer"][1]["effects"].size() == 2 && root["mixer"][1]["effects"][0]["kind"].toString() == "utility"
+                       && ! (bool) root["mixer"][1]["effects"][0]["on"] && root["mixer"][1]["effects"][1]["kind"].toString() == "limiter"
+                       && (int) root["mixer"][1]["effects"][1]["sidechain"] == 2 && root["mixer"][2]["effects"][0]["kind"].toString() == "fruityDelay3");
+            bool revisions = true;
+            for (const auto& c : *root["channels"].getArray())
+                revisions = revisions && (int) c.getProperty ("engineRev", 0) <= 6;
+            for (const auto& m : *root["mixer"].getArray())
+                if (const auto* fx = m["effects"].getArray())
+                    for (const auto& e : *fx)
+                        revisions = revisions && (int) e.getProperty ("engineRev", 0) <= 3;
+            check ("D6 0.1.34: channels at revision 6 or below, effects at 3 or below (0.1.34's)", revisions);
+            check ("D6 0.1.34: the swing clip stays first, unlinked; the volume clip second, linked",
+                   root["automations"].size() == 2 && root["automations"][0]["target"][0].toString() == "none"
+                       && root["automations"][1]["target"][0].toString() == "mixerVolume");
+            for (const auto* line : { "The Surround Panner is not in this release", "The Master's channels (5.1 / 7.1)", "Swing on eighths",
+                                      "The dB pan laws", "The Velocity slot", "MP3 sample(s) play with the encoder's delay",
+                                      "Split Stereo Pan Mode", "Side chains taken before or after the effects",
+                                      "automation clip(s), links or mappings of the mixer's stereo" })
+                check (juce::String ("D6 0.1.34 line: ") + line, text.contains (line));
+            juce::String why;
+            const auto back = ProjectFile::fromJson (copy.json, why);
+            bool same = back && back->channels.size() == song.channels.size() && back->mixer.size() == song.mixer.size();
+            for (std::size_t c = 0; same && c < song.channels.size(); ++c)
+                same = back->channels[c].name == song.channels[c].name && back->channels[c].instrument == song.channels[c].instrument;
+            for (std::size_t t = 0; same && t < song.mixer.size(); ++t)
+                same = back->mixer[t].effects.size() == song.mixer[t].effects.size();
+            check ("D6 0.1.34: the copy reads in this build with the same channels and slot counts", same);
+            if (const auto dir = juce::SystemStats::getEnvironmentVariable ("LYNX_191KC_DIR", {}); dir.isNotEmpty())
+            {
+                juce::File (dir).createDirectory();
+                juce::File (dir).getChildFile ("source.lynx").replaceWithText (source);
+                juce::File (dir).getChildFile ("copy-0.1.34.lynx").replaceWithText (copy.json);
             }
         }
         return result;
