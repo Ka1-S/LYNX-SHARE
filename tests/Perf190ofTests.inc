@@ -115,6 +115,7 @@ TEST (perf190of_split_meter_counts_the_live_part_and_the_part_rendered_ahead)
         rig.block (cb, start, n, tps, a, b);
         callbackNs += (double) std::chrono::duration_cast<std::chrono::nanoseconds> (std::chrono::steady_clock::now() - t0).count();
     });
+    rig.ahead.halt(); // (round 191f: the thread stops adding to aheadNs, so the reader below sees the same counts; CI clang++ met it mid-block)
     const auto& st = rig.ahead.stats();
     const auto audio = st.audioNs.load(), live = st.liveNs.load(), ahead = st.aheadNs.load();
     // the audio: every sample the callback rendered
