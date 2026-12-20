@@ -29,13 +29,20 @@ TEST (issues191j_latin1_names_are_not_utf8)
 #if ! defined(_WIN32)
     const auto dir = std::filesystem::temp_directory_path() / ("lynx191j-names-" + std::to_string ((long) ::getpid()));
     std::filesystem::create_directories (dir);
+    int notUtf8Made = 0; // (round 191f: macOS's APFS refuses a name that is not UTF-8 (EILSEQ): nothing to skip there)
     for (const char* name : { "Voil\xe0 take.wav", "ok.wav", "Voil\xc3\xa0 take.wav" })
         if (const auto fd = ::open ((dir.string() + "/" + name).c_str(), O_CREAT | O_WRONLY, 0644); fd >= 0)
+        {
             ::close (fd);
+            notUtf8Made += utf8text::valid (name) ? 0 : 1;
+        }
     int skipped = 0;
     const auto names = search::listFolderNames (dir.string(), nullptr, &skipped);
     CHECK (names.size() == 2);
-    CHECK (skipped == 1);
+    CHECK (skipped == notUtf8Made);
+#if defined(__linux__)
+    CHECK (notUtf8Made == 1); // (Linux keeps any bytes: the case #532 met)
+#endif
     std::error_code ec;
     std::filesystem::remove_all (dir, ec);
 #endif
