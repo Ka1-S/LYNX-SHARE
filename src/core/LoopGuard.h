@@ -21,7 +21,7 @@
 //    in[k + L] with out[k] cannot tell a microphone from a loop. The partial correlation can: in[k + L] with out[k] once
 //    in[k - p] is accounted for. A microphone's later input owes the output nothing beyond the input itself (about 0);
 //    in a loop the later input IS the output (about 1, however far the loop has grown).
-// Two analyses in a row at the same lag (within 2 samples) with a partial correlation of at least 0.6 and a plain one of
+// Two analyses in a row of one input at the same lag (within 2 samples, or a whole number of round trips apart) with a partial correlation of at least 0.6 and a plain one of
 // at least 0.8 (a loop through a monitor of the output is a copy: about 1; a microphone that hears the speakers stays
 // lower), both signals over -60 dBFS, trip the guard: the monitoring of every device input is held (the inserts are fed as with monitoring off;
 // recording, meters and the takes go on), and the message thread says so. It stays held until the device restarts or
@@ -199,11 +199,14 @@ public:
     }
 
     // ---- message thread -----------------------------------------------------------------------------------------------
-    // The newest half second of every input monitored all through it: the verdict of the one that looks most like a loop.
+    // The newest half second of every input monitored all through it, each judged on its own (`slotVerdicts`); the
+    // verdict of the one that looks most like a loop.
     Verdict analyse()
     {
         Verdict best;
         const auto w = writeIndex.load (std::memory_order_acquire);
+        for (auto& v : slotVerdicts)
+            v = {};
         if (w < (std::int64_t) history)
             return best;
         out.resize ((std::size_t) history);
@@ -223,30 +226,44 @@ public:
             outRead = true;
             // (the output window ends maxLag samples before the newest one, so every lag has its input)
             const auto v = detail::judge (in.data(), out.data());
+            slotVerdicts[sl] = v;
             if (! best.enough || (v.enough && ((v.loop() && ! best.loop()) || (v.loop() == best.loop() && v.partial > best.partial))))
                 best = v;
         }
         return best;
     }
 
-    // An analysis when there is new data; true when the guard trips now. Call it about ten times a second.
+    // An analysis when there is new data; true when the guard trips now. Call it about ten times a second. Each input is
+    // followed on its own: two analyses in a row of the same input at the same lag trip it.
     bool update()
     {
         if (held.load (std::memory_order_relaxed) || ! enabled().load (std::memory_order_relaxed))
         {
-            hits = 0;
+            slotHits = {};
             return false;
         }
         const auto w = writeIndex.load (std::memory_order_acquire);
         if (w == analysedAt)
             return false;
         analysedAt = w;
-        const auto lagBefore = last.lag;
+        const auto lagsBefore = slotLags;
         last = analyse();
-        hits = ! last.loop() ? 0 : hits > 0 && std::abs (last.lag - lagBefore) <= 2 ? hits + 1 : 1; // (the same round trip each time)
-        if (hits < hitsToTrip)
+        bool trip = false;
+        for (std::size_t sl = 0; sl < slots; ++sl)
+        {
+            const auto& v = slotVerdicts[sl];
+            auto& h = slotHits[sl];
+            h = ! v.loop() ? 0 : h > 0 && sameRoundTrip (v.lag, lagsBefore[sl]) ? h + 1 : 1; // (the same round trip each time)
+            slotLags[sl] = v.lag;
+            if (h >= hitsToTrip)
+            {
+                trip = true;
+                last = v;
+            }
+        }
+        if (! trip)
             return false;
-        hits = 0;
+        slotHits = {};
         held.store (true, std::memory_order_relaxed);
         trips.fetch_add (1, std::memory_order_relaxed);
         return true;
@@ -261,9 +278,20 @@ public:
     void resume() noexcept
     {
         held.store (false, std::memory_order_relaxed);
-        hits = 0;
+        slotHits = {};
         for (auto& r : runs)
             r.store (0, std::memory_order_relaxed);
+    }
+
+    // Two lags of one loop: the same (within 2 samples), or one a whole number of round trips of the other (a sound that
+    // went round twice matches the output two round trips back as well)
+    static bool sameRoundTrip (int a, int b) noexcept
+    {
+        if (a <= 0 || b <= 0)
+            return false;
+        const auto big = std::max (a, b), small = std::min (a, b);
+        const auto times = (int) std::lround ((double) big / (double) small);
+        return times >= 1 && std::abs (big - times * small) <= 2 * times;
     }
 
 private:
@@ -282,7 +310,8 @@ private:
     std::atomic<std::uint32_t> trips { 0 };
     // message thread
     std::int64_t analysedAt = -1;
-    int hits = 0;
+    std::array<int, slots> slotHits {}, slotLags {};
+    std::array<Verdict, slots> slotVerdicts {};
     Verdict last;
     std::vector<float> in, out;
 };

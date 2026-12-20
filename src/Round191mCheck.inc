@@ -225,7 +225,7 @@
                     for (int k = 0; k < 3 && safe != nullptr; ++k)
                         peer->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, at, t + 500 + 40 * k,
                                                 { 0.0f, up ? 0.2f : -0.2f, false, false, false });
-                    settle (10);
+                    settle (350); // (Settings pages scroll smoothly: where the page ends up, not where it is mid-way)
                     if (safe == nullptr)
                         continue;
                     const auto name = tabs->getTabNames()[tab] + " / " + (s->getTitle().isNotEmpty() ? s->getTitle() : s->getName().isNotEmpty() ? s->getName() : juce::String (sliders));
@@ -235,7 +235,7 @@
                         unturned.add (name);
                     s->setValue (before, juce::sendNotificationSync); // (the setting as it was)
                     // the Project page's Tempo bar: a page scroll that started on the page and reaches it goes on as far as
-                    // over the page itself (JUCE passed it up twice: twice as far)
+                    // over the page itself (the bar's value box drops the wheel: the slider contract passes it up, JUCE fix 490)
                     if (isBar && view != nullptr && ! scrollOverBarChecked && view->canScrollVertically())
                     {
                         const auto blank = panel->getLocalPoint (view, juce::Point<int> (view->getViewWidth() - 6, 4)).toFloat();
@@ -244,6 +244,7 @@
                         t += 2000;
                         peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, blank, {}, 0.0f, 0.0f, t);
                         peer->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, blank, t + 500, { 0.0f, -0.02f, false, false, false });
+                        settle (350);
                         const auto overBlank = view->getViewPositionY();
                         if (s != nullptr && s->isShowing() && view->getScreenBounds().reduced (2).contains (s->getScreenBounds().getCentre()))
                         {
@@ -251,10 +252,11 @@
                             const auto barAt = panel->getLocalPoint (s, s->getLocalBounds().getCentre()).toFloat();
                             const auto value = s->getValue();
                             peer->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, barAt, t + 540, { 0.0f, -0.02f, false, false, false });
+                            settle (350);
                             const auto overBar = view->getViewPositionY() - overBlank;
                             const auto room = view->getViewedComponent()->getHeight() - view->getViewHeight();
                             // (as far again, or to the page's end)
-                            scrollOverBar = overBlank > 0 && (overBar == overBlank || (overBar > 0 && overBlank + overBar == room)) && s->getValue() == value;
+                            scrollOverBar = overBlank > 0 && (std::abs (overBar - overBlank) <= 2 || (overBar > 0 && overBlank + overBar == room)) && s->getValue() == value;
                             log << "  page scroll: " << overBlank << " px over the page, then " << overBar << " px over the bar (room " << room << " px)\n";
                         }
                         settle (900); // (a page scroll holds the knobs' wheel for a moment: ui::wheelScrolling)
