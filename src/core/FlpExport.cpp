@@ -1383,6 +1383,12 @@ struct Converter
                     c.pluginState = dance::toFl (*dancer, options.flFactoryData);
             if (c.pluginState.empty() && def.instrument == InstrumentKind::threeosc)
                 c.pluginState = defaultThreeOscState();
+            // (round 191k-A: LYNX's version-15 3x Osc state, Free Run, goes to FL as the version 14 FL's plugin writes)
+            if (def.instrument == InstrumentKind::threeosc && c.pluginState.size() == 464 && c.pluginState[0] == 15)
+            {
+                c.pluginState.resize (460);
+                c.pluginState[0] = 14;
+            }
             if (def.instrument == InstrumentKind::boobass && ! (originMatches (def) && ! def.flOrigin.state.empty()))
             {
                 c.pluginState = { 1, 0, 0, 0 };

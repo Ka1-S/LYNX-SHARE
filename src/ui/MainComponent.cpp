@@ -235,6 +235,7 @@
 #include "ui/LynxWindows.h"     // issue #232 stage 2 (round 190nz)
 #include "ui/WindowClipboard.h"
 #include "core/SafeNumbers.h"
+#include "ui/ProjectFilesWindow.h" // round 191k-B (191h D4): File › Project files...
 
 #if JUCE_PLUGINHOST_VST3
 namespace juce
@@ -243,6 +244,13 @@ namespace juce
 extern void (*lynxVst3ParamMenuHook) (AudioPluginInstance&, int, PopupMenu&);
 } // namespace juce
 #endif
+
+// round 191k-B (191h D3): Add › Refresh plugin list (fast scan) was asked; the scan's end shows FL's "Fast scan completed" box
+static bool& fastScanFromMenu191k()
+{
+    static bool asked = false;
+    return asked;
+}
 
 namespace lynx
 {
@@ -10979,9 +10987,21 @@ void MainComponent::timerCallback()
     if (const auto scan = engine.getPluginHost().backgroundScan(); scan.finished != scansSeen)
     {
         scansSeen = scan.finished;
-        ui::postHint ({ scan.found == 1 ? tr ("Plugin scan finished: 1 new plugin.")
-                                        : tr ("Plugin scan finished: {0} new plugins.", { juce::String (scan.found) }), {}, false, false },
-                      6000);
+        if (std::exchange (fastScanFromMenu191k(), false))
+        {
+            // round 191k-B (191h D3): FL's box at the end of Add › Refresh plugin list (fast scan) ("Fast scan completed|The
+            // plugins found in standard and custom search folders have been added to the Browser in |Plugin database\Installed|.
+            // Plugins have not been verified as working or categorized.", FLEngine); the Browser lists them at once
+            browser.pluginDatabaseChanged();
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Fast scan completed"),
+                                                    tr ("The plugins found in the plugin folders have been added to the Browser in Plugin database > Installed. "
+                                                        "Plugins have not been verified as working or categorized."),
+                                                    {}, this);
+        }
+        else
+            ui::postHint ({ scan.found == 1 ? tr ("Plugin scan finished: 1 new plugin.")
+                                            : tr ("Plugin scan finished: {0} new plugins.", { juce::String (scan.found) }), {}, false, false },
+                          6000);
     }
 
     // round 190gg (B4, Linux / macOS): a hosted plugin's own thread faulted; that thread was parked, and every instance
@@ -11522,6 +11542,45 @@ void MainComponent::deleteUnusedRecordingsAndSave()
                          }
                          safe->save (false);
                      });
+}
+
+// round 191k-B (191h D4): File › Project files... (ui/ProjectFilesWindow.h): the samples the project uses (missing ones
+// marked) and its recordings nothing uses, with FL's clean-up actions as this window's own items run them
+void MainComponent::showProjectFiles191k()
+{
+    auto safe = juce::Component::SafePointer<MainComponent> (this);
+    auto gather = [safe]() -> ProjectFilesInfo {
+        ProjectFilesInfo info;
+        if (safe == nullptr)
+            return info;
+        auto& self = *safe;
+        info.projectName = self.projectName;
+        info.projectFile = self.currentFile;
+        // (the recordings as Delete unused recordings and save looks for them: this project's takes in its recording folder,
+        // and this session's)
+        std::vector<std::string> recorded;
+        if (self.currentFile != juce::File())
+        {
+            const auto stem = self.currentFile.getFileNameWithoutExtension() + "_";
+            for (const auto& f : self.recordingFolderFor (self.currentFile).findChildFiles (juce::File::findFiles, false, "*.wav"))
+                if (f.getFileName().startsWithIgnoreCase (stem))
+                    recorded.push_back (f.getFullPathName().toStdString());
+        }
+        for (const auto& f : self.engine.getSessionRecordings())
+            if (f.existsAsFile())
+                recorded.push_back (f.getFullPathName().toStdString());
+        info.entries = projectfiles::list (self.engine.getSong(), recorded,
+                                           [] (const std::string& path) { return juce::File::createFileWithoutCheckingPath (lynx::utf8text::toJuce (path)).existsAsFile(); });
+        return info;
+    };
+    ProjectFilesActions actions;
+    actions.reload = gather;
+    actions.missingFiles = [safe] { if (safe != nullptr) safe->showMissingFiles (false); };
+    actions.purgeUnusedClips = [safe] { if (safe != nullptr) safe->playlist.runAction ("playlist.purgeUnusedAudio"); };
+    actions.deleteUnusedAndSave = [safe] { if (safe != nullptr) safe->deleteUnusedRecordingsAndSave(); };
+    actions.collectAndSave = [safe] { if (safe != nullptr) safe->collectAllAndSave(); };
+    actions.openProjectFolder = [safe] { if (safe != nullptr) safe->openProjectFolder(); };
+    showProjectFilesWindow (gather(), std::move (actions));
 }
 
 namespace
@@ -14845,8 +14904,10 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         menu.addItem (tr ("Pattern"), [this] { appendNewPattern(); });
         menu.addItem (tr ("Plugin manager..."), [this] { showPluginManager(); });
         // round 190zb_c (H-scan ac4ab4): FL's Add › Refresh plugin list (fast scan): new plugin files listed, no plugin code run
-        menu.addItem (tr ("Refresh plugin list (fast scan)"), ! engine.getPluginHost().backgroundScan().running, false,
-                      [this] { engine.getPluginHost().startBackgroundFastScan(); });
+        menu.addItem (tr ("Refresh plugin list (fast scan)"), ! engine.getPluginHost().backgroundScan().running, false, [this] {
+            engine.getPluginHost().startBackgroundFastScan();
+            fastScanFromMenu191k() = true; // (round 191k-B: FL's box when it ends)
+        });
         return menu;
     }
 
@@ -15051,6 +15112,9 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
                                  projectStem (projectName));
         });
         menu.addItem (tr ("Delete unused recordings and save..."), [this] { deleteUnusedRecordingsAndSave(); });
+        // round 191k-B (191h D4, audit J-cleanup 079ff5): the project's files in one window, next to FL's File › "Delete unused
+        // files and save project" (FL has no such window: ui/ProjectFilesWindow.h, core/ProjectFiles.h list FL's pieces)
+        menu.addItem (tr ("Project files..."), [this] { showProjectFiles191k(); });
         // issue #286 (round 190rc, LYNX extra): the folder of the saved project (with Collect all, its samples too)
         menu.addItem (tr ("Open the project's folder") + shortcutText ("file.openProjectFolder"), currentFile.existsAsFile(), false,
                       [this] { openProjectFolder(); });

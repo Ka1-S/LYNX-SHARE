@@ -505,6 +505,11 @@ inline constexpr Item items[] = {
     { "rack.selectionControls", TR_NOOP ("Channel Rack"), TR_NOOP ("Knobs and mute switches of a selected channel change every selected channel (LYNX)"),
       TR_NOOP ("With several channels selected in the Channel rack, a plain drag or reset of one of their volume or pan knobs, and a click on one of their mute switches, act on every selected channel, as Ableton Live's mixer does. Off, as in FL Studio: only that channel changes (the channel menu's Mute selected stays). Its only switch is here."),
       "ui-options.txt:rackSelectionControls" },
+    // issue #536 (round 191k-B, core/StepPreview.h): FL 2026's step clicks are silent (REA_rodada165a / 165z-b); on by default
+    // (a sound on a click FL leaves silent, no file or key change): "FL-exact" turns it off
+    { "rack.stepPreview", TR_NOOP ("Channel Rack"), TR_NOOP ("Play a step's sound when it is turned on (LYNX)"),
+      TR_NOOP ("Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here."),
+      "ui-options.txt:rackStepPreview" },
     // round 190vq (issue #407): FL renumbers the default-named patterns after a clone (live check, round 190ri); on by default
     // at the owner's brief, a name only, no gesture, key, file field or sound changes
     { "patterns.cloneKeepsNames", TR_NOOP ("Playlist"), TR_NOOP ("Keep existing pattern names when cloning"),

@@ -101,7 +101,7 @@ TEST (formats190zbc_fast_scan_runs_no_plugin_code)
     // everything else would have to run: listed as not verified
     CHECK (fastScanKind ("VST3", false) == FastScanKind::unverified);
     CHECK (fastScanKind ("VST", true) == FastScanKind::unverified);
-    CHECK (fastScanKind ("CLAP", false) == FastScanKind::unverified);
+    CHECK (fastScanKind ("CLAP", false) == FastScanKind::describe); // (round 191k-B: FL reads a CLAP's descriptors in its fast scan)
     CHECK (fastScanKind ("LV2", false) == FastScanKind::unverified);
     CHECK (fastScanKind ("AudioUnit", false) == FastScanKind::unverified);
 }

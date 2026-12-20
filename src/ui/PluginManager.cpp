@@ -172,7 +172,8 @@ public:
         addChildComponent (skip);
         verifyBox.setToggleState (! persistent || host.verifyPlugins(), juce::dontSendNotification);
         verifyBox.setTooltip (tr ("Retrieve more information from each plugin. This can take a long time!") + "\n"
-                              + tr ("Off: a fast scan lists the new plugin files without loading them (VST3 plugins that carry their own description become usable at once)."));
+                              // (round 191k-B: a CLAP's own descriptors are read too, as FL's fast scan does)
+                              + tr ("Off: a fast scan lists the new plugin files without verifying them (VST3 plugins that carry their own description and CLAP plugins become usable at once)."));
         verifyBox.onClick = [this] {
             if (persistent)
                 host.setVerifyPlugins (verifyBox.getToggleState());

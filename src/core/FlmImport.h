@@ -44,6 +44,10 @@ struct FlmImportOptions
     // Round 190og: filled with (FLM channel index in the file, content id) → the pattern made for it (the .flm export's
     // LYNX chunk regroups them; see importFlm). nullptr = not wanted.
     std::map<std::pair<int, std::uint32_t>, int>* contentPatterns = nullptr;
+    // Round 191k-A: the module is FL's "FL Studio Mobile" / "FL Studio Mobile Rack" generator inside an .flp (FL's
+    // notes): a 3x Osc keeps FLM's own velocity -> pan law (NoteTracking::flmPan / flmMid; FL's .flp import uses them
+    // at ChannelDef::engineRev 32 on). A .flm import leaves them unset.
+    bool insideFl = false;
 };
 
 // FLM's resources inside an FL Studio installation folder (FlPathRoots::factoryData), or "" when there is none.

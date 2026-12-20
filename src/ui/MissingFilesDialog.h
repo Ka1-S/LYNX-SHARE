@@ -51,6 +51,10 @@ void stopMissingFilesSearch (juce::Component& panel);
 // --selftest (issue #165): list rows past the end of each page draw nothing (and read nothing); "OK" or "ERROR ..."
 juce::String missingFilesSelfTest();
 
+// A user of a file as core/MissingFiles names it in English ("Audio clip: Hook", "Insert 3: effect"), in the UI language
+// (round 191k-B: the Project files window lists them as this window does)
+juce::String missingFilesUserName (const std::string& user);
+
 // Sample content for the snapshots: a project with missing, located, skipped and relocated files and missing plugins.
 MissingFilesInfo missingFilesSnapshotInfo();
 } // namespace lynx

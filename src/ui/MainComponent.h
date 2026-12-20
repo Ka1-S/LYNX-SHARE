@@ -903,6 +903,7 @@ private:
     // unused recordings (REA round 134, FL's "Delete unused recorded files" / "Delete unused files and save project")
     void offerToDeleteUnusedRecordings (bool keepsCurrentState, std::function<void()> then);
     void deleteUnusedRecordingsAndSave();
+    void showProjectFiles191k(); // round 191k-B (191h D4): File › Project files... (ui/ProjectFilesWindow.h)
     void saveToNewProjectFolder();                    // FL's File › "Save to new project folder..."
     juce::File recordingFolderFor (const juce::File& projectFile) const;
     std::vector<std::string> savedSamples;            // samples of the project as it is on disk (when last unmodified)

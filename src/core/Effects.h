@@ -262,6 +262,9 @@ public:
     virtual void setSongPosition (double /*ticks*/) noexcept {}
     // Whether the song is playing during the next process() (effects that follow the host transport, like Newtone).
     virtual void setPlaying (bool /*playing*/) noexcept {}
+    // Round 191k-A (EffectSlot::engineRev 32): the end of the song in the whole-song render of an FL project (FL's render
+    // stops the transport there, between two of the effect's calls; Song::flRenderEnd). Only Transporter reacts.
+    virtual void flRenderEnd() noexcept {}
     // Sidechain input for the next process(): another track's output, or nullptr if that track is
     // silent. Only called when the slot has a sidechain.
     virtual void setSidechain (const float* /*left*/, const float* /*right*/) noexcept {}

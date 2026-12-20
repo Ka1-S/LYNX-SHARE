@@ -947,6 +947,7 @@ if(LYNX_BUILD_APP)
         src/ui/LatencyNotice.cpp
         src/ui/PluginsOffPanel.cpp
         src/ui/MissingFilesDialog.cpp
+        src/ui/ProjectFilesWindow.cpp # round 191k-B (191h D4): File › Project files...
         src/ui/SettingsDialog.cpp
         src/ui/SettingsPages.cpp
         src/ui/Notices.cpp

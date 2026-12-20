@@ -769,7 +769,15 @@ public:
     // round 190wp: from slot revision 5, FL's Flush when playback starts (FL sends it to every plug-in; Transporter
     // fades its output out and back in: about 0.17 s of silence at the start of playback and of an export, as in FL's
     // renders of its factory presets). Projects saved before keep playing through.
-    void setEngineRev (int rev) noexcept override { flushOnPlay = rev >= 5; }
+    void setEngineRev (int rev) noexcept override { flushOnPlay = rev >= 5, flushAtEnd = rev >= 32; }
+    // round 191k-A (revision 32): FL's render flushes Transporter at the song's end too: its look-ahead's last 220 samples
+    // before the end come out as zeros, then the flushed engine's tail (FL 2026's renders of the six factory presets, audit
+    // fxbank B-Transporter: exact from 220 samples before the end in four of them)
+    void flRenderEnd() noexcept override
+    {
+        if (flushAtEnd && ready)
+            engine->transportFlush();
+    }
     void setSidechain (const float* l, const float* r) noexcept override
     {
         scL = l;
@@ -899,7 +907,7 @@ private:
     float *sendL = nullptr, *sendR = nullptr;
     double ticks = 0.0, tempo = -1.0;
     float rate = 44100.0f;
-    bool ready = false, sidechained = false, playing = false, wasPlaying = false, flushOnPlay = false;
+    bool ready = false, sidechained = false, playing = false, wasPlaying = false, flushOnPlay = false, flushAtEnd = false;
 };
 } // namespace
 

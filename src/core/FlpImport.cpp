@@ -2650,6 +2650,7 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
             flmOptions.common = options;
             flmOptions.resourceRoot = flmResourceRootIn (options.roots.factoryData);
             flmOptions.userResourceRoots = options.flmResourceRoots;
+            flmOptions.insideFl = true; // (round 191k-A)
             std::string why;
             // the rack's instrument on FL's channel: the engine and its settings, FL's channel settings on top
             // (round 190jv: also each instrument of a rack with several, on a copy of FL's channel)
@@ -2711,6 +2712,19 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     if (! to.misc.echo.enabled() && r.misc.echo.enabled())
                         to.misc.echo = r.misc.echo;
                     to.misc.mono = to.misc.mono || r.misc.mono;
+                }
+                // Round 191k-A (ChannelDef::engineRev 32; FL 2026's renders of round 191k-A, flr/keep/vp_*): the module's
+                // velocity -> pan is FLM's own law, linear in the velocity and not clamped at ±1 (FL: amount 1.0 pans
+                // velocity 10 / 127 to −29.9 / +19.6 dB R-L), kept with the tracking it came with; below 32, FL's desktop law
+                if (to.engineRev < 32)
+                    to.misc.velocity.flmPan = to.misc.velocity.flmMid = 0.0f;
+                // (round 191k-A: Free Run, LYNX's version-15 3x Osc state, at 32 on; below, version 14 as before)
+                if (to.engineRev < 32 && to.instrument == InstrumentKind::threeosc && to.pluginState.size() == 464 && to.pluginState[0] == 15)
+                {
+                    auto st = to.pluginState.vec();
+                    st.resize (460);
+                    st[0] = 14;
+                    to.pluginState = std::move (st);
                 }
             };
             // Round 191a-B (A-FLFLStudioMobile, A-GMSynthFLM; ChannelDef::engineRev 24): FL hands a native generator its

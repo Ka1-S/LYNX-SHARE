@@ -82,6 +82,7 @@
 #include <mutex>
 #include <unordered_map>
 #include "engine/PluginHost.h"
+#include "core/PluginScanPolicy.h" // (round 191k-B: an unverified file's format)
 #include "engine/Text.h"
 #include "ui/HintBar.h"
 #include "ui/PluginWindow.h" // round 190iz (the focused plugin window)
@@ -828,6 +829,9 @@ public:
         Category category = Category::samples;
         projectcontents::Item item; // kind == item (history: item.index = the step)
         bool history = false, missing = false, current = false;
+        // round 191k-B (191h D3): kind == plugin: a file FL's fast scan listed without verifying it (Installed and New of
+        // both Effects and Generators, as FL lists an unverified VST); a double-click verifies it, then adds it
+        bool unverified = false;
         bool initial = false; // an initialized control (item.index = into Song::initialValues)
         std::function<void()> activate; // kind == plugin: adds it
         // kind == plugin: what it adds (one of them), also when it is dragged (round 162)
@@ -1206,6 +1210,70 @@ public:
         });
     }
 
+    // Round 191k-B (191h D3): an unverified plugin file (a fast scan found it, nothing of it ran yet). FL loads such a
+    // plugin when it is opened; LYNX examines the file first (the usual scan child, out of process), then adds what it
+    // holds: the generator for a generator entry, the effect for an effect entry (else whichever the file has).
+    static void verifyAndAdd (BrowserComponent& browser, const juce::String& file, bool instrument)
+    {
+        auto& host = browser.engine.getPluginHost();
+        const auto name = juce::File::createFileWithoutCheckingPath (file).getFileNameWithoutExtension();
+        if (host.backgroundScan().running)
+        {
+            ui::postHint ({ tr ("A plugin scan is running: try again when it ends."), name }, 3000);
+            return;
+        }
+        host.startBackgroundScanOfFiles ({ file });
+        ui::postHint ({ tr ("Verifying {0}...", { name }), file }, 4000);
+        auto safe = juce::Component::SafePointer<BrowserComponent> (&browser);
+        auto poll = std::make_shared<std::function<void (int)>>();
+        *poll = [safe, poll, file, name, instrument] (int tries) {
+            if (safe == nullptr)
+                return;
+            auto& h = safe->engine.getPluginHost();
+            if (h.backgroundScan().running && tries < 20 * 60 * 10) // (a plugin with a licence box waits for the user)
+            {
+                juce::Timer::callAfterDelay (100, [poll, tries] { (*poll) (tries + 1); });
+                return;
+            }
+            std::optional<juce::PluginDescription> wanted, other;
+            for (const auto& t : h.getKnownPlugins().getTypes())
+                if (t.fileOrIdentifier == file)
+                {
+                    auto& slot = t.isInstrument == instrument ? wanted : other;
+                    if (! slot)
+                        slot = t;
+                }
+            safe->pluginDatabaseChanged();
+            const auto found = wanted ? wanted : other;
+            if (! found)
+            {
+                ui::postHint ({ tr ("{0} could not be verified: the Plugin manager lists why.", { name }), file }, 5000);
+                return;
+            }
+            const auto id = found->createIdentifierString().toStdString();
+            if (found->isInstrument)
+            {
+                ChannelDef c;
+                c.name = found->name.toStdString();
+                c.instrument = InstrumentKind::plugin;
+                c.plugin.id = id;
+                c.plugin.name = c.name;
+                if (safe->onAddInstrument)
+                    safe->onAddInstrument (std::move (c));
+            }
+            else
+            {
+                EffectSlot fx;
+                fx.kind = EffectKind::plugin;
+                fx.plugin.id = id;
+                fx.plugin.name = found->name.toStdString();
+                if (safe->onAddEffect)
+                    safe->onAddEffect (std::move (fx));
+            }
+        };
+        juce::Timer::callAfterDelay (100, [poll] { (*poll) (0); });
+    }
+
     // FL's "Plugin database", interpreted (round 142, issue #5): Generators and Effects, each with LYNX's built-in ones,
     // FL's engines (those the user's FL installation provides) and the installed VST3 / CLAP plugins
     static std::unique_ptr<Node> makePluginDatabase (BrowserComponent& browser, const std::set<juce::String>& open)
@@ -1263,6 +1331,48 @@ public:
             std::stable_sort (folderNode.children.begin(), folderNode.children.end(),
                               [] (const auto& a, const auto& b) { return a->label.compareNatural (b->label) < 0; });
         };
+        // round 191k-B (191h D3, FL captures io2035_191h scan/db): after FL's fast scan an unverified VST2 is in BOTH
+        // Installed\Effects\VST and Installed\Generators\VST, and each kind's Installed\...\New holds what the scan found
+        // (FL's .nfo tip "VST / 64 bit": the format shows as the entry's detail)
+        auto& host = engine.getPluginHost();
+        const auto unverifiedFiles = host.unverifiedFiles();
+        const auto newFiles = host.newPluginFiles();
+        std::set<std::string> newKeys;
+        if (! newFiles.isEmpty())
+            for (const auto& t : host.getKnownPlugins().getTypes())
+                if (newFiles.contains (t.fileOrIdentifier))
+                    newKeys.insert (t.createIdentifierString().toStdString());
+        auto unverifiedEntry = [&node, safe] (Node& parent, const juce::String& file, bool instrument) {
+            const auto f = juce::File::createFileWithoutCheckingPath (file);
+            auto& n = node (parent, f.getFileNameWithoutExtension(), lynx::utf8text::toJuce (scanpolicy::formatOfFile (file.toStdString())), Icon::plugin);
+            n.unverified = true;
+            n.file = f;
+            n.activate = [safe, file, instrument] {
+                if (safe != nullptr)
+                    verifyAndAdd (*safe, file, instrument);
+            };
+        };
+        // FL's New folder of one kind: the scan's described plugins of that kind (copies of their Installed entries) and
+        // every unverified file
+        auto addNewFolder = [&] (Node& installedNode, bool instrument) {
+            auto fresh = folder (&installedNode, tr ("New"), Icon::folder);
+            for (const auto& c : installedNode.children)
+                if (! c->folder && ! c->unverified && newKeys.count (c->pluginKey) > 0)
+                {
+                    auto& copy = node (*fresh, c->label, c->detail, c->icon);
+                    copy.generator = c->generator;
+                    copy.effect = c->effect;
+                    copy.activate = c->activate;
+                    copy.pluginKey = c->pluginKey;
+                    copy.original = c->original;
+                }
+            for (const auto& file : unverifiedFiles)
+                if (newFiles.contains (file))
+                    unverifiedEntry (*fresh, file, instrument);
+            byLabel (*fresh);
+            if (! fresh->children.empty())
+                installedNode.children.push_back (std::move (fresh));
+        };
 
         // Generators
         {
@@ -1292,10 +1402,17 @@ public:
                 target->children.back()->original = e.label;
             }
             for (auto& [path, n] : mine) sortFolder (*n);
+            for (const auto& file : unverifiedFiles) // (round 191k-B)
+                unverifiedEntry (*installed, file, true);
+            byLabel (*installed);
+            addNewFolder (*installed, true);
             for (auto* f : { &lynxGens, &flGens, &vfxGens, &jsfxGens, &installed })
                 if (! (*f)->children.empty())
                 {
-                    byLabel (**f);
+                    if (f == &installed)
+                        sortFolder (**f); // (New first)
+                    else
+                        byLabel (**f);
                     gens->children.push_back (std::move (*f));
                 }
             root->children.push_back (std::move (gens));
@@ -1324,10 +1441,17 @@ public:
                 target->children.back()->original = e.label;
             }
             for (auto& [path, n] : mine) sortFolder (*n);
+            for (const auto& file : unverifiedFiles) // (round 191k-B)
+                unverifiedEntry (*installed, file, false);
+            byLabel (*installed);
+            addNewFolder (*installed, false);
             for (auto* f : { &lynxFx, &flFx, &jsfxFx, &installed })
                 if (! (*f)->children.empty())
                 {
-                    byLabel (**f);
+                    if (f == &installed)
+                        sortFolder (**f); // (New first)
+                    else
+                        byLabel (**f);
                     fxs->children.push_back (std::move (*f));
                 }
             root->children.push_back (std::move (fxs));
@@ -1336,7 +1460,11 @@ public:
         std::function<int (Node&)> count = [&count] (Node& n) {
             int total = 0;
             for (auto& c : n.children)
-                total += c->kind == Kind::plugin ? 1 : count (*c);
+            {
+                const auto copies = c->folder && n.label == tr ("Installed") && c->label == tr ("New"); // (round 191k-B: New repeats Installed)
+                const auto inside = c->kind == Kind::plugin ? 1 : count (*c);
+                total += copies ? 0 : inside;
+            }
             if (n.kind == Kind::plugins)
                 n.detail = juce::String (total);
             return total;
@@ -2321,7 +2449,12 @@ public:
     // FL's middle-click / "Send to selected channel or focused plugin" on a row (round 190iz)
     void sendRow (const Node& n)
     {
-        if (n.kind == Kind::plugin)
+        if (n.kind == Kind::plugin && n.unverified) // (round 191k-B: verified first)
+        {
+            if (n.activate)
+                n.activate();
+        }
+        else if (n.kind == Kind::plugin)
             browser.sendPluginToSelected (n.generator, n.effect);
         else if (! n.folder && n.file.existsAsFile() && ! n.missing)
             browser.sendToSelected (n.file);
@@ -2453,7 +2586,7 @@ public:
     // (round 162), a pattern onto the Playlist, a file (a sample, a loop, a Recent downloads file...) anywhere files go
     juce::String dragPayload (const Node& n, juce::Image& ghost) const
     {
-        if (n.folder)
+        if (n.folder || n.unverified) // (round 191k-B: an unverified plugin file is verified by a double-click first)
             return {};
         if (n.kind == Kind::plugin && (n.generator || n.effect))
         {
@@ -2600,6 +2733,13 @@ public:
                 h.value = n.detail;
                 return h;
             case Kind::plugin:
+                if (n.unverified) // round 191k-B (191h D3): FL's "Plugins have not been verified as working or categorized"
+                {
+                    h.text = n.label + " (" + n.detail + ")  " + tr ("Not verified (found by a fast scan)") + "  " + tr ("[double-click] verify it, then add it");
+                    h.value = n.file.getFullPathName();
+                    h.hasMenu = true;
+                    return h;
+                }
                 if (factorycontent::isKey (n.pluginKey) && ! n.generator) // round 190ke: a beat or an effect chain
                 {
                     h.text = n.label + " (" + n.detail + ")  " + tr ("[double-click] add it: a beat as a new Drums track at the playhead, a chain on the selected track");
@@ -3418,6 +3558,25 @@ private:
             });
             if (const auto item = itemOf (n); ! item.empty())
                 browser.addCollectionItems (menu, item);
+            present (menu);
+            return;
+        }
+        if (n.kind == Kind::plugin && n.unverified) // round 191k-B (191h D3): a file a fast scan found, not verified yet
+        {
+            menu.addSectionHeader (n.label);
+            menu.addItem (tr ("Add"), [act = n.activate] {
+                if (act)
+                    act();
+            });
+            const auto scanning = engine.getPluginHost().backgroundScan().running;
+            menu.addItem (tr ("Verify (scan this file now)"), ! scanning, false, [safe, file = n.file.getFullPathName()] {
+                if (safe == nullptr)
+                    return;
+                safe->browser.engine.getPluginHost().startBackgroundScanOfFiles ({ file });
+            });
+            menu.addSectionHeader (tr ("System"));
+            menu.addItem (tr ("Open parent folder"), n.file.exists(), false, [file = n.file] { file.getParentDirectory().startAsProcess(); });
+            menu.addItem (tr ("Locate file"), n.file.exists(), false, [file = n.file] { file.revealToUser(); });
             present (menu);
             return;
         }
@@ -7169,6 +7328,15 @@ void BrowserComponent::showJsfxForSnapshot()
 {
     openPluginFolders = { tr ("Plugin database"), tr ("Plugin database") + "/" + tr ("Generators"), tr ("Generators") + "/JSFX",
                           tr ("Plugin database") + "/" + tr ("Effects"), tr ("Effects") + "/JSFX" };
+    setTab (allTab);
+    rebuildTree();
+}
+
+void BrowserComponent::showPluginFoldersForSnapshot (const juce::StringArray& open)
+{
+    openPluginFolders.clear();
+    for (const auto& f : open)
+        openPluginFolders.insert (f);
     setTab (allTab);
     rebuildTree();
 }

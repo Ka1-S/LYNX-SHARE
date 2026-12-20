@@ -3281,8 +3281,29 @@ int PluginHost::fastScan (const juce::FileSearchPath& paths, const std::function
         // (a full list each time: the files a later verifying scan described or failed drop out in unverifiedFiles())
         safewrite::replaceWithText (settingsFolder().getChildFile ("plugins-unverified.txt"), lynx::utf8text::toJuce (scanpolicy::unverifiedText (unverified)), false,
                                     false, "\n");
+        // round 191k-B (191h D3): FL's Plugin database\Installed\...\New: what this fast scan found, described or not (FL fills
+        // its New folders with the plugins of the latest scan; the Browser lists them there)
+        auto found = unverified;
+        for (const auto& f : describe)
+            found.push_back (f.toStdString());
+        safewrite::replaceWithText (settingsFolder().getChildFile ("plugins-new.txt"), lynx::utf8text::toJuce (scanpolicy::unverifiedText (found)), false, false, "\n");
     }
     return describe.size() + (int) unverified.size();
+}
+
+juce::StringArray PluginHost::newPluginFiles() const
+{
+    if (! persistent)
+        return {};
+    std::vector<std::string> files;
+    {
+        const std::scoped_lock lock (unverifiedLock);
+        files = scanpolicy::parseUnverified (settingsFolder().getChildFile ("plugins-new.txt").loadFileAsString().toStdString());
+    }
+    juce::StringArray out;
+    for (const auto& f : files)
+        out.add (lynx::utf8text::toJuce (f));
+    return out;
 }
 
 void PluginHost::startBackgroundFastScan (const juce::FileSearchPath& paths)
