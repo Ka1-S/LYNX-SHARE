@@ -6079,6 +6079,8 @@ const HiddenParam kHiddenWithControl[] {
 
 int hiddenEffectParamIndex (EffectKind kind, const char* name) noexcept
 {
+    if (kind == EffectKind::facetEq) // round 191k-6: the band's own dynamics
+        return facet::hiddenParamIndex (name);
     if (name != nullptr)
         for (const auto& h : kHiddenWithControl)
             if (h.kind == kind && std::strcmp (h.name, name) == 0)
@@ -6088,6 +6090,8 @@ int hiddenEffectParamIndex (EffectKind kind, const char* name) noexcept
 
 const char* hiddenEffectParamName (EffectKind kind, int index) noexcept
 {
+    if (kind == EffectKind::facetEq) // round 191k-6
+        return facet::hiddenParamName (index);
     for (const auto& h : kHiddenWithControl)
         if (h.kind == kind && h.index == index)
             return h.name;

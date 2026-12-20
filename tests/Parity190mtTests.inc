@@ -166,7 +166,7 @@ TEST (parity190mt_api560_law_latency_and_network)
     using namespace lynx;
     auto s = makeEffectSlot (EffectKind::facetEq);
     CHECK (s.params[(std::size_t) facet::api560LawParam] == 0.0f && facet::storedParamCount <= maxEffectParams);
-    CHECK (facet::api560LawParam == facet::wavesBandParam0 + facet::bands && facet::storedParamCount == facet::api560GainParam0 + 10);
+    CHECK (facet::api560LawParam == facet::wavesBandParam0 + facet::bands && facet::bandAttackParam0 == facet::api560GainParam0 + 10 /* (round 191k-6: the band dynamics after) */);
     {
         auto fx = makeEffect (s);
         fx->prepare (48000.0);

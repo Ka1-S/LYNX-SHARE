@@ -9,6 +9,7 @@
 #include "ui/Motion.h"
 #include "ui/ReusedPaths.h" // round 190vf (QUEUE-0.1.34 #16)
 #include "core/RackLayout.h"
+#include "core/StepPreview.h" // issue #536 (round 191k-B): a step turned on plays its channel
 #include "core/RackFilter.h"
 #include "ui/FlMods.h"
 #include "ui/EditorTools.h"
@@ -4462,6 +4463,11 @@ void ChannelRackComponent::applyPaint (const juce::MouseEvent& e)
     const auto on = paintMode == PaintMode::add;
 
     // FL: setting a step is silent, stopped or playing (issue #11; Ctrl+click on the channel button auditions it).
+    // Issue #536 (round 191k-B, LYNX extra "rack.stepPreview", on; core/StepPreview.h): a step this click or drag turns on
+    // plays its channel once while the song is stopped, a new step's pitch and velocity (Note's defaults), through the
+    // channel's mixer track; it is one of the rack's previews, so it stops when the mouse button is released
+    if (steppreview::shouldPreview (steppreview::enabled(), on, song.activePattern().hasStep (row, step, unit), engine.getTransport().playing.load()))
+        previews.press (row, Note {}.key, Note {}.velocity);
     // FL names the undo step "step seq edit" (round 190td, capture C2)
     engine.editSong (undonames::Action::stepEdit, [row, step, on, unit, mute = muteRemovedSteps] (Song& s) {
         auto& p = s.activePattern();
@@ -4783,6 +4789,19 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
         menu.addItem (tr ("Channel settings..."), [this, channel] { openChannelSettings (engine, channel); });
     // FL's wrench tab of the channel window, for every channel (REA round 143b)
     menu.addItem (tr ("Miscellaneous functions (polyphony, cut groups, arpeggiator)..."), [this, channel] { openChannelMisc (engine, channel); });
+    // round 191k-7 (B-LiveMidiVelocity): Live's Velocity MIDI effect as the channel's Velocity slot (shown on the wrench tab)
+    if (c.instrument != InstrumentKind::audioClip)
+        menu.addItem (tr ("Velocity (MIDI effect)"), true, c.velocityFx.on, [this, channel, on = c.velocityFx.on] {
+            engine.editSong ([channel, on] (Song& s) {
+                if (channel < (int) s.channels.size())
+                {
+                    s.channels[(std::size_t) channel].velocityFx = {};
+                    s.channels[(std::size_t) channel].velocityFx.on = ! on;
+                }
+            });
+            if (! on)
+                openChannelMisc (engine, channel);
+        });
     if (c.instrument == InstrumentKind::patcher) // its published parameters (round 171b)
         addPatcherParameterItems (menu, engine, c.patcher, { AutomationTargetKind::channelParam, channel, 0, 0 });
 

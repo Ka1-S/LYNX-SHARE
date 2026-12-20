@@ -32,19 +32,21 @@ TEST (guestnote190vz_gate_matches_downgrade_steps)
     std::vector<std::string> targets; // newest first
     for (auto p = src.find ("{ \"0.", at); p != std::string::npos && p < end; p = src.find ("{ \"0.", p + 1))
         targets.push_back (src.substr (p + 3, src.find ('"', p + 3) - p - 3));
-    CHECK (targets.size() >= 6 && targets.front() == "0.1.33");
+    CHECK (targets.size() >= 6 && targets.front() == "0.1.34"); // (round 191k-C: the 0.1.34 step)
     const auto cmake = i18ntest::readFile ("CMakeLists.txt");
     const auto pv = cmake.find ("project(LYNX VERSION ");
     CHECK (pv != std::string::npos);
     const auto self = cmake.substr (pv + 21, cmake.find (' ', pv + 21) - pv - 21);
-    std::string next = self;
+    // (round 191k-C: before the version bump the build still carries the newest step's number; that step's entry is then the
+    // next release, whatever it is)
+    std::string next = safety::compareVersions (self, targets.front()) > 0 ? self : std::string();
     for (const auto& step : targets)
     {
         if (safety::compareVersions (step, live::insertItemsSince) < 0 && step != "0.1.32")
             break; // (0.1.31 and older: round 190rj's settings notice, not this list)
         bool covered = false;
         for (const char* b : live::itemBoundaries)
-            covered = covered || (safety::compareVersions (b, step) > 0 && safety::compareVersions (b, next) <= 0);
+            covered = covered || (safety::compareVersions (b, step) > 0 && (next.empty() || safety::compareVersions (b, next) <= 0));
         CHECK (covered); // a new release step without its entry in live::itemBoundaries (core/LiveSession.h)
         next = step;
     }

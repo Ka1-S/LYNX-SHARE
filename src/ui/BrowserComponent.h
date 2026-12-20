@@ -253,6 +253,9 @@ public:
     juce::StringArray resultLabelsForCheck() const;
     void showPluginDatabaseForSnapshot();
     void showJsfxForSnapshot(); // round 190pj: the Plugin database's JSFX categories (Generators and Effects) open
+    // round 191k-B (191h D3): the Plugin database with these folders open ("Plugin database", "Plugin database/Generators",
+    // "Generators/Installed", "Installed/New"...: a folder's key is its parent's label, "/", its label), the ALL tab
+    void showPluginFoldersForSnapshot (const juce::StringArray& open);
     std::vector<juce::PopupMenu> pluginDatabaseMenusForSnapshot(); // round 190bf: a folder's and an entry's right-click menus
     // FL's "Locate sample in browser" (the sampler's File row, round 190df): the ALL tab with the folders opened down to
     // the file, its row selected; false (and a note) when no folder the Browser shows holds it

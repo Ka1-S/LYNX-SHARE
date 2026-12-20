@@ -174,6 +174,12 @@ inline std::string lv2Stamp (std::vector<std::pair<std::string, long long>> bund
 //   - describe: files whose plugins are read from data alone, never run: a VST3 bundle with its moduleinfo.json (JUCE
 //     reads only that file; the usual scan child does it, so the entries are the same a verified scan makes) and JSFX;
 //   - unverified: every other file is listed as "Not verified" (no code of it runs) until a verifying scan looks at it.
+// Round 191k-B (191h D3, FL captures io2035_191h scan/db): FL's fast scan put a new CLAP straight into Installed\Effects\CLAP
+// with its vendor and id (.nfo ps_file_scanflags_0=1, ps_file_vendorname_0, ps_file_idstring_0; FL's log line "[verified from
+// meta data]"): a CLAP's factory lists its plugins' descriptors (name, vendor, id, features: effect or instrument) without
+// making a plugin, so FL reads them. LYNX's scan child reads a CLAP the same way (ClapPluginFormat::findAllTypesForFile:
+// descriptors only, no instance), out of process: a CLAP is described too. An unverified VST2 FL lists under BOTH
+// Installed\Effects\VST and Installed\Generators\VST (+ New), as it cannot tell which it is: the Browser does the same.
 enum class FastScanKind
 {
     describe,
@@ -182,7 +188,7 @@ enum class FastScanKind
 
 inline FastScanKind fastScanKind (const std::string& formatName, bool hasModuleInfo) noexcept
 {
-    if ((formatName == "VST3" && hasModuleInfo) || formatName == "JSFX")
+    if ((formatName == "VST3" && hasModuleInfo) || formatName == "JSFX" || formatName == "CLAP")
         return FastScanKind::describe;
     return FastScanKind::unverified;
 }

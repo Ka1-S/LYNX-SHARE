@@ -123,7 +123,39 @@ constexpr int wavesBandParam0 = wavesLawParam + 1; // + band
 // linear-phase decimator) plays the ten sliders, 65 samples late at every rate (reported to PDC).
 constexpr int api560LawParam = wavesBandParam0 + bands;
 constexpr int api560GainParam0 = api560LawParam + 1; // + slider (10)
-constexpr int storedParamCount = api560GainParam0 + 10;
+// round 191k-6 (Pro-Q 4's per-band dynamics panel, docs/analise/REA_rodada191k_c.md §1), hidden like the above (saved while
+// non-zero; 0 = every older project, bit for bit), with controls in the band panel: [150 + b] band b's own attack and
+// [158 + b] its own release (0 = the EQ's attack [58] / release [59]; otherwise the same ms law as those), [166 + b] its
+// side chain (k / 4: bit 0 = triggers on the slot's external side chain whatever the EQ's detector says, bit 1 = Free
+// filtering: the detection signal is high-passed at [174 + b] and low-passed at [182 + b] instead of the band's own
+// region), [174 + b] the side chain low frequency (Pro-Q 4's law: 10 Hz × 2000^v, 0 = 10 Hz), [182 + b] the side chain
+// high frequency stored as 1 − v (0 = 20 kHz). The low / high frequencies also set the auto threshold's revision-1
+// follower times as the reference's (state values 17 / 18). [190] audition the side chain of a band (editor-only
+// listening aid like solo: (band + 1) / 8, 0 = off): the slot plays the band's detection signal.
+constexpr int bandAttackParam0 = api560GainParam0 + 10; // + band
+constexpr int bandReleaseParam0 = bandAttackParam0 + bands;
+constexpr int sideChainParam0 = bandReleaseParam0 + bands;
+constexpr int sideLowParam0 = sideChainParam0 + bands;
+constexpr int sideHighParam0 = sideLowParam0 + bands;
+constexpr int auditionParam = sideHighParam0 + bands;
+constexpr int storedParamCount = auditionParam + 1;
+static_assert (storedParamCount <= 192, "Facet EQ's stored parameters must fit EffectParams (Song.h maxEffectParams)");
+// the effective attack / release (0 … 1, the ms law of attackMs / releaseMs) of band b: its own, else the EQ's
+float bandAttack (const EffectParams& params, int band) noexcept;
+float bandRelease (const EffectParams& params, int band) noexcept;
+float bandTimeValue (float knob) noexcept; // a knob position stored as a band's own time (never 0: 0 = the EQ's)
+float spectralTime (const EffectParams& params, bool attack) noexcept; // the spectral stage's (its first band's)
+bool externalSideChain (const EffectParams& params, int band) noexcept;
+bool freeSideChain (const EffectParams& params, int band) noexcept;
+float sideChainValue (bool external, bool free) noexcept;
+double sideLowHz (const EffectParams& params, int band) noexcept;  // 10 Hz … 20 kHz
+double sideHighHz (const EffectParams& params, int band) noexcept; // 10 Hz … 20 kHz
+double sideHz (float v) noexcept;      // Pro-Q 4's side chain frequency law: 10 × 2000^v
+float sideHzValue (double hz) noexcept;
+int auditionBand (float v) noexcept;   // −1 = none
+// the names of the hidden parameters with a control (automation, the generic lists); nullptr for the others
+const char* hiddenParamName (int param) noexcept;
+int hiddenParamIndex (const char* name) noexcept;
 float api560GainValue (double db) noexcept; // −12 … +12 dB -> 0 … 1
 double api560GainDb (float v) noexcept;
 // the band design codes of the Waves law

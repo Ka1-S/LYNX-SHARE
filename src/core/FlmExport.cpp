@@ -353,7 +353,7 @@ bool instrumentModule (Ctx& ctx, const ChannelDef& c, flm::Module& m)
             std::int32_t version = 0;
             if (st.size() >= 460)
                 std::memcpy (&version, st.data(), 4);
-            if (version != 14)
+            if (version != 14 && ! (version == 15 && st.size() >= 464)) // (round 191k-A: 15 = 14 + Free Run)
                 return false;
             const auto raw = [&st] (std::size_t at) { std::int32_t x; std::memcpy (&x, st.data() + at, 4); return (double) x; };
             std::vector<float> v (149, 0.5f);
@@ -474,6 +474,9 @@ bool instrumentModule (Ctx& ctx, const ChannelDef& c, flm::Module& m)
                 set (145, (! c.arp.chordSustain ? 0.0 : c.arp.chord == std::vector<int> { 0 } ? 2.0 : 1.0) / 90.0);
             }
             v[146] = v[147] = v[148] = 0.0f;
+            if (version == 15) // (round 191k-A: LYNX's version-15 state, FLM's Free Run per oscillator)
+                for (std::size_t k = 0; k < 3; ++k)
+                    v[146 + k] = (std::int32_t) raw (460) >> k & 1 ? 1.0f : 0.0f;
             if (! c.samplePath.empty())
                 ctx.losses.add ("{0}: 3x Osc custom shape (the sample stays on this computer)", c.name);
             m.type = flm::module::threeOsc;

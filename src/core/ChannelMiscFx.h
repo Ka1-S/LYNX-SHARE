@@ -23,7 +23,11 @@ int flTimeKnobValue (double beats) noexcept;
 // The pan a note gets from the channel's velocity and key tracking (added to the note's own pan, clamped):
 // key: (key − (120 − mid)) / 48 · pan (FL's "Mid" for keys, as FL plays it [EXEC]); velocity: 0.275 · pan ·
 // (v(velocity) − v(mid)), v = FL's velocity → volume curve (REA_rodada76 §1) [EXEC: fitted on FL's renders].
-float trackedPan (const ChannelMisc& misc, int key, float velocity, float notePan) noexcept;
+// Round 191k-A: at ChannelDef::engineRev 32 on, a channel with NoteTracking::flmPan (an FLM 3x Osc inside FL) moves
+// the pan by FL Studio Mobile's own law instead: flmPan · (flmVelocity(velocity) − flmMid), linear in the velocity.
+float trackedPan (const ChannelMisc& misc, int key, float velocity, float notePan, int engineRev = 0) noexcept;
+// FL's note velocity (0…1, FL's v / 128) as FL Studio Mobile's modules read it inside FL: (min(v, 126) − 1) / 127, ≥ 0
+double flmVelocity (float velocity) noexcept;
 // The note's Mod X / Y (0..1, 0.5 = none) after the Vol / Key tracking's Mod X / Y knobs (REA round 151).
 std::pair<float, float> trackedModulation (const ChannelMisc& misc, int key, float velocity, float modX, float modY) noexcept;
 

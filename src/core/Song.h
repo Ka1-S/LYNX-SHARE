@@ -912,6 +912,12 @@ struct NoteTracking
     int mid = 0;            // velocity 0..128 (FL default 100) or key 0..131 (FL default 60 = C5)
     float pan = 0.0f;       // −1..1: the pan at the far end of the range
     float modX = 0.0f, modY = 0.0f;
+    // Round 191k-A (ChannelDef::engineRev 32): FL Studio Mobile's own velocity -> pan law, for an FLM 3x Osc that FL
+    // hosts (core/ChannelMiscFx.h trackedPan): the pan moves flmPan · (w − flmMid) with the module's velocity
+    // w = (min(v, 126) − 1) / 127 of FL's velocity v (0…128), flmPan = 4(p − 0.5) of its "Velocity Tracking To Pan" p
+    // (not clamped) and flmMid = 0.1(e^(2.2480268·m) − 1) of its "Velocity Tracking Middle Value" m (REA spec of round
+    // 190n §5 item 7; FL 2026's renders of round 191k-A). 0 = FL's desktop law above. Saved only when set.
+    float flmPan = 0.0f, flmMid = 0.0f;
 
     bool operator== (const NoteTracking&) const = default;
 };
@@ -1074,6 +1080,24 @@ struct FreezeState
     bool operator== (const FreezeState&) const = default;
 };
 
+// Round 191k-7 (B-LiveMidiVelocity): Live's Velocity MIDI effect as a channel note-effect slot (core/VelocityFx.h). It
+// changes every note the channel plays — the song's and the pattern's, the Piano roll's preview, the typing keyboard and
+// MIDI input — while it plays, so its Random stays random and the notes keep their own velocities. Live's controls in
+// Live's units: Drive / Compand −1 … 1 (Live's −64 … 64), Random 0 … 64 velocity steps, Out Hi / Out Low 1 … 127, Range
+// 0 … 127 above Lowest 0 … 127, Mode (Clip / Gate / Fixed), Operation (Velocity / Release / Both). `on` = the slot is
+// there (absent = none: every project saved before); `enabled` = Live's device switch. Saved as the channel's
+// "velocityFx" only while on.
+struct VelocityFx
+{
+    bool on = false;
+    bool enabled = true;
+    float drive = 0.0f, compand = 0.0f, random = 0.0f;
+    int outHi = 127, outLow = 1, range = 127, lowest = 1;
+    int mode = 0;      // 0 Clip, 1 Gate, 2 Fixed
+    int operation = 0; // 0 Velocity, 1 Release velocity, 2 Both
+    bool operator== (const VelocityFx&) const = default;
+};
+
 struct ChannelDef
 {
     std::string name;
@@ -1194,7 +1218,17 @@ struct ChannelDef
     // (S / 256)², core/FlSynths.h) and its output at 0 before the first note; an imported FL Studio Mobile app channel
     // takes its module's arpeggiator (not with a named chord or range 0: flmThreeOscArpConverts), velocity / key tracking,
     // echo and mono where FL's channel sets none (FlpImport).
-    int engineRev = 28;
+    // (29 to 31: not used here; they are rounds 191h, 191i and 191j's.)
+    // 32 (round 191k-A, FL 2026 /R renders flr/keep/vp_*): an FL Studio Mobile 3x Osc inside FL pans by FLM's own
+    // velocity law (NoteTracking::flmPan / flmMid, core/ChannelMiscFx.h trackedPan), linear in the velocity and not
+    // clamped at ±1, instead of FL's desktop curve; its oscillators on Free Run (FLM 146…148; LYNX's version-15 3x Osc
+    // state) start at the phase the song's time gives them, and a new note on a key still sounding ends that key's voice
+    // (fr_*); and in the whole-song render of an FL project a note still held one FL tick before the end is released
+    // there, as FL's render stops there (Song::flRenderStop, end_lim*).
+    // Also 32 (round 191k-7, B-LiveMidiVelocity): an .als import puts Live's Velocity MIDI effect into the channel's Velocity slot
+    // (VelocityFx, played live: Drive, Compand, Random, Gate and the release velocity apply) instead of writing its
+    // straight line into the clips' notes.
+    int engineRev = 32;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -1293,6 +1327,7 @@ struct ChannelDef
     // samples (51 ms) earlier at 44.1 kHz than FL Studio plays it for a LAME file. Off = FL's timing: every FL import and
     // every project saved before. Saved as the channel's "mp3Gapless" when on.
     bool mp3Gapless = false;
+    VelocityFx velocityFx; // round 191k-7: Live's Velocity as the channel's note-effect slot (saved while on)
     InstanceTag instance; // runtime identity of the channel (never saved)
 
     bool hasKeyRegion() const noexcept { return keyLow > 0 || keyHigh < 127; }
@@ -1608,7 +1643,14 @@ struct EffectSlot
     // filters fitted once per rate to the 48 kHz design's level, VoiceMatch opto::Settings::rateSideChain; 48 kHz the
     // same bits; before, the cookbook design at the running rate heard 14.5 kHz 1.6 dB louder at 96 kHz).
     // (25 to 27: not used here; they are ChannelDef's.)
-    int engineRev = 28;
+    // (29 to 31: not used here; they are rounds 191h, 191i and 191j's.)
+    // 32 (round 191k-A, owner decision A2): Timeprism spreads each spectral frame's work over the next hop and reports
+    // that hop as latency to PDC (4096 + 1024 samples; core/Timeprism.h setRevision, spectral::Stft's deferred mode):
+    // the same output one hop later, bit for bit, without the ~88x block where Ultra's frame landed. Transporter is
+    // flushed at the music's end of an FL project's whole-song render, as FL's render does (Effect::flRenderEnd).
+    // Also 32 (round 191k-6, B-FacetEQ): the Pro-Q 4 translator fills Facet EQ's per-band dynamics (attack / release, external
+    // side chain, Free side-chain filter: FacetEq.h bandAttackParam0 …); below 32 its bands take the global times as before.
+    int engineRev = 32;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot
@@ -3413,6 +3455,14 @@ struct Song
     // LYNX's own timing (the value at each piece's start, a piece of at most 128 samples); > 0 = FL's, on ticks of this
     // PPQ (an imported .flp: its file's PPQ; saved as "flAutomationPpq").
     int flAutomationPpq = 0;
+    // Round 191k-A (ChannelDef::engineRev 32; FL 2026's /R renders flr/keep/end_lim*: FL's render equals LYNX's with the
+    // last note one tick shorter, to int16 rounding): FL's render of an FL project stops one tick of flAutomationPpq
+    // before the song's end, so a note still held there is released there (its release then rings out). Set by
+    // makeExportSong on a whole-song export of an FL import (the music's end minus one FL tick); 0 = none. Not saved.
+    std::int64_t flRenderStop = 0;
+    // Round 191k-A (EffectSlot::engineRev 32): the music's end in that same render (set with flRenderStop): FL's render
+    // stops the transport there and its effects get Effect::flRenderEnd() (RackRenderer, between two calls). Not saved.
+    std::int64_t flRenderEnd = 0;
     // Round 190wv (0.1.35, W4 E-tempoMap): how a moving tempo (tempo automation, FL's pattern Tempo events) moves the song
     // on. 1: FL's law — the tempo holds over each tick of the FL timing's PPQ (flAutomationPpq; LYNX's own songs FL's
     // default 96) at the tempo of the tick's start, whatever the audio block; FL's render of a 90 → 180 BPM ramp matches

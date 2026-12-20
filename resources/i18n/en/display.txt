@@ -20,6 +20,7 @@ countries:
 "Clip-launch workflow: switch between clip view and device view" = "Clip-launch layout: switch between clip view and device view"
 "The Simple workflow: tracks and a timeline, loops, pads and quick recording, all in one window. What would you like to do?" = "The Simple layout: tracks and a timeline, loops, pads and quick recording, all in one window. What would you like to do?"
 "Simple workflow pad settings (mode, tone, release, group): {0}" = "Simple layout pad settings (mode, tone, release, group): {0}"
+"{0} one-knob effect(s) of the Simple workflow keep their settings but lose their one knob" = "{0} one-knob effect(s) of the Simple layout keep their settings but lose their one knob"
 "Clip-launch workflow: show or hide the Info View" = "Clip-launch layout: show or hide the Info View"
 
 // round 190ri (issue #296): US English in what the app shows (colour -> color, centre -> center, grey -> gray, licence -> license...)

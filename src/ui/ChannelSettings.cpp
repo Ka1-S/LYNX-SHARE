@@ -127,6 +127,7 @@
 #include "engine/SampleLibrary.h"
 #include "core/SampleFiles.h"
 #include "core/ProjectContents.h"
+#include "core/VelocityFx.h" // round 191k-7
 
 namespace lynx
 {
@@ -6392,6 +6393,72 @@ ui::ValueSpec countSpec (const juce::String& name, int maximum, int defaultValue
     return spec;
 }
 
+// Round 191k-7 (B-LiveMidiVelocity): the transfer graph of the channel's Velocity slot (Live's Velocity device: input
+// velocity across, output up, a 4 x 4 grid; the curve over Lowest … Lowest + Range, the Random band around it)
+class VelocityFxGraph final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    std::function<VelocityFx()> fx;
+
+    void paint (juce::Graphics& g) override
+    {
+        using namespace theme;
+        const auto r = getLocalBounds().toFloat();
+        g.setColour (colour::bg0);
+        g.fillRoundedRectangle (r, 2.0f);
+        g.setColour (colour::border);
+        for (int i = 1; i < 4; ++i)
+        {
+            g.drawVerticalLine ((int) (r.getX() + r.getWidth() * (float) i / 4.0f), r.getY(), r.getBottom());
+            g.drawHorizontalLine ((int) (r.getY() + r.getHeight() * (float) i / 4.0f), r.getX(), r.getRight());
+        }
+        if (! fx)
+            return;
+        const auto v = fx();
+        const auto on = v.enabled;
+        auto at = [&r] (double in, double out) {
+            return juce::Point<float> (r.getX() + (float) ((in - 1.0) / 126.0) * r.getWidth(), r.getBottom() - (float) ((out - 1.0) / 126.0) * r.getHeight());
+        };
+        juce::Path line, band;
+        std::vector<juce::Point<float>> upper, lower;
+        bool started = false;
+        for (int x = 1; x <= 127; ++x)
+        {
+            float vel = (float) x / 127.0f;
+            std::uint32_t none = 0;
+            auto plain = v;
+            plain.random = 0.0f;
+            if (! velfx::map (plain, vel, none))
+            {
+                started = false; // (Gate: no note out there)
+                continue;
+            }
+            const auto out = (double) vel * 127.0;
+            const auto p = at ((double) x, out);
+            if (! started)
+                line.startNewSubPath (p);
+            else
+                line.lineTo (p);
+            started = true;
+            upper.push_back (at ((double) x, juce::jmin (127.0, out + v.random)));
+            lower.push_back (at ((double) x, juce::jmax (1.0, out - v.random)));
+        }
+        if (v.random > 0.0f && ! upper.empty())
+        {
+            band.startNewSubPath (upper.front());
+            for (const auto& p : upper)
+                band.lineTo (p);
+            for (auto it = lower.rbegin(); it != lower.rend(); ++it)
+                band.lineTo (*it);
+            band.closeSubPath();
+            g.setColour (colour::textSecondary.withAlpha (on ? 0.22f : 0.1f));
+            g.fillPath (band);
+        }
+        g.setColour (on ? colour::accent : colour::textDisabled);
+        g.strokePath (line, juce::PathStrokeType (1.5f));
+    }
+};
+
 // The wrench tab: FL's "Miscellaneous functions" with what LYNX's channels have (Levels, Polyphony, Time, Group,
 // Arpeggiator).
 // FL's Root note keyboard (Misc tab, REA round 149): every key 0…127 (C0…G10, C5 = 60), the channel's root marked;
@@ -6977,6 +7044,94 @@ public:
         addAndMakeVisible (cutSelf);
         addAndMakeVisible (arpDirection);
         arpDirection.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
+        // Round 191k-7 (B-LiveMidiVelocity): Live's Velocity device as the channel's Velocity slot, laid out as Live's
+        // (the graph, Operation and Mode on the left; Drive, Comp. and Random; Out Hi, Out Low, Range and Lowest)
+        {
+            auto velKnob = [&, this] (const char* caption, const char* what, double lo, double hi, double def, int decimals,
+                                      std::function<double (const VelocityFx&)> get, std::function<void (VelocityFx&, double)> set) {
+                auto* k = knob (
+                    [name, what, lo, hi, def, decimals] {
+                        ui::ValueSpec s;
+                        s.name = name() + " - " + tr ("Velocity") + ": " + tr (what);
+                        s.minimum = lo;
+                        s.maximum = hi;
+                        s.defaultValue = def;
+                        s.interval = decimals == 0 ? 1.0 : 0.0;
+                        s.toText = [decimals] (double v) { return juce::String (v, decimals); };
+                        s.fromText = [lo, hi] (const juce::String& t) -> std::optional<double> {
+                            const auto digits = t.retainCharacters ("-0123456789.,").replaceCharacter (',', '.');
+                            if (digits.isEmpty())
+                                return std::nullopt;
+                            return juce::jlimit (lo, hi, digits.getDoubleValue());
+                        };
+                        return s;
+                    },
+                    [get] (const ChannelDef& d) { return get (d.velocityFx); },
+                    [set, decimals] (ChannelDef& d, double v) {
+                        if (d.velocityFx.on)
+                            set (d.velocityFx, decimals == 0 ? std::round (v) : v);
+                    },
+                    caption);
+                k->setVisible (false);
+                return k;
+            };
+            velDrive = velKnob (TR_NOOP ("Drive"), TR_NOOP ("Drive: pushes the velocities towards the ends of the output range"), -1.0, 1.0, 0.0, 2,
+                                [] (const VelocityFx& v) { return (double) v.drive; }, [] (VelocityFx& v, double x) { v.drive = (float) x; });
+            velCompand = velKnob (TR_NOOP ("Comp."), TR_NOOP ("Compand: above 0 the velocities spread apart, below 0 they move together"), -1.0, 1.0, 0.0, 2,
+                                  [] (const VelocityFx& v) { return (double) v.compand; }, [] (VelocityFx& v, double x) { v.compand = (float) x; });
+            velRandom = velKnob (TR_NOOP ("Random"), TR_NOOP ("Random: each note's velocity moves by up to this much"), 0.0, 64.0, 0.0, 0,
+                                 [] (const VelocityFx& v) { return (double) v.random; }, [] (VelocityFx& v, double x) { v.random = (float) x; });
+            velOutHi = velKnob (TR_NOOP ("Out Hi"), TR_NOOP ("Out Hi: the output velocity of the range's top"), 1.0, 127.0, 127.0, 0,
+                                [] (const VelocityFx& v) { return (double) v.outHi; }, [] (VelocityFx& v, double x) { v.outHi = (int) x; });
+            velOutLow = velKnob (TR_NOOP ("Out Low"), TR_NOOP ("Out Low: the output velocity of the range's bottom"), 1.0, 127.0, 1.0, 0,
+                                 [] (const VelocityFx& v) { return (double) v.outLow; }, [] (VelocityFx& v, double x) { v.outLow = (int) x; });
+            velRange = velKnob (TR_NOOP ("Range"), TR_NOOP ("Range: how many input velocities above Lowest the curve spans"), 0.0, 127.0, 127.0, 0,
+                                [] (const VelocityFx& v) { return (double) v.range; }, [] (VelocityFx& v, double x) { v.range = (int) x; });
+            velLowest = velKnob (TR_NOOP ("Lowest"), TR_NOOP ("Lowest: the lowest input velocity of the range"), 0.0, 127.0, 1.0, 0,
+                                 [] (const VelocityFx& v) { return (double) v.lowest; }, [] (VelocityFx& v, double x) { v.lowest = (int) x; });
+            for (auto* k : { velRange, velLowest })
+                k->digitBox = true;
+            velocityGraph.fx = [this] { return current() != nullptr ? current()->velocityFx : VelocityFx {}; };
+            velocityGraph.setTooltip (tr ("The input velocity across, the output velocity up (the band: Random)"));
+            addChildComponent (velocityGraph);
+            velOperationLabel.setText (tr ("Operation"), juce::dontSendNotification);
+            velModeLabel.setText (tr ("Mode"), juce::dontSendNotification);
+            for (auto* l : { &velOperationLabel, &velModeLabel })
+            {
+                l->setJustificationType (juce::Justification::centred);
+                l->setFont (theme::font (theme::type::caption, true));
+                l->setColour (juce::Label::textColourId, theme::colour::textSecondary);
+                l->setBorderSize ({});
+                addChildComponent (*l);
+            }
+            velOperation.addItem (tr ("Velocity"), 1);
+            velOperation.addItem (tr ("Rel. Vel."), 2);
+            velOperation.addItem (tr ("Both"), 3);
+            velOperation.setTooltip (tr ("Operation: what the slot changes: the notes' velocity, their release velocity, or both"));
+            velOperation.onChange = [this] {
+                velocityEdit ([op = velOperation.getSelectedId() - 1] (VelocityFx& v) { v.operation = juce::jlimit (0, 2, op); });
+            };
+            addChildComponent (velOperation);
+            const char* modeNames[3] = { TR_NOOP ("Clip"), TR_NOOP ("Gate"), TR_NOOP ("Fixed") };
+            const char* modeTips[3] = { TR_NOOP ("Clip: velocities outside the range take its nearest end"),
+                                        TR_NOOP ("Gate: notes whose velocity is outside the range are not played"),
+                                        TR_NOOP ("Fixed: every note plays at Out Hi") };
+            for (int m = 0; m < 3; ++m)
+            {
+                velModes[m].setButtonText (tr (modeNames[m]));
+                velModes[m].setTooltip (tr (modeTips[m]));
+                velModes[m].setClickingTogglesState (false);
+                velModes[m].onClick = [this, m] { velocityEdit ([m] (VelocityFx& v) { v.mode = m; }); };
+                addChildComponent (velModes[m]);
+            }
+            velOn.setTooltip (tr ("The Velocity slot on or off (off: the notes play as they are)"));
+            velOn.onClick = [this] { velocityEdit ([on = velOn.getToggleState()] (VelocityFx& v) { v.enabled = on; }); };
+            addChildComponent (velOn);
+            velRemove.setButtonText (juce::String::fromUTF8 ("\xc3\x97"));
+            velRemove.setTooltip (tr ("Remove the Velocity slot from this channel"));
+            velRemove.onClick = [this] { edit ([] (ChannelDef& d) { d.velocityFx = {}; }); };
+            addChildComponent (velRemove);
+        }
         refresh();
         engine.addChangeListener (this);
         setSize (preferredWidth, preferredHeight);
@@ -7148,6 +7303,50 @@ public:
         }
         area.removeFromTop (gap);
 
+        // ---- row 3 (round 191k-7): the channel's Velocity slot at the right of the Root note, while it has one ----
+        if (velocityShown)
+        {
+            // the left column fits the Operation box's longest choice (its text inset and arrow: Theme.cpp positionComboBoxText)
+            // and the Mode buttons
+            int leftW = 66;
+            {
+                velOperation.setSize (juce::jmax (66, velOperation.getWidth()), 20); // (its font follows its height: Theme.cpp getComboBoxFont)
+                const auto comboFont = getLookAndFeel().getComboBoxFont (velOperation);
+                for (int i = 0; i < velOperation.getNumItems(); ++i)
+                    leftW = juce::jmax (leftW, (int) std::ceil (juce::GlyphArrangement::getStringWidth (comboFont, velOperation.getItemText (i))) + 44);
+                for (auto& b : velModes) // (and the Mode buttons' words: ru "Фиксировано")
+                    leftW = juce::jmax (leftW, (int) std::ceil (juce::GlyphArrangement::getStringWidth (comboFont, b.getButtonText())) + 20);
+                leftW = juce::jmin (leftW, 110);
+            }
+            auto vel = section (area.removeFromRight (206 + leftW - 66), tr ("Velocity"));
+            {
+                const auto& [box, title] = sections.back();
+                juce::ignoreUnused (title);
+                velRemove.setBounds (box.getRight() - 24, box.getY() + 3, 20, 18);
+                velOn.setBounds (box.getRight() - 48, box.getY() + 2, 22, 20);
+            }
+            area.removeFromRight (panelGap);
+            auto left = vel.removeFromLeft (leftW);
+            velocityGraph.setBounds (left.removeFromTop (60).withSizeKeepingCentre (60, 60));
+            left.removeFromTop (4);
+            velOperationLabel.setBounds (left.removeFromTop (14));
+            velOperation.setBounds (left.removeFromTop (20));
+            left.removeFromTop (3);
+            velModeLabel.setBounds (left.removeFromTop (14));
+            for (auto& b : velModes)
+            {
+                b.setBounds (left.removeFromTop (18).reduced (4, 0));
+                left.removeFromTop (2);
+            }
+            vel.removeFromLeft (6);
+            auto middle = vel.removeFromLeft (knobW + 10);
+            for (auto* k : { velDrive, velCompand, velRandom })
+                k->setBounds (middle.removeFromTop (knobH).withSizeKeepingCentre (knobW + 6, knobH));
+            vel.removeFromLeft (4);
+            for (auto* k : { velOutHi, velOutLow, velRange, velLowest })
+                k->setBounds (vel.removeFromTop (k == velRange || k == velLowest ? 42 : knobH).withSizeKeepingCentre (knobW + 12, k == velRange || k == velLowest ? 42 : knobH));
+        }
+
         // ---- row 3: Root note: the controls together on the left (as FL), the keyboard under them ----
         {
             auto rootRow = section (area, tr ("Root note"));
@@ -7202,6 +7401,28 @@ private:
         if (c == nullptr)
             return;
         updating = true;
+        // round 191k-7: the Velocity slot's section shows while the channel has one
+        if (c->velocityFx.on != velocityShown)
+        {
+            velocityShown = c->velocityFx.on;
+            for (juce::Component* comp : { (juce::Component*) &velocityGraph, (juce::Component*) &velOperationLabel, (juce::Component*) &velModeLabel,
+                                           (juce::Component*) &velOperation, (juce::Component*) &velOn, (juce::Component*) &velRemove,
+                                           (juce::Component*) velDrive, (juce::Component*) velCompand, (juce::Component*) velRandom,
+                                           (juce::Component*) velOutHi, (juce::Component*) velOutLow, (juce::Component*) velRange,
+                                           (juce::Component*) velLowest, (juce::Component*) &velModes[0], (juce::Component*) &velModes[1],
+                                           (juce::Component*) &velModes[2] })
+                comp->setVisible (velocityShown);
+            resized();
+        }
+        if (velocityShown)
+        {
+            const auto& v = c->velocityFx;
+            velOperation.setSelectedId (juce::jlimit (0, 2, v.operation) + 1, juce::dontSendNotification);
+            for (int m = 0; m < 3; ++m)
+                velModes[m].setToggleState (v.mode == m, juce::dontSendNotification);
+            velOn.setToggleState (v.enabled, juce::dontSendNotification);
+            velocityGraph.repaint();
+        }
         porta.setToggleState (channelPortamento (*c), juce::dontSendNotification);
         porta.setEnabled (channelHasPortamento (*c));
         slide->setEnabled (channelHasPortamento (*c));
@@ -7255,6 +7476,24 @@ private:
     juce::ComboBox arpDirection;
     FrameKnob* arpTimeKnob = nullptr; // (round 190zz: FL's TIME knob, was a list box)
     std::vector<std::pair<juce::Rectangle<int>, juce::String>> sections;
+    // round 191k-7: the Velocity slot's section (only while the channel has one)
+    bool velocityShown = false;
+    VelocityFxGraph velocityGraph;
+    FrameKnob *velDrive = nullptr, *velCompand = nullptr, *velRandom = nullptr, *velOutHi = nullptr, *velOutLow = nullptr,
+              *velRange = nullptr, *velLowest = nullptr;
+    juce::Label velOperationLabel, velModeLabel;
+    juce::ComboBox velOperation;
+    juce::TextButton velModes[3];
+    juce::ToggleButton velOn;
+    juce::TextButton velRemove;
+
+    void velocityEdit (std::function<void (VelocityFx&)> change)
+    {
+        edit ([change] (ChannelDef& d) {
+            if (d.velocityFx.on)
+                change (d.velocityFx);
+        });
+    }
 };
 
 // FL's preset arrows of a generator's window (round 167o, issue #24; FL's TPluginForm NextPrevPreset, FLEngine

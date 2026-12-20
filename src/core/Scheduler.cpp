@@ -1081,6 +1081,11 @@ void scheduleClip (const Song& song, const Clip& clip, std::size_t clipIndex, do
             }
             auto on = std::clamp (clip.start + (start - clip.offset) + (timing.start - note.start) + grooveShift, clip.start, clip.end() - 1);
             auto off = std::min (on + timing.length, clip.end());
+            // round 191k-A (ChannelDef::engineRev 32, Song::flRenderStop): FL's render stops one FL tick before the end
+            // of an FL project's song: a note held there is released there
+            if (song.flRenderStop > 0 && on < song.flRenderStop && off > song.flRenderStop)
+                if (const auto* ch = channelOf (&song.channels.vec(), note.channel); ch != nullptr && ch->engineRev >= 32)
+                    off = song.flRenderStop;
 
             // FL's "Play truncated notes in clips" (FUN_010608a0): a note starting before the clip's offset keeps what is
             // left of it from the clip's start (dropped when nothing is left); off: dropped. A held step note has

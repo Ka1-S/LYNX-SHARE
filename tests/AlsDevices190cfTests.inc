@@ -592,6 +592,7 @@ TEST (als190cf_midi_effects)
     CHECK (doc.parse (als190cf::set (pitcher + velo + arpeggio + scale + simpler, {}, clip)));
     FlpImportReport report;
     auto options = als175a::options (&report);
+    options.common.channelRev = 28; // (round 191k-7: at 32 the Velocity goes into the channel's Velocity slot, Follow191kCTests)
     options.common.fileExists = [] (const std::string& p) { return p.find ("vocal.wav") != std::string::npos; };
     std::string error;
     const auto song = importAlsXml (doc, options, &error);
