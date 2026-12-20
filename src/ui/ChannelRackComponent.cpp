@@ -4783,6 +4783,19 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
         menu.addItem (tr ("Channel settings..."), [this, channel] { openChannelSettings (engine, channel); });
     // FL's wrench tab of the channel window, for every channel (REA round 143b)
     menu.addItem (tr ("Miscellaneous functions (polyphony, cut groups, arpeggiator)..."), [this, channel] { openChannelMisc (engine, channel); });
+    // round 191k-7 (B-LiveMidiVelocity): Live's Velocity MIDI effect as the channel's Velocity slot (shown on the wrench tab)
+    if (c.instrument != InstrumentKind::audioClip)
+        menu.addItem (tr ("Velocity (MIDI effect)"), true, c.velocityFx.on, [this, channel, on = c.velocityFx.on] {
+            engine.editSong ([channel, on] (Song& s) {
+                if (channel < (int) s.channels.size())
+                {
+                    s.channels[(std::size_t) channel].velocityFx = {};
+                    s.channels[(std::size_t) channel].velocityFx.on = ! on;
+                }
+            });
+            if (! on)
+                openChannelMisc (engine, channel);
+        });
     if (c.instrument == InstrumentKind::patcher) // its published parameters (round 171b)
         addPatcherParameterItems (menu, engine, c.patcher, { AutomationTargetKind::channelParam, channel, 0, 0 });
 

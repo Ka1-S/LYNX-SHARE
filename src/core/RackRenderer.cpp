@@ -33,6 +33,7 @@
 #include "core/FlmSlicer.h"
 #include "core/SamplePrecompute.h"
 #include "core/ThreeOsc.h" // round 190fe
+#include "core/VelocityFx.h" // round 191k-7
 #include "core/TimeStretch.h"
 #include "core/MetronomeVoice.h"
 
@@ -1575,6 +1576,7 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
     state->hasLayers = std::any_of (channels.begin(), channels.end(), [] (const ChannelDef& c) {
         return c.instrument == InstrumentKind::layer && ! c.layer.children.empty();
     });
+    state->hasVelocityFx = std::any_of (channels.begin(), channels.end(), [] (const ChannelDef& c) { return velfx::active (c.velocityFx); });
     const auto audible = state->song.soloAudible();
     state->mixerAudible.assign (audible.begin(), audible.end());
     state->applyVcas();
@@ -7430,6 +7432,11 @@ void RackRenderer::process (const RackState* state,
         resetNoteTools (*state);
     }
 
+    // round 191k-7: the Velocity slots' Random streams start again with playback (a render plays the same notes each time)
+    if (playing && ! wasPlaying && state->hasVelocityFx)
+        for (std::size_t c = 0; c < velocityRng.size(); ++c)
+            velocityRng[c] = velfx::seedFor (state->song.chanceSeed, (int) c);
+
     // FL resets its generators when playback starts: a MIDI Out sends its bank, patch and controls again
     // (REA_rodada167i §1.4)
     if (playing && ! wasPlaying)
@@ -8384,7 +8391,33 @@ bool RackRenderer::routesLiveNotes (const RackState& state, int channel) const n
     return (c < state.arpeggiators.size() && state.arpeggiators[c] != nullptr) || (c < state.echoes.size() && state.echoes[c] != nullptr)
            || misc.key.pan != 0.0f || misc.velocity.pan != 0.0f
            || (misc.addToKey && misc.rootNote != 60 && state.song.channels[c].instrument != InstrumentKind::sampler)
-           || (c < state.vfxPort.size() && state.vfxPort[c] >= 0); // (a VFX channel's processor takes them in the chunk)
+           || (c < state.vfxPort.size() && state.vfxPort[c] >= 0) // (a VFX channel's processor takes them in the chunk)
+           || velfx::active (state.song.channels[c].velocityFx); // (round 191k-7: its Velocity slot changes them there)
+}
+
+void RackRenderer::applyVelocityFx (const RackState& state) noexcept
+{
+    const auto& channels = state.song.channels;
+    int kept = 0;
+    for (int i = 0; i < events.size(); ++i)
+    {
+        auto e = events[i];
+        if ((e.type == NoteEvent::Type::on || e.type == NoteEvent::Type::off) && e.channel >= 0 && (std::size_t) e.channel < channels.size()
+            && e.key >= 0 && e.key < 128 && e.port < 0)
+        {
+            const auto& c = channels[(std::size_t) e.channel];
+            if (velfx::active (c.velocityFx) && c.instrument != InstrumentKind::audioClip)
+            {
+                auto& rng = velocityRng[(std::size_t) std::min (e.channel, maxChannels - 1)];
+                if (e.type == NoteEvent::Type::on && velfx::mapsNoteOn (c.velocityFx) && ! velfx::map (c.velocityFx, e.velocity, rng))
+                    continue; // Gate
+                if (e.type == NoteEvent::Type::off && velfx::mapsRelease (c.velocityFx))
+                    velfx::map (c.velocityFx, e.release, rng, true);
+            }
+        }
+        events.at (kept++) = e;
+    }
+    events.resize (kept);
 }
 
 void RackRenderer::runVfxChannels (const RackState& state, bool playing, int numSamples) noexcept
@@ -8831,6 +8864,10 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
         liveRoutedCount = 0;
         events.sortByOffset();
     }
+
+    // round 191k-7: the Velocity slots change their channels' notes (the song's, the pattern's and the live ones routed above)
+    if (state.hasVelocityFx)
+        applyVelocityFx (state);
 
     // Layer channels play their children (round 164)
     if (state.hasLayers)

@@ -2486,6 +2486,23 @@ juce::var channelToVar (const ChannelDef& c)
     }
     if (c.deactivated) // round 190op (P4): written only when on
         o->setProperty ("deactivated", true);
+    if (c.velocityFx.on) // round 191k-7: Live's Velocity as the channel's note-effect slot (absent = none, every project before)
+    {
+        const auto& v = c.velocityFx;
+        auto f = std::make_unique<juce::DynamicObject>();
+        if (! v.enabled)
+            f->setProperty ("off", true);
+        f->setProperty ("drive", v.drive);
+        f->setProperty ("compand", v.compand);
+        f->setProperty ("random", v.random);
+        f->setProperty ("outHi", v.outHi);
+        f->setProperty ("outLow", v.outLow);
+        f->setProperty ("range", v.range);
+        f->setProperty ("lowest", v.lowest);
+        f->setProperty ("mode", v.mode);
+        f->setProperty ("operation", v.operation);
+        o->setProperty ("velocityFx", juce::var (f.release()));
+    }
 
     return juce::var (o.release());
 }
@@ -2886,6 +2903,21 @@ ChannelDef channelFromVar (const juce::var& c, const Song& song)
             def.freeze.levels = juce::String (key) == "levelsFreeze";
         }
     def.deactivated = (bool) c.getProperty ("deactivated", false); // round 190op (P4)
+    if (const auto& f = c["velocityFx"]; f.isObject()) // round 191k-7
+    {
+        auto& v = def.velocityFx;
+        v.on = true;
+        v.enabled = ! (bool) f.getProperty ("off", false);
+        v.drive = juce::jlimit (-1.0f, 1.0f, (float) f.getProperty ("drive", 0.0));
+        v.compand = juce::jlimit (-1.0f, 1.0f, (float) f.getProperty ("compand", 0.0));
+        v.random = juce::jlimit (0.0f, 64.0f, (float) f.getProperty ("random", 0.0));
+        v.outHi = juce::jlimit (1, 127, (int) f.getProperty ("outHi", 127));
+        v.outLow = juce::jlimit (1, 127, (int) f.getProperty ("outLow", 1));
+        v.range = juce::jlimit (0, 127, (int) f.getProperty ("range", 127));
+        v.lowest = juce::jlimit (0, 127, (int) f.getProperty ("lowest", 1));
+        v.mode = juce::jlimit (0, 2, (int) f.getProperty ("mode", 0));
+        v.operation = juce::jlimit (0, 2, (int) f.getProperty ("operation", 0));
+    }
     // projects saved before round 168l: an FL engine's (or another generator's) Mono / Porta, imported from FL, was
     // only in the LYNX Synth's settings (the Mono box came from FL's Mono flag or a Max of 1; a Max of 1 is not Mono)
     if (const auto& misc = c["misc"]; def.instrument != InstrumentKind::synth && ! misc.hasProperty ("mono") && ! misc.hasProperty ("porta"))

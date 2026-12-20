@@ -151,6 +151,11 @@ struct Ctx
     // MIDI effects of the next rack read were already taken by the track's channel (a one-chain Instrument Rack)
     std::map<int, std::vector<alsdev::NoteEffect>> noteEffects;
     int skipLeadingMidi = 0;
+    // round 191k-7: the track's Velocity device taken into its channel's Velocity slot (ChannelDef::engineRev 32): where
+    // it stood among the effects written into the notes, and its straight line, written into the notes after all when an
+    // effect after it changes velocities too (the slot plays after them)
+    int velocitySlotAt = -1;
+    std::optional<alsdev::NoteEffect> velocitySlotBaked;
     // (round 190kk) the macros of the plain MIDI Effect Rack whose devices are being taken one by one (alsdev::Context)
     const std::array<double, 16>* midiMacros = nullptr;
     std::string signatureTarget; // the main track's TimeSignature AutomationTarget Id (round 190cg)
@@ -1592,6 +1597,32 @@ bool midiEffectFrom (Ctx& ctx, const Element& d, ChannelDef& channel, std::vecto
         }
         channel.arp = arp;
         ctx.note (&FlpImportReport::converted, "Arpeggiator -> channel arpeggiator");
+    }
+    else if (tag == "MidiVelocity" && channel.engineRev >= 32 && ! channel.velocityFx.on && ctx.velocitySlotAt < 0)
+    {
+        // Round 191k-7 (B-LiveMidiVelocity, ChannelDef::engineRev 32): the channel's Velocity slot plays Live's device
+        // live (core/VelocityFx.h): Drive, Compand, Random, Gate and the release velocity as Live's
+        alsdev::Notes baked;
+        ctx.velocitySlotBaked = alsdev::noteEffectFromLiveDevice (d, context, baked);
+        ctx.velocitySlotAt = (int) effects.size();
+        const auto mv = [&] (const char* key, double fallback) { return alsdev::liveValue (d, key, fallback, context); };
+        auto& v = channel.velocityFx;
+        v.on = true;
+        v.enabled = d.boolean ("On/Manual", true);
+        v.drive = (float) std::clamp (mv ("Drive", 0.0), -1.0, 1.0);
+        v.compand = (float) std::clamp (mv ("Compand", 0.0), -1.0, 1.0);
+        v.random = (float) std::clamp (mv ("Random", 0.0), 0.0, 64.0);
+        v.outHi = std::clamp ((int) std::lround (mv ("MaxOut", 127)), 1, 127);
+        v.outLow = std::clamp ((int) std::lround (mv ("MinOut", 1)), 1, 127);
+        v.range = std::clamp ((int) std::lround (mv ("Range", 127)), 0, 127);
+        v.lowest = std::clamp ((int) std::lround (mv ("Lowest", 1)), 0, 127);
+        v.mode = std::clamp ((int) std::lround (mv ("Mode", 0)), 0, 2);
+        v.operation = std::clamp ((int) std::lround (mv ("Operation", 0)), 0, 2);
+        name = "Velocity";
+        ctx.note (&FlpImportReport::converted, v.enabled ? "Velocity (MIDI effect) -> the channel's Velocity slot"
+                                                         : "Velocity (MIDI effect, switched off in the set) -> the channel's Velocity slot, off");
+        if (channel.arp.enabled() && v.random > 0.0f)
+            ctx.note (&FlpImportReport::approximated, "Velocity: Random draws once per held key in front of the arpeggiator (Live: once per arpeggiated note)");
     }
     else
     {
@@ -3892,6 +3923,8 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
         if (kind == "MidiTrack")
         {
             ChannelDef c;
+            if (ctx.options.common.channelRev > 0) // (round 191k-7: tests / lab tools, as FlpImport's)
+                c.engineRev = ctx.options.common.channelRev;
             c.name = insert.name;
             c.colour = insert.colour;
             c.volume = 1.0f;
@@ -3937,6 +3970,27 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
                 ctx.targets[id] = std::move (target);
             }
             ctx.channelTargets.clear();
+            if (ctx.velocitySlotAt >= 0) // (round 191k-7) an effect after the Velocity slot's device changes velocities too
+            {
+                const auto changesVelocity = [] (const alsdev::NoteEffect& e) {
+                    return e.kind == alsdev::NoteEffect::Kind::velocity || e.kind == alsdev::NoteEffect::Kind::rack
+                           || (e.kind == alsdev::NoteEffect::Kind::chord
+                               && std::any_of (e.chord.begin(), e.chord.end(), [] (const auto& s) { return s.second != 1.0f; }));
+                };
+                if (ctx.velocitySlotBaked && std::any_of (noteEffects.begin() + std::min<std::ptrdiff_t> (ctx.velocitySlotAt, (std::ptrdiff_t) noteEffects.size()),
+                                                          noteEffects.end(), changesVelocity))
+                {
+                    auto& slot = song.channels[(std::size_t) channelOf[i]].velocityFx;
+                    if (slot.enabled)
+                        noteEffects.insert (noteEffects.begin() + std::min<std::ptrdiff_t> (ctx.velocitySlotAt, (std::ptrdiff_t) noteEffects.size()),
+                                            *ctx.velocitySlotBaked);
+                    slot = {};
+                    ctx.note (&FlpImportReport::approximated, "Velocity (MIDI effect): a later MIDI effect changes velocities too, so it is written into "
+                                                              "the notes of the track's clips (its Drive, Compand and Random are not applied)");
+                }
+                ctx.velocitySlotAt = -1;
+                ctx.velocitySlotBaked.reset();
+            }
             if (! noteEffects.empty())
                 ctx.noteEffects[channelOf[i]] = std::move (noteEffects);
             if (ctx.pendingKeyShift != 0)
