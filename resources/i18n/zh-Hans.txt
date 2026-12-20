@@ -15814,3 +15814,6 @@ countries: cn sg
 "{0} MIDI link(s) of a 14-bit or endless controller read it as a plain controller" = "14 位或无限旋钮控制器的 {0} 个 MIDI 链接把它当作普通控制器读取"
 "{0} automation clip(s), links or mappings of the mixer's stereo and EQ, an effect's switch, the master pitch or the swing do nothing there" = "混音器立体声和 EQ、效果开关、主音高或摇摆的 {0} 个自动化片段、链接或映射在那里不起作用"
 "Utility's gain beyond ±24 dB (from a Live Utility) is not in this release: these Utilities stop at ±24 dB: {0}" = "该版本没有超过 ±24 dB 的 Utility 增益（来自 Live 的 Utility）：这些 Utility 停在 ±24 dB：{0}"
+"Notes (MIDI and PC keyboard) into a new clip on the armed track" = "音符（MIDI和电脑键盘）录入预备录音轨道上的新片段"
+"Notes (MIDI and PC keyboard) into a new clip on the selected track" = "音符（MIDI和电脑键盘）录入所选轨道上的新片段"
+"Notes recorded into a new clip on {0}" = "音符已录入 {0} 上的新片段"

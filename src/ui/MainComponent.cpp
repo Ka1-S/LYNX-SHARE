@@ -9159,7 +9159,12 @@ juce::PopupMenu MainComponent::buildRecordMenu()
     // FL's filter order (RecMenu, REA round 143): Automation, Notes, Audio
     menu.addItem (tr ("Automation (the controls you move: automation clips in song mode, pattern events in pattern mode)"), true,
                   o.recordAutomation, [set] { set ([] (AudioEngine::RecordOptions& r) { r.recordAutomation = ! r.recordAutomation; }); });
-    menu.addItem (tr ("Notes (MIDI and PC keyboard) into the current pattern"), true, o.recordNotes,
+    // issue #538 (round 191n): the Clip-launch and Simple layouts record notes into a new clip of the track (Live's
+    // Arrangement Record); the Pattern layout keeps FL's take into the current pattern
+    menu.addItem (layoutStyle == layoutstyle::Style::clipLaunch ? tr ("Notes (MIDI and PC keyboard) into a new clip on the armed track")
+                  : layoutStyle == layoutstyle::Style::simple   ? tr ("Notes (MIDI and PC keyboard) into a new clip on the selected track")
+                                                                : tr ("Notes (MIDI and PC keyboard) into the current pattern"),
+                  true, o.recordNotes,
                   [set] { set ([] (AudioEngine::RecordOptions& r) { r.recordNotes = ! r.recordNotes; }); });
     menu.addItem (tr ("Audio of the armed mixer inserts (becomes Playlist clips)"), true, o.recordAudio,
                   [set] { set ([] (AudioEngine::RecordOptions& r) { r.recordAudio = ! r.recordAudio; }); });
@@ -9803,6 +9808,10 @@ void MainComponent::changeListenerCallback (juce::ChangeBroadcaster*)
     }
     if (const auto notice = engine.takeRecordingNotice(); notice.issue != AudioEngine::InputIssue::none && persistent)
         mixerinput::explain (notice);
+    // issue #538 (round 191n): the Clip-launch and Simple layouts' note take says which track's new clip has it
+    if (const auto take = engine.takeEndedTrackTake(); take.track >= 0 && take.pattern >= 0 && persistent)
+        ui::postHint ({ tr ("Notes recorded into a new clip on {0}", { utf8text::toJuce (trackclips::trackLabel (engine.getSong(), take.track)) }), {}, false, false },
+                      4000);
     // round 165c: hardware inserts measured for another device setup (the device or its buffer size changed, or the project
     // was measured elsewhere): a prompt that pings them on request, nothing pinged by itself (pings make clicks)
     if (auto stale = engine.takeHardwareInsertNotice(); ! stale.empty() && persistent)

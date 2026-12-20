@@ -2701,18 +2701,22 @@ AudioEngine::LiveRecording AudioEngine::liveRecording() const
     {
         const auto now = transport.playing.load() ? estimatedPositionNow() : lastPlayingTick;
         auto preview = recorder.preview (song, now);
+        // (issue #538: a track's new clip, once its first notes made it; before, no pattern has the take yet)
+        const auto takePattern = noteTakeTrack >= 0 ? noteTakePattern : song.currentPattern;
         live.notes = true;
-        live.pattern = song.currentPattern;
+        live.pattern = takePattern;
         live.held = std::move (preview.notes);
         if (song.mode == PlayMode::song && preview.origin >= 0)
         {
             // the take's clip (placed with its first finished note) or, before it, where it will be placed
             const Clip* clip = nullptr;
             for (const auto& c : song.playlist)
-                if (c.kind == ClipKind::pattern && c.pattern == song.currentPattern && c.start - c.offset == preview.origin
+                if (c.kind == ClipKind::pattern && takePattern >= 0 && c.pattern == takePattern && c.start - c.offset == preview.origin
                     && (clip == nullptr || c.end() > clip->end()))
                     clip = &c;
-            live.track = clip != nullptr ? clip->track : patternClipTrack (song, song.barAt (preview.origin).tick);
+            live.track = clip != nullptr ? clip->track
+                         : noteTakeTrack >= 0 ? noteTakeTrack
+                                              : patternClipTrack (song, song.barAt (preview.origin).tick);
             live.from = clip != nullptr ? clip->start : preview.origin;
             live.origin = preview.origin;
             auto to = preview.reach;
@@ -4582,6 +4586,10 @@ void AudioEngine::setRecording (bool shouldRecord)
 {
     if (shouldRecord && ! transport.recording.load())
         recordingError = {}; // a new attempt
+    // issue #538 (round 191n): the Clip-launch and Simple layouts record notes into the track's new clip on the timeline
+    // (Live's Arrangement Record), so the take is a Song-mode take; switched before Play, as FL's one-click record does
+    if (shouldRecord && ! transport.recording.load() && song.mode != PlayMode::song && ! transport.playing.load() && noteTakeTarget() >= 0)
+        editSong ([] (Song& s) { s.mode = PlayMode::song; }, false);
     transport.recording.store (shouldRecord);
     liveInput.recording.store (shouldRecord);
     updateRecording();
@@ -4659,8 +4667,16 @@ void AudioEngine::updateRecording()
         if (recorder.isActive())
             return;
 
+        // issue #538 (round 191n): the Clip-launch and Simple layouts' take goes into a new clip of the armed track (Song
+        // mode; recording turned on while Pattern mode played switches now)
+        noteTakeTrack = noteTakeTarget();
+        noteTakePattern = -1;
+        if (noteTakeTrack >= 0 && song.mode != PlayMode::song)
+            editSong ([] (Song& s) { s.mode = PlayMode::song; }, false);
+
         const auto& pattern = std::as_const (song).activePattern();
         recorder.begin (pattern.effectiveLength (song.meter()));
+        recorder.setFreshClip (noteTakeTrack >= 0);
         // Pattern mode with Loop record off (round 170e5, FL's "never" play end [DECOMP 0x11d4800]): the pattern plays
         // once from the start of this pass and on past its end; the notes stay where they were played, so it grows
         if (recordloop::patternLinear (song.mode, recordOptions.loopRecord))
@@ -4743,22 +4759,67 @@ void AudioEngine::updateRecording()
     if (! recorder.isActive() && liveInput.patternOrigin.load (std::memory_order_relaxed) >= 0.0)
         liveInput.patternOrigin.store (-1.0); // the take is over: the pattern loops again
 
-    if (notes.empty())
-        return;
+    if (! notes.empty())
+    {
+        // the whole take is a single undo step: overdub or replace, quantised to the record grid; in song mode the notes
+        // go where they were played and a clip of the pattern is placed from the bar of the take's first note (FL; round
+        // 168k: they used to fold into the pattern's first bars)
+        const auto options = recordOptions;
+        editSong ([&] (Song& s) {
+            TakeQuantize q;
+            q.grid = options.quantise;
+            q.starts = options.quantiseStarts;
+            q.end = options.noteEnd;
+            q.stepSequencer = options.toStepSequencer;
+            // (Pattern mode switched on during the take: no place on the timeline, so FL's take, the notes kept)
+            if (noteTakeTrack < 0 || s.mode != PlayMode::song || recorder.songOrigin() < 0)
+            {
+                commitNoteBatch (s, recorder, std::move (notes), options.mode, q, takeClearedChannels, options.placeSongClip, ! takeHasUndoStep);
+                return;
+            }
+            // issue #538 (round 191n): the track's new clip (a track clip, core/TrackClips.h), made with the take's first
+            // notes and placed on the track at the bar of the first one; it grows with the take. A clip the user deleted
+            // meanwhile is made again.
+            auto fresh = false;
+            if (noteTakePattern < 0 || noteTakePattern >= (int) s.patterns.size() || ! s.patterns[(std::size_t) noteTakePattern].trackClip
+                || std::none_of (s.playlist.begin(), s.playlist.end(), [this] (const Clip& c) {
+                       return c.kind == ClipKind::pattern && c.pattern == noteTakePattern && c.track == noteTakeTrack;
+                   }))
+            {
+                noteTakePattern = trackclips::newClip (s, noteTakeTrack, s.barTicks());
+                fresh = true;
+            }
+            commitNoteBatch (s, recorder, std::move (notes), options.mode, q, takeClearedChannels, true, fresh, noteTakePattern, noteTakeTrack);
+        }, ! takeHasUndoStep);
+        takeHasUndoStep = true;
+    }
 
-    // the whole take is a single undo step: overdub or replace, quantised to the record grid; in song mode the notes
-    // go where they were played and a clip of the pattern is placed from the bar of the take's first note (FL; round
-    // 168k: they used to fold into the pattern's first bars)
-    const auto options = recordOptions;
-    editSong ([&] (Song& s) {
-        TakeQuantize q;
-        q.grid = options.quantise;
-        q.starts = options.quantiseStarts;
-        q.end = options.noteEnd;
-        q.stepSequencer = options.toStepSequencer;
-        commitNoteBatch (s, recorder, std::move (notes), options.mode, q, takeClearedChannels, options.placeSongClip, ! takeHasUndoStep);
-    }, ! takeHasUndoStep);
-    takeHasUndoStep = true;
+    if (! recorder.isActive() && noteTakeTrack >= 0)
+    {
+        lastTrackTake = { noteTakeTrack, noteTakePattern };
+        noteTakeTrack = noteTakePattern = -1; // the take is over
+        if (lastTrackTake.pattern >= 0)
+            sendChangeMessage(); // (the main window says where the notes went)
+    }
+}
+
+int AudioEngine::noteTakeTarget() const
+{
+    // the Pattern layout keeps FL's take into the current pattern (and the selected channel's notes there)
+    const auto style = layoutstyle::current();
+    if (style == layoutstyle::Style::pattern || ! recordOptions.recordNotes || ! trackTakes)
+        return -1;
+    const auto channel = liveChannel.load();
+    if (channel < 0 || channel >= (int) song.channels.size())
+        return -1;
+    // Live: what is played goes to the armed track. LYNX plays the selected channel (arming a track selects its
+    // instrument): the armed track that plays it, else the channel's own instrument track (the selected track, as Live
+    // records into the selected track when none is armed); a channel with no track of its own keeps FL's take
+    for (const auto t : gridArmed)
+        if (detailchain::forTrack (song, t).channel == channel)
+            return t;
+    const auto tracks = trackmodes::instrumentTracksOf (song, channel);
+    return tracks.empty() ? -1 : tracks.front();
 }
 
 void AudioEngine::launcherCommand (const launcher::Command& command)

@@ -135,8 +135,9 @@ struct ClipPart
 std::vector<ClipPart> punchParts (const std::vector<PunchRange>& ranges, std::int64_t start, std::int64_t length, std::int64_t offset);
 
 // Song mode: makes sure a clip of `pattern` plays at `tick`. If none does, one is placed at the start of
-// that bar, on the first track with nothing from there on (it grows while recording). Returns true when a clip was added.
-bool placePatternClipAt (Song& song, int pattern, std::int64_t tick);
+// that bar, on the first track with nothing from there on (it grows while recording); `track` >= 0: on that track (issue
+// #538: the Clip-launch and Simple layouts' take goes to the armed track). Returns true when a clip was added.
+bool placePatternClipAt (Song& song, int pattern, std::int64_t tick, int track = -1);
 // The Playlist track such a clip starting at `start` goes to (round 177d: the live display shows the take there before
 // the clip is placed).
 int patternClipTrack (const Song& song, std::int64_t start);
@@ -234,10 +235,12 @@ void commitClipEnvelopePoints (Song& song, int pattern, AutomationWrite& w, std:
 // The origin of a take whose first note is played at song position `tick`: inside a clip of the current pattern, the
 // song position of that clip's pattern start (the take extends what the clip shows); elsewhere the start of that bar.
 // `fromClip` (optional) tells which one it was (a clip is placed for the take only when it was not).
-std::int64_t takeOriginFor (const Song& song, std::int64_t tick, bool* fromClip = nullptr);
+// `pattern`: the take's pattern (< 0: the current one; NoteRecorder::freshClip: a new clip that has no clip on the Playlist
+// yet, so the origin is always the bar of `tick`).
+std::int64_t takeOriginFor (const Song& song, std::int64_t tick, bool* fromClip = nullptr, int pattern = -1);
 // Where a note played at song position `tick` goes in the current pattern: inside a clip of the pattern, that clip's
 // position; elsewhere `tick − origin` (0 at least).
-std::int64_t songNotePosition (const Song& song, std::int64_t tick, std::int64_t origin);
+std::int64_t songNotePosition (const Song& song, std::int64_t tick, std::int64_t origin, int pattern = -1);
 // After a batch of a Song-mode take was committed (`notes`: its notes, pattern positions): a pattern with a set length
 // (Channel Rack › Length) grows by whole bars to the notes recorded past its end (an automatic-length pattern grows by
 // itself), and when no clip of the pattern plays at song position `reach` (the latest note placed from the origin, -1:
@@ -289,9 +292,10 @@ class NoteRecorder;
 // One batch of a take's finished notes into the song, as AudioEngine::updateRecording commits it (the caller wraps it in
 // one undoable edit, which also lets the pattern's clips follow its length): quantised and committed into the current
 // pattern; in Song mode the take's clip is placed at its origin with the first batch (`placeClip`: the record option
-// "place a clip") and grows with the take (growForSongTake).
+// "place a clip") and grows with the take (growForSongTake). Issue #538 (round 191n): `intoPattern` >= 0 commits into
+// that pattern instead of the current one (a track's new clip), and `onTrack` >= 0 places the take's clip on that track.
 void commitNoteBatch (Song& song, const NoteRecorder& recorder, std::vector<Note> notes, RecordMode mode, const TakeQuantize& q,
-                      std::vector<int>& clearedChannels, bool placeClip, bool firstBatch);
+                      std::vector<int>& clearedChannels, bool placeClip, bool firstBatch, int intoPattern = -1, int onTrack = -1);
 
 class NoteRecorder
 {
@@ -303,6 +307,12 @@ public:
 
     // Song mode: the song plays on past its end while the take records (no wrap of the positions; round 168k).
     void setLinear (bool on) noexcept { linear = on; }
+    // Issue #538 (round 191n): the take goes into a NEW clip (a track's, the Clip-launch and Simple layouts), not into the
+    // current pattern: the current pattern's clips on the Playlist play no part in where its notes go (Song mode: from the
+    // bar of the take's first note). Set after begin(), which turns it off.
+    static constexpr int freshClip = -2;
+    void setFreshClip (bool on) noexcept { clipsOf = on ? freshClip : -1; }
+    bool isFreshClip() const noexcept { return clipsOf == freshClip; }
     // Pattern mode, Loop record off (round 170e5): the notes go at their distance from this transport tick (the
     // pattern played once from there), not folded into the loop; < 0: folded (the default)
     void setPatternOrigin (double tick) noexcept { patternOrigin = tick; }
@@ -367,6 +377,7 @@ private:
     std::int64_t reach = -1;
     bool fromClip = false;
     std::int64_t takeFoldLoop = 0, takeFoldContent = 0;
+    int clipsOf = -1; // the pattern whose Playlist clips the take follows: -1 the current one, freshClip none (issue #538)
     std::map<std::pair<int, int>, Held> held; // (channel, key)
     std::vector<Note> finished;
 };

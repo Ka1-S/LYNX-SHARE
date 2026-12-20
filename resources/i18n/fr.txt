@@ -15813,3 +15813,6 @@ countries: fr be ch ca lu
 "{0} MIDI link(s) of a 14-bit or endless controller read it as a plain controller" = "{0} lien(s) MIDI d'un contrôleur 14 bits ou sans fin le lisent comme un contrôleur ordinaire"
 "{0} automation clip(s), links or mappings of the mixer's stereo and EQ, an effect's switch, the master pitch or the swing do nothing there" = "{0} clip(s) d'automation, liens ou assignations de la stéréo et de l'EQ du Mixer, de l'interrupteur d'un effet, de la hauteur master ou du swing n'y font rien"
 "Utility's gain beyond ±24 dB (from a Live Utility) is not in this release: these Utilities stop at ±24 dB: {0}" = "Le gain d'Utility au-delà de ±24 dB (d'un Utility de Live) n'existe pas dans cette version : ces Utility s'arrêtent à ±24 dB : {0}"
+"Notes (MIDI and PC keyboard) into a new clip on the armed track" = "Notes (MIDI et clavier du PC) dans un nouveau clip sur la piste armée"
+"Notes (MIDI and PC keyboard) into a new clip on the selected track" = "Notes (MIDI et clavier du PC) dans un nouveau clip sur la piste sélectionnée"
+"Notes recorded into a new clip on {0}" = "Notes enregistrées dans un nouveau clip sur {0}"

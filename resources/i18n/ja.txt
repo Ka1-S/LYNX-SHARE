@@ -15817,3 +15817,6 @@ countries: jp
 "{0} MIDI link(s) of a 14-bit or endless controller read it as a plain controller" = "14 ビットまたはエンドレスコントローラーの MIDI リンク {0} 個は、通常のコントローラーとして読みます"
 "{0} automation clip(s), links or mappings of the mixer's stereo and EQ, an effect's switch, the master pitch or the swing do nothing there" = "ミキサーのステレオと EQ、エフェクトのスイッチ、マスターピッチ、スウィングのオートメーションクリップ・リンク・割り当て {0} 個はそこでは何もしません"
 "Utility's gain beyond ±24 dB (from a Live Utility) is not in this release: these Utilities stop at ±24 dB: {0}" = "±24 dB を超える Utility のゲイン (Live の Utility から) はこのリリースにありません: これらの Utility は ±24 dB で止まります: {0}"
+"Notes (MIDI and PC keyboard) into a new clip on the armed track" = "ノート (MIDIとPCキーボード) を録音待機中のトラックの新しいクリップへ"
+"Notes (MIDI and PC keyboard) into a new clip on the selected track" = "ノート (MIDIとPCキーボード) を選択中のトラックの新しいクリップへ"
+"Notes recorded into a new clip on {0}" = "ノートを {0} の新しいクリップに録音しました"

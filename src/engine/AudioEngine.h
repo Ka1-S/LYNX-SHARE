@@ -652,6 +652,17 @@ public:
     // turns off, the armed inserts stay armed and playback goes on. false: not recording. UI thread.
     bool cancelRecording();
     bool isRecording() const noexcept { return transport.recording.load(); }
+    // Issue #538 (round 191n): the Playlist track a note take recorded now goes into, as a new clip (the Clip-launch and
+    // Simple layouts: the armed track playing the channel the keys play, else that channel's instrument track); -1: FL's
+    // take into the current pattern. The take that is running keeps the track it began with.
+    int noteRecordTrack() const { return noteTakeTrack >= 0 ? noteTakeTrack : noteTakeTarget(); }
+    // The last such take that ended (its track and its clip's pattern; -1 / -1: none since the last call), once: the main
+    // window says where the notes went.
+    struct TrackTake
+    {
+        int track = -1, pattern = -1;
+    };
+    TrackTake takeEndedTrackTake() noexcept { return std::exchange (lastTrackTake, TrackTake {}); }
     // Pattern mode, a take with Loop record off (round 170e5): the transport tick the pattern plays once from, < 0: none
     double patternLinearOrigin() const noexcept { return liveInput.patternOrigin.load (std::memory_order_relaxed); }
 
@@ -1612,6 +1623,12 @@ public:
     // is its own output a round trip later, with the input loop guard off (reproduced) and on (src/engine/LoopGuard191mTest.cpp;
     // --round191mtest, --selftest "round191m")
     static juce::String loopGuard191mSelfTest (const std::function<void (const juce::String&)>& log = {});
+    // Issue #538 (round 191n): MIDI recorded with the transport's Record in the Clip-launch and Simple layouts goes into a clip
+    // of the armed (Simple: selected) track and plays through the instrument heard while recording; the Pattern layout keeps
+    // FL's take into the current pattern (src/engine/MidiRec191nTest.cpp; --round191ntest, --selftest "round191n")
+    // (`pluginPath`: an instrument plugin file dropped instead of LYNX's synth, e.g. the report's Surge XT CLAP)
+    static juce::String midiRec191nSelfTest (const std::function<void (const juce::String&)>& log = {}, const juce::String& pluginPath = {});
+    static inline std::vector<std::pair<juce::String, Song>>* midiRec191nSongs = nullptr; // (--round191nshot: each run's song after the take)
     // Round 190ud (issue #375): the channel's PITCH reaches what already sounds — Sampler notes, audio clips, keep-length
     // notes on their shifter — offline (an automation step) and live (the knobs, on a stand-in device)
     // (src/engine/SamplerPitch190udTest.cpp; --round190udtest, --selftest "round190ud")
@@ -1902,6 +1919,14 @@ private:
     bool automationLinear = false;
     // the same for the whole of a take (FL: Song mode plays on while recording; round 168k)
     bool noteTakeLinear = false;
+    // Issue #538 (round 191n): in the Clip-launch and Simple layouts a note take goes into a NEW clip of this Playlist track
+    // (Live's Arrangement Record: the armed track; else the instrument track of the channel played), in Song mode, and
+    // plays through that track's instrument; -1: FL's take into the current pattern (the Pattern layout, or no such track).
+    // noteTakePattern is that clip's pattern, made with the take's first notes (-1 until then).
+    int noteTakeTrack = -1, noteTakePattern = -1;
+    int noteTakeTarget() const;
+    TrackTake lastTrackTake;
+    static inline bool trackTakes = true; // (off only in midiRec191nSelfTest's "before" pass: 0.1.34's take, reproduced)
     std::int64_t lastAutomationTick = -1; // the song position of the take's last update (song mode)
     std::vector<AutomationWrite> takeWrites; // per target: where this take writes (its own clip grows)
     bool takeHasUndoStep = false;
