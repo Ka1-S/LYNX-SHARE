@@ -15733,4 +15733,4 @@ countries: kr
 "unused" = "사용 안 함"
 "{0} samples used in project, {1} missing, {2} unused recordings" = "프로젝트에서 사용하는 샘플 {0}개, 누락 {1}개, 사용하지 않는 녹음 {2}개"
 "Play a step's sound when it is turned on (LYNX)" = "스텝을 켤 때 그 소리 재생 (LYNX)"
-"Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here." = "Channel Rack의 스텝 시퀀서에서 클릭으로 스텝을 켜면, 곡이 멈춰 있을 때 그 채널이 채널의 믹서 트랙을 거쳐 한 번 재생됩니다. 끈 스텝은 소리가 나지 않으며 실행 취소 기록에는 아무것도 추가되지 않습니다. FL Studio에서는 스텝 클릭에 소리가 없습니다. 이 스위치는 여기에만 있습니다."
+"Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here." = "Channel Rack의 스텝 시퀀서에서 클릭으로 스텝을 켜면, 곡이 멈춰 있을 때 그 채널이 채널의 믹서 트랙을 거쳐 한 번 재생됩니다. 꺼진 스텝은 소리가 나지 않으며 실행 취소 기록에는 아무것도 추가되지 않습니다. FL Studio에서는 스텝 클릭에 소리가 없습니다. 이 스위치는 여기에만 있습니다."
