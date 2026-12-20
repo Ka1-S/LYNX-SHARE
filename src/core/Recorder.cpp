@@ -139,7 +139,7 @@ std::vector<ClipPart> punchParts (const std::vector<PunchRange>& ranges, std::in
     return out;
 }
 
-bool placePatternClipAt (Song& song, int pattern, std::int64_t tick)
+bool placePatternClipAt (Song& song, int pattern, std::int64_t tick, int track)
 {
     if (pattern < 0 || pattern >= (int) song.patterns.size())
         return false;
@@ -157,7 +157,7 @@ bool placePatternClipAt (Song& song, int pattern, std::int64_t tick)
     clip.start = bar.tick;
     clip.length = song.patterns[(std::size_t) pattern].effectiveLength (song.meter());
 
-    clip.track = patternClipTrack (song, clip.start);
+    clip.track = track >= 0 ? track : patternClipTrack (song, clip.start);
     song.playlist.push_back (clip);
     return true;
 }
@@ -179,19 +179,25 @@ int patternClipTrack (const Song& song, std::int64_t start)
 
 namespace
 {
-// The clip of the current pattern playing at song position `tick` (the last one in the list, as the Playlist draws it).
-const Clip* currentPatternClipAt (const Song& song, std::int64_t tick)
+// The clip of the take's pattern playing at song position `tick` (the last one in the list, as the Playlist draws it).
+// `pattern` < 0: the current pattern (FL's take); NoteRecorder::freshClip: none (issue #538: a take into a new clip of a
+// track, whose pattern has no clip yet).
+const Clip* currentPatternClipAt (const Song& song, std::int64_t tick, int pattern = -1)
 {
+    if (pattern == NoteRecorder::freshClip)
+        return nullptr;
+    if (pattern < 0)
+        pattern = song.currentPattern;
     const Clip* found = nullptr;
     for (const auto& c : song.playlist)
-        if (c.kind == ClipKind::pattern && c.pattern == song.currentPattern && tick >= c.start && tick < c.end())
+        if (c.kind == ClipKind::pattern && c.pattern == pattern && tick >= c.start && tick < c.end())
             found = &c;
     return found;
 }
 
-bool inCurrentPatternClip (const Song& song, std::int64_t tick)
+bool inCurrentPatternClip (const Song& song, std::int64_t tick, int pattern = -1)
 {
-    return currentPatternClipAt (song, tick) != nullptr;
+    return currentPatternClipAt (song, tick, pattern) != nullptr;
 }
 
 } // namespace
@@ -228,10 +234,10 @@ std::int64_t patternContentLength (const Song& song, int pattern)
     return std::min ((end + bar - 1) / bar * bar, std::max<std::int64_t> (1, p.effectiveLength (song.meter())));
 }
 
-std::int64_t takeOriginFor (const Song& song, std::int64_t tick, bool* fromClip)
+std::int64_t takeOriginFor (const Song& song, std::int64_t tick, bool* fromClip, int pattern)
 {
     tick = std::max<std::int64_t> (0, tick);
-    if (const auto* c = currentPatternClipAt (song, tick))
+    if (const auto* c = currentPatternClipAt (song, tick, pattern))
     {
         if (fromClip != nullptr)
             *fromClip = true;
@@ -246,10 +252,10 @@ std::int64_t takeOriginFor (const Song& song, std::int64_t tick, bool* fromClip)
     return origin;
 }
 
-std::int64_t songNotePosition (const Song& song, std::int64_t tick, std::int64_t origin)
+std::int64_t songNotePosition (const Song& song, std::int64_t tick, std::int64_t origin, int pattern)
 {
     tick = std::max<std::int64_t> (0, tick);
-    if (const auto* c = currentPatternClipAt (song, tick))
+    if (const auto* c = currentPatternClipAt (song, tick, pattern))
         return std::max<std::int64_t> (0, clipPatternTick (song, *c, tick));
     auto local = tick - std::max<std::int64_t> (0, origin);
     if (local < 0) // played after the song (or the loop region) went back to its start: the take goes on after it
@@ -304,9 +310,9 @@ bool growForSongTake (Song& song, int pattern, std::int64_t origin, std::int64_t
 }
 
 void commitNoteBatch (Song& song, const NoteRecorder& recorder, std::vector<Note> notes, RecordMode mode, const TakeQuantize& q,
-                      std::vector<int>& clearedChannels, bool placeClip, bool firstBatch)
+                      std::vector<int>& clearedChannels, bool placeClip, bool firstBatch, int intoPattern, int onTrack)
 {
-    const auto pattern = song.currentPattern;
+    const auto pattern = intoPattern >= 0 ? intoPattern : song.currentPattern;
     if (pattern < 0 || pattern >= (int) song.patterns.size() || notes.empty())
         return;
     quantizeTake (notes, q);
@@ -321,7 +327,7 @@ void commitNoteBatch (Song& song, const NoteRecorder& recorder, std::vector<Note
     if (song.mode != PlayMode::song || recorder.songOrigin() < 0)
         return;
     if (placeClip && firstBatch && ! recorder.originFromClip())
-        placePatternClipAt (song, pattern, recorder.songOrigin());
+        placePatternClipAt (song, pattern, recorder.songOrigin(), onTrack);
     growForSongTake (song, pattern, recorder.songOrigin(), recorder.originReach(), notes);
 }
 
@@ -788,6 +794,7 @@ void NoteRecorder::begin (std::int64_t loopLength)
     reach = -1;
     fromClip = false;
     takeFoldLoop = takeFoldContent = 0;
+    clipsOf = -1;
     held.clear();
 }
 
@@ -831,10 +838,10 @@ void NoteRecorder::add (const Song& song, const RecordedEvent& e)
         if (song.mode == PlayMode::song && origin < 0)
         {
             const auto at = songTick (song, e.tick);
-            origin = takeOriginFor (song, at, &fromClip);
+            origin = takeOriginFor (song, at, &fromClip, clipsOf);
             // the hybrid fold (issue #126): the clip's loop and its pattern's content as the take begins
             takeFoldLoop = takeFoldContent = 0;
-            if (const auto* c = currentPatternClipAt (song, at); c != nullptr && fromClip)
+            if (const auto* c = currentPatternClipAt (song, at, clipsOf); c != nullptr && fromClip)
                 if (takeFoldLoop = clipLoopLength (song, *c); takeFoldLoop > 0)
                     takeFoldContent = patternContentLength (song, c->pattern);
         }
@@ -881,11 +888,11 @@ Note NoteRecorder::makeNote (const Song& song, int channel, int key, const Held&
     {
         const auto at = songTick (song, h.tick);
         if (takeOrigin < 0)
-            takeOrigin = takeOriginFor (song, at, &takeFromClip);
-        n.start = songNotePosition (song, at, takeOrigin);
-        if (! inCurrentPatternClip (song, at))
+            takeOrigin = takeOriginFor (song, at, &takeFromClip, clipsOf);
+        n.start = songNotePosition (song, at, takeOrigin, clipsOf);
+        if (! inCurrentPatternClip (song, at, clipsOf))
             takeReach = std::max (takeReach, takeOrigin + n.start);
-        else if (const auto* c = currentPatternClipAt (song, at); takeFromClip && c != nullptr && c->start - c->offset == takeOrigin)
+        else if (const auto* c = currentPatternClipAt (song, at, clipsOf); takeFromClip && c != nullptr && c->start - c->offset == takeOrigin)
             if (const auto folded = foldedTakeTick (n.start, takeFoldLoop, takeFoldContent); folded != n.start)
             {
                 n.start = folded;

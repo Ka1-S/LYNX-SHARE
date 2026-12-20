@@ -18654,6 +18654,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Ui191iTests.inc" // round 191i (0.1.35 leftover UI and views rows): the Picker panel's Sort › Audio / Automations
 #include "Issues191jTests.inc" // round 191j (issues #531 / #532 / #533): FL's "Infinite" = no length, names that are not UTF-8, LV2 folders through a link once, shortcuts with a menu open
 #include "Issues191mTests.inc" // round 191m (issues #468 input loop guard, #483 names per format, #519, #517)
+#include "MidiRec191nTests.inc" // round 191n (issue #538): a Clip-launch / Simple take into a new clip of the armed track
 #include "Follow191kATests.inc" // round 191k-A (0.1.35 follow-ups, revision 32): Timeprism frame spread over a hop, FLM 3x Osc velocity -> pan law and Free Run inside FL
 #include "Follow191kBTests.inc" // round 191k-B (191h D3 fast scan kinds, D4 File › Project files... list)
 #include "Follow191kCTests.inc" // round 191k-C (0.1.35 follow-up): Facet EQ per-band dynamics (Pro-Q 4), the channel Velocity slot played live, the 0.1.26 copy target

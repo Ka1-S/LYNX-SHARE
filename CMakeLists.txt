@@ -739,6 +739,7 @@ if(LYNX_BUILD_APP)
         src/engine/ExportParityTest.cpp
         src/engine/InsertRecord190ubTest.cpp
         src/engine/LoopGuard191mTest.cpp
+        src/engine/MidiRec191nTest.cpp
         src/engine/SamplerPitch190udTest.cpp
         src/engine/TempoStretch190unTest.cpp
         src/engine/Export397Test.cpp

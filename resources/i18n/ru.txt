@@ -15814,3 +15814,6 @@ countries: ru by kz
 "{0} MIDI link(s) of a 14-bit or endless controller read it as a plain controller" = "{0} MIDI-связь(ей) 14-битного или бесконечного контроллера читают его как обычный контроллер"
 "{0} automation clip(s), links or mappings of the mixer's stereo and EQ, an effect's switch, the master pitch or the swing do nothing there" = "{0} клип(ов) автоматизации, связей или назначений стерео и EQ микшера, переключателя эффекта, мастер-высоты или свинга там ничего не делают"
 "Utility's gain beyond ±24 dB (from a Live Utility) is not in this release: these Utilities stop at ±24 dB: {0}" = "Усиления Utility сверх ±24 дБ (из Utility в Live) в этой версии нет: эти Utility останавливаются на ±24 дБ: {0}"
+"Notes (MIDI and PC keyboard) into a new clip on the armed track" = "Ноты (MIDI и клавиатура ПК) в новый клип на подготовленной к записи дорожке"
+"Notes (MIDI and PC keyboard) into a new clip on the selected track" = "Ноты (MIDI и клавиатура ПК) в новый клип на выбранной дорожке"
+"Notes recorded into a new clip on {0}" = "Ноты записаны в новый клип на дорожке {0}"

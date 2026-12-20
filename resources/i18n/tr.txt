@@ -15813,3 +15813,6 @@ countries: tr
 "{0} MIDI link(s) of a 14-bit or endless controller read it as a plain controller" = "14 bit veya sonsuz bir kontrolcünün {0} MIDI bağlantısı onu sıradan bir kontrolcü olarak okur"
 "{0} automation clip(s), links or mappings of the mixer's stereo and EQ, an effect's switch, the master pitch or the swing do nothing there" = "Mixer'ın stereo ve EQ'su, bir efektin anahtarı, master perde veya swing için {0} otomasyon klibi, bağlantı ya da eşleme orada hiçbir şey yapmaz"
 "Utility's gain beyond ±24 dB (from a Live Utility) is not in this release: these Utilities stop at ±24 dB: {0}" = "±24 dB ötesindeki Utility kazancı (bir Live Utility'sinden) bu sürümde yok: bu Utility'ler ±24 dB'de durur: {0}"
+"Notes (MIDI and PC keyboard) into a new clip on the armed track" = "Kayda hazır izde yeni bir klibe notalar (MIDI ve PC klavyesi)"
+"Notes (MIDI and PC keyboard) into a new clip on the selected track" = "Seçili izde yeni bir klibe notalar (MIDI ve PC klavyesi)"
+"Notes recorded into a new clip on {0}" = "Notalar {0} üzerinde yeni bir klibe kaydedildi"

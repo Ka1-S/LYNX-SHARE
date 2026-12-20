@@ -15814,3 +15814,6 @@ countries: nl be
 "{0} MIDI link(s) of a 14-bit or endless controller read it as a plain controller" = "{0} MIDI-koppeling(en) van een 14-bit- of eindeloze controller lezen hem als een gewone controller"
 "{0} automation clip(s), links or mappings of the mixer's stereo and EQ, an effect's switch, the master pitch or the swing do nothing there" = "{0} automatiseringsclip(s), koppelingen of toewijzingen van de stereo en EQ van de mixer, de schakelaar van een effect, de master-toonhoogte of de swing doen daar niets"
 "Utility's gain beyond ±24 dB (from a Live Utility) is not in this release: these Utilities stop at ±24 dB: {0}" = "De Utility-versterking voorbij ±24 dB (van een Live-Utility) bestaat niet in deze release: deze Utilities stoppen bij ±24 dB: {0}"
+"Notes (MIDI and PC keyboard) into a new clip on the armed track" = "Noten (MIDI en pc-toetsenbord) in een nieuwe clip op de gearmde track"
+"Notes (MIDI and PC keyboard) into a new clip on the selected track" = "Noten (MIDI en pc-toetsenbord) in een nieuwe clip op de geselecteerde track"
+"Notes recorded into a new clip on {0}" = "Noten opgenomen in een nieuwe clip op {0}"

@@ -15820,3 +15820,6 @@ countries: id
 "{0} MIDI link(s) of a 14-bit or endless controller read it as a plain controller" = "{0} link MIDI dari controller 14-bit atau endless membacanya sebagai controller biasa"
 "{0} automation clip(s), links or mappings of the mixer's stereo and EQ, an effect's switch, the master pitch or the swing do nothing there" = "{0} clip otomasi, link atau pemetaan untuk stereo dan EQ mixer, sakelar efek, pitch master, atau swing tidak berbuat apa-apa di sana"
 "Utility's gain beyond ±24 dB (from a Live Utility) is not in this release: these Utilities stop at ±24 dB: {0}" = "Gain Utility di luar ±24 dB (dari Utility Live) tidak ada di rilis ini: Utility ini berhenti di ±24 dB: {0}"
+"Notes (MIDI and PC keyboard) into a new clip on the armed track" = "Not (MIDI dan keyboard PC) ke clip baru di track yang disiagakan"
+"Notes (MIDI and PC keyboard) into a new clip on the selected track" = "Not (MIDI dan keyboard PC) ke clip baru di track terpilih"
+"Notes recorded into a new clip on {0}" = "Not direkam ke clip baru di {0}"
