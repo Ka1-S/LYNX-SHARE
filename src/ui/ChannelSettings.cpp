@@ -7306,7 +7306,15 @@ public:
         // ---- row 3 (round 191k-7): the channel's Velocity slot at the right of the Root note, while it has one ----
         if (velocityShown)
         {
-            auto vel = section (area.removeFromRight (206), tr ("Velocity"));
+            // the left column fits the Operation box's longest choice (its text inset and arrow: Theme.cpp positionComboBoxText)
+            int leftW = 66;
+            {
+                const auto comboFont = getLookAndFeel().getComboBoxFont (velOperation);
+                for (int i = 0; i < velOperation.getNumItems(); ++i)
+                    leftW = juce::jmax (leftW, (int) std::ceil (juce::GlyphArrangement::getStringWidth (comboFont, velOperation.getItemText (i))) + 42);
+                leftW = juce::jmin (leftW, 110);
+            }
+            auto vel = section (area.removeFromRight (206 + leftW - 66), tr ("Velocity"));
             {
                 const auto& [box, title] = sections.back();
                 juce::ignoreUnused (title);
@@ -7314,7 +7322,7 @@ public:
                 velOn.setBounds (box.getRight() - 48, box.getY() + 2, 22, 20);
             }
             area.removeFromRight (panelGap);
-            auto left = vel.removeFromLeft (66);
+            auto left = vel.removeFromLeft (leftW);
             velocityGraph.setBounds (left.removeFromTop (60).withSizeKeepingCentre (60, 60));
             left.removeFromTop (4);
             velOperationLabel.setBounds (left.removeFromTop (14));

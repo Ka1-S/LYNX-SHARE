@@ -1801,7 +1801,16 @@ public:
                     drawButton (c.r, tr (free ? "Free" : "Band") + juce::String::fromUTF8 (" \xe2\x96\xbe"), free, colourB);
                     break;
                 }
-                case Ctl::sideLow: case Ctl::sideHigh: drawButton (c.r, valueText (c.param), false, colourB); break;
+                case Ctl::sideLow: case Ctl::sideHigh: // (the frequency short, "200 Hz" / "4.0k", to fit the half-width field)
+                {
+                    const auto hz = c.type == Ctl::sideLow ? sideLowHz (fx.params, selected) : sideHighHz (fx.params, selected);
+                    skin::button (g, c.r, false, c.r.contains (mouse), colourB);
+                    g.setColour (colour::textSecondary);
+                    g.setFont (font (type::small, false));
+                    g.drawText (hz < 1000.0 ? juce::String (juce::roundToInt (hz)) + " Hz" : juce::String (hz / 1000.0, hz < 9950.0 ? 1 : 0) + "k",
+                                c.r.reduced (2.0f, 0.0f), juce::Justification::centred, true);
+                    break;
+                }
                 case Ctl::audition: drawButton (c.r, tr ("Audition"), auditioning && auditionBand (fx.params[(std::size_t) auditionParam]) == selected, colour::warning); break;
                 case Ctl::prevBand: drawArrow (c.r, true); break;
                 case Ctl::nextBand: drawArrow (c.r, false); break;
