@@ -122,7 +122,14 @@ public:
     void reset() noexcept
     {
         for (auto& s : stft)
+        {
+            if (deferred) // (round 191k-A: a frame being worked on ends first: the shift's turn and the counts move as below 32)
+            {
+                Job job { *this, s, fp.data(), fBpm };
+                s.finishDeferred (job);
+            }
             s.reset();
+        }
         std::fill (ringL.begin(), ringL.end(), spectral::cpx {});
         std::fill (ringR.begin(), ringR.end(), spectral::cpx {});
         for (auto& f : freezes)
@@ -158,6 +165,11 @@ public:
         const auto res = resolutionOf (p[resolution]);
         if (res != current)
         {
+            if (deferred) // (round 191k-A: the old resolution's frame ends first, as it did whole at its hop below 32)
+            {
+                Job job { *this, stft[(std::size_t) current], p, bpm };
+                stft[(std::size_t) current].finishDeferred (job);
+            }
             current = res;
             stft[(std::size_t) res].reset();
             std::fill (ringL.begin(), ringL.end(), spectral::cpx {});

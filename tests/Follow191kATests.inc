@@ -390,3 +390,77 @@ TEST (follow191ka_transporter_flushed_at_the_end_of_an_fl_render)
         peak = std::max (peak, (double) std::abs (now[i])), before = std::max (before, (double) std::abs (plain[i]));
     CHECK (peak == 0.0 && before > 0.1);
 }
+
+TEST (follow191ka_timeprism_rest_matches_zeros_across_a_resolution_switch)
+{
+    using namespace lynx;
+    namespace t = timeprism;
+    // sleepcheck's script (zeros, settings P2 in the silence, a programme, a transport reset, asleep again, a programme)
+    // at revision 32 with a resolution switch and a reset: asleep (rest) or awake, the same bits. The frame being worked
+    // on ends when its transform is left or reset, as it ran whole at its hop below 32 (its shift turn, its count)
+    static const float p1[t::count] = { 0.029381f, 0.409896f, 0.014200f, 0.443118f, 0.909237f, 0.681345f, 0.440855f,
+                                        0.571205f, 0.570382f, 0.033210f, 0.772587f, 0.338666f, 0.723619f, 0.203439f,
+                                        0.089797f, 0.967763f, 0.861197f, 0.014966f, 0.805546f, 0.989891f, 0.555908f,
+                                        0.394839f, 0.865089f, 0.356795f, 0.279687f, 0.791356f, 0.003443f, 0.743275f };
+    static const float p2[t::count] = { 0.692862f, 0.914815f, 0.760497f, 0.734239f, 0.270567f, 0.068984f, 0.533772f,
+                                        0.155295f, 0.267414f, 0.589034f, 0.742183f, 0.253135f, 0.180949f, 0.041738f,
+                                        0.959596f, 0.461596f, 0.418813f, 0.742264f, 0.847473f, 0.259129f, 0.870067f,
+                                        0.402148f, 0.418969f, 0.118931f, 0.519514f, 0.336668f, 0.886024f, 0.075571f };
+    const double rate = 44100.0;
+    static const int sizes[] = { 333, 512, 97, 256, 480, 128, 441, 64, 389 };
+    auto run = [&] (int rev, bool sleep, long& rested) {
+        t::Engine e;
+        e.setRevision (rev);
+        e.prepare (rate);
+        e.reset();
+        std::vector<float> out;
+        int k = 0;
+        long pos = 0, zerosSince = 0;
+        const long total = (long) (9.7 * rate);
+        bool fresh = true, didReset = false;
+        const float* last = nullptr;
+        rested = 0;
+        while (pos < total)
+        {
+            int n = sizes[k++ % 9];
+            const double tt = (double) pos / rate;
+            for (double mark : { 2.5, 3.5, 4.0, 5.0, 6.5, 9.0 })
+                if (const long at = (long) (mark * rate); pos < at && pos + n > at)
+                    n = (int) (at - pos);
+            n = (int) std::min<long> (n, total - pos);
+            if (tt >= 6.5 && ! didReset)
+                e.reset(), didReset = true, fresh = true, zerosSince = pos;
+            const bool sound = (tt >= 4.0 && tt < 5.0) || tt >= 9.0;
+            std::vector<float> l ((size_t) n, 0.0f), r ((size_t) n, 0.0f);
+            if (sound)
+            {
+                fresh = false;
+                for (int i = 0; i < n; ++i)
+                {
+                    const double s = (double) (pos + i) / rate;
+                    l[(size_t) i] = (float) (0.3 * std::sin (2.0 * 3.141592653589793 * 220.0 * s) * std::exp (-3.0 * std::fmod (s, 0.25)));
+                    r[(size_t) i] = 0.7f * l[(size_t) i];
+                }
+            }
+            const float* p = (tt >= 2.5 && tt < 6.5) ? p2 : p1;
+            if (p != last)
+                zerosSince = pos, last = p;
+            if (sound)
+                zerosSince = pos + n;
+            if (sleep && fresh && ! sound && pos - zerosSince >= (long) rate && e.restable (p))
+                e.rest (n, p), rested += n;
+            else
+                e.process (l.data(), r.data(), n, p, (tt >= 2.6 && tt < 6.5) ? 97.0 : 120.0);
+            out.insert (out.end(), l.begin(), l.end());
+            pos += n;
+        }
+        return out;
+    };
+    for (int rev : { 28, 32 })
+    {
+        long a = 0, b = 0;
+        const auto awake = run (rev, false, a), asleep = run (rev, true, b);
+        CHECK (b > 100000);
+        CHECK (awake.size() == asleep.size() && std::memcmp (awake.data(), asleep.data(), awake.size() * sizeof (float)) == 0);
+    }
+}

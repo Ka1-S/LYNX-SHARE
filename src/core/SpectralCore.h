@@ -388,6 +388,16 @@ public:
             advance (job, pending.costTotal * sinceHop / hop);
     }
 
+    // Round 191k-A: the frame being worked on, finished now (its owner leaves this transform or resets it: what the
+    // frame moves in the owner — its counters, its clocks — moves as it would have below 32, where the frame ran whole at
+    // its hop; its output is not wanted)
+    template <typename Job>
+    void finishDeferred (Job& job) noexcept
+    {
+        if (pending.active)
+            advance (job, -1);
+    }
+
     // Round 191k-A: skip() for the deferred mode (the same proof): the frame being worked on and those the n samples
     // would start are frames of zeros, whose data work would add ±0 onto +0; the owner's passes run with L == nullptr.
     template <typename Job>
