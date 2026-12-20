@@ -619,6 +619,15 @@
 #    the contract passes the event up itself when it does not turn the value (a page scroll that reaches the bar goes
 #    on). A slider with its own wheel on, or a disabled one, works as before.
 
+# 491. (round 191f, the Windows UI monkey's exit hang: OS-input seed 3403, run 50632461446; numbers from 491 given by the
+#    coordinator) Windows only, juce_gui_basics/native/juce_FileChooser_windows.cpp: LYNX quit with a native file dialog
+#    open (a box of the dialog's own over it, as a typed name that does not exist gives). ~MainComponent freed the
+#    juce::FileChooser; FileChooser::Native's destructor posted WM_CLOSE to the dialog (which a dialog under its own box
+#    does not act on) and ~Win32NativeFileChooser then waited for the dialog's thread with no end: LYNX never quit. The
+#    destructor now closes every visible window of the dialog's thread (the dialog and its boxes: WM_CANCELMODE for an
+#    open menu, then WM_CLOSE) four times a second while it waits, for at most 3 s; a thread still running then is left
+#    to end on its own (its chooser is never freed) instead of the endless wait. Self-test "round191f" (Windows).
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -1282,6 +1291,12 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("file dialog keys only into LYNX" "LYNX patch (round 180a): only into LYNX"
             "                    SendInput ((UINT) std::size (inputs), inputs, sizeof (INPUT));"
             "                    // LYNX patch (round 180a): only into LYNX, never into a program the user moved on to|NL|                    DWORD foregroundProcess = 0;|NL|                    GetWindowThreadProcessId (GetForegroundWindow(), &foregroundProcess);|NL||NL|                    if (foregroundProcess == GetCurrentProcessId())|NL|                        SendInput ((UINT) std::size (inputs), inputs, sizeof (INPUT));|NL|")
+        lynx_juce_fix("quit with a file dialog open: close and wait (fix 491)" "LYNX patch (round 191f, fix 491): close the dialog and every box"
+            "    Component* getCustomComponent()    { return customComponent.get(); }"
+            "    // LYNX patch (round 191f, fix 491): close the dialog and every box it opened (the visible windows of its thread:|NL|    // WM_CANCELMODE for an open menu, then WM_CLOSE) four times a second while waiting for its thread, at most timeoutMs.|NL|    // false: the thread still runs (the caller then leaves it to end on its own).|NL|    static BOOL CALLBACK lynxCloseThreadWindow (HWND w, LPARAM)|NL|    {|NL|        if (IsWindowVisible (w))|NL|        {|NL|            PostMessage (w, WM_CANCELMODE, 0, 0);|NL|            PostMessage (w, WM_CLOSE, 0, 0);|NL|        }|NL||NL|        return TRUE;|NL|    }|NL||NL|    bool lynxCloseAndWait (int timeoutMs)|NL|    {|NL|        signalThreadShouldExit();|NL|        const auto dialogThread = (DWORD) (pointer_sized_int) getThreadId();|NL|        const auto start = Time::getMillisecondCounter();|NL|        auto lastClose = start - 1000;|NL||NL|        while (isThreadRunning())|NL|        {|NL|            const auto now = Time::getMillisecondCounter();|NL||NL|            if (now - start >= (uint32) timeoutMs)|NL|                return false;|NL||NL|            if (now - lastClose >= 250)|NL|            {|NL|                lastClose = now;|NL||NL|                if (auto hwnd = nativeDialogRef.get())|NL|                    PostMessage (hwnd, WM_CLOSE, 0, 0);|NL||NL|                if (dialogThread != 0)|NL|                    EnumThreadWindows (dialogThread, lynxCloseThreadWindow, 0);|NL|            }|NL||NL|            if (! detail::dispatchNextMessageOnSystemQueue (true))|NL|                Thread::sleep (1);|NL|        }|NL||NL|        return true;|NL|    }|NL||NL|    Component* getCustomComponent()    { return customComponent.get(); }")
+        lynx_juce_fix("quit with a file dialog open: bounded (fix 491)" "LYNX patch (round 191f, fix 491): the dialog (and any box over it)"
+            "    ~Native() override|NL|    {|NL|        exitModalState (0);|NL|        nativeFileChooser->cancel();|NL|    }"
+            "    ~Native() override|NL|    {|NL|        exitModalState (0);|NL|        nativeFileChooser->cancel();|NL||NL|        // LYNX patch (round 191f, fix 491): the dialog (and any box over it) closed, its thread waited for at most 3 s; one|NL|        // that still runs is left to end on its own (its chooser never freed) instead of ~Win32NativeFileChooser's endless wait|NL|        if (! nativeFileChooser->lynxCloseAndWait (3000))|NL|            new std::shared_ptr<Win32NativeFileChooser> (nativeFileChooser);|NL|    }")
     elseif(file MATCHES "juce_VST3Common.h$")
         lynx_juce_fix("VST3 note ids" "LYNX patch (issue #70): each note its own noteId"
             "        toEventList (result, midiBuffer, &mapping, callback);|NL|    }"
