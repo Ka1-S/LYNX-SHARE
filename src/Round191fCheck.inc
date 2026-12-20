@@ -32,8 +32,9 @@
         const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lynx-round191f");
         dir.createDirectory();
 
-        auto chooser = std::make_unique<juce::FileChooser> ("LYNX round 191f", dir, "*.lynx", true);
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [] (const juce::FileChooser&) {});
+        // (LYNX's own path, ui/FileChoosers.h: the system's dialog on Windows unless LYNX_FILE_DIALOG asks for the built-in one)
+        auto chooser = lynx::ui::makeFileChooser ("LYNX round 191f", dir, "*.lynx");
+        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [] (const juce::FileChooser&) {});
         const auto opened = settleUntil (15000, [&] { return lynx::platform::foreignDialogCount() > before; });
         check ("the native Open dialog opened (its own thread)", opened, juce::String (lynx::platform::foreignDialogCount()) + " dialog(s)");
 
