@@ -138,7 +138,7 @@
             check ("D6 0.1.34: the newest target", olderlynx::releases()[0] == "0.1.34");
             check ("D6 0.1.34: the default song loses nothing (" + linesOf (plain).replace ("\n", " | ") + ")", plain.ok && plain.lost.empty());
             auto song = Song::makeDefault();
-            song.mixer.resize (juce::jmax<std::size_t> (song.mixer.size(), 3));
+            song.mixer.resize (std::max<std::size_t> (song.mixer.size(), 3)); // (round 191f: std::max, as IssuesShot190nq: juce::jmax<std::size_t> instantiates SIMDRegister<unsigned long> on macOS ARM, which has no such ops)
             song.mixer[1].effects.clear();
             song.mixer[1].effects.push_back (makeEffectSlot (EffectKind::surroundPanner));
             song.mixer[1].effects.push_back (makeEffectSlot (EffectKind::limiter));
