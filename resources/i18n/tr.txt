@@ -15715,3 +15715,18 @@ countries: tr
 "Your first clip" = "İlk klibiniz"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Browser'dan bir loop'u klip ızgarasının boş bir slotuna sürükleyin, sonra slotun çal düğmesine tıklayın: klip tempoda başlar."
 "In a new set, to hear something in the first minute." = "Yeni bir sette, ilk dakikada bir şey duymak için."
+
+# round 191k-B (191h D3 fast plugin scan in the Browser, D4 File > Project files..., issue #536 step preview)
+"Off: a fast scan lists the new plugin files without verifying them (VST3 plugins that carry their own description and CLAP plugins become usable at once)." = "Kapalı: hızlı tarama yeni plugin dosyalarını doğrulamadan listeler (kendi açıklamasını taşıyan VST3 pluginleri ve CLAP pluginleri hemen kullanılabilir)."
+"A plugin scan is running: try again when it ends." = "Bir plugin taraması sürüyor: bittiğinde yeniden deneyin."
+"Verifying {0}..." = "{0} doğrulanıyor..."
+"{0} could not be verified: the Plugin manager lists why." = "{0} doğrulanamadı: nedenini Plugin yöneticisi gösterir."
+"Not verified (found by a fast scan)" = "Doğrulanmadı (hızlı taramayla bulundu)"
+"[double-click] verify it, then add it" = "[çift tıklama] doğrula, sonra ekle"
+"The plugins found in the plugin folders have been added to the Browser in Plugin database > Installed. Plugins have not been verified as working or categorized." = "Plugin klasörlerinde bulunan pluginler Browser'a Plugin veritabanı > Kurulu altına eklendi. Pluginler çalışır olarak doğrulanmadı ve kategorilere ayrılmadı."
+"Project files..." = "Proje dosyaları..."
+"Project files" = "Proje dosyaları"
+"unused" = "kullanılmıyor"
+"{0} samples used in project, {1} missing, {2} unused recordings" = "Projede kullanılan {0} sample, {1} eksik, {2} kullanılmayan kayıt"
+"Play a step's sound when it is turned on (LYNX)" = "Bir adımı açınca sesini çal (LYNX)"
+"Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here." = "Channel Rack'in adım sıralayıcısında bir adımı tıklayarak açmak, şarkı durmuşken kanalını kanalın mikser izi üzerinden bir kez çalar. Kapatılan adım sessiz kalır ve geri alma geçmişine bir şey eklenmez. FL Studio'da adım tıklamaları sessizdir. Tek anahtarı buradadır."

@@ -15719,3 +15719,18 @@ countries: kr
 "Your first clip" = "첫 클립"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "브라우저에서 루프를 클립 그리드의 빈 슬롯으로 끌어다 놓고 슬롯의 재생 버튼을 클릭하세요. 클립이 박자에 맞춰 시작됩니다."
 "In a new set, to hear something in the first minute." = "새 세트에서 첫 1분 안에 소리를 들으려면."
+
+# round 191k-B (191h D3 fast plugin scan in the Browser, D4 File > Project files..., issue #536 step preview)
+"Off: a fast scan lists the new plugin files without verifying them (VST3 plugins that carry their own description and CLAP plugins become usable at once)." = "끔: 빠른 스캔은 새 플러그인 파일을 확인하지 않고 목록에 넣습니다 (자체 설명이 있는 VST3 플러그인과 CLAP 플러그인은 바로 사용할 수 있습니다)."
+"A plugin scan is running: try again when it ends." = "플러그인 스캔이 실행 중입니다: 끝난 뒤 다시 시도하세요."
+"Verifying {0}..." = "{0} 확인 중..."
+"{0} could not be verified: the Plugin manager lists why." = "{0}을(를) 확인할 수 없습니다: 플러그인 관리자에 이유가 나옵니다."
+"Not verified (found by a fast scan)" = "확인 안 됨 (빠른 스캔으로 찾음)"
+"[double-click] verify it, then add it" = "[더블 클릭] 확인한 다음 추가"
+"The plugins found in the plugin folders have been added to the Browser in Plugin database > Installed. Plugins have not been verified as working or categorized." = "플러그인 폴더에서 찾은 플러그인을 Browser의 플러그인 데이터베이스 > 설치됨에 추가했습니다. 플러그인은 작동 여부가 확인되지 않았고 분류되지 않았습니다."
+"Project files..." = "프로젝트 파일..."
+"Project files" = "프로젝트 파일"
+"unused" = "사용 안 함"
+"{0} samples used in project, {1} missing, {2} unused recordings" = "프로젝트에서 사용하는 샘플 {0}개, 누락 {1}개, 사용하지 않는 녹음 {2}개"
+"Play a step's sound when it is turned on (LYNX)" = "스텝을 켤 때 그 소리 재생 (LYNX)"
+"Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here." = "Channel Rack의 스텝 시퀀서에서 클릭으로 스텝을 켜면, 곡이 멈춰 있을 때 그 채널이 채널의 믹서 트랙을 거쳐 한 번 재생됩니다. 끈 스텝은 소리가 나지 않으며 실행 취소 기록에는 아무것도 추가되지 않습니다. FL Studio에서는 스텝 클릭에 소리가 없습니다. 이 스위치는 여기에만 있습니다."

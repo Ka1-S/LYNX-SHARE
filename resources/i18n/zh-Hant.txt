@@ -15715,3 +15715,18 @@ countries: tw hk mo
 "Your first clip" = "你的第一個片段"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "把一個 Loop 從瀏覽器拖到片段格線的空槽位，然後點擊槽位的播放按鈕：片段會合拍開始。"
 "In a new set, to hear something in the first minute." = "在新的 Set 裡，第一分鐘就聽到聲音。"
+
+# round 191k-B (191h D3 fast plugin scan in the Browser, D4 File > Project files..., issue #536 step preview)
+"Off: a fast scan lists the new plugin files without verifying them (VST3 plugins that carry their own description and CLAP plugins become usable at once)." = "關：快速掃描只列出新的外掛檔案而不驗證它們（自帶描述的 VST3 外掛和 CLAP 外掛可立即使用）。"
+"A plugin scan is running: try again when it ends." = "外掛掃描正在進行：結束後再試一次。"
+"Verifying {0}..." = "正在驗證 {0}..."
+"{0} could not be verified: the Plugin manager lists why." = "無法驗證 {0}：外掛管理器中列出了原因。"
+"Not verified (found by a fast scan)" = "未驗證（由快速掃描找到）"
+"[double-click] verify it, then add it" = "[按兩下] 先驗證，再加入"
+"The plugins found in the plugin folders have been added to the Browser in Plugin database > Installed. Plugins have not been verified as working or categorized." = "在外掛資料夾中找到的外掛已加入 Browser 的 外掛資料庫 > 已安裝。這些外掛尚未驗證能否運作，也未分類。"
+"Project files..." = "專案檔案..."
+"Project files" = "專案檔案"
+"unused" = "未使用"
+"{0} samples used in project, {1} missing, {2} unused recordings" = "專案使用的取樣 {0} 個，缺失 {1} 個，未使用的錄音 {2} 個"
+"Play a step's sound when it is turned on (LYNX)" = "開啟步進時播放其聲音 (LYNX)"
+"Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here." = "在歌曲停止時，於 Channel Rack 的步進音序器中按一下開啟一個步進，會透過該通道的混音器軌道播放一次該通道。關閉的步進保持靜音，復原記錄中也不會加入任何內容。FL Studio 中按步進是無聲的。它的唯一開關在這裡。"

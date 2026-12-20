@@ -15715,3 +15715,18 @@ countries: pl
 "Your first clip" = "Twój pierwszy klip"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Przeciągnij pętlę z Browser na pusty slot siatki klipów, a potem kliknij przycisk odtwarzania slotu: klip startuje w rytmie."
 "In a new set, to hear something in the first minute." = "W nowym secie, aby coś usłyszeć w pierwszej minucie."
+
+# round 191k-B (191h D3 fast plugin scan in the Browser, D4 File > Project files..., issue #536 step preview)
+"Off: a fast scan lists the new plugin files without verifying them (VST3 plugins that carry their own description and CLAP plugins become usable at once)." = "Wyłączone: szybkie skanowanie dodaje nowe pliki pluginów bez ich weryfikacji (pluginy VST3 z własnym opisem i pluginy CLAP od razu nadają się do użycia)."
+"A plugin scan is running: try again when it ends." = "Trwa skanowanie pluginów: spróbuj ponownie, gdy się skończy."
+"Verifying {0}..." = "Weryfikacja {0}..."
+"{0} could not be verified: the Plugin manager lists why." = "Nie udało się zweryfikować {0}: Menedżer pluginów pokazuje powód."
+"Not verified (found by a fast scan)" = "Niezweryfikowany (znaleziony przez szybkie skanowanie)"
+"[double-click] verify it, then add it" = "[dwuklik] zweryfikuj, potem dodaj"
+"The plugins found in the plugin folders have been added to the Browser in Plugin database > Installed. Plugins have not been verified as working or categorized." = "Pluginy znalezione w folderach pluginów zostały dodane do Browsera w Baza pluginów > Zainstalowane. Pluginy nie zostały zweryfikowane ani skategoryzowane."
+"Project files..." = "Pliki projektu..."
+"Project files" = "Pliki projektu"
+"unused" = "nieużywany"
+"{0} samples used in project, {1} missing, {2} unused recordings" = "Sample użyte w projekcie: {0}, brakujące: {1}, nieużywane nagrania: {2}"
+"Play a step's sound when it is turned on (LYNX)" = "Odtwarzaj dźwięk kroku po jego włączeniu (LYNX)"
+"Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here." = "Kliknięcie włączające krok w sekwencerze kroków Channel Rack odtwarza jego kanał raz, przez ścieżkę miksera kanału, gdy utwór jest zatrzymany. Wyłączony krok pozostaje cichy i nic nie trafia do historii cofania. W FL Studio kliknięcia kroków są ciche. Jedyny przełącznik jest tutaj."

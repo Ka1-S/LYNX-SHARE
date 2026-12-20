@@ -18649,3 +18649,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Dsp191gBTests.inc" // round 191g-B (0.1.35 leftover instrument rows): Sytrus FFT butterflies and Helix paired filters = their scalar bits
 #include "Dsp191gCTests.inc" // round 191g-C (0.1.35 FL captures): Fruity Big Clock state, Keyboard Controller smoothing (revision 28)
 #include "Follow191kATests.inc" // round 191k-A (0.1.35 follow-ups, revision 32): Timeprism frame spread over a hop, FLM 3x Osc velocity -> pan law and Free Run inside FL
+#include "Follow191kBTests.inc" // round 191k-B (191h D3 fast scan kinds, D4 File › Project files... list)

@@ -15889,3 +15889,18 @@ countries: br
 "Your first clip" = "Seu primeiro clipe"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Arraste um loop do Browser para um slot vazio da grade de clipes e clique no botão de play do slot: o clipe começa no tempo certo."
 "In a new set, to hear something in the first minute." = "Num set novo, para ouvir algo no primeiro minuto."
+
+# round 191k-B (191h D3 fast plugin scan in the Browser, D4 File > Project files..., issue #536 step preview)
+"Off: a fast scan lists the new plugin files without verifying them (VST3 plugins that carry their own description and CLAP plugins become usable at once)." = "Desligado: um escaneamento rápido lista os novos arquivos de plugin sem verificá-los (plugins VST3 que trazem a própria descrição e plugins CLAP ficam prontos na hora)."
+"A plugin scan is running: try again when it ends." = "Um escaneamento de plugins está rodando: tente de novo quando ele terminar."
+"Verifying {0}..." = "Verificando {0}..."
+"{0} could not be verified: the Plugin manager lists why." = "{0} não pôde ser verificado: o Gerenciador de plugins mostra o motivo."
+"Not verified (found by a fast scan)" = "Não verificado (encontrado por um escaneamento rápido)"
+"[double-click] verify it, then add it" = "[clique duplo] verifica e depois adiciona"
+"The plugins found in the plugin folders have been added to the Browser in Plugin database > Installed. Plugins have not been verified as working or categorized." = "Os plugins encontrados nas pastas de plugins foram adicionados ao Browser em Banco de plugins > Instalados. Os plugins não foram verificados nem categorizados."
+"Project files..." = "Arquivos do projeto..."
+"Project files" = "Arquivos do projeto"
+"unused" = "sem uso"
+"{0} samples used in project, {1} missing, {2} unused recordings" = "{0} samples usados no projeto, {1} ausentes, {2} gravações sem uso"
+"Play a step's sound when it is turned on (LYNX)" = "Tocar o som de um passo ao ligá-lo (LYNX)"
+"Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here." = "Clicar para ligar um passo no step sequencer do Channel Rack toca o canal uma vez, pela faixa do mixer do canal, com a música parada. Um passo desligado continua em silêncio, e nada entra no histórico de desfazer. No FL Studio os cliques nos passos são silenciosos. O único botão para isto fica aqui."

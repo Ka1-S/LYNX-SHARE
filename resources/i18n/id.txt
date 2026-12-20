@@ -15722,3 +15722,18 @@ countries: id
 "Your first clip" = "Clip pertama Anda"
 "Drag a loop from the Browser onto an empty slot of the clip grid, then click the slot's play button: the clip starts in time." = "Seret loop dari Browser ke slot kosong di kisi clip, lalu klik tombol putar slot itu: clip mulai tepat pada ketukan."
 "In a new set, to hear something in the first minute." = "Di set baru, untuk mendengar sesuatu di menit pertama."
+
+# round 191k-B (191h D3 fast plugin scan in the Browser, D4 File > Project files..., issue #536 step preview)
+"Off: a fast scan lists the new plugin files without verifying them (VST3 plugins that carry their own description and CLAP plugins become usable at once)." = "Mati: pemindaian cepat mencantumkan file plugin baru tanpa memverifikasinya (plugin VST3 yang membawa deskripsinya sendiri dan plugin CLAP langsung bisa dipakai)."
+"A plugin scan is running: try again when it ends." = "Pemindaian plugin sedang berjalan: coba lagi setelah selesai."
+"Verifying {0}..." = "Memverifikasi {0}..."
+"{0} could not be verified: the Plugin manager lists why." = "{0} tidak dapat diverifikasi: Pengelola plugin menunjukkan alasannya."
+"Not verified (found by a fast scan)" = "Belum diverifikasi (ditemukan oleh pemindaian cepat)"
+"[double-click] verify it, then add it" = "[klik ganda] verifikasi, lalu tambahkan"
+"The plugins found in the plugin folders have been added to the Browser in Plugin database > Installed. Plugins have not been verified as working or categorized." = "Plugin yang ditemukan di folder plugin telah ditambahkan ke Browser di Database plugin > Terinstal. Plugin belum diverifikasi berfungsi maupun dikategorikan."
+"Project files..." = "File proyek..."
+"Project files" = "File proyek"
+"unused" = "tidak dipakai"
+"{0} samples used in project, {1} missing, {2} unused recordings" = "{0} sample dipakai di proyek, {1} hilang, {2} rekaman tidak dipakai"
+"Play a step's sound when it is turned on (LYNX)" = "Putar suara step saat dinyalakan (LYNX)"
+"Clicking a step on in the Channel rack's step sequencer plays its channel once, through the channel's mixer track, while the song is stopped. A step turned off stays silent, and nothing is added to the undo history. FL Studio's step clicks are silent. Its only switch is here." = "Mengklik untuk menyalakan step di step sequencer Channel Rack memutar channel-nya sekali, lewat track mixer channel itu, saat lagu berhenti. Step yang dimatikan tetap diam, dan tidak ada yang ditambahkan ke riwayat undo. Di FL Studio klik step tidak bersuara. Satu-satunya sakelarnya ada di sini."
