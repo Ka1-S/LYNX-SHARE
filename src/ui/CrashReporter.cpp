@@ -352,8 +352,19 @@ juce::String githubUrl (const cr::ReportInput& in)
 // ================================================================================================================
 // sending
 // ================================================================================================================
+juce::String& endpointForCheck() // (round 191m: --selftest's endpoint that never answers; empty = none)
+{
+    static juce::String url;
+    return url;
+}
+
+// offline mode (nothing leaves this computer); the check's endpoint on 127.0.0.1 is not the network
+bool offlineNow() { return offline::enabled() && endpointForCheck().isEmpty(); }
+
 juce::String endpoint()
 {
+    if (endpointForCheck().isNotEmpty())
+        return endpointForCheck();
     const auto custom = juce::SystemStats::getEnvironmentVariable ("LYNX_CRASH_ENDPOINT", {});
     return custom.isNotEmpty() ? custom : juce::String ("https://lynx-share.com/api/crash.php");
 }
@@ -374,54 +385,97 @@ juce::MemoryBlock gzip (const juce::String& json)
 enum class Outcome
 {
     sent,
-    retry,  // offline, timeout, server busy: try again later
-    reject  // the server refused it (4xx): never again
+    retry,   // offline, timeout, server busy: try again later
+    reject,  // the server refused it (4xx): never again
+    stopped  // issue #517 (round 191m): LYNX is closing: left as it was, for the next start (no try counted)
 };
 
-Outcome post (const juce::MemoryBlock& body, juce::String& message)
+// Issue #517 (round 191m): the upload in flight can be stopped from another thread. yannikthegenius's crash file of
+// 12-15 20:51 was LYNX closing while a report was being sent: shutdown() waited 3 s, then left the thread blocked in
+// curl's output, and the static uploader's destructor at exit killed it (JUCE's stopThread (1000) -> pthread_cancel);
+// the forced unwind went through a noexcept frame and std::terminate aborted LYNX (which is also why that report never
+// arrived). Now the wait for the server polls `stop` (Linux: curl is killed; elsewhere the request is cancelled), the
+// thread ends by itself, and nothing is ever killed.
+std::mutex inFlightLock;
+juce::WebInputStream* inFlight = nullptr; // (not Linux: the request being sent, for cancelRequest)
+
+void cancelRequest()
 {
-    if (offline::enabled()) // (the uploader never gets here in offline mode: the last line)
+    const std::lock_guard<std::mutex> lock (inFlightLock);
+    if (inFlight != nullptr)
+        inFlight->cancel();
+}
+
+Outcome post (const juce::MemoryBlock& body, juce::String& message, const std::function<bool()>& stop = {})
+{
+    if (offlineNow()) // (the uploader never gets here in offline mode: the last line)
     {
         message = "offline mode";
         return Outcome::retry;
     }
+    const auto stopping = [&stop] { return stop != nullptr && stop(); };
    #if JUCE_LINUX || JUCE_BSD
-    // (LYNX is built without libcurl, JUCE_USE_CURL=0: the curl program sends it)
+    // (LYNX is built without libcurl, JUCE_USE_CURL=0: the curl program sends it; the reply goes to a file, so curl never
+    // waits on a full pipe while LYNX polls it)
     const auto file = juce::File::createTempFile (".json.gz");
+    const auto reply = juce::File::createTempFile (".reply");
     safewrite::replaceWithData (file, body.getData(), body.getSize());
     juce::ChildProcess curl;
     juce::StringArray args { "curl", "-sS", "-m", "20", "-X", "POST", "-H", "Content-Type: application/json", "-H", "Content-Encoding: gzip",
-                             "--data-binary", "@" + file.getFullPathName(), "-w", "\n%{http_code}", endpoint() };
+                             "--data-binary", "@" + file.getFullPathName(), "-o", reply.getFullPathName(), "-w", "%{http_code}", endpoint() };
     if (! curl.start (args, juce::ChildProcess::wantStdOut))
     {
         file.deleteFile();
         message = "curl not found";
         return Outcome::retry;
     }
-    const auto output = curl.readAllProcessOutput();
-    curl.waitForProcessToFinish (25000);
+    const auto started = juce::Time::getMillisecondCounter();
+    while (curl.isRunning())
+    {
+        if (stopping() || juce::Time::getMillisecondCounter() - started > 25000)
+        {
+            curl.kill();
+            curl.waitForProcessToFinish (2000);
+            file.deleteFile();
+            reply.deleteFile();
+            message = stopping() ? juce::String ("stopped: LYNX is closing") : juce::String ("no connection");
+            return stopping() ? Outcome::stopped : Outcome::retry;
+        }
+        juce::Thread::sleep (30);
+    }
+    const auto status = curl.readAllProcessOutput().trim().getIntValue();
+    const auto text = reply.loadFileAsString();
     file.deleteFile();
-    const auto status = output.fromLastOccurrenceOf ("\n", false, false).trim().getIntValue();
-    const auto text = output.upToLastOccurrenceOf ("\n", false, false);
+    reply.deleteFile();
    #else
     int status = 0;
-    juce::StringPairArray headers;
-    auto stream = juce::URL (endpoint())
-                      .withPOSTData (body)
-                      .createInputStream (juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inPostData)
-                                              .withExtraHeaders ("Content-Type: application/json\r\nContent-Encoding: gzip")
-                                              .withConnectionTimeoutMs (20000)
-                                              .withNumRedirectsToFollow (2)
-                                              .withStatusCode (&status));
-    const auto text = stream != nullptr ? stream->readEntireStreamAsString() : juce::String();
-   #endif
-    const auto reply = lynx::safejson::parse (text);
-    if (status == 200 && (bool) reply.getProperty ("ok", false))
+    juce::String text;
     {
-        message = reply.getProperty ("id", {}).toString();
+        juce::WebInputStream stream (juce::URL (endpoint()).withPOSTData (body), true);
+        stream.withExtraHeaders ("Content-Type: application/json\r\nContent-Encoding: gzip").withConnectionTimeout (20000).withNumRedirectsToFollow (2);
+        {
+            const std::lock_guard<std::mutex> lock (inFlightLock);
+            inFlight = &stream;
+        }
+        if (! stopping() && stream.connect (nullptr))
+            text = stream.readEntireStreamAsString();
+        status = stream.getStatusCode();
+        const std::lock_guard<std::mutex> lock (inFlightLock);
+        inFlight = nullptr;
+    }
+    if (stopping())
+    {
+        message = "stopped: LYNX is closing";
+        return Outcome::stopped;
+    }
+   #endif
+    const auto parsed = lynx::safejson::parse (text);
+    if (status == 200 && (bool) parsed.getProperty ("ok", false))
+    {
+        message = parsed.getProperty ("id", {}).toString();
         return Outcome::sent;
     }
-    message = status == 0 ? juce::String ("no connection") : "HTTP " + juce::String (status) + " " + reply.getProperty ("error", {}).toString();
+    message = status == 0 ? juce::String ("no connection") : "HTTP " + juce::String (status) + " " + parsed.getProperty ("error", {}).toString();
     return status == 0 || status == 408 || status == 429 || status >= 500 ? Outcome::retry : Outcome::reject;
 }
 
@@ -436,7 +490,8 @@ class Uploader final : private juce::Thread
 {
 public:
     Uploader() : juce::Thread ("LYNX crash report upload") {}
-    ~Uploader() override { stopThread (1000); }
+    // (issue #517: made and deleted by shutdown() only, once the thread has ended: never a stopThread that kills it)
+    ~Uploader() override { jassert (! isThreadRunning()); }
 
     void wake (std::function<void (bool, const juce::String&)> done, const juce::String& id)
     {
@@ -445,13 +500,21 @@ public:
             if (done)
                 callbacks.emplace_back (id, std::move (done));
         }
-        if (! isThreadRunning())
+        if (! isThreadRunning() && ! threadShouldExit())
             startThread (juce::Thread::Priority::low);
         notify();
     }
 
     bool busy() const { return isThreadRunning() && working.load(); }
-    void finish() { signalThreadShouldExit(); notify(); }
+    bool running() const { return isThreadRunning(); }
+    // the thread is asked to end and the request in flight is stopped (issue #517); true once it has ended
+    bool finish (int waitMs)
+    {
+        signalThreadShouldExit();
+        notify();
+        cancelRequest();
+        return waitForThreadToExit (waitMs);
+    }
 
 private:
     void run() override
@@ -469,7 +532,7 @@ private:
                 if (handled.contains (id))
                     continue; // tried in this run already: the next start retries it
                 handled.add (id);
-                if (offline::enabled())
+                if (offlineNow())
                 {
                     // LYNX_OFFLINE=1 / --offline: nothing leaves this computer. The report stays in the pending folder
                     // (no "tries" mark: it is sent once the mode is off and the person agrees)
@@ -479,7 +542,9 @@ private:
                 juce::MemoryBlock body;
                 file.loadFileAsData (body);
                 juce::String message;
-                const auto outcome = post (body, message);
+                const auto outcome = post (body, message, [this] { return threadShouldExit(); });
+                if (outcome == Outcome::stopped)
+                    break; // (issue #517: closing; the report is sent at the next start, no try counted)
                 const auto tries = file.withFileExtension ("").withFileExtension ("tries");
                 if (outcome == Outcome::sent)
                 {
@@ -525,10 +590,21 @@ private:
     std::atomic<bool> working { false };
 };
 
+// Issue #517 (round 191m): no static Uploader (its destructor ran at exit and killed a thread still sending). Made when
+// first needed; shutdown() deletes it once its thread has ended. A thread that has not ended in time (a system call that
+// ignores the stop) is left to the process's end, never killed: the pointer is trivially destructible.
+Uploader*& uploaderSlot()
+{
+    static Uploader* instance = nullptr;
+    return instance;
+}
+
 Uploader& uploader()
 {
-    static Uploader instance;
-    return instance;
+    auto& slot = uploaderSlot();
+    if (slot == nullptr)
+        slot = new Uploader();
+    return *slot;
 }
 } // namespace
 
@@ -551,9 +627,95 @@ void retryPending()
 
 void shutdown()
 {
-    for (int i = 0; i < 30 && uploader().busy(); ++i) // up to 3 s for an upload in flight
+    auto& slot = uploaderSlot();
+    if (slot == nullptr)
+        return;
+    for (int i = 0; i < 30 && slot->busy(); ++i) // up to 3 s for an upload in flight
         juce::Thread::sleep (100);
-    uploader().finish();
+    if (slot->finish (3000)) // (issue #517: the upload stops; the thread ends by itself)
+    {
+        delete slot;
+        slot = nullptr;
+    }
+}
+
+bool uploadThreadRunning()
+{
+    return uploaderSlot() != nullptr && uploaderSlot()->running();
+}
+
+juce::String shutdownCheck191m()
+{
+    // a local endpoint that takes the connection and never answers (a server that hangs, a captive portal)
+    struct Silent final : juce::Thread
+    {
+        Silent() : juce::Thread ("LYNX 191m silent endpoint") {}
+        ~Silent() override
+        {
+            stopThread (4000);
+            listener.close(); // (after the thread: closing a listener wakes a blocked accept with a connection JUCE never closes)
+        }
+        void run() override
+        {
+            std::vector<std::unique_ptr<juce::StreamingSocket>> held;
+            while (! threadShouldExit())
+                if (listener.waitUntilReady (true, 50) == 1) // (polled: accept never blocks, the thread ends on its own)
+                    if (auto* c = listener.waitForNextConnection())
+                        held.emplace_back (c); // (kept open, never read or answered; closed when the thread ends)
+        }
+        juce::StreamingSocket listener;
+    };
+    // (Linux: the process's open sockets, before and after: the check leaves none behind for a child to inherit)
+    auto openSockets = []
+    {
+        int n = 0;
+       #if JUCE_LINUX
+        for (const auto& f : juce::File ("/proc/self/fd").findChildFiles (juce::File::findFilesAndDirectories, false))
+            n += f.getNativeLinkedTarget().startsWith ("socket:") ? 1 : 0;
+       #endif
+        return n;
+    };
+    const auto socketsBefore = openSockets();
+    auto server = std::make_unique<Silent>();
+    int port = 0;
+    for (int p = 47191; p < 47291 && port == 0; ++p)
+        if (server->listener.createListener (p, "127.0.0.1"))
+            port = p;
+    if (port == 0)
+        return "SKIPPED no local port to listen on";
+    server->startThread();
+    endpointForCheck() = "http://127.0.0.1:" + juce::String (port) + "/api/crash.php";
+    shutdown(); // (an uploader of an earlier part: ended first)
+    const auto id = "check191m-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64());
+    send ("{\"kind\":\"check\"}", id);
+    const auto report = pendingFolder().getChildFile (id + ".json.gz");
+    const auto since = juce::Time::getMillisecondCounter();
+    while (! uploader().busy() && juce::Time::getMillisecondCounter() - since < 3000)
+        juce::Thread::sleep (10);
+    juce::Thread::sleep (400); // (the request is out, waiting for the answer)
+    const auto wasBusy = uploaderSlot() != nullptr && uploaderSlot()->busy();
+    const auto t0 = juce::Time::getMillisecondCounterHiRes();
+    shutdown();
+    const auto took = juce::Time::getMillisecondCounterHiRes() - t0;
+    const auto ended = ! uploadThreadRunning() && uploaderSlot() == nullptr;
+    const auto kept = report.existsAsFile() && ! report.withFileExtension ("").withFileExtension ("tries").existsAsFile();
+    report.deleteFile();
+    report.withFileExtension ("").withFileExtension ("tries").deleteFile();
+    endpointForCheck() = {};
+    server.reset();
+    const auto socketsAfter = openSockets();
+    juce::StringArray errors;
+    if (socketsAfter > socketsBefore)
+        errors.add (juce::String (socketsAfter - socketsBefore) + " socket(s) left open");
+    if (! wasBusy)
+        errors.add ("the upload was not in flight");
+    if (! ended)
+        errors.add ("the upload thread still runs after shutdown");
+    if (took > 3000.0 + 3000.0 + 500.0)
+        errors.add ("shutdown took " + juce::String (took, 0) + " ms");
+    if (! kept)
+        errors.add ("the report was not kept for the next start (or a try was counted)");
+    return errors.isEmpty() ? juce::String ("OK") : errors.joinIntoString ("; ") + " (shutdown " + juce::String (took, 0) + " ms)";
 }
 
 juce::String sendNow (const juce::String& json)

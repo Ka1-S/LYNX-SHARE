@@ -1640,9 +1640,12 @@ private:
                                                : juce::File::getSpecialLocation (juce::File::userMusicDirectory);
     }
 
-    exportnaming::Context namingContext() const
+    // `format`: whose values the wildcards that depend on the format get ($bitdepth, $format; issue #483, round 191m:
+    // each ticked format its own); −1 = the format the window shows
+    exportnaming::Context namingContext (int format = -1) const
     {
         using namespace exportopts;
+        const auto fmt = format >= 0 && format < formatCount ? (Format) format : options.format;
         const auto& song = engine.getSong();
         exportnaming::Context c;
         c.project = suggestedName.toStdString();
@@ -1662,7 +1665,7 @@ private:
             c.key = projectkey::rootName (key->root) + (scale.empty() ? std::string() : " " + scale);
         }
         c.sampleRate = (int) options.sampleRate;
-        switch (options.format)
+        switch (fmt)
         {
             case Format::wav: c.bitDepth = std::to_string (options.wavBits) + "bit"; break;
             case Format::flac: c.bitDepth = std::to_string (options.flacBits) + "bit"; break;
@@ -1672,13 +1675,34 @@ private:
             case Format::aac: c.bitDepth = std::to_string (options.aacKbps) + "kbps"; break;
             default: break;
         }
-        c.format = formatName (options.format);
+        c.format = formatName (fmt);
         if (song.currentPattern >= 0 && song.currentPattern < (int) song.patterns.size())
             c.pattern = song.patterns[(std::size_t) song.currentPattern].name;
         const auto folder = exportFolder();
         const auto ext = juce::String (fileExtension (options)); // (round 190zz-b: .mid for MID alone)
         c.exists = [folder, ext] (const std::string& name) { return folder.getChildFile (lynx::utf8text::toJuce (name) + ext).exists(); };
         return c;
+    }
+
+    // Issue #483 (round 191m, yannikthegenius: WAV and MP3 rendered together both had "24bit" in their names): with
+    // several formats ticked, each fills the wildcards that depend on the format with its own values; `o` gets what
+    // changes from the main file's name to each other format's (Options::formatRenames; the Exporter applies it)
+    void addFormatRenames (exportopts::Options& o) const
+    {
+        o.formatRenames.clear();
+        if (o.moreFormats == 0 || ! exportnaming::hasFormatWildcard (o.nameTemplate))
+            return;
+        const auto stems = o.stems != exportopts::Stems::none;
+        const auto main = namingContext();
+        const auto take = exportnaming::takeOf (o.nameTemplate, main, stems);
+        const auto mainName = exportnaming::resolveAt (o.nameTemplate, main, stems, take);
+        o.formatRenames.resize ((std::size_t) exportopts::formatCount);
+        for (const auto f : exportopts::formatsOf (o))
+            if (f != o.format)
+            {
+                const auto r = exportnaming::formatRename (mainName, exportnaming::resolveAt (o.nameTemplate, namingContext ((int) f), stems, take));
+                o.formatRenames[(std::size_t) f] = { r.from, r.to };
+            }
     }
 
     // the name the template gives (without extension); with stems, "$track" stays for each stem's file
@@ -2189,7 +2213,8 @@ private:
             startExportForCheck (file);
             return;
         }
-        const auto o = options;
+        auto o = options;
+        addFormatRenames (o); // (issue #483, round 191m)
         // round 190zz-b (G-audioExport e3c13c): FL's MID box — the notes as a Standard MIDI File, written at once (no
         // render); alone, that is the whole export
         if (o.midiFile != 0)

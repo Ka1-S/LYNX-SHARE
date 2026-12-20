@@ -2488,6 +2488,30 @@ void AudioEngine::panic()
             w.store (0);
 }
 
+// Issue #468 (round 191m): the input loop guard's analysis (core/LoopGuard.h), message thread, about ten times a second
+bool AudioEngine::loopGuardTick (bool now)
+{
+    if (! loopguard::enabled().load (std::memory_order_relaxed))
+    {
+        if (loopGuard.isHeld())
+            resumeInputMonitoring();
+        return false;
+    }
+    const auto ms = juce::Time::getMillisecondCounterHiRes();
+    if (! now && ms - loopGuardAtMs < 90.0)
+        return false;
+    loopGuardAtMs = ms;
+    const auto tripped = loopGuard.update();
+    liveInput.monitorHeld.store (loopGuard.isHeld(), std::memory_order_relaxed);
+    return tripped;
+}
+
+void AudioEngine::resumeInputMonitoring()
+{
+    loopGuard.resume();
+    liveInput.monitorHeld.store (false, std::memory_order_relaxed);
+}
+
 void AudioEngine::stopSound()
 {
     panic();
@@ -10863,6 +10887,14 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
         for (int ch = 0; ch < numOutputChannels; ++ch)
             if (outputs[(std::size_t) ch] != nullptr)
                 clipOvers (outputs[(std::size_t) ch], n);
+        // issue #468 (round 191m): the input loop guard keeps what went out and what the monitored inputs brought in (only
+        // while an insert monitors a device input; core/LoopGuard.h). The message thread compares them (loopGuardTick)
+        if (const auto monitored = liveInput.monitoredMask.exchange (0, std::memory_order_relaxed); monitored != 0 || loopGuardFed)
+        {
+            loopGuard.push (liveInput.channels.data(), liveInput.numChannels, monitored, outputs.data(), numOutputChannels, n,
+                            transport.sampleRate.load (std::memory_order_relaxed));
+            loopGuardFed = monitored != 0;
+        }
 
         // oscilloscope: average of both sides into the ring buffer
         if (numOutputChannels > 0 && outputs[0] != nullptr)
@@ -11011,6 +11043,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
 
 void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
 {
+    loopGuard.resume(); // (issue #468, round 191m: another device or input set-up: the input is heard again)
+    liveInput.monitorHeld.store (false, std::memory_order_relaxed);
     rtStats.deviceRestarted();
     deviceOpenedMs.store (juce::jmax<juce::uint32> (1, juce::Time::getMillisecondCounter())); // (round 190zn: measureOnOpen)
     steadyClock.reset(); // (round 190zn: the live clock follows this device's pace from its first callback; no callback runs now)

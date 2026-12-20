@@ -56,6 +56,26 @@ Options ExportSettings::toOptions() const
 
 namespace
 {
+// The file of format `f` in an export whose first file is `main`: the same name with f's extension, and, issue #483
+// (round 191m), the wildcards that depend on the format ($bitdepth, $format...) filled for f (Options::formatRenames,
+// from the Export window)
+juce::File fileOfFormat (const Options& o, const juce::File& main, exportopts::Format f)
+{
+    if (f == o.format)
+        return main;
+    const auto file = main.withFileExtension (extension (f));
+    const auto index = (std::size_t) f;
+    if (index >= o.formatRenames.size() || o.formatRenames[index].first.empty())
+        return file;
+    const auto sep = juce::File::getSeparatorString();
+    const auto path = file.getFullPathName().replace (sep, "/").toStdString();
+    const auto renamed = exportnaming::applyRename (path, { o.formatRenames[index].first, o.formatRenames[index].second });
+    if (renamed == path)
+        return file;
+    const auto result = juce::File (lynx::utf8text::toJuce (renamed).replace ("/", sep));
+    return result.getParentDirectory().exists() || result.getParentDirectory().createDirectory() ? result : file;
+}
+
 // M4A without a system AAC encoder (Linux; a Windows N edition without the Media Feature Pack): said before the render
 bool formatsWritable (const Options& o, juce::String& error)
 {
@@ -466,7 +486,7 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
     if (! formatsWritable (options, error))
         return false;
     for (const auto f : formatsOf (options))
-        if (const auto file = f == options.format ? output : output.withFileExtension (extension (f)); ! canReplace (file))
+        if (const auto file = fileOfFormat (options, output, f); ! canReplace (file))
         {
             error = inUseMessage (file);
             return false;
@@ -842,7 +862,7 @@ bool ExportJob::openSink (Sink& sink, juce::String& error)
     if (! formatsWritable (options, error))
         return false;
     for (const auto f : formatsOf (options))
-        if (const auto file = f == options.format ? output : output.withFileExtension (extension (f)); ! canReplace (file))
+        if (const auto file = fileOfFormat (options, output, f); ! canReplace (file))
         {
             error = inUseMessage (file);
             return false;
@@ -997,13 +1017,13 @@ bool ExportJob::writeBuffered (std::vector<float>& left, std::vector<float>& rig
     toChannels (left.data(), right.data(), frames, options.channels);
 
     // FL writes every ticked format from the one render (REA round 139): the first file is `output`, the others the
-    // same name with their extension
+    // same name with their extension (and, issue #483, their own values of the format's wildcards)
     peak = 0.0f;
     for (const auto f : formatsOf (options))
     {
         auto o = options;
         o.format = f;
-        const auto file = f == options.format ? output : output.withFileExtension (extension (f));
+        const auto file = fileOfFormat (options, output, f); // (issue #483: each format fills its own name)
         std::vector<float> dl, dr;
         float* l = left.data();
         float* r = right.data();
@@ -1441,7 +1461,7 @@ bool StemPass::run (const std::function<bool (double)>& progress, juce::String& 
     for (auto& o : outs) // (as each file's own render checks first)
         if (o->inPass)
             for (const auto f : formatsOf (options))
-                if (const auto file = f == options.format ? o->target.file : o->target.file.withFileExtension (extension (f)); ! canReplace (file))
+                if (const auto file = fileOfFormat (options, o->target.file, f); ! canReplace (file))
                 {
                     o->leave ({});
                     o->result = Result::failed;

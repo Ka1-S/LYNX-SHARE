@@ -227,14 +227,36 @@ inline juce::Colour softened (juce::Colour c)
 // of its own, worked out from the theme's tokens (so every theme gets them): the top bar a baked-in band (lighter at its
 // top edge, darker at its foot), the Browser a cool, slightly deeper tint behind its names (more contrast for the text),
 // the Mixer a deeper well with a lit top edge, so it stands apart as a unit (Bitwig's areas). Off = one surface everywhere.
+// Round 191m (issue #422's rest): Settings › Theme's area dots (themes::Dot::topBar ... effects) set an area's colour of its
+// own (`own`, 0 = the tone worked out from the theme, as before), and the plugin windows' title strips get a tone too: an
+// instrument's cool (towards the automation teal), an effect's warm (towards the markers' amber), so the two kinds tell
+// apart at a glance (OCTAV3R: "Instrument window border could have a distinct color, FX plugin also").
 namespace colour::areas
 {
 inline bool tones = true;
-inline juce::Colour browser() { return tones ? bg2.interpolatedWith (info, 0.035f).darker (0.12f) : bg2; }
-inline juce::Colour toolbarTop() { return tones ? bg3.brighter (0.06f) : bg3; }
-inline juce::Colour toolbarFoot() { return tones ? bg3.darker (0.18f) : bg3; }
-inline juce::Colour mixer() { return tones ? bg1.darker (0.22f) : bg1; }
-inline juce::Colour mixerEdge() { return bg5; } // (the lit top edge, drawn only with the tones)
+enum Area : int { topBar = 0, browserArea, mixerArea, instruments, effects, count };
+inline std::array<juce::uint32, (std::size_t) Area::count> own {};
+inline bool hasOwn (Area a) noexcept { return own[(std::size_t) a] != 0; }
+inline juce::Colour ownColour (Area a) noexcept { return juce::Colour (own[(std::size_t) a] | 0xff000000u); }
+inline juce::Colour browser()
+{
+    return hasOwn (browserArea) ? ownColour (browserArea) : tones ? bg2.interpolatedWith (info, 0.035f).darker (0.12f) : bg2;
+}
+inline juce::Colour toolbar() { return hasOwn (topBar) ? ownColour (topBar) : bg3; } // (the band's middle)
+inline juce::Colour toolbarTop() { return tones ? toolbar().brighter (0.06f) : toolbar(); }
+inline juce::Colour toolbarFoot() { return tones ? toolbar().darker (0.18f) : toolbar(); }
+inline juce::Colour mixer() { return hasOwn (mixerArea) ? ownColour (mixerArea) : tones ? bg1.darker (0.22f) : bg1; }
+inline juce::Colour mixerEdge() { return hasOwn (mixerArea) ? ownColour (mixerArea).brighter (0.35f) : bg5; } // (the lit top edge, drawn only with the tones)
+// a plugin window's title strip (the docked frame's): `instrument` = a Channel rack plugin, else a mixer effect
+inline juce::Colour pluginTitle (bool instrument)
+{
+    const auto a = instrument ? instruments : effects;
+    if (hasOwn (a))
+        return ownColour (a);
+    if (! tones)
+        return bg3;
+    return instrument ? bg3.interpolatedWith (automation, 0.16f) : bg3.interpolatedWith (warning, 0.12f);
+}
 // The top bar's band: a vertical gradient is one colour a row, and over the bar's height its 8-bit colours repeat, so it is
 // filled as a few solid runs of equal rows (cached per size and theme), not with JUCE's per-pixel gradient fill over the
 // full-width bar (the paint gate measured that at +5..13 % a frame), and only where the repaint is. Off: bg3.
@@ -263,7 +285,7 @@ inline void fillToolbarBand (juce::Graphics& g, juce::Rectangle<int> bar)
 {
     if (! tones || bar.getHeight() <= 1)
     {
-        g.setColour (bg3);
+        g.setColour (toolbar());
         g.fillRect (bar);
         return;
     }

@@ -64,6 +64,7 @@
 #include "engine/StreamPrefetcher.h"
 #include "engine/Transport.h"
 #include "core/OutputGuard.h" // issue #468 (round 190wm)
+#include "core/LoopGuard.h"   // issue #468 (round 191m)
 
 namespace lynx
 {
@@ -634,6 +635,15 @@ public:
     // window compares it with what it has seen, resets the effects (stopSound) and shows a notice. Any thread.
     std::uint32_t outputGuardTrips() const noexcept { return outputGuard.trips(); }
     bool outputGuardMuted() const noexcept { return outputGuard.isMuted(); } // (audio thread's state: a hint for the UI and checks)
+    // Issue #468 (round 191m): the input loop guard (core/LoopGuard.h). The main window's timer calls loopGuardTick about ten
+    // times a second (message thread): true when the guard tripped now, i.e. a monitored input brings back what LYNX plays
+    // (a monitor of the output as the default input, a loopback, a microphone at the speakers). From then on no insert
+    // hears a device input until resumeInputMonitoring() (the notice's button) or the device starts again.
+    bool loopGuardTick (bool now = false); // (`now`: checks step the audio faster than real time)
+    bool loopGuardHeld() const noexcept { return loopGuard.isHeld(); }
+    std::uint32_t loopGuardTrips() const noexcept { return loopGuard.tripCount(); }
+    loopguard::Verdict loopGuardVerdict() const { return loopGuard.lastVerdict(); } // (checks: the last analysis)
+    void resumeInputMonitoring();
 
     // Note recording (MIDI and PC keyboard) into the current pattern while playing. UI thread.
     void setRecording (bool shouldRecord);
@@ -1598,6 +1608,10 @@ public:
     // Round 190ub (issue #371): armed inserts record the audio routed into them with no input device, each take equal to its
     // insert's export and placed to the sample (src/engine/InsertRecord190ubTest.cpp; --round190ubtest, --selftest "round190ub")
     static juce::String insertRecord190ubSelfTest (const std::function<void (const juce::String&)>& log = {});
+    // Issue #468 (round 191m): the armed Voice / audio track's loop through the live engine on a stand-in device whose input
+    // is its own output a round trip later, with the input loop guard off (reproduced) and on (src/engine/LoopGuard191mTest.cpp;
+    // --round191mtest, --selftest "round191m")
+    static juce::String loopGuard191mSelfTest (const std::function<void (const juce::String&)>& log = {});
     // Round 190ud (issue #375): the channel's PITCH reaches what already sounds — Sampler notes, audio clips, keep-length
     // notes on their shifter — offline (an automation step) and live (the knobs, on a stand-in device)
     // (src/engine/SamplerPitch190udTest.cpp; --round190udtest, --selftest "round190ud")
@@ -2053,7 +2067,10 @@ private:
     std::atomic<float> mainVolumeGain { 1.0f }; // (round 190oa: faderGain (song.mainVolume), set by the message thread)
     std::atomic<double> muteTicksLeft { 0.0 }, muteTicksTotal { 0.0 }; // (round 190my: muteOutputForTicks; the audio thread counts down)
     float listenGainNow = 1.0f; // (audio thread: the gain the last block ended at)
+    bool loopGuardFed = false;  // (audio thread, issue #468 round 191m: the last block fed the loop guard)
+    double loopGuardAtMs = 0.0; // (message thread: the last analysis)
     outputguard::Guard outputGuard; // issue #468 (round 190wm): the device output's guard (audio thread; trips() any thread)
+    loopguard::Guard loopGuard;     // issue #468 (round 191m): the input loop guard (push: audio thread; update: message thread)
     prefs::MidiPrefs midiPrefs;                      // UI thread
     juce::SpinLock midiPrefsLock;                    // guards midiPrefsShared (UI writes, MIDI thread reads)
     prefs::MidiPrefs midiPrefsShared;

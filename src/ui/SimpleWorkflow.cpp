@@ -144,16 +144,19 @@ void drawGlyph (juce::Graphics& g, Glyph glyph, juce::Rectangle<float> box, juce
     const auto white = ui::simplelook::contrast (juce::Colours::white, tint) >= 3.0f;
     const auto ink = white ? juce::Colours::white : juce::Colour (0xff0e0f12);
     // issue #443 (round 190xm, the reporter's suggestion): Guitar / bass and Loops draw the track icons of the same name
-    // (Rename track's "Acoustic guitar" and "Loop"), so the two pictures match the ones the new track then shows
+    // (Rename track's "Acoustic guitar" and "Loop"), so the two pictures match the ones the new track then shows.
+    // Issue #443 follow-up (round 191m, stabbing-emoji: "a disproportionately thinner stroke"): drawn with the tiles' own
+    // line, not the small icon family's (1.6 px at most: 2.3 px on a 64 px tile for Voice / audio, Instrument, Sampler)
+    const auto stroke = juce::jmax (1.6f, box.getWidth() / 28.0f);
     if (glyph == Glyph::guitar || glyph == Glyph::loops)
     {
-        ui::drawTrackIcon (g, glyph == Glyph::guitar ? trackicons::Icon::acousticGuitar : trackicons::Icon::loop, box.reduced (box.getWidth() * 0.16f), ink);
+        ui::drawTrackIcon (g, glyph == Glyph::guitar ? trackicons::Icon::acousticGuitar : trackicons::Icon::loop, box.reduced (box.getWidth() * 0.16f), ink, stroke);
         return;
     }
     auto path = glyphPath (glyph);
     path.applyTransform (juce::AffineTransform::scale (inner.getWidth(), inner.getHeight()).translated (inner.getX(), inner.getY()));
     g.setColour (ink);
-    g.strokePath (path, juce::PathStrokeType (juce::jmax (1.6f, box.getWidth() / 28.0f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.strokePath (path, juce::PathStrokeType (stroke, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 // A tile: picture, name, one line of help. Clicking anywhere on it runs `onClick`.
@@ -609,9 +612,13 @@ public:
     }
     void resized() override
     {
-        // issue #461 (round 190xm): as tall as the Playlist bar's Arrangement box (24 px) and centred in the bar, with the
-        // same room above as below (they filled the bar from its top)
-        auto r = getLocalBounds().withSizeKeepingCentre (getWidth(), juce::jmin (getHeight(), 24));
+        // issue #461 (round 190xm): as tall as the Playlist bar's Arrangement box and level with it (they filled the bar
+        // from its top). Round 191m (stabbing-emoji: "Loops" 2 px shorter than "Arrangement 1", the bottom edges apart):
+        // the box's own place, 3 px down and toolbarHeight − 6 = 26 px tall (PlaylistComponent::resized; this row and the
+        // Playlist both start 1 px below the panel's top), not 24 px centred
+        constexpr int boxTop = 3, boxHeight = 26;
+        auto r = getHeight() >= boxTop + boxHeight ? getLocalBounds().withTrimmedTop (boxTop).withHeight (boxHeight)
+                                                   : getLocalBounds().withSizeKeepingCentre (getWidth(), juce::jmin (getHeight(), boxHeight));
         automation.setBounds (r.removeFromLeft (widthOf (automation, automationWidth)));
         r.removeFromLeft (6);
         lyrics.setBounds (r.removeFromLeft (widthOf (lyrics, 80)));

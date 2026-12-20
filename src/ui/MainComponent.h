@@ -451,6 +451,7 @@ public:
     juce::PopupMenu getMultilinkMenuForSnapshot();
     PlaylistComponent& getPlaylistForSnapshot() { return playlist; }
     void outputGuardTrippedForCheck() { outputGuardTripped(); } // (issue #468, round 190wm: the notice, for checks and shots)
+    void loopGuardTripped(); // issue #468 (round 191m)
     // round 190xw (checks): the Clip-launch view shown / kept with the project, the Playlist panel's title, a Live set's view
     PlaylistArea::GridView shownGridViewForCheck() const noexcept { return shownGridView; }
     int projectGridViewForCheck() const noexcept { return projectGridView; }

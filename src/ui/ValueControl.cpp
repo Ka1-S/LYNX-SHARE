@@ -1260,10 +1260,12 @@ struct SliderContract final : juce::MouseListener
         if (! takesContract (s) || ! s->isEnabled())
             return;
 
+        const bool overChild = e.eventComponent != s && e.eventComponent != nullptr && s->isParentOf (e.eventComponent);
         if (! s->getProperties().contains (configuredProperty))
         {
             configure (*s); // (#519: from the next event on; this one JUCE's slider had already)
-            return;
+            if (! overChild)  // (round 191m: over its box JUCE's slider gets it after this, and leaves it to the contract now)
+                return;
         }
 
         if (const auto v = wheelValueImpl (s->getValue(), e, wheel, sliderSpec (*s), false)) // (a juce::Slider bubbles the wheel to its view itself)
@@ -1272,6 +1274,13 @@ struct SliderContract final : juce::MouseListener
             s->setValue (*v, juce::sendNotificationSync);
             if (wantsValueTip (*s))
                 flashValueTip (*s, s->getLocalBounds(), s->getTextFromValue (s->getValue()));
+        }
+        else if (overChild)
+        {
+            // Issue #519 (round 191m): over the value box that covers a bar slider (or a slider's text box) the box's own
+            // handler drops the wheel, and the slider's late copy of it is left to this contract (JUCE fix 490): the event
+            // the knob does not take goes up to the page from here, as from the slider itself (a page scroll goes on).
+            s->juce::Component::mouseWheelMove (e.getEventRelativeTo (s), wheel);
         }
     }
 };

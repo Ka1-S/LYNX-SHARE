@@ -130,6 +130,9 @@ void applyDrawingDots (const themes::Spec& spec)
     colour::stepOn = theme::stepOn = dot (themes::Dot::steps, colour::accent);
     colour::selection = dot (themes::Dot::selection, colour::accent);
     colour::defaultTrack = juce::Colour (themes::defaultTrackColour (spec)); // (issue #238: the dot, a muted accent or FL's grey)
+    // round 191m (issue #422): the area dots: an area's own colour (0 = the tone worked out from the theme)
+    for (int a = 0; a < (int) colour::areas::count; ++a)
+        colour::areas::own[(std::size_t) a] = spec.dots[(std::size_t) (themes::firstAreaDot + a)];
     // round 190qh (D2-MX7): the track meters' own thresholds, when set
     colour::meterZonesOwn = spec.meterZones;
     colour::meterYellowDb = spec.meterYellowDb;
@@ -853,7 +856,8 @@ public:
             add (l);
         }
         // FL's colour dots: a click lets the picker below edit that colour, a double-click gives it back to the theme
-        const juce::String dotNames[] = { tr ("Selection"), tr ("Highlight"), tr ("Mute"), tr ("Option"), tr ("Steps"), tr ("Meters"), tr ("Waves"), tr ("Text"), tr ("Tracks") };
+        const juce::String dotNames[] = { tr ("Selection"), tr ("Highlight"), tr ("Mute"), tr ("Option"), tr ("Steps"), tr ("Meters"), tr ("Waves"), tr ("Text"), tr ("Tracks"),
+                                          tr ("Top bar"), tr ("Browser"), tr ("Mixer"), tr ("Instruments"), tr ("Effects") }; // (round 191m: + the area dots, issue #422)
         for (int i = 0; i < themes::dotCount; ++i)
         {
             auto& d = dots[(std::size_t) i];
@@ -861,11 +865,19 @@ public:
             d.setComponentID ("theme.dot." + juce::String (themes::dotId ((themes::Dot) i))); // (round 190od: tests find a dot)
             d.setTooltip (i == (int) themes::Dot::tracks // (issue #238)
                               ? tr ("Tracks, mixer tracks and channels without a color of their own. Click: edit this color with the picker. Double-click: the theme's own color.")
+                          : i == (int) themes::Dot::instruments // (round 191m, issue #422)
+                              ? tr ("The title strip of instrument windows. Click: edit this color with the picker. Double-click: the tone LYNX works out from the theme.")
+                          : i == (int) themes::Dot::effects
+                              ? tr ("The title strip of effect windows. Click: edit this color with the picker. Double-click: the tone LYNX works out from the theme.")
+                          : i >= themes::firstAreaDot
+                              ? tr ("This area's color. Click: edit this color with the picker. Double-click: the tone LYNX works out from the theme.")
                               : tr ("Click: edit this color with the picker. Double-click: the theme's own color."));
             d.onClick = [this, i] { selectDot (i); };
             d.addMouseListener (this, false);
             add (d);
         }
+        styleNote (areasLabel, tr ("Areas (LYNX): the top bar, the Browser, the Mixer and the plugin windows' title strips"));
+        add (areasLabel);
         styleNote (adjustNote, tr ("Adjustments shift the whole theme. The dots set single colors: click one to edit it below."));
 
         for (auto* w : { &accentWell, &backgroundWell, &workspaceWell })
@@ -1031,9 +1043,19 @@ private:
         }
         {
             auto r = row (56);
-            const auto pitch = juce::jmin (64, r.getWidth() / themes::dotCount);
-            for (auto& d : dots)
-                d.setBounds (r.removeFromLeft (pitch));
+            const auto pitch = juce::jmin (64, r.getWidth() / themes::flDotCount);
+            for (int i = 0; i < themes::flDotCount; ++i)
+                dots[(std::size_t) i].setBounds (r.removeFromLeft (pitch));
+        }
+        {
+            // round 191m (issue #422): LYNX's area dots, a row of their own after a caption
+            areasLabel.setBounds (row (18));
+            auto r = row (56);
+            const auto areaDots = themes::dotCount - themes::firstAreaDot;
+            const auto pitch = juce::jmin (64 + juce::jmin (24, theme::translationExtra (theme::font (theme::type::small), { "Instruments", "Top bar" })),
+                                           r.getWidth() / areaDots);
+            for (int i = themes::firstAreaDot; i < themes::dotCount; ++i)
+                dots[(std::size_t) i].setBounds (r.removeFromLeft (pitch));
         }
         {
             // round 190qh: the meters' own thresholds, under the dots (the Meters dot sets their green)
@@ -1215,6 +1237,12 @@ private:
             case D::waves: return theme::colour::audioClip;
             case D::text: return juce::Colour (palette.textPrimary);
             case D::tracks: return juce::Colour (themes::defaultTrackColour (spec)); // (FL's grey or a muted accent, issue #238)
+            // (round 191m, issue #422: the tones the areas get from the theme; the page's edits are applied as they are made)
+            case D::topBar: return theme::colour::areas::toolbar();
+            case D::browser: return theme::colour::areas::browser();
+            case D::mixer: return theme::colour::areas::mixer();
+            case D::instruments: return theme::colour::areas::pluginTitle (true);
+            case D::effects: return theme::colour::areas::pluginTitle (false);
         }
         return juce::Colour (palette.textPrimary);
     }
@@ -1476,7 +1504,9 @@ private:
     std::array<juce::Slider, knobCount> knobs;
     std::array<juce::Label, knobCount> knobLabels;
     std::array<DotButton, themes::dotCount> dots { DotButton ({}), DotButton ({}), DotButton ({}), DotButton ({}), DotButton ({}),
-                                                   DotButton ({}), DotButton ({}), DotButton ({}), DotButton ({}) };
+                                                   DotButton ({}), DotButton ({}), DotButton ({}), DotButton ({}),
+                                                   DotButton ({}), DotButton ({}), DotButton ({}), DotButton ({}), DotButton ({}) }; // (round 191m: + 5 area dots)
+    juce::Label areasLabel; // (round 191m, issue #422)
     int selectedDot = -1;
     juce::TextButton slotA, slotB;
     std::array<themes::Spec, 2> slots;
