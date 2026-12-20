@@ -99,8 +99,10 @@ on or off later, and LYNX SHARE updates the entry when the AppImage file moves. 
 ## Flatpak
 
 `resources/linux/com.lynx_share.LYNX.flatpak.yml` (by TheAifam5, PR #382) packs a released
-`LYNX-<version>-linux-x86_64.tar.gz` into a Flatpak; nothing is compiled. It is not on Flathub, and the release
-workflow does not build it. To build and install it for your user:
+`LYNX-<version>-linux-x86_64.tar.gz` into a Flatpak; nothing is compiled. It is not on Flathub. Since 0.1.35 the
+release workflow builds it for x86_64 and aarch64 and attaches `LYNX-<version>-linux-<arch>.flatpak` to each GitHub
+release (PR #434); install one with `flatpak install --user LYNX-<version>-linux-x86_64.flatpak`. To build and
+install it yourself for your user:
 
 ```
 mkdir lynx-flatpak && cd lynx-flatpak

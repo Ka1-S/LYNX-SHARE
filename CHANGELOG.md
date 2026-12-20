@@ -3,282 +3,644 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
-## 0.1.35 beta (in progress)
+## 0.1.35 beta (unreleased)
+
+A long release: faster than 0.1.34 in every measured cell, FL Studio's tempo automation and native generators rendered
+the way FL renders them, surround mixing, razor edits, Export to FL Studio with FL's own effects, a remote control for
+phones and OSC apps, signed updates, and fixes and features for more than 80 of your issues and pull requests.
+
+**Highlights**
+- **Faster than 0.1.34 everywhere we measure.** On LYNX's five test projects every audio and edit cell costs fewer
+  instructions than in 0.1.34, in all four builds measured (GCC 15 and 13, with and without link-time optimization, and
+  GitHub's CI): the 200-track project -17 to -20 % per sample, the 100-synth project -12 to -14 %, edits on the
+  200-track project -24 to -28 %. Silence now costs almost nothing, plugin windows paint with 41 % fewer instructions,
+  and windows no longer freeze while the disk works (see Performance).
+- **Signed updates.** The updater installs a release only when its SHA256SUMS.txt carries a good minisign signature from
+  the LYNX SHARE release key, made for that release's tag (see Platform and CI).
+- **Linux: no more crash a few seconds after the start** when a file in Music, Documents, Desktop or Downloads has a
+  name that is not valid UTF-8 (#532). Reported by SEGFAULT3102.
+- **FL Studio projects sound closer to FL:** tempo automation lands where FL plays it (42 test tempo clips within one
+  sample of FL), and Harmor, Sawer, SimSynth, Drumaxx, GMS, DX10, Transporter, EQUO and Squeeze render as FL calls them,
+  once per FL tick (Harmor's render test -20 to -32 dB -> -76.4 dB).
+- **Surround Master** (5.1, 7.1, 7.1.4) with a Surround Panner and multichannel export (#289), **Razor edits** (#426),
+  **Infinite notes** and **Porta** in the Piano roll (#531, #523), **Delta listen** per effect (#524), **step length per
+  row** in the Channel rack (#451) and **pre-FX volume automation** (#315).
+- ***Export to FL Studio* writes FL's own plugins:** more than 35 FL effects and BooBass made or edited in LYNX go to FL
+  as FL's plugins with their settings and automation, instead of as rendered audio.
+- **Remote control** (off by default): an OSC endpoint for TouchOSC and similar apps, and a small phone remote page with
+  a pairing code.
+- Flatpak bundles and Flatpak updates (contributed by TheAifam5), Decent Sampler and EXS24 instruments, Opus / WebM
+  audio, Live's binary grooves, and a polished logo (logo by **w3teal**).
+
+**Please read before you update**
+- **New LYNX extras are on by default.** Visual and comfort extras that change no FL Studio gesture and no file now
+  start on (for example the channel volume cue, the Mixer solo tag, area tones, track spacers, shortcuts that work while
+  a menu is open, the output guard and the plugin format in plugin window titles). Once, after the update, a notice
+  lists them; each one has its switch in *Settings › LYNX extras*, and the FL-exact button turns them all off.
+- **Export dither now starts *Off***, as in FL Studio's render window; export settings saved with the old default read
+  as Off.
+- **Plugins that crashed on this computer before** (and the few that crash most in LYNX's crash reports: Serum 2, Vital,
+  DecentSampler, LABS, ValhallaVintageVerb) now run in a separate process by default (*Settings › LYNX extras*; off is
+  FL Studio's way).
+- **Going back:** *Help › Go back to 0.1.34...* returns to the previous release. A project that uses Channel rack rows
+  with their own step length, opened directly in 0.1.34, reads their loop points as 1/16 steps.
+- **macOS:** updates now install in place (#441), but the update to 0.1.35 itself is still run by 0.1.34's updater, so
+  it comes as the .dmg; the first in-place update is the one after 0.1.35.
+<!-- OPEN (owner): there is no "Save a copy for an older LYNX › 0.1.34" target yet (ProjectDowngrade lists 0.1.33..0.1.27). If one is added at release, say here what it keeps (new effects such as the Surround Panner, step lengths). -->
+
+**Performance**
+- **Faster than 0.1.34 in every measured cell.** On LYNX's five test projects every audio cell (instructions per sample
+  at blocks of 64 / 128 / 256) and every edit cell is lower than in 0.1.34, in plain and link-time-optimized GCC 15 and
+  13 builds (GCC 13 + LTO is the Linux release) and on GitHub's CI. Audio: big200 (200 tracks) -17.4 to -20.2 %,
+  synth100 -11.6 to -14.1 %, automation -5.8 to -13.3 %, stream -5.7 to -9.4 %, inserts50 -1.0 to -3.0 %. Edits: big200
+  -24 to -28 %, automation -22 to -27 %, stream -7.6 to -12 %, synth100 -6.1 to -7.4 %, inserts50 -2.2 to -5.5 %.
+<!-- PERF-VS-FL: filled at release from tracker/perf-lynx-vs-fl-0.1.35.md (quiet machine, release build). Mid-cycle figure (190wv, Windows, CPU cycles, not the release build): "Ookay - Thief" about 34 % of one core in LYNX against 99 % in FL Studio 2026, 789 MB against 1,012 MB; Exoplanet about 44 % against 114 %, 464 MB against 1,028 MB. Live 12's trial has expired, so Live can't be measured this time. -->
+- **Silence costs almost nothing now.** LYNX's native effects and instruments that have heard nothing for a second skip
+  their work and keep only what moves with time, bit for bit, so the sound is exactly the same: the native effects'
+  silence cost fell from 23,273 to 547 instructions per sample in the first pass (Ember 6,526 -> 12, Apex 1,206 -> 11),
+  and later passes added the reverbs (Nebula 1,496 -> 66, Atrium 2,949 -> 80), Crest Compressor 587 -> 11, Prism 2,636
+  -> 11, Gross Beat 82 -> 13, Transmitter 5,493 -> 60, Vintage Phaser 4,237 -> 29, Pitch correction 3,470 -> 10, LYNX
+  Tune, Lattice Mod 773 -> 114, Echoform 1,676 -> 171 and Voice Shift 5,011 -> 672; LYNX's EQ, Limiter, Filter and
+  Distortion 133 / 101 / 61 / 102 -> 4 / 25 / 4 / 4, Newtone and Newtime 14.0 -> 3.9, Pocket SuperSaw 29.3 -> 1.7.
+  Instruments: FPC kits 29-115 -> 18-27, GMS ~410 -> 15-69, FL Slayer 128 -> 18, Sytrus 40 -> 17. Effects whose state
+  keeps moving in silence (an LFO, a glide) stay awake, so their tails and sweeps are never cut.
+- A stopped project uses less CPU: channels whose instrument rests behind a silent delay-compensation line or an idle
+  arpeggiator are left out (Exoplanet 4,075 -> 1,797 instructions per sample; on Windows 6.1 % -> 4.85 % of a core, FL
+  Studio 113 %). While stopped, instruments that stay below -120 dB for a second also sleep (Harmor 67.5 -> 2.4,
+  Morphine 1,392 -> 742, Sytrus 525 -> 359); this never touches playback or exports.
+- **Native plugins use less CPU while playing, with the same output bits** (instructions per sample, 48 kHz): Morphine
+  -35 %, FL Slayer -34 %, Fruity Granulizer -33 %, Toxic Biohazard -16.5 %, Helix and Kepler -11 %; FL Frequency Shifter
+  -43 %, Timeprism -35 % (its worst blocks -48 %), Pitch Shifter -34 %, Ember -30 % (its Saturator stage -47 %), the
+  algorithmic reverbs (Atrium, Horizon, Halo...) -11 to -27 %, Anvil Bus -24 %, Prism and Aether -20 %, Maximus -20 % on
+  processors with AVX2, Nebula -18 %, Quell -17 %, LuxeVerb -15.5 %, Glow Leveler -14 %, the FL-style Sampler resampler
+  -12 %, Corrode 622 -> 360, LYNX Clap 154 -> 126, Gross Beat 76.0 -> 52.2, the Parametric EQ under automation 42.5 ->
+  23.3. Sytrus' worst block on a new key went from 29.8 to 18.2 times the median, and the effect chain's own work per
+  block is 24 % lower (FL's "Ookay - Thief" demo, 64-sample blocks). Ogun, Autogun and Sytrus no longer allocate memory
+  on the audio thread.
+- **Automation in LYNX's own projects no longer cuts the whole mix into pieces:** a moving value renders inside the
+  effect, channel or hosted plugin it drives and the rest renders whole, so automating one effect on synth100 costs
+  +0.08 % instead of +2.8 %. FL Studio projects keep FL's timing; projects saved before keep their sound.
+- With render-ahead on, the audio callback sleeps while it waits instead of keeping a second core busy: a bench run's
+  CPU time dropped from 14.7 to 9.0 s on one project and from 45.4 to 22.6 s on another.
+- **Plugin windows draw with much less work.** The full paint of the 199 native editors and channel pages costs 41 %
+  fewer instructions (Toxic Biohazard -87 %, Fruity Limiter -67 %), with the same pixels; the repaint while playing is
+  48 % lower (Fruity Limiter 385 -> 62 M instructions a second), a stopped editor never repaints, and the editors'
+  cached pictures are freed 20 s after the last one closes. The Pro editors (Apex, Prism, Ember, Crest, Hush...) repaint
+  only what moves, an idle Drumaxx window draws 99.8 % less, and an idle Gross Beat or Formula Controller window no
+  longer animates. A CI gate now fails on a slower editor.
+- On Windows, against FL Studio 2026 with the same project and the transport stopped, an open native editor adds 0 to 12
+  M CPU cycles a second to LYNX's interface thread (FL's Reeverb 2, Sytrus and FL Keys add 224 to 467 M); six open
+  editors take 41.7 MB (50.3 MB before, FL 35.0 MB).
+- **Plugin windows open at once:** a plugin's window shows its header and "Loading <plugin>..." straight away and the
+  plugin's own editor fills it a moment later (Surge XT CLAP: 13-27 ms instead of 200-260 ms to answer the click,
+  Linux). A crash while the editor is made still gets the *Plugin crashed* prompt. On Windows, 30 of LYNX's effect
+  windows open in about 0.6 s instead of about 2 s, and on Linux in 359 ms instead of 669-734 ms; the first View menu on
+  Linux opens in 7-11 ms instead of about 0.7 s.
+- Every main view (FL Studio's "Ookay - Thief" and Live's "Patience" demos, big200) paints with at least 3 % fewer
+  instructions than in 0.1.34. The main window's readouts (time display, song position bar, Playlist overview, rack
+  lights) change together on one steady beat, at most 36 times a second, while the playheads still move at the display's
+  rate; with the Channel rack and Mixer playing together, CPU went from 59.9 to 41.4 % of a core on Windows. The
+  Clip-launch Session meters and the Playlist's track meters repaint at most 60 times a second on any display (a stopped
+  song's tails kept the arrangement repainting at 138 Hz), and animations drop to 30 Hz while another program has the
+  focus (Windows, macOS; a switch in Settings).
+- Ctrl+wheel zoom glides over the display's frames to the zoom the notch would have jumped to, in the Piano roll and the
+  Playlist; on Linux, where the window is drawn by the CPU, the Playlist's glide runs at 69.8 frames a second instead of
+  20.7, none over 16 ms (#501). *Settings › General › Reduce motion* and a trackpad's smooth scrolling keep the plain
+  jump. On Windows, docked panels keep about 36 frames a second while the workspace is resized (was 24-28).
+- Hosting costs less per block, with the same sound: Surge XT VST3 -3.7 % of its whole block (its 2,855 parameters'
+  flags are scanned only where set), LYNX's effect wrapper -13 %, and a crash-prone plugin in its own process loads in
+  24-40 ms instead of 95-149 ms on Windows (23-42 instead of 60-77 ms on Linux). Plugins that run in a separate process
+  share one process per plugin, not one per instance: eight ValhallaVintageVerb took 324 MB, now 217 MB (FL Studio 199
+  MB), and each one after the first opens in 13-18 ms instead of 41-57.
+- **Channels are made faster:** adding a Sytrus channel 1,663 -> 253 ms on Linux and 19 -> 5 ms on Windows (FL's preset
+  folders are no longer listed each time), a cold Kepler 464 -> 195 M instructions, BooBass and DrumSynth Live under 1 M
+  after the first (FL data files read once while unchanged), a second FPC 3.1 s -> about 1 s.
+- **No more window freezes behind the disk.** Saving while the song plays writes the recent list, tips and interface
+  options in the background (one test froze 26.4 s; now 110 ms at most), and start-up writes its settings and plugin
+  database copies in the background (one start waited 63 s before the window came up). Opening a .lynx project with many
+  long recordings no longer blocks the window (24 one-minute takes: 68 s, now 0.2 s). Maximizing the Mixer, the start's
+  session file, switching the layout style (2-3 s), the first command palette (~2 s) and a Browser sample preview under
+  load (2-8 s) no longer pause the window either.
+- Live's "Sample Reference.als" (2,679 Session audio clips) opens in 2.0 s instead of 133 s and uses 615 MB instead of
+  2.88 GB once open (Linux, empty cache): samples played only by the clip grid are read after the open, in the
+  background, and a clip launched before its sample has arrived plays silence.
+- Less memory: an empty project no longer reserves 24 MB of audio-tap buffers it does not use (LYNX's fixed memory is
+  now 168 MB, FL Studio 167 MB); opening a project no longer writes Harmor's 2 MB of factory states; outside Flatpak
+  LYNX no longer loads GLib. A 30-minute session playing "Ookay - Thief" with edits, undos, seeks and saves showed no
+  memory growth, and playing from a cold disk cache caused no page faults on the audio thread. In live sessions the
+  host's memory stays flat (the catch-up log is capped at 8 MB; a one-hour two-person test went from 133.6 to 139.1 MB,
+  flat after minute 10).
+- Settings pages scroll smoothly however long they are (#528): labels, switches and the Theme page keep their shaped
+  text and pictures, so a scroll frame costs far less (LYNX extras 125.6 -> 31.6 M instructions, Audio 42.2 -> 21.7,
+  Theme 40.8 -> 25.7), with the same pixels. Reported by stabbing-emoji.
+- Recorded MIDI notes land closer to when they were played on Windows: jitter (p99) 0.24-0.41 ms instead of 0.88-1.32 ms
+  on loopMIDI, and the live clock keeps its pace through stalls and dropped audio blocks.
+- Smaller wins: adding plugins with large states through the Remote API no longer slows down with every plugin (eight
+  sonible smartEQ4 took 36 s, now 6.4 s), and a Remote API edit captures only the plugins it changes; an exclusive-mode
+  (WASAPI) device opens with a handful of format questions instead of up to 9,000; an FL project's missing samples are
+  looked up once per folder; the Complex / Complex Pro "Transients" switch costs +7 to +25 % over a plain stretch
+  instead of +44 to +154 %; on Linux, moving a window while many LYNX windows are open no longer asks the X server about
+  every window (38-44 ms -> 1.1 ms per answer), and LV2's 74 specification files are written once to a per-user cache
+  instead of at every start; dragging clips while Melodyne is on a channel re-sends only what changed (a 60-move drag 87
+  -> 16 ms a frame on Windows); the plugin and project pickers fade in by painting, and editor windows open in their
+  docked place directly, without flashing as a window of their own (#509, contributed by FKHR26).
+
+**Sound and FL Studio / Live parity**
+- **Tempo automation plays where FL Studio plays it:** a moving tempo is held over each tick, as FL renders it, whatever
+  the buffer size, and a tempo clip's value is read as FL reads it. A 90 -> 180 BPM ramp's beats were up to 98 samples
+  off; its export now matches FL's own render to the sample. 42 test tempo clips (every curve mode, PPQ 72 / 96 / 960)
+  are within one sample of FL (Stairs and Pulse edges were up to 276 samples off). New songs and FL imports get this;
+  projects saved before keep their timing.
+- **FL's native generators in FL Studio projects render as FL calls them, once per tick of the project's PPQ:** Harmor
+  (FL's "Harmor" render test from -20 to -32 dB, depending on the block size, to -76.4 dB at every block size; the
+  Default preset -31.4 -> -69.7 dB), Sawer (FL bank score 5.90 -> 7.60), SimSynth 7.20 -> 8.50, Drumaxx 7.20 -> 9.20,
+  PoiZone 6.10 -> 6.50, GMS 6.6 -> 8.1 (GMS also seeds its voices as FL's render does), DrumSynth Live, and Fruity DX10,
+  whose vibrato now follows FL (Violin -22.5 -> -83.1 dB, Space Pad -36.1 -> -81.4 dB). FL's Transporter, EQUO and
+  Fruity Squeeze are called once per FL tick too (Squeeze's Default preset -43.0 -> -83.0 dB). For Sawer, SimSynth,
+  Drumaxx, PoiZone, GMS, DrumSynth Live and DX10 this applies to exports, and playback keeps the audio device's blocks;
+  Sytrus stays as it was, because FL's call timing made a demo's mono bass worse against FL.
+- Channels set to Mono play FL Studio's mono voice model: a note taken over by the next one glides on, and a note after
+  the previous one ended starts a new voice (levels against FL's renders were +3 to +8 dB off, with one note missing;
+  now 0.0 dB).
+- FL's effects start a render as FL starts them (FL runs the mixer on silence first): Multiband Delay's FL bank score
+  6.92 -> 8.92, Love Philter 5.9 -> 8.1, Vintage Chorus 5.5 -> 7.4, Vocodex 4.9 -> 7.9, EQUO 6.00 -> 8.67, Transmitter
+  1.00 -> 6.92 (with FL's knob ranges), Stereo Shaper 5.70 -> 9.00, Stereo Enhancer 6 -> 10, Fruity Convolver 7.10 ->
+  8.70, LuxeVerb 5.42 -> 7.83, Distructor 6.50 -> 8.92, Effector 8 -> 10; FL Studio Mobile's Rack FX modules (Comb
+  Filter, Flanger, Wow & Flutter, Chorus, Spreader) reach 10. Gross Beat, Vintage Phaser and Fruity Convolver report
+  FL's latency, and Maximus has its "Master mid mode". With FL's *Reset plugins on transport* on, EQUO and Love Philter
+  play the first 0.6 s exactly as the export renders them.
+- Export with *HQ for all plugins* switches Sytrus, Ogun / Autogun and Granulizer to their render mode even when the
+  song was already playing before the export: against FL's renders Sytrus went from -39 to -87 dB off, Ogun from +1.5 to
+  -79 dB, Granulizer from -32 to -83 dB.
+- Sytrus follows automation of its operator volumes and of its three filters on notes that already sound (-1.1 -> -49.0
+  dB and -2.9 -> -57.2 dB against FL), plays a FLAT Chocolate filter whose cutoff moves as FL does (Lemuria was 14 dB
+  off), and opens 16 more of FL's older presets. Vocodex's built-in carrier starts on time, and 12 of FL's 21 Vocodex
+  presets in older state versions are kept. Toxic Biohazard loads old states as FL does (bank 75 -> 92), and Kepler (43
+  -> 70), Kepler Exo (40 -> 74) and Transistor Bass (14 -> 22) warm up as FL does before the song. Patcher hands the
+  channel's volume and pan to its generators (-24.0 -> -50.2 dB), and a Patcher channel is no longer cut by its cut
+  group (-50.17 -> -89.57 dB against FL).
+- Harmless and Harmor report their built-in compressor's delay, so they line up with the other channels as in FL Studio
+  (in FL's demo "Square a Saw - Lightning" the lag against FL went from 240 to 8 samples); Harmless follows its release
+  velocity when switched on; turning a Harmor knob while notes sound no longer resets the engine with a click.
+- Ogun and Autogun presets load with FL's settings (the bank now matches FL's renders to a median of 0.00 dB; Ogun's
+  preset parity score 5.1 -> 6.8 out of 10), and their windows gained FL's FILTER controls. Fruity DrumSynth Live opens
+  FL's own Default and Extra kits (preset parity 1.5 -> 6.5); Sawer and SimSynth start from FL's random state (4.6 ->
+  6.2 and 4.2 -> 7.2). FL's Keyboard Controller glides by its attack and release as FL renders it (error 10-25 dB ->
+  0.2-0.7 dB), and a GMS synced LFO locks to the song as FL's does ("Prophet Alive" 3 -> 8).
+- FL Studio's "Multi audio output" FPC kits open as one FPC channel whose pads play into the inserts after the channel's
+  own, as in FL (808 multi out matches to -84 dB). Maximus plays FL's "Destruction" and "Nawak" presets and curves with
+  FL's other segment shapes; Wave Traveller's factory presets find their samples where FL keeps them today; BeepMap
+  plays FL's six "duda" presets; Transporter starts playback and exports with FL's fade at the start.
+- Audio clips and the Sampler match FL's renders at the edges: a sample's end reads on under FL's end fade (-25.7 ->
+  -79.5 dB), a clip's sharp end holds its last frame under the fade (-20.7 -> -77.5 dB), a clip from the sample's start
+  takes no start click (-25.6 -> -77.3 dB) and a start between two frames plays from FL's one (-20.6 -> -86.4 dB).
+  Vintage Phaser's latency is compensated as in FL (-4.8 -> -73.4 dB).
+- The FL Studio Mobile generator in FL Studio projects plays the instrument it holds instead of a stand-in, at FL's
+  level: SuperSaw, GMSynth and 3x Osc projects saved in FL went from 18.4 / 12.3 / 11.5 to 5.4 / 5.4 / 4.5 dB spectrum
+  error against FL's renders.
+- SoundFonts sound closer to FL Studio's SoundFont Player: decay and release over 96 dB as in FL and FluidSynth, FL's
+  "EMU volume envelope" and velocity laws, FL's 8-tap "Standard" resampling and FL's resonance level (FL bank scores
+  1.92 -> 5.08 and 2.88 -> 4.75, none worse). The font's own modulators (SoundFont 2.01) now play, as in FluidSynth, so
+  fonts such as GeneralUser GS keep their controller routings; fonts without modulators sound exactly as before.
+- **Ableton Live sets play closer to Live:** envelopes as Live plays them (10 of 11 test sets render within 1 dB of Live
+  12.4, against 6 before); Auto Filter follows Live's envelope follower, LFO and filter (27 test tracks: mean score
+  5.741 -> 7.815, none worse); Glue Compressor's threshold, knee and ratio (within 0.3 dB, was up to 5.8 dB off) and its
+  heavy drive; Reverb's wet level (within 0.5 dB, was 3-13 dB too loud) and build-up; Drift's oscillator shapes
+  (octave-band error 302.69 -> 13.87 dB over 17 tests) and level; Delay's filter, Simpler's Vel > Vol, Saturator's
+  curves, Drum Buss, Utility gains beyond +-24 dB; Wavetable on Helix 5.69 -> 6.30. Amp, Cabinet, Pedal, Dynamic Tube,
+  Auto Pan-Tremolo's panner, Spectrum, Phaser-Flanger and the legacy Redux are translated too (named as approximated in
+  the import report).
+- LYNX's own engines sound the same at any buffer size and closer at any sample rate: Volume gate, Auto-pan,
+  Distortion's tone filter, Glow Leveler, Corrode (Live's Erosion), LYNX Kick / Snare / Hat / Clap, LYNX Model, Drumpad,
+  Kepler and LYNX Synth's noise (each voice has its own noise generator). LYNX Synth's oscillators alias less (C6 at 48
+  kHz -70.9 -> -83.3 dBc), and Hush keeps its 48 kHz response at every rate. Harmor, Helix, Braid, Tetra, LYNX Model and
+  the FL Sampler's resampler render the same on Linux, Windows and macOS: in the cross-OS check 53 of 56 renders are
+  bit-identical and the rest within -106 dB.
+- Braid's LFO transformers follow the order of their menu (an imported Meld preset with Slew Down played an inverted
+  LFO); a Tetra envelope looping in Sync mode repeats while the song is stopped, as Live's Operator does; Echoform
+  glides to a new delay time like tape, in its Hybrid engine and Tape voicings too, instead of jumping with a click;
+  changing a Transistor Bass step's octave or its Sequence number while it plays no longer cuts the note; Lattice Mod's
+  delay no longer clicks when the synced time jumps; LYNX's Pitch shift reports its delay to delay compensation (new
+  slots).
+- The SSL Native Bus Compressor 2 converts to Crest's Bus style with its console law (scores 5.94 -> 6.44 and 6.05 ->
+  6.55).
+- A mixer effect slot switched on or off by automation crossfades in about 3 ms, as the slot's own switch does, so it
+  never clicks (*Effect slots switched by automation fade*, Settings › LYNX extras, on; off and FL-exact step at once,
+  as in FL).
+- Export dither: *Rectangular* and *Psychoacoustic (F-weighted)* join TPDF, and *TPDF + noise shaping* at 16 bit uses FL
+  Studio's own noise-shaping law.
+- Each sound change above applies to new projects and imports; projects saved before keep their sound.
+
+**New features**
+- **Surround Master** (#289): the Master's output menu › *Master channels (LYNX)* offers 5.1, 7.1 and 7.1.4 besides
+  Stereo. Without enough outputs (or with *Fold down to stereo for monitoring*) you hear an ITU-R BS.775 fold-down,
+  which a stereo export also holds; an insert can go to one Master channel or a pair; *Surround bed (LYNX)* routes a run
+  of inserts to the bed in one step; a meter shows each channel. The Master's effects work on channels 1-2. A new
+  **Surround Panner** effect places a source on a 5.1 / 7.1 ring with an LFE send. A song left in Stereo saves and
+  exports exactly as before. Suggested by subhankardas15071992-cloud.
+- **Razor edits** in the style of REAPER (#426): the Playlist's tool strip has a Razor switch, and a drag then draws a
+  range over clips and automation lanes (Ctrl+Alt+drag without it). Ctrl+drag inside a range copies it, dragging an edge
+  moves it, Alt+drag stretches what the range holds (audio time-stretched, patterns as a stretched copy, automation
+  scaled), and Shift+drag adds more ranges; move, copy, Delete, Cut, Copy, Paste, Duplicate and Split act on all of
+  them, each as one named undo step. Always available in the Simple layout; in the Pattern layout with the LYNX extra
+  *Range edits on chosen tracks*. Suggested by yannikthegenius.
+- **Infinite notes, as in FL Studio** (#531): the Note inspector's Length shows *Infinite* for a note of no length, as
+  FL's Note properties do; typing 0 (FL's gesture) or "Infinite" makes one, and an *Infinite* button beside Slide and
+  Porta does it for one or several notes. Such notes already played and went to and from .flp, so projects open
+  unchanged. Suggested by typechai.
+- **Piano roll Porta, as in FL Studio** (#523): a Porta switch beside Slide (key O); new notes are portamento notes
+  while it is on, and a click on a note with Draw, Paint, Paint drums or Slip sets the Slide and Porta switches and the
+  note colour from that note, as FL does. The empty part of the toolbar strip drags the window again. Suggested by
+  typechai.
+- **Delta listen per effect** (#524): *Delta: hear only what this effect changes* in a Mixer FX slot's menu plays the
+  slot's output minus its input (latency included); the slot shows a "Δ" badge. It is for listening only: never saved,
+  exported or rendered. Suggested by yannikthegenius.
+- **Step length per row** in the Channel rack (Settings › LYNX extras, on): each row can play 1/2 to 1/64 steps,
+  triplets, dotted or 5:4, drawn at their real length, so rows run polyrhythms and polymeters against each other (#451).
+  Every row starts at FL Studio's 1/16. Suggested by b-alvarez-2024.
+- **Create pre-FX volume automation** in a mixer track's menu (and under *Create automation clip* on its volume): one
+  undo step puts a Fruity Balance in slot 1 (the other effects move down a slot, with their automation) and makes an
+  automation clip of its Volume (#315). Suggested by yannikthegenius.
+- **Tame sibilance...** and **Level the clip...** in an audio clip's menu write into the clip's own volume envelope
+  (#367): the first finds and dips S, SH and T sounds, the second rides the clip towards a target loudness; both preview
+  before *Apply* and run in the background with Cancel. On test speech 7 of 8 esses were found with no false hit, and
+  levelling brought the distance from the target from 6.78 to 2.10 LU. Suggested by yannikthegenius.
+- **Remote control, off by default** (*Settings › General › Remote control › OSC and phone remote...*): an OSC endpoint
+  for TouchOSC and similar apps (transport, tempo, mixer, the selected channel and its plugin), this computer only
+  unless you allow devices on your network one by one, and a small phone remote page with a 6-digit pairing code. Remote
+  moves make no undo steps.
+- **Shortcuts work while a menu is open** (#533): a Ctrl / Cmd / Alt shortcut or a function key from your key map closes
+  the open menu (the menu bar or a right-click menu) and runs, so Ctrl+Z or F9 no longer do nothing; plain keys stay
+  with the menu. FL Studio ignores shortcuts while a menu is open, so this is a LYNX extra, on by default (*Settings ›
+  LYNX extras › Shortcuts work while a menu is open*, off in FL-exact). Reported by stabbing-emoji.
+- **Undo for plugin windows:** a change made in a hosted plugin's own window is one undo step per gesture (knob turns
+  without a gesture are joined within 400 ms); undo, redo and History jumps set the state back on the running plugin.
+  FL's *Undo knob tweaks* off keeps nothing.
+- **Plugin window titles** (#521, #522): a hosted plugin's window from a Mixer slot is titled "<plugin> - <insert> (slot
+  N)", never empty, and follows renames. *Plugin format in plugin window titles* (Settings › LYNX extras, on; off in
+  FL-exact) adds "[VST3]", "[CLAP]", "VST2 32-bit"... Reported and suggested by yannikthegenius.
+- **New key, tempo, onset and chord detectors**, tested on public sets kept apart from tuning: key 0.28 -> 0.70
+  (GiantSteps key, MIREX score; an unsure reading says "Unsure (N %)"), tempo 49 -> 81 % exact on GiantSteps tempo,
+  slice points 0.44-0.49 -> 0.73 F1 on E-GMD drum grooves, and the Chord lane reads chords from audio (0.78 -> 0.99 on
+  50 progressions). Slicex and Fruity Slicer keep FL's slicing. Analysis takes more CPU (about 1.15 s per minute of
+  audio) and runs in the background. *Analyze sample* shows a beat grid, the key per section and the next likely keys;
+  Convert to MIDI shows the notes it found before adding them and finds more of a solo melody's notes (note F1 0.577 ->
+  0.665).
+- **ARA (Melodyne):** an ARA clip's menu brings Melodyne's notes into a new pattern and its tempo and key into the
+  project; LYNX's undo covers edits made in the plugin's window; *Stop editing in Melodyne* asks first when the clips
+  hold edits; clips edited in Melodyne keep their clip gain and fades. **Newtone keeps the timbre on pitch edits** in
+  new slots (an edited take 0.26 dB off the source's spectral envelope, was 0.64; Melodyne 0.19), with *Sibilant
+  balance* per note and Melodyne's law for *Center keeps small detunes*.
+- **Braid modulation matrix**, a *Modulation matrix* tab modelled on Live's Meld: a Braid made in LYNX can route its
+  LFOs, Mod envelopes and MIDI / MPE sources.
+- **Phase meter beside the Master** (Mixer menu, or Settings › LYNX extras; off): stereo correlation from -1 to +1 and a
+  goniometer. The Master's loudness panel is on by default in the Simple layout and adds Momentary and Loudness range
+  (LRA) rows when it is tall enough.
+- **Output guard** (Settings › LYNX extras, on): if the sound turns invalid or runs away (a filter or a feedback loop
+  that blows up and keeps getting louder), the output is muted at once, every effect and plugin is reset as *Stop sound*
+  does, a notice says what happened, and the sound comes back once it is clean. A normal mix, however loud, passes
+  untouched (#468). Reported by audio2000.
+- **Visual spacers** (Settings › LYNX extras, on): the Playlist track menu (Pattern layout) and the Mixer track menu get
+  *Visual spacer › Insert spacer above / below* (left / right in the Mixer) and *Remove spacers*, an empty band that
+  sets groups of tracks apart, as in REAPER; saved with the project, changing nothing that plays (#503). Suggested by
+  yannikthegenius.
+- **Motion** (#501, #520): the value read-out that follows the pointer glides to its new place, *The wheel's zoom and
+  scroll glide into place* (Settings › LYNX extras, on) switches the wheel's glide, and *Settings › General › Reduce
+  motion* follows the system's setting by default (Windows Animation effects, macOS Reduce motion, the Linux desktop's
+  reduced motion) or is set On / Off. Suggested by YoussefZidan-1 and stabbing-emoji.
+- **Time signatures** (#504): Settings › Project has FL Studio's Denominator (2, 4, 8, 16) in time-signature mode, and a
+  hint gives the felt beat's tempo (BPM counts quarter notes, as in FL: 6/8 at 96 BPM = dotted quarter 64). Suggested by
+  Francisc0422.
+- Export › *Silence at start* puts 0.5 to 8 seconds of silence before the song, in every format and in stems; loop and
+  cue markers move with it (#508). Suggested by medievilmusic. *Export* also has FL Studio's MID box: the song's notes
+  alone as a .mid (*File › Export › MIDI file* opens the window with it chosen), or a .mid beside the audio files.
+- *Swing on 8th notes* (Settings › Project, off): the swing knob also moves off-beat eighths, for grooves without 16th
+  notes; with it off, swing stays FL Studio's, and letting go of the swing knob says why nothing moves when no note can
+  swing (#479). Reported by JoeBlue99.
+- *Make unique also clones the pattern's channels* (Settings › LYNX extras, off; #456), *Working time counts only while
+  you work* (off; #498), *Right-click deletes Playlist clips in every layout (FL)* (off; #477, suggested by zilton7),
+  *Vertical zoom keeps the hovered track's top in place* (off; #490, suggested by audio2000), *FX button shows the
+  effect count, not the preset name* (off; #467, suggested by audio2000), and on by default: an audio clip's title says
+  "(channel at -inf dB)" and a hidden Mixer solo gets a "Solo in the Mixer" tag (#376, #377), and *Each area keeps a
+  tone of its own* for the top bar, Browser and Mixer (#422, suggested by OCTAV3R). #456 and #498 were suggested by
+  yannikthegenius.
+- Pinned actions: each pin shows its shortcut (#425), the pin menu has *Set color* (#430), a pin flashes in the accent
+  colour when it runs (#438), pins can live on several pages (#458), a pin in the » overflow menu has its own
+  right-click menu (#459), and *Customize › Pinned actions* scrolls (#460). New key-map actions: *Set clip gain...* /
+  *Reset clip gain* (#424), *Start page* (#449) and *Manage shortcuts* (#453). Suggested by yannikthegenius.
+- The Browser keeps open folders up to date by itself, and *Reread structure* (Ctrl+R as in FL, or Shift+F5) lists them
+  again (#440). Suggested by yannikthegenius. It also has FL Studio's daily folders: *Recent files*, *Recorded*,
+  *Rendered* and *Backup*.
+- Piano roll: a right-click on the target channel box opens that channel's instrument, as in FL Studio (#481, reported
+  by Hamt-alq); FL Studio 2026's *Grid contrast*, *Invert grid* (on, as in FL) and *Time segments* (4 bars by default,
+  as in FL); the *Time signature change* window has FL's form.
+- FPC's envelope is an editor, laid out as FL's: enable switch, ATT / DEC / SUS / REL, point and tension drags,
+  right-click to add a point, the point menu, Freeze / Snap / Slide and time zoom (#472). FL's Options menu, typing in
+  values, the level scroller, step editing and multi-select are not in yet. Reported by audio2000. Several samples
+  dropped on an FPC pad become its layers, as in FL Studio 2026.
+- More of FL Studio's commands and controls: the Arpeggiator's TIME knob with *Set › 1/4 step ... 4 steps*, the Gate
+  knob's *Set* menu, FL 2026's Channel rack mute menu, the pattern "+" that finds the first empty pattern, *Edit
+  patterns in › Piano roll or event editor*, *Stamp › Only one*, *Edit events in new window*, the Picker's *Sort*,
+  *Select unused* and *Show empty patterns*, the Event editor's Edit menu (with *Relocate events* and *Auto smoothing*),
+  *Options › Enable MIDI remote control*, FL's *Captionize*, *Auto resize* and *Focus selected channel on playback* in
+  the Channel rack, the Touch keyboard's pads, presets and sizes, the Plugin manager's *Verify plugins*, autosave "&
+  before risky operations", *Render minimized*, a middle click on the empty desktop for the Plugin picker, FL's Humanize
+  tool form for scripts, and the chord progression tool with FL's voicing law, Play, Solo and its Advanced knobs.
+- Plugin pages: Distructor as FL draws it (module bar, five peak meters, FL's names and colours); 18 more FL Studio
+  Mobile modules, the Pocket plugins and Pocket SuperSaw drawn like FL Studio Mobile's; Vocodex's band ruler; Platter
+  (Live's Vinyl Distortion) and Soundboard (Live's Corpus) laid out as Live's panels; Prism can wear Live's EQ Three
+  face; Live's Utility has Phase L / R, Width, Bass Mono and Live's balance.
+- *Find an effect* rows have *Favorite*, *Hide from the plugin lists*, *Rename...* and *Show hidden plugins* (#516); a
+  right-click on a Playlist track header's volume or pan knob opens the control menu (#514). Suggested by
+  yannikthegenius.
+- Clip-launch layout, closer to Ableton Live: a new song is Live's default set (two MIDI and two audio tracks, A Reverb
+  and B Delay returns); a knob's right-click is Live's parameter menu; Loop Start / Loop Length boxes; Live's keys
+  (Alt+0-7, Ctrl+T, W, Shift+O / M / H) and undo names; Group Tracks; *Link Tracks*; *View › Overview*; per-column track
+  widths; Split Stereo Pan Mode; Ctrl+click slot picks, inline colours and rename in place; Live's Browser (Results bar,
+  labels, columns, Tags row); a groove file (.agr) dropped on a clip joins the Groove Pool; a sidechain *Tap point* (Pre
+  FX, Post FX, Post Mixer, mono); the typing keyboard is Live's Computer MIDI Keyboard.
+- Simple layout: BandLab's *Duplicate track*, a ghost of pasted clips that follows the mouse, Sampler starter kits from
+  FL Studio's installed packs, drum-page menus and a kit picker, Copy / Paste effect chain, a short tool set with *More
+  tools* (the *Short tool sets* extra switches back), and a round + at the top of the track headers (#455, reported by
+  Disar). The Tracker tab is now a LYNX extra, off by default.
+- Recording: FL Studio's *Auto name playlist tracks* and *Group loop recorded takes* (on, as in FL), step-edit keys and
+  the sustain pedal as in FL, the input latency and round trip in *Settings › Audio*, a noise-burst round-trip
+  measurement when the latency clicks do not come back (a UMC22 loopback: takes land 0 samples off, were +183),
+  Metronome Subdivisions and Accents, and a dot on Record while Capture MIDI has notes waiting.
+- MIDI and sync: MIDI learn can tell 14-bit pairs and endless encoders apart and Pickup can scale (both off), FL
+  Studio's velocity Mapping window, Min - Max per link; external sync follows MIDI Time Code when no MIDI clock comes
+  (24 / 25 / 29.97 drop / 30 fps; a LYNX addition, tested with LYNX's own MTC out, not yet with outside hardware); a
+  plugin's SysEx reaches the MIDI out port whole; on Linux, game controllers work through `/dev/input/js*` (not yet
+  tried with a real pad).
+- Light and High contrast built-in themes; *Settings › Theme › Import* reads FL Studio `.flstheme` files.
+- Settings › General: *Offline mode* (no network connection at all), *Export settings...* / *Import settings...*, a
+  Cache section with *Clear cache...*, a RAM budget for decoded samples, an *Update channel* (Stable offers only final
+  releases), and *Open double-clicked projects in the window already running* (on). A click on the toolbar's RAM readout
+  shows what the memory is made of.
+- Safety nets: the Audio editor asks before throwing unsent edits away; *File* shows when the last backup was made; on
+  Windows LYNX warns when a project is already open in another LYNX SHARE window; *Missing files* lists every copy it
+  finds, best match first; after a crash pinned on a plugin, the crash dialog offers to run that plugin in a separate
+  process, and after a crash once the start had finished, a notice offers to reopen the project without third-party
+  plugins.
+- Templates: subfolders as categories, FL Studio's installed templates, `.flp` / `.als` templates and `.nfo`
+  descriptions in the New project window and *File › New from template*.
+- Keyboard and screen readers: LYNX's dialogs can be used from the keyboard (#471, reported by audio2000); Shift+F10 or
+  the Menu key opens the focused editor's menu; the command palette lists the selection's context menu; knobs, rack
+  rows, Mixer strips, tracks, notes and slots have screen-reader names; transport changes and notices are announced.
+- Easier to use: History's right-click opens a menu instead of jumping; *Reset* in Customize shows a notice with *Undo*;
+  the Device View of an empty track takes the first drop; the Mixer outlines the strip a dropped plugin would land on;
+  tool windows and the Mixer's view reopen where they were last closed, per project and layout style; the clip grid has
+  scroll bars; selected Piano roll notes are a pale rose; Settings reopens on its last page; the Playlist's zoom and the
+  Device View's page reopen as the project was left.
+- Updates: the update bar's ✕ hides it until the next start and *Skip this version* is its own button; the crash window
+  offers a newer version when there is one; a failed automatic check is shown in *Settings › General › Updates*.
+- Opt-in anonymous session counter (*Settings › General › Crash reports › Count sessions*, **off by default**): when on,
+  one small message per session gives the version, the system family, the processor type, how it ended and a length
+  bucket, with no ID, name, file or time stamp; the server keeps no address. PRIVACY.md describes it.
+- Online sessions: new keys for every connection (forward secrecy; a guest on an older LYNX SHARE can still join and the
+  host is told to have them update), sessions survive a relay restart ("Reconnecting...", back without losing work),
+  chat with *Delivered* / *Read by*, "is typing", a presence list and *Keep this chat on this computer* (off by
+  default).
+- The Plugin performance monitor shows what a plugin in a separate process or the 32-bit bridge costs per block for the
+  round trip, and a *Heaviest mixer tracks* line.
+- *Tools › Analyze sample › Get from a link* also takes the link of a web page with audio (GitHub and website builds;
+  not in the Microsoft Store version), through a free third-party downloader (yt-dlp) that LYNX asks to install with one
+  click the first time, from its official GitHub release, checked against its SHA-256 sums and kept up to date once a
+  day, never while playing or recording; you are responsible for each site's terms and for copyright. Some sites need a
+  JavaScript runtime: LYNX offers Deno the same way. The audio lands in Documents/LYNX/Downloaded and opens analysed;
+  *Use in project* puts it on the Playlist at the project's tempo.
+- Help: the Tools guide has a row for every toolbar control, 26 more windows and the chord tools, *Show me* opens the
+  window it points at, new How-to cards (Channel settings, the Audio editor, the Event editor), 15 built-in plugins have
+  new pages, messages link to their wiki page, the Start page has FL Studio 2026's four task starters, and the Pattern
+  and Clip-launch tours start with a "Your first beat" / "Your first clip" card. The new texts in other languages are
+  machine-translated, marked for native review.
+- The Support window has *Donate once* and *Donate monthly* (both open the Ko-fi page).
+- **Look:** the logo is polished: the pepper stem is gone, the curves are cleaner, and the mark is larger in the app
+  icon, so it reads better in the taskbar and title bars (logo by w3teal).
+<!-- 191k: add the lines of round 191k here at merge (#536 step preview in the Channel rack, rack.stepPreview on by default; FLM velocity / pan; 3x Osc Free Run; Transporter / Squeeze end cut; Facet EQ per-band dynamics; Live MIDI velocity; Timeprism Ultra hop; Browser fast scan; Project › Files window; GarageBand study; Save a copy for an older LYNX › 0.1.26), each with the 191k HANDOFF's numbers. -->
 
 **Fixes**
-- Muting, unmuting or soloing a Playlist track while the song plays is now heard at once (#446). The track's button lit up
-  straight away, but an audio clip that was already playing went on to its end, and an unmuted one stayed silent until
-  playback was stopped and started again; the Mixer's mute and solo were not affected. A clip muted under the song
-  position now stops there (with its channel's declick), and one unmuted there goes on from that point, as a start of
-  playback there would play it, with render-ahead on or off. The same goes for a clip muted with the Mute tool. Notes of
-  pattern clips end where they were going to, as before. Reported by Crispy-alt.
-- Settings › *Mouse wheel on knobs and faders* now applies to the Playlist's Master and return rows: with *Turns them only
-  with Ctrl held* the plain wheel scrolls the Playlist and Ctrl+wheel changes the volume; with *Never* the wheel never
-  changes it (#457). A check of every knob and fader found a few more that ignored the setting, and they follow it now:
-  the toolbar's master pitch knob, the Simple dock's knobs, the Control Surface and X-Y-Z controller knobs, the band
-  points of the Mixer's EQ, the band width on the graphs of the parametric EQs and Facet EQ, the band edges of Prism, and
-  Gross Beat's scratch dial. Reported by yannikthegenius.
-- A pinned action in the toolbar's » overflow menu now shows its own menu (Run, Rename..., Move left / right, Unpin) on a
-  right-click, as its button in the row does; it used to run the action (#459). A greyed pin (its action isn't there
-  now) can be renamed or unpinned the same way. Reported by yannikthegenius.
-- *Customize › Pinned actions* now uses the page's whole height and scrolls when the pins don't fit, with the mouse wheel
-  or its scroll bar; the arrow keys walk the list, and the selected pin stays in view when it moves (#460). Reported by
-  yannikthegenius.
-- Simple layout: the "+ Add track" button left the Playlist's title bar. Its place is a round + at the top of the track
-  headers, where the other layouts have their +, and it opens the same New track chooser as the round + under the last
-  track, which stays (#455). Reported by Disar.
-- A VST2 plugin's program change (the plugin window's preset arrows and list), a loaded .fxp / .fxb bank and a restored
-  state no longer reach the plugin while the audio thread is rendering it: they wait for its block to end, the way
-  other hosts do it (found while looking into #450).
+- **Linux: LYNX no longer crashes a few seconds after every start** when a file or folder in Music, Documents, Desktop
+  or Downloads has a name that is not valid UTF-8, such as a Latin-1 `Voilà.wav` from an old Windows disk (#532;
+  `munmap_chunk(): invalid pointer` or another `malloc()` error). When the Browser's search index listed those folders,
+  JUCE's Linux folder listing copied such a name's raw bytes into a buffer sized for its decoded characters and wrote
+  past its end. Not specific to CachyOS: 0.1.34 crashed the same way on Arch with such names. Such names are now skipped
+  (LYNX could not open them anyway, and LYNX on macOS already skipped them). Where `/usr/lib64` is `/usr/lib` (Arch and
+  its kin), the LV2 folder is also no longer read twice at start (.ttl files opened 5,750 -> 904). Reported by
+  SEGFAULT3102.
 - Synth1 and other older 64-bit VST2 plugins that keep a memory address in 32 bits no longer crash LYNX on Windows
-  (#450). LYNX.exe placed its memory above 4 GB, where such a plugin's shortened address points nowhere; FL Studio's
-  FL64.exe keeps it lower, which is why the same plugin works there. LYNX.exe is now built the same way (no high-entropy
-  ASLR; ASLR and DEP stay on). A test that crashed within the first second now plays Synth1 for about 13,000 audio
-  blocks, with more than 6,000 program changes, without a crash. The build and --selftest check it. Reported by
-  medievilmusic.
-- FL Studio's demo "Astes - Bien Duro" can be saved after it is opened. Its comment holds half of an emoji, which became
-  text that is not valid UTF-8, and the save then failed its read-back check. Half a character in an FL project's text
-  now becomes the replacement character (�), and every text LYNX writes into a .lynx project is checked the same way. A
-  check opens each FL demo project, saves it and opens it again (found by the 0.1.35 quality audit).
-- The native-effect CPU bench (`tools/nativebench`) measures Harmonia and Diptych too; it stopped at Timeprism.
-- A double click on a Playlist track's resize band (the line between two track headers) now only does what the band
-  does; it used to open the rename window of a track a row or two below, because the first click had already resized
-  the track and the rows had moved under the pointer (#469, both layouts). Reported by audio2000.
-- Simple layout: a double click on a track header follows one rule for every kind of track. On the track's name it
-  renames the track; anywhere else on the header it opens what a double click on the track's clip opens (an instrument
-  track's notes, even before it has a clip). An audio track renamed itself wherever it was clicked (#470). Reported by
-  audio2000.
-- Simple layout: the row under the last track no longer lights up under the mouse or calls itself "Track 2" in the hint
-  bar, and a double click there renames nothing; it is only the place to drop files and add a track (#473). An empty
-  Simple project now shows just the drop strip, not the "Drag a loop here" card as well (#341). The Pattern layout keeps
-  FL Studio's fixed rows. Reported by audio2000.
-- The TRACK box at the top right of a channel's and a plugin's window shows only the mixer track's number, at its normal
-  width, as in FL Studio; the insert's name was squeezed in beside it. Hovering the box still names the insert in the hint
-  bar (#466). Reported by audio2000.
-- LYNX's dialogs can be used from the keyboard: Tab / Shift+Tab and the Left / Right arrows move a focus ring between the
-  buttons, and Enter or Space presses the one with the ring. Until the ring is moved, Enter presses the highlighted
-  button as before (#471). Reported by audio2000.
-- The accent colour reaches every button after a change in Settings › Theme without a restart: tool buttons, the Piano
-  roll's and Playlist's switches and the plugin windows (LYNX's own plugins' red follows the accent now); record and
-  clipping stay red (#454). Reported by stabbing-emoji.
-- Menu items that switch something on and off keep one name and show a tick: a plugin's *Favourite* (Plugin manager,
-  plugin picker), *Deactivate* (Channel rack, Mixer, Playlist and Clip-launch tracks), the Playlist clip's *Muted* (FL
-  Studio's word), Newtone's *Mute*, and *Show track* / *Show the toolbar panels*, ticked while shown (#429, the last ones
-  found by the 0.1.35 audit). Live's *Freeze Track* / *Unfreeze Track* keep Live's two names.
-- The About window opens with the project's one-line description, gives the formats their own paragraph, and puts each
-  credit on its own line with full stops (#462). Suggested by stabbing-emoji.
-- The FPC and Browser sample previews ignore a sample whose rate isn't a usable number (a damaged file header) instead of
-  stepping through it by NaN (found while looking into #468).
-- FL Studio's "Multi audio output" FPC kits (808 multi out, Rock lite, Breakbeat, the HQ kits…) now open as one FPC
-  channel whose pads play into the inserts after the channel's own, as in FL, and sound as FL renders them (808 multi out
-  now matches to −84 dB). They used to become one Sampler channel per pad, 1 to 6 dB off in level.
-- Maximus plays FL's "Destruction" and "Nawak" presets, and any curve drawn with FL's other segment shapes (Double
-  curve, Hold, Stairs…). Before, such a curve left the slot dry, or the import put a Limiter in its place. Maximus slots
-  of projects saved before keep playing as they did.
-- Wave Traveller's factory presets play their samples again: they point to FL Studio 4's sample folders, and LYNX now
-  finds those samples where FL keeps them today (Packs › Legacy), as FL's own sample search does.
-- Sytrus plays a FLAT Chocolate filter whose cutoff moves (a filter envelope, an LFO) as FL does. LYNX ignored FLAT
-  while the cutoff moved: FL's Fargas was 2 dB off and Lemuria 14 dB. 16 more of FL's older Sytrus presets now open
-  (Greasy, Gandalf the white, Popcorn, Pizzicato…). Sytrus channels of projects saved before keep their sound.
-- Fruity Vocodex keeps 12 of FL's 21 factory presets (Elderly, Helium, Droplets, Old school, Sidechained carrier…) on
-  import: they are saved in Vocodex's older state versions, which LYNX dropped (the slot played dry).
-- BeepMap plays FL's six "duda" presets: their 16-bit pictures are read as FL reads them (the left channel silent), so
-  the channel no longer falls back to a plain synth.
-- Transporter starts playback and exports the way FL does: FL flushes it when playback starts, so its output fades out
-  and back in over the first ~0.17 s (as FL's renders of its presets show). Transporter slots of projects saved before
-  keep playing through.
-- LYNX no longer crashes on Linux when a dialog or message is up while a window is kept above the main window
-  (opening a project, clicking, pressing Esc or dragging): the windows kept bringing each other to the front until the
-  app ran out of stack (crash report a07c8bfb). While a dialog is up the window order is now left alone and matched
-  again when it closes.
+  (#450): LYNX.exe is now built as FL Studio's FL64.exe is (no high-entropy ASLR; ASLR and DEP stay on). A test that
+  crashed within the first second now plays Synth1 for about 13,000 audio blocks with more than 6,000 program changes. A
+  VST2 program change, a loaded .fxp / .fxb bank and a restored state now wait for the plugin's audio block to end.
+  Reported by medievilmusic.
 - With *Separate plugin process* on, plugins with many outputs (Kontakt 8 has 64) no longer crash in their process
-  (#478): the block the two processes share holds 128 channels (it held 32), and a plugin with even more has its extra
-  output buses switched off, its main output always kept. Reported by YoussefZidan-1.
-- Clips edited in an ARA plugin (Melodyne) keep their clip gain and fades; both were ignored. A project whose only ARA
-  clip is muted exports again (the export never finished).
-- Freeze nulls again on real projects: FL Studio's "Ookay - Thief" demo, frozen, sounds as it plays live (the frozen
-  mix was −2.5 dB off since 0.1.33, Synth Bass and White Noise rendered as if alone). A frozen channel is rendered in
-  the same timing pieces as the whole song, so its automated sounds change at the same moments. A release gate now
-  freezes Thief and the Late Bus demo every version (`scripts/freeze-null-gate.sh`).
-- Split stem export with a peak / formula controller or Master automation renders the shared mix once instead of once
-  per insert, so each stem is the insert as it plays in the mix: FL's "Right Night feeling" demo (46 inserts) took 50
-  minutes, now 3; "Inner Days" (12 inserts) 4.5 minutes, now 37 seconds.
-- Long analyses no longer freeze the window: tempo detection, auto-warp (the Audio editor, the Playlist's Stretch
-  markers, a drop that warps a loop), every slicer (the Channel rack's Slice and Slice to Drum Rack, Slice to New MIDI
-  Track, the Audio editor's auto-slicing, Fruity Slicer, Slicex) and the Simple layout's key detection of a dropped loop
-  run in the background, with a progress window and Cancel; the result is one undo step, as before.
-- Extract stems works as in FL: only the part of the sample the clip plays is separated, the new tracks are named
-  "Drums", "Bass", "Instruments", "Vocals", When done mutes the source track by default, and it refuses while
-  recording. It checks the free disk space first, its progress window no longer blocks the project, and a new "Rest"
-  stem holds what the stems leave out, so that the stems add up to the source.
-- Slicex auto-slices a loaded sample as FL does: only one of 1 to 30 seconds (it sliced short one-shots, and skipped
-  long files only by accident).
-- Going back to the Clip-launch layout no longer crashes LYNX SHARE. Since 0.1.32, *View › Layout style*: Clip-launch,
-  then Pattern or Simple, then Clip-launch again closed the app on Linux and Windows, leaving only the emergency save. It
-  happened whenever the hint over an empty clip grid ("Launch clips from this grid") had been shown in the session, as it
-  is in a new project, whatever project was open by the time of the switch back. The hint kept listening to the grid
-  after the grid left the window, and was then removed for the next layout's hint; showing the grid again called the
-  removed hint. The hint now follows only the view it is shown over. Layout switches are also written to the session
-  log, so a crash report shows them, and a test switches between all three layouts 20 times each way, with windows,
-  docks and a project open.
-- Braid (LYNX's take on Live's Meld): LFO 1's two transformers now follow the order of their menu (None, Offset,
-  Attenuverter, Gate, Skew, Unipolarizer, Quantizer, S&H, Clipper, Fade In / Out, Slew, Trig Env, Comparator, Scrambler).
-  Before, most entries played a different transformer, so an imported Meld preset with Slew Down played an inverted LFO.
-  Braid channels of projects saved before keep playing as they did.
-- Tetra: an envelope looping in Sync mode now repeats while the song is stopped (playing the keyboard), as Beat mode
-  does, which is what Live's Operator does. It used to stay still. Tetra channels of projects saved before keep the
-  old behaviour.
-- Echoform: a large jump of the delay time (for example from 1/4 to 8 bars) now glides like tape instead of sweeping the
-  echo line backwards in a burst of noise. Echoform slots of projects saved before keep their old glide.
-- Transistor Bass: changing a step's octave while a pattern plays no longer cuts the sounding note.
-
-**New**
-- Output guard (Settings › LYNX extras, on): if the sound turns invalid or runs away (a filter or a feedback loop that
-  blows up and keeps getting louder), the output is muted at once, every effect and plugin is reset as *Stop sound* does,
-  a notice says what happened, and the sound comes back once it is clean. A normal mix, however loud, passes untouched
-  (#468). A check also switches every effect chain preset to every other one of the same kind under a drum loop and finds
-  them stable. Reported by audio2000.
-- *Make unique also clones the pattern's channels* (Settings › LYNX extras, off): with it on, Make unique gives the copy
-  its own clones of the channels it plays, so their volume, pan and settings can differ from the original's (#456). Off,
-  FL Studio's rule stays: the copy has its own notes but plays the same channels. Suggested by yannikthegenius.
-- The I/O column of a linked track header selects the track on a plain click; Ctrl+click opens its routing in the Mixer.
-  *A click on the I/O column opens the Mixer routing* (Customize › Track header, and Settings › LYNX extras) brings back
-  the one-click way (#476). Suggested by yannikthegenius.
-- *FX button shows the effect count, not the preset name* (Settings › LYNX extras, off): in the Simple layout a track
-  with an effects chain preset keeps the plain "FX n" button, so its volume line keeps its width. The BandLab-style
-  "Fx <preset>" pill stays the default (#467). Suggested by audio2000.
-
-**Changes**
-- Convert to MIDI (Harmony, and the polyphonic dialog) starts from Basic Pitch's own thresholds, which find more of
-  the notes; "Fewer ghost notes" in the dialog keeps the earlier, stricter values.
-- Extract stems, Convert to MIDI, Slice to New MIDI Track, tempo, key and chord detection and Auto-warp are in the
-  command palette (on the selected audio clip) and in the Tools guide, with the slicers.
-
-**Easier to use** (an audit of LYNX SHARE's windows, design and usability)
-- The Audio editor no longer throws your edits away when you close it. With edits not yet sent back, closing asks:
-  *Send to channel* (or *Save as...* for a file opened on its own), *Discard* or *Cancel*. Opening the same channel's
-  audio again while its editor still holds unsent edits brings that window to the front instead of reloading it.
-- History: a right-click on a step no longer jumps the project to it. It opens a menu (*Undo to this step* / *Redo to
-  this step*, *Copy name*, and FL Studio's *Reset history...*, which asks first); a click or Enter still jumps. The row
-  under the mouse is highlighted, and an empty History says what will appear there.
-- *Reset* in Customize toolbar and in Settings › Menus now shows a notice with *Undo* for ten seconds.
-- The Device View of a track without devices (Clip-launch) takes the first drop: an instrument, an audio effect or a
-  sample from the Browser makes the track's chain, as Live's does. The empty view says "Drop an Instrument or Sample Here"
-  and is outlined while something is dragged over it.
-- The Mixer outlines the strip a plugin or mixer preset from the Browser or the Plugin picker would land on.
-- The snap box's short label ("Main: Line") now works in Korean and Chinese, whose names use other brackets.
-- Tool windows (Audio editor, Event editor, plugin windows...) reopen where they were last closed, at their last size
-  when they can be resized; a place that is no longer on a screen is ignored.
-- The clip grid (Clip-launch) has scroll bars, so tracks and scenes past the edge can be reached with the mouse, and a
-  track cut by the Returns / Main columns ends in a shade instead of running into them.
-- The Plugin picker's hint says what each built-in plugin is for, in one sentence.
-- The Browser has FL Studio's daily folders: *Recent files* (the projects you opened lately) right under *Current
-  project*, *Recorded* (LYNX's recordings), *Rendered* (where your last export went) and *Backup* (the autosave copies).
-- Selected notes in the Piano roll are a pale rose instead of a brighter red, so they stand apart from LYNX's red notes
-  at a glance (FL Studio likewise swaps a selected note's colour, without an outline).
-- Less text cut short at the default size: the hint bar's value box gets the room a time readout needs ("77:01:00 for
-  4:00:00" was cut); Mixer strip names that don't fit take the narrower condensed face before they are
-  shortened; Channel settings' File and RANGE captions and a three-digit TRACK number fit; Settings' Buffer size
-  note wraps, the meter thresholds' captions (Theme) and a MIDI input's controller type fit; the Piano roll's lane chooser
-  shows "Velocity" whole; the Simple layout's dock tabs fit their names ("Edit..." was "Editor"); the Export window's
-  summary has a line of its own and its preset buttons fit their names. In the other languages: the editors' snap box
-  ("Principal: Lí..."), the Clip-launch bar's Key / MIDI / quantisation boxes ("Ta...", "1 m..."), *Stop all clips*
-  under the Main column, the *Track clips* header, the Browser's TAGS button ("ETIQUET"), the Simple layout's preset
-  *Save* button, its *Automation* / *Lyrics* / *Sections* / *Loops* buttons, the Pattern / Song switch and the Audio
-  settings' test buttons take the room their translation needs; the Info View's first line, the History window's note
-  and the clip fades note in Project settings wrap instead of being cut.
-- A new check finds text cut short in the main windows in every language, including the text the views draw
-  themselves (strip names, hint values, clip names); it runs on every change, so new cuts are caught before a release.
-- Error messages say what to do next: about a hundred of them (a plugin that won't load, a file that can't be read,
-  a drop that can't land...) now end with the step that gets you going again, in all 15 languages.
-- Translations use one word per idea: a glossary of LYNX SHARE's core terms in every language, and a check on every
-  change that keeps the tables to it. "Mod amp" (the modulation amount) is fixed in every language, *Save as* in
-  Japanese, Korean, German, Italian and Chinese, and Chinese uses one word for the Mixer and keeps "delay" (the effect)
-  apart from latency.
-
-**Look**
-- Logo polished: the pepper stem is gone, the curves are cleaner, and the mark is larger in the app icon, so it reads
-  better in the taskbar and title bars (logo by w3teal).
-
-**Get from a link, for pages too** (GitHub and website builds; not in the Microsoft Store version)
-- *Tools › Analyse sample › Get from a link* now also takes the link of a web page with audio, through a downloader you
-  install with one click the first time: LYNX asks first, says what it is (yt-dlp, free open-source software by a third
-  party; you are responsible for each site's terms and for copyright), gets it from its official GitHub release, checks it
-  against the release's SHA-256 sums and keeps it up to date once a day in the background, never while playing or
-  recording. A copy you already have is found and used, or you point LYNX at one (*Settings › Downloader*: Install,
-  Update now, Use a custom path, Remove). The audio lands in Documents/LYNX/Downloaded, shows under Recent downloads and
-  opens analysed (tempo, key, Camelot); Get becomes Cancel while it runs, and when a site has changed LYNX offers to
-  update the downloader and try again.
-- LYNX now reads Opus and WebM audio itself, on Windows, macOS and Linux: `.opus` files, Opus in `.ogg`, and `.webm`,
-  `.weba` and `.mka` files with Opus or Vorbis audio show in the Browser, drop onto the Channel rack, the Playlist and
-  the samplers, and open in Analyse sample like any sample (a `.webm` with a video track stays a video). The downloader
-  picks these formats first, so pages need no ffmpeg on any system.
-- Some sites need a JavaScript runtime for the downloader. When one does, LYNX offers to install Deno (free open-source
-  software by a third party) the same way: one click, from its official GitHub release, checked against its SHA-256
-  checksum, kept up to date with the downloader, and then it gets the link again. *Settings › Downloader* shows it under
-  *Helper: JavaScript runtime* (Install, Update now, Remove).
-- *Use in project* now puts the sample on the Playlist too, at the project's tempo (*Fit* stretches it, only if you
-  choose), and when the sample's mixer track has LYNX Tune or Auto-Tune, offers to set its key from the analysis.
-
-**Safer with damaged files and crashing plugins** (an audit of what a bad file or plugin can do to LYNX SHARE)
-- A damaged or hand-made file no longer crashes, hangs, fills the disk or takes all the memory. LYNX refuses it with one
-  message: the file is damaged or incomplete, nothing was changed, open a backup or an earlier copy, or ask for the file
-  again; the reader's own reason follows as a detail. This covers files nested tens of thousands of levels deep (.lynx,
-  .dawproject, .als, .mmp, GarageBand and JSON from the clipboard or an Online session), a .dawproject clip that refers
-  to itself, FL Studio projects flooded with channel, pattern or mixer events (LYNX keeps FL's own limits), MIDI files
-  of millions of notes (paired in one pass now, up to 4 million events) or without a time division, LMMS
-  Beat/Bassline clips a billion bars long, an Ableton set with a note at -10^30 beats, FL Studio Mobile clips repeated
-  without end, and a GarageBand project whose binary list names one object a million times.
-- Live sessions: a relay that sends a message with broken UTF-8 text no longer crashes everyone connected to it (one
-  such message wrote past the end of a buffer). LYNX now ends the connection to that relay, and the text LYNX reads
-  from relays, files and plugins (names, paths, messages) goes through one checked conversion that shows a broken
-  character as � and never writes past its buffer.
-- Live sessions: a message nested thousands of levels deep (anyone with the invite code could send one) no longer
-  crashes the host and every guest. Such a message, or one whose text is not UTF-8, is dropped.
-- A long VBR MP3 that starts with silence (most DJ mixes, podcasts and long recordings) no longer crashes LYNX when a
-  project, the Browser or a drag opens it: the decoder sized its memory from the first frame's bitrate (32 kbps for
-  silence), so a 40-minute mix asked for 4.25 GB. It now counts the frames first and reserves what decodes, and any
-  sample reader that runs out of memory fails that one file as unreadable instead of ending LYNX.
-- Samples and instruments: a WAV, RF64, FLAC, WavPack or Ogg file whose header claims hours or terabytes no longer
-  writes gigabytes of cache or asks for gigabytes of memory (the length is checked against the file, rates outside
-  1 kHz to 768 kHz are refused, a failed cache write stops at once); a SoundFont with too many presets or key zones, an
-  SF3 sample that points past its data, a DirectWave zone whose length wraps, an SFZ that includes itself, doubles its
-  #defines or names a folder as its sample: each is refused or left silent, never a crash.
-- A zipped project package is unpacked file by file with a budget (four times its size plus 2 GB, a file more than 200
-  times the package's size is refused as a zip bomb, links are not made), and the same package opened again reuses its
-  folder instead of unpacking a new copy. A .dawproject's embedded files are capped the same way.
-- Plugin scan: when a plugin shows a window while it is examined (a licence or first-run box), the scan waits for you, as
-  FL Studio does, instead of marking it as hung after 30 seconds; the window comes to the front, and the Plugin manager
-  says what it waits for, with a Skip button. A plugin whose file cannot be loaded at all (a missing runtime, the wrong
-  architecture) is listed as failed with the system's reason in its tooltip, instead of disappearing.
-- New LYNX extra, on by default: plugins that crashed on this computer before, and the few that crash most in LYNX's
-  crash reports (Serum 2, Vital, DecentSampler, LABS, ValhallaVintageVerb), run in a separate process, so a crash closes
-  that plugin and not your project (Settings › LYNX extras; off is FL Studio's way). A sandboxed plugin that stops
-  answering no longer stalls the whole audio for half a second: its own blocks go silent while LYNX waits for it.
-- MP3 exports carry the LAME tag (encoder delay and padding), so players and DAWs that read it play them without the
-  short silence at the start. MIDI import keeps the controllers (volume, pan, other CCs and pitch bend as event lanes)
-  and the time-signature changes, and a MIDI file with only a tempo map opens. FL Studio project export writes the
-  automation of FL's own plugins (Love Philter, Reeverb 2, LuxeVerb, Convolver, Patcher, native generators) back as FL
-  automation. Saving a project whose text holds a broken UTF-16 character (an FL comment) no longer fails. The Master's
-  Apex Limiter goes to FL as a Fruity Limiter with its gain and ceiling; it was left out, so the exported song played
-  quieter (the demo Sunrise by 3.3 dB).
-- Opening a big project from another program (.flp, .als, .mid, .dawproject…) offers Cancel after a moment: the project
-  you had stays as it was and is usable at once.
-- Hardened file readers: every reader of a file or preset someone could send you (FL Studio projects and plugin states,
-  Ableton Live sets, FL Studio Mobile, DAWproject, LYNX projects, MIDI, SoundFonts, SFZ and audio files) was checked
-  again and run against millions of generated damaged files under memory checkers. What turned up is fixed, and each
-  fix has a test. As before, a damaged file is refused with a message, never a crash.
-- SoundFonts: the font's own modulators (SoundFont 2.01: velocity, key, pressure, pitch wheel or any controller moving
-  pitch, filter, level, pan, vibrato and the other targets, with their curves) now play, as in FluidSynth; they were
-  skipped, so fonts such as GeneralUser GS lost their controller routings. Fonts without modulators sound exactly as
-  before.
+  (#478): the shared block holds 128 channels (it held 32). Reported by YoussefZidan-1.
+- A crash inside a plugin is now pinned on that plugin from the crash file, and at the next start LYNX remembers it as
+  crash-prone and names it (#507: the crash was in DecentSampler). Reported by GrandeT44. A hosted plugin that crashes
+  or throws while it is created or first prepared is switched off and recorded as crash-prone instead of ending LYNX,
+  and on Windows a C++ exception from a MinGW-built plugin no longer ends LYNX.
+- Going back to the Clip-launch layout no longer crashes LYNX SHARE (since 0.1.32, Clip-launch, then Pattern or Simple,
+  then Clip-launch again closed the app on Linux and Windows); the same hint also crashed LYNX at quit after the
+  Clip-launch layout had been used. A test switches between all three layouts 20 times each way.
+- LYNX no longer crashes on Linux when a dialog is up while a window is kept above the main window (the windows kept
+  bringing each other to the front until the app ran out of stack). Quitting while LYNX's own file chooser or the ADR
+  window is open no longer crashes; a VST3 plugin's view is attached only once its window exists on screen (crash
+  reports showed a Windows crash there; checked with a test plugin, not with Waves H-Delay itself).
+- Muting, unmuting or soloing a Playlist track while the song plays is heard at once (#446), and edits made while the
+  song plays are followed the same way (#493): cutting, shortening or deleting a playing audio clip or its track ends
+  its sound where the clip now ends, and a stem split while playing no longer plays twice and louder. Reported by
+  Crispy-alt and SCHWARZDICHTER.
+- Misc › Level adjustments › Mod X / Mod Y automation now plays: the channel's filter follows the clip on the Sampler,
+  3x Osc, DX10, BeepMap and Granulizer, with FL's 0-256 range (#502). Reported by jolytheidioteas.
+- Piano-roll events and song-start values of plugins hosted in an FL project (VST, VST3, CLAP) and of FL's native
+  effects and generators import on FL's ranges, and the .flp export writes them back so: in FL's 46 demos the effects'
+  dropped cases went from 18 to 0, and Sytrus', GMS', MiniSynth's, Ogun's, Toxic Biohazard's and DirectWave's to 0 (FLEX
+  and Patcher keep a few) (#510). Reported by jolytheidioteas.
+- Freeze nulls again on real projects: FL Studio's "Ookay - Thief" demo, frozen, sounds as it plays live (the frozen mix
+  was -2.5 dB off since 0.1.33). Split stem export with a peak / formula controller or Master automation renders the
+  shared mix once ("Right Night feeling", 46 inserts: 50 minutes, now 3).
+- Long analyses (tempo detection, auto-warp, every slicer, key detection of a dropped loop) run in the background with a
+  progress window and Cancel. Extract stems works as in FL (only the part the clip plays, FL's stem names, a "Rest" stem
+  so the stems add up to the source). Slicex auto-slices only samples of 1 to 30 seconds, as FL does.
+- Delay compensation and each insert's state follow the inserts and channels themselves: putting in, removing or moving
+  a channel or insert while the song plays no longer restarts the other audio clips or rebuilds every later delay line
+  from silence. A quick key tap on a channel rendered ahead is no longer silent. The metronome's first click is no
+  longer one audio block early (within 2 samples of the beat in all 54 test runs), the click lines up with the
+  delay-compensated music and a count-in starts on its downbeat (#448, contributed by DERALKERAL).
+- The toolbar's POLY shows the voices really being mixed, as FL's does (#496). Reported by nivram77661.
+- The Slice tool cuts at the nearest tick with snap off and where its line is drawn (#484), and the bold clip-end lines
+  show only for tools that resize there (#485). Shift+paint in the Playlist fills to the left too and stays on the track
+  the stroke started on, as FL Studio 2026 does (#439). A stopped song's position can sit past the song's end; Play
+  starts from the song's start, as in FL (#431). A double click on a track's resize band only does what the band does
+  (#469). Reported by audio2000 and yannikthegenius.
+- Simple layout: each wheel notch scrolls exactly one track (#488, #489); a double click on a track header follows one
+  rule for every kind of track (#470); the row under the last track no longer acts like a track (#473) and an empty
+  project shows just the drop strip (#341); the New track chooser's tiles use the matching icons (#443) and keep a gap
+  between Guitar and Bass (#513); the title bar's tools are centred (#461); the save status drops its cloud icon (#442);
+  the metronome lights in the accent while on (#452) and its volume shows no second bubble (#445); track groups are
+  buses in Simple and Clip-launch and FL's folding groups in the Pattern layout (#421). Reported by audio2000,
+  stabbing-emoji and yannikthegenius.
+- Settings › *Mouse wheel on knobs and faders* applies to the Playlist's Master and return rows and to every other knob
+  and fader that ignored it (#457), and a knob the page scrolls under a still pointer no longer stops the page's wheel
+  scroll (#519). Reported by yannikthegenius and stabbing-emoji.
+- The accent colour reaches every button after a change in Settings › Theme without a restart (#454); menu items that
+  switch something on and off keep one name and show a tick (*Favorite*, *Deactivate*, the clip's *Muted*...; #429); the
+  About window gives the formats their own paragraph (#462); the TRACK box shows only the mixer track's number, as in FL
+  (#466). Reported by stabbing-emoji, yannikthegenius and audio2000.
+- A sample dragged from LYNX's Browser onto a Drum Rack pad loads onto the pad under the mouse; FPC, Slicex, DirectWave
+  and Fruity Slicer take the Browser's drag too (#526). Reported by logixoul.
+- *Customize*'s tabs keep the theme's rounded corners (#525); a Settings row stays on one line, cutting only a caption
+  that still doesn't fit (#527); the plugin scan's bar on the Welcome page shows only while a scan runs (#529); the
+  Ko-fi note's buttons keep their gap (#518). Reported and suggested by stabbing-emoji.
+- The Channel rack's Transpose box no longer closes at once on Linux (#505). Reported by Gugugagajjjj.
+- Harmor's X / Y pad follows its X / Y knobs (#511). Reported by mitalibaidya52-prog.
+- The chosen PipeWire buffer size is kept across restarts; every start opened 256 samples (#512). Reported by
+  pixfox-official.
+- Drawing automation with Alt+drag no longer gets stuck on Linux, and the hint names the window manager's own Alt+drag
+  (#515). Reported by yannikthegenius.
+- *Discard* in the "Save changes?" question runs its next step after the question is gone, so the file chooser can no
+  longer open behind the main window (#506, not yet checked with the native Windows dialog). Reported by
+  steveprograming. With a popup above that question, another request no longer opens a second question.
+- An export with a plugin window open sets the plugins up on the message thread, keeps a backup of the project before it
+  starts, and writes its steps into a freeze report (#517; see Known issues). Reported by yannikthegenius.
+- Recording latency: on PipeWire the output latency includes the playback quantum, and recorded MIDI is timed from the
+  start of the audio callback. Linux, PipeWire without a session manager: a notice suggests starting WirePlumber or
+  choosing ALSA. Windows, ASIO: a driver that changes its own sample rate restarts the device at the new rate (not yet
+  tried on an ASIO interface). Every device type but JACK, PipeWire and CoreAudio opens under a time limit.
+- Samples longer than 30 s play and show again in FL Studio Mobile's DW Sampler and Slicer, Edison's fallback load, Edit
+  notes, the ADR window, Fruity Granulizer's waveform and the clip audio panel. A sample whose rate isn't a usable
+  number no longer plays garbage in the FPC and Browser previews.
+- FL Studio's demo "Astes - Bien Duro" can be saved after it is opened: half a character in an FL project's text becomes
+  the replacement character (�), and every text LYNX writes into a .lynx project is checked the same way.
+- Saving shows a notice when the copy of the replaced version cannot be written, and on Linux and macOS a save also
+  syncs its folder to disk. A damaged settings file no longer stops LYNX from starting. Two LYNX windows started at the
+  same moment always see each other.
+- Docked plugin windows (Windows): a click on the header gives the keys back to the plugin (Ctrl+Z reaches Melodyne). A
+  project whose only ARA clip is muted exports again.
+- Playlist: a clip's menu button stays on short clips and on clips half out of view (#444). Sampler: the Misc tab
+  follows FL's layout and all three tabs keep one window size, as in FL Studio (#492). Contributed by FKHR26.
+- Smaller FL-exact fixes: the Channel rack opens at 16 steps, Ctrl+R is FL's *Export › Wave file* again, a channel's
+  *Delete...* asks first in FL's Confirm box, Distructor's FL automation reaches the right column, Fruity Frequency
+  Shifter, Vintage Phaser and Blood Overdrive read their values as FL does, and the Pattern layout's Browser ALL tab
+  lists its roots in FL Studio 2026's order.
+- **Less text cut short** at the default size: with plugin editors and the Sampler window now counted too, English cut
+  texts 85 -> 0; Chinese, Japanese and Korean 10 -> 0, Russian 264 -> 63, Portuguese (Brazil) 258 -> 44, German 69 ->
+  27. A check finds cut text in every language on every change.
+- **Translations use one word per idea:** a glossary of LYNX SHARE's core terms in every language and a check on every
+  change; one name for the Mixer and the effect "delay" kept apart from latency in each language, the German interface
+  in the formal register (Sie), Italian plural counts, Wet / Dry in Portuguese (Brazil). The English interface uses US
+  spelling throughout. Error messages (about a hundred) end with the step that gets you going again, in all 15
+  languages.
+- **Safer with damaged files and crashing plugins.** A damaged or hand-made file no longer crashes, hangs, fills the
+  disk or takes all the memory: LYNX refuses it with one message (the reader's reason follows as "Technical detail (in
+  English): ..."). This covers files nested tens of thousands of levels deep, FL Studio projects flooded with events,
+  MIDI files of millions of notes, a long VBR MP3 that starts with silence (a 40-minute mix asked for 4.25 GB), sample
+  headers that claim hours or terabytes, SoundFonts, SFZ and DirectWave zones that point past their data, zip bombs in
+  project packages, an IT module whose samples share one place (a 60 s hang at 2.1 GB, now refused in 0.7 s), Live sets
+  with groups nested over 32 levels, and a GarageBand project with damaged song data. Every reader of a file someone
+  could send you was run against millions of generated damaged files under memory checkers; each fix has a test.
+- Opening a big project from another program (.flp, .als, .mid, .dawproject...) or a .lynx project with many samples
+  shows a progress panel with Cancel; *Cancel* stops the reading at its next step, and the project you had stays usable
+  until the new one is in.
+- Live sessions: a relay message with broken UTF-8 text, or one nested thousands of levels deep, no longer crashes
+  everyone connected; until the host lets someone in, nothing but one small control message is accepted from them.
+- Plugin scan: when a plugin shows a window while it is examined (a licence or first-run box), the scan waits for you,
+  as FL Studio does, with a Skip button; a plugin whose file cannot be loaded is listed as failed with the system's
+  reason.
 - Exporting at another sample rate than your audio device's no longer changes the key of a plugin that runs in a
-  separate process (the default for a few plugins and for any that crashed before): it kept playing at the device's rate.
-- A typing-keyboard note no longer stays stuck: when many notes went to the audio engine at once (a chord layout on
-  several selected channels, or keys played while the audio was busy), the key's note-off could be lost, and the note
-  sounded until its piano-roll key was clicked. Note-offs now always arrive. On Linux a key let go while a plugin's
-  window had the focus is seen too, and Performance-mode launches from the typing keyboard end when LYNX goes to the
-  background.
+  separate process. A typing-keyboard note no longer stays stuck when many notes went to the audio engine at once.
+
+**Formats**
+- ***Export to FL Studio* writes FL-native effects made or edited in LYNX as FL's own plugins** with their settings and
+  automation, instead of rendering their insert to audio: 35 FL effects (Fruity Balance, Limiter, Compressor, the
+  delays, Reeverb 2, Blood Overdrive...) and BooBass; Maximus, Vocodex, EQUO and a few more go as FL's plugin while left
+  at their defaults. In FL Studio 2026, 32 of 36 effects changed the sound the same way as in LYNX. Fruity Squeeze,
+  Vintage Phaser, Pitch Shifter and LuxeVerb joined them later (all 222 FL 2026 presets of the four come back with the
+  same controls), and BooBass's knob automation goes too. The export also writes live controller links (Envelope, Peak,
+  Formula and X-Y Controllers), FL's slot on / off, mixer EQ band, master pitch, main swing and stereo separation
+  automation, and the Master's Apex Limiter as a Fruity Limiter.
+- Ableton Live set export: Operator and Meld that became Tetra and Braid go back as Live's devices, and so does every
+  translated effect, with their automation; edited Operator / Meld values and envelopes go back too; take lanes are
+  written as Live 12 take lanes; a rack's macro automation goes on Live's Macro Controls. In a round trip of 14 test
+  sets 309 of 404 devices go back (170 before). On import, Shifter, the legacy Frequency Shifter, Phaser, Flanger, Auto
+  Pan, Filter Delay, Auto Shift, Analog, Collision and Electric come in as approximations; Core Library presets that
+  load 1,531 -> 1,867.
+- **New sampler formats:** Decent Sampler presets (`.dspreset`) and Logic EXS24 instruments (`.exs`) open as DirectWave
+  programs; Fruity Slicer 2 in FL projects plays on Fruity Slicer.
+- **Opus and WebM audio:** `.opus` files, Opus in `.ogg`, and `.webm`, `.weba` and `.mka` files with Opus or Vorbis
+  audio show in the Browser and drop onto the Channel rack, the Playlist and the samplers, on Windows, macOS and Linux.
+  64-bit float WAVs and WAVs with more than two channels are read. AIFF / AIFC markers and loops, FLAC cue sheets and
+  RF64 / BW64 markers are read.
+- Ableton grooves: binary `.agr` files (all 14 of Live 12's Core Library) are read, the Browser lists them and drags
+  them onto the Groove Pool, and a pool row exports a groove as `.agr`.
+- Export: *Master channels* writes one 5.1 / 7.1 / 7.1.4 WAV with the speaker mask players expect, AIFF too, FLAC up to
+  8 channels (#289); render rates of 22.05, 32 and 176.4 kHz; MP3 VBR and the LAME tag (players skip the encoder delay);
+  WAV title / artist / comment tags; FL Studio's *Resampling* list; *Gapless MP3* (LYNX extra, off). File names:
+  `$bitdepth` is a number like `$bpm`, and `$bpmunit`, `$samplerateunit`, `$sampleratekhzunit` and `$bitdepthunit` add
+  the unit; templates saved before give the same names (#483). Suggested by yannikthegenius.
+- MIDI export writes channel volume and pan and their automation as controllers and unrolls Channel rack loops into
+  notes (DAWproject too); MIDI import keeps the controllers and time-signature changes, and a MIDI file with only a
+  tempo map opens. DAWproject export keeps each route's level. Rows with their own step length go to .flp as FL's 1/16
+  rows with the notes where they play, and the .als export writes the rack's loops as notes (#451).
+- FL Studio Mobile: pitch-bend automation goes back out through .flm ("Goldhands - Elvira": 158 of 158 automations, 123
+  were dropped), and MiniSynth keeps FLM's OSC Mod wheel target.
+- Modules: IT files saved by OpenMPT play to their end and at OpenMPT's mix level (-11.2 ... +4.1 dB -> -0.4 ... +0.8 dB
+  of libopenmpt). LMMS: the most used LADSPA effects of LMMS's demos land on LYNX's own (dropped effects in LMMS 1.2.2's
+  42 demo projects 441 -> 279), and Kicker's sweep is fitted on LYNX Kick.
+- *Import tracks* also takes MIDI files and zipped packages; *File › Save a copy for an older LYNX...* offers 0.1.29,
+  and frozen Tetra, Helix, Braid and LYNX Model channels keep their freeze in the copy. Fruity Big Clock's FL state is
+  read from FL projects.
+- On macOS LYNX no longer makes itself the default program for `.flp` and `.mid` files: one table of file types now
+  drives Windows, macOS and Linux (FL, Live, DAWproject and MIDI files are only offered in *Open with*).
+
+**Platform and CI**
+- **Signed updates:** the updater installs a release only when its SHA256SUMS.txt carries a good minisign signature from
+  the LYNX SHARE release key made for that release's tag, checked before every download (installer, zip, dmg, AppImage,
+  *Go back*, the crash dialog's update). The public key is in the README. Flatpak and Store versions keep their own
+  signing.
+- **Flatpak**, contributed by TheAifam5: every GitHub release builds Flatpak bundles for x86_64 and aarch64 (#434), a
+  Flatpak install installs updates through the desktop portal (#394), a workflow can publish a signed Flatpak remote
+  (#435), and docs/LINUX.md explains updates and H.264 video export in the sandbox (#436).
+- macOS: an update installs in place (copied beside the app, signature checked, swapped after the restart prompt)
+  instead of handing over the .dmg (#441; not yet tried on a Mac; see "Please read before you update"). Closing some
+  plugin editors (SynthMaster 2 FX) no longer crashes LYNX (#495; not yet tried on a Mac with an Audio Unit). Crash
+  reports name LYNX's frames with file and line. Suggested by stabbing-emoji; reported by Tomasinnovator.
+- Windows: when an update's installer fails, the version you had is put back. A plugin that ships its own C/C++ runtime
+  DLLs is covered by the crash guard.
+- Linux: plugin and other secondary windows no longer jump each time they open (#487), and tiling window managers can
+  float them (#499; checked with openbox only, not yet on KWin, Mutter, i3, Hyprland or Sway). MIDI keyboards work
+  without ALSA's sequencer through raw MIDI ports (#474; input only, not yet tried on the reporter's hardware). With no
+  usable X display LYNX says so and exits; `LYNX --export` needs no display. A CJK font ships for Chinese, Japanese and
+  Korean text when none is installed. A stall inside a yabridge-bridged plugin is reported as that plugin's; the MIDI
+  out sender runs in real time where allowed; `LYNX --displayreport <file>` writes what LYNX sees of your monitors.
+  Reported by audio2000, YoussefZidan-1 and pixfox-official.
+- Crash reports carry the start mode and name the module of heap-corruption and hang files; every release ships a
+  symbols archive (Windows PDB, Linux line tables, macOS dSYM).
+- The Discord invite in the README and on the website is a permanent one (#500). Reported by giuliovale.
+- CI: Audio Unit hosting on macOS, JACK on Linux, ASan + UBSan, UI monkeys on Linux (X11, Xwayland) and Windows, gold
+  renders on Windows and macOS and with a hosted VST3, plugin-editor and window paint gates, a performance gate against
+  0.1.34 with link-time optimization on both sides, libFuzzer harnesses for every file reader, the text-fit gate, and a
+  release gate that every field-bug fix has a test (0.1.35: 69 fixes, 67 with a test, 2 excepted).
+
+**Known issues**
+- On GNOME Wayland with monitors at mixed fractional scales, popup menus may open on the monitor below (#530): not
+  reproduced with the reporter's layout, so nothing was changed yet; `LYNX --displayreport <file>` helps find it.
+- The export freeze with a plugin window open on Linux (#517) was not reproduced in more than 30 runs; the backup and
+  the freeze report's export steps help to find it.
+- In Settings › Project, the wheel over the Tempo, Beats per bar and Default fade slider bars still moves both the
+  slider and the page (#519).
+- When WAV and MP3 are rendered together, the MP3 takes the WAV's file name, `$bitdepthunit` included (#483).
+- With a denominator of 8 or 16 (#504), bars, the metronome and the play head follow it, but the Piano roll's and
+  Playlist's beat lines stay on quarter notes.
+- *Discard* opening its file chooser behind the main window (#506) is fixed for LYNX's own chooser; the native Windows
+  dialog has not been checked yet.
+- Live's "Sample Reference.als" saved as a .lynx project and opened again still reads all its samples while it opens
+  (behind the progress panel, with Cancel); only the import is fast so far.
+- LYNX can rarely hang while quitting after the Clip-launch layout was used with every LYNX extra switched off (2 in
+  about 30 runs under load in the tests).
+- Soundboard (Live's Corpus) has no LFO section yet.
+- ValhallaSpaceModulator (VST3) once came back from its saved state 1.4 dB different on the first pass only; whether
+  this is the plugin's own modulation or LYNX is still open.
 
 ## 0.1.34 beta
 

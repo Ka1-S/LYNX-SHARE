@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.1.35-beta",
+    "tag": "v0.1.35-beta",
+    "date": "2026-12-20",
+    "url": "https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.35-beta",
+    "title": "Faster than 0.1.34 everywhere, FL's tempo automation and generators as FL renders them, surround, razor edits and signed updates",
+    "summary": "LYNX SHARE 0.1.35 is faster than 0.1.34 in every measured cell, plays FL Studio's tempo automation and native generators the way FL renders them, adds a surround Master, REAPER-style razor edits, Infinite notes and Porta, Delta listen, step length per row and a remote control for phones and OSC apps, writes FL's own effects in Export to FL Studio, fixes a Linux crash a few seconds after the start (#532), and installs updates only when their signature checks out.",
+    "new": [
+      "**Surround Master** (#289): 5.1, 7.1 and 7.1.4 on the Master with a stereo fold-down, a Surround Panner effect, and one multichannel WAV, AIFF or FLAC on export.",
+      "**Razor edits** (#426): ranges over clips and automation lanes on chosen tracks, moved, copied, stretched, split or deleted together, as in REAPER.",
+      "**Piano roll**: FL Studio's Infinite notes (#531) and Porta switch (#523), and FL Studio 2026's Grid contrast, Invert grid and Time segments.",
+      "**Delta listen** (#524) plays only what an effect changes, and **step length per row** (#451) lets Channel rack rows run polyrhythms and polymeters.",
+      "**Remote control** (off by default): an OSC endpoint for TouchOSC and similar apps, and a phone remote page with a pairing code.",
+      "**Tame sibilance and Level the clip** (#367), **pre-FX volume automation** (#315), new key, tempo, onset and chord detectors, and Melodyne's notes, tempo and key brought into the project over ARA.",
+      "**From your ideas**: visual spacers (#503), Silence at start in Export (#508), Swing on 8th notes (#479), time-signature denominators (#504), pinned-action pages and colors (#425, #430, #438, #458), plugin window titles with the format (#521, #522) and shortcuts that work while a menu is open (#533)."
+    ],
+    "better": [
+      "**Faster than 0.1.34 in every measured cell**: on LYNX's test projects every audio and edit cell costs fewer instructions (the 200-track project -17 to -20 % per sample, the 100-synth project -12 to -14 %); silence costs almost nothing, plugin windows paint with 41 % fewer instructions, and saving or starting no longer freezes the window behind the disk.",
+      "**FL Studio projects sound closer to FL**: tempo automation lands within one sample of FL's render; Harmor, Sawer, SimSynth, Drumaxx, GMS, DX10, Transporter, EQUO and Squeeze render as FL calls them, once per tick; and FL's effects start a render as FL does.",
+      "**Export to FL Studio** writes more than 35 FL effects and BooBass made or edited in LYNX as FL's own plugins with their automation, and Live set export sends Operator, Meld and the translated effects back as Live's devices.",
+      "**New formats**: Decent Sampler (.dspreset) and Logic EXS24 (.exs) instruments, Opus and WebM audio, Live's binary grooves (.agr), multichannel and 64-bit float WAVs, and AIFF, FLAC and RF64 markers.",
+      "**Signed updates and Flatpak**: the updater installs a release only when its SHA256SUMS.txt carries a good minisign signature, and every release has Flatpak bundles that update through the desktop portal (contributed by TheAifam5).",
+      "**Measured** on one PC, CPU counted in exact processor cycles: while FL's Thief plays, LYNX SHARE 0.1.35 uses {TPR1} % of one core and FL Studio {TPF1} %."
+    ],
+    "fixed": [
+      "**Linux: no more crash a few seconds after the start** (#532) when a file in Music, Documents, Desktop or Downloads has a name that is not valid UTF-8.",
+      "**Windows: Synth1 and other older 64-bit VST2 plugins no longer crash LYNX** (#450), and plugins with many outputs no longer crash in a separate process (#478).",
+      "**From your reports**: track mute and solo heard at once while playing (#446, #493), Mod X / Y automation (#502), FL plugin ranges (#510), the Transpose box on Linux (#505), Harmor's XY pad (#511), the PipeWire buffer size (#512), Alt+drag automation on Linux (#515), Browser drops on Drum Rack pads (#526), POLY (#496), the Slice tool (#484, #485) and many Simple layout details (#488, #489, #470, #473, #443, #442, #452, #445, #513).",
+      "**Safer with damaged files**: every reader of a file someone could send you was run against millions of damaged files; a bad file is refused with a message, never a crash, and a long VBR MP3 that starts with silence no longer crashes LYNX."
+    ],
+    "known": [
+      "Popup menus on GNOME Wayland with mixed fractional scales (#530) and the export freeze with a plugin window open on Linux (#517) are not reproduced yet; the wheel over the slider bars in Settings › Project still scrolls the page too (#519); WAV and MP3 rendered together share one file name (#483)."
+    ]
+  },
+  {
     "version": "0.1.34-beta",
     "tag": "v0.1.34-beta",
     "date": "2026-12-06",
