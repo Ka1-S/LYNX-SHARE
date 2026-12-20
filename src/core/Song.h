@@ -1624,7 +1624,8 @@ struct EffectSlot
     // (29 to 31: not used here; they are rounds 191h, 191i and 191j's.)
     // 32 (round 191k-A, owner decision A2): Timeprism spreads each spectral frame's work over the next hop and reports
     // that hop as latency to PDC (4096 + 1024 samples; core/Timeprism.h setRevision, spectral::Stft's deferred mode):
-    // the same output one hop later, bit for bit, without the ~88x block where Ultra's frame landed.
+    // the same output one hop later, bit for bit, without the ~88x block where Ultra's frame landed. Transporter is
+    // flushed at the music's end of an FL project's whole-song render, as FL's render does (Effect::flRenderEnd).
     int engineRev = 32;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
@@ -3435,6 +3436,9 @@ struct Song
     // before the song's end, so a note still held there is released there (its release then rings out). Set by
     // makeExportSong on a whole-song export of an FL import (the music's end minus one FL tick); 0 = none. Not saved.
     std::int64_t flRenderStop = 0;
+    // Round 191k-A (EffectSlot::engineRev 32): the music's end in that same render (set with flRenderStop): FL's render
+    // stops the transport there and its effects get Effect::flRenderEnd() (RackRenderer, between two calls). Not saved.
+    std::int64_t flRenderEnd = 0;
     // Round 190wv (0.1.35, W4 E-tempoMap): how a moving tempo (tempo automation, FL's pattern Tempo events) moves the song
     // on. 1: FL's law — the tempo holds over each tick of the FL timing's PPQ (flAutomationPpq; LYNX's own songs FL's
     // default 96) at the tempo of the tick's start, whatever the audio block; FL's render of a 90 → 180 BPM ramp matches

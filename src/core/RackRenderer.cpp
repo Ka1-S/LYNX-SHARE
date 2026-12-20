@@ -6546,14 +6546,19 @@ void RackRenderer::runGoalSlot (const RackState& state, const EffectSlot& slot, 
     {
         const double tick = chunkTick, tps = chunkTps;
         auto k = (std::int64_t) flTickOf (tick, tps, state.flTick) + 1; // (the next tick after the piece's first sample's)
+        // round 191k-A (Song::flRenderEnd): the FL tick at the music's end of an FL project's whole-song render
+        const auto endK = state.song.flRenderEnd > 0 ? std::llround ((double) state.song.flRenderEnd / state.flTick) : (std::int64_t) -1;
         for (int at = 0; at < n;)
         {
-            const auto cut = samplesToFlTickAt (state, tick, -1, tps, k++);
+            const auto kk = k++;
+            const auto cut = samplesToFlTickAt (state, tick, -1, tps, kk);
             const auto end = std::min (n, cut);
             if (end <= at)
                 continue;
             effect.process (l + at, r + at, end - at, params, bpm);
             at = end;
+            if (kk == endK && end == cut) // (FL's render stops the transport there: between this call and the next)
+                effect.flRenderEnd();
         }
         return;
     }

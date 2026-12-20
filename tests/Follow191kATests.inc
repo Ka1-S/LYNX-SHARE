@@ -354,3 +354,39 @@ TEST (follow191ka_fl_render_stops_one_fl_tick_before_the_end)
     o.loops = 2;
     CHECK (exportopts::makeRenderSong (s, o, 0, musicTicks, loopTicks).flRenderStop == 0);
 }
+
+TEST (follow191ka_transporter_flushed_at_the_end_of_an_fl_render)
+{
+    using namespace lynx;
+    // FL's render flushes Transporter at the music's end (audit fxbank B-Transporter: zeros for its 220-sample look-ahead
+    // before the end, then the flushed engine's tail): Effect::flRenderEnd() at revision 32; below it nothing happens
+    auto run = [] (int rev, bool end) {
+        auto slot = makeEffectSlot (EffectKind::flTransporter);
+        slot.engineRev = rev;
+        auto fx = makeEffect (slot);
+        fx->prepare (44100.0);
+        std::vector<float> out;
+        int t = 0;
+        for (int b = 0; b < 60; ++b)
+        {
+            std::vector<float> l (256), r (256);
+            for (int i = 0; i < 256; ++i, ++t)
+                l[(size_t) i] = r[(size_t) i] = 0.25f * (float) std::sin (2.0 * 3.14159265358979 * 220.0 * t / 44100.0);
+            fx->setPlaying (true);
+            fx->process (l.data(), r.data(), 256, slot.params, 120.0);
+            out.insert (out.end(), l.begin(), l.end());
+            if (end && b == 49)
+                fx->flRenderEnd();
+        }
+        return out;
+    };
+    const auto at = (size_t) 50 * 256;
+    const auto old = run (28, false);
+    CHECK (run (28, true) == old);
+    const auto now = run (32, true), plain = run (32, false);
+    CHECK (std::equal (now.begin(), now.begin() + (std::ptrdiff_t) at, plain.begin()));
+    double peak = 0.0, before = 0.0;
+    for (size_t i = at; i < at + 220; ++i)
+        peak = std::max (peak, (double) std::abs (now[i])), before = std::max (before, (double) std::abs (plain[i]));
+    CHECK (peak == 0.0 && before > 0.1);
+}

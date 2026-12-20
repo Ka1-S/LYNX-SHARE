@@ -2480,6 +2480,7 @@ Song makeExportSong (const Song& song, bool wholeSong, std::int64_t tailTicks, s
     out.flRenderStop = wholeSong && song.flAutomationPpq > 0 && musicLength > 0
                            ? std::max<std::int64_t> (1, musicLength - std::max<std::int64_t> (1, std::llround ((double) ppq / (double) song.flAutomationPpq)))
                            : 0;
+    out.flRenderEnd = out.flRenderStop > 0 ? musicLength : 0;
 
     out.mode = PlayMode::song;
     out.loopStart = out.loopEnd = 0; // export ignores the loop region
