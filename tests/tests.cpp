@@ -18648,3 +18648,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Dsp191gATests.inc" // round 191g-A (0.1.35 leftovers, own effects): the exact CPU wins' claims (libm skips, phase wraps, Prism's copied designs, Voice Shift's rest fast paths) and Glow Leveler's revision-28 side-chain refit
 #include "Dsp191gBTests.inc" // round 191g-B (0.1.35 leftover instrument rows): Sytrus FFT butterflies and Helix paired filters = their scalar bits
 #include "Dsp191gCTests.inc" // round 191g-C (0.1.35 FL captures): Fruity Big Clock state, Keyboard Controller smoothing (revision 28)
+#include "Follow191kCTests.inc" // round 191k-C (0.1.35 follow-up): Facet EQ per-band dynamics (Pro-Q 4), the channel Velocity slot played live, the 0.1.26 copy target

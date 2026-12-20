@@ -38,6 +38,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <functional>
 #include <map>
 #include <optional>
@@ -3123,6 +3124,204 @@ void toRelease0132 (juce::var& root, Losses& lost)
     }
 }
 
+// --- 0.1.27 → 0.1.26 ------------------------------------------------------------------------------------------------------
+// Round 191k-C (191h D6, G-lynxDowngrade 8b3e08): what v0.1.27-alpha added to the project file over v0.1.26-alpha (the
+// inventory of `git diff v0.1.26-alpha v0.1.27-alpha -- src/engine/ProjectFile.cpp`, io2035_191h B), each loss reported
+// only when the project has it. 0.1.26 skips keys it does not know, so a dropped key reads as 0.1.26's default anyway; they
+// are dropped so a copy opened again here shows what 0.1.26 shows.
+void toRelease0126 (juce::var& root, Losses& lost)
+{
+    auto& o = *objectOf (root);
+
+    // the effects 0.1.27 added: FL Studio Mobile's (rounds 190by / 190dw) and Edison
+    flattenEffects (root, { "pocketComb", "pocketMultiband", "pocketTapeStop", "pocketEq", "pocketGraphicEq", "pocketFilter",
+                            "pocketReverbClassic", "pocketReverb2", "pocketReverb" },
+                    TR_NOOP ("FL Studio Mobile effects are not in this release: each becomes a switched-off Utility in its slot, and its automation does nothing ({0})"),
+                    lost);
+    flattenEffects (root, { "edison" }, TR_NOOP ("Edison is not in this release: it becomes a switched-off Utility in its slot ({0})"), lost);
+
+    // one-knob effects (round 190bu) keep their parameters (the sound); Gross Beat's MIDI input port (round 190ee) goes
+    {
+        int goals = 0;
+        juce::StringArray ports;
+        forEachEffect (root, [&] (juce::DynamicObject& e, const juce::String& where) {
+            goals += (drop (e, "goal") | drop (e, "goalAmount")) ? 1 : 0;
+            if (drop (e, "midiInPort"))
+                addOnce (ports, where);
+        });
+        if (goals > 0)
+            lost.push_back ({ TR_NOOP ("{0} one-knob effect(s) of the Simple workflow keep their settings but lose their one knob"), juce::String (goals), false });
+        if (! ports.isEmpty())
+            lost.push_back ({ TR_NOOP ("Gross Beat no longer takes notes from its MIDI input port: {0}"), listOf (ports), true });
+    }
+
+    // channels: Pocket SuperSaw (an empty Sampler keeps the channel, as for the other instruments a release lacks), the
+    // Levels adjustment (round 190dz) and the Sampler settings 0.1.27 added
+    {
+        juce::StringArray saws, frozen, levels, sampler;
+        forEachChannel (root, [&] (juce::DynamicObject& c, int i) {
+            const auto name = channelName (juce::var (&c), i);
+            if (c.getProperty ("instrument").toString() == "pocketsupersaw")
+            {
+                (playsFrozenAudio (c) ? frozen : saws).add (name);
+                c.setProperty ("instrument", "sampler");
+                drop (c, "pluginState");
+                drop (c, "samplePath");
+            }
+            if (auto* misc = objectOf (c.getProperty ("misc")); misc != nullptr && drop (*misc, "levels"))
+                levels.add (name);
+            if (auto* s = objectOf (c.getProperty ("samplerSettings")))
+            {
+                bool any = false;
+                for (const auto* key : { "loopKey", "stretchMul", "loopStart", "loopEnd", "keepOnDisk", "resample", "loadRegions",
+                                         "loadSliceMarkers", "flmPad" })
+                    any = drop (*s, key) || any;
+                if (any)
+                    sampler.add (name);
+            }
+        });
+        if (! saws.isEmpty())
+            lost.push_back ({ TR_NOOP ("Pocket SuperSaw is not in this release: its channels become empty Samplers and play nothing: {0}"), listOf (saws), true });
+        standInLines (frozen, saws, lost);
+        int adjusted = 0;
+        if (auto* automations = arrayOf (root["automations"]))
+            for (auto& a : *automations)
+                if (const auto& t = a["target"]; t.isArray() && t.size() > 0 && t[0].toString() == "channelAdjust")
+                    ++adjusted;
+        if (! levels.isEmpty())
+            lost.push_back ({ TR_NOOP ("The Levels adjustment (pan, volume, Mod X and Mod Y offsets of the Misc tab): {0}"), listOf (levels), true });
+        if (adjusted > 0)
+            lost.push_back ({ TR_NOOP ("{0} automation clip(s) of the Levels adjustment do nothing"), juce::String (adjusted), true });
+        if (! sampler.isEmpty())
+            lost.push_back ({ TR_NOOP ("Sampler settings (the audio's key, stretch multiplier, loop points, FL Studio Mobile pad, load options) go back to their defaults: {0}"),
+                              listOf (sampler), true });
+    }
+
+    // Drum Racks (round 190ec): 0.1.26 reads them as Instrument Racks (their pads stay key zones)
+    {
+        int racks = 0;
+        std::function<void (juce::var&)> walk = [&] (juce::var& v) {
+            if (auto* a = arrayOf (v))
+            {
+                for (auto& item : *a)
+                    walk (item);
+                return;
+            }
+            auto* x = objectOf (v);
+            if (x == nullptr)
+                return;
+            if (auto* rack = objectOf (x->getProperty ("rack")); rack != nullptr && drop (*rack, "drum"))
+            {
+                ++racks;
+                drop (*rack, "returns");
+                drop (*rack, "drumView");
+                if (auto* chains = arrayOf (rack->getProperty ("chains")))
+                    for (auto& ch : *chains)
+                        if (auto* co = objectOf (ch))
+                        {
+                            drop (*co, "pad");
+                            drop (*co, "sends");
+                        }
+            }
+            for (auto& p : x->getProperties())
+                walk (const_cast<juce::var&> (p.value));
+        };
+        walk (root);
+        if (racks > 0)
+            lost.push_back ({ TR_NOOP ("{0} Drum Rack(s) become Instrument Racks: the pads' choke groups, sends, return chains and audio routing go"),
+                              juce::String (racks), true });
+    }
+
+    // clips: index 22 / 23 (a clip that follows the project key, round 190ds)
+    {
+        int following = 0;
+        forEachClip (root, [&] (juce::Array<juce::var>& clip) {
+            if (clip.size() > 23 && ((bool) clip[22] || (int) clip[23] != 0))
+                ++following;
+            if (clip.size() > 22)
+                clip.removeRange (22, clip.size() - 22);
+        });
+        if (following > 0)
+            lost.push_back ({ TR_NOOP ("{0} clip(s) that follow the project key play at their own pitch"), juce::String (following), true });
+    }
+
+    // the groove pool (round 190bv) and the clip grid's grooves, scene beat units, blank names and mixer view (round 190em)
+    {
+        int grooved = 0, units = 0;
+        bool view = false;
+        if (auto* grid = objectOf (o.getProperty ("clipGrid")))
+        {
+            view = drop (*grid, "mixerView");
+            if (auto* slots = arrayOf (grid->getProperty ("clips")))
+                for (auto& slot : *slots)
+                    if (auto* so = objectOf (slot))
+                    {
+                        grooved += drop (*so, "groove") ? 1 : 0;
+                        view = drop (*so, "blankName") || view;
+                    }
+            if (auto* scenes = arrayOf (grid->getProperty ("scenes")))
+                for (auto& scene : *scenes)
+                    if (auto* so = objectOf (scene))
+                        units += drop (*so, "beatUnit") ? 1 : 0;
+        }
+        if (drop (o, "grooves") || grooved > 0)
+            lost.push_back ({ TR_NOOP ("The groove pool: {0} clip(s) with a groove play straight"), juce::String (grooved), true });
+        if (units > 0)
+            lost.push_back ({ TR_NOOP ("{0} scene time signature(s) with a beat unit other than 4 count in quarter notes"), juce::String (units), true });
+        if (view)
+            lost.push_back ({ TR_NOOP ("The Clip-launch mixer's shown sections and blank clip names"), {}, false });
+    }
+
+    // automation points with FL's curve modes (round 190bw): a three-number point is LYNX's own bend there
+    bool recordLive = false;
+    {
+        juce::StringArray curved;
+        const auto plain = [] (juce::var& points) {
+            bool any = false;
+            if (auto* list = arrayOf (points))
+                for (auto& pt : *list)
+                    if (auto* fields = arrayOf (pt); fields != nullptr && fields->size() > 3)
+                    {
+                        fields->removeRange (3, fields->size() - 3);
+                        any = true;
+                    }
+            return any;
+        };
+        if (auto* automations = arrayOf (root["automations"]))
+            for (auto& a : *automations)
+                if (auto* ao = objectOf (a))
+                {
+                    auto points = ao->getProperty ("points");
+                    bool any = plain (points);
+                    auto lfo = ao->getProperty ("lfo");
+                    if (lfo.isArray() && lfo.size() > 10)
+                    {
+                        auto amp = lfo[10];
+                        any = plain (amp) || any;
+                    }
+                    recordLive = drop (*ao, "recordLive") || recordLive; // (a setting: the last line)
+                    if (any)
+                        curved.add ("\"" + ao->getProperty ("name").toString() + "\"");
+                }
+        if (! curved.isEmpty())
+            lost.push_back ({ TR_NOOP ("Automation points with FL's curve types bend as this release's simple curves: {0}"), listOf (curved), true });
+    }
+
+    // the song: MIDI link settings, note links and remote mappings (rounds 190bt / 190cs / 190ef); pattern clip takeover
+    // (issue #158); views and settings
+    {
+        if (drop (o, "midiLinkSettings") | drop (o, "midiNoteLinks") | drop (o, "remoteMappings"))
+            lost.push_back ({ TR_NOOP ("MIDI link settings (port, formula, smoothing, mode, range), links to keys and remote mappings"), {}, false });
+        if (drop (o, "patternClipTakeover"))
+            lost.push_back ({ TR_NOOP ("Pattern clip takeover: overlapping clips of one pattern each play all of their notes"), {}, true });
+        bool settings = recordLive;
+        for (const auto* key : { "keyboardChords", "playlistTracksFolded", "loopOff", "tempoView" })
+            settings = drop (o, key) || settings;
+        if (settings)
+            lost.push_back ({ TR_NOOP ("The Chord pad's chord set, folded Playlist tracks, the loop switch, the tempo lane's range and Record automation"), {}, false });
+    }
+}
+
 struct Step
 {
     const char* release;                    // the release this step's output is for
@@ -3134,7 +3333,8 @@ struct Step
 // stamped 0.1.29 (the 0.1.28 entry then changes nothing more).
 void sameFormatAs0129 (juce::var&, Losses&) {}
 constexpr Step steps[] = { { "0.1.33", toRelease0133 }, { "0.1.32", toRelease0132 }, { "0.1.31", toRelease0131 }, { "0.1.30", toRelease0130 },
-                           { "0.1.29", toRelease0128 }, { "0.1.28", sameFormatAs0129 }, { "0.1.27", toRelease0127 } };
+                           { "0.1.29", toRelease0128 }, { "0.1.28", sameFormatAs0129 }, { "0.1.27", toRelease0127 },
+                           { "0.1.26", toRelease0126 } }; // (round 191k-C)
 } // namespace
 
 // Round 190tj (issue #358, core/ItemNotes.h): the Notes window's notes on Playlist tracks, Mixer inserts, markers and
@@ -3269,6 +3469,74 @@ Copy forRelease (const juce::String& projectJson, const juce::String& release)
                 ++split;
         if (split > 0)
             copy.lost.push_back ({ TR_NOOP ("{0} mixer track(s) in Split Stereo Pan Mode pan with their pan knob there"), juce::String (split), true });
+    }
+    // round 191k-7 (0.1.35): a channel's Velocity slot ("velocityFx", Live's Velocity MIDI effect played live) is newer than
+    // every release a copy is for; there those channels' notes play at their own velocities
+    if (projectJson.contains ("\"velocityFx\""))
+    {
+        juce::StringArray slots;
+        forEachChannel (root, [&slots] (juce::DynamicObject& c, int i) {
+            if (drop (c, "velocityFx"))
+                slots.add (channelName (juce::var (&c), i));
+        });
+        if (! slots.isEmpty())
+            copy.lost.push_back ({ TR_NOOP ("The Velocity slot (Live's Velocity MIDI effect): these channels play their notes at their own velocities: {0}"),
+                                   listOf (slots), true });
+    }
+    // round 191k-6 (0.1.35): Facet EQ's per-band dynamics (each band's attack / release, external side chain, Free side-chain
+    // filter: hidden parameters 150 … 190) are newer than every release a copy is for; there the bands take the global
+    // attack / release and listen to their own band of the input
+    {
+        juce::StringArray facets;
+        forEachEffect (root, [&facets] (juce::DynamicObject& e, const juce::String& where) {
+            auto* params = arrayOf (e.getProperty ("params"));
+            if (e.getProperty ("kind").toString() != "facetEq" || params == nullptr || params->size() <= facet::bandAttackParam0)
+                return;
+            bool used = false;
+            for (int k = facet::bandAttackParam0; k < params->size(); ++k)
+                used = used || (k != facet::auditionParam && (double) (*params)[k] != 0.0);
+            params->removeRange (facet::bandAttackParam0, params->size() - facet::bandAttackParam0);
+            if (used)
+                addOnce (facets, where);
+        });
+        if (! facets.isEmpty())
+            copy.lost.push_back ({ TR_NOOP ("Facet EQ's per-band dynamics settings (attack, release, side chain) go: those bands use the global attack and release and their own band of the input ({0})"),
+                                   listOf (facets), true });
+    }
+    // round 191k-A (0.1.35): an FL Studio Mobile 3x Osc's own velocity -> pan law ("velocityTrackingFlm" in a channel's
+    // misc) and its per-oscillator Free Run (3x Osc state version 15: version 14 + one int of flags at its end) are newer
+    // than every release a copy is for; there the channel pans by FL's desktop law and the oscillators restart per note
+    {
+        juce::StringArray tracking, freeRun;
+        forEachChannel (root, [&tracking, &freeRun] (juce::DynamicObject& c, int i) {
+            if (auto* misc = objectOf (c.getProperty ("misc")); misc != nullptr && drop (*misc, "velocityTrackingFlm"))
+                tracking.add (channelName (juce::var (&c), i));
+            if (c.getProperty ("instrument").toString() != "threeosc" || ! c.hasProperty ("pluginState"))
+                return;
+            juce::MemoryOutputStream decoded;
+            if (! juce::Base64::convertFromBase64 (decoded, c.getProperty ("pluginState").toString()) || decoded.getDataSize() < 8)
+                return;
+            const auto* bytes = static_cast<const std::uint8_t*> (decoded.getData());
+            std::vector<std::uint8_t> state (bytes, bytes + decoded.getDataSize());
+            std::int32_t version = 0;
+            std::memcpy (&version, state.data(), 4);
+            if (version != 15)
+                return;
+            std::int32_t flags = 0;
+            std::memcpy (&flags, state.data() + state.size() - 4, 4);
+            state.resize (state.size() - 4);
+            version = 14;
+            std::memcpy (state.data(), &version, 4);
+            c.setProperty ("pluginState", juce::Base64::toBase64 (state.data(), state.size()));
+            if ((flags & 7) != 0)
+                freeRun.add (channelName (juce::var (&c), i));
+        });
+        if (! tracking.isEmpty())
+            copy.lost.push_back ({ TR_NOOP ("These FL Studio Mobile 3x Osc channels pan by FL's velocity tracking curve there, not FL Studio Mobile's: {0}"),
+                                   listOf (tracking), true });
+        if (! freeRun.isEmpty())
+            copy.lost.push_back ({ TR_NOOP ("3x Osc Free Run is not in that LYNX version: these channels' oscillators restart at each note: {0}"),
+                                   listOf (freeRun), true });
     }
     for (const auto& s : steps)
     {
