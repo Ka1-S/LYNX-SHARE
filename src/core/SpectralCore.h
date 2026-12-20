@@ -352,8 +352,8 @@ public:
     // and every output sample is process()'s, one hop later, bit for bit (the same operations in the same order: a
     // frame's pieces never overlap the next frame's, and the input is kept for two frames). Set before prepare().
     //
-    // The owner (Job) splits its spectral edit into passes over the bins: begin (zero) at the frame's start (its settings
-    // then: the frame process() would run in that call; zero: a frame of zeros from skipDeferred()), passes(), passUnits (i) (bins), passCost (i) (a guess of the
+    // The owner (Job) splits its spectral edit into passes over the bins: begin() at the frame's start (its settings
+    // then: the frame process() would run in that call), passes(), passUnits (i) (bins), passCost (i) (a guess of the
     // instructions per bin, to share the work evenly), pass (L, R, i, k0, k1), end() once the frame is done. A pass
     // given L == nullptr is a frame of zeros skipped by skipDeferred(): only what moves with time alone.
     void setDeferred (bool on) noexcept { deferred = on; }
@@ -381,41 +381,44 @@ public:
                 sinceHop = 0;
                 if (pending.active)
                     advance (job, -1);
-                startFrame (job, false);
+                startFrame (job);
             }
         }
         if (pending.active)
             advance (job, pending.costTotal * sinceHop / hop);
     }
 
-    // Round 191k-A: skip() for the deferred mode (the same proof): the frame being worked on and those the n samples
-    // would start are frames of zeros, whose data work would add ±0 onto +0; the owner's passes run with L == nullptr.
+    // Round 191k-A: the frame being worked on, finished now (its owner leaves this transform or resets it: what the
+    // frame moves in the owner — its counters, its clocks — moves as it would have below 32, where the frame ran whole at
+    // its hop; its output is not wanted)
     template <typename Job>
-    void skipDeferred (int n, Job& job) noexcept
+    void finishDeferred (Job& job) noexcept
     {
-        const int ring = size * 2;
         if (pending.active)
-            pending.zero = true;
-        while (n > 0)
+            advance (job, -1);
+    }
+
+    // Round 191k-A: skip() for the deferred mode (the same proof): the frame being worked on and those the n samples
+    // would start are frames of zeros, whose data work would add ±0 onto +0. The one being worked on finishes with its
+    // owner's passes given L == nullptr; each new one is zeroFrame(), the owner's time-only moves for a whole frame
+    // (nothing runs between such a frame's start and its end, so they happen at once, where its hop starts).
+    template <typename Job, typename Z>
+    void skipDeferred (int n, Job& job, Z&& zeroFrame) noexcept
+    {
+        const auto ring = (std::int64_t) size * 2;
+        fill = (int) (((std::int64_t) fill + n) % ring);
+        readPos = (int) (((std::int64_t) readPos + n) % ring);
+        const auto t = (std::int64_t) sinceHop + n;
+        sinceHop = (int) (t % hop);
+        const auto frames = t / hop;
+        if (pending.active)
         {
-            const int step = std::min (n, hop - sinceHop);
-            fill = (int) (((std::int64_t) fill + step) % ring);
-            readPos = (int) (((std::int64_t) readPos + step) % ring);
-            sinceHop += step;
-            n -= step;
-            if (sinceHop >= hop)
-            {
-                sinceHop = 0;
-                if (pending.active)
-                    advance (job, -1);
-                // a frame of zeros: its time-only moves at once (nothing runs between its start and its end but its own
-                // passes, so their order is the one a pending frame's would have; it writes nothing)
-                job.begin (true);
-                for (int p = 0, np = job.passes(); p < np; ++p)
-                    job.pass (nullptr, nullptr, p, 0, job.passUnits (p));
-                job.end();
-            }
+            pending.zero = true;
+            if (frames > 0)
+                advance (job, -1);
         }
+        for (std::int64_t k = 0; k < frames; ++k)
+            zeroFrame();
     }
 
     // Round 190zk (exact sleep, core/FxSleep.h): n samples through process() of an Stft whose input ring and output
@@ -503,26 +506,20 @@ private:
     };
 
     template <typename Job>
-    void startFrame (Job& job, bool zero) noexcept
+    void startFrame (Job& job) noexcept
     {
         auto& f = pending;
         f.active = true;
-        f.zero = zero;
+        f.zero = false;
         f.start = (fill + size) % (size * 2); // (fill − size: the oldest of the newest `size` samples)
         f.olaAt = (readPos + hop) % (size * 2);
         f.count = f.piece = f.unit = 0;
         f.costDone = f.costTotal = 0;
-        job.begin (zero);
+        job.begin();
         const auto add = [&f] (Stage st, int units, int cost, int pass = 0) {
             if (units > 0 && f.count < maxPieces)
                 f.pieces[(std::size_t) f.count++] = { st, units, std::max (cost, 1), pass };
         };
-        if (zero) // (a frame of zeros, finished at the next hop: only the owner's passes, each whole, with no spectrum)
-        {
-            for (int p = 0, np = std::min (job.passes(), maxPieces); p < np; ++p)
-                f.pieces[(std::size_t) f.count++] = { ownerPass, job.passUnits (p), 1, p };
-            return;
-        }
         // (the costs: a quarter instruction per unit, measured with LYNX's x86-64 build; each FFT stage its own piece,
         // as the first stages cost more per butterfly)
         const auto stageCost = [] (int s) { return s == 0 ? 44 : s == 1 ? 54 : s == 2 ? 45 : s == 3 ? 41 : s == 4 ? 39 : 37; };

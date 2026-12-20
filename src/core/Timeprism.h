@@ -122,7 +122,14 @@ public:
     void reset() noexcept
     {
         for (auto& s : stft)
+        {
+            if (deferred) // (round 191k-A: a frame being worked on ends first: the shift's turn and the counts move as below 32)
+            {
+                Job job { *this, s, fp.data(), fBpm };
+                s.finishDeferred (job);
+            }
             s.reset();
+        }
         std::fill (ringL.begin(), ringL.end(), spectral::cpx {});
         std::fill (ringR.begin(), ringR.end(), spectral::cpx {});
         for (auto& f : freezes)
@@ -158,6 +165,11 @@ public:
         const auto res = resolutionOf (p[resolution]);
         if (res != current)
         {
+            if (deferred) // (round 191k-A: the old resolution's frame ends first, as it did whole at its hop below 32)
+            {
+                Job job { *this, stft[(std::size_t) current], p, bpm };
+                stft[(std::size_t) current].finishDeferred (job);
+            }
             current = res;
             stft[(std::size_t) res].reset();
             std::fill (ringL.begin(), ringL.end(), spectral::cpx {});
@@ -247,9 +259,16 @@ public:
             padPos = (int) (((std::int64_t) padPos + n) % padLen);
         if (deferred)
         {
-            // (round 191k-A: the frames' time-only moves come from their passes, run with no spectrum)
+            // (round 191k-A: the frame being worked on ends with its passes run with no spectrum; each new one moves what
+            // a skipped frame moves below)
             Job job { *this, s, p, 0.0 };
-            s.skipDeferred (n, job);
+            s.skipDeferred (n, job, [this, p, hop] {
+                if (on (p[freezerOn]))
+                    sinceFreeze += hopSeconds (hop);
+                if (on (p[delayOn]))
+                    turnShift (shiftHz (p[shift]), hop);
+                ++frameIndex;
+            });
             return;
         }
         const auto frames = s.skip (n);
@@ -593,7 +612,7 @@ private:
         const spectral::Stft& s;
         const float* p;
         double bpm;
-        void begin (bool zero) noexcept { e.frameBegin (s, p, bpm, zero); }
+        void begin() noexcept { e.frameBegin (s, p, bpm); }
         int passes() const noexcept { return e.plan.count; }
         int passUnits (int) const noexcept { return e.fBins; }
         int passCost (int i) const noexcept { return e.plan.cost[(std::size_t) i]; }
@@ -601,8 +620,7 @@ private:
         void end() noexcept { ++e.frameIndex; }
     };
 
-    // zero: a frame of zeros (rest), whose passes run with no spectrum: the delay times are not needed
-    void frameBegin (const spectral::Stft& s, const float* p, double bpm, bool zero) noexcept
+    void frameBegin (const spectral::Stft& s, const float* p, double bpm) noexcept
     {
         std::copy (p, p + count, fp.begin());
         fBpm = bpm;
@@ -613,12 +631,6 @@ private:
             plan.cost[(std::size_t) plan.count++] = cost;
         };
         const auto addDelay = [&] {
-            if (zero)
-            {
-                add (delayReadPass, 29);
-                add (delayWritePass, 48);
-                return;
-            }
             const auto hopS = hopSeconds (fHop);
             fMaxFrames = (int) (ringCells / (std::size_t) fBins);
             fKey = { delaySeconds (fp.data(), fBpm), tiltOf (fp[tilt]), sprayOf (fp[spray]), maskOf (fp[mask]),
