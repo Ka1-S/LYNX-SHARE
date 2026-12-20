@@ -13,6 +13,7 @@
     // for every callback, for the steady ones and for the first blocks after each kind of edit; the edits' own time on the
     // message thread; the plugin's instances (LYNX_TEST_HEAVY_LOG: a re-plan must not make it again); the engine's
     // dropout counters and the lines this run added to the glitch log (audio-glitches.log of the profile).
+    // result=SKIP with --device real when no sound card opens (exit 0).
     // result=OK when the plugin played on insert 1 with its latency compensated, every edit came through and the plugin
     // kept its instance; the timing is reported, and fails the run only with --gate (CI runners are too noisy to gate).
     void runPdcReplanTest191k (const juce::File& report, const juce::File& pluginFile, int block, bool realDevice, bool gate)
@@ -403,6 +404,18 @@
             }
         }
         auto* device = dm.getCurrentAudioDevice();
+        if (device == nullptr && realDevice)
+        {
+            // (a computer without a sound card, as WSL or a CI runner: nothing to time, which is not a failure)
+            step ("SKIP no audio device opened (" + dm.getCurrentAudioDeviceType() + "): run it with --device dummy");
+            step ("result=SKIP");
+            heavyLog.deleteFile();
+            wav.deleteFile();
+            engine.reset();
+            setApplicationReturnValue (0);
+            quit();
+            return;
+        }
         if (device == nullptr)
         {
             fail ("no audio device opened (" + dm.getCurrentAudioDeviceType() + ")");
