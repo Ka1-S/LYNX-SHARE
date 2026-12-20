@@ -13082,7 +13082,7 @@ private:
                                     "Live's Solo/Cue settings" };
             if (! copy.ok || ! back)
                 rollup031Result = "ERROR copy " + copy.error + why;
-            else if (! parsed["savedBy"].toString().equalsIgnoreCase ("0.1.30") || lynx::olderlynx::releases()[3] != "0.1.30") // (rollup 0.1.32: 0.1.31 is [0]; rollup 0.1.33, round 190tf: 0.1.32 is [0]; rollup 0.1.34, round 190vo: 0.1.33 is [0])
+            else if (! parsed["savedBy"].toString().equalsIgnoreCase ("0.1.30") || lynx::olderlynx::releases()[4] != "0.1.30") // (rollup 0.1.32: 0.1.31 is [0]; rollup 0.1.33, round 190tf: 0.1.32 is [0]; rollup 0.1.34, round 190vo: 0.1.33 is [0]; round 191k-C: 0.1.34 is [0])
                 rollup031Result = "ERROR release list / stamp";
             else if (bars != "sampler")
                 rollup031Result = "ERROR LYNX Model channel: " + bars;

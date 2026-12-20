@@ -50,7 +50,10 @@ constexpr const char* diptychSince = "0.1.34";
 // release that changed the file; a step "0.1.33" turns the 0.1.34 file into 0.1.33's), and the app's --round190vztest and
 // the unit test guestnote190vz_gate_matches_downgrade_steps fail when a step has no matching entry here, so a new
 // release cannot forget it.
-inline constexpr const char* itemBoundaries[] = { insertItemsSince, diptychSince };
+// Round 191k-C: 0.1.35 (the Surround Panner, the N-channel Master, the Velocity slot, Facet's band dynamics and the other
+// keys of the "0.1.34" downgrade step): a 0.1.34 copy drops or ignores them.
+constexpr const char* items0135Since = "0.1.35";
+inline constexpr const char* itemBoundaries[] = { insertItemsSince, diptychSince, items0135Since };
 // (a copy of a release before `since` met by one of `since` or later; never between equal versions)
 bool missesSince (const std::string& otherVersion, const std::string& ownVersion, const std::string& since);
 // the other side is behind this one on any entry of itemBoundaries (the notice's gate)

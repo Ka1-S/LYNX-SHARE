@@ -17,7 +17,9 @@
         const std::string self = JUCE_APPLICATION_VERSION_STRING;
         // 1. the gate follows the downgrade steps
         const auto releases = olderlynx::releases(); // newest first
-        std::string next = self;
+        // (before the version bump the build still carries the newest step's number: that step's entry is then the next
+        // release, whatever it is)
+        std::string next = releases.isEmpty() || safety::compareVersions (self, releases[0].toStdString()) > 0 ? self : std::string();
         bool allCovered = true;
         juce::String uncovered;
         for (const auto& r : releases)
@@ -27,7 +29,7 @@
                 break;
             bool covered = false;
             for (const char* b : live::itemBoundaries)
-                covered = covered || (safety::compareVersions (b, step) > 0 && safety::compareVersions (b, next) <= 0);
+                covered = covered || (safety::compareVersions (b, step) > 0 && (next.empty() || safety::compareVersions (b, next) <= 0));
             if (! covered)
             {
                 allCovered = false;
