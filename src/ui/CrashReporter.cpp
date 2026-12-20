@@ -652,27 +652,38 @@ juce::String shutdownCheck191m()
         Silent() : juce::Thread ("LYNX 191m silent endpoint") {}
         ~Silent() override
         {
-            signalThreadShouldExit();
-            listener.close();
             stopThread (4000);
+            listener.close(); // (after the thread: closing a listener wakes a blocked accept with a connection JUCE never closes)
         }
         void run() override
         {
             std::vector<std::unique_ptr<juce::StreamingSocket>> held;
             while (! threadShouldExit())
-                if (auto* c = listener.waitForNextConnection())
-                    held.emplace_back (c); // (kept open, never read or answered)
+                if (listener.waitUntilReady (true, 50) == 1) // (polled: accept never blocks, the thread ends on its own)
+                    if (auto* c = listener.waitForNextConnection())
+                        held.emplace_back (c); // (kept open, never read or answered; closed when the thread ends)
         }
         juce::StreamingSocket listener;
     };
-    Silent server;
+    // (Linux: the process's open sockets, before and after: the check leaves none behind for a child to inherit)
+    auto openSockets = []
+    {
+        int n = 0;
+       #if JUCE_LINUX
+        for (const auto& f : juce::File ("/proc/self/fd").findChildFiles (juce::File::findFilesAndDirectories, false))
+            n += f.getNativeLinkedTarget().startsWith ("socket:") ? 1 : 0;
+       #endif
+        return n;
+    };
+    const auto socketsBefore = openSockets();
+    auto server = std::make_unique<Silent>();
     int port = 0;
     for (int p = 47191; p < 47291 && port == 0; ++p)
-        if (server.listener.createListener (p, "127.0.0.1"))
+        if (server->listener.createListener (p, "127.0.0.1"))
             port = p;
     if (port == 0)
         return "SKIPPED no local port to listen on";
-    server.startThread();
+    server->startThread();
     endpointForCheck() = "http://127.0.0.1:" + juce::String (port) + "/api/crash.php";
     shutdown(); // (an uploader of an earlier part: ended first)
     const auto id = "check191m-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64());
@@ -691,7 +702,11 @@ juce::String shutdownCheck191m()
     report.deleteFile();
     report.withFileExtension ("").withFileExtension ("tries").deleteFile();
     endpointForCheck() = {};
+    server.reset();
+    const auto socketsAfter = openSockets();
     juce::StringArray errors;
+    if (socketsAfter > socketsBefore)
+        errors.add (juce::String (socketsAfter - socketsBefore) + " socket(s) left open");
     if (! wasBusy)
         errors.add ("the upload was not in flight");
     if (! ended)

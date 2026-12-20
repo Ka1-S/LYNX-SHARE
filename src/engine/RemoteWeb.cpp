@@ -134,8 +134,8 @@ struct RemoteWeb::Impl final : juce::Thread, juce::Timer
         stopTimer();
         shared->alive = false;
         signalThreadShouldExit();
-        listener.close();
-        stopThread (3000);
+        stopThread (3000); // (round 191m: the thread polls, so it ends first; a listener closed under a waiting accept
+        listener.close();  //  leaves the wake-up connection's descriptor open in JUCE, for every child to inherit)
     }
 
     bool open (juce::String& error)
