@@ -643,13 +643,35 @@ int fromProQ4 (const State& s, EffectSlot& slot)
                 const double db = v < 0.125 ? -90.0 + 24.0 * v / 0.125 : v < 0.25 ? -66.0 + 21.0 * (v - 0.125) / 0.125 : -45.0 + 60.0 * (v - 0.25);
                 set (facet::thresholdParam0 + band, facet::thresholdValue (db));
             }
+            const auto pct = [&] (std::size_t i) { return std::pow (10.0, (std::clamp ((double) s.at (base + i), 0.0, 100.0) - 50.0) / 50.0); };
+            const auto msValue = [] (double ms, double lo) { return (float) (std::log (ms / lo) / std::log (200.0)); };
             if (! dynamicTiming)
             {
-                const auto pct = [&] (std::size_t i) { return std::pow (10.0, (std::clamp ((double) s.at (base + i), 0.0, 100.0) - 50.0) / 50.0); };
-                const auto msValue = [] (double ms, double lo) { return (float) (std::log (ms / lo) / std::log (200.0)); };
                 set (facet::attackParam, msValue (std::clamp (9.22 * pct (13), 0.25, 50.0), 0.25));   // round 190js: 9.2 / 268 ms
                 set (facet::releaseParam, msValue (std::clamp (268.0 * pct (14), 20.0, 4000.0), 20.0)); // (was 18.1 / 305)
                 dynamicTiming = true;
+            }
+            // round 191k-6 (slot revision 32): the band's own dynamics panel — its attack / release (13 / 14 %), external
+            // side chain (15), side chain filtering (16: Band / Free) and the Free filter's low / high frequencies (17 / 18,
+            // log2 Hz). Pro-Q 4's help: in Auto mode "any specific threshold, attack, release and side-chain filtering
+            // settings will be ignored", so an Auto band keeps the default times (50 %) and its band filtering
+            if (slot.engineRev >= 32)
+            {
+                const bool manual = s.at (base + 11) < 0.5f;
+                const double atk = manual ? std::clamp (9.22 * pct (13), 0.25, 50.0) : 9.22;
+                const double rel = manual ? std::clamp (268.0 * pct (14), 20.0, 4000.0) : 268.0;
+                set (facet::bandAttackParam0 + band, facet::bandTimeValue (msValue (atk, 0.25)));
+                set (facet::bandReleaseParam0 + band, facet::bandTimeValue (msValue (rel, 20.0)));
+                const bool external = s.at (base + 15) >= 0.5f, free = manual && s.at (base + 16) >= 0.5f;
+                if (external || free)
+                    set (facet::sideChainParam0 + band, facet::sideChainValue (external, free));
+                if (free)
+                {
+                    const auto edge = [&] (std::size_t i) { return std::pow (2.0, std::clamp ((double) s.at (base + i), std::log2 (10.0), std::log2 (20000.0))); };
+                    const auto lo = facet::sideHzValue (edge (17)), hi = facet::sideHzValue (edge (18));
+                    if (lo > 0.0f) set (facet::sideLowParam0 + band, lo);
+                    if (hi < 1.0f) set (facet::sideHighParam0 + band, 1.0f - hi);
+                }
             }
         }
         ++band;

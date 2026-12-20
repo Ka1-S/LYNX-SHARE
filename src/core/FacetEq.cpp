@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <vector>
 
 namespace lynx::facet
@@ -445,6 +446,30 @@ void regionFilter (Biquad& f, const EffectParams& p, int b, double sr) noexcept
     f.a2 = (1.0 - alpha) / a0;
 }
 
+// round 191k-6: Free side chain filtering (Pro-Q 4: "the high- and low-pass frequencies at which the detection signal will
+// be filtered"): a second-order Butterworth high pass at the low frequency and one low pass at the high frequency [model:
+// the reference's slopes are not measured]; an edge at its end of the range (10 Hz / 20 kHz, Pro-Q 4's defaults) is open.
+// Returns false when both edges are open (the detector then runs no filter).
+bool sideFilters (Biquad& hp, Biquad& lp, const EffectParams& p, int b, double sr) noexcept
+{
+    const double lo = sideLowHz (p, b), hi = sideHighHz (p, b);
+    const auto design = [sr] (Biquad& f, double f0, bool high) {
+        const double w0 = 2.0 * pi * std::min (f0, 0.45 * sr) / sr, cw = std::cos (w0), sw = std::sin (w0);
+        const double alpha = sw / (2.0 * std::sqrt (0.5)), a0 = 1.0 + alpha;
+        if (high) { f.b0 = (1.0 + cw) * 0.5 / a0; f.b1 = -(1.0 + cw) / a0; }
+        else { f.b0 = (1.0 - cw) * 0.5 / a0; f.b1 = (1.0 - cw) / a0; }
+        f.b2 = f.b0;
+        f.a1 = -2.0 * cw / a0;
+        f.a2 = (1.0 - alpha) / a0;
+    };
+    const bool hpOn = lo > 10.001, lpOn = hi < 19999.0;
+    if (hpOn) design (hp, lo, true);
+    else hp = Biquad {};
+    if (lpOn) design (lp, hi, false);
+    else lp = Biquad {};
+    return hpOn || lpOn;
+}
+
 
 // --- round 152: the spectral dynamics stage (REA_rodada152c) ----------------------------------------------------------
 // [EXEC] fitted on the Pro-Q 4 trial (partials and pink noise through a dynamic bell with Spectral on): the bin's weighted
@@ -877,7 +902,7 @@ public:
         if (seenParams || haveInitial)
         {
             const auto& q = seenParams ? current : initialParams;
-            spectral.configure (q, attackMs (q[(std::size_t) attackParam]), releaseMs (q[(std::size_t) releaseParam]));
+            spectral.configure (q, attackMs (spectralTime (q, true)), releaseMs (spectralTime (q, false)));
         }
         if (puigNow > 0) puigStage.configure (puigNow, sr); // round 190mg
         api560.prepare (sr); // round 190mt (small; ready if the law is switched on later)
@@ -924,7 +949,10 @@ public:
 
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
-        if (paramsDiffer (params, cached, storedParamCount)) // (round 190ys: without the early exit, vectorised)
+        // (round 190ys: without the early exit, vectorised; round 191k-6: the stored values' bits at once — paramsDiffer's
+        // groups compared one value at a time in this build, and the 41 values of the band dynamics cost ~200 instructions
+        // a block; a value whose bits change and compare equal (−0 / +0) only updates once more)
+        if (std::memcmp (params.data(), cached.data(), sizeof (float) * (std::size_t) storedParamCount) != 0)
             update (params);
 
         // round 166f: comparative EQ — keep the source (this input) and the target (the sidechain) for `listen`
@@ -957,6 +985,10 @@ public:
         const bool useSide = sideGiven && sidechainDetector (params[(std::size_t) detectorParam]);
         const float* dl = useSide ? sideL : left;
         const float* dr = useSide ? (sideR != nullptr ? sideR : sideL) : right;
+        // round 191k-6: the side chain itself, for the bands that trigger on it (and the audition)
+        const bool sideOk = sideGiven;
+        const float* scl = sideL;
+        const float* scr = sideR != nullptr ? sideR : sideL;
         sideGiven = false;
         sideL = sideR = nullptr;
         // round 152: the spectral stage hears the detector before the EQ changes the buffers
@@ -974,11 +1006,14 @@ public:
         {
             const int m = std::min (chunk, n - off);
             if (anyDynamic)
-                detect (dl != nullptr ? dl + off : nullptr, dr != nullptr ? dr + off : nullptr, left + off, right + off, m, useSide);
+                detect (scl != nullptr ? scl + off : nullptr, scr != nullptr ? scr + off : nullptr, left + off, right + off, m, useSide, sideOk);
 
             if (soloOn)
             {
-                runSolo (left + off, right + off, m);
+                if (auditionOn && soloSide) // round 191k-6: the audition of a band triggering on the side chain
+                    runSolo (left + off, right + off, m, scl != nullptr && sideOk ? scl + off : nullptr, scr != nullptr && sideOk ? scr + off : nullptr);
+                else
+                    runSolo (left + off, right + off, m, left + off, right + off);
                 continue;
             }
             if (mode == Phase::zeroLatency)
@@ -1079,6 +1114,11 @@ private:
         bool rev1 = false;
         double env = 0.0, envFall = 0.0, f0 = 0.0, f1 = 0.0, f2 = 0.0;
         double c0r = 1.0, c1a = 1.0, c1r = 1.0, c2a = 1.0, c2r = 1.0;
+        // round 191k-6: the band's own attack / release coefficients (the EQ's when it has none: the same values), its
+        // external side chain and the Free filtering's low pass (`filter` is then the high pass)
+        double attackCoef = 0.1, releaseCoef = 0.001, autoAttackCoef = 0.1, autoReleaseCoef = 0.001;
+        Biquad filter2;
+        bool ext = false, two = false, free = false;
     };
 
     void configureMode (Phase p) noexcept
@@ -1104,7 +1144,7 @@ private:
 
     void update (const EffectParams& params) noexcept
     {
-        for (int i = 0; i < storedParamCount; ++i) cached[(std::size_t) i] = params[(std::size_t) i];
+        cached = params;
         current = params;
         seenParams = true;
         {
@@ -1157,11 +1197,18 @@ private:
             }
             if (d.on)
             {
-                regionFilter (d.filter, params, b, sampleRate);
+                // round 191k-6: Free side chain filtering (high pass + low pass) instead of the band's region
+                const bool wasFree = d.free;
+                d.free = freeSideChain (params, b);
+                d.two = false;
+                if (d.free) d.two = sideFilters (d.filter, d.filter2, params, b, sampleRate);
+                else regionFilter (d.filter, params, b, sampleRate);
+                if (d.free != wasFree) { d.filter.clear(); d.filter2.clear(); }
+                d.ext = externalSideChain (params, b);
                 const double f0 = hz (params[(std::size_t) param (b, 1)]);
                 d.msCoef = 1.0 - std::exp (-1.0 / (std::max (0.001, 1.5 / f0) * sampleRate));
                 anyDynamic = true;
-                if (! was) { d.filter.clear(); d.ms = 0.0; }
+                if (! was) { d.filter.clear(); d.filter2.clear(); d.ms = 0.0; }
             }
             else
                 d.gain = 0.0;
@@ -1176,7 +1223,11 @@ private:
         }
         {
             const bool wasSpectral = spectral.active();
-            spectral.configure (params, attackMs (params[(std::size_t) attackParam]), releaseMs (params[(std::size_t) releaseParam]));
+            bandTimes = false; // (round 191k-6: whether any band has times of its own; most projects: none, the EQ's times)
+            for (int b = 0; b < bands; ++b)
+                bandTimes = bandTimes || params[(std::size_t) (bandAttackParam0 + b)] > 0.0f || params[(std::size_t) (bandReleaseParam0 + b)] > 0.0f;
+            spectral.configure (params, attackMs (bandTimes ? spectralTime (params, true) : params[(std::size_t) attackParam]),
+                                releaseMs (bandTimes ? spectralTime (params, false) : params[(std::size_t) releaseParam]));
             if (spectral.active() != wasSpectral)
             {
                 spectral.reset();
@@ -1191,6 +1242,16 @@ private:
             autoReleaseCoef = A.releaseMs > 0.0 ? 1.0 - std::exp (-1.0 / (A.releaseMs * 0.001 * sampleRate)) : releaseCoef;
             autoTopOffset = A.topOffsetDb;
             autoFloor = A.floorDb;
+            // round 191k-6: each band's own times (a band without them computes the EQ's: the same values)
+            for (int b = 0; b < bands; ++b)
+            {
+                auto& d = det[(std::size_t) b];
+                const bool own = bandTimes && (params[(std::size_t) (bandAttackParam0 + b)] > 0.0f || params[(std::size_t) (bandReleaseParam0 + b)] > 0.0f);
+                d.attackCoef = own ? 1.0 - std::exp (-1.0 / (attackMs (bandAttack (params, b)) * 0.001 * sampleRate)) : attackCoef;
+                d.releaseCoef = own ? 1.0 - std::exp (-1.0 / (releaseMs (bandRelease (params, b)) * 0.001 * sampleRate)) : releaseCoef;
+                d.autoAttackCoef = A.attackMs > 0.0 ? autoAttackCoef : d.attackCoef;
+                d.autoReleaseCoef = A.releaseMs > 0.0 ? autoReleaseCoef : d.releaseCoef;
+            }
         }
         outGain = (float) std::pow (10.0, outputDb (params[(std::size_t) outputParam]) / 20.0);
         anyPlaced = anyMidSide = false;
@@ -1224,10 +1285,25 @@ private:
         for (int k = 0; k < 10; ++k) api560Gains[k] = api560GainDb (params[(std::size_t) (api560GainParam0 + k)]);
 
         const int sb = soloBand (params[(std::size_t) soloParam]);
-        const bool wasSolo = soloOn;
-        soloOn = sb >= 0 && shape (params[(std::size_t) param (sb, 0)]) != Shape::off;
-        if (soloOn) regionFilter (solo, params, sb, sampleRate);
-        if (soloOn && ! wasSolo) solo.clear();
+        const bool wasSolo = soloOn, wasAudition = auditionOn;
+        // round 191k-6: the side chain audition (a band's detection signal) goes before the band solo
+        const int ab = auditionBand (params[(std::size_t) auditionParam]);
+        auditionOn = ab >= 0 && shape (params[(std::size_t) param (ab, 0)]) != Shape::off;
+        soloTwo = soloSide = false;
+        if (auditionOn)
+        {
+            soloOn = true;
+            if (freeSideChain (params, ab)) soloTwo = sideFilters (solo, solo2, params, ab, sampleRate);
+            else regionFilter (solo, params, ab, sampleRate);
+            soloSide = sidechainDetector (params[(std::size_t) detectorParam]) || externalSideChain (params, ab);
+            if (! wasAudition) { solo.clear(); solo2.clear(); }
+        }
+        else
+        {
+            soloOn = sb >= 0 && shape (params[(std::size_t) param (sb, 0)]) != Shape::off;
+            if (soloOn) regionFilter (solo, params, sb, sampleRate);
+            if (soloOn && (! wasSolo || wasAudition)) solo.clear();
+        }
         firDirty = true;
     }
 
@@ -1247,11 +1323,13 @@ private:
     {
         const auto& L = autoLaw1();
         // the region the reference reads its times from is the dynamic band's own detection range (state values 17 / 18,
-        // log2 Hz), 10 Hz … 20 kHz by default; Facet has no such range, so the default's
-        (void) b;
-        const double lo = std::log2 (10.0), hi = std::log2 (20000.0);
-        const double attPct = std::clamp (50.0 + 50.0 * std::log10 (attackMs (params[(std::size_t) attackParam]) / 9.22), 0.0, 100.0);
-        const double relPct = std::clamp (50.0 + 50.0 * std::log10 (releaseMs (params[(std::size_t) releaseParam]) / 268.0), 0.0, 100.0);
+        // log2 Hz), 10 Hz … 20 kHz by default — round 191k-6: the band's side chain low / high frequencies (their
+        // defaults give the same two numbers as before, bit for bit), and the band's own attack / release when it has them
+        const bool ownRegion = params[(std::size_t) (sideLowParam0 + b)] != 0.0f || params[(std::size_t) (sideHighParam0 + b)] != 0.0f;
+        const double lo = ownRegion ? std::log2 (sideLowHz (params, b)) : std::log2 (10.0);
+        const double hi = ownRegion ? std::log2 (sideHighHz (params, b)) : std::log2 (20000.0);
+        const double attPct = std::clamp (50.0 + 50.0 * std::log10 (attackMs (bandAttack (params, b)) / 9.22), 0.0, 100.0);
+        const double relPct = std::clamp (50.0 + 50.0 * std::log10 (releaseMs (bandRelease (params, b)) / 268.0), 0.0, 100.0);
         const double u = 1.0 - 0.1 * std::clamp (lo - 4.5, 0.0, 10.0), u2 = u * u;
         const double p = attPct * attPct * ((u2 * 3.6e-5 + 6e-5) * u2 + u2 * 6e-5 + 1e-4);
         const double atk = p * p * 0.59975 + 0.00025; // s
@@ -1269,19 +1347,25 @@ private:
     }
 
     // detector levels and the dynamic gains, sample by sample over one chunk
-    void detect (const float* dl, const float* dr, const float* inL, const float* inR, int m, bool side) noexcept
+    // round 191k-6: `sl` / `sr` the slot's side chain (`sideOk`: given this block; nullptr = a silent source), `side` the
+    // EQ's detector choice; a band with its external side chain on hears the side chain whenever it was given
+    void detect (const float* sl, const float* sr, const float* inL, const float* inR, int m, bool side, bool sideOk) noexcept
     {
         for (int b = 0; b < bands; ++b)
         {
             auto& d = det[(std::size_t) b];
             if (! d.on) continue;
+            const bool fromSide = side || (sideOk && d.ext);
+            const float* dl = fromSide ? sl : inL;
+            const float* dr = fromSide ? sr : inR;
             for (int i = 0; i < m; ++i)
             {
                 double x = 0.0;
-                if (side) x = dl != nullptr ? 0.5 * ((double) dl[i] + (double) dr[i]) : 0.0;
+                if (fromSide) x = dl != nullptr ? 0.5 * ((double) dl[i] + (double) dr[i]) : 0.0;
                 else x = 0.5 * ((double) inL[i] + (double) inR[i]);
                 if (! std::isfinite (x)) x = 0.0;
-                const double y = d.filter.run (x, 0);
+                double y = d.filter.run (x, 0);
+                if (d.two) y = d.filter2.run (y, 0); // round 191k-6: Free filtering's low pass
                 if (d.rev1) // round 190lg: Pro-Q 4's structure (AutoLaw1)
                 {
                     const auto& L = autoLaw1();
@@ -1304,11 +1388,11 @@ private:
                     const double t = level + autoTopOffset;
                     d.top = std::max ({ d.top - d.topFall, d.topRise >= 1.0 ? t : d.top + d.topRise * (t - d.top), autoFloor });
                     target = std::clamp (autoDynamicGainDb (level, d.top, d.range), d.lo, d.hi);
-                    d.gain += (std::abs (target) > std::abs (d.gain) ? autoAttackCoef : autoReleaseCoef) * (target - d.gain);
+                    d.gain += (std::abs (target) > std::abs (d.gain) ? d.autoAttackCoef : d.autoReleaseCoef) * (target - d.gain);
                     continue;
                 }
                 target = dynamicGainDb (level, d.threshold, d.range);
-                d.gain += (std::abs (target) > std::abs (d.gain) ? attackCoef : releaseCoef) * (target - d.gain);
+                d.gain += (std::abs (target) > std::abs (d.gain) ? d.attackCoef : d.releaseCoef) * (target - d.gain);
             }
             if (std::abs (d.ms) < 1e-30) d.ms = 0.0;
         }
@@ -1399,12 +1483,15 @@ private:
     }
 
     // solo: the band's region alone (delayed like the FIR modes so switching does not jump)
-    void runSolo (float* left, float* right, int n) noexcept
+    // round 191k-6: `srcL` / `srcR` what it filters (the buffers themselves, or the side chain for an audition; nullptr = silence)
+    void runSolo (float* left, float* right, int n, const float* srcL, const float* srcR) noexcept
     {
         const int lat = mode == Phase::zeroLatency ? 0 : latencyFor (mode, sampleRate, allocRes);
         for (int i = 0; i < n; ++i)
         {
-            const float yl = (float) solo.run (left[i], 0), yr = (float) solo.run (right[i], 1);
+            const float xl = srcL != nullptr ? srcL[i] : 0.0f, xr = srcR != nullptr ? srcR[i] : 0.0f;
+            float yl = (float) solo.run (xl, 0), yr = (float) solo.run (xr, 1);
+            if (soloTwo) { yl = (float) solo2.run (yl, 0); yr = (float) solo2.run (yr, 1); }
             if (lat == 0) { left[i] = yl; right[i] = yr; continue; }
             delay[0][(std::size_t) delayPos] = yl;
             delay[1][(std::size_t) delayPos] = yr;
@@ -1502,7 +1589,7 @@ private:
     double sampleRate = 48000.0;
     Phase mode = Phase::zeroLatency;
     EffectParams current {};
-    std::array<float, storedParamCount> cached {};
+    EffectParams cached {};
     int apCount = 0; // round 190ln: the hidden all-pass cascade
     double apB0 = 1.0, apB1 = 0.0;
     std::array<std::array<std::array<double, 2>, 2>, maxDispersionSections> apState {};
@@ -1525,6 +1612,11 @@ private:
     bool anyPlaced = false, anyMidSide = false, outMidSide = false;
     bool anyDynamic = false, soloOn = false, firLoaded = false, firDirty = true, sideGiven = false;
     Biquad solo;
+    // round 191k-6: the side chain audition (the solo path playing a band's detection signal): its second filter, whether
+    // that runs, and whether it plays the slot's side chain
+    Biquad solo2;
+    bool bandTimes = false; // (round 191k-6: a band has its own attack / release)
+    bool soloTwo = false, soloSide = false, auditionOn = false;
     const float* sideL = nullptr;
     const float* sideR = nullptr;
     Fft fftNatural, fftLinear, fftDesignNat, fftDesignLin;
@@ -1717,6 +1809,21 @@ std::string paramText (int p, float v)
     if (p == listenParam) return listenName (listen (v));
     if (p == targetLevelParam) return v >= 0.5f ? "Matched" : "As is";
     if (p == cutLawParam) return v >= 0.5f ? "All sections" : "Top section";
+    // round 191k-6: the band's own dynamics (0 = the EQ's attack / release)
+    if (p >= bandAttackParam0 && p < bandAttackParam0 + bands) return v > 0.0f ? paramText (attackParam, v) : "EQ";
+    if (p >= bandReleaseParam0 && p < bandReleaseParam0 + bands) return v > 0.0f ? paramText (releaseParam, v) : "EQ";
+    if (p >= sideChainParam0 && p < sideChainParam0 + bands)
+    {
+        static const char* a[] = { "Band", "External, Band", "Free", "External, Free" };
+        return a[std::clamp ((int) std::lround (v * 4.0f), 0, 3)];
+    }
+    if ((p >= sideLowParam0 && p < sideLowParam0 + bands) || (p >= sideHighParam0 && p < sideHighParam0 + bands))
+    {
+        const auto f = sideHz (p >= sideHighParam0 ? 1.0f - v : v);
+        std::snprintf (t, sizeof (t), f < 1000 ? "%.1f Hz" : "%.2f kHz", f < 1000 ? f : f / 1000.0);
+        return t;
+    }
+    if (p == auditionParam) { const auto b = auditionBand (v); if (b < 0) return "Off"; std::snprintf (t, sizeof (t), "Band %d", b + 1); return t; }
     switch (p % fieldsPerBand)
     {
         case 0: return shapeName (shape (v));
@@ -2033,6 +2140,60 @@ float phaseValue (Phase p) noexcept { return (float) (int) p / (float) (phaseCou
 int soloBand (float v) noexcept { return std::clamp ((int) std::lround (v * bands), 0, bands) - 1; }
 float soloValue (int band) noexcept { return band < 0 ? 0.0f : (float) (band + 1) / (float) bands; }
 bool sidechainDetector (float v) noexcept { return v >= 0.5f; }
+// round 191k-6: the band's own dynamics (FacetEq.h bandAttackParam0 …)
+float bandAttack (const EffectParams& p, int b) noexcept
+{
+    const auto own = p[(std::size_t) (bandAttackParam0 + b)];
+    return own > 0.0f ? own : p[(std::size_t) attackParam];
+}
+float bandRelease (const EffectParams& p, int b) noexcept
+{
+    const auto own = p[(std::size_t) (bandReleaseParam0 + b)];
+    return own > 0.0f ? own : p[(std::size_t) releaseParam];
+}
+float bandTimeValue (float knob) noexcept { return std::clamp (knob, 1.0e-6f, 1.0f); }
+static int sideChainBits (float v) noexcept { return std::clamp ((int) std::lround (v * 4.0f), 0, 3); }
+bool externalSideChain (const EffectParams& p, int b) noexcept { return (sideChainBits (p[(std::size_t) (sideChainParam0 + b)]) & 1) != 0; }
+bool freeSideChain (const EffectParams& p, int b) noexcept { return (sideChainBits (p[(std::size_t) (sideChainParam0 + b)]) & 2) != 0; }
+float sideChainValue (bool external, bool free) noexcept { return (float) ((external ? 1 : 0) + (free ? 2 : 0)) / 4.0f; }
+double sideHz (float v) noexcept { return 10.0 * std::pow (2000.0, (double) std::clamp (v, 0.0f, 1.0f)); }
+float sideHzValue (double f) noexcept { return (float) std::clamp (std::log (std::max (f, 10.0) / 10.0) / std::log (2000.0), 0.0, 1.0); }
+double sideLowHz (const EffectParams& p, int b) noexcept { return sideHz (p[(std::size_t) (sideLowParam0 + b)]); }
+double sideHighHz (const EffectParams& p, int b) noexcept { return sideHz (1.0f - std::clamp (p[(std::size_t) (sideHighParam0 + b)], 0.0f, 1.0f)); }
+int auditionBand (float v) noexcept { return soloBand (v); }
+// the spectral stage smooths one level per bin for all its bands: the first spectral band's own times, else the EQ's
+float spectralTime (const EffectParams& p, bool attack) noexcept
+{
+    for (int b = 0; b < bands; ++b)
+        if (isSpectral (p, b)) return attack ? bandAttack (p, b) : bandRelease (p, b);
+    return p[(std::size_t) (attack ? attackParam : releaseParam)];
+}
+
+const char* hiddenParamName (int p) noexcept
+{
+    static const auto names = [] {
+        std::array<std::array<char, 28>, storedParamCount - bandAttackParam0> n {};
+        for (int k = 0; k < (int) n.size(); ++k)
+        {
+            const int field = k / bands, b = k % bands + 1;
+            static const char* what[] = { "Attack", "Release", "Side Chain", "SC Low", "SC High" };
+            if (field < 5) std::snprintf (n[(std::size_t) k].data(), n[(std::size_t) k].size(), "%d %s", b, what[field]);
+            else std::snprintf (n[(std::size_t) k].data(), n[(std::size_t) k].size(), "Audition");
+        }
+        return n;
+    }();
+    if (p < bandAttackParam0 || p >= storedParamCount) return nullptr;
+    return names[(std::size_t) (p - bandAttackParam0)].data();
+}
+
+int hiddenParamIndex (const char* name) noexcept
+{
+    if (name != nullptr)
+        for (int p = bandAttackParam0; p < storedParamCount; ++p)
+            if (std::strcmp (hiddenParamName (p), name) == 0) return p;
+    return -1;
+}
+
 Analyzer analyzer (float v) noexcept { return (Analyzer) std::clamp ((int) std::lround (v * 3.0f), 0, 3); }
 float analyzerValue (Analyzer a) noexcept { return (float) (int) a / 3.0f; }
 const char* phaseName (Phase p) noexcept

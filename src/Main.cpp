@@ -2882,6 +2882,12 @@ public:
             return;
         }
 
+        if (args.contains ("--round191kcshot")) // round 191k-C: the Velocity slot's pair shots and paint cost (src/Round191kCShot.inc)
+        {
+            setApplicationReturnValue (runRound191kCShot (args[args.indexOf ("--round191kcshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round190zzshot")) // round 190zz: the LYNX side of the pair shots (src/Round190zzShot.inc)
         {
             setApplicationReturnValue (runRound190zzShot (args[args.indexOf ("--round190zzshot") + 1].unquoted()) ? 0 : 1);
@@ -2926,6 +2932,23 @@ public:
                 result = "FAILED";
             }
             juce::File (args[args.indexOf ("--round191dBtest") + 1].unquoted()).replaceWithText (log + "round191dB=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round191kctest")) // round 191k-C: Facet EQ band dynamics / Velocity slot in the .lynx, the 0.1.26 copy (src/Round191kCCheck.inc)
+        {
+            juce::String log, result;
+            try
+            {
+                result = round191kcCheck (log);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[args.indexOf ("--round191kctest") + 1].unquoted()).replaceWithText (log + "round191kc=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -14284,7 +14307,7 @@ private:
                 rollup032Result = "ERROR set-up: no 3x Osc FL target";
             else if (song.channels[(std::size_t) first].engineRev != 32 || song.channels[(std::size_t) fontChannel].engineRev != 32) // (round 191k-A: 32, FLM 3x Osc's velocity -> pan law and Free Run inside FL; round 191g: 28, the Keyboard Controller's smoothing, GMS's LFO lock, the uncut Patcher and FLM 3x Osc's module settings; round 190zz-B: 27, the SoundFont envelope; round 190zv: 24, the SoundFont's resonance level; round 190zq-A2: 23, FastMath in six engines; round 190zk-C: 22, FL's Slice stretch / Slice map; round 190zj: 21, DX10's FL calls and the Patcher's generator gains; round 190zf: 20, Sytrus' operator volume / filter lanes and the round's instrument fixes; round 190zb: 19, GMS parameter numbers; round 190yu: 18, GMS render resets and the DSP health fixes; round 190yt: 17, #502's Mod X / Y offset clips; round 190yk: 16, the Sampler's end reads and the audio clips' edges; rollup 190yj: 15, Sytrus' FLAT on a moving cutoff (round 190wp's 7, moved); round 190wp: 7; round 190wv: 8, the export render mode; round 190yg: 14, SimSynth / Sytrus / Drumaxx / PoiZone FL calls; round 190qo: 5, issue #271's slide velocity; round 190qz: 6; round 190xo: 9, Braid's LFO 1 transformers; round 190xs: 10, Harmless / Harmor latency; round 190xx: 11, Harmless's pre-roll; round 190y3: 12, Sawer's FL rate sets; round 190y8: 13, Sawer's rate sets after the state)
                 rollup032Result = "ERROR set-up: a new channel is not at revision 27";
-            else if (rels.size() != 7 || rels[0] != "0.1.33" || rels[1] != "0.1.32" || rels[2] != "0.1.31" || rels[3] != "0.1.30" || rels[4] != "0.1.29" || rels[5] != "0.1.28" || rels[6] != "0.1.27") // (rollup 0.1.34, round 190vo: 0.1.33 first; round 190zz-b: 0.1.29)
+            else if (rels.size() != 8 || rels[0] != "0.1.33" || rels[1] != "0.1.32" || rels[2] != "0.1.31" || rels[3] != "0.1.30" || rels[4] != "0.1.29" || rels[5] != "0.1.28" || rels[6] != "0.1.27" || rels[7] != "0.1.26") // (rollup 0.1.34, round 190vo: 0.1.33 first; round 190zz-b: 0.1.29; round 191k-C: 0.1.26)
                 rollup032Result = "ERROR the release list: " + rels.joinIntoString (" ");
             for (const auto* release : { "0.1.31", "0.1.30", "0.1.28" })
             {
@@ -14643,6 +14666,8 @@ private:
         const auto round191daResult = round191daCheck (round191daLog);
         juce::String round191dBLog; // round 191d sub-round B: Cancel stops a project's reading (src/Round191dBCheck.inc)
         const auto round191dBResult = round191dBCheck (round191dBLog);
+        juce::String round191kcLog; // round 191k-C: Facet EQ band dynamics / Velocity slot in the .lynx, the 0.1.26 copy (src/Round191kCCheck.inc)
+        const auto round191kcResult = round191kcCheck (round191kcLog);
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = undo190spCheck (undo190spLog);
@@ -16469,6 +16494,7 @@ private:
                         && round190zzCResult == "OK" // (round 190zz-C)
                         && round191dBResult == "OK" // (round 191d sub-round B)
                         && round191daResult == "OK" // (round 191d-A)
+                        && round191kcResult == "OK" // (round 191k-C)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -16607,6 +16633,7 @@ private:
                << "round190zzC=" << round190zzCResult << (round190zzCResult == "OK" ? juce::String() : " | " + round190zzCLog.replace ("\n", "; ")) << "\n"
                << "round191dB=" << round191dBResult << (round191dBResult == "OK" ? juce::String() : " | " + round191dBLog.replace ("\n", "; ")) << "\n"
                << "round191da=" << round191daResult << (round191daResult == "OK" ? juce::String() : " | " + round191daLog.replace ("\n", "; ")) << "\n"
+               << "round191kc=" << round191kcResult << (round191kcResult == "OK" ? juce::String() : " | " + round191kcLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -27975,6 +28002,7 @@ private:
 #include "Issues191cCheck.inc" // round 191c: #529 scan bar, #530 menus on mixed-scale monitors
 #include "Round190zxCheck.inc" // round 190zx: 0.1.35 polish (#525, Touch keyboard label, MIDI remote control, eee64a / f3bb83)
 #include "Round190zzShot.inc" // round 190zz: the LYNX side of the Arpeggiator TIME / Time signature pair shots
+#include "Round191kCShot.inc" // round 191k-C: the Velocity slot (Misc tab) pair shots and paint cost
 #include "Round190zzCCheck.inc" // round 190zz-C: OSC, the phone remote, the chat's presence cues and history, support once / monthly
 #include "Round191dBCheck.inc" // round 191d sub-round B (NOTES-SWEEP B19): Cancel stops a project's reading
 #include "Round190zgCCheck.inc" // round 190zg-c: 0.1.35 UX part 3, the look
@@ -27989,6 +28017,7 @@ private:
 #include "Round190yeCheck.inc" // round 190ye: audit batch B13 (UI text, window behaviour), the owner's X1-X4
 #include "Round190yiCheck.inc" // round 190yi: NOTES-SWEEP must-haves (A15a, B33, B38, C19)
 #include "Round191dACheck.inc" // round 191d-A: NOTES-SWEEP must-haves (A15c, B24, C8, C35, A15d)
+#include "Round191kCCheck.inc" // round 191k-C: the project-file parts of 191k-6 / 191k-7 and the 0.1.26 target
 #include "Round190ylCheck.inc" // round 190yl: audit B7 / B8 and 190vp's S owner questions
 #include "Round190ylShot.inc" // round 190yl: its shots
 #include "Safety190zbbShot.inc" // round 190zb_b: crash offer, update channel, settings transfer, safe start, notices, cache

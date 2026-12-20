@@ -366,6 +366,8 @@ struct RackState
     bool hasCutGroups = false;
     // Layer channels (round 164): their notes play their children (RackRenderer::expandLayers)
     bool hasLayers = false;
+    // Round 191k-7: a channel has Live's Velocity slot on (RackRenderer::applyVelocityFx)
+    bool hasVelocityFx = false;
 
     // Mixer: insert processing order and which ones sound with the current solo.
     std::vector<int> mixerOrder;
@@ -1605,6 +1607,7 @@ private:
     float* tapBuffer (int tap, int side) noexcept;
     PieceArray<char, maxChannels> channelSilent;             // channel skipped in this chunk (idle, no notes)
     std::array<NoteMask, maxChannels> heldNotes {};          // keys held on each channel (effects that follow notes: LYNX Tune)
+    std::array<std::uint32_t, maxChannels> velocityRng {};   // round 191k-7: each channel's Velocity slot Random stream
     std::array<std::array<std::atomic<std::uint64_t>, 2>, maxChannels> sounding {};
     std::array<std::atomic<std::uint32_t>, maxChannels> strikes {}; // (noteStrikes; written only by publishSoundingKeys)
     std::array<NoteMask, maxChannels> struckNotes {};        // keys started in this block (a note shorter than a block still shows)
@@ -1746,6 +1749,8 @@ private:
     // Layer channels (round 164): each note event of a Layer is copied to the children it plays (core/Layer.h). The
     // child a Random / Sequential note picked is kept per Layer and key so its "off" reaches the same child.
     void expandLayers (const RackState& state) noexcept;
+    // round 191k-7 (core/VelocityFx.h): the chunk's notes of channels with a Velocity slot through it (Gate drops notes)
+    void applyVelocityFx (const RackState& state) noexcept;
     std::vector<std::int16_t> layerPick; // [channel * 128 + key]: the child, −1 none (maxChannels × 128)
     std::array<int, maxChannels> layerTurn {};
     std::uint32_t layerRandom = 0x2545F491u;

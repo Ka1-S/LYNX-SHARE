@@ -1080,6 +1080,24 @@ struct FreezeState
     bool operator== (const FreezeState&) const = default;
 };
 
+// Round 191k-7 (B-LiveMidiVelocity): Live's Velocity MIDI effect as a channel note-effect slot (core/VelocityFx.h). It
+// changes every note the channel plays — the song's and the pattern's, the Piano roll's preview, the typing keyboard and
+// MIDI input — while it plays, so its Random stays random and the notes keep their own velocities. Live's controls in
+// Live's units: Drive / Compand −1 … 1 (Live's −64 … 64), Random 0 … 64 velocity steps, Out Hi / Out Low 1 … 127, Range
+// 0 … 127 above Lowest 0 … 127, Mode (Clip / Gate / Fixed), Operation (Velocity / Release / Both). `on` = the slot is
+// there (absent = none: every project saved before); `enabled` = Live's device switch. Saved as the channel's
+// "velocityFx" only while on.
+struct VelocityFx
+{
+    bool on = false;
+    bool enabled = true;
+    float drive = 0.0f, compand = 0.0f, random = 0.0f;
+    int outHi = 127, outLow = 1, range = 127, lowest = 1;
+    int mode = 0;      // 0 Clip, 1 Gate, 2 Fixed
+    int operation = 0; // 0 Velocity, 1 Release velocity, 2 Both
+    bool operator== (const VelocityFx&) const = default;
+};
+
 struct ChannelDef
 {
     std::string name;
@@ -1207,6 +1225,9 @@ struct ChannelDef
     // state) start at the phase the song's time gives them, and a new note on a key still sounding ends that key's voice
     // (fr_*); and in the whole-song render of an FL project a note still held one FL tick before the end is released
     // there, as FL's render stops there (Song::flRenderStop, end_lim*).
+    // Also 32 (round 191k-7, B-LiveMidiVelocity): an .als import puts Live's Velocity MIDI effect into the channel's Velocity slot
+    // (VelocityFx, played live: Drive, Compand, Random, Gate and the release velocity apply) instead of writing its
+    // straight line into the clips' notes.
     int engineRev = 32;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
@@ -1306,6 +1327,7 @@ struct ChannelDef
     // samples (51 ms) earlier at 44.1 kHz than FL Studio plays it for a LAME file. Off = FL's timing: every FL import and
     // every project saved before. Saved as the channel's "mp3Gapless" when on.
     bool mp3Gapless = false;
+    VelocityFx velocityFx; // round 191k-7: Live's Velocity as the channel's note-effect slot (saved while on)
     InstanceTag instance; // runtime identity of the channel (never saved)
 
     bool hasKeyRegion() const noexcept { return keyLow > 0 || keyHigh < 127; }
@@ -1626,6 +1648,8 @@ struct EffectSlot
     // that hop as latency to PDC (4096 + 1024 samples; core/Timeprism.h setRevision, spectral::Stft's deferred mode):
     // the same output one hop later, bit for bit, without the ~88x block where Ultra's frame landed. Transporter is
     // flushed at the music's end of an FL project's whole-song render, as FL's render does (Effect::flRenderEnd).
+    // Also 32 (round 191k-6, B-FacetEQ): the Pro-Q 4 translator fills Facet EQ's per-band dynamics (attack / release, external
+    // side chain, Free side-chain filter: FacetEq.h bandAttackParam0 …); below 32 its bands take the global times as before.
     int engineRev = 32;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
