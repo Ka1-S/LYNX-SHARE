@@ -493,6 +493,12 @@ public:
     // freeClock (round 191k-A): FL Studio Mobile's module sample counter at this note (−1 = no Free Run)
     int trigger (int key, float finalPitch, float finalVol, float finalPan, std::int64_t freeClock = -1) noexcept
     {
+        // round 191k-A: with Free Run, a note on a key still sounding ends that key's voice with the end fade (FL 2026's /R
+        // render flr/keep/fr_on_ovl: one voice's level at a time, the old one gone ~440 samples after the new note)
+        if (freeClock >= 0 && (P.freeRun[0] || P.freeRun[1] || P.freeRun[2]))
+            for (int i = 0; i < count; ++i)
+                if (auto& o = voices[(std::size_t) order[(std::size_t) i]]; o.key == key && ! o.proc.released)
+                    o.proc.kill();
         steal();
         if (count >= maxVoices)
             removeAt (0);
@@ -1171,8 +1177,8 @@ public:
         const auto knob = pitchCents.load();
         const auto finalPitch = (float) (100.0 * (k - 60) + (double) knob + (double) nextCents);
         // round 191k-A (ChannelDef::engineRev 32): FLM's Free Run reads the module's sample counter; inside FL's renders
-        // it stands at the song's sample + 460 (FL 2026's /R renders flr/keep/fr_*: the oscillator's phase is locked to
-        // the song's time, 2π f (t + 460 / fs) from the note's own start at the song's sample t; 256 more in one of four)
+        // it stands at the song's sample + 460 (FL 2026's /R renders flr/keep/fr_*: the oscillator's phase is 2π f (t + 460) / fs
+        // at the song's sample t, against the notes' start; one render of six: 690, one FLM tick of 230 samples more)
         const auto freeClock = freeRunLive.load (std::memory_order_relaxed) ? (std::int64_t) std::llround (songSample) + 460 : (std::int64_t) -1;
         const auto slot = engine.trigger (k, finalPitch, (float) (channelVol * (double) initVol),
                                           (float) std::clamp ((double) nextPan + channelPan, -1.0, 1.0), freeClock);

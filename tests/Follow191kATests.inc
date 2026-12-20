@@ -79,6 +79,37 @@ inline std::vector<float> threeOscNote (const std::vector<std::uint8_t>& state, 
         inst->render (l.data() + at, r.data() + at, std::min (256, n - at), 1.0f, 1.0f);
     return l;
 }
+
+// two notes on key 60, the second `gap` samples after the first while the first still sounds; the left output
+inline std::vector<float> threeOscTwice (const std::vector<std::uint8_t>& state, int rev, int gap, int n)
+{
+    using namespace lynx;
+    ChannelDef c;
+    c.instrument = InstrumentKind::threeosc;
+    c.pluginState = state;
+    c.engineRev = rev;
+    auto inst = makeInstrument (InstrumentKind::threeosc);
+    inst->configure (c, 120.0);
+    inst->prepare (44100.0);
+    inst->setSongPosition (0.0);
+    std::vector<float> l ((std::size_t) n, 0.0f), r ((std::size_t) n, 0.0f);
+    inst->noteOn (60, 0.8f);
+    for (int at = 0; at < n; at += 256)
+    {
+        if (at == gap)
+            inst->noteOn (60, 0.8f);
+        inst->render (l.data() + at, r.data() + at, std::min (256, n - at), 1.0f, 1.0f);
+    }
+    return l;
+}
+
+inline double peakOf (const std::vector<float>& x, int from, int to)
+{
+    double m = 0.0;
+    for (int i = from; i < to; ++i)
+        m = std::max (m, (double) std::abs (x[(std::size_t) i]));
+    return m;
+}
 } // namespace follow191ka
 
 TEST (follow191ka_timeprism_frame_spread_is_the_old_output_one_hop_later)
@@ -246,6 +277,16 @@ TEST (follow191ka_three_osc_free_run)
     const auto oa = follow191ka::threeOscNote (v14, 32, 0, 8192), ob = follow191ka::threeOscNote (v14, 32, 10000, 8192);
     const auto qa = follow191ka::phaseAt (oa, hz, 2000, 6000, 0.0), qb = follow191ka::phaseAt (ob, hz, 2000, 6000, 10000.0);
     CHECK (std::abs (std::remainder (qa - qb, 2.0 * 3.141592653589793)) > 0.1); // (free of the song's time: 10000 samples of C5 = 118.65 cycles)
+
+    // a second note on the same key: at 32 with Free Run the first voice ends with the end fade (FL 2026's render
+    // flr/keep/fr_on_ovl: one voice's level once the fade is over); below 32, or without Free Run, both voices play on
+    {
+        const auto one = follow191ka::peakOf (follow191ka::threeOscNote (v15, 32, 0, 8192), 4096, 8192);
+        const auto two = follow191ka::peakOf (follow191ka::threeOscTwice (v15, 32, 2048, 8192), 4096, 8192);
+        CHECK (std::abs (two - one) < 0.02 * one);
+        CHECK (follow191ka::threeOscTwice (v15, 28, 2048, 8192) == follow191ka::threeOscTwice (v14, 28, 2048, 8192));
+        CHECK (follow191ka::threeOscTwice (v14, 32, 2048, 8192) == follow191ka::threeOscTwice (v14, 28, 2048, 8192));
+    }
 
     // the .flp import of an FLM 3x Osc with Free Run on osc 1: version 15 at 32, version 14 below (not listed as lost)
     namespace j = flm190jv;

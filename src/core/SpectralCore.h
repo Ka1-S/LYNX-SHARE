@@ -352,8 +352,8 @@ public:
     // and every output sample is process()'s, one hop later, bit for bit (the same operations in the same order: a
     // frame's pieces never overlap the next frame's, and the input is kept for two frames). Set before prepare().
     //
-    // The owner (Job) splits its spectral edit into passes over the bins: begin() at the frame's start (its settings
-    // then: the frame process() would run in that call), passes(), passUnits (i) (bins), passCost (i) (a guess of the
+    // The owner (Job) splits its spectral edit into passes over the bins: begin (zero) at the frame's start (its settings
+    // then: the frame process() would run in that call; zero: a frame of zeros from skipDeferred()), passes(), passUnits (i) (bins), passCost (i) (a guess of the
     // instructions per bin, to share the work evenly), pass (L, R, i, k0, k1), end() once the frame is done. A pass
     // given L == nullptr is a frame of zeros skipped by skipDeferred(): only what moves with time alone.
     void setDeferred (bool on) noexcept { deferred = on; }
@@ -408,7 +408,12 @@ public:
                 sinceHop = 0;
                 if (pending.active)
                     advance (job, -1);
-                startFrame (job, true);
+                // a frame of zeros: its time-only moves at once (nothing runs between its start and its end but its own
+                // passes, so their order is the one a pending frame's would have; it writes nothing)
+                job.begin (true);
+                for (int p = 0, np = job.passes(); p < np; ++p)
+                    job.pass (nullptr, nullptr, p, 0, job.passUnits (p));
+                job.end();
             }
         }
     }
@@ -507,11 +512,17 @@ private:
         f.olaAt = (readPos + hop) % (size * 2);
         f.count = f.piece = f.unit = 0;
         f.costDone = f.costTotal = 0;
-        job.begin();
+        job.begin (zero);
         const auto add = [&f] (Stage st, int units, int cost, int pass = 0) {
             if (units > 0 && f.count < maxPieces)
                 f.pieces[(std::size_t) f.count++] = { st, units, std::max (cost, 1), pass };
         };
+        if (zero) // (a frame of zeros, finished at the next hop: only the owner's passes, each whole, with no spectrum)
+        {
+            for (int p = 0, np = std::min (job.passes(), maxPieces); p < np; ++p)
+                f.pieces[(std::size_t) f.count++] = { ownerPass, job.passUnits (p), 1, p };
+            return;
+        }
         // (the costs: a quarter instruction per unit, measured with LYNX's x86-64 build; each FFT stage its own piece,
         // as the first stages cost more per butterfly)
         const auto stageCost = [] (int s) { return s == 0 ? 44 : s == 1 ? 54 : s == 2 ? 45 : s == 3 ? 41 : s == 4 ? 39 : 37; };

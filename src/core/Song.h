@@ -1204,8 +1204,9 @@ struct ChannelDef
     // 32 (round 191k-A, FL 2026 /R renders flr/keep/vp_*): an FL Studio Mobile 3x Osc inside FL pans by FLM's own
     // velocity law (NoteTracking::flmPan / flmMid, core/ChannelMiscFx.h trackedPan), linear in the velocity and not
     // clamped at ±1, instead of FL's desktop curve; its oscillators on Free Run (FLM 146…148; LYNX's version-15 3x Osc
-    // state) start at the phase the song's time gives them (fr_*); and in the whole-song render of an FL project a note
-    // still held one FL tick before the end is released there, as FL's render stops there (Song::flRenderStop, end_lim*).
+    // state) start at the phase the song's time gives them, and a new note on a key still sounding ends that key's voice
+    // (fr_*); and in the whole-song render of an FL project a note still held one FL tick before the end is released
+    // there, as FL's render stops there (Song::flRenderStop, end_lim*).
     int engineRev = 32;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth

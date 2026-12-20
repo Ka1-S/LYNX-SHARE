@@ -593,7 +593,7 @@ private:
         const spectral::Stft& s;
         const float* p;
         double bpm;
-        void begin() noexcept { e.frameBegin (s, p, bpm); }
+        void begin (bool zero) noexcept { e.frameBegin (s, p, bpm, zero); }
         int passes() const noexcept { return e.plan.count; }
         int passUnits (int) const noexcept { return e.fBins; }
         int passCost (int i) const noexcept { return e.plan.cost[(std::size_t) i]; }
@@ -601,7 +601,8 @@ private:
         void end() noexcept { ++e.frameIndex; }
     };
 
-    void frameBegin (const spectral::Stft& s, const float* p, double bpm) noexcept
+    // zero: a frame of zeros (rest), whose passes run with no spectrum: the delay times are not needed
+    void frameBegin (const spectral::Stft& s, const float* p, double bpm, bool zero) noexcept
     {
         std::copy (p, p + count, fp.begin());
         fBpm = bpm;
@@ -612,6 +613,12 @@ private:
             plan.cost[(std::size_t) plan.count++] = cost;
         };
         const auto addDelay = [&] {
+            if (zero)
+            {
+                add (delayReadPass, 29);
+                add (delayWritePass, 48);
+                return;
+            }
             const auto hopS = hopSeconds (fHop);
             fMaxFrames = (int) (ringCells / (std::size_t) fBins);
             fKey = { delaySeconds (fp.data(), fBpm), tiltOf (fp[tilt]), sprayOf (fp[spray]), maskOf (fp[mask]),
