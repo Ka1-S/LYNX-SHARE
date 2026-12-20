@@ -341,9 +341,11 @@ TEST (follow191kc_velocity_law_matches_the_import_line_at_drive_and_compand_0)
         std::uint32_t rng = 1;
         CHECK (velfx::map (fx, vel, rng) && vel == (float) v / 127.0f);
     }
-    // Drive pushes towards the ends, Compand below 0 pulls towards the middle; both keep the ends
+    // Drive above 0 bows the line up (louder notes), below 0 down; Compand below 0 pulls towards the middle; all keep the ends
     fx.drive = 0.5f;
-    CHECK (velfx::curve (fx, 0.5) < 0.5 && velfx::curve (fx, 0.0) == 0.0 && velfx::curve (fx, 1.0) == 1.0);
+    CHECK (velfx::curve (fx, 0.5) > 0.5 && velfx::curve (fx, 0.0) == 0.0 && velfx::curve (fx, 1.0) == 1.0);
+    fx.drive = -0.5f;
+    CHECK (velfx::curve (fx, 0.5) < 0.5);
     fx.drive = 0.0f;
     fx.compand = -0.5f;
     CHECK (velfx::curve (fx, 0.25) > 0.25 && velfx::curve (fx, 0.75) < 0.75 && velfx::curve (fx, 0.5) == 0.5);

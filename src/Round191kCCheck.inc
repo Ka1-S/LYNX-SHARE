@@ -66,8 +66,14 @@
         {
             check ("D6 the targets, newest first, down to 0.1.26",
                    olderlynx::releases().joinIntoString (" ") == "0.1.33 0.1.32 0.1.31 0.1.30 0.1.29 0.1.28 0.1.27 0.1.26");
-            const auto plain = olderlynx::forRelease (Song::makeDefault(), "0.1.26");
-            check ("D6 the default song: nothing lost", plain.ok && plain.lost.empty());
+            // the default song: the 0.1.26 step adds no line to the 0.1.27 copy's (those are the older steps')
+            const auto plain = olderlynx::forRelease (Song::makeDefault(), "0.1.26"), plain127 = olderlynx::forRelease (Song::makeDefault(), "0.1.27");
+            juce::StringArray added;
+            for (const auto& l : plain.lost)
+                if (! linesOf (plain127).contains (juce::String (l.text)))
+                    added.add (juce::String (l.text));
+            log << "     default song, 0.1.27 copy: " << linesOf (plain127).replace ("\n", " | ") << "\n";
+            check ("D6 the default song: no 0.1.26 line" + (added.isEmpty() ? juce::String() : " (" + added.joinIntoString (" | ") + ")"), plain.ok && added.isEmpty());
             auto song = Song::makeDefault();
             song.channels[0].misc.levels.volume = 0.5f;
             song.channels[1].sampler.stretchMul = 2;

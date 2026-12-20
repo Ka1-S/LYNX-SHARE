@@ -79,7 +79,7 @@ TEST (parity190jh_facet_auto_threshold_is_hidden_and_off_in_old_projects)
     CHECK (facet::autoThresholdParam0 == facet::paramCount && facet::autoRevisionParam == facet::paramCount + facet::bands
            && facet::dispersionCountParam == facet::paramCount + facet::bands + 1 && facet::puigLawParam == facet::dispersionCountParam + 3
            && facet::wavesLawParam == facet::puigLawParam + 1 && facet::api560LawParam == facet::wavesBandParam0 + facet::bands
-           && facet::storedParamCount == facet::api560GainParam0 + 10); // (190mm: + the Waves design law, rollup step 12; 190mt: + the API-560 law, step 13)
+           && facet::bandAttackParam0 == facet::api560GainParam0 + 10 && facet::storedParamCount == facet::auditionParam + 1 /* (round 191k-6) */); // (190mm: + the Waves design law, rollup step 12; 190mt: + the API-560 law, step 13)
     auto s = makeEffectSlot (EffectKind::facetEq);
     for (int b = 0; b < facet::bands; ++b)
         CHECK (! facet::autoThreshold (s.params, b));
