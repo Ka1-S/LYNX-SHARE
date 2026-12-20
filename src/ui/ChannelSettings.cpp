@@ -7307,11 +7307,15 @@ public:
         if (velocityShown)
         {
             // the left column fits the Operation box's longest choice (its text inset and arrow: Theme.cpp positionComboBoxText)
+            // and the Mode buttons
             int leftW = 66;
             {
+                velOperation.setSize (juce::jmax (66, velOperation.getWidth()), 20); // (its font follows its height: Theme.cpp getComboBoxFont)
                 const auto comboFont = getLookAndFeel().getComboBoxFont (velOperation);
                 for (int i = 0; i < velOperation.getNumItems(); ++i)
-                    leftW = juce::jmax (leftW, (int) std::ceil (juce::GlyphArrangement::getStringWidth (comboFont, velOperation.getItemText (i))) + 42);
+                    leftW = juce::jmax (leftW, (int) std::ceil (juce::GlyphArrangement::getStringWidth (comboFont, velOperation.getItemText (i))) + 44);
+                for (auto& b : velModes) // (and the Mode buttons' words: ru "Фиксировано")
+                    leftW = juce::jmax (leftW, (int) std::ceil (juce::GlyphArrangement::getStringWidth (comboFont, b.getButtonText())) + 20);
                 leftW = juce::jmin (leftW, 110);
             }
             auto vel = section (area.removeFromRight (206 + leftW - 66), tr ("Velocity"));
