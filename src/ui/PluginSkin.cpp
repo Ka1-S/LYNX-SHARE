@@ -449,13 +449,29 @@ bool stretchPictures = [] { // (LYNX_STRETCH_PICTURES=0: drawn direct, for A/B p
 struct BloomPicture
 {
     juce::Image image;
+    juce::Image sprite; // (round 191t: the very sprite it was made from, kept: a sprite key alone can name two looks)
     std::uint64_t used = 0;
+    std::size_t bytes = 0;
+};
+
+// Round 191t: whether the software renderer maps this Graphics to its pixels by a whole-pixel shift only (a placed
+// picture is then copied as the stretch would have drawn it; a fractional shift or a rotation would resample it again)
+struct TranslationPeek : juce::LowLevelGraphicsSoftwareRenderer
+{
+    static bool wholePixelShift (juce::LowLevelGraphicsContext& context)
+    {
+        auto* software = dynamic_cast<juce::LowLevelGraphicsSoftwareRenderer*> (&context);
+        if (software == nullptr)
+            return false;
+        auto& stack = software->*(&TranslationPeek::stack);
+        return stack->transform.isOnlyTranslated;
+    }
 };
 
 bool stretchedFromPicture (juce::Graphics& g, const juce::Image& sprite, std::uint64_t spriteKey, juce::Rectangle<float> dest)
 {
     if (! stretchPictures || ! lynx::ui::paintCache() || dest.getWidth() < 24.0f || g.getInternalContext().getPhysicalPixelScaleFactor() != 1.0f
-        || g.getInternalContext().isVectorDevice())
+        || g.getInternalContext().isVectorDevice() || ! TranslationPeek::wholePixelShift (g.getInternalContext()))
         return false;
     const auto shown = g.getClipBounds().getIntersection (dest.getSmallestIntegerContainer());
     if (shown.isEmpty())
@@ -483,12 +499,16 @@ bool stretchedFromPicture (juce::Graphics& g, const juce::Image& sprite, std::ui
         std::memcpy (&u, &v, sizeof (u));
         return (std::uint64_t) u;
     };
-    // what the picture holds: this sprite, at this size, at this offset from the shown part's integer corner
-    auto key = spriteKey * 0x9e3779b97f4a7c15ull;
+    // what the picture holds: this sprite, at this size, at this offset from the shown part's integer corner. Round 191t:
+    // the sprite's own pixels name it, not only its key (the knob pictures' key leaves some looks out; their cache, emptied
+    // when the last editor closes, never met two of them, while these pictures outlive it)
+    auto key = (spriteKey ^ (std::uint64_t) (std::uintptr_t) sprite.getPixelData()) * 0x9e3779b97f4a7c15ull;
     for (const auto v : { bits (dest.getX() - (float) shown.getX()), bits (dest.getY() - (float) shown.getY()), bits (dest.getWidth()),
                           (std::uint64_t) shown.getWidth() << 20 | (std::uint64_t) shown.getHeight() })
         key = (key ^ v) * 0x100000001b3ull;
     auto found = pictures.find (key);
+    if (found != pictures.end() && found->second.sprite.getPixelData() != sprite.getPixelData())
+        return false; // (another sprite under the same name: drawn direct)
     if (found == pictures.end())
     {
         if (asked.insert (key).second)
@@ -511,20 +531,22 @@ bool stretchedFromPicture (juce::Graphics& g, const juce::Image& sprite, std::ui
             for (auto i = pictures.begin(); i != pictures.end();)
                 if (i->second.used <= median)
                 {
-                    bytes -= (std::size_t) i->second.image.getWidth() * (std::size_t) i->second.image.getHeight() * 4u;
+                    bytes -= i->second.bytes;
                     i = pictures.erase (i);
                 }
                 else
                     ++i;
         }
         BloomPicture made;
+        made.sprite = sprite;
         made.image = juce::Image (juce::Image::ARGB, shown.getWidth(), shown.getHeight(), true, juce::SoftwareImageType());
         {
             juce::Graphics pg (made.image);
             pg.setOpacity (1.0f);
             pg.drawImage (sprite, dest.translated ((float) -shown.getX(), (float) -shown.getY()), juce::RectanglePlacement::stretchToFit);
         }
-        bytes += size;
+        made.bytes = size + (std::size_t) sprite.getWidth() * (std::size_t) sprite.getHeight() * 4u; // (the sprite it keeps counts)
+        bytes += made.bytes;
         found = pictures.emplace (key, std::move (made)).first;
     }
     found->second.used = ++serial;
