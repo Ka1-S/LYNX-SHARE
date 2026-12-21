@@ -2496,6 +2496,18 @@ void MainComponent::resized()
     // round 170e3: the spare room goes to useful things first (a wider output monitor, snap and pattern boxes, song
     // position and hint bar), then a little air between the panels, so no dead zone opens anywhere on a wide window
     auto spare = juce::jmax (0, layoutRoom - used - hintWidth);
+    // round 191u (round 3, item c3): the layout switch beside the menus, from the spare room only (it never sends a panel
+    // to the overflow); without that room it goes to the hint row, below
+    if (discover::layoutSwitch && toolbarLayout.visible && ! handHint)
+    {
+        layoutSwitchButton.setText (tr (discover::layoutShortName (layoutStyle)));
+        const auto need = menuWidth + 12 + juce::jmin (layoutSwitchButton.getIdealWidth (juce::jmin (h, 24)), 130) + 4 - hintWidth;
+        if (need > 0 && spare >= need)
+        {
+            hintWidth += need;
+            spare -= need;
+        }
+    }
     // round 190ss: the panels made wider by hand take what is left, in toolbar order
     if (handOn && toolbarLayout.visible)
         for (const auto& e : toolbarLayout.entries)
@@ -2631,13 +2643,15 @@ void MainComponent::resized()
         const auto menu = column.withY (row1).withHeight (h).removeFromLeft (juce::jmin (menuWidth + 8, column.getWidth()));
         put (menuBar, menu);
         titleArea = column.withY (row1).withHeight (h).withTrimmedLeft (menu.getWidth() + 12).withTrimmedRight (4);
-        placeLayoutSwitch (titleArea); // round 191u (c3)
+        const auto switchUp = placeLayoutSwitch (titleArea, 0); // round 191u (c3): beside the menus when they leave room
         if (titleArea.getWidth() < 60)
             titleArea = {};
         // round 190on (P2): the command palette's magnifier at the hint bar's right end (FL's help line: "Point at
         // anything for help"); the menus' row keeps FL's look
         auto hintRow = column.withY (row2).withHeight (h).reduced (0, 1);
         placePaletteButton (hintRow, true);
+        if (! switchUp) // (else left of the Search field, the hint keeping 190 px: its name, or its icon alone)
+            placeLayoutSwitch (hintRow, 190, true, true);
         placeHintBar (hintRow);
         fixedToolbarArea = juce::Rectangle<int> (column.getX() - 4, 0, column.getWidth() + 8, toolbarHeight - pinRowHeight);
     }
@@ -14719,31 +14733,39 @@ void MainComponent::placePaletteButton (juce::Rectangle<int>& row, bool atRight)
     paletteButton.setVisible (true);
 }
 
-// round 191u (round 3, item c3): the layout switch at the row's left, as wide as its text (at most 130 px), when the row
-// keeps `keep` px after it (the project's name, the hint); else hidden
-void MainComponent::placeLayoutSwitch (juce::Rectangle<int>& row, int keep)
+// round 191u (round 3, item c3): the layout switch at the row's left (or right), as wide as its text (at most 130 px),
+// when the row keeps `keep` px beside it (the project's name, the hint). Short of that: its icon alone (`iconOnly`; the
+// tooltip and the menu name the layout), else hidden. Returns whether it was placed.
+bool MainComponent::placeLayoutSwitch (juce::Rectangle<int>& row, int keep, bool iconOnly, bool atRight)
 {
+    const auto hide = [this] {
+        layoutSwitchButton.setVisible (false);
+        return false;
+    };
     if (! discover::layoutSwitch)
-    {
-        layoutSwitchButton.setVisible (false);
-        return;
-    }
-    layoutSwitchButton.setText (tr (discover::layoutShortName (layoutStyle)));
+        return hide();
     const auto side = juce::jmin (row.getHeight(), 24);
-    const auto width = juce::jmin (layoutSwitchButton.getIdealWidth (side), 130);
-    if (row.getWidth() < width + keep)
+    layoutSwitchButton.setText (tr (discover::layoutShortName (layoutStyle)));
+    auto width = juce::jmin (layoutSwitchButton.getIdealWidth (side), 130);
+    if (row.getWidth() < width + keep && iconOnly)
     {
-        layoutSwitchButton.setVisible (false);
-        return;
+        layoutSwitchButton.setText ({});
+        width = side;
     }
-    layoutSwitchButton.setBounds (row.removeFromLeft (width).withSizeKeepingCentre (width, side));
-    row.removeFromLeft (8);
+    if (row.getWidth() < width + keep)
+        return hide();
+    const auto r = atRight ? row.removeFromRight (width) : row.removeFromLeft (width);
+    layoutSwitchButton.setBounds (r.withSizeKeepingCentre (width, side));
+    atRight ? row.removeFromRight (6) : row.removeFromLeft (8);
     layoutSwitchButton.setVisible (true);
+    return true;
 }
 
 juce::String MainComponent::layoutSwitchForCheck() const
 {
-    return layoutSwitchButton.isVisible() ? tr (discover::layoutShortName (layoutStyle)) : juce::String();
+    if (! layoutSwitchButton.isVisible())
+        return {};
+    return layoutSwitchButton.getButtonText().isEmpty() ? juce::String ("(icon)") : layoutSwitchButton.getButtonText();
 }
 
 juce::PopupMenu MainComponent::layoutSwitchMenu()

@@ -1096,7 +1096,7 @@ private:
     // round 191u (round 3, item c3; extra toolbar.layoutSwitch): "<icon> Pattern" right of the menus; a click: the three
     // layouts and Work like. placeLayoutSwitch takes its width from the row's left (keeping `keep` px), or hides it.
     IconButton layoutSwitchButton { "layoutSwitch", Icon::panelMenu };
-    void placeLayoutSwitch (juce::Rectangle<int>& row, int keep = 60);
+    bool placeLayoutSwitch (juce::Rectangle<int>& row, int keep = 60, bool iconOnly = false, bool atRight = false);
     void showLayoutSwitchMenu();
     juce::PopupMenu layoutSwitchMenu();
     void openMasterAudioEditor (bool newOne);

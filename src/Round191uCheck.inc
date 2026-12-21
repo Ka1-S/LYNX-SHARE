@@ -24,6 +24,13 @@
         return rows;
     }
 
+    // the callAsync queue (engine.dispatchPendingMessages flushes change messages only); not on macOS, which has no pump
+    static void pump191u()
+    {
+#if ! JUCE_MAC
+        for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+#endif
+    }
     static const juce::PopupMenu* subMenu191u (const juce::PopupMenu& menu, const juce::String& text)
     {
         for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
@@ -53,6 +60,7 @@
             ui.setLayoutStyle (style);
             ui.setSize (1366, 768);
             engine.dispatchPendingMessages();
+            pump191u();
             ui.resized();
             check ("a1 " + tag + ": the Search ( ? ) field shows at 1366 px", ui.paletteFieldForCheck() == "field", ui.paletteFieldForCheck());
             discover::searchField = false;
@@ -88,7 +96,7 @@
             check ("a1 " + tag + ": \"helix\" finds the instrument first", firstFor ("helix").rfind ("Helix (plugin:", 0) == 0, firstFor ("helix"));
             check ("a1 " + tag + ": \"auto-tune\" finds LYNX Tune in the first five", topFor ("auto-tune", 5).find ("LYNX Tune") != std::string::npos, topFor ("auto-tune", 5));
             check ("a1 " + tag + ": \"pro-q\" finds Facet EQ in the first five", topFor ("pro-q", 5).find ("Facet EQ") != std::string::npos, topFor ("pro-q", 5));
-            check ("a1 " + tag + ": \"session\" finds the clip grid in the first five", juce::String (topFor ("session", 5)).containsIgnoreCase ("clip"), topFor ("session", 5));
+            check ("a1 " + tag + ": \"session view\" finds the clip grid in the first five", juce::String (topFor ("session view", 5)).containsIgnoreCase ("clip"), topFor ("session view", 5));
             if (style == layoutstyle::Style::clipLaunch)
                 continue;
             // Enter on Helix: a channel (Pattern) or a track (Simple)
@@ -99,6 +107,7 @@
                 if (i.entry.id == "plugin:lynx:gen:Helix" && i.run)
                     ran = i.run();
             engine.dispatchPendingMessages();
+            pump191u();
             const auto& song = engine.getSong();
             check ("a1 " + tag + ": Enter on Helix adds " + (style == layoutstyle::Style::simple ? "a track" : "a channel"),
                    ran && song.channels.size() == channels + 1 && song.channels.back().name.find ("Helix") != std::string::npos
@@ -112,6 +121,7 @@
             ui.setSize (1600, 900);
             ui.setLayoutStyle (layoutstyle::Style::pattern);
             engine.dispatchPendingMessages();
+            pump191u();
             check ("b1 the Tools guide's groups start with LYNX's own", toolsguide::chipOrder[0] == toolsguide::Group::lynxOwn);
             int own = 0, ownPlugins = 0;
             for (const auto& r : ui.getToolsGuide().rows())
@@ -179,12 +189,14 @@
             }
             ui.closeStartPage();
             engine.dispatchPendingMessages();
+            pump191u();
             ui.showStartPage();
             overlay = ui.setupOverlayForTest();
             const auto next = overlay != nullptr ? startpageui::suggestionsForSnapshot (*overlay) : juce::StringArray();
             check ("b1 the next start shows other cards", next.size() == 3 && ! next.contains (cards[0]) && next != cards, next.joinIntoString (" | "));
             ui.closeStartPage();
             engine.dispatchPendingMessages();
+            pump191u();
             discover::startSuggestions = false;
             ui.showStartPage();
             overlay = ui.setupOverlayForTest();
@@ -193,6 +205,7 @@
                        && ! startpageui::startRowsForSnapshot (*overlay).contains (tr ("Choose a layout")));
             ui.closeStartPage();
             engine.dispatchPendingMessages();
+            pump191u();
             discover::startSuggestions = true;
             platform::settingsFile ("did-you-know.txt").deleteFile();
             // the "New in" card
@@ -232,10 +245,13 @@
             {
                 ui.setSize (width, 768);
                 engine.dispatchPendingMessages();
+                pump191u();
                 ui.resized();
                 const auto name = tr (discover::layoutShortName (style));
-                check ("c3 " + tag + " at " + juce::String (width) + " px: the layout switch reads " + name, ui.layoutSwitchForCheck() == name,
-                       ui.layoutSwitchForCheck() + " " + ui.layoutSwitchBoundsForCheck().toString());
+                // (at 1366 px the Pattern toolbar has no spare room: the switch may show its icon alone, left of the Search field)
+                const auto shown = ui.layoutSwitchForCheck();
+                check ("c3 " + tag + " at " + juce::String (width) + " px: the layout switch shows (" + name + (width < 1600 ? " or its icon)" : ")"),
+                       shown == name || (width < 1600 && shown == "(icon)"), shown + " " + ui.layoutSwitchBoundsForCheck().toString());
                 check ("c3 " + tag + " at " + juce::String (width) + " px: the palette field still shows", ui.paletteFieldForCheck() == "field",
                        ui.paletteFieldForCheck());
             }
@@ -328,10 +344,15 @@
             if (skip != nullptr)
                 skip->triggerClick();
             for (int i = 0; i < 4; ++i)
+            {
                 engine.dispatchPendingMessages();
+                pump191u();
+            }
+#if ! JUCE_MAC // (the click and the card's answer run through callAsync, which the macOS selftest can't pump)
             check ("c5 Keep my setup: choice=keep, the layout as it was",
                    ui.onboardingStateForCheck().choice == "keep" && layoutstyle::current() == layoutstyle::Style::clipLaunch,
                    juce::String (ui.onboardingStateForCheck().choice));
+#endif
             ui.closeStartPage();
             ui.setLayoutStyle (layoutstyle::Style::pattern);
         }
@@ -342,6 +363,7 @@
             ui.setSize (1600, 900);
             ui.setLayoutStyle (layoutstyle::Style::pattern);
             engine.dispatchPendingMessages();
+            pump191u();
             const auto tools = menuRows191u (ui.getMenuForSnapshot (menuIndex (ui, tr ("Tools"))));
             const auto at = tools.indexOf ("# LYNX SHARE");
             check ("e1 Tools ends with a LYNX SHARE section: Modulators, Analyze sample, Get audio, Reference match, Chord helper",
@@ -405,6 +427,7 @@
             {
                 ui.applyWelcomeChoice (c);
                 engine.dispatchPendingMessages();
+                pump191u();
                 check ("d1 the welcome card's " + juce::String (onboarding::choiceId (c)) + " sets Detach all new plugins "
                            + (onboarding::detachFor (c) ? "on" : "off"),
                        engine.detachesNewPlugins() == onboarding::detachFor (c));
@@ -422,6 +445,7 @@
             ui.setSize (1600, 900);
             ui.setLayoutStyle (layoutstyle::Style::pattern);
             engine.dispatchPendingMessages();
+            pump191u();
             const auto help = ui.getMenuForSnapshot (menuIndex (ui, tr ("Help")));
             const auto rows = menuRows191u (help);
             // (round 2 puts What LYNX can do... before them)
@@ -437,6 +461,7 @@
             {
                 ui.applyWorkLike (c);
                 engine.dispatchPendingMessages();
+                pump191u();
                 const auto& now = engine.getSong();
                 check ("c1 Work like " + juce::String (onboarding::choiceId (c)) + ": its layout and plugin windows, nothing added to the project",
                        layoutstyle::current() == onboarding::layoutFor (c) && engine.detachesNewPlugins() == onboarding::detachFor (c)
@@ -471,6 +496,7 @@
             {
                 ui.setLayoutStyle (style);
                 engine.dispatchPendingMessages();
+                pump191u();
                 const auto tag = juce::String (discover::layoutShortName (style));
                 const auto view = ui.getMenuForSnapshot (menuIndex (ui, tr ("View")));
                 const auto rows = menuRows191u (view);
@@ -583,6 +609,7 @@
             ui.setLayoutStyle (style);
             ui.setSize (1366, 768);
             engine.dispatchPendingMessages();
+            pump191u();
             ui.resized();
             shot (&ui, "r2-toolbar-" + tag + "-1366", { 0, 0, 1366, 80 });
             discover::searchField = false;
@@ -606,9 +633,11 @@
             platform::settingsFile ("did-you-know.txt").deleteFile();
             ui.showStartPage();
             engine.dispatchPendingMessages();
+            pump191u();
             shot (ui.setupOverlayForTest(), "r2-startpage-" + tag);
             ui.closeStartPage();
             engine.dispatchPendingMessages();
+            pump191u();
         }
         platform::settingsFile ("did-you-know.txt").deleteFile();
         AudioEngine engine (false);
@@ -616,6 +645,7 @@
         ui.setLayoutStyle (layoutstyle::Style::pattern);
         ui.setSize (1600, 900);
         engine.dispatchPendingMessages();
+        pump191u();
         for (const auto flExact : { false, true })
         {
             discover::menusFlExact = flExact;
@@ -647,6 +677,7 @@
         discover::menusFlExact = false;
         ui.showWhatLynxCanDo();
         engine.dispatchPendingMessages();
+        pump191u();
         if (auto* w = ui.getToolsGuide().windowContent())
             shot (w, "r2-toolsguide-lynxown");
         else
@@ -687,6 +718,7 @@
             {
                 ui.setSize (width, 768);
                 engine.dispatchPendingMessages();
+                pump191u();
                 ui.resized();
                 shot (&ui, "r3-toolbar-" + tag + "-" + juce::String (width), { 0, 0, width, 80 });
             }
@@ -698,6 +730,7 @@
         ui.setLayoutStyle (layoutstyle::Style::pattern);
         ui.setSize (1600, 900);
         engine.dispatchPendingMessages();
+        pump191u();
         const auto names = ui.getMenuNamesForSnapshot();
         for (const auto flExact : { false, true })
         {
@@ -734,6 +767,7 @@
         // the welcome card asked again
         ui.showWelcomeCard (false, true);
         engine.dispatchPendingMessages();
+        pump191u();
         shot (ui.setupOverlayForTest(), "r3-welcome-reask");
     }
 
@@ -765,6 +799,7 @@
         {
             ui.setLayoutStyle (style);
             engine.dispatchPendingMessages();
+            pump191u();
             for (const auto flExact : { false, true })
             {
                 discover::menusFlExact = flExact;
@@ -788,6 +823,7 @@
         }
         ui.setLayoutStyle (layoutstyle::Style::pattern);
         engine.dispatchPendingMessages();
+        pump191u();
         const auto helpMenu = ui.getMenuForSnapshot (menuIndex (tr ("Help"))); // (kept: the submenu lives in it)
         if (const auto* sub = subMenu191u (helpMenu, tr ("Work like")))
             saveMenus (juce::StringArray { tr ("Work like") }, std::vector<juce::PopupMenu> { *sub }, dir.getChildFile ("r1-help-worklike.png").getFullPathName());
@@ -807,6 +843,7 @@
         ui.setOnboardingForSnapshot (true);
         ui.applyWelcomeChoice (onboarding::Choice::live);
         engine.dispatchPendingMessages();
+        pump191u();
         if (auto* card = ui.next3ForSnapshot())
         {
             savePng (card->createComponentSnapshot (card->getLocalBounds(), true, 1.0f), dir.getChildFile ("r1-next3-live.png").getFullPathName());

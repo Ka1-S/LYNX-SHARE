@@ -662,7 +662,14 @@ void MainComponent::layoutSimpleToolbar (juce::Rectangle<int> bar, int menuWidth
     for (int i = 0; i < sb::partCount; ++i)
         used += shown[(std::size_t) i] ? widths[(std::size_t) i] + sb::gap : 0;
     // (the hint column keeps FL's width, so the transport capsule sits where FL's transport does: owner decision SG-A)
-    const auto hintWidth = juce::jlimit (minHint, juce::jmax (minHint, 340), toolbar.getWidth() - used);
+    // (round 191u c3: plus the layout switch's room beside the menus, when the bar has it free)
+    auto switchRoom = 0;
+    if (discover::layoutSwitch)
+    {
+        layoutSwitchButton.setText (tr (discover::layoutShortName (layoutStyle)));
+        switchRoom = juce::jmax (0, menuWidth + 12 + juce::jmin (layoutSwitchButton.getIdealWidth (juce::jmin (h, 24)), 130) + 4 - 340);
+    }
+    const auto hintWidth = juce::jlimit (minHint, juce::jmax (minHint, 340 + switchRoom), toolbar.getWidth() - used);
 
     // 1. the menu over the hint bar, as in the FL layout
     {
@@ -670,11 +677,13 @@ void MainComponent::layoutSimpleToolbar (juce::Rectangle<int> bar, int menuWidth
         const auto menu = column.withY (row1).withHeight (h).removeFromLeft (juce::jmin (menuWidth + 8, column.getWidth()));
         put (menuBar, menu);
         titleArea = column.withY (row1).withHeight (h).withTrimmedLeft (menu.getWidth() + 12).withTrimmedRight (4);
-        placeLayoutSwitch (titleArea); // round 191u (c3)
+        const auto switchUp = placeLayoutSwitch (titleArea, 0); // round 191u (c3)
         if (titleArea.getWidth() < 60)
             titleArea = {};
         auto hintRow = column.withY (row2).withHeight (h).reduced (0, 1); // (round 190on: the palette's magnifier at its right end)
         placePaletteButton (hintRow, true);
+        if (! switchUp)
+            placeLayoutSwitch (hintRow, 190, true, true);
         placeHintBar (hintRow);
         fixedToolbarArea = juce::Rectangle<int> (column.getX() - 4, 0, column.getWidth() + 8, toolbarHeight);
     }
