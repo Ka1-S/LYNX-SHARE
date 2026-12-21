@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/SearchQuery.h"
@@ -74,10 +75,15 @@ inline constexpr Synonym synonyms[] {
 
 inline std::string synonymsFor (const std::string& english)
 {
-    const auto low = lower (english);
+    // (run on every palette row at each opening: no lower-case copy, a case-blind search in place)
+    const auto has = [&english] (std::string_view word) {
+        return std::search (english.begin(), english.end(), word.begin(), word.end(), [] (char a, char b) {
+                   return (char) std::tolower ((unsigned char) a) == b;
+               }) != english.end();
+    };
     std::string out;
     for (const auto& s : synonyms)
-        if (low.find (s.lynx) != std::string::npos && out.find (s.also) == std::string::npos)
+        if (has (s.lynx) && out.find (s.also) == std::string::npos)
             out += (out.empty() ? "" : " ") + std::string (s.also);
     return out;
 }

@@ -331,8 +331,10 @@ void MainComponent::addDiscoverPaletteItems (std::vector<PaletteItem>& items)
             };
             out.push_back (std::move (p));
         }
+        for (auto& i : out) // (other apps' words once, here; the rows above are only copied at each opening)
+            if (const auto more = actionsearch::synonymsFor (i.entry.english); ! more.empty())
+                i.entry.also += (i.entry.also.empty() ? "" : " ") + more;
     }
-    items.insert (items.end(), discoverPaletteCache.begin(), discoverPaletteCache.end());
     // Help's How-to cards and web pages are help rows (the same items, tagged as help); every row gets other apps' words
     for (auto& i : items)
     {
@@ -345,6 +347,7 @@ void MainComponent::addDiscoverPaletteItems (std::vector<PaletteItem>& items)
         if (! more.empty())
             i.entry.also += (i.entry.also.empty() ? "" : " ") + more;
     }
+    items.insert (items.end(), discoverPaletteCache.begin(), discoverPaletteCache.end());
 }
 
 // --- the start page's "Did you know" strip (§ b, surface 3) ---------------------------------------------------------------
