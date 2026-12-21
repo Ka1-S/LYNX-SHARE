@@ -25,7 +25,7 @@ LYNX SHARE는 비트와 곡을 만들기 위한 무료 오픈 소스 디지털 �
 • 가벼움: 락프리(lock-free) 오디오 엔진이 채널과 믹서 트랙을 CPU 코어 전체에 분산하고, 쉬고 있는 채널은 건너뛰며, 긴 오디오는 디스크에서 스트리밍합니다.
 • 풍부한 구성: 신스(웨이브테이블, FM, 말렛 악기를 물리 모델로 만든 LYNX Model), 드럼 머신, 샘플러, EQ, 컴프레서, 리미터, 리버브, 딜레이, 피치 보정, 비주얼라이저 등 100개가 넘는 내장 악기와 이펙트, 그리고 모든 노브에 쓸 수 있는 모듈레이터(LFO, 엔벨로프 팔로어, 스텝 시퀀서 등).
 • 내 플러그인 그대로: VST3, CLAP, VST2 악기와 이펙트를 호스팅하며, 플러그인마다 별도의 샌드박스 프로세스에서 실행할 수 있어 플러그인이 크래시가 나도 세션은 멈추지 않습니다.
-• 내 프로젝트: FL Studio 프로젝트(.flp, zip 포함)를 패턴, 노트, 믹서, 오토메이션, 샘플과 함께 엽니다. Ableton Live 11/12 세트(.als)를 Session 클립까지 포함해 열고 저장하며, Bitwig, Studio One, Cubase 등 다른 앱을 위한 DAWproject 파일(.dawproject)도 열고 저장합니다. .flp로 FL Studio에 다시 내보내고, FL Studio Mobile용 .flm 사본도 저장하고, MIDI 파일도 내보내고, FL Studio Mobile 프로젝트(.flm, 일부), GarageBand 프로젝트(.band, 일부), BandLab 프로젝트(.blx, 일부), LMMS 프로젝트(.mmp, .mmpz, 일부)와 MIDI 파일을 가져옵니다. DirectWave, SoundFont, GigaStudio(.gig), 보호되지 않은 Kontakt(.nki) 악기는 DirectWave 채널로 열리고, 동영상 파일은 플레이리스트에 올려 믹스와 함께 내보낼 수 있습니다. LYNX SHARE는 Bitwig 고유의 .bwproject 파일은 열지 못합니다. Bitwig에서 DAWproject로 내보내세요.
+• 내 프로젝트: FL Studio 프로젝트(.flp, zip 포함)를 패턴, 노트, 믹서, 오토메이션, 샘플과 함께 엽니다. Ableton Live 11/12 세트(.als)를 Session 클립까지 포함해 열고 저장하며, Bitwig, Studio One, Cubase 등 다른 앱을 위한 DAWproject 파일(.dawproject)도 열고 저장합니다. .flp로 FL Studio에 다시 내보내고, FL Studio Mobile용 .flm 사본도 저장하고, MIDI 파일도 내보내고, FL Studio Mobile 프로젝트(.flm, 일부), GarageBand 프로젝트(.band, 일부), BandLab 프로젝트(.blx, 일부), LMMS 프로젝트(.mmp, .mmpz, 일부)와 MIDI 파일을 가져옵니다. DirectWave, SoundFont, GigaStudio(.gig), 보호되지 않은 Kontakt(.nki), Decent Sampler(.dspreset), Logic EXS24(.exs) 악기는 DirectWave 채널로 열리고, 동영상 파일은 플레이리스트에 올려 믹스와 함께 내보낼 수 있습니다. LYNX SHARE는 Bitwig 고유의 .bwproject 파일은 열지 못합니다. Bitwig에서 DAWproject로 내보내세요.
 • 트래커 모듈: .mod, .xm, .s3m, .it 파일을 샘플, 패턴, 템포와 함께 열고, 내장 트래커로 노트를 편집합니다.
 • 더 빠른 어레인지: 곡의 부분 전체를 다루는 섹션 레인, 자기 노트를 가진 트랙 클립, CPU를 아끼는 트랙 숨기기와 비활성화, 모든 동작을 찾는 명령 검색, 복사와 붙여넣기가 되는 나란한 프로젝트 두 개.
 • 함께 음악 만들기: 프로젝트를 파일 하나로 보내거나, 최대 세 명의 친구와 실시간으로 편집합니다. 종단 간 암호화됩니다.
@@ -44,7 +44,7 @@ LYNX SHARE는 베타 버전입니다. 아직 다듬어지지 않은 부분이 �
 
 ## What's new
 
-첫 베타 버전인 LYNX SHARE 0.1.34는 LMMS 프로젝트(.mmp, .mmpz)를 열고, 모든 창, 도구, 악기, 이펙트를 설명하며 주요 창 투어가 있는 도구 안내를 더했습니다. 새 기능: 샘플 분석 패널(템포, Camelot 코드가 붙은 키, 길이, 라우드니스를 알려 주고 클릭 한 번으로 프로젝트에 사용), 브라우저의 최근 다운로드, 스테레오 디멘션 코러스 Diptych, Morphine의 Polyphony와 Glide mode 목록. Ableton Live 세트는 MIDI 클립 엔벨로프를 유지합니다. ä, é, 例 같은 문자가 든 이름의 폴더로 내보내기가 이제 되고, 브라우저에 M4A와 AAC 파일이 표시되며, 재생 중에 지운 노트가 더 이상 계속 울리지 않습니다. 새로운 기능: FL Studio 피아노 롤의 Chopper, Live / Reaper 방식의 단축키 세트, LYNX SHARE가 시작을 끝내지 못했을 때의 안전 시작.
+LYNX SHARE 0.1.35는 측정한 모든 테스트에서 0.1.34보다 빠르고(트랙 200개 테스트 프로젝트는 샘플당 명령 수가 17~20 % 줄었습니다), 이제 무음은 비용이 거의 없습니다. FL Studio 프로젝트가 FL에 더 가깝게 들립니다. 템포 오토메이션이 FL의 렌더링과 1샘플 이내로 맞고, FL의 네이티브 제너레이터는 FL이 호출하는 방식대로 렌더링됩니다. 새 기능: 서라운드 마스터(5.1, 7.1, 7.1.4)와 Surround Panner, 멀티채널 내보내기, REAPER 방식의 레이저 편집, 피아노 롤의 FL Studio Infinite notes와 Porta, 이펙트별 Delta listen, 채널 랙 행별 스텝 길이, 이펙트 앞 볼륨 오토메이션, 치찰음 줄이기와 클립 레벨 맞추기, 새로운 키, 템포, 코드 감지기, 휴대폰과 OSC 앱을 위한 선택형 원격 제어. FL Studio로 내보내기는 FL 자체 이펙트를 오토메이션과 함께 씁니다. Decent Sampler와 EXS24 악기, Opus와 WebM 오디오, Live의 바이너리 그루브도 열립니다. 플러그인 창이 바로 열리고 더 적은 작업으로 그려지며, 저장해도 창이 멈추지 않습니다. Windows의 Synth1, 곡이 재생되는 동안의 트랙 뮤트와 솔로 등 여러분의 제보에서 나온 많은 수정이 있습니다.
 
 LYNX SHARE 0.1.33은 기능 릴리스입니다. FL Studio 네이티브 플러그인이 FL Studio를 설치하지 않아도 소리를 내고, 네이티브 이펙트에 팩토리 프리셋이 생겼으며, Playlist에 트랙 고정과 Master 및 리턴 행이 생겼습니다. 그 밖에 스트레치 마커, M4A·AAC 샘플, DirectWave의 SoundFont·.gig·Kontakt .nki 악기, FL Studio의 Save as 창과 이펙트 스위치, 정지 중 CPU 사용량 감소.
 

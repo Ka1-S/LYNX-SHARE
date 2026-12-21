@@ -8,7 +8,7 @@
 Free and open source, for Windows, macOS and Linux. Opens your FL Studio, Ableton Live and FL Studio Mobile projects.</p>
 
 <p align="center">
-  <a href="https://github.com/Ka1-S/LYNX-SHARE/releases"><img src="https://img.shields.io/badge/Download-0.1.34%20beta-d9534f?style=for-the-badge" alt="Download LYNX SHARE"></a>
+  <a href="https://github.com/Ka1-S/LYNX-SHARE/releases"><img src="https://img.shields.io/badge/Download-0.1.35%20beta-d9534f?style=for-the-badge" alt="Download LYNX SHARE"></a>
   <a href="https://apps.microsoft.com/detail/9NQRFBFDCX6N"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="28" alt="Get it from Microsoft"></a>
   <a href="https://discord.gg/7FDWSkKg8j"><img src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the LYNX SHARE Discord"></a>
   <br>
@@ -78,7 +78,7 @@ AGPL-3.0, and is now in **beta**.
 | | |
 |---|---|
 | 🎹 **The FL Studio workflow** | Channel Rack, Piano Roll, Playlist with several arrangements, and a Mixer with up to 500 inserts, sends and sidechain. The default layout, never watered down. |
-| 📂 **Your projects come with you** | Opens `.flp` (also zipped), `.als` (Live 11 and 12), `.flm`, `.dawproject`, GarageBand `.band`, BandLab `.blx`, LMMS `.mmp` / `.mmpz`, tracker modules (`.mod`, `.xm`, `.s3m`, `.it`) and MIDI; exports `.flp`, `.als`, `.dawproject`, `.flm` and MIDI (also from the export window, beside the audio). DirectWave (`.dwp`), SoundFont (`.sf2`, `.sf3`), GigaStudio (`.gig`) and unprotected Kontakt (`.nki`) instruments open as DirectWave channels, and a video file goes on the Playlist. FL Studio's native plugins play on LYNX SHARE's own engines, so a project that uses them plays without FL Studio installed. |
+| 📂 **Your projects come with you** | Opens `.flp` (also zipped), `.als` (Live 11 and 12), `.flm`, `.dawproject`, GarageBand `.band`, BandLab `.blx`, LMMS `.mmp` / `.mmpz`, tracker modules (`.mod`, `.xm`, `.s3m`, `.it`) and MIDI; exports `.flp`, `.als`, `.dawproject`, `.flm` and MIDI (also from the export window, beside the audio). DirectWave (`.dwp`), SoundFont (`.sf2`, `.sf3`), GigaStudio (`.gig`), unprotected Kontakt (`.nki`), Decent Sampler (`.dspreset`) and Logic EXS24 (`.exs`) instruments open as DirectWave channels, and a video file goes on the Playlist. FL Studio's native plugins play on LYNX SHARE's own engines, so a project that uses them plays without FL Studio installed. |
 | 🎛️ **Three layouts, one program** | The Pattern layout by default, a Clip-launch layout in the style of Ableton Live, and a Simple layout that mixes BandLab's one-window style with FL Studio Mobile's. The first start asks where you are coming from and picks one; switch any time in *View › Layout style*. |
 | 🤝 **Make music together** | Send a project to a friend as one file, or work on it live with up to three other people, end-to-end encrypted. |
 | ⚡ **Lightweight** | A lock-free engine that spreads channels and mixer tracks across CPU cores, skips idle channels, renders ahead what you are not playing live and streams long audio from disk. Measured on one Windows PC, while FL's *Thief* demo plays LYNX SHARE 0.1.34 uses 31.8 % of one CPU core and 560 MB of memory (FL Studio 2026: 91.9 % and 910 MB), and opens it in 4.6 s (FL Studio: 6.7 s); [more numbers below](#performance). |
@@ -339,10 +339,13 @@ compensation.
 - **Learn the tools:** *Help › Tools guide...* lists every window, toolbar button, editing tool, instrument and effect
   of your layout with what it is and when to use it, and *Show me* rings it on screen; *Help › Tour of the main windows*
   walks through the main windows in six stops.
-- **Analyse a sample:** *Tools › Analyse sample...* (also in the Browser's and the Playlist's menus) reads a file's
+- **Analyze a sample:** *Tools › Analyze sample...* (also in the Browser's and the Playlist's menus) reads a file's
   tempo, key with its Camelot code, length in bars and loudness, sets them in the project and fits the clip to the
   project's tempo. The Browser's *Recent downloads* lists the audio files that arrive in your Downloads folder, and
-  *Get audio from a link* saves a direct link to an audio file (or an Internet Archive item) and analyses it.
+  *Get audio from a link* saves a direct link to an audio file (or an Internet Archive item) and analyzes it. In the
+  GitHub and website builds (not the Microsoft Store version) it also takes the link of a web page with audio, through a
+  free third-party downloader that LYNX SHARE installs with one click the first time you ask, from its official release and
+  checked against its SHA-256 sums; you are responsible for each site's terms and for copyright.
 - **More than one project:** *File › Open in new window* opens a second project beside the first, and notes, clips,
   patterns, channels and mixer settings copy and paste between them.
 - **Safe by default:** undo on every edit with an undo history, autosave and project versions, *Save a copy for an
@@ -368,7 +371,8 @@ compensation.
 - **Samples and audio clips:** WAV, AIFF, FLAC, OGG, MP3, Opus (`.opus`), WebM / Matroska audio (`.webm`, `.weba`,
   `.mka`: Opus or Vorbis), WavPack (`.wv`), Kontakt `.ncw` and M4A / AAC (`.m4a`, `.aac`: the system's decoder on Windows
   and macOS, ffmpeg on Linux when it is installed), all listed in the Browser.
-  A WAV's cue points and regions show as flags on the clip and can be copied to the Playlist as song markers. SFZ
+  A WAV's cue points and regions, AIFF / AIFC markers and loops, FLAC cue sheets and RF64 / BW64 markers show as flags
+  on the clip and can be copied to the Playlist as song markers. SFZ
   instruments (`.sfz`) are listed too and play on a LYNX Soundfont channel.
 - **Presets:** FL Studio native plugin presets (`.fst`), and third-party plugin presets (`.fxp`, `.fxb` for VST2,
   `.vstpreset` for VST3, `.lynxpreset`) with *Load preset file...* and *Save preset...* in a hosted plugin's preset menu.
@@ -482,7 +486,7 @@ approximated or left out. The original file is never changed: saving writes a `.
 | **LMMS** `.mmp`, `.mmpz` (LMMS 1.2 and 1.3) | ✅ partial | — | Song Editor tracks, patterns and notes, the Beat/Bassline (Pattern) editor as patterns, sample tracks, automation of volume, pan, pitch, mixer levels and tempo, and the FX mixer with its sends. TripleOscillator plays on 3x Osc, AudioFileProcessor on the Sampler, Kicker on LYNX Kick, Sf2 Player on LYNX Soundfont, VeSTige finds the VST plugin; other instruments, LADSPA and most LMMS effects are listed in the import report. |
 | **Tracker modules** `.mod` `.xm` `.s3m` `.it` (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker) | ✅ partial | — | Instruments as Sampler channels with their samples, patterns, the order list as the Playlist, speed and tempo, note volume, pan, delay and cut. Volume and pan changes become the channel's events (MOD and XM), and slides, vibrato, arpeggios and pitch envelopes become the notes' pitch curves; what is left out is counted in the report. The built-in Tracker (*View › Tracker*) edits the notes the tracker way. |
 | **MIDI** `.mid` | ✅ | ✅ | Notes, into or out of the Piano Roll or the whole song. |
-| **LYNX SHARE** `.lynx` | ✅ | ✅ | The native format (JSON), with autosave. *File › Save a copy for an older LYNX...* writes a copy that 0.1.33, 0.1.32, 0.1.31, 0.1.30, 0.1.28 or 0.1.27 can open, and lists what that release loses. |
+| **LYNX SHARE** `.lynx` | ✅ | ✅ | The native format (JSON), with autosave. *File › Save a copy for an older LYNX...* writes a copy that 0.1.33, 0.1.32, 0.1.31, 0.1.30, 0.1.29, 0.1.28 or 0.1.27 can open, and lists what that release loses. |
 
 **Coming from Bitwig Studio?** LYNX SHARE does not open Bitwig's own `.bwproject` files: export a DAWproject from
 Bitwig and open that, and send your song back with *File › Export › DAWproject (.dawproject)...*.
@@ -653,7 +657,7 @@ LYNX SHARE ships **native** plugins inspired by the third-party plugins producer
 ## Download
 
 Get the latest build from the [releases page](https://github.com/Ka1-S/LYNX-SHARE/releases) or the
-[download page](https://lynx-share.com/download/) (`<v>` is the version, e.g. `0.1.34-beta`):
+[download page](https://lynx-share.com/download/) (`<v>` is the version, e.g. `0.1.35-beta`):
 
 | System | File | Notes |
 |---|---|---|
@@ -771,7 +775,7 @@ often and keep backups. What is still missing or
 rough today:
 
 - Not every FL Studio plugin sounds exactly like the original; [`docs/PLUGINS.md`](docs/PLUGINS.md) gives each one a status, from exact to approximate.
-- Many but not all of Live's own devices are converted from `.als` sets, and LYNX SHARE's own instruments and effects are not written into exported sets yet.
+- Many but not all of Live's own devices are converted from `.als` sets. On export, Tetra and Braid go back as Operator and Meld and the translated effects as Live's own, but LYNX SHARE's other instruments and effects are not written into exported sets yet.
 - GarageBand `.band` and BandLab `.blx` import is partial (instrument sounds are replaced by LYNX SHARE's), and the `.blx` reader was tested on made-up projects only.
 - `.flm` import is partial, and the `.flm` export is a copy: instruments FL Studio Mobile does not have keep only their notes (on its MiniSynth), and effects without an FLM module and automation of other targets (the synths' own knobs, third-party plugins) are left out; a window lists them before saving.
 - Tracker module import is partial: some effects and instrument envelopes are not played yet (the import report counts them).

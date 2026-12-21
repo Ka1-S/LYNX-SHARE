@@ -25,7 +25,7 @@ LYNX SHARE是一款免費開源的數位音訊工作站，用來製作節拍和�
 • 輕巧：無鎖音訊引擎將軌道與混音軌分散到所有 CPU 核心，自動略過閒置的軌道，長音訊則直接從硬碟串流讀取。
 • 完整：超過 100 款內建樂器與效果器——合成器（波表、FM，以及LYNX Model的敲擊樂器物理模型）、鼓機、取樣器、EQ、壓縮器、限幅器、殘響、延遲、音準修正、視覺化工具等等——外加可作用於任何旋鈕的調變器（LFO、包絡跟隨器、步進音序器等）。
 • 你的外掛：支援 VST3、CLAP 與 VST2 樂器和效果器，每個外掛都可選擇在獨立的沙箱程序中執行，外掛當掉也不會拖垮整個工作階段。
-• 你的專案：開啟FL Studio專案（.flp，也可以是壓縮檔），包括模式、音符、混音器、自動化和取樣；開啟並儲存Ableton Live 11/12組合（.als），包括Session片段；開啟並儲存DAWproject檔案（.dawproject），可用於Bitwig、Studio One、Cubase等應用程式；可匯出.flp回到FL Studio，也可為FL Studio Mobile儲存.flm副本，並可匯出MIDI檔案；可匯入FL Studio Mobile專案（.flm，部分支援）、GarageBand專案（.band，部分支援）、BandLab專案（.blx，部分支援）、LMMS專案（.mmp、.mmpz，部分支援）和MIDI檔案。DirectWave、SoundFont、GigaStudio（.gig）和未受保護的Kontakt（.nki）樂器會作為DirectWave通道開啟，影片檔案可以放到播放清單上，並與混音一起匯出。LYNX SHARE 不能開啟Bitwig自己的.bwproject檔案，請在Bitwig中匯出DAWproject。
+• 你的專案：開啟FL Studio專案（.flp，也可以是壓縮檔），包括模式、音符、混音器、自動化和取樣；開啟並儲存Ableton Live 11/12組合（.als），包括Session片段；開啟並儲存DAWproject檔案（.dawproject），可用於Bitwig、Studio One、Cubase等應用程式；可匯出.flp回到FL Studio，也可為FL Studio Mobile儲存.flm副本，並可匯出MIDI檔案；可匯入FL Studio Mobile專案（.flm，部分支援）、GarageBand專案（.band，部分支援）、BandLab專案（.blx，部分支援）、LMMS專案（.mmp、.mmpz，部分支援）和MIDI檔案。DirectWave、SoundFont、GigaStudio（.gig）、未受保護的Kontakt（.nki）、Decent Sampler（.dspreset）和Logic EXS24（.exs）樂器會作為DirectWave通道開啟，影片檔案可以放到播放清單上，並與混音一起匯出。LYNX SHARE 不能開啟Bitwig自己的.bwproject檔案，請在Bitwig中匯出DAWproject。
 • Tracker 模組：.mod、.xm、.s3m 和 .it 檔案連同取樣、模式和速度一起開啟，內建的追蹤器可以編輯音符。
 • 更快地編排：用於整段歌曲部分的段落軌、自帶音符的軌道片段、可隱藏或停用軌道以節省 CPU、能找到每個動作的指令搜尋，以及並排開啟兩個專案並可在其間複製貼上。
 • 一起做音樂：把專案作為一個檔案傳出，或與最多三位朋友即時編輯，端對端加密。
@@ -44,7 +44,7 @@ LYNX SHARE 目前為 Beta 版：仍可能有些不夠完善之處，遇到問題
 
 ## What's new
 
-LYNX SHARE 0.1.34 是第一個 beta 版，可以開啟 LMMS 專案（.mmp、.mmpz），並新增工具指南，說明每個視窗、工具、樂器和效果器，還附帶主要視窗導覽。新增：分析取樣面板（速度、帶 Camelot 編碼的調、長度和響度，點一下即可用於專案）、瀏覽器中的最近下載、立體聲維度合唱 Diptych，以及 Morphine 的 Polyphony 和 Glide mode 清單。Ableton Live 套裝會保留 MIDI 片段包絡。匯出到名稱含 ä、é 或 例 等字元的資料夾現在可用，瀏覽器會列出 M4A 和 AAC 檔案，播放時刪除的音符不再持續發聲。新增：FL Studio 鋼琴捲簾的 Chopper、Live / Reaper 風格的快捷鍵方案，以及 LYNX SHARE 未能完成啟動時的安全啟動。
+LYNX SHARE 0.1.35 在每一項測試中都比 0.1.34 更快（200 軌測試專案每個取樣所需的指令減少 17 % 到 20 %），靜音現在幾乎不占資源。FL Studio 專案聽起來更接近 FL：速度自動化與 FL 的渲染相差不超過一個取樣，FL 的原生產生器按 FL 的呼叫方式渲染。新增：環繞聲 Master（5.1、7.1、7.1.4），帶 Surround Panner 和多聲道匯出；REAPER 風格的剃刀編輯；鋼琴捲簾中 FL Studio 的 Infinite notes 和 Porta；每個效果器的 Delta listen；通道機架每列的步長；效果前的音量自動化；抑制齒音和電平匹配片段；新的調、速度和和弦偵測器；以及面向手機和 OSC 應用程式的選用遠端控制。匯出到 FL Studio 會連同自動化寫出 FL 自己的效果器。現在可以開啟 Decent Sampler 和 EXS24 樂器、Opus 和 WebM 音訊以及 Live 的二進位律動。外掛視窗立即開啟，繪製所需的工作更少，儲存也不再讓視窗卡住。根據你們的回報修正了很多問題，其中包括 Windows 上的 Synth1 和歌曲播放時的軌道靜音與獨奏。
 
 LYNX SHARE 0.1.33 是一次功能版本。FL Studio 原生外掛不需安裝 FL Studio 即可發聲，原生效果器有了原廠預設集，Playlist 新增釘選軌道以及 Master 與返回軌列。另有：伸縮標記、M4A 與 AAC 取樣、DirectWave 中的 SoundFont、.gig 和 Kontakt .nki 樂器、FL Studio 的 Save as 視窗和效果開關，以及停止時佔用更少的 CPU。
 
