@@ -2450,8 +2450,10 @@ void MainComponent::resized()
     const auto menuMin = juce::jmin (minHint, menuWidth + 8);
     // round 191u (review): the Search field and the layout switch get their room before the optional panels. The hint
     // column's floor is then the menus with the switch beside them (its first row) and FL's 240 px hint with the field
-    // (its second row): the output monitor shrinks and panels go to » by their priority, as for the menus; the transport's
-    // compact forms below still follow the menus' own floor (a Search field never hides the time display)
+    // (its second row). For it the output monitor shrinks and the display-only panels (Chord, output, working time,
+    // CPU / memory: priority below the File panel's) go to » by their priority; a panel with controls never goes for it,
+    // and the transport's compact forms still follow the menus' own floor. Without that room the field and the switch
+    // take their smaller forms, as before
     auto discoverFloor = 0;
     if (toolbarLayout.visible && ! handHint)
     {
@@ -2469,9 +2471,18 @@ void MainComponent::resized()
         }
     }
     const auto columnMin = juce::jmax (menuMin, discoverFloor);
+    const auto lowestOptional = [&] { // (the shown display-only panel of the lowest priority, -1 none)
+        int lowest = -1;
+        for (int i = 0; i < toolbarlayout::groupCount; ++i)
+            if (visible[(std::size_t) i] && toolbarlayout::groupPriority ((Group) i) < toolbarlayout::groupPriority (Group::file)
+                && (lowest < 0 || toolbarlayout::groupPriority ((Group) i) < toolbarlayout::groupPriority ((Group) lowest)))
+                lowest = i;
+        return lowest;
+    };
+    const auto optionalShown = [&] { return lowestOptional() >= 0; };
     for (int pass = 0; pass < 2 && toolbarLayout.visible; ++pass)
     {
-        if ((! overflowList.empty() || usedNow() + columnMin > layoutRoom) && layoutRoom == room)
+        if ((! overflowList.empty() || (discoverFloor > menuMin && usedNow() + columnMin > layoutRoom && optionalShown())) && layoutRoom == room)
         {
             layoutRoom -= ow;
             // the output monitor gives up to the button's width first (at 1920 px the default then keeps its Chord panel,
@@ -2489,7 +2500,9 @@ void MainComponent::resized()
                 tempoWidth -= fromTempo;
                 widths[(std::size_t) Group::transport] -= fromTime + fromTempo;
             }
-            toolbarlayout::dropUntilFits (visible, widths, gap, layoutRoom, columnMin, compactRecord);
+            toolbarlayout::dropUntilFits (visible, widths, gap, layoutRoom, menuMin, compactRecord);
+            while (discoverFloor > menuMin && usedNow() + columnMin > layoutRoom && optionalShown())
+                visible[(std::size_t) lowestOptional()] = false;
         }
         if (visible[(std::size_t) Group::transport] && usedNow() + menuMin > layoutRoom)
         {
@@ -2569,7 +2582,8 @@ void MainComponent::resized()
     if (secondaryWanted > 0 && ! noTime && visible[(std::size_t) Group::transport])
     {
         const auto need = 4 + secondaryWanted;
-        const auto fromHint = [&] { return juce::jmax (0, hintWidth - juce::jmax (juce::jmax (160, menuWidth + 8), discoverFloor)); };
+        // (the second readout is asked for by hand: it may take the Search field's and the switch's room, round 191u)
+        const auto fromHint = [&] { return juce::jmax (0, hintWidth - juce::jmax (160, menuWidth + 8)); };
         if (spare + fromHint() < need && visible[(std::size_t) Group::chord] && ! overflowList.empty()
             && spare + fromHint() + widths[(std::size_t) Group::chord] + gap >= need)
         {

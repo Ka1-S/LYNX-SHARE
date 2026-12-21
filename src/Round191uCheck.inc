@@ -323,10 +323,13 @@
                 const auto shown = ui.layoutSwitchForCheck();
                 const auto hint = ui.getHintBarForSnapshot().getBounds();
                 if (style == layoutstyle::Style::pattern)
-                    // (round 191u review: the field and the switch get their room before the optional panels, which go
-                    // to » by their priority; FL's hint bar keeps its 240 px)
-                    check ("c3 pattern at " + juce::String (width) + " px: the switch shows (" + name + ") and FL's hint bar keeps 240 px",
-                           shown == name && hint.getWidth() >= 240, shown + " " + ui.layoutSwitchBoundsForCheck().toString() + " hint " + hint.toString());
+                    // (round 191u review: the field and the switch get their room before the display-only panels (Chord,
+                    // output, CPU / memory), which go to » by their priority; FL's hint bar keeps its 240 px. At 1366 px
+                    // those panels may not free enough: the switch may then be its icon, or wait in View › Layout)
+                    check ("c3 pattern at " + juce::String (width) + " px: the switch shows (" + name + (width < 1600 ? ", its icon or in View" : "")
+                               + ") and FL's hint bar keeps 240 px",
+                           (shown == name || (width < 1600 && (shown == "(icon)" || shown.isEmpty()))) && hint.getWidth() >= 240,
+                           shown + " " + ui.layoutSwitchBoundsForCheck().toString() + " hint " + hint.toString());
                 else
                     check ("c3 " + tag + " at " + juce::String (width) + " px: the layout switch shows (" + name + (width < 1600 ? " or its icon)" : ")"),
                            shown == name || (width < 1600 && shown == "(icon)"), shown + " " + ui.layoutSwitchBoundsForCheck().toString());
