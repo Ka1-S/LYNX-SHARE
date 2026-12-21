@@ -149,6 +149,13 @@ inline constexpr std::string_view onSince0135[] = {
     "audioEditor.alternateUndo", "audioEditor.largeUndo",
     "plugins.formatInTitle", // issue #522 (round 190zs): "[VST3]" in plugin windows' titles, visual only; "FL-exact" turns it off
     "rack.stepPreview", // issue #536 (round 191k-B): a step turned on plays its channel once; "FL-exact" turns it off
+    "plugins.popOutButton", // round 191u (d2): a button on docked plugin windows, visual only; "FL-exact" turns it off
+    "toolbar.searchField",  // round 191u (a1): the palette's field, visual only
+    "menus.lynxCategory",   // round 191u (b1): one more group at the top of the plugin menus, visual only
+    "startPage.suggestions", // round 191u (b1): the start page's "Did you know" strip, visual only
+    "toolbar.layoutSwitch",  // round 191u (c3, owner decision O1): a button by the menus, visual only
+    "tips.layoutSuggest",    // round 191u (c4): a notice, at most twice ever
+    "tips.didYouKnow",       // round 191u (f1): a notice, at most one a session
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)
@@ -157,7 +164,8 @@ inline constexpr std::string_view onBefore0132[] = { "general.escCloses", "gener
                                                      "appearance.smoothView" };
 // What FL Studio does: on for the two that are FL's own; every other extra off
 inline constexpr std::string_view onInFlExact[] = { "general.escCloses", "general.startPage",
-                                                    "appearance.smoothView" }; // (issue #501: FL's Playlist and Piano roll glide too)
+                                                    "appearance.smoothView", // (issue #501: FL's Playlist and Piano roll glide too)
+                                                    "menus.flExact" }; // (round 191u: off by default; FL-exact puts the menus back)
 
 // Round 190yl (audit K-lynxExtras d81b3a / 427811 / b44a9d): what the page says about the defaults. On by default and
 // acting on a key, a click, a drag or the wheel (their lines say so; most use one FL Studio leaves unused, Esc clearing the

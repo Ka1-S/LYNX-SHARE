@@ -5061,19 +5061,25 @@ void ChannelRackComponent::openNewGenerator (int row, InstrumentKind kind)
 void ChannelRackComponent::addInstrumentItems (juce::PopupMenu& menu, int insertAt)
 {
     // a new channel at the end (insertAt < 0) or at a row; the list is the one Replace › shows (issue #18)
-    quickpick::addGeneratorMenu (menu, engine, [this, insertAt] (ChannelDef c) {
-        int index = 0;
-        if (filterGroup >= 0 && c.group < 0)
-            c.group = filterGroup;
-        const auto kind = c.instrument;
-        engine.editSong ([&] (Song& s) {
-            c.mixerTrack = newChannelInsert (s, layoutstyle::current()); // (round 190rs D-3: the Master in the Pattern layout, as FL)
-            index = insertAt < 0 ? (s.channels.push_back (c), (int) s.channels.size() - 1) : insertChannel (s, insertAt, c);
-        });
-        selectionAnchor = index;
-        selectRows ({ index }, index);
-        openNewGenerator (index, kind);
-    }, [this, insertAt] { chooseSample (-1, insertAt); }, nullptr, this);
+    quickpick::addGeneratorMenu (menu, engine, [this, insertAt] (ChannelDef c) { addGeneratorChannel (std::move (c), insertAt); },
+                                 [this, insertAt] { chooseSample (-1, insertAt); }, nullptr, this);
+}
+
+void ChannelRackComponent::addGeneratorChannel (ChannelDef c, int insertAt)
+{
+    int index = 0;
+    if (filterGroup >= 0 && c.group < 0)
+        c.group = filterGroup;
+    const auto kind = c.instrument;
+    engine.editSong ([&] (Song& s) {
+        c.mixerTrack = newChannelInsert (s, layoutstyle::current()); // (round 190rs D-3: the Master in the Pattern layout, as FL)
+        index = insertAt < 0 ? (s.channels.push_back (c), (int) s.channels.size() - 1) : insertChannel (s, insertAt, c);
+    });
+    selectionAnchor = index;
+    selectRows ({ index }, index);
+    openNewGenerator (index, kind);
+    if (onGeneratorAdded) // (round 191u f1)
+        onGeneratorAdded();
 }
 
 void ChannelRackComponent::showAddChannelMenu (int insertAt)

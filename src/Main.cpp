@@ -311,6 +311,8 @@ namespace juce { extern std::atomic<juce::uint32> lynxChildProcessStarts; } // (
 #include "ui/GeneratorPresetMenu.h"
 #include "core/GeneratorPresets.h"
 #include "ui/PluginWindow.h"
+#include "core/Discover.h" // round 191u
+#include "core/FeatureMap.h" // round 191u
 #include "platform/NativeEmbed.h"
 #include "ui/Motion.h"
 #include "ui/ShotShowing.h"
@@ -2962,6 +2964,44 @@ public:
                 result = "FAILED";
             }
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round191t=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--menudump191u")) // round 191u (e1): every menu, for the FL-exact menus' golden files (src/UxBench191u.inc)
+        {
+            lynx::discover::menusFlExact = juce::SystemStats::getEnvironmentVariable ("LYNX_MENUDUMP_FLEXACT", {}) == "1";
+            setApplicationReturnValue (menuDump191u (juce::File (args[args.indexOf ("--menudump191u") + 1].unquoted())) ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--uxbench191u")) // round 191u: start page, toolbar, menus and palette build / paint (src/UxBench191u.inc)
+        {
+            const auto i = args.indexOf ("--uxbench191u");
+            setApplicationReturnValue (uxBench191u (juce::File (args[i + 1].unquoted()), i + 2 < args.size() ? args[i + 2].getIntValue() : 15) ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round191ushot")) // round 191u: the discoverability package's pictures (src/Round191uCheck.inc)
+        {
+            setApplicationReturnValue (round191uShot (args[args.indexOf ("--round191ushot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round191utest")) // round 191u: the discoverability package (src/Round191uCheck.inc)
+        {
+            const auto i = args.indexOf ("--round191utest");
+            juce::String log, result;
+            try
+            {
+                result = round191uCheck (log);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round191u=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -9393,11 +9433,20 @@ public:
             return;
         // round 190np: a fresh profile gets the welcome card ("Where are you coming from?"); a profile that had LYNX's
         // settings and never finished the old wizard keeps the old wizard; an answered one gets nothing (core/Onboarding.h)
-        const auto action = lynx::onboarding::startAction (lynx::setupWizardDone(), lynx::onboardui::profileExistedAtStart(),
-                                                           mainWindow->getContent().onboardingStateForCheck().pending);
+        // round 191u (round 3, item c5): a profile set up before the card existed and never answered it is asked once more
+        const auto& onboardState = mainWindow->getContent().onboardingStateForCheck();
+        const auto action = lynx::onboarding::startAction (lynx::setupWizardDone(), lynx::onboardui::profileExistedAtStart(), onboardState.pending,
+                                                           ! onboardState.choice.empty() || fileToOpen != juce::File() || lynx::startupguard::active());
         using StartAction = lynx::onboarding::StartAction;
         if (action != StartAction::none && lynx::platform::testMode())
-            lynx::platform::testModeLog (action == StartAction::welcomeCard ? "setup wizard: welcome card" : "setup wizard");
+            lynx::platform::testModeLog (action == StartAction::welcomeCard ? "setup wizard: welcome card"
+                                         : action == StartAction::reask   ? "setup wizard: welcome card asked again"
+                                                                          : "setup wizard");
+        else if (action == StartAction::reask)
+        {
+            mainWindow->getContent().showWelcomeCard (false, true);
+            startupTrace.mark ("after the window: welcome card asked again");
+        }
         else if (action == StartAction::welcomeCard)
         {
             mainWindow->getContent().showWelcomeCard (true);
@@ -14885,6 +14934,8 @@ private:
         const auto round191nResult = LYNX_SELFTEST_CHECK (round191nCheck (round191nLog));
         juce::String round191pLog; // round 191p: the RAM readout lists the process tree only when it can have changed (src/Round191pCheck.inc)
         const auto round191pResult = LYNX_SELFTEST_CHECK (round191pCheck (round191pLog));
+        juce::String round191uLog; // round 191u: the discoverability package (src/Round191uCheck.inc)
+        const auto round191uResult = LYNX_SELFTEST_CHECK (round191uCheck (round191uLog));
         juce::String round191dBLog; // round 191d sub-round B: Cancel stops a project's reading (src/Round191dBCheck.inc)
         const auto round191dBResult = LYNX_SELFTEST_CHECK (round191dBCheck (round191dBLog));
         juce::String round191kcLog; // round 191k-C: Facet EQ band dynamics / Velocity slot in the .lynx, the 0.1.26 copy (src/Round191kCCheck.inc)
@@ -16731,6 +16782,7 @@ private:
                         && round191mResult == "OK" // (round 191m)
                         && round191nResult == "OK" // (round 191n)
                         && round191pResult == "OK" // (round 191p)
+                        && round191uResult == "OK" // (round 191u)
                         && round191kcResult == "OK" // (round 191k-C)
                         && round191fResult == "OK" // (round 191f, fix 491)
                         && round191sResult == "OK" // (round 191s)
@@ -16877,6 +16929,7 @@ private:
                << "round191m=" << round191mResult << (round191mResult == "OK" ? juce::String() : " | " + round191mLog.replace ("\n", "; ")) << "\n"
                << "round191n=" << round191nResult << (round191nResult == "OK" ? juce::String() : " | " + round191nLog.replace ("\n", "; ")) << "\n"
                << "round191p=" << round191pResult << (round191pResult == "OK" ? juce::String() : " | " + round191pLog.replace ("\n", "; ")) << "\n"
+               << "round191u=" << round191uResult << (round191uResult == "OK" ? juce::String() : " | " + round191uLog.replace ("\n", "; ")) << "\n"
                << "round191kc=" << round191kcResult << (round191kcResult == "OK" ? juce::String() : " | " + round191kcLog.replace ("\n", "; ")) << "\n"
                << "round191f=" << round191fResult << (round191fResult == "OK" ? juce::String() : " | " + round191fLog.replace ("\n", "; ")) << "\n"
                << "round191s=" << round191sResult << (round191sResult == "OK" ? juce::String() : " | " + round191sLog.replace ("\n", "; ")) << "\n"
@@ -28270,6 +28323,8 @@ private:
 #include "Round191mCheck.inc" // round 191m: issues #468 (the input loop guard), #519 (the wheel on Settings sliders), #517 (an upload at quit)
 #include "Round191nCheck.inc" // round 191n: issue #538 (MIDI recorded into the armed track's clip)
 #include "Round191pCheck.inc" // round 191p: the RAM readout lists the process tree only when it can have changed (idle CPU)
+#include "Round191uCheck.inc" // round 191u: the discoverability package (Work like, Layout in View, What's new, pop-out)
+#include "UxBench191u.inc" // round 191u: the package's perf bench (start page, toolbar, menus, palette)
 #include "Round191kCCheck.inc" // round 191k-C: the project-file parts of 191k-6 / 191k-7 and the 0.1.26 target
 #include "Round191fCheck.inc" // round 191f: JUCE fix 491, quitting with a native file dialog open
 #include "Round191sCheck.inc" // round 191s: a refused recording / save / export explains itself (Discord), #506 Discard

@@ -16,8 +16,11 @@ TEST (extras190qk_default_lists)
         CHECK (ids.count (id) == 1 && named.insert (id).second);
     for (const auto id : extras::onBefore0132)
         CHECK (ids.count (id) == 1 && named.insert (id).second);
+    // FL's own: on before 0.1.32 already. Round 191u: menus.flExact is the one switch FL-exact turns on to take LYNX's own
+    // menu sections away (0.1.34's menus); it is off by default
     for (const auto id : extras::onInFlExact)
-        CHECK (ids.count (id) == 1 && extras::defaultOnBefore0132 (id)); // FL's own: on before 0.1.32 already
+        CHECK (ids.count (id) == 1 && (extras::defaultOnBefore0132 (id) || id == "menus.flExact"));
+    CHECK (! extras::defaultOn ("menus.flExact") && ! extras::defaultOnBefore0132 ("menus.flExact") && extras::flExactOn ("menus.flExact"));
     CHECK (std::size (extras::onSince0132) == 13); // (round 190rs: playlist.routingHints; round 190ti: PR #268's veil off, #360)
     // the five turned on are views only (none changes a key, click, file or sound; rollup 0.1.32 step 2 added PR #268's
     // veil; round 190ro took round 190qh's two Mixer views and PR #267's veil out again, below)

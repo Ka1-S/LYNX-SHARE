@@ -96,6 +96,8 @@ public:
     // New-track chooser, as the round + and + Add track) and the Channel rack's sound list, each sound picked making a new
     // Instrument (a sample: Sampler) track, as the chooser's Instrument tile does.
     void addTrackMenuItems (juce::PopupMenu& menu);
+    // round 191u (round 2, item a1): a track playing `c`, as Add track's instrument list adds one (false: not added)
+    bool addInstrumentTrack (ChannelDef c);
     void hideChooser();
     bool isChooserShowing() const noexcept;
     // "Start from" (round 190ch, ui/StartFromPanel.h): LYNX's demo song and the templates, with a preview, over the

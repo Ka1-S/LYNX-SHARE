@@ -840,6 +840,10 @@ public:
     // round 190qh (D2-MX12): the Mixer's selected inserts (a slot LED then acts on all of them); nullptr: this insert only
     std::function<std::vector<int>()> selectedInserts;
     static inline juce::PopupMenu* slotMenuForSnapshot = nullptr;    // the shot routes: the next slot menu goes here instead of opening
+    static inline juce::PopupMenu* addMenuForSnapshot = nullptr;     // (round 191u) the same for an empty slot's add menu
+    // Round 191u (round 2, item a1): `fx` into the insert's first empty slot, its window opened as a menu pick opens it;
+    // the slot's index, -1 when the insert is full
+    int addEffectToFreeSlot (EffectSlot fx);
     // Round 190ce: the slot menu's "Hot-swap in the Browser" (set once by the main window; nullptr: no such item)
     static inline std::function<void (int track, int slot)> onHotSwapSlot;
     // the knob of parameter `param` of effect `slot` (param -1: the slot's Mix), as the Mixer shows and sets it
@@ -1103,6 +1107,8 @@ public:
     }
     int getSelectedTrack() const noexcept { return strips.getSelectedTrack(); }
     EffectsPanel& getEffectsForSnapshot() noexcept { return effects; } // (round 190oa)
+    // round 191u (a1): the command palette's effect rows: into the selected insert's first empty slot (-1: none)
+    int addEffectToSelectedTrack (EffectSlot fx) { return effects.addEffectToFreeSlot (std::move (fx)); }
     // Round 183a: the strips' meters run (they are on screen), and the level one shows.
     bool metersShowing() const { return strips.isShowing(); }
     float shownLevel (int track, int side) const noexcept { return strips.shownLevel (track, side); }

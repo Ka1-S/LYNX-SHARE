@@ -10104,6 +10104,12 @@ void EffectsPanel::showAddMenu (int row)
 
     // the effect lands in the clicked empty slot (FL's slot places, round 170b); returns its index, -1 = not added
     auto place = [this, row] (EffectSlot fx) { return placeEffectAtRow (row, std::move (fx)); };
+    // round 191u (round 2, item b1; extra menus.lynxCategory): LYNX's own effects first, in a "LYNX SHARE" group
+    quickpick::addLynxGroup (menu, engine, std::function<void (EffectSlot)> ([this, place] (EffectSlot fx) {
+                                 const auto at = place (std::move (fx));
+                                 if (at >= 0 && (*slots())[(std::size_t) at].kind == EffectKind::plugin)
+                                     openPluginWindow (at);
+                             }));
 
     // FL's renamed plugins first (issue #11): "1_EQ" renamed in the Browser's Plugin database is added by typing 1
     auto addFx = [this, place] (EffectSlot fx) {
@@ -10142,7 +10148,26 @@ void EffectsPanel::showAddMenu (int row)
     menu.addItem (tr ("Audio editor (record this insert)..."), [this] { openAudioEditorForInsert (engine, track); });
     quickpick::addFolderViewItems (menu, engine); // FL: Categories / Simple / Tree at the bottom
 
+    if (addMenuForSnapshot != nullptr) // (round 191u: the checks read the menu as built, nothing opens)
+    {
+        *addMenuForSnapshot = menu;
+        return;
+    }
     quickpick::showMenu (menu, juce::PopupMenu::Options().withTargetComponent (menuOwner()).withMousePosition(), std::move (picks));
+}
+
+int EffectsPanel::addEffectToFreeSlot (EffectSlot fx)
+{
+    for (int row = 0; row < rowCount(); ++row)
+        if (effectIn (row) < 0)
+        {
+            const auto plugin = fx.kind == EffectKind::plugin;
+            const auto at = placeEffectAtRow (row, std::move (fx));
+            if (at >= 0 && plugin)
+                openPluginWindow (at);
+            return at;
+        }
+    return -1;
 }
 
 int EffectsPanel::placeEffectAtRow (int row, EffectSlot fx)

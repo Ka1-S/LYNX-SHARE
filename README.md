@@ -46,7 +46,8 @@ Free and open source, for Windows, macOS and Linux. Opens your FL Studio, Ableto
 ## What is LYNX SHARE?
 
 LYNX SHARE is a free, open-source digital audio workstation with three layouts in one program. You can switch
-between them at any time in *View › Layout style*; the project stays the same, only the windows change.
+between them at any time with the layout button beside the menus or *View › Layout*; the project stays the same, only
+the windows change.
 
 1. **The Pattern layout** (the default, the FL Studio workflow): you build patterns in the **Channel Rack** and
    **Piano Roll**, arrange them in the **Playlist** and mix in the **Mixer**, with the windows and shortcuts where you
@@ -73,13 +74,31 @@ AGPL-3.0, and is now in **beta**.
 - are making your first song, maybe coming from BandLab, FL Studio Mobile or GarageBand, and want one simple window to start in;
 - want a light DAW (it also runs on a Raspberry Pi 4 or 5 with a 64-bit OS).
 
+## What only LYNX SHARE does
+
+- **One program, three ways to work.** FL Studio's patterns, Ableton Live's clip grid or a simple one-window mode, on
+  the same project. Switch any time with the layout button beside the menus.
+- **Your projects, both ways.** Open and save FL Studio (`.flp`), Ableton Live (`.als`), FL Studio Mobile (`.flm`) and
+  DAWproject files, with a report of what came across.
+- **Built-in instruments of its own.** Helix, a wavetable synth with the Helix+ strip; Tetra, an FM synth; LYNX Model,
+  with physical models of mallets and bells.
+- **Pro effects included.** LYNX Tune (pitch correction), Facet EQ, Apex Limiter, Crest Compressor, Echoform, Epoch Verb
+  and more. A project that used a third-party plugin you don't have gets one of these instead, with its settings.
+- **Edit the notes inside a recording.** The polyphonic note editor moves or retunes one note of a chord in audio.
+  Stems, Convert to MIDI and Smart Tempo are in the same clip menu.
+- **Make music together.** Online sessions for up to four people, end-to-end encrypted.
+- **Find anything.** Press `?` and type: commands, settings, instruments, effects and help.
+- **Every addition has a switch.** One click makes LYNX SHARE behave like FL Studio again.
+
+Not sure where something is? *Help › What LYNX can do...* lists LYNX SHARE's own features, each with *Try it*.
+
 ## Why LYNX SHARE
 
 | | |
 |---|---|
 | 🎹 **The FL Studio workflow** | Channel Rack, Piano Roll, Playlist with several arrangements, and a Mixer with up to 500 inserts, sends and sidechain. The default layout, never watered down. |
 | 📂 **Your projects come with you** | Opens `.flp` (also zipped), `.als` (Live 11 and 12), `.flm`, `.dawproject`, GarageBand `.band`, BandLab `.blx`, LMMS `.mmp` / `.mmpz`, tracker modules (`.mod`, `.xm`, `.s3m`, `.it`) and MIDI; exports `.flp`, `.als`, `.dawproject`, `.flm` and MIDI (also from the export window, beside the audio). DirectWave (`.dwp`), SoundFont (`.sf2`, `.sf3`), GigaStudio (`.gig`) and unprotected Kontakt (`.nki`) instruments open as DirectWave channels, and a video file goes on the Playlist. FL Studio's native plugins play on LYNX SHARE's own engines, so a project that uses them plays without FL Studio installed. |
-| 🎛️ **Three layouts, one program** | The Pattern layout by default, a Clip-launch layout in the style of Ableton Live, and a Simple layout that mixes BandLab's one-window style with FL Studio Mobile's. The first start asks where you are coming from and picks one; switch any time in *View › Layout style*. |
+| 🎛️ **Three layouts, one program** | The Pattern layout by default, a Clip-launch layout in the style of Ableton Live, and a Simple layout that mixes BandLab's one-window style with FL Studio Mobile's. The first start asks where you are coming from and picks one; switch any time with the layout button beside the menus or in *View › Layout*. |
 | 🤝 **Make music together** | Send a project to a friend as one file, or work on it live with up to three other people, end-to-end encrypted. |
 | ⚡ **Lightweight** | A lock-free engine that spreads channels and mixer tracks across CPU cores, skips idle channels, renders ahead what you are not playing live and streams long audio from disk. Measured on one Windows PC, while FL's *Thief* demo plays LYNX SHARE 0.1.34 uses 31.8 % of one CPU core and 560 MB of memory (FL Studio 2026: 91.9 % and 910 MB), and opens it in 4.6 s (FL Studio: 6.7 s); [more numbers below](#performance). |
 | 🔒 **Free, private, clean-room** | No price, no account, no subscription, no telemetry, and nothing goes online before you say so. Everything is written from scratch: no Image-Line or Ableton code is in it. |
@@ -142,7 +161,7 @@ insert to any hardware output.
   <img src="docs/img/clip-launch.png" alt="The Clip-launch layout: a clip grid with scenes next to the Playlist" width="100%">
 </p>
 
-*View › Layout style › Clip-launch layout* adds an Ableton Live-style clip grid next to the arrangement: tracks are
+*View › Layout › Clip-launch (Ableton Live)* adds an Ableton Live-style clip grid next to the arrangement: tracks are
 columns, scenes are rows. Clips have launch modes, quantization, legato, loop and follow actions, and a selected clip
 opens in a Clip View with Live 12's MIDI tools. Under the grid there is a Session mixer with return tracks, sends, a
 crossfader and Live's Solo / Cue (a Cue Out for your headphones). The Device View shows instrument, audio-effect and
@@ -154,7 +173,7 @@ does. The Pattern layout stays the default, and nothing is taken away from it.
 
 ### The Simple layout, in the style of BandLab and FL Studio Mobile
 
-*View › Layout style › Simple layout* mixes BandLab's approachable one-window style with the way FL Studio Mobile
+*View › Layout › Simple (BandLab)* mixes BandLab's approachable one-window style with the way FL Studio Mobile
 works: the tracks and the timeline in one window, loops and pads, and quick recording. FL Studio Mobile projects
 (`.flm`) open in it too.
 

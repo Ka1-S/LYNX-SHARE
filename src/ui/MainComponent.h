@@ -71,8 +71,80 @@ struct Changes;
 struct State;
 } // namespace gamepad
 
+// Round 191u (perf): an IconButton kept as a picture without transparency. `backdrop` draws what its parent paints under
+// it (in the parent's coordinates); that is drawn into the picture with the button, so a frame copies RGB pixels instead
+// of blending transparent ones. The button itself stays non-opaque (an opaque one would cut its area out of the parent's
+// clip, which made the parent's rounded fills cost more than the copy saves). The parent redraws the picture when what it
+// paints there changes (MainComponent::refreshButtonBackdrops); a repaint, a new size or a new scale draw it again.
+class BackdropIconButton final : public IconButton
+{
+public:
+    using IconButton::IconButton;
+    void setBackdrop (std::function<void (juce::Graphics&)> painter)
+    {
+        backdrop = std::move (painter);
+        if (backdrop != nullptr)
+            setCachedComponentImage (new Picture (*this));
+        else
+            setBufferedToImage (false);
+        repaint();
+    }
+
+protected:
+    void paint (juce::Graphics& g) override
+    {
+        if (backdrop != nullptr)
+        {
+            const juce::Graphics::ScopedSaveState saved (g);
+            g.addTransform (juce::AffineTransform::translation ((float) -getX(), (float) -getY()));
+            backdrop (g);
+        }
+        IconButton::paint (g);
+    }
+
+private:
+    std::function<void (juce::Graphics&)> backdrop;
+    struct Picture final : public juce::CachedComponentImage
+    {
+        explicit Picture (juce::Component& c) : owner (c) {}
+        void paint (juce::Graphics& g) override
+        {
+            const auto scale = g.getInternalContext().getPhysicalPixelScaleFactor();
+            const auto bounds = owner.getLocalBounds();
+            const auto pixels = (bounds.toFloat() * scale).getSmallestIntegerContainer();
+            if (pixels.isEmpty())
+                return;
+            if (image.isNull() || image.getBounds() != pixels)
+            {
+                image = juce::Image (juce::Image::RGB, pixels.getWidth(), pixels.getHeight(), true);
+                valid = false;
+            }
+            if (! valid)
+            {
+                juce::Graphics picture (image);
+                picture.addTransform (juce::AffineTransform::scale (scale));
+                owner.paintEntireComponent (picture, true);
+                valid = true;
+            }
+            g.setColour (juce::Colours::black.withAlpha (owner.getAlpha()));
+            g.drawImageTransformed (image, juce::AffineTransform::scale ((float) bounds.getWidth() / (float) image.getWidth(),
+                                                                         (float) bounds.getHeight() / (float) image.getHeight()), false);
+        }
+        bool invalidateAll() override { valid = false; return true; }
+        bool invalidate (const juce::Rectangle<int>&) override { valid = false; return true; }
+        void releaseResources() override { image = {}; valid = false; }
+        juce::Component& owner;
+        juce::Image image;
+        bool valid = false;
+    };
+};
+
 class LyricsPanel;
 class NotesPanel;
+namespace startpageui
+{
+struct Host; // ui/StartPage.h (round 191u)
+}
 namespace toolsguide
 {
 class Guide; // ui/ToolsGuide.h (round 190vg)
@@ -278,7 +350,9 @@ public:
     // --- round 190np: first-run onboarding (core/Onboarding.h, ui/Onboarding.h, ui/MainOnboarding.cpp) ---------------------
     // The welcome card ("Where are you coming from?"): at the first start of a fresh profile, and from Help › Welcome...
     // in every layout. `firstRun`: the background plugin scan starts and the answer is what setup-done.txt records.
-    void showWelcomeCard (bool firstRun);
+    // reask (round 191u c5): the card asked once more of a profile set up before it existed ("Keep my setup" first); the
+    // start page follows any answer when it is on
+    void showWelcomeCard (bool firstRun, bool reask = false);
     // Issue #252 (round 190oq, LYNX extra; core/StartPage.h): the start page over the window — recent projects and
     // templates; at start-up when switched on (never over the welcome card), and File › Start page... at any time.
     void showStartPage();
@@ -291,6 +365,30 @@ public:
     // A choice (Choice::none = Skip / × / Esc): its layout through the runtime switch (as View › Layout style), its starter,
     // then the "Next: 3 things" card. Skip changes nothing (the Pattern layout).
     void applyWelcomeChoice (onboarding::Choice choice);
+    // Round 191u (item c1): Help › Work like ▸ and the Try it of the "Three ways to work" entry. The choice's layout and its
+    // plugin-window default (onboarding::detachFor), remembered as the welcome card's answer; never a starter, a tour or the
+    // Next-3 card (the project stays as it is). A hint says what changed.
+    void applyWorkLike (onboarding::Choice choice);
+    juce::PopupMenu workLikeMenu();
+    // Round 191u (item d1): FL's "Detach all new plugins" (Settings › General), set and saved as the Settings page does
+    void setDetachNewPlugins (bool on);
+    // Round 191u (item b3): the "What's new" notice, once per version; `running` / `lastSeen` override the app's version and
+    // the profile's whats-new-shown.txt for checks (empty: the real ones). Returns the feature ids it listed.
+    juce::StringArray showWhatsNewForCheck (const juce::String& running, const juce::String& lastSeen) { return whatsNew (running, lastSeen, true); }
+    // Round 191u: a FeatureMap entry's Try it (core/FeatureMap.h); false when it has none or it is unknown
+    bool runTryIt (const std::string& tryIt);
+    // Round 191u (round 2, ui/MainDiscover.cpp): a built-in instrument / effect by its English name, as this layout adds one
+    // (a channel, a Simple track; an effect into the selected insert's first empty slot); false: unknown or not added
+    bool addBuiltinPlugin (const std::string& english, bool instrument);
+    void addInstrumentFromPalette (ChannelDef c);
+    bool addEffectFromPalette (EffectSlot fx, const juce::String& name);
+    // Help › What LYNX can do...: the Tools guide on its "LYNX's own" group
+    void showWhatLynxCanDo();
+    // Help › What's new in this version... (and the notice's button): the "New in <version>" card, the entries newer than
+    // `lastSeen` ("" = this version's); overrides for checks. Returns the card (in its tool window).
+    juce::Component* showWhatsNewCard (const juce::String& runningOverride = {}, const juce::String& lastSeenOverride = {});
+    // the Tools guide's openers ("panel:", "action:", "window:"), also a Try it's
+    void openGuideTarget (const std::string& what);
     void showGettingStarted(); // Help › Getting started: the Next-3 card of the remembered choice (or of this layout)
     void hideGettingStarted();
     // Help › First-song tour in every layout (the Simple layout first; round 190rs G-11: from another layout it asks before
@@ -316,6 +414,7 @@ public:
     bool mixerShownForCheck() const { return workspace.isPanelVisible (workspace::Panel::mixer); }
     bool panelShownForCheck (workspace::Panel panel) const { return workspace.isPanelVisible (panel); } // (round 190qp)
     void hidePanelForCheck (workspace::Panel panel) { workspace.hide (panel); refreshPanelButtons(); }
+    void showPanelForCheck (workspace::Panel panel) { showPanel (panel); } // (round 191u)
     void updateOnboarding(); // the song or the view changed: the Next-3 ticks and the empty-state hint
     // --demo (ui/DemoMode.cpp): the Remote Control API's ui.* / session.* operations, run on the message thread
     juce::var handleDemoOp (const juce::String& op, const juce::var& args);
@@ -529,12 +628,46 @@ private:
     void showActionSearch (bool pinPick = false);
     std::vector<PaletteItem> commandPaletteItems(); // round 190on (P2): what the command palette lists
     void addContextMenusToPalette (std::vector<PaletteItem>& items); // round 190zg-b (K-a11yKeyboard 8571de)
+    void nameContextPluginRows (std::vector<PaletteItem>& items, std::size_t from, const juce::String& base, const juce::String& subject); // (round 191u)
+    // round 191u (round 2, item a1): the plugin / guide / layout rows (built on the palette's first open, kept while the
+    // stamp holds: layout, plugin count, language), Help's rows tagged as help, other apps' words on every row
+    void addDiscoverPaletteItems (std::vector<PaletteItem>& items);
+    // round 191u (round 2, item b1): the start page's "Did you know" strip (ui/MainDiscover.cpp), and core/FeatureMap.h's
+    // bit for the layout in use
+    void addStartPageSuggestions (startpageui::Host& host);
+    unsigned featureLayoutBit() const;
+public:
+    // round 191u (round 3, items c4 and f1; ui/MainDiscover.cpp): "Coming from Ableton Live?" and the "Did you know" tips.
+    // noteLiveSignal: an .als opened (strong: at once) or a free Live key (the second in a session); noteTipSignal: one of
+    // core/FeatureMap.h tipTriggers' signals. A tip that may not show yet (10 minutes, playing) waits for tipTick().
+    void noteLiveSignal (bool strong);
+    bool maybeSuggestLayout();
+    void noteTipSignal (const std::string& signal);
+    bool maybeShowTip (const std::string& featureId);
+    void tipTick();
+    bool tipsBusy() const;
+    int liveKeyPresses = 0;
+    std::map<std::string, int> tipSignalCounts;
+    bool didYouKnowShown = false;
+    std::string pendingTip;
+    double tipSessionStartMs = juce::Time::getMillisecondCounterHiRes();
+    std::int64_t todayOverrideForCheck = -1; // (checks: the day number used instead of today's)
+    double secondsSinceStartOverrideForCheck = -1.0;
+private:
+    std::vector<PaletteItem> discoverPaletteCache;
+    juce::String discoverPaletteStamp;
     double lastPaletteOpenMs = 0.0;                 // (how long the last open took: --snapshot)
     bool indexingMenusForPalette = false;           // (getMenuForIndex leaves the Add menu's generator tree out meanwhile)
 public:
     ActionSearchOverlay* actionSearchForSnapshot() const { return actionSearch.get(); }
     double paletteOpenMsForSnapshot() const noexcept { return lastPaletteOpenMs; }
     juce::Component& paletteButtonForSnapshot() noexcept { return paletteButton; }
+    // round 191u (a1, checks): "field" (the "Search ( ? )" field shown), "icon" (the magnifier alone) or "" (hidden)
+    juce::String paletteFieldForCheck() const { return ! paletteButton.isVisible() ? juce::String() : paletteFieldLook ? "field" : "icon"; }
+    // round 191u (c3, checks): the layout switch's text when shown ("" hidden), and its menu
+    juce::String layoutSwitchForCheck() const;
+    juce::PopupMenu layoutSwitchMenuForCheck() { return layoutSwitchMenu(); }
+    juce::Rectangle<int> layoutSwitchBoundsForCheck() const { return layoutSwitchButton.getBounds(); }
     void closeActionSearchForSnapshot() { actionSearch = nullptr; } // (the box goes at once, not on the next message)
 private:
     std::unique_ptr<ActionSearchOverlay> actionSearch;
@@ -1038,8 +1171,32 @@ private:
     // FL's toolbar "Open audio editor / New audio editor" (round 190mv, DF-35; capture 190mv A9): left = the Master's audio
     // editor (Edison into the Master's first empty slot, or the one there), right = a new one
     IconButton audioEditorButton { "audioEditor", Icon::scissors };
-    IconButton paletteButton { "commandPalette", Icon::search }; // round 190on (P2): beside the menus, opens the command palette
-    void placePaletteButton (juce::Rectangle<int>& row, bool atRight = false); // (takes its square from the row, or hides it)
+    BackdropIconButton paletteButton { "commandPalette", Icon::search }; // round 190on (P2): beside the menus, opens the command palette
+    bool paletteFieldLook = false; // round 191u (a1): the button is drawn as the "Search ( ? )" field (not flat)
+    // (takes its square, or the Search field, from the row, or hides it; the row keeps `fieldKeep` px beside the field and
+    // `iconKeep` beside the magnifier: FL's hint bar keeps its 240 px, round 191u)
+    // (round 191u) the Search field's and the layout switch's text widths for the toolbar's floor, measured once per text,
+    // height and font (text measuring is the costly part of a layout)
+    struct IdealWidthMemo
+    {
+        juce::String text;
+        int height = -1, width = 0;
+        float fontHeight = -1.0f;
+    };
+    IdealWidthMemo searchWidthMemo, switchWidthMemo, searchPlaceMemo, switchPlaceMemo;
+    static int memoIdealWidth (IdealWidthMemo& memo, const IconButton& button, const juce::String& text, int height); // (`text`: the one just set)
+    void placePaletteButton (juce::Rectangle<int>& row, bool atRight = false, int fieldKeep = 150, int iconKeep = 40);
+    // round 191u (round 3, item c3; extra toolbar.layoutSwitch): "<icon> Pattern" right of the menus; a click: the three
+    // layouts and Work like. placeLayoutSwitch takes its width from the row's left (keeping `keep` px), or hides it.
+    BackdropIconButton layoutSwitchButton { "layoutSwitch", Icon::panelMenu };
+    // round 191u (perf): the two buttons above draw paint()'s pixels under them into their pictures (BackdropIconButton);
+    // paint() redraws those pictures when the colours or the band change (a new layout places them again, which does too)
+    bool paintingBackdrop = false;
+    std::uint64_t buttonBackdropKey = 0;
+    void refreshButtonBackdrops();
+    bool placeLayoutSwitch (juce::Rectangle<int>& row, int keep = 60, bool iconOnly = false, bool atRight = false);
+    void showLayoutSwitchMenu();
+    juce::PopupMenu layoutSwitchMenu();
     void openMasterAudioEditor (bool newOne);
     IconButton playButton { "play", Icon::play };
     IconButton stopButton { "stop", Icon::stop };
@@ -1382,7 +1539,13 @@ public:
     juce::PopupMenu presetsMenuForSnapshot() { juce::PopupMenu m; addPresetItems (m); return m; }
     toolbar::CustomizePanel* customizeForSnapshot() const noexcept { return customizeDialog.getComponent(); }
     // round 190tr (#300, src/Round190trCheck.inc): the palette's list, and a bar menu as LYNX builds it (no user edits)
-    std::vector<PaletteItem> paletteItemsForCheck() { return commandPaletteItems(); }
+    std::vector<PaletteItem> paletteItemsForCheck() { return commandPaletteItems(); } // (what opening the palette builds)
+    std::vector<PaletteItem> paletteItemsFullForCheck() // round 191u: with the rows a search adds (ActionSearchOverlay::moreItems)
+    {
+        auto items = commandPaletteItems();
+        addDiscoverPaletteItems (items);
+        return items;
+    }
     juce::PopupMenu barMenuForCheck (int index, const juce::String& name) { return buildBarMenu (index, name); }
     toolbar::CustomizePanel::Host customizeHostForSnapshot() { return customizeHost(); }
     void openPlayedInstrumentForSnapshot() { openPlayedInstrument(); }
@@ -1664,6 +1827,8 @@ private:
     bool maybeShowWindowTip (onboarding::Tip tip, juce::Component* window);
     juce::Component* guideAnchor (howto::Window w);
     void showWhatsNewNotice();
+    juce::StringArray whatsNew (const juce::String& running, const juce::String& lastSeen, bool force);
+    void addLayoutStyleSubmenu (juce::PopupMenu& menu, bool flExact); // round 191u (c2): View's "Layout: <name>" or 0.1.34's "Layout style"
     void showChangedDefaultsNotice(); // round 190zb_b (audit J-profile 244538)
     void windowTipTick();
     bool windowTipsPending() const noexcept;

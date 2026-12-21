@@ -68,6 +68,11 @@ juce::String deferredAttachCheck (juce::String& log);
 // is made from the message loop after that frame was painted and then fills the frame at its own size. "OK" or "ERROR ...",
 // the steps in `log`; `loadingPng` (optional): a picture of the frame while it loads.
 juce::String loadingFrameCheck (juce::String& log, const juce::File& loadingPng = {});
+// Round 191u (item d2): --selftest "round191u"'s part for the pop-out button. A stand-in plugin's window opens docked (when
+// docking is on here: Windows, or LYNX_DOCKED_PLUGINS=1); its title strip's pop-out button detaches it, the detached window's
+// "Dock back" docks it again, and with the extra off the docked title has no button. Where docking is off, only that the
+// detached window offers no "Dock back". `shots` (optional): the docked title and the detached header as PNG files there.
+juce::String popOutCheck (juce::String& log, const juce::File& shots = {});
 // Closes now the windows whose plugin is no longer in the song (removed, replaced, its channel deleted); a timer
 // also does it on its own while a window is open.
 void closeOrphans();

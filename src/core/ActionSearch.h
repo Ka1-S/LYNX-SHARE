@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/SearchQuery.h"
@@ -26,7 +27,10 @@
 namespace lynx::actionsearch
 {
 // what an entry is (the palette groups nothing by it: it only tells the row's tag and how it runs)
-enum class Kind : std::uint8_t { action, menu, extra, setting, recent };
+// round 191u (round 2, § a1): plugin (a built-in or installed instrument / effect: Enter adds it), guide (a Tools-guide
+// row or a FeatureMap entry: Enter runs its Show me / Try it), help (a How-to card or a page of the site), layout (Enter
+// switches to it)
+enum class Kind : std::uint8_t { action, menu, extra, setting, recent, plugin, guide, help, layout };
 
 struct Entry
 {
@@ -38,6 +42,9 @@ struct Entry
     Kind kind = Kind::action;
     bool enabled = true;   // a menu item that can't run now: listed greyed
     std::string state;     // a switch's state as shown ("on" / "off"), or ""
+    std::string also = {}; // (round 191u) more words it is found by, never shown: other apps' names (synonymsFor)
+    std::string name = {}; // (round 191u) the thing it acts on, when the text says what it does ("Add Helix": "Helix"):
+                           // typing that name whole ranks it first, as a row named so would
 };
 
 inline std::string lower (std::string s)
@@ -45,6 +52,42 @@ inline std::string lower (std::string s)
     for (auto& c : s)
         c = (char) std::tolower ((unsigned char) c);
     return s;
+}
+
+// Round 191u (round 2, § a1): the words of other apps that find LYNX's own names. An entry whose English names one of
+// these things gets the other app's words in Entry::also (searched, never shown): "session view" finds the clip grid,
+// "auto-tune" LYNX Tune, "pop out" the Detached item. Plain lower-case English; the match is on the entry's English.
+struct Synonym
+{
+    const char* lynx; // a word or phrase in the entry's English (lower case)
+    const char* also; // what other apps call it
+};
+inline constexpr Synonym synonyms[] {
+    { "clip grid", "session view session" },
+    { "clip-launch", "session view ableton live" },
+    { "playlist", "arrangement view arrangement timeline" },
+    { "patcher", "device view rack chain" },
+    { "detached", "float floating pop out undock" },
+    { "detach", "float floating pop out undock" },
+    { "lynx tune", "auto-tune autotune pitch correction melodyne" },
+    { "facet eq", "pro-q proq parametric eq" },
+    { "channel rack", "step sequencer drum rack" },
+    { "mixer", "console" },
+};
+
+inline std::string synonymsFor (const std::string& english)
+{
+    // (run on every palette row at each opening: no lower-case copy, a case-blind search in place)
+    const auto has = [&english] (std::string_view word) {
+        return std::search (english.begin(), english.end(), word.begin(), word.end(), [] (char a, char b) {
+                   return (char) std::tolower ((unsigned char) a) == b;
+               }) != english.end();
+    };
+    std::string out;
+    for (const auto& s : synonyms)
+        if (has (s.lynx) && out.find (s.also) == std::string::npos)
+            out += (out.empty() ? "" : " ") + std::string (s.also);
+    return out;
 }
 
 // --- folding: UTF-8 text -> lower-case code points without accents ---------------------------------------------------
@@ -191,15 +234,21 @@ inline int rankOf (const Entry& e, const std::string& query)
             words.push_back (q.substr (at, end - at));
         at = end + 1;
     }
-    const auto all = text + U" | " + english + U" | " + fold (e.where) + U" | " + fold (e.keys) + U" | " + fold (e.id) + U" | " + fold (e.state);
+    const auto all = text + U" | " + english + U" | " + fold (e.where) + U" | " + fold (e.keys) + U" | " + fold (e.id) + U" | " + fold (e.state)
+                     + (e.also.empty() ? std::u32string() : U" | " + fold (e.also));
     const auto everyWord = std::all_of (words.begin(), words.end(), [&all] (const auto& w) { return contains (all, w); });
     if (everyWord)
     {
+        // round 191u (a1): the whole name typed ("helix" -> Helix itself, before "Helix wavetable synth"); a menu row of the
+        // same name (Channel > Insert > ... > Helix) ranks as a prefix, after it
+        if (e.kind != Kind::menu && (text == q || english == q || (! e.name.empty() && fold (e.name) == q)))
+            return 0;
         for (const auto* name : { &text, &english })
             if (initialsMatch (*name, q))
                 return 0;
-        for (const auto* name : { &text, &english })
-            if (name->compare (0, q.size(), q) == 0)
+        const auto own = fold (e.name); // ("facet" -> Add Facet EQ: a prefix of the plugin's own name, round 191u)
+        for (const auto* name : { &text, &english, &own })
+            if (! name->empty() && name->compare (0, q.size(), q) == 0)
                 return 1;
         for (const auto* name : { &text, &english })
             for (auto at = name->find (words.front()); at != std::u32string::npos; at = name->find (words.front(), at + 1))

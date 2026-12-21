@@ -8,6 +8,7 @@
 #include "core/PluginTitle.h" // round 190zs (#522)
 #include "core/InputExtras.h" // round 190yw
 #include "core/WriteBlock.h" // round 191s
+#include "core/Discover.h" // round 191u
 #include "core/GaplessMp3.h" // round 190zb_c (G-audioDecode bc876b)
 #include "core/ClipCues.h" // (issues #376, #377)
 #include "ui/Theme.h" // (issue #422)
@@ -388,6 +389,22 @@ bool readUiOption (const juce::String& key, bool on)
         capturecue::shown = on;
     else if (key == "pluginFormatInTitle") // round 190zs (#522)
         plugintitle::showFormat = on;
+    else if (key == "pluginPopOutButton") // round 191u (item d2)
+        discover::popOutButton = on;
+    else if (key == "menusFlExact") // round 191u (items c1, c2, e1)
+        discover::menusFlExact = on;
+    else if (key == "toolbarSearchField") // round 191u (item a1)
+        discover::searchField = on;
+    else if (key == "menusLynxCategory") // round 191u (item b1)
+        discover::lynxCategory = on;
+    else if (key == "startPageSuggestions") // round 191u (item b1)
+        discover::startSuggestions = on;
+    else if (key == "toolbarLayoutSwitch") // round 191u (item c3)
+        discover::layoutSwitch = on;
+    else if (key == "tipsLayoutSuggest") // round 191u (item c4)
+        discover::layoutSuggest = on;
+    else if (key == "tipsDidYouKnow") // round 191u (item f1)
+        discover::didYouKnow = on;
     else if (key == "stepEditLengthKeys") // round 190zb (F-stepEdit)
         stepedit::lengthKeysOn = on;
     else
@@ -536,6 +553,15 @@ juce::String uiOptionsText()
            + (metronome::extrasOn.load() ? juce::String ("\nmetronomeExtras=1") : juce::String())
            + (capturecue::shown ? juce::String() : juce::String ("\ncaptureReadyCue=0"))
            + (plugintitle::showFormat ? juce::String() : juce::String ("\npluginFormatInTitle=0")) // (round 190zs, #522: written only when off)
+           // (round 191u: the pop-out button written only when off, FL-exact menus only when on)
+           + (discover::popOutButton ? juce::String() : juce::String ("\npluginPopOutButton=0"))
+           + (discover::menusFlExact ? juce::String ("\nmenusFlExact=1") : juce::String())
+           + (discover::searchField ? juce::String() : juce::String ("\ntoolbarSearchField=0"))
+           + (discover::lynxCategory ? juce::String() : juce::String ("\nmenusLynxCategory=0"))
+           + (discover::startSuggestions ? juce::String() : juce::String ("\nstartPageSuggestions=0"))
+           + (discover::layoutSwitch ? juce::String() : juce::String ("\ntoolbarLayoutSwitch=0"))
+           + (discover::layoutSuggest ? juce::String() : juce::String ("\ntipsLayoutSuggest=0"))
+           + (discover::didYouKnow ? juce::String() : juce::String ("\ntipsDidYouKnow=0"))
            + (stepedit::lengthKeysOn ? juce::String ("\nstepEditLengthKeys=1") : juce::String())
            + (metronome::subdivisionSetting.load() != 1 ? "\nmetronomeSubdivisions=" + juce::String (metronome::subdivisionSetting.load()) : juce::String())
            + (metronome::accentSetting.load() != 0 ? "\nmetronomeAccents=" + juce::String ((juce::int64) metronome::accentSetting.load()) : juce::String());
@@ -722,6 +748,22 @@ std::optional<bool> extraOn (std::string_view id)
         return capturecue::shown;
     if (id == "plugins.formatInTitle") // round 190zs (#522)
         return plugintitle::showFormat;
+    if (id == "plugins.popOutButton") // round 191u (d2)
+        return discover::popOutButton;
+    if (id == "menus.flExact") // round 191u (c1, c2, e1)
+        return discover::menusFlExact;
+    if (id == "toolbar.searchField") // round 191u (a1)
+        return discover::searchField;
+    if (id == "menus.lynxCategory") // round 191u (b1)
+        return discover::lynxCategory;
+    if (id == "startPage.suggestions") // round 191u (b1)
+        return discover::startSuggestions;
+    if (id == "toolbar.layoutSwitch") // round 191u (c3)
+        return discover::layoutSwitch;
+    if (id == "tips.layoutSuggest") // round 191u (c4)
+        return discover::layoutSuggest;
+    if (id == "tips.didYouKnow") // round 191u (f1)
+        return discover::didYouKnow;
     if (id == "stepEdit.lengthKeys") // round 190zb
         return stepedit::lengthKeysOn;
     if (id == "typing.velocityKeys") // round 190yw
@@ -958,6 +1000,22 @@ bool setExtra (std::string_view id, bool on)
         capturecue::shown = on;
     else if (id == "plugins.formatInTitle") // round 190zs (#522; open plugin windows follow within a second)
         plugintitle::showFormat = on;
+    else if (id == "plugins.popOutButton") // round 191u (d2; a plugin window opened after shows it or not)
+        discover::popOutButton = on;
+    else if (id == "menus.flExact") // round 191u (the menus are built when opened)
+        discover::menusFlExact = on;
+    else if (id == "toolbar.searchField") // round 191u (a1; onChanged lays the toolbar out again)
+        discover::searchField = on;
+    else if (id == "menus.lynxCategory") // round 191u (b1; menus are built when opened, the picker when shown)
+        discover::lynxCategory = on;
+    else if (id == "startPage.suggestions") // round 191u (b1; the page reads it when shown)
+        discover::startSuggestions = on;
+    else if (id == "toolbar.layoutSwitch") // round 191u (c3; onChanged lays the toolbar out again)
+        discover::layoutSwitch = on;
+    else if (id == "tips.layoutSuggest") // round 191u (c4)
+        discover::layoutSuggest = on;
+    else if (id == "tips.didYouKnow") // round 191u (f1)
+        discover::didYouKnow = on;
     else if (id == "stepEdit.lengthKeys") // round 190zb
     {
         stepedit::lengthKeysOn = on;

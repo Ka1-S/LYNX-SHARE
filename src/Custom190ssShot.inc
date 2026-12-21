@@ -387,8 +387,13 @@
             l.hintWidth = 900;
             ui.setToolbarLayoutForSnapshot (l);
             pump (60);
-            check ("widths: a width bigger than the room left sends no panel to the overflow", ui.getToolbarOverflowForSnapshot() == baseOverflow
-                                                                                                && ui.checkToolbarItemsForSnapshot().isEmpty());
+            // (round 191u: "no panel sent": every item in » was there at the default widths. The default may have fewer on the
+            // bar: its Search field and layout switch send the display-only panels first, which a hand-set hint width does not)
+            const auto& nowOverflow = ui.getToolbarOverflowForSnapshot();
+            check ("widths: a width bigger than the room left sends no panel to the overflow",
+                   std::all_of (nowOverflow.begin(), nowOverflow.end(),
+                                [&] (auto i) { return std::find (baseOverflow.begin(), baseOverflow.end(), i) != baseOverflow.end(); })
+                       && ui.checkToolbarItemsForSnapshot().isEmpty());
             ui.setToolbarLayoutForSnapshot (base);
             pump (60);
         }

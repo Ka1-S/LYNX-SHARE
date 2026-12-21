@@ -961,6 +961,7 @@ if(LYNX_BUILD_APP)
         src/ui/ToolsGuide.cpp
         src/ui/MainToolsGuide.cpp
         src/ui/WriteBlockedDialog.cpp
+        src/ui/MainDiscover.cpp
         src/ui/WorkflowExtras.cpp
         src/ui/KeyFocus.cpp
         src/ui/PluginManager.cpp

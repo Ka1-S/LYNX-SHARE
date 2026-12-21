@@ -42,6 +42,20 @@ public:
             };
             addAndMakeVisible (actionButton);
         }
+        if (notice.secondText.isNotEmpty() && notice.second) // (round 191u: a quiet second button)
+        {
+            secondButton.setButtonText (notice.secondText);
+            secondButton.setComponentID ("notice.second");
+            secondButton.setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
+            secondButton.setColour (juce::TextButton::textColourOffId, theme::colour::textSecondary);
+            secondButton.onClick = [this] {
+                auto fn = notice.second;
+                close();
+                if (fn)
+                    fn();
+            };
+            addAndMakeVisible (secondButton);
+        }
         // round 190zg-c (K-errors 992535): a Help link to the wiki page about it, when there is one
         if (notice.help.isEmpty())
             notice.help = helpPageFor (notice.id);
@@ -69,7 +83,7 @@ public:
         auto h = 14 + textHeight (notice.text, theme::font (theme::type::body, true));
         if (notice.detail.isNotEmpty())
             h += 3 + textHeight (notice.detail, theme::font (theme::type::small));
-        if (actionButton.isVisible() || helpButton.isVisible())
+        if (actionButton.isVisible() || helpButton.isVisible() || secondButton.isVisible())
             h += 8 + 24;
         return juce::jmax (44, h + 12);
     }
@@ -113,6 +127,12 @@ public:
         {
             const auto w = juce::roundToInt (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getTextButtonFont (actionButton, 24), actionButton.getButtonText())) + 24;
             actionButton.setBounds (textArea().getX(), getHeight() - 12 - 24, juce::jmin (w, getWidth() - 40 - (helpW > 0 ? helpW + 8 : 0)), 24);
+        }
+        if (secondButton.isVisible()) // (round 191u: after the action, before Help)
+        {
+            const auto x = actionButton.isVisible() ? actionButton.getRight() + 6 : textArea().getX();
+            const auto w = juce::roundToInt (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getTextButtonFont (secondButton, 24), secondButton.getButtonText())) + 16;
+            secondButton.setBounds (x, getHeight() - 12 - 24, juce::jmax (0, juce::jmin (w, getWidth() - 16 - (helpW > 0 ? helpW + 8 : 0) - x)), 24);
         }
     }
 
@@ -161,7 +181,7 @@ private:
     }
 
     Notice notice;
-    juce::TextButton closeButton { juce::String::fromUTF8 ("\xc3\x97") }, actionButton, helpButton;
+    juce::TextButton closeButton { juce::String::fromUTF8 ("\xc3\x97") }, actionButton, helpButton, secondButton; // (secondButton: round 191u)
 };
 
 struct Notices

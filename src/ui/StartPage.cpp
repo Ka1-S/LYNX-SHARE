@@ -48,6 +48,28 @@ public:
     }
 };
 
+// round 191u (b1; perf): the "Did you know" strip as its own layer that keeps its picture (its buttons' hovers, the
+// theme or the scale draw it again), so the start page costs no more to paint than it did without it
+class StripView final : public juce::Component
+{
+public:
+    StripView()
+    {
+        setOpaque (true); // (the card under it is drawn into the picture: an opaque copy is the cheapest to paint)
+        setBufferedToImage (true);
+        setInterceptsMouseClicks (false, true);
+    }
+    std::function<void (juce::Graphics&)> backdrop, paintIt; // (the card's own drawing, in the card's coordinates)
+    void paint (juce::Graphics& g) override
+    {
+        g.addTransform (juce::AffineTransform::translation ((float) -getX(), (float) -getY()));
+        if (backdrop != nullptr)
+            backdrop (g);
+        if (paintIt != nullptr)
+            paintIt (g);
+    }
+};
+
 class Card final : public juce::Component,
                    public juce::DragAndDropContainer, // (issue #418: a template row dragged inside the page)
                    public juce::DragAndDropTarget,
@@ -102,6 +124,25 @@ public:
         atStart.setComponentID ("startpage.atStart");
         atStart.onClick = [this] { if (host.setShowAtStart) host.setShowAtStart (atStart.getToggleState()); };
         addAndMakeVisible (atStart);
+        // round 191u (round 2, item b1): the "Did you know" strip and its tick
+        suggestionsTick.setButtonText (tr ("Show suggestions on the start page"));
+        suggestionsTick.setToggleState (host.suggestionsOn, juce::dontSendNotification);
+        suggestionsTick.setComponentID ("startpage.suggestions");
+        suggestionsTick.setBufferedToImage (true); // (round 191u perf: its text drawn once)
+        suggestionsTick.onClick = [this] {
+            host.suggestionsOn = suggestionsTick.getToggleState();
+            if (host.setSuggestionsOn)
+                host.setSuggestionsOn (host.suggestionsOn);
+            makeSuggestionButtons();
+            resized();
+            repaint();
+        };
+        addChildComponent (suggestionsTick);
+        suggestionsTick.setVisible (host.suggestionsShown);
+        strip.backdrop = [this] (juce::Graphics& g) { paint (g); };
+        strip.paintIt = [this] (juce::Graphics& g) { paintSuggestions (g); };
+        addChildComponent (strip);
+        makeSuggestionButtons();
 
         refilter();
     }
@@ -272,9 +313,120 @@ public:
         g.fillRect (1, getHeight() - footerHeight, getWidth() - 2, 1);
         g.setFont (theme::font (theme::type::small));
         g.setColour (theme::colour::textDisabled);
-        g.drawText (tr ("Enter: open  ·  Esc: keep the current project"), footerArea.withTrimmedLeft (atStart.getRight() - footerArea.getX() + 12),
-                    juce::Justification::centredRight);
+        const auto keysFrom = suggestionsTick.isVisible() ? suggestionsTick.getRight() : atStart.getRight();
+        g.drawText (tr ("Enter: open  ·  Esc: keep the current project"), footerArea.withTrimmedLeft (keysFrom - footerArea.getX() + 12),
+                    juce::Justification::centredRight, true);
     }
+
+    // round 191u (b1): the strip: its caption, then each card's title and line (Try it and × are buttons)
+    void paintSuggestions (juce::Graphics& g)
+    {
+        if (stripArea.isEmpty())
+            return;
+        g.setFont (theme::font (theme::type::small, true));
+        g.setColour (theme::colour::textSecondary);
+        g.drawText (tr ("Did you know"), stripArea.withHeight (captionHeight - 8).withTrimmedLeft (4), juce::Justification::centredLeft);
+        for (int i = 0; i < tryButtons.size(); ++i)
+        {
+            const auto& s = cards[(std::size_t) i];
+            const auto c = suggestionRect (i);
+            g.setColour (theme::colour::bg1);
+            g.fillRoundedRectangle (c.toFloat(), theme::radius::md);
+            g.setColour (theme::colour::border);
+            g.drawRoundedRectangle (c.toFloat().reduced (0.5f), theme::radius::md, 1.0f);
+            auto t = c.reduced (10, 8).withTrimmedRight (18);
+            g.setFont (theme::font (theme::type::body, true));
+            g.setColour (theme::colour::textPrimary);
+            g.drawText (s.title, t.removeFromTop (18), juce::Justification::centredLeft, true);
+            g.setFont (theme::font (theme::type::small));
+            g.setColour (theme::colour::textSecondary);
+            g.drawFittedText (s.line, t.withTrimmedRight (s.canTry ? 70 : 0).withTrimmedBottom (2), juce::Justification::topLeft, 3, 1.0f);
+        }
+    }
+
+    // card i of the three (the strip's caption above them)
+    juce::Rectangle<int> suggestionRect (int i) const
+    {
+        const auto cardsArea = stripArea.withTrimmedTop (captionHeight - 6);
+        const auto gap = 10, cw = (cardsArea.getWidth() - gap * 2) / 3;
+        return { cardsArea.getX() + i * (cw + gap), cardsArea.getY(), cw, cardsArea.getHeight() };
+    }
+
+public:
+    int idealHeight() const { return cardHeightFor (host); }
+
+private:
+
+    bool stripShown() const noexcept { return host.suggestionsShown && host.suggestionsOn && ! cards.empty(); }
+
+    void makeSuggestionButtons()
+    {
+        tryButtons.clear();
+        closeButtons.clear();
+        cards.clear();
+        if (! host.suggestionsShown || ! host.suggestionsOn)
+            return;
+        for (const auto& s : host.suggestions)
+        {
+            if (cards.size() == 3)
+                break;
+            cards.push_back (s);
+            auto* t = tryButtons.add (new juce::TextButton (tr ("Try it")));
+            t->setComponentID ("startpage.try." + s.id);
+            t->setVisible (s.canTry);
+            t->onClick = [this, id = s.id] { runSuggestion (id); };
+            strip.addChildComponent (t);
+            auto* x = closeButtons.add (new CloseButton());
+            x->setTooltip (tr ("Don't show this one again"));
+            x->setComponentID ("startpage.closeSuggestion." + s.id);
+            x->onClick = [this, id = s.id] { closeSuggestion (id); };
+            strip.addAndMakeVisible (x);
+        }
+    }
+
+public:
+    juce::StringArray suggestionTitles() const
+    {
+        juce::StringArray out;
+        if (stripShown())
+            for (const auto& s : cards)
+                out.add (s.title);
+        return out;
+    }
+    void runSuggestion (const juce::String& id) // (the host closes the page, then runs it)
+    {
+        if (host.tryIt)
+            host.tryIt (id);
+    }
+    void closeSuggestion (const juce::String& id)
+    {
+        if (host.closeSuggestion)
+            host.closeSuggestion (id);
+        host.suggestions.erase (std::remove_if (host.suggestions.begin(), host.suggestions.end(), [&id] (const Host::Suggestion& s) { return s.id == id; }),
+                                host.suggestions.end());
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<Card> (this)] { // (not from inside the button's own click)
+            if (safe == nullptr)
+                return;
+            safe->makeSuggestionButtons();
+            safe->resized();
+            safe->repaint();
+        });
+    }
+    void clickSuggestion (int index, bool close)
+    {
+        if (index < 0 || index >= (int) cards.size())
+            return;
+        const auto id = cards[(std::size_t) index].id;
+        if (close)
+        {
+            closeSuggestion (id);
+            makeSuggestionButtons();
+            resized();
+        }
+        else
+            runSuggestion (id);
+    }
+public:
 
     void paintOverChildren (juce::Graphics& g) override
     {
@@ -291,6 +443,23 @@ public:
         const auto w = getWidth();
         closeButton.setBounds (w - 14 - 30, ui::dialog::accentStrip + 7, 30, 30);
         auto body = getLocalBounds().withTrimmedTop (ui::dialog::titleRowHeight + 1).withTrimmedBottom (footerHeight).reduced (pad, pad - 6);
+        // round 191u (b1): the "Did you know" strip under the panels, three cards side by side
+        stripArea = {};
+        if (stripShown())
+        {
+            stripArea = body.removeFromBottom (suggestionsHeight - 8);
+            body.removeFromBottom (8);
+            strip.setBounds (stripArea);
+            const auto at = stripArea.getPosition();
+            for (int i = 0; i < tryButtons.size(); ++i)
+            {
+                const auto c = suggestionRect (i) - at; // (the buttons live in the strip's layer)
+                tryButtons[i]->setBounds (c.getRight() - 8 - 72, c.getBottom() - 8 - 24, 72, 24);
+                closeButtons[i]->setBounds (c.getRight() - 4 - 22, c.getY() + 4, 22, 22);
+            }
+        }
+        strip.setVisible (! stripArea.isEmpty());
+        strip.repaint(); // (new cards or sizes: drawn again once)
         leftPanel = body.removeFromLeft ((body.getWidth() - pad) / 2);
         body.removeFromLeft (pad);
         rightPanel = body;
@@ -302,6 +471,16 @@ public:
         footerArea = getLocalBounds().removeFromBottom (footerHeight).reduced (pad, 0);
         const auto toggleWidth = juce::jmin (360, footerArea.getWidth() / 2);
         atStart.setBounds (footerArea.withWidth (toggleWidth).withSizeKeepingCentre (toggleWidth, 26).withX (footerArea.getX()));
+        if (suggestionsTick.isVisible()) // (round 191u: both as wide as their text, so the keys' line keeps its room)
+        {
+            const auto textWidth = [] (const juce::ToggleButton& t) { // (the tick box, its gaps; theme's drawToggleButton)
+                const auto fontSize = juce::jmin ((float) theme::type::body, 26.0f * 0.75f);
+                return (int) std::ceil (juce::GlyphArrangement::getStringWidth (theme::font (fontSize), t.getButtonText()) + 16.0f + 18.0f);
+            };
+            atStart.setSize (juce::jmin (toggleWidth, textWidth (atStart)), 26);
+            const auto x = atStart.getRight() + 16;
+            suggestionsTick.setBounds (x, atStart.getY(), juce::jlimit (0, juce::jmax (0, footerArea.getRight() - x), textWidth (suggestionsTick)), 26);
+        }
     }
 
     void visibilityChanged() override
@@ -548,6 +727,13 @@ private:
     juce::ListBox recentList, templateList;
     juce::ToggleButton atStart;
     juce::Rectangle<int> leftPanel, rightPanel, footerArea;
+    // round 191u (b1): the "Did you know" strip
+    juce::ToggleButton suggestionsTick;
+    std::vector<Host::Suggestion> cards;
+    StripView strip; // (before the buttons it holds: they go first)
+    juce::OwnedArray<juce::TextButton> tryButtons;
+    juce::OwnedArray<CloseButton> closeButtons;
+    juce::Rectangle<int> stripArea;
 };
 
 class Overlay final : public juce::Component
@@ -565,7 +751,7 @@ public:
     void resized() override
     {
         const auto area = getLocalBounds().reduced (16);
-        card.setBounds (area.withSizeKeepingCentre (juce::jmin (cardWidth, area.getWidth()), juce::jmin (cardHeight, area.getHeight())));
+        card.setBounds (area.withSizeKeepingCentre (juce::jmin (cardWidth, area.getWidth()), juce::jmin (card.idealHeight(), area.getHeight())));
     }
 
     bool keyPressed (const juce::KeyPress& key) override
@@ -593,7 +779,7 @@ std::unique_ptr<juce::Component> makeOverlay (Host host) { return std::make_uniq
 std::unique_ptr<juce::Component> makeCard (Host host)
 {
     auto card = std::make_unique<Card> (std::move (host));
-    card->setSize (cardWidth, cardHeight);
+    card->setSize (cardWidth, card->idealHeight());
     return card;
 }
 
@@ -643,6 +829,23 @@ void moveTemplateForSnapshot (juce::Component& c, int from, int to)
 {
     if (auto* card = cardOf (c))
         card->moveTemplate (from, to);
+}
+
+int cardHeightFor (const Host& host)
+{
+    return cardHeight + (host.suggestionsShown && host.suggestionsOn && ! host.suggestions.empty() ? suggestionsHeight : 0);
+}
+
+juce::StringArray suggestionsForSnapshot (juce::Component& c)
+{
+    auto* card = cardOf (c);
+    return card != nullptr ? card->suggestionTitles() : juce::StringArray();
+}
+
+void clickSuggestionForSnapshot (juce::Component& c, int index, bool close)
+{
+    if (auto* card = cardOf (c))
+        card->clickSuggestion (index, close);
 }
 
 juce::TextEditor* searchBoxForSnapshot (juce::Component& c)

@@ -260,6 +260,10 @@ public:
     void showAddChannelMenu (int insertAt = -1);
     // The same items into `menu` (also the main window's Add menu, REA round 139).
     void addInstrumentItems (juce::PopupMenu& menu, int insertAt);
+    // a new channel playing `c` at the end (insertAt < 0) or at a row, selected and its window opened, as the + menu adds one
+    // (round 191u: also the command palette's instrument rows)
+    void addGeneratorChannel (ChannelDef c, int insertAt = -1);
+    std::function<void()> onGeneratorAdded; // round 191u (f1): an instrument was added from the menus (the "Did you know" count)
 
     // Channel filter groups (FL's "All" dropdown in the rack's title, REA round 104): -1 shows every channel,
     // otherwise only the channels of that group (Song::channelGroups). New channels join the group shown.
