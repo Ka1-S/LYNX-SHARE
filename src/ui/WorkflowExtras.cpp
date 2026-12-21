@@ -7,6 +7,7 @@
 #include "core/WorkClock.h" // (issue #498)
 #include "core/PluginTitle.h" // round 190zs (#522)
 #include "core/InputExtras.h" // round 190yw
+#include "core/Discover.h" // round 191u
 #include "core/GaplessMp3.h" // round 190zb_c (G-audioDecode bc876b)
 #include "core/ClipCues.h" // (issues #376, #377)
 #include "ui/Theme.h" // (issue #422)
@@ -385,6 +386,10 @@ bool readUiOption (const juce::String& key, bool on)
         capturecue::shown = on;
     else if (key == "pluginFormatInTitle") // round 190zs (#522)
         plugintitle::showFormat = on;
+    else if (key == "pluginPopOutButton") // round 191u (item d2)
+        discover::popOutButton = on;
+    else if (key == "menusFlExact") // round 191u (items c1, c2, e1)
+        discover::menusFlExact = on;
     else if (key == "stepEditLengthKeys") // round 190zb (F-stepEdit)
         stepedit::lengthKeysOn = on;
     else
@@ -533,6 +538,9 @@ juce::String uiOptionsText()
            + (metronome::extrasOn.load() ? juce::String ("\nmetronomeExtras=1") : juce::String())
            + (capturecue::shown ? juce::String() : juce::String ("\ncaptureReadyCue=0"))
            + (plugintitle::showFormat ? juce::String() : juce::String ("\npluginFormatInTitle=0")) // (round 190zs, #522: written only when off)
+           // (round 191u: the pop-out button written only when off, FL-exact menus only when on)
+           + (discover::popOutButton ? juce::String() : juce::String ("\npluginPopOutButton=0"))
+           + (discover::menusFlExact ? juce::String ("\nmenusFlExact=1") : juce::String())
            + (stepedit::lengthKeysOn ? juce::String ("\nstepEditLengthKeys=1") : juce::String())
            + (metronome::subdivisionSetting.load() != 1 ? "\nmetronomeSubdivisions=" + juce::String (metronome::subdivisionSetting.load()) : juce::String())
            + (metronome::accentSetting.load() != 0 ? "\nmetronomeAccents=" + juce::String ((juce::int64) metronome::accentSetting.load()) : juce::String());
@@ -719,6 +727,10 @@ std::optional<bool> extraOn (std::string_view id)
         return capturecue::shown;
     if (id == "plugins.formatInTitle") // round 190zs (#522)
         return plugintitle::showFormat;
+    if (id == "plugins.popOutButton") // round 191u (d2)
+        return discover::popOutButton;
+    if (id == "menus.flExact") // round 191u (c1, c2, e1)
+        return discover::menusFlExact;
     if (id == "stepEdit.lengthKeys") // round 190zb
         return stepedit::lengthKeysOn;
     if (id == "typing.velocityKeys") // round 190yw
@@ -953,6 +965,10 @@ bool setExtra (std::string_view id, bool on)
         capturecue::shown = on;
     else if (id == "plugins.formatInTitle") // round 190zs (#522; open plugin windows follow within a second)
         plugintitle::showFormat = on;
+    else if (id == "plugins.popOutButton") // round 191u (d2; a plugin window opened after shows it or not)
+        discover::popOutButton = on;
+    else if (id == "menus.flExact") // round 191u (the menus are built when opened)
+        discover::menusFlExact = on;
     else if (id == "stepEdit.lengthKeys") // round 190zb
     {
         stepedit::lengthKeysOn = on;

@@ -9,6 +9,8 @@
 
 #include "core/ClipLauncher.h"
 #include "core/DemoSongs.h"
+#include "core/Discover.h"
+#include "ui/WindowOwner.h"
 #include "core/FirstSongTour.h"
 #include "ui/AudioCheck.h"
 #include "ui/ClipGridComponent.h" // (round 190yv: clipGridFillHintEnabled)
@@ -424,6 +426,9 @@ void MainComponent::applyWelcomeChoice (Choice choice)
         setLayoutStyle (style); // (the runtime switch, as View › Layout style: F3 of the 190nj study)
         saveUiSettings();
     }
+    // round 191u (item d1, owner decision O5): the choice's plugin-window default (Live and the timeline DAWs float them)
+    if (onboarding::detachFor (choice) != engine.detachesNewPlugins())
+        setDetachNewPlugins (onboarding::detachFor (choice));
     switch (onboarding::starterFor (choice))
     {
         case onboarding::Starter::starterBeat:
@@ -459,6 +464,56 @@ void MainComponent::applyWelcomeChoice (Choice choice)
     if (! onboarding::next3 (choice).empty())
         showGettingStarted();
     updateEmptyHint();
+}
+
+void MainComponent::setDetachNewPlugins (bool on)
+{
+    engine.setDetachNewPlugins (on);
+    setEditorsDetached (on); // (round 190ev: LYNX's own editor windows follow FL's option too)
+    saveUiSettings();
+}
+
+// Round 191u (item c1): Help › Work like ▸. The welcome card's choice without its starters: the layout and the plugin
+// windows, remembered as the card's answer, and a hint naming both.
+void MainComponent::applyWorkLike (Choice choice)
+{
+    if (choice == Choice::none)
+        return;
+    onboarding::answer (onboard, choice);
+    onboard.next3Hidden = true; // (no Next-3 card: Help › Getting started still shows it)
+    saveOnboarding();
+    const auto style = onboarding::layoutFor (choice);
+    if (style == layoutstyle::Style::simple)
+        markSimpleWelcomeSeen (simpleWorkflow.get(), persistent);
+    if (style != layoutStyle || (style == layoutstyle::Style::simple && simpleWorkflow == nullptr))
+    {
+        setLayoutStyle (style);
+        saveUiSettings();
+    }
+    if (onboarding::detachFor (choice) != engine.detachesNewPlugins())
+        setDetachNewPlugins (onboarding::detachFor (choice));
+    if (platform::testMode())
+        platform::testModeLog ("work like " + juce::String (onboarding::choiceId (choice)) + ": layout " + juce::String ((int) style)
+                               + ", detach " + juce::String (engine.detachesNewPlugins() ? 1 : 0));
+    const auto who = tr (onboarding::workLikeTitle (choice)), layoutName = tr (discover::layoutShortName (style));
+    ui::postHint ({ engine.detachesNewPlugins() ? tr ("Now working like {0}: the {1} layout, and plugin windows float.", { who, layoutName })
+                                                : tr ("Now working like {0}: the {1} layout, and plugin windows stay docked.", { who, layoutName }),
+                    {} },
+                  5000);
+    updateEmptyHint();
+}
+
+juce::PopupMenu MainComponent::workLikeMenu()
+{
+    juce::PopupMenu menu;
+    const auto chosen = onboarding::chosen (onboard);
+    for (const auto c : onboarding::workLikeOrder)
+        menu.addItem (tr (onboarding::workLikeTitle (c)), true, c == chosen && onboarding::layoutFor (c) == layoutStyle,
+                      [safe = juce::Component::SafePointer<MainComponent> (this), c] {
+                          if (safe != nullptr)
+                              safe->applyWorkLike (c);
+                      });
+    return menu;
 }
 
 // --- Next: 3 things to try ----------------------------------------------------------------------------------------------

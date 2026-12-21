@@ -683,8 +683,11 @@ void Next3Card::show (Choice c, std::uint32_t ticked, bool allDone)
 
 int Next3Card::idealHeight() const
 {
-    return titleRow - 8 + 22 + 10 + (int) rows.size() * (52 + 8) + 34 + (finished ? 40 : 0);
+    return titleRow - 8 + 22 + 10 + noteHeight() + (int) rows.size() * (52 + 8) + 34 + (finished ? 40 : 0);
 }
+
+// round 191u (item d1): the choices that float plugin windows say so under the subtitle
+int Next3Card::noteHeight() const { return *onboarding::next3DetachNote (choice) != 0 ? 18 : 0; }
 
 void Next3Card::paint (juce::Graphics& g)
 {
@@ -696,6 +699,11 @@ void Next3Card::paint (juce::Graphics& g)
     g.setFont (theme::font (theme::type::body));
     g.setColour (cardGrey());
     g.drawFittedText (tr (onboarding::next3Subtitle (choice)), r.removeFromTop (20), juce::Justification::centredLeft, 1, 1.0f);
+    if (const auto h = noteHeight(); h > 0)
+    {
+        g.setColour (cardText());
+        g.drawFittedText (tr (onboarding::next3DetachNote (choice)), r.removeFromTop (h), juce::Justification::centredLeft, 1, 1.0f);
+    }
     if (finished)
     {
         const auto y = getHeight() - 34 - 40;
@@ -712,7 +720,7 @@ void Next3Card::paint (juce::Graphics& g)
 void Next3Card::resized()
 {
     closeButton.setBounds (getWidth() - 14 - 28, ui::dialog::accentStrip + 8, 28, 28);
-    auto r = getLocalBounds().reduced (12, 0).withTrimmedTop (titleRow - 8 + 22 + 10);
+    auto r = getLocalBounds().reduced (12, 0).withTrimmedTop (titleRow - 8 + 22 + 10 + noteHeight());
     for (auto& row : rows)
     {
         row->setBounds (r.removeFromTop (52));

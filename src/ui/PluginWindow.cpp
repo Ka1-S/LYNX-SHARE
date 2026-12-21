@@ -43,6 +43,7 @@
 #include "ui/WrapperMenu.h"
 #include "ui/WindowPlaces.h"
 #include "ui/WindowHints.h"
+#include "core/Discover.h" // round 191u (d2)
 #if JUCE_LINUX || JUCE_BSD
  #include "ui/WindowHintsX11.h" // (round 190zy-C: the loading frame flushed before the editor is made)
 #endif
@@ -1212,6 +1213,17 @@ public:
             refreshKeyboardPriority();
         };
         refreshKeyboardPriority();
+        // round 191u (d2): "Dock back" (the host gives it its action when it is a detached window that can dock: setDockBack)
+        dockBack.setComponentID ("plugin.dockBack");
+        dockBack.setFlat (true);
+        dockBack.setIconSizing (0.62f, 14.0f);
+        dockBack.setWantsKeyboardFocus (false);
+        dockBack.setTooltip (tr ("Dock back: put this window back in the LYNX workspace"));
+        dockBack.onClick = [this] {
+            if (onDockBack)
+                onDockBack();
+        };
+        addChildComponent (dockBack);
         // round 190ao: "Pin on top" (the host turns it on when it is a detached window: setPin)
         addChildComponent (pin);
         pin.onClick = [this] {
@@ -1294,6 +1306,7 @@ public:
         if (effectControls != nullptr)
             effectControls->setVisible (visible);
         pin.setVisible (visible && onPin != nullptr);
+        dockBack.setVisible (visible && onDockBack != nullptr);
         sidechain.setVisible (visible && hasSidechain);
         keyboardPriority.setVisible (visible);
         if (! presetsInTitle)
@@ -1344,6 +1357,14 @@ public:
         resized();
     }
     void showPinned (bool on) { pin.setToggleState (on, juce::dontSendNotification); }
+    // round 191u (item d2, LYNX extra "plugins.popOutButton"): a detached window's way back into the workspace, beside the pin
+    // (null: hidden; a plugin that can't dock has none)
+    void setDockBack (std::function<void()> dock)
+    {
+        onDockBack = std::move (dock);
+        dockBack.setVisible (onDockBack != nullptr && ! headerCollapsed);
+        resized();
+    }
 
     // round 190ao: the plugin went down (the window's timer): the notice with "Reload" takes the editor's place
     void setDown (bool isDown, std::function<void()> reload, std::function<void()> separate = {}, const juce::String& pluginName = {})
@@ -1486,6 +1507,11 @@ public:
                 pin.setBounds (header.removeFromRight (26));
                 header.removeFromRight (4);
             }
+            if (dockBack.isVisible())
+            {
+                dockBack.setBounds (header.removeFromRight (26));
+                header.removeFromRight (4);
+            }
             if (sidechain.isVisible())
             {
                 sidechain.setBounds (header.removeFromRight (juce::jmin (150, juce::jmax (0, header.getWidth() - 160))));
@@ -1546,6 +1572,8 @@ private:
     KeyboardPriorityButton keyboardPriority;
     PinButton pin;
     std::function<void (bool)> onPin;
+    IconButton dockBack { "dockBack", Icon::dock }; // (round 191u, d2)
+    std::function<void()> onDockBack;
 
     void fitEditor()
     {
@@ -2294,6 +2322,9 @@ public:
         if (auto* wrapped = dynamic_cast<WrappedEditor*> (shownContent))
         {
             wrapped->setPin ([this] (bool on) { setPinned (on, true); }, pinnable());
+            // round 191u (d2): "Dock back" when this plugin can dock (not in a separate process, docking on, a DPI-aware editor)
+            if (discover::popOutButton && canDock (p) && ! dpiUnawareEditor (p, getContext()))
+                wrapped->setDockBack ([pp = &p] { juce::MessageManager::callAsync ([pp] { setDetachedAndReopen (*pp, false); }); });
             const auto& c = getContext();
             const auto* ref = c.engine != nullptr && c.find ? c.find (const_cast<Song&> (c.engine->getSong())) : nullptr;
             if (ref != nullptr && ref->pinned && pinnable())
@@ -2573,6 +2604,16 @@ public:
         minimiseButton.onClick = [this] { setMinimisedFrame (! minimised); };
         closeButton.setTooltip (tr ("Close"));
         closeButton.onClick = [this] { closeHostOf (key()); };
+        // round 191u (item d2, LYNX extra "plugins.popOutButton"): one click detaches the window (FL's ▸ menu › Detached)
+        popOutButton.setComponentID ("plugin.popOut");
+        popOutButton.setFlat (true);
+        popOutButton.setIconSizing (0.62f, 14.0f);
+        popOutButton.setWantsKeyboardFocus (false);
+        popOutButton.setMouseClickGrabsKeyboardFocus (false);
+        popOutButton.setTooltip (tr ("Detach: move this window anywhere, even outside LYNX"));
+        popOutButton.onClick = [p = key()] { juce::MessageManager::callAsync ([p] { setDetachedAndReopen (*p, true); }); };
+        addChildComponent (popOutButton);
+        popOutButton.setVisible (discover::popOutButton);
 
         shownContent = content.get();
         addAndMakeVisible (*content);
@@ -2757,6 +2798,8 @@ public:
         g.setColour (colour::border);
         g.fillRect (strip.removeFromBottom (1));
         auto text = getLocalBounds().removeFromTop (titleHeight).withTrimmedLeft (headerToggle.getRight() + 8).withTrimmedRight (2 * titleHeight + 6);
+        if (popOutButton.isVisible()) // (round 191u, d2)
+            text.setRight (juce::jmin (text.getRight(), popOutButton.getX() - 4));
         if (titlePresets != nullptr && titlePresets->getParentComponent() == this)
             text.setRight (titlePresets->getX() - 6);
         // FL's two tones (round 190in, FW-5): "Name" bright, " (target)" dim
@@ -2791,6 +2834,11 @@ public:
         closeButton.setBounds (strip.removeFromRight (strip.getHeight()));
         strip.removeFromRight (2);
         minimiseButton.setBounds (strip.removeFromRight (strip.getHeight()));
+        if (popOutButton.isVisible())
+        {
+            strip.removeFromRight (2);
+            popOutButton.setBounds (strip.removeFromRight (strip.getHeight()));
+        }
         if (titlePresets != nullptr && titlePresets->getParentComponent() == this)
         {
             strip.removeFromRight (6);
@@ -2865,6 +2913,7 @@ private:
     HeaderToggle headerToggle;
     juce::String headerMemory; // (rollup 0.1.31 step 7: its key in windowplaces' hidden headers; empty: not remembered)
     IconButton minimiseButton { "minimise", Icon::minimise }, closeButton { "close", Icon::close };
+    IconButton popOutButton { "popOut", Icon::detach }; // (round 191u, d2)
     juce::Component* titlePresets = nullptr; // the wrapper's preset bar, in the title strip (owned by the wrapper)
     juce::ComponentBoundsConstrainer limits;
     std::unique_ptr<juce::ResizableCornerComponent> corner;
@@ -3911,6 +3960,130 @@ juce::String loadingFrameCheck (juce::String& log, const juce::File& loadingPng)
     close (*probe);
     settle (100);
     check ("the window closed", ! isOpen (*probe));
+    return result;
+   #endif
+}
+
+juce::String popOutCheck (juce::String& log, const juce::File& shots)
+{
+    juce::String result = "OK";
+    const auto check = [&] (const juce::String& what, bool ok, const juce::String& detail = {}) {
+        log << (ok ? "ok   " : "FAIL ") << what << (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()) << "\n";
+        if (! ok && result == "OK")
+            result = "ERROR " + what;
+    };
+   #if ! (JUCE_LINUX || JUCE_WINDOWS)
+    juce::ignoreUnused (shots);
+    log << "skipped on this platform (the check pumps the message queue)\n";
+    return result;
+   #else
+    const auto settle = [] (int ms) {
+        const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+        do
+        {
+            for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+            juce::Thread::sleep (1);
+        } while (juce::Time::getMillisecondCounter() < end);
+    };
+    const auto find = [] (juce::Component* root, const juce::String& id) -> juce::Component* {
+        std::function<juce::Component* (juce::Component*)> look = [&] (juce::Component* c) -> juce::Component* {
+            if (c == nullptr)
+                return nullptr;
+            if (c->getComponentID() == id)
+                return c;
+            for (auto* child : c->getChildren())
+                if (auto* hit = look (child))
+                    return hit;
+            return nullptr;
+        };
+        return look (root);
+    };
+    const auto save = [&shots] (juce::Component& c, juce::Rectangle<int> area, const juce::String& name) {
+        if (shots == juce::File() || area.isEmpty())
+            return;
+        shots.createDirectory();
+        const auto image = c.createComponentSnapshot (area, true, 2.0f);
+        const auto file = shots.getChildFile (name);
+        file.deleteFile();
+        juce::FileOutputStream out (file);
+        if (out.openedOk())
+            juce::PNGImageFormat().writeImageToStream (image, out);
+    };
+    const auto extraWas = discover::popOutButton;
+    discover::popOutButton = true;
+    AudioEngine engine (false);
+    auto probe = std::make_shared<SlowEditorProbe> (0);
+    WrapperContext context;
+    context.engine = &engine;
+    context.find = [] (Song&) -> PluginRef* { return nullptr; };
+    const juce::String title = "LYNX pop-out probe";
+    const auto hostOf = [&probe]() -> EditorHost* {
+        const auto it = windows().find (probe.get());
+        return it != windows().end() ? it->second.get() : nullptr;
+    };
+    const auto loaded = [&] {
+        for (int k = 0; k < 100 && (hostOf() == nullptr || hostOf()->isLoading()); ++k)
+            settle (20);
+        settle (60);
+    };
+    open (probe, *probe, title, context);
+    loaded();
+    const auto docking = canDock (*probe);
+    log << "     docking=" << (int) docking << "\n";
+    if (docking)
+    {
+        auto* frame = dynamic_cast<DockedPluginFrame*> (hostOf());
+        check ("the window opens docked", frame != nullptr && isDocked (*probe));
+        auto* button = dynamic_cast<juce::Button*> (find (frame, "plugin.popOut"));
+        check ("its title strip has the pop-out button, left of minimise and close", button != nullptr && button->isVisible()
+                                                                                      && button->getRight() <= frame->getWidth() - 2 * 20);
+        if (frame != nullptr)
+            save (*frame, frame->getLocalBounds().removeFromTop (24), "r1-plugin-title-docked.png");
+        if (button != nullptr)
+        {
+            check ("its hint says what it does", button->getTooltip() == tr ("Detach: move this window anywhere, even outside LYNX"));
+            button->triggerClick();
+            settle (60);
+            loaded();
+        }
+        check ("one click detaches it (FL's Detached)", isOpen (*probe) && ! isDocked (*probe) && opensDetached (*probe, context, title));
+        auto* window = dynamic_cast<PluginWindow*> (hostOf());
+        auto* back = dynamic_cast<juce::Button*> (find (window, "plugin.dockBack"));
+        check ("the detached window's header offers Dock back", back != nullptr && back->isVisible());
+        if (window != nullptr)
+            if (auto* wrapped = dynamic_cast<WrappedEditor*> (window->contentNow()))
+                save (*wrapped, wrapped->getLocalBounds().removeFromTop (juce::jmin (60, wrapped->getHeight())), "r1-plugin-header-detached.png");
+        if (back != nullptr)
+        {
+            back->triggerClick();
+            settle (60);
+            loaded();
+        }
+        check ("Dock back docks it again", isOpen (*probe) && isDocked (*probe) && ! opensDetached (*probe, context, title));
+        // the extra off: a window opened after has no button (FL's docked title)
+        close (*probe);
+        settle (60);
+        discover::popOutButton = false;
+        open (probe, *probe, title, context);
+        loaded();
+        auto* plain = dynamic_cast<DockedPluginFrame*> (hostOf());
+        auto* none = dynamic_cast<juce::Button*> (find (plain, "plugin.popOut"));
+        check ("with the extra off the docked title has no pop-out button", plain != nullptr && (none == nullptr || ! none->isVisible()));
+        if (plain != nullptr)
+            save (*plain, plain->getLocalBounds().removeFromTop (24), "r1-plugin-title-docked-extra-off.png");
+    }
+    else
+    {
+        auto* window = dynamic_cast<PluginWindow*> (hostOf());
+        check ("docking is off here: the window is a window of its own", window != nullptr && ! isDocked (*probe));
+        auto* back = dynamic_cast<juce::Button*> (find (window, "plugin.dockBack"));
+        check ("and offers no Dock back (it can't dock)", back == nullptr || ! back->isVisible());
+    }
+    close (*probe);
+    detachedWithoutEntry().erase (probe.get());
+    settle (100);
+    check ("the window closed", ! isOpen (*probe));
+    discover::popOutButton = extraWas;
     return result;
    #endif
 }

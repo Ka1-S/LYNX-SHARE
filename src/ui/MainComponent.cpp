@@ -5,6 +5,8 @@
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
 #include "engine/SafeText.h"
 #include "core/WorkClock.h"
+#include "core/Discover.h" // round 191u: the discoverability package
+#include "core/FeatureMap.h" // round 191u: what LYNX can do, what is new
 #include "core/InputExtras.h" // round 190yw: map modes in the Pattern layout, typing keyboard velocity keys
 namespace juce
 {
@@ -6942,21 +6944,34 @@ void MainComponent::setPickerPanelOn (bool on)
     saveUiSettings();
 }
 
-void MainComponent::addLayoutStyleItems (juce::PopupMenu& menu)
+// Round 191u (item c2): the layout switch. 0.1.34's "Layout style" submenu in the middle of View (menus.flExact), or
+// "Layout: <name>" at the top of View, whose items say what each layout is like and end with Work like ▸
+void MainComponent::addLayoutStyleSubmenu (juce::PopupMenu& menu, bool flExact)
 {
     using layoutstyle::Style;
     juce::PopupMenu styles;
-    const auto item = [this, &styles] (const juce::String& text, Style style) {
-        styles.addItem (text, true, layoutStyle == style, [this, style] {
-            setLayoutStyle (style);
-            saveUiSettings();
-        });
-    };
-    item (tr ("Pattern workflow (default)"), Style::pattern);
-    item (tr ("Clip-launch workflow"), Style::clipLaunch);
-    item (tr ("Simple workflow"), Style::simple);
+    for (const auto style : { Style::pattern, Style::clipLaunch, Style::simple })
+        styles.addItem (tr (flExact ? discover::layoutMenuNameFlExact (style) : discover::layoutMenuName (style)), true, layoutStyle == style,
+                        [this, style] {
+                            setLayoutStyle (style);
+                            saveUiSettings();
+                        });
     workflowextras::addLayoutItems (styles, layoutStyle == Style::pattern); // round 190iu: Track-only mode
-    menu.addSubMenu (tr ("Layout style"), styles);
+    if (flExact)
+    {
+        menu.addSubMenu (tr ("Layout style"), styles);
+        return;
+    }
+    styles.addSeparator();
+    styles.addSubMenu (tr ("Work like"), workLikeMenu());
+    menu.addSubMenu (tr ("Layout: {0}", { tr (discover::layoutShortName (layoutStyle)) }), styles);
+}
+
+void MainComponent::addLayoutStyleItems (juce::PopupMenu& menu)
+{
+    using layoutstyle::Style;
+    if (discover::flExactMenus()) // (round 191u: else "Layout: <name>" is View's first row)
+        addLayoutStyleSubmenu (menu, true);
     // round 183a: the detail view's items, only in Clip-launch workflow (the reference DAW's View menu [SHOT] d05)
     if (isClipLaunchWorkflow() && detailView != nullptr)
     {
@@ -13345,25 +13360,49 @@ void MainComponent::showChangedDefaultsNotice()
     ui::notify (std::move (n));
 }
 
-// round 190qx: what's new for finding your way, once per version, as a notice (and in the hint bar)
+// round 190qx: what's new, once per version, as a notice (and in the hint bar). Round 191u (item b3): it said round 190qx's
+// news after every update since 0.1.33; it now lists core/FeatureMap.h's entries this profile has not seen (those whose
+// `since` came after the version recorded in whats-new-shown.txt, up to this one), best first.
 void MainComponent::showWhatsNewNotice()
 {
     if (! onboardingOn || demo::active() || ! onboardui::profileExistedAtStart() || onboard.hintsOff || setupOverlay != nullptr)
         return;
+    whatsNew ({}, {}, false);
+}
+
+juce::StringArray MainComponent::whatsNew (const juce::String& runningOverride, const juce::String& lastSeenOverride, bool force)
+{
     const auto file = PluginHost::settingsFolder().getChildFile ("whats-new-shown.txt");
-    const juce::String version (JUCE_APPLICATION_VERSION_STRING);
-    if (file.loadFileAsString().trim() == version)
-        return;
-    safewrite::replaceWithText (file, version);
+    const juce::String running = runningOverride.isNotEmpty() ? runningOverride : juce::String (JUCE_APPLICATION_VERSION_STRING);
+    const auto lastSeen = lastSeenOverride.isNotEmpty() ? lastSeenOverride : file.loadFileAsString().trim();
+    juce::StringArray ids;
+    if (! force && lastSeen == running)
+        return ids;
+    if (! force)
+        safewrite::replaceWithTextLater (file, running); // (round 190wv's rule: off the message thread)
+    const auto entries = featuremap::newSince (lastSeen.toStdString(), running.toStdString());
+    if (entries.empty())
+        return ids;
+    juce::StringArray titles;
+    for (const auto* f : entries)
+    {
+        ids.add (f->id);
+        if (titles.size() < 4)
+            titles.add (tr (f->title));
+    }
+    platform::testModeLog ("whats new " + running + ": " + ids.joinIntoString (","));
     ui::Notice n;
     n.kind = ui::Notice::Kind::info;
     n.id = "whatsNew";
-    n.text = tr ("New: every window's menu has How to use this..., and Settings has Reset this page");
-    n.detail = tr ("The ? palette finds any setting too: type a few words, Enter shows it in Settings.");
-    n.actionText = tr ("How to use Settings");
-    n.action = [] { howto::show (howto::Window::settings, nullptr); };
-    n.holdMs = 12000;
+    n.text = tr ("New in {0}", { running });
+    n.detail = titles.joinIntoString ("; ") + (entries.size() > (std::size_t) titles.size() ? "; " + tr ("and {0} more", { juce::String ((int) entries.size() - titles.size()) }) : juce::String());
+    n.actionText = tr ("Release notes");
+    n.action = [] {
+        lynx::openWebLink (howto::siteUrl ("updates/") + "#" + juce::String (lynx::update::releaseTag (JUCE_APPLICATION_VERSION_STRING, LYNX_RELEASE_STAGE)));
+    };
+    n.holdMs = 15000;
     ui::notify (std::move (n));
+    return ids;
 }
 
 // round 190qx: where a "How to use..." card points (the window it is about, when it shows)
@@ -15350,6 +15389,12 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         const auto compact = layoutStyle != layoutstyle::Style::pattern;
         juce::PopupMenu windowsAndTools;
         auto& rare = compact ? windowsAndTools : menu;
+        // round 191u (item c2): the layout switch first, in every layout ("menus.flExact": 0.1.34's place, below)
+        if (! discover::flExactMenus())
+        {
+            addLayoutStyleSubmenu (menu, false);
+            menu.addSeparator();
+        }
         for (auto panel : panelOrder)
             menu.addItem (panelName (panel) + shortcutText (panelAction (panel)), true, workspace.isPanelVisible (panel), [this, panel] { togglePanel (panel); });
 
@@ -15565,7 +15610,15 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
     {
         // round 190np: the welcome card, the first-song tour and Getting started in every layout (round 190dv had the tour
         // and the Simple Welcome screen in the Simple layout only)
-        menu.addItem (tr ("Welcome..."), [this] { showWelcomeCard (false); });
+        // round 191u (item c1): Work like ▸ the welcome card's choices without its starters, and the card under a name that
+        // says what it asks ("menus.flExact": 0.1.34's "Welcome...")
+        if (discover::flExactMenus())
+            menu.addItem (tr ("Welcome..."), [this] { showWelcomeCard (false); });
+        else
+        {
+            menu.addSubMenu (tr ("Work like"), workLikeMenu());
+            menu.addItem (tr ("Where are you coming from?..."), [this] { showWelcomeCard (false); });
+        }
         menu.addItem (simpleWorkflow != nullptr && simpleWorkflow->tourCanContinue()
                           ? tr ("Continue the first-song tour (step {0} of {1})", { juce::String (simpleWorkflow->tourStep() + 1), juce::String (tour::stepCount) })
                           : layoutStyle == layoutstyle::Style::simple ? tr ("First-song tour")

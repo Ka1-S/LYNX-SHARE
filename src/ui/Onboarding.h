@@ -72,6 +72,7 @@ public:
     onboarding::Choice getChoice() const noexcept { return choice; }
     static constexpr int width = 460;
     int idealHeight() const;
+    int noteHeight() const;
 
     void paint (juce::Graphics&) override;
     void resized() override;

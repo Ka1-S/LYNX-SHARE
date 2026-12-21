@@ -291,6 +291,18 @@ public:
     // A choice (Choice::none = Skip / × / Esc): its layout through the runtime switch (as View › Layout style), its starter,
     // then the "Next: 3 things" card. Skip changes nothing (the Pattern layout).
     void applyWelcomeChoice (onboarding::Choice choice);
+    // Round 191u (item c1): Help › Work like ▸ and the Try it of the "Three ways to work" entry. The choice's layout and its
+    // plugin-window default (onboarding::detachFor), remembered as the welcome card's answer; never a starter, a tour or the
+    // Next-3 card (the project stays as it is). A hint says what changed.
+    void applyWorkLike (onboarding::Choice choice);
+    juce::PopupMenu workLikeMenu();
+    // Round 191u (item d1): FL's "Detach all new plugins" (Settings › General), set and saved as the Settings page does
+    void setDetachNewPlugins (bool on);
+    // Round 191u (item b3): the "What's new" notice, once per version; `running` / `lastSeen` override the app's version and
+    // the profile's whats-new-shown.txt for checks (empty: the real ones). Returns the feature ids it listed.
+    juce::StringArray showWhatsNewForCheck (const juce::String& running, const juce::String& lastSeen) { return whatsNew (running, lastSeen, true); }
+    // Round 191u: a FeatureMap entry's Try it (core/FeatureMap.h); false when it has none or it is unknown
+    bool runTryIt (const std::string& tryIt);
     void showGettingStarted(); // Help › Getting started: the Next-3 card of the remembered choice (or of this layout)
     void hideGettingStarted();
     // Help › First-song tour in every layout (the Simple layout first; round 190rs G-11: from another layout it asks before
@@ -1653,6 +1665,8 @@ private:
     bool maybeShowWindowTip (onboarding::Tip tip, juce::Component* window);
     juce::Component* guideAnchor (howto::Window w);
     void showWhatsNewNotice();
+    juce::StringArray whatsNew (const juce::String& running, const juce::String& lastSeen, bool force);
+    void addLayoutStyleSubmenu (juce::PopupMenu& menu, bool flExact); // round 191u (c2): View's "Layout: <name>" or 0.1.34's "Layout style"
     void showChangedDefaultsNotice(); // round 190zb_b (audit J-profile 244538)
     void windowTipTick();
     bool windowTipsPending() const noexcept;

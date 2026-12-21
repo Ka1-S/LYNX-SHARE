@@ -119,6 +119,32 @@ inline Starter starterFor (Choice c) noexcept
 
 inline bool showsMixer (Choice c) noexcept { return c == Choice::timeline; } // (owner decision O2: Simple with the Mixer)
 
+// Round 191u (item d1, owner decision O5): FL Studio's "Detach all new plugins" follows the choice. Live, Bitwig, Logic,
+// Cubase, Reaper, Pro Tools and Studio One float plugin windows by default (round 191r's COMPARE.md), so those two choices
+// turn it on; FL Studio docks them (its default, off), and BandLab / GarageBand and newcomers keep them docked, where a
+// window can't get lost behind the main one. No choice (Skip) leaves it as it is.
+inline bool detachFor (Choice c) noexcept { return c == Choice::live || c == Choice::timeline; }
+
+// The Next-3 card's second line for the choices that float plugin windows (its subtitle stays one line)
+inline const char* next3DetachNote (Choice c) noexcept
+{
+    return detachFor (c) ? TR_NOOP ("Plugin windows float. Change it: Settings › General.") : "";
+}
+
+// Round 191u (item c1): Help › Work like ▸, the welcome card's choices in the order FL users read first
+inline constexpr Choice workLikeOrder[] { Choice::fl, Choice::live, Choice::mobile, Choice::timeline, Choice::newcomer };
+
+// The item's name in Work like ▸ (the welcome card's titles, without the newcomer's long one)
+inline const char* workLikeTitle (Choice c) noexcept
+{
+    switch (c)
+    {
+        case Choice::fl: return TR_NOOP ("FL Studio");
+        case Choice::newcomer: return TR_NOOP ("I'm new");
+        default: return choiceTitle (c);
+    }
+}
+
 // --- what happens at start-up -------------------------------------------------------------------------------------------
 enum class StartAction { none, welcomeCard, setupWizard };
 
