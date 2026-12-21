@@ -353,6 +353,13 @@ public:
         closeButton.setBounds (w - 14 - 30, ui::dialog::accentStrip + 7, 30, 30);
         auto r = getLocalBounds().withTrimmedTop (titleRow + 1).reduced (pad, 0);
         r.removeFromTop (14 + headingHeight + subtitleHeight (w) + 14);
+        const auto textWidth = [] (juce::Button& b) { return juce::roundToInt (juce::GlyphArrangement::getStringWidth (theme::font (theme::type::body), b.getButtonText())) + 30; };
+        if (host.keep) // (round 191u c5, owner decision O3: the card asked again offers Keep my setup first, the choices below it)
+        {
+            auto keepRow = r.removeFromTop (keepRowHeight);
+            skipButton.setBounds (keepRow.withSizeKeepingCentre (juce::jmin (keepRow.getWidth(), textWidth (skipButton) + 40), keepRow.getHeight()));
+            r.removeFromTop (keepRowGap);
+        }
         for (auto* tile : tiles)
         {
             tile->setBounds (r.removeFromTop (tileHeight));
@@ -373,9 +380,9 @@ public:
         scanLabel.setBounds (row);
         r.removeFromTop (12);
         auto buttons = r.removeFromTop (30);
-        const auto textWidth = [] (juce::Button& b) { return juce::roundToInt (juce::GlyphArrangement::getStringWidth (theme::font (theme::type::body), b.getButtonText())) + 30; };
         moreButton.setBounds (buttons.removeFromLeft (juce::jmin (buttons.getWidth() / 2 - 6, textWidth (moreButton))));
-        skipButton.setBounds (buttons.removeFromRight (juce::jmin (buttons.getWidth() - 12, textWidth (skipButton))));
+        if (! host.keep)
+            skipButton.setBounds (buttons.removeFromRight (juce::jmin (buttons.getWidth() - 12, textWidth (skipButton))));
         if (host.updatesShown) // the bottom row (issue #233): the toggle, its note beside it (two lines where it is long)
         {
             r.removeFromTop (updatesGap);
@@ -414,7 +421,7 @@ public:
     }
 
 private:
-    static constexpr int pad = 24, headingHeight = 30, tileGap = 10, updatesGap = 8, updatesRow = 26;
+    static constexpr int pad = 24, headingHeight = 30, tileGap = 10, updatesGap = 8, updatesRow = 26, keepRowHeight = 32, keepRowGap = 12;
 
     juce::String subtitle() const
     {
@@ -433,7 +440,8 @@ private:
     int fixedHeight (int width) const
     {
         // title row, heading, subtitle, (tiles), divider + setup row + buttons, trademark line
-        return titleRow + 1 + 14 + headingHeight + subtitleHeight (width) + 14 + 4 + 12 + 28 + 12 + 30 + (host.updatesShown ? updatesGap + updatesRow : 0) + 14
+        return titleRow + 1 + 14 + headingHeight + subtitleHeight (width) + 14 + (host.keep ? keepRowHeight + keepRowGap : 0) + 4 + 12 + 28 + 12 + 30
+               + (host.updatesShown ? updatesGap + updatesRow : 0) + 14
                + footerTextHeight (width) + 10;
     }
 

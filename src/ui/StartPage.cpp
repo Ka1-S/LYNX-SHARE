@@ -442,10 +442,15 @@ public:
         footerArea = getLocalBounds().removeFromBottom (footerHeight).reduced (pad, 0);
         const auto toggleWidth = juce::jmin (360, footerArea.getWidth() / 2);
         atStart.setBounds (footerArea.withWidth (toggleWidth).withSizeKeepingCentre (toggleWidth, 26).withX (footerArea.getX()));
-        if (suggestionsTick.isVisible()) // (round 191u: beside it; the keys' line then makes room)
+        if (suggestionsTick.isVisible()) // (round 191u: both as wide as their text, so the keys' line keeps its room)
         {
-            const auto tw = juce::jmin (300, footerArea.getWidth() - toggleWidth - 12);
-            suggestionsTick.setBounds (atStart.getRight() + 12, atStart.getY(), juce::jmax (0, tw), 26);
+            const auto textWidth = [] (const juce::ToggleButton& t) { // (the tick box, its gaps; theme's drawToggleButton)
+                const auto fontSize = juce::jmin ((float) theme::type::body, 26.0f * 0.75f);
+                return (int) std::ceil (juce::GlyphArrangement::getStringWidth (theme::font (fontSize), t.getButtonText()) + 16.0f + 18.0f);
+            };
+            atStart.setSize (juce::jmin (toggleWidth, textWidth (atStart)), 26);
+            const auto x = atStart.getRight() + 16;
+            suggestionsTick.setBounds (x, atStart.getY(), juce::jlimit (0, juce::jmax (0, footerArea.getRight() - x), textWidth (suggestionsTick)), 26);
         }
     }
 
