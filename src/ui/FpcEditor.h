@@ -19,4 +19,6 @@ struct Song;
 
 // `channel`: the Channel Rack channel (−1 in a Patcher: `locate` finds the node)
 std::unique_ptr<juce::Component> makeFpcEditor (AudioEngine& engine, std::function<ChannelDef* (Song&)> locate, int channel);
+// (round 191s, #472: the envelope's ▾ Options menu of the FPC editor inside `root`, for shots; empty when there is none)
+juce::PopupMenu fpcEnvelopeMenuForSnapshot (juce::Component& root);
 } // namespace lynx
