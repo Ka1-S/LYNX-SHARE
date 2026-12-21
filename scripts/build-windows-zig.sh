@@ -245,6 +245,7 @@ APP_SOURCES+=(src/ui/HelixEditor.cpp) # round 190ja
 APP_SOURCES+=(src/ui/BraidMatrix.cpp) # round 190xs
 APP_SOURCES+=(src/ui/ActionSearch.cpp) # round 190nq (#228)
 APP_SOURCES+=(src/ui/Onboarding.cpp src/ui/MainOnboarding.cpp src/ui/DemoMode.cpp) # round 190np (first-run onboarding, --demo)
+APP_SOURCES+=(src/ui/MainDiscover.cpp) # round 191u (the discoverability package: palette rows, start-page strip, tips)
 # Windows file association (.lynx) and its icon
 APP_SOURCES+=(src/platform/FileTypes.cpp src/platform/Paths.cpp src/platform/DialogProbe.cpp src/platform/Package.cpp src/platform/NativeEmbed.cpp)
 # SEH guard around calls into hosted plugins (round 111): the only unit built with -fms-extensions (__try / __except)
