@@ -1,4 +1,5 @@
 #include "ui/WindowHints.h"
+#include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "ui/FlExtraEditors.h"
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
 #include "engine/SafeText.h"
@@ -776,7 +777,7 @@ private:
         if (fx::htmlnotebook::isWebAddress (a))
             lynx::openWebLink (text.startsWithIgnoreCase ("www.") ? "https://" + text : text);
         else
-            juce::File (text).startAsProcess();
+            lynx::openWithSystem (juce::File (text));
     }
 
     void follow (const std::string& link)
@@ -795,7 +796,7 @@ private:
         if (file.existsAsFile() && (file.hasFileExtension ("html") || file.hasFileExtension ("htm")))
             setAddress (file.getFullPathName().toStdString());
         else if (file.existsAsFile())
-            file.startAsProcess();
+            lynx::openWithSystem (file);
     }
 
     void show()

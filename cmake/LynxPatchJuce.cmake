@@ -628,6 +628,16 @@
 #    open menu, then WM_CLOSE) four times a second while it waits, for at most 3 s; a thread still running then is left
 #    to end on its own (its chooser is never freed) instead of the endless wait. Self-test "round191f" (Windows).
 
+# 540. (round 191t, the Windows UI monkey's API-seed stalls on RC-3: 13 / 3 / 11 hang files, NtUserSetWindowPos under
+#    HWNDComponentPeer::toFront; numbers from 540 given by the coordinator) Windows only,
+#    juce_gui_basics/native/juce_Windowing_windows.cpp: when a window blocked by a modal component (an alert, a dialog, a
+#    native file dialog's stand-in) is activated, JUCE brought every modal window to the front again (BringWindowToTop,
+#    then SetFocus) at each activation. SetWindowPos then waited, up to seconds, for the message loop of another thread's
+#    windows in the z-order (a file dialog's thread). Nothing is moved now when the modal window is already in front: it is
+#    visible, not minimised, the only window of the modal stack, and no window of this process other than its own (a menu,
+#    a box it opened) or an always-on-top one is above it. Keys still reach it (ComponentPeer::handleKeyPress sends a
+#    blocked window's keys to the modal component). LYNX_FIX540=0 turns it off (A/B).
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -1264,6 +1274,12 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("child frames with the top-level frame: pixel left to its frame" "LYNX patch (round 190y7, fix 89): in the children's pass"
             "        top->repaint (Rectangle<int> ((int) (corner.x / scale), (int) (corner.y / scale), 1, 1));|NL|        top->dispatchDeferredRepaints();"
             "        top->repaint (Rectangle<int> ((int) (corner.x / scale), (int) (corner.y / scale), 1, 1));|NL||NL|        // LYNX patch (round 190y7, fix 89): in the children's pass of a vertical blank the top-level window's own turn comes|NL|        // after (juce_VBlank_windows.cpp): the pixel is painted with its frame then, one present for both|NL|        if (lynxTopFrameComesLater (*static_cast<VBlankListener*> (top)))|NL|            return;|NL||NL|        top->dispatchDeferredRepaints();")
+        lynx_juce_fix("a modal window already in front is not raised again (fix 540)" "LYNX patch (round 191t, fix 540): a modal window"
+            "    void handleAppActivation (const WPARAM wParam)|NL|    {"
+            "    // LYNX patch (round 191t, fix 540): a modal window already in front (the only window of the modal stack, visible, not|NL|    // minimised, with no window of this process above it but its own and always-on-top ones) is not brought to the front|NL|    // again when a window it blocks is activated: SetWindowPos waited for other threads' windows (the UI monkey's stalls)|NL|    static bool lynxModalAlreadyInFront()|NL|    {|NL|        static const bool off = SystemStats::getEnvironmentVariable (\"LYNX_FIX540\", {}) == \"0\";|NL||NL|        if (off)|NL|            return false;|NL||NL|        auto& modals = *ModalComponentManager::getInstance();|NL|        HWND top = nullptr;|NL||NL|        for (int i = 0; i < modals.getNumModalComponents(); ++i)|NL|        {|NL|            auto* c = modals.getModalComponent (i);|NL|            auto* p = c != nullptr ? c->getPeer() : nullptr;|NL||NL|            if (p == nullptr)|NL|                return false;|NL||NL|            const auto h = (HWND) p->getNativeHandle();|NL||NL|            if (top == nullptr)|NL|                top = h;|NL|            else if (h != top)|NL|                return false; // (several windows: JUCE puts them in their order)|NL|        }|NL||NL|        if (top == nullptr || ! IsWindowVisible (top) || IsIconic (top))|NL|            return false;|NL||NL|        const auto process = GetCurrentProcessId();|NL||NL|        for (auto w = GetWindow (top, GW_HWNDPREV); w != nullptr; w = GetWindow (w, GW_HWNDPREV))|NL|        {|NL|            DWORD owner = 0;|NL|            GetWindowThreadProcessId (w, &owner);|NL||NL|            if (owner != process || ! IsWindowVisible (w) || (GetWindowLongPtr (w, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0)|NL|                continue;|NL||NL|            auto ownedByTop = false;|NL||NL|            for (auto o = GetWindow (w, GW_OWNER); o != nullptr && ! ownedByTop; o = GetWindow (o, GW_OWNER))|NL|                ownedByTop = o == top;|NL||NL|            if (! ownedByTop)|NL|                return false;|NL|        }|NL||NL|        return true;|NL|    }|NL||NL|    void handleAppActivation (const WPARAM wParam)|NL|    {")
+        lynx_juce_fix("a modal window already in front is not raised again: the call (fix 540)" "LYNX patch (round 191t, fix 540): skipped"
+            "            else|NL|                ModalComponentManager::getInstance()->bringModalComponentsToFront();"
+            "            else if (! lynxModalAlreadyInFront()) // LYNX patch (round 191t, fix 540): skipped when it is in front already|NL|                ModalComponentManager::getInstance()->bringModalComponentsToFront();")
     elseif(file MATCHES "juce_WaitableEvent.cpp$")
         lynx_juce_fix("timed waits without the sub-millisecond spin (fix 44)" "LYNX patch (round 190la, fix 44): libc++ on Windows"
             "            if (! condition.wait_for (lock, std::chrono::duration<double, std::milli> { timeOutMilliseconds },|NL|                                      [this] { return triggered == true; }))|NL|            {|NL|                return false;|NL|            }"

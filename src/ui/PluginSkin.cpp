@@ -2,12 +2,14 @@
 #include "ui/TextCache.h" // (round 190zx: widths shaped once, not at every paint)
 #include "ui/ImageCaches.h"
 #include "ui/ImageReadback.h" // round 190wv
+#include "ui/PaintAB.h" // (round 191t: the stretched pictures follow LYNX_PAINT_CACHE)
 
 #include "core/Effects.h"
 #include "ui/I18n.h"
 #include "ui/WindowOwner.h"
 #include "ui/Motion.h" // (round 190wd)
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <unordered_map>
@@ -425,6 +427,117 @@ void addStyleMenu (juce::PopupMenu& menu, int key, std::function<void()> changed
     menu.addSubMenu (tr ("Plugin style"), sub);
 }
 
+namespace
+{
+// Round 191t: the sprite stretched over a large bloom is a transformed (bilinear) image fill in JUCE's software renderer,
+// some 30-50 instructions a pixel: an editor's display-well blooms (radius = half the well's width, clipped to the well)
+// and LYNX Tune's ring were half of its whole paint; a knob's picture, drawn into its cell's fractional rectangle, is one
+// too (Control Surface's 70 knobs: 70 % of its paint). The part a paint shows (the bloom's square within the clip) is kept,
+// stretched once, as a picture of its own and copied in at an integer offset (an untransformed blend, a few instructions a
+// pixel): the stretch's own pixels blended onto transparent, then the same blend onto the window (JUCE's blend of
+// src * coverage onto 0 is that product, so the copy blends the same values). The sample positions follow the span the
+// renderer walks (the clip's), which may move a sample by 1/256 px: a channel may differ by 1 at most from the direct
+// stretch (round 191t's editor shots: max channel delta). Kept from the 2nd paint asking for the same bloom (a moving
+// one, e.g. a correction meter's, stays direct), up to 12 MB in all (then the less recently used half goes). Linux only, at the
+// display's scale 1, as the editors' base pictures (Direct2D draws a stretched image on the GPU; a picture there costs a
+// Direct2D bitmap and a software copy).
+bool stretchPictures = [] { // (LYNX_STRETCH_PICTURES=0: drawn direct, for A/B pixel and cost comparisons with one build)
+    const auto* v = std::getenv ("LYNX_STRETCH_PICTURES");
+    return JUCE_LINUX != 0 && ! (v != nullptr && std::strcmp (v, "0") == 0);
+}();
+
+struct BloomPicture
+{
+    juce::Image image;
+    std::uint64_t used = 0;
+};
+
+bool stretchedFromPicture (juce::Graphics& g, const juce::Image& sprite, std::uint64_t spriteKey, juce::Rectangle<float> dest)
+{
+    if (! stretchPictures || ! lynx::ui::paintCache() || dest.getWidth() < 24.0f || g.getInternalContext().getPhysicalPixelScaleFactor() != 1.0f
+        || g.getInternalContext().isVectorDevice())
+        return false;
+    const auto shown = g.getClipBounds().getIntersection (dest.getSmallestIntegerContainer());
+    if (shown.isEmpty())
+        return true; // (nothing of it shows: the direct stretch draws nothing either)
+    static std::unordered_map<std::uint64_t, BloomPicture> pictures;
+    static std::unordered_set<std::uint64_t> asked; // (asked for once: made at the 2nd ask)
+    static std::size_t bytes = 0;
+    static std::uint64_t serial = 0;
+    static const bool registered = registerImageCacheForEditors ([] {
+        pictures.clear();
+        asked.clear();
+        bytes = 0;
+    });
+    (void) registered;
+    static int lossSeen = lynx::ui::pictureLossCount();
+    if (const auto lost = lynx::ui::pictureLossCount(); lost != lossSeen)
+    {
+        pictures.clear();
+        asked.clear();
+        bytes = 0;
+        lossSeen = lost;
+    }
+    const auto bits = [] (float v) {
+        std::uint32_t u = 0;
+        std::memcpy (&u, &v, sizeof (u));
+        return (std::uint64_t) u;
+    };
+    // what the picture holds: this sprite, at this size, at this offset from the shown part's integer corner
+    auto key = spriteKey * 0x9e3779b97f4a7c15ull;
+    for (const auto v : { bits (dest.getX() - (float) shown.getX()), bits (dest.getY() - (float) shown.getY()), bits (dest.getWidth()),
+                          (std::uint64_t) shown.getWidth() << 20 | (std::uint64_t) shown.getHeight() })
+        key = (key ^ v) * 0x100000001b3ull;
+    auto found = pictures.find (key);
+    if (found == pictures.end())
+    {
+        if (asked.insert (key).second)
+        {
+            if (asked.size() > 4096)
+                asked.clear();
+            return false; // (the first ask draws direct)
+        }
+        const auto size = (std::size_t) shown.getWidth() * (std::size_t) shown.getHeight() * 4u;
+        if (size > (std::size_t) 4 << 20)
+            return false;
+        if (bytes + size > (std::size_t) 12 << 20 && ! pictures.empty()) // (the less recently used half goes)
+        {
+            std::vector<std::uint64_t> uses;
+            uses.reserve (pictures.size());
+            for (const auto& [k, picture] : pictures)
+                uses.push_back (picture.used);
+            std::nth_element (uses.begin(), uses.begin() + (std::ptrdiff_t) (uses.size() / 2), uses.end());
+            const auto median = uses[uses.size() / 2];
+            for (auto i = pictures.begin(); i != pictures.end();)
+                if (i->second.used <= median)
+                {
+                    bytes -= (std::size_t) i->second.image.getWidth() * (std::size_t) i->second.image.getHeight() * 4u;
+                    i = pictures.erase (i);
+                }
+                else
+                    ++i;
+        }
+        BloomPicture made;
+        made.image = juce::Image (juce::Image::ARGB, shown.getWidth(), shown.getHeight(), true, juce::SoftwareImageType());
+        {
+            juce::Graphics pg (made.image);
+            pg.setOpacity (1.0f);
+            pg.drawImage (sprite, dest.translated ((float) -shown.getX(), (float) -shown.getY()), juce::RectanglePlacement::stretchToFit);
+        }
+        bytes += size;
+        found = pictures.emplace (key, std::move (made)).first;
+    }
+    found->second.used = ++serial;
+    g.drawImageAt (found->second.image, shown.getX(), shown.getY());
+    return true;
+}
+} // namespace
+
+void setStretchPictures (bool on)
+{
+    stretchPictures = on;
+}
+
 // a bloom is a cached sprite per colour and strength (a radial gradient is costly per pixel; a blit is not)
 void bloom (juce::Graphics& g, juce::Point<float> c, float radius, juce::Colour colour, float alpha)
 {
@@ -457,7 +570,10 @@ void bloom (juce::Graphics& g, juce::Point<float> c, float radius, juce::Colour 
         it = sprites.emplace (key, img).first;
     }
     g.setOpacity (1.0f);
-    g.drawImage (it->second, juce::Rectangle<float> (radius * 2.0f, radius * 2.0f).withCentre (c), juce::RectanglePlacement::stretchToFit);
+    const auto dest = juce::Rectangle<float> (radius * 2.0f, radius * 2.0f).withCentre (c);
+    if (stretchedFromPicture (g, it->second, key * 2u + 1u, dest))
+        return;
+    g.drawImage (it->second, dest, juce::RectanglePlacement::stretchToFit);
 }
 
 #include "ui/PluginStyles.inc"
@@ -485,7 +601,10 @@ void drawCanvas (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour accen
             grad.addColour (0.35, c.withAlpha (alpha * 0.55f));
             grad.addColour (0.7, c.withAlpha (alpha * 0.14f));
             g.setGradientFill (grad);
-            g.fillRect (a);
+            // (round 191t: only where the blob reaches: past its radius the gradient is transparent black, whose blend
+            // leaves a pixel as it is; the box is whole pixels, so every pixel it covers is drawn as before. A tall
+            // editor's canvas, Control Surface's 604 x 2054, made these four fills half of its first paint)
+            g.fillRect (a.getIntersection (juce::Rectangle<float> (p.x - r, p.y - r, 2.0f * r, 2.0f * r).expanded (2.0f).getSmallestIntegerContainer().toFloat()));
         };
         const auto second = accent.withRotatedHue (accent == colour::crimson ? 0.07f : -0.09f);
         blob (0.24f, display ? 0.0f : 0.06f, big * 0.62f, accent, display ? 0.26f : 0.32f);
@@ -1055,6 +1174,8 @@ void knob (juce::Graphics& g, juce::Rectangle<float> boundsIn, const KnobLook& k
         it = cache.emplace (key, img).first;
     }
     g.setOpacity (1.0f); // (drawImage uses the current colour's alpha)
+    if (stretchedFromPicture (g, it->second, key * 2u, area)) // (round 191t: the stretch kept, placed)
+        return;
     g.drawImage (it->second, area, juce::RectanglePlacement::stretchToFit);
 }
 

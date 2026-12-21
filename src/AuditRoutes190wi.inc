@@ -359,6 +359,13 @@
         editorBench190zy->createInstr = benchCounter190zy->now();
         editorBench190zy->createMs = juce::Time::getMillisecondCounterHiRes();
     }
+    // (round 191t: LYNX_EDITORBENCH_SPLIT=1: the open's parts, instructions since the open started, on stderr)
+    void benchSplit191t (const char* what)
+    {
+        static const bool on = juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORBENCH_SPLIT", {}) == "1";
+        if (on && editorBench190zy != nullptr && benchCounter190zy != nullptr)
+            std::fprintf (stderr, "BENCH_SPLIT %s %lld\n", what, benchCounter190zy->now() - editorBench190zy->createInstr);
+    }
     void benchOpenEnd190zy()
     {
         if (editorBench190zy == nullptr || benchCounter190zy == nullptr)
@@ -548,13 +555,16 @@
             benchOpenStart190zy (offline);
             auto editor = facet ? lynx::makeFacetEqEditor (offline, 1, 0, false) : pro ? lynx::makeProEditor (offline, 1, 0, false)
                                                                                       : lynx::makeNativeEffectEditor (offline, 1, 0, 1.0f, 0);
+            benchSplit191t ("make");
             if (editor == nullptr)
             {
                 failed ("fx", name, "no editor");
                 continue;
             }
             editor->setVisible (true);
+            benchSplit191t ("visible");
             offline.dispatchPendingMessages();
+            benchSplit191t ("dispatch");
             benchOpenEnd190zy();
             visit (*editor, "fx", name, facet ? "facet" : pro ? "pro" : "native");
             editor.reset(); // (round 190zy-A: as at the scope's end, before the engine; the bench reads the memory after it)

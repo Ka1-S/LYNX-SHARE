@@ -1,4 +1,5 @@
 #include "core/FlInstall.h"
+#include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
 #include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
@@ -1211,7 +1212,7 @@ public:
         choose.onClick = [this] { pick(); };
         open.onClick = [] {
             userTemplatesFolder().createDirectory();
-            userTemplatesFolder().startAsProcess();
+            lynx::openWithSystem (userTemplatesFolder());
         };
         reset.onClick = [this] { take ({}); };
         show();

@@ -1,4 +1,5 @@
 #include "ui/WindowHints.h"
+#include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "engine/SafeText.h"
 #include "ui/ExportDialog.h"
 #include "engine/SafeWrite.h"
@@ -319,10 +320,10 @@ public:
                                   tr ("{0} file(s) in {1}", { juce::String (written), baseFile.getParentDirectory().getFullPathName() }),
                                   files.empty() ? baseFile : files.front());
             if (options.showWhenDone)
-                baseFile.getParentDirectory().startAsProcess();
+                lynx::openWithSystem (baseFile.getParentDirectory());
         }
         else if (! cancelled && options.showWhenDone && written > 0)
-            baseFile.getParentDirectory().startAsProcess();
+            lynx::openWithSystem (baseFile.getParentDirectory());
         else if (! cancelled && written > 0)
             ui::postHint ({ (sectioned ? tr ("Sections exported") : tr ("Stems exported")) + ": "
                                 + tr ("{0} file(s) in {1}", { juce::String (written), baseFile.getParentDirectory().getFullPathName() }),
@@ -3002,7 +3003,7 @@ public:
         else if (! cancelled && written > 0 && skipped > 0)
             warn (tr ("Tracks skipped"), tr ("Some tracks were skipped because they didn't have audio or were completely muted."));
         if (! cancelled && written > 0 && options.showWhenDone)
-            where.startAsProcess();
+            lynx::openWithSystem (where);
         juce::MessageManager::callAsync ([this] { delete this; });
     }
 
@@ -3317,7 +3318,7 @@ void exportProjectBones (AudioEngine& engine, const juce::File& suggestedFolder,
         }
         if (! failed.isEmpty())
             warn (tr ("Export project bones"), tr ("Some files could not be written:") + "\n" + failed.joinIntoString ("\n"));
-        dir.startAsProcess(); // (the folder, like FL's other exports to a folder)
+        lynx::openWithSystem (dir); // (the folder, like FL's other exports to a folder)
     });
 }
 

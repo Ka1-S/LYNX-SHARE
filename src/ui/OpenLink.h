@@ -5,6 +5,7 @@
 // instead and a box says so, with the address to paste. Header only (no new .cpp for the Windows zig build).
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "core/Offline.h"
+#include "platform/FileTypes.h"
 #include "ui/I18n.h"
 
 namespace lynx
@@ -21,7 +22,7 @@ inline bool openWebLink (const juce::String& url)
     if (url.trim().isEmpty())
         return false;
     if (! offline::enabled())
-        return juce::URL (url).launchInDefaultBrowser();
+        return openLinkWithSystem (url); // (round 191t: the shell asked from a worker thread on Windows, platform/FileTypes.h)
     juce::SystemClipboard::copyTextToClipboard (url);
     juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Offline mode"), offlineLinkText (url));
     return false;

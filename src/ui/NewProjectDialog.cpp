@@ -1,4 +1,5 @@
 #include "ui/NewProjectDialog.h"
+#include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 #include "platform/Paths.h"
@@ -410,7 +411,7 @@ public:
         templatesFolder.setTooltip (tr ("Templates are the .lynx, .flp and .als projects in this folder and its subfolders (File › Save as template... puts one there)"));
         templatesFolder.onClick = [] {
             userTemplatesFolder().createDirectory();
-            userTemplatesFolder().startAsProcess();
+            lynx::openWithSystem (userTemplatesFolder());
         };
         addAndMakeVisible (templatesFolder);
 

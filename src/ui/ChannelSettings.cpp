@@ -1,4 +1,5 @@
 #include "core/ChoiceText.h" // round 190zz (item 1e on the generator pages)
+#include "ui/BaseDiag.h"
 #include "ui/I18nEntry.h"
 #include <unordered_map>
 #include <optional>
@@ -1863,7 +1864,7 @@ private:
                                         (std::int64_t) (std::intptr_t) layout, (std::int64_t) theme::paletteStampNow(), skin::reducedEffects() ? 1 : 0,
                                         lynx::i18n::current().hashCode64(), ui::pictureLossCount() };
         for (int i = 0; i < (int) items.size(); ++i)
-            if (inBase (items[(std::size_t) i]))
+            if (baseElement (items[(std::size_t) i]))
                 key.push_back (i);
         // (and which other items show: one appearing ahead of a section changes the order the base takes over)
         std::int64_t shownBits = 0;
@@ -1893,30 +1894,46 @@ private:
             baseKey = std::move (key);
             baseImage = {};
             fontsAfterSections.clear();
-            baseUsable = ! baseOverlapsEarlierItem(); // (and then the whole-paint check below)
-            if (baseUsable)
+            if (baseDroppedLayout != layout) // (round 191t: the elements drawn in their turn, per layout)
+            {
+                baseDropped.assign (items.size(), 0);
+                baseDroppedLayout = layout;
+            }
+            dropBaseOverlaps();
+            baseUsable = true; // (and then the whole-paint check below)
             {
                 // (drawn at the panel's place in its window, as on screen: gradients round by device coordinates)
-                juce::Image image (juce::Image::ARGB, off.x + getWidth(), off.y + getHeight(), true);
-                {
-                    juce::Graphics ig (image);
-                    ig.setOrigin (off);
-                    ig.reduceClipRegion (getLocalBounds());
-                    ig.fillAll (theme::colour::bg2);
+                const auto makeBase = [&] {
+                    juce::Image image (juce::Image::ARGB, off.x + getWidth(), off.y + getHeight(), true);
                     {
-                        const skin::StyleScope styleScope (canvasStyle, pageArt);
-                        skin::canvas (ig, getLocalBounds().toFloat(), panelAccent());
+                        juce::Graphics ig (image);
+                        ig.setOrigin (off);
+                        ig.reduceClipRegion (getLocalBounds());
+                        ig.fillAll (theme::colour::bg2);
+                        {
+                            const skin::StyleScope styleScope (canvasStyle, pageArt);
+                            skin::canvas (ig, getLocalBounds().toFloat(), panelAccent());
+                        }
+                        const skin::StyleScope styleScope (itemStyle, pageArt);
+                        for (const auto& item : items)
+                            if (inBase (item))
+                                paintBaseElement (ig, item);
                     }
-                    const skin::StyleScope styleScope (itemStyle, pageArt);
-                    for (const auto& item : items)
-                        if (inBase (item))
-                            paintBaseElement (ig, item);
-                }
-                baseImage = off.isOrigin() ? image : image.getClippedImage ({ off.x, off.y, getWidth(), getHeight() });
+                    baseImage = off.isOrigin() ? image : image.getClippedImage ({ off.x, off.y, getWidth(), getHeight() });
+                };
+                makeBase();
                 // The whole paint with the picture must be the paint without it (what a section's title leaves to the
                 // items after it, e.g. its font, is part of it: Poizone's mode buttons): checked once per key, else the
-                // panel draws as before
-                if (! samePaints (off))
+                // panel draws as before. Round 191t: where they differ, the latest base element there leaves the picture
+                // and is drawn in its turn, and the check runs again (up to 3 times); nothing to leave: refused
+                juce::Rectangle<int> differs;
+                auto same = samePaints (off, &differs);
+                for (int round = 0; round < 3 && ! same && dropBaseElementAt (differs, off); ++round)
+                {
+                    makeBase();
+                    same = samePaints (off, &differs);
+                }
+                if (! same)
                 {
                     baseImage = {};
                     baseUsable = false;
@@ -1929,18 +1946,51 @@ private:
         return true;
     }
     // an item listed ahead of a section or well whose own rectangle meets it: what it draws there may move with a value,
-    // which the whole-paint check sees in one state only
-    bool baseOverlapsEarlierItem() const
+    // which the whole-paint check sees in one state only. Round 191t: that element leaves the picture and is drawn in its
+    // turn (it refused the whole picture before)
+    void dropBaseOverlaps()
     {
         const auto& items = layout->items;
         for (int i = 0; i < (int) items.size(); ++i)
             if (inBase (items[(std::size_t) i]))
                 for (int k = 0; k < i; ++k)
-                    if (! inBase (items[(std::size_t) k]) && items[(std::size_t) k].type != plugui::Item::section && conditionHolds (items[(std::size_t) k])
+                    if (! baseElement (items[(std::size_t) k]) && items[(std::size_t) k].type != plugui::Item::section && conditionHolds (items[(std::size_t) k])
                         && layoutRect (items[(std::size_t) k]).intersects (layoutRect (items[(std::size_t) i]).expanded (2.0f)))
-                        return true;
+                    {
+                        dropBaseElement (i);
+                        break;
+                    }
+    }
+    // element `i` drawn in its turn, and every later base element it meets (else that one would lie under it)
+    void dropBaseElement (int i)
+    {
+        const auto& items = layout->items;
+        if (i < 0 || i >= (int) baseDropped.size() || baseDropped[(std::size_t) i] != 0)
+            return;
+        baseDropped[(std::size_t) i] = 1;
+        for (int j = i + 1; j < (int) items.size(); ++j)
+            if (inBase (items[(std::size_t) j]) && layoutRect (items[(std::size_t) j]).intersects (layoutRect (items[(std::size_t) i]).expanded (2.0f)))
+                dropBaseElement (j);
+    }
+    // (the whole-paint check found `differs`, in its picture's pixels) the latest base element there leaves the picture
+    bool dropBaseElementAt (juce::Rectangle<int> differs, juce::Point<int> off)
+    {
+        const auto local = differs.translated (-off.x, -off.y).toFloat();
+        const auto& items = layout->items;
+        for (int i = (int) items.size(); --i >= 0;)
+            if (inBase (items[(std::size_t) i]) && layoutRect (items[(std::size_t) i]).expanded (6.0f).intersects (local))
+            {
+                static const bool diag = juce::SystemStats::getEnvironmentVariable ("LYNX_BASE_DIAG", {}) == "1";
+                if (diag)
+                    std::fprintf (stderr, "BASE_DIAG panel: element %d '%s' drawn in its turn (the paints differ in %s)\n", i,
+                                  items[(std::size_t) i].label ? items[(std::size_t) i].label : "", differs.toString().toRawUTF8());
+                dropBaseElement (i);
+                return true;
+            }
         return false;
     }
+    std::vector<char> baseDropped; // (round 191t: the base elements drawn in their turn, for baseDroppedLayout)
+    const void* baseDroppedLayout = nullptr;
     int baseMode = 0; // (1: paint() without the picture, 2: with the one made, as it is: samePaints)
     // the font a section's title leaves in the Graphics (drawn once into a 1 px picture; kept with the base picture)
     std::map<const plugui::LayoutItem*, juce::Font> fontsAfterSections;
@@ -1954,7 +2004,7 @@ private:
         return fontsAfterSections.emplace (&item, dg.getCurrentFont()).first->second;
     }
     // the panel's own paint (not its children) without and with the base picture, at its place in its window: the same?
-    bool samePaints (juce::Point<int> off)
+    bool samePaints (juce::Point<int> off, juce::Rectangle<int>* differs = nullptr)
     {
         const auto basedBefore = based;
         const auto render = [this, off] (int mode) {
@@ -1976,7 +2026,12 @@ private:
             {
                 static const bool diag = juce::SystemStats::getEnvironmentVariable ("LYNX_BASE_DIAG", {}) == "1";
                 if (diag)
+                {
                     std::fprintf (stderr, "BASE_DIAG panel: the paint with the base differs from the paint without it, row %d\n", y);
+                    basediag::dump ("panel-" + getName().retainCharacters ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"), without, with); // (round 191t)
+                }
+                if (differs != nullptr)
+                    *differs = basediag::differingBox (a, b, y);
                 return false;
             }
         return true;
@@ -1984,9 +2039,19 @@ private:
 
     // the base picture's elements: the shown sections (with their titles) and the shown displays' wells, drawn as
     // paintLayout draws them (inside its style scope)
-    bool inBase (const plugui::LayoutItem& item) const
+    bool baseElement (const plugui::LayoutItem& item) const
     {
         return (item.type == plugui::Item::section || item.type == plugui::Item::display) && conditionHolds (item);
+    }
+    // (round 191t: a base element, unless drawn in its turn)
+    bool inBase (const plugui::LayoutItem& item) const
+    {
+        if (! baseElement (item))
+            return false;
+        if (layout == nullptr || baseDroppedLayout != layout || layout->items.empty() || &item < layout->items.data() || &item >= layout->items.data() + layout->items.size())
+            return true;
+        const auto i = (std::size_t) (&item - layout->items.data());
+        return ! (i < baseDropped.size() && baseDropped[i] != 0);
     }
     void paintBaseElement (juce::Graphics& g, const plugui::LayoutItem& item)
     {
@@ -2241,7 +2306,7 @@ public:
                     }
                     break;
                 case plugui::Item::section:
-                    if (based) // (round 190zy-A: in the base picture; the items after it get the font its title leaves)
+                    if (based && inBase (item)) // (round 190zy-A: in the base picture; the items after it get the font its title leaves)
                     {
                         if (item.label != nullptr && (item.style & plugui::boxed) == 0)
                             g.setFont (fontAfterSection (item));
@@ -2389,7 +2454,7 @@ public:
                     }
                     break;
                 case plugui::Item::display:
-                    if (! based) // (round 190zy-A: else the base picture has the well)
+                    if (! (based && inBase (item))) // (round 190zy-A: else the base picture has the well)
                         skin::well (g, r, radius::md * f);
                     // (round 190zy-A: samePaints paints the content too: BeepMap's picture takes its opacity from the colour
                     // the well leaves in the Graphics, so a skipped well changes it and the check refuses the base there)

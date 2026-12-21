@@ -1,8 +1,11 @@
 #pragma once
 
+#include <functional>
+
 namespace juce
 {
 class File;
+class String;
 }
 
 namespace lynx
@@ -17,6 +20,21 @@ constexpr bool fileProperties =
     false;
 #endif
 bool showFileProperties (const juce::File& file);
+
+// Round 191t (the Windows UI monkey on RC-3: ShellExecuteW waited 2-8 s inside the shell, on the message thread, when a
+// folder or a link was opened): a file, folder or link opened by the system as juce::File::startAsProcess and
+// juce::URL::launchInDefaultBrowser open it, on Windows from a worker thread (COM set up as the shell asks), so the UI
+// never waits for the shell. `failed` (optional) runs on the message thread when the system could not open it (no program
+// for the file's type). Elsewhere the system is asked at once (xdg-open / open start a process of their own). True when it
+// was handed over: the file or folder exists, the link is not empty.
+bool openWithSystem (const juce::File& fileOrFolder, std::function<void()> failed = {});
+bool openLinkWithSystem (const juce::String& url);
+// (the address handed to the system exactly as given, as juce::Process::openDocument (url) did: no URL re-encoding)
+bool openAddressWithSystem (const juce::String& address);
+// (tests) the system opens handed to the worker and not finished yet; and a stand-in for the shell call (nullptr: the
+// real one) that the worker runs instead, given the target, returning whether it opened
+int systemOpensPending() noexcept;
+void setSystemOpenForTest (std::function<bool (const juce::String&)> standIn);
 
 // Registers .lynx project files with Windows for the current user (no admin rights): double-click opens them in this
 // LYNX.exe and Explorer shows LYNX's project icon. Rewrites the entries only when they point somewhere else, so a

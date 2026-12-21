@@ -1,4 +1,5 @@
 #include "ui/TiltViewport.h"
+#include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 #include "ui/GroovePoolComponent.h" // round 190zb_c: .agr files
@@ -3575,7 +3576,7 @@ private:
                 safe->browser.engine.getPluginHost().startBackgroundScanOfFiles ({ file });
             });
             menu.addSectionHeader (tr ("System"));
-            menu.addItem (tr ("Open parent folder"), n.file.exists(), false, [file = n.file] { file.getParentDirectory().startAsProcess(); });
+            menu.addItem (tr ("Open parent folder"), n.file.exists(), false, [file = n.file] { lynx::openWithSystem (file.getParentDirectory()); });
             menu.addItem (tr ("Locate file"), n.file.exists(), false, [file = n.file] { file.revealToUser(); });
             present (menu);
             return;
@@ -3638,7 +3639,7 @@ private:
                 const auto entry = n.pluginKey.empty() ? juce::File() : quickpick::pluginDatabaseEntry (n.pluginKey, (bool) n.generator);
                 const auto ok = entry.existsAsFile();
                 menu.addSectionHeader (tr ("System"));
-                menu.addItem (tr ("Open parent folder"), ok, false, [entry] { entry.getParentDirectory().startAsProcess(); });
+                menu.addItem (tr ("Open parent folder"), ok, false, [entry] { lynx::openWithSystem (entry.getParentDirectory()); });
                 menu.addItem (tr ("Locate file"), ok, false, [entry] { entry.revealToUser(); });
                 menu.addItem (tr ("Delete file..."), ok, false, [safe, entry] {
                     if (safe != nullptr)
@@ -3653,9 +3654,9 @@ private:
             auto safeBrowser = juce::Component::SafePointer<BrowserComponent> (&browser);
             menu.addSectionHeader (n.label);
             const auto folder = recentdownloads::osDownloadsFolder();
-            menu.addItem (tr ("Open the Downloads folder"), folder.isDirectory(), false, [folder] { folder.startAsProcess(); });
+            menu.addItem (tr ("Open the Downloads folder"), folder.isDirectory(), false, [folder] { lynx::openWithSystem (folder); });
             const auto own = recentdownloads::linkFolder();
-            menu.addItem (tr ("Open LYNX's Downloaded folder"), own.isDirectory(), false, [own] { own.startAsProcess(); });
+            menu.addItem (tr ("Open LYNX's Downloaded folder"), own.isDirectory(), false, [own] { lynx::openWithSystem (own); });
             menu.addItem (tr ("Get audio from a link..."), [safeBrowser] {
                 if (safeBrowser != nullptr && safeBrowser->onGetFromLink)
                     safeBrowser->onGetFromLink();
@@ -3721,7 +3722,7 @@ private:
                 // FL's "System" group at the end of a folder's menu (round 190bf, fl190be q1-folder-menu.png): "Open"
                 // (FL's "Windows shell menu" is left out: LYNX has no shell context menu of its own)
                 menu.addSectionHeader (tr ("System"));
-                menu.addItem (tr ("Open"), databaseDir.isDirectory(), false, [dir = databaseDir] { dir.startAsProcess(); });
+                menu.addItem (tr ("Open"), databaseDir.isDirectory(), false, [dir = databaseDir] { lynx::openWithSystem (dir); });
             }
             present (menu);
             return;
@@ -6953,7 +6954,7 @@ void BrowserComponent::addSystemItems (juce::PopupMenu& menu, const juce::File& 
                 safe->showNote (tr ("This file is not in a folder the Browser shows"));
         });
     juce::PopupMenu system;
-    system.addItem (tr ("Open parent folder"), [file] { file.getParentDirectory().startAsProcess(); });
+    system.addItem (tr ("Open parent folder"), [file] { lynx::openWithSystem (file.getParentDirectory()); });
     system.addItem (tr ("Locate file"), [file] { file.revealToUser(); });
     system.addItem (tr ("Copy the file path"), [file] { juce::SystemClipboard::copyTextToClipboard (file.getFullPathName()); });
     system.addSeparator();
@@ -7117,7 +7118,7 @@ void BrowserComponent::showFolderMenu (const juce::File& folder, std::function<v
     menu.addItem (tr ("Starred"), folder.isDirectory(), isStarred (folder), [this, folder] { setStarred (folder, ! isStarred (folder)); });
     if (folder.isDirectory())
         addCollectionItems (menu, folder.getFullPathName().toStdString());
-    menu.addItem (tr ("Open in the file manager"), [folder] { folder.startAsProcess(); });
+    menu.addItem (tr ("Open in the file manager"), [folder] { lynx::openWithSystem (folder); });
     menu.addItem (tr ("Copy the file path"), [folder] { juce::SystemClipboard::copyTextToClipboard (folder.getFullPathName()); });
     menu.addSeparator();
     if (const auto id = rootId (folder); id.isNotEmpty() && shownTab() == allTab)

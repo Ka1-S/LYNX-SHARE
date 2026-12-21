@@ -19,6 +19,7 @@
 #include "ui/VisualEditors.h"
 #include "ui/FlExtraEditors.h"
 #include "ui/PluginEditors.h"
+#include "ui/BaseDiag.h"
 #include "core/EditorScale.h"
 #include "core/EditorLimit.h"
 #include "core/LuxeVerb.h"
@@ -850,7 +851,7 @@ public:
         const ShownForPaint shownForPaint (*this, fx);
         // round 190zy-A: the canvas and the sections from the base picture (paintBase), else drawn as before
         const auto based = fx != nullptr && paintBase (g, *fx);
-        if (! based)
+        if (! based && probeItem < 0) // (round 191t: a probe paints its one item alone)
             skin::canvas (g, getLocalBounds().toFloat(), accent);
 
         if (fx == nullptr)
@@ -864,13 +865,13 @@ public:
         // round 190ih: Gross Beat's live parts (the locator, the playing cells) repaint small areas 30 times a second
         // while the song plays: only the items they touch are drawn then (its 72 slot thumbnails are not cheap)
         const auto cull = artLayer != nullptr || kind == EffectKind::grossBeat;
-        if (! based && (! cull || g.clipRegionIntersects (headerArea().getSmallestIntegerContainer()))) // (round 190zy-A: else in the base)
+        if (! based && probeItem < 0 && (! cull || g.clipRegionIntersects (headerArea().getSmallestIntegerContainer()))) // (round 190zy-A: else in the base)
             paintHeader (g, *fx);
 
         const auto& items = activeLayout().items;
         const juce::ScopedValueSetter<bool> wellsSkipped (wellsInBase, based); // (paintDisplay leaves the base's wells out)
         for (int i = 0; i < (int) items.size(); ++i)
-            if (visible (items[(std::size_t) i]) && ! (based && items[(std::size_t) i].type == Item::section)
+            if ((probeItem < 0 || i == probeItem) && visible (items[(std::size_t) i]) && ! (based && items[(std::size_t) i].type == Item::section && inBase (i, *fx))
                 && (! cull || g.clipRegionIntersects (rectOf (items[(std::size_t) i]).expanded (40.0f, 24.0f).getSmallestIntegerContainer())))
             {
                 // round 170j: a partial repaint of the art draws only what it touches; round 170c: a control another mode bypasses is drawn dimmed
@@ -881,7 +882,7 @@ public:
                 skin::setOnDarkFill (false);
                 if (idle) g.endTransparencyLayer();
             }
-        if (hasHelpLine())
+        if (probeItem < 0 && hasHelpLine())
             paintHelpLine (g);
     }
 
@@ -964,7 +965,7 @@ private:
 
     bool paintBase (juce::Graphics& g, const EffectSlot& fx)
     {
-        if (baseMode == 1 || ! baseCache || ! ui::paintCache() || getWidth() <= 0 || getHeight() <= 0 || g.getInternalContext().getPhysicalPixelScaleFactor() != 1.0f)
+        if (baseMode == 1 || probeItem >= 0 || ! baseCache || ! ui::paintCache() || getWidth() <= 0 || getHeight() <= 0 || g.getInternalContext().getPhysicalPixelScaleFactor() != 1.0f)
             return false;
         if (baseMode == 2) // (the base check's paint with the picture just made)
         {
@@ -982,7 +983,7 @@ private:
                                         fx.enabled ? 1 : 0, page, (std::int64_t) (std::intptr_t) &activeLayout(), (std::int64_t) theme::paletteStampNow(),
                                         skin::reducedEffects() ? 1 : 0, lynx::i18n::current().hashCode64(), ui::pictureLossCount(), off.x, off.y };
         for (int i = 0; i < (int) items.size(); ++i)
-            if (inBase (i, fx))
+            if (baseElement (i, fx))
             {
                 key.push_back (i);
                 key.push_back (plugui::isIdle (kind, items[(std::size_t) i], fx.params) ? 1 : 0);
@@ -1024,7 +1025,13 @@ private:
             // (round 190zy, lead: Gemini Doubler draws its fader's track past the fader's own rectangle, over a section's rim
             // in one state (every parameter at 0: 224 px up to 86 levels in the base check); the overlap rule cannot see the
             // track, so its editor keeps the straight paint)
-            baseUsable = ! baseOverlapsEarlierItem (fx) && kind != EffectKind::geminiDoubler; // (and then the whole-paint check below)
+            if (baseDroppedLayout != &activeLayout()) // (round 191t: the elements drawn in their turn, per layout)
+            {
+                baseDropped.assign (items.size(), 0);
+                baseDroppedLayout = &activeLayout();
+            }
+            dropBaseOverlaps (fx);
+            baseUsable = kind != EffectKind::geminiDoubler; // (and then the whole-paint check below)
             if (! baseUsable) // (remembered as refused: later paints of this layout skip the key's header picture)
             {
                 baseCheckedKey = baseKey;
@@ -1034,26 +1041,41 @@ private:
             if (baseUsable)
             {
                 // (drawn at the editor's place in its window, as on screen: gradients round by device coordinates)
-                juce::Image image (juce::Image::ARGB, off.x + getWidth(), off.y + getHeight(), true);
-                {
-                    juce::Graphics ig (image);
-                    ig.setOrigin (off);
-                    skin::canvas (ig, getLocalBounds().toFloat(), accent);
-                    paintHeader (ig, fx); // (in paint()'s order: the header, then the items)
-                    for (int i = 0; i < (int) items.size(); ++i)
-                        if (inBase (i, fx))
-                            paintBaseElement (ig, i, fx);
-                }
-                baseImage = off.isOrigin() ? image : image.getClippedImage ({ off.x, off.y, getWidth(), getHeight() });
+                const auto makeBase = [&] {
+                    juce::Image image (juce::Image::ARGB, off.x + getWidth(), off.y + getHeight(), true);
+                    {
+                        juce::Graphics ig (image);
+                        ig.setOrigin (off);
+                        skin::canvas (ig, getLocalBounds().toFloat(), accent);
+                        paintHeader (ig, fx); // (in paint()'s order: the header, then the items)
+                        for (int i = 0; i < (int) items.size(); ++i)
+                            if (inBase (i, fx))
+                                paintBaseElement (ig, i, fx);
+                    }
+                    baseImage = off.isOrigin() ? image : image.getClippedImage ({ off.x, off.y, getWidth(), getHeight() });
+                };
+                makeBase();
                 // The whole paint with the picture must be the paint without it (what paint() leaves to the items after
                 // the header and a section, e.g. a font, is part of it): checked once per layout, size, style and set of
-                // shown sections (not again for a new picture of the header), else the editor draws as before
+                // shown sections (not again for a new picture of the header), else the editor draws as before.
+                // Round 191t: where the two differ, the latest base element there (a well or a section something listed
+                // ahead of it draws onto: LYNX Tune's lit page tab glowing over its pitch display) leaves the picture and is
+                // drawn in its turn, as without the picture, and the check runs again (up to 3 times); nothing to leave:
+                // refused, as before
                 auto layoutKey = baseKey;
                 layoutKey.erase (layoutKey.begin() + 14); // (the header's generation)
                 if (layoutKey != baseCheckedKey)
                 {
                     baseCheckedKey = std::move (layoutKey);
-                    baseCheckedSame = samePaints (off);
+                    if (dropBaseSpills (fx)) // (round 191t: what reaches past its own rectangle onto a later base element)
+                        makeBase();
+                    juce::Rectangle<int> differs;
+                    baseCheckedSame = samePaints (off, &differs);
+                    for (int round = 0; round < 3 && ! baseCheckedSame && dropBaseElementAt (differs, fx); ++round)
+                    {
+                        makeBase();
+                        baseCheckedSame = samePaints (off, &differs);
+                    }
                 }
                 if (! baseCheckedSame)
                 {
@@ -1068,17 +1090,126 @@ private:
         return true;
     }
     // a shown control listed ahead of a section or well whose own rectangle meets it (Gemini Doubler's fader across a
-    // section's rim): what it draws there moves with its value, which the whole-paint check sees in one state only
-    bool baseOverlapsEarlierItem (const EffectSlot& fx) const
+    // section's rim): what it draws there moves with its value, which the whole-paint check sees in one state only.
+    // Round 191t: that element leaves the picture and is drawn in its turn (it refused the whole picture before: Fruity
+    // Love Philter's IN knob on its section's rim, Control Surface's Offset)
+    void dropBaseOverlaps (const EffectSlot& fx)
     {
         const auto& items = activeLayout().items;
         for (int i = 0; i < (int) items.size(); ++i)
             if (inBase (i, fx))
                 for (int k = 0; k < i; ++k)
-                    if (items[(std::size_t) k].type != Item::section && visible (items[(std::size_t) k]) && ! inBase (k, fx)
+                    if (items[(std::size_t) k].type != Item::section && visible (items[(std::size_t) k]) && ! baseElement (k, fx)
                         && rectOf (items[(std::size_t) k]).intersects (rectOf (items[(std::size_t) i]).expanded (2.0f)))
-                        return baseDiag (i, k);
+                    {
+                        baseDiag (i, k);
+                        dropBaseElement (i, fx);
+                        break;
+                    }
+    }
+    // element `i` drawn in its turn, and with it every later base element it meets (else that one, in the picture, would lie
+    // under it where the paint without the picture draws it over)
+    void dropBaseElement (int i, const EffectSlot& fx)
+    {
+        const auto& items = activeLayout().items;
+        if (i < 0 || i >= (int) baseDropped.size() || baseDropped[(std::size_t) i] != 0)
+            return;
+        baseDropped[(std::size_t) i] = 1;
+        for (int j = i + 1; j < (int) items.size(); ++j)
+            if (inBase (j, fx) && rectOf (items[(std::size_t) j]).intersects (rectOf (items[(std::size_t) i]).expanded (2.0f)))
+                dropBaseElement (j, fx);
+    }
+    // (the whole-paint check found `differs`, in its picture's pixels) the latest base element there leaves the picture;
+    // false when none is there
+    bool dropBaseElementAt (juce::Rectangle<int> differs, const EffectSlot& fx)
+    {
+        const auto* top = getTopLevelComponent();
+        const auto off = top != nullptr && top != this ? top->getLocalPoint (this, juce::Point<int>()) : juce::Point<int>();
+        const auto local = differs.translated (-off.x, -off.y).toFloat();
+        const auto& items = activeLayout().items;
+        for (int i = (int) items.size(); --i >= 0;)
+            if (inBase (i, fx) && rectOf (items[(std::size_t) i]).expanded (6.0f).intersects (local))
+            {
+                if (LYNX_BASE_DIAG_ON())
+                    std::fprintf (stderr, "BASE_DIAG native kind %d: element %d '%s' drawn in its turn (the paints differ in %s)\n", (int) kind, i,
+                                  items[(std::size_t) i].label ? items[(std::size_t) i].label : "", differs.toString().toRawUTF8());
+                dropBaseElement (i, fx);
+                return true;
+            }
         return false;
+    }
+    // Round 191t: the whole-paint check leaves the displays' content out (it moves with each paint), so a display (or
+    // control) whose paint reaches past its own rectangle onto a base element listed after it (LYNX Tune's correction ring:
+    // its bloom over the boxed section below it, which the paint without the picture draws over the bloom) is found by
+    // painting each such item alone: a base element its painted pixels meet is drawn in its turn. True when one was.
+    bool dropBaseSpills (const EffectSlot& fx)
+    {
+        const auto& items = activeLayout().items;
+        int lastBase = -1;
+        for (int i = 0; i < (int) items.size(); ++i)
+            if (inBase (i, fx))
+                lastBase = i;
+        bool dropped = false;
+        for (int k = 0; k < lastBase; ++k)
+        {
+            const auto& item = items[(std::size_t) k];
+            if (item.type == Item::section || ! visible (item)) // (a display whose well is in the picture: its content is not)
+                continue;
+            const auto own = rectOf (item);
+            const auto box = paintedBox (k, own);
+            if (box.isEmpty() || own.expanded (1.0f).contains (box))
+                continue;
+            for (int j = k + 1; j < (int) items.size(); ++j)
+                if (inBase (j, fx) && rectOf (items[(std::size_t) j]).intersects (box))
+                {
+                    if (LYNX_BASE_DIAG_ON())
+                        std::fprintf (stderr, "BASE_DIAG native kind %d: item %d '%s' paints %s, past its own %s onto element %d: drawn in its turn\n", (int) kind, k,
+                                      item.label ? item.label : (item.display ? item.display : ""), box.toString().toRawUTF8(), own.toString().toRawUTF8(), j);
+                    dropBaseElement (j, fx);
+                    dropped = true;
+                }
+        }
+        return dropped;
+    }
+    // the box of what item `k` paints alone, looked for within a margin around its rectangle `own`
+    juce::Rectangle<float> paintedBox (int k, juce::Rectangle<float> own)
+    {
+        const auto margin = juce::jmax (48.0f, 0.6f * juce::jmax (own.getWidth(), own.getHeight()));
+        const auto area = own.expanded (margin).getSmallestIntegerContainer().getIntersection (getLocalBounds());
+        if (area.isEmpty())
+            return {};
+        juce::Image image (juce::Image::ARGB, area.getWidth(), area.getHeight(), true);
+        {
+            juce::Graphics pg (image);
+            pg.setOrigin (-area.getPosition());
+            const juce::ScopedValueSetter<int> probe (probeItem, k);
+            paint (pg);
+        }
+        const juce::Image::BitmapData d (image, juce::Image::BitmapData::readOnly);
+        int x0 = d.width, y0 = d.height, x1 = -1, y1 = -1;
+        for (int y = 0; y < d.height; ++y)
+        {
+            const auto* row = d.getLinePointer (y);
+            for (int x = 0; x < d.width; ++x)
+                if (reinterpret_cast<const juce::PixelARGB*> (row + x * d.pixelStride)->getAlpha() != 0)
+                {
+                    x0 = juce::jmin (x0, x);
+                    x1 = juce::jmax (x1, x);
+                    y0 = juce::jmin (y0, y);
+                    y1 = juce::jmax (y1, y);
+                }
+        }
+        if (x1 < 0)
+            return {};
+        return juce::Rectangle<int> (x0, y0, x1 - x0 + 1, y1 - y0 + 1).translated (area.getX(), area.getY()).toFloat();
+    }
+    int probeItem = -1; // (round 191t: paint() draws this item alone: paintedBox)
+    std::vector<char> baseDropped; // (round 191t: the base elements drawn in their turn, for baseDroppedLayout)
+    const void* baseDroppedLayout = nullptr;
+    static bool LYNX_BASE_DIAG_ON()
+    {
+        static const bool on = juce::SystemStats::getEnvironmentVariable ("LYNX_BASE_DIAG", {}) == "1";
+        return on;
     }
     // the pictures go when the editor is hidden or minimised (made again at its 2nd paint; the check's verdict stays)
     void releaseBasePicture()
@@ -1095,7 +1226,7 @@ private:
     std::vector<std::int64_t> baseCheckedKey;
     bool baseCheckedSame = false;
     // the editor's own paint (not its children) without and with the base picture, at its place in its window: the same?
-    bool samePaints (juce::Point<int> off)
+    bool samePaints (juce::Point<int> off, juce::Rectangle<int>* differs = nullptr)
     {
         const auto render = [this, off] (int mode) {
             juce::Image image (juce::Image::ARGB, off.x + getWidth(), off.y + getHeight(), true);
@@ -1112,7 +1243,12 @@ private:
         const juce::Image::BitmapData a (without, juce::Image::BitmapData::readOnly), b (with, juce::Image::BitmapData::readOnly);
         for (int y = 0; y < a.height; ++y)
             if (std::memcmp (a.getLinePointer (y), b.getLinePointer (y), (std::size_t) (a.width * a.pixelStride)) != 0)
+            {
+                basediag::dump ("native-" + juce::String ((int) kind), without, with); // (round 191t: LYNX_BASE_DIAG_DIR)
+                if (differs != nullptr)
+                    *differs = basediag::differingBox (a, b, y);
                 return baseDiag (-1, y);
+            }
         return true;
     }
 
@@ -1129,10 +1265,22 @@ private:
     {
         return item.type == Item::display && displayWell (item.display != nullptr ? item.display : "") && ! plugui::isIdle (kind, item, fx.params);
     }
-    bool inBase (int i, const EffectSlot& fx) const
+    // a shown section, or a display's well, that the base picture may take (round 191t: inBase, unless drawn in its turn)
+    bool baseElement (int i, const EffectSlot& fx) const
     {
         const auto& item = activeLayout().items[(std::size_t) i];
         return visible (item) && (item.type == Item::section || baseWell (item, fx));
+    }
+    bool inBase (int i, const EffectSlot& fx) const
+    {
+        return baseElement (i, fx) && ! (i < (int) baseDropped.size() && baseDropped[(std::size_t) i] != 0 && baseDroppedLayout == &activeLayout());
+    }
+    bool inBase (const LayoutItem& item, const EffectSlot& fx) const // (paintDisplay's item: its index in the layout)
+    {
+        const auto& items = activeLayout().items;
+        if (items.empty() || &item < items.data() || &item >= items.data() + items.size())
+            return false;
+        return inBase ((int) (&item - items.data()), fx);
     }
     // base element `i` drawn as paint() draws it: a section whole, a display's well alone
     void paintBaseElement (juce::Graphics& g, int i, const EffectSlot& fx)
@@ -3387,7 +3535,7 @@ public: // (the class stays public from here, as before)
             paintDistrBar (g, item, r, fx);
             return;
         }
-        if (displayWell (id) && ! (wellsInBase && baseWell (item, fx))) // (round 190zy-A: else the base picture has it)
+        if (displayWell (id) && ! (wellsInBase && inBase (item, fx))) // (round 190zy-A: else the base picture has it)
             skin::well (g, r, radius::md * s, fx.enabled ? accent : juce::Colours::transparentBlack);
         if (baseMode != 0) // (round 190zy-A: samePaints compares the base's part only: a display's content moves with each
             return;        // paint, e.g. the VU needle's inertia, and is drawn over its own well the same way in both)

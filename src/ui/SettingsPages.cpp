@@ -614,7 +614,7 @@ public:
         keepBox.onChange = [this] { change ([&] { options.autosaveKeep = keepBox.getSelectedId(); }); };
         openBackups.onClick = [] {
             autosaveFolder().createDirectory();
-            autosaveFolder().startAsProcess();
+            lynx::openWithSystem (autosaveFolder());
         };
 
         // round 190zb_b (audit J-profile fc6946): the settings to another computer (ui/SettingsTransferUi.h)
@@ -1471,7 +1471,7 @@ private:
         videoSoundFolder.onClick = [] {
             const auto folder = cacheview::folderFor (cacheview::Kind::videoSound);
             folder.createDirectory();
-            folder.startAsProcess();
+            lynx::openWithSystem (folder);
         };
         for (auto* c : std::initializer_list<juce::Component*> { &clearCache, &cacheBudgetBox }) // (the Settings search)
             c->getProperties().set ("lynxSearchText", "cache clear disk space temporary files waveform budget size");

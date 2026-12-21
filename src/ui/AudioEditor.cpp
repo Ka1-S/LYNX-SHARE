@@ -1,4 +1,5 @@
 #include "ui/AudioEditor.h"
+#include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
@@ -4107,7 +4108,7 @@ private:
             if (platform::testMode())
                 platform::testModeLog ("open folder " + dir.getFullPathName());
             else
-                dir.startAsProcess();
+                lynx::openWithSystem (dir);
         });
         return menu;
     }
@@ -4280,7 +4281,7 @@ private:
         }
         if (platform::testMode())
             platform::testModeLog ("edit script " + file.getFullPathName());
-        else if (! file.startAsProcess())
+        else if (! lynx::openWithSystem (file, [file] { file.revealToUser(); })) // (round 191t: no program for it: shown in its folder)
             file.revealToUser();
     }
 

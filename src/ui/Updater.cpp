@@ -1,4 +1,5 @@
 #include "ui/Updater.h"
+#include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "engine/SafeText.h"
 #include "ui/MacUpdateInstall.h" // (issue #441)
 #include "engine/SafeWrite.h"
@@ -648,7 +649,7 @@ void downloadThen (const juce::File& dest, std::function<void (const juce::File&
     const auto index = update::assetFor (flavour(), assets);
     if (index < 0)
     {
-        juce::URL (releasePage (c.release)).launchInDefaultBrowser(); // (no file for this build in the release)
+        lynx::openLinkWithSystem (releasePage (c.release)); // (no file for this build in the release)
         return;
     }
     const auto asset = assets[(std::size_t) index];
@@ -1041,7 +1042,7 @@ void openPageSigned()
     auto open = [] {
         auto& ctl = controller();
         if (! platform::testMode())
-            juce::URL (releasePage (ctl.release)).launchInDefaultBrowser();
+            lynx::openLinkWithSystem (releasePage (ctl.release));
         else // (round 190hl: test runs never open the browser)
             platform::testModeLog ("update: open " + releasePage (ctl.release));
         // round 190hl: the tar.gz build records it like the zip and the dmg (the user installs the other version
@@ -1919,7 +1920,7 @@ UpdateBar::UpdateBar()
         else if (c.phase == Phase::saved)
             c.result.revealToUser();
         else if (c.phase == Phase::failed)
-            juce::URL (releasePage (c.release)).launchInDefaultBrowser();
+            lynx::openLinkWithSystem (releasePage (c.release));
         else if (c.phase == Phase::updated)
             askToDeleteOldCopy(); // (round 190sr)
         else if (c.phase == Phase::available) // round 190xd: "Skip this version", its own button
@@ -2204,7 +2205,7 @@ public:
 
         page = releasePage (r);
         githubButton.setButtonText (tr ("Open on GitHub"));
-        githubButton.onClick = [this] { juce::URL (page).launchInDefaultBrowser(); };
+        githubButton.onClick = [this] { lynx::openLinkWithSystem (page); };
         closeButton.setButtonText (tr ("Close"));
         closeButton.onClick = [this] {
             if (auto* w = findParentComponentOfClass<juce::DialogWindow>())

@@ -1,4 +1,5 @@
 #include "core/Offline.h"
+#include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "engine/SafeWrite.h"
 #include "engine/FileSort.h"
@@ -824,7 +825,7 @@ public:
             resizeToFit();
         };
         githubButton.onClick = [this] {
-            juce::Process::openDocument (githubUrl (input), {});
+            lynx::openAddressWithSystem (githubUrl (input));
             reveal();
             applyLocalChoices();
             if (! manual)
@@ -1053,7 +1054,7 @@ private:
         if (file.existsAsFile())
             file.revealToUser();
         else
-            platform::settingsFile ("autosave").startAsProcess();
+            lynx::openWithSystem (platform::settingsFile ("autosave"));
     }
 
     // what the dialog decides besides sending (the separate-process offer, "always send")

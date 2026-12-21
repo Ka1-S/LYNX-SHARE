@@ -2547,7 +2547,7 @@ public:
 // FL's docked plugin window (issue #116): the editor in a frame that floats in the desktop, a native child window of the
 // main window, so a clicked panel (also a native child) comes in front of it. FL's title strip: the plugin menu at the
 // left (its last item "Detached"), the title, minimise and close at the right.
-class DockedPluginFrame final : public juce::Component, public EditorHost
+class DockedPluginFrame final : public juce::Component, public EditorHost, public DockedSizing
 {
 public:
     DockedPluginFrame (std::shared_ptr<void> keepAlive, juce::AudioPluginInstance& p, const juce::String& title, PluginWindows::WrapperContext context,
@@ -2603,6 +2603,7 @@ public:
         workspace.addDockedFrame (*this);
         if (! nativechild::attach (*this, workspace))
             workspace.addAndMakeVisible (*this); // (no native window: a plain child of the desktop)
+        fitDockedWindow (*this); // (round 191t: a resizable editor larger than the desktop shrinks to it; the strip stays inside)
         forwardUnusedPluginKeys (*this); // (round 190ra: what the plugin leaves plays the typing keyboard, as detached; first)
         nativechild::forwardUnusedKeys (*this);
         // round 190ev (issue #152): a click in the plugin's own view (its native window, which JUCE never hears of)
@@ -2812,8 +2813,25 @@ public:
     void childBoundsChanged (juce::Component* child) override
     {
         if (child == shownContent && ! laying && ! minimised)
+        {
             setSize (child->getWidth(), child->getHeight() + titleHeight);
+            // round 191t: past the desktop, it fits again (a resizable editor is asked once per size it grew to: one that
+            // refuses keeps its size, placed with its strip inside)
+            if (const auto grown = getBounds(); grown.getWidth() != fittedFrom.x || grown.getHeight() != fittedFrom.y)
+            {
+                fittedFrom = { grown.getWidth(), grown.getHeight() };
+                fitDockedWindow (*this);
+            }
+            else
+            {
+                const juce::ScopedValueSetter<juce::Component*> keep (shownContent, nullptr); // (place only: no size asked again)
+                fitDockedWindow (*this);
+            }
+        }
     }
+
+    // round 191t (ui/WindowOwner.h): a resizable editor's frame shrinks to the desktop down to the frame's own limits
+    juce::ComponentBoundsConstrainer* dockedLimits() override { return editorResizable && shownContent != nullptr ? &limits : nullptr; }
 
     // rollup 0.1.31 step 7: the window's key for its header choice (the gear, PR #256); a hidden one is hidden again
     void rememberHeader (const juce::String& key)
@@ -2871,6 +2889,7 @@ private:
     juce::Rectangle<int> dragStart;
     bool dragging = false, minimised = false, laying = false;
     int restoredHeight = 0;
+    juce::Point<int> fittedFrom; // (round 191t: the size the editor grew to that was last fitted)
 };
 
 } // namespace

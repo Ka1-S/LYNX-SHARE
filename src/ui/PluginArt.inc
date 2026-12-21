@@ -259,10 +259,20 @@ inline bool trefoilInside (float u, float v)
     const auto rr = std::sqrt (u * u + v * v);
     if (rr < 0.15f || rr > 1.0f) return false;
     bool crescent = false, hole = false;
+    // (round 191t: the three lobes' directions, the same sin / cos values worked out once, not per sample: a 512 px mask
+    // takes 2.4 million samples)
+    static const auto lobes = [] {
+        std::array<std::pair<float, float>, 3> d {};
+        for (int i = 0; i < 3; ++i)
+        {
+            const auto a = juce::MathConstants<float>::twoPi * (float) i / 3.0f;
+            d[(std::size_t) i] = { std::sin (a), -std::cos (a) };
+        }
+        return d;
+    }();
     for (int i = 0; i < 3; ++i)
     {
-        const auto a = juce::MathConstants<float>::twoPi * (float) i / 3.0f;
-        const auto dx = std::sin (a), dy = -std::cos (a);
+        const auto [dx, dy] = lobes[(std::size_t) i];
         const auto lx = u - dx * 0.42f, ly = v - dy * 0.42f;
         const auto hx = u - dx * 0.56f, hy = v - dy * 0.56f;
         const auto inLobe = lx * lx + ly * ly < 0.58f * 0.58f;
@@ -303,7 +313,13 @@ inline void drawTrefoil (juce::Graphics& g, Point<float> c, float r, Colour col,
     if (r < 1.5f) return;
     const auto px = juce::jlimit (8, 512, ((int) std::ceil (r * 2.0f * pixelScale (g)) + 7) / 8 * 8);
     g.setColour (col.withAlpha (alpha));
-    g.drawImage (trefoilMask (px), Rectangle<float> (r * 2.0f, r * 2.0f).withCentre (c), juce::RectanglePlacement::stretchToFit, true);
+    // (round 191t: JUCE clips to the mask's alpha over the whole clip region, a transformed fill of every pixel of the
+    // editor, for a 9 px section-title emblem too: Toxic Biohazard's titles were half of its first paint. Outside the
+    // mask's square its edge pixels, all transparent, are all it samples, so the clip goes to that square first)
+    const auto dest = Rectangle<float> (r * 2.0f, r * 2.0f).withCentre (c);
+    const juce::Graphics::ScopedSaveState state (g);
+    g.reduceClipRegion (dest.getSmallestIntegerContainer().expanded (2));
+    g.drawImage (trefoilMask (px), dest, juce::RectanglePlacement::stretchToFit, true);
 }
 
 // diagonal hazard stripes in `a` (yellow and black)
