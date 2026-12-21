@@ -638,6 +638,14 @@
 #    a box it opened) or an always-on-top one is above it. Keys still reach it (ComponentPeer::handleKeyPress sends a
 #    blocked window's keys to the modal component). LYNX_FIX540=0 turns it off (A/B).
 
+# 541. (round 191t, the same monkey on 540: 20 of its 21 API-seed stalls were NtUserSetWindowPos under
+#    HWNDComponentPeer::toBehind, from ModalComponentManager::bringModalComponentsToFront, which
+#    Component::internalBroughtToFront runs whenever a window is brought to the front while a modal component blocks it: a
+#    popup menu's drop shadows, a menu shown over a dialog) Windows only, juce_Windowing_windows.cpp: toBehind leaves the
+#    window where it is when it already lies below the other one with nothing of note between them (windows of this
+#    process that are hidden, click-through tool windows such as drop shadows, or windows the other one owns). Another
+#    process's window, or another visible window of LYNX between them, still restacks as before. LYNX_FIX541=0 turns it off.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -1280,6 +1288,12 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("a modal window already in front is not raised again: the call (fix 540)" "LYNX patch (round 191t, fix 540): skipped"
             "            else|NL|                ModalComponentManager::getInstance()->bringModalComponentsToFront();"
             "            else if (! lynxModalAlreadyInFront()) // LYNX patch (round 191t, fix 540): skipped when it is in front already|NL|                ModalComponentManager::getInstance()->bringModalComponentsToFront();")
+        lynx_juce_fix("a window already behind the other one is not restacked (fix 541)" "LYNX patch (round 191t, fix 541): whether `window`"
+            "    void toBehind (ComponentPeer* other) override|NL|    {"
+            "    // LYNX patch (round 191t, fix 541): whether `window` already lies below `other` with nothing of note between them: windows|NL|    // of this process that are hidden, click-through tool windows (drop shadows) or owned by `other`. SetWindowPos (toBehind)|NL|    // waited for other threads' windows each time a window came to the front under a modal component (the UI monkey's stalls)|NL|    static bool lynxAlreadyBehind (HWND window, HWND other)|NL|    {|NL|        static const bool off = SystemStats::getEnvironmentVariable (\"LYNX_FIX541\", {}) == \"0\";|NL||NL|        if (off || window == nullptr || other == nullptr || window == other)|NL|            return false;|NL||NL|        const auto process = GetCurrentProcessId();|NL|        auto w = GetWindow (other, GW_HWNDNEXT);|NL||NL|        for (int steps = 0; w != nullptr && steps < 256; ++steps, w = GetWindow (w, GW_HWNDNEXT))|NL|        {|NL|            if (w == window)|NL|                return true;|NL||NL|            DWORD owner = 0;|NL|            GetWindowThreadProcessId (w, &owner);|NL||NL|            if (owner != process)|NL|                return false;|NL||NL|            if (! IsWindowVisible (w))|NL|                continue;|NL||NL|            const auto exStyle = GetWindowLongPtr (w, GWL_EXSTYLE);|NL||NL|            if ((exStyle & WS_EX_TRANSPARENT) != 0 && (exStyle & WS_EX_TOOLWINDOW) != 0)|NL|                continue;|NL||NL|            auto ownedByOther = false;|NL||NL|            for (auto o = GetWindow (w, GW_OWNER); o != nullptr && ! ownedByOther; o = GetWindow (o, GW_OWNER))|NL|                ownedByOther = o == other;|NL||NL|            if (! ownedByOther)|NL|                return false;|NL|        }|NL||NL|        return false;|NL|    }|NL||NL|    void toBehind (ComponentPeer* other) override|NL|    {")
+        lynx_juce_fix("a window already behind the other one is not restacked: the call (fix 541)" "LYNX patch (round 191t, fix 541): left where it is"
+            "            if (component.isAlwaysOnTop() == otherPeer->getComponent().isAlwaysOnTop())|NL|                setWindowZOrder (hwnd, otherPeer->hwnd);"
+            "            if (component.isAlwaysOnTop() == otherPeer->getComponent().isAlwaysOnTop())|NL|            {|NL|                if (! lynxAlreadyBehind (hwnd, otherPeer->hwnd)) // LYNX patch (round 191t, fix 541): left where it is when it already lies below|NL|                    setWindowZOrder (hwnd, otherPeer->hwnd);|NL|            }")
     elseif(file MATCHES "juce_WaitableEvent.cpp$")
         lynx_juce_fix("timed waits without the sub-millisecond spin (fix 44)" "LYNX patch (round 190la, fix 44): libc++ on Windows"
             "            if (! condition.wait_for (lock, std::chrono::duration<double, std::milli> { timeOutMilliseconds },|NL|                                      [this] { return triggered == true; }))|NL|            {|NL|                return false;|NL|            }"
