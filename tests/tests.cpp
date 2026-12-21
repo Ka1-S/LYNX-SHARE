@@ -18659,6 +18659,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Idle191pTests.inc" // round 191p: the RAM readout lists the process tree only when it can have changed (idle CPU)
 #include "WriteBlock191sTests.inc" // round 191s (Discord): a refused recording / save / export says why (core/WriteBlock.h)
 #include "Fpc191sTests.inc" // round 191s (issue #472): FPC's envelope editor, several points at once and its Options menu
+#include "Env191vTests.inc" // round 191v: the Envelope / instrument tab as FL 2026's (FL's page on every Sampler and on LYNX Synth)
 #include "Follow191kATests.inc" // round 191k-A (0.1.35 follow-ups, revision 32): Timeprism frame spread over a hop, FLM 3x Osc velocity -> pan law and Free Run inside FL
 #include "Follow191kBTests.inc" // round 191k-B (191h D3 fast scan kinds, D4 File › Project files... list)
 #include "Follow191kCTests.inc" // round 191k-C (0.1.35 follow-up): Facet EQ per-band dynamics (Pro-Q 4), the channel Velocity slot played live, the 0.1.26 copy target

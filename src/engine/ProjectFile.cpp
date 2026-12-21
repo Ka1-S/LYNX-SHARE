@@ -2325,6 +2325,13 @@ juce::var channelToVar (const ChannelDef& c)
 
         writeEnvelopes (*synth, c.synth.filterEnv, c.synth.pitchEnv);
         writeLfos (*synth, c.synth.lfo);
+        if (c.synth.flVoiceOn) // (round 191v: FL's voice page; absent = off, as every project before)
+        {
+            juce::Array<juce::var> fl;
+            for (auto v : c.synth.flVoice)
+                fl.add ((int) v);
+            synth->setProperty ("flVoice", fl);
+        }
         o->setProperty ("synthSettings", juce::var (synth.release()));
     }
 
@@ -2453,6 +2460,8 @@ juce::var channelToVar (const ChannelDef& c)
             for (auto v : c.sampler.flChannel)
                 fl.add ((int) v);
             sampler->setProperty ("flChannel", fl);
+            if (c.sampler.flVoiceLynxLevels)
+                sampler->setProperty ("flVoiceLynxLevels", true); // (round 191v; absent = false: FL's own levels)
         }
         writeEnvelopes (*sampler, c.sampler.filterEnv, c.sampler.pitchEnv);
         writeLfos (*sampler, c.sampler.lfo);
@@ -2777,6 +2786,12 @@ ChannelDef channelFromVar (const juce::var& c, const Song& song)
 
         readEnvelopes (s, def.synth.filterEnv, def.synth.pitchEnv);
         readLfos (s, def.synth.lfo);
+        if (auto* fl = s["flVoice"].getArray(); fl != nullptr && fl->size() == (int) def.synth.flVoice.size())
+        {
+            def.synth.flVoiceOn = true;
+            for (int i = 0; i < fl->size(); ++i)
+                def.synth.flVoice[(std::size_t) i] = (std::int32_t) (int) (*fl)[i];
+        }
     }
 
     if (const auto& s = c["samplerSettings"]; s.isObject())
@@ -2874,6 +2889,7 @@ ChannelDef channelFromVar (const juce::var& c, const Song& song)
         if (auto* fl = s["flChannel"].getArray(); fl != nullptr && (fl->size() == 89 || fl->size() == 90))
             for (const auto& v : *fl)
                 def.sampler.flChannel.push_back ((std::int32_t) (int) v);
+        def.sampler.flVoiceLynxLevels = ! def.sampler.flChannel.empty() && (bool) s.getProperty ("flVoiceLynxLevels", false);
 
         if (const auto& filter = s["filter"]; filter.isArray() && filter.size() >= 2)
         {

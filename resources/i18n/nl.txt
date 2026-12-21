@@ -15967,3 +15967,14 @@ countries: nl be
 # --- Round 191u review: palette rows say what they do
 "Insert {0} before {1}" = "{0} invoegen vóór {1}"
 "Replace {0} with {1}" = "{0} vervangen door {1}"
+# --- Round 191v: FL's Envelope / instrument page (graph drags, the Modulation window's note)
+"Attack time" = "Attacktijd"
+"Hold time" = "Holdtijd"
+"Decay time" = "Decaytijd"
+"Release time" = "Releasetijd"
+"Attack tension" = "Attackspanning"
+"Decay tension" = "Decayspanning"
+"Release tension" = "Releasespanning"
+"Drag up or down over a stretch to change its time; with the right button, its tension" = "Sleep omhoog of omlaag boven een stuk om de tijd ervan te wijzigen; met de rechterknop de spanning"
+"Drag up or down to change the LFO's amount" = "Sleep omhoog of omlaag om de hoeveelheid van de LFO te wijzigen"
+"This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "Dit kanaal speelt de envelopes en LFO's van zijn tab Envelope / instrument (die van FL); deze gelden weer zodra zijn envelope of filter in de LYNX-extra's wordt ingesteld."

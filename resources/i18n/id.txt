@@ -15973,3 +15973,14 @@ countries: id
 # --- Round 191u review: palette rows say what they do
 "Insert {0} before {1}" = "Sisipkan {0} sebelum {1}"
 "Replace {0} with {1}" = "Ganti {0} dengan {1}"
+# --- Round 191v: FL's Envelope / instrument page (graph drags, the Modulation window's note)
+"Attack time" = "Waktu attack"
+"Hold time" = "Waktu hold"
+"Decay time" = "Waktu decay"
+"Release time" = "Waktu release"
+"Attack tension" = "Tegangan attack"
+"Decay tension" = "Tegangan decay"
+"Release tension" = "Tegangan release"
+"Drag up or down over a stretch to change its time; with the right button, its tension" = "Seret ke atas atau ke bawah di atas suatu bagian untuk mengubah waktunya; dengan tombol kanan, tegangannya"
+"Drag up or down to change the LFO's amount" = "Seret ke atas atau ke bawah untuk mengubah jumlah LFO"
+"This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "Kanal ini memainkan envelope dan LFO dari tab Envelope / instrumen (milik FL); ini berlaku lagi setelah envelope atau filternya diatur di Ekstra LYNX."

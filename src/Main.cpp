@@ -3352,6 +3352,32 @@ public:
             wentOn = true; }))
                 return;
         }
+        if (args.contains ("--env191vshot"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --env191vshot <prefix> <sample.wav> [--shot-scale 1.5 --shot-suffix @150] (round 191v: the Envelope /
+            // instrument tab of a Sampler and of LYNX Synth, every target): src/Env191vShot.inc
+            const auto i = args.indexOf ("--env191vshot");
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            runEnv191vShot (args[i + 1].unquoted(), args[i + 2].unquoted());
+            return;
+            wentOn = true; }))
+                return;
+        }
+        if (args.contains ("--round191vtest"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --round191vtest report.txt (round 191v; also in --selftest): src/Env191vShot.inc
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            juce::String log;
+            const auto result = round191vCheck (log);
+            juce::File (args[args.indexOf ("--round191vtest") + 1].unquoted()).replaceWithText (log + "round191v=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
         if (args.contains ("--issues190rttest"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
@@ -14946,6 +14972,8 @@ private:
         const auto round191sResult = LYNX_SELFTEST_CHECK (round191sCheck (round191sLog));
         juce::String round191tLog; // round 191t: docked editors fit the main window, the shell off the UI thread (src/Round191tCheck.inc)
         const auto round191tResult = LYNX_SELFTEST_CHECK (round191tCheck (round191tLog));
+        juce::String round191vLog; // round 191v: the Envelope / instrument tab as FL 2026's (src/Env191vShot.inc)
+        const auto round191vResult = LYNX_SELFTEST_CHECK (round191vCheck (round191vLog));
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = LYNX_SELFTEST_CHECK (undo190spCheck (undo190spLog));
@@ -16787,6 +16815,7 @@ private:
                         && round191fResult == "OK" // (round 191f, fix 491)
                         && round191sResult == "OK" // (round 191s)
                         && round191tResult == "OK" // (round 191t)
+                        && round191vResult == "OK" // (round 191v)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -16934,6 +16963,7 @@ private:
                << "round191f=" << round191fResult << (round191fResult == "OK" ? juce::String() : " | " + round191fLog.replace ("\n", "; ")) << "\n"
                << "round191s=" << round191sResult << (round191sResult == "OK" ? juce::String() : " | " + round191sLog.replace ("\n", "; ")) << "\n"
                << "round191t=" << round191tResult << (round191tResult == "OK" ? juce::String() : " | " + round191tLog.replace ("\n", "; ")) << "\n"
+               << "round191v=" << round191vResult << (round191vResult == "OK" ? juce::String() : " | " + round191vLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -28395,6 +28425,7 @@ private:
 #include "Stab190rpCheck.inc" // round 190rp: 0.1.32 Q4 stability (recovery box, device lost, recovery round trip, sample 0)
 #include "Iox190rmCheck.inc" // round 190rm: the 0.1.32 import / export sweep (--convert190rm)
 #include "Issues190rtShot.inc" // round 190rt: issues #309 / #310 / #311 (--issues190rtshot, --issues190rttest)
+#include "Env191vShot.inc" // round 191v: the Envelope / instrument tab as FL 2026's (--env191vshot, --round191vtest)
 #include "DetailsShot190mr.inc" // round 190mr
 #include "DetailsShot190mv.inc" // round 190mv
 #include "DetailsShot190my.inc" // round 190my

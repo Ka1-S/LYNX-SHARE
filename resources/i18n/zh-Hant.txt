@@ -15966,3 +15966,14 @@ countries: tw hk mo
 # --- Round 191u review: palette rows say what they do
 "Insert {0} before {1}" = "在 {1} 前插入 {0}"
 "Replace {0} with {1}" = "將 {0} 取代為 {1}"
+# --- Round 191v: FL's Envelope / instrument page (graph drags, the Modulation window's note)
+"Attack time" = "起音時間"
+"Hold time" = "保持時間"
+"Decay time" = "衰減時間"
+"Release time" = "釋放時間"
+"Attack tension" = "起音張力"
+"Decay tension" = "衰減張力"
+"Release tension" = "釋放張力"
+"Drag up or down over a stretch to change its time; with the right button, its tension" = "在某一段上上下拖曳可改變其時間；按右鍵拖曳則改變其張力"
+"Drag up or down to change the LFO's amount" = "上下拖曳可改變 LFO 的量"
+"This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "此通道播放其「波封/樂器」分頁（FL 的）中的波封與 LFO；在 LYNX 附加功能中設定其波封或濾波器後，這些會重新生效。"
