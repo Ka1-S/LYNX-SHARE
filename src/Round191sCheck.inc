@@ -266,6 +266,20 @@
             }
             Ui u;
             makeUi (u);
+            // (one file by its identity: GitHub's Windows runners give the temporary folder as C:\Users\RUNNER~1\..., the system
+            // dialog gives the file back by its long name)
+            const auto isPicked = [&lynxFile] (const juce::File& f) {
+                return f == lynxFile || (f.existsAsFile() && f.getFileIdentifier() != 0 && f.getFileIdentifier() == lynxFile.getFileIdentifier());
+            };
+            // (what the open left: the file, whether it is still modified, its tempo, what is open above it)
+            const auto pickedState = [&lynxFile, &isPicked] (Ui& ui, bool typed, bool openedFile) {
+                auto* modal = juce::Component::getCurrentlyModalComponent();
+                return juce::String ("picked ") + (typed ? "yes" : "no") + ", opened " + (openedFile ? "yes" : "no")
+                     + ", file " + (isPicked (ui.main->getCurrentProjectFile()) ? juce::String ("Picked.lynx") : ui.main->getCurrentProjectFile().getFullPathName() + " (asked " + lynxFile.getFullPathName() + ")")
+                     + ", modified " + (ui.engine.isModified() ? "yes" : "no") + ", bpm " + juce::String (ui.engine.getSong().bpm)
+                     + ", loading " + (projectLoadRunning() ? "yes" : "no")
+                     + ", modal " + (modal != nullptr ? modal->getName() + " " + juce::String (typeid (*modal).name()) : juce::String ("none"));
+            };
             // a top-level window, as the report's: the Open dialog has to come in front of it
             u.main->addToDesktop (juce::ComponentPeer::windowHasTitleBar | juce::ComponentPeer::windowAppearsOnTaskbar);
             u.main->setTopLeftPosition (60, 60);
@@ -304,9 +318,10 @@
                 else
                     log << "note: another program was in front (the runner's): the dialog's place " << above << " is not checked\n";
                 const auto typed = platform::typeIntoForeignFileDialog (lynxFile.getFullPathName().toWideCharPointer());
-                const auto openedFile = typed && settleUntil (20000, [&] { return u.main->getCurrentProjectFile() == lynxFile && ! projectLoadRunning(); });
+                const auto openedFile = typed && settleUntil (20000, [&] { return isPicked (u.main->getCurrentProjectFile()) && ! projectLoadRunning(); });
+                settle (300);
                 check ("D the file picked in it opens, the changes discarded", openedFile && ! u.engine.isModified() && u.engine.getSong().bpm == 97.0,
-                       u.main->getCurrentProjectFile().getFullPathName());
+                       pickedState (u, typed, openedFile));
             }
             settleUntil (5000, [&] { return platform::foreignDialogCount() <= before; });
  #else
@@ -314,7 +329,39 @@
             const auto chooser = settleUntil (5000, [] { return dynamic_cast<juce::FileChooserDialogBox*> (juce::Component::getCurrentlyModalComponent()) != nullptr; });
             check ("D Discard opens the Open dialog, the foremost window", chooser);
             if (auto* box = dynamic_cast<juce::FileChooserDialogBox*> (juce::Component::getCurrentlyModalComponent()))
+            {
                 check ("D the Open dialog is in front", box->isShowing() && u.main->discardQuestionForCheck() == nullptr);
+                // the file picked in JUCE's dialog (its name typed, its Open button), as on Windows in the system's
+                std::function<juce::Component*(juce::Component&, const std::function<bool(juce::Component&)>&)> findIn =
+                    [&findIn] (juce::Component& c, const std::function<bool(juce::Component&)>& is) -> juce::Component* {
+                    if (is (c))
+                        return &c;
+                    for (auto* child : c.getChildren())
+                        if (auto* f = findIn (*child, is))
+                            return f;
+                    return nullptr;
+                };
+                auto* browser = dynamic_cast<juce::FileBrowserComponent*> (findIn (*box, [] (juce::Component& c) { return dynamic_cast<juce::FileBrowserComponent*> (&c) != nullptr; }));
+                bool typed = false;
+                if (browser != nullptr)
+                {
+                    browser->setRoot (lynxFile.getParentDirectory());
+                    browser->setFileName (lynxFile.getFileName());
+                    settle (200);
+                    const auto verb = browser->getActionVerb();
+                    if (auto* ok = dynamic_cast<juce::Button*> (findIn (*box, [&verb] (juce::Component& c) {
+                            auto* b = dynamic_cast<juce::Button*> (&c);
+                            return b != nullptr && b->getButtonText() == verb; })))
+                    {
+                        ok->triggerClick();
+                        typed = true;
+                    }
+                }
+                const auto openedFile = typed && settleUntil (20000, [&] { return isPicked (u.main->getCurrentProjectFile()) && ! projectLoadRunning(); });
+                settle (300);
+                check ("D the file picked in it opens, the changes discarded", openedFile && ! u.engine.isModified() && u.engine.getSong().bpm == 97.0,
+                       pickedState (u, typed, openedFile));
+            }
             closeModals();
  #endif
             // File › New: Discard gives the new project
