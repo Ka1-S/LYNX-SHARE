@@ -101,7 +101,14 @@
                 continue;
             // Enter on Helix: a channel (Pattern) or a track (Simple)
             const auto channels = engine.getSong().channels.size();
-            const auto patterns = engine.getSong().patterns.size(); // (a Simple track reuses an empty Playlist track: its new 4-bar pattern counts)
+            const auto instrumentTracks = [&engine] { // (a Simple track reuses an empty Playlist track: its kind counts)
+                int n = 0;
+                const auto& s = engine.getSong();
+                for (int t = 0; t < (int) s.playlistTracks.size(); ++t)
+                    n += simpletracks::kindOf (s, t) == simpletracks::Kind::instrument ? 1 : 0;
+                return n;
+            };
+            const auto tracksBefore = instrumentTracks();
             bool ran = false;
             for (const auto& i : items)
                 if (i.entry.id == "plugin:lynx:gen:Helix" && i.run)
@@ -111,8 +118,8 @@
             const auto& song = engine.getSong();
             check ("a1 " + tag + ": Enter on Helix adds " + (style == layoutstyle::Style::simple ? "a track" : "a channel"),
                    ran && song.channels.size() == channels + 1 && song.channels.back().name.find ("Helix") != std::string::npos
-                       && (style != layoutstyle::Style::simple || song.patterns.size() > patterns),
-                   juce::String ((int) song.channels.size()) + " channels, " + juce::String ((int) song.patterns.size()) + " patterns");
+                       && (style != layoutstyle::Style::simple || instrumentTracks() == tracksBefore + 1),
+                   juce::String ((int) song.channels.size()) + " channels, " + juce::String (instrumentTracks()) + " instrument tracks (" + juce::String (tracksBefore) + " before)");
         }
         // b1: the Tools guide's own group, Help's first item, the plugin menus' LYNX SHARE group, the picker, the strip
         {
