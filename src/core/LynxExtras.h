@@ -569,6 +569,17 @@ inline constexpr Item items[] = {
     { "startPage.suggestions", TR_NOOP ("Windows"), TR_NOOP ("\"Did you know\" cards on the start page (LYNX)"),
       TR_NOOP ("The start page shows three of LYNX's own features under the recent projects, each with Try it and a close button, three others at the next start, and offers \"Choose a layout\" among the ways to start. Also the tick \"Show suggestions on the start page\" hides the cards."),
       "ui-options.txt:startPageSuggestions" },
+    // round 191u (round 3, item c3; owner decision O1): visual, on by default in every layout, off in FL-exact
+    { "toolbar.layoutSwitch", TR_NOOP ("Toolbar"), TR_NOOP ("Layout switch beside the menus (LYNX)"),
+      TR_NOOP ("A small button right of the menus names the layout in use (Pattern, Clip-launch or Simple); a click offers the three layouts and Work like. It hides when the window is too narrow for it. Also in View, the first row."),
+      "ui-options.txt:toolbarLayoutSwitch" },
+    // round 191u (round 3, items c4 and f1): notices, on by default, off in FL-exact
+    { "tips.layoutSuggest", TR_NOOP ("Windows"), TR_NOOP ("Suggest the Clip-launch layout to Ableton Live users (LYNX)"),
+      TR_NOOP ("When a Live set is opened, or Live's keys are pressed, in the Pattern or Simple layout, a notice offers the Clip-launch layout; at most twice, a week apart, never while playing. Also its own Don't suggest again, and Help › Show tips and hints."),
+      "ui-options.txt:tipsLayoutSuggest" },
+    { "tips.didYouKnow", TR_NOOP ("Windows"), TR_NOOP ("\"Did you know\" tips while you work (LYNX)"),
+      TR_NOOP ("When what you do shows that one of LYNX's own features would help (a third instrument added: Helix), a notice names it: one tip a session at most, never in the first ten minutes or while playing, and each tip only once. Also No more tips on the tip, and Help › Show tips and hints."),
+      "ui-options.txt:tipsDidYouKnow" },
     // issue #501 (round 190yr, ui/Motion.h smoothView): visual only, on by default and in FL-exact (FL's animations glide too)
     { "appearance.smoothView", TR_NOOP ("Appearance"), TR_NOOP ("The wheel's zoom and scroll glide into place"),
       TR_NOOP ("In the Playlist and the Piano roll a notch of the wheel scrolls, and Ctrl+wheel zooms, with a short ease-out instead of a jump, so the eye keeps its place. The Playlist's zoom glides where its window is drawn with the GPU (elsewhere it jumps, to keep drawing light). Off: both jump at once. Also switched off, with every other interface animation, by Settings › General › Animations."),

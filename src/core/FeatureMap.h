@@ -280,6 +280,7 @@ struct CardState
     std::vector<std::string> seen;   // ids, oldest first
     std::vector<std::string> closed; // ids closed with ×: never shown again
     bool show = true;
+    std::vector<std::string> tipped; // round 191u (f1): the "Did you know" tips shown (each once ever)
 };
 
 inline std::string cardStateText (const CardState& s)
@@ -289,6 +290,8 @@ inline std::string cardStateText (const CardState& s)
         out += "seen=" + id + "\n";
     for (const auto& id : s.closed)
         out += "closed=" + id + "\n";
+    for (const auto& id : s.tipped)
+        out += "tip=" + id + "\n";
     return out;
 }
 
@@ -315,6 +318,8 @@ inline CardState parseCardState (std::string_view text)
             s.seen.push_back (value);
         else if (key == "closed" && std::find (s.closed.begin(), s.closed.end(), value) == s.closed.end())
             s.closed.push_back (value);
+        else if (key == "tip" && std::find (s.tipped.begin(), s.tipped.end(), value) == s.tipped.end())
+            s.tipped.push_back (value);
     }
     return s;
 }
@@ -355,5 +360,36 @@ inline void close (CardState& s, std::string_view id)
 {
     if (std::find (s.closed.begin(), s.closed.end(), id) == s.closed.end())
         s.closed.emplace_back (id);
+}
+
+// --- round 191u (round 3, item f1): "Did you know" tips ----------------------------------------------------------------------
+// A tip names one of LYNX's own features when what the user does shows it would help: each trigger counts its signal in the
+// session and fires at `count`. At most one tip per session, at least 10 minutes after the start, never while playing or
+// recording, each feature once ever (CardState::tipped); "No more tips", the hints off and the extra tips.didYouKnow stop them.
+struct TipTrigger
+{
+    const char* signal;  // what the user did ("addSynth": an instrument added from Add / the rack's menu...)
+    int count;           // the press that fires it, in one session
+    const char* feature; // the entry it names
+};
+inline constexpr TipTrigger tipTriggers[] {
+    { "addSynth", 3, "helix" },               // a third instrument added: LYNX's own wavetable synth
+    { "openProject", 2, "newWindow" },        // a second project opened in one session: projects side by side
+    { "exportAudio", 2, "referenceMatch" },   // a second audio export: mastering on export
+};
+inline constexpr double tipDelaySeconds = 600.0;
+
+// The feature a signal's `count`-th press names (nullptr: none, or not this press)
+inline const Feature* tipFor (std::string_view signal, int count)
+{
+    for (const auto& t : tipTriggers)
+        if (signal == t.signal && count == t.count)
+            return find (t.feature);
+    return nullptr;
+}
+inline bool canTip (const CardState& s, const Feature& f, bool shownThisSession, double secondsSinceStart, bool busy)
+{
+    return ! shownThisSession && ! busy && secondsSinceStart >= tipDelaySeconds
+           && std::find (s.tipped.begin(), s.tipped.end(), f.id) == s.tipped.end();
 }
 } // namespace lynx::featuremap

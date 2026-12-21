@@ -576,6 +576,7 @@ void MainComponent::layoutOneRowToolbar (juce::Rectangle<int> bar, int menuWidth
         const auto menu = rowAt (toolbar.getX(), juce::jmin (menuColumn, toolbar.getWidth()), h);
         put (menuBar, menu);
         titleArea = {};
+        layoutSwitchButton.setVisible (false); // (round 191u c3: the one-row toolbar keeps the hint's room)
         laidOutHint = hintWidth; // (round 190ss: the edit mode's grip starts from it)
         auto hintRow = rowAt (menu.getRight() + 6, juce::jmax (0, hintWidth), h).reduced (0, 1);
         placePaletteButton (hintRow, true);

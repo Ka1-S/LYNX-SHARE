@@ -87,7 +87,7 @@ void MainComponent::setOnboardingForSnapshot (bool on)
 }
 
 // --- the welcome card ---------------------------------------------------------------------------------------------------
-void MainComponent::showWelcomeCard (bool firstRun)
+void MainComponent::showWelcomeCard (bool firstRun, bool reask)
 {
     if (setupOverlay != nullptr)
         return;
@@ -101,8 +101,8 @@ void MainComponent::showWelcomeCard (bool firstRun)
     }
     auto safe = juce::Component::SafePointer<MainComponent> (this);
     onboardui::WelcomeHost host;
-    host.choose = [safe, firstRun] (Choice choice) {
-        juce::MessageManager::callAsync ([safe, firstRun, choice] { // (the card's own button is still running)
+    host.choose = [safe, firstRun, reask] (Choice choice) {
+        juce::MessageManager::callAsync ([safe, firstRun, reask, choice] { // (the card's own button is still running)
             if (safe == nullptr)
                 return;
             safe->setupOverlay.reset();
@@ -115,6 +115,8 @@ void MainComponent::showWelcomeCard (bool firstRun)
                     updater::startAutomaticCheck();
             }
             safe->applyWelcomeChoice (choice);
+            if (reask && startpage::enabled()) // (round 191u c5: in place of the start page it came before)
+                safe->showStartPage();
             // round 190vg: the tour of the main windows, offered once after a first-run answer (not after Skip, nor with
             // "I'm new to making music": that one starts the first-song tour)
             if (firstRun && safe->persistent && choice != Choice::none && choice != Choice::newcomer)
@@ -173,6 +175,23 @@ void MainComponent::showWelcomeCard (bool firstRun)
         if (safe->persistent)
             updater::setAutomatic (on);
     };
+    if (reask) // round 191u (round 3, item c5): "Keep my setup" stores "keep"; nothing else changes
+    {
+        host.updatesShown = false;
+        host.keep = [safe] {
+            juce::MessageManager::callAsync ([safe] {
+                if (safe == nullptr)
+                    return;
+                safe->setupOverlay.reset();
+                onboarding::keepSetup (safe->onboard);
+                safe->saveOnboarding();
+                if (startpage::enabled())
+                    safe->showStartPage();
+                else if (safe->isShowing())
+                    safe->grabKeyboardFocus();
+            });
+        };
+    }
     setupOverlay = onboardui::makeWelcomeOverlay (std::move (host));
     addAndMakeVisible (*setupOverlay);
     setupOverlay->setBounds (getLocalBounds());

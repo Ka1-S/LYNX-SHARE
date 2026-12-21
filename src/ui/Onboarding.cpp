@@ -218,7 +218,7 @@ public:
             addAndMakeVisible (tile);
         }
         closeButton.setComponentID ("welcome.close");
-        closeButton.setTooltip (tr ("Skip: keep the FL-style Pattern layout"));
+        closeButton.setTooltip (host.keep ? tr ("Keep my setup") : tr ("Skip: keep the FL-style Pattern layout")); // (round 191u c5)
         styleSecondary (closeButton);
         closeButton.onClick = [this] { pick (Choice::none); };
         addAndMakeVisible (closeButton);
@@ -265,7 +265,7 @@ public:
                 host.moreSetup();
         };
         addAndMakeVisible (moreButton);
-        skipButton.setButtonText (tr ("Skip: keep the FL-style Pattern layout"));
+        skipButton.setButtonText (host.keep ? tr ("Keep my setup") : tr ("Skip: keep the FL-style Pattern layout")); // (round 191u c5)
         skipButton.setComponentID ("welcome.skip");
         styleSecondary (skipButton);
         skipButton.onClick = [this] { pick (Choice::none); };
@@ -444,6 +444,12 @@ private:
         picked = true;
         stopTimer();
         applyUpdates();
+        if (c == Choice::none && host.keep) // (round 191u c5: the re-asked card's Keep my setup, ×, Esc)
+        {
+            auto keep = host.keep;
+            keep(); // (may delete this)
+            return;
+        }
         if (host.choose)
             host.choose (c); // (may delete this)
     }

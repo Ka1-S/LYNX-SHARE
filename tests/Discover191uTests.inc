@@ -225,3 +225,70 @@ TEST (discover191u_tools_guide_group)
         CHECK (groups.insert ((int) g).second);
     CHECK (std::string (groupName (Group::lynxOwn)) == "LYNX's own");
 }
+
+// ---- round 3 (c3, c4, c5, f1)
+TEST (discover191u_round3_extras)
+{
+    using namespace lynx;
+    for (const char* id : { "toolbar.layoutSwitch", "tips.layoutSuggest", "tips.didYouKnow" })
+        CHECK (extras::defaultOn (id) && ! extras::flExactOn (id) && ! extras::gestureDefault (id));
+    CHECK (discover::layoutSwitch && discover::layoutSuggest && discover::didYouKnow);
+}
+
+TEST (discover191u_reask_once)
+{
+    using namespace lynx::onboarding;
+    // a profile set up before the card existed, never asked: asked once more
+    CHECK (startAction (true, true, false, false) == StartAction::reask);
+    // answered (a choice, skip or keep), a fresh profile, a pending card: not
+    CHECK (startAction (true, true, false, true) == StartAction::none);
+    CHECK (startAction (true, false, false, false) == StartAction::none);
+    CHECK (startAction (false, true, true, false) == StartAction::welcomeCard);
+    CHECK (startAction (false, false, false) == StartAction::welcomeCard); // (the old three-argument form)
+    CHECK (startAction (false, true, false) == StartAction::setupWizard);
+    State s;
+    keepSetup (s);
+    CHECK (s.choice == "keep" && ! s.pending);
+    const auto back = parse (serialize (s));
+    CHECK (back.choice == "keep" && chosen (back) == Choice::none);
+}
+
+TEST (discover191u_layout_suggest)
+{
+    using namespace lynx::onboarding;
+    CHECK (isLiveSignalKey ('B', true, true, false) && isLiveSignalKey ('l', true, true, false) && isLiveSignalKey ('O', true, true, false));
+    CHECK (! isLiveSignalKey ('B', true, false, false) && ! isLiveSignalKey ('B', true, true, true) && ! isLiveSignalKey ('\t', false, false, false));
+    State s;
+    CHECK (canSuggestLayout (s, 100, false) && ! canSuggestLayout (s, 100, true));
+    layoutSuggested (s, 100);
+    CHECK (! canSuggestLayout (s, 106, false) && canSuggestLayout (s, 107, false));
+    layoutSuggested (s, 107);
+    CHECK (! canSuggestLayout (s, 500, false)); // (twice ever)
+    State off;
+    off.layoutSuggestOff = true;
+    CHECK (! canSuggestLayout (off, 0, false));
+    State tips;
+    tips.tipsOff = true;
+    CHECK (! canSuggestLayout (tips, 0, false));
+    // kept in onboard.txt
+    const auto back = parse (serialize (s));
+    CHECK (back.layoutSuggests == 2 && back.layoutSuggestDay == 107 && ! back.layoutSuggestOff);
+    CHECK (serialize (State {}).find ("layoutSuggest") == std::string::npos); // (nothing written until it showed)
+}
+
+TEST (discover191u_did_you_know_tips)
+{
+    using namespace lynx::featuremap;
+    CHECK (tipFor ("addSynth", 2) == nullptr && tipFor ("addSynth", 3) != nullptr && std::string (tipFor ("addSynth", 3)->id) == "helix");
+    CHECK (tipFor ("addSynth", 4) == nullptr && tipFor ("nothing", 1) == nullptr);
+    for (const auto& t : tipTriggers)
+        CHECK (find (t.feature) != nullptr && find (t.feature)->own && t.count >= 1);
+    const auto* helix = find ("helix");
+    CardState s;
+    CHECK (! canTip (s, *helix, false, 599.0, false) && canTip (s, *helix, false, 600.0, false));
+    CHECK (! canTip (s, *helix, true, 900.0, false) && ! canTip (s, *helix, false, 900.0, true));
+    s.tipped.push_back ("helix");
+    CHECK (! canTip (s, *helix, false, 900.0, false));
+    const auto back = parseCardState (cardStateText (s));
+    CHECK (back.tipped == s.tipped);
+}

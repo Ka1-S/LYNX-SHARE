@@ -627,6 +627,7 @@ void MainComponent::layoutSimpleToolbar (juce::Rectangle<int> bar, int menuWidth
         const auto menu = row.withWidth (juce::jmin (menuWidth + 8, row.getWidth()));
         put (menuBar, menu);
         titleArea = {};
+        layoutSwitchButton.setVisible (false); // (round 191u c3: no room without the toolbar)
         paletteButton.setVisible (false);
         placeHintBar (row.withTrimmedLeft (menu.getWidth() + 12).withWidth (juce::jmin (900, row.getWidth() - menu.getWidth() - 12)).reduced (0, 1));
         fixedToolbarArea = bar;
@@ -669,6 +670,7 @@ void MainComponent::layoutSimpleToolbar (juce::Rectangle<int> bar, int menuWidth
         const auto menu = column.withY (row1).withHeight (h).removeFromLeft (juce::jmin (menuWidth + 8, column.getWidth()));
         put (menuBar, menu);
         titleArea = column.withY (row1).withHeight (h).withTrimmedLeft (menu.getWidth() + 12).withTrimmedRight (4);
+        placeLayoutSwitch (titleArea); // round 191u (c3)
         if (titleArea.getWidth() < 60)
             titleArea = {};
         auto hintRow = column.withY (row2).withHeight (h).reduced (0, 1); // (round 190on: the palette's magnifier at its right end)
@@ -812,6 +814,7 @@ void MainComponent::layoutLiveControlBar (juce::Rectangle<int> bar, int menuWidt
         row.removeFromLeft (2);
         placePaletteButton (row); // (round 190on: the palette's magnifier right of the menus)
         row.removeFromLeft (paletteButton.isVisible() ? 8 : 10);
+        placeLayoutSwitch (row, 260); // round 191u (c3; the hint keeps its room)
         titleArea = row.removeFromRight (juce::jmin (320, row.getWidth() / 3));
         if (titleArea.getWidth() < 60)
             titleArea = {};

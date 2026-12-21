@@ -8,6 +8,9 @@
     //           (Pattern) or a track (Simple), the "Search ( ? )" field at 1366 px in every layout; b1 the Tools guide's
     //           "LYNX's own" group first, Help › What LYNX can do..., the "LYNX SHARE" groups of the Add / slot menus and
     //           the Plugin picker, the start page's "Did you know" strip, the "New in" card.
+    //  Round 3: c3 the layout switch by the menus; c4 "Coming from Ableton Live?" (an .als, two Live keys; twice ever, a
+    //           week apart); c5 the card asked once more with Keep my setup; f1 the "Did you know" tips (one a session,
+    //           after 10 minutes, once each); e1 the LYNX SHARE sections of Export, Options, Tools and View.
 
     // the texts of a menu's top-level rows ("---" a separator, "# x" a section header, "x >" a submenu)
     static juce::StringArray menuRows191u (const juce::PopupMenu& menu)
@@ -203,6 +206,175 @@
                    && ! extras::flExactOn ("toolbar.searchField") && ! extras::flExactOn ("menus.lynxCategory") && ! extras::flExactOn ("startPage.suggestions"));
     }
 
+    // the text of notice `i`'s action button ("" none)
+    static juce::String noticeAction191u (int i)
+    {
+        if (auto* card = lynx::ui::shownNotice (i))
+            if (auto* b = dynamic_cast<juce::Button*> (card->findChildWithID ("notice.action")))
+                return b->getButtonText();
+        return {};
+    }
+
+    // ---- round 3 (c3, c4, c5, f1, e1)
+    template <typename Check, typename MenuIndex>
+    void round191u3Check (Check& check, MenuIndex& menuIndex)
+    {
+        using namespace lynx;
+        // c3: the layout switch in each layout at 1366 and 1920 px; its menu; off with its extra
+        for (const auto& [tag, style] : { std::pair<juce::String, layoutstyle::Style> { "pattern", layoutstyle::Style::pattern },
+                                          { "cliplaunch", layoutstyle::Style::clipLaunch },
+                                          { "simple", layoutstyle::Style::simple } })
+        {
+            AudioEngine engine (false);
+            MainComponent ui (engine, false);
+            ui.setLayoutStyle (style);
+            for (const auto width : { 1366, 1920 })
+            {
+                ui.setSize (width, 768);
+                engine.dispatchPendingMessages();
+                ui.resized();
+                const auto name = tr (discover::layoutShortName (style));
+                check ("c3 " + tag + " at " + juce::String (width) + " px: the layout switch reads " + name, ui.layoutSwitchForCheck() == name,
+                       ui.layoutSwitchForCheck() + " " + ui.layoutSwitchBoundsForCheck().toString());
+                check ("c3 " + tag + " at " + juce::String (width) + " px: the palette field still shows", ui.paletteFieldForCheck() == "field",
+                       ui.paletteFieldForCheck());
+            }
+            const auto rows = menuRows191u (ui.layoutSwitchMenuForCheck());
+            check ("c3 " + tag + ": its menu: the three layouts, then Work like",
+                   rows.size() == 5 && rows[0] == tr ("Pattern (FL Studio)") && rows[2] == tr ("Simple (BandLab)") && rows[4] == tr ("Work like") + " >",
+                   rows.joinIntoString (" | "));
+            discover::layoutSwitch = false;
+            ui.resized();
+            check ("c3 " + tag + ": toolbar.layoutSwitch off hides it", ui.layoutSwitchForCheck().isEmpty());
+            discover::layoutSwitch = true;
+        }
+        // c4: an .als in Pattern suggests Clip-launch; twice ever, a week apart; Live keys twice
+        {
+            AudioEngine engine (false);
+            MainComponent ui (engine, false);
+            ui.setSize (1600, 900);
+            ui.setLayoutStyle (layoutstyle::Style::pattern);
+            ui.setOnboardingForSnapshot (true);
+            ui::clearNotices();
+            ui::addNoticeHost (&ui);
+            ui.todayOverrideForCheck = 20000;
+            ui.noteLiveSignal (true);
+            check ("c4 an .als in Pattern: Coming from Ableton Live? with Switch to Clip-launch",
+                   ui::shownNoticeCount() == 1 && noticeAction191u (0) == tr ("Switch to Clip-launch"), juce::String (ui::shownNoticeCount()));
+            ui::clearNotices();
+            ui.todayOverrideForCheck = 20003;
+            ui.noteLiveSignal (true);
+            check ("c4 not again within a week", ui::shownNoticeCount() == 0);
+            ui.todayOverrideForCheck = 20007;
+            ui.noteLiveSignal (false);
+            check ("c4 one Live key is not enough", ui::shownNoticeCount() == 0);
+            ui.noteLiveSignal (false);
+            check ("c4 the second Live key a week later: shown again", ui::shownNoticeCount() == 1);
+            ui::clearNotices();
+            ui.todayOverrideForCheck = 20030;
+            ui.noteLiveSignal (true);
+            check ("c4 never a third time", ui::shownNoticeCount() == 0 && ui.onboardingStateForCheck().layoutSuggests == 2);
+            ui.setLayoutStyle (layoutstyle::Style::clipLaunch);
+            check ("c4 Live keys in Clip-launch are no signal", ! onboarding::canSuggestLayout ({}, 0, true));
+            ui::clearNotices();
+            ui::removeNoticeHost (&ui);
+            ui.setLayoutStyle (layoutstyle::Style::pattern);
+        }
+        // f1: the third instrument added names Helix, once, after 10 minutes, one a session
+        {
+            AudioEngine engine (false);
+            MainComponent ui (engine, false);
+            ui.setSize (1600, 900);
+            ui.setOnboardingForSnapshot (true);
+            platform::settingsFile ("did-you-know.txt").deleteFile();
+            ui::clearNotices();
+            ui::addNoticeHost (&ui);
+            ui.secondsSinceStartOverrideForCheck = 120.0;
+            for (int i = 0; i < 3; ++i)
+                ui.noteTipSignal ("addSynth");
+            check ("f1 not in the first 10 minutes", ui::shownNoticeCount() == 0);
+            ui.secondsSinceStartOverrideForCheck = 700.0;
+            ui.tipTick();
+            check ("f1 after 10 minutes the waiting tip shows (Helix, Try it)", ui::shownNoticeCount() == 1 && noticeAction191u (0) == tr ("Try it"));
+            ui::clearNotices();
+            ui.noteTipSignal ("exportAudio");
+            ui.noteTipSignal ("exportAudio");
+            ui.tipTick();
+            check ("f1 one tip a session", ui::shownNoticeCount() == 0);
+            check ("f1 it is remembered as shown", platform::settingsFile ("did-you-know.txt").loadFileAsString().contains ("tip=helix"));
+            platform::settingsFile ("did-you-know.txt").deleteFile();
+            ui::clearNotices();
+            ui::removeNoticeHost (&ui);
+        }
+        // c5: the card asked again; Keep my setup stores keep and changes nothing else
+        {
+            AudioEngine engine (false);
+            MainComponent ui (engine, false);
+            ui.setSize (1600, 900);
+            ui.setLayoutStyle (layoutstyle::Style::clipLaunch);
+            check ("c5 startAction: a set-up profile never asked -> reask; answered, fresh or pending -> not",
+                   onboarding::startAction (true, true, false, false) == onboarding::StartAction::reask
+                       && onboarding::startAction (true, true, false, true) == onboarding::StartAction::none
+                       && onboarding::startAction (true, false, false, false) == onboarding::StartAction::none
+                       && onboarding::startAction (false, false, false, false) == onboarding::StartAction::welcomeCard);
+            ui.showWelcomeCard (false, true);
+            auto* overlay = ui.setupOverlayForTest();
+            auto* skip = overlay != nullptr ? dynamic_cast<juce::Button*> (overlay->findChildWithID ("welcome.card") != nullptr
+                                                                             ? overlay->findChildWithID ("welcome.card")->findChildWithID ("welcome.skip")
+                                                                             : nullptr)
+                                            : nullptr;
+            check ("c5 the re-asked card offers Keep my setup", skip != nullptr && skip->getButtonText() == tr ("Keep my setup"),
+                   skip != nullptr ? skip->getButtonText() : juce::String ("no button"));
+            if (skip != nullptr)
+                skip->triggerClick();
+            for (int i = 0; i < 4; ++i)
+                engine.dispatchPendingMessages();
+            check ("c5 Keep my setup: choice=keep, the layout as it was",
+                   ui.onboardingStateForCheck().choice == "keep" && layoutstyle::current() == layoutstyle::Style::clipLaunch,
+                   juce::String (ui.onboardingStateForCheck().choice));
+            ui.closeStartPage();
+            ui.setLayoutStyle (layoutstyle::Style::pattern);
+        }
+        // e1: the LYNX SHARE sections; FL-exact menus without them
+        {
+            AudioEngine engine (false);
+            MainComponent ui (engine, false);
+            ui.setSize (1600, 900);
+            ui.setLayoutStyle (layoutstyle::Style::pattern);
+            engine.dispatchPendingMessages();
+            const auto tools = menuRows191u (ui.getMenuForSnapshot (menuIndex (ui, tr ("Tools"))));
+            const auto at = tools.indexOf ("# LYNX SHARE");
+            check ("e1 Tools ends with a LYNX SHARE section: Modulators, Analyze sample, Get audio, Reference match, Chord helper",
+                   at > 0 && tools.size() - at == 6 && tools[at + 1] == tr ("Modulators...") && tools.indexOf (tr ("Modulators...")) == at + 1,
+                   tools.joinIntoString (" | ").fromLastOccurrenceOf ("Collect", true, false));
+            const auto options = menuRows191u (ui.getMenuForSnapshot (menuIndex (ui, tr ("Options"))));
+            check ("e1 Options: a LYNX SHARE section with Customize and LYNX extras", options.contains ("# LYNX SHARE")
+                       && options.contains (tr ("Customize (menus, toolbar, pinned actions)...")) && options.indexOf (tr ("LYNX extras...")) > options.indexOf ("# LYNX SHARE"));
+            const auto fileMenu = ui.getMenuForSnapshot (menuIndex (ui, tr ("File")));
+            const auto* exportMenu = subMenu191u (fileMenu, tr ("Export"));
+            const auto exports = exportMenu != nullptr ? menuRows191u (*exportMenu) : juce::StringArray();
+            check ("e1 File › Export: For other apps after FL's items",
+                   exports.contains ("# " + tr ("For other apps")) && exports.indexOf (tr ("Project data files...")) < exports.indexOf ("# " + tr ("For other apps"))
+                       && exports.indexOf (tr ("FL Studio project...")) > exports.indexOf ("# " + tr ("For other apps")),
+                   exports.joinIntoString (" | "));
+            discover::menusFlExact = true;
+            const auto oldTools = menuRows191u (ui.getMenuForSnapshot (menuIndex (ui, tr ("Tools"))));
+            const auto oldOptions = menuRows191u (ui.getMenuForSnapshot (menuIndex (ui, tr ("Options"))));
+            discover::menusFlExact = false;
+            check ("e1 FL-exact menus: no LYNX SHARE sections", ! oldTools.contains ("# LYNX SHARE") && ! oldOptions.contains ("# LYNX SHARE"));
+            juce::StringArray fl (tools), flOld (oldTools);
+            fl.removeRange (at, fl.size() - at);
+            for (const auto* own : { "Modulators...", "Analyze sample...", "Get audio from a link..." })
+                for (int i = flOld.size(); --i >= 0;)
+                    if (flOld[i].startsWith (tr (own)))
+                        flOld.remove (i);
+            check ("e1 Tools: FL's items keep their order", fl == flOld, juce::String (fl.size()) + " vs " + juce::String (flOld.size()));
+        }
+        check ("extras: toolbar.layoutSwitch, tips.layoutSuggest, tips.didYouKnow on by default, off in FL-exact",
+               extras::defaultOn ("toolbar.layoutSwitch") && extras::defaultOn ("tips.layoutSuggest") && extras::defaultOn ("tips.didYouKnow")
+                   && ! extras::flExactOn ("toolbar.layoutSwitch") && ! extras::flExactOn ("tips.layoutSuggest") && ! extras::flExactOn ("tips.didYouKnow"));
+    }
+
     juce::String round191uCheck (juce::String& log, const juce::File& shots = {})
     {
         using namespace lynx;
@@ -320,6 +492,8 @@
                            && menuRows191u (*oldSub)[0] == tr ("Pattern workflow (default)"));
                 juce::StringArray now (rows), was (old);
                 now.removeRange (0, 2);
+                if (now.size() >= 2 && now[now.size() - 2] == "# " + tr ("Plugin windows")) // (round 3 e1, where windows dock)
+                    now.removeRange (now.size() - 2, 2);
                 was.removeString (tr ("Layout style") + " >");
                 check ("c2 " + tag + ": every other View item keeps its place and order", now == was,
                        juce::String (now.size()) + " vs " + juce::String (was.size()));
@@ -379,6 +553,7 @@
                extras::defaultOn ("plugins.popOutButton") && ! extras::flExactOn ("plugins.popOutButton") && ! extras::defaultOn ("menus.flExact")
                    && extras::flExactOn ("menus.flExact"));
         round191u2Check (check, menuIndex);
+        round191u3Check (check, menuIndex);
         discover::menusFlExact = flExactWas;
         layoutstyle::setCurrent (styleWas);
         return result;
@@ -486,6 +661,82 @@
         }
     }
 
+    // round 3's pictures (r3-*): the toolbar with the layout switch at 1366 / 1920 px, its menu, Options / Tools / File ›
+    // Export with and without FL-exact menus, the two notices and the re-asked welcome card
+    template <typename Note>
+    void round191u3Shot (const juce::File& dir, Note& note)
+    {
+        using namespace lynx;
+        const auto shot = [&dir, &note] (juce::Component* c, const juce::String& name, juce::Rectangle<int> area = {}) {
+            if (c == nullptr || c->getWidth() <= 0)
+            {
+                note (name, false);
+                return;
+            }
+            savePng (c->createComponentSnapshot (area.isEmpty() ? c->getLocalBounds() : area, true, 1.0f), dir.getChildFile (name + ".png").getFullPathName());
+            note (name, true);
+        };
+        for (const auto& [tag, style] : { std::pair<juce::String, layoutstyle::Style> { "pattern", layoutstyle::Style::pattern },
+                                          { "cliplaunch", layoutstyle::Style::clipLaunch },
+                                          { "simple", layoutstyle::Style::simple } })
+        {
+            AudioEngine engine (false);
+            MainComponent ui (engine, false);
+            ui.setLayoutStyle (style);
+            for (const auto width : { 1366, 1920 })
+            {
+                ui.setSize (width, 768);
+                engine.dispatchPendingMessages();
+                ui.resized();
+                shot (&ui, "r3-toolbar-" + tag + "-" + juce::String (width), { 0, 0, width, 80 });
+            }
+            saveMenus (juce::StringArray { tr (discover::layoutShortName (style)) }, std::vector<juce::PopupMenu> { ui.layoutSwitchMenuForCheck() },
+                       dir.getChildFile ("r3-layout-switch-menu-" + tag + ".png").getFullPathName());
+        }
+        AudioEngine engine (false);
+        MainComponent ui (engine, false);
+        ui.setLayoutStyle (layoutstyle::Style::pattern);
+        ui.setSize (1600, 900);
+        engine.dispatchPendingMessages();
+        const auto names = ui.getMenuNamesForSnapshot();
+        for (const auto flExact : { false, true })
+        {
+            discover::menusFlExact = flExact;
+            const auto suffix = flExact ? juce::String ("-flexact") : juce::String();
+            for (const auto& [menuName, file] : { std::pair<juce::String, juce::String> { tr ("Options"), "options" }, { tr ("Tools"), "tools" }, { tr ("View"), "view" } })
+            {
+                const auto menu = ui.getMenuForSnapshot (names.indexOf (menuName));
+                saveMenus (juce::StringArray { menuName }, std::vector<juce::PopupMenu> { menu }, dir.getChildFile ("r3-" + file + suffix + ".png").getFullPathName());
+            }
+            const auto fileMenu = ui.getMenuForSnapshot (names.indexOf (tr ("File")));
+            if (const auto* sub = subMenu191u (fileMenu, tr ("Export")))
+                saveMenus (juce::StringArray { tr ("Export") }, std::vector<juce::PopupMenu> { *sub }, dir.getChildFile ("r3-file-export" + suffix + ".png").getFullPathName());
+            note ("r3-menus" + suffix, true);
+        }
+        discover::menusFlExact = false;
+        // the two notices
+        ui.setOnboardingForSnapshot (true);
+        ui::clearNotices();
+        ui::addNoticeHost (&ui);
+        ui.todayOverrideForCheck = 20000;
+        ui.noteLiveSignal (true);
+        shot (ui::shownNoticeCount() > 0 ? ui::shownNotice (0) : nullptr, "r3-notice-layout-suggest");
+        ui::clearNotices();
+        platform::settingsFile ("did-you-know.txt").deleteFile();
+        ui.secondsSinceStartOverrideForCheck = 700.0;
+        for (int i = 0; i < 3; ++i)
+            ui.noteTipSignal ("addSynth");
+        shot (ui::shownNoticeCount() > 0 ? ui::shownNotice (0) : nullptr, "r3-notice-didyouknow");
+        ui::clearNotices();
+        ui::removeNoticeHost (&ui);
+        platform::settingsFile ("did-you-know.txt").deleteFile();
+        ui.setOnboardingForSnapshot (false);
+        // the welcome card asked again
+        ui.showWelcomeCard (false, true);
+        engine.dispatchPendingMessages();
+        shot (ui.setupOverlayForTest(), "r3-welcome-reask");
+    }
+
     // LYNX --round191ushot <folder> (round 191u): the pictures of the menus and cards this round changes, at 1x, under Xvfb.
     // With LYNX_DOCKED_PLUGINS=1 also the docked title with the pop-out button and the detached header with Dock back.
     bool round191uShot (const juce::String& folder)
@@ -583,6 +834,7 @@
             window = nullptr;
         }
         round191u2Shot (dir, note);
+        round191u3Shot (dir, note);
         discover::menusFlExact = flExactWas;
         layoutstyle::setCurrent (styleWas);
         dir.getChildFile ("r1-checks.txt").replaceWithText (report.joinIntoString ("\n") + "\nresult=" + (allOk ? "OK" : "FAIL") + "\n");

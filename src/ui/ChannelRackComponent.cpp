@@ -5078,6 +5078,8 @@ void ChannelRackComponent::addGeneratorChannel (ChannelDef c, int insertAt)
     selectionAnchor = index;
     selectRows ({ index }, index);
     openNewGenerator (index, kind);
+    if (onGeneratorAdded) // (round 191u f1)
+        onGeneratorAdded();
 }
 
 void ChannelRackComponent::showAddChannelMenu (int insertAt)

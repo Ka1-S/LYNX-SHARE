@@ -389,6 +389,121 @@ void MainComponent::addStartPageSuggestions (startpageui::Host& host)
     saveCardState (state);
 }
 
+// --- round 191u (round 3, item c4): "Coming from Ableton Live?" -----------------------------------------------------------
+namespace
+{
+std::int64_t daysSinceEpoch() { return juce::Time::currentTimeMillis() / (1000LL * 60 * 60 * 24); }
+} // namespace
+
+bool MainComponent::tipsBusy() const
+{
+    return engine.getTransport().playing.load() || engine.isRecording() || setupOverlay != nullptr
+           || juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0;
+}
+
+void MainComponent::noteLiveSignal (bool strong)
+{
+    if (layoutStyle == layoutstyle::Style::clipLaunch)
+        return;
+    if (strong || ++liveKeyPresses == onboarding::liveKeyPresses)
+        maybeSuggestLayout();
+}
+
+bool MainComponent::maybeSuggestLayout()
+{
+    const auto today = todayOverrideForCheck >= 0 ? todayOverrideForCheck : daysSinceEpoch();
+    if (! discover::layoutSuggest || ! onboardingOn || layoutStyle == layoutstyle::Style::clipLaunch || ! onboarding::canSuggestLayout (onboard, today, tipsBusy()))
+        return false;
+    onboarding::layoutSuggested (onboard, today);
+    saveOnboarding();
+    const juce::Component::SafePointer<MainComponent> safe (this);
+    ui::Notice n;
+    n.id = "tips.layoutSuggest";
+    n.text = tr ("Coming from Ableton Live?");
+    n.detail = tr ("The Clip-launch layout has a clip grid with scenes and Live's keys.");
+    n.actionText = tr ("Switch to Clip-launch");
+    n.action = [safe] {
+        if (safe == nullptr)
+            return;
+        safe->setLayoutStyle (layoutstyle::Style::clipLaunch);
+        safe->saveUiSettings();
+    };
+    n.secondText = tr ("Don't suggest again");
+    n.second = [safe] {
+        if (safe == nullptr)
+            return;
+        safe->onboard.layoutSuggestOff = true;
+        safe->saveOnboarding();
+    };
+    n.holdMs = 15000;
+    ui::notify (std::move (n));
+    return true;
+}
+
+// --- round 191u (round 3, item f1): "Did you know" tips ----------------------------------------------------------------------
+void MainComponent::noteTipSignal (const std::string& signal)
+{
+    if (! discover::didYouKnow)
+        return;
+    if (const auto* f = featuremap::tipFor (signal, ++tipSignalCounts[signal]))
+    {
+        pendingTip = f->id; // (the newest wins; tipTick shows it when it may)
+        tipTick();
+    }
+}
+
+void MainComponent::tipTick()
+{
+    if (! pendingTip.empty() && maybeShowTip (pendingTip))
+        pendingTip.clear();
+}
+
+bool MainComponent::maybeShowTip (const std::string& featureId)
+{
+    const auto* f = featuremap::find (featureId);
+    if (f == nullptr || ! discover::didYouKnow || ! onboardingOn || onboard.tipsOff || onboard.hintsOff)
+    {
+        pendingTip.clear(); // (never: nothing to wait for)
+        return false;
+    }
+    auto state = loadCardState();
+    const auto seconds = secondsSinceStartOverrideForCheck >= 0.0 ? secondsSinceStartOverrideForCheck
+                                                                  : (juce::Time::getMillisecondCounterHiRes() - tipSessionStartMs) / 1000.0;
+    if (std::find (state.tipped.begin(), state.tipped.end(), f->id) != state.tipped.end() || didYouKnowShown)
+    {
+        pendingTip.clear();
+        return false;
+    }
+    if (! featuremap::canTip (state, *f, didYouKnowShown, seconds, tipsBusy()))
+        return false; // (not yet: it waits)
+    didYouKnowShown = true;
+    state.tipped.push_back (f->id);
+    saveCardState (state);
+    const juce::Component::SafePointer<MainComponent> safe (this);
+    ui::Notice n;
+    n.id = "tips.didYouKnow";
+    n.text = tr ("Did you know: {0}", { tr (f->title) });
+    n.detail = tr (f->line);
+    if (*f->tryIt != 0)
+    {
+        n.actionText = tr ("Try it");
+        n.action = [safe, tryIt = std::string (f->tryIt)] {
+            if (safe != nullptr)
+                safe->runTryIt (tryIt);
+        };
+    }
+    n.secondText = tr ("No more tips");
+    n.second = [safe] {
+        if (safe == nullptr)
+            return;
+        onboarding::TipGate::noMoreTips (safe->onboard);
+        safe->saveOnboarding();
+    };
+    n.holdMs = 15000;
+    ui::notify (std::move (n));
+    return true;
+}
+
 // --- Help › What LYNX can do... and the "New in" card ---------------------------------------------------------------------
 void MainComponent::showWhatLynxCanDo() { getToolsGuide().showWindowOn ((int) toolsguide::Group::lynxOwn); }
 

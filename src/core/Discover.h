@@ -36,6 +36,15 @@ inline bool lynxCategory = true; // "menusLynxCategory"
 // "startPage.suggestions" (round 2, item b1): the start page's "Did you know" strip (three of LYNX's own features, Try it
 // and ×) and its "Choose a layout" way to start. The strip's own tick hides the cards too (did-you-know.txt "show").
 inline bool startSuggestions = true; // "startPageSuggestions"
+// "toolbar.layoutSwitch" (round 3, item c3; owner decision O1): a compact "<icon> Pattern" button right of the menus that
+// opens the three layouts and Work like (Logic's mode badge). On in every layout; the FL-exact preset turns it off.
+inline bool layoutSwitch = true; // "toolbarLayoutSwitch"
+// "tips.layoutSuggest" (round 3, item c4): "Coming from Ableton Live?" once an .als opens in the Pattern / Simple layout or
+// Live keys are pressed there (core/Onboarding.h canSuggestLayout has the limits)
+inline bool layoutSuggest = true; // "tipsLayoutSuggest"
+// "tips.didYouKnow" (round 3, item f1): one "Did you know" tip a session when what you do shows a feature would help
+// (core/FeatureMap.h tipTriggers)
+inline bool didYouKnow = true; // "tipsDidYouKnow"
 
 // The menus as 0.1.34 built them
 inline bool flExactMenus() noexcept { return menusFlExact; }

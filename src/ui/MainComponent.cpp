@@ -692,6 +692,15 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     paletteButton.setWantsKeyboardFocus (false);
     paletteButton.setMouseClickGrabsKeyboardFocus (false);
     addChildComponent (paletteButton);
+    // round 191u (round 3, item c3): the layout switch right of the menus
+    layoutSwitchButton.setTooltip (tr ("The layout in use: click for the others (Pattern, Clip-launch, Simple) and Work like"));
+    layoutSwitchButton.onClick = [this] { showLayoutSwitchMenu(); };
+    layoutSwitchButton.setFlat (true);
+    layoutSwitchButton.setWantsKeyboardFocus (false);
+    layoutSwitchButton.setMouseClickGrabsKeyboardFocus (false);
+    layoutSwitchButton.setComponentID ("toolbar.layoutSwitch");
+    addChildComponent (layoutSwitchButton);
+    rack.onGeneratorAdded = [this] { noteTipSignal ("addSynth"); }; // round 191u (f1)
     audioEditorButton.setTooltip (tr ("Open audio editor / New audio editor"));
     audioEditorButton.onClick = [this] { openMasterAudioEditor (false); };
     audioEditorButton.onRightClick = [this] { openMasterAudioEditor (true); };
@@ -2611,6 +2620,7 @@ void MainComponent::resized()
         put (menuBar, menu);
         titleArea = {};
         paletteButton.setVisible (false);
+        layoutSwitchButton.setVisible (false);
         placeHintBar (row.withTrimmedLeft (menu.getWidth() + 12).withWidth (juce::jmin (900, row.getWidth() - menu.getWidth() - 12)).reduced (0, 1));
         fixedToolbarArea = bar;
     }
@@ -2621,6 +2631,7 @@ void MainComponent::resized()
         const auto menu = column.withY (row1).withHeight (h).removeFromLeft (juce::jmin (menuWidth + 8, column.getWidth()));
         put (menuBar, menu);
         titleArea = column.withY (row1).withHeight (h).withTrimmedLeft (menu.getWidth() + 12).withTrimmedRight (4);
+        placeLayoutSwitch (titleArea); // round 191u (c3)
         if (titleArea.getWidth() < 60)
             titleArea = {};
         // round 190on (P2): the command palette's magnifier at the hint bar's right end (FL's help line: "Point at
@@ -3546,6 +3557,12 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
     // FL: with the typing keyboard on, Alt + a tool's letter picks the tool (round 190ri)
     if (const auto tool = keyMap.findToolWithAlt (chord, focusContext(), typingPiano); ! tool.empty() && runAction (tool))
         return true;
+
+    // round 191u (round 3, item c4): a Live key nothing above took, in the Pattern / Simple layout, counts as a Live signal
+    // (it is not used: it goes on as before)
+    if (layoutStyle != layoutstyle::Style::clipLaunch
+        && onboarding::isLiveSignalKey (key.getKeyCode(), key.getModifiers().isCtrlDown(), key.getModifiers().isAltDown(), key.getModifiers().isShiftDown()))
+        noteLiveSignal (false);
 
     // #228 (round 190nq, LYNX extra): "?" (on any keyboard layout) that nothing above used — the Clip-launch Info View
     // keeps it in Live's look — opens the action search
@@ -10956,6 +10973,8 @@ void MainComponent::timerCallback()
         onboardingTick();
     if (onboardingOn && ++windowTipTicks % 15 == 0 && (tipInsideAnchor || windowTipsPending())) // (round 190qx: the window tips)
         windowTipTick();
+    if (! pendingTip.empty() && windowTipTicks % 30 == 0) // (round 191u f1: a tip waiting for its time)
+        tipTick();
     remoteControlBar.setText (remoteHistoryError.isNotEmpty() ? remoteHistoryError : tr (remoteui::status()), juce::dontSendNotification);
     if (remoteControlBar.isVisible() != showRemote)
     {
@@ -12974,6 +12993,14 @@ void MainComponent::openFile (const juce::File& file)
     // round 190np: the Next-3 items "Open one of your .flp projects / .als sets"
     onboardCtx.openedFlp = onboardCtx.openedFlp || file.hasFileExtension ("flp");
     onboardCtx.openedAls = onboardCtx.openedAls || file.hasFileExtension ("als");
+    // round 191u (round 3, items c4 and f1): a Live set in the Pattern / Simple layout suggests Clip-launch (after the open);
+    // a second project in this session counts for the "Projects side by side" tip
+    if (file.hasFileExtension ("als") && layoutStyle != layoutstyle::Style::clipLaunch)
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this)] {
+            if (safe != nullptr)
+                safe->noteLiveSignal (true);
+        });
+    noteTipSignal ("openProject");
     forgetSeekMark(); // (another project: FL's mark and a pause don't carry over)
     juce::String error;
     crashguard::note (("opening project " + file.getFileName()).toStdString()); // session breadcrumb (round 111)
@@ -14042,6 +14069,7 @@ void MainComponent::exportAudio (int format)
     // FL's render window selects the Master in the Mixer as it opens (round 190my, live check 190my A2: "Mixer - Master",
     // still after Cancel; REA FormShow FUN_00c51750 → FUN_00c4d0b0) — so the Current track renders on the Master
     mixer.selectTrack (0);
+    noteTipSignal ("exportAudio"); // (round 191u f1)
     showExportDialog (engine, currentFile.getParentDirectory(), projectName, format);
 }
 
@@ -14691,6 +14719,52 @@ void MainComponent::placePaletteButton (juce::Rectangle<int>& row, bool atRight)
     paletteButton.setVisible (true);
 }
 
+// round 191u (round 3, item c3): the layout switch at the row's left, as wide as its text (at most 130 px), when the row
+// keeps `keep` px after it (the project's name, the hint); else hidden
+void MainComponent::placeLayoutSwitch (juce::Rectangle<int>& row, int keep)
+{
+    if (! discover::layoutSwitch)
+    {
+        layoutSwitchButton.setVisible (false);
+        return;
+    }
+    layoutSwitchButton.setText (tr (discover::layoutShortName (layoutStyle)));
+    const auto side = juce::jmin (row.getHeight(), 24);
+    const auto width = juce::jmin (layoutSwitchButton.getIdealWidth (side), 130);
+    if (row.getWidth() < width + keep)
+    {
+        layoutSwitchButton.setVisible (false);
+        return;
+    }
+    layoutSwitchButton.setBounds (row.removeFromLeft (width).withSizeKeepingCentre (width, side));
+    row.removeFromLeft (8);
+    layoutSwitchButton.setVisible (true);
+}
+
+juce::String MainComponent::layoutSwitchForCheck() const
+{
+    return layoutSwitchButton.isVisible() ? tr (discover::layoutShortName (layoutStyle)) : juce::String();
+}
+
+juce::PopupMenu MainComponent::layoutSwitchMenu()
+{
+    using layoutstyle::Style;
+    juce::PopupMenu menu;
+    for (const auto style : { Style::pattern, Style::clipLaunch, Style::simple })
+        menu.addItem (tr (discover::layoutMenuName (style)), true, layoutStyle == style, [this, style] {
+            setLayoutStyle (style);
+            saveUiSettings();
+        });
+    menu.addSeparator();
+    menu.addSubMenu (tr ("Work like"), workLikeMenu());
+    return menu;
+}
+
+void MainComponent::showLayoutSwitchMenu()
+{
+    layoutSwitchMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&layoutSwitchButton));
+}
+
 void MainComponent::placeHintBar (juce::Rectangle<int> row)
 {
     // the read-out takes the right part of the hint row once something was tweaked (2/5 of it, 170..280 px), and
@@ -15061,10 +15135,15 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             pianoRoll.runAction ("pianoRoll.chordProgression");
         });
         menu.addItem (tr ("Plugin performance monitor..."), [this] { showPluginMonitor (engine); });
-        menu.addItem (tr ("Modulators..."), [this] { openModulators (engine); }); // round 177b: LYNX's own (FL has none)
-        // round 190vj (LYNX's own, 0.1.34 block C): tempo, key, Camelot, length and loudness of a file, and audio from a link
-        menu.addItem (tr ("Analyze sample...") + shortcutText ("tools.analyseSample"), [this] { openAnalyseSample ({}); });
-        menu.addItem (tr ("Get audio from a link..."), [this] { analysesample::openForLink (engine); });
+        // round 191u (round 3, item e1): LYNX's own tools go to their own section at the end ("menus.flExact": here, as in 0.1.34)
+        const auto addLynxTools = [this] (juce::PopupMenu& to) {
+            to.addItem (tr ("Modulators..."), [this] { openModulators (engine); }); // round 177b: LYNX's own (FL has none)
+            // round 190vj (LYNX's own, 0.1.34 block C): tempo, key, Camelot, length and loudness of a file, and audio from a link
+            to.addItem (tr ("Analyze sample...") + shortcutText ("tools.analyseSample"), [this] { openAnalyseSample ({}); });
+            to.addItem (tr ("Get audio from a link..."), [this] { analysesample::openForLink (engine); });
+        };
+        if (discover::flExactMenus())
+            addLynxTools (menu);
         // FL's Clipboard and Score logger sections, in FL's place (round 181b)
         menu.addSectionHeader (tr ("Clipboard"));
         menu.addItem (tr ("Save audio clipboard to browser"), audioclipboard::hasAudio(), false, [this] { saveClipboardToBrowser (false); });
@@ -15142,6 +15221,16 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             menu.addSubMenu (tr ("Change declicking for selected channels to"), declick);
         }
         menu.addItem (tr ("Collect project samples into a folder..."), [this] { collectSamples(); });
+        if (! discover::flExactMenus())
+        {
+            menu.addSectionHeader ("LYNX SHARE"); // (the product's name)
+            addLynxTools (menu);
+            menu.addItem (tr ("Reference match..."), [this] { showReferenceMatch(); });
+            menu.addItem (tr ("Chord helper") + "...", [this] {
+                openPianoRoll();
+                pianoRoll.runAction ("pianoRoll.chordHelper");
+            });
+        }
         return menu;
     }
 
@@ -15281,6 +15370,15 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             exports.addSeparator();
             // FL's Export › Zipped loop package... and Project data files... (round 190oq, issue #251: FL's names and layout)
             exports.addItem (tr ("Zipped loop package..."), [this] { exportPackage(); });
+            // round 191u (round 3, item e1): LYNX's writers for other apps go under their own header after FL's items
+            // ("menus.flExact": among FL's items, as 0.1.34 had them)
+            const auto sectioned = ! discover::flExactMenus();
+            if (sectioned)
+            {
+                exports.addItem (tr ("Project bones..."), [this] { exportProjectBones (engine, currentFile.getParentDirectory(), projectName); });
+                exports.addItem (tr ("Project data files..."), [this] { exportDataFiles(); });
+                exports.addSectionHeader (tr ("For other apps"));
+            }
             // Export to FL Studio (round 171e, idea by Tookolld): a .flp or FL's zipped loop package
             exports.addItem (tr ("FL Studio project..."), [this] {
                 engine.capturePluginStates();
@@ -15303,11 +15401,21 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
                                                                   : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory),
                                       projectStem (projectName));
             });
+            if (sectioned) // (round 191u e1: File's FL Studio Mobile copy, here too)
+                exports.addItem (tr ("FL Studio Mobile project (.flm)..."), [this] {
+                    showFlmExportDialog (engine, this,
+                                         currentFile != juce::File() ? currentFile.getParentDirectory()
+                                                                     : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory),
+                                         projectStem (projectName));
+                });
             // Export for other apps (round 184a, S9): stems, MIDI, a Live set, an FL Studio project, the mixdown and a README
             exports.addItem (tr ("For other apps..."), [this] { exportForOtherApps(); });
-            // FL's "Project bones..." (FileExportProjectBonesAction; REA round 168e)
-            exports.addItem (tr ("Project bones..."), [this] { exportProjectBones (engine, currentFile.getParentDirectory(), projectName); });
-            exports.addItem (tr ("Project data files..."), [this] { exportDataFiles(); });
+            if (! sectioned)
+            {
+                // FL's "Project bones..." (FileExportProjectBonesAction; REA round 168e)
+                exports.addItem (tr ("Project bones..."), [this] { exportProjectBones (engine, currentFile.getParentDirectory(), projectName); });
+                exports.addItem (tr ("Project data files..."), [this] { exportDataFiles(); });
+            }
             // issue #280 (round 190qr): the LYNX extras' switches
             exports.addSeparator();
             exports.addItem (tr ("Play a sound when an export finishes") + " (LYNX)", true, exportdone::sound(),
@@ -15496,6 +15604,14 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
                       EditorGlobals::get().isFollowing (false), [this] { runAction ("playlist.follow"); });
         menu.addItem (tr ("Piano Roll follows the playhead (auto scrolling)") + shortcutText ("pianoRoll.follow"), true,
                       EditorGlobals::get().isFollowing (true), [this] { runAction ("pianoRoll.follow"); });
+        // round 191u (round 3, item e1): Settings › General's plugin-window default, where people look for windows (where
+        // plugin windows can dock at all)
+        if (! discover::flExactMenus() && nativechild::dockingEnabled())
+        {
+            menu.addSectionHeader (tr ("Plugin windows"));
+            menu.addItem (tr ("Detach new plugin windows"), true, engine.detachesNewPlugins(),
+                          [this] { setDetachNewPlugins (! engine.detachesNewPlugins()); }); // (it saves the setting)
+        }
     }
     else if (index == 3)
     {
@@ -15521,7 +15637,8 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         menu.addItem (tr ("General settings...") + shortcutText ("view.settings"), [this] { openSettings ((int) SettingsPage::general); });
         menu.addItem (tr ("Theme (colors, background)..."), [this] { openSettings ((int) SettingsPage::theme); });
         menu.addItem (tr ("File settings (search folders)..."), [this] { openSettings ((int) SettingsPage::files); });
-        menu.addItem (tr ("LYNX extras..."), [this] { openSettings ((int) SettingsPage::extras); }); // round 190am
+        if (discover::flExactMenus()) // (round 191u e1: in the LYNX SHARE section at the end)
+            menu.addItem (tr ("LYNX extras..."), [this] { openSettings ((int) SettingsPage::extras); }); // round 190am
         menu.addItem (tr ("Project settings (tempo, time signature)..."), [this] { openSettings ((int) SettingsPage::project); });
         menu.addItem (tr ("Project info...") + shortcutText ("view.projectInfo"), [this] { openSettings ((int) SettingsPage::info); });
         {
@@ -15630,7 +15747,15 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             });
         }
         menu.addSubMenu (tr ("Toolbar"), makeToolbarMenu());
-        menu.addSeparator();
+        if (discover::flExactMenus())
+            menu.addSeparator();
+        else
+        {
+            // round 191u (round 3, item e1): LYNX's own settings together: Customize (also in Toolbar ▸), the extras, the wizard
+            menu.addSectionHeader ("LYNX SHARE"); // (the product's name)
+            menu.addItem (tr ("Customize (menus, toolbar, pinned actions)..."), [this] { showCustomize (0); });
+            menu.addItem (tr ("LYNX extras..."), [this] { openSettings ((int) SettingsPage::extras); });
+        }
         menu.addItem (tr ("Setup wizard (language, audio, plugin folders)..."), [this] { showSetupWizard(); });
     }
     else

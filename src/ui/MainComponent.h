@@ -282,7 +282,9 @@ public:
     // --- round 190np: first-run onboarding (core/Onboarding.h, ui/Onboarding.h, ui/MainOnboarding.cpp) ---------------------
     // The welcome card ("Where are you coming from?"): at the first start of a fresh profile, and from Help › Welcome...
     // in every layout. `firstRun`: the background plugin scan starts and the answer is what setup-done.txt records.
-    void showWelcomeCard (bool firstRun);
+    // reask (round 191u c5): the card asked once more of a profile set up before it existed ("Keep my setup" first); the
+    // start page follows any answer when it is on
+    void showWelcomeCard (bool firstRun, bool reask = false);
     // Issue #252 (round 190oq, LYNX extra; core/StartPage.h): the start page over the window — recent projects and
     // templates; at start-up when switched on (never over the welcome card), and File › Start page... at any time.
     void showStartPage();
@@ -560,6 +562,24 @@ private:
     // bit for the layout in use
     void addStartPageSuggestions (startpageui::Host& host);
     unsigned featureLayoutBit() const;
+public:
+    // round 191u (round 3, items c4 and f1; ui/MainDiscover.cpp): "Coming from Ableton Live?" and the "Did you know" tips.
+    // noteLiveSignal: an .als opened (strong: at once) or a free Live key (the second in a session); noteTipSignal: one of
+    // core/FeatureMap.h tipTriggers' signals. A tip that may not show yet (10 minutes, playing) waits for tipTick().
+    void noteLiveSignal (bool strong);
+    bool maybeSuggestLayout();
+    void noteTipSignal (const std::string& signal);
+    bool maybeShowTip (const std::string& featureId);
+    void tipTick();
+    bool tipsBusy() const;
+    int liveKeyPresses = 0;
+    std::map<std::string, int> tipSignalCounts;
+    bool didYouKnowShown = false;
+    std::string pendingTip;
+    double tipSessionStartMs = juce::Time::getMillisecondCounterHiRes();
+    std::int64_t todayOverrideForCheck = -1; // (checks: the day number used instead of today's)
+    double secondsSinceStartOverrideForCheck = -1.0;
+private:
     std::vector<PaletteItem> discoverPaletteCache;
     juce::String discoverPaletteStamp;
     double lastPaletteOpenMs = 0.0;                 // (how long the last open took: --snapshot)
@@ -570,6 +590,10 @@ public:
     juce::Component& paletteButtonForSnapshot() noexcept { return paletteButton; }
     // round 191u (a1, checks): "field" (the "Search ( ? )" field shown), "icon" (the magnifier alone) or "" (hidden)
     juce::String paletteFieldForCheck() const { return ! paletteButton.isVisible() ? juce::String() : paletteFieldLook ? "field" : "icon"; }
+    // round 191u (c3, checks): the layout switch's text when shown ("" hidden), and its menu
+    juce::String layoutSwitchForCheck() const;
+    juce::PopupMenu layoutSwitchMenuForCheck() { return layoutSwitchMenu(); }
+    juce::Rectangle<int> layoutSwitchBoundsForCheck() const { return layoutSwitchButton.getBounds(); }
     void closeActionSearchForSnapshot() { actionSearch = nullptr; } // (the box goes at once, not on the next message)
 private:
     std::unique_ptr<ActionSearchOverlay> actionSearch;
@@ -1069,6 +1093,12 @@ private:
     IconButton paletteButton { "commandPalette", Icon::search }; // round 190on (P2): beside the menus, opens the command palette
     bool paletteFieldLook = false; // round 191u (a1): the button is drawn as the "Search ( ? )" field (not flat)
     void placePaletteButton (juce::Rectangle<int>& row, bool atRight = false); // (takes its square from the row, or hides it)
+    // round 191u (round 3, item c3; extra toolbar.layoutSwitch): "<icon> Pattern" right of the menus; a click: the three
+    // layouts and Work like. placeLayoutSwitch takes its width from the row's left (keeping `keep` px), or hides it.
+    IconButton layoutSwitchButton { "layoutSwitch", Icon::panelMenu };
+    void placeLayoutSwitch (juce::Rectangle<int>& row, int keep = 60);
+    void showLayoutSwitchMenu();
+    juce::PopupMenu layoutSwitchMenu();
     void openMasterAudioEditor (bool newOne);
     IconButton playButton { "play", Icon::play };
     IconButton stopButton { "stop", Icon::stop };

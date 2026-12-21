@@ -152,6 +152,9 @@ inline constexpr std::string_view onSince0135[] = {
     "toolbar.searchField",  // round 191u (a1): the palette's field, visual only
     "menus.lynxCategory",   // round 191u (b1): one more group at the top of the plugin menus, visual only
     "startPage.suggestions", // round 191u (b1): the start page's "Did you know" strip, visual only
+    "toolbar.layoutSwitch",  // round 191u (c3, owner decision O1): a button by the menus, visual only
+    "tips.layoutSuggest",    // round 191u (c4): a notice, at most twice ever
+    "tips.didYouKnow",       // round 191u (f1): a notice, at most one a session
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

@@ -396,6 +396,12 @@ bool readUiOption (const juce::String& key, bool on)
         discover::lynxCategory = on;
     else if (key == "startPageSuggestions") // round 191u (item b1)
         discover::startSuggestions = on;
+    else if (key == "toolbarLayoutSwitch") // round 191u (item c3)
+        discover::layoutSwitch = on;
+    else if (key == "tipsLayoutSuggest") // round 191u (item c4)
+        discover::layoutSuggest = on;
+    else if (key == "tipsDidYouKnow") // round 191u (item f1)
+        discover::didYouKnow = on;
     else if (key == "stepEditLengthKeys") // round 190zb (F-stepEdit)
         stepedit::lengthKeysOn = on;
     else
@@ -550,6 +556,9 @@ juce::String uiOptionsText()
            + (discover::searchField ? juce::String() : juce::String ("\ntoolbarSearchField=0"))
            + (discover::lynxCategory ? juce::String() : juce::String ("\nmenusLynxCategory=0"))
            + (discover::startSuggestions ? juce::String() : juce::String ("\nstartPageSuggestions=0"))
+           + (discover::layoutSwitch ? juce::String() : juce::String ("\ntoolbarLayoutSwitch=0"))
+           + (discover::layoutSuggest ? juce::String() : juce::String ("\ntipsLayoutSuggest=0"))
+           + (discover::didYouKnow ? juce::String() : juce::String ("\ntipsDidYouKnow=0"))
            + (stepedit::lengthKeysOn ? juce::String ("\nstepEditLengthKeys=1") : juce::String())
            + (metronome::subdivisionSetting.load() != 1 ? "\nmetronomeSubdivisions=" + juce::String (metronome::subdivisionSetting.load()) : juce::String())
            + (metronome::accentSetting.load() != 0 ? "\nmetronomeAccents=" + juce::String ((juce::int64) metronome::accentSetting.load()) : juce::String());
@@ -746,6 +755,12 @@ std::optional<bool> extraOn (std::string_view id)
         return discover::lynxCategory;
     if (id == "startPage.suggestions") // round 191u (b1)
         return discover::startSuggestions;
+    if (id == "toolbar.layoutSwitch") // round 191u (c3)
+        return discover::layoutSwitch;
+    if (id == "tips.layoutSuggest") // round 191u (c4)
+        return discover::layoutSuggest;
+    if (id == "tips.didYouKnow") // round 191u (f1)
+        return discover::didYouKnow;
     if (id == "stepEdit.lengthKeys") // round 190zb
         return stepedit::lengthKeysOn;
     if (id == "typing.velocityKeys") // round 190yw
@@ -990,6 +1005,12 @@ bool setExtra (std::string_view id, bool on)
         discover::lynxCategory = on;
     else if (id == "startPage.suggestions") // round 191u (b1; the page reads it when shown)
         discover::startSuggestions = on;
+    else if (id == "toolbar.layoutSwitch") // round 191u (c3; onChanged lays the toolbar out again)
+        discover::layoutSwitch = on;
+    else if (id == "tips.layoutSuggest") // round 191u (c4)
+        discover::layoutSuggest = on;
+    else if (id == "tips.didYouKnow") // round 191u (f1)
+        discover::didYouKnow = on;
     else if (id == "stepEdit.lengthKeys") // round 190zb
     {
         stepedit::lengthKeysOn = on;

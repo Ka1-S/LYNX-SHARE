@@ -9370,11 +9370,20 @@ public:
             return;
         // round 190np: a fresh profile gets the welcome card ("Where are you coming from?"); a profile that had LYNX's
         // settings and never finished the old wizard keeps the old wizard; an answered one gets nothing (core/Onboarding.h)
-        const auto action = lynx::onboarding::startAction (lynx::setupWizardDone(), lynx::onboardui::profileExistedAtStart(),
-                                                           mainWindow->getContent().onboardingStateForCheck().pending);
+        // round 191u (round 3, item c5): a profile set up before the card existed and never answered it is asked once more
+        const auto& onboardState = mainWindow->getContent().onboardingStateForCheck();
+        const auto action = lynx::onboarding::startAction (lynx::setupWizardDone(), lynx::onboardui::profileExistedAtStart(), onboardState.pending,
+                                                           ! onboardState.choice.empty() || fileToOpen != juce::File() || lynx::startupguard::active());
         using StartAction = lynx::onboarding::StartAction;
         if (action != StartAction::none && lynx::platform::testMode())
-            lynx::platform::testModeLog (action == StartAction::welcomeCard ? "setup wizard: welcome card" : "setup wizard");
+            lynx::platform::testModeLog (action == StartAction::welcomeCard ? "setup wizard: welcome card"
+                                         : action == StartAction::reask   ? "setup wizard: welcome card asked again"
+                                                                          : "setup wizard");
+        else if (action == StartAction::reask)
+        {
+            mainWindow->getContent().showWelcomeCard (false, true);
+            startupTrace.mark ("after the window: welcome card asked again");
+        }
         else if (action == StartAction::welcomeCard)
         {
             mainWindow->getContent().showWelcomeCard (true);
