@@ -55,16 +55,18 @@ class StripView final : public juce::Component
 public:
     StripView()
     {
+        setOpaque (true); // (the card under it is drawn into the picture: an opaque copy is the cheapest to paint)
         setBufferedToImage (true);
         setInterceptsMouseClicks (false, true);
     }
-    std::function<void (juce::Graphics&)> paintIt; // (the card's own drawing, in the card's coordinates)
+    std::function<void (juce::Graphics&)> backdrop, paintIt; // (the card's own drawing, in the card's coordinates)
     void paint (juce::Graphics& g) override
     {
-        if (paintIt == nullptr)
-            return;
         g.addTransform (juce::AffineTransform::translation ((float) -getX(), (float) -getY()));
-        paintIt (g);
+        if (backdrop != nullptr)
+            backdrop (g);
+        if (paintIt != nullptr)
+            paintIt (g);
     }
 };
 
@@ -126,6 +128,7 @@ public:
         suggestionsTick.setButtonText (tr ("Show suggestions on the start page"));
         suggestionsTick.setToggleState (host.suggestionsOn, juce::dontSendNotification);
         suggestionsTick.setComponentID ("startpage.suggestions");
+        suggestionsTick.setBufferedToImage (true); // (round 191u perf: its text drawn once)
         suggestionsTick.onClick = [this] {
             host.suggestionsOn = suggestionsTick.getToggleState();
             if (host.setSuggestionsOn)
@@ -136,6 +139,7 @@ public:
         };
         addChildComponent (suggestionsTick);
         suggestionsTick.setVisible (host.suggestionsShown);
+        strip.backdrop = [this] (juce::Graphics& g) { paint (g); };
         strip.paintIt = [this] (juce::Graphics& g) { paintSuggestions (g); };
         addChildComponent (strip);
         makeSuggestionButtons();
