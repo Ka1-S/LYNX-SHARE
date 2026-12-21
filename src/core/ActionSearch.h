@@ -231,8 +231,9 @@ inline int rankOf (const Entry& e, const std::string& query)
     const auto everyWord = std::all_of (words.begin(), words.end(), [&all] (const auto& w) { return contains (all, w); });
     if (everyWord)
     {
-        // round 191u (a1): the whole name typed ("helix" -> Helix itself, before "Helix wavetable synth" and its menus)
-        if (text == q || english == q)
+        // round 191u (a1): the whole name typed ("helix" -> Helix itself, before "Helix wavetable synth"); a menu row of the
+        // same name (Channel > Insert > ... > Helix) ranks as a prefix, after it
+        if (e.kind != Kind::menu && (text == q || english == q))
             return 0;
         for (const auto* name : { &text, &english })
             if (initialsMatch (*name, q))
