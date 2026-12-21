@@ -1,8 +1,12 @@
 # Gold renders on the CI runner (tests.yml App ubuntu-24.04, GCC, -DLYNX_LTO=OFF): <hash> <project>. Made by scripts/gold-gate.sh
 # --update from a CI run (round 190xq); an approved sound change updates its line in the same commit.
 # first run: Tests 48515372059 (wip/ci035_190xq 1cf386a881, 2026-12-10)
+# 0.1.35 release (round 191o): Tests 50707161598 (wip/rel035 8b6564b370), every hash equal to RC-3's run (int8035_191f HANDOFF section 2)
 54628cedf262 LYNX Demo - Late Bus.lynx
 d0d867905486 LYNX Demo - Sunrise.lynx
-cb1702d1c73a synth100.lynx
-11e17c11cb3c inserts50.lynx
-927f93ad8a0f automation.lynx
+d1e01bc4513b synth100.lynx
+eef4b33c4864 inserts50.lynx
+b99a113c5ab1 automation.lynx
+f3388651ed6a demo.dawproject
+afd6134681c2 demo.flm
+3b6323f6ab32 test-synth-vst3.lynx
