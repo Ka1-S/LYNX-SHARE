@@ -327,8 +327,10 @@ public:
 
     static std::int64_t processMemoryBytes(); // working set of this process (0 if unknown)
     // round 190yf (M-memory): the working set of this process and of the processes it started (bridged plugin hosts,
-    // helpers), as the perf harness counts it; the toolbar's RAM readout. Message thread (the child list is cached 2 s).
-    static std::int64_t processTreeMemoryBytes();
+    // helpers), as the perf harness counts it; the toolbar's RAM readout. Message thread. Round 191p: the processes are
+    // listed again only after this process started a program, every 30 s, or with `fresh` (core/TreeListing.h)
+    static std::int64_t processTreeMemoryBytes (bool fresh = false);
+    static int processTreeListings(); // (round 191p: how many listings so far; the self-test)
     static std::int64_t processPrivateBytes(); // memory only this process holds (Windows: private bytes; else the working set)
 
 private:

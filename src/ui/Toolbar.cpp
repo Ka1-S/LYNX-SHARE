@@ -5,6 +5,7 @@
 #include "core/KnobWheel.h" // (issue #457)
 #include "core/MixerRows.h"  // round 190so (widemeter::peakText)
 #include "core/ViewExtras.h" // round 190so
+#include "core/TreeListing.h" // round 191p (the RAM readout's process-tree listings)
 #include "ui/WorkflowExtras.h"
 
 #include <juce_dsp/juce_dsp.h>
@@ -1390,7 +1391,7 @@ PerformanceMeter::MemoryParts PerformanceMeter::currentMemoryParts() const
     auto parts = memoryParts != nullptr ? memoryParts() : MemoryParts {};
     if (parts.self <= 0) // (the process figures, unless the caller gave them: shots)
     {
-        const auto tree = processTreeMemoryBytes();
+        const auto tree = processTreeMemoryBytes (true); // (round 191p: the breakdown lists the processes afresh)
         parts.self = processMemoryBytes();
         parts.children = std::max<std::int64_t> (0, tree - parts.self);
         parts.childCount = childProcessCount();
@@ -4226,6 +4227,14 @@ std::int64_t lynx::toolbar::PerformanceMeter::processMemoryBytes()
 namespace
 {
 int treeChildren = 0; // (round 190zo-C: how many helper processes the last listing found)
+int treeListings = 0; // (round 191p: the process-tree listings so far; the self-test counts them)
+}
+
+namespace juce { extern std::atomic<juce::uint32> lynxChildProcessStarts; } // (JUCE fix 510, round 191p: programs started)
+
+int lynx::toolbar::PerformanceMeter::processTreeListings()
+{
+    return treeListings;
 }
 
 int lynx::toolbar::PerformanceMeter::childProcessCount()
@@ -4234,19 +4243,25 @@ int lynx::toolbar::PerformanceMeter::childProcessCount()
 }
 
 // round 190yf (M-memory): the process tree's working set. The descendants (bridged plugin hosts and other helpers this
-// process started, and theirs) are listed again every 2 s; their working sets are read on every call.
-std::int64_t lynx::toolbar::PerformanceMeter::processTreeMemoryBytes()
+// process started, and theirs) are listed; their working sets are read on every call.
+// Round 191p: listed again only when the tree can have changed (core/TreeListing.h): after this process started a
+// program, every 30 s, and afresh for the breakdown (`fresh`), not every 2 s (on Windows each listing cost ~23 M cycles,
+// the empty project's idle regression vs 0.1.34). A helper that ended is dropped at the read that finds it gone.
+std::int64_t lynx::toolbar::PerformanceMeter::processTreeMemoryBytes (bool fresh)
 {
     auto total = processMemoryBytes();
 #if JUCE_WINDOWS || JUCE_LINUX
     static std::vector<std::int64_t> children;
-    static juce::uint32 listedAt = 0;
+    static juce::uint32 listedAt = 0, startsThen = 0;
     static bool listed = false;
     const auto now = juce::Time::getMillisecondCounter();
-    if (! listed || now - listedAt > 2000)
+    const auto starts = juce::lynxChildProcessStarts.load (std::memory_order_relaxed);
+    if (treelisting::due (listed, fresh, starts, startsThen, now - listedAt))
     {
         listed = true;
         listedAt = now;
+        startsThen = starts;
+        ++treeListings;
         children.clear();
         std::vector<std::pair<std::int64_t, std::int64_t>> parentOf; // (pid, parent pid)
    #if JUCE_WINDOWS
@@ -4266,9 +4281,11 @@ std::int64_t lynx::toolbar::PerformanceMeter::processTreeMemoryBytes()
             const auto pid = dir.getFileName().getLargeIntValue();
             if (pid <= 0 || dir.getFileName() != juce::String (pid))
                 continue;
-            // /proc/<pid>/stat: "pid (name) state ppid ..."; the name may hold spaces, so read after its last ')'
+            // /proc/<pid>/stat: "pid (name) state ppid ..."; the name may hold spaces, so read after its last ')'. Trimmed
+            // (round 191p): fromTokens keeps the empty token before the leading space, which made [1] the state letter, so
+            // no helper was ever found here
             const auto stat = dir.getChildFile ("stat").loadFileAsString();
-            const auto rest = juce::StringArray::fromTokens (stat.fromLastOccurrenceOf (")", false, false), " ", "");
+            const auto rest = juce::StringArray::fromTokens (stat.fromLastOccurrenceOf (")", false, false).trim(), " ", "");
             if (rest.size() > 1)
                 parentOf.emplace_back ((std::int64_t) pid, rest[1].getLargeIntValue());
         }
@@ -4288,24 +4305,29 @@ std::int64_t lynx::toolbar::PerformanceMeter::processTreeMemoryBytes()
                 }
             frontier = std::move (next);
         }
-        treeChildren = (int) children.size();
     }
-    for (const auto pid : children)
+    for (auto it = children.begin(); it != children.end();)
     {
+        auto alive = false;
    #if JUCE_WINDOWS
-        if (const auto h = OpenProcess (PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD) pid))
+        if (const auto h = OpenProcess (PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD) *it))
         {
+            DWORD code = 0;
+            alive = GetExitCodeProcess (h, &code) && code == STILL_ACTIVE; // (round 191p: an ended helper is dropped)
             PROCESS_MEMORY_COUNTERS counters {};
-            if (GetProcessMemoryInfo (h, &counters, sizeof (counters)))
+            if (alive && GetProcessMemoryInfo (h, &counters, sizeof (counters)))
                 total += (std::int64_t) counters.WorkingSetSize;
             CloseHandle (h);
         }
    #else
-        const auto fields = juce::StringArray::fromTokens (juce::File ("/proc/" + juce::String (pid) + "/statm").loadFileAsString(), " ", "");
-        if (fields.size() > 1)
+        const auto fields = juce::StringArray::fromTokens (juce::File ("/proc/" + juce::String (*it) + "/statm").loadFileAsString(), " ", "");
+        alive = fields.size() > 1; // (round 191p: an ended helper is dropped)
+        if (alive)
             total += (std::int64_t) fields[1].getLargeIntValue() * 4096;
    #endif
+        it = alive ? it + 1 : children.erase (it);
     }
+    treeChildren = (int) children.size();
 #endif
     return total;
 }

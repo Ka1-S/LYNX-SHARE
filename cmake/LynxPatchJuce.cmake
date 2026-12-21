@@ -628,6 +628,14 @@
 #    open menu, then WM_CLOSE) four times a second while it waits, for at most 3 s; a thread still running then is left
 #    to end on its own (its chooser is never freed) instead of the endless wait. Self-test "round191f" (Windows).
 
+# 510. (round 191p, the 0.1.35 idle regression vs 0.1.34; numbers from 510 given by the coordinator) Windows, Linux and
+#    macOS, juce_core/native/juce_Threads_windows.cpp + juce_SharedCode_posix.h: ChildProcess::start counts every program
+#    it starts in `lynxChildProcessStarts` (atomic, relaxed; read by LYNX, ui/Toolbar.cpp). The toolbar's RAM readout
+#    listed every process of the system every 2 s to find LYNX's helpers (on Windows ~23 M cycles a listing, 0.3 % of a
+#    core at rest); it now lists again when this count moved (every helper LYNX starts goes through ChildProcess: the
+#    sandbox's hosts through ChildProcessCoordinator, the scan child, the indexer...), and else every 30 s
+#    (core/TreeListing.h). Nothing else reads it: JUCE behaves as before.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -1474,6 +1482,14 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("Direct2D present pacing: counted presents" "LYNX patch (round 190gv): counted for LYNX_D2D_STATS (presents)"
             "        lynxDidWait = false; // LYNX patch (round 190gv, fix 33): wait for the waitable object again|NL|"
             "        lynxDidWait = false; // LYNX patch (round 190gv, fix 33): wait for the waitable object again|NL|        ++lynxD2DPresents;   // LYNX patch (round 190gv): counted for LYNX_D2D_STATS (presents)|NL|")
+    elseif(file MATCHES "juce_Threads_windows.cpp$")
+        lynx_juce_fix("programs started are counted (fix 510)" "LYNX patch (round 191p, fix 510)"
+            "bool ChildProcess::start (const String& command, int streamFlags)|NL|{|NL|    activeProcess.reset (new ActiveProcess (command, streamFlags));"
+            "// LYNX patch (round 191p, fix 510): every program ChildProcess starts, counted (LYNX's RAM readout lists the process|NL|// tree again when it moves, ui/Toolbar.cpp)|NL|std::atomic<uint32> lynxChildProcessStarts { 0 };|NL||NL|bool ChildProcess::start (const String& command, int streamFlags)|NL|{|NL|    lynxChildProcessStarts.fetch_add (1, std::memory_order_relaxed);|NL|    activeProcess.reset (new ActiveProcess (command, streamFlags));")
+    elseif(file MATCHES "juce_SharedCode_posix.h$")
+        lynx_juce_fix("programs started are counted (fix 510)" "LYNX patch (round 191p, fix 510)"
+            "bool ChildProcess::start (const StringArray& args, int streamFlags)|NL|{|NL|    if (args.size() == 0)|NL|        return false;|NL||NL|    activeProcess.reset (new ActiveProcess (args, streamFlags));"
+            "// LYNX patch (round 191p, fix 510): every program ChildProcess starts, counted (LYNX's RAM readout lists the process|NL|// tree again when it moves, ui/Toolbar.cpp)|NL|std::atomic<uint32> lynxChildProcessStarts { 0 };|NL||NL|bool ChildProcess::start (const StringArray& args, int streamFlags)|NL|{|NL|    if (args.size() == 0)|NL|        return false;|NL||NL|    lynxChildProcessStarts.fetch_add (1, std::memory_order_relaxed);|NL|    activeProcess.reset (new ActiveProcess (args, streamFlags));")
     else()
         lynx_juce_fix("drop target search after an unused drop" "LYNX patch (issue #11): a drop nobody took"
             "bool ComponentPeer::handleDragDrop (const ComponentPeer::DragInfo& info)|NL|{|NL|    handleDragMove (info);|NL|"
@@ -1519,6 +1535,10 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_NamedPipe_posix.cpp") # (fix 63)
     lynx_patch_juce_file("${juce_dir}/modules/juce_core/json/juce_JSON.cpp") # (fix 93)
+    # (Linux / BSD / macOS: the posix ChildProcess; a Windows or zig script run leaves it alone)
+    if(UNIX AND NOT CMAKE_SCRIPT_MODE_FILE)
+        lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_SharedCode_posix.h") # (fix 510)
+    endif()
     # (Linux / BSD only: the file is compiled there only; a macOS, Windows or zig script run leaves it alone)
     if(UNIX AND NOT APPLE AND NOT CMAKE_SCRIPT_MODE_FILE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_CommonFile_linux.cpp") # (fix 470)
@@ -1535,6 +1555,7 @@ function(lynx_patch_juce juce_dir)
         lynx_patch_juce_file("${juce_dir}/modules/juce_audio_devices/native/juce_ASIO_windows.cpp")
         lynx_patch_juce_file("${juce_dir}/modules/juce_graphics/native/juce_DirectX_windows.h")
         lynx_patch_juce_file("${juce_dir}/modules/juce_core/threads/juce_WaitableEvent.cpp")
+        lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_Threads_windows.cpp") # (fix 510)
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/juce_gui_basics.cpp")
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_VBlank_windows.cpp")
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/windows/juce_VBlankAttachment.cpp")
