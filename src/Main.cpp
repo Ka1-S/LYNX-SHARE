@@ -220,7 +220,6 @@ namespace juce { extern std::function<Array<Displays::Display> (float)> lynxDisp
   #include <execinfo.h> // (round 190sz: --undomem190sp --trace, where the history's shared containers are copied)
  #endif
 namespace juce { void* lynxX11Display(); } // (JUCE fix 41's accessor of its X11 display; round 190rv's #319 check)
-namespace juce { extern std::atomic<juce::uint32> lynxChildProcessStarts; } // (JUCE fix 510, round 191p: programs ChildProcess started)
 #if JUCE_LINUX || JUCE_BSD
 namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58, issue #337: round 190sk)
 namespace juce { extern int (*lynxFdWithQueuedEvents)(); } // (JUCE fix 59, issue #347: the event loop's queued X events)
@@ -236,6 +235,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
  #include <sys/wait.h>
  #include <unistd.h>
 #endif
+namespace juce { extern std::atomic<juce::uint32> lynxChildProcessStarts; } // (JUCE fix 510, round 191p: programs ChildProcess started)
 #include "engine/HostingTests.h"
 #include "engine/AuditW6.h"
 #include "engine/Modulators190oxTest.h"
