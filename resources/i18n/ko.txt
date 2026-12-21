@@ -15839,3 +15839,14 @@ countries: kr
 "Record again to use it" = "사용하려면 다시 녹음하세요"
 # --- Round 191s: FPC's envelope, Tools › Make all loop (#472)
 "Make all loop" = "전체를 루프로"
+# --- Round 191v: FL's Envelope / instrument page (graph drags, the Modulation window's note)
+"Attack time" = "어택 시간"
+"Hold time" = "홀드 시간"
+"Decay time" = "디케이 시간"
+"Release time" = "릴리스 시간"
+"Attack tension" = "어택 텐션"
+"Decay tension" = "디케이 텐션"
+"Release tension" = "릴리스 텐션"
+"Drag up or down over a stretch to change its time; with the right button, its tension" = "구간 위에서 위아래로 드래그하면 그 시간이, 오른쪽 버튼으로는 텐션이 바뀝니다"
+"Drag up or down to change the LFO's amount" = "위아래로 드래그하면 LFO 양이 바뀝니다"
+"This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "이 채널은 엔벨로프 / 악기 탭(FL의 것)의 엔벨로프와 LFO로 소리 납니다. LYNX 추가 기능에서 엔벨로프나 필터를 설정하면 이것들이 다시 적용됩니다."

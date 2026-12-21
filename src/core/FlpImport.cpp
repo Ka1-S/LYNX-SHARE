@@ -775,6 +775,109 @@ float filterEnvelopeOctaves (int modX, int type, int amount)
     return (float) std::log2 (to / from);
 }
 
+namespace
+{
+// Mod X (0…256) whose cutoff is `hz` for FL's filter `type` (channelFilterHz rises with x: bisection)
+int modXForHz (int type, double hz)
+{
+    double lo = 0.0, hi = 1.0;
+    for (int i = 0; i < 40; ++i)
+    {
+        const auto mid = (lo + hi) * 0.5;
+        (std::clamp (channelFilterHz (type, mid), 20.0, 20000.0) < hz ? lo : hi) = mid;
+    }
+    return (int) std::clamp (std::lround (hi * 256.0), 0L, 256L);
+}
+
+// the amount (−128…128) whose cutoff shift from Mod X is nearest to `octaves`
+int amountForOctaves (int modX, int type, float octaves)
+{
+    auto best = 0;
+    auto bestErr = std::abs (octaves);
+    for (int a = -128; a <= 128; ++a)
+        if (const auto err = std::abs (filterEnvelopeOctaves (modX, type, a) - octaves); err < bestErr)
+            best = a, bestErr = err;
+    return best;
+}
+} // namespace
+
+flvoice::Settings flVoiceFromLynxSampler (const SamplerSettings& s)
+{
+    auto out = flvoice::read ({}); // the plugins' defaults
+    auto& vol = out.articulators[flvoice::volume];
+    // the volume envelope: LYNX's ADSR at its defaults (no attack, no decay, full sustain, no release) plays the whole
+    // sample, as FL's Sampler with its envelope off; anything else is FL's envelope on, with no hold and no tensions
+    if (s.attack > 0.0f || s.decay > 0.0f || s.sustain < 1.0f || s.release > 0.0f)
+    {
+        vol.envelope = true;
+        vol.delay = 100;
+        vol.attack = flpexport::envelopeTimeValue (s.attack);
+        vol.hold = 100;
+        vol.decay = flpexport::envelopeTimeValue (s.decay);
+        vol.sustain = (std::int32_t) std::lround (std::clamp (s.sustain, 0.0f, 1.0f) * 128.0f);
+        vol.release = flpexport::envelopeTimeValue (s.release);
+        vol.attackTension = vol.decayTension = vol.releaseTension = 0;
+    }
+    // the filter: open low-pass without resonance = FL's default (Fast LP, Mod X 100 %); else FL's 12 dB filter of that kind
+    const auto filtered = s.cutoff < 19500.0f || s.resonance > 0.0f || s.filterType != 0;
+    if (filtered)
+    {
+        out.filterType = std::clamp (s.filterType, 0, 3) + 1; // LP, BP, HP, BS
+        out.modX = modXForHz (out.filterType, std::clamp ((double) s.cutoff, 20.0, 20000.0));
+        // the import's resonance law for those filters, inverted: resonance = (2 − 1/q) / 1.9, q = (51^(0.625 y) − 1)·0.4 + 0.1
+        const auto q = 1.0 / std::max (1.0e-6, 2.0 - std::clamp ((double) s.resonance, 0.0, 1.0) * 1.9);
+        const auto y = q <= 0.1 ? 0.0 : std::log ((q - 0.1) / 0.4 + 1.0) / (0.625 * std::log (51.0));
+        out.modY = (int) std::clamp (std::lround (std::clamp (y, 0.0, 1.0) * 256.0), 0L, 256L);
+    }
+    // the cutoff and pitch envelopes
+    const auto envelope = [] (flvoice::Articulator& a, const ModEnvelope& m, std::int32_t amount) {
+        if (m.amount == 0.0f || amount == 0)
+            return;
+        a.envelope = true;
+        a.delay = 100;
+        a.attack = flpexport::envelopeTimeValue (m.attack);
+        a.hold = flpexport::envelopeTimeValue (m.hold);
+        a.decay = flpexport::envelopeTimeValue (m.decay);
+        a.sustain = (std::int32_t) std::lround (std::clamp (m.sustain, 0.0f, 1.0f) * 128.0f);
+        a.release = flpexport::envelopeTimeValue (m.release);
+        a.amount = amount;
+    };
+    envelope (out.articulators[flvoice::cutoff], s.filterEnv, amountForOctaves (out.modX, out.filterType, s.filterEnv.amount));
+    envelope (out.articulators[flvoice::pitch], s.pitchEnv, (std::int32_t) std::clamp (std::lround (s.pitchEnv.amount * 100.0f), -2400L, 2400L));
+    // the LFOs (pan, volume, cutoff, pitch: LYNX's four)
+    const auto lfo = [] (flvoice::Articulator& a, const ChannelLfo& l, std::int32_t amount) {
+        if (l.amount == 0.0f || amount == 0)
+            return;
+        const auto time = [&l] (float t) { return flpexport::envelopeTimeValue (l.sync ? t * 0.5 : t); }; // (synced: beats, FL's knob reads 2 per unit)
+        a.lfoAmount = amount;
+        a.lfoSpeed = time (l.period);
+        a.lfoShape = std::clamp (l.shape, 0, 2);
+        a.lfoDelay = time (l.delay);
+        a.lfoAttack = time (l.attack);
+        a.setFlag (2, l.sync);
+        a.setFlag (0x20, l.global);
+    };
+    lfo (out.articulators[flvoice::pan], s.lfo[lfoPan], (std::int32_t) std::clamp (std::lround (s.lfo[lfoPan].amount * 64.0f), -64L, 64L));
+    lfo (out.articulators[flvoice::volume], s.lfo[lfoVolume], (std::int32_t) std::clamp (std::lround (s.lfo[lfoVolume].amount * 128.0f), -128L, 128L));
+    lfo (out.articulators[flvoice::cutoff], s.lfo[lfoCutoff], amountForOctaves (out.modX, out.filterType, s.lfo[lfoCutoff].amount));
+    lfo (out.articulators[flvoice::pitch], s.lfo[lfoPitch], (std::int32_t) std::clamp (std::lround (s.lfo[lfoPitch].amount * 100.0f), -2400L, 2400L));
+    return out;
+}
+
+std::vector<std::int32_t> flChannelFromVoice (const flvoice::Settings& v, bool triangular)
+{
+    std::vector<std::uint8_t> block;
+    flvoice::write (block, v);
+    std::vector<std::int32_t> out (90, 0);
+    std::memcpy (out.data(), block.data(), 85 * 4);
+    std::memcpy (&out[85], block.data() + 0x15c, 4);
+    std::memcpy (&out[86], block.data() + 0x160, 4);
+    std::memcpy (&out[87], block.data() + 0x168, 4);
+    out[88] = 96;
+    out[89] = triangular ? 2 : 0;
+    return out;
+}
+
 void synthFilterFromChannel (int modX, int modY, int type, float& cutoffHz, float& resonance, int& mode)
 {
     mode = type == 2 ? 1 : type == 3 ? 2 : type == 4 ? 3 : 0; // BP, HP, BS; the rest is low-pass

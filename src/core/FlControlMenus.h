@@ -251,31 +251,29 @@ namespace flsamplervoice
 // settings, and written back without touching the other values.
 inline bool has (const SamplerSettings& s) noexcept { return s.flChannel.size() == 89 || s.flChannel.size() == 90; }
 
-inline flvoice::Settings read (const SamplerSettings& s)
+// The page's settings from / into 88 values laid out as flChannel's first 88 (round 191v: shared with LYNX Synth's
+// SynthSettings::flVoice); a write keeps an untouched switch's own truthy value
+inline flvoice::Settings fromValues (const std::int32_t* values)
 {
     flvoice::Settings out;
-    if (! has (s))
-        return out;
     for (int k = 0; k < flvoice::targetCount; ++k)
     {
-        const auto* r = s.flChannel.data() + 17 * k;
+        const auto* r = values + 17 * k;
         auto& a = out.articulators[(std::size_t) k];
         a.flags = r[0], a.envelope = r[1] != 0;
         a.delay = r[2], a.attack = r[3], a.hold = r[4], a.decay = r[5], a.sustain = r[6], a.release = r[7], a.amount = r[8];
         a.lfoDelay = r[9], a.lfoAttack = r[10], a.lfoAmount = r[11], a.lfoSpeed = r[12], a.lfoShape = r[13];
         a.attackTension = r[14], a.decayTension = r[15], a.releaseTension = r[16];
     }
-    out.modX = s.flChannel[85], out.modY = s.flChannel[86], out.filterType = s.flChannel[87];
+    out.modX = values[85], out.modY = values[86], out.filterType = values[87];
     return out;
 }
 
-inline void write (SamplerSettings& s, const flvoice::Settings& in)
+inline void toValues (std::int32_t* values, const flvoice::Settings& in)
 {
-    if (! has (s))
-        return;
     for (int k = 0; k < flvoice::targetCount; ++k)
     {
-        auto* r = s.flChannel.data() + 17 * k;
+        auto* r = values + 17 * k;
         const auto& a = in.articulators[(std::size_t) k];
         if ((r[1] != 0) != a.envelope) // (an untouched switch keeps FL's own truthy value)
             r[1] = a.envelope ? -1 : 0;
@@ -284,7 +282,21 @@ inline void write (SamplerSettings& s, const flvoice::Settings& in)
         r[9] = a.lfoDelay, r[10] = a.lfoAttack, r[11] = a.lfoAmount, r[12] = a.lfoSpeed, r[13] = a.lfoShape;
         r[14] = a.attackTension, r[15] = a.decayTension, r[16] = a.releaseTension;
     }
-    s.flChannel[85] = in.modX, s.flChannel[86] = in.modY, s.flChannel[87] = in.filterType;
+    values[85] = in.modX, values[86] = in.modY, values[87] = in.filterType;
+}
+
+inline flvoice::Settings read (const SamplerSettings& s)
+{
+    if (! has (s))
+        return {};
+    return fromValues (s.flChannel.data());
+}
+
+inline void write (SamplerSettings& s, const flvoice::Settings& in)
+{
+    if (! has (s))
+        return;
+    toValues (s.flChannel.data(), in);
 }
 } // namespace flsamplervoice
 namespace sparestate

@@ -430,6 +430,14 @@ public:
         lfos.onChange = [this] { apply(); };
         addAndMakeVisible (envelopes);
         addAndMakeVisible (lfos);
+        // round 191v: a Sampler that runs FL's voice (its Envelope / instrument tab) plays FL's envelopes and LFOs, not these
+        flNote.setText (tr ("This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again "
+                            "once its envelope or filter is set in LYNX extras."),
+                        juce::dontSendNotification);
+        flNote.setFont (theme::font (theme::type::small));
+        flNote.setColour (juce::Label::textColourId, theme::colour::warning);
+        flNote.setJustificationType (juce::Justification::centredLeft);
+        addChildComponent (flNote);
         refresh();
         engine.addChangeListener (this);
         setSize (698, 488); // the same page size as the Sample and Misc tabs (the editors share the extra room)
@@ -440,6 +448,8 @@ public:
     void resized() override
     {
         auto area = getLocalBounds().withTrimmedLeft (24).reduced (0, 10);
+        if (flNote.isVisible())
+            flNote.setBounds (area.removeFromTop (30).withTrimmedRight (12));
         const auto extra = juce::jmax (0, getHeight() - (ModEnvelopeEditor::preferredHeight + 16 + LfoEditor::preferredHeight));
         const auto envExtra = extra / 4, lfoExtra = extra / 2, gap = 16 + (extra - envExtra - lfoExtra);
         envelopes.setBounds (area.removeFromTop (ModEnvelopeEditor::preferredHeight + envExtra));
@@ -473,6 +483,11 @@ private:
         {
             envelopes.show (c->sampler.filterEnv, c->sampler.pitchEnv);
             lfos.show (c->sampler.lfo);
+        }
+        if (const auto fl = ! isSynth() && flsamplervoice::has (c->sampler); fl != flNote.isVisible())
+        {
+            flNote.setVisible (fl);
+            resized();
         }
 
         // only its own window: as a tab of the channel's window it left that window titled "Modulation - ..." while the
@@ -518,6 +533,7 @@ private:
     ChannelRef ref;
     ModEnvelopeEditor envelopes;
     LfoEditor lfos;
+    juce::Label flNote;
 };
 
 // A Sampler knob: right-click opens its automation menu instead of moving it (issue #12)
@@ -6701,8 +6717,11 @@ class MiscPanel final : public juce::Component,
 {
 public:
     static constexpr int preferredWidth = 698, preferredHeight = 488; // = the Sample tab's clip page (558 x 1.25, 390 x 1.25)
+    static constexpr int rootOnlyHeight = 180; // round 191v: the Root note section alone
 
-    MiscPanel (AudioEngine& e, int c) : engine (e), channel (c)
+    // rootOnly (round 191v): the Root note section alone, which FL 2026's Sampler shows under its Envelope / instrument page
+    // as well as on Misc
+    MiscPanel (AudioEngine& e, int c, bool rootOnlyPage = false) : engine (e), channel (c), rootOnly (rootOnlyPage)
     {
         const auto name = [this] { return channelNameOf (engine.getSong(), channel); };
         auto knob = [this] (std::function<ui::ValueSpec()> spec, std::function<double (const ChannelDef&)> get,
@@ -7132,9 +7151,12 @@ public:
             velRemove.onClick = [this] { edit ([] (ChannelDef& d) { d.velocityFx = {}; }); };
             addChildComponent (velRemove);
         }
+        if (rootOnly)
+            for (auto* child : getChildren())
+                child->setVisible (child == &rootReset || child == &mainPitch || child == &addToKey || child == fineTune || child == &rootKeys);
         refresh();
         engine.addChangeListener (this);
-        setSize (preferredWidth, preferredHeight);
+        setSize (preferredWidth, rootOnly ? rootOnlyHeight : preferredHeight);
     }
 
     ~MiscPanel() override { engine.removeChangeListener (this); }
@@ -7208,103 +7230,106 @@ public:
         auto toggleW = [&bodyFont] (const juce::ToggleButton& b) {
             return 16 + 8 + 2 + juce::GlyphArrangement::getStringWidthInt (bodyFont, b.getButtonText()) + 2;
         };
-        // ---- row 1: Levels adjustment | Polyphony | Time | Tracking ----
+        if (! rootOnly) // (round 191v: the Root note alone on the Sampler's Envelope / instrument page)
         {
-            auto top = area.removeFromTop (row1H);
-            // Polyphony takes what its toggles need from Tracking, which keeps room for its four knobs
-            const int trackingRoom = top.getWidth() - (4 * 45 + 12) - 130 - (3 * 45 + 12) - 3 * panelGap;
-            const int polyW = juce::jlimit (130, 130 + juce::jmax (0, trackingRoom - (4 * 45 + 12)), 12 + toggleW (porta) + 4 + toggleW (mono));
+            // ---- row 1: Levels adjustment | Polyphony | Time | Tracking ----
             {
-                auto levels = section (top.removeFromLeft (4 * 45 + 12), tr ("Levels adjustment"));
-                row (levels, { pan, volume, modX, modY });
-            }
-            top.removeFromLeft (panelGap);
-            {
-                auto poly = section (top.removeFromLeft (polyW), tr ("Polyphony"));
-                row (poly, { maxPoly, slide });
-                auto toggles = poly.removeFromTop (22);
-                porta.setBounds (toggles.removeFromLeft (juce::jmin (toggles.getWidth() / 2 + 6, toggleW (porta))));
-                toggles.removeFromLeft (4);
-                mono.setBounds (toggles);
-                // round 190zg: where Tracking leaves no more room (ru "Портаменто" / "Моно"), the texts take a smaller size
-                // (Theme's drawToggleButton, down to 9 px) before a "…"
-                for (auto* b : { &porta, &mono })
-                    b->getProperties().set ("lynxFitFloor", 9.0f);
-            }
-            top.removeFromLeft (panelGap);
-            {
-                auto time = section (top.removeFromLeft (3 * 45 + 12), tr ("Time"));
-                row (time, { timeGate, timeShift, swing });
-                fullPorta.setBounds (time.removeFromTop (22));
-            }
-            top.removeFromLeft (panelGap);
-            {
-                auto track = section (top, tr ("Tracking")); // takes the rest of the row
-                row (track, { trackPan, trackModX, trackModY, trackMid });
-                // Vol / Key under the knobs, where the row has room: the title tab can be long in other languages
-                auto toggles = track.removeFromTop (22);
-                trackVol.setBounds (toggles.removeFromLeft (50).reduced (0, 3));
-                toggles.removeFromLeft (8);
-                trackKey.setBounds (toggles.removeFromLeft (50).reduced (0, 3));
-            }
-        }
-        area.removeFromTop (gap);
-
-        // ---- row 2: Group | Arpeggiator | Echo delay / fat mode ----
-        {
-            auto mid = area.removeFromTop (row2H);
-            // round 190zg: the Arpeggiator's boxes column is as wide as its longest item ("Auto (sustain)" was cut), up to
-            // what Echo can give while its seven knobs keep 42 px each. Round 190zz: the Arpeggiator has four knobs (FL's
-            // TIME joined GATE / Range / Repeat), so its knobs and Echo's seven share the row's room at one pitch (FL's
-            // panel is as tight); the boxes column keeps its width first, down to 112 px
-            const int knobRoom = mid.getWidth() - 100 - 2 * panelGap - (12 + 6) - 12; // (the two sections' insets, the boxes' gap)
-            int boxesW = 112;
-            {
-                int longest = 0;
-                for (auto* box : { &arpDirection, &arpChord })
-                    for (int i = 0; i < box->getNumItems(); ++i)
-                        longest = juce::jmax (longest, juce::GlyphArrangement::getStringWidthInt (bodyFont, box->getItemText (i)));
-                const int spare = juce::jmax (0, knobRoom - 11 * 38 - 112);
-                boxesW = juce::jlimit (112, 112 + spare, longest + 2 + 7 + 6 + 3 + 6); // (text, FL's "▸" and its gaps)
-            }
-            const int arpKnobPitch = juce::jmin (56, (knobRoom - boxesW) / 11);
-            {
-                auto group = section (mid.removeFromLeft (100), tr ("Group"));
-                row (group, { cut, cutBy });
-                group.removeFromTop (5);
-                cutSelf.setBounds (group.removeFromTop (24).reduced (2, 0));
-            }
-            mid.removeFromLeft (panelGap);
-            {
-                auto arp = section (mid.removeFromLeft (12 + boxesW + 6 + 4 * arpKnobPitch), tr ("Arpeggiator"));
-                auto boxes = arp.removeFromLeft (boxesW);
-                arpDirection.setBounds (boxes.removeFromTop (22));
-                boxes.removeFromTop (4);
-                arpChord.setBounds (boxes.removeFromTop (22));
-                boxes.removeFromTop (4);
-                arpSlide.setBounds (boxes.removeFromTop (22));
-                arp.removeFromLeft (6);
-                row (arp, { arpTimeKnob, arpGate, arpRange, arpRepeat }); // (round 190zz: FL's order, TIME GATE Range Repeat)
-            }
-            mid.removeFromLeft (panelGap);
-            {
-                auto echo = section (mid, tr ("Echo delay / fat mode")); // takes the rest of the row
+                auto top = area.removeFromTop (row1H);
+                // Polyphony takes what its toggles need from Tracking, which keeps room for its four knobs
+                const int trackingRoom = top.getWidth() - (4 * 45 + 12) - 130 - (3 * 45 + 12) - 3 * panelGap;
+                const int polyW = juce::jlimit (130, 130 + juce::jmax (0, trackingRoom - (4 * 45 + 12)), 12 + toggleW (porta) + 4 + toggleW (mono));
                 {
-                    // seven knobs (round 151 added Mod X / Y)
-                    auto line = echo.removeFromTop (knobH);
-                    const auto w = juce::jmin (56, line.getWidth() / 7);
-                    for (auto* k : { echoFeed, echoPan, echoModX, echoModY, echoPitch, echoTime, echoCount })
-                        k->setBounds (line.removeFromLeft (w));
+                    auto levels = section (top.removeFromLeft (4 * 45 + 12), tr ("Levels adjustment"));
+                    row (levels, { pan, volume, modX, modY });
                 }
-                auto toggles = echo.removeFromTop (22);
-                pingPong.setBounds (toggles.removeFromLeft (75));
-                fatMode.setBounds (toggles.removeFromLeft (75));
+                top.removeFromLeft (panelGap);
+                {
+                    auto poly = section (top.removeFromLeft (polyW), tr ("Polyphony"));
+                    row (poly, { maxPoly, slide });
+                    auto toggles = poly.removeFromTop (22);
+                    porta.setBounds (toggles.removeFromLeft (juce::jmin (toggles.getWidth() / 2 + 6, toggleW (porta))));
+                    toggles.removeFromLeft (4);
+                    mono.setBounds (toggles);
+                    // round 190zg: where Tracking leaves no more room (ru "Портаменто" / "Моно"), the texts take a smaller size
+                    // (Theme's drawToggleButton, down to 9 px) before a "…"
+                    for (auto* b : { &porta, &mono })
+                        b->getProperties().set ("lynxFitFloor", 9.0f);
+                }
+                top.removeFromLeft (panelGap);
+                {
+                    auto time = section (top.removeFromLeft (3 * 45 + 12), tr ("Time"));
+                    row (time, { timeGate, timeShift, swing });
+                    fullPorta.setBounds (time.removeFromTop (22));
+                }
+                top.removeFromLeft (panelGap);
+                {
+                    auto track = section (top, tr ("Tracking")); // takes the rest of the row
+                    row (track, { trackPan, trackModX, trackModY, trackMid });
+                    // Vol / Key under the knobs, where the row has room: the title tab can be long in other languages
+                    auto toggles = track.removeFromTop (22);
+                    trackVol.setBounds (toggles.removeFromLeft (50).reduced (0, 3));
+                    toggles.removeFromLeft (8);
+                    trackKey.setBounds (toggles.removeFromLeft (50).reduced (0, 3));
+                }
             }
-        }
-        area.removeFromTop (gap);
+            area.removeFromTop (gap);
 
+            // ---- row 2: Group | Arpeggiator | Echo delay / fat mode ----
+            {
+                auto mid = area.removeFromTop (row2H);
+                // round 190zg: the Arpeggiator's boxes column is as wide as its longest item ("Auto (sustain)" was cut), up to
+                // what Echo can give while its seven knobs keep 42 px each. Round 190zz: the Arpeggiator has four knobs (FL's
+                // TIME joined GATE / Range / Repeat), so its knobs and Echo's seven share the row's room at one pitch (FL's
+                // panel is as tight); the boxes column keeps its width first, down to 112 px
+                const int knobRoom = mid.getWidth() - 100 - 2 * panelGap - (12 + 6) - 12; // (the two sections' insets, the boxes' gap)
+                int boxesW = 112;
+                {
+                    int longest = 0;
+                    for (auto* box : { &arpDirection, &arpChord })
+                        for (int i = 0; i < box->getNumItems(); ++i)
+                            longest = juce::jmax (longest, juce::GlyphArrangement::getStringWidthInt (bodyFont, box->getItemText (i)));
+                    const int spare = juce::jmax (0, knobRoom - 11 * 38 - 112);
+                    boxesW = juce::jlimit (112, 112 + spare, longest + 2 + 7 + 6 + 3 + 6); // (text, FL's "▸" and its gaps)
+                }
+                const int arpKnobPitch = juce::jmin (56, (knobRoom - boxesW) / 11);
+                {
+                    auto group = section (mid.removeFromLeft (100), tr ("Group"));
+                    row (group, { cut, cutBy });
+                    group.removeFromTop (5);
+                    cutSelf.setBounds (group.removeFromTop (24).reduced (2, 0));
+                }
+                mid.removeFromLeft (panelGap);
+                {
+                    auto arp = section (mid.removeFromLeft (12 + boxesW + 6 + 4 * arpKnobPitch), tr ("Arpeggiator"));
+                    auto boxes = arp.removeFromLeft (boxesW);
+                    arpDirection.setBounds (boxes.removeFromTop (22));
+                    boxes.removeFromTop (4);
+                    arpChord.setBounds (boxes.removeFromTop (22));
+                    boxes.removeFromTop (4);
+                    arpSlide.setBounds (boxes.removeFromTop (22));
+                    arp.removeFromLeft (6);
+                    row (arp, { arpTimeKnob, arpGate, arpRange, arpRepeat }); // (round 190zz: FL's order, TIME GATE Range Repeat)
+                }
+                mid.removeFromLeft (panelGap);
+                {
+                    auto echo = section (mid, tr ("Echo delay / fat mode")); // takes the rest of the row
+                    {
+                        // seven knobs (round 151 added Mod X / Y)
+                        auto line = echo.removeFromTop (knobH);
+                        const auto w = juce::jmin (56, line.getWidth() / 7);
+                        for (auto* k : { echoFeed, echoPan, echoModX, echoModY, echoPitch, echoTime, echoCount })
+                            k->setBounds (line.removeFromLeft (w));
+                    }
+                    auto toggles = echo.removeFromTop (22);
+                    pingPong.setBounds (toggles.removeFromLeft (75));
+                    fatMode.setBounds (toggles.removeFromLeft (75));
+                }
+            }
+            area.removeFromTop (gap);
+
+        }
         // ---- row 3 (round 191k-7): the channel's Velocity slot at the right of the Root note, while it has one ----
-        if (velocityShown)
+        if (velocityShown && ! rootOnly)
         {
             // the left column fits the Operation box's longest choice (its text inset and arrow: Theme.cpp positionComboBoxText)
             // and the Mode buttons
@@ -7401,7 +7426,7 @@ private:
             return;
         updating = true;
         // round 191k-7: the Velocity slot's section shows while the channel has one
-        if (c->velocityFx.on != velocityShown)
+        if (! rootOnly && c->velocityFx.on != velocityShown)
         {
             velocityShown = c->velocityFx.on;
             for (juce::Component* comp : { (juce::Component*) &velocityGraph, (juce::Component*) &velOperationLabel, (juce::Component*) &velModeLabel,
@@ -7477,6 +7502,7 @@ private:
     std::vector<std::pair<juce::Rectangle<int>, juce::String>> sections;
     // round 191k-7: the Velocity slot's section (only while the channel has one)
     bool velocityShown = false;
+    const bool rootOnly = false;
     VelocityFxGraph velocityGraph;
     FrameKnob *velDrive = nullptr, *velCompand = nullptr, *velRandom = nullptr, *velOutHi = nullptr, *velOutLow = nullptr,
               *velRange = nullptr, *velLowest = nullptr;
@@ -8606,24 +8632,96 @@ bool hasEnvelopeTab (InstrumentKind kind) noexcept
     return kind == InstrumentKind::synth || kind == InstrumentKind::sampler;
 }
 
-// The channel's Envelope / instrument settings page: LYNX's own for the synth and the sampler; FL's (the plugin voice
-// processor's block in the generator's state) for Fruity Slicer (issue #129)
+// Round 191v: FL 2026's Sampler page "Envelope / instrument": FL's voice page (the target tabs, Envelope, LFO, Filter)
+// and under it the Root note section, which FL shows here as well as on Misc (FL's shot:
+// env035_191v/shots/fl-sampler-envelope-vol.png). The window keeps the Sample page's size, as FL's does.
+class SamplerEnvelopePage final : public juce::Component
+{
+public:
+    SamplerEnvelopePage (std::unique_ptr<juce::Component> voicePage, std::unique_ptr<juce::Component> rootPage)
+        : voice (std::move (voicePage)), root (std::move (rootPage))
+    {
+        addAndMakeVisible (*voice);
+        if (root != nullptr)
+            addAndMakeVisible (*root);
+        setSize (MiscPanel::preferredWidth, MiscPanel::preferredHeight);
+    }
+
+    void paint (juce::Graphics& g) override { g.fillAll (theme::colour::bg2); }
+
+    void resized() override
+    {
+        auto area = getLocalBounds();
+        voice->setBounds (area.removeFromTop (voice->getHeight()).withSizeKeepingCentre (juce::jmin (area.getWidth(), voice->getWidth()), voice->getHeight()));
+        if (root != nullptr)
+            root->setBounds (area);
+    }
+
+private:
+    std::unique_ptr<juce::Component> voice, root;
+};
+
+// The channel's Envelope / instrument settings page: FL's page for the Sampler (round 191v: every Sampler; LYNX's own
+// envelopes and LFOs moved to the "Modulation (envelopes and LFOs)..." window), LYNX's own for the synth; FL's (the
+// plugin voice processor's block in the generator's state) for Fruity Slicer (issue #129)
 std::unique_ptr<juce::Component> makeEnvelopePage (AudioEngine& engine, const ChannelRef& ref, InstrumentKind kind)
 {
     // round 190df: a sampler that runs FL's voice (an FL project's sampler: SamplerSettings::flChannel) gets FL's own
-    // page, with the three tensions, the predelay and the envelope presets; its edits keep FL's voice (LYNX's page
-    // would replace it)
-    if (const auto* def = ref.get (engine); kind == InstrumentKind::sampler && def != nullptr && flsamplervoice::has (def->sampler))
+    // page, with the three tensions, the predelay and the envelope presets; its edits keep FL's voice.
+    // Round 191v: so does every other Sampler. One that does not run FL's voice yet shows its own envelope, filter,
+    // modulation envelopes and LFOs as FL's values (flVoiceFromLynxSampler); its first edit gives it FL's voice with
+    // those values, at LYNX's own levels (SamplerSettings::flVoiceLynxLevels), so it keeps its loudness.
+    if (kind == InstrumentKind::sampler)
+    {
+        auto voice = makeFlVoicePanel (
+            engine,
+            [&engine, ref] () -> std::optional<flvoice::Settings> {
+                const auto* d = ref.get (engine);
+                if (d == nullptr || d->instrument != InstrumentKind::sampler)
+                    return std::nullopt;
+                return flsamplervoice::has (d->sampler) ? flsamplervoice::read (d->sampler) : flVoiceFromLynxSampler (d->sampler);
+            },
+            [&engine, ref] (const flvoice::Settings& settings) {
+                ref.edit (engine, [settings] (ChannelDef& d) {
+                    if (d.instrument != InstrumentKind::sampler)
+                        return;
+                    if (! flsamplervoice::has (d.sampler))
+                    {
+                        d.sampler.flChannel = flChannelFromVoice (settings, false);
+                        d.sampler.flVoiceLynxLevels = true;
+                    }
+                    flsamplervoice::write (d.sampler, settings);
+                });
+            },
+            true);
+        if (ref.index < 0) // (a Patcher node: no channel Misc)
+            return voice;
+        return std::make_unique<SamplerEnvelopePage> (std::move (voice), std::make_unique<MiscPanel> (engine, ref.index, true));
+    }
+    // Round 191v: LYNX Synth's tab is FL's plugin page too ("Plugin options" on FL's own generators): FL's voice processor
+    // on its voices (SynthSettings::flVoice), at the plugins' defaults until the first edit; LYNX's own envelopes and LFOs
+    // stay in the "Modulation (envelopes and LFOs)..." window
+    if (kind == InstrumentKind::synth)
         return makeFlVoicePanel (
             engine,
             [&engine, ref] () -> std::optional<flvoice::Settings> {
                 const auto* d = ref.get (engine);
-                if (d == nullptr || d->instrument != InstrumentKind::sampler || ! flsamplervoice::has (d->sampler))
+                if (d == nullptr || d->instrument != InstrumentKind::synth)
                     return std::nullopt;
-                return flsamplervoice::read (d->sampler);
+                return d->synth.flVoiceOn ? flsamplervoice::fromValues (d->synth.flVoice.data()) : flvoice::read ({});
             },
             [&engine, ref] (const flvoice::Settings& settings) {
-                ref.edit (engine, [settings] (ChannelDef& d) { flsamplervoice::write (d.sampler, settings); });
+                ref.edit (engine, [settings] (ChannelDef& d) {
+                    if (d.instrument != InstrumentKind::synth)
+                        return;
+                    if (! d.synth.flVoiceOn)
+                    {
+                        const auto values = flChannelFromVoice (flvoice::read ({}), false);
+                        std::copy (values.begin(), values.end(), d.synth.flVoice.begin());
+                        d.synth.flVoiceOn = true;
+                    }
+                    flsamplervoice::toValues (d.synth.flVoice.data(), settings);
+                });
             });
     if (hasEnvelopeTab (kind))
         return std::make_unique<ModulationPanel> (engine, ref);
@@ -8668,7 +8766,11 @@ std::unique_ptr<juce::Component> makeEnvelopePage (AudioEngine& engine, const Ch
 
 void showModulationFor (juce::Component& from, AudioEngine& engine, int channel)
 {
-    if (auto* frame = from.findParentComponentOfClass<ChannelFrame>(); frame != nullptr && frame->tabCount() >= 2)
+    // round 191v: the Sampler's Envelope / instrument tab is FL's page now; LYNX's own envelopes and LFOs (the grid of
+    // knobs that tab showed) open in their own window, for the Sampler and the synth alike
+    const auto* d = channel >= 0 && channel < (int) engine.getSong().channels.size() ? &engine.getSong().channels[(std::size_t) channel] : nullptr;
+    if (auto* frame = from.findParentComponentOfClass<ChannelFrame>();
+        frame != nullptr && frame->tabCount() >= 2 && (d == nullptr || (d->instrument != InstrumentKind::sampler && d->instrument != InstrumentKind::synth)))
         frame->showTab (1);
     else if (channel >= 0)
         openChannelModulation (engine, channel);

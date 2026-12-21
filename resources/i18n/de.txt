@@ -15841,3 +15841,14 @@ countries: de at ch li lu
 "Record again to use it" = "Erneut aufnehmen, um ihn zu verwenden"
 # --- Round 191s: FPC's envelope, Tools › Make all loop (#472)
 "Make all loop" = "Alles als Loop"
+# --- Round 191v: FL's Envelope / instrument page (graph drags, the Modulation window's note)
+"Attack time" = "Attack-Zeit"
+"Hold time" = "Hold-Zeit"
+"Decay time" = "Decay-Zeit"
+"Release time" = "Release-Zeit"
+"Attack tension" = "Attack-Spannung"
+"Decay tension" = "Decay-Spannung"
+"Release tension" = "Release-Spannung"
+"Drag up or down over a stretch to change its time; with the right button, its tension" = "Über einem Abschnitt nach oben oder unten ziehen ändert seine Zeit; mit der rechten Taste seine Spannung"
+"Drag up or down to change the LFO's amount" = "Nach oben oder unten ziehen ändert die Stärke des LFO"
+"This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "Dieser Kanal spielt die Hüllkurven und LFOs seines Tabs Hüllkurve / Instrument (die von FL); diese gelten wieder, sobald seine Hüllkurve oder sein Filter in den LYNX-Extras eingestellt wird."

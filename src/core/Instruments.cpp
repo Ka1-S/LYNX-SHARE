@@ -1270,6 +1270,8 @@ public:
     {
         sampleRate = sr;
         lastPhaseDelta = 0.0;
+        if (fl.on) // (round 191v)
+            fl.S.setRate (sr);
         chorusUnit.prepare (sr);
         updateCoefficients();
         allNotesOff();
@@ -1292,6 +1294,25 @@ public:
                 configuredKnobs[(std::size_t) k] = now;
                 automatedKnobs[(std::size_t) k].store (std::numeric_limits<float>::quiet_NaN(), std::memory_order_relaxed);
             }
+        }
+        {
+            FlLayer layer; // (round 191v: FL's voice processor, SynthSettings::flVoice)
+            if (channel.synth.flVoiceOn)
+            {
+                const auto& f = channel.synth.flVoice;
+                std::array<std::uint8_t, flvp::snapshotSize> snap {};
+                std::memcpy (snap.data(), f.data(), 85 * 4);
+                std::memcpy (snap.data() + 0x15c, &f[85], 4);
+                std::memcpy (snap.data() + 0x160, &f[86], 4);
+                std::memcpy (snap.data() + 0x168, &f[87], 4);
+                const auto ppq = std::clamp ((int) f[88], 24, 3840);
+                layer.on = true;
+                layer.S.build (snap.data(), ppq, std::max (1.0, songBpm));
+                layer.ticksPerSecond = (double) ppq * std::max (1.0, songBpm) / 60.0;
+            }
+            if (layer.on || flConfigured)
+                flMailbox.write (layer);
+            flConfigured = layer.on;
         }
         if (const auto& l = channel.misc.levels; l.modX != 0.0f || l.modY != 0.0f) // Levels adjustment Mod X / Y (round 190dz)
         {
@@ -1343,6 +1364,8 @@ public:
     // the Song's settings (configure's mailbox) with the automated knobs on top; coefficients only when something changed
     void pullSettings() noexcept
     {
+        if (flMailbox.read (fl) && fl.on) // (round 191v)
+            fl.S.setRate (sampleRate);
         const auto fresh = mailbox.read (settings);
         const auto generation = automatedGeneration.load (std::memory_order_acquire);
         if (! fresh && generation == appliedGeneration)
@@ -1410,6 +1433,7 @@ public:
                 v.fmLevel = 1.0f;
                 voicePan (nextPan, v.panL, v.panR);
                 startModulation (v, nextPan);
+                flStart (v);
                 nextPan = nextCents = 0.0f;
         nextPorta = false;
                 return;
@@ -1447,6 +1471,7 @@ public:
         lastPhaseDelta = delta;
         voicePan (nextPan, target->panL, target->panR);
         startModulation (*target, nextPan);
+        flStart (*target);
         nextPan = nextCents = 0.0f;
         nextPorta = false;
     }
@@ -1507,9 +1532,23 @@ public:
             if (v.active && ! v.releasing && endsVoice (v.key, v.noteId, key))
             {
                 v.releasing = true;
-                v.stage = 3;
+                // round 191v: with FL's volume envelope on (the Envelope tab), its release ends the voice, as on FL's own
+                // generators (LYNX's envelope holds its level meanwhile); off, LYNX's own release does (3x Osc would
+                // start its 10 ms end fade at once: LYNX Synth's envelope is its own, as a plugin's)
+                const auto flVolume = fl.on && fl.S.recs[1].enabled != 0;
+                if (! flVolume)
+                    v.stage = 3;
                 for (std::size_t e = 0; e < 2; ++e)
                     modEnv[e].release (v.mod[e]);
+                if (fl.on)
+                {
+                    auto& pr = flProcs[(std::size_t) (&v - voices.data())];
+                    if (flVolume)
+                        pr.release (fl.S);
+                    else
+                        for (std::size_t k = 2; k < 5; ++k)
+                            pr.arts[k].release (fl.S.recs[k]);
+                }
             }
     }
 
@@ -1591,6 +1630,8 @@ public:
             v.pitchMul *= 1.0 + settings.sweep * s2 * s2;
             v.sweep *= sweepCoeff;
         }
+        if (fl.on) // (round 191v: FL's pitch articulator)
+            v.pitchMul *= flPitch[(std::size_t) (&v - voices.data())];
 
         if (filterModulated)
             v.filter.set (settings.cutoff * std::exp2 (octaves), settings.resonance, sampleRate, settings.filterType, settings.ladder);
@@ -2079,6 +2120,8 @@ public:
     {
         // round 190zf: the channel's revision picks the band-limiting law (20 on: 4-point, see blep4Tail)
         const auto law20 = blep4Law.load (std::memory_order_relaxed);
+        if (fl.on) // (round 191v: FL's voice processor, voice by voice; it moves the global phases piece by piece)
+            return law20 ? renderFlVoices<true> (left, right, n, gl, gr) : renderFlVoices<false> (left, right, n, gl, gr);
         if (lanesFit())
             return law20 ? renderVoiceLanes<true> (left, right, n, gl, gr) : renderVoiceLanes<false> (left, right, n, gl, gr);
         for (auto& v : voices)
@@ -2453,8 +2496,90 @@ private:
     // law stays below 23. renderVoice points noiseNow at the voice's or the channel's generator.
     std::atomic<bool> voiceNoise { false };
     Noise* noiseNow = &noise;
+    bool flConfigured = false; // (round 191v, message thread: the last configure had FL's voice on)
     std::array<SynthVoice, 16> voices {};
     std::atomic<bool> blep4Law { false }; // round 190zf: the channel's revision is 20 or later (configure)
+    // Round 191v: FL's plugin voice processor on the voices (SynthSettings::flVoice, the Envelope / instrument tab): each
+    // voice renders alone, then goes through its articulators, FL's channel filter and the ramped pan-law gains
+    // (flvp::mixVoice, as 3x Osc), at LYNX's centre level; the articulators step once per FL tick of the song's tempo.
+    struct FlLayer
+    {
+        bool on = false;
+        flvp::Settings S {};
+        double ticksPerSecond = 0.0;
+    };
+    SettingsMailbox<FlLayer> flMailbox;
+    FlLayer fl;                                // audio thread
+    std::array<flvp::Proc, 16> flProcs {};     // one per voice (kept apart: the voice loop's data stays as it was)
+    std::array<double, 16> flPitch {};         // the pitch articulator's factor per voice
+    double flTickLeft = 0.0;                   // samples to the next FL tick
+    static constexpr int flSeg = 256;          // longest piece rendered at once
+    std::array<float, flSeg> flL {}, flR {};
+    std::array<float, 2 * flSeg> flX {}, flY {};
+
+    void flStart (SynthVoice& v) noexcept
+    {
+        if (! fl.on)
+            return;
+        const auto i = (std::size_t) (&v - voices.data());
+        flProcs[i].init (fl.S);
+        flPitch[i] = 1.0;
+    }
+
+    // every voice alone through FL's voice processor, mixed into left / right
+    template <bool law20>
+    void renderFlVoices (float* __restrict left, float* __restrict right, int n, float gl, float gr) noexcept
+    {
+        // the channel's volume and pan from the rack's gains (gain·√2·cos/sin of (1 + pan)·π/4), as FL's Sampler voice
+        const auto chanVol = (float) std::sqrt (((double) gl * gl + (double) gr * gr) * 0.5);
+        auto chanPan = chanVol > 0.0f ? (float) (std::atan2 ((double) gr, (double) gl) * (4.0 / 3.141592653589793) - 1.0) : 0.0f;
+        if (std::fabs (chanPan) < 1.0e-6f)
+            chanPan = 0.0f;
+        const auto finalVol = chanVol * 1.41421356f; // (LYNX's centre level: √2 above FL's pan law's cos(π/4))
+        const auto spt = sampleRate / std::max (1.0e-3, fl.ticksPerSecond);
+        const flvp::X87Extended precision;
+        for (int pos = 0; pos < n;)
+        {
+            const auto tick = flTickLeft <= 0.0;
+            if (tick)
+            {
+                fl.S.advanceGlobal();
+                flTickLeft += spt;
+            }
+            const auto seg = std::max (1, std::min ({ n - pos, (int) std::ceil (flTickLeft), flSeg }));
+            for (std::size_t i = 0; i < voices.size(); ++i)
+            {
+                auto& v = voices[i];
+                if (! v.active)
+                    continue;
+                auto& pr = flProcs[i];
+                if (tick || pr.first > 0)
+                {
+                    pr.control (fl.S);
+                    flPitch[i] = pr.pitch != 0.0f ? std::exp2 ((double) pr.pitch / 1200.0) : 1.0;
+                    if (! modulated)
+                        v.pitchMul = flPitch[i];
+                }
+                std::fill (flL.begin(), flL.begin() + seg, 0.0f);
+                std::fill (flR.begin(), flR.begin() + seg, 0.0f);
+                renderVoice<law20> (v, flL.data(), flR.data(), seg, 1.0f, 1.0f);
+                for (int j = 0; j < seg; ++j)
+                {
+                    flX[(std::size_t) (2 * j)] = flL[(std::size_t) j];
+                    flX[(std::size_t) (2 * j + 1)] = flR[(std::size_t) j];
+                }
+                if (flvp::mixVoice (fl.S, pr, flX.data(), flY.data(), seg, finalVol, chanPan, left + pos, right + pos))
+                    v.active = false;
+            }
+            pos += seg;
+            flTickLeft -= seg;
+            // the global free-running phases (Harmless tremolo and vibrato), as renderVoices ends a block
+            tremoloPhase += 2.5 * seg / sampleRate;
+            tremoloPhase -= std::floor (tremoloPhase);
+            vibratoPhase += 6.0 * seg / sampleRate;
+            vibratoPhase -= std::floor (vibratoPhase);
+        }
+    }
 };
 
 // ---------------------------------------------------------------------------
@@ -2786,6 +2911,7 @@ public:
                 std::memcpy (snap.data() + 0x168, &s.flChannel[87], 4);
                 const auto ppq = std::clamp ((int) s.flChannel[88], 24, 3840);
                 m.flNative = true;
+                m.lynxLevels = s.flVoiceLynxLevels;
                 m.fl.build (snap.data(), ppq, std::max (1.0, songBpm));
                 m.knobModX = m.fl.modX, m.knobModY = m.fl.modY; // (issue #502: the knobs, before any offset)
                 m.ticksPerSecond = (double) ppq * std::max (1.0, songBpm) / 60.0;
@@ -3089,7 +3215,8 @@ public:
             target->envStep = 0.0f;
             target->stage = 1;
             target->flProc.init (modulation.fl);
-            target->initVol = flInitVolume (velocity);
+            // (round 191v: a LYNX Sampler given FL's voice by its Envelope tab keeps LYNX's velocity law)
+            target->initVol = modulation.lynxLevels ? target->velocity : flInitVolume (velocity);
             target->notePan = nextPan;
             // FL's note → voice levels (REA_rodada76 §1): Mod X / Y byte b (128 = centre) → (b − 128) / 128
             target->flProc.noteCut = nextModX * 2.0f - 1.0f;
@@ -3530,7 +3657,7 @@ public:
                                  : liveVelVol.load (std::memory_order_relaxed) >= 0.0f ? liveVelocityLevel (value)
                                                                                      : std::clamp (value, 0.0f, 1.0f);
                     if (v.flVoice) // (issue #236: FL's native voice plays InitLevels.Vol · channel volume, the host's Final.Vol)
-                        v.initVol = flInitVolume (std::clamp (value, 0.0f, 1.0f));
+                        v.initVol = modulation.lynxLevels ? v.velocity : flInitVolume (std::clamp (value, 0.0f, 1.0f));
                 }
                 else if (prop == (int) vfx::Prop::modX || prop == (int) vfx::Prop::modY) // issue #63: the note's filter
                 {
@@ -4383,7 +4510,8 @@ public:
                 if ((r.flags & 0x20) != 0)
                     r.globalPhase = (std::uint32_t) ((std::uint64_t) (v.tickIndex + 1) * (std::uint64_t) r.lfoInc);
         pr.control (S);
-        const auto finalVol = v.initVol * chanVol, finalPan = v.notePan + chanPan;
+        // (round 191v, LYNX levels: the rack's centre gain, √2 above FL's pan law's cos(π/4))
+        const auto finalVol = modulation.lynxLevels ? v.initVol * chanVol * 1.41421356f : v.initVol * chanVol, finalPan = v.notePan + chanPan;
         float tL, tR;
         if (panTriangular.load (std::memory_order_relaxed))
         {
@@ -4862,6 +4990,7 @@ private:
         flvp::Rec volume {};       // its settings (FLEngine FUN_009ce9e0 = the plugins' FUN_0071ff00, REA_rodada69 §3)
         double ticksPerSecond = 0; // FL steps it once per sequencer tick
         bool flNative = false;     // FL's whole sampler voice (SamplerSettings::flChannel)
+        bool lynxLevels = false;   // round 191v: with LYNX's note and channel levels (SamplerSettings::flVoiceLynxLevels)
         flvp::Settings fl {};
         std::int32_t knobModX = 256, knobModY = 0; // (issue #502: fl's Mod X / Y knobs before the Levels offsets)
     };
