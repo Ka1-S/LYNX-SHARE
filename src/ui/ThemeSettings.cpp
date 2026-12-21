@@ -1,4 +1,5 @@
 #include "ui/ThemeSettings.h"
+#include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "engine/SafeText.h"
 #include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "engine/SafeWrite.h"
@@ -794,7 +795,7 @@ public:
             if (i >= 0 && i < backgroundFiles.size())
                 edit ([path = imagePathFor (backgroundFiles[i])] (themes::Spec& s) { s.image = path; });
         };
-        openBackgrounds.onClick = [] { backgroundsFolder().startAsProcess(); };
+        openBackgrounds.onClick = [] { lynx::openWithSystem (backgroundsFolder()); };
         openBackgrounds.setTooltip (tr ("Open the Backgrounds folder: images put there show in the list (refreshed when this page opens)"));
         styleNote (imageNote, tr ("Images you choose are copied into the Backgrounds folder next to LYNX.exe, so a portable LYNX SHARE keeps them, "
                                   "and a saved theme preset keeps its image."));

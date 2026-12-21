@@ -42,6 +42,27 @@ void setEditorsDetached (bool detached);
 // Call where keepAboveMainWindow was called (after the window is visible): docks the window, or keeps it above the main
 // window when it can't be docked. True when it is docked.
 bool dockOrKeepAbove (juce::DocumentWindow& window, bool showWhenDone = false);
+// Round 191t (191q's finding: LYNX Tune docked on a 1080p notebook at 125-150 % had its bottom, the keys strip and the
+// resize corner, cut off by the main window, so it could not be made smaller either): a docked window fits the workspace
+// as fitWindowOnScreen fits a window of its own. A resizable one shrinks to the workspace, down to its own minimum size
+// (its constrainer's limits and aspect); every one is placed so that its title bar and its close button stay in the
+// workspace. Docking, a change of the workspace's size (the main window resized, the UI scale changed) and a docked LYNX
+// editor that grew (its Scaling menu) fit it.
+// A docked window that is not a juce::ResizableWindow (a hosted plugin's docked frame) says how it may be sized:
+struct DockedSizing
+{
+    virtual ~DockedSizing() = default;
+    virtual juce::ComponentBoundsConstrainer* dockedLimits() = 0; // nullptr: a fixed size
+};
+// Where `window` (now at `r`) goes inside `area` (the same coordinates); no change when it fits.
+juce::Rectangle<int> dockedFit (juce::Component& window, juce::Rectangle<int> r, juce::Rectangle<int> area);
+// A docked window (a native child of the workspace, or drawn by the main window) fitted now; false when it is not docked
+// or was already fitting.
+bool fitDockedWindow (juce::Component& window);
+// (tests: off = 0.1.35 RC-3's docking, the place clamped and the size kept, for before | after shots; and whether new
+// plugin windows open detached now, Settings' "Detach all new plugins")
+void setDockFitForTest (bool on);
+bool editorsDetachedNow();
 // Round 190jy (queue item 44; Settings › General › "Draw docked LYNX editors in the main window", off by default;
 // LYNX_EDITORS_IN_MAIN=1 / 0 overrides it): a docked LYNX editor window (not a hosted plugin's, nor one that holds a
 // native view of its own) is drawn by the main window as one of its components instead of a native child window, so a

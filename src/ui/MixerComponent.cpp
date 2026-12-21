@@ -1,4 +1,5 @@
 #include "core/SampleFiles.h"
+#include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
 #include "engine/SafeText.h"
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
@@ -4902,7 +4903,7 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
         file.addSeparator();
         file.addItem (tr ("Browse states"), [] {
             mixerStatesFolder().createDirectory();
-            mixerStatesFolder().startAsProcess();
+            lynx::openWithSystem (mixerStatesFolder());
         });
         const auto states = mixerpresets::all();
         if (! states.isEmpty())

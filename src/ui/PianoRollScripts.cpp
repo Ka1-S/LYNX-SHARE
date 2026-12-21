@@ -3,6 +3,7 @@
 // live preview, and the result as one undo step.
 
 #include "ui/PianoRollComponent.h"
+#include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "engine/SafeText.h"
 
 #include <atomic>
@@ -116,7 +117,7 @@ void PianoRollComponent::addScriptItems (juce::PopupMenu& menu)
         if (platform::testMode())
             platform::testModeLog ("open folder " + dir.getFullPathName());
         else
-            dir.startAsProcess();
+            lynx::openWithSystem (dir);
     });
     menu.addSeparator();
     menu.addSectionHeader ("LYNX SHARE");
@@ -222,7 +223,7 @@ void PianoRollComponent::showScriptError (const ScriptJob& job, const juce::Stri
     juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::WarningIcon, tr ("Script error"), text, tr ("Open the script"), tr ("OK"), this,
                                         juce::ModalCallbackFunction::create ([file] (int result) {
                                             if (result == 1)
-                                                file.startAsProcess();
+                                                lynx::openWithSystem (file);
                                         }));
 }
 

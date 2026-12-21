@@ -6279,7 +6279,7 @@ juce::PopupMenu MainComponent::layoutsMenu()
     menu.addSeparator();
     menu.addItem (tr ("Open layouts folder"), [] {
         Workspace::layoutsFolder().createDirectory();
-        Workspace::layoutsFolder().startAsProcess();
+        lynx::openWithSystem (Workspace::layoutsFolder());
     });
     return menu;
 }
@@ -9006,7 +9006,7 @@ juce::PopupMenu MainComponent::buildTypingPianoMenu()
         typingLayoutsRead = false; // (files are about to be added: the next menu reads the folders again)
         const auto folder = typingLayoutsFolder();
         folder.createDirectory();
-        folder.startAsProcess();
+        lynx::openWithSystem (folder);
     });
     return menu;
 }
@@ -9202,7 +9202,7 @@ juce::PopupMenu MainComponent::buildRecordMenu()
     menu.addItem (tr ("Open recordings folder"), [this] {
         const auto folder = engine.getRecordingFolder();
         folder.createDirectory();
-        folder.startAsProcess();
+        lynx::openWithSystem (folder);
     });
     menu.addItem (tr ("Delete unused recordings and save..."), [this] { deleteUnusedRecordingsAndSave(); });
     menu.addSeparator();
@@ -11862,7 +11862,7 @@ bool MainComponent::openProjectFolder (bool open)
         return false;
     }
     if (open)
-        folder.startAsProcess();
+        lynx::openWithSystem (folder);
     return true;
 }
 
@@ -12480,7 +12480,7 @@ void MainComponent::checkInterruptedTakes()
                             else
                             {
                                 if (result == 2)
-                                    folder.startAsProcess();
+                                    lynx::openWithSystem (folder);
                                 safe->engine.forgetInterruptedTakes (takes);
                             }
                         }),
@@ -12537,7 +12537,7 @@ void MainComponent::checkPreviousSession (juce::Time sessionStart)
                                         safe->openLynxProject (backup, withoutPlugins);
                                 });
                             else if (result == 2)
-                                folder.startAsProcess();
+                                lynx::openWithSystem (folder);
                         }),
                         true);
 }
@@ -15348,7 +15348,7 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             menu.addItem (tr ("Last backup: {0}", { juce::Time (lastBackupMs).formatted ("%H:%M") }), false, false, [] {});
         menu.addItem (tr ("Open autosave folder"), [] {
             autosaveFolder().createDirectory();
-            autosaveFolder().startAsProcess();
+            lynx::openWithSystem (autosaveFolder());
         });
         menu.addSeparator();
         menu.addItem (tr ("Exit") + shortcutText ("file.exit"), [] { juce::JUCEApplication::getInstance()->systemRequestedQuit(); });
@@ -15598,7 +15598,7 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             menu.addItem (tr ("Show the recordings of the Master"), [] {
                 const auto folder = AudioLogger::defaultFolder();
                 folder.createDirectory();
-                folder.startAsProcess();
+                lynx::openWithSystem (folder);
             });
         }
         menu.addSubMenu (tr ("Toolbar"), makeToolbarMenu());

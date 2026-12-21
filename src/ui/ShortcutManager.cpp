@@ -1,4 +1,5 @@
 #include "ui/ShortcutManager.h"
+#include "platform/FileTypes.h" // (round 191t: openWithSystem)
 
 #include <cstring>
 #include "engine/SafeWrite.h"
@@ -238,7 +239,7 @@ public:
         openFile.onClick = [this] {
             save();
             if (persistent)
-                keyMapFile().startAsProcess();
+                lynx::openWithSystem (keyMapFile());
         };
         // round 190zc-W (C-shortcuts 256138): a key map to another computer and back (the keys.json overrides, as Open keys.json
         // shows them)

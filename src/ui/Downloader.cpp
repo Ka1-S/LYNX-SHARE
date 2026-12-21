@@ -1,4 +1,5 @@
 #include "ui/Downloader.h"
+#include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "engine/SafeText.h"
 
 // Round 190xa: see ui/Downloader.h. Only in builds with LYNX_DOWNLOADER (never in the Microsoft Store package).
@@ -1061,7 +1062,7 @@ void offerJsRuntime (std::function<void (bool installed)> then)
     auto answered = [then] (int choice) {
         if (choice == 2)
         {
-            juce::URL (jsRuntimePage).launchInDefaultBrowser();
+            lynx::openLinkWithSystem (jsRuntimePage);
             then (false);
             return;
         }
@@ -1108,7 +1109,7 @@ void ensureReady (std::function<void (bool ready)> then)
     auto answered = [then, found] (int choice) {
         if (choice == 2)
         {
-            juce::URL (officialPage).launchInDefaultBrowser();
+            lynx::openLinkWithSystem (officialPage);
             then (false);
             return;
         }
@@ -1426,7 +1427,7 @@ public:
             removeOwnCopy();
             refresh (true);
         });
-        button (pageButton, "official", [] { juce::URL (officialPage).launchInDefaultBrowser(); });
+        button (pageButton, "official", [] { lynx::openLinkWithSystem (officialPage); });
         customButton.setButtonText (trd ("Use a custom path..."));
         clearButton.setButtonText (trd ("Stop using the custom path"));
         removeButton.setButtonText (trd ("Remove"));
@@ -1466,7 +1467,7 @@ public:
             removeOwnJsRuntime();
             refresh (true);
         });
-        button (jsPageButton, "jsOfficial", [] { juce::URL (jsRuntimePage).launchInDefaultBrowser(); });
+        button (jsPageButton, "jsOfficial", [] { lynx::openLinkWithSystem (jsRuntimePage); });
         jsRemoveButton.setButtonText (trd ("Remove"));
         jsPageButton.setButtonText (trd ("Open official page"));
         jsInstallButton.setTooltip (trd ("Gets the newest release of Deno from its official GitHub release, checked against its SHA-256 checksum"));
