@@ -3096,6 +3096,23 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round191ztest")) // round 191z: #540 the note fine pitch in the .lynx and the older copies (src/Round191zCheck.inc)
+        {
+            juce::String log, result;
+            try
+            {
+                result = round191zCheck (log);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[args.indexOf ("--round191ztest") + 1].unquoted()).replaceWithText (log + "round191z=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round191kctest")) // round 191k-C: Facet EQ band dynamics / Velocity slot in the .lynx, the 0.1.26 copy (src/Round191kCCheck.inc)
         {
             juce::String log, result;
@@ -14966,6 +14983,8 @@ private:
         const auto round191dBResult = LYNX_SELFTEST_CHECK (round191dBCheck (round191dBLog));
         juce::String round191kcLog; // round 191k-C: Facet EQ band dynamics / Velocity slot in the .lynx, the 0.1.26 copy (src/Round191kCCheck.inc)
         const auto round191kcResult = LYNX_SELFTEST_CHECK (round191kcCheck (round191kcLog));
+        juce::String round191zLog; // round 191z: #540 the note fine pitch in the .lynx and the older copies (src/Round191zCheck.inc)
+        const auto round191zResult = LYNX_SELFTEST_CHECK (round191zCheck (round191zLog));
         juce::String round191fLog; // round 191f: JUCE fix 491, quitting with a native file dialog open (src/Round191fCheck.inc)
         const auto round191fResult = LYNX_SELFTEST_CHECK (round191fCheck (round191fLog));
         juce::String round191sLog; // round 191s: a refused write explains itself, #506 Discard (src/Round191sCheck.inc)
@@ -16812,6 +16831,7 @@ private:
                         && round191pResult == "OK" // (round 191p)
                         && round191uResult == "OK" // (round 191u)
                         && round191kcResult == "OK" // (round 191k-C)
+                        && round191zResult == "OK" // (round 191z)
                         && round191fResult == "OK" // (round 191f, fix 491)
                         && round191sResult == "OK" // (round 191s)
                         && round191tResult == "OK" // (round 191t)
@@ -16960,6 +16980,7 @@ private:
                << "round191p=" << round191pResult << (round191pResult == "OK" ? juce::String() : " | " + round191pLog.replace ("\n", "; ")) << "\n"
                << "round191u=" << round191uResult << (round191uResult == "OK" ? juce::String() : " | " + round191uLog.replace ("\n", "; ")) << "\n"
                << "round191kc=" << round191kcResult << (round191kcResult == "OK" ? juce::String() : " | " + round191kcLog.replace ("\n", "; ")) << "\n"
+               << "round191z=" << round191zResult << (round191zResult == "OK" ? juce::String() : " | " + round191zLog.replace ("\n", "; ")) << "\n"
                << "round191f=" << round191fResult << (round191fResult == "OK" ? juce::String() : " | " + round191fLog.replace ("\n", "; ")) << "\n"
                << "round191s=" << round191sResult << (round191sResult == "OK" ? juce::String() : " | " + round191sLog.replace ("\n", "; ")) << "\n"
                << "round191t=" << round191tResult << (round191tResult == "OK" ? juce::String() : " | " + round191tLog.replace ("\n", "; ")) << "\n"
@@ -28356,6 +28377,7 @@ private:
 #include "Round191uCheck.inc" // round 191u: the discoverability package (Work like, Layout in View, What's new, pop-out)
 #include "UxBench191u.inc" // round 191u: the package's perf bench (start page, toolbar, menus, palette)
 #include "Round191kCCheck.inc" // round 191k-C: the project-file parts of 191k-6 / 191k-7 and the 0.1.26 target
+#include "Round191zCheck.inc" // round 191z: #540 the note fine pitch (±1200 cents) in the .lynx and the older copies
 #include "Round191fCheck.inc" // round 191f: JUCE fix 491, quitting with a native file dialog open
 #include "Round191sCheck.inc" // round 191s: a refused recording / save / export explains itself (Discord), #506 Discard
 #include "Round191tCheck.inc" // round 191t: docked editors fit the main window, the shell off the UI thread

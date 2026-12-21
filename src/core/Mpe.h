@@ -68,7 +68,8 @@ inline float pressureOfModY (float modY) noexcept
 {
     return std::isfinite (modY) ? std::clamp ((modY - 0.5f) * 2.0f, 0.0f, 1.0f) : 0.0f;
 }
-// the piano roll's fine pitch holds −120 … +120 cents (core/Song.h)
+// an MPE note's fine pitch: −120 … +120 cents, the rest of its bend in its pitch curve (the note's fine pitch reaches
+// FL's ±1200 since round 191z, issue #540; MPE takes keep this split, unchanged)
 inline float finePitchOfCents (float cents) noexcept { return std::isfinite (cents) ? std::clamp (cents, -120.0f, 120.0f) : 0.0f; }
 
 // ---- input ------------------------------------------------------------------------------------------------------

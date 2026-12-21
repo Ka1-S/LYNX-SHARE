@@ -1,3 +1,4 @@
+#include "core/NoteFinePitch.h"
 #include "core/SafeLimits.h"
 #include "core/FlCurve.h"
 #include "core/Utf8Path.h"
@@ -4190,7 +4191,7 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
             note.key = n.key; // FL and MIDI use the same numbering; only the octave name differs
             note.velocity = std::clamp (n.velocity / 128.0f, 0.0f, 1.0f);
             note.pan = std::clamp ((n.pan - 64) / 64.0f, -1.0f, 1.0f);
-            note.finePitch = (float) std::clamp ((int) n.finePitch - 120, -120, 120);
+            note.finePitch = finepitch::ofFlByte (n.finePitch); // (issue #540: FL's byte is 10 cents a step)
             note.muted = n.muted();
             note.slide = n.slide();
             note.porta = n.porta();

@@ -1250,16 +1250,9 @@ inline void sinCos (double x, double& s, double& c) noexcept
 #if defined(__x86_64__) || defined(_M_X64)
 #define OGUN_X86 1
 #define OGUN_INLINE inline __attribute__ ((always_inline))
-bool ogunCpuHasAvx() noexcept
-{
-    unsigned a = 1, b = 0, c = 0, d = 0;
-    __asm__ __volatile__ ("cpuid" : "+a"(a), "=b"(b), "=c"(c), "=d"(d) : "c"(0));
-    if ((c & (1u << 27)) == 0 || (c & (1u << 28)) == 0) // OSXSAVE, AVX
-        return false;
-    unsigned lo = 0, hi = 0;
-    __asm__ __volatile__ ("xgetbv" : "=a"(lo), "=d"(hi) : "c"(0));
-    return (lo & 6u) == 6u;
-}
+// (round 191z, issue #539: the AVX choice is core/CpuFeatures.h's, so LYNX_CPU and the tests' cpu::setLevelForTest also
+// reach the plain loops; before, a CPUID check of Ogun's own, cached once, kept them out of every test on an AVX machine)
+inline bool ogunAvx() noexcept { return cpu::hasAvx(); }
 #else
 #define OGUN_INLINE inline
 #endif
@@ -1324,8 +1317,7 @@ __attribute__ ((target ("avx"))) void sincChunkAvx (const SincTables& T, const f
 void sincChunk (const SincTables& T, const float* tn, const float* to, double pos0, double step, int m, int N, float* vn, float* vo) noexcept
 {
 #ifdef OGUN_X86
-    static const bool avx = ogunCpuHasAvx();
-    if (avx)
+    if (ogunAvx())
     {
         sincChunkAvx (T, tn, to, pos0, step, m, N, vn, vo);
         return;
@@ -1381,8 +1373,7 @@ __attribute__ ((target ("avx"))) void fftPassesAvx (double* zr, double* zi, cons
 void fftPasses (double* zr, double* zi, const double* twr, const double* twi, int Nh, int block) noexcept
 {
 #ifdef OGUN_X86
-    static const bool avx = ogunCpuHasAvx();
-    if (avx)
+    if (ogunAvx())
     {
         fftPassesAvx (zr, zi, twr, twi, Nh, block);
         return;

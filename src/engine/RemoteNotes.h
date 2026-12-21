@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/NoteFinePitch.h"
 #include "core/Song.h"
 #include <juce_core/juce_core.h>
 #include <array>
@@ -166,7 +167,7 @@ inline Note fromValue (const juce::var& value, std::size_t channels)
     n.velocity = (float) detail::number (value, "velocity", 0, 1);
     n.pan = (float) detail::number (value, "pan", -1, 1);
     n.muted = detail::boolean (value, "muted");
-    n.finePitch = (float) detail::number (value, "finePitch", -120, 120);
+    n.finePitch = (float) detail::number (value, "finePitch", -finepitch::maxCents, finepitch::maxCents); // (FL's ±1200, round 191z)
     n.slide = detail::boolean (value, "slide");
     n.porta = detail::boolean (value, "porta");
     n.release = (float) detail::number (value, "release", 0, 1);

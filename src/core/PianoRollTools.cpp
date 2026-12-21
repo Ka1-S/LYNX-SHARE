@@ -1,4 +1,5 @@
 #include "core/PianoRollTools.h"
+#include "core/NoteFinePitch.h"
 
 #include <algorithm>
 #include <bit>
@@ -89,7 +90,7 @@ void blendLevels (Note& n, const ScoreNote& t, const LevelStrengths& s)
     n.velocity = std::clamp (blend (n.velocity, velocityTarget, s.velocity), 0.0f, 1.0f);
     n.pan = std::clamp (blend (n.pan, t.pan + n.pan, s.pan), -1.0f, 1.0f);
     n.release = std::clamp (blend (n.release, t.release + (n.release - 0.5f), s.release), 0.0f, 1.0f);
-    n.finePitch = std::clamp (blend (n.finePitch, t.finePitch + n.finePitch, s.pitch), -120.0f, 120.0f);
+    n.finePitch = finepitch::clampCents (blend (n.finePitch, t.finePitch + n.finePitch, s.pitch));
     n.modX = std::clamp (blend (n.modX, t.modX + (n.modX - 128.0f / 255.0f), s.modX), 0.0f, 1.0f);
     n.modY = std::clamp (blend (n.modY, t.modY + (n.modY - 128.0f / 255.0f), s.modY), 0.0f, 1.0f);
 }
@@ -186,7 +187,7 @@ std::optional<Score> parseScore (std::span<const std::uint8_t> bytes)
                 n.velocity = velocity / 128.0f;
                 n.pan = std::clamp ((pan - 64) / 64.0f, -1.0f, 1.0f);
                 n.release = release / 128.0f;
-                n.finePitch = (float) std::clamp (fine - 120, -120, 120);
+                n.finePitch = finepitch::ofFlByte (fine); // (10 cents a step, issue #540)
                 n.modX = modX / 255.0f;
                 n.modY = modY / 255.0f;
                 score.notes.push_back (n);
@@ -220,7 +221,7 @@ std::vector<Note> notesFromScore (const Score& score, int channel)
         n.velocity = std::clamp (s.velocity, 0.0f, 1.0f);
         n.pan = std::clamp (s.pan, -1.0f, 1.0f);
         n.release = std::clamp (s.release, 0.0f, 1.0f);
-        n.finePitch = std::clamp (s.finePitch, -120.0f, 120.0f);
+        n.finePitch = finepitch::clampCents (s.finePitch);
         n.modX = std::clamp (s.modX, 0.0f, 1.0f);
         n.modY = std::clamp (s.modY, 0.0f, 1.0f);
         n.colour = std::clamp (s.colour, 0, noteColourCount - 1);
@@ -285,7 +286,7 @@ std::vector<std::uint8_t> writeScore (const std::vector<Note>& notes)
         r32 ((std::uint32_t) std::max<std::int64_t> (1, n.length));
         r16 (std::clamp (n.key, 0, 127));
         r16 (std::clamp (n.group, 0, 0xFFFF));
-        records.push_back ((std::uint8_t) byteOf (120.0 + n.finePitch, 0, 240));
+        records.push_back ((std::uint8_t) finepitch::flByteOf (n.finePitch));
         records.push_back (0); // repeats
         records.push_back ((std::uint8_t) byteOf (n.release * 128.0, 0, 128));
         records.push_back ((std::uint8_t) ((std::clamp (n.colour, 0, 15)) | (n.porta ? 0x10 : 0) | (n.muted ? 0x20 : 0)));

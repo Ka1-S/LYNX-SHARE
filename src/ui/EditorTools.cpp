@@ -1,3 +1,4 @@
+#include "core/NoteFinePitch.h"
 #include "core/LayoutStyle.h"
 #include "engine/SafeText.h"
 #include "ui/Motion.h"
@@ -1131,7 +1132,7 @@ public:
         addRow (velocity, TR_NOOP ("Velocity"), 0.0, 100.0, "%");
         addRow (pan, TR_NOOP ("Pan"), -100.0, 100.0, "");
         addRow (release, TR_NOOP ("Release"), 0.0, 100.0, "%");
-        addRow (finePitch, TR_NOOP ("Fine pitch"), -120.0, 120.0, " ct");
+        addRow (finePitch, TR_NOOP ("Fine pitch"), -(double) finepitch::maxCents, (double) finepitch::maxCents, " ct"); // (FL's ±1200, issue #540)
         addRow (modX, TR_NOOP ("Mod X"), 0.0, 100.0, "%");
         addRow (modY, TR_NOOP ("Mod Y"), 0.0, 100.0, "%");
         // FL's Note properties' REPEAT (issue #208, core/NoteRepeat.h): the note struck again at one of FL's rates

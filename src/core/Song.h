@@ -2163,7 +2163,7 @@ struct Note
     int key = 60;             // MIDI; 60 = C4 (FL's C5)
     float velocity = 0.78f;   // 0..1
     float pan = 0.0f;         // -1..1 (per note, as in FL)
-    float finePitch = 0.0f;   // cents of a semitone, -120..120
+    float finePitch = 0.0f;   // cents, -1200..1200 as FL (core/NoteFinePitch.h; ±120 before round 191z)
     bool muted = false;       // disabled note (does not play, stays in the pattern)
     bool slide = false;       // glides the sounding note to this pitch (without retriggering), as in FL
     bool porta = false;       // inverts the channel's porta on this note (the note glides from the previous one; as in FL)

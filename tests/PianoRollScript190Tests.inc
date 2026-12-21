@@ -123,7 +123,8 @@ TEST (prscript190_reference_example_and_what_survives)
 
 TEST (prscript190_score_values_and_units)
 {
-    // PPQ and the time signature, FL's units (pan 0..1 with 0.5 = centre, pitchofs = fine pitch), Note() defaults
+    // PPQ and the time signature, FL's units (pan 0..1 with 0.5 = centre, pitchofs = fine pitch in FL's 10-cent steps:
+    // -30 cents = -3, round 191z / issue #540), Note() defaults
     auto p = prscript190::pattern();
     p.notes[0].pan = -1.0f;
     p.notes[0].finePitch = -30.0f;
@@ -143,7 +144,7 @@ TEST (prscript190_score_values_and_units)
                                         p);
     CHECK (prscript190::done (r));
     const auto expected = std::to_string (lynx::ppq) + " 4 4 4 0 " + std::to_string (3 * lynx::ppq + lynx::ppq / 2) + "\n"
-                          "60 0 " + std::to_string (lynx::ppq / 2) + " 0.0 -30 0.25 5 True False False 0\n"
+                          "60 0 " + std::to_string (lynx::ppq / 2) + " 0.0 -3 0.25 5 True False False 0\n"
                           "0 0 0 0.5 0.78125 0.5 0 0 0 False\n"
                           "128 128\n"
                           "None None (0, -1) 1\n"
