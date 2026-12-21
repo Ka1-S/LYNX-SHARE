@@ -6271,7 +6271,7 @@ public:
                                               twoLineRoom());
         const auto smallFace = theme::font (theme::px (9.0f), compactLook);
         // every one-line caption shares one centre line, whatever its face
-        const bool wraps = fit == textfit::CaptionFit::twoLines &&  textcache::stringWidth (smallFace, text) > (float) box.getWidth();
+        const bool wraps = fit == textfit::CaptionFit::twoLines && textcache::stringWidth (smallFace, text) > (float) box.getWidth();
         // round 190zg: longer than the 9 px face's line (one line: the text; two lines: its longest word), a smaller size
         // still, down to 7 px, before a "…" (de "WIEDERHOLEN", ru "ПОДСТРОЙКА", it "RIPETIZIONI" were cut)
         auto longest = text;
@@ -7361,7 +7361,6 @@ public:
             mainPitch.setBounds (line.removeFromLeft (106));
             line.removeFromLeft (4);
             addToKey.setBounds (line.removeFromLeft (76));
-            line.removeFromLeft (0);
             fineTune->setBounds (line.getX() - 2, strip.getY(), 58, knobH);
             rootKeys.setBounds (rootRow.reduced (4, 2));
         }

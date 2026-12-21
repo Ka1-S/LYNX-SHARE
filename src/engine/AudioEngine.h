@@ -789,13 +789,17 @@ public:
         lowDisk,           // little room left on the recordings drive (detail = minutes)
         recordSafe,        // the insert (track) is record safe: not armed
         framesLost,        // the disk could not keep up: frames became silence (detail = how many)
-        failed             // the driver refused (detail = its message) or a file could not be written
+        failed             // the driver refused (detail = its message) or a file could not be written (then `file`)
     };
     struct RecordingNotice
     {
         InputIssue issue = InputIssue::none;
         int track = 0;
         juce::String detail;
+        // round 191s: a take's file that could not be created or written, and the system's code of the failed call (0: none
+        // kept): the UI explains a refused folder (ui/WriteBlockedDialog.h)
+        juce::File file;
+        writeblock::OsError osError;
     };
     // Opens the input of the current driver: `deviceName` (separate-input drivers; empty = the one chosen in
     // Settings, else the default), all of its channels. UI thread.
@@ -2187,6 +2191,7 @@ private:
     juce::TimeSliceThread recordThread { "LYNX recording" };
     RecordingNotice recordingNotice;
     void notify (InputIssue issue, int track = 0, const juce::String& detail = {});
+    void notifyFileFailed (int track, const juce::String& detail, const juce::File& file, writeblock::OsError error); // (round 191s)
     // One take being recorded (round 163): the audio thread pushes into `stream`, the recording thread drains it
     // into `writer` (crash-safe WAV). Shared by the UI (start/finish), the audio thread (raw pointer under
     // takeLock) and the recording thread (drainer list under drainLock).

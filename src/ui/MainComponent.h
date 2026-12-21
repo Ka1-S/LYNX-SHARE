@@ -481,6 +481,10 @@ public:
     void newProjectForCheck() { newProject (false); }
     juce::Button& openButtonForCheck() { return openButton; }
     juce::Component* discardQuestionForCheck() const { return discardQuestion.getComponent(); }
+    // round 191s: a recording the system refused (the notice the engine sends), the folder recordings go to now
+    bool explainRecordingFailureForCheck (const AudioEngine::RecordingNotice& notice) { return explainRecordingFailure (notice); }
+    juce::File recordingFolderForCheck() const { return recordingFolderFor (currentFile); }
+    void setRecordingFolderOverrideForCheck (const juce::File& folder) { recordingFolderOverride = folder; }
     // issue #479 (round 190yr): why turning the Swing knob changes nothing in this song ("" when it does, or no notes)
     static juce::String swingSilentReason (const Song& song);
     juce::Component& panelButtonForSnapshot (workspace::Panel p) { return panelButtons[(std::size_t) p]; }
@@ -910,6 +914,13 @@ private:
     void showProjectFiles191k(); // round 191k-B (191h D4): File › Project files... (ui/ProjectFilesWindow.h)
     void saveToNewProjectFolder();                    // FL's File › "Save to new project folder..."
     juce::File recordingFolderFor (const juce::File& projectFile) const;
+    // Round 191s (Discord, a take Windows did not let LYNX write): a recording, save or export the system refused says why
+    // (ui/WriteBlockedDialog.h). True when the explaining dialog was shown; false: the caller shows its short message.
+    // "Choose another folder": recordings go to the folder picked (recordingFolderOverride, this session), a save opens
+    // Save as, an export the Export window.
+    bool explainRecordingFailure (const AudioEngine::RecordingNotice& notice);
+    bool explainSaveFailure (const juce::File& file, const juce::String& error);
+    juce::File recordingFolderOverride; // (round 191s: none, or the folder "Choose another folder" picked)
     std::vector<std::string> savedSamples;            // samples of the project as it is on disk (when last unmodified)
     bool askUnusedRecordings = true;                  // Settings › General › Backup
     bool askSaveWindow = true;                        // round 190ue: the Save as window for a new project (Settings › General › Backup)

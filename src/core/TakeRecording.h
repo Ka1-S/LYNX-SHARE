@@ -19,6 +19,7 @@
 
 #include "core/Pdc.h"
 #include "core/Recorder.h"
+#include "core/WriteBlock.h"
 
 namespace lynx::takes
 {
@@ -327,6 +328,8 @@ public:
     bool isOpen() const noexcept { return file != nullptr; }
     std::int64_t frames() const noexcept { return written; }
     const std::string& error() const noexcept { return problem; }
+    // round 191s: the system's error code of the failed open / write (core/WriteBlock.h), 0 when none
+    writeblock::OsError osError() const noexcept { return systemError; }
 
 private:
     bool writeHeader();
@@ -338,6 +341,7 @@ private:
     std::int64_t sinceDurable = 0, durableFrames = 5 * 48000; // (round 190pz)
     std::vector<unsigned char> buffer;
     std::string problem;
+    writeblock::OsError systemError;
 };
 
 // A WAV whose header lengths don't match the file (left by a crash while recording): sets them from the file's size.

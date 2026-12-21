@@ -7,6 +7,7 @@
 #include "core/WorkClock.h" // (issue #498)
 #include "core/PluginTitle.h" // round 190zs (#522)
 #include "core/InputExtras.h" // round 190yw
+#include "core/WriteBlock.h" // round 191s
 #include "core/GaplessMp3.h" // round 190zb_c (G-audioDecode bc876b)
 #include "core/ClipCues.h" // (issues #376, #377)
 #include "ui/Theme.h" // (issue #422)
@@ -353,6 +354,8 @@ bool readUiOption (const juce::String& key, bool on)
         outputguard::enabled().store (on);
     else if (key == "loopGuard") // issue #468 (round 191m, LYNX extra, on)
         loopguard::enabled().store (on);
+    else if (key == "explainBlockedWrites") // round 191s (LYNX extra, on)
+        writeblock::explain = on;
     else if (key == "automatedSlotFade") // round 190zk (190zh decision 1, LYNX extra, on)
         automatedSlotFade().store (on);
     else if (key == "sleepingSlots") // round 190zk (E-smartDisable a24bfd, LYNX extra, on)
@@ -493,7 +496,7 @@ juce::String uiOptionsText()
            + "\ncloneKeepsNames=" + juce::String (patternclone::keepNames() ? 1 : 0) // (round 190vq, issue #407)
            // (round 190wm: issues #456, #476, #467, #468)
            + "\nuniqueClonesChannels=" + juce::String (patternclone::uniqueClonesChannels() ? 1 : 0) + "\nioOneClick=" + juce::String (trackheader::ioOneClick() ? 1 : 0)
-           + "\nsimpleFxCount=" + juce::String (simpletracks::fxShowsCount ? 1 : 0) + "\noutputGuard=" + juce::String (outputguard::enabled().load() ? 1 : 0) + "\nloopGuard=" + juce::String (loopguard::enabled().load() ? 1 : 0)
+           + "\nsimpleFxCount=" + juce::String (simpletracks::fxShowsCount ? 1 : 0) + "\noutputGuard=" + juce::String (outputguard::enabled().load() ? 1 : 0) + "\nloopGuard=" + juce::String (loopguard::enabled().load() ? 1 : 0) + "\nexplainBlockedWrites=" + juce::String (writeblock::explain ? 1 : 0)
            + "\nautomatedSlotFade=" + juce::String (automatedSlotFade().load() ? 1 : 0) // (round 190zk)
            + "\nsleepingSlots=" + juce::String (mixerops::showSleepingSlots().load() ? 1 : 0) // (round 190zk)
            + "\nselectToolResizes=" + juce::String (gesture::selectToolResizes() ? 1 : 0) // (round 190sr, issue #273)
@@ -787,6 +790,8 @@ std::optional<bool> extraOn (std::string_view id)
         return outputguard::enabled().load();
     if (id == "audio.loopGuard") // round 191m (issue #468)
         return loopguard::enabled().load();
+    if (id == "files.explainBlockedWrites") // round 191s
+        return writeblock::explain;
     if (id == "mixer.automatedSlotFade") // round 190zk (190zh decision 1)
         return automatedSlotFade().load();
     if (id == "mixer.sleepingSlots") // round 190zk (E-smartDisable a24bfd)
@@ -1029,6 +1034,8 @@ bool setExtra (std::string_view id, bool on)
         outputguard::enabled().store (on);
     else if (id == "audio.loopGuard") // round 191m (issue #468)
         loopguard::enabled().store (on);
+    else if (id == "files.explainBlockedWrites") // round 191s
+        writeblock::explain = on;
     else if (id == "mixer.automatedSlotFade") // round 190zk (190zh decision 1)
         automatedSlotFade().store (on);
     else if (id == "mixer.sleepingSlots") // round 190zk (E-smartDisable a24bfd)

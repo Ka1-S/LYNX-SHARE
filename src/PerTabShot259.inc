@@ -217,6 +217,18 @@
             }
             else
                 st->check ("a Sampler channel window", false);
+            // round 191s (PR #492's pair shots): the audio clip channel, FL's two tabs (Sample, the wrench)
+            int audioClip = -1;
+            for (const auto& [channel, kind] : channels)
+                if (kind == InstrumentKind::audioClip)
+                    audioClip = channel;
+            if (auto w = audioClip >= 0 ? makeChannelWindowForShot (engine, audioClip, 0) : nullptr)
+            {
+                savePng (shot::snapshot (*w), shot::fileName (prefix + "-audioclip-tab0.png"));
+                showChannelWindowTab (*w, -1);
+                savePng (shot::snapshot (*w), shot::fileName (prefix + "-audioclip-misc.png"));
+                showChannelWindowTab (*w, 0);
+            }
             windowplaces::fromVar ({});
             st->engine->setSong (Song::makeDefault());
         }

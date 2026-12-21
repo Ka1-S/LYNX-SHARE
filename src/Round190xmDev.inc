@@ -155,9 +155,10 @@
                 graph->mouseDown (Xm190Kit::event (*graph, p2, right));
                 Xm190Kit::settle (60);
                 kit.snap (*editor, {}, "472-fpc-envelope");
-                // (the menu's window needs a showing editor: the graph notes the menu it built — FL's PointMenu: 21 entries and headers)
+                // (the menu's window needs a showing editor: the graph notes the menu it built — FL's PointMenu: 22 entries and headers,
+                // with round 191s's Type in value...)
                 const auto items = (int) graph->getProperties().getWithDefault ("lynxPointMenuItems", 0);
-                kit.check ("472 a right click on a point opens its menu", items == 21 && volumeEnv().points.size() == 4, juce::String (items));
+                kit.check ("472 a right click on a point opens its menu", items == 22 && volumeEnv().points.size() == 4, juce::String (items));
                 Xm190Kit::closeModals();
 
                 // the edited kit is what the channel plays: FPC's pads with the envelope on
