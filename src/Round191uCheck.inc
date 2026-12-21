@@ -117,7 +117,8 @@
             pump191u();
             const auto& song = engine.getSong();
             check ("a1 " + tag + ": Enter on Helix adds " + (style == layoutstyle::Style::simple ? "a track" : "a channel"),
-                   ran && song.channels.size() == channels + 1 && song.channels.back().name.find ("Helix") != std::string::npos
+                   ran && song.channels.size() == channels + 1
+                       && (style == layoutstyle::Style::simple || song.channels.back().name.find ("Helix") != std::string::npos) // (a Simple track names its channel after the track)
                        && (style != layoutstyle::Style::simple || instrumentTracks() == tracksBefore + 1),
                    juce::String ((int) song.channels.size()) + " channels, " + juce::String (instrumentTracks()) + " instrument tracks (" + juce::String (tracksBefore) + " before)");
         }
