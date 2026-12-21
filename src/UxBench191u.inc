@@ -12,6 +12,14 @@
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         ui::motion::enabled() = false;
         runs = juce::jmax (3, runs);
+        // LYNX_UXBENCH_FLEXACT=1: the package's visible extras off and FL-exact menus (what the FL-exact preset gives),
+        // for the "same content as RC-3" comparison (the palette's own rows stay: they are not an extra)
+        const auto flExact = juce::SystemStats::getEnvironmentVariable ("LYNX_UXBENCH_FLEXACT", {}) == "1";
+        if (flExact)
+        {
+            discover::menusFlExact = true;
+            discover::searchField = discover::lynxCategory = discover::startSuggestions = discover::layoutSwitch = false;
+        }
         const lynx::platform::ThreadInstructions counter;
         juce::String report;
         report << "uxbench191u runs=" << runs << " counter=" << (counter.available() ? "on" : "off") << "\n";
