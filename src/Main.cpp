@@ -310,6 +310,8 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
 #include "ui/GeneratorPresetMenu.h"
 #include "core/GeneratorPresets.h"
 #include "ui/PluginWindow.h"
+#include "core/Discover.h" // round 191u
+#include "core/FeatureMap.h" // round 191u
 #include "platform/NativeEmbed.h"
 #include "ui/Motion.h"
 #include "ui/ShotShowing.h"
@@ -2937,6 +2939,37 @@ public:
                 result = "FAILED";
             }
             juce::File (args[args.indexOf ("--round191dBtest") + 1].unquoted()).replaceWithText (log + "round191dB=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--uxbench191u")) // round 191u: start page, toolbar, menus and palette build / paint (src/UxBench191u.inc)
+        {
+            const auto i = args.indexOf ("--uxbench191u");
+            setApplicationReturnValue (uxBench191u (juce::File (args[i + 1].unquoted()), i + 2 < args.size() ? args[i + 2].getIntValue() : 15) ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round191ushot")) // round 191u: the discoverability package's pictures (src/Round191uCheck.inc)
+        {
+            setApplicationReturnValue (round191uShot (args[args.indexOf ("--round191ushot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round191utest")) // round 191u: the discoverability package (src/Round191uCheck.inc)
+        {
+            const auto i = args.indexOf ("--round191utest");
+            juce::String log, result;
+            try
+            {
+                result = round191uCheck (log);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round191u=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -14820,6 +14853,8 @@ private:
         const auto round191mResult = LYNX_SELFTEST_CHECK (round191mCheck (round191mLog));
         juce::String round191nLog; // round 191n: #538 MIDI recorded into the armed track's clip (src/Round191nCheck.inc)
         const auto round191nResult = LYNX_SELFTEST_CHECK (round191nCheck (round191nLog));
+        juce::String round191uLog; // round 191u: the discoverability package (src/Round191uCheck.inc)
+        const auto round191uResult = LYNX_SELFTEST_CHECK (round191uCheck (round191uLog));
         juce::String round191dBLog; // round 191d sub-round B: Cancel stops a project's reading (src/Round191dBCheck.inc)
         const auto round191dBResult = LYNX_SELFTEST_CHECK (round191dBCheck (round191dBLog));
         juce::String round191kcLog; // round 191k-C: Facet EQ band dynamics / Velocity slot in the .lynx, the 0.1.26 copy (src/Round191kCCheck.inc)
@@ -16661,6 +16696,7 @@ private:
                         && round191jResult == "OK" // (round 191j)
                         && round191mResult == "OK" // (round 191m)
                         && round191nResult == "OK" // (round 191n)
+                        && round191uResult == "OK" // (round 191u)
                         && round191kcResult == "OK" // (round 191k-C)
                         && round191fResult == "OK" // (round 191f, fix 491)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
@@ -16804,6 +16840,7 @@ private:
                << "round191j=" << round191jResult << (round191jResult == "OK" ? juce::String() : " | " + round191jLog.replace ("\n", "; ")) << "\n"
                << "round191m=" << round191mResult << (round191mResult == "OK" ? juce::String() : " | " + round191mLog.replace ("\n", "; ")) << "\n"
                << "round191n=" << round191nResult << (round191nResult == "OK" ? juce::String() : " | " + round191nLog.replace ("\n", "; ")) << "\n"
+               << "round191u=" << round191uResult << (round191uResult == "OK" ? juce::String() : " | " + round191uLog.replace ("\n", "; ")) << "\n"
                << "round191kc=" << round191kcResult << (round191kcResult == "OK" ? juce::String() : " | " + round191kcLog.replace ("\n", "; ")) << "\n"
                << "round191f=" << round191fResult << (round191fResult == "OK" ? juce::String() : " | " + round191fLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
@@ -28194,6 +28231,8 @@ private:
 #include "Round191jCheck.inc" // round 191j: issues #532 (names that are not UTF-8), #533 (shortcuts with a menu open), #531 ("Infinite")
 #include "Round191mCheck.inc" // round 191m: issues #468 (the input loop guard), #519 (the wheel on Settings sliders), #517 (an upload at quit)
 #include "Round191nCheck.inc" // round 191n: issue #538 (MIDI recorded into the armed track's clip)
+#include "Round191uCheck.inc" // round 191u: the discoverability package (Work like, Layout in View, What's new, pop-out)
+#include "UxBench191u.inc" // round 191u: the package's perf bench (start page, toolbar, menus, palette)
 #include "Round191kCCheck.inc" // round 191k-C: the project-file parts of 191k-6 / 191k-7 and the 0.1.26 target
 #include "Round191fCheck.inc" // round 191f: JUCE fix 491, quitting with a native file dialog open
 #include "Round190ylCheck.inc" // round 190yl: audit B7 / B8 and 190vp's S owner questions

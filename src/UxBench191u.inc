@@ -1,0 +1,73 @@
+    // Round 191u (perf gate of the discoverability package): LYNX --uxbench191u <report> [runs]. Off screen, no project, a
+    // fresh MainComponent at 1920 x 1080 in each layout: the instructions and wall time of
+    //  - the start page's full paint (its overlay, as showStartPage makes it),
+    //  - the menu bar and toolbar strip's paint (the top 72 px of the window),
+    //  - building each menu of the bar (what a click on its name does before the menu shows),
+    //  - building the command palette's list, and opening the palette (its footer, with the item count, is logged).
+    // Each cell: the median of `runs` (default 15) after two warm-ups. Written so that it builds on RC-3 (3873b444e9) too:
+    // the "before" side is the same file on that commit.
+    bool uxBench191u (const juce::File& reportFile, int runs)
+    {
+        using namespace lynx;
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        ui::motion::enabled() = false;
+        runs = juce::jmax (3, runs);
+        const lynx::platform::ThreadInstructions counter;
+        juce::String report;
+        report << "uxbench191u runs=" << runs << " counter=" << (counter.available() ? "on" : "off") << "\n";
+        const auto measure = [&] (const juce::String& name, const std::function<void()>& job) {
+            std::vector<double> ms;
+            std::vector<long long> ins;
+            for (int i = 0; i < runs + 2; ++i)
+            {
+                const auto i0 = counter.now();
+                const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                job();
+                const auto t1 = juce::Time::getMillisecondCounterHiRes();
+                const auto i1 = counter.now();
+                if (i < 2)
+                    continue;
+                ms.push_back (t1 - t0);
+                ins.push_back (i0 >= 0 && i1 >= 0 ? i1 - i0 : -1);
+            }
+            std::sort (ms.begin(), ms.end());
+            std::sort (ins.begin(), ins.end());
+            report << name << " instructions " << (juce::int64) ins[ins.size() / 2] << " ms " << juce::String (ms[ms.size() / 2], 3) << "\n";
+        };
+        const auto styleWas = layoutstyle::current();
+        for (const auto& [tag, style] : { std::pair<juce::String, layoutstyle::Style> { "pattern", layoutstyle::Style::pattern },
+                                          { "cliplaunch", layoutstyle::Style::clipLaunch },
+                                          { "simple", layoutstyle::Style::simple } })
+        {
+            AudioEngine engine (false);
+            MainComponent ui (engine, false);
+            ui.setSize (1920, 1080);
+            ui.setLayoutStyle (style);
+            engine.dispatchPendingMessages();
+            ui.resized();
+            measure (tag + " toolbar+menubar paint", [&ui] { (void) ui.createComponentSnapshot ({ 0, 0, ui.getWidth(), 72 }, true, 1.0f); });
+            const auto names = ui.getMenuNamesForSnapshot();
+            for (int m = 0; m < names.size(); ++m)
+                measure (tag + " menu " + names[m] + " build", [&ui, m] { (void) ui.getMenuForSnapshot (m); });
+            std::size_t count = 0;
+            measure (tag + " palette list build", [&ui, &count] { count = ui.paletteItemsForCheck().size(); });
+            report << tag << " palette items " << (int) count << "\n";
+            ui.showActionSearchForCheck();
+            engine.dispatchPendingMessages();
+            if (auto* palette = dynamic_cast<ActionSearchOverlay*> (ui.actionSearchForCheck()))
+                report << tag << " palette footer: " << palette->footerForCheck() << "\n";
+            ui.showStartPage();
+            if (auto* page = ui.setupOverlayForTest())
+            {
+                page->setBounds (ui.getLocalBounds());
+                measure (tag + " start page paint", [page] { (void) page->createComponentSnapshot (page->getLocalBounds(), true, 1.0f); });
+            }
+            else
+                report << tag << " start page: not shown\n";
+            ui.closeStartPage();
+        }
+        layoutstyle::setCurrent (styleWas);
+        report << "result=OK\n";
+        reportFile.replaceWithText (report);
+        return true;
+    }
