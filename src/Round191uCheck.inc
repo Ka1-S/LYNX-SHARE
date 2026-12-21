@@ -131,8 +131,9 @@
                            && subRows[2] == tr ("Simple (BandLab)") && subRows[subRows.size() - 1] == tr ("Work like") + " >",
                        subRows.joinIntoString (" | "));
                 discover::menusFlExact = true;
-                const auto old = menuRows191u (ui.getMenuForSnapshot (menuIndex (ui, tr ("View"))));
-                const auto* oldSub = subMenu191u (ui.getMenuForSnapshot (menuIndex (ui, tr ("View"))), tr ("Layout style"));
+                const auto oldView = ui.getMenuForSnapshot (menuIndex (ui, tr ("View"))); // (kept: the submenu lives in it)
+                const auto old = menuRows191u (oldView);
+                const auto* oldSub = subMenu191u (oldView, tr ("Layout style"));
                 discover::menusFlExact = false;
                 check ("c2 " + tag + ": FL-exact menus keep 0.1.34's Layout style in the middle, with its names",
                        ! old.isEmpty() && old[0] != head + " >" && old.contains (tr ("Layout style") + " >") && oldSub != nullptr
@@ -253,7 +254,8 @@
         }
         ui.setLayoutStyle (layoutstyle::Style::pattern);
         engine.dispatchPendingMessages();
-        if (const auto* sub = subMenu191u (ui.getMenuForSnapshot (menuIndex (tr ("Help"))), tr ("Work like")))
+        const auto helpMenu = ui.getMenuForSnapshot (menuIndex (tr ("Help"))); // (kept: the submenu lives in it)
+        if (const auto* sub = subMenu191u (helpMenu, tr ("Work like")))
             saveMenus (juce::StringArray { tr ("Work like") }, std::vector<juce::PopupMenu> { *sub }, dir.getChildFile ("r1-help-worklike.png").getFullPathName());
         // the What's new notice (0.1.35's entries after an update from 0.1.33)
         ui::clearNotices();
