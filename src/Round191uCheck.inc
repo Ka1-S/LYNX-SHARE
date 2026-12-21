@@ -269,8 +269,18 @@
                 else
                     check ("c3 " + tag + " at " + juce::String (width) + " px: the layout switch shows (" + name + (width < 1600 ? " or its icon)" : ")"),
                            shown == name || (width < 1600 && shown == "(icon)"), shown + " " + ui.layoutSwitchBoundsForCheck().toString());
-                check ("c3 " + tag + " at " + juce::String (width) + " px: the palette field still shows", ui.paletteFieldForCheck() == "field",
-                       ui.paletteFieldForCheck());
+                // (the switch is placed after the Search field, so it never takes the field's room; in Pattern the field
+                // keeps FL's 240 px for the hint, else the magnifier: Windows' fonts at 1920 px on CI)
+                const auto hintBounds = ui.getHintBarForSnapshot().getBounds();
+                const auto hintWidth = hintBounds.getWidth();
+                const auto switchBox = ui.layoutSwitchBoundsForCheck(); // (left of the field in the hint's row: its room was the hint's)
+                const auto rowRest = hintWidth + (ui.layoutSwitchForCheck().isNotEmpty() && std::abs (switchBox.getCentreY() - hintBounds.getCentreY()) < 6
+                                                      ? switchBox.getWidth() + 6 : 0);
+                check ("c3 " + tag + " at " + juce::String (width) + " px: the palette field still shows"
+                           + (style == layoutstyle::Style::pattern ? juce::String (" (or the magnifier, the hint keeping FL's 240 px)") : juce::String()),
+                       ui.paletteFieldForCheck() == "field" || (style == layoutstyle::Style::pattern && ui.paletteFieldForCheck() == "icon" && hintWidth >= 240
+                                                                                                    && rowRest + 26 + 4 < 170 + 240), // (no room for the field, 170 px at most)
+                       ui.paletteFieldForCheck() + " hint " + juce::String (hintWidth));
             }
             const auto rows = menuRows191u (ui.layoutSwitchMenuForCheck());
             check ("c3 " + tag + ": its menu: the three layouts, then Work like",
