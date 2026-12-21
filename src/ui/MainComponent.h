@@ -414,6 +414,7 @@ public:
     bool mixerShownForCheck() const { return workspace.isPanelVisible (workspace::Panel::mixer); }
     bool panelShownForCheck (workspace::Panel panel) const { return workspace.isPanelVisible (panel); } // (round 190qp)
     void hidePanelForCheck (workspace::Panel panel) { workspace.hide (panel); refreshPanelButtons(); }
+    void showPanelForCheck (workspace::Panel panel) { showPanel (panel); } // (round 191u)
     void updateOnboarding(); // the song or the view changed: the Next-3 ticks and the empty-state hint
     // --demo (ui/DemoMode.cpp): the Remote Control API's ui.* / session.* operations, run on the message thread
     juce::var handleDemoOp (const juce::String& op, const juce::var& args);
@@ -623,6 +624,7 @@ private:
     void showActionSearch (bool pinPick = false);
     std::vector<PaletteItem> commandPaletteItems(); // round 190on (P2): what the command palette lists
     void addContextMenusToPalette (std::vector<PaletteItem>& items); // round 190zg-b (K-a11yKeyboard 8571de)
+    void nameContextPluginRows (std::vector<PaletteItem>& items, std::size_t from, const juce::String& base, const juce::String& subject); // (round 191u)
     // round 191u (round 2, item a1): the plugin / guide / layout rows (built on the palette's first open, kept while the
     // stamp holds: layout, plugin count, language), Help's rows tagged as help, other apps' words on every row
     void addDiscoverPaletteItems (std::vector<PaletteItem>& items);

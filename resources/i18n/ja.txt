@@ -15947,3 +15947,7 @@ countries: jp
 "The Clip-launch layout has a clip grid with scenes and Live's keys." = "クリップ起動レイアウトには、シーンと Live のキーを備えたクリップグリッドがあります。"
 "Don't suggest again" = "今後は提案しない"
 "Did you know: {0}" = "知っていましたか: {0}"
+
+# --- Round 191u review: palette rows say what they do
+"Insert {0} before {1}" = "{1} の前に {0} を挿入"
+"Replace {0} with {1}" = "{0} を {1} に置き換え"

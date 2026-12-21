@@ -43,6 +43,8 @@ struct Entry
     bool enabled = true;   // a menu item that can't run now: listed greyed
     std::string state;     // a switch's state as shown ("on" / "off"), or ""
     std::string also = {}; // (round 191u) more words it is found by, never shown: other apps' names (synonymsFor)
+    std::string name = {}; // (round 191u) the thing it acts on, when the text says what it does ("Add Helix": "Helix"):
+                           // typing that name whole ranks it first, as a row named so would
 };
 
 inline std::string lower (std::string s)
@@ -239,13 +241,14 @@ inline int rankOf (const Entry& e, const std::string& query)
     {
         // round 191u (a1): the whole name typed ("helix" -> Helix itself, before "Helix wavetable synth"); a menu row of the
         // same name (Channel > Insert > ... > Helix) ranks as a prefix, after it
-        if (e.kind != Kind::menu && (text == q || english == q))
+        if (e.kind != Kind::menu && (text == q || english == q || (! e.name.empty() && fold (e.name) == q)))
             return 0;
         for (const auto* name : { &text, &english })
             if (initialsMatch (*name, q))
                 return 0;
-        for (const auto* name : { &text, &english })
-            if (name->compare (0, q.size(), q) == 0)
+        const auto own = fold (e.name); // ("facet" -> Add Facet EQ: a prefix of the plugin's own name, round 191u)
+        for (const auto* name : { &text, &english, &own })
+            if (! name->empty() && name->compare (0, q.size(), q) == 0)
                 return 1;
         for (const auto* name : { &text, &english })
             for (auto at = name->find (words.front()); at != std::u32string::npos; at = name->find (words.front(), at + 1))

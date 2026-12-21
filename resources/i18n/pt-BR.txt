@@ -16117,3 +16117,7 @@ countries: br
 "The Clip-launch layout has a clip grid with scenes and Live's keys." = "O layout Lançamento de clipes tem uma grade de clipes com cenas e as teclas do Live."
 "Don't suggest again" = "Não sugerir de novo"
 "Did you know: {0}" = "Você sabia: {0}"
+
+# --- Round 191u review: palette rows say what they do
+"Insert {0} before {1}" = "Inserir {0} antes de {1}"
+"Replace {0} with {1}" = "Substituir {0} por {1}"

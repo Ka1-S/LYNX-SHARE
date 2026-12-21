@@ -264,27 +264,16 @@ void MainComponent::addDiscoverPaletteItems (std::vector<PaletteItem>& items)
             };
             out.push_back (std::move (p));
         }
-        // the Tools guide's rows (LYNX's own features first; the plugins come below as plugin rows)
-        for (const auto& r : getToolsGuide().rows (false))
-        {
-            PaletteItem p;
-            p.entry.kind = actionsearch::Kind::guide;
-            p.entry.id = "guide:" + r.id;
-            p.entry.text = r.name;
-            p.entry.english = r.english;
-            p.entry.where = (tr ("Tools guide") + " > " + tr (toolsguide::groupName (r.group))).toStdString();
-            p.entry.also = r.whatEnglish + (r.keywords.empty() ? std::string() : " " + r.keywords);
-            p.run = [safe, id = r.id] { return safe != nullptr && safe->getToolsGuide().showMe (id); };
-            out.push_back (std::move (p));
-        }
         // the built-in instruments and effects (Enter adds one as this layout does)
         const auto addRow = [&out, safe] (const std::string& key, const juce::String& label, bool instrument) {
             const auto english = quickpick::builtinName (key);
             PaletteItem p;
             p.entry.kind = actionsearch::Kind::plugin;
             p.entry.id = "plugin:" + key;
-            p.entry.text = label.toStdString();
-            p.entry.english = english;
+            // (the verb first: the context menus' rows for the same plugin say Insert / Replace, round 191u review)
+            p.entry.text = tr ("Add {0}", { label }).toStdString();
+            p.entry.english = "Add " + english;
+            p.entry.name = english;
             p.entry.where = (instrument ? tr ("Instruments") : tr ("Effects")).toStdString();
             p.entry.also = std::string (instrument ? "instrument add" : "effect add") + (featuremap::isOwnPlugin (english) ? " lynx share own" : "");
             p.run = [safe, english, instrument] { return safe != nullptr && safe->addBuiltinPlugin (english, instrument); };
@@ -307,7 +296,9 @@ void MainComponent::addDiscoverPaletteItems (std::vector<PaletteItem>& items)
             PaletteItem p;
             p.entry.kind = actionsearch::Kind::plugin;
             p.entry.id = "plugin:" + ref.id;
-            p.entry.text = p.entry.english = ref.name;
+            p.entry.text = tr ("Add {0}", { str (ref.name) }).toStdString();
+            p.entry.english = "Add " + ref.name;
+            p.entry.name = ref.name;
             p.entry.where = ((type.isInstrument ? tr ("Instruments") : tr ("Effects")) + " > " + type.manufacturerName + " (" + type.pluginFormatName + ")").toStdString();
             p.entry.also = type.isInstrument ? "instrument add" : "effect add";
             p.run = [safe, ref, instrument = type.isInstrument] {
@@ -331,8 +322,22 @@ void MainComponent::addDiscoverPaletteItems (std::vector<PaletteItem>& items)
             };
             out.push_back (std::move (p));
         }
+        // the Tools guide's rows (LYNX's own features first; the plugins are the plugin rows above). After the plugin rows: a
+        // tie in rank keeps the list's order, so "lynx tune" lists Add LYNX Tune before the feature's own row (round 191u review)
+        for (const auto& r : getToolsGuide().rows (false))
+        {
+            PaletteItem p;
+            p.entry.kind = actionsearch::Kind::guide;
+            p.entry.id = "guide:" + r.id;
+            p.entry.text = r.name;
+            p.entry.english = r.english;
+            p.entry.where = (tr ("Tools guide") + " > " + tr (toolsguide::groupName (r.group))).toStdString();
+            p.entry.also = r.whatEnglish + (r.keywords.empty() ? std::string() : " " + r.keywords);
+            p.run = [safe, id = r.id] { return safe != nullptr && safe->getToolsGuide().showMe (id); };
+            out.push_back (std::move (p));
+        }
         for (auto& i : out) // (other apps' words once, here; the rows above are only copied at each opening)
-            if (const auto more = actionsearch::synonymsFor (i.entry.english); ! more.empty())
+            if (const auto more = actionsearch::synonymsFor (i.entry.name.empty() ? i.entry.english : i.entry.name); ! more.empty())
                 i.entry.also += (i.entry.also.empty() ? "" : " ") + more;
     }
     // Help's How-to cards and web pages are help rows (the same items, tagged as help); every row gets other apps' words

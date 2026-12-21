@@ -2448,14 +2448,33 @@ void MainComponent::resized()
     // (the hint column may give the overflow its room down to the menus' own width: at 1920 px the default keeps every
     // panel it kept before; only where the menus set the column's width does a panel go)
     const auto menuMin = juce::jmin (minHint, menuWidth + 8);
+    // round 191u (review): the Search field and the layout switch get their room before the optional panels. The hint
+    // column's floor is then the menus with the switch beside them (its first row) and FL's 240 px hint with the field
+    // (its second row): the output monitor shrinks and panels go to » by their priority, as for the menus; the transport's
+    // compact forms below still follow the menus' own floor (a Search field never hides the time display)
+    auto discoverFloor = 0;
+    if (toolbarLayout.visible && ! handHint)
+    {
+        if (discover::searchField)
+        {
+            paletteButton.setText (tr ("Search ( ? )"));
+            discoverFloor = 240 + juce::jmin (paletteButton.getIdealWidth (juce::jmin (h - 2, 26)), 170) + 4;
+        }
+        if (discover::layoutSwitch)
+        {
+            layoutSwitchButton.setText (tr (discover::layoutShortName (layoutStyle)));
+            discoverFloor = juce::jmax (discoverFloor, menuWidth + 8 + 12 + juce::jmin (layoutSwitchButton.getIdealWidth (juce::jmin (h, 24)), 130) + 4);
+        }
+    }
+    const auto columnMin = juce::jmax (menuMin, discoverFloor);
     for (int pass = 0; pass < 2 && toolbarLayout.visible; ++pass)
     {
-        if (! overflowList.empty() && layoutRoom == room)
+        if ((! overflowList.empty() || usedNow() + columnMin > layoutRoom) && layoutRoom == room)
         {
             layoutRoom -= ow;
             // the output monitor gives up to the button's width first (at 1920 px the default then keeps its Chord panel,
             // as FL 2026 does), down to 88 px; only then does a panel go
-            if (const auto short_ = usedNow() + menuMin - layoutRoom; short_ > 0 && visible[(std::size_t) Group::output])
+            if (const auto short_ = usedNow() + columnMin - layoutRoom; short_ > 0 && visible[(std::size_t) Group::output])
                 widths[(std::size_t) Group::output] -= juce::jlimit (0, juce::jmax (0, widths[(std::size_t) Group::output] - 88), short_);
             // round 190zg-A (K-scaling 122545, owner decision 6 = A; helper E of 190yv): FL's compact displays before a panel
             // folds: the time display and the tempo give up to 16 px (their digits shrink to fit, Toolbar.cpp), so at 1280 px
@@ -2468,7 +2487,7 @@ void MainComponent::resized()
                 tempoWidth -= fromTempo;
                 widths[(std::size_t) Group::transport] -= fromTime + fromTempo;
             }
-            toolbarlayout::dropUntilFits (visible, widths, gap, layoutRoom, menuMin, compactRecord);
+            toolbarlayout::dropUntilFits (visible, widths, gap, layoutRoom, columnMin, compactRecord);
         }
         if (visible[(std::size_t) Group::transport] && usedNow() + menuMin > layoutRoom)
         {
@@ -2496,6 +2515,8 @@ void MainComponent::resized()
     }
     if (! overflowList.empty())
         overflowArea = toolbar.removeFromRight (ow).withTrimmedLeft (6);
+    else
+        layoutRoom = room; // (round 191u: the column's floor was met without a panel going: no » button, its room back)
     panelBounds = {};
     int used = 0;
     for (int i = 0; i < toolbarlayout::groupCount; ++i)
@@ -2505,7 +2526,7 @@ void MainComponent::resized()
     // round 190qg: the Grouped look keeps the hint column near its own width, so the panels stay where they are
     const auto grouped = toolbarLayout.grouped;
     if (grouped && ! handHint)
-        hintWidth = juce::jmin (hintWidth, juce::jmax (minHint, 400));
+        hintWidth = juce::jmin (hintWidth, juce::jmax (juce::jmax (minHint, 400), discoverFloor));
     if (handHint) // round 190ss: the width set by hand (the spare room then sits before the right-end panels)
         hintWidth = juce::jlimit (juce::jmin (menuWidth + 8, layoutRoom - used), juce::jmax (menuWidth + 8, layoutRoom - used), toolbarLayout.hintWidth);
     // round 170e3: the spare room goes to useful things first (a wider output monitor, snap and pattern boxes, song
@@ -2546,7 +2567,7 @@ void MainComponent::resized()
     if (secondaryWanted > 0 && ! noTime && visible[(std::size_t) Group::transport])
     {
         const auto need = 4 + secondaryWanted;
-        const auto fromHint = [&] { return juce::jmax (0, hintWidth - juce::jmax (160, menuWidth + 8)); };
+        const auto fromHint = [&] { return juce::jmax (0, hintWidth - juce::jmax (juce::jmax (160, menuWidth + 8), discoverFloor)); };
         if (spare + fromHint() < need && visible[(std::size_t) Group::chord] && ! overflowList.empty()
             && spare + fromHint() + widths[(std::size_t) Group::chord] + gap >= need)
         {
@@ -3876,13 +3897,60 @@ void MainComponent::addContextMenusToPalette (std::vector<PaletteItem>& items)
         juce::String title;
         const auto menu = target->contextMenuForPalette (title);
         if (menu.getNumItems() > 0)
-            addMenuItems (items, menu, tr (name) + " > " + (title.isEmpty() ? tr ("Selection") : title)); // (apart from the panel menu's own rows)
+        {
+            const auto from = items.size();
+            const auto base = tr (name) + " > " + (title.isEmpty() ? tr ("Selection") : title);
+            addMenuItems (items, menu, base); // (apart from the panel menu's own rows)
+            // (the channel's name: "Channel: Kick" -> "Kick")
+            const auto prefix = tr ("Channel: {0}", { juce::String() });
+            nameContextPluginRows (items, from, base, title.startsWith (prefix) ? title.substring (prefix.length()) : title);
+        }
         std::vector<std::pair<juce::String, juce::PopupMenu>> more; // round 190zp-c: the panel's other menus for the selection
         target->moreContextMenusForPalette (more);
         for (const auto& [moreTitle, moreMenu] : more)
             if (moreMenu.getNumItems() > 0)
+            {
+                const auto from = items.size();
                 addMenuItems (items, moreMenu, tr (name) + " > " + moreTitle);
+                nameContextPluginRows (items, from, tr (name) + " > " + moreTitle, moreTitle);
+            }
     }
+}
+
+// round 191u (palette review): a plugin picked from a context menu's Insert or Replace (its LYNX SHARE group, its
+// categories, its Recent list) reads as what it does: "Insert Helix before Kick", "Replace Kick with Helix", with the
+// menu's path as its place. The same action listed twice (LYNX SHARE and its category, or Recent) stays once.
+void MainComponent::nameContextPluginRows (std::vector<PaletteItem>& items, std::size_t from, const juce::String& base, const juce::String& subject)
+{
+    const auto plain = [] (juce::String s) { return s.removeCharacters (juce::String::charToString ((juce::juce_wchar) 1) + "&").trim(); }; // (menu mnemonic marks)
+    const auto insertWord = plain (tr ("Insert")), replaceWord = plain (tr ("Replace"));
+    std::set<std::string> seen;
+    std::vector<PaletteItem> kept;
+    for (auto i = from; i < items.size(); ++i)
+    {
+        auto& e = items[i].entry;
+        const auto where = juce::String::fromUTF8 (e.where.c_str());
+        const auto leaf = juce::String::fromUTF8 (e.text.c_str());
+        if (e.kind == actionsearch::Kind::menu && where.startsWith (base + " > ") && ! leaf.startsWithChar ('(')
+            && ! leaf.contains ("...") && ! leaf.contains (juce::String::fromUTF8 ("\xe2\x80\xa6"))) // (plugins only: not Scan..., More plugins...)
+        {
+            const auto verb = plain (where.substring (base.length() + 3).upToFirstOccurrenceOf (" > ", false, false));
+            const auto englishLeaf = juce::String::fromUTF8 (e.english.c_str());
+            if (verb == insertWord || verb == replaceWord)
+            {
+                const auto insert = verb == insertWord;
+                e.text = (insert ? tr ("Insert {0} before {1}", { leaf, subject }) : tr ("Replace {0} with {1}", { subject, leaf })).toStdString();
+                e.english = (insert ? "Insert " + englishLeaf + " before " + subject : "Replace " + subject + " with " + englishLeaf).toStdString();
+                e.where = base.toStdString(); // (no Entry::name: a menu row ranks after the plugin's own row and its guide row)
+                if (! seen.insert (e.text).second)
+                    continue; // (the same action, listed again)
+            }
+        }
+        kept.push_back (std::move (items[i]));
+    }
+    items.resize (from);
+    for (auto& k : kept)
+        items.push_back (std::move (k));
 }
 
 std::vector<PaletteItem> MainComponent::commandPaletteItems()

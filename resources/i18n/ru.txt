@@ -15944,3 +15944,7 @@ countries: ru by kz
 "The Clip-launch layout has a clip grid with scenes and Live's keys." = "В раскладке Clip-launch есть сетка клипов со сценами и клавишами Live."
 "Don't suggest again" = "Больше не предлагать"
 "Did you know: {0}" = "Знаете ли вы: {0}"
+
+# --- Round 191u review: palette rows say what they do
+"Insert {0} before {1}" = "Вставить {0} перед {1}"
+"Replace {0} with {1}" = "Заменить {0} на {1}"

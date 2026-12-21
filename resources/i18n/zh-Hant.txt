@@ -15943,3 +15943,7 @@ countries: tw hk mo
 "The Clip-launch layout has a clip grid with scenes and Live's keys." = "片段啟動版面有帶場景的片段格線，並支援 Live 的按鍵。"
 "Don't suggest again" = "不再建議"
 "Did you know: {0}" = "你知道嗎：{0}"
+
+# --- Round 191u review: palette rows say what they do
+"Insert {0} before {1}" = "在 {1} 前插入 {0}"
+"Replace {0} with {1}" = "將 {0} 取代為 {1}"

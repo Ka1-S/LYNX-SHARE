@@ -15947,3 +15947,7 @@ countries: kr
 "The Clip-launch layout has a clip grid with scenes and Live's keys." = "클립 실행 레이아웃에는 장면과 Live의 키가 있는 클립 그리드가 있습니다."
 "Don't suggest again" = "다시 제안하지 않기"
 "Did you know: {0}" = "알고 계셨나요: {0}"
+
+# --- Round 191u review: palette rows say what they do
+"Insert {0} before {1}" = "{1} 앞에 {0} 삽입"
+"Replace {0} with {1}" = "{0}을(를) {1}(으)로 교체"

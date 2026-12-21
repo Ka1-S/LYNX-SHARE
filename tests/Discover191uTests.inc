@@ -168,6 +168,26 @@ TEST (discover191u_palette_words)
     CHECK (find (rows, "melodyne").size() == 1);
 }
 
+TEST (discover191u_palette_verb_rows)
+{
+    using namespace lynx::actionsearch;
+    // (round 191u review) the plugin row says what it does ("Add Helix") and still ranks first for the plugin's name; a
+    // context menu row that names it ("Replace Kick with Helix") comes after the guide row named after it
+    std::vector<Entry> rows (3);
+    rows[0].kind = Kind::menu;
+    rows[0].text = rows[0].english = "Replace Kick with Helix";
+    rows[0].where = "Channel rack > Channel: Kick";
+    rows[1].kind = Kind::guide;
+    rows[1].text = rows[1].english = "Helix wavetable synth";
+    rows[2].kind = Kind::plugin;
+    rows[2].text = rows[2].english = "Add Helix";
+    rows[2].name = "Helix";
+    const auto found = find (rows, "helix");
+    CHECK (found.size() == 3 && found[0] == 2 && found[1] == 1 && found[2] == 0);
+    const auto prefix = find (rows, "heli"); // (a prefix of the plugin's name ranks as one of the row's text)
+    CHECK (prefix.size() == 3 && prefix[0] == 1 && prefix[1] == 2);
+}
+
 TEST (discover191u_own_plugins)
 {
     using namespace lynx::featuremap;

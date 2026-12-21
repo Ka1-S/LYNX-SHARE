@@ -93,10 +93,74 @@
             check ("a1 " + tag + ": plugin, guide, help and layout rows (" + juce::String ((int) entries.size()) + " rows, " + juce::String (ms, 1) + " ms)",
                    kinds[0] > 20 && kinds[1] > 20 && kinds[2] > 3 && kinds[3] == 3,
                    juce::String (kinds[0]) + "/" + juce::String (kinds[1]) + "/" + juce::String (kinds[2]) + "/" + juce::String (kinds[3]));
-            check ("a1 " + tag + ": \"helix\" finds the instrument first", firstFor ("helix").rfind ("Helix (plugin:", 0) == 0, firstFor ("helix"));
+            check ("a1 " + tag + ": \"helix\" finds the instrument first", firstFor ("helix").rfind ("Add Helix (plugin:", 0) == 0, firstFor ("helix"));
+            // (round 191u review) each row says what it does: Add <plugin> first, then its guide row, then the selection's
+            // Insert / Replace rows, each action once; no row is the plugin's bare name
+            for (const auto& [q, plugin] : { std::pair<std::string, std::string> { "helix", "Helix" }, { "facet", "Facet EQ" }, { "lynx tune", "LYNX Tune" } })
+            {
+                const auto found = actionsearch::find (entries, q);
+                std::set<std::string> seen;
+                bool once = true, verbs = true, bare = false;
+                int insertRows = 0, replaceRows = 0;
+                for (const auto i : found)
+                {
+                    const auto& e = entries[(std::size_t) i];
+                    if (e.kind != actionsearch::Kind::menu)
+                        continue;
+                    once = once && seen.insert (e.english + "|" + e.where).second;
+                    bare = bare || e.english == plugin;
+                    if (juce::String (e.where).contains (": "))
+                    {
+                        const auto ins = e.english.rfind ("Insert " + plugin, 0) == 0, rep = e.english.rfind ("Replace ", 0) == 0 && juce::String (e.english).endsWith (" with " + plugin);
+                        insertRows += ins ? 1 : 0;
+                        replaceRows += rep ? 1 : 0;
+                        verbs = verbs && (ins || rep || juce::String (e.english).containsIgnoreCase (plugin) == false);
+                    }
+                }
+                const auto first = found.empty() ? std::string() : entries[(std::size_t) found[0]].english;
+                const auto second = found.size() < 2 ? std::string() : entries[(std::size_t) found[1]].english;
+                const auto pattern = style == layoutstyle::Style::pattern && plugin == "Helix"; // (the selected channel's menu)
+                check ("a1 " + tag + ": \"" + juce::String (q) + "\" lists Add " + juce::String (plugin) + " first" + (plugin == "Helix" ? ", then what it is" : "")
+                           + ", each action once, verb first" + (pattern ? " (Insert / Replace on Kick)" : ""),
+                       first == "Add " + plugin && (plugin != "Helix" || second == "Helix wavetable synth") && once && verbs && ! bare
+                           && (! pattern || (insertRows == 1 && replaceRows == 1)),
+                       juce::String (topFor (q, 8)) + " [" + juce::String (insertRows) + " insert, " + juce::String (replaceRows) + " replace]");
+            }
             check ("a1 " + tag + ": \"auto-tune\" finds LYNX Tune in the first five", topFor ("auto-tune", 5).find ("LYNX Tune") != std::string::npos, topFor ("auto-tune", 5));
             check ("a1 " + tag + ": \"pro-q\" finds Facet EQ in the first five", topFor ("pro-q", 5).find ("Facet EQ") != std::string::npos, topFor ("pro-q", 5));
             check ("a1 " + tag + ": \"session view\" finds the clip grid in the first five", juce::String (topFor ("session view", 5)).containsIgnoreCase ("clip"), topFor ("session view", 5));
+            if (style == layoutstyle::Style::pattern)
+            {
+                // (round 191u review) effects the same way: the Mixer's selected slot gives "Replace Slot 1 with Facet EQ",
+                // once (its LYNX SHARE group and its category list it twice), after Add Facet EQ
+                ui.showPanelForCheck (workspace::Panel::mixer);
+                auto& mixer = ui.getMixerForSnapshot();
+                mixer.selectTrack (1);
+                engine.editSong ([] (Song& song) {
+                    if (song.mixer.size() > 1)
+                        song.mixer[1].effects.push_back (EffectSlot {});
+                });
+                engine.dispatchPendingMessages();
+                pump191u();
+                mixer.selectSlot (0);
+                std::vector<actionsearch::Entry> withSlot;
+                for (const auto& i : ui.paletteItemsFullForCheck())
+                    withSlot.push_back (i.entry);
+                const auto found = actionsearch::find (withSlot, "facet");
+                const auto replace = tr ("Replace {0} with {1}", { tr ("Slot {0}", { juce::String (1) }), "Facet EQ" }).toStdString();
+                int replaceRows = 0;
+                std::string top;
+                for (std::size_t i = 0; i < found.size(); ++i)
+                {
+                    const auto& e = withSlot[(std::size_t) found[i]];
+                    replaceRows += e.text == replace ? 1 : 0;
+                    if (i < 4)
+                        top += (i > 0 ? " | " : "") + e.text + (e.kind == actionsearch::Kind::menu ? " (" + e.where + ")" : "");
+                }
+                check ("a1 pattern: a selected Mixer slot: \"facet\" lists Add Facet EQ first and \"" + juce::String (replace) + "\" once",
+                       ! found.empty() && withSlot[(std::size_t) found[0]].english == "Add Facet EQ" && replaceRows == 1,
+                       juce::String (top) + " [" + juce::String (replaceRows) + " replace]");
+            }
             if (style == layoutstyle::Style::clipLaunch)
                 continue;
             // Enter on Helix: a channel (Pattern) or a track (Simple)
@@ -257,30 +321,17 @@
                 ui.resized();
                 const auto name = tr (discover::layoutShortName (style));
                 const auto shown = ui.layoutSwitchForCheck();
+                const auto hint = ui.getHintBarForSnapshot().getBounds();
                 if (style == layoutstyle::Style::pattern)
-                {
-                    // (FL's hint bar keeps its 240 px: by the menus when they leave room, else left of the Search field as
-                    // its name or its icon; hidden only when even the icon would take the hint under 240 px)
-                    const auto hint = ui.getHintBarForSnapshot().getBounds();
-                    check ("c3 pattern at " + juce::String (width) + " px: the switch (" + name + " or its icon) where FL's hint bar keeps 240 px",
-                           hint.getWidth() >= 240 && (shown == name || shown == "(icon)" || (shown.isEmpty() && hint.getWidth() < 240 + 30)),
-                           shown + " " + ui.layoutSwitchBoundsForCheck().toString() + " hint " + hint.toString());
-                }
+                    // (round 191u review: the field and the switch get their room before the optional panels, which go
+                    // to » by their priority; FL's hint bar keeps its 240 px)
+                    check ("c3 pattern at " + juce::String (width) + " px: the switch shows (" + name + ") and FL's hint bar keeps 240 px",
+                           shown == name && hint.getWidth() >= 240, shown + " " + ui.layoutSwitchBoundsForCheck().toString() + " hint " + hint.toString());
                 else
                     check ("c3 " + tag + " at " + juce::String (width) + " px: the layout switch shows (" + name + (width < 1600 ? " or its icon)" : ")"),
                            shown == name || (width < 1600 && shown == "(icon)"), shown + " " + ui.layoutSwitchBoundsForCheck().toString());
-                // (the switch is placed after the Search field, so it never takes the field's room; in Pattern the field
-                // keeps FL's 240 px for the hint, else the magnifier: Windows' fonts at 1920 px on CI)
-                const auto hintBounds = ui.getHintBarForSnapshot().getBounds();
-                const auto hintWidth = hintBounds.getWidth();
-                const auto switchBox = ui.layoutSwitchBoundsForCheck(); // (left of the field in the hint's row: its room was the hint's)
-                const auto rowRest = hintWidth + (ui.layoutSwitchForCheck().isNotEmpty() && std::abs (switchBox.getCentreY() - hintBounds.getCentreY()) < 6
-                                                      ? switchBox.getWidth() + 6 : 0);
-                check ("c3 " + tag + " at " + juce::String (width) + " px: the palette field still shows"
-                           + (style == layoutstyle::Style::pattern ? juce::String (" (or the magnifier, the hint keeping FL's 240 px)") : juce::String()),
-                       ui.paletteFieldForCheck() == "field" || (style == layoutstyle::Style::pattern && ui.paletteFieldForCheck() == "icon" && hintWidth >= 240
-                                                                                                    && rowRest + 26 + 4 < 170 + 240), // (no room for the field, 170 px at most)
-                       ui.paletteFieldForCheck() + " hint " + juce::String (hintWidth));
+                check ("c3 " + tag + " at " + juce::String (width) + " px: the palette field still shows", ui.paletteFieldForCheck() == "field",
+                       ui.paletteFieldForCheck() + " hint " + juce::String (hint.getWidth()));
             }
             const auto rows = menuRows191u (ui.layoutSwitchMenuForCheck());
             check ("c3 " + tag + ": its menu: the three layouts, then Work like",

@@ -15944,3 +15944,7 @@ countries: nl be
 "The Clip-launch layout has a clip grid with scenes and Live's keys." = "De Clipstart-indeling heeft een clipraster met scènes en de toetsen van Live."
 "Don't suggest again" = "Niet meer voorstellen"
 "Did you know: {0}" = "Wist je dat: {0}"
+
+# --- Round 191u review: palette rows say what they do
+"Insert {0} before {1}" = "{0} invoegen vóór {1}"
+"Replace {0} with {1}" = "{0} vervangen door {1}"

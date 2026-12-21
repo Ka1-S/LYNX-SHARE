@@ -15950,3 +15950,7 @@ countries: id
 "The Clip-launch layout has a clip grid with scenes and Live's keys." = "Tata letak Peluncuran clip punya kisi clip dengan scene dan tombol Live."
 "Don't suggest again" = "Jangan sarankan lagi"
 "Did you know: {0}" = "Tahukah kamu: {0}"
+
+# --- Round 191u review: palette rows say what they do
+"Insert {0} before {1}" = "Sisipkan {0} sebelum {1}"
+"Replace {0} with {1}" = "Ganti {0} dengan {1}"

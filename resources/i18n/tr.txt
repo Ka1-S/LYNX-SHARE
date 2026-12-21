@@ -15943,3 +15943,7 @@ countries: tr
 "The Clip-launch layout has a clip grid with scenes and Live's keys." = "Klip başlatma düzeninde sahnelerle ve Live'ın tuşlarıyla bir klip ızgarası var."
 "Don't suggest again" = "Bir daha önerme"
 "Did you know: {0}" = "Biliyor muydun: {0}"
+
+# --- Round 191u review: palette rows say what they do
+"Insert {0} before {1}" = "{0} öğesini {1} öncesine ekle"
+"Replace {0} with {1}" = "{0} öğesini {1} ile değiştir"
