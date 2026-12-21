@@ -131,6 +131,7 @@ inline constexpr std::string_view onSince0135[] = {
     // or over +24 dBFS for 0.3 s); a sane signal passes bit-exact. "FL-exact" turns it off
     "audio.outputGuard",
     "audio.loopGuard", // issue #468 (round 191m): holds the monitoring only when the output comes back on a monitored input
+    "files.explainBlockedWrites", // round 191s (Discord): a refused recording / save / export says why; a dialog, no gesture or file change
     "appearance.panelFade",      // round 190yl (K-animation): LYNX's docked-panel fade, listed so FL-exact turns it off
     "playlist.trackSpacers",     // issue #503 (round 190yr): shows nothing until a spacer is inserted; FL-exact turns it off
     "mixer.trackSpacers",        // issue #503 (round 190yv): the Mixer's, the same

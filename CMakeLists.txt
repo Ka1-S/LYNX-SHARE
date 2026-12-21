@@ -125,6 +125,7 @@ add_library(lynx_core STATIC
     src/core/NoteEdit.cpp
     src/core/Recorder.cpp
     src/core/TakeRecording.cpp
+    src/core/WriteBlock.cpp
     src/core/Comping.cpp
     src/core/Pdc.cpp
     src/core/WorkerPool.cpp
@@ -959,6 +960,7 @@ if(LYNX_BUILD_APP)
         src/ui/CoachFind.cpp
         src/ui/ToolsGuide.cpp
         src/ui/MainToolsGuide.cpp
+        src/ui/WriteBlockedDialog.cpp
         src/ui/WorkflowExtras.cpp
         src/ui/KeyFocus.cpp
         src/ui/PluginManager.cpp

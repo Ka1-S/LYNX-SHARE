@@ -42,6 +42,7 @@
 #include "ui/Theme.h"
 #include "ui/TextCache.h" // round 190td (#355)
 #include "ui/VideoTracks.h"
+#include "ui/WriteBlockedDialog.h"
 
 #include <array>
 #include <thread>
@@ -192,7 +193,7 @@ public:
             restoreMainWindow();
         if (onDone)
         {
-            if (! ok && ! userPressedCancel)
+            if (! ok && ! userPressedCancel && ! writeblocked::explainExport (file, error)) // (round 191s)
                 juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not render: see the reason below, then try again"), error);
 
             onDone (ok);
@@ -223,7 +224,7 @@ public:
                                                         + tr ("Peak: {0} dBFS", { juce::String (juce::Decibels::gainToDecibels (job->getPeak()), 1) })
                                                         + (job->getInfo().isEmpty() ? juce::String() : "\n" + job->getInfo())
                                                         + (job->getNotice().isEmpty() ? juce::String() : "\n\n" + job->getNotice()));
-        else if (! userPressedCancel)
+        else if (! userPressedCancel && ! writeblocked::explainExport (file, error)) // (round 191s: a refused folder says why)
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export: see the reason below, then try again"), error);
 
         if (ok && then)
@@ -328,6 +329,9 @@ public:
                                 + tr ("{0} file(s) in {1}", { juce::String (written), baseFile.getParentDirectory().getFullPathName() }),
                             {} },
                           8000);
+        else if (! cancelled && written == 0 && writeblocked::explainExport (baseFile, {})) // (round 191s: no file could be written)
+        {
+        }
         else if (! cancelled)
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, sectioned ? tr ("Sections exported") : tr ("Stems exported"),
                                                     tr ("{0} file(s) in {1}", { juce::String (written), baseFile.getParentDirectory().getFullPathName() }));
@@ -2230,7 +2234,10 @@ private:
                 const auto lossText = error.isEmpty() ? midiExportLossText (engine.getSong(), file) : juce::String();
                 close(); // deletes this panel: no `this` after this point
                 if (error.isNotEmpty())
-                    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export: see the reason below, then try again"), error);
+                {
+                    if (! writeblocked::explainExport (midiTarget, error)) // (round 191s)
+                        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export: see the reason below, then try again"), error);
+                }
                 else
                 {
                     if (o.showWhenDone)

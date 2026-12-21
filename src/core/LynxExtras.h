@@ -612,6 +612,10 @@ inline constexpr Item items[] = {
     { "files.mp3Gapless", TR_NOOP ("Files"), TR_NOOP ("Gapless MP3 (trim encoder delay)"),
       TR_NOOP ("MP3 samples added from now on play without the encoder's delay and the silent header frame, as most players and Ableton Live play them: about 51 ms earlier than in FL Studio, which keeps that delay. Projects already made keep their timing. Its only switch is here."),
       "ui-options.txt:mp3GaplessNew" },
+    // round 191s (Discord: a take LYNX "could not create" in Documents, core/WriteBlock.h): on by default, a dialog only
+    { "files.explainBlockedWrites", TR_NOOP ("Files"), TR_NOOP ("Explain blocked recordings, saves and exports (LYNX)"),
+      TR_NOOP ("On by default: when the system does not let LYNX write a recording, a project or an export, a window says why in plain words and what to do. On Windows it names Controlled folder access (Windows Security › Ransomware protection), the usual cause, and has buttons to open Windows Security or choose another folder. Off: a short message with the reason, as before. Its only switch is here."),
+      "ui-options.txt:explainBlockedWrites" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },

@@ -81,6 +81,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/SamplerPage.h"
 #include "core/SessionOps.h"
 #include "ui/FileChoosers.h"
+#include "ui/WriteBlockedDialog.h"
 #include "ui/ProjectLoading.h"
 #include "ui/UiTrace.h"
 #include "ui/WindowFrames.h" // (round 190wd)
@@ -1807,6 +1808,11 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     exportdone::beforeExport = [safe = juce::Component::SafePointer<MainComponent> (this)] {
         if (safe != nullptr)
             safe->backupBeforeExport();
+    };
+    // round 191s: "Choose another folder" after an export the system refused opens the Export window again
+    writeblocked::openExportWindow = [safe = juce::Component::SafePointer<MainComponent> (this)] {
+        if (safe != nullptr)
+            safe->exportAudio();
     };
 }
 
@@ -9807,7 +9813,8 @@ void MainComponent::changeListenerCallback (juce::ChangeBroadcaster*)
         updateTitle();
     }
     if (const auto notice = engine.takeRecordingNotice(); notice.issue != AudioEngine::InputIssue::none && persistent)
-        mixerinput::explain (notice);
+        if (! explainRecordingFailure (notice)) // (round 191s: a take the system did not let LYNX write says why)
+            mixerinput::explain (notice);
     // issue #538 (round 191n): the Clip-launch and Simple layouts' note take says which track's new clip has it
     if (const auto take = engine.takeEndedTrackTake(); take.track >= 0 && take.pattern >= 0 && persistent)
         ui::postHint ({ tr ("Notes recorded into a new clip on {0}", { utf8text::toJuce (trackclips::trackLabel (engine.getSong(), take.track)) }), {}, false, false },
@@ -11495,8 +11502,38 @@ juce::File MainComponent::recordingFolderFor (const juce::File& projectFile) con
 {
     // FL records into the project data folder's "Audio\Recorded" (REA round 134); LYNX's data folder is the folder of
     // the project file. Unsaved projects record into the global recordings folder.
+    // Round 191s: a folder picked after the system refused the usual one, for the rest of the session
+    if (recordingFolderOverride.isDirectory())
+        return recordingFolderOverride;
     return projectFile == juce::File() ? AudioEngine::defaultRecordingFolder()
                                        : projectFile.getParentDirectory().getChildFile (safety::recordedSubfolder);
+}
+
+bool MainComponent::explainRecordingFailure (const AudioEngine::RecordingNotice& notice)
+{
+    if (notice.issue != AudioEngine::InputIssue::failed || notice.file == juce::File() || ! writeblock::explain)
+        return false;
+    const auto kind = writeblocked::kindOf (notice.file, notice.osError, notice.detail);
+    return writeblocked::explain (writeblocked::What::recording, notice.file, kind, [safe = juce::Component::SafePointer<MainComponent> (this)] {
+        writeblocked::chooseRecordingFolder ([safe] (const juce::File& folder) {
+            if (safe == nullptr)
+                return;
+            safe->recordingFolderOverride = folder;
+            safe->engine.setRecordingTarget (folder, safe->projectName.isNotEmpty() ? juce::File::createLegalFileName (safe->projectName) : juce::String());
+            ui::postHint ({ tr ("Recordings go to {0} until LYNX SHARE closes", { folder.getFullPathName() }), tr ("Record again to use it") }, 6000);
+        });
+    });
+}
+
+bool MainComponent::explainSaveFailure (const juce::File& file, const juce::String& error)
+{
+    if (! writeblock::explain || file == juce::File())
+        return false;
+    const auto kind = writeblocked::kindOf (file, {}, error);
+    return writeblocked::explain (writeblocked::What::project, file, kind, [safe = juce::Component::SafePointer<MainComponent> (this)] {
+        if (safe != nullptr)
+            safe->save (true);
+    });
 }
 
 namespace
@@ -12322,6 +12359,8 @@ void MainComponent::saveToNewProjectFolder()
             folder = folder.getNonexistentSibling (false);
         if (! folder.createDirectory())
         {
+            if (safe->explainSaveFailure (folder, {})) // (round 191s)
+                return;
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
                                                     tr ("Could not create the folder {0}", { folder.getFullPathName() }));
             return;
@@ -12348,6 +12387,8 @@ void MainComponent::saveToNewProjectFolder()
         self.engine.markCreatedNow(); // (issue #231)
         if (! ProjectFile::save (self.engine.getSong(), file, error, self.currentWindowLayout()))
         {
+            if (self.explainSaveFailure (file, error)) // (round 191s)
+                return;
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"), error);
             return;
         }
@@ -14269,7 +14310,8 @@ void MainComponent::finishSave (const std::shared_ptr<SaveJob>& job)
     if (! job->ok)
     {
         engine.markModified(); // (not on disk: Save changes? asks again)
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"), job->error);
+        if (! explainSaveFailure (job->file, job->error)) // (round 191s)
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"), job->error);
         return;
     }
     // round 190xu (audit J-saveSafety row 1336): the copy of the version this save replaced could not be written. The
@@ -14374,6 +14416,8 @@ void MainComponent::chooseSaveFile (std::function<void()> afterSaved)
                                       }
                                       if (! folder.isDirectory() && ! folder.createDirectory())
                                       {
+                                          if (explainSaveFailure (folder, {})) // (round 191s)
+                                              return;
                                           juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
                                                                                   "could not create " + folder.getFullPathName());
                                           return;
