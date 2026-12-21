@@ -4,6 +4,10 @@
     //           b3 the "What's new" notice lists core/FeatureMap.h's entries of this version; c1 Help › Work like ▸ and
     //           "Where are you coming from?..."; c2 View's "Layout: <name>" first, FL's View items in their order, and
     //           "menus.flExact" giving back 0.1.34's menus.
+    //  Round 2: a1 the palette's plugin / guide / help / layout rows, other apps' words, Enter on Helix adds a channel
+    //           (Pattern) or a track (Simple), the "Search ( ? )" field at 1366 px in every layout; b1 the Tools guide's
+    //           "LYNX's own" group first, Help › What LYNX can do..., the "LYNX SHARE" groups of the Add / slot menus and
+    //           the Plugin picker, the start page's "Did you know" strip, the "New in" card.
 
     // the texts of a menu's top-level rows ("---" a separator, "# x" a section header, "x >" a submenu)
     static juce::StringArray menuRows191u (const juce::PopupMenu& menu)
@@ -23,6 +27,180 @@
             if (it.getItem().subMenu != nullptr && it.getItem().text == text)
                 return it.getItem().subMenu.get();
         return nullptr;
+    }
+
+    // ---- round 2 (a1, b1)
+    template <typename Check, typename MenuIndex>
+    void round191u2Check (Check& check, MenuIndex& menuIndex)
+    {
+        using namespace lynx;
+        // a1: other apps' words
+        check ("a1 synonyms: Session -> clip grid, Arrangement -> Playlist, Rack -> Patcher, pop out -> Detached, Auto-Tune -> LYNX Tune, Pro-Q -> Facet EQ",
+               actionsearch::synonymsFor ("Clip grid").find ("session") != std::string::npos
+                   && actionsearch::synonymsFor ("Playlist").find ("arrangement") != std::string::npos
+                   && actionsearch::synonymsFor ("Patcher").find ("rack") != std::string::npos
+                   && actionsearch::synonymsFor ("LYNX Tune").find ("auto-tune") != std::string::npos
+                   && actionsearch::synonymsFor ("Facet EQ").find ("pro-q") != std::string::npos);
+        for (const auto& [tag, style] : { std::pair<juce::String, layoutstyle::Style> { "pattern", layoutstyle::Style::pattern },
+                                          { "cliplaunch", layoutstyle::Style::clipLaunch },
+                                          { "simple", layoutstyle::Style::simple } })
+        {
+            AudioEngine engine (false);
+            MainComponent ui (engine, false);
+            ui.setLayoutStyle (style);
+            ui.setSize (1366, 768);
+            engine.dispatchPendingMessages();
+            ui.resized();
+            check ("a1 " + tag + ": the Search ( ? ) field shows at 1366 px", ui.paletteFieldForCheck() == "field", ui.paletteFieldForCheck());
+            discover::searchField = false;
+            ui.resized();
+            check ("a1 " + tag + ": toolbar.searchField off -> the magnifier alone", ui.paletteFieldForCheck() == "icon", ui.paletteFieldForCheck());
+            discover::searchField = true;
+            ui.resized();
+            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+            const auto items = ui.paletteItemsForCheck();
+            const auto ms = juce::Time::getMillisecondCounterHiRes() - t0;
+            std::vector<actionsearch::Entry> entries;
+            for (const auto& i : items)
+                entries.push_back (i.entry);
+            const auto firstFor = [&entries] (const std::string& q) {
+                const auto found = actionsearch::find (entries, q);
+                return found.empty() ? std::string() : entries[(std::size_t) found[0]].english + " (" + entries[(std::size_t) found[0]].id + ")";
+            };
+            const auto topFor = [&entries] (const std::string& q, std::size_t n) { // (the first n rows' names, " | " between)
+                std::string out;
+                const auto found = actionsearch::find (entries, q);
+                for (std::size_t i = 0; i < std::min (n, found.size()); ++i)
+                    out += (i > 0 ? " | " : "") + entries[(std::size_t) found[i]].english;
+                return out;
+            };
+            int kinds[4] = {};
+            const actionsearch::Kind wanted[] = { actionsearch::Kind::plugin, actionsearch::Kind::guide, actionsearch::Kind::help, actionsearch::Kind::layout };
+            for (const auto& e : entries)
+                for (int k = 0; k < 4; ++k)
+                    kinds[k] += e.kind == wanted[k] ? 1 : 0;
+            check ("a1 " + tag + ": plugin, guide, help and layout rows (" + juce::String ((int) entries.size()) + " rows, " + juce::String (ms, 1) + " ms)",
+                   kinds[0] > 20 && kinds[1] > 20 && kinds[2] > 3 && kinds[3] == 3,
+                   juce::String (kinds[0]) + "/" + juce::String (kinds[1]) + "/" + juce::String (kinds[2]) + "/" + juce::String (kinds[3]));
+            check ("a1 " + tag + ": \"helix\" finds the instrument first", firstFor ("helix").rfind ("Helix (plugin:", 0) == 0, firstFor ("helix"));
+            check ("a1 " + tag + ": \"auto-tune\" finds LYNX Tune in the first five", topFor ("auto-tune", 5).find ("LYNX Tune") != std::string::npos, topFor ("auto-tune", 5));
+            check ("a1 " + tag + ": \"pro-q\" finds Facet EQ in the first five", topFor ("pro-q", 5).find ("Facet EQ") != std::string::npos, topFor ("pro-q", 5));
+            check ("a1 " + tag + ": \"session\" finds the clip grid in the first five", juce::String (topFor ("session", 5)).containsIgnoreCase ("clip"), topFor ("session", 5));
+            if (style == layoutstyle::Style::clipLaunch)
+                continue;
+            // Enter on Helix: a channel (Pattern) or a track (Simple)
+            const auto channels = engine.getSong().channels.size();
+            const auto tracks = engine.getSong().playlistTracks.size();
+            bool ran = false;
+            for (const auto& i : items)
+                if (i.entry.id == "plugin:lynx:gen:Helix" && i.run)
+                    ran = i.run();
+            engine.dispatchPendingMessages();
+            const auto& song = engine.getSong();
+            check ("a1 " + tag + ": Enter on Helix adds " + (style == layoutstyle::Style::simple ? "a track" : "a channel"),
+                   ran && song.channels.size() == channels + 1 && song.channels.back().name.find ("Helix") != std::string::npos
+                       && (style != layoutstyle::Style::simple || song.playlistTracks.size() > tracks),
+                   juce::String ((int) song.channels.size()) + " channels, " + juce::String ((int) song.playlistTracks.size()) + " tracks");
+        }
+        // b1: the Tools guide's own group, Help's first item, the plugin menus' LYNX SHARE group, the picker, the strip
+        {
+            AudioEngine engine (false);
+            MainComponent ui (engine, false);
+            ui.setSize (1600, 900);
+            ui.setLayoutStyle (layoutstyle::Style::pattern);
+            engine.dispatchPendingMessages();
+            check ("b1 the Tools guide's groups start with LYNX's own", toolsguide::chipOrder[0] == toolsguide::Group::lynxOwn);
+            int own = 0, ownPlugins = 0;
+            for (const auto& r : ui.getToolsGuide().rows())
+            {
+                own += r.group == toolsguide::Group::lynxOwn ? 1 : 0;
+                ownPlugins += r.group != toolsguide::Group::lynxOwn && r.own ? 1 : 0;
+            }
+            check ("b1 the Tools guide lists LYNX's own features, and marks the own plugins", own >= 25 && ownPlugins >= 20,
+                   juce::String (own) + " features, " + juce::String (ownPlugins) + " plugins");
+            const auto help = ui.getMenuForSnapshot (menuIndex (ui, tr ("Help")));
+            const auto rows = menuRows191u (help);
+            check ("b1 Help starts with What LYNX can do...", rows.size() > 3 && rows[0] == tr ("What LYNX can do..."), rows[0]);
+            discover::menusFlExact = true;
+            const auto oldRows = menuRows191u (ui.getMenuForSnapshot (menuIndex (ui, tr ("Help"))));
+            discover::menusFlExact = false;
+            check ("b1 FL-exact menus: no What LYNX can do...", ! oldRows.contains (tr ("What LYNX can do...")));
+            // the Add menu's and the slot menu's LYNX SHARE group
+            const auto lynxRows = [] (const juce::PopupMenu& menu) {
+                const auto* sub = subMenu191u (menu, "LYNX SHARE");
+                return sub != nullptr ? menuRows191u (*sub) : juce::StringArray();
+            };
+            juce::PopupMenu gen;
+            quickpick::addGeneratorMenu (gen, engine, [] (ChannelDef) {}, nullptr, nullptr, nullptr);
+            const auto genRows = menuRows191u (gen);
+            const auto genOwn = lynxRows (gen);
+            check ("b1 the Add menu starts with LYNX SHARE: Helix, Tetra, LYNX Model, Braid",
+                   genRows.size() > 2 && genRows[0] == "LYNX SHARE >" && genRows[1] == "---" && genOwn.contains ("Helix") && genOwn.contains ("Tetra"),
+                   genRows[0] + " : " + genOwn.joinIntoString (", "));
+            auto& panel = ui.getMixerForSnapshot().getEffectsForSnapshot();
+            juce::PopupMenu slot;
+            EffectsPanel::addMenuForSnapshot = &slot;
+            panel.showAddMenuFor (0);
+            EffectsPanel::addMenuForSnapshot = nullptr;
+            const auto slotOwn = lynxRows (slot);
+            check ("b1 the mixer slot menu starts with LYNX SHARE: Facet EQ, LYNX Tune...",
+                   menuRows191u (slot).size() > 2 && menuRows191u (slot)[0] == "LYNX SHARE >" && slotOwn.contains ("Facet EQ") && slotOwn.contains ("LYNX Tune"),
+                   slotOwn.joinIntoString (", "));
+            discover::menusFlExact = true;
+            juce::PopupMenu genOld, slotOld;
+            quickpick::addGeneratorMenu (genOld, engine, [] (ChannelDef) {}, nullptr, nullptr, nullptr);
+            EffectsPanel::addMenuForSnapshot = &slotOld;
+            panel.showAddMenuFor (0);
+            EffectsPanel::addMenuForSnapshot = nullptr;
+            discover::menusFlExact = false;
+            check ("b1 FL-exact menus: no LYNX SHARE group in Add or the slot menu",
+                   subMenu191u (genOld, "LYNX SHARE") == nullptr && subMenu191u (slotOld, "LYNX SHARE") == nullptr
+                       && menuRows191u (genOld).size() == genRows.size() - 2);
+            juce::StringArray picked;
+            auto picker = pluginPickerOnLynxForCheck (engine, picked);
+            check ("b1 the Plugin picker's LYNX SHARE group lists the own instruments", picked.contains ("Helix") && picked.contains ("Tetra"),
+                   picked.joinIntoString (", "));
+            // the start page's strip: three cards, × takes one away for good, the tick hides them
+            platform::settingsFile ("did-you-know.txt").deleteFile();
+            ui.showStartPage();
+            auto* overlay = ui.setupOverlayForTest();
+            const auto cards = overlay != nullptr ? startpageui::suggestionsForSnapshot (*overlay) : juce::StringArray();
+            check ("b1 the start page shows three Did you know cards", cards.size() == 3, cards.joinIntoString (" | "));
+            if (overlay != nullptr && cards.size() == 3)
+            {
+                startpageui::clickSuggestionForSnapshot (*overlay, 0, true);
+                const auto after = startpageui::suggestionsForSnapshot (*overlay);
+                check ("b1 x on a card: the next steps in, the closed one is gone", after.size() == 3 && ! after.contains (cards[0]), after.joinIntoString (" | "));
+                const auto starts = startpageui::startRowsForSnapshot (*overlay);
+                check ("b1 Choose a layout is among the ways to start", starts.contains (tr ("Choose a layout")));
+            }
+            ui.closeStartPage();
+            engine.dispatchPendingMessages();
+            ui.showStartPage();
+            overlay = ui.setupOverlayForTest();
+            const auto next = overlay != nullptr ? startpageui::suggestionsForSnapshot (*overlay) : juce::StringArray();
+            check ("b1 the next start shows other cards", next.size() == 3 && ! next.contains (cards[0]) && next != cards, next.joinIntoString (" | "));
+            ui.closeStartPage();
+            engine.dispatchPendingMessages();
+            discover::startSuggestions = false;
+            ui.showStartPage();
+            overlay = ui.setupOverlayForTest();
+            check ("b1 startPage.suggestions off: no strip, no Choose a layout",
+                   overlay != nullptr && startpageui::suggestionsForSnapshot (*overlay).isEmpty()
+                       && ! startpageui::startRowsForSnapshot (*overlay).contains (tr ("Choose a layout")));
+            ui.closeStartPage();
+            engine.dispatchPendingMessages();
+            discover::startSuggestions = true;
+            platform::settingsFile ("did-you-know.txt").deleteFile();
+            // the "New in" card
+            auto* card = ui.showWhatsNewCard ("0.1.35", "0.1.34");
+            check ("b1 Help's What's new opens the New in 0.1.35 card", card != nullptr && card->getComponentID() == "whatsNew.card");
+            if (card != nullptr)
+                closeToolWindowOf (*card);
+        }
+        check ("extras: toolbar.searchField, menus.lynxCategory, startPage.suggestions on by default, off in FL-exact",
+               extras::defaultOn ("toolbar.searchField") && extras::defaultOn ("menus.lynxCategory") && extras::defaultOn ("startPage.suggestions")
+                   && ! extras::flExactOn ("toolbar.searchField") && ! extras::flExactOn ("menus.lynxCategory") && ! extras::flExactOn ("startPage.suggestions"));
     }
 
     juce::String round191uCheck (juce::String& log, const juce::File& shots = {})
@@ -74,8 +252,10 @@
             engine.dispatchPendingMessages();
             const auto help = ui.getMenuForSnapshot (menuIndex (ui, tr ("Help")));
             const auto rows = menuRows191u (help);
-            check ("c1 Help starts with Work like > and Where are you coming from?...",
-                   rows.size() > 2 && rows[0] == tr ("Work like") + " >" && rows[1] == tr ("Where are you coming from?..."), rows[0] + " | " + rows[1]);
+            // (round 2 puts What LYNX can do... before them)
+            check ("c1 Help starts with (What LYNX can do...,) Work like > and Where are you coming from?...",
+                   rows.size() > 3 && rows[0] == tr ("What LYNX can do...") && rows[1] == tr ("Work like") + " >" && rows[2] == tr ("Where are you coming from?..."),
+                   rows[1] + " | " + rows[2]);
             const auto* workLike = subMenu191u (help, tr ("Work like"));
             const auto items = workLike != nullptr ? menuRows191u (*workLike) : juce::StringArray();
             check ("c1 Work like lists the five choices", items.size() == 5 && items[0] == tr ("FL Studio") && items[1] == tr ("Ableton Live or Bitwig"),
@@ -102,9 +282,9 @@
             const auto oldHelp = menuRows191u (ui.getMenuForSnapshot (menuIndex (ui, tr ("Help"))));
             discover::menusFlExact = false;
             check ("c1 with FL-exact menus Help is 0.1.34's (Welcome..., no Work like)",
-                   oldHelp.size() == rows.size() - 1 && oldHelp[0] == tr ("Welcome...") && ! oldHelp.contains (tr ("Work like") + " >"));
+                   oldHelp.size() == rows.size() - 2 && oldHelp[0] == tr ("Welcome...") && ! oldHelp.contains (tr ("Work like") + " >"));
             juce::StringArray rest (rows), oldRest (oldHelp);
-            rest.removeRange (0, 2);
+            rest.removeRange (0, 3);
             oldRest.remove (0);
             check ("c1 the rest of Help is unchanged", rest == oldRest);
             ui.setLayoutStyle (layoutstyle::Style::pattern);
@@ -198,9 +378,112 @@
         check ("extras: plugins.popOutButton on by default, off in FL-exact; menus.flExact off by default, on in FL-exact",
                extras::defaultOn ("plugins.popOutButton") && ! extras::flExactOn ("plugins.popOutButton") && ! extras::defaultOn ("menus.flExact")
                    && extras::flExactOn ("menus.flExact"));
+        round191u2Check (check, menuIndex);
         discover::menusFlExact = flExactWas;
         layoutstyle::setCurrent (styleWas);
         return result;
+    }
+
+    // round 2's pictures (r2-*): the toolbar's field at 1366 px, the palette on "helix", Help, the Add / slot menus (and
+    // FL-exact), the Tools guide on LYNX's own, the start page with its strip, the picker's LYNX SHARE group, the New in card
+    template <typename Note>
+    void round191u2Shot (const juce::File& dir, Note& note)
+    {
+        using namespace lynx;
+        const auto shot = [&dir, &note] (juce::Component* c, const juce::String& name, juce::Rectangle<int> area = {}) {
+            if (c == nullptr || c->getWidth() <= 0)
+            {
+                note (name, false);
+                return;
+            }
+            savePng (c->createComponentSnapshot (area.isEmpty() ? c->getLocalBounds() : area, true, 1.0f), dir.getChildFile (name + ".png").getFullPathName());
+            note (name, true);
+        };
+        for (const auto& [tag, style] : { std::pair<juce::String, layoutstyle::Style> { "pattern", layoutstyle::Style::pattern },
+                                          { "cliplaunch", layoutstyle::Style::clipLaunch },
+                                          { "simple", layoutstyle::Style::simple } })
+        {
+            AudioEngine engine (false);
+            MainComponent ui (engine, false);
+            ui.setLayoutStyle (style);
+            ui.setSize (1366, 768);
+            engine.dispatchPendingMessages();
+            ui.resized();
+            shot (&ui, "r2-toolbar-" + tag + "-1366", { 0, 0, 1366, 80 });
+            discover::searchField = false;
+            ui.resized();
+            shot (&ui, "r2-toolbar-" + tag + "-1366-off", { 0, 0, 1366, 80 });
+            discover::searchField = true;
+            ui.resized();
+            const auto names = ui.getMenuNamesForSnapshot();
+            const auto help = ui.getMenuForSnapshot (names.indexOf (tr ("Help")));
+            saveMenus (juce::StringArray { tr ("Help") }, std::vector<juce::PopupMenu> { help }, dir.getChildFile ("r2-help-" + tag + ".png").getFullPathName());
+            ui.showActionSearchForCheck();
+            if (auto* palette = dynamic_cast<ActionSearchOverlay*> (ui.actionSearchForCheck()))
+            {
+                palette->setQueryAndSelectForCheck ("helix", 0);
+                shot (&ui, "r2-palette-helix-" + tag);
+                palette->setQueryAndSelectForCheck ("auto-tune", 0);
+                shot (&ui, "r2-palette-autotune-" + tag);
+                palette->setQueryAndSelectForCheck ({}, 0);
+                note ("palette-footer-" + tag + " " + palette->footerForCheck().fromLastOccurrenceOf ("|", false, false).trim(), true);
+            }
+            platform::settingsFile ("did-you-know.txt").deleteFile();
+            ui.showStartPage();
+            engine.dispatchPendingMessages();
+            shot (ui.setupOverlayForTest(), "r2-startpage-" + tag);
+            ui.closeStartPage();
+            engine.dispatchPendingMessages();
+        }
+        platform::settingsFile ("did-you-know.txt").deleteFile();
+        AudioEngine engine (false);
+        MainComponent ui (engine, false);
+        ui.setLayoutStyle (layoutstyle::Style::pattern);
+        ui.setSize (1600, 900);
+        engine.dispatchPendingMessages();
+        for (const auto flExact : { false, true })
+        {
+            discover::menusFlExact = flExact;
+            const auto suffix = flExact ? juce::String ("-flexact") : juce::String();
+            juce::PopupMenu gen;
+            quickpick::addGeneratorMenu (gen, engine, [] (ChannelDef) {}, nullptr, nullptr, nullptr);
+            std::vector<juce::PopupMenu> menus { gen };
+            juce::StringArray titles { tr ("Add") };
+            if (const auto* sub = subMenu191u (gen, "LYNX SHARE"))
+            {
+                menus.push_back (*sub);
+                titles.add ("LYNX SHARE");
+            }
+            saveMenus (titles, menus, dir.getChildFile ("r2-add-menu" + suffix + ".png").getFullPathName());
+            juce::PopupMenu slot;
+            EffectsPanel::addMenuForSnapshot = &slot;
+            ui.getMixerForSnapshot().getEffectsForSnapshot().showAddMenuFor (0);
+            EffectsPanel::addMenuForSnapshot = nullptr;
+            std::vector<juce::PopupMenu> slotMenus { slot };
+            juce::StringArray slotTitles { tr ("Mixer") };
+            if (const auto* sub = subMenu191u (slot, "LYNX SHARE"))
+            {
+                slotMenus.push_back (*sub);
+                slotTitles.add ("LYNX SHARE");
+            }
+            saveMenus (slotTitles, slotMenus, dir.getChildFile ("r2-slot-menu" + suffix + ".png").getFullPathName());
+            note ("add-slot-menus" + suffix, true);
+        }
+        discover::menusFlExact = false;
+        ui.showWhatLynxCanDo();
+        engine.dispatchPendingMessages();
+        if (auto* w = ui.getToolsGuide().windowContent())
+            shot (w, "r2-toolsguide-lynxown");
+        else
+            note ("r2-toolsguide-lynxown", false);
+        juce::StringArray picked;
+        auto picker = pluginPickerOnLynxForCheck (engine, picked);
+        shot (picker.get(), "r2-picker-lynx");
+        if (auto* card = ui.showWhatsNewCard ("0.1.35", "0.1.34"))
+        {
+            shot (card, "r2-whatsnew-card");
+            closeToolWindowOf (*card);
+        }
     }
 
     // LYNX --round191ushot <folder> (round 191u): the pictures of the menus and cards this round changes, at 1x, under Xvfb.
@@ -299,6 +582,7 @@
             setMainWindowForOwnership (nullptr);
             window = nullptr;
         }
+        round191u2Shot (dir, note);
         discover::menusFlExact = flExactWas;
         layoutstyle::setCurrent (styleWas);
         dir.getChildFile ("r1-checks.txt").replaceWithText (report.joinIntoString ("\n") + "\nresult=" + (allOk ? "OK" : "FAIL") + "\n");

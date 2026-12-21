@@ -37,6 +37,7 @@ struct Host
     std::function<juce::String (const std::string&)> keys;          // a key-map action's keys as shown ("" = none)
     std::function<void (int)> howto;                                // a window's How to use... card (howto::Window)
     std::function<std::vector<Row>()> pluginRows;                   // the built-in instruments and effects (MainToolsGuide.cpp)
+    std::function<void (const std::string&)> tryIt;                 // (round 191u) a FeatureMap entry's Try it (its tryIt text)
 };
 
 class Guide
@@ -52,10 +53,11 @@ public:
     const State& state() const noexcept { return saved; }
 
     // every row of the layout shown now: the hand-written ones, the editing tools, the plugins
-    std::vector<Row> rows() const;
+    std::vector<Row> rows (bool withPlugins = true) const; // (round 191u: false = without the plugins, the palette's guide rows)
 
     // --- the window
     void showWindow();
+    void showWindowOn (int group); // (round 191u: Help › What LYNX can do... opens it on Group::lynxOwn, the search cleared)
     void closeWindow();
     juce::Component* windowContent() const; // (null: closed)
 

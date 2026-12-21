@@ -2943,6 +2943,13 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--menudump191u")) // round 191u (e1): every menu, for the FL-exact menus' golden files (src/UxBench191u.inc)
+        {
+            lynx::discover::menusFlExact = juce::SystemStats::getEnvironmentVariable ("LYNX_MENUDUMP_FLEXACT", {}) == "1";
+            setApplicationReturnValue (menuDump191u (juce::File (args[args.indexOf ("--menudump191u") + 1].unquoted())) ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--uxbench191u")) // round 191u: start page, toolbar, menus and palette build / paint (src/UxBench191u.inc)
         {
             const auto i = args.indexOf ("--uxbench191u");

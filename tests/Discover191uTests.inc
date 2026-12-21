@@ -3,6 +3,7 @@
 
 #include <set>
 
+#include "core/ActionSearch.h"
 #include "core/Discover.h"
 #include "core/ExtrasDefaults.h"
 #include "core/FeatureMap.h"
@@ -120,4 +121,107 @@ TEST (discover191u_whats_new_versions)
     CHECK (newSince ("0.1.35", "0.1.35").empty());                // (already shown)
     CHECK (newSince ("0.1.33", "0.1.34").empty());                // (0.1.34 has none: the stale sentence is gone)
     CHECK (newSince ("0.1.35-beta", "0.1.36").empty());           // (nothing newer yet)
+}
+
+// ---- round 2 (a1, b1)
+
+TEST (discover191u_round2_extras)
+{
+    using namespace lynx;
+    for (const char* id : { "toolbar.searchField", "menus.lynxCategory", "startPage.suggestions" })
+        CHECK (extras::defaultOn (id) && ! extras::flExactOn (id) && ! extras::gestureDefault (id));
+    int listed = 0;
+    for (const auto& item : extras::items)
+        if (item.id == "toolbar.searchField" || item.id == "menus.lynxCategory" || item.id == "startPage.suggestions")
+            ++listed;
+    CHECK (listed == 3);
+    CHECK (discover::searchField && discover::lynxCategory && discover::startSuggestions);
+    // FL-exact menus leave the LYNX SHARE groups out too
+    discover::menusFlExact = true;
+    CHECK (! discover::lynxCategoryShown());
+    discover::menusFlExact = false;
+    CHECK (discover::lynxCategoryShown());
+}
+
+TEST (discover191u_palette_words)
+{
+    using namespace lynx::actionsearch;
+    // other apps' words find LYNX's names (never shown)
+    CHECK (synonymsFor ("Clip grid").find ("session") != std::string::npos);
+    CHECK (synonymsFor ("Playlist").find ("arrangement") != std::string::npos);
+    CHECK (synonymsFor ("Patcher").find ("device view") != std::string::npos && synonymsFor ("Patcher").find ("rack") != std::string::npos);
+    CHECK (synonymsFor ("Detached").find ("pop out") != std::string::npos && synonymsFor ("Detached").find ("float") != std::string::npos);
+    CHECK (synonymsFor ("LYNX Tune").find ("auto-tune") != std::string::npos);
+    CHECK (synonymsFor ("Facet EQ").find ("pro-q") != std::string::npos);
+    CHECK (synonymsFor ("Metronome").empty());
+    // a row found by its `also` words, after the rows that match by name
+    std::vector<Entry> rows (2);
+    rows[0].kind = Kind::plugin;
+    rows[0].id = "plugin:lynx:fx:LYNX Tune";
+    rows[0].text = rows[0].english = "LYNX Tune";
+    rows[0].also = synonymsFor ("LYNX Tune");
+    rows[1].kind = Kind::menu;
+    rows[1].id = "menu:Tools > Auto-tune guide";
+    rows[1].text = rows[1].english = "Auto-tune guide";
+    const auto found = find (rows, "auto-tune");
+    CHECK (found.size() == 2);
+    CHECK (find (rows, "melodyne").size() == 1);
+}
+
+TEST (discover191u_own_plugins)
+{
+    using namespace lynx::featuremap;
+    CHECK (isOwnPlugin ("Helix") && isOwnPlugin ("Tetra") && isOwnPlugin ("LYNX Model") && isOwnPlugin ("LYNX Tune") && isOwnPlugin ("Facet EQ"));
+    CHECK (! isOwnPlugin ("Fruity Parametric EQ 2") && ! isOwnPlugin ("3x Osc") && ! isOwnPlugin (""));
+    std::set<std::string> names;
+    for (const auto& p : ownPlugins)
+        CHECK (names.insert (p.name).second);
+}
+
+TEST (discover191u_start_page_cards)
+{
+    using namespace lynx::featuremap;
+    CardState s;
+    const auto first = pickCards (s, pattern, 3);
+    CHECK (first.size() == 3);
+    for (std::size_t i = 1; i < first.size(); ++i)
+        CHECK (first[i - 1]->value >= first[i]->value);
+    for (const auto* f : first)
+        CHECK (f->own && fits (*f, pattern) && *f->tryIt != 0);
+    // shown ones go to the back: the next three are others
+    noteShown (s, first);
+    const auto second = pickCards (s, pattern, 3);
+    CHECK (second.size() == 3);
+    for (const auto* f : second)
+        CHECK (std::find (first.begin(), first.end(), f) == first.end());
+    // × closes one for good
+    close (s, first[0]->id);
+    bool again = false;
+    CardState all = s;
+    for (int round = 0; round < 20; ++round)
+    {
+        const auto cards = pickCards (all, pattern, 3);
+        for (const auto* f : cards)
+            again = again || std::string (f->id) == first[0]->id;
+        noteShown (all, cards);
+    }
+    CHECK (! again);
+    // the file round trip (an unknown id is dropped)
+    s.show = false;
+    const auto back = parseCardState (cardStateText (s) + "seen=nothing-like-this\n");
+    CHECK (! back.show && back.seen == s.seen && back.closed == s.closed);
+    // the Simple layout's cards fit it
+    for (const auto* f : pickCards ({}, simple, 3))
+        CHECK (fits (*f, simple));
+}
+
+TEST (discover191u_tools_guide_group)
+{
+    using namespace lynx::toolsguide;
+    CHECK (chipOrder[0] == Group::lynxOwn);
+    CHECK ((int) std::size (chipOrder) == groupCount);
+    std::set<int> groups;
+    for (const auto g : chipOrder)
+        CHECK (groups.insert ((int) g).second);
+    CHECK (std::string (groupName (Group::lynxOwn)) == "LYNX's own");
 }

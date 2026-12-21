@@ -22,4 +22,7 @@ void showPluginPicker (AudioEngine& engine, bool instruments, std::function<void
 juce::String pluginPickerTimings (AudioEngine& engine);
 // Round 190zc-W (C-pluginPicker 899b2a), checks: the empty list's text after `query` was typed (empty: the list has rows)
 juce::String pluginPickerEmptyTextForCheck (AudioEngine& engine, bool instruments, const juce::String& query);
+// Round 191u (round 2, item b1), checks and shots: an instrument picker (with built-ins) on its "LYNX SHARE" group;
+// `rows` gets the names it lists (empty: no such group). The picker is returned for a picture.
+std::unique_ptr<juce::Component> pluginPickerOnLynxForCheck (AudioEngine& engine, juce::StringArray& rows);
 } // namespace lynx

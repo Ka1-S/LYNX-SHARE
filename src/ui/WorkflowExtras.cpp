@@ -390,6 +390,12 @@ bool readUiOption (const juce::String& key, bool on)
         discover::popOutButton = on;
     else if (key == "menusFlExact") // round 191u (items c1, c2, e1)
         discover::menusFlExact = on;
+    else if (key == "toolbarSearchField") // round 191u (item a1)
+        discover::searchField = on;
+    else if (key == "menusLynxCategory") // round 191u (item b1)
+        discover::lynxCategory = on;
+    else if (key == "startPageSuggestions") // round 191u (item b1)
+        discover::startSuggestions = on;
     else if (key == "stepEditLengthKeys") // round 190zb (F-stepEdit)
         stepedit::lengthKeysOn = on;
     else
@@ -541,6 +547,9 @@ juce::String uiOptionsText()
            // (round 191u: the pop-out button written only when off, FL-exact menus only when on)
            + (discover::popOutButton ? juce::String() : juce::String ("\npluginPopOutButton=0"))
            + (discover::menusFlExact ? juce::String ("\nmenusFlExact=1") : juce::String())
+           + (discover::searchField ? juce::String() : juce::String ("\ntoolbarSearchField=0"))
+           + (discover::lynxCategory ? juce::String() : juce::String ("\nmenusLynxCategory=0"))
+           + (discover::startSuggestions ? juce::String() : juce::String ("\nstartPageSuggestions=0"))
            + (stepedit::lengthKeysOn ? juce::String ("\nstepEditLengthKeys=1") : juce::String())
            + (metronome::subdivisionSetting.load() != 1 ? "\nmetronomeSubdivisions=" + juce::String (metronome::subdivisionSetting.load()) : juce::String())
            + (metronome::accentSetting.load() != 0 ? "\nmetronomeAccents=" + juce::String ((juce::int64) metronome::accentSetting.load()) : juce::String());
@@ -731,6 +740,12 @@ std::optional<bool> extraOn (std::string_view id)
         return discover::popOutButton;
     if (id == "menus.flExact") // round 191u (c1, c2, e1)
         return discover::menusFlExact;
+    if (id == "toolbar.searchField") // round 191u (a1)
+        return discover::searchField;
+    if (id == "menus.lynxCategory") // round 191u (b1)
+        return discover::lynxCategory;
+    if (id == "startPage.suggestions") // round 191u (b1)
+        return discover::startSuggestions;
     if (id == "stepEdit.lengthKeys") // round 190zb
         return stepedit::lengthKeysOn;
     if (id == "typing.velocityKeys") // round 190yw
@@ -969,6 +984,12 @@ bool setExtra (std::string_view id, bool on)
         discover::popOutButton = on;
     else if (id == "menus.flExact") // round 191u (the menus are built when opened)
         discover::menusFlExact = on;
+    else if (id == "toolbar.searchField") // round 191u (a1; onChanged lays the toolbar out again)
+        discover::searchField = on;
+    else if (id == "menus.lynxCategory") // round 191u (b1; menus are built when opened, the picker when shown)
+        discover::lynxCategory = on;
+    else if (id == "startPage.suggestions") // round 191u (b1; the page reads it when shown)
+        discover::startSuggestions = on;
     else if (id == "stepEdit.lengthKeys") // round 190zb
     {
         stepedit::lengthKeysOn = on;

@@ -686,7 +686,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     redoButton.onClick = [this] { undoRedo (true); };
     redoButton.onRightClick = [this] { showHistory(); };
     // round 190on (research190oe P2, owner decision O-2): the command palette's magnifier beside the menus
-    paletteButton.setTooltip (tr ("Command palette: find and run any command, menu item, LYNX extra or setting"));
+    paletteButton.setTooltip (tr ("Command palette ( ? ): find and run any command, setting, instrument, effect or help page"));
     paletteButton.onClick = [this] { showActionSearch(); };
     paletteButton.setFlat (true);
     paletteButton.setWantsKeyboardFocus (false);
@@ -3971,6 +3971,7 @@ std::vector<PaletteItem> MainComponent::commandPaletteItems()
         };
         items.push_back (std::move (p));
     }
+    addDiscoverPaletteItems (items); // round 191u (round 2, item a1): plugins, guide rows, help, layouts; other apps' words
     return items;
 }
 
@@ -13396,9 +13397,11 @@ juce::StringArray MainComponent::whatsNew (const juce::String& runningOverride, 
     n.id = "whatsNew";
     n.text = tr ("New in {0}", { running });
     n.detail = titles.joinIntoString ("; ") + (entries.size() > (std::size_t) titles.size() ? "; " + tr ("and {0} more", { juce::String ((int) entries.size() - titles.size()) }) : juce::String());
-    n.actionText = tr ("Release notes");
-    n.action = [] {
-        lynx::openWebLink (howto::siteUrl ("updates/") + "#" + juce::String (lynx::update::releaseTag (JUCE_APPLICATION_VERSION_STRING, LYNX_RELEASE_STAGE)));
+    // round 191u (round 2): the card lists them all, each with Try it, and the release notes
+    n.actionText = tr ("See what's new");
+    n.action = [safe = juce::Component::SafePointer<MainComponent> (this), running, lastSeen] {
+        if (safe != nullptr)
+            safe->showWhatsNewCard (running, lastSeen);
     };
     n.holdMs = 15000;
     ui::notify (std::move (n));
@@ -14652,15 +14655,39 @@ void MainComponent::saveFromWindow (const SaveProjectRequest& request, std::func
 void MainComponent::placePaletteButton (juce::Rectangle<int>& row, bool atRight)
 {
     const auto side = juce::jmin (row.getHeight(), 26);
-    if (row.getWidth() < side + 150)
+    // round 191u (round 2, item a1; extra toolbar.searchField, owner decision O2): a field reading "Search ( ? )" where the
+    // row keeps 150 px for the rest; below that the magnifier alone, which then stays unless the row has no room at all
+    auto width = side;
+    auto keep = 150;
+    if (discover::searchField)
+    {
+        paletteButton.setText (tr ("Search ( ? )"));
+        const auto field = juce::jmin (paletteButton.getIdealWidth (side), 170);
+        if (row.getWidth() >= field + 150)
+            width = field;
+        else
+        {
+            paletteButton.setText ({});
+            keep = 40;
+        }
+    }
+    else
+        paletteButton.setText ({});
+    const auto isField = width > side;
+    if (paletteFieldLook != isField)
+    {
+        paletteFieldLook = isField;
+        paletteButton.setFlat (! isField); // (the field: the button's own fill and edge, as a search box; the icon: flat)
+    }
+    if (row.getWidth() < width + keep)
     {
         paletteButton.setVisible (false);
         return;
     }
-    const auto square = atRight ? row.removeFromRight (side) : row.removeFromLeft (side);
+    const auto box = atRight ? row.removeFromRight (width) : row.removeFromLeft (width);
     if (atRight)
         row.removeFromRight (4);
-    paletteButton.setBounds (square.withSizeKeepingCentre (side, side));
+    paletteButton.setBounds (box.withSizeKeepingCentre (width, side));
     paletteButton.setVisible (true);
 }
 
@@ -15616,6 +15643,7 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             menu.addItem (tr ("Welcome..."), [this] { showWelcomeCard (false); });
         else
         {
+            menu.addItem (tr ("What LYNX can do..."), [this] { showWhatLynxCanDo(); }); // round 191u (round 2, item b1)
             menu.addSubMenu (tr ("Work like"), workLikeMenu());
             menu.addItem (tr ("Where are you coming from?..."), [this] { showWelcomeCard (false); });
         }
@@ -15653,9 +15681,13 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         menu.addItem (tr ("Tutorials (lynx-share.com/learn)..."), [] { lynx::openWebLink (howto::siteUrl ("learn/")); });
         menu.addItem (tr ("Manual (wiki)..."), [] { lynx::openWebLink (howto::siteUrl ("wiki/")); });
         menu.addItem (tr ("FAQ and troubleshooting..."), [] { lynx::openWebLink (howto::siteUrl ("faq/")); });
-        menu.addItem (tr ("What's new in this version..."), [] {
-            // (round 190vr: the Updates page's anchor is the release tag, "v0.1.34-beta"; the stage comes from CMake)
-            lynx::openWebLink (howto::siteUrl ("updates/") + "#" + juce::String (lynx::update::releaseTag (JUCE_APPLICATION_VERSION_STRING, LYNX_RELEASE_STAGE)));
+        menu.addItem (tr ("What's new in this version..."), [this] {
+            // round 191u (round 2, item b1): the "New in <version>" card in the app, with Try it and the release notes;
+            // FL-exact menus keep 0.1.34's web page (round 190vr: its anchor is the release tag, "v0.1.34-beta")
+            if (! discover::flExactMenus())
+                showWhatsNewCard();
+            else
+                lynx::openWebLink (howto::siteUrl ("updates/") + "#" + juce::String (lynx::update::releaseTag (JUCE_APPLICATION_VERSION_STRING, LYNX_RELEASE_STAGE)));
         });
         menu.addSeparator();
         // #228 (round 190nq); round 190rs (G-12): in Live's look "?" toggles the Info View, so the item shows the key that

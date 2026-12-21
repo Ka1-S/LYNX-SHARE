@@ -959,6 +959,7 @@ if(LYNX_BUILD_APP)
         src/ui/CoachFind.cpp
         src/ui/ToolsGuide.cpp
         src/ui/MainToolsGuide.cpp
+        src/ui/MainDiscover.cpp
         src/ui/WorkflowExtras.cpp
         src/ui/KeyFocus.cpp
         src/ui/PluginManager.cpp

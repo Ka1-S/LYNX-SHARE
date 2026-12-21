@@ -557,6 +557,18 @@ inline constexpr Item items[] = {
     { "menus.flExact", TR_NOOP ("Windows"), TR_NOOP ("FL-exact menus"),
       TR_NOOP ("Puts the menu bar back as it was before LYNX's own sections: Layout style in the middle of View, Welcome... in Help without Work like or What LYNX can do, and no LYNX SHARE groups in Add, Options, Tools and File › Export. The FL-exact button turns it on. Its only switch is here."),
       "ui-options.txt:menusFlExact" },
+    // round 191u (round 2, item a1; owner decision O2): visual, on by default, off in FL-exact
+    { "toolbar.searchField", TR_NOOP ("Toolbar"), TR_NOOP ("Search field for the command palette (LYNX)"),
+      TR_NOOP ("The command palette's magnifier becomes a field reading \"Search ( ? )\" where the toolbar has room, so it is easy to find; a click or ? opens the palette. Off: the magnifier alone. Its only switch is here."),
+      "ui-options.txt:toolbarSearchField" },
+    // round 191u (round 2, item b1): visual, on by default; FL-exact and FL-exact menus leave it out
+    { "menus.lynxCategory", TR_NOOP ("Plugins"), TR_NOOP ("LYNX SHARE group in the Add and slot menus (LYNX)"),
+      TR_NOOP ("The Add menu, the Channel rack's + and the mixer slot menus start with a LYNX SHARE group of LYNX's own instruments and effects, which also stay in their usual folders; the Plugin picker lists the instruments under LYNX SHARE. Its only switch is here."),
+      "ui-options.txt:menusLynxCategory" },
+    // round 191u (round 2, item b1): visual, on by default, off in FL-exact
+    { "startPage.suggestions", TR_NOOP ("Windows"), TR_NOOP ("\"Did you know\" cards on the start page (LYNX)"),
+      TR_NOOP ("The start page shows three of LYNX's own features under the recent projects, each with Try it and a close button, three others at the next start, and offers \"Choose a layout\" among the ways to start. Also the tick \"Show suggestions on the start page\" hides the cards."),
+      "ui-options.txt:startPageSuggestions" },
     // issue #501 (round 190yr, ui/Motion.h smoothView): visual only, on by default and in FL-exact (FL's animations glide too)
     { "appearance.smoothView", TR_NOOP ("Appearance"), TR_NOOP ("The wheel's zoom and scroll glide into place"),
       TR_NOOP ("In the Playlist and the Piano roll a notch of the wheel scrolls, and Ctrl+wheel zooms, with a short ease-out instead of a jump, so the eye keeps its place. The Playlist's zoom glides where its window is drawn with the GPU (elsewhere it jumps, to keep drawing light). Off: both jump at once. Also switched off, with every other interface animation, by Settings › General › Animations."),

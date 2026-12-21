@@ -239,4 +239,121 @@ inline TryIt parseTryIt (std::string_view text)
 }
 
 inline bool fits (const Feature& f, unsigned layoutBit) noexcept { return (f.layouts & layoutBit) != 0; }
+
+// --- LYNX's own plugins (round 191u round 2, § b): the built-in instruments and effects made for LYNX SHARE, with no FL
+// Studio native of the same name behind them (not FL's natives, not FL Studio Mobile's "Pocket" set, not the generic
+// stand-ins of Live's devices). They carry the LYNX mark in the Tools guide, and the Add and mixer slot menus list them
+// in their "LYNX SHARE" group (menus.lynxCategory); the Plugin picker's "LYNX" chip shows them. The names are the
+// built-in plugins' own (core/Effects.cpp effectInfo, core/Generators.h), checked by tests/Discover191uTests.inc
+// against website/_src/catalog.json's entries.
+struct OwnPlugin
+{
+    const char* name;
+    bool instrument;
+};
+inline constexpr OwnPlugin ownPlugins[] {
+    { "Helix", true },           { "Tetra", true },           { "LYNX Model", true },     { "Braid", true },
+    { "LYNX Tune", false },      { "Facet EQ", false },       { "Apex Limiter", false },  { "Crest Compressor", false },
+    { "Echoform", false },       { "Epoch Verb", false },     { "Orbit", false },         { "Aether", false },
+    { "Atrium", false },         { "Diptych", false },        { "Ember Saturator", false }, { "Foil Plate", false },
+    { "Gemini Doubler", false }, { "Glow Leveler", false },   { "Halo", false },          { "Horizon", false },
+    { "Hush De-esser", false },  { "Kiln Channel", false },   { "Lattice Mod", false },   { "Nebula", false },
+    { "Prism Multiband", false }, { "Quell Denoiser", false }, { "Ridge Strip", false },  { "Sentry Gate", false },
+    { "Shell Channel", false },  { "Spiral Echo", false },    { "Strike Shaper", false }, { "Fret Channel", false },
+    { "Voice Shift", false },    { "Anvil Bus", false },      { "Corrode", false },       { "Soundboard", false },
+    { "Platter", false },        { "Timeprism", false },      { "Harmonia", false },
+};
+
+inline bool isOwnPlugin (std::string_view name) noexcept
+{
+    for (const auto& p : ownPlugins)
+        if (name == p.name)
+            return true;
+    return false;
+}
+
+// --- the start page's "Did you know" cards (§ b, surface 3) ------------------------------------------------------------
+// What the profile keeps (did-you-know.txt): the cards shown, the oldest first; the cards closed with ×; whether the strip
+// shows at all ("Show suggestions on the start page").
+struct CardState
+{
+    std::vector<std::string> seen;   // ids, oldest first
+    std::vector<std::string> closed; // ids closed with ×: never shown again
+    bool show = true;
+};
+
+inline std::string cardStateText (const CardState& s)
+{
+    std::string out = std::string ("show=") + (s.show ? "1" : "0") + "\n";
+    for (const auto& id : s.seen)
+        out += "seen=" + id + "\n";
+    for (const auto& id : s.closed)
+        out += "closed=" + id + "\n";
+    return out;
+}
+
+inline CardState parseCardState (std::string_view text)
+{
+    CardState s;
+    while (! text.empty())
+    {
+        const auto end = std::min (text.find ('\n'), text.size());
+        auto line = text.substr (0, end);
+        text.remove_prefix (std::min (end + 1, text.size()));
+        while (! line.empty() && (line.back() == '\r' || line.back() == ' '))
+            line.remove_suffix (1);
+        const auto eq = line.find ('=');
+        if (eq == std::string_view::npos)
+            continue;
+        const auto key = line.substr (0, eq);
+        const std::string value (line.substr (eq + 1));
+        if (key == "show")
+            s.show = value != "0";
+        else if (value.empty() || find (value) == nullptr)
+            continue; // (an id a later version dropped)
+        else if (key == "seen" && std::find (s.seen.begin(), s.seen.end(), value) == s.seen.end())
+            s.seen.push_back (value);
+        else if (key == "closed" && std::find (s.closed.begin(), s.closed.end(), value) == s.closed.end())
+            s.closed.push_back (value);
+    }
+    return s;
+}
+
+// The cards to show now, at most `count`: LYNX's own entries that fit the layout, have a Try it and were not closed;
+// the never-seen ones first (highest value first, then the list's order), then the ones seen longest ago. Showing them
+// moves them to the end of `seen` (noteShown), so the next start shows the next three.
+inline std::vector<const Feature*> pickCards (const CardState& s, unsigned layoutBit, std::size_t count = 3)
+{
+    std::vector<const Feature*> fresh, old;
+    for (const auto& f : features())
+    {
+        if (! f.own || ! fits (f, layoutBit) || *f.tryIt == 0)
+            continue;
+        if (std::find (s.closed.begin(), s.closed.end(), f.id) != s.closed.end())
+            continue;
+        (std::find (s.seen.begin(), s.seen.end(), f.id) == s.seen.end() ? fresh : old).push_back (&f);
+    }
+    std::stable_sort (fresh.begin(), fresh.end(), [] (const Feature* a, const Feature* b) { return a->value > b->value; });
+    const auto age = [&s] (const Feature* f) { return std::find (s.seen.begin(), s.seen.end(), f->id) - s.seen.begin(); };
+    std::stable_sort (old.begin(), old.end(), [&age] (const Feature* a, const Feature* b) { return age (a) < age (b); });
+    fresh.insert (fresh.end(), old.begin(), old.end());
+    if (fresh.size() > count)
+        fresh.resize (count);
+    return fresh;
+}
+
+inline void noteShown (CardState& s, const std::vector<const Feature*>& shown)
+{
+    for (const auto* f : shown)
+    {
+        s.seen.erase (std::remove (s.seen.begin(), s.seen.end(), std::string (f->id)), s.seen.end());
+        s.seen.push_back (f->id);
+    }
+}
+
+inline void close (CardState& s, std::string_view id)
+{
+    if (std::find (s.closed.begin(), s.closed.end(), id) == s.closed.end())
+        s.closed.emplace_back (id);
+}
 } // namespace lynx::featuremap

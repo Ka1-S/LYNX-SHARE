@@ -10,6 +10,7 @@
 #include "core/ClipLauncher.h"
 #include "core/DemoSongs.h"
 #include "core/Discover.h"
+#include "core/FeatureMap.h"
 #include "ui/WindowOwner.h"
 #include "core/FirstSongTour.h"
 #include "ui/AudioCheck.h"
@@ -381,6 +382,17 @@ void MainComponent::showStartPage()
             });
         });
     };
+    // round 191u (round 2, item b1): the "Did you know" strip, and "Choose a layout" among the ways to start
+    addStartPageSuggestions (host);
+    host.tryIt = [closeThen] (const juce::String& id) {
+        closeThen ([id] (MainComponent& m) {
+            if (const auto* f = featuremap::find (id.toStdString()))
+                m.runTryIt (f->tryIt);
+        });
+    };
+    if (discover::startSuggestions)
+        host.tasks.push_back ({ tr ("Choose a layout"), tr ("Pattern, Clip-launch or Simple: pick the one that fits how you work."),
+                                [closeThen] { closeThen ([] (MainComponent& m) { m.showWelcomeCard (false); }); } });
     host.showAtStart = startpage::enabled();
     host.setShowAtStart = [safe] (bool on) {
         startpage::setEnabled (on);

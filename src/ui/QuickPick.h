@@ -76,6 +76,13 @@ std::vector<Pick> renamedGenerators (AudioEngine& engine, std::function<void (Ch
 // was added.
 bool addFolderGroups (juce::PopupMenu& menu, AudioEngine& engine, std::function<void (EffectSlot)> add);
 bool addFolderGroups (juce::PopupMenu& menu, AudioEngine& engine, std::function<void (ChannelDef)> add);
+// Round 191u (round 2, item b1; extra menus.lynxCategory, not with FL-exact menus): a "LYNX SHARE" submenu of LYNX's own
+// effects / instruments (core/FeatureMap.h ownPlugins, in that order) and a separator; they stay in their folders too.
+// False: nothing added (the extra off, or none available).
+bool addLynxGroup (juce::PopupMenu& menu, AudioEngine& engine, std::function<void (EffectSlot)> add);
+bool addLynxGroup (juce::PopupMenu& menu, AudioEngine& engine, std::function<void (ChannelDef)> add);
+// The English name of a built-in plugin's key ("lynx:gen:Helix" -> "Helix"; an installed plugin's key as it is)
+std::string builtinName (const std::string& key);
 // Round 190qi (core/PluginPicks.h): the plugins picked last (Plugin host's recentPlugins, not hidden) under a "Recent"
 // heading, newest first; returns whether any was added. effectKey: the Plugin database key of a slot's effect (its
 // plugin's identifier, "lynx:fx:<name>"; "" for a LYNX stand-in of a third-party plugin).

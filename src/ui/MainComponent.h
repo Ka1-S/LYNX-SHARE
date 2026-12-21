@@ -73,6 +73,10 @@ struct State;
 
 class LyricsPanel;
 class NotesPanel;
+namespace startpageui
+{
+struct Host; // ui/StartPage.h (round 191u)
+}
 namespace toolsguide
 {
 class Guide; // ui/ToolsGuide.h (round 190vg)
@@ -303,6 +307,18 @@ public:
     juce::StringArray showWhatsNewForCheck (const juce::String& running, const juce::String& lastSeen) { return whatsNew (running, lastSeen, true); }
     // Round 191u: a FeatureMap entry's Try it (core/FeatureMap.h); false when it has none or it is unknown
     bool runTryIt (const std::string& tryIt);
+    // Round 191u (round 2, ui/MainDiscover.cpp): a built-in instrument / effect by its English name, as this layout adds one
+    // (a channel, a Simple track; an effect into the selected insert's first empty slot); false: unknown or not added
+    bool addBuiltinPlugin (const std::string& english, bool instrument);
+    void addInstrumentFromPalette (ChannelDef c);
+    bool addEffectFromPalette (EffectSlot fx, const juce::String& name);
+    // Help › What LYNX can do...: the Tools guide on its "LYNX's own" group
+    void showWhatLynxCanDo();
+    // Help › What's new in this version... (and the notice's button): the "New in <version>" card, the entries newer than
+    // `lastSeen` ("" = this version's); overrides for checks. Returns the card (in its tool window).
+    juce::Component* showWhatsNewCard (const juce::String& runningOverride = {}, const juce::String& lastSeenOverride = {});
+    // the Tools guide's openers ("panel:", "action:", "window:"), also a Try it's
+    void openGuideTarget (const std::string& what);
     void showGettingStarted(); // Help › Getting started: the Next-3 card of the remembered choice (or of this layout)
     void hideGettingStarted();
     // Help › First-song tour in every layout (the Simple layout first; round 190rs G-11: from another layout it asks before
@@ -537,12 +553,23 @@ private:
     void showActionSearch (bool pinPick = false);
     std::vector<PaletteItem> commandPaletteItems(); // round 190on (P2): what the command palette lists
     void addContextMenusToPalette (std::vector<PaletteItem>& items); // round 190zg-b (K-a11yKeyboard 8571de)
+    // round 191u (round 2, item a1): the plugin / guide / layout rows (built on the palette's first open, kept while the
+    // stamp holds: layout, plugin count, language), Help's rows tagged as help, other apps' words on every row
+    void addDiscoverPaletteItems (std::vector<PaletteItem>& items);
+    // round 191u (round 2, item b1): the start page's "Did you know" strip (ui/MainDiscover.cpp), and core/FeatureMap.h's
+    // bit for the layout in use
+    void addStartPageSuggestions (startpageui::Host& host);
+    unsigned featureLayoutBit() const;
+    std::vector<PaletteItem> discoverPaletteCache;
+    juce::String discoverPaletteStamp;
     double lastPaletteOpenMs = 0.0;                 // (how long the last open took: --snapshot)
     bool indexingMenusForPalette = false;           // (getMenuForIndex leaves the Add menu's generator tree out meanwhile)
 public:
     ActionSearchOverlay* actionSearchForSnapshot() const { return actionSearch.get(); }
     double paletteOpenMsForSnapshot() const noexcept { return lastPaletteOpenMs; }
     juce::Component& paletteButtonForSnapshot() noexcept { return paletteButton; }
+    // round 191u (a1, checks): "field" (the "Search ( ? )" field shown), "icon" (the magnifier alone) or "" (hidden)
+    juce::String paletteFieldForCheck() const { return ! paletteButton.isVisible() ? juce::String() : paletteFieldLook ? "field" : "icon"; }
     void closeActionSearchForSnapshot() { actionSearch = nullptr; } // (the box goes at once, not on the next message)
 private:
     std::unique_ptr<ActionSearchOverlay> actionSearch;
@@ -1040,6 +1067,7 @@ private:
     // editor (Edison into the Master's first empty slot, or the one there), right = a new one
     IconButton audioEditorButton { "audioEditor", Icon::scissors };
     IconButton paletteButton { "commandPalette", Icon::search }; // round 190on (P2): beside the menus, opens the command palette
+    bool paletteFieldLook = false; // round 191u (a1): the button is drawn as the "Search ( ? )" field (not flat)
     void placePaletteButton (juce::Rectangle<int>& row, bool atRight = false); // (takes its square from the row, or hides it)
     void openMasterAudioEditor (bool newOne);
     IconButton playButton { "play", Icon::play };

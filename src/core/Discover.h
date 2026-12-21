@@ -27,8 +27,20 @@ inline bool popOutButton = true; // "pluginPopOutButton"
 // in the middle of View with its old names, Help's "Welcome..." without Work like, no LYNX SHARE sections.
 inline bool menusFlExact = false; // "menusFlExact"
 
+// "toolbar.searchField" (round 2, item a1; owner decision O2): the command palette's magnifier is a field reading
+// "Search ( ? )" where the row has room (the icon alone below that). Off: the plain magnifier of 0.1.34.
+inline bool searchField = true; // "toolbarSearchField"
+// "menus.lynxCategory" (round 2, item b1): the Add and mixer slot menus start with a "LYNX SHARE" group of LYNX's own
+// instruments and effects (they stay in their FL folders too), and the Plugin picker has a "LYNX" chip.
+inline bool lynxCategory = true; // "menusLynxCategory"
+// "startPage.suggestions" (round 2, item b1): the start page's "Did you know" strip (three of LYNX's own features, Try it
+// and ×) and its "Choose a layout" way to start. The strip's own tick hides the cards too (did-you-know.txt "show").
+inline bool startSuggestions = true; // "startPageSuggestions"
+
 // The menus as 0.1.34 built them
 inline bool flExactMenus() noexcept { return menusFlExact; }
+// The "LYNX SHARE" groups of the plugin menus (FL-exact menus leave them out too)
+inline bool lynxCategoryShown() noexcept { return lynxCategory && ! menusFlExact; }
 
 // --- View › Layout (item c2) ---------------------------------------------------------------------------------------------
 // The layout's short name for the row at the top of View ("Layout: Pattern") and the toolbar's switch

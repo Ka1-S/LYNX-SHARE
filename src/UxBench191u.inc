@@ -71,3 +71,61 @@
         reportFile.replaceWithText (report);
         return true;
     }
+
+    // LYNX --menudump191u <report> (round 191u, item e1): every menu of the bar in each layout, recursively ("  " per level;
+    // "---" a separator, "# x" a header, "x >" a submenu, "[keys]" its shortcut, "(off)" disabled, "(on)" ticked). On RC-3 it
+    // writes 0.1.34's menus: the golden files "FL-exact menus" must give back. LYNX_MENUDUMP_FLEXACT=1 on this branch sets
+    // that switch first. The Add menu's plugin folders depend on the scan: left out below the first level (the same both sides).
+    static void dumpMenu191u (juce::String& out, const juce::PopupMenu& menu, int depth, bool deep)
+    {
+        for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+        {
+            const auto& item = it.getItem();
+            out << juce::String::repeatedString ("  ", depth);
+            if (item.isSeparator)
+                out << "---";
+            else if (item.isSectionHeader)
+                out << "# " << item.text;
+            else
+            {
+                out << item.text << (item.subMenu != nullptr ? " >" : "");
+                if (item.shortcutKeyDescription.isNotEmpty())
+                    out << " [" << item.shortcutKeyDescription << "]";
+                if (! item.isEnabled)
+                    out << " (off)";
+                if (item.isTicked)
+                    out << " (on)";
+            }
+            out << "\n";
+            if (item.subMenu != nullptr && deep)
+                dumpMenu191u (out, *item.subMenu, depth + 1, deep);
+        }
+    }
+
+    bool menuDump191u (const juce::File& reportFile)
+    {
+        using namespace lynx;
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        const auto styleWas = layoutstyle::current();
+        juce::String out;
+        for (const auto& [tag, style] : { std::pair<juce::String, layoutstyle::Style> { "pattern", layoutstyle::Style::pattern },
+                                          { "cliplaunch", layoutstyle::Style::clipLaunch },
+                                          { "simple", layoutstyle::Style::simple } })
+        {
+            AudioEngine engine (false);
+            MainComponent ui (engine, false);
+            ui.setLayoutStyle (style);
+            ui.setSize (1920, 1080);
+            engine.dispatchPendingMessages();
+            const auto names = ui.getMenuNamesForSnapshot();
+            out << "==== " << tag << ": " << names.joinIntoString (" | ") << "\n";
+            for (int i = 0; i < names.size(); ++i)
+            {
+                out << "== " << names[i] << "\n";
+                const auto menu = ui.getMenuForSnapshot (i);
+                dumpMenu191u (out, menu, 1, names[i] != tr ("Add"));
+            }
+        }
+        layoutstyle::setCurrent (styleWas);
+        return reportFile.replaceWithText (out);
+    }

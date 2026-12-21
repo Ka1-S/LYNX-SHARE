@@ -16,6 +16,7 @@
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
 
+#include "core/FeatureMap.h" // round 191u: the "LYNX's own" group
 #include "core/FirstSongTour.h" // tour::placeCard: the card beside its ring, as the first-song tour places it
 
 namespace lynx::toolsguide
@@ -681,7 +682,10 @@ public:
         {
             const auto width = r.getWidth();
             int x = 0, y = 0;
-            for (auto* chip : chips)
+            std::vector<juce::TextButton*> ordered { chips[0] }; // (round 191u: All, then chipOrder: LYNX's own first)
+            for (const auto g : chipOrder)
+                ordered.push_back (chips[(int) g + 1]);
+            for (auto* chip : ordered)
             {
                 const auto w = juce::jmin (width, buttonWidth (*chip, 26));
                 if (x > 0 && x + w > width)
@@ -761,6 +765,18 @@ public:
         g.setColour (theme::colour::textPrimary);
         g.setFont (nameFont);
         g.drawText (name, line1.removeFromLeft (nameW), juce::Justification::centredLeft, true);
+        if (row.own && line1.getWidth() > 48) // round 191u (b1): the LYNX mark on LYNX's own features and plugins
+        {
+            line1.removeFromLeft (8);
+            const auto markFont = theme::font (theme::type::caption, true);
+            const auto w = juce::roundToInt (juce::GlyphArrangement::getStringWidth (markFont, "LYNX")) + 10;
+            const auto mark = line1.removeFromLeft (w).withSizeKeepingCentre (w, 15).toFloat();
+            g.setColour (theme::colour::accent);
+            g.fillRoundedRectangle (mark, theme::radius::md);
+            g.setColour (juce::Colours::white);
+            g.setFont (markFont);
+            g.drawText ("LYNX", mark, juce::Justification::centred, false);
+        }
         const auto tag = ! row.category.empty() ? str (row.category) : groupShown < 0 ? tr (groupName (row.group)) : juce::String();
         if (tag.isNotEmpty() && line1.getWidth() > 40)
         {
@@ -975,7 +991,7 @@ void Guide::save()
         safewrite::replaceWithText (stateFile(), str (serialize (saved)));
 }
 
-std::vector<Row> Guide::rows() const
+std::vector<Row> Guide::rows (bool withPlugins) const
 {
     const auto layout = host.layout ? host.layout() : layoutstyle::Style::pattern;
     const auto bit = layoutBit (layout);
@@ -1027,7 +1043,24 @@ std::vector<Row> Guide::rows() const
         r.glyph = (int) t.icon;
         out.push_back (std::move (r));
     }
-    if (host.pluginRows)
+    // round 191u (round 2, item b1): "LYNX's own", the FeatureMap's features of this layout; Show me runs their Try it
+    for (const auto& f : featuremap::features())
+        if (f.own && featuremap::fits (f, bit))
+        {
+            Row r;
+            r.id = std::string ("lynx.") + f.id;
+            r.group = Group::lynxOwn;
+            r.name = utf8 (tr (f.title));
+            r.english = f.title;
+            r.what = utf8 (tr (f.line));
+            r.whatEnglish = f.line;
+            r.open = *f.tryIt != 0 ? std::string ("feature:") + f.id : std::string();
+            r.keywords = f.keywords;
+            r.own = true;
+            r.glyph = (int) Icon::help; // (the LYNX mark beside the name says whose it is)
+            out.push_back (std::move (r));
+        }
+    if (host.pluginRows && withPlugins)
         for (auto& r : host.pluginRows())
         {
             // round 190zc-D (audit C-toolsGuide e03a99): the instruments' and effects' "when" (by their category) and "where"
@@ -1079,6 +1112,16 @@ void Guide::showWindow()
     openToolWindow (std::move (content), tr ("Tools guide"), windowKey, true);
 }
 
+void Guide::showWindowOn (int group)
+{
+    lastGroup = juce::jlimit (-1, groupCount - 1, group);
+    lastQuery.clear();
+    lastSelected.clear();
+    if (windowContent() != nullptr)
+        closeWindow();
+    showWindow();
+}
+
 void Guide::closeWindow()
 {
     if (auto* c = windowContentPtr.getComponent())
@@ -1095,6 +1138,16 @@ bool Guide::showMe (const std::string& rowId, bool fromGuide)
     const auto* row = findRow (all, rowId);
     if (row == nullptr)
         return false;
+    // round 191u (b1): a LYNX feature's row runs its Try it (core/FeatureMap.h), with no coach mark
+    if (row->open.rfind ("feature:", 0) == 0)
+    {
+        const auto* f = featuremap::find (row->open.substr (8));
+        if (fromGuide)
+            closeWindow();
+        if (f != nullptr && host.tryIt)
+            host.tryIt (f->tryIt);
+        return f != nullptr;
+    }
     if (mode == Mode::tour || mode == Mode::offer)
         stop = -1;
     closeCoach();
