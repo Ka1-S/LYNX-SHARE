@@ -667,7 +667,7 @@ void MainComponent::layoutSimpleToolbar (juce::Rectangle<int> bar, int menuWidth
     if (discover::layoutSwitch)
     {
         layoutSwitchButton.setText (tr (discover::layoutShortName (layoutStyle)));
-        switchRoom = juce::jmax (0, menuWidth + 12 + juce::jmin (layoutSwitchButton.getIdealWidth (juce::jmin (h, 24)), 130) + 4 - 340);
+        switchRoom = juce::jmax (0, menuWidth + 8 + 12 + juce::jmin (layoutSwitchButton.getIdealWidth (juce::jmin (h, 24)), 130) + 4 - 340);
     }
     const auto hintWidth = juce::jlimit (minHint, juce::jmax (minHint, 340 + switchRoom), toolbar.getWidth() - used);
 

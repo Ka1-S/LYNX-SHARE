@@ -2501,7 +2501,7 @@ void MainComponent::resized()
     if (discover::layoutSwitch && toolbarLayout.visible && ! handHint)
     {
         layoutSwitchButton.setText (tr (discover::layoutShortName (layoutStyle)));
-        const auto need = menuWidth + 12 + juce::jmin (layoutSwitchButton.getIdealWidth (juce::jmin (h, 24)), 130) + 4 - hintWidth;
+        const auto need = menuWidth + 8 + 12 + juce::jmin (layoutSwitchButton.getIdealWidth (juce::jmin (h, 24)), 130) + 4 - hintWidth;
         if (need > 0 && spare >= need)
         {
             hintWidth += need;
@@ -14765,7 +14765,8 @@ juce::String MainComponent::layoutSwitchForCheck() const
 {
     if (! layoutSwitchButton.isVisible())
         return {};
-    return layoutSwitchButton.getButtonText().isEmpty() ? juce::String ("(icon)") : layoutSwitchButton.getButtonText();
+    // (IconButton keeps its text to itself: the icon alone is a square)
+    return layoutSwitchButton.getWidth() <= layoutSwitchButton.getHeight() + 2 ? juce::String ("(icon)") : tr (discover::layoutShortName (layoutStyle));
 }
 
 juce::PopupMenu MainComponent::layoutSwitchMenu()
