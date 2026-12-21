@@ -92,7 +92,9 @@ public:
         g.setColour (theme::colour::bg0);
         g.fillRoundedRectangle (box, 3.0f);
         const auto area = curveArea();
-        if (! isVolume)
+        // FL draws the volume envelope grey behind the other targets' curves only while it is on (FL 2026: the Slicer's,
+        // on, shows; a new Sampler's, off, does not)
+        if (! isVolume && reference.envelope)
         {
             g.setColour (theme::colour::bg6);
             g.strokePath (curve (reference, 1.0f, area, nullptr), juce::PathStrokeType (1.0f));
@@ -498,7 +500,7 @@ public:
             if (dragged == nullptr)
                 return;
             dragged->setValue (dragStart + (double) up * dragRate, juce::sendNotificationSync);
-            envelopeGraph.setHint (dragName + ": " + dragged->getTextFromValue (dragged->getValue()));
+            envelopeGraph.setHint (dragName + ": " + dragText());
         };
         envelopeGraph.onEnd = [this] {
             if (dragged != nullptr)
@@ -556,9 +558,20 @@ public:
         }
         envelopeGraph.onBegin (juce::jlimit (0, 4, segment), tensionDrag);
         envelopeGraph.onMove (up);
-        const auto hint = dragName + ": " + (dragged != nullptr ? dragged->getTextFromValue (dragged->getValue()) : juce::String());
+        const auto hint = dragName + ": " + dragText();
         envelopeGraph.onEnd();
         return hint;
+    }
+
+    // the value a graph drag shows, as FL's hint bar does: a time as its knob's share ("Attack time: 36%"), a tension as
+    // its knob reads ("Decay tension: 8%")
+    juce::String dragText() const
+    {
+        if (dragged == nullptr)
+            return {};
+        if (dragRate < 1.0)
+            return dragged->getTextFromValue (dragged->getValue());
+        return juce::String (juce::roundToInt (dragged->getValue() / 65536.0 * 100.0)) + "%";
     }
 
     void showTarget (int t)

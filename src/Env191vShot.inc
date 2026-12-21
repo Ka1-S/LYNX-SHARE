@@ -93,7 +93,7 @@
                 showFlVoiceTarget (*frame, flvoice::volume);
                 const auto hint = flVoiceDragGraph (*frame, 1, false, 10.0f);
                 engine.dispatchPendingMessages();
-                check ("sampler: a drag over the attack shows its time", hint.has_value() && hint->startsWith ("Attack time"), hint.value_or ("none"));
+                check ("sampler: a drag over the attack shows its time as FL does (share of the knob)", hint.has_value() && *hint == "Attack time: 35%", hint.value_or ("none"));
                 const auto& s = ch (0).sampler;
                 check ("sampler: the drag gave it FL's voice at LYNX's levels", flsamplervoice::has (s) && s.flVoiceLynxLevels);
                 if (flsamplervoice::has (s))
