@@ -3,18 +3,19 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
-## 0.1.35 beta (unreleased)
+## 0.1.35 beta
 
-A long release: faster than 0.1.34 in every measured cell, FL Studio's tempo automation and native generators rendered
-the way FL renders them, surround mixing, razor edits, Export to FL Studio with FL's own effects, a remote control for
-phones and OSC apps, signed updates, and fixes and features for more than 80 of your issues and pull requests.
+A long release: faster than 0.1.34 in every engine and edit test, FL Studio's tempo automation and native generators
+rendered the way FL renders them, surround mixing, razor edits, Export to FL Studio with FL's own effects, a remote
+control for phones and OSC apps, signed updates, and fixes and features for more than 80 of your issues and pull
+requests.
 
 **Highlights**
-- **Faster than 0.1.34 everywhere we measure.** On LYNX's five test projects every audio and edit cell costs fewer
-  instructions than in 0.1.34, in all four builds measured (GCC 15 and 13, with and without link-time optimization, and
-  GitHub's CI): the 200-track project -17 to -20 % per sample, the 100-synth project -12 to -14 %, edits on the
-  200-track project -24 to -28 %. Silence now costs almost nothing, plugin windows paint with 41 % fewer instructions,
-  and windows no longer freeze while the disk works (see Performance).
+- **Faster than 0.1.34 in every engine and edit test.** On LYNX's five test projects every audio and edit cell costs
+  fewer instructions than in 0.1.34, in all four builds measured (GCC 15 and 13, with and without link-time
+  optimization, and GitHub's CI): the 200-track project -17 to -20 % per sample, the 100-synth project -12 to -14 %,
+  edits on the 200-track project -24 to -28 %. Silence now costs almost nothing, plugin windows paint with 41 % fewer
+  instructions, and windows no longer freeze while the disk works (see Performance).
 - **Signed updates.** The updater installs a release only when its SHA256SUMS.txt carries a good minisign signature from
   the LYNX SHARE release key, made for that release's tag (see Platform and CI).
 - **Linux: no more crash a few seconds after the start** when a file in Music, Documents, Desktop or Downloads has a
@@ -51,12 +52,18 @@ phones and OSC apps, signed updates, and fixes and features for more than 80 of 
   it comes as the .dmg; the first in-place update is the one after 0.1.35.
 
 **Performance**
-- **Faster than 0.1.34 in every measured cell.** On LYNX's five test projects every audio cell (instructions per sample
-  at blocks of 64 / 128 / 256) and every edit cell is lower than in 0.1.34, in plain and link-time-optimized GCC 15 and
-  13 builds (GCC 13 + LTO is the Linux release) and on GitHub's CI. Audio: big200 (200 tracks) -17.4 to -20.2 %,
+- **Faster than 0.1.34 in every engine and edit cell.** On LYNX's five test projects every audio cell (instructions per
+  sample at blocks of 64 / 128 / 256) and every edit cell is lower than in 0.1.34, in plain and link-time-optimized GCC
+  15 and 13 builds (GCC 13 + LTO is the Linux release) and on GitHub's CI. Audio: big200 (200 tracks) -17.4 to -20.2 %,
   synth100 -11.6 to -14.1 %, automation -5.8 to -13.3 %, stream -5.7 to -9.4 %, inserts50 -1.0 to -3.0 %. Edits: big200
   -24 to -28 %, automation -22 to -27 %, stream -7.6 to -12 %, synth100 -6.1 to -7.4 %, inserts50 -2.2 to -5.5 %.
-<!-- PERF-VS-FL: filled at release from tracker/perf-lynx-vs-fl-0.1.35.md (quiet machine, release build). Mid-cycle figure (190wv, Windows, CPU cycles, not the release build): "Ookay - Thief" about 34 % of one core in LYNX against 99 % in FL Studio 2026, 789 MB against 1,012 MB; Exoplanet about 44 % against 114 %, 464 MB against 1,028 MB. Live 12's trial has expired, so Live can't be measured this time. -->
+- Measured against 0.1.34 and FL Studio 2026 on one Windows PC (release build, CPU in exact processor cycles, % of one
+  core): while FL's *Thief* plays, LYNX SHARE 0.1.35 uses 31.8 % and 542 MB (0.1.34: 32.0 %, 560 MB; FL Studio 96.1 %,
+  903 MB) and opens it in 4.5 s (FL Studio 7.7 s); *Exoplanet* 35.8 % (0.1.34: 40.1 %; FL Studio 124.2 %); Live's
+  *Patience* on Live's device 53.0 % (0.1.34: 66.0 %); 8 x Surge XT 30.2 % (FL Studio 73.8 %). Every playing cell and
+  every project's memory is lower than in 0.1.34; an empty project at rest uses 2.2 % of one core (0.1.34: 1.8 %) and
+  8 x Surge XT stopped 6.8 % (0.1.34: 6.5 %), to look at in 0.1.36. Live 12 was not measured again (its trial has
+  ended).
 - **Silence costs almost nothing now.** LYNX's native effects and instruments that have heard nothing for a second skip
   their work and keep only what moves with time, bit for bit, so the sound is exactly the same: the native effects'
   silence cost fell from 23,273 to 547 instructions per sample in the first pass (Ember 6,526 -> 12, Apex 1,206 -> 11),
