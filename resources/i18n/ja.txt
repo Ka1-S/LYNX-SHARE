@@ -15910,7 +15910,7 @@ countries: jp
 "What LYNX can do..." = "LYNX でできること..."
 "Choose a layout" = "レイアウトを選ぶ"
 "Search field for the command palette (LYNX)" = "コマンドパレットの検索欄 (LYNX)"
-"The command palette's magnifier becomes a field reading \"Search ( ? )\" where the toolbar has room, so it is easy to find; a click or ? opens the palette. Off: the magnifier alone. Its only switch is here." = "コマンドパレットの虫眼鏡は、ツールバーに余裕があるところでは「検索 ( ? )」と表示された欄になり、見つけやすくなります。クリックか ? でパレットが開きます。オフ: 虫眼鏡だけ。切り替えはここだけです。"
+"The command palette's magnifier becomes a field reading \"Search ( ? )\" where the toolbar has room, so it is easy to find; a click or ? opens the palette. Off: the magnifier alone. Its only switch is here." = "コマンドパレットの拡大鏡は、ツールバーに余裕があるところでは「検索 ( ? )」と表示された欄になり、見つけやすくなります。クリックか ? でパレットが開きます。オフ: 拡大鏡だけ。切り替えはここだけです。"
 "LYNX SHARE group in the Add and slot menus (LYNX)" = "追加メニューとスロットメニューの LYNX SHARE グループ (LYNX)"
 "The Add menu, the Channel rack's + and the mixer slot menus start with a LYNX SHARE group of LYNX's own instruments and effects, which also stay in their usual folders; the Plugin picker lists the instruments under LYNX SHARE. Its only switch is here." = "追加メニュー、チャンネルラックの +、ミキサーのスロットメニューの先頭に、LYNX 独自のインストゥルメントとエフェクトを集めた LYNX SHARE グループが並びます。これらはいつものフォルダーにも残ります。プラグインピッカーでは、インストゥルメントが LYNX SHARE の下に並びます。切り替えはここだけです。"
 "\"Did you know\" cards on the start page (LYNX)" = "スタートページの「知っていましたか」カード (LYNX)"

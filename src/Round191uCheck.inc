@@ -256,10 +256,19 @@
                 pump191u();
                 ui.resized();
                 const auto name = tr (discover::layoutShortName (style));
-                // (at 1366 px the Pattern toolbar has no spare room: the switch may show its icon alone, left of the Search field)
                 const auto shown = ui.layoutSwitchForCheck();
-                check ("c3 " + tag + " at " + juce::String (width) + " px: the layout switch shows (" + name + (width < 1600 ? " or its icon)" : ")"),
-                       shown == name || (width < 1600 && shown == "(icon)"), shown + " " + ui.layoutSwitchBoundsForCheck().toString());
+                if (style == layoutstyle::Style::pattern)
+                {
+                    // (FL's hint bar keeps its 240 px: by the menus when they leave room, else left of the Search field as
+                    // its name or its icon; hidden only when even the icon would take the hint under 240 px)
+                    const auto hint = ui.getHintBarForSnapshot().getBounds();
+                    check ("c3 pattern at " + juce::String (width) + " px: the switch (" + name + " or its icon) where FL's hint bar keeps 240 px",
+                           hint.getWidth() >= 240 && (shown == name || shown == "(icon)" || (shown.isEmpty() && hint.getWidth() < 240 + 30)),
+                           shown + " " + ui.layoutSwitchBoundsForCheck().toString() + " hint " + hint.toString());
+                }
+                else
+                    check ("c3 " + tag + " at " + juce::String (width) + " px: the layout switch shows (" + name + (width < 1600 ? " or its icon)" : ")"),
+                           shown == name || (width < 1600 && shown == "(icon)"), shown + " " + ui.layoutSwitchBoundsForCheck().toString());
                 check ("c3 " + tag + " at " + juce::String (width) + " px: the palette field still shows", ui.paletteFieldForCheck() == "field",
                        ui.paletteFieldForCheck());
             }

@@ -2664,9 +2664,9 @@ void MainComponent::resized()
         // round 190on (P2): the command palette's magnifier at the hint bar's right end (FL's help line: "Point at
         // anything for help"); the menus' row keeps FL's look
         auto hintRow = column.withY (row2).withHeight (h).reduced (0, 1);
-        placePaletteButton (hintRow, true);
-        if (! switchUp) // (else left of the Search field, the hint keeping 190 px: its name, or its icon alone)
-            placeLayoutSwitch (hintRow, 190, true, true);
+        placePaletteButton (hintRow, true, 240, 150); // (round 191u: the hint keeps FL's 240 px beside the field)
+        if (! switchUp) // (else left of the Search field, the hint keeping FL's 240 px: its name, or its icon alone)
+            placeLayoutSwitch (hintRow, 240, true, true);
         placeHintBar (hintRow);
         fixedToolbarArea = juce::Rectangle<int> (column.getX() - 4, 0, column.getWidth() + 8, toolbarHeight - pinRowHeight);
     }
@@ -14722,23 +14722,24 @@ void MainComponent::saveFromWindow (const SaveProjectRequest& request, std::func
 // round 190on (P2): the command palette's magnifier, a square as tall as the row: at the row's left (Clip-launch: right of
 // the menus) or at its right end (Pattern / Simple: the hint bar's row); hidden when the row has no room for it and
 // 150 px of the rest
-void MainComponent::placePaletteButton (juce::Rectangle<int>& row, bool atRight)
+void MainComponent::placePaletteButton (juce::Rectangle<int>& row, bool atRight, int fieldKeep, int iconKeep)
 {
     const auto side = juce::jmin (row.getHeight(), 26);
     // round 191u (round 2, item a1; extra toolbar.searchField, owner decision O2): a field reading "Search ( ? )" where the
-    // row keeps 150 px for the rest; below that the magnifier alone, which then stays unless the row has no room at all
+    // row keeps `fieldKeep` px for the rest (the FL toolbar's hint bar: FL's 240); below that the magnifier alone, which
+    // then stays while the row keeps `iconKeep` px
     auto width = side;
     auto keep = 150;
     if (discover::searchField)
     {
         paletteButton.setText (tr ("Search ( ? )"));
         const auto field = juce::jmin (paletteButton.getIdealWidth (side), 170);
-        if (row.getWidth() >= field + 150)
+        if (row.getWidth() >= field + fieldKeep)
             width = field;
         else
         {
             paletteButton.setText ({});
-            keep = 40;
+            keep = iconKeep;
         }
     }
     else

@@ -1160,7 +1160,9 @@ private:
     IconButton audioEditorButton { "audioEditor", Icon::scissors };
     BackdropIconButton paletteButton { "commandPalette", Icon::search }; // round 190on (P2): beside the menus, opens the command palette
     bool paletteFieldLook = false; // round 191u (a1): the button is drawn as the "Search ( ? )" field (not flat)
-    void placePaletteButton (juce::Rectangle<int>& row, bool atRight = false); // (takes its square from the row, or hides it)
+    // (takes its square, or the Search field, from the row, or hides it; the row keeps `fieldKeep` px beside the field and
+    // `iconKeep` beside the magnifier: FL's hint bar keeps its 240 px, round 191u)
+    void placePaletteButton (juce::Rectangle<int>& row, bool atRight = false, int fieldKeep = 150, int iconKeep = 40);
     // round 191u (round 3, item c3; extra toolbar.layoutSwitch): "<icon> Pattern" right of the menus; a click: the three
     // layouts and Work like. placeLayoutSwitch takes its width from the row's left (keeping `keep` px), or hides it.
     BackdropIconButton layoutSwitchButton { "layoutSwitch", Icon::panelMenu };
