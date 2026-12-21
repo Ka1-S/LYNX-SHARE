@@ -740,7 +740,9 @@ private:
         l.setJustificationType (juce::Justification::centred);
         l.setFont (theme::font (theme::type::caption).withHeight (9.5f));
         l.setColour (juce::Label::textColourId, theme::colour::textSecondary);
-        l.setMinimumHorizontalScale (1.0f);
+        // (round 191v: a translated name narrows, then takes a smaller size, before a "…": es "LIBERACIÓN", ru "НАТЯЖЕНИЕ")
+        l.setMinimumHorizontalScale (0.75f);
+        l.getProperties().set ("lynxFitFloor", 7.0f);
         l.setBorderSize ({});
         l.setInterceptsMouseClicks (false, false);
         addAndMakeVisible (l);
@@ -749,6 +751,7 @@ private:
     void toggle (juce::ToggleButton& b, const juce::String& text)
     {
         b.setButtonText (text);
+        b.getProperties().set ("lynxFitFloor", 8.0f); // (round 191v: ru "Глобально" whole)
         b.onClick = [this] { apply(); };
         addAndMakeVisible (b);
     }
