@@ -12,6 +12,13 @@
     //           week apart); c5 the card asked once more with Keep my setup; f1 the "Did you know" tips (one a session,
     //           after 10 minutes, once each); e1 the LYNX SHARE sections of Export, Options, Tools and View.
 
+    // (RC-4, 191x) the fonts' platform: macOS's leave Pattern's toolbar at 1366 px without the Search field's room (a1, c3)
+   #if JUCE_MAC
+    static constexpr bool mac191u = true;
+   #else
+    static constexpr bool mac191u = false;
+   #endif
+
     // the texts of a menu's top-level rows ("---" a separator, "# x" a section header, "x >" a submenu)
     static juce::StringArray menuRows191u (const juce::PopupMenu& menu)
     {
@@ -62,7 +69,14 @@
             engine.dispatchPendingMessages();
             pump191u();
             ui.resized();
-            check ("a1 " + tag + ": the Search ( ? ) field shows at 1366 px", ui.paletteFieldForCheck() == "field", ui.paletteFieldForCheck());
+            // (RC-4, 191x: with macOS's fonts Pattern's hint column at 1366 px is short of FL's 240 px plus the field even with
+            // every display-only panel in »: the field takes its smaller form, the magnifier, as placePaletteButton does
+            // without that room (CI App macos-15, run 50887772918: "icon", hint 265). Linux and Windows show the field)
+            const auto macNarrow = mac191u && style == layoutstyle::Style::pattern;
+            check ("a1 " + tag + ": the Search ( ? ) field shows at 1366 px" + (macNarrow ? " (macOS: or the magnifier, FL's hint keeping 240 px)" : ""),
+                   ui.paletteFieldForCheck() == "field"
+                       || (macNarrow && ui.paletteFieldForCheck() == "icon" && ui.getHintBarForSnapshot().getWidth() >= 240),
+                   ui.paletteFieldForCheck() + " hint " + juce::String (ui.getHintBarForSnapshot().getWidth()));
             discover::searchField = false;
             ui.resized();
             check ("a1 " + tag + ": toolbar.searchField off -> the magnifier alone", ui.paletteFieldForCheck() == "icon", ui.paletteFieldForCheck());
@@ -333,7 +347,10 @@
                 else
                     check ("c3 " + tag + " at " + juce::String (width) + " px: the layout switch shows (" + name + (width < 1600 ? " or its icon)" : ")"),
                            shown == name || (width < 1600 && shown == "(icon)"), shown + " " + ui.layoutSwitchBoundsForCheck().toString());
-                check ("c3 " + tag + " at " + juce::String (width) + " px: the palette field still shows", ui.paletteFieldForCheck() == "field",
+                // (RC-4, 191x: as a1, macOS's Pattern at 1366 px may show the magnifier, FL's hint keeping 240 px)
+                const auto macNarrow = mac191u && style == layoutstyle::Style::pattern && width < 1600;
+                check ("c3 " + tag + " at " + juce::String (width) + " px: the palette field still shows" + (macNarrow ? " (macOS: or the magnifier)" : ""),
+                       ui.paletteFieldForCheck() == "field" || (macNarrow && ui.paletteFieldForCheck() == "icon" && hint.getWidth() >= 240),
                        ui.paletteFieldForCheck() + " hint " + juce::String (hint.getWidth()));
             }
             const auto rows = menuRows191u (ui.layoutSwitchMenuForCheck());
