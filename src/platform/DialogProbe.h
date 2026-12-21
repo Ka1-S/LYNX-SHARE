@@ -14,4 +14,11 @@ namespace lynx::platform
     // Types `name` into the first such dialog's file-name box and presses its default button (Open): for a name that
     // does not exist the dialog shows its own "not found" box over itself. false when no dialog or no name box was found.
     bool typeIntoForeignFileDialog (const std::wstring& name);
+
+    // Round 191s (#506): where the first such dialog is in the windows' z-order against `window` (a top-level HWND): 1
+    // above it, 0 under it, -1 unknown (no dialog, no window, not Windows)
+    int foreignDialogAbove (void* window);
+    // Whether the foreground window belongs to this process (Windows lets the foreground process bring its new windows to
+    // the front; another process in front makes them open behind)
+    bool ownProcessIsForeground();
 }
