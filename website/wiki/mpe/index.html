@@ -59,7 +59,7 @@ lang=pick(q)||pick(saved);
 if(!lang){var nl=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];for(var i=0;i<nl.length&&!lang;i++)lang=pick(nl[i]);}
 lang=lang||"en";
 if(q&&pick(q))try{localStorage.setItem("lynx-lang",lang);}catch(e){}
-window.LYNX_LANG=lang;window.LYNX_V="0a1aee22";
+window.LYNX_LANG=lang;window.LYNX_V="1cb3b872";
 var F={"ja":"JP","ko":"KR","zh-Hans":"SC","zh-Hant":"TC"};
 (window.LYNX_FONT=function(l){if(!F[l]||document.getElementById("cjk-"+l))return;var k=document.createElement("link");k.id="cjk-"+l;k.rel="stylesheet";
   k.href="https://fonts.googleapis.com/css2?family=Noto+Sans+"+F[l]+":wght@400;500;700&display=swap";document.head.appendChild(k);})(lang);
@@ -77,7 +77,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=0a1aee22">
+<link rel="stylesheet" href="/assets/site.css?v=1cb3b872">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -96,7 +96,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <ul><li>Pitch bend: the member channel's bend range is 48 semitones, the default of the MPE specification. The fine pitch holds -120 to +120 cents, so a wide bend is cut at 1.2 semitones.</li><li>CC 74: the middle (64) is <code>Mod X</code> 0.5, the centre. Lower values go down towards 0, higher ones up towards 1.</li><li>Pressure: no pressure is <code>Mod Y</code> 0.5, full pressure is 1. <code>Mod Y</code> below 0.5 sends no pressure.</li></ul>
 <h2 id="turn-it-on">Turn it on</h2>
 <ol><li>Open <code>Options › MIDI settings...</code> (<code>F10</code>).</li><li>Find the device. In the first list, which reads <code>Any MIDI channel</code>, choose <code>MPE controller</code> (at the end of the list).</li><li>In the box beside it choose the member channels, from <code>Channel 2</code> to <code>Channels 2-16</code>. The MPE lower zone uses MIDI channel 1 as the master channel and the channels from 2 up as one note each.</li><li>Play. Select a channel in the <a href="/wiki/channel-rack/">Channel rack</a> with an instrument that follows the values.</li></ol>
-<p>The Sampler and LYNX SHARE's built-in synth follow fine pitch, <code>Mod X</code> and <code>Mod Y</code>. A third-party plugin gets MPE when <code>MPE</code> is on under <code>MIDI</code> in the plugin window's <code>Wrapper settings</code>. Each note then goes out on its own MIDI channel, from 2 to 16, with the fine pitch as that channel's pitch bend, <code>Mod X</code> as CC 74 and <code>Mod Y</code> as pressure. Plugins that read VST3 per-note tuning get the pitch that way.</p>
+<p>The Sampler and LYNX SHARE's built-in synth follow fine pitch, <code>Mod X</code> and <code>Mod Y</code>. A third-party plugin gets MPE when <code>MPE</code> is on under <code>MIDI</code> in the plugin window's <code>Plugin options</code>. Each note then goes out on its own MIDI channel, from 2 to 16, with the fine pitch as that channel's pitch bend, <code>Mod X</code> as CC 74 and <code>Mod Y</code> as pressure. Plugins that read VST3 per-note tuning get the pitch that way.</p>
 <h2 id="recording-and-editing">Recording and editing</h2>
 <p>Recorded notes keep one value of each of the three per note. They show as normal notes in the <a href="/wiki/piano-roll/">Piano roll</a>, and the lane box edits them.</p>
 <p>In the Clip-launch layout's clip view, the <code>MPE</code> tab shows the curves of each note. Live sets with per-note expression open with their curves. The tab has lanes for <code>Slide</code>, <code>Pressure</code>, <code>Velocity</code> and <code>Release velocity</code>, chosen from the <code>Show Lane:</code> menu. In a lane, click the line to add a point, drag a point to move it and double-click it to delete it. <code>B</code> is Draw Mode: drag to draw the curve. The curves cover pitch bend, slide and pressure.</p>
@@ -113,8 +113,8 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
   <p class="legal" data-i18n="legal">LYNX SHARE is an independent project, not affiliated with or endorsed by Image-Line, Ableton or BandLab. FL Studio and FL Studio Mobile are trademarks of Image-Line Software; Ableton and Live are trademarks of Ableton AG; BandLab is a trademark of BandLab Technologies.</p>
 </div></footer>
 <script>window.LYNX_EN={"dl.yours":"Your system","aria.step":"{0}, step {1}","ws.none":"Nothing found","ws.ph":"Search the wiki"};</script>
-<script src="/assets/site.js?v=0a1aee22" defer></script>
-<script src="/assets/wiki.js?v=0a1aee22" defer></script>
-<script src="/assets/motion.js?v=0a1aee22" defer></script>
+<script src="/assets/site.js?v=1cb3b872" defer></script>
+<script src="/assets/wiki.js?v=1cb3b872" defer></script>
+<script src="/assets/motion.js?v=1cb3b872" defer></script>
 </body>
 </html>

@@ -3,16 +3,16 @@ title: Channel settings
 summary: The window of one channel, with its header strip (ON, PAN, VOL, PITCH, RANGE, TRACK), the instrument's pages and the Misc page.
 status: full
 ---
-Every channel in the [Channel rack](/wiki/channel-rack/) has a settings window. A strip at the top holds the channel's own controls. The tabs on the left of the strip pick a page: the instrument's page, `Envelope / instrument` for the Sampler and the synth, and `Misc`, the wrench page. Each channel has one window. Its title is the channel's name with its Mixer insert in brackets.
+Every channel in the [Channel rack](/wiki/channel-rack/) has a settings window. A strip at the top holds the channel's own controls. The tabs on the left of the strip pick a page: the instrument's page, `Envelope / instrument settings` for the Sampler and the synth, and `Miscellaneous functions`, the wrench page. Each channel has one window. Its title is the channel's name with its Mixer insert in brackets.
 
 ## Open it
 
 - Click the channel's name button in the Channel rack. Click it again to close the window.
 - Right-click the channel's name. A Sampler channel has `Sampler settings (pitch, envelope, reverse)...`, the synth has `Synth settings (oscillators, envelope, filter)...`, and other channels with a window have `Channel settings...`.
-- `Miscellaneous functions (polyphony, cut groups, arpeggiator)...` in the same menu opens the window on its `Misc` page. It works for every channel.
+- `Miscellaneous functions (polyphony, cut groups, arpeggiator)...` in the same menu opens the window on its `Miscellaneous functions` page. It works for every channel.
 - Drop a sample on the rack: the new channel's window opens. Hold `Alt` while you drop to leave it closed.
 
-A channel with a hosted plugin opens the plugin's own window instead. For such a channel, `Miscellaneous functions...` opens a window with the `Misc` page alone.
+A channel with a hosted plugin opens the plugin's own window instead. For such a channel, `Miscellaneous functions...` opens a window with the `Miscellaneous functions` page alone.
 
 `View › Align all channel editors` (`Shift+F12`) moves every open channel window to the place of the focused one. In the Clip-launch and Simple layouts the item is under `View › Windows and tools`.
 
@@ -48,12 +48,12 @@ Right-click the title bar to rename the channel. `Scaling` sets the window's siz
 
 | Tab | Shown for | What it holds |
 |---|---|---|
-| `Sample` | Sampler channels and audio clip channels | The sample and how it plays (see below) |
-| `Plugin` | Other built-in instruments | The instrument's own settings |
-| `Envelope / instrument` | The Sampler and the synth | The filter and pitch envelopes and the LFOs |
-| `Plugin options` | Fruity Slicer and some other FL engines, in place of `Envelope / instrument` | The voice's envelopes and LFOs (Panning, Volume, Mod X, Mod Y, Pitch) and its filter |
+| `Sample settings` | Sampler channels and audio clip channels | The sample and how it plays (see below) |
+| `Plugin editor` | Other built-in instruments | The instrument's own settings |
+| `Envelope / instrument settings` | The Sampler and the synth | The filter and pitch envelopes and the LFOs |
+| `Plugin options` | Fruity Slicer and some other FL engines, in place of `Envelope / instrument settings` | The voice's envelopes and LFOs (Panning, Volume, Mod X, Mod Y, Pitch) and its filter |
 | `Modulation matrix` | Braid | Which envelope, LFO or MIDI source moves which of Braid's knobs, and how much |
-| `Misc` | Every channel | Levels, polyphony, time, tracking, cut groups, arpeggiator, echo delay |
+| `Miscellaneous functions` | Every channel | Levels, polyphony, time, tracking, cut groups, arpeggiator, echo delay |
 
 The Sampler's window keeps one size on all its tabs. Other windows take the size of the tab they show.
 

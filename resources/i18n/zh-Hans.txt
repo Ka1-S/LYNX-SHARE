@@ -15981,3 +15981,8 @@ countries: cn sg
 # --- Round 191y: FL's tab names of a hosted plugin's channel window
 "Plugin editor" = "插件编辑器"
 "Miscellaneous functions" = "杂项功能"
+# --- Round 191aa: FL's Misc page (cut group boxes, direction buttons) and the channel window's tab names
+"@cut group: Cut" = "切断"
+"@cut group: By" = "被切"
+"Envelope / instrument settings" = "包络/乐器设置"
+"Arpeggiator direction: {0}" = "琶音器方向：{0}"

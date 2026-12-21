@@ -1,5 +1,5 @@
 ---
-source: 1dc3679d2c
+source: a5e400b4e0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Halaman MIDI di pengaturan: perangkat input, perangkat output dengan sinkronisasi master, dan sinkronisasi eksternal](/assets/img/wiki/settings-midi.webp)
@@ -96,7 +96,7 @@ MPE masih di tahap pertama. Kontroler MPE memainkan tiap not dengan pitch bend, 
 
 - Not yang direkam menyimpan satu nilai dari masing-masing: bend-nya sebagai fine pitch, timbre-nya sebagai Mod X, dan tekanan terkuatnya sebagai Mod Y. Bukan berupa kurva.
 - Dari instrumen bawaan, Sampler dan synth bawaan mengikuti nilai-nilai ini.
-- Plugin pihak ketiga menerima MPE saat `MPE` menyala di bawah `MIDI` pada `Pengaturan wrapper` jendela plugin. Tiap not lalu keluar di channel MIDI-nya sendiri, 2 sampai 16.
+- Plugin pihak ketiga menerima MPE saat `MPE` menyala di bawah `MIDI` pada `Opsi plugin` jendela plugin. Tiap not lalu keluar di channel MIDI-nya sendiri, 2 sampai 16.
 - Belum dicoba dengan kontroler MPE sungguhan.
 
 ## MIDI Map Mode dan Key Map Mode

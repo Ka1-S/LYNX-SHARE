@@ -6209,6 +6209,80 @@ public:
     bool headerLook = false, joinLeft = false;
     juce::Colour restArc;
     static constexpr float headerKnob = 30.0f, headerCaptionTop = 34.0f;
+    // Round 191aa: FL 2026's Misc page controls (FL captures misc035_191aa/gui/raw f06, f13). `sideCaption`: a number box
+    // (`digitBox`) with its caption on its left in the body face, as FL's "Max", "Cut", "By", "Range", "Repeat", "Echoes";
+    // the box `boxWidth` px wide at the right. `sliderLook`: FL's horizontal slider (Root note › Fine tune, Tracking › Mid):
+    // the caption on the left (`captionWidth` px), a track with a thumb, a horizontal drag moves it (Ctrl = fine);
+    // `sliderFromCentre`: its fill starts at the middle (bipolar), else at the left. `dimWhenDisabled`: greyed as FL's
+    // disabled controls (the page's knobs; other pages keep their look).
+    bool sideCaption = false, sliderLook = false, sliderFromCentre = false, dimWhenDisabled = false;
+    int boxWidth = 40, captionWidth = 0;
+    juce::String controlKind() const { return sliderLook ? "slider" : digitBox ? "box" : "knob"; } // (round 191aa checks)
+    juce::String captionText() const { return label; }
+
+    void enablementChanged() override
+    {
+        if (dimWhenDisabled)
+            setAlpha (isEnabled() ? 1.0f : theme::colour::disabledAlpha);
+        repaint();
+    }
+
+    // the side caption's column: `captionWidth`, else the caption's own width in the body face (and a gap)
+    int sideCaptionWidth() const
+    {
+        return captionWidth > 0 ? captionWidth : (int) std::ceil (textcache::stringWidth (theme::font (theme::type::body), label)) + 6;
+    }
+
+    juce::Rectangle<float> sliderTrack() const
+    {
+        auto b = getLocalBounds().toFloat();
+        b.removeFromLeft ((float) sideCaptionWidth());
+        return b.reduced (8.0f, 0.0f);
+    }
+
+    void paintSideCaption (juce::Graphics& g, juce::Rectangle<float> area) const
+    {
+        const auto base = theme::font (theme::type::body);
+        g.setColour (theme::colour::textPrimary);
+        // (a translation longer than its column takes a smaller size, down to 7 px, before a "…": the text-fit gate)
+        g.setFont (fittedFont (base, label, area.getWidth() - 2.0f));
+        lynx::textcache::drawFittedText (g, label, area.toNearestInt(), sliderLook ? juce::Justification::centredLeft : juce::Justification::centredRight, 1, 1.0f);
+    }
+
+    void paintSlider (juce::Graphics& g, const ui::ValueSpec& spec)
+    {
+        using namespace theme;
+        auto b = getLocalBounds().toFloat();
+        paintSideCaption (g, b.removeFromLeft ((float) sideCaptionWidth()));
+        const auto track = sliderTrack();
+        const auto hot = isMouseOverOrDragging() || drag.isActive();
+        const auto shown = shownValue (spec);
+        const auto v = (float) juce::jlimit (0.0, 1.0, (shown - spec.minimum) / juce::jmax (1e-9, spec.maximum - spec.minimum));
+        const auto y = track.getCentreY() - 2.0f;
+        const auto groove = juce::Rectangle<float> (track.getX(), y - 2.0f, track.getWidth(), 4.0f);
+        g.setColour (colour::bg0);
+        g.fillRoundedRectangle (groove, 2.0f);
+        const auto x = track.getX() + v * track.getWidth();
+        const auto from = sliderFromCentre ? track.getCentreX() : track.getX();
+        g.setColour (hot ? colour::accent : colour::knobArc);
+        g.fillRect (juce::Rectangle<float> (juce::jmin (from, x), y - 1.0f, std::abs (x - from), 2.0f));
+        // the scale under the groove (FL's ticks), the middle one longer on a slider from the centre
+        g.setColour (colour::border);
+        for (int i = 0; i <= 10; ++i)
+        {
+            const auto tx = std::round (track.getX() + track.getWidth() * (float) i / 10.0f);
+            const auto longer = sliderFromCentre && i == 5;
+            g.fillRect (juce::Rectangle<float> (tx, y + 5.0f, 1.0f, longer ? 5.0f : 3.0f));
+        }
+        // the thumb: a small round knob with its line, as the page's knobs
+        const auto thumb = juce::Rectangle<float> (15.0f, 15.0f).withCentre ({ x, y });
+        g.setColour (colour::bg5);
+        g.fillEllipse (thumb);
+        g.setColour (hot ? colour::accent : colour::textSecondary);
+        g.drawEllipse (thumb.reduced (0.5f), 1.0f);
+        g.setColour (hot ? colour::accent : colour::textPrimary);
+        g.fillRect (juce::Rectangle<float> (x - 0.75f, thumb.getY() + 2.0f, 1.5f, thumb.getHeight() - 4.0f));
+    }
 
     juce::Rectangle<float> badgeArea() const
     {
@@ -6275,6 +6349,23 @@ public:
         if (headerLook)
         {
             paintHeaderLook (g, spec);
+            return;
+        }
+        if (sliderLook)
+        {
+            paintSlider (g, spec);
+            return;
+        }
+        if (digitBox && sideCaption)
+        {
+            // FL's number box with its caption at its left (round 191aa)
+            auto area = getLocalBounds().toFloat();
+            const auto box = area.removeFromRight ((float) boxWidth).withSizeKeepingCentre ((float) boxWidth, juce::jmin (22.0f, area.getHeight()));
+            g.setColour (theme::drawDigitDisplay (g, box, isMouseOverOrDragging() || drag.isActive(), false, true));
+            g.setFont (theme::font (theme::px (13.0f), true));
+            g.drawFittedText (digitText (spec), box.withTrimmedRight (theme::digitMarksWidth).reduced (3.0f, 0.0f).toNearestInt(),
+                              juce::Justification::centredRight, 1, 1.0f);
+            paintSideCaption (g, area.withTrimmedRight (5.0f));
             return;
         }
         auto area = getLocalBounds().toFloat();
@@ -6410,15 +6501,20 @@ public:
             repaint();
             return;
         }
-        drag.begin (e, getter());
+        drag.begin (sliderLook ? across (e) : e, getter());
     }
+
+    // a slider's horizontal drag as the vertical one ValueDrag reads: right = up (round 191aa)
+    static juce::MouseEvent across (const juce::MouseEvent& e) { return e.withNewPosition (juce::Point<float> (e.position.x, -e.position.x)); }
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
         if (! drag.isActive())
             return;
-        const auto spec = specOf();
-        setter (drag.update (e, spec));
+        auto spec = specOf();
+        if (sliderLook)
+            spec.pixelsForRange = juce::jmax (20.0, (double) sliderTrack().getWidth()); // the whole range across the track
+        setter (drag.update (sliderLook ? across (e) : e, spec));
         ui::showValueTip (*this, getLocalBounds(), spec.text (getter()));
         repaint();
     }
@@ -6792,6 +6888,76 @@ private:
     bool hoverRuler = false;
 };
 
+// Round 191aa: the buttons FL 2026 puts in a Misc section's title (FL captures misc035_191aa/gui/raw f06, f13): the
+// Arpeggiator's six direction buttons (×, ▲, ▼, up-down, sticky up-down, ?) and Tracking's Vol / Key switch. One of a
+// radio group; the one on sits in a darker box with the accent colour, as FL's lit one. LYNX's own glyphs.
+class TitleSwitchButton final : public juce::Button
+{
+public:
+    enum class Glyph { text, off, up, down, bounce, sticky, random };
+    explicit TitleSwitchButton (Glyph g = Glyph::text) : juce::Button ({}), glyph (g) {}
+    Glyph glyph;
+
+    void paintButton (juce::Graphics& g, bool highlighted, bool down) override
+    {
+        using namespace theme;
+        const auto r = getLocalBounds().toFloat();
+        const auto on = getToggleState();
+        if (on || down)
+        {
+            g.setColour (colour::bg2);
+            g.fillRoundedRectangle (r, 2.0f);
+        }
+        const auto ink = on ? colour::accent : highlighted ? colour::textPrimary : colour::textSecondary;
+        g.setColour (ink);
+        if (glyph == Glyph::text)
+        {
+            const auto text = getButtonText();
+            g.setFont (FrameKnob::fittedFont (font (type::body, true), text, r.getWidth() - 2.0f));
+            lynx::textcache::drawFittedText (g, text, r.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+            return;
+        }
+        const auto c = r.getCentre();
+        const auto u = juce::jmin (r.getWidth(), r.getHeight()) * 0.18f; // the glyph's unit
+        auto triangle = [&g, u] (juce::Point<float> at, bool upwards) {
+            juce::Path p;
+            const auto h = upwards ? -u : u;
+            p.addTriangle (at.x - u * 1.1f, at.y - h * 0.5f, at.x + u * 1.1f, at.y - h * 0.5f, at.x, at.y + h * 0.5f);
+            g.fillPath (p);
+        };
+        switch (glyph)
+        {
+            case Glyph::off:
+            {
+                juce::Path p;
+                p.startNewSubPath (c.x - u * 1.3f, c.y - u * 1.3f);
+                p.lineTo (c.x + u * 1.3f, c.y + u * 1.3f);
+                p.startNewSubPath (c.x + u * 1.3f, c.y - u * 1.3f);
+                p.lineTo (c.x - u * 1.3f, c.y + u * 1.3f);
+                g.strokePath (p, juce::PathStrokeType (1.6f, juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
+                break;
+            }
+            case Glyph::up: triangle (c, true); break;
+            case Glyph::down: triangle (c, false); break;
+            case Glyph::bounce:
+                triangle (c.translated (0.0f, -u * 0.9f), true);
+                triangle (c.translated (0.0f, u * 0.9f), false);
+                break;
+            case Glyph::sticky:
+                g.fillRect (juce::Rectangle<float> (c.x - u * 1.3f, c.y - u * 2.3f, u * 2.6f, 1.2f));
+                triangle (c.translated (0.0f, -u * 0.8f), true);
+                triangle (c.translated (0.0f, u * 0.8f), false);
+                g.fillRect (juce::Rectangle<float> (c.x - u * 1.3f, c.y + u * 2.3f - 1.2f, u * 2.6f, 1.2f));
+                break;
+            case Glyph::random:
+                g.setFont (font (type::body, true));
+                g.drawText ("?", r, juce::Justification::centred, false);
+                break;
+            case Glyph::text: break;
+        }
+    }
+};
+
 class MiscPanel final : public juce::Component,
                         private juce::ChangeListener
 {
@@ -6841,7 +7007,8 @@ public:
                        [] (const ChannelDef& d) { return (double) d.misc.levels.volume; },
                        [] (ChannelDef& d, double v) { d.misc.levels.volume = (float) v; }, TR_NOOP ("Vol"));
         // Polyphony
-        maxPoly = knob ([name] { return countSpec (name() + " - " + tr ("Maximum polyphony (-- = no limit)"), 64, 0); },
+        // round 191aa: FL's Max is a number box (its caption at its left), as Cut / By, Range / Repeat and Echoes
+        maxPoly = knob ([name] { return ui::digitWheel (countSpec (name() + " - " + tr ("Maximum polyphony (-- = no limit)"), 64, 0)); },
                         [] (const ChannelDef& d) { return (double) d.maxPolyphony; },
                         [] (ChannelDef& d, double v) { d.maxPolyphony = juce::jlimit (0, 64, juce::roundToInt (v)); }, TR_NOOP ("Max"));
         slide = knob (
@@ -6949,6 +7116,7 @@ public:
                          [tracking] (ChannelDef& d, double v) { tracking (d).pan = (float) v; }, TR_NOOP ("Pan"));
         trackMid = knob ([this, name] {
                              const auto key = trackKey.getToggleState();
+                             // (round 191aa: FL's Mid is a slider under the knobs; its drag over the whole range)
                              auto s = countSpec (name() + " - " + tr ("Tracking: the middle value (no offset)"), key ? 131 : 128, key ? 60 : 100,
                                                  [key] (int v) { return key ? juce::MidiMessage::getMidiNoteName (120 - v, true, true, 5) : juce::String (v); }); // FL: C5 = 60
                              return s;
@@ -6999,7 +7167,7 @@ public:
                          },
                          [] (const ChannelDef& d) { return (double) d.misc.echo.timeBeats * 192.0; },
                          [] (ChannelDef& d, double v) { d.misc.echo.timeBeats = (float) (juce::roundToInt (v) / 192.0); }, TR_NOOP ("Time"));
-        echoCount = knob ([name] { return countSpec (name() + " - " + tr ("Delay number of echoes"), 10, 4); },
+        echoCount = knob ([name] { return ui::digitWheel (countSpec (name() + " - " + tr ("Delay number of echoes"), 10, 4)); },
                           [] (const ChannelDef& d) { return (double) d.misc.echo.echoes; },
                           [] (ChannelDef& d, double v) { d.misc.echo.echoes = juce::jlimit (1, 10, juce::roundToInt (v)); }, TR_NOOP ("Echoes"));
         pingPong.setButtonText (tr ("Ping pong"));
@@ -7083,24 +7251,44 @@ public:
         addAndMakeVisible (arpChord);
         arpChord.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
         // Group
-        cut = knob ([this, name] { return countSpec (name() + " - " + tr ("Cut: notes of this channel stop the channels cut by this group"), 
+        // round 191aa: FL's Cut and By number boxes, one over the other, their captions at their left
+        cut = knob ([this, name] { return ui::digitWheel (countSpec (name() + " - " + tr ("Cut: notes of this channel stop the channels cut by this group"),
                                                      juce::jmax (99, current() != nullptr ? current()->cutGroup : 0), 0,
-                                                     [this] (int g) { return juce::String (cutGroupText (g, channel)); }); },
+                                                     [this] (int g) { return juce::String (cutGroupText (g, channel)); })); },
                     [] (const ChannelDef& d) { return (double) d.cutGroup; }, [] (ChannelDef& d, double v) { d.cutGroup = juce::jmax (0, juce::roundToInt (v)); },
-                    TR_NOOP ("@cut group knob: Cut group")); // (round 190zg: fr "Gr. coupure")
-        cutBy = knob ([this, name] { return countSpec (name() + " - " + tr ("By: this channel is cut by the channels of this group"),
+                    TR_NOOP ("@cut group: Cut"));
+        cutBy = knob ([this, name] { return ui::digitWheel (countSpec (name() + " - " + tr ("By: this channel is cut by the channels of this group"),
                                                        juce::jmax (99, current() != nullptr ? current()->cutBy : 0), 0,
-                                                       [this] (int g) { return juce::String (cutGroupText (g, channel)); }); },
+                                                       [this] (int g) { return juce::String (cutGroupText (g, channel)); })); },
                       [] (const ChannelDef& d) { return (double) d.cutBy; }, [] (ChannelDef& d, double v) { d.cutBy = juce::jmax (0, juce::roundToInt (v)); },
-                      TR_NOOP ("Cut by"));
+                      TR_NOOP ("@cut group: By"));
         cutSelf.setButtonText (tr ("Cut self"));
         cutSelf.setClickingTogglesState (true);
         cutSelf.setTooltip (tr ("Cut self: a new note of this channel stops its own sounding note (hi-hats, 808s)"));
         cutSelf.onClick = [this] { edit ([on = cutSelf.getToggleState(), ch = channel] (ChannelDef& d) { setChannelCutsItself (d, ch, on); }); };
         // Arpeggiator
-        arpDirection.addItemList ({ tr ("Off"), tr ("Up"), tr ("Down"), tr ("Up and down"), tr ("Random"), tr ("Up and down (sticky)") }, 1);
-        arpDirection.setTooltip (tr ("Arpeggiator direction (Off = the notes play as written)"));
-        arpDirection.onChange = [this] { edit ([d = arpDirection.getSelectedId() - 1] (ChannelDef& c) { c.arp.direction = juce::jlimit (0, 5, d); }); };
+        // round 191aa: FL's six direction buttons in the section's title, in FL's order (off, up, down, up-down (bounce),
+        // up-down (sticky), random; FL's hints "Arpeggio direction: ..."), where LYNX had a list box. The values stay
+        // LYNX's (and the .flp's): 0 off, 1 up, 2 down, 3 up and down, 4 random, 5 sticky
+        {
+            using G = TitleSwitchButton::Glyph;
+            const std::pair<G, const char*> buttons[arpDirectionCount] { { G::off, TR_NOOP ("Off") }, { G::up, TR_NOOP ("Up") }, { G::down, TR_NOOP ("Down") },
+                                                                         { G::bounce, TR_NOOP ("Up and down") }, { G::sticky, TR_NOOP ("Up and down (sticky)") },
+                                                                         { G::random, TR_NOOP ("Random") } };
+            for (int i = 0; i < arpDirectionCount; ++i)
+            {
+                auto& b = arpDirections[i];
+                b.glyph = buttons[i].first;
+                b.setButtonText (tr (buttons[i].second));
+                b.setTitle (tr ("Arpeggiator direction: {0}", { tr (buttons[i].second) }));
+                b.setTooltip (i == 0 ? tr ("Arpeggiator direction (Off = the notes play as written)") : b.getTitle());
+                b.setClickingTogglesState (true);
+                b.setRadioGroupId (191);
+                b.setWantsKeyboardFocus (false);
+                b.onClick = [this, value = arpDirectionValue[i]] { edit ([value] (ChannelDef& c) { c.arp.direction = value; }); };
+                addAndMakeVisible (b);
+            }
+        }
         // round 190zz (owner, 190zx decision A1 b; FL 2026 capture polish035_190zx/raw/fl-knobmenu-arp-time-set.png): FL's
         // Arpeggiator TIME is a knob on FL's time-knob scale (the .flp's arpTime, 1024 = 1 step), its menu with Set › 1/4 step
         // .. 4 steps right after Reset, as the Time GATE knob's; it replaces LYNX's list box (1/4 .. 1/32 + triplets). A value
@@ -7120,7 +7308,7 @@ public:
                                 d.arp.stepBeats = (float) std::clamp (channelmisc::flTimeKnobBeats (juce::roundToInt (v)), 1.0 / 192.0, 4.0);
                             },
                             TR_NOOP ("Time"));
-        arpRange = knob ([name] { return countSpec (name() + " - " + tr ("Arpeggiator range (octaves)"), 4, 1); },
+        arpRange = knob ([name] { return ui::digitWheel (countSpec (name() + " - " + tr ("Arpeggiator range (octaves)"), 4, 1)); },
                          [] (const ChannelDef& d) { return (double) d.arp.range; },
                          [] (ChannelDef& d, double v) { d.arp.range = juce::jlimit (1, 4, juce::roundToInt (v)); },
                          TR_NOOP ("@arpeggiator knob: Range")); // (round 190zz: four knobs share the row now, it "Est.", ru "Диап.")
@@ -7133,16 +7321,38 @@ public:
                         [] (const ChannelDef& d) { return (double) d.arp.gate; },
                         [] (ChannelDef& d, double v) { d.arp.gate = juce::jlimit (0.05f, 128.0f / 48.0f, (float) v); }, TR_NOOP ("Gate"));
         // FL's Repeat 0 plays the whole chord at once on each step (round 149)
-        arpRepeat = knob ([name] { return countSpec (name() + " - " + tr ("Arpeggiator repeat: times the arpeggio plays in an octave before the next one (0: the chord at once)"), 16, 1,
-                                                     [] (int i) { return i == 0 ? tr ("Chord") : juce::String (i); }); },
+        arpRepeat = knob ([name] { return ui::digitWheel (countSpec (name() + " - " + tr ("Arpeggiator repeat: times the arpeggio plays in an octave before the next one (0: the chord at once)"), 16, 1,
+                                                     [] (int i) { return i == 0 ? tr ("Chord") : juce::String (i); })); },
                           [] (const ChannelDef& d) { return (double) d.arp.octaveRepeat; },
                           [] (ChannelDef& d, double v) { d.arp.octaveRepeat = juce::jlimit (0, 16, juce::roundToInt (v)); }, TR_NOOP ("@arpeggiator knob: Repeat")); // (round 190zg: de "Wdh.", fr "Répét.")
 
         for (auto* b : { &porta, &mono })
             addAndMakeVisible (b);
         addAndMakeVisible (cutSelf);
-        addAndMakeVisible (arpDirection);
-        arpDirection.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
+        // round 191aa: FL's "Chord" caption at the left of its box
+        arpChordLabel.setText (tr ("Chord"), juce::dontSendNotification);
+        arpChordLabel.setFont (theme::font (theme::type::body));
+        arpChordLabel.setColour (juce::Label::textColourId, theme::colour::textPrimary);
+        arpChordLabel.setJustificationType (juce::Justification::centredRight);
+        arpChordLabel.setBorderSize ({});
+        arpChordLabel.setMinimumHorizontalScale (1.0f);
+        addAndMakeVisible (arpChordLabel);
+        // round 191aa: FL's controls on this page: number boxes, sliders, the disabled ones greyed
+        for (auto* k : { maxPoly, cut, cutBy, arpRange, arpRepeat, echoCount })
+        {
+            k->digitBox = true;
+            k->sideCaption = true;
+            k->boxWidth = 38;
+        }
+        for (auto* k : { fineTune, trackMid })
+            k->sliderLook = true;
+        fineTune->sliderFromCentre = true;
+        for (auto& k : knobs)
+            k->dimWhenDisabled = true;
+        // (FL's empty number box: "---", as the header's TRACK; the hint bar keeps "--" / the group's text)
+        maxPoly->boxText = [] (double v) { const auto i = juce::roundToInt (v); return i == 0 ? juce::String ("---") : juce::String (i); };
+        for (auto* k : { cut, cutBy })
+            k->boxText = [this] (double v) { const auto i = juce::roundToInt (v); return i <= 0 ? juce::String ("---") : juce::String (cutGroupText (i, channel)); };
         // Round 191k-7 (B-LiveMidiVelocity): Live's Velocity device as the channel's Velocity slot, laid out as Live's
         // (the graph, Operation and Mode on the left; Drive, Comp. and Random; Out Hi, Out Low, Range and Lowest)
         {
@@ -7241,11 +7451,66 @@ public:
 
     ~MiscPanel() override { engine.removeChangeListener (this); }
 
+    // Round 191aa (checks): the page's controls in reading order, what each is, its name, enabled / on, where
+    std::vector<MiscControlInfo> controlsForCheck()
+    {
+        refresh();
+        std::vector<MiscControlInfo> out;
+        auto add = [&out] (const juce::String& id, const juce::String& type, juce::Component& c, const juce::String& tip, bool on = false) {
+            out.push_back ({ id, type, tip, c.isEnabled(), on, c.getBounds(), c.isVisible() });
+        };
+        auto knobInfo = [&add] (const char* id, FrameKnob* k) { add (id, k->controlKind(), *k, k->captionText()); };
+        knobInfo ("levels.pan", pan); knobInfo ("levels.vol", volume); knobInfo ("levels.modx", modX); knobInfo ("levels.mody", modY);
+        knobInfo ("poly.max", maxPoly); knobInfo ("poly.slide", slide);
+        add ("poly.porta", "toggle", porta, porta.getButtonText(), porta.getToggleState());
+        add ("poly.mono", "toggle", mono, mono.getButtonText(), mono.getToggleState());
+        knobInfo ("time.gate", timeGate); knobInfo ("time.shift", timeShift); knobInfo ("time.swing", swing);
+        add ("time.fullporta", "toggle", fullPorta, fullPorta.getButtonText(), fullPorta.getToggleState());
+        add ("tracking.vol", "titleButton", trackVol, trackVol.getButtonText(), trackVol.getToggleState());
+        add ("tracking.key", "titleButton", trackKey, trackKey.getButtonText(), trackKey.getToggleState());
+        knobInfo ("tracking.pan", trackPan); knobInfo ("tracking.modx", trackModX); knobInfo ("tracking.mody", trackModY); knobInfo ("tracking.mid", trackMid);
+        knobInfo ("group.cut", cut); knobInfo ("group.by", cutBy);
+        add ("group.cutself", "button", cutSelf, cutSelf.getButtonText(), cutSelf.getToggleState());
+        for (int i = 0; i < arpDirectionCount; ++i)
+            add ("arp.direction" + juce::String (arpDirectionValue[i]), "titleButton", arpDirections[i], arpDirections[i].getTooltip(), arpDirections[i].getToggleState());
+        knobInfo ("arp.time", arpTimeKnob); knobInfo ("arp.gate", arpGate); knobInfo ("arp.range", arpRange); knobInfo ("arp.repeat", arpRepeat);
+        add ("arp.slide", "toggle", arpSlide, arpSlide.getButtonText(), arpSlide.getToggleState());
+        add ("arp.chordlabel", "label", arpChordLabel, arpChordLabel.getText());
+        add ("arp.chord", "combo", arpChord, arpChord.getText());
+        knobInfo ("echo.feed", echoFeed); knobInfo ("echo.pan", echoPan); knobInfo ("echo.modx", echoModX); knobInfo ("echo.mody", echoModY);
+        knobInfo ("echo.pitch", echoPitch); knobInfo ("echo.time", echoTime); knobInfo ("echo.echoes", echoCount);
+        add ("echo.pingpong", "toggle", pingPong, pingPong.getButtonText(), pingPong.getToggleState());
+        add ("echo.fat", "toggle", fatMode, fatMode.getButtonText(), fatMode.getToggleState());
+        add ("root.reset", "button", rootReset, rootReset.getButtonText());
+        add ("root.mainpitch", "toggle", mainPitch, mainPitch.getButtonText(), mainPitch.getToggleState());
+        add ("root.addtokey", "toggle", addToKey, addToKey.getButtonText(), addToKey.getToggleState());
+        knobInfo ("root.finetune", fineTune);
+        add ("root.keyboard", "keyboard", rootKeys, {});
+        for (const auto& sct : sections)
+            out.push_back ({ "section", "title", sct.title, true, false, sct.area.withHeight (24).withWidth (sct.titleIndent), true });
+        return out;
+    }
+    // a value shown in a box (round 191aa checks): the box's text
+    juce::String boxTextForCheck (const juce::String& id)
+    {
+        for (const auto& [name, k] : std::initializer_list<std::pair<const char*, FrameKnob*>> { { "poly.max", maxPoly }, { "group.cut", cut }, { "group.by", cutBy },
+                                                                                       { "arp.range", arpRange }, { "arp.repeat", arpRepeat }, { "echo.echoes", echoCount } })
+            if (id == name)
+                return k->boxTextForCheck();
+        return {};
+    }
+    // a click on an Arpeggiator direction button (FL's order 0..5), as the mouse's (round 191aa checks)
+    void clickArpDirectionForCheck (int button)
+    {
+        if (juce::isPositiveAndBelow (button, arpDirectionCount))
+            arpDirections[button].setToggleState (true, juce::sendNotificationSync); // (synchronous: the click and its edit)
+    }
+
     void paint (juce::Graphics& g) override
     {
         g.fillAll (theme::colour::bg2);
         constexpr float s = 1.25f;
-        for (const auto& [area, title] : sections)
+        for (const auto& [area, title, indent] : sections)
         {
             const auto r = area.toFloat();
             g.setColour (theme::colour::bg3);
@@ -7253,11 +7518,11 @@ public:
             g.setColour (theme::colour::border);
             g.drawRoundedRectangle (r.reduced(0.5f), 3.0f, 1.0f);
             auto text = title;
-            if (&title == &sections[(std::size_t) juce::jmax (0, rootSection)].second && rootSection >= 0 && current() != nullptr)
+            if (&title == &sections[(std::size_t) juce::jmax (0, rootSection)].title && rootSection >= 0 && current() != nullptr)
                 text << ": " << RootKeyboard::keyName (current()->misc.rootNote); // FL's "Root note: C5"
             const auto h = 19.0f * s;
             g.setFont (theme::font (juce::jlimit (10.0f, 18.0f, 12.5f * s), true));
-            const auto w = (float) lynx::textcache::stringWidth (g.getCurrentFont(), text) + 16.0f * s;
+            const auto w = (float) indent + (float) lynx::textcache::stringWidth (g.getCurrentFont(), text) + 16.0f * s;
             juce::Path tab;
             tab.startNewSubPath (r.getX(), r.getY());
             tab.lineTo (r.getX() + w, r.getY());
@@ -7267,7 +7532,7 @@ public:
             g.setColour (theme::colour::bg4);
             g.fillPath (tab);
             g.setColour (theme::colour::textPrimary);
-            g.drawText (text, juce::Rectangle<float> (r.getX() + 6.0f * s, r.getY(), w, h), juce::Justification::centredLeft, false);
+            g.drawText (text, juce::Rectangle<float> (r.getX() + (float) indent + 6.0f * s, r.getY(), w, h), juce::Justification::centredLeft, false);
         }
     }
 
@@ -7275,8 +7540,8 @@ public:
     {
         sections.clear();
         auto area = getLocalBounds().reduced (8);
-        auto section = [this] (juce::Rectangle<int> r, const juce::String& title) {
-            sections.push_back ({ r, title });
+        auto section = [this] (juce::Rectangle<int> r, const juce::String& title, int titleIndent = 0) {
+            sections.push_back ({ r, title, titleIndent });
             return r.withTrimmedTop (24).reduced (6, 4);
         };
         constexpr int knobW = 42; // was 50: FL's three-row arrangement needs the knobs closer together
@@ -7284,7 +7549,7 @@ public:
         // knob row is 6 px taller, so the knobs keep their size and the captions their line. English: no change.
         bool twoLines = false;
         for (const auto& k : knobs)
-            twoLines = twoLines || k->captionNeedsTwoLines ((float) knobW);
+            twoLines = twoLines || (k->controlKind() == "knob" && k->captionNeedsTwoLines ((float) knobW)); // (round 191aa: boxes, sliders: side captions)
         for (const auto& k : knobs)
         {
             k->twoLineCaption = twoLines;
@@ -7312,12 +7577,27 @@ public:
         };
         if (! rootOnly) // (round 191v: the Root note alone on the Sampler's Envelope / instrument page)
         {
+            // Round 191aa: FL 2026's control types and places (FL captures misc035_191aa/gui/raw f06, f13): number boxes with
+            // their captions at their left (Max; Cut, By; Range, Repeat; Echoes), the Arpeggiator's direction buttons and
+            // Tracking's Vol / Key in their section titles, Tracking's Mid and Root note's Fine tune as sliders
+            constexpr int titleButtonH = 20, glyphButtonW = 20;
+            auto placeTitleButtons = [] (juce::Rectangle<int> box, std::initializer_list<std::pair<juce::Button*, int>> buttons) {
+                int x = box.getX() + 4;
+                for (const auto& [b, w] : buttons)
+                {
+                    b->setBounds (x, box.getY() + 2, w, titleButtonH);
+                    x += w + 1;
+                }
+                return x + 2 - box.getX(); // the title's indent
+            };
+            auto boxRow = [] (juce::Rectangle<int>& r, FrameKnob* k, int h = 26) { k->setBounds (r.removeFromTop (h)); };
+
             // ---- row 1: Levels adjustment | Polyphony | Time | Tracking ----
             {
                 auto top = area.removeFromTop (row1H);
-                // Polyphony takes what its toggles need from Tracking, which keeps room for its four knobs
+                // Polyphony takes what its toggles need from Tracking, which keeps room for its three knobs and its title switch
                 const int trackingRoom = top.getWidth() - (4 * 45 + 12) - 130 - (3 * 45 + 12) - 3 * panelGap;
-                const int polyW = juce::jlimit (130, 130 + juce::jmax (0, trackingRoom - (4 * 45 + 12)), 12 + toggleW (porta) + 4 + toggleW (mono));
+                const int polyW = juce::jlimit (130, 130 + juce::jmax (0, trackingRoom - (3 * 45 + 12)), 12 + toggleW (porta) + 4 + toggleW (mono));
                 {
                     auto levels = section (top.removeFromLeft (4 * 45 + 12), tr ("Levels adjustment"));
                     row (levels, { pan, volume, modX, modY });
@@ -7325,7 +7605,10 @@ public:
                 top.removeFromLeft (panelGap);
                 {
                     auto poly = section (top.removeFromLeft (polyW), tr ("Polyphony"));
-                    row (poly, { maxPoly, slide });
+                    // FL: the Max box at the left, SLIDE's knob at the right, Porta and Mono under them
+                    auto line = poly.removeFromTop (knobH);
+                    slide->setBounds (line.removeFromRight (juce::jmin (50, line.getWidth() / 2)));
+                    maxPoly->setBounds (line.withTrimmedRight (4).withSizeKeepingCentre (line.getWidth() - 4, 26).translated (0, -2)); // (on the dials' line)
                     auto toggles = poly.removeFromTop (22);
                     porta.setBounds (toggles.removeFromLeft (juce::jmin (toggles.getWidth() / 2 + 6, toggleW (porta))));
                     toggles.removeFromLeft (4);
@@ -7343,13 +7626,20 @@ public:
                 }
                 top.removeFromLeft (panelGap);
                 {
-                    auto track = section (top, tr ("Tracking")); // takes the rest of the row
-                    row (track, { trackPan, trackModX, trackModY, trackMid });
-                    // Vol / Key under the knobs, where the row has room: the title tab can be long in other languages
-                    auto toggles = track.removeFromTop (22);
-                    trackVol.setBounds (toggles.removeFromLeft (50).reduced (0, 3));
-                    toggles.removeFromLeft (8);
-                    trackKey.setBounds (toggles.removeFromLeft (50).reduced (0, 3));
+                    // FL's title "Vol Key Tracking": Vol and Key switch what the knobs and Mid edit
+                    auto switchW = [] (const juce::Button& b) {
+                        return (int) std::ceil (textcache::stringWidth (theme::font (theme::type::body, true), b.getButtonText())) + 10;
+                    };
+                    const auto indent = placeTitleButtons (top, { { &trackVol, switchW (trackVol) }, { &trackKey, switchW (trackKey) } });
+                    auto track = section (top, tr ("Tracking"), indent); // takes the rest of the row
+                    {
+                        // three knobs at the page's knob pitch, from the left
+                        auto line = track.removeFromTop (knobH);
+                        const int pitch = juce::jmin (50, line.getWidth() / 3);
+                        for (auto* k : { trackPan, trackModX, trackModY })
+                            k->setBounds (line.removeFromLeft (pitch));
+                    }
+                    trackMid->setBounds (track.removeFromTop (22));
                 }
             }
             area.removeFromTop (gap);
@@ -7357,52 +7647,65 @@ public:
             // ---- row 2: Group | Arpeggiator | Echo delay / fat mode ----
             {
                 auto mid = area.removeFromTop (row2H);
-                // round 190zg: the Arpeggiator's boxes column is as wide as its longest item ("Auto (sustain)" was cut), up to
-                // what Echo can give while its seven knobs keep 42 px each. Round 190zz: the Arpeggiator has four knobs (FL's
-                // TIME joined GATE / Range / Repeat), so its knobs and Echo's seven share the row's room at one pitch (FL's
-                // panel is as tight); the boxes column keeps its width first, down to 112 px
-                const int knobRoom = mid.getWidth() - 100 - 2 * panelGap - (12 + 6) - 12; // (the two sections' insets, the boxes' gap)
-                int boxesW = 112;
-                {
-                    int longest = 0;
-                    for (auto* box : { &arpDirection, &arpChord })
-                        for (int i = 0; i < box->getNumItems(); ++i)
-                            longest = juce::jmax (longest, juce::GlyphArrangement::getStringWidthInt (bodyFont, box->getItemText (i)));
-                    const int spare = juce::jmax (0, knobRoom - 11 * 38 - 112);
-                    boxesW = juce::jlimit (112, 112 + spare, longest + 2 + 7 + 6 + 3 + 6); // (text, FL's "▸" and its gaps)
-                }
-                const int arpKnobPitch = juce::jmin (56, (knobRoom - boxesW) / 11);
+                const int echoW = 12 + 6 * 44;
                 {
                     auto group = section (mid.removeFromLeft (100), tr ("Group"));
-                    row (group, { cut, cutBy });
-                    group.removeFromTop (5);
-                    cutSelf.setBounds (group.removeFromTop (24).reduced (2, 0));
+                    boxRow (group, cut);
+                    group.removeFromTop (3);
+                    boxRow (group, cutBy);
+                    group.removeFromTop (8);
+                    cutSelf.setBounds (group.removeFromTop (26).reduced (2, 0));
                 }
                 mid.removeFromLeft (panelGap);
                 {
-                    auto arp = section (mid.removeFromLeft (12 + boxesW + 6 + 4 * arpKnobPitch), tr ("Arpeggiator"));
-                    auto boxes = arp.removeFromLeft (boxesW);
-                    arpDirection.setBounds (boxes.removeFromTop (22));
-                    boxes.removeFromTop (4);
-                    arpChord.setBounds (boxes.removeFromTop (22));
-                    boxes.removeFromTop (4);
-                    arpSlide.setBounds (boxes.removeFromTop (22));
-                    arp.removeFromLeft (6);
-                    row (arp, { arpTimeKnob, arpGate, arpRange, arpRepeat }); // (round 190zz: FL's order, TIME GATE Range Repeat)
+                    auto arpBox = mid.removeFromLeft (mid.getWidth() - panelGap - echoW);
+                    std::initializer_list<std::pair<juce::Button*, int>> directionButtons {
+                        { &arpDirections[0], glyphButtonW }, { &arpDirections[1], glyphButtonW }, { &arpDirections[2], glyphButtonW },
+                        { &arpDirections[3], glyphButtonW }, { &arpDirections[4], glyphButtonW }, { &arpDirections[5], glyphButtonW } };
+                    const auto indent = placeTitleButtons (arpBox, directionButtons);
+                    auto arp = section (arpBox, tr ("Arpeggiator"), indent);
+                    // FL: TIME and GATE knobs, then the Range and Repeat boxes; under them Slide and the Chord box
+                    auto line = arp.removeFromTop (knobH);
+                    for (auto* k : { arpTimeKnob, arpGate })
+                        k->setBounds (line.removeFromLeft (44));
+                    line.removeFromLeft (4);
+                    auto boxes = line.withSizeKeepingCentre (line.getWidth(), 26).translated (0, -2); // (on the dials' line)
+                    arpRange->setBounds (boxes.removeFromLeft (boxes.getWidth() / 2 - 2));
+                    boxes.removeFromLeft (4);
+                    arpRepeat->setBounds (boxes);
+                    arp.removeFromTop (6);
+                    auto bottom = arp.removeFromTop (24);
+                    arpSlide.setBounds (bottom.removeFromLeft (juce::jmin (bottom.getWidth() / 3, toggleW (arpSlide))));
+                    bottom.removeFromLeft (6);
+                    // the Chord box keeps room for its longest item; the caption takes the rest (smaller first: its label's scale)
+                    int longest = 0;
+                    for (int i = 0; i < arpChord.getNumItems(); ++i)
+                        longest = juce::jmax (longest, juce::GlyphArrangement::getStringWidthInt (bodyFont, arpChord.getItemText (i)));
+                    const int captionW = juce::jlimit (24, 70, juce::GlyphArrangement::getStringWidthInt (bodyFont, arpChordLabel.getText()) + 6);
+                    const int comboW = juce::jmin (bottom.getWidth() - captionW, longest + 2 + 7 + 6 + 3 + 6); // (text, FL's "▸" and its gaps)
+                    arpChord.setBounds (bottom.removeFromRight (comboW).reduced (0, 1));
+                    arpChordLabel.setBounds (bottom.withTrimmedRight (5));
                 }
                 mid.removeFromLeft (panelGap);
                 {
                     auto echo = section (mid, tr ("Echo delay / fat mode")); // takes the rest of the row
                     {
-                        // seven knobs (round 151 added Mod X / Y)
+                        // FL's six knobs (round 151 added Mod X / Y); the Echoes box is under them
                         auto line = echo.removeFromTop (knobH);
-                        const auto w = juce::jmin (56, line.getWidth() / 7);
-                        for (auto* k : { echoFeed, echoPan, echoModX, echoModY, echoPitch, echoTime, echoCount })
+                        const auto w = juce::jmin (56, line.getWidth() / 6);
+                        for (auto* k : { echoFeed, echoPan, echoModX, echoModY, echoPitch, echoTime })
                             k->setBounds (line.removeFromLeft (w));
                     }
-                    auto toggles = echo.removeFromTop (22);
-                    pingPong.setBounds (toggles.removeFromLeft (75));
-                    fatMode.setBounds (toggles.removeFromLeft (75));
+                    echo.removeFromTop (2);
+                    auto rest = echo.removeFromTop (44);
+                    // Ping pong and Fat mode one over the other at the right, as FL's
+                    auto right = rest.removeFromRight (juce::jmin (rest.getWidth() / 2, juce::jmax (toggleW (pingPong), toggleW (fatMode))));
+                    const int toggleH = juce::jmin (22, right.getHeight() / 2); // (both the same size, whatever the knob row took)
+                    pingPong.setBounds (right.removeFromTop (toggleH));
+                    fatMode.setBounds (right.removeFromTop (toggleH));
+                    rest.removeFromRight (6);
+                    const int echoesW = juce::jmin (rest.getWidth(), echoCount->sideCaptionWidth() + echoCount->boxWidth + 4);
+                    echoCount->setBounds (rest.removeFromLeft (echoesW).withSizeKeepingCentre (echoesW, 26));
                 }
             }
             area.removeFromTop (gap);
@@ -7425,8 +7728,7 @@ public:
             }
             auto vel = section (area.removeFromRight (206 + leftW - 66), tr ("Velocity"));
             {
-                const auto& [box, title] = sections.back();
-                juce::ignoreUnused (title);
+                const auto& box = sections.back().area;
                 velRemove.setBounds (box.getRight() - 24, box.getY() + 3, 20, 18);
                 velOn.setBounds (box.getRight() - 48, box.getY() + 2, 22, 20);
             }
@@ -7456,7 +7758,8 @@ public:
         {
             auto rootRow = section (area, tr ("Root note"));
             rootSection = (int) sections.size() - 1;
-            auto strip = rootRow.removeFromTop (knobH);
+            // (round 191aa: FL's Fine tune slider on the buttons' line, so the strip is one line high)
+            auto strip = rootRow.removeFromTop (30);
             rootRow.removeFromTop (4);
             auto line = strip.withSizeKeepingCentre (strip.getWidth(), 22);
             line.removeFromLeft (10);
@@ -7466,7 +7769,9 @@ public:
             mainPitch.setBounds (line.removeFromLeft (106));
             line.removeFromLeft (4);
             addToKey.setBounds (line.removeFromLeft (76));
-            fineTune->setBounds (line.getX() - 2, strip.getY(), 58, knobH);
+            line.removeFromLeft (12);
+            const int fineW = juce::jmin (line.getWidth(), fineTune->sideCaptionWidth() + 150);
+            fineTune->setBounds (line.removeFromLeft (fineW).withSizeKeepingCentre (fineW, 26));
             rootKeys.setBounds (rootRow.reduced (4, 2));
         }
     }
@@ -7529,11 +7834,13 @@ private:
         }
         porta.setToggleState (channelPortamento (*c), juce::dontSendNotification);
         porta.setEnabled (channelHasPortamento (*c));
-        slide->setEnabled (channelHasPortamento (*c));
+        // round 191aa: FL greys SLIDE until Porta or Mono is on (FL 2026, Sampler and VST channel: gui/raw f07-f09, f14-f15)
+        slide->setEnabled (channelHasPortamento (*c) && (channelPortamento (*c) || channelMono (*c)));
         mono.setToggleState (channelMono (*c), juce::dontSendNotification);
         mono.setEnabled (channelHasMono (*c));
         cutSelf.setToggleState (channelCutsItself (*c), juce::dontSendNotification);
-        arpDirection.setSelectedId (juce::jlimit (0, 5, c->arp.direction) + 1, juce::dontSendNotification);
+        for (int i = 0; i < arpDirectionCount; ++i)
+            arpDirections[i].setToggleState (arpDirectionValue[i] == juce::jlimit (0, 5, c->arp.direction), juce::dontSendNotification);
         fullPorta.setToggleState (c->misc.fullPorta, juce::dontSendNotification);
         pingPong.setToggleState (c->misc.echo.pingPong, juce::dontSendNotification);
         fatMode.setToggleState (c->misc.echo.fat, juce::dontSendNotification);
@@ -7543,9 +7850,10 @@ private:
         rootKeys.setRoot (c->misc.rootNote);
         rootKeys.setRegion (c->keyLow, c->keyHigh);
         arpSlide.setToggleState (c->arp.slide, juce::dontSendNotification);
-        const auto filter = c->instrument == InstrumentKind::synth || c->instrument == InstrumentKind::sampler;
-        modX->setEnabled (filter);
-        modY->setEnabled (filter);
+        // round 191aa: FL keeps Levels adjustment's MOD X / MOD Y live on every channel (Sampler, 3x Osc, SoundFont, a VST);
+        // LYNX greyed them but on the Synth and the Sampler, though 3x Osc, DX10, BeepMap and Granulizer read them too
+        modX->setEnabled (true);
+        modY->setEnabled (true);
         {
             auto chordId = c->arp.chord.empty() ? 1 : (c->arp.chord == std::vector<int> { 0 } ? 2 : 0);
             for (int i = 0; chordId == 0 && i < (int) arpChords().size(); ++i)
@@ -7574,12 +7882,23 @@ private:
     RootKeyboard rootKeys;
     juce::TextButton rootReset;
     int rootSection = -1;
-    juce::TextButton trackVol, trackKey;
+    TitleSwitchButton trackVol, trackKey; // (round 191aa: FL's Vol / Key switch in the Tracking title)
     juce::ComboBox arpChord;
+    juce::Label arpChordLabel;
     juce::TextButton cutSelf;
-    juce::ComboBox arpDirection;
+    // round 191aa: FL's direction buttons (was a list box), in FL's order; the arp.direction value of each
+    static constexpr int arpDirectionCount = 6;
+    static constexpr int arpDirectionValue[arpDirectionCount] { 0, 1, 2, 3, 5, 4 };
+    TitleSwitchButton arpDirections[arpDirectionCount];
     FrameKnob* arpTimeKnob = nullptr; // (round 190zz: FL's TIME knob, was a list box)
-    std::vector<std::pair<juce::Rectangle<int>, juce::String>> sections;
+    // a section: its box, its title, and the room its title buttons take before the title (round 191aa)
+    struct Section
+    {
+        juce::Rectangle<int> area;
+        juce::String title;
+        int titleIndent = 0;
+    };
+    std::vector<Section> sections;
     // round 191k-7: the Velocity slot's section (only while the channel has one)
     bool velocityShown = false;
     const bool rootOnly = false;
@@ -8325,7 +8644,9 @@ public:
         auto addPage = [this] (std::unique_ptr<juce::Component> page, const juce::String& title, const juce::String& tip, Icon icon) {
             // FL's icon tab (FW-1): the caption is the tooltip and the hint
             auto button = std::make_unique<IconButton> (title, icon);
-            button->setTooltip (title + ": " + tip); // (the hint bar shows the tooltip too: ui/HintBar.h rule 3)
+            // (the hint bar shows the tooltip too: ui/HintBar.h rule 3). Round 191aa: a hint that starts with the tab's
+            // name (FL's "Sample settings", "Miscellaneous functions: ...") is not repeated after it
+            button->setTooltip (tip == title || tip.startsWith (title + ":") ? tip : title + ": " + tip);
             // round 190yv (K-icons 77f6ae): FL-exact icon tabs; screen readers get the tab's name and its explanation
             button->setTitle (title);
             button->setDescription (tip);
@@ -8350,7 +8671,10 @@ public:
         if (instrumentPage != nullptr) // (none: a channel whose instrument has its own window, e.g. a hosted plugin)
         {
             // FL's channel window has one "Sample settings" sheet for the Sampler and for an audio clip's channel, and a
-            // "Plugin editor" sheet for every other generator (TPluginForm BtnHint "|Sample settings" / "|Plugin editor")
+            // "Plugin editor" sheet for every other generator (TPluginForm BtnHint "|Sample settings" / "|Plugin editor").
+            // Round 191aa: the tabs take FL's names (FL 2026's hints on a Sampler: "Sample settings", "Envelope /
+            // instrument settings", "Miscellaneous functions", misc035_191aa/gui/raw h1-h3; LYNX had "Sample", "Plugin",
+            // "Envelope / instrument" and "Misc")
             const auto kind = channel >= 0 && channel < (int) engine.getSong().channels.size()
                                   ? engine.getSong().channels[(std::size_t) channel].instrument
                                   : InstrumentKind::synth;
@@ -8358,14 +8682,14 @@ public:
             // FL, round 190pw); every other channel window takes the shown tab's size (FL, PR #259). Round 190qd.
             oneSize = kind == InstrumentKind::sampler;
             if (kind == InstrumentKind::sampler || kind == InstrumentKind::audioClip)
-                addPage (std::move (instrumentPage), tr ("Sample"), tr ("Sample settings"), Icon::audioFile);
+                addPage (std::move (instrumentPage), tr ("Sample settings"), tr ("Sample settings"), Icon::audioFile);
             else
             {
                 // round 190in (FW-6): the engine's description ("Harmless — FL's additive engine…") is the tab's tooltip
                 auto tip = tr ("The instrument's own settings");
                 if (auto* model = dynamic_cast<ModelPanel*> (instrumentPage.get()))
                     tip = model->description();
-                addPage (std::move (instrumentPage), tr ("Plugin"), tip, Icon::pluginPicker);
+                addPage (std::move (instrumentPage), tr ("Plugin editor"), tip, Icon::pluginPicker);
             }
         }
         // round 190rt (issue #311): a plugin generator's page of FL's plugin voice processor is FL 2026's "Plugin options"
@@ -8375,7 +8699,7 @@ public:
             return d != nullptr && (d->instrument == InstrumentKind::fruityslicer || flvoiceblock::has (*d));
         }();
         if (envelopePage != nullptr)
-            addPage (std::move (envelopePage), pluginVoice ? tr ("Plugin options") : tr ("Envelope / instrument"),
+            addPage (std::move (envelopePage), pluginVoice ? tr ("Plugin options") : tr ("Envelope / instrument settings"),
                      pluginVoice ? tr ("The voice's envelopes and LFOs (Panning, Volume, Mod X, Mod Y, Pitch) and its filter")
                                  : tr ("Envelope / instrument settings: the filter and pitch envelopes and the LFOs"),
                      Icon::envelope);
@@ -8389,7 +8713,7 @@ public:
             showTab (0); // sizes itself to tab 0's own recorded size
             return;
         }
-        addPage (std::make_unique<MiscPanel> (engine, channel), tr ("Misc"), tr ("Miscellaneous functions: levels, polyphony, time, tracking, cut groups, arpeggiator, echo delay"),
+        addPage (std::make_unique<MiscPanel> (engine, channel), tr ("Miscellaneous functions"), tr ("Miscellaneous functions: levels, polyphony, time, tracking, cut groups, arpeggiator, echo delay"),
                  Icon::wrench);
 
         controls = std::make_unique<ChannelHeaderControls> (engine, channel);
@@ -8465,6 +8789,14 @@ public:
 
     int getTab() const noexcept { return current; }
     int tabCount() const noexcept { return (int) pages.size(); }
+    // round 191aa (checks): each tab's name and hint, in order
+    std::vector<std::pair<juce::String, juce::String>> tabNames() const
+    {
+        std::vector<std::pair<juce::String, juce::String>> names;
+        for (const auto& t : tabs)
+            names.push_back ({ t->getTitle(), t->getTooltip() });
+        return names;
+    }
 
     void paint (juce::Graphics& g) override
     {
@@ -9839,6 +10171,49 @@ std::unique_ptr<juce::Component> makeChannelMiscPage (AudioEngine& engine, int c
     if (channel < 0 || channel >= (int) engine.getSong().channels.size())
         return nullptr;
     return std::make_unique<MiscPanel> (engine, channel);
+}
+
+namespace misccheck
+{
+static MiscPanel* find (juce::Component& root)
+{
+    if (auto* p = dynamic_cast<MiscPanel*> (&root))
+        return p;
+    for (auto* child : root.getChildren())
+        if (auto* p = find (*child))
+            return p;
+    return nullptr;
+}
+} // namespace misccheck
+
+std::vector<MiscControlInfo> miscPageControls (juce::Component& root)
+{
+    auto* p = misccheck::find (root);
+    return p != nullptr ? p->controlsForCheck() : std::vector<MiscControlInfo>();
+}
+
+juce::String miscPageBoxText (juce::Component& root, const juce::String& id)
+{
+    auto* p = misccheck::find (root);
+    return p != nullptr ? p->boxTextForCheck (id) : juce::String();
+}
+
+bool clickMiscArpDirection (juce::Component& root, int button)
+{
+    auto* p = misccheck::find (root);
+    if (p != nullptr)
+        p->clickArpDirectionForCheck (button);
+    return p != nullptr;
+}
+
+std::vector<std::pair<juce::String, juce::String>> channelFrameTabNames (juce::Component& root)
+{
+    if (auto* frame = dynamic_cast<ChannelFrame*> (&root))
+        return frame->tabNames();
+    for (auto* child : root.getChildren())
+        if (auto names = channelFrameTabNames (*child); ! names.empty())
+            return names;
+    return {};
 }
 
 // Issue #466 (round 190wm, checks): the TRACK box's text and its hint value in a header strip made above

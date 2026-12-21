@@ -1,17 +1,17 @@
 ---
-source: 0187b1eda6
+source: 55f02b3536
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
-Cada canal del [Channel rack](/wiki/channel-rack/) tiene una ventana de ajustes. Una franja en la parte superior contiene los controles propios del canal. Las pestañas a la izquierda de la franja eligen una página: la página del instrumento, `Envolvente / instrumento` para el Sampler y el sintetizador, y `Varios`, la página de la llave inglesa. Cada canal tiene una sola ventana. Su título es el nombre del canal con su insert del Mixer entre corchetes.
+Cada canal del [Channel rack](/wiki/channel-rack/) tiene una ventana de ajustes. Una franja en la parte superior contiene los controles propios del canal. Las pestañas a la izquierda de la franja eligen una página: la página del instrumento, `Ajustes de envolvente / instrumento` para el Sampler y el sintetizador, y `Funciones varias`, la página de la llave inglesa. Cada canal tiene una sola ventana. Su título es el nombre del canal con su insert del Mixer entre corchetes.
 
 ## Ábrela
 
 - Haz clic en el botón con el nombre del canal en el Channel rack. Haz clic de nuevo para cerrar la ventana.
 - Haz clic derecho en el nombre del canal. Un canal Sampler tiene `Configuración del sampler (tono, envolvente, reversa)...`, el sintetizador tiene `Configuración del sintetizador (osciladores, envolvente, filtro)...` y los demás canales con ventana tienen `Configuración del canal...`.
-- `Funciones varias (polifonía, grupos de corte, arpegiador)...` en el mismo menú abre la ventana en su página `Varios`. Funciona con todos los canales.
+- `Funciones varias (polifonía, grupos de corte, arpegiador)...` en el mismo menú abre la ventana en su página `Funciones varias`. Funciona con todos los canales.
 - Suelta un sample en el rack: se abre la ventana del nuevo canal. Mantén `Alt` al soltar para dejarla cerrada.
 
-Un canal con un plugin alojado abre en su lugar la ventana propia del plugin. En un canal así, `Miscellaneous functions...` abre una ventana con la página `Varios` solamente.
+Un canal con un plugin alojado abre en su lugar la ventana propia del plugin. En un canal así, `Funciones varias...` abre una ventana con la página `Funciones varias` solamente.
 
 `Ver › Alinear todos los editores de canal` (`Shift+F12`) mueve todas las ventanas de canal abiertas al lugar de la que tiene el foco. En los diseños de lanzamiento de clips y Simple, el elemento está en `Ver › Ventanas y herramientas`.
 
@@ -47,12 +47,12 @@ Haz clic derecho en la barra de título para renombrar el canal. `Escalado` fija
 
 | Pestaña | Se muestra para | Qué contiene |
 |---|---|---|
-| `Sample` | Canales Sampler y canales de clips de audio | El sample y cómo se reproduce (ver abajo) |
-| `Plugin` | Otros instrumentos integrados | Los ajustes propios del instrumento |
-| `Envolvente / instrumento` | El Sampler y el sintetizador | Los filtros, las envolventes de tono y los LFO |
-| `Opciones del plugin` | Fruity Slicer y otros motores de FL, en lugar de `Envolvente / instrumento` | Las envolventes y los LFO de la voz (Panning, Volume, Mod X, Mod Y, Pitch) y su filtro |
+| `Configuración del sample` | Canales Sampler y canales de clips de audio | El sample y cómo se reproduce (ver abajo) |
+| `Editor del plugin` | Otros instrumentos integrados | Los ajustes propios del instrumento |
+| `Ajustes de envolvente / instrumento` | El Sampler y el sintetizador | Los filtros, las envolventes de tono y los LFO |
+| `Opciones del plugin` | Fruity Slicer y otros motores de FL, en lugar de `Ajustes de envolvente / instrumento` | Las envolventes y los LFO de la voz (Panning, Volume, Mod X, Mod Y, Pitch) y su filtro |
 | `Matriz de modulación` | Braid | Qué envolvente, LFO o fuente MIDI mueve cada uno de los mandos de Braid, y cuánto |
-| `Varios` | Todos los canales | Niveles, polifonía, tiempo, seguimiento, grupos de corte, arpegiador, eco |
+| `Funciones varias` | Todos los canales | Niveles, polifonía, tiempo, seguimiento, grupos de corte, arpegiador, eco |
 
 La ventana del Sampler mantiene un solo tamaño en todas sus pestañas. Las demás ventanas toman el tamaño de la pestaña que muestran.
 

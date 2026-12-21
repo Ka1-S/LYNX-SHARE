@@ -1,5 +1,5 @@
 ---
-source: 1dc3679d2c
+source: a5e400b4e0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La pagina MIDI delle impostazioni: dispositivi di ingresso, dispositivi di uscita con sincronia master e sincronia esterna](/assets/img/wiki/settings-midi.webp)
@@ -96,7 +96,7 @@ L'MPE è a un primo stadio. Un controller MPE suona ogni nota con il proprio pit
 
 - Una nota registrata conserva un solo valore di ciascuno: il suo bend come intonazione fine, il suo timbro come Mod X e la sua pressione più forte come Mod Y. Non è una curva.
 - Tra gli strumenti integrati, il Sampler e il synth integrato seguono questi valori.
-- Un plugin di terze parti riceve l'MPE quando `MPE` è attivo sotto `MIDI` in `Impostazioni del wrapper` della finestra del plugin. Ogni nota esce allora sul proprio canale MIDI, da 2 a 16.
+- Un plugin di terze parti riceve l'MPE quando `MPE` è attivo sotto `MIDI` in `Opzioni del plugin` della finestra del plugin. Ogni nota esce allora sul proprio canale MIDI, da 2 a 16.
 - Non è ancora stato provato con un vero controller MPE.
 
 ## MIDI Map Mode e Key Map Mode

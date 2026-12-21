@@ -15981,3 +15981,8 @@ countries: ru by kz
 # --- Round 191y: FL's tab names of a hosted plugin's channel window
 "Plugin editor" = "Редактор плагина"
 "Miscellaneous functions" = "Разные функции"
+# --- Round 191aa: FL's Misc page (cut group boxes, direction buttons) and the channel window's tab names
+"@cut group: Cut" = "Режет"
+"@cut group: By" = "Режется"
+"Envelope / instrument settings" = "Настройки огибающей / инструмента"
+"Arpeggiator direction: {0}" = "Направление арпеджиатора: {0}"

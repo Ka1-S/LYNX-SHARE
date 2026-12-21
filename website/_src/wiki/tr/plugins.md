@@ -1,5 +1,5 @@
 ---
-source: 5a97182144
+source: 62388954ca
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Plugin yöneticisinin alt kısmı; her plugin dosyasının ayrı bir süreçte incelendiğini belirten notla](/assets/img/wiki/plugin-manager-scan.webp)
@@ -73,7 +73,7 @@ LYNX SHARE içinde çöken bir plugin kapatılır ve iletisi de `Yeniden yükle`
 
 ## 32 bit plugin'ler (yalnızca Windows)
 
-Windows'ta 32 bit VST2 ve VST3 plugin'leri bir köprü (`LYNX-bridge32.exe`) üzerinden çalışır. Köprü gecikme eklemez. Blok başına maliyeti küçüktür: bir test PC'sinde, 256 örneklik blok başına LYNX SHARE'in kendi işlemine göre yaklaşık 0,02-0,03 ms fazla; ayrı bir işlemde çalışan 64 bit bir plugin ile aynı. İçinde çöken plugin kendi kendine durur, LYNX SHARE çalmaya devam eder. Köprülenmiş bir plugin'in editörü kendi penceresinde açılır; yerleştirilemez ve üste sabitlenemez. Bir plugin'in hem 32 bit hem 64 bit derlemesi kuruluysa plugin penceresinin `Bit boyutu` bölümündeki `Wrapper ayarları` hangisinin yükleneceğini seçer.
+Windows'ta 32 bit VST2 ve VST3 plugin'leri bir köprü (`LYNX-bridge32.exe`) üzerinden çalışır. Köprü gecikme eklemez. Blok başına maliyeti küçüktür: bir test PC'sinde, 256 örneklik blok başına LYNX SHARE'in kendi işlemine göre yaklaşık 0,02-0,03 ms fazla; ayrı bir işlemde çalışan 64 bit bir plugin ile aynı. İçinde çöken plugin kendi kendine durur, LYNX SHARE çalmaya devam eder. Köprülenmiş bir plugin'in editörü kendi penceresinde açılır; yerleştirilemez ve üste sabitlenemez. Bir plugin'in hem 32 bit hem 64 bit derlemesi kuruluysa plugin penceresinin `Bit boyutu` bölümündeki `Plugin seçenekleri` hangisinin yükleneceğini seçer.
 
 ## Plugin performans monitörü
 
@@ -91,7 +91,7 @@ Windows'ta 32 bit VST2 ve VST3 plugin'leri bir köprü (`LYNX-bridge32.exe`) üz
 
 ## Bir enstrümanın çıkışlarını ayrı insert'lere gönderme
 
-Birden fazla çıkışı olan bir enstrüman plugin'i, her çıkışı kendi Mixer insert'inde çalabilir. Plugin penceresinde `Wrapper ayarları`'e, sonra `İşleme` sekmesine tıklayın. `Bağlantılar` altında her çıkışın onu açıp kapatan bir ışığı ve bir sayısı vardır: kanalın kendi insert'inden kaç insert sonrasında çaldığı. `Çıkışları otomatik eşle` her çıkışa bir sonraki insert'i verir, `Sıfırla` varsayılanlara döner.
+Birden fazla çıkışı olan bir enstrüman plugin'i, her çıkışı kendi Mixer insert'inde çalabilir. Plugin penceresinde `Plugin seçenekleri`'e, sonra `İşleme` sekmesine tıklayın. `Bağlantılar` altında her çıkışın onu açıp kapatan bir ışığı ve bir sayısı vardır: kanalın kendi insert'inden kaç insert sonrasında çaldığı. `Çıkışları otomatik eşle` her çıkışa bir sonraki insert'i verir, `Sıfırla` varsayılanlara döner.
 
 ## FL Studio'nun kendi plugin'leri
 
@@ -142,7 +142,7 @@ Bir efekt hiç kurulu değilse aynı işi gören bir LYNX SHARE efekti yuvasın�
 - Monitör yalnızca penceresi açıkken ölçer.
 - Bir plugin penceresi odaktayken, plugin'in kullanmadığı bir tuş yazı klavyesi piyanosunu çalar. Windows'ta, pencere başlığındaki klavye düğmesi kapalıyken LYNX SHARE tuşları, kısayollar dahil, plugin'den önce işler.
 - Bir VST3 plugin'in kendi parametre menüsü, `Otomasyon klibi oluştur` gibi LYNX SHARE öğeleriyle başlar. Bkz. [Otomasyon](/wiki/automation/).
-- Bir plugin'in `MPE` bölümünde `MIDI` altındaki `Wrapper ayarları`, her notayı kendi MIDI kanalından gönderir. Bkz. [MIDI kontrolcüleri](/wiki/midi-controllers/).
+- Bir plugin'in `MPE` bölümünde `MIDI` altındaki `Plugin seçenekleri`, her notayı kendi MIDI kanalından gönderir. Bkz. [MIDI kontrolcüleri](/wiki/midi-controllers/).
 - Eksik enstrümanların yerine henüz bir şey konmaz. Eksik bir enstrüman plugin'i, kanal adına göre seçilen dahili bir synth olur.
 
 ## İlgili sayfalar

@@ -23,13 +23,13 @@
 <p>這在 Windows 和 Linux 上可用，從 0.1.25 起 macOS 也可用。</p>
 <p>在 LYNX SHARE 內當掉的外掛會被關閉，它的訊息也提供 <code>重新載入</code>。之後可以使用通道選單或效果器插槽選單中的 <code>重新載入已崩潰的外掛</code>。</p>
 <h2 id="32-bit-plugins-windows-only">32 位元外掛（僅限 Windows）</h2>
-<p>在 Windows 上，32 位元的 VST2 和 VST3 外掛透過橋接程式（<code>LYNX-bridge32.exe</code>）執行。橋接程式不增加延遲。每個區塊的開銷很小：在一台測試電腦上，每個 256 取樣的區塊比在 LYNX SHARE 本身的程序中多約 0.02 到 0.03 毫秒，與在獨立程序中執行的 64 位元外掛相同。在其中當掉的外掛會自行停止，LYNX SHARE 則繼續播放。橋接外掛的編輯器會在自己的視窗中開啟，無法停靠或固定。當同一個外掛同時安裝了 32 位元和 64 位元版本時，外掛視窗 <code>封裝器設定</code> 中的 <code>位元數</code> 決定載入哪一個。</p>
+<p>在 Windows 上，32 位元的 VST2 和 VST3 外掛透過橋接程式（<code>LYNX-bridge32.exe</code>）執行。橋接程式不增加延遲。每個區塊的開銷很小：在一台測試電腦上，每個 256 取樣的區塊比在 LYNX SHARE 本身的程序中多約 0.02 到 0.03 毫秒，與在獨立程序中執行的 64 位元外掛相同。在其中當掉的外掛會自行停止，LYNX SHARE 則繼續播放。橋接外掛的編輯器會在自己的視窗中開啟，無法停靠或固定。當同一個外掛同時安裝了 32 位元和 64 位元版本時，外掛視窗 <code>外掛選項</code> 中的 <code>位元數</code> 決定載入哪一個。</p>
 <h2 id="plugin-performance-monitor">外掛效能監視器</h2>
 <figure><a class="shot" href="/assets/img/wiki/plugin-monitor.webp"><img src="/assets/img/wiki/plugin-monitor.webp" srcset="/assets/img/wiki/plugin-monitor.webp 1x, /assets/img/wiki/plugin-monitor@2x.webp 2x" alt="外掛效能監視器：每個樂器和效果器一列，顯示其佔用的處理時間比例" loading="lazy" width="840" height="380"></a></figure>
 <p><code>工具 › 外掛效能監視器...</code> 會列出每個樂器和效果器所花的處理時間：目前值、平均值和峰值。100% 表示在音訊持續的整段時間裡，一個處理器核心都處於忙碌狀態。</p>
 <div class="tablewrap"><table><thead><tr><th>設定</th><th>作用</th></tr></thead><tbody><tr><td><code>尋找</code></td><td>依外掛、通道或插入軌篩選</td></tr><tr><td><code>僅外掛</code></td><td>隱藏 LYNX SHARE 自己的樂器和效果器</td></tr><tr><td><code>凍結</code></td><td>停止更新數字</td></tr><tr><td><code>播放時重設</code></td><td>每次開始播放時，重新計算平均值和峰值</td></tr><tr><td><code>重設</code></td><td>立即清除平均值和峰值</td></tr></tbody></table></div>
 <h2 id="send-an-instrument-s-outputs-to-separate-inserts">把樂器的輸出送到各別的插入軌</h2>
-<p>有多個輸出的樂器外掛，可以讓每個輸出在自己的混音器插入軌上播放。在外掛視窗中點擊 <code>封裝器設定</code>，再點 <code>處理</code> 分頁。在 <code>連接</code> 下，每個輸出有一個開關燈號和一個數字：它在通道自己的插入軌之後第幾個插入軌上播放。<code>自動對應輸出</code> 會讓每個輸出使用下一個插入軌，<code>重設</code> 則回到預設值。</p>
+<p>有多個輸出的樂器外掛，可以讓每個輸出在自己的混音器插入軌上播放。在外掛視窗中點擊 <code>外掛選項</code>，再點 <code>處理</code> 分頁。在 <code>連接</code> 下，每個輸出有一個開關燈號和一個數字：它在通道自己的插入軌之後第幾個插入軌上播放。<code>自動對應輸出</code> 會讓每個輸出使用下一個插入軌，<code>重設</code> 則回到預設值。</p>
 <h2 id="fl-studio-s-own-plugins">FL Studio 自帶的外掛</h2>
 <p>FL Studio 的原生外掛，例如 Sytrus、Harmor 和 Patcher，只能在 FL Studio 內部執行。要在 LYNX SHARE 中使用它們，請使用隨 FL Studio 附帶的外掛版本。在 Windows 上，它安裝為 <code>C:\Program Files\Common Files\VST2</code> 中的 <code>FL Studio VSTi</code> 和 <code>FL Studio VSTi (Multi)</code>。在 macOS 上是 Audio Unit。</p>
 <ol><li>掃描外掛。兩者都會作為樂器出現，廠商是 Image-Line。第一次掃描可能要一些時間，因為整個 FL Studio 都會在外掛內啟動。</li><li>把 <code>FL Studio VSTi</code> 新增到一個通道並開啟它的視窗。按一下 FL Studio 標誌可開啟 FL Studio 自己的視窗，裡面有它的通道機架、混音器和瀏覽器。</li><li>在 FL Studio 的通道機架中新增一個樂器。新的 FL Studio 外掛開始時只有一個空的取樣器，在你新增樂器之前不會發聲。來自 LYNX SHARE 的音符會播放 FL Studio 通道機架中選取的通道。</li><li>LYNX SHARE 播放時，FL Studio 自己的樣式也會播放，速度跟隨 LYNX SHARE 的速度。</li></ol>
@@ -48,6 +48,6 @@
 <p>LYNX SHARE 會先依識別碼尋找同一個外掛，再依檔案，最後依名稱。以 VST2 儲存的專案，可以用同一產品的 VST3 開啟，反之亦然，但這時外掛會以預設設定播放。</p>
 <p>如果效果器完全沒有安裝，會由角色相同的 LYNX SHARE 效果器接手它的插槽，原外掛則保留在專案中。在能讀取外掛已儲存設定的情況下，替代的效果器會以相符的設定開始。開關是 <code>選項 › 一般設定...</code> 中的 <code>用LYNX SHARE對應外掛替代缺失的外掛</code>。見<a href="/wiki/built-in/">內建樂器與效果器</a>。<code>說明 › 缺失的檔案...</code> 會列出被取代的外掛。</p>
 <h2 id="good-to-know">須知</h2>
-<ul><li>被代管外掛的視窗有預設集列：外掛自己的程式、你的預設集、<code>儲存預設集...</code>、<code>載入預設集檔案...</code> 和 <code>匯出預設集檔案...</code>。<code>.fxp</code>、<code>.fxb</code> 和 <code>.vstpreset</code> 檔案只能載入在 LYNX SHARE 內部執行的外掛，不能載入在獨立處理程序中執行的外掛。</li><li>監視器只在它的視窗開啟時才測量。</li><li>外掛視窗取得焦點時，外掛不使用的按鍵會彈奏打字鍵盤鋼琴。在 Windows 上，如果視窗標題列中的鍵盤按鈕是關閉的，LYNX SHARE 會先於外掛處理按鍵，包括快速鍵。</li><li>VST3 外掛自己的參數選單，開頭是 LYNX SHARE 的項目，例如 <code>建立自動化片段</code>。見<a href="/wiki/automation/">自動化</a>。</li><li>外掛 <code>封裝器設定</code> 中 <code>MIDI</code> 下的 <code>MPE</code>，會讓每個音符在自己的 MIDI 通道上送出。見 <a href="/wiki/midi-controllers/">MIDI 控制器</a>。</li><li>缺少的樂器目前不會被替代。缺少的樂器外掛會變成依通道名稱選出的內建合成器。</li></ul>
+<ul><li>被代管外掛的視窗有預設集列：外掛自己的程式、你的預設集、<code>儲存預設集...</code>、<code>載入預設集檔案...</code> 和 <code>匯出預設集檔案...</code>。<code>.fxp</code>、<code>.fxb</code> 和 <code>.vstpreset</code> 檔案只能載入在 LYNX SHARE 內部執行的外掛，不能載入在獨立處理程序中執行的外掛。</li><li>監視器只在它的視窗開啟時才測量。</li><li>外掛視窗取得焦點時，外掛不使用的按鍵會彈奏打字鍵盤鋼琴。在 Windows 上，如果視窗標題列中的鍵盤按鈕是關閉的，LYNX SHARE 會先於外掛處理按鍵，包括快速鍵。</li><li>VST3 外掛自己的參數選單，開頭是 LYNX SHARE 的項目，例如 <code>建立自動化片段</code>。見<a href="/wiki/automation/">自動化</a>。</li><li>外掛 <code>外掛選項</code> 中 <code>MIDI</code> 下的 <code>MPE</code>，會讓每個音符在自己的 MIDI 通道上送出。見 <a href="/wiki/midi-controllers/">MIDI 控制器</a>。</li><li>缺少的樂器目前不會被替代。缺少的樂器外掛會變成依通道名稱選出的內建合成器。</li></ul>
 <h2 id="related">相關頁面</h2>
 <ul><li><a href="/wiki/built-in/">內建樂器與效果器</a></li><li><a href="/wiki/browser/">瀏覽器</a></li><li><a href="/wiki/mixer/">混音器</a></li><li><a href="/wiki/troubleshooting/">疑難排解</a></li></ul>

@@ -1,5 +1,5 @@
 ---
-source: 1dc3679d2c
+source: a5e400b4e0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![設定的 MIDI 頁面：輸入裝置、帶有主同步的輸出裝置，以及外部同步](/assets/img/wiki/settings-midi.webp)
@@ -96,7 +96,7 @@ MPE 還在第一階段。MPE 控制器演奏的每個音符都有自己的彎音
 
 - 錄下的音符每一項只保留一個值：彎音作為微調音高，音色作為 Mod X，最強的壓力作為 Mod Y。它不是曲線。
 - 內建樂器中，Sampler 和內建合成器會跟隨這些值。
-- 在外掛視窗 `封裝器設定` 的 `MIDI` 下開啟 `MPE` 時，第三方外掛會收到 MPE。每個音符會在自己的 MIDI 通道（2 到 16）上送出。
+- 在外掛視窗 `外掛選項` 的 `MIDI` 下開啟 `MPE` 時，第三方外掛會收到 MPE。每個音符會在自己的 MIDI 通道（2 到 16）上送出。
 - 還沒有用真正的 MPE 控制器試過。
 
 ## MIDI Map Mode 與 Key Map Mode

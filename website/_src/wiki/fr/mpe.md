@@ -1,5 +1,5 @@
 ---
-source: 47827f9132
+source: 91be9d58ce
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Le MPE (MIDI Polyphonic Expression) permet à chaque note d'avoir son propre bend, son propre slide et sa propre pression, comme le jouent un Seaboard, un Linnstrument ou un Push 3. C'est un ajout de LYNX SHARE : FL Studio n'a pas d'interrupteur MPE. LYNX SHARE fait correspondre le MPE aux propriétés de note que le Piano Roll a déjà.
@@ -25,7 +25,7 @@ Les échelles :
 3. Dans la liste à côté, choisissez les canaux membres, de `Canal 2` à `Channels 2-16`. La zone basse du MPE utilise le canal MIDI 1 comme canal maître et les canaux de 2 à 16 comme une note chacun.
 4. Jouez. Sélectionnez dans le [Channel Rack](/wiki/channel-rack/) un canal avec un instrument qui suit les valeurs.
 
-Le Sampler et le synthé intégré de LYNX SHARE suivent la hauteur fine, `Mod X` et `Mod Y`. Un plugin tiers reçoit le MPE quand `MPE` est activé sous `MIDI` dans les `Réglages du wrapper` de la fenêtre du plugin. Chaque note part alors sur son propre canal MIDI, de 2 à 16, avec la hauteur fine comme pitch bend de ce canal, `Mod X` comme CC 74 et `Mod Y` comme pression. Les plugins qui lisent l'accord par note du VST3 reçoivent la hauteur de cette façon.
+Le Sampler et le synthé intégré de LYNX SHARE suivent la hauteur fine, `Mod X` et `Mod Y`. Un plugin tiers reçoit le MPE quand `MPE` est activé sous `MIDI` dans les `Options du plugin` de la fenêtre du plugin. Chaque note part alors sur son propre canal MIDI, de 2 à 16, avec la hauteur fine comme pitch bend de ce canal, `Mod X` comme CC 74 et `Mod Y` comme pression. Les plugins qui lisent l'accord par note du VST3 reçoivent la hauteur de cette façon.
 
 ## Enregistrer et éditer
 

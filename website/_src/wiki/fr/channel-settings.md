@@ -1,17 +1,17 @@
 ---
-source: 0187b1eda6
+source: 55f02b3536
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
-Chaque canal du [Channel rack](/wiki/channel-rack/) a sa fenêtre de réglages. Une bande en haut contient les commandes propres au canal. Les onglets à gauche de la bande choisissent une page : la page de l'instrument, `Enveloppe / instrument` pour le Sampler et le synthé, et `Divers`, la page clé à molette. Chaque canal a une seule fenêtre. Son titre est le nom du canal, suivi de son insert du Mixer entre crochets.
+Chaque canal du [Channel rack](/wiki/channel-rack/) a sa fenêtre de réglages. Une bande en haut contient les commandes propres au canal. Les onglets à gauche de la bande choisissent une page : la page de l'instrument, `Réglages enveloppe / instrument` pour le Sampler et le synthé, et `Fonctions diverses`, la page clé à molette. Chaque canal a une seule fenêtre. Son titre est le nom du canal, suivi de son insert du Mixer entre crochets.
 
 ## L'ouvrir
 
 - Cliquez sur le bouton du nom du canal dans le Channel rack. Cliquez à nouveau pour fermer la fenêtre.
 - Faites un clic droit sur le nom du canal. Un canal Sampler propose `Réglages du sampler (hauteur, enveloppe, inversion)...`, le synthé propose `Réglages du synthé (oscillateurs, enveloppe, filtre)...`, et les autres canaux dotés d'une fenêtre proposent `Réglages du canal...`.
-- `Fonctions diverses (polyphonie, groupes de coupure, arpégiateur)...` dans le même menu ouvre la fenêtre sur sa page `Divers`. Cela fonctionne pour tous les canaux.
+- `Fonctions diverses (polyphonie, groupes de coupure, arpégiateur)...` dans le même menu ouvre la fenêtre sur sa page `Fonctions diverses`. Cela fonctionne pour tous les canaux.
 - Déposez un sample sur le rack : la fenêtre du nouveau canal s'ouvre. Maintenez `Alt` pendant le dépôt pour la laisser fermée.
 
-Un canal avec un plugin hébergé ouvre à la place la fenêtre propre au plugin. Pour un tel canal, `Miscellaneous functions...` ouvre une fenêtre avec la seule page `Divers`.
+Un canal avec un plugin hébergé ouvre à la place la fenêtre propre au plugin. Pour un tel canal, `Fonctions diverses...` ouvre une fenêtre avec la seule page `Fonctions diverses`.
 
 `Vue › Aligner tous les éditeurs de canal` (`Shift+F12`) déplace chaque fenêtre de canal ouverte à l'emplacement de celle qui a le focus. Dans les dispositions Clip-launch et Simple, cet élément se trouve sous `Vue › Fenêtres et outils`.
 
@@ -47,12 +47,12 @@ Faites un clic droit sur la barre de titre pour renommer le canal. `Mise à l'é
 
 | Onglet | Affiché pour | Contenu |
 |---|---|---|
-| `Sample` | Canaux Sampler et canaux de clip audio | Le sample et sa façon de jouer (voir ci-dessous) |
-| `Plugin` | Autres instruments intégrés | Les réglages propres à l'instrument |
-| `Enveloppe / instrument` | Le Sampler et le synthé | Les enveloppes de filtre et de hauteur, et les LFO |
-| `Options du plugin` | Fruity Slicer et quelques autres moteurs FL, à la place de `Enveloppe / instrument` | Les enveloppes et LFO de la voix (Panning, Volume, Mod X, Mod Y, Pitch) et son filtre |
+| `Réglages du sample` | Canaux Sampler et canaux de clip audio | Le sample et sa façon de jouer (voir ci-dessous) |
+| `Éditeur du plugin` | Autres instruments intégrés | Les réglages propres à l'instrument |
+| `Réglages enveloppe / instrument` | Le Sampler et le synthé | Les enveloppes de filtre et de hauteur, et les LFO |
+| `Options du plugin` | Fruity Slicer et quelques autres moteurs FL, à la place de `Réglages enveloppe / instrument` | Les enveloppes et LFO de la voix (Panning, Volume, Mod X, Mod Y, Pitch) et son filtre |
 | `Matrice de modulation` | Braid | Quelle enveloppe, quel LFO ou quelle source MIDI agit sur quel bouton de Braid, et de combien |
-| `Divers` | Tous les canaux | Niveaux, polyphonie, temps, tracking, groupes de coupure, arpégiateur, écho delay |
+| `Fonctions diverses` | Tous les canaux | Niveaux, polyphonie, temps, tracking, groupes de coupure, arpégiateur, écho delay |
 
 La fenêtre du Sampler garde une seule taille pour tous ses onglets. Les autres fenêtres prennent la taille de l'onglet affiché.
 

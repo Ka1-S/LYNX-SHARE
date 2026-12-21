@@ -26,7 +26,7 @@ The scales:
 3. In the box beside it choose the member channels, from `Channel 2` to `Channels 2-16`. The MPE lower zone uses MIDI channel 1 as the master channel and the channels from 2 up as one note each.
 4. Play. Select a channel in the [Channel rack](/wiki/channel-rack/) with an instrument that follows the values.
 
-The Sampler and LYNX SHARE's built-in synth follow fine pitch, `Mod X` and `Mod Y`. A third-party plugin gets MPE when `MPE` is on under `MIDI` in the plugin window's `Wrapper settings`. Each note then goes out on its own MIDI channel, from 2 to 16, with the fine pitch as that channel's pitch bend, `Mod X` as CC 74 and `Mod Y` as pressure. Plugins that read VST3 per-note tuning get the pitch that way.
+The Sampler and LYNX SHARE's built-in synth follow fine pitch, `Mod X` and `Mod Y`. A third-party plugin gets MPE when `MPE` is on under `MIDI` in the plugin window's `Plugin options`. Each note then goes out on its own MIDI channel, from 2 to 16, with the fine pitch as that channel's pitch bend, `Mod X` as CC 74 and `Mod Y` as pressure. Plugins that read VST3 per-note tuning get the pitch that way.
 
 ## Recording and editing
 

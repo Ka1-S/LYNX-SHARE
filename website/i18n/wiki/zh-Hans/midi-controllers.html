@@ -22,7 +22,7 @@
 <h2 id="mpe-controllers">MPE 控制器</h2>
 <p>MPE 处于初级阶段。MPE 控制器弹奏的每个音符都有自己的弯音、音色 (CC 74) 和压力。</p>
 <ol><li>在 MIDI 页面中，打开设备上显示 <code>任意MIDI通道</code> 的框，并选择 <code>MPE 控制器</code>。</li><li>在旁边出现的框中选择成员通道，从 <code>通道 2</code> 到 <code>Channels 2-16</code>。</li><li>开始弹奏。录制方法见<a href="/wiki/recording/">录音</a>。</li></ol>
-<ul><li>录制的音符对每一项只保留一个值：弯音保存为微调音高，音色保存为 Mod X，最强的压力保存为 Mod Y。它不是曲线。</li><li>内置乐器中，Sampler 和内置合成器会跟随这些值。</li><li>当插件窗口 <code>封装器设置</code> 中 <code>MIDI</code> 下的 <code>MPE</code> 开启时，第三方插件会收到 MPE。这时每个音符都在自己的 MIDI 通道上发出，通道为 2 到 16。</li><li>还没有用真实的 MPE 控制器试过。</li></ul>
+<ul><li>录制的音符对每一项只保留一个值：弯音保存为微调音高，音色保存为 Mod X，最强的压力保存为 Mod Y。它不是曲线。</li><li>内置乐器中，Sampler 和内置合成器会跟随这些值。</li><li>当插件窗口 <code>插件选项</code> 中 <code>MIDI</code> 下的 <code>MPE</code> 开启时，第三方插件会收到 MPE。这时每个音符都在自己的 MIDI 通道上发出，通道为 2 到 16。</li><li>还没有用真实的 MPE 控制器试过。</li></ul>
 <h2 id="midi-map-mode-and-key-map-mode">MIDI Map Mode 和 Key Map Mode</h2>
 <p>在<a href="/wiki/layouts/">片段启动工作流程</a>中，可以像在 Ableton Live 中一样映射片段、场景和按钮。<code>两者</code>、<code>网格</code>、<code>歌曲</code> 开关旁边的 <code>MIDI</code> 和 <code>调</code> 按钮会开启这些模式，<code>Ctrl+M</code> 和 <code>Ctrl+K</code> 也可以。</p>
 <ol><li>按 <code>Ctrl+M</code> 进入 MIDI Map Mode，或按 <code>Ctrl+K</code> 进入 Key Map Mode。每个可映射的元素都会着色，MIDI 为蓝色，按键为橙色。</li><li>点击一个元素：片段插槽、场景、轨道的停止按钮、<code>停止所有片段</code>、播放、停止、录音、<code>会话录音</code>、节拍器，或 Session 混音器或 Device View 的旋钮。</li><li>在 MIDI 设备上移动控件或按一个键，或者在 Key Map Mode 中按电脑键盘上的键。该元素会显示它的分配，例如 <code>1/19</code>（通道和控制器）。</li><li>映射会列在原来浏览器的位置：Channel、Note/Control 或 Key、Path、Name、Min 和 Max。拖动 Min 或 Max，或双击输入数值。右键单击某一行可选 <code>反转范围</code> 和 <code>Delete</code>。</li><li>再按一次同一个键即可结束该模式。</li></ol>

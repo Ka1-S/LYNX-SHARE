@@ -16154,3 +16154,8 @@ countries: br
 # --- Round 191y: FL's tab names of a hosted plugin's channel window
 "Plugin editor" = "Editor do plugin"
 "Miscellaneous functions" = "Funções diversas"
+# --- Round 191aa: FL's Misc page (cut group boxes, direction buttons) and the channel window's tab names
+"@cut group: Cut" = "Corta"
+"@cut group: By" = "Por"
+"Envelope / instrument settings" = "Configurações de envelope / instrumento"
+"Arpeggiator direction: {0}" = "Direção do arpejador: {0}"

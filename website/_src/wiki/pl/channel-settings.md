@@ -1,17 +1,17 @@
 ---
-source: 0187b1eda6
+source: 55f02b3536
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
-Każdy kanał w [Channel Racku](/wiki/channel-rack/) ma okno ustawień. Pasek u góry zawiera własne kontrolki kanału. Karty po lewej stronie paska wybierają stronę: stronę instrumentu, `Obwiednia / instrument` dla Samplera i syntezatora oraz `Różne`, stronę z kluczem. Każdy kanał ma jedno okno. Jego tytuł to nazwa kanału z insertem Mixera w nawiasie.
+Każdy kanał w [Channel Racku](/wiki/channel-rack/) ma okno ustawień. Pasek u góry zawiera własne kontrolki kanału. Karty po lewej stronie paska wybierają stronę: stronę instrumentu, `Ustawienia obwiedni / instrumentu` dla Samplera i syntezatora oraz `Funkcje różne`, stronę z kluczem. Każdy kanał ma jedno okno. Jego tytuł to nazwa kanału z insertem Mixera w nawiasie.
 
 ## Otwórz okno
 
 - Kliknij przycisk z nazwą kanału w Channel Racku. Kliknij go ponownie, żeby zamknąć okno.
 - Kliknij prawym nazwę kanału. Kanał Samplera ma `Ustawienia samplera (wysokość, obwiednia, odwrócenie)...`, syntezator ma `Ustawienia syntezatora (oscylatory, obwiednia, filtr)...`, a inne kanały z oknem mają `Ustawienia kanału...`.
-- `Funkcje różne (polifonia, grupy cięcia, arpeggiator)...` w tym samym menu otwiera okno na stronie `Różne`. Działa dla każdego kanału.
+- `Funkcje różne (polifonia, grupy cięcia, arpeggiator)...` w tym samym menu otwiera okno na stronie `Funkcje różne`. Działa dla każdego kanału.
 - Upuść sample na rack: otworzy się okno nowego kanału. Przytrzymaj `Alt` przy upuszczaniu, żeby zostało zamknięte.
 
-Kanał z hostowanym pluginem otwiera zamiast tego własne okno pluginu. Dla takiego kanału `Miscellaneous functions...` otwiera okno z samą stroną `Różne`.
+Kanał z hostowanym pluginem otwiera zamiast tego własne okno pluginu. Dla takiego kanału `Funkcje różne...` otwiera okno z samą stroną `Funkcje różne`.
 
 `Widok › Wyrównaj wszystkie edytory kanałów` (`Shift+F12`) przenosi każde otwarte okno kanału na miejsce okna aktywnego. W układach Clip-launch i Simple pozycja jest w `Widok › Okna i narzędzia`.
 
@@ -47,12 +47,12 @@ Kliknij pasek tytułu prawym, żeby zmienić nazwę kanału. `Skalowanie` ustawi
 
 | Karta | Pokazywana dla | Co zawiera |
 |---|---|---|
-| `Sample` | Kanałów Samplera i kanałów klipów audio | Sample i sposób jego odtwarzania (patrz niżej) |
-| `Plugin` | Pozostałych wbudowanych instrumentów | Własne ustawienia instrumentu |
-| `Obwiednia / instrument` | Samplera i syntezatora | Obwiednie filtra i wysokości oraz LFO |
-| `Opcje pluginu` | Fruity Slicer i niektórych innych silników FL, zamiast `Obwiednia / instrument` | Obwiednie i LFO głosu (Panning, Volume, Mod X, Mod Y, Pitch) oraz jego filtr |
+| `Ustawienia sampla` | Kanałów Samplera i kanałów klipów audio | Sample i sposób jego odtwarzania (patrz niżej) |
+| `Edytor pluginu` | Pozostałych wbudowanych instrumentów | Własne ustawienia instrumentu |
+| `Ustawienia obwiedni / instrumentu` | Samplera i syntezatora | Obwiednie filtra i wysokości oraz LFO |
+| `Opcje pluginu` | Fruity Slicer i niektórych innych silników FL, zamiast `Ustawienia obwiedni / instrumentu` | Obwiednie i LFO głosu (Panning, Volume, Mod X, Mod Y, Pitch) oraz jego filtr |
 | `Macierz modulacji` | Braid | Które źródło (obwiednia, LFO lub MIDI) porusza które gałki Braida i jak mocno |
-| `Różne` | Każdego kanału | Poziomy, polifonia, czas, tracking, grupy cięcia, arpeggiator, echo delay |
+| `Funkcje różne` | Każdego kanału | Poziomy, polifonia, czas, tracking, grupy cięcia, arpeggiator, echo delay |
 
 Okno Samplera zachowuje jeden rozmiar na wszystkich kartach. Inne okna przyjmują rozmiar pokazywanej karty.
 

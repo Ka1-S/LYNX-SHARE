@@ -74,7 +74,7 @@ A plugin that crashes inside LYNX SHARE is switched off, and its message offers 
 
 ## 32-bit plugins (Windows only)
 
-On Windows, 32-bit VST2 and VST3 plugins run through a bridge (`LYNX-bridge32.exe`). The bridge adds no latency. Its cost per block is small: on a test PC, about 0.02 to 0.03 ms more per 256-sample block than in LYNX SHARE's own process, the same as a 64-bit plugin run in a separate process. A plugin that crashes in it stops on its own while LYNX SHARE keeps playing. A bridged plugin's editor opens in its own window and cannot be docked or pinned. When both a 32-bit and a 64-bit build of a plugin are installed, `Bit size` in the plugin window's `Wrapper settings` chooses which one loads.
+On Windows, 32-bit VST2 and VST3 plugins run through a bridge (`LYNX-bridge32.exe`). The bridge adds no latency. Its cost per block is small: on a test PC, about 0.02 to 0.03 ms more per 256-sample block than in LYNX SHARE's own process, the same as a 64-bit plugin run in a separate process. A plugin that crashes in it stops on its own while LYNX SHARE keeps playing. A bridged plugin's editor opens in its own window and cannot be docked or pinned. When both a 32-bit and a 64-bit build of a plugin are installed, `Bit size` in the plugin window's `Plugin options` chooses which one loads.
 
 ## Plugin performance monitor
 
@@ -92,7 +92,7 @@ On Windows, 32-bit VST2 and VST3 plugins run through a bridge (`LYNX-bridge32.ex
 
 ## Send an instrument's outputs to separate inserts
 
-An instrument plugin with several outputs can play each one on its own Mixer insert. In the plugin's window, click `Wrapper settings`, then the `Processing` tab. Under `Connections`, each output has a light that turns it on or off and a number: how many inserts after the channel's own insert it plays on. `Auto map outputs` gives each output the next insert, and `Reset` goes back to the defaults.
+An instrument plugin with several outputs can play each one on its own Mixer insert. In the plugin's window, click `Plugin options`, then the `Processing` tab. Under `Connections`, each output has a light that turns it on or off and a number: how many inserts after the channel's own insert it plays on. `Auto map outputs` gives each output the next insert, and `Reset` goes back to the defaults.
 
 ## FL Studio's own plugins
 
@@ -143,7 +143,7 @@ If an effect is not installed at all, a LYNX SHARE effect with the same role tak
 - The monitor measures only while its window is open.
 - While a plugin's window has focus, a key the plugin does not use plays the typing keyboard piano. On Windows, with the keyboard button in the window's header off, LYNX SHARE handles keys before the plugin, shortcuts included.
 - A VST3 plugin's own parameter menu starts with LYNX SHARE's items, such as `Create automation clip`. See [Automation](/wiki/automation/).
-- `MPE` under `MIDI` in a plugin's `Wrapper settings` sends each note on its own MIDI channel. See [MIDI controllers](/wiki/midi-controllers/).
+- `MPE` under `MIDI` in a plugin's `Plugin options` sends each note on its own MIDI channel. See [MIDI controllers](/wiki/midi-controllers/).
 - Missing instruments are not substituted yet. A missing instrument plugin becomes a built-in synth chosen by the channel name.
 
 ## Related

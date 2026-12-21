@@ -1,5 +1,5 @@
 ---
-source: 5a97182144
+source: 62388954ca
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La parte inferior del Gestor de plugins, con su nota de que cada archivo de plugin se examina en un proceso aparte](/assets/img/wiki/plugin-manager-scan.webp)
@@ -73,7 +73,7 @@ Un plugin que falla dentro de LYNX SHARE se desactiva, y su mensaje también ofr
 
 ## Plugins de 32 bits (solo Windows)
 
-En Windows, los plugins VST2 y VST3 de 32 bits se ejecutan a través de un puente (`LYNX-bridge32.exe`). El puente no añade latencia. Su coste por bloque es pequeño: en un PC de prueba, unos 0,02 a 0,03 ms más por bloque de 256 muestras que en el propio proceso de LYNX SHARE, lo mismo que un plugin de 64 bits en un proceso separado. Un plugin que falla en él se detiene por sí solo mientras LYNX SHARE sigue reproduciendo. El editor de un plugin con puente se abre en su propia ventana y no se puede acoplar ni fijar. Cuando hay instaladas una versión de 32 bits y otra de 64 bits de un plugin, `Tamaño en bits` en `Configuración del wrapper` de la ventana del plugin elige cuál se carga.
+En Windows, los plugins VST2 y VST3 de 32 bits se ejecutan a través de un puente (`LYNX-bridge32.exe`). El puente no añade latencia. Su coste por bloque es pequeño: en un PC de prueba, unos 0,02 a 0,03 ms más por bloque de 256 muestras que en el propio proceso de LYNX SHARE, lo mismo que un plugin de 64 bits en un proceso separado. Un plugin que falla en él se detiene por sí solo mientras LYNX SHARE sigue reproduciendo. El editor de un plugin con puente se abre en su propia ventana y no se puede acoplar ni fijar. Cuando hay instaladas una versión de 32 bits y otra de 64 bits de un plugin, `Tamaño en bits` en `Opciones del plugin` de la ventana del plugin elige cuál se carga.
 
 ## Monitor de rendimiento de plugins
 
@@ -91,7 +91,7 @@ En Windows, los plugins VST2 y VST3 de 32 bits se ejecutan a través de un puent
 
 ## Enviar las salidas de un instrumento a inserts separados
 
-Un plugin de instrumento con varias salidas puede reproducir cada una en su propio insert del Mixer. En la ventana del plugin, haz clic en `Configuración del wrapper` y luego en la pestaña `Procesamiento`. En `Conexiones`, cada salida tiene una luz que la activa o desactiva y un número: cuántos inserts después del insert del propio canal suena. `Asignar salidas automáticamente` da a cada salida el siguiente insert, y `Reset` vuelve a los valores por defecto.
+Un plugin de instrumento con varias salidas puede reproducir cada una en su propio insert del Mixer. En la ventana del plugin, haz clic en `Opciones del plugin` y luego en la pestaña `Procesamiento`. En `Conexiones`, cada salida tiene una luz que la activa o desactiva y un número: cuántos inserts después del insert del propio canal suena. `Asignar salidas automáticamente` da a cada salida el siguiente insert, y `Reset` vuelve a los valores por defecto.
 
 ## Los plugins propios de FL Studio
 
@@ -142,7 +142,7 @@ Si un efecto no está instalado en absoluto, un efecto de LYNX SHARE con la mism
 - El monitor mide solo mientras su ventana está abierta.
 - Mientras la ventana de un plugin tiene el foco, una tecla que el plugin no usa toca el piano del teclado de escritura. En Windows, con el botón de teclado del encabezado de la ventana desactivado, LYNX SHARE procesa las teclas antes que el plugin, atajos incluidos.
 - El menú de parámetros propio de un plugin VST3 empieza con los elementos de LYNX SHARE, como `Crear clip de automatización`. Consulta [Automatización](/wiki/automation/).
-- `MPE` en `MIDI` dentro de `Configuración del wrapper` de un plugin envía cada nota por su propio canal MIDI. Consulta [Controladores MIDI](/wiki/midi-controllers/).
+- `MPE` en `MIDI` dentro de `Opciones del plugin` de un plugin envía cada nota por su propio canal MIDI. Consulta [Controladores MIDI](/wiki/midi-controllers/).
 - Los instrumentos que faltan todavía no se sustituyen. Un plugin de instrumento que falta se convierte en un sintetizador integrado elegido según el nombre del canal.
 
 ## Relacionado
