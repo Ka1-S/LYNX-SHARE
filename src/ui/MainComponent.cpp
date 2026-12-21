@@ -692,6 +692,15 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     // or the scale draw it again); the toolbar's paint then only copies them
     paletteButton.setBufferedToImage (true);
     layoutSwitchButton.setBufferedToImage (true);
+    {
+        // (pictures without transparency: paint()'s own pixels under them drawn in once; a frame then copies them)
+        const auto backdrop = [this] (juce::Graphics& g) {
+            const juce::ScopedValueSetter<bool> drawing (paintingBackdrop, true);
+            paint (g);
+        };
+        paletteButton.setBackdrop (backdrop);
+        layoutSwitchButton.setBackdrop (backdrop);
+    }
     paletteButton.setFlat (true);
     paletteButton.setWantsKeyboardFocus (false);
     paletteButton.setMouseClickGrabsKeyboardFocus (false);
@@ -1969,8 +1978,10 @@ MainComponent::~MainComponent()
 void MainComponent::paint (juce::Graphics& g)
 {
     const uitrace::Scope trace ("MainComponent paint", true, g.getClipBounds());
-    if (! IconButton::paintingTileAtlas()) // (round 190mh: the FL tiles' atlas paints its backdrop with this clip edge)
+    if (! IconButton::paintingTileAtlas() && ! paintingBackdrop) // (round 190mh: the FL tiles' atlas paints its backdrop with this clip edge)
         lastPaintClip = g.getClipBounds();
+    if (! paintingBackdrop)
+        refreshButtonBackdrops();
     using namespace theme;
     g.fillAll (colour::bg1);
     if (toolbarLook != toolbarlayout::Look::fl) // round 190iv: the Simple and Clip-launch toolbars
@@ -14748,6 +14759,7 @@ void MainComponent::placePaletteButton (juce::Rectangle<int>& row, bool atRight)
         row.removeFromRight (4);
     paletteButton.setBounds (box.withSizeKeepingCentre (width, side));
     paletteButton.setVisible (true);
+    paletteButton.repaint(); // (its picture holds the toolbar under it: placed again, drawn again)
 }
 
 // round 191u (round 3, item c3): the layout switch at the row's left (or right), as wide as its text (at most 130 px),
@@ -14775,7 +14787,27 @@ bool MainComponent::placeLayoutSwitch (juce::Rectangle<int>& row, int keep, bool
     layoutSwitchButton.setBounds (r.withSizeKeepingCentre (width, side));
     atRight ? row.removeFromRight (6) : row.removeFromLeft (8);
     layoutSwitchButton.setVisible (true);
+    layoutSwitchButton.repaint(); // (as the Search field's)
     return true;
+}
+
+// round 191u (perf): the Search field's and the layout switch's pictures hold what paint() draws under them (the band, the
+// wells, the hint well): one number of everything that can change there without placing them again, checked each paint
+void MainComponent::refreshButtonBackdrops()
+{
+    using namespace theme;
+    const auto mix = [] (std::uint64_t a, std::uint64_t v) { return (a ^ v) * 0x100000001b3ull; };
+    auto key = mix (mix (mix (0x2545f4914f6cdd1dull, (std::uint64_t) toolbarLook), (std::uint64_t) toolbarHeight), (std::uint64_t) getWidth());
+    for (auto c : { colour::bg1, colour::bg2, colour::bg3, colour::bg4, colour::border, colour::borderStrong,
+                    colour::areas::toolbarTop(), colour::areas::toolbarFoot(), colour::areas::toolbar() })
+        key = mix (key, c.getARGB());
+    key = mix (mix (mix (key, colour::areas::tones ? 7u : 11u), toolbarLayout.separators ? 13u : 17u), toolbarLayout.grouped ? 19u : 23u);
+    if (key == buttonBackdropKey)
+        return;
+    buttonBackdropKey = key;
+    for (auto* b : { &paletteButton, &layoutSwitchButton })
+        if (auto* picture = b->getCachedComponentImage())
+            picture->invalidateAll(); // (this frame paints them after paint(): drawn again now)
 }
 
 juce::String MainComponent::layoutSwitchForCheck() const

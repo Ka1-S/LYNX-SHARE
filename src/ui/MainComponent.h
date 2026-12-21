@@ -71,6 +71,74 @@ struct Changes;
 struct State;
 } // namespace gamepad
 
+// Round 191u (perf): an IconButton kept as a picture without transparency. `backdrop` draws what its parent paints under
+// it (in the parent's coordinates); that is drawn into the picture with the button, so a frame copies RGB pixels instead
+// of blending transparent ones. The button itself stays non-opaque (an opaque one would cut its area out of the parent's
+// clip, which made the parent's rounded fills cost more than the copy saves). The parent redraws the picture when what it
+// paints there changes (MainComponent::refreshButtonBackdrops); a repaint, a new size or a new scale draw it again.
+class BackdropIconButton final : public IconButton
+{
+public:
+    using IconButton::IconButton;
+    void setBackdrop (std::function<void (juce::Graphics&)> painter)
+    {
+        backdrop = std::move (painter);
+        if (backdrop != nullptr)
+            setCachedComponentImage (new Picture (*this));
+        else
+            setBufferedToImage (false);
+        repaint();
+    }
+
+protected:
+    void paint (juce::Graphics& g) override
+    {
+        if (backdrop != nullptr)
+        {
+            const juce::Graphics::ScopedSaveState saved (g);
+            g.addTransform (juce::AffineTransform::translation ((float) -getX(), (float) -getY()));
+            backdrop (g);
+        }
+        IconButton::paint (g);
+    }
+
+private:
+    std::function<void (juce::Graphics&)> backdrop;
+    struct Picture final : public juce::CachedComponentImage
+    {
+        explicit Picture (juce::Component& c) : owner (c) {}
+        void paint (juce::Graphics& g) override
+        {
+            const auto scale = g.getInternalContext().getPhysicalPixelScaleFactor();
+            const auto bounds = owner.getLocalBounds();
+            const auto pixels = (bounds.toFloat() * scale).getSmallestIntegerContainer();
+            if (pixels.isEmpty())
+                return;
+            if (image.isNull() || image.getBounds() != pixels)
+            {
+                image = juce::Image (juce::Image::RGB, pixels.getWidth(), pixels.getHeight(), true);
+                valid = false;
+            }
+            if (! valid)
+            {
+                juce::Graphics picture (image);
+                picture.addTransform (juce::AffineTransform::scale (scale));
+                owner.paintEntireComponent (picture, true);
+                valid = true;
+            }
+            g.setColour (juce::Colours::black.withAlpha (owner.getAlpha()));
+            g.drawImageTransformed (image, juce::AffineTransform::scale ((float) bounds.getWidth() / (float) image.getWidth(),
+                                                                         (float) bounds.getHeight() / (float) image.getHeight()), false);
+        }
+        bool invalidateAll() override { valid = false; return true; }
+        bool invalidate (const juce::Rectangle<int>&) override { valid = false; return true; }
+        void releaseResources() override { image = {}; valid = false; }
+        juce::Component& owner;
+        juce::Image image;
+        bool valid = false;
+    };
+};
+
 class LyricsPanel;
 class NotesPanel;
 namespace startpageui
@@ -1090,12 +1158,17 @@ private:
     // FL's toolbar "Open audio editor / New audio editor" (round 190mv, DF-35; capture 190mv A9): left = the Master's audio
     // editor (Edison into the Master's first empty slot, or the one there), right = a new one
     IconButton audioEditorButton { "audioEditor", Icon::scissors };
-    IconButton paletteButton { "commandPalette", Icon::search }; // round 190on (P2): beside the menus, opens the command palette
+    BackdropIconButton paletteButton { "commandPalette", Icon::search }; // round 190on (P2): beside the menus, opens the command palette
     bool paletteFieldLook = false; // round 191u (a1): the button is drawn as the "Search ( ? )" field (not flat)
     void placePaletteButton (juce::Rectangle<int>& row, bool atRight = false); // (takes its square from the row, or hides it)
     // round 191u (round 3, item c3; extra toolbar.layoutSwitch): "<icon> Pattern" right of the menus; a click: the three
     // layouts and Work like. placeLayoutSwitch takes its width from the row's left (keeping `keep` px), or hides it.
-    IconButton layoutSwitchButton { "layoutSwitch", Icon::panelMenu };
+    BackdropIconButton layoutSwitchButton { "layoutSwitch", Icon::panelMenu };
+    // round 191u (perf): the two buttons above draw paint()'s pixels under them into their pictures (BackdropIconButton);
+    // paint() redraws those pictures when the colours or the band change (a new layout places them again, which does too)
+    bool paintingBackdrop = false;
+    std::uint64_t buttonBackdropKey = 0;
+    void refreshButtonBackdrops();
     bool placeLayoutSwitch (juce::Rectangle<int>& row, int keep = 60, bool iconOnly = false, bool atRight = false);
     void showLayoutSwitchMenu();
     juce::PopupMenu layoutSwitchMenu();
