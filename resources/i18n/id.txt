@@ -15889,7 +15889,7 @@ countries: id
 "LYNX extras and FL-exact" = "Ekstra LYNX dan Sama seperti FL"
 "Every addition has a switch; the FL-exact button makes LYNX work exactly like FL Studio." = "Setiap tambahan punya sakelar; tombol Sama seperti FL membuat LYNX bekerja persis seperti FL Studio."
 "Customize menus and toolbar" = "Sesuaikan menu dan toolbar"
-"Hide or move menu items, change the toolbar and pin your favourite actions." = "Sembunyikan atau pindahkan item menu, ubah toolbar, dan sematkan aksi favorit Anda."
+"Hide or move menu items, change the toolbar and pin your favorite actions." = "Sembunyikan atau pindahkan item menu, ubah toolbar, dan sematkan aksi favorit Anda."
 "Save for an older LYNX" = "Simpan untuk LYNX lama"
 "Save a copy that an older version of LYNX SHARE can open." = "Simpan salinan yang bisa dibuka versi LYNX SHARE yang lebih lama."
 "In the Pattern layout, every instrument gets its own track and the Channel rack stays hidden." = "Di tata letak Pattern, setiap instrumen mendapat track sendiri dan Channel Rack tetap tersembunyi."

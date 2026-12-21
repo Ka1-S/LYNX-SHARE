@@ -15883,7 +15883,7 @@ countries: nl be
 "LYNX extras and FL-exact" = "LYNX-extra's en Als FL"
 "Every addition has a switch; the FL-exact button makes LYNX work exactly like FL Studio." = "Elke toevoeging heeft een schakelaar; de knop Als FL laat LYNX precies werken zoals FL Studio."
 "Customize menus and toolbar" = "Menu's en werkbalk aanpassen"
-"Hide or move menu items, change the toolbar and pin your favourite actions." = "Verberg of verplaats menu-items, wijzig de werkbalk en zet je favoriete acties vast."
+"Hide or move menu items, change the toolbar and pin your favorite actions." = "Verberg of verplaats menu-items, wijzig de werkbalk en zet je favoriete acties vast."
 "Save for an older LYNX" = "Opslaan voor een oudere LYNX"
 "Save a copy that an older version of LYNX SHARE can open." = "Bewaar een kopie die een oudere versie van LYNX SHARE kan openen."
 "In the Pattern layout, every instrument gets its own track and the Channel rack stays hidden." = "In de Pattern-lay-out krijgt elk instrument een eigen track en blijft de Channel Rack verborgen."

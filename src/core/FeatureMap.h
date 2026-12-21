@@ -118,7 +118,7 @@ inline const std::vector<Feature>& features()
           TR_NOOP ("Every addition has a switch; the FL-exact button makes LYNX work exactly like FL Studio."), every, "", "settings:extras", 2,
           true, "options fl exact preferences" },
         { "customize", TR_NOOP ("Customize menus and toolbar"),
-          TR_NOOP ("Hide or move menu items, change the toolbar and pin your favourite actions."), every, "", "window:customize", 2, true,
+          TR_NOOP ("Hide or move menu items, change the toolbar and pin your favorite actions."), every, "", "window:customize", 2, true,
           "customize toolbar menus pin" },
         { "olderLynx", TR_NOOP ("Save for an older LYNX"), TR_NOOP ("Save a copy that an older version of LYNX SHARE can open."), every, "",
           "barMenu:File", 1, true, "compatibility downgrade" },

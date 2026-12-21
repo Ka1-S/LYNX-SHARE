@@ -15882,7 +15882,7 @@ countries: tw hk mo
 "LYNX extras and FL-exact" = "LYNX 附加功能和「與 FL 相同」"
 "Every addition has a switch; the FL-exact button makes LYNX work exactly like FL Studio." = "每項附加功能都有開關；「與 FL 相同」按鈕讓 LYNX 完全像 FL Studio 一樣運作。"
 "Customize menus and toolbar" = "自訂選單和工具列"
-"Hide or move menu items, change the toolbar and pin your favourite actions." = "隱藏或移動選單項目，變更工具列，並釘選常用動作。"
+"Hide or move menu items, change the toolbar and pin your favorite actions." = "隱藏或移動選單項目，變更工具列，並釘選常用動作。"
 "Save for an older LYNX" = "為舊版 LYNX 儲存"
 "Save a copy that an older version of LYNX SHARE can open." = "儲存一份舊版 LYNX SHARE 能開啟的副本。"
 "In the Pattern layout, every instrument gets its own track and the Channel rack stays hidden." = "在樣式版面中，每個樂器都有自己的軌道，通道機架保持隱藏。"

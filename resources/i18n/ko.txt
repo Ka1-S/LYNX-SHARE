@@ -15886,7 +15886,7 @@ countries: kr
 "LYNX extras and FL-exact" = "LYNX 추가 기능과 'FL과 동일'"
 "Every addition has a switch; the FL-exact button makes LYNX work exactly like FL Studio." = "모든 추가 기능에 스위치가 있고, 'FL과 동일' 버튼은 LYNX를 FL Studio와 똑같이 작동하게 합니다."
 "Customize menus and toolbar" = "메뉴와 툴바 사용자 지정"
-"Hide or move menu items, change the toolbar and pin your favourite actions." = "메뉴 항목을 숨기거나 옮기고, 툴바를 바꾸고, 즐겨 쓰는 동작을 고정합니다."
+"Hide or move menu items, change the toolbar and pin your favorite actions." = "메뉴 항목을 숨기거나 옮기고, 툴바를 바꾸고, 즐겨 쓰는 동작을 고정합니다."
 "Save for an older LYNX" = "이전 LYNX용으로 저장"
 "Save a copy that an older version of LYNX SHARE can open." = "이전 버전의 LYNX SHARE에서 열 수 있는 사본을 저장합니다."
 "In the Pattern layout, every instrument gets its own track and the Channel rack stays hidden." = "패턴 레이아웃에서는 악기마다 전용 트랙이 생기고 채널 랙은 숨겨진 상태로 유지됩니다."

@@ -15886,7 +15886,7 @@ countries: es mx ar co cl pe ve
 "LYNX extras and FL-exact" = "Extras de LYNX e Igual que FL"
 "Every addition has a switch; the FL-exact button makes LYNX work exactly like FL Studio." = "Cada añadido tiene un interruptor; el botón Igual que FL hace que LYNX funcione exactamente como FL Studio."
 "Customize menus and toolbar" = "Personalizar menús y barra de herramientas"
-"Hide or move menu items, change the toolbar and pin your favourite actions." = "Oculta o mueve elementos de menú, cambia la barra de herramientas y fija tus acciones favoritas."
+"Hide or move menu items, change the toolbar and pin your favorite actions." = "Oculta o mueve elementos de menú, cambia la barra de herramientas y fija tus acciones favoritas."
 "Save for an older LYNX" = "Guardar para un LYNX anterior"
 "Save a copy that an older version of LYNX SHARE can open." = "Guarda una copia que pueda abrir una versión anterior de LYNX SHARE."
 "In the Pattern layout, every instrument gets its own track and the Channel rack stays hidden." = "En el diseño Patrón, cada instrumento tiene su propia pista y el Channel Rack queda oculto."

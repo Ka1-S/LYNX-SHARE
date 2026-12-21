@@ -15882,7 +15882,7 @@ countries: tr
 "LYNX extras and FL-exact" = "LYNX ekstraları ve FL ile aynı"
 "Every addition has a switch; the FL-exact button makes LYNX work exactly like FL Studio." = "Her eklemenin bir anahtarı var; FL ile aynı düğmesi LYNX'i tam olarak FL Studio gibi çalıştırır."
 "Customize menus and toolbar" = "Menüleri ve araç çubuğunu özelleştir"
-"Hide or move menu items, change the toolbar and pin your favourite actions." = "Menü öğelerini gizle ya da taşı, araç çubuğunu değiştir ve sevdiğin eylemleri sabitle."
+"Hide or move menu items, change the toolbar and pin your favorite actions." = "Menü öğelerini gizle ya da taşı, araç çubuğunu değiştir ve sevdiğin eylemleri sabitle."
 "Save for an older LYNX" = "Eski bir LYNX için kaydet"
 "Save a copy that an older version of LYNX SHARE can open." = "LYNX SHARE'in eski bir sürümünün açabileceği bir kopya kaydet."
 "In the Pattern layout, every instrument gets its own track and the Channel rack stays hidden." = "Pattern yerleşiminde her enstrüman kendi izini alır ve Channel Rack gizli kalır."

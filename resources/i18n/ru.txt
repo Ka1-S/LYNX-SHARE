@@ -15883,7 +15883,7 @@ countries: ru by kz
 "LYNX extras and FL-exact" = "Дополнения LYNX и Как в FL"
 "Every addition has a switch; the FL-exact button makes LYNX work exactly like FL Studio." = "У каждого дополнения есть переключатель; кнопка Как в FL заставляет LYNX работать точно как FL Studio."
 "Customize menus and toolbar" = "Настройка меню и панели инструментов"
-"Hide or move menu items, change the toolbar and pin your favourite actions." = "Скрывайте или перемещайте пункты меню, меняйте панель инструментов и закрепляйте любимые действия."
+"Hide or move menu items, change the toolbar and pin your favorite actions." = "Скрывайте или перемещайте пункты меню, меняйте панель инструментов и закрепляйте любимые действия."
 "Save for an older LYNX" = "Сохранить для старого LYNX"
 "Save a copy that an older version of LYNX SHARE can open." = "Сохраните копию, которую сможет открыть старая версия LYNX SHARE."
 "In the Pattern layout, every instrument gets its own track and the Channel rack stays hidden." = "В раскладке Pattern у каждого инструмента своя дорожка, а Channel Rack скрыт."
