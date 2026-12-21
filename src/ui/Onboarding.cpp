@@ -418,7 +418,7 @@ private:
 
     juce::String subtitle() const
     {
-        return tr ("LYNX SHARE sets itself up to feel familiar. One click and you're in; change it any time in View > Layout style.");
+        return tr ("LYNX SHARE sets itself up to feel familiar. One click and you're in; change it any time in View › Layout.");
     }
 
     int subtitleHeight (int width) const

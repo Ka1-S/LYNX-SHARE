@@ -99,7 +99,7 @@ inline constexpr Item items[] = {
     // round 190oq (issue #246): the rack is hidden when the mode comes on but opens again (F6), as FL keeps an instrument
     // track's channel in its rack
     { "layout.trackOnly", TR_NOOP ("Playlist"), TR_NOOP ("Track-only mode (1 track = 1 instrument, the Channel rack hidden)"),
-      TR_NOOP ("In the Pattern layout every instrument you add gets its own instrument track, whose pencil places that instrument's own pattern. The Channel rack is hidden when the mode comes on; F6 still opens it, listing the same instruments, each playing through its track's mixer track. Also in View › Layout style."),
+      TR_NOOP ("In the Pattern layout every instrument you add gets its own instrument track, whose pencil places that instrument's own pattern. The Channel rack is hidden when the mode comes on; F6 still opens it, listing the same instruments, each playing through its track's mixer track. Also in View › Layout."),
       "ui-options.txt:trackOnly" },
     // PR #344 (FKHR26; FL 2026 checked in round 190so: FL follows "Edit patterns in", default Automatic)
     { "playlist.alwaysPianoRoll", TR_NOOP ("Playlist"), TR_NOOP ("Pattern clips always open the Piano Roll"),

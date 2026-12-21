@@ -196,7 +196,7 @@ inline const std::vector<Item>& items()
           TR_NOOP ("Puts a video on the Playlist with its own lanes, and plays it in a video window; the sound can be extracted. Needs ffmpeg."),
           TR_NOOP ("To score a picture or make a video for social media."), "", "", "panel:playlist", pattern },
         { "win.workspace", G::windows, TR_NOOP ("Window layout"),
-          TR_NOOP ("Windows float or dock, can be detached, and come back where they were in each project; View > Layout style switches the three layouts."),
+          TR_NOOP ("Windows float or dock, can be detached, and come back where they were in each project; View > Layout switches the three layouts."),
           TR_NOOP ("To arrange your screen the way you work."), "", "panel:playlist", "panel:playlist", every },
         { "win.liveArrangement", G::windows, TR_NOOP ("Arrangement"),
           TR_NOOP ("The Playlist drawn like Live's Arrangement: lanes, locators, take lanes, unfolded automation and Back to Arrangement."),

@@ -105,7 +105,7 @@ public:
                                                                  &scanNow, &progressBar, &scanStatus, &scanAtStart, &workflowLabel, &workflowIntro })
             body.addAndMakeVisible (c);
         // round 190hw: one line on what the three styles are for, above the choices
-        workflowIntro.setText (tr ("Three workflows in one program. Switch any time in View › Layout style: the project stays the same, only the windows change."), juce::dontSendNotification);
+        workflowIntro.setText (tr ("Three layouts in one program. Switch any time in View › Layout: the project stays the same, only the windows change."), juce::dontSendNotification);
         workflowIntro.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         workflowIntro.setJustificationType (juce::Justification::topLeft);
         workflowIntro.setMinimumHorizontalScale (1.0f);

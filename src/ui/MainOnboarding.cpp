@@ -805,7 +805,7 @@ void MainComponent::startFirstSongTourAnywhere (bool ask)
     {
         juce::Component::SafePointer<MainComponent> safe (this);
         juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, tr ("First-song tour"),
-                                            tr ("The first-song tour runs in the Simple layout. Switch to it? (View › Layout style brings you back.)"),
+                                            tr ("The first-song tour runs in the Simple layout. Switch to it? (View › Layout brings you back.)"),
                                             tr ("Switch and start"), tr ("Cancel"), nullptr, juce::ModalCallbackFunction::create ([safe] (int result) {
                                                 if (result == 1 && safe != nullptr)
                                                     safe->startFirstSongTourAnywhere (false);
