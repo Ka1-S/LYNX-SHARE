@@ -15978,3 +15978,6 @@ countries: ru by kz
 "Drag up or down over a stretch to change its time; with the right button, its tension" = "Тяните вверх или вниз над участком, чтобы изменить его время; правой кнопкой — его натяжение"
 "Drag up or down to change the LFO's amount" = "Тяните вверх или вниз, чтобы изменить глубину LFO"
 "This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "Этот канал играет огибающие и LFO своей вкладки «Огибающая / инструмент» (как в FL); эти снова действуют, когда его огибающая или фильтр задаётся в «Дополнениях LYNX»."
+# --- Round 191y: FL's tab names of a hosted plugin's channel window
+"Plugin editor" = "Редактор плагина"
+"Miscellaneous functions" = "Разные функции"

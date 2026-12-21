@@ -300,6 +300,27 @@ Shape make (Icon icon)
             line (st, 12.0f, 16.0f, 12.0f, 20.5f);
             break;
         }
+        case Icon::pluginOptions: // round 191y: FL's "Plugin options" tab (its plugin mark with a gear): LYNX's plug, smaller at the
+        {                         // upper left, and a gear at the lower right (a ring, six teeth, the hub)
+            juce::Path plug;
+            line (plug, 9.0f, 3.5f, 9.0f, 7.5f);
+            line (plug, 15.0f, 3.5f, 15.0f, 7.5f);
+            juce::Path body;
+            polyline (body, { { 5.5f, 7.5f }, { 18.5f, 7.5f }, { 18.5f, 11.0f }, { 14.5f, 16.0f }, { 9.5f, 16.0f }, { 5.5f, 11.0f } }, true);
+            plug.addPath (body.createPathWithRoundedCorners (1.75f));
+            line (plug, 12.0f, 16.0f, 12.0f, 20.5f);
+            plug.applyTransform (juce::AffineTransform::scale (0.64f).translated (-0.5f, -0.75f));
+            st.addPath (plug);
+            constexpr float cx = 16.25f, cy = 16.25f;
+            st.addEllipse (cx - 3.0f, cy - 3.0f, 6.0f, 6.0f);
+            for (int k = 0; k < 6; ++k)
+            {
+                const auto a = (float) k * pi / 3.0f + pi / 6.0f;
+                line (st, cx + 3.0f * std::cos (a), cy + 3.0f * std::sin (a), cx + 4.75f * std::cos (a), cy + 4.75f * std::sin (a));
+            }
+            fi.addEllipse (cx - 1.0f, cy - 1.0f, 2.0f, 2.0f);
+            break;
+        }
 
         // --- content ---
         case Icon::envelope: // an ADSR line on a base line (attack up, decay, sustain, release)

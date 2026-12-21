@@ -16151,3 +16151,6 @@ countries: br
 "Drag up or down over a stretch to change its time; with the right button, its tension" = "Arraste para cima ou para baixo sobre um trecho para mudar o tempo dele; com o botão direito, a tensão"
 "Drag up or down to change the LFO's amount" = "Arraste para cima ou para baixo para mudar a quantidade do LFO"
 "This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "Este canal toca os envelopes e LFOs da aba Envelope / instrumento (os do FL); estes voltam a valer quando o envelope ou o filtro dele for definido em Extras do LYNX."
+# --- Round 191y: FL's tab names of a hosted plugin's channel window
+"Plugin editor" = "Editor do plugin"
+"Miscellaneous functions" = "Funções diversas"

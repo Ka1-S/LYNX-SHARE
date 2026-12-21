@@ -9832,6 +9832,15 @@ std::unique_ptr<juce::Component> makeChannelHeaderControls (AudioEngine& engine,
     return std::make_unique<ChannelHeaderControls> (engine, channel);
 }
 
+// Round 191y: FL's "Miscellaneous functions" page (the wrench tab) for a hosted plugin's window: the same page as every
+// channel window's Misc tab, at its own size
+std::unique_ptr<juce::Component> makeChannelMiscPage (AudioEngine& engine, int channel)
+{
+    if (channel < 0 || channel >= (int) engine.getSong().channels.size())
+        return nullptr;
+    return std::make_unique<MiscPanel> (engine, channel);
+}
+
 // Issue #466 (round 190wm, checks): the TRACK box's text and its hint value in a header strip made above
 std::pair<juce::String, juce::String> channelTrackBoxForCheck (juce::Component& headerControls)
 {

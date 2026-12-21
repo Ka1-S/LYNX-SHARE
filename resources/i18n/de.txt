@@ -15983,3 +15983,6 @@ countries: de at ch li lu
 "Drag up or down over a stretch to change its time; with the right button, its tension" = "Über einem Abschnitt nach oben oder unten ziehen ändert seine Zeit; mit der rechten Taste seine Spannung"
 "Drag up or down to change the LFO's amount" = "Nach oben oder unten ziehen ändert die Stärke des LFO"
 "This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "Dieser Kanal spielt die Hüllkurven und LFOs seines Tabs Hüllkurve / Instrument (die von FL); diese gelten wieder, sobald seine Hüllkurve oder sein Filter in den LYNX-Extras eingestellt wird."
+# --- Round 191y: FL's tab names of a hosted plugin's channel window
+"Plugin editor" = "Plugin-Editor"
+"Miscellaneous functions" = "Verschiedene Funktionen"

@@ -55,7 +55,8 @@ bool isChannelSettingsOpen (int channel);
 void closeChannelSettings (int channel);
 
 // The channel window on its "Misc" tab (FL's wrench tab: levels, polyphony, time, cut groups, arpeggiator); for a channel
-// without a settings page (a hosted plugin) a window with that tab alone.
+// without a settings page (a hosted plugin whose plugin is not loaded) a window with that tab alone. A loaded hosted plugin
+// shows the page as the third tab of its own window (round 191y: the Channel rack opens that one).
 void openChannelMisc (AudioEngine& engine, int channel);
 
 // Channel modulation window (cutoff/pitch envelopes and LFOs), for the synth or the sampler.
@@ -74,6 +75,9 @@ int channelFrameHeaderHeight() noexcept;
 // Round 190in (design190ia FW-7): FL's ON / PAN / VOL / PITCH / RANGE / TRACK strip of channel `channel` (the right part
 // of the channel window's header), for a hosted instrument's wrapper header; `channelHeaderControlsWidth` wide.
 std::unique_ptr<juce::Component> makeChannelHeaderControls (AudioEngine& engine, int channel);
+// Round 191y: the channel's "Miscellaneous functions" page (the Misc tab's page: levels, polyphony, time, tracking, cut
+// groups, arpeggiator, echo delay, root note), sized as on that tab, for a hosted plugin's window (FL's wrench tab there)
+std::unique_ptr<juce::Component> makeChannelMiscPage (AudioEngine& engine, int channel);
 // Issue #466 (round 190wm, checks): the TRACK box's text and its hint bar value in that strip ({} when not found)
 std::pair<juce::String, juce::String> channelTrackBoxForCheck (juce::Component& headerControls);
 // Round 190in (shots): the channel window as it shows docked (LYNX's title bar with FL's ▸, the two-tone title and the

@@ -482,6 +482,7 @@ private:
     // channels): FL's full window (onImportMidiFile).
     void importMidiOnChannel (int channel, const juce::File& file, bool withWindow);
     void openPluginWindow (int channel);
+    void openMisc (int channel); // (round 191y: a hosted plugin's on its window's third tab)
     // Freeze (round 190ay, ui/ExportDialog.h freezeChannel): the frozen channel's hint; "Unfreeze to edit" in the hint
     // bar when an edit of a frozen channel is refused (true = refused); Freeze / Re-freeze of several channels, one
     // render after the other (by uid: the rack may change between two renders)

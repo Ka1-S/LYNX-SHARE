@@ -15978,3 +15978,6 @@ countries: cn sg
 "Drag up or down over a stretch to change its time; with the right button, its tension" = "在某一段上上下拖动可改变其时间；按右键拖动则改变其张力"
 "Drag up or down to change the LFO's amount" = "上下拖动可改变 LFO 的量"
 "This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "此通道播放其“包络/乐器”标签页（FL 的）中的包络和 LFO；在 LYNX 附加功能中设置其包络或滤波器后，这些将重新生效。"
+# --- Round 191y: FL's tab names of a hosted plugin's channel window
+"Plugin editor" = "插件编辑器"
+"Miscellaneous functions" = "杂项功能"

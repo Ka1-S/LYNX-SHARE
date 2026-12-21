@@ -3378,6 +3378,22 @@ public:
             wentOn = true; }))
                 return;
         }
+        if (args.contains ("--round191ytest"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --round191ytest report.txt [shots folder] (round 191y; also in --selftest): src/Round191yCheck.inc
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            const auto i = args.indexOf ("--round191ytest");
+            const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? juce::File (args[i + 2].unquoted()) : juce::File();
+            juce::String log;
+            const auto result = round191yCheck (log, shots);
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round191y=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
         if (args.contains ("--issues190rttest"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
@@ -14974,6 +14990,8 @@ private:
         const auto round191tResult = LYNX_SELFTEST_CHECK (round191tCheck (round191tLog));
         juce::String round191vLog; // round 191v: the Envelope / instrument tab as FL 2026's (src/Env191vShot.inc)
         const auto round191vResult = LYNX_SELFTEST_CHECK (round191vCheck (round191vLog));
+        juce::String round191yLog; // round 191y: a hosted plugin's channel window with FL's three tabs (src/Round191yCheck.inc)
+        const auto round191yResult = LYNX_SELFTEST_CHECK (round191yCheck (round191yLog));
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = LYNX_SELFTEST_CHECK (undo190spCheck (undo190spLog));
@@ -16816,6 +16834,7 @@ private:
                         && round191sResult == "OK" // (round 191s)
                         && round191tResult == "OK" // (round 191t)
                         && round191vResult == "OK" // (round 191v)
+                        && round191yResult == "OK" // (round 191y)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -16964,6 +16983,7 @@ private:
                << "round191s=" << round191sResult << (round191sResult == "OK" ? juce::String() : " | " + round191sLog.replace ("\n", "; ")) << "\n"
                << "round191t=" << round191tResult << (round191tResult == "OK" ? juce::String() : " | " + round191tLog.replace ("\n", "; ")) << "\n"
                << "round191v=" << round191vResult << (round191vResult == "OK" ? juce::String() : " | " + round191vLog.replace ("\n", "; ")) << "\n"
+               << "round191y=" << round191yResult << (round191yResult == "OK" ? juce::String() : " | " + round191yLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -18334,6 +18354,8 @@ private:
             lynx::Workspace* workspace = nullptr; // LYNX_PLUGWIN_DOCK=1: the real main window's desktop (issue #116)
             int channelIndex = -1;                // an instrument: its channel (added after the song's own channels)
             int stepMs = 3000;                    // dock mode: each state held that long (screenshots)
+            int tabStage = 0;                     // round 191y: LYNX_PLUGWIN_TABS (editor, options, misc, editor again)
+            juce::Rectangle<int> tabSizes[4];
             bool keysDone = false;
             bool dockOk = true;
             std::function<void (bool)> done;
@@ -18873,6 +18895,37 @@ private:
                         LynxApplication::saveMenus (names, menus, menuShot);
                         step ("wrapper_menu_items=" + juce::String (left.getNumItems()) + "+" + juce::String (right.getNumItems()));
                     }
+                // round 191y: LYNX_PLUGWIN_TABS=<folder>: FL's three tabs of a channel plugin's window (two for an effect), each
+                // shown 3 s (time for a screen grab: the editor is a native window), the wrapper's pages also as PNGs there
+                if (const auto tabsDir = juce::SystemStats::getEnvironmentVariable ("LYNX_PLUGWIN_TABS", {});
+                    phase == 1 && tabsDir.isNotEmpty() && tabStage < 4 && elapsedMs >= 2000 + tabStage * 3000)
+                {
+                    const auto page = tabStage == 3 ? 0 : tabStage;
+                    const auto where = lynx::PluginWindows::showWindowPage (*instance, page);
+                    const auto tab = lynx::PluginWindows::windowTab (*instance);
+                    if (page > 0)
+                    {
+                        juce::File (tabsDir).createDirectory();
+                        step ("tab_png_" + juce::String (page) + "=" + juce::String ((int) lynx::PluginWindows::saveWindowShot (
+                                  *instance, juce::File (tabsDir).getChildFile ("lynx-tab" + juce::String (page) + ".png"), page)));
+                    }
+                    step ("tab_shown=" + juce::String (tab ? tab->first : -1) + " misc_tab=" + juce::String (tab && tab->second ? 1 : 0)
+                          + " window=" + (where ? where->first.toString() : juce::String ("none"))
+                          + " content=" + (where ? where->second.toString() : juce::String ("none")));
+                    if (where)
+                        tabSizes[tabStage] = where->second;
+                    if (tabStage == 3)
+                    {
+                        const auto expect = [this] (const char* name, bool value) {
+                            step (juce::String (name) + "=" + juce::String ((int) value));
+                            dockOk = dockOk && value; // (the run's result)
+                        };
+                        expect ("tabs_three_for_a_channel_two_for_an_effect", tab && tab->second == instrument);
+                        expect ("tabs_each_its_own_size", ! instrument || (tabSizes[0] != tabSizes[1] && tabSizes[1] != tabSizes[2] && tabSizes[0] != tabSizes[2]));
+                        expect ("tabs_editor_size_again", tabSizes[3] == tabSizes[0]);
+                    }
+                    ++tabStage;
+                }
                 // (3 s apart: time for screenshots of each state)
                 if (phase == 1 && workspace != nullptr && dockStep < dockSteps && elapsedMs >= (dockStep + 1) * stepMs)
                     dockCheck (dockStep++);
@@ -18914,6 +18967,9 @@ private:
         // round 190in: LYNX_PLUGWIN_ZOOM=<percent>: LYNX's interface zoom for the run (the wrapper's header at 150 %)
         if (const auto zoom = juce::SystemStats::getEnvironmentVariable ("LYNX_PLUGWIN_ZOOM", {}).getIntValue(); zoom >= 50 && zoom <= 300)
             juce::Desktop::getInstance().setGlobalScaleFactor ((float) zoom / 100.0f);
+        // round 191y: LYNX_PLUGWIN_TABS: the pictures in LYNX's own look, as the app draws them
+        if (juce::SystemStats::getEnvironmentVariable ("LYNX_PLUGWIN_TABS", {}).isNotEmpty())
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         auto* test = new Test();
         test->reportPath = reportPath;
         test->seconds = seconds;
@@ -28426,6 +28482,7 @@ private:
 #include "Iox190rmCheck.inc" // round 190rm: the 0.1.32 import / export sweep (--convert190rm)
 #include "Issues190rtShot.inc" // round 190rt: issues #309 / #310 / #311 (--issues190rtshot, --issues190rttest)
 #include "Env191vShot.inc" // round 191v: the Envelope / instrument tab as FL 2026's (--env191vshot, --round191vtest)
+#include "Round191yCheck.inc" // round 191y: a hosted plugin's channel window with FL's three tabs (--round191ytest)
 #include "DetailsShot190mr.inc" // round 190mr
 #include "DetailsShot190mv.inc" // round 190mv
 #include "DetailsShot190my.inc" // round 190my

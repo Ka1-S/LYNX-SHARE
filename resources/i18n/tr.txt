@@ -15977,3 +15977,6 @@ countries: tr
 "Drag up or down over a stretch to change its time; with the right button, its tension" = "Süresini değiştirmek için bir bölümün üzerinde yukarı veya aşağı sürükleyin; sağ tuşla gerilimini"
 "Drag up or down to change the LFO's amount" = "LFO miktarını değiştirmek için yukarı veya aşağı sürükleyin"
 "This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "Bu kanal Envelope / enstrüman sekmesinin (FL'ninkiler) zarflarını ve LFO'larını çalar; bunlar, zarfı veya filtresi LYNX ekstralarında ayarlandığında yeniden geçerli olur."
+# --- Round 191y: FL's tab names of a hosted plugin's channel window
+"Plugin editor" = "Plugin editörü"
+"Miscellaneous functions" = "Çeşitli fonksiyonlar"
