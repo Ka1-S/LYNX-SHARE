@@ -358,7 +358,7 @@ compensation.
 <img src="docs/img/tools-guide.png" alt="The Tools guide: every window, tool, instrument and effect of the layout, with what it is and when to use it">
 </td>
 <td width="45%" valign="top">
-<img src="docs/img/analyse-sample.png" alt="The Analyse sample panel: a loop's tempo, key, length in bars and loudness, with buttons to use them in the project">
+<img src="docs/img/analyse-sample.png" alt="The Analyze sample panel: a loop's tempo, key, length in bars and loudness, with buttons to use them in the project">
 </td>
 </tr>
 </table>

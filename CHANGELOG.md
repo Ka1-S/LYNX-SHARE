@@ -663,7 +663,7 @@ phones and OSC apps, signed updates, and fixes and features for more than 80 of 
 - CI: Audio Unit hosting on macOS, JACK on Linux, ASan + UBSan, UI monkeys on Linux (X11, Xwayland) and Windows, gold
   renders on Windows and macOS and with a hosted VST3, plugin-editor and window paint gates, a performance gate against
   0.1.34 with link-time optimization on both sides, libFuzzer harnesses for every file reader, the text-fit gate, and a
-  release gate that every field-bug fix has a test (0.1.35: 69 fixes, 67 with a test, 2 excepted).
+  release gate that every field-bug fix has a test (0.1.35: 74 fixes, 72 with a test, 2 excepted).
 
 **Known issues**
 - On GNOME Wayland with monitors at mixed fractional scales, popup menus may open on the monitor below (#530): not
