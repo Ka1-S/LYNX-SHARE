@@ -442,8 +442,12 @@ namespace
 // display's scale 1, as the editors' base pictures (Direct2D draws a stretched image on the GPU; a picture there costs a
 // Direct2D bitmap and a software copy).
 bool stretchPictures = [] { // (LYNX_STRETCH_PICTURES=0: drawn direct, for A/B pixel and cost comparisons with one build)
+   #if JUCE_LINUX
     const auto* v = std::getenv ("LYNX_STRETCH_PICTURES");
-    return JUCE_LINUX != 0 && ! (v != nullptr && std::strcmp (v, "0") == 0);
+    return ! (v != nullptr && std::strcmp (v, "0") == 0);
+   #else
+    return false;
+   #endif
 }();
 
 struct BloomPicture
