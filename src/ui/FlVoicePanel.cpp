@@ -613,7 +613,7 @@ public:
         for (int i = 0; i < 7; ++i)
         {
             envelope[(std::size_t) i].setBounds (around (envelopeX[i], 247, 30));
-            envelopeLabels[(std::size_t) i].setBounds (at (envelopeX[i] - 18, 262, 36, 12));
+            envelopeLabels[(std::size_t) i].setBounds (at (envelopeX[i] - 20, 262, 40, 12)); // (34 apart: a long name may use the gap)
         }
         static constexpr int tensionX[] = { 70, 138, 206 };
         for (int i = 0; i < 3; ++i)
@@ -631,7 +631,7 @@ public:
         for (int i = 0; i < 4; ++i)
         {
             lfo[(std::size_t) i].setBounds (around (lfoX[i], 247, 30));
-            lfoLabels[(std::size_t) i].setBounds (at (lfoX[i] - 17, 262, 34, 12));
+            lfoLabels[(std::size_t) i].setBounds (at (lfoX[i] - 19, 262, 38, 12));
         }
         lfoTempo.setBounds (at (312, 288, 68, 22));
         lfoGlobal.setBounds (at (381, 288, 70, 22));
@@ -740,9 +740,9 @@ private:
         l.setJustificationType (juce::Justification::centred);
         l.setFont (theme::font (theme::type::caption).withHeight (9.5f));
         l.setColour (juce::Label::textColourId, theme::colour::textSecondary);
-        // (round 191v: a translated name narrows, then takes a smaller size, before a "…": es "LIBERACIÓN", ru "НАТЯЖЕНИЕ")
-        l.setMinimumHorizontalScale (0.75f);
-        l.getProperties().set ("lynxFitFloor", 7.0f);
+        // (round 191v: a translated name takes a smaller size before a "…": es "LIBERACIÓN", ru "НАТЯЖЕНИЕ")
+        l.setMinimumHorizontalScale (1.0f);
+        l.getProperties().set ("lynxFitFloor", 6.5f);
         l.setBorderSize ({});
         l.setInterceptsMouseClicks (false, false);
         addAndMakeVisible (l);
