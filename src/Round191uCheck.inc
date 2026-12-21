@@ -69,7 +69,7 @@
             discover::searchField = true;
             ui.resized();
             const auto t0 = juce::Time::getMillisecondCounterHiRes();
-            const auto items = ui.paletteItemsForCheck();
+            const auto items = ui.paletteItemsFullForCheck();
             const auto ms = juce::Time::getMillisecondCounterHiRes() - t0;
             std::vector<actionsearch::Entry> entries;
             for (const auto& i : items)
@@ -479,7 +479,7 @@
                            + juce::String ((int) now.channels.size()) + "/" + juce::String ((int) before.channels.size()));
             }
             bool found = false;
-            for (const auto& item : ui.paletteItemsForCheck())
+            for (const auto& item : ui.paletteItemsFullForCheck())
                 found = found || (lynx::utf8text::toJuce (item.entry.text) == tr ("Ableton Live or Bitwig")
                                   && lynx::utf8text::toJuce (item.entry.where).contains (tr ("Work like")));
             check ("c1 the palette finds Work like's items", found);

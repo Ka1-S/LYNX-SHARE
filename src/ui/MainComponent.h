@@ -1441,7 +1441,13 @@ public:
     juce::PopupMenu presetsMenuForSnapshot() { juce::PopupMenu m; addPresetItems (m); return m; }
     toolbar::CustomizePanel* customizeForSnapshot() const noexcept { return customizeDialog.getComponent(); }
     // round 190tr (#300, src/Round190trCheck.inc): the palette's list, and a bar menu as LYNX builds it (no user edits)
-    std::vector<PaletteItem> paletteItemsForCheck() { return commandPaletteItems(); }
+    std::vector<PaletteItem> paletteItemsForCheck() { return commandPaletteItems(); } // (what opening the palette builds)
+    std::vector<PaletteItem> paletteItemsFullForCheck() // round 191u: with the rows a search adds (ActionSearchOverlay::moreItems)
+    {
+        auto items = commandPaletteItems();
+        addDiscoverPaletteItems (items);
+        return items;
+    }
     juce::PopupMenu barMenuForCheck (int index, const juce::String& name) { return buildBarMenu (index, name); }
     toolbar::CustomizePanel::Host customizeHostForSnapshot() { return customizeHost(); }
     void openPlayedInstrumentForSnapshot() { openPlayedInstrument(); }

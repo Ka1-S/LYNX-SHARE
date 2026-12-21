@@ -48,6 +48,26 @@ public:
     }
 };
 
+// round 191u (b1; perf): the "Did you know" strip as its own layer that keeps its picture (its buttons' hovers, the
+// theme or the scale draw it again), so the start page costs no more to paint than it did without it
+class StripView final : public juce::Component
+{
+public:
+    StripView()
+    {
+        setBufferedToImage (true);
+        setInterceptsMouseClicks (false, true);
+    }
+    std::function<void (juce::Graphics&)> paintIt; // (the card's own drawing, in the card's coordinates)
+    void paint (juce::Graphics& g) override
+    {
+        if (paintIt == nullptr)
+            return;
+        g.addTransform (juce::AffineTransform::translation ((float) -getX(), (float) -getY()));
+        paintIt (g);
+    }
+};
+
 class Card final : public juce::Component,
                    public juce::DragAndDropContainer, // (issue #418: a template row dragged inside the page)
                    public juce::DragAndDropTarget,
@@ -116,6 +136,8 @@ public:
         };
         addChildComponent (suggestionsTick);
         suggestionsTick.setVisible (host.suggestionsShown);
+        strip.paintIt = [this] (juce::Graphics& g) { paintSuggestions (g); };
+        addChildComponent (strip);
         makeSuggestionButtons();
 
         refilter();
@@ -290,7 +312,6 @@ public:
         const auto keysFrom = suggestionsTick.isVisible() ? suggestionsTick.getRight() : atStart.getRight();
         g.drawText (tr ("Enter: open  ·  Esc: keep the current project"), footerArea.withTrimmedLeft (keysFrom - footerArea.getX() + 12),
                     juce::Justification::centredRight, true);
-        paintSuggestions (g);
     }
 
     // round 191u (b1): the strip: its caption, then each card's title and line (Try it and × are buttons)
@@ -350,12 +371,12 @@ private:
             t->setComponentID ("startpage.try." + s.id);
             t->setVisible (s.canTry);
             t->onClick = [this, id = s.id] { runSuggestion (id); };
-            addChildComponent (t);
+            strip.addChildComponent (t);
             auto* x = closeButtons.add (new CloseButton());
             x->setTooltip (tr ("Don't show this one again"));
             x->setComponentID ("startpage.closeSuggestion." + s.id);
             x->onClick = [this, id = s.id] { closeSuggestion (id); };
-            addAndMakeVisible (x);
+            strip.addAndMakeVisible (x);
         }
     }
 
@@ -424,13 +445,17 @@ public:
         {
             stripArea = body.removeFromBottom (suggestionsHeight - 8);
             body.removeFromBottom (8);
+            strip.setBounds (stripArea);
+            const auto at = stripArea.getPosition();
             for (int i = 0; i < tryButtons.size(); ++i)
             {
-                const auto c = suggestionRect (i);
+                const auto c = suggestionRect (i) - at; // (the buttons live in the strip's layer)
                 tryButtons[i]->setBounds (c.getRight() - 8 - 72, c.getBottom() - 8 - 24, 72, 24);
                 closeButtons[i]->setBounds (c.getRight() - 4 - 22, c.getY() + 4, 22, 22);
             }
         }
+        strip.setVisible (! stripArea.isEmpty());
+        strip.repaint(); // (new cards or sizes: drawn again once)
         leftPanel = body.removeFromLeft ((body.getWidth() - pad) / 2);
         body.removeFromLeft (pad);
         rightPanel = body;
@@ -701,6 +726,7 @@ private:
     // round 191u (b1): the "Did you know" strip
     juce::ToggleButton suggestionsTick;
     std::vector<Host::Suggestion> cards;
+    StripView strip; // (before the buttons it holds: they go first)
     juce::OwnedArray<juce::TextButton> tryButtons;
     juce::OwnedArray<CloseButton> closeButtons;
     juce::Rectangle<int> stripArea;

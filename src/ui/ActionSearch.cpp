@@ -309,6 +309,15 @@ public:
 
     void refilter()
     {
+        if (! extended && owner.moreItems != nullptr && field.getText().trim().isNotEmpty()) // (round 191u: the rows a search adds)
+        {
+            extended = true;
+            owner.moreItems (items);
+            entries.clear();
+            entries.reserve (items.size());
+            for (const auto& i : items)
+                entries.push_back (i.entry);
+        }
         shown = actionsearch::find (entries, field.getText().toStdString(), ActionSearchOverlay::recentIds());
         list.updateContent();
         list.selectRow (0);
@@ -531,6 +540,7 @@ private:
     std::vector<PaletteItem> items;
     std::vector<actionsearch::Entry> entries;
     std::vector<int> shown;
+    bool extended = false; // (round 191u: moreItems ran)
     Field field;
     juce::ListBox list;
     PaletteFooter note;

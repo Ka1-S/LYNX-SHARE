@@ -688,6 +688,10 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     // round 190on (research190oe P2, owner decision O-2): the command palette's magnifier beside the menus
     paletteButton.setTooltip (tr ("Command palette ( ? ): find and run any command, setting, instrument, effect or help page"));
     paletteButton.onClick = [this] { showActionSearch(); };
+    // round 191u (perf): the "Search ( ? )" field and the layout switch keep their picture (a hover, a new text, the theme
+    // or the scale draw it again); the toolbar's paint then only copies them
+    paletteButton.setBufferedToImage (true);
+    layoutSwitchButton.setBufferedToImage (true);
     paletteButton.setFlat (true);
     paletteButton.setWantsKeyboardFocus (false);
     paletteButton.setMouseClickGrabsKeyboardFocus (false);
@@ -4002,8 +4006,7 @@ std::vector<PaletteItem> MainComponent::commandPaletteItems()
         };
         items.push_back (std::move (p));
     }
-    addDiscoverPaletteItems (items); // round 191u (round 2, item a1): plugins, guide rows, help, layouts; other apps' words
-    return items;
+    return items; // (round 191u: the plugins, guide rows, help and layouts come at the first letter typed: showActionSearch)
 }
 
 void MainComponent::showActionSearch (bool pinPick)
@@ -4016,16 +4019,30 @@ void MainComponent::showActionSearch (bool pinPick)
     }
     const auto started = juce::Time::getMillisecondCounterHiRes();
     auto items = commandPaletteItems();
-    if (pinPick) // issue #413 (round 190vm): Customize › Pinned actions › Add...: the row picked is pinned, not run
-        for (auto& item : items)
-            if (item.run != nullptr && item.entry.kind != actionsearch::Kind::recent)
-                item.run = [safe = juce::Component::SafePointer<MainComponent> (this), id = item.entry.id, name = lynx::utf8text::toJuce (item.entry.text)] {
+    // issue #413 (round 190vm): Customize › Pinned actions › Add...: the row picked is pinned, not run
+    const auto pinRows = [safe = juce::Component::SafePointer<MainComponent> (this)] (std::vector<PaletteItem>& rows, std::size_t from) {
+        for (auto i = from; i < rows.size(); ++i)
+            if (auto& item = rows[i]; item.run != nullptr && item.entry.kind != actionsearch::Kind::recent)
+                item.run = [safe, id = item.entry.id, name = lynx::utf8text::toJuce (item.entry.text)] {
                     if (safe != nullptr && ! safe->isPinned (id))
                         safe->pinAction (id, name);
                     return true;
                 };
+    };
+    if (pinPick)
+        pinRows (items, 0);
     actionSearch = std::make_unique<ActionSearchOverlay> (std::move (items));
     actionSearch->setComponentID ("palette"); // (round 190pg: --demo)
+    // round 191u (round 2, item a1; perf): the plugins, guide rows, help and layouts, and other apps' words, at the first
+    // letter typed (an empty query lists what 0.1.34 listed, so opening costs what it did)
+    actionSearch->moreItems = [safe = juce::Component::SafePointer<MainComponent> (this), pinPick, pinRows] (std::vector<PaletteItem>& rows) {
+        if (safe == nullptr)
+            return;
+        const auto from = rows.size();
+        safe->addDiscoverPaletteItems (rows);
+        if (pinPick)
+            pinRows (rows, from);
+    };
     if (! pinPick && lastPaletteQuery.isNotEmpty()) // round 190zc-W (C-palette acc5ed): the last query, selected
         actionSearch->setQuery (lastPaletteQuery);
     lastPaletteOpenMs = juce::Time::getMillisecondCounterHiRes() - started;

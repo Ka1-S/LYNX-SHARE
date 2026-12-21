@@ -42,6 +42,34 @@
             std::sort (ins.begin(), ins.end());
             report << name << " instructions " << (juce::int64) ins[ins.size() / 2] << " ms " << juce::String (ms[ms.size() / 2], 3) << "\n";
         };
+        // (round 191u perf: the cells below only on this branch, after the RC-3 ones so the two reports line up: the first
+        // paint with every cached layer drawn again ("cold"), and the palette's rows that the first letter typed adds)
+        juce::String extra;
+        const auto coldMeasure = [&] (const juce::String& name, juce::Component& root, const std::function<void()>& job) {
+            std::function<void (juce::Component&)> dirty = [&dirty] (juce::Component& c) {
+                c.repaint();
+                for (auto* k : c.getChildren())
+                    dirty (*k);
+            };
+            std::vector<long long> ins;
+            std::vector<double> ms;
+            for (int i = 0; i < runs + 2; ++i)
+            {
+                dirty (root);
+                const auto i0 = counter.now();
+                const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                job();
+                const auto t1 = juce::Time::getMillisecondCounterHiRes();
+                const auto i1 = counter.now();
+                if (i < 2)
+                    continue;
+                ms.push_back (t1 - t0);
+                ins.push_back (i0 >= 0 && i1 >= 0 ? i1 - i0 : -1);
+            }
+            std::sort (ms.begin(), ms.end());
+            std::sort (ins.begin(), ins.end());
+            extra << name << " instructions " << (juce::int64) ins[ins.size() / 2] << " ms " << juce::String (ms[ms.size() / 2], 3) << "\n";
+        };
         const auto styleWas = layoutstyle::current();
         for (const auto& [tag, style] : { std::pair<juce::String, layoutstyle::Style> { "pattern", layoutstyle::Style::pattern },
                                           { "cliplaunch", layoutstyle::Style::clipLaunch },
@@ -60,6 +88,14 @@
             std::size_t count = 0;
             measure (tag + " palette list build", [&ui, &count] { count = ui.paletteItemsForCheck().size(); });
             report << tag << " palette items " << (int) count << "\n";
+            {
+                const auto before = report.length();
+                std::size_t full = 0;
+                measure (tag + " palette list + first-letter rows", [&ui, &full] { full = ui.paletteItemsFullForCheck().size(); });
+                extra << report.substring (before) << tag << " palette items after the first letter " << (int) full << "\n";
+                report = report.substring (0, before);
+            }
+            coldMeasure (tag + " toolbar+menubar paint (cold)", ui, [&ui] { (void) ui.createComponentSnapshot ({ 0, 0, ui.getWidth(), 72 }, true, 1.0f); });
             ui.showActionSearchForCheck();
             engine.dispatchPendingMessages();
             if (auto* palette = dynamic_cast<ActionSearchOverlay*> (ui.actionSearchForCheck()))
@@ -69,13 +105,14 @@
             {
                 page->setBounds (ui.getLocalBounds());
                 measure (tag + " start page paint", [page] { (void) page->createComponentSnapshot (page->getLocalBounds(), true, 1.0f); });
+                coldMeasure (tag + " start page paint (cold)", *page, [page] { (void) page->createComponentSnapshot (page->getLocalBounds(), true, 1.0f); });
             }
             else
                 report << tag << " start page: not shown\n";
             ui.closeStartPage();
         }
         layoutstyle::setCurrent (styleWas);
-        report << "result=OK\n";
+        report << "result=OK\n" << extra;
         reportFile.replaceWithText (report);
         return true;
     }
