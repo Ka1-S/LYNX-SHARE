@@ -2457,13 +2457,15 @@ void MainComponent::resized()
     {
         if (discover::searchField)
         {
-            paletteButton.setText (tr ("Search ( ? )"));
-            discoverFloor = 240 + juce::jmin (paletteButton.getIdealWidth (juce::jmin (h - 2, 26)), 170) + 4;
+            const auto text = tr ("Search ( ? )");
+            paletteButton.setText (text);
+            discoverFloor = 240 + juce::jmin (memoIdealWidth (searchWidthMemo, paletteButton, text, juce::jmin (h - 2, 26)), 170) + 4;
         }
         if (discover::layoutSwitch)
         {
-            layoutSwitchButton.setText (tr (discover::layoutShortName (layoutStyle)));
-            discoverFloor = juce::jmax (discoverFloor, menuWidth + 8 + 12 + juce::jmin (layoutSwitchButton.getIdealWidth (juce::jmin (h, 24)), 130) + 4);
+            const auto text = tr (discover::layoutShortName (layoutStyle));
+            layoutSwitchButton.setText (text);
+            discoverFloor = juce::jmax (discoverFloor, menuWidth + 8 + 12 + juce::jmin (memoIdealWidth (switchWidthMemo, layoutSwitchButton, text, juce::jmin (h, 24)), 130) + 4);
         }
     }
     const auto columnMin = juce::jmax (menuMin, discoverFloor);
@@ -3917,40 +3919,59 @@ void MainComponent::addContextMenusToPalette (std::vector<PaletteItem>& items)
     }
 }
 
+int MainComponent::memoIdealWidth (IdealWidthMemo& memo, const IconButton& button, const juce::String& text, int height)
+{
+    const auto fontHeight = theme::font (theme::type::body).getHeight();
+    if (memo.height != height || memo.fontHeight != fontHeight || memo.text != text)
+        memo = { text, height, button.getIdealWidth (height), fontHeight };
+    return memo.width;
+}
+
 // round 191u (palette review): a plugin picked from a context menu's Insert or Replace (its LYNX SHARE group, its
 // categories, its Recent list) reads as what it does: "Insert Helix before Kick", "Replace Kick with Helix", with the
 // menu's path as its place. The same action listed twice (LYNX SHARE and its category, or Recent) stays once.
 void MainComponent::nameContextPluginRows (std::vector<PaletteItem>& items, std::size_t from, const juce::String& base, const juce::String& subject)
 {
-    const auto plain = [] (juce::String s) { return s.removeCharacters (juce::String::charToString ((juce::juce_wchar) 1) + "&").trim(); }; // (menu mnemonic marks)
-    const auto insertWord = plain (tr ("Insert")), replaceWord = plain (tr ("Replace"));
+    // (plain std::string work: this runs at every opening, over every plugin row of Insert and Replace)
+    const auto plain = [] (std::string s) { // (a menu name without its mnemonic marks)
+        s.erase (std::remove_if (s.begin(), s.end(), [] (char c) { return c == '\x01' || c == '&'; }), s.end());
+        return s;
+    };
+    const auto insertWord = plain (tr ("Insert").trim().toStdString()), replaceWord = plain (tr ("Replace").trim().toStdString());
+    const auto insertForm = tr ("Insert {0} before {1}").toStdString(), replaceForm = tr ("Replace {0} with {1}").toStdString();
+    const auto fill = [] (std::string form, const std::string& a, const std::string& b) {
+        for (const auto& [mark, with] : { std::pair<const char*, const std::string*> { "{0}", &a }, { "{1}", &b } })
+            if (const auto at = form.find (mark); at != std::string::npos)
+                form.replace (at, 3, *with);
+        return form;
+    };
+    const auto baseText = base.toStdString(), who = subject.toStdString(), prefix = baseText + " > ";
     std::set<std::string> seen;
-    std::vector<PaletteItem> kept;
+    auto out = from;
     for (auto i = from; i < items.size(); ++i)
     {
         auto& e = items[i].entry;
-        const auto where = juce::String::fromUTF8 (e.where.c_str());
-        const auto leaf = juce::String::fromUTF8 (e.text.c_str());
-        if (e.kind == actionsearch::Kind::menu && where.startsWith (base + " > ") && ! leaf.startsWithChar ('(')
-            && ! leaf.contains ("...") && ! leaf.contains (juce::String::fromUTF8 ("\xe2\x80\xa6"))) // (plugins only: not Scan..., More plugins...)
+        if (e.kind == actionsearch::Kind::menu && e.where.size() > prefix.size() && e.where.compare (0, prefix.size(), prefix) == 0
+            && ! e.text.empty() && e.text.front() != '(' && e.text.find ("...") == std::string::npos
+            && e.text.find ("\xe2\x80\xa6") == std::string::npos) // (plugins only: not Scan..., More plugins...)
         {
-            const auto verb = plain (where.substring (base.length() + 3).upToFirstOccurrenceOf (" > ", false, false));
-            const auto englishLeaf = juce::String::fromUTF8 (e.english.c_str());
+            const auto end = e.where.find (" > ", prefix.size());
+            const auto verb = plain (e.where.substr (prefix.size(), end == std::string::npos ? std::string::npos : end - prefix.size()));
             if (verb == insertWord || verb == replaceWord)
             {
                 const auto insert = verb == insertWord;
-                e.text = (insert ? tr ("Insert {0} before {1}", { leaf, subject }) : tr ("Replace {0} with {1}", { subject, leaf })).toStdString();
-                e.english = (insert ? "Insert " + englishLeaf + " before " + subject : "Replace " + subject + " with " + englishLeaf).toStdString();
-                e.where = base.toStdString(); // (no Entry::name: a menu row ranks after the plugin's own row and its guide row)
+                e.text = insert ? fill (insertForm, e.text, who) : fill (replaceForm, who, e.text);
+                e.english = insert ? "Insert " + e.english + " before " + who : "Replace " + who + " with " + e.english;
+                e.where = baseText; // (no Entry::name: a menu row ranks after the plugin's own row and its guide row)
                 if (! seen.insert (e.text).second)
                     continue; // (the same action, listed again)
             }
         }
-        kept.push_back (std::move (items[i]));
+        if (out != i)
+            items[out] = std::move (items[i]);
+        ++out;
     }
-    items.resize (from);
-    for (auto& k : kept)
-        items.push_back (std::move (k));
+    items.erase (items.begin() + (std::ptrdiff_t) out, items.end());
 }
 
 std::vector<PaletteItem> MainComponent::commandPaletteItems()
@@ -14800,8 +14821,9 @@ void MainComponent::placePaletteButton (juce::Rectangle<int>& row, bool atRight,
     auto keep = 150;
     if (discover::searchField)
     {
-        paletteButton.setText (tr ("Search ( ? )"));
-        const auto field = juce::jmin (paletteButton.getIdealWidth (side), 170);
+        const auto text = tr ("Search ( ? )");
+        paletteButton.setText (text);
+        const auto field = juce::jmin (memoIdealWidth (searchPlaceMemo, paletteButton, text, side), 170);
         if (row.getWidth() >= field + fieldKeep)
             width = field;
         else
@@ -14843,8 +14865,9 @@ bool MainComponent::placeLayoutSwitch (juce::Rectangle<int>& row, int keep, bool
     if (! discover::layoutSwitch)
         return hide();
     const auto side = juce::jmin (row.getHeight(), 24);
-    layoutSwitchButton.setText (tr (discover::layoutShortName (layoutStyle)));
-    auto width = juce::jmin (layoutSwitchButton.getIdealWidth (side), 130);
+    const auto text = tr (discover::layoutShortName (layoutStyle));
+    layoutSwitchButton.setText (text);
+    auto width = juce::jmin (memoIdealWidth (switchPlaceMemo, layoutSwitchButton, text, side), 130);
     if (row.getWidth() < width + keep && iconOnly)
     {
         layoutSwitchButton.setText ({});

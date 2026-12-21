@@ -1164,6 +1164,16 @@ private:
     bool paletteFieldLook = false; // round 191u (a1): the button is drawn as the "Search ( ? )" field (not flat)
     // (takes its square, or the Search field, from the row, or hides it; the row keeps `fieldKeep` px beside the field and
     // `iconKeep` beside the magnifier: FL's hint bar keeps its 240 px, round 191u)
+    // (round 191u) the Search field's and the layout switch's text widths for the toolbar's floor, measured once per text,
+    // height and font (text measuring is the costly part of a layout)
+    struct IdealWidthMemo
+    {
+        juce::String text;
+        int height = -1, width = 0;
+        float fontHeight = -1.0f;
+    };
+    IdealWidthMemo searchWidthMemo, switchWidthMemo, searchPlaceMemo, switchPlaceMemo;
+    static int memoIdealWidth (IdealWidthMemo& memo, const IconButton& button, const juce::String& text, int height); // (`text`: the one just set)
     void placePaletteButton (juce::Rectangle<int>& row, bool atRight = false, int fieldKeep = 150, int iconKeep = 40);
     // round 191u (round 3, item c3; extra toolbar.layoutSwitch): "<icon> Pattern" right of the menus; a click: the three
     // layouts and Work like. placeLayoutSwitch takes its width from the row's left (keeping `keep` px), or hides it.
