@@ -482,6 +482,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "ui/ProjectPickerView.h" // (round 190my)
 #include "ui/WindowPlaces.h" // (round 190oa)
 #include "core/ToolbarLayout.h" // (round 191t: the toolbar's height in the dock fit shots)
+#include "ui/BaseDiag.h" // (round 191t: the stretch pictures held still in the 190zo-B check)
 #include "ui/HintBar.h" // (round 190oa)
 #include "ui/CouldNotOpen.h" // (round 190sq, issue #346)
 #include "core/SaveExtras.h" // (round 190sq, issue #251)

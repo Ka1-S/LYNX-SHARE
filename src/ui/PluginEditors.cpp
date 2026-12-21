@@ -1030,7 +1030,9 @@ private:
                 baseDropped.assign (items.size(), 0);
                 baseDroppedLayout = &activeLayout();
             }
-            dropBaseOverlaps (fx);
+            // (round 191t: no rule on controls that merely touch a section ahead of the check: RC-3's own rule never refused,
+            // its diagnostics helper returns false, and the whole-paint check with the base check's five states finds no
+            // difference there; Surround Panner's knobs touching their sections' rims by 2 px would cost two sections a paint)
             baseUsable = kind != EffectKind::geminiDoubler; // (and then the whole-paint check below)
             if (! baseUsable) // (remembered as refused: later paints of this layout skip the key's header picture)
             {
@@ -1070,11 +1072,20 @@ private:
                     if (dropBaseSpills (fx)) // (round 191t: what reaches past its own rectangle onto a later base element)
                         makeBase();
                     juce::Rectangle<int> differs;
-                    baseCheckedSame = samePaints (off, &differs);
+                    auto paysOff = true;
+                    baseCheckedSame = samePaints (off, &differs, &paysOff);
                     for (int round = 0; round < 3 && ! baseCheckedSame && dropBaseElementAt (differs, fx); ++round)
                     {
                         makeBase();
-                        baseCheckedSame = samePaints (off, &differs);
+                        baseCheckedSame = samePaints (off, &differs, &paysOff);
+                    }
+                    // (with elements drawn in their turn, the picture must still make the paint cheaper: Surround
+                    // Panner's two sections under its controls cost more as a picture plus their own paint)
+                    if (baseCheckedSame && ! paysOff && std::find (baseDropped.begin(), baseDropped.end(), (char) 1) != baseDropped.end())
+                    {
+                        if (LYNX_BASE_DIAG_ON())
+                            std::fprintf (stderr, "BASE_DIAG native kind %d: refused, the picture does not make the paint cheaper\n", (int) kind);
+                        baseCheckedSame = false;
                     }
                 }
                 if (! baseCheckedSame)
@@ -1088,24 +1099,6 @@ private:
             return false;
         g.drawImageAt (baseImage, 0, 0);
         return true;
-    }
-    // a shown control listed ahead of a section or well whose own rectangle meets it (Gemini Doubler's fader across a
-    // section's rim): what it draws there moves with its value, which the whole-paint check sees in one state only.
-    // Round 191t: that element leaves the picture and is drawn in its turn (it refused the whole picture before: Fruity
-    // Love Philter's IN knob on its section's rim, Control Surface's Offset)
-    void dropBaseOverlaps (const EffectSlot& fx)
-    {
-        const auto& items = activeLayout().items;
-        for (int i = 0; i < (int) items.size(); ++i)
-            if (inBase (i, fx))
-                for (int k = 0; k < i; ++k)
-                    if (items[(std::size_t) k].type != Item::section && visible (items[(std::size_t) k]) && ! baseElement (k, fx)
-                        && rectOf (items[(std::size_t) k]).intersects (rectOf (items[(std::size_t) i]).expanded (2.0f)))
-                    {
-                        baseDiag (i, k);
-                        dropBaseElement (i, fx);
-                        break;
-                    }
     }
     // element `i` drawn in its turn, and with it every later base element it meets (else that one, in the picture, would lie
     // under it where the paint without the picture draws it over)
@@ -1226,7 +1219,7 @@ private:
     std::vector<std::int64_t> baseCheckedKey;
     bool baseCheckedSame = false;
     // the editor's own paint (not its children) without and with the base picture, at its place in its window: the same?
-    bool samePaints (juce::Point<int> off, juce::Rectangle<int>* differs = nullptr)
+    bool samePaints (juce::Point<int> off, juce::Rectangle<int>* differs = nullptr, bool* paysOff = nullptr)
     {
         const auto render = [this, off] (int mode) {
             juce::Image image (juce::Image::ARGB, off.x + getWidth(), off.y + getHeight(), true);
@@ -1239,7 +1232,28 @@ private:
             }
             return image;
         };
-        const auto without = render (1), with = render (2);
+        const skin::ScopedStretchPicturesFrozen frozen; // (round 191t: both paints draw each stretched sprite the same way)
+        const basediag::PaintCost cost;
+        const auto without = render (1);
+        const auto withoutCost = cost.now();
+        const auto with = render (2);
+        if (paysOff != nullptr)
+        {
+            auto withCost = cost.now() - withoutCost;
+            // (and what a whole paint with the picture adds: the header drawn alone for its generation, headerGeneration)
+            const auto rows = headerArea().withTrimmedBottom (-40.0f).getSmallestIntegerContainer().getIntersection (getLocalBounds());
+            if (const auto* fx = current(); fx != nullptr && ! rows.isEmpty())
+            {
+                const auto before = cost.now();
+                juce::Image shot (juce::Image::ARGB, rows.getWidth(), rows.getHeight(), true);
+                {
+                    juce::Graphics hg (shot);
+                    paintHeader (hg, *fx);
+                }
+                withCost += cost.now() - before;
+            }
+            *paysOff = withCost < withoutCost;
+        }
         const juce::Image::BitmapData a (without, juce::Image::BitmapData::readOnly), b (with, juce::Image::BitmapData::readOnly);
         for (int y = 0; y < a.height; ++y)
             if (std::memcmp (a.getLinePointer (y), b.getLinePointer (y), (std::size_t) (a.width * a.pixelStride)) != 0)

@@ -1927,11 +1927,20 @@ private:
                 // panel draws as before. Round 191t: where they differ, the latest base element there leaves the picture
                 // and is drawn in its turn, and the check runs again (up to 3 times); nothing to leave: refused
                 juce::Rectangle<int> differs;
-                auto same = samePaints (off, &differs);
+                auto paysOff = true;
+                auto same = samePaints (off, &differs, &paysOff);
                 for (int round = 0; round < 3 && ! same && dropBaseElementAt (differs, off); ++round)
                 {
                     makeBase();
-                    same = samePaints (off, &differs);
+                    same = samePaints (off, &differs, &paysOff);
+                }
+                // (with elements drawn in their turn, the picture must still make the paint cheaper)
+                if (same && ! paysOff && std::find (baseDropped.begin(), baseDropped.end(), (char) 1) != baseDropped.end())
+                {
+                    static const bool diag = juce::SystemStats::getEnvironmentVariable ("LYNX_BASE_DIAG", {}) == "1";
+                    if (diag)
+                        std::fprintf (stderr, "BASE_DIAG panel: refused, the picture does not make the paint cheaper\n");
+                    same = false;
                 }
                 if (! same)
                 {
@@ -2004,7 +2013,7 @@ private:
         return fontsAfterSections.emplace (&item, dg.getCurrentFont()).first->second;
     }
     // the panel's own paint (not its children) without and with the base picture, at its place in its window: the same?
-    bool samePaints (juce::Point<int> off, juce::Rectangle<int>* differs = nullptr)
+    bool samePaints (juce::Point<int> off, juce::Rectangle<int>* differs = nullptr, bool* paysOff = nullptr)
     {
         const auto basedBefore = based;
         const auto render = [this, off] (int mode) {
@@ -2018,7 +2027,13 @@ private:
             }
             return image;
         };
-        const auto without = render (1), with = render (2);
+        const skin::ScopedStretchPicturesFrozen frozen; // (round 191t: both paints draw each stretched sprite the same way)
+        const basediag::PaintCost cost;
+        const auto without = render (1);
+        const auto withoutCost = cost.now();
+        const auto with = render (2);
+        if (paysOff != nullptr)
+            *paysOff = cost.now() - withoutCost < withoutCost;
         based = basedBefore;
         const juce::Image::BitmapData a (without, juce::Image::BitmapData::readOnly), b (with, juce::Image::BitmapData::readOnly);
         for (int y = 0; y < a.height; ++y)

@@ -6,12 +6,47 @@
 // differingBox: where two such paints differ (the base checks leave the element there out of the picture).
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "platform/ThreadInstructions.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
+namespace lynx::skin
+{
+// Round 191t (PluginSkin.cpp): while a base check paints an editor twice (without, then with its base picture), the
+// stretched sprites' placed pictures are neither asked for nor made, only used where they exist, so both paints draw each
+// sprite the same way (a picture made between them could change a pixel by one level, and the check would refuse)
+void freezeStretchPictures (bool frozen);
+struct ScopedStretchPicturesFrozen
+{
+    ScopedStretchPicturesFrozen() { freezeStretchPictures (true); }
+    ~ScopedStretchPicturesFrozen() { freezeStretchPictures (false); }
+    ScopedStretchPicturesFrozen (const ScopedStretchPicturesFrozen&) = delete;
+    ScopedStretchPicturesFrozen& operator= (const ScopedStretchPicturesFrozen&) = delete;
+};
+} // namespace lynx::skin
+
 namespace lynx::basediag
 {
+// Round 191t: the cost of the paints since it was made: the thread's retired instructions where Linux counts them
+// (the same on every run), else the high-resolution clock's ticks
+class PaintCost
+{
+public:
+    long long now() const
+    {
+        if (const auto v = counter.now(); v >= 0 && start >= 0)
+            return v - start;
+        return (long long) (juce::Time::getHighResolutionTicks() - ticks);
+    }
+
+private:
+    platform::ThreadInstructions counter;
+    long long start = counter.now();
+    juce::int64 ticks = juce::Time::getHighResolutionTicks();
+};
+
 // the box of the pixels that differ between two pictures of one size, from row `firstRow` on (the rows above it are equal)
 inline juce::Rectangle<int> differingBox (const juce::Image::BitmapData& a, const juce::Image::BitmapData& b, int firstRow)
 {

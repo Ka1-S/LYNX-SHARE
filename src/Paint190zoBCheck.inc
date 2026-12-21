@@ -75,6 +75,9 @@
                     break;
                 if (style == -1 && scale == 1.0f)
                     ++editors;
+                // (round 191t: the stretched sprites' placed pictures, made at a sprite's 2nd paint and within a level of
+                // the direct stretch, are neither made nor asked for here: the three paints draw each sprite the same way)
+                const skin::ScopedStretchPicturesFrozen frozen;
                 ProEditorWindows::setPaintShortcuts (false);
                 const auto reference = paintAt (*editor, scale, std::nullopt);
                 ProEditorWindows::setPaintShortcuts (true);

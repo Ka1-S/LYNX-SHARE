@@ -450,6 +450,8 @@ bool stretchPictures = [] { // (LYNX_STRETCH_PICTURES=0: drawn direct, for A/B p
    #endif
 }();
 
+int stretchPicturesFrozen = 0; // (round 191t: a base check's two paints: use only, never ask or make)
+
 struct BloomPicture
 {
     juce::Image image;
@@ -513,6 +515,8 @@ bool stretchedFromPicture (juce::Graphics& g, const juce::Image& sprite, std::ui
     auto found = pictures.find (key);
     if (found != pictures.end() && found->second.sprite.getPixelData() != sprite.getPixelData())
         return false; // (another sprite under the same name: drawn direct)
+    if (found == pictures.end() && stretchPicturesFrozen > 0)
+        return false;
     if (found == pictures.end())
     {
         if (asked.insert (key).second)
@@ -562,6 +566,11 @@ bool stretchedFromPicture (juce::Graphics& g, const juce::Image& sprite, std::ui
 void setStretchPictures (bool on)
 {
     stretchPictures = on;
+}
+
+void freezeStretchPictures (bool frozen)
+{
+    stretchPicturesFrozen += frozen ? 1 : -1;
 }
 
 // a bloom is a cached sprite per colour and strength (a radial gradient is costly per pixel; a blit is not)
