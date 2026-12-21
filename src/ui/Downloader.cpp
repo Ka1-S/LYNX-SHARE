@@ -19,6 +19,8 @@
 #include "ui/Theme.h"
 #include "ui/WindowOwner.h"
 
+namespace juce { extern std::atomic<juce::uint32> lynxChildProcessStarts; } // (JUCE fix 510, round 191p: its own starts are counted too)
+
 #if JUCE_WINDOWS
  #include <windows.h>
 #else
@@ -160,6 +162,7 @@ public:
     {
         if (args.isEmpty() || started)
             return false;
+        juce::lynxChildProcessStarts.fetch_add (1, std::memory_order_relaxed); // (round 191p: the RAM readout lists the tree again)
        #if JUCE_WINDOWS
         // only a Windows program: a damaged or foreign file would make Windows show its own "unsupported 16-bit
         // application" box on the user's screen (a custom path pointing at anything, round 190xa's Windows run)
