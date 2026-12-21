@@ -65,8 +65,8 @@
 2
 ],
 "fx-distructor": [
-720,
-226,
+924,
+411,
 2
 ],
 "fx-echoform": [
@@ -450,8 +450,8 @@
 2
 ],
 "fx-pocket-autoduck": [
-456,
-206,
+674,
+263,
 2
 ],
 "fx-pocket-chorus": [
@@ -460,13 +460,13 @@
 2
 ],
 "fx-pocket-comb-filter": [
-456,
-206,
+674,
+280,
 2
 ],
 "fx-pocket-compressor": [
-456,
-206,
+674,
+297,
 2
 ],
 "fx-pocket-distortion": [
@@ -475,18 +475,18 @@
 2
 ],
 "fx-pocket-eq": [
-604,
-290,
+674,
+381,
 2
 ],
 "fx-pocket-filter": [
-308,
-122,
+674,
+246,
 2
 ],
 "fx-pocket-flanger": [
-456,
-206,
+674,
+314,
 2
 ],
 "fx-pocket-gate": [
@@ -495,8 +495,8 @@
 2
 ],
 "fx-pocket-graphic-eq": [
-456,
-206,
+674,
+381,
 2
 ],
 "fx-pocket-leveller": [
@@ -515,8 +515,8 @@
 2
 ],
 "fx-pocket-multiband-compressor": [
-604,
-374,
+674,
+347,
 2
 ],
 "fx-pocket-multifx": [
@@ -525,33 +525,33 @@
 2
 ],
 "fx-pocket-phaser": [
-456,
-206,
+674,
+314,
 2
 ],
 "fx-pocket-reverb": [
-604,
-206,
+674,
+280,
 2
 ],
 "fx-pocket-reverb-2": [
-604,
-290,
+674,
+347,
 2
 ],
 "fx-pocket-reverb-classic": [
-604,
-290,
+674,
+280,
 2
 ],
 "fx-pocket-spacer": [
-456,
-206,
+674,
+280,
 2
 ],
 "fx-pocket-spreader": [
-321,
-122,
+674,
+314,
 2
 ],
 "fx-pocket-stereoizer": [
@@ -565,8 +565,8 @@
 2
 ],
 "fx-pocket-tape-stop": [
-456,
-206,
+674,
+326,
 2
 ],
 "fx-pocket-trance-delay": [
@@ -575,18 +575,18 @@
 2
 ],
 "fx-pocket-tremolo": [
-456,
-206,
+674,
+347,
 2
 ],
 "fx-pocket-waveshaper": [
-604,
-290,
+674,
+414,
 2
 ],
 "fx-pocket-wow-flutter": [
-456,
-206,
+674,
+347,
 2
 ],
 "fx-prism-multiband": [
@@ -685,7 +685,7 @@
 2
 ],
 "fx-utility": [
-420,
+584,
 246,
 2
 ],
@@ -925,8 +925,8 @@
 2
 ],
 "gen-pocket-supersaw": [
-716,
-1024,
+598,
+280,
 2
 ],
 "gen-poizone": [

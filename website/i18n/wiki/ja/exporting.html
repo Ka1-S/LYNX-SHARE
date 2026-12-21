@@ -1,4 +1,4 @@
-<figure><a class="shot" href="/assets/img/wiki/export.webp"><img src="/assets/img/wiki/export.webp" srcset="/assets/img/wiki/export.webp 1x, /assets/img/wiki/export@2x.webp 2x" alt="WAVを選んだエクスポートウィンドウ。左に範囲、テール、ファイル、右に形式、下にミックスのオプション" loading="lazy" width="620" height="576"></a></figure>
+<figure><a class="shot" href="/assets/img/wiki/export.webp"><img src="/assets/img/wiki/export.webp" srcset="/assets/img/wiki/export.webp 1x, /assets/img/wiki/export@2x.webp 2x" alt="WAVを選んだエクスポートウィンドウ。左に範囲、テール、ファイル、右に形式、下にミックスのオプション" loading="lazy" width="644" height="651"></a></figure>
 <p>LYNX SHAREから出ていくものはすべて <code>ファイル › エクスポート</code> を通ります。オーディオ形式 (WAV、MP3、OGG、FLAC、AIFF、M4A) は、1つのエクスポートウィンドウを共有します。MIDI、FL Studioのプロジェクト、Ableton Live セット、DAWprojectファイル、Zip圧縮したプロジェクトは、同じメニューにそれぞれ専用の項目があります。 書き出しウィンドウの <code>MID</code> 形式はノートを MIDI ファイルとして単独で、またはオーディオと並べて (<code>同時に保存</code>) 書き出します。<code>ファイル › エクスポート › MIDIファイル...</code> は <code>MID</code> を選んだ状態でこのウィンドウを開きます。</p>
 <h2 id="export-the-song-as-a-wav">曲をWAVにエクスポートする</h2>
 <ol><li><code>ファイル › エクスポート › WAVファイル...</code> を選びます。</li><li><code>レンジ</code> は <code>ソング (プレイリスト)</code>、<code>ファイル</code> は <code>1ファイル (ミックス)</code> のままにします。</li><li><code>ビット深度</code> を選びます。16ビット、24ビット、32ビット (浮動小数点) のいずれかです。</li><li><code>テール</code> を <code>残りを残す</code> にすると、最後の小節の後もリバーブやリリースが鳴り切ります。</li><li><code>エクスポート...</code> をクリックし、名前とフォルダーを選んで、レンダリングが終わるのを待ちます。</li><li>終わると、LYNX SHAREがファイルの保存先とピークレベルを知らせます。</li></ol>
@@ -25,7 +25,7 @@
 <p>別のピッチで、または元とは異なるサンプルレートで再生するサンプルは、保存された値の間を読み取る必要があります。<code>設定 › オーディオ › リサンプリング品質</code> は、FL Studioの設定と同じく、その方法を選びます。<code>2 点リニア</code> と <code>6 点エルミート</code> が最も軽く、<code>sinc</code> の選択肢はよりきれいです。ポイント数が多いほど高いピッチでのエイリアシングが減りますが、CPUを多く使います。既定の24ポイントsincはFL Studioと同じです。64ポイント以上では、演奏中のCPU負荷が大きく増えます。</p>
 <p>この設定は再生用です。<code>すべてのプラグインをHQで</code> がオンのとき、エクスポートはFL Studioのレンダリングと同じく32ポイントsincを使います。オフのときは、エクスポートもこの設定を使います。</p>
 <h2 id="stems-and-tracks">ステムとトラック</h2>
-<figure><a class="shot" href="/assets/img/wiki/export-flac-stems.webp"><img src="/assets/img/wiki/export-flac-stems.webp" srcset="/assets/img/wiki/export-flac-stems.webp 1x, /assets/img/wiki/export-flac-stems@2x.webp 2x" alt="ミキサーのインサートごとに1ファイル、合計9ファイルに設定したFLACのエクスポートウィンドウ" loading="lazy" width="620" height="576"></a></figure>
+<figure><a class="shot" href="/assets/img/wiki/export-flac-stems.webp"><img src="/assets/img/wiki/export-flac-stems.webp" srcset="/assets/img/wiki/export-flac-stems.webp 1x, /assets/img/wiki/export-flac-stems@2x.webp 2x" alt="ミキサーのインサートごとに1ファイル、合計9ファイルに設定したFLACのエクスポートウィンドウ" loading="lazy" width="644" height="651"></a></figure>
 <p><code>ファイル</code> には、ステムのモードが3つあります。</p>
 <ul><li><code>ミキサーインサートごと (ステム)</code>: 音が出るインサートごとに1ファイル。</li><li><code>チャンネルごと (ステム)</code>: 鳴るチャンネルごとに1ファイル。</li><li><code>チャンネルごと、楽器のみ (センドとバスなし)</code>。</li></ul>
 <p><code>フルミックスも出力</code> にチェックを入れると、ステムと並んでミックスも書き出されます。下の行に、書き出されるファイル数が表示されます。</p>
