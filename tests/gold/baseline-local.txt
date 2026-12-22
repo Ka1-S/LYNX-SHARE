@@ -1,8 +1,8 @@
 # Gold renders vs the last release (round 190xq: from the coordinator's gold.sh, rounds 190wp/190wr). <hash> <project file name>
-# 0.1.34 release = gold-033 (rollup 0.1.34: 32 identical); 0.1.35 release (round 191o): 24 approved changes, 11 identical. An approved change of a render updates its line (owner approval: RELEASE-CHECKLIST).
-d60fc4ec9c5f Astes - Bien Duro.flp
-fa9557cde11c Atthar Feat Mehran Abbasi & Elise Chantelle - Right Night feeling.flp
-5da551f92278 Bombs Away ft KARRA - I'm Awake.flp
+# 0.1.34 release = gold-033 (rollup 0.1.34: 32 identical); 0.1.35 release (round 191o): 24 approved changes, 11 identical; RC-5 (#540 FL note fine pitch, FL-proven in round 191z) moved Bien Duro, Atthar, Bombs Away and Menagerie closer to FL. An approved change of a render updates its line (owner approval: RELEASE-CHECKLIST).
+779cc8d4d19a Astes - Bien Duro.flp
+1df2c1d6e392 Atthar Feat Mehran Abbasi & Elise Chantelle - Right Night feeling.flp
+ac6bdfcf3f14 Bombs Away ft KARRA - I'm Awake.flp
 fd41a93ed246 Edlan & Ella Noël - Song For You.flp
 718485e20a20 Eric Kauffmann & NrgMind - Exoplanet.flp
 908471d34aa4 Ookay - Thief.flp
@@ -10,7 +10,7 @@ f4e616575ae0 Purps On The Beat Feat Luclover - Stroll Up.flp
 31b78371b613 Sid De La Cruz - Secret Agent Rendezvous.flp
 477b36354b1e Square a Saw - Lightning (VEELA Vocals Resynthesized).flp
 f319ac69659c Vocodex demo.flp
-3963fbeaed4a JuiceBass - SeamlessR - Menagerie.flp
+598bab33dec2 JuiceBass - SeamlessR - Menagerie.flp
 f815d6125fd1 Treben - Gimbal and Sinan - RawFL.flp
 527252da07fd Autogun.flp
 34b4487dd244 Bassdrum.flp
