@@ -28,6 +28,11 @@
 #include <optional>
 #include <ctime>
 
+namespace juce
+{
+extern int lynxMenuForegroundOverride; // (issue #541: cmake/LynxPatchJuce.cmake fix 610, juce_PopupMenu.cpp)
+}
+
 #if JUCE_WINDOWS
  #include <windows.h>
  #include <tlhelp32.h>
@@ -2162,6 +2167,45 @@ void setWindowScreenPosition (juce::Component& window, juce::Point<int> screenTo
         return;
     }
     window.setTopLeftPosition (screenTopLeft);
+}
+
+// issue #541 (round 191ab)
+bool appInFront()
+{
+    if (juce::lynxMenuForegroundOverride >= 0) // (the self-test's simulated state)
+        return juce::lynxMenuForegroundOverride != 0;
+    return juce::Process::isForegroundProcess();
+}
+
+bool appLeftFront()
+{
+    static const bool off = juce::SystemStats::getEnvironmentVariable ("LYNX_FIX610", {}) == "0";
+    struct State
+    {
+        bool seenInFront = false;
+        juce::uint32 outSince = 0;
+    };
+    // (the self-test's simulated state has its own: the real one goes on after the check as if it had not run)
+    static State real, simulated;
+    auto& state = juce::lynxMenuForegroundOverride >= 0 ? simulated : real;
+    if (off)
+        return false;
+    if (appInFront())
+    {
+        state.seenInFront = true;
+        state.outSince = 0;
+        return false;
+    }
+    if (! state.seenInFront)
+        return false;
+    const auto now = juce::Time::getMillisecondCounter();
+    if (state.outSince == 0)
+        state.outSince = juce::jmax ((juce::uint32) 1, now);
+#if JUCE_LINUX || JUCE_BSD
+    return now - state.outSince >= 250;
+#else
+    return true;
+#endif
 }
 
 } // namespace lynx

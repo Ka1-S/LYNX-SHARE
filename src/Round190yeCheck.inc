@@ -86,11 +86,18 @@
 #if JUCE_LINUX || JUCE_WINDOWS // (rollup 190yj: macOS has no dispatchNextMessageOnSystemQueue; the window part below is skipped there too)
                 if (toggle != nullptr)
                 {
+                    // (round 191ab: the click's message may wait behind another one in the queue, a timer's or an earlier
+                    // check's deferred deletion: up to 64 messages are run until it has been seen; one was run before)
+                    const auto runUntil = [] (const std::function<bool()>& seen) {
+                        for (int i = 0; i < 64 && ! seen(); ++i)
+                            if (! juce::detail::dispatchNextMessageOnSystemQueue (true))
+                                break;
+                    };
                     toggle->triggerClick();
-                    juce::detail::dispatchNextMessageOnSystemQueue (true);
+                    runUntil ([&shows] { return shows > 0; });
                     const auto shownOnce = shows;
                     toggle->triggerClick();
-                    juce::detail::dispatchNextMessageOnSystemQueue (true);
+                    runUntil ([&hides] { return hides > 0; });
                     check ("Toggle shows the editor window, a second click hides it", shownOnce == 1 && hides == 1,
                            juce::String (shows) + " / " + juce::String (hides));
                 }

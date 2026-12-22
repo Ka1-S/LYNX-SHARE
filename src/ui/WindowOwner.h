@@ -248,4 +248,12 @@ int setThreadPriorities (const std::vector<std::string>& nameParts, bool message
 // the same per thread.
 std::uint64_t processCpuCycles();
 double cpuCyclesPerSecond();
+
+// Issue #541 (round 191ab): whether LYNX is in front (juce::Process::isForegroundProcess, or the state the self-test
+// simulates through JUCE fix 610's juce::lynxMenuForegroundOverride), and whether LYNX has left the front: it was in front
+// and is out of front now (Linux / BSD: for 250 ms, as the X focus moves between LYNX's own windows for a moment). A LYNX
+// that was never in front (a test run on a CI runner) has not left it; LYNX_FIX610=0: never. LYNX's menus close then
+// (JUCE fix 610), and so do its own transient popups (MainComponent) and quick tips (ui::QuickTipWindow). Message thread.
+bool appInFront();
+bool appLeftFront();
 } // namespace lynx
