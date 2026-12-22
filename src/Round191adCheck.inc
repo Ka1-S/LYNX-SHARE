@@ -48,7 +48,9 @@
     void round191adPatcher (Check& check, juce::String& log, const juce::File& shots)
     {
         using namespace lynx;
-        AudioEngine engine (false);
+        // (on the heap: two engines in one frame, inside --selftest's own, outgrew a Windows main thread's 1 MB stack)
+        const auto engineHolder = std::make_unique<AudioEngine> (false);
+        auto& engine = *engineHolder;
         // a Patcher on insert 1's first slot (channel = false) or on a new channel (true) holding one effect node, cabled
         // between the host's input and output
         const auto setUp = [&] (EffectKind kind, bool channel) {
@@ -163,7 +165,8 @@
             if (! window->getName().endsWith (" - " + tr ("Patcher")))
                 wrongTitle.add (name + ": " + window->getName());
             {
-                juce::Image image (juce::Image::ARGB, juce::jmax (1, editor->getWidth()), juce::jmax (1, editor->getHeight()), true);
+                // (a software image: Windows' default is a Direct2D one, whose pixels read back empty here)
+                juce::Image image (juce::Image::ARGB, juce::jmax (1, editor->getWidth()), juce::jmax (1, editor->getHeight()), true, juce::SoftwareImageType());
                 juce::Graphics g (image);
                 editor->paintEntireComponent (g, false);
                 const auto a = image.getPixelAt (image.getWidth() / 3, image.getHeight() / 3), b = image.getPixelAt (image.getWidth() / 2, image.getHeight() / 2);
@@ -245,7 +248,9 @@
     void round191adWheel (Check& check, juce::String& log)
     {
         using namespace lynx;
-        AudioEngine engine (false);
+        // (on the heap: two engines in one frame, inside --selftest's own, outgrew a Windows main thread's 1 MB stack)
+        const auto engineHolder = std::make_unique<AudioEngine> (false);
+        auto& engine = *engineHolder;
         {
             // the demo song with a clip on track 100: about 108 rows, taller than the view at any height, so the view can
             // scroll to hold the anchor (FL's Playlist always has 500 rows; with a few rows that all fit, nothing scrolls and
