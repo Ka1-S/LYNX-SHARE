@@ -628,6 +628,44 @@
 #    open menu, then WM_CLOSE) four times a second while it waits, for at most 3 s; a thread still running then is left
 #    to end on its own (its chooser is never freed) instead of the endless wait. Self-test "round191f" (Windows).
 
+# 510. (round 191p, the 0.1.35 idle regression vs 0.1.34; numbers from 510 given by the coordinator) Windows, Linux and
+#    macOS, juce_core/native/juce_Threads_windows.cpp + juce_SharedCode_posix.h: ChildProcess::start counts every program
+#    it starts in `lynxChildProcessStarts` (atomic, relaxed; read by LYNX, ui/Toolbar.cpp). The toolbar's RAM readout
+#    listed every process of the system every 2 s to find LYNX's helpers (on Windows ~23 M cycles a listing, 0.3 % of a
+#    core at rest); it now lists again when this count moved (every helper LYNX starts goes through ChildProcess: the
+#    sandbox's hosts through ChildProcessCoordinator, the scan child, the indexer...), and else every 30 s
+#    (core/TreeListing.h). Nothing else reads it: JUCE behaves as before.
+
+# 540. (round 191t, the Windows UI monkey's API-seed stalls on RC-3: 13 / 3 / 11 hang files, NtUserSetWindowPos under
+#    HWNDComponentPeer::toFront; numbers from 540 given by the coordinator) Windows only,
+#    juce_gui_basics/native/juce_Windowing_windows.cpp: when a window blocked by a modal component (an alert, a dialog, a
+#    native file dialog's stand-in) is activated, JUCE brought every modal window to the front again (BringWindowToTop,
+#    then SetFocus) at each activation. SetWindowPos then waited, up to seconds, for the message loop of another thread's
+#    windows in the z-order (a file dialog's thread). Nothing is moved now when the modal window is already in front: it is
+#    visible, not minimised, the only window of the modal stack, and no window of this process other than its own (a menu,
+#    a box it opened) or an always-on-top one is above it. Keys still reach it (ComponentPeer::handleKeyPress sends a
+#    blocked window's keys to the modal component). LYNX_FIX540=0 turns it off (A/B).
+
+# 541. (round 191t, the same monkey on 540: 20 of its 21 API-seed stalls were NtUserSetWindowPos under
+#    HWNDComponentPeer::toBehind, from ModalComponentManager::bringModalComponentsToFront, which
+#    Component::internalBroughtToFront runs whenever a window is brought to the front while a modal component blocks it: a
+#    popup menu's drop shadows, a menu shown over a dialog) Windows only, juce_Windowing_windows.cpp: toBehind leaves the
+#    window where it is when it already lies below the other one with nothing of note between them (windows of this
+#    process that are hidden, click-through tool windows such as drop shadows, or windows the other one owns). Another
+#    process's window, or another visible window of LYNX between them, still restacks as before. LYNX_FIX541=0 turns it off.
+
+# 610. (round 191ab, issue #541; numbers from 610 given by the coordinator) Every platform,
+#    juce_gui_basics/menus/juce_PopupMenu.cpp: a menu stayed open above every other app (a menu window is always on top:
+#    NSPopUpMenuWindowLevel on macOS, topmost on Windows) when LYNX left the front (Cmd+Tab, Alt+Tab, a click in another
+#    app). JUCE closes a menu when the app loses the focus only while the mouse is off the menu, and on Linux (fix 7) only
+#    while it is off every LYNX window; a right-click menu opens with its corner at the pointer, so the pointer was on it
+#    and the menu stayed. Now a menu that saw LYNX in front closes, returning nothing, as soon as LYNX is no longer the
+#    foreground app (Linux: after 250 ms out of front, as the X focus moves between LYNX's own windows for a moment, fix 7),
+#    wherever the mouse is. It does not come back, and nothing is raised (JUCE's "hidden because of an app change"). A menu
+#    opened while LYNX was not in front (from a window of another process) behaves as before. `lynxMenuForegroundOverride`
+#    (set by LYNX's self-test only: -1 the real state, 0 out of front, 1 in front) simulates the change.
+#    LYNX_FIX610=0 turns it off (A/B).
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -800,6 +838,21 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("shortcuts with a menu open: the keys (fix 471)" "LYNX patch (round 191j, fix 471, issue #533): a shortcut closes"
             "        else if (! (lynxTypingNow() ? lynxMenuTypeAhead (key) || lynxMenuMnemonic (key) : lynxMenuMnemonic (key) || lynxMenuTypeAhead (key))) // LYNX patch (round 170a): accelerator letters; LYNX patch (round 190ib): type-to-jump after them|NL|        {|NL|            return false;|NL|        }"
             "        else if (! (lynxTypingNow() ? lynxMenuTypeAhead (key) || lynxMenuMnemonic (key) : lynxMenuMnemonic (key) || lynxMenuTypeAhead (key)) // LYNX patch (round 170a): accelerator letters; LYNX patch (round 190ib): type-to-jump after them|NL|                 && ! lynxShortcutLeaves (key)) // LYNX patch (round 191j, fix 471, issue #533): a shortcut closes the menu and runs|NL|        {|NL|            return false;|NL|        }")
+        lynx_juce_fix("menus close when LYNX leaves the front: the override (fix 610)" "LYNX patch (round 191ab, fix 610, issue #541): LYNX in front as"
+            "bool (*lynxMenuShortcutHook) (const KeyPress& key) = nullptr;|NL|"
+            "bool (*lynxMenuShortcutHook) (const KeyPress& key) = nullptr;|NL||NL|// LYNX patch (round 191ab, fix 610, issue #541): LYNX in front as the self-test simulates it: -1 the real state (JUCE's|NL|// isForegroundOrEmbeddedProcess), 0 out of front, 1 in front. Set by LYNX's self-test only (src/Round191abCheck.inc).|NL|int lynxMenuForegroundOverride = -1;|NL|")
+        lynx_juce_fix("menus close when LYNX leaves the front: the state (fix 610)" "LYNX patch (round 191ab, fix 610): lynxLeftFront's state"
+            "    bool hideOnExit = false, disableMouseMoves = false, hasAnyJuceCompHadFocus = false;|NL|"
+            "    bool hideOnExit = false, disableMouseMoves = false, hasAnyJuceCompHadFocus = false;|NL|    bool lynxSeenInFront = false; uint32 lynxBackSince = 0; // LYNX patch (round 191ab, fix 610): lynxLeftFront's state|NL|")
+        lynx_juce_fix("menus close when LYNX leaves the front: the check (fix 610)" "LYNX patch (round 191ab, fix 610, issue #541): true once LYNX"
+            "    bool doesAnyJuceCompHaveFocus()|NL|    {|NL|"
+            "    // LYNX patch (round 191ab, fix 610, issue #541): LYNX in front (the self-test's simulated state first)|NL|    bool lynxInFront() const|NL|    {|NL|        if (lynxMenuForegroundOverride >= 0)|NL|            return lynxMenuForegroundOverride != 0;|NL||NL|        return detail::WindowingHelpers::isForegroundOrEmbeddedProcess (componentAttachedTo);|NL|    }|NL||NL|    // LYNX patch (round 191ab, fix 610, issue #541): true once LYNX has left the front while this menu was open (LYNX was in|NL|    // front at one of the menu's ticks). The menu then closes wherever the mouse is: JUCE closed it only with the mouse off|NL|    // the menu (off every LYNX window on Linux, fix 7), so a menu stayed above the app the user switched to. Linux waits|NL|    // 250 ms out of front: the X focus moves between LYNX's own windows for a moment (fix 7). LYNX_FIX610=0: never|NL|    bool lynxLeftFront (uint32 timeNow)|NL|    {|NL|        static const bool off = SystemStats::getEnvironmentVariable (\"LYNX_FIX610\", {}) == \"0\";|NL||NL|        if (off)|NL|            return false;|NL||NL|        if (lynxInFront())|NL|        {|NL|            lynxSeenInFront = true;|NL|            lynxBackSince = 0;|NL|            return false;|NL|        }|NL||NL|        if (! lynxSeenInFront)|NL|            return false; // (opened while LYNX was not in front: as before)|NL||NL|        if (lynxBackSince == 0)|NL|            lynxBackSince = jmax ((uint32) 1, timeNow);|NL||NL|       #if JUCE_LINUX || JUCE_BSD|NL|        return timeNow - lynxBackSince >= 250;|NL|       #else|NL|        return true;|NL|       #endif|NL|    }|NL||NL|    bool doesAnyJuceCompHaveFocus()|NL|    {|NL|")
+        lynx_juce_fix("menus close when LYNX leaves the front: JUCE's own check (fix 610)" "LYNX patch (round 191ab, fix 610): JUCE's check"
+            "        if (! detail::WindowingHelpers::isForegroundOrEmbeddedProcess (componentAttachedTo))|NL|            return false;|NL||NL|        if (Component::getCurrentlyFocusedComponent() != nullptr)|NL|"
+            "        if (! lynxInFront()) // LYNX patch (round 191ab, fix 610): JUCE's check, with the self-test's simulated state|NL|            return false;|NL||NL|        if (Component::getCurrentlyFocusedComponent() != nullptr)|NL|")
+        lynx_juce_fix("menus close when LYNX leaves the front: the close (fix 610)" "LYNX patch (round 191ab, fix 610, issue #541): LYNX left the front"
+            "    void handleMousePosition (Point<int> globalMousePos)|NL|    {|NL|        auto localMousePos = window.getLocalPoint (nullptr, globalMousePos);|NL|        auto timeNow = Time::getMillisecondCounter();|NL|"
+            "    void handleMousePosition (Point<int> globalMousePos)|NL|    {|NL|        auto localMousePos = window.getLocalPoint (nullptr, globalMousePos);|NL|        auto timeNow = Time::getMillisecondCounter();|NL||NL|        // LYNX patch (round 191ab, fix 610, issue #541): LYNX left the front: the whole menu closes, returning nothing, and|NL|        // nothing is raised (JUCE's own close on an app change)|NL|        if (window.lynxLeftFront (timeNow))|NL|        {|NL|            PopupMenuSettings::menuWasHiddenBecauseOfAppChange = true;|NL|            window.dismissMenu (nullptr);|NL|            return; // (this object may have been deleted)|NL|        }|NL|")
     elseif(file MATCHES "juce_Slider.cpp$")
         lynx_juce_fix("a bar slider leaves its box's wheel to its contract (fix 490)" "LYNX patch (round 191m, fix 490, issue #519)"
             "void Slider::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& wheel)|NL|{|NL|    if (! (isEnabled() && pimpl->mouseWheelMove (e, wheel)))"
@@ -1264,6 +1317,18 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("child frames with the top-level frame: pixel left to its frame" "LYNX patch (round 190y7, fix 89): in the children's pass"
             "        top->repaint (Rectangle<int> ((int) (corner.x / scale), (int) (corner.y / scale), 1, 1));|NL|        top->dispatchDeferredRepaints();"
             "        top->repaint (Rectangle<int> ((int) (corner.x / scale), (int) (corner.y / scale), 1, 1));|NL||NL|        // LYNX patch (round 190y7, fix 89): in the children's pass of a vertical blank the top-level window's own turn comes|NL|        // after (juce_VBlank_windows.cpp): the pixel is painted with its frame then, one present for both|NL|        if (lynxTopFrameComesLater (*static_cast<VBlankListener*> (top)))|NL|            return;|NL||NL|        top->dispatchDeferredRepaints();")
+        lynx_juce_fix("a modal window already in front is not raised again (fix 540)" "LYNX patch (round 191t, fix 540): a modal window"
+            "    void handleAppActivation (const WPARAM wParam)|NL|    {"
+            "    // LYNX patch (round 191t, fix 540): a modal window already in front (the only window of the modal stack, visible, not|NL|    // minimised, with no window of this process above it but its own and always-on-top ones) is not brought to the front|NL|    // again when a window it blocks is activated: SetWindowPos waited for other threads' windows (the UI monkey's stalls)|NL|    static bool lynxModalAlreadyInFront()|NL|    {|NL|        static const bool off = SystemStats::getEnvironmentVariable (\"LYNX_FIX540\", {}) == \"0\";|NL||NL|        if (off)|NL|            return false;|NL||NL|        auto& modals = *ModalComponentManager::getInstance();|NL|        HWND top = nullptr;|NL||NL|        for (int i = 0; i < modals.getNumModalComponents(); ++i)|NL|        {|NL|            auto* c = modals.getModalComponent (i);|NL|            auto* p = c != nullptr ? c->getPeer() : nullptr;|NL||NL|            if (p == nullptr)|NL|                return false;|NL||NL|            const auto h = (HWND) p->getNativeHandle();|NL||NL|            if (top == nullptr)|NL|                top = h;|NL|            else if (h != top)|NL|                return false; // (several windows: JUCE puts them in their order)|NL|        }|NL||NL|        if (top == nullptr || ! IsWindowVisible (top) || IsIconic (top))|NL|            return false;|NL||NL|        const auto process = GetCurrentProcessId();|NL||NL|        for (auto w = GetWindow (top, GW_HWNDPREV); w != nullptr; w = GetWindow (w, GW_HWNDPREV))|NL|        {|NL|            DWORD owner = 0;|NL|            GetWindowThreadProcessId (w, &owner);|NL||NL|            if (owner != process || ! IsWindowVisible (w) || (GetWindowLongPtr (w, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0)|NL|                continue;|NL||NL|            auto ownedByTop = false;|NL||NL|            for (auto o = GetWindow (w, GW_OWNER); o != nullptr && ! ownedByTop; o = GetWindow (o, GW_OWNER))|NL|                ownedByTop = o == top;|NL||NL|            if (! ownedByTop)|NL|                return false;|NL|        }|NL||NL|        return true;|NL|    }|NL||NL|    void handleAppActivation (const WPARAM wParam)|NL|    {")
+        lynx_juce_fix("a modal window already in front is not raised again: the call (fix 540)" "LYNX patch (round 191t, fix 540): skipped"
+            "            else|NL|                ModalComponentManager::getInstance()->bringModalComponentsToFront();"
+            "            else if (! lynxModalAlreadyInFront()) // LYNX patch (round 191t, fix 540): skipped when it is in front already|NL|                ModalComponentManager::getInstance()->bringModalComponentsToFront();")
+        lynx_juce_fix("a window already behind the other one is not restacked (fix 541)" "LYNX patch (round 191t, fix 541): whether `window`"
+            "    void toBehind (ComponentPeer* other) override|NL|    {"
+            "    // LYNX patch (round 191t, fix 541): whether `window` already lies below `other` with nothing of note between them: windows|NL|    // of this process that are hidden, click-through tool windows (drop shadows) or owned by `other`. SetWindowPos (toBehind)|NL|    // waited for other threads' windows each time a window came to the front under a modal component (the UI monkey's stalls)|NL|    static bool lynxAlreadyBehind (HWND window, HWND other)|NL|    {|NL|        static const bool off = SystemStats::getEnvironmentVariable (\"LYNX_FIX541\", {}) == \"0\";|NL||NL|        if (off || window == nullptr || other == nullptr || window == other)|NL|            return false;|NL||NL|        const auto process = GetCurrentProcessId();|NL|        auto w = GetWindow (other, GW_HWNDNEXT);|NL||NL|        for (int steps = 0; w != nullptr && steps < 256; ++steps, w = GetWindow (w, GW_HWNDNEXT))|NL|        {|NL|            if (w == window)|NL|                return true;|NL||NL|            DWORD owner = 0;|NL|            GetWindowThreadProcessId (w, &owner);|NL||NL|            if (owner != process)|NL|                return false;|NL||NL|            if (! IsWindowVisible (w))|NL|                continue;|NL||NL|            const auto exStyle = GetWindowLongPtr (w, GWL_EXSTYLE);|NL||NL|            if ((exStyle & WS_EX_TRANSPARENT) != 0 && (exStyle & WS_EX_TOOLWINDOW) != 0)|NL|                continue;|NL||NL|            auto ownedByOther = false;|NL||NL|            for (auto o = GetWindow (w, GW_OWNER); o != nullptr && ! ownedByOther; o = GetWindow (o, GW_OWNER))|NL|                ownedByOther = o == other;|NL||NL|            if (! ownedByOther)|NL|                return false;|NL|        }|NL||NL|        return false;|NL|    }|NL||NL|    void toBehind (ComponentPeer* other) override|NL|    {")
+        lynx_juce_fix("a window already behind the other one is not restacked: the call (fix 541)" "LYNX patch (round 191t, fix 541): left where it is"
+            "            if (component.isAlwaysOnTop() == otherPeer->getComponent().isAlwaysOnTop())|NL|                setWindowZOrder (hwnd, otherPeer->hwnd);"
+            "            if (component.isAlwaysOnTop() == otherPeer->getComponent().isAlwaysOnTop())|NL|            {|NL|                if (! lynxAlreadyBehind (hwnd, otherPeer->hwnd)) // LYNX patch (round 191t, fix 541): left where it is when it already lies below|NL|                    setWindowZOrder (hwnd, otherPeer->hwnd);|NL|            }")
     elseif(file MATCHES "juce_WaitableEvent.cpp$")
         lynx_juce_fix("timed waits without the sub-millisecond spin (fix 44)" "LYNX patch (round 190la, fix 44): libc++ on Windows"
             "            if (! condition.wait_for (lock, std::chrono::duration<double, std::milli> { timeOutMilliseconds },|NL|                                      [this] { return triggered == true; }))|NL|            {|NL|                return false;|NL|            }"
@@ -1474,6 +1539,14 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("Direct2D present pacing: counted presents" "LYNX patch (round 190gv): counted for LYNX_D2D_STATS (presents)"
             "        lynxDidWait = false; // LYNX patch (round 190gv, fix 33): wait for the waitable object again|NL|"
             "        lynxDidWait = false; // LYNX patch (round 190gv, fix 33): wait for the waitable object again|NL|        ++lynxD2DPresents;   // LYNX patch (round 190gv): counted for LYNX_D2D_STATS (presents)|NL|")
+    elseif(file MATCHES "juce_Threads_windows.cpp$")
+        lynx_juce_fix("programs started are counted (fix 510)" "LYNX patch (round 191p, fix 510)"
+            "bool ChildProcess::start (const String& command, int streamFlags)|NL|{|NL|    activeProcess.reset (new ActiveProcess (command, streamFlags));"
+            "// LYNX patch (round 191p, fix 510): every program ChildProcess starts, counted (LYNX's RAM readout lists the process|NL|// tree again when it moves, ui/Toolbar.cpp)|NL|std::atomic<uint32> lynxChildProcessStarts { 0 };|NL||NL|bool ChildProcess::start (const String& command, int streamFlags)|NL|{|NL|    lynxChildProcessStarts.fetch_add (1, std::memory_order_relaxed);|NL|    activeProcess.reset (new ActiveProcess (command, streamFlags));")
+    elseif(file MATCHES "juce_SharedCode_posix.h$")
+        lynx_juce_fix("programs started are counted (fix 510)" "LYNX patch (round 191p, fix 510)"
+            "bool ChildProcess::start (const StringArray& args, int streamFlags)|NL|{|NL|    if (args.size() == 0)|NL|        return false;|NL||NL|    activeProcess.reset (new ActiveProcess (args, streamFlags));"
+            "// LYNX patch (round 191p, fix 510): every program ChildProcess starts, counted (LYNX's RAM readout lists the process|NL|// tree again when it moves, ui/Toolbar.cpp)|NL|std::atomic<uint32> lynxChildProcessStarts { 0 };|NL||NL|bool ChildProcess::start (const StringArray& args, int streamFlags)|NL|{|NL|    if (args.size() == 0)|NL|        return false;|NL||NL|    lynxChildProcessStarts.fetch_add (1, std::memory_order_relaxed);|NL|    activeProcess.reset (new ActiveProcess (args, streamFlags));")
     else()
         lynx_juce_fix("drop target search after an unused drop" "LYNX patch (issue #11): a drop nobody took"
             "bool ComponentPeer::handleDragDrop (const ComponentPeer::DragInfo& info)|NL|{|NL|    handleDragMove (info);|NL|"
@@ -1519,6 +1592,10 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_NamedPipe_posix.cpp") # (fix 63)
     lynx_patch_juce_file("${juce_dir}/modules/juce_core/json/juce_JSON.cpp") # (fix 93)
+    # (Linux / BSD / macOS: the posix ChildProcess; a Windows or zig script run leaves it alone)
+    if(UNIX AND NOT CMAKE_SCRIPT_MODE_FILE)
+        lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_SharedCode_posix.h") # (fix 510)
+    endif()
     # (Linux / BSD only: the file is compiled there only; a macOS, Windows or zig script run leaves it alone)
     if(UNIX AND NOT APPLE AND NOT CMAKE_SCRIPT_MODE_FILE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_CommonFile_linux.cpp") # (fix 470)
@@ -1535,6 +1612,7 @@ function(lynx_patch_juce juce_dir)
         lynx_patch_juce_file("${juce_dir}/modules/juce_audio_devices/native/juce_ASIO_windows.cpp")
         lynx_patch_juce_file("${juce_dir}/modules/juce_graphics/native/juce_DirectX_windows.h")
         lynx_patch_juce_file("${juce_dir}/modules/juce_core/threads/juce_WaitableEvent.cpp")
+        lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_Threads_windows.cpp") # (fix 510)
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/juce_gui_basics.cpp")
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_VBlank_windows.cpp")
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/windows/juce_VBlankAttachment.cpp")

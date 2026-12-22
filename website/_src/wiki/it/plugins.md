@@ -1,5 +1,5 @@
 ---
-source: 5a97182144
+source: 62388954ca
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La parte bassa della Gestione plugin, con la nota che ogni file di plugin viene esaminato in un processo separato](/assets/img/wiki/plugin-manager-scan.webp)
@@ -73,7 +73,7 @@ Un plugin che va in crash dentro LYNX SHARE viene disattivato, e anche il suo me
 
 ## Plugin a 32 bit (solo Windows)
 
-Su Windows, i plugin VST2 e VST3 a 32 bit girano attraverso un bridge (`LYNX-bridge32.exe`). Il bridge non aggiunge latenza. Il suo costo per blocco è piccolo: su un PC di prova, circa 0,02-0,03 ms in più per blocco di 256 campioni rispetto al processo di LYNX SHARE, quanto un plugin a 64 bit in un processo separato. Un plugin che va in crash al suo interno si ferma da solo mentre LYNX SHARE continua a suonare. L'editor di un plugin con bridge si apre nella sua finestra e non può essere agganciato né fissato. Quando sono installate sia una build a 32 bit sia una a 64 bit di un plugin, `Dimensione bit` in `Impostazioni del wrapper` della finestra del plugin sceglie quale caricare.
+Su Windows, i plugin VST2 e VST3 a 32 bit girano attraverso un bridge (`LYNX-bridge32.exe`). Il bridge non aggiunge latenza. Il suo costo per blocco è piccolo: su un PC di prova, circa 0,02-0,03 ms in più per blocco di 256 campioni rispetto al processo di LYNX SHARE, quanto un plugin a 64 bit in un processo separato. Un plugin che va in crash al suo interno si ferma da solo mentre LYNX SHARE continua a suonare. L'editor di un plugin con bridge si apre nella sua finestra e non può essere agganciato né fissato. Quando sono installate sia una build a 32 bit sia una a 64 bit di un plugin, `Dimensione bit` in `Opzioni del plugin` della finestra del plugin sceglie quale caricare.
 
 ## Monitor delle prestazioni dei plugin
 
@@ -91,7 +91,7 @@ Su Windows, i plugin VST2 e VST3 a 32 bit girano attraverso un bridge (`LYNX-bri
 
 ## Inviare le uscite di uno strumento a insert separati
 
-Un plugin strumento con più uscite può suonare ciascuna su un proprio insert del Mixer. Nella finestra del plugin clicca `Impostazioni del wrapper`, poi la scheda `Elaborazione`. Sotto `Connessioni`, ogni uscita ha una luce che la attiva o la disattiva e un numero: su quanti insert dopo l'insert del canale suona. `Mappa uscite automaticamente` assegna a ogni uscita l'insert successivo, e `Ripristina` torna ai valori predefiniti.
+Un plugin strumento con più uscite può suonare ciascuna su un proprio insert del Mixer. Nella finestra del plugin clicca `Opzioni del plugin`, poi la scheda `Elaborazione`. Sotto `Connessioni`, ogni uscita ha una luce che la attiva o la disattiva e un numero: su quanti insert dopo l'insert del canale suona. `Mappa uscite automaticamente` assegna a ogni uscita l'insert successivo, e `Ripristina` torna ai valori predefiniti.
 
 ## I plugin di FL Studio
 
@@ -142,7 +142,7 @@ Se un effetto non è installato affatto, un effetto LYNX SHARE con lo stesso ruo
 - Il monitor misura solo mentre la sua finestra è aperta.
 - Quando la finestra di un plugin ha il focus, un tasto che il plugin non usa suona il pianoforte sulla tastiera del PC. Su Windows, con il pulsante della tastiera nell'intestazione della finestra disattivato, LYNX SHARE gestisce i tasti prima del plugin, scorciatoie comprese.
 - Il menu dei parametri di un plugin VST3 comincia con le voci di LYNX SHARE, come `Crea clip di automazione`. Vedi [Automazione](/wiki/automation/).
-- `MPE` sotto `MIDI` in `Impostazioni del wrapper` di un plugin manda ogni nota sul proprio canale MIDI. Vedi [Controller MIDI](/wiki/midi-controllers/).
+- `MPE` sotto `MIDI` in `Opzioni del plugin` di un plugin manda ogni nota sul proprio canale MIDI. Vedi [Controller MIDI](/wiki/midi-controllers/).
 - Gli strumenti mancanti non vengono ancora sostituiti. Un plugin strumento mancante diventa un synth integrato scelto in base al nome del canale.
 
 ## Correlati

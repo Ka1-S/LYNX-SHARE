@@ -1,4 +1,5 @@
 #include "core/PianoRollScript.h"
+#include "core/NoteFinePitch.h"
 
 #include <algorithm>
 #include <cmath>
@@ -599,7 +600,7 @@ ScriptNote scriptNoteOf (const Note& n)
     s.color = n.colour & 15;
     s.fcut = n.modX;
     s.fres = n.modY;
-    s.pitchofs = (int) std::lround (n.finePitch);
+    s.pitchofs = finepitch::flByteOf (n.finePitch) - 120; // (FL: 10 cents a step, issue #540)
     s.slide = n.slide;
     s.porta = n.porta;
     s.muted = n.muted;
@@ -687,7 +688,7 @@ std::vector<int> apply (Pattern& pattern, int channel, const Score& score)
         n.modX = (float) std::clamp (stored (s.fcut, 255.0), 0.0, 1.0);
         n.modY = (float) std::clamp (stored (s.fres, 255.0), 0.0, 1.0);
         // FL: the byte is |pitchofs + 120|
-        n.finePitch = (float) (std::clamp (std::abs (s.pitchofs + 120), 0, 240) - 120);
+        n.finePitch = finepitch::ofFlByte (std::abs (s.pitchofs + 120)); // (10 cents a step, issue #540)
         n.slide = s.slide;
         n.porta = s.porta;
         n.muted = s.muted;

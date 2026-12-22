@@ -6,11 +6,20 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <set>
 
 #include "core/FlSamplers.h"
 #include "core/Fpc.h"
 #include "core/FpcEnvelope.h"
 #include "core/FpcEnvelopeEdit.h" // issue #472 (round 190xm)
+#include "core/TypedValue.h"      // round 191s (#472: Type in value...)
+#include "ui/AudioEditorTools.h"  // round 191s (#472: the Tools' forms)
+#include "ui/ToolWindow.h"
+#include "engine/FlStudio.h"   // round 191s (#472: State › Presets, FPC's in the FL install)
+#include "engine/SafeWrite.h"
+#include "platform/Paths.h"
+#include "ui/HintBar.h"
 #include "core/EditorGestures.h"
 #include "ui/FlMods.h"
 #include "core/Instruments.h"
@@ -272,6 +281,15 @@ public:
     std::function<void (const std::function<void (fpc::Envelope&)>&, bool)> change; // (edit, undoable)
     std::function<void()> viewChanged;
     bool frozen = false, snap = false, slide = true; // FL's defaults: Freeze off, Snap off, Slide on
+    // round 191s (#472's rest, the TMEnvEditor's shared gestures, REA_rodada168m §2 / 190hg §3): the selected points (a
+    // click on a point selects it, Ctrl + left drag on empty space selects the points in a box, a middle click toggles a
+    // point; dragging a selected point moves the whole selection), the shown levels (the level scroller) and FL's
+    // Options › Focus on click (off by default, as in FL)
+    std::set<int> selected;
+    double levelLow = 0.0, levelHigh = 1.0;
+    static inline bool focusOnClick = false, backgroundGradient = false, invertGrid = true; // (FL 2026's defaults, capture 191s)
+    static inline std::optional<fpcenv::PointClip> pointClip; // (Points selection's Cut / Copy)
+    double lastMouseTime = 0.0;                               // (Paste (insert) with nothing selected)
 
     static constexpr double defaultUnit = 57.0 * scale; // FL's zoom: 71 px per time unit in its editor at 125 %
 
@@ -317,6 +335,18 @@ public:
     {
         g.setColour (theme::colour::bg0);
         g.fillRect (getLocalBounds());
+        // round 191s: FL's View › Background gradient (lighter at the top) and Invert grid off (the ground darker than the
+        // lines), as Gross Beat's editor draws them
+        if (backgroundGradient)
+        {
+            g.setGradientFill (juce::ColourGradient (theme::colour::bg0.brighter (0.12f), 0.0f, 0.0f, theme::colour::bg0.darker (0.22f), 0.0f, (float) getHeight(), false));
+            g.fillRect (getLocalBounds());
+        }
+        if (! invertGrid)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.18f));
+            g.fillRect (getLocalBounds());
+        }
         const auto r = area();
         // FL's grid: quarter units by quarter levels (a stronger line on each whole unit)
         const auto first = (int) std::ceil (viewStart * 4.0);
@@ -328,10 +358,13 @@ public:
             g.setColour (k % 4 == 0 ? theme::colour::bg3 : theme::colour::bg2);
             g.drawVerticalLine (juce::roundToInt (x), r.getY(), r.getBottom());
         }
-        for (int k = 0; k <= 4; ++k)
+        for (int k = 0; k <= 4; ++k) // (quarter levels, where the level scroller shows them)
         {
+            const auto level = (double) k / 4.0;
+            if (level < levelLow - 1.0e-9 || level > levelHigh + 1.0e-9)
+                continue;
             g.setColour (k == 2 && isPan() ? theme::colour::bg3 : theme::colour::bg2);
-            g.drawHorizontalLine (juce::roundToInt (r.getY() + r.getHeight() * (float) k / 4.0f), r.getX(), r.getRight());
+            g.drawHorizontalLine (juce::roundToInt (toScreen (0.0, level).y), r.getX(), r.getRight());
         }
 
         const auto* e = shown();
@@ -393,15 +426,29 @@ public:
                 }
             for (int i = 0; i < n; ++i)
             {
+                if (selected.count (i) != 0) // (round 191s: a selected point, FL's green ring around its dot, capture 191s)
+                {
+                    g.setColour (theme::colour::ledOn);
+                    g.drawEllipse (juce::Rectangle<float> (9.0f * scale, 9.0f * scale).withCentre (at[(std::size_t) i]), 1.5f);
+                }
                 g.setColour (i == hotPoint ? theme::colour::accent : theme::colour::textPrimary);
                 g.fillRect (juce::Rectangle<float> ((i == hotPoint ? 5.0f : 3.5f) * scale, (i == hotPoint ? 5.0f : 3.5f) * scale).withCentre (at[(std::size_t) i]));
             }
         }
         g.restoreState();
+        if (boxing) // (round 191s: Ctrl + left drag's selection box)
+        {
+            const auto box = juce::Rectangle<float> (boxFrom, boxTo);
+            g.setColour (theme::colour::accent.withAlpha (0.15f));
+            g.fillRect (box);
+            g.setColour (theme::colour::accent);
+            g.drawRect (box, 1.0f);
+        }
     }
 
     void mouseMove (const juce::MouseEvent& e) override
     {
+        lastMouseTime = fromX (e.position.x);
         const auto p = frozen ? -1 : pointAt (e.position);
         const auto h = frozen || p >= 0 ? -1 : handleAt (e.position);
         if (p != hotPoint || h != hotHandle)
@@ -421,12 +468,29 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         dragPoint = dragHandle = -1;
-        moved = false;
+        moved = groupDrag = boxing = false;
+        if (focusOnClick && getWantsKeyboardFocus()) // (FL's Options › Focus on click)
+            grabKeyboardFocus();
         const auto* env = shown();
         if (env == nullptr || ! change || frozen || ! fpcenv::editable (*env))
             return;
         const auto point = pointAt (e.position);
         const auto handle = point >= 0 ? -1 : handleAt (e.position);
+        if (e.mods.isMiddleButtonDown()) // FL: a middle click toggles the point's selection
+        {
+            if (point >= 0 && selected.erase (point) == 0)
+                selected.insert (point);
+            repaint();
+            return;
+        }
+        if (! e.mods.isPopupMenu() && point < 0 && handle < 0 && e.mods.isCommandDown()) // FL: Ctrl + left drag selects in a box
+        {
+            boxing = true;
+            boxFrom = boxTo = e.position;
+            selected.clear();
+            repaint();
+            return;
+        }
         if (e.mods.isPopupMenu())
         {
             if (point >= 0 && e.mods.isAltDown()) // FL: "delete point"
@@ -446,6 +510,20 @@ public:
         {
             change ([handle] (fpc::Envelope& k) { fpcenv::setTension (k, handle, 0.0f); }, true);
             return;
+        }
+        if (point >= 0 && selected.count (point) != 0 && selected.size() > 1) // the selection moves together
+        {
+            groupDrag = true;
+            groupFrom = *env;
+            groupAnchor = point;
+            return;
+        }
+        if (point >= 0)
+            selected = { point }; // (FL: the dragged point is the selection, as in Gross Beat's editor)
+        else if (handle < 0 && ! selected.empty())
+        {
+            selected.clear(); // (FL: a left click on empty space deselects, capture 191s)
+            repaint();
         }
         dragPoint = point;
         dragHandle = handle;
@@ -467,6 +545,33 @@ public:
     {
         if (! change)
             return;
+        if (boxing)
+        {
+            boxTo = e.position;
+            const auto box = juce::Rectangle<float> (boxFrom, boxTo);
+            selected.clear();
+            if (const auto* env = shown())
+                for (int i = 0; i < (int) env->points.size(); ++i)
+                    if (box.contains (pointPosition (i)))
+                        selected.insert (i);
+            repaint();
+            return;
+        }
+        if (groupDrag && groupAnchor >= 0 && groupAnchor < (int) groupFrom.points.size())
+        {
+            // round 191s: every selected point by the anchor's move (snapped as a single point is)
+            auto t = fromX (e.position.x);
+            auto y = fromY (e.position.y);
+            if (snap != e.mods.isAltDown())
+            {
+                t = std::round (t * 4.0) / 4.0;
+                y = std::round (y * 16.0) / 16.0;
+            }
+            const auto dt = t - fpcenv::startOf (groupFrom, groupAnchor), dl = y - groupFrom.points[(std::size_t) groupAnchor].value;
+            const std::vector<int> sel (selected.begin(), selected.end());
+            change ([from = groupFrom, sel, dt, dl, s = slide] (fpc::Envelope& k) { fpcenv::moveGroup (k, from, sel, dt, dl, s); }, ! std::exchange (moved, true));
+            return;
+        }
         if (dragHandle >= 0)
         {
             // up bends the curve up; Ctrl finer (FL: "move tension"). Round 190xw (FL 2026's FPC on screen, raw/t-sheet):
@@ -494,7 +599,137 @@ public:
         change ([i, t, y, s = slide] (fpc::Envelope& k) { fpcenv::movePoint (k, i, t, y, s); }, ! std::exchange (moved, true));
     }
 
-    void mouseUp (const juce::MouseEvent&) override { dragPoint = dragHandle = -1; }
+    void mouseUp (const juce::MouseEvent&) override
+    {
+        dragPoint = dragHandle = -1;
+        groupDrag = false;
+        if (std::exchange (boxing, false))
+            repaint();
+    }
+
+    // FL's Points selection (the ▾ Options menu; FPC's has no keys for it: FL 2026 shows none and takes none, capture
+    // 191s, with Focus on click off and on)
+    enum class Command { selectAll, deselectAll, invert, cut, copy, pasteInsert, pasteReplace, duplicate, remove };
+    bool commandEnabled (Command c) const
+    {
+        const auto* env = shown();
+        if (env == nullptr || ! fpcenv::editable (*env))
+            return false;
+        const auto clip = pointClip.has_value() && ! pointClip->points.empty();
+        switch (c)
+        {
+            case Command::selectAll:
+            case Command::deselectAll:
+            case Command::invert: return true;
+            case Command::copy: return ! selected.empty(); // (Freeze editing still lets the points be copied)
+            case Command::cut:
+            case Command::duplicate:
+            case Command::remove: return ! selected.empty() && ! frozen;
+            case Command::pasteInsert: return clip && ! frozen;
+            case Command::pasteReplace: return clip && ! selected.empty() && ! frozen;
+        }
+        return false;
+    }
+    void command (Command c)
+    {
+        const auto* env = shown();
+        if (env == nullptr || ! commandEnabled (c))
+            return;
+        const auto n = (int) env->points.size();
+        const std::vector<int> sel (selected.begin(), selected.end());
+        switch (c)
+        {
+            case Command::selectAll:
+            case Command::deselectAll:
+            case Command::invert:
+            {
+                std::set<int> next;
+                for (int i = 0; i < n; ++i)
+                    if (c == Command::selectAll || (c == Command::invert && selected.count (i) == 0))
+                        next.insert (i);
+                selected = std::move (next);
+                repaint();
+                return;
+            }
+            case Command::copy:
+            case Command::cut:
+                pointClip = fpcenv::copyPoints (*env, sel);
+                if (c == Command::cut && change)
+                {
+                    selected.clear();
+                    change ([sel] (fpc::Envelope& k) { fpcenv::cutPoints (k, sel); }, true);
+                }
+                return;
+            case Command::remove:
+                if (change)
+                {
+                    selected.clear();
+                    change ([sel] (fpc::Envelope& k) { fpcenv::deletePoints (k, sel); }, true);
+                }
+                return;
+            case Command::pasteInsert:
+            case Command::pasteReplace:
+            case Command::duplicate:
+            {
+                if (! change)
+                    return;
+                std::vector<int> picked;
+                const auto clip = c == Command::duplicate ? fpcenv::PointClip {} : *pointClip;
+                change ([c, sel, clip, at = lastMouseTime, &picked] (fpc::Envelope& k) {
+                    picked = c == Command::duplicate     ? fpcenv::duplicatePoints (k, sel)
+                             : c == Command::pasteInsert ? fpcenv::pasteInsert (k, sel, clip, at)
+                                                         : fpcenv::pasteReplace (k, sel, clip);
+                }, true);
+                selected = std::set<int> (picked.begin(), picked.end());
+                repaint();
+                return;
+            }
+        }
+    }
+
+    // Type in value... (FL's PointMenu, round 191s): the point's level in percent; with the point selected, every
+    // selected point gets it (as Paste value)
+    void typeInValue (int i)
+    {
+        const auto* e = shown();
+        if (e == nullptr || i < 0 || i >= (int) e->points.size() || ! change)
+            return;
+        auto* window = new juce::AlertWindow (tr ("Point value"), tr ("Percent (0 to 100)"), juce::MessageBoxIconType::NoIcon);
+        window->addTextEditor ("value", juce::String (e->points[(std::size_t) i].value * 100.0, 1));
+        window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+        window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        window->setComponentID ("fpc.env.typeIn");
+        const auto targets = valueTargets (i);
+        juce::Component::SafePointer<EnvGraph> self (this);
+        window->enterModalState (true, juce::ModalCallbackFunction::create ([self, window, targets] (int result) {
+                                     if (result != 1 || self == nullptr || ! self->change)
+                                         return;
+                                     const auto v = typedAutomationValue (window->getTextEditorContents ("value").toStdString(), false);
+                                     if (! v) // (no number typed: the point stays as it was)
+                                         return;
+                                     self->change ([targets, v = (double) *v] (fpc::Envelope& k) { fpcenv::setLevels (k, targets, v); }, true);
+                                 }),
+                                 true);
+    }
+    // the points a value goes to: the selection when the point is in it, else the point
+    std::vector<int> valueTargets (int i) const
+    {
+        if (selected.count (i) != 0)
+            return { selected.begin(), selected.end() };
+        return { i };
+    }
+
+    // the level scroller: the shown levels (a range inside 0…1)
+    void setLevelView (double low, double high)
+    {
+        const auto span = std::clamp (high - low, 1.0 / 16.0, 1.0);
+        low = std::clamp (low, 0.0, 1.0 - span);
+        levelLow = low;
+        levelHigh = low + span;
+        repaint();
+        if (viewChanged)
+            viewChanged();
+    }
 
     // FL's FrameMouseWheel: the wheel zooms the time about the mouse (Ctrl finer)
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
@@ -523,10 +758,14 @@ private:
     juce::Rectangle<float> area() const { return getLocalBounds().toFloat().reduced (3.0f * scale, 3.0f * scale); }
     float toX (double t) const { return area().getX() + (float) ((t - viewStart) * pixelsPerUnit); }
     double fromX (float x) const { return std::max (0.0, viewStart + (double) (x - area().getX()) / pixelsPerUnit); }
-    double fromY (float y) const { return std::clamp ((double) (area().getBottom() - y) / (double) area().getHeight(), 0.0, 1.0); }
+    double fromY (float y) const
+    {
+        return std::clamp (levelLow + (double) (area().getBottom() - y) / (double) area().getHeight() * (levelHigh - levelLow), 0.0, 1.0);
+    }
     juce::Point<float> toScreen (double t, double level) const
     {
-        return { toX (t), area().getBottom() - (float) std::clamp (level, 0.0, 1.0) * area().getHeight() };
+        const auto k = (std::clamp (level, 0.0, 1.0) - levelLow) / std::max (1.0e-9, levelHigh - levelLow);
+        return { toX (t), area().getBottom() - (float) k * area().getHeight() };
     }
 
     int pointAt (juce::Point<float> p) const
@@ -603,8 +842,8 @@ private:
     }
 
     // FL's PointMenu (TMEnvEditor form): Delete; Mode (its 13 curve modes in the form's order); ADSR section (Decay, Loop
-    // start, Sustain / loop end); Copy value / Paste value. (FPC's envelopes have no arpeggiator: FL clears those
-    // entries, REA_rodada190z §2; "Type in value..." is not built.)
+    // start, Sustain / loop end); Copy value / Paste value / Type in value... (round 191s). (FPC's envelopes have no
+    // arpeggiator: FL clears those entries, REA_rodada190z §2.)
     void pointMenu (int i)
     {
         const auto* e = shown();
@@ -626,6 +865,7 @@ private:
         m.addItem (5, tr ("Copy value"));
         const auto pasted = juce::SystemClipboard::getTextFromClipboard().trim();
         m.addItem (6, tr ("Paste value"), pasted.isNotEmpty() && pasted.containsOnly ("0123456789.-+eE"));
+        m.addItem (7, tr ("Type in value...")); // (round 191s)
         getProperties().set ("lynxPointMenuItems", m.getNumItems()); // (the round 190xm check)
         juce::Component::SafePointer<EnvGraph> self (this);
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(), [self, i, pasted] (int r) {
@@ -635,6 +875,18 @@ private:
             {
                 if (const auto* k = self->shown(); k != nullptr && i < (int) k->points.size())
                     juce::SystemClipboard::copyTextToClipboard (juce::String ((float) k->points[(std::size_t) i].value));
+                return;
+            }
+            if (r == 7)
+            {
+                self->typeInValue (i);
+                return;
+            }
+            if (r == 6) // (FL: the selected points' level, 190hg §3; the clicked one when it is not selected)
+            {
+                self->change ([targets = self->valueTargets (i), v = std::clamp (pasted.getDoubleValue(), 0.0, 1.0)] (fpc::Envelope& k) {
+                    fpcenv::setLevels (k, targets, v);
+                }, true);
                 return;
             }
             self->change ([i, r, v = std::clamp (pasted.getDoubleValue(), 0.0, 1.0)] (fpc::Envelope& k) {
@@ -653,6 +905,11 @@ private:
     int hotPoint = -1, hotHandle = -1, dragPoint = -1, dragHandle = -1;
     bool moved = false;
     float tensionFrom = 0.0f, tensionSign = 1.0f;
+    // round 191s: the selection box, the group drag
+    bool boxing = false, groupDrag = false;
+    juce::Point<float> boxFrom, boxTo;
+    fpc::Envelope groupFrom;
+    int groupAnchor = -1;
 };
 
 // FL's TimeScroller under the graph (TQuickScroller): the shown time within the curve's; drag the lit part to scroll, an
@@ -772,6 +1029,111 @@ private:
     Glyph glyph;
 };
 
+// Round 191s (#472's rest): FL's LevelScroller right of the graph (TQuickScroller 17 × 99, LevelScrollerChange): the shown
+// levels inside 0…1. ^ / v scroll by an eighth of them, the lit part drags them, its ends zoom (as FL's scrollers), a
+// double click shows every level again
+class LevelScroller final : public juce::Component
+{
+public:
+    EnvGraph* graph = nullptr;
+
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (theme::colour::bg1);
+        const auto a = arrows();
+        g.setColour (theme::colour::textSecondary);
+        for (int side = 0; side < 2; ++side)
+        {
+            const auto r = (side == 0 ? a.first : a.second).toFloat().reduced (4.0f, 3.0f);
+            juce::Path p;
+            if (side == 0)
+                p.addTriangle (r.getX(), r.getBottom(), r.getRight(), r.getBottom(), r.getCentreX(), r.getY());
+            else
+                p.addTriangle (r.getX(), r.getY(), r.getRight(), r.getY(), r.getCentreX(), r.getBottom());
+            g.fillPath (p);
+        }
+        g.setColour (theme::colour::bg4);
+        g.fillRoundedRectangle (thumb().toFloat().reduced (2.0f, 0.0f), 2.0f);
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        mode = Mode::none;
+        if (graph == nullptr)
+            return;
+        const auto a = arrows();
+        const auto span = graph->levelHigh - graph->levelLow;
+        if (a.first.contains (e.getPosition()) || a.second.contains (e.getPosition()))
+        {
+            const auto up = a.first.contains (e.getPosition()) ? 1.0 : -1.0;
+            graph->setLevelView (graph->levelLow + up * span / 8.0, graph->levelHigh + up * span / 8.0);
+            return;
+        }
+        const auto t = thumb();
+        const auto edge = std::max (3, t.getHeight() / 5);
+        mode = std::abs (e.y - t.getY()) <= edge ? Mode::top : std::abs (e.y - t.getBottom()) <= edge ? Mode::bottom : Mode::move;
+        fromLow = graph->levelLow;
+        fromHigh = graph->levelHigh;
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (graph == nullptr || mode == Mode::none)
+            return;
+        const auto d = -(double) e.getDistanceFromDragStartY() / std::max (1, track().getHeight());
+        if (mode == Mode::move)
+            graph->setLevelView (fromLow + d, fromHigh + d);
+        else if (mode == Mode::top)
+            graph->setLevelView (fromLow, std::clamp (fromHigh + d, fromLow + 1.0 / 16.0, 1.0));
+        else
+            graph->setLevelView (std::clamp (fromLow + d, 0.0, fromHigh - 1.0 / 16.0), fromHigh);
+    }
+
+    void mouseDoubleClick (const juce::MouseEvent&) override
+    {
+        if (graph != nullptr)
+            graph->setLevelView (0.0, 1.0);
+    }
+
+    juce::Rectangle<int> thumb() const
+    {
+        const auto r = track();
+        if (graph == nullptr)
+            return r;
+        const auto top = r.getY() + juce::roundToInt ((1.0 - graph->levelHigh) * r.getHeight());
+        const auto bottom = r.getY() + juce::roundToInt ((1.0 - graph->levelLow) * r.getHeight());
+        return { r.getX(), top, r.getWidth(), std::max (6, bottom - top) };
+    }
+
+private:
+    enum class Mode { none, move, top, bottom };
+    std::pair<juce::Rectangle<int>, juce::Rectangle<int>> arrows() const
+    {
+        const auto h = getWidth();
+        return { getLocalBounds().withHeight (h), getLocalBounds().withTrimmedTop (getHeight() - h) };
+    }
+    juce::Rectangle<int> track() const { return getLocalBounds().reduced (0, getWidth()); }
+    Mode mode = Mode::none;
+    double fromLow = 0.0, fromHigh = 1.0;
+};
+
+// FL's MenuBtn at the GlobalPanel's left (15 × 17, "Options"): the ▾ that opens the EnvOptionsMenu
+class EnvMenuButton final : public juce::Button
+{
+public:
+    EnvMenuButton() : juce::Button ("options") {}
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        const auto r = getLocalBounds().toFloat();
+        const auto w = std::min (r.getWidth(), r.getHeight()) * 0.5f;
+        const auto c = r.getCentre();
+        juce::Path p;
+        p.addTriangle (c.x - w * 0.5f, c.y - w * 0.3f, c.x + w * 0.5f, c.y - w * 0.3f, c.x, c.y + w * 0.35f);
+        g.setColour (down || over ? theme::colour::textPrimary : theme::colour::textSecondary);
+        g.fillPath (p);
+    }
+};
+
 // FL's VolEnvelopeBtn / PanEnvelopeBtn (13 × 67 TQuickBtn, captions VOLUME / PAN): the caption written upwards, so the
 // whole word fits the narrow tab (issue #472 shot review, round 190xm: the horizontal text was cut to "V…" / "P…")
 class VerticalTab final : public juce::TextButton
@@ -803,6 +1165,7 @@ public:
     std::function<const fpc::Envelope*()> envelope; // the pad's envelope of the shown tab (nullptr: FL's default is shown)
     std::function<bool()> pan;
     std::function<void (const std::function<void (fpc::Envelope&)>&, bool)> change; // (edit, undoable)
+    int shownKey = 0; // (round 191s: which pad / tab is shown; another one drops the point selection)
 
     EnvEditor()
     {
@@ -812,10 +1175,52 @@ public:
             if (change)
                 change (f, undoable);
         };
-        graph.viewChanged = [this] { scroller.repaint(); };
+        graph.viewChanged = [this] { scroller.repaint(); levelScroller.repaint(); };
         scroller.graph = &graph;
+        levelScroller.graph = &graph;
+        graph.setWantsKeyboardFocus (true); // (round 191s: FL's Options › Focus on click; a click takes the keys only then)
+        graph.setMouseClickGrabsKeyboardFocus (false);
         addAndMakeVisible (graph);
         addAndMakeVisible (scroller);
+        levelScroller.setComponentID ("fpc.env.levels");
+        addAndMakeVisible (levelScroller);
+        ui::setHint (menuButton, tr ("Options"));
+        menuButton.setComponentID ("fpc.env.menu");
+        menuButton.setWantsKeyboardFocus (false);
+        menuButton.onClick = [this] {
+            optionsMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&menuButton));
+        };
+        addAndMakeVisible (menuButton);
+        // (the round 191s check: the ▾ menu's entries, running one by its text, and Type in value... on a point)
+        menuButton.getProperties().set ("lynxOptionsMenu", juce::var (juce::var::NativeFunction ([this] (const juce::var::NativeFunctionArgs& a) -> juce::var {
+            const auto menu = optionsMenu();
+            juce::StringArray texts;
+            for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+            {
+                auto& item = it.getItem();
+                if (a.numArguments > 0 && item.text == a.arguments[0].toString())
+                {
+                    if (! item.isEnabled)
+                        return "disabled";
+                    if (item.action)
+                        item.action();
+                    return "ran";
+                }
+                if (item.isSectionHeader || item.text.isNotEmpty())
+                    texts.add ((item.isSectionHeader ? "#" : "") + item.text + (item.isEnabled || item.isSectionHeader ? "" : " (off)"));
+            }
+            return a.numArguments > 0 ? juce::var ("missing") : juce::var (texts.joinIntoString ("|"));
+        })));
+        menuButton.getProperties().set ("lynxSaveState", juce::var (juce::var::NativeFunction ([this] (const juce::var::NativeFunctionArgs& a) -> juce::var {
+            return a.numArguments > 0 && saveStateTo (juce::File (a.arguments[0].toString()));
+        })));
+        menuButton.getProperties().set ("lynxOpenState", juce::var (juce::var::NativeFunction ([this] (const juce::var::NativeFunctionArgs& a) -> juce::var {
+            return a.numArguments > 0 && loadStateFile (juce::File (a.arguments[0].toString()));
+        })));
+        graph.getProperties().set ("lynxTypeIn", juce::var (juce::var::NativeFunction ([this] (const juce::var::NativeFunctionArgs& a) -> juce::var {
+            graph.typeInValue (a.numArguments > 0 ? (int) a.arguments[0] : 0);
+            return {};
+        })));
 
         ui::setHint (enable, tr ("Enable envelope"));
         enable.onChange = [this] (bool on) { edit ([on] (fpc::Envelope& e) { fpcenv::setEnabled (e, on); }); };
@@ -871,6 +1276,11 @@ public:
         const juce::ScopedValueSetter<bool> guard (loading, true);
         const auto* e = shown();
         const auto ok = e != nullptr && fpcenv::editable (*e);
+        // (round 191s: another pad or tab, or a reload: the selection was the other envelope's)
+        if (shownKey != lastShownKey)
+            graph.selected.clear(), lastShownKey = shownKey;
+        while (! graph.selected.empty() && (e == nullptr || *graph.selected.rbegin() >= (int) e->points.size()))
+            graph.selected.erase (std::prev (graph.selected.end()));
         enable.set (ok && fpcenv::enabled (*e));
         enable.setEnabled (ok);
         for (int k = 0; k < 4; ++k)
@@ -897,7 +1307,11 @@ public:
     {
         // TMEnvEditor in FPC's form: EnvVisual 269 × 103, EnvPanel at 104 (the switch and the four wheels), TimeScroller
         // at (152, 103) 118 wide, GlobalPanel at (152, 120) 117 wide with the buttons at its right
-        graph.setBounds (fl (0, 0, 269, 103));
+        // (round 191s: FL's LevelScroller takes the graph's right edge, as FPC's shot shows: the graph 253 wide, the
+        // scroller 15, ending where the time scroller ends)
+        graph.setBounds (fl (0, 0, 253, 103));
+        levelScroller.setBounds (fl (254, 0, 15, 103));
+        menuButton.setBounds (fl (152, 120, 15, 17));
         enable.setBounds (fl (1, 105, 16, 16));
         for (int k = 0; k < 4; ++k)
             knobs[(std::size_t) k].setBounds (fl (19 + 23 * k, 107, 20, 20));
@@ -910,6 +1324,170 @@ public:
     EnvGraph graph; // (public for the round 190xm check)
     Led enable;
     std::array<juce::Slider, 4> knobs;
+    LevelScroller levelScroller; // (round 191s)
+    EnvMenuButton menuButton;
+
+    // FL's EnvOptionsMenu as FPC shows it (TMEnvEditor's form in FPC_x64.dll, fpc190q/dfm/TMENVEDITOR.txt; FL 2026's menu
+    // on an FPC pad, capture 191s): State (Presets ›, Open state file..., Save state file..., Copy state, Paste state),
+    // Points selection (Select all … Delete, no keys), Tools (Make all loop, Insert point at locator: greyed, FPC's envelope
+    // shows no locator; Flip vertically, Scale levels..., Normalize levels, Decimate points..., Filter..., Smooth up...,
+    // Smooth up abrupt changes, Turn all points smooth, Create sequence..., Analyze audio file...), Options (Focus on
+    // click), View (Background gradient, Invert grid). FPC has no Reset / Prepare for smooth editing (Gross Beat's).
+    juce::PopupMenu optionsMenu()
+    {
+        juce::PopupMenu m;
+        const auto* e = shown();
+        const auto ok = e != nullptr && fpcenv::editable (*e) && change != nullptr;
+        m.addSectionHeader (tr ("State"));
+        {
+            juce::PopupMenu presets;
+            for (const auto& f : presetFiles())
+                presets.addItem (f.getFileNameWithoutExtension(), ok, false, [this, f] { loadStateFile (f); });
+            m.addSubMenu (tr ("Presets"), presets, ok && presets.getNumItems() > 0);
+        }
+        m.addItem (tr ("Open state file..."), ok, false, [this] { openStateFile(); });
+        m.addItem (tr ("Save state file..."), e != nullptr && fpcenv::editable (*e), false, [this] { saveStateFile(); });
+        m.addSeparator();
+        m.addItem (tr ("Copy state"), ok, false, [this] {
+            if (const auto* k = shown())
+                stateClip = *k;
+        });
+        m.addItem (tr ("Paste state"), ok && stateClip.has_value(), false, [this] {
+            graph.selected.clear();
+            if (stateClip)
+                edit ([c = *stateClip] (fpc::Envelope& k) { fpcenv::pasteState (k, c); });
+        });
+        m.addSectionHeader (tr ("Points selection"));
+        using C = EnvGraph::Command;
+        const auto item = [this, &m, ok] (const juce::String& text, C c) {
+            m.addItem (text, ok && graph.commandEnabled (c), false, [this, c] { graph.command (c); });
+        };
+        item (tr ("Select all"), C::selectAll);
+        item (tr ("Deselect all"), C::deselectAll);
+        item (tr ("Invert"), C::invert);
+        item (tr ("Cut"), C::cut);
+        item (tr ("Copy"), C::copy);
+        item (tr ("Paste (insert)"), C::pasteInsert);
+        item (tr ("Paste (replace)"), C::pasteReplace);
+        item (tr ("Duplicate"), C::duplicate);
+        item (tr ("Delete"), C::remove);
+        m.addColumnBreak();
+        m.addSectionHeader (tr ("Tools"));
+        m.addItem (tr ("Make all loop"), ok, false, [this] { edit ([] (fpc::Envelope& k) { fpcenv::makeAllLoop (k); }); });
+        m.addItem (tr ("Insert point at locator"), false, false, nullptr); // (FL greys it while no locator is shown)
+        m.addItem (tr ("Flip vertically"), ok, false, [this] { edit ([] (fpc::Envelope& k) { fpcenv::flipLevels (k); }); });
+        m.addItem (tr ("Scale levels..."), ok, false, [this] { openTool (audiotools::Tool::scaleLevels); });
+        m.addItem (tr ("Normalize levels"), ok, false, [this] { edit ([] (fpc::Envelope& k) { fpcenv::normalizeLevels (k); }); });
+        m.addItem (tr ("Decimate points..."), ok, false, [this] {
+            // (FL refuses hold, single-curve and smooth points: the shared editor's check, capture 190mf A1)
+            if (const auto* k = shown())
+                for (int i = 1; i < (int) k->points.size(); ++i)
+                    if (const auto md = fpcenv::mode (*k, i); md == 0 || md == 2 || md == 10)
+                    {
+                        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Can't decimate"),
+                                                                tr ("The envelope contains points with curve modes that aren't compatible with decimation."));
+                        return;
+                    }
+            openTool (audiotools::Tool::decimate);
+        });
+        m.addItem (tr ("Filter..."), ok, false, [this] { openTool (audiotools::Tool::envFilter); });
+        m.addItem (tr ("Smooth up..."), ok, false, [this] { openTool (audiotools::Tool::smoothUp); });
+        m.addItem (tr ("Smooth up abrupt changes"), ok, false, [this] {
+            // (the Smooth up form's work at its defaults, without the form: FL's manual "quick removal of spikey changes")
+            if (const auto* k = shown())
+            {
+                FpcToolHost host (*this);
+                host.load (*k);
+                audioedit::smoothUp (host.env, 0.5, 0.5, 0.5, 0.5, 0.0, 0.5);
+                edit ([out = host.result()] (fpc::Envelope& x) { x = out; });
+            }
+        });
+        m.addItem (tr ("Turn all points smooth"), ok, false, [this] { edit ([] (fpc::Envelope& k) { fpcenv::makePointsSmooth (k); }); });
+        m.addItem (tr ("Create sequence..."), ok, false, [this] { openTool (audiotools::Tool::createSequence); });
+        m.addItem (tr ("Analyze audio file..."), ok, false, [this] { analyzeAudioFile(); });
+        m.addSectionHeader (tr ("Options"));
+        m.addItem (tr ("Focus on click"), true, EnvGraph::focusOnClick, [] { EnvGraph::focusOnClick = ! EnvGraph::focusOnClick; });
+        m.addSectionHeader (tr ("View"));
+        m.addItem (tr ("Background gradient"), true, EnvGraph::backgroundGradient, [this] {
+            EnvGraph::backgroundGradient = ! EnvGraph::backgroundGradient;
+            graph.repaint();
+        });
+        m.addItem (tr ("Invert grid"), true, EnvGraph::invertGrid, [this] {
+            EnvGraph::invertGrid = ! EnvGraph::invertGrid;
+            graph.repaint();
+        });
+        return m;
+    }
+
+    // State › Presets: FPC's envelope presets from the user's FL installation (Plugins\Fruity\Generators\FPC\Data\Envelopes;
+    // read, never shipped), in FL's order
+    static juce::Array<juce::File> presetFiles()
+    {
+        static const juce::Array<juce::File> files = [] {
+            juce::Array<juce::File> out;
+            const auto fl = findFlStudio();
+            if (fl.installDir.isDirectory())
+                out = fl.installDir.getChildFile ("Plugins").getChildFile ("Fruity").getChildFile ("Generators").getChildFile ("FPC")
+                          .getChildFile ("Data").getChildFile ("Envelopes").findChildFiles (juce::File::findFiles, false, "*.fnv");
+            std::sort (out.begin(), out.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; });
+            return out;
+        }();
+        return files;
+    }
+    static juce::File stateFolder() { return platform::documentsFolder().getChildFile ("LYNX/Envelope states"); }
+
+    bool loadStateFile (const juce::File& file)
+    {
+        juce::MemoryBlock data;
+        const auto* e = shown();
+        if (e == nullptr || file.getSize() > 4 * 1024 * 1024 || ! file.loadFileAsData (data))
+            return false;
+        const auto loaded = fpcenv::readStateFile ((const std::uint8_t*) data.getData(), data.getSize(), *e);
+        if (! loaded)
+        {
+            ui::postHint ({ tr ("Not an envelope state file: {0}", { file.getFileName() }), {} }, 3000);
+            return false;
+        }
+        graph.selected.clear();
+        edit ([l = *loaded] (fpc::Envelope& k) { k = l; });
+        return true;
+    }
+    void openStateFile()
+    {
+        const auto folder = stateFolder();
+        folder.createDirectory();
+        chooser = ui::makeFileChooser (tr ("Open state file"), folder, "*.fnv");
+        ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                           [safe = juce::Component::SafePointer<EnvEditor> (this)] (const juce::FileChooser& c) {
+                               if (safe != nullptr && c.getResult().existsAsFile())
+                                   safe->loadStateFile (c.getResult());
+                           });
+    }
+    bool saveStateTo (const juce::File& target)
+    {
+        const auto* e = shown();
+        if (e == nullptr)
+            return false;
+        const auto file = target.withFileExtension ("fnv");
+        const auto bytes = fpcenv::writeStateFile (*e);
+        juce::String why;
+        if (safewrite::writeData (file, bytes.data(), bytes.size(), why))
+            return true;
+        ui::postHint ({ tr ("Not written: {0}. {1} was not changed.", { tr (why), file.getFileName() }), {} }, 6000);
+        return false;
+    }
+    void saveStateFile()
+    {
+        const auto folder = stateFolder();
+        folder.createDirectory();
+        chooser = ui::makeFileChooser (tr ("Save state file"), folder, "*.fnv");
+        ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                                        | juce::FileBrowserComponent::warnAboutOverwriting,
+                           [safe = juce::Component::SafePointer<EnvEditor> (this)] (const juce::FileChooser& c) {
+                               if (safe != nullptr && c.getResult() != juce::File())
+                                   safe->saveStateTo (c.getResult());
+                           });
+    }
 
 private:
     const fpc::Envelope* shown() const
@@ -929,6 +1507,156 @@ private:
     EnvScroller scroller;
     EnvToolButton freezeButton { EnvToolButton::freeze }, snapButton { EnvToolButton::snap }, slideButton { EnvToolButton::slide };
     bool loading = false, knobDragging = false, knobMoved = false;
+
+    // ---- round 191s: the Tools' forms (LYNX's Edison envelope tools, as Gross Beat's and the automation clips' use) on
+    // the shown envelope: its points over its length as an envelope 0…1; a form's moves show at once (no undo step), its
+    // Accept is one undo step, its Cancel puts the points back
+    struct FpcToolHost final : audiotools::Host
+    {
+        explicit FpcToolHost (EnvEditor& e) : editor (e) {}
+        EnvEditor& editor;
+        audioedit::Document doc;
+        audioedit::Envelope env;
+        fpc::Envelope original;
+        double span = 1.0;
+        audioedit::NoiseProfile noise;
+        audioedit::Audio emptyClip;
+        bool detached = false;
+
+        void load (const fpc::Envelope& e)
+        {
+            original = e;
+            span = std::max (1.0, fpcenv::length (e));
+            doc.audio.sampleRate = 1.0;
+            doc.audio.channels.assign (1, std::vector<float> ((std::size_t) std::max (1, (int) std::lround (span)), 0.0f));
+            env.points.clear();
+            for (int i = 0; i < (int) e.points.size(); ++i)
+                env.points.push_back ({ fpcenv::startOf (e, i) / span, std::clamp (e.points[(std::size_t) i].value, 0.0, 1.0), e.points[(std::size_t) i].tension });
+        }
+        // the envelope back as FPC's points: a point at a time one had keeps that one's mode, a new one is a Single curve;
+        // the ADSR markers stay on their indices while they exist
+        fpc::Envelope result() const
+        {
+            auto e = env;
+            e.sort();
+            auto out = original;
+            out.points.clear();
+            double prev = 0.0;
+            for (std::size_t i = 0; i < e.points.size(); ++i)
+            {
+                const auto t = i == 0 ? 0.0 : std::max (prev, std::clamp (e.points[i].x, 0.0, 1.0) * span);
+                fpc::EnvelopePoint p;
+                p.time = i == 0 ? 0.0 : t - prev;
+                p.value = std::clamp (e.points[i].y, 0.0, 1.0);
+                p.tension = e.points[i].tension;
+                p.type = 0;
+                for (int k = 0; k < (int) original.points.size(); ++k)
+                    if (std::abs (fpcenv::startOf (original, k) - t) < 1.0e-9)
+                    {
+                        p.type = original.points[(std::size_t) k].type;
+                        break;
+                    }
+                prev = t;
+                out.points.push_back (p);
+            }
+            for (int m = 0; m < 3; ++m)
+                if (out.tail[(std::size_t) (2 + m)] >= (int) out.points.size())
+                    out.tail[(std::size_t) (2 + m)] = -1;
+            return out;
+        }
+        const audioedit::Document& toolDocument() const override { return doc; }
+        audioedit::Range toolSelection() const override { return { 0, (std::int64_t) doc.audio.channels[0].size() }; }
+        void toolApply (const juce::String&, audioedit::Document, audioedit::Range) override {}
+        void toolPreview (const audioedit::Audio&) override {}
+        void toolStopPreview() override {}
+        double toolBpm() const override { return 60.0; }
+        audioedit::NoiseProfile& toolNoiseProfile() override { return noise; }
+        const audioedit::Audio& toolClipboard() const override { return emptyClip; }
+        audioedit::Envelope* toolEnvelope() override { return &env; }
+        double toolEnvelopeUnity() const override { return 1.0; }
+        void toolEnvelopeChanged (bool commit, const juce::String&) override
+        {
+            if (detached || editor.change == nullptr)
+                return;
+            auto out = result();
+            if (commit) // one undo step from the points before the form
+            {
+                editor.change ([o = original] (fpc::Envelope& k) { k = o; }, false);
+                editor.change ([out] (fpc::Envelope& k) { k = out; }, true);
+                original = out;
+            }
+            else
+                editor.change ([out] (fpc::Envelope& k) { k = out; }, false);
+        }
+        juce::Component& toolComponent() override { return editor; }
+    };
+    std::unique_ptr<FpcToolHost> toolHost;
+    int lastShownKey = -1;
+    juce::Component::SafePointer<juce::DocumentWindow> toolWindow;
+    static inline std::optional<fpc::Envelope> stateClip; // (State › Copy state)
+    std::unique_ptr<juce::FileChooser> chooser;
+
+public:
+    ~EnvEditor() override
+    {
+        if (toolHost != nullptr)
+            toolHost->detached = true;
+        if (toolWindow != nullptr)
+            delete toolWindow.getComponent();
+    }
+
+    void openTool (audiotools::Tool tool)
+    {
+        const auto* e = shown();
+        if (e == nullptr || change == nullptr)
+            return;
+        if (toolWindow != nullptr)
+            delete toolWindow.getComponent(); // (one tool window at a time)
+        toolHost = std::make_unique<FpcToolHost> (*this);
+        toolHost->load (*e);
+        toolWindow = openToolWindow (audiotools::makeToolPanel (*toolHost, tool), tr (audiotools::toolTitle (tool)), "fpc-envelope-tool");
+    }
+
+    // Tools › Analyze audio file... (the shared editor's: the file's level over the envelope's length, loud at the top)
+    void analyzeAudioFile()
+    {
+        chooser = ui::makeFileChooser (tr ("Analyze audio file"), juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+        ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                           [safe = juce::Component::SafePointer<EnvEditor> (this)] (const juce::FileChooser& c) {
+                               if (safe != nullptr && c.getResult().existsAsFile())
+                                   safe->analyze (c.getResult());
+                           });
+    }
+    bool analyze (const juce::File& file)
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+        const auto* e = shown();
+        if (reader == nullptr || reader->lengthInSamples <= 0 || e == nullptr)
+            return false;
+        constexpr int slices = 1024;
+        const auto total = std::min<juce::int64> (reader->lengthInSamples, (juce::int64) (reader->sampleRate * 1200.0));
+        std::vector<float> peaks (slices, 0.0f);
+        const auto channels = (int) juce::jlimit (1u, 2u, reader->numChannels);
+        juce::AudioBuffer<float> block (channels, 8192);
+        for (juce::int64 pos = 0; pos < total; pos += block.getNumSamples())
+        {
+            const auto n = (int) std::min<juce::int64> (block.getNumSamples(), total - pos);
+            reader->read (&block, 0, n, pos, true, channels > 1);
+            for (int i = 0; i < n; ++i)
+            {
+                auto v = 0.0f;
+                for (int ch = 0; ch < channels; ++ch)
+                    v = juce::jmax (v, std::abs (block.getSample (ch, i)));
+                auto& peak = peaks[(std::size_t) std::min<juce::int64> (slices - 1, (pos + i) * slices / total)];
+                peak = juce::jmax (peak, v);
+            }
+        }
+        graph.selected.clear();
+        edit ([peaks, span = std::max (1.0, fpcenv::length (*e))] (fpc::Envelope& k) { fpcenv::fromLevels (k, peaks, span); });
+        return true;
+    }
 };
 
 // one layer of the pad (FL's WPHiddenLayer row, 465 × 29): number, volume / pan / tune wheels, its sample, its velocity range
@@ -1537,6 +2265,7 @@ private:
         solo.set (pad.soloed());
         scaleVolume.set (pad.layers.empty() || (pad.layers[(std::size_t) selectedLayer].flags & 1) != 0);
         ui::setHint (envelope.graph, envelopeTab == 0 ? tr ("Volume envelope") : tr ("Pan envelope"));
+        envelope.shownKey = selectedPad * 2 + envelopeTab;
         envelope.refresh();
         randomTrigger.set (pad.oneLayerAtATime());
         padNote.setText (keyName (pad.note), juce::dontSendNotification);
@@ -1647,5 +2376,20 @@ private:
 std::unique_ptr<juce::Component> makeFpcEditor (AudioEngine& engine, std::function<ChannelDef* (Song&)> locate, int channel)
 {
     return std::make_unique<FpcEditor> (engine, std::move (locate), channel);
+}
+
+// (round 191s: the envelope's ▾ Options menu as it is now, for the check's shot)
+juce::PopupMenu fpcEnvelopeMenuForSnapshot (juce::Component& root)
+{
+    std::function<EnvEditor* (juce::Component&)> find = [&find] (juce::Component& c) -> EnvEditor* {
+        if (auto* e = dynamic_cast<EnvEditor*> (&c))
+            return e;
+        for (auto* child : c.getChildren())
+            if (auto* e = find (*child))
+                return e;
+        return nullptr;
+    };
+    auto* editor = find (root);
+    return editor != nullptr ? editor->optionsMenu() : juce::PopupMenu();
 }
 } // namespace lynx

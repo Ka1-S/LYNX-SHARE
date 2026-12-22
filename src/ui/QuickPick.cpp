@@ -6,6 +6,8 @@
 
 #include <algorithm>
 
+#include "core/Discover.h"   // (round 191u: menus.lynxCategory)
+#include "core/FeatureMap.h" // (round 191u: LYNX's own plugins)
 #include "core/FlSynths.h"
 #include "core/NativeEngines.h"
 #include "core/PluginCatalog.h"
@@ -248,10 +250,54 @@ std::string effectKey (const EffectSlot& slot)
     return std::string ("lynx:fx:") + effectInfo (slot.kind).name;
 }
 
+std::string builtinName (const std::string& key)
+{
+    for (const char* prefix : { "lynx:gen:", "lynx:fx:" })
+        if (key.rfind (prefix, 0) == 0)
+            return key.substr (std::char_traits<char>::length (prefix));
+    return key;
+}
+
+namespace
+{
+template <typename Entry, typename Thing>
+bool lynxGroup (juce::PopupMenu& menu, AudioEngine& engine, const std::vector<Entry>& entries, bool instruments, std::function<void (Thing)> add)
+{
+    if (! discover::lynxCategoryShown())
+        return false;
+    juce::PopupMenu group;
+    auto& host = engine.getPluginHost();
+    for (const auto& own : featuremap::ownPlugins)
+    {
+        if (own.instrument != instruments)
+            continue;
+        for (const auto& e : entries)
+            if (e.folder != 3 && e.key.rfind ("lynx:", 0) == 0 && builtinName (e.key) == own.name && ! host.isHidden (e.key))
+            {
+                group.addItem (shownName (engine, e.key, e.label), e.available, false, [&engine, key = e.key, make = e.make, add] {
+                    if (auto thing = make())
+                    {
+                        engine.getPluginHost().notePluginPicked (key); // (round 190qi: Recent)
+                        add (std::move (*thing));
+                    }
+                });
+                break;
+            }
+    }
+    if (group.getNumItems() == 0)
+        return false;
+    menu.addSubMenu ("LYNX SHARE", group); // (the product's name: not translated)
+    menu.addSeparator();
+    return true;
+}
+} // namespace
+
 void addGeneratorMenu (juce::PopupMenu& menu, AudioEngine& engine, std::function<void (ChannelDef)> pick,
                        std::function<void()> chooseSample, const ChannelDef* current, juce::Component* owner)
 {
     const auto entries = generatorEntries (engine, true);
+    // round 191u (round 2, item b1): LYNX's own instruments first, in a "LYNX SHARE" group (extra menus.lynxCategory)
+    lynxGroup<GeneratorEntry, ChannelDef> (menu, engine, entries, true, pick);
     // issue #130: the plugin list first (the user's own instruments are the ones they reach for most), then FL's
     // generator categories below
     juce::PopupMenu plugins;
@@ -651,6 +697,16 @@ bool addFolderGroups (juce::PopupMenu& menu, AudioEngine& engine, std::function<
             }
         });
     });
+}
+
+bool addLynxGroup (juce::PopupMenu& menu, AudioEngine& engine, std::function<void (EffectSlot)> add)
+{
+    return lynxGroup<EffectEntry, EffectSlot> (menu, engine, effectEntries (engine, true), false, std::move (add));
+}
+
+bool addLynxGroup (juce::PopupMenu& menu, AudioEngine& engine, std::function<void (ChannelDef)> add)
+{
+    return lynxGroup<GeneratorEntry, ChannelDef> (menu, engine, generatorEntries (engine, true), true, std::move (add));
 }
 
 void addPicks (juce::PopupMenu& menu, const std::vector<Pick>& picks)

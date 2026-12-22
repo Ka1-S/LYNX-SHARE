@@ -154,6 +154,8 @@ public:
     void removeDockedFrame (juce::Component& frame);
     // A place for a new docked frame of that size: cascading from the top-left of the desktop's free area.
     juce::Rectangle<int> placeForDockedFrame (int width, int height) const;
+    // Round 191t: every docked window shown fits the desktop now (ui/WindowOwner.h fitDockedWindow); resized() calls it
+    void fitDockedWindows();
 
     // Round 190jy (queue item 44; core/DockStack.h editorsAbove): a docked LYNX editor window drawn by the main window
     // itself, a child component of the desktop at `bounds`, kept in the stacking order of the native panels and docked

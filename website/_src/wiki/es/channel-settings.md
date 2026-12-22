@@ -1,17 +1,17 @@
 ---
-source: 0187b1eda6
+source: 9984128a33
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
-Cada canal del [Channel rack](/wiki/channel-rack/) tiene una ventana de ajustes. Una franja en la parte superior contiene los controles propios del canal. Las pestañas a la izquierda de la franja eligen una página: la página del instrumento, `Envolvente / instrumento` para el Sampler y el sintetizador, y `Varios`, la página de la llave inglesa. Cada canal tiene una sola ventana. Su título es el nombre del canal con su insert del Mixer entre corchetes.
+Cada canal del [Channel rack](/wiki/channel-rack/) tiene una ventana de ajustes. Una franja en la parte superior contiene los controles propios del canal. Las pestañas a la izquierda de la franja eligen una página: la página del instrumento, `Ajustes de envolvente / instrumento` para el Sampler y el sintetizador, y `Funciones varias`, la página de la llave inglesa. Cada canal tiene una sola ventana. Su título es el nombre del canal con su insert del Mixer entre corchetes.
 
 ## Ábrela
 
 - Haz clic en el botón con el nombre del canal en el Channel rack. Haz clic de nuevo para cerrar la ventana.
 - Haz clic derecho en el nombre del canal. Un canal Sampler tiene `Configuración del sampler (tono, envolvente, reversa)...`, el sintetizador tiene `Configuración del sintetizador (osciladores, envolvente, filtro)...` y los demás canales con ventana tienen `Configuración del canal...`.
-- `Funciones varias (polifonía, grupos de corte, arpegiador)...` en el mismo menú abre la ventana en su página `Varios`. Funciona con todos los canales.
+- `Funciones varias (polifonía, grupos de corte, arpegiador)...` en el mismo menú abre la ventana en su página `Funciones varias`. Funciona con todos los canales.
 - Suelta un sample en el rack: se abre la ventana del nuevo canal. Mantén `Alt` al soltar para dejarla cerrada.
 
-Un canal con un plugin alojado abre en su lugar la ventana propia del plugin. En un canal así, `Miscellaneous functions...` abre una ventana con la página `Varios` solamente.
+Un canal con un plugin alojado abre en su lugar la ventana propia del plugin. En un canal así, `Funciones varias...` abre una ventana con la página `Funciones varias` solamente.
 
 `Ver › Alinear todos los editores de canal` (`Shift+F12`) mueve todas las ventanas de canal abiertas al lugar de la que tiene el foco. En los diseños de lanzamiento de clips y Simple, el elemento está en `Ver › Ventanas y herramientas`.
 
@@ -47,12 +47,12 @@ Haz clic derecho en la barra de título para renombrar el canal. `Escalado` fija
 
 | Pestaña | Se muestra para | Qué contiene |
 |---|---|---|
-| `Sample` | Canales Sampler y canales de clips de audio | El sample y cómo se reproduce (ver abajo) |
-| `Plugin` | Otros instrumentos integrados | Los ajustes propios del instrumento |
-| `Envolvente / instrumento` | El Sampler y el sintetizador | Los filtros, las envolventes de tono y los LFO |
-| `Opciones del plugin` | Fruity Slicer y otros motores de FL, en lugar de `Envolvente / instrumento` | Las envolventes y los LFO de la voz (Panning, Volume, Mod X, Mod Y, Pitch) y su filtro |
+| `Configuración del sample` | Canales Sampler y canales de clips de audio | El sample y cómo se reproduce (ver abajo) |
+| `Editor del plugin` | Otros instrumentos integrados | Los ajustes propios del instrumento |
+| `Ajustes de envolvente / instrumento` | El Sampler y el sintetizador | Los filtros, las envolventes de tono y los LFO |
+| `Opciones del plugin` | Fruity Slicer y otros motores de FL, en lugar de `Ajustes de envolvente / instrumento` | Las envolventes y los LFO de la voz (Panning, Volume, Mod X, Mod Y, Pitch) y su filtro |
 | `Matriz de modulación` | Braid | Qué envolvente, LFO o fuente MIDI mueve cada uno de los mandos de Braid, y cuánto |
-| `Varios` | Todos los canales | Niveles, polifonía, tiempo, seguimiento, grupos de corte, arpegiador, eco |
+| `Funciones varias` | Todos los canales | Niveles, polifonía, tiempo, seguimiento, grupos de corte, arpegiador, eco |
 
 La ventana del Sampler mantiene un solo tamaño en todas sus pestañas. Las demás ventanas toman el tamaño de la pestaña que muestran.
 
@@ -83,10 +83,10 @@ El canal de un clip de audio no tiene el grupo `Reproducción` ni los extras de 
 | `Polifonía` | `Máx` (el máximo de notas a la vez), `Slide` (el tiempo de glissando), `Porta` y `Mono` |
 | `Tiempo` | `Gate` (las notas largas se cortan a esta duración), `Shift` (retrasa las notas, hasta un paso), `Swing` y `Porta completo` |
 | `Seguimiento` | `Vol` o `Tonalidad`, luego `Pan`, `Mod X`, `Mod Y` y `Medios`: cómo la velocidad o la tecla de la nota mueve estos valores |
-| `Grupo` | `Grupo de corte`, `Cort. por` y `Autocorte`. Una nota de este canal detiene los canales cortados por su grupo. `Autocorte` es el mismo interruptor que `Cortarse a sí mismo` de la página Sample |
-| `Arpegiador` | La dirección (`Desact.`, `Up`, `Down`, `Arriba y abajo`, `Aleatorio`, `Arriba y abajo (pegajoso)`), el tiempo de paso, el acorde, `Slide` y los mandos `Rango`, `Gate` y `Repetir` |
+| `Grupo` | Dos casillas numéricas, `Corta` (el grupo al que corta este canal) y `Por` (el grupo que corta a este canal), y `Autocorte`. Una nota de este canal detiene los canales cuya casilla `Por` tiene el grupo de su casilla `Corta`. `Autocorte` es el mismo interruptor que `Cortarse a sí mismo` de la página Sample |
+| `Arpegiador` | Seis botones de dirección en el título de la sección (`Desact.`, `Up`, `Down`, `Arriba y abajo`, `Arriba y abajo (pegajoso)`, `Aleatorio`), los mandos `Tiempo` (tiempo de paso) y `Gate`, las casillas numéricas `Rango` y `Repetir`, `Slide` y la lista `Acorde` |
 | `Eco delay / modo fat` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Tono`, `Tiempo`, `Ecos`, `Ping pong` y `Modo fat` |
-| `Nota raíz` | `Reset` (a C5), `Activar tono principal`, `Sumar a tecla`, `Afinar` y un teclado para elegir la nota raíz |
+| `Nota raíz` | `Reset` (a C5), `Activar tono principal`, `Sumar a tecla`, el deslizador `Afinar` (desde el centro) y un teclado para elegir la nota raíz |
 
 ## Relacionado
 

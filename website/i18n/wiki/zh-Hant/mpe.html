@@ -5,7 +5,7 @@
 <ul><li>彎音：成員通道的彎音範圍是 48 個半音，這是 MPE 規格的預設值。微調音高的範圍是 -120 到 +120 音分，所以較大的彎音會在 1.2 個半音處被截斷。</li><li>CC 74：中間值（64）是 <code>Mod X</code> 0.5，也就是中心。較低的值往 0 下降，較高的值往 1 上升。</li><li>壓力：沒有壓力是 <code>Mod Y</code> 0.5，滿壓力是 1。<code>Mod Y</code> 低於 0.5 不會送出壓力。</li></ul>
 <h2 id="turn-it-on">開啟它</h2>
 <ol><li>開啟 <code>選項 › MIDI設定...</code>（<code>F10</code>）。</li><li>找到該裝置。在寫著 <code>任意MIDI通道</code> 的第一個清單中，選擇 <code>MPE 控制器</code>（在清單的最後）。</li><li>在旁邊的方塊中選擇成員通道，從 <code>通道 2</code> 到 <code>Channels 2-16</code>。MPE 的下區域以 MIDI 通道 1 作為主通道，從 2 開始往上的通道各用於一個音符。</li><li>演奏。在<a href="/wiki/channel-rack/">通道機架</a>中選取一個通道，搭配會跟隨這些數值的樂器。</li></ol>
-<p>Sampler 和 LYNX SHARE 內建的合成器會跟隨微調音高、<code>Mod X</code> 和 <code>Mod Y</code>。在外掛視窗 <code>封裝器設定</code> 的 <code>MIDI</code> 下開啟 <code>MPE</code> 時，第三方外掛會收到 MPE。每個音符會在自己的 MIDI 通道（2 到 16）上送出，微調音高作為該通道的彎音，<code>Mod X</code> 作為 CC 74，<code>Mod Y</code> 作為壓力。讀取 VST3 逐音符調音的外掛，則以那種方式取得音高。</p>
+<p>Sampler 和 LYNX SHARE 內建的合成器會跟隨微調音高、<code>Mod X</code> 和 <code>Mod Y</code>。在外掛視窗 <code>外掛選項</code> 的 <code>MIDI</code> 下開啟 <code>MPE</code> 時，第三方外掛會收到 MPE。每個音符會在自己的 MIDI 通道（2 到 16）上送出，微調音高作為該通道的彎音，<code>Mod X</code> 作為 CC 74，<code>Mod Y</code> 作為壓力。讀取 VST3 逐音符調音的外掛，則以那種方式取得音高。</p>
 <h2 id="recording-and-editing">錄製與編輯</h2>
 <p>錄下的音符，每個音符的這三項各保留一個值。它們在<a href="/wiki/piano-roll/">鋼琴捲軸</a>中顯示為一般音符，並可用通道方塊編輯。</p>
 <p>在片段啟動版面的片段檢視中，<code>MPE</code> 分頁會顯示每個音符的曲線。帶有逐音符表情的 Live 套裝會連同它們的曲線一起開啟。這個分頁有 <code>滑音</code>、<code>壓力</code>、<code>力度</code> 和 <code>釋放力度</code> 的通道，可從 <code>顯示通道:</code> 選單選擇。在通道中，點擊線條可新增一個點，拖曳點可移動它，按兩下可刪除它。<code>B</code> 是繪製模式：拖曳即可畫出曲線。曲線涵蓋彎音、滑音和壓力。</p>

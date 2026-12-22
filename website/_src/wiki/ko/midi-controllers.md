@@ -1,5 +1,5 @@
 ---
-source: 1dc3679d2c
+source: a5e400b4e0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![MIDI 설정 페이지: 입력 장치, 마스터 동기화가 있는 출력 장치, 외부 동기화](/assets/img/wiki/settings-midi.webp)
@@ -96,7 +96,7 @@ MPE는 첫 단계에 있습니다. MPE 컨트롤러는 노트마다 자기 피�
 
 - 녹음된 노트는 각각 값을 하나씩만 유지합니다. 벤드는 미세 피치로, 음색은 Mod X로, 가장 강한 압력은 Mod Y로 남습니다. 곡선은 아닙니다.
 - 내장 악기 중에서는 Sampler와 내장 신스가 이 값을 따릅니다.
-- 서드파티 플러그인은 플러그인 창의 `래퍼 설정`에서 `MIDI` 아래의 `MPE`가 켜져 있을 때 MPE를 받습니다. 그러면 노트마다 자기 MIDI 채널, 2번부터 16번으로 나갑니다.
+- 서드파티 플러그인은 플러그인 창의 `플러그인 옵션`에서 `MIDI` 아래의 `MPE`가 켜져 있을 때 MPE를 받습니다. 그러면 노트마다 자기 MIDI 채널, 2번부터 16번으로 나갑니다.
 - 실제 MPE 컨트롤러로는 아직 시험해 보지 않았습니다.
 
 ## MIDI Map Mode와 Key Map Mode

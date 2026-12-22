@@ -1,5 +1,5 @@
 ---
-source: 1dc3679d2c
+source: a5e400b4e0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Die MIDI-Seite der Einstellungen: Eingabegeräte, Ausgabegeräte mit Master-Sync und externer Sync](/assets/img/wiki/settings-midi.webp)
@@ -96,7 +96,7 @@ MPE ist in einer ersten Stufe. Ein MPE-Controller spielt jede Note mit eigenem P
 
 - Eine aufgenommene Note behält von jedem einen Wert: ihr Bend als Fine pitch, ihr Timbre als Mod X und ihren stärksten Druck als Mod Y. Es ist keine Kurve.
 - Von den eingebauten Instrumenten folgen der Sampler und der eingebaute Synth diesen Werten.
-- Ein Fremd-Plugin erhält MPE, wenn `MPE` unter `MIDI` in den `Wrapper-Einstellungen` des Plugin-Fensters an ist. Jede Note geht dann auf einem eigenen MIDI-Kanal hinaus, 2 bis 16.
+- Ein Fremd-Plugin erhält MPE, wenn `MPE` unter `MIDI` in den `Plugin-Optionen` des Plugin-Fensters an ist. Jede Note geht dann auf einem eigenen MIDI-Kanal hinaus, 2 bis 16.
 - Es wurde noch nicht mit einem echten MPE-Controller ausprobiert.
 
 ## MIDI Map Mode und Key Map Mode

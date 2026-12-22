@@ -1296,6 +1296,20 @@ void Workspace::removeDockedFrame (juce::Component& frame)
                         dockedFrames.end());
 }
 
+void Workspace::fitDockedWindows()
+{
+    // (not while the main window is being built or is tiny: a window restored with the project keeps its size)
+    if (getWidth() < 240 || getHeight() < 160 || ! isShowing())
+        return;
+    std::vector<juce::Component::SafePointer<juce::Component>> windows (dockedFrames.begin(), dockedFrames.end());
+    for (auto& e : editorWindowList)
+        if (e->window != nullptr)
+            windows.emplace_back (e->window.getComponent());
+    for (auto& w : windows)
+        if (w != nullptr && w->isVisible())
+            fitDockedWindow (*w);
+}
+
 juce::Rectangle<int> Workspace::placeForDockedFrame (int width, int height) const
 {
     // FL opens a plugin window near the top-left of the workspace, the next one a step down and right
@@ -1756,6 +1770,13 @@ void Workspace::resized()
 {
     if (getWidth() <= 0 || getHeight() <= 0)
         return;
+    // round 191t: the docked plugin and editor windows fit the new size (shrunk when they can be, title bar and close button
+    // inside), after the panels' layout below
+    struct FitDocked
+    {
+        Workspace& w;
+        ~FitDocked() { w.fitDockedWindows(); }
+    } fitDocked { *this };
 
     if (! layoutReady)
     {

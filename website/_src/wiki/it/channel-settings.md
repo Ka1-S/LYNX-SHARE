@@ -1,17 +1,17 @@
 ---
-source: 0187b1eda6
+source: 9984128a33
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
-Ogni canale del [Channel Rack](/wiki/channel-rack/) ha una finestra di impostazioni. Una barra in alto contiene i controlli del canale. Le schede a sinistra della barra scelgono una pagina: quella dello strumento, `Inviluppo / strumento` per il Sampler e il sintetizzatore, e `Varie`, la pagina con la chiave inglese. Ogni canale ha una sola finestra. Il suo titolo è il nome del canale con il suo insert del Mixer tra parentesi.
+Ogni canale del [Channel Rack](/wiki/channel-rack/) ha una finestra di impostazioni. Una barra in alto contiene i controlli del canale. Le schede a sinistra della barra scelgono una pagina: quella dello strumento, `Impostazioni inviluppo / strumento` per il Sampler e il sintetizzatore, e `Funzioni varie`, la pagina con la chiave inglese. Ogni canale ha una sola finestra. Il suo titolo è il nome del canale con il suo insert del Mixer tra parentesi.
 
 ## Aprirla
 
 - Fai clic sul pulsante con il nome del canale nel Channel Rack. Fai di nuovo clic per chiudere la finestra.
 - Fai clic con il tasto destro sul nome del canale. Un canale Sampler ha `Impostazioni del sampler (intonazione, inviluppo, reverse)...`, il sintetizzatore ha `Impostazioni del synth (oscillatori, inviluppo, filtro)...` e gli altri canali con una finestra hanno `Impostazioni del canale...`.
-- `Funzioni varie (polifonia, gruppi di taglio, arpeggiatore)...` nello stesso menu apre la finestra sulla pagina `Varie`. Funziona per ogni canale.
+- `Funzioni varie (polifonia, gruppi di taglio, arpeggiatore)...` nello stesso menu apre la finestra sulla pagina `Funzioni varie`. Funziona per ogni canale.
 - Trascina un sample sul rack: si apre la finestra del nuovo canale. Tieni premuto `Alt` mentre lo rilasci per lasciarla chiusa.
 
-Un canale con un plugin ospitato apre invece la finestra del plugin. Per un canale così, `Miscellaneous functions...` apre una finestra con la sola pagina `Varie`.
+Un canale con un plugin ospitato apre invece la finestra del plugin. Per un canale così, `Funzioni varie...` apre una finestra con la sola pagina `Funzioni varie`.
 
 `Vista › Allinea tutti gli editor dei canali` (`Shift+F12`) sposta ogni finestra di canale aperta nella posizione di quella attiva. Nei layout a lancio di clip e Semplice la voce si trova in `Vista › Finestre e strumenti`.
 
@@ -47,12 +47,12 @@ Fai clic con il tasto destro sulla barra del titolo per rinominare il canale. `S
 
 | Scheda | Mostrata per | Cosa contiene |
 |---|---|---|
-| `Sample` | Canali Sampler e canali di clip audio | Il sample e come viene riprodotto (vedi sotto) |
-| `Plugin` | Altri strumenti integrati | Le impostazioni dello strumento |
-| `Inviluppo / strumento` | Il Sampler e il sintetizzatore | Gli inviluppi di filtro e di intonazione e gli LFO |
-| `Opzioni del plugin` | Fruity Slicer e alcuni altri motori FL, al posto di `Inviluppo / strumento` | Gli inviluppi e gli LFO della voce (Panning, Volume, Mod X, Mod Y, Pitch) e il suo filtro |
+| `Impostazioni del sample` | Canali Sampler e canali di clip audio | Il sample e come viene riprodotto (vedi sotto) |
+| `Editor del plugin` | Altri strumenti integrati | Le impostazioni dello strumento |
+| `Impostazioni inviluppo / strumento` | Il Sampler e il sintetizzatore | Gli inviluppi di filtro e di intonazione e gli LFO |
+| `Opzioni del plugin` | Fruity Slicer e alcuni altri motori FL, al posto di `Impostazioni inviluppo / strumento` | Gli inviluppi e gli LFO della voce (Panning, Volume, Mod X, Mod Y, Pitch) e il suo filtro |
 | `Matrice di modulazione` | Braid | Quale inviluppo, LFO o sorgente MIDI muove quale manopola di Braid, e di quanto |
-| `Varie` | Ogni canale | Livelli, polifonia, tempo, tracking, gruppi di taglio, arpeggiatore, echo delay |
+| `Funzioni varie` | Ogni canale | Livelli, polifonia, tempo, tracking, gruppi di taglio, arpeggiatore, echo delay |
 
 La finestra del Sampler mantiene una sola dimensione su tutte le sue schede. Le altre finestre assumono la dimensione della scheda che mostrano.
 
@@ -83,10 +83,10 @@ Il canale di una clip audio non ha il gruppo `Riproduzione` né gli extra di LYN
 | `Polifonia` | `Max` (il massimo di note contemporanee), `Slide` (il tempo di glide), `Porta` e `Mono` |
 | `Tempo` | `Gate` (le note lunghe vengono tagliate a questa lunghezza), `Shift` (ritarda le note, fino a uno step), `Swing` e `Full porta` |
 | `Tracking` | `Vol` o `Tonalità`, poi `Pan`, `Mod X`, `Mod Y` e `Medi`: come la velocity o la tonalità della nota muovono questi valori |
-| `Gruppo` | `Gruppo`, `Tagliato da` e `Taglia se stesso`. Una nota di questo canale ferma i canali tagliati dal suo gruppo. `Taglia se stesso` è lo stesso interruttore di `Taglia se stesso` nella pagina Sample |
-| `Arpeggiatore` | La direzione (`Off`, `Up`, `Down`, `Su e giù`, `Casuale`, `Su e giù (ripete gli estremi)`), il tempo dello step, l'accordo, `Slide` e le manopole `Estensione`, `Gate` e `Ripetizioni` |
+| `Gruppo` | Due caselle numeriche, `Taglia` (il gruppo che questo canale taglia) e `Da` (il gruppo che taglia questo canale), e `Taglia se stesso`. Una nota di questo canale ferma i canali la cui casella `Da` contiene il gruppo della sua casella `Taglia`. `Taglia se stesso` è lo stesso interruttore di `Taglia se stesso` nella pagina Sample |
+| `Arpeggiatore` | Sei pulsanti di direzione nel titolo della sezione (`Off`, `Up`, `Down`, `Su e giù`, `Su e giù (ripete gli estremi)`, `Casuale`), le manopole `Tempo` (tempo dello step) e `Gate`, le caselle numeriche `Estensione` e `Ripetizioni`, `Slide` e l'elenco `Accordo` |
 | `Echo delay / fat mode` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Pitch`, `Tempo`, `Echi`, `Ping pong` e `Fat mode` |
-| `Nota fondamentale` | `Ripristina` (a C5), `Attiva il pitch principale`, `Aggiungi al tasto`, `Intonaz. fine` e una tastiera per scegliere la nota fondamentale |
+| `Nota fondamentale` | `Ripristina` (a C5), `Attiva il pitch principale`, `Aggiungi al tasto`, il cursore `Intonaz. fine` (dal centro) e una tastiera per scegliere la nota fondamentale |
 
 ## Vedi anche
 

@@ -47,10 +47,30 @@ struct Host
     std::function<void()> close;                 // Esc / ×: the project behind stays
     bool showAtStart = false;
     std::function<void (bool)> setShowAtStart;
+    // Round 191u (round 2, item b1; extra startPage.suggestions): the "Did you know" strip under the two panels, three
+    // of LYNX's own features (core/FeatureMap.h pickCards), each with Try it and ×. `tryIt` runs one (the page has closed
+    // by then), `closeSuggestion` never shows it again; the tick "Show suggestions on the start page" calls
+    // `setSuggestionsOn`. Empty `suggestions` or `suggestionsOn` false: no strip (the tick stays while the extra is on).
+    struct Suggestion
+    {
+        juce::String id, title, line;
+        bool canTry = true;
+    };
+    std::vector<Suggestion> suggestions;
+    std::function<void (const juce::String& id)> tryIt, closeSuggestion;
+    bool suggestionsShown = false; // the extra is on (the tick is offered)
+    bool suggestionsOn = true;     // the tick
+    std::function<void (bool)> setSuggestionsOn;
     std::int64_t nowMs = 0;                       // (shots: a fixed "now"; 0 = the clock)
 };
 
 inline constexpr int cardWidth = 900, cardHeight = 600;
+inline constexpr int suggestionsHeight = 112; // (round 191u: the strip adds this much to the card's height)
+// the card's height for `host` (with or without the strip)
+int cardHeightFor (const Host& host);
+// round 191u (checks and shots): the strip's cards as shown (titles), and a click on one's Try it / ×
+juce::StringArray suggestionsForSnapshot (juce::Component& cardOrOverlay);
+void clickSuggestionForSnapshot (juce::Component& cardOrOverlay, int index, bool close);
 
 // The card over a dimmed window (the caller adds it over its whole area); Esc = close
 std::unique_ptr<juce::Component> makeOverlay (Host host);

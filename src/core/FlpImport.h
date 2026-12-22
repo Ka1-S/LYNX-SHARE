@@ -7,6 +7,7 @@
 
 #include "core/MissingFiles.h"
 #include "core/Song.h"
+#include "core/FlVoiceSettings.h"
 #include "flp/Flp.h"
 
 namespace lynx
@@ -113,6 +114,16 @@ void synthFilterFromChannel (int modX, int modY, int type, float& cutoffHz, floa
 
 // Octaves the FL cutoff envelope (amount ±128 in Mod X units) shifts from the channel's Mod X.
 float filterEnvelopeOctaves (int modX, int type, int amount);
+
+// Round 191v: FL's Envelope / instrument page on a LYNX Sampler that does not run FL's voice yet (SamplerSettings::flChannel
+// empty): its own volume envelope (attack, decay, sustain, release), filter, cutoff / pitch envelopes and LFOs written as
+// FL's five articulators, Mod X / Mod Y and filter type — the inverse of the import's mapping above, so a page that shows
+// them and is then edited keeps what the channel did. What LYNX has at its defaults stays at the plugins' defaults (FL's
+// own new Sampler: envelopes off, the volume record's flag 4 and release tension -101, Mod X 100 %, Fast LP).
+flvoice::Settings flVoiceFromLynxSampler (const SamplerSettings& s);
+// The 90 values of SamplerSettings::flChannel for `v` (five 17-value records, Mod X, Mod Y, the type, PPQ 96, the pan law:
+// 2 = triangular, else 0)
+std::vector<std::int32_t> flChannelFromVoice (const flvoice::Settings& v, bool triangular);
 
 // A pad of an FL drum sampler (FPC and similar) that becomes its own channel.
 struct DrumPad

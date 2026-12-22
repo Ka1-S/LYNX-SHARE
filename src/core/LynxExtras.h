@@ -99,7 +99,7 @@ inline constexpr Item items[] = {
     // round 190oq (issue #246): the rack is hidden when the mode comes on but opens again (F6), as FL keeps an instrument
     // track's channel in its rack
     { "layout.trackOnly", TR_NOOP ("Playlist"), TR_NOOP ("Track-only mode (1 track = 1 instrument, the Channel rack hidden)"),
-      TR_NOOP ("In the Pattern layout every instrument you add gets its own instrument track, whose pencil places that instrument's own pattern. The Channel rack is hidden when the mode comes on; F6 still opens it, listing the same instruments, each playing through its track's mixer track. Also in View › Layout style."),
+      TR_NOOP ("In the Pattern layout every instrument you add gets its own instrument track, whose pencil places that instrument's own pattern. The Channel rack is hidden when the mode comes on; F6 still opens it, listing the same instruments, each playing through its track's mixer track. Also in View › Layout."),
       "ui-options.txt:trackOnly" },
     // PR #344 (FKHR26; FL 2026 checked in round 190so: FL follows "Edit patterns in", default Automatic)
     { "playlist.alwaysPianoRoll", TR_NOOP ("Playlist"), TR_NOOP ("Pattern clips always open the Piano Roll"),
@@ -549,6 +549,37 @@ inline constexpr Item items[] = {
     { "plugins.formatInTitle", TR_NOOP ("Plugins"), TR_NOOP ("Plugin format in plugin window titles (LYNX)"),
       TR_NOOP ("A third-party plugin's window title says its format after its name, as \"Compressor [VST3]\" (VST2, VST3, CLAP, LV2 or AU; \"32-bit\" for a plugin in the 32-bit bridge). FL Studio shows no format: switch this off for FL's titles. Its only switch is here."),
       "ui-options.txt:pluginFormatInTitle" },
+    // round 191u (item d2, core/Discover.h): visual only, on by default; FL's docked plugin windows have no such button
+    { "plugins.popOutButton", TR_NOOP ("Plugins"), TR_NOOP ("Pop-out button on docked plugin windows (LYNX)"),
+      TR_NOOP ("A docked plugin window's title strip has a button that pops it out into a window of its own, which you can move anywhere, even outside LYNX; a popped-out window's header has one to dock it back. FL Studio has only its menu's Detached item, which stays. Its only switch is here."),
+      "ui-options.txt:pluginPopOutButton" },
+    // round 191u (items c1, c2, e1; owner decision O6, core/Discover.h): off by default, on in FL-exact
+    { "menus.flExact", TR_NOOP ("Windows"), TR_NOOP ("FL-exact menus"),
+      TR_NOOP ("Puts the menu bar back as it was before LYNX's own sections: Layout style in the middle of View, Welcome... in Help without Work like or What LYNX can do, and no LYNX SHARE groups in Add, Options, Tools and File › Export. The FL-exact button turns it on. Its only switch is here."),
+      "ui-options.txt:menusFlExact" },
+    // round 191u (round 2, item a1; owner decision O2): visual, on by default, off in FL-exact
+    { "toolbar.searchField", TR_NOOP ("Toolbar"), TR_NOOP ("Search field for the command palette (LYNX)"),
+      TR_NOOP ("The command palette's magnifier becomes a field reading \"Search ( ? )\" where the toolbar has room, so it is easy to find; a click or ? opens the palette. Off: the magnifier alone. Its only switch is here."),
+      "ui-options.txt:toolbarSearchField" },
+    // round 191u (round 2, item b1): visual, on by default; FL-exact and FL-exact menus leave it out
+    { "menus.lynxCategory", TR_NOOP ("Plugins"), TR_NOOP ("LYNX SHARE group in the Add and slot menus (LYNX)"),
+      TR_NOOP ("The Add menu, the Channel rack's + and the mixer slot menus start with a LYNX SHARE group of LYNX's own instruments and effects, which also stay in their usual folders; the Plugin picker lists the instruments under LYNX SHARE. Its only switch is here."),
+      "ui-options.txt:menusLynxCategory" },
+    // round 191u (round 2, item b1): visual, on by default, off in FL-exact
+    { "startPage.suggestions", TR_NOOP ("Windows"), TR_NOOP ("\"Did you know\" cards on the start page (LYNX)"),
+      TR_NOOP ("The start page shows three of LYNX's own features under the recent projects, each with Try it and a close button, three others at the next start, and offers \"Choose a layout\" among the ways to start. Also the tick \"Show suggestions on the start page\" hides the cards."),
+      "ui-options.txt:startPageSuggestions" },
+    // round 191u (round 3, item c3; owner decision O1): visual, on by default in every layout, off in FL-exact
+    { "toolbar.layoutSwitch", TR_NOOP ("Toolbar"), TR_NOOP ("Layout switch beside the menus (LYNX)"),
+      TR_NOOP ("A small button right of the menus names the layout in use (Pattern, Clip-launch or Simple); a click offers the three layouts and Work like. It hides when the window is too narrow for it. Also in View, the first row."),
+      "ui-options.txt:toolbarLayoutSwitch" },
+    // round 191u (round 3, items c4 and f1): notices, on by default, off in FL-exact
+    { "tips.layoutSuggest", TR_NOOP ("Windows"), TR_NOOP ("Suggest the Clip-launch layout to Ableton Live users (LYNX)"),
+      TR_NOOP ("When a Live set is opened, or Live's keys are pressed, in the Pattern or Simple layout, a notice offers the Clip-launch layout; at most twice, a week apart, never while playing. Also its own Don't suggest again, and Help › Show tips and hints."),
+      "ui-options.txt:tipsLayoutSuggest" },
+    { "tips.didYouKnow", TR_NOOP ("Windows"), TR_NOOP ("\"Did you know\" tips while you work (LYNX)"),
+      TR_NOOP ("When what you do shows that one of LYNX's own features would help (a third instrument added: Helix), a notice names it: one tip a session at most, never in the first ten minutes or while playing, and each tip only once. Also No more tips on the tip, and Help › Show tips and hints."),
+      "ui-options.txt:tipsDidYouKnow" },
     // issue #501 (round 190yr, ui/Motion.h smoothView): visual only, on by default and in FL-exact (FL's animations glide too)
     { "appearance.smoothView", TR_NOOP ("Appearance"), TR_NOOP ("The wheel's zoom and scroll glide into place"),
       TR_NOOP ("In the Playlist and the Piano roll a notch of the wheel scrolls, and Ctrl+wheel zooms, with a short ease-out instead of a jump, so the eye keeps its place. The Playlist's zoom glides where its window is drawn with the GPU (elsewhere it jumps, to keep drawing light). Off: both jump at once. Also switched off, with every other interface animation, by Settings › General › Animations."),
@@ -612,6 +643,10 @@ inline constexpr Item items[] = {
     { "files.mp3Gapless", TR_NOOP ("Files"), TR_NOOP ("Gapless MP3 (trim encoder delay)"),
       TR_NOOP ("MP3 samples added from now on play without the encoder's delay and the silent header frame, as most players and Ableton Live play them: about 51 ms earlier than in FL Studio, which keeps that delay. Projects already made keep their timing. Its only switch is here."),
       "ui-options.txt:mp3GaplessNew" },
+    // round 191s (Discord: a take LYNX "could not create" in Documents, core/WriteBlock.h): on by default, a dialog only
+    { "files.explainBlockedWrites", TR_NOOP ("Files"), TR_NOOP ("Explain blocked recordings, saves and exports (LYNX)"),
+      TR_NOOP ("On by default: when the system does not let LYNX write a recording, a project or an export, a window says why in plain words and what to do. On Windows it names Controlled folder access (Windows Security › Ransomware protection), the usual cause, and has buttons to open Windows Security or choose another folder. Off: a short message with the reason, as before. Its only switch is here."),
+      "ui-options.txt:explainBlockedWrites" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },

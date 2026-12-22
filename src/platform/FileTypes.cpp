@@ -6,6 +6,10 @@
 #include "platform/Paths.h"
 
 #include <juce_core/juce_core.h>
+#include <juce_events/juce_events.h>
+
+#include <atomic>
+#include <thread>
 
 #if JUCE_WINDOWS
  #include <windows.h>
@@ -218,6 +222,82 @@ void registerFileTypes()
     // Explorer caches icons per type: tell it the association changed
     SHChangeNotify (SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
    #endif
+}
+
+namespace
+{
+std::atomic<int> opensPending { 0 };
+
+std::function<bool (const juce::String&)>& systemOpenStandIn()
+{
+    static std::function<bool (const juce::String&)> standIn;
+    return standIn;
+}
+
+// the shell asked to open `target` on this thread (juce::Process::openDocument's call on Windows)
+bool openNow (const juce::String& target)
+{
+    if (auto& standIn = systemOpenStandIn())
+        return standIn (target);
+    return juce::Process::openDocument (target, {});
+}
+
+bool openOffThread (const juce::String& target, std::function<void()> failed)
+{
+   #if JUCE_WINDOWS
+    ++opensPending;
+    // (a thread per open: they are rare, a user's click each, and the shell may keep one waiting for seconds)
+    std::thread ([target, failed = std::move (failed)]() mutable {
+        const auto com = CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        const auto ok = openNow (target);
+        if (SUCCEEDED (com))
+            CoUninitialize();
+        if (! ok && failed)
+            juce::MessageManager::callAsync (std::move (failed));
+        --opensPending;
+    }).detach();
+    return true;
+   #else
+    const auto ok = openNow (target);
+    if (! ok && failed)
+        failed();
+    return true;
+   #endif
+}
+} // namespace
+
+bool openWithSystem (const juce::File& fileOrFolder, std::function<void()> failed)
+{
+    if (! fileOrFolder.exists())
+        return false;
+    return openOffThread (fileOrFolder.getFullPathName(), std::move (failed));
+}
+
+bool openLinkWithSystem (const juce::String& url)
+{
+    if (url.trim().isEmpty())
+        return false;
+    auto u = juce::URL (url.trim()).toString (true);
+    if (u.containsChar ('@') && ! u.containsChar (':')) // (as juce::URL::launchInDefaultBrowser)
+        u = "mailto:" + u;
+    return openOffThread (u, {});
+}
+
+bool openAddressWithSystem (const juce::String& address)
+{
+    if (address.trim().isEmpty())
+        return false;
+    return openOffThread (address, {});
+}
+
+int systemOpensPending() noexcept
+{
+    return opensPending.load();
+}
+
+void setSystemOpenForTest (std::function<bool (const juce::String&)> standIn)
+{
+    systemOpenStandIn() = std::move (standIn);
 }
 
 bool showFileProperties (const juce::File& file)

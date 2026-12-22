@@ -97,7 +97,7 @@ MPE is at a first stage. An MPE controller plays each note with its own pitch be
 
 - A recorded note keeps one value of each: its bend as fine pitch, its timbre as Mod X and its strongest pressure as Mod Y. It is not a curve.
 - Of the built-in instruments, the Sampler and the built-in synth follow these values.
-- A third-party plugin receives MPE when `MPE` is on under `MIDI` in the plugin window's `Wrapper settings`. Each note then goes out on its own MIDI channel, 2 to 16.
+- A third-party plugin receives MPE when `MPE` is on under `MIDI` in the plugin window's `Plugin options`. Each note then goes out on its own MIDI channel, 2 to 16.
 - It has not been tried with a real MPE controller yet.
 
 ## MIDI Map Mode and Key Map Mode

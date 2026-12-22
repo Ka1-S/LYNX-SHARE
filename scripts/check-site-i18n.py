@@ -83,18 +83,32 @@ def app_dict(lid):
             if un(m.group(2)) in out and out[un(m.group(2))] != out[un(m.group(1))]:
                 ALIASES.setdefault(lid, {})[out[un(m.group(1))]] = out[un(m.group(2))]
             out.setdefault(un(m.group(2)), out[un(m.group(1))])
+    # round 191aa: a key with a context ("@cut group: Cut") is the same English label shown in one place with its own
+    # translation; a page quoting that label ("Cut") may use either translation (same_labels: only where the page's own
+    # label is not already the English page's)
+    for k in [k for k in out if isinstance(k, str) and k.startswith("@") and ": " in k]:
+        text = k.split(": ", 1)[1]
+        if out[k] != out.get(text, text):
+            CONTEXT_ALIASES.setdefault(lid, {}).setdefault(out[k], set()).add(out.get(text, text))
     return out
 
 
 ALIASES = {}        # language id -> {translation of a display-table key: translation of the key its English text also is}
+CONTEXT_ALIASES = {}  # language id -> {translation of a "@context: label" key: {translations of the label without context}}
 
 
 def same_labels(lid, ecode, tcode):
     """The labels of a translated body match the English page's (round 190sc: through ALIASES)."""
     if ecode == tcode:
         return True
-    alias = ALIASES.get(lid, {})
-    return [sum((Counter({alias.get(k, k): v}) for k, v in c.items()), Counter()) for c in tcode] == ecode
+    alias, ctx = ALIASES.get(lid, {}), CONTEXT_ALIASES.get(lid, {})
+
+    def one(k, e):
+        if k in e:
+            return k
+        return next((x for x in [alias.get(k)] + sorted(ctx.get(k, ())) if x in e), alias.get(k, k))
+    return len(tcode) == len(ecode) and all(sum((Counter({one(k, e): v}) for k, v in c.items()), Counter()) == e
+                                            for c, e in zip(tcode, ecode))
 
 
 HEADS = 0           # app_dict key of the index label() builds: head of a label -> the labels that start with it

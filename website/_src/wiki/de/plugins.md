@@ -1,5 +1,5 @@
 ---
-source: 5a97182144
+source: 62388954ca
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Der untere Teil des Plugin-Managers mit dem Hinweis, dass jede Plugin-Datei in einem separaten Prozess geprüft wird](/assets/img/wiki/plugin-manager-scan.webp)
@@ -73,7 +73,7 @@ Ein Plugin, das in LYNX SHARE abstürzt, wird abgeschaltet, und auch seine Meldu
 
 ## 32-Bit-Plugins (nur Windows)
 
-Unter Windows laufen 32-Bit-VST2- und -VST3-Plugins über eine Bridge (`LYNX-bridge32.exe`). Die Bridge fügt keine Latenz hinzu. Die Kosten pro Block sind gering: Auf einem Test-PC rund 0,02 bis 0,03 ms mehr pro Block mit 256 Samples als im eigenen Prozess von LYNX SHARE, genauso viel wie ein 64-Bit-Plugin in einem separaten Prozess. Ein Plugin, das darin abstürzt, hält von selbst an, während LYNX SHARE weiterspielt. Der Editor eines gebridgten Plugins öffnet sich in einem eigenen Fenster und lässt sich weder andocken noch anheften. Sind von einem Plugin sowohl ein 32-Bit- als auch ein 64-Bit-Build installiert, wählt `Bitbreite` unter `Wrapper-Einstellungen` im Plugin-Fenster, welcher geladen wird.
+Unter Windows laufen 32-Bit-VST2- und -VST3-Plugins über eine Bridge (`LYNX-bridge32.exe`). Die Bridge fügt keine Latenz hinzu. Die Kosten pro Block sind gering: Auf einem Test-PC rund 0,02 bis 0,03 ms mehr pro Block mit 256 Samples als im eigenen Prozess von LYNX SHARE, genauso viel wie ein 64-Bit-Plugin in einem separaten Prozess. Ein Plugin, das darin abstürzt, hält von selbst an, während LYNX SHARE weiterspielt. Der Editor eines gebridgten Plugins öffnet sich in einem eigenen Fenster und lässt sich weder andocken noch anheften. Sind von einem Plugin sowohl ein 32-Bit- als auch ein 64-Bit-Build installiert, wählt `Bitbreite` unter `Plugin-Optionen` im Plugin-Fenster, welcher geladen wird.
 
 ## Plugin-Leistungsmonitor
 
@@ -91,7 +91,7 @@ Unter Windows laufen 32-Bit-VST2- und -VST3-Plugins über eine Bridge (`LYNX-bri
 
 ## Die Ausgänge eines Instruments an getrennte Inserts senden
 
-Ein Instrument-Plugin mit mehreren Ausgängen kann jeden Ausgang auf einem eigenen Mixer-Insert spielen. Klicke im Fenster des Plugins auf `Wrapper-Einstellungen` und dann auf den Tab `Verarbeitung`. Unter `Verbindungen` hat jeder Ausgang ein Licht, das ihn ein- oder ausschaltet, und eine Zahl: auf dem wievielten Insert nach dem eigenen Insert des Channels er spielt. `Ausgänge automatisch zuordnen` gibt jedem Ausgang das nächste Insert, und `Reset` stellt die Standardwerte wieder her.
+Ein Instrument-Plugin mit mehreren Ausgängen kann jeden Ausgang auf einem eigenen Mixer-Insert spielen. Klicke im Fenster des Plugins auf `Plugin-Optionen` und dann auf den Tab `Verarbeitung`. Unter `Verbindungen` hat jeder Ausgang ein Licht, das ihn ein- oder ausschaltet, und eine Zahl: auf dem wievielten Insert nach dem eigenen Insert des Channels er spielt. `Ausgänge automatisch zuordnen` gibt jedem Ausgang das nächste Insert, und `Reset` stellt die Standardwerte wieder her.
 
 ## Die eigenen Plugins von FL Studio
 
@@ -142,7 +142,7 @@ Ist ein Effekt gar nicht installiert, übernimmt ein LYNX-SHARE-Effekt mit derse
 - Der Monitor misst nur, solange sein Fenster offen ist.
 - Solange das Fenster eines Plugins den Fokus hat, spielt eine Taste, die das Plugin nicht nutzt, das Tastatur-Klavier. Ist unter Windows der Tastatur-Button in der Kopfzeile des Fensters aus, verarbeitet LYNX SHARE Tasten vor dem Plugin, auch Tastenkürzel.
 - Das eigene Parametermenü eines VST3-Plugins beginnt mit Einträgen von LYNX SHARE, etwa `Automationsclip erstellen`. Siehe [Automation](/wiki/automation/).
-- `MPE` unter `MIDI` in den `Wrapper-Einstellungen` eines Plugins sendet jede Note auf einem eigenen MIDI-Kanal. Siehe [MIDI-Controller](/wiki/midi-controllers/).
+- `MPE` unter `MIDI` in den `Plugin-Optionen` eines Plugins sendet jede Note auf einem eigenen MIDI-Kanal. Siehe [MIDI-Controller](/wiki/midi-controllers/).
 - Fehlende Instrumente werden noch nicht ersetzt. Ein fehlendes Instrument-Plugin wird zu einem eingebauten Synth, der nach dem Channel-Namen gewählt wird.
 
 ## Verwandt

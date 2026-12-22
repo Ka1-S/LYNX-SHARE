@@ -1,4 +1,5 @@
 #include "engine/ProjectFile.h"
+#include "core/NoteFinePitch.h"
 
 #include <cstring>
 #include "engine/SafeText.h"
@@ -2325,6 +2326,13 @@ juce::var channelToVar (const ChannelDef& c)
 
         writeEnvelopes (*synth, c.synth.filterEnv, c.synth.pitchEnv);
         writeLfos (*synth, c.synth.lfo);
+        if (c.synth.flVoiceOn) // (round 191v: FL's voice page; absent = off, as every project before)
+        {
+            juce::Array<juce::var> fl;
+            for (auto v : c.synth.flVoice)
+                fl.add ((int) v);
+            synth->setProperty ("flVoice", fl);
+        }
         o->setProperty ("synthSettings", juce::var (synth.release()));
     }
 
@@ -2453,6 +2461,8 @@ juce::var channelToVar (const ChannelDef& c)
             for (auto v : c.sampler.flChannel)
                 fl.add ((int) v);
             sampler->setProperty ("flChannel", fl);
+            if (c.sampler.flVoiceLynxLevels)
+                sampler->setProperty ("flVoiceLynxLevels", true); // (round 191v; absent = false: FL's own levels)
         }
         writeEnvelopes (*sampler, c.sampler.filterEnv, c.sampler.pitchEnv);
         writeLfos (*sampler, c.sampler.lfo);
@@ -2777,6 +2787,12 @@ ChannelDef channelFromVar (const juce::var& c, const Song& song)
 
         readEnvelopes (s, def.synth.filterEnv, def.synth.pitchEnv);
         readLfos (s, def.synth.lfo);
+        if (auto* fl = s["flVoice"].getArray(); fl != nullptr && fl->size() == (int) def.synth.flVoice.size())
+        {
+            def.synth.flVoiceOn = true;
+            for (int i = 0; i < fl->size(); ++i)
+                def.synth.flVoice[(std::size_t) i] = (std::int32_t) (int) (*fl)[i];
+        }
     }
 
     if (const auto& s = c["samplerSettings"]; s.isObject())
@@ -2874,6 +2890,7 @@ ChannelDef channelFromVar (const juce::var& c, const Song& song)
         if (auto* fl = s["flChannel"].getArray(); fl != nullptr && (fl->size() == 89 || fl->size() == 90))
             for (const auto& v : *fl)
                 def.sampler.flChannel.push_back ((std::int32_t) (int) v);
+        def.sampler.flVoiceLynxLevels = ! def.sampler.flChannel.empty() && (bool) s.getProperty ("flVoiceLynxLevels", false);
 
         if (const auto& filter = s["filter"]; filter.isArray() && filter.size() >= 2)
         {
@@ -4612,7 +4629,7 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
                     if (n.size() >= 8)
                     {
                         note.pan = juce::jlimit (-1.0f, 1.0f, (float) (double) n[5]);
-                        note.finePitch = juce::jlimit (-120.0f, 120.0f, (float) (double) n[6]);
+                        note.finePitch = finepitch::clampCents ((float) (double) n[6]); // (±1200 since round 191z)
                         note.muted = (bool) n[7];
                         note.slide = n.size() >= 9 && (bool) n[8];
                         note.porta = n.size() >= 10 && (bool) n[9];

@@ -1,4 +1,5 @@
 #include "ui/Downloader.h"
+#include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "engine/SafeText.h"
 
 // Round 190xa: see ui/Downloader.h. Only in builds with LYNX_DOWNLOADER (never in the Microsoft Store package).
@@ -18,6 +19,8 @@
 #include "ui/SettingsPages.h"
 #include "ui/Theme.h"
 #include "ui/WindowOwner.h"
+
+namespace juce { extern std::atomic<juce::uint32> lynxChildProcessStarts; } // (JUCE fix 510, round 191p: its own starts are counted too)
 
 #if JUCE_WINDOWS
  #include <windows.h>
@@ -160,6 +163,7 @@ public:
     {
         if (args.isEmpty() || started)
             return false;
+        juce::lynxChildProcessStarts.fetch_add (1, std::memory_order_relaxed); // (round 191p: the RAM readout lists the tree again)
        #if JUCE_WINDOWS
         // only a Windows program: a damaged or foreign file would make Windows show its own "unsupported 16-bit
         // application" box on the user's screen (a custom path pointing at anything, round 190xa's Windows run)
@@ -1058,7 +1062,7 @@ void offerJsRuntime (std::function<void (bool installed)> then)
     auto answered = [then] (int choice) {
         if (choice == 2)
         {
-            juce::URL (jsRuntimePage).launchInDefaultBrowser();
+            lynx::openLinkWithSystem (jsRuntimePage);
             then (false);
             return;
         }
@@ -1105,7 +1109,7 @@ void ensureReady (std::function<void (bool ready)> then)
     auto answered = [then, found] (int choice) {
         if (choice == 2)
         {
-            juce::URL (officialPage).launchInDefaultBrowser();
+            lynx::openLinkWithSystem (officialPage);
             then (false);
             return;
         }
@@ -1423,7 +1427,7 @@ public:
             removeOwnCopy();
             refresh (true);
         });
-        button (pageButton, "official", [] { juce::URL (officialPage).launchInDefaultBrowser(); });
+        button (pageButton, "official", [] { lynx::openLinkWithSystem (officialPage); });
         customButton.setButtonText (trd ("Use a custom path..."));
         clearButton.setButtonText (trd ("Stop using the custom path"));
         removeButton.setButtonText (trd ("Remove"));
@@ -1463,7 +1467,7 @@ public:
             removeOwnJsRuntime();
             refresh (true);
         });
-        button (jsPageButton, "jsOfficial", [] { juce::URL (jsRuntimePage).launchInDefaultBrowser(); });
+        button (jsPageButton, "jsOfficial", [] { lynx::openLinkWithSystem (jsRuntimePage); });
         jsRemoveButton.setButtonText (trd ("Remove"));
         jsPageButton.setButtonText (trd ("Open official page"));
         jsInstallButton.setTooltip (trd ("Gets the newest release of Deno from its official GitHub release, checked against its SHA-256 checksum"));

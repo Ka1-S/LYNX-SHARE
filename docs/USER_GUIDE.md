@@ -168,7 +168,8 @@ SHARE's own process again or use a larger buffer.
 
 ## Plugin windows that look too big, too small or cut off (Windows)
 
-Open the plugin's window, click the wrapper settings tab (the gear) and look at **Settings › GUI**, as in FL Studio:
+Open the plugin's window, click the **Plugin options** tab (the plug with a gear) and look at **Settings › GUI**, as
+in FL Studio:
 
 - **DPI aware (requires reloading the plugin)**, on by default: the plugin draws itself at your display's scale. Turn
   it off for an old plugin that looks tiny or blurry-wrong at 125-200 %: Windows then draws its window at 100 % and

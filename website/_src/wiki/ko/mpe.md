@@ -1,5 +1,5 @@
 ---
-source: 47827f9132
+source: 91be9d58ce
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 MPE(MIDI Polyphonic Expression)는 Seaboard, Linnstrument, Push 3처럼 노트마다 자기만의 벤드, 슬라이드, 압력을 갖게 해 줍니다. LYNX SHARE에 더해진 기능으로, FL Studio에는 MPE 스위치가 없습니다. LYNX SHARE는 MPE를 피아노 롤에 이미 있는 노트 속성에 매핑합니다.
@@ -25,7 +25,7 @@ MPE(MIDI Polyphonic Expression)는 Seaboard, Linnstrument, Push 3처럼 노트�
 3. 옆의 상자에서 멤버 채널을 `채널 2`부터 `Channels 2-16`까지 중에서 고릅니다. MPE 로어 존은 MIDI 채널 1을 마스터 채널로 쓰고, 2번부터의 채널은 각각 노트 하나씩에 씁니다.
 4. 연주합니다. [채널 랙](/wiki/channel-rack/)에서 이 값을 따르는 악기가 있는 채널을 선택하세요.
 
-Sampler와 LYNX SHARE의 내장 신스는 파인 피치, `Mod X`, `Mod Y`를 따릅니다. 서드파티 플러그인은 플러그인 창의 `래퍼 설정`에서 `MIDI` 아래의 `MPE`가 켜져 있을 때 MPE를 받습니다. 그러면 노트마다 자기 MIDI 채널, 2번부터 16번으로 나가며, 파인 피치는 그 채널의 피치 벤드로, `Mod X`는 CC 74로, `Mod Y`는 압력으로 전달됩니다. VST3 노트별 튜닝을 읽는 플러그인은 그 방식으로 피치를 받습니다.
+Sampler와 LYNX SHARE의 내장 신스는 파인 피치, `Mod X`, `Mod Y`를 따릅니다. 서드파티 플러그인은 플러그인 창의 `플러그인 옵션`에서 `MIDI` 아래의 `MPE`가 켜져 있을 때 MPE를 받습니다. 그러면 노트마다 자기 MIDI 채널, 2번부터 16번으로 나가며, 파인 피치는 그 채널의 피치 벤드로, `Mod X`는 CC 74로, `Mod Y`는 압력으로 전달됩니다. VST3 노트별 튜닝을 읽는 플러그인은 그 방식으로 피치를 받습니다.
 
 ## 녹음과 편집
 

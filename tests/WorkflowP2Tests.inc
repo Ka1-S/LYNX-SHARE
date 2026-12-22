@@ -48,7 +48,7 @@ TEST (p2_note_levels_roundtrip)
         setLevelValue (n, level, 0.25f);
         CHECK (std::abs (levelValue (n, level) - 0.25f) < 1e-5f);
     }
-    CHECK (std::abs (n.pan + 0.5f) < 1e-5f && std::abs (n.finePitch + 60.0f) < 1e-3f);
+    CHECK (std::abs (n.pan + 0.5f) < 1e-5f && std::abs (n.finePitch + 600.0f) < 1e-3f); // (lane 0.25 = -600 cents: FL's ±1200 since round 191z)
     setLevelValue (n, Level::velocity, 3.0f); // clamped
     CHECK (n.velocity == 1.0f);
     CHECK (levelIsBipolar (Level::pan) && ! levelIsBipolar (Level::velocity));

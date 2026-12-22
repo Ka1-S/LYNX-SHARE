@@ -9,6 +9,9 @@
 
 #include "core/ClipLauncher.h"
 #include "core/DemoSongs.h"
+#include "core/Discover.h"
+#include "core/FeatureMap.h"
+#include "ui/WindowOwner.h"
 #include "core/FirstSongTour.h"
 #include "ui/AudioCheck.h"
 #include "ui/ClipGridComponent.h" // (round 190yv: clipGridFillHintEnabled)
@@ -84,7 +87,7 @@ void MainComponent::setOnboardingForSnapshot (bool on)
 }
 
 // --- the welcome card ---------------------------------------------------------------------------------------------------
-void MainComponent::showWelcomeCard (bool firstRun)
+void MainComponent::showWelcomeCard (bool firstRun, bool reask)
 {
     if (setupOverlay != nullptr)
         return;
@@ -98,8 +101,8 @@ void MainComponent::showWelcomeCard (bool firstRun)
     }
     auto safe = juce::Component::SafePointer<MainComponent> (this);
     onboardui::WelcomeHost host;
-    host.choose = [safe, firstRun] (Choice choice) {
-        juce::MessageManager::callAsync ([safe, firstRun, choice] { // (the card's own button is still running)
+    host.choose = [safe, firstRun, reask] (Choice choice) {
+        juce::MessageManager::callAsync ([safe, firstRun, reask, choice] { // (the card's own button is still running)
             if (safe == nullptr)
                 return;
             safe->setupOverlay.reset();
@@ -112,6 +115,8 @@ void MainComponent::showWelcomeCard (bool firstRun)
                     updater::startAutomaticCheck();
             }
             safe->applyWelcomeChoice (choice);
+            if (reask && startpage::enabled()) // (round 191u c5: in place of the start page it came before)
+                safe->showStartPage();
             // round 190vg: the tour of the main windows, offered once after a first-run answer (not after Skip, nor with
             // "I'm new to making music": that one starts the first-song tour)
             if (firstRun && safe->persistent && choice != Choice::none && choice != Choice::newcomer)
@@ -170,6 +175,23 @@ void MainComponent::showWelcomeCard (bool firstRun)
         if (safe->persistent)
             updater::setAutomatic (on);
     };
+    if (reask) // round 191u (round 3, item c5): "Keep my setup" stores "keep"; nothing else changes
+    {
+        host.updatesShown = false;
+        host.keep = [safe] {
+            juce::MessageManager::callAsync ([safe] {
+                if (safe == nullptr)
+                    return;
+                safe->setupOverlay.reset();
+                onboarding::keepSetup (safe->onboard);
+                safe->saveOnboarding();
+                if (startpage::enabled())
+                    safe->showStartPage();
+                else if (safe->isShowing())
+                    safe->grabKeyboardFocus();
+            });
+        };
+    }
     setupOverlay = onboardui::makeWelcomeOverlay (std::move (host));
     addAndMakeVisible (*setupOverlay);
     setupOverlay->setBounds (getLocalBounds());
@@ -379,6 +401,17 @@ void MainComponent::showStartPage()
             });
         });
     };
+    // round 191u (round 2, item b1): the "Did you know" strip, and "Choose a layout" among the ways to start
+    addStartPageSuggestions (host);
+    host.tryIt = [closeThen] (const juce::String& id) {
+        closeThen ([id] (MainComponent& m) {
+            if (const auto* f = featuremap::find (id.toStdString()))
+                m.runTryIt (f->tryIt);
+        });
+    };
+    if (discover::startSuggestions)
+        host.tasks.push_back ({ tr ("Choose a layout"), tr ("Pattern, Clip-launch or Simple: pick the one that fits how you work."),
+                                [closeThen] { closeThen ([] (MainComponent& m) { m.showWelcomeCard (false); }); } });
     host.showAtStart = startpage::enabled();
     host.setShowAtStart = [safe] (bool on) {
         startpage::setEnabled (on);
@@ -424,6 +457,9 @@ void MainComponent::applyWelcomeChoice (Choice choice)
         setLayoutStyle (style); // (the runtime switch, as View › Layout style: F3 of the 190nj study)
         saveUiSettings();
     }
+    // round 191u (item d1, owner decision O5): the choice's plugin-window default (Live and the timeline DAWs float them)
+    if (onboarding::detachFor (choice) != engine.detachesNewPlugins())
+        setDetachNewPlugins (onboarding::detachFor (choice));
     switch (onboarding::starterFor (choice))
     {
         case onboarding::Starter::starterBeat:
@@ -459,6 +495,56 @@ void MainComponent::applyWelcomeChoice (Choice choice)
     if (! onboarding::next3 (choice).empty())
         showGettingStarted();
     updateEmptyHint();
+}
+
+void MainComponent::setDetachNewPlugins (bool on)
+{
+    engine.setDetachNewPlugins (on);
+    setEditorsDetached (on); // (round 190ev: LYNX's own editor windows follow FL's option too)
+    saveUiSettings();
+}
+
+// Round 191u (item c1): Help › Work like ▸. The welcome card's choice without its starters: the layout and the plugin
+// windows, remembered as the card's answer, and a hint naming both.
+void MainComponent::applyWorkLike (Choice choice)
+{
+    if (choice == Choice::none)
+        return;
+    onboarding::answer (onboard, choice);
+    onboard.next3Hidden = true; // (no Next-3 card: Help › Getting started still shows it)
+    saveOnboarding();
+    const auto style = onboarding::layoutFor (choice);
+    if (style == layoutstyle::Style::simple)
+        markSimpleWelcomeSeen (simpleWorkflow.get(), persistent);
+    if (style != layoutStyle || (style == layoutstyle::Style::simple && simpleWorkflow == nullptr))
+    {
+        setLayoutStyle (style);
+        saveUiSettings();
+    }
+    if (onboarding::detachFor (choice) != engine.detachesNewPlugins())
+        setDetachNewPlugins (onboarding::detachFor (choice));
+    if (platform::testMode())
+        platform::testModeLog ("work like " + juce::String (onboarding::choiceId (choice)) + ": layout " + juce::String ((int) style)
+                               + ", detach " + juce::String (engine.detachesNewPlugins() ? 1 : 0));
+    const auto who = tr (onboarding::workLikeTitle (choice)), layoutName = tr (discover::layoutShortName (style));
+    ui::postHint ({ engine.detachesNewPlugins() ? tr ("Now working like {0}: the {1} layout, and plugin windows float.", { who, layoutName })
+                                                : tr ("Now working like {0}: the {1} layout, and plugin windows stay docked.", { who, layoutName }),
+                    {} },
+                  5000);
+    updateEmptyHint();
+}
+
+juce::PopupMenu MainComponent::workLikeMenu()
+{
+    juce::PopupMenu menu;
+    const auto chosen = onboarding::chosen (onboard);
+    for (const auto c : onboarding::workLikeOrder)
+        menu.addItem (tr (onboarding::workLikeTitle (c)), true, c == chosen && onboarding::layoutFor (c) == layoutStyle,
+                      [safe = juce::Component::SafePointer<MainComponent> (this), c] {
+                          if (safe != nullptr)
+                              safe->applyWorkLike (c);
+                      });
+    return menu;
 }
 
 // --- Next: 3 things to try ----------------------------------------------------------------------------------------------
@@ -719,7 +805,7 @@ void MainComponent::startFirstSongTourAnywhere (bool ask)
     {
         juce::Component::SafePointer<MainComponent> safe (this);
         juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, tr ("First-song tour"),
-                                            tr ("The first-song tour runs in the Simple layout. Switch to it? (View › Layout style brings you back.)"),
+                                            tr ("The first-song tour runs in the Simple layout. Switch to it? (View › Layout brings you back.)"),
                                             tr ("Switch and start"), tr ("Cancel"), nullptr, juce::ModalCallbackFunction::create ([safe] (int result) {
                                                 if (result == 1 && safe != nullptr)
                                                     safe->startFirstSongTourAnywhere (false);

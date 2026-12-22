@@ -567,6 +567,12 @@ struct SamplerSettings
     // (core/FlVoiceProcessor.h); ADSR, cutoff/resonance/type, the modulation envelopes and LFOs above are then unused.
     // Editing the envelope or the filter by hand clears it.
     std::vector<std::int32_t> flChannel;
+    // Round 191v: FL's voice above was given to a LYNX Sampler by its Envelope / instrument tab (FL's page, edited on a
+    // channel that had none: core/FlpImport.h flVoiceFromLynxSampler). Its articulators, filter and tick stepping are FL's,
+    // but the note and channel levels stay LYNX's (the note's velocity through LYNX's law instead of FL's Init.Vol, the
+    // channel's gains at LYNX's centre level instead of FL's -3 dB pan law), so the channel keeps its loudness when the
+    // tab is first used. False (every FL import, every project saved before): FL's own levels.
+    bool flVoiceLynxLevels = false;
     // FL Studio Mobile's sample slot as the .flm stored it (round 190bs, core/FlmPad.h): EG A, EG D, EG S, EG R, Length
     // and Sample Start (0…1 each), then 1 when the lane holds its notes — 7 values. When present the sampler runs FLM's
     // pad envelope (one-pole segments, a hit is a one-shot unless the lane holds notes) instead of
@@ -714,6 +720,13 @@ struct SynthSettings
     float fm = 0.0f;         // FM index: osc 3 (muted) shifts the phase of osc 1 + 2 by fm·output cycles; 0 = off
     float fmDecay = 0.0f;    // seconds for the index to fall to fmSustain (0 = constant index)
     float fmSustain = 1.0f;  // fraction of the index that remains after the decay
+    // Round 191v: FL's plugin voice processor on LYNX Synth's voices, as its Envelope / instrument tab (FL's page) sets it:
+    // the same 90 values as SamplerSettings::flChannel (five articulators, Mod X, Mod Y, the filter type, PPQ, pan law).
+    // The articulators and FL's channel filter act on each voice after LYNX's own envelope, filter and modulation (which
+    // stay: the "Modulation (envelopes and LFOs)..." window), at LYNX's levels. Off (every project saved before): none.
+    // (A fixed array: the audio thread copies these settings and must not allocate.)
+    bool flVoiceOn = false;
+    std::array<std::int32_t, 90> flVoice {};
 
     bool operator== (const SynthSettings&) const = default;
 };
@@ -2150,7 +2163,7 @@ struct Note
     int key = 60;             // MIDI; 60 = C4 (FL's C5)
     float velocity = 0.78f;   // 0..1
     float pan = 0.0f;         // -1..1 (per note, as in FL)
-    float finePitch = 0.0f;   // cents of a semitone, -120..120
+    float finePitch = 0.0f;   // cents, -1200..1200 as FL (core/NoteFinePitch.h; ±120 before round 191z)
     bool muted = false;       // disabled note (does not play, stays in the pattern)
     bool slide = false;       // glides the sounding note to this pitch (without retriggering), as in FL
     bool porta = false;       // inverts the channel's porta on this note (the note glides from the previous one; as in FL)

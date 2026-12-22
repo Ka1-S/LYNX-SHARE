@@ -1,4 +1,5 @@
 #include "ui/ProjectFilesWindow.h"
+#include "platform/FileTypes.h" // (round 191t: openWithSystem)
 
 #include "engine/SafeText.h"
 #include "ui/DialogFrame.h"
@@ -212,7 +213,7 @@ private:
         juce::PopupMenu menu;
         menu.addSectionHeader (file.getFileName());
         menu.addItem (tr ("Locate file"), file.existsAsFile(), false, [file] { file.revealToUser(); });
-        menu.addItem (tr ("Open parent folder"), file.getParentDirectory().isDirectory(), false, [file] { file.getParentDirectory().startAsProcess(); });
+        menu.addItem (tr ("Open parent folder"), file.getParentDirectory().isDirectory(), false, [file] { lynx::openWithSystem (file.getParentDirectory()); });
         if (e->missing)
             menu.addItem (tr ("Missing files..."), (bool) actions.missingFiles, false, [this] { run (actions.missingFiles); });
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&list).withMousePosition());

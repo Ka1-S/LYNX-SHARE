@@ -184,6 +184,9 @@
                 int shownCount = 0, geni = 0, fxi = 0;
                 for (const auto& r : rows)
                 {
+                    // (round 191u, b1: a LYNX feature's row runs its Try it, a menu, a window or a web page, with no ring)
+                    if (r.open.rfind ("feature:", 0) == 0)
+                        continue;
                     if (r.group == toolsguide::Group::instruments && geni++ >= 3)
                         continue;
                     if (r.group == toolsguide::Group::effects && fxi++ >= 3)

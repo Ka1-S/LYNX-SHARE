@@ -1,5 +1,5 @@
 ---
-source: 1dc3679d2c
+source: a5e400b4e0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Strona MIDI w ustawieniach: urządzenia wejściowe, urządzenia wyjściowe z synchronizacją master i synchronizacja zewnętrzna](/assets/img/wiki/settings-midi.webp)
@@ -96,7 +96,7 @@ MPE jest na pierwszym etapie. Kontroler MPE gra każdą nutę z własnym pitch b
 
 - Nagrana nuta zachowuje po jednej wartości z każdego: bend jako fine pitch, barwę jako Mod X, a najsilniejszy nacisk jako Mod Y. To nie jest krzywa.
 - Spośród wbudowanych instrumentów te wartości śledzą Sampler i wbudowany syntezator.
-- Plugin innego producenta dostaje MPE, gdy włączone jest `MPE` w sekcji `MIDI` w `Ustawienia wrappera` okna pluginu. Każda nuta wychodzi wtedy na własnym kanale MIDI, od 2 do 16.
+- Plugin innego producenta dostaje MPE, gdy włączone jest `MPE` w sekcji `MIDI` w `Opcje pluginu` okna pluginu. Każda nuta wychodzi wtedy na własnym kanale MIDI, od 2 do 16.
 - Nie sprawdzono tego jeszcze z prawdziwym kontrolerem MPE.
 
 ## MIDI Map Mode i Key Map Mode

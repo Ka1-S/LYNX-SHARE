@@ -1,5 +1,5 @@
 ---
-source: 5a97182144
+source: 62388954ca
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Bagian bawah Plugin manager, dengan catatan bahwa setiap file plugin diperiksa di proses terpisah](/assets/img/wiki/plugin-manager-scan.webp)
@@ -73,7 +73,7 @@ Plugin yang crash di dalam LYNX SHARE dimatikan, dan pesannya juga menawarkan `M
 
 ## Plugin 32-bit (khusus Windows)
 
-Di Windows, plugin VST2 dan VST3 32-bit berjalan lewat bridge (`LYNX-bridge32.exe`). Bridge tidak menambah latensi. Biaya per bloknya kecil: di PC uji, sekitar 0,02 sampai 0,03 ms lebih banyak per blok 256 sampel dibanding di proses LYNX SHARE sendiri, sama seperti plugin 64-bit di proses terpisah. Plugin yang crash di dalamnya berhenti sendiri sementara LYNX SHARE tetap memutar. Editor plugin yang dibridge terbuka di jendelanya sendiri dan tidak bisa ditempelkan atau dipin. Jika build 32-bit dan 64-bit dari sebuah plugin sama-sama terinstal, `Ukuran bit` di `Pengaturan wrapper` jendela plugin memilih mana yang dimuat.
+Di Windows, plugin VST2 dan VST3 32-bit berjalan lewat bridge (`LYNX-bridge32.exe`). Bridge tidak menambah latensi. Biaya per bloknya kecil: di PC uji, sekitar 0,02 sampai 0,03 ms lebih banyak per blok 256 sampel dibanding di proses LYNX SHARE sendiri, sama seperti plugin 64-bit di proses terpisah. Plugin yang crash di dalamnya berhenti sendiri sementara LYNX SHARE tetap memutar. Editor plugin yang dibridge terbuka di jendelanya sendiri dan tidak bisa ditempelkan atau dipin. Jika build 32-bit dan 64-bit dari sebuah plugin sama-sama terinstal, `Ukuran bit` di `Opsi plugin` jendela plugin memilih mana yang dimuat.
 
 ## Plugin performance monitor
 
@@ -91,7 +91,7 @@ Di Windows, plugin VST2 dan VST3 32-bit berjalan lewat bridge (`LYNX-bridge32.ex
 
 ## Kirim output sebuah instrumen ke insert terpisah
 
-Plugin instrumen dengan beberapa output bisa memutar tiap output di insert Mixer-nya sendiri. Di jendela plugin, klik `Pengaturan wrapper`, lalu tab `Pemrosesan`. Di bawah `Koneksi`, tiap output punya lampu yang menyalakan atau mematikannya dan sebuah angka: berapa insert setelah insert milik channel itu tempat output tersebut diputar. `Petakan output otomatis` memberi tiap output insert berikutnya, dan `Reset` kembali ke nilai bawaan.
+Plugin instrumen dengan beberapa output bisa memutar tiap output di insert Mixer-nya sendiri. Di jendela plugin, klik `Opsi plugin`, lalu tab `Pemrosesan`. Di bawah `Koneksi`, tiap output punya lampu yang menyalakan atau mematikannya dan sebuah angka: berapa insert setelah insert milik channel itu tempat output tersebut diputar. `Petakan output otomatis` memberi tiap output insert berikutnya, dan `Reset` kembali ke nilai bawaan.
 
 ## Plugin bawaan FL Studio
 
@@ -142,7 +142,7 @@ Jika sebuah efek sama sekali tidak terinstal, efek LYNX SHARE dengan peran yang 
 - Monitor hanya mengukur selama jendelanya terbuka.
 - Selama jendela sebuah plugin sedang fokus, tombol yang tidak dipakai plugin memainkan keyboard piano ketik. Di Windows, dengan tombol keyboard di header jendela dimatikan, LYNX SHARE menangani tombol sebelum plugin, termasuk pintasan.
 - Menu parameter milik plugin VST3 sendiri dimulai dengan item-item LYNX SHARE, seperti `Buat clip otomasi`. Lihat [Otomasi](/wiki/automation/).
-- `MPE` di bawah `MIDI` pada `Pengaturan wrapper` sebuah plugin mengirim tiap not di channel MIDI-nya sendiri. Lihat [Kontroler MIDI](/wiki/midi-controllers/).
+- `MPE` di bawah `MIDI` pada `Opsi plugin` sebuah plugin mengirim tiap not di channel MIDI-nya sendiri. Lihat [Kontroler MIDI](/wiki/midi-controllers/).
 - Instrumen yang hilang belum diganti. Plugin instrumen yang hilang menjadi synth bawaan yang dipilih berdasarkan nama channel.
 
 ## Terkait

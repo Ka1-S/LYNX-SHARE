@@ -1,17 +1,17 @@
 ---
-source: 0187b1eda6
+source: 9984128a33
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
-[Channel Rack](/wiki/channel-rack/)'teki her kanalın bir ayar penceresi vardır. Üstteki bir şerit kanalın kendi kontrollerini taşır. Şeridin solundaki sekmeler bir sayfa seçer: enstrümanın sayfası, Sampler ve synth için `Envelope / enstrüman` ve ayar anahtarı sayfası olan `Diğer`. Her kanalın tek bir penceresi vardır. Başlığı, kanalın adı ve parantez içinde Mixer insert'idir.
+[Channel Rack](/wiki/channel-rack/)'teki her kanalın bir ayar penceresi vardır. Üstteki bir şerit kanalın kendi kontrollerini taşır. Şeridin solundaki sekmeler bir sayfa seçer: enstrümanın sayfası, Sampler ve synth için `Envelope / enstrüman ayarları` ve ayar anahtarı sayfası olan `Çeşitli fonksiyonlar`. Her kanalın tek bir penceresi vardır. Başlığı, kanalın adı ve parantez içinde Mixer insert'idir.
 
 ## Nasıl açılır
 
 - Channel Rack'te kanalın ad düğmesine tıklayın. Pencereyi kapatmak için tekrar tıklayın.
 - Kanalın adına sağ tıklayın. Sampler kanalında `Sampler ayarları (pitch, envelope, ters)...`, synth'te `Synth ayarları (osilatörler, envelope, filtre)...`, penceresi olan diğer kanallarda `Kanal ayarları...` bulunur.
-- Aynı menüdeki `Çeşitli fonksiyonlar (polifoni, kesme grupları, arpeggiator)...` pencereyi `Diğer` sayfasında açar. Her kanal için çalışır.
+- Aynı menüdeki `Çeşitli fonksiyonlar (polifoni, kesme grupları, arpeggiator)...` pencereyi `Çeşitli fonksiyonlar` sayfasında açar. Her kanal için çalışır.
 - Rack'e bir sample bırakın: yeni kanalın penceresi açılır. Pencerenin kapalı kalması için bırakırken `Alt` tuşunu basılı tutun.
 
-Barındırılan bir plugin'i olan kanal, bunun yerine plugin'in kendi penceresini açar. Böyle bir kanalda `Miscellaneous functions...` yalnızca `Diğer` sayfasını içeren bir pencere açar.
+Barındırılan bir plugin'i olan kanal, bunun yerine plugin'in kendi penceresini açar. Böyle bir kanalda `Çeşitli fonksiyonlar...` yalnızca `Çeşitli fonksiyonlar` sayfasını içeren bir pencere açar.
 
 `Görünüm › Tüm kanal düzenleyicilerini hizala` (`Shift+F12`) açık her kanal penceresini odaktaki pencerenin yerine taşır. Clip-launch ve Simple düzenlerinde bu öğe `Görünüm › Pencereler ve araçlar` altındadır.
 
@@ -47,12 +47,12 @@ Kanalı yeniden adlandırmak için başlık çubuğuna sağ tıklayın. `Ölçek
 
 | Sekme | Hangi kanallarda görünür | Ne içerir |
 |---|---|---|
-| `Sample` | Sampler kanalları ve ses klibi kanalları | Sample ve nasıl çalındığı (aşağıya bakın) |
-| `Plugin` | Diğer yerleşik enstrümanlar | Enstrümanın kendi ayarları |
-| `Envelope / enstrüman` | Sampler ve synth | Filtre ve pitch envelope'ları ile LFO'lar |
-| `Plugin seçenekleri` | Fruity Slicer ve diğer bazı FL motorları, `Envelope / enstrüman` yerine | Sesin envelope'ları ve LFO'ları (Panning, Volume, Mod X, Mod Y, Pitch) ve filtresi |
+| `Sample ayarları` | Sampler kanalları ve ses klibi kanalları | Sample ve nasıl çalındığı (aşağıya bakın) |
+| `Plugin editörü` | Diğer yerleşik enstrümanlar | Enstrümanın kendi ayarları |
+| `Envelope / enstrüman ayarları` | Sampler ve synth | Filtre ve pitch envelope'ları ile LFO'lar |
+| `Plugin seçenekleri` | Fruity Slicer ve diğer bazı FL motorları, `Envelope / enstrüman ayarları` yerine | Sesin envelope'ları ve LFO'ları (Panning, Volume, Mod X, Mod Y, Pitch) ve filtresi |
 | `Modülasyon matrisi` | Braid | Hangi envelope, LFO veya MIDI kaynağının Braid'in hangi düğmesini ne kadar oynattığı |
-| `Diğer` | Her kanal | Seviyeler, polifoni, zaman, izleme, cut grupları, arpeggiator, echo delay |
+| `Çeşitli fonksiyonlar` | Her kanal | Seviyeler, polifoni, zaman, izleme, cut grupları, arpeggiator, echo delay |
 
 Sampler'ın penceresi tüm sekmelerinde tek bir boyutu korur. Diğer pencereler, gösterdikleri sekmenin boyutunu alır.
 
@@ -83,10 +83,10 @@ Ses klibi kanalında `Çalma` grubu ve LYNX extras yoktur, çünkü bir Playlist
 | `Polifoni` | `Maks` (aynı anda en fazla nota), `Slide` (kayma süresi), `Porta` ve `Mono` |
 | `Zaman` | `Gate` (uzun notalar bu uzunluğa kesilir), `Shift` (notaları en çok bir adım geciktirir), `Swing` ve `Tam porta` |
 | `Takip` | `Ses` veya `Ton`, sonra `Pan`, `Mod X`, `Mod Y` ve `Orta`: notanın velocity'sinin veya tuşunun bunları nasıl oynattığı |
-| `Grup` | `Kesme grubu`, `Kesen` ve `Kendini kes`. Bu kanalın bir notası, grubuyla kesilen kanalları durdurur. `Kendini kes`, Sample sayfasındaki `Kendini kes` ile aynı anahtardır |
-| `Arpeggiator` | Yön (`Kapalı`, `Up`, `Down`, `Yukarı ve aşağı`, `Rastgele`, `Yukarı ve aşağı (yapışkan)`), adım süresi, akor, `Slide` ve `Aralık`, `Gate` ile `Tekrar` düğmeleri |
+| `Grup` | İki sayı kutusu, `Keser` (bu kanalın kestiği grup) ve `Kesen` (bu kanalı kesen grup), ayrıca `Kendini kes`. Bu kanalın bir notası, `Kesen` kutusunda bu kanalın `Keser` kutusundaki grup olan kanalları durdurur. `Kendini kes`, Sample sayfasındaki `Kendini kes` ile aynı anahtardır |
+| `Arpeggiator` | Bölüm başlığında altı yön düğmesi (`Kapalı`, `Up`, `Down`, `Yukarı ve aşağı`, `Yukarı ve aşağı (yapışkan)`, `Rastgele`), `Zaman` (adım süresi) ve `Gate` düğmeleri, `Aralık` ve `Tekrar` sayı kutuları, `Slide` ve `Akor` listesi |
 | `Echo delay / fat modu` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Pitch`, `Zaman`, `Ekolar`, `Ping pong` ve `Fat modu` |
-| `Kök nota` | `Sıfırla` (C5'e), `Ana pitch'i etkinleştir`, `Tona ekle`, `İnce akort` ve kök notayı seçmek için bir klavye |
+| `Kök nota` | `Sıfırla` (C5'e), `Ana pitch'i etkinleştir`, `Tona ekle`, `İnce akort` kaydırıcısı (ortadan) ve kök notayı seçmek için bir klavye |
 
 ## İlgili sayfalar
 

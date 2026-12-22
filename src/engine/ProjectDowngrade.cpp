@@ -2826,6 +2826,26 @@ void toRelease0134 (juce::var& root, Losses& lost)
         }
         forEachChannel (root, [] (juce::DynamicObject& c, int) { drop (c, "stepTicks"); });
     }
+    // round 191z (issue #540, 0.1.35): a note's fine pitch goes to FL's ±1200 cents; every release a copy is for reads
+    // ±120 (it clamps the rest): the copy writes them at ±120 and says how many
+    {
+        int beyond = 0;
+        if (auto* patterns = arrayOf (root["patterns"]))
+            for (auto& p : *patterns)
+                if (auto* notes = arrayOf (p["notes"]))
+                    for (auto& n : *notes)
+                        if (auto* fields = arrayOf (n); fields != nullptr && fields->size() >= 8)
+                        {
+                            const auto cents = (double) (*fields)[6];
+                            if (std::abs (cents) > 120.0)
+                            {
+                                fields->set (6, cents > 0.0 ? 120.0 : -120.0);
+                                ++beyond;
+                            }
+                        }
+        if (beyond > 0)
+            lost.push_back ({ TR_NOOP ("{0} note(s) with a fine pitch beyond ±120 cents play at ±120 cents there"), juce::String (beyond), true });
+    }
     // round 190yw (0.1.35): a channel's gapless MP3 ("mp3Gapless") is newer than every release a copy is for; there its MP3
     // plays with the encoder's delay, as in FL (about 50 ms later)
     {

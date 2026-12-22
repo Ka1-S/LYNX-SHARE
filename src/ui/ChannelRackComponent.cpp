@@ -4788,7 +4788,7 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
     else if (hasChannelSettings (c.instrument))
         menu.addItem (tr ("Channel settings..."), [this, channel] { openChannelSettings (engine, channel); });
     // FL's wrench tab of the channel window, for every channel (REA round 143b)
-    menu.addItem (tr ("Miscellaneous functions (polyphony, cut groups, arpeggiator)..."), [this, channel] { openChannelMisc (engine, channel); });
+    menu.addItem (tr ("Miscellaneous functions (polyphony, cut groups, arpeggiator)..."), [this, channel] { openMisc (channel); });
     // round 191k-7 (B-LiveMidiVelocity): Live's Velocity MIDI effect as the channel's Velocity slot (shown on the wrench tab)
     if (c.instrument != InstrumentKind::audioClip)
         menu.addItem (tr ("Velocity (MIDI effect)"), true, c.velocityFx.on, [this, channel, on = c.velocityFx.on] {
@@ -4800,7 +4800,7 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
                 }
             });
             if (! on)
-                openChannelMisc (engine, channel);
+                openMisc (channel);
         });
     if (c.instrument == InstrumentKind::patcher) // its published parameters (round 171b)
         addPatcherParameterItems (menu, engine, c.patcher, { AutomationTargetKind::channelParam, channel, 0, 0 });
@@ -5061,19 +5061,25 @@ void ChannelRackComponent::openNewGenerator (int row, InstrumentKind kind)
 void ChannelRackComponent::addInstrumentItems (juce::PopupMenu& menu, int insertAt)
 {
     // a new channel at the end (insertAt < 0) or at a row; the list is the one Replace › shows (issue #18)
-    quickpick::addGeneratorMenu (menu, engine, [this, insertAt] (ChannelDef c) {
-        int index = 0;
-        if (filterGroup >= 0 && c.group < 0)
-            c.group = filterGroup;
-        const auto kind = c.instrument;
-        engine.editSong ([&] (Song& s) {
-            c.mixerTrack = newChannelInsert (s, layoutstyle::current()); // (round 190rs D-3: the Master in the Pattern layout, as FL)
-            index = insertAt < 0 ? (s.channels.push_back (c), (int) s.channels.size() - 1) : insertChannel (s, insertAt, c);
-        });
-        selectionAnchor = index;
-        selectRows ({ index }, index);
-        openNewGenerator (index, kind);
-    }, [this, insertAt] { chooseSample (-1, insertAt); }, nullptr, this);
+    quickpick::addGeneratorMenu (menu, engine, [this, insertAt] (ChannelDef c) { addGeneratorChannel (std::move (c), insertAt); },
+                                 [this, insertAt] { chooseSample (-1, insertAt); }, nullptr, this);
+}
+
+void ChannelRackComponent::addGeneratorChannel (ChannelDef c, int insertAt)
+{
+    int index = 0;
+    if (filterGroup >= 0 && c.group < 0)
+        c.group = filterGroup;
+    const auto kind = c.instrument;
+    engine.editSong ([&] (Song& s) {
+        c.mixerTrack = newChannelInsert (s, layoutstyle::current()); // (round 190rs D-3: the Master in the Pattern layout, as FL)
+        index = insertAt < 0 ? (s.channels.push_back (c), (int) s.channels.size() - 1) : insertChannel (s, insertAt, c);
+    });
+    selectionAnchor = index;
+    selectRows ({ index }, index);
+    openNewGenerator (index, kind);
+    if (onGeneratorAdded) // (round 191u f1)
+        onGeneratorAdded();
 }
 
 void ChannelRackComponent::showAddChannelMenu (int insertAt)
@@ -5274,6 +5280,23 @@ void ChannelRackComponent::openPluginWindow (int channel)
     // round 190qx: a notice, not a box to click away (the plugin's name in it)
     const auto& channels = engine.getSong().channels;
     ui::pluginNotLoaded (juce::isPositiveAndBelow (channel, (int) channels.size()) ? lynx::utf8text::toJuce (channels[(std::size_t) channel].plugin.name) : juce::String());
+}
+
+// The channel's Misc page (FL's "Miscellaneous functions"). Round 191y: a hosted plugin that runs shows it as the third
+// tab of its own window, as FL's wrapper does; any other channel (and a plugin that is missing or down) in the channel
+// window's Misc tab.
+void ChannelRackComponent::openMisc (int channel)
+{
+    const auto& channels = engine.getSong().channels;
+    if (juce::isPositiveAndBelow (channel, (int) channels.size()) && channels[(std::size_t) channel].instrument == InstrumentKind::plugin
+        && ! engine.hostedPluginDown ({ channel, -1, -1 }))
+        if (auto* plugin = dynamic_cast<PluginInstrument*> (engine.getChannelInstrument (channel).get()))
+        {
+            openPluginWindow (channel);
+            if (PluginWindows::showWindowPage (plugin->getInstance(), 2))
+                return;
+        }
+    openChannelMisc (engine, channel);
 }
 
 void ChannelRackComponent::rename (int channel)

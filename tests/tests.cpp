@@ -18653,8 +18653,14 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Formats191hbTests.inc" // round 191h-B (0.1.35 leftover formats): OpenMPT mix levels, LMMS LADSPA effects / Kicker on natives
 #include "Ui191iTests.inc" // round 191i (0.1.35 leftover UI and views rows): the Picker panel's Sort › Audio / Automations
 #include "Issues191jTests.inc" // round 191j (issues #531 / #532 / #533): FL's "Infinite" = no length, names that are not UTF-8, LV2 folders through a link once, shortcuts with a menu open
+#include "Discover191uTests.inc" // round 191u: the discoverability package (Work like, What's new, FeatureMap, pop-out)
 #include "Issues191mTests.inc" // round 191m (issues #468 input loop guard, #483 names per format, #519, #517)
 #include "MidiRec191nTests.inc" // round 191n (issue #538): a Clip-launch / Simple take into a new clip of the armed track
+#include "Idle191pTests.inc" // round 191p: the RAM readout lists the process tree only when it can have changed (idle CPU)
+#include "WriteBlock191sTests.inc" // round 191s (Discord): a refused recording / save / export says why (core/WriteBlock.h)
+#include "Fpc191sTests.inc" // round 191s (issue #472): FPC's envelope editor, several points at once and its Options menu
+#include "Env191vTests.inc" // round 191v: the Envelope / instrument tab as FL 2026's (FL's page on every Sampler and on LYNX Synth)
 #include "Follow191kATests.inc" // round 191k-A (0.1.35 follow-ups, revision 32): Timeprism frame spread over a hop, FLM 3x Osc velocity -> pan law and Free Run inside FL
 #include "Follow191kBTests.inc" // round 191k-B (191h D3 fast scan kinds, D4 File › Project files... list)
 #include "Follow191kCTests.inc" // round 191k-C (0.1.35 follow-up): Facet EQ per-band dynamics (Pro-Q 4), the channel Velocity slot played live, the 0.1.26 copy target
+#include "Issues191zTests.inc" // round 191z (issues #539 Sytrus / Ogun / Autogun noise, #540 FL note fine pitch)

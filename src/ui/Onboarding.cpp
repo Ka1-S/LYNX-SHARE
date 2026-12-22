@@ -218,7 +218,7 @@ public:
             addAndMakeVisible (tile);
         }
         closeButton.setComponentID ("welcome.close");
-        closeButton.setTooltip (tr ("Skip: keep the FL-style Pattern layout"));
+        closeButton.setTooltip (host.keep ? tr ("Keep my setup") : tr ("Skip: keep the FL-style Pattern layout")); // (round 191u c5)
         styleSecondary (closeButton);
         closeButton.onClick = [this] { pick (Choice::none); };
         addAndMakeVisible (closeButton);
@@ -265,7 +265,7 @@ public:
                 host.moreSetup();
         };
         addAndMakeVisible (moreButton);
-        skipButton.setButtonText (tr ("Skip: keep the FL-style Pattern layout"));
+        skipButton.setButtonText (host.keep ? tr ("Keep my setup") : tr ("Skip: keep the FL-style Pattern layout")); // (round 191u c5)
         skipButton.setComponentID ("welcome.skip");
         styleSecondary (skipButton);
         skipButton.onClick = [this] { pick (Choice::none); };
@@ -353,6 +353,13 @@ public:
         closeButton.setBounds (w - 14 - 30, ui::dialog::accentStrip + 7, 30, 30);
         auto r = getLocalBounds().withTrimmedTop (titleRow + 1).reduced (pad, 0);
         r.removeFromTop (14 + headingHeight + subtitleHeight (w) + 14);
+        const auto textWidth = [] (juce::Button& b) { return juce::roundToInt (juce::GlyphArrangement::getStringWidth (theme::font (theme::type::body), b.getButtonText())) + 30; };
+        if (host.keep) // (round 191u c5, owner decision O3: the card asked again offers Keep my setup first, the choices below it)
+        {
+            auto keepRow = r.removeFromTop (keepRowHeight);
+            skipButton.setBounds (keepRow.withSizeKeepingCentre (juce::jmin (keepRow.getWidth(), textWidth (skipButton) + 40), keepRow.getHeight()));
+            r.removeFromTop (keepRowGap);
+        }
         for (auto* tile : tiles)
         {
             tile->setBounds (r.removeFromTop (tileHeight));
@@ -373,9 +380,9 @@ public:
         scanLabel.setBounds (row);
         r.removeFromTop (12);
         auto buttons = r.removeFromTop (30);
-        const auto textWidth = [] (juce::Button& b) { return juce::roundToInt (juce::GlyphArrangement::getStringWidth (theme::font (theme::type::body), b.getButtonText())) + 30; };
         moreButton.setBounds (buttons.removeFromLeft (juce::jmin (buttons.getWidth() / 2 - 6, textWidth (moreButton))));
-        skipButton.setBounds (buttons.removeFromRight (juce::jmin (buttons.getWidth() - 12, textWidth (skipButton))));
+        if (! host.keep)
+            skipButton.setBounds (buttons.removeFromRight (juce::jmin (buttons.getWidth() - 12, textWidth (skipButton))));
         if (host.updatesShown) // the bottom row (issue #233): the toggle, its note beside it (two lines where it is long)
         {
             r.removeFromTop (updatesGap);
@@ -414,11 +421,11 @@ public:
     }
 
 private:
-    static constexpr int pad = 24, headingHeight = 30, tileGap = 10, updatesGap = 8, updatesRow = 26;
+    static constexpr int pad = 24, headingHeight = 30, tileGap = 10, updatesGap = 8, updatesRow = 26, keepRowHeight = 32, keepRowGap = 12;
 
     juce::String subtitle() const
     {
-        return tr ("LYNX SHARE sets itself up to feel familiar. One click and you're in; change it any time in View > Layout style.");
+        return tr ("LYNX SHARE sets itself up to feel familiar. One click and you're in; change it any time in View › Layout.");
     }
 
     int subtitleHeight (int width) const
@@ -433,7 +440,8 @@ private:
     int fixedHeight (int width) const
     {
         // title row, heading, subtitle, (tiles), divider + setup row + buttons, trademark line
-        return titleRow + 1 + 14 + headingHeight + subtitleHeight (width) + 14 + 4 + 12 + 28 + 12 + 30 + (host.updatesShown ? updatesGap + updatesRow : 0) + 14
+        return titleRow + 1 + 14 + headingHeight + subtitleHeight (width) + 14 + (host.keep ? keepRowHeight + keepRowGap : 0) + 4 + 12 + 28 + 12 + 30
+               + (host.updatesShown ? updatesGap + updatesRow : 0) + 14
                + footerTextHeight (width) + 10;
     }
 
@@ -444,6 +452,12 @@ private:
         picked = true;
         stopTimer();
         applyUpdates();
+        if (c == Choice::none && host.keep) // (round 191u c5: the re-asked card's Keep my setup, ×, Esc)
+        {
+            auto keep = host.keep;
+            keep(); // (may delete this)
+            return;
+        }
         if (host.choose)
             host.choose (c); // (may delete this)
     }
@@ -683,8 +697,11 @@ void Next3Card::show (Choice c, std::uint32_t ticked, bool allDone)
 
 int Next3Card::idealHeight() const
 {
-    return titleRow - 8 + 22 + 10 + (int) rows.size() * (52 + 8) + 34 + (finished ? 40 : 0);
+    return titleRow - 8 + 22 + 10 + noteHeight() + (int) rows.size() * (52 + 8) + 34 + (finished ? 40 : 0);
 }
+
+// round 191u (item d1): the choices that float plugin windows say so under the subtitle
+int Next3Card::noteHeight() const { return *onboarding::next3DetachNote (choice) != 0 ? 18 : 0; }
 
 void Next3Card::paint (juce::Graphics& g)
 {
@@ -696,6 +713,11 @@ void Next3Card::paint (juce::Graphics& g)
     g.setFont (theme::font (theme::type::body));
     g.setColour (cardGrey());
     g.drawFittedText (tr (onboarding::next3Subtitle (choice)), r.removeFromTop (20), juce::Justification::centredLeft, 1, 1.0f);
+    if (const auto h = noteHeight(); h > 0)
+    {
+        g.setColour (cardText());
+        g.drawFittedText (tr (onboarding::next3DetachNote (choice)), r.removeFromTop (h), juce::Justification::centredLeft, 1, 1.0f);
+    }
     if (finished)
     {
         const auto y = getHeight() - 34 - 40;
@@ -712,7 +734,7 @@ void Next3Card::paint (juce::Graphics& g)
 void Next3Card::resized()
 {
     closeButton.setBounds (getWidth() - 14 - 28, ui::dialog::accentStrip + 8, 28, 28);
-    auto r = getLocalBounds().reduced (12, 0).withTrimmedTop (titleRow - 8 + 22 + 10);
+    auto r = getLocalBounds().reduced (12, 0).withTrimmedTop (titleRow - 8 + 22 + 10 + noteHeight());
     for (auto& row : rows)
     {
         row->setBounds (r.removeFromTop (52));

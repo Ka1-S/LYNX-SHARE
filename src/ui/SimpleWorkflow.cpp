@@ -1334,6 +1334,19 @@ void SimpleWorkflow::chooseInstrument (juce::Component& tile)
     quickpick::showMenu (menu, juce::PopupMenu::Options().withTargetComponent (&tile), {});
 }
 
+bool SimpleWorkflow::addInstrumentTrack (ChannelDef c)
+{
+    simpletracks::Request q;
+    q.kind = c.instrument == InstrumentKind::sampler ? Kind::sampler : Kind::instrument;
+    q.name = trackNameFor (q.kind);
+    q.channel = std::move (c);
+    q.emptyBars = 4; // (the chooser's: a pattern to write into, round 190ds)
+    if (! add (std::move (q)))
+        return false;
+    showKeysForNewTrack();
+    return true;
+}
+
 void SimpleWorkflow::addTrackMenuItems (juce::PopupMenu& menu)
 {
     menu.addItem (tr ("Add track..."), [this] { showChooser(); });

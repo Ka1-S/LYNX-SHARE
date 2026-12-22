@@ -35,6 +35,7 @@
 #include <limits>
 #include <vector>
 
+#include "core/NoteFinePitch.h"
 #include "core/PianoRollTools.h"
 #include "core/Song.h"
 
@@ -92,7 +93,7 @@ constexpr std::array<int, 6> levelCentre { 64, 100, 64, 128, 128, 120 };
 inline std::array<int, 6> bytesOf (const Note& n) noexcept
 {
     return { byteOf (64.0 + n.pan * 64.0, 0, 128), byteOf (n.velocity * 128.0, 0, 128), byteOf (n.release * 128.0, 0, 128),
-             byteOf (n.modX * 256.0, 0, 255), byteOf (n.modY * 256.0, 0, 255), byteOf (120.0 + n.finePitch, 0, 240) };
+             byteOf (n.modX * 256.0, 0, 255), byteOf (n.modY * 256.0, 0, 255), finepitch::flByteOf (n.finePitch) };
 }
 
 // FUN_00df2ad0: one level of a new note from its held note's byte `h` and the pattern's byte `p`, by strength `s`
@@ -132,7 +133,7 @@ inline Prepared prepare (const prtools::Score& score, const Options& o)
         s.porta = n.porta;
         s.level = { detail::byteOf (64.0 + n.pan * 64.0, 0, 128), detail::byteOf (n.velocity * 128.0, 0, 128),
                     detail::byteOf (n.release * 128.0, 0, 128), detail::byteOf (n.modX * 255.0, 0, 255),
-                    detail::byteOf (n.modY * 255.0, 0, 255), detail::byteOf (120.0 + n.finePitch, 0, 240) };
+                    detail::byteOf (n.modY * 255.0, 0, 255), finepitch::flByteOf (n.finePitch) };
         out.steps.push_back (s);
     }
     std::stable_sort (out.steps.begin(), out.steps.end(), [] (const Step& a, const Step& b) { return a.start < b.start; });
@@ -233,7 +234,7 @@ inline std::vector<int> apply (Pattern& pattern, const std::vector<int>& indices
                 if (n.level[2] != heldLevel[2]) n.note.release = (float) n.level[2] / 128.0f;
                 if (n.level[3] != heldLevel[3]) n.note.modX = (float) n.level[3] / 256.0f;
                 if (n.level[4] != heldLevel[4]) n.note.modY = (float) n.level[4] / 256.0f;
-                if (n.level[5] != heldLevel[5]) n.note.finePitch = (float) (n.level[5] - 120);
+                if (n.level[5] != heldLevel[5]) n.note.finePitch = finepitch::ofFlByte (n.level[5]); // (10 cents a step, issue #540)
 
                 // FUN_01060620: the first note of the same channel, flags and key that plays over [t − 1, t − 1 + length)
                 auto merged = false;

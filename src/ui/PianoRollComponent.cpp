@@ -1,3 +1,4 @@
+#include "core/NoteFinePitch.h"
 #include "ui/QuickPick.h" // (round 190zp-c)
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
 #include "engine/SafeText.h"
@@ -3076,7 +3077,7 @@ float PianoRollComponent::laneValue (const Note& n) const
     switch (laneId())
     {
         case lanePan: return (n.pan + 1.0f) * 0.5f;
-        case laneFinePitch: return (n.finePitch + 120.0f) / 240.0f;
+        case laneFinePitch: return finepitch::laneOf (n.finePitch); // (FL's ±1200 cents, issue #540)
         case laneRelease: return n.release;
         case laneModX: return n.modX;
         case laneModY: return n.modY;
@@ -3103,7 +3104,7 @@ void PianoRollComponent::setLaneValue (Note& n, float v) const
     switch (laneId())
     {
         case lanePan: n.pan = std::abs (v - 0.5f) < 0.02f ? 0.0f : v * 2.0f - 1.0f; break;   // snaps to center
-        case laneFinePitch: n.finePitch = std::round (v * 240.0f - 120.0f); break;
+        case laneFinePitch: n.finePitch = std::round (finepitch::centsOfLane (v) / finepitch::centsPerFlStep) * finepitch::centsPerFlStep; break; // (FL's 10-cent steps)
         case laneRelease: n.release = v; break;
         case laneModX: n.modX = v; break;
         case laneModY: n.modY = v; break;

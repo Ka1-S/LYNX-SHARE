@@ -1,3 +1,4 @@
+#include "core/NoteFinePitch.h"
 #include "core/FlVoiceBlock.h"
 #include "core/GrossBeat.h"
 #include "core/StepSlide.h"
@@ -1837,7 +1838,7 @@ struct Converter
                 f.key = (std::uint16_t) std::clamp (n.key, 0, 131);
                 f.velocity = (std::uint8_t) std::clamp (iround (n.velocity * 128.0), 0, 128);
                 f.pan = (std::uint8_t) std::clamp (iround (64.0 + n.pan * 64.0), 0, 128);
-                f.finePitch = (std::uint8_t) std::clamp (iround (120.0 + n.finePitch), 0, 240);
+                f.finePitch = (std::uint8_t) finepitch::flByteOf (n.finePitch); // (issue #540: 10 cents a step)
                 f.release = (std::uint8_t) std::clamp (iround (n.release * 128.0), 0, 128);
                 f.modX = (std::uint8_t) std::clamp (iround (n.modX * 256.0), 0, 255);
                 f.modY = (std::uint8_t) std::clamp (iround (n.modY * 256.0), 0, 255);

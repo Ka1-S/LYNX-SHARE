@@ -39,8 +39,11 @@
 
 namespace lynx::toolsguide
 {
-enum class Group : int { windows = 0, toolbar, editing, instruments, effects, help };
-inline constexpr int groupCount = 6;
+// round 191u (round 2, item b1): lynxOwn, the features of core/FeatureMap.h ("What LYNX can do"), listed first
+enum class Group : int { windows = 0, toolbar, editing, instruments, effects, help, lynxOwn };
+inline constexpr int groupCount = 7;
+// the order of the window's group chips (after "All")
+inline constexpr Group chipOrder[] { Group::lynxOwn, Group::windows, Group::toolbar, Group::editing, Group::instruments, Group::effects, Group::help };
 
 inline const char* groupName (Group g) noexcept
 {
@@ -52,6 +55,7 @@ inline const char* groupName (Group g) noexcept
         case Group::instruments: return TR_NOOP ("Instruments");
         case Group::effects: return TR_NOOP ("Effects");
         case Group::help: return TR_NOOP ("Help and search");
+        case Group::lynxOwn: return TR_NOOP ("LYNX's own");
     }
     return "";
 }
@@ -192,7 +196,7 @@ inline const std::vector<Item>& items()
           TR_NOOP ("Puts a video on the Playlist with its own lanes, and plays it in a video window; the sound can be extracted. Needs ffmpeg."),
           TR_NOOP ("To score a picture or make a video for social media."), "", "", "panel:playlist", pattern },
         { "win.workspace", G::windows, TR_NOOP ("Window layout"),
-          TR_NOOP ("Windows float or dock, can be detached, and come back where they were in each project; View > Layout style switches the three layouts."),
+          TR_NOOP ("Windows float or dock, can be detached, and come back where they were in each project; View > Layout switches the three layouts."),
           TR_NOOP ("To arrange your screen the way you work."), "", "panel:playlist", "panel:playlist", every },
         { "win.liveArrangement", G::windows, TR_NOOP ("Arrangement"),
           TR_NOOP ("The Playlist drawn like Live's Arrangement: lanes, locators, take lanes, unfolded automation and Back to Arrangement."),
@@ -525,6 +529,8 @@ struct Row
     std::string where;
     std::string keywords;
     int glyph = 0;
+    // round 191u (b1): LYNX's own (a FeatureMap feature, or one of featuremap::ownPlugins): the row shows the LYNX mark
+    bool own = false;
 };
 
 // Round 190zc-D (audit C-toolsGuide e03a99, UX-toolsGuide-D01): the "when" line of a built-in instrument or effect, by its

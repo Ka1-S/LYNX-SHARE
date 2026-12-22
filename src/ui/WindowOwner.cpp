@@ -28,6 +28,11 @@
 #include <optional>
 #include <ctime>
 
+namespace juce
+{
+extern int lynxMenuForegroundOverride; // (issue #541: cmake/LynxPatchJuce.cmake fix 610, juce_PopupMenu.cpp)
+}
+
 #if JUCE_WINDOWS
  #include <windows.h>
  #include <tlhelp32.h>
@@ -1688,6 +1693,13 @@ struct DockPlaceKeeper final : juce::ComponentListener
         const juce::ScopedValueSetter<bool> guard (busy, true);
         auto r = nativechild::boundsIn (c, *editorDock);
         const auto area = editorDock->getLocalBounds();
+        // round 191t: a docked LYNX editor that grew past the workspace (its Scaling menu, its content) shrinks to it again
+        // when it can be resized (its corner stays reachable); its place keeps the dragger's looser rule below
+        if (r.getWidth() > area.getWidth() || r.getHeight() > area.getHeight())
+        {
+            const auto fitted = dockedFit (c, r, area);
+            r.setSize (fitted.getWidth(), fitted.getHeight());
+        }
         r.setX (juce::jlimit (-r.getWidth() + 80, juce::jmax (0, area.getWidth() - 80), r.getX()));
         r.setY (juce::jlimit (0, juce::jmax (0, area.getHeight() - 24), r.getY()));
         if (inMain)
@@ -1940,10 +1952,9 @@ bool dockOrKeepAbove (juce::DocumentWindow& window, bool showWhenDone)
     window.removeFromDesktop();
     useDockedLook (window);
 
-    auto r = area->getLocalArea (nullptr, screen).withSize (window.getWidth(), window.getHeight());
-    const auto bounds = area->getLocalBounds();
-    r.setX (juce::jlimit (0, juce::jmax (0, bounds.getWidth() - r.getWidth()), r.getX()));
-    r.setY (juce::jlimit (0, juce::jmax (0, bounds.getHeight() - r.getHeight()), r.getY()));
+    // round 191t: inside the workspace, a resizable window shrunk to it (191q: LYNX Tune's bottom was out of reach on a
+    // 1080p notebook at 125-150 %), the title bar and the close button reachable
+    const auto r = dockedFit (window, area->getLocalArea (nullptr, screen).withSize (window.getWidth(), window.getHeight()), area->getLocalBounds());
 
     // round 190jy: drawn by the main window when the setting is on (and it can be), else a native child window
     const auto docked = (editorsInMainNow() && dockInMainWindow (window, *area, r, visible)) || dockAsChildWindow (window, *area, r, visible);
@@ -1956,6 +1967,103 @@ bool dockOrKeepAbove (juce::DocumentWindow& window, bool showWhenDone)
         return false;
     }
     listenAsDocked (window);
+    return true;
+}
+
+namespace
+{
+bool dockFitOn = true;
+}
+
+void setDockFitForTest (bool on)
+{
+    dockFitOn = on;
+}
+
+bool editorsDetachedNow()
+{
+    return editorsDetached;
+}
+
+juce::Rectangle<int> dockedFit (juce::Component& window, juce::Rectangle<int> r, juce::Rectangle<int> area)
+{
+    if (area.getWidth() <= 0 || area.getHeight() <= 0 || r.isEmpty())
+        return r;
+    if (! dockFitOn) // (RC-3: the place clamped into the workspace, the size kept)
+    {
+        r.setX (juce::jlimit (area.getX(), juce::jmax (area.getX(), area.getRight() - r.getWidth()), r.getX()));
+        r.setY (juce::jlimit (area.getY(), juce::jmax (area.getY(), area.getBottom() - r.getHeight()), r.getY()));
+        return r;
+    }
+    // how it may be sized: a ResizableWindow by its own switch and constrainer, a docked plugin frame by DockedSizing
+    juce::ComponentBoundsConstrainer* limits = nullptr;
+    bool resizable = false;
+    if (auto* rw = dynamic_cast<juce::ResizableWindow*> (&window))
+    {
+        resizable = rw->isResizable() && ! rw->isFullScreen() && ! rw->isMinimised();
+        limits = rw->getConstrainer();
+    }
+    else if (auto* sizing = dynamic_cast<DockedSizing*> (&window))
+    {
+        limits = sizing->dockedLimits();
+        resizable = limits != nullptr;
+    }
+    const auto fits = [&area] (juce::Rectangle<int> b) { return b.getWidth() <= area.getWidth() && b.getHeight() <= area.getHeight(); };
+    if (resizable && ! fits (r))
+    {
+        juce::ComponentBoundsConstrainer none;
+        auto* c = limits != nullptr ? limits : &none;
+        const auto old = r;
+        // the constrainer's own answer for the workspace's size, as a drag of the bottom-right corner (both sides), the
+        // bottom edge (an aspect ratio then follows the height) or the right edge (it follows the width)
+        const auto shrunk = [&] (bool bottom, bool right) {
+            auto b = r.withSize (juce::jmin (r.getWidth(), area.getWidth()), juce::jmin (r.getHeight(), area.getHeight()));
+            // (limits far out: a window's "keep on screen" amounts must not act here, an empty limit would squash it)
+            c->checkBounds (b, old, { -(1 << 20), -(1 << 20), 1 << 21, 1 << 21 }, false, false, bottom, right);
+            return b.withPosition (old.getPosition()); // (the corner's drag keeps the top-left)
+        };
+        // first both sides by one factor (an editor scales its body with the smaller side: shrinking one side alone left
+        // the rest of the window empty canvas), then the constrainer's own answers
+        const auto factor = juce::jmin ((double) area.getWidth() / (double) r.getWidth(), (double) area.getHeight() / (double) r.getHeight());
+        auto best = r.withSize ((int) std::floor (r.getWidth() * factor), (int) std::floor (r.getHeight() * factor));
+        c->checkBounds (best, old, { -(1 << 20), -(1 << 20), 1 << 21, 1 << 21 }, false, false, true, true);
+        best.setPosition (old.getPosition());
+        if (! fits (best) || best.isEmpty())
+            best = shrunk (true, true);
+        for (const auto [bottom, right] : { std::pair { true, false }, std::pair { false, true } })
+        {
+            if (fits (best))
+                break;
+            if (const auto b = shrunk (bottom, right); fits (b) || (b.getWidth() <= best.getWidth() && b.getHeight() <= best.getHeight()))
+                best = b;
+        }
+        // never larger than it was, never empty
+        if (best.getWidth() <= old.getWidth() && best.getHeight() <= old.getHeight() && ! best.isEmpty())
+            r = best;
+    }
+    // moved as little as possible: its title bar never above the workspace, its right end (the close button) inside when it is
+    // wider than the workspace (core/WindowFit.h, as a window of its own on its screen)
+    const auto placed = windowfit::place ({ r.getX(), r.getY(), r.getWidth(), r.getHeight() }, { area.getX(), area.getY(), area.getWidth(), area.getHeight() });
+    return { placed.x, placed.y, placed.w, placed.h };
+}
+
+bool fitDockedWindow (juce::Component& window)
+{
+    auto* area = editorDock;
+    if (area == nullptr || area->getWidth() <= 0 || area->getHeight() <= 0)
+        return false;
+    const auto inMain = area->hasEditorWindow (window);
+    const auto native = ! inMain && nativechild::isAttached (window);
+    if (! inMain && ! native && window.getParentComponent() != area)
+        return false;
+    const auto now = nativechild::boundsIn (window, *area);
+    const auto r = dockedFit (window, now, area->getLocalBounds());
+    if (r == now)
+        return false;
+    if (native)
+        nativechild::place (window, *area, r);
+    else
+        window.setBounds (r);
     return true;
 }
 
@@ -2059,6 +2167,45 @@ void setWindowScreenPosition (juce::Component& window, juce::Point<int> screenTo
         return;
     }
     window.setTopLeftPosition (screenTopLeft);
+}
+
+// issue #541 (round 191ab)
+bool appInFront()
+{
+    if (juce::lynxMenuForegroundOverride >= 0) // (the self-test's simulated state)
+        return juce::lynxMenuForegroundOverride != 0;
+    return juce::Process::isForegroundProcess();
+}
+
+bool appLeftFront()
+{
+    static const bool off = juce::SystemStats::getEnvironmentVariable ("LYNX_FIX610", {}) == "0";
+    struct State
+    {
+        bool seenInFront = false;
+        juce::uint32 outSince = 0;
+    };
+    // (the self-test's simulated state has its own: the real one goes on after the check as if it had not run)
+    static State real, simulated;
+    auto& state = juce::lynxMenuForegroundOverride >= 0 ? simulated : real;
+    if (off)
+        return false;
+    if (appInFront())
+    {
+        state.seenInFront = true;
+        state.outSince = 0;
+        return false;
+    }
+    if (! state.seenInFront)
+        return false;
+    const auto now = juce::Time::getMillisecondCounter();
+    if (state.outSince == 0)
+        state.outSince = juce::jmax ((juce::uint32) 1, now);
+#if JUCE_LINUX || JUCE_BSD
+    return now - state.outSince >= 250;
+#else
+    return true;
+#endif
 }
 
 } // namespace lynx

@@ -43,6 +43,7 @@
 #include "ui/WrapperMenu.h"
 #include "ui/WindowPlaces.h"
 #include "ui/WindowHints.h"
+#include "core/Discover.h" // round 191u (d2)
 #if JUCE_LINUX || JUCE_BSD
  #include "ui/WindowHintsX11.h" // (round 190zy-C: the loading frame flushed before the editor is made)
 #endif
@@ -1176,6 +1177,9 @@ private:
 };
 
 // The window's content with FL's wrapper header: the plugin's editor, or the wrapper settings page (gear).
+// Round 191y: FL 2026's three tabs for a channel's plugin [UI 191w gui/raw/s06, hints]: "Plugin editor" (the plugin's mark),
+// "Plugin options" (the mark with a gear: the wrapper settings) and "Miscellaneous functions" (the wrench: the channel's
+// Misc page, made the first time it is shown). A mixer slot's plugin has the first two, as FL's effect wrapper.
 class WrappedEditor final : public juce::Component
 {
 public:
@@ -1212,15 +1216,32 @@ public:
             refreshKeyboardPriority();
         };
         refreshKeyboardPriority();
+        // round 191u (d2): "Dock back" (the host gives it its action when it is a detached window that can dock: setDockBack)
+        dockBack.setComponentID ("plugin.dockBack");
+        dockBack.setFlat (true);
+        dockBack.setIconSizing (0.62f, 14.0f);
+        dockBack.setWantsKeyboardFocus (false);
+        dockBack.setTooltip (tr ("Dock back: put this window back in the LYNX workspace"));
+        dockBack.onClick = [this] {
+            if (onDockBack)
+                onDockBack();
+        };
+        addChildComponent (dockBack);
         // round 190ao: "Pin on top" (the host turns it on when it is a detached window: setPin)
         addChildComponent (pin);
         pin.onClick = [this] {
             if (onPin)
                 onPin (! pin.getToggleState());
         };
-        for (auto* b : { &pluginTab, &settingsTab })
+        // round 191y: a channel's plugin gets FL's third tab, the channel's Misc page
+        if (channel)
+            miscChannel = page.channelIndex();
+        hasMisc = miscChannel >= 0;
+        for (auto* b : { &pluginTab, &settingsTab, &miscTab })
         {
-            // round 190in (design190ia FW-7): FL's 44 px icon tabs (the plug, the wrench), as the channel window's
+            if (b == &miscTab && ! hasMisc)
+                continue;
+            // round 190in (design190ia FW-7): FL's 44 px icon tabs, as the channel window's
             b->setClickingTogglesState (false);
             b->setFlat (true);
             b->setCorners (false, false);
@@ -1231,8 +1252,20 @@ public:
             b->setWantsKeyboardFocus (false);
             addAndMakeVisible (b);
         }
-        pluginTab.setTooltip (tr ("Plugin") + ": " + tr ("The plugin's own editor"));
-        settingsTab.setTooltip (tr ("Wrapper settings") + ": " + tr ("Plugin wrapper settings: processing, bridging and MIDI options"));
+        // round 191y: FL's tab names (its hints "Plugin editor", "Plugin options", "Miscellaneous functions"), then what each holds;
+        // screen readers get the name and the explanation (as the channel window's tabs, round 190yv)
+        pluginTab.setComponentID ("plugin.tab.editor");
+        settingsTab.setComponentID ("plugin.tab.options");
+        miscTab.setComponentID ("plugin.tab.misc");
+        pluginTab.setTitle (tr ("Plugin editor"));
+        pluginTab.setDescription (tr ("The plugin's own editor"));
+        pluginTab.setTooltip (tr ("Plugin editor") + ": " + tr ("The plugin's own editor"));
+        settingsTab.setTitle (tr ("Plugin options"));
+        settingsTab.setDescription (tr ("Plugin wrapper settings: processing, bridging and MIDI options"));
+        settingsTab.setTooltip (tr ("Plugin options") + ": " + tr ("Plugin wrapper settings: processing, bridging and MIDI options"));
+        miscTab.setTitle (tr ("Miscellaneous functions"));
+        miscTab.setDescription (tr ("Miscellaneous functions: levels, polyphony, time, tracking, cut groups, arpeggiator, echo delay"));
+        miscTab.setTooltip (tr ("Miscellaneous functions: levels, polyphony, time, tracking, cut groups, arpeggiator, echo delay"));
         // FL's ▸ wrapper menu (round 190in, R8): in the strip until a docked frame takes it into its title strip
         addAndMakeVisible (menuArrow);
         menuArrow.onClick = [this] {
@@ -1248,8 +1281,9 @@ public:
         if (! channel && scTrack >= 0 && scSlot >= 0)
             if ((effectControls = makeEffectHeaderControls (engine, scTrack, scSlot)) != nullptr)
                 addAndMakeVisible (*effectControls);
-        pluginTab.onClick = [this] { show (false); };
-        settingsTab.onClick = [this] { show (true); };
+        pluginTab.onClick = [this] { show (editorPage); };
+        settingsTab.onClick = [this] { show (optionsPage); };
+        miscTab.onClick = [this] { show (miscPage); };
         if (editor != nullptr)
             addAndMakeVisible (editor.get());
         else
@@ -1288,12 +1322,14 @@ public:
         const auto visible = ! headerCollapsed;
         pluginTab.setVisible (visible);
         settingsTab.setVisible (visible);
+        miscTab.setVisible (visible && hasMisc);
         menuArrow.setVisible (visible && ! presetsInTitle);
         if (channelControls != nullptr)
             channelControls->setVisible (visible);
         if (effectControls != nullptr)
             effectControls->setVisible (visible);
         pin.setVisible (visible && onPin != nullptr);
+        dockBack.setVisible (visible && onDockBack != nullptr);
         sidechain.setVisible (visible && hasSidechain);
         keyboardPriority.setVisible (visible);
         if (! presetsInTitle)
@@ -1322,14 +1358,17 @@ public:
         if (keepSize)
         {
             const juce::ScopedValueSetter<bool> keep (keepingSize, true);
-            show (settings);
+            show (shownTab);
         }
         else
-            show (settings);
+            show (shownTab);
         repaint();
     }
     bool hostProcessesKeys() const { return page.hostProcessesKeys(); }
-    void showPage (bool showSettings) { show (showSettings); }
+    // the tab shown: 0 Plugin editor, 1 Plugin options, 2 Miscellaneous functions (a channel's plugin only; else the editor)
+    void showPage (int tab) { show (tab == miscPage && ! hasMisc ? editorPage : juce::jlimit (0, 2, tab)); }
+    int shownPage() const noexcept { return shownTab; }
+    bool hasMiscTab() const noexcept { return hasMisc; }
     void openPresetMenu() { presets.openMenu(); } // (tests / shots)
 
     // round 190ao: the pin of a detached window. `available` false: shown greyed (a plugin in a separate process: its
@@ -1344,6 +1383,14 @@ public:
         resized();
     }
     void showPinned (bool on) { pin.setToggleState (on, juce::dontSendNotification); }
+    // round 191u (item d2, LYNX extra "plugins.popOutButton"): a detached window's way back into the workspace, beside the pin
+    // (null: hidden; a plugin that can't dock has none)
+    void setDockBack (std::function<void()> dock)
+    {
+        onDockBack = std::move (dock);
+        dockBack.setVisible (onDockBack != nullptr && ! headerCollapsed);
+        resized();
+    }
 
     // round 190ao: the plugin went down (the window's timer): the notice with "Reload" takes the editor's place
     void setDown (bool isDown, std::function<void()> reload, std::function<void()> separate = {}, const juce::String& pluginName = {})
@@ -1353,7 +1400,7 @@ public:
         down = isDown;
         notice.onReload = std::move (reload);
         notice.setSeparate (std::move (separate), pluginName); // (round 190gg, B1)
-        show (settings);
+        show (shownTab);
     }
     bool isDown() const noexcept { return down; }
     // the host's items (Detached, Pin on top) come last, after FL's spare state and parameter items (round 190df)
@@ -1437,8 +1484,9 @@ public:
             g.fillRect (getLocalBounds().removeFromTop (hh));
             g.setColour (theme::colour::border);
             g.fillRect (0, hh - 1, getWidth(), 1);
-            for (auto* t : { &pluginTab, &settingsTab })
-                g.fillRect (t->getRight(), 0, 1, hh - 1);
+            for (auto* t : { &pluginTab, &settingsTab, &miscTab })
+                if (t != &miscTab || hasMisc)
+                    g.fillRect (t->getRight(), 0, 1, hh - 1);
         }
     }
 
@@ -1469,6 +1517,11 @@ public:
             pluginTab.setBounds (header.removeFromLeft (44));
             header.removeFromLeft (1);
             settingsTab.setBounds (header.removeFromLeft (44));
+            if (hasMisc)
+            {
+                header.removeFromLeft (1);
+                miscTab.setBounds (header.removeFromLeft (44));
+            }
             header.removeFromLeft (9);
             if (channelControls != nullptr)
             {
@@ -1486,6 +1539,11 @@ public:
                 pin.setBounds (header.removeFromRight (26));
                 header.removeFromRight (4);
             }
+            if (dockBack.isVisible())
+            {
+                dockBack.setBounds (header.removeFromRight (26));
+                header.removeFromRight (4);
+            }
             if (sidechain.isVisible())
             {
                 sidechain.setBounds (header.removeFromRight (juce::jmin (150, juce::jmax (0, header.getWidth() - 160))));
@@ -1497,6 +1555,8 @@ public:
                 presets.setBounds (header.removeFromLeft (juce::jmin (presets.preferredWidth(), header.getWidth())));
         }
         page.setBounds (area);
+        if (misc != nullptr)
+            misc->setBounds (area);
         notice.setBounds (area);
         if (editor != nullptr && ! settings && ! down)
         {
@@ -1519,7 +1579,8 @@ public:
     }
 
 private:
-    // round 190in (FW-5 / FW-7): FL's 46 px strip; ▸, two 44 px tabs, the keyboard button, the presets
+    // round 190in (FW-5 / FW-7): FL's 46 px strip; ▸, two 44 px tabs (round 191y: three for a channel's plugin), the
+    // keyboard button, the presets
     // round 190qw (queue item 67): an effect's strip is 36 px in the Soft look (Options › Theme › Appearance); a channel's keeps
     // FL's 46 px, where its ON / PAN / VOL / PITCH / TRACK captions sit under the knobs
     int headerHeight() const noexcept { return theme::soft() && channelControls == nullptr && effectControls == nullptr ? 36 : 46; }
@@ -1530,7 +1591,7 @@ private:
     {
         if (headerCollapsed)
             return 1;
-        auto width = 44 + 1 + 44 + 9 + 30;
+        auto width = 44 + 1 + 44 + (hasMisc ? 1 + 44 : 0) + 9 + 30;
         if (! presetsInTitle)
             width += 20 + 250 + 4;
         if (channelControls != nullptr)
@@ -1546,6 +1607,8 @@ private:
     KeyboardPriorityButton keyboardPriority;
     PinButton pin;
     std::function<void (bool)> onPin;
+    IconButton dockBack { "dockBack", Icon::dock }; // (round 191u, d2)
+    std::function<void()> onDockBack;
 
     void fitEditor()
     {
@@ -1566,11 +1629,14 @@ private:
         }
     }
 
-    // the window's size for the page it shows (PR #259: FL's wrapper is the size of its shown tab)
+    // the window's size for the page it shows (PR #259: FL's wrapper is the size of its shown tab; round 191y: FL 2026's
+    // window takes each of the three tabs' own size [UI 191w s06 / s08 / s09])
     void fitShownPage()
     {
-        if (settings) // (its own width: the page itself is laid out to the window's, round 190pw)
+        if (shownTab == optionsPage) // (its own width: the page itself is laid out to the window's, round 190pw)
             setSize (juce::jmax (minimumWidth(), WrapperSettingsPage::preferredWidth), page.preferredHeight() + currentHeaderHeight());
+        else if (shownTab == miscPage && misc != nullptr) // (the channel window's Misc tab size)
+            setSize (juce::jmax (minimumWidth(), miscSize.x), miscSize.y + currentHeaderHeight());
         else
             fitEditor();
     }
@@ -1582,12 +1648,29 @@ public:
 
 private:
 
-    void show (bool showSettings)
+    static constexpr int editorPage = 0, optionsPage = 1, miscPage = 2;
+
+    void show (int tab)
     {
-        settings = showSettings;
-        pluginTab.setToggleState (! settings, juce::dontSendNotification);
-        settingsTab.setToggleState (settings, juce::dontSendNotification);
-        page.setVisible (settings);
+        if (tab == miscPage && misc == nullptr && hasMisc) // (made the first time: a window that never shows it pays nothing)
+        {
+            if ((misc = makeChannelMiscPage (engineRef, miscChannel)) != nullptr)
+            {
+                misc->setComponentID ("plugin.page.misc");
+                miscSize = { misc->getWidth(), misc->getHeight() };
+                addChildComponent (*misc);
+            }
+        }
+        if (tab == miscPage && misc == nullptr)
+            tab = editorPage;
+        shownTab = tab;
+        settings = tab != editorPage;
+        pluginTab.setToggleState (tab == editorPage, juce::dontSendNotification);
+        settingsTab.setToggleState (tab == optionsPage, juce::dontSendNotification);
+        miscTab.setToggleState (tab == miscPage, juce::dontSendNotification);
+        page.setVisible (tab == optionsPage);
+        if (misc != nullptr)
+            misc->setVisible (tab == miscPage);
         notice.setVisible (down && ! settings);
         if (editor != nullptr)
         {
@@ -1595,8 +1678,8 @@ private:
             editor->setVisible (! settings && ! down && ! (bool) editor->getProperties()["lynxAttachDeferred"]);
             // A plugin editor embedded as a native child window (VST3 / LV2 through JUCE's XEmbedComponent and CLAP /
             // VST2 through NativeEmbed on Linux) is not unmapped when its component is hidden: it stayed over the
-            // Wrapper settings page and made it unreachable (issue #8). Moving it outside the window clips it away on
-            // every platform; resized() puts it back.
+            // Wrapper settings page and made it unreachable (issue #8; round 191y: the Misc page the same). Moving it outside
+            // the window clips it away on every platform; resized() puts it back.
             if (settings || down)
                 editor->setTopLeftPosition (-12000, -12000); // (X11 positions are 16-bit, also when scaled)
         }
@@ -1627,7 +1710,13 @@ private:
     WrapperSettingsPage page;
     CrashNotice notice;
     pluginpresetui::PresetBar presets;
-    IconButton pluginTab { tr ("Plugin"), Icon::pluginPicker }, settingsTab { tr ("Wrapper settings"), Icon::wrench };
+    // round 191y: FL's names and icon meanings (the plugin's mark; the mark with a gear; the wrench), LYNX's own icons
+    IconButton pluginTab { tr ("Plugin editor"), Icon::pluginPicker }, settingsTab { tr ("Plugin options"), Icon::pluginOptions },
+        miscTab { tr ("Miscellaneous functions"), Icon::wrench };
+    std::unique_ptr<juce::Component> misc; // (round 191y: the channel's Misc page, once shown)
+    juce::Point<int> miscSize;
+    int miscChannel = -1, shownTab = editorPage;
+    bool hasMisc = false;
     wrappermenu::MenuArrow menuArrow;
     std::unique_ptr<juce::Component> channelControls; // (a channel's plugin: FL's ON / PAN / VOL / PITCH / RANGE / TRACK)
     std::unique_ptr<juce::Component> effectControls;  // (a mixer slot's plugin: FL's ON / MIX LEVEL, issue #321)
@@ -2294,6 +2383,9 @@ public:
         if (auto* wrapped = dynamic_cast<WrappedEditor*> (shownContent))
         {
             wrapped->setPin ([this] (bool on) { setPinned (on, true); }, pinnable());
+            // round 191u (d2): "Dock back" when this plugin can dock (not in a separate process, docking on, a DPI-aware editor)
+            if (discover::popOutButton && canDock (p) && ! dpiUnawareEditor (p, getContext()))
+                wrapped->setDockBack ([pp = &p] { juce::MessageManager::callAsync ([pp] { setDetachedAndReopen (*pp, false); }); });
             const auto& c = getContext();
             const auto* ref = c.engine != nullptr && c.find ? c.find (const_cast<Song&> (c.engine->getSong())) : nullptr;
             if (ref != nullptr && ref->pinned && pinnable())
@@ -2547,7 +2639,7 @@ public:
 // FL's docked plugin window (issue #116): the editor in a frame that floats in the desktop, a native child window of the
 // main window, so a clicked panel (also a native child) comes in front of it. FL's title strip: the plugin menu at the
 // left (its last item "Detached"), the title, minimise and close at the right.
-class DockedPluginFrame final : public juce::Component, public EditorHost
+class DockedPluginFrame final : public juce::Component, public EditorHost, public DockedSizing
 {
 public:
     DockedPluginFrame (std::shared_ptr<void> keepAlive, juce::AudioPluginInstance& p, const juce::String& title, PluginWindows::WrapperContext context,
@@ -2573,6 +2665,16 @@ public:
         minimiseButton.onClick = [this] { setMinimisedFrame (! minimised); };
         closeButton.setTooltip (tr ("Close"));
         closeButton.onClick = [this] { closeHostOf (key()); };
+        // round 191u (item d2, LYNX extra "plugins.popOutButton"): one click detaches the window (FL's ▸ menu › Detached)
+        popOutButton.setComponentID ("plugin.popOut");
+        popOutButton.setFlat (true);
+        popOutButton.setIconSizing (0.62f, 14.0f);
+        popOutButton.setWantsKeyboardFocus (false);
+        popOutButton.setMouseClickGrabsKeyboardFocus (false);
+        popOutButton.setTooltip (tr ("Detach: move this window anywhere, even outside LYNX"));
+        popOutButton.onClick = [p = key()] { juce::MessageManager::callAsync ([p] { setDetachedAndReopen (*p, true); }); };
+        addChildComponent (popOutButton);
+        popOutButton.setVisible (discover::popOutButton);
 
         shownContent = content.get();
         addAndMakeVisible (*content);
@@ -2603,6 +2705,7 @@ public:
         workspace.addDockedFrame (*this);
         if (! nativechild::attach (*this, workspace))
             workspace.addAndMakeVisible (*this); // (no native window: a plain child of the desktop)
+        fitDockedWindow (*this); // (round 191t: a resizable editor larger than the desktop shrinks to it; the strip stays inside)
         forwardUnusedPluginKeys (*this); // (round 190ra: what the plugin leaves plays the typing keyboard, as detached; first)
         nativechild::forwardUnusedKeys (*this);
         // round 190ev (issue #152): a click in the plugin's own view (its native window, which JUCE never hears of)
@@ -2757,6 +2860,8 @@ public:
         g.setColour (colour::border);
         g.fillRect (strip.removeFromBottom (1));
         auto text = getLocalBounds().removeFromTop (titleHeight).withTrimmedLeft (headerToggle.getRight() + 8).withTrimmedRight (2 * titleHeight + 6);
+        if (popOutButton.isVisible()) // (round 191u, d2)
+            text.setRight (juce::jmin (text.getRight(), popOutButton.getX() - 4));
         if (titlePresets != nullptr && titlePresets->getParentComponent() == this)
             text.setRight (titlePresets->getX() - 6);
         // FL's two tones (round 190in, FW-5): "Name" bright, " (target)" dim
@@ -2791,6 +2896,11 @@ public:
         closeButton.setBounds (strip.removeFromRight (strip.getHeight()));
         strip.removeFromRight (2);
         minimiseButton.setBounds (strip.removeFromRight (strip.getHeight()));
+        if (popOutButton.isVisible())
+        {
+            strip.removeFromRight (2);
+            popOutButton.setBounds (strip.removeFromRight (strip.getHeight()));
+        }
         if (titlePresets != nullptr && titlePresets->getParentComponent() == this)
         {
             strip.removeFromRight (6);
@@ -2812,8 +2922,25 @@ public:
     void childBoundsChanged (juce::Component* child) override
     {
         if (child == shownContent && ! laying && ! minimised)
+        {
             setSize (child->getWidth(), child->getHeight() + titleHeight);
+            // round 191t: past the desktop, it fits again (a resizable editor is asked once per size it grew to: one that
+            // refuses keeps its size, placed with its strip inside)
+            if (const auto grown = getBounds(); grown.getWidth() != fittedFrom.x || grown.getHeight() != fittedFrom.y)
+            {
+                fittedFrom = { grown.getWidth(), grown.getHeight() };
+                fitDockedWindow (*this);
+            }
+            else
+            {
+                const juce::ScopedValueSetter<juce::Component*> keep (shownContent, nullptr); // (place only: no size asked again)
+                fitDockedWindow (*this);
+            }
+        }
     }
+
+    // round 191t (ui/WindowOwner.h): a resizable editor's frame shrinks to the desktop down to the frame's own limits
+    juce::ComponentBoundsConstrainer* dockedLimits() override { return editorResizable && shownContent != nullptr ? &limits : nullptr; }
 
     // rollup 0.1.31 step 7: the window's key for its header choice (the gear, PR #256); a hidden one is hidden again
     void rememberHeader (const juce::String& key)
@@ -2865,12 +2992,14 @@ private:
     HeaderToggle headerToggle;
     juce::String headerMemory; // (rollup 0.1.31 step 7: its key in windowplaces' hidden headers; empty: not remembered)
     IconButton minimiseButton { "minimise", Icon::minimise }, closeButton { "close", Icon::close };
+    IconButton popOutButton { "popOut", Icon::detach }; // (round 191u, d2)
     juce::Component* titlePresets = nullptr; // the wrapper's preset bar, in the title strip (owned by the wrapper)
     juce::ComponentBoundsConstrainer limits;
     std::unique_ptr<juce::ResizableCornerComponent> corner;
     juce::Rectangle<int> dragStart;
     bool dragging = false, minimised = false, laying = false;
     int restoredHeight = 0;
+    juce::Point<int> fittedFrom; // (round 191t: the size the editor grew to that was last fitted)
 };
 
 } // namespace
@@ -3314,15 +3443,15 @@ bool saveSettingsPageShot (juce::Component& window, const juce::File& png)
     if (wrapped == nullptr)
         return false;
     wrapped->refreshKeyboardPriority(); // (the window's timer may not have run since the change)
-    wrapped->showPage (true);
+    wrapped->showPage (1);
     const auto image = wrapped->createComponentSnapshot (wrapped->getLocalBounds(), true, 1.0f);
-    wrapped->showPage (false);
+    wrapped->showPage (0);
     png.deleteFile();
     juce::FileOutputStream out (png);
     return out.openedOk() && juce::PNGImageFormat().writeImageToStream (image, out);
 }
 
-bool saveWindowShot (const juce::AudioPluginInstance& plugin, const juce::File& png, bool settingsPage)
+bool saveWindowShot (const juce::AudioPluginInstance& plugin, const juce::File& png, int page)
 {
     const auto it = windows().find (const_cast<juce::AudioPluginInstance*> (&plugin));
     if (it == windows().end() || it->second->contentForShot() == nullptr)
@@ -3330,11 +3459,12 @@ bool saveWindowShot (const juce::AudioPluginInstance& plugin, const juce::File& 
     it->second->pollNow();
     auto* content = it->second->contentForShot();
     auto* wrapped = dynamic_cast<WrappedEditor*> (content);
-    if (wrapped != nullptr && settingsPage)
-        wrapped->showPage (true);
+    const auto was = wrapped != nullptr ? wrapped->shownPage() : 0;
+    if (wrapped != nullptr && page > 0)
+        wrapped->showPage (page);
     const auto image = content->createComponentSnapshot (content->getLocalBounds(), true, 1.0f);
-    if (wrapped != nullptr && settingsPage)
-        wrapped->showPage (false);
+    if (wrapped != nullptr && page > 0)
+        wrapped->showPage (was);
     png.deleteFile();
     juce::FileOutputStream out (png);
     return out.openedOk() && juce::PNGImageFormat().writeImageToStream (image, out);
@@ -3347,7 +3477,7 @@ std::optional<std::pair<juce::Rectangle<int>, juce::Rectangle<int>>> showWindowP
     if (window == nullptr || it->second->contentForShot() == nullptr)
         return std::nullopt;
     if (auto* wrapped = dynamic_cast<WrappedEditor*> (it->second->contentForShot()); wrapped != nullptr && page >= 0)
-        wrapped->showPage (page == 1);
+        wrapped->showPage (page);
     return std::make_pair (window->getBounds(), it->second->contentForShot()->getLocalBounds());
 }
 
@@ -3409,7 +3539,7 @@ void open (std::shared_ptr<void> owner, juce::AudioPluginInstance& plugin, const
         // its editor comes, EditorHost::finishLoading)
         if (auto* wrapped = dynamic_cast<WrappedEditor*> (open[&plugin]->contentNow());
             wrapped != nullptr && ! wrapped->isEditorResizable() && ! open[&plugin]->isLoading())
-            wrapped->showPage (false);
+            wrapped->showPage (0);
     }
     if (auto* frame = dynamic_cast<DockedPluginFrame*> (open[&plugin].get())) // (the header gear's choice, PR #256)
         frame->rememberHeader (windowplaces::headerKey ("plugin", placeKey));
@@ -3911,6 +4041,319 @@ juce::String loadingFrameCheck (juce::String& log, const juce::File& loadingPng)
     close (*probe);
     settle (100);
     check ("the window closed", ! isOpen (*probe));
+    return result;
+   #endif
+}
+
+juce::String popOutCheck (juce::String& log, const juce::File& shots)
+{
+    juce::String result = "OK";
+    const auto check = [&] (const juce::String& what, bool ok, const juce::String& detail = {}) {
+        log << (ok ? "ok   " : "FAIL ") << what << (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()) << "\n";
+        if (! ok && result == "OK")
+            result = "ERROR " + what;
+    };
+   #if ! (JUCE_LINUX || JUCE_WINDOWS)
+    juce::ignoreUnused (shots);
+    log << "skipped on this platform (the check pumps the message queue)\n";
+    return result;
+   #else
+    const auto settle = [] (int ms) {
+        const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+        do
+        {
+            for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+            juce::Thread::sleep (1);
+        } while (juce::Time::getMillisecondCounter() < end);
+    };
+    const auto find = [] (juce::Component* root, const juce::String& id) -> juce::Component* {
+        std::function<juce::Component* (juce::Component*)> look = [&] (juce::Component* c) -> juce::Component* {
+            if (c == nullptr)
+                return nullptr;
+            if (c->getComponentID() == id)
+                return c;
+            for (auto* child : c->getChildren())
+                if (auto* hit = look (child))
+                    return hit;
+            return nullptr;
+        };
+        return look (root);
+    };
+    const auto save = [&shots] (juce::Component& c, juce::Rectangle<int> area, const juce::String& name) {
+        if (shots == juce::File() || area.isEmpty())
+            return;
+        shots.createDirectory();
+        const auto image = c.createComponentSnapshot (area, true, 2.0f);
+        const auto file = shots.getChildFile (name);
+        file.deleteFile();
+        juce::FileOutputStream out (file);
+        if (out.openedOk())
+            juce::PNGImageFormat().writeImageToStream (image, out);
+    };
+    const auto extraWas = discover::popOutButton;
+    discover::popOutButton = true;
+    AudioEngine engine (false);
+    auto probe = std::make_shared<SlowEditorProbe> (0);
+    WrapperContext context;
+    context.engine = &engine;
+    context.find = [] (Song&) -> PluginRef* { return nullptr; };
+    const juce::String title = "LYNX pop-out probe";
+    const auto hostOf = [&probe]() -> EditorHost* {
+        const auto it = windows().find (probe.get());
+        return it != windows().end() ? it->second.get() : nullptr;
+    };
+    const auto loaded = [&] {
+        for (int k = 0; k < 100 && (hostOf() == nullptr || hostOf()->isLoading()); ++k)
+            settle (20);
+        settle (60);
+    };
+    open (probe, *probe, title, context);
+    loaded();
+    const auto docking = canDock (*probe);
+    log << "     docking=" << (int) docking << "\n";
+    if (docking)
+    {
+        auto* frame = dynamic_cast<DockedPluginFrame*> (hostOf());
+        check ("the window opens docked", frame != nullptr && isDocked (*probe));
+        auto* button = dynamic_cast<juce::Button*> (find (frame, "plugin.popOut"));
+        check ("its title strip has the pop-out button, left of minimise and close", button != nullptr && button->isVisible()
+                                                                                      && button->getRight() <= frame->getWidth() - 2 * 20);
+        if (frame != nullptr)
+            save (*frame, frame->getLocalBounds().removeFromTop (24), "r1-plugin-title-docked.png");
+        if (button != nullptr)
+        {
+            check ("its hint says what it does", button->getTooltip() == tr ("Detach: move this window anywhere, even outside LYNX"));
+            button->triggerClick();
+            settle (60);
+            loaded();
+        }
+        check ("one click detaches it (FL's Detached)", isOpen (*probe) && ! isDocked (*probe) && opensDetached (*probe, context, title));
+        auto* window = dynamic_cast<PluginWindow*> (hostOf());
+        auto* back = dynamic_cast<juce::Button*> (find (window, "plugin.dockBack"));
+        check ("the detached window's header offers Dock back", back != nullptr && back->isVisible());
+        if (window != nullptr)
+            if (auto* wrapped = dynamic_cast<WrappedEditor*> (window->contentNow()))
+                save (*wrapped, wrapped->getLocalBounds().removeFromTop (juce::jmin (60, wrapped->getHeight())), "r1-plugin-header-detached.png");
+        if (back != nullptr)
+        {
+            back->triggerClick();
+            settle (60);
+            loaded();
+        }
+        check ("Dock back docks it again", isOpen (*probe) && isDocked (*probe) && ! opensDetached (*probe, context, title));
+        // the extra off: a window opened after has no button (FL's docked title)
+        close (*probe);
+        settle (60);
+        discover::popOutButton = false;
+        open (probe, *probe, title, context);
+        loaded();
+        auto* plain = dynamic_cast<DockedPluginFrame*> (hostOf());
+        auto* none = dynamic_cast<juce::Button*> (find (plain, "plugin.popOut"));
+        check ("with the extra off the docked title has no pop-out button", plain != nullptr && (none == nullptr || ! none->isVisible()));
+        if (plain != nullptr)
+            save (*plain, plain->getLocalBounds().removeFromTop (24), "r1-plugin-title-docked-extra-off.png");
+    }
+    else
+    {
+        auto* window = dynamic_cast<PluginWindow*> (hostOf());
+        check ("docking is off here: the window is a window of its own", window != nullptr && ! isDocked (*probe));
+        auto* back = dynamic_cast<juce::Button*> (find (window, "plugin.dockBack"));
+        check ("and offers no Dock back (it can't dock)", back == nullptr || ! back->isVisible());
+    }
+    close (*probe);
+    detachedWithoutEntry().erase (probe.get());
+    settle (100);
+    check ("the window closed", ! isOpen (*probe));
+    discover::popOutButton = extraWas;
+    return result;
+   #endif
+}
+
+std::optional<std::pair<int, bool>> windowTab (const juce::AudioPluginInstance& plugin)
+{
+    const auto it = windows().find (const_cast<juce::AudioPluginInstance*> (&plugin));
+    if (it == windows().end())
+        return std::nullopt;
+    if (auto* wrapped = dynamic_cast<WrappedEditor*> (it->second->contentForShot()))
+        return std::make_pair (wrapped->shownPage(), wrapped->hasMiscTab());
+    return std::nullopt;
+}
+
+// Round 191y (--selftest "round191y"): FL 2026's three tabs of a channel plugin's window [UI 191w gui/raw/s06, hints.png,
+// s08, s09]. A stand-in plugin (560 x 300 editor) on channel 1 of an offline song opens with FL's wrapper: the strip has
+// "Plugin editor", "Plugin options" and "Miscellaneous functions" in that order (the plug, the plug with a gear, the
+// wrench), 44 px each; each tab shows its page and the window takes that page's size (FL resizes between them); the third
+// is the channel window's Misc page of that channel, made the first time it is shown; back on the editor the window has
+// the editor's size again. The same plugin on a mixer slot has FL's two tabs (no Misc). `shots`: the three tabs as PNGs.
+juce::String tabsCheck (juce::String& log, const juce::File& shots)
+{
+    juce::String result = "OK";
+    const auto check = [&] (const juce::String& what, bool ok, const juce::String& detail = {}) {
+        log << (ok ? "ok   " : "FAIL ") << what << (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()) << "\n";
+        if (! ok && result == "OK")
+            result = "ERROR " + what;
+    };
+   #if ! (JUCE_LINUX || JUCE_WINDOWS)
+    juce::ignoreUnused (shots);
+    log << "skipped on this platform (the check pumps the message queue)\n";
+    return result;
+   #else
+    const auto settle = [] (int ms) {
+        const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+        do
+        {
+            for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+            juce::Thread::sleep (1);
+        } while (juce::Time::getMillisecondCounter() < end);
+    };
+    const auto save = [&shots, &settle] (juce::Component& c, const juce::String& name) {
+        if (shots == juce::File() || c.getLocalBounds().isEmpty())
+            return;
+        settle (300); // (the tabs' click and hover fades are over: the picture shows them at rest)
+        shots.createDirectory();
+        const auto image = c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f);
+        const auto file = shots.getChildFile (name);
+        file.deleteFile();
+        juce::FileOutputStream out (file);
+        if (out.openedOk())
+            juce::PNGImageFormat().writeImageToStream (image, out);
+    };
+    AudioEngine engine (false);
+    {
+        auto song = Song::makeDefault();
+        if (song.channels.empty())
+            song.channels.emplace_back();
+        engine.setSong (std::move (song));
+        engine.dispatchPendingMessages();
+    }
+    auto probe = std::make_shared<SlowEditorProbe> (0);
+    const auto hostOf = [&probe]() -> EditorHost* {
+        const auto it = windows().find (probe.get());
+        return it != windows().end() ? it->second.get() : nullptr;
+    };
+    const auto loaded = [&] {
+        for (int k = 0; k < 100 && (hostOf() == nullptr || hostOf()->isLoading()); ++k)
+            settle (20);
+        settle (60);
+    };
+    const auto wrappedNow = [&]() -> WrappedEditor* { return hostOf() != nullptr ? dynamic_cast<WrappedEditor*> (hostOf()->contentForShot()) : nullptr; };
+    const auto tabOf = [&] (const char* id) -> IconButton* {
+        auto* w = wrappedNow();
+        if (w == nullptr)
+            return nullptr;
+        for (auto* c : w->getChildren())
+            if (c->getComponentID() == id)
+                return dynamic_cast<IconButton*> (c);
+        return nullptr;
+    };
+    const auto size = [] (juce::Component* c) { return c != nullptr ? c->getLocalBounds().getWidth() * 100000 + c->getLocalBounds().getHeight() : -1; };
+    const auto text = [] (juce::Component* c) { return c != nullptr ? c->getLocalBounds().toString() : juce::String ("none"); };
+
+    // ---- a channel's plugin
+    WrapperContext context;
+    context.engine = &engine;
+    context.find = [] (Song& song) -> PluginRef* { return song.channels.empty() ? nullptr : &song.channels.front().plugin; };
+    context.channel = true;
+    open (probe, *probe, "LYNX tabs probe", context);
+    loaded();
+    auto* wrapped = wrappedNow();
+    check ("the channel plugin's window opens with FL's wrapper", wrapped != nullptr && wrapped->hasMiscTab());
+    auto* editorTab = tabOf ("plugin.tab.editor");
+    auto* optionsTab = tabOf ("plugin.tab.options");
+    auto* miscTab = tabOf ("plugin.tab.misc");
+    check ("three tabs, all shown", editorTab != nullptr && optionsTab != nullptr && miscTab != nullptr && editorTab->isVisible() && optionsTab->isVisible()
+                                        && miscTab->isVisible());
+    if (editorTab == nullptr || optionsTab == nullptr || miscTab == nullptr || wrapped == nullptr)
+    {
+        close (*probe);
+        settle (60);
+        return result;
+    }
+    check ("in FL's order: Plugin editor, Plugin options, Miscellaneous functions, 44 px each",
+           editorTab->getX() < optionsTab->getX() && optionsTab->getX() < miscTab->getX() && editorTab->getWidth() == 44 && optionsTab->getWidth() == 44
+               && miscTab->getWidth() == 44,
+           juce::String (editorTab->getX()) + " " + juce::String (optionsTab->getX()) + " " + juce::String (miscTab->getX()));
+    check ("FL's names", editorTab->getTitle() == tr ("Plugin editor") && optionsTab->getTitle() == tr ("Plugin options")
+                             && miscTab->getTitle() == tr ("Miscellaneous functions"),
+           editorTab->getTitle() + " | " + optionsTab->getTitle() + " | " + miscTab->getTitle());
+    check ("each hint starts with the tab's name", editorTab->getTooltip().startsWith (tr ("Plugin editor") + ": ")
+                                                       && optionsTab->getTooltip().startsWith (tr ("Plugin options") + ": ")
+                                                       && miscTab->getTooltip().startsWith (tr ("Miscellaneous functions")));
+    check ("FL's icon meanings in LYNX's icons: the plug, the plug with a gear, the wrench",
+           editorTab->getIcon() == Icon::pluginPicker && optionsTab->getIcon() == Icon::pluginOptions && miscTab->getIcon() == Icon::wrench);
+    check ("it opens on the Plugin editor", wrapped->shownPage() == 0 && editorTab->getToggleState() && ! optionsTab->getToggleState()
+                                                && ! miscTab->getToggleState() && wrapped->showsEditor());
+    const auto editorSize = size (wrapped);
+    const auto editorText = text (wrapped);
+    save (*wrapped, "y1-tab-plugin-editor.png");
+    optionsTab->triggerClick();
+    settle (60);
+    const auto optionsSize = size (wrapped);
+    check ("Plugin options shows the wrapper settings", wrapped->shownPage() == 1 && optionsTab->getToggleState() && ! editorTab->getToggleState()
+                                                            && ! wrapped->showsEditor());
+    save (*wrapped, "y2-tab-plugin-options.png");
+    check ("the Miscellaneous functions page is made only when it is first shown", [&] {
+        for (auto* c : wrapped->getChildren())
+            if (c->getComponentID() == "plugin.page.misc")
+                return false;
+        return true;
+    }());
+    miscTab->triggerClick();
+    settle (60);
+    const auto miscSize = size (wrapped);
+    juce::Component* miscPage = nullptr;
+    for (auto* c : wrapped->getChildren())
+        if (c->getComponentID() == "plugin.page.misc")
+            miscPage = c;
+    auto expected = makeChannelMiscPage (engine, 0);
+    check ("Miscellaneous functions shows the channel's Misc page, under the strip", wrapped->shownPage() == 2 && miscTab->getToggleState()
+                                                                                       && miscPage != nullptr && miscPage->isVisible()
+                                                                                       && miscPage->getY() > 0 && miscPage->getBottom() == wrapped->getHeight());
+    // (its height + 1: the pages start on the strip's bottom line, as the Plugin options page)
+    check ("at the Misc tab's own size (as the channel window's)", expected != nullptr && miscPage != nullptr
+                                                                       && miscPage->getWidth() >= expected->getWidth()
+                                                                       && juce::isPositiveAndNotGreaterThan (miscPage->getHeight() - expected->getHeight(), 1),
+           text (miscPage) + " vs " + text (expected.get()));
+    save (*wrapped, "y3-tab-misc.png");
+    check ("the window takes each tab's own size (FL resizes between them)", editorSize != optionsSize && optionsSize != miscSize && editorSize != miscSize,
+           editorText + " / " + juce::String (optionsSize) + " / " + juce::String (miscSize));
+    check ("windowTab reports the third tab", windowTab (*probe) == std::make_optional (std::make_pair (2, true)));
+    showWindowPage (*probe, 1);
+    check ("showWindowPage moves between the tabs", wrapped->shownPage() == 1 && size (wrapped) == optionsSize);
+    editorTab->triggerClick();
+    settle (60);
+    check ("back on the Plugin editor: the editor's size again", wrapped->shownPage() == 0 && wrapped->showsEditor() && size (wrapped) == editorSize
+                                                                     && miscPage != nullptr && ! miscPage->isVisible(),
+           text (wrapped) + " vs " + editorText);
+    // a saved shot of the Misc page gives the shown tab back
+    if (shots != juce::File())
+        check ("a window shot of tab 2 keeps the tab shown", saveWindowShot (*probe, shots.getChildFile ("y4-shot-misc.png"), 2) && wrapped->shownPage() == 0);
+    close (*probe);
+    settle (100);
+    check ("the window closed", ! isOpen (*probe));
+
+    // ---- the same plugin on a mixer slot: FL's effect wrapper has the first two tabs
+    WrapperContext effect;
+    effect.engine = &engine;
+    effect.find = [] (Song&) -> PluginRef* { return nullptr; };
+    open (probe, *probe, "LYNX tabs probe", effect);
+    loaded();
+    auto* two = wrappedNow();
+    auto* noMisc = tabOf ("plugin.tab.misc");
+    auto* options2 = tabOf ("plugin.tab.options");
+    check ("a mixer slot's plugin has two tabs: Plugin editor, Plugin options", two != nullptr && ! two->hasMiscTab() && options2 != nullptr
+                                                                                   && options2->isVisible() && options2->getTitle() == tr ("Plugin options")
+                                                                                   && (noMisc == nullptr || ! noMisc->isVisible()));
+    if (two != nullptr)
+    {
+        two->showPage (2);
+        check ("and asking it for tab 2 shows the editor", two->shownPage() == 0);
+        save (*two, "y5-effect-two-tabs.png");
+    }
+    close (*probe);
+    detachedWithoutEntry().erase (probe.get());
+    settle (100);
+    check ("its window closed", ! isOpen (*probe));
     return result;
    #endif
 }

@@ -23,7 +23,7 @@ enum class Level
     velocity,  // 0..1
     pan,       // -1..1 -> 0..1
     release,   // 0..1
-    finePitch, // -120..120 cents -> 0..1
+    finePitch, // -1200..1200 cents (FL's range, core/NoteFinePitch.h) -> 0..1
     modX,      // 0..1
     modY,      // 0..1
     // the Channel Rack graph editor's own lanes (issue #208; FL 2026's Note pitch, Shift and Repeat)
@@ -167,7 +167,7 @@ struct RandomiseOptions
 {
     float velocity = 0.25f;   // amount 0..1: at 1 a level moves at most half its lane (FL, round 190ez)
     float pan = 0.0f;
-    float finePitch = 0.0f;   // fraction of ±120 cents
+    float finePitch = 0.0f;   // fraction of ±1200 cents (half of FL's fine pitch lane; ±120 before round 191z)
     float modX = 0.0f, modY = 0.0f;
     float release = 0.0f;     // (round 190bw; FL's randomizer has Release beside Mod X and Mod Y)
     std::int64_t timing = 0;  // maximum start shift in ticks (never before 0)

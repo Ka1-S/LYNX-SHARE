@@ -263,7 +263,7 @@ public:
             if (hooks.setGeneral)
                 hooks.setGeneral (options);
         };
-        styleNote (layoutStyleNote, tr ("Three workflows in one program. Switch any time in View › Layout style: the project stays the same, only the windows change.") + "\n"
+        styleNote (layoutStyleNote, tr ("Three layouts in one program. Switch any time in View › Layout: the project stays the same, only the windows change.") + "\n"
                                         + tr ("Pattern workflow: works the way FL Studio does, with the Channel Rack, Piano Roll, Playlist and Mixer.") + "\n"
                                         + tr ("Clip-launch workflow: clips and scenes launched from a grid, in the style of Ableton Live, with a Session mixer and the clip and device views; patterns and the Channel Rack stay one click away.") + "\n"
                                         + tr ("Simple workflow: BandLab's approachable one-window style mixed with FL Studio Mobile's way of working, with tracks and a timeline, loops, pads and quick recording; FL Studio Mobile projects (.flm) open too."));
@@ -614,7 +614,7 @@ public:
         keepBox.onChange = [this] { change ([&] { options.autosaveKeep = keepBox.getSelectedId(); }); };
         openBackups.onClick = [] {
             autosaveFolder().createDirectory();
-            autosaveFolder().startAsProcess();
+            lynx::openWithSystem (autosaveFolder());
         };
 
         // round 190zb_b (audit J-profile fc6946): the settings to another computer (ui/SettingsTransferUi.h)
@@ -1471,7 +1471,7 @@ private:
         videoSoundFolder.onClick = [] {
             const auto folder = cacheview::folderFor (cacheview::Kind::videoSound);
             folder.createDirectory();
-            folder.startAsProcess();
+            lynx::openWithSystem (folder);
         };
         for (auto* c : std::initializer_list<juce::Component*> { &clearCache, &cacheBudgetBox }) // (the Settings search)
             c->getProperties().set ("lynxSearchText", "cache clear disk space temporary files waveform budget size");

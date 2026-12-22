@@ -7,9 +7,11 @@
 #include <map>
 #include <set>
 
+#include "core/FeatureMap.h" // (round 191u: the LYNX mark on own plugins)
 #include "core/PluginHelp.h"
 #include "core/ToolsGuideCatalog.h"
 #include "core/Workspace.h"
+#include "ui/AutomationUi.h" // (round 191u: openModulators)
 #include "ui/HowTo.h"
 #include "ui/I18n.h"
 #include "ui/NewProjectDialog.h"
@@ -69,46 +71,8 @@ toolsguide::Guide& MainComponent::getToolsGuide()
         if (name == "shortcuts") return helpWindow != nullptr ? helpWindow->getContentComponent() : nullptr;
         return nullptr;
     };
-    host.open = [this] (const std::string& what) {
-        if (what.rfind ("panel:", 0) == 0)
-        {
-            if (const auto p = workspace::panelFromId (what.substr (6)))
-                showPanel (*p);
-            // round 190y0: the Clip-launch layout's new song opens in Live's Session view, where the Arrangement (the
-            // Playlist) is out of sight: showing one of the two views switches to it, as Live's Tab does
-            if (layoutStyle == layoutstyle::Style::clipLaunch && clipGridView != nullptr)
-            {
-                if (what == "panel:playlist" && shownGridView == PlaylistArea::GridView::grid)
-                    setClipGridView (PlaylistArea::GridView::song);
-                else if (what == "panel:clipGrid")
-                {
-                    showPanel (Panel::playlist); // (the grid lives in the Playlist panel)
-                    if (shownGridView == PlaylistArea::GridView::song)
-                        setClipGridView (PlaylistArea::GridView::grid);
-                }
-            }
-        }
-        else if (what.rfind ("action:", 0) == 0)
-            runAction (what.substr (7));
-        // round 190yn (190xj's window rows): the tool windows with no key of their own open as their menu items open them
-        else if (what == "window:lyrics")
-            showLyrics (false); // (View › Lyrics: docked beside the Playlist)
-        else if (what == "window:customize")
-            showCustomize (0);
-        else if (what == "window:plugin-manager")
-            showPluginManager();
-        else if (what == "window:plugin-monitor")
-            showPluginMonitor (engine);
-        else if (what == "window:new-project")
-            // (the window only: the project is replaced when its Create is clicked, after the usual "save changes?")
-            showNewProjectDialog ([safe = juce::Component::SafePointer<MainComponent> (this)] (Song song, juce::File file) {
-                if (safe != nullptr)
-                    safe->confirmDiscard ([safe, song = std::move (song), file]() mutable {
-                        if (safe != nullptr)
-                            safe->startNewProject (std::move (song), file);
-                    });
-            });
-    };
+    host.open = [this] (const std::string& what) { openGuideTarget (what); };
+    host.tryIt = [this] (const std::string& what) { runTryIt (what); }; // (round 191u: the "LYNX's own" rows)
     host.keys = [this] (const std::string& action) { return shortcutText (action.c_str()).trim(); };
     host.howto = [this] (int w) { howto::show ((howto::Window) w, guideAnchor ((howto::Window) w)); };
     host.pluginRows = [this] {
@@ -135,6 +99,7 @@ toolsguide::Guide& MainComponent::getToolsGuide()
             r.group = generator ? Group::instruments : Group::effects;
             r.name = tr (label).toStdString();
             r.english = english;
+            r.own = featuremap::isOwnPlugin (english); // (round 191u: the LYNX mark)
             if (const auto* c = catalogEntry (page))
             {
                 r.what = tr (c->what).toStdString();
@@ -165,6 +130,54 @@ toolsguide::Guide& MainComponent::getToolsGuide()
     };
     toolsGuide = std::make_unique<toolsguide::Guide> (std::move (host), persistent);
     return *toolsGuide;
+}
+
+// The Tools guide's openers ("panel:<id>", "action:<key-map id>", "window:<key>"; round 191u: a member, so the
+// FeatureMap's Try it opens the same way)
+void MainComponent::openGuideTarget (const std::string& what)
+{
+    if (what.rfind ("panel:", 0) == 0)
+    {
+        if (const auto p = workspace::panelFromId (what.substr (6)))
+            showPanel (*p);
+        // round 190y0: the Clip-launch layout's new song opens in Live's Session view, where the Arrangement (the
+        // Playlist) is out of sight: showing one of the two views switches to it, as Live's Tab does
+        if (layoutStyle == layoutstyle::Style::clipLaunch && clipGridView != nullptr)
+        {
+            if (what == "panel:playlist" && shownGridView == PlaylistArea::GridView::grid)
+                setClipGridView (PlaylistArea::GridView::song);
+            else if (what == "panel:clipGrid")
+            {
+                showPanel (Panel::playlist); // (the grid lives in the Playlist panel)
+                if (shownGridView == PlaylistArea::GridView::song)
+                    setClipGridView (PlaylistArea::GridView::grid);
+            }
+        }
+    }
+    else if (what.rfind ("action:", 0) == 0)
+        runAction (what.substr (7));
+    // round 190yn (190xj's window rows): the tool windows with no key of their own open as their menu items open them
+    else if (what == "window:lyrics")
+        showLyrics (false); // (View › Lyrics: docked beside the Playlist)
+    else if (what == "window:customize")
+        showCustomize (0);
+    else if (what == "window:plugin-manager")
+        showPluginManager();
+    else if (what == "window:plugin-monitor")
+        showPluginMonitor (engine);
+    else if (what == "window:modulators") // (round 191u: FeatureMap's Try it; Tools › Modulators...)
+        openModulators (engine);
+    else if (what == "window:referenceMatch") // (round 191u: View › Rare windows › Reference match...)
+        showReferenceMatch();
+    else if (what == "window:new-project")
+        // (the window only: the project is replaced when its Create is clicked, after the usual "save changes?")
+        showNewProjectDialog ([safe = juce::Component::SafePointer<MainComponent> (this)] (Song song, juce::File file) {
+            if (safe != nullptr)
+                safe->confirmDiscard ([safe, song = std::move (song), file]() mutable {
+                    if (safe != nullptr)
+                        safe->startNewProject (std::move (song), file);
+                });
+        });
 }
 
 void MainComponent::showToolsGuide() { getToolsGuide().showWindow(); }

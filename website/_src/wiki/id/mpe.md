@@ -1,5 +1,5 @@
 ---
-source: 47827f9132
+source: 91be9d58ce
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 MPE (MIDI Polyphonic Expression) membuat setiap not punya bend, slide, dan tekanannya sendiri, seperti cara memainkan Seaboard, Linnstrument, atau Push 3. Ini tambahan LYNX SHARE: FL Studio tidak punya saklar MPE. LYNX SHARE memetakan MPE ke properti not yang sudah dimiliki Piano roll.
@@ -25,7 +25,7 @@ Skalanya:
 3. Di kotak di sampingnya pilih channel anggota, dari `Channel 2` sampai `Channels 2-16`. Zona bawah MPE memakai channel MIDI 1 sebagai channel master dan channel dari 2 ke atas masing-masing untuk satu not.
 4. Mainkan. Pilih sebuah channel di [Channel rack](/wiki/channel-rack/) dengan instrumen yang mengikuti nilai-nilai itu.
 
-Sampler dan synth bawaan LYNX SHARE mengikuti fine pitch, `Mod X`, dan `Mod Y`. Plugin pihak ketiga mendapat MPE saat `MPE` menyala di bawah `MIDI` pada `Pengaturan wrapper` jendela plugin. Tiap not lalu keluar di channel MIDI-nya sendiri, dari 2 sampai 16, dengan fine pitch sebagai pitch bend channel itu, `Mod X` sebagai CC 74, dan `Mod Y` sebagai pressure. Plugin yang membaca tuning per-not VST3 mendapat pitch dengan cara itu.
+Sampler dan synth bawaan LYNX SHARE mengikuti fine pitch, `Mod X`, dan `Mod Y`. Plugin pihak ketiga mendapat MPE saat `MPE` menyala di bawah `MIDI` pada `Opsi plugin` jendela plugin. Tiap not lalu keluar di channel MIDI-nya sendiri, dari 2 sampai 16, dengan fine pitch sebagai pitch bend channel itu, `Mod X` sebagai CC 74, dan `Mod Y` sebagai pressure. Plugin yang membaca tuning per-not VST3 mendapat pitch dengan cara itu.
 
 ## Merekam dan mengedit
 

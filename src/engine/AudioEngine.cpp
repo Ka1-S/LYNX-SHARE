@@ -2805,7 +2805,7 @@ void AudioEngine::updateAudioRecording()
         {
             recordingError = take->writer.error().empty() ? juce::String ("could not write ") + take->file.getFullPathName()
                                                           : lynx::utf8text::toJuce (take->writer.error()) + ": " + take->file.getFullPathName();
-            notify (InputIssue::failed, take->track, recordingError);
+            notifyFileFailed (take->track, recordingError, take->file, take->writer.osError());
         }
 
     // playback stopped (or recording turned off) with something recorded: close the takes
@@ -3145,6 +3145,8 @@ void AudioEngine::startAudioTake()
 
     const auto now = juce::Time::getCurrentTime();
     std::vector<std::shared_ptr<Take>> made;
+    juce::File failedFile; // (round 191s: the first take that could not be created, for the explaining dialog)
+    writeblock::OsError failedError;
 
     int tapsUsed = 0;
     for (const auto& w : wanted)
@@ -3228,13 +3230,18 @@ void AudioEngine::startAudioTake()
         if (! take->writer.open (file.getFullPathName().toStdString(), takeSampleRate, w.channels, format, 1.0, 5.0, phase))
         {
             recordingError = utf8 ("could not create ") + file.getFullPathName();
+            if (failedFile == juce::File())
+            {
+                failedFile = file;
+                failedError = take->writer.osError();
+            }
             continue;
         }
         made.push_back (std::move (take));
     }
 
     if (recordingError.isNotEmpty())
-        notify (InputIssue::failed, 0, recordingError);
+        notifyFileFailed (0, recordingError, failedFile, failedError);
 
     takeStartTick.store (-1.0);
     takeFrames.store (0);
@@ -3573,7 +3580,13 @@ bool AudioEngine::hasAudioInput() const
 
 void AudioEngine::notify (InputIssue issue, int track, const juce::String& detail)
 {
-    recordingNotice = { issue, track, detail };
+    recordingNotice = { issue, track, detail, {}, {} };
+    sendChangeMessage();
+}
+
+void AudioEngine::notifyFileFailed (int track, const juce::String& detail, const juce::File& file, writeblock::OsError error)
+{
+    recordingNotice = { InputIssue::failed, track, detail, file, error };
     sendChangeMessage();
 }
 

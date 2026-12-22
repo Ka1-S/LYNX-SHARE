@@ -7,6 +7,7 @@
 #include "core/FadeDefaults.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <complex>
 #include <cstring>
@@ -915,9 +916,12 @@ bool WavTakeWriter::open (const std::string& path, double sampleRate, int channe
     syncFrames = std::max<std::int64_t> (1024, (std::int64_t) (syncSeconds * rate));
     durableFrames = std::max (syncFrames, (std::int64_t) (durableSeconds * rate));
     sinceDurable = (std::int64_t) (std::clamp (durablePhase, 0.0, 1.0) * (double) (durableFrames - 1));
+    systemError = {};
+    writeblock::clearLastError(); // (round 191s: the code read below is this open's)
     file = openFile (path, "wb");
     if (file == nullptr)
     {
+        systemError = writeblock::lastError();
         problem = "could not create the file";
         return false;
     }
@@ -1008,6 +1012,8 @@ bool WavTakeWriter::write (const float* const* data, int n)
         }
     if (std::fwrite (buffer.data(), 1, buffer.size(), file) != buffer.size())
     {
+        if (! systemError.failed())
+            systemError = { errno, false }; // (round 191s; fwrite sets errno)
         problem = "the disk is full or the file could not be written";
         return false;
     }

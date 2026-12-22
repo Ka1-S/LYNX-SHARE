@@ -1,17 +1,17 @@
 ---
-source: 0187b1eda6
+source: 9984128a33
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
-Jeder Kanal im [Channel Rack](/wiki/channel-rack/) hat ein Einstellungsfenster. Eine Leiste oben enthält die eigenen Regler des Kanals. Die Tabs links in der Leiste wählen eine Seite: die Seite des Instruments, `Hüllkurve / Instrument` für den Sampler und den Synth, und `Sonstiges`, die Schraubenschlüssel-Seite. Jeder Kanal hat ein Fenster. Sein Titel ist der Name des Kanals, dahinter in Klammern sein Mixer-Insert.
+Jeder Kanal im [Channel Rack](/wiki/channel-rack/) hat ein Einstellungsfenster. Eine Leiste oben enthält die eigenen Regler des Kanals. Die Tabs links in der Leiste wählen eine Seite: die Seite des Instruments, `Hüllkurven-/Instrumenteinstellungen` für den Sampler und den Synth, und `Verschiedene Funktionen`, die Schraubenschlüssel-Seite. Jeder Kanal hat ein Fenster. Sein Titel ist der Name des Kanals, dahinter in Klammern sein Mixer-Insert.
 
 ## Öffnen
 
 - Klicke im Channel Rack auf den Namensbutton des Kanals. Ein weiterer Klick schließt das Fenster.
 - Klicke mit rechts auf den Namen des Kanals. Ein Sampler-Kanal hat `Sampler-Einstellungen (Tonhöhe, Hüllkurve, rückwärts)...`, der Synth hat `Synth-Einstellungen (Oszillatoren, Hüllkurve, Filter)...`, und andere Kanäle mit Fenster haben `Kanaleinstellungen...`.
-- `Verschiedene Funktionen (Polyphonie, Cut-Gruppen, Arpeggiator)...` im selben Menü öffnet das Fenster auf seiner Seite `Sonstiges`. Das geht bei jedem Kanal.
+- `Verschiedene Funktionen (Polyphonie, Cut-Gruppen, Arpeggiator)...` im selben Menü öffnet das Fenster auf seiner Seite `Verschiedene Funktionen`. Das geht bei jedem Kanal.
 - Ziehe ein Sample auf das Rack: Das Fenster des neuen Kanals öffnet sich. Halte beim Ablegen `Alt` gedrückt, damit es geschlossen bleibt.
 
-Ein Kanal mit gehostetem Plugin öffnet stattdessen das eigene Fenster des Plugins. Bei so einem Kanal öffnet `Miscellaneous functions...` ein Fenster nur mit der Seite `Sonstiges`.
+Ein Kanal mit gehostetem Plugin öffnet stattdessen das eigene Fenster des Plugins. Bei so einem Kanal öffnet `Verschiedene Funktionen...` ein Fenster nur mit der Seite `Verschiedene Funktionen`.
 
 `Ansicht › Alle Kanaleditoren ausrichten` (`Shift+F12`) verschiebt jedes offene Kanalfenster an die Stelle des fokussierten. In den Layouts Clip-Launch und Simple steht der Eintrag unter `Ansicht › Fenster und Werkzeuge`.
 
@@ -47,12 +47,12 @@ Klicke mit rechts auf die Titelleiste, um den Kanal umzubenennen. `Skalierung` l
 
 | Tab | Gezeigt bei | Was er enthält |
 |---|---|---|
-| `Sample` | Sampler-Kanälen und Audioclip-Kanälen | Das Sample und wie es abgespielt wird (siehe unten) |
-| `Plugin` | Anderen eingebauten Instrumenten | Die eigenen Einstellungen des Instruments |
-| `Hüllkurve / Instrument` | Dem Sampler und dem Synth | Die Filter- und Tonhöhen-Hüllkurven und die LFOs |
-| `Plugin-Optionen` | Fruity Slicer und einigen anderen FL-Engines, anstelle von `Hüllkurve / Instrument` | Die Hüllkurven und LFOs der Stimme (Panning, Volume, Mod X, Mod Y, Pitch) und ihr Filter |
+| `Sample-Einstellungen` | Sampler-Kanälen und Audioclip-Kanälen | Das Sample und wie es abgespielt wird (siehe unten) |
+| `Plugin-Editor` | Anderen eingebauten Instrumenten | Die eigenen Einstellungen des Instruments |
+| `Hüllkurven-/Instrumenteinstellungen` | Dem Sampler und dem Synth | Die Filter- und Tonhöhen-Hüllkurven und die LFOs |
+| `Plugin-Optionen` | Fruity Slicer und einigen anderen FL-Engines, anstelle von `Hüllkurven-/Instrumenteinstellungen` | Die Hüllkurven und LFOs der Stimme (Panning, Volume, Mod X, Mod Y, Pitch) und ihr Filter |
 | `Modulationsmatrix` | Braid | Welche Hüllkurve, welcher LFO oder welche MIDI-Quelle welchen Regler von Braid bewegt, und wie stark |
-| `Sonstiges` | Jedem Kanal | Pegel, Polyphonie, Zeit, Tracking, Cut-Gruppen, Arpeggiator, Echo-Delay |
+| `Verschiedene Funktionen` | Jedem Kanal | Pegel, Polyphonie, Zeit, Tracking, Cut-Gruppen, Arpeggiator, Echo-Delay |
 
 Das Fenster des Samplers behält auf allen Tabs dieselbe Größe. Andere Fenster übernehmen die Größe des Tabs, den sie zeigen.
 
@@ -83,10 +83,10 @@ Der Kanal eines Audioclips hat keine Gruppe `Wiedergabe` und keine LYNX-Extras, 
 | `Polyphonie` | `Max` (die meisten Noten gleichzeitig), `Slide` (die Gleitzeit), `Porta` und `Mono` |
 | `Zeit` | `Gate` (lange Noten werden auf diese Länge gekürzt), `Shift` (verzögert die Noten, bis zu einem Step), `Swing` und `Volles Porta` |
 | `Tracking` | `Vol` oder `Tonart`, dann `Pan`, `Mod X`, `Mod Y` und `Mitten`: wie die Velocity oder die Taste der Note diese bewegt |
-| `Gruppe` | `Cut-Gruppe`, `Cut von` und `Selbst-Cut`. Eine Note dieses Kanals stoppt die Kanäle, die von ihrer Gruppe abgeschnitten werden. `Selbst-Cut` ist derselbe Schalter wie `Schneidet sich selbst` auf der Seite Sample |
-| `Arpeggiator` | Die Richtung (`Aus`, `Up`, `Down`, `Auf und ab`, `Zufällig`, `Auf und ab (mit Wiederholung)`), die Step-Zeit, der Akkord, `Slide` und die Regler `Bereich`, `Gate` und `Wiederholen` |
+| `Gruppe` | Zwei Zahlenfelder, `Cut` (die Gruppe, die dieser Kanal abschneidet) und `Von` (die Gruppe, die diesen Kanal abschneidet), und `Selbst-Cut`. Eine Note dieses Kanals stoppt die Kanäle, deren Feld `Von` die Gruppe aus seinem Feld `Cut` enthält. `Selbst-Cut` ist derselbe Schalter wie `Schneidet sich selbst` auf der Seite Sample |
+| `Arpeggiator` | Sechs Richtungsknöpfe im Titel des Abschnitts (`Aus`, `Up`, `Down`, `Auf und ab`, `Auf und ab (mit Wiederholung)`, `Zufällig`), die Regler `Zeit` (Step-Zeit) und `Gate`, die Zahlenfelder `Bereich` und `Wiederholen`, `Slide` und die Liste `Akkord` |
 | `Echo-Delay / Fat-Modus` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Tonhöhe`, `Zeit`, `Echos`, `Ping-Pong` und `Fat-Modus` |
-| `Grundton` | `Reset` (auf C5), `Haupt-Tonhöhe aktivieren`, `Zur Taste addieren`, `Fein` und eine Tastatur zur Wahl der Grundnote |
+| `Grundton` | `Reset` (auf C5), `Haupt-Tonhöhe aktivieren`, `Zur Taste addieren`, der Schieberegler `Fein` (von der Mitte aus) und eine Tastatur zur Wahl der Grundnote |
 
 ## Siehe auch
 

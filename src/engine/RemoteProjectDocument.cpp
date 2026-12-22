@@ -150,10 +150,10 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
              "levels");
         add (S::layer, "children random crossfade sequential fade");
         add (S::synth, "osc spectrum spectrumPhase spectrumDecay spectrumTarget adsr filter ladder chorus stereoTremolo vibratoCents "
-             "mono porta portaTime am ring keyTrack bands sweep sweepTime fm filterEnv pitchEnv lfo");
+             "mono porta portaTime am ring keyTrack bands sweep sweepTime fm filterEnv pitchEnv lfo flVoice");
         add (S::sampler, "pitch attack decay sustain release stretchBeats keepPitch stretchMethod flStretchMode flStretchPitch stretchPitch "
              "warp region startOffset slices reverse cut porta portaTime filter gainDb useLoopPoints flVelocityLaw clipNoteLegacy declickMode "
-             "flVolumeEnvelope flChannel filterEnv pitchEnv lfo loopKey warpModes stretchMul loopStart loopEnd keepOnDisk resample "
+             "flVolumeEnvelope flChannel flVoiceLynxLevels filterEnv pitchEnv lfo loopKey warpModes stretchMul loopStart loopEnd keepOnDisk resample "
              "loadRegions loadSliceMarkers flmPad");
         add (S::sampler, "precomputed", S::precomputed);
         add (S::precomputed, "removeDc normalize reversePolarity fadeStereo swapStereo pingPong fadeIn fadeOut crossfade trim "

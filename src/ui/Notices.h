@@ -29,6 +29,10 @@ struct Notice
     // Round 190zg-c (audit K-errors 992535): the wiki page that explains it ("audio-setup"), shown as a "Help" link on the
     // card; empty: the page helpPageFor (id) names, if any
     juce::String help;
+    // round 191u (c4, f1): a second, quieter button after the action ("Don't suggest again", "No more tips"); optional (last,
+    // so the notices written as { kind, text, detail, ... } keep their fields)
+    juce::String secondText;
+    std::function<void()> second;
 };
 
 // Round 190zg-c: the wiki page (website/_src/wiki/<page>.md) for a notice id ("audio.deviceLost" -> "audio-setup"), or

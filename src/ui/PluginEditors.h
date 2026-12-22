@@ -76,4 +76,7 @@ juce::Point<int> nativeEditorMinimumSize (juce::Component& editor);
 // editor shots' base check), and how many native editors inside `c` drew from it in their last paint
 void setNativeEditorBasePicture (bool on);
 int nativeEditorsUsingBasePicture (juce::Component& c);
+// RC-4 191x: a native editor checks a new layout's base picture off the frame, from its window's loop after it; the
+// harnesses (editor shots, base check) run those pending checks inside `c` between their paints with this; how many ran
+int runNativeEditorBaseChecks (juce::Component& c);
 } // namespace lynx

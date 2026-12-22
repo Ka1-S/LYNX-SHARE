@@ -3,6 +3,7 @@
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/ReusedPaths.h" // round 190vf (QUEUE-0.1.34 #16)
 #include "ui/HintBar.h"
+#include "ui/WindowOwner.h" // (issue #541: appLeftFront)
 
 #include <cmath>
 
@@ -742,6 +743,10 @@ QuickTipWindow::~QuickTipWindow()
 juce::String QuickTipWindow::getTipFor (juce::Component& c)
 {
     if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown() || c.isCurrentlyBlockedByAnotherModalComponent())
+        return {};
+    // issue #541 (round 191ab): no bubble once LYNX has left the front (it stayed over the other app while the pointer rested on
+    // a control; JUCE's own tooltips ask the same)
+    if (appLeftFront())
         return {};
 
     // the control itself or the component it is drawn in (a button's inner parts)

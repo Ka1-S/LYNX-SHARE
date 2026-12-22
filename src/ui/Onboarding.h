@@ -42,6 +42,9 @@ struct WelcomeHost
     bool updatesShown = false;
     bool updatesOn = true;
     std::function<void (bool)> updates;
+    // Round 191u (round 3, item c5; owner decision O3): the card asked once more of a profile set up before it existed:
+    // Skip reads "Keep my setup" and it, × and Esc call `keep` (nothing changes) instead of choosing Skip
+    std::function<void()> keep;
 };
 
 // The card over a dimmed window (the caller adds it over its whole area); Esc = Skip
@@ -72,6 +75,7 @@ public:
     onboarding::Choice getChoice() const noexcept { return choice; }
     static constexpr int width = 460;
     int idealHeight() const;
+    int noteHeight() const;
 
     void paint (juce::Graphics&) override;
     void resized() override;

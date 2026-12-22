@@ -335,7 +335,7 @@
             for (juce::PopupMenu::MenuItemIterator it (helpMenu); it.next();)
                 items.add (it.getItem().text);
             check (juce::String ("Help has Welcome..., the first-song tour and Getting started in the ") + layoutstyle::id (style) + " layout",
-                   items.contains (tr ("Welcome...")) && items.contains (tr ("Getting started"))
+                   (items.contains (tr ("Welcome...")) || items.contains (tr ("Where are you coming from?..."))) && items.contains (tr ("Getting started"))
                        && (items.contains (tr ("First-song tour")) || items.contains (tr ("First-song tour (Simple layout)"))
                            || items.joinIntoString ("\n").contains (tr ("Continue the first-song tour (step {0} of {1})", { "1", juce::String (tour::stepCount) }).upToFirstOccurrenceOf ("(", false, false))));
             if (help >= 0)
