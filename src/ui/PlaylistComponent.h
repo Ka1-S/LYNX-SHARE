@@ -133,6 +133,13 @@ public:
 
     explicit PlaylistComponent (AudioEngine& engine);
     juce::String cacheSelfTest (const std::function<void()>& waitForWaveforms, const juce::File& dumpFolder = {}); // --cachetest (round 174f)
+    // Issue #542 (round 191ac): the cached picture's scroll frames against an exact paint of the same view, frame by frame
+    // (sideways steps, the wheel's glide, the overview strip, a zoom gesture, Follow's pages, vertical steps), off screen at
+    // scale 1. `stripFile`: the picture after several sideways steps, a frame strip to look at; `dumpFolder`: the first and
+    // the worst differing frame (<dumpName>-first-cache.png, ...-exact.png). --selftest "round191ac"
+    juce::String scrollFramesCheck (const juce::File& stripFile = {}, const juce::File& dumpFolder = {}, const juce::String& dumpName = "scrollframe");
+    // the switch of #542's fix (LYNX_FIX542=0: the "before", A/B; the check turns it off for a while to prove it bites)
+    static inline bool fix542 = [] { const auto* v = std::getenv ("LYNX_FIX542"); return v == nullptr || v[0] != '0'; }();
     ~PlaylistComponent() override;
     void visibilityChanged() override;
 
@@ -1008,6 +1015,9 @@ private:
     };
     CacheView cacheView() const;
     CacheShift cacheShift (const CacheView& from, const CacheView& to, float scale) const;
+    // issue #542 (round 191ac): the Simple layout's drop lane is drawn where the grid is, not where the song is: it does
+    // not scroll sideways or scale with a zoom, so a shifted or scaled picture has it wrong there (its row; empty: none)
+    juce::Rectangle<int> unscrolledLaneRow() const;
     void repaintScrolled();
     // a continuous zoom (round 174f): its frames scale the cached picture's lanes; exact once still for zoomSettleMs
     void repaintZoomed();

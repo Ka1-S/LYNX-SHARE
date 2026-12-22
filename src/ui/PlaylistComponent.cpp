@@ -782,6 +782,9 @@ class PlaylistComponent::PlayheadCache final : public juce::CachedComponentImage
 {
 public:
     explicit PlayheadCache (PlaylistComponent& o) : owner (o) {}
+    // round 191ac: software pictures whatever draws the window (scrollFramesCheck: the cache's logic alone, without the
+    // GPU renderer's own rounding at a clip's edge)
+    bool cpuPictures = false;
 
     void paint (juce::Graphics& g) override
     {
@@ -794,7 +797,7 @@ public:
 
         // (round 190bm) a window drawn without the GPU gets a software picture; a picture lost with its graphics
         // device is painted again; no picture at all (no size, no memory): straight to the window
-        const auto software = ui::windowDrawnByCpu (owner);
+        const auto software = cpuPictures || ui::windowDrawnByCpu (owner);
         const auto losses = ui::pictureLossCount();
         if (image.isNull() || image.getBounds() != imageBounds || software != softwareImage || losses != lossesSeen)
         {
@@ -862,6 +865,10 @@ public:
             validNow.subtract (shift.alsoChanged);
             validNow.add (moved);
             validNow.subtract (shift.stickyTitles);
+            // issue #542 (round 191ac): the drop lane stays where the grid is: shifted sideways, the picture carried its
+            // dashed ends and text along, and each frame's fresh strip added another end (trails across the lane)
+            if (shift.dx != 0 && fix542)
+                validNow.subtract (owner.unscrolledLaneRow());
         }
         if (zoom.on)
         {
@@ -870,6 +877,8 @@ public:
             validNow.subtract (owner.rulerArea()); // (the ruler follows the zoom: painted exactly)
             if (whole)
                 validNow.add (zoom.covered);
+            if (fix542)
+                validNow.subtract (owner.unscrolledLaneRow()); // (#542: nor is it scaled with the lanes)
         }
 
         // a repaint of (almost) everything (an edit): painted straight to the window (through the picture it costs a
@@ -1176,6 +1185,9 @@ PlaylistComponent::CacheShift PlaylistComponent::cacheShift (const CacheView& fr
                         alone = false;
                 if (alone)
                     shift.heldBands.push_back ({ i, band });
+                else if (fix542) // (round 191ac: a title's descender reaches a row below its header, "Keys" in a pattern clip's
+                                 // header: the band left that row behind, a one-row trail, when the title's start crossed the edge)
+                    titles = titles.getUnion (bandArea.withHeight (bandArea.getHeight() + 2).getIntersection (r.getSmallestIntegerContainer()).getIntersection (grid));
                 else
                     titles = titles.getUnion (bandArea);
             }
@@ -1195,6 +1207,15 @@ PlaylistComponent::CacheShift PlaylistComponent::cacheShift (const CacheView& fr
     if (std::abs (dx) >= shift.area.getWidth() || std::abs (dy) >= shift.area.getHeight())
         return {};
     return shift;
+}
+
+juce::Rectangle<int> PlaylistComponent::unscrolledLaneRow() const
+{
+    if (! dropLaneShown())
+        return {};
+    const auto lane = dropLaneTrack();
+    const auto grid = gridArea();
+    return juce::Rectangle<int> (grid.getX(), trackToY (lane), grid.getWidth(), heightOf (lane)).getIntersection (grid);
 }
 
 // --cachetest (round 174f): the picture the cache shows against an exact paint of the same view, after the cases that
@@ -1381,6 +1402,230 @@ juce::String PlaylistComponent::cacheSelfTest (const std::function<void()>& wait
     out << "hidden: picture memory " << juce::String ((double) cache->memoryBytes() / (1024.0 * 1024.0), 1) << " MB\n";
     setVisible (true);
     out << "failures: " << failures << "\nresult=" << (failures == 0 ? "OK" : "FAIL") << "\n";
+    return out;
+}
+
+// Issue #542 (round 191ac): every scroll frame of the cached picture against an exact paint of the same view. A frame
+// that differs is a trail (the picture shifted something that does not scroll). Each scroll path in steps: sideways
+// steps of a few pixels (a trackpad), the wheel's glide (Shift+wheel), the overview strip (the sideways scroll bar), a
+// zoom gesture (the drop lane exact in its frames, all of it once settled), Follow's pages and its continuous steps, and
+// vertical steps when the tracks are taller than the view.
+juce::String PlaylistComponent::scrollFramesCheck (const juce::File& stripFile, const juce::File& dumpFolder, const juce::String& dumpName)
+{
+    auto* cache = dynamic_cast<PlayheadCache*> (getCachedComponentImage());
+    if (cache == nullptr)
+        return "cache: off (LYNX_PLAYLIST_CACHE=0)\nresult=SKIPPED\n";
+    const auto w = getWidth(), h = getHeight();
+    // (on the CPU renderer on every system, the cache's pictures too: what this checks is what the cache shifts and what it
+    // paints again. Windows' Direct2D renderer draws a column at a clip's edge up to 15 steps of 255 off on its own: CI
+    // runs of round 191ac on its pictures saw a bar line one row short where a clip ends at the fresh strip's first column,
+    // in the Pattern layout too, where nothing of #542 is drawn; the empty projects matched to the pixel there)
+    const juce::ScopedValueSetter<bool> cpu (cache->cpuPictures, true);
+    auto render = [w, h] (auto&& paintFn) {
+        juce::Image im (juce::Image::RGB, w, h, true, juce::SoftwareImageType());
+        {
+            juce::Graphics g (im);
+            paintFn (g);
+        }
+        return im;
+    };
+    auto exact = [&] { return render ([this] (juce::Graphics& g) { paintEntireComponent (g, true); }); };
+    auto cached = [&] { return render ([cache] (juce::Graphics& g) { cache->paint (g); }); };
+    // differing pixels inside `area`: more than `rounding` steps of 255 in a channel. Where a frame's painted strip meets
+    // the shifted picture, anti-aliased lines and waveforms come out a few steps off (separate clip passes, and the clips
+    // are drawn for the span painted; up to 4 steps on the demo song in every layout, before #542's fix as well, which
+    // --cachetest's single scroll steps allow as rounding too); a trail is a line where there is none, 30 to 150 steps.
+    // `worst`: the largest difference seen, and where
+    static const int rounding = [] { const auto* v = std::getenv ("LYNX_SCROLLCHECK_ROUNDING"); return v != nullptr && *v != 0 ? juce::String (v).getIntValue() : 8; }();
+    int worst = 0;
+    juce::Point<int> worstAt;
+    auto differing = [&worst, &worstAt] (const juce::Image& a, const juce::Image& b, juce::Rectangle<int> area, juce::Rectangle<int>* box) {
+        int n = 0;
+        const juce::Image::BitmapData pa (a, juce::Image::BitmapData::readOnly), pb (b, juce::Image::BitmapData::readOnly);
+        for (int y = area.getY(); y < area.getBottom(); ++y)
+            for (int x = area.getX(); x < area.getRight(); ++x)
+            {
+                const auto ca = pa.getPixelColour (x, y), cb = pb.getPixelColour (x, y);
+                const auto m = juce::jmax (std::abs ((int) ca.getRed() - (int) cb.getRed()), std::abs ((int) ca.getGreen() - (int) cb.getGreen()),
+                                           std::abs ((int) ca.getBlue() - (int) cb.getBlue()));
+                if (m > worst)
+                    worst = m, worstAt = { x, y };
+                if (m > rounding)
+                {
+                    ++n;
+                    if (box != nullptr)
+                        *box = box->isEmpty() ? juce::Rectangle<int> (x, y, 1, 1) : box->getUnion ({ x, y, 1, 1 });
+                }
+            }
+        return n;
+    };
+    juce::String out;
+    int frames = 0, bad = 0;
+    juce::String firstBad, worstFrame;
+    // one frame: the picture as the window gets it, then (after: the reference paint must not feed the picture) exact
+    auto frame = [&] (const juce::String& path, juce::Rectangle<int> area = {}) {
+        const auto viaCache = cached();
+        const auto reference = exact();
+        juce::Rectangle<int> box;
+        const auto worstBefore = worst;
+        const auto n = differing (viaCache, reference, area.isEmpty() ? getLocalBounds() : area, &box);
+        ++frames;
+        if (worst > worstBefore)
+            worstFrame = path + " frame " + juce::String (frames) + " at " + worstAt.toString();
+        // (the first differing frame and the worst one, both pictures, to look at: into `dumpFolder`, else
+        // LYNX_SCROLLCHECK_DUMP=<folder>)
+        const auto folder = dumpFolder != juce::File() ? dumpFolder
+                                                       : juce::File (juce::SystemStats::getEnvironmentVariable ("LYNX_SCROLLCHECK_DUMP", {}));
+        const auto save = [&] (const juce::String& kind) {
+            if (folder.getFullPathName().isEmpty() || ! folder.createDirectory())
+                return;
+            for (const auto& [suffix, im] : { std::pair<const char*, const juce::Image*> { "cache", &viaCache }, { "exact", &reference } })
+            {
+                const auto file = folder.getChildFile (dumpName + "-" + kind + "-" + suffix + ".png");
+                file.deleteFile();
+                if (juce::FileOutputStream stream (file); stream.openedOk())
+                    juce::PNGImageFormat().writeImageToStream (*im, stream);
+            }
+        };
+        if (worst > worstBefore && worst > rounding)
+            save ("worst");
+        if (n > 0 && bad++ == 0)
+        {
+            firstBad = path + " frame " + juce::String (frames) + ": " + juce::String (n) + " px in " + box.toString();
+            save ("first");
+        }
+        return n;
+    };
+    auto home = [&] {
+        gliding = false;
+        zoomSettle.stopTimer();
+        zoomGesture = false;
+        scrollTicks = 0.0;
+        scrollY = 0;
+        updateScrollBars();
+        repaint();
+        cached();
+    };
+    auto stepX = [&] (double pixels) {
+        scrollTicks = juce::jmax (0.0, scrollTicks + pixels / pixelsPerTick);
+        updateScrollBars();
+        repaintScrolled();
+    };
+    const auto lane = unscrolledLaneRow();
+    out << "drop lane: " << (lane.isEmpty() ? juce::String ("none") : lane.toString()) << "\n";
+
+    // 1. a trackpad's slow sideways scroll, uneven steps as a trackpad's: 40 of 3 to 11 px right, then 25 of 5 to 12 px
+    // back (the issue's video: a step wider than the lane's margin drew one more dashed end in the fresh strip)
+    std::vector<juce::Image> strip;
+    home();
+    for (int i = 0; i < 40; ++i)
+    {
+        static constexpr double right[] { 3.0, 8.0, 5.0, 11.0, 4.0, 9.0, 6.0 };
+        stepX (right[i % 7]);
+        frame ("trackpad right");
+        if (stripFile != juce::File() && (i == 0 || i % 13 == 12))
+            strip.push_back (cached());
+    }
+    for (int i = 0; i < 25; ++i)
+    {
+        static constexpr double left[] { 5.0, 12.0, 7.0 };
+        stepX (-left[i % 3]);
+        frame ("trackpad left");
+    }
+    out << "trackpad steps: " << frames << " frames, " << bad << " differ\n";
+    // 2. Shift+wheel: the glide's frames (whole pixels each, round 174e2)
+    const auto before2 = bad;
+    home();
+    for (const auto notch : { 1.0, 1.0, -1.0, 2.0 })
+    {
+        glideBy (notch * 120.0 / pixelsPerTick, 0.0, false);
+        for (int f = 0; gliding && f < 200; ++f)
+        {
+            glideFrame();
+            frame ("wheel glide");
+        }
+    }
+    out << "wheel glides: " << (bad - before2) << " frames differ\n";
+    // 3. the overview strip (the sideways scroll bar): its window dragged in steps
+    const auto before3 = bad;
+    home();
+    for (int i = 1; i <= 30; ++i)
+    {
+        const auto length = (double) gridArea().getWidth() / pixelsPerTick;
+        overview.onChange ((double) i * 7.0 / pixelsPerTick, length);
+        frame ("overview drag");
+    }
+    out << "overview drag: " << (bad - before3) << " frames differ\n";
+    // 4. a zoom gesture (Ctrl+wheel, the overview's ends): the lanes are scaled until it settles; the drop lane is not
+    const auto before4 = bad;
+    home();
+    const auto anchor = (double) gridArea().getWidth() * 0.4;
+    for (const auto f : { 1.2, 1.2, 1.0 / 1.2, 1.0 / 1.2, 1.0 / 1.2 })
+    {
+        const auto zoomed = juce::jlimit (4.0 / (4 * ppq), maxPixelsPerTick, pixelsPerTick * f);
+        scrollTicks = gesture::zoomAnchored (scrollTicks + 40.0 / pixelsPerTick, pixelsPerTick, zoomed, anchor);
+        pixelsPerTick = zoomed;
+        updateScrollBars();
+        repaintZoomed();
+        if (! lane.isEmpty())
+            frame ("zoom step (drop lane)", unscrolledLaneRow());
+        else
+            cached();
+    }
+    settleZoom();
+    frame ("zoom settled");
+    out << "zoom gesture: " << (bad - before4) << " frames differ\n";
+    // 5. Follow: pages (a jump of most of the view) and the continuous follow's small steps
+    const auto before5 = bad;
+    home();
+    for (int i = 0; i < 4; ++i)
+    {
+        scrollTicks += (double) gridArea().getWidth() * 0.8 / pixelsPerTick;
+        updateScrollBars();
+        repaint();
+        frame ("follow page");
+    }
+    for (int i = 0; i < 20; ++i)
+    {
+        stepX (2.0);
+        frame ("follow continuous");
+    }
+    out << "follow: " << (bad - before5) << " frames differ\n";
+    // 6. vertical steps (only when the tracks are taller than the view)
+    const auto before6 = bad;
+    home();
+    if (tracksHeight() > gridArea().getHeight() + 40)
+    {
+        for (int i = 0; i < 12; ++i)
+        {
+            scrollY += 3;
+            updateScrollBars();
+            repaintScrolled();
+            frame ("vertical");
+        }
+        out << "vertical steps: " << (bad - before6) << " frames differ\n";
+    }
+    else
+        out << "vertical steps: none (the tracks fit)\n";
+    home();
+
+    // the frame strip: the lane's rows after several steps, one under the other
+    if (! strip.empty())
+    {
+        const auto grid = gridArea();
+        const auto band = juce::Rectangle<int> (0, grid.getY() - 30, w, (lane.isEmpty() ? 90 : lane.getBottom() - grid.getY() + 30) + 12);
+        juce::Image im (juce::Image::RGB, w, band.getHeight() * (int) strip.size(), true);
+        {
+            juce::Graphics g (im);
+            for (std::size_t i = 0; i < strip.size(); ++i)
+                g.drawImage (strip[i], 0, (int) i * band.getHeight(), w, band.getHeight(), band.getX(), band.getY(), band.getWidth(), band.getHeight());
+        }
+        stripFile.deleteFile();
+        if (juce::FileOutputStream stream (stripFile); stream.openedOk())
+            juce::PNGImageFormat().writeImageToStream (im, stream);
+    }
+    out << "frames: " << frames << ", differ: " << bad << ", largest difference " << worst << "/255 (allowed " << rounding << (worst > 0 ? "; " + worstFrame : juce::String()) << ")" << (firstBad.isNotEmpty() ? " (first: " + firstBad + ")" : juce::String()) << "\n";
+    out << "result=" << (bad == 0 ? "OK" : "FAIL") << "\n";
     return out;
 }
 
