@@ -456,7 +456,13 @@ public:
     // Sizes the window from its parts (it keeps its centre once shown).
     void layout()
     {
-        const auto textWidth = (float) (dialogWidth - 2 * padding - (hasIcon() ? 46 : 0));
+        // 0.1.35 (the Support window's five buttons): a button row wider than the asked width widens the window, so no
+        // button is cut off at the left edge (a translation or a larger Text size can do the same)
+        auto rowWidth = -buttonGap;
+        for (auto* b : buttons)
+            rowWidth += buttonWidthFor (*b) + buttonGap;
+        const auto width = juce::jmax (dialogWidth, buttons.isEmpty() ? 0 : rowWidth + 2 * padding);
+        const auto textWidth = (float) (width - 2 * padding - (hasIcon() ? 46 : 0));
         textLayout.createLayout (message, textWidth);
         auto h = titleRowHeight + 1 + 20;
         if (message.getNumAttributes() > 0)
@@ -470,9 +476,9 @@ public:
         if (getParentComponent() == nullptr && getParentHeight() > 200)
             h = juce::jmin (h, getParentHeight() - 50);
         if (isVisible())
-            setBounds (getBounds().withSizeKeepingCentre (dialogWidth, h));
+            setBounds (getBounds().withSizeKeepingCentre (width, h));
         else
-            centreAroundComponent (nullptr, dialogWidth, h);
+            centreAroundComponent (nullptr, width, h);
         resized();
     }
 

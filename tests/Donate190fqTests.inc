@@ -217,6 +217,36 @@ TEST (donate035_liberapay_one_url_everywhere)
     CHECK (fileText ("website/_src/build.py").find ("LIBERAPAY = \"" + url + "\"") != std::string::npos);
 }
 
+TEST (donate035_github_sponsors_one_url_everywhere)
+{
+    // 0.1.35 (owner): GitHub Sponsors as the third way; one constant, FUNDING.yml's github entry, README and the site
+    using donate190fq::fileText;
+    const std::string url = lynx::links::sponsors;
+    CHECK (url.rfind ("https://github.com/sponsors/", 0) == 0);
+    const auto name = url.substr (std::string ("https://github.com/sponsors/").size());
+    CHECK (! name.empty() && name.find ('/') == std::string::npos);
+    for (const auto& entry : std::filesystem::recursive_directory_iterator ("src"))
+    {
+        if (! entry.is_regular_file())
+            continue;
+        const auto path = entry.path().generic_string();
+        if (path == "src/core/Links.h" || path.find ("/i18n/") != std::string::npos || path.find ("I18nData") != std::string::npos)
+            continue;
+        const auto ext = entry.path().extension().string();
+        if (ext != ".cpp" && ext != ".h" && ext != ".inc" && ext != ".mm")
+            continue;
+        if (fileText (path.c_str()).find ("github.com/sponsors") != std::string::npos)
+        {
+            std::printf ("  %s names the GitHub Sponsors page itself (use lynx::links::sponsors)\n", path.c_str());
+            CHECK (false);
+        }
+    }
+    CHECK (fileText ("src/ui/SupportLynx.cpp").find ("lynx::openWebLink (links::sponsors)") != std::string::npos);
+    CHECK (fileText (".github/FUNDING.yml").find ("github: [" + name + "]\n") != std::string::npos);
+    CHECK (fileText ("README.md").find (url) != std::string::npos);
+    CHECK (fileText ("website/_src/build.py").find ("SPONSORS = \"" + url + "\"") != std::string::npos);
+}
+
 TEST (donate190fq_help_has_support_next_to_about_in_every_layout)
 {
     // the Help menu is one branch for the three layouts (Pattern, Clip-launch, Simple): the item sits right above

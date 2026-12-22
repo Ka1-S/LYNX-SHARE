@@ -534,6 +534,7 @@
 "sup.p2": "捐助完全自愿，不会解锁任何内容。LYNX SHARE 的一切对所有人始终免费。",
 "sup.btn": "在 Ko-fi 上支持",
 "sup.btn2": "在 Liberapay 上支持",
+"sup.btn3": "在 GitHub 上赞助",
 "sig.title": "代码签名政策",
 "sig.pending": "待批准",
 "sig.p1": "免费代码签名由 <a href=\"https://about.signpath.io\">SignPath.io</a> 提供，证书由 <a href=\"https://signpath.org\">SignPath Foundation</a> 颁发。",

@@ -534,6 +534,7 @@
 "sup.p2": "寄付は任意で、何かが解除されることはありません。LYNX SHARE のすべては誰にとっても無料のままです。",
 "sup.btn": "Ko-fi で支援",
 "sup.btn2": "Liberapay で支援",
+"sup.btn3": "GitHub でスポンサーになる",
 "sig.title": "コード署名ポリシー",
 "sig.pending": "承認待ち",
 "sig.p1": "無料のコード署名は<a href=\"https://about.signpath.io\">SignPath.io</a>が提供し、証明書は<a href=\"https://signpath.org\">SignPath Foundation</a>が発行しています。",

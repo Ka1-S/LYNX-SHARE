@@ -1,13 +1,13 @@
 ---
-source: 733271f6c7
+source: a5a9e51f61
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE 是免费开源的，由一位独立开发者制作。支持它是可选的。
 
 ## 怎么做
 
-- 在程序中，选择 `帮助 › 支持 LYNX SHARE...`。一个窗口会告诉你捐助为什么有帮助。`单次捐助` 和 `每月捐助` 会在你的网页浏览器中打开该项目的 Ko-fi 页面；`Liberapay` 会打开它的 Liberapay 页面，可按周、按月或按年捐助。
-- 也可以自己打开 [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare) 或 [liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share)。
+- 在程序中，选择 `帮助 › 支持 LYNX SHARE...`。一个窗口会告诉你捐助为什么有帮助。`单次捐助` 和 `每月捐助` 会在你的网页浏览器中打开该项目的 Ko-fi 页面；`Liberapay` 会打开它的 Liberapay 页面，可按周、按月或按年捐助；`GitHub Sponsors` 会打开它的 GitHub Sponsors 页面，可单次或按月捐助。
+- 也可以自己打开 [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare)、[liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share) 或 [github.com/sponsors/Ka1-S](https://github.com/sponsors/Ka1-S)。
 
 其他不花钱的方式同样有帮助：在 [GitHub](https://github.com/Ka1-S/LYNX-SHARE/issues/new/choose) 上报告错误或提出想法、翻译界面，或者告诉一位朋友。
 
@@ -24,7 +24,7 @@ LYNX SHARE 是免费开源的，由一位独立开发者制作。支持它是可
 ## 什么永远不会改变
 
 - 捐助永远不会解锁任何东西。LYNX SHARE 中的一切对所有人保持免费。
-- 程序不会发送任何关于你的信息：捐助按钮只是打开你的网页浏览器。Ko-fi 和 Liberapay 各有自己的隐私规则。
+- 程序不会发送任何关于你的信息：捐助按钮只是打开你的网页浏览器。Ko-fi、Liberapay 和 GitHub 各有自己的隐私规则。
 
 ## 支持提示
 

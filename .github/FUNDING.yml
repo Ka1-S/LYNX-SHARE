@@ -1,5 +1,6 @@
 # Optional donations: GitHub's "Sponsor" button links here. Donating never unlocks anything; everything in
-# LYNX SHARE stays free for everyone. The same pages are lynx::links::donate and lynx::links::liberapay in
-# src/core/Links.h.
+# LYNX SHARE stays free for everyone. The same pages are lynx::links::sponsors, lynx::links::donate and
+# lynx::links::liberapay in src/core/Links.h.
+github: [Ka1-S]
 ko_fi: lynxshare
 liberapay: Lynx_Share

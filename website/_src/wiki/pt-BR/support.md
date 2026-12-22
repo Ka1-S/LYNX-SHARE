@@ -1,13 +1,13 @@
 ---
-source: 733271f6c7
+source: a5a9e51f61
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 O LYNX SHARE é gratuito e de código aberto, feito por um desenvolvedor independente. Apoiar o projeto é opcional.
 
 ## Como
 
-- No programa, escolha `Ajuda › Apoiar o LYNX SHARE...`. Uma janela explica por que as doações ajudam. `Doar uma vez` e `Doar todo mês` abrem a página do projeto no Ko-fi no seu navegador; `Liberapay` abre a página dele no Liberapay, para uma doação por semana, mês ou ano.
-- Ou abra você mesmo [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare) ou [liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share).
+- No programa, escolha `Ajuda › Apoiar o LYNX SHARE...`. Uma janela explica por que as doações ajudam. `Doar uma vez` e `Doar todo mês` abrem a página do projeto no Ko-fi no seu navegador; `Liberapay` abre a página dele no Liberapay, para uma doação por semana, mês ou ano, e `GitHub Sponsors` a página dele no GitHub Sponsors, uma vez ou todo mês.
+- Ou abra você mesmo [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare), [liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share) ou [github.com/sponsors/Ka1-S](https://github.com/sponsors/Ka1-S).
 
 Outras formas que não custam nada também ajudam: relatar um bug ou uma ideia no [GitHub](https://github.com/Ka1-S/LYNX-SHARE/issues/new/choose), traduzir a interface ou contar a um amigo.
 
@@ -24,7 +24,7 @@ As doações pagam o que mantém o projeto funcionando:
 ## O que nunca muda
 
 - Doar nunca desbloqueia nada. Tudo no LYNX SHARE continua gratuito para todos.
-- O programa não envia nada sobre você: os botões de doação só abrem o seu navegador. O Ko-fi e o Liberapay têm as próprias regras de privacidade.
+- O programa não envia nada sobre você: os botões de doação só abrem o seu navegador. O Ko-fi, o Liberapay e o GitHub têm as próprias regras de privacidade.
 
 ## A nota de apoio
 

@@ -1,13 +1,13 @@
 ---
-source: 733271f6c7
+source: a5a9e51f61
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE ücretsiz ve açık kaynaklıdır, bağımsız bir geliştirici tarafından yapılır. Desteklemek isteğe bağlıdır.
 
 ## Nasıl
 
-- Programda `Yardım › LYNX SHARE'i destekle...` seçin. Bir pencere bağışların neden yardımcı olduğunu anlatır. `Bir kez bağış yap` ve `Aylık bağış yap` projenin Ko-fi sayfasını web tarayıcınızda açar; `Liberapay` ise haftalık, aylık veya yıllık bağış için projenin Liberapay sayfasını açar.
-- Ya da [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare) veya [liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share) adresini kendiniz açın.
+- Programda `Yardım › LYNX SHARE'i destekle...` seçin. Bir pencere bağışların neden yardımcı olduğunu anlatır. `Bir kez bağış yap` ve `Aylık bağış yap` projenin Ko-fi sayfasını web tarayıcınızda açar; `Liberapay` ise haftalık, aylık veya yıllık bağış için projenin Liberapay sayfasını açar; `GitHub Sponsors` de bir kez veya her ay bağış için projenin GitHub Sponsors sayfasını açar.
+- Ya da [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare), [liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share) veya [github.com/sponsors/Ka1-S](https://github.com/sponsors/Ka1-S) adresini kendiniz açın.
 
 Hiçbir şeye mal olmayan başka yollar da yardımcı olur: [GitHub](https://github.com/Ka1-S/LYNX-SHARE/issues/new/choose)'da bir hata ya da fikir bildirmek, arayüzü çevirmek ya da bir arkadaşınıza söylemek.
 
@@ -24,7 +24,7 @@ Bağışlar, projeyi ayakta tutan şeylerin parasını öder:
 ## Neyi asla değiştirmez
 
 - Bağış yapmak hiçbir şeyin kilidini açmaz. LYNX SHARE'deki her şey herkes için ücretsiz kalır.
-- Program hakkınızda hiçbir şey göndermez: bağış düğmeleri yalnızca web tarayıcınızı açar. Ko-fi ve Liberapay'in kendi gizlilik kuralları vardır.
+- Program hakkınızda hiçbir şey göndermez: bağış düğmeleri yalnızca web tarayıcınızı açar. Ko-fi, Liberapay ve GitHub'ın kendi gizlilik kuralları vardır.
 
 ## Destek notu
 

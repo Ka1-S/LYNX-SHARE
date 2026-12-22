@@ -534,6 +534,7 @@
 "sup.p2": "Пожертвование необязательно и ничего не открывает. Всё в LYNX SHARE остаётся бесплатным для всех.",
 "sup.btn": "Поддержать на Ko-fi",
 "sup.btn2": "Поддержать на Liberapay",
+"sup.btn3": "Спонсировать на GitHub",
 "sig.title": "Политика подписи кода",
 "sig.pending": "ожидает одобрения",
 "sig.p1": "Бесплатную подпись кода предоставляет <a href=\"https://about.signpath.io\">SignPath.io</a>, сертификат — <a href=\"https://signpath.org\">SignPath Foundation</a>.",

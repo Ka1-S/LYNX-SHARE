@@ -1,13 +1,13 @@
 ---
-source: 733271f6c7
+source: a5a9e51f61
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE jest darmowy i open source, tworzony przez niezależnego dewelopera. Wsparcie jest opcjonalne.
 
 ## Jak
 
-- W programie wybierz `Pomoc › Wesprzyj LYNX SHARE...`. Okno mówi, dlaczego darowizny pomagają. `Wesprzyj jednorazowo` i `Wspieraj co miesiąc` otwierają stronę projektu na Ko-fi w przeglądarce; `Liberapay` otwiera jego stronę na Liberapay, gdzie można wspierać co tydzień, co miesiąc lub co rok.
-- Możesz też samodzielnie otworzyć [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare) lub [liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share).
+- W programie wybierz `Pomoc › Wesprzyj LYNX SHARE...`. Okno mówi, dlaczego darowizny pomagają. `Wesprzyj jednorazowo` i `Wspieraj co miesiąc` otwierają stronę projektu na Ko-fi w przeglądarce; `Liberapay` otwiera jego stronę na Liberapay, gdzie można wspierać co tydzień, co miesiąc lub co rok, a `GitHub Sponsors` jego stronę GitHub Sponsors, jednorazowo lub co miesiąc.
+- Możesz też samodzielnie otworzyć [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare), [liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share) lub [github.com/sponsors/Ka1-S](https://github.com/sponsors/Ka1-S).
 
 Pomagają też inne sposoby, które nic nie kosztują: zgłoś błąd lub pomysł na [GitHubie](https://github.com/Ka1-S/LYNX-SHARE/issues/new/choose), przetłumacz interfejs albo powiedz o programie znajomemu.
 
@@ -24,7 +24,7 @@ Darowizny opłacają to, co utrzymuje projekt przy życiu:
 ## Czego to nigdy nie zmienia
 
 - Darowizna niczego nie odblokowuje. Wszystko w LYNX SHARE pozostaje darmowe dla wszystkich.
-- Program nie wysyła nic o tobie: przyciski darowizn tylko otwierają twoją przeglądarkę. Ko-fi i Liberapay mają własne zasady prywatności.
+- Program nie wysyła nic o tobie: przyciski darowizn tylko otwierają twoją przeglądarkę. Ko-fi, Liberapay i GitHub mają własne zasady prywatności.
 
 ## Notatka o wsparciu
 

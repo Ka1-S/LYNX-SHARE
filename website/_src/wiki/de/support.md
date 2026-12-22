@@ -1,13 +1,13 @@
 ---
-source: 733271f6c7
+source: a5a9e51f61
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE ist kostenlos und Open Source, gemacht von einem unabhängigen Entwickler. Es zu unterstützen ist freiwillig.
 
 ## Wie
 
-- Wähle im Programm `Hilfe › LYNX SHARE unterstützen...`. Ein Fenster erklärt, warum Spenden helfen. `Einmal spenden` und `Monatlich spenden` öffnen die Ko-fi-Seite des Projekts in deinem Webbrowser; `Liberapay` öffnet seine Liberapay-Seite für eine Spende jede Woche, jeden Monat oder jedes Jahr.
-- Oder öffne selbst [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare) oder [liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share).
+- Wähle im Programm `Hilfe › LYNX SHARE unterstützen...`. Ein Fenster erklärt, warum Spenden helfen. `Einmal spenden` und `Monatlich spenden` öffnen die Ko-fi-Seite des Projekts in deinem Webbrowser; `Liberapay` öffnet seine Liberapay-Seite für eine Spende jede Woche, jeden Monat oder jedes Jahr, und `GitHub Sponsors` seine GitHub-Sponsors-Seite, einmalig oder jeden Monat.
+- Oder öffne selbst [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare), [liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share) oder [github.com/sponsors/Ka1-S](https://github.com/sponsors/Ka1-S).
 
 Auch andere Wege, die nichts kosten, helfen: einen Fehler oder eine Idee auf [GitHub](https://github.com/Ka1-S/LYNX-SHARE/issues/new/choose) melden, die Oberfläche übersetzen oder einem Freund davon erzählen.
 
@@ -24,7 +24,7 @@ Spenden bezahlen, was das Projekt am Laufen hält:
 ## Was es nie ändert
 
 - Eine Spende schaltet nie etwas frei. Alles in LYNX SHARE bleibt für alle kostenlos.
-- Das Programm sendet nichts über dich: Die Spenden-Schaltflächen öffnen nur deinen Webbrowser. Ko-fi und Liberapay haben eigene Datenschutzregeln.
+- Das Programm sendet nichts über dich: Die Spenden-Schaltflächen öffnen nur deinen Webbrowser. Ko-fi, Liberapay und GitHub haben eigene Datenschutzregeln.
 
 ## Der Support-Hinweis
 

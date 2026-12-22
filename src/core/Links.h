@@ -9,4 +9,6 @@ namespace lynx::links
 inline constexpr const char* donate = "https://ko-fi.com/lynxshare";
 // The second way to give (0.1.35, owner): LYNX SHARE's Liberapay page, a button of its own in the Support window.
 inline constexpr const char* liberapay = "https://liberapay.com/Lynx_Share";
+// The third (0.1.35, owner): the developer's GitHub Sponsors page, also a button of its own in the Support window.
+inline constexpr const char* sponsors = "https://github.com/sponsors/Ka1-S";
 } // namespace lynx::links

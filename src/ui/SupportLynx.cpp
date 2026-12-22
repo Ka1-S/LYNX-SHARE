@@ -40,7 +40,7 @@ public:
                            "plugins used to check the sound quality."),
                        tr ("Donating is optional and never unlocks anything. Everything in LYNX SHARE stays free for everyone."),
                        tr ("Once or every month: \"Donate monthly\" opens the same Ko-fi page; tick \"Make this monthly\" there before you donate."),
-                       tr ("\"Liberapay\" opens LYNX SHARE's Liberapay page instead, for a donation every week, month or year.") };
+                       tr ("\"Liberapay\" and \"GitHub Sponsors\" open LYNX SHARE's pages there instead: Liberapay for a donation every week, month or year, GitHub Sponsors once or every month.") };
         if (thanksLine.isNotEmpty())
             paragraphs.insert (0, thanksLine);
         int h = 6;
@@ -105,10 +105,13 @@ public:
         auto& monthly = addDialogButton (tr ("Donate monthly"), 2);
         monthly.setComponentID ("support.monthly");
         monthly.setTooltip (juce::String (links::donate));
-        // 0.1.35 (owner): Liberapay, after Ko-fi's two (Ko-fi stays the accent default)
+        // 0.1.35 (owner): Liberapay and GitHub Sponsors, after Ko-fi's two (Ko-fi stays the accent default)
         auto& liberapay = addDialogButton (tr ("Liberapay"), 3);
         liberapay.setComponentID ("support.liberapay");
         liberapay.setTooltip (juce::String (links::liberapay));
+        auto& sponsors = addDialogButton (tr ("GitHub Sponsors"), 4);
+        sponsors.setComponentID ("support.sponsors");
+        sponsors.setTooltip (juce::String (links::sponsors));
         addDialogButton (tr ("Close"), 0, false, true);
     }
 
@@ -144,10 +147,12 @@ void showSupportWindow()
 {
     auto* window = makeSupportWindow().release();
     window->enterModalState (true, juce::ModalCallbackFunction::create ([] (int result) {
-                                 if (result == 1 || result == 2 || result == 3)
+                                 if (result >= 1 && result <= 4)
                                  {
                                      if (result == 3)
                                          lynx::openWebLink (links::liberapay);
+                                     else if (result == 4)
+                                         lynx::openWebLink (links::sponsors);
                                      else
                                          openDonatePage();
                                      auto s = loadState(); // (round 190zz-C: the window thanks them from now on)

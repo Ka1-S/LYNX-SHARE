@@ -534,6 +534,7 @@
 "sup.p2": "Doneren is vrijwillig en ontgrendelt nooit iets. Alles in LYNX SHARE blijft gratis voor iedereen.",
 "sup.btn": "Steunen via Ko-fi",
 "sup.btn2": "Steunen via Liberapay",
+"sup.btn3": "Sponsoren via GitHub",
 "sig.title": "Beleid voor code signing",
 "sig.pending": "goedkeuring in behandeling",
 "sig.p1": "Gratis code signing geleverd door <a href=\"https://about.signpath.io\">SignPath.io</a>, certificaat van de <a href=\"https://signpath.org\">SignPath Foundation</a>.",

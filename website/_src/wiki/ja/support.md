@@ -1,13 +1,13 @@
 ---
-source: 733271f6c7
+source: a5a9e51f61
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHAREは、無料のオープンソースで、個人の開発者が作っています。支援は任意です。
 
 ## 支援の方法
 
-- プログラム内で `ヘルプ › LYNX SHARE を支援...` を選びます。ウィンドウに、寄付がなぜ役に立つかが書かれています。`1 回寄付` と `毎月寄付` は、プロジェクトの Ko-fi ページをウェブブラウザーで開きます。`Liberapay` は Liberapay のページを開き、毎週・毎月・毎年の寄付ができます。
-- または、ご自分で [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare) か [liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share) を開いてください。
+- プログラム内で `ヘルプ › LYNX SHARE を支援...` を選びます。ウィンドウに、寄付がなぜ役に立つかが書かれています。`1 回寄付` と `毎月寄付` は、プロジェクトの Ko-fi ページをウェブブラウザーで開きます。`Liberapay` は Liberapay のページを開き、毎週・毎月・毎年の寄付ができます。`GitHub Sponsors` は GitHub Sponsors のページを開き、1 回または毎月の寄付ができます。
+- または、ご自分で [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare) か [liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share) か [github.com/sponsors/Ka1-S](https://github.com/sponsors/Ka1-S) を開いてください。
 
 お金のかからない方法も助けになります。[GitHub](https://github.com/Ka1-S/LYNX-SHARE/issues/new/choose)でバグやアイデアを報告する、インターフェースを翻訳する、友人に伝える、などです。
 
@@ -24,7 +24,7 @@ LYNX SHAREは、無料のオープンソースで、個人の開発者が作っ�
 ## 変わらないこと
 
 - 寄付によって何かが解放されることは、決してありません。LYNX SHAREのすべては、誰にとっても無料のままです。
-- プログラムが、あなたに関する情報を送ることはありません。寄付のボタンは、ウェブブラウザーを開くだけです。Ko-fi と Liberapay には、それぞれ独自のプライバシーのルールがあります。
+- プログラムが、あなたに関する情報を送ることはありません。寄付のボタンは、ウェブブラウザーを開くだけです。Ko-fi、Liberapay、GitHub には、それぞれ独自のプライバシーのルールがあります。
 
 ## 支援のお知らせ
 

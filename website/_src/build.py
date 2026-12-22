@@ -28,6 +28,7 @@ SITE = "https://lynx-share.com"
 REPO = "https://github.com/Ka1-S/LYNX-SHARE"
 KOFI = "https://ko-fi.com/lynxshare"  # the donation page (optional; = lynx::links::donate in src/core/Links.h)
 LIBERAPAY = "https://liberapay.com/Lynx_Share"  # the second way to give (0.1.35; = lynx::links::liberapay)
+SPONSORS = "https://github.com/sponsors/Ka1-S"  # the third (0.1.35; = lynx::links::sponsors)
 # the app's version, from CMake's project() (the one place it is set): the social-preview picture's cache-buster, so a
 # release that re-shoots hero.webp is fetched again by the sites that cached the old one (it was a literal "0.1.32")
 _cmake_version = re.search(r"project\(LYNX VERSION ([0-9.]+)", (OUT.parent / "CMakeLists.txt").read_text(encoding="utf-8"))
@@ -807,7 +808,7 @@ def main():
            "OS_BTNS": "".join('<a class="btn btn-ghost" data-os="%s" data-dl="%s.main" href="%s/releases/latest">%s<span>%s</span><small data-i18n="%s">%s</small><em data-yours></em><i class="sh" aria-hidden="true"></i></a>'
                               % (o, o, REPO, IC[o], name, k, T[k]) for o, name, k in (("win", "Windows", "dl.fInstaller"), ("mac", "macOS", "dl.fUniversal"), ("linux", "Linux", "dl.fAppImage"))),
            "WHYROW": render_whyrow(cat), "CAT_SUB": tr("cat.sub", len(cat), latest["version"].split("-")[0], tag="p", count=len(cat)),
-           "WHY_FL_P1": T["why.fl.p1"], "WHY_FL_X2": T["why.fl.x2"], "KOFI": KOFI, "LIBERAPAY": LIBERAPAY}
+           "WHY_FL_P1": T["why.fl.p1"], "WHY_FL_X2": T["why.fl.x2"], "KOFI": KOFI, "LIBERAPAY": LIBERAPAY, "SPONSORS": SPONSORS}
 
     def page(name):
         body = (SRC / "pages" / (name + ".html")).read_text(encoding="utf-8")

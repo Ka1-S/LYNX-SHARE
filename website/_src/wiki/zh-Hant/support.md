@@ -1,13 +1,13 @@
 ---
-source: 733271f6c7
+source: a5a9e51f61
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE 是免費且開放原始碼的，由一位獨立開發者製作。支持它是自由選擇的。
 
 ## 如何支持
 
-- 在程式中選擇 `說明 › 支持 LYNX SHARE...`。視窗會告訴你為什麼捐款有幫助。`單次捐助` 和 `每月捐助` 會在你的網頁瀏覽器中開啟專案的 Ko-fi 頁面；`Liberapay` 會開啟它的 Liberapay 頁面，可按週、按月或按年捐款。
-- 或者自己開啟 [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare) 或 [liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share)。
+- 在程式中選擇 `說明 › 支持 LYNX SHARE...`。視窗會告訴你為什麼捐款有幫助。`單次捐助` 和 `每月捐助` 會在你的網頁瀏覽器中開啟專案的 Ko-fi 頁面；`Liberapay` 會開啟它的 Liberapay 頁面，可按週、按月或按年捐款；`GitHub Sponsors` 會開啟它的 GitHub Sponsors 頁面，可單次或按月捐款。
+- 或者自己開啟 [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare)、[liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share) 或 [github.com/sponsors/Ka1-S](https://github.com/sponsors/Ka1-S)。
 
 其他不花錢的方式也有幫助：在 [GitHub](https://github.com/Ka1-S/LYNX-SHARE/issues/new/choose) 上回報錯誤或提出想法、翻譯介面，或是告訴朋友。
 
@@ -24,7 +24,7 @@ LYNX SHARE 是免費且開放原始碼的，由一位獨立開發者製作。支
 ## 絕不會改變的事
 
 - 捐款絕不會解鎖任何東西。LYNX SHARE 裡的一切對所有人仍然免費。
-- 程式不會送出任何關於你的資料：捐款按鈕只會開啟你的網頁瀏覽器。Ko-fi 和 Liberapay 各有自己的隱私規則。
+- 程式不會送出任何關於你的資料：捐款按鈕只會開啟你的網頁瀏覽器。Ko-fi、Liberapay 和 GitHub 各有自己的隱私規則。
 
 ## 支持提示
 
