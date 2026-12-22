@@ -652,7 +652,10 @@
         juce::String first;
         const auto compare = [&] {
             for (int k = 0; k < 40; ++k) // (displays that move with each paint, e.g. a VU needle's inertia, settle first)
+            {
                 paint();
+                lynx::runNativeEditorBaseChecks (c); // (RC-4 191x: a new layout's deferred base check, as a window's loop runs it after a frame)
+            }
             lynx::setNativeEditorBasePicture (false);
             lynx::setChannelPanelBasePicture (false);
             const auto reference = paint();
@@ -911,6 +914,7 @@
                 std::vector<double> cpuUs;
                 for (int r = 0; r < paints; ++r)
                 {
+                    lynx::runNativeEditorBaseChecks (c); // (RC-4 191x: between the frames, as a window's loop runs a native editor's base check)
                     const auto c0 = lynx::threadCpuSeconds();
                     const auto i0 = counter.now();
                     const auto image = lynx::shot::paint (c, lynx::theme::panel);
