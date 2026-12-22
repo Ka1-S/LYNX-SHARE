@@ -1,5 +1,5 @@
 ---
-source: 55f02b3536
+source: 9984128a33
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
 Chaque canal du [Channel rack](/wiki/channel-rack/) a sa fenêtre de réglages. Une bande en haut contient les commandes propres au canal. Les onglets à gauche de la bande choisissent une page : la page de l'instrument, `Réglages enveloppe / instrument` pour le Sampler et le synthé, et `Fonctions diverses`, la page clé à molette. Chaque canal a une seule fenêtre. Son titre est le nom du canal, suivi de son insert du Mixer entre crochets.
@@ -83,10 +83,10 @@ Le canal d'un clip audio n'a ni groupe `Lecture` ni extras LYNX, car un clip de 
 | `Polyphonie` | `Max` (le nombre maximal de notes simultanées), `Slide` (la durée du glissando), `Porta` et `Mono` |
 | `Temps` | `Gate` (les notes longues sont coupées à cette durée), `Shift` (retarde les notes, jusqu'à un step), `Swing` et `Porta complet` |
 | `Suivi` | `Vol` ou `Tonalité`, puis `Pan`, `Mod X`, `Mod Y` et `Médiums` : comment la vélocité ou la touche de la note agit sur ces réglages |
-| `Groupe` | `Groupe de coupure`, `Coupé par` et `Auto-coupure`. Une note de ce canal arrête les canaux coupés par son groupe. `Auto-coupure` est le même commutateur que `Se coupe lui-même` de la page Sample |
-| `Arpégiateur` | La direction (`Désactivé`, `Up`, `Down`, `Montant et descendant`, `Aléatoire`, `Montant et descendant (collant)`), la durée du step, l'accord, `Slide`, et les boutons `Plage`, `Gate` et `Répétitions` |
+| `Groupe` | Deux cases numériques, `Coupe` (le groupe que ce canal coupe) et `Par` (le groupe qui coupe ce canal), et `Auto-coupure`. Une note de ce canal arrête les canaux dont la case `Par` contient le groupe de sa case `Coupe`. `Auto-coupure` est le même commutateur que `Se coupe lui-même` de la page Sample |
+| `Arpégiateur` | Six boutons de direction dans le titre de la section (`Désactivé`, `Up`, `Down`, `Montant et descendant`, `Montant et descendant (collant)`, `Aléatoire`), les boutons `Temps` (durée du step) et `Gate`, les cases numériques `Plage` et `Répétitions`, `Slide` et la liste `Accord` |
 | `Écho delay / mode fat` | `Réinj.`, `Pan`, `Mod X`, `Mod Y`, `Hauteur`, `Temps`, `Échos`, `Ping-pong` et `Mode fat` |
-| `Fondamentale` | `Réinitialiser` (sur C5), `Activer la hauteur générale`, `Ajouter à la tonalité`, `Accord fin` et un clavier pour choisir la note fondamentale |
+| `Fondamentale` | `Réinitialiser` (sur C5), `Activer la hauteur générale`, `Ajouter à la tonalité`, le curseur `Accord fin` (depuis le centre) et un clavier pour choisir la note fondamentale |
 
 ## Voir aussi
 

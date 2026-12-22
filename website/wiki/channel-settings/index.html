@@ -59,7 +59,7 @@ lang=pick(q)||pick(saved);
 if(!lang){var nl=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];for(var i=0;i<nl.length&&!lang;i++)lang=pick(nl[i]);}
 lang=lang||"en";
 if(q&&pick(q))try{localStorage.setItem("lynx-lang",lang);}catch(e){}
-window.LYNX_LANG=lang;window.LYNX_V="1cb3b872";
+window.LYNX_LANG=lang;window.LYNX_V="60adf142";
 var F={"ja":"JP","ko":"KR","zh-Hans":"SC","zh-Hant":"TC"};
 (window.LYNX_FONT=function(l){if(!F[l]||document.getElementById("cjk-"+l))return;var k=document.createElement("link");k.id="cjk-"+l;k.rel="stylesheet";
   k.href="https://fonts.googleapis.com/css2?family=Noto+Sans+"+F[l]+":wght@400;500;700&display=swap";document.head.appendChild(k);})(lang);
@@ -77,7 +77,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=1cb3b872">
+<link rel="stylesheet" href="/assets/site.css?v=60adf142">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -112,7 +112,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <p>Under the waveform, the <code>LYNX extras</code> group holds the Sampler controls that FL Studio's page has no place for: <code>Gain</code>, <code>Attack</code>, <code>Decay</code>, <code>Sustain</code>, <code>Release</code>, <code>Cutoff</code>, <code>Resonance</code>, the filter type (<code>Low-pass</code>, <code>Band-pass</code>, <code>High-pass</code>, <code>Notch</code>), <code>Cut itself</code> (a new note cuts the previous one, good for hi-hats and 808s), <code>Porta</code>, and <code>Modulation (envelopes and LFOs)...</code>.</p>
 <p>An audio clip's channel has no <code>Playback</code> group and no LYNX extras, because a Playlist clip plays its whole sample.</p>
 <h2 id="the-misc-page">The Misc page</h2>
-<div class="tablewrap"><table><thead><tr><th>Section</th><th>What it holds</th></tr></thead><tbody><tr><td><code>Levels adjustment</code></td><td>Offsets on top of the header's values: <code>Pan</code>, <code>Vol</code>, <code>Mod X</code>, <code>Mod Y</code></td></tr><tr><td><code>Polyphony</code></td><td><code>Max</code> (the most notes at once), <code>Slide</code> (the glide time), <code>Porta</code> and <code>Mono</code></td></tr><tr><td><code>Time</code></td><td><code>Gate</code> (long notes are cut to this length), <code>Shift</code> (delays the notes, up to one step), <code>Swing</code>, and <code>Full porta</code></td></tr><tr><td><code>Tracking</code></td><td><code>Vol</code> or <code>Key</code>, then <code>Pan</code>, <code>Mod X</code>, <code>Mod Y</code> and <code>Mid</code>: how the note's velocity or key moves these</td></tr><tr><td><code>Group</code></td><td><code>Cut group</code>, <code>Cut by</code> and <code>Cut self</code>. A note of this channel stops the channels cut by its group. <code>Cut self</code> is the same switch as the Sample page's <code>Cut itself</code></td></tr><tr><td><code>Arpeggiator</code></td><td>The direction (<code>Off</code>, <code>Up</code>, <code>Down</code>, <code>Up and down</code>, <code>Random</code>, <code>Up and down (sticky)</code>), the step time, the chord, <code>Slide</code>, and the <code>Range</code>, <code>Gate</code> and <code>Repeat</code> knobs</td></tr><tr><td><code>Echo delay / fat mode</code></td><td><code>Feed</code>, <code>Pan</code>, <code>Mod X</code>, <code>Mod Y</code>, <code>Pitch</code>, <code>Time</code>, <code>Echoes</code>, <code>Ping pong</code> and <code>Fat mode</code></td></tr><tr><td><code>Root note</code></td><td><code>Reset</code> (to C5), <code>Enable main pitch</code>, <code>Add to key</code>, <code>Fine tune</code> and a keyboard to pick the root note</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Section</th><th>What it holds</th></tr></thead><tbody><tr><td><code>Levels adjustment</code></td><td>Offsets on top of the header's values: <code>Pan</code>, <code>Vol</code>, <code>Mod X</code>, <code>Mod Y</code></td></tr><tr><td><code>Polyphony</code></td><td><code>Max</code> (the most notes at once), <code>Slide</code> (the glide time), <code>Porta</code> and <code>Mono</code></td></tr><tr><td><code>Time</code></td><td><code>Gate</code> (long notes are cut to this length), <code>Shift</code> (delays the notes, up to one step), <code>Swing</code>, and <code>Full porta</code></td></tr><tr><td><code>Tracking</code></td><td><code>Vol</code> or <code>Key</code>, then <code>Pan</code>, <code>Mod X</code>, <code>Mod Y</code> and <code>Mid</code>: how the note's velocity or key moves these</td></tr><tr><td><code>Group</code></td><td>Two number boxes, <code>Cut</code> (the group this channel cuts) and <code>By</code> (the group that cuts this channel), and <code>Cut self</code>. A note of this channel stops the channels whose <code>By</code> box holds its <code>Cut</code> group. <code>Cut self</code> is the same switch as the Sample page's <code>Cut itself</code></td></tr><tr><td><code>Arpeggiator</code></td><td>Six direction buttons in the section's title (<code>Off</code>, <code>Up</code>, <code>Down</code>, <code>Up and down</code>, <code>Up and down (sticky)</code>, <code>Random</code>), the <code>Time</code> (step time) and <code>Gate</code> knobs, the <code>Range</code> and <code>Repeat</code> number boxes, <code>Slide</code>, and the <code>Chord</code> list</td></tr><tr><td><code>Echo delay / fat mode</code></td><td><code>Feed</code>, <code>Pan</code>, <code>Mod X</code>, <code>Mod Y</code>, <code>Pitch</code>, <code>Time</code>, <code>Echoes</code>, <code>Ping pong</code> and <code>Fat mode</code></td></tr><tr><td><code>Root note</code></td><td><code>Reset</code> (to C5), <code>Enable main pitch</code>, <code>Add to key</code>, the <code>Fine tune</code> slider (from the centre) and a keyboard to pick the root note</td></tr></tbody></table></div>
 <h2 id="related">Related</h2>
 <ul><li><a href="/wiki/channel-rack/">Channel rack</a></li><li><a href="/wiki/stretch-and-warp-modes/">Stretch and warp modes</a></li><li><a href="/wiki/audio-editor/">Audio editor</a></li><li><a href="/wiki/mixer/">Mixer</a></li></ul></div></div><nav class="wpn"><a href="/wiki/channel-rack/"><span data-i18n="wiki.prev">Previous</span><b data-i18n="wk.channel-rack.t">Channel rack</b></a><a href="/wiki/piano-roll/" style="text-align:right"><span data-i18n="wiki.next">Next</span><b data-i18n="wk.piano-roll.t">Piano roll</b></a></nav></article></div>
 </main>
@@ -124,8 +124,8 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
   <p class="legal" data-i18n="legal">LYNX SHARE is an independent project, not affiliated with or endorsed by Image-Line, Ableton or BandLab. FL Studio and FL Studio Mobile are trademarks of Image-Line Software; Ableton and Live are trademarks of Ableton AG; BandLab is a trademark of BandLab Technologies.</p>
 </div></footer>
 <script>window.LYNX_EN={"dl.yours":"Your system","aria.step":"{0}, step {1}","ws.none":"Nothing found","ws.ph":"Search the wiki"};</script>
-<script src="/assets/site.js?v=1cb3b872" defer></script>
-<script src="/assets/wiki.js?v=1cb3b872" defer></script>
-<script src="/assets/motion.js?v=1cb3b872" defer></script>
+<script src="/assets/site.js?v=60adf142" defer></script>
+<script src="/assets/wiki.js?v=60adf142" defer></script>
+<script src="/assets/motion.js?v=60adf142" defer></script>
 </body>
 </html>

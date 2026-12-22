@@ -1,5 +1,5 @@
 ---
-source: 55f02b3536
+source: 9984128a33
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
 Elk kanaal in de [Channel Rack](/wiki/channel-rack/) heeft een instellingenvenster. Een strook bovenaan bevat de eigen bediening van het kanaal. De tabs links van de strook kiezen een pagina: de pagina van het instrument, `Envelope- / instrumentinstellingen` voor de Sampler en de synth, en `Diverse functies`, de moersleutelpagina. Elk kanaal heeft één venster. De titel is de naam van het kanaal met zijn Mixer-insert tussen haakjes.
@@ -83,10 +83,10 @@ Het kanaal van een audioclip heeft geen groep `Afspelen` en geen LYNX-extra's, o
 | `Polyfonie` | `Max` (het grootste aantal noten tegelijk), `Slide` (de glijtijd), `Porta` en `Mono` |
 | `Tijd` | `Gate` (lange noten worden tot deze lengte afgekapt), `Shift` (vertraagt de noten, tot één step), `Swing` en `Volledige porta` |
 | `Tracking` | `Vol` of `Toonsoort`, daarna `Pan`, `Mod X`, `Mod Y` en `Midden`: hoe de velocity of toets van de noot deze beweegt |
-| `Groep` | `Cut-groep`, `Afgekapt door` en `Kapt zichzelf af`. Een noot van dit kanaal stopt de kanalen die door zijn groep worden afgekapt. `Kapt zichzelf af` is dezelfde schakelaar als `Kapt zichzelf af` op de pagina Sample |
-| `Arpeggiator` | De richting (`Uit`, `Up`, `Down`, `Omhoog en omlaag`, `Willekeurig`, `Omhoog en omlaag (sticky)`), de steptijd, het akkoord, `Slide` en de knoppen `Bereik`, `Gate` en `Herhalen` |
-| `Echo-delay / fat-modus` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Pitch`, `Tijd`, `Echo's`, `Pingpong` en `Fat-modus` |
-| `Grondtoon` | `Reset` (naar C5), `Hoofdpitch inschakelen`, `Toevoegen aan toets`, `Fijnstemming` en een toetsenbord om de grondnoot te kiezen |
+| `Groep` | Twee getalvakken, `Kapt` (de groep die door dit kanaal wordt afgekapt) en `Door` (de groep die dit kanaal afkapt), en `Kapt zichzelf af`. Een noot van dit kanaal stopt de kanalen waarvan het vak `Door` de groep uit zijn vak `Kapt` bevat. `Kapt zichzelf af` is dezelfde schakelaar als `Kapt zichzelf af` op de pagina Sample |
+| `Arpeggiator` | Zes richtingsknoppen in de titel van de sectie (`Uit`, `Up`, `Down`, `Omhoog en omlaag`, `Omhoog en omlaag (sticky)`, `Willekeurig`), de knoppen `Tijd` (steptijd) en `Gate`, de getalvakken `Bereik` en `Herhalen`, `Slide` en de lijst `Akkoord` |
+| `Echo-delay / fat-modus` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Pitch`, `Tijd`, `Echo's`, `Ping-pong` en `Fat-modus` |
+| `Grondtoon` | `Reset` (naar C5), `Hoofdpitch inschakelen`, `Toevoegen aan toets`, de schuifregelaar `Fijnstemming` (vanuit het midden) en een toetsenbord om de grondnoot te kiezen |
 
 ## Zie ook
 

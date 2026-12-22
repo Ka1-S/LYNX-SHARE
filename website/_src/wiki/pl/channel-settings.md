@@ -1,5 +1,5 @@
 ---
-source: 55f02b3536
+source: 9984128a33
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
 Każdy kanał w [Channel Racku](/wiki/channel-rack/) ma okno ustawień. Pasek u góry zawiera własne kontrolki kanału. Karty po lewej stronie paska wybierają stronę: stronę instrumentu, `Ustawienia obwiedni / instrumentu` dla Samplera i syntezatora oraz `Funkcje różne`, stronę z kluczem. Każdy kanał ma jedno okno. Jego tytuł to nazwa kanału z insertem Mixera w nawiasie.
@@ -83,10 +83,10 @@ Kanał klipu audio nie ma grupy `Odtwarzanie` ani dodatków LYNX, bo klip Playli
 | `Polifonia` | `Maks` (największa liczba nut naraz), `Slide` (czas glide), `Porta` i `Mono` |
 | `Czas` | `Gate` (długie nuty są ucinane do tej długości), `Shift` (opóźnia nuty, do jednego kroku), `Swing` i `Pełne porta` |
 | `Śledzenie` | `Vol` lub `Tonacja`, potem `Panorama`, `Mod X`, `Mod Y` i `Średnie`: jak velocity lub klawisz nuty porusza te wartości |
-| `Grupa` | `Grupa cięcia`, `Ucinany przez` i `Ucina sam siebie`. Nuta tego kanału zatrzymuje kanały ucinane przez jego grupę. `Ucina sam siebie` to ten sam przełącznik co `Ucina sam siebie` na stronie Sample |
-| `Arpeggiator` | Kierunek (`Wył.`, `Up`, `Down`, `W górę i w dół`, `Losowo`, `W górę i w dół (sticky)`), czas kroku, akord, `Slide` oraz gałki `Zakres`, `Gate` i `Powtórz` |
+| `Grupa` | Dwa pola liczbowe, `Tnie` (grupa, którą ten kanał ucina) i `Przez` (grupa, która ucina ten kanał), oraz `Ucina sam siebie`. Nuta tego kanału zatrzymuje kanały, których pole `Przez` zawiera grupę z jego pola `Tnie`. `Ucina sam siebie` to ten sam przełącznik co `Ucina sam siebie` na stronie Sample |
+| `Arpeggiator` | Sześć przycisków kierunku w tytule sekcji (`Wył.`, `Up`, `Down`, `W górę i w dół`, `W górę i w dół (sticky)`, `Losowo`), gałki `Czas` (czas kroku) i `Gate`, pola liczbowe `Zakres` i `Powtórz`, `Slide` oraz lista `Akord` |
 | `Echo delay / tryb fat` | `Feed`, `Panorama`, `Mod X`, `Mod Y`, `Pitch`, `Czas`, `Echa`, `Ping pong` i `Tryb fat` |
-| `Pryma` | `Resetuj` (do C5), `Włącz główny pitch`, `Dodaj do tonacji`, `Dostrojenie` i klawiatura do wyboru pryma |
+| `Pryma` | `Resetuj` (do C5), `Włącz główny pitch`, `Dodaj do tonacji`, suwak `Dostrojenie` (od środka) i klawiatura do wyboru prymy |
 
 ## Powiązane
 

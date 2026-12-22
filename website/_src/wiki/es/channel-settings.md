@@ -1,5 +1,5 @@
 ---
-source: 55f02b3536
+source: 9984128a33
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
 Cada canal del [Channel rack](/wiki/channel-rack/) tiene una ventana de ajustes. Una franja en la parte superior contiene los controles propios del canal. Las pestañas a la izquierda de la franja eligen una página: la página del instrumento, `Ajustes de envolvente / instrumento` para el Sampler y el sintetizador, y `Funciones varias`, la página de la llave inglesa. Cada canal tiene una sola ventana. Su título es el nombre del canal con su insert del Mixer entre corchetes.
@@ -83,10 +83,10 @@ El canal de un clip de audio no tiene el grupo `Reproducción` ni los extras de 
 | `Polifonía` | `Máx` (el máximo de notas a la vez), `Slide` (el tiempo de glissando), `Porta` y `Mono` |
 | `Tiempo` | `Gate` (las notas largas se cortan a esta duración), `Shift` (retrasa las notas, hasta un paso), `Swing` y `Porta completo` |
 | `Seguimiento` | `Vol` o `Tonalidad`, luego `Pan`, `Mod X`, `Mod Y` y `Medios`: cómo la velocidad o la tecla de la nota mueve estos valores |
-| `Grupo` | `Grupo de corte`, `Cort. por` y `Autocorte`. Una nota de este canal detiene los canales cortados por su grupo. `Autocorte` es el mismo interruptor que `Cortarse a sí mismo` de la página Sample |
-| `Arpegiador` | La dirección (`Desact.`, `Up`, `Down`, `Arriba y abajo`, `Aleatorio`, `Arriba y abajo (pegajoso)`), el tiempo de paso, el acorde, `Slide` y los mandos `Rango`, `Gate` y `Repetir` |
+| `Grupo` | Dos casillas numéricas, `Corta` (el grupo al que corta este canal) y `Por` (el grupo que corta a este canal), y `Autocorte`. Una nota de este canal detiene los canales cuya casilla `Por` tiene el grupo de su casilla `Corta`. `Autocorte` es el mismo interruptor que `Cortarse a sí mismo` de la página Sample |
+| `Arpegiador` | Seis botones de dirección en el título de la sección (`Desact.`, `Up`, `Down`, `Arriba y abajo`, `Arriba y abajo (pegajoso)`, `Aleatorio`), los mandos `Tiempo` (tiempo de paso) y `Gate`, las casillas numéricas `Rango` y `Repetir`, `Slide` y la lista `Acorde` |
 | `Eco delay / modo fat` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Tono`, `Tiempo`, `Ecos`, `Ping pong` y `Modo fat` |
-| `Nota raíz` | `Reset` (a C5), `Activar tono principal`, `Sumar a tecla`, `Afinar` y un teclado para elegir la nota raíz |
+| `Nota raíz` | `Reset` (a C5), `Activar tono principal`, `Sumar a tecla`, el deslizador `Afinar` (desde el centro) y un teclado para elegir la nota raíz |
 
 ## Relacionado
 

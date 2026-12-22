@@ -1,5 +1,5 @@
 ---
-source: 55f02b3536
+source: 9984128a33
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
 [Channel Rack](/wiki/channel-rack/)'teki her kanalın bir ayar penceresi vardır. Üstteki bir şerit kanalın kendi kontrollerini taşır. Şeridin solundaki sekmeler bir sayfa seçer: enstrümanın sayfası, Sampler ve synth için `Envelope / enstrüman ayarları` ve ayar anahtarı sayfası olan `Çeşitli fonksiyonlar`. Her kanalın tek bir penceresi vardır. Başlığı, kanalın adı ve parantez içinde Mixer insert'idir.
@@ -83,10 +83,10 @@ Ses klibi kanalında `Çalma` grubu ve LYNX extras yoktur, çünkü bir Playlist
 | `Polifoni` | `Maks` (aynı anda en fazla nota), `Slide` (kayma süresi), `Porta` ve `Mono` |
 | `Zaman` | `Gate` (uzun notalar bu uzunluğa kesilir), `Shift` (notaları en çok bir adım geciktirir), `Swing` ve `Tam porta` |
 | `Takip` | `Ses` veya `Ton`, sonra `Pan`, `Mod X`, `Mod Y` ve `Orta`: notanın velocity'sinin veya tuşunun bunları nasıl oynattığı |
-| `Grup` | `Kesme grubu`, `Kesen` ve `Kendini kes`. Bu kanalın bir notası, grubuyla kesilen kanalları durdurur. `Kendini kes`, Sample sayfasındaki `Kendini kes` ile aynı anahtardır |
-| `Arpeggiator` | Yön (`Kapalı`, `Up`, `Down`, `Yukarı ve aşağı`, `Rastgele`, `Yukarı ve aşağı (yapışkan)`), adım süresi, akor, `Slide` ve `Aralık`, `Gate` ile `Tekrar` düğmeleri |
+| `Grup` | İki sayı kutusu, `Keser` (bu kanalın kestiği grup) ve `Kesen` (bu kanalı kesen grup), ayrıca `Kendini kes`. Bu kanalın bir notası, `Kesen` kutusunda bu kanalın `Keser` kutusundaki grup olan kanalları durdurur. `Kendini kes`, Sample sayfasındaki `Kendini kes` ile aynı anahtardır |
+| `Arpeggiator` | Bölüm başlığında altı yön düğmesi (`Kapalı`, `Up`, `Down`, `Yukarı ve aşağı`, `Yukarı ve aşağı (yapışkan)`, `Rastgele`), `Zaman` (adım süresi) ve `Gate` düğmeleri, `Aralık` ve `Tekrar` sayı kutuları, `Slide` ve `Akor` listesi |
 | `Echo delay / fat modu` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Pitch`, `Zaman`, `Ekolar`, `Ping pong` ve `Fat modu` |
-| `Kök nota` | `Sıfırla` (C5'e), `Ana pitch'i etkinleştir`, `Tona ekle`, `İnce akort` ve kök notayı seçmek için bir klavye |
+| `Kök nota` | `Sıfırla` (C5'e), `Ana pitch'i etkinleştir`, `Tona ekle`, `İnce akort` kaydırıcısı (ortadan) ve kök notayı seçmek için bir klavye |
 
 ## İlgili sayfalar
 

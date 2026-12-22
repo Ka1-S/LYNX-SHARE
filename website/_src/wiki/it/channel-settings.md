@@ -1,5 +1,5 @@
 ---
-source: 55f02b3536
+source: 9984128a33
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
 Ogni canale del [Channel Rack](/wiki/channel-rack/) ha una finestra di impostazioni. Una barra in alto contiene i controlli del canale. Le schede a sinistra della barra scelgono una pagina: quella dello strumento, `Impostazioni inviluppo / strumento` per il Sampler e il sintetizzatore, e `Funzioni varie`, la pagina con la chiave inglese. Ogni canale ha una sola finestra. Il suo titolo è il nome del canale con il suo insert del Mixer tra parentesi.
@@ -83,10 +83,10 @@ Il canale di una clip audio non ha il gruppo `Riproduzione` né gli extra di LYN
 | `Polifonia` | `Max` (il massimo di note contemporanee), `Slide` (il tempo di glide), `Porta` e `Mono` |
 | `Tempo` | `Gate` (le note lunghe vengono tagliate a questa lunghezza), `Shift` (ritarda le note, fino a uno step), `Swing` e `Full porta` |
 | `Tracking` | `Vol` o `Tonalità`, poi `Pan`, `Mod X`, `Mod Y` e `Medi`: come la velocity o la tonalità della nota muovono questi valori |
-| `Gruppo` | `Gruppo`, `Tagliato da` e `Taglia se stesso`. Una nota di questo canale ferma i canali tagliati dal suo gruppo. `Taglia se stesso` è lo stesso interruttore di `Taglia se stesso` nella pagina Sample |
-| `Arpeggiatore` | La direzione (`Off`, `Up`, `Down`, `Su e giù`, `Casuale`, `Su e giù (ripete gli estremi)`), il tempo dello step, l'accordo, `Slide` e le manopole `Estensione`, `Gate` e `Ripetizioni` |
+| `Gruppo` | Due caselle numeriche, `Taglia` (il gruppo che questo canale taglia) e `Da` (il gruppo che taglia questo canale), e `Taglia se stesso`. Una nota di questo canale ferma i canali la cui casella `Da` contiene il gruppo della sua casella `Taglia`. `Taglia se stesso` è lo stesso interruttore di `Taglia se stesso` nella pagina Sample |
+| `Arpeggiatore` | Sei pulsanti di direzione nel titolo della sezione (`Off`, `Up`, `Down`, `Su e giù`, `Su e giù (ripete gli estremi)`, `Casuale`), le manopole `Tempo` (tempo dello step) e `Gate`, le caselle numeriche `Estensione` e `Ripetizioni`, `Slide` e l'elenco `Accordo` |
 | `Echo delay / fat mode` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Pitch`, `Tempo`, `Echi`, `Ping pong` e `Fat mode` |
-| `Nota fondamentale` | `Ripristina` (a C5), `Attiva il pitch principale`, `Aggiungi al tasto`, `Intonaz. fine` e una tastiera per scegliere la nota fondamentale |
+| `Nota fondamentale` | `Ripristina` (a C5), `Attiva il pitch principale`, `Aggiungi al tasto`, il cursore `Intonaz. fine` (dal centro) e una tastiera per scegliere la nota fondamentale |
 
 ## Vedi anche
 

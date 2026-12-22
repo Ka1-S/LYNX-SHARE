@@ -1,5 +1,5 @@
 ---
-source: 55f02b3536
+source: 9984128a33
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
 Jeder Kanal im [Channel Rack](/wiki/channel-rack/) hat ein Einstellungsfenster. Eine Leiste oben enthält die eigenen Regler des Kanals. Die Tabs links in der Leiste wählen eine Seite: die Seite des Instruments, `Hüllkurven-/Instrumenteinstellungen` für den Sampler und den Synth, und `Verschiedene Funktionen`, die Schraubenschlüssel-Seite. Jeder Kanal hat ein Fenster. Sein Titel ist der Name des Kanals, dahinter in Klammern sein Mixer-Insert.
@@ -83,10 +83,10 @@ Der Kanal eines Audioclips hat keine Gruppe `Wiedergabe` und keine LYNX-Extras, 
 | `Polyphonie` | `Max` (die meisten Noten gleichzeitig), `Slide` (die Gleitzeit), `Porta` und `Mono` |
 | `Zeit` | `Gate` (lange Noten werden auf diese Länge gekürzt), `Shift` (verzögert die Noten, bis zu einem Step), `Swing` und `Volles Porta` |
 | `Tracking` | `Vol` oder `Tonart`, dann `Pan`, `Mod X`, `Mod Y` und `Mitten`: wie die Velocity oder die Taste der Note diese bewegt |
-| `Gruppe` | `Cut-Gruppe`, `Cut von` und `Selbst-Cut`. Eine Note dieses Kanals stoppt die Kanäle, die von ihrer Gruppe abgeschnitten werden. `Selbst-Cut` ist derselbe Schalter wie `Schneidet sich selbst` auf der Seite Sample |
-| `Arpeggiator` | Die Richtung (`Aus`, `Up`, `Down`, `Auf und ab`, `Zufällig`, `Auf und ab (mit Wiederholung)`), die Step-Zeit, der Akkord, `Slide` und die Regler `Bereich`, `Gate` und `Wiederholen` |
+| `Gruppe` | Zwei Zahlenfelder, `Cut` (die Gruppe, die dieser Kanal abschneidet) und `Von` (die Gruppe, die diesen Kanal abschneidet), und `Selbst-Cut`. Eine Note dieses Kanals stoppt die Kanäle, deren Feld `Von` die Gruppe aus seinem Feld `Cut` enthält. `Selbst-Cut` ist derselbe Schalter wie `Schneidet sich selbst` auf der Seite Sample |
+| `Arpeggiator` | Sechs Richtungsknöpfe im Titel des Abschnitts (`Aus`, `Up`, `Down`, `Auf und ab`, `Auf und ab (mit Wiederholung)`, `Zufällig`), die Regler `Zeit` (Step-Zeit) und `Gate`, die Zahlenfelder `Bereich` und `Wiederholen`, `Slide` und die Liste `Akkord` |
 | `Echo-Delay / Fat-Modus` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Tonhöhe`, `Zeit`, `Echos`, `Ping-Pong` und `Fat-Modus` |
-| `Grundton` | `Reset` (auf C5), `Haupt-Tonhöhe aktivieren`, `Zur Taste addieren`, `Fein` und eine Tastatur zur Wahl der Grundnote |
+| `Grundton` | `Reset` (auf C5), `Haupt-Tonhöhe aktivieren`, `Zur Taste addieren`, der Schieberegler `Fein` (von der Mitte aus) und eine Tastatur zur Wahl der Grundnote |
 
 ## Siehe auch
 

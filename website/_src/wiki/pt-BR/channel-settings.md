@@ -1,5 +1,5 @@
 ---
-source: 55f02b3536
+source: 9984128a33
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
 Todo canal do [Channel rack](/wiki/channel-rack/) tem uma janela de configurações. Uma faixa no topo reúne os controles do próprio canal. As abas à esquerda da faixa escolhem uma página: a página do instrumento, `Configurações de envelope / instrumento` para o Sampler e o synth, e `Funções diversas`, a página da chave inglesa. Cada canal tem uma janela. O título dela é o nome do canal, com o insert do Mixer entre colchetes.
@@ -83,10 +83,10 @@ O canal de um clipe de áudio não tem o grupo `Reprodução` nem os LYNX extras
 | `Polifonia` | `Máx.` (o máximo de notas ao mesmo tempo), `Slide` (o tempo de glide), `Porta` e `Mono` |
 | `Tempo` | `Gate` (notas longas são cortadas nesse comprimento), `Shift` (atrasa as notas, até um step), `Swing` e `Porta completo` |
 | `Acompanhamento` | `Vol` ou `Tom`, depois `Pan`, `Mod X`, `Mod Y` e `Médios`: como a velocity ou a tecla da nota move esses controles |
-| `Grupo` | `Grupo`, `Cortado por` e `Cortar a si mesmo`. Uma nota deste canal para os canais cortados pelo grupo dele. `Cortar a si mesmo` é o mesmo botão que o `Corta a si mesmo` da página Sample |
-| `Arpejador` | A direção (`Desligado`, `Up`, `Down`, `Sobe e desce`, `Aleatório`, `Sobe e desce (repetindo as pontas)`), o tempo do step, o acorde, `Slide` e os knobs `Extensão`, `Gate` e `Repetições` |
+| `Grupo` | Duas caixas numéricas, `Corta` (o grupo que este canal corta) e `Por` (o grupo que corta este canal), e `Cortar a si mesmo`. Uma nota deste canal para os canais cuja caixa `Por` mostra o grupo da caixa `Corta` dele. `Cortar a si mesmo` é o mesmo botão que o `Corta a si mesmo` da página Sample |
+| `Arpejador` | Seis botões de direção no título da seção (`Desligado`, `Up`, `Down`, `Sobe e desce`, `Sobe e desce (repetindo as pontas)`, `Aleatório`), os knobs `Tempo` (tempo do step) e `Gate`, as caixas numéricas `Extensão` e `Repetições`, `Slide` e a lista `Acorde` |
 | `Delay de eco / modo gordo` | `Realim.`, `Pan`, `Mod X`, `Mod Y`, `Pitch`, `Tempo`, `Ecos`, `Pingue-pongue` e `Modo gordo` |
-| `Nota raiz` | `Restaurar` (para C5), `Ativar afinação principal`, `Somar ao tom`, `Afinação fina` e um teclado para escolher a nota raiz |
+| `Nota raiz` | `Restaurar` (para C5), `Ativar afinação principal`, `Somar ao tom`, o controle deslizante `Afinação fina` (a partir do centro) e um teclado para escolher a nota raiz |
 
 ## Relacionados
 

@@ -84,10 +84,10 @@ An audio clip's channel has no `Playback` group and no LYNX extras, because a Pl
 | `Polyphony` | `Max` (the most notes at once), `Slide` (the glide time), `Porta` and `Mono` |
 | `Time` | `Gate` (long notes are cut to this length), `Shift` (delays the notes, up to one step), `Swing`, and `Full porta` |
 | `Tracking` | `Vol` or `Key`, then `Pan`, `Mod X`, `Mod Y` and `Mid`: how the note's velocity or key moves these |
-| `Group` | `Cut group`, `Cut by` and `Cut self`. A note of this channel stops the channels cut by its group. `Cut self` is the same switch as the Sample page's `Cut itself` |
-| `Arpeggiator` | The direction (`Off`, `Up`, `Down`, `Up and down`, `Random`, `Up and down (sticky)`), the step time, the chord, `Slide`, and the `Range`, `Gate` and `Repeat` knobs |
+| `Group` | Two number boxes, `Cut` (the group this channel cuts) and `By` (the group that cuts this channel), and `Cut self`. A note of this channel stops the channels whose `By` box holds its `Cut` group. `Cut self` is the same switch as the Sample page's `Cut itself` |
+| `Arpeggiator` | Six direction buttons in the section's title (`Off`, `Up`, `Down`, `Up and down`, `Up and down (sticky)`, `Random`), the `Time` (step time) and `Gate` knobs, the `Range` and `Repeat` number boxes, `Slide`, and the `Chord` list |
 | `Echo delay / fat mode` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Pitch`, `Time`, `Echoes`, `Ping pong` and `Fat mode` |
-| `Root note` | `Reset` (to C5), `Enable main pitch`, `Add to key`, `Fine tune` and a keyboard to pick the root note |
+| `Root note` | `Reset` (to C5), `Enable main pitch`, `Add to key`, the `Fine tune` slider (from the centre) and a keyboard to pick the root note |
 
 ## Related
 
