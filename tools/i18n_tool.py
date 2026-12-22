@@ -221,7 +221,9 @@ NEUTRAL_WORDS = {"Hz", "kHz", "dB", "ms", "Ctrl", "Alt", "Shift", "FL", "LYNX", 
                  "LV2", "ASIO", "WASAPI", "JACK", "ALSA", "BPM", "LFO", "EQ", "ADSR", "OK", "URL", "ID", "CPU", "RAM", "PDC",
                  # integration 190zi: Timeprism's Order values (Live Spectral Time's "Frz > Dly" / "Dly > Frz"), which the engine's
                  # value text shows in English too (core/LiveFxSuite.inc)
-                 "Frz", "Dly"}
+                 "Frz", "Dly",
+                 # 0.1.35 (owner): the Support window's "GitHub Sponsors" button keeps the service's name in every language
+                 "GitHub", "Sponsors"}
 GLOSSARY = i18n / "GLOSSARY.tsv"
 BASELINE = i18n / "terms-baseline.tsv"
 
