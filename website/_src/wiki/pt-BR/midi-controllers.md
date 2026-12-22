@@ -1,5 +1,5 @@
 ---
-source: 1dc3679d2c
+source: a5e400b4e0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![A página MIDI das configurações: dispositivos de entrada, dispositivos de saída com sincronização mestre e sincronização externa](/assets/img/wiki/settings-midi.webp)
@@ -96,7 +96,7 @@ O MPE está num primeiro estágio. Um controlador MPE toca cada nota com seu pr�
 
 - Uma nota gravada guarda um valor de cada: o bend como pitch fino, o timbre como Mod X e a pressão mais forte como Mod Y. Não é uma curva.
 - Entre os instrumentos embutidos, o Sampler e o sintetizador embutido seguem esses valores.
-- Um plugin de terceiros recebe MPE quando `MPE` está ligado em `MIDI`, nas `Configurações do wrapper` da janela do plugin. Cada nota sai então em seu próprio canal MIDI, de 2 a 16.
+- Um plugin de terceiros recebe MPE quando `MPE` está ligado em `MIDI`, nas `Opções do plugin` da janela do plugin. Cada nota sai então em seu próprio canal MIDI, de 2 a 16.
 - Ainda não foi testado com um controlador MPE de verdade.
 
 ## MIDI Map Mode e Key Map Mode

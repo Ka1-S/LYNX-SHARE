@@ -1,5 +1,5 @@
 ---
-source: 47827f9132
+source: 91be9d58ce
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 MPE（MIDI Polyphonic Expression，MIDI 複音表情）讓每個音符都有自己的彎音、滑動和壓力，就像 Seaboard、Linnstrument 或 Push 3 的演奏方式。這是 LYNX SHARE 新增的功能：FL Studio 沒有 MPE 開關。LYNX SHARE 把 MPE 對應到鋼琴捲軸原本就有的音符屬性上。
@@ -25,7 +25,7 @@ MPE（MIDI Polyphonic Expression，MIDI 複音表情）讓每個音符都有自�
 3. 在旁邊的方塊中選擇成員通道，從 `通道 2` 到 `Channels 2-16`。MPE 的下區域以 MIDI 通道 1 作為主通道，從 2 開始往上的通道各用於一個音符。
 4. 演奏。在[通道機架](/wiki/channel-rack/)中選取一個通道，搭配會跟隨這些數值的樂器。
 
-Sampler 和 LYNX SHARE 內建的合成器會跟隨微調音高、`Mod X` 和 `Mod Y`。在外掛視窗 `封裝器設定` 的 `MIDI` 下開啟 `MPE` 時，第三方外掛會收到 MPE。每個音符會在自己的 MIDI 通道（2 到 16）上送出，微調音高作為該通道的彎音，`Mod X` 作為 CC 74，`Mod Y` 作為壓力。讀取 VST3 逐音符調音的外掛，則以那種方式取得音高。
+Sampler 和 LYNX SHARE 內建的合成器會跟隨微調音高、`Mod X` 和 `Mod Y`。在外掛視窗 `外掛選項` 的 `MIDI` 下開啟 `MPE` 時，第三方外掛會收到 MPE。每個音符會在自己的 MIDI 通道（2 到 16）上送出，微調音高作為該通道的彎音，`Mod X` 作為 CC 74，`Mod Y` 作為壓力。讀取 VST3 逐音符調音的外掛，則以那種方式取得音高。
 
 ## 錄製與編輯
 

@@ -15977,3 +15977,11 @@ countries: tw hk mo
 "Drag up or down over a stretch to change its time; with the right button, its tension" = "在某一段上上下拖曳可改變其時間；按右鍵拖曳則改變其張力"
 "Drag up or down to change the LFO's amount" = "上下拖曳可改變 LFO 的量"
 "This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "此通道播放其「波封/樂器」分頁（FL 的）中的波封與 LFO；在 LYNX 附加功能中設定其波封或濾波器後，這些會重新生效。"
+# --- Round 191y: FL's tab names of a hosted plugin's channel window
+"Plugin editor" = "外掛編輯器"
+"Miscellaneous functions" = "雜項功能"
+# --- Round 191aa: FL's Misc page (cut group boxes, direction buttons) and the channel window's tab names
+"@cut group: Cut" = "切斷"
+"@cut group: By" = "被切"
+"Envelope / instrument settings" = "波封/樂器設定"
+"Arpeggiator direction: {0}" = "琶音器方向：{0}"

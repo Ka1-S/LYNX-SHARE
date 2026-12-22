@@ -18,8 +18,9 @@ class Workspace;
 namespace PluginWindows
 {
 // Where the plugin's wrapper options live (REA round 146a: FL's plugin wrapper settings page). With an engine, the
-// window gets FL's wrapper header: the plugin's own editor and a "Wrapper settings" page with its processing, bridging
-// and MIDI options and what the plugin reports. `find` locates the PluginRef in the song (nullptr: gone).
+// window gets FL's wrapper header: the plugin's own editor ("Plugin editor") and a "Plugin options" page with its
+// processing, bridging and MIDI options and what the plugin reports; a channel's plugin also FL's "Miscellaneous
+// functions" tab, the channel's Misc page (round 191y). `find` locates the PluginRef in the song (nullptr: gone).
 struct WrapperContext
 {
     AudioEngine* engine = nullptr;
@@ -132,11 +133,18 @@ bool letsHostProcessKeys (juce::Component& window);
 // (round 187a's check) a PNG of a plugin window's Wrapper settings page
 bool saveSettingsPageShot (juce::Component& window, const juce::File& png);
 // Tests / shots (round 190ao): runs the open window's periodic check now (the crash notice follows the plugin) and
-// writes a PNG of its content: the editor page (or the crash notice in its place), or the Wrapper settings page.
-bool saveWindowShot (const juce::AudioPluginInstance& plugin, const juce::File& png, bool settingsPage);
-// Round 190pw (PR #259, tests): the open window shows the plugin's editor (`page` 0) or the Wrapper settings (1), as its
-// tabs do (-1: as it is); returns the window's bounds and its content's size (nullopt: no window)
+// writes a PNG of its content: the editor page (or the crash notice in its place), the Plugin options page (`page` 1) or
+// the Miscellaneous functions page (2, a channel's plugin); the tab shown before comes back after.
+bool saveWindowShot (const juce::AudioPluginInstance& plugin, const juce::File& png, int page);
+// Round 190pw (PR #259, tests): the open window shows the plugin's editor (`page` 0), the Plugin options (1) or, for a
+// channel's plugin, the Miscellaneous functions (2, round 191y), as its tabs do (-1: as it is); returns the window's
+// bounds and its content's size (nullopt: no window)
 std::optional<std::pair<juce::Rectangle<int>, juce::Rectangle<int>>> showWindowPage (const juce::AudioPluginInstance& plugin, int page);
+// Round 191y: the tab the open window shows (0 Plugin editor, 1 Plugin options, 2 Miscellaneous functions) and whether it
+// has the third; nullopt: no window. --selftest "round191y": what PluginWindows::tabsCheck reports ("OK" or "ERROR ...",
+// the steps in `log`; `shots`: PNGs of the three tabs of a stand-in channel plugin there).
+std::optional<std::pair<int, bool>> windowTab (const juce::AudioPluginInstance& plugin);
+juce::String tabsCheck (juce::String& log, const juce::File& shots = {});
 // Opens the open window's preset menu (FL's plugin menu), as a click on the preset name does.
 bool showPresetMenu (const juce::AudioPluginInstance& plugin);
 } // namespace PluginWindows

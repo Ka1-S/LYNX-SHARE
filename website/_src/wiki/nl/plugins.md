@@ -1,5 +1,5 @@
 ---
-source: 5a97182144
+source: 62388954ca
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Het onderste deel van het Pluginbeheer, met de opmerking dat elk pluginbestand in een apart proces wordt onderzocht](/assets/img/wiki/plugin-manager-scan.webp)
@@ -73,7 +73,7 @@ Een plugin die binnen LYNX SHARE crasht, wordt uitgeschakeld, en ook in zijn mel
 
 ## 32-bit plugins (alleen Windows)
 
-Op Windows draaien 32-bit VST2- en VST3-plugins via een brug (`LYNX-bridge32.exe`). De brug voegt geen latency toe. De kosten per blok zijn klein: op een test-pc ongeveer 0,02 tot 0,03 ms meer per blok van 256 samples dan in het eigen proces van LYNX SHARE, evenveel als een 64-bit plugin in een apart proces. Een plugin die daarin crasht, stopt op zichzelf terwijl LYNX SHARE blijft afspelen. De editor van een plugin in de brug opent in een eigen venster en kan niet worden vastgemaakt of vastgezet. Als zowel een 32-bit- als een 64-bit-build van een plugin is geïnstalleerd, kiest `Bitgrootte` in `Wrapper-instellingen` van het pluginvenster welke wordt geladen.
+Op Windows draaien 32-bit VST2- en VST3-plugins via een brug (`LYNX-bridge32.exe`). De brug voegt geen latency toe. De kosten per blok zijn klein: op een test-pc ongeveer 0,02 tot 0,03 ms meer per blok van 256 samples dan in het eigen proces van LYNX SHARE, evenveel als een 64-bit plugin in een apart proces. Een plugin die daarin crasht, stopt op zichzelf terwijl LYNX SHARE blijft afspelen. De editor van een plugin in de brug opent in een eigen venster en kan niet worden vastgemaakt of vastgezet. Als zowel een 32-bit- als een 64-bit-build van een plugin is geïnstalleerd, kiest `Bitgrootte` in `Pluginopties` van het pluginvenster welke wordt geladen.
 
 ## Prestatiemonitor voor plugins
 
@@ -91,7 +91,7 @@ Op Windows draaien 32-bit VST2- en VST3-plugins via een brug (`LYNX-bridge32.exe
 
 ## De uitgangen van een instrument naar aparte inserts sturen
 
-Een instrumentplugin met meerdere uitgangen kan elke uitgang op een eigen Mixer-insert laten spelen. Klik in het venster van de plugin op `Wrapper-instellingen` en dan op het tabblad `Verwerking`. Onder `Verbindingen` heeft elke uitgang een lampje dat hem aan of uit zet en een getal: op hoeveel inserts na de eigen insert van het kanaal hij speelt. `Uitgangen automatisch toewijzen` geeft elke uitgang de volgende insert, en met `Reset` ga je terug naar de standaardwaarden.
+Een instrumentplugin met meerdere uitgangen kan elke uitgang op een eigen Mixer-insert laten spelen. Klik in het venster van de plugin op `Pluginopties` en dan op het tabblad `Verwerking`. Onder `Verbindingen` heeft elke uitgang een lampje dat hem aan of uit zet en een getal: op hoeveel inserts na de eigen insert van het kanaal hij speelt. `Uitgangen automatisch toewijzen` geeft elke uitgang de volgende insert, en met `Reset` ga je terug naar de standaardwaarden.
 
 ## De eigen plugins van FL Studio
 
@@ -142,7 +142,7 @@ Is een effect helemaal niet geïnstalleerd, dan neemt een LYNX SHARE-effect met 
 - De monitor meet alleen zolang zijn venster open is.
 - Zolang het venster van een plugin focus heeft, speelt een toets die de plugin niet gebruikt het toetsenbordpiano. Op Windows, met de toetsenbordknop in de kop van het venster uit, verwerkt LYNX SHARE toetsen vóór de plugin, sneltoetsen inbegrepen.
 - Het eigen parametermenu van een VST3-plugin begint met items van LYNX SHARE, zoals `Automation clip maken`. Zie [Automatisering](/wiki/automation/).
-- `MPE` onder `MIDI` in de `Wrapper-instellingen` van een plugin stuurt elke noot op een eigen MIDI-kanaal. Zie [MIDI-controllers](/wiki/midi-controllers/).
+- `MPE` onder `MIDI` in de `Pluginopties` van een plugin stuurt elke noot op een eigen MIDI-kanaal. Zie [MIDI-controllers](/wiki/midi-controllers/).
 - Ontbrekende instrumenten worden nog niet vervangen. Een ontbrekende instrumentplugin wordt een ingebouwde synth, gekozen op de naam van het kanaal.
 
 ## Gerelateerd

@@ -15981,3 +15981,11 @@ countries: jp
 "Drag up or down over a stretch to change its time; with the right button, its tension" = "区間の上で上下にドラッグするとその時間が、右ボタンではテンションが変わります"
 "Drag up or down to change the LFO's amount" = "上下にドラッグすると LFO の量が変わります"
 "This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "このチャンネルは エンベロープ / インストゥルメント タブ (FL のもの) のエンベロープと LFO で鳴ります。LYNX の追加機能でエンベロープかフィルターを設定すると、こちらが再び有効になります。"
+# --- Round 191y: FL's tab names of a hosted plugin's channel window
+"Plugin editor" = "プラグインエディター"
+"Miscellaneous functions" = "その他の機能"
+# --- Round 191aa: FL's Misc page (cut group boxes, direction buttons) and the channel window's tab names
+"@cut group: Cut" = "カット"
+"@cut group: By" = "カット元"
+"Envelope / instrument settings" = "エンベロープ / インストゥルメント設定"
+"Arpeggiator direction: {0}" = "アルペジエーターの方向: {0}"

@@ -15977,3 +15977,11 @@ countries: fr be ch ca lu
 "Drag up or down over a stretch to change its time; with the right button, its tension" = "Faites glisser vers le haut ou le bas sur un segment pour changer son temps ; avec le bouton droit, sa tension"
 "Drag up or down to change the LFO's amount" = "Faites glisser vers le haut ou le bas pour changer la quantité du LFO"
 "This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "Ce canal joue les enveloppes et LFO de son onglet Enveloppe / instrument (ceux de FL) ; ceux-ci s'appliquent de nouveau dès que son enveloppe ou son filtre est réglé dans les Extras LYNX."
+# --- Round 191y: FL's tab names of a hosted plugin's channel window
+"Plugin editor" = "Éditeur du plugin"
+"Miscellaneous functions" = "Fonctions diverses"
+# --- Round 191aa: FL's Misc page (cut group boxes, direction buttons) and the channel window's tab names
+"@cut group: Cut" = "Coupe"
+"@cut group: By" = "Par"
+"Envelope / instrument settings" = "Réglages enveloppe / instrument"
+"Arpeggiator direction: {0}" = "Direction de l'arpégiateur : {0}"

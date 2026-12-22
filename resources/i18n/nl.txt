@@ -15978,3 +15978,11 @@ countries: nl be
 "Drag up or down over a stretch to change its time; with the right button, its tension" = "Sleep omhoog of omlaag boven een stuk om de tijd ervan te wijzigen; met de rechterknop de spanning"
 "Drag up or down to change the LFO's amount" = "Sleep omhoog of omlaag om de hoeveelheid van de LFO te wijzigen"
 "This channel plays the envelopes and LFOs of its Envelope / instrument tab (FL's); these apply again once its envelope or filter is set in LYNX extras." = "Dit kanaal speelt de envelopes en LFO's van zijn tab Envelope / instrument (die van FL); deze gelden weer zodra zijn envelope of filter in de LYNX-extra's wordt ingesteld."
+# --- Round 191y: FL's tab names of a hosted plugin's channel window
+"Plugin editor" = "Plugin-editor"
+"Miscellaneous functions" = "Diverse functies"
+# --- Round 191aa: FL's Misc page (cut group boxes, direction buttons) and the channel window's tab names
+"@cut group: Cut" = "Kapt"
+"@cut group: By" = "Door"
+"Envelope / instrument settings" = "Envelope- / instrumentinstellingen"
+"Arpeggiator direction: {0}" = "Richting arpeggiator: {0}"

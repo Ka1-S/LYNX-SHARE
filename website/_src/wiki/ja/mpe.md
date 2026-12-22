@@ -1,5 +1,5 @@
 ---
-source: 47827f9132
+source: 91be9d58ce
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 MPE (MIDI Polyphonic Expression) を使うと、Seaboard、Linnstrument、Push 3のように、1つ1つのノートが独自のベンド、スライド、圧力を持てます。これはLYNX SHAREの追加機能で、FL StudioにはMPEのスイッチがありません。LYNX SHAREは、MPEをピアノロールがすでに持っているノートのプロパティに割り当てます。
@@ -25,7 +25,7 @@ MPE (MIDI Polyphonic Expression) を使うと、Seaboard、Linnstrument、Push 3
 3. その横のボックスで、`チャンネル2` から `Channels 2-16` までの範囲でメンバーチャンネルを選びます。MPEのロワーゾーンは、MIDIチャンネル1をマスターチャンネルとし、2以降のチャンネルを1ノートに1つずつ使います。
 4. 演奏します。[チャンネルラック](/wiki/channel-rack/)で、これらの値に反応するインストゥルメントのチャンネルを選びます。
 
-Samplerと、LYNX SHAREの内蔵シンセは、ファインピッチ、`Mod X`、`Mod Y` に反応します。サードパーティのプラグインは、プラグインウィンドウの `ラッパー設定` にある `MIDI` の下で `MPE` がオンのとき、MPEを受け取ります。このとき各ノートは、2から16までの独自のMIDIチャンネルで送られ、ファインピッチはそのチャンネルのピッチベンドに、`Mod X` はCC 74に、`Mod Y` はプレッシャーになります。VST3のノートごとのチューニングを読み取るプラグインは、その方法でピッチを受け取ります。
+Samplerと、LYNX SHAREの内蔵シンセは、ファインピッチ、`Mod X`、`Mod Y` に反応します。サードパーティのプラグインは、プラグインウィンドウの `プラグインオプション` にある `MIDI` の下で `MPE` がオンのとき、MPEを受け取ります。このとき各ノートは、2から16までの独自のMIDIチャンネルで送られ、ファインピッチはそのチャンネルのピッチベンドに、`Mod X` はCC 74に、`Mod Y` はプレッシャーになります。VST3のノートごとのチューニングを読み取るプラグインは、その方法でピッチを受け取ります。
 
 ## 録音と編集
 

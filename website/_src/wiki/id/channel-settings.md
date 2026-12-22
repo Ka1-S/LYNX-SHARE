@@ -1,17 +1,17 @@
 ---
-source: 0187b1eda6
+source: 9984128a33
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
-Setiap channel di [Channel rack](/wiki/channel-rack/) punya jendela pengaturan. Strip di bagian atas berisi kontrol milik channel itu. Tab di sisi kiri strip memilih halaman: halaman instrumen, `Envelope / instrumen` untuk Sampler dan synth, serta `Lain-lain`, halaman kunci pas. Setiap channel punya satu jendela. Judulnya adalah nama channel dengan insert Mixer-nya dalam tanda kurung.
+Setiap channel di [Channel rack](/wiki/channel-rack/) punya jendela pengaturan. Strip di bagian atas berisi kontrol milik channel itu. Tab di sisi kiri strip memilih halaman: halaman instrumen, `Pengaturan envelope / instrumen` untuk Sampler dan synth, serta `Fungsi lain-lain`, halaman kunci pas. Setiap channel punya satu jendela. Judulnya adalah nama channel dengan insert Mixer-nya dalam tanda kurung.
 
 ## Cara membukanya
 
 - Klik tombol nama channel di Channel rack. Klik lagi untuk menutup jendela.
 - Klik kanan nama channel. Channel Sampler punya `Pengaturan sampler (pitch, envelope, balik)...`, synth punya `Pengaturan synth (osilator, envelope, filter)...`, dan channel lain yang punya jendela punya `Pengaturan channel...`.
-- `Fungsi lain-lain (polifoni, grup cut, arpeggiator)...` di menu yang sama membuka jendela pada halaman `Lain-lain`. Berlaku untuk semua channel.
+- `Fungsi lain-lain (polifoni, grup cut, arpeggiator)...` di menu yang sama membuka jendela pada halaman `Fungsi lain-lain`. Berlaku untuk semua channel.
 - Jatuhkan sebuah sample ke rack: jendela channel baru terbuka. Tahan `Alt` saat menjatuhkan agar tetap tertutup.
 
-Channel dengan plugin yang di-host akan membuka jendela milik plugin itu sendiri. Untuk channel seperti itu, `Miscellaneous functions...` membuka jendela yang hanya berisi halaman `Lain-lain`.
+Channel dengan plugin yang di-host akan membuka jendela milik plugin itu sendiri. Untuk channel seperti itu, `Fungsi lain-lain...` membuka jendela yang hanya berisi halaman `Fungsi lain-lain`.
 
 `Tampilan › Ratakan semua editor channel` (`Shift+F12`) memindahkan setiap jendela channel yang terbuka ke posisi jendela yang sedang fokus. Di layout Clip-launch dan Simple, item ini ada di `Tampilan › Jendela dan alat`.
 
@@ -47,12 +47,12 @@ Klik kanan bilah judul untuk mengganti nama channel. `Penskalaan` mengatur ukura
 
 | Tab | Tampil untuk | Isinya |
 |---|---|---|
-| `Sample` | Channel Sampler dan channel audio clip | Sample dan cara memutarnya (lihat di bawah) |
-| `Plugin` | Instrumen bawaan lainnya | Pengaturan milik instrumen itu |
-| `Envelope / instrumen` | Sampler dan synth | Envelope filter dan pitch serta LFO |
-| `Opsi plugin` | Fruity Slicer dan beberapa engine FL lain, menggantikan `Envelope / instrumen` | Envelope dan LFO voice (Panning, Volume, Mod X, Mod Y, Pitch) beserta filternya |
+| `Pengaturan sample` | Channel Sampler dan channel audio clip | Sample dan cara memutarnya (lihat di bawah) |
+| `Editor plugin` | Instrumen bawaan lainnya | Pengaturan milik instrumen itu |
+| `Pengaturan envelope / instrumen` | Sampler dan synth | Envelope filter dan pitch serta LFO |
+| `Opsi plugin` | Fruity Slicer dan beberapa engine FL lain, menggantikan `Pengaturan envelope / instrumen` | Envelope dan LFO voice (Panning, Volume, Mod X, Mod Y, Pitch) beserta filternya |
 | `Matriks modulasi` | Braid | Envelope, LFO, atau sumber MIDI mana yang menggerakkan knob Braid yang mana, dan seberapa besar |
-| `Lain-lain` | Semua channel | Level, polifoni, waktu, tracking, cut group, arpeggiator, echo delay |
+| `Fungsi lain-lain` | Semua channel | Level, polifoni, waktu, tracking, cut group, arpeggiator, echo delay |
 
 Jendela Sampler mempertahankan satu ukuran di semua tab-nya. Jendela lain mengikuti ukuran tab yang ditampilkan.
 
@@ -83,10 +83,10 @@ Channel audio clip tidak punya grup `Pemutaran` maupun LYNX extras, karena clip 
 | `Polifoni` | `Maks` (jumlah not terbanyak sekaligus), `Slide` (waktu glide), `Porta`, dan `Mono` |
 | `Waktu` | `Gate` (not panjang dipotong sampai panjang ini), `Shift` (menunda not, hingga satu step), `Swing`, dan `Porta penuh` |
 | `Tracking` | `Vol` atau `Kunci nada`, lalu `Pan`, `Mod X`, `Mod Y`, dan `Tengah`: bagaimana velocity atau tuts not menggerakkan semua ini |
-| `Grup` | `Grup cut`, `Dipotong oleh`, dan `Potong diri`. Sebuah not dari channel ini menghentikan channel yang dipotong oleh grupnya. `Potong diri` adalah sakelar yang sama dengan `Potong diri` di halaman Sample |
-| `Arpeggiator` | Arah (`Mati`, `Up`, `Down`, `Naik dan turun`, `Acak`, `Naik dan turun (lengket)`), waktu step, chord, `Slide`, dan knob `Rentang`, `Gate`, dan `Ulang` |
+| `Grup` | Dua kotak angka, `Potong` (grup yang dipotong channel ini) dan `Oleh` (grup yang memotong channel ini), serta `Potong diri`. Sebuah not dari channel ini menghentikan channel yang kotak `Oleh`-nya berisi grup dari kotak `Potong` channel ini. `Potong diri` adalah sakelar yang sama dengan `Potong diri` di halaman Sample |
+| `Arpeggiator` | Enam tombol arah di judul bagian (`Mati`, `Up`, `Down`, `Naik dan turun`, `Naik dan turun (lengket)`, `Acak`), knob `Waktu` (waktu step) dan `Gate`, kotak angka `Rentang` dan `Ulang`, `Slide`, dan daftar `Chord` |
 | `Echo delay / mode fat` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Pitch`, `Waktu`, `Echo`, `Ping pong`, dan `Mode fat` |
-| `Nada dasar` | `Reset` (ke C5), `Aktifkan main pitch`, `Tambah ke kunci`, `Setel halus`, dan keyboard untuk memilih nada dasar |
+| `Nada dasar` | `Reset` (ke C5), `Aktifkan main pitch`, `Tambah ke kunci`, slider `Setel halus` (dari tengah), dan keyboard untuk memilih nada dasar |
 
 ## Terkait
 

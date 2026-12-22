@@ -1,17 +1,17 @@
 ---
-source: 0187b1eda6
+source: 9984128a33
 review: machine-translated, native review due in 0.1.36 (round 190yq)
 ---
-Elk kanaal in de [Channel Rack](/wiki/channel-rack/) heeft een instellingenvenster. Een strook bovenaan bevat de eigen bediening van het kanaal. De tabs links van de strook kiezen een pagina: de pagina van het instrument, `Envelope / instrument` voor de Sampler en de synth, en `Overig`, de moersleutelpagina. Elk kanaal heeft één venster. De titel is de naam van het kanaal met zijn Mixer-insert tussen haakjes.
+Elk kanaal in de [Channel Rack](/wiki/channel-rack/) heeft een instellingenvenster. Een strook bovenaan bevat de eigen bediening van het kanaal. De tabs links van de strook kiezen een pagina: de pagina van het instrument, `Envelope- / instrumentinstellingen` voor de Sampler en de synth, en `Diverse functies`, de moersleutelpagina. Elk kanaal heeft één venster. De titel is de naam van het kanaal met zijn Mixer-insert tussen haakjes.
 
 ## Openen
 
 - Klik op de naamknop van het kanaal in de Channel Rack. Klik er nogmaals op om het venster te sluiten.
 - Klik met rechts op de naam van het kanaal. Een Sampler-kanaal heeft `Sampler-instellingen (pitch, envelope, reverse)...`, de synth heeft `Synth-instellingen (oscillators, envelope, filter)...` en andere kanalen met een venster hebben `Kanaalinstellingen...`.
-- `Diverse functies (polyfonie, cut-groepen, arpeggiator)...` in hetzelfde menu opent het venster op de pagina `Overig`. Dit werkt voor elk kanaal.
+- `Diverse functies (polyfonie, cut-groepen, arpeggiator)...` in hetzelfde menu opent het venster op de pagina `Diverse functies`. Dit werkt voor elk kanaal.
 - Zet een sample op de rack: het venster van het nieuwe kanaal opent. Houd `Alt` ingedrukt tijdens het neerzetten om het gesloten te laten.
 
-Een kanaal met een gehoste plugin opent in plaats daarvan het eigen venster van de plugin. Voor zo'n kanaal opent `Miscellaneous functions...` een venster met alleen de pagina `Overig`.
+Een kanaal met een gehoste plugin opent in plaats daarvan het eigen venster van de plugin. Voor zo'n kanaal opent `Diverse functies...` een venster met alleen de pagina `Diverse functies`.
 
 `Beeld › Alle kanaaleditors uitlijnen` (`Shift+F12`) verplaatst elk geopend kanaalvenster naar de plek van het venster met focus. In de indelingen Clip-launch en Simple staat het item onder `Beeld › Vensters en hulpmiddelen`.
 
@@ -47,12 +47,12 @@ Klik met rechts op de titelbalk om het kanaal een andere naam te geven. `Schalin
 
 | Tab | Getoond bij | Wat erin zit |
 |---|---|---|
-| `Sample` | Sampler-kanalen en audioclip-kanalen | De sample en hoe die afspeelt (zie hieronder) |
-| `Plugin` | Andere ingebouwde instrumenten | De eigen instellingen van het instrument |
-| `Envelope / instrument` | De Sampler en de synth | De filter- en pitch-enveloppen en de LFO's |
-| `Pluginopties` | Fruity Slicer en enkele andere FL-engines, in plaats van `Envelope / instrument` | De enveloppen en LFO's van de stem (Panning, Volume, Mod X, Mod Y, Pitch) en het filter |
+| `Sample-instellingen` | Sampler-kanalen en audioclip-kanalen | De sample en hoe die afspeelt (zie hieronder) |
+| `Plugin-editor` | Andere ingebouwde instrumenten | De eigen instellingen van het instrument |
+| `Envelope- / instrumentinstellingen` | De Sampler en de synth | De filter- en pitch-enveloppen en de LFO's |
+| `Pluginopties` | Fruity Slicer en enkele andere FL-engines, in plaats van `Envelope- / instrumentinstellingen` | De enveloppen en LFO's van de stem (Panning, Volume, Mod X, Mod Y, Pitch) en het filter |
 | `Modulatiematrix` | Braid | Welke envelope-, LFO- of MIDI-bron welke knoppen van Braid beweegt, en hoeveel |
-| `Overig` | Elk kanaal | Niveaus, polyfonie, tijd, tracking, cut groups, arpeggiator, echo delay |
+| `Diverse functies` | Elk kanaal | Niveaus, polyfonie, tijd, tracking, cut groups, arpeggiator, echo delay |
 
 Het venster van de Sampler behoudt op al zijn tabs dezelfde grootte. Andere vensters nemen de grootte aan van de tab die ze tonen.
 
@@ -83,10 +83,10 @@ Het kanaal van een audioclip heeft geen groep `Afspelen` en geen LYNX-extra's, o
 | `Polyfonie` | `Max` (het grootste aantal noten tegelijk), `Slide` (de glijtijd), `Porta` en `Mono` |
 | `Tijd` | `Gate` (lange noten worden tot deze lengte afgekapt), `Shift` (vertraagt de noten, tot één step), `Swing` en `Volledige porta` |
 | `Tracking` | `Vol` of `Toonsoort`, daarna `Pan`, `Mod X`, `Mod Y` en `Midden`: hoe de velocity of toets van de noot deze beweegt |
-| `Groep` | `Cut-groep`, `Afgekapt door` en `Kapt zichzelf af`. Een noot van dit kanaal stopt de kanalen die door zijn groep worden afgekapt. `Kapt zichzelf af` is dezelfde schakelaar als `Kapt zichzelf af` op de pagina Sample |
-| `Arpeggiator` | De richting (`Uit`, `Up`, `Down`, `Omhoog en omlaag`, `Willekeurig`, `Omhoog en omlaag (sticky)`), de steptijd, het akkoord, `Slide` en de knoppen `Bereik`, `Gate` en `Herhalen` |
+| `Groep` | Twee getalvakken, `Kapt` (de groep die door dit kanaal wordt afgekapt) en `Door` (de groep die dit kanaal afkapt), en `Kapt zichzelf af`. Een noot van dit kanaal stopt de kanalen waarvan het vak `Door` de groep uit zijn vak `Kapt` bevat. `Kapt zichzelf af` is dezelfde schakelaar als `Kapt zichzelf af` op de pagina Sample |
+| `Arpeggiator` | Zes richtingsknoppen in de titel van de sectie (`Uit`, `Up`, `Down`, `Omhoog en omlaag`, `Omhoog en omlaag (sticky)`, `Willekeurig`), de knoppen `Tijd` (steptijd) en `Gate`, de getalvakken `Bereik` en `Herhalen`, `Slide` en de lijst `Akkoord` |
 | `Echo-delay / fat-modus` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Pitch`, `Tijd`, `Echo's`, `Ping-pong` en `Fat-modus` |
-| `Grondtoon` | `Reset` (naar C5), `Hoofdpitch inschakelen`, `Toevoegen aan toets`, `Fijnstemming` en een toetsenbord om de grondnoot te kiezen |
+| `Grondtoon` | `Reset` (naar C5), `Hoofdpitch inschakelen`, `Toevoegen aan toets`, de schuifregelaar `Fijnstemming` (vanuit het midden) en een toetsenbord om de grondnoot te kiezen |
 
 ## Zie ook
 

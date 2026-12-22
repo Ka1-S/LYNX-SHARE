@@ -1,5 +1,5 @@
 ---
-source: 5a97182144
+source: 62388954ca
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Dolna część Menedżera pluginów z uwagą, że każdy plik pluginu jest badany w osobnym procesie](/assets/img/wiki/plugin-manager-scan.webp)
@@ -73,7 +73,7 @@ Plugin, który się wywali wewnątrz LYNX SHARE, zostaje wyłączony, a jego kom
 
 ## Pluginy 32-bitowe (tylko Windows)
 
-W Windows 32-bitowe pluginy VST2 i VST3 działają przez most (`LYNX-bridge32.exe`). Most nie dodaje latencji. Koszt na blok jest niewielki: na testowym PC około 0,02–0,03 ms więcej na blok 256 próbek niż we własnym procesie LYNX SHARE, tyle samo co 64-bitowy plugin w osobnym procesie. Plugin, który się w nim wywali, zatrzymuje się sam, a LYNX SHARE gra dalej. Edytor pluginu przez most otwiera się w osobnym oknie i nie można go zadokować ani przypiąć. Gdy zainstalowane są i 32-bitowa, i 64-bitowa wersja pluginu, `Rozmiar bitowy` w `Ustawienia wrappera` w oknie pluginu wybiera, która się wczyta.
+W Windows 32-bitowe pluginy VST2 i VST3 działają przez most (`LYNX-bridge32.exe`). Most nie dodaje latencji. Koszt na blok jest niewielki: na testowym PC około 0,02–0,03 ms więcej na blok 256 próbek niż we własnym procesie LYNX SHARE, tyle samo co 64-bitowy plugin w osobnym procesie. Plugin, który się w nim wywali, zatrzymuje się sam, a LYNX SHARE gra dalej. Edytor pluginu przez most otwiera się w osobnym oknie i nie można go zadokować ani przypiąć. Gdy zainstalowane są i 32-bitowa, i 64-bitowa wersja pluginu, `Rozmiar bitowy` w `Opcje pluginu` w oknie pluginu wybiera, która się wczyta.
 
 ## Monitor wydajności pluginów
 
@@ -91,7 +91,7 @@ W Windows 32-bitowe pluginy VST2 i VST3 działają przez most (`LYNX-bridge32.ex
 
 ## Wyślij wyjścia instrumentu na osobne inserty
 
-Plugin instrumentu z kilkoma wyjściami może grać każde z nich na własnym insercie Mixera. W oknie pluginu kliknij `Ustawienia wrappera`, a potem kartę `Przetwarzanie`. W `Połączenia` każde wyjście ma lampkę, która je włącza lub wyłącza, oraz numer: na którym insercie po własnym insercie kanału gra. `Automatycznie przypisz wyjścia` daje każdemu wyjściu następny insert, a `Resetuj` wraca do ustawień domyślnych.
+Plugin instrumentu z kilkoma wyjściami może grać każde z nich na własnym insercie Mixera. W oknie pluginu kliknij `Opcje pluginu`, a potem kartę `Przetwarzanie`. W `Połączenia` każde wyjście ma lampkę, która je włącza lub wyłącza, oraz numer: na którym insercie po własnym insercie kanału gra. `Automatycznie przypisz wyjścia` daje każdemu wyjściu następny insert, a `Resetuj` wraca do ustawień domyślnych.
 
 ## Własne pluginy FL Studio
 
@@ -142,7 +142,7 @@ Jeśli efekt w ogóle nie jest zainstalowany, jego slot zajmuje efekt LYNX SHARE
 - Monitor mierzy tylko wtedy, gdy jego okno jest otwarte.
 - Gdy okno pluginu ma fokus, klawisz, którego plugin nie używa, gra na klawiaturze pianina. W Windows, przy wyłączonym przycisku klawiatury w nagłówku okna, LYNX SHARE obsługuje klawisze przed pluginem, razem ze skrótami.
 - Własne menu parametru pluginu VST3 zaczyna się od pozycji LYNX SHARE, takich jak `Utwórz klip automatyki`. Zobacz [Automatyka](/wiki/automation/).
-- `MPE` w sekcji `MIDI` w `Ustawienia wrappera` pluginu wysyła każdą nutę na jej własnym kanale MIDI. Zobacz [Kontrolery MIDI](/wiki/midi-controllers/).
+- `MPE` w sekcji `MIDI` w `Opcje pluginu` pluginu wysyła każdą nutę na jej własnym kanale MIDI. Zobacz [Kontrolery MIDI](/wiki/midi-controllers/).
 - Brakujące instrumenty nie są jeszcze zastępowane. Brakujący plugin instrumentu staje się wbudowanym syntezatorem dobranym według nazwy kanału.
 
 ## Powiązane

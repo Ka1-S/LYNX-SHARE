@@ -1,5 +1,5 @@
 ---
-source: 1dc3679d2c
+source: a5e400b4e0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![设置中的 MIDI 页面：输入设备、带主同步的输出设备，以及外部同步](/assets/img/wiki/settings-midi.webp)
@@ -96,7 +96,7 @@ MPE 处于初级阶段。MPE 控制器弹奏的每个音符都有自己的弯音
 
 - 录制的音符对每一项只保留一个值：弯音保存为微调音高，音色保存为 Mod X，最强的压力保存为 Mod Y。它不是曲线。
 - 内置乐器中，Sampler 和内置合成器会跟随这些值。
-- 当插件窗口 `封装器设置` 中 `MIDI` 下的 `MPE` 开启时，第三方插件会收到 MPE。这时每个音符都在自己的 MIDI 通道上发出，通道为 2 到 16。
+- 当插件窗口 `插件选项` 中 `MIDI` 下的 `MPE` 开启时，第三方插件会收到 MPE。这时每个音符都在自己的 MIDI 通道上发出，通道为 2 到 16。
 - 还没有用真实的 MPE 控制器试过。
 
 ## MIDI Map Mode 和 Key Map Mode

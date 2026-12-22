@@ -1,5 +1,5 @@
 ---
-source: 1dc3679d2c
+source: a5e400b4e0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Ayarların MIDI sayfası: giriş aygıtları, master sync'li çıkış aygıtları ve harici sync](/assets/img/wiki/settings-midi.webp)
@@ -96,7 +96,7 @@ MPE ilk aşamadadır. Bir MPE kontrolcüsü her notayı kendi pitch bend'i, timb
 
 - Kaydedilen bir nota bunların her birinden tek değer tutar: bend'i ince pitch olarak, timbre'ı Mod X olarak ve en güçlü basıncı Mod Y olarak. Bir eğri değildir.
 - Dahili enstrümanlardan Sampler ve dahili synth bu değerleri izler.
-- Üçüncü taraf bir plugin, plugin penceresinin `Wrapper ayarları` bölümünde `MIDI` altındaki `MPE` açıkken MPE alır. Her nota o zaman kendi MIDI kanalından, 2 ile 16 arasında çıkar.
+- Üçüncü taraf bir plugin, plugin penceresinin `Plugin seçenekleri` bölümünde `MIDI` altındaki `MPE` açıkken MPE alır. Her nota o zaman kendi MIDI kanalından, 2 ile 16 arasında çıkar.
 - Henüz gerçek bir MPE kontrolcüsüyle denenmedi.
 
 ## MIDI Map Mode ve Key Map Mode

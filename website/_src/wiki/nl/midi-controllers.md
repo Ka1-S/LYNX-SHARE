@@ -1,5 +1,5 @@
 ---
-source: 1dc3679d2c
+source: a5e400b4e0
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De MIDI-pagina van de instellingen: ingangsapparaten, uitgangsapparaten met master sync, en externe sync](/assets/img/wiki/settings-midi.webp)
@@ -96,7 +96,7 @@ MPE zit in een eerste fase. Een MPE-controller speelt elke noot met zijn eigen p
 
 - Een opgenomen noot bewaart van elk één waarde: zijn bend als fijne pitch, zijn timbre als Mod X en zijn sterkste druk als Mod Y. Het is geen curve.
 - Van de ingebouwde instrumenten volgen de Sampler en de ingebouwde synth deze waarden.
-- Een plugin van derden ontvangt MPE als `MPE` aan staat onder `MIDI` in de `Wrapper-instellingen` van het pluginvenster. Elke noot gaat dan uit op een eigen MIDI-kanaal, 2 tot 16.
+- Een plugin van derden ontvangt MPE als `MPE` aan staat onder `MIDI` in de `Pluginopties` van het pluginvenster. Elke noot gaat dan uit op een eigen MIDI-kanaal, 2 tot 16.
 - Het is nog niet uitgeprobeerd met een echte MPE-controller.
 
 ## MIDI Map Mode en Key Map Mode
