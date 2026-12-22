@@ -151,6 +151,10 @@
                 if (window != nullptr && window->getContentComponent() != nullptr && nativeEditorIn191ad (*window->getContentComponent()) == nullptr)
                     ++kept;
                 delete window;
+                // (the displays and Big Clock / Tuner / NoteBook open in their own registries, holding this engine: closed
+                // here, or a display's timer reads the engine after the check has gone)
+                VisualWindows::closeAll();
+                FlExtraWindows::closeAll();
                 continue;
             }
             ++opened;
@@ -241,6 +245,8 @@
             delete window;
             PatcherWindows::fix191adNodeEditors = true;
         }
+        VisualWindows::closeAll();
+        FlExtraWindows::closeAll();
     }
 
     // ---- B: Alt+wheel over the Playlist
