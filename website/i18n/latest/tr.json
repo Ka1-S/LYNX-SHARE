@@ -24,5 +24,6 @@
 "u.0.1.35.f4": "<strong>FL Studio olmadan Sytrus</strong> artık beyaz gürültü çalmıyor (#539) ve FL'nin nota ince perde ayarı, FL'deki gibi 10 cent'lik adımlarla ±1200 cent'e kadar okunuyor (#540).",
 "u.0.1.35.f5": "<strong>Menüler ve açılır pencereler</strong> başka bir uygulamaya geçtiğinizde kapanıyor (#541) ve Basit iş akışının bırakma şeridi kaydırırken artık iz bırakmıyor (#542).",
 "u.0.1.35.f6": "<strong>FPC'nin envelope'unda</strong> artık FL'nin menüsü, nokta seçimi ve seviye kaydırıcısı var (#472); Windows'un Denetimli klasör erişimi bir kaydı, kaydetmeyi veya dışa aktarmayı engellediğinde de artık nedeni söyleniyor.",
+"u.0.1.35.f7": "<strong>Patcher içindeki efektler</strong> FL Studio'daki gibi kendi editörlerini açar ve <strong>Alt+tekerlek ile parça yüksekliği</strong> dokunmatik yüzeylerde akıcı çalışır.",
 "u.0.1.35.k0": "GNOME Wayland'de karışık kesirli ölçeklerle açılır menüler (#530) ve Linux'ta bir plugin penceresi açıkken dışa aktarmanın donması (#517) henüz yeniden üretilemedi."
 }

@@ -24,5 +24,6 @@
 "u.0.1.35.f4": "<strong>Sytrus zonder FL Studio</strong> speelt geen witte ruis meer (#539), en de fijnstemming van noten van FL wordt in de stappen van 10 cent van FL gelezen tot ±1200 cent (#540).",
 "u.0.1.35.f5": "<strong>Menu's en pop-ups</strong> sluiten wanneer je naar een andere app overschakelt (#541), en de neerzetbaan van de Eenvoudige lay-out laat bij het scrollen geen sporen meer achter (#542).",
 "u.0.1.35.f6": "<strong>De envelope van FPC</strong> heeft het menu van FL, puntselectie en de niveauschuiver (#472), en een opname, opslag of export die door Beheerde mappentoegang van Windows wordt geblokkeerd, zegt nu waarom.",
+"u.0.1.35.f7": "<strong>Effecten in Patcher</strong> openen hun eigen editor, zoals in FL Studio, en <strong>spoorhoogte met Alt+muiswiel</strong> werkt soepel op trackpads.",
 "u.0.1.35.k0": "Pop-upmenu's op GNOME Wayland met gemengde fractionele schalen (#530) en het bevriezen van de export met een open pluginvenster op Linux (#517) zijn nog niet gereproduceerd."
 }

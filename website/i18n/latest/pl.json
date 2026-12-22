@@ -24,5 +24,6 @@
 "u.0.1.35.f4": "<strong>Sytrus bez FL Studio</strong> nie gra już białego szumu (#539), a dostrojenie nut FL (fine pitch) jest odczytywane w krokach po 10 centów, jak w FL, do ±1200 centów (#540).",
 "u.0.1.35.f5": "<strong>Menu i wyskakujące okienka</strong> zamykają się po przełączeniu na inną aplikację (#541), a pas upuszczania w prostym układzie nie zostawia już smug podczas przewijania (#542).",
 "u.0.1.35.f6": "<strong>Obwiednia FPC</strong> ma menu z FL, zaznaczanie punktów i przewijak poziomu (#472), a nagranie, zapis lub eksport zablokowany przez dostęp kontrolowany do folderów w Windows teraz podaje przyczynę.",
+"u.0.1.35.f7": "<strong>Efekty w Patcherze</strong> otwierają własny edytor, jak w FL Studio, a <strong>wysokość ścieżek przez Alt+kółko</strong> działa płynnie na touchpadach.",
 "u.0.1.35.k0": "Menu kontekstowe w GNOME Wayland z mieszanymi ułamkowymi skalami (#530) i zawieszenie eksportu przy otwartym oknie pluginu w Linuksie (#517) nie zostały jeszcze odtworzone."
 }

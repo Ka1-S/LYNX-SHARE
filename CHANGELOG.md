@@ -576,6 +576,12 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
   shrinks to the docked area when it opens, when LYNX's window is resized and when the scale changes, down to the
   editor's own minimum size; a fixed-size editor keeps its size, with its title bar and close button inside the area.
   Before, it could run off a small screen (LYNX Tune at 1366 x 768 and 150 %).
+- **Effects inside Patcher open their own editor:** double-clicking a built-in effect node in a Patcher opens the same
+  editor the effect has in a mixer slot (EQ 2's graph, Limiter, Delay 3, Reeverb 2 and 135 more), as in FL Studio; edits
+  there change only that node. Reported on Discord.
+- **Alt+wheel track height works smoothly on trackpads:** small trackpad steps add up to whole zoom levels, the row
+  under the pointer stays under it for the whole gesture, and the trackpad's momentum no longer keeps zooming after your
+  fingers lift. A mouse wheel works as before. Reported on Discord.
 - The What's new notice after an update lists the new version's features; it showed 0.1.33's text after every update.
 - **Windows: LYNX no longer hangs while quitting with a file dialog open** that had one of its own boxes over it (a
   "file not found" box, for example): the dialog and its box are closed within 3 seconds and LYNX quits. Found by the

@@ -24,5 +24,6 @@
 "u.0.1.35.f4": "<strong>O Sytrus sem o FL Studio</strong> não toca mais ruído branco (#539), e o ajuste fino de nota do FL é lido nos passos de 10 cents do FL, até ±1200 cents (#540).",
 "u.0.1.35.f5": "<strong>Menus e pop-ups</strong> fecham quando você muda para outro app (#541), e a faixa para soltar do layout Simple não deixa mais rastros ao rolar (#542).",
 "u.0.1.35.f6": "<strong>O envelope do FPC</strong> tem o menu do FL, a seleção de pontos e o controle de rolagem de nível (#472), e uma gravação, um salvamento ou uma exportação bloqueados pelo Acesso controlado a pastas do Windows agora dizem o motivo.",
+"u.0.1.35.f7": "<strong>Efeitos dentro do Patcher</strong> abrem o próprio editor, como no FL Studio, e <strong>a altura das trilhas com Alt+roda</strong> funciona suave em trackpads.",
 "u.0.1.35.k0": "Os menus pop-up no GNOME Wayland com escalas fracionárias mistas (#530) e o congelamento da exportação com uma janela de plugin aberta no Linux (#517) ainda não foram reproduzidos."
 }

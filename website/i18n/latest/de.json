@@ -24,5 +24,6 @@
 "u.0.1.35.f4": "<strong>Sytrus ohne FL Studio</strong> spielt kein weißes Rauschen mehr (#539), und die Notenfeinstimmung von FL wird in FL-typischen 10-Cent-Schritten bis ±1200 Cent gelesen (#540).",
 "u.0.1.35.f5": "<strong>Menüs und Popups</strong> schließen sich beim Wechsel zu einer anderen App (#541), und die Ablagezeile im Einfachen Arbeitsablauf hinterlässt beim Scrollen keine Spuren mehr (#542).",
 "u.0.1.35.f6": "<strong>Die Hüllkurve des FPC</strong> hat das Menü von FL, die Punktauswahl und den Pegel-Scroller (#472), und wenn der überwachte Ordnerzugriff von Windows eine Aufnahme, ein Speichern oder einen Export blockiert, wird jetzt der Grund genannt.",
+"u.0.1.35.f7": "<strong>Effekte in Patcher</strong> öffnen ihren eigenen Editor, wie in FL Studio, und die <strong>Spurhöhe mit Alt+Mausrad</strong> funktioniert auf Trackpads gleichmäßig.",
 "u.0.1.35.k0": "Popup-Menüs unter GNOME Wayland mit gemischten gebrochenen Skalierungen (#530) und das Einfrieren des Exports bei offenem Plugin-Fenster unter Linux (#517) sind noch nicht reproduziert."
 }

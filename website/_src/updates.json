@@ -33,7 +33,8 @@
       "**Safer with damaged files**: every reader of a file someone could send you was run against millions of damaged files; a bad file is refused with a message, never a crash, and a long VBR MP3 that starts with silence no longer crashes LYNX.",
       "**Sytrus without FL Studio** no longer plays white noise (#539), and FL's note fine pitch is read in FL's 10-cent steps up to ±1200 cents (#540).",
       "**Menus and popups** close when you switch to another app (#541), and the Simple layout's drop lane no longer leaves trails while scrolling (#542).",
-      "**FPC's envelope** has FL's menu, point selection and level scroller (#472), and a recording, save or export blocked by Windows' Controlled folder access now says why."
+      "**FPC's envelope** has FL's menu, point selection and level scroller (#472), and a recording, save or export blocked by Windows' Controlled folder access now says why.",
+      "**Effects inside Patcher** open their own editor, as in FL Studio, and **Alt+wheel track height** works smoothly on trackpads."
     ],
     "known": [
       "Popup menus on GNOME Wayland with mixed fractional scales (#530) and the export freeze with a plugin window open on Linux (#517) are not reproduced yet."
