@@ -2184,10 +2184,70 @@ int PlaylistComponent::flZoomLevel() const
 {
     return juce::jlimit (0, flMaxZoomLevel, juce::roundToInt ((defaultRowHeight() - polish::minTrackHeight) / 2.0));
 }
-void PlaylistComponent::stepFlZoomLevel (int levels, int anchorY)
+void PlaylistComponent::stepFlZoomLevel (int levels, int anchorY, int keepTrack, double keepWithin)
 {
     const auto level = juce::jlimit (0, flMaxZoomLevel, flZoomLevel() + levels);
-    setTrackZoom ((double) (polish::minTrackHeight + 2 * level) / (double) juce::jmax (1, baseRowHeight()), anchorY);
+    setTrackZoom ((double) (polish::minTrackHeight + 2 * level) / (double) juce::jmax (1, baseRowHeight()), anchorY, keepTrack, keepWithin);
+}
+
+// Round 191ad (Discord, 0.1.34: Alt+scroll "so weirdly buggy, on trackpad at least"). A trackpad (and a precision
+// touchpad's pieces of a notch, gesture::normaliseWheel) sends many small deltas, smooth, then its momentum after the
+// fingers lift. Before: in the Pattern layout each one scaled the rows freely, off FL's levels (the hint's "Zoom level"
+// then jumped about), up to x3.6 in one fast event; the anchor was taken again from whole-pixel rows each time, so the
+// rows crept away from the pointer; and the momentum went on zooming after the fingers stopped.
+// Now: the deltas add up to whole FL levels (3 a notch's worth, as the wheel) in the Pattern layout, and scale by 1.2 a
+// notch's worth in the others (at most a notch an event); one anchor per gesture; the momentum is ignored. A wheel's
+// notch does what it did (FL's 3 levels / x1.2).
+void PlaylistComponent::altWheelZoom (const juce::MouseWheelDetails& wheel, int anchorY)
+{
+    if (wheel.deltaY == 0.0f || (wheel.isSmooth && wheel.isInertial))
+        return;
+    const auto now = juce::Time::getMillisecondCounter();
+    // one gesture: the pointer in the same place, events less than 400 ms apart
+    if (! altZoom.active || now - altZoom.lastMs > 400 || std::abs (anchorY - altZoom.y) > 2)
+    {
+        altZoom = {};
+        altZoom.active = true;
+        altZoom.y = anchorY;
+        const auto y = juce::jlimit (tracksTop(), juce::jmax (tracksTop(), gridArea().getBottom() - 1), anchorY);
+        altZoom.track = yToTrack (y);
+        const auto h = heightOf (altZoom.track);
+        altZoom.within = h > 0 ? (double) (y - trackToY (altZoom.track)) / h : 0.0;
+    }
+    altZoom.lastMs = now;
+    if (! wheel.isSmooth) // a wheel's notch
+    {
+        altZoom.carry = 0.0;
+        if (flZoomLevels())
+            stepFlZoomLevel (wheel.deltaY > 0 ? 3 : -3, anchorY, altZoom.track, altZoom.within);
+        else
+            setTrackZoom (trackZoom * gesture::wheelZoomFactor (wheel.deltaY, false), anchorY, altZoom.track, altZoom.within);
+        return;
+    }
+    const auto notches = juce::jlimit (-1.0, 1.0, (double) wheel.deltaY * 7.0); // (smooth: 1/7 = a notch)
+    if (flZoomLevels())
+    {
+        if (altZoom.carry * notches < 0.0) // turning back starts from here
+            altZoom.carry = 0.0;
+        altZoom.carry += notches * 3.0;
+        // (whole levels, towards zero; the rest waits for the next deltas. The float deltas of a notch's worth add up to a
+        // hair under 3: the margin keeps them 3)
+        const auto levels = (int) (altZoom.carry + (altZoom.carry > 0.0 ? 1.0e-4 : -1.0e-4));
+        if (levels == 0)
+            return;
+        altZoom.carry -= levels;
+        stepFlZoomLevel (levels, anchorY, altZoom.track, altZoom.within);
+        return;
+    }
+    setTrackZoom (trackZoom * std::pow (1.2, notches), anchorY, altZoom.track, altZoom.within);
+}
+
+double PlaylistComponent::anchorForCheck (int y) const
+{
+    y = juce::jlimit (tracksTop(), juce::jmax (tracksTop(), gridArea().getBottom() - 1), y);
+    const auto track = yToTrack (y);
+    const auto h = heightOf (track);
+    return track + (h > 0 ? (double) (y - trackToY (track)) / h : 0.0);
 }
 
 // The vertical zoom's top: 4× (LYNX's), or FL's tallest row at its largest zoom level (132: 280 px, round 190tc) when that is
@@ -2197,17 +2257,19 @@ double PlaylistComponent::maxTrackZoom() const
     return juce::jmax (4.0, (double) polish::flRowHeightForZoom (flMaxRowZoom) / (double) juce::jmax (1, baseRowHeight()));
 }
 
-void PlaylistComponent::setTrackZoom (double zoom, int anchorY)
+void PlaylistComponent::setTrackZoom (double zoom, int anchorY, int keepTrack, double keepWithin)
 {
     // (rounds 190td / 190tc: FL's levels reach 280 px rows, maxTrackZoom; 190td's Alt+wheel levels step in the Pattern layout)
     zoom = juce::jlimit (0.5, maxTrackZoom(), zoom);
     if (std::abs (zoom - trackZoom) < 1.0e-4)
         return;
 
-    // the track under `anchorY` stays where it is
+    // the track under `anchorY` stays where it is (round 191ad: in an Alt+wheel gesture, the track and the place in it
+    // taken at the gesture's start, so the whole-pixel rows of each step never walk away from the pointer)
     anchorY = juce::jlimit (tracksTop(), juce::jmax (tracksTop(), gridArea().getBottom() - 1), anchorY);
-    const auto track = yToTrack (anchorY);
-    const auto within = heightOf (track) > 0 ? (double) (anchorY - trackToY (track)) / heightOf (track) : 0.0;
+    const auto keep = keepTrack >= 0 && keepTrack < numTracks() && heightOf (keepTrack) > 0;
+    const auto track = keep ? keepTrack : yToTrack (anchorY);
+    const auto within = keep ? keepWithin : heightOf (track) > 0 ? (double) (anchorY - trackToY (track)) / heightOf (track) : 0.0;
     trackZoom = zoom;
     refreshTrackLayout();
     const auto top = trackToY (track) + scrollY - tracksTop(); // the track's top in the content
@@ -19286,7 +19348,9 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
         gliding = false;
         // #490 (round 190xm, LYNX extra plmouse::zoomKeepsTrackTop, off): the hovered track's top stays, the track grows down
         const auto anchorY = plmouse::zoomKeepsTrackTop && e.y >= tracksTop() ? trackToY (yToTrack (e.y)) : e.y;
-        if (flZoomLevels() && ! wheel.isSmooth && wheel.deltaY != 0.0f) // (round 190td, item 74: FL's 3 levels a notch)
+        if (fix191adWheel) // (round 191ad: a trackpad's small steps add up, the anchor holds; a wheel's notch as before)
+            altWheelZoom (wheel, anchorY);
+        else if (flZoomLevels() && ! wheel.isSmooth && wheel.deltaY != 0.0f) // (round 190td, item 74: FL's 3 levels a notch)
             stepFlZoomLevel (wheel.deltaY > 0 ? 3 : -3, anchorY);
         else
             setTrackZoom (trackZoom * gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth), anchorY);

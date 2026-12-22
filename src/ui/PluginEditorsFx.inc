@@ -143,7 +143,7 @@
             bytes = table.with (bytes, plugui::stateIndex (kind, p), plugui::stateRaw (kind, p, v));
         }
         if (bytes != fx->state)
-            engine.editSong ([t = track, sl = slot, bytes] (Song& song) { song.mixer[(std::size_t) t].effects[(std::size_t) sl].state = bytes; });
+            editSlot ([bytes] (EffectSlot& target) { target.state = bytes; }); // (round 191ad: a Patcher node's too)
         ui::showValueTip (*this, rectOf (item).toNearestInt(), valueText (b.params[(std::size_t) to], v));
     }
 

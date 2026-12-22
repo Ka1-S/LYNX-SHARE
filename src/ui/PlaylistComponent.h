@@ -1078,14 +1078,30 @@ private:
     int scaledHeight (int storedHeight) const { return juce::jlimit (8, 640, (int) std::lround (storedHeight * trackZoom)); }
     int defaultRowHeight() const { return scaledHeight (baseRowHeight()); }
     juce::Rectangle<int> trackZoomHandle() const;
-    void setTrackZoom (double zoom, int anchorY);
+    void setTrackZoom (double zoom, int anchorY, int keepTrack = -1, double keepWithin = 0.0);
+    // Round 191ad: Alt+wheel's track heights (a trackpad's small deltas add up, one anchor a gesture; PlaylistComponent.cpp)
+    void altWheelZoom (const juce::MouseWheelDetails& wheel, int anchorY);
+    struct AltZoomGesture
+    {
+        bool active = false;
+        int y = 0, track = -1;      // the pointer's y; the track under it at the gesture's start
+        double within = 0.0;        // where in that track (0 top … 1 bottom)
+        double carry = 0.0;         // FL levels added up but not stepped yet (Pattern layout)
+        juce::uint32 lastMs = 0;
+    };
+    AltZoomGesture altZoom;
     // round 190td (item 74): FL's zoom levels (0..132, the row 16 + 2 × level px) in the Pattern layout
     static constexpr int flMaxZoomLevel = 132;
     bool flZoomLevels() const noexcept;
     int flZoomLevel() const;
-    void stepFlZoomLevel (int levels, int anchorY);
+    void stepFlZoomLevel (int levels, int anchorY, int keepTrack = -1, double keepWithin = 0.0);
 public:
     int flZoomLevelForCheck() const { return flZoomLevel(); }
+    // round 191ad: the track under `y` and the place in it (track + 0..1), and a row's height now
+    double anchorForCheck (int y) const;
+    int rowHeightForCheck() const { return defaultRowHeight(); }
+    // the switch of round 191ad's Alt+wheel (LYNX_FIX191AD=0: 0.1.34's way, A/B)
+    static inline bool fix191adWheel = [] { const auto* v = std::getenv ("LYNX_FIX191AD"); return v == nullptr || v[0] != '0'; }();
     void stepFlZoomLevelForCheck (int levels) { stepFlZoomLevel (levels, 0); }
     double trackZoomForCheck() const noexcept { return trackZoom; }
 private:

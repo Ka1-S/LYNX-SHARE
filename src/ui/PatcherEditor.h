@@ -2,6 +2,8 @@
 
 #include "engine/AudioEngine.h"
 
+#include <cstdlib>
+
 namespace lynx
 {
 // FL's Patcher editor (REA_rodada141): the node graph of a mixer slot (EffectKind::patcher) or of a Channel Rack
@@ -22,6 +24,12 @@ void closeChannel (int channel);
 // A node's own editor, as the Patcher opens it on a double-click (a plugin's window, a built-in node's editor); used by
 // the Rack view (round 183c) for the devices of a rack's chains
 void openNodeEditor (AudioEngine& engine, bool channel, int index, int slot, int node);
+// Round 191ad (Discord, 0.1.34): a built-in effect node opens the editor its kind has in a mixer slot (Fruity Parametric
+// EQ 2's, Fruity Limiter's...), as FL opens a module's own window; false = the node keeps the parameter list (the effects
+// whose editor needs a mixer slot of its own: Edison, Newtone / Newtime, the Formula Controller, Facet EQ).
+bool nodeOpensNativeEditor (const EffectSlot& fx);
+// the switch of that change (LYNX_FIX191AD=0: every built-in effect node opens the parameter list, as in 0.1.34)
+inline bool fix191adNodeEditors = [] { const auto* v = std::getenv ("LYNX_FIX191AD"); return v == nullptr || v[0] != '0'; }();
 // --patchershot: the Add plugin menu and the I/O nodes' menus (Events) of a Patcher, as images (round 162)
 void shootMenus (AudioEngine& engine, bool channel, int index, int slot, std::function<void (const juce::Image&, const juce::String&)> save);
 // --patchershot: every built-in node's editor (double-click / Open editor), as images by node index (round 165c)

@@ -2588,6 +2588,28 @@ private:
                             title + " - " + tr ("Patcher"), target.key() + "-node-" + juce::String (n));
             return;
         }
+        // round 191ad (Discord, 0.1.34: "opening programs on patcher results in this", a list of sliders for Fruity Parametric
+        // EQ 2): a built-in effect node opens the editor it has in a mixer slot, as FL opens a module's own window. Only the
+        // editors that need a mixer slot of their own (an audio file, a formula's text) keep the parameter list.
+        if (! node.generator && PatcherWindows::fix191adNodeEditors && PatcherWindows::nodeOpensNativeEditor (node.effect))
+        {
+            openToolWindow (makeNodeEffectEditor (
+                                engine,
+                                [t = target, n, kind = node.effect.kind] (Song& song) -> EffectSlot* {
+                                    auto* doc = t.doc (song);
+                                    return doc != nullptr && n < (int) doc->nodes.size() && ! doc->nodes[(std::size_t) n].generator
+                                                   && doc->nodes[(std::size_t) n].effect.kind == kind
+                                               ? &doc->nodes[(std::size_t) n].effect
+                                               : nullptr;
+                                },
+                                [&e = engine, t = target, n]() -> std::shared_ptr<Effect> {
+                                    auto* g = t.channel ? patcher::graphOf (e.getChannelInstrument (t.index).get()) : patcher::graphOf (e.getEffect (t.index, t.slot).get());
+                                    return g != nullptr && n < g->nodeCount() ? g->effectAt (n) : nullptr;
+                                },
+                                tr ("Patcher")),
+                            title + " - " + tr ("Patcher"), target.key() + "-node-" + juce::String (n));
+            return;
+        }
         if (! node.generator && node.effect.kind != EffectKind::plugin && node.effect.kind != EffectKind::patcher)
         {
             openToolWindow (std::make_unique<NodeParams> (engine, target, n), title + " - " + tr ("Patcher"), target.key() + "-node-" + juce::String (n));
@@ -2813,6 +2835,20 @@ void open (AudioEngine& engine, Target target, const juce::String& title)
 
 namespace PatcherWindows
 {
+bool nodeOpensNativeEditor (const EffectSlot& fx)
+{
+    const auto k = fx.kind;
+    if (! NativeEffectWindows::canOpen (fx) || k == EffectKind::patcher || k == EffectKind::hardwareInsert)
+        return false;
+    // (these open their own windows before: the pads and the Control Surface, the displays, Big Clock / Tuner / NoteBook)
+    if (xy::isXyController (k) || k == EffectKind::controlSurface || VisualWindows::handles (k) || FlExtraWindows::handles (k))
+        return false;
+    // the editors that read a mixer slot of their own (an audio file to load and edit, the formula's text, the analyser's
+    // tap): the parameter list stays
+    return k != EffectKind::edison && k != EffectKind::newtone && k != EffectKind::newtime && k != EffectKind::formulaController
+           && k != EffectKind::facetEq;
+}
+
 std::function<void (bool generators)> onBrowsePluginDatabase;
 
 bool takeInstrumentFromBrowser (const ChannelDef& c)

@@ -3414,6 +3414,23 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round191adtest"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --round191adtest report.txt [shots folder] (round 191ad, Discord: Patcher node editors, Alt+wheel on a
+            // trackpad; also in --selftest): src/Round191adCheck.inc
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            const auto i = args.indexOf ("--round191adtest");
+            const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? juce::File (args[i + 2].unquoted()) : juce::File();
+            juce::String log;
+            const auto result = round191adCheck (log, shots);
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round191ad=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
         if (args.contains ("--round191actest"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
@@ -15081,6 +15098,8 @@ private:
         }();
         juce::String round191acLog; // round 191ac: #542 the Playlist's scroll frames against exact paints (src/Round191acCheck.inc)
         const auto round191acResult = LYNX_SELFTEST_CHECK (round191acCheck (round191acLog));
+        juce::String round191adLog; // round 191ad: Patcher node editors, Alt+wheel on a trackpad (src/Round191adCheck.inc)
+        const auto round191adResult = LYNX_SELFTEST_CHECK (round191adCheck (round191adLog));
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = LYNX_SELFTEST_CHECK (undo190spCheck (undo190spLog));
@@ -16928,6 +16947,7 @@ private:
                         && round191aaResult == "OK" // (round 191aa)
                         && round191abResult == "OK" // (round 191ab)
                         && round191acResult == "OK" // (round 191ac)
+                        && round191adResult == "OK" // (round 191ad)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -17082,6 +17102,7 @@ private:
                << "round191ab=" << round191abResult << (round191abResult == "OK" ? juce::String() : " | " + round191abLog.replace ("\n", "; ")) << "\n"
                << "round191ab_ran=" << round191abRan << "\n" // (RC-5 191x: the platform that ran its checks, and how many passed)
                << "round191ac=" << round191acResult << (round191acResult == "OK" ? juce::String() : " | " + round191acLog.replace ("\n", "; ")) << "\n"
+               << "round191ad=" << round191adResult << (round191adResult == "OK" ? juce::String() : " | " + round191adLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -28585,6 +28606,7 @@ private:
 #include "Round191aaCheck.inc" // round 191aa: the Misc page with FL 2026's control types (--round191aatest)
 #include "Round191abCheck.inc" // round 191ab: issue #541, menus and popups close when LYNX leaves the front (--round191abtest)
 #include "Round191acCheck.inc" // round 191ac: #542 the Playlist's scroll frames against exact paints (--round191actest)
+#include "Round191adCheck.inc" // round 191ad: Patcher node editors, Alt+wheel on a trackpad (--round191adtest)
 #include "DetailsShot190mr.inc" // round 190mr
 #include "DetailsShot190mv.inc" // round 190mv
 #include "DetailsShot190my.inc" // round 190my
