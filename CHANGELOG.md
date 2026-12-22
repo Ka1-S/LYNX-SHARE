@@ -80,12 +80,12 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
   synth100 -11.6 to -14.1 %, automation -5.8 to -13.3 %, stream -5.7 to -9.4 %, inserts50 -1.0 to -3.0 %. Edits: big200
   -24 to -28 %, automation -22 to -27 %, stream -7.6 to -12 %, synth100 -6.1 to -7.4 %, inserts50 -2.2 to -5.5 %.
 - Measured against 0.1.34 and FL Studio 2026 on one Windows PC (release build, CPU in exact processor cycles, % of one
-  core): while FL's *Thief* plays, LYNX SHARE 0.1.35 uses 31.8 % and 542 MB (0.1.34: 32.0 %, 560 MB; FL Studio 96.1 %,
-  903 MB) and opens it in 4.5 s (FL Studio 7.7 s); *Exoplanet* 35.8 % (0.1.34: 40.1 %; FL Studio 124.2 %); Live's
-  *Patience* on Live's device 53.0 % (0.1.34: 66.0 %); 8 x Surge XT 30.2 % (FL Studio 73.8 %). Every playing cell and
-  every project's memory is lower than in 0.1.34; an empty project at rest uses 2.2 % of one core (0.1.34: 1.8 %) and
-  8 x Surge XT stopped 6.8 % (0.1.34: 6.5 %), to look at in 0.1.36. Live 12 was not measured again (its trial has
-  ended).
+  core): while FL's *Thief* plays, LYNX SHARE 0.1.35 uses 30.9 % and 541 MB (0.1.34: 32.5 %, 566 MB; FL Studio 95.6 %,
+  903 MB) and opens it in 3.9 s (FL Studio 7.8 s); *Exoplanet* 35.2 % (0.1.34: 40.3 %; FL Studio 122.5 %); Live's
+  *Patience* on Live's device 52.9 % (0.1.34: 66.4 %); 8 x Surge XT 29.8 % (0.1.34: 31.8 %; FL Studio 73.4 %). Every
+  playing cell and every project's memory is lower than in 0.1.34, and at rest LYNX SHARE is level with 0.1.34: an empty
+  project uses 1.9 % of one core (0.1.34: 1.8-1.9 %), 8 x Surge XT stopped 6.5 % (0.1.34: 6.8 %) and *Thief* stopped
+  3.8 % (0.1.34: 3.5 %, its two runs 3.0 and 4.0 %). Live 12 was not measured again (its trial has ended).
 - **LYNX at rest is back to 0.1.34's CPU.** The toolbar's CPU / RAM meter, which in 0.1.35 also counts LYNX's helper
   processes, listed every process on the system every 2 seconds to find them (on Windows 6.1-6.6 ms each time,
   0.31-0.33 % of one core). It now lists them only when LYNX starts a program, when you open the memory breakdown, and

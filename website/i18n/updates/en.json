@@ -15,7 +15,7 @@
 "u.0.1.35.b2": "<strong>Export to FL Studio</strong> writes more than 35 FL effects and BooBass made or edited in LYNX as FL's own plugins with their automation, and Live set export sends Operator, Meld and the translated effects back as Live's devices.",
 "u.0.1.35.b3": "<strong>New formats</strong>: Decent Sampler (.dspreset) and Logic EXS24 (.exs) instruments, Opus and WebM audio, Live's binary grooves (.agr), multichannel and 64-bit float WAVs, and AIFF, FLAC and RF64 markers.",
 "u.0.1.35.b4": "<strong>Signed updates and Flatpak</strong>: the updater installs a release only when its SHA256SUMS.txt carries a good minisign signature, and every release has Flatpak bundles that update through the desktop portal (contributed by TheAifam5).",
-"u.0.1.35.b5": "<strong>Measured</strong> on one PC, CPU counted in exact processor cycles: while FL's Thief plays, LYNX SHARE 0.1.35 uses 31.8 % of one core and FL Studio 96.1 %.",
+"u.0.1.35.b5": "<strong>Measured</strong> on one PC, CPU counted in exact processor cycles: while FL's Thief plays, LYNX SHARE 0.1.35 uses 30.9 % of one core and FL Studio 95.6 %.",
 "u.0.1.35.b6": "<strong>Plugin windows</strong>: docked editors fit small screens, native editors paint with less work again (LYNX Tune 13.0 -&gt; 5.6 ms), and interface stalls on Windows are rarer.",
 "u.0.1.35.f0": "<strong>Linux: no more crash a few seconds after the start</strong> (#532) when a file in Music, Documents, Desktop or Downloads has a name that is not valid UTF-8.",
 "u.0.1.35.f1": "<strong>Windows: Synth1 and other older 64-bit VST2 plugins no longer crash LYNX</strong> (#450), and plugins with many outputs no longer crash in a separate process (#478).",

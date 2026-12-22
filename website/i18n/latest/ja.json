@@ -15,7 +15,7 @@
 "u.0.1.35.b2": "<strong>FL Studioへのエクスポート</strong>は、LYNXで作成または編集した35個を超えるFLエフェクトとBooBassを、オートメーション付きのFL自身のプラグインとして書き出し、Liveセットのエクスポートは、Operator、Meld、変換したエフェクトをLiveのデバイスとして書き戻します。",
 "u.0.1.35.b3": "<strong>新しい形式</strong>: Decent Sampler (.dspreset) とLogic EXS24 (.exs) のインストゥルメント、OpusとWebMのオーディオ、Liveのバイナリグルーヴ (.agr)、マルチチャンネルと64ビットfloatのWAV、AIFF、FLAC、RF64のマーカー。",
 "u.0.1.35.b4": "<strong>署名付きアップデートとFlatpak</strong>: アップデーターは、SHA256SUMS.txtに正しいminisign署名がある場合にだけリリースをインストールします。すべてのリリースに、デスクトップポータル経由で更新されるFlatpakバンドルが付きます (提供: TheAifam5)。",
-"u.0.1.35.b5": "<strong>測定</strong> 1台のPCで、CPUを正確なプロセッササイクルで数えて測定しました。FLのThiefを再生中、LYNX SHARE 0.1.35はCPUコア1つの31.8 %を使い、FL Studioは96.1 %でした。",
+"u.0.1.35.b5": "<strong>測定</strong> 1台のPCで、CPUを正確なプロセッササイクルで数えて測定しました。FLのThiefを再生中、LYNX SHARE 0.1.35はCPUコア1つの30.9 %を使い、FL Studioは95.6 %でした。",
 "u.0.1.35.b6": "<strong>プラグインウィンドウ</strong>: ドッキングしたエディターが小さな画面にも収まり、ネイティブエディターは再びより少ない処理で描画され (LYNX Tune 13.0 -&gt; 5.6 ms)、Windowsで画面が引っかかることも少なくなりました。",
 "u.0.1.35.f0": "<strong>Linux: 起動の数秒後のクラッシュを修正</strong> (#532): ミュージック、ドキュメント、デスクトップ、ダウンロードの中に、名前が有効なUTF-8でないファイルがあるとクラッシュしていました。",
 "u.0.1.35.f1": "<strong>Windows: Synth1などの古い64ビットVST2プラグインでLYNXがクラッシュしなくなりました</strong> (#450)。出力の多いプラグインが別プロセスでクラッシュすることもなくなりました (#478)。",

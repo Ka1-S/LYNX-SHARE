@@ -23,7 +23,7 @@
       "**Export to FL Studio** writes more than 35 FL effects and BooBass made or edited in LYNX as FL's own plugins with their automation, and Live set export sends Operator, Meld and the translated effects back as Live's devices.",
       "**New formats**: Decent Sampler (.dspreset) and Logic EXS24 (.exs) instruments, Opus and WebM audio, Live's binary grooves (.agr), multichannel and 64-bit float WAVs, and AIFF, FLAC and RF64 markers.",
       "**Signed updates and Flatpak**: the updater installs a release only when its SHA256SUMS.txt carries a good minisign signature, and every release has Flatpak bundles that update through the desktop portal (contributed by TheAifam5).",
-      "**Measured** on one PC, CPU counted in exact processor cycles: while FL's Thief plays, LYNX SHARE 0.1.35 uses 31.8 % of one core and FL Studio 96.1 %.",
+      "**Measured** on one PC, CPU counted in exact processor cycles: while FL's Thief plays, LYNX SHARE 0.1.35 uses 30.9 % of one core and FL Studio 95.6 %.",
       "**Plugin windows**: docked editors fit small screens, native editors paint with less work again (LYNX Tune 13.0 -> 5.6 ms), and interface stalls on Windows are rarer."
     ],
     "fixed": [

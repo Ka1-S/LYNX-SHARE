@@ -15,7 +15,7 @@
 "u.0.1.35.b2": "<strong>FL Studio로 내보내기</strong>는 LYNX에서 만들거나 편집한 35개가 넘는 FL 이펙트와 BooBass를 오토메이션이 붙은 FL 자체 플러그인으로 쓰고, Live 세트 내보내기는 Operator, Meld와 변환된 이펙트를 Live의 디바이스로 되돌려 보냅니다.",
 "u.0.1.35.b3": "<strong>새 형식</strong>: Decent Sampler(.dspreset)와 Logic EXS24(.exs) 악기, Opus와 WebM 오디오, Live의 바이너리 그루브(.agr), 멀티채널과 64비트 float WAV, AIFF, FLAC, RF64 마커.",
 "u.0.1.35.b4": "<strong>서명된 업데이트와 Flatpak</strong>: 업데이터는 SHA256SUMS.txt에 올바른 minisign 서명이 있을 때만 릴리스를 설치하며, 모든 릴리스에는 데스크톱 포털로 업데이트되는 Flatpak 번들이 있습니다(TheAifam5 기여).",
-"u.0.1.35.b5": "<strong>측정</strong> PC 한 대에서 CPU를 정확한 프로세서 사이클로 세어 측정했습니다. FL의 Thief를 재생하는 동안 LYNX SHARE 0.1.35는 CPU 코어 하나의 31.8 %를 썼고 FL Studio는 96.1 %를 썼습니다.",
+"u.0.1.35.b5": "<strong>측정</strong> PC 한 대에서 CPU를 정확한 프로세서 사이클로 세어 측정했습니다. FL의 Thief를 재생하는 동안 LYNX SHARE 0.1.35는 CPU 코어 하나의 30.9 %를 썼고 FL Studio는 95.6 %를 썼습니다.",
 "u.0.1.35.b6": "<strong>플러그인 창</strong>: 도킹한 에디터가 작은 화면에도 맞고, 네이티브 에디터는 다시 더 적은 작업으로 그려지며(LYNX Tune 13.0 -&gt; 5.6 ms), Windows에서 인터페이스가 멈칫하는 일이 줄었습니다.",
 "u.0.1.35.f0": "<strong>Linux: 시작 몇 초 뒤의 충돌이 없어졌습니다</strong>(#532). 음악, 문서, 바탕 화면, 다운로드 폴더의 파일 이름이 올바른 UTF-8이 아닐 때 일어나던 문제입니다.",
 "u.0.1.35.f1": "<strong>Windows: Synth1과 다른 오래된 64비트 VST2 플러그인이 더 이상 LYNX를 충돌시키지 않습니다</strong>(#450). 출력이 많은 플러그인이 별도 프로세스에서 충돌하는 문제도 고쳤습니다(#478).",

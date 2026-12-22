@@ -15,7 +15,7 @@
 "u.0.1.35.b2": "<strong>导出到 FL Studio</strong>会把在 LYNX 中制作或编辑的 35 个以上 FL 效果器和 BooBass 连同其自动化写成 FL 自己的插件，Live 套装导出则把 Operator、Meld 和已翻译的效果器作为 Live 的设备送回去。",
 "u.0.1.35.b3": "<strong>新格式</strong>：Decent Sampler（.dspreset）和 Logic EXS24（.exs）乐器、Opus 和 WebM 音频、Live 的二进制律动（.agr）、多声道和 64 位浮点 WAV，以及 AIFF、FLAC 和 RF64 标记。",
 "u.0.1.35.b4": "<strong>签名更新和 Flatpak</strong>：只有当 SHA256SUMS.txt 带有有效的 minisign 签名时，更新程序才会安装该版本；每个版本都有通过桌面门户更新的 Flatpak 包（由 TheAifam5 贡献）。",
-"u.0.1.35.b5": "<strong>实测</strong> 在一台电脑上，CPU 按精确的处理器周期计数：FL 的 Thief 播放时，LYNX SHARE 0.1.35 使用单个核心的 31.8 %，FL Studio 使用 96.1 %。",
+"u.0.1.35.b5": "<strong>实测</strong> 在一台电脑上，CPU 按精确的处理器周期计数：FL 的 Thief 播放时，LYNX SHARE 0.1.35 使用单个核心的 30.9 %，FL Studio 使用 95.6 %。",
 "u.0.1.35.b6": "<strong>插件窗口</strong>：停靠的编辑器能放进小屏幕，原生编辑器的绘制工作量再次减少（LYNX Tune 13.0 -&gt; 5.6 ms），Windows 上的界面卡顿也更少了。",
 "u.0.1.35.f0": "<strong>Linux：启动几秒后的崩溃不再出现</strong>（#532），此前当“音乐”“文档”“桌面”或“下载”中的某个文件名不是有效的 UTF-8 时会发生。",
 "u.0.1.35.f1": "<strong>Windows：Synth1 和其他较旧的 64 位 VST2 插件不再让 LYNX 崩溃</strong>（#450），多输出插件也不再在单独的进程中崩溃（#478）。",

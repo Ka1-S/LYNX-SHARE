@@ -100,7 +100,7 @@ Not sure where something is? *Help › What LYNX can do...* lists LYNX SHARE's o
 | 📂 **Your projects come with you** | Opens `.flp` (also zipped), `.als` (Live 11 and 12), `.flm`, `.dawproject`, GarageBand `.band`, BandLab `.blx`, LMMS `.mmp` / `.mmpz`, tracker modules (`.mod`, `.xm`, `.s3m`, `.it`) and MIDI; exports `.flp`, `.als`, `.dawproject`, `.flm` and MIDI (also from the export window, beside the audio). DirectWave (`.dwp`), SoundFont (`.sf2`, `.sf3`), GigaStudio (`.gig`), unprotected Kontakt (`.nki`), Decent Sampler (`.dspreset`) and Logic EXS24 (`.exs`) instruments open as DirectWave channels, and a video file goes on the Playlist. FL Studio's native plugins play on LYNX SHARE's own engines, so a project that uses them plays without FL Studio installed. |
 | 🎛️ **Three layouts, one program** | The Pattern layout by default, a Clip-launch layout in the style of Ableton Live, and a Simple layout that mixes BandLab's one-window style with FL Studio Mobile's. The first start asks where you are coming from and picks one; switch any time with the layout button beside the menus or in *View › Layout*. |
 | 🤝 **Make music together** | Send a project to a friend as one file, or work on it live with up to three other people, end-to-end encrypted. |
-| ⚡ **Lightweight** | A lock-free engine that spreads channels and mixer tracks across CPU cores, skips idle channels, renders ahead what you are not playing live and streams long audio from disk. Measured on one Windows PC, while FL's *Thief* demo plays LYNX SHARE 0.1.35 uses 31.8 % of one CPU core and 542 MB of memory (FL Studio 2026: 96.1 % and 903 MB), and opens it in 4.5 s (FL Studio: 7.7 s); [more numbers below](#performance). |
+| ⚡ **Lightweight** | A lock-free engine that spreads channels and mixer tracks across CPU cores, skips idle channels, renders ahead what you are not playing live and streams long audio from disk. Measured on one Windows PC, while FL's *Thief* demo plays LYNX SHARE 0.1.35 uses 30.9 % of one CPU core and 541 MB of memory (FL Studio 2026: 95.6 % and 903 MB), and opens it in 3.9 s (FL Studio: 7.8 s); [more numbers below](#performance). |
 | 🔒 **Free, private, clean-room** | No price, no account, no subscription, no telemetry, and nothing goes online before you say so. Everything is written from scratch: no Image-Line or Ableton code is in it. |
 
 ## Features
@@ -444,18 +444,18 @@ for guests who don't have the host's plugins. The host can let a guest only list
 
 | Project (measured on one PC) | | LYNX SHARE 0.1.35 | FL Studio 2026 | Ableton Live 12 (measured for 0.1.34) |
 |---|---|---|---|---|
-| Empty project | window shown after the start | **0.9 s** | 2.1 s | |
-| | memory | **124 MB** | 309 MB | |
-| FL's demo *Thief* | opening | **4.5 s** | 7.7 s | |
-| | CPU playing / stopped | **31.8 % / 4.0 %** | 96.1 % / 30.2 % | |
-| | memory | **542 MB** | 903 MB | |
-| FL's demo *Exoplanet* | CPU playing / stopped | **35.8 % / 4.3 %** | 124.2 % / 81.8 % | |
-| | memory | **366 MB** | 910 MB | |
+| Empty project | window shown after the start | **0.9 s** | 2.6 s | |
+| | memory | **123 MB** | 309 MB | |
+| FL's demo *Thief* | opening | **3.9 s** | 7.8 s | |
+| | CPU playing / stopped | **30.9 % / 3.8 %** | 95.6 % / 30.2 % | |
+| | memory | **541 MB** | 903 MB | |
+| FL's demo *Exoplanet* | CPU playing / stopped | **35.2 % / 4.0 %** | 122.5 % / 81.3 % | |
+| | memory | **365 MB** | 909 MB | |
 | Live's demo *Patience* (Live's audio device) | opening | **3.4 s** or less | | 11-21 s |
-| | CPU playing / stopped | **53.0 % / 15.4 %** | | 124 % / 45 % ¹ |
+| | CPU playing / stopped | **52.9 % / 14.9 %** | | 124 % / 45 % ¹ |
 | | memory | **416 MB** | | 1,780 MB |
-| 8 x Surge XT (VST3), the same .flp | CPU playing / stopped | **30.2 % / 6.8 %** | 73.8 % / 46.1 % | |
-| | memory | **345 MB** | 355 MB | |
+| 8 x Surge XT (VST3), the same .flp | CPU playing / stopped | **29.8 % / 6.5 %** | 73.4 % / 46.9 % | |
+| | memory | **345 MB** | 353 MB | |
 | Screen while playing (every project above) | frames per second | 144 | 144 | 65-72 (*Patience*) |
 
 Windows 11, Ryzen 5 3600, a 144 Hz display; FL Studio 2026 (26.1.7) and LYNX SHARE on FL Studio ASIO, 44.1 kHz, 256
