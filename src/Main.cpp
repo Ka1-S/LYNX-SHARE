@@ -15050,6 +15050,19 @@ private:
         const auto round191aaResult = LYNX_SELFTEST_CHECK (round191aaCheck (round191aaLog));
         juce::String round191abLog; // round 191ab: issue #541, menus and popups close when LYNX leaves the front (src/Round191abCheck.inc)
         const auto round191abResult = LYNX_SELFTEST_CHECK (round191abCheck (round191abLog));
+        // (RC-5 191x: "<platform> ok <n> fail <n>" from its log, so a CI log shows the check ran, macOS included)
+        const auto round191abRan = [&round191abLog] {
+            int ok = 0, fail = 0;
+            juce::String platform = "?";
+            for (const auto& line : juce::StringArray::fromLines (round191abLog))
+            {
+                ok += line.startsWith ("ok   ") ? 1 : 0;
+                fail += line.startsWith ("FAIL ") ? 1 : 0;
+                if (line.startsWith ("platform "))
+                    platform = line.fromFirstOccurrenceOf ("platform ", false, false);
+            }
+            return platform + " ok " + juce::String (ok) + " fail " + juce::String (fail);
+        }();
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = LYNX_SELFTEST_CHECK (undo190spCheck (undo190spLog));
@@ -17048,6 +17061,7 @@ private:
                << "round191y=" << round191yResult << (round191yResult == "OK" ? juce::String() : " | " + round191yLog.replace ("\n", "; ")) << "\n"
                << "round191aa=" << round191aaResult << (round191aaResult == "OK" ? juce::String() : " | " + round191aaLog.replace ("\n", "; ")) << "\n"
                << "round191ab=" << round191abResult << (round191abResult == "OK" ? juce::String() : " | " + round191abLog.replace ("\n", "; ")) << "\n"
+               << "round191ab_ran=" << round191abRan << "\n" // (RC-5 191x: the platform that ran its checks, and how many passed)
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"

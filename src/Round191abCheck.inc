@@ -21,20 +21,28 @@
             if (! ok && result == "OK")
                 result = "ERROR " + what + (detail.isNotEmpty() ? " " + detail : juce::String());
         };
-#if ! (JUCE_LINUX || JUCE_WINDOWS)
-        // (as round 191j's check: the selftest has no message pump on macOS)
-        (void) check;
-        log << "skipped on this platform (the check pumps the message queue)\n";
-        return result;
-#else
+        // RC-5 191x: macOS runs it too (the reporter's platform). Its self-test has no message loop of its own; JUCE's
+        // messages (the menus' and LYNX's timers, async calls) come from a CFRunLoop source there, which the check turns for
+        // a bounded time, without blocking (as Round190znBCheck.inc / Stab190rpCheck.inc); Linux and Windows pump JUCE's queue
         const auto settle = [] (int ms) {
             const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
             do
             {
+               #if JUCE_LINUX || JUCE_WINDOWS
                 for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+               #elif JUCE_MAC
+                for (int i = 0; i < 256 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
+               #endif
                 juce::Thread::sleep (2);
             } while (juce::Time::getMillisecondCounter() < end);
         };
+       #if JUCE_LINUX
+        log << "platform Linux\n";
+       #elif JUCE_WINDOWS
+        log << "platform Windows\n";
+       #elif JUCE_MAC
+        log << "platform macOS\n";
+       #endif
         struct Restore
         {
             ~Restore() { juce::lynxMenuForegroundOverride = -1; }
@@ -265,5 +273,4 @@
         ui.removeFromDesktop();
         settle (300); // (the Plugin picker's and the call-out box's deferred deletions, before the next check)
         return result;
-#endif
     }
