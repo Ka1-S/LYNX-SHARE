@@ -1,8 +1,8 @@
 ---
-source: dea6d01e6d
+source: 0b1a9d85e2
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-`表示 › レイアウトスタイル › シンプルワークフロー` では、トラックとタイムラインがひとつになったウィンドウが表示されます。BandLabの親しみやすい1ウィンドウのスタイルにFL Studio Mobileの作り方（トラック、ループ、パッド、すばやい録音）を組み合わせたもので、最初の1曲に向いています。ほかのレイアウトと同じく、FL Studio Mobileのプロジェクト（`.flm`）もここで開けます。初回起動時には、BandLab、FL Studio Mobile、GarageBand、そのほかのタイムライン型のDAWから来た、または音楽作りが初めてだと答えると、ウェルカムカードがこれを開きます。
+`表示 › レイアウト › シンプル (BandLab)` では、トラックとタイムラインがひとつになったウィンドウが表示されます。BandLabの親しみやすい1ウィンドウのスタイルにFL Studio Mobileの作り方（トラック、ループ、パッド、すばやい録音）を組み合わせたもので、最初の1曲に向いています。ほかのレイアウトと同じく、FL Studio Mobileのプロジェクト（`.flm`）もここで開けます。初回起動時には、BandLab、FL Studio Mobile、GarageBand、そのほかのタイムライン型のDAWから来た、または音楽作りが初めてだと答えると、ウェルカムカードがこれを開きます。
 
 ## 内容
 

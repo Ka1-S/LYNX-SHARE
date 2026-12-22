@@ -11,7 +11,7 @@ This page is for Bitwig Studio users too: the clip grid works the same way, and 
 
 ## Your first steps
 
-1. **Pick the layout.** The first time LYNX SHARE starts, a welcome card asks where you are coming from. Click `Ableton Live or Bitwig`: the Clip-launch layout opens. Later, `View › Layout style › Clip-launch layout` switches to it at any time.
+1. **Pick the layout.** The first time LYNX SHARE starts, a welcome card asks where you are coming from. Click `Ableton Live or Bitwig`: the Clip-launch layout opens. Later, `View › Layout › Clip-launch (Ableton Live)` switches to it at any time.
 2. **Fill a slot.** Drag a sample or a pattern from the Browser into a slot, or right-click an empty slot and choose `Put a pattern here`.
 3. **Launch.** Click the triangle at the left of a clip, or the triangle of a scene in the `Scenes` column to launch the whole row. Or open one of your `.als` sets (below).
 
@@ -25,11 +25,11 @@ What is different from Live:
 ## Open a Live set
 
 1. Choose `File › Open...` (`Ctrl+O`) and pick the `.als`. Sets saved by Live 11 and Live 12 are read.
-2. Choose `View › Layout style › Clip-launch layout` to work with the clip grid, where the set's Session clips and scenes go.
+2. Choose `View › Layout › Clip-launch (Ableton Live)` to work with the clip grid, where the set's Session clips and scenes go.
 3. Use the `Grid / Both / Song` switch in the Playlist's title bar to show the grid, the Playlist, or both.
 4. Choose `File › Save`. It asks where to write a `.lynx` file. The `.als` is not changed.
 
-`View › Layout style › Pattern layout (default)` goes back. The same choice is in `Options › General settings...`. Patterns and the Channel rack stay available in both layouts.
+`View › Layout › Pattern (FL Studio)` goes back. The same choice is in `Options › General settings...`. Patterns and the Channel rack stay available in both layouts.
 
 ## What maps to what
 

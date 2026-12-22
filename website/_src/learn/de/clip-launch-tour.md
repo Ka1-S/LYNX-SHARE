@@ -1,11 +1,11 @@
 ---
-source: 1374827d79
+source: bcaa7a680d
 ---
 ## Das Raster und das Arrangement
 
 ![Das Clip-Start-Layout: das Clip-Raster und das Arrangement nebeneinander](/assets/img/learn/clip-launch-tour-1.webp)
 
-1. Klicke auf der Willkommenskarte auf `Ableton Live oder Bitwig` oder wähle `Ansicht › Layout-Stil › Clip-Start-Arbeitsablauf`.
+1. Klicke auf der Willkommenskarte auf `Ableton Live oder Bitwig` oder wähle `Ansicht › Layout › Clip-Start (Ableton Live)`.
 2. Die Spuren der Playlist sind die Spalten des Clip-Rasters, jede Zeile ist eine Szene. Das Arrangement liegt rechts.
 3. Hier öffnen wir einen der Demo-Songs von LYNX (`Datei › Neu aus Vorlage` oder die Startseite). Sein Arrangement hat drei Abschnitte: Intro, Verse und Hook.
 

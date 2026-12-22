@@ -1,5 +1,5 @@
 ---
-source: d1745d3bfa
+source: 0c36153d91
 ---
 ## Nereden geldiğinizi seçin
 
@@ -16,10 +16,10 @@ source: d1745d3bfa
 
 ## Yerleşimi değiştirin
 
-![View › Layout style](/assets/img/learn/switch-layouts-2.webp)
+![Görünüm › Yerleşim](/assets/img/learn/switch-layouts-2.webp)
 
-1. `Görünüm › Yerleşim stili` yolunu seçin.
-2. `Pattern iş akışı (varsayılan)`, `Klip başlatma iş akışı` veya `Basit iş akışı` seçeneklerinden birini seçin.
+1. Menülerin yanındaki yerleşim düğmesine tıklayın ya da `Görünüm › Yerleşim` yolunu seçin.
+2. `Pattern (FL Studio)`, `Klip başlatma (Ableton Live)` veya `Basit (BandLab)` seçeneklerinden birini seçin.
 3. Pencere değişir, proje değişmez. Başlangıç beat'i artık Channel Rack'te bir pattern, Playlist'te bir klip olarak görünür.
 
 ![Aynı şarkı Pattern yerleşiminde](/assets/img/learn/switch-layouts-3.webp)
@@ -28,7 +28,7 @@ source: d1745d3bfa
 
 ![Aynı şarkı Klip başlatma yerleşiminde](/assets/img/learn/switch-layouts-4.webp)
 
-1. `Görünüm › Yerleşim stili › Klip başlatma iş akışı` yolunu seçin.
+1. `Görünüm › Yerleşim › Klip başlatma (Ableton Live)` yolunu seçin.
 2. Playlist'in izleri klip ızgarasının sütunları olur, aranjman yanında durur.
 3. Play'e basın. Üç yerleşim de aynı projeyi çalar ve kaydeder.
 

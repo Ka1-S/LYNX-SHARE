@@ -1,5 +1,5 @@
 ---
-source: 5ed70c7dab
+source: 27f2d208ae
 ---
 ## Patterns of tracks
 
@@ -12,7 +12,7 @@ source: 5ed70c7dab
 
 ![De alleen-tracksmodus in de LYNX-extra's](/assets/img/learn/track-only-2.webp)
 
-1. Open `Opties › LYNX-extra's...`, druk op `Ctrl+F`, typ "track-only" en klik op de schakelaar. `Beeld › Lay-outstijl` heeft hem ook.
+1. Open `Opties › LYNX-extra's...`, druk op `Ctrl+F`, typ "track-only" en klik op de schakelaar. `Beeld › Lay-out` heeft hem ook.
 2. LYNX biedt elk instrument een eigen track aan: klik op `Ja`. Eén stap ongedaan maken zet het terug.
 
 ## Clips op tracks tekenen

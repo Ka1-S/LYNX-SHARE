@@ -1,5 +1,5 @@
 ---
-source: 87922c9b71
+source: 619d0ae31a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Clip-launch layout: grid clip dengan scene di samping Playlist](/assets/img/cliplaunch.webp)
@@ -10,7 +10,7 @@ Halaman ini juga untuk pengguna Bitwig Studio: grid clip bekerja dengan cara yan
 
 ## Langkah pertamamu
 
-1. **Pilih layout.** Saat LYNX SHARE pertama kali dijalankan, sebuah kartu sambutan menanyakan dari mana kamu datang. Klik `Ableton Live atau Bitwig`: Clip-launch layout terbuka. Nanti, `Tampilan › Gaya tata letak › Alur kerja peluncuran clip` beralih ke sana kapan saja.
+1. **Pilih layout.** Saat LYNX SHARE pertama kali dijalankan, sebuah kartu sambutan menanyakan dari mana kamu datang. Klik `Ableton Live atau Bitwig`: Clip-launch layout terbuka. Nanti, `Tampilan › Tata letak › Peluncuran clip (Ableton Live)` beralih ke sana kapan saja.
 2. **Isi sebuah slot.** Seret sample atau pattern dari Browser ke sebuah slot, atau klik kanan slot kosong dan pilih `Taruh pattern di sini`.
 3. **Luncurkan.** Klik segitiga di kiri sebuah clip, atau segitiga sebuah scene di kolom `Scene` untuk meluncurkan seluruh barisnya. Atau buka salah satu set `.als`-mu (di bawah).
 
@@ -24,11 +24,11 @@ Yang berbeda dari Live:
 ## Membuka set Live
 
 1. Pilih `File › Buka...` (`Ctrl+O`) dan pilih file `.als`. Set yang disimpan Live 11 dan Live 12 bisa dibaca.
-2. Pilih `Tampilan › Gaya tata letak › Alur kerja peluncuran clip` untuk bekerja dengan grid clip, tempat clip Session dan scene dari set itu ditaruh.
+2. Pilih `Tampilan › Tata letak › Peluncuran clip (Ableton Live)` untuk bekerja dengan grid clip, tempat clip Session dan scene dari set itu ditaruh.
 3. Pakai sakelar `Grid / Both / Song` di bilah judul Playlist untuk menampilkan grid, Playlist, atau keduanya.
 4. Pilih `File › Simpan`. Program menanyakan tempat menulis file `.lynx`. File `.als` tidak diubah.
 
-`Tampilan › Gaya tata letak › Alur kerja pattern (bawaan)` kembali ke semula. Pilihan yang sama ada di `Opsi › Pengaturan umum...`. Pattern dan Channel rack tetap tersedia di kedua layout.
+`Tampilan › Tata letak › Pattern (FL Studio)` kembali ke semula. Pilihan yang sama ada di `Opsi › Pengaturan umum...`. Pattern dan Channel rack tetap tersedia di kedua layout.
 
 ## Padanannya
 

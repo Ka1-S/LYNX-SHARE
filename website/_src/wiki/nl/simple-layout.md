@@ -1,8 +1,8 @@
 ---
-source: dea6d01e6d
+source: 0b1a9d85e2
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-`Beeld › Lay-outstijl › Eenvoudige lay-out` toont één venster met de tracks en de tijdlijn. Het brengt de toegankelijke stijl met één venster van BandLab samen met de werkwijze van FL Studio Mobile (tracks, loops, pads en snel opnemen), en past goed bij een eerste nummer. FL Studio Mobile-projecten (`.flm`) gaan erin open, net als in de andere lay-outs. Bij de eerste start opent de welkomstkaart haar als je zegt dat je van BandLab, FL Studio Mobile, GarageBand of een andere tijdlijn-DAW komt, of nieuw bent in muziek maken.
+`Beeld › Lay-out › Eenvoudig (BandLab)` toont één venster met de tracks en de tijdlijn. Het brengt de toegankelijke stijl met één venster van BandLab samen met de werkwijze van FL Studio Mobile (tracks, loops, pads en snel opnemen), en past goed bij een eerste nummer. FL Studio Mobile-projecten (`.flm`) gaan erin open, net als in de andere lay-outs. Bij de eerste start opent de welkomstkaart haar als je zegt dat je van BandLab, FL Studio Mobile, GarageBand of een andere tijdlijn-DAW komt, of nieuw bent in muziek maken.
 
 ## Wat erin zit
 

@@ -1,15 +1,15 @@
 ---
-source: 686cbe39d7
+source: fbeb7f84ed
 ---
 ![Układ z uruchamianiem klipów: siatka klipów i scen po lewej, wybór pluginu i Playlist po prawej](/assets/img/cliplaunch.webp)
 
-`Widok › Styl układu` ma trzy pozycje: `Układ Pattern (domyślnie)`, `Układ z uruchamianiem klipów` i `Prosty układ`. Ten sam wybór jest w `Opcje › Ustawienia ogólne`, w sekcji Układ. Wybór jest zapamiętywany po zamknięciu programu. Przy pierwszym uruchomieniu LYNX SHARE karta powitalna pyta, skąd przychodzisz, i wybiera pasujący układ.
+Układ przełączysz przyciskiem układu obok menu albo przez `Widok › Układ`, pierwszy wiersz menu Widok, który pokazuje używany układ (np. `Układ: Pattern`). W obu są `Pattern (FL Studio)`, `Uruchamianie klipów (Ableton Live)` i `Prosty (BandLab)`. Ten sam wybór jest w `Opcje › Ustawienia ogólne`, w sekcji Układ. Wybór jest zapamiętywany po zamknięciu programu. Przy pierwszym uruchomieniu LYNX SHARE karta powitalna pyta, skąd przychodzisz, i wybiera pasujący układ.
 
 Układ Pattern, domyślny, działa tak jak FL Studio: Channel Rack, patterny, Piano Roll, Playlist i Mixer. Układ z uruchamianiem klipów, w stylu Ableton Live, dodaje obok Playlisty siatkę klipów ze scenami, mikser sesji oraz widok klipu i urządzeń; patterny i Channel Rack pozostają dostępne. Prosty układ łączy przystępny, jednookienkowy styl BandLab ze sposobem pracy FL Studio Mobile: ścieżki i oś czasu, pętle, pady i szybkie nagrywanie. Przełączenie przestawia tylko okna: projekt zostaje ten sam.
 
 ## Uruchamiaj klipy w siatce
 
-1. Wybierz `Widok › Styl układu › Układ z uruchamianiem klipów`. Obok Playlisty pojawia się siatka klipów.
+1. Wybierz `Widok › Układ › Uruchamianie klipów (Ableton Live)`. Obok Playlisty pojawia się siatka klipów.
 2. Kliknij pusty slot prawym przyciskiem, wybierz `Umieść tu pattern` i wskaż pattern. Dwuklik na pustym slocie umieszcza tam bieżący pattern.
 3. Kliknij trójkąt po lewej stronie klipu, żeby go uruchomić. Jeśli transport jest zatrzymany, ruszy.
 4. Kliknij trójkąt sceny w kolumnie `Sceny`, żeby uruchomić każdy klip w tym wierszu.
@@ -64,13 +64,13 @@ Gdy otwierasz set Live, jego klipy i sceny Session trafiają do siatki klipów r
 
 ## Prosty układ
 
-`Widok › Styl układu › Prosty układ` to jedno okno ze ścieżkami i osią czasu, w stylu BandLab i FL Studio Mobile, które dobrze nadaje się na pierwszy utwór. `Widok › Panel ścieżki` pokazuje pod osią czasu dok wybranej ścieżki, z kartami `Efekty`, `Instrument`, `Klawiatura` i `Edytor`. W tym układzie menu `Pomoc` ma `Samouczek pierwszej piosenki` i `Ekran powitalny...`, które oferuje siedmiokrokowy pierwszy utwór, utwór demo albo pusty projekt. Zobacz [Prosty układ](/wiki/simple-layout/).
+`Widok › Układ › Prosty (BandLab)` to jedno okno ze ścieżkami i osią czasu, w stylu BandLab i FL Studio Mobile, które dobrze nadaje się na pierwszy utwór. `Widok › Panel ścieżki` pokazuje pod osią czasu dok wybranej ścieżki, z kartami `Efekty`, `Instrument`, `Klawiatura` i `Edytor`. W tym układzie menu `Pomoc` ma `Samouczek pierwszej piosenki` i `Ekran powitalny...`, które oferuje siedmiokrokowy pierwszy utwór, utwór demo albo pusty projekt. Zobacz [Prosty układ](/wiki/simple-layout/).
 
 `Tekst piosenki`, `Nuty` i `Dopasowanie do referencji...` w menu `Widok` oraz `Czysty wokal` w menu insertu Mixera są dostępne w każdym układzie. W prostym układzie `Czysty wokal` jest też w menu ścieżki.
 
 ## Wróć
 
-Wybierz `Widok › Styl układu › Układ Pattern (domyślnie)`. Układ okien, który miałeś w układzie Pattern, wraca, a ścieżki automatyzacji wracają do ustawienia sprzed zmiany. Klipy w siatce zostają w projekcie.
+Wybierz `Widok › Układ › Pattern (FL Studio)`. Układ okien, który miałeś w układzie Pattern, wraca, a ścieżki automatyzacji wracają do ustawienia sprzed zmiany. Klipy w siatce zostają w projekcie.
 
 ## Warto wiedzieć
 

@@ -1,15 +1,15 @@
 ---
-source: 686cbe39d7
+source: fbeb7f84ed
 ---
 ![O layout de lançamento de clipes: uma grade de clipes e cenas à esquerda, o Picker e a Playlist à direita](/assets/img/cliplaunch.webp)
 
-`Exibir › Estilo de layout` tem três entradas: `Layout Pattern (padrão)`, `Layout de lançamento de clipes` e `Layout Simple`. A mesma escolha está em `Opções › Configurações gerais`, em Layout. A escolha é mantida quando você fecha o programa. Na primeira vez que o LYNX SHARE abre, um cartão de boas-vindas pergunta de onde você vem e escolhe o layout certo.
+Troque pelo botão de layout ao lado dos menus ou por `Exibir › Layout`, a primeira linha do menu Exibir, que mostra o layout em uso (por exemplo, `Layout: Pattern`). Os dois listam `Pattern (FL Studio)`, `Lançamento de clipes (Ableton Live)` e `Simples (BandLab)`. A mesma escolha está em `Opções › Configurações gerais`, em Layout. A escolha é mantida quando você fecha o programa. Na primeira vez que o LYNX SHARE abre, um cartão de boas-vindas pergunta de onde você vem e escolhe o layout certo.
 
 O layout Pattern, o que abre de início, funciona como o FL Studio: o Channel Rack, os patterns, o Piano Roll, a Playlist e o Mixer. O layout de lançamento de clipes, no estilo do Ableton Live, acrescenta uma grade de clipes com cenas ao lado da Playlist, um mixer da sessão e as visões de clipe e de dispositivo; os patterns e o Channel Rack continuam disponíveis. O layout Simple mistura o estilo acessível de janela única do BandLab com o jeito de trabalhar do FL Studio Mobile: faixas e linha do tempo, loops, pads e gravação rápida. Trocar de layout só muda as janelas: o projeto continua o mesmo.
 
 ## Disparar clipes na grade
 
-1. Escolha `Exibir › Estilo de layout › Layout de lançamento de clipes`. A grade de clipes aparece ao lado da Playlist.
+1. Escolha `Exibir › Layout › Lançamento de clipes (Ableton Live)`. A grade de clipes aparece ao lado da Playlist.
 2. Clique com o botão direito em um slot vazio, escolha `Colocar um pattern aqui` e selecione um pattern. Dar um clique duplo em um slot vazio coloca ali o pattern atual.
 3. Clique no triângulo à esquerda do clipe para disparar. Se o transporte estiver parado, ele começa.
 4. Clique no triângulo de uma cena, na coluna `Cenas`, para disparar todos os clipes daquela linha.
@@ -64,13 +64,13 @@ Quando você abre um set do Live, os clipes e cenas de Session dele vão para a 
 
 ## O layout Simple
 
-`Exibir › Estilo de layout › Layout Simple` é uma janela só com as faixas e a linha do tempo, no estilo do BandLab e do FL Studio Mobile, e serve bem para uma primeira música. `Exibir › Painel da faixa` mostra um painel sob a linha do tempo para a faixa selecionada, com as abas `Efeitos`, `Instrumento`, `Teclado` e `Editor`. Neste layout, o menu `Ajuda` tem `Tour da primeira música` e `Tela de boas-vindas...`, que oferece uma primeira música em sete passos, uma música de demonstração ou um projeto vazio. Veja [Layout simples](/wiki/simple-layout/).
+`Exibir › Layout › Simples (BandLab)` é uma janela só com as faixas e a linha do tempo, no estilo do BandLab e do FL Studio Mobile, e serve bem para uma primeira música. `Exibir › Painel da faixa` mostra um painel sob a linha do tempo para a faixa selecionada, com as abas `Efeitos`, `Instrumento`, `Teclado` e `Editor`. Neste layout, o menu `Ajuda` tem `Tour da primeira música` e `Tela de boas-vindas...`, que oferece uma primeira música em sete passos, uma música de demonstração ou um projeto vazio. Veja [Layout simples](/wiki/simple-layout/).
 
 `Letra`, `Notas` e `Igualar à referência...` no menu `Exibir`, e `Voz limpa` no menu de um insert do Mixer, existem em todos os layouts. No layout Simple, `Voz limpa` também está no menu de uma faixa.
 
 ## Voltar
 
-Escolha `Exibir › Estilo de layout › Layout Pattern (padrão)`. O layout de janelas que você tinha no layout Pattern volta, e as faixas de automação retornam à configuração que tinham antes. Os clipes da grade ficam no projeto.
+Escolha `Exibir › Layout › Pattern (FL Studio)`. O layout de janelas que você tinha no layout Pattern volta, e as faixas de automação retornam à configuração que tinham antes. Os clipes da grade ficam no projeto.
 
 ## Bom saber
 

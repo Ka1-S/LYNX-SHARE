@@ -1,8 +1,8 @@
 ---
-source: dea6d01e6d
+source: 0b1a9d85e2
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-`Ver › Estilo de diseño › Diseño simple` muestra una ventana con las pistas y la línea de tiempo. Mezcla el estilo accesible de una sola ventana de BandLab con la forma de trabajar de FL Studio Mobile (pistas, loops, pads y grabación rápida), y va bien para una primera canción. Los proyectos de FL Studio Mobile (`.flm`) se abren en él, igual que en los otros diseños. En el primer inicio, la tarjeta de bienvenida lo abre cuando dices que vienes de BandLab, FL Studio Mobile, GarageBand u otra DAW de línea de tiempo, o que empiezas a hacer música.
+`Ver › Diseño › Simple (BandLab)` muestra una ventana con las pistas y la línea de tiempo. Mezcla el estilo accesible de una sola ventana de BandLab con la forma de trabajar de FL Studio Mobile (pistas, loops, pads y grabación rápida), y va bien para una primera canción. Los proyectos de FL Studio Mobile (`.flm`) se abren en él, igual que en los otros diseños. En el primer inicio, la tarjeta de bienvenida lo abre cuando dices que vienes de BandLab, FL Studio Mobile, GarageBand u otra DAW de línea de tiempo, o que empiezas a hacer música.
 
 ## Qué incluye
 

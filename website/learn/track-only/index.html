@@ -59,7 +59,7 @@ lang=pick(q)||pick(saved);
 if(!lang){var nl=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];for(var i=0;i<nl.length&&!lang;i++)lang=pick(nl[i]);}
 lang=lang||"en";
 if(q&&pick(q))try{localStorage.setItem("lynx-lang",lang);}catch(e){}
-window.LYNX_LANG=lang;window.LYNX_V="ecb734b4";
+window.LYNX_LANG=lang;window.LYNX_V="1a020204";
 var F={"ja":"JP","ko":"KR","zh-Hans":"SC","zh-Hant":"TC"};
 (window.LYNX_FONT=function(l){if(!F[l]||document.getElementById("cjk-"+l))return;var k=document.createElement("link");k.id="cjk-"+l;k.rel="stylesheet";
   k.href="https://fonts.googleapis.com/css2?family=Noto+Sans+"+F[l]+":wght@400;500;700&display=swap";document.head.appendChild(k);})(lang);
@@ -77,7 +77,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=ecb734b4">
+<link rel="stylesheet" href="/assets/site.css?v=1a020204">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -94,7 +94,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <ol><li>In FL Studio, instruments sit in the Channel rack and play patterns that you place in the Playlist.</li><li>If you prefer tracks, as in most other programs, turn on Track-only mode.</li></ol>
 <h2 id="turn-on-track-only-mode">Turn on Track-only mode</h2>
 <figure><a class="shot" href="/assets/img/learn/track-only-2.webp"><img src="/assets/img/learn/track-only-2.webp" alt="Track-only mode in the LYNX extras" loading="lazy" width="690" height="685"></a></figure>
-<ol><li>Open <code>Options › LYNX extras...</code>, press <code>Ctrl+F</code> and type &quot;track-only&quot;, then click the switch. <code>View › Layout style</code> has it too.</li><li>LYNX offers each instrument a track of its own: click <code>Yes</code>. One undo step takes it back.</li></ol>
+<ol><li>Open <code>Options › LYNX extras...</code>, press <code>Ctrl+F</code> and type &quot;track-only&quot;, then click the switch. <code>View › Layout</code> has it too.</li><li>LYNX offers each instrument a track of its own: click <code>Yes</code>. One undo step takes it back.</li></ol>
 <h2 id="draw-clips-on-tracks">Draw clips on tracks</h2>
 <figure><a class="shot" href="/assets/img/learn/track-only-3.webp"><img src="/assets/img/learn/track-only-3.webp" alt="Clips drawn on instrument tracks" loading="lazy" width="1280" height="720"></a></figure>
 <ol><li>Click on a track to draw a clip: it plays that track's instrument. Double-click a clip to write its notes.</li><li><code>F6</code> still opens the Channel rack, with the same instruments, each playing through its track's mixer track.</li></ol>
@@ -108,8 +108,8 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
   <p class="legal" data-i18n="legal">LYNX SHARE is an independent project, not affiliated with or endorsed by Image-Line, Ableton or BandLab. FL Studio and FL Studio Mobile are trademarks of Image-Line Software; Ableton and Live are trademarks of Ableton AG; BandLab is a trademark of BandLab Technologies.</p>
 </div></footer>
 <script>window.LYNX_EN={"dl.yours":"Your system","aria.step":"{0}, step {1}","ws.none":"Nothing found","ws.ph":"Search the wiki"};</script>
-<script src="/assets/site.js?v=ecb734b4" defer></script>
-<script src="/assets/learn.js?v=ecb734b4" defer></script>
-<script src="/assets/motion.js?v=ecb734b4" defer></script>
+<script src="/assets/site.js?v=1a020204" defer></script>
+<script src="/assets/learn.js?v=1a020204" defer></script>
+<script src="/assets/motion.js?v=1a020204" defer></script>
 </body>
 </html>

@@ -1,11 +1,11 @@
 ---
-source: 1374827d79
+source: bcaa7a680d
 ---
 ## La cuadrícula y el arreglo
 
 ![El Diseño Clip-launch: la cuadrícula de clips y el arreglo, uno junto al otro](/assets/img/learn/clip-launch-tour-1.webp)
 
-1. En la tarjeta de bienvenida, haz clic en `Ableton Live o Bitwig`, o elige `Ver › Estilo de diseño › Diseño de lanzamiento de clips`.
+1. En la tarjeta de bienvenida, haz clic en `Ableton Live o Bitwig`, o elige `Ver › Diseño › Lanzamiento de clips (Ableton Live)`.
 2. Las pistas de la Playlist son las columnas de la cuadrícula de clips; cada fila es una escena. El arreglo está a la derecha.
 3. Aquí abrimos una de las canciones de demostración de LYNX (`Archivo › Nuevo desde plantilla`, o la página de inicio). Su arreglo tiene tres secciones: Intro, Verse y Hook.
 

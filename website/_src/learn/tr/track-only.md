@@ -1,5 +1,5 @@
 ---
-source: 5ed70c7dab
+source: 27f2d208ae
 ---
 ## Pattern'ler mi, izler mi
 
@@ -12,7 +12,7 @@ source: 5ed70c7dab
 
 ![LYNX ekstralarında yalnızca iz modu](/assets/img/learn/track-only-2.webp)
 
-1. `Seçenekler › LYNX ekstraları...` seçeneğini açın, `Ctrl+F`'ye basıp “track-only” yazın ve anahtara tıklayın. `Görünüm › Yerleşim stili` içinde de var.
+1. `Seçenekler › LYNX ekstraları...` seçeneğini açın, `Ctrl+F`'ye basıp “track-only” yazın ve anahtara tıklayın. `Görünüm › Yerleşim` içinde de var.
 2. LYNX her enstrümana kendi izini önerir: `Evet`'e tıklayın. Tek bir geri alma adımı onu geri alır.
 
 ## İzlere klip çizin

@@ -1,5 +1,5 @@
 ---
-source: 87922c9b71
+source: 619d0ae31a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![O layout de lançamento de clipes: uma grade de clipes com cenas ao lado da Playlist](/assets/img/cliplaunch.webp)
@@ -10,7 +10,7 @@ Esta página serve também para quem usa o Bitwig Studio: a grade de clipes func
 
 ## Seus primeiros passos
 
-1. **Escolha o layout.** Na primeira vez que o LYNX SHARE abre, um cartão de boas-vindas pergunta de onde você vem. Clique em `Ableton Live ou Bitwig`: o layout de lançamento de clipes abre. Depois, `Exibir › Estilo de layout › Layout de lançamento de clipes` troca para ele a qualquer momento.
+1. **Escolha o layout.** Na primeira vez que o LYNX SHARE abre, um cartão de boas-vindas pergunta de onde você vem. Clique em `Ableton Live ou Bitwig`: o layout de lançamento de clipes abre. Depois, `Exibir › Layout › Lançamento de clipes (Ableton Live)` troca para ele a qualquer momento.
 2. **Preencha um slot.** Arraste um sample ou um pattern do Browser para um slot, ou clique com o botão direito num slot vazio e escolha `Colocar um pattern aqui`.
 3. **Dispare.** Clique no triângulo à esquerda de um clipe, ou no triângulo de uma cena na coluna `Cenas` para disparar a linha toda. Ou abra um dos seus sets `.als` (abaixo).
 
@@ -24,11 +24,11 @@ O que é diferente do Live:
 ## Abrir um set do Live
 
 1. Escolha `Arquivo › Abrir...` (`Ctrl+O`) e selecione o `.als`. Sets salvos pelo Live 11 e pelo Live 12 são lidos.
-2. Escolha `Exibir › Estilo de layout › Layout de lançamento de clipes` para trabalhar com a grade de clipes, para onde vão os clipes de Session e as cenas do set.
+2. Escolha `Exibir › Layout › Lançamento de clipes (Ableton Live)` para trabalhar com a grade de clipes, para onde vão os clipes de Session e as cenas do set.
 3. Use a chave `Grid / Both / Song` na barra de título da Playlist para mostrar a grade, a Playlist ou as duas.
 4. Escolha `Arquivo › Salvar`. Ele pergunta onde gravar um arquivo `.lynx`. O `.als` não é alterado.
 
-`Exibir › Estilo de layout › Layout Pattern (padrão)` volta ao anterior. A mesma escolha está em `Opções › Configurações gerais...`. Patterns e o Channel Rack continuam disponíveis nos dois layouts.
+`Exibir › Layout › Pattern (FL Studio)` volta ao anterior. A mesma escolha está em `Opções › Configurações gerais...`. Patterns e o Channel Rack continuam disponíveis nos dois layouts.
 
 ## O que corresponde a quê
 

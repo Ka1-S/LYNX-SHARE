@@ -1,5 +1,5 @@
 ---
-source: 9f3db1c1e6
+source: 9eadf322f7
 ---
 ## Elige el Diseño simple
 
@@ -8,7 +8,7 @@ source: 9f3db1c1e6
 1. Abre LYNX SHARE. La primera vez, una tarjeta de bienvenida pregunta de dónde vienes.
 2. Haz clic en `BandLab, FL Studio Mobile o GarageBand`. La ventana cambia al Diseño simple, y se coloca un beat inicial en una pista de batería.
 
-Sin la tarjeta, elige `Ver › Estilo de diseño › Diseño simple`, haz clic en `+ Añadir pista`, luego en `Batería` y elige uno de los beats iniciales. El mismo menú cambia de diseño en cualquier momento. El proyecto se queda como está.
+Sin la tarjeta, elige `Ver › Diseño › Simple (BandLab)`, haz clic en `+ Añadir pista`, luego en `Batería` y elige uno de los beats iniciales. El mismo menú cambia de diseño en cualquier momento. El proyecto se queda como está.
 
 ## Reproduce el beat
 

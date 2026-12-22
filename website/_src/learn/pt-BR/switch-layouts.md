@@ -1,5 +1,5 @@
 ---
-source: d1745d3bfa
+source: 0c36153d91
 ---
 ## Escolha de onde você vem
 
@@ -16,10 +16,10 @@ source: d1745d3bfa
 
 ## Troque de layout
 
-![Exibir › Estilo de layout](/assets/img/learn/switch-layouts-2.webp)
+![Exibir › Layout](/assets/img/learn/switch-layouts-2.webp)
 
-1. Escolha `Exibir › Estilo de layout`.
-2. Selecione `Layout Pattern (padrão)`, `Layout de lançamento de clipes` ou `Layout Simple`.
+1. Clique no botão de layout ao lado dos menus ou escolha `Exibir › Layout`.
+2. Selecione `Pattern (FL Studio)`, `Lançamento de clipes (Ableton Live)` ou `Simples (BandLab)`.
 3. A janela muda; o projeto não. A batida inicial agora é um pattern no Channel Rack e um clipe na Playlist.
 
 ![A mesma música no Layout Pattern](/assets/img/learn/switch-layouts-3.webp)
@@ -28,7 +28,7 @@ source: d1745d3bfa
 
 ![A mesma música no Layout Clip-launch](/assets/img/learn/switch-layouts-4.webp)
 
-1. Escolha `Exibir › Estilo de layout › Layout de lançamento de clipes`.
+1. Escolha `Exibir › Layout › Lançamento de clipes (Ableton Live)`.
 2. As faixas da Playlist viram as colunas da grade de clipes, e o arranjo fica ao lado.
 3. Aperte Play. Os três layouts tocam e salvam o mesmo projeto.
 

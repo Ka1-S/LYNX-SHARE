@@ -1,8 +1,8 @@
 ---
-source: dea6d01e6d
+source: 0b1a9d85e2
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-`Tampilan › Gaya tata letak › Alur kerja sederhana` menampilkan satu jendela berisi track dan linimasa. Layout ini memadukan gaya satu jendela BandLab yang mudah didekati dengan cara kerja FL Studio Mobile (track, loop, pad, dan perekaman cepat), dan cocok untuk lagu pertama. Proyek FL Studio Mobile (`.flm`) bisa dibuka di dalamnya, seperti di layout lainnya. Pada awal pertama, kartu selamat datang membukanya ketika kamu bilang berasal dari BandLab, FL Studio Mobile, GarageBand, atau DAW linimasa lain, atau baru mulai membuat musik.
+`Tampilan › Tata letak › Sederhana (BandLab)` menampilkan satu jendela berisi track dan linimasa. Layout ini memadukan gaya satu jendela BandLab yang mudah didekati dengan cara kerja FL Studio Mobile (track, loop, pad, dan perekaman cepat), dan cocok untuk lagu pertama. Proyek FL Studio Mobile (`.flm`) bisa dibuka di dalamnya, seperti di layout lainnya. Pada awal pertama, kartu selamat datang membukanya ketika kamu bilang berasal dari BandLab, FL Studio Mobile, GarageBand, atau DAW linimasa lain, atau baru mulai membuat musik.
 
 ## Isinya
 

@@ -1,11 +1,11 @@
 ---
-source: 1374827d79
+source: bcaa7a680d
 ---
 ## Het raster en de arrangement-weergave
 
 ![De Clipstart-lay-out: het clipraster en de arrangement-weergave naast elkaar](/assets/img/learn/clip-launch-tour-1.webp)
 
-1. Klik op de welkomstkaart op `Ableton Live of Bitwig`, of kies `Beeld › Lay-outstijl › Clipstart-lay-out`.
+1. Klik op de welkomstkaart op `Ableton Live of Bitwig`, of kies `Beeld › Lay-out › Clipstart (Ableton Live)`.
 2. De tracks van de Playlist zijn de kolommen van het clipraster, elke rij is een scène. De arrangement-weergave staat rechts.
 3. Hier openen we een van de demosongs van LYNX (`Bestand › Nieuw vanuit sjabloon`, of de startpagina). De arrangement-weergave heeft drie secties: Intro, Verse en Hook.
 

@@ -1,5 +1,5 @@
 ---
-source: d1745d3bfa
+source: 0c36153d91
 ---
 ## Wähle, woher du kommst
 
@@ -16,10 +16,10 @@ source: d1745d3bfa
 
 ## Das Layout wechseln
 
-![Ansicht › Layout-Stil](/assets/img/learn/switch-layouts-2.webp)
+![Ansicht › Layout](/assets/img/learn/switch-layouts-2.webp)
 
-1. Wähle `Ansicht › Layout-Stil`.
-2. Wähle `Pattern-Arbeitsablauf (Standard)`, `Clip-Start-Arbeitsablauf` oder `Einfacher Arbeitsablauf`.
+1. Klicke auf die Layout-Schaltfläche neben den Menüs oder wähle `Ansicht › Layout`.
+2. Wähle `Pattern (FL Studio)`, `Clip-Start (Ableton Live)` oder `Einfach (BandLab)`.
 3. Das Fenster ändert sich, das Projekt nicht. Der Starter-Beat ist jetzt ein Pattern im Channel Rack und ein Clip in der Playlist.
 
 ![Derselbe Song im Pattern-Layout](/assets/img/learn/switch-layouts-3.webp)
@@ -28,7 +28,7 @@ source: d1745d3bfa
 
 ![Derselbe Song im Clip-Start-Layout](/assets/img/learn/switch-layouts-4.webp)
 
-1. Wähle `Ansicht › Layout-Stil › Clip-Start-Arbeitsablauf`.
+1. Wähle `Ansicht › Layout › Clip-Start (Ableton Live)`.
 2. Die Spuren der Playlist sind die Spalten des Clip-Rasters, und das Arrangement liegt daneben.
 3. Drücke Play. Alle drei Layouts spielen und speichern dasselbe Projekt.
 

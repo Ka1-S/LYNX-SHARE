@@ -1,8 +1,8 @@
 ---
-source: dea6d01e6d
+source: 0b1a9d85e2
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-`檢視 › 版面樣式 › 簡易工作流程` 會顯示一個視窗，包含音軌和時間軸。它把 BandLab 易上手的單一視窗風格和 FL Studio Mobile 的工作方式（音軌、循環、打擊墊和快速錄音）結合在一起，適合第一首歌。和其他版面一樣，FL Studio Mobile 專案（`.flm`）也能在其中開啟。第一次啟動時，如果你說自己來自 BandLab、FL Studio Mobile、GarageBand 或其他時間軸 DAW，或是剛開始做音樂，歡迎卡片就會開啟它。
+`檢視 › 版面 › 簡單（BandLab）` 會顯示一個視窗，包含音軌和時間軸。它把 BandLab 易上手的單一視窗風格和 FL Studio Mobile 的工作方式（音軌、循環、打擊墊和快速錄音）結合在一起，適合第一首歌。和其他版面一樣，FL Studio Mobile 專案（`.flm`）也能在其中開啟。第一次啟動時，如果你說自己來自 BandLab、FL Studio Mobile、GarageBand 或其他時間軸 DAW，或是剛開始做音樂，歡迎卡片就會開啟它。
 
 ## 裡面有什麼
 

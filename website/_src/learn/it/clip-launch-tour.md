@@ -1,11 +1,11 @@
 ---
-source: 1374827d79
+source: bcaa7a680d
 ---
 ## La griglia e l'arrangiamento
 
 ![Il layout Clip-launch: la griglia di clip e l'arrangiamento affiancati](/assets/img/learn/clip-launch-tour-1.webp)
 
-1. Nella scheda di benvenuto, clicca `Ableton Live o Bitwig`, oppure scegli `Vista › Stile del layout › Layout Clip-launch`.
+1. Nella scheda di benvenuto, clicca `Ableton Live o Bitwig`, oppure scegli `Vista › Layout › Clip-launch (Ableton Live)`.
 2. Le tracce della Playlist sono le colonne della griglia di clip; ogni riga è una scena. L'arrangiamento sta a destra.
 3. Qui apriamo uno dei brani demo di LYNX (`File › Nuovo da modello`, o la pagina iniziale). Il suo arrangiamento ha tre sezioni: Intro, Verse e Hook.
 

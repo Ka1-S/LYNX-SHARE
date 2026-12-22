@@ -1,12 +1,12 @@
 ---
-source: f015d99f56
+source: 211b1afa09
 ---
 ## Buka file .flp
 
 ![File › Open...](/assets/img/learn/open-flp-1.webp)
 
 1. Pilih `File › Buka...` (`Ctrl+O`), atau jatuhkan `.flp` ke jendela.
-2. Pilih proyeknya. LYNX SHARE mencari plugin dan sample-nya, lalu membukanya. Di tata letak Pattern (`Tampilan › Gaya tata letak`) tampilannya seperti di FL Studio; membuka file tidak mengubah tata letak.
+2. Pilih proyeknya. LYNX SHARE mencari plugin dan sample-nya, lalu membukanya. Di tata letak Pattern (`Tampilan › Tata letak`) tampilannya seperti di FL Studio; membuka file tidak mengubah tata letak.
 3. FL Studio sendiri tidak diperlukan, dan file `.flp` tidak pernah diubah.
 
 ## Apa yang ikut terbawa

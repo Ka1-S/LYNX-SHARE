@@ -1,12 +1,12 @@
 ---
-source: f015d99f56
+source: 211b1afa09
 ---
 ## .flp dosyasını açın
 
 ![File › Open...](/assets/img/learn/open-flp-1.webp)
 
 1. `Dosya › Aç...` (`Ctrl+O`) yolunu seçin ya da `.flp` dosyasını pencerenin üzerine bırakın.
-2. Projeyi seçin. LYNX SHARE eklentilerini ve örneklerini bulur, sonra projeyi açar. Pattern yerleşiminde (`Görünüm › Yerleşim stili`) FL Studio'daki gibi görünür; bir dosya açmak yerleşimi değiştirmez.
+2. Projeyi seçin. LYNX SHARE eklentilerini ve örneklerini bulur, sonra projeyi açar. Pattern yerleşiminde (`Görünüm › Yerleşim`) FL Studio'daki gibi görünür; bir dosya açmak yerleşimi değiştirmez.
 3. FL Studio'nun kendisi gerekmez ve `.flp` dosyası asla değiştirilmez.
 
 ## Neler gelir

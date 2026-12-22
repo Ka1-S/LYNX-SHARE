@@ -1,12 +1,12 @@
 ---
-source: a4683e3fb1
+source: 88a3e7d834
 ---
 ## .als dosyasını açın
 
 ![File › Open...](/assets/img/learn/open-als-1.webp)
 
 1. `Dosya › Aç...` (`Ctrl+O`) yolunu seçin ve set'in proje klasöründeki `.als` dosyasını seçin.
-2. LYNX SHARE onu açar. Klip başlatma yerleşiminde (`Görünüm › Yerleşim stili`) session klipleri, Live'daki gibi klip ızgarasında durur; bir dosya açmak yerleşimi değiştirmez. Ableton Live'ın kendisi gerekmez ve `.als` asla değiştirilmez.
+2. LYNX SHARE onu açar. Klip başlatma yerleşiminde (`Görünüm › Yerleşim`) session klipleri, Live'daki gibi klip ızgarasında durur; bir dosya açmak yerleşimi değiştirmez. Ableton Live'ın kendisi gerekmez ve `.als` asla değiştirilmez.
 
 ## Neler gelir
 

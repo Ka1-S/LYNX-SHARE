@@ -1,5 +1,5 @@
 ---
-source: 9f3db1c1e6
+source: 9eadf322f7
 ---
 ## Pilih tata letak sederhana
 
@@ -8,7 +8,7 @@ source: 9f3db1c1e6
 1. Jalankan LYNX SHARE. Saat pertama kali, sebuah kartu sambutan menanyakan dari mana kamu datang.
 2. Klik `BandLab, FL Studio Mobile, atau GarageBand`. Jendela beralih ke tata letak sederhana, dan beat awal ditaruh di track Drums.
 
-Tanpa kartu, pilih `Tampilan › Gaya tata letak › Alur kerja sederhana`, klik `+ Tambah track`, lalu `Drum`, dan pilih salah satu beat awal. Menu yang sama beralih tata letak kapan saja. Proyeknya tetap seperti semula.
+Tanpa kartu, pilih `Tampilan › Tata letak › Sederhana (BandLab)`, klik `+ Tambah track`, lalu `Drum`, dan pilih salah satu beat awal. Menu yang sama beralih tata letak kapan saja. Proyeknya tetap seperti semula.
 
 ## Putar beat
 

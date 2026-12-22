@@ -1,8 +1,8 @@
 ---
-source: a82c560f81
+source: fc90e6154e
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-LYNX SHARE; Windows, macOS ve Linux için tek programda üç düzen sunan, ücretsiz ve açık kaynaklı bir DAW'dır. Varsayılan, FL Studio iş akışıdır: pattern'leri Channel Rack ve Piano Roll'da programlar, Playlist'te aranje eder ve Mixer'de mixlersiniz. Clip-launch düzeni, Ableton Live tarzında klipleri ve sahneleri bir gridden başlatır; Simple düzen ise BandLab'in kolay tek pencereli tarzını FL Studio Mobile'ın çalışma biçimiyle birleştirir. `Görünüm › Yerleşim stili` aralarında istediğiniz zaman geçiş yapar. FL Studio projelerini (`.flp`), Ableton Live set'lerini (`.als`), FL Studio Mobile projelerini (`.flm`), DAWproject dosyalarını, GarageBand ve BandLab projelerini ve tracker modüllerini açar; `.flp`, `.als`, `.dawproject` ve `.flm` olarak export eder ve kendi `.lynx` formatında kaydeder.
+LYNX SHARE; Windows, macOS ve Linux için tek programda üç düzen sunan, ücretsiz ve açık kaynaklı bir DAW'dır. Varsayılan, FL Studio iş akışıdır: pattern'leri Channel Rack ve Piano Roll'da programlar, Playlist'te aranje eder ve Mixer'de mixlersiniz. Clip-launch düzeni, Ableton Live tarzında klipleri ve sahneleri bir gridden başlatır; Simple düzen ise BandLab'in kolay tek pencereli tarzını FL Studio Mobile'ın çalışma biçimiyle birleştirir. `Görünüm › Yerleşim` aralarında istediğiniz zaman geçiş yapar. FL Studio projelerini (`.flp`), Ableton Live set'lerini (`.als`), FL Studio Mobile projelerini (`.flm`), DAWproject dosyalarını, GarageBand ve BandLab projelerini ve tracker modüllerini açar; `.flp`, `.als`, `.dawproject` ve `.flm` olarak export eder ve kendi `.lynx` formatında kaydeder.
 
 Beta sürümdedir. Hatalar olabilir, sık sık kaydedin.
 

@@ -1,5 +1,5 @@
 ---
-source: 87922c9b71
+source: 619d0ae31a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Układ Clip-launch: siatka klipów ze scenami obok Playlisty](/assets/img/cliplaunch.webp)
@@ -10,7 +10,7 @@ Ta strona jest też dla użytkowników Bitwig Studio: siatka klipów działa tak
 
 ## Pierwsze kroki
 
-1. **Wybierz układ.** Przy pierwszym uruchomieniu LYNX SHARE karta powitalna pyta, skąd przychodzisz. Kliknij `Ableton Live lub Bitwig`: otwiera się układ Clip-launch. Później przełączysz się na ten układ w każdej chwili przez `Widok › Styl układu › Układ z uruchamianiem klipów`.
+1. **Wybierz układ.** Przy pierwszym uruchomieniu LYNX SHARE karta powitalna pyta, skąd przychodzisz. Kliknij `Ableton Live lub Bitwig`: otwiera się układ Clip-launch. Później przełączysz się na ten układ w każdej chwili przez `Widok › Układ › Uruchamianie klipów (Ableton Live)`.
 2. **Wypełnij slot.** Przeciągnij sample lub pattern z Browsera do slotu albo kliknij pusty slot prawym przyciskiem i wybierz `Umieść tu pattern`.
 3. **Uruchom.** Kliknij trójkąt po lewej stronie klipu albo trójkąt sceny w kolumnie `Sceny`, żeby uruchomić cały wiersz. Możesz też otworzyć jeden ze swoich setów `.als` (niżej).
 
@@ -24,11 +24,11 @@ Czym różni się od Live:
 ## Otwórz set Live
 
 1. Wybierz `Plik › Otwórz...` (`Ctrl+O`) i wskaż plik `.als`. Odczytywane są sety zapisane w Live 11 i Live 12.
-2. Wybierz `Widok › Styl układu › Układ z uruchamianiem klipów`, aby pracować z siatką klipów, do której trafiają klipy sesji i sceny z setu.
+2. Wybierz `Widok › Układ › Uruchamianie klipów (Ableton Live)`, aby pracować z siatką klipów, do której trafiają klipy sesji i sceny z setu.
 3. Przełącznik `Grid / Both / Song` na pasku tytułu Playlisty pokazuje siatkę, Playlist albo oba naraz.
 4. Wybierz `Plik › Zapisz`. Program zapyta, gdzie zapisać plik `.lynx`. Plik `.als` nie jest zmieniany.
 
-`Widok › Styl układu › Układ Pattern (domyślnie)` wraca do poprzedniego trybu. Ten sam wybór jest w `Opcje › Ustawienia ogólne...`. Patterny i Channel Rack są dostępne w obu układach.
+`Widok › Układ › Pattern (FL Studio)` wraca do poprzedniego trybu. Ten sam wybór jest w `Opcje › Ustawienia ogólne...`. Patterny i Channel Rack są dostępne w obu układach.
 
 ## Co odpowiada czemu
 

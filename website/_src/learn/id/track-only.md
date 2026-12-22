@@ -1,5 +1,5 @@
 ---
-source: 5ed70c7dab
+source: 27f2d208ae
 ---
 ## Pattern atau track
 
@@ -12,7 +12,7 @@ source: 5ed70c7dab
 
 ![Mode Track-only di LYNX extras](/assets/img/learn/track-only-2.webp)
 
-1. Buka `Opsi › Ekstra LYNX...`, tekan `Ctrl+F` dan ketik "track-only", lalu klik sakelarnya. `Tampilan › Gaya tata letak` juga punya opsinya.
+1. Buka `Opsi › Ekstra LYNX...`, tekan `Ctrl+F` dan ketik "track-only", lalu klik sakelarnya. `Tampilan › Tata letak` juga punya opsinya.
 2. LYNX menawarkan track tersendiri untuk setiap instrumen: klik `Ya`. Satu langkah urungkan mengembalikannya.
 
 ## Gambar klip di track

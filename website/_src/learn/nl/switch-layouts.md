@@ -1,5 +1,5 @@
 ---
-source: d1745d3bfa
+source: 0c36153d91
 ---
 ## Kies waar je vandaan komt
 
@@ -16,10 +16,10 @@ source: d1745d3bfa
 
 ## Wissel van lay-out
 
-![Beeld › Lay-outstijl](/assets/img/learn/switch-layouts-2.webp)
+![Beeld › Lay-out](/assets/img/learn/switch-layouts-2.webp)
 
-1. Kies `Beeld › Lay-outstijl`.
-2. Kies `Pattern-lay-out (standaard)`, `Clipstart-lay-out` of `Eenvoudige lay-out`.
+1. Klik op de lay-outknop naast de menu's of kies `Beeld › Lay-out`.
+2. Kies `Pattern (FL Studio)`, `Clipstart (Ableton Live)` of `Eenvoudig (BandLab)`.
 3. Het venster verandert, het project niet. De startbeat is nu een pattern in het Channel Rack en een clip in de Playlist.
 
 ![Hetzelfde nummer in de Pattern-lay-out](/assets/img/learn/switch-layouts-3.webp)
@@ -28,7 +28,7 @@ source: d1745d3bfa
 
 ![Hetzelfde nummer in de Clipstart-lay-out](/assets/img/learn/switch-layouts-4.webp)
 
-1. Kies `Beeld › Lay-outstijl › Clipstart-lay-out`.
+1. Kies `Beeld › Lay-out › Clipstart (Ableton Live)`.
 2. De tracks van de Playlist zijn de kolommen van het clipraster, en de arrangement-weergave staat ernaast.
 3. Druk op Afspelen. Alle drie de lay-outs spelen en bewaren hetzelfde project.
 

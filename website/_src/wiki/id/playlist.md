@@ -1,5 +1,5 @@
 ---
-source: 76d8d7206a
+source: 26a1c34449
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Playlist dengan clip di track](/assets/img/playlist.webp)
@@ -147,7 +147,7 @@ Kotak aransemen di toolbar berpindah antar aransemen. Sebuah proyek bisa memilik
 ## Perlu diketahui
 
 - Playlist hanya terdengar dalam mode Song. Dalam mode Pattern, `Space` memutar pattern saat ini, apa pun yang ada di track.
-- `Tampilan › Gaya tata letak › Alur kerja peluncuran clip` menambahkan grid clip dan scene di samping Playlist. Ini opsional. Lihat [Tata letak](/wiki/layouts/).
+- `Tampilan › Tata letak › Peluncuran clip (Ableton Live)` menambahkan grid clip dan scene di samping Playlist. Ini opsional. Lihat [Tata letak](/wiki/layouts/).
 - Jika beberapa clip otomasi saling tumpang tindih pada satu kontrol, pilihan clip mana yang diputar bisa berbeda dari FL Studio (catatan rilis 0.1.25).
 - Seperti di FL Studio, sebuah pattern dimainkan dari satu clip pada satu waktu. Saat clip pattern yang sama berikutnya dimulai, di track mana pun, clip sebelumnya tidak memulai not lagi dari situ. Clip dari pattern berbeda diputar bersamaan. Ini berlaku di proyek baru dan proyek FL Studio. Proyek .lynx yang disimpan sebelum 0.1.27 tetap memutar setiap clip secara penuh.
 - Tempo yang digeser oleh kontroler MIDI yang tertaut tidak mengubah ukuran clip audio.

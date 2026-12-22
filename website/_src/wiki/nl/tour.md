@@ -1,5 +1,5 @@
 ---
-source: eb586aed65
+source: 8a54555c3e
 ---
 ![Het hoofdvenster met het demoproject: werkbalk bovenaan, Browser links, Playlist erachter en het Channel Rack dat erboven zweeft](/assets/img/wiki/desktop.webp)
 
@@ -93,7 +93,7 @@ De Toolgids staat ook in het opdrachtpalet (`?`). Hij heeft geen toets, zodat de
 - Totdat je iets verplaatst, de grootte wijzigt of losmaakt, nemen de vensters hun standaardplaats weer in wanneer het hoofdvenster van grootte verandert. Daarna wordt je indeling onthouden en schaalt ze met het venster mee.
 - `F12` sluit de plugin-, kanaalinstellings- en toolvensters. Het sluit de vijf hoofdvensters niet.
 - Zolang het pianotoetsenbord van het typtoetsenbord aan staat (`Ctrl+T`), spelen lettertoetsen noten en liggen de meeste sneltoetsen met één letter stil.
-- `Beeld › Lay-outstijl` wisselt tussen de Pattern-lay-out (de standaard) en de Clipstart-lay-out, die naast de Playlist een clipraster toevoegt.
+- `Beeld › Lay-out` wisselt tussen de Pattern-lay-out (de standaard) en de Clipstart-lay-out, die naast de Playlist een clipraster toevoegt.
 
 ## Gerelateerd
 

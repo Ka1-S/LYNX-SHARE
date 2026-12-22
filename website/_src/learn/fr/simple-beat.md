@@ -1,5 +1,5 @@
 ---
-source: 9f3db1c1e6
+source: 9eadf322f7
 ---
 ## Choisir la disposition simple
 
@@ -8,7 +8,7 @@ source: 9f3db1c1e6
 1. Lancez LYNX SHARE. La première fois, une carte de bienvenue demande d'où vous venez.
 2. Cliquez sur `BandLab, FL Studio Mobile ou GarageBand`. La fenêtre passe à la disposition simple, et un beat de départ est placé sur une piste Drums.
 
-Sans la carte, choisissez `Vue › Style de disposition › Disposition simple`, cliquez sur `+ Ajouter une piste`, puis sur `Batterie`, et choisissez l'un des beats de départ. Le même menu change de disposition à tout moment. Le projet reste tel quel.
+Sans la carte, choisissez `Vue › Disposition › Simple (BandLab)`, cliquez sur `+ Ajouter une piste`, puis sur `Batterie`, et choisissez l'un des beats de départ. Le même menu change de disposition à tout moment. Le projet reste tel quel.
 
 ## Jouer le beat
 

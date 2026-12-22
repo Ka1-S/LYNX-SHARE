@@ -1,5 +1,5 @@
 ---
-source: 87922c9b71
+source: 619d0ae31a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![El diseño de lanzamiento de clips: una cuadrícula de clips con escenas junto a la Playlist](/assets/img/cliplaunch.webp)
@@ -10,7 +10,7 @@ Esta página también es para quienes usan Bitwig Studio: la cuadrícula de clip
 
 ## Tus primeros pasos
 
-1. **Elige el diseño.** La primera vez que arranca LYNX SHARE, una tarjeta de bienvenida pregunta de dónde vienes. Haz clic en `Ableton Live o Bitwig`: se abre el diseño de lanzamiento de clips. Más tarde, `Ver › Estilo de diseño › Diseño de lanzamiento de clips` cambia a él en cualquier momento.
+1. **Elige el diseño.** La primera vez que arranca LYNX SHARE, una tarjeta de bienvenida pregunta de dónde vienes. Haz clic en `Ableton Live o Bitwig`: se abre el diseño de lanzamiento de clips. Más tarde, `Ver › Diseño › Lanzamiento de clips (Ableton Live)` cambia a él en cualquier momento.
 2. **Llena una ranura.** Arrastra un sample o un patrón del Browser a una ranura, o haz clic derecho en una ranura vacía y elige `Poner un patrón aquí`.
 3. **Lanza.** Haz clic en el triángulo a la izquierda de un clip, o en el triángulo de una escena en la columna `Escenas` para lanzar toda la fila. O abre uno de tus sets `.als` (abajo).
 
@@ -24,11 +24,11 @@ Qué es distinto de Live:
 ## Abrir un set de Live
 
 1. Elige `Archivo › Abrir...` (`Ctrl+O`) y selecciona el `.als`. Se leen los sets guardados con Live 11 y Live 12.
-2. Elige `Ver › Estilo de diseño › Diseño de lanzamiento de clips` para trabajar con la cuadrícula de clips, donde van los clips de sesión y las escenas del set.
+2. Elige `Ver › Diseño › Lanzamiento de clips (Ableton Live)` para trabajar con la cuadrícula de clips, donde van los clips de sesión y las escenas del set.
 3. Usa el selector `Grid / Both / Song` de la barra de título de la Playlist para mostrar la cuadrícula, la Playlist o ambas.
 4. Elige `Archivo › Guardar`. Pregunta dónde escribir un archivo `.lynx`. El `.als` no se modifica.
 
-`Ver › Estilo de diseño › Diseño Patrón (predeterminado)` vuelve atrás. La misma opción está en `Opciones › Configuración general...`. Los patrones y el Channel Rack siguen disponibles en ambos diseños.
+`Ver › Diseño › Patrón (FL Studio)` vuelve atrás. La misma opción está en `Opciones › Configuración general...`. Los patrones y el Channel Rack siguen disponibles en ambos diseños.
 
 ## Qué equivale a qué
 

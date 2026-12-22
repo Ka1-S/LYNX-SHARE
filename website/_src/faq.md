@@ -65,7 +65,7 @@ Open an issue at [github.com/Ka1-S/LYNX-SHARE/issues](https://github.com/Ka1-S/L
 
 ## What are the three layouts?
 
-LYNX SHARE has three ways of working in one program, and `View › Layout style` switches between them at any time without changing the project. The Pattern layout, the default, is the FL Studio workflow: Channel rack, Piano roll, Playlist and Mixer. The Clip-launch layout, in the style of Ableton Live, adds a grid of clips and scenes, a Session mixer and the clip and device views. The Simple layout mixes BandLab's approachable one-window style with FL Studio Mobile's way of working: tracks and a timeline, loops, pads and quick recording, which makes it a good place for a first song. At the first start LYNX SHARE asks where you are coming from and opens the matching layout. See [Layouts](/wiki/layouts/) and [Simple layout](/wiki/simple-layout/).
+LYNX SHARE has three ways of working in one program, and `View › Layout` switches between them at any time without changing the project. The Pattern layout, the default, is the FL Studio workflow: Channel rack, Piano roll, Playlist and Mixer. The Clip-launch layout, in the style of Ableton Live, adds a grid of clips and scenes, a Session mixer and the clip and device views. The Simple layout mixes BandLab's approachable one-window style with FL Studio Mobile's way of working: tracks and a timeline, loops, pads and quick recording, which makes it a good place for a first song. At the first start LYNX SHARE asks where you are coming from and opens the matching layout. See [Layouts](/wiki/layouts/) and [Simple layout](/wiki/simple-layout/).
 
 ## Will an update change how my projects sound?
 

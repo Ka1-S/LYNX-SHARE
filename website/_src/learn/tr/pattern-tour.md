@@ -1,11 +1,11 @@
 ---
-source: 7f57110df8
+source: b57760f791
 ---
 ## Channel Rack
 
 ![Channel Rack: her ses için bir satır, her adım için bir kare](/assets/img/learn/pattern-tour-1.webp)
 
-1. Karşılama kartında `FL Studio` düğmesine tıklayın ya da `Görünüm › Yerleşim stili › Pattern iş akışı (varsayılan)` yolunu seçin. Channel Rack (`F6`) başlangıç kanallarını gösterir: Kick, Clap, Hat, Snare ve Synth.
+1. Karşılama kartında `FL Studio` düğmesine tıklayın ya da `Görünüm › Yerleşim › Pattern (FL Studio)` yolunu seçin. Channel Rack (`F6`) başlangıç kanallarını gösterir: Kick, Clap, Hat, Snare ve Synth.
 2. Her satır bir ses, her kare bir adımdır (16'lık nota). Vuruş eklemek için bir kareye tıklayın, kaldırmak için tekrar tıklayın.
 3. 1, 5, 9 ve 13. adımlarda kick, 5 ve 13'te clap, arada da hat'ler temel bir beat verir.
 4. Play'e (ya da boşluk tuşuna) basın. Pattern modunda pattern döngüde çalar.

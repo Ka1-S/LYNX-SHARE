@@ -1,5 +1,5 @@
 ---
-source: 9f3db1c1e6
+source: 9eadf322f7
 ---
 ## Escolha o Layout Simple
 
@@ -8,7 +8,7 @@ source: 9f3db1c1e6
 1. Abra o LYNX SHARE. Na primeira vez, um cartão de boas-vindas pergunta de onde você vem.
 2. Clique em `BandLab, FL Studio Mobile ou GarageBand`. A janela muda para o Layout Simple, e uma batida inicial é colocada numa faixa de bateria.
 
-Sem o cartão, escolha `Exibir › Estilo de layout › Layout Simple`, clique em `+ Adicionar faixa`, depois em `Bateria` e escolha uma das batidas iniciais. O mesmo menu troca de layout a qualquer momento. O projeto continua como está.
+Sem o cartão, escolha `Exibir › Layout › Simples (BandLab)`, clique em `+ Adicionar faixa`, depois em `Bateria` e escolha uma das batidas iniciais. O mesmo menu troca de layout a qualquer momento. O projeto continua como está.
 
 ## Toque a batida
 

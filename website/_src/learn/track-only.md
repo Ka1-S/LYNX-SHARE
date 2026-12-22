@@ -13,7 +13,7 @@ summary: Track-only mode gives every instrument its own Playlist track: draw cli
 
 ![Track-only mode in the LYNX extras](/assets/img/learn/track-only-2.webp)
 
-1. Open `Options › LYNX extras...`, press `Ctrl+F` and type "track-only", then click the switch. `View › Layout style` has it too.
+1. Open `Options › LYNX extras...`, press `Ctrl+F` and type "track-only", then click the switch. `View › Layout` has it too.
 2. LYNX offers each instrument a track of its own: click `Yes`. One undo step takes it back.
 
 ## Draw clips on tracks

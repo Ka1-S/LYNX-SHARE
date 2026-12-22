@@ -1,5 +1,5 @@
 ---
-source: 76d8d7206a
+source: 26a1c34449
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Die Playlist mit Clips auf Spuren](/assets/img/playlist.webp)
@@ -147,7 +147,7 @@ Das Arrangement-Feld in der Werkzeugleiste schaltet zwischen Arrangements um. Ei
 ## Gut zu wissen
 
 - Die Playlist hörst du nur im Song-Modus. Im Pattern-Modus spielt `Space` das aktuelle Pattern, egal was auf den Spuren liegt.
-- `Ansicht › Layout-Stil › Clip-Start-Arbeitsablauf` fügt neben der Playlist ein Raster aus Clips und Szenen hinzu. Es ist optional. Siehe [Layouts](/wiki/layouts/).
+- `Ansicht › Layout › Clip-Start (Ableton Live)` fügt neben der Playlist ein Raster aus Clips und Szenen hinzu. Es ist optional. Siehe [Layouts](/wiki/layouts/).
 - Liegen mehrere überlappende Automationsclips auf einem Regler, kann die Wahl, welcher davon spielt, von der in FL Studio abweichen (Release Notes 0.1.25).
 - Wie in FL Studio spielt ein Pattern immer nur aus einem Clip. Startet ein späterer Clip desselben Patterns, auf irgendeiner Spur, startet der frühere Clip ab dort keine Noten mehr. Clips verschiedener Patterns spielen zusammen. Das gilt in neuen Projekten und in FL-Studio-Projekten. Ein .lynx-Projekt, das vor 0.1.27 gespeichert wurde, spielt weiterhin jeden Clip vollständig.
 - Ein Tempo, das ein verknüpfter MIDI-Controller verstellt, ändert die Größe von Audioclips nicht.

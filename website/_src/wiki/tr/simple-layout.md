@@ -1,8 +1,8 @@
 ---
-source: dea6d01e6d
+source: 0b1a9d85e2
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-`Görünüm › Yerleşim stili › Basit iş akışı` parçaların ve zaman çizelgesinin olduğu tek bir pencere gösterir. BandLab'in kolay tek pencereli tarzını FL Studio Mobile'ın çalışma biçimiyle (parçalar, loop'lar, pad'ler ve hızlı kayıt) birleştirir ve ilk şarkı için uygundur. FL Studio Mobile projeleri (`.flm`), diğer yerleşimlerde olduğu gibi bunda da açılır. İlk açılışta karşılama kartı, BandLab'den, FL Studio Mobile'dan, GarageBand'den veya başka bir zaman çizelgeli DAW'dan geldiğinizi ya da müzik yapmaya yeni başladığınızı söylediğinizde bunu açar.
+`Görünüm › Yerleşim › Basit (BandLab)` parçaların ve zaman çizelgesinin olduğu tek bir pencere gösterir. BandLab'in kolay tek pencereli tarzını FL Studio Mobile'ın çalışma biçimiyle (parçalar, loop'lar, pad'ler ve hızlı kayıt) birleştirir ve ilk şarkı için uygundur. FL Studio Mobile projeleri (`.flm`), diğer yerleşimlerde olduğu gibi bunda da açılır. İlk açılışta karşılama kartı, BandLab'den, FL Studio Mobile'dan, GarageBand'den veya başka bir zaman çizelgeli DAW'dan geldiğinizi ya da müzik yapmaya yeni başladığınızı söylediğinizde bunu açar.
 
 ## İçinde neler var
 

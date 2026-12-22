@@ -1,5 +1,5 @@
 ---
-source: d1745d3bfa
+source: 0c36153d91
 ---
 ## 選擇你從哪裡轉過來
 
@@ -16,10 +16,10 @@ source: d1745d3bfa
 
 ## 切換版面
 
-![View › Layout style](/assets/img/learn/switch-layouts-2.webp)
+![檢視 › 版面](/assets/img/learn/switch-layouts-2.webp)
 
-1. 選擇 `檢視 › 版面樣式`。
-2. 選 `樣式工作流程（預設）`、`片段啟動工作流程` 或 `簡易工作流程`。
+1. 點擊選單旁的版面按鈕，或選擇 `檢視 › 版面`。
+2. 選 `樣式（FL Studio）`、`片段啟動（Ableton Live）` 或 `簡單（BandLab）`。
 3. 視窗變了，專案沒變。起始節拍現在是 Channel rack 中的一個樣式，也是播放清單中的一個片段。
 
 ![同一首歌在模式版面中](/assets/img/learn/switch-layouts-3.webp)
@@ -28,7 +28,7 @@ source: d1745d3bfa
 
 ![同一首歌在片段啟動版面中](/assets/img/learn/switch-layouts-4.webp)
 
-1. 選擇 `檢視 › 版面樣式 › 片段啟動工作流程`。
+1. 選擇 `檢視 › 版面 › 片段啟動（Ableton Live）`。
 2. 播放清單的音軌成為片段格狀介面的欄，編排檢視在它旁邊。
 3. 按播放。三種版面播放和儲存的都是同一個專案。
 

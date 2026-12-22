@@ -6,7 +6,7 @@ summary: The FL Studio way in LYNX SHARE: steps in the Channel rack, a melody in
 
 ![The Channel rack: one row per sound, one square per step](/assets/img/learn/pattern-tour-1.webp)
 
-1. On the welcome card, click `FL Studio`, or choose `View › Layout style › Pattern layout (default)`. The Channel rack (`F6`) shows the starter channels: Kick, Clap, Hat, Snare and Synth.
+1. On the welcome card, click `FL Studio`, or choose `View › Layout › Pattern (FL Studio)`. The Channel rack (`F6`) shows the starter channels: Kick, Clap, Hat, Snare and Synth.
 2. Each row is a sound and each square is a step (a 16th note). Click a square to add a hit, click it again to remove it.
 3. A kick on steps 1, 5, 9 and 13, a clap on 5 and 13 and hats in between make a basic beat.
 4. Press Play (or the space bar). In Pattern mode the pattern loops.

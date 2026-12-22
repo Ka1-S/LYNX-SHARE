@@ -1,8 +1,8 @@
 ---
-source: a82c560f81
+source: fc90e6154e
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-LYNX SHARE ist eine kostenlose Open-Source-DAW für Windows, macOS und Linux mit drei Layouts in einem Programm. Der Standard ist der FL-Studio-Arbeitsablauf: Du programmierst Patterns im Channel Rack und im Piano Roll, arrangierst sie in der Playlist und mischst sie im Mixer. Das Clip-Start-Layout startet Clips und Szenen aus einem Raster, im Stil von Ableton Live, und das Einfache Layout verbindet den zugänglichen Ein-Fenster-Stil von BandLab mit der Arbeitsweise von FL Studio Mobile. `Ansicht › Layout-Stil` wechselt jederzeit zwischen ihnen. Es öffnet FL-Studio-Projekte (`.flp`), Ableton-Live-Sets (`.als`), FL-Studio-Mobile-Projekte (`.flm`), DAWproject-Dateien, GarageBand- und BandLab-Projekte und Tracker-Module, exportiert `.flp`, `.als`, `.dawproject` und `.flm` und speichert im eigenen Format `.lynx`.
+LYNX SHARE ist eine kostenlose Open-Source-DAW für Windows, macOS und Linux mit drei Layouts in einem Programm. Der Standard ist der FL-Studio-Arbeitsablauf: Du programmierst Patterns im Channel Rack und im Piano Roll, arrangierst sie in der Playlist und mischst sie im Mixer. Das Clip-Start-Layout startet Clips und Szenen aus einem Raster, im Stil von Ableton Live, und das Einfache Layout verbindet den zugänglichen Ein-Fenster-Stil von BandLab mit der Arbeitsweise von FL Studio Mobile. `Ansicht › Layout` wechselt jederzeit zwischen ihnen. Es öffnet FL-Studio-Projekte (`.flp`), Ableton-Live-Sets (`.als`), FL-Studio-Mobile-Projekte (`.flm`), DAWproject-Dateien, GarageBand- und BandLab-Projekte und Tracker-Module, exportiert `.flp`, `.als`, `.dawproject` und `.flm` und speichert im eigenen Format `.lynx`.
 
 Es ist eine Beta. Rechne mit Fehlern und speichere oft.
 

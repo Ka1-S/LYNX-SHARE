@@ -1,5 +1,5 @@
 ---
-source: 87922c9b71
+source: 619d0ae31a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Das Clip-Start-Layout: ein Clip-Raster mit Szenen neben der Playlist](/assets/img/cliplaunch.webp)
@@ -10,7 +10,7 @@ Diese Seite ist auch für Nutzer von Bitwig Studio: Das Clip-Raster funktioniert
 
 ## Deine ersten Schritte
 
-1. **Wähle das Layout.** Beim ersten Start von LYNX SHARE fragt eine Willkommenskarte, woher du kommst. Klicke auf `Ableton Live oder Bitwig`: Das Clip-Start-Layout öffnet sich. Später wechselt `Ansicht › Layout-Stil › Clip-Start-Arbeitsablauf` jederzeit dorthin.
+1. **Wähle das Layout.** Beim ersten Start von LYNX SHARE fragt eine Willkommenskarte, woher du kommst. Klicke auf `Ableton Live oder Bitwig`: Das Clip-Start-Layout öffnet sich. Später wechselt `Ansicht › Layout › Clip-Start (Ableton Live)` jederzeit dorthin.
 2. **Fülle einen Slot.** Ziehe ein Sample oder ein Pattern aus dem Browser in einen Slot, oder klicke mit rechts auf einen leeren Slot und wähle `Pattern hier einfügen`.
 3. **Starte.** Klicke auf das Dreieck links von einem Clip, oder auf das Dreieck einer Szene in der Spalte `Szenen`, um die ganze Zeile zu starten. Oder öffne eines deiner `.als`-Sets (unten).
 
@@ -24,11 +24,11 @@ Was anders ist als in Live:
 ## Ein Live-Set öffnen
 
 1. Wähle `Datei › Öffnen...` (`Ctrl+O`) und such die `.als` aus. Sets, die mit Live 11 und Live 12 gespeichert wurden, werden gelesen.
-2. Wähle `Ansicht › Layout-Stil › Clip-Start-Arbeitsablauf`, um mit dem Clip-Raster zu arbeiten. Dorthin kommen die Session-Clips und Szenen des Sets.
+2. Wähle `Ansicht › Layout › Clip-Start (Ableton Live)`, um mit dem Clip-Raster zu arbeiten. Dorthin kommen die Session-Clips und Szenen des Sets.
 3. Mit dem Schalter `Grid / Both / Song` in der Titelleiste der Playlist zeigst du das Raster, die Playlist oder beides.
 4. Wähle `Datei › Speichern`. Es fragt, wohin eine `.lynx`-Datei geschrieben werden soll. Die `.als` bleibt unverändert.
 
-`Ansicht › Layout-Stil › Pattern-Arbeitsablauf (Standard)` führt zurück. Dieselbe Auswahl gibt es unter `Optionen › Allgemeine Einstellungen...`. Patterns und das Channel Rack stehen in beiden Layouts zur Verfügung.
+`Ansicht › Layout › Pattern (FL Studio)` führt zurück. Dieselbe Auswahl gibt es unter `Optionen › Allgemeine Einstellungen...`. Patterns und das Channel Rack stehen in beiden Layouts zur Verfügung.
 
 ## Was wohin gehört
 

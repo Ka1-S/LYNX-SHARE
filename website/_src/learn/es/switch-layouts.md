@@ -1,5 +1,5 @@
 ---
-source: d1745d3bfa
+source: 0c36153d91
 ---
 ## Elige de dónde vienes
 
@@ -16,10 +16,10 @@ source: d1745d3bfa
 
 ## Cambia de diseño
 
-![Ver › Estilo de diseño](/assets/img/learn/switch-layouts-2.webp)
+![Ver › Diseño](/assets/img/learn/switch-layouts-2.webp)
 
-1. Elige `Ver › Estilo de diseño`.
-2. Selecciona `Diseño Patrón (predeterminado)`, `Diseño de lanzamiento de clips` o `Diseño simple`.
+1. Haz clic en el botón de diseño junto a los menús o elige `Ver › Diseño`.
+2. Selecciona `Patrón (FL Studio)`, `Lanzamiento de clips (Ableton Live)` o `Simple (BandLab)`.
 3. La ventana cambia; el proyecto no. El beat inicial es ahora un patrón en el Channel Rack y un clip en la Playlist.
 
 ![La misma canción en el Diseño Pattern](/assets/img/learn/switch-layouts-3.webp)
@@ -28,7 +28,7 @@ source: d1745d3bfa
 
 ![La misma canción en el Diseño Clip-launch](/assets/img/learn/switch-layouts-4.webp)
 
-1. Elige `Ver › Estilo de diseño › Diseño de lanzamiento de clips`.
+1. Elige `Ver › Diseño › Lanzamiento de clips (Ableton Live)`.
 2. Las pistas de la Playlist son las columnas de la cuadrícula de clips, y el arreglo queda a su lado.
 3. Pulsa Play. Los tres diseños reproducen y guardan el mismo proyecto.
 

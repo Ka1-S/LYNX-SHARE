@@ -1,11 +1,11 @@
 ---
-source: 4d7ff13925
+source: 5b5bd8186e
 ---
 LYNX SHARE'in üç yerleşimi vardır. Logic, Cubase, REAPER, Pro Tools veya Studio One'dan geliyorsanız, **Mixer'ın elinizin altında olduğu Basit yerleşimle** başlayın: bildiğiniz gibi, zaman çizelgesinde her enstrüman veya ses için bir iz. Pattern yerleşimi, yani FL Studio'nun çalışma biçimi, pattern istediğinizde orada durur.
 
 ## İlk adımlarınız
 
-1. **Yerleşimi seçin.** LYNX SHARE ilk açıldığında bir karşılama kartı nereden geldiğinizi sorar. `Logic, Cubase, REAPER, Pro Tools veya Studio One` düğmesine tıklayın: Basit yerleşim New track kartıyla açılır ve Mixer ilk izinizle birlikte gelir. Daha sonra `Görünüm › Yerleşim stili › Basit iş akışı` istediğiniz zaman ona geçirir ve `F9` Mixer'ı açar.
+1. **Yerleşimi seçin.** LYNX SHARE ilk açıldığında bir karşılama kartı nereden geldiğinizi sorar. `Logic, Cubase, REAPER, Pro Tools veya Studio One` düğmesine tıklayın: Basit yerleşim New track kartıyla açılır ve Mixer ilk izinizle birlikte gelir. Daha sonra `Görünüm › Yerleşim › Basit (BandLab)` istediğiniz zaman ona geçirir ve `F9` Mixer'ı açar.
 2. **Bir iz ekleyin.** `+ İz ekle` şunları sunar: `Ses / audio`, `Enstrüman`, `Davullar`, `Sampler`, `Gitar / bas`, `İçe aktar` ve `Loop'lar`. Bir enstrüman izini bilgisayar tuşlarıyla, ekran klavyesiyle veya bir MIDI klavyeyle çalın.
 3. **Kaydedin.** `Seçenekler › Ses ayarları...` içinden ses aygıtınızı seçin, sonra bkz. [Sesinizi kaydedin](/learn/record-voice/).
 

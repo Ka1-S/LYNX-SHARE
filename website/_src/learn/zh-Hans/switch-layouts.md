@@ -1,5 +1,5 @@
 ---
-source: d1745d3bfa
+source: 0c36153d91
 ---
 ## 选择你从哪里转过来
 
@@ -16,10 +16,10 @@ source: d1745d3bfa
 
 ## 切换布局
 
-![View › Layout style](/assets/img/learn/switch-layouts-2.webp)
+![视图 › 布局](/assets/img/learn/switch-layouts-2.webp)
 
-1. 选择 `视图 › 布局样式`。
-2. 选 `样式工作流程（默认）`、`片段启动工作流程` 或 `简易工作流程`。
+1. 点击菜单旁的布局按钮，或选择 `视图 › 布局`。
+2. 选 `样式（FL Studio）`、`片段启动（Ableton Live）` 或 `简单（BandLab）`。
 3. 窗口变了，工程没变。起始节拍现在是 Channel rack 中的一个样式，也是播放列表中的一个片段。
 
 ![同一首歌在模式布局中](/assets/img/learn/switch-layouts-3.webp)
@@ -28,7 +28,7 @@ source: d1745d3bfa
 
 ![同一首歌在片段启动布局中](/assets/img/learn/switch-layouts-4.webp)
 
-1. 选择 `视图 › 布局样式 › 片段启动工作流程`。
+1. 选择 `视图 › 布局 › 片段启动（Ableton Live）`。
 2. 播放列表的音轨成为片段网格的列，编排视图在它旁边。
 3. 按播放。三种布局播放和保存的都是同一个工程。
 

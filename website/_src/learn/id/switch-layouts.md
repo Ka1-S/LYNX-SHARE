@@ -1,5 +1,5 @@
 ---
-source: d1745d3bfa
+source: 0c36153d91
 ---
 ## Pilih dari mana kamu datang
 
@@ -16,10 +16,10 @@ source: d1745d3bfa
 
 ## Ganti tata letak
 
-![View › Layout style](/assets/img/learn/switch-layouts-2.webp)
+![Tampilan › Tata letak](/assets/img/learn/switch-layouts-2.webp)
 
-1. Pilih `Tampilan › Gaya tata letak`.
-2. Pilih `Alur kerja pattern (bawaan)`, `Alur kerja peluncuran clip`, atau `Alur kerja sederhana`.
+1. Klik tombol tata letak di samping menu, atau pilih `Tampilan › Tata letak`.
+2. Pilih `Pattern (FL Studio)`, `Peluncuran clip (Ableton Live)`, atau `Sederhana (BandLab)`.
 3. Jendelanya berubah, proyeknya tidak. Beat awal kini menjadi pattern di Channel Rack dan klip di Playlist.
 
 ![Lagu yang sama di tata letak Pattern](/assets/img/learn/switch-layouts-3.webp)
@@ -28,7 +28,7 @@ source: d1745d3bfa
 
 ![Lagu yang sama di tata letak peluncuran klip](/assets/img/learn/switch-layouts-4.webp)
 
-1. Pilih `Tampilan › Gaya tata letak › Alur kerja peluncuran clip`.
+1. Pilih `Tampilan › Tata letak › Peluncuran clip (Ableton Live)`.
 2. Track Playlist menjadi kolom kisi klip, dan arrangement ada di sampingnya.
 3. Tekan Play. Ketiga tata letak memutar dan menyimpan proyek yang sama.
 

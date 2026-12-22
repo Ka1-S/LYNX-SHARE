@@ -1,5 +1,5 @@
 ---
-source: 34cd5eb731
+source: 31f1392ea3
 ---
 ## Buka lagunya
 
@@ -12,7 +12,7 @@ source: 34cd5eb731
 
 ![Lagu di tata letak sederhana](/assets/img/learn/open-mobile-2.webp)
 
-- Lagu terbuka dengan satu track per instrumen, tempo, pattern atau region, dan mix. Di tata letak sederhana (`Tampilan › Gaya tata letak`) tampilannya paling mirip aplikasi ponsel; membuka file tidak mengubah tata letak.
+- Lagu terbuka dengan satu track per instrumen, tempo, pattern atau region, dan mix. Di tata letak sederhana (`Tampilan › Tata letak`) tampilannya paling mirip aplikasi ponsel; membuka file tidak mengubah tata letak.
 - Tekan Play untuk mendengarnya.
 - Klik sebuah track untuk mengeditnya di dock di bawah linimasa.
 

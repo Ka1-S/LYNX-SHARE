@@ -1,11 +1,11 @@
 ---
-source: 1374827d79
+source: bcaa7a680d
 ---
 ## A grade e o arranjo
 
 ![O Layout Clip-launch: a grade de clipes e o arranjo lado a lado](/assets/img/learn/clip-launch-tour-1.webp)
 
-1. No cartão de boas-vindas, clique em `Ableton Live ou Bitwig`, ou escolha `Exibir › Estilo de layout › Layout de lançamento de clipes`.
+1. No cartão de boas-vindas, clique em `Ableton Live ou Bitwig`, ou escolha `Exibir › Layout › Lançamento de clipes (Ableton Live)`.
 2. As faixas da Playlist são as colunas da grade de clipes; cada linha é uma cena. O arranjo fica à direita.
 3. Aqui abrimos uma das músicas de demonstração do LYNX (`Arquivo › Novo a partir de modelo`, ou a página inicial). O arranjo dela tem três seções: Intro, Verse e Hook.
 

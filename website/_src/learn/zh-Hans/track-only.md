@@ -1,5 +1,5 @@
 ---
-source: 5ed70c7dab
+source: 27f2d208ae
 ---
 ## 模式还是音轨
 
@@ -12,7 +12,7 @@ source: 5ed70c7dab
 
 ![LYNX extras 中的仅轨道模式](/assets/img/learn/track-only-2.webp)
 
-1. 打开 `选项 › LYNX 附加功能...`，按 `Ctrl+F` 并输入 "track-only"，然后点击开关。`视图 › 布局样式` 里也有。
+1. 打开 `选项 › LYNX 附加功能...`，按 `Ctrl+F` 并输入 "track-only"，然后点击开关。`视图 › 布局` 里也有。
 2. LYNX 会询问是否给每个乐器一条自己的音轨：点击 `是`。撤销一步即可恢复。
 
 ## 在音轨上画片段

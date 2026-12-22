@@ -1,5 +1,5 @@
 ---
-source: 87922c9b71
+source: 619d0ae31a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De Clip-launch-indeling: een clipraster met scenes naast de Playlist](/assets/img/cliplaunch.webp)
@@ -10,7 +10,7 @@ Deze pagina is ook voor Bitwig Studio-gebruikers: het clipraster werkt op dezelf
 
 ## Je eerste stappen
 
-1. **Kies de lay-out.** De eerste keer dat LYNX SHARE start, vraagt een welkomstkaart waar je van komt. Klik op `Ableton Live of Bitwig`: de Clipstart-lay-out opent. Later schakel je op elk moment over met `Beeld › Lay-outstijl › Clipstart-lay-out`.
+1. **Kies de lay-out.** De eerste keer dat LYNX SHARE start, vraagt een welkomstkaart waar je van komt. Klik op `Ableton Live of Bitwig`: de Clipstart-lay-out opent. Later schakel je op elk moment over met `Beeld › Lay-out › Clipstart (Ableton Live)`.
 2. **Vul een slot.** Sleep een sample of een pattern uit de Browser naar een slot, of klik met rechts op een leeg slot en kies `Pattern hier plaatsen`.
 3. **Start.** Klik op de driehoek links van een clip, of op de driehoek van een scene in de kolom `Scènes` om de hele rij te starten. Of open een van je `.als`-sets (hieronder).
 
@@ -24,11 +24,11 @@ Wat anders is dan in Live:
 ## Een Live-set openen
 
 1. Kies `Bestand › Openen...` (`Ctrl+O`) en selecteer het `.als`-bestand. Sets die zijn opgeslagen door Live 11 en Live 12 worden gelezen.
-2. Kies `Beeld › Lay-outstijl › Clipstart-lay-out` om met het clipraster te werken, waar de Session-clips en scenes van de set terechtkomen.
+2. Kies `Beeld › Lay-out › Clipstart (Ableton Live)` om met het clipraster te werken, waar de Session-clips en scenes van de set terechtkomen.
 3. Gebruik de schakelaar `Grid / Both / Song` in de titelbalk van de Playlist om het raster, de Playlist of beide te tonen.
 4. Kies `Bestand › Opslaan`. Het vraagt waar een `.lynx`-bestand moet komen. Het `.als`-bestand blijft ongewijzigd.
 
-`Beeld › Lay-outstijl › Pattern-lay-out (standaard)` gaat terug. Dezelfde keuze staat in `Opties › Algemene instellingen...`. Patterns en het Channel Rack blijven in beide lay-outs beschikbaar.
+`Beeld › Lay-out › Pattern (FL Studio)` gaat terug. Dezelfde keuze staat in `Opties › Algemene instellingen...`. Patterns en het Channel Rack blijven in beide lay-outs beschikbaar.
 
 ## Wat waarmee overeenkomt
 

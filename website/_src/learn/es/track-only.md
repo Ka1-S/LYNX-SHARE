@@ -1,5 +1,5 @@
 ---
-source: 5ed70c7dab
+source: 27f2d208ae
 ---
 ## Patterns o pistas
 
@@ -12,7 +12,7 @@ source: 5ed70c7dab
 
 ![El Modo solo pistas en los LYNX extras](/assets/img/learn/track-only-2.webp)
 
-1. Abre `Opciones › Extras de LYNX...`, pulsa `Ctrl+F` y escribe "track-only", y haz clic en el interruptor. `Ver › Estilo de diseño` también lo tiene.
+1. Abre `Opciones › Extras de LYNX...`, pulsa `Ctrl+F` y escribe "track-only", y haz clic en el interruptor. `Ver › Diseño` también lo tiene.
 2. LYNX ofrece a cada instrumento una pista propia: haz clic en `Sí`. Un paso de deshacer lo revierte.
 
 ## Dibuja clips en las pistas

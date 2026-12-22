@@ -1,8 +1,8 @@
 ---
-source: dea6d01e6d
+source: 0b1a9d85e2
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-`Exibir › Estilo de layout › Layout Simple` mostra uma janela com as faixas e a linha do tempo. Ele mistura o estilo acessível de janela única do BandLab com o jeito de trabalhar do FL Studio Mobile (faixas, loops, pads e gravação rápida) e serve bem para uma primeira música. Projetos do FL Studio Mobile (`.flm`) abrem nele, como nos outros layouts. Na primeira vez que o programa abre, o cartão de boas-vindas o abre quando você diz que vem do BandLab, do FL Studio Mobile, do GarageBand ou de outra DAW de linha do tempo, ou que está começando a fazer música.
+`Exibir › Layout › Simples (BandLab)` mostra uma janela com as faixas e a linha do tempo. Ele mistura o estilo acessível de janela única do BandLab com o jeito de trabalhar do FL Studio Mobile (faixas, loops, pads e gravação rápida) e serve bem para uma primeira música. Projetos do FL Studio Mobile (`.flm`) abrem nele, como nos outros layouts. Na primeira vez que o programa abre, o cartão de boas-vindas o abre quando você diz que vem do BandLab, do FL Studio Mobile, do GarageBand ou de outra DAW de linha do tempo, ou que está começando a fazer música.
 
 ## O que ele tem
 

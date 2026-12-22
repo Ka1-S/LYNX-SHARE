@@ -1,11 +1,11 @@
 ---
-source: 7f57110df8
+source: b57760f791
 ---
 ## Das Channel Rack
 
 ![Das Channel Rack: eine Zeile pro Sound, ein Quadrat pro Step](/assets/img/learn/pattern-tour-1.webp)
 
-1. Klicke auf der Willkommenskarte auf `FL Studio` oder wähle `Ansicht › Layout-Stil › Pattern-Arbeitsablauf (Standard)`. Das Channel Rack (`F6`) zeigt die Starter-Kanäle: Kick, Clap, Hat, Snare und Synth.
+1. Klicke auf der Willkommenskarte auf `FL Studio` oder wähle `Ansicht › Layout › Pattern (FL Studio)`. Das Channel Rack (`F6`) zeigt die Starter-Kanäle: Kick, Clap, Hat, Snare und Synth.
 2. Jede Zeile ist ein Sound und jedes Quadrat ein Step (eine Sechzehntelnote). Klicke auf ein Quadrat, um einen Schlag zu setzen, und noch einmal, um ihn zu entfernen.
 3. Eine Kick auf den Steps 1, 5, 9 und 13, eine Clap auf 5 und 13 und Hi-Hats dazwischen ergeben einen einfachen Beat.
 4. Drücke Play (oder die Leertaste). Im Pattern-Modus läuft das Pattern in einer Schleife.

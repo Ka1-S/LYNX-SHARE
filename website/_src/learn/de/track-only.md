@@ -1,5 +1,5 @@
 ---
-source: 5ed70c7dab
+source: 27f2d208ae
 ---
 ## Patterns oder Spuren
 
@@ -12,7 +12,7 @@ source: 5ed70c7dab
 
 ![Der Nur-Spuren-Modus in den LYNX-Extras](/assets/img/learn/track-only-2.webp)
 
-1. Öffne `Optionen › LYNX-Extras...`, drücke `Ctrl+F`, tippe „track-only“ und klicke auf den Schalter. Auch `Ansicht › Layout-Stil` hat ihn.
+1. Öffne `Optionen › LYNX-Extras...`, drücke `Ctrl+F`, tippe „track-only“ und klicke auf den Schalter. Auch `Ansicht › Layout` hat ihn.
 2. LYNX bietet jedem Instrument eine eigene Spur an: Klicke auf `Ja`. Ein Rückgängig-Schritt macht es rückgängig.
 
 ## Clips auf Spuren zeichnen

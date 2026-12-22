@@ -1,15 +1,15 @@
 ---
-source: 686cbe39d7
+source: fbeb7f84ed
 ---
 ![Alur kerja peluncuran klip: kisi clip dan scene di kiri, Picker dan Playlist di kanan](/assets/img/cliplaunch.webp)
 
-`Tampilan › Gaya tata letak` punya tiga entri: `Alur kerja pattern (bawaan)`, `Alur kerja peluncuran clip`, dan `Alur kerja sederhana`. Pilihan yang sama ada di `Opsi › Pengaturan umum`, di bawah Workflow. Pilihan itu tersimpan saat kamu menutup program. Saat LYNX SHARE pertama kali dijalankan, sebuah kartu sambutan menanyakan dari mana kamu datang dan memilih tata letak yang cocok.
+Ganti lewat tombol tata letak di samping menu, atau lewat `Tampilan › Tata letak`, baris pertama menu Tampilan, yang menunjukkan tata letak yang sedang dipakai (misalnya `Tata letak: Pattern`). Keduanya berisi `Pattern (FL Studio)`, `Peluncuran clip (Ableton Live)`, dan `Sederhana (BandLab)`. Pilihan yang sama ada di `Opsi › Pengaturan umum`, di bawah Workflow. Pilihan itu tersimpan saat kamu menutup program. Saat LYNX SHARE pertama kali dijalankan, sebuah kartu sambutan menanyakan dari mana kamu datang dan memilih tata letak yang cocok.
 
 Alur kerja Pattern, yang menjadi bawaan, bekerja seperti FL Studio: Channel Rack, pattern, Piano Roll, Playlist, dan Mixer. Alur kerja peluncuran klip, bergaya Ableton Live, menambahkan kisi clip dengan scene di samping Playlist, mixer Session, serta tampilan clip dan perangkat; pattern dan Channel Rack tetap tersedia. Alur kerja sederhana memadukan gaya satu jendela BandLab yang mudah dengan cara kerja FL Studio Mobile: track dan timeline, loop, pad, dan perekaman cepat. Beralih hanya memindahkan jendela: proyeknya tetap sama.
 
 ## Meluncurkan clip di kisi
 
-1. Pilih `Tampilan › Gaya tata letak › Alur kerja peluncuran clip`. Kisi clip muncul di samping Playlist.
+1. Pilih `Tampilan › Tata letak › Peluncuran clip (Ableton Live)`. Kisi clip muncul di samping Playlist.
 2. Klik kanan slot kosong, pilih `Taruh pattern di sini`, lalu pilih sebuah pattern. Klik dua kali slot kosong menaruh pattern saat ini di sana.
 3. Klik segitiga di kiri clip untuk meluncurkannya. Kalau transport berhenti, transport dimulai.
 4. Klik segitiga sebuah scene, di kolom `Scene`, untuk meluncurkan setiap clip di baris itu.
@@ -64,13 +64,13 @@ Saat kamu membuka set Live, clip Session dan scene-nya masuk ke kisi clip, beser
 
 ## Alur kerja Simple
 
-`Tampilan › Gaya tata letak › Alur kerja sederhana` adalah satu jendela dengan track dan timeline, bergaya BandLab dan FL Studio Mobile, dan cocok untuk lagu pertama. `Tampilan › Dok track` menampilkan dock di bawah timeline untuk track terpilih, dengan tab `Efek`, `Instrumen`, `Keyboard`, dan `Editor`. Dalam alur kerja ini, menu `Bantuan` punya `Tur lagu pertama` dan `Layar selamat datang...`, yang menawarkan lagu pertama tujuh langkah, lagu demo, atau proyek kosong. Lihat [Layout Simple](/wiki/simple-layout/).
+`Tampilan › Tata letak › Sederhana (BandLab)` adalah satu jendela dengan track dan timeline, bergaya BandLab dan FL Studio Mobile, dan cocok untuk lagu pertama. `Tampilan › Dok track` menampilkan dock di bawah timeline untuk track terpilih, dengan tab `Efek`, `Instrumen`, `Keyboard`, dan `Editor`. Dalam alur kerja ini, menu `Bantuan` punya `Tur lagu pertama` dan `Layar selamat datang...`, yang menawarkan lagu pertama tujuh langkah, lagu demo, atau proyek kosong. Lihat [Layout Simple](/wiki/simple-layout/).
 
 `Lirik`, `Not` dan `Pencocokan referensi...` di menu `Tampilan`, serta `Suara bersih` di menu insert Mixer, tersedia di setiap layout. Dalam alur kerja Simple, `Suara bersih` juga ada di menu track.
 
 ## Kembali
 
-Pilih `Tampilan › Gaya tata letak › Alur kerja pattern (bawaan)`. Tata letak jendela yang kamu punya di alur kerja Pattern kembali, dan jalur otomasi kembali ke pengaturan sebelumnya. Clip di kisi tetap ada di proyek.
+Pilih `Tampilan › Tata letak › Pattern (FL Studio)`. Tata letak jendela yang kamu punya di alur kerja Pattern kembali, dan jalur otomasi kembali ke pengaturan sebelumnya. Clip di kisi tetap ada di proyek.
 
 ## Baik diketahui
 

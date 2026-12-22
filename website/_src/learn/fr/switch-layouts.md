@@ -1,5 +1,5 @@
 ---
-source: d1745d3bfa
+source: 0c36153d91
 ---
 ## Choisir d'où vous venez
 
@@ -16,10 +16,10 @@ source: d1745d3bfa
 
 ## Changer de disposition
 
-![Vue › Style de disposition](/assets/img/learn/switch-layouts-2.webp)
+![Vue › Disposition](/assets/img/learn/switch-layouts-2.webp)
 
-1. Choisissez `Vue › Style de disposition`.
-2. Sélectionnez `Disposition Pattern (par défaut)`, `Disposition par lancement de clips` ou `Disposition simple`.
+1. Cliquez sur le bouton de disposition à côté des menus ou choisissez `Vue › Disposition`.
+2. Sélectionnez `Pattern (FL Studio)`, `Lancement de clips (Ableton Live)` ou `Simple (BandLab)`.
 3. La fenêtre change ; le projet, non. Le beat de départ est maintenant un pattern dans le Channel Rack et un clip dans la Playlist.
 
 ![Le même morceau dans la disposition Pattern](/assets/img/learn/switch-layouts-3.webp)
@@ -28,7 +28,7 @@ source: d1745d3bfa
 
 ![Le même morceau dans la disposition Clip-launch](/assets/img/learn/switch-layouts-4.webp)
 
-1. Choisissez `Vue › Style de disposition › Disposition par lancement de clips`.
+1. Choisissez `Vue › Disposition › Lancement de clips (Ableton Live)`.
 2. Les pistes de la Playlist deviennent les colonnes de la grille de clips, et l'arrangement se place à côté.
 3. Appuyez sur Lecture. Les trois dispositions jouent et enregistrent le même projet.
 

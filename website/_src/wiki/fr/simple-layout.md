@@ -1,8 +1,8 @@
 ---
-source: dea6d01e6d
+source: 0b1a9d85e2
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-`Vue › Style de disposition › Disposition simple` affiche une fenêtre avec les pistes et la timeline. Il mêle le style accessible en une seule fenêtre de BandLab à la façon de travailler de FL Studio Mobile (pistes, boucles, pads et enregistrement rapide), et convient à un premier morceau. Les projets FL Studio Mobile (`.flm`) s'y ouvrent, comme dans les autres dispositions. Au premier démarrage, la carte de bienvenue l'ouvre quand vous dites venir de BandLab, de FL Studio Mobile, de GarageBand ou d'une autre DAW à timeline, ou débuter en musique.
+`Vue › Disposition › Simple (BandLab)` affiche une fenêtre avec les pistes et la timeline. Il mêle le style accessible en une seule fenêtre de BandLab à la façon de travailler de FL Studio Mobile (pistes, boucles, pads et enregistrement rapide), et convient à un premier morceau. Les projets FL Studio Mobile (`.flm`) s'y ouvrent, comme dans les autres dispositions. Au premier démarrage, la carte de bienvenue l'ouvre quand vous dites venir de BandLab, de FL Studio Mobile, de GarageBand ou d'une autre DAW à timeline, ou débuter en musique.
 
 ## Ce qu'il contient
 

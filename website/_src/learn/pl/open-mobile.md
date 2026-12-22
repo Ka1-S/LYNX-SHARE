@@ -1,5 +1,5 @@
 ---
-source: 34cd5eb731
+source: 31f1392ea3
 ---
 ## Otwórz utwór
 
@@ -12,7 +12,7 @@ source: 34cd5eb731
 
 ![Utwór w Prostym układzie](/assets/img/learn/open-mobile-2.webp)
 
-- Utwór otwiera się z jedną ścieżką na instrument, z tempem, patternami lub regionami i miksem. W Prostym układzie (`Widok › Styl układu`) wygląda najbliżej aplikacji na telefon; otwarcie pliku nie zmienia układu.
+- Utwór otwiera się z jedną ścieżką na instrument, z tempem, patternami lub regionami i miksem. W Prostym układzie (`Widok › Układ`) wygląda najbliżej aplikacji na telefon; otwarcie pliku nie zmienia układu.
 - Naciśnij Play, żeby go usłyszeć.
 - Kliknij ścieżkę, żeby edytować ją w doku pod osią czasu.
 

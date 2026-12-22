@@ -1,11 +1,11 @@
 ---
-source: 7f57110df8
+source: b57760f791
 ---
 ## Channel Rack
 
 ![Channel Rack: jeden wiersz na brzmienie, jeden kwadrat na krok](/assets/img/learn/pattern-tour-1.webp)
 
-1. Na karcie powitalnej kliknij `FL Studio` albo wybierz `Widok › Styl układu › Układ Pattern (domyślnie)`. Channel Rack (`F6`) pokazuje startowe kanały: Kick, Clap, Hat, Snare i Synth.
+1. Na karcie powitalnej kliknij `FL Studio` albo wybierz `Widok › Układ › Pattern (FL Studio)`. Channel Rack (`F6`) pokazuje startowe kanały: Kick, Clap, Hat, Snare i Synth.
 2. Każdy wiersz to brzmienie, a każdy kwadrat to krok (szesnastka). Kliknij kwadrat, żeby dodać uderzenie, kliknij go jeszcze raz, żeby je usunąć.
 3. Stopa na krokach 1, 5, 9 i 13, klaśnięcie na 5 i 13 oraz hi-haty pomiędzy dają podstawowy beat.
 4. Naciśnij Play (albo spację). W trybie Pattern pattern gra w pętli.

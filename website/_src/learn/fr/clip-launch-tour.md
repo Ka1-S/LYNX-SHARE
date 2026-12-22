@@ -1,11 +1,11 @@
 ---
-source: 1374827d79
+source: bcaa7a680d
 ---
 ## La grille et l'arrangement
 
 ![La disposition Clip-launch : la grille de clips et l'arrangement côte à côte](/assets/img/learn/clip-launch-tour-1.webp)
 
-1. Sur la carte de bienvenue, cliquez sur `Ableton Live ou Bitwig`, ou choisissez `Vue › Style de disposition › Disposition par lancement de clips`.
+1. Sur la carte de bienvenue, cliquez sur `Ableton Live ou Bitwig`, ou choisissez `Vue › Disposition › Lancement de clips (Ableton Live)`.
 2. Les pistes de la Playlist sont les colonnes de la grille de clips ; chaque ligne est une scène. L'arrangement est à droite.
 3. Ici nous ouvrons l'un des morceaux de démo de LYNX (`Fichier › Nouveau à partir d'un modèle`, ou la page de démarrage). Son arrangement compte trois sections : Intro, Verse et Hook.
 

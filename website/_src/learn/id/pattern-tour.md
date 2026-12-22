@@ -1,11 +1,11 @@
 ---
-source: 7f57110df8
+source: b57760f791
 ---
 ## Channel Rack
 
 ![Channel Rack: satu baris per suara, satu kotak per step](/assets/img/learn/pattern-tour-1.webp)
 
-1. Di kartu sambutan, klik `FL Studio`, atau pilih `Tampilan › Gaya tata letak › Alur kerja pattern (bawaan)`. Channel Rack (`F6`) menampilkan channel awal: Kick, Clap, Hat, Snare, dan Synth.
+1. Di kartu sambutan, klik `FL Studio`, atau pilih `Tampilan › Tata letak › Pattern (FL Studio)`. Channel Rack (`F6`) menampilkan channel awal: Kick, Clap, Hat, Snare, dan Synth.
 2. Setiap baris adalah satu suara dan setiap kotak adalah satu step (not 16). Klik kotak untuk menambahkan pukulan, klik lagi untuk menghapusnya.
 3. Kick di step 1, 5, 9, dan 13, clap di 5 dan 13, serta hat di sela-selanya sudah jadi beat dasar.
 4. Tekan Play (atau spasi). Di mode Pattern, pattern diputar berulang.

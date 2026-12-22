@@ -1,8 +1,8 @@
 ---
-source: a82c560f81
+source: fc90e6154e
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-LYNX SHARE — бесплатная DAW с открытым исходным кодом для Windows, macOS и Linux с тремя раскладками в одной программе. По умолчанию это рабочий процесс FL Studio: вы программируете паттерны в Channel rack и Piano roll, расставляете их в Playlist и сводите в Mixer. Раскладка Clip-launch запускает клипы и сцены из сетки, в стиле Ableton Live, а раскладка Simple сочетает доступный стиль BandLab с одним окном и подход FL Studio Mobile. `Вид › Стиль раскладки` переключает между ними в любой момент. Программа открывает проекты FL Studio (`.flp`), сеты Ableton Live (`.als`), проекты FL Studio Mobile (`.flm`), файлы DAWproject, проекты GarageBand и BandLab и трекерные модули, экспортирует `.flp`, `.als`, `.dawproject` и `.flm` и сохраняет свой собственный формат `.lynx`.
+LYNX SHARE — бесплатная DAW с открытым исходным кодом для Windows, macOS и Linux с тремя раскладками в одной программе. По умолчанию это рабочий процесс FL Studio: вы программируете паттерны в Channel rack и Piano roll, расставляете их в Playlist и сводите в Mixer. Раскладка Clip-launch запускает клипы и сцены из сетки, в стиле Ableton Live, а раскладка Simple сочетает доступный стиль BandLab с одним окном и подход FL Studio Mobile. `Вид › Раскладка` переключает между ними в любой момент. Программа открывает проекты FL Studio (`.flp`), сеты Ableton Live (`.als`), проекты FL Studio Mobile (`.flm`), файлы DAWproject, проекты GarageBand и BandLab и трекерные модули, экспортирует `.flp`, `.als`, `.dawproject` и `.flm` и сохраняет свой собственный формат `.lynx`.
 
 Это бета-версия. Ждите ошибок и сохраняйтесь почаще.
 

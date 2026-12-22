@@ -17,10 +17,10 @@ summary: Pick a layout on the welcome card, then switch between Simple, Pattern 
 
 ## Switch the layout
 
-![View › Layout style](/assets/img/learn/switch-layouts-2.webp)
+![View › Layout](/assets/img/learn/switch-layouts-2.webp)
 
-1. Choose `View › Layout style`.
-2. Pick `Pattern layout (default)`, `Clip-launch layout` or `Simple layout`.
+1. Click the layout button beside the menus, or choose `View › Layout`.
+2. Pick `Pattern (FL Studio)`, `Clip-launch (Ableton Live)` or `Simple (BandLab)`.
 3. The window changes; the project does not. The starter beat is now a pattern in the Channel rack and a clip in the Playlist.
 
 ![The same song in the Pattern layout](/assets/img/learn/switch-layouts-3.webp)
@@ -29,7 +29,7 @@ summary: Pick a layout on the welcome card, then switch between Simple, Pattern 
 
 ![The same song in the Clip-launch layout](/assets/img/learn/switch-layouts-4.webp)
 
-1. Choose `View › Layout style › Clip-launch layout`.
+1. Choose `View › Layout › Clip-launch (Ableton Live)`.
 2. The Playlist's tracks are the columns of the clip grid, and the arrangement sits beside it.
 3. Press Play. All three layouts play and save the same project.
 

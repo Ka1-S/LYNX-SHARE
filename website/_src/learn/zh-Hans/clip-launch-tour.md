@@ -1,11 +1,11 @@
 ---
-source: 1374827d79
+source: bcaa7a680d
 ---
 ## 网格和编排
 
 ![片段启动布局：片段网格和编排并排显示](/assets/img/learn/clip-launch-tour-1.webp)
 
-1. 在欢迎卡片上点击 `Ableton Live 或 Bitwig`，或选择 `视图 › 布局样式 › 片段启动工作流程`。
+1. 在欢迎卡片上点击 `Ableton Live 或 Bitwig`，或选择 `视图 › 布局 › 片段启动（Ableton Live）`。
 2. 播放列表的音轨是片段网格的列，每一行是一个场景。编排视图在右侧。
 3. 这里我们打开 LYNX 的一首演示歌曲（`文件 › 从模板新建`，或开始页面）。它的编排有三个段落：Intro、Verse 和 Hook。
 

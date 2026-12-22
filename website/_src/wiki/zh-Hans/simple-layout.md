@@ -1,8 +1,8 @@
 ---
-source: dea6d01e6d
+source: 0b1a9d85e2
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-`视图 › 布局样式 › 简易工作流程` 只显示一个窗口，包含音轨和时间线。它把 BandLab 易上手的单窗口风格和 FL Studio Mobile 的工作方式（音轨、循环、打击垫和快速录音）结合在一起，适合第一首歌。和其他布局一样，FL Studio Mobile 工程（`.flm`）也能在其中打开。首次启动时，如果你说自己来自 BandLab、FL Studio Mobile、GarageBand 或其他时间线 DAW，或者刚开始做音乐，欢迎卡片就会打开它。
+`视图 › 布局 › 简单（BandLab）` 只显示一个窗口，包含音轨和时间线。它把 BandLab 易上手的单窗口风格和 FL Studio Mobile 的工作方式（音轨、循环、打击垫和快速录音）结合在一起，适合第一首歌。和其他布局一样，FL Studio Mobile 工程（`.flm`）也能在其中打开。首次启动时，如果你说自己来自 BandLab、FL Studio Mobile、GarageBand 或其他时间线 DAW，或者刚开始做音乐，欢迎卡片就会打开它。
 
 ## 内容
 

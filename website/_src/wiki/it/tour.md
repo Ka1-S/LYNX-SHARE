@@ -1,5 +1,5 @@
 ---
-source: eb586aed65
+source: 8a54555c3e
 ---
 ![La finestra principale con il progetto demo: barra degli strumenti in alto, Browser a sinistra, Playlist dietro e Channel Rack che le fluttua sopra](/assets/img/wiki/desktop.webp)
 
@@ -93,7 +93,7 @@ La Guida agli strumenti è anche nella tavolozza dei comandi (`?`). Non ha un ta
 - Finché non sposti, ridimensioni o separi qualcosa, le finestre riprendono le posizioni predefinite ogni volta che la finestra principale cambia dimensione. Dopo, la tua disposizione viene ricordata e si adatta alla finestra.
 - `F12` chiude le finestre dei plugin, delle impostazioni del canale e degli strumenti. Non chiude le cinque finestre principali.
 - Mentre il pianoforte sulla tastiera del PC è attivo (`Ctrl+T`), i tasti lettera suonano note e la maggior parte delle scorciatoie a lettera singola è in pausa.
-- `Vista › Stile del layout` passa dal flusso a pattern (predefinito) al flusso a lancio di clip, che aggiunge una griglia di clip accanto alla Playlist.
+- `Vista › Layout` passa dal flusso a pattern (predefinito) al flusso a lancio di clip, che aggiunge una griglia di clip accanto alla Playlist.
 
 ## Correlati
 

@@ -1,11 +1,11 @@
 ---
-source: 4d7ff13925
+source: 5b5bd8186e
 ---
 LYNX SHARE punya tiga tata letak. Kalau kamu datang dari Logic, Cubase, REAPER, Pro Tools, atau Studio One, mulailah dengan **tata letak sederhana dengan Mixer di dekatmu**: satu track per instrumen atau suara di linimasa, seperti yang kamu kenal. Tata letak Pattern, cara kerja FL Studio, tersedia kalau kamu ingin pattern.
 
 ## Langkah pertamamu
 
-1. **Pilih tata letak.** Saat LYNX SHARE pertama kali dijalankan, sebuah kartu sambutan menanyakan dari mana kamu datang. Klik `Logic, Cubase, REAPER, Pro Tools, atau Studio One`: tata letak sederhana terbuka di kartu New track-nya, dan Mixer muncul bersama track pertamamu. Nanti, `Tampilan › Gaya tata letak › Alur kerja sederhana` beralih ke sana kapan saja, dan `F9` membuka Mixer.
+1. **Pilih tata letak.** Saat LYNX SHARE pertama kali dijalankan, sebuah kartu sambutan menanyakan dari mana kamu datang. Klik `Logic, Cubase, REAPER, Pro Tools, atau Studio One`: tata letak sederhana terbuka di kartu New track-nya, dan Mixer muncul bersama track pertamamu. Nanti, `Tampilan › Tata letak › Sederhana (BandLab)` beralih ke sana kapan saja, dan `F9` membuka Mixer.
 2. **Tambahkan track.** `+ Tambah track` menawarkan `Vokal / audio`, `Instrumen`, `Drum`, `Sampler`, `Gitar / bass`, `Impor`, dan `Loop`. Mainkan track instrumen dengan tombol komputer, keyboard di layar, atau keyboard MIDI.
 3. **Rekam.** Pilih perangkat audiomu di `Opsi › Pengaturan audio...`, lalu lihat [Rekam suaramu](/learn/record-voice/).
 

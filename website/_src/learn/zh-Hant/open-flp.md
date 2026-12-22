@@ -1,12 +1,12 @@
 ---
-source: f015d99f56
+source: 211b1afa09
 ---
 ## 開啟 .flp
 
 ![File › Open...](/assets/img/learn/open-flp-1.webp)
 
 1. 選擇 `檔案 › 開啟...`（`Ctrl+O`），或把 `.flp` 拖曳到視窗上。
-2. 選好專案。LYNX SHARE 會找到它的外掛和取樣，然後開啟它。在模式版面（`檢視 › 版面樣式`）中，它看起來和在 FL Studio 中一樣；開啟檔案不會改變版面。
+2. 選好專案。LYNX SHARE 會找到它的外掛和取樣，然後開啟它。在模式版面（`檢視 › 版面`）中，它看起來和在 FL Studio 中一樣；開啟檔案不會改變版面。
 3. 不需要安裝 FL Studio，`.flp` 檔案也絕不會被修改。
 
 ## 會帶過來什麼

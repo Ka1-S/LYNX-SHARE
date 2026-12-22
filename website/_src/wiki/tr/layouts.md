@@ -1,15 +1,15 @@
 ---
-source: 686cbe39d7
+source: fbeb7f84ed
 ---
 ![Klip başlatma iş akışı: solda klip ve sahne gridi, sağda Picker ve Playlist](/assets/img/cliplaunch.webp)
 
-`Görünüm › Yerleşim stili` menüsünde üç giriş vardır: `Pattern iş akışı (varsayılan)`, `Klip başlatma iş akışı` ve `Basit iş akışı`. Aynı seçim `Seçenekler › Genel ayarlar` içinde, Workflow başlığı altında da bulunur. Seçim programı kapattığınızda korunur. LYNX SHARE ilk açıldığında bir karşılama kartı nereden geldiğinizi sorar ve size uyan yerleşimi seçer.
+Menülerin yanındaki yerleşim düğmesiyle ya da Görünüm menüsünün ilk satırı olan `Görünüm › Yerleşim` ile geçiş yapın; bu satır kullanılan yerleşimi gösterir (örneğin `Yerleşim: Pattern`). İkisinde de `Pattern (FL Studio)`, `Klip başlatma (Ableton Live)` ve `Basit (BandLab)` bulunur. Aynı seçim `Seçenekler › Genel ayarlar` içinde, Workflow başlığı altında da bulunur. Seçim programı kapattığınızda korunur. LYNX SHARE ilk açıldığında bir karşılama kartı nereden geldiğinizi sorar ve size uyan yerleşimi seçer.
 
 Varsayılan olan Pattern iş akışı FL Studio gibi çalışır: Channel Rack, pattern'ler, Piano Roll, Playlist ve Mixer. Ableton Live tarzındaki Klip başlatma iş akışı, Playlist'in yanına sahneli bir klip gridi, bir Session mikseri ve klip ile cihaz görünümleri ekler; pattern'ler ve Channel Rack kullanılabilir kalır. Basit iş akışı, BandLab'in kolay tek pencereli tarzını FL Studio Mobile'ın çalışma biçimiyle birleştirir: izler ve zaman çizelgesi, loop'lar, pad'ler ve hızlı kayıt. Geçiş yapmak yalnızca pencereleri değiştirir: proje aynı kalır.
 
 ## Gridde klip başlatmak
 
-1. `Görünüm › Yerleşim stili › Klip başlatma iş akışı` yolunu seçin. Klip gridi Playlist'in yanında belirir.
+1. `Görünüm › Yerleşim › Klip başlatma (Ableton Live)` yolunu seçin. Klip gridi Playlist'in yanında belirir.
 2. Boş bir slota sağ tıklayın, `Buraya bir pattern koy` seçeneğini seçin ve bir pattern seçin. Boş bir slota çift tıklamak geçerli pattern'i oraya koyar.
 3. Klibi başlatmak için kliple solundaki üçgene tıklayın. Aktarım durmuşsa başlar.
 4. Bir satırdaki bütün klipleri başlatmak için `Sahneler` sütunundaki sahne üçgenine tıklayın.
@@ -64,13 +64,13 @@ Bir Live seti açtığınızda Session klipleri ve sahneleri, başlatma ayarlar�
 
 ## Basit iş akışı
 
-`Görünüm › Yerleşim stili › Basit iş akışı`, BandLab ve FL Studio Mobile tarzında, izlerin ve zaman çizelgesinin olduğu tek bir penceredir ve ilk şarkı için uygundur. `Görünüm › İz paneli`, zaman çizelgesinin altında seçili iz için `Efektler`, `Enstrüman`, `Klavye` ve `Editör` sekmeleri olan bir dock gösterir. Bu iş akışında `Yardım` menüsünde `İlk şarkı turu` ve yedi adımlı bir ilk şarkı, bir demo şarkı veya boş bir proje sunan `Karşılama ekranı...` bulunur. Bkz. [Basit düzen](/wiki/simple-layout/).
+`Görünüm › Yerleşim › Basit (BandLab)`, BandLab ve FL Studio Mobile tarzında, izlerin ve zaman çizelgesinin olduğu tek bir penceredir ve ilk şarkı için uygundur. `Görünüm › İz paneli`, zaman çizelgesinin altında seçili iz için `Efektler`, `Enstrüman`, `Klavye` ve `Editör` sekmeleri olan bir dock gösterir. Bu iş akışında `Yardım` menüsünde `İlk şarkı turu` ve yedi adımlı bir ilk şarkı, bir demo şarkı veya boş bir proje sunan `Karşılama ekranı...` bulunur. Bkz. [Basit düzen](/wiki/simple-layout/).
 
 `Görünüm` menüsündeki `Söz`, `Notalar` ve `Referans eşleme...` ile bir Mixer insert'inin menüsündeki `Temiz ses` her düzende vardır. Basit iş akışında `Temiz ses` bir izin menüsünde de bulunur.
 
 ## Geri dönmek
 
-`Görünüm › Yerleşim stili › Pattern iş akışı (varsayılan)` yolunu seçin. Pattern iş akışında sahip olduğunuz pencere düzeni geri gelir ve otomasyon şeritleri önceki ayarlarına döner. Gridin klipleri projede kalır.
+`Görünüm › Yerleşim › Pattern (FL Studio)` yolunu seçin. Pattern iş akışında sahip olduğunuz pencere düzeni geri gelir ve otomasyon şeritleri önceki ayarlarına döner. Gridin klipleri projede kalır.
 
 ## Bilmekte fayda var
 

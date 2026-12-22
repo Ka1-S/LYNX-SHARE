@@ -1,5 +1,5 @@
 ---
-source: 5ed70c7dab
+source: 27f2d208ae
 ---
 ## Patterns ou trilhas
 
@@ -12,7 +12,7 @@ source: 5ed70c7dab
 
 ![O Modo só trilhas nos LYNX extras](/assets/img/learn/track-only-2.webp)
 
-1. Abra `Opções › Extras do LYNX...`, aperte `Ctrl+F` e digite "track-only", e clique na chave. `Exibir › Estilo de layout` também tem.
+1. Abra `Opções › Extras do LYNX...`, aperte `Ctrl+F` e digite "track-only", e clique na chave. `Exibir › Layout` também tem.
 2. O LYNX oferece uma trilha própria para cada instrumento: clique em `Sim`. Um desfazer volta atrás.
 
 ## Desenhe clipes nas trilhas

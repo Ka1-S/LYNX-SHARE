@@ -1,12 +1,12 @@
 ---
-source: a4683e3fb1
+source: 88a3e7d834
 ---
 ## De .als openen
 
 ![Bestand › Openen...](/assets/img/learn/open-als-1.webp)
 
 1. Kies `Bestand › Openen...` (`Ctrl+O`) en kies het `.als`-bestand van de set, in de projectmap.
-2. LYNX SHARE opent het. In de Clipstart-lay-out (`Beeld › Lay-outstijl`) staan de sessieclips in het clipraster, zoals in Live; een bestand openen verandert de lay-out niet. Ableton Live zelf is niet nodig, en de `.als` wordt nooit gewijzigd.
+2. LYNX SHARE opent het. In de Clipstart-lay-out (`Beeld › Lay-out`) staan de sessieclips in het clipraster, zoals in Live; een bestand openen verandert de lay-out niet. Ableton Live zelf is niet nodig, en de `.als` wordt nooit gewijzigd.
 
 ## Wat er wordt overgenomen
 

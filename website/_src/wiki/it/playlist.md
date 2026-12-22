@@ -1,5 +1,5 @@
 ---
-source: 76d8d7206a
+source: 26a1c34449
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La Playlist con clip sulle tracce](/assets/img/playlist.webp)
@@ -147,7 +147,7 @@ La casella dell'arrangiamento nella barra degli strumenti passa da un arrangiame
 ## Da sapere
 
 - La Playlist si sente solo in modalità Song. In modalità Pattern, `Space` riproduce il pattern corrente, qualunque cosa ci sia sulle tracce.
-- `Vista › Stile del layout › Layout Clip-launch` aggiunge una griglia di clip e scene accanto alla Playlist. È facoltativo. Vedi [Layout](/wiki/layouts/).
+- `Vista › Layout › Clip-launch (Ableton Live)` aggiunge una griglia di clip e scene accanto alla Playlist. È facoltativo. Vedi [Layout](/wiki/layouts/).
 - Con più clip di automazione sovrapposte su un solo controllo, la scelta di quale suoni può differire da quella di FL Studio (note di rilascio 0.1.25).
 - Come in FL Studio, un pattern suona da una sola clip alla volta. Quando parte una clip successiva dello stesso pattern, su qualsiasi traccia, la clip precedente non avvia più note da lì in poi. Le clip di pattern diversi suonano insieme. Questo vale nei nuovi progetti e nei progetti di FL Studio. Un progetto .lynx salvato prima della 0.1.27 continua a suonare ogni clip per intero.
 - Un tempo spostato da un controller MIDI collegato non ridimensiona le clip audio.

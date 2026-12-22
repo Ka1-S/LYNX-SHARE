@@ -1,5 +1,5 @@
 ---
-source: d1745d3bfa
+source: 0c36153d91
 ---
 ## 어디서 넘어오는지 고르기
 
@@ -16,10 +16,10 @@ source: d1745d3bfa
 
 ## 레이아웃 바꾸기
 
-![View › Layout style](/assets/img/learn/switch-layouts-2.webp)
+![보기 › 레이아웃](/assets/img/learn/switch-layouts-2.webp)
 
-1. `보기 › 레이아웃 스타일`를 선택합니다.
-2. `패턴 레이아웃 (기본)`, `클립 실행 레이아웃`, `심플 레이아웃` 중 하나를 고릅니다.
+1. 메뉴 옆의 레이아웃 버튼을 클릭하거나 `보기 › 레이아웃`을 선택합니다.
+2. `패턴 (FL Studio)`, `클립 실행 (Ableton Live)`, `단순 (BandLab)` 중 하나를 고릅니다.
 3. 창만 바뀌고 프로젝트는 그대로입니다. 스타터 비트는 이제 채널 랙의 패턴이자 플레이리스트의 클립입니다.
 
 ![패턴 레이아웃에서 본 같은 곡](/assets/img/learn/switch-layouts-3.webp)
@@ -28,7 +28,7 @@ source: d1745d3bfa
 
 ![클립 실행 레이아웃에서 본 같은 곡](/assets/img/learn/switch-layouts-4.webp)
 
-1. `보기 › 레이아웃 스타일 › 클립 실행 레이아웃`를 선택합니다.
+1. `보기 › 레이아웃 › 클립 실행 (Ableton Live)`를 선택합니다.
 2. 플레이리스트의 트랙이 클립 그리드의 열이 되고, 어레인지먼트가 그 옆에 놓입니다.
 3. 재생을 누릅니다. 세 레이아웃 모두 같은 프로젝트를 재생하고 저장합니다.
 

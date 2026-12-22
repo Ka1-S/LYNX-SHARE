@@ -1,5 +1,5 @@
 ---
-source: 76d8d7206a
+source: 26a1c34449
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La Playlist avec des clips sur des pistes](/assets/img/playlist.webp)
@@ -147,7 +147,7 @@ La case d'arrangement de la barre d'outils permet de passer d'un arrangement à 
 ## À savoir
 
 - La Playlist ne s'entend qu'en mode Song. En mode Pattern, `Space` joue le pattern actuel, quoi qu'il y ait sur les pistes.
-- `Vue › Style de disposition › Disposition par lancement de clips` ajoute une grille de clips et de scènes à côté de la Playlist. C'est facultatif. Voir [Dispositions](/wiki/layouts/).
+- `Vue › Disposition › Lancement de clips (Ableton Live)` ajoute une grille de clips et de scènes à côté de la Playlist. C'est facultatif. Voir [Dispositions](/wiki/layouts/).
 - Avec plusieurs clips d'automation qui se chevauchent sur un même contrôle, le choix de celui qui joue peut différer de celui de FL Studio (notes de version 0.1.25).
 - Comme dans FL Studio, un pattern ne joue que depuis un clip à la fois. Quand un clip suivant du même pattern démarre, sur n'importe quelle piste, le clip précédent ne lance plus de notes à partir de là. Les clips de patterns différents jouent ensemble. Cela vaut dans les nouveaux projets et les projets FL Studio. Un projet .lynx enregistré avant la 0.1.27 continue de jouer chaque clip en entier.
 - Un tempo déplacé par un contrôleur MIDI lié ne redimensionne pas les clips audio.

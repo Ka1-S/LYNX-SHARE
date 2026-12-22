@@ -5,13 +5,13 @@ status: full
 ---
 ![The Clip-launch layout: a grid of clips and scenes on the left, the Picker and the Playlist on the right](/assets/img/cliplaunch.webp)
 
-`View › Layout style` has three entries: `Pattern layout (default)`, `Clip-launch layout` and `Simple layout`. The same choice is in `Options › General settings`, under Layout. The choice is kept when you close the program. The first time LYNX SHARE starts, a welcome card asks where you are coming from and picks the layout for you.
+Switch with the layout button beside the menus, or with `View › Layout`, the first row of the View menu, which shows the layout in use (`Layout: Pattern`, for example). Both list `Pattern (FL Studio)`, `Clip-launch (Ableton Live)` and `Simple (BandLab)`. The same choice is in `Options › General settings`, under Layout. The choice is kept when you close the program. The first time LYNX SHARE starts, a welcome card asks where you are coming from and picks the layout for you.
 
 The Pattern layout, the default, works the way FL Studio does: the Channel rack, patterns, the Piano roll, the Playlist and the Mixer. The Clip-launch layout, in the style of Ableton Live, adds a clip grid with scenes beside the Playlist, a Session mixer and the clip and device views; patterns and the Channel rack stay available. The Simple layout mixes BandLab's approachable one-window style with FL Studio Mobile's way of working: tracks and a timeline, loops, pads and quick recording. Switching moves the windows only: the project stays the same.
 
 ## Launch clips in the grid
 
-1. Choose `View › Layout style › Clip-launch layout`. The clip grid appears next to the Playlist.
+1. Choose `View › Layout › Clip-launch (Ableton Live)`. The clip grid appears next to the Playlist.
 2. Right-click an empty slot, choose `Put a pattern here` and pick a pattern. Double-clicking an empty slot puts the current pattern there.
 3. Click the triangle at the left of the clip to launch it. If the transport is stopped, it starts.
 4. Click the triangle of a scene, in the `Scenes` column, to launch every clip in that row.
@@ -66,13 +66,13 @@ When you open a Live set, its Session clips and scenes go into the clip grid, wi
 
 ## The Simple layout
 
-`View › Layout style › Simple layout` is one window with the tracks and the timeline, in the style of BandLab and FL Studio Mobile, and it suits a first song. `View › Track dock` shows a dock under the timeline for the selected track, with the `Effects`, `Instrument`, `Keyboard` and `Editor` tabs. In this workflow, the `Help` menu has `First-song tour` and `Welcome screen...`, which offers a seven-step first song, a demo song or an empty project. See [Simple layout](/wiki/simple-layout/).
+`View › Layout › Simple (BandLab)` is one window with the tracks and the timeline, in the style of BandLab and FL Studio Mobile, and it suits a first song. `View › Track dock` shows a dock under the timeline for the selected track, with the `Effects`, `Instrument`, `Keyboard` and `Editor` tabs. In this workflow, the `Help` menu has `First-song tour` and `Welcome screen...`, which offers a seven-step first song, a demo song or an empty project. See [Simple layout](/wiki/simple-layout/).
 
 `Lyrics`, `Notes` and `Reference match...` in the `View` menu, and `Clean voice` in a Mixer insert's menu, are there in every layout. In the Simple layout, `Clean voice` is in a track's menu too.
 
 ## Switch back
 
-Choose `View › Layout style › Pattern layout (default)`. The window layout you had in the Pattern layout comes back, and the automation lanes return to the setting they had before. The clips in the grid stay in the project.
+Choose `View › Layout › Pattern (FL Studio)`. The window layout you had in the Pattern layout comes back, and the automation lanes return to the setting they had before. The clips in the grid stay in the project.
 
 ## Good to know
 

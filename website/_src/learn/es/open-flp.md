@@ -1,12 +1,12 @@
 ---
-source: f015d99f56
+source: 211b1afa09
 ---
 ## Abre el .flp
 
 ![Archivo › Abrir...](/assets/img/learn/open-flp-1.webp)
 
 1. Elige `Archivo › Abrir...` (`Ctrl+O`), o arrastra el `.flp` a la ventana.
-2. Selecciona el proyecto. LYNX SHARE encuentra sus plugins y samples y lo abre. En el Diseño Pattern (`Ver › Estilo de diseño`) se ve como se veía en FL Studio; abrir un archivo no cambia el diseño.
+2. Selecciona el proyecto. LYNX SHARE encuentra sus plugins y samples y lo abre. En el Diseño Pattern (`Ver › Diseño`) se ve como se veía en FL Studio; abrir un archivo no cambia el diseño.
 3. No hace falta tener FL Studio, y el archivo `.flp` nunca se modifica.
 
 ## Qué se trae

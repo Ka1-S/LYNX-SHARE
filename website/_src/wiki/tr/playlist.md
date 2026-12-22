@@ -1,5 +1,5 @@
 ---
-source: 76d8d7206a
+source: 26a1c34449
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![İzlerde kliplerle Playlist](/assets/img/playlist.webp)
@@ -147,7 +147,7 @@ Araç çubuğundaki aranjman kutusu aranjmanlar arasında geçiş yapar. Bir pro
 ## Bilmekte fayda var
 
 - Playlist yalnızca Song modunda duyulur. Pattern modunda `Space`, izlerde ne olursa olsun geçerli pattern'i çalar.
-- `Görünüm › Yerleşim stili › Klip başlatma iş akışı`, Playlist'in yanına bir klip ve sahne gridi ekler. İsteğe bağlıdır. Bkz. [Yerleşimler](/wiki/layouts/).
+- `Görünüm › Yerleşim › Klip başlatma (Ableton Live)`, Playlist'in yanına bir klip ve sahne gridi ekler. İsteğe bağlıdır. Bkz. [Yerleşimler](/wiki/layouts/).
 - Tek bir kontrolde üst üste binen birkaç otomasyon klibi varsa hangisinin çalacağı seçimi FL Studio'dan farklı olabilir (0.1.25 sürüm notları).
 - FL Studio'daki gibi bir pattern aynı anda tek bir klipten çalar. Aynı pattern'in sonraki bir klibi, herhangi bir izde başladığında, önceki klip oradan sonra yeni nota başlatmaz. Farklı pattern'lerin klipleri birlikte çalar. Bu, yeni projelerde ve FL Studio projelerinde geçerlidir. 0.1.27'den önce kaydedilmiş bir .lynx projesi her klibi tam olarak çalmaya devam eder.
 - Bağlı bir MIDI kontrolcüsüyle taşınan tempo ses kliplerini yeniden boyutlandırmaz.

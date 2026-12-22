@@ -1,11 +1,11 @@
 ---
-source: 7f57110df8
+source: b57760f791
 ---
 ## Le Channel Rack
 
 ![Le Channel Rack : une ligne par son, une case par pas](/assets/img/learn/pattern-tour-1.webp)
 
-1. Sur la carte de bienvenue, cliquez sur `FL Studio`, ou choisissez `Vue › Style de disposition › Disposition Pattern (par défaut)`. Le Channel Rack (`F6`) affiche les canaux de départ : Kick, Clap, Hat, Snare et Synth.
+1. Sur la carte de bienvenue, cliquez sur `FL Studio`, ou choisissez `Vue › Disposition › Pattern (FL Studio)`. Le Channel Rack (`F6`) affiche les canaux de départ : Kick, Clap, Hat, Snare et Synth.
 2. Chaque ligne est un son et chaque case est un pas (une double croche). Cliquez sur une case pour ajouter un coup, cliquez de nouveau pour le retirer.
 3. Une grosse caisse sur les pas 1, 5, 9 et 13, un clap sur 5 et 13 et des charleys entre les deux forment un beat de base.
 4. Appuyez sur Lecture (ou sur la barre d'espace). En mode Pattern, le pattern boucle.

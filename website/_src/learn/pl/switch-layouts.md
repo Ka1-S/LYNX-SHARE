@@ -1,5 +1,5 @@
 ---
-source: d1745d3bfa
+source: 0c36153d91
 ---
 ## Wybierz, skąd przychodzisz
 
@@ -16,10 +16,10 @@ source: d1745d3bfa
 
 ## Przełącz układ
 
-![Widok › Styl układu](/assets/img/learn/switch-layouts-2.webp)
+![Widok › Układ](/assets/img/learn/switch-layouts-2.webp)
 
-1. Wybierz `Widok › Styl układu`.
-2. Wskaż `Układ Pattern (domyślnie)`, `Układ z uruchamianiem klipów` albo `Prosty układ`.
+1. Kliknij przycisk układu obok menu albo wybierz `Widok › Układ`.
+2. Wskaż `Pattern (FL Studio)`, `Uruchamianie klipów (Ableton Live)` albo `Prosty (BandLab)`.
 3. Zmienia się okno, projekt nie. Gotowy beat jest teraz patternem w Channel Rack i klipem w Playlist.
 
 ![Ten sam utwór w układzie Pattern](/assets/img/learn/switch-layouts-3.webp)
@@ -28,7 +28,7 @@ source: d1745d3bfa
 
 ![Ten sam utwór w układzie Clip-launch](/assets/img/learn/switch-layouts-4.webp)
 
-1. Wybierz `Widok › Styl układu › Układ z uruchamianiem klipów`.
+1. Wybierz `Widok › Układ › Uruchamianie klipów (Ableton Live)`.
 2. Ścieżki Playlist to kolumny siatki klipów, a aranżacja jest obok.
 3. Naciśnij Play. Wszystkie trzy układy odtwarzają i zapisują ten sam projekt.
 

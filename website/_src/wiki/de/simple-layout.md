@@ -1,8 +1,8 @@
 ---
-source: dea6d01e6d
+source: 0b1a9d85e2
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-`Ansicht › Layout-Stil › Einfacher Arbeitsablauf` zeigt ein Fenster mit den Spuren und der Zeitleiste. Es verbindet den zugänglichen Ein-Fenster-Stil von BandLab mit der Arbeitsweise von FL Studio Mobile (Spuren, Loops, Pads und schnelle Aufnahme) und eignet sich für einen ersten Song. FL-Studio-Mobile-Projekte (`.flm`) öffnen sich darin, wie in den anderen Layouts. Beim ersten Start öffnet die Willkommenskarte es, wenn du sagst, dass du von BandLab, FL Studio Mobile, GarageBand oder einer anderen Timeline-DAW kommst oder neu im Musikmachen bist.
+`Ansicht › Layout › Einfach (BandLab)` zeigt ein Fenster mit den Spuren und der Zeitleiste. Es verbindet den zugänglichen Ein-Fenster-Stil von BandLab mit der Arbeitsweise von FL Studio Mobile (Spuren, Loops, Pads und schnelle Aufnahme) und eignet sich für einen ersten Song. FL-Studio-Mobile-Projekte (`.flm`) öffnen sich darin, wie in den anderen Layouts. Beim ersten Start öffnet die Willkommenskarte es, wenn du sagst, dass du von BandLab, FL Studio Mobile, GarageBand oder einer anderen Timeline-DAW kommst oder neu im Musikmachen bist.
 
 ## Was drin ist
 

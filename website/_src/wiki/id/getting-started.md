@@ -1,8 +1,8 @@
 ---
-source: a82c560f81
+source: fc90e6154e
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-LYNX SHARE adalah DAW gratis dan open-source untuk Windows, macOS, dan Linux dengan tiga layout dalam satu program. Bawaannya adalah alur kerja FL Studio: kamu memprogram pattern di Channel rack dan Piano roll, menyusunnya di Playlist, dan memixnya di Mixer. Clip-launch layout meluncurkan clip dan scene dari sebuah grid, bergaya Ableton Live, dan Simple layout memadukan gaya satu jendela BandLab yang mudah didekati dengan cara kerja FL Studio Mobile. `Tampilan › Gaya tata letak` beralih di antaranya kapan saja. Program ini membuka proyek FL Studio (`.flp`), set Ableton Live (`.als`), proyek FL Studio Mobile (`.flm`), file DAWproject, proyek GarageBand dan BandLab, serta modul tracker, mengekspor `.flp`, `.als`, `.dawproject`, dan `.flm`, dan menyimpan format `.lynx` miliknya sendiri.
+LYNX SHARE adalah DAW gratis dan open-source untuk Windows, macOS, dan Linux dengan tiga layout dalam satu program. Bawaannya adalah alur kerja FL Studio: kamu memprogram pattern di Channel rack dan Piano roll, menyusunnya di Playlist, dan memixnya di Mixer. Clip-launch layout meluncurkan clip dan scene dari sebuah grid, bergaya Ableton Live, dan Simple layout memadukan gaya satu jendela BandLab yang mudah didekati dengan cara kerja FL Studio Mobile. `Tampilan › Tata letak` beralih di antaranya kapan saja. Program ini membuka proyek FL Studio (`.flp`), set Ableton Live (`.als`), proyek FL Studio Mobile (`.flm`), file DAWproject, proyek GarageBand dan BandLab, serta modul tracker, mengekspor `.flp`, `.als`, `.dawproject`, dan `.flm`, dan menyimpan format `.lynx` miliknya sendiri.
 
 Ini masih beta. Harap maklum jika ada bug, dan simpan sesering mungkin.
 

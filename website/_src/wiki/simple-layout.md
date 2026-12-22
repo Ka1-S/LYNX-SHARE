@@ -3,7 +3,7 @@ title: Simple layout
 summary: One window with tracks, loops, pads and quick recording, in the style of BandLab and FL Studio Mobile.
 status: short
 ---
-`View › Layout style › Simple layout` shows one window with the tracks and the timeline. It mixes BandLab's approachable one-window style with FL Studio Mobile's way of working (tracks, loops, pads and quick recording), and it suits a first song. FL Studio Mobile projects (`.flm`) open in it, as in the other layouts. At the first start, the welcome card opens it when you say you are coming from BandLab, FL Studio Mobile, GarageBand or another timeline DAW, or are new to making music.
+`View › Layout › Simple (BandLab)` shows one window with the tracks and the timeline. It mixes BandLab's approachable one-window style with FL Studio Mobile's way of working (tracks, loops, pads and quick recording), and it suits a first song. FL Studio Mobile projects (`.flm`) open in it, as in the other layouts. At the first start, the welcome card opens it when you say you are coming from BandLab, FL Studio Mobile, GarageBand or another timeline DAW, or are new to making music.
 
 ## What is in it
 

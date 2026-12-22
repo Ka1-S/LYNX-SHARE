@@ -1,5 +1,5 @@
 ---
-source: 5ed70c7dab
+source: 27f2d208ae
 ---
 ## Pattern o tracce
 
@@ -12,7 +12,7 @@ source: 5ed70c7dab
 
 ![La Modalità solo tracce nei LYNX extras](/assets/img/learn/track-only-2.webp)
 
-1. Apri `Opzioni › Extra di LYNX...`, premi `Ctrl+F` e scrivi "track-only", poi clicca sull'interruttore. Anche `Vista › Stile del layout` ce l'ha.
+1. Apri `Opzioni › Extra di LYNX...`, premi `Ctrl+F` e scrivi "track-only", poi clicca sull'interruttore. Anche `Vista › Layout` ce l'ha.
 2. LYNX offre a ogni strumento una traccia tutta sua: clicca `Sì`. Un solo annulla lo riporta indietro.
 
 ## Disegna clip sulle tracce

@@ -1,11 +1,11 @@
 ---
-source: 1374827d79
+source: bcaa7a680d
 ---
 ## 格狀介面和編排
 
 ![片段啟動版面：片段格狀介面和編排並排顯示](/assets/img/learn/clip-launch-tour-1.webp)
 
-1. 在歡迎卡片上點擊 `Ableton Live 或 Bitwig`，或選擇 `檢視 › 版面樣式 › 片段啟動工作流程`。
+1. 在歡迎卡片上點擊 `Ableton Live 或 Bitwig`，或選擇 `檢視 › 版面 › 片段啟動（Ableton Live）`。
 2. 播放清單的音軌是片段格狀介面的欄，每一列是一個場景。編排檢視在右側。
 3. 這裡我們開啟 LYNX 的一首示範歌曲（`檔案 › 從範本新增`，或開始頁面）。它的編排有三個段落：Intro、Verse 和 Hook。
 

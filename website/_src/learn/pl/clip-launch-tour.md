@@ -1,11 +1,11 @@
 ---
-source: 1374827d79
+source: bcaa7a680d
 ---
 ## Siatka i aranżacja
 
 ![Układ Clip-launch: siatka klipów i aranżacja obok siebie](/assets/img/learn/clip-launch-tour-1.webp)
 
-1. Na karcie powitalnej kliknij `Ableton Live lub Bitwig` albo wybierz `Widok › Styl układu › Układ z uruchamianiem klipów`.
+1. Na karcie powitalnej kliknij `Ableton Live lub Bitwig` albo wybierz `Widok › Układ › Uruchamianie klipów (Ableton Live)`.
 2. Ścieżki Playlist to kolumny siatki klipów, a każdy wiersz to scena. Aranżacja jest po prawej.
 3. Tutaj otwieramy jeden z utworów demo LYNX (`Plik › Nowy z szablonu` albo strona startowa). Jego aranżacja ma trzy sekcje: Intro, Verse i Hook.
 

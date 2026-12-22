@@ -1,5 +1,5 @@
 ---
-source: 9f3db1c1e6
+source: 9eadf322f7
 ---
 ## Wähle das Einfache Layout
 
@@ -8,7 +8,7 @@ source: 9f3db1c1e6
 1. Starte LYNX SHARE. Beim ersten Mal fragt eine Willkommenskarte, woher du kommst.
 2. Klicke auf `BandLab, FL Studio Mobile oder GarageBand`. Das Fenster wechselt zum Einfachen Layout, und ein Starter-Beat liegt auf einer Drums-Spur.
 
-Ohne die Karte wähle `Ansicht › Layout-Stil › Einfacher Arbeitsablauf`, klicke auf `+ Spur hinzufügen`, dann auf `Drums`, und such einen der Starter-Beats aus. Dasselbe Menü wechselt jederzeit das Layout. Das Projekt bleibt, wie es ist.
+Ohne die Karte wähle `Ansicht › Layout › Einfach (BandLab)`, klicke auf `+ Spur hinzufügen`, dann auf `Drums`, und such einen der Starter-Beats aus. Dasselbe Menü wechselt jederzeit das Layout. Das Projekt bleibt, wie es ist.
 
 ## Spiele den Beat ab
 

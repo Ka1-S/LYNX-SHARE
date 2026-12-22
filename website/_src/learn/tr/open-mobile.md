@@ -1,5 +1,5 @@
 ---
-source: 34cd5eb731
+source: 31f1392ea3
 ---
 ## Şarkıyı açın
 
@@ -12,7 +12,7 @@ source: 34cd5eb731
 
 ![Basit yerleşimde şarkı](/assets/img/learn/open-mobile-2.webp)
 
-- Şarkı her enstrüman için bir iz, tempo, pattern'ler veya bölgeler ve miks ile birlikte açılır. Basit yerleşimde (`Görünüm › Yerleşim stili`) telefon uygulamasına en yakın görünür; bir dosya açmak yerleşimi değiştirmez.
+- Şarkı her enstrüman için bir iz, tempo, pattern'ler veya bölgeler ve miks ile birlikte açılır. Basit yerleşimde (`Görünüm › Yerleşim`) telefon uygulamasına en yakın görünür; bir dosya açmak yerleşimi değiştirmez.
 - Duymak için Play'e basın.
 - Düzenlemek için bir ize tıklayın; zaman çizelgesinin altındaki dock'ta açılır.
 

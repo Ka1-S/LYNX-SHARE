@@ -1,11 +1,11 @@
 ---
-source: 7f57110df8
+source: b57760f791
 ---
 ## O Channel Rack
 
 ![O Channel Rack: uma linha por som, um quadrado por passo](/assets/img/learn/pattern-tour-1.webp)
 
-1. No cartão de boas-vindas, clique em `FL Studio`, ou escolha `Exibir › Estilo de layout › Layout Pattern (padrão)`. O Channel Rack (`F6`) mostra os canais iniciais: Kick, Clap, Hat, Snare e Synth.
+1. No cartão de boas-vindas, clique em `FL Studio`, ou escolha `Exibir › Layout › Pattern (FL Studio)`. O Channel Rack (`F6`) mostra os canais iniciais: Kick, Clap, Hat, Snare e Synth.
 2. Cada linha é um som e cada quadrado é um passo (uma semicolcheia). Clique num quadrado para adicionar uma batida e clique de novo para tirá-la.
 3. Um bumbo nos passos 1, 5, 9 e 13, uma palma no 5 e no 13 e hi-hats no meio formam uma batida básica.
 4. Aperte Play (ou a barra de espaço). No modo Pattern, o pattern toca em loop.

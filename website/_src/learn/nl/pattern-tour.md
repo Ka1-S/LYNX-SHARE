@@ -1,11 +1,11 @@
 ---
-source: 7f57110df8
+source: b57760f791
 ---
 ## Het Channel Rack
 
 ![Het Channel Rack: één rij per geluid, één vakje per stap](/assets/img/learn/pattern-tour-1.webp)
 
-1. Klik op de welkomstkaart op `FL Studio`, of kies `Beeld › Lay-outstijl › Pattern-lay-out (standaard)`. Het Channel Rack (`F6`) toont de startkanalen: Kick, Clap, Hat, Snare en Synth.
+1. Klik op de welkomstkaart op `FL Studio`, of kies `Beeld › Lay-out › Pattern (FL Studio)`. Het Channel Rack (`F6`) toont de startkanalen: Kick, Clap, Hat, Snare en Synth.
 2. Elke rij is een geluid en elk vakje is een stap (een zestiende noot). Klik op een vakje om een slag toe te voegen, klik er nog eens op om hem te verwijderen.
 3. Een kick op stap 1, 5, 9 en 13, een clap op 5 en 13 en hi-hats ertussen vormen een basisbeat.
 4. Druk op Afspelen (of de spatiebalk). In de Pattern-modus herhaalt het pattern zich.

@@ -1,5 +1,5 @@
 ---
-source: 5ed70c7dab
+source: 27f2d208ae
 ---
 ## Patterny czy ścieżki
 
@@ -12,7 +12,7 @@ source: 5ed70c7dab
 
 ![Tryb tylko ścieżek w dodatkach LYNX](/assets/img/learn/track-only-2.webp)
 
-1. Otwórz `Opcje › Dodatki LYNX...`, naciśnij `Ctrl+F`, wpisz „track-only” i kliknij przełącznik. Ma go też `Widok › Styl układu`.
+1. Otwórz `Opcje › Dodatki LYNX...`, naciśnij `Ctrl+F`, wpisz „track-only” i kliknij przełącznik. Ma go też `Widok › Układ`.
 2. LYNX proponuje każdemu instrumentowi własną ścieżkę: kliknij `Tak`. Jeden krok cofania przywraca stan sprzed.
 
 ## Rysuj klipy na ścieżkach

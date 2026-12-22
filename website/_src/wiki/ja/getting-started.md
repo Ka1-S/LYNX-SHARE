@@ -1,8 +1,8 @@
 ---
-source: a82c560f81
+source: fc90e6154e
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-LYNX SHAREは、Windows、macOS、Linuxで使える無料のオープンソースDAWで、1つのプログラムに3つのレイアウトがあります。既定はFL Studioのワークフローです。チャンネルラックとピアノロールでパターンを打ち込み、プレイリストでアレンジし、ミキサーでミックスします。クリップ起動レイアウトは、Ableton Live風にグリッドからクリップとシーンを起動し、シンプルレイアウトは、BandLabの親しみやすい1ウィンドウのスタイルにFL Studio Mobileの作り方を組み合わせています。`表示 › レイアウトスタイル` でいつでも切り替えられます。FL Studioのプロジェクト (`.flp`)、Ableton Liveのセット (`.als`)、FL Studio Mobileのプロジェクト (`.flm`)、DAWprojectファイル、GarageBandとBandLabのプロジェクト、トラッカーモジュールを開け、`.flp`、`.als`、`.dawproject`、`.flm` に書き出し、独自の `.lynx` 形式で保存します。
+LYNX SHAREは、Windows、macOS、Linuxで使える無料のオープンソースDAWで、1つのプログラムに3つのレイアウトがあります。既定はFL Studioのワークフローです。チャンネルラックとピアノロールでパターンを打ち込み、プレイリストでアレンジし、ミキサーでミックスします。クリップ起動レイアウトは、Ableton Live風にグリッドからクリップとシーンを起動し、シンプルレイアウトは、BandLabの親しみやすい1ウィンドウのスタイルにFL Studio Mobileの作り方を組み合わせています。`表示 › レイアウト` でいつでも切り替えられます。FL Studioのプロジェクト (`.flp`)、Ableton Liveのセット (`.als`)、FL Studio Mobileのプロジェクト (`.flm`)、DAWprojectファイル、GarageBandとBandLabのプロジェクト、トラッカーモジュールを開け、`.flp`、`.als`、`.dawproject`、`.flm` に書き出し、独自の `.lynx` 形式で保存します。
 
 ベータ版です。バグがあることを前提に、こまめに保存してください。
 

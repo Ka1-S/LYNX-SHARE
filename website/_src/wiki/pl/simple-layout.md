@@ -1,8 +1,8 @@
 ---
-source: dea6d01e6d
+source: 0b1a9d85e2
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-`Widok › Styl układu › Prosty układ` pokazuje jedno okno ze ścieżkami i osią czasu. Łączy przystępny, jednookienkowy styl BandLab ze sposobem pracy FL Studio Mobile (ścieżki, pętle, pady i szybkie nagrywanie) i dobrze nadaje się na pierwszy utwór. Otwierają się w nim projekty FL Studio Mobile (`.flm`), tak jak w pozostałych układach. Przy pierwszym uruchomieniu karta powitalna otwiera go, gdy powiesz, że przychodzisz z BandLab, FL Studio Mobile, GarageBand lub innego DAW-a z osią czasu albo dopiero zaczynasz tworzyć muzykę.
+`Widok › Układ › Prosty (BandLab)` pokazuje jedno okno ze ścieżkami i osią czasu. Łączy przystępny, jednookienkowy styl BandLab ze sposobem pracy FL Studio Mobile (ścieżki, pętle, pady i szybkie nagrywanie) i dobrze nadaje się na pierwszy utwór. Otwierają się w nim projekty FL Studio Mobile (`.flm`), tak jak w pozostałych układach. Przy pierwszym uruchomieniu karta powitalna otwiera go, gdy powiesz, że przychodzisz z BandLab, FL Studio Mobile, GarageBand lub innego DAW-a z osią czasu albo dopiero zaczynasz tworzyć muzykę.
 
 ## Co w nim jest
 

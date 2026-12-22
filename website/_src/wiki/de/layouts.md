@@ -1,15 +1,15 @@
 ---
-source: 686cbe39d7
+source: fbeb7f84ed
 ---
 ![Der Clip-Start-Arbeitsablauf: links ein Raster aus Clips und Szenen, rechts die Auswahl und die Playlist](/assets/img/cliplaunch.webp)
 
-`Ansicht › Layout-Stil` hat drei Einträge: `Pattern-Arbeitsablauf (Standard)`, `Clip-Start-Arbeitsablauf` und `Einfacher Arbeitsablauf`. Dieselbe Wahl gibt es unter `Optionen › Allgemeine Einstellungen`, im Bereich Arbeitsablauf. Die Wahl bleibt erhalten, wenn du das Programm schließt. Beim ersten Start von LYNX SHARE fragt eine Willkommenskarte, woher du kommst, und wählt das passende Layout.
+Wechsle mit der Layout-Schaltfläche neben den Menüs oder über `Ansicht › Layout`, die erste Zeile im Menü Ansicht, die das aktuelle Layout anzeigt (z. B. `Layout: Pattern`). Beide bieten `Pattern (FL Studio)`, `Clip-Start (Ableton Live)` und `Einfach (BandLab)`. Dieselbe Wahl gibt es unter `Optionen › Allgemeine Einstellungen`, im Bereich Arbeitsablauf. Die Wahl bleibt erhalten, wenn du das Programm schließt. Beim ersten Start von LYNX SHARE fragt eine Willkommenskarte, woher du kommst, und wählt das passende Layout.
 
 Der Pattern-Arbeitsablauf, der Standard, arbeitet so wie FL Studio: Channel Rack, Patterns, Piano Roll, Playlist und Mixer. Der Clip-Start-Arbeitsablauf im Stil von Ableton Live ergänzt neben der Playlist ein Clip-Raster mit Szenen, einen Session-Mixer sowie die Clip- und Geräteansicht; Patterns und das Channel Rack bleiben verfügbar. Der Einfache Arbeitsablauf verbindet den zugänglichen Ein-Fenster-Stil von BandLab mit der Arbeitsweise von FL Studio Mobile: Spuren und Zeitleiste, Loops, Pads und schnelle Aufnahme. Ein Wechsel verschiebt nur die Fenster: Das Projekt bleibt dasselbe.
 
 ## Clips im Raster starten
 
-1. Wähle `Ansicht › Layout-Stil › Clip-Start-Arbeitsablauf`. Das Clip-Raster erscheint neben der Playlist.
+1. Wähle `Ansicht › Layout › Clip-Start (Ableton Live)`. Das Clip-Raster erscheint neben der Playlist.
 2. Klicke mit rechts auf einen leeren Slot, wähle `Pattern hier einfügen` und such ein Pattern aus. Ein Doppelklick auf einen leeren Slot legt das aktuelle Pattern dorthin.
 3. Klicke auf das Dreieck links vom Clip, um ihn zu starten. Steht der Transport still, startet er.
 4. Klicke in der Spalte `Szenen` auf das Dreieck einer Szene, um jeden Clip in dieser Zeile zu starten.
@@ -64,13 +64,13 @@ Das Slot-Menü hat außerdem zwei Optionen für das ganze Raster: `Spuren beim S
 
 ## Der Einfache Arbeitsablauf
 
-`Ansicht › Layout-Stil › Einfacher Arbeitsablauf` ist ein Fenster mit den Spuren und der Zeitleiste, im Stil von BandLab und FL Studio Mobile, und eignet sich für einen ersten Song. `Ansicht › Spur-Dock` zeigt unter der Zeitleiste ein Dock für die gewählte Spur, mit den Tabs `Effekte`, `Instrument`, `Tastatur` und `Editor`. In diesem Arbeitsablauf hat das Menü `Hilfe` die Einträge `Tour zum ersten Song` und `Willkommensbildschirm...`, die einen ersten Song in sieben Schritten, einen Demo-Song oder ein leeres Projekt anbieten. Siehe [Einfaches Layout](/wiki/simple-layout/).
+`Ansicht › Layout › Einfach (BandLab)` ist ein Fenster mit den Spuren und der Zeitleiste, im Stil von BandLab und FL Studio Mobile, und eignet sich für einen ersten Song. `Ansicht › Spur-Dock` zeigt unter der Zeitleiste ein Dock für die gewählte Spur, mit den Tabs `Effekte`, `Instrument`, `Tastatur` und `Editor`. In diesem Arbeitsablauf hat das Menü `Hilfe` die Einträge `Tour zum ersten Song` und `Willkommensbildschirm...`, die einen ersten Song in sieben Schritten, einen Demo-Song oder ein leeres Projekt anbieten. Siehe [Einfaches Layout](/wiki/simple-layout/).
 
 `Text`, `Noten` und `Referenzabgleich...` im Menü `Ansicht` sowie `Klare Stimme` im Menü eines Mixer-Inserts gibt es in jedem Layout. Im Einfachen Arbeitsablauf ist `Klare Stimme` auch im Menü einer Spur zu finden.
 
 ## Zurückwechseln
 
-Wähle `Ansicht › Layout-Stil › Pattern-Arbeitsablauf (Standard)`. Das Fensterlayout, das du im Pattern-Arbeitsablauf hattest, kommt zurück, und die Automationsspuren gehen auf ihre frühere Einstellung zurück. Die Clips im Raster bleiben im Projekt.
+Wähle `Ansicht › Layout › Pattern (FL Studio)`. Das Fensterlayout, das du im Pattern-Arbeitsablauf hattest, kommt zurück, und die Automationsspuren gehen auf ihre frühere Einstellung zurück. Die Clips im Raster bleiben im Projekt.
 
 ## Gut zu wissen
 

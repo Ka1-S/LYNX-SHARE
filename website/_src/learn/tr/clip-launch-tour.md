@@ -1,11 +1,11 @@
 ---
-source: 1374827d79
+source: bcaa7a680d
 ---
 ## Izgara ve aranjman
 
 ![Klip başlatma yerleşimi: klip ızgarası ve aranjman yan yana](/assets/img/learn/clip-launch-tour-1.webp)
 
-1. Karşılama kartında `Ableton Live veya Bitwig` düğmesine tıklayın ya da `Görünüm › Yerleşim stili › Klip başlatma iş akışı` yolunu seçin.
+1. Karşılama kartında `Ableton Live veya Bitwig` düğmesine tıklayın ya da `Görünüm › Yerleşim › Klip başlatma (Ableton Live)` yolunu seçin.
 2. Playlist'in izleri klip ızgarasının sütunlarıdır; her satır bir sahnedir. Aranjman sağda durur.
 3. Burada LYNX'in demo şarkılarından birini açıyoruz (`Dosya › Şablondan yeni` ya da başlangıç sayfası). Aranjmanında üç bölüm var: Intro, Verse ve Hook.
 

@@ -7,7 +7,7 @@ summary: Open a .flp: patterns, Playlist, channels and Mixer come over, and FL S
 ![File › Open...](/assets/img/learn/open-flp-1.webp)
 
 1. Choose `File › Open...` (`Ctrl+O`), or drop the `.flp` on the window.
-2. Pick the project. LYNX SHARE finds its plugins and samples, then opens it. In the Pattern layout (`View › Layout style`) it looks as it did in FL Studio; opening a file doesn't change the layout.
+2. Pick the project. LYNX SHARE finds its plugins and samples, then opens it. In the Pattern layout (`View › Layout`) it looks as it did in FL Studio; opening a file doesn't change the layout.
 3. FL Studio itself is not needed, and the `.flp` file is never changed.
 
 ## What comes over

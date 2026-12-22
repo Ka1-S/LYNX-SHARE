@@ -1,5 +1,5 @@
 ---
-source: 87922c9b71
+source: 619d0ae31a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Clip-launch düzeni: Playlist'in yanında sahneli bir klip gridi](/assets/img/cliplaunch.webp)
@@ -10,7 +10,7 @@ Bu sayfa Bitwig Studio kullanıcıları için de geçerlidir: klip gridi aynı �
 
 ## İlk adımlarınız
 
-1. **Düzeni seçin.** LYNX SHARE ilk açıldığında bir karşılama kartı nereden geldiğinizi sorar. `Ableton Live veya Bitwig` düğmesine tıklayın: Clip-launch düzeni açılır. Daha sonra `Görünüm › Yerleşim stili › Klip başlatma iş akışı` istediğiniz zaman ona geçirir.
+1. **Düzeni seçin.** LYNX SHARE ilk açıldığında bir karşılama kartı nereden geldiğinizi sorar. `Ableton Live veya Bitwig` düğmesine tıklayın: Clip-launch düzeni açılır. Daha sonra `Görünüm › Yerleşim › Klip başlatma (Ableton Live)` istediğiniz zaman ona geçirir.
 2. **Bir slotu doldurun.** Browser'dan bir sample'ı veya pattern'i bir slota sürükleyin ya da boş bir slota sağ tıklayıp `Buraya bir pattern koy` seçeneğini seçin.
 3. **Başlatın.** Bir klibin solundaki üçgene ya da tüm satırı başlatmak için `Sahneler` sütunundaki bir sahnenin üçgenine tıklayın. Ya da `.als` set'lerinizden birini açın (aşağıda).
 
@@ -24,11 +24,11 @@ Live'dan farklı olanlar:
 ## Bir Live set'i açma
 
 1. `Dosya › Aç...` (`Ctrl+O`) komutunu seçin ve `.als` dosyasını seçin. Live 11 ve Live 12 ile kaydedilmiş set'ler okunur.
-2. Set'in Session klipleri ve sahnelerinin gittiği klip gridiyle çalışmak için `Görünüm › Yerleşim stili › Klip başlatma iş akışı` komutunu seçin.
+2. Set'in Session klipleri ve sahnelerinin gittiği klip gridiyle çalışmak için `Görünüm › Yerleşim › Klip başlatma (Ableton Live)` komutunu seçin.
 3. Gridi, Playlist'i ya da ikisini birden göstermek için Playlist'in başlık çubuğundaki `Grid / Both / Song` anahtarını kullanın.
 4. `Dosya › Kaydet` komutunu seçin. Bir `.lynx` dosyasının nereye yazılacağını sorar. `.als` değişmez.
 
-`Görünüm › Yerleşim stili › Pattern iş akışı (varsayılan)` geri döner. Aynı seçenek `Seçenekler › Genel ayarlar...` içindedir. Pattern'ler ve Channel Rack her iki düzende de kullanılabilir kalır.
+`Görünüm › Yerleşim › Pattern (FL Studio)` geri döner. Aynı seçenek `Seçenekler › Genel ayarlar...` içindedir. Pattern'ler ve Channel Rack her iki düzende de kullanılabilir kalır.
 
 ## Neyin karşılığı ne
 

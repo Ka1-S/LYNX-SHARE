@@ -1,5 +1,5 @@
 ---
-source: 87922c9b71
+source: 619d0ae31a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La disposition par lancement de clips : une grille de clips avec des scènes à côté de la Playlist](/assets/img/cliplaunch.webp)
@@ -10,7 +10,7 @@ Cette page convient aussi aux utilisateurs de Bitwig Studio : la grille de clips
 
 ## Vos premiers pas
 
-1. **Choisissez la disposition.** Au premier démarrage de LYNX SHARE, une carte de bienvenue demande d'où vous venez. Cliquez sur `Ableton Live ou Bitwig` : la disposition par lancement de clips s'ouvre. Plus tard, `Vue › Style de disposition › Disposition par lancement de clips` y bascule à tout moment.
+1. **Choisissez la disposition.** Au premier démarrage de LYNX SHARE, une carte de bienvenue demande d'où vous venez. Cliquez sur `Ableton Live ou Bitwig` : la disposition par lancement de clips s'ouvre. Plus tard, `Vue › Disposition › Lancement de clips (Ableton Live)` y bascule à tout moment.
 2. **Remplissez un slot.** Glissez un sample ou un pattern du Browser dans un slot, ou faites un clic droit sur un slot vide et choisissez `Placer un pattern ici`.
 3. **Lancez.** Cliquez sur le triangle à gauche d'un clip, ou sur le triangle d'une scène dans la colonne `Scènes` pour lancer toute la ligne. Ou ouvrez l'un de vos sets `.als` (ci-dessous).
 
@@ -24,11 +24,11 @@ Ce qui est différent de Live :
 ## Ouvrir un set Live
 
 1. Choisissez `Fichier › Ouvrir...` (`Ctrl+O`) et sélectionnez le `.als`. Les sets enregistrés par Live 11 et Live 12 sont lus.
-2. Choisissez `Vue › Style de disposition › Disposition par lancement de clips` pour travailler avec la grille de clips, où vont les clips Session et les scènes du set.
+2. Choisissez `Vue › Disposition › Lancement de clips (Ableton Live)` pour travailler avec la grille de clips, où vont les clips Session et les scènes du set.
 3. Utilisez le sélecteur `Grid / Both / Song` dans la barre de titre de la Playlist pour afficher la grille, la Playlist, ou les deux.
 4. Choisissez `Fichier › Enregistrer`. Il demande où écrire un fichier `.lynx`. Le `.als` n'est pas modifié.
 
-`Vue › Style de disposition › Disposition Pattern (par défaut)` revient en arrière. Le même choix se trouve dans `Options › Réglages généraux...`. Les patterns et le Channel Rack restent disponibles dans les deux dispositions.
+`Vue › Disposition › Pattern (FL Studio)` revient en arrière. Le même choix se trouve dans `Options › Réglages généraux...`. Les patterns et le Channel Rack restent disponibles dans les deux dispositions.
 
 ## Correspondances
 

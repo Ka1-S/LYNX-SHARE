@@ -1,5 +1,5 @@
 ---
-source: eb586aed65
+source: 8a54555c3e
 ---
 ![Demo projesiyle ana pencere: üstte araç çubuğu, solda Browser, arkada Playlist ve üzerinde yüzen Channel Rack](/assets/img/wiki/desktop.webp)
 
@@ -93,7 +93,7 @@ Araç rehberi komut paletinde de vardır (`?`). Bir tuşu yoktur, bu yüzden FL 
 - Bir şeyi taşıyana, yeniden boyutlandırana veya ayırana kadar, ana pencere boyut değiştirdikçe pencereler varsayılan yerlerine döner. Ondan sonra düzeniniz hatırlanır ve pencereyle birlikte ölçeklenir.
 - `F12` plugin, kanal ayarları ve araç pencerelerini kapatır. Beş ana pencereyi kapatmaz.
 - Yazı klavyesi piyanosu açıkken (`Ctrl+T`) harf tuşları nota çalar ve tek harfli kısayolların çoğu durdurulur.
-- `Görünüm › Yerleşim stili`, Pattern iş akışı (varsayılan) ile Playlist'in yanına bir klip ızgarası ekleyen Klip başlatma iş akışı arasında geçiş yapar.
+- `Görünüm › Yerleşim`, Pattern iş akışı (varsayılan) ile Playlist'in yanına bir klip ızgarası ekleyen Klip başlatma iş akışı arasında geçiş yapar.
 
 ## İlgili sayfalar
 

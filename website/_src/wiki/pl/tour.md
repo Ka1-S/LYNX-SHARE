@@ -1,5 +1,5 @@
 ---
-source: eb586aed65
+source: 8a54555c3e
 ---
 ![Główne okno z projektem demo: pasek narzędzi na górze, Browser po lewej, Playlist z tyłu i Channel Rack unoszący się nad nim](/assets/img/wiki/desktop.webp)
 
@@ -93,7 +93,7 @@ Przewodnik po narzędziach jest też w palecie poleceń (`?`). Nie ma klawisza, 
 - Dopóki niczego nie przesuniesz, nie zmienisz rozmiaru ani nie odłączysz, okna wracają na domyślne miejsca za każdym razem, gdy główne okno zmienia rozmiar. Potem Twój układ jest zapamiętywany i skaluje się razem z oknem.
 - `F12` zamyka okna pluginów, ustawień kanałów i narzędzi. Nie zamyka pięciu głównych okien.
 - Gdy pianino z klawiatury komputera jest włączone (`Ctrl+T`), klawisze liter grają nuty, a większość jednoliterowych skrótów jest wstrzymana.
-- `Widok › Styl układu` przełącza między układem Pattern (domyślnym) a układem z uruchamianiem klipów, który dodaje obok Playlisty siatkę klipów.
+- `Widok › Układ` przełącza między układem Pattern (domyślnym) a układem z uruchamianiem klipów, który dodaje obok Playlisty siatkę klipów.
 
 ## Powiązane
 

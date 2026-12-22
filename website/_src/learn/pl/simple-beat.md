@@ -1,5 +1,5 @@
 ---
-source: 9f3db1c1e6
+source: 9eadf322f7
 ---
 ## Wybierz Prosty układ
 
@@ -8,7 +8,7 @@ source: 9f3db1c1e6
 1. Uruchom LYNX SHARE. Za pierwszym razem karta powitalna pyta, skąd przychodzisz.
 2. Kliknij `BandLab, FL Studio Mobile lub GarageBand`. Okno przełącza się na Prosty układ, a na ścieżce Drums pojawia się gotowy beat.
 
-Bez karty wybierz `Widok › Styl układu › Prosty układ`, kliknij `+ Dodaj ścieżkę`, potem `Perkusja` i wybierz jeden z gotowych beatów. To samo menu przełącza układy w każdej chwili. Projekt zostaje taki, jaki jest.
+Bez karty wybierz `Widok › Układ › Prosty (BandLab)`, kliknij `+ Dodaj ścieżkę`, potem `Perkusja` i wybierz jeden z gotowych beatów. To samo menu przełącza układy w każdej chwili. Projekt zostaje taki, jaki jest.
 
 ## Odtwórz beat
 

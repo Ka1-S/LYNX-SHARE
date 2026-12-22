@@ -1,11 +1,11 @@
 ---
-source: 4d7ff13925
+source: 5b5bd8186e
 ---
 LYNX SHARE tiene tres diseños. Si vienes de Logic, Cubase, REAPER, Pro Tools o Studio One, empieza por el **Diseño simple con el Mixer a mano**: una pista por instrumento o voz en una línea de tiempo, como ya conoces. El Diseño Patrón, la forma de trabajar de FL Studio, está ahí para cuando quieras patrones.
 
 ## Tus primeros pasos
 
-1. **Elige el diseño.** La primera vez que arranca LYNX SHARE, una tarjeta de bienvenida pregunta de dónde vienes. Haz clic en `Logic, Cubase, REAPER, Pro Tools o Studio One`: el Diseño simple se abre en su tarjeta de nueva pista, y el Mixer aparece con tu primera pista. Más tarde, `Ver › Estilo de diseño › Diseño simple` cambia a él en cualquier momento, y `F9` abre el Mixer.
+1. **Elige el diseño.** La primera vez que arranca LYNX SHARE, una tarjeta de bienvenida pregunta de dónde vienes. Haz clic en `Logic, Cubase, REAPER, Pro Tools o Studio One`: el Diseño simple se abre en su tarjeta de nueva pista, y el Mixer aparece con tu primera pista. Más tarde, `Ver › Diseño › Simple (BandLab)` cambia a él en cualquier momento, y `F9` abre el Mixer.
 2. **Añade una pista.** `+ Añadir pista` ofrece `Voz / audio`, `Instrumento`, `Batería`, `Sampler`, `Guitarra / bajo`, `Importar` y `Loops`. Toca una pista de instrumento con las teclas del ordenador, el teclado en pantalla o un teclado MIDI.
 3. **Graba.** Elige tu dispositivo de audio en `Opciones › Configuración de audio...` y consulta [Graba tu voz](/learn/record-voice/).
 

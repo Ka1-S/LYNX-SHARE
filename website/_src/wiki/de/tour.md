@@ -1,5 +1,5 @@
 ---
-source: eb586aed65
+source: 8a54555c3e
 ---
 ![Das Hauptfenster mit dem Demo-Projekt: Werkzeugleiste oben, Browser links, dahinter die Playlist und darüber das schwebende Channel Rack](/assets/img/wiki/desktop.webp)
 
@@ -93,7 +93,7 @@ Der Werkzeug-Guide ist auch in der Befehlspalette (`?`). Er hat keine Taste, dam
 - Solange du nichts verschoben, in der Größe geändert oder abgelöst hast, nehmen die Fenster ihre Standardplätze wieder ein, sobald sich die Größe des Hauptfensters ändert. Danach wird deine Anordnung gemerkt und skaliert mit dem Fenster.
 - `F12` schließt die Fenster für Plugins, Kanaleinstellungen und Werkzeuge. Die fünf Hauptfenster schließt es nicht.
 - Solange das Tastaturklavier der Schreibtastatur an ist (`Ctrl+T`), spielen Buchstabentasten Noten, und die meisten Ein-Buchstaben-Kürzel ruhen.
-- `Ansicht › Layout-Stil` schaltet zwischen dem Pattern-Arbeitsablauf (Standard) und dem Clip-Start-Arbeitsablauf um, der neben der Playlist ein Clip-Raster hinzufügt.
+- `Ansicht › Layout` schaltet zwischen dem Pattern-Arbeitsablauf (Standard) und dem Clip-Start-Arbeitsablauf um, der neben der Playlist ein Clip-Raster hinzufügt.
 
 ## Verwandt
 
