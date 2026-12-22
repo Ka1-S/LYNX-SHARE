@@ -47,8 +47,9 @@
             for (const auto& l : copy.lost)
                 line += juce::String (l.text).contains ("fine pitch beyond") && l.sound ? 1 : 0;
             juce::String fines;
-            if (auto* ps = juce::JSON::parse (copy.json)["patterns"].getArray(); ps != nullptr && ! ps->isEmpty())
-                if (auto* ns = (*ps)[0]["notes"].getArray())
+            const auto root = juce::JSON::parse (copy.json); // (kept: the arrays below point into it)
+            if (auto* ps = root["patterns"].getArray(); ps != nullptr && ! ps->isEmpty())
+                if (auto* ns = ps->getReference (0)["notes"].getArray())
                     for (const auto& n : *ns)
                         fines << (n.size() > 6 ? n[6].toString() : juce::String ("0")) << " ";
             log << "     " << release << " copy fine pitch: " << fines << "\n";
