@@ -26,7 +26,7 @@ struct RecordedEvent
     float finePitch = 0.0f, modX = 0.5f, modY = 0.5f;
     // MPE stage 2 (issue #108, core/NoteCurves.h): −1 = a note's "on" / "off"; 0..2 = a NoteCurveLane — the held note
     // (channel, key)'s bend (`value` in cents) / timbre (0..1, Mod X law) / pressure (0..1) changed at `tick`. On an
-    // MPE note's "on", `value` = its whole bend in cents (finePitch is clamped to the piano roll's ±120).
+    // MPE note's "on", `value` = its whole bend in cents (finePitch is clamped to ±120, core/Mpe.h's finePitchOfCents).
     std::int8_t lane = -1;
     float value = 0.0f;
 };

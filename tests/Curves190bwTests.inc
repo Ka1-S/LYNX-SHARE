@@ -747,7 +747,7 @@ TEST (curves190ct_randomise_bipolar_off_moves_every_level_up)
                  + (u.start > p.notes[i].start);
         // pan moves as far as its bipolar draw, only to the right
         CHECK (std::abs (u.pan - std::abs (b.pan)) < 1e-6f);
-        CHECK (u.velocity <= 0.9f + 1e-6f && u.pan <= 1.0f && u.finePitch <= 60.0f + 1e-3f);
+        CHECK (u.velocity <= 0.9f + 1e-6f && u.pan <= 1.0f && u.finePitch <= 600.0f + 1e-3f); // (half of FL's ±1200-cent lane since round 191z, issue #540)
     }
     CHECK (wrong == 0);
     CHECK (moved >= 32 * 7 - 8);

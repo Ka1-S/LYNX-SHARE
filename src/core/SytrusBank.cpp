@@ -65,7 +65,9 @@ struct Sytrus
     std::array<Operator, 6> op;
     std::array<Filter, 3> filter;
     std::array<int, 81> fm {}, rm {}; // [row * 9 + column]
-    int master = 100, pitch = 0;
+    // (issue #539, round 191z: the main pitch at −12 semitones as FL's new Sytrus (its Plugin database state): an operator
+    // at ratio 1.0 plays the key's own pitch. At 0, as before, every preset played an octave above its design)
+    int master = 100, pitch = -12;
     int unison = 1, uniPan = 64, uniPitch = 24, uniPhase = 64;
     int chorus = 0;
     bool delay = false, reverb = false;
@@ -188,7 +190,9 @@ struct Sytrus
     {
         for (const int v : { 0, o.volume, o.pitchRange, 0, 0, 0, 0, 0, 0, 0 })
             s.i (v);
-        s.i ((int) std::lround (o.ratio * 20000.0f)), s.i (0), s.i (128);
+        // the ratio, the offset (Hz) and the NOISE knob (0…128; issue #539, round 191z: this was 128, full noise, so every
+        // operator of this bank played white noise instead of its waveform)
+        s.i ((int) std::lround (o.ratio * 20000.0f)), s.i (0), s.i (0);
         for (std::size_t h = 0; h < 256; ++h)
             s.f (o.table.empty() ? (h == 0 ? 1.0f : 0.0f) : h < o.table.size() ? o.table[h] : 0.0f);
         for (int h = 0; h < 256; ++h)

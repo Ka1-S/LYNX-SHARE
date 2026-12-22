@@ -14700,6 +14700,7 @@ countries: cn sg
 "Each Channel rack row can have its own step length (1/8, 1/8T, 1/16 5:4...): its steps are drawn at their real duration and its loop point counts them, so rows of different lengths and rates play against each other. Set it in the step-length column (shown with Advanced looping or once a row has a length) or the channel menu's Step length. FL Studio's rows all use 1/16; exports write the notes where they play. Its only switch is here." = "通道机架的每一行都可以有自己的步长（1/8、1/8T、1/16 5:4...）：它的步按实际时值绘制，循环点按这些步计数，因此长度和分割不同的行可以彼此交错演奏。在步长列（使用 Advanced looping 时或某行有自己的步长时显示）或通道菜单的“步长”中设置。FL Studio 的所有行都使用 1/16；导出时音符写在实际演奏的位置。它唯一的开关在这里。"
 "{0} Channel rack row(s) with their own step length get the usual 1/16 grid: their notes stay where they are and loops are written out as notes" = "{0} 个有自己步长的通道机架行改回通常的 1/16 网格：音符保持原位，循环写成音符"
 "{0} MP3 sample(s) play with the encoder's delay again (about 50 ms later)" = "{0} 个 MP3 采样重新带着编码器延迟播放（约晚 50 毫秒）"
+"{0} note(s) with a fine pitch beyond ±120 cents play at ±120 cents there" = "{0} 个微调音高超过 ±120 音分的音符在那里按 ±120 音分播放"
 "Dotted" = "附点"
 "Quintuplets (5 in the time of 4)" = "五连音（4 拍时值内 5 个）"
 "FL's step" = "FL 的步"

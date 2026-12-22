@@ -1023,7 +1023,7 @@ PitchCurveResult pitchCurves (const Song& song, const Flow& flow, int chn, std::
         const auto hi = std::max_element (list.begin(), list.end(), [] (const auto& a, const auto& b) { return a.second < b.second; })->second;
         if (hi - lo < 0.05f)
         {
-            // a constant: nothing, or the note's fine pitch (FL's −120…120 cents), else a one-point curve
+            // a constant: nothing, or the note's fine pitch (within ±120 cents, as before round 191z), else a one-point curve
             const auto cents = 0.5f * (lo + hi);
             if (std::abs (cents) < 0.05f)
                 continue;

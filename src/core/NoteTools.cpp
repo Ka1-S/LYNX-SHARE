@@ -1,4 +1,5 @@
 #include "core/NoteTools.h"
+#include "core/NoteFinePitch.h"
 #include "core/NoteRepeat.h"
 
 #include <algorithm>
@@ -143,7 +144,7 @@ float levelValue (const Note& n, Level level) noexcept
         case Level::velocity: return n.velocity;
         case Level::pan: return (n.pan + 1.0f) * 0.5f;
         case Level::release: return n.release;
-        case Level::finePitch: return (n.finePitch + 120.0f) / 240.0f;
+        case Level::finePitch: return finepitch::laneOf (n.finePitch); // (FL's lane: ±1200 cents, issue #540)
         case Level::modX: return n.modX;
         case Level::modY: return n.modY;
         case Level::notePitch: return (float) std::clamp (n.key, 0, 127) / 127.0f;
@@ -163,7 +164,7 @@ void setLevelValue (Note& n, Level level, float v) noexcept
         case Level::velocity: n.velocity = v; break;
         case Level::pan: n.pan = v * 2.0f - 1.0f; break;
         case Level::release: n.release = v; break;
-        case Level::finePitch: n.finePitch = v * 240.0f - 120.0f; break;
+        case Level::finePitch: n.finePitch = finepitch::centsOfLane (v); break;
         case Level::modX: n.modX = v; break;
         case Level::modY: n.modY = v; break;
         case Level::notePitch: n.key = (int) std::lround (v * 127.0f); break;
@@ -577,7 +578,8 @@ void randomise (Pattern& pattern, const std::vector<int>& indices, const Randomi
         // from the centre or 0 piled at the cap); amount × 0.5 × r (round 190ez; LYNX moved twice as far before)
         n.velocity = std::clamp (n.velocity + 0.5f * o.velocity * way (rv), 0.0f, 1.0f);
         n.pan = std::clamp (n.pan + o.pan * way (rp), -1.0f, 1.0f); // (pan's lane is −1…1: half of it = ±1)
-        n.finePitch = std::clamp (n.finePitch + 120.0f * o.finePitch * way (rf), -120.0f, 120.0f);
+        // (fine pitch: half of FL's ±1200-cent lane, as the other levels; round 191z, issue #540: ±120 cents before)
+        n.finePitch = finepitch::clampCents (n.finePitch + finepitch::maxCents * o.finePitch * way (rf));
         n.modX = std::clamp (n.modX + 0.5f * o.modX * way (rx), 0.0f, 1.0f);
         n.modY = std::clamp (n.modY + 0.5f * o.modY * way (ry), 0.0f, 1.0f);
         if (o.release != 0.0f)

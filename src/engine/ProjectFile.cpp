@@ -1,4 +1,5 @@
 #include "engine/ProjectFile.h"
+#include "core/NoteFinePitch.h"
 
 #include <cstring>
 #include "engine/SafeText.h"
@@ -4628,7 +4629,7 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
                     if (n.size() >= 8)
                     {
                         note.pan = juce::jlimit (-1.0f, 1.0f, (float) (double) n[5]);
-                        note.finePitch = juce::jlimit (-120.0f, 120.0f, (float) (double) n[6]);
+                        note.finePitch = finepitch::clampCents ((float) (double) n[6]); // (±1200 since round 191z)
                         note.muted = (bool) n[7];
                         note.slide = n.size() >= 9 && (bool) n[8];
                         note.porta = n.size() >= 10 && (bool) n[9];
