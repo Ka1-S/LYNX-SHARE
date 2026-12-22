@@ -51,7 +51,7 @@
             if (auto* ps = root["patterns"].getArray(); ps != nullptr && ! ps->isEmpty())
                 if (auto* ns = ps->getReference (0)["notes"].getArray())
                     for (const auto& n : *ns)
-                        fines << (n.size() > 6 ? n[6].toString() : juce::String ("0")) << " ";
+                        fines << (n.size() > 6 ? juce::String ((int) std::lround ((double) n[6])) : juce::String ("0")) << " "; // (as numbers: a copy may write 12.0)
             log << "     " << release << " copy fine pitch: " << fines << "\n";
             check (juce::String (release) + " copy: the 4 notes beyond ±120 cents at ±120, one sound line",
                    copy.ok && line == 1 && fines.trim() == "0 12 -120 120 -120 120 120");
