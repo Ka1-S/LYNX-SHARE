@@ -3133,7 +3133,8 @@ public: // (the class stays public from here, as before)
                     tuneLatch = ! tuneLatch;
                 else if (b == tbSend) // round 150: this scale to every other LYNX Tune with Receive on
                 {
-                    engine.editSong ([t = track, sl = slot] (Song& song) { lynxtune::sendScaleToAll (song, t, sl); });
+                    if (! node.locate) // (round 191ad: a Patcher node has no mixer slot to send from)
+                        engine.editSong ([t = track, sl = slot] (Song& song) { lynxtune::sendScaleToAll (song, t, sl); });
                     tuneSendFlash = 8;
                 }
                 else if (b == tbReceive) // on: take the scale sent last now, and the ones sent later
@@ -5185,8 +5186,7 @@ public: // (the class stays public from here, as before)
 
     void writeSoundgoodizerApprox (int preset, int amount)
     {
-        engine.editSong ([t = track, sl = slot, rebuilt = soundgoodizerApproxSlot (preset, amount)] (Song& song) {
-            auto& fx = song.mixer[(std::size_t) t].effects[(std::size_t) sl];
+        editSlot ([rebuilt = soundgoodizerApproxSlot (preset, amount)] (EffectSlot& fx) { // (round 191ad: a Patcher node's too)
             fx.branches = rebuilt.branches;
             fx.state = rebuilt.state;
         });
@@ -5205,9 +5205,7 @@ public: // (the class stays public from here, as before)
 
     void writeSoundgoodizer (const maximusfx::Blob& blob)
     {
-        engine.editSong ([t = track, sl = slot, bytes = maximusfx::pack (blob)] (Song& song) {
-            song.mixer[(std::size_t) t].effects[(std::size_t) sl].state = bytes;
-        });
+        editSlot ([bytes = maximusfx::pack (blob)] (EffectSlot& fx) { fx.state = bytes; }); // (round 191ad: a Patcher node's too)
     }
 
     void setSoundgoodizerAmount (float v)
@@ -5516,9 +5514,7 @@ public: // (the class stays public from here, as before)
         s.unipolar = wsUnipolar();
         if (usesBar())
             bar.willEdit();
-        engine.editSong ([t = track, sl = slot, bytes = flshape::writeWaveShaper (s, fx->state)] (Song& song) {
-            song.mixer[(std::size_t) t].effects[(std::size_t) sl].state = bytes;
-        });
+        editSlot ([bytes = flshape::writeWaveShaper (s, fx->state)] (EffectSlot& target) { target.state = bytes; }); // (round 191ad: a Patcher node's too)
         repaint();
     }
 
@@ -7181,8 +7177,7 @@ private:
         const auto hybrid = presetmix::hybridizeMode() && current() != nullptr;
         const auto published = (int) effectInfo (kind).params.size();
         const auto seed = (std::uint32_t) juce::Random::getSystemRandom().nextInt();
-        engine.editSong ([t = track, s = slot, fx = *fx, hybrid, published, seed] (Song& song) {
-            auto& target = song.mixer[(std::size_t) t].effects[(std::size_t) s];
+        editSlot ([fx = *fx, hybrid, published, seed] (EffectSlot& target) { // (round 191ad: a Patcher node's too)
             const auto enabled = target.enabled;
             const auto mix = target.mix;
             const auto before = target.params;
@@ -7458,8 +7453,7 @@ public:
                     if (kind != EffectKind::distructor || p % distructor::stateControlsPerModule != 0) // (round 190zj: the modules stay)
                         bytes = table.with (bytes, p, table.params[(std::size_t) p].defaultValue);
             }
-            engine.editSong ([t = track, s = slot, info, bytes, state = stateBacked()] (Song& song) {
-                auto& fx = song.mixer[(std::size_t) t].effects[(std::size_t) s];
+            editSlot ([info, bytes, state = stateBacked()] (EffectSlot& fx) { // (round 191ad: a Patcher node's too)
                 for (std::size_t i = 0; i < info.params.size() && i < fx.params.size(); ++i)
                     fx.params[i] = info.params[i].defaultValue;
                 fx.presetName.clear();
