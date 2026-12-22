@@ -7,6 +7,7 @@ set(LYNX_PLUGIN_DEFINES
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1 JUCE_USE_MP3AUDIOFORMAT=0
     JUCE_STANDALONE_APPLICATION=0 JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1
     JUCE_APPLICATION_NAME_STRING="LYNX" JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}"
+    LYNX_RELEASE_STAGE="${LYNX_RELEASE_STAGE}" # (as the app: ui/MainDiscover.cpp and ui/Updater.cpp name the release's tag)
     LYNX_EXPORT_VERSION="${PROJECT_VERSION}")
 foreach(m juce_core juce_data_structures juce_events juce_graphics juce_gui_basics juce_gui_extra juce_audio_basics
           juce_audio_devices juce_audio_formats juce_audio_processors juce_audio_utils juce_dsp juce_opengl)
@@ -34,6 +35,10 @@ elseif(APPLE)
     # ui/OsKeysUi.cpp (in LYNX_APP_SOURCES) calls its macOS half (issue #378, round 190uk)
     target_sources(lynx_plugin_runtime PRIVATE src/platform/OsKeysMac.mm)
     set_source_files_properties(src/platform/OsKeysMac.mm PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
+    # ui/PluginWindow.cpp (issue #495, round 190xm) and ui/PluginArt.inc (issue #520, round 190zp) call theirs: both new in
+    # 0.1.35, and missing here until the release run (a plugin bundle fails to link without them)
+    target_sources(lynx_plugin_runtime PRIVATE src/platform/EditorCloseMac.mm src/platform/ReduceMotionMac.mm)
+    set_source_files_properties(src/platform/EditorCloseMac.mm src/platform/ReduceMotionMac.mm PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
     target_link_libraries(lynx_plugin_runtime PRIVATE "-framework QuartzCore")
 else()
     list(APPEND LYNX_PLUGIN_DEFINES JUCE_ALSA=1 JUCE_JACK=1 JUCE_PLUGINHOST_LV2=1)
