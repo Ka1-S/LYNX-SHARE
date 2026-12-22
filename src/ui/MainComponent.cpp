@@ -8006,6 +8006,45 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
 
 // --- quick-add palette and history -------------------------------------------------------------
 
+int MainComponent::closeTransientPopupsForAppChange()
+{
+    int closed = 0;
+    if (actionSearch != nullptr)
+    {
+        actionSearch = nullptr; // (as F12's close: round 190ri)
+        ++closed;
+    }
+    if (pluginPickerView != nullptr) // (its backdrop is a picture of the screen as it was: stale once another app is in front)
+    {
+        togglePluginPicker();
+        ++closed;
+    }
+    if (projectPickerView != nullptr)
+    {
+        toggleProjectPicker();
+        ++closed;
+    }
+    // call-out boxes: JUCE's own timer closes them out of front too; the self-test's simulated change goes this way
+    std::vector<juce::Component::SafePointer<juce::CallOutBox>> boxes;
+    auto& modals = *juce::ModalComponentManager::getInstance();
+    for (int i = 0; i < modals.getNumModalComponents(); ++i)
+        if (auto* box = dynamic_cast<juce::CallOutBox*> (modals.getModalComponent (i)))
+            boxes.emplace_back (box);
+    for (auto& box : boxes)
+        if (box != nullptr)
+        {
+            box->dismiss();
+            ++closed;
+        }
+    if (quickTips != nullptr && quickTips->isVisible())
+    {
+        quickTips->hideTip();
+        ++closed;
+    }
+    ui::hideValueTip();
+    return closed;
+}
+
 void MainComponent::togglePluginPicker()
 {
     // FL's ShowPluginPickerAction (F8): opens the picker over the main window, or closes it (REA_rodada169k §2.5)
@@ -11337,6 +11376,23 @@ void MainComponent::timerCallback()
         wasForeground = foreground;
         if (foreground && persistent)
             readPluginDatabaseAgain();
+    }
+
+    // issue #541 (round 191ab): LYNX left the front (Alt+Tab, Cmd+Tab, a click in another app): its transient popups close
+    // once, as its menus do (JUCE fix 610); nothing comes back when LYNX is in front again. Only in a window that saw LYNX
+    // in front (as fix 610's menus): one made while another app is in front (a test on a CI runner) closes nothing.
+    {
+        const auto left = appLeftFront(); // (every tick: it keeps the shared state)
+        if (appInFront())
+        {
+            popupsFrontSeen = true;
+            popupsClosedForLeave = false;
+        }
+        else if (left && popupsFrontSeen && ! popupsClosedForLeave)
+        {
+            popupsClosedForLeave = true;
+            closeTransientPopupsForAppChange();
+        }
     }
 
     auto& transport = engine.getTransport();

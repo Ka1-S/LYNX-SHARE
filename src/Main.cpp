@@ -236,6 +236,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
  #include <unistd.h>
 #endif
 namespace juce { extern std::atomic<juce::uint32> lynxChildProcessStarts; } // (JUCE fix 510, round 191p: programs ChildProcess started)
+namespace juce { extern int lynxMenuForegroundOverride; } // (JUCE fix 610, issue #541: LYNX in or out of front, simulated; src/Round191abCheck.inc)
 #include "engine/HostingTests.h"
 #include "engine/AuditW6.h"
 #include "engine/Modulators190oxTest.h"
@@ -3377,6 +3378,24 @@ public:
             return;
             wentOn = true; }))
                 return;
+        }
+        if (args.contains ("--round191abtest")) // round 191ab: issue #541, menus and popups close when LYNX leaves the front (src/Round191abCheck.inc)
+        {
+            const auto i = args.indexOf ("--round191abtest");
+            juce::String log, result;
+            try
+            {
+                result = round191abCheck (log);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round191ab=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
         }
         if (args.contains ("--round191aatest"))
         {
@@ -15010,6 +15029,8 @@ private:
         const auto round191yResult = LYNX_SELFTEST_CHECK (round191yCheck (round191yLog));
         juce::String round191aaLog; // round 191aa: the Misc page with FL's control types (src/Round191aaCheck.inc)
         const auto round191aaResult = LYNX_SELFTEST_CHECK (round191aaCheck (round191aaLog));
+        juce::String round191abLog; // round 191ab: issue #541, menus and popups close when LYNX leaves the front (src/Round191abCheck.inc)
+        const auto round191abResult = LYNX_SELFTEST_CHECK (round191abCheck (round191abLog));
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = LYNX_SELFTEST_CHECK (undo190spCheck (undo190spLog));
@@ -16854,6 +16875,7 @@ private:
                         && round191vResult == "OK" // (round 191v)
                         && round191yResult == "OK" // (round 191y)
                         && round191aaResult == "OK" // (round 191aa)
+                        && round191abResult == "OK" // (round 191ab)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -17004,6 +17026,7 @@ private:
                << "round191v=" << round191vResult << (round191vResult == "OK" ? juce::String() : " | " + round191vLog.replace ("\n", "; ")) << "\n"
                << "round191y=" << round191yResult << (round191yResult == "OK" ? juce::String() : " | " + round191yLog.replace ("\n", "; ")) << "\n"
                << "round191aa=" << round191aaResult << (round191aaResult == "OK" ? juce::String() : " | " + round191aaLog.replace ("\n", "; ")) << "\n"
+               << "round191ab=" << round191abResult << (round191abResult == "OK" ? juce::String() : " | " + round191abLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -28504,6 +28527,7 @@ private:
 #include "Env191vShot.inc" // round 191v: the Envelope / instrument tab as FL 2026's (--env191vshot, --round191vtest)
 #include "Round191yCheck.inc" // round 191y: a hosted plugin's channel window with FL's three tabs (--round191ytest)
 #include "Round191aaCheck.inc" // round 191aa: the Misc page with FL 2026's control types (--round191aatest)
+#include "Round191abCheck.inc" // round 191ab: issue #541, menus and popups close when LYNX leaves the front (--round191abtest)
 #include "DetailsShot190mr.inc" // round 190mr
 #include "DetailsShot190mv.inc" // round 190mv
 #include "DetailsShot190my.inc" // round 190my

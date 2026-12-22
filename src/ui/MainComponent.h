@@ -344,6 +344,11 @@ public:
     Workspace& workspaceForTest() { return workspace; } // --plugwintest dock mode (issue #116)
     void showActionSearchForCheck (bool pinPick = false) { showActionSearch (pinPick); } // (round 190ur: #387 check; 190vm: #413)
     juce::Component* actionSearchForCheck() const { return actionSearch.get(); } // (null: the palette is closed)
+    // Issue #541 (round 191ab): LYNX left the front (appLeftFront, ui/WindowOwner.h): its own transient popups close, as its
+    // menus do (JUCE fix 610): the Search palette, the Plugin / Project pickers, call-out boxes (colour pickers, the
+    // metronome's volume, the tuner...), the quick tip and the value read-out. Detached windows and plugin windows stay. The
+    // timer runs it once each time LYNX leaves the front; returns how many it closed (the self-test reads it).
+    int closeTransientPopupsForAppChange();
     const keys::KeyMap& getKeyMapForSnapshot() const { return keyMap; }
     keys::KeyMap& keyMapForCheck() { return keyMap; } // (round 190sj: a remap, as Manage shortcuts makes one)
     juce::Component* setupOverlayForTest() const { return setupOverlay.get(); }
@@ -1798,6 +1803,8 @@ private:
     juce::String startupOutcome; // issue #433 (round 190vu): what openStartupProject did (startupOutcomeForCheck)
     HeldNotes heldKeys; // notes the typing piano is playing (tag: the key code)
     bool wasForeground = true; // (the Plugin database folder is read again when LYNX comes back to the front: issue #104)
+    // (issue #541: this window saw LYNX in front, and closeTransientPopupsForAppChange ran for this time out of front)
+    bool popupsFrontSeen = false, popupsClosedForLeave = false;
     // round 190bf: the Plugin database folder's watcher (core/FolderWatcher.h); its thread only posts to this one
     std::unique_ptr<folderwatch::Watcher> pluginDatabaseWatcher;
     void readPluginDatabaseAgain();

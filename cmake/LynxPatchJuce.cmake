@@ -654,6 +654,18 @@
 #    process that are hidden, click-through tool windows such as drop shadows, or windows the other one owns). Another
 #    process's window, or another visible window of LYNX between them, still restacks as before. LYNX_FIX541=0 turns it off.
 
+# 610. (round 191ab, issue #541; numbers from 610 given by the coordinator) Every platform,
+#    juce_gui_basics/menus/juce_PopupMenu.cpp: a menu stayed open above every other app (a menu window is always on top:
+#    NSPopUpMenuWindowLevel on macOS, topmost on Windows) when LYNX left the front (Cmd+Tab, Alt+Tab, a click in another
+#    app). JUCE closes a menu when the app loses the focus only while the mouse is off the menu, and on Linux (fix 7) only
+#    while it is off every LYNX window; a right-click menu opens with its corner at the pointer, so the pointer was on it
+#    and the menu stayed. Now a menu that saw LYNX in front closes, returning nothing, as soon as LYNX is no longer the
+#    foreground app (Linux: after 250 ms out of front, as the X focus moves between LYNX's own windows for a moment, fix 7),
+#    wherever the mouse is. It does not come back, and nothing is raised (JUCE's "hidden because of an app change"). A menu
+#    opened while LYNX was not in front (from a window of another process) behaves as before. `lynxMenuForegroundOverride`
+#    (set by LYNX's self-test only: -1 the real state, 0 out of front, 1 in front) simulates the change.
+#    LYNX_FIX610=0 turns it off (A/B).
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -826,6 +838,21 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("shortcuts with a menu open: the keys (fix 471)" "LYNX patch (round 191j, fix 471, issue #533): a shortcut closes"
             "        else if (! (lynxTypingNow() ? lynxMenuTypeAhead (key) || lynxMenuMnemonic (key) : lynxMenuMnemonic (key) || lynxMenuTypeAhead (key))) // LYNX patch (round 170a): accelerator letters; LYNX patch (round 190ib): type-to-jump after them|NL|        {|NL|            return false;|NL|        }"
             "        else if (! (lynxTypingNow() ? lynxMenuTypeAhead (key) || lynxMenuMnemonic (key) : lynxMenuMnemonic (key) || lynxMenuTypeAhead (key)) // LYNX patch (round 170a): accelerator letters; LYNX patch (round 190ib): type-to-jump after them|NL|                 && ! lynxShortcutLeaves (key)) // LYNX patch (round 191j, fix 471, issue #533): a shortcut closes the menu and runs|NL|        {|NL|            return false;|NL|        }")
+        lynx_juce_fix("menus close when LYNX leaves the front: the override (fix 610)" "LYNX patch (round 191ab, fix 610, issue #541): LYNX in front as"
+            "bool (*lynxMenuShortcutHook) (const KeyPress& key) = nullptr;|NL|"
+            "bool (*lynxMenuShortcutHook) (const KeyPress& key) = nullptr;|NL||NL|// LYNX patch (round 191ab, fix 610, issue #541): LYNX in front as the self-test simulates it: -1 the real state (JUCE's|NL|// isForegroundOrEmbeddedProcess), 0 out of front, 1 in front. Set by LYNX's self-test only (src/Round191abCheck.inc).|NL|int lynxMenuForegroundOverride = -1;|NL|")
+        lynx_juce_fix("menus close when LYNX leaves the front: the state (fix 610)" "LYNX patch (round 191ab, fix 610): lynxLeftFront's state"
+            "    bool hideOnExit = false, disableMouseMoves = false, hasAnyJuceCompHadFocus = false;|NL|"
+            "    bool hideOnExit = false, disableMouseMoves = false, hasAnyJuceCompHadFocus = false;|NL|    bool lynxSeenInFront = false; uint32 lynxBackSince = 0; // LYNX patch (round 191ab, fix 610): lynxLeftFront's state|NL|")
+        lynx_juce_fix("menus close when LYNX leaves the front: the check (fix 610)" "LYNX patch (round 191ab, fix 610, issue #541): true once LYNX"
+            "    bool doesAnyJuceCompHaveFocus()|NL|    {|NL|"
+            "    // LYNX patch (round 191ab, fix 610, issue #541): LYNX in front (the self-test's simulated state first)|NL|    bool lynxInFront() const|NL|    {|NL|        if (lynxMenuForegroundOverride >= 0)|NL|            return lynxMenuForegroundOverride != 0;|NL||NL|        return detail::WindowingHelpers::isForegroundOrEmbeddedProcess (componentAttachedTo);|NL|    }|NL||NL|    // LYNX patch (round 191ab, fix 610, issue #541): true once LYNX has left the front while this menu was open (LYNX was in|NL|    // front at one of the menu's ticks). The menu then closes wherever the mouse is: JUCE closed it only with the mouse off|NL|    // the menu (off every LYNX window on Linux, fix 7), so a menu stayed above the app the user switched to. Linux waits|NL|    // 250 ms out of front: the X focus moves between LYNX's own windows for a moment (fix 7). LYNX_FIX610=0: never|NL|    bool lynxLeftFront (uint32 timeNow)|NL|    {|NL|        static const bool off = SystemStats::getEnvironmentVariable (\"LYNX_FIX610\", {}) == \"0\";|NL||NL|        if (off)|NL|            return false;|NL||NL|        if (lynxInFront())|NL|        {|NL|            lynxSeenInFront = true;|NL|            lynxBackSince = 0;|NL|            return false;|NL|        }|NL||NL|        if (! lynxSeenInFront)|NL|            return false; // (opened while LYNX was not in front: as before)|NL||NL|        if (lynxBackSince == 0)|NL|            lynxBackSince = jmax ((uint32) 1, timeNow);|NL||NL|       #if JUCE_LINUX || JUCE_BSD|NL|        return timeNow - lynxBackSince >= 250;|NL|       #else|NL|        return true;|NL|       #endif|NL|    }|NL||NL|    bool doesAnyJuceCompHaveFocus()|NL|    {|NL|")
+        lynx_juce_fix("menus close when LYNX leaves the front: JUCE's own check (fix 610)" "LYNX patch (round 191ab, fix 610): JUCE's check"
+            "        if (! detail::WindowingHelpers::isForegroundOrEmbeddedProcess (componentAttachedTo))|NL|            return false;|NL||NL|        if (Component::getCurrentlyFocusedComponent() != nullptr)|NL|"
+            "        if (! lynxInFront()) // LYNX patch (round 191ab, fix 610): JUCE's check, with the self-test's simulated state|NL|            return false;|NL||NL|        if (Component::getCurrentlyFocusedComponent() != nullptr)|NL|")
+        lynx_juce_fix("menus close when LYNX leaves the front: the close (fix 610)" "LYNX patch (round 191ab, fix 610, issue #541): LYNX left the front"
+            "    void handleMousePosition (Point<int> globalMousePos)|NL|    {|NL|        auto localMousePos = window.getLocalPoint (nullptr, globalMousePos);|NL|        auto timeNow = Time::getMillisecondCounter();|NL|"
+            "    void handleMousePosition (Point<int> globalMousePos)|NL|    {|NL|        auto localMousePos = window.getLocalPoint (nullptr, globalMousePos);|NL|        auto timeNow = Time::getMillisecondCounter();|NL||NL|        // LYNX patch (round 191ab, fix 610, issue #541): LYNX left the front: the whole menu closes, returning nothing, and|NL|        // nothing is raised (JUCE's own close on an app change)|NL|        if (window.lynxLeftFront (timeNow))|NL|        {|NL|            PopupMenuSettings::menuWasHiddenBecauseOfAppChange = true;|NL|            window.dismissMenu (nullptr);|NL|            return; // (this object may have been deleted)|NL|        }|NL|")
     elseif(file MATCHES "juce_Slider.cpp$")
         lynx_juce_fix("a bar slider leaves its box's wheel to its contract (fix 490)" "LYNX patch (round 191m, fix 490, issue #519)"
             "void Slider::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& wheel)|NL|{|NL|    if (! (isEnabled() && pimpl->mouseWheelMove (e, wheel)))"
