@@ -533,6 +533,7 @@
 "sup.p1": "LYNX SHARE es gratuito y de código abierto, hecho por un desarrollador independiente. Las donaciones mantienen vivo el proyecto: pagan el servidor que hay detrás del uso compartido, el relay y las pruebas, las herramientas de IA usadas en el desarrollo, este sitio web, más adelante, una cuenta de desarrollador de Apple para las versiones firmadas de Mac y los plugins de referencia usados para comprobar la calidad del sonido.",
 "sup.p2": "Donar es opcional y nunca desbloquea nada. Todo en LYNX SHARE sigue siendo gratuito para todos.",
 "sup.btn": "Apoyar en Ko-fi",
+"sup.btn2": "Apoyar en Liberapay",
 "sig.title": "Política de firma de código",
 "sig.pending": "pendiente de aprobación",
 "sig.p1": "Firma de código gratuita proporcionada por <a href=\"https://about.signpath.io\">SignPath.io</a>, certificado de <a href=\"https://signpath.org\">SignPath Foundation</a>.",

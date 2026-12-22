@@ -1,13 +1,13 @@
 ---
-source: ae58dd0c65
+source: 733271f6c7
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE gratis dan open source, dibuat oleh seorang developer independen. Mendukungnya bersifat opsional.
 
 ## Caranya
 
-- Di program, pilih `Bantuan › Dukung LYNX SHARE...`. Sebuah jendela menjelaskan mengapa donasi membantu. `Donasi di Ko-fi` membuka halaman proyek di browser webmu.
-- Atau buka sendiri [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare).
+- Di program, pilih `Bantuan › Dukung LYNX SHARE...`. Sebuah jendela menjelaskan mengapa donasi membantu. `Donasi sekali` dan `Donasi bulanan` membuka halaman Ko-fi proyek di browser webmu; `Liberapay` membuka halaman Liberapay-nya, untuk donasi setiap minggu, bulan, atau tahun.
+- Atau buka sendiri [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare) atau [liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share).
 
 Cara lain yang tidak berbiaya juga membantu: laporkan bug atau ide di [GitHub](https://github.com/Ka1-S/LYNX-SHARE/issues/new/choose), terjemahkan antarmukanya, atau ceritakan ke temanmu.
 
@@ -24,7 +24,7 @@ Donasi membayar hal-hal yang menjaga proyek ini tetap berjalan:
 ## Yang tidak pernah berubah
 
 - Donasi tidak pernah membuka apa pun. Semua yang ada di LYNX SHARE tetap gratis untuk semua orang.
-- Tidak ada tentang dirimu yang dikirim oleh program: `Donasi di Ko-fi` hanya membuka browser webmu. Ko-fi punya aturan privasinya sendiri.
+- Tidak ada tentang dirimu yang dikirim oleh program: tombol donasi hanya membuka browser webmu. Ko-fi dan Liberapay punya aturan privasinya sendiri.
 
 ## Catatan dukungan
 

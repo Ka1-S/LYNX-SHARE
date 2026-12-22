@@ -39,7 +39,8 @@ public:
                            "and tokens used in development; the website; later, an Apple developer account for signed Mac builds; and the reference "
                            "plugins used to check the sound quality."),
                        tr ("Donating is optional and never unlocks anything. Everything in LYNX SHARE stays free for everyone."),
-                       tr ("Once or every month: \"Donate monthly\" opens the same Ko-fi page; tick \"Make this monthly\" there before you donate.") };
+                       tr ("Once or every month: \"Donate monthly\" opens the same Ko-fi page; tick \"Make this monthly\" there before you donate."),
+                       tr ("\"Liberapay\" opens LYNX SHARE's Liberapay page instead, for a donation every week, month or year.") };
         if (thanksLine.isNotEmpty())
             paragraphs.insert (0, thanksLine);
         int h = 6;
@@ -75,7 +76,7 @@ private:
         if (i < first)
             s.append (paragraphs[i], theme::font (theme::type::body + 1.5f, true), theme::colour::accent);
         else
-            s.append (paragraphs[i], theme::font (theme::type::body + 0.5f, k == 2), k == 1 || k == 3 ? theme::colour::textSecondary : theme::colour::textPrimary);
+            s.append (paragraphs[i], theme::font (theme::type::body + 0.5f, k == 2), k == 1 || k >= 3 ? theme::colour::textSecondary : theme::colour::textPrimary);
         s.setWordWrap (juce::AttributedString::byWord);
         s.setLineSpacing (2.0f);
         juce::TextLayout l;
@@ -104,6 +105,10 @@ public:
         auto& monthly = addDialogButton (tr ("Donate monthly"), 2);
         monthly.setComponentID ("support.monthly");
         monthly.setTooltip (juce::String (links::donate));
+        // 0.1.35 (owner): Liberapay, after Ko-fi's two (Ko-fi stays the accent default)
+        auto& liberapay = addDialogButton (tr ("Liberapay"), 3);
+        liberapay.setComponentID ("support.liberapay");
+        liberapay.setTooltip (juce::String (links::liberapay));
         addDialogButton (tr ("Close"), 0, false, true);
     }
 
@@ -139,9 +144,12 @@ void showSupportWindow()
 {
     auto* window = makeSupportWindow().release();
     window->enterModalState (true, juce::ModalCallbackFunction::create ([] (int result) {
-                                 if (result == 1 || result == 2)
+                                 if (result == 1 || result == 2 || result == 3)
                                  {
-                                     openDonatePage();
+                                     if (result == 3)
+                                         lynx::openWebLink (links::liberapay);
+                                     else
+                                         openDonatePage();
                                      auto s = loadState(); // (round 190zz-C: the window thanks them from now on)
                                      supportnote::donated (s, juce::Time::currentTimeMillis());
                                      saveState (s);

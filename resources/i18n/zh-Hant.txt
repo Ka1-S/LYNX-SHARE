@@ -15675,6 +15675,8 @@ countries: tw hk mo
 "OSC control (TouchOSC, Lemur)" = "OSC 控制（TouchOSC、Lemur）"
 "Off." = "已關閉。"
 "Once or every month: \"Donate monthly\" opens the same Ko-fi page; tick \"Make this monthly\" there before you donate." = "單次或每月：「每月捐助」會開啟同一個 Ko-fi 頁面；捐助前請在頁面上勾選「Make this monthly」。"
+"\"Liberapay\" opens LYNX SHARE's Liberapay page instead, for a donation every week, month or year." = "「Liberapay」則開啟 LYNX SHARE 的 Liberapay 頁面，可以每週、每月或每年捐助。"
+"Liberapay" = "Liberapay"
 "Open {0} on the phone and type the code {1}." = "在手機上開啟 {0} 並輸入代碼 {1}。"
 "Pair" = "配對"
 "Phone remote (a web page)" = "手機遙控（網頁）"

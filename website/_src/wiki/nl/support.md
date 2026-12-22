@@ -1,13 +1,13 @@
 ---
-source: ae58dd0c65
+source: 733271f6c7
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE is gratis en opensource, gemaakt door een onafhankelijke ontwikkelaar. Steunen is optioneel.
 
 ## Hoe
 
-- Kies in het programma `Help › LYNX SHARE steunen...`. Een venster legt uit waarom donaties helpen. `Doneren via Ko-fi` opent de pagina van het project in je webbrowser.
-- Of open zelf [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare).
+- Kies in het programma `Help › LYNX SHARE steunen...`. Een venster legt uit waarom donaties helpen. `Eenmalig doneren` en `Maandelijks doneren` openen de Ko-fi-pagina van het project in je webbrowser; `Liberapay` opent de Liberapay-pagina, voor een donatie per week, maand of jaar.
+- Of open zelf [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare) of [liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share).
 
 Andere manieren die niets kosten helpen ook: meld een bug of een idee op [GitHub](https://github.com/Ka1-S/LYNX-SHARE/issues/new/choose), vertaal de interface, of vertel het een vriend.
 
@@ -24,7 +24,7 @@ Donaties betalen voor wat het project draaiende houdt:
 ## Wat het nooit verandert
 
 - Doneren ontgrendelt nooit iets. Alles in LYNX SHARE blijft gratis voor iedereen.
-- Het programma stuurt niets over jou: `Doneren via Ko-fi` opent alleen je webbrowser. Ko-fi heeft zijn eigen privacyregels.
+- Het programma stuurt niets over jou: de donatieknoppen openen alleen je webbrowser. Ko-fi en Liberapay hebben hun eigen privacyregels.
 
 ## De steunmelding
 

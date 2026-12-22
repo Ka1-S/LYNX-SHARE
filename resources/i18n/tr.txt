@@ -15675,6 +15675,8 @@ countries: tr
 "OSC control (TouchOSC, Lemur)" = "OSC kontrolü (TouchOSC, Lemur)"
 "Off." = "Kapalı."
 "Once or every month: \"Donate monthly\" opens the same Ko-fi page; tick \"Make this monthly\" there before you donate." = "Bir kez ya da her ay: \"Aylık bağış yap\" aynı Ko-fi sayfasını açar; bağış yapmadan önce orada \"Make this monthly\" seçeneğini işaretleyin."
+"\"Liberapay\" opens LYNX SHARE's Liberapay page instead, for a donation every week, month or year." = "\"Liberapay\" bunun yerine LYNX SHARE'in Liberapay sayfasını açar; her hafta, her ay ya da her yıl bağış yapabilirsiniz."
+"Liberapay" = "Liberapay"
 "Open {0} on the phone and type the code {1}." = "Telefonda {0} adresini açın ve {1} kodunu yazın."
 "Pair" = "Eşleştir"
 "Phone remote (a web page)" = "Telefondan kumanda (bir web sayfası)"

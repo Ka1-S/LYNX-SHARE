@@ -21,7 +21,8 @@ namespace lynx::support
 void openDonatePage(); // core/Links.h's page in the default browser
 
 // The Support window: result 1 = "Donate once", 2 = "Donate monthly" (round 190zz-C, audit I-support:1.0:7887d2; both
-// open the Ko-fi page, where "Make this monthly" is ticked for a monthly donation), 0 = "Close" (Escape). After the page
+// open the Ko-fi page, where "Make this monthly" is ticked for a monthly donation), 3 = "Liberapay" (0.1.35: the
+// Liberapay page), 0 = "Close" (Escape). After the page
 // was opened from it once, the window starts with a thank-you line (`thankYou`; the no-argument one reads the state).
 std::unique_ptr<juce::AlertWindow> makeSupportWindow();
 std::unique_ptr<juce::AlertWindow> makeSupportWindow (bool thankYou);

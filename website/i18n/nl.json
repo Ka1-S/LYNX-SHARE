@@ -533,6 +533,7 @@
 "sup.p1": "LYNX SHARE is gratis en open source, gemaakt door een onafhankelijke ontwikkelaar. Donaties houden het project draaiende: ze betalen de server achter het delen, de relay en de tests, de AI-tools die bij de ontwikkeling worden gebruikt, deze website, later een Apple-ontwikkelaarsaccount voor ondertekende Mac-versies en de referentieplug-ins waarmee de geluidskwaliteit wordt gecontroleerd.",
 "sup.p2": "Doneren is vrijwillig en ontgrendelt nooit iets. Alles in LYNX SHARE blijft gratis voor iedereen.",
 "sup.btn": "Steunen via Ko-fi",
+"sup.btn2": "Steunen via Liberapay",
 "sig.title": "Beleid voor code signing",
 "sig.pending": "goedkeuring in behandeling",
 "sig.p1": "Gratis code signing geleverd door <a href=\"https://about.signpath.io\">SignPath.io</a>, certificaat van de <a href=\"https://signpath.org\">SignPath Foundation</a>.",

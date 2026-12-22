@@ -1,13 +1,13 @@
 ---
-source: ae58dd0c65
+source: 733271f6c7
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE est gratuit et open source, fait par un développeur indépendant. Le soutenir est facultatif.
 
 ## Comment
 
-- Dans le programme, choisissez `Aide › Soutenir LYNX SHARE...`. Une fenêtre vous explique pourquoi les dons aident. `Faire un don sur Ko-fi` ouvre la page du projet dans votre navigateur web.
-- Ou ouvrez vous-même [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare).
+- Dans le programme, choisissez `Aide › Soutenir LYNX SHARE...`. Une fenêtre vous explique pourquoi les dons aident. `Faire un don` et `Donner chaque mois` ouvrent la page Ko-fi du projet dans votre navigateur web ; `Liberapay` ouvre sa page Liberapay, pour un don chaque semaine, chaque mois ou chaque année.
+- Ou ouvrez vous-même [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare) ou [liberapay.com/Lynx_Share](https://liberapay.com/Lynx_Share).
 
 D'autres façons qui ne coûtent rien aident aussi : signaler un bug ou une idée sur [GitHub](https://github.com/Ka1-S/LYNX-SHARE/issues/new/choose), traduire l'interface, ou en parler à un ami.
 
@@ -24,7 +24,7 @@ Les dons paient ce qui fait vivre le projet :
 ## Ce que cela ne change jamais
 
 - Donner ne débloque jamais rien. Tout dans LYNX SHARE reste gratuit pour tout le monde.
-- Le programme n'envoie rien sur vous : `Faire un don sur Ko-fi` ouvre seulement votre navigateur web. Ko-fi a ses propres règles de confidentialité.
+- Le programme n'envoie rien sur vous : les boutons de don ouvrent seulement votre navigateur web. Ko-fi et Liberapay ont leurs propres règles de confidentialité.
 
 ## La note de soutien
 

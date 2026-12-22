@@ -15679,6 +15679,8 @@ countries: es mx ar co cl pe ve
 "OSC control (TouchOSC, Lemur)" = "Control por OSC (TouchOSC, Lemur)"
 "Off." = "Apagado."
 "Once or every month: \"Donate monthly\" opens the same Ko-fi page; tick \"Make this monthly\" there before you donate." = "Una vez o cada mes: \"Donar cada mes\" abre la misma página de Ko-fi; marca \"Make this monthly\" allí antes de donar."
+"\"Liberapay\" opens LYNX SHARE's Liberapay page instead, for a donation every week, month or year." = "\"Liberapay\" abre en su lugar la página de LYNX SHARE en Liberapay, para donar cada semana, cada mes o cada año."
+"Liberapay" = "Liberapay"
 "Open {0} on the phone and type the code {1}." = "Abre {0} en el teléfono y escribe el código {1}."
 "Pair" = "Vincular"
 "Phone remote (a web page)" = "Control desde el teléfono (una página web)"

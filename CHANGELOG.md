@@ -535,6 +535,9 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
 - After FL Studio's fast scan (*Add › Refresh plugin list*), the Browser shows the plugins not verified yet and the new
   ones under each Installed folder, as FL does; a plugin is verified when you add it, the scan ends with FL's *Fast scan
   completed* box, and CLAP plugins are described from their own information.
+- You can now also support LYNX SHARE through **Liberapay**: *Help › Support LYNX SHARE...* has a *Liberapay* button
+  next to Ko-fi's two, for a donation every week, month or year, and the README and the site link it too. Donating stays
+  optional and never unlocks anything.
 
 **Fixes**
 - **Linux: LYNX no longer crashes a few seconds after every start** when a file or folder in Music, Documents, Desktop

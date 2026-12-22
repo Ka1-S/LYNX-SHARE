@@ -533,6 +533,7 @@
 "sup.p1": "LYNX SHARE는 무료 오픈 소스이며, 독립 개발자가 만듭니다. 후원은 프로젝트를 계속 이어 가게 합니다. 공유, 릴레이, 테스트를 위한 서버, 개발에 쓰는 AI 도구, 이 웹사이트, 나중에는 서명된 Mac 빌드를 위한 Apple 개발자 계정, 그리고 음질 확인에 쓰는 레퍼런스 플러그인 비용에 쓰입니다.",
 "sup.p2": "후원은 선택 사항이며 아무것도 잠금 해제하지 않습니다. LYNX SHARE의 모든 것은 누구에게나 계속 무료입니다.",
 "sup.btn": "Ko-fi에서 후원하기",
+"sup.btn2": "Liberapay에서 후원하기",
 "sig.title": "코드 서명 정책",
 "sig.pending": "승인 대기 중",
 "sig.p1": "무료 코드 서명은 <a href=\"https://about.signpath.io\">SignPath.io</a>에서, 인증서는 <a href=\"https://signpath.org\">SignPath Foundation</a>에서 제공합니다.",

@@ -15679,6 +15679,8 @@ countries: kr
 "OSC control (TouchOSC, Lemur)" = "OSC 제어 (TouchOSC, Lemur)"
 "Off." = "꺼짐."
 "Once or every month: \"Donate monthly\" opens the same Ko-fi page; tick \"Make this monthly\" there before you donate." = "한 번 또는 매월: \"매월 후원\"은 같은 Ko-fi 페이지를 엽니다. 후원하기 전에 거기서 \"Make this monthly\"를 체크하세요."
+"\"Liberapay\" opens LYNX SHARE's Liberapay page instead, for a donation every week, month or year." = "\"Liberapay\"는 대신 LYNX SHARE의 Liberapay 페이지를 엽니다. 매주, 매월 또는 매년 후원할 수 있습니다."
+"Liberapay" = "Liberapay"
 "Open {0} on the phone and type the code {1}." = "휴대폰에서 {0}을(를) 열고 코드 {1}을(를) 입력하세요."
 "Pair" = "페어링"
 "Phone remote (a web page)" = "휴대폰 리모컨 (웹 페이지)"

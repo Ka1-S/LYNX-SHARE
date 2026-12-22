@@ -15,6 +15,7 @@ Free and open source, for Windows, macOS and Linux. Opens your FL Studio, Ableto
   <a href="https://github.com/Ka1-S/LYNX-SHARE/releases"><img src="https://img.shields.io/github/downloads/Ka1-S/LYNX-SHARE/total?style=for-the-badge&label=downloads&color=24292f" alt="Total downloads"></a>
   <a href="https://github.com/Ka1-S/LYNX-SHARE/stargazers"><img src="https://img.shields.io/github/stars/Ka1-S/LYNX-SHARE?style=for-the-badge&color=24292f" alt="GitHub stars"></a>
   <a href="https://ko-fi.com/lynxshare"><img src="https://img.shields.io/badge/Ko--fi-support%20LYNX%20SHARE-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Support LYNX SHARE on Ko-fi"></a>
+  <a href="https://liberapay.com/Lynx_Share"><img src="https://img.shields.io/badge/Liberapay-support%20LYNX%20SHARE-F6C915?style=for-the-badge&logo=liberapay&logoColor=black" alt="Support LYNX SHARE on Liberapay"></a>
 </p>
 
 <p align="center">
@@ -813,7 +814,7 @@ is approximated, what is missing) and the plan in [`docs/ROADMAP.md`](docs/ROADM
 ## Support LYNX SHARE
 
 LYNX SHARE is free and open source, made by an independent developer. If it helps your music, you can support it on
-[Ko-fi](https://ko-fi.com/lynxshare). Donations keep the project going: they pay for the server (VPS) behind sharing,
+[Ko-fi](https://ko-fi.com/lynxshare) or [Liberapay](https://liberapay.com/Lynx_Share). Donations keep the project going: they pay for the server (VPS) behind sharing,
 the relay and the tests, the AI tools and tokens used in development, the website, later an Apple developer account
 for signed Mac builds, and the reference plugins used to check the sound quality. Donating is optional and never unlocks
 anything: everything in LYNX SHARE stays free for everyone. In the app: Help › Support LYNX SHARE...

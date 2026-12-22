@@ -533,6 +533,7 @@
 "sup.p1": "LYNX SHARE ücretsiz ve açık kaynaklıdır; bağımsız bir geliştirici tarafından yapılır. Bağışlar projeyi ayakta tutar: paylaşım, aktarıcı (relay) ve testlerin arkasındaki sunucunun, geliştirmede kullanılan yapay zekâ araçlarının, bu web sitesinin, ileride de imzalı Mac sürümleri için bir Apple geliştirici hesabının ve ses kalitesini kontrol etmek için kullanılan referans eklentilerin parasını öder.",
 "sup.p2": "Bağış yapmak isteğe bağlıdır ve hiçbir şeyin kilidini açmaz. LYNX SHARE'deki her şey herkes için ücretsiz kalır.",
 "sup.btn": "Ko-fi'de destekle",
+"sup.btn2": "Liberapay'de destekle",
 "sig.title": "Kod imzalama politikası",
 "sig.pending": "onay bekliyor",
 "sig.p1": "Ücretsiz kod imzalama <a href=\"https://about.signpath.io\">SignPath.io</a>, sertifika ise <a href=\"https://signpath.org\">SignPath Foundation</a> tarafından sağlanır.",

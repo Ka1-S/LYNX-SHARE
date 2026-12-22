@@ -15679,6 +15679,8 @@ countries: jp
 "OSC control (TouchOSC, Lemur)" = "OSC コントロール（TouchOSC、Lemur）"
 "Off." = "オフ。"
 "Once or every month: \"Donate monthly\" opens the same Ko-fi page; tick \"Make this monthly\" there before you donate." = "1 回または毎月: 「毎月寄付」は同じ Ko-fi ページを開きます。寄付する前に、そこで「Make this monthly」にチェックを入れてください。"
+"\"Liberapay\" opens LYNX SHARE's Liberapay page instead, for a donation every week, month or year." = "「Liberapay」は代わりに LYNX SHARE の Liberapay ページを開きます。毎週、毎月、毎年の寄付ができます。"
+"Liberapay" = "Liberapay"
 "Open {0} on the phone and type the code {1}." = "スマートフォンで {0} を開き、コード {1} を入力してください。"
 "Pair" = "ペアリング"
 "Phone remote (a web page)" = "スマートフォンリモコン（Web ページ）"

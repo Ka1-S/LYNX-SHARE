@@ -15676,6 +15676,8 @@ countries: nl be
 "OSC control (TouchOSC, Lemur)" = "OSC-bediening (TouchOSC, Lemur)"
 "Off." = "Uit."
 "Once or every month: \"Donate monthly\" opens the same Ko-fi page; tick \"Make this monthly\" there before you donate." = "Eenmalig of elke maand: \"Maandelijks doneren\" opent dezelfde Ko-fi-pagina; vink daar \"Make this monthly\" aan voordat u doneert."
+"\"Liberapay\" opens LYNX SHARE's Liberapay page instead, for a donation every week, month or year." = "\"Liberapay\" opent in plaats daarvan de Liberapay-pagina van LYNX SHARE, voor een donatie per week, maand of jaar."
+"Liberapay" = "Liberapay"
 "Open {0} on the phone and type the code {1}." = "Open {0} op de telefoon en typ de code {1}."
 "Pair" = "Koppelen"
 "Phone remote (a web page)" = "Telefoonbediening (een webpagina)"

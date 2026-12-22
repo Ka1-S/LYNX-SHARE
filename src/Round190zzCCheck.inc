@@ -338,9 +338,9 @@
                 auto w = support::makeSupportWindow (thanks);
                 auto* d = dynamic_cast<ui::dialog::Dialog*> (w.get());
                 const auto texts = d != nullptr ? d->dialogButtonTexts() : juce::StringArray();
-                check (juce::String ("Support window") + (thanks ? " (thank-you state)" : "") + ": Donate once, Donate monthly, Close; both open the Ko-fi page",
-                       texts == juce::StringArray { tr ("Donate once"), tr ("Donate monthly"), tr ("Close") } && d->dialogButton (0)->getTooltip() == juce::String (links::donate)
-                           && d->dialogButton (1)->getTooltip() == juce::String (links::donate),
+                check (juce::String ("Support window") + (thanks ? " (thank-you state)" : "") + ": Donate once, Donate monthly, Liberapay, Close; both Donate open the Ko-fi page",
+                       texts == juce::StringArray { tr ("Donate once"), tr ("Donate monthly"), tr ("Liberapay"), tr ("Close") } && d->dialogButton (0)->getTooltip() == juce::String (links::donate)
+                           && d->dialogButton (1)->getTooltip() == juce::String (links::donate) && d->dialogButton (2)->getTooltip() == juce::String (links::liberapay),
                        texts.joinIntoString (", "));
                 w->setOpaque (true);
                 zzcSnap (*w, thanks ? "support-thanks" : "support");

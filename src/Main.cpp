@@ -38251,12 +38251,15 @@ private:
                 auto w = lynx::support::makeSupportWindow();
                 const auto texts = buttonTexts (*w);
                 // (round 190zz-C, I-support 7887d2: once / monthly)
-                check ("Support window: Donate once, Donate monthly, Close",
-                       texts == juce::StringArray { lynx::tr ("Donate once"), lynx::tr ("Donate monthly"), lynx::tr ("Close") });
+                check ("Support window: Donate once, Donate monthly, Liberapay, Close",
+                       texts == juce::StringArray { lynx::tr ("Donate once"), lynx::tr ("Donate monthly"), lynx::tr ("Liberapay"), lynx::tr ("Close") });
                 check ("Support window: both Donate buttons point at the constant",
                        dynamic_cast<lynx::ui::dialog::Dialog*> (w.get()) != nullptr
                            && static_cast<lynx::ui::dialog::Dialog*> (w.get())->dialogButton (0)->getTooltip() == juce::String (lynx::links::donate)
                            && static_cast<lynx::ui::dialog::Dialog*> (w.get())->dialogButton (1)->getTooltip() == juce::String (lynx::links::donate));
+                check ("Support window: the Liberapay button points at its constant (0.1.35)",
+                       juce::String (lynx::links::liberapay).startsWith ("https://liberapay")
+                           && static_cast<lynx::ui::dialog::Dialog*> (w.get())->dialogButton (2)->getTooltip() == juce::String (lynx::links::liberapay));
                 check ("Support window title", w->getName() == lynx::tr ("Support LYNX SHARE"));
                 saveAlert (*w, "support");
             }

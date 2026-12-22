@@ -15682,6 +15682,8 @@ countries: id
 "OSC control (TouchOSC, Lemur)" = "Kendali OSC (TouchOSC, Lemur)"
 "Off." = "Mati."
 "Once or every month: \"Donate monthly\" opens the same Ko-fi page; tick \"Make this monthly\" there before you donate." = "Sekali atau setiap bulan: \"Donasi bulanan\" membuka halaman Ko-fi yang sama; centang \"Make this monthly\" di sana sebelum berdonasi."
+"\"Liberapay\" opens LYNX SHARE's Liberapay page instead, for a donation every week, month or year." = "\"Liberapay\" membuka halaman Liberapay LYNX SHARE sebagai gantinya, untuk donasi setiap minggu, bulan, atau tahun."
+"Liberapay" = "Liberapay"
 "Open {0} on the phone and type the code {1}." = "Buka {0} di ponsel dan ketik kode {1}."
 "Pair" = "Pasangkan"
 "Phone remote (a web page)" = "Remote ponsel (halaman web)"

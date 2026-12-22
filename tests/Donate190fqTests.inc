@@ -187,6 +187,36 @@ TEST (donate190fq_one_donation_url_everywhere)
     CHECK (fileText ("website/_src/build.py").find ("KOFI = \"" + url + "\"") != std::string::npos);
 }
 
+TEST (donate035_liberapay_one_url_everywhere)
+{
+    // 0.1.35 (owner): Liberapay as the second way to give; one constant, the same page in FUNDING.yml, README and the site
+    using donate190fq::fileText;
+    const std::string url = lynx::links::liberapay;
+    CHECK (url.rfind ("https://liberapay.com/", 0) == 0);
+    const auto name = url.substr (std::string ("https://liberapay.com/").size());
+    CHECK (! name.empty() && name.find ('/') == std::string::npos);
+    for (const auto& entry : std::filesystem::recursive_directory_iterator ("src"))
+    {
+        if (! entry.is_regular_file())
+            continue;
+        const auto path = entry.path().generic_string();
+        if (path == "src/core/Links.h" || path.find ("/i18n/") != std::string::npos || path.find ("I18nData") != std::string::npos)
+            continue;
+        const auto ext = entry.path().extension().string();
+        if (ext != ".cpp" && ext != ".h" && ext != ".inc" && ext != ".mm")
+            continue;
+        if (fileText (path.c_str()).find ("liberapay.com") != std::string::npos)
+        {
+            std::printf ("  %s names the Liberapay page itself (use lynx::links::liberapay)\n", path.c_str());
+            CHECK (false);
+        }
+    }
+    CHECK (fileText ("src/ui/SupportLynx.cpp").find ("lynx::openWebLink (links::liberapay)") != std::string::npos);
+    CHECK (fileText (".github/FUNDING.yml").find ("liberapay: " + name + "\n") != std::string::npos);
+    CHECK (fileText ("README.md").find (url) != std::string::npos);
+    CHECK (fileText ("website/_src/build.py").find ("LIBERAPAY = \"" + url + "\"") != std::string::npos);
+}
+
 TEST (donate190fq_help_has_support_next_to_about_in_every_layout)
 {
     // the Help menu is one branch for the three layouts (Pattern, Clip-launch, Simple): the item sits right above

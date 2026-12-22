@@ -15676,6 +15676,8 @@ countries: ru by kz
 "OSC control (TouchOSC, Lemur)" = "Управление по OSC (TouchOSC, Lemur)"
 "Off." = "Выключено."
 "Once or every month: \"Donate monthly\" opens the same Ko-fi page; tick \"Make this monthly\" there before you donate." = "Один раз или каждый месяц: \"Жертвовать ежемесячно\" открывает ту же страницу Ko-fi; отметьте там \"Make this monthly\" перед пожертвованием."
+"\"Liberapay\" opens LYNX SHARE's Liberapay page instead, for a donation every week, month or year." = "\"Liberapay\" открывает страницу LYNX SHARE на Liberapay, чтобы жертвовать каждую неделю, месяц или год."
+"Liberapay" = "Liberapay"
 "Open {0} on the phone and type the code {1}." = "Откройте {0} на телефоне и введите код {1}."
 "Pair" = "Подключить"
 "Phone remote (a web page)" = "Пульт на телефоне (веб-страница)"
