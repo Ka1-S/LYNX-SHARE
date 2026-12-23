@@ -139,13 +139,18 @@
             // the message loop's answers: a timer every 10 ms notes the longest gap between its ticks
             struct Ping final : juce::Timer
             {
-                double last = 0.0, longest = 0.0;
+                double last = 0.0, longest = 0.0, lateAt = 0.0; // (lateAt: the last tick over 50 ms late)
+                std::function<void()> look; // (settleUntil's)
                 void timerCallback() override
                 {
                     const auto now = juce::Time::getMillisecondCounterHiRes();
                     if (last > 0.0)
                         longest = std::max (longest, now - last);
+                    if (last <= 0.0 || now - last > 50.0)
+                        lateAt = now;
                     last = now;
+                    if (look != nullptr)
+                        look();
                 }
                 void restart() { last = 0.0, longest = 0.0; }
             } ping;
@@ -157,11 +162,16 @@
                     juce::Thread::sleep (2);
                 }
             };
-            const auto settleUntil = [&settle] (const std::function<bool()>& done, int maxMs) {
+            // Looks from the 10 ms timer too: on Linux one dispatch goes on until the queue is empty, and next to a busy one it can
+            // last longer than a whole reading (round 191o). True when it was so at any look, the state may be past by now.
+            const auto settleUntil = [&settle, &ping] (const std::function<bool()>& done, int maxMs) {
                 const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) maxMs;
-                while (! done() && juce::Time::getMillisecondCounter() < end)
+                auto seen = false;
+                ping.look = [&] { seen = seen || done(); };
+                while (! (seen = seen || done()) && juce::Time::getMillisecondCounter() < end)
                     settle (10);
-                return done();
+                ping.look = nullptr;
+                return seen;
             };
             const auto closeModals = [&settle] {
                 for (int k = 0; k < 20; ++k)
@@ -188,16 +198,29 @@
             };
             const auto first = project ("first", 8, 1000), second = project ("second", 8, 2000), third = project ("third", 8, 3000);
             const auto delayBefore = AudioEngine::preloadDelayMsForTest.load();
+            // Each check that looks while a project is being read has `room` ms for it: the first files wait that long (the later
+            // ones not at all once the delay is 0 again). A load that is over before the check looked is the check's failure, not
+            // the product's, and says so (CI 51396763706: a wait that outlasted a 0.9 s reading).
+            constexpr int room = 5000;
+            const auto tooLate = [] (bool stillLoading) {
+                return stillLoading ? juce::String() : juce::String (" [the load ended before the check looked, runner too slow]");
+            };
             {
                 lynx::AudioEngine offline (false);
                 auto ui = std::make_unique<lynx::MainComponent> (offline, false);
                 ui->setSize (1280, 720);
                 ui->setAsyncLynxOpen (true);
                 ping.startTimer (10);
+                // the window's own start-up work first (on a CI runner it holds the loop for up to 0.2 s at a time in the first 1.5 s,
+                // with a pause of 0.5 s between): what is measured below is the open. Steady: 1 s without a tick over 50 ms late.
+                settleUntil ([&ping] {
+                    const auto now = juce::Time::getMillisecondCounterHiRes();
+                    return ping.lateAt > 0.0 && now - ping.lateAt > 1000.0 && now - ping.last < 50.0;
+                }, 5000);
                 const auto startOpens = offline.getOpenCount();
 
                 // 1. the open returns at once; the samples are read behind the panel while the message loop answers
-                AudioEngine::preloadDelayMsForTest = 300;
+                AudioEngine::preloadDelayMsForTest = room;
                 ping.restart();
                 auto t0 = juce::Time::getMillisecondCounterHiRes();
                 ui->openFile (first);
@@ -208,10 +231,25 @@
                 const auto status = lynxLoadStatus();
                 check ("the panel says what it reads (" + status + ")", status.startsWith (tr ("Loading samples...").upToFirstOccurrenceOf ("...", false, false)));
                 // Play meanwhile: remembered, the old project does not start
+                const auto playAt = juce::Time::getMillisecondCounterHiRes();
                 offline.startPlayback();
-                const auto told = settleUntil ([] { return lynxLoadStatus().contains (tr ("Play starts once the project has loaded")); }, 1000);
-                check ("Play pressed while it loads does not play the project being replaced, the panel says when it will",
-                       ! offline.getTransport().playing.load() && told);
+                struct { bool loading = false, playing = false, oldPlayed = false; double ms = 0.0; juce::String panel; } saw; // (the last look)
+                const auto told = settleUntil ([&] {
+                    saw.loading = projectLoadRunning() && offline.getOpenCount() == startOpens;
+                    saw.playing = offline.getTransport().playing.load();
+                    saw.oldPlayed = saw.oldPlayed || (saw.loading && saw.playing);
+                    saw.ms = juce::Time::getMillisecondCounterHiRes() - playAt;
+                    saw.panel = lynxLoadStatus();
+                    const auto text = saw.panel.contains (tr ("Play starts once the project has loaded"));
+                    if (text)
+                        AudioEngine::preloadDelayMsForTest = 0; // (the files waiting now wait to their end, the others not)
+                    return text || ! saw.loading;
+                }, 1000);
+                check ("Play pressed while it loads does not play the project being replaced, the panel says when it will" + tooLate (saw.loading)
+                           + " (" + juce::String (saw.ms, 0) + " ms after Play: loading " + (saw.loading ? "yes" : "no") + ", playing "
+                           + (saw.playing ? "yes" : "no") + ", longest gap " + juce::String (ping.longest, 0) + " ms, panel: " + saw.panel.replace ("\n", " / ") + ")",
+                       told && saw.loading && saw.ms <= 1000.0 && ! saw.oldPlayed && saw.panel.contains (tr ("Play starts once the project has loaded")));
+                AudioEngine::preloadDelayMsForTest = 0;
                 const auto loaded = settleUntil ([] { return ! projectLoadRunning(); }, 30000);
                 const auto openMs = juce::Time::getMillisecondCounterHiRes() - t0;
                 check ("the project opens (" + juce::String (openMs, 0) + " ms) with its 8 channels and samples loaded",
@@ -232,19 +270,24 @@
 
                 // 3. Cancel (its button, offered after a moment): the project you had stays as it was
                 const auto keptOpens = offline.getOpenCount();
-                AudioEngine::preloadDelayMsForTest = 1200;
+                AudioEngine::preloadDelayMsForTest = room;
+                const auto secondAt = juce::Time::getMillisecondCounterHiRes();
                 ui->openFile (second);
-                juce::Button* cancel = nullptr;
+                auto offered = false, reading = true;
                 settleUntil ([&] {
-                    cancel = dynamic_cast<juce::Button*> (ui->findChildWithID ("projectLoading.lynx") != nullptr
+                    reading = projectLoadRunning();
+                    auto* cancel = dynamic_cast<juce::Button*> (ui->findChildWithID ("projectLoading.lynx") != nullptr
                                                               ? ui->findChildWithID ("projectLoading.lynx")->findChildWithID ("projectLoading.cancel") : nullptr);
-                    return cancel != nullptr && cancel->isVisible();
+                    if (! offered && reading && cancel != nullptr && cancel->isVisible())
+                    {
+                        offered = true;
+                        offline.startPlayback(); // (remembered, then dropped by the cancel)
+                        t0 = juce::Time::getMillisecondCounterHiRes();
+                        cancel->triggerClick();
+                    }
+                    return offered || ! reading;
                 }, 5000);
-                check ("Cancel is offered while it reads", cancel != nullptr && cancel->isVisible() && projectLoadRunning());
-                offline.startPlayback(); // (remembered, then dropped by the cancel)
-                t0 = juce::Time::getMillisecondCounterHiRes();
-                if (cancel != nullptr)
-                    cancel->triggerClick();
+                check ("Cancel is offered while it reads" + tooLate (offered || reading), offered);
                 const auto gone = settleUntil ([] { return ! projectLoadRunning(); }, 2000);
                 check ("Cancel ends the open at once (" + juce::String (juce::Time::getMillisecondCounterHiRes() - t0, 0)
                            + " ms) and the project you had stays, not playing",
@@ -256,14 +299,16 @@
                 closeModals();
 
                 // 4. the window closing while an open reads its samples: the reading stops, nothing of it reaches the engine
-                AudioEngine::preloadDelayMsForTest = 400;
+                AudioEngine::preloadDelayMsForTest = 0; // (the cancelled reading's files wait to their end first: this one's reading waits for it)
+                settleUntil ([&] { return juce::Time::getMillisecondCounterHiRes() - secondAt > room + 500.0; }, room + 1000);
+                AudioEngine::preloadDelayMsForTest = room / 2;
                 ui->openFile (third);
                 settle (100);
                 const auto running = projectLoadRunning();
                 t0 = juce::Time::getMillisecondCounterHiRes();
                 ui.reset();
                 const auto closeMs = juce::Time::getMillisecondCounterHiRes() - t0;
-                check ("the window closing during an open ends it (" + juce::String (closeMs, 0) + " ms) and leaves the project as it was",
+                check ("the window closing during an open ends it (" + juce::String (closeMs, 0) + " ms) and leaves the project as it was" + tooLate (running),
                        running && ! projectLoadRunning() && ! offline.isOpeningProject() && offline.getOpenCount() == keptOpens && closeMs < 8000.0);
                 ping.stopTimer();
                 AudioEngine::preloadDelayMsForTest = delayBefore;
