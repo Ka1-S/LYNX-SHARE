@@ -550,6 +550,8 @@ std::optional<std::string> guardedState (juce::AudioPluginInstance& plugin, std:
         recordCrashOnce (crashed, name, code);
         return std::nullopt;
     }
+    if (pluginStateNotRead (plugin)) // (round 191p: no answer in time: an older state is never given as the current one)
+        return std::nullopt;
     return state.toBase64Encoding().toStdString();
 }
 

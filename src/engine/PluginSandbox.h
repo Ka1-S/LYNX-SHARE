@@ -64,6 +64,8 @@ struct PluginCreationWatch
     std::function<void (const juce::String& name, bool slow)> begin;
     std::function<void (const juce::String& name, double seconds)> waiting;
     std::function<void (const juce::String& name, double seconds)> end;
+    // round 191p: about every 100 ms while the message thread waits for a separate-process plugin's state (a save...)
+    std::function<void (const juce::String& name, double seconds)> state;
 };
 void setPluginCreationWatch (std::shared_ptr<const PluginCreationWatch> watch);
 std::shared_ptr<const PluginCreationWatch> pluginCreationWatch();
@@ -141,6 +143,34 @@ std::vector<SandboxDeath> pluginSandboxDeaths();
 
 // True if the plugin is a sandbox proxy and its process died (hung, exited or stopped responding).
 bool isSandboxedPluginDead (const juce::AudioPluginInstance& plugin);
+
+// Round 191p (a user's report: samplers with large libraries): a separate-process plugin reads and loads its state on the
+// child's message thread, which it may hold for longer than LYNX waits (10 s; a plugin known to be slow gets twice the time
+// it took, up to a minute). It is then neither given up on nor silently replaced by the state it had before: it keeps
+// playing, its answer is kept when it comes, and the last state known is what the reader gets, marked so:
+//   pluginStateNotRead     what getStateInformation gave last for this plugin was not its current state
+//   lastKnownPluginState   that state, base64 (nullopt: not a sandbox proxy)
+//   pluginStatesNotRead    the names to tell the user about; `forSave`: a save does (a plugin whose process ended is then
+//                          named once: no later save can do better)
+//   pluginStateNotices     grows when the app should say so (once per plugin for backups; MainComponent's notice)
+// `background` (ScopedStatePatience, this thread): a read the user did not ask for (a timed backup, a plugin gesture's
+// undo step) does not wait for a plugin known to be slow.
+enum class StatePatience { full, background };
+class ScopedStatePatience
+{
+public:
+    explicit ScopedStatePatience (StatePatience p) noexcept;
+    ~ScopedStatePatience();
+    ScopedStatePatience (const ScopedStatePatience&) = delete;
+    ScopedStatePatience& operator= (const ScopedStatePatience&) = delete;
+
+private:
+    StatePatience before;
+};
+bool pluginStateNotRead (const juce::AudioPluginInstance& plugin);
+std::optional<std::string> lastKnownPluginState (const juce::AudioPluginInstance& plugin);
+juce::StringArray pluginStatesNotRead (bool forSave);
+int pluginStateNotices() noexcept;
 
 // A proxy ends its child process on a thread of its own (issue #159: JUCE's pipe waits up to 10 s for a dead child,
 // which froze the window whenever the rack freed such a plugin). At exit: waits up to `timeoutMs` for the ones still

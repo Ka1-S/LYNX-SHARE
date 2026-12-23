@@ -15990,3 +15990,12 @@ countries: ru by kz
 "@cut group: By" = "Режется"
 "Envelope / instrument settings" = "Настройки огибающей / инструмента"
 "Arpeggiator direction: {0}" = "Направление арпеджиатора: {0}"
+# --- Round 191p: a plugin in its own process that did not give its settings in time
+"{0} did not answer in time, so its settings could not be read. Try again in a moment." = "{0} не отвечает вовремя, поэтому прочитать настройки не удалось. Повторите попытку чуть позже."
+"No answer in time from: {0}" = "Нет ответа вовремя: {0}"
+"LYNX SHARE used the last settings it knew. Save the project again in a moment." = "LYNX SHARE использовал последние известные настройки. Сохраните проект ещё раз чуть позже."
+"Some plugin settings were not saved" = "Настройки некоторых плагинов не сохранены"
+"The project was saved with the last settings LYNX SHARE knew, and stays marked as changed. Save again in a moment." = "Проект сохранён с последними настройками, известными LYNX SHARE, и остаётся помеченным как изменённый. Сохраните ещё раз чуть позже."
+"Save again" = "Сохранить ещё раз"
+"Continue without them" = "Продолжить без них"
+"Waiting for the settings of {0}..." = "Ожидание настроек {0}..."

@@ -1224,8 +1224,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             n.text = tr ("Loading {0}...", { name });
             n.holdMs = 120000;
             ui::notify (std::move (n));
-            if (auto* peer = safe->getPeer())
-                peer->performAnyPendingRepaintsNow();
+            ui::paintNoticesNow();
         };
         auto shown = std::make_shared<bool> (false);
         watch->begin = [show, shown] (const juce::String& name, bool slow) {
@@ -1240,13 +1239,30 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
                 show (name);
             }
             else if (*shown && safe != nullptr)
-                if (auto* peer = safe->getPeer())
-                    peer->performAnyPendingRepaintsNow();
+                ui::paintNoticesNow();
         };
         watch->end = [shown] (const juce::String&, double) {
             if (*shown)
                 ui::dismiss ("plugin.loading");
             *shown = false;
+        };
+        // round 191p: a save (or an export, a copy...) that waits for a separate-process plugin's settings
+        watch->state = [safe = juce::Component::SafePointer<MainComponent> (this), at = std::make_shared<double> (0.0)] (const juce::String& name, double seconds) {
+            if (safe == nullptr || seconds < 1.0)
+            {
+                *at = 0.0;
+                return;
+            }
+            if (*at == 0.0)
+            {
+                ui::Notice n;
+                n.id = "plugin.stateWait";
+                n.text = tr ("Waiting for the settings of {0}...", { name });
+                n.holdMs = 1500; // (it stays as long as the wait: nothing runs meanwhile)
+                ui::notify (std::move (n));
+            }
+            *at = seconds;
+            ui::paintNoticesNow();
         };
         setPluginCreationWatch (std::move (watch));
     }
@@ -11330,6 +11346,23 @@ void MainComponent::timerCallback()
         });
     }
 
+    // round 191p: a separate-process plugin did not give its settings in time (a backup, an export, a copy...): said once,
+    // never a dialog. A save says it itself (tellStatesNotSaved).
+    if (const auto notices = pluginStateNotices(); notices != stateNoticesSeen)
+    {
+        stateNoticesSeen = notices;
+        if (const auto names = pluginStatesNotRead (false); ! names.isEmpty())
+        {
+            ui::Notice n;
+            n.kind = ui::Notice::Kind::problem;
+            n.id = "plugin.stateNotRead";
+            n.text = tr ("No answer in time from: {0}", { names.joinIntoString (", ") });
+            n.detail = tr ("LYNX SHARE used the last settings it knew. Save the project again in a moment.");
+            n.holdMs = 60000;
+            ui::notify (std::move (n));
+        }
+    }
+
     // round 176a: a plugin in a separate process (Make bridged, or a 32-bit plugin in the 32-bit bridge) crashed or hung:
     // only that process went; the plugin is muted. Round 174a's prompt, logged like the other plugin crashes.
     if (const auto deaths = pluginSandboxDeathCount(); deaths != sandboxDeathsSeen)
@@ -11957,6 +11990,7 @@ void MainComponent::autosave()
     const auto stem = projectStem (projectName);
     {
         const uitrace::Scope trace ("autosave: plugin states", false);
+        const ScopedStatePatience patience (StatePatience::background); // (round 191p: no wait for a plugin known to be slow)
         engine.capturePluginStates();
     }
     auto copy = std::make_shared<Song> (engine.getSong());
@@ -12117,15 +12151,17 @@ void MainComponent::saveNewVersion()
         return folder.getChildFile (lynx::utf8text::toJuce (n) + ProjectFile::extension).exists();
     });
     const auto file = folder.getChildFile (lynx::utf8text::toJuce (name) + ProjectFile::extension);
-    engine.capturePluginStates();
+    const auto notRead = capturePluginStatesForSave();
     engine.markCreatedNow(); // (issue #231)
     // (round 190sp: written on a worker, as Save)
-    writeProjectInBackground (file, false, [this, file] {
+    writeProjectInBackground (file, false, [this, file, notRead] {
         rememberRecent (file);
         currentFile = file;
         projectName = file.getFileNameWithoutExtension();
         importedSuffix = {};
         importedFileName = {};
+        if (! notRead.isEmpty())
+            tellStatesNotSaved (notRead, {});
         updateTitle();
         ui::savedFile (tr ("Saved as a new version"), file); // (round 190qx: a notice with Show in folder)
     });
@@ -12619,7 +12655,7 @@ void MainComponent::saveToNewProjectFolder()
 
         const auto file = folder.getChildFile (name + ProjectFile::extension);
         juce::String error;
-        self.engine.capturePluginStates();
+        const auto notRead = self.capturePluginStatesForSave();
         self.engine.markCreatedNow(); // (issue #231)
         if (! ProjectFile::save (self.engine.getSong(), file, error, self.currentWindowLayout()))
         {
@@ -12634,6 +12670,8 @@ void MainComponent::saveToNewProjectFolder()
         self.projectName = name;
         self.importedSuffix = {};
         self.importedFileName = {};
+        if (! notRead.isEmpty())
+            self.tellStatesNotSaved (notRead, {});
         self.updateTitle();
         ui::savedFile (tr ("Saved in its own folder"), folder); // (round 190qx)
     });
@@ -14517,6 +14555,37 @@ void MainComponent::exportMidiFile()
 // then renamed).
 // The project is marked saved now, from this copy: an edit made while the file is written marks it modified again.
 // finishSave runs on the message thread once the file is written (or at once from finishPendingSave).
+// Round 191p: the plugins' settings, for a save; the names of the ones that did not give theirs in time (the project then
+// holds the last ones LYNX had from them)
+juce::StringArray MainComponent::capturePluginStatesForSave()
+{
+    engine.capturePluginStates();
+    stateNoticesSeen = pluginStateNotices(); // (the save says it, below)
+    return pluginStatesNotRead (true);
+}
+
+void MainComponent::tellStatesNotSaved (const juce::StringArray& plugins, std::function<void()> afterSaved)
+{
+    engine.markModified(); // (what those plugins hold is not on disk: Save changes? asks again)
+    auto options = juce::MessageBoxOptions()
+                       .withIconType (juce::MessageBoxIconType::WarningIcon)
+                       .withTitle (tr ("Some plugin settings were not saved"))
+                       .withMessage (tr ("No answer in time from: {0}", { plugins.joinIntoString (", ") }) + "\n\n"
+                                     + tr ("The project was saved with the last settings LYNX SHARE knew, and stays marked as changed. Save again in a moment."))
+                       .withButton (tr ("Save again"));
+    if (afterSaved)
+        options = options.withButton (tr ("Continue without them"));
+    options = options.withButton (tr ("Close"));
+    juce::AlertWindow::showAsync (options, [safe = juce::Component::SafePointer<MainComponent> (this), afterSaved] (int result) {
+        if (safe == nullptr)
+            return;
+        if (result == 1)
+            safe->writeProjectFile (safe->currentFile, afterSaved, true);
+        else if (result == 2 && afterSaved) // (JUCE: the last button is 0)
+            afterSaved();
+    });
+}
+
 void MainComponent::writeProjectInBackground (const juce::File& file, bool keepReplacedCopy, std::function<void()> onSaved)
 {
     finishPendingSave();
@@ -14762,7 +14831,7 @@ void MainComponent::writeProjectFile (const juce::File& file, std::function<void
         }
     }
     const uitrace::Scope trace ("save: message thread", false);
-    engine.capturePluginStates(); // plugin state lives in the plugins; copy it before saving
+    const auto notRead = capturePluginStatesForSave(); // plugin state lives in the plugins; copy it before saving
     engine.markCreatedNow();      // issue #231: every saved project carries Project info › Created (FL's "started on")
     // issue #251 (round 190qo, LYNX extra "Always collect and save"): the files from outside the project's folder are
     // copied into <folder>/Samples/Imported and the project uses them, before it is written
@@ -14786,7 +14855,7 @@ void MainComponent::writeProjectFile (const juce::File& file, std::function<void
 
     // round 190sp: the version this save replaces goes to the backup folder (like FL), then the project is written: both
     // on a worker, in that order (they were 0.1-1.4 s of the message thread's time)
-    writeProjectInBackground (file, true, [this, file, afterSaved] {
+    writeProjectInBackground (file, true, [this, file, afterSaved, notRead] {
         // round 190mr (DF-147); round 190zu-C: the size the worker wrote (a stat of the file here waited behind a slow
         // disk's flush: the message thread stalled 2 s, once 98 s, saving to a network / WSL drive while playing)
         warnIfProjectTooBig (file, pendingSaveBytes);
@@ -14795,6 +14864,12 @@ void MainComponent::writeProjectFile (const juce::File& file, std::function<void
         projectName = file.getFileNameWithoutExtension();
         importedSuffix = {};
         importedFileName = {};
+        if (! notRead.isEmpty()) // (round 191p: what follows — closing, another project — waits for the user's answer)
+        {
+            tellStatesNotSaved (notRead, afterSaved);
+            updateTitle();
+            return;
+        }
         updateTitle();
         if (afterSaved)
             afterSaved();

@@ -15989,3 +15989,12 @@ countries: tw hk mo
 "@cut group: By" = "被切"
 "Envelope / instrument settings" = "波封/樂器設定"
 "Arpeggiator direction: {0}" = "琶音器方向：{0}"
+# --- Round 191p: a plugin in its own process that did not give its settings in time
+"{0} did not answer in time, so its settings could not be read. Try again in a moment." = "{0} 沒有及時回應，因此無法讀取它的設定。請稍後再試。"
+"No answer in time from: {0}" = "未及時回應：{0}"
+"LYNX SHARE used the last settings it knew. Save the project again in a moment." = "LYNX SHARE 使用了最後已知的設定。請稍後再次儲存專案。"
+"Some plugin settings were not saved" = "部分外掛的設定未儲存"
+"The project was saved with the last settings LYNX SHARE knew, and stays marked as changed. Save again in a moment." = "專案已用 LYNX SHARE 最後已知的設定儲存，並仍標記為已變更。請稍後再次儲存。"
+"Save again" = "再次儲存"
+"Continue without them" = "不儲存這些設定，繼續"
+"Waiting for the settings of {0}..." = "正在等待 {0} 的設定..."

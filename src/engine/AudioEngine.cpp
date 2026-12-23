@@ -7992,6 +7992,7 @@ void AudioEngine::pluginEditBegin (const juce::AudioPluginInstance& plugin, bool
         // a real gesture: the state as it is now (before the plugin moves anything); a move seen without one has already
         // happened: the state the song holds (taken at the last step, the open or the last save)
         std::optional<std::string> now;
+        const ScopedStatePatience patience (StatePatience::background); // (round 191p: a knob is being turned)
         if (real)
             now = place->capture();
         edit.before = now ? std::move (*now) : savedStateOf (*place).str();
@@ -8046,6 +8047,7 @@ void AudioEngine::finishPluginEdit (const juce::AudioPluginInstance* plugin)
     const auto place = placeOfPlugin (nullptr, edit.instance);
     if (! place || sessionHistory)
         return;
+    const ScopedStatePatience patience (StatePatience::background); // (round 191p: not read = no step, never a wrong one)
     const auto after = place->capture();
     if (! after || *after == edit.before)
         return; // (nothing changed: no step)
@@ -9712,6 +9714,8 @@ void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll, int on
         if (! state && requireAll) throw RemoteError ("failed", "Cannot capture a live device; no project changes were made");
         if (state && remoteCaptureRecord != nullptr)
             remoteCaptureRecord->insert (static_cast<const void*> (plugin));
+        if (! state && ! plugin->hasCrashed()) // (round 191p: not read in time: the last one known, an answer that came late included)
+            state = lastKnownPluginState (plugin->getInstance());
         return state;
     };
     // round 190mc (discussion #202): a Transistor Bass whose notes chose another program (its sequencer on, FL's AF)

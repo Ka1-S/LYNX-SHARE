@@ -1,5 +1,6 @@
 #include "ui/PluginPresetMenu.h"
 #include "ui/TextCache.h" // (round 190zx: widths shaped once, not at every paint)
+#include "engine/PluginSandbox.h"
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
@@ -328,6 +329,11 @@ bool save (juce::AudioPluginInstance& plugin, const juce::File& file, const juce
         {
             const ScopedClapStateContext forPreset (ClapStateContext::preset); // (round 190jg: clap.state-context)
             plugin.getStateInformation (state);
+        }
+        if (pluginStateNotRead (plugin)) // (round 191p: never a preset of older settings)
+        {
+            error = tr ("{0} did not answer in time, so its settings could not be read. Try again in a moment.", { plugin.getName() });
+            return false;
         }
         pp::Preset p;
         p.name = presetName.toStdString();

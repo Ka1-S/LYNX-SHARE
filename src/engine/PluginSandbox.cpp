@@ -500,6 +500,15 @@ namespace
 
 class SandboxSession;
 
+// Round 191p: what an answer that comes after its request timed out is for (SandboxProcess::ask)
+struct LateAnswer
+{
+    int slot = 0;
+    bool isState = false; // the plugin's state (getState); else only "done" (setState)
+    bool wanted = true;
+    bool owed = false;    // (set by ask: it timed out, and the answer is still to come)
+};
+
 // One child process (round 190jg: it may host a group of plugins, each a SandboxSession with its own slot, shared block
 // and doorbells). The connection (JUCE's pipe), the child's pid watch and the requests with replies are the process's;
 // when the process dies (a crash, or its message thread stopped answering) every plugin in it is marked dead.
@@ -632,11 +641,20 @@ public:
     // late for one request is never taken for the next
     // `whileWaiting` (round 190zo): called about every 100 ms with the seconds waited so far (the message thread keeps
     // its window painted and answering while a child makes a plugin)
-    juce::ValueTree ask (juce::ValueTree message, int timeoutMs, const std::function<void (double)>& whileWaiting = {})
+    // `late` (round 191p): a request whose answer may come after `timeoutMs` without the process being given up on (a
+    // plugin's state, read or loaded: a sampler with a large library takes its time). The answer is kept when it comes
+    // (SandboxSession::lateAnswer). While one is owed, no other request ends the process by timing out either: its
+    // message thread is busy, not stuck; only one owed for `owedTooLongMs` says that.
+    juce::ValueTree ask (juce::ValueTree message, int timeoutMs, const std::function<void (double)>& whileWaiting = {}, LateAnswer* late = nullptr)
     {
         const std::scoped_lock lock (askMutex);
         if (dead)
             return {};
+        if (owedMs() >= owedTooLongMs)
+        {
+            markDead (false);
+            return {};
+        }
         const auto seq = ++sequence;
         message.setProperty ("seq", seq, nullptr);
         {
@@ -666,13 +684,35 @@ public:
         }
         else
             answered = replyReady.wait (timeoutMs);
-        if (! answered)
+        const std::scoped_lock l (replyMutex);
+        if (answered || reply.isValid()) // (an answer that came between the timeout and here)
+            return reply;
+        awaited = 0;
+        if (late != nullptr)
         {
-            markDead (false); // (its message thread is stuck: the whole process, as before for one plugin)
+            late->owed = true;
+            owed.push_back ({ seq, juce::Time::getMillisecondCounterHiRes() - timeoutMs, *late });
             return {};
         }
+        if (owed.empty())
+            markDead (false); // (its message thread is stuck: the whole process, as before for one plugin)
+        return {};
+    }
+
+    // round 191p: how long the oldest late answer has been owed (0 = none); whether one is owed at all
+    double owedMs() const
+    {
         const std::scoped_lock l (replyMutex);
-        return reply;
+        return owed.empty() ? 0.0 : juce::Time::getMillisecondCounterHiRes() - owed.front().askedMs;
+    }
+    bool isBusy() const { return owedMs() > 0.0; }
+    // a state loaded after the question makes its answer worthless: it is dropped when it comes
+    void dropLateState (int slot)
+    {
+        const std::scoped_lock l (replyMutex);
+        for (auto& o : owed)
+            if (o.what.slot == slot)
+                o.what.wanted = false;
     }
 
     void tell (const juce::ValueTree& message)
@@ -692,14 +732,20 @@ private:
             return;
         }
         {
-            const std::scoped_lock l (replyMutex);
-            if ((int) message["seq"] != awaited)
-                return; // (the reply to a request that already timed out)
+            const std::unique_lock l (replyMutex);
+            if (const auto seq = (int) message["seq"]; seq != awaited)
+            {
+                takeLate (seq, message); // (the reply to a request that already timed out)
+                return;
+            }
             reply = std::move (message);
         }
         trace ("parent: reply received " + reply.getType().toString());
         replyReady.signal();
     }
+
+    // (replyMutex held) round 191p: the answer to a request that timed out goes to its plugin, if it is still wanted
+    void takeLate (int seq, const juce::ValueTree& message);
 
     void handleConnectionLost() override
     {
@@ -759,9 +805,18 @@ private:
     std::atomic<int> slots { 0 };
     mutable std::mutex sessionsLock;
     std::vector<SandboxSession*> sessions;
-    std::mutex askMutex, replyMutex;
+    std::mutex askMutex;
+    mutable std::mutex replyMutex; // (round 191p: taken before sessionsLock where both are held, never after it)
     int sequence = 0, awaited = 0;
     juce::ValueTree reply;
+    struct Owed
+    {
+        int seq;
+        double askedMs;
+        LateAnswer what;
+    };
+    std::vector<Owed> owed; // (oldest first)
+    static constexpr double owedTooLongMs = 5 * 60 * 1000.0;
     juce::WaitableEvent replyReady;
 };
 
@@ -798,6 +853,7 @@ public:
     bool isDead() const noexcept { return dead.load(); }
     SandboxProcess& owner() noexcept { return *process; }
     int pid() const noexcept { return process->pid; }
+    int slotIndex() const noexcept { return slot; }
 
     // `crashed`: the process ended or its connection broke; else it stopped answering (a hang). Any thread (the audio
     // thread on a block's timeout): the death is only recorded (no allocation, no lock); the UI tells the user
@@ -823,6 +879,84 @@ public:
         if (dead)
             return {};
         return process->ask (message.setProperty ("slot", slot, nullptr), timeoutMs, whileWaiting);
+    }
+
+    // --- round 191p: the plugin's state. The child reads and loads it on its message thread, which a sampler with a large
+    // library can hold for longer than LYNX waits. Such a plugin keeps running; its answer is kept when it comes; and
+    // whoever asked is told that what it got is the last state known, not the current one.
+    juce::String lastState() const
+    {
+        const std::scoped_lock l (stateMutex);
+        return state;
+    }
+    void setLastState (const juce::String& s)
+    {
+        const std::scoped_lock l (stateMutex);
+        state = s;
+    }
+
+    // true: lastState() is the plugin's state now. `patience` background: nothing waits for a plugin known to be slow (it
+    // is asked, and its answer serves the next one who asks)
+    bool readState (StatePatience patience, const std::function<void (double)>& whileWaiting)
+    {
+        if (dead)
+            return false;
+        const auto background = patience == StatePatience::background;
+        const auto known = stateTookMs.load();
+        // (nor for one that would only wait behind a slow plugin of the same process)
+        const auto limit = background ? (known > stateWaitMs || process->isBusy() ? 0 : stateWaitMs)
+                                      : juce::jlimit (stateWaitMs, stateWaitMaxMs, (int) juce::jmin (2.0 * known, 1.0e6));
+        if (stateOwed.load())
+        {
+            // asked before and not answered yet: a second question would only wait behind the first
+            if (background)
+                return false;
+            const auto start = juce::Time::getMillisecondCounterHiRes();
+            while (stateOwed.load() && ! dead)
+            {
+                const auto waited = juce::Time::getMillisecondCounterHiRes() - start;
+                if (waited >= limit)
+                    return false;
+                stateCame.wait (juce::jmin (100, juce::jmax (1, limit - (int) waited)));
+                if (whileWaiting)
+                    whileWaiting (waited / 1000.0);
+            }
+        }
+        LateAnswer late { slot, true, true, false };
+        stateCame.reset();
+        const auto start = juce::Time::getMillisecondCounterHiRes();
+        stateOwed = true;
+        const auto r = process->ask (juce::ValueTree ("getState").setProperty ("slot", slot, nullptr), limit, whileWaiting, &late);
+        if (! r.isValid())
+        {
+            if (! late.owed)
+                stateOwed = false; // (it could not be asked, or the process is gone; else owed until lateAnswer)
+            return false;
+        }
+        stateOwed = false;
+        stateTookMs = juce::Time::getMillisecondCounterHiRes() - start;
+        setLastState (r["state"].toString());
+        return true;
+    }
+
+    void loadState (const juce::String& s, const std::function<void (double)>& whileWaiting)
+    {
+        process->dropLateState (slot); // (an answer still owed is the state before this one)
+        stateOwed = false;
+        setLastState (s);
+        if (dead)
+            return;
+        LateAnswer late { slot, false, true, false };
+        process->ask (juce::ValueTree ("setState").setProperty ("state", s, nullptr).setProperty ("slot", slot, nullptr), stateWaitMs, whileWaiting, &late);
+    }
+
+    // the connection's thread: a getState answer that came after its request timed out
+    void lateAnswer (const juce::ValueTree& r, double tookMs)
+    {
+        setLastState (r["state"].toString());
+        stateTookMs = tookMs;
+        stateOwed = false;
+        stateCame.signal();
     }
 
     void tell (juce::ValueTree message)
@@ -889,7 +1023,29 @@ private:
     SandboxChannel channel;
     bool created = false;
     std::atomic<bool> dead { false };
+    mutable std::mutex stateMutex;
+    juce::String state;                      // the last one the plugin gave or was given (round 191p)
+    std::atomic<bool> stateOwed { false };   // asked for, and the answer has not come yet
+    std::atomic<double> stateTookMs { 0.0 }; // how long the last answer took
+    juce::WaitableEvent stateCame;
+    static constexpr int stateWaitMs = 10000, stateWaitMaxMs = 60000;
 };
+
+void SandboxProcess::takeLate (int seq, const juce::ValueTree& message)
+{
+    const auto it = std::find_if (owed.begin(), owed.end(), [seq] (const Owed& o) { return o.seq == seq; });
+    if (it == owed.end())
+        return;
+    const auto answered = *it;
+    owed.erase (it);
+    trace ("parent: late reply " + message.getType().toString());
+    if (! answered.what.isState || ! answered.what.wanted || ! message.hasProperty ("state"))
+        return;
+    const std::scoped_lock l (sessionsLock);
+    for (auto* s : sessions)
+        if (s->slotIndex() == answered.what.slot)
+            s->lateAnswer (message, juce::Time::getMillisecondCounterHiRes() - answered.askedMs);
+}
 
 void SandboxProcess::markDead (bool crashed)
 {
@@ -965,6 +1121,21 @@ void retireSession (std::unique_ptr<SandboxSession> session)
 }
 
 class RemotePlugin;
+
+// Windows is shown that the thread still takes messages (a peek that dispatches nothing, not even sent messages), so the
+// window is never marked "Not responding" while it waits for a child
+void keepWindowAnswering()
+{
+   #if JUCE_WINDOWS
+    MSG m;
+    PeekMessageW (&m, nullptr, 0, 0, PM_NOREMOVE | PM_QS_PAINT);
+   #endif
+}
+
+// round 191p: the plugins whose last state read got an old one (pluginStatesNotRead)
+void noteUnreadState (RemotePlugin& plugin, bool current, StatePatience patience);
+void forgetUnreadState (const RemotePlugin& plugin);
+StatePatience currentStatePatience() noexcept;
 
 class RemoteParameter final : public juce::AudioPluginInstance::HostedParameter
 {
@@ -1117,8 +1288,9 @@ public:
         : AudioPluginInstance (busesFor ((int) info["ins"], (int) info["outs"])), bits32 (is32), pid ((int) info["pid"]),
           group (s->owner().group), session (std::move (s)), description (d),
           midiIn ((bool) info["midiIn"]), midiOut ((bool) info["midiOut"]), editor ((int) info["editor"]),
-          tail ((double) info["tail"]), lastState (info["state"].toString())
+          tail ((double) info["tail"])
     {
+        session->setLastState (info["state"].toString());
         session->setPluginName (description.name);
         setLatencySamples ((int) info["latency"]);
         const auto params = info.getChildWithName ("params");
@@ -1130,7 +1302,11 @@ public:
         }
     }
 
-    ~RemotePlugin() override { retireSession (std::move (session)); } // (never waits here: issue #159)
+    ~RemotePlugin() override
+    {
+        forgetUnreadState (*this);
+        retireSession (std::move (session)); // (never waits here: issue #159)
+    }
 
     bool dead() const noexcept { return session->isDead(); }
     std::atomic<std::uint64_t> costBlocks { 0 }, costTotalUs { 0 }, costPluginUs { 0 }; // (round 190zx: processBlock)
@@ -1171,6 +1347,8 @@ public:
         if (editor < 0)
         {
             const auto answer = const_cast<RemotePlugin*> (this)->session->ask (juce::ValueTree ("hasEditor"), 10000);
+            if (! answer.isValid() && ! session->isDead())
+                return false; // (round 191p: busy with its state: asked again the next time)
             editor = answer.isValid() && (bool) answer["has"] ? 1 : 0;
         }
         return editor > 0;
@@ -1190,19 +1368,26 @@ public:
     const juce::String getProgramName (int) override { return {}; }
     void changeProgramName (int, const juce::String&) override {}
 
+    // Round 191p: this can only give the last state known when the plugin did not answer in time (or is gone); then
+    // stateReadFailed() is true, and noteUnreadState tells the app, which names the plugin (before, the old state was
+    // saved as if it were the current one, and the plugin's whole process was given up on)
     void getStateInformation (juce::MemoryBlock& dest) override
     {
-        if (const auto r = session->ask (juce::ValueTree ("getState"), 10000); r.isValid())
-            lastState = r["state"].toString();
-        dest.fromBase64Encoding (lastState);
+        const auto patience = currentStatePatience();
+        const auto current = session->readState (patience, stateWatch());
+        readFailed = ! current;
+        noteUnreadState (*this, current, patience);
+        dest.fromBase64Encoding (session->lastState());
     }
 
     void setStateInformation (const void* data, int size) override
     {
         const juce::MemoryBlock block (data, (std::size_t) juce::jmax (0, size));
-        lastState = block.toBase64Encoding();
-        session->ask (juce::ValueTree ("setState").setProperty ("state", lastState, nullptr), 10000);
+        session->loadState (block.toBase64Encoding(), stateWatch());
     }
+
+    bool stateReadFailed() const noexcept { return readFailed.load(); }
+    juce::String lastKnownState() const { return session->lastState(); }
 
     void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
     {
@@ -1324,7 +1509,22 @@ private:
     // the child no longer does that while it opens the plugin, the window asks once when it is needed
     mutable int editor;
     double tail;
-    juce::String lastState;
+    std::atomic<bool> readFailed { false }; // (round 191p)
+
+    // the app's note while the message thread waits for a state (PluginCreationWatch::state)
+    std::function<void (double)> stateWatch() const
+    {
+        auto* mm = juce::MessageManager::getInstanceWithoutCreating();
+        if (mm == nullptr || ! mm->isThisTheMessageThread())
+            return {};
+        auto watch = pluginCreationWatch();
+        if (watch == nullptr || ! watch->state)
+            return {};
+        return [watch, name = description.name] (double seconds) {
+            watch->state (name, seconds);
+            keepWindowAnswering();
+        };
+    }
     std::vector<RemoteParameter*> remoteParams;
     ParamQueue pending;
 };
@@ -1334,6 +1534,60 @@ void RemoteParameter::setValue (float v)
     value = v;
     owner.queueParameter (index, v);
 }
+
+struct UnreadStates
+{
+    struct Entry
+    {
+        juce::String name;
+        bool gone = false;          // its process ended: no later read can do better
+        bool taken = false;         // (gone) named by a save already
+        double toldMs = -1.0e12;    // the last time a notice was asked for
+        bool unread = true;
+    };
+    std::mutex lock;
+    std::map<const RemotePlugin*, Entry> plugins;
+    std::atomic<int> notices { 0 };
+};
+UnreadStates& unreadStates()
+{
+    static auto* u = new UnreadStates(); // (never destroyed: a plugin may be freed while the process ends)
+    return *u;
+}
+
+void noteUnreadState (RemotePlugin& plugin, bool current, StatePatience patience)
+{
+    auto& u = unreadStates();
+    const std::scoped_lock l (u.lock);
+    const auto it = u.plugins.find (&plugin);
+    if (current)
+    {
+        if (it != u.plugins.end())
+            it->second.unread = false;
+        return;
+    }
+    auto& e = it != u.plugins.end() ? it->second : u.plugins[&plugin];
+    e.name = plugin.getName();
+    e.gone = plugin.dead();
+    e.unread = ! (e.gone && e.taken);
+    // the notice: once for the reads the user did not ask for (a backup every few minutes), and not again within a
+    // minute for the others; a dead process has a prompt of its own (pluginSandboxDeaths)
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    if (e.gone || (patience == StatePatience::background ? e.toldMs > 0.0 : now - e.toldMs < 60000.0))
+        return;
+    e.toldMs = now;
+    ++u.notices;
+}
+
+void forgetUnreadState (const RemotePlugin& plugin)
+{
+    auto& u = unreadStates();
+    const std::scoped_lock l (u.lock);
+    u.plugins.erase (&plugin);
+}
+
+thread_local StatePatience statePatience = StatePatience::full;
+StatePatience currentStatePatience() noexcept { return statePatience; }
 
 } // namespace
 
@@ -1365,7 +1619,8 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
         const auto key = group.isEmpty() ? juce::String() : (bridged32 ? "32|" : "") + group;
         const std::scoped_lock l (groupsLock);
         if (key.isNotEmpty())
-            if (auto alive = groups()[key].lock(); alive != nullptr && ! alive->isDead())
+            // (round 191p: not one whose message thread is held by a state: the new plugin would wait behind it)
+            if (auto alive = groups()[key].lock(); alive != nullptr && ! alive->isDead() && ! alive->isBusy())
                 process = std::move (alive);
         if (process == nullptr)
         {
@@ -1408,10 +1663,7 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
         if (auto watch = pluginCreationWatch(); watch != nullptr && watch->waiting)
             whileWaiting = [watch, name = description.name] (double seconds) {
                 watch->waiting (name, seconds);
-               #if JUCE_WINDOWS
-                MSG m;
-                PeekMessageW (&m, nullptr, 0, 0, PM_NOREMOVE | PM_QS_PAINT);
-               #endif
+                keepWindowAnswering();
             };
     const auto info = session->ask (open, 30000, whileWaiting);
     session->childAttached();
@@ -1465,6 +1717,41 @@ int sandboxTeardownsRunning()
     const std::scoped_lock l (r.lock);
     return r.running;
 }
+
+// --- round 191p: a state that could not be read ---
+ScopedStatePatience::ScopedStatePatience (StatePatience p) noexcept : before (std::exchange (statePatience, p)) {}
+ScopedStatePatience::~ScopedStatePatience() { statePatience = before; }
+
+bool pluginStateNotRead (const juce::AudioPluginInstance& plugin)
+{
+    const auto* remote = dynamic_cast<const RemotePlugin*> (&plugin);
+    return remote != nullptr && remote->stateReadFailed();
+}
+
+std::optional<std::string> lastKnownPluginState (const juce::AudioPluginInstance& plugin)
+{
+    const auto* remote = dynamic_cast<const RemotePlugin*> (&plugin);
+    if (remote == nullptr)
+        return std::nullopt;
+    return remote->lastKnownState().toStdString();
+}
+
+juce::StringArray pluginStatesNotRead (bool forSave)
+{
+    juce::StringArray names;
+    auto& u = unreadStates();
+    const std::scoped_lock l (u.lock);
+    for (auto& [plugin, e] : u.plugins)
+        if (e.unread)
+        {
+            names.addIfNotAlreadyThere (e.name);
+            if (e.gone && forSave)
+                e.taken = true, e.unread = false;
+        }
+    return names;
+}
+
+int pluginStateNotices() noexcept { return unreadStates().notices.load(); }
 
 bool isSandboxedPluginDead (const juce::AudioPluginInstance& plugin)
 {
@@ -1543,6 +1830,12 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
 }
 
 bool isSandboxedPluginDead (const juce::AudioPluginInstance&) { return false; }
+ScopedStatePatience::ScopedStatePatience (StatePatience p) noexcept : before (p) {}
+ScopedStatePatience::~ScopedStatePatience() {}
+bool pluginStateNotRead (const juce::AudioPluginInstance&) { return false; }
+std::optional<std::string> lastKnownPluginState (const juce::AudioPluginInstance&) { return std::nullopt; }
+juce::StringArray pluginStatesNotRead (bool) { return {}; }
+int pluginStateNotices() noexcept { return 0; }
 bool finishSandboxTeardowns (int) { return true; }
 int sandboxTeardownsRunning() { return 0; }
 bool isBridged32 (const juce::AudioPluginInstance&) { return false; }

@@ -15995,3 +15995,12 @@ countries: de at ch li lu
 "@cut group: By" = "Von"
 "Envelope / instrument settings" = "Hüllkurven-/Instrumenteinstellungen"
 "Arpeggiator direction: {0}" = "Arpeggiator-Richtung: {0}"
+# --- Round 191p: a plugin in its own process that did not give its settings in time
+"{0} did not answer in time, so its settings could not be read. Try again in a moment." = "{0} hat nicht rechtzeitig geantwortet, daher konnten seine Einstellungen nicht gelesen werden. Versuche es gleich noch einmal."
+"No answer in time from: {0}" = "Keine rechtzeitige Antwort von: {0}"
+"LYNX SHARE used the last settings it knew. Save the project again in a moment." = "LYNX SHARE hat die letzten bekannten Einstellungen verwendet. Speichere das Projekt gleich noch einmal."
+"Some plugin settings were not saved" = "Einige Plugin-Einstellungen wurden nicht gespeichert"
+"The project was saved with the last settings LYNX SHARE knew, and stays marked as changed. Save again in a moment." = "Das Projekt wurde mit den letzten LYNX SHARE bekannten Einstellungen gespeichert und bleibt als geändert markiert. Speichere gleich noch einmal."
+"Save again" = "Erneut speichern"
+"Continue without them" = "Ohne sie fortfahren"
+"Waiting for the settings of {0}..." = "Warten auf die Einstellungen von {0}..."

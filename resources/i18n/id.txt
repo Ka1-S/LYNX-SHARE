@@ -15996,3 +15996,12 @@ countries: id
 "@cut group: By" = "Oleh"
 "Envelope / instrument settings" = "Pengaturan envelope / instrumen"
 "Arpeggiator direction: {0}" = "Arah arpeggiator: {0}"
+# --- Round 191p: a plugin in its own process that did not give its settings in time
+"{0} did not answer in time, so its settings could not be read. Try again in a moment." = "{0} tidak menjawab tepat waktu, jadi pengaturannya tidak dapat dibaca. Coba lagi sebentar lagi."
+"No answer in time from: {0}" = "Tidak ada jawaban tepat waktu dari: {0}"
+"LYNX SHARE used the last settings it knew. Save the project again in a moment." = "LYNX SHARE memakai pengaturan terakhir yang diketahuinya. Simpan proyek lagi sebentar lagi."
+"Some plugin settings were not saved" = "Pengaturan beberapa plugin tidak tersimpan"
+"The project was saved with the last settings LYNX SHARE knew, and stays marked as changed. Save again in a moment." = "Proyek disimpan dengan pengaturan terakhir yang diketahui LYNX SHARE dan tetap ditandai berubah. Simpan lagi sebentar lagi."
+"Save again" = "Simpan lagi"
+"Continue without them" = "Lanjutkan tanpa pengaturan itu"
+"Waiting for the settings of {0}..." = "Menunggu pengaturan {0}..."

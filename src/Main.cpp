@@ -3431,6 +3431,21 @@ public:
             wentOn = true; }))
                 return;
         }
+        if (args.contains ("--slowhost191ptest")) // round 191p: slow plugins, and held notes at tempo jumps (src/SlowHost191pCheck.inc)
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            juce::String log;
+            const auto at = args.indexOf ("--slowhost191ptest");
+            const auto file = args[at + 2].unquoted();
+            const auto result = slowHost191pCheck (log, file.isNotEmpty() ? juce::File (file) : juce::File(), juce::StringArray::fromTokens (args[at + 3], ",", {}));
+            juce::File (args[at + 1].unquoted()).replaceWithText (log + "slowhost191p=" + result + "\nresult=" + (result == "OK" ? "OK" : "FAIL") + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
         if (args.contains ("--round191otest")) // round 191o: a project opened over another plays its own engine revisions (src/Round191oCheck.inc)
         {
             if (! startupBlock ([&] (bool& wentOn) {
@@ -15115,6 +15130,8 @@ private:
         const auto round191adResult = LYNX_SELFTEST_CHECK (round191adCheck (round191adLog));
         juce::String round191oLog; // round 191o: a project opened over another plays its own engine revisions (src/Round191oCheck.inc)
         const auto round191oResult = LYNX_SELFTEST_CHECK (round191oCheck (round191oLog));
+        juce::String slowHost191pLog; // round 191p: held notes at tempo jumps (src/SlowHost191pCheck.inc)
+        const auto slowHost191pResult = LYNX_SELFTEST_CHECK (slowHost191pCheck (slowHost191pLog));
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = LYNX_SELFTEST_CHECK (undo190spCheck (undo190spLog));
@@ -16964,6 +16981,7 @@ private:
                         && round191acResult == "OK" // (round 191ac)
                         && round191adResult == "OK" // (round 191ad)
                         && round191oResult == "OK" // (round 191o)
+                        && slowHost191pResult == "OK" // (round 191p)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -17120,6 +17138,7 @@ private:
                << "round191ac=" << round191acResult << (round191acResult == "OK" ? juce::String() : " | " + round191acLog.replace ("\n", "; ")) << "\n"
                << "round191ad=" << round191adResult << (round191adResult == "OK" ? juce::String() : " | " + round191adLog.replace ("\n", "; ")) << "\n"
                << "round191o=" << round191oResult << (round191oResult == "OK" ? juce::String() : " | " + round191oLog.replace ("\n", "; ")) << "\n"
+               << "slowhost191p=" << slowHost191pResult << (slowHost191pResult == "OK" ? juce::String() : " | " + slowHost191pLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -28625,6 +28644,7 @@ private:
 #include "Round191acCheck.inc" // round 191ac: #542 the Playlist's scroll frames against exact paints (--round191actest)
 #include "Round191adCheck.inc" // round 191ad: Patcher node editors, Alt+wheel on a trackpad (--round191adtest)
 #include "Round191oCheck.inc" // round 191o: a project opened over another plays its own engine revisions (--round191otest)
+#include "SlowHost191pCheck.inc" // round 191p: slow plugins, and held notes at tempo jumps (--slowhost191ptest)
 #include "DetailsShot190mr.inc" // round 190mr
 #include "DetailsShot190mv.inc" // round 190mv
 #include "DetailsShot190my.inc" // round 190my

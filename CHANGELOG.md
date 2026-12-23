@@ -726,6 +726,12 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
 - LYNX's plugins in other hosts: a project or preset loaded while the plugin is already running now plays with the sound
   engine it was saved with and tells the host its delay at once, so the track stays in time (before, only after the host
   restarted the plugin). Most audible with Timeprism, whose delay is new in this release.
+- **Saving no longer loses the settings of a slow plugin in silence:** a plugin in its own process that needed more than
+  10 s to hand over its settings was stopped, and the project kept its old ones without a word. Now it plays on, a note
+  names the plugin LYNX waits for, and if the answer still does not come in time, a window names the plugins whose
+  settings were not saved and the project stays marked as changed; a late answer is kept for the next save. Loading
+  settings that take longer than 10 s no longer stops the plugin either. Checked with a test plugin that takes 12 s, on
+  Linux.
 
 **Formats**
 - ***Export to FL Studio* writes FL-native effects made or edited in LYNX as FL's own plugins** with their settings and

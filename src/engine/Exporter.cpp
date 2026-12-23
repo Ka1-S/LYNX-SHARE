@@ -360,7 +360,7 @@ LiveExportHold::~LiveExportHold()
             if (u.plugin->isNonRealtime())
                 in != nullptr ? in->setRenderMode (false) : fx->setRenderMode (false);
             if (u.state.has_value())
-                if (const auto now = in != nullptr ? in->captureState() : fx->captureState(); now.has_value() && *now != *u.state)
+                if (const auto now = in != nullptr ? in->captureState() : fx->captureState(); ! now.has_value() || *now != *u.state) // (round 191p: not read: put back)
                     in != nullptr ? (void) in->restoreState (*u.state) : (void) fx->restoreState (*u.state);
             in != nullptr ? in->resetForExport() : fx->resetForExport();
         }

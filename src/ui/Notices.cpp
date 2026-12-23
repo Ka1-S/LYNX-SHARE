@@ -288,6 +288,22 @@ void dismiss (const juce::String& id)
     }
 }
 
+void paintNoticesNow()
+{
+    auto& n = notices();
+    for (const auto& card : n.cards)
+        if (auto* top = card->getTopLevelComponent())
+            if (auto* peer = top->getPeer())
+                peer->performAnyPendingRepaintsNow();
+    if (n.hostShown != nullptr)
+        if (auto* peer = n.hostShown->getPeer())
+            peer->performAnyPendingRepaintsNow();
+   #if JUCE_LINUX || JUCE_BSD
+    // (what was drawn waits in Xlib's buffer until the program asks the X server something)
+    juce::ignoreUnused (juce::Desktop::getMousePosition());
+   #endif
+}
+
 void addNoticeHost (juce::Component* window)
 {
     if (window != nullptr)

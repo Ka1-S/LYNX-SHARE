@@ -51,6 +51,9 @@ Notice interfaceSizeNotice (int percent, std::function<void()> use); // (checks)
 void notify (Notice notice);
 // Closes the notice shown with this id, if any (round 190zo: the "Loading <plugin>..." note once the plugin is made)
 void dismiss (const juce::String& id);
+// Round 191p: the notices on the screen now, for a message thread about to wait. With docking on each card is a native child
+// window of its own: painting the main window's pending parts (as the "Loading ..." note did) did not show it
+void paintNoticesNow();
 // The window notices show in (the main window sets itself, and nullptr when it goes); several windows: the one in front.
 void addNoticeHost (juce::Component* window);
 void removeNoticeHost (juce::Component* window);
