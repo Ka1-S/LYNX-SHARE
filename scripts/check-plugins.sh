@@ -22,6 +22,33 @@ native() {
     if command -v cygpath > /dev/null; then cygpath -w "$p"; else echo "$p"; fi
 }
 
+# (round 191o) macOS writes a crash report a moment after a program aborts: the newest one's faulting thread, so that a red
+# job on a runner says where
+crash_report() {
+    [[ "$(uname)" == Darwin ]] || return 0
+    local f="" i
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        f="$(find "$HOME/Library/Logs/DiagnosticReports" -name '*.ips' -mmin -2 2>/dev/null | sort | tail -n 1)"
+        [[ -n "$f" ]] && break
+        sleep 2
+    done
+    [[ -n "$f" ]] || { echo "(no crash report found)"; return 0; }
+    cp "$f" "$reports/" || true
+    python3 - "$f" <<'PY' || true
+import json, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+r = json.loads(text.split("\n", 1)[1])
+images = r.get("usedImages", [])
+print("crash report:", sys.argv[1], r.get("exception"), r.get("asi"))
+for t in r.get("threads", []):
+    if t.get("triggered"):
+        for i, f in enumerate(t.get("frames", [])[:40]):
+            k = f.get("imageIndex", -1)
+            name = images[k].get("name", "?") if 0 <= k < len(images) else "?"
+            print(f"  {i:2} {name}  {f.get('symbol', '')} +{f.get('symbolLocation', f.get('imageOffset', 0))}  (image offset {f.get('imageOffset', 0):#x})")
+PY
+}
+
 results=()
 run() { # <label> <log> <command...>
     local label="$1" log="$2" rc
@@ -30,6 +57,7 @@ run() { # <label> <log> <command...>
     "$@" > "$log" 2>&1
     rc=$?
     tail -n 40 "$log"
+    [[ $rc -ge 128 ]] && crash_report
     echo "::endgroup::"
     results+=("$([[ $rc == 0 ]] && echo PASS || echo "FAIL ($rc)")  $label")
 }

@@ -9,6 +9,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
+#include <set>
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -688,6 +690,41 @@ const Entry* entryNamed (const juce::String& name)
     return nullptr;
 }
 
+// Round 191o: a host may delete the last of LYNX's plugins (JUCE shuts down inside it) and open one again. Its editor's
+// kept text goes with JUCE (ui/TextCache.h): the second editor must paint what the first did. Called before main starts JUCE
+// for good, so that JUCE does shut down in between; the editor runs in this process, where its picture can be read
+void reopenedEditorPaintsTheSame (const Entry& entry)
+{
+    const auto painted = [&entry] {
+        juce::ScopedJuceInitialiser_GUI gui;
+        std::unique_ptr<juce::AudioProcessor> p (plugexport::makeProcessor (entry));
+        std::unique_ptr<juce::AudioProcessorEditor> editor (p->createEditorIfNeeded());
+        if (editor == nullptr)
+            return juce::Image();
+        juce::Image image (juce::Image::ARGB, editor->getWidth(), editor->getHeight(), true, juce::SoftwareImageType());
+        {
+            juce::Graphics g (image);
+            editor->paintEntireComponent (g, false);
+        }
+        return image;
+    };
+    const auto first = painted(), second = painted();
+    auto different = first.isValid() && first.getBounds() == second.getBounds() ? 0 : -1;
+    std::set<juce::uint32> colours;
+    if (different == 0)
+    {
+        const juce::Image::BitmapData a (first, juce::Image::BitmapData::readOnly), b (second, juce::Image::BitmapData::readOnly);
+        for (int y = 0; y < a.height; ++y)
+            for (int x = 0; x < a.width; ++x)
+            {
+                different += a.getPixelColour (x, y) != b.getPixelColour (x, y) ? 1 : 0;
+                colours.insert (a.getPixelColour (x, y).getARGB());
+            }
+    }
+    check (different == 0 && colours.size() > 50, juce::String (entry.name) + "'s editor paints the same after JUCE shut down and started again: "
+                                                      + juce::String (different) + " pixels differ, " + juce::String ((int) colours.size()) + " colours");
+}
+
 void testPlugin (juce::AudioPluginFormat& format, const juce::PluginDescription& description, const juce::String& picturePrefix)
 {
     std::fprintf (stderr, "plugexporttest: %s (%s)\n", description.name.toRawUTF8(), format.getName().toRawUTF8());
@@ -865,6 +902,16 @@ void testPlugin (juce::AudioPluginFormat& format, const juce::PluginDescription&
     many.clear();
     instance.reset();
 
+    // round 191o: every instance is gone, so the plugin's own JUCE has shut down; opened again, its editor comes again
+    if (auto again = make())
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> editor (again->createEditorIfNeeded());
+        check (editor != nullptr && editor->getWidth() > 100, "opened again after its last instance closed: editor " + juce::String (editor != nullptr ? editor->getWidth() : 0)
+                                                                  + "x" + juce::String (editor != nullptr ? editor->getHeight() : 0));
+    }
+    else
+        check (false, "opened again after its last instance closed " + error);
+
     if (picturePrefix.isNotEmpty())
         writeEditorPicture (*entry, picturePrefix);
 }
@@ -874,8 +921,11 @@ int main (int argc, char** argv)
 {
     if (argc < 3)
         return 2;
-    juce::ScopedJuceInitialiser_GUI gui;
     const juce::File plugin (juce::String::fromUTF8 (argv[1]));
+    for (const auto& e : plugexport::catalog) // (the plugin's own editor; the CLAP file holds them all: its first two)
+        if (plugin.getFileNameWithoutExtension() == e.name || (plugin.hasFileExtension ("clap") && std::distance (&*std::begin (plugexport::catalog), &e) < 2))
+            reopenedEditorPaintsTheSame (e);
+    juce::ScopedJuceInitialiser_GUI gui;
     const juce::String picturePrefix = argc > 3 ? juce::String::fromUTF8 (argv[3]) : juce::String();
 
     juce::VST3PluginFormat vst3;
