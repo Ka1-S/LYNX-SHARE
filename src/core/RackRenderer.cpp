@@ -1148,6 +1148,9 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
 
         if (previous != nullptr && p < previous->song.channels.size() && p < previous->instruments.size()
             && previous->song.channels[p].instrument == kind && kind != InstrumentKind::patcher
+            // round 191o: another engine revision, another engine (a project opened over another one, matched by position:
+            // it played with the revision of the one before it, not its own); a hosted plugin has none of LYNX's
+            && (kind == InstrumentKind::plugin || previous->song.channels[p].engineRev == channel.engineRev)
             && previous->song.channels[p].ara == channel.ara // (round 190kx: into / out of an ARA plugin: another instrument)
             && ((kind != InstrumentKind::granulizer && kind != InstrumentKind::wavetraveller)
                 || previous->song.channels[p].samplePath == channel.samplePath)
@@ -1382,6 +1385,8 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
             if (previous != nullptr && pt < previous->song.mixer.size() && pt < previous->effects.size()
                 && pi < previous->song.mixer[pt].effects.size() && pi < previous->effects[pt].size()
                 && previous->song.mixer[pt].effects[pi].kind == kind && kind != EffectKind::patcher
+                // (round 191o: as the channels above: the slot's own engine revision, a hosted plugin whatever it says)
+                && (kind == EffectKind::plugin || previous->song.mixer[pt].effects[pi].engineRev == slots[i].engineRev)
                 && (kind != EffectKind::parallel || sameContainer (previous->song.mixer[pt].effects[pi], slots[i])) // children are built in
                 // (Edison keeps running when its audio gets a new file: the audio is already in it, round 190cd)
                 && (previous->song.mixer[pt].effects[pi].samplePath == slots[i].samplePath || kind == EffectKind::edison)
@@ -3576,7 +3581,8 @@ bool sameBranches (const EffectSlot& a, const EffectSlot& b)
 
 bool sameSlotSetup (const EffectSlot& a, const EffectSlot& b)
 {
-    return a.kind == b.kind && a.enabled == b.enabled && a.params == b.params && a.mix == b.mix && a.plugin.id == b.plugin.id
+    return a.kind == b.kind && (a.kind == EffectKind::plugin || a.engineRev == b.engineRev) // (round 191o)
+           && a.enabled == b.enabled && a.params == b.params && a.mix == b.mix && a.plugin.id == b.plugin.id
            && a.sidechain == b.sidechain && a.sidechain2 == b.sidechain2 && a.sendTracks == b.sendTracks && a.state == b.state && a.samplePath == b.samplePath
            && sameBranches (a, b);
 }

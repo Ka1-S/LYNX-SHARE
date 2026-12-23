@@ -188,7 +188,8 @@ public:
     double hzForX (float x) const
     {
         const auto a = plotArea();
-        return minHz * std::pow (maxHz / minHz, juce::jlimit (0.0, 1.0, (double) ((x - a.getX()) / a.getWidth())));
+        // (a window smaller than the plot's margins leaves it no width: 0 / 0 made every point of the curves NaN)
+        return minHz * std::pow (maxHz / minHz, juce::jlimit (0.0, 1.0, (double) ((x - a.getX()) / juce::jmax (1.0f, a.getWidth()))));
     }
     float yForDb (double db) const
     {
@@ -199,7 +200,7 @@ public:
     double dbForY (float y) const
     {
         const auto a = plotArea();
-        return (double) ((a.getCentreY() - y) / (a.getHeight() * 0.5f * 0.92f)) * viewRange();
+        return (double) ((a.getCentreY() - y) / (juce::jmax (1.0f, a.getHeight()) * 0.5f * 0.92f)) * viewRange();
     }
     float yForSpectrum (double db) const
     {

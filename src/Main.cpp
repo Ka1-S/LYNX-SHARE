@@ -3431,6 +3431,19 @@ public:
             wentOn = true; }))
                 return;
         }
+        if (args.contains ("--round191otest")) // round 191o: a project opened over another plays its own engine revisions (src/Round191oCheck.inc)
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            juce::String log;
+            const auto result = round191oCheck (log);
+            juce::File (args[args.indexOf ("--round191otest") + 1].unquoted()).replaceWithText (log + "round191o=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
         if (args.contains ("--round191actest"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
@@ -15100,6 +15113,8 @@ private:
         const auto round191acResult = LYNX_SELFTEST_CHECK (round191acCheck (round191acLog));
         juce::String round191adLog; // round 191ad: Patcher node editors, Alt+wheel on a trackpad (src/Round191adCheck.inc)
         const auto round191adResult = LYNX_SELFTEST_CHECK (round191adCheck (round191adLog));
+        juce::String round191oLog; // round 191o: a project opened over another plays its own engine revisions (src/Round191oCheck.inc)
+        const auto round191oResult = LYNX_SELFTEST_CHECK (round191oCheck (round191oLog));
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = LYNX_SELFTEST_CHECK (undo190spCheck (undo190spLog));
@@ -16948,6 +16963,7 @@ private:
                         && round191abResult == "OK" // (round 191ab)
                         && round191acResult == "OK" // (round 191ac)
                         && round191adResult == "OK" // (round 191ad)
+                        && round191oResult == "OK" // (round 191o)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -17103,6 +17119,7 @@ private:
                << "round191ab_ran=" << round191abRan << "\n" // (RC-5 191x: the platform that ran its checks, and how many passed)
                << "round191ac=" << round191acResult << (round191acResult == "OK" ? juce::String() : " | " + round191acLog.replace ("\n", "; ")) << "\n"
                << "round191ad=" << round191adResult << (round191adResult == "OK" ? juce::String() : " | " + round191adLog.replace ("\n", "; ")) << "\n"
+               << "round191o=" << round191oResult << (round191oResult == "OK" ? juce::String() : " | " + round191oLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -28607,6 +28624,7 @@ private:
 #include "Round191abCheck.inc" // round 191ab: issue #541, menus and popups close when LYNX leaves the front (--round191abtest)
 #include "Round191acCheck.inc" // round 191ac: #542 the Playlist's scroll frames against exact paints (--round191actest)
 #include "Round191adCheck.inc" // round 191ad: Patcher node editors, Alt+wheel on a trackpad (--round191adtest)
+#include "Round191oCheck.inc" // round 191o: a project opened over another plays its own engine revisions (--round191otest)
 #include "DetailsShot190mr.inc" // round 190mr
 #include "DetailsShot190mv.inc" // round 190mv
 #include "DetailsShot190my.inc" // round 190my

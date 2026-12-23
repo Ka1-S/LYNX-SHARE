@@ -752,6 +752,7 @@
                    find (midi, tr ("Common controllers")) != nullptr && find (midi, tr ("Channel aftertouch")) != nullptr && find (midi, tr ("Pitch bend")) != nullptr
                        && find (midi, tr ("MIDI CC {0}-{1}", { "0", "31" })) != nullptr
                        && ui::menuItemHint (*find (midi, tr ("Automate MIDI controller (CC, aftertouch, pitch bend)"))).isNotEmpty());
+            closeAutomationEditors(); // ("Create automation clip" opened the clip's editor: before this block's engine goes)
         }
 
         // ---- C-customize 8cdf68: the pinned actions' and working time panels' menus named and run

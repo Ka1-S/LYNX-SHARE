@@ -716,6 +716,9 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
   reason.
 - Exporting at another sample rate than your audio device's no longer changes the key of a plugin that runs in a
   separate process. A typing-keyboard note no longer stays stuck when many notes went to the audio engine at once.
+- A project opened after another one could play some of LYNX's effects, and audio clips in Slice stretch, with the other
+  project's version of their sound, when both had the same one in the same place. A normal export was right; a real-time
+  export records the playback, so it was not. Every project now plays with the version it was saved with.
 - LYNX's plugins in other hosts: a project or preset loaded while the plugin is already running now plays with the sound
   engine it was saved with and tells the host its delay at once, so the track stays in time (before, only after the host
   restarted the plugin). Most audible with Timeprism, whose delay is new in this release.

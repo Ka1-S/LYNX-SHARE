@@ -43,6 +43,9 @@ bool sameEffectSetup (const EffectSlot& a, const EffectSlot& b)
         return a == b; // its children are built in
     if (a.kind == EffectKind::patcher)
         return sameStructure (a.patcher, b.patcher);
+    // round 191o: another engine revision, another engine (as the rack's rule, RackState::build); not for a hosted plugin
+    if (a.kind != EffectKind::plugin && a.engineRev != b.engineRev)
+        return false;
     // a Hardware Insert's round trip is its latency, which the graph's delay compensation is built on (round 165c): a new
     // ping result builds the graph again
     if (a.kind == EffectKind::hardwareInsert)
@@ -59,6 +62,9 @@ bool sameInstrumentSetup (const ChannelDef& a, const ChannelDef& b)
     if (a.instrument == InstrumentKind::vfx || b.instrument == InstrumentKind::vfx)
         return a.instrument == b.instrument && vfx::kindOf (a) == vfx::kindOf (b);
     if (a.instrument != b.instrument)
+        return false;
+    // (round 191o: its engine revision, as sameEffectSetup; a nested Patcher's units have their own)
+    if (a.instrument != InstrumentKind::plugin && a.instrument != InstrumentKind::patcher && a.engineRev != b.engineRev)
         return false;
     // (a Layer node's children take notes in their key regions: round 165c)
     if (a.keyLow != b.keyLow || a.keyHigh != b.keyHigh)
