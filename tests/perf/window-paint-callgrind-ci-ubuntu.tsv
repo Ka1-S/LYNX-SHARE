@@ -1,6 +1,10 @@
 # window paint counts under callgrind (scripts/window_paint_callgrind.py): instructions of one
 # createComponentSnapshot per window / editor, from --windowshots and --editorshots --only parametric-eq,fruity-limiter,3x-osc,fpc,reverb
 # window-paint.yml run 50314870683 (508d9659ac, GitHub ubuntu-24.04, GCC Release no LTO): the higher of its two runs per window (they agreed within 0.6 %)
+# round 191p (#544): two rows from window-paint.yml run 51390088836 (bd995b3e01), the higher of its two runs. inst-3x-osc was the empty
+# page of a 3x Osc made without FL Studio (720x546, 6389951); now the real page's first paint. inst-fpc was 14734287 (now +1.77 %): about
+# 1 % comes from the real 3x Osc page painted before it in the same process (painted alone, FPC costs the same with and without #544's
+# fix); 0.7 to 0.8 % was already there before #544
 window	size	instructions
 action-search	1600x900	65728423
 browser	252x790	5976219
@@ -11,8 +15,8 @@ desktop-panels	1600x900	42457696
 fx-fruity-limiter	633x332	121571318
 fx-parametric-eq	707x382	129558220
 fx-reverb	460x316	64966450
-inst-3x-osc	720x546	6389951
-inst-fpc	988x505	14734287
+inst-3x-osc	716x550	151492523
+inst-fpc	988x505	14994951
 layout-cliplaunch	1600x900	44312769
 layout-simple	1600x900	31438161
 mixer	1600x900	30276629
