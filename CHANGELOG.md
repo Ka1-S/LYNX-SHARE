@@ -743,6 +743,9 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
 - **The tempo display follows the song's tempo automation** while it plays, as in FL Studio, and shows the last tempo
   played when you stop; it stayed on the project's tempo. Dragging or typing still changes the project's own tempo.
   Reported on Discord.
+- **Channel rack knobs turn while you drag them in a rack scrolled sideways:** a channel's volume and pan knobs stood
+  still there until the mouse was released, though the value changed. An automation clip's MIN and MAX knobs now turn
+  while they are dragged too. Reported on Discord.
 
 **Formats**
 - ***Export to FL Studio* writes FL-native effects made or edited in LYNX as FL's own plugins** with their settings and

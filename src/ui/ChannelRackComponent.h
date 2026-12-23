@@ -133,6 +133,8 @@ public:
     juce::Point<int> muteSwitchForTests (int row) const;
     juce::Point<int> panKnobForTests (int row) const;
     juce::Point<int> volumeKnobForTests (int row) const;
+    // round 191p: a row's two knobs where they are painted (`automation`: the MIN / MAX knobs of an automation clip's row)
+    juce::Rectangle<int> knobsForTests (int row, bool automation) const { return automation ? knobsBounds (Area::autoMin, Area::autoMax, row) : knobsBounds (Area::pan, Area::volume, row); }
     juce::Rectangle<int> routeBoxForCheck (int row) const { return controlBounds (Area::route, row); } // (round 190tv)
 
     void paint (juce::Graphics& g) override;
@@ -509,6 +511,7 @@ private:
     // hover feedback
     void setHover (Area area, int row, int step);
     juce::Rectangle<int> controlBounds (Area area, int row) const; // knob / route box under the mouse (value tip)
+    juce::Rectangle<int> knobsBounds (Area first, Area second, int row) const;
     std::uint32_t shownAutomation = 0; // AutomationDisplay generation last drawn (issue #12)
     std::vector<int> automatedRows;
     // round 190ih: each channel's activity light (FL's selector lights with every note the channel plays, then fades)
@@ -521,6 +524,7 @@ private:
     bool lightsMoving = false; // (the last step's answer: the ticker runs on between the lights' ~30 Hz steps)
     juce::Rectangle<int> selectorBounds (int row) const;
     std::vector<std::array<float, 2>> shownLevels; // volume, pan per channel at the last full refresh (round 173f)
+    std::vector<std::array<float, 2>> shownRanges; // MIN, MAX per automation then (round 191p)
     void showTip (Area area, int row, bool transient);
     Area hoverArea = Area::none;
     int hoverRow = -1, hoverStep = -1;

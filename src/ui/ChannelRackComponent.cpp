@@ -2480,6 +2480,14 @@ juce::Rectangle<int> ChannelRackComponent::controlBounds (Area area, int row) co
     }
 }
 
+// Round 191p (a user's video on 0.1.34): two knobs of a row as painted, i.e. where the controls column is once the rack is
+// scrolled sideways (the playing step pages a narrow one along). The repaints of a drag and of automation left stickyX
+// out, so there the knob stood still until the mouse was released, while its value went on
+juce::Rectangle<int> ChannelRackComponent::knobsBounds (Area first, Area second, int row) const
+{
+    return controlBounds (first, row).getUnion (controlBounds (second, row)).expanded (2).translated (stickyX, 0);
+}
+
 void ChannelRackComponent::showTip (Area area, int row, bool transient)
 {
     if (area == Area::autoMin || area == Area::autoMax ? row < 0 || row >= (int) engine.getSong().automations.size()
@@ -5654,13 +5662,24 @@ void ChannelRackComponent::changeListenerCallback (juce::ChangeBroadcaster* sour
             if (const std::array<float, 2> now { channels[i].volume, channels[i].pan }; now != shownLevels[i])
             {
                 shownLevels[i] = now;
-                repaint (controlBounds (Area::pan, (int) i).getUnion (controlBounds (Area::volume, (int) i)).expanded (2));
+                repaint (knobsBounds (Area::pan, Area::volume, (int) i));
+            }
+        // round 191p: the MIN / MAX knobs of an automation clip's row are turned through editLevels too
+        const auto& automations = engine.getSong().automations;
+        for (std::size_t i = 0; i < juce::jmin (automations.size(), shownRanges.size()); ++i)
+            if (const std::array<float, 2> now { automations[i].rangeMin, automations[i].rangeMax }; now != shownRanges[i])
+            {
+                shownRanges[i] = now;
+                repaint (knobsBounds (Area::autoMin, Area::autoMax, (int) i));
             }
         return;
     }
     shownLevels.resize (channels.size());
     for (std::size_t i = 0; i < channels.size(); ++i)
         shownLevels[i] = { channels[i].volume, channels[i].pan };
+    shownRanges.clear();
+    for (const auto& a : engine.getSong().automations)
+        shownRanges.push_back ({ a.rangeMin, a.rangeMax });
     updateSize();
     repaint();
 }
@@ -5737,7 +5756,7 @@ void ChannelRackComponent::timerCallback()
             for (const auto list : { &rows, &automatedRows })
                 for (const auto r : *list)
                     if (r >= 0 && r < (int) engine.getSong().channels.size())
-                        repaint (controlBounds (Area::pan, r).getUnion (controlBounds (Area::volume, r)).expanded (2));
+                        repaint (knobsBounds (Area::pan, Area::volume, r));
         automatedRows = std::move (rows);
     }
     followSelectedOnPlayback(); // (round 190zg-b, rack-0117; one flag read while off)

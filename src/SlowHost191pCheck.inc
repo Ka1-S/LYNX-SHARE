@@ -694,6 +694,222 @@
            #endif
         }
 
+        // ---- F: a knob turns while it is dragged ---------------------------------------------------------------------
+        // A window whose content is kept as a picture, as the system keeps a window: only what a component asked to repaint is
+        // painted anew. (The kept picture is `kept`'s, a child: painting a component itself never uses its own picture)
+        struct Screen final : juce::Component
+        {
+            Screen (juce::Component& content, juce::Rectangle<int> size) : kept (content)
+            {
+                setSize (size.getWidth(), size.getHeight());
+                kept.setBounds (getLocalBounds());
+                addAndMakeVisible (kept);
+                kept.setBufferedToImage (true);
+                setTopLeftPosition (40, 40);
+                addToDesktop (juce::ComponentPeer::windowIsTemporary); // (what is not on the screen may skip its repaints)
+                setVisible (true);
+                shown();
+            }
+            ~Screen() override
+            {
+                removeFromDesktop();
+                kept.setBufferedToImage (false);
+                removeChildComponent (&kept);
+            }
+            juce::Image shown()
+            {
+                juce::Image image (juce::Image::RGB, getWidth(), getHeight(), true, juce::SoftwareImageType());
+                juce::Graphics g (image);
+                paintEntireComponent (g, false);
+                return image;
+            }
+            // the picture with everything painted anew
+            juce::Image whole()
+            {
+                kept.repaint();
+                return shown();
+            }
+            // pixels of `area` (of `of`, inside `clip`) that differ between the two pictures
+            int different (const juce::Image& a, const juce::Image& b, const juce::Component& of, juce::Rectangle<int> area, const juce::Component* clip = nullptr) const
+            {
+                area = getLocalArea (&of, area).getIntersection (clip != nullptr ? getLocalArea (clip, clip->getLocalBounds()) : getLocalBounds());
+                int n = 0;
+                for (int y = area.getY(); y < area.getBottom(); ++y)
+                    for (int x = area.getX(); x < area.getRight(); ++x)
+                    {
+                        const auto p = a.getPixelAt (x, y), q = b.getPixelAt (x, y); // (an edge of the repainted part may be a shade off)
+                        n += std::abs (p.getRed() - q.getRed()) + std::abs (p.getGreen() - q.getGreen()) + std::abs (p.getBlue() - q.getBlue()) > 12 ? 1 : 0;
+                    }
+                return n;
+            }
+            juce::Component& kept;
+        };
+
+        void knobsTurn()
+        {
+            using namespace lynx;
+            const auto modsWere = juce::ModifierKeys::currentModifiers;
+            const juce::ScopedValueSetter<bool> showing (ui::showingForShots(), true);
+            auto source = juce::Desktop::getInstance().getMainMouseSource();
+            const juce::ModifierKeys left (juce::ModifierKeys::leftButtonModifier);
+            const auto event = [&] (juce::Component& c, juce::Point<int> p, juce::Point<int> down, bool dragged) {
+                const auto now = juce::Time::getCurrentTime();
+                return juce::MouseEvent (source, p.toFloat(), left, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, down.toFloat(), now, 1, dragged);
+            };
+            constexpr int block = 512;
+            Device device (block);
+            AudioEngine e (true, -1, false, true);
+            auto s = song ({});
+            s.patterns[0].notes.clear();
+            s.patterns[0].lengthTicks = 16 * ppq; // (four bars: wider than the rack here, as the user's 38 bars)
+            for (int i = 0; i < 2; ++i)
+                s.channels.push_back (s.channels[0]);
+            while (s.mixer.size() < 20)
+                s.mixer.emplace_back();
+            {
+                Automation a; // the third channel's volume
+                a.name = "Volume";
+                a.target = { AutomationTargetKind::channelVolume, 2, 0, 0 };
+                AutomationPoint p0, p1;
+                p0.value = 0.2f;
+                p0.mode = (std::uint8_t) flcurve::hold;
+                p1 = p0;
+                p1.tick = 3 * ppq;
+                p1.value = 0.9f;
+                a.points = { p0, p1 };
+                s.automations.push_back (a);
+                Clip c;
+                c.kind = ClipKind::automation;
+                c.automation = 0;
+                c.length = 64 * ppq;
+                c.track = 2;
+                s.playlist.push_back (c);
+            }
+            e.setSong (s);
+            auto& cb = e.deviceCallback();
+            cb.audioDeviceAboutToStart (&device);
+            std::vector<float> l ((std::size_t) block), r ((std::size_t) block);
+            float* outs[] = { l.data(), r.data() };
+            juce::AudioIODeviceCallbackContext context;
+            const auto run = [&] (int blocks) {
+                for (int k = 0; k < blocks; ++k)
+                    cb.audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, block, context);
+            };
+            // `held`: the mouse button stays down meanwhile (LYNX asks the real mouse now and then, which is idle here; a level
+            // drag taken for ended publishes the song, and everything is painted anew: the fault would not show)
+            const auto pump = [&] (int ms, bool held = false) {
+                const auto hold = [&] {
+                    if (held)
+                        juce::ModifierKeys::currentModifiers = left;
+                };
+                for (const auto start = juce::Time::getMillisecondCounter(); juce::Time::getMillisecondCounter() - start < (juce::uint32) ms;)
+                {
+                    hold();
+                    e.dispatchPendingMessages();
+                   #if JUCE_LINUX || JUCE_WINDOWS
+                    for (int i = 0; i < 64; ++i)
+                    {
+                        hold();
+                        if (! juce::detail::dispatchNextMessageOnSystemQueue (true))
+                            break;
+                    }
+                   #endif
+                    juce::Thread::sleep (5);
+                }
+            };
+            run (4);
+            const auto levels = [&] { // (each drag starts from the same values, away from the ends)
+                e.editSong ([] (Song& x) {
+                    for (auto& c : x.channels)
+                    {
+                        c.volume = 0.7f;
+                        c.pan = 0.3f;
+                    }
+                    for (auto& m : x.mixer)
+                        m.volume = 0.7f;
+                    x.automations[0].rangeMin = 0.0f;
+                    x.automations[0].rangeMax = 1.0f;
+                }, false);
+                pump (40);
+            };
+            ChannelRackComponent rack (e);
+            rack.setVisible (true);
+            juce::Viewport rackView;
+            rackView.setViewedComponent (&rack, false);
+            Screen rackScreen (rackView, { 0, 0, 420, 260 });
+            MixerComponent mixer (e);
+            Screen mixerScreen (mixer, { 0, 0, 700, 560 });
+            auto& strips = mixer.getStripsForSnapshot();
+            pump (100);
+            for (const auto playing : { false, true })
+                for (const auto scrolled : { false, true })
+                {
+                    if (playing)
+                        e.play();
+                    run (playing ? 20 : 1);
+                    rackView.setViewPosition (scrolled ? 150 : 0, 0);
+                    pump (60);
+                    const juce::String when = juce::String (scrolled ? "in a rack scrolled sideways" : "in a rack not scrolled") + (playing ? ", playing" : ", stopped");
+                    const auto turn = [&] (const juce::String& what, Screen& screen, juce::Component& c, juce::Point<int> at, juce::Rectangle<int> area) {
+                        levels();
+                        screen.shown();
+                        juce::ModifierKeys::currentModifiers = left;
+                        c.mouseDown (event (c, at, at, false));
+                        pump (60, true);
+                        const auto before = screen.shown();
+                        for (int i = 1; i <= 6; ++i)
+                            c.mouseDrag (event (c, at.translated (0, i * 8), at, true));
+                        pump (60, true);
+                        const auto during = screen.shown(), right = screen.whole();
+                        const auto moved = screen.different (before, right, c, area), stale = screen.different (during, right, c, area);
+                        c.mouseUp (event (c, at.translated (0, 48), at, true));
+                        if (const auto folder = juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_SHOTS", {}); folder.isNotEmpty())
+                            for (const auto& [picture, name] : { std::pair (&before, "before"), std::pair (&during, "during"), std::pair (&right, "right") })
+                                if (juce::FileOutputStream out (juce::File (folder).getChildFile (juce::File::createLegalFileName (what + " " + when + "-" + name + ".png"))); out.openedOk())
+                                    juce::PNGImageFormat().writeImageToStream (*picture, out);
+                        juce::ModifierKeys::currentModifiers = modsWere;
+                        pump (40);
+                        check ("F " + what + " turns while it is dragged, " + when, moved > 10 && stale == 0,
+                               juce::String (moved) + " pixels to change, " + juce::String (stale) + " of them not painted yet");
+                    };
+                    const juce::Point<int> column (rackView.getViewPositionX(), 0);
+                    turn ("a channel's volume knob", rackScreen, rack, rack.volumeKnobForTests (1) + column, rack.knobsForTests (1, false));
+                    turn ("a channel's pan knob", rackScreen, rack, rack.panKnobForTests (1) + column, rack.knobsForTests (1, false));
+                    const auto range = rack.knobsForTests (0, true);
+                    turn ("an automation clip's MAX knob", rackScreen, rack, { range.getX() + range.getWidth() * 3 / 4, range.getCentreY() }, range);
+                }
+            // the Mixer's strips, which repaint one control the same way (scrolled too)
+            for (const auto scrolled : { false, true })
+            {
+                mixer.scrollForCheck ({ scrolled ? 200 : 0, 0 });
+                pump (60);
+                auto* view = strips.findParentComponentOfClass<juce::Viewport>();
+                const auto track = scrolled ? 8 : 2;
+                struct Control { const char* name; juce::Rectangle<int> area; };
+                for (const auto& control : { Control { "a Mixer fader", strips.faderAreaForSnapshot (track) }, Control { "a Mixer pan knob", strips.panAreaForSnapshot (track) } })
+                {
+                    levels();
+                    const auto at = control.name[8] == 'f' ? strips.faderCapForSnapshot (track).getCentre() : control.area.getCentre();
+                    mixerScreen.shown();
+                    juce::ModifierKeys::currentModifiers = left;
+                    strips.mouseDown (event (strips, at, at, false));
+                    pump (60, true);
+                    const auto was = mixerScreen.shown();
+                    for (int i = 1; i <= 6; ++i)
+                        strips.mouseDrag (event (strips, at.translated (0, i * 8), at, true));
+                    pump (60, true);
+                    const auto now = mixerScreen.shown(), whole = mixerScreen.whole();
+                    strips.mouseUp (event (strips, at.translated (0, 48), at, true));
+                    juce::ModifierKeys::currentModifiers = modsWere;
+                    pump (40);
+                    const auto moved = mixerScreen.different (was, whole, strips, control.area, view), stale = mixerScreen.different (now, whole, strips, control.area, view);
+                    check (juce::String ("F ") + control.name + " moves while it is dragged" + (scrolled ? ", scrolled" : ""), moved > 10 && stale == 0,
+                           juce::String (moved) + " pixels to change, " + juce::String (stale) + " of them not painted yet");
+                }
+            }
+            cb.audioDeviceStopped();
+        }
+
         // LYNX_TEST_LIVE_RENDER=<project>|<out.f32>|<block>|<seconds>|<0/1 render-ahead>: the song played through this
         // engine's device callback, as heard (what two builds play live is compared so)
         void renderLive (const juce::StringArray& p)
@@ -756,6 +972,12 @@
             {
                 tempo (false, { 512 });
                 tempoShown();
+                knobsTurn();
+                return;
+            }
+            if (cases.size() == 1 && cases[0] == "F")
+            {
+                knobsTurn();
                 return;
             }
             setPluginSandboxAlerts (false);
