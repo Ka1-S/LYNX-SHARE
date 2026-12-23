@@ -425,6 +425,16 @@ std::vector<std::uint8_t> defaultThreeOscState()
     return threeOscNormalisedState (zero, {});
 }
 
+std::vector<std::uint8_t> newThreeOscState()
+{
+    auto state = defaultThreeOscState();
+    threeOscSetParam (state, 6, 64);   // osc 2 mix
+    threeOscSetParam (state, 9, -12);  // osc 2 coarse
+    threeOscSetParam (state, 13, 32);  // osc 3 mix
+    threeOscSetParam (state, 16, -24); // osc 3 coarse
+    return state;
+}
+
 std::vector<std::uint8_t> fruityLimiterDefaultState()
 {
     return std::vector<std::uint8_t> (std::begin (fruityLimiterDefault), std::end (fruityLimiterDefault));

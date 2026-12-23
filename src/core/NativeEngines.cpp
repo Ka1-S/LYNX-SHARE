@@ -930,6 +930,8 @@ std::optional<ChannelDef> makeChannel (InstrumentKind kind, const FlAccess& give
     ChannelDef def; // LYNX's own default: the engine plays from an empty state
     def.name = engine->name;
     def.instrument = kind;
+    if (kind == InstrumentKind::threeosc) // (issue #544: with no state its page had no controls)
+        def.pluginState = flpexport::newThreeOscState();
     if (kind == InstrumentKind::slicex)
         def.pluginState = slicex::write (slicex::fresh());
     if (kind == InstrumentKind::fpc) // FL's "Empty" kit (32 pads on FL's default notes, no samples)
