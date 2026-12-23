@@ -7615,6 +7615,20 @@ void BrowserComponent::runSearch (bool quiet)
         return;
     }
 
+    // round 192b (Discord 12-23): Live's Instruments / Audio Effects / MIDI Effects / Plug-Ins / Modulators list plugins, not
+    // files: the search looks through that list. No folder belongs to them, so every search there said "No Results"
+    if (liveLayout && liveSelection.category != browserplaces::Category::all && browserplaces::wantsPlugins (liveSelection.category) >= 0)
+    {
+        const auto parsed = search::parse (query.toStdString());
+        auto found = FileTree::livePluginNodes (*this, liveSelection.category);
+        std::erase_if (found, [&parsed] (const auto& n) { return ! search::matches (parsed, (n->label + " " + n->original + " " + n->detail).toStdString()); });
+        const auto none = found.empty();
+        results->setNodes (std::move (found), none ? nothingFoundText (query) : juce::String());
+        searchPartial = false;
+        indexStatusChanged();
+        return;
+    }
+
     const auto scope = searchRoots();
     if (scope.isEmpty())
     {
