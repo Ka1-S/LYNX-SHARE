@@ -40,15 +40,18 @@ inline scanpolicy::ChildActivity ownActivity()
     {
         DWORD pid;
         int visible = 0;
+        // (a named CALLBACK function: a lambda does not turn into one in the 32-bit bridge, where the calling conventions differ)
+        static BOOL CALLBACK add (HWND window, LPARAM data)
+        {
+            auto& c = *reinterpret_cast<Count*> (data);
+            DWORD pid = 0;
+            GetWindowThreadProcessId (window, &pid);
+            if (pid == c.pid && IsWindowVisible (window))
+                ++c.visible;
+            return TRUE;
+        }
     } count { GetCurrentProcessId() };
-    EnumWindows ([] (HWND window, LPARAM data) -> BOOL {
-        auto& c = *reinterpret_cast<Count*> (data);
-        DWORD pid = 0;
-        GetWindowThreadProcessId (window, &pid);
-        if (pid == c.pid && IsWindowVisible (window))
-            ++c.visible;
-        return TRUE;
-    }, (LPARAM) &count);
+    EnumWindows (Count::add, (LPARAM) &count);
     a.windows = count.visible;
    #else
     rusage usage {};
