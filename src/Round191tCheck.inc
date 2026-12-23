@@ -62,6 +62,10 @@
             setEditorDock (desk.get());
             setEditorsDetached (false);
             settle (200);
+            // a window manager sizes the stand-in when it gets to it: up to 5 s, then say so instead of checking against a wrong desktop
+            for (int i = 0; i < 50 && desk->getLocalBounds().getHeight() < 440; ++i)
+                settle (100);
+            check ("A the stand-in main window has the size it asked for (900 x 470)", desk->getWidth() >= 800 && desk->getHeight() >= 440, rect (desk->getLocalBounds()));
             const auto docking = nativechild::dockingEnabled();
             log << "docking " << (docking ? "on" : "off (the fit is checked through dockedFit)") << ", desktop " << rect (desk->getLocalBounds()) << "\n";
 

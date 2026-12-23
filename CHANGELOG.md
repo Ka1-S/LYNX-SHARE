@@ -721,6 +721,8 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
   export records the playback, so it was not. Every project now plays with the version it was saved with.
 - A plugin in a process of its own that prints a lot of messages (about 64 KB on Linux) no longer stops responding: LYNX
   never read them, and the plugin waited for that forever.
+- Linux: on a busy computer a window could open at the wrong size and stay there, such as a plugin window taller than the
+  screen with its title bar out of reach.
 - LYNX's plugins in other hosts: a project or preset loaded while the plugin is already running now plays with the sound
   engine it was saved with and tells the host its delay at once, so the track stays in time (before, only after the host
   restarted the plugin). Most audible with Timeprism, whose delay is new in this release.
