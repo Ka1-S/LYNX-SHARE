@@ -4,8 +4,8 @@
 The paint gates measure the main views (scripts/perf-gate.sh, --paintbench) and the plugin editors
 (scripts/editor-paint-gate.sh, CPU time on runners without an instruction counter); the dialogs and tool windows had no
 paint measure at all. This runs `LYNX --windowshots` (the main windows, the Browser, the Plugin picker, the action search,
-the setup wizard, the Settings pages, the Tracker, the two other layouts) and `LYNX --editorshots --only <editors>` under
-callgrind, collecting only inside juce::Component::createComponentSnapshot (each picture's whole paint, through
+the setup wizard, the Settings pages, the Tracker, the two other layouts) and `LYNX --editorshots --only <editor>`, a process per
+editor, under callgrind, collecting only inside juce::Component::createComponentSnapshot (each picture's whole paint, through
 lynx::shot::snapshot) with a dump after each picture's PNG write, so every window gets its own exact instruction count: deterministic
 for one binary on one machine (glibc's allocator moves a count by a few hundred instructions at most), so a stored
 baseline per CI runner build holds each window to INSTR_TOL (1 %) and INSTR_FLOOR (50,000 instructions).
@@ -87,6 +87,25 @@ def rows_of(index, kind_col, id_col, w_col, h_col):
     return rows
 
 
+def measure_editor(app, out, editor):
+    """One editor's pictures, painted in a fresh process: ([(id, size, count)], a line for notes.txt)."""
+    # (index.tsv: kind, slug (= <kind>-<name slug>), name, file, width, height, note)
+    shots = os.path.join(out, "editors", editor)
+    rc, counts = callgrind(app, out, "editor-" + editor, ["--editorshots", shots, "--only", editor])
+    index = os.path.join(shots, "index.tsv")
+    rows = []
+    if os.path.exists(index):
+        with open(index, errors="replace") as f:
+            header = f.readline().rstrip("\n").split("\t")
+        col = {n: k for k, n in enumerate(header)}
+        if {"slug", "width", "height"} <= set(col):
+            rows = rows_of(index, col.get("kind", 0), col["slug"], col["width"], col["height"])
+    note = "editorshots %s: exit %d, %d pictures, %d dumps" % (editor, rc, len(rows), len(counts))
+    if len(rows) != len(counts):
+        return [], note + ": pictures and dumps differ: not counted"
+    return [(i, s, c) for (i, s), c in zip(rows, counts)], note
+
+
 def measure(app, out):
     os.makedirs(out, exist_ok=True)
     results, notes = [], []
@@ -99,21 +118,12 @@ def measure(app, out):
         results += [(i, s, c) for (i, s), c in zip(rows, counts)]
     else:
         notes.append("windowshots: pictures and dumps differ: no window counted")
-    # 2. the editors (index.tsv: kind, slug (= <kind>-<name slug>), name, file, width, height, note)
-    shots = os.path.join(out, "editors")
-    rc, counts = callgrind(app, out, "editors", ["--editorshots", shots, "--only", EDITORS])
-    index = os.path.join(shots, "index.tsv")
-    rows = []
-    if os.path.exists(index):
-        header = open(index, errors="replace").readline().rstrip("\n").split("\t")
-        col = {n: k for k, n in enumerate(header)}
-        if {"slug", "width", "height"} <= set(col):
-            rows = rows_of(index, col.get("kind", 0), col["slug"], col["width"], col["height"])
-    notes.append("editorshots: exit %d, %d pictures, %d dumps" % (rc, len(rows), len(counts)))
-    if len(rows) == len(counts):
-        results += [(i, s, c) for (i, s), c in zip(rows, counts)]
-    else:
-        notes.append("editorshots: pictures and dumps differ: no editor counted")
+    # 2. the editors, each in a process of its own (round 192b: painted one after the other in one process, a change in one
+    #    page moved the next one's count: the 3x Osc page of #544 made FPC 1 % dearer)
+    for editor in [e.strip() for e in EDITORS.split(",") if e.strip()]:
+        found, note = measure_editor(app, out, editor)
+        results += found
+        notes.append(note)
     with open(os.path.join(out, "counts.tsv"), "w") as f:
         f.write("window\tsize\tinstructions\n")
         for i, s, c in results:
