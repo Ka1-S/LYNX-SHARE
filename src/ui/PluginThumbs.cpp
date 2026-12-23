@@ -559,7 +559,9 @@ bool ensureRendering (bool again)
     }
     // round 190ye (the selftest's children190th after the Plugin picker opened): JUCE keeps the renderer's pipe open
     // without close-on-exec, so every program started later (a plugin's helper) inherited it; closed on exec now
+   #if JUCE_STANDALONE_APPLICATION // (the app alone: in LYNX's plugins the descriptors are the host's, and ChildHygiene.cpp is not in them)
     childhygiene::closeOnExecForOwnDescriptors();
+   #endif
     return true;
 }
 
