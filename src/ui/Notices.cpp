@@ -120,7 +120,8 @@ public:
         auto helpW = 0;
         if (helpButton.isVisible()) // (at the right of the button row, the action's place when there is none)
         {
-            helpW = juce::roundToInt (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getTextButtonFont (helpButton, 24), helpButton.getButtonText())) + 16;
+            // (round 191p: rounded up, never down: a fraction of a pixel short, the theme cut the link: "Справ..." in Russian)
+            helpW = (int) std::ceil (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getTextButtonFont (helpButton, 24), helpButton.getButtonText())) + 16;
             helpButton.setBounds (getWidth() - 16 - helpW, getHeight() - 12 - 24, helpW, 24);
         }
         if (actionButton.isVisible())
@@ -131,7 +132,7 @@ public:
         if (secondButton.isVisible()) // (round 191u: after the action, before Help)
         {
             const auto x = actionButton.isVisible() ? actionButton.getRight() + 6 : textArea().getX();
-            const auto w = juce::roundToInt (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getTextButtonFont (secondButton, 24), secondButton.getButtonText())) + 16;
+            const auto w = (int) std::ceil (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getTextButtonFont (secondButton, 24), secondButton.getButtonText())) + 16;
             secondButton.setBounds (x, getHeight() - 12 - 24, juce::jmax (0, juce::jmin (w, getWidth() - 16 - (helpW > 0 ? helpW + 8 : 0) - x)), 24);
         }
     }

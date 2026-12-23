@@ -282,6 +282,35 @@
             if (help != nullptr)
                 check ("992535: the Help link's text fits it", juce::GlyphArrangement::getStringWidth (lookAndFeel.getTextButtonFont (*dynamic_cast<juce::TextButton*> (help), 24), tr ("Help")) <= help->getWidth() - 8);
             zgcSnap (*card, "992535-notice-help");
+            // round 191p: nothing on a card is cut in any language, by the text-fit check itself (it never saw a card: the
+            // Help link was a fraction of a pixel short in Russian and Indonesian)
+            {
+                const auto before = i18n::current();
+                const auto logged = textFitLog();
+                juce::StringArray cuts;
+                for (const auto& language : i18n::languages())
+                {
+                    const juce::String lang (language.id);
+                    i18n::apply (lang);
+                    ui::Notice wait;
+                    wait.id = "plugin.stateWait";
+                    wait.text = tr ("Waiting for the settings of {0}...", { "LYNX Test Slow" });
+                    ui::Notice device = lost;
+                    device.text = tr ("Could not open the audio device {0}", { "USB Audio" });
+                    device.actionText = tr ("Plugin manager...");
+                    for (const auto& n : { wait, device })
+                    {
+                        auto one = ui::makeNoticeCard (n);
+                        one->setVisible (true);
+                        textFitLog().clear();
+                        checkTextFit (*one, "notice " + lang);
+                        cuts.addArray (textFitLog());
+                    }
+                }
+                i18n::apply (before);
+                textFitLog() = logged;
+                check ("992535: a notice's texts and Help link are not cut in any language", cuts.isEmpty(), cuts.joinIntoString ("; "));
+            }
             ui::Notice saved;
             saved.id = "file.saved";
             saved.text = "Saved";
