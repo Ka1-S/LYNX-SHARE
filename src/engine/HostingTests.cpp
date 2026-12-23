@@ -2038,6 +2038,26 @@ juce::String latencyTransportSelfTest (juce::String& log)
                                + ": position " + (first.found ? juce::String (first.quarters, 6) : first.how + error) + ", expected " + juce::String (expected, 6)
                                + " (latency " + juce::String (latency) + (first.found ? "; " + first.how : juce::String()) + ")");
                 }
+        // (round 191o) processes that print more than a pipe holds: nobody reads what they print, and they must not wait for it
+        if (lat && pos)
+        {
+            const auto printed = dir.getChildFile ("printed.txt");
+            setEnv ("LYNX_TEST_HOST_PRINTS", printed.getFullPathName());
+            const auto modeBefore = pluginSandboxMode();
+            setPluginSandboxMode (SandboxMode::perPlugin);
+            const juce::ScopeGuard back { [modeBefore] {
+                setPluginSandboxMode (modeBefore);
+                setEnv ("LYNX_TEST_HOST_PRINTS", {});
+            } };
+            const LatencyExtraScope scope (false);
+            int latency = -1;
+            juce::String error;
+            const auto first = renderFirstPosition ({ pluginSlot (*lat), pluginSlot (*pos) }, &*pos,
+                                                    { pair.latency.getFullPathName(), pair.position.getFullPathName() }, dir, latency, error);
+            check (printed.existsAsFile() && latency == 480 && first.found && closeTo (first.quarters, 0.0),
+                   "191o a plugin process that prints 200 KB goes on (" + (printed.existsAsFile() ? "taken: " + printed.loadFileAsString() + " bytes" : juce::String ("it stopped while printing"))
+                       + "; " + first.how + error + ")");
+        }
     }
     dir.deleteRecursively();
     return result;

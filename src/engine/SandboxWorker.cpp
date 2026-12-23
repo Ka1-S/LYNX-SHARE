@@ -569,11 +569,35 @@ std::unique_ptr<SandboxWorker>& worker()
 }
 } // namespace
 
+// (tests, round 191o: LYNX_TEST_HOST_PRINTS=<file> makes the process print 200 KB to stdout and stderr, as a plugin that
+// reports a lot does, then write the file: it is there only when printing did not stop the process)
+static void printAsATest()
+{
+    const auto path = juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_HOST_PRINTS", {});
+    if (path.isEmpty())
+        return;
+    const auto line = juce::String::repeatedString ("x", 1023) + "\n";
+    juce::int64 printed = 0;
+    for (int i = 0; i < 200; ++i)
+    {
+       #if JUCE_WINDOWS
+        DWORD wrote = 0;
+        if (const auto out = GetStdHandle (i % 2 == 0 ? STD_OUTPUT_HANDLE : STD_ERROR_HANDLE); out != nullptr && out != INVALID_HANDLE_VALUE)
+            WriteFile (out, line.toRawUTF8(), 1024, &wrote, nullptr);
+        printed += wrote;
+       #else
+        printed += juce::jmax ((ssize_t) 0, ::write (i % 2 == 0 ? STDOUT_FILENO : STDERR_FILENO, line.toRawUTF8(), 1024));
+       #endif
+    }
+    juce::File (path).replaceWithText (juce::String (printed));
+}
+
 bool runPluginSandboxWorker (const juce::String& commandLine)
 {
     if (! commandLine.contains (pluginSandboxId))
         return false;
     trace ("child: " + commandLine);
+    printAsATest();
     // (macOS: kept out of the Dock and ⌘Tab by initialise()'s first call, platform/HelperDock.h, issue #385; it replaces
     // the TransformProcessType to a UI element that was here, which the launch's finishing could undo)
     worker() = std::make_unique<SandboxWorker>();
