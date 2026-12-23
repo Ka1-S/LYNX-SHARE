@@ -36,7 +36,8 @@
       "**FPC's envelope** has FL's menu, point selection and level scroller (#472), and a recording, save or export blocked by Windows' Controlled folder access now says why.",
       "**Effects inside Patcher** open their own editor, as in FL Studio, and **Alt+wheel track height** works smoothly on trackpads.",
       "**Slow plugins in a separate process** get more time while they load, when you save and after a stall during playback, and LYNX says which plugin settings were not saved instead of keeping the old ones in silence.",
-      "**Tempo changes**: held notes are no longer cut there, and the tempo display follows the tempo automation. Channel rack knobs also turn while you drag them in a rack scrolled sideways."
+      "**Tempo changes**: held notes are no longer cut there, and the tempo display follows the tempo automation. Channel rack knobs also turn while you drag them in a rack scrolled sideways.",
+      "**A new 3x Osc has its controls without FL Studio** (#544): it opened as an empty page. It now starts as FL's own does, and older projects sound as before."
     ],
     "known": [
       "Popup menus on GNOME Wayland with mixed fractional scales (#530) and the export freeze with a plugin window open on Linux (#517) are not reproduced yet."

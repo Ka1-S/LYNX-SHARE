@@ -27,5 +27,6 @@
 "u.0.1.35.f7": "<strong>Gli effetti dentro Patcher</strong> aprono il proprio editor, come in FL Studio, e <strong>l'altezza delle tracce con Alt+rotella</strong> funziona in modo fluido sui trackpad.",
 "u.0.1.35.f8": "<strong>I plugin lenti in un processo separato</strong> hanno più tempo durante il caricamento, il salvataggio e dopo un blocco in riproduzione, e LYNX dice quali impostazioni dei plugin non sono state salvate invece di tenere le vecchie in silenzio.",
 "u.0.1.35.f9": "<strong>Cambi di tempo</strong>: le note tenute non vengono più tagliate in quei punti, e l'indicatore del tempo segue l'automazione del tempo. Le manopole del Channel rack girano mentre le trascini anche quando è fatto scorrere di lato.",
+"u.0.1.35.f10": "<strong>Un nuovo 3x Osc ha i suoi controlli senza FL Studio</strong> (#544): si apriva come una pagina vuota. Ora parte come quello di FL, e i progetti precedenti suonano come prima.",
 "u.0.1.35.k0": "I menu popup su GNOME Wayland con scale frazionarie miste (#530) e il blocco dell'esportazione con una finestra di plugin aperta su Linux (#517) non sono ancora riprodotti."
 }
