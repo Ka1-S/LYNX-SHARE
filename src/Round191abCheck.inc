@@ -127,6 +127,13 @@
                     m->keyPressed (juce::KeyPress (juce::KeyPress::downKey));
                     m->keyPressed (juce::KeyPress (juce::KeyPress::rightKey)); // (opens "Change color")
                 }
+            // (the submenu opens on the menu's timer, 20 Hz: the row is found, then 100 ms later its submenu opens; when the first
+            // look misses the row, the next comes 350 ms later, juce_PopupMenu.cpp highlightItemUnderMouse. Waited for, up to 5 s,
+            // then both must stay for 250 ms. A fixed 330 ms failed on the macOS runner twice, 12-22 and 12-23: round 191o)
+            const auto asked = juce::Time::getMillisecondCounter();
+            while (menusOpen() < 2 && *picked == -1 && juce::Time::getMillisecondCounter() - asked < 5000)
+                settle (20);
+            log << "     A: the submenu came after " << juce::String ((int) (juce::Time::getMillisecondCounter() - asked)) << " ms\n";
             settle (250);
             const auto open = menusOpen();
             log << "     A: pointer " << (pointerOn ? "on the menu (the reporter's case)" : "off the menu (placed off-screen-edge)") << "\n";
