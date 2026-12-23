@@ -30,6 +30,7 @@
 #include "engine/Vst2Format.h"
 #include "engine/JsfxFormat.h"
 #include "engine/Vst3NoteTuning.h"
+#include "engine/OwnActivity.h" // (round 191p)
 #include "engine/PluginSandbox.h"
 #include "engine/TimedParameters.h"
 #include "engine/FlStudio.h"
@@ -2668,48 +2669,6 @@ juce::File classCountFile (const juce::File& result)
 juce::File activityFile (const juce::File& result)
 {
     return result.withFileExtension ("alive");
-}
-
-scanpolicy::ChildActivity ownActivity()
-{
-    scanpolicy::ChildActivity a;
-   #if JUCE_WINDOWS
-    FILETIME created, ended, kernel, user;
-    if (GetProcessTimes (GetCurrentProcess(), &created, &ended, &kernel, &user))
-    {
-        const auto ticks = [] (const FILETIME& t) { return ((long long) t.dwHighDateTime << 32) | t.dwLowDateTime; };
-        a.cpuMs = (ticks (kernel) + ticks (user)) / 10000;
-    }
-    IO_COUNTERS io {};
-    if (GetProcessIoCounters (GetCurrentProcess(), &io))
-        a.readBytes = (long long) io.ReadTransferCount;
-    PROCESS_MEMORY_COUNTERS memory {};
-    if (K32GetProcessMemoryInfo (GetCurrentProcess(), &memory, sizeof (memory)))
-        a.faults = (long long) memory.PageFaultCount;
-    struct Count
-    {
-        DWORD pid;
-        int visible = 0;
-    } count { GetCurrentProcessId() };
-    EnumWindows ([] (HWND window, LPARAM data) -> BOOL {
-        auto& c = *reinterpret_cast<Count*> (data);
-        DWORD pid = 0;
-        GetWindowThreadProcessId (window, &pid);
-        if (pid == c.pid && IsWindowVisible (window))
-            ++c.visible;
-        return TRUE;
-    }, (LPARAM) &count);
-    a.windows = count.visible;
-   #else
-    rusage usage {};
-    if (getrusage (RUSAGE_SELF, &usage) == 0)
-    {
-        a.cpuMs = (long long) (usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) * 1000 + (usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1000;
-        a.readBytes = (long long) usage.ru_inblock * 512;
-        a.faults = (long long) (usage.ru_minflt + usage.ru_majflt);
-    }
-   #endif
-    return a;
 }
 
 scanpolicy::ChildActivity readActivity (const juce::File& file)

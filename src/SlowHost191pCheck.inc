@@ -635,6 +635,66 @@
             finishSandboxTeardowns (30000);
         }
 
+        // ---- C: a plugin that takes long to load its settings ---------------------------------------------------------
+        void slowLoad()
+        {
+            using namespace lynx;
+            struct Opened
+            {
+                bool made = false, died = false;
+                double ms = 0.0, value = -1.0;
+                juce::String error;
+            };
+            const auto open = [this] (const std::string& state, const juce::String& group = {}) {
+                Opened r;
+                auto failure = SandboxFailure::none;
+                const auto start = juce::Time::getMillisecondCounterHiRes();
+                auto p = createSandboxedPlugin (*type, 48000.0, 512, state, r.error, group, &failure);
+                r.ms = juce::Time::getMillisecondCounterHiRes() - start;
+                r.made = p != nullptr;
+                r.died = failure == SandboxFailure::died;
+                if (p != nullptr && ! p->getParameters().isEmpty())
+                    r.value = p->getParameters()[0]->getValue();
+                return r;
+            };
+            const auto say = [] (const Opened& r) {
+                return juce::String (r.made ? "open" : "not open") + " after " + juce::String (r.ms, 0) + " ms, value " + juce::String (r.value) + (r.error.isNotEmpty() ? ", " + r.error : juce::String());
+            };
+            env ("LYNX_TEST_OPEN_MS", "3000,3000,15000"); // (the 30 s, 30 s and 5 minutes of the app, shorter)
+            {
+                const auto r = open (stateOf (8000, 0, 0, 0.7, true));
+                check ("C a plugin that still works past the limit is waited for", r.made && r.ms > 7000.0 && std::abs (r.value - 0.7) < 1.0e-3, say (r));
+            }
+            {
+                const auto r = open (stateOf (10000, 0, 0, 0.7));
+                check ("C one that does nothing is given up on at the limit", ! r.made && r.died && r.ms > 2500.0 && r.ms < 6000.0, say (r));
+            }
+            {
+                const auto r = open (stateOf (30000, 0, 0, 0.7, true));
+                check ("C one that works without an end is given up on at the cap", ! r.made && r.died && r.ms > 14000.0 && r.ms < 18000.0, say (r));
+            }
+            {
+                // (the first plugin of the process is busy in its own audio block all along: that is not the second one's work)
+                juce::String error;
+                auto first = createSandboxedPlugin (*type, 48000.0, 512, stateOf (0, 0, 8000, 0.2, true), error, "vendor:191pc");
+                check ("C hosted", first != nullptr, error);
+                if (first != nullptr)
+                {
+                    juce::AudioBuffer<float> buffer (juce::jmax (2, first->getTotalNumInputChannels(), first->getTotalNumOutputChannels()), 512);
+                    juce::MidiBuffer midi;
+                    first->processBlock (buffer, midi);
+                    const auto r = open (stateOf (10000, 0, 0, 0.7), "vendor:191pc");
+                    check ("C one that does nothing, in a process where another plugin works, is given up on too", ! r.made && r.ms > 2500.0 && r.ms < 6000.0, say (r));
+                }
+            }
+            env ("LYNX_TEST_OPEN_MS", {});
+            {
+                const auto r = open (stateOf (36000, 0, 0, 0.7, true));
+                check ("C with the app's own limits, one that works for 36 s opens", r.made && r.ms > 35000.0 && std::abs (r.value - 0.7) < 1.0e-3, say (r));
+            }
+            finishSandboxTeardowns (30000);
+        }
+
         // ---- E: the tempo display -------------------------------------------------------------------------------------
         void tempoShown()
         {
@@ -995,6 +1055,8 @@
                 slowState();
             if (wanted ("D"))
                 slowBlock();
+            if (wanted ("C"))
+                slowLoad();
             if (wanted ("Bnative"))
                 tempo (false, { 64, 256, 512, 2048 });
             if (cases.contains ("B512"))

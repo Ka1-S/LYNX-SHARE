@@ -56,8 +56,10 @@ constexpr bool childWorked (const ChildActivity& before, const ChildActivity& no
 class ChildWatch
 {
 public:
-    explicit ChildWatch (int baseMs = baseTimeoutMs, int stall = stallMs, int cap = busyCapMs) noexcept
-        : base (baseMs), stallLimit (stall), capLimit (cap) {}
+    // `windowWaits` false (round 191p, a separate-process plugin being made: LYNX's own window waits for it): a window the
+    // child shows counts as work, so up to the cap, and not as a wait without an end
+    explicit ChildWatch (int baseMs = baseTimeoutMs, int stall = stallMs, int cap = busyCapMs, bool windowWaits = true) noexcept
+        : base (baseMs), stallLimit (stall), capLimit (cap), waitsForWindow (windowWaits) {}
 
     // the number of plugins in the file, once the child has said it
     void setClasses (int count) noexcept { classes = count; }
@@ -93,7 +95,7 @@ public:
         windowNow = shown;
     }
 
-    bool waitingForWindow() const noexcept { return windowNow || (seen && last.windows > 0); }
+    bool waitingForWindow() const noexcept { return waitsForWindow && (windowNow || (seen && last.windows > 0)); }
 
     // true once the child should be killed
     bool expired (int elapsedMs) const noexcept
@@ -120,6 +122,7 @@ public:
 
 private:
     int base, stallLimit, capLimit;
+    bool waitsForWindow;
     int classes = 0;
     ChildActivity last {};
     int lastAt = 0;

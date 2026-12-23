@@ -47,10 +47,10 @@ $cases = @(
     # LYNX's own VST2 host, 64-bit and 32-bit (LYNX-bridge32.exe next to LYNX.exe)
     @{ Name = 'vst2-64'; Args = @('--vst2test', (Join-Path $Fixtures 'LYNX Test Synth.dll'), '{r}') }
     @{ Name = 'vst2-32-bridge'; Args = @('--vst2test', (Join-Path $Fixtures 'LYNX Test Synth 32.dll'), '{r}') }
-    # round 191p: a plugin that is slow (its settings saved or loaded in 12 s, one block of 0.3 to 13 s) in
+    # round 191p: a plugin that is slow (its settings saved or loaded in 12 s, one block of 0.3 to 13 s, a load past 30 s) in
     # its own process and in a shared one: it is not given up on, no old settings are saved in silence, a hang and a crash are
-    # still noticed; and the notes a tempo change must not cut
-    @{ Name = 'slow-plugin'; Args = @('--slowhost191ptest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'A,D') }
+    # still noticed; and the notes a tempo change must not cut (C runs with shorter limits, then once with the app's own)
+    @{ Name = 'slow-plugin'; Args = @('--slowhost191ptest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'A,C,D') }
     @{ Name = 'held-notes'; Args = @('--slowhost191ptest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'B512') }
     # round 191d (NOTES-SWEEP C12, QUALITY-SCORECARD gap: issue #450's class): a VST2 with 8 programs, each program set
     # between blocks while a note plays, then programs changed on the message thread while an audio thread plays. The report

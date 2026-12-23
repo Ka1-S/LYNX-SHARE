@@ -15,6 +15,7 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 
 #include "core/Denormals.h"
+#include "core/PluginScanPolicy.h"
 #include "engine/PluginHost.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
@@ -645,7 +646,10 @@ public:
     // plugin's state, read or loaded: a sampler with a large library takes its time). The answer is kept when it comes
     // (SandboxSession::lateAnswer). While one is owed, no other request ends the process by timing out either: its
     // message thread is busy, not stuck; only one owed for `owedTooLongMs` says that.
-    juce::ValueTree ask (juce::ValueTree message, int timeoutMs, const std::function<void (double)>& whileWaiting = {}, LateAnswer* late = nullptr)
+    // `working` (round 191p; the ms waited so far, about every 100 ms): with it, `timeoutMs` does not end the wait, but the
+    // moment this says the child no longer works on the answer
+    juce::ValueTree ask (juce::ValueTree message, int timeoutMs, const std::function<void (double)>& whileWaiting = {}, LateAnswer* late = nullptr,
+                         const std::function<bool (int)>& working = {})
     {
         const std::scoped_lock lock (askMutex);
         if (dead)
@@ -666,20 +670,21 @@ public:
         if (! sendMessageToWorker (encode (message)))
             return {};
         auto answered = false;
-        if (whileWaiting)
+        if (whileWaiting || working)
         {
             const auto start = juce::Time::getMillisecondCounterHiRes();
             for (;;)
             {
                 const auto waited = juce::Time::getMillisecondCounterHiRes() - start;
-                if (waited >= timeoutMs)
+                if (working ? ! working ((int) waited) : waited >= timeoutMs)
                     break;
-                if (replyReady.wait (juce::jmin (100, juce::jmax (1, timeoutMs - (int) waited))))
+                if (replyReady.wait (working ? 100 : juce::jmin (100, juce::jmax (1, timeoutMs - (int) waited))))
                 {
                     answered = true;
                     break;
                 }
-                whileWaiting ((juce::Time::getMillisecondCounterHiRes() - start) / 1000.0);
+                if (whileWaiting)
+                    whileWaiting ((juce::Time::getMillisecondCounterHiRes() - start) / 1000.0);
             }
         }
         else
@@ -874,11 +879,12 @@ public:
         process->group.copyToUTF8 (groupCopy, sizeof (groupCopy));
     }
 
-    juce::ValueTree ask (juce::ValueTree message, int timeoutMs, const std::function<void (double)>& whileWaiting = {})
+    juce::ValueTree ask (juce::ValueTree message, int timeoutMs, const std::function<void (double)>& whileWaiting = {},
+                         const std::function<bool (int)>& working = {})
     {
         if (dead)
             return {};
-        return process->ask (message.setProperty ("slot", slot, nullptr), timeoutMs, whileWaiting);
+        return process->ask (message.setProperty ("slot", slot, nullptr), timeoutMs, whileWaiting, nullptr, working);
     }
 
     // --- round 191p: the plugin's state. The child reads and loads it on its message thread, which a sampler with a large
@@ -1680,6 +1686,14 @@ StatePatience currentStatePatience() noexcept { return statePatience; }
 
 } // namespace
 
+// LYNX_TEST_OPEN_MS=<base>,<stall>,<cap> (--slowhost191ptest): shorter limits, so the test needs seconds, not minutes
+static scanpolicy::ChildWatch openWatch()
+{
+    const auto limits = juce::StringArray::fromTokens (juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_OPEN_MS", {}), ",", {});
+    return limits.size() == 3 ? scanpolicy::ChildWatch (limits[0].getIntValue(), limits[1].getIntValue(), limits[2].getIntValue(), false)
+                              : scanpolicy::ChildWatch (scanpolicy::baseTimeoutMs, scanpolicy::stallMs, scanpolicy::busyCapMs, false);
+}
+
 std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::PluginDescription& description, double sampleRate,
                                                                   int blockSize, const std::string& stateBase64, juce::String& error,
                                                                   const juce::String& group, SandboxFailure* failure)
@@ -1754,7 +1768,25 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
                 watch->waiting (name, seconds);
                 keepWindowAnswering();
             };
-    const auto info = session->ask (open, 30000, whileWaiting);
+    // round 191p: 30 s was the end of it, also for a sampler that still read its library (a user's report). Now a child that
+    // works goes on, by the plugin scan's rule (core/PluginScanPolicy.h): one that does nothing for 30 s is given up on as
+    // before, a busy one after 5 minutes
+    auto watch = openWatch();
+    std::uint32_t beat = 0;
+    const auto working = [&watch, &beat, block = session->block()] (int elapsedMs) {
+        if (const auto b = block->activityBeat.load(); b != beat)
+        {
+            beat = b;
+            scanpolicy::ChildActivity a;
+            a.cpuMs = block->activityCpuMs.load();
+            a.readBytes = (long long) block->activityReadKb.load() * 1024;
+            a.faults = block->activityFaults.load();
+            a.windows = (int) block->activityWindows.load();
+            watch.report (elapsedMs, a);
+        }
+        return ! watch.expired (elapsedMs);
+    };
+    const auto info = session->ask (open, scanpolicy::baseTimeoutMs, whileWaiting, working);
     session->childAttached();
     if (info.isValid() && (fresh || process->pid == 0))
         process->watchChild ((int) info["pid"]);

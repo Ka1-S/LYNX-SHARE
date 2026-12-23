@@ -1,6 +1,7 @@
 #include "engine/SandboxWorker.h"
 
 #include <map>
+#include <thread>
 #include <vector>
 #include <optional>
 
@@ -9,6 +10,7 @@
 #include "core/Denormals.h"
 #include "platform/NativeEmbed.h"
 #include "platform/PowerThrottling.h"
+#include "engine/OwnActivity.h"
 #include "engine/PluginSandbox.h"
 #include "engine/SandboxShared.h"
 #include "engine/TimedParameters.h"
@@ -176,6 +178,42 @@ void applyFloatMode() noexcept
 
 class SandboxWorker;
 
+// Round 191p: while the message thread makes a plugin and loads its state, this says twice a second in the shared block what
+// the process does (alone) or what that thread does (other plugins run in the process too), so LYNX can tell a plugin that
+// still loads from one that hangs (PluginSandbox.cpp createSandboxedPlugin). Made on the thread that opens the plugin.
+class OpenReporter
+{
+public:
+    OpenReporter (SharedBlock& b, bool alone)
+        : thread ([this, &b, alone] {
+              for (;;)
+              {
+                  auto a = alone ? ownActivity() : scanpolicy::ChildActivity {};
+                  if (! alone)
+                      a.cpuMs = opener.ms();
+                  b.activityCpuMs = (std::uint32_t) a.cpuMs;
+                  b.activityReadKb = (std::uint32_t) (a.readBytes / 1024);
+                  b.activityFaults = (std::uint32_t) a.faults;
+                  b.activityWindows = (std::uint32_t) a.windows;
+                  ++b.activityBeat;
+                  if (done.wait (500))
+                      return;
+              }
+          })
+    {
+    }
+    ~OpenReporter()
+    {
+        done.signal();
+        thread.join();
+    }
+
+private:
+    ThreadCpuClock opener;
+    juce::WaitableEvent done { true };
+    std::thread thread;
+};
+
 // One plugin of the process (round 190jg: a sandbox process may host several, Bitwig-style groups: per vendor or all
 // plugins together). Each has its own shared block and doorbells and its own audio thread, so plugins of one group
 // run as independently as in separate processes; only a crash takes the whole group.
@@ -196,7 +234,7 @@ public:
         plugin.reset();
     }
 
-    juce::ValueTree open (const juce::ValueTree& message);
+    juce::ValueTree open (const juce::ValueTree& message, bool alone); // (alone: no other plugin runs in the process)
     void handle (const juce::ValueTree& message);
 
 private:
@@ -382,7 +420,7 @@ private:
         if (message.hasType ("open"))
         {
             auto created = std::make_unique<SandboxSlot> (*this, slot);
-            auto answer = created->open (message);
+            auto answer = created->open (message, slots.empty());
             if ((bool) answer["ok"])
                 slots[slot] = std::move (created);
             reply (message, answer);
@@ -478,7 +516,7 @@ void SandboxSlot::handle (const juce::ValueTree& message)
         window->setVisible (false);
 }
 
-juce::ValueTree SandboxSlot::open (const juce::ValueTree& message)
+juce::ValueTree SandboxSlot::open (const juce::ValueTree& message, bool alone)
 {
     juce::ValueTree reply ("opened");
     auto fail = [&] (const juce::String& why) {
@@ -490,6 +528,7 @@ juce::ValueTree SandboxSlot::open (const juce::ValueTree& message)
     if (! channel.open (base))
         return fail ("shared memory unavailable");
     shared = channel.block();
+    const OpenReporter reporter (*shared, alone); // (round 191p: until the plugin is open)
 
     juce::PluginDescription description;
     const auto xml = juce::parseXML (message["description"].toString());

@@ -743,6 +743,10 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
 - **The tempo display follows the song's tempo automation** while it plays, as in FL Studio, and shows the last tempo
   played when you stop; it stayed on the project's tempo. Dragging or typing still changes the project's own tempo.
   Reported on Discord.
+- **Plugins that take long to load get the time they need:** a plugin in its own process that was still busy after 30 s
+  was given up on. LYNX now waits as long as it works, up to 5 minutes, and a note names the plugin being loaded; one
+  that does nothing is still given up on after 30 s. Checked with a test plugin that loads for 36 s. Reported on
+  Discord.
 - **Channel rack knobs turn while you drag them in a rack scrolled sideways:** a channel's volume and pan knobs stood
   still there until the mouse was released, though the value changed. An automation clip's MIN and MAX knobs now turn
   while they are dragged too. Reported on Discord.

@@ -112,7 +112,12 @@ struct SharedBlock
     // it). The parent's whole round trip minus this is what running it in a separate process / the 32-bit bridge costs
     // per block (shown in the Plugin performance monitor)
     alignas (8) double childMs;
+    // round 191p: what the child has done while it makes the plugin and loads its state (scanpolicy::ChildActivity, twice a
+    // second from a thread of its own; its message thread is busy with the plugin). `activityBeat` moves with each report;
+    // atomics (32-bit on both sides), as nothing else orders these against the parent's reads
+    std::atomic<std::uint32_t> activityBeat, activityCpuMs, activityReadKb, activityFaults, activityWindows;
 };
+static_assert (std::atomic<std::uint32_t>::is_always_lock_free && sizeof (std::atomic<std::uint32_t>) == 4, "SharedBlock layout");
 // one layout for the 64-bit LYNX and the 32-bit bridge (x86 MinGW aligns doubles to 8 as x64 does; alignas pins it)
 static_assert (offsetof (SharedBlock, transport) == 40 && sizeof (SharedBlock::Transport) == 64, "SharedBlock layout");
 static_assert (offsetof (SharedBlock, midi) == 104 && sizeof (SharedBlock::Midi) == 8 && sizeof (SharedBlock::Param) == 8, "SharedBlock layout");
@@ -177,7 +182,7 @@ public:
         response = CreateEventW (nullptr, FALSE, FALSE, wide (objectName ("-resp")).c_str());
         if (shared == nullptr || request == nullptr || response == nullptr)
             return false;
-        std::memset (shared, 0, sizeof (SharedBlock));
+        std::memset ((void*) shared, 0, sizeof (SharedBlock));
        #else
         const auto path = shmPath();
         ::shm_unlink (path.toRawUTF8()); // a leftover of a crashed LYNX with the same pid
@@ -191,7 +196,7 @@ public:
         if (p == MAP_FAILED)
             return false;
         posix = static_cast<Posix*> (p);
-        std::memset (&posix->block, 0, sizeof (SharedBlock));
+        std::memset ((void*) &posix->block, 0, sizeof (SharedBlock));
        #if JUCE_MAC
         for (const auto* suffix : { "-req", "-resp" })
         {
