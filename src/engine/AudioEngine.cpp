@@ -2057,7 +2057,14 @@ void AudioEngine::loadSampleLater (const juce::String& path, std::shared_ptr<con
             return;
         if (const auto ms = laterReadDelayMsForTest.load(); ms > 0)
             std::this_thread::sleep_for (std::chrono::milliseconds (ms));
-        auto sample = samples.load (path);
+        std::shared_ptr<const SampleData> sample;
+        try
+        {
+            sample = samples.load (path);
+        }
+        catch (const std::exception&) // (round 192b: no memory for a huge file: `done` is told, as for one that can't be decoded)
+        {
+        }
         juce::MessageManager::callAsync ([alive, sample = std::move (sample), done = std::move (done)]() mutable {
             if (alive->load())
                 done (std::move (sample));
@@ -2083,9 +2090,11 @@ bool AudioEngine::editSongReadingSampleLater (const juce::String& path, const st
     editSong (edit);
     loadSampleLater (path, nullptr, 0, [this, name, generation] (std::shared_ptr<const SampleData> sample) {
         // (`sample` holds the file decoded until the rack that plays it is built)
-        if (sample != nullptr && lazyGeneration.load() == generation) // (another project came meanwhile: its own open cleared the list)
+        if (lazyGeneration.load() != generation)
+            return; // (another project came meanwhile: its open cleared the list, and what is on it now is that project's)
+        if (sample != nullptr)
             adoptLazySamples ({ name });
-        else if (sample == nullptr) // (it can't be decoded: the channel stays silent, as one whose file is missing)
+        else // (it can't be decoded: the channel stays silent, as one whose file is missing)
         {
             const std::scoped_lock l (lazyLock);
             lazyPending.erase (name);
@@ -7214,8 +7223,14 @@ RackState::Factories AudioEngine::rackFactories()
     return factories;
 }
 
+std::shared_ptr<const SampleData> AudioEngine::readPendingSample (const std::string& path)
+{
+    return isLazySample (path) ? samples.load (lynx::utf8text::toJuce (path)) : nullptr;
+}
+
 bool AudioEngine::auditionSound (const ChannelDef& channel, const std::vector<int>& keys, double* seconds)
 {
+    const auto held = readPendingSample (channel.samplePath); // (round 192b: a sample still being read is heard, not silence)
     auto audio = lynx::renderAudition (channel, keys, 0.32, 0.9, song.bpm, transport.sampleRate.load(), rackFactories());
     if (seconds != nullptr)
         *seconds = audio.sampleRate > 0.0 ? (double) audio.left.size() / audio.sampleRate : 0.0;
@@ -7231,6 +7246,10 @@ bool AudioEngine::auditionSound (const ChannelDef& channel, const std::vector<in
 
 ClipAudio AudioEngine::renderClipAudio (std::size_t clipIndex)
 {
+    std::shared_ptr<const SampleData> held; // (round 192b: a sample still being read is rendered, not silence)
+    if (const Song& now = song; clipIndex < now.playlist.size())
+        if (const auto c = now.playlist[clipIndex].channel; c >= 0 && c < (int) now.channels.size())
+            held = readPendingSample (now.channels[(std::size_t) c].samplePath);
     return lynx::renderClipAudio (song, clipIndex, transport.sampleRate.load(), rackFactories());
 }
 

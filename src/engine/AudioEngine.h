@@ -1712,6 +1712,9 @@ private:
     void stopLazySamples();
     void adoptLazySamples (const std::vector<std::string>& paths);
     bool isLazySample (const std::string& path) const;
+    // round 192b: a file still being read, read now for a render that can't wait (held while it runs: the rack's factories
+    // only look a pending file up); null for any other
+    std::shared_ptr<const SampleData> readPendingSample (const std::string& path);
     void audioDeviceIOCallbackWithContext (const float* const* inputChannelData,
                                            int numInputChannels,
                                            float* const* outputChannelData,
