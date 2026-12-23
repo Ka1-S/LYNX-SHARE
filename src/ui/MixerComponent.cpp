@@ -2563,7 +2563,8 @@ void MixerStrips::paint (juce::Graphics& g)
                   engine.getAutomationDisplay().shown (AutomationTarget { AutomationTargetKind::mixerPan, t }, (track.pan + 1.0f) * 0.5f), true,
                   dragging (Part::pan) ? colour::accent : colour::info, hovered (Part::pan) || dragging (Part::pan));
         if (sp.stereoKnob)
-            drawKnob (g, stereoArea (t).toFloat().withSizeKeepingCentre (stereoKnob, stereoKnob), (track.stereo + 1.0f) * 0.5f, true,
+            drawKnob (g, stereoArea (t).toFloat().withSizeKeepingCentre (stereoKnob, stereoKnob), // (round 192b: its automation, as the pan's)
+                      engine.getAutomationDisplay().shown (AutomationTarget { AutomationTargetKind::mixerStereo, t }, (track.stereo + 1.0f) * 0.5f), true,
                       dragging (Part::stereo) ? colour::accent : colour::knobArc, hovered (Part::stereo) || dragging (Part::stereo));
         // round 190lr (DF-80): FL's polarity and swap icons
         if (const auto inv = invertIcon (t); ! inv.isEmpty())
@@ -5512,7 +5513,7 @@ void MixerStrips::repaintAutomatedStrips()
     sendAutomatedStrips.clear();
     for (const auto& t : shown.automatedTargets())
     {
-        if (t.kind == AutomationTargetKind::mixerVolume || t.kind == AutomationTargetKind::mixerPan)
+        if (t.kind == AutomationTargetKind::mixerVolume || t.kind == AutomationTargetKind::mixerPan || t.kind == AutomationTargetKind::mixerStereo)
             strips.push_back (t.index);
         else if (t.kind == AutomationTargetKind::mixerSend && t.index == selected)
         {
@@ -5531,13 +5532,14 @@ void MixerStrips::repaintAutomatedStrips()
     all.erase (std::unique (all.begin(), all.end()), all.end());
     const auto& mixer = engine.getSong().mixer;
     const auto count = (int) mixer.size();
-    automatedShown.resize (mixer.size(), { -1.0f, -1.0f });
+    automatedShown.resize (mixer.size(), { -1.0f, -1.0f, -1.0f });
     for (const auto t : all)
     {
         if (t < 0 || t >= count || isHidden (t) || isFoldTab (t)) // (a folded member has no control on screen to move)
             continue;
-        const std::array<float, 2> now { shownVolume (t),
-                                         shown.shown (AutomationTarget { AutomationTargetKind::mixerPan, t }, (mixer[(std::size_t) t].pan + 1.0f) * 0.5f) };
+        const std::array<float, 3> now { shownVolume (t),
+                                         shown.shown (AutomationTarget { AutomationTargetKind::mixerPan, t }, (mixer[(std::size_t) t].pan + 1.0f) * 0.5f),
+                                         shown.shown (AutomationTarget { AutomationTargetKind::mixerStereo, t }, (mixer[(std::size_t) t].stereo + 1.0f) * 0.5f) };
         auto& was = automatedShown[(std::size_t) t];
         if (now[0] != was[0])
         {
@@ -5552,6 +5554,8 @@ void MixerStrips::repaintAutomatedStrips()
         }
         if (now[1] != was[1])
             repaint (panArea (t).expanded (2));
+        if (now[2] != was[2])
+            repaint (stereoArea (t).expanded (2)); // (round 192b)
         if (std::find (sendAutomatedStrips.begin(), sendAutomatedStrips.end(), t) != sendAutomatedStrips.end())
             repaint (routeArea (t).expanded (2)); // (a send knob: small; round 174e2: only when a send is automated)
         was = now;

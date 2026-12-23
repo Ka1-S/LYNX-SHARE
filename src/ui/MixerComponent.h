@@ -586,7 +586,7 @@ private:
     std::vector<int> sendAutomatedStrips;           // strips whose route knob shows an automated send
     std::uint32_t shownAutomation = 0;
     double lastFrameMs = 0.0;
-    std::vector<std::array<float, 2>> automatedShown; // the volume and pan drawn per strip while automated (round 174e)
+    std::vector<std::array<float, 3>> automatedShown; // the volume, pan and separation drawn per strip while automated (rounds 174e, 192b)
     std::uint64_t seenPublish = 0;                     // AudioEngine::getPublishCount at the last full refresh
     std::vector<std::array<float, 3>> shownLevels;   // volume, pan, separation per strip then (round 171c)
     std::vector<int> automatedStrips;
