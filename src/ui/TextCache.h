@@ -6,6 +6,7 @@
 // helpers keep the laid-out glyphs, keyed by the text, the font and the box size, and only move them into place.
 // Message thread only (the UI's paint calls). Same results as Graphics::drawText / drawFittedText.
 
+#include <juce_events/juce_events.h>
 #include <juce_graphics/juce_graphics.h>
 
 #include <cmath>
@@ -20,9 +21,16 @@ namespace lynx::textcache
 {
 namespace detail
 {
+// Round 191o: the kept layouts hold fonts. On macOS a font's face leaves JUCE's static list of faces when it is deleted
+// (juce_Fonts_mac.mm, CoreTextTypeface::getRegistered), and that list and its mutex are made after these maps, so they are
+// gone first when the process ends: a host that had shown a LYNX plugin's editor aborted as it quit ("mutex lock failed").
+// So the maps are never destroyed with the process, and what they hold goes when JUCE shuts down (LYNX closing, the last
+// plugin instance deleted), while the list is there.
+inline void clearWhenJuceShutsDown();
+
 inline std::unordered_map<juce::String, juce::GlyphArrangement>& cache()
 {
-    static std::unordered_map<juce::String, juce::GlyphArrangement> map;
+    static auto& map = *new std::unordered_map<juce::String, juce::GlyphArrangement>();
     return map;
 }
 
@@ -38,6 +46,7 @@ inline const juce::GlyphArrangement& get (const juce::String& key, const Make& m
         map.clear();
     juce::GlyphArrangement glyphs;
     make (glyphs);
+    clearWhenJuceShutsDown();
     return map.emplace (key, std::move (glyphs)).first->second;
 }
 
@@ -93,7 +102,7 @@ inline bool sameCall (const Call& a, const Call& b) noexcept
 
 inline std::unordered_multimap<std::uint64_t, Entry>& hashed()
 {
-    static std::unordered_multimap<std::uint64_t, Entry> map;
+    static auto& map = *new std::unordered_multimap<std::uint64_t, Entry>();
     return map;
 }
 
@@ -106,7 +115,7 @@ struct Width
 
 inline std::unordered_multimap<std::uint64_t, Width>& widths()
 {
-    static std::unordered_multimap<std::uint64_t, Width> map;
+    static auto& map = *new std::unordered_multimap<std::uint64_t, Width>();
     return map;
 }
 
@@ -134,6 +143,7 @@ inline const juce::GlyphArrangement& getHashed (const Call& call, const juce::Fo
         map.clear();
     Entry entry { call, font, FontId::of (font), text, {} };
     make (entry.glyphs);
+    clearWhenJuceShutsDown();
     return map.emplace (h, std::move (entry))->second.glyphs;
 }
 } // namespace detail
@@ -229,6 +239,7 @@ inline float stringWidth (const juce::Font& font, const juce::String& text)
     if (map.size() > 4000) // (readouts of a long session: start again rather than grow)
         map.clear();
     const auto width = juce::GlyphArrangement::getStringWidth (font, text);
+    detail::clearWhenJuceShutsDown();
     map.emplace (h, detail::Width { font, text, width });
     return width;
 }
@@ -242,4 +253,28 @@ inline void clearAll()
     detail::hashed().clear();
     detail::widths().clear();
 }
+
+namespace detail
+{
+struct ClearedAtShutdown final : private juce::DeletedAtShutdown
+{
+    static bool& waiting()
+    {
+        static bool w = false;
+        return w;
+    }
+    ClearedAtShutdown() { waiting() = true; }
+    ~ClearedAtShutdown() override
+    {
+        clearAll();
+        waiting() = false; // (a host may open LYNX's plugins again: the next kept layout makes a new one)
+    }
+};
+
+inline void clearWhenJuceShutsDown()
+{
+    if (! ClearedAtShutdown::waiting())
+        new ClearedAtShutdown(); // (JUCE deletes it: DeletedAtShutdown)
+}
+} // namespace detail
 } // namespace lynx::textcache
