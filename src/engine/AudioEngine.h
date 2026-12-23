@@ -1121,6 +1121,11 @@ public:
     void setLinkStartStopSync (bool on);
     // The tempo the toolbar shows: the Link session's while Link is on, else the project's.
     double shownTempo() const noexcept;
+    // Round 191p: what the tempo display shows: the tempo playing now while a tempo clip or tempo event moves it. FL's
+    // automation sets the project's tempo itself, as its knob does (REA_rodada178a.md, FUN_01046a70), so its display follows
+    // and keeps the last tempo when playback stops; LYNX keeps the project's own tempo, which is what an edit starts from
+    // (shownTempo): the kept one goes with an edit of it, the next Play or another project. UI thread.
+    double displayedTempo() noexcept;
     // FL's Channel rack "Restretch all" (round 190mp, DE-38; FLEngine FUN_00fe7510): every channel that plays a copy stretched
     // ahead of time (pitch kept, a length in beats) is stretched again from its file now. Returns how many channels.
     int restretchAll();
@@ -2378,6 +2383,7 @@ private:
         std::uint64_t serial = 0;   // raised by every begin / end (a quiet-gap timer of an older one does nothing)
     };
     std::map<const juce::AudioPluginInstance*, PluginEdit> pluginEdits;
+    double playedTempo = 0.0, playedTempoBase = 0.0; // round 191p: displayedTempo's (0 = none; the project's tempo it goes with)
     void finishPluginEdit (const juce::AudioPluginInstance* plugin);
     // where the top-level plugin `plugin` runs or, when it is null, the one tagged `instance`: a channel's (channel >= 0) or
     // a mixer slot's (track, slot), with its running adapter (PluginInstrument / PluginEffect, held while this is)

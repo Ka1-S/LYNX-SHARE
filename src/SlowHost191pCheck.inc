@@ -635,6 +635,65 @@
             finishSandboxTeardowns (30000);
         }
 
+        // ---- E: the tempo display -------------------------------------------------------------------------------------
+        void tempoShown()
+        {
+           #if ! defined(LYNX_191P_BASE)
+            using namespace lynx;
+            Device device (512);
+            AudioEngine e (true, -1, false, true);
+            auto s = song ({});
+            addTempo (s, 130.0, 180.0, 2 * ppq);
+            e.setSong (s);
+            e.dispatchPendingMessages();
+            auto& cb = e.deviceCallback();
+            cb.audioDeviceAboutToStart (&device);
+            std::vector<float> l (512), r (512);
+            float* outs[] = { l.data(), r.data() };
+            juce::AudioIODeviceCallbackContext context;
+            const auto run = [&] (int blocks) {
+                for (int k = 0; k < blocks; ++k)
+                    cb.audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 512, context);
+            };
+            const auto near = [] (double a, double b) { return std::abs (a - b) < 0.0011; };
+            run (4);
+            auto edited = true;
+            const auto shown = [&] { edited = edited && e.shownTempo() == e.getSong().bpm; return e.displayedTempo(); };
+            check ("E before Play the display shows the project's tempo", near (shown(), 120.0), juce::String (shown(), 3));
+            e.seek (0.0);
+            e.play();
+            run (20);
+            check ("E it follows the tempo clip: 130 at the start", near (shown(), 130.0), juce::String (shown(), 3));
+            run (110);
+            check ("E and 180 after the jump", near (shown(), 180.0), juce::String (shown(), 3));
+            auto steady = true;
+            for (int k = 0; k < 40; ++k)
+            {
+                e.editSong ([k] (Song& x) { x.mixer[1].volume = 0.6f + 0.1f * (float) (k & 1); }, false);
+                steady = steady && near (shown(), 180.0);
+                run (1);
+                steady = steady && near (shown(), 180.0);
+            }
+            check ("E a fader moved meanwhile does not make it flicker", steady);
+            e.stop();
+            run (4);
+            check ("E stopped, it keeps the last tempo that played (FL)", near (shown(), 180.0), juce::String (shown(), 3));
+            e.editSong ([] (Song& x) { x.bpm = 121.0; });
+            check ("E an edit changes the project's tempo and is shown", near (shown(), 121.0), juce::String (shown(), 3));
+            check ("E what an edit starts from is the project's tempo throughout", edited);
+            e.play();
+            run (4);
+            e.stop();
+            e.setSong (song ({}));
+            check ("E another project shows its own", near (shown(), 120.0), juce::String (shown(), 3));
+            e.play();
+            run (40);
+            check ("E without a tempo clip nothing else is shown", near (shown(), 120.0), juce::String (shown(), 3));
+            e.stop();
+            cb.audioDeviceStopped();
+           #endif
+        }
+
         // LYNX_TEST_LIVE_RENDER=<project>|<out.f32>|<block>|<seconds>|<0/1 render-ahead>: the song played through this
         // engine's device callback, as heard (what two builds play live is compared so)
         void renderLive (const juce::StringArray& p)
@@ -696,6 +755,7 @@
             if (plugin == juce::File())
             {
                 tempo (false, { 512 });
+                tempoShown();
                 return;
             }
             setPluginSandboxAlerts (false);

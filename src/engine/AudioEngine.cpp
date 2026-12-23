@@ -4550,6 +4550,20 @@ double AudioEngine::shownTempo() const noexcept
     return session > 0.0 ? session : song.bpm;
 }
 
+double AudioEngine::displayedTempo() noexcept
+{
+    const auto base = shownTempo();
+    if (abletonLink.isEnabled() && abletonLink.sessionTempo() > 0.0)
+        return base;
+    if (transport.playing.load (std::memory_order_relaxed))
+    {
+        const auto now = transport.songTempoNow.load (std::memory_order_relaxed);
+        playedTempo = transport.songTempoMap.load (std::memory_order_relaxed) && now > 0.0 ? now : 0.0;
+        playedTempoBase = base;
+    }
+    return playedTempo > 0.0 && playedTempoBase == base ? playedTempo : base;
+}
+
 void AudioEngine::setUndoLevels (int levels)
 {
     maxUndoSteps = (std::size_t) prefs::clampUndoLevels (levels);
@@ -5050,6 +5064,7 @@ void AudioEngine::setSong (Song newSong)
         pluginHoldOwner.store (nullptr);
         endPluginHold();
     }
+    playedTempo = 0.0; // (round 191p: displayedTempo; another project)
     if (clipLauncher != nullptr)
         clipLauncher->commands.push ({ launcher::Command::Type::reset });
     if (araHost != nullptr) // round 190kx: another project: its own ARA documents (made again from its archives)

@@ -10153,13 +10153,20 @@ void MainComponent::changeListenerCallback (juce::ChangeBroadcaster*)
 ui::ValueSpec MainComponent::TempoDisplay::spec() const
 {
     ui::ValueSpec s;
-    s.name = tr ("Tempo");
+    // (round 191p: the number shown is the one that plays; what the hint gives and an edit changes is the project's own)
+    s.name = engine.displayedTempo() != engine.shownTempo() ? tr ("Project tempo") : tr ("Tempo");
     s.minimum = minTempo;
     s.maximum = maxTempo;
     s.defaultValue = 130.0;
     s.toText = [] (double v) { return juce::String (v, 3) + " BPM"; };
     s.target = AutomationTarget { AutomationTargetKind::tempo, 0 };
     return s;
+}
+
+void MainComponent::TempoDisplay::follow()
+{
+    if (const auto tempo = linksync::displayTempo (engine.displayedTempo()); std::exchange (followed, tempo) != tempo)
+        repaint();
 }
 
 void MainComponent::TempoDisplay::setBpm (double bpm)
@@ -10192,7 +10199,7 @@ void MainComponent::TempoDisplay::paint (juce::Graphics& g)
     {
         // round 190iv: BandLab's "120 bpm" segment of the tempo capsule (the capsule is drawn behind) / Live's "167.00" box
         const auto box = getLocalBounds();
-        const auto tempo = linksync::displayTempo (engine.shownTempo());
+        const auto tempo = linksync::displayTempo (engine.displayedTempo());
         const auto rounded = std::round (tempo * 100.0) / 100.0;
         if (look == toolbarlayout::Look::live)
         {
@@ -10237,7 +10244,7 @@ void MainComponent::TempoDisplay::paint (juce::Graphics& g)
 
     // (round 190gl: the Link session's tempo while Link is on; to the thousandth shown, so 96.99995 reads 97.000 — the
     // whole number and the decimals used to be cut apart and showed 96.000)
-    const auto bpm = linksync::displayTempo (engine.shownTempo());
+    const auto bpm = linksync::displayTempo (engine.displayedTempo());
     const auto whole = juce::String ((int) std::floor (bpm + 1e-9));
     const auto fraction = juce::String (bpm - std::floor (bpm + 1e-9), 3).fromFirstOccurrenceOf (".", false, false).paddedRight ('0', 3).substring (0, 3);
 
@@ -11525,6 +11532,7 @@ void MainComponent::timerCallback()
     if (toolbarLook != toolbarlayout::Look::fl)
         updateLookFields(); // (round 190iv: the Simple / Clip-launch toolbar's own fields; each repaints only on a change)
     updateUndoRedoEnabled();
+    tempoDisplay.follow(); // (round 191p: the tempo that plays, with a tempo clip or tempo events)
     if (const auto linkTempo = engine.getLink().isEnabled() ? engine.getLink().sessionTempo() : 0.0; linkTempo != shownLinkTempo)
     {
         shownLinkTempo = linkTempo;

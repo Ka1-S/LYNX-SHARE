@@ -1298,7 +1298,11 @@ private:
         // whole number and its '.', 0.1 / 0.01 / 0.001 on the decimals); from the last paint
         double unitAt (int x) const;
 
+        // round 191p: a tempo clip or event moves the tempo shown (a repaint only when the number changes)
+        void follow();
+
     private:
+        double followed = 0.0;
         bool isOnDecimals (int x) const;
         void setBpm (double bpm);
         ui::ValueSpec spec() const;

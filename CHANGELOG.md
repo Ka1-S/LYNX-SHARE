@@ -740,6 +740,9 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
   stopped for good; now that takes about 10 s without an answer. LYNX's own audio waits no longer for it than before, a
   crash is still noticed at once, notes let go of meanwhile do not hang, and an export waits for the late block instead
   of leaving a gap. Checked with stalls of 0.3 to 8 s in a test plugin.
+- **The tempo display follows the song's tempo automation** while it plays, as in FL Studio, and shows the last tempo
+  played when you stop; it stayed on the project's tempo. Dragging or typing still changes the project's own tempo.
+  Reported on Discord.
 
 **Formats**
 - ***Export to FL Studio* writes FL-native effects made or edited in LYNX as FL's own plugins** with their settings and
