@@ -15998,3 +15998,4 @@ countries: tw hk mo
 "Save again" = "再次儲存"
 "Continue without them" = "不儲存這些設定，繼續"
 "Waiting for the settings of {0}..." = "正在等待 {0} 的設定..."
+"This kit has no samples yet. Drop a sample on a pad to load it." = "此套件還沒有取樣。將取樣拖放到打擊墊上即可載入。"

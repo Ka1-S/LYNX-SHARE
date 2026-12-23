@@ -15998,3 +15998,4 @@ countries: tr
 "Save again" = "Yeniden kaydet"
 "Continue without them" = "Onlar olmadan devam et"
 "Waiting for the settings of {0}..." = "{0} ayarları bekleniyor..."
+"This kit has no samples yet. Drop a sample on a pad to load it." = "Bu kitte henüz sample yok. Yüklemek için bir sample'ı pad'e bırakın."

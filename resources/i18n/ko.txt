@@ -16002,3 +16002,4 @@ countries: kr
 "Save again" = "다시 저장"
 "Continue without them" = "그대로 계속"
 "Waiting for the settings of {0}..." = "{0}의 설정을 기다리는 중..."
+"This kit has no samples yet. Drop a sample on a pad to load it." = "이 키트에는 아직 샘플이 없습니다. 샘플을 패드에 드롭하여 불러오세요."

@@ -16005,3 +16005,4 @@ countries: id
 "Save again" = "Simpan lagi"
 "Continue without them" = "Lanjutkan tanpa pengaturan itu"
 "Waiting for the settings of {0}..." = "Menunggu pengaturan {0}..."
+"This kit has no samples yet. Drop a sample on a pad to load it." = "Kit ini belum memiliki sample. Letakkan sample pada pad untuk memuatnya."

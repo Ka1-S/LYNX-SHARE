@@ -15999,3 +15999,4 @@ countries: cn sg
 "Save again" = "再次保存"
 "Continue without them" = "不保存这些设置，继续"
 "Waiting for the settings of {0}..." = "正在等待 {0} 的设置..."
+"This kit has no samples yet. Drop a sample on a pad to load it." = "此套件还没有采样。将采样拖放到打击垫上即可载入。"

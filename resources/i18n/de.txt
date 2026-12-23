@@ -16004,3 +16004,4 @@ countries: de at ch li lu
 "Save again" = "Erneut speichern"
 "Continue without them" = "Ohne sie fortfahren"
 "Waiting for the settings of {0}..." = "Warten auf die Einstellungen von {0}..."
+"This kit has no samples yet. Drop a sample on a pad to load it." = "Dieses Kit hat noch keine Samples. Ziehe ein Sample auf ein Pad, um es zu laden."

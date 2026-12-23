@@ -16172,3 +16172,4 @@ countries: br
 "Save again" = "Salvar de novo"
 "Continue without them" = "Continuar sem elas"
 "Waiting for the settings of {0}..." = "Aguardando as configurações de {0}..."
+"This kit has no samples yet. Drop a sample on a pad to load it." = "Este kit ainda não tem samples. Solte um sample em um pad para carregá-lo."

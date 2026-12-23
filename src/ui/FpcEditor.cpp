@@ -1953,6 +1953,18 @@ public:
         g.setFont (theme::font (theme::type::caption));
         g.drawText ("BANK A", fl (36, 334, 60, 19), juce::Justification::centredLeft, false);
         g.drawText ("BANK B", fl (193, 334, 60, 19), juce::Justification::centredRight, false);
+        // round 192b: without FL Studio's kits a new FPC is empty and silent, and nothing here said why
+        if (withoutSamples() && kit.pads[(std::size_t) selectedPad].layers.empty())
+        {
+            g.setFont (theme::font (theme::type::body));
+            g.drawFittedText (tr ("This kit has no samples yet. Drop a sample on a pad to load it."), layerView.getBounds().reduced (12), juce::Justification::centred, 3, 1.0f);
+        }
+    }
+
+    // no pad has a sample
+    bool withoutSamples() const
+    {
+        return std::none_of (kit.pads.begin(), kit.pads.end(), [] (const fpc::Pad& p) { return std::any_of (p.layers.begin(), p.layers.end(), hasPath); });
     }
 
     void resized() override
@@ -2254,6 +2266,8 @@ private:
     {
         loading = true;
         const auto& pad = kit.pads[(std::size_t) selectedPad];
+        if (const auto told = withoutSamples() && pad.layers.empty(); std::exchange (emptyTextShown, told) != told)
+            repaint (layerView.getBounds()); // (round 192b)
         selectedLayer = std::clamp (selectedLayer, 0, std::max (0, (int) pad.layers.size() - 1));
         currentPad.setText (tr ("Pad {0}/32", { juce::String (selectedPad + 1) }), juce::dontSendNotification);
         const auto name = text (pad.name);
@@ -2354,6 +2368,7 @@ private:
     std::vector<std::uint8_t> lastState;
     std::vector<SampleZone> lastZones;
     int selectedPad = 0, selectedLayer = 0, envelopeTab = 0;
+    bool emptyTextShown = false; // (round 192b: "This kit has no samples yet...")
     int heldKey = -1; // (round 190ks) the key a held pad plays
     bool loading = false;
 

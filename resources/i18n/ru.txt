@@ -15999,3 +15999,4 @@ countries: ru by kz
 "Save again" = "Сохранить ещё раз"
 "Continue without them" = "Продолжить без них"
 "Waiting for the settings of {0}..." = "Ожидание настроек {0}..."
+"This kit has no samples yet. Drop a sample on a pad to load it." = "В этом наборе пока нет сэмплов. Перетащите сэмпл на пэд, чтобы загрузить его."

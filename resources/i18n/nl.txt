@@ -15999,3 +15999,4 @@ countries: nl be
 "Save again" = "Opnieuw opslaan"
 "Continue without them" = "Doorgaan zonder"
 "Waiting for the settings of {0}..." = "Wachten op de instellingen van {0}..."
+"This kit has no samples yet. Drop a sample on a pad to load it." = "Deze kit heeft nog geen samples. Sleep een sample op een pad om het te laden."

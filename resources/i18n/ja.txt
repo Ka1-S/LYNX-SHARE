@@ -16002,3 +16002,4 @@ countries: jp
 "Save again" = "もう一度保存"
 "Continue without them" = "そのまま続行"
 "Waiting for the settings of {0}..." = "{0} の設定を待っています..."
+"This kit has no samples yet. Drop a sample on a pad to load it." = "このキットにはまだサンプルがありません。サンプルをパッドにドロップして読み込みます。"

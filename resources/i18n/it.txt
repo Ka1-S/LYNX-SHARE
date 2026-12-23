@@ -16002,3 +16002,4 @@ countries: it ch sm
 "Save again" = "Salva di nuovo"
 "Continue without them" = "Continua senza"
 "Waiting for the settings of {0}..." = "In attesa delle impostazioni di {0}..."
+"This kit has no samples yet. Drop a sample on a pad to load it." = "Questo kit non ha ancora sample. Trascina un sample su un pad per caricarlo."
