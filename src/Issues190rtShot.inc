@@ -33,8 +33,6 @@
             def.instrument = kind;
             if (made)
                 def = *made;
-            if (kind == InstrumentKind::threeosc && def.pluginState.empty())
-                def.pluginState = flpexport::defaultThreeOscState();
             const auto name = kind == InstrumentKind::threeosc ? (shown.size() == 1 ? "3xosc" : "3xosc-pluck")
                               : kind == InstrumentKind::dx10   ? "dx10"
                               : kind == InstrumentKind::granulizer ? "granulizer"
@@ -111,8 +109,6 @@
                 def.instrument = kind;
                 if (made)
                     def = *made;
-                if (kind == InstrumentKind::threeosc && def.pluginState.empty())
-                    def.pluginState = flpexport::defaultThreeOscState();
                 song.channels.push_back (def);
             }
             engine.setSong (song);
