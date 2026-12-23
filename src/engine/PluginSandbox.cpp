@@ -517,7 +517,9 @@ public:
 
     bool start (const juce::File& executable)
     {
-        const auto launched = launchWorkerProcess (executable, pluginSandboxId, 10000);
+        // no stream flags: JUCE's default sends the child's stdout and stderr into a pipe nobody reads here, and a plugin that
+        // printed more than the pipe holds (64 KB on Linux) stopped for good in write(), its process with it (round 191o)
+        const auto launched = launchWorkerProcess (executable, pluginSandboxId, 10000, 0);
         trace ("parent: child launched " + juce::String ((int) launched) + " group " + group);
         return launched;
     }
