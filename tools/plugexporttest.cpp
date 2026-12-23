@@ -5,6 +5,7 @@
 // Exit 0 = every check passed.
 
 #include <atomic>
+#include <thread>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -337,17 +338,83 @@ void stateLoadIsSilent (juce::AudioPluginFormat& format, const juce::PluginDescr
                                                   + " at load, " + juce::String (withEditor) + " with the editor open");
 }
 
+// ---- latency of a restored state (round 191o)
+// The same state as LYNX 0.1.34 saved it: slots of engine revision 3 (some effects have another latency there: Timeprism
+// 4096 samples, 5120 from revision 32). The number is replaced in place, in the plain JSON (CLAP) or inside the base64
+// runs JUCE's VST3 / LV2 hosts wrap it in.
+constexpr int oldRevision = 3;
+
+int replaceRevision (juce::MemoryBlock& block)
+{
+    static const std::string key = "\"engineRev\":";
+    auto* data = static_cast<char*> (block.getData());
+    const auto size = block.getSize();
+    int found = 0;
+    for (std::size_t i = 0; i + key.size() < size; ++i)
+        if (std::memcmp (data + i, key.data(), key.size()) == 0)
+        {
+            auto from = i + key.size(), to = from;
+            while (to < size && data[to] == ' ')
+                ++to;
+            while (to < size && juce::CharacterFunctions::isDigit (data[to]))
+                ++to;
+            if (to == from)
+                continue;
+            std::memset (data + from, ' ', to - from);
+            data[to - 1] = (char) ('0' + oldRevision);
+            ++found;
+        }
+    return found;
+}
+
+juce::MemoryBlock asOldRevision (const juce::MemoryBlock& state, int& found)
+{
+    auto out = state;
+    found = replaceRevision (out);
+    if (found > 0)
+        return out;
+    // JUCE's base64: "<bytes>.<characters>"
+    std::string text (static_cast<const char*> (state.getData()), state.getSize());
+    const auto isCode = [] (char c) { return juce::CharacterFunctions::isLetterOrDigit (c) || c == '+' || c == '.'; };
+    for (std::size_t i = 0; i < text.size();)
+    {
+        if (! isCode (text[i]))
+        {
+            ++i;
+            continue;
+        }
+        auto end = i;
+        while (end < text.size() && isCode (text[end]))
+            ++end;
+        if (end - i > 64)
+        {
+            const auto run = juce::String (text.substr (i, end - i));
+            juce::MemoryBlock inner;
+            if (inner.fromBase64Encoding (run))
+                if (const auto n = replaceRevision (inner); n > 0)
+                    if (const auto coded = inner.toBase64Encoding().toStdString(); coded.size() == end - i)
+                    {
+                        text.replace (i, end - i, coded);
+                        found += n;
+                    }
+        }
+        i = end;
+    }
+    return { text.data(), text.size() };
+}
+
 // The same for the CLAP, with a host of our own that sees what LYNX's CLAP host ignores: parameter events the plugin
 // sends out and host_state.mark_dirty ("project modified")
 struct RawClapHost
 {
-    static inline std::atomic<int> dirty { 0 }, flushes { 0 };
+    static inline std::atomic<int> dirty { 0 }, flushes { 0 }, restarts { 0 }, latencyInActivate { 0 }, latencyElsewhere { 0 };
+    static inline std::atomic<bool> activating { false };
     static inline clap_id timer = CLAP_INVALID_ID;
     clap_host_t host {};
     clap_host_params_t params { [] (const clap_host_t*, clap_param_rescan_flags) {}, [] (const clap_host_t*, clap_id, clap_param_clear_flags) {},
                                 [] (const clap_host_t*) { ++flushes; } };
     clap_host_state_t state { [] (const clap_host_t*) { ++dirty; } };
-    clap_host_latency_t latency { [] (const clap_host_t*) {} };
+    clap_host_latency_t latency { [] (const clap_host_t*) { ++(activating ? latencyInActivate : latencyElsewhere); } };
     clap_host_timer_support_t timers { [] (const clap_host_t*, uint32_t, clap_id* id) { *id = timer = 1; return true; },
                                        [] (const clap_host_t*, clap_id) { timer = CLAP_INVALID_ID; return true; } };
     RawClapHost()
@@ -366,7 +433,7 @@ struct RawClapHost
             if (std::strcmp (id, CLAP_EXT_TIMER_SUPPORT) == 0) return &self->timers;
             return nullptr;
         };
-        host.request_restart = [] (const clap_host_t*) {};
+        host.request_restart = [] (const clap_host_t*) { ++restarts; };
         host.request_process = [] (const clap_host_t*) {};
         host.request_callback = [] (const clap_host_t*) {};
     }
@@ -443,10 +510,174 @@ void clapStateLoadIsSilent (const juce::File& file, const Entry& entry)
             }
             check (atLoad == 0 && withEditor == 0, "a loaded CLAP state marks nothing dirty and sends no parameter events: "
                                                        + juce::String (atLoad) + " at load, " + juce::String (withEditor) + " with the editor open");
+            // round 191o: the latency may change only while the plugin is being activated (clap/ext/latency.h): a state that
+            // brings another latency into an active plugin asks for a restart, and says so in the next activate
+            const auto* latency = static_cast<const clap_plugin_latency_t*> (plugin->get_extension (plugin, CLAP_EXT_LATENCY));
+            if (state != nullptr && latency != nullptr)
+            {
+                std::unique_ptr<juce::AudioProcessor> defaults (plugexport::makeProcessor (entry));
+                juce::MemoryBlock fresh;
+                defaults->getStateInformation (fresh);
+                int found = 0;
+                const auto old = asOldRevision (fresh, found);
+                const auto load = [&] (const juce::MemoryBlock& s) {
+                    Reader from { &s };
+                    auto stream = in;
+                    stream.ctx = &from;
+                    return state->load (plugin, &stream);
+                };
+                const auto activate = [&] {
+                    RawClapHost::activating = true;
+                    const auto ok = plugin->activate (plugin, rate, 1, (uint32_t) block);
+                    RawClapHost::activating = false;
+                    return ok ? (int) latency->get (plugin) : -1;
+                };
+                const auto clear = [] { RawClapHost::restarts = 0; RawClapHost::latencyInActivate = 0; RawClapHost::latencyElsewhere = 0; };
+                clear();
+                auto ok = load (old);
+                const auto before = activate();
+                plugin->deactivate (plugin);
+                ok = load (fresh) && ok;
+                const auto now = activate();
+                const auto inactive = RawClapHost::restarts.load() + RawClapHost::latencyElsewhere.load();
+                clear();
+                ok = load (fresh) && ok;
+                const auto unchanged = RawClapHost::restarts.load() + RawClapHost::latencyElsewhere.load();
+                clear();
+                ok = load (old) && ok;
+                const auto restarts = RawClapHost::restarts.load(), outside = RawClapHost::latencyElsewhere.load();
+                plugin->deactivate (plugin);
+                const auto after = activate();
+                const auto inside = RawClapHost::latencyInActivate.load();
+                plugin->deactivate (plugin);
+                const auto expected = before != now ? 1 : 0;
+                check (ok && found > 0 && after == before && inactive == 0 && unchanged == 0 && outside == 0 && restarts == expected && inside == expected,
+                       "CLAP latency " + juce::String (now) + " -> " + juce::String (before) + " by a state: restart asked " + juce::String (restarts)
+                           + ", changed() while activating " + juce::String (inside) + ", elsewhere " + juce::String (outside) + " (expected " + juce::String (expected) + ", "
+                           + juce::String (expected) + ", 0), same or inactive " + juce::String (unchanged + inactive) + ", after the restart " + juce::String (after));
+            }
             plugin->destroy (plugin);
         }
     }
     clapEntry->deinit();
+}
+
+void playBlocks (juce::AudioProcessor& p, bool instrument, int count)
+{
+    juce::AudioBuffer<float> buffer (2, block);
+    for (int b = 0; b < count; ++b)
+    {
+        buffer.clear();
+        if (! instrument)
+            fillInput (buffer.getWritePointer (0), buffer.getWritePointer (1), block, b * block);
+        juce::MidiBuffer midi;
+        p.processBlock (buffer, midi);
+    }
+}
+
+// A state restored into an instance that is already prepared and playing reports the latency of the engine it restored, as
+// an instance that got the state before it was prepared does
+void restoredLatency (juce::AudioPluginFormat& format, const juce::PluginDescription& description, const Entry& entry, const juce::MemoryBlock& state)
+{
+    int found = 0;
+    const auto old = asOldRevision (state, found);
+    check (found > 0, "the state names an engine revision (" + juce::String (found) + ")");
+    juce::String error;
+    const auto prepared = [&] (const juce::MemoryBlock* before) {
+        auto p = format.createInstanceFromDescription (description, rate, block, error);
+        if (p == nullptr)
+            return p;
+        if (before != nullptr)
+            p->setStateInformation (before->getData(), (int) before->getSize());
+        p->setPlayConfigDetails (entry.instrument ? 0 : 2, 2, rate, block);
+        p->prepareToPlay (rate, block);
+        playBlocks (*p, entry.instrument, 4);
+        pump (60);
+        return p;
+    };
+    const auto latencyOf = [&] (const juce::MemoryBlock& s) {
+        auto p = prepared (&s);
+        return p != nullptr ? p->getLatencySamples() : -1;
+    };
+    const auto now = latencyOf (state), before = latencyOf (old);
+    // (and the engine run directly with the same slot, after it played: the number itself is right)
+    const auto direct = [&] (int revision) {
+        if (entry.instrument)
+            return 0;
+        auto slot = makeEffectSlot (entry.effect);
+        slot.engineRev = revision;
+        auto p = prepared (&state); // (played: JUCE's LV2 host learns the values a state brought from the plugin's next blocks)
+        if (p == nullptr)
+            return -1;
+        const auto named = (int) effectInfo (entry.effect).params.size();
+        for (int i = 0; i < named; ++i)
+            for (auto* q : p->getParameters())
+                if (auto* hosted = dynamic_cast<juce::HostedAudioProcessorParameter*> (q);
+                    format.getName() == "LV2" ? hosted != nullptr && hosted->getParameterID().endsWith (":p" + juce::String (i)) : q->getParameterIndex() == i)
+                    slot.params[(std::size_t) i] = q->getValue();
+        auto effect = makeEffect (slot);
+        effect->prepare (rate);
+        std::vector<float> l ((std::size_t) block), r ((std::size_t) block);
+        for (int b = 0; b < 4; ++b)
+        {
+            fillInput (l.data(), r.data(), block, b * block);
+            effect->process (l.data(), r.data(), block, slot.params, 120.0);
+        }
+        return effect->latencySamples();
+    };
+    const auto current = entry.instrument ? 0 : makeEffectSlot (entry.effect).engineRev;
+    const auto directNow = direct (current), directOld = direct (oldRevision);
+    check (now == directNow && before == directOld, "the latency of a state loaded before playing is the engine's: " + juce::String (now) + " / " + juce::String (directNow)
+                                                        + ", 0.1.34's " + juce::String (before) + " / " + juce::String (directOld));
+    auto live = prepared (nullptr);
+    if (live == nullptr)
+        return check (false, "instance for the latency check " + error);
+    const auto restore = [&] (const juce::MemoryBlock& s) {
+        live->setStateInformation (s.getData(), (int) s.getSize());
+        playBlocks (*live, entry.instrument, 4);
+        pump (120); // (VST3: the host is told on the message thread; CLAP: it restarts the plugin there)
+        playBlocks (*live, entry.instrument, 4);
+        return live->getLatencySamples();
+    };
+    const auto toOld = restore (old), toNew = restore (state);
+    check (toOld == before && toNew == now, "a state restored while playing reports its own latency: 0.1.34's " + juce::String (toOld) + " (expected "
+                                                + juce::String (before) + "), new " + juce::String (toNew) + " (expected " + juce::String (now) + ")");
+    live->releaseResources();
+
+    // the processor itself, the state coming on another thread: the right latency, and the host told only when it changed
+    struct Told final : juce::AudioProcessorListener
+    {
+        std::atomic<int> latency { 0 };
+        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override { latency += d.latencyChanged ? 1 : 0; }
+    } told;
+    std::unique_ptr<juce::AudioProcessor> own (plugexport::makeProcessor (entry));
+    juce::MemoryBlock plain;
+    own->getStateInformation (plain);
+    int unused = 0;
+    const auto plainOld = asOldRevision (plain, unused);
+    // (its default state: what each of the two states has when it is loaded before prepareToPlay)
+    const auto latencyFrom = [&] (const juce::MemoryBlock& s) {
+        std::unique_ptr<juce::AudioProcessor> p (plugexport::makeProcessor (entry));
+        p->setStateInformation (s.getData(), (int) s.getSize());
+        p->prepareToPlay (rate, block);
+        return p->getLatencySamples();
+    };
+    const auto ownNow = latencyFrom (plain), ownOld = latencyFrom (plainOld);
+    own->prepareToPlay (rate, block);
+    own->addListener (&told);
+    const auto load = [&] (const juce::MemoryBlock& s) {
+        told.latency = 0;
+        std::thread ([&] { own->setStateInformation (s.getData(), (int) s.getSize()); }).join();
+        return told.latency.load();
+    };
+    const auto same = load (plain), changed = load (plainOld);
+    const auto latencyOld = own->getLatencySamples();
+    const auto again = load (plainOld);
+    own->removeListener (&told);
+    check (same == 0 && again == 0 && changed == (ownOld != ownNow ? 1 : 0) && latencyOld == ownOld,
+           "a state from another thread: latency " + juce::String (latencyOld) + " (expected " + juce::String (ownOld) + "), host told " + juce::String (changed)
+               + " times, " + juce::String (same + again) + " when nothing changed");
 }
 
 const Entry* entryNamed (const juce::String& name)
@@ -591,6 +822,7 @@ void testPlugin (juce::AudioPluginFormat& format, const juce::PluginDescription&
                                + (d < 1.0e-3 ? juce::String() : ", first at sample " + juce::String (restored.firstDifference (first, 1.0e-3))));
     }
     stateLoadIsSilent (format, description, state);
+    restoredLatency (format, description, *entry, state);
 
     // round 190pq: every parameter moved (as a host's randomizer does), the state loaded into a new instance saves back
     // byte for byte (clap-validator's state-reproducibility-binary failed on Fourfold and Wavecoil: values written back

@@ -217,15 +217,36 @@ public:
             return false;
         if (! entry.instrument)
             addSideTrack (*loaded);
-        const juce::ScopedLock sl (songLock);
-        song = std::move (*loaded);
-        if (entry.instrument)
-            song.channels[0].name = entry.name; // (the name of this build's table, plugin/plugins.def)
-        else
-            slot().smartDisable = false;
-        showValues();
-        if (rate > 0.0)
-            publish();
+        auto latency = getLatencySamples();
+        {
+            const juce::ScopedLock sl (songLock);
+            const auto revision = entry.instrument ? 0 : slot().engineRev;
+            song = std::move (*loaded);
+            if (entry.instrument)
+                song.channels[0].name = entry.name; // (the name of this build's table, plugin/plugins.def)
+            else
+                slot().smartDisable = false;
+            showValues();
+            if (rate > 0.0)
+            {
+                if (! entry.instrument)
+                {
+                    // what a new engine of this state has at the prepared rate: a running one of the same kind is kept by the
+                    // build below, with its old engine revision, and learns its new latency only in its next block. With
+                    // another revision or latency the state starts new engines, as prepareToPlay does.
+                    const auto fresh = RackState::build (song, nullptr, rate);
+                    const auto& effect = fresh->effects[(std::size_t) insertTrack][0];
+                    latency = effect != nullptr ? effect->latencySamples() : 0;
+                    if (revision != slot().engineRev || latency != getLatencySamples())
+                        shape = RackState {};
+                }
+                publish();
+            }
+        }
+        // Round 191o: a state may bring another latency (a lookahead setting; an engine revision: Timeprism of 0.1.34 has
+        // 4096 samples, of 0.1.35 5120), and a host that restores it after prepareToPlay kept compensating the old one.
+        // Outside songLock, as the host may answer at once; JUCE tells nobody when the number is the same.
+        setLatencySamples (latency);
         editorDirty.store (true, std::memory_order_relaxed);
         return true;
     }

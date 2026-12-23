@@ -52,11 +52,24 @@ public:
                 s->processor->setRateAndBufferSizeDetails (rate, (int) maxFrames);
             }
             s->side.setSize (2, (int) maxFrames);
+            s->activating = true;
             s->processor->prepareToPlay (rate, (int) maxFrames);
+            s->activating = false;
+            s->active = true;
             s->midi.ensureSize (4096);
+            // (the one place where a CLAP's latency may change, clap/ext/latency.h)
+            if (const auto latency = s->processor->getLatencySamples(); latency != s->toldLatency)
+            {
+                s->toldLatency = latency;
+                if (s->hostLatency != nullptr)
+                    s->hostLatency->changed (s->host);
+            }
             return true;
         };
-        plugin.deactivate = [] (const clap_plugin_t* p) { self (p)->processor->releaseResources(); };
+        plugin.deactivate = [] (const clap_plugin_t* p) {
+            self (p)->active = false;
+            self (p)->processor->releaseResources();
+        };
         plugin.start_processing = [] (const clap_plugin_t*) { return true; };
         plugin.stop_processing = [] (const clap_plugin_t*) {};
         plugin.reset = [] (const clap_plugin_t* p) { self (p)->processor->reset(); };
@@ -114,8 +127,10 @@ private:
 
     void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& details) override
     {
-        if (details.latencyChanged && hostLatency != nullptr && juce::MessageManager::existsAndIsCurrentThread())
-            hostLatency->changed (host);
+        // round 191o: an active plugin may not change its latency: the host is asked for a restart (any thread may), and the
+        // next activate says so. Inactive or being activated: activate reads it.
+        if (details.latencyChanged && active && ! activating && processor->getLatencySamples() != toldLatency)
+            host->request_restart (host);
     }
 
     void sendPending (const clap_output_events_t* out)
@@ -462,6 +477,8 @@ private:
     const clap_host_params_t* hostParams = nullptr;
     const clap_host_latency_t* hostLatency = nullptr;
     const clap_host_state_t* hostState = nullptr;
+    std::atomic<bool> active { false }, activating { false };
+    std::atomic<int> toldLatency { 0 }; // (what the host last read or was told)
     bool loadingState = false; // (main thread: state load in progress)
     const clap_host_timer_support_t* hostTimer = nullptr;
     clap_id timerId = CLAP_INVALID_ID;
