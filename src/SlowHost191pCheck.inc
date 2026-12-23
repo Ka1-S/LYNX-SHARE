@@ -857,6 +857,8 @@
             };
             // `held`: the mouse button stays down meanwhile (LYNX asks the real mouse now and then, which is idle here; a level
             // drag taken for ended publishes the song, and everything is painted anew: the fault would not show)
+            auto behind = false; // the last round stopped with messages still waiting
+            auto delivered = 0;
             const auto pump = [&] (int ms, bool held = false) {
                 const auto hold = [&] {
                     if (held)
@@ -866,19 +868,28 @@
                 {
                     hold();
                     e.dispatchPendingMessages();
+                    behind = true;
                    #if JUCE_LINUX || JUCE_WINDOWS
                     for (int i = 0; i < 64; ++i)
                     {
                         hold();
                         if (! juce::detail::dispatchNextMessageOnSystemQueue (true))
+                        {
+                            behind = false;
                             break;
+                        }
+                        ++delivered;
                     }
                    #elif JUCE_MAC // (without it the rack never hears of the drag's changes: the self-test runs no message loop)
                     for (int i = 0; i < 64; ++i)
                     {
                         hold();
                         if (CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) != kCFRunLoopRunHandledSource)
+                        {
+                            behind = false;
                             break;
+                        }
+                        ++delivered;
                     }
                    #endif
                     juce::Thread::sleep (5);
@@ -908,6 +919,33 @@
             Screen mixerScreen (mixer, { 0, 0, 700, 560 });
             auto& strips = mixer.getStripsForSnapshot();
             pump (100);
+            // Round 191o: the whole self-test runs without a message loop, so on macOS hundreds of messages of earlier checks
+            // wait here, and the first drag's change came 338 ms after it, behind them (1-4 ms in a process of its own)
+            // (every picture below, the one before a drag too, is taken after this)
+            {
+                const auto start = juce::Time::getMillisecondCounter();
+                while (behind && juce::Time::getMillisecondCounter() - start < 10000)
+                    pump (20);
+                log << (behind ? "note F NOT all waiting messages were delivered: stopped after " : "note F the waiting messages were delivered in ")
+                    << juce::String (juce::Time::getMillisecondCounter() - start) << " ms, " << delivered << " messages since the check began\n";
+            }
+            // the picture once the drag's change is painted, however late (up to 1 s, then as it is: the check fails). Nothing
+            // here asks for a repaint: what is waited for is the control's own
+            const auto painted = [&] (Screen& screen, const juce::Image& before, juce::Component& c, juce::Rectangle<int> area, const juce::Component* clip, juce::String& took) {
+                const auto start = juce::Time::getMillisecondCounter();
+                for (;;)
+                {
+                    pump (60, true);
+                    auto now = screen.shown();
+                    const auto ms = juce::Time::getMillisecondCounter() - start;
+                    const auto changed = screen.different (before, now, c, area, clip) > 0;
+                    if (changed || ms >= 1000)
+                    {
+                        took = changed ? ", painted within " + juce::String (ms) + " ms" : ", nothing painted in " + juce::String (ms) + " ms";
+                        return now;
+                    }
+                }
+            };
             for (const auto playing : { false, true })
                 for (const auto scrolled : { false, true })
                 {
@@ -926,8 +964,8 @@
                         const auto before = screen.shown();
                         for (int i = 1; i <= 6; ++i)
                             c.mouseDrag (event (c, at.translated (0, i * 8), at, true));
-                        pump (60, true);
-                        const auto during = screen.shown(), right = screen.whole();
+                        juce::String took;
+                        const auto during = painted (screen, before, c, area, nullptr, took), right = screen.whole();
                         const auto moved = screen.different (before, right, c, area), stale = screen.different (during, right, c, area);
                         c.mouseUp (event (c, at.translated (0, 48), at, true));
                         if (const auto folder = juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_SHOTS", {}); folder.isNotEmpty())
@@ -937,7 +975,7 @@
                         juce::ModifierKeys::currentModifiers = modsWere;
                         pump (40);
                         check ("F " + what + " turns while it is dragged, " + when, moved > 10 && stale == 0,
-                               juce::String (moved) + " pixels to change, " + juce::String (stale) + " of them not painted yet");
+                               juce::String (moved) + " pixels to change, " + juce::String (stale) + " of them not painted yet" + took);
                     };
                     const juce::Point<int> column (rackView.getViewPositionX(), 0);
                     turn ("a channel's volume knob", rackScreen, rack, rack.volumeKnobForTests (1) + column, rack.knobsForTests (1, false));
@@ -964,14 +1002,14 @@
                     const auto was = mixerScreen.shown();
                     for (int i = 1; i <= 6; ++i)
                         strips.mouseDrag (event (strips, at.translated (0, i * 8), at, true));
-                    pump (60, true);
-                    const auto now = mixerScreen.shown(), whole = mixerScreen.whole();
+                    juce::String took;
+                    const auto now = painted (mixerScreen, was, strips, control.area, view, took), whole = mixerScreen.whole();
                     strips.mouseUp (event (strips, at.translated (0, 48), at, true));
                     juce::ModifierKeys::currentModifiers = modsWere;
                     pump (40);
                     const auto moved = mixerScreen.different (was, whole, strips, control.area, view), stale = mixerScreen.different (now, whole, strips, control.area, view);
                     check (juce::String ("F ") + control.name + " moves while it is dragged" + (scrolled ? ", scrolled" : ""), moved > 10 && stale == 0,
-                           juce::String (moved) + " pixels to change, " + juce::String (stale) + " of them not painted yet");
+                           juce::String (moved) + " pixels to change, " + juce::String (stale) + " of them not painted yet" + took);
                 }
             }
             cb.audioDeviceStopped();
