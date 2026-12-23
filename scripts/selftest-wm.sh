@@ -7,7 +7,10 @@
 #   1. one 2560x1440 screen, openbox as the window manager, the interface at 200 % (xsettingsd's Gdk/WindowScalingFactor 2
 #      when xsettingsd is installed, the way GNOME's 200 % reaches JUCE; LYNX_UI_SCALE=200 otherwise), GDK_SCALE=2 for
 #      plugin UIs: the whole --selftest (it cycles the layouts: Pattern, Clip-launch, Simple, in every order);
-#   2. two screens side by side (1920x1080 + 1280x1024, Xinerama) with openbox at 100 %: --stab190xdtest (window order
+#   2. the same screen with the interface at 125, 150 and 200 % from LYNX's own UI scale option (LYNX_UI_SCALE, no xsettingsd;
+#      round 192b: only a computer without xsettingsd ran this before, so CI never did): the checks that send the mouse
+#      through a window or read screen places (--issues191ctest, --round191mtest, --round190znBtest, --round192btest);
+#   3. two screens side by side (1920x1080 + 1280x1024, Xinerama) with openbox at 100 %: --stab190xdtest (window order
 #      under a modal component, the layout cycle and the quit after Clip-launch, a plugin window's attach) and the menu
 #      sweep (--menuwindows190sktest: every File-menu window opens and closes).
 #
@@ -52,7 +55,20 @@ run selftest-200 "$tmo" --selftest "$out/selftest-200.txt" "$out/selftest-200-de
 grep -q '^result=OK' "$out/selftest-200.txt" 2> /dev/null || { ok=0; grep -v '=OK$' "$out/selftest-200.txt" 2> /dev/null | head -20; }
 stop_x
 
-# 2. two screens, openbox, 100 %
+# 2. LYNX's own UI scale (a component's screen points are not the window system's there), one screen, openbox
+start_x uiscale -screen 0 2560x1440x24 -dpi 96
+for scale in 125 150 200; do
+    extra="LYNX_UI_SCALE=$scale"
+    for check in issues191c round191m round190znB round192b; do
+        # (a build without the check would start the app normally on an unknown option: skipped)
+        grep -qaF -- "--${check}test" "$app" || { echo "$check: not in this build (skipped)"; continue; }
+        run "$check-ui$scale" 300 "--${check}test" "$out/$check-ui$scale.txt"
+        grep -qE "^($check|result)=OK" "$out/$check-ui$scale.txt" 2> /dev/null || { ok=0; echo "$check at UI scale $scale:"; grep -E "^ *FAIL|^($check|result)=" "$out/$check-ui$scale.txt" 2> /dev/null | head -10; }
+    done
+done
+stop_x
+
+# 3. two screens, openbox, 100 %
 start_x twoscreens +xinerama -screen 0 1920x1080x24 -screen 1 1280x1024x24
 extra=""
 # (round 190yh: a build without round 190xd's check would start the app normally on an unknown option: skip that part)

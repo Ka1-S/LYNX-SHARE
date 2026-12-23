@@ -401,6 +401,7 @@ jobs:
       # Round 190xd (audit W6 gap 6), blocking since round 190yh: the second Linux self-test leg: openbox as the window
       # manager, the interface at 200 % (Gdk/WindowScalingFactor 2 through xsettingsd, GDK_SCALE=2), then two screens
       # (Xinerama) for the window-order, layout cycle, quit-after-Clip-launch and menu-sweep checks (scripts/selftest-wm.sh).
+      # Round 192b: LYNX's own UI scale (125, 150, 200 %, no xsettingsd) is a leg of its own.
       # Its first run (9 Dec) found three checks that clicked, typed or read a window before the window manager had shown
       # and focused it (issues330sk 337, round190te 357, round190ur #387); round 190yh made them wait for that.
       - name: Self-test (window manager, 200 %, two screens)
