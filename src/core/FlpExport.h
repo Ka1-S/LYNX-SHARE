@@ -129,12 +129,15 @@ std::optional<std::pair<std::string, std::vector<std::uint8_t>>> nativeLookState
 std::optional<std::pair<std::string, std::vector<std::uint8_t>>> freshNativeState (const EffectSlot& slot);
 std::vector<EffectKind> freshNativeKinds();
 // What LYNX's 3x Osc engine plays for a channel with NO state, written as FL's own version-14 state: every setting 0, one
-// sine. Not what a new 3x Osc is: that is newThreeOscState (issue #544). For channels that have no state and
-// as LMMS' starting point.
+// sine. Not what a new 3x Osc is: that is newThreeOscState (issue #544). For channels that have no state (projects
+// saved before 0.1.35, fillThreeOscState) and as LMMS' starting point.
 std::vector<std::uint8_t> defaultThreeOscState();
 // A new 3x Osc as FL Studio makes one (its Plugin database entry, FL 2026): three sines an octave apart, osc 2 at mix 64
 // and -12 semitones, osc 3 at mix 32 and -24. LYNX's new channel without FL Studio starts from it.
 std::vector<std::uint8_t> newThreeOscState();
+// A 3x Osc channel without a state (0.1.34 and older made them so without FL Studio, and saved them): the state its engine
+// plays, so that its page has its controls and the sound stays what it was. Every other channel is left alone.
+void fillThreeOscState (ChannelDef& channel);
 
 // FL value helpers (exposed for tests)
 int envelopeTimeValue (double seconds) noexcept; // inverse of flp::Channel::envelopeTime (v ≥ 101)

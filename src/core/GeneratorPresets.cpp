@@ -1,4 +1,5 @@
 #include "core/GeneratorPresets.h"
+#include "core/FlpExport.h"
 
 #include <algorithm>
 #include <array>
@@ -540,6 +541,7 @@ std::optional<Preset> fromText (const std::string& text)
         return std::nullopt;
     p.sound.instrument = p.kind;
     p.sound.name = p.name;
+    flpexport::fillThreeOscState (p.sound); // (a preset saved from a 3x Osc without a state, 0.1.34 and older: issue #544)
     return p;
 }
 

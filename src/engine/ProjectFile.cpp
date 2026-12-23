@@ -1,4 +1,5 @@
 #include "engine/ProjectFile.h"
+#include "core/FlpExport.h"
 #include "core/NoteFinePitch.h"
 
 #include <cstring>
@@ -2950,6 +2951,7 @@ ChannelDef channelFromVar (const juce::var& c, const Song& song)
         def.misc.porta = def.instrument == InstrumentKind::sampler ? def.sampler.porta : def.synth.porta;
         def.misc.portaBeats = def.instrument == InstrumentKind::sampler ? def.sampler.portaBeats : def.synth.portaBeats;
     }
+    flpexport::fillThreeOscState (def); // (issue #544: saved without a state by 0.1.34 and older; it sounds the same)
     return def;
 }
 

@@ -435,6 +435,16 @@ std::vector<std::uint8_t> newThreeOscState()
     return state;
 }
 
+void fillThreeOscState (ChannelDef& channel)
+{
+    // (a channel from FL Studio Mobile plays by its own rules, core/ThreeOsc.h, and its import always gives it a state)
+    if (channel.instrument != InstrumentKind::threeosc || ! channel.pluginState.empty() || threeOscIsFlm (channel))
+        return;
+    channel.pluginState = defaultThreeOscState();
+    // (its engine read no Mod X / Mod Y offset of the Misc page without a state: kept, they would change the sound now)
+    channel.misc.levels.modX = channel.misc.levels.modY = 0.0f;
+}
+
 std::vector<std::uint8_t> fruityLimiterDefaultState()
 {
     return std::vector<std::uint8_t> (std::begin (fruityLimiterDefault), std::end (fruityLimiterDefault));
