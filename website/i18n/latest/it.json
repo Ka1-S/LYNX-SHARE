@@ -25,5 +25,7 @@
 "u.0.1.35.f5": "<strong>Menu e popup</strong> si chiudono quando passi a un'altra app (#541), e la corsia di rilascio del Flusso semplice non lascia più scie durante lo scorrimento (#542).",
 "u.0.1.35.f6": "<strong>L'inviluppo di FPC</strong> ha il menu di FL, la selezione dei punti e lo scorrimento del livello (#472), e una registrazione, un salvataggio o un'esportazione bloccati dall'Accesso alle cartelle controllato di Windows ora dicono il motivo.",
 "u.0.1.35.f7": "<strong>Gli effetti dentro Patcher</strong> aprono il proprio editor, come in FL Studio, e <strong>l'altezza delle tracce con Alt+rotella</strong> funziona in modo fluido sui trackpad.",
+"u.0.1.35.f8": "<strong>I plugin lenti in un processo separato</strong> hanno più tempo durante il caricamento, il salvataggio e dopo un blocco in riproduzione, e LYNX dice quali impostazioni dei plugin non sono state salvate invece di tenere le vecchie in silenzio.",
+"u.0.1.35.f9": "<strong>Cambi di tempo</strong>: le note tenute non vengono più tagliate in quei punti, e l'indicatore del tempo segue l'automazione del tempo. Le manopole del Channel rack girano mentre le trascini anche quando è fatto scorrere di lato.",
 "u.0.1.35.k0": "I menu popup su GNOME Wayland con scale frazionarie miste (#530) e il blocco dell'esportazione con una finestra di plugin aperta su Linux (#517) non sono ancora riprodotti."
 }

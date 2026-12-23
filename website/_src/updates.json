@@ -2,7 +2,7 @@
   {
     "version": "0.1.35-beta",
     "tag": "v0.1.35-beta",
-    "date": "2026-12-22",
+    "date": "2026-12-23",
     "url": "https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.35-beta",
     "title": "Faster than 0.1.34, FL's tempo automation and generators as FL renders them, surround, razor edits and signed updates",
     "summary": "LYNX SHARE 0.1.35 is faster than 0.1.34 in every engine and edit test, plays FL Studio's tempo automation and native generators the way FL renders them, adds a surround Master, REAPER-style razor edits, Infinite notes and Porta, Delta listen, step length per row, FL Studio's Envelope and Miscellaneous functions pages and a remote control for phones and OSC apps, writes FL's own effects in Export to FL Studio, fixes a Linux crash a few seconds after the start (#532), and installs updates only when their signature checks out.",
@@ -34,7 +34,9 @@
       "**Sytrus without FL Studio** no longer plays white noise (#539), and FL's note fine pitch is read in FL's 10-cent steps up to ±1200 cents (#540).",
       "**Menus and popups** close when you switch to another app (#541), and the Simple layout's drop lane no longer leaves trails while scrolling (#542).",
       "**FPC's envelope** has FL's menu, point selection and level scroller (#472), and a recording, save or export blocked by Windows' Controlled folder access now says why.",
-      "**Effects inside Patcher** open their own editor, as in FL Studio, and **Alt+wheel track height** works smoothly on trackpads."
+      "**Effects inside Patcher** open their own editor, as in FL Studio, and **Alt+wheel track height** works smoothly on trackpads.",
+      "**Slow plugins in a separate process** get more time while they load, when you save and after a stall during playback, and LYNX says which plugin settings were not saved instead of keeping the old ones in silence.",
+      "**Tempo changes**: held notes are no longer cut there, and the tempo display follows the tempo automation. Channel rack knobs also turn while you drag them in a rack scrolled sideways."
     ],
     "known": [
       "Popup menus on GNOME Wayland with mixed fractional scales (#530) and the export freeze with a plugin window open on Linux (#517) are not reproduced yet."

@@ -25,5 +25,7 @@
 "u.0.1.35.f5": "<strong>Les menus et les fenêtres contextuelles</strong> se ferment quand vous passez à une autre application (#541), et la bande de dépôt de la disposition simple ne laisse plus de traînées au défilement (#542).",
 "u.0.1.35.f6": "<strong>L'enveloppe du FPC</strong> a le menu de FL, la sélection de points et le défilement de niveau (#472), et un enregistrement, une sauvegarde ou un export bloqué par le Dispositif d'accès contrôlé aux dossiers de Windows indique désormais pourquoi.",
 "u.0.1.35.f7": "<strong>Les effets dans Patcher</strong> ouvrent leur propre éditeur, comme dans FL Studio, et <strong>la hauteur des pistes avec Alt+molette</strong> fonctionne en douceur sur les pavés tactiles.",
+"u.0.1.35.f8": "<strong>Les plugins lents dans un processus séparé</strong> ont plus de temps au chargement, à l'enregistrement et après un blocage pendant la lecture, et LYNX indique quels réglages de plugins n'ont pas été enregistrés au lieu de garder les anciens sans rien dire.",
+"u.0.1.35.f9": "<strong>Changements de tempo</strong> : les notes tenues n'y sont plus coupées, et l'affichage du tempo suit l'automation du tempo. Les potentiomètres du Channel rack tournent pendant le glissement même quand il est défilé sur le côté.",
 "u.0.1.35.k0": "Les menus contextuels sous GNOME Wayland avec des échelles fractionnaires mixtes (#530) et le gel de l'export avec une fenêtre de plugin ouverte sous Linux (#517) ne sont pas encore reproduits."
 }

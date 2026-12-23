@@ -25,5 +25,7 @@
 "u.0.1.35.f5": "<strong>Menus e pop-ups</strong> fecham quando você muda para outro app (#541), e a faixa para soltar do layout Simple não deixa mais rastros ao rolar (#542).",
 "u.0.1.35.f6": "<strong>O envelope do FPC</strong> tem o menu do FL, a seleção de pontos e o controle de rolagem de nível (#472), e uma gravação, um salvamento ou uma exportação bloqueados pelo Acesso controlado a pastas do Windows agora dizem o motivo.",
 "u.0.1.35.f7": "<strong>Efeitos dentro do Patcher</strong> abrem o próprio editor, como no FL Studio, e <strong>a altura das trilhas com Alt+roda</strong> funciona suave em trackpads.",
+"u.0.1.35.f8": "<strong>Plugins lentos em um processo separado</strong> têm mais tempo ao carregar, ao salvar e depois de uma travada durante a reprodução, e o LYNX diz quais configurações de plugins não foram salvas em vez de manter as antigas sem avisar.",
+"u.0.1.35.f9": "<strong>Mudanças de tempo</strong>: as notas sustentadas não são mais cortadas nesses pontos, e o visor de tempo segue a automação do tempo. Os botões do Channel rack giram enquanto você arrasta também com ele rolado para o lado.",
 "u.0.1.35.k0": "Os menus pop-up no GNOME Wayland com escalas fracionárias mistas (#530) e o congelamento da exportação com uma janela de plugin aberta no Linux (#517) ainda não foram reproduzidos."
 }

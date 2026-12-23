@@ -25,5 +25,7 @@
 "u.0.1.35.f5": "<strong>Menu i wyskakujące okienka</strong> zamykają się po przełączeniu na inną aplikację (#541), a pas upuszczania w prostym układzie nie zostawia już smug podczas przewijania (#542).",
 "u.0.1.35.f6": "<strong>Obwiednia FPC</strong> ma menu z FL, zaznaczanie punktów i przewijak poziomu (#472), a nagranie, zapis lub eksport zablokowany przez dostęp kontrolowany do folderów w Windows teraz podaje przyczynę.",
 "u.0.1.35.f7": "<strong>Efekty w Patcherze</strong> otwierają własny edytor, jak w FL Studio, a <strong>wysokość ścieżek przez Alt+kółko</strong> działa płynnie na touchpadach.",
+"u.0.1.35.f8": "<strong>Wolne pluginy w osobnym procesie</strong> dostają więcej czasu przy wczytywaniu, zapisie i po zacięciu podczas odtwarzania, a LYNX mówi, których ustawień pluginów nie zapisano, zamiast po cichu zostawiać stare.",
+"u.0.1.35.f9": "<strong>Zmiany tempa</strong>: przytrzymane nuty nie są już w tych miejscach ucinane, a wskaźnik tempa podąża za automatyką tempa. Pokrętła w Channel rack obracają się podczas przeciągania także wtedy, gdy jest przewinięty w bok.",
 "u.0.1.35.k0": "Menu kontekstowe w GNOME Wayland z mieszanymi ułamkowymi skalami (#530) i zawieszenie eksportu przy otwartym oknie pluginu w Linuksie (#517) nie zostały jeszcze odtworzone."
 }
