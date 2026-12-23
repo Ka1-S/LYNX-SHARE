@@ -7915,6 +7915,19 @@ public:
         // round 190wi (audit 0.1.35 Wave 0): the audit's headless routes, src/AuditRoutes190wi.inc and engine/HostingTests
         //   --projectjson <in> <out.json> · --windowshots <project|-> <outdir> · --editorshots <outdir> [--only a,b]
         //   --analyse | --autowarp | --chords | --slices <in.wav> <out.json> · --hostlifecycle <plugin> <out.json> [--cases a,b]
+        if (args.contains ("--nofl191p")) // (round 191p, issue #544: src/NoFl191pCheck.inc)
+        {
+            const auto i = args.indexOf ("--nofl191p");
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            juce::String log;
+            const auto result = nofl191pCheck (log, juce::File (args[i + 1].unquoted()),
+                                               args.size() > i + 2 ? juce::StringArray::fromTokens (args[i + 2].unquoted(), ",", "") : juce::StringArray(),
+                                               args.size() > i + 3 ? juce::jmax (1, args[i + 3].getIntValue()) : 1);
+            juce::File (args[i + 1].unquoted()).appendText ("log\t" + log.replace ("\n", "; ") + "\nresult\t" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--projectjson"))
         {
             const auto i = args.indexOf ("--projectjson");
