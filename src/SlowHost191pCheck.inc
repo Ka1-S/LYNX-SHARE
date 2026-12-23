@@ -873,6 +873,13 @@
                         if (! juce::detail::dispatchNextMessageOnSystemQueue (true))
                             break;
                     }
+                   #elif JUCE_MAC // (without it the rack never hears of the drag's changes: the self-test runs no message loop)
+                    for (int i = 0; i < 64; ++i)
+                    {
+                        hold();
+                        if (CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) != kCFRunLoopRunHandledSource)
+                            break;
+                    }
                    #endif
                     juce::Thread::sleep (5);
                 }
