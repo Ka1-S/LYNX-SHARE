@@ -95,9 +95,9 @@
         inFront (true, 120);
 
         // a right-click menu with its corner just above-left of the pointer, so the pointer is on it (the reporter's case)
-        const auto showAroundPointer = [&] (juce::PopupMenu& menu, int& picked) {
+        const auto showAroundPointer = [&] (juce::PopupMenu& menu, std::shared_ptr<int> picked) {
             const auto p = juce::Desktop::getMousePosition();
-            menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea ({ p.x - 30, p.y - 12, 1, 1 }), [&picked] (int r) { picked = r; });
+            menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea ({ p.x - 30, p.y - 12, 1, 1 }), [picked] (int r) { *picked = r; });
         };
         const auto makeMenu = [] {
             juce::PopupMenu sub;
@@ -114,7 +114,7 @@
         // ---- A. a menu and its submenu
         {
             auto menu = makeMenu();
-            int picked = -1;
+            const auto picked = std::make_shared<int> (-1); // (shared with the menu's callback, which may outlive this block)
             showAroundPointer (menu, picked);
             settle (80);
             const auto* root = firstMenu();
@@ -130,14 +130,14 @@
             settle (250);
             const auto open = menusOpen();
             log << "     A: pointer " << (pointerOn ? "on the menu (the reporter's case)" : "off the menu (placed off-screen-edge)") << "\n";
-            check ("A.0 in front: the menu and its submenu stay open", open >= 2 && picked == -1,
-                   juce::String (open) + " menu windows, picked " + juce::String (picked));
+            check ("A.0 in front: the menu and its submenu stay open", open >= 2 && *picked == -1,
+                   juce::String (open) + " menu windows, picked " + juce::String (*picked));
             inFront (false, outMs);
             check ("A.1 LYNX left the front: the menu and its submenu close, returning nothing",
-                   menusOpen() == 0 && picked == 0 && juce::Component::getCurrentlyModalComponent() == nullptr,
-                   juce::String (menusOpen()) + " menu windows, picked " + juce::String (picked));
+                   menusOpen() == 0 && *picked == 0 && juce::Component::getCurrentlyModalComponent() == nullptr,
+                   juce::String (menusOpen()) + " menu windows, picked " + juce::String (*picked));
             inFront (true, 250);
-            check ("A.2 LYNX in front again: the menu does not come back", menusOpen() == 0 && picked == 0 && ! juce::PopupMenu::dismissAllActiveMenus(),
+            check ("A.2 LYNX in front again: the menu does not come back", menusOpen() == 0 && *picked == 0 && ! juce::PopupMenu::dismissAllActiveMenus(),
                    juce::String (menusOpen()) + " menu windows");
             closeAll();
         }
@@ -253,7 +253,7 @@
             menu.addItem (1, "Properties...");
             menu.addItem (2, "Split here");
             menu.addItem (3, "Delete");
-            int picked = -1;
+            const auto picked = std::make_shared<int> (-1); // (shared with the menu's callback, which may outlive this block)
             showAroundPointer (menu, picked);
             settle (80);
             const auto* root = firstMenu();
@@ -261,7 +261,7 @@
             settle (outMs);
             if (pointerOn)
                 check ("F.0 a menu opened while LYNX was out of front, the pointer on it, stays (JUCE's rule; fix 610 leaves it)",
-                       menusOpen() >= 1 && picked == -1, juce::String (menusOpen()) + " menu windows, picked " + juce::String (picked));
+                       menusOpen() >= 1 && *picked == -1, juce::String (menusOpen()) + " menu windows, picked " + juce::String (*picked));
             else
                 log << "     F: skipped (the pointer is off the menu: JUCE's own rule closes it, as before)\n";
             closeAll();

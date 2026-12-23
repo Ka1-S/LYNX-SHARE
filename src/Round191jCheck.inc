@@ -129,15 +129,17 @@
                 juce::PopupMenu menu;
                 menu.addItem (1, "Alpha");
                 menu.addItem (2, "Beta");
-                int picked = -1;
-                menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&ui), [&picked] (int r) { picked = r; });
+                // (shared: B.2 and B.3 leave the menu open, so its callback runs in closeModals(), after this lambda returned. A
+                // reference to a local wrote into the message loop's own frame there: "stack smashing detected" on CI, 191o)
+                const auto picked = std::make_shared<int> (-1);
+                menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&ui), [picked] (int r) { *picked = r; });
                 auto* m = juce::Component::getCurrentlyModalComponent();
                 keyUsed = m != nullptr && m->keyPressed (key);
                 // (read at once: the menu's own close is synchronous; on a CI runner, where LYNX is not the foreground
                 // app, JUCE's menu timer closes any menu soon after, so a later look would see it closed anyway)
                 closed = m != nullptr && juce::Component::getCurrentlyModalComponent() == nullptr;
                 settle (80);
-                return picked;
+                return *picked;
             };
 
             for (const auto& [key, action, label] : { std::tuple { ctrlZ, std::string ("edit.undo"), juce::String ("Ctrl+Z") },

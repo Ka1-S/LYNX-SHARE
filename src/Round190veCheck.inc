@@ -88,9 +88,9 @@
             juce::PopupMenu menu;
             for (int i = 1; i <= rows; ++i)
                 menu.addItem (i, "Row " + juce::String (i));
-            int picked = -1;
+            const auto picked = std::make_shared<int> (-1); // (shared with the menu's callback, which may outlive this block)
             menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&host).withMaximumNumColumns (1),
-                                [&picked] (int r) { picked = r; });
+                                [picked] (int r) { *picked = r; });
             // (no message loop until the keys are pressed: the timer would highlight the row under the pointer)
             auto* m = juce::Component::getCurrentlyModalComponent();
             const auto shownRows = m != nullptr ? m->getNumChildComponents() : 0;
@@ -125,8 +125,8 @@
                                         + rangeText (rowsInView (*m)) + " in view" + (up.off > 0 ? ": " + up.firstOff : juce::String()));
                 m->keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
                 settle (80);
-                check ("1.5 Return picks the row the keys reached (the rows counted above are the highlighted ones)", picked == expect + 1,
-                       "picked " + juce::String (picked) + ", expected " + juce::String (expect + 1));
+                check ("1.5 Return picks the row the keys reached (the rows counted above are the highlighted ones)", *picked == expect + 1,
+                       "picked " + juce::String (*picked) + ", expected " + juce::String (expect + 1));
             }
             closeModals();
             host.removeFromDesktop();
