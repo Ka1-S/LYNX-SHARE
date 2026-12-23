@@ -7972,6 +7972,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
                     const auto v = juce::jlimit (0.0f, 1.0f, (float) (p.x - bar.getX()) / (float) juce::jmax (1, bar.getWidth()));
                     levelStart = v;
                     engine.editLevels ([insert, v] (Song& s) { s.mixer[(std::size_t) insert].volume = v; });
+                    repaint (bar.expanded (2, 4)); // (round 192b: only the drag's moves painted it)
                 }
                 return;
             }
