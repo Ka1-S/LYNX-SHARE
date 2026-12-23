@@ -184,7 +184,9 @@ Audio directEffect (EffectKind kind, const EffectParams& params)
 {
     const juce::ScopedNoDenormals noDenormals; // (as the plugin's processBlock: denormals flushed)
     Audio out;
-    auto effect = makeEffect (kind);
+    // the slot the plugin itself starts with, its engine revision included (EffectSlot::engineRev: Corrode's sinc read from
+    // 18 and Timeprism's deferred frames from 32 failed the null test against an engine without one, 191o)
+    auto effect = makeEffect (makeEffectSlot (kind));
     effect->prepare (rate);
     std::vector<float> l ((std::size_t) block), r ((std::size_t) block);
     for (int b = 0; b < blocks; ++b)
