@@ -78,5 +78,19 @@ bool otherProgramAt (juce::Point<int> screenPos)
     }
     return false;
 }
+
+void setWindowProcessForCheck (void* nativeWindow, unsigned long processId)
+{
+    auto* system = juce::XWindowSystem::getInstanceWithoutCreating();
+    auto* display = system != nullptr ? system->getDisplay() : nullptr;
+    if (display == nullptr || nativeWindow == nullptr)
+        return;
+    auto* x = juce::X11Symbols::getInstance();
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    const auto pidAtom = juce::XWindowSystemUtilities::Atoms::getCreating (display, "_NET_WM_PID");
+    x->xChangeProperty (display, (::Window) (juce::pointer_sized_uint) nativeWindow, pidAtom, XA_CARDINAL, 32, PropModeReplace,
+                        reinterpret_cast<const unsigned char*> (&processId), 1); // (format 32: Xlib reads a long)
+    x->xSync (display, False);
+}
 } // namespace lynx::externaldrag
 #endif

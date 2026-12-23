@@ -18598,7 +18598,7 @@ private:
                     const auto from = row.getCentre();
                     // (physical pixels too: SendInput / xdotool work in those)
                     auto physical = [] (juce::Point<int> p) {
-                        const auto q = juce::Desktop::getInstance().getDisplays().logicalToPhysical (p);
+                        const auto q = juce::Desktop::getInstance().getDisplays().logicalToPhysical ((p.toFloat() * juce::Desktop::getInstance().getGlobalScaleFactor()).roundToInt());
                         return " phys=" + juce::String (q.x) + "," + juce::String (q.y);
                     };
                     step ("drop_source=" + juce::String (from.x) + "," + juce::String (from.y) + " place=" + placeName (placeAt (from)) + physical (from));

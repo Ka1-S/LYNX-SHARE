@@ -7,7 +7,10 @@
     //  D. the Clip-launch browser's search finds plugins in its plugin categories (Discord 12-23: always "No Results").
     //  E. a sample opened from the Browser into a new channel is read off the message thread: the channel at once, its sound
     //     when the file is read; one undo step.
+    //     Also: opened twice while it is read, undone and redone meanwhile, another project meanwhile, a save meanwhile, its
+    //     clip rendered meanwhile, a file that can't be decoded.
     //  F. an FPC without a sample says so in its window, and stops saying it once a pad has one.
+    //  G. (Linux) a drag out of LYNX finds the other program's window under the pointer, at any UI scale of LYNX.
     juce::String round192bCheck (juce::String& log)
     {
         using namespace lynx;
@@ -274,6 +277,102 @@
             engine.undo();
             engine.dispatchPendingMessages();
             check ("E one undo takes the channel away", engine.getSong().channels.size() == channels, juce::String ((int) engine.getSong().channels.size()));
+
+            // what can happen while the file is read (each with a file of its own: the one before may still be held)
+            const juce::ScopeGuard noDelay { [] { AudioEngine::laterReadDelayMsForTest.store (0); } };
+            const auto settle = [&] {
+                for (int i = 0; i < 100 && engine.lazySamplesLeft() > 0; ++i)
+                    pump (engine, 50);
+                pump (engine, 100);
+            };
+            const auto copyOf = [&file] (const juce::TemporaryFile& to) { return file.getFile().copyFileTo (to.getFile()); };
+            const auto loaded = [&engine] (const juce::TemporaryFile& f) { return engine.getSampleLibrary().findLoaded (f.getFile().getFullPathName()) != nullptr; };
+            const juce::TemporaryFile twice (".wav"), undone (".wav"), saved (".wav"), rendered (".wav"), other (".wav"), text (".wav"), project (".lynx");
+            check ("E the files for what follows", copyOf (twice) && copyOf (undone) && copyOf (saved) && copyOf (rendered) && copyOf (other)
+                                                       && text.getFile().replaceWithText ("this is no sound"));
+
+            AudioEngine::laterReadDelayMsForTest.store (400);
+            browser.openFileForCheck (twice.getFile());
+            browser.openFileForCheck (twice.getFile());
+            settle();
+            check ("E opened twice while it is read: two channels, both with it", engine.getSong().channels.size() == channels + 2 && engine.lazySamplesLeft() == 0 && loaded (twice),
+                   juce::String ((int) engine.getSong().channels.size()) + " channels");
+            engine.undo();
+            engine.undo();
+
+            browser.openFileForCheck (undone.getFile());
+            engine.undo();
+            check ("E undone while it is read", engine.getSong().channels.size() == channels);
+            engine.redo();
+            check ("E ... and redone: the channel is back", engine.getSong().channels.size() == channels + 1);
+            settle();
+            check ("E ... and it has its sample", engine.lazySamplesLeft() == 0 && loaded (undone));
+            engine.undo();
+
+            browser.openFileForCheck (saved.getFile());
+            juce::String error;
+            const auto wrote = ProjectFile::save (engine.getSong(), project.getFile(), error);
+            const auto back = ProjectFile::load (project.getFile(), error);
+            check ("E a save made while it is read has the channel and its file",
+                   engine.lazySamplesLeft() == 1 && wrote && back && back->channels.size() == channels + 1
+                       && back->channels.back().samplePath == saved.getFile().getFullPathName().toStdString(), error);
+            settle();
+            engine.undo();
+
+            browser.openFileForCheck (rendered.getFile());
+            engine.editSong ([] (Song& s) {
+                s.channels.back().instrument = InstrumentKind::audioClip;
+                Clip c;
+                c.kind = ClipKind::audio;
+                c.channel = (int) s.channels.size() - 1;
+                c.length = 4 * ppq;
+                s.playlist.clear();
+                s.playlist.push_back (c);
+            });
+            const auto early = engine.lazySamplesLeft() == 1;
+            const auto audio = engine.renderClipAudio (0);
+            const auto peak = audio.left.empty() ? 0.0f : *std::max_element (audio.left.begin(), audio.left.end());
+            check ("E its clip rendered while it is read is not silent", early && peak > 0.05f, juce::String (peak, 3));
+            settle();
+            engine.undo();
+            engine.undo();
+
+            // another project meanwhile: nothing of the first arrives in it, and a file it still waits for stays waited for
+            browser.openFileForCheck (other.getFile());
+            engine.setSong (Song::makeDefault());
+            check ("E another project: nothing left to read", engine.lazySamplesLeft() == 0);
+            pump (engine, 900);
+            check ("E another project: its channels are its own", engine.getSong().channels.size() == Song::makeDefault().channels.size());
+            browser.openFileForCheck (text.getFile());
+            engine.setSong (Song::makeDefault());
+            pump (engine, 200);
+            AudioEngine::laterReadDelayMsForTest.store (900);
+            browser.openFileForCheck (text.getFile()); // (the first read of it, for the project before, ends meanwhile)
+            pump (engine, 600);
+            check ("E a failed read of the project before leaves this one's list alone", engine.lazySamplesLeft() == 1, juce::String (engine.lazySamplesLeft()));
+            for (int i = 0; i < 60 && engine.lazySamplesLeft() > 0; ++i)
+                pump (engine, 50);
+            check ("E a file that can't be decoded is not waited for", engine.lazySamplesLeft() == 0 && engine.getSong().channels.back().samplePath == text.getFile().getFullPathName().toStdString());
+        }
+
+        // the Browser and its project gone while a file is read
+        {
+            const juce::TemporaryFile gone (".wav");
+            gone.getFile().replaceWithText ("this is no sound");
+            AudioEngine::laterReadDelayMsForTest.store (300);
+            {
+                AudioEngine engine (false);
+                engine.setSong (Song::makeDefault());
+                {
+                    BrowserComponent browser (engine);
+                    browser.openFileForCheck (gone.getFile());
+                }
+                pump (engine, 50);
+            }
+            AudioEngine::laterReadDelayMsForTest.store (0);
+            AudioEngine engine (false);
+            pump (engine, 300); // (what was posted for the first engine comes now)
+            check ("E the window and the project closed while a file is read", true);
         }
 
         // ---- F: an FPC without samples
@@ -316,6 +415,37 @@
                 }
             }
         }
+       #if JUCE_LINUX
+        // ---- G: another program's window under a drag, at LYNX's own UI scale
+        {
+            auto& desktop = juce::Desktop::getInstance();
+            const auto scaleWas = desktop.getGlobalScaleFactor();
+            const juce::ScopeGuard scaleBack { [&desktop, scaleWas] { desktop.setGlobalScaleFactor (scaleWas); } };
+            AudioEngine engine (false);
+            for (const auto scale : { 1.0f, 1.25f, 1.5f, 2.0f })
+            {
+                desktop.setGlobalScaleFactor (scale);
+                juce::Component window;
+                window.setOpaque (true);
+                window.setBounds (300, 200, 100, 80);
+                window.addToDesktop (juce::ComponentPeer::windowIsTemporary);
+                window.setVisible (true);
+                window.toFront (false);
+                pump (engine, 200);
+                const auto area = window.getScreenBounds();
+                const auto name = "G at " + juce::String (juce::roundToInt (scale * 100.0f)) + " %: ";
+                check (name + "LYNX's own window is LYNX's", ! externaldrag::otherProgramAt (area.getCentre()), area.toString());
+                externaldrag::setWindowProcessForCheck (window.getWindowHandle(), 1); // (as if another program had made it)
+                check (name + "the other program's window is found under the pointer", externaldrag::otherProgramAt (area.getCentre()));
+                check (name + "and near its corners", externaldrag::otherProgramAt (area.getTopLeft() + juce::Point<int> (3, 3))
+                                                          && externaldrag::otherProgramAt (area.getBottomRight() - juce::Point<int> (4, 4)));
+                check (name + "a point beside it is not its", ! externaldrag::otherProgramAt ({ area.getRight() + 8, area.getCentreY() })
+                                                                  && ! externaldrag::otherProgramAt ({ area.getCentreX(), area.getBottom() + 8 }));
+                window.removeFromDesktop();
+                pump (engine, 50);
+            }
+        }
+       #endif
         return result;
 #endif
     }
