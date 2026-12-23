@@ -2733,13 +2733,15 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
                         {
                             hangSandboxedPluginForTest (*second);
                             const auto t0 = juce::Time::getMillisecondCounterHiRes();
-                            for (int k = 0; k < 400 && ! isSandboxedPluginDead (*second) && juce::Time::getMillisecondCounterHiRes() - t0 < 15000.0; ++k)
+                            // (round 191p: a child late for 10 s in all, PluginSandbox.cpp hungAfterMs)
+                            while (! isSandboxedPluginDead (*second) && juce::Time::getMillisecondCounterHiRes() - t0 < 20000.0)
                             {
                                 juce::AudioBuffer<float> buffer (juce::jmax (2, second->getTotalNumInputChannels(), second->getTotalNumOutputChannels()), block);
                                 juce::MidiBuffer midi;
                                 const auto t1 = juce::Time::getMillisecondCounterHiRes();
                                 second->processBlock (buffer, midi);
                                 hangWorst = juce::jmax (hangWorst, juce::Time::getMillisecondCounterHiRes() - t1);
+                                juce::Thread::sleep (5);
                             }
                             hangDead = isSandboxedPluginDead (*second);
                             second.reset();

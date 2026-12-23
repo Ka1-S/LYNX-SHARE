@@ -500,6 +500,141 @@
             setPluginSandboxMode (before);
         }
 
+        // ---- D: one block that takes seconds ---------------------------------------------------------------------------
+        void slowBlock()
+        {
+            using namespace lynx;
+            const auto open = [this] (int blockMs) {
+                juce::String error;
+                auto p = createSandboxedPlugin (*type, 48000.0, 512, stateOf (0, 0, blockMs, 0.5), error);
+                check ("D hosted", p != nullptr, error);
+                if (p != nullptr)
+                    p->setRateAndBufferSizeDetails (48000.0, 512); // (as the app prepares it: how long the callback waits follows from it)
+                return p;
+            };
+            struct Played
+            {
+                double worst = 0.0, second = 0.0; // the longest and second longest block, ms (of LYNX's audio callback)
+                double diedAfter = -1.0, soundAfter = -1.0; // ms
+                float last = 0.0f;
+                int waits = 0, blocks = 0, lateSilent = 0; // blocks over 10 ms; all; silent ones in the last second
+            };
+            const auto play = [] (juce::AudioPluginInstance& p, double ms, double offAt, bool realtime, const std::function<void (double)>& each = {}) {
+                Played r;
+                juce::AudioBuffer<float> buffer (juce::jmax (2, p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), 512);
+                auto pressed = false, released = false;
+                const auto start = juce::Time::getMillisecondCounterHiRes();
+                for (;;)
+                {
+                    const auto now = juce::Time::getMillisecondCounterHiRes() - start;
+                    if (now >= ms)
+                        break;
+                    juce::MidiBuffer midi;
+                    if (! std::exchange (pressed, true))
+                        midi.addEvent (juce::MidiMessage::noteOn (1, 60, 0.8f), 0);
+                    if (offAt >= 0.0 && now >= offAt && ! std::exchange (released, true))
+                        midi.addEvent (juce::MidiMessage::noteOff (1, 60), 0);
+                    buffer.clear();
+                    const auto t = juce::Time::getMillisecondCounterHiRes();
+                    p.processBlock (buffer, midi);
+                    const auto took = juce::Time::getMillisecondCounterHiRes() - t;
+                    if (took > r.worst)
+                        r.second = std::exchange (r.worst, took);
+                    else
+                        r.second = juce::jmax (r.second, took);
+                    r.last = buffer.getMagnitude (0, buffer.getNumSamples());
+                    ++r.blocks;
+                    r.waits += took > 10.0 ? 1 : 0;
+                    r.lateSilent += now > ms - 1000.0 && r.last < 0.01f ? 1 : 0;
+                    if (r.last > 0.01f && r.soundAfter < 0.0)
+                        r.soundAfter = now + took;
+                    if (r.diedAfter < 0.0 && isSandboxedPluginDead (p))
+                        r.diedAfter = now + took;
+                    if (each)
+                        each (now);
+                    if (realtime)
+                        juce::Thread::sleep (juce::jmax (1, (int) (10.6 - took)));
+                }
+                return r;
+            };
+            const auto say = [] (const Played& r) {
+                return "longest block " + juce::String (r.worst, 1) + " ms, second " + juce::String (r.second, 1) + " ms, sound after " + juce::String (r.soundAfter, 0)
+                       + " ms, given up on after " + juce::String (r.diedAfter, 0) + " ms (-1: never)";
+            };
+            for (const auto ms : { 300, 2000, 8000 })
+                if (auto p = open (ms))
+                {
+                    const auto r = play (*p, ms + 1500.0, -1.0, true);
+                    // (16 ms: a block and a half, as before; the rest is the PC's own scheduling)
+                    check ("D a block that takes " + juce::String (ms) + " ms: the plugin plays on, LYNX's audio callback never waits for it",
+                           r.diedAfter < 0.0 && r.last > 0.01f && r.worst < 60.0 && r.second < 30.0, say (r));
+                }
+            env ("LYNX_TEST_SLOW_EVERY", "3"); // (slow again and again)
+            if (auto p = open (700))
+            {
+                const auto r = play (*p, 9000.0, -1.0, true);
+                check ("D one that is slow again and again does not hold up the callback each time", r.diedAfter < 0.0 && r.waits <= 3 && r.worst < 60.0,
+                       say (r) + ", " + juce::String (r.waits) + " of " + juce::String (r.blocks) + " blocks waited over 10 ms");
+            }
+            env ("LYNX_TEST_SLOW_EVERY", "40,2,6"); // (6 of a block's 10.7 ms always, and two long blocks)
+            if (auto p = open (700))
+            {
+                const auto r = play (*p, 9000.0, -1.0, true);
+                check ("D a heavy one that was slow twice plays on without gaps", r.diedAfter < 0.0 && r.lateSilent <= 3,
+                       say (r) + ", " + juce::String (r.lateSilent) + " silent blocks in the last second");
+            }
+            env ("LYNX_TEST_SLOW_EVERY", {});
+            if (auto p = open (2000))
+            {
+                const auto r = play (*p, 3500.0, 1000.0, true);
+                check ("D a key let go of meanwhile does not sound on", r.diedAfter < 0.0 && r.last < 0.001f, say (r) + ", level at the end " + juce::String (r.last, 3));
+            }
+            if (auto p = open (13000))
+            {
+                const auto r = play (*p, 12000.0, -1.0, true);
+                check ("D a plugin that hangs is given up on after about 10 s", r.diedAfter > 9000.0 && r.diedAfter < 11500.0 && r.worst < 60.0, say (r));
+            }
+            if (auto p = open (0))
+            {
+                play (*p, 300.0, -1.0, true);
+                crashSandboxedPluginForTest (*p);
+                const auto r = play (*p, 1500.0, -1.0, true);
+                check ("D a plugin that crashes is noticed at once", r.diedAfter >= 0.0 && r.diedAfter < 3000.0 && r.worst < 60.0, say (r)); // (10 ms; on a busy PC the system may write the core dump for a second first)
+            }
+            if (auto p = open (4000)) // (it crashes while it is late)
+            {
+                auto crashed = -1.0;
+                const auto r = play (*p, 3000.0, -1.0, true, [&] (double now) {
+                    if (crashed < 0.0 && now > 1000.0)
+                    {
+                        crashed = now;
+                        crashSandboxedPluginForTest (*p);
+                    }
+                });
+                check ("D also while it is late with a block", r.diedAfter >= crashed && r.diedAfter < crashed + 1000.0, say (r) + ", crashed at " + juce::String (crashed, 0) + " ms");
+            }
+            if (auto p = open (3000)) // an export waits for the block
+            {
+                p->setNonRealtime (true);
+                const auto r = play (*p, 3500.0, -1.0, false);
+                check ("D an export waits for a slow block instead of leaving it out", r.diedAfter < 0.0 && r.worst > 2500.0 && r.soundAfter > 0.0 && r.last > 0.01f, say (r));
+            }
+            if (auto p = open (3000)) // one that starts while the plugin is late from playback
+            {
+                play (*p, 1000.0, -1.0, true);
+                p->setNonRealtime (true);
+                juce::AudioBuffer<float> buffer (juce::jmax (2, p->getTotalNumInputChannels(), p->getTotalNumOutputChannels()), 512);
+                juce::MidiBuffer midi;
+                const auto t = juce::Time::getMillisecondCounterHiRes();
+                buffer.clear();
+                p->processBlock (buffer, midi);
+                const auto took = juce::Time::getMillisecondCounterHiRes() - t;
+                check ("D also an export that starts while it is late", ! isSandboxedPluginDead (*p) && buffer.getMagnitude (0, 512) > 0.01f && took > 1000.0,
+                       "its first block took " + juce::String (took, 0) + " ms, level " + juce::String (buffer.getMagnitude (0, 512), 3));
+            }
+            finishSandboxTeardowns (30000);
+        }
+
         // LYNX_TEST_LIVE_RENDER=<project>|<out.f32>|<block>|<seconds>|<0/1 render-ahead>: the song played through this
         // engine's device callback, as heard (what two builds play live is compared so)
         void renderLive (const juce::StringArray& p)
@@ -576,6 +711,8 @@
                 return;
             if (wanted ("A"))
                 slowState();
+            if (wanted ("D"))
+                slowBlock();
             if (wanted ("Bnative"))
                 tempo (false, { 64, 256, 512, 2048 });
             if (cases.contains ("B512"))

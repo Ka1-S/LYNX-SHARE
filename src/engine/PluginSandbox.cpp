@@ -969,6 +969,9 @@ public:
     // A child that misses it is "late": its block is silence, the shared block stays its own until its answer comes
     // (catchUp, at the next blocks), and only a child late for `hungAfterMs` in all is marked as not responding. Before,
     // one block waited up to 500 ms, and the whole audio callback (every other track) stalled with it.
+    // Round 191p: that moment came after 0.5 s; a sampler that reads its library when it starts to play can hold one block
+    // longer, and was silenced for the rest of the session. The callback waits no longer than before: a late child is only
+    // polled, and a crashed one is seen at once by the watch on its process id, not here.
     bool isLate() const noexcept { return late; }
 
     bool runBlockShort (int waitMs) noexcept
@@ -976,6 +979,13 @@ public:
         if (dead)
             return false;
         channel.signalRequest();
+        if (shortUntilMs > 0.0)
+        {
+            if (juce::Time::getMillisecondCounterHiRes() < shortUntilMs)
+                waitMs = juce::jmax (1, waitMs / 3);
+            else
+                shortUntilMs = 0.0;
+        }
         if (channel.waitResponse (waitMs))
             return ! dead;
         late = true;
@@ -991,6 +1001,12 @@ public:
         if (channel.waitResponse (waitMs))
         {
             late = false;
+            if (const auto now = juce::Time::getMillisecondCounterHiRes(); now - lateSinceMs >= longLateMs)
+            {
+                if (now - lastLongLateMs < longLateAgainMs + (now - lateSinceMs))
+                    shortUntilMs = now + shortWaitsForMs;
+                lastLongLateMs = now;
+            }
             return ! dead;
         }
         if (juce::Time::getMillisecondCounterHiRes() - lateSinceMs >= hungAfterMs)
@@ -1019,7 +1035,13 @@ private:
     char nameCopy[128] {}, groupCopy[64] {};
     bool late = false; // (audio thread only: round 190wx)
     double lateSinceMs = 0.0;
-    static constexpr double hungAfterMs = 500.0;
+    static constexpr double hungAfterMs = 10000.0;
+    // round 191p: a plugin whose blocks take long one after the other was given up on after the first; now that it is not, each
+    // of them would cost the callback its block and a half. From the second block of longLateMs within longLateAgainMs on,
+    // a block waits half a block at most, which no other track hears, for shortWaitsForMs (by time, not by blocks in
+    // time: a plugin that needs more than half a block when it is well would never get out of it)
+    static constexpr double longLateMs = 500.0, longLateAgainMs = 10000.0, shortWaitsForMs = 3000.0;
+    double lastLongLateMs = -1.0e12, shortUntilMs = 0.0; // (audio thread only)
     SandboxChannel channel;
     bool created = false;
     std::atomic<bool> dead { false };
@@ -1406,8 +1428,10 @@ public:
         // (live: about one and a half blocks, the most the callback can give before every track glitches; a late child is
         // then only polled, so the callback never waits on it again until it has answered)
         const auto waitMs = realtime ? juce::jlimit (5, 500, (int) std::ceil (1.5 * blockMs)) : 30000;
-        if (session->isLate() && ! session->catchUp (0))
+        // (round 191p: an export that starts meanwhile waits for it, as for any block of its own)
+        if (session->isLate() && ! session->catchUp (realtime ? 0 : waitMs))
         {
+            missed.keep (midi);
             buffer.clear();
             midi.clear();
             return;
@@ -1418,7 +1442,7 @@ public:
         for (int c = 0; c < channels; ++c)
             std::memcpy (shared->audio[c], buffer.getReadPointer (c), sizeof (float) * (std::size_t) frames);
 
-        int count = 0;
+        int count = missed.give (shared->midi, SharedBlock::maxMidi); // (round 191p: the note offs it was too late for)
         for (const auto m : midi)
             if (m.numBytes >= 1 && m.numBytes <= 3 && count < SharedBlock::maxMidi)
             {
@@ -1455,6 +1479,7 @@ public:
         // callback (round 190wx); an export waits for the plugin (a block dropped there was a gap in the file)
         if (! (realtime ? session->runBlockShort (waitMs) : session->runBlock (waitMs)))
         {
+            // (this block's events are with the child: it plays them when it gets to them)
             buffer.clear();
             midi.clear(); // (rollup 0.1.30: nothing came out)
             return;
@@ -1489,6 +1514,70 @@ public:
     }
 
 private:
+    // Round 191p: what a late child must still hear of the blocks it missed, or a key would sound on for ever once it
+    // answers: the keys let go of, each controller's last value (sustain, all notes off...) and the pitch wheels. A key
+    // pressed meanwhile does not sound late. Audio thread only.
+    struct MissedMidi
+    {
+        void keep (const juce::MidiBuffer& midi) noexcept
+        {
+            for (const auto m : midi)
+            {
+                if (m.numBytes != 3)
+                    continue;
+                const auto channel = (std::size_t) (m.data[0] & 0x0f), what = (std::size_t) (m.data[0] & 0xf0);
+                const auto a = (std::size_t) (m.data[1] & 0x7f);
+                const auto b = (std::uint8_t) (m.data[2] & 0x7f);
+                if (what == 0x80 || (what == 0x90 && b == 0))
+                    offs[channel][a >> 6] |= std::uint64_t { 1 } << (a & 63);
+                else if (what == 0xb0)
+                    controllers[channel][a] = (std::uint8_t) (b + 1);
+                else if (what == 0xe0)
+                    wheel[channel] = (std::uint16_t) (1 + a + (b << 7));
+                else
+                    continue;
+                any = true;
+            }
+        }
+        template <typename Event>
+        int give (Event* out, int room) noexcept
+        {
+            if (! any)
+                return 0;
+            any = false;
+            int n = 0;
+            const auto put = [&] (std::size_t status, std::size_t a, std::size_t b) {
+                if (n >= room)
+                {
+                    any = true; // (the rest with the next block)
+                    return false;
+                }
+                out[n].offset = 0;
+                out[n].size = 3;
+                out[n].bytes[0] = (std::uint8_t) status;
+                out[n].bytes[1] = (std::uint8_t) a;
+                out[n].bytes[2] = (std::uint8_t) b;
+                ++n;
+                return true;
+            };
+            for (std::size_t c = 0; c < 16; ++c)
+            {
+                for (std::size_t k = 0; k < 128; ++k)
+                    if ((offs[c][k >> 6] >> (k & 63) & 1) != 0 && put (0x80 | c, k, 0x40))
+                        offs[c][k >> 6] &= ~(std::uint64_t { 1 } << (k & 63));
+                for (std::size_t k = 0; k < 128; ++k)
+                    if (controllers[c][k] != 0 && put (0xb0 | c, k, (std::size_t) controllers[c][k] - 1))
+                        controllers[c][k] = 0;
+                if (wheel[c] != 0 && put (0xe0 | c, (std::size_t) (wheel[c] - 1) & 0x7f, (std::size_t) (wheel[c] - 1) >> 7))
+                    wheel[c] = 0;
+            }
+            return n;
+        }
+        std::array<std::array<std::uint64_t, 2>, 16> offs {};
+        std::array<std::array<std::uint8_t, 128>, 16> controllers {};
+        std::array<std::uint16_t, 16> wheel {};
+        bool any = false;
+    } missed;
     std::atomic<int> pendingMode { 0 }, pendingReset { 0 };
     static BusesProperties busesFor (int ins, int outs)
     {

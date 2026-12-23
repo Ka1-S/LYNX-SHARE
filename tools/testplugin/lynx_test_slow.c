@@ -5,26 +5,42 @@
  * LYNX_TEST_SLOW_LOG=<file>: one line per event ("on key", "off key", "cc n", "reset", "tempo bpm", "silent" / "sound"), each
  * with the instance's own sample count and the song position in beats.
  * LYNX_TEST_SLOW_NOTEVALUE=<v>: a note on sets Value to v without telling the host (a change made inside the plugin).
- * LYNX_TEST_SLOW_CREATE=<ms>: the time init() takes. The saved state is text, "load=<ms> save=<ms> block=<ms> value=<v>":
- * how long the next state load and each save take, one process() call's one-time wait right after a load, and the
- * plugin's only parameter (Value, 0..1), which is what a host must not lose.
+ * LYNX_TEST_SLOW_CREATE=<ms>: the time init() takes. The saved state is text, "load=<ms> save=<ms> block=<ms> value=<v>
+ * busy=<0/1>": how long the next state load and each save take, one process() call's one-time wait right after a load, the
+ * plugin's only parameter (Value, 0..1), which is what a host must not lose, and whether it works while it waits (busy=1:
+ * about half of a CPU, as a sampler that reads its library; else it does nothing, as one that hangs on a lock).
  */
 #include <clap/clap.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #ifdef _WIN32
  #include <windows.h>
 static void waitMs (int ms) { if (ms > 0) Sleep ((DWORD) ms); }
 #else
- #include <time.h>
 static void waitMs (int ms)
 {
     struct timespec t = { ms / 1000, (long) (ms % 1000) * 1000000L };
     if (ms > 0) nanosleep (&t, NULL);
 }
 #endif
+
+/* LYNX_TEST_SLOW_EVERY=<n>[,<times>[,<steady>]]: the block's wait comes again every n blocks, <times> times (0: for ever),
+   and every other block takes <steady> ms (a plugin that is slow again and again, or heavy and then slow twice) */
+/* `ms` of waiting, idle or at about half of a CPU */
+static void slowly (int ms, int busy)
+{
+    volatile double work = 0;
+    if (! busy) { waitMs (ms); return; }
+    for (; ms > 0; ms -= 20)
+    {
+        const clock_t until = clock() + CLOCKS_PER_SEC / 100;
+        while (clock() < until) work += 1.0;
+        waitMs (10);
+    }
+}
 
 static const char* const features[] = { CLAP_PLUGIN_FEATURE_INSTRUMENT, NULL };
 static const clap_plugin_descriptor_t descriptor = { CLAP_VERSION_INIT, "org.lynx.test-slow", "LYNX Test Slow", "LYNX", "https://github.com/Ka1-S/LYNX-SHARE", "", "",
@@ -33,7 +49,7 @@ static const clap_plugin_descriptor_t descriptor = { CLAP_VERSION_INIT, "org.lyn
 typedef struct
 {
     clap_plugin_t plugin;
-    int id, loadMs, saveMs, wasSounding;
+    int id, loadMs, saveMs, wasSounding, busy, blocks;
     atomic_int blockMs;
     double value, tempo;
     long long samples;
@@ -99,8 +115,8 @@ static bool state_save (const clap_plugin_t* p, const clap_ostream_t* out)
 {
     Slow* s = self (p);
     char text[128];
-    waitMs (s->saveMs);
-    const int n = snprintf (text, sizeof (text), "load=%d save=%d block=0 value=%.4f", s->loadMs, s->saveMs, s->value);
+    slowly (s->saveMs, s->busy);
+    const int n = snprintf (text, sizeof (text), "load=%d save=%d block=0 value=%.4f busy=%d", s->loadMs, s->saveMs, s->value, s->busy);
     line (s, s->samples, -1.0, "saved", s->value);
     return out->write (out, text, (uint64_t) n) == n;
 }
@@ -112,8 +128,8 @@ static bool state_load (const clap_plugin_t* p, const clap_istream_t* in)
     while (got < (int64_t) sizeof (text) - 1 && (n = in->read (in, text + got, sizeof (text) - 1 - (uint64_t) got)) > 0) got += n;
     text[got] = 0;
     int block = 0;
-    sscanf (text, "load=%d save=%d block=%d value=%lf", &s->loadMs, &s->saveMs, &block, &s->value);
-    waitMs (s->loadMs);
+    sscanf (text, "load=%d save=%d block=%d value=%lf busy=%d", &s->loadMs, &s->saveMs, &block, &s->value, &s->busy);
+    slowly (s->loadMs, s->busy);
     atomic_store (&s->blockMs, block);
     line (s, s->samples, -1.0, "loaded", s->value);
     return true;
@@ -188,8 +204,16 @@ static clap_process_status p_process (const clap_plugin_t* p, const clap_process
     Slow* s = self (p);
     const clap_event_transport_t* t = proc->transport;
     const double beat = t != NULL && (t->flags & CLAP_TRANSPORT_HAS_BEATS_TIMELINE) ? (double) t->song_pos_beats / (double) CLAP_BEATTIME_FACTOR : -1.0;
-    const int wait = atomic_exchange (&s->blockMs, 0);
-    if (wait > 0) { line (s, s->samples, beat, "blockwait", wait); waitMs (wait); }
+    const char* every = getenv ("LYNX_TEST_SLOW_EVERY");
+    int n = 0, times = 0, steady = 0, wait = 0;
+    if (every != NULL && sscanf (every, "%d,%d,%d", &n, &times, &steady) > 0 && n > 0)
+    {
+        if (s->blocks % n == 0 && (times == 0 || s->blocks / n < times)) wait = atomic_load (&s->blockMs);
+        ++s->blocks;
+        if (wait == 0 && steady > 0) waitMs (steady);
+    }
+    else wait = atomic_exchange (&s->blockMs, 0);
+    if (wait > 0) { line (s, s->samples, beat, "blockwait", wait); slowly (wait, s->busy); }
     if (t != NULL && (t->flags & CLAP_TRANSPORT_HAS_TEMPO) && t->tempo != s->tempo) { s->tempo = t->tempo; line (s, s->samples, beat, "tempo", t->tempo); }
     events (s, proc->in_events, beat);
     int sounding = 0;

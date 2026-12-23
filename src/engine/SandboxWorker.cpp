@@ -220,7 +220,8 @@ private:
     void process() noexcept
     {
         if (hang) // only in the timeout test
-            Thread::sleep (3000);
+            for (int i = 0; i < 300 && ! threadShouldExit(); ++i) // (longer than LYNX waits for a late block, round 191p)
+                Thread::sleep (100);
         // round 190yb: the parent prepared the plugin at another rate (an export at another rate than the device's)
         if (const auto rate = shared->sampleRate; rate >= 1000.0 && rate <= 768000.0 && rate != sampleRate)
         {

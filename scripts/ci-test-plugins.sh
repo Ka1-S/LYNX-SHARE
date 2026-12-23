@@ -7,6 +7,7 @@
 # env: ZIG (windows: the zig binary), VST3_SDK (JUCE's modules/juce_audio_processors/format_types/VST3_SDK)
 # Writes, in <out folder>:
 #   LYNX Test Crash.clap, LYNX Test Ext.clap                         (lynx_test_crash.c, lynx_test_ext.c)
+#   LYNX Test Slow.clap (round 191p: slow to load, save and play a block, for --slowhost191ptest)
 #   LYNX Test Crash.vst3, LYNX Test Sidechain.vst3, LYNX Test Synth.vst3, LYNX Test Param.vst3  (bundles)
 #   LYNX Test Heavy.vst3 (round 191k-2: 512 samples of latency and real work per frame, for --pdcreplantest191k)
 #   windows only: LYNX Test Synth.dll (VST2, 64-bit), LYNX Test Synth 32.dll (VST2, 32-bit: through LYNX-bridge32.exe)
@@ -30,6 +31,7 @@ case "$target" in
 esac
 "${cc[@]}" -I"$clap" "$tp/lynx_test_crash.c" "${clibs[@]}" -o "$out/LYNX Test Crash.clap"
 "${cc[@]}" -I"$clap" "$tp/lynx_test_ext.c" "${clibs[@]}" -o "$out/LYNX Test Ext.clap"
+"${cc[@]}" -I"$clap" "$tp/lynx_test_slow.c" -o "$out/LYNX Test Slow.clap"
 for p in crash sidechain synth param heavy; do
     name="LYNX Test ${p^}"
     bundle="$out/$name.vst3/Contents/$arch"

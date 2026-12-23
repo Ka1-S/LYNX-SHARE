@@ -22807,7 +22807,7 @@ private:
                 }
 
                 step ("state");
-                // hung child: muted, and the plugin is marked dead within ~0.5 s. Round 190wx: no block waits for it longer
+                // hung child: muted, and the plugin is marked dead after ~10 s (0.5 s until round 191p). Round 190wx: no block waits for it longer
                 // than about a block and a half (before, one block waited 0.5 s and the whole audio callback with it), so
                 // the blocks go on (silent) while LYNX waits for it to answer
                 lynx::hangSandboxedPluginForTest (proxy);
@@ -22817,7 +22817,7 @@ private:
                 const auto hangStart = juce::Time::getMillisecondCounterHiRes();
                 voice.render (l.data(), r.data(), 4096, 0.0f, 0.0f);
                 auto longestBlockMs = juce::Time::getMillisecondCounterHiRes() - hangStart;
-                while (! lynx::isSandboxedPluginDead (proxy) && juce::Time::getMillisecondCounterHiRes() - hangStart < 3000.0)
+                while (! lynx::isSandboxedPluginDead (proxy) && juce::Time::getMillisecondCounterHiRes() - hangStart < 15000.0)
                 {
                     const auto t = juce::Time::getMillisecondCounterHiRes();
                     voice.render (l.data(), r.data(), 512, 0.0f, 0.0f);
@@ -22865,7 +22865,7 @@ private:
                 }
                 step ("crash");
 
-                ok = peak > 1e-4f && stateOk && dead && hangMs < 1500.0 && longestBlockMs < 250.0 && hangPeak == 0.0f && crashOk;
+                ok = peak > 1e-4f && stateOk && dead && hangMs > 9000.0 && hangMs < 12500.0 && longestBlockMs < 250.0 && hangPeak == 0.0f && crashOk;
             }
         }
 
