@@ -215,3 +215,76 @@ TEST (reuse191o_edits_and_hosted_plugins_keep_their_engine)
     CHECK (third->effects[1][1] == second->effects[1][1] && third->effects[1][2] == second->effects[1][2] && third->instruments[1] == second->instruments[1]);
     CHECK (made == 3);
 }
+
+// SnapshotExchange hands the old snapshot back before the new one is played: the message thread may have freed it by then.
+// The renderer read its channel count when a channel was put in (AddressSanitizer, the device change self-test): here the
+// old one is always gone, so a sanitizer build stops at any read of it.
+TEST (reuse191o_a_freed_snapshot_is_not_read_when_channels_move)
+{
+    using namespace lynx;
+    using namespace reuse191o;
+    const auto f = factories();
+    auto before = issue311::song (issue311::sampler());
+    before.channels.push_back (issue311::threeOsc());
+    before.channels.back().instance.id = 1912;
+    before.channels[0].instance.id = 1911;
+    auto after = before;
+    after.channels.insert (after.channels.begin(), issue311::threeOsc());
+    after.channels[0].instance.id = 1913;
+    for (auto& n : after.patterns[0].notes)
+        ++n.channel;
+    const int block = 256;
+    const auto tps = ticksPerSample (before.bpm, issue311::rate);
+    const auto run = [&] (bool freeFirst) {
+        RackRenderer r;
+        r.prepare (issue311::rate, block);
+        auto a = RackState::build (before, nullptr, issue311::rate, f);
+        std::vector<float> l ((std::size_t) block), rr (l), out;
+        for (int b = 0; b < 8; ++b)
+            r.process (a.get(), true, (double) b * block * tps, block, l.data(), rr.data());
+        const auto next = RackState::build (after, a.get(), issue311::rate, f);
+        CHECK (next->channelsMoved && next->builtFrom == a->serial);
+        if (freeFirst)
+            a.reset();
+        for (int b = 8; b < 24; ++b)
+        {
+            r.process (next.get(), true, (double) b * block * tps, block, l.data(), rr.data());
+            out.insert (out.end(), l.begin(), l.end());
+        }
+        return out;
+    };
+    const auto kept = run (false), freed = run (true);
+    CHECK (kept == freed);
+    CHECK (std::any_of (kept.begin(), kept.end(), [] (float v) { return v != 0.0f; }));
+}
+
+// The same for prepare() (a device change): a block that found no buffers for the new snapshot took it without playing it
+TEST (reuse191o_prepare_does_not_read_a_snapshot_that_was_never_followed)
+{
+    using namespace lynx;
+    using namespace reuse191o;
+    const auto f = factories();
+    const auto before = issue311::song (issue311::sampler());
+    auto after = before;
+    for (int i = 0; i < 200; ++i) // (more channels than reserved)
+        after.channels.push_back (issue311::threeOsc());
+    RackRenderer r;
+    auto a = RackState::build (before, nullptr, issue311::rate, f);
+    r.reserveFor (*a);
+    r.prepare (issue311::rate, 256);
+    std::vector<float> l (256), rr (256);
+    r.process (a.get(), true, 0.0, 256, l.data(), rr.data());
+    const auto next = RackState::build (after, a.get(), issue311::rate, f);
+    a.reset();
+    r.process (next.get(), true, 10.0, 256, l.data(), rr.data()); // (no reserveFor: silence)
+    CHECK (std::all_of (l.begin(), l.end(), [] (float v) { return v == 0.0f; }));
+    r.prepare (issue311::rate, 256);
+    r.reserveFor (*next);
+    auto sound = false;
+    for (int b = 0; b < 40; ++b)
+    {
+        r.process (next.get(), true, b * 256 * ticksPerSample (after.bpm, issue311::rate), 256, l.data(), rr.data());
+        sound = sound || std::any_of (l.begin(), l.end(), [] (float v) { return v != 0.0f; });
+    }
+    CHECK (sound);
+}

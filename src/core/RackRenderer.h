@@ -1552,6 +1552,9 @@ private:
     bool playTruncatedOnTransport = true, resetPluginsOnTransport = false;
     unsigned userJumpSerial = 0, seenUserJumpSerial = 0;
     const RackState* lastState = nullptr;
+    // the channels of lastState's song. Within a block lastState itself must not be read once a newer snapshot was taken:
+    // SnapshotExchange::acquire has handed it back by then, and the message thread may have freed it (round 191o)
+    std::size_t lastChannelCount = 0;
     std::uint64_t lastSerial = 0;
     std::vector<VoiceOrder> voiceOrderScratch;   // (round 168s: moving the note state with moved channels)
     std::vector<NoteMask> heldScratch;

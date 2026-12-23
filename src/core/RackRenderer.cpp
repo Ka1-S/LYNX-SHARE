@@ -7300,8 +7300,16 @@ void RackRenderer::process (const RackState* state,
     if (splitBlock != nullptr && split != nullptr && split->exports)
         splitBlock->chunks = 0;
 
-    if (state == nullptr || blockCapacity == 0 || ! buffersFor (*state))
+    if (state == nullptr || blockCapacity == 0)
         return;
+    if (! buffersFor (*state))
+    {
+        // (round 191o: this state was taken but not played: the one played before may be freed from here on, and prepare()
+        // reads lastState. Never with reserveFor, which the engine and the plugins call before they publish)
+        if (state != lastState)
+            forgetState();
+        return;
+    }
 
     const auto timing = times->enabled.load (std::memory_order_relaxed);
     const auto wallStart = timing ? ProcessTimes::now() : 0;
@@ -7411,6 +7419,7 @@ void RackRenderer::process (const RackState* state,
     }
     const auto newSnapshot = state != lastState; // (round 190un)
     lastState = state; // so prepare() knows which instruments to reconfigure
+    lastChannelCount = state->song.channels.size();
     lastSerial = state->serial;
 
     // Stopping, or jumping to another position (seek/rewind), releases held notes:
@@ -11177,6 +11186,7 @@ void RackRenderer::adoptGlobals (const RackRenderer& from) noexcept
     userJumpSerial = from.userJumpSerial;
     seenUserJumpSerial = from.seenUserJumpSerial;
     lastState = from.lastState;
+    lastChannelCount = from.lastChannelCount;
     lastSerial = from.lastSerial;
     automationValues = from.automationValues;
     automatedBend = from.automatedBend;
@@ -11298,7 +11308,7 @@ void RackRenderer::moveChannelState (const RackState& state) noexcept
         return f >= 0 && f < maxChannels ? (std::size_t) f : std::numeric_limits<std::size_t>::max();
     };
     // (the channels either snapshot has: the rest hold their prepare() state on both sides)
-    std::size_t count = std::min<std::size_t> (std::max (from.size(), lastState != nullptr ? lastState->song.channels.size() : 0), (std::size_t) maxChannels);
+    std::size_t count = std::min<std::size_t> (std::max (from.size(), lastState != nullptr ? lastChannelCount : 0), (std::size_t) maxChannels);
     for (std::size_t c = 0; c < count; ++c)
         if (const auto f = origin (c); f != std::numeric_limits<std::size_t>::max())
             count = std::max (count, f + 1);
