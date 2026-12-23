@@ -8179,7 +8179,9 @@ void BrowserComponent::newSampleChannel (const juce::File& file)
 {
     const auto path = file.getFullPathName().toStdString();
     const auto name = file.getFileNameWithoutExtension().toStdString();
-    engine.editSong ([&] (Song& s) {
+    // (round 192b: a long file on a slow disk held the window for as long as its read took: the channel is there at once and
+    // sounds when its file is read)
+    const auto later = engine.editSongReadingSampleLater (file.getFullPathName(), [&] (Song& s) {
         ChannelDef c;
         c.name = name;
         c.instrument = InstrumentKind::sampler;
@@ -8188,6 +8190,8 @@ void BrowserComponent::newSampleChannel (const juce::File& file)
         s.channels.push_back (c);
     });
     engine.setSelectedChannel ((int) engine.getSong().channels.size() - 1);
+    if (later)
+        ui::postHint ({ tr ("Loading {0}...", { file.getFileName() }), {} }, 2000);
 }
 
 void BrowserComponent::openFile (const juce::File& file)

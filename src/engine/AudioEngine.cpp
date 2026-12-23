@@ -2067,6 +2067,33 @@ void AudioEngine::loadSampleLater (const juce::String& path, std::shared_ptr<con
 
 std::atomic<int> AudioEngine::laterReadDelayMsForTest { 0 };
 
+bool AudioEngine::editSongReadingSampleLater (const juce::String& path, const std::function<void (Song&)>& edit)
+{
+    if (samples.findLoaded (path) != nullptr)
+    {
+        editSong (edit);
+        return false;
+    }
+    const auto name = path.toStdString();
+    {
+        const std::scoped_lock l (lazyLock);
+        lazyPending.insert (name); // (the rack only looks it up until it is read)
+    }
+    const auto generation = lazyGeneration.load();
+    editSong (edit);
+    loadSampleLater (path, nullptr, 0, [this, name, generation] (std::shared_ptr<const SampleData> sample) {
+        // (`sample` holds the file decoded until the rack that plays it is built)
+        if (sample != nullptr && lazyGeneration.load() == generation) // (another project came meanwhile: its own open cleared the list)
+            adoptLazySamples ({ name });
+        else if (sample == nullptr) // (it can't be decoded: the channel stays silent, as one whose file is missing)
+        {
+            const std::scoped_lock l (lazyLock);
+            lazyPending.erase (name);
+        }
+    });
+    return true;
+}
+
 void AudioEngine::previewLoaded (const juce::String& path, std::shared_ptr<const SampleData> sample)
 {
     previewTiming = {};
