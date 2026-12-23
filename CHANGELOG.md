@@ -721,8 +721,8 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
   export records the playback, so it was not. Every project now plays with the version it was saved with.
 - A plugin in a process of its own that prints a lot of messages (about 64 KB on Linux) no longer stops responding: LYNX
   never read them, and the plugin waited for that forever.
-- Linux: on a busy computer a window could open at the wrong size and stay there, such as a plugin window taller than the
-  screen with its title bar out of reach.
+- Linux: a window could open at the wrong size and stay there, mostly on a busy computer, such as a plugin window taller
+  than the screen with its title bar out of reach.
 - LYNX's plugins in other hosts: a project or preset loaded while the plugin is already running now plays with the sound
   engine it was saved with and tells the host its delay at once, so the track stays in time (before, only after the host
   restarted the plugin). Most audible with Timeprism, whose delay is new in this release.
@@ -801,7 +801,7 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
 - CI: Audio Unit hosting on macOS, JACK on Linux, ASan + UBSan, UI monkeys on Linux (X11, Xwayland) and Windows, gold
   renders on Windows and macOS and with a hosted VST3, plugin-editor and window paint gates, a performance gate against
   0.1.34 with link-time optimization on both sides, libFuzzer harnesses for every file reader, the text-fit gate, and a
-  release gate that every field-bug fix has a test (0.1.35: 80 fixes, 78 with a test, 2 excepted).
+  release gate that every field-bug fix has a test or a written reason why not.
 
 **Known issues**
 - On GNOME Wayland with monitors at mixed fractional scales, popup menus may open on the monitor below (#530): not

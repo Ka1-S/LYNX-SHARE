@@ -4,3 +4,4 @@
 # could read gets the check instead.
 89d93e68df	test tooling only: the UI monkey's own key list (no LYNX code changed)
 43f75f419e	test tooling only: ui_monkey's random-action list and its result line (no LYNX code changed)
+dbd9e4fe9b	not a field bug: the commit adds a check to plugexporttest; its subject names the macOS crash report the script prints
