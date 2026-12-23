@@ -90,6 +90,10 @@
                 } };
                 auto& displays = const_cast<juce::Displays&> (juce::Desktop::getInstance().getDisplays());
                 displays.refresh();
+                // (round 192b: the Displays' logical points are a component's screen points times the global scale, LYNX's own UI scale)
+                const auto global = juce::Desktop::getInstance().getGlobalScaleFactor();
+                const auto toScreen = [&displays, global] (juce::Point<float> p) { return displays.physicalToLogical (p) / global; };
+                const auto toPhysical = [&displays, global] (juce::Rectangle<int> r) { return displays.logicalToPhysical (r.toFloat() * global).toNearestInt(); };
                 juce::String layoutText;
                 for (const auto& d : displays.displays)
                     layoutText << d.totalArea.toString() << " x" << juce::String (d.scale, 3) << "; ";
@@ -97,7 +101,7 @@
                 // the mouse on DP-1 (the top monitor), at three places, as a track header's right-click
                 for (const auto physical : { juce::Point<float> (1200.0f, 900.0f), juce::Point<float> (600.0f, 1900.0f), juce::Point<float> (3400.0f, 200.0f) })
                 {
-                    const auto at = displays.physicalToLogical (physical);
+                    const auto at = toScreen (physical);
                     juce::PopupMenu menu;
                     for (int i = 1; i <= 14; ++i)
                         menu.addItem (i, "Item " + juce::String (i));
@@ -105,7 +109,7 @@
                     // (read before the message loop runs: a menu with no focused window of its own closes at once on Linux)
                     auto* window = juce::Component::getCurrentlyModalComponent();
                     const auto bounds = window != nullptr ? window->getScreenBounds() : juce::Rectangle<int>();
-                    const auto onPhysical = displays.logicalToPhysical (bounds);
+                    const auto onPhysical = toPhysical (bounds);
                     const auto top = juce::Rectangle<int> (0, 0, 3840, 2160);
                     const auto near = onPhysical.toFloat().expanded (8.0f).contains (physical) || onPhysical.getY() <= (int) physical.y + 8;
                     check ("#530 " + name + ": a menu at the mouse " + physical.toString() + " on DP-1 opens on DP-1, at the mouse",
@@ -117,7 +121,7 @@
                 // a window on DP-1 and a menu from one of its components (as a track header's right-click menu)
                 {
                     juce::Component host;
-                    const auto area = displays.physicalToLogical (juce::Rectangle<int> (200, 300, 2000, 1200));
+                    const auto area = (displays.physicalToLogical (juce::Rectangle<float> (200.0f, 300.0f, 2000.0f, 1200.0f)) / global).toNearestInt();
                     host.setBounds (area);
                     host.addToDesktop (juce::ComponentPeer::windowIsTemporary);
                     host.setVisible (true);
@@ -131,8 +135,8 @@
                     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&header));
                     auto* window = juce::Component::getCurrentlyModalComponent();
                     const auto bounds = window != nullptr && window != &host ? window->getScreenBounds() : juce::Rectangle<int>();
-                    const auto onPhysical = displays.logicalToPhysical (bounds);
-                    const auto headerPhysical = displays.logicalToPhysical (header.getScreenBounds());
+                    const auto onPhysical = toPhysical (bounds);
+                    const auto headerPhysical = toPhysical (header.getScreenBounds());
                     check ("#530 " + name + ": a menu from a component of a window on DP-1 opens on DP-1, beside the component",
                            ! bounds.isEmpty() && juce::Rectangle<int> (0, 0, 3840, 2160).contains (onPhysical)
                                && std::abs (onPhysical.getY() - headerPhysical.getBottom()) < 40,

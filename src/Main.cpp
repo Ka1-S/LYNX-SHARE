@@ -2,6 +2,9 @@
 #include "engine/SafeText.h"
 #include <random> // round 190sp (src/Undo190spCheck.inc)
 #include <tuple> // round 190xd (src/Stab190xdCheck.inc)
+#if defined (__GNUC__)
+ #include <cxxabi.h> // round 192b (src/DragSweep192b.inc)
+#endif
 #include <source_location> // round 191h (src/SelfTestPlan191h.inc)
 #include "engine/DeviceSetupSave.h" // issue #512 (src/Issue512Check.inc)
 #if defined(__linux__)
@@ -1059,7 +1062,7 @@ private:
         lastY = py;
         if (auto* peer = window != nullptr ? window->getPeer() : nullptr)
         {
-            const auto local = peer->globalToLocal (window->localPointToGlobal (juce::Point<float> (px, py)));
+            const auto local = peer->globalToLocal (window->localPointToGlobal (juce::Point<float> (px, py)) * juce::Desktop::getInstance().getGlobalScaleFactor());
             peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, local,
                                     down ? juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier) : juce::ModifierKeys(),
                                     juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation,
@@ -2947,6 +2950,31 @@ public:
             }
             juce::File (args[args.indexOf ("--round191dBtest") + 1].unquoted()).replaceWithText (log + "round191dB=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round192btest")) // round 192b: controls follow the mouse, the demo's drag paints nothing (src/Round192bCheck.inc)
+        {
+            juce::String log, result;
+            try
+            {
+                result = round192bCheck (log);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[args.indexOf ("--round192btest") + 1].unquoted()).replaceWithText (log + "round192b=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--dragsweep192b")) // round 192b: every control dragged, its window against the same painted anew (src/DragSweep192b.inc)
+        {
+            const auto i = args.indexOf ("--dragsweep192b");
+            const auto ok = runDragSweep192b (juce::File (args[i + 1].unquoted()), args[i + 2], args[i + 3].unquoted());
+            setApplicationReturnValue (ok ? 0 : 1);
             quit();
             return;
         }
@@ -15120,6 +15148,8 @@ private:
         const auto round191sResult = LYNX_SELFTEST_CHECK (round191sCheck (round191sLog));
         juce::String round191tLog; // round 191t: docked editors fit the main window, the shell off the UI thread (src/Round191tCheck.inc)
         const auto round191tResult = LYNX_SELFTEST_CHECK (round191tCheck (round191tLog));
+        juce::String round192bLog; // round 192b: controls follow the mouse, the demo's drag paints nothing (src/Round192bCheck.inc)
+        const auto round192bResult = LYNX_SELFTEST_CHECK (round192bCheck (round192bLog));
         juce::String round191vLog; // round 191v: the Envelope / instrument tab as FL 2026's (src/Env191vShot.inc)
         const auto round191vResult = LYNX_SELFTEST_CHECK (round191vCheck (round191vLog));
         juce::String round191yLog; // round 191y: a hosted plugin's channel window with FL's three tabs (src/Round191yCheck.inc)
@@ -16991,6 +17021,7 @@ private:
                         && round191fResult == "OK" // (round 191f, fix 491)
                         && round191sResult == "OK" // (round 191s)
                         && round191tResult == "OK" // (round 191t)
+                        && round192bResult == "OK" // (round 192b)
                         && round191vResult == "OK" // (round 191v)
                         && round191yResult == "OK" // (round 191y)
                         && round191aaResult == "OK" // (round 191aa)
@@ -17146,6 +17177,7 @@ private:
                << "round191z=" << round191zResult << (round191zResult == "OK" ? juce::String() : " | " + round191zLog.replace ("\n", "; ")) << "\n"
                << "round191f=" << round191fResult << (round191fResult == "OK" ? juce::String() : " | " + round191fLog.replace ("\n", "; ")) << "\n"
                << "round191s=" << round191sResult << (round191sResult == "OK" ? juce::String() : " | " + round191sLog.replace ("\n", "; ")) << "\n"
+               << "round192b=" << round192bResult << (round192bResult == "OK" ? juce::String() : " | " + round192bLog.replace ("\n", "; ")) << "\n"
                << "round191t=" << round191tResult << (round191tResult == "OK" ? juce::String() : " | " + round191tLog.replace ("\n", "; ")) << "\n"
                << "round191v=" << round191vResult << (round191vResult == "OK" ? juce::String() : " | " + round191vLog.replace ("\n", "; ")) << "\n"
                << "round191y=" << round191yResult << (round191yResult == "OK" ? juce::String() : " | " + round191yLog.replace ("\n", "; ")) << "\n"
@@ -19552,7 +19584,7 @@ private:
                 auto* peer = frame.getPeer();
                 if (peer == nullptr)
                     return;
-                const auto at = peer->getComponent().getLocalPoint (&frame, frame.getLocalBounds().getCentre().toFloat());
+                const auto at = peer->getComponent().getLocalPoint (&frame, frame.getLocalBounds().getCentre().toFloat()) * peer->getComponent().getDesktopScaleFactor();
                 const auto button = right ? juce::ModifierKeys::rightButtonModifier : juce::ModifierKeys::leftButtonModifier;
                 const auto now = juce::Time::currentTimeMillis();
                 peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, juce::ModifierKeys (button), 1.0f, 0.0f, now);
@@ -19742,8 +19774,8 @@ private:
                 lastHit = describe (peer->getComponent().getComponentAt (at.roundToInt()));
                 line ("  click at " + local.toString() + " in " + describe (&c).upToFirstOccurrenceOf (" < ", false, false) + " -> " + lastHit);
                 const auto now = juce::Time::currentTimeMillis();
-                peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 1.0f, 0.0f, now);
-                peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, juce::ModifierKeys(), 1.0f, 0.0f, now + 40);
+                peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at * peer->getComponent().getDesktopScaleFactor(), juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 1.0f, 0.0f, now);
+                peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at * peer->getComponent().getDesktopScaleFactor(), juce::ModifierKeys(), 1.0f, 0.0f, now + 40);
             }
             void click (juce::Component& c) { click (c, c.getLocalBounds().getCentre()); }
             // Space where the system sends it: the native window of the focused component (else the main one)
@@ -20184,7 +20216,7 @@ private:
                 if (peer == nullptr)
                     return false;
                 const auto before = pad->downs;
-                const auto local = peer->globalToLocal (screen.toFloat());
+                const auto local = peer->globalToLocal (screen.toFloat() * juce::Desktop::getInstance().getGlobalScaleFactor());
                 const auto now = juce::Time::currentTimeMillis();
                 peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, local, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier),
                                         juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation, now);
@@ -23414,7 +23446,7 @@ private:
                 dy = dy > 0.0f ? notch : dy < 0.0f ? -notch : 0.0f;
             }
             juce::ModifierKeys::currentModifiers = mods;
-            const auto local = peer->globalToLocal (target.localPointToGlobal (target.getLocalBounds().getCentre()).toFloat());
+            const auto local = peer->globalToLocal (target.localPointToGlobal (target.getLocalBounds().getCentre()).toFloat() * juce::Desktop::getInstance().getGlobalScaleFactor());
             juce::MouseWheelDetails wheel { dx, dy, false, false, false };
             peer->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, local, juce::Time::currentTimeMillis(), wheel);
             juce::ModifierKeys::currentModifiers = {};
@@ -23524,7 +23556,7 @@ private:
                                    const auto local = peer->globalToLocal (strips.localPointToGlobal (at).toFloat());
                                    juce::ModifierKeys::currentModifiers = {};
                                    juce::MouseWheelDetails wheel { 0.0f, f < 30 ? -0.25f : 0.25f, false, false, false };
-                                   peer->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, local, juce::Time::currentTimeMillis(), wheel);
+                                   peer->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, local * peer->getComponent().getDesktopScaleFactor(), juce::Time::currentTimeMillis(), wheel);
                                    if (f == 0 || f == 29)
                                    {
                                        auto* under = peer->getComponent().getComponentAt (local.roundToInt());
@@ -23567,7 +23599,7 @@ private:
                                    {
                                        const auto p = picker->localPointToGlobal (juce::Point<int> (60 + (f * 37) % juce::jmax (1, picker->getWidth() - 120),
                                                                                                       90 + (f * 53) % juce::jmax (1, picker->getHeight() - 200)));
-                                       const auto local = picker->getPeer()->globalToLocal (p.toFloat());
+                                       const auto local = picker->getPeer()->globalToLocal (p.toFloat() * juce::Desktop::getInstance().getGlobalScaleFactor());
                                        picker->getPeer()->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, local, {}, 0.0f, 0.0f,
                                                                                juce::Time::currentTimeMillis());
                                    }
@@ -23606,7 +23638,7 @@ private:
                     return;
                 const auto mods = down ? juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier) : juce::ModifierKeys();
                 juce::ModifierKeys::currentModifiers = mods;
-                const auto local = peer->globalToLocal (target.localPointToGlobal (p).toFloat());
+                const auto local = peer->globalToLocal (target.localPointToGlobal (p).toFloat() * juce::Desktop::getInstance().getGlobalScaleFactor());
                 peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, local, mods, juce::MouseInputSource::defaultPressure,
                                         juce::MouseInputSource::defaultOrientation, juce::Time::currentTimeMillis());
             };
@@ -24212,7 +24244,7 @@ private:
                 if (peer == nullptr)
                     return;
                 juce::ModifierKeys::currentModifiers = mods;
-                const auto local = peer->globalToLocal (target.localPointToGlobal (p).toFloat());
+                const auto local = peer->globalToLocal (target.localPointToGlobal (p).toFloat() * juce::Desktop::getInstance().getGlobalScaleFactor());
                 peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, local, mods, juce::MouseInputSource::defaultPressure,
                                         juce::MouseInputSource::defaultOrientation, juce::Time::currentTimeMillis());
             };
@@ -28664,6 +28696,8 @@ private:
 #include "Round191adCheck.inc" // round 191ad: Patcher node editors, Alt+wheel on a trackpad (--round191adtest)
 #include "Round191oCheck.inc" // round 191o: a project opened over another plays its own engine revisions (--round191otest)
 #include "SlowHost191pCheck.inc" // round 191p: slow plugins, and held notes at tempo jumps (--slowhost191ptest)
+#include "Round192bCheck.inc" // round 192b: controls follow the mouse (--round192btest)
+#include "DragSweep192b.inc" // round 192b: every control dragged (--dragsweep192b)
 #include "DetailsShot190mr.inc" // round 190mr
 #include "DetailsShot190mv.inc" // round 190mv
 #include "DetailsShot190my.inc" // round 190my

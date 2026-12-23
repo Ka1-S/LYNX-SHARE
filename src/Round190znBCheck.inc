@@ -62,9 +62,10 @@
             struct Pad final : juce::Component
             {
                 int downs = 0, drags = 0, ups = 0;
+                juce::Point<float> upAt;
                 void mouseDown (const juce::MouseEvent&) override { ++downs; }
                 void mouseDrag (const juce::MouseEvent&) override { ++drags; }
-                void mouseUp (const juce::MouseEvent&) override { ++ups; }
+                void mouseUp (const juce::MouseEvent& e) override { ++ups; upAt = e.position; }
             } pad;
             pad.setBounds (20, 20, 300, 200);
             pad.setVisible (true);
@@ -77,7 +78,7 @@
                 guard.probe = [&held, left] { return held ? left : juce::ModifierKeys(); };
                 const auto send = [&] (juce::Point<float> at, juce::ModifierKeys mods) {
                     if (peer != nullptr)
-                        peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, mods, juce::MouseInputSource::defaultPressure,
+                        peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at * pad.getDesktopScaleFactor(), mods, juce::MouseInputSource::defaultPressure,
                                                 juce::MouseInputSource::defaultOrientation, juce::Time::currentTimeMillis());
                 };
                 send ({ 50.0f, 50.0f }, {});
@@ -100,6 +101,8 @@
                     settle (60);
                     check ("515 the drag without its button ends with a release", pad.ups == 1 && guard.released == 1,
                            juce::String (pad.ups) + " up, " + juce::String (guard.released) + " released");
+                    // (round 192b: with LYNX's own UI scale the release was sent to the scaled point, a drag ending elsewhere)
+                    check ("515 the release comes where the pointer is", pad.upAt.getDistanceFrom ({ 90.0f, 70.0f }) < 1.5f, pad.upAt.toString());
                     const auto drags = pad.drags;
                     send ({ 120.0f, 90.0f }, juce::ModifierKeys::currentModifiers.withOnlyMouseButtons());
                     settle (20);
@@ -113,7 +116,7 @@
                 juce::ModifierKeys::currentModifiers = {};
                 const auto send = [&] (juce::Point<float> at, juce::ModifierKeys mods) {
                     if (peer != nullptr)
-                        peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, mods, juce::MouseInputSource::defaultPressure,
+                        peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at * pad.getDesktopScaleFactor(), mods, juce::MouseInputSource::defaultPressure,
                                                 juce::MouseInputSource::defaultOrientation, juce::Time::currentTimeMillis());
                 };
                 send ({ 50.0f, 50.0f }, left);
@@ -203,7 +206,7 @@
                 // as JUCE's X11 code does: the press puts the button into the modifiers, the moves keep it until a release
                 const auto send = [&] (juce::Point<int> at) {
                     if (peer != nullptr)
-                        peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (pl.localPointToGlobal (at.toFloat())),
+                        peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (pl.localPointToGlobal (at.toFloat()) * pl.getDesktopScaleFactor()),
                                                 juce::ModifierKeys::currentModifiers, juce::MouseInputSource::defaultPressure,
                                                 juce::MouseInputSource::defaultOrientation, juce::Time::currentTimeMillis());
                 };

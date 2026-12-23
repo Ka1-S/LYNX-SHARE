@@ -63,7 +63,7 @@
                 return;
             auto t = juce::Time::currentTimeMillis();
             const auto type = how == Drive::touch ? juce::MouseInputSource::InputSourceType::touch : juce::MouseInputSource::InputSourceType::mouse;
-            const auto at = [&] (juce::Point<int> p) { return peer->globalToLocal (target.localPointToGlobal (p.toFloat())); };
+            const auto at = [&] (juce::Point<int> p) { return peer->globalToLocal (target.localPointToGlobal (p.toFloat()) * juce::Desktop::getInstance().getGlobalScaleFactor()); };
             const auto send = [&] (juce::Point<int> p, juce::ModifierKeys mods) {
                 peer->handleMouseEvent (type, at (p), mods, juce::MouseInputSource::defaultPressure,
                                         juce::MouseInputSource::defaultOrientation, t += 16, {}, 0);

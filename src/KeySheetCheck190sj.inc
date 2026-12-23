@@ -293,8 +293,8 @@
                 const auto at = peer->getComponent().getLocalPoint (&c, local.toFloat());
                 line ("  click at " + local.toString() + " -> " + describe (peer->getComponent().getComponentAt (at.roundToInt())));
                 const auto now = juce::Time::currentTimeMillis();
-                peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, mods.withFlags (juce::ModifierKeys::leftButtonModifier), 1.0f, 0.0f, now);
-                peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, mods, 1.0f, 0.0f, now + 40);
+                peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at * peer->getComponent().getDesktopScaleFactor(), mods.withFlags (juce::ModifierKeys::leftButtonModifier), 1.0f, 0.0f, now);
+                peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at * peer->getComponent().getDesktopScaleFactor(), mods, 1.0f, 0.0f, now + 40);
             }
             // a key where the system sends it
             void press (int code, int mods, juce::juce_wchar character = 0)

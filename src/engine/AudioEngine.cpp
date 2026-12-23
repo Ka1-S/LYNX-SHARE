@@ -2055,6 +2055,8 @@ void AudioEngine::loadSampleLater (const juce::String& path, std::shared_ptr<con
     previewJobs.post ([this, alive = previewAlive, path, wanted = std::move (wanted), serial, done = std::move (done)]() mutable {
         if (! alive->load() || (wanted != nullptr && wanted->load (std::memory_order_acquire) != serial))
             return;
+        if (const auto ms = laterReadDelayMsForTest.load(); ms > 0)
+            std::this_thread::sleep_for (std::chrono::milliseconds (ms));
         auto sample = samples.load (path);
         juce::MessageManager::callAsync ([alive, sample = std::move (sample), done = std::move (done)]() mutable {
             if (alive->load())
@@ -2062,6 +2064,8 @@ void AudioEngine::loadSampleLater (const juce::String& path, std::shared_ptr<con
         });
     });
 }
+
+std::atomic<int> AudioEngine::laterReadDelayMsForTest { 0 };
 
 void AudioEngine::previewLoaded (const juce::String& path, std::shared_ptr<const SampleData> sample)
 {

@@ -557,6 +557,8 @@ public:
     // A file something already holds is handed back at once (no worker). UI thread.
     void loadSampleLater (const juce::String& path, std::shared_ptr<const std::atomic<std::uint64_t>> wanted, std::uint64_t serial,
                           std::function<void (std::shared_ptr<const SampleData>)> done);
+    // a test hook: loadSampleLater's worker waits this long before it reads, as a slow disk would
+    static std::atomic<int> laterReadDelayMsForTest;
     // How long the last prepared preview took (tempo detection + stretch), in ms (diagnostics).
     double getLastPreviewPrepareMs() const noexcept { return lastPreviewPrepareMs; }
     // How many previews started on a beat (diagnostics, tests).

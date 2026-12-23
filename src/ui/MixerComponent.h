@@ -369,6 +369,7 @@ public:
     // round 190pl (--demo cells of mixer.strips): the fader's cap where it is now, the pan knob, the solo switch
     juce::Rectangle<int> faderCapForSnapshot (int track) const { return tipArea (Part::fader, track); }
     juce::Rectangle<int> panAreaForSnapshot (int track) const { return panArea (track); }
+    juce::Rectangle<int> stereoAreaForSnapshot (int track) const { return stereoArea (track); } // (round 192b)
     juce::Rectangle<int> soloAreaForSnapshot (int track) const { return soloArea (track); }
     juce::Rectangle<int> headerAreaForSnapshot (int track) const { return headerArea (track); }
     juce::String nameShownForSnapshot (int track) const; // (round 190ye: the strip name as drawn, middle ellipsis included)
