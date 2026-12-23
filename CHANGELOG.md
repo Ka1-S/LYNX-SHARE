@@ -552,6 +552,10 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
   new clip on the armed track (Simple: the selected track), playing through the instrument you heard while recording.
   Before, they went into the Channel rack's current pattern, with no clip on the track, or into a pattern clip on
   another track. The Pattern layout keeps FL Studio's take into the current pattern. Reported by zeyus.
+- **A new 3x Osc has its controls without FL Studio** (#544): where LYNX found no FL Studio, a 3x Osc opened as an empty
+  page with one line of text, and none of its settings could be changed. A new one now starts as FL Studio's own does
+  (three sines, oscillators 2 and 3 one and two octaves lower), instead of as one sine. Projects and presets that
+  already have such a channel open with working controls and sound as before. Reported by JalvinGaming.
 - **Sytrus without FL Studio installed no longer plays white noise** (#539): LYNX's own Sytrus presets, used for a new
   Sytrus channel and its preset menu when no FL Studio is found, had every operator's NOISE knob at full and played an
   octave above their design. They now match FL's render of the same states in pitch and tone, with levels within 0.5 dB
