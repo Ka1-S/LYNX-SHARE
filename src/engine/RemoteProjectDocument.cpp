@@ -9,6 +9,7 @@
 #include "core/Sha256.h"
 #include "core/BassDrum.h"
 #include "core/FlExtraFx.h"
+#include "core/FlpExport.h"
 #include "core/Gms.h"
 #include "core/Morphine.h"
 #include "core/Scratcher.h"
@@ -519,6 +520,26 @@ void ioPolicy (const Song& before, const Song& after)
         if (oldPath != newPath) remote_json::invalid ("Mixer recording output paths are read-only through document edits");
     }
 }
+// A 3x Osc without a state (issue #544). One that an edit adds is a new one: it gets the state of a new channel. The loader
+// would give it an old project's state, and stage would refuse the edit for the difference. fill false: is there one?
+bool newThreeOscStates (const juce::var& v, bool fill)
+{
+    bool found = false;
+    if (auto* object = v.getDynamicObject())
+    {
+        const auto state = object->getProperty ("pluginState");
+        if (object->getProperty ("instrument").toString() == "threeosc" && (state.isVoid() || (state.isString() && state.toString().isEmpty())))
+        {
+            found = true;
+            const auto fresh = flpexport::newThreeOscState();
+            if (fill) object->setProperty ("pluginState", juce::Base64::toBase64 (fresh.data(), fresh.size()));
+        }
+        for (const auto& property : object->getProperties()) found = newThreeOscStates (property.value, fill) || found;
+    }
+    else if (auto* array = v.getArray())
+        for (const auto& item : *array) found = newThreeOscStates (item, fill) || found;
+    return found;
+}
 } // namespace
 
 namespace remote_document
@@ -540,8 +561,13 @@ Song stage (const Song& source, const juce::var& patch)
     juce::var before;
     if (lynx::safejson::parse (lynx::utf8text::toJuce (bytes (source)), before).failed())
         remote_json::invalid ("Cannot decode the native project document");
+    juce::String error;
+    if (newThreeOscStates (before, false)) // (one that is already in the project keeps its sound: as the loader fills it)
+        if (const auto filled = ProjectFile::fromJson (juce::JSON::toString (before, true, 17), error))
+            before = lynx::safejson::parse (ProjectFile::toJsonExact (*filled));
     const auto candidate = remote_json::apply (before, patch);
     if (candidate.getDynamicObject() == nullptr) remote_json::invalid ("Project root must remain an object");
+    newThreeOscStates (candidate, true);
     hostedStatePolicy (before, candidate);
     for (const auto* key : { "format", "version", "projectId", "nextUid", "session" })
         if (before.hasProperty (key) != candidate.hasProperty (key) || ! remote_json::equal (before[key], candidate[key]))
@@ -549,7 +575,6 @@ Song stage (const Song& source, const juce::var& patch)
     editableDocument (before, candidate);
     const auto json = juce::JSON::toString (candidate, true, 17);
     if (json.getNumBytesAsUTF8() > maxBytes) remote_json::invalid ("Edited project exceeds the 64 MiB remote API limit");
-    juce::String error;
     auto loaded = ProjectFile::fromJson (json, error);
     if (! loaded) remote_json::invalid ("Edited document is not a supported native project");
     juce::var roundtrip;

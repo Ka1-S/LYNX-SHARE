@@ -9,6 +9,7 @@
 #include "core/Rack.h"
 #include "core/PluginSubstitutes.h"
 #include "core/FlExtraFx.h"
+#include "core/FlpExport.h"
 #include "core/VideoPlayer.h"
 #include "core/VisualFx.h"
 #include "core/Vfx.h"
@@ -275,6 +276,25 @@ void transactionValidation()
     check ((changed.playlistTracks.empty() || ! changed.playlistTracks[0].lockedToContent)
            && changed.playlist[0].start == 960, "Explicit unlock/edit transaction failed");
     check (source.bpm == 130.12345678901235 && source.patterns[0].notes[0].channel == 0, "Rejected transactions changed their input");
+}
+// Issue #544 (round 191p): a 3x Osc an edit adds without a state gets a new channel's (it was refused once the loader filled
+// it in); one that is in the project without a state keeps the sound it had
+void threeOscWithoutState()
+{
+    auto source = fixture();
+    ChannelDef bare;
+    bare.instrument = InstrumentKind::threeosc;
+    bare.uid = uids::next (source);
+    bare.misc.levels.modX = 0.5f;
+    source.channels.push_back (bare);
+    auto copy = json (ProjectFile::toJsonExact (source).toRawUTF8())["channels"][(int) source.channels.size() - 1].clone();
+    check (! copy.hasProperty ("pluginState"), "The fixture's 3x Osc has a state");
+    copy.getDynamicObject()->removeProperty ("uid");
+    const auto edited = remote_document::stage (source, addValue ("/channels/-", copy));
+    check (edited.channels.size() == source.channels.size() + 1 && edited.channels.back().pluginState == flpexport::newThreeOscState()
+           && edited.channels.back().misc.levels.modX == 0.5f, "An added 3x Osc without a state is not a new one");
+    const auto& kept = edited.channels[source.channels.size() - 1];
+    check (kept.pluginState == flpexport::defaultThreeOscState() && kept.misc.levels.modX == 0.0f, "A 3x Osc that was there changed its sound");
 }
 void currentModelDocuments()
 {
@@ -918,6 +938,7 @@ int main()
         run ("noteCurvesDocuments", noteCurvesDocuments);
         run ("noteRepeatDocuments", noteRepeatDocuments);
         run ("transactionValidation", transactionValidation);
+        run ("threeOscWithoutState", threeOscWithoutState);
         run ("currentModelDocuments", currentModelDocuments);
         run ("documentIoPolicy", documentIoPolicy);
         run ("hostedStateClearIsRejectedBeforeCommit", hostedStateClearIsRejectedBeforeCommit);
