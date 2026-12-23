@@ -100,7 +100,10 @@ private:
         if (peer == nullptr || ! source.isDragging()) // (a real release came meanwhile)
             return;
         ++released;
-        peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (source.getScreenPosition()),
+        // (round 192b: a peer takes its points unscaled, the source gives them divided by LYNX's own UI scale: at 200 % the
+        // release came at half the pointer's place, so the drag ended somewhere else)
+        const auto at = source.getScreenPosition() * juce::Desktop::getInstance().getGlobalScaleFactor();
+        peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (at),
                                 juce::ModifierKeys::currentModifiers, juce::MouseInputSource::defaultPressure,
                                 juce::MouseInputSource::defaultOrientation, juce::Time::currentTimeMillis());
     }

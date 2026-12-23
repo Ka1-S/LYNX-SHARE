@@ -29,7 +29,9 @@ bool otherProgramAt (juce::Point<int> screenPos)
         if (auto* peer = juce::ComponentPeer::getPeer (i); peer != nullptr && (peer->getStyleFlags() & juce::ComponentPeer::windowIgnoresMouseClicks) != 0)
             passThrough.push_back ((::Window) (juce::pointer_sized_uint) peer->getNativeHandle());
 
-    const auto physical = juce::Desktop::getInstance().getDisplays().logicalToPhysical (screenPos);
+    // (round 192b: the Displays take a component's screen point times the global scale, LYNX's own UI scale)
+    const auto unscaled = (screenPos.toFloat() * juce::Desktop::getInstance().getGlobalScaleFactor()).roundToInt();
+    const auto physical = juce::Desktop::getInstance().getDisplays().logicalToPhysical (unscaled);
     auto* x = juce::X11Symbols::getInstance();
     juce::XWindowSystemUtilities::ScopedXLock lock;
     const auto pidAtom = juce::XWindowSystemUtilities::Atoms::getIfExists (display, "_NET_WM_PID");
