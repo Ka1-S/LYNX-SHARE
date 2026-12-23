@@ -112,8 +112,8 @@ struct SubBlock
     double next = 0.0;  // the transport's position after it (wrapped at the loop's end)
     bool last = false;  // a marker jump / pause is due after it: nothing after it can be foreseen
 };
-// `movedTps` > 0 (round 190wv): the block's tempo moved tick by tick (RackRenderer::tickExactBlock), and the position
-// moves on with this (the rack's averaged tempo after it, as the callback does); the samples are planned with `tps`
+// `movedTps` > 0 (rounds 190wv, 191p): the tempo the rack rendered the block with; the position moves on with it (as the
+// callback's does), the samples are planned with `tps` (the tempo known before the block)
 SubBlock planSubBlock (const TransportModel& model, double position, int done, double tps, double movedTps = 0.0) noexcept;
 // the transport's ticks per sample at `bpm` (engine/Transport.h ticksPerSample, the same arithmetic)
 inline double transportTps (double bpm, double sampleRate) noexcept { return bpm * ppq / (60.0 * sampleRate); }

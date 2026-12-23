@@ -102,6 +102,12 @@ SubBlock planSubBlock (const TransportModel& m, double position, int done, doubl
     }
     s.start = position;
     s.samples = n;
+    if (movedTps > tps && tps > 0.0 && jump == nullptr && ! userJump && m.songMode && m.markers != nullptr) // (round 191p: as the callback)
+    {
+        const auto passed = markerStep (*m.markers, position, n, movedTps, m.pendingAt);
+        jump = passed.jump;
+        userJump = passed.userJump;
+    }
     auto after = position + n * (movedTps > 0.0 ? movedTps : tps);
     if (userJump && transportReached (after, m.pendingAt))
         s.last = true; // the user's quantized jump: the callback moves the position
@@ -856,9 +862,9 @@ void RenderAhead::threadLoop (std::function<void()> onStart)
             serialLoadSeen.store ((float) serialLoad, std::memory_order_relaxed);
             jobsSinceSerial = 0;
         }
-        // (round 190wv: a block whose tempo moved tick by tick: the callback moves on with its averaged tempo, so does this)
-        if (ahead->tickExactBlock())
-            sb = planSubBlock (model, nextPosition, nextDone, plannedTps, transportTps (ahead->currentBpm(), model.sampleRate));
+        // (rounds 190wv, 191p: the callback moves on with the tempo the block was rendered with, so does this)
+        if (const auto movedTps = transportTps (ahead->currentBpm(), model.sampleRate); movedTps != plannedTps)
+            sb = planSubBlock (model, nextPosition, nextDone, plannedTps, movedTps);
         nextPosition = sb.next;
         nextDone = nextDone + sb.samples >= model.deviceBlock ? 0 : nextDone + sb.samples;
         modelStop.store (sb.last, std::memory_order_release);
@@ -1597,8 +1603,8 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
         if (tweakHoldSamples.load (std::memory_order_relaxed) == 0)
             ++windowWaits;
         // the thread goes on after this block: where the callback will put the position
-        // (round 190wv: the part rendered ahead just now tells whether its tempo moved tick by tick; both parts move alike)
-        const auto sb = planSubBlock (*m, b.startTick, m->offset, b.tps, ahead->tickExactBlock() ? transportTps (ahead->currentBpm(), m->sampleRate) : 0.0);
+        // (rounds 190wv, 191p: with the tempo the part rendered ahead just now had; both parts move alike)
+        const auto sb = planSubBlock (*m, b.startTick, m->offset, b.tps, transportTps (ahead->currentBpm(), m->sampleRate));
         if (sb.start == b.startTick && sb.samples == b.samples)
         {
             nextPosition = sb.next;

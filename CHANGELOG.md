@@ -732,6 +732,10 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
   settings were not saved and the project stays marked as changed; a late answer is kept for the next save. Loading
   settings that take longer than 10 s no longer stops the plugin either. Checked with a test plugin that takes 12 s, on
   Linux.
+- **Held notes are no longer cut where the tempo jumps** in projects saved before 0.1.35, or when the tempo is changed
+  by hand while playing: LYNX took the jump for a seek and sent the instrument note-off, all notes off and all sound
+  off. Real seeks, loops, markers and Stop still end them. A marker inside the audio block of a tempo jump is no longer
+  skipped. Checked with LYNX's synth and a test plugin at buffers of 64 to 2,048 samples. Reported on Discord.
 
 **Formats**
 - ***Export to FL Studio* writes FL-native effects made or edited in LYNX as FL's own plugins** with their settings and

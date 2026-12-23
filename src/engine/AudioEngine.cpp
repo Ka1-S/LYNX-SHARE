@@ -10876,6 +10876,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
         transport.callbackSamples.store (numSamples, std::memory_order_relaxed);
         transport.callbackOffset.store (done, std::memory_order_relaxed);
         transport.callbackPlaying.store (playing, std::memory_order_relaxed); // (round 190hn: the rack plays what this part plays)
+        transport.renderedBpm.store (0.0, std::memory_order_relaxed); // (the rack says it, if it runs)
         transport.inDeviceCallback.store (true, std::memory_order_relaxed);
         player.audioDeviceIOCallbackWithContext (inputs.data(), numInputChannels, outputs.data(), numOutputChannels, n, context);
         transport.inDeviceCallback.store (false, std::memory_order_relaxed);
@@ -11005,9 +11006,18 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
 
         if (playing)
         {
-            // (round 190wv: a block whose tempo moved tick by tick moves on with the tempo the rack reported after it)
-            const auto movedTps = transport.tickExact.load (std::memory_order_relaxed) ? transport.ticksPerSample() : tps;
-            auto position = transport.positionTicks.load (std::memory_order_relaxed) + n * movedTps;
+            const auto movedTps = transport.renderedTicksPerSample (tps); // (round 191p: the tempo the rack really rendered)
+            const auto blockStart = transport.positionTicks.load (std::memory_order_relaxed);
+            auto position = blockStart + n * movedTps;
+            // round 191p: the marker or quantized jump due was planned with the tempo before the block. One that rendered
+            // faster can end past a marker the plan did not reach: its jump, pause or stop was lost, as the next block looks
+            // from its own start on. (One that rendered slower ends short of the marker it planned: the next block gets to it)
+            if (movedTps > tps && tps > 0.0 && markerJump == nullptr && ! pendingDue && transport.songMode.load (std::memory_order_relaxed))
+            {
+                const auto passed = markerStep (rtMarkers, blockStart, n, movedTps, pendingAt);
+                markerJump = passed.jump;
+                pendingDue = passed.userJump;
+            }
 
             if (pendingDue && transportReached (position, pendingAt))
             {

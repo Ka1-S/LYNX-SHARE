@@ -109,6 +109,288 @@
             return s;
         }
 
+        // ---- B: held notes and the tempo -----------------------------------------------------------------------------
+        enum class Move { up, down, faderUnderTempo, faderSteady, bpmByHand, seek, loop, songEnd, markerSkip, stop, clipLaunch, markerInJump, patternSwitch };
+        struct Held
+        {
+            juce::String cuts;          // what the plugin was sent after its note on
+            float quietest = 0.0f;      // of windows of 1024 samples after the attack, over their median (LYNX's synth)
+            double worstTick = 0.0;     // the position against an export's (the tempo rendered, block by block), in ticks
+            juce::uint64 ahead = 0;     // blocks render-ahead delivered from its ring
+            bool dead = false;
+            double end = 0.0;           // where the position is at the end
+        };
+        static void addTempo (lynx::Song& s, double from, double to, std::int64_t at)
+        {
+            using namespace lynx;
+            Automation a;
+            a.name = "Tempo";
+            a.target = { AutomationTargetKind::tempo, 0, 0, 0 };
+            AutomationPoint p0, p1;
+            p0.tick = 0;
+            p0.value = valueFromTempo (from);
+            p0.mode = (std::uint8_t) flcurve::hold;
+            p1 = p0;
+            p1.tick = at;
+            p1.value = valueFromTempo (to);
+            a.points = { p0, p1 };
+            s.automations.push_back (a);
+            Clip c;
+            c.kind = ClipKind::automation;
+            c.automation = 0;
+            c.length = 64 * ppq;
+            c.track = 2;
+            s.playlist.push_back (c);
+        }
+        Held hold (Move move, int block, bool ahead, int rev, bool hosted, bool sandboxed)
+        {
+            using namespace lynx;
+            auto s = song (hosted ? std::vector<std::string> { stateOf (0, 0, 0, 0.5) } : std::vector<std::string>());
+            s.tempoRev = rev;
+            {
+                // (the selected channel is played live, not rendered ahead: another, silent one is selected)
+                ChannelDef other;
+                other.instrument = InstrumentKind::synth;
+                other.mixerTrack = 1;
+                s.channels.push_back (other);
+            }
+            if (move == Move::up || move == Move::seek || move == Move::stop || move == Move::markerSkip || move == Move::markerInJump)
+                addTempo (s, 120.0, 180.0, 2 * ppq);
+            else if (move == Move::down || move == Move::loop || move == Move::songEnd || move == Move::clipLaunch)
+                addTempo (s, 180.0, 120.0, 2 * ppq);
+            else if (move == Move::faderUnderTempo)
+                addTempo (s, 180.0, 180.0, 2 * ppq);
+            if (move == Move::loop)
+            {
+                s.loopStart = ppq;
+                s.loopEnd = 4 * ppq;
+            }
+            else if (move == Move::songEnd)
+                for (auto& c : s.playlist.edit())
+                    c.length = 4 * ppq;
+            else if (move == Move::markerSkip) // (from beat 3 on to beat 8)
+            {
+                Marker a, b;
+                a.tick = 3 * ppq;
+                a.action = Marker::markerSkip;
+                b.tick = 8 * ppq;
+                s.markers() = { a, b };
+            }
+            else if (move == Move::markerInJump)
+            {
+                // (between the end planned for the block the tempo jumps in, at the tempo before it, and where it really ends)
+                auto at = 0.0;
+                const auto slow = block * ticksPerSample (120.0, 48000.0), fast = block * ticksPerSample (180.0, 48000.0);
+                while (at + (rev == 0 ? 0.0 : slow) < 2.0 * ppq)
+                    at += slow;
+                const auto end = rev == 0 ? at + fast : 2.0 * ppq + (at + slow - 2.0 * ppq) * 1.5;
+                Marker a, b;
+                a.tick = (std::int64_t) std::floor ((at + slow + end) / 2.0);
+                a.action = Marker::markerSkip;
+                b.tick = 12 * ppq;
+                s.markers() = { a, b };
+            }
+            else if (move == Move::patternSwitch) // (pattern mode; the second pattern is empty)
+            {
+                s.mode = PlayMode::pattern;
+                s.patterns.push_back (s.patterns[0]);
+                s.patterns[1].notes.clear();
+                for (auto& n : s.patterns[0].notes) // (LYNX lets it sound to its own end: beat 4, with the switch at beat 3.2)
+                    n.length = 4 * ppq;
+                s.currentPattern = 0;
+            }
+            else if (move == Move::clipLaunch) // (the note plays in the clip grid; launching the clip below it ends it)
+            {
+                auto held = s.playlist.vec()[0];
+                s.playlist.edit().erase (s.playlist.edit().begin());
+                launcher::setClip (s, 0, 0, held);
+                launcher::setClip (s, 0, 1, held);
+                s.clipGrid->globalQuant = LaunchQuant::none;
+            }
+            const auto wasAhead = renderAheadOption().load();
+            renderAheadOption().store (ahead);
+            const auto logFile = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx191p", ".log");
+            env ("LYNX_TEST_SLOW_LOG", hosted ? logFile.getFullPathName() : juce::String());
+            const auto before = pluginSandboxMode();
+            setPluginSandboxMode (sandboxed ? SandboxMode::perPlugin : SandboxMode::inProcess);
+            Held held;
+            {
+                Device device (block);
+                AudioEngine e (true, -1, false, true);
+                e.setRenderAheadAlways (ahead);
+                if (hosted)
+                    e.getPluginHost().addPluginFile (plugin);
+                e.setSong (s);
+                e.setSelectedChannel ((int) s.channels.size() - 1);
+                e.dispatchPendingMessages();
+                e.getTransport().metronome.store (false);
+                auto& cb = e.deviceCallback();
+                cb.audioDeviceAboutToStart (&device);
+                std::vector<float> l ((std::size_t) block), r ((std::size_t) block);
+                float* outs[] = { l.data(), r.data() };
+                juce::AudioIODeviceCallbackContext context;
+                for (int k = 0; k < 4; ++k)
+                    cb.audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, block, context);
+                e.seek (0.0);
+                e.play();
+                if (move == Move::clipLaunch)
+                    e.launcherCommand ({ launcher::Command::Type::launch, 0, 0 });
+                std::vector<float> windows;
+                float peak = 0.0f;
+                int inWindow = 0;
+                const auto rate = 48000.0;
+                const auto total = (int) (3.0 * rate) / block;
+                const auto acted = (int) (1.6 * rate) / block; // (after the jump at 1 s / 0.67 s)
+                auto position = 0.0;
+                const auto start = std::chrono::steady_clock::now();
+                for (int k = 0; k < total; ++k)
+                {
+                    if (move == Move::faderUnderTempo || move == Move::faderSteady)
+                    {
+                        if (k * block > (int) rate && k % juce::jmax (1, 2048 / block) == 0) // (the mixer's fader by hand)
+                            e.editSong ([k] (Song& x) { x.mixer[1].volume = 0.6f + 0.1f * (float) (k & 1); }, false);
+                    }
+                    else if (move == Move::bpmByHand && k * block > (int) rate && k % juce::jmax (1, 4096 / block) == 0)
+                        e.editSong ([k, block] (Song& x) { x.bpm = 120.0 + 3.0 * (k / juce::jmax (1, 4096 / block) % 20); }, false);
+                    if (k == acted)
+                    {
+                        if (move == Move::seek)
+                            e.seek (12.0 * ppq);
+                        else if (move == Move::stop)
+                            e.stop();
+                        else if (move == Move::patternSwitch)
+                            e.editSong ([] (Song& x) { x.currentPattern = 1; }, false);
+                        else if (move == Move::clipLaunch)
+                            e.launcherCommand ({ launcher::Command::Type::launch, 0, 1 });
+                    }
+                    const auto from = e.getTransport().positionTicks.load();
+                    cb.audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, block, context);
+                    const auto to = e.getTransport().positionTicks.load();
+                    // (an export moves the position on with the tempo it rendered: Song::tempoAt at the block's start for a
+                    // tempo held per block)
+                    if ((move == Move::up || move == Move::down || move == Move::faderUnderTempo) && rev == 0)
+                    {
+                        const auto expected = position + block * tempomap::tempoAt (e.getSong(), position) * ppq / (60.0 * rate);
+                        position = expected;
+                        held.worstTick = juce::jmax (held.worstTick, std::abs (to - expected));
+                    }
+                    juce::ignoreUnused (from);
+                    for (int i = 0; i < block; ++i)
+                        peak = juce::jmax (peak, std::abs (l[(std::size_t) i]));
+                    if ((inWindow += block) >= 1024)
+                    {
+                        windows.push_back (peak);
+                        peak = 0.0f;
+                        inWindow = 0;
+                    }
+                    if (k % 16 == 0)
+                        e.dispatchPendingMessages();
+                    if (sandboxed || ahead) // (a block of the plugin's process that comes too late is silence; render-ahead needs time to run ahead)
+                        std::this_thread::sleep_until (start + std::chrono::duration<double> ((k + 1) * block / rate));
+                }
+                if (const auto* stats = e.renderAheadStats())
+                    held.ahead = (juce::uint64) stats->fromRing.load();
+                held.end = e.getTransport().positionTicks.load();
+                if (auto* p = hosted ? pluginOf (e, 0) : nullptr)
+                    held.dead = isSandboxedPluginDead (*p);
+                if (windows.size() > 20)
+                {
+                    const std::vector<float> after (windows.begin() + 8, windows.end());
+                    auto sorted = after;
+                    std::sort (sorted.begin(), sorted.end());
+                    const auto median = sorted[sorted.size() / 2], quietest = sorted.front(), loudest = sorted.back();
+                    held.quietest = quietest / juce::jmax (1.0e-6f, juce::jmax (median, 0.25f * loudest));
+                }
+                // (what the plugin was sent while the song played: read before Stop)
+                if (hosted)
+                {
+                    juce::StringArray lines;
+                    logFile.readLines (lines);
+                    auto on = false;
+                    for (const auto& line : lines)
+                    {
+                        const auto w = juce::StringArray::fromTokens (line, " ", {});
+                        if (w.size() < 4)
+                            continue;
+                        if (w[3] == "on")
+                            on = true;
+                        else if (on && (w[3] == "off" || w[3] == "cc" || w[3] == "choke" || w[3] == "reset"))
+                            held.cuts << (held.cuts.isEmpty() ? "" : ", ") << w[3] << " " << w[4] << " @" << w[2];
+                    }
+                    if (! on)
+                        held.cuts = "no note on";
+                }
+                e.stop();
+                cb.audioDeviceStopped();
+            }
+            if (sandboxed)
+                finishSandboxTeardowns (10000);
+            logFile.deleteFile();
+            env ("LYNX_TEST_SLOW_LOG", {});
+            setPluginSandboxMode (before);
+            renderAheadOption().store (wasAhead);
+            return held;
+        }
+
+        void tempo (bool hosted, const std::vector<int>& blocks)
+        {
+            struct Case { Move move; const char* name; bool cut; };
+            static const Case cases[] = {
+                { Move::up, "tempo clip jumps 120 -> 180", false },
+                { Move::down, "tempo clip jumps 180 -> 120", false },
+                { Move::faderUnderTempo, "mixer fader by hand while a tempo clip holds 180", false },
+                { Move::faderSteady, "mixer fader by hand, no tempo clip", false },
+                { Move::bpmByHand, "the project's tempo by hand", false },
+                { Move::seek, "a real seek", true },
+                { Move::loop, "the loop region's wrap", true },
+                { Move::songEnd, "the song's end wrap", true },
+                { Move::markerSkip, "a marker's jump", true },
+                { Move::markerInJump, "a marker's jump inside the block of the tempo jump", true },
+                { Move::stop, "Stop", true },
+                { Move::patternSwitch, "another pattern chosen in Pattern mode while a note sounds", true },
+                { Move::clipLaunch, "a launched clip taking over", true },
+            };
+            for (const auto sandboxed : { false, true })
+            {
+                if (sandboxed && ! hosted)
+                    continue;
+                for (const auto& c : cases)
+                    for (const auto rev : { 0, 2 })
+                        for (const auto ahead : { false, true })
+                        {
+                            juce::String detail;
+                            auto good = true;
+                            for (const auto block : blocks)
+                            {
+                                const auto h = hold (c.move, block, ahead, rev, hosted, sandboxed);
+                                const auto cut = hosted ? h.cuts.isNotEmpty() : h.quietest < 0.2f;
+                                // (what LYNX's own synth is sent does not show: the note goes on at the new place, struck again)
+                                const auto chased = ! hosted && (c.move == Move::seek || c.move == Move::songEnd || c.move == Move::markerSkip
+                                                                 || c.move == Move::clipLaunch || c.move == Move::markerInJump);
+                                const auto ran = ! ahead || h.ahead > 0 || c.move == Move::clipLaunch; // (never with clips launched)
+                                const auto ok = (chased || cut == c.cut) && ran && h.worstTick < 1.0e-6 && ! h.dead && h.cuts != "no note on"
+                                                && (c.move != Move::markerInJump || h.end > 12.0 * lynx::ppq);
+                                good = good && ok;
+                                detail << (detail.isEmpty() ? "" : "; ") << block << ": " << (ok ? "" : "WRONG ") << (cut ? "ended" : "held");
+                                if (hosted && cut)
+                                    detail << " (" << (h.cuts.length() > 60 ? h.cuts.substring (0, 60) + "..." : h.cuts) << ")";
+                                else if (! hosted)
+                                    detail << " (quietest " << juce::String (h.quietest, 2) << ")";
+                                if (c.move == Move::markerInJump)
+                                    detail << ", at beat " << juce::String (h.end / lynx::ppq, 2) << " (past 12 when it jumped)";
+                                if (h.worstTick > 1.0e-6)
+                                    detail << ", position " << juce::String (h.worstTick, 2) << " ticks off an export's";
+                                if (ahead)
+                                    detail << ", " << (juce::int64) h.ahead << " blocks from render-ahead";
+                            }
+                            check (juce::String ("B ") + (hosted ? sandboxed ? "plugin in its own process" : "plugin in LYNX" : "LYNX synth") + ", " + c.name + ", "
+                                       + (rev == 0 ? "project saved before 0.1.35" : "new project") + ", render-ahead " + (ahead ? "on" : "off")
+                                       + (c.cut ? hosted ? ": the plugin is told the note ends" : ": it plays on right" : ": the note is held"),
+                                   good, detail);
+                        }
+            }
+        }
+
         // ---- A: a slow state -----------------------------------------------------------------------------------------
         void slowState()
         {
@@ -218,12 +500,67 @@
             setPluginSandboxMode (before);
         }
 
+        // LYNX_TEST_LIVE_RENDER=<project>|<out.f32>|<block>|<seconds>|<0/1 render-ahead>: the song played through this
+        // engine's device callback, as heard (what two builds play live is compared so)
+        void renderLive (const juce::StringArray& p)
+        {
+            using namespace lynx;
+            juce::String error;
+            const auto song = ProjectFile::load (juce::File (p[0]), error);
+            const auto block = p[2].getIntValue();
+            check ("live render: the project opens", song.has_value() && block > 0, error);
+            if (! song || block <= 0)
+                return;
+            const auto ahead = p[4].getIntValue() != 0;
+            const auto wasAhead = renderAheadOption().load();
+            renderAheadOption().store (ahead);
+            {
+                Device device (block);
+                AudioEngine e (true, -1, false, true);
+                e.setRenderAheadAlways (ahead);
+                e.setSong (*song);
+                e.dispatchPendingMessages();
+                e.getTransport().metronome.store (false);
+                auto& cb = e.deviceCallback();
+                cb.audioDeviceAboutToStart (&device);
+                const auto blocks = (int) (p[3].getDoubleValue() * 48000.0) / block;
+                juce::AudioBuffer<float> out (2, blocks * block), scratch (2, block);
+                juce::AudioIODeviceCallbackContext context;
+                for (int k = 0; k < 4; ++k)
+                    cb.audioDeviceIOCallbackWithContext (nullptr, 0, scratch.getArrayOfWritePointers(), 2, block, context);
+                e.seek (0.0);
+                e.play();
+                for (int k = 0; k < blocks; ++k)
+                {
+                    float* at[] = { out.getWritePointer (0, k * block), out.getWritePointer (1, k * block) };
+                    cb.audioDeviceIOCallbackWithContext (nullptr, 0, at, 2, block, context);
+                    if (ahead)
+                        juce::Thread::sleep (1);
+                }
+                log << "end tick " << juce::String (e.getTransport().positionTicks.load(), 6) << "\n";
+                e.stop();
+                cb.audioDeviceStopped();
+                const juce::File file (p[1]);
+                file.deleteFile();
+                if (auto stream = file.createOutputStream()) // (raw 32-bit floats, one channel after the other)
+                    for (int c = 0; c < 2; ++c)
+                        stream->write (out.getReadPointer (c), sizeof (float) * (std::size_t) out.getNumSamples());
+            }
+            renderAheadOption().store (wasAhead);
+        }
+
         void run (const juce::StringArray& cases)
         {
             using namespace lynx;
+            if (const auto live = juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_LIVE_RENDER", {}); live.isNotEmpty())
+            {
+                renderLive (juce::StringArray::fromTokens (live, "|", {}));
+                return;
+            }
             const auto wanted = [&cases] (const char* c) { return cases.isEmpty() || cases.contains (c); };
             if (plugin == juce::File())
             {
+                tempo (false, { 512 });
                 return;
             }
             setPluginSandboxAlerts (false);
@@ -239,6 +576,12 @@
                 return;
             if (wanted ("A"))
                 slowState();
+            if (wanted ("Bnative"))
+                tempo (false, { 64, 256, 512, 2048 });
+            if (cases.contains ("B512"))
+                tempo (true, { 512 });
+            if (wanted ("B"))
+                tempo (true, { 64, 256, 512, 2048 });
         }
     };
     juce::String slowHost191pCheck (juce::String& log, const juce::File& plugin = {}, const juce::StringArray& cases = {})
