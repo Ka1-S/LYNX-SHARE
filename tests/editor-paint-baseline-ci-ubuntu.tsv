@@ -1,6 +1,7 @@
 # editor-paint gate baseline (scripts/editor-paint-gate.sh): per editor its size, the median instructions and CPU
 # microseconds of one off-screen paint (-1: not counted on that machine); the lowest of the runs
 # 2026-12-21 8bcfebaa7f on GitHub ubuntu-24.04 (Tests run 50878998609, AMD EPYC: run-1 + 2 retries of the editors it flagged, lowest per editor), PAINTS=15; re-baselined by round 191x (RC-4) after 191t's editor paint work (199 of 208 editors lower locally, -34 % in all): the machine factor is the editors' median ratio (0.761 on that run), so every unchanged editor read +26-45 % against 190zy's baseline
+# round 191p (#544): inst-3x-osc was the empty page of a 3x Osc made without FL Studio (720 x 546, 492.0); now the real page: da4edeccba, Tests run 51380851946, 1512.1 us over that run's machine factor 0.928
 slug	width	height	instructions	cpu_us
 fx-aether	720	538	-1	2785.4
 fx-anvil-bus	600	376	-1	844.4
@@ -166,7 +167,7 @@ fx-volume-gate	560	268	-1	697.2
 fx-wave-candy	604	290	-1	953.8
 fx-x-y-controller	456	206	-1	570.9
 fx-x-y-z-controller	604	290	-1	918.1
-inst-3x-osc	720	546	-1	492.0
+inst-3x-osc	716	550	-1	1628.9
 inst-autogun	716	607	-1	2006.3
 inst-bassdrum	503	587	-1	925.8
 inst-beepmap	491	282	-1	644.3
