@@ -2,7 +2,7 @@
  * it (round 191p, a user's report on 0.1.34: notes cut at tempo changes, separate processes given up on while Kontakt loads).
  *   cc -shared -fPIC -O2 -Ithird_party/clap/include tools/testplugin/lynx_test_slow.c -o "LYNX Test Slow.clap"
  * A held note plays a 0.1 level (constant) tone; a note off ends its key, a choke / CC 120 / 123 every key.
- * LYNX_TEST_SLOW_LOG=<file>: one line per event ("on key", "off key", "cc n", "reset", "tempo bpm", "silent" / "sound"), each
+ * LYNX_TEST_SLOW_LOG=<file>: one line per event ("on key", "off key", "cc n", "program n", "pressure n", "reset", "tempo bpm", "silent" / "sound"), each
  * with the instance's own sample count and the song position in beats.
  * LYNX_TEST_SLOW_NOTEVALUE=<v>: a note on sets Value to v without telling the host (a change made inside the plugin).
  * LYNX_TEST_SLOW_CREATE=<ms>: the time init() takes. The saved state is text, "load=<ms> save=<ms> block=<ms> value=<v>
@@ -220,6 +220,8 @@ static void events (Slow* s, const clap_input_events_t* in, double beat)
                 if (d[1] == 120 || d[1] == 123) memset (s->held, 0, 128);
                 line (s, at, beat, "cc", d[1]);
             }
+            else if (kind == 0xC0) line (s, at, beat, "program", d[1]);
+            else if (kind == 0xD0) line (s, at, beat, "pressure", d[1]);
         }
     }
 }

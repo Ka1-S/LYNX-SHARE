@@ -1,9 +1,11 @@
 // Round 192a: the end of a plugin's process (core/HostEnd.h), the order of its messages (core/HostQueue.h), the process LYNX
-// may end by force (platform/OwnChild.h) and what LYNX has asked of one (core/HostRequests.h).
+// may end by force (platform/OwnChild.h), what LYNX has asked of one (core/HostRequests.h) and what a late plugin still hears of
+// the blocks it missed (core/MissedMidi.h).
 
 #include "core/HostEnd.h"
 #include "core/HostQueue.h"
 #include "core/HostRequests.h"
+#include "core/MissedMidi.h"
 #if defined(__linux__) || defined(__APPLE__) // (not on Windows: <windows.h> and its macros stay out of this file's tests)
  #include "platform/OwnChild.h"
  #include <csignal>
@@ -297,4 +299,67 @@ TEST (host192a_plugins_behind_a_slow_one_share_its_wait)
     CHECK (w.limit (1, 10000) == 10000); // the process goes on
     w.timedOut (2, 4000.0);
     CHECK (w.limit (2, 10000) == 6000 && w.limit (1, 10000) == 10000);
+}
+
+namespace
+{
+struct Midi192a
+{
+    int offset = -1;
+    std::uint8_t size = 0, bytes[3] {};
+};
+// what `room` events a block give back at a time, as hex bytes: "c0 05 b0 07 64"
+std::string missed192a (std::initializer_list<std::initializer_list<int>> events, int room = 512, int blocks = 1)
+{
+    lynx::MissedMidi m;
+    for (const auto& e : events)
+    {
+        std::vector<std::uint8_t> bytes (e.begin(), e.end());
+        m.keep (bytes.data(), (int) bytes.size());
+    }
+    std::string out;
+    for (int b = 0; b < blocks; ++b)
+    {
+        std::vector<Midi192a> given ((std::size_t) room);
+        const auto n = m.give (given.data(), room);
+        for (int i = 0; i < n; ++i)
+            for (int k = 0; k < given[(std::size_t) i].size; ++k)
+            {
+                char hex[4];
+                std::snprintf (hex, sizeof (hex), "%02x", given[(std::size_t) i].bytes[k]);
+                out += (out.empty() ? "" : " ") + std::string (hex);
+            }
+    }
+    return out;
+}
+} // namespace
+
+TEST (host192a_a_late_plugin_hears_the_last_program_and_pressure)
+{
+    CHECK (missed192a ({ { 0xc0, 5 } }) == "c0 05");
+    CHECK (missed192a ({ { 0xc0, 5 }, { 0xc3, 1 }, { 0xc0, 9 } }) == "c0 09 c3 01");
+    CHECK (missed192a ({ { 0xd2, 100 }, { 0xd2, 0 } }) == "d2 00");
+    CHECK (missed192a ({ { 0x90, 60, 100 }, { 0xa0, 60, 50 }, { 0xf8 } }) == ""); // (a key pressed meanwhile does not sound late)
+}
+
+TEST (host192a_a_late_plugin_hears_them_in_the_order_they_came)
+{
+    // a program goes to the bank that was chosen when it came
+    CHECK (missed192a ({ { 0xb0, 0, 1 }, { 0xb0, 32, 2 }, { 0xc0, 5 } }) == "b0 00 01 b0 20 02 c0 05");
+    CHECK (missed192a ({ { 0xb0, 0, 1 }, { 0xb0, 32, 2 }, { 0xc0, 5 }, { 0xb0, 0, 3 } }) == "b0 20 02 b0 00 01 c0 05 b0 00 03");
+    CHECK (missed192a ({ { 0xb0, 0, 1 }, { 0xc0, 5 }, { 0xb0, 0, 3 }, { 0xc0, 6 } }) == "b0 00 03 c0 06");
+    // a controller moved after the program is not undone by it, one before it is not put on top of it
+    CHECK (missed192a ({ { 0xb0, 74, 10 }, { 0xc0, 5 }, { 0xb0, 7, 90 } }) == "b0 4a 0a c0 05 b0 07 5a");
+    CHECK (missed192a ({ { 0xb0, 7, 10 }, { 0xc0, 5 }, { 0xb0, 7, 90 } }) == "c0 05 b0 07 5a");
+    // a registered parameter: its number (101, 100) before its value (6)
+    CHECK (missed192a ({ { 0xb0, 101, 0 }, { 0xb0, 100, 0 }, { 0xb0, 6, 12 } }) == "b0 65 00 b0 64 00 b0 06 0c");
+    // a key let go of under the pedal is held by the pedal
+    CHECK (missed192a ({ { 0xb0, 64, 127 }, { 0x80, 60, 0 } }) == "b0 40 7f 80 3c 40");
+    CHECK (missed192a ({ { 0x90, 60, 0 }, { 0xe1, 1, 64 }, { 0xd0, 3 } }) == "80 3c 40 d0 03 e1 01 40");
+}
+
+TEST (host192a_what_does_not_fit_a_block_comes_with_the_next)
+{
+    CHECK (missed192a ({ { 0xb0, 0, 1 }, { 0xc0, 5 }, { 0xb0, 0, 3 }, { 0xd0, 7 } }, 1, 6) == "b0 00 01 c0 05 b0 00 03 d0 07");
+    CHECK (missed192a ({ { 0xc0, 5 } }, 0, 1) == "");
 }

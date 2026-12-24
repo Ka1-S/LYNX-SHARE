@@ -589,6 +589,35 @@
                 const auto r = play (*p, 3500.0, 1000.0, true);
                 check ("D a key let go of meanwhile does not sound on", r.diedAfter < 0.0 && r.last < 0.001f, say (r) + ", level at the end " + juce::String (r.last, 3));
             }
+            // round 192a: what it gets of the blocks it missed, as it wrote it down: the last program and pressure, and the bank
+            // before the program
+            {
+                const auto logFile = juce::File::createTempFile ("lynx192amidi.log");
+                env ("LYNX_TEST_SLOW_LOG", logFile.getFullPathName());
+                const juce::ScopeGuard logged { [&logFile] { env ("LYNX_TEST_SLOW_LOG", {}); logFile.deleteFile(); } };
+                if (auto p = open (2000))
+                {
+                    juce::AudioBuffer<float> buffer (juce::jmax (2, p->getTotalNumInputChannels(), p->getTotalNumOutputChannels()), 512);
+                    const auto start = juce::Time::getMillisecondCounterHiRes();
+                    auto sent = false;
+                    while (juce::Time::getMillisecondCounterHiRes() - start < 3500.0)
+                    {
+                        juce::MidiBuffer midi;
+                        if (juce::Time::getMillisecondCounterHiRes() - start > 1000.0 && ! std::exchange (sent, true))
+                            for (const auto& m : { juce::MidiMessage::controllerEvent (1, 0, 2), juce::MidiMessage::programChange (1, 4), juce::MidiMessage::controllerEvent (1, 0, 3),
+                                                   juce::MidiMessage::programChange (1, 7), juce::MidiMessage::channelPressureChange (1, 90), juce::MidiMessage::channelPressureChange (1, 40) })
+                                midi.addEvent (m, midi.getNumEvents());
+                        buffer.clear();
+                        p->processBlock (buffer, midi);
+                        juce::Thread::sleep (10);
+                    }
+                    juce::StringArray heard;
+                    for (const auto& l : juce::StringArray::fromLines (logFile.loadFileAsString()))
+                        if (const auto w = juce::StringArray::fromTokens (l, " ", {}); w.size() == 5 && (w[3] == "cc" || w[3] == "program" || w[3] == "pressure"))
+                            heard.add (w[3] + " " + w[4]);
+                    check ("D what a late plugin hears of the blocks it missed", heard.joinIntoString (", ") == "cc 0, program 7, pressure 40", heard.joinIntoString (", "));
+                }
+            }
             if (auto p = open (13000))
             {
                 const auto r = play (*p, 12000.0, -1.0, true);
