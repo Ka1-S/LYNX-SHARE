@@ -718,7 +718,18 @@ void SandboxSlot::handle (const juce::ValueTree& message)
             if (state.fromBase64Encoding (message["state"].toString()))
                 plugin->setStateInformation (state.getData(), (int) state.getSize());
         }
-        worker.reply (message, juce::ValueTree ("ok"));
+        // Round 192a: the values it has now. A plugin (CLAP, VST2) need not tell its host that they changed, and LYNX showed the
+        // ones from before. In the answer, not in the block's queue: that holds 4,096
+        juce::ValueTree answer ("ok");
+        if (plugin != nullptr)
+        {
+            juce::MemoryOutputStream values;
+            for (const auto* p : plugin->getParameters())
+                values.writeFloat (p->getValue());
+            answer.setProperty ("values", values.getMemoryBlock(), nullptr);
+            answer.setProperty ("load", message["load"], nullptr);
+        }
+        worker.reply (message, answer);
     }
     else if (message.hasType ("hang"))
         hang = true;

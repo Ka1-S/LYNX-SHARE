@@ -1202,7 +1202,20 @@ public:
         return true;
     }
 
-    void loadState (const juce::String& s, const std::function<void (double)>& whileWaiting)
+    // round 192a: who gets the parameter values that come with a loaded state's answer ({}: nobody any more, once it returns)
+    void onValues (std::function<void (const juce::MemoryBlock&, int load)> f)
+    {
+        const std::scoped_lock l (valuesLock);
+        values = std::move (f);
+    }
+    void valuesCame (const juce::ValueTree& answer)
+    {
+        const std::scoped_lock l (valuesLock);
+        if (const auto* block = answer["values"].getBinaryData(); block != nullptr && values)
+            values (*block, (int) answer["load"]);
+    }
+
+    void loadState (const juce::String& s, int number, const std::function<void (double)>& whileWaiting)
     {
         process->dropLateState (slot); // (an answer still owed is the state before this one)
         stateOwed = false;
@@ -1212,7 +1225,8 @@ public:
             return;
         // (round 192a: background patience: it is sent, in its order, and nobody waits for it)
         const auto limit = currentStatePatience() == StatePatience::background ? 0 : process->stateLimit (stateWaitMs);
-        process->ask (juce::ValueTree ("setState").setProperty ("state", s, nullptr), slot, hostrequests::Kind::loadState, limit, whileWaiting);
+        valuesCame (process->ask (juce::ValueTree ("setState").setProperty ("state", s, nullptr).setProperty ("load", number, nullptr), slot,
+                                  hostrequests::Kind::loadState, limit, whileWaiting).message);
     }
 
     // --- Round 192a: the plugin set up again: another sample rate, an export's mode and back ---
@@ -1391,6 +1405,8 @@ private:
     std::atomic<bool> stateOwed { false };   // asked for, and the answer has not come yet
     std::atomic<double> stateTookMs { 0.0 }; // how long the last answer took
     juce::WaitableEvent stateCame;
+    std::mutex valuesLock;
+    std::function<void (const juce::MemoryBlock&, int)> values; // (valuesLock)
     std::mutex setUpLock; // (round 192a: askSetUp, mostly the message thread)
     double setUpRate = 0.0;
     bool setUpOffline = false;
@@ -1401,14 +1417,15 @@ private:
 
 void SandboxProcess::takeLate (const hostrequests::Request& request, const juce::ValueTree& message)
 {
-    if (request.kind != hostrequests::Kind::readState || ! request.wanted)
+    const auto loaded = request.kind == hostrequests::Kind::loadState;
+    if ((! loaded && request.kind != hostrequests::Kind::readState) || ! request.wanted)
         return;
     // (what the plugin itself took: the time in line behind others says nothing about it)
     const auto took = now() - (request.begunMs >= 0.0 ? request.begunMs : request.askedMs);
     const std::scoped_lock l (sessionsLock);
     for (auto* s : sessions)
         if (s->slotIndex() == request.slot)
-            s->lateAnswer (message, took);
+            loaded ? s->valuesCame (message) : s->lateAnswer (message, took);
 }
 
 void SandboxProcess::setUpMoved (int slot, bool isDone, const juce::ValueTree& answer)
@@ -1595,9 +1612,17 @@ public:
         value = v;
         sendValueChangedMessageToListeners (v);
     }
-    void setLocally (float v) noexcept { value = v; } // (round 190jg: a timed change sent with the block)
+    void setLocally (float v) noexcept; // (round 190jg: a timed change sent with the block)
+    // Round 192a: the value the plugin has after state number `load` was loaded; not over a change made since that was sent
+    void setAfterLoad (float v, int load) noexcept
+    {
+        auto before = value.load();
+        if (changedAfter.load() < load)
+            value.compare_exchange_strong (before, v);
+    }
 
 private:
+    std::atomic<int> changedAfter { 0 }; // the number of states loaded when LYNX changed it last
     RemotePlugin& owner;
     const int index;
     const juce::String id, name, label;
@@ -1749,10 +1774,19 @@ public:
             remoteParams.push_back (p.get());
             addHostedParameter (std::move (p));
         }
+        // round 192a: the values after a state was loaded (this thread, or the connection's when LYNX stopped waiting). Set
+        // without a word to the listeners, as a plugin in LYNX's own process does it: nobody turned a knob
+        session->onValues ([this] (const juce::MemoryBlock& values, int load) {
+            juce::MemoryInputStream in (values, false);
+            if (load == loads.load())
+                for (std::size_t i = 0; i < remoteParams.size() && in.getNumBytesRemaining() >= 4; ++i)
+                    remoteParams[i]->setAfterLoad (in.readFloat(), load);
+        });
     }
 
     ~RemotePlugin() override
     {
+        session->onValues ({});
         forgetUnreadState (*this);
         retireSession (std::move (session)); // (never waits here: issue #159)
     }
@@ -1847,8 +1881,12 @@ public:
     void setStateInformation (const void* data, int size) override
     {
         const juce::MemoryBlock block (data, (std::size_t) juce::jmax (0, size));
-        session->loadState (block.toBase64Encoding(), stateWatch());
+        // round 192a: a change that has not gone to the plugin yet is older than this state (HostedParameterChanges has the
+        // same rule); it went out with the next block, after the state
+        pending.clear();
+        session->loadState (block.toBase64Encoding(), ++loads, stateWatch());
     }
+    int statesLoaded() const noexcept { return loads.load(); }
 
     bool stateReadFailed() const noexcept { return readFailed.load(); }
     juce::String lastKnownState() const { return session->lastState(); }
@@ -2054,6 +2092,7 @@ private:
     std::unique_ptr<SandboxSession> session;
     SandboxSession::SetUpWatch exportWatch { *session }, liveWatch { *session }; // (round 192a; the second: audio thread only)
     bool wasSetUp = false;                                                       // (audio thread only)
+    std::atomic<int> loads { 0 };                                                // (round 192a: states given to it so far)
     juce::PluginDescription description;
     bool midiIn, midiOut;
     // round 190zs (follow-up 5a): 1 / 0, or -1 = not asked yet. JUCE's VST3 host answers hasEditor() by making the plugin's
@@ -2081,9 +2120,15 @@ private:
     ParamQueue pending;
 };
 
+void RemoteParameter::setLocally (float v) noexcept
+{
+    changedAfter = owner.statesLoaded();
+    value = v;
+}
+
 void RemoteParameter::setValue (float v)
 {
-    value = v;
+    setLocally (v);
     owner.queueParameter (index, v);
 }
 
