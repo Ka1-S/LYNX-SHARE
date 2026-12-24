@@ -319,7 +319,8 @@ jobs:
       # architectures' line tables in one dSYM (lipo), whose UUIDs match the shipped binary's slices: `atos -o
       # LYNX.dSYM/Contents/Resources/DWARF/LYNX -arch arm64 -l 0x100000000 <address>` (or llvm-symbolizer --obj=... --default-arch
       # arm64) names the function AND the file and line (scripts/crash-symbols-fetch.sh unpacks it, audit-crashrank.py uses it)
-      - uses: actions/download-artifact@v8
+      - name: The two dSYMs
+        uses: actions/download-artifact@v8
         if: format('{0}', vars.LYNX_MAC_DSYM) != '0'
         with:
           pattern: macos-dsym-*
@@ -346,8 +347,8 @@ jobs:
             ditto -c -k --keepParent LYNX.dSYM LYNX-macos-universal.dSYM.zip
             ls -la LYNX-macos-universal.dSYM.zip
           elif [[ "$DSYM" == 1 ]]; then # (round 192d: 0.1.35 had none and nothing said so)
-            echo "::warning::no dSYM from the two builds, though LYNX_MAC_DSYM is not 0: the macOS crash reports of this build have no lines"
-            echo "### macOS symbols: NO dSYM (expected one)" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::no dSYM from the two builds, though LYNX_MAC_DSYM is not 0: the macOS crash reports of this build have no lines"
+            exit 1
           fi
 
       - name: Upload symbols
