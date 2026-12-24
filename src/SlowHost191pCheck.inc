@@ -1164,7 +1164,7 @@
             for (const auto count : { 2, 20 })
             {
                 // (the order: a state read after another was loaded is the new one; so is one read after a parameter's block)
-                const juce::String name = "I " + juce::String (count) + " plugins in one process: ";
+                const juce::String name = "I [guards the order, no proof of the fix: also ok before it] " + juce::String (count) + " plugins in one process: ";
                 std::vector<std::unique_ptr<juce::AudioPluginInstance>> plugins;
                 juce::String error;
                 for (int k = 0; k < count && error.isEmpty(); ++k)
@@ -1277,6 +1277,57 @@
             }
             finishSandboxTeardowns (30000);
             setPluginSandboxMode (before);
+            groupStaysTogether();
+        }
+
+        // Which process a plugin lands in does not depend on what the others are doing: it waits for its turn. Only a process
+        // that is given up on is replaced, and the new one is then the group's.
+        void groupStaysTogether()
+        {
+            using namespace lynx;
+            const auto open = [this] (double value, juce::String& error, int save = 0) {
+                return createSandboxedPlugin (*type, 48000.0, 512, stateOf (0, save, 0, value), error, "vendor:192ag");
+            };
+            // (asked for its settings without waiting for them: the process is busy with them for `save` ms)
+            const auto keepBusy = [] (juce::AudioPluginInstance& p) {
+                juce::MemoryBlock state;
+                p.getStateInformation (state); // (waits 10 s, so LYNX knows it as a slow one)
+            };
+            const juce::ScopeGuard back { [] { env ("LYNX_TEST_SILENT_MS", {}); } };
+            juce::String error;
+            {
+                auto slow = open (0.2, error, 16000);
+                check ("I a plugin joins a busy group: hosted", slow != nullptr, error);
+                if (slow != nullptr)
+                {
+                    keepBusy (*slow);
+                    const auto start = juce::Time::getMillisecondCounter();
+                    auto next = open (0.4, error);
+                    const auto waited = msSince (start);
+                    check ("I a plugin joins a busy group: it waits for its turn and runs in the group's process",
+                           next != nullptr && sandboxedPluginProcessId (*next) == sandboxedPluginProcessId (*slow) && waited > 3000.0 && waited < 12000.0,
+                           error + " after " + juce::String (waited, 0) + " ms");
+                    check ("I a plugin joins a busy group: nothing is given up on", ! isSandboxedPluginDead (*slow));
+                }
+            }
+            finishSandboxTeardowns (30000);
+            env ("LYNX_TEST_SILENT_MS", "15000");
+            {
+                auto stuck = open (0.2, error, 60000);
+                check ("I a group whose process is stuck: hosted", stuck != nullptr, error);
+                if (stuck != nullptr)
+                {
+                    keepBusy (*stuck);
+                    auto next = open (0.4, error);
+                    check ("I a group whose process is stuck: it is given up on, and the new plugin gets a new one",
+                           next != nullptr && ! isSandboxedPluginDead (*next) && isSandboxedPluginDead (*stuck)
+                               && sandboxedPluginProcessId (*next) != sandboxedPluginProcessId (*stuck), error);
+                    auto third = open (0.6, error);
+                    check ("I a group whose process is stuck: the new one is the group's from then on",
+                           next != nullptr && third != nullptr && sandboxedPluginProcessId (*third) == sandboxedPluginProcessId (*next), error);
+                }
+            }
+            finishSandboxTeardowns (30000);
         }
 
         // ---- E: the tempo display -------------------------------------------------------------------------------------
