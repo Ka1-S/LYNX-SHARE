@@ -13,6 +13,8 @@
     //  8. every control that takes a modulation source shows it: while the source hangs over it and after the drop;
     //  9. the LFO's Attack says its name;
     // 10. the Modern effect's "Fold" is the wave fold in every language, not the menus' fold / unfold;
+    // 11. the frame of the new page, behind its hidden switch (HelixPage.inc): calm for a new Helix, a section opens itself
+    //     for what is at work inside, no preset hides a value of its own;
     // and nothing is written by looking: every preset through every view, and every control pressed without a move.
     juce::String round192cCheck (juce::String& log)
     {
@@ -624,6 +626,288 @@
                     changed.add (u8 (bank[(std::size_t) preset].name));
             }
             check ("looking at " + juce::String ((int) bank.size()) + " presets writes nothing", ! bank.empty() && changed.isEmpty(), changed.joinIntoString (", "));
+        }
+        // ---- 11. the new page's frame (HelixPage.inc), behind its hidden switch
+        {
+            using View = helixcards::PageView;
+            const auto undoSteps = [&offline] { return offline.getUndoStepCount(); };
+            // the shown control of a parameter: a knob or a box, or its menu, button or square
+            const auto shown = [&] (juce::Component& page, int index) {
+                return find (page, [knob = "helix." + juce::String (index), choice = "helixpick." + juce::String (index)] (juce::Component& c) {
+                    return c.getComponentID() == knob || c.getComponentID() == choice;
+                });
+            };
+            const auto loadPreset = [&offline] (int preset) {
+                offline.editSong ([preset] (Song& s) {
+                    ChannelDef c;
+                    c.instrument = InstrumentKind::helix;
+                    c.name = "Helix";
+                    c.mixerTrack = s.channels[0].mixerTrack;
+                    c.modelParams = helixDefaults();
+                    if (auto loaded = preset >= 0 ? banks::withPreset (c, preset) : std::nullopt)
+                        c = *loaded;
+                    s.channels[0] = c;
+                    s.automations.clear();
+                    s.midiLinks.clear();
+                }, false);
+                offline.dispatchPendingMessages();
+            };
+            const auto pressAll = [&] (juce::Component& root) {
+                std::function<void (juce::Component&)> press = [&] (juce::Component& c) {
+                    for (int i = 0; i < c.getNumChildComponents(); ++i)
+                    {
+                        auto* child = c.getChildComponent (i);
+                        if (child->isVisible() && child->getComponentID().startsWith ("helix."))
+                            drag (*child, centre (*child), {});
+                        press (*child);
+                    }
+                };
+                press (root);
+            };
+            // every view: the pages, the sources, both filters, the modulators
+            std::vector<View> views;
+            for (int i = 0; i < 8; ++i)
+                views.push_back ({ 0, i, i % 2, i % 7, false });
+            views.push_back ({ 1, 0, 0, 0, false });
+            views.push_back ({ 2, 0, 0, 3, false });
+            // what stands behind "More..." in each, with a value other than the default's
+            struct Behind
+            {
+                View view;
+                std::vector<std::pair<int, double>> values;
+            };
+            std::vector<Behind> behind;
+            for (int k = 0; k < 3; ++k)
+                behind.push_back ({ { 0, k, 0, 0, false }, { { w::oscIndex (k, w::osc::effect1), 0.3 }, { w::oscIndex (k, w::osc::effect2), 0.3 },
+                                                             { w::warpModeIndex (k), 3.0 }, { w::warpAmountIndex (k), 0.4 } } });
+            for (int k = 0; k < 2; ++k)
+                behind.push_back ({ { 0, 0, k, 0, false }, { { F (k, w::flt::circuitLpHp), 1.0 }, { F (k, w::flt::drive), 6.0 }, { w::routing, 1.0 } } });
+            behind.push_back ({ { 0, 0, 0, 0, false }, { { X (w::ext::unisonWidth), 0.5 }, { X (w::ext::unisonBlend), 0.5 }, { X (w::ext::unisonStack), 1.0 } } });
+            for (int k = 0; k < 3; ++k)
+                behind.push_back ({ { 1, 0, 0, k, false }, { { w::envBase (k) + w::env::attackSlope, 0.25 }, { w::envBase (k) + w::env::decaySlope, 0.25 },
+                                                             { w::envBase (k) + w::env::releaseSlope, 0.25 }, { w::envBase (k) + w::env::loopMode, 1.0 } } });
+            for (int k = 0; k < 2; ++k)
+                behind.push_back ({ { 2, 0, 0, 3 + k, false }, { { w::lfoBase (k) + w::lfo::shaping, 0.4 }, { w::lfoBase (k) + w::lfo::phase, 90.0 },
+                                                                 { w::lfoBase (k) + w::lfo::attack, 1.0 } } });
+            behind.push_back ({ { 0, 0, 0, 0, false }, { { w::macroIndex (4), 0.5 }, { w::macroIndex (7), 0.5 } } });
+
+            // the switch: off, today's page; on, the new one; the card is the same with both
+            load ({});
+            helixcards::showAllControls (false);
+            helixcards::useNewPage (false);
+            auto today = makePage();
+            auto card = makeCard();
+            const auto cardToday = shot (*card);
+            check ("11 without the switch the window shows today's page", named (*today, "HelixPanel") != nullptr && ! helixcards::showPage (*today, {}));
+            today.reset();
+            helixcards::useNewPage (true);
+            card = makeCard();
+            check ("11 the card does not change with the switch", differing (cardToday, shot (*card)) == 0);
+            card.reset();
+            loadPreset (-1);
+            auto page = makePage();
+            check ("11 with it the window shows the new page", named (*page, "HelixPanel") == nullptr && helixcards::showPage (*page, {}) && page->getWidth() == 1016 && page->getHeight() == 536,
+                   page->getBounds().toString());
+
+            // a new Helix is calm: nothing behind "More..." shows
+            {
+                juce::StringArray open, closed;
+                for (const auto& b : behind)
+                {
+                    helixcards::showPage (*page, b.view);
+                    for (const auto& [index, v] : b.values)
+                        if (shown (*page, index) != nullptr)
+                            open.add (nameOf (index));
+                    auto more = b.view;
+                    more.more = true;
+                    helixcards::showPage (*page, more);
+                    for (const auto& [index, v] : b.values)
+                        if (shown (*page, index) == nullptr)
+                            closed.add (nameOf (index));
+                }
+                check ("11 a new Helix shows nothing of More...", open.isEmpty(), open.joinIntoString (", "));
+                check ("11 More... shows it", closed.isEmpty(), closed.joinIntoString (", "));
+                helixcards::showAllControls (true);
+                closed.clear();
+                for (const auto& b : behind)
+                {
+                    helixcards::showPage (*page, b.view);
+                    for (const auto& [index, v] : b.values)
+                        if (shown (*page, index) == nullptr)
+                            closed.add (nameOf (index));
+                }
+                helixcards::showAllControls (false);
+                check ("11 Show all controls shows it", closed.isEmpty(), closed.joinIntoString (", "));
+            }
+            // what is at work opens its section: another value, automation, a controller link, a modulation
+            {
+                juce::StringArray hidden;
+                for (const auto& b : behind)
+                    for (const auto& [index, v] : b.values)
+                        for (int how = 0; how < 4; ++how)
+                        {
+                            const auto row = w::targetOfParam (index);
+                            if (how == 3 && row < 0)
+                                continue;
+                            loadPreset (-1);
+                            offline.editSong ([&, index = index, v = v] (Song& s) {
+                                const AutomationTarget target { AutomationTargetKind::channelParam, 0, 0, index };
+                                if (how == 0)
+                                    s.channels[0].modelParams[(std::size_t) index] = (float) v;
+                                else if (how == 1)
+                                {
+                                    Automation a;
+                                    a.target = target;
+                                    s.automations.push_back (a);
+                                }
+                                else if (how == 2)
+                                    s.midiLinks.push_back (MidiLink (20, -1, target));
+                                else
+                                    s.channels[0].modelParams[(std::size_t) w::cellIndex (row, w::src::lfo1)] = 0.37f;
+                            }, false);
+                            offline.dispatchPendingMessages();
+                            auto fresh = makePage();
+                            helixcards::showPage (*fresh, b.view);
+                            static const char* ways[4] { "changed", "automated", "linked", "modulated" };
+                            if (shown (*fresh, index) == nullptr)
+                                hidden.add (nameOf (index) + " " + ways[how]);
+                        }
+                loadPreset (-1);
+                check ("11 a section opens itself for what is at work inside", hidden.isEmpty(), hidden.joinIntoString (", "));
+            }
+            // a way through the default does not shut the section under the mouse
+            {
+                const auto index = w::oscIndex (0, w::osc::effect2);
+                offline.editSong ([index] (Song& s) { s.channels[0].modelParams[(std::size_t) index] = 0.3f; }, false);
+                offline.dispatchPendingMessages();
+                auto fresh = makePage();
+                const bool before = shown (*fresh, index) != nullptr;
+                offline.editSong ([index] (Song& s) { s.channels[0].modelParams[(std::size_t) index] = 0.0f; }, false);
+                offline.dispatchPendingMessages();
+                check ("11 it stays open at the way through the default", before && shown (*fresh, index) != nullptr);
+            }
+            // names and values of a row on one line; nothing over another control, nothing outside the page
+            {
+                loadPreset (-1);
+                auto fresh = makePage();
+                helixcards::showPage (*fresh, {});
+                const auto sameLine = [&] (int a, int b) {
+                    auto *one = shown (*fresh, a), *two = shown (*fresh, b);
+                    return one != nullptr && two != nullptr && one->getY() == two->getY() && one->getHeight() == two->getHeight();
+                };
+                check ("11 Volume and Transpose, Frequency and Resonance stand on one line",
+                       sameLine (w::volume, w::transpose) && sameLine (F (0, w::flt::freq), F (0, w::flt::res)));
+                juce::StringArray bad;
+                for (const auto& type : { 0.0, 4.0 }) // (Lowpass; Morph with its third knob)
+                    for (const double poly : { 1.0, 0.0 })
+                        for (const bool all : { false, true })
+                        {
+                            offline.editSong ([&, type = type] (Song& s) {
+                                s.channels[0].modelParams[(std::size_t) F (0, w::flt::type)] = s.channels[0].modelParams[(std::size_t) F (1, w::flt::type)] = (float) type;
+                                s.channels[0].modelParams[(std::size_t) w::monoPoly] = (float) poly;
+                            }, false);
+                            offline.dispatchPendingMessages();
+                            helixcards::showAllControls (all);
+                            for (auto v : views)
+                                for (const bool more : { false, true })
+                                {
+                                    v.more = more;
+                                    helixcards::showPage (*fresh, v);
+                                    std::vector<juce::Component*> solid;
+                                    for (auto* c : fresh->getChildren())
+                                    {
+                                        const auto kind = juce::String (typeid (*c).name());
+                                        if (! c->isVisible() || kind.contains ("Pick") || kind.contains ("Tab")) // (a square stands on its row, a handle beside its knob)
+                                            continue;
+                                        if (! fresh->getLocalBounds().contains (c->getBounds()) || c->getBounds().isEmpty())
+                                            bad.addIfNotAlreadyThere (c->getComponentID() + " outside");
+                                        for (auto* other : solid)
+                                            if (other->getBounds().intersects (c->getBounds()))
+                                                bad.addIfNotAlreadyThere (c->getComponentID() + " over " + other->getComponentID());
+                                        solid.push_back (c);
+                                    }
+                                }
+                        }
+                helixcards::showAllControls (false);
+                check ("11 no control over another", bad.isEmpty(), bad.joinIntoString (", "));
+            }
+            // looking writes nothing: every preset, every page and source, More open and closed, all controls, every knob pressed
+            // without a move. And no preset hides a value of its own
+            {
+                const auto& bank = banks::bankOf (InstrumentKind::helix);
+                const auto normal = helixDefaults();
+                juce::StringArray changed, hidden;
+                for (int preset = 0; preset < (int) bank.size(); ++preset)
+                {
+                    loadPreset (preset);
+                    const auto before = allStored();
+                    const auto steps = undoSteps();
+                    auto fresh = makePage();
+                    std::set<int> seen;
+                    for (const bool all : { false, true })
+                    {
+                        helixcards::showAllControls (all);
+                        for (auto v : views)
+                            for (const bool more : { false, true })
+                            {
+                                v.more = more;
+                                helixcards::showPage (*fresh, v);
+                                if (! all && ! more)
+                                    for (auto* c : fresh->getChildren())
+                                        if (c->isVisible() && c->getComponentID().startsWith ("helix"))
+                                            seen.insert (c->getComponentID().fromFirstOccurrenceOf (".", false, false).getIntValue());
+                                if (all != more)
+                                    (void) shot (*fresh);
+                                if (all && more)
+                                    pressAll (*fresh);
+                                offline.dispatchPendingMessages();
+                            }
+                    }
+                    helixcards::showAllControls (false);
+                    const auto name = u8 (bank[(std::size_t) preset].name);
+                    if (allStored() != before || undoSteps() != steps)
+                        changed.add (name);
+                    // the envelopes and filters the ten views leave out
+                    for (int i = 0; i < 7; ++i)
+                    {
+                        helixcards::showPage (*fresh, { 0, 0, i % 2, i, false });
+                        for (auto* c : fresh->getChildren())
+                            if (c->isVisible() && c->getComponentID().startsWith ("helix"))
+                                seen.insert (c->getComponentID().fromFirstOccurrenceOf (".", false, false).getIntValue());
+                    }
+                    const auto& state = before.first;
+                    const auto value = [&state, &normal] (int index) { return index < (int) state.size() ? state[(std::size_t) index] : normal[(std::size_t) index]; };
+                    for (const auto& p : helixEngineParams())
+                    {
+                        if (std::abs (value (p.index) - normal[(std::size_t) p.index]) <= 1.0e-5f * std::max (1.0f, std::abs (normal[(std::size_t) p.index])) || seen.count (p.index) > 0)
+                            continue;
+                        // values that have no effect as they stand, or stand on the page under another name
+                        bool known = p.index == w::hiQ || p.index == X (w::ext::unisonCount) || p.index == w::ext3Base + w::ext3::sampleClean // (one Voices value: step 3)
+                                     || p.index == w::monoPoly || p.index == w::subTranspose || p.index == w::polyVoices || p.index == w::glide
+                                     || p.index == w::unisonVoices || p.index == w::unisonAmount;
+                        for (int k = 0; k < 2; ++k)
+                        {
+                            known = known || p.index == X (w::ext::filterType + k) || p.index == X (w::ext::lfoDraw + k) || p.index == w::lfoBase (k) + w::lfo::type
+                                    || p.index == w::lfoBase (k) + (value (w::lfoBase (k) + w::lfo::sync) > 0.5f ? w::lfo::rate : w::lfo::syncedRate);
+                            for (const int field : { w::flt::type, w::flt::slope, w::flt::morph, w::flt::circuitLpHp, w::flt::circuitBpNoMo })
+                                known = known || p.index == F (k, field);
+                        }
+                        // (an effect that is off, a sample that is not there)
+                        for (const auto& [on, last] : { std::pair<int, int> { X (w::ext::distOn), X (w::ext::distMix) }, { X (w::ext::chorusOn), X (w::ext::chorusMix) },
+                                                        { X (w::ext::delayOn), X (w::ext::delayMix) }, { X (w::ext::reverbOn), X (w::ext::reverbMix) },
+                                                        { w::ext2Base + w::ext2::shiftOn, w::ext2Base + w::ext2::shiftMix }, { w::ext2Base + w::ext2::eqOn, w::ext2Base + w::ext2::eqHigh },
+                                                        { w::ext2Base + w::ext2::mbOn, w::ext2Base + w::ext2::mbGain } })
+                            known = known || (p.index > on && p.index <= last && value (on) < 0.5f);
+                        known = known || (before.second.empty() && ((p.index > w::ext2Base + w::ext2::sampleOn && p.index <= w::ext2Base + w::ext2::sampleWarpAmount) || p.index >= w::ext3Base));
+                        if (! known)
+                            hidden.add (name + ": " + nameOf (p.index));
+                    }
+                }
+                check ("11 looking at " + juce::String ((int) bank.size()) + " presets on the new page writes nothing", bank.size() >= 27 && changed.isEmpty(), changed.joinIntoString (", "));
+                check ("11 no preset hides a value of its own", hidden.isEmpty(), hidden.joinIntoString (", "));
+            }
+            page.reset();
+            helixcards::useNewPage (false);
         }
         i18n::apply (languageWas);
         return result;
