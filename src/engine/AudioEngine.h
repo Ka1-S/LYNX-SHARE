@@ -1635,6 +1635,9 @@ public:
     // length and adding up to the mix, group effects and multi-output inserts in "one per mixer insert", the delay
     // compensation's trim on and off. "OK (...)" or "ERROR ...". `log` receives a line per check.
     static juce::String exportParitySelfTest (const std::function<void (const juce::String&)>& log = {});
+    // (its part 4, round 192a) the end and the start of a real-time export, a loop region switched on during a take and the end
+    // of a Pattern mode take, each made to land inside one block of the device callback: what went wrong
+    static juce::StringArray insideBlockChecks (Song song, const juce::File& folder, const std::function<void (const juce::String&)>& say);
     // Round 190ub (issue #371): armed inserts record the audio routed into them with no input device, each take equal to its
     // insert's export and placed to the sample (src/engine/InsertRecord190ubTest.cpp; --round190ubtest, --selftest "round190ub")
     static juce::String insertRecord190ubSelfTest (const std::function<void (const juce::String&)>& log = {});
@@ -1752,6 +1755,11 @@ private:
     // position requests (Rewind, a seek), so the self-test can make the UI's start land exactly there; nullptr otherwise
     std::atomic<void (*) (void*)> afterPositionRequests { nullptr };
     void* afterPositionRequestsContext = nullptr;
+    // Round 192a (the same self-test): called on the audio thread inside a part of a device block, so that a stop or a start
+    // of the UI can be made to land exactly there; nullptr otherwise. 1: the callback has just read whether the song plays;
+    // 2: the rack is about to render the part. (the context is set before the function)
+    std::atomic<void (*) (void*, int)> insideBlock { nullptr };
+    void* insideBlockContext = nullptr;
     std::vector<UnitLoad> heaviestUnits;
     dropouts::Log dropoutLog;
     juce::String unitDisplayName (std::uint32_t unit) const; // core/Dropouts.h unit → "Kick", "Insert 2 / 1 Serum"

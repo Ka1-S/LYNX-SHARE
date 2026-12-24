@@ -10906,6 +10906,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
         // `playing`, so it is visible now) applies before this part plays, not one block late
         if (playing && ! std::exchange (requestsTakenWhilePlaying, true))
             takePositionRequests();
+        if (auto* hook = insideBlock.load (std::memory_order_acquire); hook != nullptr) // (round 192a, the self-test only)
+            hook (insideBlockContext, 1);
         const auto tps = transport.ticksPerSample();
         // Song mode: the loop region, or else the whole song (back to the start at its end, like FL)
         // (while audio takes record in Song mode without a loop region, the song plays on past its end instead of
@@ -11044,6 +11046,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
         transport.callbackOffset.store (done, std::memory_order_relaxed);
         transport.callbackPlaying.store (playing, std::memory_order_relaxed); // (round 190hn: the rack plays what this part plays)
         transport.renderedBpm.store (0.0, std::memory_order_relaxed); // (the rack says it, if it runs)
+        if (auto* hook = insideBlock.load (std::memory_order_acquire); hook != nullptr) // (round 192a, the self-test only)
+            hook (insideBlockContext, 2);
         transport.inDeviceCallback.store (true, std::memory_order_relaxed);
         player.audioDeviceIOCallbackWithContext (inputs.data(), numInputChannels, outputs.data(), numOutputChannels, n, context);
         transport.inDeviceCallback.store (false, std::memory_order_relaxed);
