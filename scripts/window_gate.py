@@ -15,6 +15,9 @@ Rules (a FAIL blocks the release; a LOOK is for the release round's eyes, with t
   LOOK  size changed; pixels changed (only windows whose hash is the same in both runs of each build: animated ones are
         not compared); a new window
 Wall times are listed, never judged (they depend on the machine's load; instructions are exact on Linux).
+The second line says in how many windows instructions were compared: 0 on a machine without an instruction counter (round
+192d: such a run judges missing and empty windows only). --no-instructions leaves them out where the two builds are not
+built alike (a package with link-time optimisation against a build without).
 """
 import argparse
 import sys
@@ -58,12 +61,14 @@ def main():
     p.add_argument("--head", nargs="+", required=True)
     p.add_argument("--base", nargs="+", required=True)
     p.add_argument("--label", default="")
+    p.add_argument("--no-instructions", action="store_true")
     a = p.parse_args()
     heads = [read(f) for f in a.head]
     bases = [read(f) for f in a.base]
     pairs = list(zip(heads, bases)) or [(heads[0], bases[0])]
     names = sorted(set().union(*[set(b) for b in bases]) | set().union(*[set(h) for h in heads]))
     fails, looks, lines = [], [], []
+    measured = 0
 
     def stable_hash(runs, name):
         hs = {r[name]["hash"] for r in runs if name in r}
@@ -85,8 +90,12 @@ def main():
             fails.append(f"FAIL {name}: opens nothing now (the baseline opened {b0['width']} x {b0['height']})")
             continue
         verdicts = []
+        if not a.no_instructions and all(r[name]["second_instr"] > 0 for r in heads + bases):
+            measured += 1
         for key, rel, absolute, kind in (("second_instr", 0.03, 1_000_000, "FAIL"), ("paint_instr", 0.03, 500_000, "FAIL"),
                                          ("first_instr", 0.10, 1_000_000, "LOOK")):
+            if a.no_instructions:
+                break
             if all(grew(h[name][key], b[name][key], rel, absolute) for h, b in pairs if name in h and name in b):
                 worst = min(h[name][key] / b[name][key] - 1 for h, b in pairs if name in h and name in b and b[name][key] > 0)
                 msg = f"{kind} {name}: {key} +{worst * 100:.1f} % ({b0[key]:,} -> {h0[key]:,})"
@@ -101,7 +110,8 @@ def main():
                      f"{b0['paint_instr']:,} | {h0['paint_instr']:,} | {b0['second_ms']:.1f} | {h0['second_ms']:.1f} | "
                      f"{'same' if hb and hh and hb == hh else ('animated' if not (hb and hh) else 'changed')} |")
     title = f"## Window gate {a.label}".rstrip()
-    md = [title, "", f"windows: baseline {len(bases[0])}, head {len(heads[0])}; FAIL {len(fails)}, LOOK {len(looks)}", ""]
+    md = [title, "", f"windows: baseline {len(bases[0])}, head {len(heads[0])}; FAIL {len(fails)}, LOOK {len(looks)}; "
+          f"instructions compared in {measured} of {len(lines)}", ""]
     md += [f"- {x}" for x in fails + looks] + [""]
     md += ["| Window | Size | 2nd open instr (base) | (head) | paint instr (base) | (head) | 2nd ms (base) | (head) | pixels |",
            "|---|---|---:|---:|---:|---:|---:|---:|---|"] + lines
