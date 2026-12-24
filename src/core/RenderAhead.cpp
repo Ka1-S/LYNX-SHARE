@@ -703,8 +703,7 @@ bool RenderAhead::engage (const RackState& state, const Block& b) noexcept
     aheadAck.store (&state, std::memory_order_release);
     jobBlock = b;
     jobRecording = liveInput != nullptr && liveInput->recording.load (std::memory_order_relaxed);
-    jobLinear = liveInput != nullptr && liveInput->linearSong.load (std::memory_order_relaxed);
-    jobPatternOrigin = liveInput != nullptr ? liveInput->patternOrigin.load (std::memory_order_relaxed) : -1.0;
+    jobFlags = b.flags;
     model = *b.model;
     if (b.model->markers != nullptr)
     {
@@ -892,8 +891,7 @@ void RenderAhead::renderJob (Entry& entry, const RackState& state, double startT
 {
     ahead->setWorkerPool (useWorkers ? pool : nullptr);
     aheadInput->recording.store (jobRecording, std::memory_order_relaxed);
-    aheadInput->linearSong.store (jobLinear, std::memory_order_relaxed);
-    aheadInput->patternOrigin.store (jobPatternOrigin, std::memory_order_relaxed);
+    ahead->setPlayFlags (jobFlags);
     ahead->setTransportOptions (jobBlock.playTruncated, jobBlock.resetPlugins, jobBlock.userJumps);
     ahead->setTempoOverride (0.0);
     entry.block.chunks = 0;
@@ -1344,6 +1342,7 @@ void RenderAhead::account (double wallNs, double cpuNs, int samples, bool playin
 void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Block& b, float* left, float* right, LiveEventQueue* liveQueue,
                                 MeterBank* meters, LiveEventQueue* moreLive) noexcept
 {
+    live.setPlayFlags (b.flags); // (round 192a: every live part of this block)
 
     counters.blocks.fetch_add (1, std::memory_order_relaxed);
     if (targets != nullptr)
@@ -1515,9 +1514,7 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
     // the transport options and the input's flags the ahead part renders with: a change waits for a sync
     {
         const auto recording = liveInput != nullptr && liveInput->recording.load (std::memory_order_relaxed);
-        const auto linear = liveInput != nullptr && liveInput->linearSong.load (std::memory_order_relaxed);
-        const auto origin = liveInput != nullptr ? liveInput->patternOrigin.load (std::memory_order_relaxed) : -1.0;
-        if (recording != jobRecording || linear != jobLinear || origin != jobPatternOrigin || b.playTruncated != jobBlock.playTruncated
+        if (recording != jobRecording || b.flags != jobFlags || b.playTruncated != jobBlock.playTruncated
             || b.resetPlugins != jobBlock.resetPlugins || (m != nullptr && ! (*m == lastModel)))
             drain.store (true, std::memory_order_release);
     }

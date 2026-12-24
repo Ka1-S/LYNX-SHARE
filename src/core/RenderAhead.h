@@ -133,6 +133,7 @@ struct Block
     int sideTrack = -1;           // the side-chain bus's insert (live)
     int captureTrack = -1;        // an insert the audio editor records (live)
     bool metering = true;         // false: an export through the graph (no render-ahead)
+    LiveInput::PlayFlags flags;   // (round 192a) how the song goes on at its end, as the callback read it for this block
 };
 
 // Counters for the tests, perfbench and the CPU panel (audio thread writes, any thread reads)
@@ -395,8 +396,8 @@ private:
     int nextDone = 0;
     std::atomic<bool> modelStop { true }; // nothing past the last planned block can be foreseen
     renderahead::Block jobBlock;      // the transport options of the jobs
-    bool jobRecording = false, jobLinear = false;
-    double jobPatternOrigin = -1.0;
+    bool jobRecording = false;
+    LiveInput::PlayFlags jobFlags;
 
     // snapshots: the callback's (live) state, the one the ahead renderer uses, the one waiting for a sync
     const RackState* liveState = nullptr;

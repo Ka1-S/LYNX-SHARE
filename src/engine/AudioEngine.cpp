@@ -10901,30 +10901,43 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             n = juce::jmin (n, linkStart - done);
         else if (linkStart >= 0 && done == linkStart)
             transport.playing.store (true, std::memory_order_relaxed);
-        const auto playing = transport.playing.load (std::memory_order_acquire);
+        // Round 192a: whether the song plays and how it goes on at its end belong together. A stop turns `playing` off first
+        // and lets the song end again after it; a start does it the other way round. So: the flags, `playing`, the flags
+        // again until they are the same — a part that still plays has the flags it played with, and one that sees the new
+        // flags sees the stop. (After four tries, which takes a UI that changes them all the time, the order alone holds
+        // for a stop.) The rack plays the part with what is read here (LiveInput::block).
+        LiveInput::PlayFlags flags;
+        auto playing = false;
+        for (int attempt = 0;; ++attempt)
+        {
+            flags = liveInput.playFlags();
+            playing = transport.playing.load (std::memory_order_seq_cst); // (seq_cst: with callbackBusy, see holdForExport)
+            if (auto* hook = insideBlock.load (std::memory_order_acquire); hook != nullptr) // (the self-test only)
+                hook (insideBlockContext, 1);
+            if (attempt == 3 || liveInput.playFlags() == flags)
+                break;
+        }
+        liveInput.block = flags;
         // (round 190hn) playback started after the requests were taken: the start's position request (stored before
         // `playing`, so it is visible now) applies before this part plays, not one block late
         if (playing && ! std::exchange (requestsTakenWhilePlaying, true))
             takePositionRequests();
-        if (auto* hook = insideBlock.load (std::memory_order_acquire); hook != nullptr) // (round 192a, the self-test only)
-            hook (insideBlockContext, 1);
         const auto tps = transport.ticksPerSample();
         // Song mode: the loop region, or else the whole song (back to the start at its end, like FL)
         // (while audio takes record in Song mode without a loop region, the song plays on past its end instead of
         // starting over: the take stays one piece, as in Pro Tools / Nuendo; round 163)
         // (punching on the loop region: the region is not looped either, playback runs on into the post-roll)
-        const auto linear = liveInput.linearSong.load (std::memory_order_relaxed);
-        const auto throughRegion = liveInput.noLoopRegion.load (std::memory_order_relaxed);
-        const auto loop = playbackLoop (transport.songMode.load (std::memory_order_relaxed),
-                                        throughRegion ? 0.0 : transport.loopStart.load (std::memory_order_relaxed),
-                                        throughRegion ? 0.0 : transport.loopEnd.load (std::memory_order_relaxed),
-                                        linear ? 0.0 : transport.songEnd.load (std::memory_order_relaxed),
+        // (round 192a: the region's ends once too; read again below, a region changed in between sent the song to the marker)
+        const auto regionStart = flags.throughRegion ? 0.0 : transport.loopStart.load (std::memory_order_relaxed);
+        const auto regionEnd = flags.throughRegion ? 0.0 : transport.loopEnd.load (std::memory_order_relaxed);
+        const auto loop = playbackLoop (transport.songMode.load (std::memory_order_relaxed), regionStart, regionEnd,
+                                        flags.linear ? 0.0 : transport.songEnd.load (std::memory_order_relaxed),
                                         transport.songStart.load (std::memory_order_relaxed));
         const auto loopStart = loop.start, loopEnd = loop.end;
         const auto looping = playing && loop.active() && tps > 0.0;
 
         // without the loop region, the song's end goes back to FL's "Loop" marker (else the start)
-        const auto regionOn = ! throughRegion && transport.loopEnd.load (std::memory_order_relaxed) > transport.loopStart.load (std::memory_order_relaxed);
+        const auto regionOn = regionEnd > regionStart;
         const auto songWrap = regionOn ? loopStart : juce::jlimit (loopStart, juce::jmax (loopStart, loopEnd - 1.0), (double) rtMarkers.wrapTo);
 
         if (looping)

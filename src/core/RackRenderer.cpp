@@ -4219,13 +4219,13 @@ void RackRenderer::clearOverriddenValues() noexcept
 }
 
 // Round 190gh (B7): where the song is for its automation and tempo: within the song (the transport wraps at its end),
-// except while it plays on past its end (a real-time bounce, a linear recording: liveInput's linearSong), where the
+// except while it plays on past its end (a real-time bounce, a linear recording: PlayFlags::linear), where the
 // values hold as the song ended them — as an export's tail does — instead of starting over from the song's start.
 namespace
 {
-double linearSongTick (const LiveInput* liveInput, double startTick, double length) noexcept
+double linearSongTick (bool linear, double startTick, double length) noexcept
 {
-    if (liveInput != nullptr && liveInput->linearSong.load (std::memory_order_relaxed))
+    if (linear)
         return std::max (0.0, startTick);
     return std::fmod (std::max (0.0, startTick), length);
 }
@@ -4294,7 +4294,7 @@ void RackRenderer::updateAutomation (const RackState& state, double startTick) n
         else
         {
             const auto length = (double) std::max<std::int64_t> (1, state.schedule.songLength);
-            const auto tick = linearSongTick (liveInput, startTick, length);
+            const auto tick = linearSongTick (playFlags.linear, startTick, length);
 
             // inside a clip of the pattern: its events; after one: the value it ended with; before the first:
             // no value (the target's own). Depends only on the position, like automation clips.
@@ -4388,7 +4388,7 @@ void RackRenderer::updateAutomation (const RackState& state, double startTick) n
     }
 
     const auto length = (double) std::max<std::int64_t> (1, state.schedule.songLength);
-    const auto tick = linearSongTick (liveInput, startTick, length);
+    const auto tick = linearSongTick (playFlags.linear, startTick, length);
     // round 190tk (FL's automation timing, prototype): the FL tick this piece is in; the clip that plays at its start is
     // read at its end, and the value holds for the whole tick (process() cuts the pieces at FL's ticks)
     auto selectTick = tick, evalTick = -1.0;
@@ -4494,7 +4494,7 @@ void RackRenderer::planSubPoints (const RackState& state, std::int64_t pos, int 
     {
         const auto at = (int) (g - pos);
         const auto startTick = base + (double) (done + at) * tps; // (the old law's piece there started at this tick)
-        const auto tick = linearSongTick (liveInput, startTick + 1.0e-6, length);
+        const auto tick = linearSongTick (playFlags.linear, startTick + 1.0e-6, length);
         auto* v = subValues.data() + (std::size_t) (subCount + 1) * RackState::maxAutomations; // (row 0: the piece's own)
         for (const auto a : state.splitSlots)
         {
@@ -4897,7 +4897,7 @@ void RackRenderer::queueTimedPluginParams (const RackState& state, double startT
         }
 
         const auto valueAt = [&] (int sample) noexcept {
-            const auto tick = linearSongTick (liveInput, startTick + sample * tps + 1.0e-6, length);
+            const auto tick = linearSongTick (playFlags.linear, startTick + sample * tps + 1.0e-6, length);
             if (lane != nullptr)
                 return song.automations[(std::size_t) a].valueAt (tick);
             const auto v = automationValueAt (state, a, std::max (0.0, tick - lagTicks));
@@ -7248,7 +7248,7 @@ void RackRenderer::planTempoSegments (const RackState& state, double startTick, 
     const auto length = (double) std::max<std::int64_t> (1, state.schedule.songLength);
     const TempoClipsView clips { &state.song.playlist.vec(), &state.tempoClipIndex };
     const auto tempoAtTick = [&] (double t) {
-        const auto x = songMode ? linearSongTick (liveInput, t, length) : std::max (0.0, t);
+        const auto x = songMode ? linearSongTick (playFlags.linear, t, length) : std::max (0.0, t);
         return (songMode && ! state.tempoClipIndex.empty() ? tempomap::tempoAtIn (state.song, clips, x) : tempomap::tempoAt (state.song, x)) * playSpeed;
     };
     auto j = std::floor (startTick / T + 1.0e-9); // (the FL tick the block starts in)
@@ -7292,6 +7292,8 @@ void RackRenderer::process (const RackState* state,
     const ScopedHostTimeline timelineScope (ownTimeline); // (round 190gq: a renderer ahead of the song has its own play head)
     const UnitTimer timer (countsAudio && profiling.load (std::memory_order_relaxed), units->processNs);
     times->processCalls.store (++processCount, std::memory_order_relaxed); // (round 190zk: the slots' sleep marks)
+    if (! playFlagsGiven) // (round 192a: once, before anything uses them)
+        playFlags = liveInput != nullptr ? liveInput->playFlags() : LiveInput::PlayFlags {};
     if (countsAudio && profiling.load (std::memory_order_relaxed))
         units->processedSamples.fetch_add ((std::uint64_t) std::max (0, numSamples), std::memory_order_relaxed);
     std::memset (left, 0, sizeof (float) * (std::size_t) numSamples);
@@ -7524,7 +7526,7 @@ void RackRenderer::process (const RackState* state,
         const auto length = (double) std::max<std::int64_t> (1, state->schedule.songLength);
         // round 190xz (audit P8): over the snapshot's tempo clips only (tempomap::tempoAtIn over tempomap::tempoClips is
         // tempoAt); tempoAt read every playlist clip at every block: ~10,000 instructions a block in Thief (1,495 clips)
-        const auto at = songMode ? linearSongTick (liveInput, startTick, length) : std::max (0.0, startTick);
+        const auto at = songMode ? linearSongTick (playFlags.linear, startTick, length) : std::max (0.0, startTick);
         ownBpm = songMode ? tempomap::tempoAtIn (state->song, TempoClipsView { &state->song.playlist.vec(), &state->tempoClipIndex }, at)
                           : tempomap::tempoAt (state->song, at);
     }
@@ -8213,7 +8215,7 @@ void RackRenderer::followClipsNow (const RackState& state, double startTick, dou
                 return -1;
         return x.state->instruments[(std::size_t) channel]->clipKeySounding (key);
     };
-    const auto wrap = liveInput == nullptr || ! liveInput->linearSong.load (std::memory_order_relaxed);
+    const auto wrap = ! playFlags.linear;
     if (followClipsAt (state.song, startTick, tps, events, state.schedule.songLength, wrap, sounding, &context) > 0)
         events.sortByOffset();
 }
@@ -8632,8 +8634,8 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
         if (liveInput != nullptr && song.mode == PlayMode::song)
         {
             run.live = true;
-            run.noLoopRegion = liveInput->noLoopRegion.load (std::memory_order_relaxed);
-            run.runsOn = liveInput->linearSong.load (std::memory_order_relaxed) || (! song.loopPlays() && ! songwrap::arranged (song));
+            run.noLoopRegion = playFlags.throughRegion;
+            run.runsOn = playFlags.linear || (! song.loopPlays() && ! songwrap::arranged (song));
         }
         const auto position = hostPositionTick (song, startTick, state.schedule.songLength, run);
         // (issue #356: the position went back since this renderer's playback started, a wrap; HostTimeline::tickLate. Not
@@ -8685,7 +8687,7 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
     {
         launchersRunning = true;
         const auto tps = ticksPerSample (bpm, sampleRate);
-        const auto wrap = liveInput == nullptr || ! liveInput->linearSong.load (std::memory_order_relaxed);
+        const auto wrap = ! playFlags.linear;
         if (state.clipLauncher != nullptr)
         {
             if (runningLauncher == nullptr)
@@ -8733,7 +8735,7 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
     {
         if (songPlaying)
         {
-            const auto wrap = liveInput == nullptr || ! liveInput->linearSong.load (std::memory_order_relaxed);
+            const auto wrap = ! playFlags.linear;
             scheduleSong (song, startTick, numSamples, ticksPerSample (bpm, sampleRate), events, resumeAudio, &state.schedule, wrap, chaseNotes, fill);
             if (resumeRestretched && ! resumeAudio) // (round 190un: a channel built anew from its new stretch while its clips play)
                 scheduleResumedAudio (song, state.restretched, startTick, numSamples, ticksPerSample (bpm, sampleRate), events, &state.schedule, wrap);
@@ -8766,7 +8768,7 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
         const auto& pattern = song.patterns[(std::size_t) patternIndex];
         schedulePatternLoop (pattern, pattern.effectiveLength (song.meter()), startTick, numSamples,
                              ticksPerSample (bpm, sampleRate), events, scheduledSwing (song.swing, song.swingEighths), &song.channels.vec(), chaseNotes,
-                             liveInput != nullptr ? liveInput->patternOrigin.load (std::memory_order_relaxed) : -1.0, song.chanceSeed, fill);
+                             playFlags.patternOrigin, song.chanceSeed, fill);
     }
 
     // issue #493 (round 190xm): after an edit of the Playlist's audio clips, the clips in progress no voice plays go on

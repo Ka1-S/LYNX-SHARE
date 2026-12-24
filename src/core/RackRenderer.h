@@ -830,6 +830,13 @@ public:
     // External audio input (REA_rodada88): inserts with an input source hear it (per their monitor mode) and
     // meter it. The caller fills `input` before each process() call on the same thread. Set before playback.
     void setLiveInput (LiveInput* input) noexcept { liveInput = input; }
+    // Round 192a: how the song goes on at its end in the next process() blocks (LiveInput::PlayFlags), as the caller read it
+    // for the block; without a call, each process() reads the live input's once. Same thread as process().
+    void setPlayFlags (const LiveInput::PlayFlags& flags) noexcept
+    {
+        playFlags = flags;
+        playFlagsGiven = true;
+    }
     // Hardware output targets of the inserts (REA round 156): their post-fader output is added into `out`'s buses
     // while `out->active`. Set before playback.
     void setHardwareOutput (HardwareOutput* out) noexcept { hwOut = out; }
@@ -1544,6 +1551,8 @@ private:
     double bpm = 120.0;
     double ownBpm = 120.0;
     double tempoOverride = 0.0;
+    LiveInput::PlayFlags playFlags; // (round 192a: this block's; nothing else in a block reads the live input's own)
+    bool playFlagsGiven = false;
     double playSpeed = 1.0;
     bool wasPlaying = false;
     double expectedTick = -1.0; // where the next block should start, to detect jumps

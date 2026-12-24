@@ -69,6 +69,9 @@ void ChannelRackProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     block.metronomeTrack = transport.metronomeTrack.load (std::memory_order_relaxed);
     block.captureTrack = meters.capture.getSource();
     block.metering = metering.load (std::memory_order_relaxed);
+    // (round 192a: as the callback read them for this part, with `playing`; an offline render: as they are)
+    if (liveInput != nullptr)
+        block.flags = transport.inDeviceCallback.load (std::memory_order_relaxed) ? liveInput->block : liveInput->playFlags();
     if (transport.inDeviceCallback.load (std::memory_order_relaxed))
     {
         transport.readMarkers (markers, markerVersion);
@@ -80,8 +83,8 @@ void ChannelRackProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         model.loopEnd = transport.loopEnd.load (std::memory_order_relaxed);
         model.songEnd = transport.songEnd.load (std::memory_order_relaxed);
         model.songStart = transport.songStart.load (std::memory_order_relaxed);
-        model.linear = liveInput != nullptr && liveInput->linearSong.load (std::memory_order_relaxed);
-        model.throughRegion = liveInput != nullptr && liveInput->noLoopRegion.load (std::memory_order_relaxed);
+        model.linear = block.flags.linear;
+        model.throughRegion = block.flags.throughRegion;
         model.markers = &markers;
         model.pendingAt = transport.pendingJumpAt.load (std::memory_order_relaxed);
         model.predictable = external <= 0.0 && speed == 1.0 && transport.countIn.load (std::memory_order_relaxed) <= 0.0;
