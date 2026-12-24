@@ -5264,6 +5264,7 @@ countries: jp
 "Every value turned upside down (1 − value)" = "すべての値を上下反転 (1 − 値)"
 "Every key's value 0" = "各キーの値を0に"
 "Render through the hardware in real time" = "ハードウェア経由でリアルタイムにレンダリング"
+"Outboard gear should be silent before you start" = "開始する前に外部機器の音が止まっていることを確認してください"
 "The song plays through the audio device while it is recorded, so the hardware inserts' gear is in the file (the export takes as long as the song). At the device's sample rate, played once, with the playback quality: what you hear" = "録音中、ソングはオーディオデバイスを通して再生されるため、ハードウェアインサートの機材の音がファイルに入ります (エクスポートにはソングと同じ時間がかかります)。デバイスのサンプルレートで、1回だけ、再生品質で再生: 聴こえるとおりの音"
 "{0} Hz (device)" = "{0} Hz (デバイス)"
 "No audio device is open: a real-time export needs one" = "オーディオデバイスが開かれていません: リアルタイムエクスポートにはデバイスが必要です"

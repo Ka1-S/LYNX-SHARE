@@ -5265,6 +5265,7 @@ countries: kr
 "Every value turned upside down (1 − value)" = "모든 값을 뒤집기(1 − 값)"
 "Every key's value 0" = "모든 키의 값을 0으로"
 "Render through the hardware in real time" = "하드웨어를 거쳐 실시간으로 렌더링"
+"Outboard gear should be silent before you start" = "시작하기 전에 외부 장비가 조용해야 합니다"
 "The song plays through the audio device while it is recorded, so the hardware inserts' gear is in the file (the export takes as long as the song). At the device's sample rate, played once, with the playback quality: what you hear" = "녹음하는 동안 송이 오디오 장치로 재생되므로 하드웨어 인서트 장비의 소리가 파일에 담깁니다(내보내기에 송 길이만큼 걸립니다). 장치의 샘플 레이트로, 한 번 재생하며, 재생 품질로: 들리는 그대로"
 "{0} Hz (device)" = "{0} Hz(장치)"
 "No audio device is open: a real-time export needs one" = "열린 오디오 장치가 없습니다. 실시간 내보내기에는 오디오 장치가 필요합니다"

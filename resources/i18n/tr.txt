@@ -5263,6 +5263,7 @@ countries: tr
 "Every value turned upside down (1 − value)" = "Her değer ters çevrilir (1 − değer)"
 "Every key's value 0" = "Her tuşun değeri 0"
 "Render through the hardware in real time" = "Donanım üzerinden gerçek zamanlı render al"
+"Outboard gear should be silent before you start" = "Başlamadan önce harici donanım sessiz olmalı"
 "The song plays through the audio device while it is recorded, so the hardware inserts' gear is in the file (the export takes as long as the song). At the device's sample rate, played once, with the playback quality: what you hear" = "Şarkı kaydedilirken ses aygıtından çalar, böylece donanım insert'lerinin cihazları dosyaya girer (dışa aktarma şarkı kadar sürer). Aygıtın örnekleme hızında, bir kez çalınarak, çalma kalitesiyle: duyduğunuz şey"
 "{0} Hz (device)" = "{0} Hz (aygıt)"
 "No audio device is open: a real-time export needs one" = "Açık ses aygıtı yok: gerçek zamanlı dışa aktarma için bir aygıt gerekir"

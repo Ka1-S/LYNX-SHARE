@@ -5265,6 +5265,7 @@ countries: de at ch li lu
 "Every value turned upside down (1 − value)" = "Jeder Wert umgekehrt (1 − Wert)"
 "Every key's value 0" = "Der Wert jeder Taste auf 0"
 "Render through the hardware in real time" = "In Echtzeit über die Hardware rendern"
+"Outboard gear should be silent before you start" = "Externe Geräte sollten vor dem Start still sein"
 "The song plays through the audio device while it is recorded, so the hardware inserts' gear is in the file (the export takes as long as the song). At the device's sample rate, played once, with the playback quality: what you hear" = "Der Song wird über das Audiogerät abgespielt, während er aufgenommen wird, sodass das Gerät der Hardware-Inserts in der Datei ist (der Export dauert so lange wie der Song). Mit der Samplerate des Geräts, einmal abgespielt, mit der Wiedergabequalität: was Sie hören"
 "{0} Hz (device)" = "{0} Hz (Gerät)"
 "No audio device is open: a real-time export needs one" = "Kein Audiogerät ist geöffnet: ein Echtzeit-Export braucht eines"

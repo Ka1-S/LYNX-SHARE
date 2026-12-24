@@ -5263,6 +5263,7 @@ countries: nl be
 "Every value turned upside down (1 − value)" = "Elke waarde omgekeerd (1 − waarde)"
 "Every key's value 0" = "De waarde van elke toets op 0"
 "Render through the hardware in real time" = "Realtime via de hardware renderen"
+"Outboard gear should be silent before you start" = "Externe apparatuur moet stil zijn voordat je begint"
 "The song plays through the audio device while it is recorded, so the hardware inserts' gear is in the file (the export takes as long as the song). At the device's sample rate, played once, with the playback quality: what you hear" = "De song speelt via het audioapparaat terwijl hij wordt opgenomen, zodat de apparatuur van de hardware-inserts in het bestand zit (de export duurt even lang als de song). Op de samplefrequentie van het apparaat, één keer afgespeeld, met de afspeelkwaliteit: wat je hoort"
 "{0} Hz (device)" = "{0} Hz (apparaat)"
 "No audio device is open: a real-time export needs one" = "Er is geen audioapparaat geopend: een realtime export heeft er een nodig"

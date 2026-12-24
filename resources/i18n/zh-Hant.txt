@@ -5265,6 +5265,7 @@ countries: tw hk mo
 "Every value turned upside down (1 − value)" = "每個值上下翻轉（1 − 值）"
 "Every key's value 0" = "每個鍵的值為0"
 "Render through the hardware in real time" = "透過硬體即時渲染"
+"Outboard gear should be silent before you start" = "開始前外部硬體應處於靜音狀態"
 "The song plays through the audio device while it is recorded, so the hardware inserts' gear is in the file (the export takes as long as the song). At the device's sample rate, played once, with the playback quality: what you hear" = "錄製時歌曲會透過音訊裝置播放，因此硬體插入的外部設備聲音會進入檔案（匯出耗時與歌曲一樣長）。使用裝置的取樣率、只播放一次、採用播放品質：即你聽到的聲音"
 "{0} Hz (device)" = "{0} Hz（裝置）"
 "No audio device is open: a real-time export needs one" = "沒有開啟的音訊裝置：即時匯出需要一個音訊裝置"

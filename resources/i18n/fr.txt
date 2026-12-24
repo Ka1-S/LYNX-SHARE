@@ -5264,6 +5264,7 @@ countries: fr be ch ca lu
 "Every value turned upside down (1 − value)" = "Chaque valeur inversée (1 − valeur)"
 "Every key's value 0" = "La valeur de chaque touche à 0"
 "Render through the hardware in real time" = "Rendre via le matériel en temps réel"
+"Outboard gear should be silent before you start" = "Le matériel externe doit être silencieux avant le départ"
 "The song plays through the audio device while it is recorded, so the hardware inserts' gear is in the file (the export takes as long as the song). At the device's sample rate, played once, with the playback quality: what you hear" = "Le morceau est joué par le périphérique audio pendant son enregistrement, donc l'équipement des inserts matériels est dans le fichier (l'export dure aussi longtemps que le morceau). À la fréquence d'échantillonnage du périphérique, joué une fois, avec la qualité de lecture : ce que vous entendez"
 "{0} Hz (device)" = "{0} Hz (périphérique)"
 "No audio device is open: a real-time export needs one" = "Aucun périphérique audio n'est ouvert : l'export en temps réel en a besoin"

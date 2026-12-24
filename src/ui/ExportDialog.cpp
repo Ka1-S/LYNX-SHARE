@@ -839,6 +839,11 @@ public:
                                        "with the playback quality: what you hear"));
         // (not for a list of tracks: the real-time pass records the full mix only)
         realtimeToggle.setVisible (onlyTracks.empty() && hwinsert::countActive (engine.getSong()) > 0);
+        // round 192a: LYNX's own sound is ended before the recording opens; outboard gear's can't be
+        realtimeHint.setText (tr ("Outboard gear should be silent before you start"), juce::dontSendNotification);
+        realtimeHint.setFont (theme::font (theme::type::small));
+        realtimeHint.setColour (juce::Label::textColourId, theme::colour::textSecondary);
+        addChildComponent (realtimeHint);
         polyToggle.setTooltip (tr ("The channels' Max polyphony is lifted for the export, so no note is cut by the voice limit"));
         showToggle.setTooltip (tr ("Opens the file manager on the exported file when the export is done"));
         hqToggle.setTooltip (tr ("Plugins with a separate render quality use it, and HQ switches are turned on for the export. "
@@ -958,6 +963,9 @@ public:
         if (textScale() > 1.0f || mixColumnA() > 200 || mixColumnB() > 196)
             width = juce::jmax (width, 32 + mixColumnA() + mixColumnB() + mixColumnC());
         // each upper column: its labels and a box at least as wide as at 100 % (150 px)
+        if (realtimeToggle.isVisible()) // (round 192a: the option and its hint on one line)
+            width = juce::jmax (width, 32 + switchWidth (realtimeToggle) + 8 + 12
+                                           + (int) std::ceil (textcache::stringWidth (realtimeHint.getFont(), realtimeHint.getText())));
         const auto labels = theme::labelColumnWidth ({ &rangeLabel, &loopsLabel, &tailLabel, &tailLengthLabel, &leadLabel, &stemsLabel, &depthLabel,
                                                        &bitrateLabel, &compressionLabel, &rateLabel, &channelsLabel, &ditherLabel, &resamplingLabel },
                                                      92, labelColumnLimit());
@@ -1146,8 +1154,11 @@ public:
         if (realtimeToggle.isVisible())
         {
             mix.removeFromTop (2);
-            realtimeToggle.setBounds (mix.removeFromTop (24));
+            auto row = mix.removeFromTop (24);
+            realtimeToggle.setBounds (row.removeFromLeft (juce::jmin (row.getWidth(), switchWidth (realtimeToggle) + 8)));
+            realtimeHint.setBounds (row);
         }
+        realtimeHint.setVisible (realtimeToggle.isVisible()); // (hidden with it: a clip's render, the Master export)
         area.removeFromBottom (6);
         if (naming) // issue #215 (round 190ng): the file name row and the name it gives, above the Mix switches
         {
@@ -2385,7 +2396,7 @@ private:
     bool realtime = false; // "Render through the hardware in real time" (round 165c; not remembered: it takes the song's length)
     juce::Label alsoLabel;
     std::array<juce::ToggleButton, exportopts::formatCount> alsoToggles;
-    juce::Label infoLabel, warningLabel;
+    juce::Label infoLabel, warningLabel, realtimeHint;
     juce::TextButton exportButton { tr ("Export...") }, cancelButton { tr ("Cancel") };
     std::unique_ptr<juce::FileChooser> chooser;
     // issue #215 (round 190ng): the file name with wildcards

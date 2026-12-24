@@ -5265,6 +5265,7 @@ countries: id
 "Every value turned upside down (1 − value)" = "Setiap nilai dibalik (1 − nilai)"
 "Every key's value 0" = "Nilai tiap tuts 0"
 "Render through the hardware in real time" = "Render melalui hardware secara real-time"
+"Outboard gear should be silent before you start" = "Perangkat eksternal harus hening sebelum mulai"
 "The song plays through the audio device while it is recorded, so the hardware inserts' gear is in the file (the export takes as long as the song). At the device's sample rate, played once, with the playback quality: what you hear" = "Song diputar melalui perangkat audio sambil direkam, sehingga alat dari insert hardware masuk ke file (ekspor berlangsung selama song). Pada sample rate perangkat, diputar sekali, dengan kualitas pemutaran: apa yang Anda dengar"
 "{0} Hz (device)" = "{0} Hz (perangkat)"
 "No audio device is open: a real-time export needs one" = "Tidak ada perangkat audio yang terbuka: ekspor real-time memerlukannya"
