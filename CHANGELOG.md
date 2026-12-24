@@ -299,6 +299,9 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
 - Each sound change above applies to new projects and imports; projects saved before keep their sound.
 
 **New features**
+- **Automate the control you just moved from the plugin's own menu:** the Parameters section of a plugin's, channel's or
+  mixer slot's menu has *Automation for last tweaked parameter*, which names the control when it is one of that plugin's
+  and makes its automation clip.
 - **The Envelope / instrument tab is FL Studio's page** on the Sampler and on LYNX Synth, as in FL Studio 2026: Panning,
   Volume, Mod X, Mod Y and Pitch targets in FL's colours, each with FL's envelope (delay, attack, hold, decay, sustain,
   release, two tensions and tempo sync; Panning has none, as in FL), an LFO (three shapes, tempo and Global) and the

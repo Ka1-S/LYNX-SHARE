@@ -9007,6 +9007,11 @@ juce::PopupMenu ChannelFrame::buildWrapperMenu()
                     wrappermenu::browseParametersHandler() (false, ch, 0);
             };
     }
+    {
+        auto last = automateLastTweakedItem (engine, { AutomationTargetKind::channelParam, channel, 0, 0 });
+        spec.automateLastText = last.text;
+        spec.automateLast = std::move (last.action);
+    }
     // FL's Route to free mixer track (Ctrl+L): the channel to the first free insert
     spec.routeToFreeMixerTrack = [this] {
         engine.editSong ([ch = channel] (Song& s) {
