@@ -593,6 +593,67 @@ juce::StringArray AudioEngine::insideBlockChecks (Song song, const juce::File& f
             checkSilent (what, played.peak.load());
         });
     }
+    // g) a real-time export right after a playback whose echoes and released notes still sound: the same file as from silence
+    {
+        const juce::String what = "a real-time export while the sound from before still rings";
+        auto ringing = song;
+        for (auto& s : ringing.mixer[3].effects) // (the bus's delay: long and loud)
+            if (s.kind == EffectKind::delay)
+                s.params[1] = 0.95f, s.params[2] = 0.8f;
+        ChannelDef string; // (a native voice that goes on after its note's end; it plays only behind the frames compared)
+        string.instrument = InstrumentKind::plucked;
+        string.name = "String";
+        string.mixerTrack = 3;
+        ringing.channels.push_back (string);
+        ringing.patterns[0].notes.push_back ({ 4 * ppq, 4 * ppq, (int) ringing.channels.size() - 1, 45, 1.0f });
+        ringing.patterns[0].sortNotes();
+        const auto record = [&] (bool after) {
+            Audio a;
+            with (ringing, what, [&] (AudioEngine& live, BlockMeeting& m, PlayedPeak&) {
+                if (after)
+                {
+                    m.from = 5.0 * ppq;
+                    live.seek (3.0 * ppq);
+                    live.play();
+                    if (! meet (live, m, 2, what))
+                        return;
+                    m.go.signal();
+                    if (live.voicesSounding() == 0)
+                        errors.add (what + ": no voice sounds before it: the check can't tell");
+                }
+                if (const auto e = live.startRealtimeBounce (0.0); e.isNotEmpty())
+                {
+                    errors.add (what + ": " + e);
+                    return;
+                }
+                const auto wanted = (std::size_t) (live.bounceLatency() + 2.0 * ppq / live.transport.ticksPerSample());
+                const auto since = juce::Time::getMillisecondCounter();
+                while (a.l.size() < wanted && juce::Time::getMillisecondCounter() - since < 20000)
+                {
+                    juce::Thread::sleep (20);
+                    live.pullRealtimeBounce (a.l, a.r);
+                }
+                live.finishRealtimeBounce();
+                if (a.l.size() < wanted)
+                    errors.add (what + ": " + juce::String ((int) a.l.size()) + " frames recorded of " + juce::String ((int) wanted));
+                a.l.resize (wanted);
+                a.r.resize (wanted);
+            });
+            return a;
+        };
+        const auto clean = record (false), after = record (true);
+        auto d = 0.0f, loud = 0.0f;
+        for (std::size_t i = 0; i < juce::jmin (clean.l.size(), after.l.size()); ++i)
+        {
+            d = juce::jmax (d, std::abs (clean.l[i] - after.l[i]), std::abs (clean.r[i] - after.r[i]));
+            loud = juce::jmax (loud, std::abs (clean.l[i]));
+        }
+        say (what + ": against one from silence " + db (d));
+        if (clean.l.empty() || clean.l.size() != after.l.size() || loud < 0.05f)
+            errors.add (what + ": nothing to compare");
+        else if (d >= 3.16e-5f)
+            errors.add (what + ": the file holds what rang before it (" + db (d) + ")");
+    }
     return errors;
 }
 
