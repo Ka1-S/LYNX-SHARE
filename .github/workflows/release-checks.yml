@@ -1,0 +1,451 @@
+# The release checklist's steps that need no FL Studio, no commercial plugin, no audio device and no quiet machine, on
+# GitHub's machines (round 192d: in 0.1.35 they took the release PC from 15:19 into the night, and some were skipped without
+# a word). By hand: Actions › Release checks › Run workflow, on the release candidate's branch or tag.
+#
+#   plan        the commit, the previous release's tag, and whether this machine counts instructions
+#   static      translations, site links, design consistency against the previous release, a test for every field-bug fix
+#   linux-app   LYNX as Tests' App job builds it, and sleepcheck; one build, shared with the jobs below as an artifact
+#   linux       scripts/release/checks-linux.sh: self-test in test mode, natives without FL Studio, menu and hover sweeps, freeze
+#               null of Late Bus, the monkey's free run, every window at 100 and 150 %, the natives' sleep
+#   soak        linux-soak.yml, one call per leg (openbox, XWayland) with that build
+#   native-fuzz fxfuzz and genfuzz over every built-in effect and instrument, with LYNX's own defaults (ASan + UBSan)
+#   asan-build, asan-app   the app with ASan + UBSan and its self-test in three groups, --opentest, --showcase
+#   windows     windows-selftest.yml: LYNX.exe, self-test, hosting, and its GUI checks against the previous release
+#   readers, sanitizers, determinism   fuzz.yml, sanitize.yml, determinism-xos.yml
+#   summary     scripts/release/release_summary.py: EVERY step of the checklist (scripts/release/release-steps.tsv) as passed,
+#               failed, not run or local only; the steps of Tests, Release and the updater come from their newest runs on the same
+#               commit. Red while anything is failed or not run: once the other workflows are through, run this one job again.
+#
+# A step is recorded by scripts/release/gate_step.py: passed only with exit code 0 and the program's own last line, within its
+# time limit. Nothing of FL Studio is here, and nothing may be uploaded that is not LYNX's own: those steps stay "local only".
+# Read-only: contents: read (the summary and the field-bug gate also read runs and issues), no secrets, no release. The commit
+# has to be on a branch or tag of this repository and hold these scripts (0.1.36 or newer).
+name: Release checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Tag, branch or commit to check (empty: the branch or tag chosen above)'
+        default: ''
+      reader_minutes:
+        description: 'Fuzzing minutes for each of the 13 file readers'
+        default: '10'
+      asan_app:
+        description: 'The app under ASan + UBSan (the longest part)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-checks-${{ github.ref }}-${{ inputs.ref }}
+  cancel-in-progress: false
+
+env:
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+  APT_APP: ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev openbox xdotool
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      previous: ${{ steps.plan.outputs.previous }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          filter: blob:none
+      - id: plan
+        shell: bash
+        run: |
+          sha="$(git rev-parse HEAD)"
+          [[ -n "$(git for-each-ref --contains "$sha" refs/remotes/origin refs/tags | head -n 1)" ]] || { echo "::error::$sha is on no branch or tag of this repository"; exit 1; }
+          [[ -f scripts/release/release-steps.tsv ]] || { echo "::error::$sha is older than the Release checks (0.1.36)"; exit 1; }
+          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$sha^")"
+          [[ "$previous" =~ ^v[0-9A-Za-z.-]+$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          { echo "### Release checks"; echo "commit $sha, compared with $previous"; } | tee -a "$GITHUB_STEP_SUMMARY"
+      # (whether instruction counts can move here too; the kernel's setting is lifted as in Tests, first asked as it is)
+      - name: Does this machine count instructions?
+        shell: bash
+        run: |
+          mkdir -p gate-results
+          python3 scripts/release/counter_probe.py
+          sudo sysctl -w kernel.perf_event_paranoid=1 || true
+          python3 scripts/release/counter_probe.py | tee gate-results/machine.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gate-plan
+          retention-days: 14
+          path: gate-results/
+
+  static:
+    name: Texts, site, sources
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: read
+    env:
+      PREVIOUS: ${{ needs.plan.outputs.previous }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          fetch-depth: 0
+      - name: The checks' own tests
+        run: |
+          python3 scripts/release/gate_step.py --selftest
+          python3 scripts/release/release_summary.py --selftest
+          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q python3-yaml && break; [ $i = 6 ] && exit 1; sleep 30; done
+          /usr/bin/python3 scripts/release/release_summary.py --check-table
+      - name: Translations
+        if: ${{ !cancelled() }}
+        run: |
+          bad=0
+          python3 scripts/release/gate_step.py i18n-lint --limit 600 --pass ' 0 missing, 0 problem' --forbid '[1-9][0-9]* (missing|problem)' -- python3 tools/i18n_tool.py lint all || bad=1
+          python3 scripts/release/gate_step.py i18n-terms --limit 600 --pass '^[A-Za-z-]+ +terms ' -- python3 tools/i18n_tool.py terms || bad=1
+          exit $bad
+      - name: Site links
+        if: ${{ !cancelled() }}
+        run: python3 scripts/release/gate_step.py site-links --limit 600 --pass ' internal links, 0 broken' -- python3 website/_src/check-links.py
+      - name: Design consistency against the previous release
+        if: ${{ !cancelled() }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/previous" "refs/tags/$PREVIOUS"
+          python3 scripts/release/gate_step.py consistency --limit 900 --pass '^consistency gate: passed' --note '^consistency gate' -- \
+            python3 scripts/release/consistency_gate.py --previous "$RUNNER_TEMP/previous"
+      - name: Every field-bug fix has a test
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/release/gate_step.py fieldbugs --limit 900 --pass '^field-bug fixes .* without 0$' --note '^field-bug fixes' --read fieldbugs.txt -- \
+            python3 scripts/release/fieldbug-gate.py --ref HEAD --report fieldbugs.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-static
+          retention-days: 14
+          if-no-files-found: ignore
+          path: gate-results/
+
+  linux-app:
+    name: Linux app
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - name: Build dependencies
+        run: |
+          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
+      # (Tests' App ubuntu cache: main saves it; this job only reads it)
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-ubuntu-24.04-${{ needs.plan.outputs.sha }}
+          restore-keys: ccache-app-ubuntu-24.04-
+      - name: JUCE (checksum verified)
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          # (-j 3: tests.yml's out-of-memory note for src/Main.cpp on this runner)
+          cmake --build build --target LYNX sleepcheck -- -k 0 -j 3
+          ccache --show-stats || true
+          cp build/sleepcheck build/LYNX_artefacts/Release/
+          tar -C build/LYNX_artefacts/Release -cf LYNX.tar . # (a tar keeps the executable bit through the artifact)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-app
+          retention-days: 3
+          if-no-files-found: error
+          path: LYNX.tar
+
+  linux:
+    name: Linux (${{ matrix.group }})
+    needs: [plan, linux-app]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [selftest, sweeps, monkey, windows-100, windows-150, sleepcheck]
+    env:
+      GROUP: ${{ matrix.group }}
+      PREVIOUS: ${{ needs.plan.outputs.previous }}
+      SEED: ${{ github.run_id }}
+      GATE_OUT: ${{ github.workspace }}/gate-results
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - name: Libraries, Xvfb, openbox, xdotool
+        run: |
+          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-app
+          path: app-artifact
+      - name: The app, and the previous release where it is compared
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p app prev && tar -C app -xf app-artifact/LYNX.tar
+          if [[ "$GROUP" == windows-* ]]; then
+            gh release download "$PREVIOUS" --repo "$GITHUB_REPOSITORY" --pattern '*-linux-x86_64.tar.gz' --dir prev-download
+            tar -C prev -xzf prev-download/*.tar.gz
+            echo "PREV_APP=$(find "$PWD/prev" -name LYNX -type f -perm -u+x | head -n 1)" >> "$GITHUB_ENV"
+          fi
+      - name: Checks (${{ matrix.group }})
+        shell: bash
+        run: |
+          SEED=$((SEED % 1000000)) APP="$PWD/app/LYNX" SLEEPCHECK="$PWD/app/sleepcheck" scripts/release/checks-linux.sh "$GROUP" /tmp/checks
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-linux-${{ matrix.group }}
+          retention-days: 14
+          if-no-files-found: ignore
+          path: gate-results/
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: checks-${{ matrix.group }}
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            /tmp/checks/*.txt
+            /tmp/checks/*.tsv
+            /tmp/checks/*.log
+            /tmp/checks/hover/*.json*
+            /tmp/checks/hover.log
+            /tmp/checks/run/*.json*
+            /tmp/checks/freeze/*-report.txt
+            /tmp/checks/windows/*.md
+            /tmp/checks/windows/*.tsv
+            /tmp/checks/windows/*.out
+            /tmp/checks/windows/shots-*/
+
+  soak:
+    name: Soak (${{ matrix.leg }})
+    needs: [plan, linux-app]
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [openbox, xwayland]
+    uses: ./.github/workflows/linux-soak.yml
+    with:
+      ref: ${{ needs.plan.outputs.sha }}
+      app_artifact: linux-app
+      legs: ${{ matrix.leg }}
+
+  native-fuzz:
+    name: Native effects and instruments, fuzzed
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - name: Build fxfuzz and genfuzz (ASan + UBSan)
+        shell: bash
+        env:
+          LYNX_FUZZ_BUILD_ONLY: '1'
+          JOBS: '4'
+        run: |
+          sudo sysctl -w vm.mmap_rnd_bits=28 || true # (ASan cannot place its shadow memory with 32 random bits)
+          scripts/fxfuzz-asan.sh
+          scripts/genfuzz-asan.sh
+      # one job for both: on 24 December every effect took two minutes on one core and every instrument nine, less than the build
+      - name: Every effect
+        run: |
+          python3 scripts/release/gate_step.py fuzz-effects --limit 3600 --pass '^native fuzz fxfuzz: passed' --note '^native fuzz' -- \
+            scripts/release/native-fuzz.sh fxfuzz fuzz-logs 4 --rounds 4
+      - name: Every instrument
+        if: ${{ !cancelled() }}
+        run: |
+          python3 scripts/release/gate_step.py fuzz-instruments --limit 5400 --pass '^native fuzz genfuzz: passed' --note '^native fuzz' -- \
+            scripts/release/native-fuzz.sh genfuzz fuzz-logs 4 --rounds 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-native-fuzz
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            gate-results/
+            fuzz-logs/
+
+  asan-build:
+    name: App with ASan + UBSan
+    needs: plan
+    if: ${{ inputs.asan_app }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - name: Build dependencies
+        run: |
+          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
+      - name: JUCE (checksum verified)
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+      # -g0: with line tables the program was 4 GB on the PC of round 191o. ASan's stacks keep the function names, UBSan's reports
+      # their file and line. -j 2 and a swap file: src/Main.cpp alone takes GCC about 8 GB without the sanitizers
+      - name: Build (scripts/build-sanitize.sh)
+        shell: bash
+        env:
+          BUILD: build-san
+          NOBUILD: '1'
+        run: |
+          df -h / /mnt; free -g
+          sudo fallocate -l 10G /mnt/lynx-swap && sudo chmod 600 /mnt/lynx-swap && sudo mkswap /mnt/lynx-swap > /dev/null && sudo swapon /mnt/lynx-swap || echo "no extra swap"
+          scripts/build-sanitize.sh -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O1 -g0 -DNDEBUG -fsanitize-recover=address" "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O1 -g0 -DNDEBUG -fsanitize-recover=address"
+          cmake --build build-san --target LYNX -- -j 2
+          df -h /; ls -la build-san/LYNX_artefacts/RelWithDebInfo
+          tar -C build-san/LYNX_artefacts/RelWithDebInfo -cf LYNX-asan.tar .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-app-asan
+          retention-days: 3
+          if-no-files-found: error
+          path: LYNX-asan.tar
+
+  asan-app:
+    name: ASan app self-test (group ${{ matrix.group }})
+    needs: [plan, asan-build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0, 1, 2]
+    env:
+      K: ${{ matrix.group }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - name: Libraries, Xvfb
+        run: |
+          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-app-asan
+          path: app-artifact
+      - name: Self-test under ASan + UBSan
+        run: |
+          sudo sysctl -w vm.mmap_rnd_bits=28 || true # (as in the native-fuzz job)
+          mkdir -p app && tar -C app -xf app-artifact/LYNX-asan.tar
+          GROUP="$K/3" python3 scripts/release/gate_step.py "asan-app-$K" --limit 12600 --pass '^asan app: passed' --note '^AddressSanitizer reports' -- \
+            xvfb-run -a -s "-screen 0 1920x1080x24" scripts/release/asan-app.sh app/LYNX /tmp/asan
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-asan-${{ matrix.group }}
+          retention-days: 14
+          if-no-files-found: ignore
+          path: gate-results/
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: asan-app-${{ matrix.group }}
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            /tmp/asan/*.txt
+            /tmp/asan/*.out
+            /tmp/asan/san.*
+            /tmp/asan/err.*
+
+  windows:
+    name: Windows
+    needs: plan
+    uses: ./.github/workflows/windows-selftest.yml
+    with:
+      ref: ${{ needs.plan.outputs.sha }}
+      previous: ${{ needs.plan.outputs.previous }}
+
+  readers:
+    name: File readers
+    needs: plan
+    uses: ./.github/workflows/fuzz.yml
+    with:
+      ref: ${{ needs.plan.outputs.sha }}
+      minutes: ${{ inputs.reader_minutes }}
+
+  sanitizers:
+    name: Core sanitizers
+    needs: plan
+    uses: ./.github/workflows/sanitize.yml
+    with:
+      ref: ${{ needs.plan.outputs.sha }}
+
+  determinism:
+    name: Determinism
+    needs: plan
+    uses: ./.github/workflows/determinism-xos.yml
+    with:
+      ref: ${{ needs.plan.outputs.sha }}
+
+  summary:
+    name: Summary of the release checklist
+    needs: [plan, static, linux-app, linux, soak, native-fuzz, asan-build, asan-app, windows, readers, sanitizers, determinism]
+    if: ${{ always() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: gate-*
+          path: gates
+      - name: Every step of the checklist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.plan.outputs.sha }}
+        run: |
+          rc=0
+          python3 scripts/release/release_summary.py --results gates --repo "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_ID" --sha "$SHA" --out release-checks.md || rc=$?
+          cat release-checks.md >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-checks-summary
+          retention-days: 90
+          if-no-files-found: ignore
+          path: release-checks.md

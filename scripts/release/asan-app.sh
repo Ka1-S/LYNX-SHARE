@@ -10,7 +10,8 @@
 # report in LYNX's own sources (src/; third-party and JUCE lines are listed); a part that does not end by itself with its
 # result; a self-test check that is red here, apart from the two a sanitizer build cannot pass (fault_report and
 # stab190rp test LYNX's own crash handler, whose signals the sanitizer takes).
-# Last line: "asan app: passed". env: TMO (seconds per part, default 9000)
+# Last line: "asan app: passed". env: TMO (seconds per part, default 9000); GROUP=<k>/<n>: only group k (from 0) of the
+# self-test's checks (--selftest-group; whole, it took an hour on the PC of round 191o), and the other two parts with k = 0
 set -uo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 app="$(realpath "$1")"; mkdir -p "$2"; out="$(realpath "$2")"
@@ -38,10 +39,13 @@ part() { # <name> <needs "result=OK" in this file, or -> <arguments...>
         [[ "$report" == - ]] || grep -aq '^result=OK' "$report" 2> /dev/null || { echo "$name: no result=OK"; bad=1; }
     fi
 }
-part selftest "$out/selftest.txt" --selftest "$out/selftest.txt" "$out/demo.lynx"
-part opentest "$out/opentest.txt" --opentest "$out/opentest.txt"
-part showcase - --showcase "$out/Demo.lynx"
-[[ -s "$out/Demo.lynx" ]] || { echo "showcase: wrote no project"; bad=1; }
+group=(); [[ -n "${GROUP:-}" ]] && group=(--selftest-group "$GROUP" --selftest-plan "$repo/tests/selftest-plan.txt")
+part selftest "$out/selftest.txt" --selftest "$out/selftest.txt" "$out/demo.lynx" "${group[@]}"
+if [[ "${GROUP:-0/1}" == 0/* ]]; then
+    part opentest "$out/opentest.txt" --opentest "$out/opentest.txt"
+    part showcase - --showcase "$out/Demo.lynx"
+    [[ -s "$out/Demo.lynx" ]] || { echo "showcase: wrote no project"; bad=1; }
+fi
 real=0; meant=0; : > "$out/reports.txt"
 for f in "$out"/san.*; do
     [[ -f "$f" ]] && grep -aq 'ERROR: AddressSanitizer' "$f" || continue
