@@ -823,12 +823,11 @@ public:
     // is one of these: LYNX's own instruments are cut (Instrument::cut(), a cut group's short fade); nothing, only the
     // answer; or what still holds sound is emptied: LYNX's own effects, the inserts' EQs, the delay compensation's lines, the
     // notes an arpeggiator or an echo delay still has to play. (Hosted plugins get FL's Stop sound: their reset is a wrapper
-    // option.) After that block the event's `key` stands in cleanStartDone(), and cleanStartVoices() says how many of LYNX's
-    // own instruments are not at rest.
+    // option.) After that block the event's `key` stands in cleanStartDone(), and cleanStartSounding() says which channels'
+    // own instruments (not a hosted plugin's) are not at rest.
     static constexpr int cleanStartChannel = -3;
     static constexpr float cleanStartAsk = 0.0f, cleanStartCut = 1.0f, cleanStartEmpty = 2.0f;
     int cleanStartDone() const noexcept { return cleanDone.load (std::memory_order_acquire); }
-    int cleanStartVoices() const noexcept { return cleanVoices.load (std::memory_order_relaxed); } // (after cleanStartDone())
 
     ProcessTimes& processTimes() noexcept { return *times; }
     // tests (round 190mx): the value automation slot `slot` had in the last block (NaN: none; the first piece's)
@@ -936,6 +935,15 @@ public:
     // effect slot, accumulated while profiling is on. Off by default (it costs two clock reads per unit and chunk).
     // Written by the audio thread and the workers, read by any thread (relaxed counters, nanoseconds).
     static constexpr int maxChannels = 1024;
+    // (round 192a: cleanStartChannel) bit c: channel c
+    using ChannelMask = std::array<std::uint64_t, (std::size_t) maxChannels / 64>;
+    ChannelMask cleanStartSounding() const noexcept // (after cleanStartDone())
+    {
+        ChannelMask m {};
+        for (std::size_t w = 0; w < m.size(); ++w)
+            m[w] = cleanSounding[w].load (std::memory_order_relaxed);
+        return m;
+    }
     struct UnitTimes
     {
         std::array<std::atomic<std::uint64_t>, maxChannels> channelNs {};
@@ -1720,9 +1728,10 @@ private:
     void clearPolyLayers() noexcept;
     // (round 192a: cleanStartChannel)
     void cleanStart (const RackState& state, bool empty) noexcept;
-    int ownInstrumentsSounding (const RackState& state) const noexcept;
+    void publishOwnSounding (const RackState& state) noexcept;
     int cleanKey = 0; // the event of this block (0: none)
-    std::atomic<int> cleanDone { 0 }, cleanVoices { 0 };
+    std::atomic<int> cleanDone { 0 };
+    std::array<std::atomic<std::uint64_t>, (std::size_t) maxChannels / 64> cleanSounding {};
     static constexpr int chunkCapacity = 512;               // chunks processed at once
     PieceValue<double> chunkStartTick { 0.0 }, chunkTps { 1.0 }; // of the chunk being rendered (for the arpeggiator)
     PieceValue<bool> clipEnvTableShown { false };          // round 190gi: the last chunk's song had clip envelopes

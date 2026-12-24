@@ -9585,15 +9585,34 @@ bool AudioEngine::startFromSilence (double until)
         }
         return true;
     };
-    // the voices first: a voice still sounding would fill the effects again. Cut, and their short fade waited for
+    // the voices first: a voice still sounding would fill the effects again. Cut, and the short fade of those that have one
+    // waited for (a sampler's is 200 ms at most)
     if (! ask (RackRenderer::cleanStartCut))
         return false;
-    while (rack.cleanStartVoices() > 0)
+    const auto fades = juce::jmin (until, juce::Time::getMillisecondCounterHiRes() + 300.0);
+    const auto silent = [&] { return rack.cleanStartSounding() == RackRenderer::ChannelMask {}; };
+    while (! silent() && juce::Time::getMillisecondCounterHiRes() < fades)
     {
-        if (juce::Time::getMillisecondCounterHiRes() > until)
-            return false;
         juce::Thread::sleep (5);
         if (! ask (RackRenderer::cleanStartAsk))
+            return false;
+    }
+    // Most synths have no such fade: their cut is a note off, and a cut group in a song sounds that way, so it stays. What
+    // still releases then, or rings in the instrument's own delay or reverb, however long, ends with its instance: the
+    // channel gets a new one, with the song's settings, as an offline export plays it. Channels only: no effect is made
+    // anew (an Edison keeps its take).
+    if (! silent())
+    {
+        if (publishing) // (inside a plugin's message loop: that build would not take these channels)
+            return false;
+        const auto sounding = rack.cleanStartSounding();
+        const Song& now = song; // (its const view: a non-const read copies a list the undo history shares)
+        for (std::size_t c = 0; c < now.channels.size() && c < (std::size_t) RackRenderer::maxChannels; ++c)
+            if ((sounding[c / 64] >> (c % 64) & 1) != 0)
+                remoteFreshInstances.insert (now.channels[c].instance.id);
+        publishSong();
+        until += juce::jmax (0.0, juce::Time::getMillisecondCounterHiRes() - fades); // (the build's own time is not the rack's)
+        if (! ask (RackRenderer::cleanStartAsk)) // (the block after this one plays the new rack)
             return false;
     }
     stopSound(); // (hosted plugins, and the outputs' notes off; the same block empties the rest)
@@ -11909,7 +11928,7 @@ juce::String AudioEngine::startRealtimeBounce (double startTick)
     const auto until = juce::Time::getMillisecondCounterHiRes() + 3000.0;
     const auto notStarted = [this] {
         sendChangeMessage(); // (playback has stopped)
-        return tr ("The real-time export could not start: the sound from before has not ended yet. Wait until it is silent and try again.");
+        return tr ("The real-time export could not start: the audio device did not answer. Check it in the audio settings and try again.");
     };
     do
     {

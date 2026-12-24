@@ -7967,7 +7967,7 @@ void RackRenderer::process (const RackState* state,
         bpm = (tempoEndTick - startTick) / (double) numSamples * 60.0 * sampleRate / (double) ppq;
     if (cleanKey != 0) [[unlikely]] // (round 192a)
     {
-        cleanVoices.store (ownInstrumentsSounding (*state), std::memory_order_relaxed);
+        publishOwnSounding (*state);
         cleanDone.store (std::exchange (cleanKey, 0), std::memory_order_release);
     }
     publishSoundingKeys ((int) state->song.channels.size());
@@ -8252,13 +8252,14 @@ void RackRenderer::cleanStart (const RackState& state, bool empty) noexcept
         clear (line);
 }
 
-int RackRenderer::ownInstrumentsSounding (const RackState& state) const noexcept
+void RackRenderer::publishOwnSounding (const RackState& state) noexcept
 {
-    int count = 0;
+    ChannelMask m {};
     for (std::size_t c = 0; c < state.instruments.size() && c < state.song.channels.size() && c < (std::size_t) maxChannels; ++c)
         if (state.instruments[c] != nullptr && ! foreignChannel ((int) c) && ownSound (state.song.channels[c]) && ! state.instruments[c]->idle())
-            ++count;
-    return count;
+            m[c / 64] |= std::uint64_t { 1 } << (c % 64);
+    for (std::size_t w = 0; w < m.size(); ++w)
+        cleanSounding[w].store (m[w], std::memory_order_relaxed);
 }
 
 void RackRenderer::publishSoundingKeys (int channels) noexcept

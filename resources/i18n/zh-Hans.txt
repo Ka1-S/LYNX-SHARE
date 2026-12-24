@@ -5252,7 +5252,7 @@ countries: cn sg
 "A latency ping is running" = "延迟测试（Ping）正在进行"
 "A real-time bounce is already running" = "实时导出已在进行中"
 "Playback was stopped during the real-time export" = "实时导出期间播放被停止"
-"The real-time export could not start: the sound from before has not ended yet. Wait until it is silent and try again." = "无法开始实时导出：之前的声音尚未结束。请等到完全静音后重试。"
+"The real-time export could not start: the audio device did not answer. Check it in the audio settings and try again." = "无法开始实时导出：音频设备没有响应。请在音频设置中检查后重试。"
 "{0} audio dropout(s) happened during the real-time export: listen to the file (a larger buffer size helps)" = "实时导出期间发生了{0}次音频断续：请试听文件（增大缓冲区大小会有帮助）"
 "Drag to draw each key's value; right-drag draws a straight line" = "拖动以绘制每个键的值；右键拖动绘制直线"
 "Note off value" = "音符松开值"

@@ -301,7 +301,7 @@ public:
     // before it reads whether the song plays, both seq_cst).
     bool waitForBlockEnd (double until) const noexcept;
     // Round 192a (a real-time export starts as an offline one does): stopped, everything that still sounds in LYNX ends —
-    // its own instruments are cut, then Stop sound and RackRenderer::cleanStartChannel — and the rack has
+    // its own instruments are cut (one that still sounds is made anew), then Stop sound and RackRenderer::cleanStartChannel — and the rack has
     // done it when this returns true; false: not until `until`. (Outboard gear and a plugin without a reset ring on.)
     bool startFromSilence (double until);
     int cleanStarts = 0;
