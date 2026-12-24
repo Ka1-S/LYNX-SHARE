@@ -1157,6 +1157,128 @@
             juce::Thread::sleep (90000);
         }
 
+        // ---- I (round 192a): many plugins in one process -----------------------------------------------------------------
+        void sideBySide()
+        {
+            using namespace lynx;
+            for (const auto count : { 2, 20 })
+            {
+                // (the order: a state read after another was loaded is the new one; so is one read after a parameter's block)
+                const juce::String name = "I " + juce::String (count) + " plugins in one process: ";
+                std::vector<std::unique_ptr<juce::AudioPluginInstance>> plugins;
+                juce::String error;
+                for (int k = 0; k < count && error.isEmpty(); ++k)
+                    if (auto p = createSandboxedPlugin (*type, 48000.0, 512, stateOf (0, 0, 0, 0.1), error, "vendor:192ai" + juce::String (count)))
+                    {
+                        p->setRateAndBufferSizeDetails (48000.0, 512);
+                        plugins.push_back (std::move (p));
+                    }
+                auto together = (int) plugins.size() == count;
+                for (const auto& p : plugins)
+                    together = together && sandboxedPluginProcessId (*p) == sandboxedPluginProcessId (*plugins[0]);
+                check (name + "hosted", together, error);
+                if (! together)
+                    continue;
+                const auto valueOf = [] (juce::AudioPluginInstance& p) {
+                    juce::MemoryBlock b;
+                    p.getStateInformation (b);
+                    return valueIn (b.toBase64Encoding().toStdString());
+                };
+                const auto load = [] (juce::AudioPluginInstance& p, double v) {
+                    juce::MemoryBlock b;
+                    b.fromBase64Encoding (juce::String (stateOf (0, 0, 0, v)));
+                    p.setStateInformation (b.getData(), (int) b.getSize());
+                };
+                auto wrong = 0;
+                for (int k = 0; k < count; ++k)
+                    load (*plugins[(std::size_t) k], 0.2 + 0.01 * k);
+                for (int k = 0; k < count; ++k)
+                    wrong += std::abs (valueOf (*plugins[(std::size_t) k]) - (0.2 + 0.01 * k)) > 1.0e-3 ? 1 : 0;
+                check (name + "every state read after a load is the loaded one", wrong == 0, juce::String (wrong) + " wrong");
+                wrong = 0;
+                for (int k = 0; k < count; ++k)
+                {
+                    auto& p = *plugins[(std::size_t) k];
+                    p.getParameters()[0]->setValueNotifyingHost ((float) (0.5 + 0.01 * k));
+                    juce::AudioBuffer<float> buffer (juce::jmax (2, p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), 512);
+                    juce::MidiBuffer midi;
+                    p.setNonRealtime (true); // (it waits for the block's answer)
+                    p.processBlock (buffer, midi);
+                    wrong += std::abs (valueOf (p) - (0.5 + 0.01 * k)) > 1.0e-3 ? 1 : 0;
+                }
+                check (name + "every state read after a parameter's block has it", wrong == 0, juce::String (wrong) + " wrong");
+                wrong = 0;
+                for (int k = 0; k < count; ++k)
+                {
+                    auto& p = *plugins[(std::size_t) k];
+                    load (p, 0.3);
+                    load (p, 0.7 + 0.01 * k);
+                    wrong += std::abs (valueOf (p) - (0.7 + 0.01 * k)) > 1.0e-3 ? 1 : 0;
+                }
+                check (name + "the last of two loads counts", wrong == 0, juce::String (wrong) + " wrong");
+            }
+            finishSandboxTeardowns (15000);
+
+            const auto before = pluginSandboxMode();
+            setPluginSandboxMode (SandboxMode::allTogether);
+            {
+                const juce::String name = "I six plugins in one process, the first saves in 25 s: ";
+                constexpr int count = 6;
+                Device device (512);
+                AudioEngine e (true, -1, false, true);
+                e.getPluginHost().addPluginFile (plugin);
+                auto states = std::vector<std::string> { stateOf (0, 25000, 0, 0.1) };
+                while ((int) states.size() < count)
+                    states.push_back (stateOf (0, 0, 0, 0.1));
+                e.setSong (song (states));
+                e.deviceCallback().audioDeviceAboutToStart (&device);
+                const juce::ScopeGuard stopped { [&e] { e.stop(); e.deviceCallback().audioDeviceStopped(); } };
+                const auto run = [&e] (int ms) {
+                    std::vector<float> l (512), r (512);
+                    float* outs[] = { l.data(), r.data() };
+                    juce::AudioIODeviceCallbackContext context;
+                    for (const auto start = juce::Time::getMillisecondCounter(); juce::Time::getMillisecondCounter() - start < (juce::uint32) ms;)
+                    {
+                        e.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 512, context);
+                        e.dispatchPendingMessages();
+                        juce::Thread::sleep (10);
+                    }
+                };
+                e.play();
+                run (300);
+                auto hosted = true;
+                for (int c = 0; c < count; ++c)
+                    if (auto* p = pluginOf (e, c); p != nullptr && isSandboxedPlugin (*p) && ! p->getParameters().isEmpty())
+                        p->getParameters()[0]->setValueNotifyingHost (0.9f);
+                    else
+                        hosted = false;
+                check (name + "hosted", hosted);
+                if (hosted)
+                {
+                    run (300);
+                    const auto start = juce::Time::getMillisecondCounter();
+                    e.capturePluginStates();
+                    const auto waited = msSince (start);
+                    auto dead = 0;
+                    for (int c = 0; c < count; ++c)
+                        dead += isSandboxedPluginDead (*pluginOf (e, c)) ? 1 : 0;
+                    check (name + "a save waits for it once, not once per plugin", waited < 13000.0, "the save waited " + juce::String (waited, 0) + " ms");
+                    check (name + "none is given up on", dead == 0, juce::String (dead));
+                    run (juce::jmax (0, 27000 - (int) msSince (start)));
+                    {
+                        const ScopedStatePatience patience (StatePatience::background);
+                        e.capturePluginStates();
+                    }
+                    auto right = 0;
+                    for (int c = 0; c < count; ++c)
+                        right += std::abs (valueIn (std::string (e.getSong().channels[(std::size_t) c].plugin.state)) - 0.9) < 1.0e-3 ? 1 : 0;
+                    check (name + "the settings of all came late and are kept", right == count, juce::String (right) + " of " + juce::String (count));
+                }
+            }
+            finishSandboxTeardowns (30000);
+            setPluginSandboxMode (before);
+        }
+
         // ---- E: the tempo display -------------------------------------------------------------------------------------
         void tempoShown()
         {
@@ -1574,6 +1696,8 @@
             }
             if (wanted ("H"))
                 stuckHost();
+            if (wanted ("I"))
+                sideBySide();
             if (wanted ("P"))
                 frozenHost();
             if (wanted ("Bnative"))
