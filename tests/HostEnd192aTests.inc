@@ -235,6 +235,22 @@ TEST (host192a_a_window_does_not_make_a_process_late)
     CHECK (b.windowWaitsMs (2, 6000.0) == 0.0);
 }
 
+TEST (host192a_a_plugin_in_line_is_not_the_one_that_hangs)
+{
+    using namespace lynx::hostrequests;
+    Book b;
+    const auto save = b.add (1, Kind::readState, 0.0);
+    b.begun (save, 0.0);
+    b.setOverdue (save);
+    const auto open = b.add (2, Kind::open, 1000.0), other = b.add (3, Kind::open, 1000.0);
+    CHECK (b.opensInLine() == std::vector<int> ({ 2, 3 }) && ! b.isBegun (open) && b.lastSignMs (300000.0) == 300000.0);
+    (void) b.answered (save, 20000.0);
+    b.begun (open, 20000.0);
+    CHECK (b.opensInLine() == std::vector<int> { 3 } && b.lastSignMs (21000.0) == 1000.0);
+    b.forget (other);
+    CHECK (b.opensInLine().empty() && b.isAlone (open));
+}
+
 TEST (host192a_a_state_loaded_later_makes_the_answer_worthless)
 {
     using namespace lynx::hostrequests;

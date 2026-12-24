@@ -84,6 +84,16 @@ public:
     double lastSignMs (double now) const { return std::max (0.0, now - lastSign); }
     bool isEmpty() const noexcept { return list.empty(); }
 
+    // the slots of the plugins that wait to be opened (the process has not got to them)
+    std::vector<int> opensInLine() const
+    {
+        std::vector<int> slots;
+        for (const auto& r : list)
+            if (r.kind == Kind::open && r.begunMs < 0.0)
+                slots.push_back (r.slot);
+        return slots;
+    }
+
     // whether nothing else is asked of it (a request then counts as begun: the process has only this to do)
     bool isAlone (int seq) const { return list.size() == 1 && list.front().seq == seq; }
     bool isBegun (int seq) const

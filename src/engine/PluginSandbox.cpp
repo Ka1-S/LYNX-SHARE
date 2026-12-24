@@ -727,6 +727,7 @@ public:
     {
         juce::ValueTree message; // (invalid: none came)
         bool owed = false;       // it is still to come (a state: SandboxSession::lateAnswer gets it)
+        bool begun = false;      // the process got to it (false: it was still in line, or never sent)
     };
 
     // A request with an answer (any thread; round 192a: side by side, core/HostRequests.h). Matched by sequence number, so an
@@ -793,24 +794,27 @@ public:
             if (own < 0.0 ? stuckInLine : ! working ((int) (sofar - own)))
                 break;
         }
-        auto givenUp = false;
+        auto givenUp = false, begun = false;
         {
             const std::scoped_lock l (requestsLock);
             waiters.erase (seq);
             if (waiter->answered) // (also one that came between the last look and here)
-                return { waiter->answer, false };
+                return { waiter->answer, false, true };
+            begun = book.isBegun (seq);
             givenUp = working != nullptr && ! dead;
             if (! givenUp)
             {
                 book.setOverdue (seq);
                 shared.timedOut (pass, now() - start);
             }
-            else
-                book.forget (seq);
         }
         if (givenUp)
-            markDead (false); // (its message thread is stuck in that plugin: the whole process)
-        return { {}, ! givenUp };
+        {
+            markDead (false); // (its message thread is stuck in that plugin, or in one before it: the whole process)
+            const std::scoped_lock l (requestsLock);
+            book.forget (seq); // (after markDead, which looks who was only in line)
+        }
+        return { {}, ! givenUp, begun };
     }
 
     // Round 192a: asked without anybody waiting: the answer only says it was done (the plugin's window)
@@ -835,12 +839,6 @@ public:
     {
         const std::scoped_lock l (requestsLock);
         return book.isBehind();
-    }
-    // round 192a: nothing at all is asked of it
-    bool isIdle() const
-    {
-        const std::scoped_lock l (requestsLock);
-        return book.isEmpty();
     }
     // a state loaded after the question makes its answer worthless: it is dropped when it comes
     void dropLateState (int slot)
@@ -1012,7 +1010,11 @@ private:
     hostrequests::Book book;
     hostrequests::SharedWait shared;
     std::map<int, std::shared_ptr<Waiter>> waiters; // (the requests somebody waits for, by sequence number)
-    static constexpr double silentTooLongMs = 5 * 60 * 1000.0;
+    // (LYNX_TEST_SILENT_MS, --slowhost191ptest: seconds, not minutes)
+    const double silentTooLongMs = [] {
+        const auto ms = juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_SILENT_MS", {}).getIntValue();
+        return ms > 0 ? (double) ms : (double) scanpolicy::busyCapMs;
+    }();
 };
 
 // One plugin in a sandbox process: its slot there, its shared block and doorbells (each plugin keeps its own, so one
@@ -1053,12 +1055,13 @@ public:
     // `crashed`: the process ended or its connection broke; else it stopped answering (a hang). Any thread (the audio
     // thread on a block's timeout): the death is only recorded (no allocation, no lock); the UI tells the user
     // (pluginSandboxDeaths, MainComponent).
-    void markDead (bool crashed, bool alone = true)
+    // `quiet` (round 192a): nothing is lost, so nothing is told
+    void markDead (bool crashed, bool alone = true, bool quiet = false)
     {
         if (dead.exchange (true))
             return;
         channel.signalResponse(); // an audio thread waiting for a block that will never come returns now (round 161)
-        if (showAlerts)
+        if (showAlerts && ! quiet)
             recordDeath (nameCopy, groupCopy, crashed, process->bits32, alone);
     }
 
@@ -1069,12 +1072,11 @@ public:
         process->group.copyToUTF8 (groupCopy, sizeof (groupCopy));
     }
 
-    juce::ValueTree ask (const juce::ValueTree& message, hostrequests::Kind kind, int timeoutMs, const std::function<void (double)>& whileWaiting = {},
-                         const std::function<bool (int)>& working = {})
+    juce::ValueTree ask (const juce::ValueTree& message, hostrequests::Kind kind, int timeoutMs)
     {
         if (dead)
             return {};
-        return process->ask (message, slot, kind, timeoutMs, whileWaiting, working).message;
+        return process->ask (message, slot, kind, timeoutMs).message;
     }
     void askAside (const juce::ValueTree& message, hostrequests::Kind kind)
     {
@@ -1318,8 +1320,10 @@ void SandboxProcess::markDead (bool crashed)
     crashedDeath = crashed; // (before `dead`: a waiting ask() reads it once it sees the process dead)
     if (dead.exchange (true))
         return;
+    std::vector<int> inLine;
     {
         const std::scoped_lock l (requestsLock);
+        inLine = book.opensInLine();
         for (auto& [seq, waiter] : waiters)
             waiter->ready.signal();
     }
@@ -1327,8 +1331,11 @@ void SandboxProcess::markDead (bool crashed)
         return;
     {
         const std::scoped_lock l (sessionsLock);
+        // (round 192a: a plugin that only waited to be opened there did not die: createSandboxedPlugin opens it in a new process)
+        const auto hosted = sessions.size() - std::min (sessions.size(), inLine.size());
         for (auto* s : sessions)
-            s->markDead (crashed, sessions.size() == 1);
+            s->markDead (crashed, sessions.size() == 1 || hosted == 1,
+                         sessions.size() > 1 && std::find (inLine.begin(), inLine.end(), s->slotIndex()) != inLine.end());
     }
     endGivenUp (! crashed);
 }
@@ -1663,12 +1670,13 @@ public:
     {
         if (editor < 0)
         {
-            // (round 192a: not asked while the process is known to be busy: the message thread would wait for nothing)
+            // Round 192a: not asked while the process is known to be busy (the message thread would wait for nothing), and "not
+            // known yet" is a yes: createEditor always gives the stand-in, whose window follows when the process gets to it
             if (! session->isDead() && session->owner().isBusy())
-                return false;
+                return true;
             const auto answer = session->ask (juce::ValueTree ("hasEditor"), hostrequests::Kind::other, 10000);
             if (! answer.isValid() && ! session->isDead())
-                return false; // (round 191p: busy with its state: asked again the next time)
+                return true; // (round 191p: busy with its state: asked again the next time)
             editor = answer.isValid() && (bool) answer["has"] ? 1 : 0;
         }
         return editor > 0;
@@ -2011,15 +2019,19 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
     }
 
     // round 190jg: a plugin of a group joins its group's running process (the 32-bit bridge is a group of its own)
+    // (round 192a: whatever that is doing: the new plugin waits for its turn. Plugins of a group see each other, and a project
+    // has to open in the same layout every time)
     std::shared_ptr<SandboxProcess> process;
+    auto joined = false;
     {
         const auto key = group.isEmpty() ? juce::String() : (bridged32 ? "32|" : "") + group;
         const std::scoped_lock l (groupsLock);
         if (key.isNotEmpty())
-            // (round 191p: not one whose message thread is held by a state: the new plugin would wait behind it; round 192a: nor
-            // by anything else, such as a window being made)
-            if (auto alive = groups()[key].lock(); alive != nullptr && ! alive->isDead() && alive->isIdle())
+            if (auto alive = groups()[key].lock(); alive != nullptr && ! alive->isDead())
+            {
                 process = std::move (alive);
+                joined = true;
+            }
         if (process == nullptr)
         {
             process = std::make_shared<SandboxProcess> (key, bridged32);
@@ -2080,8 +2092,18 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
         }
         return ! watch.expired (elapsedMs);
     };
-    const auto info = session->ask (open, hostrequests::Kind::open, scanpolicy::baseTimeoutMs, whileWaiting, working);
+    const auto answer = process->ask (open, session->slotIndex(), hostrequests::Kind::open, scanpolicy::baseTimeoutMs, whileWaiting, working);
+    const auto info = answer.message;
     session->childAttached();
+    // Round 192a: the group's process ended or was given up on while this plugin only stood in line: it goes to a new process,
+    // which is the group's from now on (groups() gives no dead one, so this comes to an end)
+    if (joined && ! info.isValid() && ! answer.begun && process->isDead())
+    {
+        trace ("parent: the group's process is gone, a new one");
+        process = nullptr;
+        retireSession (std::move (session));
+        return createSandboxedPlugin (description, sampleRate, blockSize, stateBase64, error, group, failure);
+    }
     if (info.isValid())
         process->watchChild ((int) info["pid"]);
     trace ("parent: reply " + juce::String ((int) info.isValid()));
