@@ -83,7 +83,9 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 1500M
       CCACHE_COMPILERCHECK: content
-      DSYM: ${{ vars.LYNX_MAC_DSYM != '0' && '1' || '0' }}
+      # (round 192d: format() first: a variable nobody has set is null, and null != '0' compares as numbers, 0 with 0, so
+      # 0.1.35, the first release with this step, was built without its dSYM)
+      DSYM: ${{ format('{0}', vars.LYNX_MAC_DSYM) != '0' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -318,12 +320,14 @@ jobs:
       # LYNX.dSYM/Contents/Resources/DWARF/LYNX -arch arm64 -l 0x100000000 <address>` (or llvm-symbolizer --obj=... --default-arch
       # arm64) names the function AND the file and line (scripts/crash-symbols-fetch.sh unpacks it, audit-crashrank.py uses it)
       - uses: actions/download-artifact@v8
-        if: vars.LYNX_MAC_DSYM != '0'
+        if: format('{0}', vars.LYNX_MAC_DSYM) != '0'
         with:
           pattern: macos-dsym-*
           path: dsyms
           merge-multiple: true
       - name: Keep the symbols
+        env:
+          DSYM: ${{ format('{0}', vars.LYNX_MAC_DSYM) != '0' && '1' || '0' }}
         run: |
           cp merged/LYNX.app/Contents/MacOS/LYNX LYNX-macos-universal.sym
           if [[ -f dsyms/LYNX-dsym-arm64.tar && -f dsyms/LYNX-dsym-x86_64.tar ]]; then
@@ -341,6 +345,9 @@ jobs:
             [[ "$want" == "$have" ]] || { echo "::error::the dSYM's UUIDs are not the binary's"; exit 1; }
             ditto -c -k --keepParent LYNX.dSYM LYNX-macos-universal.dSYM.zip
             ls -la LYNX-macos-universal.dSYM.zip
+          elif [[ "$DSYM" == 1 ]]; then # (round 192d: 0.1.35 had none and nothing said so)
+            echo "::warning::no dSYM from the two builds, though LYNX_MAC_DSYM is not 0: the macOS crash reports of this build have no lines"
+            echo "### macOS symbols: NO dSYM (expected one)" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Upload symbols
