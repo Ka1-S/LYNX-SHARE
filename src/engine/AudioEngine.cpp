@@ -9568,12 +9568,13 @@ bool AudioEngine::startFromSilence (double until)
     if (rackProcessor == nullptr)
         return true;
     auto& rack = rackProcessor->getRenderer();
-    const auto ask = [&] (bool everything) {
+    // (false: the rack does not answer)
+    const auto ask = [&] (float what) {
         NoteEvent e;
         e.type = NoteEvent::Type::choke;
         e.channel = RackRenderer::cleanStartChannel;
         e.key = ++cleanStarts;
-        e.velocity = everything ? 1.0f : 0.0f;
+        e.velocity = what;
         if (! liveEvents.push (e))
             return false;
         while (rack.cleanStartDone() != e.key)
@@ -9584,23 +9585,19 @@ bool AudioEngine::startFromSilence (double until)
         }
         return true;
     };
-    for (;;)
+    // the voices first: a voice still sounding would fill the effects again. Cut, and their short fade waited for
+    if (! ask (RackRenderer::cleanStartCut))
+        return false;
+    while (rack.cleanStartVoices() > 0)
     {
-        // the voices first: a release still sounding would fill the effects again
-        if (! ask (false))
-            return false;
-        if (rack.cleanStartVoices() == 0)
-        {
-            stopSound(); // (hosted plugins, and the outputs' notes off; the same block empties the rest)
-            if (! ask (true))
-                return false;
-            if (rack.cleanStartVoices() == 0) // (a key played in between: again)
-                return true;
-        }
         if (juce::Time::getMillisecondCounterHiRes() > until)
             return false;
         juce::Thread::sleep (5);
+        if (! ask (RackRenderer::cleanStartAsk))
+            return false;
     }
+    stopSound(); // (hosted plugins, and the outputs' notes off; the same block empties the rest)
+    return ask (RackRenderer::cleanStartEmpty);
 }
 
 bool AudioEngine::holdForExport (int timeoutMs)

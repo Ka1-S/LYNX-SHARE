@@ -7594,7 +7594,8 @@ void RackRenderer::process (const RackState* state,
             }
             if (e.type == NoteEvent::Type::choke && e.channel == cleanStartChannel) // (round 192a)
             {
-                cleanStart (*state, e.velocity > 0.5f);
+                if (e.velocity != cleanStartAsk)
+                    cleanStart (*state, e.velocity == cleanStartEmpty);
                 cleanKey = e.key;
                 continue;
             }
@@ -7964,9 +7965,9 @@ void RackRenderer::process (const RackState* state,
     // (n × its ticks per sample) lands where the block's last stretch ended
     if (tempoSegs > 0)
         bpm = (tempoEndTick - startTick) / (double) numSamples * 60.0 * sampleRate / (double) ppq;
-    if (cleanKey != 0) [[unlikely]] // (round 192a: before publishSoundingKeys, which takes the instruments' counts)
+    if (cleanKey != 0) [[unlikely]] // (round 192a)
     {
-        cleanVoices.store (nativeChannelsSounding (*state), std::memory_order_relaxed);
+        cleanVoices.store (ownInstrumentsSounding (*state), std::memory_order_relaxed);
         cleanDone.store (std::exchange (cleanKey, 0), std::memory_order_release);
     }
     publishSoundingKeys ((int) state->song.channels.size());
@@ -8168,27 +8169,50 @@ void RackRenderer::publishEffectMeters (const RackState& state) noexcept
     }
 }
 
-void RackRenderer::cleanStart (const RackState& state, bool everything) noexcept
+namespace
+{
+// Round 192a: LYNX's own instruments that make sound by themselves. Not hosted plugins (ARA and a Patcher that holds one too:
+// its nodes are cut, its plugins get Stop sound), nor the kinds that only send notes, values or MIDI, or follow the transport
+bool ownSound (const ChannelDef& channel) noexcept
+{
+    switch (channel.instrument)
+    {
+        case InstrumentKind::plugin: case InstrumentKind::controller: case InstrumentKind::wasp: case InstrumentKind::fruitydance:
+        case InstrumentKind::midiOut: case InstrumentKind::layer: case InstrumentKind::dashboard: case InstrumentKind::voltage:
+        case InstrumentKind::vfx: case InstrumentKind::videoplayer:
+            return false;
+        case InstrumentKind::patcher:
+            return ! hostsPlugins (channel.patcher);
+        case InstrumentKind::audioClip:
+            return ! channel.ara.active();
+        default:
+            return true;
+    }
+}
+} // namespace
+
+void RackRenderer::cleanStart (const RackState& state, bool empty) noexcept
 {
     const auto& song = state.song;
     for (std::size_t c = 0; c < state.instruments.size() && c < song.channels.size() && c < (std::size_t) maxChannels; ++c)
     {
         if (foreignChannel ((int) c))
             continue;
-        if (everything)
+        if (empty)
         {
             if (c < state.arpeggiators.size() && state.arpeggiators[c] != nullptr)
                 state.arpeggiators[c]->reset();
             if (c < state.echoes.size() && state.echoes[c] != nullptr)
                 state.echoes[c]->reset();
+            continue;
         }
         if (state.instruments[c] == nullptr || song.channels[c].instrument == InstrumentKind::plugin)
             continue;
-        state.instruments[c]->panic();
+        state.instruments[c]->cut();
         heldNotes[c] = {};
         voiceOrders[c].clear();
     }
-    if (! everything)
+    if (! empty)
         return;
     for (std::size_t t = 0; t < state.effects.size() && t < song.mixer.size(); ++t)
     {
@@ -8202,45 +8226,38 @@ void RackRenderer::cleanStart (const RackState& state, bool everything) noexcept
             for (auto& band : trackEqs[t].bands)
                 band.reset();
     }
-    const auto empty = [] (const std::shared_ptr<DelayLine>& line) {
+    const auto clear = [] (const std::shared_ptr<DelayLine>& line) {
         if (line != nullptr)
             line->clear();
     };
     for (const auto& line : state.channelDelays)
-        empty (line);
+        clear (line);
     for (const auto& track : state.sendDelays)
         for (const auto& line : track)
-            empty (line);
+            clear (line);
     for (const auto& track : state.sideLines)
         for (const auto& slot : track)
             for (const auto& side : slot)
                 if (side != nullptr)
-                    empty (side->delay);
+                    clear (side->delay);
     for (const auto& stage : state.chainBlends)
         if (stage != nullptr)
-            empty (stage->delay);
+            clear (stage->delay);
     for (const auto& route : state.hwRoutes)
-        empty (route.delay);
+        clear (route.delay);
     for (const auto& stage : state.deltaStages)
         if (stage != nullptr)
-            empty (stage->delay);
+            clear (stage->delay);
     for (const auto& line : state.bedDelays)
-        empty (line);
+        clear (line);
 }
 
-int RackRenderer::nativeChannelsSounding (const RackState& state) const noexcept
+int RackRenderer::ownInstrumentsSounding (const RackState& state) const noexcept
 {
-    const auto any = [] (const NoteMask& m) { return (m[0] | m[1]) != 0; };
     int count = 0;
     for (std::size_t c = 0; c < state.instruments.size() && c < state.song.channels.size() && c < (std::size_t) maxChannels; ++c)
-    {
-        if (state.instruments[c] == nullptr || state.song.channels[c].instrument == InstrumentKind::plugin || foreignChannel ((int) c))
-            continue;
-        // the instrument's own count (+ 1), else the keys held until this block and those whose release still sounds
-        const auto own = instrumentVoices[c];
-        if (own > 1 || (own == 0 && (any (publishedNotes[c]) || any (heldNotes[c]) || any (releasingKeys[c]))))
+        if (state.instruments[c] != nullptr && ! foreignChannel ((int) c) && ownSound (state.song.channels[c]) && ! state.instruments[c]->idle())
             ++count;
-    }
     return count;
 }
 
