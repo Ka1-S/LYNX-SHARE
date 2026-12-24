@@ -9,4 +9,6 @@ namespace lynx::ui
 // edit. Only the clicks are taken out of the window system's queue, all of them, wherever they went: one made on a window
 // that did not react would otherwise do something the moment the wait ends. Nothing else is touched. Message thread.
 bool takeClickOn (juce::Component& button);
+// The same for Esc, typed in any of LYNX's windows. Other keys stay in the queue (macOS: a Cancel by Esc drops them).
+bool takeEscape();
 } // namespace lynx::ui

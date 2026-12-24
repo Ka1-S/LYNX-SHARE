@@ -146,7 +146,7 @@ public:
     }
 
     juce::Rectangle<int> actionArea() const { return actionButton.isVisible() ? actionButton.getScreenBounds() : juce::Rectangle<int>(); } // (round 192a)
-    bool actionWasClicked() { return actionButton.isVisible() && takeClickOn (actionButton); }
+    bool actionWasClicked() { return actionButton.isVisible() && (takeClickOn (actionButton) || takeEscape()); }
 
     void restart() { startTimer (notice.holdMs > 0 ? notice.holdMs : notice.kind == Notice::Kind::problem ? 10000 : 6000); }
 

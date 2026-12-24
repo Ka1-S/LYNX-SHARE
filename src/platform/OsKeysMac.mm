@@ -151,4 +151,6 @@ void macDo (oskeys::Job job)
 // Round 192a (ui/WaitClick.cpp): the left clicks (mouse up) of the session so far, and those that wait in LYNX's queue thrown away
 unsigned int macClicksSoFar() { return CGEventSourceCounterForEventType (kCGEventSourceStateCombinedSessionState, kCGEventLeftMouseUp); }
 void macDropWaitingClicks() { [NSApp discardEventsMatchingMask: NSEventMaskLeftMouseDown | NSEventMaskLeftMouseUp beforeEvent: nil]; }
+bool macEscapeIsDown() { return CGEventSourceKeyState (kCGEventSourceStateCombinedSessionState, 53 /* kVK_Escape */); }
+void macDropWaitingKeys() { [NSApp discardEventsMatchingMask: NSEventMaskKeyDown | NSEventMaskKeyUp beforeEvent: nil]; }
 } // namespace lynx::oskeysui

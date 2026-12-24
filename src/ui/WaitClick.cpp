@@ -6,11 +6,15 @@
 
 #if JUCE_WINDOWS
  #include <windows.h>
+#elif JUCE_LINUX || JUCE_BSD
+ #include <dlfcn.h>
 #elif JUCE_MAC
 namespace lynx::oskeysui
 {
 unsigned int macClicksSoFar();  // platform/OsKeysMac.mm
 void macDropWaitingClicks();
+bool macEscapeIsDown();
+void macDropWaitingKeys();
 } // namespace lynx::oskeysui
 #endif
 
@@ -66,5 +70,45 @@ bool takeClickOn (juce::Component& button)
     }
    #endif
     return clicked;
+}
+
+bool takeEscape()
+{
+   #if JUCE_WINDOWS
+    // the first key that waits; behind another one it is only seen while it is held down (the queue cannot be looked through
+    // without taking the keys out of it)
+    MSG m;
+    if (PeekMessageW (&m, nullptr, WM_KEYDOWN, WM_KEYDOWN, PM_NOREMOVE | PM_QS_INPUT) != 0 && m.wParam == VK_ESCAPE)
+        return PeekMessageW (&m, nullptr, WM_KEYDOWN, WM_KEYDOWN, PM_REMOVE | PM_QS_INPUT) != 0;
+    DWORD process = 0;
+    GetWindowThreadProcessId (GetForegroundWindow(), &process);
+    return process == GetCurrentProcessId() && (GetAsyncKeyState (VK_ESCAPE) & 0x8000) != 0;
+   #elif JUCE_LINUX || JUCE_BSD
+    // (JUCE's own table of X11 calls has none that looks through the whole queue)
+    using CheckIf = Bool (*) (::Display*, XEvent*, Bool (*) (::Display*, XEvent*, XPointer), XPointer);
+    static const auto checkIf = [] {
+        auto* lib = dlopen ("libX11.so.6", RTLD_NOW | RTLD_LOCAL);
+        return lib != nullptr ? (CheckIf) dlsym (lib, "XCheckIfEvent") : nullptr;
+    }();
+    auto* system = juce::XWindowSystem::getInstanceWithoutCreating();
+    auto* display = system != nullptr ? system->getDisplay() : nullptr;
+    if (display == nullptr || checkIf == nullptr)
+        return false;
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    auto escape = (unsigned int) juce::X11Symbols::getInstance()->xKeysymToKeycode (display, 0xff1b); // (XK_Escape)
+    XEvent e;
+    return escape != 0
+           && checkIf (display, &e, [] (::Display*, XEvent* event, XPointer code) -> Bool {
+                  return event->type == 2 /* KeyPress: JUCE takes the macro away */ && event->xkey.keycode == *reinterpret_cast<const unsigned int*> (code) ? 1 : 0;
+              }, reinterpret_cast<XPointer> (&escape)) != 0;
+   #elif JUCE_MAC
+    // (as with the clicks, AppKit's queue is not read: Esc counts while it is held down, looked at ten times a second)
+    if (! juce::Process::isForegroundProcess() || ! oskeysui::macEscapeIsDown())
+        return false;
+    oskeysui::macDropWaitingKeys();
+    return true;
+   #else
+    return false;
+   #endif
 }
 } // namespace lynx::ui
