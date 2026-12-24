@@ -1567,6 +1567,167 @@
             check ("M the same version loads it", createSandboxedPlugin (*type, 48000.0, 512, stateOf (0, 0, 0, 0.2), error) != nullptr, error);
         }
 
+        // ---- N (round 192a): a hosted plugin when another project opens, and with "Revert to last backup" -------------------
+        // The same plugin in the same place, saved with the same settings, was kept running, so a knob moved since the save
+        // stayed where it was: Revert did not bring the saved sound back, and the next save wrote the moved knob.
+        void openedOver()
+        {
+            using namespace lynx;
+            const auto before = pluginSandboxMode();
+            const juce::ScopeGuard back { [before] {
+                setPluginSandboxMode (before);
+                finishSandboxTeardowns (30000);
+            } };
+            for (const auto sandboxed : { false, true })
+            {
+                const juce::String name = sandboxed ? "N in a process of its own: " : "N in LYNX: ";
+                setPluginSandboxMode (sandboxed ? SandboxMode::perPlugin : SandboxMode::inProcess);
+                Device device (512);
+                AudioEngine e (true, -1, false, true);
+                e.getPluginHost().addPluginFile (plugin);
+                const auto project = song ({ stateOf (0, 0, 0, 0.2) });
+                e.setSong (project);
+                e.deviceCallback().audioDeviceAboutToStart (&device);
+                const juce::ScopeGuard stopped { [&e] { e.stop(); e.deviceCallback().audioDeviceStopped(); } };
+                const auto run = [&e] (int blocks) {
+                    std::vector<float> l (512), r (512);
+                    float* outs[] = { l.data(), r.data() };
+                    juce::AudioIODeviceCallbackContext context;
+                    for (int k = 0; k < blocks; ++k)
+                    {
+                        e.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 512, context);
+                        juce::Thread::sleep (2);
+                    }
+                };
+                // what the plugin itself has now (its own save), not what LYNX shows or the project says
+                const auto has = [&e, this] {
+                    juce::MemoryBlock b;
+                    if (auto* p = pluginOf (e, 0))
+                        p->getStateInformation (b);
+                    return valueIn (b.toBase64Encoding().toStdString());
+                };
+                const auto is = [&has] (double v) { return std::abs (has() - v) < 1.0e-3; };
+                const auto move = [&] (float v) {
+                    if (auto* p = pluginOf (e, 0); p != nullptr && ! p->getParameters().isEmpty())
+                        p->getParameters()[0]->setValueNotifyingHost (v);
+                    run (30);
+                };
+                e.play();
+                run (30);
+                const auto hosted = pluginOf (e, 0) != nullptr && isSandboxedPlugin (*pluginOf (e, 0)) == sandboxed && is (0.2);
+                check (name + "hosted", hosted, juce::String (has(), 3));
+                if (! hosted)
+                    continue;
+
+                move (0.9f);
+                check (name + "the knob is moved", is (0.9), juce::String (has(), 3));
+                const auto running = e.getChannelInstrument (0);
+                e.editSong ([] (Song& s) { s.channels[0].volume *= 0.5f; });
+                run (4);
+                const auto edited = is (0.9) && e.getChannelInstrument (0) == running;
+                e.undo();
+                run (4);
+                check (name + "an edit and Undo keep the running plugin and its knob", edited && is (0.9) && e.getChannelInstrument (0) == running, juce::String (has(), 3));
+
+                // Revert to last backup: stop, rewind, the file's song (nothing was captured since the save)
+                e.stop();
+                e.rewind();
+                e.setSong (project);
+                run (30);
+                check (name + "Revert brings the saved value back", is (0.2), juce::String (has(), 3));
+                e.capturePluginStates();
+                check (name + "and the next save writes it", std::abs (valueIn (e.getSong().channels[0].plugin.state) - 0.2) < 1.0e-3, juce::String (valueIn (e.getSong().channels[0].plugin.state), 3));
+
+                // the settings are in the project before the instance goes: a save first, then another project, then this one
+                move (0.7f);
+                e.capturePluginStates();
+                const auto kept = e.getSong();
+                e.setSong (song ({ stateOf (0, 0, 0, 0.4) }));
+                run (30);
+                check (name + "another project plays its own settings", is (0.4), juce::String (has(), 3));
+                e.setSong (kept);
+                run (30);
+                check (name + "the first one comes back as it was saved", is (0.7), juce::String (has(), 3));
+            }
+        }
+
+        // Nmemory (only when asked for; a measurement, no check): what LYNX and its plugin processes hold together at most
+        // while a project opens over one with the same plugin (LYNX_TEST_SLOW_MEMORY=500), and how long the open takes
+        void memoryWhileOpening()
+        {
+           #if JUCE_LINUX
+            using namespace lynx;
+            const auto held = [] { // MB: this process and its children (/proc)
+                const auto own = (int) ::getpid();
+                auto kb = 0.0;
+                for (const auto& d : juce::File ("/proc").findChildFiles (juce::File::findDirectories, false))
+                    if (d.getFileName().containsOnly ("0123456789"))
+                    {
+                        auto parent = 0;
+                        auto rss = 0.0;
+                        std::ifstream in (d.getChildFile ("status").getFullPathName().toStdString());
+                        for (std::string l; std::getline (in, l);)
+                        {
+                            if (l.rfind ("PPid:", 0) == 0) parent = std::atoi (l.c_str() + 5);
+                            if (l.rfind ("VmRSS:", 0) == 0) rss = std::atof (l.c_str() + 6);
+                        }
+                        if (parent == own || d.getFileName().getIntValue() == own)
+                            kb += rss;
+                    }
+                return kb / 1024.0;
+            };
+            const auto before = pluginSandboxMode();
+            for (const auto sandboxed : { false, true })
+            {
+                setPluginSandboxMode (sandboxed ? SandboxMode::perPlugin : SandboxMode::inProcess);
+                {
+                    Device device (512);
+                    AudioEngine e (true, -1, false, true);
+                    e.getPluginHost().addPluginFile (plugin);
+                    e.deviceCallback().audioDeviceAboutToStart (&device);
+                    const auto run = [&e] {
+                        std::vector<float> l (512), r (512);
+                        float* outs[] = { l.data(), r.data() };
+                        juce::AudioIODeviceCallbackContext context;
+                        for (int k = 0; k < 20; ++k)
+                        {
+                            e.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 512, context);
+                            e.dispatchPendingMessages();
+                            juce::Thread::sleep (5);
+                        }
+                    };
+                    const auto start = held();
+                    e.setSong (song ({ stateOf (0, 0, 0, 0.2) }));
+                    run();
+                    const auto one = held();
+                    std::atomic<bool> stop { false };
+                    std::atomic<double> peak { 0.0 };
+                    std::thread watch ([&] {
+                        while (! stop.load())
+                        {
+                            peak = juce::jmax (peak.load(), held());
+                            juce::Thread::sleep (5);
+                        }
+                    });
+                    const auto t = juce::Time::getMillisecondCounterHiRes();
+                    e.setSong (song ({ stateOf (0, 0, 0, 0.2) }));
+                    const auto took = juce::Time::getMillisecondCounterHiRes() - t;
+                    run();
+                    finishSandboxTeardowns (30000);
+                    juce::Thread::sleep (200);
+                    stop = true;
+                    watch.join();
+                    log << "info Nmemory " << (sandboxed ? "own process" : "in LYNX") << ": empty " << juce::String (start, 0) << " MB, one project " << juce::String (one, 0)
+                        << " MB, at most while the next one opens " << juce::String (peak.load(), 0) << " MB, afterwards " << juce::String (held(), 0) << " MB; the open took "
+                        << juce::String (took, 0) << " ms\n";
+                    e.deviceCallback().audioDeviceStopped();
+                }
+                finishSandboxTeardowns (30000);
+            }
+            setPluginSandboxMode (before);
+           #endif
+        }
+
         // ---- J (round 192a): a plugin set up again in its process (an export's start and end, another sample rate) ---------
         // The set-up belongs to the process's message thread. It ran on its audio thread, inside the first block. JUCE's VST3
         // host takes the message thread's lock for it, so a save that waits for the set-up and a set-up that waits for the
@@ -2280,6 +2441,10 @@
                 cancelInLine();
             if (wanted ("M"))
                 otherVersion();
+            if (wanted ("N"))
+                openedOver();
+            if (cases.contains ("Nmemory"))
+                memoryWhileOpening();
             if (wanted ("P"))
                 frozenHost();
             if (wanted ("Bnative"))

@@ -629,6 +629,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include <cstdio>
 #include <ctime>
 #include <cstdlib>
+#include <fstream>
 #include <future>
 #include <mutex>
 #include <deque>

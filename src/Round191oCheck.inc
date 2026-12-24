@@ -131,5 +131,125 @@
         pair ("Timeprism", effectSong (EffectKind::timeprism, 0), effectSong (EffectKind::timeprism, EffectSlot {}.engineRev));
         pair ("Audio clip in Slice stretch", clipSong (0), clipSong (ChannelDef {}.engineRev));
         wav.deleteFile();
+
+        // Round 192a: and as opened alone after the first project was heard: its delays' repeats, reverbs, LFO phases and
+        // filters stayed in the engines of the same kind in the same place, and the second project started with them.
+        const auto openedAfterPlaying = [&device] (const Song* first, const Song& now) {
+            AudioEngine e (true, -1, false, true);
+            auto& cb = e.deviceCallback();
+            cb.audioDeviceAboutToStart (&device);
+            std::vector<float> l (512), r (512), out;
+            float* outs[] = { l.data(), r.data() };
+            juce::AudioIODeviceCallbackContext context;
+            const auto blocks = [&] (int count, bool keep) {
+                for (int k = 0; k < count; ++k)
+                {
+                    cb.audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 512, context);
+                    if (keep)
+                    {
+                        out.insert (out.end(), l.begin(), l.end());
+                        out.insert (out.end(), r.begin(), r.end());
+                    }
+                }
+            };
+            e.getTransport().metronome.store (false);
+            if (first != nullptr)
+            {
+                e.setSong (*first);
+                e.seek (0.0);
+                e.play();
+                blocks (100, false);
+                e.stop(); // (as File > Open: stop, rewind, the new project)
+                e.rewind();
+            }
+            e.setSong (now);
+            blocks (4, false);
+            e.seek (0.0);
+            e.play();
+            blocks (140, true);
+            e.stop();
+            cb.audioDeviceStopped();
+            return out;
+        };
+        const auto afterPlaying = [&] (const juce::String& what, const Song& first, const Song& now) {
+            const auto alone = openedAfterPlaying (nullptr, now);
+            const auto steady = difference (alone, openedAfterPlaying (nullptr, now)), over = difference (alone, openedAfterPlaying (&first, now));
+            auto peak = 0.0f;
+            for (const auto v : alone)
+                peak = juce::jmax (peak, std::abs (v));
+            check (what + ": a project opened after another one played sounds as opened alone", steady == 0.0f && peak > 1.0e-3f && over == 0.0f,
+                   "it differs by " + juce::String (over, 6) + ", two fresh opens by " + juce::String (steady, 6) + ", peak " + juce::String (peak, 3));
+        };
+        // (the first project: the same, with another note, so its sound and its effects' places in time differ)
+        const auto lower = [] (Song s) {
+            for (auto& n : s.patterns[0].notes)
+                n.key = 57;
+            return s;
+        };
+        const auto rev = EffectSlot {}.engineRev;
+        for (const auto kind : { EffectKind::delay, EffectKind::reverb, EffectKind::chorus, EffectKind::autoPan, EffectKind::fruityDelay3, EffectKind::reeverb2,
+                                 EffectKind::hyperChorus, EffectKind::vintagePhaser, EffectKind::fruityPanOMatic, EffectKind::filter })
+            afterPlaying (effectInfo (kind).name, lower (effectSong (kind, rev)), effectSong (kind, rev));
+        {
+            auto s = effectSong (EffectKind::utility, rev);
+            s.mixer[1].effects.clear();
+            afterPlaying ("an instrument", lower (s), s);
+            s.mixer[1].eq.gainDb = { 12.0f, 9.0f, -12.0f };
+            afterPlaying ("an insert's EQ", lower (s), s);
+        }
+        {
+            auto s = effectSong (EffectKind::patcher, rev);
+            PatchNode node;
+            node.effect = makeEffectSlot (EffectKind::delay);
+            PatchWire in, out;
+            in.from = patchFromHost;
+            in.to = 0;
+            out.from = 0;
+            out.to = patchToHost;
+            auto& doc = s.mixer[1].effects[0].patcher;
+            doc.nodes = { node };
+            doc.wires = { in, out };
+            afterPlaying ("a delay in a Patcher", lower (s), s);
+        }
+        {
+            // (the second project's first automation begins at beat 2: until then its channel has its own volume)
+            const auto automated = [&] (std::int64_t from, float value) {
+                auto s = effectSong (EffectKind::utility, rev);
+                Automation a;
+                a.name = "Volume";
+                a.target = { AutomationTargetKind::channelVolume, 0, 0, 0 };
+                AutomationPoint p0, p1;
+                p0.value = p1.value = value;
+                p1.tick = 2 * lynx::ppq;
+                a.points = { p0, p1 };
+                s.automations.push_back (a);
+                Clip c;
+                c.kind = ClipKind::automation;
+                c.automation = 0;
+                c.start = from;
+                c.length = 2 * lynx::ppq;
+                c.track = 2;
+                s.playlist.push_back (c);
+                return s;
+            };
+            afterPlaying ("an automated volume", automated (0, 0.1f), automated (2 * lynx::ppq, 0.6f));
+        }
+        // an edit, Undo and Redo of the same project keep what runs (guards the order: right before round 192a too)
+        {
+            AudioEngine e (true, -1, false, true);
+            const auto s = effectSong (EffectKind::delay, rev);
+            e.setSong (s);
+            const auto effect = e.getEffect (1, 0);
+            const auto instrument = e.getChannelInstrument (0);
+            const auto kept = [&] { return effect != nullptr && instrument != nullptr && e.getEffect (1, 0) == effect && e.getChannelInstrument (0) == instrument; };
+            e.editSong ([] (Song& song) { song.channels[0].volume *= 0.5f; });
+            const auto edited = kept();
+            e.undo();
+            const auto undone = kept();
+            e.redo();
+            check ("an edit, Undo and Redo keep the running engines", edited && undone && kept());
+            e.setSong (s);
+            check ("a project opened starts engines of its own", e.getEffect (1, 0) != nullptr && e.getEffect (1, 0) != effect && e.getChannelInstrument (0) != instrument);
+        }
         return result;
     }

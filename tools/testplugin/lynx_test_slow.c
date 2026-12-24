@@ -15,6 +15,7 @@
  * LYNX_TEST_SLOW_DESTROY=<ms> (round 192a): the time destroy() takes, doing nothing (a plugin that hangs while it closes).
  * LYNX_TEST_SLOW_ACTIVATE=<ms> (round 192a): the time activate() takes, doing nothing, once the plugin has played (a set-up
  * for an export, or at another rate, that takes long).
+ * LYNX_TEST_SLOW_MEMORY=<MB> (round 192a): the memory each instance holds, as a sampler with a loaded library.
  */
 #include <clap/clap.h>
 #include <stdatomic.h>
@@ -60,6 +61,7 @@ typedef struct
     double value, tempo;
     long long samples;
     unsigned char held[128];
+    char* memory;
     FILE* log;
 } Slow;
 
@@ -159,7 +161,10 @@ static bool p_init (const clap_plugin_t* p)
     const char* wait = getenv ("LYNX_TEST_SLOW_CREATE");
     s->id = atomic_fetch_add (&instances, 1);
     if (path != NULL && *path != 0) s->log = fopen (path, "a");
+    const char* memory = getenv ("LYNX_TEST_SLOW_MEMORY");
     if (wait != NULL) waitMs (atoi (wait));
+    if (memory != NULL && atoi (memory) > 0 && (s->memory = malloc ((size_t) atoi (memory) << 20)) != NULL)
+        memset (s->memory, 1 + s->id % 100, (size_t) atoi (memory) << 20); /* (touched: it counts) */
     line (s, 0, -1.0, "made", 0.0);
     return true;
 }
@@ -170,6 +175,7 @@ static void p_destroy (const clap_plugin_t* p)
     line (s, s->samples, -1.0, "destroyed", 0.0);
     if (wait != NULL) waitMs (atoi (wait));
     if (s->log != NULL) fclose (s->log);
+    free (s->memory);
     free (s);
 }
 static bool p_activate (const clap_plugin_t* p, double rate, uint32_t a, uint32_t b)
