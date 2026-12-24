@@ -18,6 +18,7 @@
 #include "engine/AudioEngine.h"
 #include "ui/DetailView.h"
 #include "ui/FileChoosers.h"
+#include "ui/FlMods.h"
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
 #include "ui/LiveLook.h"
@@ -158,6 +159,24 @@ struct Page
             c->modelParams[(std::size_t) index] = (float) v;
         }, undoable);
     }
+    // several values in one edit (a handle that sets two at once, round 192c)
+    void setAll (const std::vector<std::pair<int, double>>& values)
+    {
+        if (values.empty())
+            return;
+        engine.editSong ([l = locate, values] (Song& s) {
+            auto* c = l ? l (s) : nullptr;
+            if (c == nullptr || c->instrument != InstrumentKind::helix)
+                return;
+            for (const auto& [index, v] : values)
+            {
+                padHelixState (*c, index >= w::extBase);
+                c->modelParams[(std::size_t) index] = (float) v;
+            }
+        }, true);
+        if (ui::onTweak && channel >= 0) // (the last tweaked parameter, as ui::reportTweak)
+            ui::onTweak ({ AutomationTargetKind::channelParam, channel, 0, values.front().first });
+    }
     juce::String name() const
     {
         const auto* c = def();
@@ -233,6 +252,24 @@ struct Page
                     a += value (w::cellIndex (row, src));
         return a;
     }
+};
+
+// a handle of a picture held by the mouse: its way in pixels since the press, slower with Ctrl as the controls (round 192c)
+class HandleDrag
+{
+public:
+    void begin (const juce::MouseEvent& e) { last = e.position, way = {}, sideways = upright = false; }
+    void update (const juce::MouseEvent& e)
+    {
+        way += (e.position - last) * (float) controls::fineScale (flmods::ctrl (e.mods), e.mods.isShiftDown());
+        last = e.position;
+        sideways = sideways || ! juce::exactlyEqual (way.x, 0.0f), upright = upright || ! juce::exactlyEqual (way.y, 0.0f);
+    }
+    juce::Point<float> way;
+    bool sideways = false, upright = false; // (a value is written only once the mouse moved its way)
+
+private:
+    juce::Point<float> last;
 };
 
 void caption (juce::Graphics& g, const Look& l, juce::Rectangle<int> r, const juce::String& text, juce::Justification j = juce::Justification::centredLeft)
@@ -840,12 +877,11 @@ public:
         g.fillPath (fill);
         g.setColour (l.accent2);
         g.strokePath (path, juce::PathStrokeType (1.5f));
-        // the cutoffs' markers (1 and 2)
+        // the cutoffs' dots (1 and 2)
         for (int k = 0; k < 2; ++k)
             if (page.value (w::filterBase (k) + w::flt::on) > 0.5)
             {
-                const auto x = r.getX() + r.getWidth() * (float) w::filterNorm (page.value (w::filterBase (k) + w::flt::freq));
-                const juce::Rectangle<float> dot (x - 6.0f, r.getBottom() - 14.0f, 12.0f, 12.0f);
+                const auto dot = juce::Rectangle<float> (12.0f, 12.0f).withCentre (dotOf (k));
                 g.setColour (l.accent);
                 g.fillEllipse (dot);
                 g.setColour (l.dark);
@@ -854,8 +890,69 @@ public:
             }
     }
 
+    // round 192c: a dot moves: left / right its filter's frequency, up / down its resonance (they were only drawn)
+    static constexpr double topRes = 1.25;
+    juce::Rectangle<float> area() const { return getLocalBounds().toFloat().reduced (4.0f, 6.0f); }
+    juce::Point<float> dotOf (int k) const
+    {
+        const auto r = area();
+        const auto b = w::filterBase (k);
+        return { r.getX() + r.getWidth() * (float) w::filterNorm (page.value (b + w::flt::freq)),
+                 r.getBottom() - 8.0f - (r.getHeight() - 16.0f) * (float) std::clamp (page.value (b + w::flt::res) / topRes, 0.0, 1.0) };
+    }
+    int dotAt (juce::Point<float> at) const
+    {
+        int found = -1;
+        auto nearest = 9.0f;
+        for (int k = 0; k < 2; ++k)
+            if (page.value (w::filterBase (k) + w::flt::on) > 0.5)
+                if (const auto d = dotOf (k).getDistanceFrom (at); d <= nearest) // (of two in one place the one on top)
+                    nearest = d, found = k;
+        return found;
+    }
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        setMouseCursor (dotAt (e.position) >= 0 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
+    }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        held = e.mods.isPopupMenu() ? -1 : dotAt (e.position);
+        if (held < 0)
+            return;
+        const auto b = w::filterBase (held);
+        startNorm = w::filterNorm (page.value (b + w::flt::freq)), startRes = page.value (b + w::flt::res);
+        drag.begin (e);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (held < 0)
+            return;
+        drag.update (e);
+        const auto r = area();
+        const auto b = w::filterBase (held);
+        std::vector<std::pair<int, double>> values;
+        if (drag.sideways)
+            values.emplace_back (b + w::flt::freq, w::filterHz (std::clamp (startNorm + drag.way.x / r.getWidth(), 0.0, 1.0)));
+        if (drag.upright)
+            values.emplace_back (b + w::flt::res, std::clamp (startRes - drag.way.y / (r.getHeight() - 16.0f) * topRes, 0.0, topRes));
+        page.setAll (values);
+        repaint();
+        ui::showValueTip (*this, juce::Rectangle<float> (12.0f, 12.0f).withCentre (dotOf (held)).toNearestInt(),
+                          u8 (w::paramText (b + w::flt::freq, page.value (b + w::flt::freq))) + " / " + u8 (w::paramText (b + w::flt::res, page.value (b + w::flt::res))));
+        if (page.refresh)
+            page.refresh();
+    }
+    void mouseUp (const juce::MouseEvent&) override
+    {
+        held = -1;
+        ui::hideValueTip();
+    }
+
 private:
     Page& page;
+    int held = -1; // the dot the mouse holds
+    double startNorm = 0.0, startRes = 0.0;
+    HandleDrag drag;
 };
 
 // --- an envelope's or an LFO's shape --------------------------------------------------------------------------------------
@@ -874,14 +971,11 @@ public:
         {
             const auto b = w::envBase (page.source);
             const auto v = [&] (int e) { return page.value (b + e); };
-            const auto a = v (w::env::attack), d = v (w::env::decay), rel = v (w::env::release);
-            const auto hold = std::max (0.25, 0.3 * (a + d + rel));
-            const auto total = std::max (0.01, a + d + hold + rel);
-            const bool values = page.source > 0;
-            const auto i0 = values ? v (w::env::initial) : 0.0, pk = values ? v (w::env::peak) : 1.0, sus = v (w::env::sustain), fin = values ? v (w::env::final) : 0.0;
-            const auto x = [&] (double t) { return r.getX() + (float) (t / total) * r.getWidth(); };
-            const auto y = [&] (double lv) { return r.getBottom() - (float) std::clamp (lv, 0.0, 1.0) * r.getHeight(); };
-            std::vector<juce::Point<float>> points;
+            const auto env = envelope();
+            const auto x = [&] (double t) { return env.place (r, t, 0.0).x; };
+            const auto y = [&] (double lv) { return env.place (r, 0.0, lv).y; };
+            const auto a = env.a, d = env.d, hold = env.hold, i0 = env.i0, pk = env.pk, sus = env.sus, fin = env.fin;
+            const auto end = a + d + hold + env.rel;
             const auto seg = [&] (double t0, double t1, double l0, double l1, double slope, bool first) {
                 for (int i = first ? 0 : 1; i <= 24; ++i)
                 {
@@ -889,18 +983,17 @@ public:
                     const auto px = x (t0 + (t1 - t0) * i / 24.0), py = y (l0 + (l1 - l0) * s);
                     path.isEmpty() ? path.startNewSubPath (px, py) : path.lineTo (px, py);
                 }
-                points.push_back ({ x (t1), y (l1) });
             };
-            points.push_back ({ x (0.0), y (i0) });
             seg (0.0, a, i0, pk, v (w::env::attackSlope), true);
             seg (a, a + d, pk, sus, v (w::env::decaySlope), false);
             path.lineTo (x (a + d + hold), y (sus));
-            points.push_back ({ x (a + d + hold), y (sus) });
-            seg (a + d + hold, total, sus, fin, v (w::env::releaseSlope), false);
+            seg (a + d + hold, end, sus, fin, v (w::env::releaseSlope), false);
             g.setColour (l.accent2);
             g.strokePath (path, juce::PathStrokeType (1.5f));
-            for (const auto& pnt : points)
+            const auto squares = env.handles (r);
+            for (int i = firstHandle(); i < (int) squares.size(); ++i)
             {
+                const auto pnt = squares[(std::size_t) i];
                 g.setColour (l.dark);
                 g.fillRect (juce::Rectangle<float> (7.0f, 7.0f).withCentre (pnt));
                 g.setColour (l.accent);
@@ -937,6 +1030,94 @@ public:
         }
         g.setColour (l.accent);
         g.strokePath (path, juce::PathStrokeType (1.8f));
+    }
+
+    // --- an envelope's squares (round 192c: they were only drawn): the start's level, the peak (Attack and its level), the
+    // sustain's two (Decay and its level; the level), the end (Release and its level). The Amp envelope's levels but Sustain
+    // are fixed, so its start has no square.
+    struct Envelope
+    {
+        double a = 0.0, d = 0.0, rel = 0.0, hold = 0.25, total = 1.0; // seconds; the hold is the picture's own
+        double i0 = 0.0, pk = 1.0, sus = 0.0, fin = 0.0;
+        juce::Point<float> place (juce::Rectangle<float> r, double t, double level) const
+        {
+            return { r.getX() + (float) (t / total) * r.getWidth(), r.getBottom() - (float) std::clamp (level, 0.0, 1.0) * r.getHeight() };
+        }
+        std::array<juce::Point<float>, 5> handles (juce::Rectangle<float> r) const
+        {
+            return { place (r, 0.0, i0), place (r, a, pk), place (r, a + d, sus), place (r, a + d + hold, sus), place (r, a + d + hold + rel, fin) };
+        }
+    };
+    Envelope envelope() const
+    {
+        const auto b = w::envBase (std::min (page.source, 2));
+        const auto v = [&] (int e) { return page.value (b + e); };
+        Envelope e;
+        e.a = v (w::env::attack), e.d = v (w::env::decay), e.rel = v (w::env::release), e.sus = v (w::env::sustain);
+        if (page.source > 0)
+            e.i0 = v (w::env::initial), e.pk = v (w::env::peak), e.fin = v (w::env::final);
+        e.hold = held >= 0 ? heldFrom.hold : std::max (0.25, 0.3 * (e.a + e.d + e.rel));
+        e.total = held >= 0 ? heldFrom.total : std::max (0.01, e.a + e.d + e.hold + e.rel); // (the scale stands while a square moves)
+        return e;
+    }
+    int firstHandle() const { return page.source > 0 ? 0 : 1; }
+    int handleAt (juce::Point<float> at) const
+    {
+        const auto points = envelope().handles (area());
+        int found = -1;
+        auto nearest = 9.0f;
+        for (int i = firstHandle(); i < (int) points.size(); ++i)
+            if (const auto d = points[(std::size_t) i].getDistanceFrom (at); d <= nearest) // (of two in one place the later: it can move right)
+                nearest = d, found = i;
+        return found;
+    }
+    void dragHandle (const juce::MouseEvent& e)
+    {
+        drag.update (e);
+        const auto r = area();
+        const auto b = w::envBase (page.source);
+        std::vector<std::pair<int, double>> values;
+        const auto time = [&] (int field, double from) {
+            const auto& p = paramOf (b + field);
+            if (drag.sideways)
+                values.emplace_back (b + field, std::clamp (from + drag.way.x / r.getWidth() * heldFrom.total, (double) p.low, (double) p.high));
+        };
+        const auto level = [&] (int field, double from) {
+            if (drag.upright)
+                values.emplace_back (b + field, std::clamp (from - drag.way.y / r.getHeight(), 0.0, 1.0));
+        };
+        const bool levels = page.source > 0; // (Amp: 0, full and 0)
+        switch (held)
+        {
+            case 0: level (w::env::initial, heldFrom.i0); break;
+            case 1:
+                time (w::env::attack, heldFrom.a);
+                if (levels)
+                    level (w::env::peak, heldFrom.pk);
+                break;
+            case 2: time (w::env::decay, heldFrom.d); level (w::env::sustain, heldFrom.sus); break;
+            case 3: level (w::env::sustain, heldFrom.sus); break;
+            default:
+                time (w::env::release, heldFrom.rel);
+                if (levels)
+                    level (w::env::final, heldFrom.fin);
+                break;
+        }
+        if (values.empty())
+            return;
+        page.setAll (values);
+        repaint();
+        juce::StringArray texts;
+        for (const auto& [index, v] : values)
+            texts.add (u8 (w::paramText (index, v)));
+        ui::showValueTip (*this, juce::Rectangle<float> (8.0f, 8.0f).withCentre (envelope().handles (r)[(std::size_t) held]).toNearestInt(),
+                          texts.joinIntoString (" / "));
+        if (page.refresh)
+            page.refresh();
+    }
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        setMouseCursor (page.source <= 2 && handleAt (e.position) >= 0 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
     }
 
     // --- Helix+'s drawn LFO (round 190mi): one cycle, its points; LYNX's look edits it ---------------------------------
@@ -1001,6 +1182,17 @@ public:
     }
     void mouseDown (const juce::MouseEvent& e) override
     {
+        if (page.source <= 2)
+        {
+            if (! e.mods.isPopupMenu())
+                if (const auto i = handleAt (e.position); i >= 0)
+                {
+                    heldFrom = envelope();
+                    held = i;
+                    drag.begin (e);
+                }
+            return;
+        }
         if (! drawn() || page.live)
             return;
         auto p = points();
@@ -1054,6 +1246,11 @@ public:
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        if (held >= 0 && page.source <= 2)
+        {
+            dragHandle (e);
+            return;
+        }
         if (! drawn() || page.live)
             return;
         auto p = points();
@@ -1080,11 +1277,17 @@ public:
     void mouseUp (const juce::MouseEvent&) override
     {
         dragging = -1, bendSegment = -1;
+        if (held >= 0)
+            ui::hideValueTip();
+        held = -1;
         repaint();
     }
 
 private:
     Page& page;
+    int held = -1;     // the envelope's square the mouse holds
+    Envelope heldFrom; // the envelope at the press
+    HandleDrag drag;
     int dragging = -1, bendSegment = -1;
     float bendFrom = 0.0f;
     double bendStart = 0.0;
