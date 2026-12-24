@@ -4,7 +4,7 @@
 # A crash or a sanitizer report fails the run; the findings and the grown corpora are kept as artifacts (14 days).
 #
 # When: on a release tag, once a week, by hand (Actions › Fuzz › Run workflow), and on a push to a wip/ branch that
-# changes the harnesses or this file. The big corpora a fuzz round grows stay on the machine that grew them; the release
+# changes the harnesses, an audio format (src/engine/*Format.cpp: fuzz_juceaudio links them) or this file. The big corpora a fuzz round grows stay on the machine that grew them; the release
 # checklist's local run replays them (scripts/fuzz-release.sh --corpora <folder>).
 name: Fuzz
 
@@ -12,7 +12,7 @@ on:
   push:
     tags: ['v*']
     branches: ['wip/**']
-    paths: ['tests/fuzz/**', 'scripts/fuzz-*.sh', '.github/workflows/fuzz.yml']
+    paths: ['tests/fuzz/**', 'scripts/fuzz-*.sh', 'src/engine/*Format.cpp', '.github/workflows/fuzz.yml']
   schedule:
     - cron: '17 3 * * 0'
   workflow_dispatch:
