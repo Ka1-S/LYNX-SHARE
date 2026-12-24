@@ -1553,6 +1553,69 @@
            #endif
         }
 
+        // ---- K (round 192a): the parameter values LYNX shows after a state was loaded in a separate process ---------------
+        void valuesAfterLoad()
+        {
+            using namespace lynx;
+            juce::String error;
+            const auto open = [&] {
+                auto p = createSandboxedPlugin (*type, 48000.0, 512, stateOf (0, 0, 0, 0.5), error);
+                if (p != nullptr)
+                {
+                    p->setRateAndBufferSizeDetails (48000.0, 512);
+                    p->prepareToPlay (48000.0, 512);
+                }
+                check ("K hosted", p != nullptr && ! p->getParameters().isEmpty(), error);
+                return p != nullptr && ! p->getParameters().isEmpty() ? std::move (p) : nullptr;
+            };
+            // (LYNX Test Slow takes the time of the state it is given: "load" is how long this very load takes)
+            const auto load = [] (juce::AudioPluginInstance& p, double value, int ms) {
+                juce::MemoryBlock b;
+                b.fromBase64Encoding (juce::String (stateOf (ms, 0, 0, value)));
+                p.setStateInformation (b.getData(), (int) b.getSize());
+            };
+            const auto block = [] (juce::AudioPluginInstance& p) {
+                juce::AudioBuffer<float> buffer (juce::jmax (2, p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), 512);
+                juce::MidiBuffer midi;
+                p.setNonRealtime (true); // (it waits for the block's answer)
+                p.processBlock (buffer, midi);
+                p.setNonRealtime (false);
+            };
+            const auto same = [] (double a, double b) { return std::abs (a - b) < 1.0e-3; };
+            if (auto p = open())
+            {
+                load (*p, 0.8, 0);
+                const auto shown = p->getParameters()[0]->getValue();
+                check ("K LYNX shows the loaded value", same (shown, 0.8), juce::String (shown, 3));
+
+                p->getParameters()[0]->setValue (0.2f); // (it goes to the plugin with the next block)
+                load (*p, 0.6, 0);
+                block (*p);
+                juce::MemoryBlock state;
+                p->getStateInformation (state);
+                const auto has = valueIn (state.toBase64Encoding().toStdString());
+                check ("K a change made before a state was loaded does not overwrite it", same (has, 0.6) && same (p->getParameters()[0]->getValue(), 0.6),
+                       "the plugin has " + juce::String (has, 3) + ", LYNX shows " + juce::String (p->getParameters()[0]->getValue(), 3));
+            }
+            if (auto p = open())
+            {
+                load (*p, 0.8, 12000); // (LYNX waits 10 s for it)
+                juce::Thread::sleep (3500);
+                const auto shown = p->getParameters()[0]->getValue();
+                check ("K also when the load took longer than LYNX waits", same (shown, 0.8), juce::String (shown, 3));
+            }
+            if (auto p = open())
+            {
+                load (*p, 0.8, 12000);
+                p->getParameters()[0]->setValue (0.3f); // (the user, while the plugin still loads)
+                juce::Thread::sleep (3500);
+                block (*p);
+                const auto shown = p->getParameters()[0]->getValue();
+                check ("K a change made while it loads stays [guards, no proof of the fix]", same (shown, 0.3), juce::String (shown, 3));
+            }
+            finishSandboxTeardowns (15000);
+        }
+
         // ---- E: the tempo display -------------------------------------------------------------------------------------
         void tempoShown()
         {
@@ -1573,40 +1636,40 @@
                 for (int k = 0; k < blocks; ++k)
                     cb.audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 512, context);
             };
-            const auto near = [] (double a, double b) { return std::abs (a - b) < 0.0011; };
+            const auto same = [] (double a, double b) { return std::abs (a - b) < 0.0011; };
             run (4);
             auto edited = true;
             const auto shown = [&] { edited = edited && e.shownTempo() == e.getSong().bpm; return e.displayedTempo(); };
-            check ("E before Play the display shows the project's tempo", near (shown(), 120.0), juce::String (shown(), 3));
+            check ("E before Play the display shows the project's tempo", same (shown(), 120.0), juce::String (shown(), 3));
             e.seek (0.0);
             e.play();
             run (20);
-            check ("E it follows the tempo clip: 130 at the start", near (shown(), 130.0), juce::String (shown(), 3));
+            check ("E it follows the tempo clip: 130 at the start", same (shown(), 130.0), juce::String (shown(), 3));
             run (110);
-            check ("E and 180 after the jump", near (shown(), 180.0), juce::String (shown(), 3));
+            check ("E and 180 after the jump", same (shown(), 180.0), juce::String (shown(), 3));
             auto steady = true;
             for (int k = 0; k < 40; ++k)
             {
                 e.editSong ([k] (Song& x) { x.mixer[1].volume = 0.6f + 0.1f * (float) (k & 1); }, false);
-                steady = steady && near (shown(), 180.0);
+                steady = steady && same (shown(), 180.0);
                 run (1);
-                steady = steady && near (shown(), 180.0);
+                steady = steady && same (shown(), 180.0);
             }
             check ("E a fader moved meanwhile does not make it flicker", steady);
             e.stop();
             run (4);
-            check ("E stopped, it keeps the last tempo that played (FL)", near (shown(), 180.0), juce::String (shown(), 3));
+            check ("E stopped, it keeps the last tempo that played (FL)", same (shown(), 180.0), juce::String (shown(), 3));
             e.editSong ([] (Song& x) { x.bpm = 121.0; });
-            check ("E an edit changes the project's tempo and is shown", near (shown(), 121.0), juce::String (shown(), 3));
+            check ("E an edit changes the project's tempo and is shown", same (shown(), 121.0), juce::String (shown(), 3));
             check ("E what an edit starts from is the project's tempo throughout", edited);
             e.play();
             run (4);
             e.stop();
             e.setSong (song ({}));
-            check ("E another project shows its own", near (shown(), 120.0), juce::String (shown(), 3));
+            check ("E another project shows its own", same (shown(), 120.0), juce::String (shown(), 3));
             e.play();
             run (40);
-            check ("E without a tempo clip nothing else is shown", near (shown(), 120.0), juce::String (shown(), 3));
+            check ("E without a tempo clip nothing else is shown", same (shown(), 120.0), juce::String (shown(), 3));
             e.stop();
             cb.audioDeviceStopped();
            #endif
@@ -1974,6 +2037,8 @@
                 sideBySide();
             if (wanted ("J"))
                 setUpAgain();
+            if (wanted ("K"))
+                valuesAfterLoad();
             if (wanted ("P"))
                 frozenHost();
             if (wanted ("Bnative"))
