@@ -740,6 +740,10 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
   by hand while playing: LYNX took the jump for a seek and sent the instrument note-off, all notes off and all sound
   off. Real seeks, loops, markers and Stop still end them. A marker inside the audio block of a tempo jump is no longer
   skipped. Checked with LYNX's synth and a test plugin at buffers of 64 to 2,048 samples. Reported on Discord.
+- **Linux and macOS: a plugin in its own process no longer drops out while it hands over large settings.** LYNX's
+  once-a-second check that the plugin's process is alive could land in the middle of the message; a healthy plugin was then
+  reported as crashed, and its changes since its settings were last read were lost. The larger the settings, the likelier
+  (about 1 in 660 transfers of 1 MB, 1 in 44 of 10 MB in our test).
 - **A plugin in its own process that stalls once plays on:** one audio block that took longer than 0.5 s got the plugin
   stopped for good; now that takes about 10 s without an answer. LYNX's own audio waits no longer for it than before, a
   crash is still noticed at once, notes let go of meanwhile do not hang, and an export waits for the late block instead

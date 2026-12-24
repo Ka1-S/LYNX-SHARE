@@ -695,6 +695,100 @@
             finishSandboxTeardowns (30000);
         }
 
+        // ---- P (round 192a, JUCE fix 641): a plugin's process that is frozen, its pipe full ------------------------------
+        // LYNX sees it is gone as soon as before the fix, its message thread waits no longer than one write's time-out (10 s),
+        // and removing the plugin or closing LYNX (finishSandboxTeardowns, as Main.cpp's shutdown) still works meanwhile.
+        void frozenHost()
+        {
+           #if JUCE_LINUX
+            using namespace lynx;
+            juce::MemoryBlock large (1000000);
+            large.fillWith ('x');
+            // (runs the message loop; the longest time it did not get to run is what a user sees as a frozen window)
+            const auto pump = [] (const std::function<bool()>& until, int ms, double& longestGap) {
+                const auto start = juce::Time::getMillisecondCounterHiRes();
+                auto last = start;
+                while (! until() && juce::Time::getMillisecondCounterHiRes() - start < ms)
+                {
+                    for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                    juce::Thread::sleep (5);
+                    const auto now = juce::Time::getMillisecondCounterHiRes();
+                    longestGap = juce::jmax (longestGap, now - last);
+                    last = now;
+                }
+                return juce::Time::getMillisecondCounterHiRes() - start;
+            };
+            const auto timed = [] (const std::function<void()>& call) {
+                const auto start = juce::Time::getMillisecondCounterHiRes();
+                call();
+                return juce::Time::getMillisecondCounterHiRes() - start;
+            };
+            const auto num = [] (double ms) { return juce::String (ms, 0) + " ms"; };
+            const auto open = [this] (const juce::String& group) {
+                juce::String error;
+                return createSandboxedPlugin (*type, 48000.0, 512, stateOf (0, 0, 0, 0.3), error, group);
+            };
+            // (closing: what LYNX's shutdown waits, 2 s at most; the rest goes on without it)
+            const auto closing = [&] (const juce::String& name) {
+                auto all = false;
+                const auto quit = timed ([&] { all = finishSandboxTeardowns (2000); });
+                const auto rest = timed ([] { finishSandboxTeardowns (40000); });
+                check (name + ": closing LYNX waits 2 s at most, and the teardown ends", quit < 2300.0 && sandboxTeardownsRunning() == 0, num (quit) + (all ? "" : " (not done yet)") + ", then " + num (rest));
+            };
+            for (const auto full : { false, true })
+            {
+                const juce::String name = full ? "P frozen, a 1 MB state being loaded" : "P frozen, nothing sent but the pings";
+                auto p = open ({});
+                check (name + ": hosted", p != nullptr);
+                if (p == nullptr)
+                    continue;
+                auto gap = 0.0;
+                pump ([] { return false; }, 1500, gap);
+                const auto pid = sandboxedPluginProcessId (*p);
+                ::kill ((pid_t) pid, SIGSTOP);
+                gap = 0.0;
+                const auto start = juce::Time::getMillisecondCounterHiRes();
+                const auto blocked = full ? timed ([&] { p->setStateInformation (large.getData(), (int) large.getSize()); }) : 0.0;
+                pump ([&p] { return isSandboxedPluginDead (*p); }, 40000, gap);
+                const auto total = juce::Time::getMillisecondCounterHiRes() - start;
+                check (name + ": LYNX notices it", isSandboxedPluginDead (*p) && total < 14000.0, "after " + num (total) + ", the message thread blocked " + num (blocked) + ", window's longest gap otherwise " + num (gap));
+                check (name + ": the message thread waits one time-out at most", blocked < 11000.0 && gap < 500.0);
+                const auto removed = timed ([&] { p = nullptr; });
+                check (name + ": removing the plugin does not wait", removed < 500.0, num (removed));
+                closing (name);
+                ::kill ((pid_t) pid, SIGKILL); // (the process this test started and froze)
+            }
+            {
+                const juce::String name = "P frozen, a write stuck while another plugin of the process is removed and LYNX closes";
+                auto a = open ("vendor:192a"), b = open ("vendor:192a");
+                check (name + ": hosted", a != nullptr && b != nullptr && sandboxedPluginProcessId (*a) == sandboxedPluginProcessId (*b));
+                if (a != nullptr && b != nullptr)
+                {
+                    auto gap = 0.0;
+                    pump ([] { return false; }, 1500, gap);
+                    const auto pid = sandboxedPluginProcessId (*a);
+                    ::kill ((pid_t) pid, SIGSTOP);
+                    gap = 0.0;
+                    const auto start = juce::Time::getMillisecondCounterHiRes();
+                    std::atomic<double> blocked { 0.0 };
+                    std::thread loading ([&] { blocked = timed ([&] { a->setStateInformation (large.getData(), (int) large.getSize()); }); });
+                    pump ([] { return false; }, 1000, gap);
+                    const auto removed = timed ([&] { b = nullptr; });
+                    const auto quit = timed ([] { finishSandboxTeardowns (2000); });
+                    pump ([&a] { return isSandboxedPluginDead (*a); }, 40000, gap);
+                    const auto total = juce::Time::getMillisecondCounterHiRes() - start;
+                    loading.join();
+                    check (name + ": removed at once, closing 2 s at most", removed < 500.0 && quit < 2300.0, num (removed) + ", " + num (quit));
+                    check (name + ": LYNX notices it, its window painting", isSandboxedPluginDead (*a) && total < 14000.0 && gap < 500.0,
+                           "after " + num (total) + ", the write waited " + num (blocked.load()) + ", window's longest gap " + num (gap));
+                    a = nullptr;
+                    closing (name);
+                    ::kill ((pid_t) pid, SIGKILL);
+                }
+            }
+           #endif
+        }
+
         // ---- E: the tempo display -------------------------------------------------------------------------------------
         void tempoShown()
         {
@@ -1102,6 +1196,8 @@
                 slowBlock();
             if (wanted ("C"))
                 slowLoad();
+            if (wanted ("P"))
+                frozenHost();
             if (wanted ("Bnative"))
                 tempo (false, { 64, 256, 512, 2048 });
             if (cases.contains ("B512"))

@@ -1503,6 +1503,18 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("named pipes closed on exec (fix 63)" "LYNX patch (fix 63, issue #359)"
             "        const auto flags = (isInput ? O_RDWR : O_WRONLY) | O_NONBLOCK;"
             "        // LYNX patch (fix 63, issue #359): closed on exec, so a program that LYNX or a plugin starts does not inherit|NL|        // the pipes of a plugin's own process (ChildProcessCoordinator's /tmp/p<hex>_in / _out) or of the windows inbox|NL|        const auto flags = (isInput ? O_RDWR : O_WRONLY) | O_NONBLOCK | O_CLOEXEC;")
+        # --- fix 641 (round 192a): one message at a time on the pipe. ChildProcessCoordinator / Worker ping each other every
+        # second from a thread of their own, and a message larger than the pipe's buffer (64 KB on Linux: a plugin's state)
+        # goes out in pieces: the ping's 16 bytes landed between two of them (1 MB: 13 of 8633 transfers, 10 MB: 17 of
+        # 747). The reader lost its place, the connection broke, and a healthy plugin in a process of its own was reported
+        # as crashed. (Windows writes a message with one WriteFile.) Waiting for its turn is part of a writer's
+        # time-out, and a message that did not go out whole ends the pipe.
+        lynx_juce_fix("named pipes: one message at a time (fix 641)" "LYNX patch (round 192a, fix 641): one message at a time"
+            "        const auto pipe = openPipe (false, timeoutEnd);|NL||NL|        if (pipe == invalidPipe)|NL|            return -1;|NL||NL|        int bytesWritten = 0;|NL|"
+            "        const auto pipe = openPipe (false, timeoutEnd);|NL||NL|        if (pipe == invalidPipe)|NL|            return -1;|NL||NL|        int bytesWritten = 0;|NL||NL|        // LYNX patch (round 192a, fix 641): one message at a time: another thread's (the 1 s ping) never lands inside a|NL|        // large one, which goes out in as many pieces as the pipe's buffer asks for. The wait for its turn is part of its|NL|        // time-out: with a reader that stopped, no writer waits longer than without the lock|NL|        std::unique_lock<std::timed_mutex> lynxOneMessage (lynxWriteLock, std::defer_lock);|NL||NL|        if (timeoutEnd == 0)|NL|            lynxOneMessage.lock();|NL|        else if (! lynxOneMessage.try_lock_for (std::chrono::milliseconds (jmax (0, (int) (timeoutEnd - Time::getMillisecondCounter())))))|NL|            lynxBroken = true;|NL||NL|        // a message that did not go out whole ends the pipe: whatever follows would be read as the rest of it (and a message|NL|        // that is lost must not pass unnoticed: the connection's next ping fails now, and its owner is told)|NL|        if (lynxBroken)|NL|            return -1;|NL||NL|        const ScopeGuard lynxWhole { [&] { if (bytesWritten < numBytesToWrite) lynxBroken = true; } };|NL|")
+        lynx_juce_fix("named pipes: one message at a time, the lock (fix 641)" "LYNX patch (round 192a, fix 641): held for a whole message"
+            "    std::atomic<bool> stopReadOperation { false };|NL|"
+            "    std::atomic<bool> stopReadOperation { false };|NL|    std::timed_mutex lynxWriteLock; // LYNX patch (round 192a, fix 641): held for a whole message|NL|    std::atomic<bool> lynxBroken { false }; // (a message did not go out whole)|NL|")
     elseif(file MATCHES "juce_Direct2DResources_windows.cpp$")
         lynx_juce_fix("Direct2D buffers grow: created (fix 68)" "LYNX patch (round 190wv, fix 68): the buffers' size, all"
             "        chain2->SetMaximumFrameLatency (1);|NL||NL|        createBuffer (adapter);|NL|        return buffer != nullptr ? S_OK : E_FAIL;"
