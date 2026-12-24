@@ -17,6 +17,11 @@
 // still play from its position in the first block, not one block late (the macOS release self-test of 0.1.29 found the
 // real-time export one block late: "best lag 441").
 
+#include "core/Braid.h"
+#include "core/EdisonFx.h"
+#include "core/FmSynth.h"
+#include "core/LynxBanks.h"
+#include "core/WavetableSynth.h"
 #include "engine/AudioEngine.h"
 #include "engine/SafeText.h"
 
@@ -679,6 +684,107 @@ juce::StringArray AudioEngine::insideBlockChecks (Song song, const juce::File& f
             errors.add (what + ": nothing to compare");
         else if (d >= 3.16e-5f)
             errors.add (what + ": the file holds what rang before it (" + db (d) + ")");
+    }
+
+    // g2) every one of LYNX's own instruments at once, in the middle of a note, some with releases far longer than the time limit
+    // (and Drumaxx, which has no note off at all): silence comes within the limit, nothing sounds later, and an Edison that
+    // records beside them keeps its take and goes on
+    {
+        const juce::String what = "silence from all of LYNX's own instruments";
+        auto all = song;
+        all.channels.clear();
+        all.patterns[0].notes.clear();
+        all.playlist.erase (all.playlist.begin() + 1, all.playlist.end()); // (the pattern's clip stays)
+        all.automations.clear();
+        all.mixer[3].effects.clear(); // (the bus's echoes are case g)
+        auto edison = makeEffectSlot (EffectKind::edison);
+        edison.params[edisonfx::recordMode] = edisonfx::modeValue (edisonfx::Mode::now);
+        all.mixer[0].effects.push_back (edison);
+        juce::StringArray names;
+        for (int k = 0; k <= (int) InstrumentKind::lynxModel; ++k)
+        {
+            const auto kind = (InstrumentKind) k;
+            if (kind == InstrumentKind::plugin || kind == InstrumentKind::patcher || kind == InstrumentKind::layer || kind == InstrumentKind::videoplayer)
+                continue;
+            ChannelDef c;
+            if (auto made = banks::defaultChannel (kind, {}))
+                c = *made;
+            c.instrument = kind;
+            if (kind == InstrumentKind::sampler || kind == InstrumentKind::audioClip || kind == InstrumentKind::granulizer || kind == InstrumentKind::wavetraveller
+                || kind == InstrumentKind::fruityslicer || kind == InstrumentKind::slicex)
+                c.samplePath = folder.getChildFile ("parity-0.wav").getFullPathName().toStdString();
+            c.volume = 0.3f;
+            c.mixerTrack = 0;
+            c.sampler.release = 4.0f;
+            c.synth.release = 60.0f;
+            constexpr double minute = 60000.0; // (ms; an engine takes what its own knob reaches)
+            if (kind == InstrumentKind::tetra)
+            {
+                c.modelParams.assign (fm::defaults().begin(), fm::defaults().end());
+                for (int o = 0; o < fm::opCount; ++o)
+                    c.modelParams[(std::size_t) (fm::opBase (o) + fm::op::envBase + fm::env::release)] = (float) minute;
+            }
+            if (kind == InstrumentKind::helix)
+            {
+                c.modelParams.assign (wt::defaults().begin(), wt::defaults().end());
+                c.modelParams[(std::size_t) (wt::envBase (0) + wt::env::release)] = (float) minute;
+            }
+            if (kind == InstrumentKind::braid)
+            {
+                c.modelParams.assign (braid::defaults().begin(), braid::defaults().end());
+                for (int e : { 0, 1 })
+                    c.modelParams[(std::size_t) (braid::engineBase (e) + braid::eng::ampRelease)] = (float) minute;
+            }
+            names.add (c.name.empty() ? "kind " + juce::String (k) : juce::String (c.name));
+            all.patterns[0].notes.push_back ({ 0, 8 * ppq, (int) all.channels.size(), 60, 0.8f });
+            all.channels.push_back (c);
+        }
+        all.patterns[0].sortNotes();
+        with (all, what, [&] (AudioEngine& live, BlockMeeting& m, PlayedPeak& played) {
+            const auto recorder = std::dynamic_pointer_cast<edisonfx::Processor> (live.getEffect (0, 0));
+            if (recorder == nullptr)
+            {
+                errors.add (what + ": no Edison on the Master");
+                return;
+            }
+            recorder->setRecording (true);
+            m.from = (double) ppq;
+            live.play();
+            if (! meet (live, m, 2, what))
+                return;
+            const auto loud = played.peak.exchange (0.0f);
+            std::vector<std::shared_ptr<Instrument>> before;
+            for (int c = 0; c < names.size(); ++c)
+                before.push_back (live.getChannelInstrument (c));
+            m.go.signal();
+            live.stop();
+            const auto start = juce::Time::getMillisecondCounterHiRes();
+            const auto silence = live.startFromSilence (start + 3000.0);
+            const auto took = juce::Time::getMillisecondCounterHiRes() - start;
+            juce::Thread::sleep (50); // (the block in progress and the clean one are out)
+            played.peak = 0.0f;
+            juce::Thread::sleep (700);
+            juce::StringArray replaced;
+            for (int c = 0; c < names.size(); ++c)
+                if (live.getChannelInstrument (c) != before[(std::size_t) c])
+                    replaced.add (names[c]);
+            std::vector<float> l, r;
+            std::vector<std::int64_t> jumps;
+            const auto kept = recorder->drain (l, r, jumps, 0);
+            say (what + ": " + juce::String (names.size()) + " instruments, " + db (loud) + " before, " + db (played.peak.load()) + " after, " + juce::String (took, 0)
+                 + " ms; started anew: " + (replaced.isEmpty() ? juce::String ("none") : replaced.joinIntoString (", ")));
+            if (loud < 0.05f)
+                errors.add (what + ": they were not heard before");
+            if (! silence)
+                errors.add (what + ": not within the time limit");
+            if (played.peak.load() >= 1.0e-5f)
+                errors.add (what + ": something still sounds (" + db (played.peak.load()) + ")");
+            // Edison: the same one, still recording, with everything since Record in its take (the song played for a beat, then 0.7 s; half of that, for a slow machine)
+            const auto least = (int) (ppq / live.transport.ticksPerSample() + 0.35 * ParityDevice::rate);
+            if (live.getEffect (0, 0) != std::shared_ptr<Effect> (recorder) || ! recorder->isRecording() || kept < least || recorder->droppedFrames() > 0)
+                errors.add (what + ": Edison's take was touched (" + juce::String (kept) + " frames, at least " + juce::String (least) + " expected)");
+            recorder->setRecording (false);
+        });
     }
 
     // h) Ableton Link with another app in the session: the start waits for the session's phase; that is no stop. The wait
