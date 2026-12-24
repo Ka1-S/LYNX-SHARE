@@ -319,6 +319,32 @@ struct BlockMeeting
     }
 };
 
+// Round 192a: what a Link session with other peers does to a start (AbletonLink::beginBlock): at the first block that
+// plays, playback waits (`linkWaiting`, not `playing`) for `blocks` device blocks. At AudioEngine::afterPositionRequests.
+struct ForcedLinkWait
+{
+    Transport& transport;
+    int blocks = 40, left = -1;
+    std::atomic<bool> waited { false };
+
+    static void hook (void* p)
+    {
+        auto& w = *static_cast<ForcedLinkWait*> (p);
+        if (w.left < 0 && w.transport.playing.load())
+        {
+            w.left = w.blocks;
+            w.transport.playing = false;
+            w.transport.linkWaiting = true;
+            w.waited = true;
+        }
+        else if (w.left > 0 && --w.left == 0)
+        {
+            w.transport.linkWaiting = false;
+            w.transport.playing = true;
+        }
+    }
+};
+
 // the loudest sample the stand-in device played since the last reset
 struct PlayedPeak
 {
@@ -653,6 +679,53 @@ juce::StringArray AudioEngine::insideBlockChecks (Song song, const juce::File& f
             errors.add (what + ": nothing to compare");
         else if (d >= 3.16e-5f)
             errors.add (what + ": the file holds what rang before it (" + db (d) + ")");
+    }
+
+    // h) Ableton Link with another app in the session: the start waits for the session's phase; that is no stop. The wait
+    // forced (no network), and with LYNX_LINK_PEER=1 a real peer in this process (it needs the local network's multicast)
+    for (const auto peerRun : { false, true })
+    {
+        if (peerRun && juce::SystemStats::getEnvironmentVariable ("LYNX_LINK_PEER", {}).isEmpty())
+            continue;
+        const juce::String what = peerRun ? "a real-time export in a Link session" : "a real-time export whose start waits for Link";
+        with (song, what, [&] (AudioEngine& live, BlockMeeting&, PlayedPeak&) {
+            ForcedLinkWait wait { live.transport };
+            std::shared_ptr<void> peer;
+            if (peerRun)
+            {
+                peer = AbletonLink::makeTestPeer (97.0);
+                live.abletonLink.setEnabled (true, live.song.bpm);
+                const auto since = juce::Time::getMillisecondCounter();
+                while (live.abletonLink.peers() == 0 && juce::Time::getMillisecondCounter() - since < 10000)
+                    juce::Thread::sleep (50);
+                if (live.abletonLink.peers() == 0)
+                    errors.add (what + ": no peer found on this network");
+            }
+            else
+            {
+                live.afterPositionRequestsContext = &wait;
+                live.afterPositionRequests.store (&ForcedLinkWait::hook, std::memory_order_release);
+            }
+            const auto file = folder.getChildFile ("link.wav");
+            ExportJob job (live, parityOptions(), file);
+            juce::String error;
+            const auto done = job.run ([&] (double) {
+                if (live.transport.linkWaiting.load())
+                    wait.waited = true;
+                return true;
+            }, error);
+            live.afterPositionRequests.store (nullptr, std::memory_order_release);
+            live.stop();
+            live.waitForBlockEnd (juce::Time::getMillisecondCounterHiRes() + 5000.0); // (the hook reads `wait`)
+            live.abletonLink.setEnabled (false, live.song.bpm);
+            say (what + ": " + (done ? juce::String ("exported") : "\"" + error + "\"") + (wait.waited ? ", the start waited" : ", no wait seen"));
+            if (! done)
+                errors.add (what + ": " + error);
+            else if (readWav (file).l.empty())
+                errors.add (what + ": no file");
+            if (! wait.waited && ! peerRun) // (a real session's phase can come at once)
+                errors.add (what + ": the start did not wait: the check can't tell");
+        });
     }
     return errors;
 }
