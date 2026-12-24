@@ -80,6 +80,10 @@ public:
         return it == list.end() ? 0.0 : std::max (0.0, now - std::max (lastSign, it->askedMs));
     }
 
+    // since the last beginning or answer, whatever is asked (a request that waits in line behind something nobody waits for)
+    double lastSignMs (double now) const { return std::max (0.0, now - lastSign); }
+    bool isEmpty() const noexcept { return list.empty(); }
+
     // whether nothing else is asked of it (a request then counts as begun: the process has only this to do)
     bool isAlone (int seq) const { return list.size() == 1 && list.front().seq == seq; }
     bool isBegun (int seq) const

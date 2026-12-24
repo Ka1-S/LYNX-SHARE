@@ -226,7 +226,7 @@ public:
         if (h != nullptr && GetProcessTimes (h, &theirs, &unused1, &unused2, &unused3)
             && GetProcessTimes (GetCurrentProcess(), &ours, &unused1, &unused2, &unused3) && CompareFileTime (&theirs, &ours) <= 0)
         {
-            if (const auto before = lynx.exchange (h); before != nullptr)
+            if (const auto before = lynxProcess.exchange (h); before != nullptr)
                 CloseHandle (before);
         }
         else if (h != nullptr)
@@ -257,7 +257,7 @@ private:
     bool parentEnded() const noexcept
     {
        #if JUCE_WINDOWS
-        const auto h = lynx.load();
+        const auto h = lynxProcess.load();
         return h != nullptr && WaitForSingleObject (h, 0) == WAIT_OBJECT_0;
        #else
         return parent > 1 && ::getppid() != parent;
@@ -294,7 +294,7 @@ private:
     std::atomic<std::uint32_t> askedAt { 0 }, stateSince { 0 };
     std::atomic<bool> gone { false };
    #if JUCE_WINDOWS
-    std::atomic<HANDLE> lynx { nullptr };
+    std::atomic<HANDLE> lynxProcess { nullptr };
    #else
     pid_t parent = 0;
    #endif
@@ -581,6 +581,8 @@ private:
         }
         if (! message) // (one that was dropped at the end)
             return;
+        if (message->hasProperty ("seq")) // round 192a: what LYNX counts against this process is the request it works on
+            send (juce::ValueTree ("begin").setProperty ("seq", (*message)["seq"], nullptr));
         handle (*message);
     }
 
@@ -701,6 +703,9 @@ void SandboxSlot::handle (const juce::ValueTree& message)
         window->setName (message["title"].toString());
     else if (message.hasType ("hideEditor") && window != nullptr)
         window->setVisible (false);
+
+    if (message.hasType ("showEditor")) // (round 192a: LYNX's stand-in says what it waits for until then)
+        worker.reply (message, juce::ValueTree ("ok"));
 }
 
 juce::ValueTree SandboxSlot::open (const juce::ValueTree& message, bool alone)

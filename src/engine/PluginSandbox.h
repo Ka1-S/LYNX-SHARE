@@ -167,6 +167,19 @@ public:
 private:
     StatePatience before;
 };
+// Round 192a: many plugins are read or loaded in one go on this thread (a save, a backup, an undo): the ones of a shared
+// process that stand behind a slow plugin wait for it once, all together, and not one after the other. Nested: one pass.
+class ScopedStatePass
+{
+public:
+    ScopedStatePass() noexcept;
+    ~ScopedStatePass();
+    ScopedStatePass (const ScopedStatePass&) = delete;
+    ScopedStatePass& operator= (const ScopedStatePass&) = delete;
+
+private:
+    const bool own;
+};
 bool pluginStateNotRead (const juce::AudioPluginInstance& plugin);
 std::optional<std::string> lastKnownPluginState (const juce::AudioPluginInstance& plugin);
 // Round 192a: a saved state (base64) that holds nothing of the plugin's own: empty, JUCE's VST3 wrapper around no component

@@ -9693,6 +9693,7 @@ void AudioEngine::flushEdisonAudio()
 
 void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll, int onlyTrack, int onlySlot)
 {
+    const ScopedStatePass onePass; // (round 192a: plugins of one process behind a slow one wait for it once)
     // round 190ua (issue #370): one mixer slot alone (liveEffectSlot): no channel, no ARA document, no other slot
     const auto only = onlyTrack >= 0;
     const auto wanted = [only, onlyTrack, onlySlot] (std::size_t t, std::size_t s) { return ! only || ((int) t == onlyTrack && (int) s == onlySlot); };
@@ -10207,6 +10208,7 @@ void validateRemoteStates (const Song& song, const Song* before = nullptr)
 
 void AudioEngine::syncRemotePluginStates (const Song& before, std::unordered_set<const void*>* restored)
 {
+    const ScopedStatePass onePass; // (round 192a)
     // (round 190zo-A: the states are looked at where `before` keeps them, not copied: 3.4 MB each for sonible smartEQ4)
     std::map<std::uint64_t, const CowString*> previous;
     std::function<void (const PatcherDoc&)> collectGraph;

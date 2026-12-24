@@ -1,10 +1,11 @@
-// Round 192a: the end of a plugin's process (core/HostEnd.h), the order of its messages (core/HostQueue.h) and the process
-// LYNX may end by force (platform/OwnChild.h).
+// Round 192a: the end of a plugin's process (core/HostEnd.h), the order of its messages (core/HostQueue.h), the process LYNX
+// may end by force (platform/OwnChild.h) and what LYNX has asked of one (core/HostRequests.h).
 
 #include "core/HostEnd.h"
 #include "core/HostQueue.h"
-#include "platform/OwnChild.h"
-#if defined(__linux__) || defined(__APPLE__)
+#include "core/HostRequests.h"
+#if defined(__linux__) || defined(__APPLE__) // (not on Windows: <windows.h> and its macros stay out of this file's tests)
+ #include "platform/OwnChild.h"
  #include <csignal>
  #include <sys/wait.h>
  #include <unistd.h>
@@ -182,4 +183,79 @@ TEST (host192a_a_process_that_ends_does_only_what_still_counts)
             s += *m + " ";
         CHECK (s == (reads ? "read1 close1 end " : "close1 end "));
     }
+}
+
+TEST (host192a_a_process_is_stuck_only_when_it_gives_no_sign)
+{
+    using namespace lynx::hostrequests;
+    Book b;
+    CHECK (b.isEmpty() && ! b.isBehind() && b.silentForMs (1.0e6) == 0.0 && b.current() == nullptr);
+    std::vector<int> seqs;
+    for (int slot = 0; slot < 20; ++slot)
+        seqs.push_back (b.add (slot, Kind::readState, 1000.0));
+    CHECK (! b.isAlone (seqs[0]) && b.silentForMs (500000.0) == 0.0); // (nobody has stopped waiting: nothing is late)
+    for (const auto s : seqs)
+        b.setOverdue (s);
+    CHECK (b.isBehind());
+    // twenty plugins that take 30 s each: ten minutes in all, and never stuck
+    auto now = 1000.0, longest = 0.0;
+    for (const auto s : seqs)
+    {
+        b.begun (s, now);
+        CHECK (b.current() != nullptr && b.current()->seq == s && b.isBegun (s));
+        longest = std::max (longest, b.silentForMs (now + 29999.0));
+        now += 30000.0;
+        const auto r = b.answered (s, now);
+        CHECK (r && r->overdue && r->begunMs == now - 30000.0);
+    }
+    CHECK (longest < 30000.0 && b.isEmpty() && ! b.isBehind());
+    // one that never comes back
+    const auto stuck = b.add (3, Kind::readState, now);
+    CHECK (b.isAlone (stuck));
+    b.begun (stuck, now + 10.0);
+    b.setOverdue (stuck);
+    const auto inLine = b.add (4, Kind::readState, now + 200000.0);
+    CHECK (b.silentForMs (now + 300010.0) == 300000.0 && ! b.isBegun (inLine)); // (a new question is no sign of it)
+    CHECK (! b.answered (9999, now + 1.0)); // (an answer to nothing that was asked)
+}
+
+TEST (host192a_a_window_does_not_make_a_process_late)
+{
+    using namespace lynx::hostrequests;
+    Book b;
+    const auto read = b.add (1, Kind::readState, 0.0), show = b.add (2, Kind::showWindow, 100.0);
+    b.begun (read, 0.0);
+    CHECK (b.windowWaitsMs (2, 900.0) == 800.0 && b.windowWaitsMs (1, 900.0) == 0.0);
+    CHECK (b.current()->slot == 1);
+    (void) b.answered (read, 1000.0);
+    b.begun (show, 1000.0);
+    CHECK (b.silentForMs (1.0e9) == 0.0 && ! b.isBehind()); // (a licence box may stand there for an hour)
+    CHECK (b.lastSignMs (2000.0) == 1000.0);
+    (void) b.answered (show, 5000.0);
+    CHECK (b.windowWaitsMs (2, 6000.0) == 0.0);
+}
+
+TEST (host192a_a_state_loaded_later_makes_the_answer_worthless)
+{
+    using namespace lynx::hostrequests;
+    Book b;
+    const auto one = b.add (1, Kind::readState, 0.0), other = b.add (2, Kind::readState, 0.0), load = b.add (1, Kind::loadState, 0.0);
+    b.dropStates (1);
+    const auto after = b.add (1, Kind::readState, 1.0);
+    CHECK (! b.answered (one, 2.0)->wanted && b.answered (other, 2.0)->wanted && b.answered (load, 2.0)->wanted && b.answered (after, 2.0)->wanted);
+}
+
+TEST (host192a_plugins_behind_a_slow_one_share_its_wait)
+{
+    lynx::hostrequests::SharedWait w;
+    CHECK (w.limit (1, 10000) == 10000 && w.limit (0, 10000) == 10000);
+    w.timedOut (1, 10000.0);
+    CHECK (w.limit (1, 10000) == 0);                                  // the next one of this save
+    CHECK (w.limit (2, 10000) == 10000 && w.limit (0, 10000) == 10000); // another save, and a plugin read alone
+    w.timedOut (1, 0.0);
+    CHECK (w.limit (1, 60000) == 50000); // (one known to need longer gets the rest of its own time)
+    w.answered();
+    CHECK (w.limit (1, 10000) == 10000); // the process goes on
+    w.timedOut (2, 4000.0);
+    CHECK (w.limit (2, 10000) == 6000 && w.limit (1, 10000) == 10000);
 }
