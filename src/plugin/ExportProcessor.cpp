@@ -221,6 +221,13 @@ public:
             }
             if (now - seenAt < 150) // (a setting still on the move: every new number may restart the plugin in the host)
                 return;
+            // Another number than the one learned for the very same settings: an engine that is still getting ready after the
+            // restart (it would be told, restart, and get ready again, for ever), or one that changed its mind. It has to
+            // stay for longer, and is believed twice.
+            const auto again = learnedHere();
+            if (again && (now - seenAt < 3000 || corrections >= 2))
+                return;
+            corrections = again ? corrections + 1 : 0;
             learned = Learned { slotNow(), rate, latency };
             publish(); // (the plan of what runs beside the engine counts its latency, as the app's rack does)
         }
@@ -478,6 +485,7 @@ private:
     std::optional<Learned> learned;               // (songLock)
     int seen = -1;                                // (songLock) the number last looked at, and since when it is that
     juce::uint32 seenAt = 0;
+    int corrections = 0;                          // (songLock) other numbers believed since the settings last changed
     std::atomic<int> told { 0 };                  // what the host has
     std::atomic<const Effect*> played { nullptr }; // the engine of the last block (compared, never used)
     std::atomic<bool> moved { false };
