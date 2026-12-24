@@ -148,7 +148,7 @@ void fuzzSlot (lynx::EffectSlot slot, const std::string& name)
     {
         (void) plugui::optionLabels (item);
         for (int page = -1; page < 4; ++page)
-            (void) plugui::isShown (kind, item, page, slot.params, &slot.state);
+            { const std::vector<std::uint8_t>& stateBytes = slot.state; (void) plugui::isShown (kind, item, page, slot.params, &stateBytes); }
     }
 
     for (const double sr : { 44100.0, 48000.0, 96000.0, 192000.0, 22050.0 })
