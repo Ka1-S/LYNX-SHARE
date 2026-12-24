@@ -169,6 +169,9 @@ private:
 };
 bool pluginStateNotRead (const juce::AudioPluginInstance& plugin);
 std::optional<std::string> lastKnownPluginState (const juce::AudioPluginInstance& plugin);
+// Round 192a: a saved state (base64) that holds nothing of the plugin's own: empty, JUCE's VST3 wrapper around no component
+// state, a VST2 chunk plugin's without a chunk. What a save that failed gives; it never replaces a state that is known.
+bool pluginStateIsNothing (const std::string& base64);
 juce::StringArray pluginStatesNotRead (bool forSave);
 int pluginStateNotices() noexcept;
 

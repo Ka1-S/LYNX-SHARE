@@ -744,6 +744,8 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
   once-a-second check that the plugin's process is alive could land in the middle of the message; a healthy plugin was then
   reported as crashed, and its changes since its settings were last read were lost. The larger the settings, the likelier
   (about 1 in 660 transfers of 1 MB, 1 in 44 of 10 MB in our test).
+- **A plugin whose save fails keeps its settings in the project:** when a plugin answers a save with an error or with nothing,
+  LYNX keeps the last settings it knows (from the project, or from the last save that worked) instead of saving empty ones.
 - **A plugin in its own process that stalls once plays on:** one audio block that took longer than 0.5 s got the plugin
   stopped for good; now that takes about 10 s without an answer. LYNX's own audio waits no longer for it than before, a
   crash is still noticed at once, notes let go of meanwhile do not hang, and an export waits for the late block instead

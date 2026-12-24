@@ -695,6 +695,173 @@
             finishSandboxTeardowns (30000);
         }
 
+        // ---- G0 (round 192a): what counts as a state that holds nothing, per format
+        void stateOfNothing()
+        {
+            const auto encoded = [] (const juce::MemoryBlock& b) { return b.toBase64Encoding().toStdString(); };
+            const auto vst3 = [&encoded] (const char* component, const char* controller) {
+                juce::XmlElement x ("VST3PluginState");
+                if (component != nullptr)
+                    x.createNewChildElement ("IComponent")->addTextElement (component);
+                if (controller != nullptr)
+                    x.createNewChildElement ("IEditController")->addTextElement (controller);
+                juce::MemoryBlock b;
+                juce::AudioProcessor::copyXmlToBinary (x, b);
+                return encoded (b);
+            };
+            const auto vst2 = [&encoded] (std::uint8_t flags, std::size_t chunk, std::size_t params) {
+                lynx::FlVst2State v;
+                v.flags = flags;
+                v.chunk.assign (chunk, 7);
+                v.params.assign (params, 0.5f);
+                const auto bytes = lynx::writeFlVst2State (v);
+                return encoded (juce::MemoryBlock (bytes.data(), bytes.size()));
+            };
+            const auto large = encoded (juce::MemoryBlock (3000000, true)), one = encoded (juce::MemoryBlock (1, true));
+            struct Case { const char* name; std::string state; bool nothing; };
+            const Case cases[] = {
+                { "no state", {}, true }, { "an empty block", encoded ({}), true }, { "one byte", one, false }, { "3 MB", large, false },
+                { "VST3 without a component state", vst3 (nullptr, "4.abcdef"), true }, { "VST3 with an empty one", vst3 ("0.", "4.abcdef"), true },
+                { "VST3 without any", vst3 (nullptr, nullptr), true }, { "VST3 with one", vst3 ("4.abcdef", nullptr), false },
+                { "VST2 whose chunk is missing", vst2 (8, 0, 20), true }, { "VST2 with a chunk", vst2 (8, 5, 0), false },
+                { "VST2 that saves parameters", vst2 (0, 0, 20), false },
+            };
+            for (const auto& c : cases)
+                check (juce::String ("G ") + c.name + (c.nothing ? " holds nothing" : " is a state"), lynx::pluginStateIsNothing (c.state) == c.nothing);
+        }
+
+        // ---- G (round 192a): a save that fails or gives nothing never replaces the state LYNX knows ----------------------
+        void failingSave()
+        {
+            using namespace lynx;
+            const auto before = pluginSandboxMode();
+            const auto run = [] (AudioEngine& e, int ms) {
+                std::vector<float> l (512), r (512);
+                float* outs[] = { l.data(), r.data() };
+                juce::AudioIODeviceCallbackContext context;
+                for (const auto start = juce::Time::getMillisecondCounter(); juce::Time::getMillisecondCounter() - start < (juce::uint32) ms;)
+                {
+                    e.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 512, context);
+                    e.dispatchPendingMessages();
+                    juce::Thread::sleep (10);
+                }
+            };
+            const auto text = [] (double value, int fail) {
+                const auto s = "load=0 save=0 block=0 value=" + juce::String (value, 4) + " busy=0" + (fail > 0 ? " fail=" + juce::String (fail) : juce::String());
+                return juce::MemoryBlock (s.toRawUTF8(), s.getNumBytesAsUTF8()).toBase64Encoding().toStdString();
+            };
+            const auto saved = [] (const AudioEngine& e) { return std::string (e.getSong().channels[0].plugin.state); };
+            const auto shown = [] (const std::string& state) {
+                juce::MemoryBlock b;
+                b.fromBase64Encoding (juce::String (state));
+                return "\"" + b.toString() + "\"";
+            };
+            for (const auto sandboxed : { false, true })
+            {
+                const juce::String where = sandboxed ? "G in a process of its own" : "G in LYNX";
+                setPluginSandboxMode (sandboxed ? SandboxMode::perPlugin : SandboxMode::inProcess);
+                // (the first save works, and after the value moved every save fails)
+                for (const auto fail : { 1, 2, 3 })
+                {
+                    const auto name = where + ", " + (fail == 1 ? "the save fails and writes nothing" : fail == 2 ? "the save fails half way" : "the save says it worked and wrote nothing");
+                    Device device (512);
+                    AudioEngine e (true, -1, false, true);
+                    e.getPluginHost().addPluginFile (plugin);
+                    e.setSong (song ({ text (0.1, fail) }));
+                    e.deviceCallback().audioDeviceAboutToStart (&device);
+                    const juce::ScopeGuard stopped { [&e] { e.stop(); e.deviceCallback().audioDeviceStopped(); } };
+                    auto* p = pluginOf (e, 0);
+                    check (name + ": hosted", p != nullptr && isSandboxedPlugin (*p) == sandboxed && ! p->getParameters().isEmpty());
+                    if (p == nullptr)
+                        continue;
+                    e.play();
+                    run (e, 200);
+                    e.capturePluginStates();
+                    const auto known = saved (e);
+                    check (name + ": a save that works is taken", std::abs (valueIn (known) - 0.1) < 1.0e-3, shown (known));
+                    p->getParameters()[0]->setValueNotifyingHost (0.9f);
+                    run (e, 300);
+                    e.capturePluginStates();
+                    e.capturePluginStates();
+                    check (name + ": the last state known is kept", saved (e) == known, shown (saved (e)));
+                    // (and the project opens with it)
+                    AudioEngine again (true, -1, false, true);
+                    again.getPluginHost().addPluginFile (plugin);
+                    again.setSong (e.getSong());
+                    auto* q = pluginOf (again, 0);
+                    check (name + ": the project opens with it", q != nullptr && ! q->getParameters().isEmpty() && std::abs (q->getParameters()[0]->getValue() - 0.1f) < 1.0e-3f,
+                           q != nullptr && ! q->getParameters().isEmpty() ? juce::String (q->getParameters()[0]->getValue()) : juce::String ("no plugin"));
+                }
+                {
+                    // (no save ever worked here: what is known came from the project)
+                    AudioEngine e (true, -1, false, true);
+                    e.getPluginHost().addPluginFile (plugin);
+                    const auto known = text (0.9, 1);
+                    e.setSong (song ({ known }));
+                    e.capturePluginStates();
+                    check (where + ", the first save after the project opened fails: the project's state is kept", saved (e) == known, shown (saved (e)));
+                }
+                {
+                    // (the Remote API gives a running plugin another state although its save fails, by undo and by an edit)
+                    const auto name = where + ", the Remote API while the save fails: ";
+                    const auto logFile = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx192a", ".log");
+                    env ("LYNX_TEST_SLOW_LOG", logFile.getFullPathName());
+                    const juce::ScopeGuard logged { [&logFile] { env ("LYNX_TEST_SLOW_LOG", {}); logFile.deleteFile(); } };
+                    Device device (512);
+                    AudioEngine e (true, -1, false, true);
+                    e.getPluginHost().addPluginFile (plugin);
+                    e.setSong (song ({ text (0.1, 1) }));
+                    e.deviceCallback().audioDeviceAboutToStart (&device);
+                    const juce::ScopeGuard stopped { [&e] { e.deviceCallback().audioDeviceStopped(); } };
+                    const auto value = [&logFile] { // (what the plugin itself has, from its log)
+                        juce::StringArray lines;
+                        logFile.readLines (lines);
+                        for (int k = lines.size(); --k >= 0;)
+                            if (const auto w = juce::StringArray::fromTokens (lines[k], " ", {}); w.size() == 5 && (w[3] == "loaded" || w[3] == "value"))
+                                return w[4].getDoubleValue();
+                        return -1.0;
+                    };
+                    const auto tried = [] (const std::function<void()>& call) {
+                        try { call(); }
+                        catch (const RemoteError& x) { return juce::String (x.code) + ": " + x.what(); }
+                        return juce::String();
+                    };
+                    const auto set = [&e, &text] (double v) {
+                        e.editSongRemoteTransaction ([&] (Song& s) { s.channels[0].plugin.state = text (v, 1); });
+                    };
+                    const auto moved = [&] { // (from here on every save fails)
+                        pluginOf (e, 0)->getParameters()[0]->setValueNotifyingHost (0.9f);
+                        run (e, 300);
+                        return std::abs (value() - 0.9) < 1.0e-3;
+                    };
+                    const auto is = [&] (double v) { return std::abs (value() - v) < 1.0e-3 && std::abs (valueIn (saved (e)) - v) < 1.0e-3; };
+                    auto error = tried ([&] { set (0.2); });
+                    run (e, 100);
+                    check (name + "an edit sets it", error.isEmpty() && is (0.2), error + " value " + juce::String (value()));
+                    auto was = moved();
+                    error = tried ([&] { e.undoRemoteControl(); });
+                    run (e, 100);
+                    check (name + "undo brings the state before back", was && error.isEmpty() && is (0.1), error + " value " + juce::String (value()));
+                    was = moved();
+                    error = tried ([&] { set (0.3); });
+                    run (e, 100);
+                    check (name + "an edit replaces it", was && error.isEmpty() && is (0.3), error + " value " + juce::String (value()));
+                }
+                {
+                    // (nothing known: as before)
+                    env ("LYNX_TEST_SLOW_FAIL", "1");
+                    AudioEngine e (true, -1, false, true);
+                    e.getPluginHost().addPluginFile (plugin);
+                    e.setSong (song ({ std::string() }));
+                    e.capturePluginStates();
+                    check (where + ", a plugin that never gave a state: as before", saved (e).empty() || saved (e) == "0.", saved (e));
+                    env ("LYNX_TEST_SLOW_FAIL", {});
+                }
+                finishSandboxTeardowns (15000);
+            }
+            setPluginSandboxMode (before);
+        }
+
         // ---- P (round 192a, JUCE fix 641): a plugin's process that is frozen, its pipe full ------------------------------
         // LYNX sees it is gone as soon as before the fix, its message thread waits no longer than one write's time-out (10 s),
         // and removing the plugin or closing LYNX (finishSandboxTeardowns, as Main.cpp's shutdown) still works meanwhile.
@@ -1172,6 +1339,7 @@
                 tempo (false, { 512 });
                 tempoShown();
                 knobsTurn();
+                stateOfNothing();
                 return;
             }
             if (cases.size() == 1 && cases[0] == "F")
@@ -1196,6 +1364,8 @@
                 slowBlock();
             if (wanted ("C"))
                 slowLoad();
+            if (wanted ("G"))
+                failingSave();
             if (wanted ("P"))
                 frozenHost();
             if (wanted ("Bnative"))

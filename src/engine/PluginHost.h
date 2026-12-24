@@ -825,6 +825,8 @@ void preparePlugin (juce::AudioPluginInstance& plugin, double sampleRate, int bl
 
 // Current plugin state as base64 (for saving in the project).
 std::string capturePluginState (juce::AudioPluginInstance& plugin);
+// Round 192a: captureState() gave nullopt because the plugin's last save gave nothing (it failed): the state known stays
+bool pluginSavedNothing (const juce::AudioPluginInstance& plugin);
 
 // Round 190kx (engine/AraHost.cpp, ARA playback renderers): the song's play head as hosted generators see it (without
 // the loop), and one processBlock call under the plugin crash guard (non-zero: it crashed; `crashed` is then set and
