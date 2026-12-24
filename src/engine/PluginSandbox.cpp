@@ -1579,8 +1579,9 @@ void SandboxProcess::endGivenUp (bool listens)
     auto self = weak_from_this().lock();
     if (self == nullptr || ! launched)
         return;
-    // (aside: the pipe of a process that hangs may be full, and a write to it waits 10 s)
-    runAside ([self, listens] {
+    // (aside: the pipe of a process that hangs may be full, and a write to it waits 10 s. `self` goes with it: this may be the
+    // connection's thread or the watch's, and the process object, which ends both, must not be freed on one of them)
+    runAside ([self = std::move (self), listens] {
         if (listens)
             self->sendMessageToWorker (encode (juce::ValueTree ("end").setProperty ("reads", true, nullptr)));
         std::shared_ptr<OwnChild> held;

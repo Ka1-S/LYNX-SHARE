@@ -4736,7 +4736,7 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
             *error = heldMessage (ref);
         return nullptr;
     }
-    if (cancelled) // round 192a: the edit is taken back, nothing more is made for it
+    if (wasCancelled()) // round 192a: the edit is taken back, nothing more is made for it
         return nullptr;
     // round 190zo (audit 190zl finding 2): the app's "Loading ..." note for a plugin made on the message thread outside a
     // project open (that has its own panel, which onInstantiate drives)
@@ -4793,7 +4793,7 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
         const auto own = ref.separateProcess || alwaysSeparate;
         const auto group = own ? juce::String() : sandboxGroupFor (*description, crashProne ? SandboxMode::perPluginType : sandboxMode);
         auto failure = SandboxFailure::none;
-        if (auto remote = createSandboxedPlugin (*description, sampleRate, preparedBlock, ref.state, message, group, &failure, cancelOffered))
+        if (auto remote = createSandboxedPlugin (*description, sampleRate, preparedBlock, ref.state, message, group, &failure, isUiThread() && cancelOffered))
         {
             setSandboxedEditorScaling (*remote, ref.dpiAware, ref.scaleEditorDimensions); // (round 190oh, P3)
             return remote;
@@ -5041,7 +5041,7 @@ std::shared_ptr<Instrument> PluginHost::makeInstrument (const PluginRef& ref, do
         return made;
     }
 
-    if (! pluginHeld (ref.id) && ! cancelled) // (switched off on purpose is not a load failure, round 190ap; nor is Cancel)
+    if (! pluginHeld (ref.id) && ! wasCancelled()) // (switched off on purpose is not a load failure, round 190ap; nor is Cancel)
     {
         const std::scoped_lock lock (failuresLock);
         loadFailures.addIfNotAlreadyThere (failureLine (ref, why));
@@ -5064,7 +5064,7 @@ std::shared_ptr<Effect> PluginHost::makeEffect (const PluginRef& ref, double sam
         return made;
     }
 
-    if (! pluginHeld (ref.id) && ! cancelled) // (switched off on purpose is not a load failure, round 190ap; nor is Cancel)
+    if (! pluginHeld (ref.id) && ! wasCancelled()) // (switched off on purpose is not a load failure, round 190ap; nor is Cancel)
     {
         const std::scoped_lock lock (failuresLock);
         loadFailures.addIfNotAlreadyThere (failureLine (ref, why));

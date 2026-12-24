@@ -748,7 +748,13 @@ private:
     std::unique_ptr<juce::AudioPluginInstance> instantiateOnce (const PluginRef& ref, double sampleRate, juce::String* error); // (preloaded or new)
     std::unique_ptr<juce::AudioPluginInstance> createInstance (const PluginRef& ref, double sampleRate, juce::String* error);
     static std::string preloadKey (const PluginRef& ref, double sampleRate);
-    bool cancelOffered = false, cancelled = false; // (offerCancel)
+    bool cancelOffered = false, cancelled = false; // (offerCancel; message thread: a clip render on another thread is not part of it)
+    static bool isUiThread()
+    {
+        const auto* mm = juce::MessageManager::getInstanceWithoutCreating();
+        return mm != nullptr && mm->isThisTheMessageThread();
+    }
+    bool wasCancelled() const { return isUiThread() && cancelled; }
     struct Preloaded
     {
         std::unique_ptr<juce::AudioPluginInstance> instance;
