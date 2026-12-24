@@ -22739,6 +22739,10 @@ private:
             if (remote != nullptr)
             {
                 auto& proxy = *remote;
+                // (round 192a: as the app prepares it. How long a block waits follows from the rate; without one the test
+                // measured 500 ms, a wait the app never has)
+                proxy.setRateAndBufferSizeDetails (48000.0, 512);
+                proxy.prepareToPlay (48000.0, 512);
                 TestVoice voice (std::move (remote));
                 std::vector<float> l (48000), r (48000);
                 auto peakOf = [&] {
@@ -22855,6 +22859,8 @@ private:
                 if (auto second = lynx::createSandboxedPlugin (*instrument, 48000.0, 512, {}, error))
                 {
                     auto& proxy2 = *second;
+                    proxy2.setRateAndBufferSizeDetails (48000.0, 512);
+                    proxy2.prepareToPlay (48000.0, 512);
                     TestVoice voice2 (std::move (second));
                     voice2.noteOn();
                     voice2.render (l.data(), r.data(), 512, 1.0f, 1.0f);

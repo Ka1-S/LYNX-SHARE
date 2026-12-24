@@ -1330,6 +1330,226 @@
             finishSandboxTeardowns (30000);
         }
 
+        // ---- J (round 192a): a plugin set up again in its process (an export's start and end, another sample rate) ---------
+        // The set-up belongs to the process's message thread. It ran on its audio thread, inside the first block. JUCE's VST3
+        // host takes the message thread's lock for it, so a save that waits for the set-up and a set-up that waits for the
+        // message thread stood still together.
+        void setUpAgain()
+        {
+            using namespace lynx;
+            const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx192aj", {});
+            folder.createDirectory();
+            const juce::ScopeGuard back { [&folder] {
+                for (const auto* name : { "LYNX_TEST_SYNTH_LOG", "LYNX_TEST_SYNTH_STATE_MS", "LYNX_TEST_SLOW_ACTIVATE", "LYNX_TEST_OPEN_MS" })
+                    env (name, {});
+                folder.deleteRecursively();
+            } };
+            juce::String error;
+
+            // LYNX_TEST_SYNTH_VST3: LYNX Test Synth.vst3 (CLAP plugins are set up by LYNX's own host, which waits at most 5 s)
+            const juce::File synthFile (juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_SYNTH_VST3", {}));
+            std::optional<juce::PluginDescription> synth;
+            {
+                AudioEngine e (false);
+                e.getPluginHost().addPluginFile (synthFile);
+                for (const auto& t : e.getPluginHost().getKnownPlugins().getTypes())
+                    if (t.name == "LYNX Test Synth" && t.pluginFormatName == "VST3")
+                        synth = t;
+            }
+            check ("J LYNX Test Synth (VST3) is found (LYNX_TEST_SYNTH_VST3)", synth.has_value(), synthFile.getFullPathName());
+            env ("LYNX_TEST_SYNTH_LOG", folder.getChildFile ("synth").getFullPathName());
+            env ("LYNX_TEST_SYNTH_STATE_MS", "700");
+            if (auto p = synth ? createSandboxedPlugin (*synth, 48000.0, 512, {}, error) : nullptr)
+            {
+                p->setRateAndBufferSizeDetails (48000.0, 512);
+                p->prepareToPlay (48000.0, 512);
+                juce::AudioBuffer<float> buffer (juce::jmax (2, p->getTotalNumInputChannels(), p->getTotalNumOutputChannels()), 512);
+                juce::MidiBuffer midi;
+                std::thread save ([&p] {
+                    juce::MemoryBlock state;
+                    p->getStateInformation (state);
+                });
+                juce::Thread::sleep (300); // (the process's message thread is in the save)
+                p->releaseResources();
+                p->setNonRealtime (true);
+                p->setRateAndBufferSizeDetails (96000.0, 512);
+                p->prepareToPlay (96000.0, 512);
+                const auto start = juce::Time::getMillisecondCounterHiRes();
+                p->processBlock (buffer, midi);
+                const auto took = juce::Time::getMillisecondCounterHiRes() - start;
+                save.join();
+                auto elsewhere = 0, inPlace = 0, stuck = 0;
+                for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "synth.*"))
+                {
+                    juce::String own;
+                    for (const auto& l : juce::StringArray::fromLines (f.loadFileAsString()))
+                    {
+                        const auto parts = juce::StringArray::fromTokens (l, " ", {});
+                        if (parts.size() > 1 && parts[0].startsWith ("W") && parts[1] == "timeout")
+                            ++stuck;
+                        if (parts.size() < 4 || ! parts[0].startsWith ("S"))
+                            continue;
+                        if (parts[1] == "made")
+                            own = parts[3];
+                        else
+                            (parts[3] == own ? inPlace : elsewhere) += 1;
+                    }
+                }
+                check ("J a save and a set-up do not wait for each other", stuck == 0 && took < 4000.0 && ! isSandboxedPluginDead (*p),
+                       juce::String (stuck) + " save(s) timed out, the first block took " + juce::String (took, 0) + " ms");
+                check ("J a VST3 is set up on its process's message thread", elsewhere == 0 && inPlace > 0,
+                       juce::String (inPlace) + " call(s) there, " + juce::String (elsewhere) + " elsewhere");
+            }
+            else if (synth)
+                check ("J hosted (VST3)", false, error);
+            env ("LYNX_TEST_SYNTH_STATE_MS", {});
+            env ("LYNX_TEST_SYNTH_LOG", {});
+            finishSandboxTeardowns (15000);
+
+            // live, at another sample rate: that plugin is silent for as long as it needs, the callback and the others play on
+            {
+                const juce::String name = "J [guards, no proof of the fix] a plugin that needs 13 s at another sample rate: ";
+                const auto open = [&] {
+                    auto p = createSandboxedPlugin (*type, 44100.0, 512, stateOf (0, 0, 0, 0.5), error);
+                    if (p != nullptr)
+                        p->setRateAndBufferSizeDetails (44100.0, 512);
+                    return p;
+                };
+                auto other = open();
+                env ("LYNX_TEST_SLOW_ACTIVATE", "13000");
+                auto slow = open();
+                env ("LYNX_TEST_SLOW_ACTIVATE", {});
+                check (name + "hosted", other != nullptr && slow != nullptr, error);
+                if (other != nullptr && slow != nullptr)
+                {
+                    juce::AudioBuffer<float> buffer (juce::jmax (2, slow->getTotalNumInputChannels(), slow->getTotalNumOutputChannels()), 512);
+                    auto worst = 0.0, slowBack = -1.0;
+                    auto otherSilent = 0, blocks = 0;
+                    const auto play = [&] (double ms) {
+                        const auto start = juce::Time::getMillisecondCounterHiRes();
+                        for (auto now = 0.0; now < ms; now = juce::Time::getMillisecondCounterHiRes() - start)
+                        {
+                            for (auto* p : { slow.get(), other.get() })
+                            {
+                                juce::MidiBuffer midi;
+                                if (blocks % 50 == 0)
+                                    midi.addEvent (juce::MidiMessage::noteOn (1, 60, 0.8f), 0);
+                                buffer.clear();
+                                const auto t = juce::Time::getMillisecondCounterHiRes();
+                                p->processBlock (buffer, midi);
+                                worst = juce::jmax (worst, juce::Time::getMillisecondCounterHiRes() - t);
+                                const auto sounds = buffer.getMagnitude (0, 512) > 0.01f;
+                                if (p == slow.get() && sounds && slowBack < 0.0)
+                                    slowBack = now;
+                                if (p == other.get() && ! sounds)
+                                    ++otherSilent;
+                            }
+                            ++blocks;
+                            juce::Thread::sleep (10);
+                        }
+                    };
+                    play (500.0);
+                    for (auto* p : { slow.get(), other.get() })
+                    {
+                        p->releaseResources();
+                        p->setRateAndBufferSizeDetails (48000.0, 512);
+                        p->prepareToPlay (48000.0, 512);
+                    }
+                    play (200.0); // (the block that was on its way)
+                    worst = 0.0;
+                    otherSilent = 0;
+                    slowBack = -1.0;
+                    play (17000.0);
+                    check (name + "it comes back by itself", ! isSandboxedPluginDead (*slow) && slowBack > 8000.0, "after " + juce::String (slowBack, 0) + " ms");
+                    check (name + "nothing else waits or is silent", worst < 60.0 && otherSilent <= 3,
+                           "longest block " + juce::String (worst, 1) + " ms, " + juce::String (otherSilent) + " silent block(s) of the other plugin");
+                }
+            }
+            finishSandboxTeardowns (30000);
+
+           #if JUCE_LINUX || JUCE_WINDOWS // (the export's own thread needs this one to answer messages meanwhile)
+            const auto before = pluginSandboxMode();
+            setPluginSandboxMode (SandboxMode::perPlugin);
+            for (const auto never : { false, true })
+            {
+                const juce::String name = never ? "J an export whose plugin never gets ready: " : "J an export cancelled while a plugin gets ready: ";
+                env ("LYNX_TEST_SLOW_ACTIVATE", never ? "60000" : "3000");
+                if (never)
+                    env ("LYNX_TEST_OPEN_MS", "2000,2000,8000");
+                Device device (512);
+                AudioEngine e (true, -1, false, true);
+                e.getPluginHost().addPluginFile (plugin);
+                e.setSong (song ({ stateOf (0, 0, 0, 0.5) }));
+                e.deviceCallback().audioDeviceAboutToStart (&device);
+                const juce::ScopeGuard stopped { [&e] { e.stop(); e.deviceCallback().audioDeviceStopped(); } };
+                const auto pump = [] {
+                    for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                };
+                // the ms until the engine sounds (-1: not within `ms`)
+                const auto soundsAfter = [&] (double ms) {
+                    std::vector<float> l (512), r (512);
+                    float* outs[] = { l.data(), r.data() };
+                    juce::AudioIODeviceCallbackContext context;
+                    e.play();
+                    const auto start = juce::Time::getMillisecondCounterHiRes();
+                    for (auto now = 0.0; now < ms; now = juce::Time::getMillisecondCounterHiRes() - start)
+                    {
+                        e.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 512, context);
+                        pump();
+                        e.dispatchPendingMessages();
+                        if (*std::max_element (l.begin(), l.end()) > 0.01f)
+                            return now;
+                        juce::Thread::sleep (10);
+                    }
+                    return -1.0;
+                };
+                const auto hosted = soundsAfter (5000.0) >= 0.0 && pluginOf (e, 0) != nullptr && isSandboxedPlugin (*pluginOf (e, 0));
+                check (name + "hosted", hosted);
+                if (! hosted)
+                    continue;
+                e.stop();
+                exportopts::Options o;
+                o.sampleRate = 48000.0;
+                const auto file = folder.getChildFile (never ? "never.wav" : "cancelled.wav");
+                file.replaceWithText ("an older file");
+                auto ok = true;
+                auto took = -1.0;
+                {
+                    auto hold = LiveExportHold::open (e);
+                    ExportJob job (e.getSong(), o, file);
+                    std::atomic<bool> done { false }, cancel { false };
+                    std::thread render ([&] {
+                        ok = job.run ([&] (double) { return ! cancel.load(); }, error);
+                        done = true;
+                    });
+                    const auto start = juce::Time::getMillisecondCounterHiRes();
+                    while (! done.load())
+                    {
+                        pump();
+                        juce::Thread::sleep (2);
+                        if (! never && juce::Time::getMillisecondCounterHiRes() - start > 500.0)
+                            cancel = true;
+                    }
+                    took = juce::Time::getMillisecondCounterHiRes() - start;
+                    render.join();
+                }
+                check (name + (never ? "it stops and says which plugin" : "Cancel works at once"),
+                       ! ok && (never ? error.contains ("LYNX Test Slow") && took < 12000.0 : took < 1500.0), error + ", after " + juce::String (took, 0) + " ms");
+                check (name + "the older file of that name stays, and nothing else", file.loadFileAsString() == "an older file"
+                                                                                        && folder.findChildFiles (juce::File::findFiles, false, "*.wav").size() == (never ? 2 : 1));
+                if (! never)
+                {
+                    const auto sounds = soundsAfter (15000.0);
+                    check (name + "the plugin plays live again by itself", sounds >= 0.0 && ! pluginOf (e, 0)->isNonRealtime(), "after " + juce::String (sounds, 0) + " ms");
+                }
+            }
+            env ("LYNX_TEST_SLOW_ACTIVATE", {});
+            env ("LYNX_TEST_OPEN_MS", {});
+            finishSandboxTeardowns (30000);
+            setPluginSandboxMode (before);
+           #endif
+        }
+
         // ---- E: the tempo display -------------------------------------------------------------------------------------
         void tempoShown()
         {
@@ -1749,6 +1969,8 @@
                 stuckHost();
             if (wanted ("I"))
                 sideBySide();
+            if (wanted ("J"))
+                setUpAgain();
             if (wanted ("P"))
                 frozenHost();
             if (wanted ("Bnative"))

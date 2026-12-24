@@ -1005,14 +1005,17 @@ juce::String AudioEngine::exportLiveSelfTest (const std::function<void (const ju
                 auto in = f.createInputStream();
                 if (in == nullptr)
                     continue;
+                // (round 192a: the thread it was made on, which is the message thread of the process it runs in)
+                const auto made = juce::StringArray::fromTokens (in->readNextLine(), " ", {});
+                const auto own = made.size() > 3 && made[1] == "made" ? (unsigned long long) made[3].getLargeIntValue() : messageThread;
                 in->setPosition (sizes.count (f.getFullPathName()) > 0 ? sizes[f.getFullPathName()] : 0);
                 while (! in->isExhausted())
                 {
                     const auto parts = juce::StringArray::fromTokens (in->readNextLine(), " ", {});
-                    if (parts.size() < 4 || ! parts[0].startsWith ("S"))
+                    if (parts.size() < 4 || ! parts[0].startsWith ("S") || parts[1] == "made")
                         continue;
                     const auto thread = (unsigned long long) parts[3].getLargeIntValue();
-                    (thread == messageThread ? onMessage : elsewhere) += 1;
+                    (thread == own ? onMessage : elsewhere) += 1;
                 }
             }
             setUpLine = "; from a thread of its own: " + juce::String (onMessage) + " set-up call(s) on the message thread, "

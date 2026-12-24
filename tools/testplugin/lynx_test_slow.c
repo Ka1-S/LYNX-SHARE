@@ -13,6 +13,8 @@
  * 2 = it says so after half of the state, 3 = it says it worked and wrote nothing. LYNX_TEST_SLOW_FAIL=<n>: the same for a
  * plugin that has no saved state yet, whatever Value is.
  * LYNX_TEST_SLOW_DESTROY=<ms> (round 192a): the time destroy() takes, doing nothing (a plugin that hangs while it closes).
+ * LYNX_TEST_SLOW_ACTIVATE=<ms> (round 192a): the time activate() takes, doing nothing, once the plugin has played (a set-up
+ * for an export, or at another rate, that takes long).
  */
 #include <clap/clap.h>
 #include <stdatomic.h>
@@ -170,7 +172,14 @@ static void p_destroy (const clap_plugin_t* p)
     if (s->log != NULL) fclose (s->log);
     free (s);
 }
-static bool p_activate (const clap_plugin_t* p, double rate, uint32_t a, uint32_t b) { (void) a; (void) b; line (self (p), self (p)->samples, -1.0, "activate", rate); return true; }
+static bool p_activate (const clap_plugin_t* p, double rate, uint32_t a, uint32_t b)
+{
+    const char* wait = getenv ("LYNX_TEST_SLOW_ACTIVATE");
+    (void) a; (void) b;
+    line (self (p), self (p)->samples, -1.0, "activate", rate);
+    if (wait != NULL && self (p)->samples > 0) waitMs (atoi (wait));
+    return true;
+}
 static void p_deactivate (const clap_plugin_t* p) { line (self (p), self (p)->samples, -1.0, "deactivate", 0.0); }
 static bool p_start (const clap_plugin_t* p) { (void) p; return true; }
 static void p_stop (const clap_plugin_t* p) { (void) p; }
