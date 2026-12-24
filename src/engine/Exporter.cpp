@@ -533,6 +533,7 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
     constexpr float silence = 3.0e-5f; // ~ -90 dB, as the offline render's tail
     std::int64_t quiet = 0, checked = 0;
     auto cancelled = false, stopped = false;
+    auto notPlaying = 0; // (round 192a: looks in a row, see bounceStillPlaying)
     for (;;)
     {
         juce::Thread::sleep (40);
@@ -550,7 +551,8 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
             cancelled = true;
             break;
         }
-        if (! live->bounceStillPlaying())
+        notPlaying = live->bounceStillPlaying() ? 0 : notPlaying + 1;
+        if (notPlaying >= 3)
         {
             stopped = true;
             break;

@@ -1453,7 +1453,9 @@ public:
     bool isBouncing() const noexcept { return bouncing; }
     // While bouncing: the transport still plays (false: the user stopped it), the delay compensation's total at the
     // start, the device's dropouts and the frames the tap lost since the start.
-    bool bounceStillPlaying() const noexcept { return transport.playing.load(); }
+    // (round 192a: a start waiting for the Ableton Link session's phase has not stopped. While that wait begins or ends,
+    // both values can be off for a part of one block: a caller takes several answers in a row for a stop)
+    bool bounceStillPlaying() const noexcept { return transport.playing.load() || transport.linkWaiting.load(); }
     int bounceLatency() const noexcept { return bounceStartLatency; }
     int bounceDropouts() const;
     // Stops playback and puts the transport back as it was (message thread).
