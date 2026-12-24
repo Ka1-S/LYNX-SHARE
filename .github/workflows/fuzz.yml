@@ -4,8 +4,9 @@
 # A crash or a sanitizer report fails the run; the findings and the grown corpora are kept as artifacts (14 days).
 #
 # When: on a release tag, once a week, by hand (Actions › Fuzz › Run workflow), and on a push to a wip/ branch that
-# changes the harnesses, an audio format (src/engine/*Format.cpp: fuzz_juceaudio links them) or this file. The big corpora a fuzz round grows stay on the machine that grew them; the release
-# checklist's local run replays them (scripts/fuzz-release.sh --corpora <folder>).
+# changes the harnesses, an audio format (src/engine/*Format.cpp: fuzz_juceaudio links them) or this file. The big corpora
+# a fuzz round grows stay on the machine that grew them; the release checklist's local run replays them
+# (scripts/fuzz-release.sh --corpora <folder>).
 name: Fuzz
 
 on:
@@ -20,12 +21,23 @@ on:
       minutes:
         description: 'Fuzzing minutes per reader (13 readers)'
         default: '10'
+  # (round 192d) release-checks.yml calls it with the commit it checks
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit to check'
+        type: string
+        default: ''
+      minutes:
+        description: 'Fuzzing minutes per reader'
+        type: string
+        default: '10'
 
 permissions:
   contents: read
 
 concurrency:
-  group: fuzz-${{ github.ref }}
+  group: fuzz-${{ github.ref }}-${{ inputs.ref }}
   cancel-in-progress: true
 
 env:
@@ -39,6 +51,8 @@ jobs:
     timeout-minutes: 330
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
 
       # (round 192d: libglib2.0-dev, as every other job that configures the app: CMake stopped at gio-2.0 in the runs of 13, 22
       # and 24 December, so no reader was fuzzed in them)
@@ -64,12 +78,30 @@ jobs:
           JOBS: '4'
         run: scripts/fuzz-readers.sh build
 
-      # a release tag and the weekly run fuzz 10 minutes per reader (about 2.5 hours); a wip push only replays the
-      # seeds and fuzzes 1 minute each, to check the harnesses and this workflow
+      # a release tag and the weekly run fuzz 10 minutes per reader; a wip push only replays the seeds and fuzzes 1 minute
+      # each, to check the harnesses and this workflow. Round 192d: four readers at a time (one fuzzer process each, on the
+      # runner's four cores), then a check that every harness that was built is in the summary
       - name: Replay the seeds and fuzz every reader
         env:
-          MINUTES: ${{ github.event.inputs.minutes || (startsWith(github.ref, 'refs/heads/wip/') && '1' || '10') }}
-        run: scripts/fuzz-release.sh --no-build --minutes "$MINUTES" --out fuzz-out
+          MINUTES: ${{ inputs.minutes || (startsWith(github.ref, 'refs/heads/wip/') && '1' || '10') }}
+          MIN_FREE_GB: '3'
+        run: |
+          mkdir -p fuzz-out; pids=(); failed=0
+          streams=("lynx sf2 dawproject midi" "flp containers sfz" "flpstate als audio" "juceaudio flm otherprojects")
+          for k in "${!streams[@]}"; do
+            # shellcheck disable=SC2086 (a stream is a list of readers)
+            scripts/fuzz-release.sh --no-build --minutes "$MINUTES" --out "fuzz-out/$k" ${streams[k]} & pids+=($!)
+          done
+          for p in "${pids[@]}"; do wait "$p" || failed=1; done
+          cat fuzz-out/*/summary.txt > fuzz-out/summary.txt
+          built=0
+          for h in build-fuzz/fuzz_*; do
+            [[ -f "$h" && -x "$h" ]] || continue
+            r="${h##*/fuzz_}"; built=$((built + 1))
+            grep -q "^$r: " fuzz-out/summary.txt || { echo "$r: NOT FUZZED" | tee -a fuzz-out/summary.txt; failed=1; }
+          done
+          echo "readers built: $built" | tee -a fuzz-out/summary.txt
+          [[ $built -ge 13 && $failed == 0 ]]
 
       - name: Summary
         if: always()
@@ -85,10 +117,10 @@ jobs:
           if-no-files-found: ignore
           path: |
             fuzz-out/summary.txt
-            fuzz-out/*/crashes/
-            fuzz-out/*/replay-crashes/
-            fuzz-out/*/fuzz.log
-            fuzz-out/*/replay.log
+            fuzz-out/*/*/crashes/
+            fuzz-out/*/*/replay-crashes/
+            fuzz-out/*/*/fuzz.log
+            fuzz-out/*/*/replay.log
 
       - name: Keep the grown corpora
         if: always()
@@ -97,4 +129,4 @@ jobs:
           name: fuzz-corpora
           retention-days: 14
           if-no-files-found: ignore
-          path: fuzz-out/*/corpus/
+          path: fuzz-out/*/*/corpus/
