@@ -784,6 +784,13 @@
                     e.capturePluginStates();
                     e.capturePluginStates();
                     check (name + ": the last state known is kept", saved (e) == known, shown (saved (e)));
+                    {
+                        // (a preset holds what the plugin has now, or is not written: never older settings, never none)
+                        const juce::TemporaryFile preset (".lynxpreset");
+                        juce::String why;
+                        const auto written = lynx::pluginpresetui::save (*p, preset.getFile(), "192a", why);
+                        check (name + ": no preset is saved, and it says so", ! written && ! preset.getFile().existsAsFile() && why.isNotEmpty(), (written ? "written; " : "") + why);
+                    }
                     // (and the project opens with it)
                     AudioEngine again (true, -1, false, true);
                     again.getPluginHost().addPluginFile (plugin);
@@ -855,6 +862,12 @@
                     e.setSong (song ({ std::string() }));
                     e.capturePluginStates();
                     check (where + ", a plugin that never gave a state: as before", saved (e).empty() || saved (e) == "0.", saved (e));
+                    if (auto* p = pluginOf (e, 0))
+                    {
+                        const juce::TemporaryFile preset (".lynxpreset");
+                        juce::String why;
+                        check (where + ", a plugin that never gave a state: its preset is saved as before", lynx::pluginpresetui::save (*p, preset.getFile(), "192a", why), why);
+                    }
                     env ("LYNX_TEST_SLOW_FAIL", {});
                 }
                 finishSandboxTeardowns (15000);
