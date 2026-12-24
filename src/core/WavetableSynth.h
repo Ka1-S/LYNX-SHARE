@@ -18,6 +18,7 @@
 
 #include <array>
 #include <atomic>
+#include <complex>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -418,6 +419,17 @@ float drawnLfo (const double* points, double x) noexcept;                  // a 
 int unisonStackSemis (int stack, int voice) noexcept;                       // the stacked voice's offset in semitones
 double delayBeats (int index) noexcept;                                     // the FX delay's synced time
 std::array<double, 3> formantHz (double vowel) noexcept;                    // the formant filter's three bands at Morph 0…1 (A E I O U)
+// Round 192c: one of Helix's filters as the editor draws it: the values it plays with, and its answer to a quiet tone at
+// `hz` (the engine's own laws at sample rate `rate`; without Drive, which lifts and saturates the signal before the filter)
+struct FilterView
+{
+    int type = 0, circuit = 0;     // Live's type 0…4; its circuit (Lowpass / Highpass 0…4, the other types 0…1)
+    int xtype = xfilter::live;     // Helix+'s own type (then type, circuit and slope play no part)
+    bool steep = false;            // 24 dB
+    bool fitted = true;            // ChannelDef::engineRev >= 21 (Engine::setLiveFit)
+    double hz = 20.0, res = 0.0, morph = 0.0;
+};
+std::complex<double> filterResponse (const FilterView& filter, double hz, double rate) noexcept;
 // the matrix target a parameter's knob modulates (drag and drop; −1: none)
 int targetOfParam (int index) noexcept;
 

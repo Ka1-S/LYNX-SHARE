@@ -290,6 +290,81 @@ std::array<double, 3> formantHz (double vowel) noexcept
     return { f[i][0] + (f[i + 1][0] - f[i][0]) * t, f[i][1] + (f[i + 1][1] - f[i][1]) * t, f[i][2] + (f[i + 1][2] - f[i][2]) * t };
 }
 
+// round 192c: the laws of Engine::Impl::control, fitAfterControl, extCoefs, filterStage and filterExt at one frequency (the
+// state variable filter is the analogue one through the bilinear transform). tests/Helix192cTests.inc holds it against renders.
+std::complex<double> filterResponse (const FilterView& filter, double hz, double rate) noexcept
+{
+    using C = std::complex<double>;
+    const auto w = 2.0 * pi * std::clamp (hz, 1.0, rate * 0.499) / rate;
+    const auto res = std::clamp (filter.res, 0.0, 1.25), morph = std::clamp (filter.morph, 0.0, 1.0);
+    struct Outs
+    {
+        C low, band, high;
+    };
+    const auto svf = [w, rate] (double cutoff, double k) {
+        const auto s = C (0.0, std::tan (0.5 * w) / std::tan (pi * std::min (cutoff, rate * 0.45) / rate));
+        const auto low = 1.0 / (s * s + k * s + 1.0);
+        return Outs { low, s * low, s * s * low };
+    };
+    const auto delay = [w] (double samples) { return std::polar (1.0, -w * samples); };
+    const auto r = res / 1.25;
+    switch (filter.xtype)
+    {
+        case xfilter::combPlus:
+        case xfilter::combMinus:
+        {
+            const auto length = std::clamp (rate / std::max (filter.hz, 1.0), 2.0, 4093.0); // (combLength − 3)
+            const auto gain = (filter.xtype == xfilter::combPlus ? 1.0 : -1.0) * (0.3 + 0.67 * r);
+            const auto whole = std::ceil (length), part = whole - length; // (read between two samples of the line)
+            return (1.0 - std::abs (gain)) / (1.0 - gain * ((1.0 - part) * delay (whole) + part * delay (whole - 1.0)));
+        }
+        case xfilter::formant:
+        {
+            const auto shift = std::clamp (filter.hz / 640.0, 0.25, 4.0), k = 0.5 - 0.44 * r;
+            const auto bands = formantHz (morph);
+            constexpr double levels[3] { 1.0, 0.6, 0.35 };
+            C sum;
+            for (std::size_t b = 0; b < 3; ++b)
+                sum += svf (bands[b] * shift, k).band * (levels[b] * k * 1.6);
+            return sum;
+        }
+        case xfilter::phaser:
+        {
+            C chain = 1.0;
+            for (int i = 0; i < 4; ++i)
+            {
+                const auto t = std::tan (pi * std::clamp (filter.hz * std::exp2 (((double) i - 1.5) * morph), 20.0, rate * 0.45) / rate);
+                const auto a = (t - 1.0) / (t + 1.0);
+                chain *= (a + delay (1.0)) / (1.0 + a * delay (1.0));
+            }
+            return 0.5 * (1.0 + chain / (1.0 - 0.85 * r * delay (1.0) * chain));
+        }
+        default: break;
+    }
+    constexpr double resScale[5] { 1.0, 0.85, 1.08, 0.97, 0.88 };
+    const auto circuit = std::clamp (filter.circuit, 0, filter.type <= 1 ? 4 : 1);
+    const auto kmin = filter.steep ? 0.267 : 0.067;
+    const auto k = kmin + (2.0 - kmin) * std::pow (1.0 - std::clamp (res * resScale[circuit], 0.0, 1.0), circuit == 0 && filter.fitted ? 0.84 : 2.1);
+    const auto o = svf (circuit > 0 ? filter.hz * 0.88 : filter.hz, k);
+    C y;
+    switch (filter.type)
+    {
+        case 0: y = o.low; break;
+        case 1: y = o.high; break;
+        case 2: y = o.band; break;
+        case 3: y = o.low + o.high; break;
+        default: // low → band → high → notch → low
+        {
+            const C outs[5] { o.low, o.band, o.high, o.low + o.high, o.low };
+            const auto m = morph * 4.0;
+            const auto i = std::min ((int) m, 3);
+            y = outs[i] + (outs[i + 1] - outs[i]) * (m - (double) i);
+            break;
+        }
+    }
+    return filter.steep ? y * y : y;
+}
+
 // --- Helix+ 2 laws (round 190ml; LYNX's own [MODEL])
 void ChaosState::start (std::uint32_t s) noexcept
 {

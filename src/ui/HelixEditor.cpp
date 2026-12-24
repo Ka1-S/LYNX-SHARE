@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
+#include <optional>
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -187,6 +189,22 @@ struct Page
     double xv2 (int ext2Index) const { return value (w::ext2Base + ext2Index); }
     bool plusLive() const { return value (w::extBase) >= 0.5; }
     bool plus2Live() const { return value (w::extBase) >= 1.5; }
+
+    // filter k with the values in force now (round 192c)
+    w::FilterView filterView (int k) const
+    {
+        const auto b = w::filterBase (k);
+        const auto whole = [this] (int index, int high) { return std::clamp ((int) std::lround (value (index)), 0, high); };
+        w::FilterView f;
+        f.type = whole (b + w::flt::type, 4);
+        f.circuit = f.type <= 1 ? whole (b + w::flt::circuitLpHp, 4) : whole (b + w::flt::circuitBpNoMo, 1);
+        f.xtype = plusLive() ? whole (w::extBase + w::ext::filterType + k, w::xfilter::count - 1) : w::xfilter::live;
+        f.steep = value (b + w::flt::slope) > 0.5;
+        const auto* c = def();
+        f.fitted = c == nullptr || c->engineRev >= 21;
+        f.hz = value (b + w::flt::freq), f.res = value (b + w::flt::res), f.morph = value (b + w::flt::morph);
+        return f;
+    }
 
     // --- Helix+ 2 (round 190ml): the channel's user tables and sample (its pluginState), decoded once per change
     struct UserCache
@@ -827,56 +845,75 @@ class FilterDisplay final : public juce::Component
 {
 public:
     explicit FilterDisplay (Page& p) : page (p) {}
-    double magnitude (int k, double hz) const
-    {
-        const auto b = w::filterBase (k);
-        if (page.value (b + w::flt::on) < 0.5)
-            return -1.0;
-        const auto fc = page.value (b + w::flt::freq), res = std::clamp (page.value (b + w::flt::res), 0.0, 1.0);
-        const auto q = 0.5 + 6.0 * res * res;
-        const auto x = hz / fc;
-        const auto den = std::sqrt ((1.0 - x * x) * (1.0 - x * x) + (x / q) * (x / q));
-        const auto type = (int) std::lround (page.value (b + w::flt::type));
-        double m = type == 0 ? 1.0 / den : type == 1 ? x * x / den : type == 2 ? (x / q) / den : type == 3 ? std::abs (1.0 - x * x) / den : 1.0 / den;
-        if (page.value (b + w::flt::slope) > 0.5)
-            m *= m;
-        return m;
-    }
+    // round 192c: what plays, by the engine's own laws (w::filterResponse: Filter+'s types, Morph, the circuits and the
+    // resonance as heard), joined as the routing joins the filters; in Split each filter has its own curve. (Before: Live's
+    // types with a made-up resonance, Morph as a low pass, Split as Parallel.)
     void paint (juce::Graphics& g) override
     {
         const auto l = page.look();
         g.setColour (l.dark);
         g.fillRect (getLocalBounds());
-        auto r = getLocalBounds().toFloat().reduced (4.0f, 6.0f);
-        const auto route = (int) std::lround (page.value (w::routing));
-        juce::Path path;
-        bool any = false;
-        for (int i = 0; i <= 120; ++i)
-        {
-            const auto hz = 20.0 * std::pow (1024.0, i / 120.0);
-            const auto m1 = magnitude (0, hz), m2 = magnitude (1, hz);
-            double m;
-            if (m1 < 0.0 && m2 < 0.0)
-                m = 1.0;
-            else if (route == w::routeSerial)
-                m = (m1 < 0.0 ? 1.0 : m1) * (m2 < 0.0 ? 1.0 : m2);
-            else
-                m = 0.5 * ((m1 < 0.0 ? 0.0 : m1) + (m2 < 0.0 ? 0.0 : m2)) * (m1 >= 0.0 && m2 >= 0.0 ? 1.0 : 2.0);
-            any = any || m1 >= 0.0 || m2 >= 0.0;
-            const auto db = std::clamp (20.0 * std::log10 (std::max (m, 1e-6)), -36.0, 18.0);
-            const auto px = r.getX() + r.getWidth() * (float) i / 120.0f, py = r.getY() + r.getHeight() * (float) ((18.0 - db) / 54.0);
-            i == 0 ? path.startNewSubPath (px, py) : path.lineTo (px, py);
-        }
-        if (! any)
+        const auto r = area();
+        std::array<std::optional<w::FilterView>, 2> filter;
+        bool ownTypes = false, combs = false;
+        for (int k = 0; k < 2; ++k)
+            if (page.value (w::filterBase (k) + w::flt::on) > 0.5)
+            {
+                const auto view = page.filterView (k);
+                ownTypes = ownTypes || view.xtype != w::xfilter::live;
+                combs = combs || view.xtype == w::xfilter::combPlus || view.xtype == w::xfilter::combMinus;
+                filter[(std::size_t) k] = view;
+            }
+        const bool both = filter[0] && filter[1];
+        if (! filter[0] && ! filter[1])
             return;
-        auto fill = path;
-        fill.lineTo (r.getRight(), r.getBottom());
-        fill.lineTo (r.getX(), r.getBottom());
-        fill.closeSubPath();
-        g.setColour (l.accent2.withAlpha (0.25f));
-        g.fillPath (fill);
-        g.setColour (l.accent2);
-        g.strokePath (path, juce::PathStrokeType (1.5f));
+        const auto route = (int) std::lround (page.value (w::routing));
+        auto* device = page.engine.getDeviceManager().getCurrentAudioDevice();
+        const auto rate = device != nullptr && device->getCurrentSampleRate() > 0.0 ? device->getCurrentSampleRate() : 48000.0;
+        // the level at hz of one filter (`only` 0 / 1) or of both together (−1)
+        const auto power = [&] (double hz, int only) {
+            const auto of = [&] (int k) { return w::filterResponse (*filter[(std::size_t) k], hz, rate); };
+            if (only >= 0)
+                return std::norm (of (only));
+            if (! both)
+                return std::norm (of (filter[0] ? 0 : 1));
+            if (route == w::routeSerial)
+                return std::norm (of (0) * of (1));
+            return std::norm ((of (0) + of (1)) * (filter[0]->fitted && ! ownTypes ? 0.5 : 1.0)); // (Parallel: half of each, as it plays)
+        };
+        const auto columns = std::max (1, (int) r.getWidth());
+        const int detail = combs ? 8 : 1; // (a comb's teeth are finer than a pixel at the top: their mean there)
+        const auto curve = [&] (int only) {
+            juce::Path path;
+            for (int i = 0; i <= columns; ++i)
+            {
+                double sum = 0.0;
+                for (int j = 0; j < detail; ++j)
+                    sum += power (20.0 * std::pow (1024.0, (i + (double) j / detail) / columns), only);
+                const auto db = std::clamp (10.0 * std::log10 (std::max (sum / detail, 1e-12)), bottomDb, topDb);
+                const auto px = r.getX() + r.getWidth() * (float) i / (float) columns;
+                const auto py = r.getY() + r.getHeight() * (float) ((topDb - db) / (topDb - bottomDb));
+                i == 0 ? path.startNewSubPath (px, py) : path.lineTo (px, py);
+            }
+            return path;
+        };
+        const auto draw = [&] (const juce::Path& path, juce::Colour colour) {
+            auto fill = path;
+            fill.lineTo (r.getRight(), r.getBottom());
+            fill.lineTo (r.getX(), r.getBottom());
+            fill.closeSubPath();
+            g.setColour (colour.withAlpha (0.25f));
+            g.fillPath (fill);
+            g.setColour (colour);
+            g.strokePath (path, juce::PathStrokeType (1.5f));
+        };
+        if (route == w::routeSplit && both)
+        {
+            draw (curve (0), l.accent2);
+            draw (curve (1), l.accent2.brighter (0.6f));
+        }
+        else
+            draw (curve (-1), l.accent2);
         // the cutoffs' dots (1 and 2)
         for (int k = 0; k < 2; ++k)
             if (page.value (w::filterBase (k) + w::flt::on) > 0.5)
@@ -892,6 +929,7 @@ public:
 
     // round 192c: a dot moves: left / right its filter's frequency, up / down its resonance (they were only drawn)
     static constexpr double topRes = 1.25;
+    static constexpr double topDb = 24.0, bottomDb = -36.0; // (the sharpest resonance reaches +23.5 dB)
     juce::Rectangle<float> area() const { return getLocalBounds().toFloat().reduced (4.0f, 6.0f); }
     juce::Point<float> dotOf (int k) const
     {
