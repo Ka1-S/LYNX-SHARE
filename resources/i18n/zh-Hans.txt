@@ -16005,3 +16005,7 @@ countries: cn sg
 "No effect while Unison is None" = "齐奏为“无”时无效果"
 "No effect: Unison+ sets {0} voices" = "无效果：齐奏+将发声数设为 {0}"
 "@oscillator effect: Fold" = "Fold"
+"Show all controls" = "显示所有控件"
+"Slope A" = "斜率 A"
+"Slope D" = "斜率 D"
+"Slope R" = "斜率 R"

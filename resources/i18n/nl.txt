@@ -16005,3 +16005,7 @@ countries: nl be
 "No effect while Unison is None" = "Geen effect zolang Unison op Geen staat"
 "No effect: Unison+ sets {0} voices" = "Geen effect: Unisono+ stelt {0} stemmen in"
 "@oscillator effect: Fold" = "Fold"
+"Show all controls" = "Alle regelaars tonen"
+"Slope A" = "Helling A"
+"Slope D" = "Helling D"
+"Slope R" = "Helling R"

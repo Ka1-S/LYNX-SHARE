@@ -16004,3 +16004,7 @@ countries: fr be ch ca lu
 "No effect while Unison is None" = "Sans effet tant que l'Unisson est sur Aucun"
 "No effect: Unison+ sets {0} voices" = "Sans effet : Unisson+ impose {0} voix"
 "@oscillator effect: Fold" = "Repli"
+"Show all controls" = "Afficher tous les réglages"
+"Slope A" = "Pente A"
+"Slope D" = "Pente D"
+"Slope R" = "Pente R"

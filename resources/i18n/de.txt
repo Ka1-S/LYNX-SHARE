@@ -16010,3 +16010,7 @@ countries: de at ch li lu
 "No effect while Unison is None" = "Ohne Wirkung, solange Unisono auf Keine steht"
 "No effect: Unison+ sets {0} voices" = "Ohne Wirkung: Unisono+ gibt {0} Stimmen vor"
 "@oscillator effect: Fold" = "Fold"
+"Show all controls" = "Alle Regler zeigen"
+"Slope A" = "Flanke A"
+"Slope D" = "Flanke D"
+"Slope R" = "Flanke R"

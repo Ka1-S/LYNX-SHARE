@@ -16008,3 +16008,7 @@ countries: it ch sm
 "No effect while Unison is None" = "Nessun effetto finché Unisono è su Nessuno"
 "No effect: Unison+ sets {0} voices" = "Nessun effetto: Unisono+ imposta {0} voci"
 "@oscillator effect: Fold" = "Fold"
+"Show all controls" = "Mostra tutti i controlli"
+"Slope A" = "Pendenza A"
+"Slope D" = "Pendenza D"
+"Slope R" = "Pendenza R"

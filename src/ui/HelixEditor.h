@@ -37,6 +37,19 @@ bool typeInto (juce::Component& root, int index, const juce::String& typed);
 // Helix+ 2 (round 190ml): the Device View card's Helix+ panel shown or hidden (every Helix card under `root`, and the
 // next ones: its title-bar well); returns the cards found
 int showPlusInCard (juce::Component& root, bool shown);
+// Round 192c: Helix's new page (HelixPage.inc), not finished: behind this switch (off unless the environment has
+// LYNX_HELIX_PAGE=1) the channel window opens it in place of today's. The Device View's card is not touched by it.
+void useNewPage (bool on);
+struct PageView
+{
+    int page = 0;      // Sound, Effects, Modulation
+    int source = 0;    // Osc 1 ... 3, Sub, Noise, Sample, Granular, Spectral
+    int filter = 0;
+    int modulator = 0; // Amp, Env 2, Env 3, LFO 1, LFO 2, Chaos 1, Chaos 2
+    bool more = false; // every "More..." opened by hand
+};
+bool showPage (juce::Component& root, const PageView& view); // (false: no new page under `root`)
+void showAllControls (bool on);                              // (its button, for tests: not remembered)
 // the table editor of oscillator `osc` (0…2) of a channel, as its window shows it (mode 0 Draw, 1 Harmonics; a frame)
 std::unique_ptr<juce::Component> makeTableEditor (AudioEngine& engine, std::function<ChannelDef* (Song&)> locate, int channel, int osc, int mode = 0,
                                                   int frame = 0);

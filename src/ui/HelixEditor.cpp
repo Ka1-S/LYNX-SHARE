@@ -10,6 +10,7 @@
 #include <array>
 #include <cmath>
 #include <complex>
+#include <map>
 #include <optional>
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -18,6 +19,7 @@
 #include "core/Song.h"
 #include "core/WavetableSynth.h"
 #include "engine/AudioEngine.h"
+#include "platform/Paths.h"
 #include "ui/DetailView.h"
 #include "ui/FileChoosers.h"
 #include "ui/FlMods.h"
@@ -130,7 +132,7 @@ struct Page
     std::function<ChannelDef* (Song&)> locate;
     int channel = -1;
     bool live = false;
-    int osc = 0;      // the oscillator shown (0 / 1)
+    int osc = 0;      // the oscillator shown (0 / 1; the new page, HelixPage.inc: 2 too)
     int modTab = 0;   // Mod Sources, Matrix, MIDI, MPE
     int source = 0;   // Amp, Env 2, Env 3, LFO 1, LFO 2
     int envView = 0;  // Time / Slope / Value
@@ -184,7 +186,7 @@ struct Page
         const auto* c = def();
         return c != nullptr && ! c->name.empty() ? u8 (c->name) : juce::String ("Helix");
     }
-    int oscParam (int p) const { return w::oscBase (osc) + p; }
+    int oscParam (int p) const { return w::oscIndex (osc, p); }
     double xv (int extIndex) const { return value (w::extBase + extIndex); }
     double xv2 (int ext2Index) const { return value (w::ext2Base + ext2Index); }
     bool plusLive() const { return value (w::extBase) >= 0.5; }
@@ -357,8 +359,13 @@ public:
     int engineIndex() const { return index; }
     void setSourceIndex (int i) { curve = sourceCurve (i); setIndex (i); } // (an envelope's or an LFO's box)
     void setLabel (juce::String s) { label = std::move (s); repaint(); }
+    void setLabelIfOther (const juce::String& s) { if (label != s) setLabel (s); }
     const EngineParam& param() const { return paramOf (index); }
     bool liveKnob = false; // (Helix+ 2's card panel: Live's own knob, theme::livelook)
+    // (the new page, HelixPage.inc) the ring's size when it is smaller than the room, so that knobs of one row share the
+    // lines of their names and values; a box's name in the middle over its value
+    float ring = 0.0f;
+    bool captionCentred = false;
 
     ui::ValueSpec spec() const
     {
@@ -415,7 +422,7 @@ public:
         {
             // Live's value box: caption above (if any), the value in a dark box, accent text
             if (label.isNotEmpty())
-                caption (g, l, r.removeFromTop (13), label);
+                caption (g, l, r.removeFromTop (13), label, captionCentred ? juce::Justification::centred : juce::Justification::centredLeft);
             g.setColour (hot ? l.line : l.valueBox);
             g.fillRect (r.reduced (0, 1));
             g.setColour (l.accent);
@@ -472,7 +479,8 @@ public:
         if (label.isNotEmpty())
             caption (g, l, r.removeFromTop (13), label, juce::Justification::centred);
         const auto valueRow = r.removeFromBottom (13);
-        const auto size = (float) std::min (r.getWidth(), r.getHeight()) - 4.0f;
+        const auto room = (float) std::min (r.getWidth(), r.getHeight()) - 4.0f;
+        const auto size = ring > 0.0f ? std::min (room, ring) : room;
         const auto c = r.toFloat().getCentre();
         constexpr float start = juce::MathConstants<float>::pi * 1.25f, end = juce::MathConstants<float>::pi * 2.75f;
         juce::Path ring;
@@ -629,6 +637,7 @@ public:
     }
     std::function<juce::String()> english; // (round 190zx: the value's English name, for its filter-shape icon)
     std::function<int()> param;            // (round 192c: its engine parameter, to be dimmed while it has no effect)
+    bool boxed = false;                    // (the new page, HelixPage.inc: a box with its text in the text colour)
     juce::String getTooltip() override
     {
         const auto tip = juce::SettableTooltipClient::getTooltip();
@@ -638,12 +647,19 @@ public:
     {
         const auto l = param != nullptr ? page.lookOf (param()) : page.look();
         auto r = getLocalBounds();
-        if (isMouseOver())
+        if (boxed)
+        {
+            g.setColour (l.dark);
+            g.fillRoundedRectangle (r.toFloat(), 3.0f);
+            g.setColour (isMouseOver() ? l.dim : l.line);
+            g.drawRoundedRectangle (r.toFloat().reduced (0.5f), 3.0f, 1.0f);
+        }
+        else if (isMouseOver())
         {
             g.setColour (l.line);
             g.fillRect (r);
         }
-        g.setColour (l.accent);
+        g.setColour (boxed ? l.text : l.accent);
         const auto shown = text() + juce::String::fromUTF8 (" \xe2\x96\xbe");
         const auto font = theme::font (10.5f);
         const auto area = r.reduced (3, 0).toFloat();
@@ -3232,6 +3248,15 @@ private:
     HelixPlusStrip strip;
 };
 
+#include "ui/HelixPage.inc" // (round 192c: the page that takes this one's place once it is finished)
+
+// the hidden switch between the two (helixcards::useNewPage): off, or the environment's LYNX_HELIX_PAGE=1
+bool& newPageUsed()
+{
+    static bool used = juce::SystemStats::getEnvironmentVariable ("LYNX_HELIX_PAGE", {}) == "1";
+    return used;
+}
+
 // --- Helix+ 2 (round 190ml): Helix+'s controls in the Clip-launch layout's Device View card, in Live's look (the card
 // rules of round 190jn: #363636 sections on #2A2A2A, Live's knob and power disc, orange values, #B5B5B5 captions). A
 // LYNX-own panel beside Live's device, shown by the card's title-bar well; Live's device itself stays as it was.
@@ -3492,6 +3517,8 @@ private:
 
 std::unique_ptr<juce::Component> makeHelixEditor (AudioEngine& engine, std::function<ChannelDef* (Song&)> locate, int channel)
 {
+    if (newPageUsed())
+        return std::make_unique<HelixPage> (engine, std::move (locate), channel);
     return std::make_unique<HelixWindowPage> (engine, std::move (locate), channel);
 }
 
@@ -3560,9 +3587,31 @@ bool typeInto (juce::Component& root, int index, const juce::String& typed)
     return false;
 }
 
+void useNewPage (bool on) { newPageUsed() = on; }
+void showAllControls (bool on) { HelixPage::showAll() = on; }
+bool showPage (juce::Component& root, const PageView& view)
+{
+    if (auto* p = dynamic_cast<HelixPage*> (&root))
+    {
+        p->show (view);
+        return true;
+    }
+    for (auto* c : root.getChildren())
+        if (showPage (*c, view))
+            return true;
+    return false;
+}
+
 int showView (juce::Component& root, int modTab, int source, int osc)
 {
     int found = 0;
+    if (auto* page = dynamic_cast<HelixPage*> (&root)) // (the nearest view of the new page)
+    {
+        PageView v;
+        v.page = modTab == 0 ? 0 : 2, v.modulator = source, v.source = osc;
+        page->show (v);
+        return 1;
+    }
     if (auto* p = dynamic_cast<HelixPanel*> (&root))
     {
         p->showView (modTab, source, osc);

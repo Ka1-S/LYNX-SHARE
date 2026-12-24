@@ -16008,3 +16008,7 @@ countries: kr
 "No effect while Unison is None" = "유니즌이 없음인 동안에는 효과가 없습니다"
 "No effect: Unison+ sets {0} voices" = "효과 없음: 유니즌+가 보이스 {0}개로 설정합니다"
 "@oscillator effect: Fold" = "폴드"
+"Show all controls" = "모든 컨트롤 표시"
+"Slope A" = "기울기 A"
+"Slope D" = "기울기 D"
+"Slope R" = "기울기 R"

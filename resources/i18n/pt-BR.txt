@@ -16178,3 +16178,7 @@ countries: br
 "No effect while Unison is None" = "Sem efeito enquanto Uníssono está em Nenhum"
 "No effect: Unison+ sets {0} voices" = "Sem efeito: o Uníssono+ define {0} vozes"
 "@oscillator effect: Fold" = "Dobra"
+"Show all controls" = "Mostrar todos os controles"
+"Slope A" = "Inclinação A"
+"Slope D" = "Inclinação D"
+"Slope R" = "Inclinação R"

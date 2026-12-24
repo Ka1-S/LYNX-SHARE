@@ -16004,3 +16004,7 @@ countries: tr
 "No effect while Unison is None" = "Unison Yok iken etkisi yok"
 "No effect: Unison+ sets {0} voices" = "Etkisi yok: Unison+ {0} ses ayarlıyor"
 "@oscillator effect: Fold" = "Fold"
+"Show all controls" = "Tüm kontrolleri göster"
+"Slope A" = "Eğim A"
+"Slope D" = "Eğim D"
+"Slope R" = "Eğim R"

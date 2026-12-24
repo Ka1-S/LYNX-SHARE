@@ -16005,3 +16005,7 @@ countries: ru by kz
 "No effect while Unison is None" = "Не действует, пока для унисона выбрано «Нет»"
 "No effect: Unison+ sets {0} voices" = "Не действует: Унисон+ задаёт число голосов {0}"
 "@oscillator effect: Fold" = "Fold"
+"Show all controls" = "Показать все регуляторы"
+"Slope A" = "Крутизна A"
+"Slope D" = "Крутизна D"
+"Slope R" = "Крутизна R"

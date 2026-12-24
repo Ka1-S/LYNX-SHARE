@@ -16004,3 +16004,7 @@ countries: tw hk mo
 "No effect while Unison is None" = "齊奏為「無」時無效果"
 "No effect: Unison+ sets {0} voices" = "無效果：齊奏+將發聲數設為 {0}"
 "@oscillator effect: Fold" = "Fold"
+"Show all controls" = "顯示所有控制項"
+"Slope A" = "斜率 A"
+"Slope D" = "斜率 D"
+"Slope R" = "斜率 R"

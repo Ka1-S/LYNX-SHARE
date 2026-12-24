@@ -16008,3 +16008,7 @@ countries: jp
 "No effect while Unison is None" = "ユニゾンが「なし」の間は効果がありません"
 "No effect: Unison+ sets {0} voices" = "効果なし: ユニゾン+がボイス数を{0}に設定しています"
 "@oscillator effect: Fold" = "Fold"
+"Show all controls" = "すべてのコントロールを表示"
+"Slope A" = "スロープ A"
+"Slope D" = "スロープ D"
+"Slope R" = "スロープ R"

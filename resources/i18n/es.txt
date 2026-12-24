@@ -16008,3 +16008,7 @@ countries: es mx ar co cl pe ve
 "No effect while Unison is None" = "Sin efecto mientras Unísono está en Ninguno"
 "No effect: Unison+ sets {0} voices" = "Sin efecto: Unísono+ fija {0} voces"
 "@oscillator effect: Fold" = "Fold"
+"Show all controls" = "Mostrar todos los controles"
+"Slope A" = "Pendiente A"
+"Slope D" = "Pendiente D"
+"Slope R" = "Pendiente R"
