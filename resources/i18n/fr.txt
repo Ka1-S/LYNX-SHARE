@@ -16003,3 +16003,4 @@ countries: fr be ch ca lu
 "No effect with this filter type" = "Sans effet avec ce type de filtre"
 "No effect while Unison is None" = "Sans effet tant que l'Unisson est sur Aucun"
 "No effect: Unison+ sets {0} voices" = "Sans effet : Unisson+ impose {0} voix"
+"@oscillator effect: Fold" = "Repli"

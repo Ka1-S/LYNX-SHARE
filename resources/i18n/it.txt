@@ -16007,3 +16007,4 @@ countries: it ch sm
 "No effect with this filter type" = "Nessun effetto con questo tipo di filtro"
 "No effect while Unison is None" = "Nessun effetto finché Unisono è su Nessuno"
 "No effect: Unison+ sets {0} voices" = "Nessun effetto: Unisono+ imposta {0} voci"
+"@oscillator effect: Fold" = "Fold"

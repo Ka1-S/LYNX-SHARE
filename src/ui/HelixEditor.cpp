@@ -1819,10 +1819,15 @@ public:
         caption (g, l, { globalArea.getX() + 2, 84, 70, 12 }, tr ("Unison"));
         const auto mode = (int) std::lround (page.value (page.oscParam (w::osc::effectMode)));
         static const char* fxNames[4][2] { { "FX 1", "FX 2" }, { "Tune", "Amt" }, { "PW", "Sync" }, { "Warp", "Fold" } };
-        g.setFont (theme::font (10.0f));
         g.setColour (l.text);
-        g.drawText (tr (fxNames[std::clamp (mode, 0, 3)][0]), fx1->getBounds().withX (fx1->getX() - 30).withWidth (28), juce::Justification::centredRight, false);
-        g.drawText (tr (fxNames[std::clamp (mode, 0, 3)][1]), fx2->getBounds().withX (fx2->getX() - 26).withWidth (24), juce::Justification::centredRight, false);
+        // (round 192c: "Fold" is the wave fold here, the bare key is the menus' fold / unfold; both names shrink to the 7 px
+        // floor before they are cut)
+        const auto fxName = [&g] (const juce::String& name, juce::Rectangle<int> r) {
+            ui::drawFittingText (g, name, r.toFloat(), juce::Justification::centredRight, theme::font (10.0f), 7.0f);
+        };
+        fxName (tr (fxNames[std::clamp (mode, 0, 3)][0]), fx1->getBounds().withX (fx1->getX() - 30).withWidth (28));
+        fxName (mode == w::effectModern ? trc ("@oscillator effect: Fold") : tr (fxNames[std::clamp (mode, 0, 3)][1]), fx2->getBounds().withX (fx2->getX() - 26).withWidth (24));
+        g.setFont (theme::font (10.0f));
         g.drawText (tr ("Semi"), semi->getBounds().withX (semi->getX() - 26).withWidth (24), juce::Justification::centredRight, false);
         g.drawText (tr ("Det"), det->getBounds().withX (det->getX() - 18).withWidth (17), juce::Justification::centredRight, false);
         if (page.modTab == 1)

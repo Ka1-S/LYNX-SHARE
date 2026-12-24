@@ -16003,3 +16003,4 @@ countries: tw hk mo
 "No effect with this filter type" = "此濾波器類型下無效果"
 "No effect while Unison is None" = "齊奏為「無」時無效果"
 "No effect: Unison+ sets {0} voices" = "無效果：齊奏+將發聲數設為 {0}"
+"@oscillator effect: Fold" = "Fold"

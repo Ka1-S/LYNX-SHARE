@@ -16007,3 +16007,4 @@ countries: jp
 "No effect with this filter type" = "このフィルタータイプでは効果がありません"
 "No effect while Unison is None" = "ユニゾンが「なし」の間は効果がありません"
 "No effect: Unison+ sets {0} voices" = "効果なし: ユニゾン+がボイス数を{0}に設定しています"
+"@oscillator effect: Fold" = "Fold"

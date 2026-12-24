@@ -16004,3 +16004,4 @@ countries: nl be
 "No effect with this filter type" = "Geen effect bij dit filtertype"
 "No effect while Unison is None" = "Geen effect zolang Unison op Geen staat"
 "No effect: Unison+ sets {0} voices" = "Geen effect: Unisono+ stelt {0} stemmen in"
+"@oscillator effect: Fold" = "Fold"
