@@ -254,6 +254,7 @@ public:
         setComponentID ("helix." + juce::String (i)); // (round 190pg: --demo, by its engine parameter)
     }
     void setIndex (int i) { index = i; setComponentID ("helix." + juce::String (i)); repaint(); }
+    int engineIndex() const { return index; }
     void setSourceIndex (int i) { curve = sourceCurve (i); setIndex (i); } // (an envelope's or an LFO's box)
     void setLabel (juce::String s) { label = std::move (s); repaint(); }
     const EngineParam& param() const { return paramOf (index); }
@@ -1168,6 +1169,24 @@ public:
         const auto cw = (getWidth() - nameWidth) / std::max (1, cols);
         return { nameWidth + col * cw, header + row * rowHeight - scroll, cw, rowHeight };
     }
+    // a cell's amount as the other controls' values: its name, the drag (150 px for 100 %, Ctrl fine), typing (round 192c)
+    ui::ValueSpec cellSpec (int t, int s) const
+    {
+        ui::ValueSpec v;
+        v.name = tr (u8 (w::sourceName (s))) + juce::String::fromUTF8 (" \xe2\x86\x92 ") + rowName (t);
+        v.minimum = -1.0;
+        v.maximum = 1.0;
+        v.pixelsForRange = 300.0;
+        const bool pitch = t == w::tgt::pitch; // (semitones, as its cells read)
+        v.toText = [pitch] (double a) { return pitch ? juce::String (a * 48.0, 2) + " st" : juce::String (a * 100.0, 1) + " %"; };
+        v.fromText = [pitch, text = v.toText, now = page.value (w::cellIndex (t, s))] (const juce::String& typed) -> std::optional<double> {
+            if (typed.trim().replaceCharacter (',', '.').equalsIgnoreCase (text (now)))
+                return now; // (as the controls: what it shows, typed back, is the amount it has)
+            const auto n = typedWithUnit (typed, {}, 0.0);
+            return n ? std::optional<double> (*n / (pitch ? 48.0 : 100.0)) : std::nullopt;
+        };
+        return v;
+    }
     void paint (juce::Graphics& g) override
     {
         const auto l = page.look();
@@ -1231,22 +1250,44 @@ public:
                 showAddMenu();
             return;
         }
-        dragTarget = t, dragSource = s, startValue = page.value (w::cellIndex (t, s)), startY = e.y;
         if (e.mods.isPopupMenu())
         {
             juce::PopupMenu m;
             m.addItem (tr ("Reset"), [this, t = t, s = s] { setCell (t, s, 0.0); });
+            m.addItem (tr ("Type in value..."), [this, t = t, s = s] {
+                ui::typeValue (*this, cellSpec (t, s), page.value (w::cellIndex (t, s)), [safe = juce::Component::SafePointer<MatrixView> (this), t, s] (double v) {
+                    if (safe != nullptr)
+                        safe->setCell (t, s, v);
+                });
+            });
             m.addItem (tr ("Add a modulation target"), [this] { showAddMenu(); });
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
-            dragTarget = -1;
+            return;
         }
+        if (ui::isResetClick (e)) // (Alt+click, as on every control)
+        {
+            setCell (t, s, 0.0);
+            return;
+        }
+        dragTarget = t, dragSource = s;
+        drag.begin (e, page.value (w::cellIndex (t, s)));
+        const auto rs = rows(), cols = columns();
+        dragCell = cell ((int) (std::find (rs.begin(), rs.end(), t) - rs.begin()), (int) (std::find (cols.begin(), cols.end(), s) - cols.begin()));
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
-        if (dragTarget >= 0)
-            setCell (dragTarget, dragSource, std::clamp (startValue + (startY - e.y) / 150.0, -1.0, 1.0));
+        if (dragTarget < 0)
+            return;
+        const auto v = cellSpec (dragTarget, dragSource);
+        setCell (dragTarget, dragSource, drag.update (e, v));
+        ui::showValueTip (*this, dragCell, v.text (page.value (w::cellIndex (dragTarget, dragSource))));
     }
-    void mouseUp (const juce::MouseEvent&) override { dragTarget = -1; }
+    void mouseUp (const juce::MouseEvent&) override
+    {
+        dragTarget = -1;
+        drag.end();
+        ui::hideValueTip();
+    }
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
         if (const auto [t, s] = hit (e.getPosition()); t >= 0)
@@ -1282,8 +1323,9 @@ private:
     static constexpr int nameWidth = 78, header = 16, rowHeight = 19;
     Page& page;
     std::vector<int> extra; // rows added with no amount yet (this view only)
-    int scroll = 0, dragTarget = -1, dragSource = 0, startY = 0;
-    double startValue = 0.0;
+    int scroll = 0, dragTarget = -1, dragSource = 0;
+    ui::ValueDrag drag;
+    juce::Rectangle<int> dragCell; // (where the value tip stands: the row itself may go while its last amount is 0)
 };
 
 // --- the device ----------------------------------------------------------------------------------------------------------
@@ -3154,6 +3196,31 @@ std::unique_ptr<juce::Component> makeTableEditor (AudioEngine& engine, std::func
     editor->setMode (mode == 1 ? TableEditor::harmonicsMode : TableEditor::drawMode);
     editor->setFrame (frame);
     return editor;
+}
+
+bool typeInto (juce::Component& root, int index, const juce::String& typed)
+{
+    if (auto* c = dynamic_cast<Ctl*> (&root); c != nullptr && c->isVisible() && c->engineIndex() == index)
+    {
+        const auto v = c->spec().parse (typed);
+        if (v)
+            c->setPosition (*v);
+        return v.has_value();
+    }
+    if (auto* m = dynamic_cast<MatrixView*> (&root); m != nullptr && m->isVisible())
+        for (int t = 0; t < m->rowCount(); ++t)
+            for (const auto s : m->columns())
+                if (w::cellIndex (t, s) == index)
+                {
+                    const auto v = m->cellSpec (t, s).parse (typed);
+                    if (v)
+                        m->setCell (t, s, *v);
+                    return v.has_value();
+                }
+    for (auto* c : root.getChildren())
+        if (typeInto (*c, index, typed))
+            return true;
+    return false;
 }
 
 int showView (juce::Component& root, int modTab, int source, int osc)

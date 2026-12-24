@@ -209,6 +209,106 @@
             }
         }
 
+        // a time or a frequency typed: by its unit
+        {
+            const auto amp = w::envBase (0);
+            load ({ { F (0, w::flt::on), 1.0 } });
+            auto page = makePage();
+            helixcards::showView (*page, 0, 0, 0);
+            const auto typed = [&] (int index, const char* value, double want) {
+                const auto taken = helixcards::typeInto (*page, index, value);
+                check ("2 \"" + juce::String (value) + "\" typed into " + nameOf (index), taken && about (stored (index), want, want * 0.001), text (stored (index)));
+            };
+            typed (amp + w::env::decay, "2 s", 2.0);
+            typed (amp + w::env::decay, "250 ms", 0.25);
+            typed (amp + w::env::decay, "300", 0.3); // (it reads in ms now)
+            typed (F (0, w::flt::freq), "440", 440.0);
+            typed (F (0, w::flt::freq), "2 kHz", 2000.0);
+            typed (F (0, w::flt::freq), "1,5k", 1500.0);
+        }
+        // what a control shows, typed back with a point or a comma, writes nothing: every value shown, at three odd places
+        // of its range (so every unit: ms, s, Hz, kHz, dB, %, st, ct, deg, oct, /s, dB/oct, L / R, names)
+        {
+            const auto shownBy = [] (juce::Component& c) {
+                auto* source = dynamic_cast<ui::HintSource*> (&c);
+                return source != nullptr ? source->hintAt ({}).value : juce::String();
+            };
+            juce::StringArray changed, units;
+            int typedBack = 0;
+            for (const double place : { 0.0137, 0.2713, 0.7391 })
+            {
+                Values values;
+                for (const auto& p : helixEngineParams())
+                {
+                    const auto range = (double) p.high - p.low;
+                    // (long ranges by their decades: milliseconds and seconds, Hz and kHz)
+                    const auto v = p.low + range * (range > 15.0 && ! p.stepped ? std::pow (place, 3.0) : place);
+                    values.emplace_back (p.index, p.stepped ? std::round (v) : v);
+                }
+                for (int source = 0; source < 5; ++source)
+                    for (const char* point : { ".", "," })
+                    {
+                        load (values);
+                        auto page = makePage();
+                        helixcards::showView (*page, 0, source, source % 2);
+                        const auto before = allStored();
+                        std::function<void (juce::Component&)> typeBack = [&] (juce::Component& c) {
+                            for (auto* child : c.getChildren())
+                            {
+                                const auto id = child->getComponentID();
+                                if (child->isVisible() && id.startsWith ("helix."))
+                                {
+                                    const auto shown = shownBy (*child);
+                                    const auto index = id.fromFirstOccurrenceOf (".", false, false).getIntValue();
+                                    const bool taken = helixcards::typeInto (*page, index, shown.replace (".", point));
+                                    ++typedBack;
+                                    units.addIfNotAlreadyThere (shown.retainCharacters ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ%/"));
+                                    if (! taken || allStored() != before)
+                                        changed.addIfNotAlreadyThere (nameOf (index) + " \"" + shown + "\"");
+                                }
+                                typeBack (*child);
+                            }
+                        };
+                        typeBack (*page);
+                    }
+            }
+            bool allUnits = true;
+            for (const char* unit : { "ms", "s", "Hz", "kHz", "dB", "%", "st", "ct", "deg", "oct", "L", "R" })
+                allUnits = allUnits && units.contains (unit);
+            check ("2 " + juce::String (typedBack) + " shown values typed back write nothing", typedBack > 500 && changed.isEmpty(), changed.joinIntoString (", "));
+            check ("2 ... in every unit", allUnits, units.joinIntoString (" "));
+        }
+        // and typed while the box shows another unit, with a point or a comma: that value
+        {
+            const auto amp = w::envBase (0), lfo = w::lfoBase (0);
+            struct Case
+            {
+                int index, source;
+                double now, want;
+                const char* value;
+            };
+            const Case cases[] {
+                { amp + w::env::decay, 0, 2.0, 0.25, "250.0 ms" },  { amp + w::env::decay, 0, 2.0, 0.25, "250,0 ms" },
+                { amp + w::env::release, 0, 0.1, 1.25, "1.25 s" },  { amp + w::env::release, 0, 0.1, 1.25, "1,25 s" },
+                { amp + w::env::attack, 0, 0.001, 3.5, "3,50 s" },  { amp + w::env::sustain, 0, 1.0, 0.5011872, "-6,0 dB" },
+                { w::glide, 0, 0.0, 1.5, "1.50 s" },                { w::glide, 0, 1.5, 0.035, "35,0 ms" },
+                { lfo + w::lfo::rate, 3, 1.0, 12.5, "12,5 Hz" },    { lfo + w::lfo::attack, 3, 0.0, 2.0, "2 s" },
+                { lfo + w::lfo::phase, 3, 0.0, 90.0, "90 deg" },    { F (0, w::flt::freq), 0, 5000.0, 250.0, "250 Hz" },
+                { F (0, w::flt::freq), 0, 250.0, 2500.0, "2,50 kHz" }, { F (0, w::flt::drive), 0, 0.0, 12.5, "12,5 dB" },
+                { w::ext3Base + w::ext3::grainSize, 0, 0.08, 0.15, "150,0 ms" },
+                { w::ext2Base + w::ext2::eqMidFreq, 0, 500.0, 2500.0, "2,50 kHz" },
+            };
+            for (const auto& c : cases)
+            {
+                load ({ { c.index, c.now } });
+                auto page = makePage();
+                helixcards::showView (*page, 0, c.source, 0);
+                const auto taken = helixcards::typeInto (*page, c.index, c.value);
+                check ("2 \"" + juce::String (c.value) + "\" typed into " + nameOf (c.index) + " at " + text (c.now),
+                       taken && about (stored (c.index), c.want, c.want * 0.01), text (stored (c.index)));
+            }
+        }
+
         // ---- 3. the matrix: Ctrl drags at a tenth of the speed, Alt+click empties the cell
         {
             const auto cell = w::cellIndex (w::tgt::filterFreq, w::src::env2);
@@ -227,6 +327,15 @@
                 check ("3 with Ctrl 15 px down take 1 %", about (stored (cell), 0.59, 0.0011), text (stored (cell)));
                 drag (*matrix, at, {}, juce::ModifierKeys (juce::ModifierKeys::altModifier));
                 check ("3 Alt+click empties the cell", stored (cell) == 0.0, text (stored (cell)));
+                const auto pitchBend = w::cellIndex (w::tgt::pitch, w::src::env2);
+                const auto typed = [&] (int index, const char* value, double want) {
+                    const auto taken = helixcards::typeInto (*page, index, value);
+                    check (juce::String ("3 \"") + value + "\" typed into a cell", taken && about (stored (index), want, 0.0001), text (stored (index)));
+                };
+                typed (cell, "25 %", 0.25);
+                typed (cell, "-12.5", -0.125);
+                typed (pitchBend, "2 st", 2.0 / 48.0);
+                check ("3 a word is no amount", ! helixcards::typeInto (*page, cell, "abc") && about (stored (cell), -0.125, 0.0001));
             }
         }
 

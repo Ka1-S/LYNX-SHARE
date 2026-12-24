@@ -31,6 +31,9 @@ void install();
 // 2 MIDI, 3 MPE; 4 Macros in LYNX's look, round 190ml), source tab (0 Amp … 4 LFO 2) and oscillator (0 / 1); returns how
 // many it found
 int showView (juce::Component& root, int modTab, int source, int osc);
+// tests (round 192c): "Type in value..." of the shown control or matrix cell with this engine index, as its dialog's OK
+// does it; false when it is not shown or the text is no value
+bool typeInto (juce::Component& root, int index, const juce::String& typed);
 // Helix+ 2 (round 190ml): the Device View card's Helix+ panel shown or hidden (every Helix card under `root`, and the
 // next ones: its title-bar well); returns the cards found
 int showPlusInCard (juce::Component& root, bool shown);
