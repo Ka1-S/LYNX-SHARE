@@ -1227,7 +1227,39 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             ui::paintNoticesNow();
         };
         auto shown = std::make_shared<bool> (false);
-        watch->begin = [show, shown] (const juce::String& name, bool slow) {
+        // round 192a: a plugin that waits for its turn in its group's process: after 3 s the note says which plugin it waits
+        // for, and takes a Cancel where nothing would be left behind (AudioEngine::editSongOrCancel). `line`: what it says now
+        struct InLine
+        {
+            bool shown = false;
+            juce::String detail;
+        };
+        auto line = std::make_shared<InLine>();
+        watch->line = [shown, line, safe = juce::Component::SafePointer<MainComponent> (this)] (const PluginCreationWatch::Line& now) {
+            if (safe == nullptr || (! line->shown && (now.begun || now.seconds < 3.0)))
+                return true;
+            auto detail = now.begun ? juce::String() : now.busy.isNotEmpty() ? tr ("Waiting for {0} to get ready...", { now.busy }) : line->detail;
+            if (! std::exchange (line->shown, true) || detail != line->detail)
+            {
+                line->detail = detail;
+                *shown = true;
+                ui::Notice n;
+                n.id = "plugin.loading";
+                n.text = tr ("Loading {0}...", { now.name });
+                n.detail = detail;
+                n.holdMs = 600000; // (`end` closes it)
+                if (now.canCancel)
+                {
+                    n.actionText = tr ("Cancel");
+                    n.action = [] {}; // (nothing is dispatched while it shows: its click is looked for below)
+                }
+                ui::notify (std::move (n));
+                ui::paintNoticesNow();
+            }
+            return ! (now.canCancel && ui::noticeActionClicked ("plugin.loading"));
+        };
+        watch->begin = [show, shown, line] (const juce::String& name, bool slow) {
+            *line = {};
             *shown = slow;
             if (slow)
                 show (name);
@@ -8081,9 +8113,10 @@ void MainComponent::togglePluginPicker()
     targets.addEffect = [safe] (EffectSlot slot) {
         if (safe == nullptr)
             return;
-        if (! safe->mixer.addEffectToSelected (std::move (slot)))
+        auto cancelled = false; // (round 192a)
+        if (! safe->mixer.addEffectToSelected (std::move (slot), &cancelled))
             ui::notify ({ ui::Notice::Kind::problem, tr ("The selected insert has no free effect slot"), tr ("Remove an effect from it, or select another insert in the Mixer."), {}, {}, 0, "mixer.noFreeSlot" }); // (round 190qx: a notice)
-        else
+        else if (! cancelled)
         {
             safe->showPanel (Panel::mixer);
             // FL opens the new effect's window (round 171c, its "insert effect plugin")

@@ -754,6 +754,7 @@ public:
         juce::ValueTree message; // (invalid: none came)
         bool owed = false;       // it is still to come (a state: SandboxSession::lateAnswer gets it)
         bool begun = false;      // the process got to it (false: it was still in line, or never sent)
+        bool cancelled = false;  // `inLine` said so
     };
 
     // A request with an answer (any thread; round 192a: side by side, core/HostRequests.h). Matched by sequence number, so an
@@ -767,8 +768,12 @@ public:
     // `working` (round 191p, kind open; the ms the process has had for it, about every 100 ms): with it, `timeoutMs` does not
     // end the wait, but the moment this says the child no longer works on the answer; the process is given up on then. The
     // time a request waits in line is not the plugin's.
+    // `inLine` (round 192a, with `working`; the seconds waited, the plugin it waits for, whether its turn has come): called
+    // from the first time it is seen to stand in line. False = it is not wanted any more: whatever the process does with it is
+    // ignored, and nothing is held against the process for it.
+    using InLine = std::function<bool (double, const juce::String&, bool)>;
     Answer ask (juce::ValueTree message, int slot, hostrequests::Kind kind, int timeoutMs, const std::function<void (double)>& whileWaiting = {},
-                const std::function<bool (int)>& working = {})
+                const std::function<bool (int)>& working = {}, const InLine& inLine = {})
     {
         if (dead)
             return {};
@@ -795,6 +800,7 @@ public:
             return {};
         }
         auto own = -1.0; // (when its turn came)
+        auto stoodInLine = false;
         for (;;)
         {
             const auto waited = now() - start;
@@ -810,12 +816,23 @@ public:
                 continue;
             }
             auto stuckInLine = false;
+            auto busySlot = -1;
             if (own < 0.0)
             {
                 const std::scoped_lock l (requestsLock);
                 if (book.isBegun (seq) || book.isAlone (seq))
                     own = waited;
                 stuckInLine = book.lastSignMs (now()) >= silentTooLongMs;
+                if (const auto* current = book.current(); current != nullptr && own < 0.0)
+                    busySlot = current->slot;
+            }
+            stoodInLine = stoodInLine || own < 0.0;
+            if (inLine && stoodInLine && ! inLine (sofar / 1000.0, nameOf (busySlot), own >= 0.0))
+            {
+                const std::scoped_lock l (requestsLock);
+                waiters.erase (seq);
+                book.cancel (seq);
+                return { {}, false, own >= 0.0, true };
             }
             if (own < 0.0 ? stuckInLine : ! working ((int) (sofar - own)))
                 break;
@@ -890,6 +907,7 @@ public:
         const std::scoped_lock l (requestsLock);
         shared.timedOut (currentStatePass(), ms);
     }
+    juce::String nameOf (int slot) const; // (the plugin of a slot; empty: none there)
     // Round 192a: the plugin whose settings are read or loaded while this one's window waits to be shown (empty: it does not)
     juce::String windowWaitsFor (int slot) const;
 
@@ -1446,11 +1464,16 @@ juce::String SandboxProcess::windowWaitsFor (int slot) const
             && (current->kind == hostrequests::Kind::readState || current->kind == hostrequests::Kind::loadState))
             busy = current->slot;
     }
-    if (busy < 0)
+    return nameOf (busy);
+}
+
+juce::String SandboxProcess::nameOf (int slot) const
+{
+    if (slot < 0)
         return {};
     const std::scoped_lock l (sessionsLock);
     for (auto* s : sessions)
-        if (s->slotIndex() == busy)
+        if (s->slotIndex() == slot)
             return s->plugin();
     return {};
 }
@@ -2192,7 +2215,7 @@ std::uint64_t currentStatePass() noexcept { return statePass; }
 
 std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::PluginDescription& description, double sampleRate,
                                                                   int blockSize, const std::string& stateBase64, juce::String& error,
-                                                                  const juce::String& group, SandboxFailure* failure)
+                                                                  const juce::String& group, SandboxFailure* failure, bool canCancel)
 {
     trace ("parent: session");
     const auto failWith = [failure] (SandboxFailure why) {
@@ -2261,12 +2284,21 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
     // repaints its "Loading ..." note, and Windows is shown the thread still takes messages (a peek that dispatches
     // nothing, not even sent messages), so the window is never marked "Not responding" while the child works
     std::function<void (double)> whileWaiting;
+    SandboxProcess::InLine inLine;
     if (auto* mm = juce::MessageManager::getInstanceWithoutCreating(); mm != nullptr && mm->isThisTheMessageThread())
-        if (auto watch = pluginCreationWatch(); watch != nullptr && watch->waiting)
-            whileWaiting = [watch, name = description.name] (double seconds) {
-                watch->waiting (name, seconds);
-                keepWindowAnswering();
-            };
+        if (auto watch = pluginCreationWatch(); watch != nullptr)
+        {
+            if (watch->waiting)
+                whileWaiting = [watch, name = description.name] (double seconds) {
+                    watch->waiting (name, seconds);
+                    keepWindowAnswering();
+                };
+            // round 192a: behind another plugin of its group: which one, and the way out
+            if (watch->line)
+                inLine = [watch, name = description.name, canCancel] (double seconds, const juce::String& busy, bool begun) {
+                    return watch->line ({ name, busy, seconds, begun, canCancel }) || ! canCancel;
+                };
+        }
     // round 191p: 30 s was the end of it, also for a sampler that still read its library (a user's report). Now a child that
     // works goes on, by the plugin scan's rule (core/PluginScanPolicy.h): one that does nothing for 30 s is given up on as
     // before, a busy one after 5 minutes
@@ -2276,9 +2308,15 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
         reportActivity (watch, beat, *block, elapsedMs);
         return ! watch.expired (elapsedMs);
     };
-    const auto answer = process->ask (open, session->slotIndex(), hostrequests::Kind::open, scanpolicy::baseTimeoutMs, whileWaiting, working);
+    const auto answer = process->ask (open, session->slotIndex(), hostrequests::Kind::open, scanpolicy::baseTimeoutMs, whileWaiting, working, inLine);
     const auto info = answer.message;
     session->childAttached();
+    if (answer.cancelled) // (the session's end tells the process: the plugin is not made there, or closed once it is)
+    {
+        trace ("parent: cancelled in line");
+        retireSession (std::move (session));
+        return failWith (SandboxFailure::cancelled);
+    }
     // Round 192a: the group's process ended or was given up on while this plugin only stood in line: it goes to a new process,
     // which is the group's from now on (groups() gives no dead one, so this comes to an end)
     if (joined && ! info.isValid() && ! answer.begun && process->isDead())
@@ -2286,7 +2324,7 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
         trace ("parent: the group's process is gone, a new one");
         process = nullptr;
         retireSession (std::move (session));
-        return createSandboxedPlugin (description, sampleRate, blockSize, stateBase64, error, group, failure);
+        return createSandboxedPlugin (description, sampleRate, blockSize, stateBase64, error, group, failure, canCancel);
     }
     if (info.isValid())
         process->watchChild ((int) info["pid"]);
@@ -2468,7 +2506,7 @@ int sandboxedPluginProcessId (const juce::AudioPluginInstance& plugin)
 #else // other platforms: not yet
 
 std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::PluginDescription&, double, int, const std::string&, juce::String& error,
-                                                                  const juce::String&, SandboxFailure* failure)
+                                                                  const juce::String&, SandboxFailure* failure, bool)
 {
     error = juce::String::fromUTF8 ("out-of-process plugins: Windows, macOS and Linux only");
     if (failure != nullptr)

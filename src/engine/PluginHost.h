@@ -697,6 +697,12 @@ public:
     std::shared_ptr<Instrument> makeInstrument (const PluginRef& ref, double sampleRate, juce::String* error = nullptr);
     std::shared_ptr<Effect> makeEffect (const PluginRef& ref, double sampleRate, juce::String* error = nullptr);
 
+    // Round 192a: while plugins are made for an edit that can be taken back as a whole, the user may cancel one that waits for
+    // its turn in its group's process (PluginCreationWatch::line). It is then not made, nor is any after it, and that is no
+    // load failure. takeCancel ends the offer and says whether it was used. Message thread.
+    void offerCancel() noexcept { cancelOffered = true; cancelled = false; }
+    bool takeCancel() noexcept { cancelOffered = false; return std::exchange (cancelled, false); }
+
     static constexpr int maxBlockSize = 4096;
 
     // Opening a project (round 112): its hosted plugins are created one at a time before the rack is built, so a
@@ -742,6 +748,7 @@ private:
     std::unique_ptr<juce::AudioPluginInstance> instantiateOnce (const PluginRef& ref, double sampleRate, juce::String* error); // (preloaded or new)
     std::unique_ptr<juce::AudioPluginInstance> createInstance (const PluginRef& ref, double sampleRate, juce::String* error);
     static std::string preloadKey (const PluginRef& ref, double sampleRate);
+    bool cancelOffered = false, cancelled = false; // (offerCancel)
     struct Preloaded
     {
         std::unique_ptr<juce::AudioPluginInstance> instance;

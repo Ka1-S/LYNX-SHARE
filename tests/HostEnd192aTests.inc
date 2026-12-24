@@ -251,6 +251,29 @@ TEST (host192a_a_plugin_in_line_is_not_the_one_that_hangs)
     CHECK (b.opensInLine().empty() && b.isAlone (open));
 }
 
+TEST (host192a_a_cancelled_plugin_is_answered_not_made)
+{
+    using namespace lynx::hostrequests;
+    Book b;
+    const auto save = b.add (1, Kind::readState, 0.0);
+    b.begun (save, 0.0);
+    const auto open = b.add (2, Kind::open, 1000.0);
+    b.cancel (open);
+    CHECK (b.opensInLine().empty() && ! b.isBehind() && ! b.isAlone (save)); // (nobody's plugin, and nothing held against the process)
+    (void) b.answered (save, 20000.0);
+    b.begun (open, 20000.0);
+    CHECK (! b.answered (open, 20001.0)->wanted && b.isEmpty());
+
+    // the process's side: the message keeps its place, what is asked for around it is done as before
+    using namespace lynx::hostqueue;
+    Queue<std::string> q;
+    q.add (Kind::other, "open 2");
+    q.add (Kind::read, "read 1");
+    q.forEach ([] (std::string& m) { if (m == "open 2") m = "answer 2"; });
+    q.add (Kind::close, "close 2");
+    CHECK (*q.next() == "answer 2" && *q.next() == "read 1" && *q.next() == "close 2" && ! q.next());
+}
+
 TEST (host192a_a_state_loaded_later_makes_the_answer_worthless)
 {
     using namespace lynx::hostrequests;

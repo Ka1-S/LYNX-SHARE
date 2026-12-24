@@ -2383,6 +2383,7 @@ private:
     juce::Time tweakPress, lastPushPress;
     double tweakMs = -1.0e9, lastPushMs = -1.0e9;
     std::size_t lastPushSize = 0;
+    std::function<void()> takeBackEdit; // (round 192a: editSongOrCancel, an undo: set while its publish may be cancelled)
     std::uint64_t undoPushes = 0; // (round 191c: steps saveUndoStep pushed)
     // round 191c: the plugin editor gestures in progress (or ended, within the quiet gap), by the plugin they belong to
     struct PluginEdit

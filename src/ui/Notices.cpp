@@ -5,6 +5,7 @@
 #include "ui/OpenLink.h"
 #include "ui/Onboarding.h"
 #include "ui/Theme.h"
+#include "ui/WaitClick.h"
 
 #include <algorithm>
 #include <memory>
@@ -145,6 +146,7 @@ public:
     }
 
     juce::Rectangle<int> actionArea() const { return actionButton.isVisible() ? actionButton.getScreenBounds() : juce::Rectangle<int>(); } // (round 192a)
+    bool actionWasClicked() { return actionButton.isVisible() && takeClickOn (actionButton); }
 
     void restart() { startTimer (notice.holdMs > 0 ? notice.holdMs : notice.kind == Notice::Kind::problem ? 10000 : 6000); }
 
@@ -307,7 +309,13 @@ void paintNoticesNow()
    #endif
 }
 
-bool noticeActionClicked (const juce::String&) { return false; }
+bool noticeActionClicked (const juce::String& id)
+{
+    for (const auto& card : notices().cards)
+        if (card->getNotice().id == id)
+            return card->actionWasClicked();
+    return false;
+}
 
 juce::Rectangle<int> noticeActionArea (const juce::String& id)
 {

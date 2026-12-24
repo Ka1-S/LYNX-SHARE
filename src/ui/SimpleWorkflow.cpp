@@ -1215,8 +1215,8 @@ bool SimpleWorkflow::add (simpletracks::Request request)
         return false;
     }
     simpletracks::Result r;
-    engine.editSong ([&] (Song& s) { r = simpletracks::addTrack (s, request); });
-    if (! r.ok())
+    const auto kept = engine.editSongOrCancel ([&] (Song& s) { r = simpletracks::addTrack (s, request); });
+    if (! r.ok() || ! kept) // (kept, round 192a: the user did not want to wait for the plugin)
         return false;
     if (simpletracks::isAudioKind (request.kind) && request.kind != Kind::audio && r.insert > 0)
         engine.setInsertArmed (r.insert, true);

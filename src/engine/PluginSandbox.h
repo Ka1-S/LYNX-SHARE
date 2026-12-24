@@ -120,14 +120,16 @@ std::unique_ptr<juce::AudioProcessorEditor> makeBridgedStandInForCheck (juce::Au
 // shared memory), `failed` = the child answered that the plugin did not open (a clean error), `died` = the child
 // crashed or stopped answering while it made the plugin. A caller that would load the plugin in LYNX's own process
 // instead may do so after notStarted / failed, never after died: that would repeat the crash (or hang) in LYNX.
-enum class SandboxFailure { none, notStarted, failed, died };
+// `cancelled` (round 192a) = the user did not want to wait for the plugin's turn in its group's process: not a failure.
+enum class SandboxFailure { none, notStarted, failed, died, cancelled };
 
 // Opens the plugin in a child process, already prepared (rate, block, base64 state). nullptr + `error` on
 // failure (child didn't start, plugin didn't load, timeout). `group` (round 190jg, sandboxGroupFor): the plugin joins
 // the running process of that group, else starts it; empty = a process of its own.
 std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::PluginDescription& description, double sampleRate,
                                                                   int blockSize, const std::string& stateBase64, juce::String& error,
-                                                                  const juce::String& group = {}, SandboxFailure* failure = nullptr);
+                                                                  const juce::String& group = {}, SandboxFailure* failure = nullptr,
+                                                                  bool canCancel = false); // (PluginCreationWatch::Line)
 // FL's wrapper Settings › GUI for a proxy (round 190oh, P3): the child makes the editor's window DPI-unaware (Windows) and
 // takes the editor's reported size in logical pixels, as ui/PluginWindow.cpp does in LYNX's own process
 void setSandboxedEditorScaling (juce::AudioPluginInstance& plugin, bool dpiAware, bool scaleEditorDimensions);

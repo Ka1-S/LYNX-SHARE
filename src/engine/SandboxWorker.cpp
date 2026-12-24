@@ -570,6 +570,11 @@ public:
         else
         {
             const std::scoped_lock l (waitingLock);
+            if (message.hasType ("close")) // (the user cancelled while the plugin waited in line: it is not made at all)
+                waiting.forEach ([&message] (juce::ValueTree& m) {
+                    if (m.hasType ("open") && m["slot"] == message["slot"])
+                        m.setProperty ("cancelled", true, nullptr);
+                });
             waiting.add (kindOf (message), message);
         }
         juce::MessageManager::callAsync ([this] { next(); });
@@ -666,6 +671,11 @@ private:
             return;
         }
         const auto slot = (int) message.getProperty ("slot", 0);
+        if (message.hasType ("open") && (bool) message["cancelled"])
+        {
+            reply (message, juce::ValueTree ("opened"));
+            return;
+        }
         if (message.hasType ("open"))
         {
             auto created = std::make_unique<SandboxSlot> (*this, slot);

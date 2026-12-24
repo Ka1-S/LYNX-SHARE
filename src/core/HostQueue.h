@@ -57,6 +57,14 @@ public:
         items.push_back (Item { Kind::other, std::move (last) });
     }
 
+    // the messages that wait, in their order (a plugin that is not wanted any more: its "open" is only answered)
+    template <typename Change>
+    void forEach (Change&& change)
+    {
+        for (auto& i : items)
+            change (i.message);
+    }
+
     std::size_t size() const noexcept { return items.size(); }
 
 private:

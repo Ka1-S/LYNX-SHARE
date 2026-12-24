@@ -22,7 +22,7 @@ struct Request
     double askedMs = 0.0;
     double begunMs = -1.0; // (-1: it waits in line)
     bool overdue = false;  // nobody waits for the answer any more; it is still wanted (a state) or only says "done"
-    bool wanted = true;    // false: a state was loaded after the question, so the answer is worth nothing
+    bool wanted = true;    // false: the answer is worth nothing (a state was loaded after the question, a plugin cancelled)
 };
 
 class Book
@@ -61,6 +61,13 @@ public:
             r->overdue = true;
     }
 
+    // The user no longer wants it. It stays until the process has answered: nobody waits, and it is not overdue.
+    void cancel (int seq)
+    {
+        if (auto* r = find (seq))
+            r->wanted = false;
+    }
+
     void dropStates (int slot)
     {
         for (auto& r : list)
@@ -91,7 +98,7 @@ public:
     {
         std::vector<int> slots;
         for (const auto& r : list)
-            if (r.kind == Kind::open && r.begunMs < 0.0)
+            if (r.kind == Kind::open && r.begunMs < 0.0 && r.wanted)
                 slots.push_back (r.slot);
         return slots;
     }

@@ -844,6 +844,7 @@ public:
     // Round 191u (round 2, item a1): `fx` into the insert's first empty slot, its window opened as a menu pick opens it;
     // the slot's index, -1 when the insert is full
     int addEffectToFreeSlot (EffectSlot fx);
+    static constexpr int cancelledAdd = -2; // (round 192a: the user did not want to wait for the plugin's turn: nothing was added)
     // Round 190ce: the slot menu's "Hot-swap in the Browser" (set once by the main window; nullptr: no such item)
     static inline std::function<void (int track, int slot)> onHotSwapSlot;
     // the knob of parameter `param` of effect `slot` (param -1: the slot's Mix), as the Mixer shows and sets it
@@ -1124,7 +1125,8 @@ public:
     bool runAction (const std::string& id);
 
     // Adds an effect to the first free slot of the selected insert (quick-add palette). False when full.
-    bool addEffectToSelected (EffectSlot slot);
+    // `cancelled` (round 192a): the user did not want to wait for the plugin's turn in its group's process: nothing was added
+    bool addEffectToSelected (EffectSlot slot, bool* cancelled = nullptr);
     // A mixer preset opened from the Browser (FL: onto the selected tracks)
     bool loadPresetOnSelection (const juce::File& file);
     // A generator dragged from the Browser onto a strip (the owner has the Channel Rack that adds the channel).
