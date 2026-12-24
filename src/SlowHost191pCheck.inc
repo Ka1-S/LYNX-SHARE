@@ -781,8 +781,12 @@
                     check (name + ": a save that works is taken", std::abs (valueIn (known) - 0.1) < 1.0e-3, shown (known));
                     p->getParameters()[0]->setValueNotifyingHost (0.9f);
                     run (e, 300);
+                    takePluginStatesKept();
+                    const auto told = pluginStateKeptNotices();
                     e.capturePluginStates();
                     e.capturePluginStates();
+                    check (name + ": the user is told once, by name", pluginStateKeptNotices() == told + 1 && takePluginStatesKept() == juce::StringArray (type->name),
+                           juce::String (pluginStateKeptNotices() - told));
                     check (name + ": the last state known is kept", saved (e) == known, shown (saved (e)));
                     {
                         // (a preset holds what the plugin has now, or is not written: never older settings, never none)

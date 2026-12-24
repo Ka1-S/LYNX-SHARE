@@ -15993,6 +15993,7 @@ countries: cn sg
 # --- Round 191p: a plugin in its own process that did not give its settings in time
 "{0} did not answer in time, so its settings could not be read. Try again in a moment." = "{0} 没有及时响应，因此无法读取它的设置。请稍后重试。"
 "No answer in time from: {0}" = "未及时响应：{0}"
+"Could not read the settings of: {0}" = "无法读取以下插件的设置：{0}"
 "LYNX SHARE used the last settings it knew. Save the project again in a moment." = "LYNX SHARE 使用了最后已知的设置。请稍后再次保存工程。"
 "Some plugin settings were not saved" = "部分插件的设置未保存"
 "The project was saved with the last settings LYNX SHARE knew, and stays marked as changed. Save again in a moment." = "工程已用 LYNX SHARE 最后已知的设置保存，并仍标记为已更改。请稍后再次保存。"

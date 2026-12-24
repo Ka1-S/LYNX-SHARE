@@ -172,6 +172,14 @@ std::optional<std::string> lastKnownPluginState (const juce::AudioPluginInstance
 // Round 192a: a saved state (base64) that holds nothing of the plugin's own: empty, JUCE's VST3 wrapper around no component
 // state, a VST2 chunk plugin's without a chunk. What a save that failed gives; it never replaces a state that is known.
 bool pluginStateIsNothing (const std::string& base64);
+// The proxy's last save gave nothing: its getStateInformation gave the last state known (PluginHost.h pluginSavedNothing asks
+// this for every kind of plugin).
+bool sandboxedPluginSavedNothing (const juce::AudioPluginInstance& plugin);
+// A plugin whose save gave nothing for the first time: a line in the log, and its name for the app's notice (once per
+// instance). `pluginStateKeptNotices` grows with each; `takePluginStatesKept` gives the names since the last call.
+void notePluginStateKept (const juce::String& plugin);
+juce::StringArray takePluginStatesKept();
+int pluginStateKeptNotices() noexcept;
 juce::StringArray pluginStatesNotRead (bool forSave);
 int pluginStateNotices() noexcept;
 

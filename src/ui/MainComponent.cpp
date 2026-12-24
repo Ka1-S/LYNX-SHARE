@@ -11370,6 +11370,23 @@ void MainComponent::timerCallback()
         }
     }
 
+    // round 192a: a plugin whose save gave nothing: the project keeps the settings known before. Said once per plugin, however
+    // often the project is saved: some plugins never manage it
+    if (const auto notices = pluginStateKeptNotices(); notices != stateKeptSeen)
+    {
+        stateKeptSeen = notices;
+        if (const auto names = takePluginStatesKept(); ! names.isEmpty())
+        {
+            ui::Notice n;
+            n.kind = ui::Notice::Kind::problem;
+            n.id = "plugin.stateKept";
+            n.text = tr ("Could not read the settings of: {0}", { names.joinIntoString (", ") });
+            n.detail = tr ("LYNX SHARE used the last settings it knew. Save the project again in a moment.");
+            n.holdMs = 60000;
+            ui::notify (std::move (n));
+        }
+    }
+
     // round 176a: a plugin in a separate process (Make bridged, or a 32-bit plugin in the 32-bit bridge) crashed or hung:
     // only that process went; the plugin is muted. Round 174a's prompt, logged like the other plugin crashes.
     if (const auto deaths = pluginSandboxDeathCount(); deaths != sandboxDeathsSeen)

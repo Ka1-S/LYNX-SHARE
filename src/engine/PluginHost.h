@@ -63,6 +63,11 @@ std::vector<PluginCrash> pluginCrashes();
 // a plugin no adapter holds is only reported) and the result is false. A plugin already switched off is not called
 // (false as well). UI thread. `what` names the call in the session's steps ("loading a preset").
 bool callPluginFromUi (juce::AudioPluginInstance& plugin, const char* what, const std::function<void()>& call);
+// Round 192a: the plugin's settings for a preset or the spare state, read so. `state` is what the plugin has now only with
+// `ok`: down = it crashed (or is switched off), notInTime = a separate process did not answer in time, nothing = its save
+// failed (a plugin that never had a state is taken at its word: ok). UI thread.
+enum class PluginStateRead { ok, down, notInTime, nothing };
+PluginStateRead readPluginStateFromUi (juce::AudioPluginInstance& plugin, const char* what, juce::MemoryBlock& state);
 // The plugin's adapter crashed (or a UI call crashed it): it must not be called any more. UI thread.
 bool pluginInstanceDown (const juce::AudioPluginInstance& plugin);
 // Round 190gg (B4; Linux / macOS): faults on hosted plugins' own threads (platform/CrashGuard.h, watchPluginModule) that

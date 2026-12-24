@@ -172,8 +172,8 @@ bool hasSpareState (juce::AudioPluginInstance& plugin)
 void storeSpareState (juce::AudioPluginInstance& plugin)
 {
     juce::MemoryBlock state;
-    if (! callPluginFromUi (plugin, "storing its spare state", [&] { plugin.getStateInformation (state); }) || pluginStateNotRead (plugin))
-        return; // (round 191p: not read in time: the spare state stays as it was, and the notice names the plugin)
+    if (readPluginStateFromUi (plugin, "storing its spare state", state) != PluginStateRead::ok)
+        return; // (rounds 191p, 192a: not read: the spare state stays as it was, and the notice names the plugin)
     sparestate::shared().store (&plugin, { (const std::uint8_t*) state.getData(), (const std::uint8_t*) state.getData() + state.getSize() });
     spareKeptFor()[&plugin] = plugin.getPluginDescription().createIdentifierString();
 }
@@ -181,7 +181,7 @@ void storeSpareState (juce::AudioPluginInstance& plugin)
 void flipSpareState (AudioEngine& engine, juce::AudioPluginInstance& plugin)
 {
     juce::MemoryBlock state;
-    if (! callPluginFromUi (plugin, "storing its spare state", [&] { plugin.getStateInformation (state); }) || pluginStateNotRead (plugin))
+    if (readPluginStateFromUi (plugin, "storing its spare state", state) != PluginStateRead::ok)
         return;
     if (const auto load = sparestate::shared().flip (&plugin, { (const std::uint8_t*) state.getData(),
                                                                 (const std::uint8_t*) state.getData() + state.getSize() }))

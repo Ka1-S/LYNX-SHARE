@@ -356,13 +356,15 @@ bool takesState (const juce::AudioPluginInstance& plugin, const std::string& sta
             tell = entry.name;
     }
     if (! tell.empty())
-        crashguard::note ("plugin " + tell + " saved nothing: its last known settings are kept");
+        notePluginStateKept (lynx::utf8text::toJuce (tell));
     return false;
 }
 } // namespace
 
 bool pluginSavedNothing (const juce::AudioPluginInstance& plugin)
 {
+    if (sandboxedPluginSavedNothing (plugin))
+        return true;
     const std::lock_guard<std::mutex> lock (adaptersLock);
     const auto it = adapters().find (&plugin);
     return it != adapters().end() && it->second.gaveNothing;
@@ -402,6 +404,19 @@ bool callPluginFromUi (juce::AudioPluginInstance& plugin, const char* what, cons
     recordCrash (name, code);
     crashguard::note ("plugin " + name + " crashed while " + what + " (" + crashguard::describe (code) + "): switched off");
     return false;
+}
+
+PluginStateRead readPluginStateFromUi (juce::AudioPluginInstance& plugin, const char* what, juce::MemoryBlock& state)
+{
+    if (! callPluginFromUi (plugin, what, [&] { plugin.getStateInformation (state); }))
+        return PluginStateRead::down;
+    if (pluginStateNotRead (plugin))
+        return PluginStateRead::notInTime;
+    if (sandboxedPluginSavedNothing (plugin))
+        return PluginStateRead::nothing;
+    // (its beginning is all takesState looks at: a sampler's state can be 100 MB)
+    const juce::MemoryBlock head (state.getData(), juce::jmin (state.getSize(), (std::size_t) 450));
+    return takesState (plugin, head.toBase64Encoding().toStdString()) ? PluginStateRead::ok : PluginStateRead::nothing;
 }
 
 namespace
@@ -583,7 +598,8 @@ std::optional<std::string> guardedState (juce::AudioPluginInstance& plugin, std:
         recordCrashOnce (crashed, name, code);
         return std::nullopt;
     }
-    if (pluginStateNotRead (plugin)) // (round 191p: no answer in time: an older state is never given as the current one)
+    // (round 191p: no answer in time: an older state is never given as the current one; round 192a: nor when its save failed)
+    if (pluginStateNotRead (plugin) || sandboxedPluginSavedNothing (plugin))
         return std::nullopt;
     auto text = state.toBase64Encoding().toStdString();
     if (! takesState (plugin, text)) // (round 192a: the plugin's save failed: the state known is kept)

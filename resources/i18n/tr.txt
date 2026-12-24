@@ -15992,6 +15992,7 @@ countries: tr
 # --- Round 191p: a plugin in its own process that did not give its settings in time
 "{0} did not answer in time, so its settings could not be read. Try again in a moment." = "{0} zamanında yanıt vermedi, bu yüzden ayarları okunamadı. Biraz sonra yeniden deneyin."
 "No answer in time from: {0}" = "Zamanında yanıt vermeyen: {0}"
+"Could not read the settings of: {0}" = "Ayarları okunamayan: {0}"
 "LYNX SHARE used the last settings it knew. Save the project again in a moment." = "LYNX SHARE bildiği son ayarları kullandı. Biraz sonra projeyi yeniden kaydedin."
 "Some plugin settings were not saved" = "Bazı plugin ayarları kaydedilmedi"
 "The project was saved with the last settings LYNX SHARE knew, and stays marked as changed. Save again in a moment." = "Proje, LYNX SHARE'in bildiği son ayarlarla kaydedildi ve değiştirilmiş olarak işaretli kalıyor. Biraz sonra yeniden kaydedin."

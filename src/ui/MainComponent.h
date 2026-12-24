@@ -681,6 +681,7 @@ private:
     int scansSeen = 0; // background plugin scans already announced in the hint bar
     int pluginCrashesSeen = 0; // hosted plugins that crashed (engine/PluginHost.h) and were already announced
     int editorCrashesSeen = 0; // faults in plugin editor windows (ui/PluginWindow.h, issue #32) already announced
+    int stateKeptSeen = 0;     // round 192a: plugins whose save gave nothing (engine/PluginSandbox.h)
     int stateNoticesSeen = 0;  // round 191p: plugins whose settings could not be read in time (engine/PluginSandbox.h)
     juce::StringArray capturePluginStatesForSave();
     void tellStatesNotSaved (const juce::StringArray& plugins, std::function<void()> afterSaved);
