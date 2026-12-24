@@ -819,6 +819,14 @@ public:
     // A live choke event on this channel = FL's Stop sound (round 170h2): every effect and plugin is reset (the
     // all-notes-off is the panic event, channel −1, sent just before it)
     static constexpr int stopSoundChannel = -2;
+    // Round 192a: a live choke event on this channel = the rack gets ready for a real-time export, stopped. LYNX's own
+    // instruments end their notes (a release still sounds to its end); with `velocity` 1 the rest that still holds sound is
+    // emptied too: LYNX's own effects, the inserts' EQs, the delay compensation's lines, the notes an arpeggiator or an echo
+    // delay still has to play. (Hosted plugins get FL's Stop sound: their reset is a wrapper option.) After that block the
+    // event's `key` stands in cleanStartDone(), and cleanStartVoices() says how many of LYNX's own channels still sound.
+    static constexpr int cleanStartChannel = -3;
+    int cleanStartDone() const noexcept { return cleanDone.load (std::memory_order_acquire); }
+    int cleanStartVoices() const noexcept { return cleanVoices.load (std::memory_order_relaxed); } // (after cleanStartDone())
 
     ProcessTimes& processTimes() noexcept { return *times; }
     // tests (round 190mx): the value automation slot `slot` had in the last block (NaN: none; the first piece's)
@@ -1708,6 +1716,11 @@ private:
     std::vector<channelpoly::Layer> polyScratch; // (round 168s: channels moved, see process)
     channelpoly::Mode polyMode (const ChannelDef& c, const Instrument& instrument) const noexcept;
     void clearPolyLayers() noexcept;
+    // (round 192a: cleanStartChannel)
+    void cleanStart (const RackState& state, bool everything) noexcept;
+    int nativeChannelsSounding (const RackState& state) const noexcept;
+    int cleanKey = 0; // the event of this block (0: none)
+    std::atomic<int> cleanDone { 0 }, cleanVoices { 0 };
     static constexpr int chunkCapacity = 512;               // chunks processed at once
     PieceValue<double> chunkStartTick { 0.0 }, chunkTps { 1.0 }; // of the chunk being rendered (for the arpeggiator)
     PieceValue<bool> clipEnvTableShown { false };          // round 190gi: the last chunk's song had clip envelopes

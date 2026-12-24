@@ -7592,6 +7592,12 @@ void RackRenderer::process (const RackState* state,
                                 effect->transportReset(); // native effects: reset(); plugins: their wrapper's reset option
                 continue;
             }
+            if (e.type == NoteEvent::Type::choke && e.channel == cleanStartChannel) // (round 192a)
+            {
+                cleanStart (*state, e.velocity > 0.5f);
+                cleanKey = e.key;
+                continue;
+            }
             if (e.type == NoteEvent::Type::choke && e.channel < 0) // panic: every channel stops sounding
             {
                 for (std::size_t c = 0; c < state->instruments.size(); ++c)
@@ -7958,6 +7964,11 @@ void RackRenderer::process (const RackState* state,
     // (n × its ticks per sample) lands where the block's last stretch ended
     if (tempoSegs > 0)
         bpm = (tempoEndTick - startTick) / (double) numSamples * 60.0 * sampleRate / (double) ppq;
+    if (cleanKey != 0) [[unlikely]] // (round 192a: before publishSoundingKeys, which takes the instruments' counts)
+    {
+        cleanVoices.store (nativeChannelsSounding (*state), std::memory_order_relaxed);
+        cleanDone.store (std::exchange (cleanKey, 0), std::memory_order_release);
+    }
     publishSoundingKeys ((int) state->song.channels.size());
 
     if (timing)
@@ -8155,6 +8166,82 @@ void RackRenderer::publishEffectMeters (const RackState& state) noexcept
                     times->effectMeters[key * ProcessTimes::meterOutputs + (std::size_t) o].store (fx->controlOutput (o), std::memory_order_relaxed);
         }
     }
+}
+
+void RackRenderer::cleanStart (const RackState& state, bool everything) noexcept
+{
+    const auto& song = state.song;
+    for (std::size_t c = 0; c < state.instruments.size() && c < song.channels.size() && c < (std::size_t) maxChannels; ++c)
+    {
+        if (foreignChannel ((int) c))
+            continue;
+        if (everything)
+        {
+            if (c < state.arpeggiators.size() && state.arpeggiators[c] != nullptr)
+                state.arpeggiators[c]->reset();
+            if (c < state.echoes.size() && state.echoes[c] != nullptr)
+                state.echoes[c]->reset();
+        }
+        if (state.instruments[c] == nullptr || song.channels[c].instrument == InstrumentKind::plugin)
+            continue;
+        state.instruments[c]->panic();
+        heldNotes[c] = {};
+        voiceOrders[c].clear();
+    }
+    if (! everything)
+        return;
+    for (std::size_t t = 0; t < state.effects.size() && t < song.mixer.size(); ++t)
+    {
+        if (foreignTrack ((int) t))
+            continue;
+        const auto& slots = song.mixer[t].effects;
+        for (std::size_t s = 0; s < state.effects[t].size(); ++s)
+            if (auto& effect = state.effects[t][s]; effect != nullptr && (s >= slots.size() || slots[s].kind != EffectKind::plugin))
+                effect->transportReset();
+        if (t < trackEqs.size())
+            for (auto& band : trackEqs[t].bands)
+                band.reset();
+    }
+    const auto empty = [] (const std::shared_ptr<DelayLine>& line) {
+        if (line != nullptr)
+            line->clear();
+    };
+    for (const auto& line : state.channelDelays)
+        empty (line);
+    for (const auto& track : state.sendDelays)
+        for (const auto& line : track)
+            empty (line);
+    for (const auto& track : state.sideLines)
+        for (const auto& slot : track)
+            for (const auto& side : slot)
+                if (side != nullptr)
+                    empty (side->delay);
+    for (const auto& stage : state.chainBlends)
+        if (stage != nullptr)
+            empty (stage->delay);
+    for (const auto& route : state.hwRoutes)
+        empty (route.delay);
+    for (const auto& stage : state.deltaStages)
+        if (stage != nullptr)
+            empty (stage->delay);
+    for (const auto& line : state.bedDelays)
+        empty (line);
+}
+
+int RackRenderer::nativeChannelsSounding (const RackState& state) const noexcept
+{
+    const auto any = [] (const NoteMask& m) { return (m[0] | m[1]) != 0; };
+    int count = 0;
+    for (std::size_t c = 0; c < state.instruments.size() && c < state.song.channels.size() && c < (std::size_t) maxChannels; ++c)
+    {
+        if (state.instruments[c] == nullptr || state.song.channels[c].instrument == InstrumentKind::plugin || foreignChannel ((int) c))
+            continue;
+        // the instrument's own count (+ 1), else the keys held until this block and those whose release still sounds
+        const auto own = instrumentVoices[c];
+        if (own > 1 || (own == 0 && (any (publishedNotes[c]) || any (heldNotes[c]) || any (releasingKeys[c]))))
+            ++count;
+    }
+    return count;
 }
 
 void RackRenderer::publishSoundingKeys (int channels) noexcept

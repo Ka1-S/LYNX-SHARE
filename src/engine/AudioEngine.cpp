@@ -9563,6 +9563,46 @@ bool AudioEngine::waitForBlockEnd (double until) const noexcept
     return true;
 }
 
+bool AudioEngine::startFromSilence (double until)
+{
+    if (rackProcessor == nullptr)
+        return true;
+    auto& rack = rackProcessor->getRenderer();
+    const auto ask = [&] (bool everything) {
+        NoteEvent e;
+        e.type = NoteEvent::Type::choke;
+        e.channel = RackRenderer::cleanStartChannel;
+        e.key = ++cleanStarts;
+        e.velocity = everything ? 1.0f : 0.0f;
+        if (! liveEvents.push (e))
+            return false;
+        while (rack.cleanStartDone() != e.key)
+        {
+            if (juce::Time::getMillisecondCounterHiRes() > until)
+                return false;
+            juce::Thread::sleep (1);
+        }
+        return true;
+    };
+    for (;;)
+    {
+        // the voices first: a release still sounding would fill the effects again
+        if (! ask (false))
+            return false;
+        if (rack.cleanStartVoices() == 0)
+        {
+            stopSound(); // (hosted plugins, and the outputs' notes off; the same block empties the rest)
+            if (! ask (true))
+                return false;
+            if (rack.cleanStartVoices() == 0) // (a key played in between: again)
+                return true;
+        }
+        if (juce::Time::getMillisecondCounterHiRes() > until)
+            return false;
+        juce::Thread::sleep (5);
+    }
+}
+
 bool AudioEngine::holdForExport (int timeoutMs)
 {
     if (exportHold.load (std::memory_order_acquire))
@@ -11880,6 +11920,9 @@ juce::String AudioEngine::startRealtimeBounce (double startTick)
         if (! waitForBlockEnd (until))
             return notStarted();
     } while (transport.playing.load()); // (a start waiting for a Link session can land in that very block)
+    // ... and what still rings (echoes, reverbs, released notes) ends too: the file starts as an offline export's does
+    if (! startFromSilence (until))
+        return notStarted();
     bounceReturnTick = transport.positionTicks.load();
     bounceRestoreMode = song.mode != PlayMode::song;
     if (bounceRestoreMode)

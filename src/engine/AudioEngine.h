@@ -300,6 +300,11 @@ public:
     // Round 192a: what was stopped before the call is stopped for every block after it (the callback marks itself busy
     // before it reads whether the song plays, both seq_cst).
     bool waitForBlockEnd (double until) const noexcept;
+    // Round 192a (a real-time export starts as an offline one does): stopped, everything that still sounds in LYNX ends —
+    // its own instruments' releases are waited for, then Stop sound and RackRenderer::cleanStartChannel — and the rack has
+    // done it when this returns true; false: not until `until`. (Outboard gear and a plugin without a reset ring on.)
+    bool startFromSilence (double until);
+    int cleanStarts = 0;
     void releaseAfterExport();
     bool heldForExport() const noexcept { return exportHold.load (std::memory_order_acquire); }
     // The export engine's side: its rack builds take the hosted plugins (and the Patchers that host plugins) these return
