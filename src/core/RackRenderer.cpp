@@ -117,9 +117,9 @@ bool samePluginProcessing (const PluginRef& a, const PluginRef& b) noexcept
 // A hosted plugin's settings live in its running instance: the song only holds what was saved, and the instance is
 // given that once, when it is created. So the running instance stays with its own channel / slot whatever the song
 // says (an edit, an undo back to an older save: the instance tag is the same), but a channel / slot that merely sits
-// where another one was (another project opened over this one, a session joined, a channel replaced) keeps the
-// plugin running there only when it was saved with the same settings. Without this, a project opened over one with
-// the same plugin in the same place played, and then saved, the first project's settings (round 190az).
+// where another one was (a channel replaced) keeps the plugin running there only when it was saved with the same settings.
+// Another project (AudioEngine::setSong) never comes here with an old instance: it starts its own (round 192a; rounds 190az
+// to 191o it kept one that was saved with the same settings, with the knobs moved since).
 template <typename T>
 bool sameHostedPlugin (const T& before, const T& now) noexcept
 {
@@ -1092,6 +1092,7 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
         static std::atomic<std::uint64_t> serials { 1 };
         state->serial = serials.fetch_add (1, std::memory_order_relaxed);
         state->builtFrom = previous != nullptr ? previous->serial : 0;
+        state->project = previous != nullptr ? previous->project : 0;
         state->playlistMutes = playlistMuteSignature (song); // (issue #446, round 190wc)
         state->channelFrom.assign (channelOrigin.begin(), channelOrigin.end());
         for (std::size_t c = 0; c < channelOrigin.size(); ++c)
@@ -7345,8 +7346,14 @@ void RackRenderer::process (const RackState* state,
         }
     }
 
+    // round 192a: another project was opened: nothing the renderer keeps of the last one's channels, inserts, slots and
+    // automations goes on (its insert EQs' filters, level glides, held notes, automated values)
+    const auto anotherProject = state != lastState && lastState != nullptr && state->project != lastProject;
+    if (anotherProject)
+        for (auto& slot : automationValues.v)
+            slot.fill (std::numeric_limits<float>::quiet_NaN());
     // channels inserted, removed or moved (round 168s): their held keys and voice order go with them
-    if (state != lastState && lastState != nullptr && state->builtFrom == lastSerial && state->channelsMoved
+    if (state != lastState && lastState != nullptr && (anotherProject || (state->builtFrom == lastSerial && state->channelsMoved))
         && voiceOrderScratch.size() == (std::size_t) maxChannels && heldScratch.size() == (std::size_t) maxChannels)
     {
         for (std::size_t c = 0; c < (std::size_t) maxChannels; ++c)
@@ -7358,18 +7365,21 @@ void RackRenderer::process (const RackState* state,
         }
         for (std::size_t c = 0; c < (std::size_t) maxChannels; ++c)
         {
-            const auto from = c < state->channelFrom.size() ? state->channelFrom[c] : -1;
+            const auto from = ! anotherProject && c < state->channelFrom.size() ? state->channelFrom[c] : -1;
             voiceOrders[c] = from >= 0 && from < maxChannels ? voiceOrderScratch[(std::size_t) from] : VoiceOrder {};
             heldNotes[c] = from >= 0 && from < maxChannels ? heldScratch[(std::size_t) from] : NoteMask {};
             if (c < polyLayers.size() && c < polyScratch.size()) // (round 168l's mono / porta layers move too)
                 polyLayers[c] = from >= 0 && (std::size_t) from < polyScratch.size() ? polyScratch[(std::size_t) from] : channelpoly::Layer {};
         }
-        scheduledNotes->moveChannels (state->channelFrom); // (round 169d)
-        moveChannelState (*state); // (round 190zq: the rest of each channel's state; before: a slide in progress stopped)
+        if (anotherProject)
+            scheduledNotes->clear();
+        else
+            scheduledNotes->moveChannels (state->channelFrom); // (round 169d)
+        moveChannelState (*state, anotherProject); // (round 190zq: the rest of each channel's state; before: a slide in progress stopped)
     }
     // round 190zk (audit M-pdcReplan 31f7b4, issue #427): inserts or slots put in, removed or moved: their state goes with them
-    if (state != lastState && lastState != nullptr && state->builtFrom == lastSerial && state->tracksMoved)
-        moveTracks (*state);
+    if (anotherProject || (state != lastState && lastState != nullptr && state->builtFrom == lastSerial && state->tracksMoved))
+        moveTracks (*state, anotherProject);
     // issue #493 (round 190xm, core/ClipFollow.h): the Playlist's audio clips were cut, trimmed, deleted or moved in the
     // list: the voices of this renderer's channels take their clips' keys now (a gone clip's voice ends here)
     if (state != lastState && lastState != nullptr && state->clipStep != nullptr && clipfollow::enabled().load (std::memory_order_relaxed))
@@ -7421,6 +7431,7 @@ void RackRenderer::process (const RackState* state,
     lastState = state; // so prepare() knows which instruments to reconfigure
     lastChannelCount = state->song.channels.size();
     lastSerial = state->serial;
+    lastProject = state->project;
 
     // Stopping, or jumping to another position (seek/rewind), releases held notes:
     // their "off" events will no longer happen.
@@ -11188,6 +11199,7 @@ void RackRenderer::adoptGlobals (const RackRenderer& from) noexcept
     lastState = from.lastState;
     lastChannelCount = from.lastChannelCount;
     lastSerial = from.lastSerial;
+    lastProject = from.lastProject;
     automationValues = from.automationValues;
     automatedBend = from.automatedBend;
     automatedBendReset = from.automatedBendReset;
@@ -11297,14 +11309,14 @@ void RackRenderer::adoptUnits (const RackRenderer& from, const char* channels, c
 // renderer keeps by number goes with its channel; a new channel starts as prepare() leaves one. Before, a channel put in
 // before others left every later channel another one's automated bend, layer turn / picks, slide, struck-note values
 // (the modulators' Key / Velocity) and PDC zero run (perfbench big200 --editswap N:channel changed the output).
-void RackRenderer::moveChannelState (const RackState& state) noexcept
+void RackRenderer::moveChannelState (const RackState& state, bool anotherProject) noexcept
 {
     auto* m = channelMoveScratch.get();
     if (m == nullptr || m->layerPick.size() != layerPick.size())
         return;
     const auto& from = state.channelFrom;
     const auto origin = [&] (std::size_t c) -> std::size_t {
-        const auto f = c < from.size() ? from[c] : -1;
+        const auto f = ! anotherProject && c < from.size() ? from[c] : -1;
         return f >= 0 && f < maxChannels ? (std::size_t) f : std::numeric_limits<std::size_t>::max();
     };
     // (the channels either snapshot has: the rest hold their prepare() state on both sides)
@@ -11386,7 +11398,7 @@ void RackRenderer::moveChannelState (const RackState& state) noexcept
         channelProps[c].store (m->propsNew[c], std::memory_order_release);
 }
 
-void RackRenderer::moveTracks (const RackState& state) noexcept
+void RackRenderer::moveTracks (const RackState& state, bool anotherProject) noexcept
 {
     auto* m = moveScratch.get();
     if (m == nullptr || m->eqs.size() != trackEqs.size() || m->smart.size() != smartDisable.size() || m->fades.size() != slotFades.size()
@@ -11407,7 +11419,7 @@ void RackRenderer::moveTracks (const RackState& state) noexcept
     const auto nan = std::numeric_limits<float>::quiet_NaN();
     for (std::size_t t = 0; t < (std::size_t) maxMixerTracks; ++t)
     {
-        const auto from = t < state.trackFrom.size() ? state.trackFrom[t] : -1;
+        const auto from = ! anotherProject && t < state.trackFrom.size() ? state.trackFrom[t] : -1;
         const auto was = from >= 0 && from < maxMixerTracks ? (std::size_t) from : std::numeric_limits<std::size_t>::max();
         const auto kept = was < (std::size_t) maxMixerTracks;
         lastTrackGain[t] = kept ? m->trackGain[was] : none;
@@ -11419,7 +11431,7 @@ void RackRenderer::moveTracks (const RackState& state) noexcept
         for (std::size_t s = 0; s < (std::size_t) maxEffectSlots; ++s)
         {
             const auto key = t * (std::size_t) maxEffectSlots + s;
-            const auto slot = t < state.slotFrom.size() && s < state.slotFrom[t].size() ? state.slotFrom[t][s] : std::pair { -1, -1 };
+            const auto slot = ! anotherProject && t < state.slotFrom.size() && s < state.slotFrom[t].size() ? state.slotFrom[t][s] : std::pair { -1, -1 };
             const auto old = slot.first >= 0 && slot.first < maxMixerTracks && slot.second >= 0 && slot.second < maxEffectSlots
                                  ? (std::size_t) slot.first * (std::size_t) maxEffectSlots + (std::size_t) slot.second
                                  : std::numeric_limits<std::size_t>::max();

@@ -7070,7 +7070,11 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
                                                                      || linked.mixer.size() != engine.getSong().mixer.size() // (round 190y2: the returns)
                                                                      || ! std::equal (linked.playlistTracks.begin(), linked.playlistTracks.end(), engine.getSong().playlistTracks.begin(),
                                                                                       [] (const PlaylistTrack& a, const PlaylistTrack& b) { return a.mode == b.mode; }))
-            engine.setSong (std::move (linked));
+        {
+            // (round 192a: the same project once more, and setSong starts its plugins anew: with what they hold now)
+            engine.capturePluginStates();
+            engine.setSong (withClipLaunchStrips (engine.getSong()));
+        }
     engine.layoutStyleChanged(); // (round 190us: Clip-launch plays on past the song's end, as Live; Pattern / Simple loop there, as FL)
     if (meterLawChanged) // (round 190mf: FL's meter law in Pattern, the straight axis in the other layouts)
         mixer.repaint();

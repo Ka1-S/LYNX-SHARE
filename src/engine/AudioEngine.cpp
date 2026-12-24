@@ -5141,6 +5141,7 @@ void AudioEngine::setSong (Song newSong)
     sessionRedo.clear();
     sessionAfterOpen = false;
     song = std::move (newSong);
+    anotherProject = true;
     ++openCount; // (round 190oo: getOpenCount)
     workSince = workPaused ? 0.0 : (double) juce::Time::currentTimeMillis(); // (issue #498: a paused clock stays paused)
     flsettings::forgetSolos(); // (round 190bx: a solo's remembered mute states belong to the project that had it)
@@ -5162,6 +5163,7 @@ void AudioEngine::setSong (Song newSong)
     const auto decoded = parallelSampleDecode ? decodeSamplesInParallel (samples, song, [this] (const std::string& p) { return isLazySample (p); })
                                               : std::vector<std::shared_ptr<const SampleData>> {};
     publishSong();
+    midiSync.requestPortNotesOff(); // (round 192a: a note the old project held on outside gear: the instrument that knew it is gone)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -7609,6 +7611,16 @@ void AudioEngine::publishSong()
     // (round 190sz: the rack's song shares the song's copy-on-write lists and states, as the undo history's copies do,
     // instead of copying them whole at every publish: the audio thread only reads it (a const RackState), the message
     // thread frees it (SnapshotExchange), and the song's next change copies for itself what it changes, core/CowVector.h)
+    // Round 192a: another project starts as in an engine that never had one (FL frees every channel and slot before it loads a
+    // project): engines of the same kind in the same place went on, with the old project's repeats, reverb and LFO phases, and a
+    // hosted plugin with the same saved settings kept the knobs moved since ("Revert to last backup" too). The old engines play
+    // until the new rack is there; the audio thread's snapshot still holds them.
+    if (std::exchange (anotherProject, false))
+    {
+        const auto before = lastPublishedShape.project;
+        lastPublishedShape = RackState {};
+        lastPublishedShape.project = before + 1;
+    }
     if (takeBackEdit)
         plugins.offerCancel();
     auto state = RackState::build ([&played] {

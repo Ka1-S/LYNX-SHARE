@@ -1459,7 +1459,7 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
             held = previous;
             const auto& s1 = *liveState;
             auto compatible = s2->song.channels.size() == s1.song.channels.size() && s2->song.mixer.size() == s1.song.mixer.size()
-                              && ! s2->channelsMoved && s2->sampleRate == s1.sampleRate && ! s2->launchers && s2->song.bpm == s1.song.bpm
+                              && s2->project == s1.project && ! s2->channelsMoved && s2->sampleRate == s1.sampleRate && ! s2->launchers && s2->song.bpm == s1.song.bpm
                               && s2->song.mode == s1.song.mode && s2->song.currentPattern == s1.song.currentPattern && s2->tempoMap == s1.tempoMap
                               && s2->tempoAutomation == s1.tempoAutomation && s2->song.beatsPerBar == s1.song.beatsPerBar
                               && s2->schedule.songLength == s1.schedule.songLength;

@@ -2457,6 +2457,7 @@ private:
     void failRemoteHistory (bool uncertain);
     static juce::String remoteDeviceStateHashOf (const Song&);
     RackState lastPublishedShape; // channels + instruments of the last snapshot, to reuse voices
+    bool anotherProject = false;  // (round 192a: setSong; the next build reuses nothing of that snapshot)
     // round 190yt (D6): the snapshot's Gross Beat slots (pumpGrossBeatPicks), listed for this serial / mixer size
     std::vector<std::pair<int, int>> grossBeatSlots;
     std::uint64_t grossBeatSlotsSerial = ~std::uint64_t { 0 };

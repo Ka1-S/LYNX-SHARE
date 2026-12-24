@@ -102,6 +102,9 @@ struct RackState
     // Round 168s (issue #32): this snapshot's number, the one it was built from, and for each channel the channel of
     // that snapshot it is (−1 = new): the renderer moves its per-channel note state along when channels moved
     std::uint64_t serial = 0, builtFrom = 0;
+    // Round 192a: which opened project it is a snapshot of (0: none was opened, as in tests). Kept from build to build, so a
+    // renderer sees that another project came even when it never played that project's first snapshot
+    std::uint64_t project = 0;
     std::vector<int> channelFrom;
     bool channelsMoved = false;
     // Round 190zk (audit M-pdcReplan 31f7b4, issue #427): the same for the inserts (MixerTrack::instance; −1 = new) and for
@@ -1555,7 +1558,7 @@ private:
     // the channels of lastState's song. Within a block lastState itself must not be read once a newer snapshot was taken:
     // SnapshotExchange::acquire has handed it back by then, and the message thread may have freed it (round 191o)
     std::size_t lastChannelCount = 0;
-    std::uint64_t lastSerial = 0;
+    std::uint64_t lastSerial = 0, lastProject = 0;
     std::vector<VoiceOrder> voiceOrderScratch;   // (round 168s: moving the note state with moved channels)
     std::vector<NoteMask> heldScratch;
     PieceEvents events; // (round 190kz: per piece)
@@ -1913,7 +1916,7 @@ private:
         std::vector<char> lowLatency;
     };
     std::unique_ptr<TrackMoveScratch> moveScratch;
-    void moveTracks (const RackState& state) noexcept;
+    void moveTracks (const RackState& state, bool anotherProject) noexcept; // (anotherProject, round 192a: every one is new)
     // round 190zq (item 2): the rest of a channel's own renderer state goes with it when channels are put in, removed or
     // moved during a live edit (round 168s moved the held keys, voice order and mono / porta layers): the automated bend
     // sent, the layer turn and picks, the slide in progress (its ticks and the keys' properties), the notes struck for the
@@ -1939,7 +1942,7 @@ private:
         std::vector<std::int16_t> layerPick;
     };
     std::unique_ptr<ChannelMoveScratch> channelMoveScratch;
-    void moveChannelState (const RackState& state) noexcept;
+    void moveChannelState (const RackState& state, bool anotherProject) noexcept;
     PieceValue<double> chunkTick { 0.0 };   // start of the block (for the global LFOs)
     PieceValue<bool> chunkPlaying { false }; // the song plays during the block (effects that follow the transport)
     // round 190zj (D7): the transport the last serial was made for, and the serial (Instrument::transportRepeats)
