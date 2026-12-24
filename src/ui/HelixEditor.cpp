@@ -86,6 +86,40 @@ double toPosition (Curve c, double v, const EngineParam& p)
     return p.high > p.low ? std::clamp ((v - p.low) / (p.high - p.low), 0.0, 1.0) : 0.0;
 }
 
+// the law an envelope's or an LFO's value turns by (round 192c; they were all linear, a pixel of Decay 0.1 s): times and
+// rates over their decades, the level that reads in dB in dB. Only the feel of the control: the stored value is the same
+Curve sourceCurve (int index)
+{
+    if (index >= w::ampEnv && index < w::lfoBase (0))
+    {
+        const auto k = index < w::envBase (1) ? 0 : index < w::envBase (2) ? 1 : 2, e = index - w::envBase (k);
+        return e == w::env::attack ? Curve::time
+               : e == w::env::decay || e == w::env::release ? Curve::logRange // (they start above 0)
+               : e == w::env::sustain && k == 0 ? Curve::gain : Curve::linear;
+    }
+    if (index >= w::lfoBase (0) && index < w::timeScale)
+    {
+        const auto e = (index - w::lfoBase (0)) % w::lfo::stride;
+        return e == w::lfo::rate ? Curve::rate : e == w::lfo::attack ? Curve::time : Curve::linear;
+    }
+    return Curve::linear;
+}
+
+// a time or a frequency typed with its unit ("250 ms", "1.2 s", "2 kHz", "2k"); a bare number is a time in the unit the
+// control shows now, a frequency in Hz (in kHz below the control's range: "2" for a filter that starts at 20 Hz)
+std::optional<double> typedWithUnit (const juce::String& typed, const juce::String& shown, double low)
+{
+    const auto t = typed.trim().replaceCharacter (',', '.');
+    if (! t.containsAnyOf ("0123456789"))
+        return std::nullopt;
+    const auto unitOf = [] (const juce::String& s) { return s.toLowerCase().retainCharacters ("abcdefghijklmnopqrstuvwxyz"); };
+    const auto v = t.getDoubleValue();
+    if (unitOf (t).isEmpty() && unitOf (shown).endsWith ("hz"))
+        return v < low ? v * 1000.0 : v;
+    const auto unit = unitOf (t).isNotEmpty() ? unitOf (t) : unitOf (shown);
+    return unit == "ms" ? v * 0.001 : unit.startsWith ("k") ? v * 1000.0 : v;
+}
+
 // --- the page's shared state ------------------------------------------------------------------------------------------
 struct Page
 {
@@ -220,6 +254,7 @@ public:
         setComponentID ("helix." + juce::String (i)); // (round 190pg: --demo, by its engine parameter)
     }
     void setIndex (int i) { index = i; setComponentID ("helix." + juce::String (i)); repaint(); }
+    void setSourceIndex (int i) { curve = sourceCurve (i); setIndex (i); } // (an envelope's or an LFO's box)
     void setLabel (juce::String s) { label = std::move (s); repaint(); }
     const EngineParam& param() const { return paramOf (index); }
     bool liveKnob = false; // (Helix+ 2's card panel: Live's own knob, theme::livelook)
@@ -237,6 +272,15 @@ public:
         const auto c = curve;
         s.toText = [i, c] (double x) { return u8 (w::paramText (i, toValue (c, x, paramOf (i)))); };
         s.fromText = ui::inverseOf (s.toText, 0.0, 1.0);
+        if (c != Curve::linear && c != Curve::gain) // (by its unit: inverseOf took "2 s" for the first "2" it met, 2 ms)
+            s.fromText = [i, c, text = s.toText, now = position()] (const juce::String& typed) -> std::optional<double> {
+                const auto v = typedWithUnit (typed, text (now), paramOf (i).low);
+                return v ? std::optional<double> (toPosition (c, *v, paramOf (i))) : std::nullopt;
+            };
+        // (what the box shows, typed back, is the value it has, not its rounded text; with a point or a comma)
+        s.fromText = [parse = s.fromText, text = s.toText, now = position()] (const juce::String& typed) -> std::optional<double> {
+            return typed.trim().replaceCharacter (',', '.').equalsIgnoreCase (text (now).replaceCharacter (',', '.')) ? std::optional<double> (now) : parse (typed);
+        };
         if (page.channel >= 0)
             s.target = AutomationTarget { AutomationTargetKind::channelParam, page.channel, 0, index };
         return s;
@@ -244,7 +288,14 @@ public:
     double position() const { return toPosition (curve, page.value (index), param()); }
     void setPosition (double x)
     {
-        page.set (index, toValue (curve, x, param()));
+        // (the default's own place gives the default to the bit: a law and its inverse may differ in the last digit)
+        const auto normal = w::defaults()[(std::size_t) index];
+        const bool toNormal = x > 0.0 && x == toPosition (curve, normal, param());
+        // (and the place of the value the channel has writes nothing)
+        if (const auto* c = page.def(); ! toNormal && c != nullptr && index < (int) c->modelParams.size())
+            if (x == toPosition (curve, (double) c->modelParams[(std::size_t) index], param()))
+                return;
+        page.set (index, toNormal ? normal : toValue (curve, x, param()));
         repaint();
     }
     ui::Hint hintAt (juce::Point<int>) override { return ui::valueHint (spec(), position(), ui::valueGestures()); }
@@ -1581,7 +1632,7 @@ private:
             auto* c = envBoxes[(std::size_t) i];
             c->setVisible (env);
             const auto e = page.envView == 0 ? times[i] : page.envView == 1 ? slopes[i] : values[i];
-            c->setIndex (b + e);
+            c->setSourceIndex (b + e);
             c->setLabel (tr (page.envView == 2 ? valueCaps[i] : timeCaps[i]));
             c->setBounds (x + 30 + i * (wdt - 60) / 4, h - 30, (wdt - 60) / 4 - 6, 28);
         }
@@ -1596,12 +1647,12 @@ private:
         {
             auto* c = lfoBoxes[(std::size_t) i];
             c->setVisible (lfo);
-            c->setIndex (lb + lfoParams[i]);
+            c->setSourceIndex (lb + lfoParams[i]);
             c->setLabel (tr (lfoCaps[i]));
             c->setBounds (x + 78 + i * 58, h - 30, 54, 28);
         }
         lfoAttack->setVisible (lfo);
-        lfoAttack->setIndex (lb + w::lfo::attack);
+        lfoAttack->setSourceIndex (lb + w::lfo::attack);
         lfoAttack->setBounds (x + wdt - 150, y + 36, 58, 14);
         lfoSync->setVisible (lfo);
         lfoSync->setBounds (x + wdt - 88, y + 36, 40, 14);
