@@ -9552,6 +9552,17 @@ std::shared_ptr<Effect> AudioEngine::getEffect (int track, int slot) const
     return effects[(std::size_t) track][(std::size_t) slot];
 }
 
+bool AudioEngine::waitForBlockEnd (double until) const noexcept
+{
+    while (callbackBusy.load (std::memory_order_seq_cst))
+    {
+        if (juce::Time::getMillisecondCounterHiRes() > until)
+            return false;
+        juce::Thread::sleep (1);
+    }
+    return true;
+}
+
 bool AudioEngine::holdForExport (int timeoutMs)
 {
     if (exportHold.load (std::memory_order_acquire))
@@ -9564,15 +9575,10 @@ bool AudioEngine::holdForExport (int timeoutMs)
         stop();
     exportHold.store (true, std::memory_order_seq_cst);
     // the block in progress ends; every later one outputs silence without the rack
-    const auto until = juce::Time::getMillisecondCounterHiRes() + juce::jmax (0, timeoutMs);
-    while (callbackBusy.load (std::memory_order_seq_cst))
+    if (! waitForBlockEnd (juce::Time::getMillisecondCounterHiRes() + juce::jmax (0, timeoutMs)))
     {
-        if (juce::Time::getMillisecondCounterHiRes() > until)
-        {
-            exportHold.store (false, std::memory_order_seq_cst);
-            return false;
-        }
-        juce::Thread::sleep (1);
+        exportHold.store (false, std::memory_order_seq_cst);
+        return false;
     }
     // the part rendered ahead stops too (its thread may be in a block of its own)
     if (rackProcessor != nullptr)
@@ -11860,7 +11866,20 @@ juce::String AudioEngine::startRealtimeBounce (double startTick)
     if (bouncing)
         return tr ("A real-time bounce is already running");
 
-    stop();
+    // Round 192a: the song may be playing. A block that began before the stop still plays its part, and the recording
+    // opened below took it as its first frames: a piece of what played before at the file's start, and everything after
+    // it a block late. So that block ends first; if it does not in time, nothing is recorded and nothing else changes.
+    const auto until = juce::Time::getMillisecondCounterHiRes() + 3000.0;
+    const auto notStarted = [this] {
+        sendChangeMessage(); // (playback has stopped)
+        return tr ("The real-time export could not start: the sound from before has not ended yet. Wait until it is silent and try again.");
+    };
+    do
+    {
+        stop();
+        if (! waitForBlockEnd (until))
+            return notStarted();
+    } while (transport.playing.load()); // (a start waiting for a Link session can land in that very block)
     bounceReturnTick = transport.positionTicks.load();
     bounceRestoreMode = song.mode != PlayMode::song;
     if (bounceRestoreMode)

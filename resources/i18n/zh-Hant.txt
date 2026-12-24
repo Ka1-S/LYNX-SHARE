@@ -5253,6 +5253,7 @@ countries: tw hk mo
 "A latency ping is running" = "延遲測試（Ping）正在進行"
 "A real-time bounce is already running" = "即時匯出已在進行中"
 "Playback was stopped during the real-time export" = "即時匯出期間播放被停止"
+"The real-time export could not start: the sound from before has not ended yet. Wait until it is silent and try again." = "無法開始即時匯出：之前的聲音尚未結束。請等到完全靜音後再試一次。"
 "{0} audio dropout(s) happened during the real-time export: listen to the file (a larger buffer size helps)" = "即時匯出期間發生了{0}次音訊中斷：請試聽檔案（加大緩衝區大小會有幫助）"
 "Drag to draw each key's value; right-drag draws a straight line" = "拖曳以繪製每個鍵的值；按右鍵拖曳繪製直線"
 "Note off value" = "音符放開值"

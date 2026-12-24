@@ -296,6 +296,10 @@ public:
     // instances, as before). releaseAfterExport (message thread) lets the engine play again and publishes the song
     // (the units take this song's routes and side inputs back).
     bool holdForExport (int timeoutMs = 3000);
+    // (message thread) the device block in progress has ended; false: not until `until` (Time::getMillisecondCounterHiRes).
+    // Round 192a: what was stopped before the call is stopped for every block after it (the callback marks itself busy
+    // before it reads whether the song plays, both seq_cst).
+    bool waitForBlockEnd (double until) const noexcept;
     void releaseAfterExport();
     bool heldForExport() const noexcept { return exportHold.load (std::memory_order_acquire); }
     // The export engine's side: its rack builds take the hosted plugins (and the Patchers that host plugins) these return
