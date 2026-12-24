@@ -16005,3 +16005,5 @@ countries: kr
 "Waiting for the settings of {0}..." = "{0}의 설정을 기다리는 중..."
 "Waiting for {0} to get ready..." = "{0}이(가) 준비되기를 기다리는 중..."
 "{0} did not get ready, so the export was stopped." = "{0}이(가) 준비되지 않아 내보내기를 중지했습니다."
+"LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again." = "LYNX-bridge32.exe가 다른 버전의 LYNX SHARE에 속합니다. LYNX SHARE를 다시 설치하세요."
+"LYNX SHARE was updated while it was running. Close it and start it again." = "LYNX SHARE가 실행 중에 업데이트되었습니다. 종료한 후 다시 시작하세요."

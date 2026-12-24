@@ -16001,3 +16001,5 @@ countries: tr
 "Waiting for the settings of {0}..." = "{0} ayarları bekleniyor..."
 "Waiting for {0} to get ready..." = "{0} hazır olması bekleniyor..."
 "{0} did not get ready, so the export was stopped." = "{0} hazır olmadı, bu yüzden dışa aktarma durduruldu."
+"LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again." = "LYNX-bridge32.exe, LYNX SHARE'in başka bir sürümüne ait. LYNX SHARE'i yeniden yükleyin."
+"LYNX SHARE was updated while it was running. Close it and start it again." = "LYNX SHARE çalışırken güncellendi. Kapatıp yeniden başlatın."

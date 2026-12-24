@@ -16002,3 +16002,5 @@ countries: nl be
 "Waiting for the settings of {0}..." = "Wachten op de instellingen van {0}..."
 "Waiting for {0} to get ready..." = "Wachten tot {0} klaar is..."
 "{0} did not get ready, so the export was stopped." = "{0} werd niet klaar, dus de export is gestopt."
+"LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again." = "LYNX-bridge32.exe hoort bij een andere versie van LYNX SHARE. Installeer LYNX SHARE opnieuw."
+"LYNX SHARE was updated while it was running. Close it and start it again." = "LYNX SHARE is bijgewerkt terwijl het actief was. Sluit het af en start het opnieuw."

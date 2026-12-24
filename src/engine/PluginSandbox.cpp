@@ -2274,6 +2274,14 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
     trace ("parent: reply " + juce::String ((int) info.isValid()));
     if (! info.isValid() || ! (bool) info["ok"])
     {
+        // round 192a: it refused what it cannot read (SandboxShared.h sandboxFormat): not the plugin's fault, and no crash
+        if (info.isValid() && (int) info["format"] != sandboxFormat)
+        {
+            error = bridged32 ? tr ("LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again.")
+                              : tr ("LYNX SHARE was updated while it was running. Close it and start it again.");
+            crashguard::note (("plugin process of another version: format " + info["format"].toString() + ", " + executable.getFullPathName()).toStdString());
+            return failWith (SandboxFailure::failed);
+        }
         error = info.isValid() ? info["error"].toString() : juce::String::fromUTF8 ("the plugin process did not respond");
         if (info.isValid())
             return failWith (SandboxFailure::failed);

@@ -16175,3 +16175,5 @@ countries: br
 "Waiting for the settings of {0}..." = "Aguardando as configurações de {0}..."
 "Waiting for {0} to get ready..." = "Aguardando {0} ficar pronto..."
 "{0} did not get ready, so the export was stopped." = "{0} não ficou pronto, então a exportação foi interrompida."
+"LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again." = "O LYNX-bridge32.exe é de outra versão do LYNX SHARE. Instale o LYNX SHARE de novo."
+"LYNX SHARE was updated while it was running. Close it and start it again." = "O LYNX SHARE foi atualizado enquanto estava aberto. Feche e abra de novo."

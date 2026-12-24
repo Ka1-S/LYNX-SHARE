@@ -56,11 +56,24 @@ inline void trace (const juce::String& what)
 }
 
 #if JUCE_WINDOWS || LYNX_POSIX_SANDBOX
+// Round 192a: the version of what LYNX and the child share: SharedBlock's layout and the messages. ONE MORE with every change of
+// either: the two may come from different versions (LYNX-bridge32.exe left behind by an older installation; LYNX's own file
+// replaced while it runs), and one must never read the other's block with its own layout. The child looks at the block's first
+// number and refuses one it does not know (SandboxChannel::open); LYNX sees its answer to "open" without this version.
+// 1: LYNX SHARE 0.1.35 and before (said in no message). 2: 0.1.36 (mode and rate no longer in the block; "setUp", "begin"...)
+constexpr int sandboxFormat = 2;
+constexpr std::uint32_t sandboxMagic (int format) noexcept { return format <= 1 ? 0x4C594E58u : 0x4C590000u + (std::uint32_t) format; }
+// (--slowhost191ptest, case M: LYNX_TEST_HOST_FORMAT / LYNX_TEST_LYNX_FORMAT=1 make the child / LYNX an older one)
+inline int sandboxFormatOf (const char* variable)
+{
+    const auto n = juce::SystemStats::getEnvironmentVariable (variable, {}).getIntValue();
+    return n > 0 ? n : sandboxFormat;
+}
+
 // Block shared between LYNX and the child. The parent writes the input and signals `request`; the child
 // processes in place and signals `response`.
 struct SharedBlock
 {
-    static constexpr std::uint32_t magicValue = 0x4C594E58; // "LYNX"
     // (blockChannels, SandboxBuses.h: 128 since issue #478; 2 MB of audio)
     static constexpr int maxChannels = blockChannels, maxFrames = 4096 /* PluginHost::maxBlockSize */, maxMidi = 1024, maxParams = 512, maxTimed = 512;
 
@@ -75,7 +88,7 @@ struct SharedBlock
         float value;
     };
 
-    std::uint32_t magic;
+    std::uint32_t magic; // (sandboxMagic; stays the first field for good)
     std::int32_t frames, channels, midiCount, paramCount, paramOutCount, latency;
     // round 168s (issue #32): the worker resets the plugin before this block when it is set. (The mode and the sample rate
     // came with the block too; since round 192a they are a message, "setUp": they belong to the child's message thread)
@@ -115,6 +128,7 @@ struct SharedBlock
 };
 static_assert (std::atomic<std::uint32_t>::is_always_lock_free && sizeof (std::atomic<std::uint32_t>) == 4, "SharedBlock layout");
 // one layout for the 64-bit LYNX and the 32-bit bridge (x86 MinGW aligns doubles to 8 as x64 does; alignas pins it)
+static_assert (offsetof (SharedBlock, magic) == 0, "SharedBlock: every version finds the other's number");
 static_assert (offsetof (SharedBlock, transport) == 32 && sizeof (SharedBlock::Transport) == 64, "SharedBlock layout");
 static_assert (offsetof (SharedBlock, midi) == 96 && sizeof (SharedBlock::Midi) == 8 && sizeof (SharedBlock::Param) == 8, "SharedBlock layout");
 
@@ -210,13 +224,14 @@ public:
        #endif
         shared = &posix->block;
        #endif
-        shared->magic = SharedBlock::magicValue;
+        shared->magic = sandboxMagic (sandboxFormatOf ("LYNX_TEST_LYNX_FORMAT"));
         return true;
     }
 
-    // child: opens the parent's objects
-    bool open (const juce::String& base)
+    // child: opens the parent's objects; `otherVersion`: they are there, but not of this version (nothing in them was read)
+    bool open (const juce::String& base, bool& otherVersion)
     {
+        otherVersion = false;
         name = base;
        #if JUCE_WINDOWS
         mapping = OpenFileMappingW (FILE_MAP_ALL_ACCESS, FALSE, wide (objectName ("-mem")).c_str());
@@ -241,7 +256,8 @@ public:
             return false;
        #endif
        #endif
-        return shared != nullptr && shared->magic == SharedBlock::magicValue;
+        otherVersion = shared != nullptr && shared->magic != sandboxMagic (sandboxFormatOf ("LYNX_TEST_HOST_FORMAT"));
+        return shared != nullptr && ! otherVersion;
     }
 
     // parent, once the child has mapped the block: the name is no longer needed (nothing left in /dev/shm if LYNX dies)

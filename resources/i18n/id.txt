@@ -16008,3 +16008,5 @@ countries: id
 "Waiting for the settings of {0}..." = "Menunggu pengaturan {0}..."
 "Waiting for {0} to get ready..." = "Menunggu {0} siap..."
 "{0} did not get ready, so the export was stopped." = "{0} tidak siap, jadi ekspor dihentikan."
+"LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again." = "LYNX-bridge32.exe berasal dari versi LYNX SHARE yang lain. Instal ulang LYNX SHARE."
+"LYNX SHARE was updated while it was running. Close it and start it again." = "LYNX SHARE diperbarui saat sedang berjalan. Tutup lalu jalankan lagi."

@@ -16001,3 +16001,5 @@ countries: tw hk mo
 "Waiting for the settings of {0}..." = "正在等待 {0} 的設定..."
 "Waiting for {0} to get ready..." = "正在等待 {0} 就緒..."
 "{0} did not get ready, so the export was stopped." = "{0} 未能就緒，因此已停止匯出。"
+"LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again." = "LYNX-bridge32.exe 來自另一個版本的 LYNX SHARE。請重新安裝 LYNX SHARE。"
+"LYNX SHARE was updated while it was running. Close it and start it again." = "LYNX SHARE 在執行時被更新。請關閉後重新啟動。"

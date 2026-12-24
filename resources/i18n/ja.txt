@@ -16005,3 +16005,5 @@ countries: jp
 "Waiting for the settings of {0}..." = "{0} の設定を待っています..."
 "Waiting for {0} to get ready..." = "{0} の準備ができるのを待っています..."
 "{0} did not get ready, so the export was stopped." = "{0} の準備ができなかったため、書き出しを中止しました。"
+"LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again." = "LYNX-bridge32.exe は別のバージョンの LYNX SHARE のものです。LYNX SHARE をインストールし直してください。"
+"LYNX SHARE was updated while it was running. Close it and start it again." = "LYNX SHARE は実行中に更新されました。いったん終了して、もう一度起動してください。"

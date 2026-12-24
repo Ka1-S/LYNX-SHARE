@@ -799,14 +799,19 @@ void SandboxSlot::handle (const juce::ValueTree& message)
 juce::ValueTree SandboxSlot::open (const juce::ValueTree& message, bool alone)
 {
     juce::ValueTree reply ("opened");
+    if (const auto format = sandboxFormatOf ("LYNX_TEST_HOST_FORMAT"); format > 1) // (an older one says none)
+        reply.setProperty ("format", format, nullptr);
     auto fail = [&] (const juce::String& why) {
         reply.setProperty ("error", why, nullptr);
         return reply;
     };
 
     const auto base = message["shm"].toString();
-    if (! channel.open (base))
-        return fail ("shared memory unavailable");
+    auto otherVersion = false;
+    if (! channel.open (base, otherVersion)) // (an older LYNX shows this text as it is; this one has its own, PluginSandbox.cpp)
+        return fail (! otherVersion ? "shared memory unavailable"
+                     : sizeof (void*) == 4 ? "LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again."
+                                           : "LYNX SHARE was updated while it was running. Close it and start it again.");
     shared = channel.block();
     const OpenReporter reporter (*shared, alone); // (round 191p: until the plugin is open)
 
