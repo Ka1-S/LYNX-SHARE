@@ -16002,3 +16002,5 @@ countries: ru by kz
 "No effect: Filter+ plays {0} on this filter" = "Не действует: Фильтр+ использует {0} для этого фильтра"
 "No effect: the Clean circuit has no drive" = "Не действует: в схеме «Чистый» нет драйва"
 "No effect with this filter type" = "Не действует с этим типом фильтра"
+"No effect while Unison is None" = "Не действует, пока для унисона выбрано «Нет»"
+"No effect: Unison+ sets {0} voices" = "Не действует: Унисон+ задаёт число голосов {0}"

@@ -16001,3 +16001,5 @@ countries: fr be ch ca lu
 "No effect: Filter+ plays {0} on this filter" = "Sans effet : Filtre+ applique {0} à ce filtre"
 "No effect: the Clean circuit has no drive" = "Sans effet : le circuit Net n'a pas de drive"
 "No effect with this filter type" = "Sans effet avec ce type de filtre"
+"No effect while Unison is None" = "Sans effet tant que l'Unisson est sur Aucun"
+"No effect: Unison+ sets {0} voices" = "Sans effet : Unisson+ impose {0} voix"

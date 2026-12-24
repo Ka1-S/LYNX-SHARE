@@ -16001,3 +16001,5 @@ countries: tr
 "No effect: Filter+ plays {0} on this filter" = "Etkisi yok: Filtre+ bu filtrede {0} kullanıyor"
 "No effect: the Clean circuit has no drive" = "Etkisi yok: Clean devresinde drive yok"
 "No effect with this filter type" = "Bu filtre türünde etkisi yok"
+"No effect while Unison is None" = "Unison Yok iken etkisi yok"
+"No effect: Unison+ sets {0} voices" = "Etkisi yok: Unison+ {0} ses ayarlıyor"

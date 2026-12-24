@@ -16008,3 +16008,5 @@ countries: id
 "No effect: Filter+ plays {0} on this filter" = "Tanpa efek: Filter+ memakai {0} pada filter ini"
 "No effect: the Clean circuit has no drive" = "Tanpa efek: circuit Clean tidak punya drive"
 "No effect with this filter type" = "Tanpa efek pada jenis filter ini"
+"No effect while Unison is None" = "Tanpa efek selama Unison Tidak ada"
+"No effect: Unison+ sets {0} voices" = "Tanpa efek: Unison+ mengatur {0} suara"

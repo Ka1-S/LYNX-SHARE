@@ -16002,3 +16002,5 @@ countries: cn sg
 "No effect: Filter+ plays {0} on this filter" = "无效果：滤波器+在此滤波器上使用 {0}"
 "No effect: the Clean circuit has no drive" = "无效果：Clean 电路没有驱动"
 "No effect with this filter type" = "此滤波器类型下无效果"
+"No effect while Unison is None" = "齐奏为“无”时无效果"
+"No effect: Unison+ sets {0} voices" = "无效果：齐奏+将发声数设为 {0}"

@@ -16005,3 +16005,5 @@ countries: jp
 "No effect: Filter+ plays {0} on this filter" = "効果なし: このフィルターではフィルター+の{0}が動作中"
 "No effect: the Clean circuit has no drive" = "効果なし: クリーンのサーキットにはドライブがありません"
 "No effect with this filter type" = "このフィルタータイプでは効果がありません"
+"No effect while Unison is None" = "ユニゾンが「なし」の間は効果がありません"
+"No effect: Unison+ sets {0} voices" = "効果なし: ユニゾン+がボイス数を{0}に設定しています"

@@ -224,6 +224,17 @@ struct Page
                                                                                                                   : tr ("No effect with this filter type");
             return own ? tr ("No effect: Filter+ plays {0} on this filter", { tr (u8 (w::paramText (w::extBase + w::ext::filterType, f.xtype))) }) : juce::String();
         }
+        const auto rests = [this] { return (int) std::lround (value (w::unisonMode)) == w::unisonNone; };
+        const auto unisonPlus = index - w::extBase;
+        if (unisonPlus == w::ext::unisonBlend || unisonPlus == w::ext::unisonWidth || unisonPlus == w::ext::unisonStack)
+            return rests() ? tr ("No effect while Unison is None") : juce::String(); // (its Voices switch Unison on)
+        if (index == w::unisonVoices || index == w::unisonAmount)
+        {
+            if (rests())
+                return live ? juce::String() : tr ("No effect while Unison is None"); // (the card keeps Live's look)
+            const auto count = plusLive() ? (int) std::lround (xv (w::ext::unisonCount)) : 0;
+            return index == w::unisonVoices && count >= 2 ? tr ("No effect: Unison+ sets {0} voices", { juce::String (std::min (count, w::maxUnison)) }) : juce::String();
+        }
         return {};
     }
     // the colours of the control of `index`

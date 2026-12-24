@@ -16001,3 +16001,5 @@ countries: tw hk mo
 "No effect: Filter+ plays {0} on this filter" = "無效果：濾波器+在此濾波器上使用 {0}"
 "No effect: the Clean circuit has no drive" = "無效果：Clean 電路沒有驅動"
 "No effect with this filter type" = "此濾波器類型下無效果"
+"No effect while Unison is None" = "齊奏為「無」時無效果"
+"No effect: Unison+ sets {0} voices" = "無效果：齊奏+將發聲數設為 {0}"
