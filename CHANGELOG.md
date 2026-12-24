@@ -842,6 +842,8 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
   reproduced with the reporter's layout, so nothing was changed yet; `LYNX --displayreport <file>` helps find it.
 - The export freeze with a plugin window open on Linux (#517) was not reproduced in more than 30 runs; the backup and
   the freeze report's export steps help to find it.
+- When an export starts or the sample rate changes, a plugin in a process of its own is still set up again on its audio
+  thread; no freeze from it has been seen, and 0.1.36 changes it.
 - With a denominator of 8 or 16 (#504), bars, the metronome and the play head follow it, but the Piano roll's and
   Playlist's beat lines stay on quarter notes.
 - Live's "Sample Reference.als" saved as a .lynx project and opened again still reads all its samples while it opens

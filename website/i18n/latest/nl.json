@@ -28,5 +28,6 @@
 "u.0.1.35.f8": "<strong>Trage plugins in een apart proces</strong> krijgen meer tijd bij het laden, bij het opslaan en na een hapering tijdens het afspelen, en LYNX zegt welke plugininstellingen niet zijn opgeslagen in plaats van stilletjes de oude te houden.",
 "u.0.1.35.f9": "<strong>Tempowisselingen</strong>: aangehouden noten worden daar niet meer afgekapt, en de tempoweergave volgt de tempo-automatisering. De knoppen in het Channel rack draaien tijdens het slepen ook mee als het opzij is gescrold.",
 "u.0.1.35.f10": "<strong>Een nieuwe 3x Osc heeft zijn regelaars zonder FL Studio</strong> (#544): hij opende als een lege pagina. Hij begint nu zoals die van FL, en oudere projecten klinken als voorheen.",
+"u.0.1.35.f11": "<strong>Plugins in een apart proces</strong> verliezen op Linux en macOS niet meer af en toe de verbinding terwijl ze grote instellingen doorgeven; dat leek op een crash van de plugin en de laatste wijzigingen gingen verloren. Op elk systeem behoudt een plugin waarvan de instellingen niet konden worden gelezen de laatst bekende in het project.",
 "u.0.1.35.k0": "Pop-upmenu's op GNOME Wayland met gemengde fractionele schalen (#530) en het bevriezen van de export met een open pluginvenster op Linux (#517) zijn nog niet gereproduceerd."
 }

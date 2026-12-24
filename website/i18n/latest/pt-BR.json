@@ -28,5 +28,6 @@
 "u.0.1.35.f8": "<strong>Plugins lentos em um processo separado</strong> têm mais tempo ao carregar, ao salvar e depois de uma travada durante a reprodução, e o LYNX diz quais configurações de plugins não foram salvas em vez de manter as antigas sem avisar.",
 "u.0.1.35.f9": "<strong>Mudanças de tempo</strong>: as notas sustentadas não são mais cortadas nesses pontos, e o visor de tempo segue a automação do tempo. Os botões do Channel rack giram enquanto você arrasta também com ele rolado para o lado.",
 "u.0.1.35.f10": "<strong>Um 3x Osc novo tem seus controles sem o FL Studio</strong> (#544): ele abria como uma página vazia. Agora começa como o do FL, e projetos antigos soam como antes.",
+"u.0.1.35.f11": "<strong>Plugins em um processo separado</strong> no Linux e no macOS não perdem mais a conexão de vez em quando ao entregar configurações grandes; parecia uma falha do plugin, e as últimas alterações dele se perdiam. Em todos os sistemas, um plugin cujas configurações não puderam ser lidas mantém no projeto as últimas conhecidas.",
 "u.0.1.35.k0": "Os menus pop-up no GNOME Wayland com escalas fracionárias mistas (#530) e o congelamento da exportação com uma janela de plugin aberta no Linux (#517) ainda não foram reproduzidos."
 }
