@@ -1454,16 +1454,18 @@ public:
             fSlope[(std::size_t) k]->setBounds (x + 55, 3, 18, 16);
             fCircuit[(std::size_t) k]->setBounds (x + 74, 3, 40, 16);
         }
-        filters.setBounds (filterArea.getX() + 2, 22, filterArea.getWidth() - 4, 70);
-        routing->setBounds (filterArea.getX() + 6, 94, 70, 15);
+        // (round 192c: LYNX's look has Drive and Morph under the picture, each filter's at its own side of the routing; they
+        // were 0 px high before. The card keeps Live's: neither shows there on the Clean circuit [SHOT 190ja live-wt-*])
+        filters.setBounds (filterArea.getX() + 2, 22, filterArea.getWidth() - 4, page.live ? 70 : 56);
+        routing->setBounds (page.live ? juce::Rectangle<int> (filterArea.getX() + 6, 94, 70, 15) : juce::Rectangle<int> (filterArea.getX() + 82, 93, 70, 15));
         fRes[0]->setBounds (filterArea.getX() + 2, 112, 44, h - 114);
         fFreq[0]->setBounds (filterArea.getX() + 46, 112, 66, h - 114);
         fFreq[1]->setBounds (filterArea.getX() + 120, 112, 66, h - 114);
         fRes[1]->setBounds (filterArea.getX() + 188, 112, 44, h - 114);
         for (int k = 0; k < 2; ++k)
         {
-            fDrive[(std::size_t) k]->setBounds (filterArea.getX() + 80 + k * 76, 92, 36, 0); // (shown in the value menus / automation; folded here)
-            fMorph[(std::size_t) k]->setBounds (filterArea.getX() + 120 + k * 60, 92, 36, 0);
+            fDrive[(std::size_t) k]->setBounds (filterArea.getX() + 2 + k * 152, 80, 38, page.live ? 0 : 28);
+            fMorph[(std::size_t) k]->setBounds (filterArea.getX() + 42 + k * 152, 80, 38, page.live ? 0 : 28);
         }
         // global column
         volume->setBounds (globalArea.getX() + 2, 2, 66, 28);
