@@ -1773,7 +1773,7 @@ public:
             page.set (i, page.value (i) > 0.5 ? 0.0 : 1.0);
         });
         lfoRetrig->setTooltip (tr ("Retrigger: the LFO restarts with every note"));
-        lfoAttack = ctl (w::lfoBase (0) + w::lfo::attack, K::box, {}, Curve::time);
+        lfoAttack = ctl (w::lfoBase (0) + w::lfo::attack, K::box, page.live ? juce::String() : tr ("Attack"), Curve::time);
         envLoop = menu (Menu::of (page, [this] { return w::envBase (std::min (page.source, 2)) + w::env::loopMode; }));
         globalTime = ctl (w::timeScale, K::box, tr ("Time"));
         globalAmount = ctl (w::modAmount, K::box, tr ("Amount"));
@@ -2012,7 +2012,7 @@ private:
         // LFO: shape, rate (or sync rate), amount, shaping ("Morph"), phase offset; attack, sync, retrigger
         const auto lb = w::lfoBase (std::max (0, page.source - 3));
         lfoShape->setVisible (lfo);
-        lfoShape->setBounds (x + 6, h - 30, 66, 14);
+        lfoShape->setBounds (x + 6, page.live ? h - 30 : h - 44, 66, 14);
         const bool synced = page.value (lb + w::lfo::sync) > 0.5;
         const int lfoParams[4] { synced ? w::lfo::syncedRate : w::lfo::rate, w::lfo::amount, w::lfo::shaping, w::lfo::phase };
         static const char* lfoCaps[4] { "Rate", "Amount", "Morph", "Offset" };
@@ -2026,7 +2026,8 @@ private:
         }
         lfoAttack->setVisible (lfo);
         lfoAttack->setSourceIndex (lb + w::lfo::attack);
-        lfoAttack->setBounds (x + wdt - 150, y + 36, 58, 14);
+        // (round 192c: LYNX's look has it in the row with its name; the card as before, a bare time over the picture)
+        lfoAttack->setBounds (page.live ? juce::Rectangle<int> (x + wdt - 150, y + 36, 58, 14) : juce::Rectangle<int> (x + 6, h - 30, 66, 28));
         lfoSync->setVisible (lfo);
         lfoSync->setBounds (x + wdt - 88, y + 36, 40, 14);
         lfoRetrig->setVisible (lfo);
