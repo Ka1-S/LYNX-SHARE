@@ -499,6 +499,7 @@ void clapLiveLatency (const clap_plugin_entry_t* clapEntry, const Entry& entry)
     if (move.param < 0)
         return;
     RawClapHost::noTimers = true;
+    const juce::ScopeGuard back { [] { RawClapHost::noTimers = false; } };
     RawClapHost host;
     const auto* factory = static_cast<const clap_plugin_factory_t*> (clapEntry->get_factory (CLAP_PLUGIN_FACTORY_ID));
     const auto* plugin = factory != nullptr ? factory->create_plugin (factory, &host.host, entry.clapId) : nullptr;
@@ -574,7 +575,6 @@ void clapLiveLatency (const clap_plugin_entry_t* clapEntry, const Entry& entry)
     plugin->stop_processing (plugin);
     plugin->deactivate (plugin);
     plugin->destroy (plugin);
-    RawClapHost::noTimers = false;
 }
 
 void clapStateLoadIsSilent (const juce::File& file, const Entry& entry)

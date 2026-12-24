@@ -75,7 +75,11 @@ public:
         plugin.reset = [] (const clap_plugin_t* p) { self (p)->processor->reset(); };
         plugin.process = [] (const clap_plugin_t* p, const clap_process_t* process) { return self (p)->process (*process); };
         plugin.get_extension = [] (const clap_plugin_t* p, const char* id) { return self (p)->extension (id); };
-        plugin.on_main_thread = [] (const clap_plugin_t*) {};
+        plugin.on_main_thread = [] (const clap_plugin_t* p) {
+            self (p)->callbackAsked = false;
+            if (auto* l = self (p)->liveLatency)
+                l->tellLatency(); // (audioProcessorChanged asks for the restart)
+        };
     }
 
     ~ClapPlugin() override
@@ -98,6 +102,7 @@ private:
     {
         runtime = std::make_unique<JuceRuntime>();
         processor.reset (makeProcessor (entry));
+        liveLatency = dynamic_cast<LiveLatency*> (processor.get());
         processor->addListener (this);
         parameters = processor->getParameters();
         pending = std::make_unique<std::atomic<bool>[]> ((std::size_t) parameters.size());
@@ -108,6 +113,7 @@ private:
        #if JUCE_LINUX || JUCE_BSD
         if (hostTimer != nullptr && hostTimer->register_timer != nullptr)
             hostTimer->register_timer (host, 16, &timerId);
+        timersRun = timerId != CLAP_INVALID_ID;
        #endif
         return true;
     }
@@ -240,6 +246,10 @@ private:
             juce::AudioBuffer<float> buffer (outs, 2, frames);
             processor->processBlock (buffer, midi);
         }
+        // round 192a: the latency moved with a setting. The processor's own timer sees it; in a Linux host without timer
+        // support nothing runs that, so the main thread is asked for (any thread may), once at a time
+        if (! timersRun && liveLatency != nullptr && liveLatency->latencyMoved() && ! callbackAsked.exchange (true))
+            host->request_callback (host);
         return entry.instrument ? CLAP_PROCESS_CONTINUE : CLAP_PROCESS_CONTINUE_IF_NOT_QUIET;
     }
 
@@ -478,6 +488,9 @@ private:
     const clap_host_latency_t* hostLatency = nullptr;
     const clap_host_state_t* hostState = nullptr;
     std::atomic<bool> active { false }, activating { false };
+    LiveLatency* liveLatency = nullptr;   // (the processor's own side, round 192a)
+    std::atomic<bool> callbackAsked { false };
+    bool timersRun = true;
     std::atomic<int> toldLatency { 0 }; // (what the host last read or was told)
     bool loadingState = false; // (main thread: state load in progress)
     const clap_host_timer_support_t* hostTimer = nullptr;

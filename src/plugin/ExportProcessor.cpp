@@ -4,6 +4,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <optional>
 #include <vector>
 
 #include "core/EffectPresets.h"
@@ -109,7 +110,9 @@ public:
 
 class ExportEditor;
 
-class ExportProcessor final : public juce::AudioProcessor
+class ExportProcessor final : public juce::AudioProcessor,
+                              public LiveLatency,
+                              private juce::Timer
 {
 public:
     explicit ExportProcessor (const Entry& e)
@@ -186,11 +189,43 @@ public:
         // round 188b
         shape = RackState {};
         publish();
-        setLatencySamples (currentLatency());
+        played.store (nullptr, std::memory_order_relaxed);
+        // (round 192a: a new engine knows its latency only after its first block, some not before it has the host's values; a
+        // restart that the latency itself asked for must not start from the old number again)
+        tell (learnedHere() ? learned->latency : currentLatency());
+        if (! entry.instrument)
+            startTimerHz (5);
         resetWanted.store (true, std::memory_order_relaxed);
     }
 
-    void releaseResources() override {}
+    void releaseResources() override { stopTimer(); }
+
+    // ---- round 192a: LiveLatency
+    bool latencyMoved() const noexcept override { return moved.load (std::memory_order_relaxed); }
+    void tellLatency() override
+    {
+        auto latency = 0;
+        {
+            const juce::ScopedLock sl (songLock);
+            const auto effect = runningEffect();
+            // (an engine that has not played yet does not know; nothing is told of it)
+            if (effect == nullptr || rate <= 0.0 || played.load (std::memory_order_relaxed) != effect.get())
+                return;
+            latency = effect->latencySamples();
+            const auto now = juce::Time::getMillisecondCounter();
+            if (latency == told.load (std::memory_order_relaxed) || latency != seen)
+            {
+                seen = latency;
+                seenAt = now;
+                return;
+            }
+            if (now - seenAt < 150) // (a setting still on the move: every new number may restart the plugin in the host)
+                return;
+            learned = Learned { slotNow(), rate, latency };
+            publish(); // (the plan of what runs beside the engine counts its latency, as the app's rack does)
+        }
+        tell (latency); // (outside songLock: the host may answer at once)
+    }
 
     void reset() override { resetWanted.store (true, std::memory_order_relaxed); }
 
@@ -228,7 +263,9 @@ public:
             showValues();
             if (rate > 0.0)
             {
-                if (! entry.instrument)
+                if (! entry.instrument && learnedHere()) // (round 192a)
+                    latency = learned->latency;
+                else if (! entry.instrument)
                 {
                     // what a new engine of this state has at the prepared rate: a running one of the same kind and engine
                     // revision is kept by the build below and learns its new latency only in its next block. With another
@@ -245,7 +282,7 @@ public:
         // Round 191o: a state may bring another latency (a lookahead setting; an engine revision: Timeprism of 0.1.34 has
         // 4096 samples, of 0.1.35 5120), and a host that restores it after prepareToPlay kept compensating the old one.
         // Outside songLock, as the host may answer at once; JUCE tells nobody when the number is the same.
-        setLatencySamples (latency);
+        tell (latency);
         editorDirty.store (true, std::memory_order_relaxed);
         return true;
     }
@@ -281,8 +318,10 @@ public:
                 p->endChangeGesture();
             }
         if (rebuild)
+        {
             publish();
-        setLatencySamples (currentLatency());
+            tell (currentLatency());
+        } // (else the engine takes the values with its next block: tellLatency)
     }
 
     bool takeEditorDirty() noexcept { return editorDirty.exchange (false, std::memory_order_relaxed); }
@@ -336,6 +375,24 @@ public:
     juce::CriticalSection songLock;
 
 private:
+    void timerCallback() override { tellLatency(); }
+    void tell (int latency)
+    {
+        told.store (latency, std::memory_order_relaxed);
+        setLatencySamples (latency);
+    }
+
+    // the slot with the values the host has set (songLock held)
+    EffectSlot slotNow()
+    {
+        auto s = slot();
+        for (auto* p : params)
+            s.params[(std::size_t) p->engineIndex] = p->getValue();
+        return s;
+    }
+    // the latency the engine turned out to have with the settings it has now
+    bool learnedHere() { return learned && learned->rate == rate && learned->slot == slotNow(); }
+
     void add (Parameter* p)
     {
         params.push_back (p);
@@ -411,6 +468,19 @@ private:
     std::vector<float> sent; // what the instrument last got (audio thread)
     juce::AudioBuffer<float> inputs, sideInputs;
     std::atomic<bool> resetWanted { false }, editorDirty { false };
+    // round 192a: the latency while it plays
+    struct Learned
+    {
+        EffectSlot slot;
+        double rate = 0.0;
+        int latency = 0;
+    };
+    std::optional<Learned> learned;               // (songLock)
+    int seen = -1;                                // (songLock) the number last looked at, and since when it is that
+    juce::uint32 seenAt = 0;
+    std::atomic<int> told { 0 };                  // what the host has
+    std::atomic<const Effect*> played { nullptr }; // the engine of the last block (compared, never used)
+    std::atomic<bool> moved { false };
 };
 
 float Parameter::getValueForText (const juce::String& text) const
@@ -562,6 +632,12 @@ void ExportProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         renderer->setSlotParamsOverride (&live, insertTrack, 0);
         renderer->setMetronomeInput (inputs.getReadPointer (0), inputs.getReadPointer (1), insertTrack);
         renderer->process (state, playing, quarters * lynx::ppq, numSamples, buffer.getWritePointer (0), buffer.getWritePointer (1), &liveEvents);
+        if (state->effects.size() > (std::size_t) insertTrack && ! state->effects[(std::size_t) insertTrack].empty()) // (round 192a: LiveLatency)
+            if (const auto* effect = state->effects[(std::size_t) insertTrack][0].get(); effect != nullptr)
+            {
+                played.store (effect, std::memory_order_relaxed);
+                moved.store (effect->latencySamples() != told.load (std::memory_order_relaxed), std::memory_order_relaxed);
+            }
     }
     for (int c = 2; c < buffer.getNumChannels(); ++c)
         buffer.clear (c, 0, numSamples);
@@ -640,6 +716,7 @@ juce::AudioProcessorEditor* ExportProcessor::createEditor() { return new ExportE
 
 ExportProcessor::~ExportProcessor()
 {
+    stopTimer();
     // the last instance empties the UI's static image caches while JUCE still runs (ui/ImageCaches.h): freed later, at
     // DLL unload, their Direct2D device deadlocks in the graphics driver (FL Studio hung on exit, round 180b)
     if (--liveInstances == 0 && juce::MessageManager::existsAndIsCurrentThread())

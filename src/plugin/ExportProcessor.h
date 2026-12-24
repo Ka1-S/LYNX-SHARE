@@ -13,4 +13,13 @@ juce::AudioProcessor* makeProcessor (const Entry& entry);
 juce::AudioProcessor* makeProcessorAt (int catalogIndex); // the VST3 entry declares this one itself
 // setStateInformation with its answer: false = not a state of this plugin (nothing changed)
 bool loadState (juce::AudioProcessor& processor, const void* data, int size);
+
+// Round 192a: a latency that changed while the plugin plays (a setting moved by the host or in the editor). The processor
+// looks for it five times a second and tells its host, on the message thread. For a host that runs no timers for it:
+struct LiveLatency
+{
+    virtual ~LiveLatency() = default;
+    virtual bool latencyMoved() const noexcept = 0; // the last block played with another latency than the host was told (audio thread)
+    virtual void tellLatency() = 0;                 // tells it, once it has stayed the same for a moment (message thread)
+};
 } // namespace lynx::plugexport
