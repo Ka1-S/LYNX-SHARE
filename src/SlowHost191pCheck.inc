@@ -1476,6 +1476,8 @@
             auto* x11 = dlopen ("libX11.so.6", RTLD_NOW);
             auto motion = xtst != nullptr ? (int (*) (void*, int, int, int, unsigned long)) dlsym (xtst, "XTestFakeMotionEvent") : nullptr;
             auto press = xtst != nullptr ? (int (*) (void*, unsigned int, int, unsigned long)) dlsym (xtst, "XTestFakeButtonEvent") : nullptr;
+            auto key = xtst != nullptr ? (int (*) (void*, unsigned int, int, unsigned long)) dlsym (xtst, "XTestFakeKeyEvent") : nullptr;
+            auto keycode = x11 != nullptr ? (unsigned char (*) (void*, unsigned long)) dlsym (x11, "XKeysymToKeycode") : nullptr;
             auto openDisplay = x11 != nullptr ? (void* (*) (const char*)) dlsym (x11, "XOpenDisplay") : nullptr;
             auto closeDisplay = x11 != nullptr ? (int (*) (void*)) dlsym (x11, "XCloseDisplay") : nullptr;
             auto flush = x11 != nullptr ? (int (*) (void*)) dlsym (x11, "XFlush") : nullptr;
@@ -1495,11 +1497,74 @@
                 click (button.getCentre());
                 check ("L a click on it is", ui::noticeActionClicked ("plugin.loading"));
                 check ("L ... once", ! ui::noticeActionClicked ("plugin.loading"));
+                // Esc is the same, in whatever LYNX window the keys go to; what else was typed stays for later
+                juce::Component focused;
+                focused.setSize (200, 100);
+                focused.setTopLeftPosition (700, 100);
+                focused.setWantsKeyboardFocus (true);
+                focused.addToDesktop (0);
+                focused.setVisible (true);
+                focused.toFront (true);
+                focused.grabKeyboardFocus();
+                for (int i = 0; i < 20; ++i)
+                {
+                    for (int k = 0; k < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++k) {}
+                    juce::Thread::sleep (10);
+                }
+                const auto typeKey = [&] (unsigned long symbol) {
+                    const auto code = keycode (display, symbol);
+                    key (display, code, 1, 0);
+                    key (display, code, 0, 0);
+                    flush (display);
+                    juce::Thread::sleep (200);
+                };
+                if (key != nullptr && keycode != nullptr && focused.hasKeyboardFocus (false))
+                {
+                    typeKey ('a');
+                    check ("L another key is not a Cancel", ! ui::noticeActionClicked ("plugin.loading"));
+                    typeKey (0xff1b); // (XK_Escape)
+                    check ("L Esc is a Cancel, also after another key", ui::noticeActionClicked ("plugin.loading"));
+                    check ("L ... once (Esc)", ! ui::noticeActionClicked ("plugin.loading"));
+                }
+                else
+                    check ("L the keys go to a LYNX window", false);
                 closeDisplay (display);
                 return;
             }
            #endif
             log << "info L the click itself: not checked here\n";
+        }
+
+        // ---- M (round 192a): LYNX and the plugin's process are not of the same version --------------------------------------
+        // LYNX-bridge32.exe left behind by an older installation, or LYNX's own file replaced while it runs (Linux, macOS). What
+        // the two share in memory has another layout then: neither side may read it, and the user is told what to do.
+        void otherVersion()
+        {
+            using namespace lynx;
+            const juce::ScopeGuard back { [] {
+                env ("LYNX_TEST_HOST_FORMAT", {});
+                env ("LYNX_TEST_LYNX_FORMAT", {});
+                finishSandboxTeardowns (30000);
+            } };
+            const auto deaths = pluginSandboxDeathCount();
+            // (1: as LYNX SHARE 0.1.35 and before did it)
+            for (const auto* older : { "LYNX_TEST_HOST_FORMAT", "LYNX_TEST_LYNX_FORMAT" })
+            {
+                const auto what = "M " + juce::String (older == juce::String ("LYNX_TEST_HOST_FORMAT") ? "an older plugin process: " : "an older LYNX SHARE: ");
+                env (older, "1");
+                juce::String error;
+                auto failure = SandboxFailure::none;
+                const auto start = juce::Time::getMillisecondCounter();
+                const auto p = createSandboxedPlugin (*type, 48000.0, 512, stateOf (0, 0, 0, 0.2), error, {}, &failure);
+                const auto took = msSince (start);
+                env (older, {});
+                check (what + "the plugin is refused at once", p == nullptr && failure == SandboxFailure::failed && took < 10000.0,
+                       juce::String (took, 0) + " ms");
+                check (what + "the user reads what to do", error.contains ("Close it and start it again"), error);
+            }
+            check ("M nobody is told that a plugin crashed", pluginSandboxDeathCount() == deaths);
+            juce::String error;
+            check ("M the same version loads it", createSandboxedPlugin (*type, 48000.0, 512, stateOf (0, 0, 0, 0.2), error) != nullptr, error);
         }
 
         // ---- J (round 192a): a plugin set up again in its process (an export's start and end, another sample rate) ---------
@@ -2213,6 +2278,8 @@
                 valuesAfterLoad();
             if (wanted ("L"))
                 cancelInLine();
+            if (wanted ("M"))
+                otherVersion();
             if (wanted ("P"))
                 frozenHost();
             if (wanted ("Bnative"))

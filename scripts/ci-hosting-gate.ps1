@@ -53,7 +53,7 @@ $cases = @(
     # Round 192a, H: a process LYNX is done with ends, whatever its plugin does; I: up to 20 plugins in one process; J: a plugin
     # set up again (an export's start and end, another sample rate) on its process's message thread; K: the values shown after a load; L: Cancel while a new plugin waits for its turn in its group's process
     @{ Name = 'slow-plugin'; Args = @('--slowhost191ptest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'A,C,D,G') }
-    @{ Name = 'plugin-process'; Args = @('--slowhost191ptest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'H,I,J,K,L'); Env = @{ LYNX_TEST_SYNTH_VST3 = $synthVst3 } }
+    @{ Name = 'plugin-process'; Args = @('--slowhost191ptest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'H,I,J,K,L,M'); Env = @{ LYNX_TEST_SYNTH_VST3 = $synthVst3 } }
     @{ Name = 'held-notes'; Args = @('--slowhost191ptest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'B512') }
     # round 191d (NOTES-SWEEP C12, QUALITY-SCORECARD gap: issue #450's class): a VST2 with 8 programs, each program set
     # between blocks while a note plays, then programs changed on the message thread while an audio thread plays. The report
