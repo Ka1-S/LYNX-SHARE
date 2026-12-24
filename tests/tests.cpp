@@ -18290,6 +18290,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issues190ftTests.inc"
 #include "FlFacts190gwTests.inc"
 #include "Flvsti190fwTests.inc"
+#include "HostEnd192aTests.inc"
 #include "Stability190ggTests.inc"
 #include "StemPass190gjTests.inc"
 #include "Small190ghTests.inc"

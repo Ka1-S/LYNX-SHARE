@@ -1,6 +1,10 @@
 #include "engine/SandboxWorker.h"
 
+#include <atomic>
+#include <chrono>
+#include <cstdlib>
 #include <map>
+#include <mutex>
 #include <thread>
 #include <vector>
 #include <optional>
@@ -8,6 +12,8 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 
 #include "core/Denormals.h"
+#include "core/HostEnd.h"
+#include "core/HostQueue.h"
 #include "platform/NativeEmbed.h"
 #include "platform/PowerThrottling.h"
 #include "engine/OwnActivity.h"
@@ -177,6 +183,122 @@ void applyFloatMode() noexcept
 }
 
 class SandboxWorker;
+
+// Round 192a (core/HostEnd.h): this process ends when LYNX is done with it, whatever a plugin does. The thread runs from the
+// start to the last moment (also through the app's own shutdown), so it and what it needs are never destroyed. It takes no
+// lock and allocates nothing: the plugin that hangs may hold any of them. It ends the process without a word in the log, for
+// the same reason; LYNX does not need one, it asked for it.
+class EndGuard
+{
+public:
+    static EndGuard& get()
+    {
+        static auto* g = new EndGuard();
+        return *g;
+    }
+
+    void start()
+    {
+       #if ! JUCE_WINDOWS
+        parent = ::getppid();
+       #endif
+        try
+        {
+            std::thread ([this] { run(); }).detach();
+        }
+        catch (...) {} // (no thread to be had: as before; LYNX itself ends a process that stays)
+    }
+
+    // the process is to end (the first call counts; any thread)
+    void ask() noexcept
+    {
+        std::uint32_t none = 0;
+        askedAt.compare_exchange_strong (none, stamp());
+    }
+    bool lynxIsGone() const noexcept { return gone.load(); }
+
+    // Windows, LYNX's first message: there a process does not see that its parent ended
+    void lynxIs (int pid)
+    {
+       #if JUCE_WINDOWS
+        const auto h = OpenProcess (SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD) pid);
+        FILETIME theirs {}, ours {}, unused1 {}, unused2 {}, unused3 {};
+        if (h != nullptr && GetProcessTimes (h, &theirs, &unused1, &unused2, &unused3)
+            && GetProcessTimes (GetCurrentProcess(), &ours, &unused1, &unused2, &unused3) && CompareFileTime (&theirs, &ours) <= 0)
+        {
+            if (const auto before = lynx.exchange (h); before != nullptr)
+                CloseHandle (before);
+        }
+        else if (h != nullptr)
+            CloseHandle (h);
+       #else
+        juce::ignoreUnused (pid);
+       #endif
+    }
+
+    // while the message thread saves or loads a plugin's state
+    class InState
+    {
+    public:
+        InState() noexcept : before (get().stateSince.exchange (stamp())) {}
+        ~InState() { get().stateSince = before; }
+        InState (const InState&) = delete;
+        InState& operator= (const InState&) = delete;
+
+    private:
+        const std::uint32_t before; // (a plugin may run messages while it saves, and one of them ask for another state)
+    };
+
+private:
+    EndGuard() : limits (hostend::limitsFrom (std::getenv ("LYNX_TEST_END_MS"))) {}
+
+    static std::uint32_t stamp() noexcept { return juce::Time::getMillisecondCounter() | 1u; } // (0: not set)
+
+    bool parentEnded() const noexcept
+    {
+       #if JUCE_WINDOWS
+        const auto h = lynx.load();
+        return h != nullptr && WaitForSingleObject (h, 0) == WAIT_OBJECT_0;
+       #else
+        return parent > 1 && ::getppid() != parent;
+       #endif
+    }
+
+    void run() noexcept
+    {
+        hostend::EndWatch watch (limits);
+        for (;;)
+        {
+            std::this_thread::sleep_for (std::chrono::milliseconds (askedAt.load() == 0 ? 1000 : 250));
+            if (! gone.load() && parentEnded())
+            {
+                gone = true; // (the message thread quits when it can: SandboxWorker::timerCallback)
+                ask();
+            }
+            const auto asked = askedAt.load();
+            if (asked == 0)
+                continue;
+            const auto now = stamp(), state = stateSince.load();
+            if (watch.expired ((int) (now - asked), ownActivity(), state != 0 ? (int) (now - state) : -1))
+            {
+               #if JUCE_WINDOWS
+                TerminateProcess (GetCurrentProcess(), 1);
+               #else
+                ::_exit (1);
+               #endif
+            }
+        }
+    }
+
+    const hostend::Limits limits;
+    std::atomic<std::uint32_t> askedAt { 0 }, stateSince { 0 };
+    std::atomic<bool> gone { false };
+   #if JUCE_WINDOWS
+    std::atomic<HANDLE> lynx { nullptr };
+   #else
+    pid_t parent = 0;
+   #endif
+};
 
 // Round 191p: while the message thread makes a plugin and loads its state, this says twice a second in the shared block what
 // the process does (alone) or what that thread does (other plugins run in the process too), so LYNX can tell a plugin that
@@ -385,21 +507,48 @@ private:
     std::array<float, SharedBlock::maxTimed> timedValues {};
 };
 
-class SandboxWorker final : public juce::ChildProcessWorker
+class SandboxWorker final : public juce::ChildProcessWorker, private juce::Timer
 {
 public:
-    ~SandboxWorker() override { slots.clear(); }
+    SandboxWorker() { startTimer (1000); }
+    ~SandboxWorker() override
+    {
+        stopTimer();
+        slots.clear();
+    }
 
+    // round 192a: the messages wait in a queue of their own (core/HostQueue.h: its rules), one is done per turn of the loop
     void handleMessageFromCoordinator (const juce::MemoryBlock& data) override
     {
         auto message = juce::ValueTree::readFromData (data.getData(), data.getSize());
         trace ("child: message " + message.getType().toString() + " slot " + message["slot"].toString());
-        juce::MessageManager::callAsync ([this, message] { handle (message); });
+        if (message.hasType ("lynx"))
+        {
+            EndGuard::get().lynxIs ((int) message["pid"]);
+            return;
+        }
+        if (message.hasType ("end")) // LYNX is done with this process
+        {
+            EndGuard::get().ask();
+            const std::scoped_lock l (waitingLock);
+            waiting.end ((bool) message["reads"], message);
+        }
+        else
+        {
+            const std::scoped_lock l (waitingLock);
+            waiting.add (kindOf (message), message);
+        }
+        juce::MessageManager::callAsync ([this] { next(); });
     }
 
     void handleConnectionLost() override
     {
         trace ("child: connection lost");
+        EndGuard::get().ask();
+        {
+            const std::scoped_lock l (waitingLock);
+            waiting.end (false, juce::ValueTree ("end"));
+        }
         juce::MessageManager::callAsync ([] { juce::JUCEApplicationBase::quit(); });
     }
 
@@ -413,9 +562,43 @@ public:
     void send (const juce::ValueTree& message) { sendMessageToCoordinator (encode (message)); }
 
 private:
+    static hostqueue::Kind kindOf (const juce::ValueTree& m)
+    {
+        using hostqueue::Kind;
+        if (m.hasType ("getState"))
+            return Kind::read;
+        if (m.hasType ("showEditor") || m.hasType ("hideEditor") || m.hasType ("title") || m.hasType ("hasEditor"))
+            return Kind::window;
+        return m.hasType ("close") ? Kind::close : Kind::other;
+    }
+
+    void next()
+    {
+        std::optional<juce::ValueTree> message;
+        {
+            const std::scoped_lock l (waitingLock);
+            message = waiting.next();
+        }
+        if (! message) // (one that was dropped at the end)
+            return;
+        handle (*message);
+    }
+
+    // LYNX is gone (killed): the connection says so only after 11 s without its pings
+    void timerCallback() override
+    {
+        if (EndGuard::get().lynxIsGone())
+            juce::JUCEApplicationBase::quit();
+    }
+
     void handle (const juce::ValueTree& message)
     {
         applyFloatMode();
+        if (message.hasType ("end"))
+        {
+            juce::JUCEApplicationBase::quit();
+            return;
+        }
         const auto slot = (int) message.getProperty ("slot", 0);
         if (message.hasType ("open"))
         {
@@ -443,12 +626,15 @@ private:
     }
 
     std::map<int, std::unique_ptr<SandboxSlot>> slots;
+    std::mutex waitingLock;
+    hostqueue::Queue<juce::ValueTree> waiting; // (waitingLock)
 };
 
 void SandboxSlot::handle (const juce::ValueTree& message)
 {
     if (message.hasType ("getState"))
     {
+        const EndGuard::InState reading;
         juce::ValueTree answer ("state");
         if (plugin != nullptr)
             answer.setProperty ("state", juce::String (sandboxhost::captureState (*plugin)), nullptr);
@@ -456,6 +642,7 @@ void SandboxSlot::handle (const juce::ValueTree& message)
     }
     else if (message.hasType ("setState"))
     {
+        const EndGuard::InState loading;
         if (plugin != nullptr)
         {
             juce::MemoryBlock state;
@@ -646,11 +833,21 @@ bool runPluginSandboxWorker (const juce::String& commandLine)
         worker().reset();
         return false;
     }
+    EndGuard::get().start(); // (only here: it is a plugin's process for sure. No message was handled yet, so no plugin runs)
+    // round 192a: LYNX knows its process before a plugin runs in it (the answer to "open" never comes from one that hangs)
+   #if JUCE_WINDOWS
+    const auto pid = (int) GetCurrentProcessId();
+   #else
+    const auto pid = (int) ::getpid();
+   #endif
+    worker()->send (juce::ValueTree ("hello").setProperty ("pid", pid, nullptr));
     return true;
 }
 
 void shutdownPluginSandboxWorker()
 {
+    if (worker() != nullptr)
+        EndGuard::get().ask(); // (a plugin may hang in its destructor, here)
     worker().reset();
 }
 #else

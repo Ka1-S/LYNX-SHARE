@@ -16,6 +16,7 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 
 #include "core/Denormals.h"
+#include "core/HostEnd.h"
 #include "core/PluginScanPolicy.h"
 #include "engine/PluginHost.h"
 #include "ui/I18n.h"
@@ -24,6 +25,7 @@
 
 #include "core/PeArch.h"
 #include "platform/CrashGuard.h"
+#include "platform/OwnChild.h"
 #include "engine/SandboxShared.h"
 #include "engine/SandboxWorker.h"
 #include "engine/TimedParameters.h"
@@ -577,30 +579,43 @@ struct LateAnswer
 // One child process (round 190jg: it may host a group of plugins, each a SandboxSession with its own slot, shared block
 // and doorbells). The connection (JUCE's pipe), the child's pid watch and the requests with replies are the process's;
 // when the process dies (a crash, or its message thread stopped answering) every plugin in it is marked dead.
-class SandboxProcess final : private juce::ChildProcessCoordinator
+class SandboxProcess final : private juce::ChildProcessCoordinator, public std::enable_shared_from_this<SandboxProcess>
 {
 public:
     SandboxProcess (juce::String groupKey, bool is32) : group (std::move (groupKey)), bits32 (is32) {}
 
+    // (on a thread of its own once a plugin ran in it: retireSession)
     ~SandboxProcess() override
     {
-        closing = true;
-        stopWatching();
+        std::shared_ptr<OwnChild> held;
+        {
+            const std::scoped_lock l (watchLock);
+            closing = true;
+            stopWatching();
+            held = child;
+        }
+        // round 192a: JUCE's kill message is only looked at by the child's message thread; this one starts the child's own
+        // watch over its end (engine/SandboxWorker.cpp EndGuard). Not to a process that ended: Windows would wait for it.
+        if (launched && ! (dead && crashedDeath))
+            sendMessageToWorker (encode (juce::ValueTree ("end").setProperty ("reads", false, nullptr)));
         killWorkerProcess();
+        reapLater (std::move (held));
     }
 
     bool start (const juce::File& executable)
     {
         // no stream flags: JUCE's default sends the child's stdout and stderr into a pipe nobody reads here, and a plugin that
         // printed more than the pipe holds (64 KB on Linux) stopped for good in write(), its process with it (round 191o)
-        const auto launched = launchWorkerProcess (executable, pluginSandboxId, 10000, 0);
+        launched = launchWorkerProcess (executable, pluginSandboxId, 10000, 0);
         trace ("parent: child launched " + juce::String ((int) launched) + " group " + group);
+        if (launched) // (round 192a: Windows, where a process does not see that its parent ended)
+            sendMessageToWorker (encode (juce::ValueTree ("lynx").setProperty ("pid", OwnChild::ownPid(), nullptr)));
         return launched;
     }
 
     const juce::String group;
     const bool bits32;
-    int pid = 0;
+    std::atomic<int> pid { 0 };
 
     int nextSlot() noexcept { return slots++; }
     int pluginCount() const
@@ -627,9 +642,20 @@ public:
 
     // Linux (round 161) and macOS: the moment the child process ends (a crash, abort, kill), its plugins are marked dead;
     // before, a crash was noticed only by the audio block's 0.5 s timeout or the connection's own ping
+    // (round 192a: from the child's first message on, on the connection's thread; the answer to "open" is the second chance)
     void watchChild (int childPid)
     {
+        const std::scoped_lock l (watchLock);
+        if (closing || childPid <= 0)
+            return;
         pid = childPid;
+        if (child == nullptr && ! std::exchange (lookedAtChild, true))
+        {
+            std::string why;
+            child = OwnChild::take (childPid, why);
+            if (child == nullptr)
+                crashguard::note ("the plugin process " + std::to_string (childPid) + " is never ended by force: " + why);
+        }
        #if JUCE_LINUX && defined(SYS_pidfd_open)
         if (childPid <= 0 || watcher.joinable())
             return;
@@ -794,6 +820,11 @@ private:
     void handleMessageFromWorker (const juce::MemoryBlock& data) override
     {
         auto message = juce::ValueTree::readFromData (data.getData(), data.getSize());
+        if (message.hasType ("hello")) // round 192a: the process is there, and no plugin runs in it yet
+        {
+            watchChild ((int) message["pid"]);
+            return;
+        }
         if (message.hasType ("key")) // a key the plugin's window left unused (issue #99), never an ask() reply
         {
             const juce::KeyPress key ((int) message["code"], juce::ModifierKeys ((int) message["mods"]), (juce::juce_wchar) (int) message["char"]);
@@ -830,7 +861,32 @@ private:
     }
    #endif
 
-    void stopWatching()
+    // Round 192a: this process was given up on, which no plugin in it comes back from. One that still listens is asked to end,
+    // and to answer the states LYNX asked for first (they are kept: SandboxSession::lateAnswer). One whose connection broke
+    // (`listens` false) but that did not end is only left to reapLater. The plugins stay in the project, silent, as before.
+    void endGivenUp (bool listens);
+
+    // Round 192a: the child ends itself (core/HostEnd.h); one that has not after the longest time it has for that, and a
+    // minute more, cannot: LYNX ends it then, if it is still the process it started. Any thread, once.
+    void reapLater (std::shared_ptr<OwnChild> held)
+    {
+        if (held == nullptr || reaping.exchange (true))
+            return;
+        try
+        {
+            std::thread ([held = std::move (held), wait = reapAfter] {
+                if (held->waitForEnd (wait))
+                    return;
+                std::string why;
+                const auto ended = held->end (why);
+                crashguard::note ("the plugin process " + std::to_string (held->who().pid)
+                                  + (ended ? " did not end by itself: ended by force" : " did not end by itself, and was left alone: " + why));
+            }).detach();
+        }
+        catch (...) {} // (no thread to be had: the child's own watch is what there is)
+    }
+
+    void stopWatching() // (watchLock held; the watch itself never takes it)
     {
        #if JUCE_WINDOWS
         if (childWait != nullptr)
@@ -870,6 +926,12 @@ private:
    #elif JUCE_WINDOWS
     HANDLE childProcess = nullptr, childWait = nullptr;
    #endif
+    std::mutex watchLock;             // (round 192a: the watch starts on the connection's thread)
+    std::shared_ptr<OwnChild> child;  // (watchLock) the process itself, to end it by force; none when it cannot be shown to be ours
+    bool lookedAtChild = false;       // (watchLock) once: a refusal is not asked for again
+    bool launched = false;
+    std::atomic<bool> reaping { false };
+    const int reapAfter = hostend::reapAfterMs (hostend::limitsFrom (std::getenv ("LYNX_TEST_END_MS")));
     std::atomic<bool> dead { false }, closing { false }, crashedDeath { false };
     std::atomic<int> slots { 0 };
     mutable std::mutex sessionsLock;
@@ -1167,9 +1229,12 @@ void SandboxProcess::markDead (bool crashed)
     replyReady.signal();
     if (closing)
         return;
-    const std::scoped_lock l (sessionsLock);
-    for (auto* s : sessions)
-        s->markDead (crashed, sessions.size() == 1);
+    {
+        const std::scoped_lock l (sessionsLock);
+        for (auto* s : sessions)
+            s->markDead (crashed, sessions.size() == 1);
+    }
+    endGivenUp (! crashed);
 }
 
 // The running group processes by group key (round 190jg): a plugin of a group joins its process while it lives.
@@ -1198,10 +1263,9 @@ Retirements& retirements()
     return *r;
 }
 
-void retireSession (std::unique_ptr<SandboxSession> session)
+// Runs `work` on a thread of its own, counted (finishSandboxTeardowns). False: no thread to be had, nothing was done.
+bool runAside (std::function<void()> work)
 {
-    if (session == nullptr)
-        return;
     auto& r = retirements();
     {
         const std::scoped_lock l (r.lock);
@@ -1216,18 +1280,47 @@ void retireSession (std::unique_ptr<SandboxSession> session)
     };
     try
     {
-        std::thread ([raw = session.get(), finished] {
+        std::thread ([work = std::move (work), finished]() mutable {
             juce::Thread::setCurrentThreadName ("LYNX sandbox teardown");
-            delete raw;
+            work();
+            work = nullptr; // (what it held goes here, before it counts as done)
             finished();
         }).detach();
-        session.release(); // (the thread owns it now)
+        return true;
     }
-    catch (...) // no thread to be had: here, as before
+    catch (...)
     {
-        session.reset();
         finished();
+        return false;
     }
+}
+
+void retireSession (std::unique_ptr<SandboxSession> session)
+{
+    if (session == nullptr)
+        return;
+    if (runAside ([raw = session.get()] { delete raw; }))
+        session.release(); // (the thread owns it now)
+    else
+        session.reset(); // (here, as before)
+}
+
+void SandboxProcess::endGivenUp (bool listens)
+{
+    auto self = weak_from_this().lock();
+    if (self == nullptr || ! launched)
+        return;
+    // (aside: the pipe of a process that hangs may be full, and a write to it waits 10 s)
+    runAside ([self, listens] {
+        if (listens)
+            self->sendMessageToWorker (encode (juce::ValueTree ("end").setProperty ("reads", true, nullptr)));
+        std::shared_ptr<OwnChild> held;
+        {
+            const std::scoped_lock l (self->watchLock);
+            held = self->child;
+        }
+        self->reapLater (std::move (held));
+    });
 }
 
 class RemotePlugin;
@@ -1800,7 +1893,6 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
 
     // round 190jg: a plugin of a group joins its group's running process (the 32-bit bridge is a group of its own)
     std::shared_ptr<SandboxProcess> process;
-    bool fresh = false;
     {
         const auto key = group.isEmpty() ? juce::String() : (bridged32 ? "32|" : "") + group;
         const std::scoped_lock l (groupsLock);
@@ -1817,7 +1909,6 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
                 error = lynx::utf8text::toJuce (bridged32 ? "could not start the 32-bit bridge (LYNX-bridge32.exe)" : "could not start the plugin process");
                 return failWith (SandboxFailure::notStarted);
             }
-            fresh = true;
             if (key.isNotEmpty())
                 groups()[key] = process;
             for (auto it = groups().begin(); it != groups().end();) // (the ended ones)
@@ -1871,7 +1962,7 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
     };
     const auto info = session->ask (open, scanpolicy::baseTimeoutMs, whileWaiting, working);
     session->childAttached();
-    if (info.isValid() && (fresh || process->pid == 0))
+    if (info.isValid())
         process->watchChild ((int) info["pid"]);
     trace ("parent: reply " + juce::String ((int) info.isValid()));
     if (! info.isValid() || ! (bool) info["ok"])
