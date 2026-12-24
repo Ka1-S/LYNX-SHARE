@@ -421,6 +421,17 @@ public:
             g.setColour (l.accent);
             g.setFont (theme::font (10.5f));
             lynx::textcache::drawFittedText (g, text, r, juce::Justification::centred, 1, 1.0f);
+            if (const auto way = modulation()) // (a thin bar at the box's foot, from the value)
+            {
+                const auto x0 = std::min (way->first, way->second), x1 = std::max (way->first, way->second), wide = (float) r.getWidth();
+                g.setColour (l.accent2);
+                g.fillRect (juce::Rectangle<float> ((float) r.getX() + x0 * wide, (float) r.getBottom() - 3.0f, std::max (1.0f, (x1 - x0) * wide), 2.0f));
+            }
+            if (dropHot)
+            {
+                g.setColour (l.accent2.withAlpha (0.8f));
+                g.drawRect (r.toFloat(), 1.5f);
+            }
             return;
         }
         if (kind == Kind::vslider)
@@ -432,6 +443,17 @@ public:
             g.setColour (l.accent);
             g.fillRect (track.withTop (y));
             g.fillRect (juce::Rectangle<int> (r.getX(), y - 1, r.getWidth(), 3));
+            if (const auto way = modulation()) // (beside the track, from the value)
+            {
+                const auto top = std::max (way->first, way->second), foot = std::min (way->first, way->second), high = (float) track.getHeight();
+                g.setColour (l.accent2);
+                g.fillRect (juce::Rectangle<float> ((float) track.getRight() + 2.0f, (float) track.getBottom() - top * high, 2.0f, std::max (1.0f, (top - foot) * high)));
+            }
+            if (dropHot)
+            {
+                g.setColour (l.accent2.withAlpha (0.8f));
+                g.drawRect (r.toFloat(), 1.5f);
+            }
             return;
         }
         if (liveKnob) // Live's knob (the Live-look card rules: ring #111111, needle, value arc from the default)
@@ -466,16 +488,14 @@ public:
         g.setColour (hot ? arcColour.brighter (0.2f) : arcColour);
         g.strokePath (arc, juce::PathStrokeType (2.5f));
         // Helix+ (LYNX's look): the modulation on this knob as a thin outer ring from the value (round 190mi)
-        if (! page.live)
-            if (const auto row = w::targetOfParam (index); row >= 0)
-                if (const auto amount = std::clamp (page.rowAmount (row), -1.0, 1.0); amount != 0.0)
-                {
-                    const auto b1 = std::clamp (a1 + (end - start) * (float) amount, start, end);
-                    juce::Path mod;
-                    mod.addCentredArc (c.x, c.y, size * 0.5f + 3.0f, size * 0.5f + 3.0f, 0.0f, std::min (a1, b1), std::max (a1, b1), true);
-                    g.setColour (l.accent2);
-                    g.strokePath (mod, juce::PathStrokeType (1.6f));
-                }
+        if (const auto way = modulation())
+        {
+            const auto b1 = start + (end - start) * way->second;
+            juce::Path mod;
+            mod.addCentredArc (c.x, c.y, size * 0.5f + 3.0f, size * 0.5f + 3.0f, 0.0f, std::min (a1, b1), std::max (a1, b1), true);
+            g.setColour (l.accent2);
+            g.strokePath (mod, juce::PathStrokeType (1.6f));
+        }
         if (dropHot)
         {
             g.setColour (l.accent2.withAlpha (0.5f));
@@ -536,6 +556,17 @@ public:
     {
         const auto t = d.description.toString();
         return t.startsWith (modDragPrefix) ? t.fromFirstOccurrenceOf (modDragPrefix, false, false).getIntValue() : -1;
+    }
+    // (LYNX's look) where the sources can take the value, as places on its way 0…1: from the value to the value and all amounts
+    // on its row; nothing: none moves it (round 192c: boxes and sliders show it too, a source could be dropped on them unseen)
+    std::optional<std::pair<float, float>> modulation() const
+    {
+        const auto row = page.live ? -1 : w::targetOfParam (index);
+        const auto amount = row >= 0 ? std::clamp (page.rowAmount (row), -1.0, 1.0) : 0.0;
+        if (amount == 0.0)
+            return std::nullopt;
+        const auto x = position();
+        return std::make_pair ((float) x, (float) std::clamp (x + amount, 0.0, 1.0));
     }
     bool isInterestedInDragSource (const SourceDetails& d) override
     {
