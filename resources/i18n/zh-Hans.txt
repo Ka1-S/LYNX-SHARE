@@ -15999,3 +15999,6 @@ countries: cn sg
 "Save again" = "再次保存"
 "Continue without them" = "不保存这些设置，继续"
 "Waiting for the settings of {0}..." = "正在等待 {0} 的设置..."
+"No effect: Filter+ plays {0} on this filter" = "无效果：滤波器+在此滤波器上使用 {0}"
+"No effect: the Clean circuit has no drive" = "无效果：Clean 电路没有驱动"
+"No effect with this filter type" = "此滤波器类型下无效果"

@@ -16002,3 +16002,6 @@ countries: es mx ar co cl pe ve
 "Save again" = "Guardar de nuevo"
 "Continue without them" = "Continuar sin ellos"
 "Waiting for the settings of {0}..." = "Esperando los ajustes de {0}..."
+"No effect: Filter+ plays {0} on this filter" = "Sin efecto: Filtro+ usa {0} en este filtro"
+"No effect: the Clean circuit has no drive" = "Sin efecto: el circuito Limpio no tiene drive"
+"No effect with this filter type" = "Sin efecto con este tipo de filtro"

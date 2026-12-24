@@ -15999,3 +15999,6 @@ countries: nl be
 "Save again" = "Opnieuw opslaan"
 "Continue without them" = "Doorgaan zonder"
 "Waiting for the settings of {0}..." = "Wachten op de instellingen van {0}..."
+"No effect: Filter+ plays {0} on this filter" = "Geen effect: Filter+ gebruikt {0} op dit filter"
+"No effect: the Clean circuit has no drive" = "Geen effect: het circuit Clean heeft geen drive"
+"No effect with this filter type" = "Geen effect bij dit filtertype"

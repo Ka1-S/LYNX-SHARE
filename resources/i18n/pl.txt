@@ -15998,3 +15998,6 @@ countries: pl
 "Save again" = "Zapisz ponownie"
 "Continue without them" = "Kontynuuj bez nich"
 "Waiting for the settings of {0}..." = "Oczekiwanie na ustawienia {0}..."
+"No effect: Filter+ plays {0} on this filter" = "Bez efektu: Filtr+ używa {0} w tym filtrze"
+"No effect: the Clean circuit has no drive" = "Bez efektu: obwód Clean nie ma parametru Drive"
+"No effect with this filter type" = "Bez efektu przy tym typie filtra"

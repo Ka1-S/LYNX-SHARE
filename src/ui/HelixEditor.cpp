@@ -206,6 +206,40 @@ struct Page
         return f;
     }
 
+    // round 192c: why the control of `index` changes nothing with the values in force now ("": it does): it is drawn dimmed
+    // and its hint says so
+    juce::String noEffect (int index) const
+    {
+        if (index >= w::filterBase (0) && index < w::routing)
+        {
+            const auto k = (index - w::filterBase (0)) / w::flt::stride, field = (index - w::filterBase (0)) % w::flt::stride;
+            if (field == w::flt::on || field == w::flt::freq || field == w::flt::res)
+                return {};
+            const auto f = filterView (k);
+            const bool own = f.xtype != w::xfilter::live;
+            if (field == w::flt::drive)
+                return ! own && f.circuit == 0 ? tr ("No effect: the Clean circuit has no drive") : juce::String();
+            if (field == w::flt::morph)
+                return f.xtype == w::xfilter::formant || f.xtype == w::xfilter::phaser || (! own && f.type == 4) ? juce::String()
+                                                                                                                  : tr ("No effect with this filter type");
+            return own ? tr ("No effect: Filter+ plays {0} on this filter", { tr (u8 (w::paramText (w::extBase + w::ext::filterType, f.xtype))) }) : juce::String();
+        }
+        return {};
+    }
+    // the colours of the control of `index`
+    Look lookOf (int index) const
+    {
+        auto l = look();
+        if (noEffect (index).isNotEmpty())
+            l.accent = l.accent2 = l.text = l.dim;
+        return l;
+    }
+    juce::String tipOf (int index, const juce::String& tip) const // (a menu's or a switch's tooltip, with the reason)
+    {
+        const auto why = noEffect (index);
+        return why.isEmpty() ? tip : tip.isEmpty() ? why : tip + " - " + why;
+    }
+
     // --- Helix+ 2 (round 190ml): the channel's user tables and sample (its pluginState), decoded once per change
     struct UserCache
     {
@@ -354,11 +388,15 @@ public:
         page.set (index, toNormal ? normal : toValue (curve, x, param()));
         repaint();
     }
-    ui::Hint hintAt (juce::Point<int>) override { return ui::valueHint (spec(), position(), ui::valueGestures()); }
+    ui::Hint hintAt (juce::Point<int>) override
+    {
+        const auto why = page.noEffect (index);
+        return ui::valueHint (spec(), position(), why.isEmpty() ? ui::valueGestures() : why);
+    }
 
     void paint (juce::Graphics& g) override
     {
-        const auto l = page.look();
+        const auto l = page.lookOf (index);
         auto r = getLocalBounds();
         const auto text = spec().text (position());
         const bool hot = isMouseOverOrDragging();
@@ -544,12 +582,19 @@ public:
                     });
             });
         menu->english = [&p, index] { return u8 (w::paramText (index(), p.value (index()))); };
+        menu->param = index;
         return menu;
     }
     std::function<juce::String()> english; // (round 190zx: the value's English name, for its filter-shape icon)
+    std::function<int()> param;            // (round 192c: its engine parameter, to be dimmed while it has no effect)
+    juce::String getTooltip() override
+    {
+        const auto tip = juce::SettableTooltipClient::getTooltip();
+        return param != nullptr ? page.tipOf (param(), tip) : tip;
+    }
     void paint (juce::Graphics& g) override
     {
-        const auto l = page.look();
+        const auto l = param != nullptr ? page.lookOf (param()) : page.look();
         auto r = getLocalBounds();
         if (isMouseOver())
         {
@@ -624,9 +669,11 @@ public:
     }
     bool switchStyle = false; // a switch (Sub, Poly, the octave): filled with the accent when on, as Live draws them
     bool powerStyle = false;  // (Helix+ 2's card panel) Live's power disc and the name beside it
+    int param = -1;           // (round 192c: its engine parameter, to be dimmed while it has no effect)
+    juce::String getTooltip() override { return page.tipOf (param, juce::SettableTooltipClient::getTooltip()); }
     void paint (juce::Graphics& g) override
     {
-        const auto l = page.look();
+        const auto l = page.lookOf (param);
         const auto on = isOn();
         if (powerStyle)
         {
@@ -1637,6 +1684,7 @@ public:
             fSlope[(std::size_t) k] = tab ("12", [this, b] { return page.value (b + w::flt::slope) > 0.5; },
                                            [this, b] { page.set (b + w::flt::slope, page.value (b + w::flt::slope) > 0.5 ? 0.0 : 1.0); });
             fSlope[(std::size_t) k]->setTooltip (tr ("Slope: 12 dB / 24 dB per octave (lit: 24)"));
+            fSlope[(std::size_t) k]->param = b + w::flt::slope;
             fCircuit[(std::size_t) k] = menu (Menu::of (page, [this, b] {
                 return (int) std::lround (page.value (b + w::flt::type)) <= 1 ? b + w::flt::circuitLpHp : b + w::flt::circuitBpNoMo;
             }));

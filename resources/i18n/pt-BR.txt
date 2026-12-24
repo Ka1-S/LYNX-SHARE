@@ -16172,3 +16172,6 @@ countries: br
 "Save again" = "Salvar de novo"
 "Continue without them" = "Continuar sem elas"
 "Waiting for the settings of {0}..." = "Aguardando as configurações de {0}..."
+"No effect: Filter+ plays {0} on this filter" = "Sem efeito: o Filtro+ toca {0} neste filtro"
+"No effect: the Clean circuit has no drive" = "Sem efeito: o circuito Limpo não tem drive"
+"No effect with this filter type" = "Sem efeito com este tipo de filtro"

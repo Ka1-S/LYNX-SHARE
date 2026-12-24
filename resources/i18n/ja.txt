@@ -16002,3 +16002,6 @@ countries: jp
 "Save again" = "もう一度保存"
 "Continue without them" = "そのまま続行"
 "Waiting for the settings of {0}..." = "{0} の設定を待っています..."
+"No effect: Filter+ plays {0} on this filter" = "効果なし: このフィルターではフィルター+の{0}が動作中"
+"No effect: the Clean circuit has no drive" = "効果なし: クリーンのサーキットにはドライブがありません"
+"No effect with this filter type" = "このフィルタータイプでは効果がありません"

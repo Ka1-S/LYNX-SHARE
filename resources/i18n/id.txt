@@ -16005,3 +16005,6 @@ countries: id
 "Save again" = "Simpan lagi"
 "Continue without them" = "Lanjutkan tanpa pengaturan itu"
 "Waiting for the settings of {0}..." = "Menunggu pengaturan {0}..."
+"No effect: Filter+ plays {0} on this filter" = "Tanpa efek: Filter+ memakai {0} pada filter ini"
+"No effect: the Clean circuit has no drive" = "Tanpa efek: circuit Clean tidak punya drive"
+"No effect with this filter type" = "Tanpa efek pada jenis filter ini"

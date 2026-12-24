@@ -15998,3 +15998,6 @@ countries: tw hk mo
 "Save again" = "再次儲存"
 "Continue without them" = "不儲存這些設定，繼續"
 "Waiting for the settings of {0}..." = "正在等待 {0} 的設定..."
+"No effect: Filter+ plays {0} on this filter" = "無效果：濾波器+在此濾波器上使用 {0}"
+"No effect: the Clean circuit has no drive" = "無效果：Clean 電路沒有驅動"
+"No effect with this filter type" = "此濾波器類型下無效果"
