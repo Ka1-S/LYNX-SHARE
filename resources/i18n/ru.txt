@@ -16000,3 +16000,5 @@ countries: ru by kz
 "Save again" = "Сохранить ещё раз"
 "Continue without them" = "Продолжить без них"
 "Waiting for the settings of {0}..." = "Ожидание настроек {0}..."
+"Waiting for {0} to get ready..." = "Ожидание готовности {0}..."
+"{0} did not get ready, so the export was stopped." = "{0} не подготовился, поэтому экспорт остановлен."

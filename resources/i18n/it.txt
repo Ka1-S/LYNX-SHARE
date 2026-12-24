@@ -16003,3 +16003,5 @@ countries: it ch sm
 "Save again" = "Salva di nuovo"
 "Continue without them" = "Continua senza"
 "Waiting for the settings of {0}..." = "In attesa delle impostazioni di {0}..."
+"Waiting for {0} to get ready..." = "In attesa che {0} sia pronto..."
+"{0} did not get ready, so the export was stopped." = "{0} non è risultato pronto, quindi l'esportazione è stata interrotta."

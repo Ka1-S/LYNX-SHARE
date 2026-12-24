@@ -1512,7 +1512,7 @@
                 o.sampleRate = 48000.0;
                 const auto file = folder.getChildFile (never ? "never.wav" : "cancelled.wav");
                 file.replaceWithText ("an older file");
-                auto ok = true;
+                auto ok = true, named = false;
                 auto took = -1.0;
                 {
                     auto hold = LiveExportHold::open (e);
@@ -1527,6 +1527,7 @@
                     {
                         pump();
                         juce::Thread::sleep (2);
+                        named = named || AudioEngine::renderWaitsFor() == "LYNX Test Slow"; // (the progress window's text)
                         if (! never && juce::Time::getMillisecondCounterHiRes() - start > 500.0)
                             cancel = true;
                     }
@@ -1537,6 +1538,8 @@
                        ! ok && (never ? error.contains ("LYNX Test Slow") && took < 12000.0 : took < 1500.0), error + ", after " + juce::String (took, 0) + " ms");
                 check (name + "the older file of that name stays, and nothing else", file.loadFileAsString() == "an older file"
                                                                                         && folder.findChildFiles (juce::File::findFiles, false, "*.wav").size() == (never ? 2 : 1));
+                if (never)
+                    check (name + "the progress window names it while the export waits, and not after", named && AudioEngine::renderWaitsFor().isEmpty());
                 if (! never)
                 {
                     const auto sounds = soundsAfter (15000.0);

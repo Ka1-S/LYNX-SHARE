@@ -16003,3 +16003,5 @@ countries: jp
 "Save again" = "もう一度保存"
 "Continue without them" = "そのまま続行"
 "Waiting for the settings of {0}..." = "{0} の設定を待っています..."
+"Waiting for {0} to get ready..." = "{0} の準備ができるのを待っています..."
+"{0} did not get ready, so the export was stopped." = "{0} の準備ができなかったため、書き出しを中止しました。"

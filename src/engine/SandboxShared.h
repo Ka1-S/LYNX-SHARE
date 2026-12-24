@@ -77,9 +77,9 @@ struct SharedBlock
 
     std::uint32_t magic;
     std::int32_t frames, channels, midiCount, paramCount, paramOutCount, latency;
-    // round 168s (issue #32): before this block, the worker switches the plugin to `mode` (1 real time, 2 offline: an
-    // export renders; 0 = unchanged; it is prepared again so a VST3 takes it) and resets it when `resetFirst` is set
-    std::int32_t mode, resetFirst;
+    // round 168s (issue #32): the worker resets the plugin before this block when it is set. (The mode and the sample rate
+    // came with the block too; since round 192a they are a message, "setUp": they belong to the child's message thread)
+    std::int32_t resetFirst;
     // round 176a: the host's position for this block (the plugin's play head in the child: a bridged plugin had none,
     // so a tempo-synced delay ran at 120 BPM and an arpeggiator never saw the transport)
     struct alignas (8) Transport
@@ -104,10 +104,6 @@ struct SharedBlock
     // still held what went in.
     std::int32_t midiOutCount;
     Midi midiOut[maxMidi];
-    // round 190yb (Discord: "the VST's key changes on export"): the rate the parent prepared the plugin at. The child
-    // prepares it again when this differs from its own; before, it kept the rate it opened at, so an export at another
-    // rate than the device's (with the playing instance, round 190jb) played it out of tune
-    alignas (8) double sampleRate;
     // round 190zx (audit H-bridge32 18abbc): how long the plugin's processBlock took in the child (ms; the child writes
     // it). The parent's whole round trip minus this is what running it in a separate process / the 32-bit bridge costs
     // per block (shown in the Plugin performance monitor)
@@ -119,8 +115,8 @@ struct SharedBlock
 };
 static_assert (std::atomic<std::uint32_t>::is_always_lock_free && sizeof (std::atomic<std::uint32_t>) == 4, "SharedBlock layout");
 // one layout for the 64-bit LYNX and the 32-bit bridge (x86 MinGW aligns doubles to 8 as x64 does; alignas pins it)
-static_assert (offsetof (SharedBlock, transport) == 40 && sizeof (SharedBlock::Transport) == 64, "SharedBlock layout");
-static_assert (offsetof (SharedBlock, midi) == 104 && sizeof (SharedBlock::Midi) == 8 && sizeof (SharedBlock::Param) == 8, "SharedBlock layout");
+static_assert (offsetof (SharedBlock, transport) == 32 && sizeof (SharedBlock::Transport) == 64, "SharedBlock layout");
+static_assert (offsetof (SharedBlock, midi) == 96 && sizeof (SharedBlock::Midi) == 8 && sizeof (SharedBlock::Param) == 8, "SharedBlock layout");
 
 // SharedBlock::Transport from a play head's position, and back (the parent writes it, the child's play head reads it)
 inline void writeTransport (SharedBlock::Transport& t, const juce::Optional<juce::AudioPlayHead::PositionInfo>& position) noexcept

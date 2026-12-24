@@ -286,6 +286,8 @@ public:
     void markCreatedFrom (const juce::File& file);
     // Offline render mode for the hosted plugins (setNonRealtime), around renderOffline.
     void setPluginsRenderMode (bool offline);
+    // round 192a: the render's thread, before it starts: every plugin is ready (false: cancelled, or lastRenderStats.notReady)
+    bool waitForPluginSetUps (const std::function<bool (double)>& progress);
     // Round 190jb (owner decision: FL-exact; REA_rodada190jb): an export renders with the hosted plugin instances that
     // play, as FL does, not with new copies (engine/Exporter.h, LiveExportHold). holdForExport (message thread) stops
     // playback, makes the device callback output silence without touching the rack and halts render-ahead; it returns
@@ -1522,8 +1524,12 @@ public:
         warmup::Result warmUp; // the plugin warm-up before the render (blocks == 0: none ran)
         int trimmedSamples = 0; // the PDC trim used
         double araWaitMs = 0.0; // round 190kx: how long the render waited for ARA plugins to finish their analysis
+        juce::String notReady;  // round 192a: the plugin in a separate process that did not get ready: nothing was rendered
     };
-    RenderStats getLastRenderStats() const noexcept { return lastRenderStats; }
+    RenderStats getLastRenderStats() const { return lastRenderStats; }
+    // Round 192a: the plugin an offline render waits for now (it is being set up in its own process), for the progress window
+    // (any thread; empty: none, or for less than half a second so far)
+    static juce::String renderWaitsFor();
     float renderOffline (double seconds, double sampleRate, juce::AudioFormatWriter* output = nullptr)
     {
         RenderOptions o;

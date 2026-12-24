@@ -16000,3 +16000,5 @@ countries: nl be
 "Save again" = "Opnieuw opslaan"
 "Continue without them" = "Doorgaan zonder"
 "Waiting for the settings of {0}..." = "Wachten op de instellingen van {0}..."
+"Waiting for {0} to get ready..." = "Wachten tot {0} klaar is..."
+"{0} did not get ready, so the export was stopped." = "{0} werd niet klaar, dus de export is gestopt."

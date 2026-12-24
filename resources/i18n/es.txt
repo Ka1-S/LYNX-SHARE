@@ -16003,3 +16003,5 @@ countries: es mx ar co cl pe ve
 "Save again" = "Guardar de nuevo"
 "Continue without them" = "Continuar sin ellos"
 "Waiting for the settings of {0}..." = "Esperando los ajustes de {0}..."
+"Waiting for {0} to get ready..." = "Esperando a que {0} esté listo..."
+"{0} did not get ready, so the export was stopped." = "{0} no llegó a estar listo, así que se detuvo la exportación."

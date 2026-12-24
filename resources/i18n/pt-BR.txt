@@ -16173,3 +16173,5 @@ countries: br
 "Save again" = "Salvar de novo"
 "Continue without them" = "Continuar sem elas"
 "Waiting for the settings of {0}..." = "Aguardando as configurações de {0}..."
+"Waiting for {0} to get ready..." = "Aguardando {0} ficar pronto..."
+"{0} did not get ready, so the export was stopped." = "{0} não ficou pronto, então a exportação foi interrompida."

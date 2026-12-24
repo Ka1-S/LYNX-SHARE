@@ -16,6 +16,7 @@
 #include "core/Patcher.h"
 #include "core/Surround.h"
 #include "engine/PluginHost.h"
+#include "engine/PluginSandbox.h"
 #include "engine/PowerHints.h"
 #include "engine/SessionPack.h"
 #include "engine/Text.h"
@@ -349,6 +350,7 @@ LiveExportHold::~LiveExportHold()
     // start values moved its parameters), reset as FL resets a plugin ("Reset plugin when FL Studio resets"), and the
     // live engine plays again. Message thread (the jobs and their holders are deleted there).
     auto restore = [units = std::move (units), engine = &live]() mutable {
+        const auto patientUntil = juce::Time::getMillisecondCounterHiRes() + 1000.0; // (for all of them)
         for (auto& u : units)
         {
             auto* in = u.instrument;
@@ -359,7 +361,17 @@ LiveExportHold::~LiveExportHold()
                 in != nullptr ? (void) in->changeRate (u.rate) : (void) fx->changeRate (u.rate);
             if (u.plugin->isNonRealtime())
                 in != nullptr ? in->setRenderMode (false) : fx->setRenderMode (false);
-            if (u.state.has_value())
+            // (round 192a: a plugin in a separate process is on its way back to real time; it takes a few ms. One that takes
+            // long, as after Cancel, is not read, which would hold this thread for 10 s: its state is only sent, in its order)
+            auto setUp = pluginSetUp (*u.plugin);
+            for (; setUp == PluginSetUp::waiting && juce::Time::getMillisecondCounterHiRes() < patientUntil; setUp = pluginSetUp (*u.plugin))
+                juce::Thread::sleep (1);
+            if (u.state.has_value() && setUp == PluginSetUp::waiting)
+            {
+                const ScopedStatePatience patience (StatePatience::background);
+                in != nullptr ? (void) in->restoreState (*u.state) : (void) fx->restoreState (*u.state);
+            }
+            else if (u.state.has_value())
                 if (const auto now = in != nullptr ? in->captureState() : fx->captureState(); ! now.has_value() || *now != *u.state) // (round 191p: not read: put back)
                     in != nullptr ? (void) in->restoreState (*u.state) : (void) fx->restoreState (*u.state);
             in != nullptr ? in->resetForExport() : fx->resetForExport();
@@ -580,6 +592,16 @@ ExportJob::~ExportJob()
         hold->unclaim();
 }
 
+namespace
+{
+// why a render gave nothing: the user cancelled it, or (round 192a) a plugin did not get ready
+juce::String noRenderReason (const AudioEngine& engine)
+{
+    const auto name = engine.getLastRenderStats().notReady;
+    return name.isEmpty() ? juce::String ("cancelled") : tr ("{0} did not get ready, so the export was stopped.", { name });
+}
+} // namespace
+
 struct ExportJob::Sink
 {
     AudioEngine::RenderOptions render;
@@ -610,7 +632,10 @@ bool ExportJob::run (const std::function<bool (double)>& progress, juce::String&
         return false;
     sink.render.progress = progress;
     const auto rendered = engine->renderOffline (sink.render);
-    return closeSink (sink, rendered, error);
+    const auto ok = closeSink (sink, rendered, error);
+    if (rendered < 0.0f)
+        error = noRenderReason (*engine);
+    return ok;
 }
 
 // Issue #289 (round 190sw): the hardware outputs as one file. One render, as the mix's (the same length, tail and PDC trim);
@@ -671,7 +696,7 @@ bool ExportJob::runHardwareOutputs (const std::function<bool (double)>& progress
     const auto rendered = engine->renderOffline (render);
     if (rendered < 0.0f)
     {
-        error = "cancelled";
+        error = noRenderReason (*engine);
         return false;
     }
 
@@ -826,7 +851,7 @@ bool ExportJob::runMasterChannels (const std::function<bool (double)>& progress,
     const auto rendered = engine->renderOffline (render);
     if (rendered < 0.0f)
     {
-        error = "cancelled";
+        error = noRenderReason (*engine);
         return false;
     }
     juce::AudioChannelSet layout;
@@ -1489,7 +1514,7 @@ bool StemPass::run (const std::function<bool (double)>& progress, juce::String& 
         for (auto& o : outs)
             if (o->inPass)
                 o->leave ({});
-        error = "cancelled";
+        error = noRenderReason (engine);
         return false;
     }
 
@@ -1704,8 +1729,10 @@ int runStemExport (const StemPlan& plan, std::function<void (std::function<void(
             }
             if (! ok)
             {
+                if (stats != nullptr && pass->getEngine().getLastRenderStats().notReady.isNotEmpty())
+                    stats->stopped = error;
                 slot.release();
-                return written; // (cancelled)
+                return written; // (cancelled, or a plugin did not get ready: the other files would miss it too)
             }
             if (set.sameLength && pass->getMixLength() >= 0)
                 lengths[s] = pass->getMixLength();
@@ -1781,7 +1808,14 @@ int runStemExport (const StemPlan& plan, std::function<void (std::function<void(
         }
         if (done)
             done (i, ok, job->getPeak());
+        const auto stopped = ! ok && job->pluginNotReady();
         slot.release();
+        if (stopped)
+        {
+            if (stats != nullptr)
+                stats->stopped = error;
+            break;
+        }
     }
     return written;
 }

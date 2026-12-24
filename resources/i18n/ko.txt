@@ -16003,3 +16003,5 @@ countries: kr
 "Save again" = "다시 저장"
 "Continue without them" = "그대로 계속"
 "Waiting for the settings of {0}..." = "{0}의 설정을 기다리는 중..."
+"Waiting for {0} to get ready..." = "{0}이(가) 준비되기를 기다리는 중..."
+"{0} did not get ready, so the export was stopped." = "{0}이(가) 준비되지 않아 내보내기를 중지했습니다."

@@ -131,6 +131,13 @@ juce::String text (double progress, double songSeconds, double elapsed)
         return where;
     return where + ", " + tr ("about {0} left", { clock (elapsed * (1.0 - progress) / progress) });
 }
+
+// Round 192a: the message under an export's bar while it waits for a plugin in a separate process, else `otherwise`
+juce::String orWaiting (const juce::String& otherwise)
+{
+    const auto plugin = AudioEngine::renderWaitsFor();
+    return plugin.isEmpty() ? otherwise : tr ("Waiting for {0} to get ready...", { plugin });
+}
 } // namespace exportstatus
 
 // Round 190zp-a (FL's "Render minimized"): the main window minimized for a render, and back once it is done. Returns
@@ -181,7 +188,7 @@ public:
             if (const auto now = juce::Time::getMillisecondCounterHiRes(); now - shown >= 250.0)
             {
                 shown = now;
-                setStatusMessage (exportstatus::text (p, job->getMusicSeconds(), (now - started) / 1000.0));
+                setStatusMessage (exportstatus::orWaiting (exportstatus::text (p, job->getMusicSeconds(), (now - started) / 1000.0)));
             }
             return ! threadShouldExit();
         }, error);
@@ -293,16 +300,27 @@ public:
 
     void run() override
     {
+        juce::String current; // (this thread's: the file being made)
+        StemRunStats stats;
         runStemExport (
             plan, [] (std::function<void()> f) { juce::MessageManager::callAsync (std::move (f)); }, [this] { return threadShouldExit(); },
-            [this] (double p) { setProgress (p); }, [this] (const juce::String& name) { setStatusMessage (name); },
+            [this, &current] (double p) {
+                setProgress (p);
+                setStatusMessage (exportstatus::orWaiting (current));
+            },
+            [this, &current] (const juce::String& name) {
+                current = name;
+                setStatusMessage (name);
+            },
             [this] (std::size_t i, bool ok, float) {
                 if (ok && i < made.size())
                 {
                     ++written;
                     made[i] = 1;
                 }
-            });
+            },
+            false, true, &stats);
+        stopped = stats.stopped;
         for (std::size_t i = 0; i < made.size(); ++i) // (in the plan's order, as one render after another wrote them)
             if (made[i] != 0)
                 files.push_back (plan.items[i].file);
@@ -313,6 +331,15 @@ public:
         if (restoreMain)
             restoreMainWindow();
         const auto sectioned = plan.sectioned;
+        // round 192a: a plugin did not get ready: what is missing is said, with the files that were written before
+        if (! cancelled && stopped.isNotEmpty())
+        {
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export: see the reason below, then try again"),
+                                                    stopped + (written > 0 ? "\n\n" + tr ("{0} file(s) in {1}", { juce::String (written), baseFile.getParentDirectory().getFullPathName() })
+                                                                           : juce::String()));
+            juce::MessageManager::callAsync ([this] { delete this; });
+            return;
+        }
         if (! cancelled && written > 0 && afterRender)
             afterRender (files, options);
         if (! cancelled && written > 0 && exportdone::window()) // issue #280 (round 190qr, LYNX extra)
@@ -355,6 +382,7 @@ private:
     std::vector<char> made;        // [item] written
     std::vector<juce::File> files; // written
     int written = 0;
+    juce::String stopped; // (round 192a: StemRunStats::stopped)
 };
 
 juce::File exportSettingsFile()
@@ -2550,6 +2578,7 @@ public:
     {
         ok = sessionpack::renderFreeze (plan.song, plan.channel, plan.rate, plan.folder, stems, [this] (double p) {
             setProgress (p);
+            setStatusMessage (exportstatus::orWaiting ({}));
             return ! threadShouldExit();
         }, error, plan.insert, plan.flattenAfter);
     }
@@ -2718,6 +2747,7 @@ public:
     {
         ok = sessionpack::renderSelection (song, rate, file, [this] (double p) {
             setProgress (p);
+            setStatusMessage (exportstatus::orWaiting ({}));
             return ! threadShouldExit();
         }, error);
     }
@@ -2990,15 +3020,22 @@ public:
 
             juce::String error;
             const auto base = (double) i / (double) items.size();
-            if (job->run ([this, base] (double p) {
+            if (job->run ([this, base, &item] (double p) {
                     setProgress (base + p / (double) items.size());
+                    setStatusMessage (exportstatus::orWaiting (item.name));
                     return ! threadShouldExit();
                 }, error))
                 ++written;
             else if (! threadShouldExit())
                 failed = true;
 
+            const auto stop = failed && job->pluginNotReady(); // (round 192a: the other tracks would miss it too)
             slot.release();
+            if (stop)
+            {
+                reason = error;
+                break;
+            }
         }
     }
 
@@ -3006,7 +3043,7 @@ public:
     {
         // FL's messages (FUN_012fd7a0)
         if (failed)
-            warn (tr ("Error"), tr ("Something went wrong while rendering playlist tracks."));
+            warn (tr ("Error"), reason.isNotEmpty() ? reason : tr ("Something went wrong while rendering playlist tracks."));
         else if (! cancelled && written > 0 && skipped > 0)
             warn (tr ("Tracks skipped"), tr ("Some tracks were skipped because they didn't have audio or were completely muted."));
         if (! cancelled && written > 0 && options.showWhenDone)
@@ -3019,6 +3056,7 @@ private:
     exportopts::Options options;
     int skipped = 0, written = 0;
     bool failed = false;
+    juce::String reason; // (round 192a: a plugin that did not get ready)
     juce::File where;
 };
 } // namespace

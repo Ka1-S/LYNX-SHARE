@@ -16000,3 +16000,5 @@ countries: cn sg
 "Save again" = "再次保存"
 "Continue without them" = "不保存这些设置，继续"
 "Waiting for the settings of {0}..." = "正在等待 {0} 的设置..."
+"Waiting for {0} to get ready..." = "正在等待 {0} 就绪..."
+"{0} did not get ready, so the export was stopped." = "{0} 未能就绪，因此已停止导出。"

@@ -359,7 +359,48 @@ public:
     juce::ValueTree open (const juce::ValueTree& message, bool alone); // (alone: no other plugin runs in the process)
     void handle (const juce::ValueTree& message);
 
+    // Round 192a: the plugin set up again (another sample rate, an export's mode and back) on the message thread, where VST3
+    // and CLAP want it. It was done on the audio thread, inside the next block: JUCE's VST3 host takes the message thread's
+    // lock for it, and a plugin that waited on the message thread for that block stood still with it.
+    // Neither thread waits for the other inside the plugin: readyForSetUp only says whether the audio thread is out of its
+    // block (the worker asks again a little later, and answers messages meanwhile), and a block that comes during the set-up
+    // waits outside the plugin, with its notes and parameter changes (LYNX plays silence for it meanwhile).
+    bool readyForSetUp()
+    {
+        settingUp.store (true);
+        return ! inBlock.load();
+    }
+    juce::ValueTree setUp (const juce::ValueTree& message, bool alone)
+    {
+        {
+            const OpenReporter reporter (*shared, alone); // (LYNX has the patience of a plugin that is opened)
+            applyFloatMode();
+            if (const auto rate = (double) message["rate"]; rate >= 1000.0 && rate <= 768000.0)
+                sampleRate = rate;
+            plugin->releaseResources();
+            plugin->setNonRealtime ((bool) message["offline"]);
+            prepareInBlock();
+        }
+        settingUp.store (false);
+        return juce::ValueTree ("ok").setProperty ("latency", plugin->getLatencySamples(), nullptr);
+    }
+
 private:
+    // the audio thread: false when the slot ends
+    bool enterBlock()
+    {
+        for (;;)
+        {
+            inBlock.store (true); // (before the look at settingUp, as readyForSetUp does it the other way round: one sees the other)
+            if (! settingUp.load())
+                return true;
+            inBlock.store (false);
+            if (threadShouldExit())
+                return false;
+            Thread::sleep (1);
+        }
+    }
+
     void run() override
     {
         // the sandbox's audio thread gets the same FTZ/DAZ as LYNX's own audio threads (round 160: it had none)
@@ -371,8 +412,11 @@ private:
         {
             if (! channel.waitRequest (100))
                 continue;
+            if (! enterBlock())
+                break;
             applyFloatMode();
             process();
+            inBlock.store (false);
             channel.signalResponse();
         }
     }
@@ -382,18 +426,6 @@ private:
         if (hang) // only in the timeout test
             for (int i = 0; i < 300 && ! threadShouldExit(); ++i) // (longer than LYNX waits for a late block, round 191p)
                 Thread::sleep (100);
-        // round 190yb: the parent prepared the plugin at another rate (an export at another rate than the device's)
-        if (const auto rate = shared->sampleRate; rate >= 1000.0 && rate <= 768000.0 && rate != sampleRate)
-        {
-            sampleRate = rate;
-            plugin->releaseResources();
-            sandboxhost::prepare (*plugin, sampleRate, blockSize);
-        }
-        if (shared->mode == 1 || shared->mode == 2)
-        {
-            plugin->setNonRealtime (shared->mode == 2);
-            prepareInBlock(); // (a VST3 takes the process mode when it is set up)
-        }
         if (shared->resetFirst != 0)
             plugin->reset();
         const auto frames = juce::jlimit (0, blockSize, (int) shared->frames);
@@ -501,6 +533,7 @@ private:
     std::vector<float*> pointers;
     std::vector<std::vector<float>> spare;
     std::atomic<bool> hang { false };
+    std::atomic<bool> settingUp { false }, inBlock { false }; // (round 192a)
     juce::MidiBuffer midiBuffer;
     ParamQueue changed;
     std::array<int, SharedBlock::maxTimed> timedIndices {}, timedOffsets {};
@@ -530,6 +563,7 @@ public:
         if (message.hasType ("end")) // LYNX is done with this process
         {
             EndGuard::get().ask();
+            ending = true;
             const std::scoped_lock l (waitingLock);
             waiting.end ((bool) message["reads"], message);
         }
@@ -545,6 +579,7 @@ public:
     {
         trace ("child: connection lost");
         EndGuard::get().ask();
+        ending = true;
         {
             const std::scoped_lock l (waitingLock);
             waiting.end (false, juce::ValueTree ("end"));
@@ -574,6 +609,11 @@ private:
 
     void next()
     {
+        if (holding && ! ending) // (a set-up waits for its plugin's block: what was sent after it waits too)
+        {
+            ++heldTurns;
+            return;
+        }
         std::optional<juce::ValueTree> message;
         {
             const std::scoped_lock l (waitingLock);
@@ -593,9 +633,33 @@ private:
             juce::JUCEApplicationBase::quit();
     }
 
+    // round 192a (SandboxSlot::setUp): when the plugin's audio thread is out of its block, asked again every 2 ms
+    void setUp (const juce::ValueTree& message)
+    {
+        const auto it = slots.find ((int) message["slot"]);
+        if (it == slots.end())
+            reply (message, juce::ValueTree ("ok"));
+        else if (it->second->readyForSetUp())
+            reply (message, it->second->setUp (message, slots.size() == 1));
+        else if (! ending) // (else: the plugin is not touched in the middle of its block, and nobody needs the set-up any more)
+        {
+            holding = true;
+            juce::Timer::callAfterDelay (2, [this, message] { setUp (message); });
+            return;
+        }
+        holding = false;
+        for (; heldTurns > 0; --heldTurns)
+            juce::MessageManager::callAsync ([this] { next(); });
+    }
+
     void handle (const juce::ValueTree& message)
     {
         applyFloatMode();
+        if (message.hasType ("setUp"))
+        {
+            setUp (message);
+            return;
+        }
         if (message.hasType ("end"))
         {
             juce::JUCEApplicationBase::quit();
@@ -630,6 +694,9 @@ private:
     std::map<int, std::unique_ptr<SandboxSlot>> slots;
     std::mutex waitingLock;
     hostqueue::Queue<juce::ValueTree> waiting; // (waitingLock)
+    std::atomic<bool> ending { false };
+    bool holding = false; // (message thread: setUp)
+    int heldTurns = 0;    // (the turns of next() to be made up for)
 };
 
 void SandboxSlot::handle (const juce::ValueTree& message)

@@ -145,6 +145,8 @@ public:
     // Round 190gh (B7): the file gets exactly `frames` samples (music, then the tail, padded with silence when it
     // ends sooner): every stem of one export as long as the mix. 0 = the tail ends at its silence (as before).
     void setExactFrames (std::int64_t frames) noexcept { exactFrames = frames; }
+    // round 192a: run() ended because a plugin in a separate process did not get ready (its error names it)
+    bool pluginNotReady() const { return engine != nullptr && engine->getLastRenderStats().notReady.isNotEmpty(); }
     // the frames the last run() wrote (after the PDC trim and the tail)
     std::int64_t getWrittenFrames() const noexcept { return writtenFrames; }
     // Round 190jb: the live engine's plugins its hold has lent so far, when this job renders with them (0: its own
@@ -286,6 +288,7 @@ struct StemRunStats
     int passes = 0, inPass = 0, alone = 0; // renders shared, files made by them, files rendered alone
     double makeMs = 0.0, renderMs = 0.0;     // making the engines (plugins), and rendering + writing
     juce::StringArray why;                  // why files were rendered alone
+    juce::String stopped;                   // round 192a: what ended the export before its time (a plugin that did not get ready)
 };
 int runStemExport (const StemPlan& plan, std::function<void (std::function<void()>)> post, std::function<bool()> stop,
                    const std::function<void (double)>& progress, const std::function<void (const juce::String&)>& status,

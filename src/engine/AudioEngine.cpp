@@ -1244,6 +1244,34 @@ float AudioEngine::renderOffline (const RenderOptions& options)
         graph.prepareToPlay (sampleRate, blockSize);
     });
 
+    // everything as it was before the render; also after one that was cancelled or never started
+    const auto giveBack = [this, positionBefore] {
+        transport.positionTicks.store (positionBefore);
+        transport.bpm.store (song.bpm);
+        if (rackProcessor != nullptr)
+        {
+            rackProcessor->setMetering (true);
+            rackProcessor->setMetronomeAllowed (true);
+            rackProcessor->armRenderModeSwitch (false);
+        }
+        setUpOnMessageThread ([this] { // (round 190zn, issue #517: the plugins set up again on the message thread)
+            graph.releaseResources();
+            setPluginsRenderMode (false);
+        });
+        setOfflineRendering (false);
+        setRenderInProgress (false);
+        setHqForAllPlugins (false);
+    };
+
+    lastRenderStats = {};
+    // Round 192a: a plugin in a separate process is set up there, and this thread waits for it (the message thread, which
+    // keeps the progress window alive, does not). Without it nothing is rendered: a file it is missing in helps nobody.
+    if (! waitForPluginSetUps (progress))
+    {
+        giveBack();
+        return -1.0f;
+    }
+
     if (rackProcessor != nullptr)
     {
         rackProcessor->setMetering (false); // nobody looks at the meters during the render
@@ -1251,7 +1279,6 @@ float AudioEngine::renderOffline (const RenderOptions& options)
         rackProcessor->setMetronomeAllowed (options.includeMetronome);
     }
 
-    lastRenderStats = {};
     // FL's init list first (play() would do it at the first block), so the plugins settle on those values too
     resetToInitialValues();
     // round 190kx: an ARA plugin renders what it has analysed: the render waits (at most 3 minutes) until its analysis of
@@ -1366,24 +1393,61 @@ float AudioEngine::renderOffline (const RenderOptions& options)
         midi.clear();
         graph.processBlock (view, midi);
     }
-    transport.positionTicks.store (positionBefore);
-    transport.bpm.store (song.bpm);
-
-    if (rackProcessor != nullptr)
-    {
-        rackProcessor->setMetering (true);
-        rackProcessor->setMetronomeAllowed (true);
-        rackProcessor->armRenderModeSwitch (false);
-    }
-
-    setUpOnMessageThread ([this] { // (round 190zn, issue #517: the plugins set up again on the message thread)
-        graph.releaseResources();
-        setPluginsRenderMode (false);
-    });
-    setOfflineRendering (false);
-    setRenderInProgress (false);
-    setHqForAllPlugins (false);
+    giveBack();
     return cancelled ? -1.0f : peak;
+}
+
+namespace
+{
+struct RenderWait
+{
+    std::mutex lock;
+    juce::String plugin;
+};
+RenderWait& renderWait()
+{
+    static RenderWait w;
+    return w;
+}
+} // namespace
+
+juce::String AudioEngine::renderWaitsFor()
+{
+    auto& w = renderWait();
+    const std::scoped_lock l (w.lock);
+    return w.plugin;
+}
+
+bool AudioEngine::waitForPluginSetUps (const std::function<bool (double)>& progress)
+{
+    const auto show = [] (const juce::String& name) {
+        auto& w = renderWait();
+        const std::scoped_lock l (w.lock);
+        w.plugin = name;
+    };
+    std::vector<juce::AudioPluginInstance*> hosted; // (the timer may publish the song again meanwhile; the instances stay)
+    forEachHostedPlugin ([&hosted] (juce::AudioPluginInstance& p, bool) { hosted.push_back (&p); });
+    const auto start = juce::Time::getMillisecondCounterHiRes();
+    const juce::ScopeGuard shown { [&show] { show ({}); } };
+    for (auto* p : hosted)
+        for (;;)
+        {
+            const auto state = pluginSetUp (*p);
+            if (state == PluginSetUp::ready)
+                break;
+            if (state == PluginSetUp::failed)
+            {
+                lastRenderStats.notReady = p->getName();
+                return false;
+            }
+            const auto waited = juce::Time::getMillisecondCounterHiRes() - start;
+            if (waited > 500.0)
+                show (p->getName());
+            if (progress && ! progress (0.0))
+                return false;
+            juce::Thread::sleep (waited < 100.0 ? 1 : 20);
+        }
+    return true;
 }
 
 warmup::Result AudioEngine::warmUpPlugins (const warmup::Settings& settings, double sampleRate, int blockSize,

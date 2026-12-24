@@ -16005,3 +16005,5 @@ countries: de at ch li lu
 "Save again" = "Erneut speichern"
 "Continue without them" = "Ohne sie fortfahren"
 "Waiting for the settings of {0}..." = "Warten auf die Einstellungen von {0}..."
+"Waiting for {0} to get ready..." = "Warten, bis {0} bereit ist..."
+"{0} did not get ready, so the export was stopped." = "{0} wurde nicht bereit, daher wurde der Export abgebrochen."

@@ -13,7 +13,7 @@
 
 namespace lynx::hostrequests
 {
-enum class Kind { open, readState, loadState, showWindow, other };
+enum class Kind { open, readState, loadState, showWindow, setUp, other };
 
 struct Request
 {
@@ -36,11 +36,13 @@ public:
         return lastSeq;
     }
 
-    void begun (int seq, double now)
+    const Request* begun (int seq, double now)
     {
-        if (auto* r = find (seq))
+        auto* r = find (seq);
+        if (r != nullptr)
             r->begunMs = now;
         lastSign = now;
+        return r;
     }
 
     // the answer came: the request, now off the list (nullopt: not one of these)

@@ -15999,3 +15999,5 @@ countries: tr
 "Save again" = "Yeniden kaydet"
 "Continue without them" = "Onlar olmadan devam et"
 "Waiting for the settings of {0}..." = "{0} ayarları bekleniyor..."
+"Waiting for {0} to get ready..." = "{0} hazır olması bekleniyor..."
+"{0} did not get ready, so the export was stopped." = "{0} hazır olmadı, bu yüzden dışa aktarma durduruldu."

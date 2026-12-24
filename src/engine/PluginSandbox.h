@@ -213,6 +213,13 @@ void setPluginSandboxAlerts (bool show);
 void hangSandboxedPluginForTest (juce::AudioPluginInstance& plugin);
 // Test (--bridge32test): the child's process id (0 when unknown).
 int sandboxedPluginProcessId (const juce::AudioPluginInstance& plugin);
+
+// Round 192a: a plugin in a separate process that is prepared again (prepareToPlay at another rate, or after setNonRealtime)
+// is set up there on that process's message thread, and LYNX does not wait for it: live it is silent until it is done. An
+// export asks here, on its own thread, before it starts. failed: it ended, or took longer than LYNX waits for a plugin that
+// is opened (30 s without any work, 5 minutes with), and was given up on. A plugin in LYNX's own process is always ready.
+enum class PluginSetUp { ready, waiting, failed };
+PluginSetUp pluginSetUp (juce::AudioPluginInstance& plugin);
 // Test: makes the child process crash (abort) as a misbehaving plugin would; LYNX must keep running.
 void crashSandboxedPluginForTest (juce::AudioPluginInstance& plugin);
 } // namespace lynx

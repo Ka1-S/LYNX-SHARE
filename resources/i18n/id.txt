@@ -16006,3 +16006,5 @@ countries: id
 "Save again" = "Simpan lagi"
 "Continue without them" = "Lanjutkan tanpa pengaturan itu"
 "Waiting for the settings of {0}..." = "Menunggu pengaturan {0}..."
+"Waiting for {0} to get ready..." = "Menunggu {0} siap..."
+"{0} did not get ready, so the export was stopped." = "{0} tidak siap, jadi ekspor dihentikan."

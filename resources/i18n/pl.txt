@@ -15999,3 +15999,5 @@ countries: pl
 "Save again" = "Zapisz ponownie"
 "Continue without them" = "Kontynuuj bez nich"
 "Waiting for the settings of {0}..." = "Oczekiwanie na ustawienia {0}..."
+"Waiting for {0} to get ready..." = "Oczekiwanie na gotowość {0}..."
+"{0} did not get ready, so the export was stopped." = "{0} nie był gotowy, więc eksport został zatrzymany."

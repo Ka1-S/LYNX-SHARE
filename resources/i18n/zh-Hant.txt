@@ -15999,3 +15999,5 @@ countries: tw hk mo
 "Save again" = "再次儲存"
 "Continue without them" = "不儲存這些設定，繼續"
 "Waiting for the settings of {0}..." = "正在等待 {0} 的設定..."
+"Waiting for {0} to get ready..." = "正在等待 {0} 就緒..."
+"{0} did not get ready, so the export was stopped." = "{0} 未能就緒，因此已停止匯出。"

@@ -15999,3 +15999,5 @@ countries: fr be ch ca lu
 "Save again" = "Enregistrer de nouveau"
 "Continue without them" = "Continuer sans eux"
 "Waiting for the settings of {0}..." = "En attente des réglages de {0}..."
+"Waiting for {0} to get ready..." = "En attente que {0} soit prêt..."
+"{0} did not get ready, so the export was stopped." = "{0} n'a pas été prêt, l'export a donc été arrêté."
