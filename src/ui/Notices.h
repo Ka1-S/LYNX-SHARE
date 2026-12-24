@@ -54,6 +54,10 @@ void dismiss (const juce::String& id);
 // Round 191p: the notices on the screen now, for a message thread about to wait. With docking on each card is a native child
 // window of its own: painting the main window's pending parts (as the "Loading ..." note did) did not show it
 void paintNoticesNow();
+// Round 192a: whether the user has clicked the action of the notice with this id, for a message thread that waits and
+// dispatches nothing (ui/WaitClick.h). The notice stays, its action is not run. And where that button is, on the screen.
+bool noticeActionClicked (const juce::String& id);
+juce::Rectangle<int> noticeActionArea (const juce::String& id);
 // The window notices show in (the main window sets itself, and nullptr when it goes); several windows: the one in front.
 void addNoticeHost (juce::Component* window);
 void removeNoticeHost (juce::Component* window);

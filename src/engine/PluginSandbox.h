@@ -66,6 +66,16 @@ struct PluginCreationWatch
     std::function<void (const juce::String& name, double seconds)> end;
     // round 191p: about every 100 ms while the message thread waits for a separate-process plugin's state (a save...)
     std::function<void (const juce::String& name, double seconds)> state;
+    // round 192a: a plugin that joins a group whose process is busy waits for its turn there, for minutes if need be. Called
+    // about every 100 ms from then on until it is open (after `waiting`); false = the user does not want it any more.
+    struct Line
+    {
+        juce::String name, busy; // (busy: the plugin of the group it waits for; empty: not known, or `begun`)
+        double seconds = 0.0;    // (since it was asked for)
+        bool begun = false;      // its turn has come
+        bool canCancel = false;  // else the answer counts for nothing: a project that opens, an edit that is not taken back
+    };
+    std::function<bool (const Line&)> line;
 };
 void setPluginCreationWatch (std::shared_ptr<const PluginCreationWatch> watch);
 std::shared_ptr<const PluginCreationWatch> pluginCreationWatch();

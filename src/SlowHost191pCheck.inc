@@ -1330,6 +1330,149 @@
             finishSandboxTeardowns (30000);
         }
 
+        // ---- L (round 192a): the way out of the line ----------------------------------------------------------------------
+        // A plugin added to a group whose process is busy waits for its turn, for minutes if need be, on the message thread.
+        // LYNX says which plugin it waits for after a few seconds and takes a Cancel: nothing is added, the group goes on.
+        void cancelInLine()
+        {
+            using namespace lynx;
+            const auto modeBefore = pluginSandboxMode();
+            setPluginSandboxMode (SandboxMode::perVendor);
+            struct Seen
+            {
+                juce::String busy;
+                int asked = 0, withoutCancel = 0;
+                double cancelAfter = 4.0; // (seconds; below 0: never)
+            };
+            auto seen = std::make_shared<Seen>();
+            auto watch = std::make_shared<PluginCreationWatch>();
+            watch->line = [seen] (const PluginCreationWatch::Line& l) {
+                ++seen->asked;
+                if (l.busy.isNotEmpty())
+                    seen->busy = l.busy;
+                if (! l.canCancel)
+                    ++seen->withoutCancel;
+                return ! (l.canCancel && seen->cancelAfter >= 0.0 && l.seconds >= seen->cancelAfter);
+            };
+            setPluginCreationWatch (watch);
+            const juce::ScopeGuard back { [modeBefore] {
+                setPluginCreationWatch (nullptr);
+                setPluginSandboxMode (modeBefore);
+                finishSandboxTeardowns (30000);
+            } };
+            {
+                AudioEngine e (false);
+                e.getPluginHost().addPluginFile (plugin);
+                auto s = song ({ stateOf (0, 25000, 0, 0.2) });
+                e.setSong (std::move (s));
+                auto* busy = pluginOf (e, 0);
+                check ("L hosted in the group's process", busy != nullptr && isSandboxedPlugin (*busy));
+                if (busy == nullptr)
+                    return;
+                const auto pid = sandboxedPluginProcessId (*busy);
+                const auto keepBusy = [&busy] {
+                    juce::MemoryBlock state;
+                    busy->getStateInformation (state); // (25 s of work, LYNX waits 10)
+                };
+                const auto add = [this] (Song& target) {
+                    auto c = song ({ stateOf (0, 0, 0, 0.4) }).channels[0];
+                    c.instance = {};
+                    target.channels.push_back (c);
+                };
+                e.editSong ([] (Song& target) { target.bpm = 121.0; });
+                e.undo(); // (a step to redo: a cancelled add leaves it)
+                keepBusy();
+                const auto steps = e.canUndo(), changed = e.isModified();
+                auto start = juce::Time::getMillisecondCounter();
+                const auto added = e.editSongOrCancel (add);
+                auto took = msSince (start);
+                check ("L Cancel is asked for while a new plugin stands in line, and taken at once", ! added && took > 3500.0 && took < 6000.0, juce::String (took, 0) + " ms");
+                check ("L the plugin that is waited for is named", seen->busy == type->name, seen->busy);
+                check ("L cancelled: nothing was added", e.getSong().channels.size() == 1 && e.canUndo() == steps && e.isModified() == changed && e.canRedo());
+                check ("L cancelled: no failure is told", e.getPluginHost().getLoadFailures().isEmpty(), e.getPluginHost().getLoadFailures().joinIntoString ("; "));
+                check ("L cancelled: the plugin that was there is the same one, in the same process",
+                       pluginOf (e, 0) == busy && ! isSandboxedPluginDead (*busy) && sandboxedPluginProcessId (*busy) == pid);
+
+                // the same through undo: a deleted plugin that would have to wait in line to come back
+                seen->cancelAfter = -1.0;
+                e.editSong (add); // (it waits for the rest of the 25 s)
+                check ("L without a Cancel the next one waits for its turn and is there", e.getSong().channels.size() == 2 && pluginOf (e, 1) != nullptr
+                       && sandboxedPluginProcessId (*pluginOf (e, 1)) == pid);
+                check ("L an edit that cannot be taken back is not offered a Cancel", seen->withoutCancel > 0);
+                e.editSong ([] (Song& target) { target.channels.pop_back(); });
+                keepBusy();
+                seen->cancelAfter = 1.0;
+                start = juce::Time::getMillisecondCounter();
+                e.undo();
+                took = msSince (start);
+                check ("L an undo that is cancelled changes nothing, and can be done again", e.getSong().channels.size() == 1 && e.canUndo() && took < 4000.0,
+                       juce::String (e.getSong().channels.size()) + " channels after " + juce::String (took, 0) + " ms");
+                seen->cancelAfter = -1.0;
+                e.undo();
+                check ("L ... and is, when it is not cancelled", e.getSong().channels.size() == 2 && pluginOf (e, 1) != nullptr);
+                check ("L the group's process is the same through all of it", ! isSandboxedPluginDead (*busy) && sandboxedPluginProcessId (*busy) == pid
+                       && sandboxProcessCount() == 1, juce::String (sandboxProcessCount()) + " processes");
+            }
+            clickInTheWait();
+        }
+
+        // The Cancel button itself: the message thread is in the wait and dispatches nothing, so the click is looked for in
+        // the window's own queue (ui/WaitClick.h). A real one, through XTest (Linux; elsewhere: said, not checked).
+        void clickInTheWait()
+        {
+            using namespace lynx;
+            juce::Component window;
+            window.setSize (500, 300);
+            window.setTopLeftPosition (100, 100);
+            window.addToDesktop (0);
+            window.setVisible (true);
+            ui::addNoticeHost (&window);
+            const juce::ScopeGuard gone { [&window] {
+                ui::dismiss ("plugin.loading");
+                ui::removeNoticeHost (&window);
+            } };
+            ui::Notice n;
+            n.id = "plugin.loading";
+            n.text = tr ("Loading {0}...", { "B" });
+            n.detail = tr ("Waiting for {0} to get ready...", { "A" });
+            n.actionText = tr ("Cancel");
+            n.action = [] {};
+            ui::notify (std::move (n));
+            ui::paintNoticesNow();
+            const auto button = ui::noticeActionArea ("plugin.loading");
+            check ("L the note has a Cancel button", ! button.isEmpty(), button.toString());
+            check ("L no click, no Cancel", ! ui::noticeActionClicked ("plugin.loading"));
+           #if JUCE_LINUX
+            auto* xtst = dlopen ("libXtst.so.6", RTLD_NOW);
+            auto* x11 = dlopen ("libX11.so.6", RTLD_NOW);
+            auto motion = xtst != nullptr ? (int (*) (void*, int, int, int, unsigned long)) dlsym (xtst, "XTestFakeMotionEvent") : nullptr;
+            auto press = xtst != nullptr ? (int (*) (void*, unsigned int, int, unsigned long)) dlsym (xtst, "XTestFakeButtonEvent") : nullptr;
+            auto openDisplay = x11 != nullptr ? (void* (*) (const char*)) dlsym (x11, "XOpenDisplay") : nullptr;
+            auto closeDisplay = x11 != nullptr ? (int (*) (void*)) dlsym (x11, "XCloseDisplay") : nullptr;
+            auto flush = x11 != nullptr ? (int (*) (void*)) dlsym (x11, "XFlush") : nullptr;
+            auto* display = openDisplay != nullptr ? openDisplay (nullptr) : nullptr;
+            if (display != nullptr && motion != nullptr && press != nullptr && flush != nullptr)
+            {
+                const auto click = [&] (juce::Point<int> at) {
+                    at = juce::Desktop::getInstance().getDisplays().logicalToPhysical (at.toFloat() * juce::Desktop::getInstance().getGlobalScaleFactor()).roundToInt();
+                    motion (display, -1, at.x, at.y, 0);
+                    press (display, 1, 1, 0);
+                    press (display, 1, 0, 0);
+                    flush (display);
+                    juce::Thread::sleep (200); // (as the wait does: nothing is dispatched)
+                };
+                click (button.getTopLeft() - juce::Point<int> (0, 30));
+                check ("L a click beside it is not a Cancel", ! ui::noticeActionClicked ("plugin.loading"));
+                click (button.getCentre());
+                check ("L a click on it is", ui::noticeActionClicked ("plugin.loading"));
+                check ("L ... once", ! ui::noticeActionClicked ("plugin.loading"));
+                closeDisplay (display);
+                return;
+            }
+           #endif
+            log << "info L the click itself: not checked here\n";
+        }
+
         // ---- J (round 192a): a plugin set up again in its process (an export's start and end, another sample rate) ---------
         // The set-up belongs to the process's message thread. It ran on its audio thread, inside the first block. JUCE's VST3
         // host takes the message thread's lock for it, so a save that waits for the set-up and a set-up that waits for the
@@ -2039,6 +2182,8 @@
                 setUpAgain();
             if (wanted ("K"))
                 valuesAfterLoad();
+            if (wanted ("L"))
+                cancelInLine();
             if (wanted ("P"))
                 frozenHost();
             if (wanted ("Bnative"))

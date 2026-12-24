@@ -1241,6 +1241,10 @@ public:
     // all edits made while the same mouse click is held down
     // (dragging a note, turning a knob) become a single step.
     void editSong (const std::function<void (Song&)>& edit, bool undoable = true);
+    // Round 192a: an undoable edit that adds a plugin, for a caller that can do with nothing having happened. While the new
+    // plugin waits for its turn in its group's process the user may cancel (PluginCreationWatch::line): the song, the rack and
+    // the undo history are then as before the edit, and this says false.
+    [[nodiscard]] bool editSongOrCancel (const std::function<void (Song&)>& edit);
     // Round 190td (QUEUE 0.1.33 item 72): the same, naming the undo step's action (core/UndoNames.h: FL's names in the
     // Pattern layout, Live's in Clip-launch). Without a name the step is named from what changed (core/History.h).
     void editSong (undonames::Action action, const std::function<void (Song&)>& edit, bool undoable = true)

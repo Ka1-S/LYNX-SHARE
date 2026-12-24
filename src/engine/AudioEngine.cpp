@@ -5459,6 +5459,12 @@ void AudioEngine::editSong (const std::function<void (Song&)>& edit, bool undoab
     publishSong();
 }
 
+bool AudioEngine::editSongOrCancel (const std::function<void (Song&)>& edit)
+{
+    editSong (edit);
+    return true;
+}
+
 bool AudioEngine::setChannelAra (int channel, const std::string& pluginId, const std::string& pluginName)
 {
     if (channel < 0 || channel >= (int) song.channels.size() || song.channels[(std::size_t) channel].instrument != InstrumentKind::audioClip)

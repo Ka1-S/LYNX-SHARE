@@ -144,6 +144,8 @@ public:
             restart();
     }
 
+    juce::Rectangle<int> actionArea() const { return actionButton.isVisible() ? actionButton.getScreenBounds() : juce::Rectangle<int>(); } // (round 192a)
+
     void restart() { startTimer (notice.holdMs > 0 ? notice.holdMs : notice.kind == Notice::Kind::problem ? 10000 : 6000); }
 
 private:
@@ -303,6 +305,16 @@ void paintNoticesNow()
     // (what was drawn waits in Xlib's buffer until the program asks the X server something)
     juce::ignoreUnused (juce::Desktop::getMousePosition());
    #endif
+}
+
+bool noticeActionClicked (const juce::String&) { return false; }
+
+juce::Rectangle<int> noticeActionArea (const juce::String& id)
+{
+    for (const auto& card : notices().cards)
+        if (card->getNotice().id == id)
+            return card->actionArea();
+    return {};
 }
 
 void addNoticeHost (juce::Component* window)
