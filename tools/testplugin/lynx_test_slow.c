@@ -12,6 +12,7 @@
  * " fail=<n>" after it (round 192a): from the moment Value is above 0.5 every save fails: 1 = it says so and writes nothing,
  * 2 = it says so after half of the state, 3 = it says it worked and wrote nothing. LYNX_TEST_SLOW_FAIL=<n>: the same for a
  * plugin that has no saved state yet, whatever Value is.
+ * LYNX_TEST_SLOW_DESTROY=<ms> (round 192a): the time destroy() takes, doing nothing (a plugin that hangs while it closes).
  */
 #include <clap/clap.h>
 #include <stdatomic.h>
@@ -163,7 +164,9 @@ static bool p_init (const clap_plugin_t* p)
 static void p_destroy (const clap_plugin_t* p)
 {
     Slow* s = self (p);
+    const char* wait = getenv ("LYNX_TEST_SLOW_DESTROY");
     line (s, s->samples, -1.0, "destroyed", 0.0);
+    if (wait != NULL) waitMs (atoi (wait));
     if (s->log != NULL) fclose (s->log);
     free (s);
 }

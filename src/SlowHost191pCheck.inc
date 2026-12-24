@@ -973,6 +973,190 @@
            #endif
         }
 
+        // ---- H (round 192a): a plugin process LYNX is done with ends, whatever its plugin does ----------------------------
+        // The app gives a process that is asked to end 30 s without any work, 5 minutes while it works, and 5 minutes for a
+        // state that is being saved or loaded; LYNX itself ends it when it outlives that by a minute (LYNX_TEST_END_MS: idle,
+        // working, saving, that minute, in ms, shorter here).
+        static bool processRuns (int pid)
+        {
+           #if JUCE_WINDOWS
+            const auto h = OpenProcess (SYNCHRONIZE, FALSE, (DWORD) pid);
+            if (h == nullptr)
+                return false;
+            const auto runs = WaitForSingleObject (h, 0) == WAIT_TIMEOUT;
+            CloseHandle (h);
+            return runs;
+           #else
+            ::waitpid ((pid_t) pid, nullptr, WNOHANG); // (it is this process's child: one that ended is only gone once it was asked for)
+            return ::kill ((pid_t) pid, 0) == 0;
+           #endif
+        }
+        static void endProcess (int pid) // (one this test started)
+        {
+           #if JUCE_WINDOWS
+            if (const auto h = OpenProcess (PROCESS_TERMINATE, FALSE, (DWORD) pid); h != nullptr)
+            {
+                TerminateProcess (h, 1);
+                CloseHandle (h);
+            }
+           #else
+            ::kill ((pid_t) pid, SIGKILL);
+           #endif
+        }
+        // the ms until the process is gone (-1: it still runs, and is ended here)
+        static double goneAfter (int pid, int ms)
+        {
+            const auto start = juce::Time::getMillisecondCounterHiRes();
+            while (juce::Time::getMillisecondCounterHiRes() - start < ms)
+            {
+                if (! processRuns (pid))
+                    return juce::Time::getMillisecondCounterHiRes() - start;
+                juce::Thread::sleep (20);
+            }
+            endProcess (pid);
+            return -1.0;
+        }
+
+        void stuckHost()
+        {
+            using namespace lynx;
+            const auto open = [this] (const std::string& state, const juce::String& group = {}) {
+                juce::String error;
+                auto p = createSandboxedPlugin (*type, 48000.0, 512, state, error, group);
+                check ("H hosted", p != nullptr, error);
+                return p;
+            };
+            const auto say = [] (double ms) { return ms < 0.0 ? juce::String ("it still ran") : "gone after " + juce::String (ms, 0) + " ms"; };
+            const auto logFile = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx192a", ".log");
+            const juce::ScopeGuard back { [&logFile] {
+                for (const auto* name : { "LYNX_TEST_END_MS", "LYNX_TEST_SLOW_DESTROY", "LYNX_TEST_SLOW_LOG", "LYNX_TEST_OPEN_MS" })
+                    env (name, {});
+                logFile.deleteFile();
+            } };
+
+            env ("LYNX_TEST_END_MS", "1500,4000,6000,3000");
+            if (auto p = open (stateOf (0, 0, 0, 0.3)))
+            {
+                const auto pid = sandboxedPluginProcessId (*p);
+                p = nullptr;
+                const auto gone = goneAfter (pid, 8000);
+                check ("H a plugin that closes as it should: its process ends by itself", gone >= 0.0 && gone < 1500.0, say (gone));
+            }
+            env ("LYNX_TEST_SLOW_DESTROY", "60000");
+            if (auto p = open (stateOf (0, 0, 0, 0.3)))
+            {
+                const auto pid = sandboxedPluginProcessId (*p);
+                p = nullptr;
+                const auto gone = goneAfter (pid, 12000);
+                check ("H a plugin that never finishes closing: its process ends, after the time it is given", gone > 1300.0 && gone < 5000.0, say (gone));
+            }
+            env ("LYNX_TEST_SLOW_DESTROY", {});
+            env ("LYNX_TEST_END_MS", "1500,4000,13000,3000");
+            if (auto p = open (stateOf (0, 60000, 0, 0.3)))
+            {
+                const auto pid = sandboxedPluginProcessId (*p);
+                juce::MemoryBlock state;
+                p->getStateInformation (state); // (LYNX waits 10 s for it)
+                p = nullptr;
+                const auto gone = goneAfter (pid, 15000);
+                check ("H a plugin that hangs while it saves: it gets the longer time from when that began", gone > 1800.0 && gone < 7000.0, say (gone));
+            }
+            env ("LYNX_TEST_END_MS", "1000,4000,20000,3000");
+            env ("LYNX_TEST_SLOW_LOG", logFile.getFullPathName());
+            if (auto p = open (stateOf (0, 13000, 0, 0.3)))
+            {
+                const auto pid = sandboxedPluginProcessId (*p);
+                juce::MemoryBlock state;
+                p->getStateInformation (state);
+                p = nullptr;
+                const auto gone = goneAfter (pid, 15000);
+                const auto text = logFile.loadFileAsString();
+                check ("H a plugin that needs 13 s to save is not cut short", gone >= 0.0 && gone < 8000.0 && text.contains ("saved") && text.contains ("destroyed"), say (gone) + ", " + text.replace ("\n", "; "));
+            }
+            env ("LYNX_TEST_SLOW_LOG", {});
+           #if ! JUCE_WINDOWS
+            env ("LYNX_TEST_END_MS", "1000,1500,1500,1500");
+            if (auto p = open (stateOf (0, 0, 0, 0.3)))
+            {
+                // (frozen: it cannot end itself)
+                const auto pid = sandboxedPluginProcessId (*p);
+                ::kill ((pid_t) pid, SIGSTOP);
+                p = nullptr;
+                const auto gone = goneAfter (pid, 20000);
+                check ("H a process that is frozen is ended by LYNX, after the time it has itself", gone > 2500.0 && gone < 8000.0, say (gone));
+            }
+           #endif
+            env ("LYNX_TEST_END_MS", "1500,4000,6000,3000");
+            env ("LYNX_TEST_OPEN_MS", "2000,2000,8000");
+            if (auto first = open (stateOf (0, 0, 0, 0.2), "vendor:192ah"))
+            {
+                // (the process is shared and its message thread hangs in the second plugin: LYNX gives up on both. The first one
+                // stays in the project, with the state it had)
+                const auto pid = sandboxedPluginProcessId (*first);
+                juce::MemoryBlock state;
+                first->getStateInformation (state);
+                juce::String error;
+                auto second = createSandboxedPlugin (*type, 48000.0, 512, stateOf (60000, 0, 0, 0.7), error, "vendor:192ah");
+                check ("H a process that hangs is given up on", second == nullptr && isSandboxedPluginDead (*first), error);
+                const auto gone = goneAfter (pid, 12000);
+                check ("H a process that was given up on ends, its plugins still in the project", gone >= 0.0 && gone < 5000.0, say (gone));
+                const auto kept = lastKnownPluginState (*first);
+                check ("H the state it had is kept", kept && std::abs (valueIn (*kept) - 0.2) < 1.0e-3);
+            }
+            env ("LYNX_TEST_OPEN_MS", {});
+            {
+                // (another LYNX, killed while its plugin's process hangs)
+                const auto pids = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx192a", ".pids");
+                const auto profile = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx192a", "-profile");
+                const auto ownProfile = juce::SystemStats::getEnvironmentVariable ("LYNX_PROFILE_DIR", {});
+                env ("LYNX_TEST_HOST_PIDS", pids.getFullPathName());
+                env ("LYNX_TEST_SLOW_DESTROY", "60000");
+                env ("LYNX_PROFILE_DIR", profile.getFullPathName());
+                juce::ChildProcess other;
+                const auto started = other.start (juce::StringArray { juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName(), "--slowhost191ptest",
+                                                                      pids.withFileExtension ("txt").getFullPathName(), plugin.getFullPathName(), "Hchild" }, 0);
+                env ("LYNX_PROFILE_DIR", ownProfile);
+                env ("LYNX_TEST_SLOW_DESTROY", {});
+                env ("LYNX_TEST_HOST_PIDS", {});
+                juce::StringArray both;
+                for (int k = 0; k < 600 && both.size() < 2; ++k)
+                {
+                    juce::Thread::sleep (100);
+                    both = juce::StringArray::fromTokens (pids.loadFileAsString().trim(), " ", {});
+                }
+                check ("H another LYNX with a plugin in its own process", started && both.size() == 2);
+                if (both.size() == 2)
+                {
+                    endProcess (both[0].getIntValue());
+                    const auto gone = goneAfter (both[1].getIntValue(), 25000);
+                    check ("H LYNX was killed: the plugin's process ends although its plugin hangs", gone >= 0.0 && gone < 8000.0, say (gone));
+                }
+                other.kill();
+                pids.deleteFile();
+                pids.withFileExtension ("txt").deleteFile();
+                profile.deleteRecursively();
+            }
+            finishSandboxTeardowns (15000);
+        }
+        // (the other LYNX of that case: one plugin in its own process, until it is killed)
+        void hostUntilKilled()
+        {
+            juce::String error;
+            const auto p = lynx::createSandboxedPlugin (*type, 48000.0, 512, stateOf (0, 0, 0, 0.3), error);
+            if (p == nullptr)
+                return;
+           #if JUCE_WINDOWS
+            const auto own = (int) GetCurrentProcessId();
+           #else
+            const auto own = (int) ::getpid();
+           #endif
+            const juce::File out (juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_HOST_PIDS", {}));
+            const juce::TemporaryFile written (out);
+            written.getFile().replaceWithText (juce::String (own) + " " + juce::String (lynx::sandboxedPluginProcessId (*p)));
+            written.overwriteTargetFileWithTemporary();
+            juce::Thread::sleep (90000);
+        }
+
         // ---- E: the tempo display -------------------------------------------------------------------------------------
         void tempoShown()
         {
@@ -1383,6 +1567,13 @@
                 slowLoad();
             if (wanted ("G"))
                 failingSave();
+            if (cases.contains ("Hchild"))
+            {
+                hostUntilKilled();
+                return;
+            }
+            if (wanted ("H"))
+                stuckHost();
             if (wanted ("P"))
                 frozenHost();
             if (wanted ("Bnative"))
