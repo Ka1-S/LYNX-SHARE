@@ -707,7 +707,6 @@
 "dlp.h1": "下载",
 "dlp.sub": "免费，无需账号，适用于 Windows、macOS 和 Linux。每个下载都包含全部三种工作流程：FL Studio、片段启动和简易。",
 "dl.fPortable": "便携版",
-"dl.winPause": "<b>Windows 版 0.1.35 已暂停提供：</b>它可能把窗口画得过大。修复发布之前，上面的按钮提供 0.1.34。<a class=\"tlink\" href=\"https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.35-beta\">详情和临时解决办法</a>",
 "dl.hwin": "<b>Windows 10 或 11，64 位。</b>安装程序无需管理员权限。可执行文件暂未进行代码签名：如果 SmartScreen 发出警告，请选择<i>更多信息</i> → <i>仍要运行</i>。",
 "dl.portWinP": "解压到任意文件夹，打开 <code>LYNX.exe</code> 即可。",
 "dl.store": "<b>Windows 10 / 11：</b>也可从 Microsoft Store 获取，自动更新。",

@@ -707,7 +707,6 @@
 "dlp.h1": "Downloaden",
 "dlp.sub": "Gratis, zonder account, voor Windows, macOS en Linux. Elke download heeft alle drie de lay-outs: FL Studio, Clipstart en Eenvoudig.",
 "dl.fPortable": "Portable",
-"dl.winPause": "<b>0.1.35 is op Windows gepauzeerd:</b> het venster kan te groot worden getekend. De knoppen hierboven geven je 0.1.34 tot de oplossing er is. <a class=\"tlink\" href=\"https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.35-beta\">Details en een tijdelijke oplossing</a>",
 "dl.hwin": "<b>Windows 10 of 11, 64-bit.</b> De installer heeft geen beheerdersrechten nodig. Het programma is nog niet code-signed: waarschuwt SmartScreen, kies dan <i>Meer informatie</i> → <i>Toch uitvoeren</i>.",
 "dl.portWinP": "Pak uit in een willekeurige map en open <code>LYNX.exe</code>.",
 "dl.store": "<b>Windows 10 / 11:</b> ook in de Microsoft Store, met automatische updates.",

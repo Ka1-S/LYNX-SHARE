@@ -1,6 +1,6 @@
 {
 "u.0.1.35.t": "0.1.34보다 빨라짐, FL이 렌더링하는 방식 그대로의 FL 템포 오토메이션과 제너레이터, 서라운드, 레이저 편집, 서명된 업데이트",
-"u.0.1.35.s": "<strong>Windows: 0.1.35 다운로드가 일시 중지되었습니다</strong>. 창이 너무 크게 그려질 수 있기 때문입니다. <a href=\"https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.35-beta\">자세한 내용과 해결 방법</a>. LYNX SHARE 0.1.35는 모든 엔진 및 편집 테스트에서 0.1.34보다 빠르고, FL Studio의 템포 오토메이션과 네이티브 제너레이터를 FL이 렌더링하는 방식 그대로 재생하며, 서라운드 마스터, REAPER 방식의 레이저 편집, Infinite notes와 Porta, Delta listen, 행별 스텝 길이, FL Studio의 엔벨로프 및 기타 기능 페이지, 휴대폰과 OSC 앱용 원격 제어를 더하고, FL Studio로 내보내기에서 FL 자체 이펙트를 쓰고, 시작 몇 초 뒤에 일어나던 Linux 충돌(#532)을 고치고, 서명이 확인될 때만 업데이트를 설치합니다.",
+"u.0.1.35.s": "LYNX SHARE 0.1.35는 모든 엔진 및 편집 테스트에서 0.1.34보다 빠르고, FL Studio의 템포 오토메이션과 네이티브 제너레이터를 FL이 렌더링하는 방식 그대로 재생하며, 서라운드 마스터, REAPER 방식의 레이저 편집, Infinite notes와 Porta, Delta listen, 행별 스텝 길이, FL Studio의 엔벨로프 및 기타 기능 페이지, 휴대폰과 OSC 앱용 원격 제어를 더하고, FL Studio로 내보내기에서 FL 자체 이펙트를 쓰고, 시작 몇 초 뒤에 일어나던 Linux 충돌(#532)을 고치고, 서명이 확인될 때만 업데이트를 설치합니다.",
 "u.0.1.35.n0": "<strong>서라운드 마스터</strong>(#289): 마스터에서 5.1, 7.1, 7.1.4를 지원하며 스테레오 폴드다운, Surround Panner 이펙트를 갖추고, 내보낼 때 멀티채널 WAV, AIFF, FLAC 파일 하나를 만듭니다.",
 "u.0.1.35.n1": "<strong>레이저 편집</strong>(#426): 선택한 트랙의 클립과 오토메이션 레인에 걸친 범위를 REAPER처럼 함께 이동, 복사, 늘이기, 분할, 삭제합니다.",
 "u.0.1.35.n2": "<strong>피아노 롤</strong>: FL Studio의 Infinite notes(#531)와 Porta 스위치(#523), 그리고 FL Studio 2026의 Grid contrast, Invert grid, Time segments.",

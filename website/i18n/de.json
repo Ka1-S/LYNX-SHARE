@@ -707,7 +707,6 @@
 "dlp.h1": "Download",
 "dlp.sub": "Kostenlos und ohne Konto, für Windows, macOS und Linux. Jeder Download enthält alle drei Arbeitsabläufe: FL Studio, Clip-Start und Einfach.",
 "dl.fPortable": "Portabel",
-"dl.winPause": "<b>0.1.35 ist unter Windows angehalten:</b> Es kann das Fenster zu groß zeichnen. Die Knöpfe oben geben dir 0.1.34, bis die Korrektur da ist. <a class=\"tlink\" href=\"https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.35-beta\">Einzelheiten und Abhilfe</a>",
 "dl.hwin": "<b>Windows 10 oder 11, 64 Bit.</b> Der Installer braucht keine Adminrechte. Die Programmdatei ist noch nicht code-signiert: Wenn SmartScreen warnt, wähle <i>Weitere Informationen</i> → <i>Trotzdem ausführen</i>.",
 "dl.portWinP": "In einen beliebigen Ordner entpacken und <code>LYNX.exe</code> öffnen.",
 "dl.store": "<b>Windows 10 / 11:</b> auch im Microsoft Store, mit automatischen Updates.",

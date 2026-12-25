@@ -707,7 +707,6 @@
 "dlp.h1": "다운로드",
 "dlp.sub": "무료이며 계정이 필요 없습니다. Windows, macOS, Linux용. 모든 다운로드에 FL Studio, 클립 실행, 심플 레이아웃 세 가지가 모두 들어 있습니다.",
 "dl.fPortable": "포터블",
-"dl.winPause": "<b>Windows용 0.1.35는 일시 중지되었습니다.</b> 창이 너무 크게 그려질 수 있습니다. 수정판이 나올 때까지 위 버튼은 0.1.34를 제공합니다. <a class=\"tlink\" href=\"https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.35-beta\">자세한 내용과 해결 방법</a>",
 "dl.hwin": "<b>Windows 10 또는 11, 64비트.</b> 설치 프로그램은 관리자 권한이 필요 없습니다. 실행 파일은 아직 코드 서명되지 않았습니다. SmartScreen 경고가 나오면 <i>추가 정보</i> → <i>실행</i>을 선택하세요.",
 "dl.portWinP": "아무 폴더에나 압축을 풀고 <code>LYNX.exe</code>를 여세요.",
 "dl.store": "<b>Windows 10 / 11:</b> Microsoft Store에서도 받을 수 있으며 자동으로 업데이트됩니다.",
