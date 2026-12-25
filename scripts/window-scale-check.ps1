@@ -6,7 +6,7 @@
 # layouts and windows, copies the screen, and compares
 #   panel  the whole main window (#1: also the parts it draws itself, as the toolbar), every native child window and every
 #          other top-level window, GPU against CPU: the pixels have to match, at scale 1.00
-#   mark   the Record button's red disc against the rectangle LYNX's own ui.find gives
+#   mark   the Record button's red disc against the rectangle LYNX's own ui.find gives (Clip-launch draws it grey: skipped)
 # No keyboard or mouse input. It works with any LYNX.exe that has --demo (0.1.31 or newer).
 #
 #   window-scale-check.ps1 -Exe LYNX.exe -Out <new folder> [-Sizes "1000x700,900x640"] [-Launcher <script that starts it, given exe and profile, and prints the pid>]
@@ -125,6 +125,7 @@ foreach ($state in @('start') + @($steps | % { $_[0] })) {
   foreach ($r in $g.areas) { $n++; $q = $r; $q.Offset(-$g.client.X, -$g.client.Y); Judge "$state #$n $($q.X),$($q.Y) $($q.Width)x$($q.Height)" ([Win]::Compare($a, $b, $q)) }
   if ($g.record -match '"screen"\s*:\s*\{[^}]*\}') {
     $m = ($Matches[0] -replace '^"screen"\s*:\s*', '') | ConvertFrom-Json; $q = New-Object Drawing.Rectangle ([int]$m.x - $g.client.X), ([int]$m.y - $g.client.Y), ([int]$m.width), ([int]$m.height)
+    if (([Win]::Red($b, $q))[0] -lt 20) { "mark  $state Record is not red in this layout (CPU drawing), not compared"; continue }
     $z = [Win]::Red($a, $q); $dx = $z[1] - ($q.X + $q.Width / 2.0); $seen++; $ok = ($z[0] -ge 20 -and [Math]::Abs($dx) -le 2.5); if (-not $ok) { $bad++ }
     "mark  $state Record " + $(if ($ok) { 'right' } else { 'WRONG' }) + [string]::Format($inv, ': LYNX says {0},{1} {2}x{3}; {4} red pixels there, {5:0.0} px beside its centre', $q.X, $q.Y, $q.Width, $q.Height, $z[0], $dx)
   }
