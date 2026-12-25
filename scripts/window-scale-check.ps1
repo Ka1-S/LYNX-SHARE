@@ -9,10 +9,10 @@
 #   mark   the Record button's red disc against the rectangle LYNX's own ui.find gives (Clip-launch draws it grey: skipped)
 # No keyboard or mouse input. It works with any LYNX.exe that has --demo (0.1.31 or newer).
 #
-#   window-scale-check.ps1 -Exe LYNX.exe -Out <new folder> [-Sizes "1000x700,900x640"] [-Launcher <script that starts it, given exe and profile, and prints the pid>]
+#   window-scale-check.ps1 -Exe LYNX.exe -Out <new folder> [-Sizes "1000x700,900x640"] [-Launcher <script that starts it, given exe and profile, and prints the pid>] [-UiScale 150]
 #   window-scale-check.ps1 -Pair a.png,b.png      compares two pictures only (tests of the check itself)
 # Exit 0: right, 1: wrong, 2: the check could not run (no desktop, no window, black capture).
-param([string]$Exe, [string]$Out, [string]$Sizes = '1000x700,900x640,1000x700', [string]$Launcher = '', [string]$Pair = '', [int]$Wait = 9)
+param([string]$Exe, [string]$Out, [string]$Sizes = '1000x700,900x640,1000x700', [string]$Launcher = '', [string]$Pair = '', [int]$Wait = 9, [int]$UiScale = 100)
 $ErrorActionPreference = 'Stop'
 Add-Type -ReferencedAssemblies System.Drawing @'
 using System; using System.Collections.Generic; using System.Drawing; using System.Drawing.Imaging; using System.Runtime.InteropServices;
@@ -108,6 +108,7 @@ $runs = @()
 foreach ($name in 'cpu', 'gpu') {
   $prof = "$Out\prof-$name"; [void](New-Item -ItemType Directory "$prof\LYNX"); [IO.File]::WriteAllText("$prof\LYNX\language.txt", 'en')
   [IO.File]::WriteAllText("$prof\LYNX\gpu-rendering.txt", $(if ($name -eq 'cpu') { '0' } else { '1' }))
+  if ($UiScale -ne 100) { [IO.File]::WriteAllText("$prof\LYNX\ui-options.txt", "uiScale=$UiScale`n") }
   if ($Launcher) { $id = [int](& $Launcher $Exe $prof | select -Last 1) }
   else { $env:LYNX_PROFILE_DIR = $prof; $env:LYNX_TEST_MODE = '1'; $id = (Start-Process $Exe -ArgumentList '--demo' -PassThru).Id }
   $run = @{ name = $name; id = $id; prof = $prof; states = @{} }
@@ -124,7 +125,8 @@ foreach ($state in @('start') + @($steps | % { $_[0] })) {
   if ($a.w -ne $b.w -or $a.h -ne $b.h) { "$state sizes differ ($($a.w)x$($a.h), $($b.w)x$($b.h))"; $bad++; continue }
   foreach ($r in $g.areas) { $n++; $q = $r; $q.Offset(-$g.client.X, -$g.client.Y); Judge "$state #$n $($q.X),$($q.Y) $($q.Width)x$($q.Height)" ([Win]::Compare($a, $b, $q)) }
   if ($g.record -match '"screen"\s*:\s*\{[^}]*\}') {
-    $m = ($Matches[0] -replace '^"screen"\s*:\s*', '') | ConvertFrom-Json; $q = New-Object Drawing.Rectangle ([int]$m.x - $g.client.X), ([int]$m.y - $g.client.Y), ([int]$m.width), ([int]$m.height)
+    $m = ($Matches[0] -replace '^"screen"\s*:\s*', '') | ConvertFrom-Json; $k = $UiScale / 100.0 # (ui.find's units are LYNX's own, before the interface size)
+    $q = New-Object Drawing.Rectangle ([int]($m.x * $k) - $g.client.X), ([int]($m.y * $k) - $g.client.Y), ([int]($m.width * $k)), ([int]($m.height * $k))
     if (([Win]::Red($b, $q))[0] -lt 20) { "mark  $state Record is not red in this layout (CPU drawing), not compared"; continue }
     $z = [Win]::Red($a, $q); $dx = $z[1] - ($q.X + $q.Width / 2.0); $seen++; $ok = ($z[0] -ge 20 -and [Math]::Abs($dx) -le 2.5); if (-not $ok) { $bad++ }
     "mark  $state Record " + $(if ($ok) { 'right' } else { 'WRONG' }) + [string]::Format($inv, ': LYNX says {0},{1} {2}x{3}; {4} red pixels there, {5:0.0} px beside its centre', $q.X, $q.Y, $q.Width, $q.Height, $z[0], $dx)
