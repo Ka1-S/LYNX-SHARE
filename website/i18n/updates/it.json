@@ -1,4 +1,8 @@
 {
+"u.0.1.35.1.t": "Windows disegna di nuovo la finestra di 0.1.35 alla dimensione giusta",
+"u.0.1.35.1.s": "LYNX SHARE 0.1.35.1 corregge un difetto di 0.1.35 su Windows: la barra degli strumenti, il Browser, la Playlist e altri pannelli potevano essere disegnati dal 6 al 28 % più grandi, e un clic colpiva un pulsante diverso da quello visibile. Non cambia nient'altro; macOS e Linux non erano interessati.",
+"u.0.1.35.1.f0": "Windows: i pannelli sono di nuovo disegnati alla loro dimensione e i clic colpiscono il pulsante che vedi.",
+"u.0.1.35.1.f1": "I plugin LYNX su Windows: le finestre mantengono la dimensione giusta dopo un ridimensionamento. Scarica di nuovo il pacchetto di plugin.",
 "u.0.1.35.t": "Più veloce della 0.1.34, l'automazione del tempo e i generatori di FL come li renderizza FL, surround, modifiche razor e aggiornamenti firmati",
 "u.0.1.35.s": "LYNX SHARE 0.1.35 è più veloce della 0.1.34 in ogni test del motore e di modifica, suona l'automazione del tempo e i generatori nativi di FL Studio come li renderizza FL, aggiunge un Master surround, modifiche razor in stile REAPER, note infinite e Porta, ascolto Delta, durata dello step per riga, le pagine Inviluppo e Funzioni varie di FL Studio e un controllo remoto per telefoni e app OSC, scrive gli effetti propri di FL in Esporta in FL Studio, risolve un crash su Linux pochi secondi dopo l'avvio (#532) e installa gli aggiornamenti solo se la loro firma è valida.",
 "u.0.1.35.n0": "<strong>Master surround</strong> (#289): 5.1, 7.1 e 7.1.4 sul Master con un downmix stereo, un effetto Surround Panner e, all'esportazione, un unico WAV, AIFF o FLAC multicanale.",
