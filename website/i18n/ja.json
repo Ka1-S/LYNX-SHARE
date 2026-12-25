@@ -707,6 +707,7 @@
 "dlp.h1": "ダウンロード",
 "dlp.sub": "無料で、アカウントは不要です。Windows、macOS、Linuxに対応しています。どのダウンロードにも、FL Studio、クリップ起動、シンプルの3つのワークフローがすべて入っています。",
 "dl.fPortable": "ポータブル",
+"dl.winPause": "<b>0.1.35 の Windows 版は配布を一時停止中です。</b>ウィンドウが大きく描画されすぎることがあります。修正版が出るまで、上のボタンからは 0.1.34 をダウンロードできます。<a class=\"tlink\" href=\"https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.35-beta\">詳細と回避方法</a>",
 "dl.hwin": "<b>Windows 10または11（64ビット）。</b>インストーラーに管理者権限は不要です。実行ファイルはまだコード署名されていません。SmartScreenの警告が出たら<i>詳細情報</i> → <i>実行</i>を選んでください。",
 "dl.portWinP": "任意のフォルダに解凍して<code>LYNX.exe</code>を開きます。",
 "dl.store": "<b>Windows 10 / 11：</b>Microsoft Store でも入手でき、自動で更新されます。",

@@ -707,6 +707,7 @@
 "dlp.h1": "Download",
 "dlp.sub": "Gratuito, senza account, per Windows, macOS e Linux. Ogni download include tutti e tre i flussi: FL Studio, lancio di clip e semplice.",
 "dl.fPortable": "Portatile",
+"dl.winPause": "<b>La 0.1.35 è in pausa su Windows:</b> può disegnare la finestra troppo grande. I pulsanti qui sopra danno la 0.1.34 finché non esce la correzione. <a class=\"tlink\" href=\"https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.35-beta\">Dettagli e soluzione provvisoria</a>",
 "dl.hwin": "<b>Windows 10 o 11, 64 bit.</b> L'installer non richiede diritti di amministratore. L'eseguibile non ha ancora la firma del codice: se SmartScreen ti avvisa, scegli <i>Ulteriori informazioni</i> → <i>Esegui comunque</i>.",
 "dl.portWinP": "Estrai in una cartella qualsiasi e apri <code>LYNX.exe</code>.",
 "dl.store": "<b>Windows 10 / 11:</b> anche su Microsoft Store, con aggiornamenti automatici.",

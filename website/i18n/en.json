@@ -707,6 +707,7 @@
 "dlp.h1": "Download",
 "dlp.sub": "Free, with no account, for Windows, macOS and Linux. Every download has all three layouts: FL Studio, Clip-launch and Simple.",
 "dl.fPortable": "Portable",
+"dl.winPause": "<b>0.1.35 is paused on Windows:</b> it can draw the window too large. The buttons above give you 0.1.34 until the fix is out. <a class=\"tlink\" href=\"https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.35-beta\">Details and a workaround</a>",
 "dl.hwin": "<b>Windows 10 or 11, 64-bit.</b> The installer needs no admin rights. The executable is not code-signed yet: if SmartScreen warns, choose <i>More info</i> → <i>Run anyway</i>.",
 "dl.portWinP": "Unzip to any folder and open <code>LYNX.exe</code>.",
 "dl.store": "<b>Windows 10 / 11:</b> also on the Microsoft Store, with automatic updates.",
