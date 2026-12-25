@@ -14,7 +14,7 @@
 //
 // Every one of FL's items is listed in FL's order; an item this window can't do is shown greyed (FL greys its own items
 // the same way, e.g. "Flip with spare state" with nothing stored), never left out. LYNX's own items (Pin on top...) go
-// after FL's, under a line.
+// after FL's, under a line; "Automation for last tweaked parameter" alone sits with the parameters it belongs to.
 
 #include <functional>
 #include <optional>
@@ -53,6 +53,8 @@ struct Spec
     Action storeSpare, flipSpare;
     // Parameters
     Action linkAll, browseParameters;
+    juce::String automateLastText; // LYNX's own (automateLastTweakedItem); "" = the caption without a parameter
+    Action automateLast;
     // CPU
     std::optional<bool> threaded, smartDisable;
     Action toggleThreaded, toggleSmartDisable;
@@ -127,6 +129,7 @@ inline juce::PopupMenu build (const Spec& s)
     m.addSectionHeader (tr ("Parameters"));
     item (m, tr ("Link all parameters..."), s.linkAll);
     item (m, tr ("Browse parameters"), s.browseParameters);
+    item (m, s.automateLastText.isNotEmpty() ? s.automateLastText : tr ("Automation for last tweaked parameter"), s.automateLast);
 
     m.addSectionHeader (tr ("CPU"));
     item (m, tr ("Allow threaded processing"), s.toggleThreaded, s.threaded.value_or (false));

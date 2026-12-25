@@ -261,6 +261,7 @@
                                              tr ("Browse presets"), tr ("Save preset as..."), tr ("Add to plugin database (flag as favorite)"),
                                              tr ("Display preset name in preset selector"), "[" + tr ("Spare state") + "]", tr ("Store in spare state"),
                                              tr ("Flip with spare state"), "[" + tr ("Parameters") + "]", tr ("Link all parameters..."), tr ("Browse parameters"),
+                                             tr ("Automation for last tweaked parameter"), // (LYNX's own, with the parameters)
                                              "[" + tr ("CPU") + "]", tr ("Allow threaded processing"), tr ("Smart disable"), tr ("Move up"), tr ("Move down"),
                                              tr ("View editor"), tr ("Rename, color and icon..."), tr ("Change color..."), tr ("Random color"), tr ("Change icon..."),
                                              tr ("Scaling"), tr ("Help") };
@@ -271,7 +272,7 @@
                 bool inOrder = got.size() >= fl.size();
                 for (int i = 0; i < fl.size() && inOrder; ++i)
                     inOrder = got[i] == fl[i];
-                check ("FX slot menu: FL's 28 items in FL's order first, LYNX's own after", inOrder);
+                check ("FX slot menu: FL's 28 items in FL's order first (and the last tweaked item), LYNX's own after", inOrder);
                 saveMenus (juce::StringArray { "FX slot " + juce::String (slot + 1) }, { menu }, prefix + "-menu-mixer-slot.png");
             }
         }

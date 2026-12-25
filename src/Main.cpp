@@ -27585,6 +27585,7 @@ private:
             check ("link_all_parameters", targets.size() == 3 && targets[2].param == 2 && targets[2].index == 1);
             auto* cutoff = static_cast<juce::AudioParameterFloat*> (plugin.getParameters()[0]);
             *cutoff = 0.2f;
+            check ("last_tweaked_greyed", ! lynx::automateLastTweakedItem (engine, { AutomationTargetKind::channelParam, 9999, 0, 0 }).action);
             check ("spare_store", clickMenuItem (menu, lynx::tr ("Store in spare state")));
             *cutoff = 0.9f;
             juce::PopupMenu again;
