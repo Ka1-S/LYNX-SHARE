@@ -10,9 +10,10 @@
 # No keyboard or mouse input. It works with any LYNX.exe that has --demo (0.1.31 or newer).
 #
 #   window-scale-check.ps1 -Exe LYNX.exe -Out <new folder> [-Sizes "1000x700,900x640"] [-Launcher <script that starts it, given exe and profile, and prints the pid>] [-UiScale 150]
+#       [-PluginFolder <folder with a .clap or .vst3> -PluginName <instrument>]   also a hosted plugin's window inside LYNX
 #   window-scale-check.ps1 -Pair a.png,b.png      compares two pictures only (tests of the check itself)
 # Exit 0: right, 1: wrong, 2: the check could not run (no desktop, no window, black capture).
-param([string]$Exe, [string]$Out, [string]$Sizes = '1000x700,900x640,1000x700', [string]$Launcher = '', [string]$Pair = '', [int]$Wait = 9, [int]$UiScale = 100)
+param([string]$Exe, [string]$Out, [string]$Sizes = '1000x700,900x640,1000x700', [string]$Launcher = '', [string]$Pair = '', [int]$Wait = 9, [int]$UiScale = 100, [string]$PluginFolder = '', [string]$PluginName = 'FM10')
 $ErrorActionPreference = 'Stop'
 Add-Type -ReferencedAssemblies System.Drawing @'
 using System; using System.Collections.Generic; using System.Drawing; using System.Drawing.Imaging; using System.Runtime.InteropServices;
@@ -27,6 +28,7 @@ public static class Win {
   [DllImport("user32.dll")] static extern bool GetWindowRect (IntPtr h, out R r);
   [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext (IntPtr c);
   [DllImport("user32.dll")] static extern bool SetWindowPos (IntPtr h, IntPtr a, int x, int y, int w, int g, uint f);
+  [DllImport("user32.dll")] public static extern uint GetDpiForWindow (IntPtr h);
   [DllImport("user32.dll")] static extern bool ShowWindow (IntPtr h, int c);
   [DllImport("user32.dll")] static extern bool ClientToScreen (IntPtr h, ref Point p);
   public static void Aware() { SetThreadDpiAwarenessContext ((IntPtr) (-4)); }
@@ -95,7 +97,7 @@ function Snap($run, $state) { # the screen and what is on it
   $c = [Win]::Client($top[0]); $f = "$Out\$($run.name)-$state.png"; [Win]::Shot($c, $f)
   $areas = @($c) + @([Win]::Children($top[0])) + @($top | select -Skip 1 | % { [Win]::Client($_) })
   $rec = $null; try { $rec = (Op $run 'ui.find' '{"target":"toolbar.record"}') } catch {}
-  $run.states[$state] = @{ file = $f; client = $c; areas = $areas; record = $rec }
+  $run.states[$state] = @{ file = $f; client = $c; areas = $areas; record = $rec; dpi = [Win]::GetDpiForWindow($top[0]) }
 }
 $steps = @(); $i = 0
 foreach ($s in $Sizes -split ',') { $i++; $steps += , @("size$i-$s", { param($run) $q = $s -split 'x'; [Win]::Size(@([Win]::Tops($run.id))[0], [int]$q[0], [int]$q[1]) }.GetNewClosure()) }
@@ -103,6 +105,20 @@ $steps += , @('maximised', { param($run) [Win]::Max(@([Win]::Tops($run.id))[0]) 
 $steps += , @('clipLaunch', { param($run) [void](Op $run 'ui.layout' '{"style":"clipLaunch"}') })
 $steps += , @('simple', { param($run) [void](Op $run 'ui.layout' '{"style":"simple"}') })
 $steps += , @('editor', { param($run) [void](Op $run 'ui.layout' '{"style":"pattern"}'); [void](Op $run 'ui.editor' '{"channel":4}') })
+
+if ($PluginFolder) {
+  $steps += , @('hosted', { param($run)
+    [void](Op $run 'plugin.scan' (@{ folders = @($PluginFolder) } | ConvertTo-Json -Compress))
+    for ($k = 0; $k -lt 60; $k++) { Start-Sleep -Milliseconds 500; $q = (Op $run 'plugin.scan' '{"status":true}') | ConvertFrom-Json; if (-not $q.result.running) { break } }
+    $found = ((Op $run 'instrument.catalog' (@{ query = $PluginName } | ConvertTo-Json -Compress)) | ConvertFrom-Json).result.instruments | ? { $_.type -eq 'hosted' } | select -First 1
+    if (-not $found) { throw "no hosted instrument $PluginName in $PluginFolder" }
+    $st = ((Op $run 'status' '{}') | ConvertFrom-Json).result
+    $a = Op $run 'instrument.replace' (@{ instrumentId = $found.instrumentId; channelIndex = 3; expectedProjectId = $st.projectId; expectedEpoch = $st.controlEpoch; expectedRevision = $st.revision } | ConvertTo-Json -Compress)
+    if ($a -notmatch '"ok"\s*:\s*true') { throw "instrument.replace: $a" }
+    [void](Op $run 'ui.editor' '{"channel":3}'); Start-Sleep -Seconds 2 })
+  $steps += , @('hosted-1300x760', { param($run) [Win]::Size(@([Win]::Tops($run.id))[0], 1300, 760) })
+  $steps += , @('hosted-maximised', { param($run) [Win]::Max(@([Win]::Tops($run.id))[0]) })
+}
 
 $runs = @()
 foreach ($name in 'cpu', 'gpu') {
@@ -121,11 +137,11 @@ foreach ($name in 'cpu', 'gpu') {
   finally { $p = Get-Process -Id $id -ErrorAction SilentlyContinue; if ($p -and $p.Path -eq $Exe) { Stop-Process -Id $id -Force; $p.WaitForExit() } }
 }
 foreach ($state in @('start') + @($steps | % { $_[0] })) {
-  $c = $runs[0].states[$state]; $g = $runs[1].states[$state]; $a = [Win]::Load($g.file); $b = [Win]::Load($c.file); $n = 0
+  $c = $runs[0].states[$state]; $g = $runs[1].states[$state]; "state $state client $($g.client.Width)x$($g.client.Height) dpi $($g.dpi)"; $a = [Win]::Load($g.file); $b = [Win]::Load($c.file); $n = 0
   if ($a.w -ne $b.w -or $a.h -ne $b.h) { "$state sizes differ ($($a.w)x$($a.h), $($b.w)x$($b.h))"; $bad++; continue }
   foreach ($r in $g.areas) { $n++; $q = $r; $q.Offset(-$g.client.X, -$g.client.Y); Judge "$state #$n $($q.X),$($q.Y) $($q.Width)x$($q.Height)" ([Win]::Compare($a, $b, $q)) }
   if ($g.record -match '"screen"\s*:\s*\{[^}]*\}') {
-    $m = ($Matches[0] -replace '^"screen"\s*:\s*', '') | ConvertFrom-Json; $k = $UiScale / 100.0 # (ui.find's units are LYNX's own, before the interface size)
+    $m = ($Matches[0] -replace '^"screen"\s*:\s*', '') | ConvertFrom-Json; $k = $UiScale / 100.0 * $g.dpi / 96.0 # (ui.find's units are LYNX's own, before the interface size and Windows' scaling)
     $q = New-Object Drawing.Rectangle ([int]($m.x * $k) - $g.client.X), ([int]($m.y * $k) - $g.client.Y), ([int]($m.width * $k)), ([int]($m.height * $k))
     if (([Win]::Red($b, $q))[0] -lt 20) { "mark  $state Record is not red in this layout (CPU drawing), not compared"; continue }
     $z = [Win]::Red($a, $q); $dx = $z[1] - ($q.X + $q.Width / 2.0); $seen++; $ok = ($z[0] -ge 20 -and [Math]::Abs($dx) -le 2.5); if (-not $ok) { $bad++ }
