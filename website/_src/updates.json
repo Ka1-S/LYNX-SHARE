@@ -2,7 +2,7 @@
   {
     "version": "0.1.35-beta",
     "tag": "v0.1.35-beta",
-    "date": "2026-12-23",
+    "date": "2026-12-24",
     "url": "https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.35-beta",
     "title": "Faster than 0.1.34, FL's tempo automation and generators as FL renders them, surround, razor edits and signed updates",
     "summary": "LYNX SHARE 0.1.35 is faster than 0.1.34 in every engine and edit test, plays FL Studio's tempo automation and native generators the way FL renders them, adds a surround Master, REAPER-style razor edits, Infinite notes and Porta, Delta listen, step length per row, FL Studio's Envelope and Miscellaneous functions pages and a remote control for phones and OSC apps, writes FL's own effects in Export to FL Studio, fixes a Linux crash a few seconds after the start (#532), and installs updates only when their signature checks out.",
@@ -37,7 +37,8 @@
       "**Effects inside Patcher** open their own editor, as in FL Studio, and **Alt+wheel track height** works smoothly on trackpads.",
       "**Slow plugins in a separate process** get more time while they load, when you save and after a stall during playback, and LYNX says which plugin settings were not saved instead of keeping the old ones in silence.",
       "**Tempo changes**: held notes are no longer cut there, and the tempo display follows the tempo automation. Channel rack knobs also turn while you drag them in a rack scrolled sideways.",
-      "**A new 3x Osc has its controls without FL Studio** (#544): it opened as an empty page. It now starts as FL's own does, and older projects sound as before."
+      "**A new 3x Osc has its controls without FL Studio** (#544): it opened as an empty page. It now starts as FL's own does, and older projects sound as before.",
+      "**Plugins in a separate process** on Linux and macOS no longer lose their connection now and then while handing over large settings, which looked like a crash of the plugin and lost its latest changes. On every system, a plugin whose settings could not be read keeps the last known ones in your project."
     ],
     "known": [
       "Popup menus on GNOME Wayland with mixed fractional scales (#530) and the export freeze with a plugin window open on Linux (#517) are not reproduced yet."

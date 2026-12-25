@@ -10,6 +10,7 @@
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <string_view>
 #include <thread>
 
 #include <juce_gui_extra/juce_gui_extra.h>
@@ -22,6 +23,7 @@
 #include "ui/WindowOwner.h"
 
 #include "core/PeArch.h"
+#include "platform/CrashGuard.h"
 #include "engine/SandboxShared.h"
 #include "engine/SandboxWorker.h"
 #include "engine/TimedParameters.h"
@@ -900,6 +902,18 @@ public:
         const std::scoped_lock l (stateMutex);
         state = s;
     }
+    // round 192a: the state the plugin gave. One that holds nothing (its save failed) never replaces one that is known
+    void takeState (const juce::String& s)
+    {
+        const auto nothing = [] (const juce::String& x) { return pluginStateIsNothing (x.substring (0, 700).toStdString()); }; // (all it reads)
+        if (nothing (s) && ! nothing (lastState()))
+        {
+            if (! keptTold.exchange (true))
+                crashguard::note (("plugin " + pluginName + " saved nothing: its last known settings are kept").toStdString());
+            return;
+        }
+        setLastState (s);
+    }
 
     // true: lastState() is the plugin's state now. `patience` background: nothing waits for a plugin known to be slow (it
     // is asked, and its answer serves the next one who asks)
@@ -941,7 +955,7 @@ public:
         }
         stateOwed = false;
         stateTookMs = juce::Time::getMillisecondCounterHiRes() - start;
-        setLastState (r["state"].toString());
+        takeState (r["state"].toString());
         return true;
     }
 
@@ -959,7 +973,7 @@ public:
     // the connection's thread: a getState answer that came after its request timed out
     void lateAnswer (const juce::ValueTree& r, double tookMs)
     {
-        setLastState (r["state"].toString());
+        takeState (r["state"].toString());
         stateTookMs = tookMs;
         stateOwed = false;
         stateCame.signal();
@@ -1053,6 +1067,7 @@ private:
     std::atomic<bool> dead { false };
     mutable std::mutex stateMutex;
     juce::String state;                      // the last one the plugin gave or was given (round 191p)
+    std::atomic<bool> keptTold { false };    // (round 192a: takeState's line in the log, once)
     std::atomic<bool> stateOwed { false };   // asked for, and the answer has not come yet
     std::atomic<double> stateTookMs { 0.0 }; // how long the last answer took
     juce::WaitableEvent stateCame;
@@ -1318,7 +1333,7 @@ public:
           midiIn ((bool) info["midiIn"]), midiOut ((bool) info["midiOut"]), editor ((int) info["editor"]),
           tail ((double) info["tail"])
     {
-        session->setLastState (info["state"].toString());
+        session->takeState (info["state"].toString());
         session->setPluginName (description.name);
         setLatencySamples ((int) info["latency"]);
         const auto params = info.getChildWithName ("params");
@@ -1804,6 +1819,7 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
                                                                  : "stopped responding in its separate process while it was being made");
         return failWith (SandboxFailure::died);
     }
+    session->setLastState (lynx::utf8text::toJuce (stateBase64)); // (round 192a: kept when the plugin gives none back)
     auto remote = std::make_unique<RemotePlugin> (std::move (session), description, info, bridged32);
     trace ("parent: proxy ready");
     return remote;
@@ -1823,6 +1839,32 @@ juce::String sandboxGroupOf (const juce::AudioPluginInstance& plugin)
 {
     const auto* remote = dynamic_cast<const RemotePlugin*> (&plugin);
     return remote != nullptr ? remote->group : juce::String();
+}
+
+bool pluginStateIsNothing (const std::string& base64)
+{
+    const auto dot = base64.find ('.');
+    if (dot == std::string::npos)
+        return true;
+    // (only its beginning is decoded: a sampler's state can be 100 MB; JUCE's base64 is a length, a dot, 6 bits a character)
+    const auto size = std::strtoll (base64.c_str(), nullptr, 10);
+    const auto head = (int) std::min (size, (long long) 450);
+    juce::MemoryBlock b;
+    if (head <= 0 || ! b.fromBase64Encoding (juce::String (head) + "." + juce::String (base64.substr (dot + 1, (std::size_t) (head * 8 + 5) / 6))))
+        return true;
+    const std::string_view text (static_cast<const char*> (b.getData()), b.getSize());
+    if (const auto vst3 = text.find ("<VST3PluginState"); vst3 != std::string_view::npos)
+    {
+        constexpr std::string_view component = "<IComponent>"; // (always the first one; missing when the plugin's getState failed)
+        const auto at = text.find (component, vst3);
+        if (at == std::string_view::npos)
+            return true;
+        const auto content = text.substr (at + component.size());
+        return content.empty() || content.front() == '<' || content.substr (0, 2) == "0.";
+    }
+    // core/FlWrapper.cpp's writeFlVst2State: version -9, flags 8 (the plugin saves a chunk), -2, the chunk's size (64 bits)
+    constexpr char noChunk[] = { '\xf7', '\xff', '\xff', '\xff', 8, '\xfe', '\xff', '\xff', '\xff', 0, 0, 0, 0, 0, 0, 0, 0 };
+    return text.substr (0, sizeof (noChunk)) == std::string_view (noChunk, sizeof (noChunk));
 }
 
 bool finishSandboxTeardowns (int timeoutMs)

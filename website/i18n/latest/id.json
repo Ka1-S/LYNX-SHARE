@@ -28,5 +28,6 @@
 "u.0.1.35.f8": "<strong>Plugin lambat di proses terpisah</strong> mendapat lebih banyak waktu saat dimuat, saat menyimpan, dan setelah tersendat ketika diputar, dan LYNX memberi tahu pengaturan plugin mana yang tidak tersimpan, bukan diam-diam memakai yang lama.",
 "u.0.1.35.f9": "<strong>Perubahan tempo</strong>: not yang ditahan tidak lagi terpotong di sana, dan tampilan tempo mengikuti otomasi tempo. Knob Channel rack berputar saat diseret juga ketika rack digulir ke samping.",
 "u.0.1.35.f10": "<strong>3x Osc baru punya kontrolnya tanpa FL Studio</strong> (#544): sebelumnya terbuka sebagai halaman kosong. Kini ia mulai seperti milik FL, dan proyek lama berbunyi seperti sebelumnya.",
+"u.0.1.35.f11": "<strong>Plugin di proses terpisah</strong> di Linux dan macOS tidak lagi sesekali kehilangan koneksi saat menyerahkan pengaturan berukuran besar; hal itu tampak seperti plugin yang crash dan perubahan terakhirnya hilang. Di semua sistem, plugin yang pengaturannya tidak dapat dibaca mempertahankan pengaturan terakhir yang diketahui di proyek.",
 "u.0.1.35.k0": "Menu popup di GNOME Wayland dengan skala pecahan campuran (#530) dan pembekuan ekspor saat jendela plugin terbuka di Linux (#517) belum bisa direproduksi."
 }

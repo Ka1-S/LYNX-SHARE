@@ -301,6 +301,7 @@ struct AdapterEntry
 {
     std::atomic<bool>* crashed = nullptr;
     std::string name, file;
+    bool hasState = false, gaveNothing = false, told = false; // (round 192a: takesState)
 };
 std::mutex adaptersLock;
 std::map<const juce::AudioProcessor*, AdapterEntry>& adapters()
@@ -334,7 +335,38 @@ void forgetAdapter (const juce::AudioPluginInstance* plugin)
     const std::lock_guard<std::mutex> lock (adaptersLock);
     adapters().erase (plugin);
 }
+
+// Round 192a: a state the plugin gave or was given. False: it holds nothing (the plugin's save failed) and one that does is
+// known, so whoever asked keeps that one. A plugin that never had a state is taken at its word, as before.
+bool takesState (const juce::AudioPluginInstance& plugin, const std::string& state)
+{
+    const auto nothing = pluginStateIsNothing (state);
+    std::string tell;
+    {
+        const std::lock_guard<std::mutex> lock (adaptersLock);
+        const auto it = adapters().find (&plugin);
+        if (it == adapters().end())
+            return true;
+        auto& entry = it->second;
+        entry.hasState = entry.hasState || ! nothing;
+        entry.gaveNothing = nothing && entry.hasState;
+        if (! entry.gaveNothing)
+            return true;
+        if (! std::exchange (entry.told, true))
+            tell = entry.name;
+    }
+    if (! tell.empty())
+        crashguard::note ("plugin " + tell + " saved nothing: its last known settings are kept");
+    return false;
+}
 } // namespace
+
+bool pluginSavedNothing (const juce::AudioPluginInstance& plugin)
+{
+    const std::lock_guard<std::mutex> lock (adaptersLock);
+    const auto it = adapters().find (&plugin);
+    return it != adapters().end() && it->second.gaveNothing;
+}
 
 bool pluginInstanceDown (const juce::AudioPluginInstance& plugin)
 {
@@ -553,7 +585,10 @@ std::optional<std::string> guardedState (juce::AudioPluginInstance& plugin, std:
     }
     if (pluginStateNotRead (plugin)) // (round 191p: no answer in time: an older state is never given as the current one)
         return std::nullopt;
-    return state.toBase64Encoding().toStdString();
+    auto text = state.toBase64Encoding().toStdString();
+    if (! takesState (plugin, text)) // (round 192a: the plugin's save failed: the state known is kept)
+        return std::nullopt;
+    return text;
 }
 
 bool guardedRestore (juce::AudioPluginInstance& plugin, HostedParameterChanges& changes, std::atomic<bool>& crashed, const std::string& name,
@@ -576,6 +611,7 @@ bool guardedRestore (juce::AudioPluginInstance& plugin, HostedParameterChanges& 
         recordCrashOnce (crashed, name, code);
         return false;
     }
+    (void) takesState (plugin, encoded);
     return true;
 }
 
@@ -4973,8 +5009,12 @@ std::shared_ptr<Instrument> PluginHost::makeInstrument (const PluginRef& ref, do
         return nullptr;
     juce::String why;
     if (auto instance = instantiate (ref, sampleRate, &why))
-        return std::make_shared<PluginInstrument> (std::move (instance), maxBlockSize, ref.fixedBuffers ? fixedPluginBlock (ref.maxSizeBuffers) : 0,
-                                                   HostedOptions::of (ref));
+    {
+        auto made = std::make_shared<PluginInstrument> (std::move (instance), maxBlockSize, ref.fixedBuffers ? fixedPluginBlock (ref.maxSizeBuffers) : 0,
+                                                        HostedOptions::of (ref));
+        (void) takesState (made->getInstance(), ref.state); // (round 192a)
+        return made;
+    }
 
     if (! pluginHeld (ref.id)) // (switched off on purpose is not a load failure, round 190ap)
     {
@@ -4992,8 +5032,12 @@ std::shared_ptr<Effect> PluginHost::makeEffect (const PluginRef& ref, double sam
         return nullptr;
     juce::String why;
     if (auto instance = instantiate (ref, sampleRate, &why))
-        return std::make_shared<PluginEffect> (std::move (instance), maxBlockSize, ref.fixedBuffers ? fixedPluginBlock (ref.maxSizeBuffers) : 0,
-                                               HostedOptions::of (ref));
+    {
+        auto made = std::make_shared<PluginEffect> (std::move (instance), maxBlockSize, ref.fixedBuffers ? fixedPluginBlock (ref.maxSizeBuffers) : 0,
+                                                    HostedOptions::of (ref));
+        (void) takesState (made->getInstance(), ref.state); // (round 192a)
+        return made;
+    }
 
     if (! pluginHeld (ref.id)) // (switched off on purpose is not a load failure, round 190ap)
     {

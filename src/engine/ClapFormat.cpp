@@ -909,17 +909,26 @@ public:
         if (state == nullptr)
             return;
 
-        juce::MemoryOutputStream out (data, false);
-        clap_ostream_t stream {};
-        stream.ctx = &out;
-        stream.write = [] (const clap_ostream_t* s, const void* buffer, uint64_t size) -> int64_t {
-            return static_cast<juce::MemoryOutputStream*> (s->ctx)->write (buffer, (size_t) size) ? (int64_t) size : -1;
-        };
-        // round 190jg: clap.state-context — a preset or a duplicate may leave out what belongs to the project
-        if (const auto context = clapStateContext(); stateContextExt != nullptr && context != CLAP_STATE_CONTEXT_FOR_PROJECT)
-            stateContextExt->save (plugin, &stream, context);
-        else
-            state->save (plugin, &stream);
+        auto saved = false;
+        {
+            juce::MemoryOutputStream out (data, false);
+            clap_ostream_t stream {};
+            stream.ctx = &out;
+            stream.write = [] (const clap_ostream_t* s, const void* buffer, uint64_t size) -> int64_t {
+                return static_cast<juce::MemoryOutputStream*> (s->ctx)->write (buffer, (size_t) size) ? (int64_t) size : -1;
+            };
+            // round 190jg: clap.state-context — a preset or a duplicate may leave out what belongs to the project
+            if (const auto context = clapStateContext(); stateContextExt != nullptr && context != CLAP_STATE_CONTEXT_FOR_PROJECT)
+                saved = stateContextExt->save (plugin, &stream, context);
+            else
+                saved = state->save (plugin, &stream);
+        } // (the stream sets the block's size as it goes)
+        // round 192a: a save that failed gives nothing, not the part it wrote (the host keeps the state it knows). From a
+        // plugin whose save never said it worked, what it wrote is taken as before: it may just not say so
+        if (saved)
+            saveWorked = true;
+        else if (saveWorked)
+            data.reset();
     }
 
     void setStateInformation (const void* data, int size) override
@@ -1338,6 +1347,7 @@ private:
 
     const clap_plugin_params_t* params = nullptr;
     const clap_plugin_state_t* state = nullptr;
+    bool saveWorked = false; // (round 192a: getStateInformation)
     const clap_plugin_latency_t* latency = nullptr;
     const clap_plugin_audio_ports_t* audioPorts = nullptr;
     // round 190jg

@@ -1164,6 +1164,15 @@ if(LYNX_BUILD_APP)
             target_link_libraries(lynx_utf8_text_tests PRIVATE bcrypt advapi32)
         endif()
         add_test(NAME lynx_utf8_text_tests COMMAND lynx_utf8_text_tests)
+        # round 192a (JUCE fix 641): a small message (the ping) never lands inside a large one (a plugin's state) on a pipe
+        add_executable(lynx_named_pipe_tests tests/NamedPipeJuceTests.cpp)
+        target_compile_definitions(lynx_named_pipe_tests PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0
+            JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
+        target_link_libraries(lynx_named_pipe_tests PRIVATE juce::juce_core)
+        if(WIN32)
+            target_link_libraries(lynx_named_pipe_tests PRIVATE bcrypt advapi32)
+        endif()
+        add_test(NAME lynx_named_pipe_tests COMMAND lynx_named_pipe_tests)
         # round 190nz (issue #232 stage 2): the cross-window clipboard's documents and side file
         add_executable(lynx_crossclipboard_tests
             tests/CrossClipboardTests.cpp

@@ -28,5 +28,6 @@
 "u.0.1.35.f8": "<strong>Ayrı bir işlemdeki yavaş plugin'ler</strong> yüklenirken, kaydederken ve çalma sırasında takıldıktan sonra daha fazla süre alır; LYNX eski ayarları sessizce bırakmak yerine hangi plugin ayarlarının kaydedilmediğini söyler.",
 "u.0.1.35.f9": "<strong>Tempo değişimleri</strong>: basılı tutulan notalar artık bu noktalarda kesilmiyor ve tempo göstergesi tempo otomasyonunu izliyor. Channel rack yana kaydırılmışken de düğmeler sürükleme sırasında dönüyor.",
 "u.0.1.35.f10": "<strong>Yeni bir 3x Osc, FL Studio olmadan da kontrollerini gösterir</strong> (#544): boş bir sayfa olarak açılıyordu. Artık FL'deki gibi başlar ve eski projeler önceki gibi duyulur.",
+"u.0.1.35.f11": "<strong>Ayrı bir işlemdeki plugin'ler</strong> Linux ve macOS'ta büyük ayarları aktarırken artık ara sıra bağlantıyı kaybetmiyor; bu, plugin çökmüş gibi görünüyor ve son değişiklikleri kayboluyordu. Tüm sistemlerde, ayarları okunamayan bir plugin projede bilinen son ayarlarını korur.",
 "u.0.1.35.k0": "GNOME Wayland'de karışık kesirli ölçeklerle açılır menüler (#530) ve Linux'ta bir plugin penceresi açıkken dışa aktarmanın donması (#517) henüz yeniden üretilemedi."
 }

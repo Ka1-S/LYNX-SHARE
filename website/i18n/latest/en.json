@@ -28,5 +28,6 @@
 "u.0.1.35.f8": "<strong>Slow plugins in a separate process</strong> get more time while they load, when you save and after a stall during playback, and LYNX says which plugin settings were not saved instead of keeping the old ones in silence.",
 "u.0.1.35.f9": "<strong>Tempo changes</strong>: held notes are no longer cut there, and the tempo display follows the tempo automation. Channel rack knobs also turn while you drag them in a rack scrolled sideways.",
 "u.0.1.35.f10": "<strong>A new 3x Osc has its controls without FL Studio</strong> (#544): it opened as an empty page. It now starts as FL's own does, and older projects sound as before.",
+"u.0.1.35.f11": "<strong>Plugins in a separate process</strong> on Linux and macOS no longer lose their connection now and then while handing over large settings, which looked like a crash of the plugin and lost its latest changes. On every system, a plugin whose settings could not be read keeps the last known ones in your project.",
 "u.0.1.35.k0": "Popup menus on GNOME Wayland with mixed fractional scales (#530) and the export freeze with a plugin window open on Linux (#517) are not reproduced yet."
 }
