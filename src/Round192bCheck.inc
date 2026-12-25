@@ -45,6 +45,18 @@
             }
         };
 
+        // the window with everything painted anew, the parts that keep a picture of their own (the Playlist, the Mixer's
+        // meters) too: Screen::whole() leaves those as they are
+        const std::function<void (juce::Component&)> repaintTree = [&repaintTree] (juce::Component& c) {
+            c.repaint();
+            for (auto* child : c.getChildren())
+                repaintTree (*child);
+        };
+        const auto anew = [&repaintTree] (SlowHost191p::Screen& screen) {
+            repaintTree (screen.kept);
+            return screen.shown();
+        };
+
         // ---- A: ui.drag
         {
             const auto demoWas = demo::active();
@@ -144,7 +156,7 @@
                 run (10);
                 const auto first = screen.shown();
                 run (200);
-                const auto second = screen.shown(), right = screen.whole();
+                const auto second = screen.shown(), right = anew (screen);
                 for (const auto& [name, area] : { std::pair<const char*, juce::Rectangle<int>> { "pan", strips.panAreaForSnapshot (2) },
                                                   std::pair<const char*, juce::Rectangle<int>> { "stereo separation", strips.stereoAreaForSnapshot (2) } })
                 {
@@ -199,7 +211,7 @@
                 const auto before = screen.shown();
                 send (at, left);
                 pump (engine, 150, true);
-                const auto pressed = screen.shown(), right = screen.whole();
+                const auto pressed = screen.shown(), right = anew (screen);
                 const auto level = engine.getSong().mixer[2].volume;
                 const auto moved = screen.different (before, right, playlist, bar), stale = screen.different (pressed, right, playlist, bar);
                 check ("C a press on the bar sets the level there", std::abs (level - 0.25f) < 0.06f, juce::String (level, 3));
@@ -378,15 +390,14 @@
         // ---- F: an FPC without samples
         {
             AudioEngine engine (false);
-            auto channel = banks::defaultChannel (InstrumentKind::fpc, "FPC");
-            check ("F an empty FPC", channel.has_value());
-            if (channel)
             {
-                channel->zones.clear();
-                channel->pluginState = fpc::write (fpc::emptyKit());
+                ChannelDef channel; // (made here: without FL Studio there is no FPC preset to start from)
+                channel.instrument = InstrumentKind::fpc;
+                channel.name = "FPC";
+                channel.pluginState = fpc::write (fpc::emptyKit());
                 Song song;
                 song.mixer = Song::defaultMixer (2);
-                song.channels.push_back (*channel);
+                song.channels.push_back (channel);
                 song.patterns.emplace_back();
                 engine.setSong (std::move (song));
                 engine.dispatchPendingMessages();
