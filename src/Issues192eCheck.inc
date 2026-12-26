@@ -1018,6 +1018,55 @@
                 }
             };
 
+            // The same rule for the ruler's click (the song position and FL's paste anchor) and for Shift+drag of a range
+            const auto position = [&] {
+                const auto asked = offline.getTransport().seekRequest.load();
+                return asked >= 0.0 ? asked : offline.getTransport().positionTicks.load();
+            };
+            const auto arrive = [&] { // (offline: no audio thread takes the position there)
+                auto& transport = offline.getTransport();
+                if (const auto asked = transport.seekRequest.exchange (-1.0); asked >= 0.0)
+                    transport.positionTicks.store (asked);
+            };
+            const auto plain = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
+            const auto key = [] (char letter) { return juce::KeyPress (letter, juce::ModifierKeys (juce::ModifierKeys::commandModifier), 0); };
+            const auto clicks = [&] (const juce::String& editor, juce::Component& c, const std::function<int (double)>& xOf, int y, const std::function<double()>& perTick, bool isRoll,
+                                     const std::function<void()>& copyFirst, const std::function<void()>& paste, const std::function<std::int64_t()>& pastedAt, const std::function<void (std::int64_t, std::int64_t)>& setRange) {
+                for (const auto kind : { grid::Kind::bar, grid::Kind::screen })
+                {
+                    option (kind);
+                    const juce::String name = kind == grid::Kind::bar ? ", Bar" : ", Line";
+                    const auto click = [&] (double cell, double to, juce::ModifierKeys mods) { draw (c, { xOf (cell * (double) bar), y }, { xOf (to * (double) bar), y }, mods, mods), arrive(); };
+                            const auto step = kind == grid::Kind::bar ? bar : isRoll ? noteedit::screenStep (perTick(), bar) : noteedit::flLineStep (perTick(), 4, 4);
+                    const auto lineAt = [&] (double t) { return (double) noteedit::snapRound ((double) (xOf (t * (double) bar) - xOf (0.0)) / perTick(), step); };
+                    for (const auto t : { 2.3, 2.7, 0.3, 2.31, 2.69 })
+                    {
+                        click (t, t, plain);
+                        kit.check ("#565 " + editor + name + ", a click at bar " + juce::String (1.0 + t, 2) + ": the position goes to the nearest line" + in,
+                                   std::abs (position() - lineAt (t)) < 0.001, juce::String (position() / (double) bar, 3) + " / want " + juce::String (lineAt (t) / (double) bar, 3));
+                    }
+                    click (1.3, 4.7, plain);
+                    kit.check ("#565 " + editor + name + ", dragged on: the nearest line there" + in, std::abs (position() - lineAt (4.7)) < 0.001, juce::String (position() / (double) bar, 3));
+                    copyFirst();
+                    click (2.7, 2.7, plain);
+                    paste();
+                    kit.check ("#565 " + editor + name + ", Ctrl+V with nothing selected lands where the click put the position" + in, (double) pastedAt() == lineAt (2.7),
+                               juce::String ((double) pastedAt() / (double) bar, 3) + " / want " + juce::String (lineAt (2.7) / (double) bar, 3));
+                    copyFirst();
+                    click (2.7, 2.7, plain);
+                    setRange (5 * bar, 7 * bar);
+                    if (style != layoutstyle::Style::simple) // (Simple pastes at the playhead: core/PastePlace.h)
+                    {
+                        paste();
+                        kit.check ("#565 " + editor + name + ", Ctrl+V with a range: at its start" + in, pastedAt() == 5 * bar, juce::String ((double) pastedAt() / (double) bar, 3));
+                    }
+                    setRange (-1, -1);
+                }
+                option (grid::Kind::bar);
+                draw (c, { xOf (2.3 * (double) bar), y }, { xOf (2.3 * (double) bar), y }, plain.withFlags (juce::ModifierKeys::altModifier), plain.withFlags (juce::ModifierKeys::altModifier));
+                kit.check ("#565 " + editor + ", a click with Alt: free" + in, std::abs (position() - (double) (xOf (2.3 * (double) bar) - xOf (0.0)) / perTick()) <= 1.0 / perTick(), juce::String (position() / (double) bar, 3));
+            };
+
             ui.showPanelsForSnapshot ({ workspace::Panel::pianoRoll });
             ui.workspaceForTest().activate (workspace::Panel::pianoRoll);
             offline.editSong ([&] (Song& s) {
@@ -1039,8 +1088,33 @@
                 draw (roll, { roll.pointForTests (bar * 27 / 10, 60).x, roll.rulerYForTests() }, { roll.pointForTests (0, 60).x - 20, roll.rulerYForTests() }, left, left);
                 kit.snap (ui, {}, juce::String ("565-roll-past-the-left-end") + (style == layoutstyle::Style::simple ? "-simple" : ""));
             }
-            roll.setPixelsPerTickForTests (rollZoom);
             roll.setTimeSelection (-1, -1);
+            offline.editSong ([] (Song& s) { s.mode = PlayMode::pattern; });
+            roll.setPixelsPerTickForTests (150.0 / (double) bar);
+            roll.setScrollTicksForTests (0.0);
+            Xm190Kit::settle (30);
+            clicks ("Piano roll", roll, [&] (double t) { return roll.pointForTests ((std::int64_t) t, 60).x; }, roll.rulerYForTests(), [&] { return roll.pixelsPerTickForTests(); }, true,
+                    [&] {
+                        offline.editSong ([&] (Song& s) {
+                            Note n;
+                            n.length = bar / 8, n.key = 60, n.channel = 0;
+                            s.activePattern().lengthTicks = 8 * bar;
+                            s.activePattern().notes.clear();
+                            s.activePattern().notes.push_back (n);
+                        });
+                        Xm190Kit::settle (20);
+                        roll.setSelectionForSnapshot ({ 0 });
+                        roll.keyForTests (key ('c'));
+                        roll.setSelectionForSnapshot ({});
+                    },
+                    [&] { roll.keyForTests (key ('v')), Xm190Kit::settle (20); },
+                    [&] {
+                        const auto chosen = roll.selectionForTests();
+                        const auto notes = offline.getSong().activePattern().notes.vec();
+                        return chosen.size() == 1 && notes.size() == 2 ? notes[(std::size_t) chosen.front()].start : (std::int64_t) -1;
+                    },
+                    [&] (std::int64_t from, std::int64_t to) { roll.setTimeSelection (from, to); });
+            roll.setPixelsPerTickForTests (rollZoom);
 
             ui.showPanelsForSnapshot ({ workspace::Panel::playlist });
             Xm190Kit::settle (40);
@@ -1055,6 +1129,73 @@
             run ("Playlist", pl, [&] (double t) { return (int) pl.xOfTickForSnapshot (t); }, PlaylistComponent::rulerTopForSnapshot() + 6,
                  [&] { return std::pair { offline.getSong().loopStart, offline.getSong().loopEnd }; }, [&] (double p) { pl.setViewForSnapshot (p * (double) bar, 0, 0); },
                  [&] { return pl.pixelsPerTickForTests(); }, false);
+            const auto setRange = [&] (std::int64_t from, std::int64_t to) {
+                offline.editSong ([&] (Song& s) { s.loopStart = std::max<std::int64_t> (0, from), s.loopEnd = std::max<std::int64_t> (0, to); });
+                Xm190Kit::settle (20);
+            };
+            setRange (0, 0);
+            pl.setViewForSnapshot (150.0, 0, 0);
+            Xm190Kit::settle (20);
+            clicks ("Playlist", pl, [&] (double t) { return (int) pl.xOfTickForSnapshot (t); }, PlaylistComponent::rulerTopForSnapshot() + 6, [&] { return pl.pixelsPerTickForTests(); }, false,
+                    [&] {
+                        offline.editSong ([&] (Song& s) {
+                            Clip c;
+                            c.length = bar / 2;
+                            s.playlist.clear();
+                            s.playlist.push_back (c);
+                        });
+                        Xm190Kit::settle (20);
+                        pl.selectClipsForSnapshot ({ 0 });
+                        pl.keyForTests (key ('c'));
+                        pl.selectClipsForSnapshot ({});
+                    },
+                    [&] { pl.keyForTests (key ('v')), Xm190Kit::settle (20); },
+                    [&] {
+                        const auto chosen = pl.clipSelectionForTests();
+                        const auto& s = offline.getSong();
+                        return chosen.size() == 1 && s.playlist.size() == 2 ? s.playlist[(std::size_t) chosen.front()].start : (std::int64_t) -1;
+                    },
+                    setRange);
+            // Shift+drag of a range (FL snaps the distance: a range off the grid keeps its offset; FUN_00e57670, its mode 2)
+            {
+                option (grid::Kind::bar);
+                pl.setViewForSnapshot (150.0, 0, 0);
+                Xm190Kit::settle (20);
+                const auto y = PlaylistComponent::rulerTopForSnapshot() + 6;
+                const auto at = [&] (double b) { return juce::Point<int> ((int) pl.xOfTickForSnapshot (b * (double) bar), y); };
+                const auto shift = plain.withFlags (juce::ModifierKeys::shiftModifier), shiftAlt = shift.withFlags (juce::ModifierKeys::altModifier);
+                const auto quarter = bar / 4;
+                const auto move = [&] (std::vector<juce::Point<int>> way, juce::ModifierKeys mods) { // from bar 3.25 to 5.25
+                    offline.editSong ([&] (Song& s) { s.loopStart = 2 * bar + quarter, s.loopEnd = 4 * bar + quarter; });
+                    Xm190Kit::settle (20);
+                    const auto event = [&] (juce::Point<int> p, bool dragged) {
+                        const auto now = juce::Time::getCurrentTime();
+                        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), p.toFloat(), mods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &pl, &pl, now, way.front().toFloat(), now, 1, dragged);
+                    };
+                    pl.mouseDown (event (way.front(), false));
+                    for (std::size_t i = 1; i < way.size(); ++i)
+                        pl.mouseDrag (event (way[i], true));
+                    pl.mouseUp (event (way.back(), true));
+                    Xm190Kit::settle (20);
+                    return std::pair { offline.getSong().loopStart, offline.getSong().loopEnd };
+                };
+                const auto moved = [&] (const juce::String& what, std::vector<juce::Point<int>> way, std::int64_t from) {
+                    const auto got = move (std::move (way), shift);
+                    kit.check ("#565 Playlist, Shift+drag, " + what + in, got == std::pair { from, from + 2 * bar }, cells (got, bar) + " / want " + juce::String ((double) from / (double) bar, 3));
+                };
+                moved ("less than half a bar over a line: it stays", { at (3.9), at (4.3) }, 2 * bar + quarter);
+                moved ("more than half a bar inside one: a bar on, its offset kept", { at (3.1), at (3.7) }, 3 * bar + quarter);
+                moved ("to the left", { at (3.7), at (3.1) }, bar + quarter);
+                moved ("in two moves", { at (3.1), at (3.7), at (5.2) }, 4 * bar + quarter);
+                moved ("past the left end: from the start", { at (3.0), at (0.0).translated (-20, 0) }, 0);
+                moved ("past the left end and back: whole bars from the start", { at (3.0), at (0.0).translated (-20, 0), at (3.0) }, 2 * bar);
+                const auto way = std::vector { at (3.0), at (3.3) };
+                const auto got = move (way, shiftAlt);
+                const auto want = (double) (2 * bar + quarter) + (double) (way[1].x - way[0].x) / pl.pixelsPerTickForTests();
+                kit.check ("#565 Playlist, Shift+Alt+drag: free" + in, std::abs ((double) got.first - want) <= 1.0 && got.second - got.first == 2 * bar, cells (got, bar));
+                offline.editSong ([] (Song& s) { s.loopStart = s.loopEnd = 0; });
+                Xm190Kit::settle (20);
+            }
             EditorGlobals::get().setGridOption (snapWas);
             Xm190Kit::closeModals();
         }
