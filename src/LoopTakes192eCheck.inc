@@ -470,7 +470,7 @@ bool told192e (const juce::File& report)
             engine.stop();
 
             // the tempo and the level belong to the tick that was told, the note sounds at its own
-            const auto soft = faderGain (unityFader * 0.25f) / faderGain (unityFader); // (the fader's curve: 0.082)
+            constexpr auto soft = 0.082f; // FL's fader curve, (11^v - 1) / 10 with v = 1 at 0 dB, at v = 0.25 (a number on purpose: no fault of faderGain passes)
             auto full = 0.0f;
             for (const auto& row : rows)
                 full = juce::jmax (full, row.level);
