@@ -76,6 +76,8 @@ float valueOfRaw (int param, int raw) noexcept
 int rawOfValue (int param, float value) noexcept
 {
     const auto r = controlRange (param);
+    if (std::isnan (value)) // (a damaged state; what the rounding below gave for it, but defined: round 192d)
+        return r.lo;
     // FL's control integer of a value: min + Round (v · (max − min)) [DECOMP 0x72a630]
     return std::clamp (r.lo + (int) delphiRound ((double) value * (double) (r.hi - r.lo)), r.lo, r.hi);
 }
@@ -182,10 +184,10 @@ std::optional<State> parse (const std::vector<std::uint8_t>& s)
         const auto v = fl[i];
         switch (i)
         {
-            case mute: st.values[(std::size_t) i] = (int) v == 0 ? 1.0f : 0.0f; break;
-            case hold: st.values[(std::size_t) i] = (int) v != 0 ? 1.0f : 0.0f; break;
-            case transport: st.values[(std::size_t) i] = valueOfRaw (i, (int) v); break;
-            case rotations: st.values[(std::size_t) i] = valueOfRaw (i, (int) v); break;
+            case mute: st.values[(std::size_t) i] = wholeOf (v) == 0 ? 1.0f : 0.0f; break;
+            case hold: st.values[(std::size_t) i] = wholeOf (v) != 0 ? 1.0f : 0.0f; break;
+            case transport: st.values[(std::size_t) i] = valueOfRaw (i, wholeOf (v)); break;
+            case rotations: st.values[(std::size_t) i] = valueOfRaw (i, wholeOf (v)); break;
             default: st.values[(std::size_t) i] = valueOfRaw (i, rawOfValue (i, std::clamp (v, 0.0f, 1.0f))); break;
         }
     }

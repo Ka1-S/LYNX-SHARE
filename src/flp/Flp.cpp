@@ -1509,7 +1509,7 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
                 if (currentArrangement >= 0 && e.data.size() >= 13)
                 {
                     PlaylistTrackInfo t;
-                    t.index = (int) readLE<std::uint32_t> (e.data, 0) - 1;
+                    t.index = (int) (readLE<std::uint32_t> (e.data, 0) - 1u); // (round 192d: unsigned, a damaged file's lowest int minus 1)
                     const auto c = readLE<std::uint32_t> (e.data, 4);
                     t.colour = ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF);
                     t.enabled = e.data[12] != 0;
@@ -1583,14 +1583,17 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
                     if (mixerPreset && project.versionNumber < version (8, 0, 0) && ((raw >> 28) == 2 || (raw >> 28) == 3))
                     {
                         const auto param = raw & 0xFFFF;
+                        const auto hundredfold = [&value] { // (round 192d: a damaged file's huge value stays within int)
+                            value = (std::int32_t) std::clamp<std::int64_t> ((std::int64_t) value * 100, INT32_MIN, INT32_MAX);
+                        };
                         if (param >= 0x1F60 && param < 0x1FA0)
                         {
                             raw = (raw & 0xFFFF0000u) | (param + 0x60);
                             if (param <= 0x1F61) // (the separation counts ±64 in both)
-                                value *= 100;
+                                hundredfold();
                         }
                         else if (param == 0x1F01)
-                            value *= 100;
+                            hundredfold();
                     }
                     project.controls.push_back ({ ControlId { oldPluginParam (normalizeControlId (raw).raw) }, value });
                 }

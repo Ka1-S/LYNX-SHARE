@@ -15,4 +15,11 @@ constexpr std::int32_t groupAfter (std::int32_t stored) noexcept
 {
     return stored < 0 ? 0 : stored == std::numeric_limits<std::int32_t>::max() ? stored : stored + 1;
 }
+
+// A stored float as the whole number before it. One that an int can't hold (a damaged state: 1e29, a NaN) was undefined; now it
+// is int's lowest number, as x86 gave it (JUCE fix 690 does the same for a project's numbers).
+constexpr std::int32_t wholeOf (float stored) noexcept
+{
+    return stored >= -2147483648.0f && stored < 2147483648.0f ? (std::int32_t) stored : std::numeric_limits<std::int32_t>::min();
+}
 } // namespace lynx

@@ -4,6 +4,8 @@
 
 #include "core/FruityDance.h"
 #include "core/LmmsImport.h"
+#include "core/EmphasisFx.h"
+#include "core/Scratcher.h"
 #include "core/SoundFont.h"
 namespace c192d
 {
@@ -137,4 +139,85 @@ TEST (states192d_a_damaged_soundfont_vibrato_stays_at_its_end)
     const auto vibrato = [] (int raw) { return sf::paramFromFl (10, raw)->second; };
     CHECK (vibrato (std::numeric_limits<int>::max()) == 1.0f && vibrato (128) == 1.0f && vibrato (127) == 1.0f);
     CHECK (vibrato (std::numeric_limits<int>::min()) == 0.0f && vibrato (-128) == 0.0f && vibrato (0) == 0.5f);
+}
+
+// Emphasis' envelope order, stored from 0 before version 8: one more than an int's highest (fuzz_flpstate, 26 December); a good one as before
+TEST (states192d_a_damaged_emphasis_order_stays_in_range)
+{
+    using namespace lynx;
+    const auto order = [] (std::int32_t version, std::int32_t stored) {
+        const auto s = emphasis::parse (c192d::state ({ version, 0, 0, stored }, 64));
+        CHECK (s.has_value());
+        return s ? s->raw[2] : -1;
+    };
+    for (int k = 0; k < 4; ++k)
+        CHECK (order (7, k) == k + 1 && order (8, k + 1) == k + 1);
+    CHECK (order (7, std::numeric_limits<std::int32_t>::max()) == 4 && order (7, std::numeric_limits<std::int32_t>::min()) == 1);
+}
+
+// Fruity Scratcher stores floats and reads four of them as whole numbers: a float that no int holds (fuzz_flpstate, 26 December)
+TEST (states192d_a_damaged_scratcher_float_is_a_number_in_range)
+{
+    using namespace lynx;
+    const auto words = [] (float stored) {
+        auto d = c192d::state ({ 0xF462A }, 80);
+        for (std::size_t i = 0; i < 14; ++i)
+            c192d::putWord (d, 4 + 4 * i, std::bit_cast<std::uint32_t> (stored));
+        return scratcher::parse (d);
+    };
+    for (const float stored : { 1e29f, -1e29f, std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), 0.0f, 1.0f, -1.0f })
+    {
+        const auto s = words (stored);
+        CHECK (s.has_value());
+        if (s)
+            for (const auto v : s->values)
+                CHECK (v >= 0.0f && v <= 1.0f);
+    }
+    const auto forwards = words (1.9f), backwards = words (-1.0f), stopped = words (-0.9f); // (cut to 1, -1 and 0)
+    CHECK (forwards && forwards->values[scratcher::transport] == 1.0f && backwards && backwards->values[scratcher::transport] == 0.0f);
+    CHECK (stopped && stopped->values[scratcher::transport] == 0.5f && stopped->values[scratcher::mute] == 1.0f && stopped->values[scratcher::hold] == 0.0f);
+}
+
+// a Playlist track's number in an .flp, 1 for the first (fuzz_flp in round 192a, 26 December): the lowest int minus 1
+TEST (states192d_a_damaged_playlist_track_number_is_no_track)
+{
+    using namespace lynx;
+    auto song = Song::makeDefault();
+    flpexport::Report report;
+    const auto good = flpexport::exportFlp (song, {}, report);
+    std::size_t at = 0;
+    for (std::size_t i = 0; i + 6 < good.size() && at == 0; ++i) // (event 0xEE, its length, then track 1)
+        if (good[i] == 0xEE && good[i + 1] >= 13 && good[i + 1] < 0x80 && good[i + 2] == 1 && good[i + 3] == 0 && good[i + 4] == 0 && good[i + 5] == 0)
+            at = i + 2;
+    CHECK (at != 0);
+    if (at == 0)
+        return;
+    const auto first = [&] (std::uint32_t stored) {
+        auto d = good;
+        c192d::putWord (d, at, stored);
+        const auto project = flp::parseProject (d);
+        CHECK (importFlp (project).channels.size() == importFlp (flp::parseProject (good)).channels.size());
+        return project.arrangements.empty() || project.arrangements[0].tracks.empty() ? -99 : project.arrangements[0].tracks[0].index;
+    };
+    CHECK (first (1) == 0 && first (500) == 499 && first (0) == -1);
+    CHECK (first (0x80000000u) == std::numeric_limits<int>::max()); // (the import leaves out what is not 0 to 499)
+}
+
+// a mixer preset of FL Studio before 8.0 counts level, pan and mix to 128, LYNX to 12800: a value whose hundredfold no int holds
+TEST (states192d_a_damaged_old_mixer_preset_level_stays_an_int)
+{
+    using namespace lynx;
+    const auto level = [] (std::uint32_t control, std::int32_t stored) {
+        std::vector<std::uint8_t> d { 'F', 'L', 'h', 'd', 6, 0, 0, 0, 0, 0, 1, 0, 96, 0, 'F', 'L', 'd', 't', 0, 0, 0, 0, 0xC7, 6, '5', '.', '3', '.', '3', 0, 0xE1, 12 };
+        const auto at = d.size();
+        d.resize (at + 12);
+        c192d::putWord (d, at + 4, control);
+        c192d::putWord (d, at + 8, (std::uint32_t) stored);
+        const auto project = flp::parseMixerPreset (d);
+        CHECK (project.controls.size() == 1);
+        return project.controls.empty() ? -1 : project.controls[0].value;
+    };
+    constexpr auto low = std::numeric_limits<std::int32_t>::min(), high = std::numeric_limits<std::int32_t>::max();
+    for (const std::uint32_t control : { 0x20001F60u, 0x20001F01u }) // (the track's level, a slot's mix)
+        CHECK (level (control, 100) == 10000 && level (control, -64) == -6400 && level (control, high) == high && level (control, low) == low);
 }
