@@ -126,7 +126,9 @@ gfx_blit(1, 1, 0, 8, 0, -40, 16, 100, 0, 80, 32);
 gfx_dest = 2; gfx_setimgdim(2, 64, 64); gfx_set(0, 1, 0); gfx_rect(0, 0, 64, 64);
 gfx_setimgdim(2, 0, 0); gfx_setimgdim(2, 64, 64);
 gfx_dest = 3; gfx_setimgdim(3, 64, 64); gfx_rect(0, 0, 64, 64); gfx_setimgdim(3, 60, 60);
-gfx_dest = -1; gfx_x = 40; gfx_y = 0; gfx_blit(2, 1, 0, 0, 0, 20, 20, 40, 0, 20, 20); gfx_blit(3, 1, 0, 0, 0, 20, 20, 60, 0, 20, 20);
+gfx_dest = -1; gfx_mode = 2; // (without the pictures' alpha: an empty one would let the red through)
+gfx_blit(2, 1, 0, 0, 0, 20, 20, 40, 0, 20, 20); gfx_blit(3, 1, 0, 0, 0, 20, 20, 60, 0, 20, 20);
+gfx_mode = 0;
 )";
 
 // @gfx that waits for a file
@@ -365,7 +367,7 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
         require (strays == 0, juce::String (strays) + " pixels from outside a mirrored picture");
         for (int x = 40; x < 80; ++x)
             for (int y = 0; y < 20; ++y)
-                require (alike (image.getPixelAt (x, y), juce::Colours::black), "a new picture is not empty at " + juce::String (x) + ", " + juce::String (y));
+                require (alike (image.getPixelAt (x, y), juce::Colours::black), "a new picture is not empty at " + juce::String (x) + ", " + juce::String (y) + ": " + image.getPixelAt (x, y).toString());
     }
 
     // 7. a display that never ends: stopped, the sound untouched, nothing locked
