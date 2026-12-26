@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.22)
 # macOS: Big Sur or newer (universal builds pass -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"); set before project()
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
 
-project(LYNX VERSION 0.1.35 LANGUAGES C CXX)
+project(LYNX VERSION 0.1.35.1 LANGUAGES C CXX)
 
 # The release stage (round 190vr): 0.1.34 is the first beta ("LYNX SHARE 0.1.34 beta", tag v0.1.34-beta). The app's
 # own version stays the bare number above (savedBy stamps, crash reports, the update check, live sessions); the stage
@@ -1193,7 +1193,8 @@ if(LYNX_BUILD_APP)
         target_link_libraries(fuzz_midi PRIVATE lynx_core juce::juce_audio_basics)
         add_executable(fuzz_lynx tests/fuzz/fuzz_lynx.cpp src/engine/ProjectFile.cpp tests/TrEnglish.cpp)
         target_link_libraries(fuzz_lynx PRIVATE lynx_core juce::juce_core)
-        add_executable(fuzz_juceaudio tests/fuzz/fuzz_juceaudio.cpp src/engine/Mp3Format.cpp src/engine/NcwFormat.cpp src/engine/WavPackFormat.cpp)
+        add_executable(fuzz_juceaudio tests/fuzz/fuzz_juceaudio.cpp src/engine/Mp3Format.cpp src/engine/NcwFormat.cpp src/engine/OpusFormat.cpp
+            src/engine/WavPackFormat.cpp) # (round 192d: registerAudioFormats lists the Opus reader since round 190xc)
         target_link_libraries(fuzz_juceaudio PRIVATE lynx_core juce::juce_audio_formats)
         foreach(reader midi lynx juceaudio)
             target_include_directories(fuzz_${reader} PRIVATE src)

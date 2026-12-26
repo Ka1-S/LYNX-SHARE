@@ -8,6 +8,7 @@ build-win/
 build-asan/
 build-helixfuzz*/
 build-linux/
+build-ci-linux/
 build-mac/
 dist/
 __pycache__/

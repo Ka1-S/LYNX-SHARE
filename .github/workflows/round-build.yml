@@ -23,21 +23,26 @@ jobs:
       - name: CMake sources are in the Windows build
         run: python3 scripts/check-zig-sources.py
 
+      # (the folders of windows-selftest.yml: the object cache's keys hold JUCE's path)
       - name: Zig and JUCE (checksums verified)
         run: |
+          mkdir -p "$HOME/opt"
           curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
           echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
-          mkdir -p "$RUNNER_TEMP/zig" && tar xJf zig.tar.xz -C "$RUNNER_TEMP/zig" --strip-components 1 && rm zig.tar.xz
+          tar xJf zig.tar.xz -C "$HOME/opt" && rm zig.tar.xz
           curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
           echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
-          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+          mkdir -p "$HOME/opt/juce-$JUCE_VERSION" && tar xzf juce.tar.gz -C "$HOME/opt/juce-$JUCE_VERSION" --strip-components 1 && rm juce.tar.gz
 
-      # Every run restores the newest cache and saves its own: unchanged sources are copied, not compiled
-      - uses: actions/cache@v4
+      # (round 192d) Reads main's object cache (windows-selftest.yml), which has the release's code generation, and saves none:
+      # a cache saved here was visible to this branch alone, which is deleted after the run, and took 1 to 1.5 GB of the 10 GB
+      # all branches share.
+      - uses: actions/cache/restore@v5
+        if: contains(github.event.head_commit.message, '[release-opt]')
         with:
           path: ~/.cache/lynx-objcache
-          key: round-objcache-${{ github.run_id }}
-          restore-keys: round-objcache-
+          key: winselftest-objcache-${{ github.run_id }}
+          restore-keys: winselftest-objcache-
 
       # Round builds keep the fast default (-O2, no LTO). "[release-opt]" in the commit message (tools/ci-round-build.sh
       # with LYNX_CI_RELEASE_OPT=1) builds with the release's code generation instead (round 190kz: real -O3 + ThinLTO).
@@ -49,7 +54,7 @@ jobs:
           if [[ "$RELEASE_OPT" == true ]]; then export LYNX_WIN_OPT="-O2 -Xclang -O3" LYNX_WIN_LTO=thin; fi
           # JOBS=2 (rollup 0.1.31 step 4; round 190of): with one compile per core the hosted runner kept losing
           # communication at ~50 min; two compiles at a time passed
-          ZIG="$RUNNER_TEMP/zig/zig" JUCE_DIR="$RUNNER_TEMP/juce" OUT=build-win JOBS=2 scripts/build-windows-zig.sh
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 scripts/build-windows-zig.sh
 
       - uses: actions/upload-artifact@v4
         with:

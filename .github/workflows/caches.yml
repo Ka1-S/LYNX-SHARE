@@ -1,0 +1,41 @@
+# Keeps the Actions caches under GitHub's 10 GB for the whole repository (round 192d; scripts/ci-trim-caches.py says which stay).
+# After every run of a workflow that saves one. workflow_run always takes this file and the script from main, never from the
+# branch whose run ended; the only right beyond reading is actions: write, which deleting a cache needs.
+name: Caches
+
+on:
+  workflow_run:
+    workflows: [Tests, Windows self-test]
+    types: [completed]
+  schedule:
+    - cron: '7 4 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only list what would be deleted'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: caches
+  cancel-in-progress: false
+
+jobs:
+  trim:
+    name: Keep the newest of each kind
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 scripts/ci-trim-caches.py --selftest
+      - name: Trim
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python3 scripts/ci-trim-caches.py ${DRY:+"$DRY"}

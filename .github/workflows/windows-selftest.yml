@@ -15,6 +15,8 @@
 #                        and memcpy), inactive sidechain bus (VST3), short export of a booting synth and export with the
 #                        live instances (VST3), CLAP extensions, sample-accurate automation (VST3), VST2 64-bit and 32-bit
 #                        (LYNX-bridge32.exe). Each case one process with a timeout; the summary lists every case.
+#   gui       (windows)  round 192d: only when release-checks.yml calls this workflow: every window against the previous
+#                        published release at 100 and 150 %, and a real start with its picture (scripts/ci-windows-gui.ps1)
 #   gold      (windows)  round 190zt (audit L-goldRenders ad32db): scripts/gold-gate.sh on the CI gold list, report only
 #   monkey    (windows)  round 190zt (audit L-uiMonkey ba7bad): tools/ui_monkey.py --windows --api-only, one seed per layout
 #                        (main and by hand only), report only; round 191h-C: then --os-input (SendInput), one seed per layout
@@ -23,8 +25,8 @@
 # with "[check:round190us]" names the focused check. Read-only: contents: read, no secrets, no release.
 # Integration 190zi (190ze's CI list): the docs-only skip is the `changes` job's own git diff, not `paths-ignore`. GitHub
 # reads at most 300 changed files for a paths filter, so a push of an integration merge (more than 300 files) did not
-# start this workflow at all (int3035_190ze's 41fb8224ae: dispatched by hand). A push whose before-commit is unknown
-# (a new branch, a force push) runs everything.
+# start this workflow at all (int3035_190ze's 41fb8224ae: dispatched by hand). Without a green run to compare with, everything
+# runs.
 name: Windows self-test
 
 on:
@@ -35,12 +37,23 @@ on:
       check:
         description: 'Optional: one check to run alone after the self-test, with its shots (e.g. round190us runs --round190ustest)'
         default: ''
+  # (round 192d) release-checks.yml calls it with the commit it checks
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit to check'
+        type: string
+        default: ''
+      previous:
+        description: 'Tag of the previous release: also run the GUI checks (the "gui" job) against it'
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-selftest-${{ github.ref }}
+  group: windows-selftest-${{ github.ref }}-${{ inputs.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
@@ -50,35 +63,30 @@ env:
   JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
 
 jobs:
-  # code=false only for a push whose every changed file is in website/, docs/, store/ or a Markdown file (the old
-  # paths-ignore list); the diff comes from git (trees only, no blobs), so it has no 300-file limit
+  # code=false only when nothing but website/, docs/, store/ and Markdown files differ from the last commit this workflow passed
+  # on (scripts/ci-changes.py, round 192d; before, the push before was compared, so a documentation push that cancelled a code
+  # push's run left that code untested). The files come from git (trees only, no blobs), so there is no 300-file limit
   changes:
     name: Code changed
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # (the workflow's own earlier runs)
     outputs:
       code: ${{ steps.diff.outputs.code }}
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ inputs.ref }}
           fetch-depth: 0
           filter: blob:none
       - id: diff
-        shell: bash
         env:
-          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          code=true
-          if [[ "$GITHUB_EVENT_NAME" == push && -n "$BEFORE" && "$BEFORE" != 0000000000000000000000000000000000000000 ]] \
-             && git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
-            n=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" | wc -l)
-            other=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -cvE '^(website|docs|store)/|\.md$' || true)
-            echo "$n files changed, $other outside website/, docs/, store/ and Markdown"
-            [[ "$other" == 0 ]] && code=false
-          else
-            echo "no before-commit to compare with (event $GITHUB_EVENT_NAME): run"
-          fi
-          echo "code=$code" >> "$GITHUB_OUTPUT"
+          python3 scripts/ci-changes.py --selftest
+          python3 scripts/ci-changes.py windows-selftest.yml
 
   build:
     name: Build LYNX.exe (release code generation)
@@ -88,6 +96,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
       # round 190xq: a .cpp in CMakeLists.txt only fails this build's link late; say which one at once
       - name: CMake sources are in the Windows build
         run: python3 scripts/check-zig-sources.py
@@ -113,13 +123,16 @@ jobs:
           tar xzf juce.tar.gz && mv "JUCE-$JUCE_VERSION" "juce-$JUCE_VERSION" && rm juce.tar.gz
 
       # (round 190xq: per push) the object cache of scripts/build-windows-zig.sh: unchanged sources are copied, not
-      # compiled. Every run starts from the newest cache; main and wip/rollup* save theirs (other branches only read).
+      # compiled. Every run starts from the newest cache; main and wip/rollup* save theirs (other branches only read, and so
+      # does a run called for a commit that is not the branch's own).
       - name: Restore the object cache
         uses: actions/cache/restore@v5
         with:
           path: ~/.cache/lynx-objcache
           key: winselftest-objcache-${{ github.run_id }}
           restore-keys: winselftest-objcache-
+      # (restored files keep the date of their last use; the build renews the date of each object it takes from here)
+      - run: touch "$RUNNER_TEMP/build-start"
 
       # release.yml's build step as it is (real -O3 + ThinLTO, two compiles at a time)
       - name: Build (Zig cross compile)
@@ -133,8 +146,18 @@ jobs:
           sha256sum build-win/LYNX.exe
           ./scripts/fetch-onnxruntime.sh windows build-win
 
+      # (round 192d) objects this build did not use are not saved again: all caches of the repository share 10 GB
+      - name: Only this build's objects stay in the cache
+        shell: bash
+        run: |
+          cd ~/.cache/lynx-objcache
+          before=$(du -sm . | cut -f1)
+          find . -maxdepth 1 -type f -name '*.o' ! -newer "$RUNNER_TEMP/build-start" -delete
+          find . -maxdepth 1 -type f -name '*.lock' -delete
+          echo "object cache: $before MB, now $(du -sm . | cut -f1) MB in $(find . -name '*.o' | wc -l) objects"
+
       - name: Save the object cache
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/wip/rollup')
+        if: ${{ !inputs.ref && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/wip/rollup')) }}
         uses: actions/cache/save@v5
         with:
           path: ~/.cache/lynx-objcache
@@ -194,6 +217,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/download-artifact@v8
         with:
@@ -214,6 +239,37 @@ jobs:
           $p = Start-Process bin\LYNX.exe -ArgumentList '--selftest', "$PWD\selftest.txt", "$PWD\selftest-demo.lynx" -Wait -PassThru
           Get-Content selftest.txt
           if ($p.ExitCode -ne 0 -or -not (Select-String -Path selftest.txt -Pattern '^result=OK' -Quiet)) { throw "self-test failed (exit $($p.ExitCode))" }
+
+      # Round 191o: 0.1.35 drew every docked panel too large on a real Windows screen (JUCE fix 68), and no check looked at the
+      # screen. This one does (scripts/window-scale-check.ps1: GPU drawing against CPU drawing at several sizes, maximised, in
+      # every layout and with an editor window, and the Record button where LYNX says it is). The second run turns the fault on
+      # (LYNX_D2D_GROW=1): it has to be found, or this runner's desktop can't show it and the first run proves nothing.
+      - name: Window scale (the real screen)
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\window-scale-check.ps1 -Exe bin\LYNX.exe -Out window-scale | Tee-Object window-scale.txt
+          $right = $LASTEXITCODE
+          $env:LYNX_D2D_GROW = '1'
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\window-scale-check.ps1 -Exe bin\LYNX.exe -Out window-scale-fault | Tee-Object window-scale-fault.txt
+          $fault = $LASTEXITCODE
+          $env:LYNX_D2D_GROW = $null
+          "Window scale: $(Get-Content window-scale.txt -Tail 1); with the 0.1.35 fault turned on: $(Get-Content window-scale-fault.txt -Tail 1)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          if ($right -ne 0) { throw "a panel is not drawn at its own size or place (or the check could not run): exit $right" }
+          if ($fault -ne 1) { throw "the check did not find the 0.1.35 fault that was turned on for it (exit $fault): its OK proves nothing" }
+          exit 0  # (the fault run's own exit code, the wanted 1, must not become this step's)
+
+      - name: Window scale pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: window-scale
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            window-scale*.txt
+            window-scale/*.png
+            window-scale-fault/*.png
 
       # Round 191k-2 (audit M-pdcReplan 7ab162): the audio callbacks while PDC is re-planned. A song plays an audio clip
       # through LYNX Test Heavy (512 samples of latency, real work per frame) on insert 1; the clip is moved 10 times and an
@@ -275,6 +331,8 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/download-artifact@v8
         with:
@@ -318,6 +376,8 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/download-artifact@v8
         with:
@@ -391,6 +451,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/download-artifact@v8
         with:
@@ -408,3 +470,73 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
           path: hosting/
+
+  # Round 192d (the release checklist's "Every window, 100 % and 150 %", on Windows for the first time): the previous
+  # published release and this build open every window twice, scripts/window_gate.py compares them; at 100 % also a real
+  # start. The records (gate-*) go into the Release checks' summary, the pictures are an artifact for the LOOK rows.
+  gui:
+    name: GUI checks (windows-latest, ${{ matrix.scale }} %)
+    needs: build
+    if: ${{ inputs.previous }}
+    runs-on: windows-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        scale: ['100', '150']
+    env:
+      SCALE: ${{ matrix.scale }}
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: LYNX-selftest-bin
+          path: bin
+
+      - name: The previous release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ inputs.previous }}
+        run: |
+          gh release download "$PREVIOUS" --repo "$GITHUB_REPOSITORY" --pattern '*-windows-x64.zip' --dir prev-zip
+          mkdir -p prev && unzip -q prev-zip/*.zip -d prev
+          exe="$(find prev -name LYNX.exe | head -n 1)"; [[ -n "$exe" ]]
+          echo "PREV_EXE=$exe" >> "$GITHUB_ENV"
+
+      - name: Every window against the previous release
+        shell: bash
+        run: |
+          python scripts/release/gate_step.py "windows-windows-$SCALE" --limit 7800 --pass '^windows gui windows: passed' --note '^windows: baseline' -- \
+            pwsh -NoProfile -File scripts/ci-windows-gui.ps1 -Part windows -Exe bin/LYNX.exe -Base "$PREV_EXE" -Scale "$SCALE" -Out gui
+
+      - name: A real start
+        if: ${{ !cancelled() && matrix.scale == '100' }}
+        shell: bash
+        run: |
+          python scripts/release/gate_step.py windows-start --limit 600 --pass '^windows gui start: passed' --note '^screen ' -- \
+            pwsh -NoProfile -File scripts/ci-windows-gui.ps1 -Part start -Exe bin/LYNX.exe -Out gui
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: gate-windows-gui-${{ matrix.scale }}
+          retention-days: 14
+          if-no-files-found: ignore
+          path: gate-results/
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-gui-${{ matrix.scale }}
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            gui/*.md
+            gui/*.tsv
+            gui/*.png
+            gui/shots-*/

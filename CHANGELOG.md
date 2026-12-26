@@ -3,6 +3,14 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
+## 0.1.35.1 beta: a Windows fix
+
+- Fixed (Windows): 0.1.35 drew the toolbar, the Browser, the Playlist and other panels 6 to 28 % too large, so a click
+  hit a different button from the one you saw. Panels are drawn at their own size again. The windows of the LYNX plugins
+  had the same fault after a size change: download the plugin pack again.
+- On Windows, 0.1.35 can hide the *Update* button at the window's edge. If you don't see it, download the installer.
+- Nothing else has changed. macOS and Linux were not affected.
+
 ## 0.1.35 beta
 
 A long release: faster than 0.1.34 in every engine and edit test, FL Studio's tempo automation and native generators

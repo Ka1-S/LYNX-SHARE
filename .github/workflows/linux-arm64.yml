@@ -186,8 +186,9 @@ jobs:
           LYNX_TEST_JOBS: auto
         run: |
           uname -m; ${{ matrix.compiler }} --version | head -1
-          ccache --zero-stats > /dev/null
+          from=$(date +%s); ccache --zero-stats > /dev/null
           ./scripts/build-local.sh
+          ccache --evict-older-than "$(( $(date +%s) - from + 60 ))s" || true # (only this build's objects are saved: 10 GB for all caches)
       - uses: actions/cache/save@v4
         if: always()
         with:

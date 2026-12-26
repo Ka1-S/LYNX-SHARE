@@ -44,9 +44,9 @@ LYNX SHARE 目前处于 Beta 阶段：仍可能有些不完善之处，如遇问
 
 ## What's new
 
-LYNX SHARE 0.1.35 在每一项引擎测试中都比 0.1.34 更快（200 轨测试工程每个采样所需的指令减少 17 % 到 20 %），静音现在几乎不占资源。FL Studio 工程听起来更接近 FL：速度自动化与 FL 的渲染相差不超过一个采样，FL 的原生生成器按 FL 的调用方式渲染。新增：环绕声 Master（5.1、7.1、7.1.4），带 Surround Panner 和多声道导出；REAPER 风格的剃刀编辑；钢琴卷帘中 FL Studio 的 Infinite notes 和 Porta；每个效果器的 Delta listen；通道机架每行的步长；效果前的音量自动化；抑制齿音和电平匹配片段；新的调、速度和和弦检测器；以及面向手机和 OSC 应用的可选远程控制。“包络/乐器”和“杂项功能”页面以及插件窗口的三个选项卡都是 FL Studio 的。工具栏中的搜索框和布局切换、能查找插件的命令面板以及帮助 › 工作方式，让你更容易找到 LYNX 能做什么。导出到 FL Studio 会连同自动化写出 FL 自己的效果器。现在可以打开 Decent Sampler 和 EXS24 乐器、Opus 和 WebM 音频以及 Live 的二进制律动。插件窗口立即打开，绘制所需的工作更少，保存也不再让窗口卡住。根据你们的报告修复了很多问题，其中包括 Windows 上的 Synth1 和歌曲播放时的轨道静音与独奏，以及未安装 FL Studio 时的 Sytrus。
+Windows：LYNX SHARE 0.1.35.1 重新按正确大小绘制工具栏、Browser、Playlist 和其他面板。0.1.35 把它们放大了 6 % 到 28 %，点击会按到错误的按钮。
 
-LYNX SHARE 0.1.33 是一次功能版本。FL Studio 原生插件无需安装 FL Studio 即可发声，原生效果器有了出厂预设，Playlist 新增固定轨道以及 Master 与返回轨行。另有：拉伸标记、M4A 与 AAC 采样、DirectWave 中的 SoundFont、.gig 和 Kontakt .nki 乐器、FL Studio 的 Save as 窗口和效果开关，以及停止时占用更少的 CPU。
+LYNX SHARE 0.1.35 在每一项引擎测试中都比 0.1.34 更快（200 轨测试工程每个采样所需的指令减少 17 % 到 20 %），静音现在几乎不占资源。FL Studio 工程听起来更接近 FL：速度自动化与 FL 的渲染相差不超过一个采样，FL 的原生生成器按 FL 的调用方式渲染。新增：环绕声 Master（5.1、7.1、7.1.4），带 Surround Panner 和多声道导出；REAPER 风格的剃刀编辑；钢琴卷帘中 FL Studio 的 Infinite notes 和 Porta；每个效果器的 Delta listen；通道机架每行的步长；效果前的音量自动化；抑制齿音和电平匹配片段；新的调、速度和和弦检测器；以及面向手机和 OSC 应用的可选远程控制。导出到 FL Studio 会连同自动化写出 FL 自己的效果器。现在可以打开 Decent Sampler 和 EXS24 乐器、Opus 和 WebM 音频以及 Live 的二进制律动。插件窗口立即打开，绘制所需的工作更少，保存也不再让窗口卡住。根据你们的报告修复了很多问题，其中包括 Windows 上的 Synth1 和歌曲播放时的轨道静音与独奏，以及未安装 FL Studio 时的 Sytrus。
 
 ## Features
 

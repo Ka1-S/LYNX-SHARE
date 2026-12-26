@@ -7,10 +7,11 @@ on:
   # Round 190zt (integration 5 fix item 5): a cold Core (macos-15) took ~3 h. A branch can restore only its own caches and
   # main's, and main's macOS cache had been evicted (the repository's 10 GB is shared with every round's caches, least
   # recently used first), so every new wip/* branch compiled the whole core and the test chunks from nothing. This
-  # schedule runs only Core (macos-15) on main every 8 hours: it restores main's cache (a hit refreshes its last use, so
+  # schedule runs only Core (macos-15) on main once a day (every 8 hours until round 192d: caches.yml now keeps main's newest
+  # caches, so this one only has to be used within GitHub's 7 days, and a Mac is one of five): it restores main's cache (a hit refreshes its last use, so
   # it is not the one evicted) and saves a new one when main moved. Same compiler, flags and sources: the build is the same.
   schedule:
-    - cron: '17 */8 * * *'
+    - cron: '17 5 * * *'
   workflow_dispatch:
 
 # A newer push to the same branch cancels the older run (work branches are pushed often); main keeps every run.
@@ -23,6 +24,31 @@ env:
   JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
 
 jobs:
+  # (round 192d) What a push needs: code=false only when nothing but documentation, site and store texts differ from the last
+  # commit this workflow passed on (scripts/ci-changes.py). Then the App and performance jobs are skipped and the core is
+  # built on one machine instead of four: the suite reads README.md, docs/ and website/_src, and those checks do not depend
+  # on the compiler. Everything else runs in full.
+  changes:
+    name: Code changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # (the workflow's own earlier runs)
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/ci-changes.py --selftest
+          python3 scripts/ci-changes.py tests.yml
+
   server:
     name: Server limits
     if: github.event_name != 'schedule'
@@ -88,13 +114,14 @@ jobs:
   # every other branch starts from main's. Every test still runs in every job.
   core:
     name: Core (${{ matrix.os }}, ${{ matrix.compiler }})
+    needs: changes
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         # (round 190zt: the scheduled run keeps main's macOS cache alive and builds only that leg; the Linux legs build
         # from a cold cache in well under an hour)
-        include: ${{ fromJSON(github.event_name == 'schedule' && '[{"os":"macos-15","compiler":"clang++"}]' || '[{"os":"ubuntu-24.04","compiler":"g++"},{"os":"ubuntu-24.04","compiler":"clang++"},{"os":"macos-15","compiler":"clang++"},{"os":"ubuntu-24.04-arm","compiler":"clang++"}]') }}
+        include: ${{ fromJSON(github.event_name == 'schedule' && '[{"os":"macos-15","compiler":"clang++"}]' || needs.changes.outputs.code != 'true' && '[{"os":"ubuntu-24.04","compiler":"clang++"}]' || '[{"os":"ubuntu-24.04","compiler":"g++"},{"os":"ubuntu-24.04","compiler":"clang++"},{"os":"macos-15","compiler":"clang++"},{"os":"ubuntu-24.04-arm","compiler":"clang++"}]') }}
           # Linux arm64 (round 190oy; free arm runner for public repositories). clang++: Ubuntu 24.04's g++ 13.3 fails
           # 5 checks on arm64 that GCC 13.4 (the release's compiler, linux-arm64.yml) and clang pass
     env:
@@ -120,6 +147,7 @@ jobs:
         run: |
           set -o pipefail
           ccache --zero-stats > /dev/null # (after the restore: the statistics live in the cache folder)
+          echo "CCACHE_FROM=$(date +%s)" >> "$GITHUB_ENV"
           ./scripts/build-local.sh 2>&1 | tee "$RUNNER_TEMP/suite.txt"
       # Round 190xq (audit L-unitSuite): the run's numbers and its failing tests by name, in the run's summary and in the
       # test logs (suite-summary.json, suite-flakes.tsv): a re-run that goes green then still names the test that failed
@@ -133,6 +161,11 @@ jobs:
       - name: ccache statistics
         if: always()
         run: ccache --show-stats || true
+      # (round 192d) what this run did not use leaves the cache before it is saved: main's caches had grown to the 1.5 GB limit
+      # each with objects of old commits, and all of them share 10 GB. Only after a whole build: a stopped one has not used all
+      - name: Only this build's objects stay in the cache
+        if: success()
+        run: ccache --evict-older-than "$(( $(date +%s) - CCACHE_FROM + 60 ))s" && ccache --show-stats
       # (rollup 0.1.33, 2 Dec) the macOS job also saves on wip/* branches: main's macOS cache had been evicted, so Core (macos-15)
       # started from nothing (0 of 512 hits, 1 h 40 of compiling); a rollup's next run starts from the previous one. Only macOS:
       # the Linux jobs are fast enough, and their caches would crowd out main's in the repository's 10 GB.
@@ -159,7 +192,8 @@ jobs:
   # integration branches (wip/int*), main and by hand only. 0.1.34's binary is kept in the cache (its tag never moves).
   perf-lto:
     name: Perf vs 0.1.34 (LTO both sides)
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/wip/int')))
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/wip/int'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     env:
@@ -193,7 +227,9 @@ jobs:
         shell: bash
         run: |
           sudo sysctl -w kernel.perf_event_paranoid=1 > /dev/null 2>&1 || true # (the CPU's instruction counter, where the VM has one)
+          from=$(date +%s)
           APP=0 scripts/perf-gate.sh lto "$PWD/perflto"
+          ccache --evict-older-than "$(( $(date +%s) - from + 60 ))s" # (as the core's caches)
       - uses: actions/cache/save@v4
         if: always()
         with:
@@ -231,7 +267,8 @@ jobs:
 
   app:
     name: App (${{ matrix.os }})
-    if: github.event_name != 'schedule'
+    needs: changes
+    if: github.event_name != 'schedule' && needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -277,6 +314,7 @@ jobs:
         shell: bash
         run: |
           ccache --zero-stats > /dev/null
+          echo "CCACHE_FROM=$(date +%s)" >> "$GITHUB_ENV"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache \
             -DLYNX_LTO=OFF
@@ -288,8 +326,26 @@ jobs:
           cmake --build build --target LYNX lynx_remote_project_tests lynx_utf8_text_tests lynx_named_pipe_tests perfbench -- -k 0 ${{ runner.os == 'macOS' && '-j 2' || '-j 3' }}
           ccache --show-stats || true
 
+      # (round 192d) the Linux app of every push, so that nobody has to build it again for pictures or a check by hand
+      # (gh run download <run> -n LYNX-linux; a tar keeps the executable bits)
+      - name: Pack the Linux app
+        if: runner.os == 'Linux'
+        run: tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: LYNX-linux
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+          path: LYNX-linux.tar.gz
+
       - name: Remote project document and outside-UTF-8 regressions
         run: ctest --test-dir build --output-on-failure -R '^(lynx_remote_project_tests|lynx_utf8_text_tests|lynx_named_pipe_tests)$'
+
+      - name: Only this build's objects stay in the cache
+        if: success()
+        run: ccache --evict-older-than "$(( $(date +%s) - CCACHE_FROM + 60 ))s" && ccache --show-stats
 
       - uses: actions/cache/save@v4
         if: always() && (github.ref == 'refs/heads/main' || (runner.os == 'macOS' && startsWith(github.ref, 'refs/heads/wip/')))
@@ -316,7 +372,7 @@ jobs:
             run=(); [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -n $((91 + k)))
             d="$PWD/selftest-$k"; mkdir -p "$d/home" "$d/cfg" "$d/prof" "$d/tmp"
             HOME="$d/home" XDG_CONFIG_HOME="$d/cfg" LYNX_PROFILE_DIR="$d/prof" TMPDIR="$d/tmp" \
-              "${run[@]}" "$bin" --selftest "$d/selftest.txt" "$d/selftest-demo.lynx" --selftest-group $k/$n \
+              "${run[@]}" "$bin" --selftest "$d/selftest.txt" "$d/selftest-demo.lynx" --selftest-group "$k/$n" \
               --selftest-plan tests/selftest-plan.txt > "$d/run.out" 2>&1 &
             pids+=($!)
           done
@@ -483,6 +539,7 @@ jobs:
           d="$PWD/twowin"; mkdir -p "$d/config/LYNX"
           echo '<?xml version="1.0" encoding="UTF-8"?><DEVICESETUP deviceType="ASIO" audioOutputDeviceName="Test interface" audioInputDeviceName="" audioDeviceRate="48000.0" audioDeviceBufferSize="256"/>' \
             > "$d/config/LYNX/audio-device.xml"
+          # shellcheck disable=SC2016 # the inner shell expands them
           XDG_CONFIG_HOME="$d/config" LYNX_TEST_MODE=1 LYNX_SYSTEM_CLIPBOARD=1 LYNX_WINDOWS=1 BIN=build/LYNX_artefacts/Release/LYNX D="$d" \
             xvfb-run -a bash -c '
               timeout 300 "$BIN" --tabs2test190nz a "$D" > "$D/a.log" 2>&1 & a=$!
@@ -580,7 +637,7 @@ jobs:
           perl -e 'alarm shift; exec @ARGV' 600 "${run[@]}" "$bin" --steppertest "$PWD/editor-pictures/steppertest.txt" || true
           tail -3 editor-pictures/steppertest.txt || true
           perl -e 'alarm shift; exec @ARGV' 1200 "${run[@]}" "$bin" --plugui "$PWD/editor-pictures" || true
-          ls editor-pictures | wc -l
+          find editor-pictures -mindepth 1 -maxdepth 1 | wc -l
 
       - name: Upload the editor pictures
         if: always()
@@ -611,6 +668,7 @@ jobs:
         run: |
           mkdir -p child-plugin
           cc -shared -fPIC -O2 -Ithird_party/clap/include tools/testplugin/lynx_test_child.c -o "child-plugin/LYNX Test Child.clap"
+          # shellcheck disable=SC2016 # Perl's own $_
           LYNX_TEST_CHILD_REPORT="$PWD/child.txt" LYNX_PROFILE_DIR="$PWD/child-profile" xvfb-run -a perl -e 'use POSIX (); POSIX::close($_) for 3..1023; alarm 120; exec @ARGV' \
             build/LYNX_artefacts/Release/LYNX --editortest "$PWD/child-plugin/LYNX Test Child.clap" "$PWD/child-editor.txt" || true
           cat child-editor.txt child.txt || true
