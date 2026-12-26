@@ -983,7 +983,9 @@ public:
         owner.paintTrackSelectionDim (g); // (over the picture: the selection changes without the lanes being painted again)
         owner.paintMutedTracks (g); // (over the picture: a mute changes without the lanes being painted again)
         owner.paintStemProgress (g); // (round 191d, B6: over the picture too)
+        owner.paintHoveredClipButton (g);
         owner.paintStickyTitles (g);
+        owner.paintHoveredClipGain (g);
         if (! owner.gpuPlayhead.isShowing()) // (round 190ip: the GPU moves it while playing)
             owner.paintPlayhead (g);
         if (ui::pictureLostMeanwhile (lossesSeen, lossRetries))
@@ -3539,14 +3541,6 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                 g.setColour (colour::textPrimary);
                 g.fillRoundedRectangle (x, r.getY() + clipTitleHeight + 3.0f, 3.0f, juce::jmax (4.0f, r.getHeight() - clipTitleHeight - 6.0f), 1.5f);
             }
-
-            if (const auto button = clipMenuButton (hover.clip); ! button.isEmpty())
-            {
-                const auto b = button.toFloat();
-                g.setColour (hover.target == gesture::Target::clipMenu ? colour::bg0.withAlpha (0.75f) : colour::bg0.withAlpha (0.45f));
-                g.fillRoundedRectangle (b, 2.0f);
-                icons::draw (g, Icon::chevronDown, b.reduced (1.0f), colour::textPrimary);
-            }
         }
 
         // round 190jz (issue #194): FL 2026's fade handles and tension circles: the hovered audio clip's, and the one whose
@@ -3555,20 +3549,6 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                                   : drag == Drag::none ? hover.clip : -1;
             fadeClip >= 0 && fadeClip < (int) song.playlist.size() && song.playlist[(std::size_t) fadeClip].kind == ClipKind::audio)
             paintFadeHandles (g, fadeClip);
-
-        // FL 2026's gain handle (round 166e): the hovered audio clip's, and the one being dragged
-        if (const auto gainClip = drag == Drag::clipGain ? dragClip : drag == Drag::none ? hover.clip : -1; gainClip >= 0 && gainClip < (int) song.playlist.size())
-            if (const auto handle = gainHandle (gainClip); ! handle.isEmpty())
-            {
-                const auto active = drag == Drag::clipGain || hover.target == gesture::Target::gainHandle;
-                juce::Path half;
-                half.addPieSegment (handle.getX(), handle.getY(), handle.getWidth(), handle.getWidth(), -juce::MathConstants<float>::halfPi,
-                                    juce::MathConstants<float>::halfPi, 0.0f);
-                g.setColour (active ? colour::textPrimary : colour::textPrimary.withAlpha (0.7f));
-                g.fillPath (half);
-                g.setColour (colour::bg0.withAlpha (0.8f));
-                g.strokePath (half, juce::PathStrokeType (1.0f));
-            }
 
         paintPointSelection (g); // issue #207 (round 190lw): selected points and their rubber band
 
@@ -3595,7 +3575,11 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
             paintStemProgress (g);
 
         if (! cachePainting) // round 190ig: FL's held clip titles, last before the playhead (as over the cached picture)
+        {
+            paintHoveredClipButton (g); // (round 192e: these two as well)
             paintStickyTitles (g);
+            paintHoveredClipGain (g);
+        }
 
         if (playheadTick >= 0.0 && ! cachePainting && ! gpuPlayhead.isShowing())
         {
@@ -7123,9 +7107,9 @@ juce::Rectangle<float> PlaylistComponent::gainHandle (int index) const
     // FL 2026: a semicircle sitting on the clip's bottom edge, in the middle
     constexpr float radius = 5.0f;
     auto centreX = r.getCentreX();
-    // issue #274 (round 190qr, the LYNX extra "The clip gain handle stays in view", off by default): when the clip's middle
-    // is scrolled out of view, the handle sits in the middle of the part that shows, so it can always be reached
-    if (const auto grid = gridArea().toFloat(); cliphandle::gainFollowsView() && (centreX < grid.getX() || centreX > grid.getRight()))
+    // issue #274 (round 190qr, the LYNX extra "The clip gain handle stays in view"; round 192e: at every scroll position, not
+    // only once the clip's middle is out of view): in the middle of the part that shows, so it can always be reached
+    if (const auto grid = gridArea().toFloat(); cliphandle::gainFollowsView() && (r.getX() < grid.getX() || r.getRight() > grid.getRight()))
     {
         const auto shown = r.getHorizontalRange().getIntersectionWith (grid.getHorizontalRange());
         if (shown.getLength() < 30.0f)
@@ -7133,6 +7117,84 @@ juce::Rectangle<float> PlaylistComponent::gainHandle (int index) const
         centreX = shown.getStart() + shown.getLength() * 0.5f;
     }
     return { centreX - radius, r.getBottom() - radius - 1.0f, radius * 2.0f, radius + 1.0f };
+}
+
+// Issue #274 (round 192e, LYNX extra "The clip's gain in its title bar"): the number's place, at the right end of the part of
+// the title bar that shows. The clip's right edge keeps its resize grip, the title keeps at least its first letters.
+juce::Rectangle<float> PlaylistComponent::gainReadout (int index) const
+{
+    const auto& song = engine.getSong();
+    if (! cliphandle::gainInTitle() || index < 0 || index >= (int) song.playlist.size() || song.playlist[(std::size_t) index].kind != ClipKind::audio)
+        return {};
+    const auto r = clipBounds (index).toFloat();
+    const auto shown = r.getIntersection (gridArea().toFloat());
+    constexpr float width = 52.0f, edge = 8.0f;
+    if (shown.getWidth() < width + edge + 50.0f || r.getHeight() < clipTitleHeight + 8.0f || shown.getY() > r.getY())
+        return {};
+    auto right = shown.getRight() - edge;
+    if (const auto loop = regionLoopHandle (index); ! loop.isEmpty()) // (the Simple layout's loop arrow is there)
+        right = juce::jmin (right, loop.getX() - 4.0f);
+    return { right - width, r.getY() + 1.0f, width, clipTitleHeight - 2.0f };
+}
+
+bool PlaylistComponent::onGainControl (int index, juce::Point<float> p) const
+{
+    return gainHandle (index).expanded (2.0f).contains (p) || gainReadout (index).contains (p);
+}
+
+// What is drawn over the clip under the mouse at a place of the view, not of the clip: its menu button (at the view's left
+// edge while the title is held there) and its gain. Over the cached picture, which a scroll shifts (round 192e: in it they
+// went along with the clip, away from where a press finds them).
+void PlaylistComponent::paintHoveredClipButton (juce::Graphics& g)
+{
+    if (drag != Drag::none || hover.clip < 0 || hover.clip >= (int) engine.getSong().playlist.size())
+        return;
+    const auto button = clipMenuButton (hover.clip);
+    if (button.isEmpty() || ! g.getClipBounds().intersects (button))
+        return;
+    const juce::Graphics::ScopedSaveState state (g);
+    if (! g.reduceClipRegion (gridArea()))
+        return;
+    using namespace theme;
+    const auto b = button.toFloat();
+    g.setColour (hover.target == gesture::Target::clipMenu ? colour::bg0.withAlpha (0.75f) : colour::bg0.withAlpha (0.45f));
+    g.fillRoundedRectangle (b, 2.0f);
+    icons::draw (g, Icon::chevronDown, b.reduced (1.0f), colour::textPrimary);
+}
+
+void PlaylistComponent::paintHoveredClipGain (juce::Graphics& g)
+{
+    // FL 2026's gain handle (round 166e): the hovered audio clip's, and the one being dragged
+    const auto& song = engine.getSong();
+    const auto index = drag == Drag::clipGain ? dragClip : drag == Drag::none ? hover.clip : -1;
+    if (index < 0 || index >= (int) song.playlist.size())
+        return;
+    const auto handle = gainHandle (index), readout = gainReadout (index);
+    if (handle.isEmpty() && readout.isEmpty())
+        return;
+    const juce::Graphics::ScopedSaveState state (g);
+    if (! g.reduceClipRegion (gridArea()))
+        return;
+    using namespace theme;
+    const auto active = drag == Drag::clipGain || hover.target == gesture::Target::gainHandle;
+    if (! handle.isEmpty())
+    {
+        juce::Path half;
+        half.addPieSegment (handle.getX(), handle.getY(), handle.getWidth(), handle.getWidth(), -juce::MathConstants<float>::halfPi,
+                            juce::MathConstants<float>::halfPi, 0.0f);
+        g.setColour (active ? colour::textPrimary : colour::textPrimary.withAlpha (0.7f));
+        g.fillPath (half);
+        g.setColour (colour::bg0.withAlpha (0.8f));
+        g.strokePath (half, juce::PathStrokeType (1.0f));
+    }
+    if (! readout.isEmpty())
+    {
+        g.setColour (colour::bg0.withAlpha (active ? 0.9f : 0.75f));
+        g.fillRoundedRectangle (readout, 2.0f);
+        g.setColour (active ? colour::textPrimary : colour::textPrimary.withAlpha (0.85f));
+        g.setFont (font (type::caption));
+        g.drawText (gainText (song.playlist[(std::size_t) index].gain), readout.toNearestInt(), juce::Justification::centred, false);
+    }
 }
 
 void PlaylistComponent::showGainMenu (int index)
@@ -7181,6 +7243,8 @@ juce::PopupMenu PlaylistComponent::gainMenu (int index)
     menu.addSeparator();
     menu.addItem (tr ("The clip gain handle stays in view") + " (LYNX)", true, cliphandle::gainFollowsView(),
                   [] { workflowextras::setExtra ("playlist.gainHandleFollowsView", ! cliphandle::gainFollowsView()); });
+    menu.addItem (tr ("The clip's gain in its title bar (LYNX)"), true, cliphandle::gainInTitle(), // (round 192e)
+                  [] { workflowextras::setExtra ("playlist.clipGainInTitle", ! cliphandle::gainInTitle()); });
     return menu;
 }
 
@@ -8364,7 +8428,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    if (e.mods.isRightButtonDown() && hit >= 0 && gainHandle (hit).expanded (2.0f).contains (e.position))
+    if (e.mods.isRightButtonDown() && hit >= 0 && onGainControl (hit, e.position))
     {
         showGainMenu (hit);
         return;
@@ -8704,7 +8768,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         }
 
     // FL 2026's gain handle (round 166e): drag up / down; on a selected clip, every selected audio clip follows
-    if (hit >= 0 && gainHandle (hit).expanded (2.0f).contains (e.position))
+    if (hit >= 0 && onGainControl (hit, e.position))
     {
         const auto& song = engine.getSong();
         dragClip = hit;
@@ -18184,7 +18248,7 @@ PlaylistComponent::Hover PlaylistComponent::hoverAt (juce::Point<int> p) const
         h.target = gesture::Target::fadeTension;
         h.fade = circle + 2;
     }
-    else if (gainHandle (h.clip).expanded (2.0f).contains (p.toFloat()))
+    else if (onGainControl (h.clip, p.toFloat()))
         h.target = gesture::Target::gainHandle;
     else if ((c.kind == ClipKind::automation || c.kind == ClipKind::audio) && automationPointAt (h.clip, p) >= 0) // (190gi: envelopes)
         h.target = gesture::Target::autoPoint;

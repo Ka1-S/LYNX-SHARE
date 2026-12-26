@@ -392,6 +392,33 @@
             workflowextras::setExtra ("playlist.gainHandleFollowsView", false);
             kit.check ("#274 the whole clip in view: where FL has it", whole == pl.gainHandleForSnapshot (clip) && ! whole.isEmpty());
             workflowextras::setExtra ("playlist.gainHandleFollowsView", followWas);
+            // the LYNX extra: the gain at the right end of the title bar, in view, dragged as the handle is
+            {
+                const auto inTitleWas = cliphandle::gainInTitle();
+                pl.setViewForSnapshot (800.0, 0, 0);
+                pl.setScrollTickForSnapshot (3.0 * (double) offline.getSong().barTicks());
+                const auto left1 = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
+                const auto now = [&offline, clip] { return offline.getSong().playlist[(std::size_t) clip]; };
+                const auto dragUp = [&] (juce::Point<int> from) {
+                    pl.mouseDown (Xm190Kit::event (pl, from, left1));
+                    pl.mouseDrag (Xm190Kit::event (pl, from.translated (0, -40), left1));
+                    pl.mouseUp (Xm190Kit::event (pl, from.translated (0, -40), left1));
+                    Xm190Kit::settle (30);
+                };
+                workflowextras::setExtra ("playlist.clipGainInTitle", false);
+                kit.check ("#274 off (FL): no number in the title bar", pl.gainReadoutForCheck (clip).isEmpty());
+                workflowextras::setExtra ("playlist.clipGainInTitle", true);
+                const auto number = pl.gainReadoutForCheck (clip);
+                kit.check ("#274 on: the number is in the title bar's visible part", ! number.isEmpty() && pl.gridAreaForHints().toFloat().contains (number)
+                                                                                       && number.getBottom() <= (float) pl.clipBoundsForSnapshot (clip).getY() + 13.0f, number.toString());
+                const auto before = now();
+                pl.hoverFadeForSnapshot (clip, 0);
+                kit.snap (ui, {}, "274-gain-in-title");
+                dragUp (number.getCentre().toInt());
+                kit.check ("#274 on: a drag on it changes the gain and leaves the clip there", now().gain > before.gain && now().start == before.start && now().track == before.track,
+                           juce::String (before.gain, 3) + " -> " + juce::String (now().gain, 3));
+                workflowextras::setExtra ("playlist.clipGainInTitle", inTitleWas);
+            }
             // the picture of a scroll step is shifted, not painted again: what is drawn in the middle of the view (or at its left
             // edge, the clip's menu button) went along with the clip until the mouse moved, away from where a press finds it
             {

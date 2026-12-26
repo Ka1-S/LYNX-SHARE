@@ -279,8 +279,12 @@ inline constexpr Item items[] = {
       "ui-options.txt:zoomKeysLynx" },
     // round 190qr (issue #274): FL draws the clip gain handle in the clip's middle, off screen when zoomed in on a long clip
     { "playlist.gainHandleFollowsView", TR_NOOP ("Playlist"), TR_NOOP ("The clip gain handle stays in view"),
-      TR_NOOP ("An audio clip's gain handle (the half circle on its bottom edge) moves to the middle of the part of the clip that shows when the clip's own middle is scrolled out of view, so it can be reached at any zoom. Off, as in FL Studio: it stays in the clip's middle. Also in the gain handle's right-click menu."),
+      TR_NOOP ("An audio clip's gain handle (the half circle on its bottom edge) sits in the middle of the part of the clip that shows, so it can be reached at any zoom. Off, as in FL Studio: it stays in the clip's middle. Also in the gain handle's right-click menu."),
       "ui-options.txt:gainHandleFollowsView" },
+    // round 192e (issue #274's other option): REAPER keeps an item's volume in its title bar; a press there moves the clip in FL
+    { "playlist.clipGainInTitle", TR_NOOP ("Playlist"), TR_NOOP ("The clip's gain in its title bar (LYNX)"),
+      TR_NOOP ("With the mouse over an audio clip, its gain shows as a number at the right end of its title bar, in view at any zoom. Drag the number up or down to change the gain; right-click it for the gain menu, as on the gain handle. Off, as in FL Studio: a drag on that part of the title bar moves the clip. Also in the gain handle's right-click menu."),
+      "ui-options.txt:clipGainInTitle" },
     // round 190qr (issue #280): FL 2026 closes its render window and says nothing (the hint bar shows the result in LYNX)
     { "export.doneSound", TR_NOOP ("Export"), TR_NOOP ("Play a sound when an export finishes"),
       TR_NOOP ("A short chime plays when Export audio, stems or sections are written, so a long render can run while you do something else. FL Studio plays nothing. Also in File › Export."),

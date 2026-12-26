@@ -593,6 +593,7 @@ public:
     void setPlayheadForSnapshot (double tick) { engine.jumpTo (tick); playheadTick = tick; } // (round 190on: as a ruler click, stopped)
     juce::Rectangle<int> trackLaneArrowForSnapshot (int track) const { return trackLaneArrow (track); }
     double xOfTickForSnapshot (double tick) const { return tickToX (tick); }
+    juce::Rectangle<float> gainReadoutForCheck (int clip) const { return gainReadout (clip); } // (round 192e)
     juce::Rectangle<int> clipBoundsForSnapshot (int clip) const { return clipBounds (clip); } // (round 190gi)
     // round 190xm (part pl): #485 the edge grip the hovered edge shows, #477 a clip's menu icon
     bool edgeGripForCheck() const
@@ -1041,6 +1042,8 @@ private:
     double zoomEndMs = -1.0e9;
     juce::TimedCallback zoomSettle { [this] { settleZoom(); } };
     void paintStickyTitles (juce::Graphics& g);
+    void paintHoveredClipButton (juce::Graphics& g); // round 192e (issue #274): over the picture, at the view's place
+    void paintHoveredClipGain (juce::Graphics& g);
     // FL (Pattern layout): with tracks selected, the other tracks' rows step back under a dark veil, so the selection is
     // where the eye goes; drawn over the cached picture (the selection changes without a lane repaint)
     void paintTrackSelectionDim (juce::Graphics& g);
@@ -1784,6 +1787,8 @@ private:
     // FL 2026's audio clip gain handle (round 166e): a semicircle at the bottom centre of the clip; a vertical drag
     // changes the gain of the clip (or of every selected audio clip, each from its own value) by 0.05 dB per pixel
     juce::Rectangle<float> gainHandle (int clip) const; // empty: the clip has none (not audio, too small)
+    juce::Rectangle<float> gainReadout (int clip) const; // round 192e (#274, LYNX extra): the gain in the title bar
+    bool onGainControl (int clip, juce::Point<float> p) const;
     // round 190jr (BUILD-LIST 13): the Simple layout's region loop handle — BandLab's circular arrow at the right end of a
     // region's title strip; a drag right repeats the region (core/RegionLoop.h). Empty: none (not Simple, not loopable,
     // too narrow, or a repeat that another repeat follows).

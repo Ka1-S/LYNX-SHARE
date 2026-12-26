@@ -202,6 +202,8 @@ bool readUiOption (const juce::String& key, bool on)
         exportdone::sound() = on;
     else if (key == "exportDoneWindow")
         exportdone::window() = on;
+    else if (key == "clipGainInTitle") // issue #274 (round 192e, LYNX extra)
+        cliphandle::gainInTitle() = on;
     else if (key == "gainHandleFollowsView") // issue #274 (round 190qr, LYNX extra)
         cliphandle::gainFollowsView() = on;
     else if (key == "sectionsLane") // round 190ol (P1): the Pattern layout's Sections lane
@@ -468,6 +470,7 @@ juce::String uiOptionsText()
            + "\nzoomKeysLynx=" + juce::String (zoomanchor::lynxKeys() ? 1 : 0) // (round 190ro, D-2)
            + "\nexportDoneSound=" + juce::String (exportdone::sound() ? 1 : 0) + "\nexportDoneWindow=" + juce::String (exportdone::window() ? 1 : 0) // (#280)
            + "\ngainHandleFollowsView=" + juce::String (cliphandle::gainFollowsView() ? 1 : 0) // (round 190qr, issue #274)
+           + "\nclipGainInTitle=" + juce::String (cliphandle::gainInTitle() ? 1 : 0) // (round 192e, issue #274)
            + "\nsectionsLane=" + juce::String (sections::patternLaneOn() ? 1 : 0) // (round 190ol, P1)
            + "\nchordLane=" + juce::String (chordlane::laneOn() ? 1 : 0) // (round 190pf, P13)
            + "\nprChordHighlight=" + juce::String (chordlane::pianoRollHighlight() ? 1 : 0) // (round 190pf, P13)
@@ -643,6 +646,8 @@ std::optional<bool> extraOn (std::string_view id)
         return exportdone::window();
     if (id == "playlist.gainHandleFollowsView") // round 190qr (issue #274)
         return cliphandle::gainFollowsView();
+    if (id == "playlist.clipGainInTitle") // round 192e (issue #274)
+        return cliphandle::gainInTitle();
     if (id == "playlist.sectionsLane") // round 190ol (P1)
         return sections::patternLaneOn();
     if (id == "playlist.chordLane") // round 190pf (P13)
@@ -893,6 +898,8 @@ bool setExtra (std::string_view id, bool on)
         chordlane::laneOn() = on;
     else if (id == "pianoRoll.chordHighlight") // round 190pf (P13)
         chordlane::pianoRollHighlight() = on;
+    else if (id == "playlist.clipGainInTitle") // round 192e (issue #274)
+        cliphandle::gainInTitle() = on;
     else if (id == "playlist.clipLanesFolded") // round 190oo (CS O-3: from the next project opened)
         cliplanes::foldedOnOpen = on;
     else if (id == "controlBar.liveScale") // round 190oo (O-5)
