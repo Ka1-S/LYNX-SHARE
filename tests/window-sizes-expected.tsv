@@ -1,0 +1,3 @@
+# Windows whose size changes on purpose (scripts/window_gate.py: any other change of size makes the comparison red).
+# window as the report names it <tab> old size <tab> new size <tab> reason. Look at the window before you add a line.
+# A line does nothing any more once the baseline has the new size: clear them out when a release is the new baseline.
