@@ -9643,6 +9643,7 @@ public:
         };
         setConstrainer (&aspect);
         setResizable (true, false);
+        getProperties().set ("lynxPageGivesSize", true); // (round 192c: its kept place gives the position alone, WindowPlaces.h)
 
         auto docked = shot;
         if (shot) // (as dockOrKeepAbove makes a docked window: LYNX's title bar, the close button alone)
