@@ -7573,9 +7573,18 @@ std::int64_t PlaylistComponent::snapLine (double tick) const
     return noteedit::snapRound (tick, step);
 }
 
+std::int64_t PlaylistComponent::rulerTick (double tick, bool snapOn) const
+{
+    if (! snapOn)
+        return noteedit::rangeEdge (tick, 1);
+    if (grid::resolve (snapBox).kind == grid::Kind::nearest)
+        return noteedit::rangeEdge (tick, gridTicks(), snapCandidates(), 10.0 / pixelsPerTick);
+    return snapLine (juce::jmax (0.0, tick)); // (whole bars: time signatures)
+}
+
 void PlaylistComponent::seekTo (int x, bool snapOn)
 {
-    const auto tick = juce::jmax (0.0, snapOn ? (double) snapLine (xToTick (x)) : xToTick (x));
+    const auto tick = (double) rulerTick (xToTick (x), snapOn);
     insertMarkTrack = -1; // (round 190mk: the ruler and the tools move the position elsewhere: Live's marker goes)
 
     if (engine.getSong().mode != PlayMode::song)
@@ -8351,7 +8360,9 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         press.part = song.hasLoop() ? (int) ruler::selectionPartAt (e.x, tickToX ((double) song.loopStart), tickToX ((double) song.loopEnd)) : 0;
         const auto extraEdge = press.selectionDrag && (press.part == (int) ruler::SelectionPart::startEdge || press.part == (int) ruler::SelectionPart::endEdge);
 
-        loopAnchor = tick;
+        // issue #565: a range starts at the grid line nearest to the press, as it ends (FL); the Clip-launch layout: in its cell
+        const auto edge = layoutstyle::current() == layoutstyle::Style::clipLaunch ? tick : rulerTick (xToTick (e.x), snapOn);
+        loopAnchor = edge;
         rulerDoubleDrag = false;
         rulerMenuOnClick = false;
         selectionExtraPress = press.selectionDrag && press.part != 0 && ! fl.right && ! fl.ctrl && ! fl.shift && press.clicks < 2;
@@ -8386,9 +8397,15 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
                     loopAnchor = press.part == (int) ruler::SelectionPart::startEdge ? song.loopEnd : song.loopStart;
                     return;
                 }
-                loopAnchor = ruler::adjustAnchor (song.loopStart, song.loopEnd, tick);
-                setTimeSelection (juce::jmin (loopAnchor, tick), juce::jmax (loopAnchor, tick), ! fl.right);
+            {
+                // the nearer edge goes to the line nearest to the pointer, as the drag then moves it. Which edge is nearer: by
+                // that line, as in FL (FUN_00e56bf0); the Clip-launch layout: by the pointer itself, its cells can be wide
+                const auto live = layoutstyle::current() == layoutstyle::Style::clipLaunch;
+                const auto here = rulerTick (xToTick (e.x), snapOn);
+                loopAnchor = ruler::adjustAnchor (song.loopStart, song.loopEnd, live ? (std::int64_t) std::llround (xToTick (e.x)) : here);
+                setTimeSelection (juce::jmin (loopAnchor, here), juce::jmax (loopAnchor, here), ! fl.right);
                 return;
+            }
 
             case ruler::Action::select:
                 drag = Drag::loop;
@@ -8413,9 +8430,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
 
             case ruler::Action::moveSelection:
                 drag = Drag::timeShift;
-                timeMoveFrom = song.loopStart;
-                timeMoveTo = song.loopEnd;
-                timeMoveAnchor = tick;
+                timeMoveAnchor = (std::int64_t) std::llround (xToTick (e.x)); // (the pointer itself: the distance snaps)
                 return;
 
             case ruler::Action::moveWithClips:
@@ -8441,7 +8456,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         }
 
         drag = Drag::seek;
-        rulerMark = tick; // (issue #211: FL's paste anchor, kept until the ruler's double click clears it)
+        rulerMark = rulerTick (xToTick (e.x), snapOn); // (issue #211: FL's paste anchor, where the position goes, kept until the ruler's double click clears it)
         seekTo (e.x, snapOn); // (it remembers the position for Stop: "Remember seek time")
         return;
     }
@@ -9570,8 +9585,9 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
 
         case Drag::timeShift: // FL: Shift+drag on the ruler moves the time selection (its length kept)
         {
-            const auto here = juce::jmax<std::int64_t> (0, snap (xToTick (e.x), snapOn));
-            const auto r = ruler::moved (timeMoveFrom, timeMoveTo, here - timeMoveAnchor);
+            const auto from = engine.getSong().loopStart, to = engine.getSong().loopEnd;
+            const auto delta = ruler::dragBy (from, timeMoveAnchor, (std::int64_t) std::llround (xToTick (e.x)), snapOn ? gridTicks() : 1);
+            const auto r = ruler::moved (from, to, delta);
             setTimeSelection (r.from, r.to);
             return;
         }
@@ -9580,7 +9596,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
         case Drag::listen:
             seekTo (e.x, snapOn);
             if (drag == Drag::seek)
-                rulerMark = juce::jmax<std::int64_t> (0, snap (xToTick (e.x), snapOn));
+                rulerMark = rulerTick (xToTick (e.x), snapOn);
             return;
 
         case Drag::marker: // (round 190ri: the tag follows the mouse once it has moved 3 px; the marker moves on release)
@@ -9603,7 +9619,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
                 postTimeSelectionRefused();
                 return;
             }
-            const auto here = juce::jmax<std::int64_t> (0, snap (xToTick (e.x) + (snapOn ? gridTicks() / 2.0 : 0.0), snapOn));
+            const auto here = rulerTick (xToTick (e.x), snapOn);
             setTimeSelection (juce::jmin (loopAnchor, here), juce::jmax (loopAnchor, here), ! flmods::of (e.mods).right);
             return;
         }

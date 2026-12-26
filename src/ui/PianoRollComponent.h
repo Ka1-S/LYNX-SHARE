@@ -513,7 +513,7 @@ public:
 
 private:
     enum class Drag { none, move, resize, resizeLeft, erase, keyboard, select, velocity, velocityLine, velocitySet, paint, muting, knife,
-                      zoomRange, listen, pan, keyZoom, timeZoom, keySelect, rulerSelect, seek, drumPaint, stretch, eventDraw, eventErase,
+                      zoomRange, listen, pan, keyZoom, timeZoom, keySelect, rulerSelect, rulerMove, seek, drumPaint, stretch, eventDraw, eventErase,
                       eventPaneBar, eventPaneAlternate, // (round 190fz: dragging the divider; a right-click on it, swapped on release)
                       mpePoint, mpeDraw, mpeErase, // (round 190hy: a curve point moved, drawn, erased in an MPE lane)
                       mpeBend, mpeValue }; // (round 190jd: a pitch point on a note dragged; a Velocity / Release Velocity lane set)
@@ -569,6 +569,10 @@ private:
     void setGhostChannels (const std::function<bool (int channel, bool shown)>& show);
     std::int64_t gridTicks() const;        // the grid step in use (resolving Screen / Nearest note)
     std::int64_t snap (double tick, bool enabled) const;
+    std::int64_t rulerTick (double tick, bool snapOn) const; // where the ruler puts a range's edge or the position (issue #565)
+    std::int64_t rulerAnchor = 0;                            // ...where the press put its first one (rulerMove: the pointer)
+    bool rulerAdjust = false; // ...it moves the nearer edge of the range that was there (the right button)
+    void drawTimeRange (std::int64_t from, std::int64_t to, bool startingIn); // the ruler's drag: the range and the notes in it
     std::int64_t viewLengthTicks() const;
     std::int64_t newNoteLength() const;
     // round 190jo (FM-15): a note's box, FL's anatomy: the whole row but the 1 px line under it, from its start to 1 px

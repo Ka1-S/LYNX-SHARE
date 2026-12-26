@@ -130,6 +130,11 @@ std::int64_t snapRound (double tick, std::int64_t step);
 // The candidate closest to `tick` when it lies within `maxDistance` ticks; otherwise snapDown (tick, fallbackStep).
 std::int64_t snapNearest (double tick, const std::vector<std::int64_t>& candidates, double maxDistance, std::int64_t fallbackStep);
 
+// An edge of a time range drawn on a ruler (issue #565; FL's FUN_00e5a620 / FUN_00e5a350, REA_rodada192e.md): the grid line
+// nearest to `tick` for the start as for the end, never before the start of the song; step <= 1 (no snap, Alt): the nearest
+// whole tick. `edges` (LYNX's "Events" snap): one within `maxDistance` ticks goes first.
+std::int64_t rangeEdge (double tick, std::int64_t step, const std::vector<std::int64_t>& edges = {}, double maxDistance = 0.0);
+
 // The finest of the usual grid steps (1/4 step, 1/2 step, step, beat, bar, then whole multiples of bars)
 // whose width on screen is at least `minPixels`, i.e. the lines the editor draws ("Screen" grid).
 std::int64_t screenStep (double pixelsPerTick, std::int64_t bar, double minPixels = 16.0);

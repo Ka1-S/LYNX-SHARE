@@ -12,6 +12,7 @@
 #include "core/PlaylistTrackOps.h"
 #include "core/Recorder.h"
 #include "core/RenderAhead.h"
+#include "core/RulerGestures.h"
 #include "core/Scheduler.h"
 #include "core/TransportEdit.h"
 #include "core/SoundFont.h"
@@ -633,4 +634,34 @@ TEST (pattern_range_recording)
     CHECK ((take (2500.0, pass + 1060.0, 0) == std::pair<std::int64_t, std::int64_t> { 2500, 240 }));                    // held over its end
     CHECK ((take (pass + 940.0, pass + 1160.0, 0) == std::pair<std::int64_t, std::int64_t> { 2620, 220 }));             // stamped before the wrap
     CHECK ((take (2600.0, pass + 1000.0, 240) == std::pair<std::int64_t, std::int64_t> { 960, 80 }));                   // quantised to its end: its start
+}
+
+// Issue #565: an edge of a range drawn on a ruler is the grid line nearest to the pointer, never before the start
+TEST (issue565_a_ranges_edge_is_the_nearest_grid_line)
+{
+    using lynx::noteedit::rangeEdge;
+    for (const std::int64_t step : { 40, 240, 320, 960, 3840 })
+    {
+        const auto at = [step] (double cells) { return cells * (double) step; };
+        CHECK (rangeEdge (at (2.3), step) == 2 * step && rangeEdge (at (2.7), step) == 3 * step && rangeEdge (at (0.4), step) == 0);
+        CHECK (rangeEdge (at (-0.2), step) == 0 && rangeEdge (at (-7.6), step) == 0);
+    }
+    CHECK (rangeEdge (1000.4, 1) == 1000 && rangeEdge (1000.6, 1) == 1001 && rangeEdge (-3.0, 1) == 0); // Alt, no snap: whole ticks
+    CHECK (rangeEdge (1000.0, 960, { 400, 1100, 980 }, 50.0) == 980 && rangeEdge (1000.0, 960, { 1080 }, 50.0) == 960); // an edge near it first
+    CHECK (rangeEdge (1500.0, 960, { 400 }, 50.0) == 1920);
+}
+
+// Shift+drag of a time selection: FL snaps the distance, not the place
+TEST (issue565_a_dragged_range_moves_by_the_nearest_distance)
+{
+    using lynx::ruler::dragBy;
+    std::int64_t anchor = 3700;
+    CHECK (dragBy (960, anchor, 3900, 960) == 0 && anchor == 3700);   // over a line, less than half a step
+    CHECK (dragBy (960, anchor, 4200, 960) == 960 && anchor == 4660); // more than half
+    CHECK (dragBy (1920, anchor, 4660, 960) == 0);                    // the same drag, held still
+    CHECK (dragBy (1920, anchor, 3600, 960) == -960 && anchor == 3700);
+    CHECK (dragBy (1000, anchor, -2000, 960) == -1000 && anchor == 2700); // not before the start
+    CHECK (dragBy (0, anchor, 3700, 960) == 960);                         // ...and on from there
+    anchor = 100;
+    CHECK (dragBy (500, anchor, 117, 1) == 17 && dragBy (517, anchor, 90, 1) == -27); // Alt
 }

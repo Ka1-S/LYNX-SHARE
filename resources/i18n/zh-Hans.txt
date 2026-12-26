@@ -16027,3 +16027,4 @@ countries: cn sg
 "Stretch grip under audio clip titles (LYNX)" = "音频片段标题下的伸缩手柄 (LYNX)"
 "Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "伸缩手柄：把一拍拖到想要的网格线，锚点（歌曲位置）处的音频不动  [Alt] 不吸附  [Shift] 精细  滚轮：一个网格步长"
 "The time selection can't be changed while audio is being recorded" = "录制音频时无法更改时间选区"
+"Ruler: [LMB] position  [Alt] no snap  [Ctrl][LMB], [RMB] or [2xLMB] drag selects the notes in a time range  [Shift][LMB] drag: move it  [Ctrl][Wheel] or a pinch: zoom  [Shift][Wheel] scroll" = "标尺：[LMB] 位置  [Alt] 不吸附  [Ctrl][LMB]、[RMB] 或 [2xLMB] 拖动选择时间范围内的音符  [Shift][LMB] 拖动：移动选区  [Ctrl][Wheel] / 双指捏合 缩放  [Shift][Wheel] 滚动"

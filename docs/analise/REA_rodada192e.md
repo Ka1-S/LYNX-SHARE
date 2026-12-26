@@ -109,3 +109,50 @@ LYNX (Pattern and Simple layouts, from 0.1.36):
   a running recording back into it. `PlaylistComponent` refuses a ruler drag while audio records and says why in the hint bar.
 - The Playlist's right-button drag leaves Pattern mode on (before: it switched to Song mode).
 - The Clip-launch layout keeps what it had: its time selection does not play, and another pattern clears it.
+
+## A range drawn on the ruler: which grid line its edges take (issue #565)
+
+Question: where do the start and the end of a time range go, in the Piano roll and in the Playlist, with each snap and with Alt?
+
+Method: `FUN_00e56bf0` (press), `FUN_00e57670` (drag), `FUN_00e58d10` (release), `FUN_00e5a620` / `FUN_00e5a350` (a position to the
+grid), `FUN_00e59e90` (the grid's step), `FUN_00e4f410` (which snap counts). [VIDEO] = the reporter's screen recording of FL 2026
+(Piano roll, snap "Main" with "Line" in the toolbar; it also shows the menu's order Main, Line, Cell). No session of our own.
+
+| # | Fact | Evidence |
+|---|---|---|
+| 31 | One ruler for both editors: the same functions, so the same rule. | [DECOMP] |
+| 32 | The press puts one edge on the grid, the drag the other. Both go to the nearest line, whichever way the drag runs; the lower one is the start. | [DECOMP] [VIDEO] |
+| 33 | A position before the start of the song counts as the start, for both edges: past the left end the range stays, from 1:01. | [DECOMP] [VIDEO] |
+| 34 | Both edges on the same line: no range. | [DECOMP] |
+| 35 | Line, all step and beat sizes and Bar: the nearest line. Cell alone takes the line before (it takes just under half a cell off before it rounds). | [DECOMP] |
+| 36 | (none), Events and Markers: the step is one tick, so the ruler is free. | [DECOMP] |
+| 37 | Alt: free, to the nearest tick. Each edge goes by whether Alt is down at that moment, so Alt held only after the press leaves the first edge on its line. With (none) Alt changes nothing (its step is one tick too). | [DECOMP] |
+| 38 | The right button, or the Select tool, on a ruler with a range: the edge nearer to the press moves, to the line nearest to the pointer. | [DECOMP] |
+| 39 | A plain click or drag puts the song position by the same rule in both editors: nearest line, not before the start, Alt free (`FUN_00e57670`, its mode 10, through `FUN_00e5a590`). In Song mode the Piano roll's tick counts inside the pattern's clip. | [DECOMP]; the Playlist also [SHOT] round 169d |
+| 40 | The click's paste anchor (round 190mq, issue #211) is the same line as the position (`FUN_00e57670`, mode 10: the per-editor value at `PTR_DAT_015e1958`, through `FUN_00e5a590`). | [DECOMP] |
+| 41 | Shift+drag of a range: the distance the pointer has gone snaps to the nearest multiple of the step, not the pointer's place, so a range off the grid keeps its offset. It stops at the start of the song, and dragged back in the same drag it goes on in whole steps from there. Alt: free (`FUN_00e57670`, its mode 2). | [DECOMP] |
+
+LYNX (Pattern and Simple layouts, from 0.1.36):
+
+- `noteedit::rangeEdge` (`core/NoteEdit.cpp`), `PianoRollComponent::rulerTick` with `rulerAnchor`, `PlaylistComponent::rulerTick`.
+  Before, the Piano roll took the line before the start and the line after the end, and lost the range past the left end; the
+  Playlist took the line before the press and the nearest one for the other edge.
+- LYNX's "Events" goes on snapping the ruler: a note's or clip's edge within 10 px first, else the nearest line (fact 36 is FL's).
+- LYNX has no "Cell".
+- Shift+drag in the Playlist, in every layout (also the plain drag of issue #409): `ruler::dragBy`. Before, it moved as soon as the
+  pointer crossed a line. For Bar the step is the song's own bar; FL takes the bar of the signature in force at that distance from
+  the start of the song. LYNX's own Ctrl+Shift+drag (the range with its clips) is as it was.
+- The Piano roll's ruler has both gestures since this round, as FL's (one handler, fact 31): Shift+drag of a range
+  (`ruler::dragBy`) and the right button, which puts the edge nearer to the pointer there at once and drags it
+  (`ruler::adjustAnchor`), with the Playlist's code. The nearer edge is the one nearer to the line the press goes to, as in
+  FL; in the Clip-launch layout the one nearer to the pointer itself (both editors), where the Playlist went by the cell
+  under the press and could move the farther edge. The notes in the range are selected as when it is drawn; it plays while
+  it is dragged, and let go a position outside it goes to its start. Shift+drag with no range draws one. Ctrl+Shift+drag
+  goes on adding the notes of a new range to the selected ones (LYNX).
+- The paste anchor in both editors: it was the line before the click, so a paste could land a line before the position the same
+  click had set. The order (a range's start, then the anchor, then the view) is unchanged (`core/PastePlace.h`).
+- The position click, in every layout: the Playlist took the nearest line already (round 169d); the Piano roll took the line before
+  and now does the same. With "Events" both take an edge within 10 px, else the nearest line.
+- The Clip-launch layout keeps the cells the drag touches (Piano roll) and the line before the press (Playlist); the range stays
+  past the left end there too.
+- Playbook tools not used: the runtime ones (Frida, native UI capture), because the code and the video left no doubt.

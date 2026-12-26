@@ -55,7 +55,7 @@ Click a key on the keyboard to hear it. Further right on the key is louder. `Ctr
 
 `View › Keyboard style` in the Piano roll's menu chooses between `Flat keys` and `Piano keys (lines between the white keys)`, which draws a traditional keyboard.
 
-Click the ruler to set the position. `Ctrl`+drag, right-drag or double-click-drag on the ruler selects the notes in a time range. `Ctrl`+wheel zooms and `Shift`+wheel scrolls.
+Click the ruler to set the position. `Ctrl`+drag, right-drag or double-click-drag on the ruler selects the notes in a time range. `Shift`+drag moves the range, and a right-drag with a range there moves its nearer edge. `Ctrl`+wheel zooms and `Shift`+wheel scrolls.
 
 ## Toolbar
 

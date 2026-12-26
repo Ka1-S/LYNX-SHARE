@@ -149,6 +149,18 @@ constexpr Range moved (std::int64_t from, std::int64_t to, std::int64_t delta) n
     return { from + d, to + d };
 }
 
+// FL's Shift+drag of a time selection (FUN_00e57670, its mode 2; REA_rodada192e.md): the distance from `anchor` to `here`
+// goes to the nearest multiple of `step` (1: free), so a selection off the grid keeps its offset; the anchor follows by
+// what the selection really moved, so past the start of the song it goes on in whole steps from there.
+constexpr std::int64_t dragBy (std::int64_t from, std::int64_t& anchor, std::int64_t here, std::int64_t step) noexcept
+{
+    const auto s = std::max<std::int64_t> (1, step), distance = here - anchor;
+    const auto steps = distance >= 0 ? (distance + s / 2) / s : -((-distance + s / 2) / s);
+    const auto delta = std::max (steps * s, -from);
+    anchor += delta;
+    return delta;
+}
+
 // A right press released within `slop` pixels counts as a click (no drag).
 constexpr bool isClick (int dx, int dy, int slop = 3) noexcept
 {
