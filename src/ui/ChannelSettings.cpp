@@ -1441,7 +1441,7 @@ public:
                 const auto before = k->getValue();
                 k->setValue (p->raw (*v), juce::dontSendNotification);
                 now.push_back (k);
-                if (! braid || layout == nullptr)
+                if (transistorBass || layout == nullptr)
                     moved = true;
                 else if (k->getValue() != before) // (round 192c)
                     valueMoved (*k);
@@ -1449,7 +1449,7 @@ public:
             else if (isAutomatedShown (k) && songRaw)
             {
                 k->setValue (*songRaw, juce::dontSendNotification);
-                if (! braid || layout == nullptr)
+                if (transistorBass || layout == nullptr)
                     moved = true;
                 else
                     valueMoved (*k);
@@ -1619,7 +1619,7 @@ public:
         knob->onValueChange = [this, control, s = knob.get()] {
             ref.edit (engine, [control, part = drumPart, v = (float) s->getValue()] (ChannelDef& d) { drumcontrols::setValue (d, *control, v, part); });
             if (layout != nullptr)
-                repaint();
+                valueMoved (*s);
         };
         if (ref.index >= 0)
         {
@@ -1716,30 +1716,48 @@ public:
         repaint();
     }
 
-    // A knob of a designed page has a new value. Braid's page (round 192c) paints again only what shows it: the control
-    // itself, and the controls that it dims or wakes; the other pages, whose pictures and lists follow several values, whole
+    // The places of a designed page that show the value of `param` besides its own knob or fader (round 192c): its read-out,
+    // switch or list, the controls that it dims or wakes, and the pictures, which may follow any value. None: the whole page
+    // has to be painted again (items that come and go with the value; Transistor Bass, whose programs follow it)
+    std::optional<juce::RectangleList<int>> placesOf (const juce::String& param) const
+    {
+        if (layout == nullptr || transistorBass)
+            return std::nullopt;
+        const auto name = param.toStdString();
+        const auto is = [&name] (const char* other) { return other != nullptr && name == other; };
+        const auto f = layoutFactor();
+        juce::RectangleList<int> places;
+        for (const auto& item : layout->items)
+        {
+            if (is (item.whenParam) || is (item.when2Param) || is (item.when3Param))
+                return std::nullopt;
+            const auto r = layoutRect (item);
+            if (is (item.idleParam) || is (item.idle2Param)) // (with its caption, which may be wider than the control)
+                places.add (r.expanded (44.0f * f, 4.0f * f).getSmallestIntegerContainer());
+            else if (item.type == plugui::Item::display ? ! drumaxx : item.type != plugui::Item::knob && (is (item.param) || is (item.param2)))
+                places.add (r.expanded (4.0f * f).getSmallestIntegerContainer()); // (Drumaxx's displays name its kit and pads)
+        }
+        return places;
+    }
+
+    // a knob of a designed page has a new value: only what shows it is painted again
     void valueMoved (const juce::Slider& k)
     {
-        if (! braid)
+        const auto places = placesOf (k.getName());
+        if (! places)
         {
             updateConditional();
             repaint();
             return;
         }
-        const auto name = k.getName().toStdString();
-        const auto f = layoutFactor();
-        for (const auto& item : layout->items)
-        {
-            const bool dims = (item.idleParam != nullptr && name == item.idleParam) || (item.idle2Param != nullptr && name == item.idle2Param);
-            if (dims && item.type == plugui::Item::knob)
-                if (auto* other = knobFor (item.param))
-                    if (const auto alpha = idleNow (item) ? theme::colour::disabledAlpha : 1.0f; ! juce::approximatelyEqual (other->getAlpha(), alpha))
-                        other->setAlpha (alpha);
-            if (dims) // (with its caption, which may be wider than the control)
-                repaint (layoutRect (item).expanded (44.0f * f, 4.0f * f).getSmallestIntegerContainer());
-            else if (item.type != plugui::Item::knob && item.param != nullptr && name == item.param)
-                repaint (layoutRect (item).expanded (4.0f * f).getSmallestIntegerContainer());
-        }
+        if (braid) // (the only page with controls that are dimmed: round 192c)
+            for (const auto& item : layout->items)
+                if (item.type == plugui::Item::knob && ((item.idleParam != nullptr && k.getName() == item.idleParam) || (item.idle2Param != nullptr && k.getName() == item.idle2Param)))
+                    if (auto* other = knobFor (item.param))
+                        if (const auto alpha = idleNow (item) ? theme::colour::disabledAlpha : 1.0f; ! juce::approximatelyEqual (other->getAlpha(), alpha))
+                            other->setAlpha (alpha);
+        for (const auto& r : *places)
+            repaint (r);
     }
 
     void updateConditional()
@@ -10422,6 +10440,12 @@ std::unique_ptr<juce::Component> makeEffectHeaderControls (AudioEngine& engine, 
 int effectHeaderControlsWidth() noexcept
 {
     return EffectHeaderControls::preferredWidth;
+}
+
+std::optional<juce::RectangleList<int>> channelPagePlaces (juce::Component& page, const juce::String& param)
+{
+    const auto* panel = dynamic_cast<const ModelPanel*> (&page);
+    return panel != nullptr ? panel->placesOf (param) : std::nullopt;
 }
 
 std::unique_ptr<juce::Component> makeChannelFrame (AudioEngine& engine, int channel, int tab)

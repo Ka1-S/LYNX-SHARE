@@ -1734,6 +1734,8 @@
             result = windows;
         if (const auto page = braidPage192cCheck (log); page != "OK" && result == "OK")
             result = page;
+        if (const auto places = pagePlaces192cCheck (log, false); places != "OK" && result == "OK")
+            result = places;
         return result;
     }
 
@@ -2332,4 +2334,99 @@
         const bool same = ProjectFile::toJson (engine.getSong(), false) == before;
         log << moved << " of " << braid::paramCount << " parameters moved; after a look at every page the project is " << (same ? "the same" : "CHANGED") << "\n";
         return same && moved == braid::paramCount;
+    }
+
+    // A designed page paints only the places that show a value when that value changes (ChannelSettings' placesOf): the old
+    // picture with those places painted again has to be the picture of the whole page, pixel by pixel. `everything`: every
+    // control of every instrument; else (the self-test) some controls of three large pages
+    juce::String pagePlaces192cCheck (juce::String& log, bool everything)
+    {
+        using namespace lynx;
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        const skin::ScopedStretchPicturesFrozen frozen;
+        std::function<juce::Component* (juce::Component&)> pageOf = [&pageOf] (juce::Component& c) -> juce::Component* {
+            if (dynamic_cast<demo::ParamSource*> (&c) != nullptr)
+                return &c;
+            for (auto* child : c.getChildren())
+                if (auto* found = pageOf (*child))
+                    return found;
+            return nullptr;
+        };
+        juce::StringArray bad;
+        int pages = 0, tried = 0, whole = 0;
+        AudioEngine lister (false);
+        for (const auto& entry : generators::entries (lister))
+        {
+            if (entry.kind == InstrumentKind::plugin || (! everything && entry.kind != InstrumentKind::drumaxx && entry.kind != InstrumentKind::toxic && entry.kind != InstrumentKind::gms))
+                continue;
+            const auto channel = entry.make();
+            if (! channel || ! hasChannelSettings (channel->instrument) || channel->instrument == InstrumentKind::patcher)
+                continue;
+            AudioEngine engine (false);
+            Song song;
+            song.mixer = Song::defaultMixer (2);
+            song.channels.push_back (*channel);
+            song.patterns.emplace_back();
+            engine.setSong (std::move (song));
+            engine.dispatchPendingMessages();
+            auto frame = makeChannelFrame (engine, 0, 0);
+            frame->setVisible (true);
+            auto* page = pageOf (*frame);
+            if (page == nullptr)
+                continue;
+            std::vector<juce::Slider*> sliders;
+            for (auto* child : page->getChildren())
+                if (auto* slider = dynamic_cast<juce::Slider*> (child); slider != nullptr && slider->getName().isNotEmpty())
+                    sliders.push_back (slider);
+            const auto render = [page] (juce::Image image, const juce::RectangleList<int>* places) {
+                juce::Graphics g (image);
+                if (places == nullptr || g.reduceClipRegion (*places))
+                    page->paintEntireComponent (g, true);
+                return image;
+            };
+            const auto empty = [page] { return juce::Image (juce::Image::ARGB, page->getWidth(), page->getHeight(), true); };
+            render (empty(), nullptr); // (the kept pictures are made)
+            auto before = render (empty(), nullptr);
+            int pageTried = 0, pageWhole = 0, pageBad = 0;
+            for (std::size_t i = 0; i < sliders.size(); i += everything ? 1 : 9)
+                for (const auto part : { 0.37, 1.0 })
+                {
+                    auto& slider = *sliders[i];
+                    const auto was = slider.getValue();
+                    slider.setValue (slider.getMinimum() + part * (slider.getMaximum() - slider.getMinimum()), juce::sendNotificationSync);
+                    if (slider.getValue() == was)
+                        continue;
+                    ++pageTried;
+                    auto places = channelPagePlaces (*page, slider.getName());
+                    auto after = render (empty(), nullptr);
+                    if (! places)
+                        ++pageWhole;
+                    else
+                    {
+                        if (slider.isVisible())
+                            places->add (slider.getBounds());
+                        const auto patched = render (before.createCopy(), &*places);
+                        const juce::Image::BitmapData a (after, juce::Image::BitmapData::readOnly), b (patched, juce::Image::BitmapData::readOnly);
+                        juce::Rectangle<int> differs;
+                        for (int y = 0; y < a.height; ++y)
+                            if (std::memcmp (a.getLinePointer (y), b.getLinePointer (y), (std::size_t) (a.width * a.pixelStride)) != 0)
+                                for (int x = 0; x < a.width; ++x)
+                                    if (a.getPixelColour (x, y) != b.getPixelColour (x, y))
+                                        differs = differs.isEmpty() ? juce::Rectangle<int> (x, y, 1, 1) : differs.getUnion ({ x, y, 1, 1 });
+                        if (! differs.isEmpty() && ++pageBad <= 6)
+                            bad.add (juce::String (entry.label) + " " + slider.getName() + " at " + differs.toString());
+                    }
+                    before = after;
+                    engine.dispatchPendingMessages();
+                    // (a control that moves others, a preset's: the page follows as a whole)
+                    before = render (empty(), nullptr);
+                }
+            ++pages;
+            tried += pageTried;
+            whole += pageWhole;
+            log << "     " << entry.label << ": " << pageTried << " values, " << pageWhole << " of them paint the whole page, " << pageBad << " wrong\n";
+        }
+        const bool ok = bad.isEmpty() && pages >= 3 && tried > 60;
+        log << (ok ? "ok   " : "FAIL ") << "16 " << pages << " pages, " << tried << " values: what is painted again gives the whole page's picture (" << whole << " paint all of it)  [" << bad.joinIntoString ("; ") << "]\n";
+        return ok ? "OK" : "ERROR 16 a part of a page is not painted again: " + bad.joinIntoString ("; ");
     }

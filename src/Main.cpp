@@ -3040,6 +3040,15 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round192cplaces")) // round 192c: what a page paints again when a value changes
+        {
+            juce::String log;
+            const auto result = pagePlaces192cCheck (log, true);
+            juce::File (args[args.indexOf ("--round192cplaces") + 1].unquoted()).replaceWithText (log + "round192cplaces=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round192ctest")) // round 192c: the faults of Helix's page (src/Round192cCheck.inc)
         {
             juce::String log, result;

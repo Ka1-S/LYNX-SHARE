@@ -76,6 +76,9 @@ std::unique_ptr<juce::Component> makeChannelPrecomputePanel (AudioEngine& engine
 // The whole channel window (REA round 143b): FL's header strip (tabs; On, Pan, Vol, Track) over the instrument page,
 // the "Envelope / instrument settings" tab (synth, sampler) and the "Miscellaneous functions" tab. `tab` < 0 = that tab.
 std::unique_ptr<juce::Component> makeChannelFrame (AudioEngine& engine, int channel, int tab = 0);
+// Round 192c (checks): what the designed page `page` (the component with demo::ParamSource) paints again when the value of
+// `param` changes, besides the parameter's own knob; none: all of it
+std::optional<juce::RectangleList<int>> channelPagePlaces (juce::Component& page, const juce::String& param);
 // the height of that window's channel header (tabs, pan / volume / pitch...) above the instrument's pages
 int channelFrameHeaderHeight() noexcept;
 // Round 190in (design190ia FW-7): FL's ON / PAN / VOL / PITCH / RANGE / TRACK strip of channel `channel` (the right part
