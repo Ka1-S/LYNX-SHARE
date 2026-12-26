@@ -15,7 +15,8 @@ namespace lynx
 // program takes back what the controllers before it set and not what came after, a registered parameter's number comes before
 // its value, a key let go of under the pedal is held by it. The one thing that is given twice is a bank select that came
 // again after the program: the program goes to the bank it was sent for. While a plugin is set up (`keys`) a key pressed is
-// kept too, unless it was let go of again: a note held for eight bars would be silent for all of them.
+// kept too, unless it was let go of again: a note held for eight bars would be silent for all of them. So is the last
+// pressure of each key.
 class MissedMidi
 {
 public:
@@ -36,9 +37,14 @@ public:
         else if (size != 3)
             return;
         else if (const auto b = (std::size_t) (data[2] & 0x7f); what == 0x80 || (what == 0x90 && b == 0))
+        {
             set (c, off + a, 0x40);
+            c.at[keyPressure + a] = 0;
+        }
         else if (what == 0x90 && keys)
             set (c, off + a, pressed | b);
+        else if (what == 0xa0 && keys)
+            set (c, keyPressure + a, b);
         else if (what == 0xb0)
         {
             if ((a == 0 || a == 32) && c.at[a] != 0 && c.at[a] < c.at[program])
@@ -87,11 +93,12 @@ public:
                                 return n;
                             c.bank[which] = 0;
                         }
-                if (! (i == program    ? put (0xc0 | ch, v, -1)
-                       : i == pressure ? put (0xd0 | ch, v, -1)
-                       : i == wheel    ? put (0xe0 | ch, v & 0x7f, (int) (v >> 7))
-                       : i >= off      ? put ((v & pressed ? 0x90 : 0x80) | ch, i - off, (int) (v & 0x7f))
-                                       : put (0xb0 | ch, i, (int) v)))
+                if (! (i == program       ? put (0xc0 | ch, v, -1)
+                       : i == pressure    ? put (0xd0 | ch, v, -1)
+                       : i == wheel       ? put (0xe0 | ch, v & 0x7f, (int) (v >> 7))
+                       : i >= keyPressure ? put (0xa0 | ch, i - keyPressure, (int) v)
+                       : i >= off         ? put ((v & pressed ? 0x90 : 0x80) | ch, i - off, (int) (v & 0x7f))
+                                          : put (0xb0 | ch, i, (int) v)))
                     return n;
                 c.at[i] = 0;
             }
@@ -101,7 +108,7 @@ public:
     }
 
 private:
-    static constexpr std::size_t off = 128, program = 256, pressure = 257, wheel = 258, kinds = 259; // (below `off`: the controllers)
+    static constexpr std::size_t off = 128, program = 256, pressure = 257, wheel = 258, keyPressure = 259, kinds = 387; // (below `off`: the controllers)
     static constexpr std::size_t pressed = 0x100;
     struct Channel
     {

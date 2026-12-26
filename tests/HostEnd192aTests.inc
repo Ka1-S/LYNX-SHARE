@@ -367,6 +367,8 @@ TEST (host192a_a_key_held_since_a_set_up_sounds_after_it)
     CHECK (during ({ { 0x90, 60, 100 }, { 0xb0, 123, 0 } }) == "90 3c 64 b0 7b 00"); // (all notes off came after it)
     // the pedal, the pitch bend and the end of a note from before the set-up arrive too, in their order
     CHECK (during ({ { 0xb0, 64, 127 }, { 0x90, 60, 100 }, { 0xe0, 0, 80 }, { 0x80, 48, 0 }, { 0xe0, 1, 90 } }) == "b0 40 7f 90 3c 64 80 30 40 e0 01 5a");
+    CHECK (during ({ { 0x90, 60, 100 }, { 0xa0, 60, 10 }, { 0xa0, 60, 50 }, { 0xa1, 127, 1 } }) == "90 3c 64 a0 3c 32 a1 7f 01"); // (each key's pressure)
+    CHECK (during ({ { 0x90, 60, 100 }, { 0xa0, 60, 50 }, { 0x80, 60, 0 } }) == "80 3c 40");
     CHECK (during ({ { 0xb0, 64, 127 }, { 0xb0, 64, 0 }, { 0x90, 60, 100 } }) == "b0 40 00 90 3c 64");
 }
 
