@@ -20,5 +20,6 @@ one() { # <app> <tag>
     return $worst
 }
 one "$APP" head || bad=1
-[[ -z "${BASE_APP:-}" ]] || one "$BASE_APP" base
+# (a base without these checks, 0.1.35.1 for the other scripts of a run, would only open its window)
+[[ -z "${BASE_APP:-}" ]] || ! grep -aq -- '--issues192etest' "$BASE_APP" || one "$BASE_APP" base
 exit $bad

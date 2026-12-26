@@ -16026,7 +16026,6 @@ countries: ru by kz
 "Pin at the song position: the audio here stays while you stretch the clip on either side; move the song position to move the pin" = "Булавка в позиции песни: звук здесь остаётся на месте, пока вы растягиваете клип с любой стороны; переместите позицию песни, чтобы переместить булавку"
 "Stretch grip under audio clip titles (LYNX)" = "Ручка растяжения под заголовком аудиоклипов (LYNX)"
 "Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Ручка растяжения: перетащите долю на нужную линию сетки, звук у булавки (позиция песни) остаётся  [Alt] без привязки  [Shift] точно  колесо: шаг сетки"
-"The time selection can't be changed while audio is being recorded" = "Выделение времени нельзя менять во время записи аудио"
 "Ruler: [LMB] position  [Alt] no snap  [Ctrl][LMB], [RMB] or [2xLMB] drag selects the notes in a time range  [Shift][LMB] drag: move it  [Ctrl][Wheel] or a pinch: zoom  [Shift][Wheel] scroll" = "Линейка: [LMB] позиция  [Alt] без привязки  [Ctrl][LMB], [RMB] или [2xLMB] перетаскивание выделяет ноты в диапазоне времени  [Shift][LMB] перетаскивание: сдвиг  [Ctrl][Wheel] / щипок масштаб  [Shift][Wheel] прокрутка"
 "No effect: Filter+ plays {0} on this filter" = "Не действует: Фильтр+ использует {0} для этого фильтра"
 "No effect: the Clean circuit has no drive" = "Не действует: в схеме «Чистый» нет драйва"

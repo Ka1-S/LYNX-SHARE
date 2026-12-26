@@ -16029,7 +16029,6 @@ countries: jp
 "Pin at the song position: the audio here stays while you stretch the clip on either side; move the song position to move the pin" = "ソング位置のピン: クリップをどちら側で伸縮しても、ここのオーディオは動きません。ソング位置を動かすとピンも動きます"
 "Stretch grip under audio clip titles (LYNX)" = "オーディオクリップのタイトル下のストレッチグリップ (LYNX)"
 "Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "ストレッチグリップ: 拍を目的のグリッド線へドラッグ、ピン (ソング位置) のオーディオはそのまま  [Alt] スナップなし  [Shift] 微調整  ホイール: 1 グリッド"
-"The time selection can't be changed while audio is being recorded" = "オーディオの録音中は時間選択を変更できません"
 "Ruler: [LMB] position  [Alt] no snap  [Ctrl][LMB], [RMB] or [2xLMB] drag selects the notes in a time range  [Shift][LMB] drag: move it  [Ctrl][Wheel] or a pinch: zoom  [Shift][Wheel] scroll" = "ルーラー: [LMB] 位置  [Alt] スナップなし  [Ctrl][LMB]、[RMB] または [2xLMB] ドラッグで時間範囲内のノートを選択  [Shift][LMB] ドラッグ: 移動  [Ctrl][Wheel] / ピンチ ズーム  [Shift][Wheel] スクロール"
 "No effect: Filter+ plays {0} on this filter" = "効果なし: このフィルターではフィルター+の{0}が動作中"
 "No effect: the Clean circuit has no drive" = "効果なし: クリーンのサーキットにはドライブがありません"

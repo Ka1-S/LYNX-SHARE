@@ -18,7 +18,6 @@
 // real-time export one block late: "best lag 441"). (round 192a: the block is held open from the start's own
 // seek on, AudioEngine::beforeBounceStarts; what comes before that waits for the callback.)
 
-#include "core/LayoutStyle.h"
 #include "core/LiveDeadline.h"
 #include "core/Braid.h"
 #include "core/EdisonFx.h"
@@ -549,10 +548,6 @@ juce::StringArray AudioEngine::insideBlockChecks (Song song, const juce::File& f
     // on inside a block: the take holds nothing of the song's start for that block
     {
         const juce::String what = "a loop region switched on inside a block of an insert's take";
-        // (round 192e: the Pattern and Simple layouts put a region that is set during a recording aside, the song goes on past it:
-        // AudioEngine::setRegionAside. The Clip-launch layout takes it at once)
-        const juce::ErasedScopeGuard layout { [was = layoutstyle::current()] { layoutstyle::setCurrent (was); } };
-        layoutstyle::setCurrent (layoutstyle::Style::clipLaunch);
         const auto recorded = folder.getChildFile ("Inside");
         auto armed = song;
         armed.mixer[1].recordSource = RecordSource::postEq;

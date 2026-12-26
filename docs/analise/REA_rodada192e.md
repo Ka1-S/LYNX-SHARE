@@ -88,11 +88,18 @@ and `FUN_00e58d10`, the ruler's release.
 
 | 27 | The Playlist's is the same in Song mode: drawn on bars 3-4 while stopped, the song position goes to bar 3; after Ctrl+B to bar 5. The release looks whether the position is outside (`FUN_00e58d10`); Ctrl+B always goes to the new start (`FUN_00e43ea0`, as Ctrl+Left / Right does), in both editors. | [LIVE] [DECOMP] |
 
-| 28 | While Song mode records, neither the ruler nor Ctrl+B moves the position; with the position past the selection's start its end does not count, so the take goes on (`FUN_011e7a10` with flag 8, `FUN_011d4800`). While audio is recorded the ruler starts no selection at all (`FUN_00e56bf0`). In Pattern mode the position goes to the start, recording or not. | [DECOMP] |
+| 28 | While FL records (the Record button on and playing, notes or audio), Ctrl+left on the ruler, or a left drag with the Select tool, starts no new selection: the Playlist's in Song mode, the Piano roll's in Pattern mode. The right button's drag is not held back (`FUN_00e56bf0`; the state is the global at `0x15e1cd8`, set in `FUN_011ca8b0` and `FUN_0126bdf0`). With Loop record on, the selection's end counts, so a recording loops in it; with it off there is no end (`FUN_011d4800`). Neither the ruler's release (`FUN_00e58d10`) nor Ctrl+B (`FUN_00e43ea0`) looks whether FL records: both take a position outside the new selection to its start. | [DECOMP], recording never tried live |
 | 29 | A left press on the Playlist's ruler switches to Song mode first, playing or not; the right button, Ctrl+A and Ctrl+B do not (`FUN_00e56bf0`; the left button and the keys seen stopped). | [DECOMP] [LIVE] |
 | 30 | Undo of Ctrl+B moves neither the selection nor the position. | [LIVE] stopped |
 
 Not tried in FL: a note held over its end, and any recording.
+
+Correction (26 December 2026): fact 28 used to say that while Song mode records neither the ruler nor Ctrl+B moves the position,
+and that the end of a selection behind the position does not count, so that the take goes on. That was a misreading. The global at
+`0x15e4f58`, taken for "Song mode records", is the setting "Quantize song jumps" (`FUN_0119fad0` saves it as `QuantizeSongJumps`),
+and the position `FUN_011e7a10` puts aside (`0x15e44e0`) is a song jump waiting for its beat or bar, carried out in
+`FUN_00d0d4c0`. It also said "while audio is recorded" where FL means any recording. No other fact here rests on these two globals:
+20 to 22 and 27 were seen live, their jumps at once.
 
 LYNX (Pattern and Simple layouts, from 0.1.36):
 
@@ -105,8 +112,12 @@ LYNX (Pattern and Simple layouts, from 0.1.36):
   were heard, with "Loop record" off too.
 - The Playlist: `PlaylistComponent::positionToTimeSelection`, on release and after Ctrl+B. Before, the song position stayed where it
   was, except after a double-click drag and Ctrl+Left / Right.
-- Recording in Song mode: `AudioEngine::setRegionAside`. Before, with Loop record on, a time selection drawn behind the position took
-  a running recording back into it. `PlaylistComponent` refuses a ruler drag while audio records and says why in the hint bar.
+- Recording in Song mode: as in 0.1.35.1. The selection can be drawn and moved; behind the position it loops at once, ahead of it when
+  playback gets there. New: each pass of an audio take lies where the selection was when it was heard (`takes::movedLoopPasses`);
+  before, all lay at its last place.
+- Two differences from FL while recording, left open because FL's side is from its code and was never seen live (fact 28): FL takes
+  the position to a selection ahead of it at once, LYNX plays on until it gets there; FL starts no selection with Ctrl+left or the
+  Select tool, LYNX does.
 - The Playlist's right-button drag leaves Pattern mode on (before: it switched to Song mode).
 - The Clip-launch layout keeps what it had: its time selection does not play, and another pattern clears it.
 

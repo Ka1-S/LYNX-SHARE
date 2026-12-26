@@ -3236,6 +3236,18 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--told192etest")) // round 192e: what a plugin is told in each block when a time selection changes (same file)
+        {
+            setApplicationReturnValue (told192e (juce::File (args[args.indexOf ("--told192etest") + 1].unquoted())) ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--looptakes192etest")) // round 192e: recording in a loop, against the base app (src/LoopTakes192eCheck.inc)
+        {
+            setApplicationReturnValue (loopTakes192e (juce::File (args[args.indexOf ("--looptakes192etest") + 1].unquoted())) ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round191jtest")) // round 191j: #532 names that are not UTF-8, #533 shortcuts with a menu open, #531 "Infinite" (src/Round191jCheck.inc)
         {
             const auto i = args.indexOf ("--round191jtest");
@@ -25846,6 +25858,8 @@ private:
         });
     }
 
+#include "LoopTakes192eCheck.inc" // round 192e: recording in a loop with the selection made before it
+
     // --renderaheadtest (round 190gq): see the command line above
     void runRenderAheadTest (const juce::File& report, const juce::StringArray& projects, int block, double seconds)
     {
@@ -26003,6 +26017,11 @@ private:
                     const auto at = engine->getTransport().positionTicks.load();
                     return sc.mode == 5 ? at : std::fmod (at, (double) engine->patternPassTicks());
                 };
+                // LYNX_RENDERAHEAD_SHIFT=<blocks>: the changes at fixed times instead, that much later: a sweep of it meets every
+                // moment of the loop, also those in which notes sound (a jump ends the notes of the part rendered ahead)
+                // LYNX_RENDERAHEAD_PAUSE=<ms>: 0 = the thread gets no time to render ahead before a change
+                const auto shift = juce::SystemStats::getEnvironmentVariable ("LYNX_RENDERAHEAD_SHIFT", {});
+                const auto pause = juce::SystemStats::getEnvironmentVariable ("LYNX_RENDERAHEAD_PAUSE", "40").getIntValue();
                 auto changes = 0, met = 0;
                 std::vector<int> changedAt; // (the blocks)
                 const auto change = [&] (int k) {
@@ -26014,11 +26033,11 @@ private:
                     const auto at = place();
                     const bool here[] { at + block * engine->getTransport().ticksPerSample() > (double) to, at > (double) (from + span / 2),
                                         at > (double) (from + span / 6 + 1), at < (double) from };
-                    if (! here[changes] && k < (changes + 2) * (blocks / 5) - 2)
+                    if (shift.isNotEmpty() ? k < (changes + 1) * (blocks / 5) + shift.getIntValue() : ! here[changes] && k < (changes + 2) * (blocks / 5) - 2)
                         return false; // (not there yet; but no later than just before the next one)
-                    met += here[changes] ? 1 : 0;
+                    met += here[changes] || shift.isNotEmpty() ? 1 : 0;
                     changedAt.push_back (k);
-                    juce::Thread::sleep (40); // (the thread has rendered ahead all it may: every run meets the change alike)
+                    juce::Thread::sleep (pause); // (the thread has rendered ahead all it may: every run meets the change alike)
                     const std::pair<std::int64_t, std::int64_t> places[] { { from, to + span / 2 }, { from, from + span / 3 }, { from - span / 2, from + span / 6 }, { from, to } };
                     const auto [a, b] = places[changes++];
                     if (sc.mode == 6)
@@ -26126,7 +26145,7 @@ private:
                         auto good = true;
                         if (sc.mode == 6 && c < region->size())
                         {
-                            good = a.part <= (*region)[c].part + 0.03 && a.untilMs <= (*region)[c].untilMs + 100.0;
+                            good = pause == 0 || (a.part <= (*region)[c].part + 0.03 && a.untilMs <= (*region)[c].untilMs + 100.0); // (0: up to the thread's luck, only told)
                             text << (good ? "" : ": more than the loop region's");
                         }
                         fine = fine && good;

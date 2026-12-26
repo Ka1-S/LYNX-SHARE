@@ -7744,11 +7744,6 @@ Clip PlaylistComponent::makeSourceClip (ClipKind kind, int index, int track, std
     return c;
 }
 
-void PlaylistComponent::postTimeSelectionRefused()
-{
-    ui::postHint ({ tr ("The time selection can't be changed while audio is being recorded") }, 3000);
-}
-
 void PlaylistComponent::setTimeSelection (std::int64_t from, std::int64_t to, bool songMode)
 {
     // (songMode false: drawn with the right button, which leaves Pattern mode on, FL's FUN_00e56bf0; round 192e)
@@ -7764,19 +7759,20 @@ void PlaylistComponent::setTimeSelection (std::int64_t from, std::int64_t to, bo
 
 // Round 192e (FL 2026 live and in its code, REA_rodada192e.md): with a time selection playback starts at its start, so the
 // song position goes there, playing or stopped, and Stop comes back there. `always`: also from a place inside it. Live's
-// loop brace leaves the position alone: the Clip-launch layout does too.
+// loop brace leaves the position alone: the Clip-launch layout does too. A recording (its count-in and its wait too) is not moved by it either: the region
+// alone counts there, as in 0.1.35.1 (behind the position it loops at once, ahead of it when playback gets there).
 void PlaylistComponent::positionToTimeSelection (bool always)
 {
     const auto& song = engine.getSong();
     if (layoutstyle::current() == layoutstyle::Style::clipLaunch || ! song.hasLoop() || song.mode != PlayMode::song)
+        return;
+    if (engine.isRecording() && (engine.getTransport().playing.load() || engine.isCountingIn() || engine.isWaitingForInput() || engine.isLinkWaiting()))
         return;
     const auto asked = engine.getTransport().seekRequest.load();
     const auto at = asked >= 0.0 ? asked : engine.songPlayheadTicks();
     if (! always && at >= (double) song.loopStart && at < (double) song.loopEnd)
         return;
     EditorGlobals::get().markSeek (song.loopStart, true);
-    if (engine.getTransport().playing.load() && engine.isRecording())
-        return; // (a recording goes on where it is; AudioEngine::setRegionAside)
     const auto waits = engine.getTransport().playing.load() && engine.quantizeSongJumps.load() > 0;
     engine.jumpTo ((double) song.loopStart);
     if (! waits)
@@ -8368,19 +8364,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         rulerMenuOnClick = false;
         selectionExtraPress = press.selectionDrag && press.part != 0 && ! fl.right && ! fl.ctrl && ! fl.shift && press.clicks < 2;
 
-        const auto action = ruler::press (press);
-        // round 192e: no time selection is drawn or moved while audio records (FL, FUN_00e56bf0); a right click still
-        // opens the menu
-        rulerRefused = engine.isRecordingAudioTakes() && song.mode == PlayMode::song && layoutstyle::current() != layoutstyle::Style::clipLaunch;
-        if (rulerRefused && ! (action == ruler::Action::select && fl.right)
-            && (action == ruler::Action::adjust || action == ruler::Action::select || action == ruler::Action::markerSpan
-                || action == ruler::Action::moveSelection || action == ruler::Action::moveWithClips))
-        {
-            postTimeSelectionRefused();
-            return;
-        }
-
-        switch (action)
+        switch (ruler::press (press))
         {
             case ruler::Action::markerMenu:
                 showRulerMenu (e.x, e.y);
@@ -9615,11 +9599,6 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
 
         case Drag::loop:
         {
-            if (rulerRefused)
-            {
-                postTimeSelectionRefused();
-                return;
-            }
             const auto here = rulerTick (xToTick (e.x), snapOn);
             setTimeSelection (juce::jmin (loopAnchor, here), juce::jmax (loopAnchor, here), ! flmods::of (e.mods).right);
             return;
@@ -10533,7 +10512,7 @@ void PlaylistComponent::mouseUp (const juce::MouseEvent& e)
             playheadTick = start;
     }
     // round 192e: let go, a time selection takes a position outside it to its start (FL, FUN_00e58d10)
-    if ((drag == Drag::loop || drag == Drag::timeShift || drag == Drag::timeMove) && ! rulerRefused && ! (selectionExtraPress && e.getDistanceFromDragStart() < 3))
+    if ((drag == Drag::loop || drag == Drag::timeShift || drag == Drag::timeMove) && ! (selectionExtraPress && e.getDistanceFromDragStart() < 3))
         positionToTimeSelection (false);
     rulerDoubleDrag = false;
     rulerMenuOnClick = false;

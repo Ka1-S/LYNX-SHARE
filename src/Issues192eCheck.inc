@@ -1412,7 +1412,7 @@
             const std::vector<Note> notes { note (from, 120, 60), note (to, 120, 72) }; // (the second right at the end: never heard)
 
             for (const auto style : { layoutstyle::Style::pattern, layoutstyle::Style::simple })
-                for (const auto block : { 64, 512, 4096 })
+                for (const auto block : { 64, 512, 2048, 4096 })
                     for (const auto ahead : { false, true })
                     {
                         if (style == layoutstyle::Style::simple && (block != 512 || ahead))
@@ -1447,7 +1447,8 @@
                             rig.play (4096);
                             kept = kept && inside (rig.at(), 2 * bar, from, to);
                         }
-                        if (const auto* st = rig.engine.renderAheadStats(); ahead) // (else the line above says nothing about it)
+                        // (else the line above says nothing about it; blocks over 2048 samples are never rendered ahead: RenderAhead::engage)
+                        if (const auto* st = rig.engine.renderAheadStats(); ahead && block <= 2048)
                             kit.check ("range: most of it was played by the part rendered ahead" + in, renderedAhead (st), aheadText (st));
                         const auto slower = onsets (rig.out);
                         const auto slowPass = (int) std::ceil ((double) (to - from) / (93.0 * ppq / (60.0 * 44100.0)));
@@ -1745,7 +1746,8 @@
                 rig.play (1024);
                 kit.check ("range: stopping goes back to its start, Song mode" + in, ! rig.engine.getTransport().playing.load() && std::abs (rig.at() - (double) later) < 0.001, tell());
 
-                // recording (Loop record on, as LYNX starts): a range drawn behind the position does not take the take back
+                // recording (Loop record on, as LYNX starts): as in 0.1.35.1, the range alone counts. Drawn behind the position it
+                // loops at once; Ctrl+B moves it on ahead of the position, which plays on until it gets there
                 const auto clear = [&] { rig.engine.editSong ([] (Song& s) { s.loopStart = s.loopEnd = 0; }, false); };
                 clear();
                 rig.engine.seek ((double) (5 * bar));
@@ -1753,64 +1755,56 @@
                 rig.engine.play();
                 rig.play (22050);
                 Xm190Kit::settle (30);
-                const auto recorded = rig.at();
                 draw (2 * bar, 4 * bar, ctrlLeft, true);
-                rig.play (44100);
-                Xm190Kit::settle (30);
                 rig.play (512);
+                const auto drawn = rig.engine.getSong().loopStart;
                 const auto after = rig.at();
-                kit.check ("recording: a range drawn behind the position does not move it" + in, rig.engine.getSong().hasLoop() && after > recorded + 1900.0 && after < recorded + 2100.0,
-                           "from bar " + juce::String (recorded / (double) bar + 1.0, 3) + ", " + tell());
+                kit.check ("recording: a range drawn behind the position loops at once" + in, rig.engine.getSong().hasLoop() && after >= (double) drawn && after < (double) drawn + 60.0, tell());
                 pl.selectClipsForSnapshot ({ 0 });
                 pl.keyForTests (juce::KeyPress ('b', juce::ModifierKeys (juce::ModifierKeys::commandModifier), 0));
                 Xm190Kit::settle (30);
                 rig.play (22050);
-                kit.check ("recording: nor does Ctrl+B" + in, rig.at() > after + 900.0 && rig.at() < after + 1100.0, tell());
-                // one ahead loops when playback gets there; the recording over, the one behind does too
+                kit.check ("recording: Ctrl+B moves it on, the position plays on" + in,
+                           rig.engine.getSong().loopStart > drawn && rig.at() > after + 900.0 && rig.at() < after + 1100.0, tell());
                 rig.engine.setRecording (false);
                 Xm190Kit::settle (60);
-                rig.play (1024);
-                kit.check ("recording: over, the range loops" + in, rig.engine.getSong().hasLoop() && inside (rig.at(), 1000 * bar, rig.engine.getSong().loopStart, rig.engine.getSong().loopEnd), tell());
                 rig.engine.stop();
                 rig.play (512);
 
-                // audio being recorded: no range is drawn at all
-                [&] (auto& engine) {
-                    if constexpr (requires { engine.pretendAudioTakesForTests (true); })
+                // ... and during the count-in or while it waits for input: the take starts where it was going to
+                for (const auto waiting : { false, true })
+                {
+                    const auto was = rig.engine.getRecordOptions();
+                    auto o = was;
+                    o.countInBars = waiting ? 0 : 1;
+                    o.waitForInput = waiting;
+                    o.waitRespectFilter = false;
+                    o.preRollBars = o.postRollBars = 0;
+                    o.punchLoopRegion = o.askWhatToRecord = false;
+                    rig.engine.setRecordOptions (o);
+                    clear();
+                    rig.engine.seek ((double) (5 * bar));
+                    rig.play (512);
+                    rig.engine.setRecording (true);
+                    rig.engine.startPlayback();
+                    rig.play (22050);
+                    const auto counting = waiting ? rig.engine.isWaitingForInput() : rig.engine.isCountingIn();
+                    draw (6 * bar, 8 * bar, ctrlLeft, true);
+                    const auto waits = std::abs (rig.at() - (double) (5 * bar)) < 0.001 && rig.engine.getSong().hasLoop();
+                    if (waiting)
                     {
-                        clear();
-                        engine.pretendAudioTakesForTests (true);
-                        draw (2 * bar, 4 * bar, ctrlLeft, false);
-                        const auto left = engine.getSong().hasLoop();
-                        draw (2 * bar, 4 * bar, rightButton, false);
-                        kit.check ("recording audio: the ruler draws no range" + in, ! left && ! engine.getSong().hasLoop(), tell());
-                        {
-                            engine.editSong ([] (Song& s) { s.mode = PlayMode::pattern; }, false);
-                            auto& roll = rig.roll();
-                            roll.setViewForTests (0.0, 40, 66);
-                            const auto a = juce::Point<int> (roll.pointForTests (960, 60).x, roll.rulerYForTests()), b = juce::Point<int> (roll.pointForTests (2880, 60).x, roll.rulerYForTests());
-                            auto none = true;
-                            const auto drag = [&] {
-                                const auto now = juce::Time::getCurrentTime();
-                                const juce::MouseEvent moved (juce::Desktop::getInstance().getMainMouseSource(), b.toFloat(), ctrlLeft, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &roll, &roll, now, a.toFloat(), now, 1, true);
-                                roll.mouseDown (Xm190Kit::event (roll, a, ctrlLeft));
-                                roll.mouseDrag (moved);
-                                roll.mouseUp (moved);
-                                none = roll.timeSelectionForTests().first < 0;
-                            };
-                            drag();
-                            const auto refused = none;
-                            engine.pretendAudioTakesForTests (false);
-                            drag();
-                            kit.check ("recording audio: nor does the Piano roll's" + in, refused && ! none);
-                            roll.setTimeSelection (-1, -1);
-                            engine.editSong ([] (Song& s) { s.mode = PlayMode::song; }, false);
-                        }
-                        engine.pretendAudioTakesForTests (false);
+                        rig.engine.inputArrived (AudioEngine::WaitInput::tapper);
+                        rig.play (512);
                     }
-                    else
-                        kit.check ("recording audio: the ruler draws no range" + in, false, "not in this build");
-                }(rig.engine);
+                    for (int k = 0; k < 400 && ! rig.engine.getTransport().playing.load(); ++k)
+                        rig.play (512);
+                    kit.check (juce::String ("recording: a range drawn ") + (waiting ? "while it waits for input" : "during the count-in") + " does not move the start" + in, counting && waits && rig.at() >= (double) (5 * bar) && rig.at() < (double) (5 * bar) + 60.0, tell());
+                    rig.engine.setRecording (false);
+                    Xm190Kit::settle (60);
+                    rig.engine.stop();
+                    rig.play (512);
+                    rig.engine.setRecordOptions (was);
+                }
 
                 // Pattern mode plays: the right button draws one and leaves it on, the left button goes to Song mode (FL)
                 clear();
@@ -1860,27 +1854,33 @@
                     int to, toEnd;        // the new one (drawn, set)
                     double when;          // bars into the recording
                     int bars;
-                    std::vector<Leg> audio, played; // (drawn while audio records: refused)
+                    std::vector<Leg> legs;
+                    bool notes = true; // (behind the first note's bar, a note is placed after the take: 0.1.35.1 too, tests/round/looptakes192e.sh)
                     layoutstyle::Style style = layoutstyle::Style::pattern;
                 };
-                const std::vector<Leg> on { { 0, 4 } }, ahead { { 0, 4 }, { 4, 6 } }, second { { 0, 4 }, { 2, 4 }, { 6, 6 } }, secondOn { { 0, 4 }, { 2, 4 } };
+                // the first callback after `bars` into the recording: a region behind the position takes it there
+                const auto next = [] (double bars) { return std::ceil (bars * (double) barSamples / 512.0) * 512.0 / (double) barSamples; };
+                const auto early = next (1.25), later = next (2.75);
+                const std::vector<Leg> ahead { { 0, 4 }, { 4, 6 } }, second { { 0, 4 }, { 2, 4 }, { 6, 6 } },
+                    behind { { 0, 4 }, { early, 2 }, { early + 2, 2 } }, secondBehind { { 0, 4 }, { 2, 4 }, { later, 2 }, { later + 2, 2 } };
                 const std::vector<Case> cases {
-                    { "drawn behind the position", Move::drawn, 0, 0, 2, 4, 1.25, 4, on, on },
-                    { "drawn ahead of it", Move::drawn, 0, 0, 6, 8, 1.25, 6, on, ahead },
-                    { "Ctrl+B", Move::ctrlB, 4, 6, 0, 0, 1.25, 6, ahead, ahead },
-                    { "Ctrl+B in the second pass", Move::ctrlB, 4, 6, 0, 0, 2.75, 7, second, second },
-                    { "set behind the position", Move::set, 0, 0, 2, 4, 1.25, 4, on, on },
-                    { "set behind it in the second pass", Move::set, 4, 6, 2, 4, 2.75, 5, secondOn, secondOn },
-                    { "set ahead of it", Move::set, 0, 0, 6, 8, 1.25, 6, ahead, ahead },
-                    { "Ctrl+B (Simple)", Move::ctrlB, 4, 6, 0, 0, 1.25, 6, ahead, {}, layoutstyle::Style::simple },
+                    { "drawn behind the position", Move::drawn, 0, 0, 2, 4, 1.25, 4, behind, false },
+                    { "drawn ahead of it", Move::drawn, 0, 0, 6, 8, 1.25, 6, ahead },
+                    { "Ctrl+B", Move::ctrlB, 4, 6, 0, 0, 1.25, 6, ahead },
+                    { "Ctrl+B in the second pass", Move::ctrlB, 4, 6, 0, 0, 2.75, 7, second },
+                    { "set behind the position", Move::set, 0, 0, 2, 4, 1.25, 4, behind, false },
+                    { "set behind it in the second pass", Move::set, 4, 6, 2, 4, 2.75, 5, secondBehind, false },
+                    { "set ahead of it", Move::set, 0, 0, 6, 8, 1.25, 6, ahead },
+                    { "Ctrl+B (Simple)", Move::ctrlB, 4, 6, 0, 0, 1.25, 6, ahead, false, layoutstyle::Style::simple },
+                    { "set behind it (Clip-launch)", Move::set, 0, 0, 2, 4, 1.25, 4, behind, false, layoutstyle::Style::clipLaunch },
                 };
                 const auto takesFolder = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx-192e-takes", {});
                 const auto ctrlLeft = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::commandModifier | juce::ModifierKeys::ctrlModifier);
                 for (const auto& c : cases)
                     for (const auto audio : { true, false })
                     {
-                        const auto& legs = audio ? c.audio : c.played;
-                        if (legs.empty())
+                        const auto& legs = c.legs;
+                        if (! audio && ! c.notes)
                             continue;
                         const auto what = "recording " + juce::String (audio ? "audio" : "notes") + ", the time selection " + c.name + ": ";
                         Rig rig (512, c.style, {}, bar);
@@ -2026,7 +2026,7 @@
                         Xm190Kit::settle (60);
                         engine.setRecording (false);
                         const auto& s = engine.getSong();
-                        kit.check (what + "it moved, or was refused", audio && c.move == Move::drawn ? ! s.hasLoop() : moved == (c.move == Move::ctrlB ? c.beforeTo : c.to) * bar,
+                        kit.check (what + "it moved", moved == (c.move == Move::ctrlB ? c.beforeTo : c.to) * bar,
                                    juce::String (s.loopStart / bar) + ".." + juce::String (s.loopEnd / bar));
 
                         juce::StringArray wrong;
