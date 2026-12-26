@@ -1962,6 +1962,8 @@ public:
                 auto readPos = (double) write - delaySamples;
                 while (readPos < 0.0)
                     readPos += length;
+                if (readPos >= length) // (a hair below 0 plus the length rounds up to it: the line's first sample)
+                    readPos = 0.0;
 
                 const auto i0 = (int) readPos;
                 const auto frac = (float) (readPos - i0);
@@ -2397,6 +2399,8 @@ private:
         auto position = (double) write - delay;
         while (position < 0.0)
             position += length;
+        if (position >= length) // (a hair below 0 plus the length rounds up to it: the line's first sample)
+            position = 0.0;
         const auto i0 = (int) position;
         const auto frac = (float) (position - i0);
         const auto i1 = i0 + 1 >= length ? 0 : i0 + 1;
