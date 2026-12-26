@@ -16044,3 +16044,4 @@ countries: kr
 "Glide time" = "글라이드 시간"
 "Stacked voices" = "스택 보이스"
 "Link envelopes" = "엔벨로프 연결"
+"@knob caption: Reset" = "초기화"

@@ -16040,3 +16040,4 @@ countries: pl
 "Glide time" = "Czas glide"
 "Stacked voices" = "Głosy w stosie"
 "Link envelopes" = "Połącz obwiednie"
+"@knob caption: Reset" = "Resetuj"

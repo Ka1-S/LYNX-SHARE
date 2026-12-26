@@ -1059,7 +1059,7 @@ Layout braidLayout()
         const auto close = [x] (int column) { return x + 80.0f + 40.0f * (float) column; }; // (beside a list of 62)
 
         p.section (x, 0, half, strip - 4, k == 0 ? TR_NOOP ("Engine A") : TR_NOOP ("Engine B"));
-        p.toggle (x + half - 40, 3, 36, 14, n (b + e::on), TR_NOOP ("On"));
+        p.toggle (x + half - 56, 3, 52, 14, n (b + e::on), TR_NOOP ("On"));
         const auto first = p.v.size();
 
         auto y = part (0, TR_NOOP ("Oscillator"));
@@ -1157,9 +1157,9 @@ Layout braidLayout()
     knob (194, strip, braid::stacked, TR_NOOP ("Stacked voices"));
     p.toggle (300, strip + 22, 130, 14, n (braid::linkAmp), TR_NOOP ("Link envelopes"));
     p.toggle (300, strip + 44, 130, 14, n (braid::limiter), TR_NOOP ("Limiter"));
-    knob (502, strip, braid::drive, TR_NOOP ("Drive"));
+    knob (482, strip, braid::drive, TR_NOOP ("Drive"));
     knob (562, strip, braid::spread, TR_NOOP ("Spread"));
-    knob (622, strip, braid::volume, TR_NOOP ("Volume"));
+    knob (642, strip, braid::volume, TR_NOOP ("Volume"));
     p.section (886, strip, 102, row, TR_NOOP ("Engine B only"));
     knob (917, strip, braid::bDelay, TR_NOOP ("Delay"));
     for (auto i = p.v.size() - 2; i < p.v.size(); ++i) // (its knob and value)

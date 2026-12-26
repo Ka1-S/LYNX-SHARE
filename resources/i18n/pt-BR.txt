@@ -16214,3 +16214,4 @@ countries: br
 "Glide time" = "Tempo de glide"
 "Stacked voices" = "Vozes empilhadas"
 "Link envelopes" = "Vincular envelopes"
+"@knob caption: Reset" = "Reinic."

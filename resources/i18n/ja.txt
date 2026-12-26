@@ -16044,3 +16044,4 @@ countries: jp
 "Glide time" = "グライド時間"
 "Stacked voices" = "スタックボイス"
 "Link envelopes" = "エンベロープをリンク"
+"@knob caption: Reset" = "リセット"

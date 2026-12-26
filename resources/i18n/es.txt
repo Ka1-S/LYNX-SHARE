@@ -16044,3 +16044,4 @@ countries: es mx ar co cl pe ve
 "Glide time" = "Tiempo glide"
 "Stacked voices" = "Voces apiladas"
 "Link envelopes" = "Enlazar envolventes"
+"@knob caption: Reset" = "Reinic."

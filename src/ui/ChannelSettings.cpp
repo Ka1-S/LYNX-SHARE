@@ -1749,11 +1749,21 @@ public:
         return any;
     }
 
+    // (round 192c: a page asks for every item at every paint; the place found last is looked at first)
     juce::Slider* knobFor (const char* name) const
     {
-        for (const auto& k : knobs)
-            if (name != nullptr && k->getName() == name)
-                return k.get();
+        if (name == nullptr)
+            return nullptr;
+        const std::string_view wanted (name);
+        const auto known = knobPlaces.find (wanted);
+        if (known != knobPlaces.end() && known->second < knobs.size() && knobs[known->second]->getName() == name)
+            return knobs[known->second].get();
+        for (std::size_t i = 0; i < knobs.size(); ++i)
+            if (knobs[i]->getName() == name)
+            {
+                knobPlaces.insert_or_assign (std::string (wanted), i);
+                return knobs[i].get();
+            }
         return nullptr;
     }
 
@@ -2131,7 +2141,7 @@ public:
             return {};
         // (round 190zx: at the floor the captions really shrink to, 7 px times the layout's scale: a scaled editor such as
         // Drumaxx drew "RETR..." at 10 px while this measured at 7 px)
-        if (textcache::stringWidth (theme::font (juce::jmax (7.0f, 7.0f * layoutFactor()), true), theme::caps (tr (item.label))) <= box.getWidth())
+        if (textcache::stringWidth (theme::font (juce::jmax (7.0f, 7.0f * layoutFactor()), true), theme::caps (tr (item.label))) <= (float) box.toNearestInt().getWidth()) // (as it is drawn)
             return {};
         return ui::captionroom::shortForm (item.label);
     }
@@ -2476,7 +2486,9 @@ public:
                             g.fillEllipse (dot);
                             g.setColour (juce::Colours::white.withAlpha (on ? 0.4f : 0.08f));
                             g.drawEllipse (dot.reduced (0.5f), 1.0f);
-                            caption (item.label, roomyCaption (item, r.withTrimmedLeft (14.0f * f), juce::Justification::centredLeft), quiet, juce::Justification::centredLeft);
+                            const auto box = roomyCaption (item, r.withTrimmedLeft (14.0f * f), juce::Justification::centredLeft);
+                            const auto brief = briefCaption (item, box); // (round 192c: the language's short form here too)
+                            caption (brief.isNotEmpty() ? brief.toRawUTF8() : item.label, box, quiet, juce::Justification::centredLeft);
                         }
                     }
                     break;
@@ -3876,6 +3888,12 @@ private:
     std::vector<float> seenParams;
     int programTicks = 0;
     std::vector<std::unique_ptr<juce::Slider>> knobs;
+    struct NameHash // (round 192c: a name looked up without a copy of it)
+    {
+        using is_transparent = void;
+        std::size_t operator() (std::string_view s) const noexcept { return std::hash<std::string_view> {} (s); }
+    };
+    mutable std::unordered_map<std::string, std::size_t, NameHash, std::equal_to<>> knobPlaces; // knobFor's: a name's place in knobs
     const plugui::Layout* layout = nullptr;
     plugui::Layout hostedLayout;
     std::string hostedName;

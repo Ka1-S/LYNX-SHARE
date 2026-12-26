@@ -16041,3 +16041,4 @@ countries: cn sg
 "Glide time" = "滑音时间"
 "Stacked voices" = "堆叠发声数"
 "Link envelopes" = "链接包络"
+"@knob caption: Reset" = "重置"

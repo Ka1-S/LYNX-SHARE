@@ -16041,3 +16041,7 @@ countries: nl be
 "Glide time" = "Glide-tijd"
 "Stacked voices" = "Gestapelde stemmen"
 "Link envelopes" = "Envelopes koppelen"
+"@knob caption: Transpose" = "Transp."
+"@knob caption: Retrigger" = "Retrig."
+"@knob caption: Stacked voices" = "Stapel"
+"@knob caption: Reset" = "Reset"

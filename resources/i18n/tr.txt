@@ -16040,3 +16040,4 @@ countries: tr
 "Glide time" = "Glide süresi"
 "Stacked voices" = "Yığılmış sesler"
 "Link envelopes" = "Envelope'ları bağla"
+"@knob caption: Reset" = "Sıfırla"

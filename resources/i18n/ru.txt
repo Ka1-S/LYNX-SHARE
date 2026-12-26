@@ -16041,3 +16041,4 @@ countries: ru by kz
 "Glide time" = "Время глайда"
 "Stacked voices" = "Голоса в стеке"
 "Link envelopes" = "Связать огибающие"
+"@knob caption: Reset" = "Сброс"

@@ -16047,3 +16047,5 @@ countries: id
 "Glide time" = "Waktu glide"
 "Stacked voices" = "Suara bertumpuk"
 "Link envelopes" = "Tautkan envelope"
+"@knob caption: Sync" = "Sink."
+"@knob caption: Reset" = "Reset"

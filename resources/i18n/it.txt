@@ -16044,3 +16044,4 @@ countries: it ch sm
 "Glide time" = "Tempo glide"
 "Stacked voices" = "Voci impilate"
 "Link envelopes" = "Collega inviluppi"
+"@knob caption: Reset" = "Reset"

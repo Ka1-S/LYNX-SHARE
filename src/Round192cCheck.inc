@@ -1778,16 +1778,15 @@
             std::optional<ChannelDef> channel;
         };
         std::vector<Entry> entries;
-        for (const auto& [label, kind] : { std::pair { "Sampler", InstrumentKind::sampler }, { "DirectWave", InstrumentKind::directwave } }) // (not listed without a sample and FL Studio)
         {
-            ChannelDef c;
-            c.name = label;
-            c.instrument = kind;
-            entries.push_back ({ label, c });
+            ChannelDef c; // (the list below has every instrument but this one)
+            c.name = "Sampler";
+            c.instrument = InstrumentKind::sampler;
+            entries.push_back ({ "Sampler", c });
         }
         for (const auto& e : generators::entries (lister))
-            if (const juce::String label (e.label); e.kind != InstrumentKind::plugin && label != "Sampler" && label != "DirectWave")
-                entries.push_back ({ label, e.make() });
+            if (e.kind != InstrumentKind::plugin && e.kind != InstrumentKind::sampler)
+                entries.push_back ({ e.label, e.make() });
         for (const auto& entry : entries)
         {
             const auto& channel = entry.channel;

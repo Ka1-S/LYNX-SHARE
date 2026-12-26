@@ -16040,3 +16040,4 @@ countries: fr be ch ca lu
 "Glide time" = "Temps glide"
 "Stacked voices" = "Voix empilées"
 "Link envelopes" = "Lier les enveloppes"
+"@knob caption: Reset" = "Réinit."

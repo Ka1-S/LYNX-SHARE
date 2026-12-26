@@ -16040,3 +16040,4 @@ countries: tw hk mo
 "Glide time" = "滑音時間"
 "Stacked voices" = "堆疊發聲數"
 "Link envelopes" = "連結波封"
+"@knob caption: Reset" = "重設"
