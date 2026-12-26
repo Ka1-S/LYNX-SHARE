@@ -58,6 +58,7 @@
 #include "core/PluginWarmup.h"
 #include "core/SnapshotExchange.h"
 #include "core/Song.h"
+#include "core/TweakStore.h"
 #include "engine/PluginHost.h"
 #include "engine/RenderStream.h"
 #include "engine/SampleLibrary.h"
@@ -1899,7 +1900,7 @@ private:
     std::vector<RecordedEvent> uiRecorded;           // PC keyboard -> recording
     NoteRecorder recorder;
     // last tweaked parameters and automation recording (REA round 143)
-    std::array<AutomationTarget, 2> lastTweaked {};
+    tweaks::Store lastTweaked; // (round 193d: by what they belong to, so they follow a moved channel or slot)
     struct Touch
     {
         AutomationTarget target;

@@ -1745,7 +1745,10 @@ void createAutomationClip (AudioEngine& engine, const AutomationTarget& target)
 
 LastTweakedItem automateLastTweakedItem (AudioEngine& engine, const AutomationTarget& owner)
 {
-    const auto onSlot = [] (const AutomationTarget& t) { return t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix; };
+    const auto onSlot = [] (const AutomationTarget& t) {
+        return t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix
+               || t.kind == AutomationTargetKind::effectEnabled; // (round 193d: its on / off switch)
+    };
     const auto onChannel = [] (const AutomationTarget& t) {
         return t.kind == AutomationTargetKind::channelVolume || t.kind == AutomationTargetKind::channelPan
                || t.kind == AutomationTargetKind::channelParam || t.kind == AutomationTargetKind::channelAdjust;

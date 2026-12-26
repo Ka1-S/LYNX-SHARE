@@ -2115,6 +2115,7 @@ struct Vca
     bool muted = false;
     std::vector<int> members;     // mixer inserts (1…), sorted; kept by mixerops' remap
     int parent = -1;              // the VCA this one follows (index into Song::vcas), -1 = none
+    InstanceTag instance;         // runtime identity (never saved, not compared; round 193d, core/TweakStore.h)
     bool operator== (const Vca&) const = default;
 };
 
@@ -2689,6 +2690,7 @@ struct Modulator
     float glide = 0.0f;          // steps: 0..1 of a step spent sliding to the next value
     float smooth = 0.0f;         // random: 0 = stepped (sample and hold) … 1 = smooth curve
     float macro = 0.0f;          // macro: the knob's value, 0..1
+    InstanceTag instance;        // runtime identity (never saved, not compared; round 193d, core/TweakStore.h)
     bool operator== (const Modulator&) const = default;
 
     // The output at `cycles` (cycles since the song start, or since the modulator started when free).

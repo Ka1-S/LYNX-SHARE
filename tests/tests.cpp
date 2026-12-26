@@ -22,6 +22,7 @@
 #include <tuple>
 #include <vector>
 
+#include "core/TweakStore.h"
 #include "core/FlTrackMenus.h" // round 190dx
 #include "core/OneClickRec.h"
 #include "core/StretchDefer.h" // round 190un
@@ -18666,3 +18667,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issues191zTests.inc" // round 191z (issues #539 Sytrus / Ogun / Autogun noise, #540 FL note fine pitch)
 #include "Reuse191oTests.inc" // round 191o: a project opened over another plays its own engine revision (RackState::build)
 #include "DamagedStates192dTests.inc" // round 192d: damaged plug-in states read without an overflow, as numbers or not at all
+#include "Tweaks193dTests.inc" // round 193d (PR #549): the last tweaked parameters follow a moved channel, slot or track
