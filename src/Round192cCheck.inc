@@ -1734,7 +1734,7 @@
 
     // Every built-in instrument's channel window docked in a LYNX of 1000 x 700 and of 1400 x 860 (the Pattern layout's room for
     // docked windows): the window and its page are whole inside it, on every tab; drawn by its right and its bottom edge,
-    // smaller and larger, the page follows; the size is in the project and there again after closing and opening; a window that
+    // smaller and larger, the page follows; Captionize and back gives the same window; the size is in the project and there again after closing and opening; a window that
     // was only made smaller to fit writes no size. `docking`: real windows docked in a stand-in main window, where docking is
     // on (--round192cwindowstest <report>); else, as in the self-test, the same windows off the screen, placed by dockedFit.
     juce::String channelWindows192cCheck (juce::String& log, bool docking)
@@ -1884,6 +1884,14 @@
                             say ("drawn by its edge: " + fault);
                     }
                     last = window.getBounds();
+                    // FL's Captionize and back: the same window, its page as large as before
+                    (void) pressChannelCaptionize (window);
+                    (void) pressChannelCaptionize (window);
+                    engine.dispatchPendingMessages();
+                    if (window.getBounds() != last)
+                        say ("after Captionize " + window.getBounds().toString() + ", before " + last.toString());
+                    if (const auto fault = pageFault (window); fault.isNotEmpty())
+                        say ("after Captionize: " + fault);
                     if (engine.getSong().channels[0].editorScale == 0)
                         say ("the drawn size is not in the project");
                 }

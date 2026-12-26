@@ -9867,9 +9867,10 @@ public:
         }
         else
         {
+            // (the border first: a sizeable window's is 3 px wider on each side, and JUCE adds that to the size it finds)
+            setResizable (true, false);
             setBounds (now.getRight() - fullSize.x, now.getY(), fullSize.x, fullSize.y);
             setConstrainer (&aspect);
-            setResizable (true, false);
             scaled->setVisible (true);
             scaled->frozen = false;
             scaled->resized(); // (the page's scale for the size it has again)
