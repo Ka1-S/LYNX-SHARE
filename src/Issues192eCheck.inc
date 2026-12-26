@@ -905,6 +905,160 @@
             expectClips ("Ctrl+A: the clips and the time up to the last clip's end", "| 0 64 [0..73]", "| 0 64 [0..80]");
         }
 
+        // ===== issue #565: a range drawn on the ruler, FL's rule (FL's code and the reporter's video, REA_rodada192e.md) ====
+        // Past the left end it stops at the start; both its edges go to the grid line nearest to the pointer.
+        for (const auto style : { layoutstyle::Style::pattern, layoutstyle::Style::simple, layoutstyle::Style::clipLaunch })
+        {
+            const auto live = style == layoutstyle::Style::clipLaunch;
+            const juce::String in = live ? " (Clip-launch: as before)" : style == layoutstyle::Style::simple ? " (Simple)" : "";
+            const auto bar = (std::int64_t) 4 * ppq;
+            AudioEngine offline (false);
+            auto song = Song::makeDefault();
+            song.activePattern().notes.clear();
+            offline.setSong (song);
+            MainComponent ui (offline, false);
+            ui.setSize (1600, 900);
+            ui.setLayoutStyle (style);
+            const auto snapWas = EditorGlobals::get().getGridOption();
+            const auto option = [] (grid::Kind kind, int ticks = 0) {
+                for (std::size_t i = 0; i < grid::options().size(); ++i)
+                    if (grid::options()[i].kind == kind && (kind != grid::Kind::ticks || grid::options()[i].ticks == ticks))
+                        EditorGlobals::get().setGridOption ((int) i);
+            };
+            const auto left = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::commandModifier | juce::ModifierKeys::ctrlModifier);
+            const auto leftAlt = left.withFlags (juce::ModifierKeys::altModifier);
+            const auto draw = [&] (juce::Component& c, juce::Point<int> from, juce::Point<int> to, juce::ModifierKeys down, juce::ModifierKeys then) {
+                const auto event = [&] (juce::Point<int> p, juce::ModifierKeys mods, bool dragged) {
+                    const auto now = juce::Time::getCurrentTime();
+                    return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), p.toFloat(), mods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, from.toFloat(), now, 1, dragged);
+                };
+                c.mouseDown (event (from, down, false));
+                c.mouseDrag (event (to, then, true));
+                c.mouseUp (event (to, then, true));
+                Xm190Kit::settle (20);
+            };
+            struct Case
+            {
+                const char* what;
+                double from, to;        // in grid cells; `to` below 0: past the left end
+                std::pair<int, int> fl; // the range in cells
+                std::pair<int, int> rollLive, playlistLive;
+            };
+            const Case cases[] {
+                { "a bit right of both lines", 2.3, 4.3, { 2, 4 }, { 2, 5 }, { 2, 4 } },
+                { "a bit left of both lines", 1.7, 3.7, { 2, 4 }, { 1, 4 }, { 1, 4 } },
+                { "from right to left", 4.3, 1.7, { 2, 4 }, { 1, 5 }, { 2, 4 } },
+                { "from right to left past the left end", 2.7, -0.5, { 0, 3 }, { 0, 3 }, { 0, 2 } },
+                { "both edges at one line: none", 1.7, 2.2, { -1, -1 }, { 1, 3 }, { 1, 2 } },
+            };
+            const auto cells = [] (std::pair<std::int64_t, std::int64_t> r, std::int64_t grid) {
+                return r.second <= r.first ? juce::String ("none") : juce::String ((double) r.first / (double) grid, 3) + ".." + juce::String ((double) r.second / (double) grid, 3);
+            };
+            const auto run = [&] (const juce::String& editor, juce::Component& c, const std::function<int (double)>& xOf, int y, const std::function<std::pair<std::int64_t, std::int64_t>()>& range,
+                                  const std::function<void (double)>& zoom, const std::function<double()>& perTick, bool isRoll) {
+                struct Snap
+                {
+                    const char* name;
+                    grid::Kind kind;
+                    int ticks;
+                    double pixelsPerBar;
+                };
+                for (const auto& s : { Snap { "Bar", grid::Kind::bar, 0, 150.0 }, Snap { "Beat", grid::Kind::ticks, ppq, 600.0 }, Snap { "Step", grid::Kind::ticks, ticksPerStep, 760.0 },
+                                       Snap { "1/3 beat", grid::Kind::ticks, ppq / 3, 760.0 }, Snap { "Line", grid::Kind::screen, 0, 300.0 }, Snap { "Line, zoomed out", grid::Kind::screen, 0, 30.0 } })
+                {
+                    option (s.kind, s.ticks);
+                    zoom (s.pixelsPerBar / (double) bar);
+                    Xm190Kit::settle (20);
+                    const auto step = s.kind == grid::Kind::bar ? bar : s.kind == grid::Kind::ticks ? (std::int64_t) s.ticks
+                                      : isRoll ? noteedit::screenStep (perTick(), bar) : noteedit::flLineStep (perTick(), 4, 4);
+                    for (const auto& k : cases)
+                    {
+                        const auto from = juce::Point<int> (xOf (k.from * (double) step), y);
+                        const auto to = juce::Point<int> (k.to < 0.0 ? xOf (0.0) - 20 : xOf (k.to * (double) step), y);
+                        if (std::abs (from.x - to.x) < 4)
+                        {
+                            kit.check ("#565 " + editor + ", " + s.name + ": the check's zoom shows its cells" + in, false, juce::String (step));
+                            continue;
+                        }
+                        draw (c, from, to, left, left);
+                        const auto want = live ? (isRoll ? k.rollLive : k.playlistLive) : k.fl;
+                        const auto got = range();
+                        const auto good = want.first < 0 ? got.second <= got.first : got == std::pair { want.first * step, want.second * step };
+                        kit.check ("#565 " + editor + ", " + s.name + ", " + k.what + in, good, cells (got, step) + " / want " + (want.first < 0 ? juce::String ("none") : juce::String (want.first) + ".." + juce::String (want.second)));
+                    }
+                }
+                // Alt held, and no snap: free, to the tick under the pointer
+                option (grid::Kind::bar);
+                zoom (150.0 / (double) bar);
+                const auto near = [&] (std::int64_t tick, int x) { return std::abs ((double) tick - (double) (x - xOf (0.0)) / perTick()) <= 1.0 / perTick(); };
+                const auto a = juce::Point<int> (xOf (1.3 * (double) bar), y), b = juce::Point<int> (xOf (3.3 * (double) bar), y), out = juce::Point<int> (xOf (0.0) - 20, y);
+                draw (c, a, b, leftAlt, leftAlt);
+                kit.check ("#565 " + editor + ", Alt held: free" + in, near (range().first, a.x) && near (range().second, b.x), cells (range(), bar));
+                draw (c, a, out, leftAlt, leftAlt);
+                kit.check ("#565 " + editor + ", Alt held, past the left end" + in, range().first == 0 && near (range().second, a.x), cells (range(), bar));
+                if (! live)
+                {
+                    draw (c, a, b, left, leftAlt); // (FL keeps the first edge where the press put it)
+                    kit.check ("#565 " + editor + ", Alt held after the press: the start snapped, the end free" + in, range().first == bar && near (range().second, b.x), cells (range(), bar));
+                }
+                option (grid::Kind::none);
+                draw (c, a, b, left, left);
+                kit.check ("#565 " + editor + ", no snap: free" + in, near (range().first, a.x) && near (range().second, b.x), cells (range(), bar));
+                draw (c, a, out, left, left);
+                kit.check ("#565 " + editor + ", no snap, past the left end" + in, range().first == 0 && near (range().second, a.x), cells (range(), bar));
+                // LYNX's "Events": an edge near the pointer first, else the nearest line
+                if (! live)
+                {
+                    option (grid::Kind::nearest);
+                    const auto edge = juce::Point<int> (xOf (1.4 * (double) bar) + 4, y), line = juce::Point<int> (xOf (3.9 * (double) bar), y);
+                    draw (c, edge, line, left, left);
+                    const auto grid = isRoll ? noteedit::screenStep (perTick(), bar) : noteedit::flLineStep (perTick(), 4, 4);
+                    kit.check ("#565 " + editor + ", Events: a start near an edge takes it, the end the nearest line" + in,
+                               range() == std::pair { bar * 14 / 10, noteedit::snapRound ((double) (line.x - xOf (0.0)) / perTick(), grid) }, cells (range(), bar));
+                }
+            };
+
+            ui.showPanelsForSnapshot ({ workspace::Panel::pianoRoll });
+            ui.workspaceForTest().activate (workspace::Panel::pianoRoll);
+            offline.editSong ([&] (Song& s) {
+                Note n;
+                n.start = bar * 14 / 10, n.length = bar / 4, n.key = 60, n.channel = 0;
+                s.activePattern().notes.push_back (n);
+            });
+            offline.setSelectedChannel (0);
+            Xm190Kit::settle (60);
+            Xm190Kit::closeModals();
+            auto& roll = ui.getPianoRollForSnapshot();
+            const auto rollZoom = roll.pixelsPerTickForTests();
+            roll.setScrollTicksForTests (0.0);
+            run ("Piano roll", roll, [&] (double t) { return roll.pointForTests ((std::int64_t) t, 60).x; }, roll.rulerYForTests(), [&] { return roll.timeSelectionForTests(); },
+                 [&] (double p) { roll.setPixelsPerTickForTests (p); roll.setScrollTicksForTests (0.0); }, [&] { return roll.pixelsPerTickForTests(); }, true);
+            if (! live) // the range past the left end, by eye
+            {
+                option (grid::Kind::bar);
+                draw (roll, { roll.pointForTests (bar * 27 / 10, 60).x, roll.rulerYForTests() }, { roll.pointForTests (0, 60).x - 20, roll.rulerYForTests() }, left, left);
+                kit.snap (ui, {}, juce::String ("565-roll-past-the-left-end") + (style == layoutstyle::Style::simple ? "-simple" : ""));
+            }
+            roll.setPixelsPerTickForTests (rollZoom);
+            roll.setTimeSelection (-1, -1);
+
+            ui.showPanelsForSnapshot ({ workspace::Panel::playlist });
+            Xm190Kit::settle (40);
+            auto& pl = ui.getPlaylistForSnapshot();
+            offline.editSong ([&] (Song& s) {
+                s.playlist.clear();
+                Clip c;
+                c.start = bar * 14 / 10, c.length = bar / 4;
+                s.playlist.push_back (c);
+            });
+            Xm190Kit::settle (30);
+            run ("Playlist", pl, [&] (double t) { return (int) pl.xOfTickForSnapshot (t); }, PlaylistComponent::rulerTopForSnapshot() + 6,
+                 [&] { return std::pair { offline.getSong().loopStart, offline.getSong().loopEnd }; }, [&] (double p) { pl.setViewForSnapshot (p * (double) bar, 0, 0); },
+                 [&] { return pl.pixelsPerTickForTests(); }, false);
+            EditorGlobals::get().setGridOption (snapWas);
+            Xm190Kit::closeModals();
+        }
+
         // ===== the Piano roll's time selection plays and loops in Pattern mode, as FL's (after #558) ========================
         // Everything goes through the editor and the audio callback; the device is driven by hand (120 BPM, 44.1 kHz).
         {
