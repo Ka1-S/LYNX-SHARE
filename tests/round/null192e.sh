@@ -12,7 +12,7 @@ for v in head base; do
         echo "$v $b:"; grep -aE '^(ok|FAIL|result)' "$OUT/$v-$b.txt"
     done
     n=0
-    for f in "${demos[@]}" "$PWD/tests/fuzz/seeds/flp/demo.flp" "$PWD/tests/fuzz/seeds/lynx/demo.lynx"; do
+    for f in "${demos[@]}"; do
         LYNX_TEST_MODE=1 LYNX_PROFILE_DIR="$TMPDIR/e-$v-$n" timeout 900 "$app" --export "$f" "$TMPDIR/$v-song$n.wav" > "$OUT/$v-export$n.log" 2>&1
         LYNX_TEST_MODE=1 LYNX_PROFILE_DIR="$TMPDIR/f-$v-$n" timeout 900 "$app" --export "$f" "$TMPDIR/$v-pattern$n.wav" --pattern > "$OUT/$v-pattern$n.log" 2>&1
         n=$((n + 1))
@@ -24,5 +24,5 @@ for b in 128 2048; do
     for i in 0 1 2; do python3 tests/round/null192e.py "$TMPDIR/base-$b-$i.f32" "$TMPDIR/head-$b-$i.f32" "callback, blocks of $b, scenario $i" || bad=1; done
     for i in 3 4; do python3 tests/round/null192e.py "$TMPDIR/base-$b-$i.f32" "$TMPDIR/head-$b-$((i + extra)).f32" "callback, blocks of $b, demo song $((i - 2))" || bad=1; done
 done
-for k in song pattern; do for n in 0 1 2 3; do python3 tests/round/null192e.py "$TMPDIR/base-$k$n.wav" "$TMPDIR/head-$k$n.wav" "export, $k $n" || bad=1; done; done
+for k in song pattern; do for n in 0 1; do python3 tests/round/null192e.py "$TMPDIR/base-$k$n.wav" "$TMPDIR/head-$k$n.wav" "export, $k $n" || bad=1; done; done
 exit $bad

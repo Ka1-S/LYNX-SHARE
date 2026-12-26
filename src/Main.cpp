@@ -25764,7 +25764,7 @@ private:
             if (sc.file == juce::File())
             {
                 auto song = lynx::makeShowcaseSong (0);
-                if (sc.mode == 1 || sc.mode == 5)
+                if (sc.mode == 1)
                 {
                     song.loopStart = 4 * lynx::ppq * song.beatsPerBar + 37; // (not on a block boundary)
                     song.loopEnd = 6 * lynx::ppq * song.beatsPerBar + 211;
@@ -25773,6 +25773,16 @@ private:
                 if (sc.mode == 2 || sc.mode == 3 || sc.mode == 4 || sc.mode == 6)
                     song.mode = lynx::PlayMode::pattern;
                 const auto length = song.patterns.empty() ? (std::int64_t) 0 : std::as_const (song).activePattern().effectiveLength (song.meter());
+                if (sc.mode == 5) // (the same pattern alone in the Playlist)
+                {
+                    lynx::Clip clip;
+                    clip.pattern = song.currentPattern;
+                    clip.length = length;
+                    song.playlist.assign (1, clip);
+                    song.loopStart = length / 4 + 37;
+                    song.loopEnd = length / 2 + 211;
+                    song.loopOff = false;
+                }
                 engine->setSong (std::move (song));
                 if (sc.mode == 3 || sc.mode == 6)
                     engine->setPatternRange ({ length / 4 + 37, length / 2 + 211 }); // (not on a block boundary)
@@ -25805,20 +25815,33 @@ private:
                 juce::AudioIODeviceCallbackContext context;
                 engine->stop();
                 const auto range = engine->patternRange();
-                engine->seek (range.active() ? (double) range.from : 0.0); // (a time selection takes the position to its start)
+                engine->seek (range.active() ? (double) range.from : sc.mode == 5 ? (double) std::as_const (*engine).getSong().loopStart : 0.0); // (a time selection takes the position to its start)
                 cb.audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, block, context); // (the seek, stopped)
                 engine->play();
                 const auto blocks = (int) (seconds * 48000.0 / block);
                 const auto t0 = juce::Time::getMillisecondCounterHiRes();
-                // (round 192e) the range or region of modes 5 and 6 as drawn by hand while it plays: longer, shorter, further
-                // left (the position past its end), back
-                const auto change = [&] (int step) {
+                // (round 192e) the range or region of modes 5 and 6 as drawn by hand while it plays, each change where it hurts:
+                // longer just before the old end, shorter with the position past the new end, further left with the position past
+                // it again, back with the position before it. Both modes at the same places of the same pattern
+                const auto place = [&] {
+                    const auto at = engine->getTransport().positionTicks.load();
+                    return sc.mode == 5 ? at : std::fmod (at, (double) engine->patternPassTicks());
+                };
+                auto changes = 0, met = 0;
+                const auto change = [&] (int k) {
+                    if (sc.mode < 5 || changes == 4 || k < (changes + 1) * (blocks / 5))
+                        return false;
                     const auto& song = std::as_const (*engine).getSong();
                     const auto length = song.patterns.empty() ? (std::int64_t) 0 : song.activePattern().effectiveLength (song.meter());
-                    const auto from = sc.mode == 5 ? 4 * song.barTicks() + 37 : length / 4 + 37, to = sc.mode == 5 ? 6 * song.barTicks() + 211 : length / 2 + 211;
-                    const auto span = to - from;
-                    const std::pair<std::int64_t, std::int64_t> places[] { { from, to + span / 2 }, { from, from + span / 3 }, { from - span / 2, from + span / 4 }, { from, to } };
-                    const auto [a, b] = places[step];
+                    const auto from = length / 4 + 37, to = length / 2 + 211, span = to - from;
+                    const auto at = place();
+                    const bool here[] { at + block * engine->getTransport().ticksPerSample() > (double) to, at > (double) (from + span / 2),
+                                        at > (double) (from + span / 6 + 1), at < (double) from };
+                    if (! here[changes] && k < (changes + 2) * (blocks / 5) - 2)
+                        return false; // (not there yet; but no later than just before the next one)
+                    met += here[changes] ? 1 : 0;
+                    const std::pair<std::int64_t, std::int64_t> places[] { { from, to + span / 2 }, { from, from + span / 3 }, { from - span / 2, from + span / 6 }, { from, to } };
+                    const auto [a, b] = places[changes++];
                     if (sc.mode == 6)
                         engine->setPatternRange ({ a, b });
                     else
@@ -25826,17 +25849,19 @@ private:
                         engine->editSong ([a = a, b = b] (lynx::Song& s) { s.loopStart = a, s.loopEnd = b; }, false);
                         engine->dispatchPendingMessages();
                     }
+                    return true;
                 };
-                auto inside = true; // (each block starts within the range, or moves into it)
+                auto inside = true, entered = true; // (never past the range's end; before it only until playback has run into it)
                 for (int k = 0; k < blocks; ++k)
                 {
-                    if (sc.mode >= 5 && k > 0 && k % (blocks / 5) == 0 && k / (blocks / 5) <= 4)
-                        change (k / (blocks / 5) - 1);
+                    if (change (k))
+                        entered = false;
                     cb.audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, block, context);
                     if (const auto range = engine->patternRange(); sc.mode == 3 || sc.mode == 4 || sc.mode == 6)
                     {
-                        const auto local = std::fmod (engine->getTransport().positionTicks.load(), (double) engine->patternPassTicks());
-                        inside = inside && local >= (double) range.from - 0.01 && local <= (double) range.to + 0.01;
+                        const auto local = place();
+                        entered = entered || local >= (double) range.from - 0.01;
+                        inside = inside && local <= (double) range.to + 0.01 && (! entered || local >= (double) range.from - 0.01);
                     }
                     out.insert (out.end(), l.begin(), l.end());
                     out.insert (out.end(), r.begin(), r.end());
@@ -25903,9 +25928,9 @@ private:
                     const auto part = whole > 0.0 ? std::sqrt (difference / whole) : 1.0;
                     if (sc.mode == 5)
                         *changed = part;
-                    const auto fine = off.size() == out.size() && st != nullptr && st->fromRing.load() > st->blocks.load() / 4 && (sc.mode == 5 || part <= *changed + 0.03);
+                    const auto fine = met == 4 && off.size() == out.size() && st != nullptr && st->fromRing.load() > st->blocks.load() / 4 && (sc.mode == 5 || part <= *changed + 0.03);
                     *ok = *ok && fine;
-                    step (juce::String (fine ? "ok   " : "FAIL ") + sc.name + ": render ahead on differs from off by " + juce::String (100.0 * part, 3) + " % of the level"
+                    step (juce::String (fine ? "ok   " : "FAIL ") + sc.name + ": render ahead on differs from off by " + juce::String (100.0 * part, 3) + " % of the level, " + juce::String (met) + " of 4 changes in place"
                           + (first == off.size() ? juce::String (" (bit-identical)") : ", from block " + juce::String ((juce::int64) first / 2 / block) + " of " + juce::String (blocks)));
                     (*run) (index + 1, 0);
                     return;
