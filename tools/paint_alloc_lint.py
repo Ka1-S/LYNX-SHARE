@@ -31,7 +31,7 @@ HOT = {
         "PlaylistComponent::paintLiveLanesCached", "PlaylistComponent::paintLiveEnvelopeLanes", "PlaylistComponent::makeEnvelopeLane",
         "PlaylistComponent::paintStickyTitles", "PlaylistComponent::paintSpacers", "PlaylistComponent::paintOverview",
         "PlaylistComponent::paintPinMarks", "PlaylistComponent::paintSimpleHeaderControls", "PlaylistComponent::paintMutedTracks",
-        "PlaylistComponent::paintTrackStateMarks", "PlaylistComponent::paintPlayhead", "PlaylistComponent::paintPlayheadAt",
+        "PlaylistComponent::paintTrackStateMarks", "PlaylistComponent::paintCornerTags", "PlaylistComponent::paintPlayhead", "PlaylistComponent::paintPlayheadAt",
         "PatternPicker::paint", "paintClipFrame", "paintClipFrameTitle",
     ],
     "src/ui/MixerComponent.cpp": [

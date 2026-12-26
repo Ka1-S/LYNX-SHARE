@@ -4965,9 +4965,11 @@ void PlaylistComponent::paintOverChildren (juce::Graphics& g)
 void PlaylistComponent::paintCornerTags (juce::Graphics& g)
 {
     const auto& song = engine.getSong();
+    const auto corner = gridArea();
+    const auto tagsDue = g.clipRegionIntersects ({ corner.getRight() - 450, corner.getY(), 450, 26 }); // (not for the playhead elsewhere)
     // issue #377 (round 190xm, LYNX extra core/ClipCues.h): an insert soloed in the Mixer that no Playlist track shows, as a
     // tag in the grid's top-right corner (left of the Performance and Ripple tags)
-    if (clipcues::insertSolo)
+    if (tagsDue && clipcues::insertSolo)
         if (const auto solos = clipcues::unshownSolos (song); ! solos.empty())
         {
             using namespace theme;
@@ -4986,7 +4988,7 @@ void PlaylistComponent::paintCornerTags (juce::Graphics& g)
             g.setColour (colour::warning);
             g.drawRoundedRectangle (tag.reduced (0.5f), radius::sm, 1.0f);
             g.setFont (tagFont);
-            g.drawText (text, tag.toNearestInt().reduced (6, 0), juce::Justification::centred, true);
+            textcache::drawText (g, text, tag.toNearestInt().reduced (6, 0), juce::Justification::centred);
         }
     if (song.performanceMode)
     {
@@ -5024,7 +5026,7 @@ void PlaylistComponent::paintCornerTags (juce::Graphics& g)
         }
     }
 
-    if (! ripple)
+    if (! ripple || ! tagsDue)
         return;
 
     // ripple editing is on: a small tag in the grid's top-right corner
