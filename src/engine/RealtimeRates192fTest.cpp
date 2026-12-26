@@ -3,6 +3,7 @@
 #include "engine/AudioEngine.h"
 #include "engine/Exporter.h"
 #include "engine/Mp3Format.h"
+#include "engine/SessionPack.h"
 
 #include <cmath>
 
@@ -150,6 +151,101 @@ juce::String realtimeRates192fSelfTest (juce::String& log, const juce::File& kee
                 bad.add (name + ": not kept");
         }
         live.closeStandInDevice();
+    }
+    return bad.isEmpty() ? "OK (" + juce::String (files) + " files)" : "ERROR " + bad.joinIntoString ("; ");
+}
+
+juce::String dxdRates192fSelfTest (juce::String& log)
+{
+    using exportopts::Format;
+    const juce::TemporaryFile scratch;
+    const auto folder = scratch.getFile().getSiblingFile (scratch.getFile().getFileNameWithoutExtension() + "-dxd192f");
+    if (! folder.createDirectory())
+        return "ERROR no folder";
+    struct Remove
+    {
+        juce::File f;
+        ~Remove() { f.deleteRecursively(); }
+    } remove { folder };
+    const auto tone = writeTone (folder);
+    if (tone == juce::File())
+        return "ERROR no tone";
+    juce::AudioFormatManager formats;
+    registerAudioFormats (formats);
+    juce::StringArray bad;
+    int files = 0;
+    // a written file read back: its rate, its length and the tone in it
+    const auto check = [&] (const juce::File& file, double rate, int bits, const juce::String& what) {
+        std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+        if (reader == nullptr)
+        {
+            bad.add (what + ": can't be read back");
+            return;
+        }
+        ++files;
+        const auto seconds = (double) reader->lengthInSamples / reader->sampleRate;
+        const auto hz = pitchOf (*reader);
+        log << what << ": " << juce::String (reader->sampleRate, 0) << " Hz, " << (int) reader->bitsPerSample << " bit, " << juce::String (seconds, 4) << " s, tone "
+            << juce::String (hz, 2) << " Hz\n";
+        if (reader->sampleRate != rate || (int) reader->bitsPerSample != bits || std::abs (seconds - songSeconds) > 0.001 || std::abs (hz - toneHz) > 0.5)
+            bad.add (what + ": " + juce::String (reader->sampleRate, 0) + " Hz, " + juce::String ((int) reader->bitsPerSample) + " bit, " + juce::String (seconds, 4) + " s, tone "
+                     + juce::String (hz, 2) + " Hz");
+    };
+    const auto song = toneSong (tone);
+    juce::File highest;
+    for (const double rate : { 192000.0, 352800.0, 384000.0 })
+    {
+        const auto at = juce::String ((int) rate);
+        // the Export window's job: one render, all three lossless formats; the same with a stem per mixer track
+        for (const bool stems : { false, true })
+        {
+            exportopts::Options o;
+            o.format = Format::wav;
+            o.moreFormats = (1u << (int) Format::flac) | (1u << (int) Format::aiff);
+            o.sampleRate = rate;
+            o.wavBits = 32;
+            o.flacBits = o.aiffBits = 24;
+            o.dither = exportopts::DitherMode::none;
+            o.tail = exportopts::TailMode::cut;
+            o.stems = stems ? exportopts::Stems::mixerTracks : exportopts::Stems::none;
+            const auto into = folder.getChildFile (at + (stems ? "-stems" : ""));
+            into.createDirectory();
+            juce::String error;
+            if (ExportJob job (song, o, into.getChildFile ("song.wav")); ! job.run ({}, error))
+            {
+                bad.add (at + ": " + error);
+                continue;
+            }
+            const auto written = into.findChildFiles (juce::File::findFiles, false);
+            if (written.size() < 3)
+                bad.add (at + (stems ? " stems" : "") + ": " + juce::String (written.size()) + " files, not 3");
+            for (const auto& f : written)
+                check (f, rate, f.hasFileExtension ("wav") ? 32 : 24, into.getFileName() + "/" + f.getFileName());
+            if (! stems)
+                highest = into.getChildFile ("song.wav");
+        }
+        // what Consolidate, Bounce to new track and Freeze write: a render at the device's rate
+        juce::String error;
+        const auto joined = folder.getChildFile (at + "-consolidated.wav");
+        if (sessionpack::renderSelection (song, rate, joined, {}, error))
+            check (joined, rate, 32, joined.getFileName());
+        else
+            bad.add (joined.getFileName() + ": " + error);
+    }
+    // a 384 kHz file opened as a sample, exported at 48 kHz
+    {
+        exportopts::Options o;
+        o.format = Format::wav;
+        o.sampleRate = 48000.0;
+        o.wavBits = 24;
+        o.dither = exportopts::DitherMode::none;
+        o.tail = exportopts::TailMode::cut;
+        const auto file = folder.getChildFile ("from-384.wav");
+        juce::String error;
+        if (ExportJob job (toneSong (highest), o, file); job.run ({}, error))
+            check (file, 48000.0, 24, "a 384 kHz sample at 48 kHz");
+        else
+            bad.add ("a 384 kHz sample: " + error);
     }
     return bad.isEmpty() ? "OK (" + juce::String (files) + " files)" : "ERROR " + bad.joinIntoString ("; ");
 }
