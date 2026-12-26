@@ -415,7 +415,13 @@ This replaces §5.6, which planned a timer on the message thread and SWELL.
   script asks for (`gfx_hz`, 30 by default, 60 at most) and pauses for at least half of what a frame cost. It compares the
   picture with the last one row by row; only changed rows are copied and painted, none when nothing moved. While the display is
   not on the screen (closed, minimised, "Sliders" chosen) it sleeps.
-- **Input** arrives in order. Mouse moves replace each other, a button going down or up is a frame of its own, so a click shorter
+- **Many displays.** Their threads run below normal priority (Linux: nice 10, JUCE's low priority does nothing there), and only a
+  few frames are computed at once (a third of the cores, 1 to 3), in turns: more windows lower the frame rate, not the room the
+  sound has. A frame at it for over half a second no longer counts. The sound and the display share one lock, the script's
+  strings; `gfx_drawstr` copies the text and draws it without the lock.
+- **Input** arrives in order. The wheel over the display is always the script's, whatever Settings › "Mouse wheel on knobs and
+  faders" says; on the slider list it needs no Ctrl while the whole list is in the window ("Never" stays never, #457).
+  Mouse moves replace each other, a button going down or up is a frame of its own, so a click shorter
   than a frame is a click. Keys go to the script and, unless it reads keys (`gfx_getchar`), on to LYNX; Esc, Space and the Ctrl /
   Cmd combinations always do.
 - **The stop.** EEL2 ends one loop after a million turns, but loops inside each other can run for hours. @gfx is compiled with a
@@ -429,7 +435,8 @@ This replaces §5.6, which planned a timer on the message thread and SWELL.
 - **Sliders moved on the display** (`slider_automate`, `sliderchange`) reach the parameters after each frame, also with no sound
   running; while a mouse button is down they are one gesture (one step to undo, one automation move).
 - **Files.** @gfx follows the same policy (§10, decision 1). A file the user drops on the display may be read by that one instance
-  until it closes; the project does not keep that. Asked for again later it is refused, and the panel names it.
+  until it closes; the project does not keep that. Asked for again later it is refused, and the panel names it. Sound files are WAV and FLAC;
+  the panel names another one a script opens (Opus, MP3 ...).
 - **Limits:** pictures 512 MB together and 64 million pixels a file, the picture 8192 pixels a side.
 - **Size:** what the script asks for (`@gfx 640 400`), at most the screen; the window can be resized. `gfx_ext_retina` scripts
   draw the display's own pixels, others are scaled.

@@ -11,17 +11,17 @@ run head "$APP"
 grep -q '^jsfx190pj=OK' "$OUT/head/report.txt"
 rc=$?
 
-# LYNX quits while a closed display still waits for a file: for ever (0), or waking up at any moment of the quit (the window
+# LYNX quits while a closed display still waits for a file: for ever (0), waking up while static data goes (-1), or waking up at any moment of the quit (the window
 # waits 250 ms for the frame, the process is gone some 60 ms later)
 quits() { # <name> <app>: how many quits went wrong
     local wrong=0 slowest=0 all=0 ms code from took
     mkdir -p "$OUT/quit-$1"
-    for ms in 0 0 $(seq 150 2 420); do
+    for ms in 0 0 -1 -1 -1 -1 -1 $(seq 150 2 420); do
         from=$(date +%s%N); rm -f "$OUT/quit-$1/report.txt"
         LYNX_JSFX_QUIT_MS=$ms timeout 10 "$2" --jsfxtest "$OUT/quit-$1" > "$OUT/quit-$1/log.txt" 2>&1; code=$?
         took=$(( ($(date +%s%N) - from) / 1000000 )); all=$((all + 1)); (( took > slowest )) && slowest=$took
         [[ $code == 0 ]] || { wrong=$((wrong + 1)); echo "quit $1 $ms: exit $code after $took ms, $(cat "$OUT/quit-$1/report.txt" 2> /dev/null)" >> "$OUT/summary.txt"; }
-        [[ $code == 0 ]] || cp "$OUT/quit-$1/log.txt" "$OUT/quit-$1/log-$ms.txt"
+        [[ $code == 0 ]] || cp "$OUT/quit-$1/log.txt" "$OUT/quit-$1/log$ms.txt"
     done
     echo "quit $1: $wrong of $all went wrong, the slowest $slowest ms" | tee -a "$OUT/summary.txt"
     return "$(( wrong > 0 ))"

@@ -200,7 +200,7 @@ public:
         static Turns turns;
         return turns;
     }
-    const int atOnce = juce::jlimit (1, 3, juce::SystemStats::getNumPhysicalCpus() / 4);
+    const int atOnce = juce::jlimit (1, 3, juce::SystemStats::getNumPhysicalCpus() / 3);
 
 private:
     static constexpr double overtakenAfter = 500.0; // ms

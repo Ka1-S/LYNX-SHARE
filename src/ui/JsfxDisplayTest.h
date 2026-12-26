@@ -18,7 +18,7 @@ juce::String jsfxDisplayTest (const juce::File& folder); // "OK ..." or "ERROR .
 // =silent: the pictures without the test tone.
 juce::StringArray jsfxDisplayShots (const juce::File& list, const juce::File& folder);
 
-// LYNX --jsfxtest <folder> with LYNX_JSFX_QUIT_MS=<n>: a display that waits n ms (0: for ever) for a file is closed after a
+// LYNX --jsfxtest <folder> with LYNX_JSFX_QUIT_MS=<n>: a display that waits n ms (0: for ever, below 0: until static data goes) for a file is closed after a
 // moment and left behind; LYNX quits after that. "OK ..." when it was left behind.
 juce::String jsfxDisplayLeftWaiting (const juce::File& folder, int ms);
 } // namespace lynx

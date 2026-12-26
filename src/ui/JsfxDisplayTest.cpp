@@ -449,7 +449,7 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
         expect (*l.panel, "a long list", knobwheel::withCtrl, plain, "stays, scrolls");
         expect (*l.panel, "a long list", knobwheel::withCtrl, ctrl, "turns");
         expect (*l.panel, "a long list", knobwheel::never, plain, "stays, scrolls");
-        expect (*l.panel, "a long list", knobwheel::never, ctrl, "stays, scrolls");
+        expect (*l.panel, "a long list", knobwheel::never, ctrl, "stays"); // (a list does not scroll while Ctrl is down)
     }
 
     // 7. a display that never ends: stopped, the sound untouched, nothing locked
@@ -940,8 +940,24 @@ h = file_open("b.txt"); h > 0 ? file_close(h);
 i = 0; loop(1500, gfx_x = 0; gfx_y = 0; gfx_setfont(3, i & 1 ? "Times New Roman" : "Arial", 8 + i % 90, i & 2 ? 'i' : 0); gfx_drawstr("three"); i += 1);
 )";
     static std::atomic<bool> waiting { false };
-    jsfx::fileHookForTest() = [ms] {
-        if (! waiting.exchange (true)) // (the first file only)
+    auto& hook = jsfx::fileHookForTest(); // (made before the next one: gone after it)
+    // ms < 0: it wakes up at the worst moment, when the process already takes its static data down
+    struct AtTheEnd
+    {
+        ~AtTheEnd()
+        {
+            go.signal();
+            juce::Thread::sleep (700);
+        }
+        juce::WaitableEvent go { true };
+    };
+    static AtTheEnd end;
+    hook = [ms] {
+        if (waiting.exchange (true)) // (the first file only)
+            return;
+        if (ms < 0)
+            end.go.wait();
+        else
             juce::Thread::sleep (ms > 0 ? ms : 3600000);
     };
     try
