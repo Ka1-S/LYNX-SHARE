@@ -1850,6 +1850,36 @@ public:
         return places;
     }
 
+    // (checks, round 192c: ChannelSettings.h)
+    std::vector<ChannelPageItem> itemsShown() const
+    {
+        static const char* const types[] = { "section", "label", "knob", "hslider", "vslider", "radio", "tabs", "toggle", "stepper", "display", "value", "menu" };
+        std::vector<ChannelPageItem> shown;
+        if (layout != nullptr)
+            for (const auto& item : layout->items)
+                if (conditionHolds (item))
+                    shown.push_back ({ (int) (&item - layout->items.data()),
+                                       juce::String (types[(int) item.type]) + " " + juce::String (item.label != nullptr && *item.label != 0 ? item.label : item.param != nullptr ? item.param : item.display != nullptr ? item.display : ""),
+                                       layoutRect (item).getSmallestIntegerContainer() });
+        return shown;
+    }
+    std::vector<std::pair<juce::String, float>> itemStates() const
+    {
+        std::vector<std::pair<juce::String, float>> states;
+        const auto add = [&states] (const char* param, float lo, float hi) {
+            if (param == nullptr)
+                return;
+            const std::pair<juce::String, float> state (param, 0.5f * (juce::jmax (0.0f, lo) + juce::jmin (1.0f, hi)));
+            if (std::find (states.begin(), states.end(), state) == states.end())
+                states.push_back (state);
+        };
+        if (layout != nullptr)
+            for (const auto& item : layout->items)
+                add (item.whenParam, item.whenMin, item.whenMax), add (item.when2Param, item.when2Min, item.when2Max), add (item.when3Param, item.when3Min, item.when3Max);
+        return states;
+    }
+    int itemCount() const { return layout != nullptr ? (int) layout->items.size() : 0; }
+
     // a knob of a designed page has a new value: only what shows it is painted again
     void valueMoved (const juce::Slider& k)
     {
@@ -2527,7 +2557,7 @@ public:
             const auto r = layoutRect (item);
             // round 170j: a partial repaint (the art's petals) draws only the items it touches (captions may hang
             // up to ~26 units past an item's sides)
-            if (givesFont[(std::size_t) (&item - layout->items.data())] == 0
+            if ((givesFont[(std::size_t) (&item - layout->items.data())] == 0 || channelPageSkipsFonts())
                 && ! g.clipRegionIntersects (r.expanded (32.0f * f, 8.0f * f).getSmallestIntegerContainer())
                 && ! g.clipRegionIntersects (litRect (item).getSmallestIntegerContainer())) // (round 192c: nor a neighbour's light)
                 continue;
@@ -10619,6 +10649,37 @@ std::optional<juce::RectangleList<int>> channelPagePlaces (juce::Component& page
 {
     const auto* panel = dynamic_cast<const ModelPanel*> (&page);
     return panel != nullptr ? panel->placesOf (param) : std::nullopt;
+}
+
+bool& channelPageSkipsFonts() noexcept
+{
+    static bool on = false;
+    return on;
+}
+std::vector<ChannelPageItem> channelPageItems (juce::Component& page)
+{
+    const auto* panel = dynamic_cast<const ModelPanel*> (&page);
+    return panel != nullptr ? panel->itemsShown() : std::vector<ChannelPageItem>();
+}
+int channelPageItemCount (juce::Component& page)
+{
+    const auto* panel = dynamic_cast<const ModelPanel*> (&page);
+    return panel != nullptr ? panel->itemCount() : 0;
+}
+int channelPageTabs (juce::Component& page)
+{
+    const auto* panel = dynamic_cast<const ModelPanel*> (&page);
+    return panel != nullptr ? panel->pageCount() : 0;
+}
+void showChannelPageTab (juce::Component& page, int tab)
+{
+    if (auto* panel = dynamic_cast<ModelPanel*> (&page))
+        panel->showPage (tab);
+}
+std::vector<std::pair<juce::String, float>> channelPageStates (juce::Component& page)
+{
+    const auto* panel = dynamic_cast<const ModelPanel*> (&page);
+    return panel != nullptr ? panel->itemStates() : std::vector<std::pair<juce::String, float>>();
 }
 
 std::unique_ptr<juce::Component> makeChannelFrame (AudioEngine& engine, int channel, int tab)

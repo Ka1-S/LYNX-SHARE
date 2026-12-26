@@ -1740,6 +1740,8 @@
             result = repeats;
         if (const auto outside = pageOutside192cCheck (log, false); outside != "OK" && result == "OK")
             result = outside;
+        if (const auto alone = pageItems192cCheck (log, false); alone != "OK" && result == "OK")
+            result = alone;
         if (const auto outlines = outlines192cCheck (log); outlines != "OK" && result == "OK")
             result = outlines;
         return result;
@@ -2615,6 +2617,99 @@
         const bool ok = bad.isEmpty() && pages >= 35 && tried > 500;
         log << (ok ? "ok   " : "FAIL ") << "16 " << pages << " pages, " << tried << " values: what is painted again gives the whole page's picture, but for the painted places' outermost columns (" << whole << " paint all of it)  [" << juce::String ((juce::Time::getMillisecondCounter() - started) / 1000.0, 1) << " s] [" << bad.joinIntoString ("; ") << "]\n";
         return ok ? "OK" : "ERROR 16 a part of a page is not painted again: " + bad.joinIntoString ("; ");
+    }
+
+    // Every item of every designed page, its own area painted alone over the finished picture: nothing may change (cut192c's
+    // rule), whatever the reason would be. An item that draws with the font or the clip another one left shows here, and so
+    // does a neighbour's light cut off. On each of the page's tabs (GMS's effects), and with every value that makes items come
+    // and go. `everything`: once more with the fonts' rule off, where wrong words have to be seen (else the check sees nothing)
+    juce::String pageItems192cCheck (juce::String& log, bool everything)
+    {
+        using namespace lynx;
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        const skin::ScopedStretchPicturesFrozen frozen;
+        const auto started = juce::Time::getMillisecondCounter();
+        juce::StringArray bad, unseen;
+        int pages = 0, painted = 0, views = 0, most = 0, mostColumn = 0, withoutRule = 0;
+        AudioEngine lister (false);
+        for (const auto& entry : generators::entries (lister))
+        {
+            if (entry.kind == InstrumentKind::plugin)
+                continue;
+            const auto channel = entry.make();
+            if (! channel || ! hasChannelSettings (channel->instrument) || channel->instrument == InstrumentKind::patcher)
+                continue;
+            AudioEngine engine (false);
+            Song song;
+            song.mixer = Song::defaultMixer (2);
+            song.channels.push_back (*channel);
+            song.patterns.emplace_back();
+            engine.setSong (std::move (song));
+            engine.dispatchPendingMessages();
+            auto frame = makeChannelFrame (engine, 0, 0);
+            frame->setVisible (true);
+            auto* page = designedPage192c (*frame);
+            if (page == nullptr || channelPageItemCount (*page) == 0)
+                continue;
+            ++pages;
+            std::set<int> seen;
+            int pageBad = 0, pageViews = 0;
+            // the items not looked at yet (all of them when the tab changed)
+            const auto look = [&] (const juce::String& view, bool all) {
+                auto items = channelPageItems (*page);
+                if (! all)
+                    items.erase (std::remove_if (items.begin(), items.end(), [&seen] (const ChannelPageItem& i) { return seen.count (i.index) != 0; }), items.end());
+                if (items.empty())
+                    return;
+                ++pageViews;
+                pagePicture192c (*page, nullptr, nullptr); // (the kept pictures are made)
+                const auto whole = pagePicture192c (*page, nullptr, nullptr);
+                for (const auto& item : items)
+                {
+                    seen.insert (item.index);
+                    const juce::RectangleList<int> area (item.area.getIntersection (page->getLocalBounds()));
+                    if (area.isEmpty())
+                        continue;
+                    ++painted;
+                    const auto cut = cut192c (pagePicture192c (*page, &whole, &area), whole, area);
+                    most = juce::jmax (most, cut.elsewhere), mostColumn = juce::jmax (mostColumn, cut.column);
+                    if (cut.wrong() && ++pageBad <= 8)
+                        bad.add (juce::String (entry.label) + view + " " + item.name + ": " + cut.text());
+                    if (everything)
+                    {
+                        channelPageSkipsFonts() = true;
+                        withoutRule += cut192c (pagePicture192c (*page, &whole, &area), whole, area).wrong() ? 1 : 0;
+                        channelPageSkipsFonts() = false;
+                    }
+                }
+            };
+            const auto tabs = channelPageTabs (*page);
+            for (int tab = 0; tab < juce::jmax (1, tabs); ++tab)
+            {
+                if (tabs > 0)
+                    showChannelPageTab (*page, tab);
+                look (tabs > 0 ? " tab " + juce::String (tab) : juce::String(), true);
+                for (const auto& [param, value] : channelPageStates (*page))
+                    for (auto* child : page->getChildren())
+                        if (auto* slider = dynamic_cast<juce::Slider*> (child); slider != nullptr && slider->getName() == param)
+                        {
+                            slider->setValue (slider->getMinimum() + (double) value * (slider->getMaximum() - slider->getMinimum()), juce::sendNotificationSync);
+                            engine.dispatchPendingMessages();
+                            look (" with " + param + " " + slider->getTextFromValue (slider->getValue()), false);
+                            break;
+                        }
+            }
+            if (const auto left = channelPageItemCount (*page) - (int) seen.size(); left > 0)
+                unseen.add (juce::String (entry.label) + " " + juce::String (left));
+            views += pageViews;
+            if (everything)
+                log << "     " << entry.label << ": " << (int) seen.size() << " of " << channelPageItemCount (*page) << " items in " << pageViews << " views, " << pageBad << " differ\n";
+        }
+        const bool ok = bad.isEmpty() && pages >= 35 && painted > 2000 && (! everything || withoutRule > 0);
+        log << (ok ? "ok   " : "FAIL ") << "20 " << pages << " pages, " << views << " views: each of " << painted << " areas painted alone gives the whole page's picture, at most " << most << " of 255, " << mostColumn
+            << " in an outermost column" << (everything ? " (without the fonts' rule: " + juce::String (withoutRule) + " wrong)" : juce::String()) << "; items never shown: " << (unseen.isEmpty() ? juce::String ("none") : unseen.joinIntoString (", "))
+            << "  [" << juce::String ((juce::Time::getMillisecondCounter() - started) / 1000.0, 1) << " s] [" << bad.joinIntoString ("; ") << "]\n";
+        return ok ? "OK" : "ERROR 20 an item painted alone looks different: " + bad.joinIntoString ("; ");
     }
 
     static juce::Component* designedPage192c (juce::Component& c)

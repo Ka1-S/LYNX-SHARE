@@ -79,6 +79,21 @@ std::unique_ptr<juce::Component> makeChannelFrame (AudioEngine& engine, int chan
 // Round 192c (checks): what the designed page `page` (the component with demo::ParamSource) paints again when the value of
 // `param` changes, besides the parameter's own knob; none: all of it
 std::optional<juce::RectangleList<int>> channelPagePlaces (juce::Component& page, const juce::String& param);
+// (checks) the items that a designed page shows now, each with its own area; its pages (0: it has none), and one of them
+// shown; the parameters that make items come and go, each with a value (0..1) inside every such range
+struct ChannelPageItem
+{
+    int index = 0; // in the page's layout
+    juce::String name;
+    juce::Rectangle<int> area;
+};
+std::vector<ChannelPageItem> channelPageItems (juce::Component& page);
+int channelPageItemCount (juce::Component& page);
+int channelPageTabs (juce::Component& page);
+void showChannelPageTab (juce::Component& page, int tab);
+std::vector<std::pair<juce::String, float>> channelPageStates (juce::Component& page);
+// (checks) true: a partial repaint skips the items that others take their font from, as it did before round 192c
+bool& channelPageSkipsFonts() noexcept;
 // the height of that window's channel header (tabs, pan / volume / pitch...) above the instrument's pages
 int channelFrameHeaderHeight() noexcept;
 // Round 190in (design190ia FW-7): FL's ON / PAN / VOL / PITCH / RANGE / TRACK strip of channel `channel` (the right part
