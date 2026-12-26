@@ -143,9 +143,10 @@
                 if (interested)
                     wave->filesDropped ({ copy.getFullPathName() }, 5, 5);
                 offline.dispatchPendingMessages();
-                const auto song = offline.getSong();
+                const auto state = offline.getSong().channels[0].modelParams; // (empty while every setting is Helix's own)
+                const auto at = (std::size_t) (wt::ext2Base + wt::ext2::userTable);
                 check ("a damaged WAV dropped on Helix's wave display is refused",
-                       interested && song.channels[0].modelParams[(std::size_t) (wt::ext2Base + wt::ext2::userTable)] == 0.0f);
+                       interested && (state.size() <= at || state[at] == 0.0f));
                 check ("a damaged WAV as a metronome sound: LYNX's own click", written && ! Metronome::loadSounds (folder)[0].fromFl);
                 folder.deleteRecursively();
             }
