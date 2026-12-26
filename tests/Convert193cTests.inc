@@ -129,3 +129,115 @@ TEST (convert193c_a_rate_change_in_blocks)
     CHECK (resampled ({ 0.5f }, 44100, 48000, { 1 }).size() == 1);
     CHECK (resampled ({}, 44100, 48000, { 1 }).empty());
 }
+
+#include "core/AudioTags.h"
+
+namespace convert193c
+{
+inline lynx::soundstream::Input bytesIn (const std::vector<std::uint8_t>& b)
+{
+    return { b.size(), [&b] (std::uint64_t at, void* into, std::size_t n) -> std::size_t {
+                if (at >= b.size())
+                    return 0;
+                n = std::min<std::size_t> (n, b.size() - (std::size_t) at);
+                std::copy_n (b.begin() + (std::ptrdiff_t) at, n, (std::uint8_t*) into);
+                return n;
+            } };
+}
+inline std::vector<std::uint8_t> joined (std::initializer_list<std::vector<std::uint8_t>> parts)
+{
+    std::vector<std::uint8_t> out;
+    for (const auto& p : parts)
+        out.insert (out.end(), p.begin(), p.end());
+    return out;
+}
+inline std::vector<std::uint8_t> chars (const std::string& s) { return { s.begin(), s.end() }; }
+inline bool sameText (const lynx::audiotags::Tags& a, const lynx::audiotags::Tags& b)
+{
+    return a.title == b.title && a.artist == b.artist && a.album == b.album && a.comment == b.comment && a.genre == b.genre && a.date == b.date && a.track == b.track;
+}
+inline lynx::audiotags::Tags sampleTags()
+{
+    lynx::audiotags::Tags t;
+    t.title = "\xe3\x82\xb7\xe3\x83\xb3\xe3\x83\x90\xe3\x83\xab \xf0\x9f\xa5\x81"; // (Japanese, and a character past 16 bits)
+    t.artist = "J\xc3\xb6rg";
+    t.album = "Room";
+    t.comment = "second take";
+    t.genre = "Rock";
+    t.date = "2026";
+    t.track = "7";
+    t.marks = { { 100, 100, "Hit" }, { 2000, 3000, "Verse" }, { 4000, 4000, "" } };
+    t.loopStart = 500;
+    t.loopEnd = 4500;
+    t.rootKey = 57;
+    return t;
+}
+} // namespace convert193c
+
+TEST (convert193c_tags_markers_and_loops_go_along)
+{
+    using namespace lynx::audiotags;
+    using namespace convert193c;
+    const auto t = sampleTags();
+    // WAV
+    const auto wav = read (bytesIn (joined ({ chars ("RIFF....WAVE"), chars ("data"), { 4, 0, 0, 0, 1, 2, 3, 4 }, wavChunks (t, 44100) })));
+    CHECK (sameText (wav, t) && wav.marks == t.marks);
+    CHECK (wav.loopStart == 500 && wav.loopEnd == 4500 && wav.rootKey == 57);
+    // AIFF: a region's end is a marker of its own
+    const auto aiff = read (bytesIn (joined ({ chars ("FORM....AIFF"), aiffChunks (t) })));
+    CHECK (sameText (aiff, t));
+    CHECK (aiff.marks.size() == 4 && aiff.marks[0] == t.marks[0] && aiff.marks[1].start == 2000 && aiff.marks[2].start == 3000 && aiff.marks[3].start == 4000);
+    CHECK (aiff.loopStart == 500 && aiff.loopEnd == 4500 && aiff.rootKey == 57);
+    // MP3, FLAC (also behind an ID3 tag, as some programs write it)
+    CHECK (sameText (read (bytesIn (joined ({ id3 (t), std::vector<std::uint8_t> (200, 0) }))), t));
+    const auto block = vorbisComment (t, "LYNX SHARE");
+    const auto flac = joined ({ chars ("fLaC"), { 0x84, (std::uint8_t) (block.size() >> 16), (std::uint8_t) (block.size() >> 8), (std::uint8_t) block.size() }, block });
+    CHECK (sameText (read (bytesIn (flac)), t));
+    CHECK (read (bytesIn (joined ({ id3 (t), flac }))).title == t.title);
+    // nothing in, nothing out
+    CHECK (wavChunks ({}, 44100).empty() && aiffChunks ({}).empty() && id3 ({}).empty());
+    CHECK (! read (bytesIn (std::vector<std::uint8_t> (300, 0))).any());
+}
+
+TEST (convert193c_markers_move_with_the_sound)
+{
+    using namespace lynx::audiotags;
+    auto t = convert193c::sampleTags();
+    moveTo (t, 0, 44100, 88200, 10000);
+    CHECK (t.marks.size() == 3 && t.marks[0].start == 200 && t.marks[1].start == 4000 && t.marks[1].end == 6000 && t.loopStart == 1000 && t.loopEnd == 9000);
+    // 1000 frames cut from the start, the end at 2500: the first marker, the last one and the loop are gone, the region is cut
+    t = convert193c::sampleTags();
+    moveTo (t, 1000, 44100, 44100, 1500);
+    CHECK (t.marks.size() == 1 && t.marks[0].start == 1000 && t.marks[0].end == 1500 && ! t.loops());
+}
+
+TEST (convert193c_damaged_tags_are_no_trouble)
+{
+    using namespace lynx::audiotags;
+    using namespace convert193c;
+    const auto t = sampleTags();
+    const auto block = vorbisComment (t, "x");
+    const std::vector<std::vector<std::uint8_t>> files {
+        joined ({ chars ("RIFF....WAVE"), wavChunks (t, 44100) }), joined ({ chars ("FORM....AIFF"), aiffChunks (t) }), joined ({ id3 (t), std::vector<std::uint8_t> (200, 0) }),
+        joined ({ chars ("fLaC"), { 0x84, 0, (std::uint8_t) (block.size() >> 8), (std::uint8_t) block.size() }, block })
+    };
+    std::uint32_t seed = 7;
+    const auto next = [&seed] { return (seed = seed * 1664525u + 1013904223u) >> 8; };
+    std::size_t seen = 0;
+    for (const auto& file : files)
+    {
+        for (std::size_t n = 0; n < file.size(); n += 3) // cut anywhere
+            seen += read (bytesIn (std::vector<std::uint8_t> (file.begin(), file.begin() + (std::ptrdiff_t) n))).marks.size();
+        for (int i = 0; i < 3000; ++i) // bytes changed anywhere
+        {
+            auto b = file;
+            for (int k = 0; k < 3; ++k)
+                b[12 + next() % (b.size() - 12)] = (std::uint8_t) (next() % 4 == 0 ? 255 : next());
+            auto r = read (bytesIn (b));
+            moveTo (r, 10, 44100, 48000, 5000);
+            for (const auto& m : r.marks)
+                CHECK (m.start >= 0 && m.end >= m.start && m.end <= 5000);
+        }
+    }
+    CHECK (seen > 0);
+}

@@ -28,7 +28,12 @@ struct Settings
 {
     // the format and its quality, as the Export window's: format, mp3Kbps / mp3Vbr, oggKbps, flacLevel, aacKbps, dither.
     // Its bit depths and sample rate are not read: `bits` and `rate` below say them, 0 = as each source file.
-    exportopts::Options out;
+    // Dither is on here (it only touches files that lose bits or whose sound is changed).
+    exportopts::Options out = [] {
+        exportopts::Options o;
+        o.dither = exportopts::DitherMode::tpdf;
+        return o;
+    }();
     int bits = 0;     // WAV 16 / 24 / 32 (float), FLAC and AIFF 16 / 24; 0 = as the source
     int rate = 0;     // Hz; 0 = as the source
     int channels = 0; // 0 = as the source, 1 = mono, 2 = stereo

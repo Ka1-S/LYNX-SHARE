@@ -31,8 +31,11 @@
         };
         auto listed = work, over = work;
         for (auto& r : listed)
+        {
+            r.target = r.target.replace (".flac", ".mp3");
             if (r.state != State::failed)
                 r.state = State::waiting;
+        }
         for (auto& r : over)
             if (r.state != State::failed)
                 r.state = State::done;

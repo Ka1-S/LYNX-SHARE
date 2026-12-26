@@ -52,7 +52,7 @@ public:
         };
         toggle (subfolders, tr ("With subfolders"), tr ("An added folder also brings the audio files of the folders inside it"), "subfolders");
         toggle (beside, tr ("Next to each source file"), {}, "beside");
-        toggle (inFolder, tr ("Into one folder:"), {}, "inFolder");
+        toggle (inFolder, tr ("Into one folder"), {}, "inFolder");
         beside.setRadioGroupId (5481, juce::dontSendNotification);
         inFolder.setRadioGroupId (5481, juce::dontSendNotification);
         toggle (keepFolders, tr ("Make the same subfolders there"), tr ("Files from an added folder keep their place below it"), "keepFolders");
@@ -61,6 +61,7 @@ public:
         auto combo = [this] (juce::Label& label, const juce::String& text, juce::ComboBox& box, const juce::StringArray& items, const juce::String& tip, const char* id) {
             settingsui::styleLabel (label, text);
             label.setMinimumHorizontalScale (1.0f);
+            label.setBorderSize ({ 1, 0, 1, 5 }); // (its text starts where the controls do)
             addAndMakeVisible (label);
             if (! items.isEmpty())
                 box.addItemList (items, 1);
@@ -96,6 +97,7 @@ public:
         combo (fadeLabel, tr ("Fade in and out"), fade, { tr ("Off"), "5 ms", "20 ms", "100 ms", "1 s", "3 s" }, {}, "fade");
 
         settingsui::styleLabel (nameLabel, tr ("File name"));
+        nameLabel.setBorderSize ({ 1, 0, 1, 5 });
         addAndMakeVisible (nameLabel);
         for (auto* e : { &name, &folder })
         {
@@ -107,11 +109,13 @@ public:
         {
             l->setFont (theme::font (theme::type::body, true));
             l->setColour (juce::Label::textColourId, theme::colour::textPrimary);
+            l->setBorderSize ({ 1, 0, 1, 5 });
             addAndMakeVisible (*l);
         }
-        formatTitle.setText (tr ("Format"), juce::dontSendNotification);
+        formatTitle.setText (tr ("Convert to"), juce::dontSendNotification);
         placeTitle.setText (tr ("Save to"), juce::dontSendNotification);
         soundTitle.setText (tr ("Sound"), juce::dontSendNotification);
+        status.setBorderSize ({ 1, 0, 1, 5 });
         status.setFont (bodyFont());
         status.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         addAndMakeVisible (status);
@@ -122,7 +126,7 @@ public:
         list.setColour (juce::ListBox::backgroundColourId, theme::colour::bg0);
         list.setComponentID ("convert.list");
         addAndMakeVisible (list);
-        setSize (920, 640);
+        setSize (920, 660);
     }
 
     void show (std::vector<Row> r, const Settings& s, bool isRunning)
@@ -153,7 +157,7 @@ public:
         for (const auto x : dividers)
             g.fillRect (x, dividerTop, 1, dividerBottom - dividerTop);
         g.fillRect (0, footerTop, getWidth(), 1);
-        if (running || finished() > 0)
+        if (running || over())
         {
             // the whole list's progress
             g.setColour (theme::colour::bg0);
@@ -205,7 +209,7 @@ public:
         put (foot, go, juce::jmax (120, fit (go)), true);
         put (foot, cancel, fit (cancel), true);
         put (foot, openFolder, fit (openFolder), true);
-        if (running || finished() > 0)
+        if (running || over())
         {
             bar = foot.removeFromBottom (6).withTrimmedRight (12);
             foot.removeFromBottom (2);
@@ -213,7 +217,7 @@ public:
         status.setBounds (foot);
 
         // the choices: three columns
-        auto area = r.removeFromBottom (7 * rowStep + 14).reduced (14, 0);
+        auto area = r.removeFromBottom (8 * rowStep + 14).reduced (14, 0);
         area.removeFromBottom (10);
         auto presetRow = area.removeFromTop (rowHeight);
         area.removeFromTop (rowStep - rowHeight + 4);
@@ -253,8 +257,8 @@ public:
         placeTitle.setBounds (line (b));
         beside.setBounds (line (b));
         {
-            auto l = line (b);
-            inFolder.setBounds (l.removeFromLeft (juce::jmin (fitToggle (inFolder), l.getWidth() / 2)));
+            inFolder.setBounds (line (b));
+            auto l = line (b).withTrimmedLeft (22);
             const auto w = juce::jmin (fit (chooseFolder), l.getWidth() / 2);
             chooseFolder.setBounds (l.removeFromRight (w));
             l.removeFromRight (6);
@@ -278,7 +282,7 @@ public:
         auto top = r.removeFromTop (28);
         put (top, addFiles, fit (addFiles));
         put (top, addFolder, fit (addFolder));
-        put (top, subfolders, fitToggle (subfolders));
+        put (top, subfolders, juce::jmin (fitToggle (subfolders), top.getWidth()));
         put (top, clear, fit (clear), true);
         put (top, remove, fit (remove), true);
         r.removeFromTop (8);
@@ -305,6 +309,7 @@ private:
     {
         return (int) std::count_if (rows.begin(), rows.end(), [] (const Row& r) { return r.state != State::waiting && r.state != State::running; });
     }
+    bool over() const { return ! running && ! rows.empty() && finished() == (int) rows.size(); }
     float overall() const
     {
         auto sum = 0.0f;
@@ -362,20 +367,25 @@ private:
         fade.setSelectedId (1, quiet);
         details.setToggleState (settings.details, quiet);
 
-        const auto any = ! rows.empty(), over = ! running && any && finished() == (int) rows.size();
+        const auto any = ! rows.empty(), finishedAll = over();
+        if (running) // (the choices were taken when the work began)
+            for (juce::Component* c : { (juce::Component*) &format, (juce::Component*) &quality, (juce::Component*) &rate, (juce::Component*) &channels, (juce::Component*) &dither, (juce::Component*) &beside,
+                                        (juce::Component*) &inFolder, (juce::Component*) &folder, (juce::Component*) &chooseFolder, (juce::Component*) &keepFolders, (juce::Component*) &name,
+                                        (juce::Component*) &taken, (juce::Component*) &level, (juce::Component*) &silence, (juce::Component*) &fade, (juce::Component*) &details })
+                c->setEnabled (false);
         for (juce::Component* c : { (juce::Component*) &addFiles, (juce::Component*) &addFolder, (juce::Component*) &subfolders, (juce::Component*) &presets, (juce::Component*) &savePreset })
             c->setEnabled (! running);
         clear.setEnabled (any && ! running);
         remove.setEnabled (any && ! running && list.getNumSelectedRows() > 0);
         deletePreset.setEnabled (false);
         cancel.setVisible (running);
-        openFolder.setVisible (over);
-        go.setEnabled (any && ! running && ! over);
+        openFolder.setVisible (finishedAll);
+        go.setEnabled (any && ! running && ! finishedAll);
         go.setColour (juce::TextButton::buttonColourId, theme::colour::accent);
         go.setColour (juce::TextButton::textColourOffId, theme::colour::onAccent);
 
         juce::String s;
-        if (running || over)
+        if (running || finishedAll)
         {
             s = tr ("{0} of {1} files", { juce::String (finished()), juce::String ((int) rows.size()) });
             if (const auto bad = std::count_if (rows.begin(), rows.end(), [] (const Row& r) { return r.state == State::failed; }); bad > 0)
@@ -452,6 +462,10 @@ private:
                 g.drawText (r.target + (r.note.isNotEmpty() ? "  (" + r.note + ")" : juce::String()), last, juce::Justification::centredLeft, true);
                 break;
             }
+            case State::cancelled:
+                g.setColour (theme::colour::textDisabled);
+                g.drawText (tr ("Cancelled"), last, juce::Justification::centredLeft, true);
+                break;
             case State::skipped:
             case State::failed:
                 g.setColour (theme::colour::warning);

@@ -137,9 +137,15 @@ public:
     // more); createReader cuts a header's claimed length to it. Public for the checks.
     static juce::int64 framesFileCanHold (const juce::File& file, const juce::AudioFormatReader& reader);
 
+    // Round 193c (issue #548): a reader for the batch converter (engine/AudioConvert): an MP3 without the encoder's
+    // padding, and with every channel of a surround file instead of its stereo downmix.
+    std::unique_ptr<juce::AudioFormatReader> openEveryChannel (const juce::File& file) { return createReader (file, true, false); }
+    std::unique_ptr<juce::AudioFormatReader> openStereo (const juce::File& file) { return createReader (file, true); }
+
 private:
-    // `gaplessMp3` (round 190yw): an MP3 file is decoded with mp3::Timing::gapless (a name from samplePlayKey)
-    std::unique_ptr<juce::AudioFormatReader> createReader (const juce::File& file, bool gaplessMp3 = false);
+    // `gaplessMp3` (round 190yw): an MP3 file is decoded with mp3::Timing::gapless (a name from samplePlayKey);
+    // `downmix` (round 193c): more than two channels come as their stereo downmix, as everywhere in a project
+    std::unique_ptr<juce::AudioFormatReader> createReader (const juce::File& file, bool gaplessMp3 = false, bool downmix = true);
     std::shared_ptr<const SampleData> loadStreamed (const juce::File& file, juce::AudioFormatReader& reader);
     std::shared_ptr<const SampleData> decode (const juce::String& path, bool mapped = false);
     std::shared_ptr<const SampleData> loadVia (const juce::String& path, bool mapped);
