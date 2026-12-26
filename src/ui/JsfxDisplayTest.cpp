@@ -561,6 +561,56 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
         require (s.display == nullptr && jsfxPanelRowsShown (*s.panel) == 1 && jsfxPanelNote (*s.panel).isNotEmpty(), "a broken display: its slider and the reason");
     }
 
+   #if JUCE_WINDOWS
+    // 8b. a real window: under another one the display draws nothing, also when it opens there, and goes on once it is free
+    {
+        struct Cover final : juce::Component
+        {
+            Cover() { setOpaque (true); }
+            void paint (juce::Graphics& g) override { g.fillAll (juce::Colours::darkgrey); }
+        };
+        const auto run = [] (int ms) {
+            for (const auto from = juce::Time::getMillisecondCounter(); juce::Time::getMillisecondCounter() - from < (std::uint32_t) ms;)
+            {
+                for (int m = 0; m < 1000 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++m) {}
+                juce::Thread::sleep (4);
+            }
+        };
+        auto s = load (temp.getChildFile ("lynx_test_covered.jsfx"), "desc:LYNX test - covered\n@gfx 200 100\nseen += 1;\n");
+        s.panel.reset (s.plugin->createEditor());
+        s.display = jsfxPanelDisplay (*s.panel);
+        require (s.display != nullptr, "no display to cover");
+        Cover cover;
+        for (juce::Component* c : { (juce::Component*) s.panel.get(), (juce::Component*) &cover })
+        {
+            c->setAlwaysOnTop (true); // (nothing of the machine's own in between)
+            c->setTopLeftPosition (120, 120);
+        }
+        cover.setBounds (60, 60, s.panel->getWidth() + 120, s.panel->getHeight() + 120);
+        const auto framesIn = [&] (int ms) {
+            const auto before = s.display->status().frames;
+            run (ms);
+            return s.display->status().frames - before;
+        };
+        cover.addToDesktop (0);
+        s.panel->addToDesktop (0);
+        s.panel->setVisible (true);
+        cover.setVisible (true);
+        cover.toFront (false);
+        run (600);
+        const auto under = framesIn (1000);
+        cover.setVisible (false);
+        run (600);
+        const auto open = framesIn (1000);
+        cover.setVisible (true);
+        cover.toFront (false);
+        run (600);
+        const auto again = framesIn (1000);
+        require (under == 0 && open >= 5 && again == 0,
+                 "a covered display: " + juce::String (under) + " frames under a window, " + juce::String (open) + " free, " + juce::String (again) + " covered again");
+    }
+   #endif
+
     // 9. pictures: 512 MB together, and damaged or oversized files are refused
     {
         // (the folder is the open project's here, or the script could not read there at all: good.png proves it can)

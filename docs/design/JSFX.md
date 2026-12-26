@@ -414,7 +414,7 @@ This replaces §5.6, which planned a timer on the message thread and SWELL.
 - **A thread of its own for each open display.** The heaviest scripts take 20 to 50 ms a frame. The thread draws at the rate the
   script asks for (`gfx_hz`, 30 by default as in REAPER, 60 or the screen's rate at most) and pauses for at least half of what a frame cost. It compares the
   picture with the last one row by row; only changed rows are copied and painted, none when nothing moved. While the display is
-  not on the screen (closed, minimised, "Sliders" chosen) it sleeps.
+  not on the screen (closed, minimised, "Sliders" chosen, on Windows and macOS also wholly covered) it sleeps.
 - **Many displays.** Their threads run below normal priority (Linux: nice 10, JUCE's low priority does nothing there), and only a
   few frames are computed at once (a third of the cores, 1 to 3), in turns: more windows lower the frame rate, not the room the
   sound has. A frame at it for over half a second no longer counts. The sound and the display share one lock, the script's

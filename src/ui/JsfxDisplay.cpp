@@ -26,6 +26,10 @@
 #include "engine/OwnActivity.h"
 #include "engine/SafeText.h"
 #include "ui/I18n.h"
+#if JUCE_MAC
+ #include "ui/MotionOverlayMac.h"
+#endif
+#include "ui/NativeChild.h"
 #include "ui/Theme.h"
 
 namespace lynx
@@ -539,7 +543,13 @@ private:
         if (! isShowing())
             return false;
         const auto* peer = getPeer();
-        return peer != nullptr && ! peer->isMinimised();
+        if (peer == nullptr || peer->isMinimised())
+            return false;
+       #if JUCE_MAC
+        return ! ui::maclayer::windowCovered (peer->getNativeHandle());
+       #else
+        return ! nativechild::coveredBySiblingWindows (*this); // (Windows; elsewhere nothing tells)
+       #endif
     }
     void updateActive()
     {
@@ -550,9 +560,10 @@ private:
             if (const auto* screen = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds()))
                 if (const auto hz = screen->verticalFrequencyHz.value_or (0.0); hz >= 20.0)
                     screenRate.store (hz);
-        if (now && ! isTimerRunning())
+        const auto showing = forced || isShowing(); // (covered or minimised: the timer sees when that ends)
+        if (showing && ! isTimerRunning())
             startTimerHz (5);
-        else if (! now && ! forced && ! isShowing())
+        else if (! showing)
             stopTimer();
         if (active.exchange (now) != now && now)
             wake.signal();
@@ -560,7 +571,7 @@ private:
     void timerCallback() override
     {
         if (! closed)
-            updateActive(); // (a minimised window tells nobody)
+            updateActive(); // (a minimised or covered window tells nobody)
         watch();
     }
     void watch()
