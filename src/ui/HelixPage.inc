@@ -157,7 +157,14 @@ public:
                 break;
             }
             case Style::row: write (r.withTrimmedLeft (22.0f).withTrimmedRight (2.0f), juce::Justification::centredLeft, 11.5f); break;
-            case Style::button: write (r.reduced (3.0f, 0.0f), juce::Justification::centred, 10.5f); break;
+            case Style::button:
+                if (chosen) // (as a page's tab: which one of a row is chosen has to be seen)
+                {
+                    g.setColour (l.accent);
+                    g.fillRect (r.withTop (r.getBottom() - 2.0f).reduced (2.0f, 0.0f));
+                }
+                write (r.reduced (3.0f, 0.0f), juce::Justification::centred, 10.5f);
+                break;
             case Style::off: break;
             case Style::link:
             {
@@ -872,7 +879,26 @@ private:
                 return true;
         return osc == 0 && reads (w::ext2Base + w::ext2::sampleOn, w::ext2Base + w::ext2::sampleWarpMode);
     }
-    // the parameters that belong to one source (0 ... 7) or filter (8, 9), but its switch
+    // the effects, in the signal's order
+    static constexpr int effectCount = 7, firstEffect = 10;
+    static const char* effectName (int i)
+    {
+        static const char* names[effectCount] { "Distortion", "Shift", "Chorus", "Delay", "Reverb", "EQ", "Multiband" };
+        return names[std::clamp (i, 0, effectCount - 1)];
+    }
+    static int effectSwitch (int i)
+    {
+        const int all[effectCount] { w::extBase + w::ext::distOn, w::ext2Base + w::ext2::shiftOn, w::extBase + w::ext::chorusOn, w::extBase + w::ext::delayOn,
+                                     w::extBase + w::ext::reverbOn, w::ext2Base + w::ext2::eqOn, w::ext2Base + w::ext2::mbOn };
+        return all[std::clamp (i, 0, effectCount - 1)];
+    }
+    static int effectLast (int i)
+    {
+        const int all[effectCount] { w::extBase + w::ext::distMix, w::ext2Base + w::ext2::shiftMix, w::extBase + w::ext::chorusMix, w::extBase + w::ext::delayMix,
+                                     w::extBase + w::ext::reverbMix, w::ext2Base + w::ext2::eqHigh, w::ext2Base + w::ext2::mbGain };
+        return all[std::clamp (i, 0, effectCount - 1)];
+    }
+    // the parameters that belong to one source (0 ... 7), filter (8, 9) or effect (10 ... 16), but its switch
     static const std::map<int, int>& owners()
     {
         static const auto all = [] {
@@ -900,6 +926,8 @@ private:
                 range (w::filterBase (k) + w::flt::on + 1, w::filterBase (k) + w::flt::stride - 1, 8 + k);
                 m[w::extBase + w::ext::filterType + k] = 8 + k;
             }
+            for (int i = 0; i < effectCount; ++i) // (10 ...: the effects, each a switch and the values after it)
+                range (effectSwitch (i) + 1, effectLast (i), firstEffect + i);
             return m;
         }();
         return all;
@@ -911,10 +939,10 @@ private:
         if (it == owners().end())
             return {};
         const auto owner = it->second;
-        const auto on = owner < sourceCount ? sourceSwitch (owner) : w::filterBase (owner - sourceCount) + w::flt::on;
+        const auto on = owner < sourceCount ? sourceSwitch (owner) : owner < firstEffect ? w::filterBase (owner - sourceCount) + w::flt::on : effectSwitch (owner - firstEffect);
         if (page.value (on) > 0.5 || (owner < w::oscCount && feeds (owner)))
             return {};
-        return tr ("No effect while {0} is off", { owner < sourceCount ? sourceName (owner) : filterName (owner - sourceCount) });
+        return tr ("No effect while {0} is off", { owner < sourceCount ? sourceName (owner) : owner < firstEffect ? filterName (owner - sourceCount) : tr (effectName (owner - firstEffect)) });
     }
     // over the foot of a picture: what is shown is off, and one click switches it on
     void offBar (int key, const juce::String& name, int on, juce::Rectangle<int> picture)
@@ -1176,9 +1204,8 @@ private:
     void head()
     {
         int fx = 0;
-        for (const auto on : { w::extBase + w::ext::distOn, w::ext2Base + w::ext2::shiftOn, w::extBase + w::ext::chorusOn, w::extBase + w::ext::delayOn,
-                               w::extBase + w::ext::reverbOn, w::ext2Base + w::ext2::eqOn, w::ext2Base + w::ext2::mbOn })
-            fx += page.value (on) > 0.5 ? 1 : 0;
+        for (int i = 0; i < effectCount; ++i)
+            fx += page.value (effectSwitch (i)) > 0.5 ? 1 : 0;
         const juce::String names[3] { tr ("Sound"), tr ("Effects"), tr ("Modulation") };
         for (int i = 0; i < 3; ++i)
         {
@@ -1435,7 +1462,6 @@ private:
         const bool poly = page.value (w::monoPoly) > 0.5;
         auto& p = pick (polyKey, Pick::Style::button, poly ? tr ("Poly") : tr ("Mono"), { o.x + 10, o.y + 90, 80, 20 });
         p.values = { w::monoPoly };
-        p.chosen = true;
         p.onClick = [this] { flip (w::monoPoly), refreshAll(); };
         // Glide is Mono's, the number of voices Poly's; the other one stands under More while it is at work
         const bool both = showAll() || use.any (poly ? w::glide : w::polyVoices, HelixUse::driven);

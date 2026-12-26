@@ -1104,6 +1104,28 @@
                 knob = control (*fresh, w::oscIndex (1, w::osc::position));
                 check ("12 an oscillator that is off is not dimmed while another one is modulated by it", knob != nullptr && differing (lit, shot (*knob)) >= 20);
             }
+            // the effects' controls rest too while their effect is off, and say why
+            {
+                loadPreset (-1);
+                helixcards::showAllControls (true);
+                auto fresh = makePage();
+                helixcards::showPage (*fresh, { 1, 0, 0, 0, false });
+                juce::StringArray bad;
+                for (const auto& [on, mix] : { std::pair<int, int> { X (w::ext::distOn), X (w::ext::distMix) }, { E2 (w::ext2::shiftOn), E2 (w::ext2::shiftMix) },
+                                               { X (w::ext::chorusOn), X (w::ext::chorusMix) }, { X (w::ext::delayOn), X (w::ext::delayMix) }, { X (w::ext::reverbOn), X (w::ext::reverbMix) },
+                                               { E2 (w::ext2::eqOn), E2 (w::ext2::eqMidFreq) }, { E2 (w::ext2::mbOn), E2 (w::ext2::mbGain) } })
+                {
+                    auto* knob = control (*fresh, mix);
+                    auto* hinted = dynamic_cast<ui::HintSource*> (knob);
+                    const auto off = knob != nullptr ? shot (*knob) : juce::Image();
+                    const bool says = hinted != nullptr && hinted->hintAt ({}).text.contains ("is off");
+                    put ({ { on, 1.0 } });
+                    if (! says || differing (off, shot (*knob)) < 20 || hinted->hintAt ({}).text.contains ("is off"))
+                        bad.add (nameOf (mix));
+                }
+                helixcards::showAllControls (false);
+                check ("12 the controls of an effect that is off are dimmed and say why", bad.isEmpty(), bad.joinIntoString (", "));
+            }
             // the one Voices knob
             {
                 const int own = w::unisonVoices, plus = X (w::ext::unisonCount);
