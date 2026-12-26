@@ -16005,3 +16005,8 @@ countries: jp
 "Hold to read the full hint of the control under the mouse" = "押している間、マウスの下のコントロールのヒント全文を表示"
 "The clip's gain in its title bar (LYNX)" = "クリップのゲインをタイトルバーに表示 (LYNX)"
 "With the mouse over an audio clip, its gain shows as a number at the right end of its title bar, in view at any zoom. Drag the number up or down to change the gain; right-click it for the gain menu, as on the gain handle. Off, as in FL Studio: a drag on that part of the title bar moves the clip. Also in the gain handle's right-click menu." = "オーディオクリップにマウスを重ねると、ゲインがタイトルバーの右端に数値で表示され、どのズームでも見えます。数値を上下にドラッグするとゲインが変わり、右クリックするとゲインハンドルと同じゲインメニューが開きます。オフ（FL Studio と同じ）：タイトルバーのその部分をドラッグするとクリップが移動します。ゲインハンドルの右クリックメニューにもあります。"
+"Softer middle line over audio clips zoomed in to the samples (LYNX)" = "サンプル表示までズームしたオーディオクリップの中央線を薄くする (LYNX)"
+"Zoomed in until an audio clip shows its samples, the line through the clip's middle steps back and the samples' own line is a little thicker, so the two read apart. Zoomed out the clips look as in FL Studio. Off, as in FL Studio: the line is as strong as the waveform at every zoom. Also in Playlist › View › Middle line over audio clips." = "オーディオクリップのサンプルが見えるまでズームすると、クリップ中央の線が薄くなり、サンプルの線が少し太くなるので、見分けやすくなります。ズームアウト時は FL Studio と同じ表示です。オフ（FL Studio と同じ）：どのズームでも線は波形と同じ濃さです。プレイリスト › 表示 › オーディオクリップの中央線 にもあります。"
+"Middle line over audio clips" = "オーディオクリップの中央線"
+"As in FL Studio" = "FL Studio と同じ"
+"Soft at sample zoom (LYNX)" = "サンプル表示時は薄く (LYNX)"

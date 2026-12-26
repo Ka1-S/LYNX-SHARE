@@ -70,6 +70,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/OneClickRec.h"
 #include "core/CountIn.h"
 #include "core/GrossBeatLocator.h"
+#include "core/MiddleLine.h" // round 192e (#277)
 #include "core/MixerOps.h"
 #include "core/NoteNames.h"
 #include "core/LiveNote.h"
@@ -7958,6 +7959,22 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                     waves.addItem (tr ("Zoom out"), PlaylistComponent::waveZoom > 1.0f, false, [this] { playlist.setWaveZoom (PlaylistComponent::waveZoom / 1.5f); });
                     waves.addItem (tr ("Reset (100 %)"), PlaylistComponent::waveZoom != 1.0f, false, [this] { playlist.setWaveZoom (1.0f); });
                     view.addSubMenu (tr ("Waveform zoom (LYNX)"), waves);
+                }
+                // issue #277 (round 192e): the line through the clips' middle (core/MiddleLine.h); the Simple layout draws none
+                {
+                    juce::PopupMenu line;
+                    const auto choice = [this, &line] (const juce::String& text, middleline::Law law) {
+                        line.addItem (text, true, middleline::law() == law, [this, law] {
+                            workflowextras::setExtra ("playlist.softMiddleLine", law == middleline::Law::soft);
+                            middleline::set (law);
+                            playlist.headerOptionsChanged();
+                            saveUiSettings();
+                        });
+                    };
+                    choice (tr ("As in FL Studio"), middleline::Law::asInFl);
+                    choice (tr ("Soft at sample zoom (LYNX)"), middleline::Law::soft);
+                    choice (tr ("Off"), middleline::Law::off);
+                    view.addSubMenu (tr ("Middle line over audio clips"), line, layoutstyle::current() != layoutstyle::Style::simple);
                 }
                 view.addSectionHeader (tr ("Track headers"));
                 option (tr ("Show controls on audio tracks"), PlaylistComponent::showAudioTrackControls);

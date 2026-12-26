@@ -44,6 +44,7 @@
 #include "core/EditorFeel.h" // round 190ro (D-2: zoomanchor::lynxKeys)
 #include "core/ExportDone.h" // round 190qr (#280)
 #include "core/ClipHandle.h" // round 190qr (#274)
+#include "core/MiddleLine.h" // round 192e (#277)
 #include "core/PluginPicks.h" // round 190qi (rollup 0.1.32 step 3: the extras' switches)
 #include "core/MidiPreview.h"
 #include "core/BrowserTags.h"
@@ -323,6 +324,10 @@ bool readUiOption (const juce::String& key, bool on)
         stretchgrip::patternOn = on;
     else if (key == "stretchGripOther")
         stretchgrip::otherOn = on;
+    else if (key == "softMiddleLine") // round 192e (#277)
+        middleline::softOn = on;
+    else if (key == "hideMiddleLine")
+        middleline::hidden = on;
     else if (key == "autoWarpDrop") // round 190ug
         clipwarp::dropAutoWarpPattern = on;
     else if (key == "autoWarpDropClipLaunch")
@@ -535,6 +540,7 @@ juce::String uiOptionsText()
            + "\ntempoBeatPreview=" + juce::String (ui::tempopreview::shown ? 1 : 0) // (round 190zk-C)
            + "\ntrackDragMoves=" + juce::String (trackmovedrag::plainDragMoves ? 1 : 0) + "\npasteOsFiles=" + juce::String (ospaste::enabled ? 1 : 0) // (round 190tp)
            + "\nstretchGrip=" + juce::String (stretchgrip::patternOn ? 1 : 0) + "\nstretchGripOther=" + juce::String (stretchgrip::otherOn ? 1 : 0)
+           + "\nsoftMiddleLine=" + juce::String (middleline::softOn ? 1 : 0) + "\nhideMiddleLine=" + juce::String (middleline::hidden ? 1 : 0) // (round 192e, #277)
            + "\nautoWarpDrop=" + juce::String (clipwarp::dropAutoWarpPattern ? 1 : 0) // (round 190ug)
            + "\nautoWarpDropClipLaunch=" + juce::String (clipwarp::dropAutoWarpClipLaunch ? 1 : 0)
            + "\nlatencyTransport=" + juce::String (latencytransport::patternOn.load() ? 1 : 0) // (round 190te, issue #356)
@@ -801,6 +807,8 @@ std::optional<bool> extraOn (std::string_view id)
         return ospaste::enabled;
     if (id == "playlist.stretchGrip") // round 190st (#291)
         return stretchgrip::patternOn;
+    if (id == "playlist.softMiddleLine") // round 192e (#277)
+        return middleline::law() == middleline::Law::soft;
     if (id == "playlist.stretchGripOther")
         return stretchgrip::otherOn;
     if (id == "audio.autoWarpDrop") // round 190ug
@@ -1069,6 +1077,8 @@ bool setExtra (std::string_view id, bool on)
         ospaste::enabled = on;
     else if (id == "playlist.stretchGrip") // round 190st (#291)
         stretchgrip::patternOn = on;
+    else if (id == "playlist.softMiddleLine") // round 192e (#277: off is FL's line, the menu has "no line" too)
+        middleline::set (on ? middleline::Law::soft : middleline::Law::asInFl);
     else if (id == "playlist.stretchGripOther")
         stretchgrip::otherOn = on;
     else if (id == "audio.autoWarpDrop") // round 190ug

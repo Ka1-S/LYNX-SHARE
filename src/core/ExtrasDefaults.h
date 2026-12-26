@@ -157,6 +157,10 @@ inline constexpr std::string_view onSince0135[] = {
     "tips.layoutSuggest",    // round 191u (c4): a notice, at most twice ever
     "tips.didYouKnow",       // round 191u (f1): a notice, at most one a session
 };
+// On by default since 0.1.36 (round 192e): visual only, drawn only where an audio clip shows its samples
+inline constexpr std::string_view onSince0136[] = {
+    "playlist.softMiddleLine", // issue #277; FL-exact turns it off
+};
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)
 // issue #501 (round 190yr): appearance.smoothView, the wheel's glide every version had (FL's own too), now with a switch
@@ -197,6 +201,7 @@ constexpr bool defaultOn (std::string_view id) noexcept
            || listed (id, std::begin (onSince0134), std::end (onSince0134)) || listed (id, std::begin (onSince0135), std::end (onSince0135))
            || listed (id, std::begin (onSince0135Hosting), std::end (onSince0135Hosting))
            || listed (id, std::begin (onSince0135Simple), std::end (onSince0135Simple))
+           || listed (id, std::begin (onSince0136), std::end (onSince0136))
            || listed (id, std::begin (onBefore0132), std::end (onBefore0132));
 }
 // the default through 0.1.31 (files without the user-set list)

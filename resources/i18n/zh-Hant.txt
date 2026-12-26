@@ -16001,3 +16001,8 @@ countries: tw hk mo
 "Hold to read the full hint of the control under the mouse" = "按住以閱讀滑鼠下控制項的完整提示"
 "The clip's gain in its title bar (LYNX)" = "在片段標題列顯示增益 (LYNX)"
 "With the mouse over an audio clip, its gain shows as a number at the right end of its title bar, in view at any zoom. Drag the number up or down to change the gain; right-click it for the gain menu, as on the gain handle. Off, as in FL Studio: a drag on that part of the title bar moves the clip. Also in the gain handle's right-click menu." = "滑鼠位於音訊片段上時，其增益以數字顯示在標題列右端，任何縮放下都可見。上下拖曳數字可變更增益；按右鍵可開啟增益選單，與增益控點相同。關閉（與 FL Studio 相同）：拖曳標題列的這一部分會移動片段。也在增益控點的右鍵選單中。"
+"Softer middle line over audio clips zoomed in to the samples (LYNX)" = "放大到取樣時淡化音訊片段的中線 (LYNX)"
+"Zoomed in until an audio clip shows its samples, the line through the clip's middle steps back and the samples' own line is a little thicker, so the two read apart. Zoomed out the clips look as in FL Studio. Off, as in FL Studio: the line is as strong as the waveform at every zoom. Also in Playlist › View › Middle line over audio clips." = "放大到能看見音訊片段的取樣時，片段中間的線會變淡，取樣的線略微加粗，便於區分。縮小時片段與 FL Studio 中一樣。關閉（與 FL Studio 相同）：任何縮放下中線都與波形一樣明顯。也在 播放清單 › 檢視 › 音訊片段的中線 中。"
+"Middle line over audio clips" = "音訊片段的中線"
+"As in FL Studio" = "與 FL Studio 相同"
+"Soft at sample zoom (LYNX)" = "放大到取樣時變淡 (LYNX)"

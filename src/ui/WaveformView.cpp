@@ -335,7 +335,7 @@ void appendSampleWaveform (juce::Path& wave, float scale, juce::Rectangle<float>
         if (! style.silenceLine.isTransparent())
             centre = (std::floor (centre * scale) + 0.5f) / scale;
         const auto half = laneHeight * 0.5f - 1.0f;
-        const auto thick = 1.0f / scale; // (at least one physical pixel: a flat stretch stays a visible line)
+        const auto thick = juce::jmax (1.0f, style.sampleLine) / scale; // (at least one physical pixel: a flat stretch stays a visible line)
         const auto px = [&] (int i) { return visible.getX() + (float) i / scale; };
         const auto yTop = [&] (int i) { return centre - hi[(std::size_t) i] * half - thick * 0.5f; };
         const auto yBottom = [&] (int i) { return std::max (centre - lo[(std::size_t) i] * half + thick * 0.5f, yTop (i) + thick); };

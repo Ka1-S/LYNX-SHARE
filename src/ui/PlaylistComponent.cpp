@@ -40,6 +40,7 @@
 #include "core/RulerGestures.h"
 #include "core/ZoomAnchor.h"
 #include "core/ClipHandle.h"
+#include "core/MiddleLine.h" // round 192e (#277)
 #include "ui/ColourPicker.h"
 #include "ui/TrackIcons.h"
 #include "core/TrackIcons.h"
@@ -5258,12 +5259,17 @@ void PlaylistComponent::paintAudioClip (juce::Graphics& g, const Clip& c, juce::
         if (! style.spectral && c.gain > 1.0f) // louder clip gain: the shape may hit the top, which is honest
             style.gain = juce::jmin (style.gain, 8.0f);
         style.gain *= waveZoom; // (round 190y1: the waveform zoom, 1 = as before)
-        if (fl || liveLook)
-            style.silenceLine = style.classic; // FL's 1 px silence line, in the waveform's colour (Live draws one too: audiolane y 476)
         // issue #277 (round 190qr): zoomed in under ui::sampleDetailFrames frames a pixel (FL's deeper zoom), the samples
         // themselves (the file the summary was made of; WaveformView checks it is the same length)
         if (std::abs (perTick / pixelsPerTick) < ui::sampleDetailFrames)
             style.samples = engine.getSampleLibrary().findLoaded (path);
+        if (fl || liveLook) // FL's 1 px silence line, in the waveform's colour (Live draws one too: audiolane y 476)
+        {
+            // issue #277 (round 192e): over the samples it steps back, or as chosen in Playlist > View
+            const auto look = middleline::look (middleline::law(), style.samples != nullptr);
+            style.silenceLine = style.classic.withMultipliedAlpha (look.line);
+            style.sampleLine = look.wave;
+        }
         // #230 (round 190nq): FL's View › "Show fade previews" (on by default): the waveform with the clip's fades applied
         if (showFadePreviews && (c.effectiveFadeIn() > 0 || c.effectiveFadeOut() > 0))
             style.envelope = [&c, left = r.getX(), ppt = pixelsPerTick] (float x) { return clipops::fadePreviewGain (c, (double) (x - left) / ppt); };

@@ -1,7 +1,9 @@
 // Round 192e (reported issues for 0.1.36)
 
 #include "core/AraBeat.h"
+#include "core/ExtrasDefaults.h"
 #include "core/KeyMap.h"
+#include "core/MiddleLine.h"
 #include "core/MixerRows.h"
 #include "core/NoLength.h"
 #include "core/NativeEngines.h"
@@ -169,4 +171,22 @@ TEST (issue296_full_hint_key)
         for (const auto& c : map.chordsFor (a.id))
             users += c == key ? 1 : 0;
     CHECK (users == 1);
+}
+
+// Issue #277: the middle line over audio clips is FL's until the samples show
+TEST (issue277_middle_line)
+{
+    using namespace lynx;
+    CHECK (middleline::law() == middleline::Law::soft && extras::defaultOn ("playlist.softMiddleLine") && ! extras::flExactOn ("playlist.softMiddleLine"));
+    for (const auto law : { middleline::Law::asInFl, middleline::Law::soft })
+        CHECK (middleline::look (law, false).line == 1.0f && middleline::look (law, false).wave == 1.0f);
+    CHECK (middleline::look (middleline::Law::asInFl, true).line == 1.0f && middleline::look (middleline::Law::soft, true).line < 0.5f
+           && middleline::look (middleline::Law::soft, true).wave > 1.0f);
+    CHECK (middleline::look (middleline::Law::off, false).line == 0.0f && middleline::look (middleline::Law::off, true).line == 0.0f);
+    for (const auto law : { middleline::Law::asInFl, middleline::Law::soft, middleline::Law::off })
+    {
+        middleline::set (law);
+        CHECK (middleline::law() == law);
+    }
+    middleline::set (middleline::Law::soft);
 }

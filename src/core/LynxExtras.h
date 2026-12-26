@@ -473,6 +473,10 @@ inline constexpr Item items[] = {
     { "playlist.stretchGripOther", TR_NOOP ("Playlist"), TR_NOOP ("Stretch grip under audio clip titles (Clip-launch and Simple layouts, LYNX)"),
       TR_NOOP ("The same stretch grip in the Clip-launch and Simple layouts, where no FL gesture uses that band. Its only switch is here."),
       "ui-options.txt:stretchGripOther" },
+    // #277 (round 192e): FL draws the line at every zoom in the waveform's own color
+    { "playlist.softMiddleLine", TR_NOOP ("Playlist"), TR_NOOP ("Softer middle line over audio clips zoomed in to the samples (LYNX)"),
+      TR_NOOP ("Zoomed in until an audio clip shows its samples, the line through the clip's middle steps back and the samples' own line is a little thicker, so the two read apart. Zoomed out the clips look as in FL Studio. Off, as in FL Studio: the line is as strong as the waveform at every zoom. Also in Playlist › View › Middle line over audio clips."),
+      "ui-options.txt:softMiddleLine" },
     // issue #356 (round 190te, core/LatencyTransport.h): FL tells every slot the mixer's position; REAPER and Bitwig the
     // position of the slot's own audio. An FL project can sound different with it on: off in the Pattern layout
     // round 190ug (owner decision; Live's "Auto-Warp Long Samples"): core/ClipWarp.h dropAutoWarps
@@ -676,7 +680,7 @@ inline constexpr std::string_view visualIds[] = { "mixer.loudness",        "mixe
                                                   "playlist.chordLane",    "playlist.shadeFadedAudio", "pianoRoll.chordHighlight", "simple.projectName",
                                                   "controlBar.liveScale",  "general.hoverValues",    "pianoRoll.songBarsRuler", "mixer.peakValues",
                                                   "mixer.correlation",     "playlist.dimUnselectedTracks", "playlist.darkenMutedTracks", "toolbar.grouped",
-                                                  "playlist.sliceHoverLine", "playlist.stretchSpeeds", "appearance.areaTones",
+                                                  "playlist.sliceHoverLine", "playlist.stretchSpeeds", "playlist.softMiddleLine", "appearance.areaTones",
                                                   "appearance.smoothView" };
 
 constexpr bool isVisual (std::string_view id) noexcept

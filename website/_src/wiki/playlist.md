@@ -51,6 +51,7 @@ The letters work while the typing keyboard piano (`Ctrl+T`) is off.
 - Hold `Alt` while dragging to ignore the snap.
 - Audio clips have fade handles and a clip gain you drag up or down. Right-click a fade handle for its menu, with `Create crossfade`. Right-click the gain handle for `Reset gain` and `Normalize`.
 - `Shift+M` switches Stretch: resizing an audio clip then stretches the audio instead of cutting it.
+- Zoomed in until an audio clip shows its samples, the line through its middle steps back so the wave reads on its own. `Playlist › View › Middle line over audio clips` has FL Studio's line and no line too.
 - `Shift+Left` and `Shift+Right` move the selected clips one snap step, `Shift+Up` and `Shift+Down` one track. `Alt+Left` and `Alt+Right` move them one screen pixel at the current zoom, without snap. With no clip selected, all clips move.
 - `Make unique as sample` in an audio clip's menu gives the clip a new file that holds what it played, with its pitch, stretch and reverse already in the audio.
 - An audio clip with warp markers shows them as small flags on its top edge. Drag a flag sideways to move the marker.
