@@ -3017,8 +3017,7 @@ public:
         if (args.contains ("--round192cwindowstest")) // round 192c: every instrument's window docked (src/Round192cCheck.inc)
         {
             juce::String log;
-            const auto at = args.indexOf ("--round192cwindowstest") + 2; // (an optional folder for the page sizes)
-            const auto result = channelWindows192cCheck (log, true, at < args.size() && ! args[at].startsWith ("--") ? juce::File (args[at].unquoted()) : juce::File());
+            const auto result = channelWindows192cCheck (log, true);
             juce::File (args[args.indexOf ("--round192cwindowstest") + 1].unquoted()).replaceWithText (log + "round192cwindows=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
