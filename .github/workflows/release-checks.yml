@@ -154,6 +154,7 @@ jobs:
           ref: ${{ needs.plan.outputs.sha }}
       - name: Build dependencies
         run: |
+          # shellcheck disable=SC2086 # a list of packages
           for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
       # (Tests' App ubuntu cache: main saves it; this job only reads it)
       - uses: actions/cache/restore@v4
@@ -202,6 +203,7 @@ jobs:
           ref: ${{ needs.plan.outputs.sha }}
       - name: Libraries, Xvfb, openbox, xdotool
         run: |
+          # shellcheck disable=SC2086 # a list of packages
           for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
       - uses: actions/download-artifact@v4
         with:
@@ -311,6 +313,7 @@ jobs:
           ref: ${{ needs.plan.outputs.sha }}
       - name: Build dependencies
         run: |
+          # shellcheck disable=SC2086 # a list of packages
           for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
       - name: JUCE (checksum verified)
         run: |
@@ -356,6 +359,7 @@ jobs:
           ref: ${{ needs.plan.outputs.sha }}
       - name: Libraries, Xvfb
         run: |
+          # shellcheck disable=SC2086 # a list of packages
           for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
       - uses: actions/download-artifact@v4
         with:

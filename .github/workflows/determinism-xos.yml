@@ -64,6 +64,7 @@ jobs:
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \
             -DLYNX_BUILD_APP=OFF -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=ON
+          # shellcheck disable=SC2086 # a list of targets
           cmake --build build --target $TOOLS -- -k 0 -j 3
       - name: Render
         shell: bash
@@ -112,6 +113,7 @@ jobs:
           # (renderwav's core calls timeBeginPeriod: winmm, which the app's own build links)
           cmake -S . -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$W/toolchain.cmake" \
             -DLYNX_BUILD_APP=OFF -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=ON "-DCMAKE_EXE_LINKER_FLAGS=-lwinmm"
+          # shellcheck disable=SC2086 # a list of targets
           cmake --build build-win --target $TOOLS -- -k 0 -j 3
           ls -la build-win/*.exe
       - uses: actions/upload-artifact@v4

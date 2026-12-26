@@ -316,7 +316,7 @@ jobs:
             run=(); [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -n $((91 + k)))
             d="$PWD/selftest-$k"; mkdir -p "$d/home" "$d/cfg" "$d/prof" "$d/tmp"
             HOME="$d/home" XDG_CONFIG_HOME="$d/cfg" LYNX_PROFILE_DIR="$d/prof" TMPDIR="$d/tmp" \
-              "${run[@]}" "$bin" --selftest "$d/selftest.txt" "$d/selftest-demo.lynx" --selftest-group $k/$n \
+              "${run[@]}" "$bin" --selftest "$d/selftest.txt" "$d/selftest-demo.lynx" --selftest-group "$k/$n" \
               --selftest-plan tests/selftest-plan.txt > "$d/run.out" 2>&1 &
             pids+=($!)
           done
@@ -482,6 +482,7 @@ jobs:
           d="$PWD/twowin"; mkdir -p "$d/config/LYNX"
           echo '<?xml version="1.0" encoding="UTF-8"?><DEVICESETUP deviceType="ASIO" audioOutputDeviceName="Test interface" audioInputDeviceName="" audioDeviceRate="48000.0" audioDeviceBufferSize="256"/>' \
             > "$d/config/LYNX/audio-device.xml"
+          # shellcheck disable=SC2016 # the inner shell expands them
           XDG_CONFIG_HOME="$d/config" LYNX_TEST_MODE=1 LYNX_SYSTEM_CLIPBOARD=1 LYNX_WINDOWS=1 BIN=build/LYNX_artefacts/Release/LYNX D="$d" \
             xvfb-run -a bash -c '
               timeout 300 "$BIN" --tabs2test190nz a "$D" > "$D/a.log" 2>&1 & a=$!
@@ -579,7 +580,7 @@ jobs:
           perl -e 'alarm shift; exec @ARGV' 600 "${run[@]}" "$bin" --steppertest "$PWD/editor-pictures/steppertest.txt" || true
           tail -3 editor-pictures/steppertest.txt || true
           perl -e 'alarm shift; exec @ARGV' 1200 "${run[@]}" "$bin" --plugui "$PWD/editor-pictures" || true
-          ls editor-pictures | wc -l
+          find editor-pictures -mindepth 1 -maxdepth 1 | wc -l
 
       - name: Upload the editor pictures
         if: always()
@@ -610,6 +611,7 @@ jobs:
         run: |
           mkdir -p child-plugin
           cc -shared -fPIC -O2 -Ithird_party/clap/include tools/testplugin/lynx_test_child.c -o "child-plugin/LYNX Test Child.clap"
+          # shellcheck disable=SC2016 # Perl's own $_
           LYNX_TEST_CHILD_REPORT="$PWD/child.txt" LYNX_PROFILE_DIR="$PWD/child-profile" xvfb-run -a perl -e 'use POSIX (); POSIX::close($_) for 3..1023; alarm 120; exec @ARGV' \
             build/LYNX_artefacts/Release/LYNX --editortest "$PWD/child-plugin/LYNX Test Child.clap" "$PWD/child-editor.txt" || true
           cat child-editor.txt child.txt || true

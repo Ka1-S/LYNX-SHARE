@@ -89,7 +89,7 @@ jobs:
           mkdir -p fuzz-out; pids=(); failed=0
           streams=("lynx sf2 dawproject midi" "flp containers sfz" "flpstate als audio" "juceaudio flm otherprojects")
           for k in "${!streams[@]}"; do
-            # shellcheck disable=SC2086 (a stream is a list of readers)
+            # shellcheck disable=SC2086 # a stream is a list of readers
             scripts/fuzz-release.sh --no-build --minutes "$MINUTES" --out "fuzz-out/$k" ${streams[k]} & pids+=($!)
           done
           for p in "${pids[@]}"; do wait "$p" || failed=1; done

@@ -152,7 +152,8 @@ jobs:
         continue-on-error: ${{ vars.LYNX_PERF_XOS_GATE != '1' }}
         run: |
           build/perfbench calibrate
-          export PATH="$(brew --prefix coreutils)/libexec/gnubin:$PATH"
+          gnubin="$(brew --prefix coreutils)/libexec/gnubin"
+          export PATH="$gnubin:$PATH"
           PROFILE=ci-macos APP=0 PERFBENCH=build/perfbench "$(brew --prefix)/bin/bash" scripts/perf-gate.sh compare "$PWD/perfxos"
       - uses: actions/upload-artifact@v4
         if: always()

@@ -11,7 +11,7 @@
 # or instrument; an instrument LYNX cannot build without FL Studio is named and counts as not covered.
 # Last line: "native fuzz <tool>: passed, <done> of <all> covered".
 set -uo pipefail
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../.." || exit 2
 tool="$1"; logs="$2"; n="${3:-4}"; shift; shift; [[ $# -gt 0 ]] && shift
 case "$tool" in fxfuzz) clean='^fxfuzz: [0-9]+ slots, 0 with non-finite output$' ;; genfuzz) clean='^genfuzz: [0-9]+ channels, 0 problems$' ;;
     *) echo "native-fuzz: fxfuzz or genfuzz" >&2; exit 2 ;; esac

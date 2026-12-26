@@ -15,7 +15,7 @@
 # env: APP (the LYNX to check), PREV_APP, SLEEPCHECK, SEED, MINUTES, GATE_OUT (the records, default <work>/gate-results).
 # Every step is recorded by gate_step.py; a red step does not stop the next one. Exit 1 when one is red.
 set -uo pipefail
-cd "$(dirname "$0")/../.."; repo="$PWD"
+cd "$(dirname "$0")/../.." || exit 2; repo="$PWD"
 group="${1:-}"; mkdir -p "${2:?usage: checks-linux.sh <group> <work folder>}"; work="$(realpath "$2")"
 export GATE_OUT="${GATE_OUT:-$work/gate-results}"
 export LYNX_NO_FL=1 LYNX_OFFLINE=1
@@ -73,7 +73,7 @@ PY' monkey "$work" "$APP" "$seed" "${MINUTES:-15}" ;;
         # (three at a time: they compare bits, not speed)
         for part in "48000 --settings 24 --rate 48000" "44100 --settings 24 --rate 44100" "instruments --inst"; do
             read -r name options <<< "$part"
-            # shellcheck disable=SC2086 (options is a list)
+            # shellcheck disable=SC2086 # options is a list
             python3 scripts/release/gate_step.py "linux-sleepcheck-$name" --limit 7200 --pass '^DONE same [1-9][0-9]* differ 0$' -- "$tool" $options > "$work/sleepcheck-$name.out" 2>&1 & pids+=($!)
         done
         for p in "${pids[@]}"; do wait "$p" || bad=1; done
