@@ -629,24 +629,15 @@ jobs:
         run: python3 tools/robustfiles.py run --app build/LYNX_artefacts/Release/LYNX --smoke --out robustfiles.jsonl
 
       # Round 170c (issue #11): the plugin editors as this platform draws them (macOS = CoreGraphics), one PNG each,
-      # and the renderer probe (gradient text / empty paths must stay inside their shapes). Kept as an artifact.
+      # and the renderer probe (gradient text / empty paths must stay inside their shapes). Kept as an artifact. Red since
+      # round 192d for a crash, a missing picture or a stepper that fails; a drawing difference is a warning.
       - name: Editor pictures
         id: editor-pictures
         if: always()
         shell: bash
         run: |
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            bin=build/LYNX_artefacts/Release/LYNX; run=(xvfb-run -a)
-          else
-            bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX; run=()
-          fi
-          mkdir -p editor-pictures
-          "${run[@]}" "$bin" --gfxprobe "$PWD/editor-pictures/gfxprobe.txt" || true
-          cat editor-pictures/gfxprobe.txt || true
-          perl -e 'alarm shift; exec @ARGV' 600 "${run[@]}" "$bin" --steppertest "$PWD/editor-pictures/steppertest.txt" || true
-          tail -3 editor-pictures/steppertest.txt || true
-          perl -e 'alarm shift; exec @ARGV' 1200 "${run[@]}" "$bin" --plugui "$PWD/editor-pictures" || true
-          find editor-pictures -mindepth 1 -maxdepth 1 | wc -l
+          bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX; [[ "$RUNNER_OS" == Linux ]] && bin=build/LYNX_artefacts/Release/LYNX
+          scripts/editor-pictures.sh "$bin" editor-pictures
 
       - name: Upload the editor pictures
         continue-on-error: true # (an upload is no check: round 192d)
