@@ -4359,7 +4359,7 @@ bool MainComponent::runAction (const std::string& id)
     else if (is ("pattern.next")) selectPattern (stepPattern (engine.getSong(), 1));
     else if (is ("pattern.previous")) selectPattern (stepPattern (engine.getSong(), -1));
     else if (is ("pattern.nextEmpty")) nextEmptyPattern();
-    else if (is ("pattern.firstEmpty")) { engine.editSong ([] (Song& s) { gotoFirstEmptyPattern (s); }); showRenamePattern (engine.getSong().currentPattern); }
+    else if (is ("pattern.firstEmpty")) { engine.editSong ([] (Song& s) { gotoFirstEmptyPattern (s); }); showRenamePattern (engine.getSong().currentPattern, tr ("First empty pattern (and name it)")); }
     else if (is ("pattern.nextEmptyNoName")) engine.editSong ([] (Song& s) { gotoNextEmptyPattern (s); });
     else if (is ("pattern.delete")) deleteCurrentPattern();
     else if (is ("pattern.rename")) showRenamePattern (engine.getSong().currentPattern);
@@ -7608,7 +7608,8 @@ void MainComponent::appendNewPattern()
 void MainComponent::nextEmptyPattern()
 {
     engine.editSong ([] (Song& s) { gotoNextEmptyPattern (s); });
-    showRenamePattern (engine.getSong().currentPattern);
+    // (issue #557: F4 on a selected Playlist track looked like the track's rename: the box says what it names)
+    showRenamePattern (engine.getSong().currentPattern, tr ("Next empty pattern (and name it)"));
 }
 
 void MainComponent::deleteCurrentPattern()
@@ -9519,13 +9520,13 @@ void MainComponent::splitPatternByChannelNow()
                                                                                                : tr ("This pattern plays one channel only: there is nothing to split."));
 }
 
-void MainComponent::showRenamePattern (int index)
+void MainComponent::showRenamePattern (int index, const juce::String& title)
 {
     if (index < 0 || index >= (int) engine.getSong().patterns.size())
         return;
 
     const auto& p = engine.getSong().patterns[(std::size_t) index];
-    showNameAndColourDialog (tr ("Rename pattern"), lynx::utf8text::toJuce (p.name), p.colour,
+    showNameAndColourDialog (title.isNotEmpty() ? title : tr ("Rename pattern"), lynx::utf8text::toJuce (p.name), p.colour,
                              [this, index] (const juce::String& name, std::uint32_t colour) {
                                  if (index < (int) engine.getSong().patterns.size())
                                      engine.editSong ([index, n = name.toStdString(), colour] (Song& s) {

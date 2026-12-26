@@ -804,7 +804,7 @@ private:
     void addRecordQuantizeItems (juce::PopupMenu& menu); // FL's Quantize items: start, end, duration, step sequencer
     void updateRecordQuantise(); // record quantise follows the global grid
     bool recordQuantiseOn = true;
-    void showRenamePattern (int index);
+    void showRenamePattern (int index, const juce::String& title = {});
 
     // user settings (UI options)
     juce::File uiSettingsFile() const;
