@@ -1740,11 +1740,15 @@
     // smaller and larger, the page follows; Captionize and back gives the same window; the size is in the project and there again after closing and opening; a window that
     // was only made smaller to fit writes no size. `docking`: real windows docked in a stand-in main window, where docking is
     // on (--round192cwindowstest <report>); else, as in the self-test, the same windows off the screen, placed by dockedFit.
-    juce::String channelWindows192cCheck (juce::String& log, bool docking)
+    // `sizes`: a folder for a table of every tab's page size (sizes.tsv) and pictures of a few windows at 55 to 80 % of theirs
+    juce::String channelWindows192cCheck (juce::String& log, bool docking, const juce::File& sizes = {})
     {
         using namespace lynx;
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         juce::StringArray bad, large;
+        juce::String table;
+        if (sizes != juce::File())
+            sizes.createDirectory();
         int seen = 0;
         docking = docking && nativechild::dockingEnabled();
         const auto started = juce::Time::getMillisecondCounter();
@@ -1859,6 +1863,36 @@
                         if (const auto fault = pageFault (window); fault.isNotEmpty())
                             say ("tab " + juce::String (tab % tabs) + ": " + fault);
                     }
+                    if (sizes != juce::File() && area.getWidth() == 1000)
+                    {
+                        const auto border = window.getContentComponentBorder();
+                        for (int tab = 0; tab < tabs; ++tab)
+                        {
+                            (void) showChannelWindowTab (window, tab);
+                            engine.dispatchPendingMessages();
+                            auto* content = window.getContentComponent();
+                            auto* page = content != nullptr ? content->getChildComponent (0) : nullptr;
+                            if (page == nullptr)
+                                continue;
+                            const auto part = [&] (int w, int h) {
+                                return juce::jmin (1.0, (double) (w - border.getLeftAndRight()) / page->getWidth(), (double) (h - border.getTopAndBottom()) / page->getHeight());
+                            };
+                            table << entry.label << "\t" << tab << "\t" << page->getWidth() << "\t" << page->getHeight() << "\t" << juce::String (part (1000, 601), 3) << "\t" << juce::String (part (1400, 761), 3) << "\n";
+                            if (tab == 0 && juce::StringArray { "Braid", "DirectWave", "Slicex", "Helix", "Sawer" }.contains (entry.label))
+                                for (const int percent : { 55, 60, 65, 70, 80 })
+                                {
+                                    auto o2 = std::unique_ptr<juce::Component> (makeChannelWindowForShot (engine, 0, 0));
+                                    o2->setBounds (0, 0, juce::roundToInt (page->getWidth() * percent / 100.0) + border.getLeftAndRight(), juce::roundToInt (page->getHeight() * percent / 100.0) + border.getTopAndBottom());
+                                    juce::PNGImageFormat png;
+                                    const auto file = sizes.getChildFile (juce::String (entry.label) + "-" + juce::String (percent) + ".png");
+                                    file.deleteFile();
+                                    if (juce::FileOutputStream out (file); out.openedOk())
+                                        png.writeImageToStream (o2->createComponentSnapshot (o2->getLocalBounds()), out);
+                                }
+                        }
+                        (void) showChannelWindowTab (window, 0);
+                        engine.dispatchPendingMessages();
+                    }
                     if (engine.getSong().channels[0].editorScale != 0)
                         say ("fitting wrote the size " + juce::String (engine.getSong().channels[0].editorScale));
                     // its edges, as the mouse moves them (ResizableBorderComponent): the right one, then the bottom one
@@ -1905,6 +1939,8 @@
                     say ("closed as " + last.toString() + ", opened as " + now.toString());
             }
         }
+        if (sizes != juce::File())
+            sizes.getChildFile ("sizes.tsv").replaceWithText (table);
         if (docking)
         {
             setEditorDock (dockBefore);
