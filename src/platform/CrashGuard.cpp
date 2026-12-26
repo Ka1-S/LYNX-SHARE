@@ -602,6 +602,30 @@ std::FILE* openUtf8 (const std::string& path, const char* mode) { return upath::
 // file then still has the step when the process dies right after, except on a disk that is slower than that.
 constexpr std::chrono::milliseconds sessionWait { 50 };
 
+// A fault in this very code reaches the crash handler on the same thread: it must not wait for a lock or a write of its own.
+// Who holds what is kept in atomics (this file is in the exported plugins too: no thread-local storage, round 190gg)
+std::atomic<std::thread::id> sessionHolder {};  // the thread that holds sessionLock
+std::atomic<std::thread::id> sessionWriterId {}; // the thread that writes the file
+std::atomic<bool> writerLocked { false };       // ... while it holds the writer's lock
+
+struct SessionHold // sessionLock, and who has it
+{
+    SessionHold() : lock (sessionLock) { sessionHolder = std::this_thread::get_id(); }
+    ~SessionHold() { unlock(); }
+    void unlock()
+    {
+        if (! lock.owns_lock())
+            return;
+        sessionHolder = std::thread::id();
+        lock.unlock();
+    }
+    std::unique_lock<std::mutex> lock;
+};
+
+bool onSessionWriter() noexcept { return sessionWriterId.load() == std::this_thread::get_id(); }
+bool insideSession() noexcept { return sessionHolder.load() == std::this_thread::get_id() || (writerLocked.load() && onSessionWriter()); }
+std::atomic<int> sessionFaultForTest { 0 }; // 1 = in the writer's thread, 2 = while a step holds the lock
+
 struct SessionWriter
 {
     std::mutex lock;
@@ -623,20 +647,30 @@ struct SessionWriter
 
     void run()
     {
+        sessionWriterId = std::this_thread::get_id();
         std::unique_lock<std::mutex> l (lock);
         for (;;)
         {
+            writerLocked = false;
             wake.wait (l, [this] { return asked != written; });
+            writerLocked = true;
             const std::uint64_t number = asked;
             const auto f = file, t = text;
             writing = true;
             began = std::chrono::steady_clock::now();
+            writerLocked = false;
             l.unlock();
+            if (sessionFaultForTest.load() == 1)
+            {
+                sessionFaultForTest = 0;
+                faultForTest (false);
+            }
             if (const auto ms = delayForTest.load(); ms > 0)
                 std::this_thread::sleep_for (std::chrono::milliseconds (ms));
             if (! f.empty())
                 write (f, t);
             l.lock();
+            writerLocked = true;
             writing = false;
             written = number;
             done.notify_all();
@@ -667,8 +701,28 @@ struct SessionWriter
         return asked;
     }
 
+    // the crash handler on the writer's own thread: nobody else writes any more
+    void writeHere()
+    {
+        for (int i = 0; i < 50; ++i)
+        {
+            if (lock.try_lock())
+            {
+                const auto number = asked.load();
+                if (! file.empty())
+                    write (file, text);
+                written = number;
+                lock.unlock();
+                return;
+            }
+            std::this_thread::sleep_for (std::chrono::milliseconds (2));
+        }
+    }
+
     void waitFor (std::uint64_t number)
     {
+        if (onSessionWriter()) // (the crash handler: it writes itself, see finishSessionFile)
+            return;
         std::unique_lock<std::mutex> l (lock);
         auto most = std::chrono::steady_clock::duration (sessionWait);
         if (writing) // (many steps during one slow write wait for it once, not each)
@@ -699,6 +753,8 @@ std::uint64_t writeSession() // sessionLock held; the caller gives the number to
 {
     if (sessionFile.empty())
         return 0;
+    if (sessionFaultForTest.load() == 2)
+        faultForTest (false);
     std::string text = sessionHeader;
     for (const auto& [key, value] : sessionInfo)
         text += "info." + key + "=" + value + "\n";
@@ -714,7 +770,7 @@ void beginSession (const std::string& fileUtf8, const std::string& header) noexc
 {
     try
     {
-        std::unique_lock<std::mutex> lock (sessionLock);
+        SessionHold lock;
         sessionFile = fileUtf8;
         sessionHeader = header;
         sessionSteps.clear();
@@ -729,9 +785,11 @@ void beginSession (const std::string& fileUtf8, const std::string& header) noexc
 
 void note (const std::string& step) noexcept
 {
+    if (insideSession()) // (the crash handler after a fault in this code: the lock is this thread's own)
+        return;
     try
     {
-        std::unique_lock<std::mutex> lock (sessionLock);
+        SessionHold lock;
         if (sessionFile.empty())
             return;
         char stamp[32] = {};
@@ -767,7 +825,7 @@ void setSessionInfo (const std::string& key, const std::string& value) noexcept
 {
     try
     {
-        std::unique_lock<std::mutex> lock (sessionLock);
+        SessionHold lock;
         if (sessionFile.empty())
             return;
         const auto line = oneLine (value);
@@ -795,7 +853,7 @@ void notePlugin (const std::string& description) noexcept
 {
     try
     {
-        std::unique_lock<std::mutex> lock (sessionLock);
+        SessionHold lock;
         const auto line = oneLine (description);
         if (sessionFile.empty() || sessionPlugins.size() >= 300 || std::find (sessionPlugins.begin(), sessionPlugins.end(), line) != sessionPlugins.end())
             return;
@@ -810,8 +868,13 @@ void notePlugin (const std::string& description) noexcept
 void finishSessionFile (int mostMs) noexcept
 {
     auto* writer = sessionWriterMade.load();
-    if (writer == nullptr)
+    if (writer == nullptr || insideSession()) // (a fault in this code: its own lock is held, nothing to wait for)
         return;
+    if (onSessionWriter())
+    {
+        writer->writeHere();
+        return;
+    }
     const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds (mostMs);
     while (writer->written.load() != writer->asked.load() && std::chrono::steady_clock::now() < end)
         std::this_thread::sleep_for (std::chrono::milliseconds (2));
@@ -821,6 +884,8 @@ void delaySessionFileForTest (int ms) noexcept
 {
     sessionWriter().delayForTest = ms;
 }
+
+void faultInSessionForTest (int where) noexcept { sessionFaultForTest = where; }
 
 void dieForTest() noexcept
 {
@@ -835,7 +900,7 @@ void endSession() noexcept
 {
     try
     {
-        const std::lock_guard<std::mutex> lock (sessionLock);
+        const SessionHold lock;
         if (sessionFile.empty())
             return;
         sessionWriter().drop();

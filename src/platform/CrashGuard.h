@@ -135,8 +135,9 @@ void quietCrashReports() noexcept;
 void beginSession (const std::string& fileUtf8, const std::string& header) noexcept;
 void note (const std::string& step) noexcept; // no-op without a session
 void endSession() noexcept;                   // removes the file
-void finishSessionFile (int mostMs) noexcept; // the crash handler: waits until the last step is on file (takes no lock, allocates nothing)
+void finishSessionFile (int mostMs) noexcept; // the crash handler: waits until the last step is on file; on the thread that writes it, writes it
 void delaySessionFileForTest (int ms) noexcept; // (each write that much later: a slow disk)
+void faultInSessionForTest (int where) noexcept; // (the next step: 1 = a fault in the thread that writes it, 2 = while its lock is held)
 void dieForTest() noexcept;                     // (the process ends at once, no handler runs)
 // Round 159 (crash reports): facts of the session kept in its file as "info.<key>=value" (e.g. the audio device, set
 // again when it changes) and the third-party plugins it loaded as "plugin=name|vendor|format|version" (each once).
