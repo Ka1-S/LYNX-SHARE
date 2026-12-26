@@ -9,7 +9,7 @@ SAN=${SAN:-address,undefined}
 O=${O:-build-helixfuzz}-${SAN//,/-}; mkdir -p "$O"
 SRC="src/core/WavetableSynth.cpp src/core/WavetableTables.cpp src/core/WavetableUser.cpp tools/helixfuzz.cpp"
 FL="-std=c++20 -O1 -g -fno-omit-frame-pointer -fsanitize=$SAN -fno-sanitize-recover=undefined -Isrc -Ithird_party/sse2neon -w"
-NEWEST_H=$(ls -t $(find src/core -name "*.h" -o -name "*.inc") | head -1)
+NEWEST_H=$(find src/core \( -name "*.h" -o -name "*.inc" \) -printf '%T@ %p\n' | sort -rn | sed -n '1s/^[^ ]* //p') # (not ls | head: with pipefail a closed pipe ended the script by chance)
 objs=()
 for f in $SRC; do objs+=("$O/$(echo "$f" | tr / _).o"); done
 for f in $SRC; do
