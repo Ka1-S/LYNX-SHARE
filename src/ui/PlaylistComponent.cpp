@@ -7570,6 +7570,15 @@ std::int64_t PlaylistComponent::snapLine (double tick) const
     return noteedit::snapRound (tick, step);
 }
 
+std::int64_t PlaylistComponent::rangeEdge (double tick, bool snapOn) const
+{
+    if (! snapOn)
+        return noteedit::rangeEdge (tick, 1);
+    if (grid::resolve (snapBox).kind == grid::Kind::nearest)
+        return noteedit::rangeEdge (tick, gridTicks(), snapCandidates(), 10.0 / pixelsPerTick);
+    return snapLine (juce::jmax (0.0, tick)); // (whole bars: time signatures)
+}
+
 void PlaylistComponent::seekTo (int x, bool snapOn)
 {
     const auto tick = juce::jmax (0.0, snapOn ? (double) snapLine (xToTick (x)) : xToTick (x));
@@ -8347,7 +8356,9 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         press.part = song.hasLoop() ? (int) ruler::selectionPartAt (e.x, tickToX ((double) song.loopStart), tickToX ((double) song.loopEnd)) : 0;
         const auto extraEdge = press.selectionDrag && (press.part == (int) ruler::SelectionPart::startEdge || press.part == (int) ruler::SelectionPart::endEdge);
 
-        loopAnchor = tick;
+        // issue #565: a range starts at the grid line nearest to the press, as it ends (FL); the Clip-launch layout: in its cell
+        const auto edge = layoutstyle::current() == layoutstyle::Style::clipLaunch ? tick : rangeEdge (xToTick (e.x), snapOn);
+        loopAnchor = edge;
         rulerDoubleDrag = false;
         rulerMenuOnClick = false;
         selectionExtraPress = press.selectionDrag && press.part != 0 && ! fl.right && ! fl.ctrl && ! fl.shift && press.clicks < 2;
@@ -8382,8 +8393,8 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
                     loopAnchor = press.part == (int) ruler::SelectionPart::startEdge ? song.loopEnd : song.loopStart;
                     return;
                 }
-                loopAnchor = ruler::adjustAnchor (song.loopStart, song.loopEnd, tick);
-                setTimeSelection (juce::jmin (loopAnchor, tick), juce::jmax (loopAnchor, tick), ! fl.right);
+                loopAnchor = ruler::adjustAnchor (song.loopStart, song.loopEnd, edge);
+                setTimeSelection (juce::jmin (loopAnchor, edge), juce::jmax (loopAnchor, edge), ! fl.right);
                 return;
 
             case ruler::Action::select:
@@ -9599,7 +9610,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
                 postTimeSelectionRefused();
                 return;
             }
-            const auto here = juce::jmax<std::int64_t> (0, snap (xToTick (e.x) + (snapOn ? gridTicks() / 2.0 : 0.0), snapOn));
+            const auto here = rangeEdge (xToTick (e.x), snapOn);
             setTimeSelection (juce::jmin (loopAnchor, here), juce::jmax (loopAnchor, here), ! flmods::of (e.mods).right);
             return;
         }

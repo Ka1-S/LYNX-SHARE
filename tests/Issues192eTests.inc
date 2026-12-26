@@ -634,3 +634,18 @@ TEST (pattern_range_recording)
     CHECK ((take (pass + 940.0, pass + 1160.0, 0) == std::pair<std::int64_t, std::int64_t> { 2620, 220 }));             // stamped before the wrap
     CHECK ((take (2600.0, pass + 1000.0, 240) == std::pair<std::int64_t, std::int64_t> { 960, 80 }));                   // quantised to its end: its start
 }
+
+// Issue #565: an edge of a range drawn on a ruler is the grid line nearest to the pointer, never before the start
+TEST (issue565_a_ranges_edge_is_the_nearest_grid_line)
+{
+    using lynx::noteedit::rangeEdge;
+    for (const std::int64_t step : { 40, 240, 320, 960, 3840 })
+    {
+        const auto at = [step] (double cells) { return cells * (double) step; };
+        CHECK (rangeEdge (at (2.3), step) == 2 * step && rangeEdge (at (2.7), step) == 3 * step && rangeEdge (at (0.4), step) == 0);
+        CHECK (rangeEdge (at (-0.2), step) == 0 && rangeEdge (at (-7.6), step) == 0);
+    }
+    CHECK (rangeEdge (1000.4, 1) == 1000 && rangeEdge (1000.6, 1) == 1001 && rangeEdge (-3.0, 1) == 0); // Alt, no snap: whole ticks
+    CHECK (rangeEdge (1000.0, 960, { 400, 1100, 980 }, 50.0) == 980 && rangeEdge (1000.0, 960, { 1080 }, 50.0) == 960); // an edge near it first
+    CHECK (rangeEdge (1500.0, 960, { 400 }, 50.0) == 1920);
+}

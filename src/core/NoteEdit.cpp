@@ -462,6 +462,16 @@ std::int64_t snapNearest (double tick, const std::vector<std::int64_t>& candidat
     return best >= 0.0 ? bestTick : snapDown (tick, fallbackStep);
 }
 
+std::int64_t rangeEdge (double tick, std::int64_t step, const std::vector<std::int64_t>& edges, double maxDistance)
+{
+    tick = std::max (0.0, tick);
+    const std::int64_t* best = nullptr;
+    for (const auto& c : edges)
+        if (const auto d = std::abs ((double) c - tick); c >= 0 && d <= maxDistance && (best == nullptr || d < std::abs ((double) *best - tick)))
+            best = &c;
+    return best != nullptr ? *best : snapRound (tick, step);
+}
+
 std::int64_t screenStep (double pixelsPerTick, std::int64_t bar, double minPixels)
 {
     for (const std::int64_t step : { (std::int64_t) ticksPerStep / 4, (std::int64_t) ticksPerStep / 2, (std::int64_t) ticksPerStep, (std::int64_t) ppq })

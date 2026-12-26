@@ -569,6 +569,8 @@ private:
     void setGhostChannels (const std::function<bool (int channel, bool shown)>& show);
     std::int64_t gridTicks() const;        // the grid step in use (resolving Screen / Nearest note)
     std::int64_t snap (double tick, bool enabled) const;
+    std::int64_t rangeEdge (double tick, bool snapOn) const; // an edge of a time range drawn on the ruler (issue #565)
+    std::int64_t rulerAnchor = 0;                            // ...where the press put its first one
     std::int64_t viewLengthTicks() const;
     std::int64_t newNoteLength() const;
     // round 190jo (FM-15): a note's box, FL's anatomy: the whole row but the 1 px line under it, from its start to 1 px

@@ -1150,6 +1150,13 @@ std::int64_t PianoRollComponent::snap (double tick, bool enabled) const
     return noteedit::snapDown (tick, gridTicks());
 }
 
+std::int64_t PianoRollComponent::rangeEdge (double tick, bool snapOn) const
+{
+    if (snapOn && ! liveGridOn() && grid::resolve (snapBox).kind == grid::Kind::nearest)
+        return noteedit::rangeEdge (tick, gridTicks(), snapCandidates(), 10.0 / pixelsPerTick);
+    return noteedit::rangeEdge (tick, snapOn ? gridTicks() : 1);
+}
+
 std::int64_t PianoRollComponent::newNoteLength() const
 {
     const auto fixed = EditorGlobals::get().getDefaultNoteLength();
@@ -3545,6 +3552,7 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
             return;
         }
         drag = Drag::rulerSelect;
+        rulerAnchor = rangeEdge (xToTick (e.x), ! e.mods.isAltDown());
         selectionBefore = e.mods.isShiftDown() ? selection : std::vector<int> {};
         return;
     }
@@ -4227,23 +4235,29 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
 
         case Drag::rulerSelect:
         {
-            const auto t0 = (double) snap (xToTick (juce::jmin (e.getMouseDownX(), e.x)), snapOn);
-            const auto t1 = (double) snap (xToTick (juce::jmax (e.getMouseDownX(), e.x)) + (snapOn ? (double) gridTicks() : 0.0), snapOn);
+            // issue #565: past the left end it stops at the start, and both edges go to the grid line nearest to the pointer,
+            // as in FL (the Clip-launch layout: the cells the drag touches)
+            const auto cells = layoutstyle::current() == layoutstyle::Style::clipLaunch;
+            const auto here = rangeEdge (xToTick (e.x), snapOn);
+            const auto t0 = cells ? (double) snap (juce::jmax (0.0, xToTick (juce::jmin (e.getMouseDownX(), e.x))), snapOn)
+                                  : (double) juce::jmin (rulerAnchor, here);
+            const auto t1 = cells ? (double) snap (juce::jmax (0.0, xToTick (juce::jmax (e.getMouseDownX(), e.x))) + (snapOn ? (double) gridTicks() : 0.0), snapOn)
+                                  : (double) juce::jmax (rulerAnchor, here);
             const auto& notes = currentPattern (engine.getSong()).notes;
             auto s = selectionBefore;
             // (the notes the range touches, as the Playlist's and FL's: issue #558; the Clip-launch layout: those that start in it)
-            if (layoutstyle::current() == layoutstyle::Style::clipLaunch)
+            if (cells)
             {
                 for (auto i : channelNotes())
                     if (const auto& n = notes[(std::size_t) i]; (double) n.start >= t0 && (double) n.start < t1)
                         s.push_back (i);
             }
-            else
+            else if (t1 > t0)
                 for (auto i : noteedit::notesInTime (notes, channelNotes(), (std::int64_t) t0, (std::int64_t) t1))
                     s.push_back (i);
             rubberBand = juce::Rectangle<int>::leftTopRightBottom ((int) tickToX (t0), gridArea().getY(), (int) tickToX (t1), gridArea().getBottom());
-            timeFrom = (std::int64_t) t0; // (round 168g: the range stays as the time selection)
-            timeTo = (std::int64_t) t1;
+            timeFrom = t1 > t0 ? (std::int64_t) t0 : -1; // (round 168g: the range stays as the time selection)
+            timeTo = t1 > t0 ? (std::int64_t) t1 : -1;   // (both edges on one line: none, as in FL)
             timeFromAll = false;
             playTimeSelection (false);
             setSelection (s);

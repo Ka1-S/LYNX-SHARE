@@ -109,3 +109,33 @@ LYNX (Pattern and Simple layouts, from 0.1.36):
   a running recording back into it. `PlaylistComponent` refuses a ruler drag while audio records and says why in the hint bar.
 - The Playlist's right-button drag leaves Pattern mode on (before: it switched to Song mode).
 - The Clip-launch layout keeps what it had: its time selection does not play, and another pattern clears it.
+
+## A range drawn on the ruler: which grid line its edges take (issue #565)
+
+Question: where do the start and the end of a time range go, in the Piano roll and in the Playlist, with each snap and with Alt?
+
+Method: `FUN_00e56bf0` (press), `FUN_00e57670` (drag), `FUN_00e58d10` (release), `FUN_00e5a620` / `FUN_00e5a350` (a position to the
+grid), `FUN_00e59e90` (the grid's step), `FUN_00e4f410` (which snap counts). [VIDEO] = the reporter's screen recording of FL 2026
+(Piano roll, snap "Main" with "Line" in the toolbar; it also shows the menu's order Main, Line, Cell). No session of our own.
+
+| # | Fact | Evidence |
+|---|---|---|
+| 31 | One ruler for both editors: the same functions, so the same rule. | [DECOMP] |
+| 32 | The press puts one edge on the grid, the drag the other. Both go to the nearest line, whichever way the drag runs; the lower one is the start. | [DECOMP] [VIDEO] |
+| 33 | A position before the start of the song counts as the start, for both edges: past the left end the range stays, from 1:01. | [DECOMP] [VIDEO] |
+| 34 | Both edges on the same line: no range. | [DECOMP] |
+| 35 | Line, all step and beat sizes and Bar: the nearest line. Cell alone takes the line before (it takes just under half a cell off before it rounds). | [DECOMP] |
+| 36 | (none), Events and Markers: the step is one tick, so the ruler is free. | [DECOMP] |
+| 37 | Alt: free, to the nearest tick. Each edge goes by whether Alt is down at that moment, so Alt held only after the press leaves the first edge on its line. With (none) Alt changes nothing (its step is one tick too). | [DECOMP] |
+| 38 | The right button, or the Select tool, on a ruler with a range: the edge nearer to the press moves, to the line nearest to the pointer. | [DECOMP] |
+
+LYNX (Pattern and Simple layouts, from 0.1.36):
+
+- `noteedit::rangeEdge` (`core/NoteEdit.cpp`), `PianoRollComponent::rangeEdge` with `rulerAnchor`, `PlaylistComponent::rangeEdge`.
+  Before, the Piano roll took the line before the start and the line after the end, and lost the range past the left end; the
+  Playlist took the line before the press and the nearest one for the other edge.
+- LYNX's "Events" goes on snapping the ruler: a note's or clip's edge within 10 px first, else the nearest line (fact 36 is FL's).
+- LYNX has no "Cell".
+- The Clip-launch layout keeps the cells the drag touches (Piano roll) and the line before the press (Playlist); the range stays
+  past the left end there too.
+- Playbook tools not used: the runtime ones (Frida, native UI capture), because the code and the video left no doubt.
