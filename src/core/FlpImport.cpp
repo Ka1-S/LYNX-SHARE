@@ -1,4 +1,5 @@
 #include "core/NoteFinePitch.h"
+#include "core/StateWords.h"
 #include "core/SafeLimits.h"
 #include "core/FlCurve.h"
 #include "core/Utf8Path.h"
@@ -1586,12 +1587,12 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
             m.gateBeats = c.timeGate < 1446 ? (float) std::max (1.0 / filePpq, std::nearbyint (channelmisc::flTimeKnobBeats (c.timeGate) * filePpq) / filePpq) : 0.0f;
             m.fullPorta = c.fullPorta;
             m.echo.feedback = std::clamp (c.echoFeedback / 12800.0f, 0.0f, 2.0f);
-            m.echo.pan = std::clamp ((c.echoPan - 6400) / 6400.0f, -1.0f, 1.0f);
+            m.echo.pan = std::clamp ((float) aboveLow (c.echoPan, 6400) / 6400.0f, -1.0f, 1.0f);
             m.echo.pitch = (float) std::clamp (c.echoPitch, -4800, 4800);
             m.echo.echoes = std::clamp (c.echoes, 0, 16);
             m.echo.timeBeats = std::clamp (c.echoTime / 192.0f, 1.0f / 192.0f, 16.0f);
-            m.echo.modX = std::clamp ((c.echoModX - 128) / 128.0f, -1.0f, 1.0f);
-            m.echo.modY = std::clamp ((c.echoModY - 128) / 128.0f, -1.0f, 1.0f);
+            m.echo.modX = std::clamp ((float) aboveLow (c.echoModX, 128) / 128.0f, -1.0f, 1.0f);
+            m.echo.modY = std::clamp ((float) aboveLow (c.echoModY, 128) / 128.0f, -1.0f, 1.0f);
             m.echo.pingPong = (c.delayFlags & 2) != 0;
             m.echo.fat = (c.delayFlags & 4) != 0;
             for (int k = 0; k < 2; ++k)

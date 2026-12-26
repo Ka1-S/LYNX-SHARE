@@ -74,3 +74,23 @@ TEST (states192d_a_setting_past_the_end_stays_at_that_end)
     CHECK (value ("Fruity Fast Dist", c192d::state ({ low, 1, 0, 128, 128 }, 20), 0) == 0.0f);
     CHECK (value ("Fruity Fast Dist", c192d::state ({ high, 1, 0, 128, 128 }, 20), 0) == 1.0f);
 }
+
+// the same in the .flp's channel record (fuzz_flp, 26 December): the echo delay's pan, a whole 32-bit word in the file
+TEST (states192d_a_damaged_echo_pan_in_an_flp_stays_at_its_end)
+{
+    using namespace lynx;
+    for (const auto& [stored, wanted] : { std::pair { std::numeric_limits<std::int32_t>::min(), -1.0f }, std::pair { std::numeric_limits<std::int32_t>::max(), 1.0f },
+                                          std::pair { 6400, 0.0f }, std::pair { 9600, 0.5f } })
+    {
+        flp::Project project;
+        flp::Channel c;
+        c.name = "Echo";
+        c.type = flp::ChannelType::sampler;
+        c.echoPan = stored;
+        project.channels.push_back (c);
+        const auto song = importFlp (project);
+        CHECK (song.channels.size() == 1);
+        if (! song.channels.empty())
+            CHECK (song.channels[0].misc.echo.pan == wanted);
+    }
+}
