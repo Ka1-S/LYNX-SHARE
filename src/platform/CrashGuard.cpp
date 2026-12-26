@@ -1883,6 +1883,10 @@ namespace
 {
 int endSignalPipe[2] = { -1, -1 };
 
+std::atomic<void (*)()> endHook { nullptr };
+std::atomic<bool> endCame { false }, endIsAnswered { false };
+std::atomic<std::int64_t> firstEndSignal { 0 };
+
 void onEndSignal (int sig)
 {
     if (inForkedCopy())
@@ -1891,6 +1895,16 @@ void onEndSignal (int sig)
         return;
     }
     // async-signal-safe: only write(); the thread below notes it (the note takes a lock and allocates)
+    timespec t {};
+    ::clock_gettime (CLOCK_MONOTONIC, &t);
+    const auto now = (std::int64_t) t.tv_sec * 1000 + t.tv_nsec / 1000000 + 1;
+    std::int64_t first = 0;
+    if (! firstEndSignal.compare_exchange_strong (first, now) && now - first > 1000)
+    {
+        ::signal (sig, SIG_DFL); // (asked again: at once)
+        ::raise (sig);
+        return;
+    }
     const auto byte = (unsigned char) sig;
     if (endSignalPipe[1] >= 0)
         (void) ::write (endSignalPipe[1], &byte, 1);
@@ -2032,6 +2046,16 @@ void hardenSignals() noexcept
                         return;
                 const int sig = byte;
                 note (endSignalStep (sig)); // (the session file is written and closed here)
+                if (const auto ask = endHook.load(); ask != nullptr && nowMs() - hangWatch().lastBeat.load() < hangWatch().stallMs)
+                {
+                    endCame = true;
+                    ask();
+                    // (the process ends in the usual way meanwhile; this is the limit)
+                    for (int i = 0; i < 100; ++i)
+                        ::usleep (100000);
+                    if (endIsAnswered)
+                        ::_exit (128 + sig);
+                }
                 ::signal (sig, SIG_DFL);
                 ::raise (sig); // ends as before
             }).detach();
@@ -2049,6 +2073,32 @@ void hardenSignals() noexcept
         }
     }
     catch (...) {}
+#endif
+}
+
+void watchEndSignals (void (*ask)()) noexcept
+{
+#if defined(_WIN32)
+    (void) ask;
+#else
+    endHook = ask;
+#endif
+}
+
+void endAnswered() noexcept
+{
+#if ! defined(_WIN32)
+    endIsAnswered = true;
+    setSessionInfo ("end", "asked");
+#endif
+}
+
+bool endSignalCame() noexcept
+{
+#if defined(_WIN32)
+    return false;
+#else
+    return endCame;
 #endif
 }
 

@@ -16000,3 +16000,5 @@ countries: ru by kz
 "Continue without them" = "Продолжить без них"
 "Waiting for the settings of {0}..." = "Ожидание настроек {0}..."
 "Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help." = "Воспроизведение было перегружено. Звук может прерываться, но LYNX SHARE продолжает работать. Поможет буфер большего размера или меньше плагинов."
+"Your last changes are in a backup" = "Последние изменения находятся в резервной копии"
+"LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. Open the backup with them?\n{0}  ({1})" = "LYNX SHARE получил запрос на закрытие, например при выходе из системы или выключении, до сохранения последних изменений. Открыть резервную копию с ними?\n{0}  ({1})"

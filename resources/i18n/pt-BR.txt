@@ -16173,3 +16173,5 @@ countries: br
 "Continue without them" = "Continuar sem elas"
 "Waiting for the settings of {0}..." = "Aguardando as configurações de {0}..."
 "Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help." = "A reprodução ficou sobrecarregada. O som pode falhar, mas o LYNX SHARE continua. Um buffer maior ou menos plugins ajudam."
+"Your last changes are in a backup" = "Suas últimas alterações estão em um backup"
+"LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. Open the backup with them?\n{0}  ({1})" = "O LYNX SHARE recebeu um pedido para fechar, por exemplo ao sair da sessão ou desligar, antes que suas últimas alterações fossem salvas. Abrir o backup com elas?\n{0}  ({1})"

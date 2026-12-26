@@ -269,6 +269,14 @@ void stopHangWatch() noexcept;
 // (the emergency save; may be null), and the process ends at once with exit code 1, no static destructor run.
 // Round 192a: the hook also runs when a library calls exit() (watchExit), on Linux and macOS; X errors are noted from here on.
 void watchDisplayConnection (void (*lost)()) noexcept;
+// Round 192a (Linux / macOS; nothing on Windows): SIGTERM, SIGHUP, SIGINT or SIGQUIT asks LYNX to close (a log-out, a shutdown,
+// Ctrl+C). `ask` runs on a thread of its own and hands the close to the message thread, which calls endAnswered() first, saves a
+// backup and quits as usual. The session is then a normal one ("info.end=asked"), however far the close got. LYNX ends after 10 s in
+// any case, and at once when a second signal comes more than a second after the first (a log-out sends SIGTERM and SIGHUP together).
+// A window that did not respond when the signal came, or never answers it, ends as before: that is a freeze, and is reported.
+void watchEndSignals (void (*ask)()) noexcept;
+void endAnswered() noexcept;
+bool endSignalCame() noexcept; // (and the window responded)
 // Round 192a (issue #572; Linux / macOS, nothing on Windows): a library that calls exit() ends LYNX without a signal, so no
 // crash file is written. The session gets the step "exit called (code 1) by libX11.so.6+0x... < ..." with the last X error
 // (numbers only), the hook of watchDisplayConnection runs, and the process ends at once. Nothing happens once endSession

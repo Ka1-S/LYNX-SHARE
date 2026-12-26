@@ -613,6 +613,31 @@
             const auto took = (int) (juce::Time::getMillisecondCounter() - began);
             check ("exit() and a save that never ends: the process ends within its time limit (" + juce::String (stuck) + ", " + juce::String (took) + " ms)",
                    took > 8000 && took < 20000 && sessionFile.loadFileAsString().contains ("exit called (code 3) by "));
+            if (! lynx::reportfacts::sendNewFacts) // (round 192a: until the owner has decided, a report holds none of the new lines)
+            {
+                const auto withThem = lynx::crashreporter::parseSession (
+                    "LYNX session\nversion=0.1.36\ninfo.life=1 111 222 333 444 5 6 boot-id-of-test session-id-of-test\ninfo.closing=stage-of-test\ninfo.end=asked\n"
+                    "step=18:27:40 closing the editor of Kept Step\nstep=18:27:41 the audio threads worked without a pause up to Linux's limit: normal priority for 10 s\n"
+                    "step=18:27:42 exit called (code 1) by libX11.so.6+0x1 < plugin.so+0x2; last X error 3 (request 12.0), 4 ms before\n"
+                    "step=18:27:43 ended by SIGINT (Ctrl+C in the terminal that started LYNX)\nstep=18:27:44 ended by SIGQUIT (Ctrl+\\ in the terminal that started LYNX)\n"
+                    "step=18:27:45 seen by the next start: last sign of life 3 min before this start, LYNX used 1830 MB, 120 of 3734 MB free, swap used 900 MB, the computer "
+                    "had slept 1 x; it was closing, reached: main window deleted; since then the kernel ended 1 program(s) for lack of memory; another desktop session now\n"
+                    "step=18:27:45 seen by the next start: last sign of life 9 min before this start; since then the computer was started again, 2 min after it\nstep=18:27:46 Last Kept Step\n");
+                juce::StringArray found;
+                auto keeps = withThem.steps.size() == 8;
+                for (const auto* kind : { "unclean", "crash", "hang", "manual" })
+                {
+                    const auto input = lynx::crashreporter::makeInput (withThem, kind, nullptr);
+                    const auto sent = lynx::crashreporter::buildJson (input, true) + "\n" + juce::URL::removeEscapeChars (lynx::crashreporter::githubUrl (input));
+                    keeps = keeps && sent.contains ("closing the editor of Kept Step") && sent.contains ("Last Kept Step");
+                    for (const auto* text : { "exit called", "X error", "without a pause", "SIGINT", "SIGQUIT", "next start", "sign of life", "MB free", "swap used", "had slept",
+                                              "lack of memory", "started again", "desktop session", "reached:", "boot-id-of-test", "session-id-of-test", "stage-of-test", "plugin.so" })
+                        if (sent.containsIgnoreCase (text))
+                            found.addIfNotAlreadyThere (text);
+                }
+                check ("a report holds the usual steps and none of round 192a's new facts" + (found.isEmpty() ? juce::String() : ": " + found.joinIntoString (", ")),
+                       keeps && found.isEmpty());
+            }
             const auto closed = runChild ("closed");
             check ("exit() after a clean end: no session is left (" + juce::String (closed) + ")", (closed == 3 || closed == 23) && ! sessionFile.exists());
             const auto forked = runChild ("forked");

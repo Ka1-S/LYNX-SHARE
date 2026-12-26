@@ -8,6 +8,7 @@
 #include "core/OverloadGuard.h"
 #include "core/RealtimePause.h"
 #include "core/SessionLife.h"
+#include "core/ReportFacts.h"
 #include "core/TakeRecording.h"
 
 TEST (nativeperf190pz_overload_guard_never_yields_while_audio_takes_record)
@@ -33,6 +34,19 @@ TEST (nativeperf190pz_overload_guard_never_yields_while_audio_takes_record)
     r.g.setRecordingAudio (false);
     r.run (600.0, 2.0 * GuardRun::budget, true);
     CHECK (r.g.engaged() && r.g.timesEngaged() == 2 && r.g.yieldedMs() > yielded);
+}
+
+// Round 192a: the new facts about a session's end stay on this computer until the owner has decided
+TEST (reportfacts192a_new_facts_are_not_in_a_report)
+{
+    using lynx::reportfacts::leaveOut;
+    CHECK (! lynx::reportfacts::sendNewFacts);
+    for (const auto* step : { "18:27:48 exit called (code 1) by libX11.so.6+0x1", "18:27:48 seen by the next start: last sign of life 2 min before this start",
+                              "18:27:48 the audio threads worked without a pause up to Linux's limit: normal priority for 10 s", "18:27:48 ended by SIGINT (Ctrl+C)",
+                              "ended by SIGQUIT" })
+        CHECK (leaveOut (step) && ! leaveOut (step, true));
+    for (const auto* step : { "18:27:48 closing the editor of X", "18:27:48 ended by SIGTERM (the system or another program asked LYNX to close)", "", "closing" })
+        CHECK (! leaveOut (step));
 }
 
 // Round 192a: what the next start says about a session that ended without closing

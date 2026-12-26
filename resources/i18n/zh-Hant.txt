@@ -15999,3 +15999,5 @@ countries: tw hk mo
 "Continue without them" = "不儲存這些設定，繼續"
 "Waiting for the settings of {0}..." = "正在等待 {0} 的設定..."
 "Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help." = "播放過載。聲音可能會斷斷續續，但 LYNX SHARE 會繼續執行。加大緩衝區或減少外掛會有幫助。"
+"Your last changes are in a backup" = "您最近的變更在備份中"
+"LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. Open the backup with them?\n{0}  ({1})" = "在儲存您最近的變更之前，LYNX SHARE 被要求關閉，例如因為登出或關機。要開啟包含這些變更的備份嗎？\n{0}  ({1})"

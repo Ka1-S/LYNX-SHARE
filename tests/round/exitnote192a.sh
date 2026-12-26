@@ -3,8 +3,8 @@
 # session file, with the last X error; a clean end and a forked child leave nothing.
 set -uo pipefail
 LYNX_PROFILE_DIR="$TMPDIR/profile" timeout 900 "$APP" --qa190rbtest "$OUT/qa190rb.txt" > "$OUT/qa190rb.log" 2>&1
-echo "exit $?"; grep -E 'exit\(\)|Exit with|Display connection|Xlib ends|^qa190rb=' "$OUT/qa190rb.txt"
-ok=0; [ "$(grep -cE '^ok.*(exit\(\)|Xlib ends|Display connection|Exit with)' "$OUT/qa190rb.txt")" -ge 8 ] && grep -q '^qa190rb=OK' "$OUT/qa190rb.txt" || ok=1
+echo "exit $?"; grep -E 'exit\(\)|Exit with|none of round 192a|Display connection|Xlib ends|^qa190rb=' "$OUT/qa190rb.txt"
+ok=0; [ "$(grep -cE '^ok.*(exit\(\)|Xlib ends|Display connection|Exit with)' "$OUT/qa190rb.txt")" -ge 8 ] && grep -q '^ok.*none of round 192a' "$OUT/qa190rb.txt" && grep -q '^qa190rb=OK' "$OUT/qa190rb.txt" || ok=1
 # Red, as it was before: exit() with nobody watching leaves a session that says nothing
 mkdir -p "$OUT/before"; "$APP" --qa190rfchild exit "$OUT/before" > /dev/null 2>&1; echo "exit() as before: exit $?, steps: $(grep -c '^step=' "$OUT/before/session.txt")"
 grep -q 'exit called' "$OUT/before/session.txt" && ok=1

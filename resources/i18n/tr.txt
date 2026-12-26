@@ -15999,3 +15999,5 @@ countries: tr
 "Continue without them" = "Onlar olmadan devam et"
 "Waiting for the settings of {0}..." = "{0} ayarları bekleniyor..."
 "Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help." = "Çalma aşırı yüklendi. Ses kesilebilir, ancak LYNX SHARE çalışmaya devam ediyor. Daha büyük bir arabellek veya daha az eklenti yardımcı olur."
+"Your last changes are in a backup" = "Son değişiklikleriniz bir yedekte"
+"LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. Open the backup with them?\n{0}  ({1})" = "Son değişiklikleriniz kaydedilmeden önce LYNX SHARE uygulamasından kapanması istendi, örneğin oturum kapatma veya bilgisayarı kapatma nedeniyle. Bunları içeren yedek açılsın mı?\n{0}  ({1})"

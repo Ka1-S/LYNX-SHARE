@@ -16006,3 +16006,5 @@ countries: id
 "Continue without them" = "Lanjutkan tanpa pengaturan itu"
 "Waiting for the settings of {0}..." = "Menunggu pengaturan {0}..."
 "Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help." = "Pemutaran kelebihan beban. Suara bisa terputus-putus, tetapi LYNX SHARE tetap berjalan. Buffer yang lebih besar atau lebih sedikit plugin akan membantu."
+"Your last changes are in a backup" = "Perubahan terakhir Anda ada di cadangan"
+"LYNX SHARE was asked to close, for example by a log-out or a shutdown, before your last changes were saved. Open the backup with them?\n{0}  ({1})" = "LYNX SHARE diminta menutup, misalnya karena keluar dari sesi atau komputer dimatikan, sebelum perubahan terakhir Anda disimpan. Buka cadangan yang memuatnya?\n{0}  ({1})"

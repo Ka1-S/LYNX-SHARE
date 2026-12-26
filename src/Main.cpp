@@ -279,6 +279,7 @@ namespace juce { extern int lynxMenuForegroundOverride; } // (JUCE fix 610, issu
 #include "core/PreFxVolume.h" // round 190y1 (#315: the selftest check)
 #include "core/Surround.h" // round 190ya (#289: the selftest check)
 #include "ui/ValueControl.h" // (round 190sr: #302 check)
+#include "core/ReportFacts.h" // (round 192a)
 #include "ui/EditorCloseStorm.h" // (round 192a, #572)
 #include "ui/EditorTools.h" // (round 190ul: #379 check, the snap box)
 #include "ui/TextCache.h"   // (round 190ul: #379 check)
@@ -786,12 +787,34 @@ void onCrash (void* exceptionPointers)
         crashFile.appendText ("--- emergency save: " + (saved ? "recovered " + stamp + lynx::ProjectFile::extension : "failed (" + error + ")") + "\n");
     }
 }
+// Round 192a: a signal asks LYNX to close (crashguard::watchEndSignals)
+juce::Component::SafePointer<lynx::MainComponent> windowToClose;
+void closeAskedOnMessageThread()
+{
+    static bool once = false;
+    if (std::exchange (once, true))
+        return;
+    lynx::crashguard::endAnswered();
+    if (windowToClose != nullptr)
+        windowToClose->closeAskedBySystem();
+}
+void onEndAsked()
+{
+    juce::MessageManager::callAsync ([] {
+        closeAskedOnMessageThread();
+        juce::JUCEApplication::quit();
+    });
+}
+
 // Round 190rf (Linux): the X server went away (crashguard::watchDisplayConnection): the project in memory is saved as a
 // recovered project, as after a crash, before the process ends (it cannot go on without a display)
 void onDisplayLost()
 {
     if (crashEngine == nullptr)
         return;
+    // round 192a: a log-out ends LYNX and its display together
+    if (lynx::crashguard::endSignalCame() && juce::MessageManager::existsAndIsCurrentThread())
+        return closeAskedOnMessageThread();
     const auto folder = lynx::platform::settingsFile ("autosave");
     folder.createDirectory();
     juce::String error;
@@ -906,6 +929,13 @@ juce::String collectUncleanSessions()
         const auto start = (std::uint64_t) values["start"].getLargeIntValue();
         if (pid == lynx::crashguard::processId() || lynx::crashguard::processRunning (pid, start))
             continue; // this run, or another LYNX window still open
+        // round 192a: the system or the user asked it to close and it was closing (crashguard::watchEndSignals): a normal end,
+        // also when its time was up before it was done. A crash on the way stays one
+        if (values["info.end"] == "asked" && ! text.contains (" crashed: "))
+        {
+            file.deleteFile();
+            continue;
+        }
 
         lynx::PluginHost::settingsFolder().getChildFile ("crash-history.log")
             .appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  previous session ended without closing\n" + text + "\n");
@@ -9973,6 +10003,9 @@ public:
         lynx::setMainWindowForOwnership (mainWindow.get());
         installOsKeys();
         lynx::crashguard::watchDisplayConnection (onDisplayLost); // (round 190rf, Linux: the display is open now)
+        windowToClose = &mainWindow->getContent();
+        lynx::crashguard::watchEndSignals (onEndAsked); // (round 192a)
+        endingsForTest();
         lynx::applyRenderingChoice (*mainWindow); // (GPU rendering off: GDI; round 157a)
         lynx::startRenderingWatch();
         startupTrace.mark ("main window built");
@@ -10233,6 +10266,82 @@ public:
         juce::Timer::callAfterDelay (3000, [] { lynx::updater::startAutomaticCheck(); });
     }
 
+    // LYNX_QA_END=recording: a take of insert 1 (a sampler channel plays into it) through the "Answers" test device
+    // (LYNX_TEST_DEVICE_HANG=1); <settings folder>/recording-started.txt is written as it starts, with what is wrong if it does not
+    void recordForTest()
+    {
+        using namespace lynx;
+        const auto folder = PluginHost::settingsFolder();
+        const auto wav = folder.getChildFile ("tone.wav");
+        {
+            juce::AudioBuffer<float> b (1, 24000);
+            for (int i = 0; i < b.getNumSamples(); ++i)
+                b.setSample (0, i, 0.3f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 220.0 * i / 48000.0));
+            std::unique_ptr<juce::AudioFormatWriter> w (juce::WavAudioFormat().createWriterFor (wav.createOutputStream().release(), 48000.0, 1, 24, {}, 0));
+            if (w != nullptr)
+                w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+        }
+        auto& devices = engine->getDeviceManager();
+        devices.setCurrentAudioDeviceType (deviceguard::hangTestTypeName, true);
+        auto setup = devices.getAudioDeviceSetup();
+        setup.outputDeviceName = "Answers";
+        setup.inputDeviceName = {};
+        auto error = devices.setAudioDeviceSetup (setup, true);
+        engine->editSong ([&wav] (Song& s) {
+            ChannelDef ch;
+            ch.instrument = InstrumentKind::sampler;
+            ch.samplePath = wav.getFullPathName().toStdString();
+            ch.name = "Tone";
+            ch.mixerTrack = 1;
+            s.channels.push_back (ch);
+            while (s.mixer.size() < 2)
+                s.mixer.emplace_back();
+            s.mixer[1].recordSource = RecordSource::postEq;
+            if (s.patterns.empty())
+                s.patterns.emplace_back();
+            for (int k = 0; k < 8; ++k)
+                s.patterns[0].notes.push_back ({ (std::int64_t) k * ppq / 2, ppq / 3, (int) s.channels.size() - 1, 60, 0.8f });
+            s.patterns[0].sortNotes();
+            s.mode = PlayMode::pattern;
+        });
+        engine->setRecordingTarget (folder.getChildFile ("Recorded"), "endings192a");
+        juce::Timer::callAfterDelay (1000, [this, folder, error] {
+            auto o = engine->getRecordOptions();
+            o.recordAudio = true;
+            o.countInBars = 0;
+            o.waitForInput = false;
+            engine->setRecordOptions (o);
+            engine->setInsertArmed (1, true);
+            engine->setRecording (true);
+            juce::Timer::callAfterDelay (200, [this, folder, error] {
+                engine->startPlayback();
+                folder.getChildFile ("recording-started.txt").replaceWithText ((error.isNotEmpty() ? "device: " + error : juce::String (engine->isRecording() ? "recording" : "not recording")) + "\n");
+            });
+        });
+    }
+
+    // tests/round/endings192a.py (test mode only): LYNX_QA_END=modified | recording | frozen | blocked (the close hangs after the
+    // backup) | recording+blocked
+    void endingsForTest()
+    {
+        const auto how = juce::SystemStats::getEnvironmentVariable ("LYNX_QA_END", {});
+        if (how.isEmpty() || ! lynx::platform::testMode())
+            return;
+        juce::Timer::callAfterDelay (6000, [how, this] { // (after "start-up finished")
+            if (engine == nullptr)
+                return;
+            if (how.startsWith ("recording"))
+                recordForTest();
+            else if (how != "frozen")
+                engine->editSong ([] (lynx::Song& song) { song.info.comments = "endings192a " + std::to_string (lynx::crashguard::processId()); });
+            if (how == "frozen")
+                for (;;)
+                    juce::Thread::sleep (1000);
+            blockedCloseForTest = how.endsWith ("blocked");
+        });
+    }
+    bool blockedCloseForTest = false;
+
     void openStartupFile()
     {
         startupFileHandled = true;
@@ -10263,6 +10372,8 @@ public:
             lynx::crashguard::setSessionInfo ("closing", juce::String (step).fromFirstOccurrenceOf ("quit: ", false, false).toStdString()); // (round 192a)
         };
         quitMark ("quit: starts");
+        while (blockedCloseForTest)
+            juce::Thread::sleep (1000);
         lynx::shutdownPluginSandboxWorker();
         splash = nullptr;
         lynx::shutdownStemExtraction(); // (a separation in flight stops before its window and the engine go)
