@@ -246,6 +246,28 @@ jobs:
             window-scale/*.png
             window-scale-fault/*.png
 
+      # Round 192c (this branch only, not for main): the real window with Helix's new page, for the look before the next step
+      - name: Helix page pictures (the real screen)
+        if: ${{ !cancelled() && github.ref == 'refs/heads/wip/192c' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow
+          python -B tools\helix_page_shots.py --app bin\LYNX.exe --out helix-page
+          exit $LASTEXITCODE
+
+      - name: Helix page pictures (artifact)
+        if: ${{ !cancelled() && github.ref == 'refs/heads/wip/192c' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: helix-page
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            helix-page/*.png
+            helix-page/*.out
+
       # Round 191k-2 (audit M-pdcReplan 7ab162): the audio callbacks while PDC is re-planned. A song plays an audio clip
       # through LYNX Test Heavy (512 samples of latency, real work per frame) on insert 1; the clip is moved 10 times and an
       # insert added and removed 5 times through the normal edit paths, no input injected. Each callback is timed against
