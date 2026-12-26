@@ -2663,6 +2663,9 @@ public:
                                 else
                                     wave.lineTo (pt);
                             }
+                            // (round 192b: inside the display; a sharp corner's point drew a faint line across the page)
+                            const juce::Graphics::ScopedSaveState clip (g);
+                            g.reduceClipRegion (r.toNearestInt());
                             g.setColour (accent.withAlpha (theme::alpha::tint));
                             g.strokePath (wave, juce::PathStrokeType (3.0f * f));
                             g.setColour (accent.brighter (0.3f));
