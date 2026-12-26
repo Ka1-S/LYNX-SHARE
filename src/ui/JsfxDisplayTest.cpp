@@ -22,6 +22,7 @@
 #include "ui/JsfxDisplay.h"
 #include "ui/JsfxPanel.h"
 #include "ui/ValueControl.h"
+#include "ui/WindowOwner.h"
 
 #if JUCE_LINUX || JUCE_WINDOWS
 namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); } // (juce_Messaging_*.cpp)
@@ -674,6 +675,34 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
         away ("an opened minimised");
         s.panel->getPeer()->setMinimised (false);
         back ("opened minimised");
+        // its window belongs to LYNX's main window, and that one is minimised: Windows hides the script's window then. What the
+        // display does meanwhile is only written down (drawing on costs time but is not wrong); afterwards it has to draw
+        {
+            struct Main final : juce::Component
+            {
+                Main() { setOpaque (true); }
+                void paint (juce::Graphics& g) override { g.fillAll (juce::Colours::darkblue); }
+            };
+            openWindow (false);
+            Main main;
+            main.setBounds (40, 40, 800, 600);
+            main.addToDesktop (juce::ComponentPeer::windowAppearsOnTaskbar | juce::ComponentPeer::windowHasMinimiseButton);
+            main.setVisible (true);
+            {
+                const juce::Component::SafePointer<juce::Component> was (mainWindowComponent());
+                const juce::ScopeGuard restore { [was] { setMainWindowForOwnership (was.getComponent()); } };
+                setMainWindowForOwnership (&main);
+                keepAboveMainWindow (*s.panel);
+            }
+            back ("given to a main window");
+            main.getPeer()->setMinimised (true);
+            run (600);
+            require (main.getPeer()->isMinimised(), "the main window was not minimised");
+            notes.add ("with the main window minimised " + juce::String (framesIn (1000)) + " frames a second");
+            main.getPeer()->setMinimised (false);
+            back ("away with its main window");
+            s.close(); // (before its owner goes)
+        }
        #endif
         s.close();
     }
@@ -904,6 +933,30 @@ juce::StringArray idle (const juce::StringArray& files)
         s.close();
         line << ", closed " << percent (6000);
         out.add (line);
+    }
+    // all of them at once, in hidden windows: each display still looks five times a second whether its window is back
+    {
+        std::vector<Script> all;
+        for (const auto& f : files)
+            all.push_back (load (juce::File (f), nullptr));
+        for (int round = 0; round < 3; ++round)
+        {
+            juce::String line = "all " + juce::String ((int) all.size()) + ": closed " + percent (10000);
+            for (auto& s : all)
+            {
+                s.panel.reset (s.plugin->createEditor());
+                s.display = jsfxPanelDisplay (*s.panel);
+                s.panel->addToDesktop (0);
+                s.panel->setVisible (true);
+            }
+            percent (500);
+            for (auto& s : all)
+                s.panel->setVisible (false);
+            line << ", hidden " << percent (10000);
+            for (auto& s : all)
+                s.close();
+            out.add (line);
+        }
     }
    #else
     juce::ignoreUnused (files);
