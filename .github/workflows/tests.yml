@@ -369,24 +369,7 @@ jobs:
         shell: bash
         run: |
           bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX; [[ "$RUNNER_OS" == Linux ]] && bin=build/LYNX_artefacts/Release/LYNX
-          n=3; [[ "$RUNNER_OS" == macOS ]] && n=1; pids=()
-          for k in $(seq 0 $((n - 1))); do
-            # (a display number each: two `xvfb-run -a` started together can pick the same one)
-            run=(); [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -n $((91 + k)))
-            d="$PWD/selftest-$k"; mkdir -p "$d/home" "$d/cfg" "$d/prof" "$d/tmp"
-            HOME="$d/home" XDG_CONFIG_HOME="$d/cfg" LYNX_PROFILE_DIR="$d/prof" TMPDIR="$d/tmp" \
-              "${run[@]}" "$bin" --selftest "$d/selftest.txt" "$d/selftest-demo.lynx" --selftest-group "$k/$n" \
-              --selftest-plan tests/selftest-plan.txt > "$d/run.out" 2>&1 &
-            pids+=($!)
-          done
-          for p in "${pids[@]}"; do wait "$p" || true; done
-          ok=0
-          for k in $(seq 0 $((n - 1))); do
-            echo "::group::selftest group $k/$n"; cat "selftest-$k/selftest.txt" || tail -n 50 "selftest-$k/run.out"; echo "::endgroup::"
-            grep -aE '^(selftest_group=|result=)' "selftest-$k/selftest.txt" || true
-            grep -q '^result=OK' "selftest-$k/selftest.txt" && ok=$((ok + 1))
-          done
-          [[ $ok == "$n" ]]
+          scripts/selftest-ci.sh "$bin" "$PWD" # (round 192d: tools/ci-round-linux.sh runs the same file)
 
       # Round 190wt (audit W3, K-i18n-fit): the text-fit gate. Every cut text of the main windows (Labels, buttons and the
       # text the views paint themselves, src/ui/TextFitProbe.h) per language, against tests/textfit-baseline.tsv: a change

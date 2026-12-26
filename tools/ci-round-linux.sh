@@ -7,7 +7,7 @@
 #   tools/ci-round-linux.sh selftest sweeps       the app and these checks, one machine each
 #   tools/ci-round-linux.sh tests/round/x.sh      a script of the tree as a check (its environment: scripts/ci-round-check.sh)
 #
-# Checks: selftest, sweeps (natives without FL, menus, hover, freeze), monkey, sleepcheck, windows-100, windows-150 (every
+# Checks: selftest (both self-tests of the Tests job, the same way), sweeps (natives without FL, menus, hover, freeze), monkey, sleepcheck, windows-100, windows-150 (every
 # window against LYNX_CI_BASE, else the newest release), or .sh files. Not for GitHub: anything that needs FL Studio's or
 # another maker's files, and speed or instruction measurements.
 #   LYNX_CI_SUITE=all | <filter>   also the core suite (clang), whole or only the tests whose name holds the filter
@@ -50,7 +50,7 @@ done
 put() { git update-index --add --cacheinfo "$1,$(git hash-object -w "$2"),$3"; }
 put 100644 "$request" .github/round-linux.json
 # a tree from before this round gets the workflow and its scripts from here
-for f in .github/workflows/round-linux.yml scripts/ci-round-plan.py scripts/ci-round-check.sh scripts/release/checks-linux.sh scripts/release/gate_step.py; do
+for f in .github/workflows/round-linux.yml scripts/ci-round-plan.py scripts/ci-round-check.sh scripts/selftest-ci.sh scripts/release/checks-linux.sh scripts/release/gate_step.py; do
     git cat-file -e ":$f" 2> /dev/null || put "$([[ -x "$here/$f" ]] && echo 100755 || echo 100644)" "$here/$f" "$f"
 done
 tree="$(git write-tree)"
@@ -95,4 +95,7 @@ for d in "$got"/files/linux-*/; do
     name="$(basename "$d")"; mkdir -p "$got/${name#linux-}" && tar -C "$got/${name#linux-}" -xzf "$d/LYNX-linux.tar.gz"
 done
 [[ "$(gh run view "$run" -R "$repo" --json conclusion -q .conclusion)" == success ]] || { echo "round checks: not green" >&2; exit 1; }
+# (a check that could not run is neither green nor red)
+skipped="$(cat "$got"/files/result-*/out/skipped.txt 2> /dev/null || true)"
+[[ -z "$skipped" ]] || { printf '%s\n' "$skipped"; echo "round checks: NOT green, these did not run; the others passed, results in $got" >&2; exit 8; }
 echo "round checks: green, results in $got"
