@@ -187,6 +187,7 @@ jobs:
           merge-multiple: true
 
       - name: Merge the two apps (lipo)
+        id: merge-the-two-apps
         run: |
           mkdir -p apps/arm64 apps/x86_64 merged
           tar -C apps/arm64 -xf apps/LYNX-app-arm64.tar
@@ -206,6 +207,7 @@ jobs:
           lipo -info merged/LYNX.app/Contents/MacOS/LYNX | grep -q 'x86_64 arm64\|arm64 x86_64'
 
       - name: Self-test and demo project
+        id: self-test-and-demo-project
         run: |
           bin=merged/LYNX.app/Contents/MacOS/LYNX
           "$bin" --selftest "$PWD/selftest.txt" "$PWD/selftest-demo.lynx" || true
@@ -219,6 +221,7 @@ jobs:
       # reports and shots apart, then a shot of the native menu bar (LYNX / File / Edit ... with Settings... Cmd+, in the app menu)
       # and of the main window, for the HIG pass. The screen shots are best effort (a runner may refuse screen capture).
       - name: Mac conventions (checks + menu bar shot)
+        id: mac-conventions
         run: |
           bin=merged/LYNX.app/Contents/MacOS/LYNX
           prof="$RUNNER_TEMP/lynx-mac-profile"; mkdir -p "$prof" mac-conventions
@@ -236,6 +239,7 @@ jobs:
           ls -la mac-conventions
 
       - name: Upload the Mac conventions
+        continue-on-error: true # (an upload is no check: round 192d)
         if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -267,6 +271,7 @@ jobs:
       # installer, md5 = the release's md5sum.txt line, SHA-256 pinned as in hosting-macos.yml, which also runs its VST3 / CLAP
       # and --hostlifecycle weekly), through the merged app. Report only until its first release runs are green.
       - name: Surge XT Audio Unit hosting (report only)
+        id: surge-xt-audio-unit-hosting
         continue-on-error: true
         env:
           SURGE_VERSION: 1.3.4
@@ -301,10 +306,12 @@ jobs:
           TMO=900 scripts/gold-gate.sh merged/LYNX.app/Contents/MacOS/LYNX "$PWD/gold" --list tests/gold/ci-list.tsv \
             --baseline tests/gold/baseline-ci-macos.txt
       - name: Gold renders summary
+        id: gold-renders-summary
         if: ${{ !cancelled() }}
         run: |
           { echo "### Gold renders (macOS, report only: ${{ steps.gold.outcome }})"; echo '```'; cat gold/gold.txt 2>/dev/null || echo "no gold.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
+        continue-on-error: true # (an upload is no check: round 192d)
         if: ${{ !cancelled() }}
         with:
           name: gold-macos
@@ -328,6 +335,7 @@ jobs:
           path: dsyms
           merge-multiple: true
       - name: Keep the symbols
+        id: keep-the-symbols
         env:
           DSYM: ${{ format('{0}', vars.LYNX_MAC_DSYM) != '0' && '1' || '0' }}
         run: |
@@ -363,6 +371,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Package
+        id: package
         run: ./scripts/package-macos.sh merged/LYNX.app "$LABEL" dist Demo.lynx
 
       - name: Upload package
@@ -371,6 +380,13 @@ jobs:
           name: LYNX-${{ env.LABEL }}-macos-universal
           path: dist/*
           if-no-files-found: error
+
+      # (round 192d) a check GitHub skipped because of something else must not go unseen
+      - name: Every check ran
+        if: ${{ !cancelled() }}
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: python3 scripts/ci-all-ran.py .github/workflows/macos-app.yml universal
 
   attach:
     name: Attach to the release

@@ -509,14 +509,6 @@ jobs:
       - name: Keep the symbols
         run: objcopy --only-keep-debug build/LYNX_artefacts/Release/LYNX LYNX-linux-x86_64.debug
 
-      - name: Upload symbols
-        uses: actions/upload-artifact@v7
-        with:
-          name: LYNX-symbols-linux-x86_64
-          path: LYNX-linux-x86_64.debug
-          retention-days: 90
-          if-no-files-found: warn
-
       # The catalog runs the AppImage offline for ~11 s and expects a window: start it without network (when the
       # container allows a network namespace), check that it is still running and shows a top-level window.
       - name: AppImage starts offline and shows its window
@@ -525,6 +517,14 @@ jobs:
       # issue #142 (NixOS): a system where JUCE finds no font at all; LYNX draws with the font it brings.
       - name: AppImage starts on a system without fonts
         run: FONTS=none ./scripts/check-appimage-start.sh "dist/LYNX-$LABEL-x86_64.AppImage"
+
+      - name: Upload symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: LYNX-symbols-linux-x86_64
+          path: LYNX-linux-x86_64.debug
+          retention-days: 90
+          if-no-files-found: warn
 
       - name: Upload package
         uses: actions/upload-artifact@v7
