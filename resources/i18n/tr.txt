@@ -16039,3 +16039,18 @@ countries: tr
 "The sound runs through the effects from 1 to 7." = "Ses, efektlerden 1'den 7'ye doğru geçer."
 "In every new sound" = "Her yeni seste"
 "The number counts the modulations this sound adds to those in every new sound" = "Sayı, bu sesin her yeni seste bulunanlara eklediği modülasyonları gösterir"
+
+# --- Round 192c: Braid's page
+"Amp envelope" = "Amp zarfı"
+"Mod envelope" = "Mod zarfı"
+"Sync rate" = "Sync hızı"
+"Engine A" = "Motor A"
+"Engine B" = "Motor B"
+"Both engines" = "İki motor"
+"Engine B only" = "Yalnızca motor B"
+"Key track" = "Tuş takibi"
+"Degrees" = "Dereceler"
+"Glide time" = "Glide süresi"
+"Stacked voices" = "Yığılmış sesler"
+"Link envelopes" = "Envelope'ları bağla"
+"@knob caption: Reset" = "Sıfırla"

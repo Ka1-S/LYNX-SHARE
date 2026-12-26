@@ -3065,9 +3065,26 @@ public:
         if (args.contains ("--round192cwindowstest")) // round 192c: every instrument's window docked (src/Round192cCheck.inc)
         {
             juce::String log;
-            const auto result = channelWindows192cCheck (log, true);
+            const auto shots = args.indexOf ("--round192cwindowstest") + 2; // (an optional folder for Braid's pictures)
+            const auto windows = channelWindows192cCheck (log, true);
+            const auto braid = braidPage192cCheck (log, shots < args.size() && ! args[shots].startsWith ("--") ? juce::File (args[shots].unquoted()) : juce::File());
+            const auto result = windows == "OK" ? braid : windows;
             juce::File (args[args.indexOf ("--round192cwindowstest") + 1].unquoted()).replaceWithText (log + "round192cwindows=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        // round 192c: --braid192cwrite <project>, --braid192copen <project> <report>: Braid in a project of the released LYNX
+        if (args.contains ("--braid192cwrite") || args.contains ("--braid192copen"))
+        {
+            juce::String log;
+            const bool write = args.contains ("--braid192cwrite");
+            const auto i = args.indexOf (write ? "--braid192cwrite" : "--braid192copen");
+            const juce::File project (args[i + 1].unquoted());
+            const bool ok = write ? braidProject192c (project) : braidOpened192c (project, log);
+            if (! write)
+                juce::File (args[i + 2].unquoted()).replaceWithText (log + "result=" + (ok ? "OK" : "FAILED") + "\n");
+            setApplicationReturnValue (ok ? 0 : 1);
             quit();
             return;
         }

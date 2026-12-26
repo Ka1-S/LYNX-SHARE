@@ -1732,11 +1732,13 @@
         i18n::apply (languageWas);
         if (const auto windows = channelWindows192cCheck (log, false); windows != "OK" && result == "OK")
             result = windows;
+        if (const auto page = braidPage192cCheck (log); page != "OK" && result == "OK")
+            result = page;
         return result;
     }
 
     // Every built-in instrument's channel window docked in a LYNX of 1000 x 700 and of 1400 x 860 (the Pattern layout's room for
-    // docked windows): the window and its page are whole inside it, on every tab; sized by its right and its bottom edge,
+    // docked windows): the window and its page are whole inside it, on every tab, at 65 % of the page's size or more; sized by its right and its bottom edge,
     // smaller and larger, the page follows; Captionize and back gives the same window; the size is in the project and there again after closing and opening; a window that
     // was only made smaller to fit writes no size. `docking`: real windows docked in a stand-in main window, where docking is
     // on (--round192cwindowstest <report>); else, as in the self-test, the same windows off the screen, placed by dockedFit.
@@ -1744,7 +1746,7 @@
     {
         using namespace lynx;
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-        juce::StringArray bad, large;
+        juce::StringArray bad;
         int seen = 0;
         docking = docking && nativechild::dockingEnabled();
         const auto started = juce::Time::getMillisecondCounter();
@@ -1821,8 +1823,7 @@
                     engine.dispatchPendingMessages();
                     return o;
                 };
-                // the smallest size a window can be given; a page that is too large even then (Braid's list of 2080 px at 1000 px)
-                // keeps that size, its title in reach
+                // the smallest size a window can be given
                 const auto least = [] (juce::DocumentWindow& window) -> juce::Point<int> {
                     auto* content = window.getContentComponent();
                     auto* page = content != nullptr ? content->getChildComponent (0) : nullptr;
@@ -1832,7 +1833,6 @@
                     const auto factor = (double) editorscale::minPercent / editorscale::defaultPercent;
                     return { juce::roundToInt (page->getWidth() * factor) + border.getLeftAndRight(), juce::roundToInt (page->getHeight() * factor) + border.getTopAndBottom() };
                 };
-                const auto fits = [&area, &least] (juce::DocumentWindow& window) { return least (window).x <= area.getWidth() && least (window).y <= area.getHeight(); };
                 const auto placeOf = [&] (juce::DocumentWindow& window) { return docking ? nativechild::boundsIn (window, *desk) : window.getBounds(); };
                 // the page inside its window, and as large as the window lets it be; empty: right
                 const auto pageFault = [] (juce::DocumentWindow& window) -> juce::String {
@@ -1862,11 +1862,10 @@
                         if (! docking)
                             window.setBounds (dockedFit (window, window.getBounds(), area)); // (a docked one does it by itself)
                         engine.dispatchPendingMessages();
-                        if (! fits (window))
-                        {
-                            large.addIfNotAlreadyThere (entry.label);
-                            continue;
-                        }
+                        // (below 65 % the labels of 11 to 12 px are no longer readable: such a page needs another layout)
+                        if (auto* content = window.getContentComponent(); content != nullptr && content->getChildComponent (0) != nullptr)
+                            if (const auto part = (double) content->getWidth() / content->getChildComponent (0)->getWidth(); part < 0.65)
+                                say ("tab " + juce::String (tab % tabs) + " is drawn at " + juce::String (juce::roundToInt (part * 100.0)) + " %");
                         if (const auto at = placeOf (window); ! area.contains (at))
                             say ("tab " + juce::String (tab % tabs) + " stands at " + at.toString());
                         if (const auto fault = pageFault (window); fault.isNotEmpty())
@@ -1881,8 +1880,6 @@
                         say ("cannot be sized");
                         continue;
                     }
-                    if (! fits (window))
-                        continue;
                     const auto whole = window.getBounds();
                     for (const auto& [right, part] : { std::pair { true, 0.8 }, { true, 0.95 }, { false, 0.75 }, { false, 0.9 } })
                     {
@@ -1924,9 +1921,419 @@
             setEditorsDetached (detachedBefore);
         }
         const auto what = "14 " + juce::String (seen) + " instruments' windows " + (docking ? "docked" : "placed") + " at 1000 and 1400 px: whole, sized by their edges, the size kept";
-        if (large.size() > 1) // (Braid is the only one)
-            bad.add ("too large to fit: " + large.joinIntoString (", "));
-        log << (bad.isEmpty() && seen > 40 ? "ok   " : "FAIL ") << what << "  [too large to fit: " << large.joinIntoString (", ") << "; " << (int) ((juce::Time::getMillisecondCounter() - started) / 1000) << " s"
+        log << (bad.isEmpty() && seen > 40 ? "ok   " : "FAIL ") << what << "  [" << (int) ((juce::Time::getMillisecondCounter() - started) / 1000) << " s"
             << (bad.isEmpty() ? juce::String() : "; " + juce::String (bad.size()) + " faults: " + bad.joinIntoString ("; ")) << "]\n";
         return bad.isEmpty() && seen > 40 ? juce::String ("OK") : "ERROR " + what + ": " + bad.joinIntoString ("; ");
+    }
+
+    // Braid's page (core/PluginLayoutSynths.cpp braidLayout): every parameter has its control; looking at it changes neither
+    // what is stored nor the sound; its switches and lists write what they show, one undo step each. `shots`: pictures of it
+    juce::String braidPage192cCheck (juce::String& log, const juce::File& shots = {})
+    {
+        using namespace lynx;
+        namespace b = braid;
+        juce::String result = "OK";
+        const auto check = [&] (const juce::String& what, bool ok, const juce::String& detail = {}) {
+            log << (ok ? "ok   " : "FAIL ") << what << (detail.isNotEmpty() ? "  [" + detail + "]" : juce::String()) << "\n";
+            if (! ok && result == "OK")
+                result = "ERROR " + what + " " + detail;
+        };
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        AudioEngine engine (false);
+        // the parameters stored: none (a new channel), those alone (before the matrix), all of them with values from anywhere
+        const auto load = [&engine] (const std::vector<float>& stored) {
+            Song song;
+            song.mixer = Song::defaultMixer (2);
+            ChannelDef c;
+            c.instrument = InstrumentKind::braid;
+            c.name = "Braid";
+            c.modelParams.assign (stored.begin(), stored.end());
+            song.channels.push_back (c);
+            song.patterns.emplace_back();
+            song.patterns.back().toggleStep (0, 0);
+            song.patterns.back().toggleStep (0, 6);
+            engine.setSong (std::move (song));
+            engine.dispatchPendingMessages();
+        };
+        const auto stored = [&engine] {
+            const auto& v = engine.getSong().channels[0].modelParams;
+            return std::vector<float> (v.begin(), v.end());
+        };
+        const auto sound = [&engine] {
+            juce::MemoryBlock data;
+            AudioEngine player (false); // (a new one each time: Braid's random source runs on within one)
+            player.setSong (engine.getSong());
+            player.dispatchPendingMessages();
+            if (std::unique_ptr<juce::AudioFormatWriter> writer { juce::WavAudioFormat().createWriterFor (new juce::MemoryOutputStream (data, false), 48000.0, 2, 32, {}, 0) })
+                player.renderOffline (1.0, 48000.0, writer.get());
+            return data;
+        };
+        const auto page = [] (juce::Component& root) {
+            std::function<juce::Component* (juce::Component&)> look = [&look] (juce::Component& c) -> juce::Component* {
+                if (dynamic_cast<demo::ParamSource*> (&c) != nullptr)
+                    return &c;
+                for (auto* child : c.getChildren())
+                    if (auto* found = look (*child))
+                        return found;
+                return nullptr;
+            };
+            return look (root);
+        };
+        const auto place = [] (juce::Component& p, int index) {
+            return dynamic_cast<demo::ParamSource&> (p).demoParamBounds ((int) AutomationTargetKind::channelParam, 0, 0, index);
+        };
+
+        std::vector<float> normal;
+        for (const auto v : b::defaults())
+            normal.push_back ((float) v);
+        std::vector<std::vector<float>> patches { {}, normal, std::vector<float> (normal.begin(), normal.begin() + b::paramCount) };
+        juce::Random random (192);
+        for (int i = 0; i < 24; ++i)
+        {
+            auto v = normal;
+            for (int index = 0; index < b::paramCount; ++index)
+                if (const auto* p = modelparams::find (InstrumentKind::braid, index))
+                {
+                    const auto x = p->low + (p->high - p->low) * random.nextFloat();
+                    v[(std::size_t) index] = p->stepped ? std::round (x) : x;
+                }
+            patches.push_back (std::move (v));
+        }
+        juce::StringArray changed;
+        for (std::size_t i = 0; i < patches.size(); ++i)
+        {
+            load (patches[i]);
+            const auto before = stored();
+            const auto heard = sound();
+            for (const int tab : { 0, 1, -1 })
+                if (auto frame = makeChannelFrame (engine, 0, tab))
+                {
+                    frame->setVisible (true);
+                    engine.dispatchPendingMessages();
+                    (void) frame->createComponentSnapshot (frame->getLocalBounds());
+                }
+            engine.dispatchPendingMessages();
+            if (stored() != before)
+                changed.add (juce::String ((int) i) + " stored");
+            if (sound() != heard || heard.getSize() < 100000)
+                changed.add (juce::String ((int) i) + " sound");
+        }
+        check ("15 Braid: " + juce::String ((int) patches.size()) + " states are stored and sound the same, bit by bit, after a look at every page", changed.isEmpty(), changed.joinIntoString (", "));
+
+        load (normal);
+        auto frame = makeChannelFrame (engine, 0, 0);
+        auto* p = frame != nullptr ? page (*frame) : nullptr;
+        if (p == nullptr)
+        {
+            check ("15 Braid's page opens", false);
+            return result;
+        }
+        frame->setVisible (true);
+        juce::StringArray away, wrong;
+        int drawn = 0;
+        const auto source = juce::Desktop::getInstance().getMainMouseSource();
+        for (int index = 0; index < b::paramCount; ++index)
+        {
+            const auto r = place (*p, index);
+            const auto name = juce::String (b::paramName (index));
+            if (r.isEmpty() || ! p->getLocalBounds().contains (r))
+            {
+                away.add (name);
+                continue;
+            }
+            const auto at = r.getCentre().toFloat();
+            if (p->getComponentAt (r.getCentre()) != p) // (a knob: a slider of its own, as before)
+                continue;
+            ++drawn;
+            const auto* info = modelparams::find (InstrumentKind::braid, index);
+            const auto all = stored();
+            const auto was = all[(std::size_t) index];
+            const auto now = juce::Time::getCurrentTime();
+            const juce::MouseEvent e (source, at, juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, p, p, now, at, now, 1, false);
+            float want = was;
+            if (info->high - info->low == 1.0f && ! juce::StringArray { "A Glide Mode", "B Glide Mode", "Poly" }.contains (name)) // a switch: a click
+            {
+                want = was >= 0.5f ? 0.0f : 1.0f;
+                p->mouseDown (e);
+                p->mouseUp (e);
+            }
+            else // a list: the wheel (a click opens its menu)
+            {
+                want = was < info->high ? was + 1.0f : was - 1.0f;
+                juce::MouseWheelDetails wheel;
+                wheel.deltaY = want > was ? 0.2f : -0.2f;
+                p->mouseWheelMove (e, wheel);
+            }
+            engine.dispatchPendingMessages();
+            const auto is = stored()[(std::size_t) index];
+            engine.undo();
+            engine.dispatchPendingMessages();
+            const bool oneStep = stored() == all;
+            if (std::abs (is - want) > 1.0e-4f || ! oneStep)
+                wrong.add (name + " " + juce::String (was) + " to " + juce::String (is) + " (" + juce::String (want) + ")" + (oneStep ? "" : ", not one step"));
+        }
+        check ("15 Braid: all " + juce::String (b::paramCount) + " parameters have their control on the page", away.isEmpty(), away.joinIntoString (", "));
+        check ("15 Braid: its " + juce::String (drawn) + " switches and lists write what they show, one undo step each", wrong.isEmpty() && drawn == 38, wrong.joinIntoString (", "));
+
+       #if JUCE_LINUX || JUCE_WINDOWS // (these two need the system's messages: a menu that opens, the page's timer)
+        {
+            const auto settle = [&engine] (const std::function<bool()>& seen) {
+                const auto end = juce::Time::getMillisecondCounter() + 3000;
+                while (! seen() && juce::Time::getMillisecondCounter() < end)
+                {
+                    engine.dispatchPendingMessages();
+                    if (! juce::detail::dispatchNextMessageOnSystemQueue (true))
+                        juce::Thread::sleep (2);
+                }
+                return seen();
+            };
+            const int filterOn = b::eng::filterOn, oscType = b::eng::oscType;
+            // a right-click on a switch and on a list: the parameter's menu, whose "Create automation clip" makes one for it
+            for (const int index : { filterOn, oscType })
+            {
+                load (normal);
+                auto own = makeChannelFrame (engine, 0, 0);
+                own->setVisible (true);
+                auto* q = page (*own);
+                const auto at = place (*q, index).getCentre().toFloat();
+                const auto now = juce::Time::getCurrentTime();
+                q->mouseDown (juce::MouseEvent (source, at, juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier), 1.0f, 0, 0, 0, 0, q, q, now, at, now, 1, false));
+                std::function<juce::Component* (juce::Component&)> item = [&item] (juce::Component& c) -> juce::Component* {
+                    if (auto* h = c.getAccessibilityHandler(); h != nullptr && h->getRole() == juce::AccessibilityRole::menuItem && h->getTitle() == tr ("Create automation clip"))
+                        return &c;
+                    for (auto* child : c.getChildren())
+                        if (auto* found = item (*child))
+                            return found;
+                    return nullptr;
+                };
+                juce::Component* create = nullptr;
+                settle ([&] {
+                    for (int i = 0; i < juce::Desktop::getInstance().getNumComponents() && create == nullptr; ++i)
+                        create = item (*juce::Desktop::getInstance().getComponent (i));
+                    return create != nullptr;
+                });
+                const bool pressed = create != nullptr && create->getAccessibilityHandler()->getActions().invoke (juce::AccessibilityActionType::press);
+                const bool made = pressed && settle ([&] { return ! engine.getSong().automations.empty(); });
+                const auto& all = engine.getSong().automations;
+                const bool right = made && all.size() == 1 && all[0].target == AutomationTarget { AutomationTargetKind::channelParam, 0, 0, index };
+                juce::PopupMenu::dismissAllActiveMenus();
+                closeAutomationEditors();
+                (void) settle ([] { return juce::Component::getNumCurrentlyModalComponents() == 0; });
+                check ("15 Braid: right-click on " + juce::String (b::paramName (index)) + " creates its automation clip", right,
+                       juce::String ((int) (create != nullptr)) + " " + juce::String ((int) pressed) + " " + juce::String ((int) all.size()));
+            }
+            // an automation lane on a switch and on a list: they show it while the song plays, and their own value after it
+            load (normal);
+            engine.editSong ([&] (Song& s) {
+                for (const auto& [index, value] : { std::pair { filterOn, 0.0f }, { oscType, 1.0f } })
+                {
+                    Automation a;
+                    a.target = { AutomationTargetKind::channelParam, 0, 0, index };
+                    a.points.clear();
+                    for (const std::int64_t tick : { std::int64_t { 0 }, std::int64_t { 96000 } })
+                    {
+                        AutomationPoint point;
+                        point.tick = tick, point.value = value;
+                        a.points.push_back (point);
+                    }
+                    s.automations.push_back (a);
+                    Clip clip;
+                    clip.kind = ClipKind::automation;
+                    clip.automation = (int) s.automations.size() - 1;
+                    clip.track = clip.automation;
+                    clip.start = 0, clip.length = 96000;
+                    s.playlist.push_back (clip);
+                }
+                s.mode = PlayMode::song;
+            }, false);
+            engine.dispatchPendingMessages();
+            auto own = makeChannelFrame (engine, 0, 0);
+            own->setTopLeftPosition (-4000, -4000);
+            own->addToDesktop (0);
+            own->setVisible (true);
+            auto* q = page (*own);
+            const auto shown = [q] (int index) { // (what the page draws: the value of the control's hidden slider)
+                for (auto* child : q->getChildren())
+                    if (auto* slider = dynamic_cast<juce::Slider*> (child); slider != nullptr && slider->getName() == juce::String (b::paramName (index)))
+                        return juce::roundToInt (slider->getValue());
+                return -1;
+            };
+            const auto was = stored();
+            const bool before = shown (filterOn) == 1 && shown (oscType) == 0;
+            engine.play();
+            const bool playing = settle ([&] { return shown (filterOn) == 0 && shown (oscType) == b::oscTypeCount - 1; });
+            engine.stop();
+            const bool after = settle ([&] { return shown (filterOn) == 1 && shown (oscType) == 0; });
+            const bool kept = stored() == was;
+            // a turned knob paints its own place again, not the page (what is asked to be painted: Windows paints no window that
+            // is off the screen)
+            struct Asked final : juce::CachedComponentImage
+            {
+                explicit Asked (juce::Component& c, juce::RectangleList<int>& a) : owner (c), areas (a) {}
+                void paint (juce::Graphics& g) override { owner.paintEntireComponent (g, false); }
+                bool invalidateAll() override { return areas.add (owner.getLocalBounds()), true; }
+                bool invalidate (const juce::Rectangle<int>& area) override { return areas.add (area.getIntersection (owner.getLocalBounds())), true; }
+                void releaseResources() override {}
+                juce::Component& owner;
+                juce::RectangleList<int>& areas;
+            };
+            juce::RectangleList<int> areas;
+            const auto covered = [&areas] {
+                double sum = 0.0;
+                for (const auto& r : areas)
+                    sum += (double) r.getWidth() * (double) r.getHeight();
+                return sum;
+            };
+            const auto all = (double) own->getWidth() * (double) own->getHeight();
+            own->setCachedComponentImage (new Asked (*own, areas));
+            q->repaint();
+            const bool whole = covered() > 0.5 * all; // (the counter sees a page that is painted whole)
+            areas.clear();
+            for (auto* child : q->getChildren())
+                if (auto* slider = dynamic_cast<juce::Slider*> (child); slider != nullptr && slider->getName() == juce::String (b::paramName (b::eng::filterFreq)))
+                    slider->setValue (0.5 * (slider->getMinimum() + slider->getMaximum()), juce::sendNotificationSync);
+            (void) settle ([until = juce::Time::getMillisecondCounter() + 200] { return juce::Time::getMillisecondCounter() > until; });
+            const auto part = covered();
+            own->setCachedComponentImage (nullptr);
+            check ("15 Braid: a turned knob does not paint the whole page", whole && part > 0.0 && part * 10.0 < all,
+                   juce::String (part / all * 100.0, 1) + " % of the window");
+            own->removeFromDesktop();
+            check ("15 Braid: a switch and a list show their automation while it plays, then their own value", before && playing && after && kept,
+                   juce::String ((int) before) + " " + juce::String ((int) playing) + " " + juce::String ((int) after));
+        }
+       #endif
+
+        if (shots != juce::File())
+        {
+            shots.createDirectory();
+            const auto picture = [&] (const juce::String& name, juce::Rectangle<int> area) {
+                if (auto window = makeChannelWindowForShot (engine, 0, 0))
+                {
+                    window->setBounds (dockedFit (*window, window->getBounds(), area));
+                    engine.dispatchPendingMessages();
+                    const auto file = shots.getChildFile (name + ".png");
+                    file.deleteFile();
+                    if (juce::FileOutputStream out (file); out.openedOk())
+                        juce::PNGImageFormat().writeImageToStream (window->createComponentSnapshot (window->getLocalBounds()), out);
+                }
+            };
+            picture ("braid-full", { 0, 0, 4000, 3000 });
+            picture ("braid-1000x700", { 0, 0, 1000, 601 });
+            picture ("braid-1400x860", { 0, 0, 1400, 761 });
+            auto quiet = normal; // engine B off, engine A's filter off, LFO 1 in time
+            quiet[(std::size_t) (b::engineBase (1) + b::eng::on)] = 0.0f;
+            quiet[(std::size_t) b::eng::filterOn] = 0.0f;
+            quiet[(std::size_t) b::eng::lfo1Sync] = 1.0f;
+            load (quiet);
+            picture ("braid-quiet", { 0, 0, 4000, 3000 });
+            picture ("braid-quiet-1000x700", { 0, 0, 1000, 601 });
+        }
+        return result;
+    }
+
+    // A project with three Braid channels, every parameter moved from its default (the first with both engines on, the second
+    // and the third with one), notes on each and automation on a switch, a list and two knobs: written here, opened and saved by
+    // the released LYNX, then opened here again (tests/round/braid192c-old.sh)
+    bool braidProject192c (const juce::File& file)
+    {
+        using namespace lynx;
+        namespace b = braid;
+        Song song;
+        song.mixer = Song::defaultMixer (2);
+        song.patterns.emplace_back();
+        for (int channel = 0; channel < 3; ++channel)
+        {
+            ChannelDef c;
+            c.instrument = InstrumentKind::braid;
+            c.name = "Braid " + std::to_string (channel + 1);
+            std::vector<float> v;
+            for (const auto x : b::defaults())
+                v.push_back ((float) x);
+            for (int index = 0; index < b::paramCount; ++index)
+                if (const auto* p = modelparams::find (InstrumentKind::braid, index))
+                {
+                    const auto normal = v[(std::size_t) index];
+                    auto x = p->low + (p->high - p->low) * (0.3f + 0.4f * (float) ((index * 7 + channel * 3) % 11) / 11.0f);
+                    if (p->stepped)
+                        x = std::round (x) != std::round (normal) ? std::round (x) : normal < p->high ? normal + 1.0f : normal - 1.0f;
+                    else if (std::abs (x - normal) < 1.0e-4f)
+                        x = p->low + (p->high - p->low) * 0.25f;
+                    v[(std::size_t) index] = x;
+                }
+            for (int k = 0; k < 2; ++k)
+            {
+                v[(std::size_t) (b::engineBase (k) + b::eng::on)] = channel == 0 || channel == k + 1 ? 1.0f : 0.0f;
+                for (const int slow : { b::eng::ampAttack, b::eng::modAttack, b::eng::glideTime }) // (40 s of attack would be silence)
+                    v[(std::size_t) (b::engineBase (k) + slow)] = 0.02f + 0.01f * (float) channel;
+            }
+            c.modelParams.assign (v.begin(), v.end());
+            song.channels.push_back (c);
+            for (int step = channel; step < 16; step += 5)
+                song.patterns.back().toggleStep (channel, step);
+        }
+        const auto clip = [&song] (ClipKind kind, int automation) {
+            Clip c;
+            c.kind = kind;
+            c.automation = automation;
+            c.track = automation + 1;
+            c.length = 16 * ticksPerStep * 4;
+            song.playlist.push_back (c);
+        };
+        clip (ClipKind::pattern, -1);
+        for (const int index : { (int) b::eng::filterOn, (int) b::eng::oscType, (int) b::eng::filterFreq, (int) b::eng::lfo1Synced })
+        {
+            Automation a;
+            a.target = { AutomationTargetKind::channelParam, 0, 0, index };
+            a.points.clear();
+            for (int i = 0; i < 3; ++i)
+            {
+                AutomationPoint p;
+                p.tick = i * 16 * ticksPerStep, p.value = i == 1 ? 0.9f : 0.15f;
+                a.points.push_back (p);
+            }
+            song.automations.push_back (a);
+            clip (ClipKind::automation, (int) song.automations.size() - 1);
+        }
+        song.mode = PlayMode::song;
+        juce::String error;
+        return ProjectFile::save (song, file, error);
+    }
+
+    // such a project opened: each Braid channel's page looked at; true: the project is as it was read
+    bool braidOpened192c (const juce::File& file, juce::String& log)
+    {
+        using namespace lynx;
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        juce::String error;
+        auto song = ProjectFile::load (file, error);
+        if (! song || song->channels.size() != 3 || song->automations.size() != 4)
+        {
+            log << "not read: " << error << "\n";
+            return false;
+        }
+        int moved = 0;
+        const auto& normal = braid::defaults();
+        for (int index = 0; index < braid::paramCount; ++index)
+            for (const auto& c : song->channels)
+                if (index < (int) c.modelParams.size() && std::abs (c.modelParams[(std::size_t) index] - (float) normal[(std::size_t) index]) > 1.0e-5f)
+                {
+                    ++moved;
+                    break;
+                }
+        AudioEngine engine (false);
+        engine.setSong (std::move (*song));
+        engine.dispatchPendingMessages();
+        const auto before = ProjectFile::toJson (engine.getSong(), false);
+        for (int channel = 0; channel < 3; ++channel)
+            for (const int tab : { 0, 1, -1 })
+                if (auto frame = makeChannelFrame (engine, channel, tab))
+                {
+                    frame->setVisible (true);
+                    engine.dispatchPendingMessages();
+                    (void) frame->createComponentSnapshot (frame->getLocalBounds());
+                }
+        engine.dispatchPendingMessages();
+        const bool same = ProjectFile::toJson (engine.getSong(), false) == before;
+        log << moved << " of " << braid::paramCount << " parameters moved; after a look at every page the project is " << (same ? "the same" : "CHANGED") << "\n";
+        return same && moved == braid::paramCount;
     }

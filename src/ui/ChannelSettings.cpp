@@ -1313,7 +1313,7 @@ public:
             pageStyle = flKeys ? skin::Style::hardware : boobass || transistorBass ? skin::Style::vivid : skin::Style::neon;
             // round 190sy (coordinator review): LYNX's own drums are drawn in LYNX's own look: the default Glow kit's knobs
             // on a neutral dark panel (panelAccent / panelStyle), red only on the value arcs and the lit hit pad
-            if (lynxDrum)
+            if (lynxDrum || braid) // (round 192c: Braid too)
                 pageStyle = skin::Style::glow;
             pageArt = skin::artForInstrument (def.instrument);
             if (pageArt != skin::Art::none)
@@ -1438,14 +1438,21 @@ public:
             const auto v = shown.valueOf ({ AutomationTargetKind::channelParam, ref.index, 0, index });
             if (v && p != nullptr)
             {
+                const auto before = k->getValue();
                 k->setValue (p->raw (*v), juce::dontSendNotification);
                 now.push_back (k);
-                moved = true;
+                if (! braid || layout == nullptr)
+                    moved = true;
+                else if (k->getValue() != before) // (round 192c)
+                    valueMoved (*k);
             }
             else if (isAutomatedShown (k) && songRaw)
             {
                 k->setValue (*songRaw, juce::dontSendNotification);
-                moved = true;
+                if (! braid || layout == nullptr)
+                    moved = true;
+                else
+                    valueMoved (*k);
             }
         };
         for (const auto& [k, index] : modelKnobs)
@@ -1534,10 +1541,7 @@ public:
             else if (instrumentKind == InstrumentKind::transistorbass && index >= tbseq::length) // (a step's note moves its octave)
                 syncKnobs();
             if (layout != nullptr)
-            {
-                updateConditional();
-                repaint();
-            }
+                valueMoved (*s);
         };
         if (ref.index >= 0) // (a Patcher node: no automation target)
         {
@@ -1692,6 +1696,17 @@ public:
                && holds (item.when2Param, item.when2Min, item.when2Max) && holds (item.when3Param, item.when3Min, item.when3Max);
     }
 
+    // round 192c: a control that does nothing now (its engine or filter is off, another rate plays): drawn quiet, still usable
+    bool idleNow (const plugui::LayoutItem& item) const
+    {
+        const auto within = [this] (const char* param, float lo, float hi) {
+            const auto* k = param != nullptr ? knobFor (param) : nullptr;
+            const auto v = k != nullptr ? normalised (*k) : -1.0f;
+            return k != nullptr && v >= lo && (v < hi || hi >= 1.0f);
+        };
+        return within (item.idleParam, item.idleMin, item.idleMax) || within (item.idle2Param, item.idle2Min, item.idle2Max);
+    }
+
     int pageCount() const { return layout != nullptr ? (int) layout->pages.size() : 0; }
 
     void showPage (int p)
@@ -1701,13 +1716,43 @@ public:
         repaint();
     }
 
+    // A knob of a designed page has a new value. Braid's page (round 192c) paints again only what shows it: the control
+    // itself, and the controls that it dims or wakes; the other pages, whose pictures and lists follow several values, whole
+    void valueMoved (const juce::Slider& k)
+    {
+        if (! braid)
+        {
+            updateConditional();
+            repaint();
+            return;
+        }
+        const auto name = k.getName().toStdString();
+        const auto f = layoutFactor();
+        for (const auto& item : layout->items)
+        {
+            const bool dims = (item.idleParam != nullptr && name == item.idleParam) || (item.idle2Param != nullptr && name == item.idle2Param);
+            if (dims && item.type == plugui::Item::knob)
+                if (auto* other = knobFor (item.param))
+                    if (const auto alpha = idleNow (item) ? theme::colour::disabledAlpha : 1.0f; ! juce::approximatelyEqual (other->getAlpha(), alpha))
+                        other->setAlpha (alpha);
+            if (dims) // (with its caption, which may be wider than the control)
+                repaint (layoutRect (item).expanded (44.0f * f, 4.0f * f).getSmallestIntegerContainer());
+            else if (item.type != plugui::Item::knob && item.param != nullptr && name == item.param)
+                repaint (layoutRect (item).expanded (4.0f * f).getSmallestIntegerContainer());
+        }
+    }
+
     void updateConditional()
     {
         if (layout == nullptr)
             return;
         for (auto& k : knobs)
             if (const auto* item = itemFor (k->getName()); item != nullptr && (item->type == plugui::Item::knob || item->type == plugui::Item::vslider || item->type == plugui::Item::hslider))
+            {
                 k->setVisible (conditionHolds (*item));
+                if (item->idleParam != nullptr || item->idle2Param != nullptr)
+                    k->setAlpha (idleNow (*item) ? theme::colour::disabledAlpha : 1.0f);
+            }
     }
 
     // --- FL's arrangement ------------------------------------------------------------------------------
@@ -1734,11 +1779,21 @@ public:
         return any;
     }
 
+    // (round 192c: a page asks for every item at every paint; the place found last is looked at first)
     juce::Slider* knobFor (const char* name) const
     {
-        for (const auto& k : knobs)
-            if (name != nullptr && k->getName() == name)
-                return k.get();
+        if (name == nullptr)
+            return nullptr;
+        const std::string_view wanted (name);
+        const auto known = knobPlaces.find (wanted);
+        if (known != knobPlaces.end() && known->second < knobs.size() && knobs[known->second]->getName() == name)
+            return knobs[known->second].get();
+        for (std::size_t i = 0; i < knobs.size(); ++i)
+            if (knobs[i]->getName() == name)
+            {
+                knobPlaces.insert_or_assign (std::string (wanted), i);
+                return knobs[i].get();
+            }
         return nullptr;
     }
 
@@ -1756,7 +1811,8 @@ public:
             return {};
         const AutomationTarget want { (AutomationTargetKind) kind, index, slot, param };
         for (const auto& item : layout->items)
-            if (item.param != nullptr && (item.type == plugui::Item::knob || item.type == plugui::Item::vslider || item.type == plugui::Item::hslider)
+            if (item.param != nullptr && (item.type == plugui::Item::knob || item.type == plugui::Item::vslider || item.type == plugui::Item::hslider
+                                          || (braid && (item.type == plugui::Item::toggle || item.type == plugui::Item::menu)))
                 && conditionHolds (item))
                 if (const auto* k = knobFor (item.param))
                     if (const auto t = modring::taggedTarget (*k); t && *t == want)
@@ -2178,7 +2234,7 @@ public:
             return {};
         // (round 190zx: at the floor the captions really shrink to, 7 px times the layout's scale: a scaled editor such as
         // Drumaxx drew "RETR..." at 10 px while this measured at 7 px)
-        if (textcache::stringWidth (theme::font (juce::jmax (7.0f, 7.0f * layoutFactor()), true), theme::caps (tr (item.label))) <= box.getWidth())
+        if (textcache::stringWidth (theme::font (juce::jmax (7.0f, 7.0f * layoutFactor()), true), theme::caps (tr (item.label))) + 1.0f <= (float) box.toNearestInt().getWidth()) // (as it is drawn: whole pixels)
             return {};
         return ui::captionroom::shortForm (item.label);
     }
@@ -2192,6 +2248,17 @@ public:
     static void setNormalised (juce::Slider& k, float v)
     {
         k.setValue (k.getMinimum() + (double) v * (k.getMaximum() - k.getMinimum()), juce::sendNotificationSync);
+    }
+
+    // a switch or list drawn by the page. Braid's were knobs until round 192c: as those they are the last control touched
+    // (links, automation) and one undo step
+    void setDrawn (juce::Slider& k, float v)
+    {
+        if (braid && k.onDragStart != nullptr)
+            k.onDragStart();
+        setNormalised (k, v);
+        if (braid && k.onDragEnd != nullptr)
+            k.onDragEnd();
     }
 
     // the radio's option cell (grids fill row by row)
@@ -2260,12 +2327,12 @@ public:
     juce::Colour pageAccent() const { return themedNow() ? skin::artAccent (pageArt) : accent.get(); }
     // the panel's own tint (canvas, sections): the page's accent, or for LYNX's drums a neutral grey, so the red is the
     // accent of the values only (round 190sy)
-    juce::Colour panelAccent() const { return lynxDrum ? juce::Colour (0xff5b606b) : pageAccent(); }
+    juce::Colour panelAccent() const { return lynxDrum || braid ? juce::Colour (0xff5b606b) : pageAccent(); }
     // the style the panel (sections, captions) is drawn in: the page's, but LYNX's drums keep Neon's flat sections in
     // the neutral grey (Glow's gradient sections cost +50 % a page paint; their knobs stay Glow's), round 190sy
     skin::Style panelStyle() const
     {
-        return lynxDrum ? skin::Style::neon : pageStyle;
+        return lynxDrum || braid ? skin::Style::neon : pageStyle;
     }
 
     // where the art's moving part lives: next to the plugin's big name (Toxic's trefoil, Sytrus's figure, 3x Osc's
@@ -2376,7 +2443,7 @@ public:
             // round 190zj (A-Kepler bab9ea / A-KeplerExo 12f7bc): the caption shrinks to 7 px before any "…"
             const auto captionFont = font (juce::jmax (8.0f, 9.5f * f), true);
             const auto shown = caps (tr (text));
-            const auto h = fittedHeight (shown, captionFont, r.getWidth(), juce::jmax (7.0f, 7.0f * f));
+            const auto h = fittedHeight (shown, captionFont, (float) r.toNearestInt().getWidth(), juce::jmax (7.0f, 7.0f * f)); // (as it is drawn: whole pixels)
             g.setFont (h == captionFont.getHeight() ? captionFont : captionFont.withHeight (h));
             lynx::textcache::drawFittedText (g, shown, r.toNearestInt(), j, 1, 1.0f);
             if (h != captionFont.getHeight())
@@ -2407,7 +2474,8 @@ public:
                 continue;
             if (fontsKnown)
                 g.setFont (fontsBefore[place]);
-            const auto dimmed = (item.style & plugui::dim) != 0;
+            const auto quiet = idleNow (item); // round 192c
+            const auto dimmed = quiet || (item.style & plugui::dim) != 0;
             auto* k = knobFor (item.param);
             switch (item.type)
             {
@@ -2449,7 +2517,7 @@ public:
                         if (item.label != nullptr && (item.style & plugui::noCaption) == 0)
                             caption (item.label, box.removeFromTop (12.0f * f), dimmed, juce::Justification::centredLeft);
                         skin::valuePlate (g, box, radius::sm * f);
-                        g.setColour (colour::textPrimary);
+                        g.setColour (quiet ? colour::textDisabled : colour::textPrimary);
                         const auto text = choiceShown190zz (item, labels, chosen);
                         ui::drawFittingText (g, text, box.reduced (4.0f * f, 0.0f).withTrimmedRight (10.0f * f), juce::Justification::centredLeft,
                                              font (juce::jmax (8.0f, juce::jmin (11.0f * f, box.getHeight() * 0.62f)), true), 7.0f); // (round 190zp-a)
@@ -2461,7 +2529,7 @@ public:
                     if (k != nullptr)
                     {
                         skin::valuePlate (g, r, radius::sm * f);
-                        g.setColour (colour::textPrimary);
+                        g.setColour (quiet ? colour::textDisabled : colour::textPrimary);
                         ui::drawFittingText (g, k->getTextFromValue (k->getValue()), r.reduced (3.0f * f, 0.0f),
                                              (item.style & plugui::alignLeft) != 0 ? juce::Justification::centredLeft : juce::Justification::centred,
                                              font (juce::jmax (8.0f, juce::jmin (11.0f * f, r.getHeight() * 0.7f)), true), 7.0f); // (round 190zp-a)
@@ -2572,16 +2640,18 @@ public:
                         else
                         {
                             const auto dot = juce::Rectangle<float> (10.0f * f, 10.0f * f).withCentre ({ r.getX() + 6.0f * f, r.getCentreY() });
-                            if (on)
+                            if (on && ! quiet)
                             {
                                 g.setColour (accent.withAlpha (theme::alpha::fill));
                                 g.fillEllipse (dot.expanded (3.0f * f));
                             }
-                            g.setColour (on ? accent : juce::Colour (0xff0b0c0f));
+                            g.setColour (on ? accent.withMultipliedAlpha (quiet ? theme::colour::disabledAlpha : 1.0f) : juce::Colour (0xff0b0c0f));
                             g.fillEllipse (dot);
                             g.setColour (juce::Colours::white.withAlpha (on ? 0.4f : 0.08f));
                             g.drawEllipse (dot.reduced (0.5f), 1.0f);
-                            caption (item.label, roomyCaption (item, r.withTrimmedLeft (14.0f * f), juce::Justification::centredLeft), false, juce::Justification::centredLeft);
+                            const auto box = roomyCaption (item, r.withTrimmedLeft (14.0f * f), juce::Justification::centredLeft);
+                            const auto brief = briefCaption (item, box); // (round 192c: the language's short form here too)
+                            caption (brief.isNotEmpty() ? brief.toRawUTF8() : item.label, box, quiet, juce::Justification::centredLeft);
                         }
                     }
                     break;
@@ -2935,6 +3005,15 @@ public:
                         repaint();
                         return;
                     }
+        if (braid && layout != nullptr && wheel.deltaY != 0.0f) // round 192c: its switches and lists were knobs, which follow the wheel
+            for (const auto& item : layout->items)
+                if ((item.type == plugui::Item::toggle || item.type == plugui::Item::menu) && layoutRect (item).contains (e.position))
+                    if (auto* k = knobFor (item.param))
+                    {
+                        const auto range = k->getMaximum() - k->getMinimum();
+                        setDrawn (*k, juce::jlimit (0.0f, 1.0f, normalised (*k) + (float) ((wheel.deltaY > 0.0f ? 1.0 : -1.0) / range)));
+                        return;
+                    }
         juce::Component::mouseWheelMove (e, wheel);
     }
 
@@ -3085,7 +3164,7 @@ public:
                                       if (safe == nullptr)
                                           return;
                                       if (auto* knob = safe->knobFor (name.toRawUTF8()))
-                                          setNormalised (*knob, value);
+                                          safe->setDrawn (*knob, value);
                                       safe->repaint();
                                   });
                 menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (layoutRect (item).toNearestInt())));
@@ -3116,7 +3195,7 @@ public:
                 stepperDragged = 0;
             }
             else if (item.type == plugui::Item::toggle)
-                setNormalised (*k, normalised (*k) >= 0.5f ? 0.0f : 1.0f);
+                setDrawn (*k, normalised (*k) >= 0.5f ? 0.0f : 1.0f);
             else if (item.type == plugui::Item::radio)
             {
                 const auto count = (int) plugui::optionLabels (item).size();
@@ -3254,6 +3333,10 @@ public:
                     return juce::String (item.display) == "tbseqmidicopy"
                                ? trKeys ("Copies the sequence as notes, with its gate lengths, slides and accents: {0} pastes them in the Piano roll", { ui::keytext::action ("pianoRoll.paste") })
                                : tr ("Saves the sequence as a MIDI file, with its gate lengths, slides and accents");
+        if (braid && layout != nullptr) // round 192c: the whole name of a switch or list (its caption is the short one)
+            for (const auto& item : layout->items)
+                if (item.param != nullptr && layoutRect (item).contains (getMouseXYRelative().toFloat()))
+                    return lynx::utf8text::toJuce (item.param);
         const auto full = description();
         if ((layout != nullptr || sawPage != nullptr) && ! engineFilesMissing) // round 190in (FW-6): the line left the page; the page says it
             return full;
@@ -3971,6 +4054,12 @@ private:
     std::vector<float> seenParams;
     int programTicks = 0;
     std::vector<std::unique_ptr<juce::Slider>> knobs;
+    struct NameHash // (round 192c: a name looked up without a copy of it)
+    {
+        using is_transparent = void;
+        std::size_t operator() (std::string_view s) const noexcept { return std::hash<std::string_view> {} (s); }
+    };
+    mutable std::unordered_map<std::string, std::size_t, NameHash, std::equal_to<>> knobPlaces; // knobFor's: a name's place in knobs
     const plugui::Layout* layout = nullptr;
     plugui::Layout hostedLayout;
     std::string hostedName;
