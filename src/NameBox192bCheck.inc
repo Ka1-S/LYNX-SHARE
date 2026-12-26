@@ -99,6 +99,14 @@
             return result;
         }
 
+        // the keyboard is back: in the main view, or in the docked panel the box was in (Windows: a native window of its own,
+        // whose keys reach the main view too), and not in a text field
+        const auto keysBack = [&] {
+            auto* focused = juce::Component::getCurrentlyFocusedComponent();
+            if (field() != nullptr || focused == nullptr || dynamic_cast<juce::TextInputTarget*> (focused) != nullptr)
+                return false;
+            return ui->hasKeyboardFocus (true) || nativechild::isAttached (*focused->getTopLevelComponent());
+        };
         for (int round = 0; round < 3; ++round)
         {
             const auto wanted = "xyz" + juce::String (round);
@@ -125,7 +133,7 @@
             const auto& mixer = engine.getSong().mixer;
             const auto title = mixer.size() > 1 && ! mixer[1].effects.empty() ? juce::String (mixer[1].effects[0].title) : juce::String ("(no slot)");
             check ("Return names the slot, the box is gone, the window has the keyboard" + which,
-                   title == wanted && field() == nullptr && ui->hasKeyboardFocus (true), "slot \"" + title + "\", focus: " + focus.changes);
+                   title == wanted && keysBack(), "slot \"" + title + "\", focus: " + focus.changes);
             ui::InlineTypeInHolder::get().box.reset();
             settle (50);
         }
@@ -137,7 +145,7 @@
         const auto spacePlays = [&] (const juce::String& after) {
             settle (150);
             auto* focused = juce::Component::getCurrentlyFocusedComponent();
-            const auto back = field() == nullptr && ui->hasKeyboardFocus (true);
+            const auto back = keysBack();
             press (juce::KeyPress (juce::KeyPress::spaceKey, juce::ModifierKeys(), ' '));
             settle (50);
             const auto plays = engine.getTransport().playing.load();
@@ -165,9 +173,21 @@
         {
             check ("the name box opens for a click elsewhere", openName());
             press (juce::KeyPress ((int) 'q', juce::ModifierKeys(), 'q'));
-            // (a left click on the Mixer's own background, left of the strips' panel: no control)
-            auto& mixer = ui->getMixerForSnapshot();
-            const auto at = peer->getComponent().getLocalPoint (&mixer, juce::Point<float> (4.0f, (float) mixer.getHeight() - 4.0f));
+            // (a left click on the background of the Mixer or of its frame: no control, outside the box)
+            auto& whole = peer->getComponent();
+            auto* mixer = &ui->getMixerForSnapshot();
+            auto* box = ui::InlineTypeInHolder::get().box.get();
+            juce::Point<float> at;
+            juce::Component* hit = nullptr;
+            for (int y = whole.getHeight() - 3; y > 0 && hit == nullptr; y -= 7)
+                for (int x = 3; x < whole.getWidth() && hit == nullptr; x += 7)
+                    if (auto* c = whole.getComponentAt (x, y); (c == mixer || c == mixer->getParentComponent())
+                                                               && (box == nullptr || ! box->getScreenBounds().expanded (8).contains (whole.localPointToGlobal (juce::Point<int> (x, y)))))
+                    {
+                        hit = c;
+                        at = { (float) x, (float) y };
+                    }
+            check ("there is a background to click on", hit != nullptr, name (hit) + " at " + at.toString());
             const auto now = juce::Time::currentTimeMillis();
             peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 1.0f, 0.0f, now);
             peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, juce::ModifierKeys(), 1.0f, 0.0f, now + 40);
@@ -269,5 +289,14 @@
         }
         else
             log << "     docked plugin windows are off here: that part skipped\n";
+        // (last: Return has a meaning of its own in the main view) after the name's Return, one more presses no button of the Mixer
+        check ("the name box opens for a second Return", openName());
+        press (juce::KeyPress (juce::KeyPress::returnKey));
+        settle (150);
+        const auto tracks = engine.getSong().mixer.size();
+        press (juce::KeyPress (juce::KeyPress::returnKey));
+        settle (100);
+        check ("a second Return changes no Mixer track", engine.getSong().mixer.size() == tracks,
+               juce::String ((int) tracks) + " -> " + juce::String ((int) engine.getSong().mixer.size()));
         return result;
     }
