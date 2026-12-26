@@ -1215,8 +1215,8 @@
                 auto* last = find (*docked, [] (juce::Component& c) { return c.getComponentID() == "helixpick.-990"; });
                 juce::Component* page = last != nullptr ? last->getParentComponent() : nullptr;
                 const auto seen = page != nullptr ? docked->getLocalArea (page, page->getLocalBounds()) : juce::Rectangle<int>();
-                check ("12 docked in a 1000 px window the whole page can be reached", whole.getHeight() > area.getHeight() && area.contains (now) && ! seen.isEmpty()
-                           && docked->getLocalBounds().contains (seen),
+                check ("12 docked in a 1000 px window the whole page can be reached", whole.getHeight() > area.getHeight() && area.expanded (2).contains (now) && ! seen.isEmpty()
+                           && area.contains (seen + now.getPosition()), // (a scale is kept in whole percent: the frame may be a pixel larger)
                        whole.toString() + " fits as " + fit.toString() + ", is " + now.toString() + ", the page " + seen.toString());
             }
             // the macros' names

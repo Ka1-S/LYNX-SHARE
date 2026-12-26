@@ -8774,6 +8774,8 @@ public:
                 });
             };
             addAndMakeVisible (*presetBar);
+            if (! pages.empty())
+                (void) helixcards::frameChanged (*pages.front()); // (round 192c: one preset box, this one)
         }
         showTab (0); // sizes itself to tab 0's own recorded size
     }
