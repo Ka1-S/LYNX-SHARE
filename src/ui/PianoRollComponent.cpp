@@ -1150,7 +1150,7 @@ std::int64_t PianoRollComponent::snap (double tick, bool enabled) const
     return noteedit::snapDown (tick, gridTicks());
 }
 
-std::int64_t PianoRollComponent::rangeEdge (double tick, bool snapOn) const
+std::int64_t PianoRollComponent::rulerTick (double tick, bool snapOn) const
 {
     if (snapOn && ! liveGridOn() && grid::resolve (snapBox).kind == grid::Kind::nearest)
         return noteedit::rangeEdge (tick, gridTicks(), snapCandidates(), 10.0 / pixelsPerTick);
@@ -3552,7 +3552,7 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
             return;
         }
         drag = Drag::rulerSelect;
-        rulerAnchor = rangeEdge (xToTick (e.x), ! e.mods.isAltDown());
+        rulerAnchor = rulerTick (xToTick (e.x), ! e.mods.isAltDown());
         selectionBefore = e.mods.isShiftDown() ? selection : std::vector<int> {};
         return;
     }
@@ -4238,7 +4238,7 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
             // issue #565: past the left end it stops at the start, and both edges go to the grid line nearest to the pointer,
             // as in FL (the Clip-launch layout: the cells the drag touches)
             const auto cells = layoutstyle::current() == layoutstyle::Style::clipLaunch;
-            const auto here = rangeEdge (xToTick (e.x), snapOn);
+            const auto here = rulerTick (xToTick (e.x), snapOn);
             const auto t0 = cells ? (double) snap (juce::jmax (0.0, xToTick (juce::jmin (e.getMouseDownX(), e.x))), snapOn)
                                   : (double) juce::jmin (rulerAnchor, here);
             const auto t1 = cells ? (double) snap (juce::jmax (0.0, xToTick (juce::jmax (e.getMouseDownX(), e.x))) + (snapOn ? (double) gridTicks() : 0.0), snapOn)
@@ -5314,7 +5314,7 @@ void PianoRollComponent::zoomOut (int anchorX)
 void PianoRollComponent::seekAt (int x, bool snapOn)
 {
     const auto& song = engine.getSong();
-    const auto tick = snapOn ? (double) snap (xToTick (x), true) : xToTick (x);
+    const auto tick = (double) rulerTick (xToTick (x), snapOn); // (the nearest line, as in the Playlist: FL has one rule for both)
     const auto target = transportedit::patternSeekTarget (song, song.currentPattern, tick, engine.getTransport().positionTicks.load());
     if (target < 0.0)
     {

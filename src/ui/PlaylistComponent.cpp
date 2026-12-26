@@ -7570,7 +7570,7 @@ std::int64_t PlaylistComponent::snapLine (double tick) const
     return noteedit::snapRound (tick, step);
 }
 
-std::int64_t PlaylistComponent::rangeEdge (double tick, bool snapOn) const
+std::int64_t PlaylistComponent::rulerTick (double tick, bool snapOn) const
 {
     if (! snapOn)
         return noteedit::rangeEdge (tick, 1);
@@ -7581,7 +7581,7 @@ std::int64_t PlaylistComponent::rangeEdge (double tick, bool snapOn) const
 
 void PlaylistComponent::seekTo (int x, bool snapOn)
 {
-    const auto tick = juce::jmax (0.0, snapOn ? (double) snapLine (xToTick (x)) : xToTick (x));
+    const auto tick = (double) rulerTick (xToTick (x), snapOn);
     insertMarkTrack = -1; // (round 190mk: the ruler and the tools move the position elsewhere: Live's marker goes)
 
     if (engine.getSong().mode != PlayMode::song)
@@ -8357,7 +8357,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         const auto extraEdge = press.selectionDrag && (press.part == (int) ruler::SelectionPart::startEdge || press.part == (int) ruler::SelectionPart::endEdge);
 
         // issue #565: a range starts at the grid line nearest to the press, as it ends (FL); the Clip-launch layout: in its cell
-        const auto edge = layoutstyle::current() == layoutstyle::Style::clipLaunch ? tick : rangeEdge (xToTick (e.x), snapOn);
+        const auto edge = layoutstyle::current() == layoutstyle::Style::clipLaunch ? tick : rulerTick (xToTick (e.x), snapOn);
         loopAnchor = edge;
         rulerDoubleDrag = false;
         rulerMenuOnClick = false;
@@ -9610,7 +9610,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
                 postTimeSelectionRefused();
                 return;
             }
-            const auto here = rangeEdge (xToTick (e.x), snapOn);
+            const auto here = rulerTick (xToTick (e.x), snapOn);
             setTimeSelection (juce::jmin (loopAnchor, here), juce::jmax (loopAnchor, here), ! flmods::of (e.mods).right);
             return;
         }
