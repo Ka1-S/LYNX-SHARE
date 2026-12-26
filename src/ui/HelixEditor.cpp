@@ -1812,13 +1812,17 @@ public:
         const auto cols = columns();
         g.setFont (theme::font (10.5f));
         g.setColour (l.text);
-        g.drawText (tr ("Target"), juce::Rectangle<int> (4, 0, nameWidth - 4, header), juce::Justification::centredLeft, false);
+        g.drawText (tr ("Target"), juce::Rectangle<int> (4, header - 16, nameWidth - 4, 16), juce::Justification::centredLeft, false);
         for (int c = 0; c < (int) cols.size(); ++c)
         {
             const auto r = cell (0, c).withY (0).withHeight (header);
             g.setColour (page.plain ? l.text : l.accent2);
-            if (page.plain) // (nineteen or more columns: down to the 7 px floor; the hint has the whole name)
-                ui::drawFittingText (g, columnName (cols[(std::size_t) c]), r.reduced (1, 0).toFloat(), juce::Justification::centred, theme::font (10.0f), 7.0f);
+            if (page.plain) // (nineteen or more columns, too narrow for a name across: it stands upright, read from below)
+            {
+                const juce::Graphics::ScopedSaveState state (g);
+                g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi).translated ((float) r.getX(), (float) header - 5.0f));
+                ui::drawFittingText (g, tr (u8 (w::sourceName (cols[(std::size_t) c]))), { 0.0f, 0.0f, (float) header - 7.0f, (float) r.getWidth() }, juce::Justification::centredLeft, theme::font (10.5f), 7.0f);
+            }
             else
                 lynx::textcache::drawFittedText (g, columnName (cols[(std::size_t) c]), r, juce::Justification::centred, 1, 1.0f);
             g.setColour (l.accent2);
@@ -1961,8 +1965,8 @@ public:
     }
 
 private:
-    static constexpr int header = 16, rowHeight = 19;
-    const int nameWidth = page.plain ? 92 : 78;
+    static constexpr int rowHeight = 19;
+    const int header = page.plain ? 84 : 16, nameWidth = page.plain ? 92 : 78; // (the new page: the sources' whole names, upright)
     std::vector<int> extra; // rows added with no amount yet (this view only)
     int scroll = 0, dragTarget = -1, dragSource = 0;
     ui::ValueDrag drag;
