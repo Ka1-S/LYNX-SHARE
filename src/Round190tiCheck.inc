@@ -225,6 +225,14 @@
             check ("last tweaked item: another channel's control moved since", offered (firstOwner) && ! offered (slicexOwner));
             offline.noteTweaked ({ AutomationTargetKind::tempo, 0 });
             check ("last tweaked item: greyed once a control outside the plugins was moved", ! offered (firstOwner) && ! offered (slicexOwner));
+            // the song's own master pitch and volume (the toolbar's knobs) are not the "Master pitch" of Slicex above, and in no plugin's menu
+            for (const auto kind : { AutomationTargetKind::masterPitch, AutomationTargetKind::mixerVolume }) // (track 0: the Master)
+            {
+                offline.noteTweaked ({ kind, 0 });
+                check ("last tweaked item: the song's " + describeAutomationTarget (offline, AutomationTarget { kind, 0 }) + " is in no plugin's menu",
+                       offline.getLastTweaked() == std::optional<AutomationTarget> (AutomationTarget { kind, 0 }) && ! offered (firstOwner) && ! offered (slicexOwner)
+                           && ! offered ({ AutomationTargetKind::effectParam, 0, 0, 0 }));
+            }
             offline.noteTweaked (pitch);
             {
                 auto root = makeChannelWindowForShot (offline, slx, 0);
@@ -249,6 +257,17 @@
             });
             const AutomationTarget knob { AutomationTargetKind::effectParam, 1, 0, 0 };
             offline.noteTweaked (knob);
+            {
+                auto& mixer = mainUi.getMixerForSnapshot();
+                mixer.selectTrack (1);
+                settle (40);
+                const auto menu = mixer.slotMenuForSnapshot (0), other = mixer.slotMenuForSnapshot (1);
+                const auto* item = find (menu, automateLastTweakedItem (offline, knob).text);
+                const auto* greyed = find (other, plainText);
+                check ("last tweaked item: in the slot's menu, greyed in the next slot's", item != nullptr && item->isEnabled && greyed != nullptr && ! greyed->isEnabled,
+                       automateLastTweakedItem (offline, knob).text);
+                shootMenu ("last-tweaked-slot-menu", menu);
+            }
             check ("last tweaked item: an effect slot's own", offered (knob) && ! offered ({ AutomationTargetKind::effectParam, 1, 1, 0 })
                                                                   && ! offered ({ AutomationTargetKind::channelParam, 1, 0, 0 }));
             // round 193d: the slot's own on / off switch is a control of the slot as well
