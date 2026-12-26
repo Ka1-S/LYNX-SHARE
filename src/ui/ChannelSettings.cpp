@@ -1276,6 +1276,8 @@ public:
         // switches drawn by the panel
         // (a Transistor Bass from a .flm: FL Studio Mobile's build has no sequencer, delay or reverb)
         layout = transistorBassMobile ? plugui::transistorBassFlmLayout() : plugui::instrumentLayout (def.instrument);
+        if (braid && juce::SystemStats::getEnvironmentVariable ("LYNX_BRAID_PAGE", {}) == "0") // MEASURING ONLY
+            layout = nullptr;
         if (plugui::hostedElsewhere) // (round 190pq: the description names the plugin, also on a page without a layout: Duoloom)
             hostedName = def.name;
         if (layout != nullptr && plugui::hostedElsewhere) // (round 180b: the plate prints the plugin's name)

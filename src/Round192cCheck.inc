@@ -2304,3 +2304,111 @@
         log << moved << " of " << braid::paramCount << " parameters moved; after a look at every page the project is " << (same ? "the same" : "CHANGED") << "\n";
         return same && moved == braid::paramCount;
     }
+
+    // MEASURING ONLY: the message thread's CPU time per second and what is painted, for the small repaints of a page
+    void pageCost192c (const juce::File& report)
+    {
+        using namespace lynx;
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        juce::String text ("page\twhat\tcpu_ms_per_s\tframes_per_s\tarea_per_frame\tpage_area\n");
+        struct Mover final : juce::Timer
+        {
+            std::function<void()> step;
+            void timerCallback() override { step(); }
+        };
+        for (const auto& [label, kind] : { std::pair { "Braid", InstrumentKind::braid }, { "Drumaxx", InstrumentKind::drumaxx }, { "Toxic", InstrumentKind::toxic }, { "GMS", InstrumentKind::gms } })
+        {
+            const auto song = [&, kind = kind] (int knob, int toggle) {
+                Song s;
+                s.mixer = Song::defaultMixer (2);
+                if (auto c = natives::makeChannel (kind, flStudioAccess()))
+                    s.channels.push_back (*c);
+                s.patterns.emplace_back();
+                for (int step = 0; step < 16; step += 4)
+                    s.patterns.back().toggleStep (0, step);
+                Clip notes;
+                notes.kind = ClipKind::pattern;
+                notes.length = 64 * 16 * ticksPerStep;
+                s.playlist.push_back (notes);
+                for (const int index : { knob, toggle })
+                    if (index >= 0)
+                    {
+                        Automation a;
+                        a.target = { AutomationTargetKind::channelParam, 0, 0, index };
+                        a.points.clear();
+                        for (int i = 0; i < 256; ++i)
+                        {
+                            AutomationPoint p;
+                            p.tick = i * 4 * ticksPerStep, p.value = (i & 1) != 0 ? 1.0f : 0.0f;
+                            a.points.push_back (p);
+                        }
+                        s.automations.push_back (a);
+                        Clip c;
+                        c.kind = ClipKind::automation;
+                        c.automation = (int) s.automations.size() - 1;
+                        c.track = c.automation + 1;
+                        c.length = notes.length;
+                        s.playlist.push_back (c);
+                    }
+                s.mode = PlayMode::song;
+                return s;
+            };
+            const auto run = [&, label = label, kind = kind] (const char* what, int mode) {
+                AudioEngine engine (false);
+                engine.setSong (song (-1, -1));
+                engine.dispatchPendingMessages();
+                auto frame = makeChannelFrame (engine, 0, 0);
+                juce::Slider* knob = nullptr;
+                int index = -1;
+                std::function<void (juce::Component&)> look = [&] (juce::Component& c) {
+                    if (knob == nullptr && dynamic_cast<demo::ParamSource*> (&c) != nullptr)
+                        for (int i = 0; i < 400 && knob == nullptr; ++i)
+                            if (const auto* p = modelparams::find (kind, i); p != nullptr && ! p->stepped)
+                                for (auto* child : c.getChildren())
+                                    if (auto* s = dynamic_cast<juce::Slider*> (child); s != nullptr && s->isVisible() && s->getName() == lynx::utf8text::toJuce (p->name) && (kind != InstrumentKind::braid || i == braid::eng::filterFreq))
+                                        knob = s, index = i;
+                    for (auto* child : c.getChildren())
+                        look (*child);
+                };
+                look (*frame);
+                if (knob == nullptr && mode != 0)
+                {
+                    text << label << "\t" << what << "\tno knob\n";
+                    return;
+                }
+                if (mode == 2 || mode == 3)
+                {
+                    engine.setSong (song (mode == 2 ? index : -1, mode == 3 ? (int) braid::eng::filterOn : -1));
+                    engine.dispatchPendingMessages();
+                    frame = makeChannelFrame (engine, 0, 0);
+                }
+                Mover mover;
+                double phase = 0.0;
+                if (mode == 1 || mode == 4)
+                {
+                    mover.step = [&] {
+                        if (mode == 4)
+                        {
+                            frame->repaint();
+                            return;
+                        }
+                        phase += 0.01;
+                        knob->setValue (knob->getMinimum() + (knob->getMaximum() - knob->getMinimum()) * (0.5 + 0.45 * std::sin (phase)), juce::sendNotificationSync);
+                        engine.dispatchPendingMessages();
+                    };
+                    mover.startTimer (20);
+                }
+                const auto f = benchLoop190zy (*frame, 3000, mode == 1 || mode == 4 ? nullptr : &engine);
+                mover.stopTimer();
+                text << label << "\t" << what << "\t" << juce::String (f.cpu, 1) << "\t" << juce::String (f.fps, 1) << "\t" << juce::String (f.fps > 0 ? f.area / f.fps : 0.0, 0) << "\t"
+                     << frame->getWidth() * frame->getHeight() << "\n";
+            };
+            run ("plays", 0);
+            run ("knob turned", 1);
+            run ("knob automated", 2);
+            if (kind == InstrumentKind::braid)
+                run ("switch automated", 3);
+            run ("whole page 50/s", 4);
+        }
+        report.replaceWithText (text);
+    }
