@@ -35,6 +35,8 @@ def run(app, out, scale, again=0):
             page, stage, place, first, second, painted, since = ask.read_text(encoding="utf-8").rstrip("\n").split("\t")
             x, y, w, h = (int(v) for v in place.split())
             image = grab((x, y, x + w, y + h))
+            if stage in ("opened", "automation-whole"):  # (the whole screen, to be looked at)
+                grab(None).save(folder / f"{page.replace(' ', '-')}-screen-{stage}.png")
             image.save(folder / f"{page.replace(' ', '-')}-{stage}.png")
             pictures.setdefault(page, {"knobs": f"{first} / {second}"})[stage.split("-")[0] if stage.startswith("automation") and stage != "automation-whole" else stage] = np.asarray(image).astype(int)
             pictures[page]["painted"] = [[int(v) for v in r.split()] for r in painted.split(";")]
