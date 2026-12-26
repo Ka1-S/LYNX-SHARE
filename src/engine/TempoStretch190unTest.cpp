@@ -408,10 +408,12 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
     {
         double longestMs = 0.0, longestCpuMs = 0.0, longestEditMs = 0.0, settleMs = -1.0, finalBpm = 0.0;
         int publishes = 0;
+        int decodes = 0; // (round 192b: files opened and read by the message thread meanwhile)
     };
     auto burst = [&] (AudioEngine& engine, double from, double step, bool waitSettle, double settleLimitMs = 120000.0) {
         Burst b;
         const auto publishesBefore = engine.getPublishCount();
+        const auto decodesBefore = SampleLibrary::messageThreadDecodesForTest.load();
         const auto t0 = now();
         for (int k = 1; k <= 20; ++k)
         {
@@ -452,6 +454,7 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
                 juce::Thread::sleep (10);
             }
         b.publishes = (int) (engine.getPublishCount() - publishesBefore);
+        b.decodes = SampleLibrary::messageThreadDecodesForTest.load() - decodesBefore;
         return b;
     };
     // the channel's stretch at the engine's tempo now: what the rack built (through the engine's cache: its time shows
@@ -558,6 +561,34 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
         stretchdefer::setEnabled (true);
     }
 
+    // A2 (round 192b): the thread that reads long samples ahead is in the middle of a slow read; a published edit
+    // (StreamPrefetcher::update, on the message thread) does not wait for it
+    {
+        const auto held = library.load (long48.getFullPathName());
+        if (held == nullptr || ! held->isMapped())
+            say ("info: the read-ahead not checked: this song is too short to be read from the disk cache");
+        else
+        {
+            Transport transport;
+            const auto song = songOf (main, false);
+            const auto before = StreamPrefetcher::readsForTest.load();
+            StreamPrefetcher::readDelayMsForTest = 1000;
+            {
+                StreamPrefetcher prefetcher (transport);
+                prefetcher.update (song, library);
+                for (int i = 0; i < 200 && StreamPrefetcher::readsForTest.load() == before; ++i)
+                    juce::Thread::sleep (10);
+                const auto reading = StreamPrefetcher::readsForTest.load() > before;
+                const auto t0 = now();
+                prefetcher.update (song, library);
+                const auto took = now() - t0;
+                check ("an edit does not wait for the thread that reads ahead (round 192b)", reading && took < 300.0,
+                       (reading ? "a 1 s read running, " : "no read running, ") + ms (took));
+                StreamPrefetcher::readDelayMsForTest = 0;
+            }
+        }
+    }
+
     // B. stopped: 20 tempo changes in 1 s
     {
         auto live = start (songOf (main, false), true);
@@ -573,6 +604,7 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
             check ("stopped: the debounce renders once for the whole drag (at most 2 started)", n.started >= 1 && n.started <= 2,
                    juce::String (n.started) + " started");
             check ("stopped: the stretch for the final tempo is built into the rack", b.settleMs >= 0.0, ms (b.settleMs));
+            check ("stopped: the message thread reads no sample file for it (round 192b)", b.decodes == 0, juce::String (b.decodes) + " read");
             finalRender (engine, "stopped");
         }
         finish (live);
@@ -626,6 +658,7 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
                    ! blocked (juce::jmax (b.longestCpuMs, longestCpu), juce::jmax (b.longestMs, longest)),
                    "longest " + both (juce::jmax (b.longestCpuMs, longestCpu), juce::jmax (b.longestMs, longest)) + ", longest tempo edit " + ms (b.longestEditMs));
             check ("playing: the new stretch is swapped in", b.settleMs >= 0.0, ms (b.settleMs));
+            check ("playing: the message thread reads no sample file for it (round 192b)", b.decodes == 0, juce::String (b.decodes) + " read");
             check ("playing: the clip sounds before the changes", end > burstAt && beforeGap < 30.0, "longest silence " + ms (beforeGap));
             check ("playing: the clip keeps sounding during the changes (the kept stretch at the new tempo)", duringGap < 30.0, "longest silence " + ms (duringGap));
             check ("playing: the clip keeps sounding after the new stretch is swapped in", afterGap < 30.0 && end - settledAt > (int) deviceRate190un,

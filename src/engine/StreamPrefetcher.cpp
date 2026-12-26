@@ -64,8 +64,13 @@ void StreamPrefetcher::run()
                         const auto to = juce::jmin (e.end + base, ahead);
 
                         if (from < to)
+                        {
+                            ++readsForTest;
+                            if (const auto delay = readDelayMsForTest.load(); delay > 0)
+                                juce::Thread::sleep (delay);
                             prefetchSample (*e.sample, e.offsetSeconds + (from - e.start - base) / ticksPerSecond,
                                             e.offsetSeconds + (to - e.start - base) / ticksPerSecond);
+                        }
                     }
                 }
             }

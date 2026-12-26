@@ -2971,6 +2971,20 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--slowwrites192b")) // round 192b: small settings files never hold the message thread (src/SlowDisk192b.inc)
+        {
+            const auto ok = runSlowWrites192b (juce::File (args[args.indexOf ("--slowwrites192b") + 1].unquoted()));
+            setApplicationReturnValue (ok ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--slowdisk192b")) // round 192b: no menu waits for a disk (src/SlowDisk192b.inc)
+        {
+            const auto ok = runSlowDisk192b (juce::File (args[args.indexOf ("--slowdisk192b") + 1].unquoted()));
+            setApplicationReturnValue (ok ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--dragsweep192b")) // round 192b: every control dragged, its window against the same painted anew (src/DragSweep192b.inc)
         {
             const auto i = args.indexOf ("--dragsweep192b");
@@ -28699,6 +28713,7 @@ private:
 #include "SlowHost191pCheck.inc" // round 191p: slow plugins, and held notes at tempo jumps (--slowhost191ptest)
 #include "Round192bCheck.inc" // round 192b: controls follow the mouse (--round192btest)
 #include "DragSweep192b.inc" // round 192b: every control dragged (--dragsweep192b)
+#include "SlowDisk192b.inc" // round 192b: no menu waits for a disk (--slowdisk192b)
 #include "DetailsShot190mr.inc" // round 190mr
 #include "DetailsShot190mv.inc" // round 190mv
 #include "DetailsShot190my.inc" // round 190my

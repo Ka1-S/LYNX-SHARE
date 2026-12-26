@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 #include <juce_core/juce_core.h>
 
 #include "core/Song.h"
@@ -19,6 +21,9 @@ public:
 
     // UI thread: audio clips of the current song that use mapped samples.
     void update (const Song& song, SampleLibrary& samples);
+
+    // tests: every read ahead takes this much longer (a slow disk); the reads begun so far
+    static inline std::atomic<int> readDelayMsForTest { 0 }, readsForTest { 0 };
 
     static constexpr double lookaheadSeconds = 4.0;
 
