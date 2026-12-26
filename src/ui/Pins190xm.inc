@@ -127,10 +127,10 @@ void MainComponent::showPinPagesMenu()
         }
         else
             flat.addItem (it.getItem());
-    auto options = juce::PopupMenu::Options().withMousePosition();
+    auto options = juce::PopupMenu::Options();
     if (pinnedBar.isShowing())
-        options = options.withTargetComponent (&pinnedBar);
-    flat.showMenuAsync (options);
+        options = options.withTargetComponent (&pinnedBar); // (first: it sets the place too, issue #552)
+    flat.showMenuAsync (options.withMousePosition());
 }
 
 void MainComponent::addPinItems190xm (juce::PopupMenu& menu, int index)

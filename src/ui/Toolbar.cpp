@@ -4990,6 +4990,17 @@ ui::Hint PinnedBar::hintAt (juce::Point<int> p)
     return { tr ("Pinned: {0}  [LMB] run  drag to move  [RMB] rename, unpin", { names[at] }), value, false, true };
 }
 
+juce::String PinnedBar::quickTipAt (juce::Point<int> p, juce::Rectangle<int>& target) const
+{
+    const auto at = chipAt (p);
+    if (at < 0 || dragging)
+        return {};
+    target = chips[(std::size_t) at];
+    const auto st = juce::isPositiveAndBelow (at, (int) states.size()) ? states[(std::size_t) at] : State {};
+    const auto name = names[at] + (st.function.isNotEmpty() && st.function != names[at] ? " (" + st.function + ")" : juce::String());
+    return st.keys.isEmpty() ? name : name + "\t" + st.keys;
+}
+
 // --- Live's Loop Start / Loop Length boxes (round 190yl, audit C-liveArrangement 2c7ece) ------------------------------------
 
 LoopField::LoopField (AudioEngine& e, Kind k) : engine (e), kind (k)

@@ -178,6 +178,37 @@
                                area.toString() + " chip " + bar.localAreaToGlobal (at).toString() + " bar " + bar.getScreenBounds().toString());
                 }
                 kit.snap (ui, bar.getBounds().expanded (4, 2).getIntersection (ui.getLocalBounds()), "552-row");
+
+                // ===== #553: a pin's tooltip =======================================================================================
+                {
+                    auto named = ui.getToolbarLayoutForSnapshot();
+                    named.pinKeys = false; // (as the reporter: no shortcuts in the row)
+                    named.pins = { { "view.mixer", "A name of my own that is far too long for the row", true }, { "file.save", "Save", true } };
+                    ui.setToolbarLayoutForSnapshot (named);
+                    Xm190Kit::settle (40);
+                    ui.refreshPinStatesForSnapshot();
+                    const auto& map = ui.getKeyMapForSnapshot();
+                    for (int chip = 0; chip < 2; ++chip)
+                    {
+                        const auto id = named.pins[(std::size_t) chip].id;
+                        juce::Rectangle<int> target;
+                        const auto tip = bar.quickTipAt (bar.chipBounds (chip).getCentre(), target);
+                        const auto* action = keys::findAction (id);
+                        const auto keyText = map.chordsFor (id).empty() ? juce::String() : juce::String (keys::displayString (map.chordsFor (id).front()));
+                        kit.check ("#553 pin " + juce::String (chip + 1) + ": its whole name, the function's name and the shortcut",
+                                   tip.startsWith (lynx::utf8text::toJuce (named.pins[(std::size_t) chip].name)) && action != nullptr && tip.contains (tr (action->description))
+                                       && keyText.isNotEmpty() && tip.fromFirstOccurrenceOf ("\t", false, false) == keyText && target == bar.chipBounds (chip), tip.replace ("\t", " | "));
+                        const auto size = ui::quickTipSize (tip);
+                        juce::Image im (juce::Image::ARGB, size.getWidth(), size.getHeight(), true);
+                        juce::Graphics g (im);
+                        ui::paintQuickTip (g, size.toFloat(), tip);
+                        if (shots.isNotEmpty())
+                            if (auto out = juce::File (shots + "-553-tip" + juce::String (chip + 1) + ".png").createOutputStream())
+                                juce::PNGImageFormat().writeImageToStream (im, *out);
+                    }
+                    juce::Rectangle<int> none;
+                    kit.check ("#553 no tooltip beside the pins", bar.quickTipAt ({ bar.getWidth() - 2, 2 }, none).isEmpty());
+                }
                 ui.setToolbarLayoutForSnapshot (layoutWas);
                 Xm190Kit::settle (30);
                 ui.removeFromDesktop();

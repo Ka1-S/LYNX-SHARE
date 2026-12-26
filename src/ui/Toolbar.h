@@ -12,6 +12,7 @@
 #include "engine/AudioEngine.h"
 #include "ui/Icons.h"
 #include "ui/MotionOverlay.h"
+#include "ui/HintBar.h"
 #include "ui/ValueControl.h"
 
 // Widgets of the main toolbar (docs/WORKFLOW_FL.md section 5.1), each with its own hint: the song position
@@ -411,6 +412,7 @@ private:
 // in the layout), with the page arrows and numbers at its right end while there are two or more pages.
 class PinnedBar final : public juce::Component,
                         public ui::HintSource,
+                        public ui::QuickTipSource,
                         private juce::Timer
 {
 public:
@@ -419,6 +421,7 @@ public:
         bool enabled = true, lit = false;
         juce::String why;  // the hint when it can't run
         juce::String keys; // round 190xm (#425): its shortcut ("" = none)
+        juce::String function; // round 192e (#553): what it runs, by the function's own name (a renamed pin's tooltip)
     };
     // the pins the bar shows (one page's); `indices`: their places in the layout's pins (empty: 0, 1, 2...). The callbacks
     // get those places (onRun, onMenu, onPinToPage); onMove and onMore get the chips' places on the page.
@@ -464,6 +467,9 @@ public:
     void mouseUp (const juce::MouseEvent& e) override;
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override; // (#458: over the pages)
     ui::Hint hintAt (juce::Point<int> position) override;
+    // round 192e (#553): a pin's whole name, the function's own name when it was renamed, and its shortcut, also when the
+    // row doesn't show shortcuts or cuts the name
+    juce::String quickTipAt (juce::Point<int> position, juce::Rectangle<int>& target) const override;
 
 private:
     void layoutChips();

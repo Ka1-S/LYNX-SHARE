@@ -54,6 +54,15 @@ void setQuickTip (juce::Component& c, const juce::String& name, const juce::Stri
 void titleFromHint (juce::Component& c, const juce::String& text);
 juce::String quickTipOf (const juce::Component& c); // "name\tshortcut" ("" when none)
 
+// Round 192e (issue #553): a component that draws several controls itself (the pinned actions' row) names the one at a
+// point: "name\tshortcut" ("" when none), `target` = that control's area in the component. It comes before setQuickTip's.
+class QuickTipSource
+{
+public:
+    virtual ~QuickTipSource() = default;
+    virtual juce::String quickTipAt (juce::Point<int> position, juce::Rectangle<int>& target) const = 0;
+};
+
 // The bubble: its size for a tip, and its drawing (shared by the window and the UI snapshots).
 juce::Rectangle<int> quickTipSize (const juce::String& tip);
 void paintQuickTip (juce::Graphics& g, juce::Rectangle<float> bubble, const juce::String& tip);

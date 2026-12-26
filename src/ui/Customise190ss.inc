@@ -444,6 +444,7 @@ void MainComponent::refreshPinStates()
         st.enabled = item.run != nullptr && item.entry.enabled;
         st.lit = item.entry.state == tr ("on").toStdString();
         st.keys = lynx::utf8text::toJuce (item.entry.keys).upToFirstOccurrenceOf ("   ", false, false).trim(); // (the first one)
+        st.function = lynx::utf8text::toJuce (item.entry.text); // (#553)
         if (item.run == nullptr)
             st.why = tr ("this action isn't there now: its menu item, LYNX extra or setting may be off");
         else if (! item.entry.enabled)
@@ -542,13 +543,19 @@ void MainComponent::showPinMenu (int index)
     menu.showMenuAsync (pinMenuOptions (index));
 }
 
-// where a pin's menu opens (issue #459: also from a menu, while the pins' row or panel may be hidden: then at the mouse only)
+// where a pin's menu opens (issue #459: also from a menu, while the pins' row or panel may be hidden: then at the mouse
+// only): at the mouse, as every right-click menu, or under its button when the mouse is not on it (issue #552: the target
+// component, set after the mouse position, sent it to the row's left end)
 juce::PopupMenu::Options MainComponent::pinMenuOptions (int index) const
 {
-    juce::ignoreUnused (index);
-    auto options = juce::PopupMenu::Options().withMousePosition();
-    if (pinnedBar.isShowing())
-        options = options.withTargetComponent (const_cast<toolbar::PinnedBar*> (&pinnedBar));
+    auto options = juce::PopupMenu::Options();
+    if (! pinnedBar.isShowing())
+        return options.withMousePosition();
+    options = options.withTargetComponent (const_cast<toolbar::PinnedBar*> (&pinnedBar)).withMousePosition();
+    for (int chip = 0; pinnedBar.pinIndexOf (chip) >= 0; ++chip)
+        if (const auto r = pinnedBar.chipBounds (chip); pinnedBar.pinIndexOf (chip) == index && ! r.isEmpty())
+            if (const auto onScreen = pinnedBar.localAreaToGlobal (r); ! onScreen.contains (juce::Desktop::getMousePosition()))
+                return options.withTargetScreenArea (onScreen);
     return options;
 }
 

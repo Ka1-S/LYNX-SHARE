@@ -749,6 +749,17 @@ juce::String QuickTipWindow::getTipFor (juce::Component& c)
     if (appLeftFront())
         return {};
 
+    // (issue #553) several controls drawn by one component: the one under the mouse
+    if (const auto* source = dynamic_cast<const QuickTipSource*> (&c); source != nullptr && c.isEnabled())
+    {
+        juce::Rectangle<int> area;
+        if (const auto tip = source->quickTipAt (c.getMouseXYRelative(), area); tip.isNotEmpty())
+        {
+            look->target = c.localAreaToGlobal (area);
+            return tip;
+        }
+    }
+
     // the control itself or the component it is drawn in (a button's inner parts)
     auto* owner = &c;
     for (int depth = 0; owner != nullptr && depth < 3 && quickTipOf (*owner).isEmpty(); ++depth)
