@@ -45,8 +45,9 @@ def steps_of(text, job):
     return [(s.get("name") or s.get("uses") or s.get("run", "")[:60], s.get("id", ""), s.get("if", ""), "run" in s) for s in out[:cut]]
 
 
-def should_run(cond, runner):
-    """True: this machine has to run it; False: it has a reason of its own not to."""
+def should_run(cond, runner, context={}):
+    """True: this machine has to run it; False: it has a reason of its own not to. `steps.build.outcome == 'success'` is one only
+    when the build did fail (which is red by itself)."""
     cond = re.sub(r"^\$\{\{\s*(.*?)\s*\}\}$", r"\1", cond.strip().strip('"'))
     if cond in ALWAYS:
         return True
@@ -56,6 +57,9 @@ def should_run(cond, runner):
         m = re.fullmatch(r"runner\.os (==|!=) '(\w+)'", term)
         if m and (m.group(2) == runner) == (m.group(1) == "=="):
             continue
+        m = re.fullmatch(r"steps\.([\w-]+)\.outcome == 'success'", term)
+        if m and context.get(m.group(1), {}).get("outcome") == "success":
+            continue
         if term not in ALWAYS:
             return False
     return True
@@ -64,7 +68,7 @@ def should_run(cond, runner):
 def judge(text, job, context, runner):
     bad, ran = [], 0
     for name, id_, cond, is_run in steps_of(text, job):
-        if not is_run or not should_run(cond, runner):
+        if not is_run or not should_run(cond, runner, context):
             continue
         if not id_:
             bad.append("%s: has no id, nobody can tell whether it ran" % name)
@@ -100,6 +104,10 @@ SAMPLE = """jobs:
         if: always() && runner.os == 'macOS'
         id: mac
         run: x
+      - name: Needs the build
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
+        id: needs
+        run: x
       - name: Only after a failure
         if: always() && steps.build.outcome == 'failure'
         id: after
@@ -120,7 +128,8 @@ def selftest():
     def go(runner, text=SAMPLE, **c):
         return judge(text, "app", c, runner)
     checks = [
-        go("Linux", build=ok, lin=ok, mac=skipped, after=skipped) == ([], 2),
+        go("Linux", build=ok, lin=ok, needs=ok, mac=skipped, after=skipped) == ([], 3),
+        go("Linux", build=ok, lin=ok, needs=skipped)[0] == ["Needs the build: did not run"],
         go("macOS", build=ok, lin=skipped, mac=ok, after=skipped) == ([], 2),
         go("macOS", build=ok, lin=skipped, mac=skipped, after=skipped)[0] == ["Mac check: did not run"],
         go("Linux", build={"outcome": "failure"}, after=ok)[0] == ["Linux check: did not run"],
