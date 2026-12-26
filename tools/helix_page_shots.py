@@ -138,8 +138,10 @@ def run(app, out, size, layout):
             if not page["found"]:
                 return
             # the page's own preset arrow, to Reese Bend (Init, Wide Supersaw, Reese Bend), whose macros have names
+            # (a window of its own has them in its strip, a docked one in the page)
+            arrow = next(a for a in ("helixpreset.next", "channelpreset.next") if client.call("ui.find", {"target": a})["found"])
             for _ in range(3):
-                client.call("ui.click", {"target": "helixpreset.next"})
+                client.call("ui.click", {"target": arrow})
                 time.sleep(1.2)
             grab(out / f"{size}-{layout}-preset-screen.png")
             views = [("effects", (PAGE + 1,)), ("modulation", (PAGE + 2,)), ("grid", (GRID,))]
