@@ -3447,6 +3447,19 @@ public:
             wentOn = true; }))
                 return;
         }
+        if (args.contains ("--nameboxtest")) // round 192b: a slot's name box keeps the keyboard in the real window (src/NameBox192bCheck.inc)
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            const auto at = args.indexOf ("--nameboxtest") + 2;
+            juce::String log;
+            const auto result = nameBox192bCheck (log, at < args.size() ? args[at].unquoted() : juce::String());
+            juce::File (args[at - 1].unquoted()).replaceWithText (log + "namebox192b=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
         if (args.contains ("--round191otest")) // round 191o: a project opened over another plays its own engine revisions (src/Round191oCheck.inc)
         {
             if (! startupBlock ([&] (bool& wentOn) {
@@ -15057,6 +15070,8 @@ private:
         const auto community190riResult = LYNX_SELFTEST_CHECK (community190riCheck (community190riLog));
         juce::String flParity190tcLog; // round 190tc: FL parity block D part 1 (src/FlParity190tcCheck.inc)
         const auto flParity190tcResult = LYNX_SELFTEST_CHECK (flParity190tcCheck (flParity190tcLog));
+        juce::String nameBox192bLog; // round 192b: a slot's name box keeps the keyboard in the real window (src/NameBox192bCheck.inc)
+        const auto nameBox192bResult = LYNX_SELFTEST_CHECK (nameBox192bCheck (nameBox192bLog));
         // round 190rw (0.1.32 Q1 part A): the song replaced under a held drag in every editor (src/Q1a190rwCheck.inc)
         juce::String q1a190rwResult;
         selfTestBlock ([&] {
@@ -17004,6 +17019,7 @@ private:
                         && round191yResult == "OK" // (round 191y)
                         && round191aaResult == "OK" // (round 191aa)
                         && round191abResult == "OK" // (round 191ab)
+                        && nameBox192bResult == "OK" // (round 192b)
                         && round191acResult == "OK" // (round 191ac)
                         && round191adResult == "OK" // (round 191ad)
                         && round191oResult == "OK" // (round 191o)
@@ -17161,6 +17177,7 @@ private:
                << "round191aa=" << round191aaResult << (round191aaResult == "OK" ? juce::String() : " | " + round191aaLog.replace ("\n", "; ")) << "\n"
                << "round191ab=" << round191abResult << (round191abResult == "OK" ? juce::String() : " | " + round191abLog.replace ("\n", "; ")) << "\n"
                << "mac_message_pump=" << macPumpResult << "\n"
+               << "namebox192b=" << nameBox192bResult << (nameBox192bResult == "OK" ? juce::String() : " | " + nameBox192bLog.replace ("\n", "; ")) << "\n"
                << "round191ab_ran=" << round191abRan << "\n" // (RC-5 191x: the platform that ran its checks, and how many passed)
                << "round191ac=" << round191acResult << (round191acResult == "OK" ? juce::String() : " | " + round191acLog.replace ("\n", "; ")) << "\n"
                << "round191ad=" << round191adResult << (round191adResult == "OK" ? juce::String() : " | " + round191adLog.replace ("\n", "; ")) << "\n"
@@ -28514,6 +28531,7 @@ private:
 #include "MemSoak190zuCheck.inc" // round 190zu (M-memory a7498f): --memsoak, a long session's memory growth
 #include "TrialMark190qtCheck.inc" // round 190qt: a project from an FL trial save goes back to FL as one (option A)
 #include "Community190riCheck.inc" // round 190ri: the 0.1.32 community batch
+#include "NameBox192bCheck.inc" // round 192b: a slot's name box in the real window (--nameboxtest)
 #include "FlParity190tcCheck.inc" // round 190tc: FL parity block D part 1 (notes of no length, Shift+5 rows, ghosts, target links, slot names)
 #include "Perf190rnCheck.inc" // round 190rn: the undo history's memory cap
 #include "Perf190sbCheck.inc" // round 190sb: FL's plugin database kept between starts
