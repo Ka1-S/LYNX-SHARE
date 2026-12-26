@@ -24,6 +24,11 @@ struct Options
     double maxRate = 2.0;    // the warp's local speed stays in [1 / maxRate, maxRate]
     double smoothing = 0.02; // seconds of path smoothing
     double strength = 1.0;   // 0 = no change, 1 = follow the guide fully
+    // sync points the user set by hand: (guide seconds, take seconds) that belong together. The path goes through each and is
+    // matched section by section between them, each looking maxShift beyond the offsets of its two ends; outwards it changes the
+    // map up to where that agrees with the one without the point. In order in both,
+    // and no faster than maxRate from one to the next; one that is not is left out (Map::fixed has those that hold).
+    std::vector<std::pair<double, double>> fixed;
     const std::atomic<bool>* stop = nullptr; // true: give up soon, the map is empty then (a window that closes)
 };
 
@@ -31,6 +36,7 @@ struct Map
 {
     std::vector<std::pair<double, double>> points; // (guide seconds, take seconds), increasing in both
     std::vector<float> loud; // per point: how loud the take is there (0 ... 1, its own level), from align()
+    std::vector<std::pair<double, double>> fixed; // the sync points it goes through, exactly
     double takeAt (double guideSeconds) const noexcept;
     bool empty() const noexcept { return points.size() < 2; }
 };
@@ -58,9 +64,11 @@ struct Shape
 {
     double tightness = 1.0; // the share of the differences beside the lateness that goes (the lateness always goes)
     double maxRate = 2.0;   // as Options::maxRate
-    double most = 0.0;      // seconds nothing moves further than (0: as the map has it; align() itself looks at least 80 ms far)
+    double most = 0.0;      // seconds nothing moves further than, beyond what the sync points beside it ask for (0: as the map has it; align() itself looks at least 80 ms far)
     std::vector<std::pair<double, double>> keep; // guide seconds where the take stays where it was recorded
+    // (Map::fixed holds at any tightness, which works as ever from syncReach seconds away)
 };
+constexpr double syncReach = 0.3;
 Map shaped (const Map& map, const Shape& shape);
 
 // The same map with as few points as stay within `tolerance` seconds of it (about one per event: warp markers)

@@ -188,6 +188,15 @@
             }
             report ("Tightness moved three times", true);
             begin();
+            auto& panel = *window->getContentComponent();
+            timed ([&] { ui::vocalaligndlg::addSyncPoint (panel, 0, 122.0); });
+            timed ([&] { panel.keyPressed (juce::KeyPress (juce::KeyPress::rightKey)); });
+            const auto matched = until (20000, measured);
+            const auto set = ui::vocalaligndlg::syncPoints (panel, 0);
+            report ("a sync point set and its layer matched", matched && set.size() == 1 && set[0].set && std::abs (set[0].plays - set[0].take) < 0.001);
+            timed ([&] { panel.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey)); });
+            until (20000, measured);
+            begin();
             timed ([&] { ui::vocalaligndlg::setControl (*window->getContentComponent(), "most", 600.0); });
             pump (700);
             timed ([&] { ui::vocalaligndlg::setControl (*window->getContentComponent(), "most", 300.0); });

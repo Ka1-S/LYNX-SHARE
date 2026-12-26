@@ -185,6 +185,47 @@ TEST (vocalalign192f_render_and_markers)
         std::printf ("  %.0f ms later: told %.0f ms\n", late * 1000.0, told * 1000.0);
         CHECK (std::abs (told - late) < 0.15 && inside == 0.0);
     }
+    // sync points: hit exactly at any tightness and through the markers, and only the words beside one feel it; points that
+    // can't hold (crossing, too fast from one to the next, outside) are left out; without any the map is what it was
+    {
+        align::Options o;
+        const auto plain = align::align (*leadTrack, *layerTrack, o);
+        const auto at = 4.0, there = plain.takeAt (at) + 0.09;
+        o.fixed = { { at, there }, { at + 1.0, there - 0.5 }, { at + 0.05, there + 0.5 }, { 50.0, 50.0 } };
+        const auto map = align::align (*leadTrack, *layerTrack, o);
+        CHECK (map.fixed.size() == 1);
+        for (const auto tight : { 0.0, 0.8, 1.0 })
+        {
+            align::Shape s;
+            s.tightness = tight;
+            s.most = 0.05; // (less than the point asks for: the point wins)
+            const auto got = align::shaped (map, s), few = align::simplified (got, 0.002);
+            CHECK (std::abs (got.takeAt (at) - there) < 1.0e-9 && std::abs (few.takeAt (at) - there) < 1.0e-9);
+            auto slowest = 10.0, fastest = 0.0;
+            for (std::size_t k = 1; k < got.points.size(); ++k)
+            {
+                const auto speed = (got.points[k].second - got.points[k - 1].second) / (got.points[k].first - got.points[k - 1].first);
+                slowest = std::min (slowest, speed);
+                fastest = std::max (fastest, speed);
+            }
+            std::printf ("  a sync point at tightness %.1f: speed %.2f to %.2f\n", tight, slowest, fastest);
+            CHECK (slowest > 0.3 && fastest < 3.1); // (the point itself lies between two 10 ms steps)
+        }
+        auto beyond = 0.0;
+        for (double g = 0.5; g < 8.0; g += 0.01)
+            if (std::abs (g - at) > 1.0)
+                beyond = std::max (beyond, std::abs (map.takeAt (g) - plain.takeAt (g)));
+        std::printf ("  over 1 s from it: %.1f ms\n", beyond * 1000.0);
+        CHECK (beyond < 0.02);
+        auto reached = 0.0; // (outwards only until the words lie where they lay without it)
+        for (std::size_t k = 0; k < plain.points.size(); ++k)
+            if (std::abs (map.points[k].second - plain.points[k].second) > 1.0e-9)
+                reached = std::max (reached, std::abs (map.points[k].first - at));
+        std::printf ("  it changes nothing over %.2f s from it\n", reached);
+        CHECK (reached < 3.0);
+        o.fixed.clear();
+        CHECK (align::align (*leadTrack, *layerTrack, o).points == plain.points);
+    }
     // nothing to align: silence and tiny inputs give no crash and move nothing
     const std::vector<float> silence (16000, 0.0f), tiny (100, 0.1f);
     CHECK (align::align (tiny, silence, 16000.0).empty() && align::align (silence, {}, 16000.0).empty());

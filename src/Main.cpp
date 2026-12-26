@@ -624,6 +624,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "core/MetronomeVoice.h" // (round 190zb sub-round a)
 #include "core/LatencyTransport.h" // (round 190te, issue #356)
 #include "core/Links.h"
+#include "core/VocalAlign.h"
 #include "core/SliceExtras.h" // round 190st (#339, #340: src/AudioEdit190stShot.inc)
 #include "core/StretchGrip.h" // round 190st (#291: src/AudioEdit190stShot.inc)
 #include "core/ArrowKeys.h" // round 190tb (src/Details190tbCheck.inc)

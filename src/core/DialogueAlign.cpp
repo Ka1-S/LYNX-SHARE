@@ -352,7 +352,7 @@ std::vector<float> detourCosts (const Track& t)
 // Between the guide's own events (the peaks of its change) the offset runs straight: a pause or a held note has nothing
 // to line up inside, so it takes the difference of the events on its two sides evenly. Before the first event and after
 // the last one the offset stays.
-void straightenBetweenEvents (const Track& guide, std::vector<double>& offset)
+void straightenBetweenEvents (const Track& guide, std::vector<double>& offset, const std::vector<std::size_t>& fixed)
 {
     const auto n = offset.size();
     std::vector<char> event (n, 0);
@@ -367,6 +367,8 @@ void straightenBetweenEvents (const Track& guide, std::vector<double>& offset)
             for (auto q = k > (std::size_t) eventMargin ? k - eventMargin : 0; q <= std::min (n - 1, k + eventMargin); ++q)
                 event[q] = 1;
     }
+    for (const auto k : fixed)
+        event[k] = 1;
     for (std::size_t a = 0; a < n;)
     {
         if (event[a])
@@ -385,6 +387,162 @@ void straightenBetweenEvents (const Track& guide, std::vector<double>& offset)
             for (auto q = a; q < b; ++q)
                 offset[q] = before + (after - before) * (double) (q - a + 1) / (double) (b - a + 1);
         a = b;
+    }
+}
+// ---- the path of one section ----
+struct Section
+{
+    std::size_t i0, i1, j0, j1; // frames, the last ones too; the path starts at (i0, j0) and ends at (i1, j1)
+};
+
+// Adds the path's offsets (take - guide, in frames) and its visits per guide frame. False: stopped, or there is none
+bool match (const Track& G, const Track& T, const Section& s, const std::vector<float>& guideCost, const std::vector<float>& takeCost, const Options& o,
+            std::vector<double>& offset, std::vector<int>& visits)
+{
+    const auto n = s.i1 - s.i0 + 1, m = s.j1 - s.j0 + 1;
+    const auto band = std::max<std::size_t> (8, (std::size_t) std::lround (o.maxShift / hopSeconds) + (n > m ? n - m : m - n));
+    const auto width = 2 * band + 1;
+    // Dynamic time warping inside |j - i| <= band. A step of both costs twice the frames' distance, a step of one alone
+    // costs it once plus the detour's cost; starting a detour costs extra. So the take keeps its own timing wherever
+    // following the guide gains nothing (held notes, noise), and a take that is already in time is left alone.
+    // Three states, by the last step: both (0), the guide alone (1), the take alone (2).
+    constexpr float inf = std::numeric_limits<float>::infinity();
+    std::array<std::vector<float>, 3> cost;    // two rows of each
+    std::array<std::vector<float>, 3> last;
+    for (std::size_t z = 0; z < 3; ++z)
+    {
+        cost[z].assign (width, inf);
+        last[z].assign (width, inf);
+    }
+    std::vector<std::uint8_t> from (n * width, 0); // the state before, 2 bits per state
+    const auto distance = [&] (std::size_t i, std::size_t j) { return apart (G.frames[s.i0 + i], T.frames[s.j0 + j]); };
+    // (column k of row i is the take's frame i + k - band)
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        if ((i & 127) == 0 && stopped (o.stop))
+            return false;
+        std::swap (cost, last);
+        for (auto& c : cost)
+            std::fill (c.begin(), c.end(), inf);
+        const auto k0 = i < band ? band - i : 0;
+        for (auto k = k0; k < width && i + k - band < m; ++k)
+        {
+            const auto j = i + k - band;
+            const auto d = distance (i, j);
+            if (i == 0 && j == 0)
+            {
+                cost[0][k] = d;
+                continue;
+            }
+            const auto own = 0.5f * (guideCost[s.i0 + i] + takeCost[s.j0 + j]);
+            const auto step = d + (float) stepCost * own, start = (float) startCost * own;
+            std::uint8_t f = 0;
+            if (i > 0 && j > 0)
+            {
+                const auto a = last[0][k], b = last[1][k], c = last[2][k];
+                const auto best = std::min ({ a, b, c });
+                cost[0][k] = best + 2.0f * d;
+                f = (std::uint8_t) (best == a ? 0 : best == b ? 1 : 2);
+            }
+            if (i > 0 && k + 1 < width)
+            {
+                const auto a = last[0][k + 1] + start, b = last[1][k + 1];
+                cost[1][k] = std::min (a, b) + step;
+                f = (std::uint8_t) (f | (a <= b ? 0 : 1) << 2);
+            }
+            if (j > 0 && k > 0)
+            {
+                const auto a = cost[0][k - 1] + start, b = cost[2][k - 1];
+                cost[2][k] = std::min (a, b) + step;
+                f = (std::uint8_t) (f | (a <= b ? 0 : 2) << 4);
+            }
+            from[i * width + k] = f;
+        }
+    }
+    // the path back from the end; per guide frame the mean offset (take - guide, in frames) of the cells it visits
+    auto i = n - 1, j = m - 1;
+    const auto end = j + band - i;
+    if (end >= width)
+        return false;
+    const auto best = std::min ({ cost[0][end], cost[1][end], cost[2][end] });
+    if (! std::isfinite (best))
+        return false;
+    auto state = best == cost[0][end] ? 0 : best == cost[1][end] ? 1 : 2;
+    for (;;)
+    {
+        offset[s.i0 + i] += (double) (s.j0 + j) - (double) (s.i0 + i);
+        ++visits[s.i0 + i];
+        if (i == 0 && j == 0)
+            break;
+        const auto was = state;
+        state = from[i * width + (j + band - i)] >> (2 * was) & 3;
+        if (was != 2)
+            --i;
+        if (was != 1)
+            --j;
+    }
+    return true;
+}
+
+// ---- sync points ----
+// Those that can hold: inside both signals, in order, and reachable from the one before within the speed limit
+std::vector<std::pair<double, double>> usable (const Options& o, double guideSeconds, double takeSeconds)
+{
+    auto points = o.fixed;
+    std::sort (points.begin(), points.end());
+    std::vector<std::pair<double, double>> out;
+    for (const auto& p : points)
+    {
+        if (! (p.first > 0.0 && p.second > 0.0 && p.first < guideSeconds && p.second < takeSeconds))
+            continue;
+        if (! out.empty())
+        {
+            const auto dg = p.first - out.back().first, dt = p.second - out.back().second;
+            if (dg < 2.0 * hopSeconds || dt < dg / o.maxRate - 1.0e-9 || dt > dg * o.maxRate + 1.0e-9)
+                continue;
+        }
+        out.push_back (p);
+    }
+    return out;
+}
+
+// The offset (seconds) nearest to `off` at the guide's second g from which the sync points are reached within the speed limit
+double towardsFixed (double off, double g, const std::vector<std::pair<double, double>>& fixed, double maxRate)
+{
+    const auto up = maxRate - 1.0, down = 1.0 - 1.0 / maxRate;
+    const auto after = std::upper_bound (fixed.begin(), fixed.end(), g, [] (double v, const std::pair<double, double>& p) { return v < p.first; });
+    if (after != fixed.begin())
+    {
+        const auto& p = *(after - 1);
+        off = std::clamp (off, p.second - p.first - (g - p.first) * down, p.second - p.first + (g - p.first) * up);
+    }
+    if (after != fixed.end())
+        off = std::clamp (off, after->second - after->first - (after->first - g) * up, after->second - after->first + (after->first - g) * down);
+    return off;
+}
+
+// The speed limit, from both sides, so a large move is centred on its place and not late (the mean of two offsets inside
+// the limit is inside it too). `step`: from one value to the next, in the offsets' unit
+std::vector<double> withinRate (const std::vector<double>& offset, double step, double maxRate)
+{
+    const auto slowest = (1.0 / maxRate - 1.0) * step, fastest = (maxRate - 1.0) * step;
+    auto ahead = offset, back = offset;
+    for (std::size_t k = 1; k < offset.size(); ++k)
+        ahead[k] = std::clamp (offset[k], ahead[k - 1] + slowest, ahead[k - 1] + fastest);
+    for (auto k = offset.size() - 1; k-- > 0;)
+        back[k] = std::clamp (offset[k], back[k + 1] - fastest, back[k + 1] - slowest);
+    for (std::size_t k = 0; k < offset.size(); ++k)
+        ahead[k] = 0.5 * (ahead[k] + back[k]);
+    return ahead;
+}
+
+// The point nearest to each sync point becomes that point
+void exactAtFixed (Map& map)
+{
+    for (const auto& f : map.fixed)
+    {
+        const auto at = (std::size_t) std::clamp (std::lround ((f.first - map.points.front().first) / hopSeconds), 0L, (long) map.points.size() - 1);
+        map.points[at] = f;
     }
 }
 } // namespace
@@ -427,93 +585,58 @@ Map align (const Track& G, const Track& T, const Options& o)
     if (stopped (o.stop) || G.frames.empty() || T.frames.empty())
         return map;
     const auto n = G.frames.size(), m = T.frames.size();
-    const auto band = std::max<std::size_t> (8, (std::size_t) std::lround (o.maxShift / hopSeconds) + (n > m ? n - m : m - n));
-    const auto width = 2 * band + 1;
-    // Dynamic time warping inside |j - i| <= band. A step of both costs twice the frames' distance, a step of one alone
-    // costs it once plus the detour's cost; starting a detour costs extra. So the take keeps its own timing wherever
-    // following the guide gains nothing (held notes, noise), and a take that is already in time is left alone.
-    // Three states, by the last step: both (0), the guide alone (1), the take alone (2).
-    constexpr float inf = std::numeric_limits<float>::infinity();
-    std::array<std::vector<float>, 3> cost;    // two rows of each
-    std::array<std::vector<float>, 3> last;
-    for (std::size_t s = 0; s < 3; ++s)
-    {
-        cost[s].assign (width, inf);
-        last[s].assign (width, inf);
-    }
-    std::vector<std::uint8_t> from (n * width, 0); // the state before, 2 bits per state
     const auto guideCost = detourCosts (G), takeCost = detourCosts (T);
-    const auto distance = [&] (std::size_t i, std::size_t j) { return apart (G.frames[i], T.frames[j]); };
-    // (column k of row i is the take's frame i + k - band)
-    for (std::size_t i = 0; i < n; ++i)
-    {
-        if ((i & 127) == 0 && stopped (o.stop))
-            return map;
-        std::swap (cost, last);
-        for (auto& c : cost)
-            std::fill (c.begin(), c.end(), inf);
-        const auto k0 = i < band ? band - i : 0;
-        for (auto k = k0; k < width && i + k - band < m; ++k)
+    const auto points = usable (o, (double) (n - 2 * G.pad) * hopSeconds, (double) (m - 2 * T.pad) * hopSeconds);
+    std::vector<std::size_t> pins; // guide frames
+    // the take's offset per guide frame, from the start to the first point, from there to the next, and to the end
+    const auto offsets = [&] (const std::vector<std::pair<double, double>>& through) {
+        std::vector<double> offset (n, 0.0);
+        std::vector<int> visits (n, 0);
+        auto i0 = std::size_t { 0 }, j0 = std::size_t { 0 };
+        for (const auto& p : through)
         {
-            const auto j = i + k - band;
-            const auto d = distance (i, j);
-            if (i == 0 && j == 0)
-            {
-                cost[0][k] = d;
+            const auto i1 = G.pad + (std::size_t) std::lround (p.first / hopSeconds), j1 = T.pad + (std::size_t) std::lround (p.second / hopSeconds);
+            if (i1 <= i0 || j1 <= j0 || i1 >= n - 1 || j1 >= m - 1)
                 continue;
-            }
-            const auto own = 0.5f * (guideCost[i] + takeCost[j]);
-            const auto step = d + (float) stepCost * own, start = (float) startCost * own;
-            std::uint8_t f = 0;
-            if (i > 0 && j > 0)
-            {
-                const auto a = last[0][k], b = last[1][k], c = last[2][k];
-                const auto best = std::min ({ a, b, c });
-                cost[0][k] = best + 2.0f * d;
-                f = (std::uint8_t) (best == a ? 0 : best == b ? 1 : 2);
-            }
-            if (i > 0 && k + 1 < width)
-            {
-                const auto a = last[0][k + 1] + start, b = last[1][k + 1];
-                cost[1][k] = std::min (a, b) + step;
-                f = (std::uint8_t) (f | (a <= b ? 0 : 1) << 2);
-            }
-            if (j > 0 && k > 0)
-            {
-                const auto a = cost[0][k - 1] + start, b = cost[2][k - 1];
-                cost[2][k] = std::min (a, b) + step;
-                f = (std::uint8_t) (f | (a <= b ? 0 : 2) << 4);
-            }
-            from[i * width + k] = f;
+            if (! match (G, T, { i0, i1, j0, j1 }, guideCost, takeCost, o, offset, visits))
+                return std::vector<double> {};
+            map.fixed.push_back (p);
+            pins.push_back (i1);
+            i0 = i1;
+            j0 = j1;
         }
-    }
-    // the path back from the end; per guide frame the mean offset (take - guide, in frames) of the cells it visits
-    auto i = n - 1, j = m - 1;
-    const auto end = j + band - i;
-    if (end >= width)
-        return map;
-    const auto best = std::min ({ cost[0][end], cost[1][end], cost[2][end] });
-    if (! std::isfinite (best))
-        return map;
-    auto state = best == cost[0][end] ? 0 : best == cost[1][end] ? 1 : 2;
-    std::vector<double> offset (n, 0.0);
-    std::vector<int> visits (n, 0);
-    for (;;)
+        if (! match (G, T, { i0, n - 1, j0, m - 1 }, guideCost, takeCost, o, offset, visits))
+            return std::vector<double> {};
+        for (std::size_t k = 0; k < n; ++k)
+            offset[k] /= std::max (1, visits[k]);
+        for (std::size_t q = 0; q < pins.size(); ++q)
+            offset[pins[q]] = (map.fixed[q].second - map.fixed[q].first) / hopSeconds;
+        straightenBetweenEvents (G, offset, pins);
+        return offset;
+    };
+    auto offset = offsets ({});
+    if (offset.empty())
+        return {};
+    if (! points.empty())
     {
-        offset[i] += (double) j - (double) i;
-        ++visits[i];
-        if (i == 0 && j == 0)
-            break;
-        const auto was = state;
-        state = from[i * width + (j + band - i)] >> (2 * was) & 3;
-        if (was != 2)
-            --i;
-        if (was != 1)
-            --j;
+        // A sync point works outwards until the words lie where they lay without it; from there on nothing changes. (Where the
+        // take has words of its own any path is a guess, and a point seconds away could tip it.)
+        const auto through = offsets (points);
+        if (through.empty())
+            return {};
+        std::vector<char> near (n, 0);
+        constexpr int agree = 5; // frames in a row
+        for (const auto pin : pins)
+            for (const auto step : { -1L, 1L })
+                for (auto k = (long) pin, same = 0L; k >= 0 && k < (long) n && same < agree; k += step)
+                {
+                    near[(std::size_t) k] = 1;
+                    same = std::abs (through[(std::size_t) k] - offset[(std::size_t) k]) <= 1.0 ? same + 1 : 0;
+                }
+        for (std::size_t k = 0; k < n; ++k)
+            if (near[k])
+                offset[k] = through[k];
     }
-    for (std::size_t k = 0; k < n; ++k)
-        offset[k] /= std::max (1, visits[k]);
-    straightenBetweenEvents (G, offset);
     // smoothed, weighted by the guide's own loudness (the words count, not the pauses)
     const auto r = std::max<std::size_t> (1, (std::size_t) std::lround (o.smoothing / hopSeconds));
     std::vector<double> smooth (n);
@@ -528,24 +651,21 @@ Map align (const Track& G, const Track& T, const Options& o)
         }
         smooth[k] = s / w;
     }
-    // the speed limit, from both sides, so a large move is centred on its place and not late (the mean of two offsets
-    // inside the limit is inside it too)
-    const auto slowest = 1.0 / o.maxRate - 1.0, fastest = o.maxRate - 1.0;
-    auto ahead = smooth, back = smooth;
-    for (std::size_t k = 1; k < n; ++k)
-        ahead[k] = std::clamp (smooth[k], ahead[k - 1] + slowest, ahead[k - 1] + fastest);
-    for (auto k = n - 1; k-- > 0;)
-        back[k] = std::clamp (smooth[k], back[k + 1] - fastest, back[k + 1] - slowest);
+    if (! map.fixed.empty())
+        for (std::size_t k = 0; k < n; ++k)
+            smooth[k] = towardsFixed (smooth[k] * hopSeconds, ((double) k - (double) G.pad) * hopSeconds, map.fixed, o.maxRate) / hopSeconds;
+    const auto even = withinRate (smooth, 1.0, o.maxRate);
     const auto strength = std::clamp (o.strength, 0.0, 1.0);
     map.points.reserve (n - 2 * G.pad);
     for (auto k = G.pad; k < n - G.pad; ++k)
     {
         const auto g = (double) (k - G.pad) * hopSeconds;
-        const auto off = 0.5 * (ahead[k] + back[k]) * strength;
+        const auto off = even[k] * strength;
         map.points.emplace_back (g, g + off * hopSeconds);
         const auto at = std::lround ((double) k + off);
         map.loud.push_back (at >= 0 && at < (long) m ? (float) std::clamp (T.level[(std::size_t) at], 0.0, 1.0) : 0.0f);
     }
+    exactAtFixed (map);
     return map;
 }
 
@@ -607,18 +727,36 @@ Map shaped (const Map& map, const Shape& shape)
     auto out = map;
     const auto late = lateness (map), share = std::clamp (shape.tightness, 0.0, 1.0);
     const auto up = std::max (1.0, shape.maxRate) - 1.0, down = 1.0 - 1.0 / std::max (1.0, shape.maxRate);
+    const auto& fixed = map.fixed;
+    auto next = fixed.begin(); // (the first sync point at or after g)
     for (auto& [g, t] : out.points)
     {
-        auto off = late + (t - g - late) * share;
+        while (next != fixed.end() && next->first < g)
+            ++next;
+        const auto before = next != fixed.begin() ? next[-1] : std::pair { g - syncReach, g - syncReach };
+        const auto after = next != fixed.end() ? *next : std::pair { g + syncReach, g + syncReach };
+        const auto near = fixed.empty() ? 0.0 : std::max (0.0, 1.0 - std::min (g - before.first, after.first - g) / syncReach);
+        const auto offBefore = before.second - before.first, offAfter = after.second - after.first;
+        auto off = late + (t - g - late) * (share + (1.0 - share) * near);
         if (shape.most > 0.0)
-            off = std::clamp (off, -shape.most, shape.most);
+            off = std::clamp (off, std::min (offBefore, offAfter) - shape.most, std::max (offBefore, offAfter) + shape.most);
         // a kept range has offset 0; beside it the offset grows no faster than the speed limit allows
         for (const auto& [a, b] : shape.keep)
         {
-            const auto after = std::max (0.0, g - b), before = std::max (0.0, a - g);
-            off = std::clamp (off, -(after * down + before * up), after * up + before * down);
+            const auto past = std::max (0.0, g - b), ahead = std::max (0.0, a - g);
+            off = std::clamp (off, -(past * down + ahead * up), past * up + ahead * down);
         }
         t = g + off;
+    }
+    if (! fixed.empty() && ! out.points.empty())
+    {
+        std::vector<double> offset;
+        for (const auto& [g, t] : out.points)
+            offset.push_back (towardsFixed (t - g, g, fixed, std::max (1.0, shape.maxRate)));
+        offset = withinRate (offset, hopSeconds, std::max (1.0, shape.maxRate));
+        for (std::size_t k = 0; k < offset.size(); ++k)
+            out.points[k].second = out.points[k].first + offset[k];
+        exactAtFixed (out);
     }
     return out;
 }
@@ -630,7 +768,16 @@ Map simplified (const Map& map, double tolerance)
         return map;
     std::vector<char> keep (p.size(), 0);
     keep.front() = keep.back() = 1;
-    std::vector<std::pair<std::size_t, std::size_t>> spans { { 0, p.size() - 1 } };
+    std::vector<std::pair<std::size_t, std::size_t>> spans;
+    auto from = std::size_t { 0 };
+    for (std::size_t k = 1; k + 1 < p.size() && ! map.fixed.empty(); ++k)
+        if (std::binary_search (map.fixed.begin(), map.fixed.end(), p[k])) // (a sync point stays, exactly)
+        {
+            keep[k] = 1;
+            spans.emplace_back (from, k);
+            from = k;
+        }
+    spans.emplace_back (from, p.size() - 1);
     while (! spans.empty())
     {
         const auto [a, b] = spans.back();
@@ -653,6 +800,7 @@ Map simplified (const Map& map, double tolerance)
         spans.emplace_back (at, b);
     }
     Map out;
+    out.fixed = map.fixed;
     for (std::size_t k = 0; k < p.size(); ++k)
         if (keep[k])
             out.points.push_back (p[k]);
