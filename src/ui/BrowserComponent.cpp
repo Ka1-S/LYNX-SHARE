@@ -4878,14 +4878,14 @@ std::vector<BrowserComponent*>& BrowserComponent::liveBrowsers()
 
 void BrowserComponent::loadCollections()
 {
-    if (const auto file = collectionsFile(); file.existsAsFile())
+    if (const auto file = collectionsFile(); safewrite::existsLatest (file))
     {
-        collectionStore() = collections::Store::fromText (file.loadFileAsString().toStdString());
+        collectionStore() = collections::Store::fromText (safewrite::loadTextLatest (file).toStdString());
         return;
     }
     // before round 190ce: one starred path per line
     std::vector<std::string> paths;
-    for (const auto& line : juce::StringArray::fromLines (starredFile().loadFileAsString()))
+    for (const auto& line : juce::StringArray::fromLines (safewrite::loadTextLatest (starredFile())))
         if (line.trim().isNotEmpty() && juce::File::isAbsolutePath (line.trim()))
             paths.push_back (line.trim().toStdString());
     collectionStore() = collections::Store::fromStarred (paths);
@@ -4895,11 +4895,11 @@ void BrowserComponent::saveCollections()
 {
     const auto& store = collectionStore();
     collectionsFile().getParentDirectory().createDirectory();
-    safewrite::replaceWithText (collectionsFile(), lynx::utf8text::toJuce (store.toText()));
+    safewrite::saveSetting (collectionsFile(), lynx::utf8text::toJuce (store.toText()));
     juce::String starredText; // (an older LYNX SHARE reads this one)
     for (const auto& path : store.starredPaths())
         starredText << lynx::utf8text::toJuce (path) << "\n";
-    safewrite::replaceWithText (starredFile(), starredText);
+    safewrite::saveSetting (starredFile(), starredText);
 }
 
 juce::String BrowserComponent::collectionName (int collection)
@@ -6131,7 +6131,7 @@ void BrowserComponent::rebuildRoots()
     add (tr ("Desktop"), juce::File::getSpecialLocation (juce::File::userDesktopDirectory), RootKind::desktop);
     add (tr ("Downloads"), juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads"), RootKind::downloads);
 
-    for (const auto& line : juce::StringArray::fromLines (userFoldersFile().loadFileAsString()))
+    for (const auto& line : juce::StringArray::fromLines (safewrite::loadTextLatest (userFoldersFile())))
         if (line.trim().isNotEmpty())
             add (juce::File (line.trim()).getFileName(), juce::File (line.trim()), RootKind::user);
 
@@ -6635,10 +6635,10 @@ void BrowserComponent::addUserFolder()
         if (! folder.isDirectory())
             return;
 
-        auto lines = juce::StringArray::fromLines (userFoldersFile().loadFileAsString());
+        auto lines = juce::StringArray::fromLines (safewrite::loadTextLatest (userFoldersFile()));
         lines.removeEmptyStrings();
         lines.addIfNotAlreadyThere (folder.getFullPathName());
-        safewrite::replaceWithText (userFoldersFile(), lines.joinIntoString ("\n"));
+        safewrite::saveSetting (userFoldersFile(), lines.joinIntoString ("\n"));
         setTab (allTab);
         rebuildRoots();
     });
@@ -6654,7 +6654,7 @@ int BrowserComponent::addUserFolders (const juce::StringArray& paths)
     if (dropped.empty())
         return 0;
     std::vector<std::string> list;
-    for (const auto& line : juce::StringArray::fromLines (userFoldersFile().loadFileAsString()))
+    for (const auto& line : juce::StringArray::fromLines (safewrite::loadTextLatest (userFoldersFile())))
         list.push_back (line.toStdString());
     const auto added = userfolders::add (list, dropped, ! juce::File::areFileNamesCaseSensitive());
     if (added.empty())
@@ -6667,7 +6667,7 @@ int BrowserComponent::addUserFolders (const juce::StringArray& paths)
     for (const auto& l : list)
         lines.add (lynx::utf8text::toJuce (l));
     userFoldersFile().getParentDirectory().createDirectory();
-    safewrite::replaceWithText (userFoldersFile(), lines.joinIntoString ("\n"));
+    safewrite::saveSetting (userFoldersFile(), lines.joinIntoString ("\n"));
     setTab (allTab);
     rebuildRoots();
     for (auto* other : liveBrowsers()) // (the other Browsers list the same folders)
@@ -6721,12 +6721,12 @@ void BrowserComponent::paintOverChildren (juce::Graphics& g)
 
 void BrowserComponent::removeUserFolder (const juce::File& folder)
 {
-    auto lines = juce::StringArray::fromLines (userFoldersFile().loadFileAsString());
+    auto lines = juce::StringArray::fromLines (safewrite::loadTextLatest (userFoldersFile()));
     lines.removeEmptyStrings();
     for (int i = lines.size(); --i >= 0;)
         if (juce::File (lines[i].trim()) == folder)
             lines.remove (i);
-    safewrite::replaceWithText (userFoldersFile(), lines.joinIntoString ("\n"));
+    safewrite::saveSetting (userFoldersFile(), lines.joinIntoString ("\n"));
     if (view.hidden.erase (folder.getFullPathName().toStdString()) > 0) // (a hidden mark of a folder no longer listed)
         saveView();
     rebuildRoots();
@@ -8381,14 +8381,14 @@ void BrowserComponent::loadTags()
     static bool loaded = false; // (once per process: every Browser shares the store)
     if (std::exchange (loaded, true))
         return;
-    if (const auto file = tagsFile(); file.existsAsFile())
-        tagStore() = browsertags::Store::fromText (file.loadFileAsString().toStdString());
+    if (const auto file = tagsFile(); safewrite::existsLatest (file))
+        tagStore() = browsertags::Store::fromText (safewrite::loadTextLatest (file).toStdString());
 }
 
 void BrowserComponent::saveTags()
 {
     tagsFile().getParentDirectory().createDirectory();
-    safewrite::replaceWithText (tagsFile(), lynx::utf8text::toJuce (tagStore().toText()));
+    safewrite::saveSetting (tagsFile(), lynx::utf8text::toJuce (tagStore().toText()));
 }
 
 void BrowserComponent::tagsChanged()
@@ -8847,7 +8847,7 @@ void BrowserComponent::loadPrefs()
 {
     if (! readPrefs)
         return;
-    for (const auto& line : juce::StringArray::fromLines (prefsFile().loadFileAsString()))
+    for (const auto& line : juce::StringArray::fromLines (safewrite::loadTextLatest (prefsFile())))
     {
         const auto key = line.upToFirstOccurrenceOf ("=", false, false).trim();
         const auto value = line.fromFirstOccurrenceOf ("=", false, false).trim();
@@ -8904,7 +8904,7 @@ void BrowserComponent::savePrefs() const
     for (const auto& t : picked)
         text << "tag=" << lynx::utf8text::toJuce (t) << "\n";
     prefsFile().getParentDirectory().createDirectory();
-    safewrite::replaceWithText (prefsFile(), text);
+    safewrite::saveSetting (prefsFile(), text);
 }
 void BrowserComponent::refreshKeyTexts()
 {

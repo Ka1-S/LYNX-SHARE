@@ -120,6 +120,7 @@ juce::File packagedSettingsFolder()
 
 bool relaunchApp()
 {
+    safewrite::flushPendingWrites (30000); // (round 192b: the new LYNX reads the settings that may still wait for the disk)
    #if JUCE_WINDOWS
     if (runningPackaged() && ! identity().simulated)
     {

@@ -166,12 +166,12 @@ void showSupportWindow()
 
 supportnote::State loadState()
 {
-    return supportnote::fromText (stateFile().loadFileAsString().toStdString());
+    return supportnote::fromText (safewrite::loadTextLatest (stateFile()).toStdString());
 }
 
 void saveState (const supportnote::State& state)
 {
-    safewrite::replaceWithText (stateFile(), juce::String (supportnote::toText (state)));
+    safewrite::saveSetting (stateFile(), juce::String (supportnote::toText (state)));
 }
 
 bool noteEnabled()

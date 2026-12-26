@@ -831,22 +831,22 @@ private:
                                   [] (const juce::FileChooser& fc) {
                                       if (fc.getResult() == juce::File())
                                           return;
-                                      auto lines = juce::StringArray::fromLines (soundFontFoldersFile().loadFileAsString());
+                                      auto lines = juce::StringArray::fromLines (safewrite::loadTextLatest (soundFontFoldersFile()));
                                       lines.removeEmptyStrings();
                                       lines.addIfNotAlreadyThere (fc.getResult().getFullPathName());
                                       soundFontFoldersFile().getParentDirectory().createDirectory();
-                                      safewrite::replaceWithText (soundFontFoldersFile(), lines.joinIntoString ("\n") + "\n");
+                                      safewrite::saveSetting (soundFontFoldersFile(), lines.joinIntoString ("\n") + "\n");
                                       ensureSoundFontIndex (true);
                                   });
         });
         juce::PopupMenu remove;
-        for (const auto& line : juce::StringArray::fromLines (soundFontFoldersFile().loadFileAsString()))
+        for (const auto& line : juce::StringArray::fromLines (safewrite::loadTextLatest (soundFontFoldersFile())))
             if (line.trim().isNotEmpty())
                 remove.addItem (line.trim(), [line] {
-                    auto lines = juce::StringArray::fromLines (soundFontFoldersFile().loadFileAsString());
+                    auto lines = juce::StringArray::fromLines (safewrite::loadTextLatest (soundFontFoldersFile()));
                     lines.removeString (line);
                     lines.removeEmptyStrings();
-                    safewrite::replaceWithText (soundFontFoldersFile(), lines.joinIntoString ("\n") + "\n");
+                    safewrite::saveSetting (soundFontFoldersFile(), lines.joinIntoString ("\n") + "\n");
                     ensureSoundFontIndex (true);
                 });
         menu.addSubMenu (tr ("Remove folder"), remove, remove.getNumItems() > 0);
@@ -1061,14 +1061,14 @@ std::vector<std::string> soundFontFolders()
         add (juce::File (u8 (roots.data)).getChildFile ("Patches").getChildFile ("Soundfonts"));
     if (! roots.userData.empty())
         add (juce::File (u8 (roots.userData)));
-    for (const auto& line : juce::StringArray::fromLines (soundFontFoldersFile().loadFileAsString()))
+    for (const auto& line : juce::StringArray::fromLines (safewrite::loadTextLatest (soundFontFoldersFile())))
         if (line.trim().isNotEmpty())
             add (juce::File (line.trim()));
     add (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory));
     add (juce::File::getSpecialLocation (juce::File::userMusicDirectory));
     add (juce::File::getSpecialLocation (juce::File::userDesktopDirectory));
     add (juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads"));
-    for (const auto& line : juce::StringArray::fromLines (PluginHost::settingsFolder().getChildFile ("browser-folders.txt").loadFileAsString()))
+    for (const auto& line : juce::StringArray::fromLines (safewrite::loadTextLatest (PluginHost::settingsFolder().getChildFile ("browser-folders.txt"))))
         if (line.trim().isNotEmpty())
             add (juce::File (line.trim()));
     return out;

@@ -47,12 +47,12 @@ juce::String fromUtf8 (const std::string& s) { return juce::String::fromUTF8 (s.
 
 cr::Consent consent()
 {
-    return cr::parseConsent (utf8 (consentFile().loadFileAsString()));
+    return cr::parseConsent (utf8 (safewrite::loadTextLatest (consentFile())));
 }
 
 void setConsent (cr::Consent c)
 {
-    safewrite::replaceWithText (consentFile(), cr::consentName (c));
+    safewrite::saveSetting (consentFile(), cr::consentName (c), true);
 }
 
 // ================================================================================================================

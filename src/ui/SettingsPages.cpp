@@ -794,7 +794,7 @@ public:
             const auto on = offlineMode.getToggleState();
             offline::setFromSettings (on);
             if (persistent)
-                safewrite::replaceWithText (platform::settingsFile ("offline-mode.txt"), on ? "1\n" : "0\n");
+                safewrite::saveSetting (platform::settingsFile ("offline-mode.txt"), on ? "1\n" : "0\n", true);
             if (hooks.offlineChanged)
                 hooks.offlineChanged();
         };

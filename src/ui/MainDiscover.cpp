@@ -359,8 +359,8 @@ void MainComponent::addDiscoverPaletteItems (std::vector<PaletteItem>& items)
 namespace
 {
 juce::File didYouKnowFile() { return platform::settingsFile ("did-you-know.txt"); }
-featuremap::CardState loadCardState() { return featuremap::parseCardState (didYouKnowFile().loadFileAsString().toStdString()); }
-void saveCardState (const featuremap::CardState& s) { safewrite::replaceWithText (didYouKnowFile(), str (featuremap::cardStateText (s))); }
+featuremap::CardState loadCardState() { return featuremap::parseCardState (safewrite::loadTextLatest (didYouKnowFile()).toStdString()); }
+void saveCardState (const featuremap::CardState& s) { safewrite::saveSetting (didYouKnowFile(), str (featuremap::cardStateText (s))); }
 } // namespace
 
 unsigned MainComponent::featureLayoutBit() const

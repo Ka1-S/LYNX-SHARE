@@ -27,7 +27,7 @@ juce::File nameFile() { return platform::settingsFile ("session-name.txt"); }
 void rememberName (const juce::String& name)
 {
     nameFile().getParentDirectory().createDirectory();
-    safewrite::replaceWithText (nameFile(), name.trim());
+    safewrite::saveSetting (nameFile(), name.trim());
 }
 
 juce::String offlineText()
@@ -66,7 +66,7 @@ LiveSessionManager::Options optionsFor (const Context& c, const juce::String& na
 
 juce::String myName()
 {
-    auto name = nameFile().loadFileAsString().trim();
+    auto name = safewrite::loadTextLatest (nameFile()).trim();
     return name.isNotEmpty() ? name : juce::SystemStats::getFullUserName().trim();
 }
 

@@ -147,12 +147,12 @@ std::int64_t endStartedMs = 0;
 
 bool enabled()
 {
-    return switchFile().loadFileAsString().trim() == "1";
+    return safewrite::loadTextLatest (switchFile()).trim() == "1";
 }
 
 void setEnabled (bool on)
 {
-    safewrite::replaceWithText (switchFile(), on ? "1\n" : "0\n");
+    safewrite::saveSetting (switchFile(), on ? "1\n" : "0\n");
     if (! on)
     {
         deleteMarkers(); // (nothing is sent later about a session from before the switch went off)

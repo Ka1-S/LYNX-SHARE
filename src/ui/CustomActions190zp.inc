@@ -17,7 +17,7 @@ customactions::Set& set()
     if (! read)
     {
         read = true;
-        const auto root = lynx::safejson::parse (file().loadFileAsString());
+        const auto root = lynx::safejson::parse (safewrite::loadTextLatest (file()));
         if (const auto* list = root["actions"].getArray())
             for (int i = 0; i < juce::jmin (list->size(), customactions::slots); ++i)
             {
@@ -48,7 +48,7 @@ void save()
     root->setProperty ("version", 1);
     root->setProperty ("actions", list);
     file().getParentDirectory().createDirectory();
-    file().replaceWithText (juce::JSON::toString (juce::var (root), true));
+    safewrite::saveSetting (file(), juce::JSON::toString (juce::var (root), true));
 }
 
 juce::String nameOf (int slot)

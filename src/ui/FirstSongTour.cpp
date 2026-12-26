@@ -520,8 +520,8 @@ private:
 FirstSongTour::FirstSongTour (AudioEngine& e, Host h, bool p) : engine (e), host (std::move (h)), persistent (p)
 {
     if (persistent)
-        if (const auto f = stateFile(); f.existsAsFile())
-            machine = tour::Machine (tour::parse (f.loadFileAsString().toStdString()));
+        if (const auto f = stateFile(); safewrite::existsLatest (f))
+            machine = tour::Machine (tour::parse (safewrite::loadTextLatest (f).toStdString()));
 }
 
 FirstSongTour::~FirstSongTour()
@@ -539,7 +539,7 @@ juce::File FirstSongTour::stateFile() { return platform::settingsFile ("simple-t
 void FirstSongTour::save()
 {
     if (persistent)
-        safewrite::replaceWithText (stateFile(), tour::serialize (machine.state()));
+        safewrite::saveSetting (stateFile(), tour::serialize (machine.state()));
 }
 
 bool FirstSongTour::shouldOfferWelcome() const { return ! machine.state().welcomeSeen && ! machine.state().done && ! machine.canContinue(); }

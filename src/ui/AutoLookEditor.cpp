@@ -18,14 +18,14 @@ juce::File file() { return platform::settingsFolder().getChildFile ("auto-look.t
 void load()
 {
     const auto f = file();
-    autolook::current() = f.existsAsFile() ? autolook::fromText (f.loadFileAsString().toStdString()) : autolook::Rules {};
+    autolook::current() = safewrite::existsLatest (f) ? autolook::fromText (safewrite::loadTextLatest (f).toStdString()) : autolook::Rules {};
 }
 
 void save()
 {
     const auto f = file();
     f.getParentDirectory().createDirectory();
-    safewrite::replaceWithText (f, lynx::utf8text::toJuce (autolook::toText (autolook::current())));
+    safewrite::saveSetting (f, lynx::utf8text::toJuce (autolook::toText (autolook::current())));
 }
 } // namespace autolookui
 

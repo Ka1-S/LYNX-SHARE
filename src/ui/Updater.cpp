@@ -91,8 +91,8 @@ std::vector<update::Release> onOwnChannel (std::vector<update::Release> releases
     return update::releasesOnChannel (std::move (releases), update::effectiveChannel (settings, LYNX_RELEASE_STAGE));
 }
 
-update::Settings loadSettings() { return update::parseSettings (utf8 (settingsPath().loadFileAsString())); }
-void saveSettings (const update::Settings& s) { safewrite::replaceWithText (settingsPath(), fromUtf8 (update::formatSettings (s))); }
+update::Settings loadSettings() { return update::parseSettings (utf8 (safewrite::loadTextLatest (settingsPath()))); }
+void saveSettings (const update::Settings& s) { safewrite::saveSetting (settingsPath(), fromUtf8 (update::formatSettings (s))); }
 
 update::Version runningVersion()
 {

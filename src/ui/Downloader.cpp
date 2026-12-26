@@ -1,3 +1,4 @@
+#include "engine/SafeWrite.h"
 #include "ui/Downloader.h"
 #include "platform/FileTypes.h" // (round 191t: openWithSystem)
 #include "engine/SafeText.h"
@@ -621,13 +622,13 @@ juce::File findInstalled()
     return {};
 }
 
-Settings loadSettings() { return parseSettings (settingsPath ("downloader.txt").loadFileAsString().toStdString()); }
+Settings loadSettings() { return parseSettings (safewrite::loadTextLatest (settingsPath ("downloader.txt")).toStdString()); }
 
 void saveSettings (const Settings& s)
 {
     const auto file = settingsPath ("downloader.txt");
     file.getParentDirectory().createDirectory();
-    file.replaceWithText (fromUtf8 (formatSettings (s)));
+    safewrite::saveSetting (file, fromUtf8 (formatSettings (s)));
 }
 
 Tool currentTool()

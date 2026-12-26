@@ -1311,7 +1311,7 @@ public:
             [persistent, browserChanged] (const juce::StringArray& list) {
                 if (! persistent)
                     return;
-                safewrite::replaceWithText (PluginHost::settingsFolder().getChildFile ("browser-folders.txt"), list.joinIntoString ("\n"));
+                safewrite::saveSetting (PluginHost::settingsFolder().getChildFile ("browser-folders.txt"), list.joinIntoString ("\n"));
                 if (browserChanged)
                     browserChanged();
             }, persistent);
@@ -1344,13 +1344,13 @@ public:
             [persistent, sample] {
                 juce::StringArray list;
                 if (persistent)
-                    list.addLines (PluginHost::settingsFolder().getChildFile ("flm-resources.txt").loadFileAsString());
+                    list.addLines (safewrite::loadTextLatest (PluginHost::settingsFolder().getChildFile ("flm-resources.txt")));
                 list.removeEmptyStrings();
                 return sample (list, { "D:\\FL Studio Mobile\\Resources" });
             },
             [persistent] (const juce::StringArray& list) {
                 if (persistent)
-                    safewrite::replaceWithText (PluginHost::settingsFolder().getChildFile ("flm-resources.txt"), list.joinIntoString ("\n"));
+                    safewrite::saveSetting (PluginHost::settingsFolder().getChildFile ("flm-resources.txt"), list.joinIntoString ("\n"));
             }, persistent);
 
         // Round 190pj (issue #241): JSFX scripts. Documents/LYNX/JSFX, the bundled pack and REAPER's Effects folder are
@@ -2520,7 +2520,7 @@ juce::String indexStamp() { return juce::String (JUCE_APPLICATION_VERSION_STRING
 bool loadIndex()
 {
     juce::StringArray lines;
-    lines.addLines (indexFile().loadFileAsString());
+    lines.addLines (safewrite::loadTextLatest (indexFile()));
     if (lines.size() < 2 || lines[0] != indexStamp())
         return false;
     auto& cached = indexCache();
@@ -2543,7 +2543,7 @@ void saveIndex()
     const auto clean = [] (const juce::String& t) { return t.replaceCharacters ("\t\n\r", "   "); };
     for (const auto& o : indexCache())
         text << (int) o.page << "\t" << clean (o.section) << "\t" << clean (o.text) << "\t" << clean (o.english) << "\n";
-    safewrite::replaceWithText (indexFile(), text);
+    safewrite::saveSetting (indexFile(), text);
 }
 } // namespace
 

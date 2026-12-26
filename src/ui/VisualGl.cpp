@@ -52,14 +52,14 @@ bool enabled()
     if (forcedOff)
         return false;
     if (setting < 0)
-        setting = platform::settingsFile ("visualizer-gpu.txt").loadFileAsString().trim() == "0" ? 0 : 1;
+        setting = safewrite::loadTextLatest (platform::settingsFile ("visualizer-gpu.txt")).trim() == "0" ? 0 : 1;
     return setting != 0;
 }
 
 void setEnabled (bool on)
 {
     setting = on ? 1 : 0;
-    safewrite::replaceWithText (platform::settingsFile ("visualizer-gpu.txt"), on ? "1" : "0");
+    safewrite::saveSetting (platform::settingsFile ("visualizer-gpu.txt"), on ? "1" : "0");
     if (on)
         failed = false; // (the user asks for it again: try once more)
 }

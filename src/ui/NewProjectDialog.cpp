@@ -47,7 +47,7 @@ struct Remembered
 Remembered loadRemembered()
 {
     Remembered r;
-    const auto kv = prefs::parseKeyValues (newProjectSettingsFile().loadFileAsString().toStdString());
+    const auto kv = prefs::parseKeyValues (safewrite::loadTextLatest (newProjectSettingsFile()).toStdString());
     auto get = [&kv] (const char* key) { const auto it = kv.find (key); return it == kv.end() ? juce::String() : lynx::utf8text::toJuce (it->second); };
     r.show = get ("show") != "0";
     r.folder = lynx::utf8text::toJuce (prefs::decodeSettingsPath (get ("folder").toStdString()));
@@ -68,7 +68,7 @@ void saveRemembered (const Remembered& r)
     if (r.startupProject.isNotEmpty())
         text << "startupProject=" << r.startupProject << "\n";
     newProjectSettingsFile().getParentDirectory().createDirectory();
-    safewrite::replaceWithText (newProjectSettingsFile(), text);
+    safewrite::saveSetting (newProjectSettingsFile(), text);
 }
 
 // --- Round 190yw: templates in folders, .flp / .als templates, FL Studio's installed ones -------------------------------
@@ -858,16 +858,16 @@ juce::File defaultTemplatesFolder()
 
 juce::String chosenTemplatesFolder()
 {
-    return lynx::platform::settingsFile ("templates-folder.txt").loadFileAsString().trim();
+    return lynx::safewrite::loadTextLatest (lynx::platform::settingsFile ("templates-folder.txt")).trim();
 }
 
 void setTemplatesFolder (const juce::String& path)
 {
     const auto file = lynx::platform::settingsFile ("templates-folder.txt");
     if (path.trim().isEmpty())
-        file.deleteFile();
+        lynx::safewrite::removeSetting (file);
     else
-        lynx::safewrite::replaceWithText (file, path.trim());
+        lynx::safewrite::saveSetting (file, path.trim());
     refreshTemplates(); // (round 192b)
 }
 

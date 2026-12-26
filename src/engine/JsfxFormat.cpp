@@ -244,7 +244,7 @@ juce::File packFolder() { return platform::settingsFolder().getChildFile (packFo
 juce::StringArray userFolders()
 {
     juce::StringArray lines;
-    lines.addLines (settingsList().loadFileAsString());
+    lines.addLines (safewrite::loadTextLatest (settingsList()));
     juce::StringArray out;
     for (const auto& l : lines)
         if (juce::File::isAbsolutePath (l.trim()))
@@ -254,7 +254,7 @@ juce::StringArray userFolders()
 
 void setUserFolders (const juce::StringArray& folders)
 {
-    safewrite::replaceWithText (settingsList(), folders.joinIntoString ("\n") + (folders.isEmpty() ? "" : "\n"));
+    safewrite::saveSetting (settingsList(), folders.joinIntoString ("\n") + (folders.isEmpty() ? "" : "\n"));
     refreshPolicy();
 }
 

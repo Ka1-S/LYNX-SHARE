@@ -361,6 +361,6 @@ juce::File findFfmpeg()
 
 void setFfmpegLocation (const juce::File& exe)
 {
-    safewrite::replaceWithText (platform::settingsFile ("ffmpeg-location.txt"), exe.getFullPathName());
+    safewrite::saveSetting (platform::settingsFile ("ffmpeg-location.txt"), exe.getFullPathName());
 }
 } // namespace lynx

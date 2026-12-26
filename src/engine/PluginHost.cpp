@@ -2533,10 +2533,10 @@ PluginHost::PluginHost (bool keep)
     {
         if (auto xml = safeparse::parseXml (settingsFolder().getChildFile ("plugins.xml"))) // (round 190xd, W6-L-3: depth limit)
             known.recreateFromXml (*xml);
-        favouriteIds = prefs::parseFavourites (settingsFolder().getChildFile ("plugin-favourites.txt").loadFileAsString().toStdString());
-        recentKeys = pluginpicks::parseRecent (settingsFolder().getChildFile ("plugin-recent.txt").loadFileAsString().toStdString());
-        hiddenIds = prefs::parseFavourites (settingsFolder().getChildFile ("plugin-hidden.txt").loadFileAsString().toStdString());
-        userNames = prefs::parsePluginNames (settingsFolder().getChildFile ("plugin-names.txt").loadFileAsString().toStdString());
+        favouriteIds = prefs::parseFavourites (safewrite::loadTextLatest (settingsFolder().getChildFile ("plugin-favourites.txt")).toStdString());
+        recentKeys = pluginpicks::parseRecent (safewrite::loadTextLatest (settingsFolder().getChildFile ("plugin-recent.txt")).toStdString());
+        hiddenIds = prefs::parseFavourites (safewrite::loadTextLatest (settingsFolder().getChildFile ("plugin-hidden.txt")).toStdString());
+        userNames = prefs::parsePluginNames (safewrite::loadTextLatest (settingsFolder().getChildFile ("plugin-names.txt")).toStdString());
         // (plugin-database.txt since round 190ba; before, the folders shared plugin-folders.txt with the scan folders)
         const auto databaseFile = settingsFolder().getChildFile ("plugin-database.txt");
         userFolders = plugincatalog::parseFolders ((databaseFile.existsAsFile() ? databaseFile : settingsFolder().getChildFile ("plugin-folders.txt")).loadFileAsString().toStdString());
@@ -3550,7 +3550,7 @@ void PluginHost::setFavourite (const std::string& id, bool favourite)
     else
         favouriteIds.erase (id);
     if (persistent)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-favourites.txt"), juce::String (prefs::formatFavourites (favouriteIds)));
+        safewrite::saveSetting (settingsFolder().getChildFile ("plugin-favourites.txt"), juce::String (prefs::formatFavourites (favouriteIds)));
 }
 
 void PluginHost::notePluginPicked (const std::string& key)
@@ -3560,7 +3560,7 @@ void PluginHost::notePluginPicked (const std::string& key)
         return;
     recentKeys = std::move (now);
     if (persistent)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-recent.txt"), lynx::utf8text::toJuce (pluginpicks::formatRecent (recentKeys)));
+        safewrite::saveSetting (settingsFolder().getChildFile ("plugin-recent.txt"), lynx::utf8text::toJuce (pluginpicks::formatRecent (recentKeys)));
 }
 
 void PluginHost::setHidden (const std::string& id, bool hidden)
@@ -3568,7 +3568,7 @@ void PluginHost::setHidden (const std::string& id, bool hidden)
     if (id.empty() || (hidden ? ! hiddenIds.insert (id).second : hiddenIds.erase (id) == 0))
         return;
     if (persistent)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-hidden.txt"), lynx::utf8text::toJuce (prefs::formatFavourites (hiddenIds)));
+        safewrite::saveSetting (settingsFolder().getChildFile ("plugin-hidden.txt"), lynx::utf8text::toJuce (prefs::formatFavourites (hiddenIds)));
 }
 
 void PluginHost::setPluginName (const std::string& key, const std::string& name)
@@ -3579,7 +3579,7 @@ void PluginHost::setPluginName (const std::string& key, const std::string& name)
     else
         userNames[key] = clean;
     if (persistent)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-names.txt"), lynx::utf8text::toJuce (prefs::formatPluginNames (userNames)));
+        safewrite::saveSetting (settingsFolder().getChildFile ("plugin-names.txt"), lynx::utf8text::toJuce (prefs::formatPluginNames (userNames)));
     if (onDatabaseEdited)
         onDatabaseEdited();
 }
@@ -3590,7 +3590,7 @@ void PluginHost::setDatabaseFolders (const plugincatalog::Folders& folders)
                           && folders.hidden == userFolders.hidden && folders.top == userFolders.top;
     userFolders = folders;
     if (persistent)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-database.txt"), lynx::utf8text::toJuce (plugincatalog::formatFolders (userFolders)));
+        safewrite::saveSetting (settingsFolder().getChildFile ("plugin-database.txt"), lynx::utf8text::toJuce (plugincatalog::formatFolders (userFolders)));
     if (onDatabaseEdited && ! viewOnly)
         onDatabaseEdited();
 }
@@ -4437,12 +4437,12 @@ int PluginHost::applySubstitutes (Song& song, int* restored, int* substituted)
 
 bool pluginSubstitutesEnabled()
 {
-    return PluginHost::settingsFolder().getChildFile ("substitutes.txt").loadFileAsString().trim() != "0";
+    return safewrite::loadTextLatest (PluginHost::settingsFolder().getChildFile ("substitutes.txt")).trim() != "0";
 }
 
 void setPluginSubstitutesEnabled (bool enabled)
 {
-    safewrite::replaceWithText (PluginHost::settingsFolder().getChildFile ("substitutes.txt"), enabled ? "1" : "0");
+    safewrite::saveSetting (PluginHost::settingsFolder().getChildFile ("substitutes.txt"), enabled ? "1" : "0");
 }
 
 std::string PluginHost::preloadKey (const PluginRef& ref, double sampleRate)

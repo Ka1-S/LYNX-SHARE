@@ -492,14 +492,14 @@ int& auditionCache()
 bool auditionOnLoad()
 {
     if (auditionCache() < 0)
-        auditionCache() = PluginHost::settingsFolder().getChildFile ("preset-audition.txt").loadFileAsString().trim() == "1" ? 1 : 0;
+        auditionCache() = safewrite::loadTextLatest (PluginHost::settingsFolder().getChildFile ("preset-audition.txt")).trim() == "1" ? 1 : 0;
     return auditionCache() == 1;
 }
 
 void setAuditionOnLoad (bool on)
 {
     auditionCache() = on ? 1 : 0;
-    safewrite::replaceWithText (PluginHost::settingsFolder().getChildFile ("preset-audition.txt"), on ? "1" : "0");
+    safewrite::saveSetting (PluginHost::settingsFolder().getChildFile ("preset-audition.txt"), on ? "1" : "0");
 }
 
 // --- the bar ---------------------------------------------------------------------------------------------------------

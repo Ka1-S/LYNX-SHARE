@@ -1,3 +1,4 @@
+#include "engine/SafeWrite.h"
 #include "ui/MenuCustomUi.h"
 #include "engine/SafeText.h"
 
@@ -84,7 +85,15 @@ void load (bool persistent)
     loadFrom (file());
 }
 
-bool save() { return ! persistentStore || saveTo (file()); }
+// (round 192b: off the message thread; the store is the truth meanwhile)
+bool save()
+{
+    if (persistentStore && store().isEmpty())
+        safewrite::removeSetting (file());
+    else if (persistentStore)
+        safewrite::saveSetting (file(), lynx::utf8text::toJuce (store().toString()));
+    return true;
+}
 
 std::string keyOf (const juce::String& shownText)
 {

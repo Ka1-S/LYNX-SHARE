@@ -10261,6 +10261,12 @@ public:
         lynx::crashguard::endSession(); // a clean exit: no breadcrumb left behind
         quitMark ("quit: done");
 
+        // round 192b: the small settings files are written by a thread of their own (safewrite::saveSetting): all of them are on
+        // the disk before LYNX ends, also when it ends without the static objects' destructors (below)
+        if (! lynx::safewrite::flushPendingWrites (60000))
+            lynx::crashguard::note ("settings still being written at the end");
+        quitMark ("quit: settings written");
+
         // everything is saved and closed: a process that loaded third-party plugins ends here, before the DLLs' own
         // teardown runs (some crash in it at exit, round 111)
         if (sandboxChild || lynx::PluginHost::pluginsWereLoaded())

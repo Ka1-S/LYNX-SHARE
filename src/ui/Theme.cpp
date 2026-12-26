@@ -207,14 +207,14 @@ void setCondensedLabels (bool on)
 }
 
 bool condensedLabels() { return condensedOn; }
-bool savedCondensedLabels() { return condensedFile().loadFileAsString().trim() == "1"; }
+bool savedCondensedLabels() { return safewrite::loadTextLatest (condensedFile()).trim() == "1"; }
 
 void saveCondensedLabels (bool on)
 {
     if (on)
-        safewrite::replaceWithText (condensedFile(), "1");
+        safewrite::saveSetting (condensedFile(), "1");
     else
-        condensedFile().deleteFile();
+        safewrite::removeSetting (condensedFile());
 }
 
 void clearFontCache()
@@ -1845,14 +1845,14 @@ int textSize() { return textSizeInUse; }
 
 float px (float size) noexcept { return textSizeInUse == textsize::standard ? size : textsize::scaledLiteral (size, textSizeInUse); }
 
-int savedTextSize() { return textsize::parse (textSizeFile().loadFileAsString().toStdString()); }
+int savedTextSize() { return textsize::parse (safewrite::loadTextLatest (textSizeFile()).toStdString()); }
 
 void saveTextSize (int percent)
 {
     if (textsize::clamp (percent) == textsize::standard)
-        textSizeFile().deleteFile();
+        safewrite::removeSetting (textSizeFile());
     else
-        safewrite::replaceWithText (textSizeFile(), juce::String (textsize::clamp (percent)));
+        safewrite::saveSetting (textSizeFile(), juce::String (textsize::clamp (percent)));
 }
 
 // --- Settings › General › Bold text (round 190jp) ------------------------------------------------------------
@@ -1869,24 +1869,24 @@ void setBoldText (int setting)
 
 int boldText() { return boldTextInUse; }
 
-int savedBoldText() { return textsize::parseBold (boldTextFile().loadFileAsString().toStdString()); }
+int savedBoldText() { return textsize::parseBold (safewrite::loadTextLatest (boldTextFile()).toStdString()); }
 
 void saveBoldText (int setting)
 {
     if (juce::jlimit (0, 2, setting) == 0)
-        boldTextFile().deleteFile();
+        safewrite::removeSetting (boldTextFile());
     else
-        safewrite::replaceWithText (boldTextFile(), juce::String (juce::jlimit (0, 2, setting)));
+        safewrite::saveSetting (boldTextFile(), juce::String (juce::jlimit (0, 2, setting)));
 }
 
-juce::String savedUiFont() { return uiFontFile().loadFileAsString().trim(); }
+juce::String savedUiFont() { return safewrite::loadTextLatest (uiFontFile()).trim(); }
 
 void saveUiFont (const juce::String& family)
 {
     if (family.isEmpty())
-        uiFontFile().deleteFile();
+        safewrite::removeSetting (uiFontFile());
     else
-        safewrite::replaceWithText (uiFontFile(), family);
+        safewrite::saveSetting (uiFontFile(), family);
 }
 
 juce::String LookAndFeel::applyInterfaceFont (const juce::String& languageId, const juce::String& runOverride)

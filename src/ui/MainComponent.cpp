@@ -5297,9 +5297,8 @@ juce::File MainComponent::uiSettingsFile() const
 
 void MainComponent::loadUiSettings()
 {
-    safewrite::flushPendingWrites(); // (round 191a: saveUiSettings writes off the message thread; a save on its way lands first)
     juce::StringArray lines;
-    lines.addLines (uiSettingsFile().loadFileAsString());
+    lines.addLines (safewrite::loadTextLatest (uiSettingsFile())); // (round 191a: saveUiSettings writes off the message thread; a save on its way counts)
     {
         // round 190qk (core/ExtrasDefaults.h): each LYNX extra the user never set takes the default of this version
         std::vector<std::string> raw;
@@ -14327,9 +14326,9 @@ void MainComponent::showSmartDisableTip (int off, int total, bool firstTimeNotic
         return;
     // once: the first project that needs it (the CPU meter's hint keeps it for every such project)
     const auto shown = PluginHost::settingsFolder().getChildFile ("smart-disable-tip.txt");
-    if (shown.existsAsFile())
+    if (safewrite::existsLatest (shown))
         return;
-    safewrite::replaceWithText (shown, "1");
+    safewrite::saveSetting (shown, "1");
     ui::postNotice ({ text }, 20000);
 }
 

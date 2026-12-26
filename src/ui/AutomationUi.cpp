@@ -1010,7 +1010,7 @@ std::vector<AutomationTarget> automationTargets (const Automation& a)
 namespace
 {
 juce::File targetLinksSettings() { return platform::settingsFile ("target-links.txt"); }
-bool addModeNoticeHidden() { return targetLinksSettings().loadFileAsString().contains ("hideAddModeNotice=1"); }
+bool addModeNoticeHidden() { return safewrite::loadTextLatest (targetLinksSettings()).contains ("hideAddModeNotice=1"); }
 
 class TargetLinksPanel final : public juce::Component,
                                public ui::HintSource,
@@ -1221,7 +1221,7 @@ public:
         box->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey), juce::KeyPress (juce::KeyPress::escapeKey));
         box->enterModalState (true, juce::ModalCallbackFunction::create ([box, dontShow] (int) {
             if (dontShow->getToggleState())
-                safewrite::replaceWithText (targetLinksSettings(), "hideAddModeNotice=1\n");
+                safewrite::saveSetting (targetLinksSettings(), "hideAddModeNotice=1\n");
             delete dontShow;
         }), true);
     }

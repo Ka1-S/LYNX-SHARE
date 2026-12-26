@@ -272,7 +272,7 @@ DisplaySettings& displaySettings()
 {
     static DisplaySettings settings = [] {
         DisplaySettings d;
-        for (const auto& line : juce::StringArray::fromLines (displayFile().loadFileAsString()))
+        for (const auto& line : juce::StringArray::fromLines (safewrite::loadTextLatest (displayFile())))
         {
             const auto key = line.upToFirstOccurrenceOf ("=", false, false).trim(), value = line.fromFirstOccurrenceOf ("=", false, false).trim();
             if (key == "spectrum") d.spectrum = value.getIntValue() != 0;
@@ -289,7 +289,7 @@ DisplaySettings& displaySettings()
 void saveDisplaySettings()
 {
     const auto& d = displaySettings();
-    safewrite::replaceWithText (displayFile(), "spectrum=" + juce::String ((int) d.spectrum) + "\nheatmap=" + juce::String ((int) d.heatmap) + "\nposition="
+    safewrite::saveSetting (displayFile(), "spectrum=" + juce::String ((int) d.spectrum) + "\nheatmap=" + juce::String ((int) d.heatmap) + "\nposition="
                                    + juce::String (d.position) + "\nsoloOnShift=" + juce::String ((int) d.soloOnShift)
                                    + "\nmonitorInput=" + juce::String ((int) d.monitorInput) + "\n");
 }

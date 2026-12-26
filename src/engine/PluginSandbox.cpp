@@ -37,14 +37,14 @@ using namespace sandboxipc;
 SandboxMode pluginSandboxMode()
 {
     // sandbox.txt: "1" (round 157: each plugin in its own process), "type", "vendor", "all" (round 190jg); else in LYNX's process
-    const auto text = PluginHost::settingsFolder().getChildFile ("sandbox.txt").loadFileAsString().trim();
+    const auto text = safewrite::loadTextLatest (PluginHost::settingsFolder().getChildFile ("sandbox.txt")).trim();
     return text == "1" ? SandboxMode::perPlugin : text == "vendor" ? SandboxMode::perVendor : text == "all" ? SandboxMode::allTogether
            : text == "type" ? SandboxMode::perPluginType : SandboxMode::inProcess;
 }
 
 void setPluginSandboxMode (SandboxMode mode)
 {
-    safewrite::replaceWithText (PluginHost::settingsFolder().getChildFile ("sandbox.txt"), mode == SandboxMode::perPlugin ? "1"
+    safewrite::saveSetting (PluginHost::settingsFolder().getChildFile ("sandbox.txt"), mode == SandboxMode::perPlugin ? "1"
                                                                                : mode == SandboxMode::perVendor ? "vendor"
                                                                                : mode == SandboxMode::allTogether ? "all"
                                                                                : mode == SandboxMode::perPluginType ? "type"
@@ -88,7 +88,7 @@ namespace
 juce::File separateListFile() { return PluginHost::settingsFolder().getChildFile ("separate-process.txt"); }
 juce::StringArray separateList()
 {
-    auto lines = juce::StringArray::fromLines (separateListFile().loadFileAsString());
+    auto lines = juce::StringArray::fromLines (safewrite::loadTextLatest (separateListFile()));
     lines.trim();
     lines.removeEmptyStrings();
     return lines;
@@ -113,7 +113,7 @@ void setPluginAlwaysSeparate (const juce::String& name, bool on)
     list.removeString (name.trim(), true);
     if (on)
         list.add (name.trim());
-    safewrite::replaceWithText (separateListFile(), list.joinIntoString ("\n") + (list.isEmpty() ? "" : "\n"));
+    safewrite::saveSetting (separateListFile(), list.joinIntoString ("\n") + (list.isEmpty() ? "" : "\n"));
 }
 
 // Round 190wx (C11): plugins LYNX runs in a separate process by itself, a LYNX extra on by default (Settings › LYNX

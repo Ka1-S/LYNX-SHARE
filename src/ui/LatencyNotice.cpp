@@ -16,7 +16,7 @@ namespace lynx::latencynotice
 namespace
 {
 juce::File offeredFile() { return PluginHost::settingsFolder().getChildFile ("latency-offered.txt"); }
-std::set<std::string> loadOffered() { return latencyoffer::parse (offeredFile().loadFileAsString().toStdString()); }
+std::set<std::string> loadOffered() { return latencyoffer::parse (safewrite::loadTextLatest (offeredFile()).toStdString()); }
 } // namespace
 
 bool shouldOffer (const juce::String& type, const juce::String& output, const juce::String& input, const std::map<std::string, int>& measured)
@@ -28,7 +28,7 @@ void markOffered (const juce::String& type, const juce::String& output, const ju
 {
     auto offered = loadOffered();
     offered.insert (latencyoffer::pairKey (type.toStdString(), output.toStdString(), input.toStdString()));
-    safewrite::replaceWithText (offeredFile(), lynx::utf8text::toJuce (latencyoffer::format (offered)));
+    safewrite::saveSetting (offeredFile(), lynx::utf8text::toJuce (latencyoffer::format (offered)));
 }
 
 Card::Card (juce::String d, std::function<void (bool)> onChoice) : devices (std::move (d)), choice (std::move (onChoice))

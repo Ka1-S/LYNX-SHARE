@@ -888,7 +888,7 @@ AudioEngine::AudioEngine (bool openAudioDevice, int workerThreads, bool userPlug
             // round 190ts: the live engine's Patcher graphs sleep while stopped (LYNX_STOPPED_SLEEP=0: never, for A/B runs)
             rackProcessor->setStoppedSleep (juce::SystemStats::getEnvironmentVariable ("LYNX_STOPPED_SLEEP", "1") != "0");
         }
-        midiPrefs = midiPrefsShared = prefs::MidiPrefs::fromText (midiSettingsFile().loadFileAsString().toStdString());
+        midiPrefs = midiPrefsShared = prefs::MidiPrefs::fromText (safewrite::loadTextLatest (midiSettingsFile()).toStdString());
         performanceMidiChannel.store (midiPrefs.performanceChannel);
         controllerIo.loadProfiles (controllerProfilesFolder());
         recordingSettings = loadRecordingSettings();
@@ -2887,7 +2887,7 @@ juce::File inProgressFile() { return PluginHost::settingsFolder().getChildFile (
 AudioEngine::RecordingSettings loadRecordingSettings()
 {
     AudioEngine::RecordingSettings s;
-    for (const auto& raw : juce::StringArray::fromLines (recordingSettingsFile().loadFileAsString()))
+    for (const auto& raw : juce::StringArray::fromLines (safewrite::loadTextLatest (recordingSettingsFile())))
     {
         const auto key = raw.upToFirstOccurrenceOf ("=", false, false).trim();
         const auto value = raw.fromFirstOccurrenceOf ("=", false, false);
@@ -2935,7 +2935,7 @@ void AudioEngine::setRecordingSettings (const RecordingSettings& settings)
     for (const auto& [key, samples] : settings.measured)
         text << "measured=" << samples << "\t" << lynx::utf8text::toJuce (key) << "\n";
     if (deviceStateSaver != nullptr) // (a headless engine — tests, export — keeps the user's file as it is)
-        safewrite::replaceWithText (recordingSettingsFile(), text);
+        safewrite::saveSetting (recordingSettingsFile(), text);
     sendChangeMessage();
 }
 
@@ -4314,7 +4314,7 @@ void AudioEngine::setMidiPrefs (const prefs::MidiPrefs& p, bool save)
         applyLinkPrefs();
     }
     if (save)
-        safewrite::replaceWithText (midiSettingsFile(), juce::String (p.toText()));
+        safewrite::saveSetting (midiSettingsFile(), juce::String (p.toText()));
     sendChangeMessage();
 }
 

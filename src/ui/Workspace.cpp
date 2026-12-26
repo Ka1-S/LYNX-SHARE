@@ -1979,7 +1979,7 @@ void Workspace::setPersistent (bool shouldPersist)
     persistent = shouldPersist;
 
     if (persistent && ! layoutReady)
-        pendingState = (safewrite::flushPendingWrites(), stateFile().loadFileAsString()); // (round 190wv: a save still on its way lands first)
+        pendingState = safewrite::loadTextLatest (stateFile()); // (round 190wv: a save still on its way counts)
 }
 
 void Workspace::saveState (bool wait)
