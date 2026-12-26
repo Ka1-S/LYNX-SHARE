@@ -173,7 +173,7 @@
         {
             check ("the name box opens for a click elsewhere", openName());
             press (juce::KeyPress ((int) 'q', juce::ModifierKeys(), 'q'));
-            // (a left click on the background of the Mixer or of its frame: no control, outside the box)
+            // (a left click on the background of the Mixer or of its frame: no control, outside the box, not under another docked panel)
             auto& whole = peer->getComponent();
             auto* mixer = &ui->getMixerForSnapshot();
             auto* box = ui::InlineTypeInHolder::get().box.get();
@@ -181,7 +181,7 @@
             juce::Component* hit = nullptr;
             for (int y = whole.getHeight() - 3; y > 0 && hit == nullptr; y -= 7)
                 for (int x = 3; x < whole.getWidth() && hit == nullptr; x += 7)
-                    if (auto* c = whole.getComponentAt (x, y); (c == mixer || c == mixer->getParentComponent())
+                    if (auto* c = whole.getComponentAt (x, y); (c == mixer || c == mixer->getParentComponent()) && peer->contains ({ x, y }, false) // (no other window over it)
                                                                && (box == nullptr || ! box->getScreenBounds().expanded (8).contains (whole.localPointToGlobal (juce::Point<int> (x, y)))))
                     {
                         hit = c;
