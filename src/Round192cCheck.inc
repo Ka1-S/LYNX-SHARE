@@ -16,7 +16,8 @@
     // 11. the frame of the new page, behind its hidden switch (HelixPage.inc): calm for a new Helix, a section opens itself
     //     for what is at work inside, no preset hides a value of its own;
     // and nothing is written by looking: every preset through every view, and every control pressed without a move.
-    juce::String round192cCheck (juce::String& log)
+    // `shots`: a folder for pictures of the new page (--round192ctest <report> <folder>)
+    juce::String round192cCheck (juce::String& log, const juce::File& shots = {})
     {
         using namespace lynx;
         namespace w = wt;
@@ -369,6 +370,23 @@
                 // A, D and R 1 s each and the hold's 0.9 s: 3.9 s over the picture's width
                 const auto r = view->getLocalBounds().toFloat().reduced (10.0f);
                 const auto second = r.getWidth() / 3.9f;
+                // its line runs through every stage (attack and decay were never drawn): between the squares, in each stage's
+                // middle, there is something brighter than the ground
+                {
+                    const auto picture = shot (*view);
+                    const auto drawnAt = [&] (float seconds) {
+                        const auto x = juce::roundToInt (r.getX() + second * seconds);
+                        float brightest = 0.0f;
+                        for (int py = 0; py < picture.getHeight(); ++py)
+                            brightest = juce::jmax (brightest, picture.getPixelAt (x, py).getBrightness());
+                        return brightest > 0.4f;
+                    };
+                    juce::StringArray missing;
+                    for (const auto& [stage, at] : { std::pair<const char*, float> { "attack", 0.5f }, { "decay", 1.5f }, { "hold", 2.45f }, { "release", 3.4f } })
+                        if (! drawnAt (at))
+                            missing.add (stage);
+                    check (where + "the envelope's line is drawn in every stage", missing.isEmpty(), "not drawn: " + missing.joinIntoString (", "));
+                }
                 {
                     const auto rest = others ({ b + w::env::attack, b + w::env::peak });
                     drag (*view, { r.getX() + second, r.getY() }, { second, r.getHeight() * 0.25f });
@@ -905,6 +923,46 @@
                 }
                 check ("11 looking at " + juce::String ((int) bank.size()) + " presets on the new page writes nothing", bank.size() >= 27 && changed.isEmpty(), changed.joinIntoString (", "));
                 check ("11 no preset hides a value of its own", hidden.isEmpty(), hidden.joinIntoString (", "));
+            }
+            // pictures: every view of a new Helix (closed, More, all controls), then each preset as its window opens
+            if (shots != juce::File())
+            {
+                const auto save = [&shots] (juce::Component& c, const juce::String& name, float scale = 1.0f) {
+                    shots.createDirectory();
+                    const auto file = shots.getChildFile (juce::File::createLegalFileName (name) + ".png");
+                    file.deleteFile();
+                    if (juce::FileOutputStream out (file); out.openedOk())
+                        juce::PNGImageFormat().writeImageToStream (c.createComponentSnapshot (c.getLocalBounds(), true, scale), out);
+                };
+                loadPreset (-1);
+                auto fresh = makePage();
+                static const char* sources[8] { "osc1", "osc2", "osc3", "sub", "noise", "sample", "granular", "spectral" };
+                static const char* modulators[7] { "amp", "env2", "env3", "lfo1", "lfo2", "chaos1", "chaos2" };
+                static const char* ways[3] { "", "-more", "-all" };
+                for (int way = 0; way < 3; ++way)
+                {
+                    helixcards::showAllControls (way == 2);
+                    for (int i = 0; i < 10; ++i)
+                    {
+                        helixcards::showPage (*fresh, { i < 8 ? 0 : i - 7, i < 8 ? i : 0, 0, i % 7, way == 1 });
+                        save (*fresh, "new-" + juce::String (i < 8 ? sources[i] : i == 8 ? "effects" : "modulation") + "-" + modulators[i % 7] + ways[way]);
+                    }
+                }
+                helixcards::showAllControls (false);
+                helixcards::showPage (*fresh, {});
+                save (*fresh, "new-osc1@150", 1.5f);
+                const auto& bank = banks::bankOf (InstrumentKind::helix);
+                for (int preset = 0; preset < (int) bank.size(); ++preset)
+                {
+                    loadPreset (preset);
+                    auto opened = makePage();
+                    save (*opened, "preset-" + juce::String (preset).paddedLeft ('0', 2) + "-" + u8 (bank[(std::size_t) preset].name));
+                    for (const int other : { 1, 2 })
+                    {
+                        helixcards::showPage (*opened, { other, 0, 0, 0, false });
+                        save (*opened, "preset-" + juce::String (preset).paddedLeft ('0', 2) + (other == 1 ? "-effects" : "-modulation"));
+                    }
+                }
             }
             page.reset();
             helixcards::useNewPage (false);

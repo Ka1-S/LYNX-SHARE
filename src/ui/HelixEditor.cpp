@@ -1124,7 +1124,7 @@ public:
                 {
                     const auto s = (double) w::segment ((float) i / 24.0f, (float) slope);
                     const auto px = x (t0 + (t1 - t0) * i / 24.0), py = y (l0 + (l1 - l0) * s);
-                    path.isEmpty() ? path.startNewSubPath (px, py) : path.lineTo (px, py);
+                    first && i == 0 ? path.startNewSubPath (px, py) : path.lineTo (px, py); // (Path::isEmpty() is true until the first line)
                 }
             };
             seg (0.0, a, i0, pk, v (w::env::attackSlope), true);

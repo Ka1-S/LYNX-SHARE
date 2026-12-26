@@ -3019,7 +3019,8 @@ public:
             juce::String log, result;
             try
             {
-                result = round192cCheck (log);
+                const auto at = args.indexOf ("--round192ctest") + 2; // (an optional folder for the new page's pictures)
+                result = round192cCheck (log, at < args.size() && ! args[at].startsWith ("--") ? juce::File (args[at].unquoted()) : juce::File());
             }
             catch (const std::exception& e)
             {
