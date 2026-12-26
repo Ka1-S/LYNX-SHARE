@@ -190,6 +190,7 @@ public:
 
     // For tests/snapshots: selects all of the channel's notes.
     void selectAll();
+    void selectAllWithTime(); // Ctrl+A: the notes and the whole pattern as time selection (issue #558)
 
     // --- round 168g (FL's Piano roll menu, docs/analise/REA_rodada168g.md) ---------------------------------------------
     // View › Note grid highlights (Alt+B; FL's ini "BlackKeys", on by default): the rows of the black keys (or of the keys
@@ -297,8 +298,15 @@ public:
     std::function<void()> onPlayPause, onPlayRightClick;
     // The time selection (Ctrl+drag on the ruler; -1 = none) that Insert / Delete space and Trim use.
     void setTimeSelection (std::int64_t from, std::int64_t to);
+    void playTimeSelection (bool settled, bool fromStart = false); // Pattern mode plays it (round 192e)
     std::int64_t timeSelectionFrom() const noexcept { return timeFrom; }
     std::int64_t timeSelectionTo() const noexcept { return timeTo; }
+    // The time selection made by hand; { -1, -1 } for the one Select all makes (also after Ctrl+B moved it on): what LYNX's own
+    // tools use (MIDI Tools' Generate), which work on the whole pattern unless a part was drawn (issue #558).
+    std::pair<std::int64_t, std::int64_t> drawnTimeSelection() const noexcept
+    {
+        return timeFromAll ? std::pair<std::int64_t, std::int64_t> { -1, -1 } : std::pair { timeFrom, timeTo };
+    }
     std::vector<int> selectionForTests() const { return selection; }
     // round 190uq: of the current pattern's notes this roll edits (the selected channel's), how many have their row and start
     // in the view, and how many there are
@@ -1164,6 +1172,8 @@ private:
     void layoutEventPane(); // the grid / bar / lane heights from the remembered place and the window's height
     void eventPaneChanged(); // after a change: lay out, repaint, show the percentage, remember it
     int knownPattern = -1, knownChannel = -1;
+    int knownMode = -1;                                 // (round 192e: the play mode and the opened project last seen)
+    std::uint64_t knownOpenCount = 0;
     std::size_t knownNoteCount = 0;
     // round 190rs (G-31): the current pattern's note keys in index order as last seen, and the song stamp they belong to
     // (an undo / redo re-finds the selection by them, core/SelectionKeep.h)
@@ -1175,6 +1185,7 @@ private:
 
     // round 168g
     std::int64_t timeFrom = -1, timeTo = -1;   // the time selection (ticks; -1 = none)
+    bool timeFromAll = false;                  // Select all made it (issue #558)
     void selectTimeAroundSelection();          // round 190ta: FL's Ctrl+Enter
     void askMarkerPair (std::int64_t from, std::int64_t to); // round 190ta: FL's Time markers › Add two...
     void moveTimeSelection (int direction);    // round 190ta: FL's Ctrl+Left / Ctrl+Right

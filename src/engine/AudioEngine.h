@@ -690,6 +690,17 @@ public:
     };
     TrackTake takeEndedTrackTake() noexcept { return std::exchange (lastTrackTake, TrackTake {}); }
     // Pattern mode, a take with Loop record off (round 170e5): the transport tick the pattern plays once from, < 0: none
+    // Pattern mode: the Piano roll's time selection, which plays and loops (round 192e, core/PatternRange.h). A state of the
+    // editor, not of the song: nothing is changed or saved, exports never see it.
+    void setPatternRange (patternrange::Range range) noexcept
+    {
+        liveInput.patternRange.store (patternrange::pack (range), std::memory_order_release);
+        if (recorder.isActive() && song.mode == PlayMode::pattern) // (changed under a take)
+            recorder.setRange (liveInput.playedRange(), patternPassTicks());
+    }
+    patternrange::Range patternRange() const noexcept { return patternrange::unpack (liveInput.patternRange.load (std::memory_order_relaxed)); }
+    // the ticks one pass of the current pattern takes (longer than the pattern under a range that ends past it)
+    std::int64_t patternPassTicks() const noexcept { return patternrange::period (song, liveInput.playedRange()); }
     double patternLinearOrigin() const noexcept { return liveInput.patternOrigin.load (std::memory_order_relaxed); }
 
     // Round 177d: the recording in progress as the editors draw it live (core/LiveRecordView.h). UI thread.
@@ -717,7 +728,8 @@ public:
     };
     // cheap: a take records (notes held or recorded, or audio)
     bool isLiveRecording() const noexcept { return recorder.isActive() || takeCount > 0; }
-    bool isRecordingAudioTakes() const noexcept { return takeCount > 0; } // audio takes are open (issue #152)
+    bool isRecordingAudioTakes() const noexcept { return takeCount > 0 || audioTakesForTests; } // audio takes are open (issue #152)
+    void pretendAudioTakesForTests (bool on) noexcept { audioTakesForTests = on; } // (checks have no input device)
     LiveRecording liveRecording() const;
 
     // Audio recording from the interface input: with this on, recording (Rec + Play) writes the
@@ -2309,6 +2321,8 @@ private:
     std::array<float, maxMixerTracks * 2> lastInputPeaks {};
     std::array<int, LiveInput::maxChannels> inputSlot {}; // device input channel -> callback input index (-1: closed)
     // audio thread: its copy of the markers' actions (Transport::readMarkers) and how many marker jumps it made
+    std::int64_t rtPatternPass = 0; // audio thread: the ticks of a pattern's pass as last played, 0 = not Pattern mode / a new position
+    bool rtRangePlayed = false;     // ...and whether the Piano roll's time selection looped then (round 192e)
     MarkerPlan rtMarkers;
     std::uint32_t rtMarkerVersion = 0;
 public:
@@ -2325,7 +2339,9 @@ private:
     std::atomic<juce::int64> takeFrames { 0 };
     std::atomic<double> takeTicks { 0.0 };         // ticks the transport moved while recording (not wrapped)
     std::array<std::atomic<juce::int64>, 256> takeWraps {}; // take frames at which the loop jumped back (loop recording)
+    std::array<std::atomic<double>, 256> takeWrapTo {}; // ... and the tick each of them went to (round 192e: the region can move)
     std::atomic<int> takeWrapCount { 0 };
+    void noteTakeWrap (double to) noexcept; // audio thread
     mutable std::vector<int> liveTakeTracks;         // the Playlist tracks the open takes will land on (round 177d)
     double takeSampleRate = 44100.0;
     double takeTicksPerSample = 0.0;
@@ -2340,12 +2356,19 @@ private:
     // round 190us (queue item 134): the Clip-launch layout plays on past the song's end unless the loop region loops
     // (core/SongWrap.h playsOnPastEnd), as a linear recording does: no wrap, the song's values hold past its end
     bool playsOnPastEnd = false;
+    // Round 192e: a time selection made or moved behind the position while the song records is not looped until the
+    // recording ends (FL, FUN_011e7a10 / FUN_011d4800): the take goes on where it is. `takeRegionMoved`: the region changed
+    // during this audio take, whose passes are then where the loop was at the time
+    bool regionAside = false, takeRegionMoved = false;
+    bool audioTakesForTests = false;
+    std::pair<std::int64_t, std::int64_t> publishedRegion { 0, 0 };
+    void setRegionAside();
     void updateLinearSong() noexcept
     {
         const auto on = (takeCount > 0 || automationLinear || noteTakeLinear) && linearRecording();
         playsOnPastEnd = songRunsOnPastEnd();
-        liveInput.linearSong.store (on || bouncing || playsOnPastEnd);
-        liveInput.noLoopRegion.store ((on && song.loopPlays()) || bouncing);
+        liveInput.linearSong.store (on || bouncing || playsOnPastEnd || regionAside);
+        liveInput.noLoopRegion.store ((on && song.loopPlays()) || bouncing || regionAside);
     }
     bool songRunsOnPastEnd() const noexcept;
     takes::LatencyPing ping;                       // audio thread while running (UI starts it, reads the result)

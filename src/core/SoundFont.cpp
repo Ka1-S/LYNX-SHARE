@@ -989,6 +989,7 @@ struct Voice
     ModEnv mod;
     Lfo modLfo, vibLfo;
     Biquad filter;
+    float noteCents = 0; // the note's cents (its fine pitch, the channel's fine tune + main pitch), in baseCents
     float baseCents = 0, gainBase = 1, panL = 1, panR = 1, reverb = 0, chorus = 0;
     float lastGain = 0;
     float slideCents = 0, slideStep = 0; int slideLeft = 0;
@@ -1288,16 +1289,18 @@ public:
     {
         // (round 190jv: FL's steps ride along — the tick count in `id`, a tick's share of the slide in `pan`)
         const auto stepped = HostSlide::pendingSteps();
-        pending.push ({ key, samples, NoteMsg::slide, stepped.fraction, cents, (std::uint32_t) std::max (0, stepped.ticks) });
+        pending.push ({ key, samples, NoteMsg::slide, stepped.fraction, cents, (std::uint32_t) std::max (0, stepped.ticks), HostSlide::pendingShift() });
     }
 
-    void applySlide (int key, float cents, float samples, int ticks = 0, float fraction = 0.0f) noexcept
+    void applySlide (int key, float cents, float samples, int ticks, float fraction, const HostSlide::Shift& shift) noexcept
     {
         // the sounding voices glide to the new key (FL's slide notes); round 190jv: in FL's n + 1 steps on its ticks
         for (auto& v : voices)
-            if (v.active && ! v.released)
+            if (v.active && ! v.released && (! shift.on || shift.moves (v.key))) // (issue #547: the slide note's colour only)
             {
-                const auto target = (float) (key - v.key) * 100.0f + cents;
+                // (from the note's own pitch: its cents, the fine tune and the main pitch are in baseCents already; the
+                // slide counted them twice and went past its pitch, issue #547)
+                const auto target = shift.on ? shift.cents : (float) (key - v.key) * 100.0f + cents - v.noteCents - (restCents - v.restAtStart);
                 if (ticks > 0)
                 {
                     v.stepsLeft = ticks + 1;
@@ -1376,7 +1379,7 @@ public:
         {
             const auto& e = pending.events[(std::size_t) i];
             if (e.kind == NoteMsg::slide)
-                applySlide (e.key, e.cents, e.velocity, (int) e.id, e.pan); // (velocity = the slide's length in samples)
+                applySlide (e.key, e.cents, e.velocity, (int) e.id, e.pan, e.shift); // (velocity = the slide's length in samples)
             else if (e.kind == NoteMsg::propVelocity || e.kind == NoteMsg::propPan)
                 applyVoiceProperty (e.key, e.kind == NoteMsg::propVelocity, e.kind == NoteMsg::propVelocity ? e.velocity : e.pan);
             else if (e.kind == NoteMsg::on)
@@ -1414,6 +1417,7 @@ private:
     {
         enum Kind : std::uint8_t { off, on, slide, propVelocity, propPan };
         int key; float velocity; Kind kind; float pan, cents; std::uint32_t id;
+        HostSlide::Shift shift {}; // (a slide note over a chord or other colours, issue #547)
     };
     struct Pending
     {
@@ -1766,6 +1770,7 @@ private:
         v.looping = loops && r.loop != LoopMode::none;
         v.loopUntilRelease = loops && r.loop == LoopMode::untilRelease;
         v.baseCents = (float) (playedKey - r.rootKey) * (float) r.keyTrack + (float) r.transpose * 100.0f + (float) r.tune + noteCents;
+        v.noteCents = noteCents;
         v.restAtStart = restCents;
         v.playedKey = playedKey, v.notePan = notePan;
         // round 190yb: the font's own modulators at the note's start (velocity, key, the controllers as they are now);

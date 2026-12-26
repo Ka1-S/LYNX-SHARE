@@ -1413,7 +1413,7 @@ private:
         }
     }
     // ticks from `tick` to the next pattern event (or pattern clip edge) that changes a lane's value; +inf if none
-    static double ticksToNextEvent (const RackState& state, double tick) noexcept;
+    double ticksToNextEvent (const RackState& state, double tick) const noexcept;
     // round 190tk (FL's automation timing): LYNX ticks per FL tick for a song (0 = LYNX's own timing); the FL tick of a
     // sample; how many samples to FL's next tick, and to the next FL tick where an automation value may change
     static double flAutomationTicks (const Song& song) noexcept;
@@ -1424,6 +1424,7 @@ private:
     void applyPluginParams (const RackState& state, int firstSlot, bool andLive = false) noexcept;
     void applyPluginParam (const RackState& state, std::size_t index, int firstSlot, bool andLive) noexcept; // (one binding)
     void applyOrDeferParams (const RackState& state, int firstSlot, bool andLive) noexcept;               // (round 190kz)
+    double playedPatternLength (const Song& song) const noexcept; // Pattern mode: the ticks of one pass
     bool updatePatternTriggers (const RackState& state, double startTick) noexcept; // (round 190ow, DE-123)
     // Round 190jg (sample-accurate automation): the automation's changes inside this chunk for hosted CLAP / VST3
     // plugins (Instrument / Effect::setParameterAt), after the chunk's values. Clip automation and lanes (not pattern

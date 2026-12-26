@@ -131,7 +131,8 @@
                        juce::String last, beforeLast;
                        while (it.next())
                            if (! it.getItem().isSeparator && it.getItem().text != tr ("Notes...") // (round 190tj: the Notes window's item comes last)
-                               && it.getItem().text != tr ("Visual spacer")) // (round 190yr, #503: the spacers' submenu, after the pin)
+                               && it.getItem().text != tr ("Visual spacer") // (round 190yr, #503: the spacers' submenu, after the pin)
+                               && it.getItem().text != tr ("Master and return rows at the bottom of the Playlist (LYNX)")) // (round 192e, #294: after the pin)
                            {
                                beforeLast = last;
                                last = it.getItem().text;

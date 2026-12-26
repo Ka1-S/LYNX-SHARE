@@ -288,6 +288,12 @@ public:
     // The Clip-launch workflow's detail view (round 183a), made with the grid; nullptr until then.
     DetailView* getDetailViewForSnapshot() const noexcept { return detailView.get(); }
     bool runActionForSnapshot (const std::string& id) { return runAction (id); }
+    // (round 192e, issue #296) the held full hint: the control the pointer would be on, whether a key is still down, one
+    // look of the timer, and the bubble's text now ("" when none shows)
+    std::function<ui::Hint()> hoveredHintForCheck;
+    std::function<bool (int)> keyDownForCheck;
+    void updateHeldHint();
+    juce::String heldHintForCheck() const;
     // round 190vt (QW-F2): FL's Patterns › Select in playlist (`zoom`: Shift held); the Patterns menu as built (--round190vttest)
     int selectPatternsInPlaylist (const std::vector<int>& patterns, bool zoom);
     juce::PopupMenu patternMenuForSnapshot (std::vector<int> picked = {}) { return makePatternMenu (std::move (picked)); }
@@ -813,7 +819,7 @@ private:
     void addRecordQuantizeItems (juce::PopupMenu& menu); // FL's Quantize items: start, end, duration, step sequencer
     void updateRecordQuantise(); // record quantise follows the global grid
     bool recordQuantiseOn = true;
-    void showRenamePattern (int index);
+    void showRenamePattern (int index, const juce::String& title = {});
 
     // user settings (UI options)
     juce::File uiSettingsFile() const;
@@ -1445,6 +1451,12 @@ private:
     juce::String simpleNameFor, simpleNameFitted;
     int simpleNameFitWidth = -1;
     std::unique_ptr<ui::QuickTipWindow> quickTips; // the tool names under the mouse (ui/HintBar.h)
+    // issue #296 (round 192e): the held full hint: the key that holds it (0: not started by a key), and until when it stays then
+    ui::Hint hintUnderMouse();
+    void startHeldHint();
+    bool hintHeld = false;
+    int pressedKey = 0, hintKey = 0;
+    double hintUntilMs = 0.0;
     void setQuickTips();
     void showLanguageChoice (const juce::String& id);
 
@@ -1527,6 +1539,7 @@ private:
     bool isPinned (const std::string& id) const { return toolbarLayout.indexOfPin (id) >= 0; }
     void runPin (int index);
     void showPinMenu (int index);
+    juce::PopupMenu::Options pinMenuOptions (int index) const; // (round 192e, issue #552) where that menu opens
     juce::PopupMenu pinnedActionsMenu();                    // every pin as a menu item (the » and "⋯" menus)
     void refreshPinStates();
     void migratePins();                                      // (round 190ss: translated menu paths -> English, once)
@@ -1572,6 +1585,7 @@ public:
     void openPlayedInstrumentForSnapshot() { openPlayedInstrument(); }
     int pinRowHeightForSnapshot() const noexcept { return pinRowHeight; }
     void showPinMenuForCheck (int index) { showPinMenu (index); } // (round 190xm)
+    juce::PopupMenu::Options pinMenuOptionsForCheck (int index) const { return pinMenuOptions (index); } // (round 192e)
     juce::PopupMenu pinPagesMenuForCheck() { juce::PopupMenu m; addPinPageItems (m); return m; }
     void runPinForCheck (int index) { runPin (index); }
     juce::Rectangle<int> panelBoundsForSnapshot (toolbarlayout::Group g) const { return panelBounds[(std::size_t) g]; }
@@ -1758,6 +1772,7 @@ private:
     juce::Component* dockPianoRoll (int pattern);
     void pianoRollPanelWillShow (Panel panel);
     void undockPianoRoll();
+    bool pianoRollOpen() const; // (round 192e)
     bool pianoRollKeysHere() const; // the docked Piano roll was clicked last: the keys are its own
     struct DockClickWatcher final : juce::MouseListener
     {

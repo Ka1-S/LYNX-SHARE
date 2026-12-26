@@ -234,6 +234,20 @@ public:
     void paintOverChildren (juce::Graphics& g) override;
     void resized() override;
     void setTitleBarInsets (int left, int right) override;
+    // (round 192e, item 12) what shows on the toolbar now, for the check that nothing runs under the window's buttons
+    std::vector<const juce::Component*> toolbarItemsForCheck() const
+    {
+        std::vector<const juce::Component*> shown;
+        if (! isVisible()) // (Clip-launch's Session view)
+            return shown;
+        for (const juce::Component* c : std::initializer_list<const juce::Component*> { &arrangementBox, &snapBox, &followButton, &stretchButton, &pointerButton })
+            if (c->isVisible() && c->getWidth() > 0)
+                shown.push_back (c);
+        for (const auto* c : tools.getChildren())
+            if (tools.isVisible() && c->isVisible() && c->getWidth() > 0)
+                shown.push_back (c);
+        return shown;
+    }
     void setToolbarFitsNarrow (bool on)
     {
         if (on != toolbarFitsNarrow)
@@ -581,6 +595,7 @@ public:
     void setPlayheadForSnapshot (double tick) { engine.jumpTo (tick); playheadTick = tick; } // (round 190on: as a ruler click, stopped)
     juce::Rectangle<int> trackLaneArrowForSnapshot (int track) const { return trackLaneArrow (track); }
     double xOfTickForSnapshot (double tick) const { return tickToX (tick); }
+    juce::Rectangle<float> gainReadoutForCheck (int clip) const { return gainReadout (clip); } // (round 192e)
     juce::Rectangle<int> clipBoundsForSnapshot (int clip) const { return clipBounds (clip); } // (round 190gi)
     // round 190xm (part pl): #485 the edge grip the hovered edge shows, #477 a clip's menu icon
     bool edgeGripForCheck() const
@@ -1032,6 +1047,8 @@ private:
     double zoomEndMs = -1.0e9;
     juce::TimedCallback zoomSettle { [this] { settleZoom(); } };
     void paintStickyTitles (juce::Graphics& g);
+    void paintHoveredClipButton (juce::Graphics& g); // round 192e (issue #274): over the picture, at the view's place
+    void paintHoveredClipGain (juce::Graphics& g);
     // FL (Pattern layout): with tracks selected, the other tracks' rows step back under a dark veil, so the selection is
     // where the eye goes; drawn over the cached picture (the selection changes without a lane repaint)
     void paintTrackSelectionDim (juce::Graphics& g);
@@ -1170,7 +1187,10 @@ private:
     void zoomToTicks (double from, double to);
     void zoomIn (int anchorX);
     void zoomOut (int anchorX);
-    void setTimeSelection (std::int64_t from, std::int64_t to); // also selects the clips it touches
+    void setTimeSelection (std::int64_t from, std::int64_t to, bool songMode = true); // also selects the clips it touches
+    void postTimeSelectionRefused();
+    bool rulerRefused = false; // the ruler press came while audio records (round 192e)
+    void positionToTimeSelection (bool always);                 // the song position goes to its start (round 192e)
     void insertTimeSelection();
     void deleteTimeSelection();
     void sliceInsertTimeSelection(); // round 189e: FL's Slice & insert space / Trim selection
@@ -1248,6 +1268,12 @@ private:
     juce::String gripText (const Clip& c) const;
     int gripClip = -1;
     double gripDownTick = 0.0, gripGrab = 0.0, gripStretch0 = 1.0;
+    // (round 192e: "Stretch from the song position" and its pins)
+    double stretchAnchor (const Clip& c) const;
+    std::vector<juce::Rectangle<float>> stretchPins() const;
+    void paintStretchPins (juce::Graphics& g, float x) const;
+    void showStretchMenu(); // the STRETCH button's right-click
+    double gripAnchor = -1.0;
     std::int64_t gripLength0 = 0;
     std::vector<Clip> gripOriginals;
     void updateScrollBars();
@@ -1395,6 +1421,7 @@ private:
     void forEachLiveGridLine (double x0, double x1, Line&& line) const;
 
     void refreshArrangementBox();
+    void refreshArrangementTip();
     void arrangementChosen();
     void renameArrangement();
     // `alsoEdit` (round 190mp): run in the same edit (one undo step) after a non-empty name was given
@@ -1606,6 +1633,8 @@ private:
     void pitchSelectedAudioClips (int semitones, bool incremental = false);
     void reverseSelectedAudioClips();
     int titleInsetLeft = 0, titleInsetRight = 0; // the window's title and buttons share the toolbar row
+    void layoutToolbar (int h);
+    void addToolbarOverflow (juce::PopupMenu& menu); // (round 192e)
     bool toolbarFitsNarrow = false; // (round 181a; beside the clip grid only)
 
     double pixelsPerTick = 96.0 / (4 * ppq); // 96 px per 4-beat bar
@@ -1773,6 +1802,8 @@ private:
     // FL 2026's audio clip gain handle (round 166e): a semicircle at the bottom centre of the clip; a vertical drag
     // changes the gain of the clip (or of every selected audio clip, each from its own value) by 0.05 dB per pixel
     juce::Rectangle<float> gainHandle (int clip) const; // empty: the clip has none (not audio, too small)
+    juce::Rectangle<float> gainReadout (int clip) const; // round 192e (#274, LYNX extra): the gain in the title bar
+    bool onGainControl (int clip, juce::Point<float> p) const;
     // round 190jr (BUILD-LIST 13): the Simple layout's region loop handle — BandLab's circular arrow at the right end of a
     // region's title strip; a drag right repeats the region (core/RegionLoop.h). Empty: none (not Simple, not loopable,
     // too narrow, or a repeat that another repeat follows).
@@ -2166,11 +2197,10 @@ public:
         applyTitleInsets();
         resized();
     }
-    // the Playlist's toolbar starts after the window title; the pattern picker column (when shown) sits under the title
-    void applyTitleInsets()
-    {
-        playlist.setTitleBarInsets (juce::jmax (0, titleLeft - (pickerHidden ? 0 : PatternPicker::width) - cablesWidth()), titleRight);
-    }
+    // the Playlist's toolbar starts after the window title; what is left of the Playlist (the pattern picker, the cables, the
+    // clip grid) sits under the title. Round 192e: from where the Playlist really starts: beside the clip grid it kept the
+    // title's whole width free once more and had no room for its tools in windows under some 1600 px
+    void applyTitleInsets() { playlist.setTitleBarInsets (juce::jmax (0, titleLeft - playlist.getX()), titleRight); }
 
     // Issue #292 (round 190sw): the routing cables' gutter, left of the Playlist while it shows (not owned; nullptr = none).
     // Hidden, it takes no width.
@@ -2314,6 +2344,7 @@ public:
             cables->setBounds (gutter.withTrimmedTop (PlaylistComponent::toolbarHeight));
         }
         playlist.setBounds (area);
+        applyTitleInsets();
     }
 
     void layoutChildren()

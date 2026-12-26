@@ -64,7 +64,7 @@ Click the ruler to set the position. `Ctrl`+drag, right-drag or double-click-dra
 | Snap | "Main" follows the snap in the main toolbar, or pick one for this window. |
 | Chord | Clicking creates the chosen chord, with the clicked note as the root. `Shift+N` goes back to single notes. The same list is `Chord stamp` in the Piano roll's menu. |
 | Scale | Highlights the notes of a scale. A separate button snaps new and moved notes, and incoming MIDI, to the chosen scale. Moved notes then move by scale steps, so a chord stays in the scale, and `Shift+Up` and `Shift+Down` move one scale step. |
-| Slide (`S`) | New notes are slide notes. The note that is sounding glides to them (808 glide). |
+| Slide (`S`) | New notes are slide notes. The notes of the same color that are sounding glide to them (808 glide). A hosted plugin has one pitch wheel, so there every sounding note bends along. |
 | Ghost notes (`Alt+V`) | Shows the other channels' notes behind yours. |
 | Note color | New notes get this color. There are 16. |
 | Follow | The view scrolls with the playhead while the pattern plays. |

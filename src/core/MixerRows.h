@@ -83,6 +83,17 @@ inline std::vector<int> rows (const Song& song, bool returns = returnsShown, boo
         out.push_back (0);
     return out;
 }
+
+// The rows the section shows while its switch is on (issue #294, round 192e): with nothing of the user's choice in this song
+// (the Master hidden, and no return here), the Master, so the switch and the menus never say "on" over a section that isn't
+// there.
+inline std::vector<int> shownRows (const Song& song)
+{
+    auto out = rows (song);
+    if (out.empty() && ! song.mixer.empty())
+        out.push_back (0);
+    return out;
+}
 } // namespace lynx::mixerrows
 
 namespace lynx::widemeter

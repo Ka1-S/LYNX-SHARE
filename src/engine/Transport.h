@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "core/MarkerPlan.h"
+#include "core/PatternRange.h"
 #include "core/Song.h"
 
 namespace lynx
@@ -76,6 +77,14 @@ struct Transport
     std::atomic<double> countIn { 0.0 };
     std::atomic<bool> rewindRequested { false };
     std::atomic<double> seekRequest { -1.0 }; // < 0 = none; the audio thread applies it on the next block
+
+    // The current pattern's length and the song's bar (ticks), for the Piano roll's time selection in Pattern mode
+    // (LiveInput::patternRange, core/PatternRange.h, round 192e)
+    std::atomic<std::int64_t> patternLength { ppq * 4 }, barLength { ppq * 4 };
+    std::int64_t patternPass (patternrange::Range range) const noexcept
+    {
+        return patternrange::period (range, patternLength.load (std::memory_order_relaxed), barLength.load (std::memory_order_relaxed));
+    }
 
     // Playlist loop region (song mode only). end <= start = disabled.
     std::atomic<bool> songMode { false };

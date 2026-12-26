@@ -73,6 +73,7 @@ inline constexpr Synonym synonyms[] {
     { "facet eq", "pro-q proq parametric eq" },
     { "channel rack", "step sequencer drum rack" },
     { "mixer", "console" },
+    { "stretch from the song position", "anchor pin fixed point" }, // (round 192e, issue #291)
 };
 
 inline std::string synonymsFor (const std::string& english)

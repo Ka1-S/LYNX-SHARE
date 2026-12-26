@@ -5836,7 +5836,8 @@ bool ChannelRackComponent::playheadFrame (double nowMs)
     {
         const auto& song = engine.getSong();
         // (between two audio blocks it moves on at the song's tempo, round 174e: the step lights when it is heard)
-        const auto tick = transportedit::patternPlayhead (song, song.currentPattern, transport.positionTicks.load() + engine.playheadAdvanceTicks());
+        const auto tick = transportedit::patternPlayhead (song, song.currentPattern, transport.positionTicks.load() + engine.playheadAdvanceTicks(),
+                                                          -1.0, engine.patternPassTicks());
         if (tick >= 0.0)
             step = (int) (tick / ticksPerStep);
         playheadTicks = tick;

@@ -740,14 +740,41 @@ QuickTipWindow::~QuickTipWindow()
     setLookAndFeel (nullptr);
 }
 
+void QuickTipWindow::showHeld (const juce::String& text)
+{
+    if (text == held)
+        return;
+    held = text;
+    if (held.isEmpty())
+    {
+        hideTip();
+        return;
+    }
+    look->target = {}; // (under the pointer, not under a control)
+    displayTip (juce::Desktop::getInstance().getMainMouseSource().getScreenPosition().roundToInt(), held);
+}
+
 juce::String QuickTipWindow::getTipFor (juce::Component& c)
 {
+    if (held.isNotEmpty())
+        return {};
     if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown() || c.isCurrentlyBlockedByAnotherModalComponent())
         return {};
     // issue #541 (round 191ab): no bubble once LYNX has left the front (it stayed over the other app while the pointer rested on
     // a control; JUCE's own tooltips ask the same)
     if (appLeftFront())
         return {};
+
+    // (issue #553) several controls drawn by one component: the one under the mouse
+    if (const auto* source = dynamic_cast<const QuickTipSource*> (&c); source != nullptr && c.isEnabled())
+    {
+        juce::Rectangle<int> area;
+        if (const auto tip = source->quickTipAt (c.getMouseXYRelative(), area); tip.isNotEmpty())
+        {
+            look->target = c.localAreaToGlobal (area);
+            return tip;
+        }
+    }
 
     // the control itself or the component it is drawn in (a button's inner parts)
     auto* owner = &c;

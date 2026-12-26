@@ -40,7 +40,8 @@ inline bool notesLinear (PlayMode mode, bool hasLoopRegion, bool loopRecord) noe
 }
 // Round 170e5: Pattern mode with Loop record off. FL sets the play end to "never" for any recording with the switch
 // off, in Pattern mode too (the end otherwise comes from the pattern length, `0ef0 == 0`) [DECOMP 0x11d4800]; only an
-// editor time selection would still bound it [DECOMP 0xe4e970] (LYNX's Pattern mode has no selection loop). So the
+// editor time selection would still bound it [DECOMP 0xe4e970] (round 192e: so does LYNX's Piano roll's, which loops: the
+// take then stays inside it, see AudioEngine's beginTake). Without one the
 // position runs on past the pattern's end, the pattern does not start over, and the notes stay where they were
 // played, which makes the pattern longer (its length follows its notes).
 inline bool patternLinear (PlayMode mode, bool loopRecord) noexcept

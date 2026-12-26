@@ -807,7 +807,7 @@ public:
     {
         for (int i = 0; i < 128; ++i)
             if (held[i].on && held[i].down)
-                held[i].slide.start ((float) (toCents - (100.0 * i - 6000.0 + held[i].pitchCents)), samples);
+                held[i].slide.start ((float) (toCents - (100.0 * i - 6000.0 + held[i].pitchCents)), samples, i);
     }
     void followPitch (float now) noexcept
     {
@@ -958,7 +958,7 @@ public:
         idleKnown = -1; // (round 190yp)
         take();
         if (plugin != nullptr)
-            plugin->slideTo (100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents, samples);
+            plugin->slideTo (100.0 * (std::clamp (key, 0, 127) - 60) + (double) live.knobNow (pitchCents.load()) + (double) cents, samples);
     }
     void setChannelPitchNow (float knob, float rest) noexcept override
     {

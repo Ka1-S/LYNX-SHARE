@@ -348,12 +348,13 @@ public:
         const auto now = songTicks / (double) ppq * 60.0 / (double) std::max (1.0f, tempo) * sampleRate + (double) sinceBlock;
         const auto firstTick = std::llround (now / tick);
         const auto nowFrame = std::llround (now);
+        const auto& shift = HostSlide::pendingShift(); // (issue #547: only the notes of the slide note's colour, a chord by one interval)
         for (auto& n : notes)
-            if (n.id >= 0 && ! n.released)
+            if (n.id >= 0 && ! n.released && (! shift.on || shift.moves (n.key)))
             {
                 auto& st = n.stepped;
                 st.from = st.cents;
-                st.to = (float) (to - (100.0 * (n.key - 60) + (double) pitchCents.load() + (double) n.cents)) - n.slide.target; // (the porta glide ends at its target)
+                st.to = (shift.on ? shift.cents : (float) (to - (100.0 * (n.key - 60) + (double) pitchCents.load() + (double) n.cents))) - n.slide.target; // (the porta glide ends at its target)
                 st.steps = ticks + 1;
                 st.done = 0;
                 st.tick = tick;

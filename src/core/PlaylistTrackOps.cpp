@@ -12,6 +12,7 @@
 #include "core/NoteEdit.h"
 #include "core/PlaylistOps.h"
 #include "core/RackOps.h"
+#include "core/StretchGrip.h"
 
 namespace lynx::pltracks
 {
@@ -897,19 +898,21 @@ bool isVariant (const Clip& clip) noexcept
     return clip.kind == ClipKind::audio && (clip.pitch != 0.0f || clip.stretch != 1.0 || clip.reversed);
 }
 
-void stretchAudioClip (Song& song, const std::vector<Clip>& before, int index, std::int64_t newStart, std::int64_t newLength,
-                       bool createVariants)
+static bool isAudioAt (const Song& song, const std::vector<Clip>& before, int index) noexcept
 {
-    if (index < 0 || index >= (int) before.size() || index >= (int) song.playlist.size() || before[(std::size_t) index].kind != ClipKind::audio)
-        return;
+    return index >= 0 && index < (int) before.size() && index < (int) song.playlist.size() && before[(std::size_t) index].kind == ClipKind::audio;
+}
+
+// `skipped`: content of clip `index` cut at its start, in ticks of the stretched clip (round 192e)
+static void stretchTo (Song& song, const std::vector<Clip>& before, int index, double ratio, std::int64_t newStart, std::int64_t newLength,
+                       double skipped, bool createVariants)
+{
     const auto& original = before[(std::size_t) index];
-    newLength = std::max<std::int64_t> (1, newLength);
-    const auto ratio = (double) newLength / (double) std::max<std::int64_t> (1, original.length);
-    auto scale = [ratio, &song] (Clip& c, const Clip& from) {
+    auto scale = [ratio, &song] (Clip& c, const Clip& from, double skip) {
         c.stretch = std::clamp (from.stretch * ratio, 0.01, 100.0);
         if (from.envelope >= 0) // its envelopes follow their audio (round 190gi)
             clipenv::scaleFrom (song, c, from.envelope, ratio);
-        const auto offset = ((double) from.offset + (double) from.offsetFraction) * ratio;
+        const auto offset = ((double) from.offset + (double) from.offsetFraction) * ratio + skip;
         c.offset = (std::int64_t) std::floor (offset);
         c.offsetFraction = (float) (offset - (double) c.offset);
         c.fadeIn = std::min (from.fadeIn, c.length);
@@ -939,7 +942,26 @@ void stretchAudioClip (Song& song, const std::vector<Clip>& before, int index, s
             c.start = from.start;
             c.length = std::max<std::int64_t> (1, (std::int64_t) std::llround ((double) from.length * ratio));
         }
-        scale (c, from);
+        scale (c, from, i == index ? skipped : 0.0);
     }
+}
+
+void stretchAudioClip (Song& song, const std::vector<Clip>& before, int index, std::int64_t newStart, std::int64_t newLength,
+                       bool createVariants)
+{
+    if (! isAudioAt (song, before, index))
+        return;
+    newLength = std::max<std::int64_t> (1, newLength);
+    const auto ratio = (double) newLength / (double) std::max<std::int64_t> (1, before[(std::size_t) index].length);
+    stretchTo (song, before, index, ratio, newStart, newLength, 0.0, createVariants);
+}
+
+void stretchAudioClipAround (Song& song, const std::vector<Clip>& before, int index, double anchor, double ratio, bool createVariants)
+{
+    if (! isAudioAt (song, before, index) || ! (ratio > 0.0))
+        return;
+    const auto& original = before[(std::size_t) index];
+    const auto span = stretchgrip::spanAround (original.start, original.length, anchor, ratio);
+    stretchTo (song, before, index, ratio, span.start, span.length, span.skipped, createVariants);
 }
 } // namespace lynx::pltracks

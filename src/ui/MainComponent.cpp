@@ -70,6 +70,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/OneClickRec.h"
 #include "core/CountIn.h"
 #include "core/GrossBeatLocator.h"
+#include "core/MiddleLine.h" // round 192e (#277)
 #include "core/MixerOps.h"
 #include "core/NoteNames.h"
 #include "core/LiveNote.h"
@@ -3510,6 +3511,7 @@ std::function<void()> MainComponent::exitForCheck;
 bool MainComponent::keyPressed (const juce::KeyPress& key)
 {
     workInput.lastMs = juce::Time::getMillisecondCounterHiRes(); // (issue #498: a key is work too)
+    pressedKey = key.getKeyCode(); // (issue #296)
     if (keySeenForCheck != nullptr) // (round 190sj: --keyroute190sjtest reports the keys that arrive)
         keySeenForCheck (key);
     // issue #378 (round 190uk): a key the system keeps (core/OsKeys.h: Windows' Alt+Space, GNOME's Alt+F7, macOS's ⌘H...)
@@ -4425,7 +4427,7 @@ bool MainComponent::runAction (const std::string& id)
     else if (is ("pattern.next")) selectPattern (stepPattern (engine.getSong(), 1));
     else if (is ("pattern.previous")) selectPattern (stepPattern (engine.getSong(), -1));
     else if (is ("pattern.nextEmpty")) nextEmptyPattern();
-    else if (is ("pattern.firstEmpty")) { engine.editSong ([] (Song& s) { gotoFirstEmptyPattern (s); }); showRenamePattern (engine.getSong().currentPattern); }
+    else if (is ("pattern.firstEmpty")) { engine.editSong ([] (Song& s) { gotoFirstEmptyPattern (s); }); showRenamePattern (engine.getSong().currentPattern, tr ("First empty pattern (and name it)")); }
     else if (is ("pattern.nextEmptyNoName")) engine.editSong ([] (Song& s) { gotoNextEmptyPattern (s); });
     else if (is ("pattern.delete")) deleteCurrentPattern();
     else if (is ("pattern.rename")) showRenamePattern (engine.getSong().currentPattern);
@@ -4784,6 +4786,8 @@ bool MainComponent::runAction (const std::string& id)
     else if (id.rfind ("tools.", 0) == 0 && playlist.runClipTool (id)) // round 190wr: the audio clip menu's smart tools
     {
     }
+    else if (is ("help.fullHint")) // issue #296 (round 192e)
+        startHeldHint();
     else if (is ("help.shortcuts"))
     {
         if (helpWindow != nullptr) // F1 again closes the sheet (issue #23)
@@ -4817,6 +4821,55 @@ bool MainComponent::runAction (const std::string& id)
 
     return true;
 }
+
+// --- issue #296 (round 192e): the full hint while a shortcut is held ----------------------------------------------------
+ui::Hint MainComponent::hintUnderMouse()
+{
+    if (hoveredHintForCheck)
+        return hoveredHintForCheck();
+    const auto source = juce::Desktop::getInstance().getMainMouseSource();
+    auto* under = source.getComponentUnderMouse();
+    if (under == nullptr)
+        return {};
+    return under == &hintBar ? hintBar.hintToKeep() : ui::hintFor (under, under->getLocalPoint (nullptr, source.getScreenPosition()).roundToInt());
+}
+
+void MainComponent::startHeldHint()
+{
+    if (hintHeld && (hintKey != 0)) // (the key repeats)
+        return;
+    // run from a pin, a menu or the action search: no key to let go, so it stays a moment
+    const auto down = pressedKey != 0 && (keyDownForCheck ? keyDownForCheck (pressedKey) : keyDownNow (pressedKey));
+    hintKey = down ? pressedKey : 0;
+    hintUntilMs = juce::Time::getMillisecondCounterHiRes() + 4000.0;
+    hintHeld = true;
+    updateHeldHint();
+}
+
+// each tick of the timer while it is held: the text follows the pointer; the key let go, or LYNX left, ends it
+void MainComponent::updateHeldHint()
+{
+    if (! hintHeld || quickTips == nullptr)
+        return;
+    const auto stays = hintKey == 0 ? juce::Time::getMillisecondCounterHiRes() < hintUntilMs
+                                    : keyDownForCheck ? keyDownForCheck (hintKey) : ! appLeftFront() && keyDownNow (hintKey);
+    if (! stays)
+    {
+        hintHeld = false;
+        quickTips->showHeld ({});
+        return;
+    }
+    const auto* under = juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse();
+    if (! hoveredHintForCheck && under != nullptr && (under == quickTips.get() || quickTips->isParentOf (under)))
+        return; // (X11: the pointer on the bubble itself)
+    const auto hint = hintUnderMouse();
+    auto text = ui::plainHint (ui::withMarkup (hint.text)).trim();
+    if (hint.value.isNotEmpty())
+        text = text.isEmpty() ? hint.value : text + "  " + hint.value;
+    quickTips->showHeld (text);
+}
+
+juce::String MainComponent::heldHintForCheck() const { return quickTips != nullptr ? quickTips->heldText() : juce::String(); }
 
 bool MainComponent::keyStateChanged (bool)
 {
@@ -6325,7 +6378,9 @@ void MainComponent::playFromStart()
     engine.stop();
     transportPaused = false;
     const auto& song = engine.getSong();
-    const auto target = transportedit::shiftSpaceStopTarget (song.mode == PlayMode::song, song.hasLoop(), song.loopStart);
+    const auto range = engine.patternRange(); // (Pattern mode: the Piano roll's time selection plays, round 192e)
+    const auto target = song.mode == PlayMode::pattern && range.active() ? range.from
+                                                                         : transportedit::shiftSpaceStopTarget (song.mode == PlayMode::song, song.hasLoop(), song.loopStart);
     if (target > 0)
         engine.seek ((double) target);
     else
@@ -7092,6 +7147,8 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
                 safe->suggestTouchMode();
         });
     const bool meterLawChanged = layoutstyle::current() != style && ! meterscale::alternate();
+    if (style != from)
+        pianoRoll.setTimeSelection (-1, -1); // (round 192e: what plays is not left to a range of the other layout)
     layoutstyle::setCurrent (style); // (round 190cm: the clip grid's and the audio editor's Ableton-style keys follow it)
     playlist.updateToolSet(); // (round 190xw: the tool set and "Snap" / FL's "Main" follow the style now in effect)
     // round 190xw (B8, K-layoutClipLaunch / C-clipGrid B01: a first step for a new song): an untouched new song switched to
@@ -7405,6 +7462,17 @@ juce::Component* MainComponent::dockPianoRoll (int pattern)
     return &pianoRoll;
 }
 
+// Is the Piano roll open: its panel (also under other panels, or in a window of its own), or its place in a dock that shows it?
+bool MainComponent::pianoRollOpen() const
+{
+    if (! pianoRollDocked)
+        return workspace.isPanelVisible (Panel::pianoRoll);
+    for (const juce::Component* c = &pianoRoll; c->getParentComponent() != nullptr; c = c->getParentComponent())
+        if (! c->isVisible())
+            return false;
+    return true;
+}
+
 void MainComponent::undockPianoRoll()
 {
     if (! pianoRollDocked)
@@ -7677,7 +7745,8 @@ void MainComponent::appendNewPattern()
 void MainComponent::nextEmptyPattern()
 {
     engine.editSong ([] (Song& s) { gotoNextEmptyPattern (s); });
-    showRenamePattern (engine.getSong().currentPattern);
+    // (issue #557: F4 on a selected Playlist track looked like the track's rename: the box says what it names)
+    showRenamePattern (engine.getSong().currentPattern, tr ("Next empty pattern (and name it)"));
 }
 
 void MainComponent::deleteCurrentPattern()
@@ -7974,6 +8043,22 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                     waves.addItem (tr ("Zoom out"), PlaylistComponent::waveZoom > 1.0f, false, [this] { playlist.setWaveZoom (PlaylistComponent::waveZoom / 1.5f); });
                     waves.addItem (tr ("Reset (100 %)"), PlaylistComponent::waveZoom != 1.0f, false, [this] { playlist.setWaveZoom (1.0f); });
                     view.addSubMenu (tr ("Waveform zoom (LYNX)"), waves);
+                }
+                // issue #277 (round 192e): the line through the clips' middle (core/MiddleLine.h); the Simple layout draws none
+                {
+                    juce::PopupMenu line;
+                    const auto choice = [this, &line] (const juce::String& text, middleline::Law law) {
+                        line.addItem (text, true, middleline::law() == law, [this, law] {
+                            workflowextras::setExtra ("playlist.softMiddleLine", law == middleline::Law::soft);
+                            middleline::set (law);
+                            playlist.headerOptionsChanged();
+                            saveUiSettings();
+                        });
+                    };
+                    choice (tr ("As in FL Studio"), middleline::Law::asInFl);
+                    choice (tr ("Soft at sample zoom (LYNX)"), middleline::Law::soft);
+                    choice (tr ("Off"), middleline::Law::off);
+                    view.addSubMenu (tr ("Middle line over audio clips"), line, layoutstyle::current() != layoutstyle::Style::simple);
                 }
                 view.addSectionHeader (tr ("Track headers"));
                 option (tr ("Show controls on audio tracks"), PlaylistComponent::showAudioTrackControls);
@@ -9589,13 +9674,13 @@ void MainComponent::splitPatternByChannelNow()
                                                                                                : tr ("This pattern plays one channel only: there is nothing to split."));
 }
 
-void MainComponent::showRenamePattern (int index)
+void MainComponent::showRenamePattern (int index, const juce::String& title)
 {
     if (index < 0 || index >= (int) engine.getSong().patterns.size())
         return;
 
     const auto& p = engine.getSong().patterns[(std::size_t) index];
-    showNameAndColourDialog (tr ("Rename pattern"), lynx::utf8text::toJuce (p.name), p.colour,
+    showNameAndColourDialog (title.isNotEmpty() ? title : tr ("Rename pattern"), lynx::utf8text::toJuce (p.name), p.colour,
                              [this, index] (const juce::String& name, std::uint32_t colour) {
                                  if (index < (int) engine.getSong().patterns.size())
                                      engine.editSong ([index, n = name.toStdString(), colour] (Song& s) {
@@ -10707,7 +10792,7 @@ void MainComponent::syncStepWriter()
     if (now != stepSeekTick && now != stepPrevTick)
     {
         const auto& song = engine.getSong();
-        const auto at = transportedit::patternPlayhead (song, song.currentPattern, now);
+        const auto at = transportedit::patternPlayhead (song, song.currentPattern, now, -1.0, engine.patternPassTicks());
         stepWriter.reset (at >= 0.0 ? (std::int64_t) std::llround (at) : 0);
         stepSeekTick = stepPrevTick = now;
     }
@@ -11221,6 +11306,10 @@ void MainComponent::workClockTick()
 
 void MainComponent::timerCallback()
 {
+    // round 192e: the Piano roll's time selection plays in a loop; with the Piano roll closed it is gone (FL): nothing on
+    // screen would show why
+    if (layoutStyle != layoutstyle::Style::clipLaunch && pianoRoll.timeSelectionFrom() >= 0 && ! pianoRollOpen())
+        pianoRoll.setTimeSelection (-1, -1);
     // round 190zp (audit C-nativeEditorKit 59e176): the Themed plugin art moves while the song plays (or under the pointer)
     skin::setArtSongPlaying (engine.getTransport().playing.load (std::memory_order_relaxed));
     {
@@ -11533,6 +11622,8 @@ void MainComponent::timerCallback()
         else // keys released while another window (a detached panel, a dialog) had the focus
             keyStateChanged (false);
     }
+
+    updateHeldHint(); // (issue #296: nothing unless its shortcut is held)
 
     // hint bar: a gesture's own posted hint, else the control under the mouse (while it is dragged, the
     // control that was pressed, at the point it was pressed, so its value updates live); MIDI learn and

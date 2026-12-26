@@ -110,6 +110,7 @@ struct WaveStyle
     // frames a pixel the clean style draws the samples themselves — the signal's line through each frame, the highest and
     // lowest frame of each pixel — instead of the summary's mirrored outline; empty = the summary at every zoom
     std::shared_ptr<const SampleData> samples;
+    float sampleLine = 1.0f; // (issue #277, round 192e: how thick the samples' line is at least, in screen pixels)
 };
 constexpr double sampleDetailFrames = 16.0;
 

@@ -4287,7 +4287,7 @@ void RackRenderer::updateAutomation (const RackState& state, double startTick) n
             if (current >= 0 && current < (int) song.patterns.size())
             {
                 const auto& pattern = song.patterns[(std::size_t) current];
-                const auto length = (double) std::max<std::int64_t> (1, pattern.effectiveLength (song.meter()));
+                const auto length = playedPatternLength (song);
                 const auto t = std::fmod (std::max (0.0, startTick), length);
 
                 for (const auto& lane : state.eventLanes)
@@ -4547,6 +4547,12 @@ void RackRenderer::keepSubStart (const RackState& state) noexcept
 
 // Round 190kz: in a batched block's serial part (processBatched) the bindings are applied later, by each unit for its
 // piece; elsewhere now, as before
+// (round 192e: longer than the pattern while the Piano roll's time selection plays on past its end, core/PatternRange.h)
+double RackRenderer::playedPatternLength (const Song& song) const noexcept
+{
+    return (double) patternrange::period (song, patternrange::unpack (playFlags.patternRange));
+}
+
 // Round 190ow (DE-123): Pattern mode plays the current pattern in a loop, and its steps / notes on the automation clip rows
 // start their clips as in Song mode: at position t of the pass, the note started last at or before t (else the last one
 // of the pass before, from the second pass on) plays its clip from its start; before the first one the target keeps its
@@ -4558,7 +4564,7 @@ bool RackRenderer::updatePatternTriggers (const RackState& state, double startTi
     if (current < 0 || current >= (int) song.patterns.size() || song.patterns[(std::size_t) current].autoNotes.empty())
         return false;
     const auto& pattern = song.patterns[(std::size_t) current];
-    const auto length = (double) std::max<std::int64_t> (1, pattern.effectiveLength (song.meter()));
+    const auto length = playedPatternLength (song);
     const auto position = std::max (0.0, startTick);
     const auto t = std::fmod (position, length);
     const auto count = std::min<int> ((int) song.automations.size(), RackState::maxAutomations);
@@ -5643,7 +5649,7 @@ void RackRenderer::renderChannelT (const RackState& state, int i, int n) noexcep
                 {
                     const auto [modX, modY] = modTracking ? channelmisc::trackedModulation (c.misc, e.key, e.velocity, e.modX, e.modY)
                                                           : std::pair<float, float> { e.modX, e.modY };
-                    noteBlock->notes[(std::size_t) e.key] = { velocity, pan, modX, modY, noteCents, e.colour };
+                    noteBlock->notes[(std::size_t) e.key] = { velocity, pan, modX, modY, e.cents, e.colour };
                 }
                 instrument.noteOnAt (e.key, velocity, e.startSeconds);
                 instrument.setNextNoteId (0);
@@ -5660,7 +5666,8 @@ void RackRenderer::renderChannelT (const RackState& state, int i, int n) noexcep
                 HostSlide::pendingSteps() = { flTicks, (float) (flTickTicks / chunkTps / std::max (1.0, (double) e.slideSamples)) };
                 ticks = { chunkStartTick + (double) e.sampleOffset * chunkTps, 0, flTicks };
             }
-            const auto slideCents = e.cents + c.misc.fineTune + (c.misc.mainPitch ? masterPitchNow (state) : 0.0f);
+            // (the controller's pitch wheel as in a note's own cents: the slide let go of it, issue #547)
+            const auto slideCents = e.cents + c.misc.fineTune + (c.misc.mainPitch ? masterPitchNow (state) : 0.0f) + instrument.wheelCents();
             // FL's slide note (round 190pi, REA_rodada190pi §2): it moves the held notes of its own colour only, each by the
             // interval from the highest of them to its key (HostSlide::pendingShift) — not every voice to its key; with
             // none of its colour held it moves nothing. One held key of its colour and nothing else: the plain slide
@@ -5683,7 +5690,7 @@ void RackRenderer::renderChannelT (const RackState& state, int i, int n) noexcep
                 if (! plain && ! none)
                 {
                     auto& shift = HostSlide::pendingShift();
-                    shift = { true, 100.0f * (float) (e.key - top) + slideCents - props[top].cents, e.key, group };
+                    shift = { true, 100.0f * (float) (e.key - top) + e.cents - props[top].cents, group };
                 }
             }
             if (! none)
@@ -8329,7 +8336,7 @@ void RackRenderer::followClipsNow (const RackState& state, double startTick, dou
         events.sortByOffset();
 }
 
-double RackRenderer::ticksToNextEvent (const RackState& state, double tick) noexcept
+double RackRenderer::ticksToNextEvent (const RackState& state, double tick) const noexcept
 {
     const auto& song = state.song;
     auto best = std::numeric_limits<double>::infinity();
@@ -8346,7 +8353,7 @@ double RackRenderer::ticksToNextEvent (const RackState& state, double tick) noex
         if (current < 0 || current >= (int) song.patterns.size())
             return best;
         const auto& pattern = song.patterns[(std::size_t) current];
-        const auto length = (double) std::max<std::int64_t> (1, pattern.effectiveLength (song.meter()));
+        const auto length = playedPatternLength (song);
         const auto t = std::fmod (std::max (0.0, tick), length);
         for (const auto& lane : state.eventLanes)
             if (lane.pattern == current)
@@ -8746,6 +8753,8 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
             run.noLoopRegion = playFlags.throughRegion;
             run.runsOn = playFlags.linear || (! song.loopPlays() && ! songwrap::arranged (song));
         }
+        else if (liveInput != nullptr)
+            run.range = patternrange::unpack (playFlags.patternRange); // (round 192e: the Piano roll's time selection)
         const auto position = hostPositionTick (song, startTick, state.schedule.songLength, run);
         // (issue #356: the position went back since this renderer's playback started, a wrap; HostTimeline::tickLate. Not
         // the timeline's own "playing": another renderer, an export's, may have left it set)
@@ -8762,8 +8771,8 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
         timeline.beatUnit.store (meterUnit (song.beatUnit), std::memory_order_relaxed);
         timeline.playing.store (playing, std::memory_order_relaxed);
         timeline.looping.store (hostLooping (song, run), std::memory_order_relaxed);
-        timeline.loopStart.store ((double) song.loopStart, std::memory_order_relaxed);
-        timeline.loopEnd.store ((double) song.loopEnd, std::memory_order_relaxed);
+        timeline.loopStart.store ((double) (run.range.active() ? run.range.from : song.loopStart), std::memory_order_relaxed);
+        timeline.loopEnd.store ((double) (run.range.active() ? run.range.to : song.loopEnd), std::memory_order_relaxed);
         timeline.ticksPerSample.store (playing ? chunkTps : 0.0, std::memory_order_relaxed);
         timeline.chunk.fetch_add (1, std::memory_order_relaxed);
     }
@@ -8875,7 +8884,7 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
     {
         const auto patternIndex = std::clamp (song.currentPattern, 0, (int) song.patterns.size() - 1);
         const auto& pattern = song.patterns[(std::size_t) patternIndex];
-        schedulePatternLoop (pattern, pattern.effectiveLength (song.meter()), startTick, numSamples,
+        schedulePatternLoop (pattern, patternrange::period (song, patternrange::unpack (playFlags.patternRange)), startTick, numSamples,
                              ticksPerSample (bpm, sampleRate), events, scheduledSwing (song.swing, song.swingEighths), &song.channels.vec(), chaseNotes,
                              playFlags.patternOrigin, song.chanceSeed, fill);
     }

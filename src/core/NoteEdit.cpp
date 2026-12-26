@@ -1,4 +1,5 @@
 #include "core/NoteEdit.h"
+#include "core/NoLength.h"
 
 #include <algorithm>
 #include <cmath>
@@ -97,6 +98,61 @@ std::vector<int> duplicate (Pattern& pattern, const std::vector<int>& indices, s
 std::vector<int> duplicateBars (Pattern& pattern, const std::vector<int>& indices, Meter meter)
 {
     return duplicate (pattern, indices, meter.bar());
+}
+
+namespace
+{
+std::int64_t soundEnd (const Note& n) { return n.start + (nolength::is (n) ? (std::int64_t) ticksPerStep : n.length); }
+} // namespace
+
+std::vector<int> duplicateBy (Pattern& pattern, const std::vector<int>& indices, std::int64_t offset)
+{
+    const auto notes = copy (pattern, indices);
+    if (offset <= 0 || notes.empty())
+        return {};
+    const auto ticks = [] (const Note& n) { return nolength::is (n) ? (std::int64_t) 1 : std::max<std::int64_t> (1, n.length); };
+    const auto hidden = std::all_of (notes.begin(), notes.end(), [&] (const Note& n) {
+        const auto start = n.start + offset;
+        return std::any_of (pattern.notes.begin(), pattern.notes.end(), [&] (const Note& there) {
+            return there.key == n.key && there.channel == n.channel && start < there.start + ticks (there) && there.start < start + ticks (n);
+        });
+    });
+    return paste (pattern, notes, offset + (hidden ? (std::int64_t) ticksPerStep : 0));
+}
+
+std::vector<int> duplicateAfter (Pattern& pattern, const std::vector<int>& indices)
+{
+    std::int64_t from = INT64_MAX, to = 0;
+    for (auto i : indices)
+        if (valid (pattern, i))
+        {
+            const auto& n = pattern.notes[(std::size_t) i];
+            from = std::min (from, n.start);
+            to = std::max (to, soundEnd (n));
+        }
+    return to > from ? duplicateBy (pattern, indices, to - from) : std::vector<int> {};
+}
+
+std::vector<int> duplicateAfter (std::vector<Clip>& clips, const std::vector<int>& indices)
+{
+    std::int64_t from = INT64_MAX, to = 0;
+    for (auto i : indices)
+        if (i >= 0 && i < (int) clips.size())
+        {
+            from = std::min (from, clips[(std::size_t) i].start);
+            to = std::max (to, clips[(std::size_t) i].end());
+        }
+    return to > from ? repeatTime (clips, from, to, indices) : std::vector<int> {};
+}
+
+std::vector<int> notesInTime (const std::vector<Note>& notes, const std::vector<int>& indices, std::int64_t from, std::int64_t to)
+{
+    std::vector<int> out;
+    for (auto i : indices)
+        if (i >= 0 && i < (int) notes.size())
+            if (const auto& n = notes[(std::size_t) i]; n.start < to && n.start + (nolength::is (n) ? 1 : std::max<std::int64_t> (1, n.length)) > from)
+                out.push_back (i);
+    return out;
 }
 
 void quantize (Pattern& pattern, const std::vector<int>& indices, std::int64_t grid)

@@ -2424,7 +2424,7 @@ public:
     {
         for (int i = 0; i < 128; ++i)
             if (slots[i].on && eng.velTab[i] != 0.0f)
-                slots[i].slide.start ((float) (to - (100.0 * i - 6000.0 + slots[i].pitchCents)), samples);
+                slots[i].slide.start ((float) (to - (100.0 * i - 6000.0 + slots[i].pitchCents)), samples, i);
     }
     void noteOff (int key)
     {
@@ -2587,7 +2587,7 @@ public:
         idleKnown = -1; // (round 190yp)
         take();
         if (plugin != nullptr)
-            plugin->slide (100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents, samples);
+            plugin->slide (100.0 * (std::clamp (key, 0, 127) - 60) + (double) live.knobNow (pitchCents.load()) + (double) cents, samples);
     }
 
     void noteOn (int key, float velocity) noexcept override
