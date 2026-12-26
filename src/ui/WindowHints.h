@@ -53,6 +53,10 @@ juce::DialogWindow* launchAsync (juce::DialogWindow::LaunchOptions& options);
 // them at the time of mapping need prepare). Once per native window; the size hints follow the window from then on.
 void markSecondaryWindow (juce::Component& window);
 
+// Round 192a, Linux: the size limits again, for a window on the screen that can be resized now and could not before, or the other
+// way round (they follow its moves and sizes, and this is neither). Elsewhere: nothing.
+void resizableChanged (juce::Component& window);
+
 // Round 190zs (issue #521: a plugin window's title bar sometimes stayed empty on Linux until the window was used again):
 // names the window (JUCE writes the X11 WM_NAME) and, on Linux, writes EWMH's _NET_WM_NAME too, which window managers
 // read first. `again`: written even when the name is the same, so the window manager gets a property change for it (a

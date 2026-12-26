@@ -2438,6 +2438,7 @@ public:
     void editorAttached() override
     {
         setResizable (editorResizable, false);
+        windowhints::resizableChanged (*this); // (round 192a: it opened with "Loading <plugin>...", which has one size)
         keepViewWaiting(); // (round 190xd)
     }
 

@@ -167,6 +167,12 @@ void markSecondaryWindow (juce::Component& window)
     followSize (window);
 }
 
+void resizableChanged (juce::Component& window)
+{
+    if (x11::available())
+        applySizeHints (window);
+}
+
 void prepare (juce::Component& window, const juce::String& placeKey)
 {
     if (! x11::available())
@@ -224,6 +230,7 @@ std::vector<MapSeen> stopMapSpyForTest()
 bool startMapSpyForTest() { return false; }
 std::vector<MapSeen> stopMapSpyForTest() { return {}; }
 void markSecondaryWindow (juce::Component&) {}
+void resizableChanged (juce::Component&) {}
 void prepare (juce::Component&, const juce::String&) {}
 Seen seenForTest (juce::Component&) { return {}; }
 #endif
