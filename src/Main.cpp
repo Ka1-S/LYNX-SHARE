@@ -236,6 +236,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
  #include <sys/prctl.h> // (round 190ou: --multieditor255test LYNX_ME_PTRACE=1)
  #include <sys/socket.h> // (round 190rf: --qa190rfchild display)
  #include <fcntl.h> // (round 190th: src/Children190thCheck.inc)
+ #include <sys/stat.h> // (round 192b: mkfifo, src/SlowDisk192b.inc)
  #include <sys/resource.h> // (round 190zu: getrusage, src/MemSoak190zuCheck.inc)
  #include <signal.h>
  #include <sys/wait.h>
@@ -731,7 +732,14 @@ struct StartupTrace
         if (eachStep)
             write();
     }
-    void write() const { lynx::platform::settingsFile ("startup.log").replaceWithText (text); }
+    void write() const
+    {
+        const auto file = lynx::platform::settingsFile ("startup.log");
+        if (eachStep)
+            file.replaceWithText (text); // (on file at once: a start that hangs leaves its last step)
+        else
+            lynx::safewrite::replaceWithTextLater (file, text, false, false, "\r\n"); // (round 192b: off the message thread)
+    }
 };
 StartupTrace startupTrace;
 void startupMarkHook (const char* step) { startupTrace.mark (step); }
@@ -770,6 +778,7 @@ void onCrash (void* exceptionPointers)
         lynx::crashguard::writeHeapCrashFile (exceptionPointers);
         return;
     }
+    lynx::crashguard::finishSessionFile (3000); // (round 192b: the last step before the crash, on a slow disk)
     const auto folder = crashFolderForTest != juce::File() ? crashFolderForTest : lynx::platform::settingsFile ("autosave");
     folder.createDirectory();
     const auto stamp = juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S");
@@ -783,6 +792,7 @@ void onCrash (void* exceptionPointers)
                                + (libraryMessage.isNotEmpty() ? "\n--- C library: " + libraryMessage + " (not a heap corruption: the emergency save is attempted)\n"
                                                               : juce::String()));
     lynx::crashguard::note (("crashed: backtrace in autosave\\crash " + stamp + ".txt").toStdString());
+    lynx::crashguard::finishSessionFile (3000);
     if (lynx::crashguard::hangInCrashHandlerForTest()) // (--faulttest hang: a handler that never returns; the watchdog ends it)
         for (;;)
             std::this_thread::sleep_for (std::chrono::seconds (1));
@@ -1300,6 +1310,25 @@ public:
                 if (! sanitizerOwnsSignals())
                     lynx::crashguard::hardenSignals(); // (Windows: abort() reaches the crash handler through it)
                 lynx::crashguard::abortForTest (args[i + 1] == "terminate" ? 1 : args[i + 1] == "unwind" ? 2 : 0);
+            }
+            // round 192b: step / step-slow / step-killed = LYNX ends right after a step was noted: by a fault, by a fault while
+            // the disk needs 0.7 s for each write, and with no handler at all: the step has to be in <folder>/session.txt.
+            // step-writer / step-locked = the fault is in the thread that writes the step, or while its lock is held: the
+            // handler does not wait for itself (the second leaves the steps before it)
+            if (args[i + 1].startsWith ("step"))
+            {
+                lynx::crashguard::beginSession (crashFolderForTest.getChildFile ("session.txt").getFullPathName().toStdString(), "LYNX session\n");
+                if (args[i + 1] == "step-slow")
+                    lynx::crashguard::delaySessionFileForTest (700);
+                lynx::crashguard::note ("an earlier step");
+                if (args[i + 1] == "step-writer" || args[i + 1] == "step-locked")
+                    lynx::crashguard::faultInSessionForTest (args[i + 1] == "step-writer" ? 1 : 2);
+                lynx::crashguard::note ("the last click");
+                if (args[i + 1] == "step-writer") // (the fault is in the other thread)
+                    std::this_thread::sleep_for (std::chrono::seconds (50));
+                if (args[i + 1] == "step-killed")
+                    lynx::crashguard::dieForTest();
+                lynx::crashguard::faultForTest (false);
             }
             if (args[i + 1] == "recovery")
             {
@@ -10745,6 +10774,30 @@ private:
             else if (! found)
                 problems.add (juce::String (kind) + ": " + (text.isEmpty() ? "no crash file" : "a crash file without the fault")
                               + " (exit code 0x" + juce::String::toHexString ((juce::int64) child.getExitCode()) + ")");
+        }
+        // round 192b: the step noted right before the end is in the session file (crash reports are read by it)
+        for (int k = 0; k < 16; ++k)
+        {
+            const auto kind = juce::String (k < 2 ? "step" : k < 4 ? "step-slow" : k == 4 ? "step-writer" : k == 5 ? "step-locked" : "step-killed");
+            const auto folder = root.getChildFile (kind + juce::String (k));
+            folder.createDirectory();
+            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+            juce::ChildProcess child;
+            if (! child.start (juce::StringArray { exe.getFullPathName(), "--faulttest", kind, folder.getFullPathName() }, 0) || ! child.waitForProcessToFinish (60000))
+            {
+                child.kill();
+                problems.add (kind + ": did not start or end");
+                continue;
+            }
+            const auto seconds = (juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0;
+            const auto text = folder.getChildFile ("session.txt").loadFileAsString();
+            if (seconds > 20.0)
+                problems.add (kind + ": ended after " + juce::String (seconds, 1) + " s");
+            if (kind != "step-killed" && folder.findChildFiles (juce::File::findFiles, false, "crash *.txt").isEmpty())
+                problems.add (kind + ": no crash file");
+            if (kind == "step-locked" ? ! text.contains ("an earlier step")
+                                      : ! text.contains ("the last click") || (kind != "step-killed" && ! text.contains ("crashed: backtrace")))
+                problems.add (kind + " " + juce::String (k) + ": the session file has \"" + text.trim().replace ("\n", " | ") + "\"");
         }
         root.deleteRecursively();
        #if JUCE_WINDOWS
