@@ -169,7 +169,8 @@ jobs:
           if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress; $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe" }
           $upd = "$t\upd"; New-Item -ItemType Directory -Force $upd | Out-Null
           $headSetup = "$upd\LYNX-$version-ci-setup-x64.exe"
-          & $nsis -V2 -INPUTCHARSET UTF8 "-DVERSION=$version" "-DVIVERSION=$version.0" "-DSTAGE=$stage" "-DOUTFILE=$headSetup" "-DICON=$PWD\resources\LYNX.ico" resources\installer\LYNX.nsi
+          $vi = if (($version -split '\.').Count -ge 4) { $version } else { "$version.0" }  # (NSIS takes exactly four numbers; a hotfix has them: 0.1.35.1)
+          & $nsis -V2 -INPUTCHARSET UTF8 "-DVERSION=$version" "-DVIVERSION=$vi" "-DSTAGE=$stage" "-DOUTFILE=$headSetup" "-DICON=$PWD\resources\LYNX.ico" resources\installer\LYNX.nsi
           if ($LASTEXITCODE -ne 0) { throw "makensis failed ($LASTEXITCODE)" }
           $hHead = Hash "$stage\LYNX.exe"
 

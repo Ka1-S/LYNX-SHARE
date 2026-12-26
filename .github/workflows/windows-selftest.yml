@@ -234,6 +234,37 @@ jobs:
           Get-Content selftest.txt
           if ($p.ExitCode -ne 0 -or -not (Select-String -Path selftest.txt -Pattern '^result=OK' -Quiet)) { throw "self-test failed (exit $($p.ExitCode))" }
 
+      # Round 191o: 0.1.35 drew every docked panel too large on a real Windows screen (JUCE fix 68), and no check looked at the
+      # screen. This one does (scripts/window-scale-check.ps1: GPU drawing against CPU drawing at several sizes, maximised, in
+      # every layout and with an editor window, and the Record button where LYNX says it is). The second run turns the fault on
+      # (LYNX_D2D_GROW=1): it has to be found, or this runner's desktop can't show it and the first run proves nothing.
+      - name: Window scale (the real screen)
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\window-scale-check.ps1 -Exe bin\LYNX.exe -Out window-scale | Tee-Object window-scale.txt
+          $right = $LASTEXITCODE
+          $env:LYNX_D2D_GROW = '1'
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\window-scale-check.ps1 -Exe bin\LYNX.exe -Out window-scale-fault | Tee-Object window-scale-fault.txt
+          $fault = $LASTEXITCODE
+          $env:LYNX_D2D_GROW = $null
+          "Window scale: $(Get-Content window-scale.txt -Tail 1); with the 0.1.35 fault turned on: $(Get-Content window-scale-fault.txt -Tail 1)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          if ($right -ne 0) { throw "a panel is not drawn at its own size or place (or the check could not run): exit $right" }
+          if ($fault -ne 1) { throw "the check did not find the 0.1.35 fault that was turned on for it (exit $fault): its OK proves nothing" }
+          exit 0  # (the fault run's own exit code, the wanted 1, must not become this step's)
+
+      - name: Window scale pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: window-scale
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            window-scale*.txt
+            window-scale/*.png
+            window-scale-fault/*.png
+
       # Round 191k-2 (audit M-pdcReplan 7ab162): the audio callbacks while PDC is re-planned. A song plays an audio clip
       # through LYNX Test Heavy (512 samples of latency, real work per frame) on insert 1; the clip is moved 10 times and an
       # insert added and removed 5 times through the normal edit paths, no input injected. Each callback is timed against
