@@ -86,25 +86,15 @@
 #if JUCE_LINUX || JUCE_WINDOWS // (rollup 190yj: macOS has no dispatchNextMessageOnSystemQueue; the window part below is skipped there too)
                 if (toggle != nullptr)
                 {
-                    // (round 191ab: the click's message may wait behind another one in the queue, a timer's or an earlier
-                    // check's deferred deletion: up to 64 messages are run until it has been seen; one was run before)
-                    // (round 192c: 64 were too few once on Windows, after a whole self-test: a click's message goes behind every
-                    // message that earlier checks left; up to 2 s now, and the report says how many it took)
-                    juce::StringArray took;
-                    const auto runUntil = [&took] (const std::function<bool()>& seen) {
-                        const auto end = juce::Time::getMillisecondCounter() + 2000;
-                        int ran = 0;
-                        while (! seen() && juce::Time::getMillisecondCounter() < end && juce::detail::dispatchNextMessageOnSystemQueue (true))
-                            ++ran;
-                        took.add (juce::String (ran));
-                    };
-                    toggle->triggerClick();
-                    runUntil ([&shows] { return shows > 0; });
-                    const auto shownOnce = shows;
-                    toggle->triggerClick();
-                    runUntil ([&hides] { return hides > 0; });
-                    check ("Toggle shows the editor window, a second click hides it", shownOnce == 1 && hides == 1,
-                           juce::String (shows) + " / " + juce::String (hides) + ", after " + took.joinIntoString (" and ") + " messages");
+                    // (round 193b: the click's own message, 0x2f3f4f99 as Button::triggerClick posts it, delivered here. Posted, it
+                    // waited behind whatever earlier checks had left in the queue, and the 64 messages run for it (one before
+                    // round 191ab) were likely too few once on Windows. No timer of the stand-in runs between the two clicks either)
+                    const auto click = [toggle] { static_cast<juce::Component*> (toggle)->handleCommandMessage (0x2f3f4f99); };
+                    click();
+                    const auto shownOnce = shows, hiddenThen = hides;
+                    click();
+                    check ("Toggle shows the editor window, a second click hides it", shownOnce == 1 && hiddenThen == 0 && shows == 1 && hides == 1,
+                           juce::String (shows) + " / " + juce::String (hides));
                 }
 #endif
                 yeSnap (*standIn, {}, "bridged-stand-in");
