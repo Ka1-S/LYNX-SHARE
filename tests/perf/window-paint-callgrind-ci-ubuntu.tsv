@@ -5,6 +5,9 @@
 # page of a 3x Osc made without FL Studio (720x546, 6389951); now the real page's first paint. inst-fpc was 14734287 (now +1.77 %): about
 # 1 % comes from the real 3x Osc page painted before it in the same process (painted alone, FPC costs the same with and without #544's
 # fix); 0.7 to 0.8 % was already there before #544
+# round 192b: the five editors from tests.yml run 51913721346 (2482ef6beb), each painted in a process of its own now. The effects and the
+# 3x Osc cost half: the base picture is made and checked by the message loop, not inside a paint (191x, 192b). inst-fpc +3 %: an empty
+# FPC says so in a line of text (343,000 of the 351,000 instructions more, callgrind without FL Studio, against v0.1.35-beta)
 window	size	instructions
 action-search	1600x900	65728423
 browser	252x790	5976219
@@ -12,11 +15,11 @@ channel-rack	1600x900	25716542
 clip-grid	1600x578	27571938
 desktop	1600x900	43515184
 desktop-panels	1600x900	42457696
-fx-fruity-limiter	633x332	121571318
-fx-parametric-eq	707x382	129558220
-fx-reverb	460x316	64966450
-inst-3x-osc	716x550	151492523
-inst-fpc	988x505	14994951
+fx-fruity-limiter	633x332	53832833
+fx-parametric-eq	707x382	62476088
+fx-reverb	460x316	30493556
+inst-3x-osc	716x550	68840636
+inst-fpc	988x505	15451303
 layout-cliplaunch	1600x900	44312769
 layout-simple	1600x900	31438161
 mixer	1600x900	30276629
