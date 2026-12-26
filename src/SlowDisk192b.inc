@@ -184,9 +184,12 @@
                 check (what + " waits for no disk on the message thread", syncs == 0, juce::String (syncs) + " syncs, " + juce::String (ms, 0) + " ms");
             };
             {
-                MainComponent ui (engine, true); // (a profile's settings are read and written, as in the app)
-                ui.setSize (1400, 900);
-                pump (1500);
+                std::unique_ptr<MainComponent> main;
+                measure ("the main window's start", [&] {
+                    main = std::make_unique<MainComponent> (engine, true); // (a profile's settings are read and written, as in the app)
+                    main->setSize (1400, 900);
+                }, 1500);
+                auto& ui = *main;
                 for (const auto& [name, style] : { std::pair<const char*, layoutstyle::Style> { "Simple", layoutstyle::Style::simple }, { "Clip-launch", layoutstyle::Style::clipLaunch },
                                                    { "Pattern", layoutstyle::Style::pattern }, { "Simple, once more", layoutstyle::Style::simple } })
                     measure ("the switch to the layout " + juce::String (name), [&, s = style] { ui.setLayoutStyle (s); }, 700);
