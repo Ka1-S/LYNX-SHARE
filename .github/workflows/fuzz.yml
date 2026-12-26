@@ -97,7 +97,8 @@ jobs:
           built=0
           for h in build-fuzz/fuzz_*; do
             [[ -f "$h" && -x "$h" ]] || continue
-            r="${h##*/fuzz_}"; built=$((built + 1))
+            r="${h##*/fuzz_}"; [[ "$r" != seeds ]] || continue # (fuzz_seeds makes the seeds, it reads nothing)
+            built=$((built + 1))
             grep -q "^$r: " fuzz-out/summary.txt || { echo "$r: NOT FUZZED" | tee -a fuzz-out/summary.txt; failed=1; }
           done
           echo "readers built: $built" | tee -a fuzz-out/summary.txt
