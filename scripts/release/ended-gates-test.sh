@@ -17,6 +17,7 @@ case "${1:-}" in
     --editorshots) printf 'slug\twidth\theight\tinstructions_median\tpaints\tcpu_us_median\nfx-eq\t300\t200\t900000\t15\t200\n' > "$2/paint.tsv" ;;
     --export) printf 'the same render' > "$3" ;;
     --freezetest) printf 'null frozen vs live: -94.6 dB (peak 1.0000, 1000 / 1000 samples)\n' > "$2-report.txt" ;;
+    --round190zpatest) printf 'a=OK\nresult=OK\nround190zpA=OK\n' > "$2" ;; # (its report's name has a capital: selftest-ci.sh's Korean font check)
     --*test) printf 'a=OK\nresult=OK\n%s=OK\n' "$(c="${1#--}"; echo "${c%test}")" > "$2" ;;
     --*) printf 'a=OK\nresult=OK\n' > "$2" ;;
     *) exec sleep 60 ;; # (a usual start: the profile gate ends it)
