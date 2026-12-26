@@ -1770,11 +1770,24 @@
             ~Open() { closeChannelSettings(); }
         };
         AudioEngine lister (false);
-        for (const auto& entry : generators::entries (lister))
+        struct Entry
         {
-            if (entry.kind == InstrumentKind::plugin)
-                continue;
-            const auto channel = entry.make();
+            juce::String label;
+            std::optional<ChannelDef> channel;
+        };
+        std::vector<Entry> entries;
+        {
+            ChannelDef c; // (the list below has every instrument but this one)
+            c.name = "Sampler";
+            c.instrument = InstrumentKind::sampler;
+            entries.push_back ({ "Sampler", c });
+        }
+        for (const auto& e : generators::entries (lister))
+            if (e.kind != InstrumentKind::plugin && e.kind != InstrumentKind::sampler)
+                entries.push_back ({ e.label, e.make() });
+        for (const auto& entry : entries)
+        {
+            const auto& channel = entry.channel;
             if (! channel || ! hasChannelSettings (channel->instrument) || channel->instrument == InstrumentKind::patcher) // (a window of its own)
                 continue;
             ++seen;
