@@ -2895,6 +2895,9 @@
             const auto target = [kind, part192] (const Control& c) {
                 return AutomationTarget { AutomationTargetKind::channelParam, 0, 0, c.model != nullptr ? c.model->index : drumcontrols::absoluteIndex (kind, *c.drum, part192) };
             };
+            const auto c0Value = [part192] (const ChannelDef& c, const EngineParam* model, const drumcontrols::Control* drum) {
+                return model != nullptr ? modelparams::rawValue (c, model->index) : drumcontrols::value (c, *drum, part192);
+            };
             const auto dispatch = [&engine] {
                 for (int again = 0; again < 2; ++again)
                 {
@@ -3051,10 +3054,22 @@
                 const auto& c = *controls[some[n]].slider;
                 engine.injectMidiInput (juce::MidiMessage::controllerEvent (1, 20 + (int) n, c.getValue() - c.getMinimum() < 0.5 * (c.getMaximum() - c.getMinimum()) ? 120 : 7));
             };
+            // (the engine takes a controller's events a few times a second)
+            const auto arrived = [&] (std::size_t n) {
+                const auto end = juce::Time::getMillisecondCounter() + 1000;
+                const auto stored = [&] { return c0Value (engine.getSong().channels[0], controls[some[n]].model, controls[some[n]].drum); };
+                const auto first = stored();
+                controller (n);
+                while (stored() == first && juce::Time::getMillisecondCounter() < end)
+                {
+                    dispatch();
+                    juce::Thread::sleep (2);
+                }
+            };
             for (std::size_t n = 0; n < some.size(); ++n)
             {
                 const auto was = valuesOf();
-                change ("a linked controller", controls[some[n]].slider->getName(), [&] { controller (n); });
+                change ("a linked controller", controls[some[n]].slider->getName(), [&] { arrived (n); });
                 if (placed (controls[some[n]]))
                     countWhole ("by a controller", controls[some[n]].slider->getName());
                 if (alike (was, valuesOf(), some[n]))
@@ -3092,7 +3107,7 @@
             const auto beforeHidden = valuesOf();
             change ("a controller while hidden", controls[some.back()].slider->getName(), [&] {
                 page->setVisible (false);
-                controller (some.size() - 1);
+                arrived (some.size() - 1);
                 dispatch();
                 page->setVisible (true);
             });

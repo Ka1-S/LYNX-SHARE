@@ -1325,6 +1325,11 @@ public:
             }
             for (auto& k : knobs)
             {
+                if (k->onValueChange != nullptr) // (round 192c: what this page's own knob makes of the state is no change from outside)
+                    k->onValueChange = [this, change = k->onValueChange] {
+                        change();
+                        rememberOwn();
+                    };
                 k->getProperties().set (skin::sliderProperty, (juce::int64) accent.getARGB());
                 k->getProperties().set (skin::styleProperty, skin::packStyle (pageStyle, pageArt));
                 const auto* item = itemFor (k->getName());
@@ -1579,10 +1584,7 @@ public:
             else if (instrumentKind == InstrumentKind::transistorbass && index >= tbseq::length) // (a step's note moves its octave)
                 syncKnobs();
             if (layout != nullptr)
-            {
-                rememberOwn();
                 valueMoved (*s);
-            }
         };
         if (ref.index >= 0) // (a Patcher node: no automation target)
         {
@@ -1660,10 +1662,7 @@ public:
         knob->onValueChange = [this, control, s = knob.get()] {
             ref.edit (engine, [control, part = drumPart, v = (float) s->getValue()] (ChannelDef& d) { drumcontrols::setValue (d, *control, v, part); });
             if (layout != nullptr)
-            {
-                rememberOwn();
                 valueMoved (*s);
-            }
         };
         if (ref.index >= 0)
         {
