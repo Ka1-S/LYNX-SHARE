@@ -11546,6 +11546,10 @@ void MainComponent::timerCallback()
     if (linkAlone.update (engine.getLink().isEnabled(), engine.getLink().peers(), juce::Time::getMillisecondCounterHiRes() / 1000.0))
         ui::postNotice ({ tr ("Ableton Link: no other Link app found yet. The other app must be on the same network, and a firewall may be blocking Link (UDP port 20808): allow LYNX SHARE on private networks."), {} }, 12000);
 
+    // round 192a (#572, Linux): the audio threads worked up to the system's limit and run at normal priority for a while
+    if (lynx::rt::takeOverload())
+        ui::postNotice ({ tr ("Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help."), {} }, 12000);
+
     // (lit while the start waits for Link; FL shows its Pause glyph through the count-in too, live check 190iw Q7)
     const auto playing = transport.playing.load() || engine.isLinkWaiting() || (engine.isCountingIn() && layoutStyle == layoutstyle::Style::pattern);
     playButton.setToggleState (playing, juce::dontSendNotification);

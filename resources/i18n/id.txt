@@ -16005,3 +16005,4 @@ countries: id
 "Save again" = "Simpan lagi"
 "Continue without them" = "Lanjutkan tanpa pengaturan itu"
 "Waiting for the settings of {0}..." = "Menunggu pengaturan {0}..."
+"Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help." = "Pemutaran kelebihan beban. Suara bisa terputus-putus, tetapi LYNX SHARE tetap berjalan. Buffer yang lebih besar atau lebih sedikit plugin akan membantu."

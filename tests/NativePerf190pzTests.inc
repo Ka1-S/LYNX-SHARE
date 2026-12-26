@@ -6,6 +6,7 @@
 #include <random>
 
 #include "core/OverloadGuard.h"
+#include "core/RealtimePause.h"
 #include "core/TakeRecording.h"
 
 TEST (nativeperf190pz_overload_guard_never_yields_while_audio_takes_record)
@@ -31,6 +32,29 @@ TEST (nativeperf190pz_overload_guard_never_yields_while_audio_takes_record)
     r.g.setRecordingAudio (false);
     r.run (600.0, 2.0 * GuardRun::budget, true);
     CHECK (r.g.engaged() && r.g.timesEngaged() == 2 && r.g.yieldedMs() > yielded);
+}
+
+// Round 192a (issue #572): the pause after Linux's limit for real-time threads
+TEST (realtime192a_the_pause_grows_when_it_happens_again_soon)
+{
+    lynx::rtlimit::Pause p; // (10 s, twice as long each time, at most 10 minutes; 5 quiet minutes and it starts over)
+    CHECK (! p.active (0.0) && ! p.takeEnd (0.0));
+    CHECK (p.gaveWay (1000.0) == 10000.0);
+    CHECK (p.active (10999.0) && ! p.takeEnd (10999.0));
+    CHECK (! p.active (11000.0) && p.takeEnd (11000.0) && ! p.takeEnd (11001.0));
+    double now = 11000.0, last = 10000.0;
+    for (int i = 0; i < 10; ++i)
+    {
+        now += 200.0;
+        const auto next = p.gaveWay (now);
+        CHECK (next == std::min (600000.0, last * 2.0));
+        last = next;
+        now += next;
+        CHECK (p.takeEnd (now));
+    }
+    CHECK (p.gaveWay (now + 299999.0) == 600000.0);
+    CHECK (p.takeEnd (now + 899999.0));
+    CHECK (p.gaveWay (now + 899999.0 + 300000.0) == 10000.0);
 }
 
 namespace nativeperf190pz

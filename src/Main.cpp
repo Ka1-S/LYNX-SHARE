@@ -5452,7 +5452,7 @@ public:
         if (args.contains ("--qa190rfchild"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
-            // LYNX --qa190rfchild exit|display|xerror|watched|thread|stuck|closed|forked <folder> (round 190rf; --qa190rbtest starts it): a process with the hang
+            // LYNX --qa190rfchild exit|display|xerror|watched|thread|stuck|closed|forked|rtlimit|rtlimit-before <folder> (round 190rf; --qa190rbtest starts it): a process with the hang
             // watch's thread running that ends through exit() ("exit": exit code 3 expected; the static hang watch's
             // destructor called std::terminate before) or whose display connection breaks ("display", Linux: exit code 1
             // through crashguard::watchDisplayConnection, its session file names the lost display)
@@ -5492,6 +5492,8 @@ public:
             }
            #endif
            #if JUCE_LINUX
+            if (mode == "rtlimit" || mode == "rtlimit-before") // (round 192a: tests/round/exitnote192a.sh, with real-time priority)
+                std::_Exit (lynx::rt::timeLimitForTest (mode == "rtlimit"));
             if (mode == "xerror") // (round 192a: an X error with Xlib's own handler back in place, which calls exit (1))
                 if (auto* xlib = dlopen ("libX11.so.6", RTLD_LAZY | RTLD_LOCAL))
                 {

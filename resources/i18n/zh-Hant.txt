@@ -15998,3 +15998,4 @@ countries: tw hk mo
 "Save again" = "再次儲存"
 "Continue without them" = "不儲存這些設定，繼續"
 "Waiting for the settings of {0}..." = "正在等待 {0} 的設定..."
+"Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help." = "播放過載。聲音可能會斷斷續續，但 LYNX SHARE 會繼續執行。加大緩衝區或減少外掛會有幫助。"

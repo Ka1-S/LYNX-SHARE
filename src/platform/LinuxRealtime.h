@@ -25,7 +25,15 @@ enum class Status
 void noteAudioThread (bool deviceThread = true) noexcept;
 
 // Message thread (a timer): promotes the threads noted since the last call. Returns true when something changed.
+// Round 192a (#572): Linux ends a process whose real-time thread works 200 ms without a pause (RLIMIT_RTTIME). Before that,
+// every real-time thread of this process goes to normal priority for ten seconds (longer when it happens again), then gets back
+// what it had. A plugin's own process calls this too (engine/SandboxWorker.cpp).
 bool promotePending();
+// True once after that happened: LYNX's window says that playback was overloaded.
+bool takeOverload();
+// Test: two threads that never pause under that limit, for four seconds. 0: both gave way, each pause longer than the last; 1:
+// not so; 77: no real-time priority to be had here. `guarded` false = as before round 192a (the kernel ends the process)
+int timeLimitForTest (bool guarded);
 
 // The outcome for the device's audio thread (the first thread noted after resetForNewDevice()).
 Status status();

@@ -8,6 +8,7 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 
 #include "core/Denormals.h"
+#include "platform/LinuxRealtime.h"
 #include "platform/NativeEmbed.h"
 #include "platform/PowerThrottling.h"
 #include "engine/OwnActivity.h"
@@ -388,6 +389,11 @@ private:
 class SandboxWorker final : public juce::ChildProcessWorker
 {
 public:
+   #if JUCE_LINUX
+    // round 192a (#572): LYNX's limit for real-time threads holds here too; a plugin that makes one of its own and overruns it
+    // must not end the process
+    SandboxWorker() { limitWatch.startTimer (250); }
+   #endif
     ~SandboxWorker() override { slots.clear(); }
 
     void handleMessageFromCoordinator (const juce::MemoryBlock& data) override
@@ -411,6 +417,10 @@ public:
     }
 
     void send (const juce::ValueTree& message) { sendMessageToCoordinator (encode (message)); }
+
+   #if JUCE_LINUX
+    juce::TimedCallback limitWatch { [] { rt::promotePending(); } };
+   #endif
 
 private:
     void handle (const juce::ValueTree& message)

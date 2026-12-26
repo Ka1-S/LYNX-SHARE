@@ -16002,3 +16002,4 @@ countries: it ch sm
 "Save again" = "Salva di nuovo"
 "Continue without them" = "Continua senza"
 "Waiting for the settings of {0}..." = "In attesa delle impostazioni di {0}..."
+"Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help." = "La riproduzione era in sovraccarico. L'audio può interrompersi, ma LYNX SHARE continua. Aiutano un buffer più grande o meno plugin."

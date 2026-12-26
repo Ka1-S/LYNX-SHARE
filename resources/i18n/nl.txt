@@ -15999,3 +15999,4 @@ countries: nl be
 "Save again" = "Opnieuw opslaan"
 "Continue without them" = "Doorgaan zonder"
 "Waiting for the settings of {0}..." = "Wachten op de instellingen van {0}..."
+"Playback was overloaded. The sound may break up, but LYNX SHARE keeps going. A larger buffer or fewer plugins help." = "Het afspelen was overbelast. Het geluid kan haperen, maar LYNX SHARE gaat door. Een grotere buffer of minder plugins helpen."
