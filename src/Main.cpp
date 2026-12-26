@@ -3057,6 +3057,8 @@ public:
             auto result = pagePlaces192cCheck (log, true);
             if (const auto repeats = pageRepeats192cCheck (log, 500, { 1.0, 1.25, 1.5, 1.75 }); repeats != "OK")
                 result = result == "OK" ? repeats : result + "; " + repeats;
+            if (const auto outside = pageOutside192cCheck (log, true); outside != "OK")
+                result = result == "OK" ? outside : result + "; " + outside;
             juce::File (args[args.indexOf ("--round192cplaces") + 1].unquoted()).replaceWithText (log + "round192cplaces=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();

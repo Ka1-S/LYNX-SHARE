@@ -1,6 +1,7 @@
 """Round 192c: photographs LYNX's window after many partial repaints and after a repaint of the whole window, and compares.
 pages192c_seams.py <LYNX> <folder> <scale>...  Red: more than 4 of 255 between the two (a gradient rounds by where the painted
-area begins), or 500 steps that leave something where one step leaves nothing."""
+area begins), 500 steps that differ from one step by more than 1, or that leave something where
+one step leaves nothing."""
 import os, subprocess, sys, time
 from pathlib import Path
 import numpy as np
@@ -64,15 +65,16 @@ def run(app, out, scale):
             return best
         steps, once, auto = diff("steps", "steps-whole"), diff("one-step", "steps-whole"), diff("automation", "automation-whole")
         still, opened = diff("steps-whole", "steps-whole-again"), diff("opened", "opened-whole")
+        same = diff("steps", "one-step")
         near = np.zeros(once.shape, bool)
         for dx in range(-3, 4):
             for dy in range(-3, 4):
                 near |= np.roll(once > 0, (dy, dx), (0, 1))
         elsewhere = int(((steps > 0) & ~near).sum())
         print(f"{scale} % {page} {p['steps'].shape[1]}x{p['steps'].shape[0]} ({p['knobs']}): 500 steps {steps.max()} at {(steps > 0).sum()} pixels, {elsewhere} of them where one step has none; "
-              f"one step {once.max()} at {(once > 0).sum()}; automation ({p['values']} values shown) {auto.max()} at {(auto > 0).sum()}; whole twice {still.max()}; just opened {opened.max()}"
+              f"one step {once.max()} at {(once > 0).sum()}; 500 against one {same.max()}; automation ({p['values']} values shown) {auto.max()} at {(auto > 0).sum()}; whole twice {still.max()}; just opened {opened.max()}"
               + (f"; THE WINDOW MOVED {moved}" if moved else ""))
-        if max(steps.max(), auto.max(), once.max(), opened.max()) > 4 or still.max() > 0 or elsewhere > 12:
+        if max(steps.max(), auto.max(), once.max(), opened.max()) > 4 or still.max() > 0 or same.max() > 1 or elsewhere > 12:
             bad.append(f"{scale} {page}")
         if int(p["values"]) < 5 or p["steps"].max() - p["steps"].min() < 60:
             bad.append(f"{scale} {page}: nothing was seen")
