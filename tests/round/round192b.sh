@@ -15,6 +15,7 @@ one() { # <name> <app> <switch> <environment...>
 }
 one plain "$APP" round192b LYNX_X=1 || bad=1
 one docked "$APP" round192b LYNX_DOCKED_PLUGINS=1 || bad=1
+one drag-out "$APP" batch334sv LYNX_X=1 || bad=1 # (a file dragged out of LYNX, under the window manager)
 for scale in 125 150 200; do
     for check in issues191c round191m round190znB round192b; do
         one "$check-$scale" "$APP" "$check" "LYNX_UI_SCALE=$scale" || bad=1
