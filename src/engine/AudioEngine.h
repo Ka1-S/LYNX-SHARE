@@ -755,6 +755,7 @@ public:
     // The take files written since LYNX started (or since forgetRecordings), oldest first. UI thread.
     const std::vector<juce::File>& getSessionRecordings() const noexcept { return sessionRecordings; }
     void forgetRecordings (const std::vector<juce::File>& files);
+    void addSessionRecordingForTests (const juce::File& file) { sessionRecordings.push_back (file); }
 
     // --- hardware recording (round 163, docs/analise/REA_rodada163c.md) ---
     // Options › Audio › Recording, saved in <settings>/recording.txt.
@@ -807,6 +808,10 @@ public:
     std::vector<takes::Journal> recoverInterruptedTakes (const std::vector<juce::File>& folders);
     // Puts recovered takes on the Playlist at their recorded positions (undoable). Returns how many were placed.
     int placeRecoveredTakes (const std::vector<takes::Journal>& recovered);
+    // Takes that ended with nothing on the Playlist (round 192e): outside the punch, the pre-roll's start, the recording markers
+    // or a loop region ahead, or without their slot. The files stay; the UI offers placeRecoveredTakes for them.
+    std::vector<takes::Journal> takeKeptTakes() { return std::exchange (keptTakes, {}); }
+    int getProjectCount() const noexcept { return projectCount; } // how many songs were opened in this engine so far (setSong)
     // Leaves them as files only (their journals are removed).
     void forgetInterruptedTakes (const std::vector<takes::Journal>& recovered);
 
@@ -2256,6 +2261,8 @@ private:
     juce::File recordingFolder = defaultRecordingFolder();
     juce::String recordingStem;
     std::vector<juce::File> sessionRecordings;
+    std::vector<takes::Journal> keptTakes; // (takeKeptTakes)
+    int projectCount = 0;
     juce::TimeSliceThread recordThread { "LYNX recording" };
     RecordingNotice recordingNotice;
     void notify (InputIssue issue, int track = 0, const juce::String& detail = {});

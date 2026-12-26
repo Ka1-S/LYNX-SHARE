@@ -10203,6 +10203,8 @@ void MainComponent::changeListenerCallback (juce::ChangeBroadcaster*)
     if (const auto notice = engine.takeRecordingNotice(); notice.issue != AudioEngine::InputIssue::none && persistent)
         if (! explainRecordingFailure (notice)) // (round 191s: a take the system did not let LYNX write says why)
             mixerinput::explain (notice);
+    if (const auto kept = engine.takeKeptTakes(); (! kept.empty() && persistent) || (! keptTakes.empty() && keptTakesProject != engine.getProjectCount()))
+        offerKeptTakes (kept);
     // issue #538 (round 191n): the Clip-launch and Simple layouts' note take says which track's new clip has it
     if (const auto take = engine.takeEndedTrackTake(); take.track >= 0 && take.pattern >= 0 && persistent)
         ui::postHint ({ tr ("Notes recorded into a new clip on {0}", { utf8text::toJuce (trackclips::trackLabel (engine.getSong(), take.track)) }), {}, false, false },
@@ -12951,6 +12953,56 @@ void MainComponent::checkInterruptedTakes()
                             }
                         }),
                         true);
+}
+
+// Round 192e: recordings that ended with nothing on the Playlist (AudioEngine::takeKeptTakes): their files are there. One message
+// for all of them, there until it is answered or closed: whoever records often stands away from the screen.
+void MainComponent::offerKeptTakes (const std::vector<takes::Journal>& kept)
+{
+    if (std::exchange (keptTakesProject, engine.getProjectCount()) != engine.getProjectCount())
+        keptTakes.clear(); // (another project was opened)
+    keptTakes.insert (keptTakes.end(), kept.begin(), kept.end());
+    // (deleted meanwhile, or answered with Keep or Delete when the project was to be closed)
+    const auto& mine = engine.getSessionRecordings();
+    keptTakes.erase (std::remove_if (keptTakes.begin(), keptTakes.end(), [&mine] (const takes::Journal& j) {
+                         const juce::File file (utf8text::toJuce (j.wav));
+                         return ! file.existsAsFile() || std::find (mine.begin(), mine.end(), file) == mine.end();
+                     }), keptTakes.end());
+    if (keptTakes.empty())
+    {
+        ui::dismiss ("recording.kept");
+        return;
+    }
+    juce::StringArray names;
+    for (std::size_t i = 0; i < keptTakes.size() && i < 3; ++i)
+        names.add (juce::File (utf8text::toJuce (keptTakes[i].wav)).getFileName());
+    if (keptTakes.size() > 3)
+        names.add (tr ("...and {0} more", { juce::String ((int) keptTakes.size() - 3) }));
+    const auto one = keptTakes.size() == 1;
+    const juce::Component::SafePointer<MainComponent> safe (this);
+    ui::Notice notice;
+    notice.kind = ui::Notice::Kind::problem;
+    notice.id = "recording.kept";
+    notice.holdMs = -1;
+    notice.text = one ? tr ("The recording is kept, but it isn't on the Playlist") : tr ("Recordings kept, but not on the Playlist: {0}", { juce::String ((int) keptTakes.size()) });
+    notice.detail = one ? tr ("It lies outside the part that recording was set to keep: {0}", { names[0] }) : names.joinIntoString (", ");
+    notice.actionText = one ? tr ("Put it on the Playlist") : tr ("Put them on the Playlist");
+    notice.action = [safe] {
+        if (safe != nullptr)
+            if (const auto takes = std::exchange (safe->keptTakes, {}); safe->keptTakesProject == safe->engine.getProjectCount())
+                safe->engine.placeRecoveredTakes (takes);
+    };
+    notice.secondText = tr ("Show in folder");
+    notice.second = [safe, file = juce::File (utf8text::toJuce (keptTakes.back().wav))] {
+        file.revealToUser();
+        if (safe != nullptr) // (that was not the answer yet)
+            safe->offerKeptTakes ({});
+    };
+    notice.dismissed = [safe] {
+        if (safe != nullptr)
+            safe->keptTakes.clear();
+    };
+    ui::notify (std::move (notice));
 }
 
 void MainComponent::checkPreviousSession (juce::Time sessionStart)

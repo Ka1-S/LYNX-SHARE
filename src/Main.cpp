@@ -3167,6 +3167,13 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--keeptakes192etest")) // round 192e: a recording that ends with nothing on the Playlist (src/KeepTakes192eCheck.inc)
+        {
+            const auto i = args.indexOf ("--keeptakes192etest");
+            setApplicationReturnValue (keepTakes192e (juce::File (args[i + 1].unquoted()), args.size() > i + 2 ? args[i + 2].unquoted() : juce::String()) ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--looptakes192etest")) // round 192e: recording in a loop, against the base app (src/LoopTakes192eCheck.inc)
         {
             setApplicationReturnValue (loopTakes192e (juce::File (args[args.indexOf ("--looptakes192etest") + 1].unquoted())) ? 0 : 1);
@@ -25691,6 +25698,7 @@ private:
     }
 
 #include "LoopTakes192eCheck.inc" // round 192e: recording in a loop with the selection made before it
+#include "KeepTakes192eCheck.inc" // round 192e: a recording that ends with nothing on the Playlist keeps its file
 
     // --renderaheadtest (round 190gq): see the command line above
     void runRenderAheadTest (const juce::File& report, const juce::StringArray& projects, int block, double seconds)
