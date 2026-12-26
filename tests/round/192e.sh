@@ -4,7 +4,8 @@
 set -uo pipefail
 one() {
     LYNX_SCROLLCHECK_DUMP="$OUT/dump-$2" timeout 1200 "$1" --issues192etest "$OUT/$2.txt" "$OUT/$2"; echo "$2 exit $?"
-    timeout 1200 "$1" --round191utest "$OUT/$2-191u.txt"; echo "$2 191u exit $?"
+    # (docked plugin windows are Windows' default; here they are asked for)
+    LYNX_DOCKED_PLUGINS=1 timeout 1200 "$1" --round191utest "$OUT/$2-191u.txt"; echo "$2 191u exit $?"
 }
 one "$APP" head
 [[ -z "${BASE_APP:-}" ]] || one "$BASE_APP" base
