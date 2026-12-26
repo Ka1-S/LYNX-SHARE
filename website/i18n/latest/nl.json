@@ -2,5 +2,6 @@
 "u.0.1.35.1.t": "Windows tekent het venster van 0.1.35 weer op de juiste grootte",
 "u.0.1.35.1.s": "LYNX SHARE 0.1.35.1 verhelpt één fout van 0.1.35 op Windows: de werkbalk, de Browser, de Playlist en andere panelen konden 6 tot 28 % te groot worden getekend, zodat een klik een andere knop raakte dan je zag. Verder is er niets veranderd; macOS en Linux hadden hier geen last van.",
 "u.0.1.35.1.f0": "Windows: panelen worden weer op hun eigen grootte getekend en klikken raken de knop die je ziet.",
-"u.0.1.35.1.f1": "De LYNX-plug-ins op Windows: hun vensters houden de juiste grootte na een formaatwijziging. Download het plug-inpakket opnieuw."
+"u.0.1.35.1.f1": "De LYNX-plug-ins op Windows: hun vensters houden de juiste grootte na een formaatwijziging. Download het plug-inpakket opnieuw.",
+"u.0.1.35.1.f2": "<strong>Bijwerken vanaf 0.1.35 op Windows:</strong> ook de updatebalk is daar afgesneden. Download het installatieprogramma en voer het uit over 0.1.35 heen. Of druk in LYNX op Ctrl+, (komma), typ GPU, vink <em>Tekenen met de GPU (Direct2D)</em> uit en klik op <em>Bijwerken</em>; vink het vakje daarna weer aan. Zie je de update niet, dan heeft een klik in de afgesneden balk misschien <em>Deze versie overslaan</em> geraakt: gebruik het installatieprogramma, of vink het vakje uit en kies <em>Help › Controleren op updates...</em>"
 }
