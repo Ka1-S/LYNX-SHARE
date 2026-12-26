@@ -1740,7 +1740,98 @@
             result = repeats;
         if (const auto outside = pageOutside192cCheck (log, false); outside != "OK" && result == "OK")
             result = outside;
+        if (const auto outlines = outlines192cCheck (log); outlines != "OK" && result == "OK")
+            result = outlines;
         return result;
+    }
+
+    // Windows (JUCE fix 710): an outline whose rectangle lies just outside the painted area, but whose line reaches into it, is drawn
+    // there as in a whole paint. Every kind of outline in Direct2D, at a display's scales, the area ending in the first and the second
+    // row or column that the line touches, on each side
+    juce::String outlines192cCheck (juce::String& log)
+    {
+       #if JUCE_WINDOWS
+        enum { rounded, ellipse, rectangle, path, line, kinds };
+        static const char* const names[] = { "rounded rectangle", "ellipse", "rectangle", "stroked path", "line" };
+        int off[kinds] = {}, wrong[kinds] = {}, tried = 0;
+        juce::String first[kinds];
+        bool direct = true;
+        for (const auto scale : { 1.0f, 1.25f, 1.5f, 1.75f })
+            for (const auto thick : { 1.0f, 3.0f })
+                for (const auto shift : { 0.0f, 0.25f, 0.5f, 0.84f })
+                    for (int kind = 0; kind < kinds; ++kind)
+                    {
+                        const juce::Rectangle<float> r (20.0f + shift, 20.0f + shift, 30.0f, 24.0f);
+                        const auto size = (int) std::ceil (70.0f * scale);
+                        const auto draw = [&] (const juce::Rectangle<int>* area) {
+                            juce::Image image (juce::Image::ARGB, size, size, true, juce::NativeImageType());
+                            {
+                                juce::Graphics g (image);
+                                direct = direct && juce::String (typeid (g.getInternalContext()).name()).contains ("Direct2D");
+                                if (area != nullptr)
+                                    g.reduceClipRegion (*area);
+                                if (scale > 1.0f)
+                                    g.addTransform (juce::AffineTransform::scale (scale));
+                                g.setColour (juce::Colours::white);
+                                if (kind == rounded)
+                                    g.drawRoundedRectangle (r, 4.0f, thick);
+                                else if (kind == ellipse)
+                                    g.drawEllipse (r, thick);
+                                else if (kind == rectangle)
+                                    g.drawRect (r, thick);
+                                else if (kind == line) // (all four sides)
+                                    for (const auto& side : { juce::Line<float> (r.getTopLeft(), r.getTopRight()), juce::Line<float> (r.getBottomLeft(), r.getBottomRight()),
+                                                              juce::Line<float> (r.getTopLeft(), r.getBottomLeft()), juce::Line<float> (r.getTopRight(), r.getBottomRight()) })
+                                        g.drawLine (side, thick);
+                                else
+                                {
+                                    juce::Path p;
+                                    p.addRoundedRectangle (r, 4.0f);
+                                    g.strokePath (p, juce::PathStrokeType (thick));
+                                }
+                            }
+                            return image;
+                        };
+                        const auto whole = draw (nullptr);
+                        const auto reach = kind == rectangle ? r : r.expanded (thick * 0.5f); // (a rectangle's line lies inside it)
+                        const auto left = (int) std::floor (reach.getX() * scale), top = (int) std::floor (reach.getY() * scale), right = (int) std::ceil (reach.getRight() * scale),
+                                   bottom = (int) std::ceil (reach.getBottom() * scale);
+                        for (int in = 1; in <= 2; ++in)
+                            for (const auto& area : { juce::Rectangle<int> (0, 0, size, top + in), juce::Rectangle<int> (0, 0, left + in, size),
+                                                      juce::Rectangle<int> (0, bottom - in, size, size - bottom + in), juce::Rectangle<int> (right - in, 0, size - right + in, size) })
+                            {
+                                ++tried;
+                                const auto part = draw (&area);
+                                const juce::Image::BitmapData a (part, juce::Image::BitmapData::readOnly), b (whole, juce::Image::BitmapData::readOnly);
+                                int most = 0;
+                                for (int y = area.getY(); y < area.getBottom(); ++y)
+                                    for (int x = area.getX(); x < area.getRight(); ++x)
+                                        most = juce::jmax (most, std::abs ((int) a.getPixelColour (x, y).getAlpha() - (int) b.getPixelColour (x, y).getAlpha()));
+                                if (most > 1)
+                                {
+                                    ++wrong[kind];
+                                    off[kind] = juce::jmax (off[kind], most);
+                                    if (first[kind].isEmpty())
+                                        first[kind] = ", first at " + juce::String (juce::roundToInt (scale * 100.0f)) + " %, line " + juce::String (thick) + ", at " + juce::String (r.getX()) + ", area " + area.toString();
+                                }
+                            }
+                    }
+        if (! direct)
+        {
+            log << "     19 not run: pictures are not drawn with Direct2D here\n";
+            return "OK";
+        }
+        bool ok = true; // (JUCE counts one pixel around a line of any thickness: a thick one still loses some, not fixed; told, not judged)
+        for (int kind = 0; kind < kinds; ++kind)
+        {
+            ok = ok && (wrong[kind] == 0 || kind == line);
+            log << (wrong[kind] == 0 ? "ok   " : kind == line ? "told " : "FAIL ") << "19 Direct2D, " << names[kind] << ": " << wrong[kind] << " of " << tried / kinds << " partial paints lose some of its line, up to " << off[kind] << " of 255" << first[kind] << "\n";
+        }
+        return ok ? "OK" : "ERROR 19 an outline is missing at the edge of a partial paint";
+       #else
+        juce::ignoreUnused (log);
+        return "OK";
+       #endif
     }
 
     // Every built-in instrument's channel window docked in a LYNX of 1000 x 700 and of 1400 x 860 (the Pattern layout's room for
