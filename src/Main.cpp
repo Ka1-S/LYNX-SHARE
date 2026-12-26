@@ -548,6 +548,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "ui/WindowOwner.h"
 #include "engine/SandboxBuses.h" // (round 190wp: the selftest of #478's guard, src/Bugs190wpCheck.inc)
 #include "ui/PluginKeysTest.h"
+#include "ui/Lv2WindowTest.h"
 #include "ui/ZOrder191Test.h"
 #include "ui/Toolbar.h"
 #include "ui/ToolWindow.h"
@@ -5862,6 +5863,38 @@ public:
                 if (args[k].containsOnly ("0123456789"))
                     seconds = args[k].getIntValue();
             runPlugWinTest (args[i + 1].unquoted(), args[i + 2].unquoted(), only, seconds);
+            return;
+            wentOn = true; }))
+                return;
+        }
+
+        if (args.contains ("--lv2windowtest"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --lv2windowtest plugin.lv2 report.txt [pictures folder]: issue #567 (round 192a), ui/Lv2WindowTest.h
+            const auto i = args.indexOf ("--lv2windowtest");
+            const auto shots = i + 3 < args.size() && ! args[i + 3].startsWith ("--") ? juce::File (args[i + 3].unquoted()) : juce::File();
+            lynx::runLv2WindowTest (args[i + 1].unquoted(), args[i + 2].unquoted(), shots, &lookAndFeel, [this] (bool ok) {
+                setApplicationReturnValue (ok ? 0 : 1);
+                quit();
+            });
+            return;
+            wentOn = true; }))
+                return;
+        }
+
+        if (args.contains ("--viewsizetest"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --viewsizetest report.txt plugin...: issue #567 (round 192a), ui/Lv2WindowTest.h
+            const auto i = args.indexOf ("--viewsizetest");
+            juce::StringArray plugins;
+            for (int k = i + 2; k < args.size() && ! args[k].startsWith ("--"); ++k)
+                plugins.add (args[k].unquoted());
+            lynx::runViewSizeTest (plugins, args[i + 1].unquoted(), &lookAndFeel, [this] (bool ok) {
+                setApplicationReturnValue (ok ? 0 : 1);
+                quit();
+            });
             return;
             wentOn = true; }))
                 return;

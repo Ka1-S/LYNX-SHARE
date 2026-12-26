@@ -10,6 +10,11 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef LYNX_TEST_VIEW
+ #include "lynx_test_view.h"
+static TestView view; /* (LYNX --viewsizetest: a view that chooses its size and asks the host for it, see lynx_test_view.h; one instance) */
+static int view_w = 240, view_h = 120;
+#endif
 
 #ifdef _WIN32
  #define EXPORT __declspec (dllexport)
@@ -54,6 +59,9 @@ typedef struct
  #define PLUGIN_ID 0x4C585343 /* 'LXSC' */
 #endif
 
+#ifdef LYNX_TEST_VIEW
+static HostCallback view_host;
+#endif
 static intptr_t dispatch (Effect* e, int32_t op, int32_t index, intptr_t value, void* ptr, float opt)
 {
     (void) value, (void) opt;
@@ -75,6 +83,29 @@ static intptr_t dispatch (Effect* e, int32_t op, int32_t index, intptr_t value, 
             if (e->user != 0) DestroyWindow ((HWND) e->user);
             e->user = 0;
             return 0;
+#endif
+#ifdef LYNX_TEST_VIEW
+        case 13:                                                       /* editGetRect */
+        {
+            static short rect[4];
+            rect[2] = (short) view_h;
+            rect[3] = (short) view_w;
+            *(short**) ptr = rect;
+            return 1;
+        }
+        case 14: return view_open (&view, (unsigned long) (uintptr_t) ptr, view_w, view_h); /* editOpen */
+        case 15: view_close (&view); view_w = 240; view_h = 120; return 0; /* editClose */
+        case 19:                                                       /* editIdle */
+        {
+            int w = 0, h = 0;
+            if (view_asked (&view, &w, &h))
+            {
+                view_w = w; view_h = h;
+                view_size (&view, w, h);
+                view_host (e, 15, w, h, 0, 0.0f);                      /* audioMasterSizeWindow */
+            }
+            return 0;
+        }
 #endif
         case 33:                                                       /* getInputProperties */
         case 34:                                                       /* getOutputProperties */
@@ -125,6 +156,10 @@ EXPORT Effect* VSTPluginMain (HostCallback host)
     e->flags = 1 << 4;                                                 /* replacing */
 #ifdef _WIN32
     e->flags |= 1;                                                     /* has editor */
+#endif
+#ifdef LYNX_TEST_VIEW
+    e->flags |= 1;
+    view_host = host;
 #endif
     e->object = e;
     e->uniqueId = PLUGIN_ID;
