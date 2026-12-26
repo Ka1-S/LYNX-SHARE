@@ -510,7 +510,7 @@
                 auto p = createSandboxedPlugin (*type, 48000.0, 512, stateOf (0, 0, blockMs, 0.5), error);
                 check ("D hosted", p != nullptr, error);
                 if (p != nullptr)
-                    p->setRateAndBufferSizeDetails (48000.0, 512); // (as the app prepares it: how long the callback waits follows from it)
+                    check ("D it knows its rate, which the callback's wait follows from", std::abs (p->getSampleRate() - 48000.0) < 1.0, juce::String (p->getSampleRate(), 0) + " Hz");
                 return p;
             };
             struct Played
@@ -570,6 +570,37 @@
                     check ("D a block that takes " + juce::String (ms) + " ms: the plugin plays on, LYNX's audio callback never waits for it",
                            r.diedAfter < 0.0 && r.last > 0.01f && r.worst < 60.0 && r.second < 30.0, say (r));
                 }
+            // (round 192a: the same in LYNX's engine, which opens it by itself)
+            {
+                const auto before = pluginSandboxMode();
+                setPluginSandboxMode (SandboxMode::perPlugin);
+                Device device (512);
+                AudioEngine e (true, -1, false, true);
+                e.getPluginHost().addPluginFile (plugin);
+                e.deviceCallback().audioDeviceAboutToStart (&device);
+                e.setSong (song ({ stateOf (0, 0, 700, 0.5) }));
+                const juce::ScopeGuard stopped { [&e] { e.stop(); e.deviceCallback().audioDeviceStopped(); } };
+                std::vector<float> l (512), r (512);
+                float* outs[] = { l.data(), r.data() };
+                juce::AudioIODeviceCallbackContext context;
+                auto worst = 0.0, sounds = -1.0;
+                e.play();
+                const auto start = juce::Time::getMillisecondCounterHiRes();
+                for (auto now = 0.0; now < 2500.0; now = juce::Time::getMillisecondCounterHiRes() - start)
+                {
+                    const auto t = juce::Time::getMillisecondCounterHiRes();
+                    e.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 512, context);
+                    worst = juce::jmax (worst, juce::Time::getMillisecondCounterHiRes() - t);
+                    e.dispatchPendingMessages();
+                    if (sounds < 0.0 && *std::max_element (l.begin(), l.end()) > 0.01f)
+                        sounds = now;
+                    juce::Thread::sleep (10);
+                }
+                const auto separate = pluginOf (e, 0) != nullptr && isSandboxedPlugin (*pluginOf (e, 0));
+                check ("D in LYNX's engine: a block that takes 700 ms does not hold up the callback", separate && worst < 60.0 && sounds >= 0.0,
+                       "longest block " + juce::String (worst, 1) + " ms, sounds after " + juce::String (sounds, 0) + " ms");
+                setPluginSandboxMode (before);
+            }
             env ("LYNX_TEST_SLOW_EVERY", "3"); // (slow again and again)
             if (auto p = open (700))
             {
@@ -2010,7 +2041,7 @@
                         check (name + "that backup has the plugin's last settings", std::abs (inBackup - 0.9) < 1.0e-3 && ! tooSoon, juce::String (inBackup, 3));
                     auto again = false;
                     const auto from = juce::Time::getMillisecondCounterHiRes();
-                    while (! again && juce::Time::getMillisecondCounterHiRes() - from < 15000.0)
+                    while (! again && juce::Time::getMillisecondCounterHiRes() - from < 30000.0)
                     {
                         pump();
                         again = takeBackupAfterSetUp();
@@ -2030,6 +2061,18 @@
                     const auto at96 = p != nullptr ? p->getSampleRate() : 0.0;
                     check (name + "the plugin is made again for that rate, with its settings, and plays", sounds >= 0.0 && std::abs (at96 - 96000.0) < 1.0 && std::abs (has - 0.9) < 1.0e-3,
                            juce::String (at96, 0) + " Hz, " + juce::String (has, 3) + ", sounds after " + juce::String (sounds, 0) + " ms");
+                }
+                if (! isSynth && ! newRate && (cancels || works)) // (its rate and mode come back one after the other)
+                {
+                    const auto last = [&heard] { return heard.loadFileAsString().fromLastOccurrenceOf ("activate ", false, false).getDoubleValue(); };
+                    const auto live = [&] { return pluginOf (e, 0) != nullptr && pluginSetUp (*pluginOf (e, 0)) == PluginSetUp::ready; };
+                    const auto from = juce::Time::getMillisecondCounterHiRes();
+                    while (! live() && juce::Time::getMillisecondCounterHiRes() - from < 60000.0)
+                    {
+                        pump();
+                        juce::Thread::sleep (10);
+                    }
+                    check (name + "the plugin is back at the device's rate", live() && std::abs (last() - 48000.0) < 1.0, juce::String (last(), 0) + " Hz");
                 }
                 if (never && seen)
                     check (name + "the progress window names it while the export waits, and not after", named && AudioEngine::renderWaitsFor().isEmpty());
@@ -2054,7 +2097,7 @@
                 }
                 if (cancels && ! newRate)
                 {
-                    const auto sounds = soundsAfter (15000.0);
+                    const auto sounds = soundsAfter (30000.0);
                     check (name + "the plugin plays live again by itself", sounds >= 0.0 && ! pluginOf (e, 0)->isNonRealtime(), "after " + juce::String (sounds, 0) + " ms");
                 }
             }

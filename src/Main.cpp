@@ -22741,8 +22741,7 @@ private:
             if (remote != nullptr)
             {
                 auto& proxy = *remote;
-                // (round 192a: as the app prepares it. How long a block waits follows from the rate; without one the test
-                // measured 500 ms, a wait the app never has)
+                // (round 192a: as an export prepares it)
                 proxy.setRateAndBufferSizeDetails (48000.0, 512);
                 proxy.prepareToPlay (48000.0, 512);
                 TestVoice voice (std::move (remote));

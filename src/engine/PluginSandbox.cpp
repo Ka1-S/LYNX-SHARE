@@ -2322,6 +2322,9 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
     }
     session->setLastState (lynx::utf8text::toJuce (stateBase64)); // (round 192a: kept when the plugin gives none back)
     auto remote = std::make_unique<RemotePlugin> (std::move (session), description, info, bridged32);
+    // round 192a: the stand-in knows the rate the plugin was opened at. It said 0 Hz until an export changed the rate: the plugin
+    // then stayed at the export's rate and played out of tune, and a late block was waited for up to 500 ms, not a block and a half
+    remote->setRateAndBufferSizeDetails (sampleRate, blockSize);
     remote->openedAt (sampleRate);
     trace ("parent: proxy ready");
     return remote;
