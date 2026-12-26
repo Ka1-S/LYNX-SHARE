@@ -978,7 +978,8 @@
                     });
                 }
             }
-            log << "info L lit buttons with a text: " << litTexts << ", below 4.5:1: " << faint.size() << (faint.isEmpty() ? juce::String() : ": " + faint.joinIntoString ("; ")) << "\n";
+            check ("L a lit button's text has a contrast of 4.5:1", faint.isEmpty() && litTexts > 60,
+                   juce::String (litTexts) + " texts" + (faint.isEmpty() ? juce::String() : ", " + juce::String (faint.size()) + " below: " + faint.joinIntoString ("; ")));
             check ("M every button's text is inside it, not cut at the top or bottom", cut.isEmpty() && buttonTexts > 100, juce::String (buttonTexts) + " texts" + (cut.isEmpty() ? juce::String() : ": " + cut.joinIntoString ("; ")));
             check ("N Toxic Biohazard's emblem leaves the knobs free", covered.isEmpty() && knobsSeen > 40, juce::String (knobsSeen) + " knobs" + (covered.isEmpty() ? juce::String() : ": " + covered.joinIntoString (", ")));
         }

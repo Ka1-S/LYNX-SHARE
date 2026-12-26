@@ -2419,7 +2419,7 @@ public:
                         {
                             const auto cell = tabCell (item, o, (int) labels.size()).reduced (1.5f * f, 2.0f * f);
                             skin::button (g, cell, o == page, false, accent, radius::sm * f);
-                            g.setColour (o == page ? colour::onAccent : colour::textSecondary);
+                            g.setColour (o == page ? skin::litText (accent) : colour::textSecondary);
                             // (round 190zp-a, text-fit gate: GMS's "Cr…" / "Fla…": the 7 px floor before any "…")
                             ui::drawFittingText (g, choiceShown190zz (item, labels, o), cell.reduced (2.0f * f, 0.0f), juce::Justification::centred,
                                                  font (juce::jmax (8.0f, juce::jmin (11.0f * f, cell.getHeight() * 0.62f)), true), 7.0f);
@@ -2433,7 +2433,7 @@ public:
                         {
                             const auto cell = tabCell (item, o, (int) labels.size()).reduced (1.5f * f, 2.0f * f);
                             skin::button (g, cell, o == chosen, false, accent, radius::sm * f);
-                            g.setColour (o == chosen ? colour::onAccent : colour::textSecondary);
+                            g.setColour (o == chosen ? skin::litText (accent) : colour::textSecondary);
                             // (round 190zp-a, text-fit gate: GMS's "Cr…" / "Fla…": the 7 px floor before any "…")
                             ui::drawFittingText (g, choiceShown190zz (item, labels, o), cell.reduced (2.0f * f, 0.0f), juce::Justification::centred,
                                                  font (juce::jmax (8.0f, juce::jmin (11.0f * f, cell.getHeight() * 0.62f)), true), 7.0f);
@@ -2527,7 +2527,7 @@ public:
                         {
                             const auto cell = optionButton (item, o, (int) labels.size(), optionFont.getHeight());
                             skin::button (g, cell, o == chosen, false, accent, radius::md * f);
-                            g.setColour (o == chosen ? accent.brighter (0.5f) : colour::textSecondary);
+                            g.setColour (o == chosen ? skin::litText (accent) : colour::textSecondary);
                             if (item.columns > 0)
                                 drawShape (g, cell.reduced (cell.getWidth() * 0.22f, cell.getHeight() * 0.3f), labels[(std::size_t) o]);
                             else // (round 190zj: shrinks to 7 px before any "…")
@@ -2553,7 +2553,7 @@ public:
                             const auto keyFont = font (juce::jmax (8.0f, 11.0f * f), true);
                             const auto box = buttonIn (r, keyFont.getHeight());
                             skin::button (g, box, on, false, accent, radius::md * f);
-                            g.setColour (on ? colour::onAccent : colour::textSecondary);
+                            g.setColour (on ? skin::litText (accent) : colour::textSecondary);
                             const auto keyText = item.label != nullptr ? juce::String (item.label) : juce::String();
                             const auto room = juce::jmin (keyFont.getHeight(), juce::jmax (7.0f, box.getHeight() * textShare)); // (round 192b: nor higher than the button)
                             const auto h = fittedHeight (keyText, keyFont.withHeight (room), box.getWidth(), juce::jmin (room, juce::jmax (7.0f, 7.0f * f))); // (round 190zj: whole, 7 px floor)
@@ -2804,7 +2804,7 @@ public:
             const auto keyValue = drumaxxParam (def.pluginState, 44 * pad + 4);
             const auto key = std::isfinite (keyValue) ? (int) keyValue : -1;
             skin::button (g, r.reduced (2.0f * f), pad == drumPart, false, accent, radius::md * f);
-            g.setColour (pad == drumPart ? colour::onAccent : colour::textSecondary);
+            g.setColour (pad == drumPart ? skin::litText (accent) : colour::textSecondary);
             g.setFont (font (juce::jmax (8.0f, 10.0f * f), true));
             g.drawFittedText (juce::String (pad + 1) + "\n" + (key >= 0 && key < 128 ? keyName (key) : juce::String()), r.toNearestInt(),
                               juce::Justification::centred, 2, 1.0f);
@@ -3626,7 +3626,7 @@ private:
             {
                 const auto cell = transistorBassRowButton (r, i);
                 skin::button (g, cell, i == 1 && bank->edited, false, accent, radius::sm * f);
-                g.setColour (colour::textPrimary);
+                g.setColour (i == 1 && bank->edited ? skin::litText (accent) : colour::textPrimary);
                 g.setFont (font (juce::jmax (8.0f, 10.0f * f), true));
                 lynx::textcache::drawFittedText (g, (i == 0 ? tr ("Read") : tr ("Write")).toUpperCase(), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f); // (FL: READ / WRITE)
             }
