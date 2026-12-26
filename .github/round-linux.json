@@ -1,0 +1,10 @@
+{
+ "checks": [
+  "selftest",
+  "tests/round/valign192f.sh"
+ ],
+ "suite": "textfit",
+ "base": "",
+ "targets": "",
+ "minutes": 90
+}
