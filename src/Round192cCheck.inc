@@ -1786,8 +1786,8 @@
             entries.push_back ({ label, c });
         }
         for (const auto& e : generators::entries (lister))
-            if (e.kind != InstrumentKind::plugin && e.kind != InstrumentKind::sampler && e.kind != InstrumentKind::directwave)
-                entries.push_back ({ e.label, e.make() });
+            if (const juce::String label (e.label); e.kind != InstrumentKind::plugin && label != "Sampler" && label != "DirectWave")
+                entries.push_back ({ label, e.make() });
         for (const auto& entry : entries)
         {
             const auto& channel = entry.channel;
