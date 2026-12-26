@@ -48,7 +48,7 @@ TEST (cleanstart192a_what_a_cut_ends)
             return last;
         };
         instrument->noteOn (60, 0.8f);
-        const auto before = render (10);
+        const auto before = render (kind == K::hat ? 2 : 10); // (a hat is over within 0.1 s)
         instrument->cut();
         const auto after = render (30); // (0.3 s, as startFromSilence waits)
         if (before < 1.0e-4f)
