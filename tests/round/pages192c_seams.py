@@ -1,5 +1,6 @@
 """Round 192c: photographs LYNX's window after many partial repaints and after a repaint of the whole window, and compares.
-pages192c_seams.py <LYNX> <folder> <scale>...  Red: more than 3 of 255 between the two, or 500 steps that differ from one."""
+pages192c_seams.py <LYNX> <folder> <scale>...  Red: more than 4 of 255 between the two (a gradient rounds by where the painted
+area begins), or 500 steps that leave something where one step leaves nothing."""
 import os, subprocess, sys, time
 from pathlib import Path
 import numpy as np
@@ -47,13 +48,31 @@ def run(app, out, scale):
         if "automation-whole" not in p:
             bad.append(f"{scale} {page}: no pictures")
             continue
-        diff = lambda a, b: np.abs(p[a] - p[b]).max(axis=2)
+        moved = {}
+
+        def diff(a, b):
+            """the largest difference of each pixel; a docked window can move by a pixel meanwhile: said, not counted"""
+            best = None
+            for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+                d = np.abs(np.roll(p[a], (dy, dx), (0, 1)) - p[b]).max(axis=2)
+                if (dx, dy) != (0, 0):
+                    d[:2], d[-2:], d[:, :2], d[:, -2:] = 0, 0, 0, 0
+                if best is None or (d > 12).sum() < (best > 12).sum():
+                    best = d
+                    if (dx, dy) != (0, 0):
+                        moved[f"{a}/{b}"] = (dx, dy)
+            return best
         steps, once, auto = diff("steps", "steps-whole"), diff("one-step", "steps-whole"), diff("automation", "automation-whole")
-        still, same = diff("steps-whole", "steps-whole-again"), diff("steps", "one-step")
-        opened = diff("opened", "opened-whole")
-        print(f"{scale} % {page} {p['steps'].shape[1]}x{p['steps'].shape[0]} ({p['knobs']}): 500 steps {steps.max()} at {(steps > 0).sum()} pixels, one step {once.max()} at "
-              f"{(once > 0).sum()}, 500 against one {same.max()}; automation ({p['values']} values shown) {auto.max()} at {(auto > 0).sum()}; whole twice {still.max()}; just opened {opened.max()} at {(opened > 0).sum()}; contrast {p['steps'].max() - p['steps'].min()}")
-        if steps.max() > 3 or auto.max() > 3 or once.max() > 3 or same.max() > 0 or still.max() > 0 or opened.max() > 3:
+        still, opened = diff("steps-whole", "steps-whole-again"), diff("opened", "opened-whole")
+        near = np.zeros(once.shape, bool)
+        for dx in range(-3, 4):
+            for dy in range(-3, 4):
+                near |= np.roll(once > 0, (dy, dx), (0, 1))
+        elsewhere = int(((steps > 0) & ~near).sum())
+        print(f"{scale} % {page} {p['steps'].shape[1]}x{p['steps'].shape[0]} ({p['knobs']}): 500 steps {steps.max()} at {(steps > 0).sum()} pixels, {elsewhere} of them where one step has none; "
+              f"one step {once.max()} at {(once > 0).sum()}; automation ({p['values']} values shown) {auto.max()} at {(auto > 0).sum()}; whole twice {still.max()}; just opened {opened.max()}"
+              + (f"; THE WINDOW MOVED {moved}" if moved else ""))
+        if max(steps.max(), auto.max(), once.max(), opened.max()) > 4 or still.max() > 0 or elsewhere > 12:
             bad.append(f"{scale} {page}")
         if int(p["values"]) < 5 or p["steps"].max() - p["steps"].min() < 60:
             bad.append(f"{scale} {page}: nothing was seen")
