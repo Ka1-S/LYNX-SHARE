@@ -1044,11 +1044,12 @@ private:
     void rotateBackups (const juce::String& stem);
     // round 190zu-C: the same for any thread (a save's worker rotates after its copy: the deletions waited on the disk's
     // journal behind the project's write when they ran on the message thread)
-    static void rotateBackupsIn (const juce::File& folder, const juce::String& stem, int keep);
+    // `justWritten` (round 192b): the copy it follows, the newest whatever its time says
+    static void rotateBackupsIn (const juce::File& folder, const juce::String& stem, int keep, const juce::String& justWritten = {});
 public:
     // Round 190xd (audit W6 J-saveSafety): deletes the hidden ".<stem>_temp<hex>.lynx" files a save cut short left in
-    // `folder` (stem "" = any project's; safety::isStaleSaveTemp) that are older than this session's start (a save running
-    // now, here or in another LYNX window, is newer). On open (beside the project) and in the backup rotation (the backup
+    // `folder` (stem "" = any project's; safety::isStaleSaveTemp) that are over an hour older than this session's start (not
+    // a save that runs now, here or in another LYNX window). On open (beside the project) and in the backup rotation (the backup
     // folder). Returns how many went.
     static int sweepSaveTemps (const juce::File& folder, const juce::String& stem);
 private:
