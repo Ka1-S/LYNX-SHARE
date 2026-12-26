@@ -210,6 +210,50 @@
         }
         check ("the source file is untouched", contents193c (wav) == before, {});
 
+        {
+            // text, markers and the loop: WAV at 48 kHz to AIFF at 24 kHz and back to WAV, the places at half the frames
+            audiotags::Tags t;
+            t.title = "Title";
+            t.artist = "J\xc3\xb6rg";
+            t.marks = { { 4000, 0, "Verse" }, { 20000, 0, "Chorus" } };
+            t.loopStart = 8000;
+            t.loopEnd = 32000;
+            t.rootKey = 57;
+            const auto tagged = dir.getChildFile ("Tagged.wav"), aiff = out.getChildFile ("Tagged.aif"), back = out.getChildFile ("Tagged.wav");
+            wav.copyFileTo (tagged);
+            {
+                const auto chunks = audiotags::wavChunks (t, 48000);
+                juce::FileOutputStream more (tagged);
+                more.write (chunks.data(), chunks.size());
+                const auto size = (int) more.getPosition() - 8;
+                more.setPosition (4);
+                more.writeInt (size);
+            }
+            const auto tagsOf = [] (const juce::File& f) {
+                juce::MemoryBlock b;
+                f.loadFileAsData (b);
+                return audiotags::read ({ (std::int64_t) b.getSize(), [&b] (std::int64_t pos, void* into, std::size_t n) -> std::size_t {
+                    const auto left = pos < 0 || pos >= (std::int64_t) b.getSize() ? std::size_t() : std::min (n, b.getSize() - (std::size_t) pos);
+                    std::memcpy (into, static_cast<const char*> (b.getData()) + (left > 0 ? pos : 0), left);
+                    return left;
+                } });
+            };
+            auto half = s, plain = s;
+            half.out.format = F::aiff;
+            half.rate = 24000;
+            plain.out.format = F::wav;
+            convertFile (tagged, [aiff] { return aiff; }, half, control);
+            convertFile (aiff, [back] { return back; }, plain, control);
+            const auto r = tagsOf (back);
+            check ("title, artist, markers, loop and root key go along, through a new sample rate",
+                   r.title == t.title && r.artist == t.artist && r.marks.size() == 2 && r.marks[0].start == 2000 && r.marks[0].name == "Verse" && r.marks[1].start == 10000 && r.loopStart == 4000 && r.loopEnd == 16000
+                       && r.rootKey == 57, juce::String (r.title) + " " + juce::String ((int) r.marks.size()) + " " + juce::String (r.loopStart) + "-" + juce::String (r.loopEnd) + " " + juce::String (r.rootKey));
+            plain.details = false;
+            const auto bare = out.getChildFile ("Bare.wav");
+            convertFile (tagged, [bare] { return bare; }, plain, control);
+            check ("switched off: none of it", bare.existsAsFile() && ! tagsOf (bare).any(), {});
+        }
+
         // a name that is taken while the work runs: another one, and the file there stays
         s.out.format = F::flac;
         const auto mine = dir.getChildFile ("mine.flac"), next = dir.getChildFile ("next.flac");
@@ -418,6 +462,30 @@
         check ("the action opens the window", runs && findToolWindow ("convertaudio") != nullptr, {});
         closeToolWindow ("convertaudio");
         convertui::shutdown();
+
+        // a finished row plays its new file, as a sample in the Browser does; a waiting one doesn't
+        {
+            auto panel = convertui::makePanel (&engine);
+            auto* list = dynamic_cast<juce::ListBox*> (panel->findChildWithID ("convert.list"));
+            auto* go = dynamic_cast<juce::Button*> (panel->findChildWithID ("convert.go"));
+            const auto wait = [] {
+                for (int i = 0; i < 3000 && convertui::updateForCheck(); ++i)
+                    juce::Thread::sleep (10);
+            };
+            dynamic_cast<juce::FileDragAndDropTarget*> (panel.get())->filesDropped ({ wav.getFullPathName() }, 5, 5);
+            wait();
+            list->getListBoxModel()->returnKeyPressed (0);
+            const auto quiet = engine.getPreviewTiming().path.isEmpty();
+            go->onClick();
+            wait();
+            list->getListBoxModel()->returnKeyPressed (0);
+            const auto rows = convertui::rowsForCheck();
+            const auto written = rows.empty() ? juce::String() : rows[0].written.getFullPathName();
+            check ("a finished row plays its new file, a waiting one nothing", quiet && written.isNotEmpty() && engine.getPreviewTiming().path == written, engine.getPreviewTiming().path);
+            panel = nullptr;
+            check ("the window closed: the sound stops", engine.getPreviewTiming().path.isEmpty(), engine.getPreviewTiming().path);
+            convertui::shutdown();
+        }
 
         BrowserComponent browser (engine);
         juce::Array<juce::File> asked;

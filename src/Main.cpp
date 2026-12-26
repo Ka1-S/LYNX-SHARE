@@ -562,7 +562,8 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "core/Morphine.h"
 #include "core/ToolsGuideCatalog.h" // round 190vg
 #include "ui/AnalyseSample.h" // round 190vj: --round190vjtest
-#include "core/ConvertPresets.h" // round 193c: --round193ctest
+#include "core/AudioTags.h" // round 193c: --round193ctest
+#include "core/ConvertPresets.h"
 #include "ui/ConvertWindow.h" // round 193c: --round193cshot
 #if LYNX_DOWNLOADER
  #include "ui/Downloader.h" // round 190xa: --round190xatest (GitHub and site builds only)
