@@ -3174,6 +3174,32 @@ public:
             quit();
             return;
         }
+        if (const auto i = args.indexOf ("--round193b2wintest"); i >= 0 && i + 3 < args.size()) // round 193b2, #569 / #244: <report> <shot prefix> drag|focus [plain|release]
+        {
+            juce::String log;
+            const auto result = round193b2WindowCheck (log, args[i + 2].unquoted(), args[i + 3], i + 4 < args.size() ? args[i + 4] : juce::String ("plain"));
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round193b2win=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round193b2test")) // round 193b2: #570 - #574, the welcome box (src/Round193b2Check.inc)
+        {
+            const auto i = args.indexOf ("--round193b2test"); // <report> [<shot prefix>]
+            juce::String log, result;
+            try
+            {
+                result = round193b2Check (log, i + 2 < args.size() ? args[i + 2].unquoted() : juce::String());
+            }
+            catch (const std::exception& e)
+            {
+                result = juce::String ("FAILED: ") + e.what();
+            }
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round193b2=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round193btest")) // round 193b: #557, #559, #560, #562, #563, #564, #566 (src/Round193bCheck.inc)
         {
             const auto i = args.indexOf ("--round193btest"); // <report> [<shot prefix>]
@@ -15250,6 +15276,8 @@ private:
         const auto issues192eResult = LYNX_SELFTEST_CHECK (issues192eCheck (issues192eLog));
         juce::String round193bLog; // round 193b: small interface issues of 26 December (src/Round193bCheck.inc)
         const auto round193bResult = LYNX_SELFTEST_CHECK (round193bCheck (round193bLog));
+        juce::String round193b2Log; // round 193b2: the Linux reports of 26 December (src/Round193b2Check.inc)
+        const auto round193b2Result = LYNX_SELFTEST_CHECK (round193b2Check (round193b2Log));
         juce::String round191jLog; // round 191j: #532 names that are not UTF-8, #533 shortcuts with a menu open, #531 "Infinite" (src/Round191jCheck.inc)
         const auto round191jResult = LYNX_SELFTEST_CHECK (round191jCheck (round191jLog));
         juce::String round191mLog; // round 191m: #468 the input loop guard, #519 the wheel on Settings sliders, #517 an upload at quit (src/Round191mCheck.inc)
@@ -17147,6 +17175,7 @@ private:
                         && round191jResult == "OK" // (round 191j)
                         && issues192eResult == "OK" // (round 192e)
                         && round193bResult == "OK" // (round 193b)
+                        && round193b2Result == "OK" // (round 193b2)
                         && round191mResult == "OK" // (round 191m)
                         && round191nResult == "OK" // (round 191n)
                         && round191pResult == "OK" // (round 191p)
@@ -17307,6 +17336,7 @@ private:
                << "issues192e=" << issues192eResult << (issues192eResult == "OK" ? juce::String() : " | " + issues192eLog.replace ("\n", "; ")) << "\n"
                << "round191j=" << round191jResult << (round191jResult == "OK" ? juce::String() : " | " + round191jLog.replace ("\n", "; ")) << "\n"
                << "round193b=" << round193bResult << (round193bResult == "OK" ? juce::String() : " | " + round193bLog.replace ("\n", "; ")) << "\n"
+               << "round193b2=" << round193b2Result << (round193b2Result == "OK" ? juce::String() : " | " + round193b2Log.replace ("\n", "; ")) << "\n"
                << "round191m=" << round191mResult << (round191mResult == "OK" ? juce::String() : " | " + round191mLog.replace ("\n", "; ")) << "\n"
                << "round191n=" << round191nResult << (round191nResult == "OK" ? juce::String() : " | " + round191nLog.replace ("\n", "; ")) << "\n"
                << "round191p=" << round191pResult << (round191pResult == "OK" ? juce::String() : " | " + round191pLog.replace ("\n", "; ")) << "\n"
@@ -28841,6 +28871,7 @@ private:
 #include "Round191dACheck.inc" // round 191d-A: NOTES-SWEEP must-haves (A15c, B24, C8, C35, A15d)
 #include "Issues192eCheck.inc" // round 192e: issues #551, #554, #552, #553, ... (reported issues for 0.1.36)
 #include "Round191jCheck.inc" // round 191j: issues #532 (names that are not UTF-8), #533 (shortcuts with a menu open), #531 ("Infinite")
+#include "Round193b2Check.inc" // round 193b2: the Linux reports of 26 December (#244, #569 - #574, the welcome box)
 #include "Round193bCheck.inc" // round 193b: the small interface issues of 26 December (#557, #559, #560, #562, #563, #564, #566)
 #include "Round191mCheck.inc" // round 191m: issues #468 (the input loop guard), #519 (the wheel on Settings sliders), #517 (an upload at quit)
 #include "Round191nCheck.inc" // round 191n: issue #538 (MIDI recorded into the armed track's clip)
