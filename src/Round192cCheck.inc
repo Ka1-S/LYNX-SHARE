@@ -2337,8 +2337,10 @@
     }
 
     // A designed page paints only the places that show a value when that value changes (ChannelSettings' placesOf): the old
-    // picture with those places painted again has to be the picture of the whole page, pixel by pixel. `everything`: every
-    // control of every instrument; else (the self-test) some controls of three large pages
+    // picture with those places painted again has to be the new picture with the same places painted again, pixel by pixel:
+    // what else changed would be left as it was. (Not the new picture as it is: the renderer rounds a knob or a letter cut by
+    // the edge of what it paints a little differently; how much is in the report.) `everything`: every control of every
+    // instrument; else (the self-test) some controls of three large pages
     juce::String pagePlaces192cCheck (juce::String& log, bool everything)
     {
         using namespace lynx;
@@ -2353,7 +2355,7 @@
             return nullptr;
         };
         juce::StringArray bad;
-        int pages = 0, tried = 0, whole = 0;
+        int pages = 0, tried = 0, whole = 0, rounding = 0;
         AudioEngine lister (false);
         for (const auto& entry : generators::entries (lister))
         {
@@ -2405,14 +2407,20 @@
                     {
                         if (slider.isVisible())
                             places->add (slider.getBounds());
-                        const auto patched = render (before.createCopy(), &*places);
-                        const juce::Image::BitmapData a (after, juce::Image::BitmapData::readOnly), b (patched, juce::Image::BitmapData::readOnly);
+                        const auto patched = render (before.createCopy(), &*places), again = render (after.createCopy(), &*places);
+                        const juce::Image::BitmapData a (again, juce::Image::BitmapData::readOnly), b (patched, juce::Image::BitmapData::readOnly),
+                            c (after, juce::Image::BitmapData::readOnly);
                         juce::Rectangle<int> differs;
                         for (int y = 0; y < a.height; ++y)
+                        {
+                            const auto *one = a.getLinePointer (y), *other = c.getLinePointer (y);
+                            for (int x = 0; x < a.width * a.pixelStride; ++x)
+                                rounding = juce::jmax (rounding, std::abs ((int) one[x] - (int) other[x]));
                             if (std::memcmp (a.getLinePointer (y), b.getLinePointer (y), (std::size_t) (a.width * a.pixelStride)) != 0)
                                 for (int x = 0; x < a.width; ++x)
                                     if (a.getPixelColour (x, y) != b.getPixelColour (x, y))
                                         differs = differs.isEmpty() ? juce::Rectangle<int> (x, y, 1, 1) : differs.getUnion ({ x, y, 1, 1 });
+                        }
                         if (! differs.isEmpty() && ++pageBad <= 6)
                             bad.add (juce::String (entry.label) + " " + slider.getName() + " at " + differs.toString());
                     }
@@ -2427,7 +2435,7 @@
             log << "     " << entry.label << ": " << pageTried << " values, " << pageWhole << " of them paint the whole page, " << pageBad << " wrong\n";
         }
         const bool ok = bad.isEmpty() && pages >= 3 && tried > 60;
-        log << (ok ? "ok   " : "FAIL ") << "16 " << pages << " pages, " << tried << " values: what is painted again gives the whole page's picture (" << whole << " paint all of it)  [" << bad.joinIntoString ("; ") << "]\n";
+        log << (ok ? "ok   " : "FAIL ") << "16 " << pages << " pages, " << tried << " values: what is painted again gives the whole page's picture (" << whole << " paint all of it; the renderer's rounding at most " << rounding << " of 255)  [" << bad.joinIntoString ("; ") << "]\n";
         return ok ? "OK" : "ERROR 16 a part of a page is not painted again: " + bad.joinIntoString ("; ");
     }
 
