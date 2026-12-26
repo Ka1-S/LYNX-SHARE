@@ -1,0 +1,156 @@
+#include "engine/RealtimeRates192fTest.h"
+
+#include "engine/AudioEngine.h"
+#include "engine/Exporter.h"
+#include "engine/Mp3Format.h"
+
+#include <cmath>
+
+namespace lynx
+{
+namespace
+{
+constexpr double toneHz = 330.0, songSeconds = 2.0; // (one bar at 120 BPM)
+
+juce::File writeTone (const juce::File& folder)
+{
+    const auto file = folder.getChildFile ("tone.wav");
+    juce::AudioBuffer<float> b (1, 3 * 48000);
+    for (int i = 0; i < b.getNumSamples(); ++i)
+        b.setSample (0, i, (float) (0.5 * std::sin (2.0 * juce::MathConstants<double>::pi * toneHz * i / 48000.0)));
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (file.createOutputStream().release(), 48000.0, 1, 24, {}, 0));
+    if (w == nullptr || ! w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples()))
+        return {};
+    return file;
+}
+
+Song toneSong (const juce::File& tone)
+{
+    Song song;
+    song.mixer = Song::defaultMixer (4);
+    song.bpm = 120.0;
+    ChannelDef ch;
+    ch.instrument = InstrumentKind::sampler;
+    ch.mixerTrack = 1;
+    ch.samplePath = tone.getFullPathName().toStdString();
+    song.channels = { ch };
+    song.patterns.clear();
+    song.patterns.emplace_back().name = "Tone";
+    Note n;
+    n.channel = 0;
+    n.key = 60;
+    n.length = 4 * ppq;
+    n.velocity = 0.8f;
+    song.patterns[0].notes.push_back (n);
+    Clip clip;
+    clip.length = 4 * ppq;
+    song.playlist = { clip };
+    song.mode = PlayMode::song;
+    return song;
+}
+
+// the tone's frequency as the file says it: its rising zero crossings over the middle second
+double pitchOf (juce::AudioFormatReader& reader)
+{
+    juce::AudioBuffer<float> b ((int) reader.numChannels, (int) reader.lengthInSamples);
+    reader.read (&b, 0, b.getNumSamples(), 0, true, true);
+    const auto* x = b.getReadPointer (0);
+    const int from = (int) (reader.sampleRate * 0.4), to = juce::jmin (b.getNumSamples(), (int) (reader.sampleRate * 1.4));
+    double first = -1.0, last = -1.0;
+    int count = 0;
+    for (int i = juce::jmax (1, from); i < to; ++i)
+        if (x[i - 1] < 0.0f && x[i] >= 0.0f)
+        {
+            last = i - (double) x[i] / ((double) x[i] - (double) x[i - 1]);
+            if (first < 0.0)
+                first = last;
+            else
+                ++count;
+        }
+    return count > 0 ? count * reader.sampleRate / (last - first) : 0.0;
+}
+} // namespace
+
+juce::String realtimeRates192fSelfTest (juce::String& log, const juce::File& keep)
+{
+    using exportopts::Format;
+    const juce::TemporaryFile scratch;
+    const auto folder = scratch.getFile().getSiblingFile (scratch.getFile().getFileNameWithoutExtension() + "-rates192f");
+    if (! folder.createDirectory())
+        return "ERROR no folder";
+    struct Remove
+    {
+        juce::File f;
+        ~Remove() { f.deleteRecursively(); }
+    } remove { folder };
+    const auto tone = writeTone (folder);
+    if (tone == juce::File())
+        return "ERROR no tone";
+
+    juce::AudioFormatManager formats;
+    registerAudioFormats (formats);
+    juce::StringArray bad;
+    int files = 0;
+    // (64 kHz: a device rate the Export window's list doesn't have)
+    for (const double rate : { 44100.0, 48000.0, 96000.0, 176400.0, 192000.0, 64000.0, 352800.0, 384000.0 })
+    {
+        AudioEngine live (false);
+        if (const auto e = live.openStandInDevice (rate, 512); e.isNotEmpty())
+            return "ERROR stand-in device: " + e;
+        live.setSong (toneSong (tone));
+        for (int i = 0; i < 40; ++i) // (the song reaches the audio thread, the sample is there)
+        {
+            live.timerCallbackForTests();
+            juce::Thread::sleep (10);
+        }
+        for (const auto format : { Format::wav, Format::flac, Format::aiff, Format::ogg, Format::mp3 })
+        {
+            if (format != Format::wav && rate <= 96000.0) // (the lower rates: WAV shows the rate, the others follow the same way)
+                continue;
+            exportopts::Options o;
+            o.format = format;
+            o.wavBits = 32;
+            o.flacBits = o.aiffBits = 24;
+            o.dither = exportopts::DitherMode::none;
+            o.tail = exportopts::TailMode::cut;
+            o.trimPdc = true;
+            o.normalize = false;
+            const auto name = juce::String ((int) rate) + exportopts::extension (format);
+            const auto file = folder.getChildFile (name);
+            juce::String error;
+            {
+                ExportJob job (live, o, file);
+                if (! job.run ({}, error)) // (a job of the live engine: in real time)
+                {
+                    bad.add (name + ": " + error);
+                    continue;
+                }
+            }
+            std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+            if (reader == nullptr)
+            {
+                bad.add (name + ": can't be read back");
+                continue;
+            }
+            ++files;
+            const bool lossless = format == Format::wav || format == Format::flac || format == Format::aiff;
+            const auto wanted = format == Format::mp3 ? exportopts::mp3SampleRate (rate) : lossless || rate <= 192000.0 ? rate : rate * 0.5; // (no Ogg above 192 kHz)
+            const auto seconds = (double) reader->lengthInSamples / reader->sampleRate;
+            const auto hz = pitchOf (*reader);
+            log << name << ": " << juce::String (reader->sampleRate, 0) << " Hz, " << juce::String (seconds, 4) << " s, tone " << juce::String (hz, 2) << " Hz\n";
+            if (reader->sampleRate != wanted)
+                bad.add (name + ": the file says " + juce::String (reader->sampleRate, 0) + " Hz, not " + juce::String (wanted, 0));
+            // (an MP3 carries its encoder's padding)
+            if (std::abs (seconds - songSeconds) > (format == Format::mp3 ? 0.1 : 0.001))
+                bad.add (name + ": " + juce::String (seconds, 4) + " s, played 2 s");
+            if (std::abs (hz - toneHz) > 0.5)
+                bad.add (name + ": the tone reads as " + juce::String (hz, 2) + " Hz, not 330");
+            if (keep != juce::File() && ! file.copyFileTo (keep.getChildFile (name)))
+                bad.add (name + ": not kept");
+        }
+        live.closeStandInDevice();
+    }
+    return bad.isEmpty() ? "OK (" + juce::String (files) + " files)" : "ERROR " + bad.joinIntoString ("; ");
+}
+} // namespace lynx
