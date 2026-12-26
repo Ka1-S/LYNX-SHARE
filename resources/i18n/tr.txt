@@ -16012,3 +16012,4 @@ countries: tr
 "Pin at the song position: the audio here stays while you stretch the clip on either side; move the song position to move the pin" = "Şarkı konumundaki iğne: klibi hangi yandan esnetirseniz esnetin buradaki ses yerinde kalır; iğneyi taşımak için şarkı konumunu taşıyın"
 "Stretch grip under audio clip titles (LYNX)" = "Ses klibi başlıklarının altında esnetme tutamacı (LYNX)"
 "Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Esnetme tutamacı: bir vuruşu istediğiniz ızgara çizgisine sürükleyin, iğnedeki (şarkı konumu) ses kalır  [Alt] yapışmasız  [Shift] ince  tekerlek: bir adım"
+"The time selection can't be changed while audio is being recorded" = "Ses kaydedilirken zaman seçimi değiştirilemez"

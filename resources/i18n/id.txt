@@ -16019,3 +16019,4 @@ countries: id
 "Pin at the song position: the audio here stays while you stretch the clip on either side; move the song position to move the pin" = "Pin di posisi song: audio di sini tetap saat Anda meregangkan clip di salah satu sisinya; pindahkan posisi song untuk memindahkan pin"
 "Stretch grip under audio clip titles (LYNX)" = "Pegangan stretch di bawah judul clip audio (LYNX)"
 "Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Pegangan stretch: seret ketukan ke garis grid yang diinginkan, audio di pin (posisi song) tetap  [Alt] tanpa snap  [Shift] halus  roda: satu langkah"
+"The time selection can't be changed while audio is being recorded" = "Pilihan waktu tidak dapat diubah saat audio sedang direkam"

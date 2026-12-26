@@ -16013,3 +16013,4 @@ countries: ru by kz
 "Pin at the song position: the audio here stays while you stretch the clip on either side; move the song position to move the pin" = "Булавка в позиции песни: звук здесь остаётся на месте, пока вы растягиваете клип с любой стороны; переместите позицию песни, чтобы переместить булавку"
 "Stretch grip under audio clip titles (LYNX)" = "Ручка растяжения под заголовком аудиоклипов (LYNX)"
 "Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Ручка растяжения: перетащите долю на нужную линию сетки, звук у булавки (позиция песни) остаётся  [Alt] без привязки  [Shift] точно  колесо: шаг сетки"
+"The time selection can't be changed while audio is being recorded" = "Выделение времени нельзя менять во время записи аудио"

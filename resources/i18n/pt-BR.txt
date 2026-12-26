@@ -16186,3 +16186,4 @@ countries: br
 "Pin at the song position: the audio here stays while you stretch the clip on either side; move the song position to move the pin" = "Alfinete na posição da música: o áudio daqui fica no lugar enquanto você estica o clipe de qualquer um dos lados; mova a posição da música para mover o alfinete"
 "Stretch grip under audio clip titles (LYNX)" = "Alça de stretch sob o título dos clipes de áudio (LYNX)"
 "Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Alça de stretch: arraste uma batida até a linha da grade desejada, o áudio no alfinete (a posição da música) fica  [Alt] sem encaixe  [Shift] fino  roda: um passo"
+"The time selection can't be changed while audio is being recorded" = "A seleção de tempo não pode ser trocada durante a gravação de áudio"

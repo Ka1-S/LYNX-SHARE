@@ -16013,3 +16013,4 @@ countries: cn sg
 "Pin at the song position: the audio here stays while you stretch the clip on either side; move the song position to move the pin" = "歌曲位置的锚点：无论在哪一侧伸缩片段，此处的音频都保持不动；移动歌曲位置即可移动锚点"
 "Stretch grip under audio clip titles (LYNX)" = "音频片段标题下的伸缩手柄 (LYNX)"
 "Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "伸缩手柄：把一拍拖到想要的网格线，锚点（歌曲位置）处的音频不动  [Alt] 不吸附  [Shift] 精细  滚轮：一个网格步长"
+"The time selection can't be changed while audio is being recorded" = "录制音频时无法更改时间选区"

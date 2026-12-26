@@ -16012,3 +16012,4 @@ countries: fr be ch ca lu
 "Pin at the song position: the audio here stays while you stretch the clip on either side; move the song position to move the pin" = "Épingle à la position du morceau : l'audio reste ici pendant que vous étirez le clip d'un côté ou de l'autre ; déplacez la position du morceau pour déplacer l'épingle"
 "Stretch grip under audio clip titles (LYNX)" = "Poignée d'étirement sous le titre des clips audio (LYNX)"
 "Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Poignée d'étirement : glissez un temps sur la ligne de grille voulue, l'audio à l'épingle (la position du morceau) reste  [Alt] sans aimantation  [Maj] fin  molette : un pas"
+"The time selection can't be changed while audio is being recorded" = "La sélection temporelle ne peut pas être changée pendant un enregistrement audio"

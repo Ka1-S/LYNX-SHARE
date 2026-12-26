@@ -702,7 +702,8 @@ public:
     };
     // cheap: a take records (notes held or recorded, or audio)
     bool isLiveRecording() const noexcept { return recorder.isActive() || takeCount > 0; }
-    bool isRecordingAudioTakes() const noexcept { return takeCount > 0; } // audio takes are open (issue #152)
+    bool isRecordingAudioTakes() const noexcept { return takeCount > 0 || audioTakesForTests; } // audio takes are open (issue #152)
+    void pretendAudioTakesForTests (bool on) noexcept { audioTakesForTests = on; } // (checks have no input device)
     LiveRecording liveRecording() const;
 
     // Audio recording from the interface input: with this on, recording (Rec + Play) writes the
@@ -2301,12 +2302,18 @@ private:
     // round 190us (queue item 134): the Clip-launch layout plays on past the song's end unless the loop region loops
     // (core/SongWrap.h playsOnPastEnd), as a linear recording does: no wrap, the song's values hold past its end
     bool playsOnPastEnd = false;
+    // Round 192e: a time selection made or moved behind the position while the song records is not looped until the
+    // recording ends (FL, FUN_011e7a10 / FUN_011d4800): the take goes on where it is. `takeRegionAside`: so did this audio take
+    bool regionAside = false, takeRegionAside = false;
+    bool audioTakesForTests = false;
+    std::pair<std::int64_t, std::int64_t> publishedRegion { 0, 0 };
+    void setRegionAside();
     void updateLinearSong() noexcept
     {
         const auto on = (takeCount > 0 || automationLinear || noteTakeLinear) && linearRecording();
         playsOnPastEnd = songRunsOnPastEnd();
-        liveInput.linearSong.store (on || bouncing || playsOnPastEnd);
-        liveInput.noLoopRegion.store ((on && song.loopPlays()) || bouncing);
+        liveInput.linearSong.store (on || bouncing || playsOnPastEnd || regionAside);
+        liveInput.noLoopRegion.store ((on && song.loopPlays()) || bouncing || regionAside);
     }
     bool songRunsOnPastEnd() const noexcept;
     takes::LatencyPing ping;                       // audio thread while running (UI starts it, reads the result)

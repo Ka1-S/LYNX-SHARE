@@ -16016,3 +16016,4 @@ countries: kr
 "Pin at the song position: the audio here stays while you stretch the clip on either side; move the song position to move the pin" = "송 위치의 핀: 클립을 어느 쪽에서 늘여도 여기의 오디오는 그대로입니다. 송 위치를 옮기면 핀도 옮겨집니다"
 "Stretch grip under audio clip titles (LYNX)" = "오디오 클립 제목 아래 스트레치 그립 (LYNX)"
 "Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "스트레치 그립: 박자를 원하는 그리드 선으로 드래그, 핀(송 위치)의 오디오는 유지  [Alt] 스냅 없음  [Shift] 미세  휠: 그리드 한 칸"
+"The time selection can't be changed while audio is being recorded" = "오디오를 녹음하는 동안에는 시간 선택 영역을 바꿀 수 없습니다"

@@ -16013,3 +16013,4 @@ countries: nl be
 "Pin at the song position: the audio here stays while you stretch the clip on either side; move the song position to move the pin" = "Speld op de songpositie: de audio hier blijft staan terwijl je de clip aan een van beide kanten rekt; verplaats de songpositie om de speld te verplaatsen"
 "Stretch grip under audio clip titles (LYNX)" = "Stretchgreep onder audioclip-titels (LYNX)"
 "Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Stretchgreep: sleep een tel naar de gewenste rasterlijn, de audio bij de speld (de songpositie) blijft  [Alt] zonder uitlijnen  [Shift] fijn  wiel: één rasterstap"
+"The time selection can't be changed while audio is being recorded" = "De tijdselectie kan niet worden gewijzigd terwijl audio wordt opgenomen"

@@ -2528,6 +2528,18 @@ bool AudioEngine::songRunsOnPastEnd() const noexcept
     return liveDevice && songwrap::playsOnPastEnd (song, layoutstyle::current() == layoutstyle::Style::clipLaunch);
 }
 
+void AudioEngine::setRegionAside()
+{
+    const auto region = song.loopPlays() ? std::pair { song.loopStart, song.loopEnd } : std::pair<std::int64_t, std::int64_t> { 0, 0 };
+    if (std::exchange (publishedRegion, region) == region)
+        return;
+    regionAside = region.second > region.first && song.mode == PlayMode::song && transport.playing.load() && transport.recording.load()
+                  && layoutstyle::current() != layoutstyle::Style::clipLaunch && transport.positionTicks.load() >= (double) region.first;
+    takeRegionAside = regionAside && takeCount > 0 && takeWrapCount.load() == 0;
+    if (regionAside)
+        updateLinearSong();
+}
+
 double AudioEngine::songPlayheadTicks() const noexcept
 {
     const auto tick = juce::jmax (0.0, transport.positionTicks.load (std::memory_order_relaxed));
@@ -3247,6 +3259,7 @@ void AudioEngine::startAudioTake()
     takeFrames.store (0);
     takeTicks.store (0.0);
     takeWrapCount.store (0);
+    takeRegionAside = false;
     lostFrames = 0;
     journalsWritten = false;
     openTakes = made;
@@ -3418,7 +3431,7 @@ void AudioEngine::finishAudioTake()
         const auto placement = takes::place (startTick, ticks, takeTicksPerSample, latency);
         if (keepPunch.has_value()) // pre-roll / punch in-out: only the range (the rest stays in the file)
             return takes::punch (placement, { *keepPunch });
-        if (song.mode == PlayMode::song && song.loopPlays())
+        if (song.mode == PlayMode::song && song.loopPlays() && ! takeRegionAside)
             // one part per pass of the loop; FL keeps a pass of any length (REA round 177c: a 1-tick pass got its own track),
             // round 163's option drops one a 1/16 note long or less
             return takes::loopPasses (placement, song.loopStart, song.loopEnd, recordOptions.lastLoopPassPlays ? ppq / 4 : 0, wraps);
@@ -3453,7 +3466,7 @@ void AudioEngine::finishAudioTake()
     }
 
     // FL: Loop record over a loop region, without a punch
-    const auto loopRecorded = recordOptions.loopRecord && ! keepPunch.has_value() && song.mode == PlayMode::song && song.loopPlays();
+    const auto loopRecorded = recordOptions.loopRecord && ! keepPunch.has_value() && song.mode == PlayMode::song && song.loopPlays() && ! takeRegionAside;
     // (FL sets its group / name flags only with "Auto-create audio clip" on, FUN_0126e690: round 190xr)
     const takes::TakeOptions takeOptions { loopRecorded, recordOptions.mode == RecordMode::overdub, recordOptions.lastLoopPassPlays,
                                            recordOptions.autoCreateClip && recordOptions.groupLoopTakes,
@@ -4677,6 +4690,8 @@ void AudioEngine::updateRecording()
         recordPassTrimmed = 0;
     }
     recordPassActive = active;
+    if (! active && std::exchange (regionAside, false)) // (the recording is over: the time selection loops)
+        updateLinearSong();
     // (rollup 0.1.28, REA 190hb action 3: no sleep in the middle of a take; this timer runs on the message thread)
     if (active && ! awakeForRecording)
         awakeForRecording = powerhints::keepAwakeBegin();
@@ -7338,6 +7353,7 @@ void AudioEngine::publishSong()
         transport.signatureCount.store (count, std::memory_order_relaxed);
         transport.signatureVersion.fetch_add (1, std::memory_order_acq_rel); // even: ready
     }
+    setRegionAside(); // (before the region is there for the audio thread)
     transport.patternLength.store (patternrange::period (song, {})); // (for the Piano roll's range, before the mode)
     transport.barLength.store (song.barTicks());
     transport.songMode.store (song.mode == PlayMode::song);

@@ -88,7 +88,11 @@ and `FUN_00e58d10`, the ruler's release.
 
 | 27 | The Playlist's is the same in Song mode: drawn on bars 3-4 while stopped, the song position goes to bar 3; after Ctrl+B to bar 5. The release looks whether the position is outside (`FUN_00e58d10`); Ctrl+B always goes to the new start (`FUN_00e43ea0`, as Ctrl+Left / Right does), in both editors. | [LIVE] [DECOMP] |
 
-Not tried in FL: a note held over its end, and recording.
+| 28 | While Song mode records, neither the ruler nor Ctrl+B moves the position; with the position past the selection's start its end does not count, so the take goes on (`FUN_011e7a10` with flag 8, `FUN_011d4800`). While audio is recorded the ruler starts no selection at all (`FUN_00e56bf0`). In Pattern mode the position goes to the start, recording or not. | [DECOMP] |
+| 29 | A left press on the Playlist's ruler switches to Song mode first, playing or not; the right button, Ctrl+A and Ctrl+B do not (`FUN_00e56bf0`; the left button and the keys seen stopped). | [DECOMP] [LIVE] |
+| 30 | Undo of Ctrl+B moves neither the selection nor the position. | [LIVE] stopped |
+
+Not tried in FL: a note held over its end, and any recording.
 
 LYNX (Pattern and Simple layouts, from 0.1.36):
 
@@ -101,4 +105,7 @@ LYNX (Pattern and Simple layouts, from 0.1.36):
   were heard, with "Loop record" off too.
 - The Playlist: `PlaylistComponent::positionToTimeSelection`, on release and after Ctrl+B. Before, the song position stayed where it
   was, except after a double-click drag and Ctrl+Left / Right.
+- Recording in Song mode: `AudioEngine::setRegionAside`. Before, with Loop record on, a time selection drawn behind the position took
+  a running recording back into it. `PlaylistComponent` refuses a ruler drag while audio records and says why in the hint bar.
+- The Playlist's right-button drag leaves Pattern mode on (before: it switched to Song mode).
 - The Clip-launch layout keeps what it had: its time selection does not play, and another pattern clears it.

@@ -16016,3 +16016,4 @@ countries: es mx ar co cl pe ve
 "Pin at the song position: the audio here stays while you stretch the clip on either side; move the song position to move the pin" = "Alfiler en la posición de la canción: el audio de aquí se queda mientras estiras el clip a cualquiera de los lados; mueve la posición de la canción para mover el alfiler"
 "Stretch grip under audio clip titles (LYNX)" = "Asa de estiramiento bajo el título de los clips de audio (LYNX)"
 "Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Asa de estiramiento: arrastra un pulso a la línea de cuadrícula deseada, el audio en el alfiler (la posición de la canción) se queda  [Alt] sin ajuste  [Shift] fino  rueda: un paso"
+"The time selection can't be changed while audio is being recorded" = "La selección de tiempo no se puede cambiar mientras se graba audio"
