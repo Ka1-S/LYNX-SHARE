@@ -78,8 +78,10 @@ def view(client, op, args):
     raise RuntimeError(f"LYNX stopped answering at {op}")
 
 
-def run(app, out, size):
-    prof = out / f"profile-{size}"
+def run(app, out, size, layout):
+    """One start of LYNX per layout, so that Helix's window is opened in it: one left open by another layout stays behind
+    the new layout's panels, and ui.editor doesn't raise a window that is open."""
+    prof = out / f"profile-{size}-{layout}"
     settings = prof / "LYNX"
     settings.mkdir(parents=True)
     (settings / "language.txt").write_text("en")
@@ -87,7 +89,7 @@ def run(app, out, size):
     (settings / "main-window.txt").write_text(f"0 0 {width} {height}")
     disc = settings / "control/connection.json"
     env = {**os.environ, "LYNX_PROFILE_DIR": str(prof), "LYNX_TEST_MODE": "1", "LYNX_HELIX_PAGE": "1", "LYNX_CONTROL_DISCOVERY": str(disc)}
-    with open(out / f"lynx-{size}.out", "wb") as log:
+    with open(out / f"lynx-{size}-{layout}.out", "wb") as log:
         proc = subprocess.Popen([app, "--demo"], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, cwd=str(out))
         try:
             client = None
@@ -117,31 +119,30 @@ def run(app, out, size):
                     time.sleep(2)
                 else:
                     print("not there:", target.encode("ascii", "backslashreplace").decode())
-            view(client, "ui.layout", {"style": "pattern"})
+            view(client, "ui.layout", {"style": layout})
             time.sleep(1)
             helix = next(i for i in client.call("instrument.catalog", {"query": "Helix"})["instruments"] if i["name"] == "Helix")
             state = client.call("status", {})
             guard = {"expectedProjectId": state["projectId"], "expectedEpoch": state["controlEpoch"], "expectedRevision": state["revision"]}
             channel = client.call("channel.create", {"instrumentId": helix["instrumentId"], **guard})["channelIndex"]
-            for layout in LAYOUTS:
-                view(client, "ui.layout", {"style": layout})
-                time.sleep(2)
-                view(client, "ui.editor", {"channel": channel})
-                time.sleep(2)
-                shown = client.call("ui.window", {})["layout"]
-                if shown != layout:
-                    raise RuntimeError(f"the layout is {shown}, not {layout}")
-                print(size, layout, "window", client.call("ui.window", {})["screen"])
-                grab(out / f"{size}-{layout}-screen.png")
-                if layout != "pattern" or not client.call("ui.find", {"target": f"helixpick.{PAGE}"})["found"]:
-                    continue
-                for name, clicks in (("more", (MORE, MORE + 6, MORE + 8)), ("granular", (SOURCE + 6,)), ("effects", (PAGE + 1,)), ("modulation", (PAGE + 2,))):
-                    for key in clicks:
-                        client.call("ui.click", {"target": f"helixpick.{key}"})
-                        time.sleep(0.4)
-                    time.sleep(0.8)
-                    grab(out / f"{size}-{layout}-{name}-screen.png")
-                client.call("ui.click", {"target": f"helixpick.{PAGE}"})
+            time.sleep(1)
+            view(client, "ui.editor", {"channel": channel})
+            time.sleep(2)
+            window = client.call("ui.window", {})
+            if window["layout"] != layout:
+                raise RuntimeError(f"the layout is {window['layout']}, not {layout}")
+            print(size, layout, "window", window["screen"])
+            grab(out / f"{size}-{layout}-screen.png")
+            page = client.call("ui.find", {"target": f"helixpick.{PAGE}"})
+            print(size, layout, "Helix's page:", page["control"].get("screen") if page["found"] else "not there")
+            if layout != "pattern" or not page["found"]:
+                return
+            for name, clicks in (("more", (MORE, MORE + 6, MORE + 8)), ("granular", (SOURCE + 6,)), ("effects", (PAGE + 1,)), ("modulation", (PAGE + 2,))):
+                for key in clicks:
+                    client.call("ui.click", {"target": f"helixpick.{key}"})
+                    time.sleep(0.4)
+                time.sleep(0.8)
+                grab(out / f"{size}-{layout}-{name}-screen.png")
         finally:
             proc.terminate()
             try:
@@ -161,12 +162,12 @@ def main():
     out.mkdir(parents=True)
     big_screen()
     failed = 0
-    for size in a.sizes.split(","):
+    for size, layout in ((s, l) for s in a.sizes.split(",") for l in LAYOUTS):
         try:
-            run(str(Path(a.app).resolve()), out, size)
-        except Exception as e:  # (the other size still gives its pictures)
+            run(str(Path(a.app).resolve()), out, size, layout)
+        except Exception as e:  # (the others still give their pictures)
             failed += 1
-            print(f"{size}: {type(e).__name__}: {e}")
+            print(f"{size} {layout}: {type(e).__name__}: {e}")
     return int(failed > 0)
 
 
