@@ -2690,7 +2690,7 @@ void AudioEngine::noteTakeRegion()
     const auto region = song.loopPlays() ? std::pair { song.loopStart, song.loopEnd } : std::pair<std::int64_t, std::int64_t> { 0, 0 };
     if (std::exchange (publishedRegion, region) == region)
         return;
-    takeRegionMoved = takeRegionMoved || takeCount > 0;
+    takeRegionMoved = takeRegionMoved || (takeCount > 0 && takeFrames.load() > 0); // (the files open with Record: before Play nothing has moved)
 }
 
 double AudioEngine::songPlayheadTicks() const noexcept
