@@ -151,8 +151,6 @@ void valuePlate (juce::Graphics&, juce::Rectangle<float> area, float corner);
 // illustration in its background, its own palette, materials and knobs, evoking the mood of the plugin it is
 // inspired by (Sakura's cherry blossoms, Toxic Biohazard's containment lab...). All of it is LYNX's own procedural
 // vector drawing. A plugin without art falls back to its automatic style.
-inline double knobPictureMs = 0.0; // MEASURING ONLY
-inline int knobPictures = 0;
 enum class Style { glow = 0, neon, hardware, vivid, themed };
 inline constexpr int styleCount = 5;
 

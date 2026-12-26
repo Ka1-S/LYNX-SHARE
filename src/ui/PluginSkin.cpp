@@ -1196,7 +1196,6 @@ void knob (juce::Graphics& g, juce::Rectangle<float> boundsIn, const KnobLook& k
         }
         if (editorCacheUsers > 0)
             editorMade.insert (key);
-        const auto began = juce::Time::getMillisecondCounterHiRes();
         juce::Image img (juce::Image::ARGB, px, px, true);
         {
             // round 190wv (W4 item 1, Windows): a knob picture is only ever drawn to a window; JUCE's readback of each new
@@ -1207,7 +1206,6 @@ void knob (juce::Graphics& g, juce::Rectangle<float> boundsIn, const KnobLook& k
             ig.addTransform (juce::AffineTransform::scale ((float) px / area.getWidth()));
             drawKnobDirect (ig, juce::Rectangle<float> (pad, pad, size, size).expanded (1.0f), k);
         }
-        knobPictureMs += juce::Time::getMillisecondCounterHiRes() - began, ++knobPictures;
         it = cache.emplace (key, img).first;
     }
     g.setOpacity (1.0f); // (drawImage uses the current colour's alpha)
