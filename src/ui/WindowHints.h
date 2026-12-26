@@ -60,6 +60,16 @@ void markSecondaryWindow (juce::Component& window);
 void setTitle (juce::Component& window, const juce::String& title, bool again = false);
 // (checks) "WM_NAME=...|_NET_WM_NAME=..." as the X server has them for the window (Linux; empty elsewhere)
 juce::String titleSeenForTest (juce::Component& window);
+// (checks, Linux) how many items of _MOTIF_WM_HINTS the window carries (0: none; round 193b, issue #562)
+int motifItemsForTest (juce::Component& window);
+
+// Issue #562 (round 193b; COSMIC): whether LYNX's dialogs take the system's title bar instead of their own title row. LYNX's
+// dialogs draw their own title and ask for no title bar (Motif's "no decorations"); COSMIC's compositor (Smithay) read that
+// hint only in its full length and drew a title bar as well, so the name was there twice. There the title bar stays, since a
+// window without one can't be moved with the mouse, and the dialog leaves its own title out. False everywhere else.
+bool systemBarOnDialogs();
+bool wantsSystemBar (const juce::String& windowManagerName); // (the name rule alone, for the checks)
+inline int systemBarForTest = -1;                            // (checks) 0 / 1: the answer, -1: as the window manager says
 
 // tests: the hints a window's native window carries (Linux; empty elsewhere)
 struct Seen

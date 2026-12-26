@@ -255,6 +255,17 @@ juce::String titleSeenForTest (juce::Component& window)
     return {};
 }
 
+int motifItemsForTest (juce::Component& window)
+{
+   #if JUCE_LINUX || JUCE_BSD
+    if (auto* peer = window.getPeer(); peer != nullptr && x11::available())
+        return x11::motifItems (peer->getNativeHandle());
+   #else
+    juce::ignoreUnused (window);
+   #endif
+    return 0;
+}
+
 void show (juce::Component& window, const juce::String& placeKey)
 {
     prepare (window, placeKey);

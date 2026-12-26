@@ -469,6 +469,8 @@ public:
     int hoverTrackForCheck (juce::Point<int> p) { return hoverAt (p).track; }
     int dropLaneTrackForCheck() const { return dropLaneTrack(); }
     juce::Rectangle<int> trackIoForCheck (int track) const { return trackIo (track); }
+    juce::Rectangle<int> trackInputForCheck (int track) const { return trackInput (track); }
+    juce::Rectangle<int> trackArmForCheck (int track) const { return trackArm (track); }
     bool simpleNameHitForCheck (int track, juce::Point<int> p) const { return simpleNameHit (track, p); }
     // (round 190wm, #470 checks: the header's own controls under `p`, "" when none)
     juce::String headerPartsAtForCheck (int track, juce::Point<int> p) const

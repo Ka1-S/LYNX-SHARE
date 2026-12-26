@@ -139,6 +139,16 @@ void flush()
     }
 }
 
+int motifItems (void* window)
+{
+    auto* d = display();
+    if (d == nullptr || window == nullptr)
+        return 0;
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    juce::XWindowSystemUtilities::GetXProperty prop (d, idOf (window), atom (d, "_MOTIF_WM_HINTS"), 0, 32, false, AnyPropertyType);
+    return prop.success && prop.data != nullptr && prop.actualFormat == 32 ? (int) prop.numItems : 0;
+}
+
 juce::String readNames (void* window)
 {
     auto* d = display();
