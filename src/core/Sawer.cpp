@@ -2424,7 +2424,7 @@ public:
     {
         for (int i = 0; i < 128; ++i)
             if (slots[i].on && eng.velTab[i] != 0.0f)
-                slots[i].slide.start ((float) (to - (100.0 * i - 6000.0 + slots[i].pitchCents)), samples);
+                slots[i].slide.start ((float) (to - (100.0 * i - 6000.0 + slots[i].pitchCents)), samples, i);
     }
     void noteOff (int key)
     {

@@ -2152,7 +2152,7 @@ public:
         for (int i = 0; i < 128; ++i)
             if (held[i].on && ! held[i].released)
             {
-                held[i].slide.start ((float) (toCents - (100.0 * i - 6000.0 + held[i].pitchCents)), samples);
+                held[i].slide.start ((float) (toCents - (100.0 * i - 6000.0 + held[i].pitchCents)), samples, i);
                 sliding = true;
             }
     }

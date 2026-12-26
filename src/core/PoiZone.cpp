@@ -1828,7 +1828,7 @@ public:
         for (int i = 0; i < 128; ++i)
             if (slots[i].on && ! slots[i].released)
             {
-                slots[i].slide.start ((float) (toCents - (100.0 * i - 6000.0 + slots[i].pitchCents)), samples);
+                slots[i].slide.start ((float) (toCents - (100.0 * i - 6000.0 + slots[i].pitchCents)), samples, i);
                 sliding = true;
             }
     }

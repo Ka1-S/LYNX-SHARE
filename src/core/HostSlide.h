@@ -66,13 +66,13 @@ struct HostSlide
     // held notes of the slide note's colour only, each by the same interval — from the highest of them to the slide note's
     // key —, not every voice to the slide note's key. The rack sets this around Instrument::slideTo when that is not the
     // plain case (one held key, of the slide's colour); start() then takes `cents` (the move from the voice's own note
-    // pitch) for a voice whose key is in `keys` and leaves the others as they are. The voice's key is read back from the
-    // engine's own `toCents` (the slide note's key minus it, in semitones). Audio thread only, set and cleared by the rack.
+    // pitch) for a voice whose key is in `keys` and leaves the others as they are. The engine gives start() the voice's key
+    // (issue #547: it was read back from `toCents`, which a note's own fine pitch of 50 cents and more put on another key).
+    // Audio thread only, set and cleared by the rack.
     struct Shift
     {
         bool on = false;
         float cents = 0.0f;
-        int slideKey = 60;
         std::array<std::uint64_t, 2> keys {};
         bool moves (int key) const noexcept { return key >= 0 && key < 128 && ((keys[(std::size_t) (key >> 6)] >> (key & 63)) & 1u) != 0; }
     };
@@ -110,11 +110,12 @@ struct HostSlide
 
     // glide from where the voice is now to `toCents` (from its note's pitch) over `samples`
     // (`toCents` already holds the channel's pitch now: a pending live jump moves where the glide starts, not its end)
-    void start (float toCents, float samples) noexcept
+    // `key`: the key the voice's note plays (−1: no slide note, a porta)
+    void start (float toCents, float samples, int key = -1) noexcept
     {
-        if (const auto& shift = pendingShift(); shift.on) // (a chord, or other colours: round 190pi)
+        if (const auto& shift = pendingShift(); shift.on && key >= 0) // (a chord, or other colours: round 190pi)
         {
-            if (! shift.moves (shift.slideKey - (int) std::lround (toCents / 100.0f)))
+            if (! shift.moves (key))
                 return; // (a note of another colour: it keeps its pitch, and a glide in progress goes on)
             toCents = shift.cents + (std::isnan (liveRef) ? 0.0f : liveApplied);
         }

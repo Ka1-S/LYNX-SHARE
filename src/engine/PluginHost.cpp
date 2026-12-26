@@ -946,7 +946,10 @@ void PluginInstrument::slideTo (int key, float, float samples) noexcept
 {
     if (lastKey < 0)
         return; // nothing sounds that could slide
-    slideTarget = (float) (key - lastKey);
+    // (issue #547) over a chord, or with notes of other colours held: the interval from the slide note's own colour's highest
+    // note, not from the note that started last. One pitch wheel bends every note of the plugin, the other colours too
+    const auto& shift = HostSlide::pendingShift();
+    slideTarget = shift.on ? shift.cents / 100.0f : (float) (key - lastKey);
     slideLeft = juce::jmax (1.0f, samples);
 }
 

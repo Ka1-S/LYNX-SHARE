@@ -1179,7 +1179,7 @@ public:
         {
             auto& v = engine.voices[(std::size_t) engine.order[(std::size_t) i]];
             if (! v.proc.released)
-                v.slide.start (to - (v.fpitchBase - v.slide.cents), samples);
+                v.slide.start (to - (v.fpitchBase - v.slide.cents), samples, v.key);
         }
     }
 

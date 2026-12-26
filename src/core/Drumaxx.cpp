@@ -1328,7 +1328,7 @@ public:
         const auto to = 100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents;
         for (int k = 0; k < 128; ++k)
             if (keyDown[(std::size_t) k])
-                keySlide[(std::size_t) k].start ((float) (to - (100.0 * (k - 60) + keyCents[(std::size_t) k])), samples);
+                keySlide[(std::size_t) k].start ((float) (to - (100.0 * (k - 60) + keyCents[(std::size_t) k])), samples, k);
     }
     void setChannelPitchNow (float knob, float rest) noexcept override
     {

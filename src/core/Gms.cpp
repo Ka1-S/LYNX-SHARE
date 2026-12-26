@@ -2195,7 +2195,7 @@ public:
     {
         for (int k = 0; k < 128; ++k)
             if (auto& h = held[k]; h.on && h.down)
-                h.slide.start ((float) (to - (100.0 * k - 6000.0 + h.pitchCents - (double) h.slide.cents)), samples);
+                h.slide.start ((float) (to - (100.0 * k - 6000.0 + h.pitchCents - (double) h.slide.cents)), samples, k);
     }
     void setLevels (int key, double fvol, double fpan) noexcept
     {

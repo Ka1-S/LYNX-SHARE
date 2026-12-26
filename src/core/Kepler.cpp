@@ -4085,7 +4085,7 @@ public:
         const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60)) + channelCents.load() + cents;
         for (int k = 0; k < 128; ++k)
             if (sounding[(std::size_t) k])
-                slides[(std::size_t) k].start (to - ((float) (100 * (k - 60)) + noteCents[(std::size_t) k]), samples);
+                slides[(std::size_t) k].start (to - ((float) (100 * (k - 60)) + noteCents[(std::size_t) k]), samples, k);
     }
 
     void noteOff (int key) noexcept override

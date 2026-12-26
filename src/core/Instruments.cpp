@@ -1516,11 +1516,13 @@ public:
     {
         const auto target = midiToHz (key) / sampleRate * std::pow (2.0, (cents + channelPitch.load (std::memory_order_relaxed)) / 1200.0);
         const auto steps = std::max (1, (int) samples);
+        const auto& shift = HostSlide::pendingShift(); // (issue #547: only the notes of the slide note's colour, a chord by one interval)
 
         for (auto& v : voices)
-            if (v.active && ! v.releasing && v.phaseDelta > 0.0)
+            if (v.active && ! v.releasing && v.phaseDelta > 0.0 && (! shift.on || shift.moves (v.key)))
             {
-                v.glideRatio = std::pow (target / v.phaseDelta, 1.0 / steps);
+                const auto to = shift.on ? midiToHz (v.key) / sampleRate * std::pow (2.0, (double) (v.cents + shift.cents) / 1200.0) : target;
+                v.glideRatio = std::pow (to / v.phaseDelta, 1.0 / steps);
                 v.glideLeft = steps; // the voice keeps its original key: its "off" is what ends the note
             }
     }

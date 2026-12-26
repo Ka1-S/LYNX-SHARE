@@ -1277,7 +1277,7 @@ public:
     {
         for (const auto ni : order)
             if (auto& nt = notes[(std::size_t) ni]; ! nt.released && ! nt.ghost && nt.count > 0)
-                nt.slide.start ((float) (to - (nt.finalPitch - (double) nt.slide.cents)), samples);
+                nt.slide.start ((float) (to - (nt.finalPitch - (double) nt.slide.cents)), samples, nt.key);
     }
 
     void render (float* left, float* right, int n, double channelVol, double channelPan) noexcept

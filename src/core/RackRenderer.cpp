@@ -5678,7 +5678,7 @@ void RackRenderer::renderChannelT (const RackState& state, int i, int n) noexcep
                 if (! plain && ! none)
                 {
                     auto& shift = HostSlide::pendingShift();
-                    shift = { true, 100.0f * (float) (e.key - top) + slideCents - props[top].cents, e.key, group };
+                    shift = { true, 100.0f * (float) (e.key - top) + slideCents - props[top].cents, group };
                 }
             }
             if (! none)

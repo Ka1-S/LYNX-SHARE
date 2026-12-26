@@ -1834,9 +1834,9 @@ public:
     {
         take();
         const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60)) + pitchCents.load() + cents;
-        for (const auto h : held)
-            if (h >= 0 && eng->slots[h].used)
-                eng->slots[h].slide.start (to - (float) eng->slots[h].notePitch, samples);
+        for (int k = 0; k < 128; ++k)
+            if (const auto h = held[k]; h >= 0 && eng->slots[h].used)
+                eng->slots[h].slide.start (to - (float) eng->slots[h].notePitch, samples, k);
     }
 
     void noteOff (int key) noexcept override

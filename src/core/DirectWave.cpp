@@ -2476,7 +2476,7 @@ public:
     {
         const auto to = 100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents;
         for (auto& nt : notes)
-            nt.slide.start ((float) (to - (100.0 * (nt.key - 60) + nt.cents)), samples);
+            nt.slide.start ((float) (to - (100.0 * (nt.key - 60) + nt.cents)), samples, nt.key);
     }
 
     void noteOn (int key, float velocity) noexcept override

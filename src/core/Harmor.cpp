@@ -4580,7 +4580,7 @@ public:
         {
             auto& v = records[(std::size_t) live[(std::size_t) i]];
             if (! v.released && v.dpos < 0)
-                v.slide.start ((float) (to - (v.fpitch - (double) v.slide.cents)), samples);
+                v.slide.start ((float) (to - (v.fpitch - (double) v.slide.cents)), samples, v.note >= 0 ? notes[(std::size_t) v.note].key : -1);
         }
     }
 

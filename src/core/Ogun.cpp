@@ -2538,7 +2538,7 @@ public:
     {
         for (auto* v : order)
             if (! v->lynxReleased && ! v->dead)
-                v->slide.start ((float) (to - (v->FP - (double) v->slide.cents)), samples);
+                v->slide.start ((float) (to - (v->FP - (double) v->slide.cents)), samples, v->lynxKey);
     }
 
     void render (float* outL, float* outR, int n) noexcept

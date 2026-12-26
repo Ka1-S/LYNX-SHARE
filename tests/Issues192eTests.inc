@@ -3,6 +3,8 @@
 #include "core/AraBeat.h"
 #include "core/KeyMap.h"
 #include "core/NoLength.h"
+#include "core/NativeEngines.h"
+#include "core/SoundFont.h"
 
 // Issue #556: the ARA heartbeat keeps out of the plugins while their GUI thread may wait for the message thread
 TEST (issue556_ara_heartbeat_gate)
@@ -63,4 +65,71 @@ TEST (issue551_discard_lengths_law)
     CHECK (nolength::discard (a, ppq / 3) && a.length == ppq / 3 && ! nolength::discard (a, ppq / 3)); // (a shorter note grows)
     CHECK (nolength::discard (a, 1) && nolength::is (a) && ! nolength::discard (a, 1));
     CHECK (nolength::discard (a, ticksPerStep) && ! nolength::is (a) && a.length == ticksPerStep); // (a pill gets it too)
+}
+
+// Issue #547: a slide note moves the notes of its own colour only (FL, REA_rodada190pi §2), and to its pitch, not past it.
+// LYNX Synth, LYNX Soundfont and Slicex took the other colours along; Helix, Braid and LYNX Soundfont counted the note's
+// cents twice; and in every engine a note with 50 cents of fine pitch or more was taken for its neighbour key's.
+namespace issues192e
+{
+// how strong the pitch `cents` from key 60 is late in the clip, after the slide
+double levelAt (const std::vector<float>& x, double cents)
+{
+    using namespace flparity190pi;
+    return tone (x, 440.0 * std::exp2 ((60 - 69 + cents / 100.0) / 12.0), 220 * tick, 380 * tick);
+}
+// the strongest pitch within a semitone of `cents` (from key 60)
+double pitchNear (const std::vector<float>& x, double cents)
+{
+    double best = 0.0, at = -1.0e9;
+    for (int c = -100; c <= 100; c += 4)
+        if (const auto t = levelAt (x, cents + c); t > best)
+            best = t, at = cents + c;
+    return at;
+}
+} // namespace issues192e
+
+TEST (issue547_a_slide_note_moves_its_own_colour_to_its_own_pitch)
+{
+    using namespace lynx;
+    using namespace issues192e;
+    using flparity190pi::note;
+    using flparity190pi::render;
+    const auto with = [] (Note n, int colour, float fine = 0.0f) { n.colour = colour, n.finePitch = fine; return n; };
+    const auto folder = std::filesystem::temp_directory_path() / ("lynx-192e-sf-" + processTempTag());
+    std::filesystem::create_directories (folder);
+    const auto font = (folder / "font.sf2").string();
+    {
+        const auto bytes = sf::makeTestFont ({ { "Tone", 0, 0 } }, 1);
+        std::ofstream out (font, std::ios::binary);
+        out.write ((const char*) bytes.data(), (std::streamsize) bytes.size());
+    }
+    const auto keep = sf::FontLibrary::instance().getNow (font);
+    for (const auto kind : { InstrumentKind::synth, InstrumentKind::soundfont, InstrumentKind::tetra, InstrumentKind::helix, InstrumentKind::braid,
+                             InstrumentKind::pocketSuperSaw, InstrumentKind::sytrus, InstrumentKind::harmless, InstrumentKind::gms, InstrumentKind::dx10 })
+    {
+        ChannelDef c;
+        if (const auto made = natives::makeChannel (kind, {}))
+            c = *made;
+        c.instrument = kind;
+        if (kind == InstrumentKind::synth)
+            c.synth.osc[0].wave = Waveform::sine;
+        if (kind == InstrumentKind::soundfont)
+            c.samplePath = font;
+        const auto check = [&] (const char* what, const std::vector<Note>& notes, float fineTune, double slid, double other) {
+            c.misc.fineTune = fineTune;
+            const auto out = render (c, notes).l;
+            const auto a = pitchNear (out, slid), b = pitchNear (out, other);
+            const auto la = levelAt (out, a), lb = levelAt (out, b);
+            const auto ok = std::abs (a - slid) <= 8.0 && std::abs (b - other) <= 8.0 && la > 1.0e-4 && lb > 1.0e-4 && la < 50.0 * lb && lb < 50.0 * la;
+            if (! ok)
+                std::printf ("  #547 kind %d, %s: slid note %+.0f c (level %.5f, should be %+.0f), other colour %+.0f c (%.5f, %+.0f)\n", (int) kind, what, a, la, slid, b, lb, other);
+            CHECK (ok);
+        };
+        check ("two colours", { with (note (0, 384, 60, 0.8f), 0), with (note (0, 384, 76, 0.8f), 1), with (note (96, 96, 67, 0.8f, true), 0) }, 0.0f, 700.0, 1600.0);
+        check ("fine pitch 60", { with (note (0, 384, 60, 0.8f), 0, 60.0f), with (note (0, 384, 76, 0.8f), 1), with (note (96, 96, 67, 0.8f, true), 0) }, 0.0f, 700.0, 1600.0);
+        // one note alone, detuned as its slide note and its channel: it ends at the slide note's pitch
+        check ("alone, 20 + 30 cents", { with (note (0, 384, 60, 0.8f), 0, 20.0f), with (note (96, 96, 67, 0.8f, true), 0, 20.0f) }, 30.0f, 750.0, 750.0);
+    }
+    std::filesystem::remove_all (folder);
 }

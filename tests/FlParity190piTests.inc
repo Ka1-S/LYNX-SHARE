@@ -169,15 +169,14 @@ TEST (flparity190pi_slide_over_a_chord_moves_by_one_interval)
     using namespace flparity190pi;
     using namespace lynx;
     {
-        // a voice of key 60 (the engine's target, 0 cents from it, reads back as key 60) in the moving keys takes the
-        // interval; one of key 67 (−700 cents from the slide note's key) outside them keeps its pitch
+        // a voice of key 60 in the moving keys takes the interval; one of key 67 outside them keeps its pitch
         HostSlide a, b;
         HostSlide::Shift shift;
-        shift.on = true, shift.cents = -700.0f, shift.slideKey = 60;
+        shift.on = true, shift.cents = -700.0f;
         shift.keys[0] = std::uint64_t { 1 } << 60;
         HostSlide::pendingShift() = shift;
-        a.start (0.0f, 100.0f);
-        b.start (-700.0f, 100.0f);
+        a.start (0.0f, 100.0f, 60);
+        b.start (-700.0f, 100.0f, 67);
         HostSlide::pendingShift() = {};
         a.advance (200.0f);
         b.advance (200.0f);

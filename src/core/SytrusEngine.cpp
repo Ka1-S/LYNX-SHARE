@@ -5770,9 +5770,9 @@ void Engine::slideTo (double toCents, float samples) noexcept
     for (auto* v : impl->act)
         if (v->state < 5)
         {
-            v->slide.start ((float) (toCents - v->noteFinal), samples);
+            v->slide.start ((float) (toCents - v->noteFinal), samples, v->key);
             for (int s = 0; s < v->nslaves; ++s)
-                v->slaves[s]->slide.start ((float) (toCents - v->slaves[s]->noteFinal), samples);
+                v->slaves[s]->slide.start ((float) (toCents - v->slaves[s]->noteFinal), samples, v->key);
         }
 }
 

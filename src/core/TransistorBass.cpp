@@ -3092,7 +3092,7 @@ public:
         if (plugin == nullptr || slideKey < 0 || ! sounding[(std::size_t) slideKey])
             return;
         const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60)) + channelCents.load() + cents;
-        slide.start (to - ((float) (100 * (slideKey - 60)) + noteCents[(std::size_t) slideKey]), samples);
+        slide.start (to - ((float) (100 * (slideKey - 60)) + noteCents[(std::size_t) slideKey]), samples, slideKey);
     }
 
     void allNotesOff() noexcept override

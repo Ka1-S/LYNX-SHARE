@@ -976,7 +976,7 @@ public:
         const auto to = 100.0f * (float) (key - 60) + pitchCents.load() + cents;
         for (auto& v : voices)
             if (v.active && v.release < 0.0)
-                v.slide.start (to - (100.0f * (float) (v.key - 60) + v.noteCents), samples * (float) (fs / hostRate));
+                v.slide.start (to - (100.0f * (float) (v.key - 60) + v.noteCents), samples * (float) (fs / hostRate), v.key);
     }
 
     void noteOn (int key, float velocity) noexcept override
@@ -1556,7 +1556,7 @@ public:
     void slideTo (int key, float cents, float samples) noexcept override
     {
         if (sounding && noteKey >= 0)
-            slide.start (100.0f * (float) (key - noteKey) + pitchCents.load() + cents - noteCents, samples);
+            slide.start (100.0f * (float) (key - noteKey) + pitchCents.load() + cents - noteCents, samples, noteKey);
     }
 
     // one voice (Drumpad retriggers it; the loops keep their contents across notes)
@@ -2133,7 +2133,7 @@ public:
     void slideTo (int key, float cents, float samples) noexcept override
     {
         if (active && stage < 3)
-            slide.start (100.0f * (float) (key - 60) + pitchCents.load() + cents - finalPitch, samples);
+            slide.start (100.0f * (float) (key - 60) + pitchCents.load() + cents - finalPitch, samples, currentKey);
     }
 
     void noteOn (int key, float velocity) noexcept override

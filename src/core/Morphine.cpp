@@ -2250,7 +2250,7 @@ void Synth::slideTo (double to, float samples) noexcept
 {
     for (int k = 0; k < 128; ++k)
         if (held[k] != 0 && hasPtab[k])
-            slides[k].start ((float) (to - (100.0 * k - 6000.0 + notePofs[k])), samples);
+            slides[k].start ((float) (to - (100.0 * k - 6000.0 + notePofs[k])), samples, k);
 }
 
 void Synth::render (float* L, float* R, int n) noexcept
