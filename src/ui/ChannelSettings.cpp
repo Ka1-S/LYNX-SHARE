@@ -2257,6 +2257,33 @@ public:
         return reach;
     }
 
+    // The items that a radio list may take its font from: it draws with the one that the item before it leaves (round 192c). A
+    // partial repaint must not skip them, or the list's words change size; the walk ends at an item that always sets a font
+    const std::vector<char>& fontGivers()
+    {
+        if (fontGiversOf != layout || fontGiverMarks.size() != layout->items.size())
+        {
+            fontGiversOf = layout;
+            fontGiverMarks.assign (layout->items.size(), 0);
+            for (std::size_t i = 0; i < layout->items.size(); ++i)
+                if (layout->items[i].type == plugui::Item::radio)
+                    for (auto j = i; j-- > 0;)
+                    {
+                        const auto& before = layout->items[j];
+                        fontGiverMarks[j] = 1;
+                        const auto named = before.label != nullptr && *before.label != 0;
+                        const auto captioned = named && (before.style & plugui::noCaption) == 0
+                                               && (before.type == plugui::Item::knob || before.type == plugui::Item::vslider || before.type == plugui::Item::hslider);
+                        if (before.whenParam == nullptr && before.when2Param == nullptr && before.when3Param == nullptr
+                            && (captioned || (named && before.type == plugui::Item::section && (before.style & plugui::boxed) == 0)))
+                            break;
+                    }
+        }
+        return fontGiverMarks;
+    }
+    const plugui::Layout* fontGiversOf = nullptr;
+    std::vector<char> fontGiverMarks;
+
     // a small drawing of an oscillator shape (3x Osc's shape buttons)
     static void drawShape (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& name)
     {
@@ -2375,6 +2402,7 @@ public:
                 g.setFont (captionFont); // (the items after it draw with the caption's font, as before)
         };
 
+        const auto& givesFont = fontGivers();
         for (const auto& item : layout->items)
         {
             if (! conditionHolds (item))
@@ -2382,7 +2410,8 @@ public:
             const auto r = layoutRect (item);
             // round 170j: a partial repaint (the art's petals) draws only the items it touches (captions may hang
             // up to ~26 units past an item's sides)
-            if (! g.clipRegionIntersects (r.expanded (32.0f * f, 8.0f * f).getSmallestIntegerContainer())
+            if (givesFont[(std::size_t) (&item - layout->items.data())] == 0
+                && ! g.clipRegionIntersects (r.expanded (32.0f * f, 8.0f * f).getSmallestIntegerContainer())
                 && ! g.clipRegionIntersects (litRect (item).getSmallestIntegerContainer())) // (round 192c: nor a neighbour's light)
                 continue;
             const auto quiet = idleNow (item); // round 192c
