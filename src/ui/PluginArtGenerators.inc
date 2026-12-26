@@ -253,7 +253,12 @@ inline void toxicMotion (juce::Graphics& g, const Motion& m)
     const auto pulse = 0.5f + 0.5f * std::sin (m.t * 2.4f);
     const auto c = Point<float> (s.getX() + s.getHeight() * 0.5f, s.getCentreY());
     const auto r = s.getHeight() * 0.36f;
-    if (! reduced) bloom (g, c, r * (2.2f + 0.5f * pulse), m.p.accent, 0.25f + 0.25f * pulse);
+    if (! reduced)
+    {
+        // (round 192b: only the stage is painted again as it breathes: the glow around it stands still, else its edge showed as a square)
+        bloom (g, c, r * 2.7f, m.p.accent, 0.25f);
+        bloom (g, c, s.getHeight() * 0.5f, m.p.accent, 0.25f * pulse);
+    }
     drawTrefoil (g, c, r, m.p.accent.interpolatedWith (Colours::white, 0.15f * pulse), 0.85f);
     for (const auto& b : m.motes) // bubbles
     {
