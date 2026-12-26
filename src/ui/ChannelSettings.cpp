@@ -1867,14 +1867,47 @@ private:
                 g.drawImageAt (baseImage, 0, 0);
             return usesBasePicture();
         }
+        // (where this lies in its window: the base is drawn there, as the window's paint draws it)
+        const auto off = baseOffset();
+        if (off.x < 0 || off.y < 0 || off.x > getWidth() || off.y > getHeight())
+            return false;
+        auto key = baseKeyNow (off);
+        if (key != baseKey)
+        {
+            // (made at the second paint in a row with the same key: the first frame of an editor, and each frame of a
+            // resize drag, is drawn straight, without the picture's extra work)
+            if (key != baseCandidate)
+            {
+                baseCandidate = std::move (key);
+                baseImage = {};
+                baseUsable = false;
+                return false;
+            }
+            // Round 192b: the picture and its check ran in this paint: the page's second frame cost four times the first (3x
+            // Osc 141 M instructions, SimSynth 505 M). They run from the message loop now, as the effect editors' do since
+            // 191x; this frame is drawn straight, and the frames after the check use the picture
+            baseKey = std::move (key);
+            baseImage = {};
+            baseUsable = false;
+            fontsAfterSections.clear();
+            baseRound = 0;
+            deferBaseCheck();
+        }
+        if (! usesBasePicture())
+            return false;
+        g.drawImageAt (baseImage, 0, 0);
+        return true;
+    }
+    juce::Point<int> baseOffset() const
+    {
+        const auto* top = getTopLevelComponent();
+        return top != nullptr && top != this ? top->getLocalPoint (this, juce::Point<int>()) : juce::Point<int>();
+    }
+    std::vector<std::int64_t> baseKeyNow (juce::Point<int> off) const
+    {
         const auto& items = layout->items;
         const auto canvasStyle = themedNow() ? skin::Style::themed : skin::style();
         const auto itemStyle = skin::resolve (panelStyle(), pageArt);
-        // (where this lies in its window: the base is drawn there, as the window's paint draws it)
-        const auto* top = getTopLevelComponent();
-        const auto off = top != nullptr && top != this ? top->getLocalPoint (this, juce::Point<int>()) : juce::Point<int>();
-        if (off.x < 0 || off.y < 0 || off.x > getWidth() || off.y > getHeight())
-            return false;
         std::vector<std::int64_t> key { getWidth(), getHeight(), off.x, off.y, (std::int64_t) panelAccent().getARGB(), (std::int64_t) theme::colour::bg2.getARGB(),
                                         (std::int64_t) canvasStyle, (std::int64_t) itemStyle, (std::int64_t) pageArt, page, layoutTop(),
                                         (std::int64_t) (std::intptr_t) layout, (std::int64_t) theme::paletteStampNow(), skin::reducedEffects() ? 1 : 0,
@@ -1896,80 +1929,110 @@ private:
             }
         }
         key.push_back (shownBits);
-        if (key != baseKey)
+        return key;
+    }
+    // (drawn at the panel's place in its window, as on screen: gradients round by device coordinates)
+    void makeBasePicture (juce::Point<int> off)
+    {
+        juce::Image image (juce::Image::ARGB, off.x + getWidth(), off.y + getHeight(), true);
         {
-            // (made at the second paint in a row with the same key: the first frame of an editor, and each frame of a
-            // resize drag, is drawn straight, without the picture's extra work)
-            if (key != baseCandidate)
+            juce::Graphics ig (image);
+            ig.setOrigin (off);
+            ig.reduceClipRegion (getLocalBounds());
+            ig.fillAll (theme::colour::bg2);
             {
-                baseCandidate = std::move (key);
-                baseImage = {};
-                baseUsable = false;
-                return false;
+                const skin::StyleScope styleScope (themedNow() ? skin::Style::themed : skin::style(), pageArt);
+                skin::canvas (ig, getLocalBounds().toFloat(), panelAccent());
             }
-            baseKey = std::move (key);
-            baseImage = {};
-            fontsAfterSections.clear();
-            if (baseDroppedLayout != layout) // (round 191t: the elements drawn in their turn, per layout)
-            {
-                baseDropped.assign (items.size(), 0);
-                baseDroppedLayout = layout;
-            }
-            dropBaseOverlaps();
-            baseUsable = true; // (and then the whole-paint check below)
-            {
-                // (drawn at the panel's place in its window, as on screen: gradients round by device coordinates)
-                const auto makeBase = [&] {
-                    juce::Image image (juce::Image::ARGB, off.x + getWidth(), off.y + getHeight(), true);
-                    {
-                        juce::Graphics ig (image);
-                        ig.setOrigin (off);
-                        ig.reduceClipRegion (getLocalBounds());
-                        ig.fillAll (theme::colour::bg2);
-                        {
-                            const skin::StyleScope styleScope (canvasStyle, pageArt);
-                            skin::canvas (ig, getLocalBounds().toFloat(), panelAccent());
-                        }
-                        const skin::StyleScope styleScope (itemStyle, pageArt);
-                        for (const auto& item : items)
-                            if (inBase (item))
-                                paintBaseElement (ig, item);
-                    }
-                    baseImage = off.isOrigin() ? image : image.getClippedImage ({ off.x, off.y, getWidth(), getHeight() });
-                };
-                makeBase();
-                // The whole paint with the picture must be the paint without it (what a section's title leaves to the
-                // items after it, e.g. its font, is part of it: Poizone's mode buttons): checked once per key, else the
-                // panel draws as before. Round 191t: where they differ, the latest base element there leaves the picture
-                // and is drawn in its turn, and the check runs again (up to 3 times); nothing to leave: refused
-                juce::Rectangle<int> differs;
-                auto paysOff = true;
-                auto same = samePaints (off, &differs, &paysOff);
-                for (int round = 0; round < 3 && ! same && dropBaseElementAt (differs, off); ++round)
-                {
-                    makeBase();
-                    same = samePaints (off, &differs, &paysOff);
-                }
-                // (with elements drawn in their turn, the picture must still make the paint cheaper)
-                if (same && ! paysOff && std::find (baseDropped.begin(), baseDropped.end(), (char) 1) != baseDropped.end())
-                {
-                    static const bool diag = juce::SystemStats::getEnvironmentVariable ("LYNX_BASE_DIAG", {}) == "1";
-                    if (diag)
-                        std::fprintf (stderr, "BASE_DIAG panel: refused, the picture does not make the paint cheaper\n");
-                    same = false;
-                }
-                if (! same)
-                {
-                    baseImage = {};
-                    baseUsable = false;
-                }
-            }
+            const skin::StyleScope styleScope (skin::resolve (panelStyle(), pageArt), pageArt);
+            for (const auto& item : layout->items)
+                if (inBase (item))
+                    paintBaseElement (ig, item);
         }
-        if (! usesBasePicture())
+        baseImage = off.isOrigin() ? image : image.getClippedImage ({ off.x, off.y, getWidth(), getHeight() });
+    }
+
+    // Round 192b: the check of a new layout, a round of it at each turn of the message loop
+    bool baseCheckPosted = false;
+    int baseRound = -1; // (-1: nothing to check)
+    void deferBaseCheck()
+    {
+        if (std::exchange (baseCheckPosted, true))
+            return;
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<ModelPanel> (this)] {
+            if (safe == nullptr)
+                return;
+            safe->baseCheckPosted = false;
+            if (safe->runBaseCheckRound())
+                safe->deferBaseCheck();
+        });
+    }
+
+public:
+    bool runPendingBaseCheck() // (the harnesses: the whole check at once, without the loop's other messages)
+    {
+        if (baseRound < 0)
             return false;
-        g.drawImageAt (baseImage, 0, 0);
+        while (runBaseCheckRound()) {}
         return true;
     }
+
+private:
+    // true: another round is needed
+    bool runBaseCheckRound()
+    {
+        if (baseRound < 0)
+            return false;
+        const auto round = std::exchange (baseRound, -1);
+        const auto off = baseOffset();
+        // (what changed since the paint that asked for it, e.g. a resize or another page: its next paints ask again)
+        if (! baseCache || ! ui::paintCache() || layout == nullptr || engineFilesMissing || getWidth() <= 0 || getHeight() <= 0 || baseKey != baseKeyNow (off))
+        {
+            baseKey.clear();
+            baseCandidate.clear();
+            return false;
+        }
+        // (round 191t: the elements drawn in their turn, per layout; round 192b: remembered for the layout's next editor, so
+        // its check needs no rounds to find them again)
+        static std::map<const void*, std::vector<char>> droppedBefore;
+        if (baseDroppedLayout != layout)
+        {
+            const auto known = droppedBefore.find (layout);
+            baseDropped = known != droppedBefore.end() && known->second.size() == layout->items.size() ? known->second : std::vector<char> (layout->items.size(), 0);
+            baseDroppedLayout = layout;
+        }
+        if (round == 0)
+            dropBaseOverlaps();
+        baseUsable = true; // (and then the whole-paint check)
+        makeBasePicture (off);
+        // The whole paint with the picture must be the paint without it (what a section's title leaves to the items after it,
+        // e.g. its font, is part of it: Poizone's mode buttons): checked once per key, else the panel draws as before. Round
+        // 191t: where they differ, the latest base element there leaves the picture and is drawn in its turn, and the check
+        // runs again (up to 3 times); nothing to leave: refused
+        juce::Rectangle<int> differs;
+        auto paysOff = true;
+        auto same = samePaints (off, &differs, &paysOff);
+        const auto again = ! same && round < 3 && dropBaseElementAt (differs, off);
+        // (with elements drawn in their turn, the picture must still make the paint cheaper)
+        if (same && ! paysOff && std::find (baseDropped.begin(), baseDropped.end(), (char) 1) != baseDropped.end())
+        {
+            static const bool diag = juce::SystemStats::getEnvironmentVariable ("LYNX_BASE_DIAG", {}) == "1";
+            if (diag)
+                std::fprintf (stderr, "BASE_DIAG panel: refused, the picture does not make the paint cheaper\n");
+            same = false;
+        }
+        if (! same)
+        {
+            baseImage = {};
+            baseUsable = false;
+        }
+        if (again)
+            baseRound = round + 1;
+        else if (layout != &hostedLayout) // (this panel's own: its address says nothing about another panel's)
+            droppedBefore[layout] = baseDropped;
+        return again;
+    }
+
     // an item listed ahead of a section or well whose own rectangle meets it: what it draws there may move with a value,
     // which the whole-paint check sees in one state only. Round 191t: that element leaves the picture and is drawn in its
     // turn (it refused the whole picture before)
@@ -10044,6 +10107,15 @@ std::unique_ptr<juce::Component> makeChannelPrecomputePanel (AudioEngine& engine
 void setChannelPanelBasePicture (bool on)
 {
     ModelPanel::baseCache = on;
+}
+
+int runChannelPanelBaseChecks (juce::Component& c)
+{
+    auto* panel = dynamic_cast<ModelPanel*> (&c);
+    auto n = panel != nullptr && panel->runPendingBaseCheck() ? 1 : 0;
+    for (auto* child : c.getChildren())
+        n += runChannelPanelBaseChecks (*child);
+    return n;
 }
 
 int channelPanelsUsingBasePicture (juce::Component& c)

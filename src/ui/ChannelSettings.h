@@ -143,5 +143,6 @@ std::unique_ptr<juce::Component> makeNodeChannelFrame (AudioEngine& engine, std:
 // round 190zy-A: the designed plugin pages' static base picture (background, canvas, sections) on / off (off: drawn as
 // before; the editor shots' base check), and how many pages inside `c` drew from it in their last paint
 void setChannelPanelBasePicture (bool on);
+int runChannelPanelBaseChecks (juce::Component& c); // (round 192b, checks: the deferred check of each page's base picture, now)
 int channelPanelsUsingBasePicture (juce::Component& c);
 } // namespace lynx
