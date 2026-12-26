@@ -1185,6 +1185,7 @@ private:
     void zoomIn (int anchorX);
     void zoomOut (int anchorX);
     void setTimeSelection (std::int64_t from, std::int64_t to); // also selects the clips it touches
+    void positionToTimeSelection (bool always);                 // the song position goes to its start (round 192e)
     void insertTimeSelection();
     void deleteTimeSelection();
     void sliceInsertTimeSelection(); // round 189e: FL's Slice & insert space / Trim selection

@@ -86,6 +86,8 @@ and `FUN_00e58d10`, the ruler's release.
 | 25 | Another pattern keeps it, also while playing. Closing the Piano roll clears it; it is not back when the Piano roll opens again. | [LIVE] |
 | 26 | Song mode takes no notice of it. Changed to Pattern mode while playing, playback goes on at its start. | [LIVE] |
 
+| 27 | The Playlist's is the same in Song mode: drawn on bars 3-4 while stopped, the song position goes to bar 3; after Ctrl+B to bar 5. The release looks whether the position is outside (`FUN_00e58d10`); Ctrl+B always goes to the new start (`FUN_00e43ea0`, as Ctrl+Left / Right does), in both editors. | [LIVE] [DECOMP] |
+
 Not tried in FL: a note held over its end, and recording.
 
 LYNX (Pattern and Simple layouts, from 0.1.36):
@@ -97,4 +99,6 @@ LYNX (Pattern and Simple layouts, from 0.1.36):
   scrolled away. Closing the Piano roll (in the Simple layout its editor row) or changing the layout clears it.
 - A note held over its end is let go there, as at the end of the Playlist's loop. Recording: the notes stay inside it, where they
   were heard, with "Loop record" off too.
+- The Playlist: `PlaylistComponent::positionToTimeSelection`, on release and after Ctrl+B. Before, the song position stayed where it
+  was, except after a double-click drag and Ctrl+Left / Right.
 - The Clip-launch layout keeps what it had: its time selection does not play, and another pattern clears it.

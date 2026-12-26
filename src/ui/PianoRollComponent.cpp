@@ -7344,6 +7344,7 @@ void PianoRollComponent::duplicateSelection()
         const auto fromAll = timeFromAll;
         setTimeSelection (next.first, next.second);
         timeFromAll = fromAll;
+        playTimeSelection (true, true); // (always from its start: FL's FUN_00e43ea0)
     }
     setSelection (added);
     sortNotes();

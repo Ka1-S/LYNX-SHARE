@@ -7742,6 +7742,26 @@ void PlaylistComponent::setTimeSelection (std::int64_t from, std::int64_t to)
     setSelection (to > from ? noteedit::clipsInTime (engine.getSong().playlist, from, to) : std::vector<int> {});
 }
 
+// Round 192e (FL 2026 live and in its code, REA_rodada192e.md): with a time selection playback starts at its start, so the
+// song position goes there, playing or stopped, and Stop comes back there. `always`: also from a place inside it. Live's
+// loop brace leaves the position alone: the Clip-launch layout does too.
+void PlaylistComponent::positionToTimeSelection (bool always)
+{
+    const auto& song = engine.getSong();
+    if (layoutstyle::current() == layoutstyle::Style::clipLaunch || ! song.hasLoop() || song.mode != PlayMode::song)
+        return;
+    const auto asked = engine.getTransport().seekRequest.load();
+    const auto at = asked >= 0.0 ? asked : engine.songPlayheadTicks();
+    if (! always && at >= (double) song.loopStart && at < (double) song.loopEnd)
+        return;
+    const auto waits = engine.getTransport().playing.load() && engine.quantizeSongJumps.load() > 0;
+    engine.jumpTo ((double) song.loopStart);
+    EditorGlobals::get().markSeek (song.loopStart, true);
+    if (! waits)
+        playheadTick = (double) song.loopStart;
+    repaint();
+}
+
 void PlaylistComponent::setTimeSelectionForSnapshot (int fromBar, int toBar)
 {
     const auto bar = engine.getSong().barTicks();
@@ -10465,6 +10485,9 @@ void PlaylistComponent::mouseUp (const juce::MouseEvent& e)
         if (! waits)
             playheadTick = start;
     }
+    // round 192e: let go, a time selection takes a position outside it to its start (FL, FUN_00e58d10)
+    if ((drag == Drag::loop || drag == Drag::timeShift || drag == Drag::timeMove) && ! (selectionExtraPress && e.getDistanceFromDragStart() < 3))
+        positionToTimeSelection (false);
     rulerDoubleDrag = false;
     rulerMenuOnClick = false;
     selectionExtraPress = false;
@@ -17982,6 +18005,7 @@ void PlaylistComponent::duplicateSelection (bool linked)
             s.loopStart = to;
             s.loopEnd = to + (to - from);
         });
+        positionToTimeSelection (true); // (FL's Ctrl+B moves it on with FUN_00e43ea0, as Ctrl+Right does)
         setSelection (added);
         sortClips (added);
         return;
