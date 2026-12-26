@@ -1208,8 +1208,11 @@
                 const auto whole = docked->getBounds();
                 const auto fit = dockedFit (*docked, whole.withPosition (400, 300), area);
                 docked->setBounds (fit);
-                (void) showChannelWindowTab (*docked, 1);
-                (void) showChannelWindowTab (*docked, 0);
+                for (const int tab : { 1, 0 }) // (a really docked window fits itself again after a tab: section 14)
+                {
+                    (void) showChannelWindowTab (*docked, tab);
+                    docked->setBounds (dockedFit (*docked, docked->getBounds(), area));
+                }
                 offline.dispatchPendingMessages();
                 const auto now = docked->getBounds();
                 auto* last = find (*docked, [] (juce::Component& c) { return c.getComponentID() == "helixpick.-990"; });
@@ -1733,7 +1736,7 @@
     }
 
     // Every built-in instrument's channel window docked in a LYNX of 1000 x 700 and of 1400 x 860 (the Pattern layout's room for
-    // docked windows): the window and its page are whole inside it, on every tab; drawn by its right and its bottom edge,
+    // docked windows): the window and its page are whole inside it, on every tab; sized by its right and its bottom edge,
     // smaller and larger, the page follows; Captionize and back gives the same window; the size is in the project and there again after closing and opening; a window that
     // was only made smaller to fit writes no size. `docking`: real windows docked in a stand-in main window, where docking is
     // on (--round192cwindowstest <report>); else, as in the self-test, the same windows off the screen, placed by dockedFit.
