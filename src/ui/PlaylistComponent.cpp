@@ -39,6 +39,7 @@
 #include "core/PlaylistViewOptions.h"
 #include "core/RulerGestures.h"
 #include "core/ZoomAnchor.h"
+#include "core/IoMarks.h" // round 193b (#559)
 #include "core/ClipHandle.h"
 #include "ui/ColourPicker.h"
 #include "ui/TrackIcons.h"
@@ -4056,6 +4057,8 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                 const auto iconInk = [&] (juce::Colour idle, bool hot) {
                     return lightHeader ? headerInk.withAlpha (hot ? 1.0f : 0.75f) : idle;
                 };
+                // round 193b (#559): the arm and input buttons of LYNX's own headers read on any track colour (3:1)
+                const auto onPlate = [&, own = ! fl && ! live] (juce::Colour c) { return own ? theme::partOn (plate.overlaidWith (c), plate) : c; };
 
                 // a take lane's audition button (round 177c): a small speaker, lit while this lane plays instead of the comp
                 if (const auto box = trackAudition (t); ! box.isEmpty())
@@ -4092,10 +4095,10 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                     }
                     else
                     {
-                        g.setColour (iconInk (lit ? colour::textPrimary : colour::textSecondary, lit).withMultipliedAlpha (muted ? 0.5f : 1.0f));
+                        g.setColour (onPlate (iconInk (lit ? colour::textPrimary : colour::textSecondary, lit)).withMultipliedAlpha (muted ? 0.5f : 1.0f));
                         g.fillEllipse (b.withSizeKeepingCentre (4.0f, 4.0f));
                     }
-                    g.setColour (armed ? colour::record.brighter (lit ? 0.4f : 0.0f) : iconInk (lit ? colour::textPrimary : colour::textSecondary.withAlpha (0.7f), lit));
+                    g.setColour (onPlate (armed ? colour::record.brighter (lit ? 0.4f : 0.0f) : iconInk (lit ? colour::textPrimary : colour::textSecondary.withAlpha (0.7f), lit)));
                     g.drawEllipse (b.withSizeKeepingCentre (10.0f, 10.0f), 1.2f);
                     textRight = juce::jmin (textRight, b.getX() - 2.0f); // (round 190ss: the linked header's knobs may sit left of it)
 
@@ -4104,7 +4107,7 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                         // "Audio input source": an arrow into a bar, lit when the mixer track has an input
                         const auto r = inBox.toFloat().reduced (1.5f);
                         const auto hasInput = song.mixer[(std::size_t) insert].inputChannel >= 0;
-                        g.setColour (hovered && hover.input ? iconInk (colour::textPrimary, true) : (hasInput ? colour::accent : iconInk (colour::textSecondary, false)));
+                        g.setColour (onPlate (hovered && hover.input ? iconInk (colour::textPrimary, true) : (hasInput ? colour::accent : iconInk (colour::textSecondary, false))));
                         juce::Path in;
                         const auto cy = r.getCentreY();
                         in.startNewSubPath (r.getX(), cy);
@@ -11795,6 +11798,24 @@ juce::Rectangle<int> PlaylistComponent::trackIo (int track) const
     return { b.ioX, y, b.ioWidth, juce::jmax (13, trackToY (track) + heightOf (track) - 3 - y) };
 }
 
+namespace
+{
+// Issue #559 (round 193b): the mark before a line of the I/O column (core/IoMarks.h), `area` as high as the line
+constexpr int ioMarkWidth = 8;
+
+void paintIoMark (juce::Graphics& g, juce::Rectangle<float> area, iomarks::Mark mark)
+{
+    using M = iomarks::Mark;
+    const auto& route = theme::routeColours();
+    g.setColour (mark == M::nothing ? route.none : mark == M::input ? route.in : route.out);
+    const auto pill = juce::Rectangle<float> (4.0f, 9.0f).withCentre ({ area.getX() + 2.0f, area.getCentreY() });
+    if (mark == M::nothing || mark == M::sidechain)
+        g.drawRoundedRectangle (pill.reduced (0.5f), 1.5f, 1.0f);
+    else
+        g.fillRoundedRectangle (pill, 2.0f);
+}
+} // namespace
+
 // Round 190ss (#300): the I/O column: the input (an audio track's mixer track), the output, the sends with their levels
 void PlaylistComponent::paintIo (juce::Graphics& g, int track, bool hovered)
 {
@@ -11820,8 +11841,11 @@ void PlaylistComponent::paintIo (juce::Graphics& g, int track, bool hovered)
     const auto rows = trackheader::ioRows (box.getHeight() / rowH, hasInput, (int) m.sends.size());
     auto r = box.reduced (5, 0);
     g.setFont (font (type::caption));
-    const auto line = [&] (const juce::String& caption, const juce::String& value) {
+    const auto line = [&] (const juce::String& caption, const juce::String& value, std::optional<iomarks::Mark> mark) {
         auto row = r.removeFromTop (rowH);
+        const auto markArea = row.removeFromLeft (ioMarkWidth); // (issue #559: every line's text starts after the marks)
+        if (mark)
+            paintIoMark (g, markArea.toFloat(), *mark);
         g.setColour (colour::textSecondary);
         const auto w = juce::roundToInt (textcache::stringWidth (g.getCurrentFont(), caption)) + 4;
         g.drawText (caption, row.removeFromLeft (w), juce::Justification::centredLeft, false);
@@ -11830,16 +11854,18 @@ void PlaylistComponent::paintIo (juce::Graphics& g, int track, bool hovered)
     };
     if (rows.input)
         line (tr ("In:"), m.inputChannel >= 0 ? tr ("Input {0}", { juce::String (m.inputChannel + 1) + (m.inputStereo ? "-" + juce::String (m.inputChannel + 2) : juce::String()) })
-                                              : tr ("none"));
-    line (tr ("Out:"), m.toMaster ? tr ("Master") : tr ("none"));
+                                              : tr ("none"),
+              iomarks::ofInput (m.inputChannel));
+    line (tr ("Out:"), m.toMaster ? tr ("Master") : tr ("none"), iomarks::ofOutput (m.toMaster));
     for (int i = 0; i < rows.sends; ++i)
     {
         const auto& send = m.sends[(std::size_t) i];
         const auto db = widemeter::gainToDb (send.level);
-        line (tr ("Send:"), nameOf (send.target) + "  " + (std::isfinite (db) ? juce::String (db, 1) + " dB" : juce::String ("-inf")));
+        line (tr ("Send:"), nameOf (send.target) + "  " + (std::isfinite (db) ? juce::String (db, 1) + " dB" : juce::String ("-inf")),
+              iomarks::ofSend (send.level));
     }
     if (rows.more)
-        line ({}, tr ("+{0} more", { juce::String ((int) m.sends.size() - rows.sends) }));
+        line ({}, tr ("+{0} more", { juce::String ((int) m.sends.size() - rows.sends) }), std::nullopt);
 }
 
 void PlaylistComponent::trackHeaderLayoutChanged()

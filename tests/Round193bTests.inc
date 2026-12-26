@@ -159,3 +159,12 @@ TEST (round193b_557_linking_again_overwrites_no_icon)
     autolink::setOn (song, true);
     CHECK (song.mixer[(std::size_t) m].icon == 5);
 }
+
+// --- #559: what each line of a track's I/O column is marked as
+TEST (round193b_559_marks)
+{
+    using namespace lynx::iomarks;
+    CHECK (ofInput (-1) == Mark::nothing && ofInput (0) == Mark::input && ofInput (5) == Mark::input);
+    CHECK (ofOutput (true) == Mark::output && ofOutput (false) == Mark::nothing);
+    CHECK (ofSend (0.5f) == Mark::send && ofSend (0.0f) == Mark::sidechain);
+}

@@ -603,6 +603,19 @@ ClipLook clipBody (juce::Colour clipColour, juce::Colour trackColour, ClipKind k
 // WCAG contrast ratio of two colours (1 … 21).
 float contrast (juce::Colour a, juce::Colour b);
 
+// Round 193b (#559): `c` as an icon or a mark on `background`: at least 3:1 (themes::partContrastFloor), lighter or darker
+// only where it falls short. Cached (message thread).
+juce::Colour partOn (juce::Colour c, juce::Colour background);
+// The routing colours, shared by the cables beside the Playlist and the marks in a track header's I/O column: what comes in
+// (colour::info), what goes out (colour::accent), nothing connected. In a light theme darker shades of the same colours, 3:1
+// on the I/O column over any track colour; in a dark theme the colours themselves.
+struct RouteColours
+{
+    juce::Colour in, out, none;
+    bool light = false; // (a light theme)
+};
+const RouteColours& routeColours();
+
 // Live's marks on a clip or track colour (round 190oj, design190oj CS-4/5/6): the colour × k (Live: name ×0.24, waveform
 // ×0.15; 7–10:1 on Live's pastels) when that reaches `ratio` on the fill, else `light` — on LYNX's and FL's darker colours
 // Live's dark ink read 1.5–3:1. Cached per colour (message thread; paint calls it per clip).

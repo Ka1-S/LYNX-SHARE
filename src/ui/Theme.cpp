@@ -547,6 +547,39 @@ juce::Colour liveMarkOn (juce::Colour fill, float k, float ratio, juce::Colour l
     return chosen;
 }
 
+juce::Colour partOn (juce::Colour c, juce::Colour background)
+{
+    struct Entry
+    {
+        juce::uint32 c = 0, background = 0, chosen = 0;
+    };
+    static std::array<Entry, 64> cache;
+    const auto argb = c.getARGB(), under = background.getARGB();
+    auto& e = cache[(argb ^ (argb >> 9) ^ (under >> 3) ^ (under >> 13)) & 63u];
+    if (e.c != argb || e.background != under)
+        e = { argb, under, themes::withContrast (argb, under, themes::partContrastFloor) };
+    return juce::Colour (e.chosen);
+}
+
+const RouteColours& routeColours()
+{
+    static RouteColours colours;
+    static auto stamp = ~paletteStampNow();
+    if (stamp != paletteStampNow())
+    {
+        stamp = paletteStampNow();
+        colours = { colour::info, colour::accent, colour::textDisabled, themes::relativeLuminance (colour::bg1.getARGB()) > 0.18 };
+        if (colours.light)
+        {
+            // the I/O column (bg1 at 70 % over the header) on a black track: the darkest it gets
+            const auto darkest = colour::bg1.overlaidWith (juce::Colours::black.withAlpha (0.16f));
+            for (auto* c : { &colours.in, &colours.out, &colours.none })
+                *c = partOn (*c, darkest);
+        }
+    }
+    return colours;
+}
+
 float contrast (juce::Colour a, juce::Colour b)
 {
     const auto lum = [] (juce::Colour c) {
