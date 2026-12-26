@@ -933,12 +933,13 @@ Layout harmorLayout()
 
         // UNISON: order, type, alternate phase; pitch, panning and phase faders
         p.section (342, 100, 160, 188, TR_NOOP ("Unison"));
-        p.stepper (354, 138, 40, 22, N (34), TR_NOOP ("Order"), 8);
-        p.menu (354, 190, 68, 20, N (35), TR_NOOP ("Type"), "Classic|Blurred|Uniform|Random|Hz");
-        p.toggle (354, 222, 68, 14, N (36), TR_NOOP ("Alt"));
-        p.fader (432, 122, 16, 130, N (38), TR_NOOP ("Pitch"));
-        p.fader (456, 122, 16, 130, N (37), TR_NOOP ("Pan"));
-        p.fader (480, 122, 16, 130, N (39), TR_NOOP ("Phase"), bipolar);
+        // (round 192c: 26 apart and 4 further left, the menu 4 narrower: "Phase" ended on the section's border)
+        p.stepper (350, 138, 40, 22, N (34), TR_NOOP ("Order"), 8);
+        p.menu (350, 190, 64, 20, N (35), TR_NOOP ("Type"), "Classic|Blurred|Uniform|Random|Hz");
+        p.toggle (350, 222, 64, 14, N (36), TR_NOOP ("Alt"));
+        p.fader (422, 122, 16, 130, N (38), TR_NOOP ("Pitch"));
+        p.fader (448, 122, 16, 130, N (37), TR_NOOP ("Pan"));
+        p.fader (474, 122, 16, 130, N (39), TR_NOOP ("Phase"), bipolar);
 
         // the filtering section: per filter the adaptive envelope and scale, envelope amount, key tracking, width and
         // frequency, then its resonance (amount, width, offset, scale, adaptive width); self-oscillation on filter 1,
