@@ -18666,3 +18666,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issues191zTests.inc" // round 191z (issues #539 Sytrus / Ogun / Autogun noise, #540 FL note fine pitch)
 #include "Reuse191oTests.inc" // round 191o: a project opened over another plays its own engine revision (RackState::build)
 #include "Issues192eTests.inc" // round 192e (issues #556, #551, #554, #552, #553, #547): reported issues for 0.1.36
+#include "Round193bPinsTests.inc" // round 193b (issue #553): a pinned action's note

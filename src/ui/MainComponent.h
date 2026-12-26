@@ -1509,6 +1509,7 @@ private:
     toolbar::WorkTimePanel workTimePanel;
     toolbar::PinnedBar pinnedBar;
     void initCustomise();
+    void askPinTexts (int index); // (round 193b, #553: a pin's name and its note)
     static void askText (juce::Component& owner, const juce::String& title, const juce::String& initial, std::function<void (const juce::String&)> done);
     void showCustomize (int tab);                           // Customize: 0 Toolbar, 1 Pinned actions, 2 Track header
     toolbar::CustomizePanel::Host customizeHost();

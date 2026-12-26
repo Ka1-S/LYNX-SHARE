@@ -469,13 +469,14 @@ public:
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override; // (#458: over the pages)
     ui::Hint hintAt (juce::Point<int> position) override;
     // round 192e (#553): a pin's whole name, the function's own name when it was renamed, and its shortcut, also when the
-    // row doesn't show shortcuts or cuts the name
+    // row doesn't show shortcuts or cuts the name; round 193b: every shortcut (#561) and the user's note below (#553)
     juce::String quickTipAt (juce::Point<int> position, juce::Rectangle<int>& target) const override;
 
 private:
     void layoutChips();
     void timerCallback() override;
-    juce::StringArray names, ids;
+    juce::StringArray names, ids, notes; // (notes: round 193b, #553)
+    bool everyKey = true;                // (#561) as laid out
     std::vector<int> pinIndex;              // chip -> the pin's index in the layout
     std::vector<juce::Colour> colours;      // (#430) transparent: none
     std::vector<State> states;

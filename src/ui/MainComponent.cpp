@@ -3327,16 +3327,8 @@ toolbar::CustomizePanel::Host MainComponent::customizeHost()
         return place;
     };
     host.renamePin = [safe] (int i) {
-        if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->toolbarLayout.pins.size()))
-            return;
-        askText (*safe, tr ("Rename the pinned action"), lynx::utf8text::toJuce (safe->toolbarLayout.pins[(std::size_t) i].name), [safe, i] (const juce::String& name) {
-            if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->toolbarLayout.pins.size()))
-                return;
-            auto layout = safe->toolbarLayout;
-            layout.pins[(std::size_t) i].name = name.toStdString();
-            layout.pins[(std::size_t) i].renamed = true;
-            safe->setToolbarLayout (layout);
-        });
+        if (safe != nullptr)
+            safe->askPinTexts (i);
     };
     host.headerChanged = [safe] {
         if (safe == nullptr)

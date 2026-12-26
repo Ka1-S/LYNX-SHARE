@@ -2712,7 +2712,7 @@ CustomizePanel::CustomizePanel (Host h, int startTab) : host (std::move (h))
         rebuild();
     };
     pinAddButton.setButtonText (tr ("Add..."));
-    pinRenameButton.setButtonText (tr ("Rename..."));
+    pinRenameButton.setButtonText (tr ("Name and info..."));
     pinUpButton.setButtonText (tr ("Move up"));
     pinDownButton.setButtonText (tr ("Move down"));
     pinRemoveButton.setButtonText (tr ("Unpin"));
@@ -2872,14 +2872,14 @@ juce::Rectangle<int> CustomizePanel::pageArea() const { return getLocalBounds().
 juce::Rectangle<int> CustomizePanel::listArea() const
 {
     auto r = pageArea().withTrimmedTop (2 * 30 + 12 + 20);
-    return r.withHeight ((toolbarlayout::groupCount + 1) * rowHeight).withTrimmedRight (130);
+    return r.withHeight ((toolbarlayout::groupCount + 1) * rowHeight).withTrimmedRight (150); // (issue #553: "Name and info..." in every language)
 }
 
 juce::Rectangle<int> CustomizePanel::pinListArea() const
 {
     // issue #460 (round 190wc): every row the page has room for (it was 12 at most, with more room below), whole rows
     auto r = pageArea().withTrimmedTop (40 + 30 + 24);
-    return r.withHeight (juce::jmax (3, (r.getHeight() - 8) / rowHeight) * rowHeight).withTrimmedRight (130);
+    return r.withHeight (juce::jmax (3, (r.getHeight() - 8) / rowHeight) * rowHeight).withTrimmedRight (150); // (issue #553: "Name and info..." in every language)
 }
 
 int CustomizePanel::pinRowsShown() const { return juce::jmax (1, pinListArea().getHeight() / rowHeight); }
@@ -4423,9 +4423,11 @@ void PinnedBar::setPins (const std::vector<toolbarlayout::Pin>& pins, std::vecto
 {
     juce::StringArray n, i;
     std::vector<juce::Colour> c;
+    notes.clearQuick(); // (#553: only the tooltip shows them)
     for (const auto& p : pins)
     {
         n.add (lynx::utf8text::toJuce (p.name));
+        notes.add (lynx::utf8text::toJuce (p.info));
         i.add (lynx::utf8text::toJuce (p.id));
         c.push_back (p.colour != 0 ? juce::Colour (p.colour) : juce::Colours::transparentBlack);
     }
@@ -5004,7 +5006,9 @@ juce::String PinnedBar::quickTipAt (juce::Point<int> p, juce::Rectangle<int>& ta
     target = chips[(std::size_t) at];
     const auto st = juce::isPositiveAndBelow (at, (int) states.size()) ? states[(std::size_t) at] : State {};
     const auto name = names[at] + (st.function.isNotEmpty() && st.function != names[at] ? " (" + st.function + ")" : juce::String());
-    return st.keys.isEmpty() ? name : name + "\t" + st.keys;
+    // (every shortcut, one key cap each, #561; the user's note on lines of its own, #553)
+    return name + (st.keys.isEmpty() ? juce::String() : "\t" + st.keys.replace ("   ", "\t"))
+           + (notes[at].isEmpty() ? juce::String() : juce::String::charToString (ui::quickTipNote) + notes[at]);
 }
 
 // --- Live's Loop Start / Loop Length boxes (round 190yl, audit C-liveArrangement 2c7ece) ------------------------------------
