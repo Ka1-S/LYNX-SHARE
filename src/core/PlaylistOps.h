@@ -418,6 +418,11 @@ struct Report
 int setOn (Song& song, bool on, Report* report = nullptr);
 // What setOn would do (nothing is changed): the UI's confirmation lists it.
 Report planOn (const Song& song);
+// Issue #573 (round 193b2; Ctrl+L in the Playlist, FL has nothing on it there): those of `tracks` that hold no pattern or
+// audio clip and have no link yet get their insert before a clip is placed: track N an audio track on insert N, what
+// else lives at N moves to a free insert as setOn does it (the sound stays). The track's name stays empty when neither side
+// has one, so the first clip still names it. Only while the switch is on. Returns how many were linked.
+int linkEmptyTracks (Song& song, const std::vector<int>& tracks);
 // Before an edit (AudioEngine::editSong), so the edit's new content can follow (followNewContent).
 struct Snapshot
 {

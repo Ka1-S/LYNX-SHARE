@@ -163,6 +163,7 @@ public:
     juce::Component* getAddTrackButtonForSnapshot() const noexcept { return addTrackButton.get(); }
     juce::PopupMenu addTrackMenuForCheck() { return buildAddTrackMenu(); } // (round 190vm, issue #415)
     int addAudioTrackNow(); // FL's Add audio track: the new track (selected, in view), −1 when none could be made
+    void linkEmptyTracks (const std::vector<int>& tracks); // issue #573 (round 193b2): Ctrl+L, their inserts before a clip is there
 
     // Double-click on a pattern clip opens it in: 0 = the Piano Roll when it has piano-roll notes, else the
     // Channel Rack; 1 = always the Channel Rack; 2 = always the Piano Roll. Alt+double-click opens the other one.

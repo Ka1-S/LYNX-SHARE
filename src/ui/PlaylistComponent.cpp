@@ -13286,6 +13286,9 @@ juce::PopupMenu PlaylistComponent::buildFlTrackMenu (int track)
         modes.addSeparator();
         modes.addItem (tr ("Link Playlist tracks to mixer tracks (current project)"), true, song.linkTracksToMixer,
                        [this] { runAction ("playlist.linkTracks"); });
+        // (issue #573, round 193b2)
+        modes.addItem (tr ("Give the selected empty tracks their mixer tracks") + (shortcutText != nullptr ? shortcutText ("playlist.linkEmptyTracks") : juce::String()),
+                       song.linkTracksToMixer, false, [this, tracks = tracksForMenu (track)] { linkEmptyTracks (tracks); });
         menu.addSubMenu (theme::mnemonic (tr ("Track mode"), 'T'), modes);
     }
     {
@@ -16408,6 +16411,30 @@ juce::PopupMenu PlaylistComponent::buildAddTrackMenu()
     return menu;
 }
 
+// issue #573 (round 193b2, LYNX extra): Ctrl+L, with "Link Playlist tracks to mixer tracks" on: each selected track without
+// a clip gets its insert now. Without the switch FL's rules hold (a Playlist track has no insert): a note says where it is
+void PlaylistComponent::linkEmptyTracks (const std::vector<int>& tracks)
+{
+    if (! engine.getSong().linkTracksToMixer)
+    {
+        ui::postHint ({ tr ("Turn on \"Link Playlist tracks to mixer tracks\" first (Playlist menu)"), {}, false, false }, 3000);
+        return;
+    }
+    if (tracks.empty())
+    {
+        ui::postHint ({ tr ("Select the tracks first (click their headers)"), {}, false, false }, 3000);
+        return;
+    }
+    auto copy = engine.getSong(); // (nothing to do: no empty undo step)
+    if (autolink::linkEmptyTracks (copy, tracks) == 0)
+    {
+        ui::postHint ({ tr ("None of the selected tracks needs a mixer track"), {}, false, false }, 3000);
+        return;
+    }
+    engine.editSong ([&tracks] (Song& s) { autolink::linkEmptyTracks (s, tracks); });
+    repaint();
+}
+
 int PlaylistComponent::addAudioTrackNow()
 {
     int track = -1;
@@ -17013,6 +17040,11 @@ bool PlaylistComponent::runAction (const std::string& id)
             ui::postHint ({ tr ("Select a track first (click its header) to rename it"), {}, false, false }, 3000);
         else
             renameTrack (std::find (targets.begin(), targets.end(), currentTrack) != targets.end() ? currentTrack : targets.front());
+        return true;
+    }
+    if (is ("playlist.linkEmptyTracks")) // issue #573 (round 193b2)
+    {
+        linkEmptyTracks (sortedTrackSelection());
         return true;
     }
     if (is ("playlist.changeIcon")) // issue #220 (round 190ng): F3, the icon picker (search box first) of the selected tracks

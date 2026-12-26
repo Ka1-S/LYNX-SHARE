@@ -113,3 +113,30 @@ TEST (round193b2_576_the_note_says_where_the_new_one_is)
     // (as 0.1.35.1 writes it: the new file lies beside the old one)
     CHECK (! parseAppImageNote ("version=0.1.36-beta\nfrom=0.1.35.1\nrollback=0\nold=/a/LYNX.AppImage\n").inPlace);
 }
+
+// --- #573: Ctrl+L gives the selected empty Playlist tracks their mixer tracks
+TEST (round193b2_573_empty_tracks_get_their_insert)
+{
+    using namespace lynx;
+    auto s = Song::makeDefault();
+    s.playlist.clear();
+    s.playlistTracks.assign (6, {});
+    s.playlistTracks[2].name = "Vocals";
+    CHECK (autolink::linkEmptyTracks (s, { 1, 2 }) == 0); // (the switch is off)
+    CHECK (autolink::linkedInsertOf (s, 1) < 0);
+    s.linkTracksToMixer = true;
+    // a clip on track 5: that one is not empty
+    Clip clip;
+    clip.kind = ClipKind::pattern;
+    clip.track = 4;
+    clip.length = 4 * ppq;
+    s.playlist.push_back (clip);
+    CHECK (autolink::linkEmptyTracks (s, { 1, 2, 4, 2, -1 }) == 2);
+    CHECK (autolink::linkedInsertOf (s, 1) == 2);
+    CHECK (autolink::linkedInsertOf (s, 2) == 3);
+    CHECK (s.mixer.size() > 3 && s.mixer[3].name == "Vocals");
+    CHECK (s.playlistTracks[1].name.empty()); // (the first clip still names it)
+    const auto once = s;
+    CHECK (autolink::linkEmptyTracks (s, { 1, 2 }) == 0); // (both have theirs)
+    CHECK (s.mixer.size() == once.mixer.size());
+}

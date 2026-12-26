@@ -678,6 +678,9 @@ std::vector<Action> makeActions()
         { "playlist.mergeSimilarClips", TR_NOOP ("Merge similar pattern clips"), Context::playlist, { chord ('G', ctrl | shift) } },
         { "playlist.mergeAutomationClips", TR_NOOP ("Merge automation clips"), Context::playlist, { chord ('G', ctrl | alt) } },
         { "playlist.cloneTracks", TR_NOOP ("Clone selected playlist track(s)"), Context::playlist, { chord ('B', ctrl | shift) } },
+        // issue #573 (round 193b2, LYNX extra): Ctrl+L does nothing in FL's Playlist (its Channel rack, Mixer and Piano roll have
+        // their own; [DFM ShortcutsModule] EEQuickLegatoAction is in the Piano roll's list of tools, not in the Playlist's)
+        { "playlist.linkEmptyTracks", TR_NOOP ("Give the selected empty tracks their mixer tracks"), Context::playlist, { chord ('L', ctrl) } },
         // issue #249 (round 190qo): no key in FL (a track is muted with its LED, soloed with a right-click or Ctrl+click on it);
         // free for the user to bind in the Shortcut manager
         { "playlist.muteTracks", TR_NOOP ("Mute / unmute the selected playlist track(s)"), Context::playlist, {} },

@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <set>
 #include "core/SafeNumbers.h"
 
 namespace lynx::clipprops
@@ -1567,6 +1568,21 @@ void note (Report* report, Change change)
         report->changes.push_back (std::move (change));
 }
 
+// one name and colour for a track and its insert: the track's own, else the insert's
+void oneName (Song& song, int track, int mixer)
+{
+    auto& t = song.playlistTracks[(std::size_t) track];
+    auto& m = song.mixer[(std::size_t) mixer];
+    if (t.name.empty() && trackmodes::hasOwnName (song, mixer))
+        t.name = m.name;
+    if (! t.name.empty())
+        m.name = t.name;
+    if (t.colour == 0)
+        t.colour = m.colour;
+    else
+        m.colour = t.colour;
+}
+
 // One track: its own channels (`only`: these alone; empty: all of them) go through insert track + 1, and the track is
 // linked to it. `follow`: an edit's new content (nothing that changes the sound). True when the track got linked.
 bool pairTrack (Song& song, int track, const std::vector<int>& homes, const std::vector<int>& content, const std::vector<int>& only,
@@ -1683,16 +1699,9 @@ bool pairTrack (Song& song, int track, const std::vector<int>& homes, const std:
 
     // 6. one name and colour: the track's own name, else the insert's, else the one instrument's or sample's
     auto& m = song.mixer[(std::size_t) n];
-    if (t.name.empty() && trackmodes::hasOwnName (song, n))
-        t.name = m.name;
-    else if (t.name.empty() && own.size() == 1 && content.size() == 1)
+    if (t.name.empty() && ! trackmodes::hasOwnName (song, n) && own.size() == 1 && content.size() == 1)
         t.name = song.channels[(std::size_t) own[0]].name;
-    if (! t.name.empty())
-        m.name = t.name;
-    if (t.colour == 0)
-        t.colour = m.colour;
-    else
-        m.colour = t.colour;
+    oneName (song, track, n);
     if (! wasLinked || t.icon == 0 || m.icon == 0) // (issue #557; an older project's pair with two icons keeps both)
         trackmodes::shareIcon (song, track, n, insertWins);
     if (! wasLinked)
@@ -1810,6 +1819,46 @@ int setOn (Song& song, bool on, Report* report)
         for (int t = 0; t < maxTracks; ++t)
             if (repeats[(std::size_t) t] >= 0)
                 report->repeats.push_back ({ t, repeats[(std::size_t) t] });
+    }
+    return linked;
+}
+
+int linkEmptyTracks (Song& song, const std::vector<int>& tracks)
+{
+    if (! song.linkTracksToMixer)
+        return 0;
+    const auto byTrack = channelsByTrack (song);
+    const auto homes = homesFrom (song, byTrack);
+    int linked = 0;
+    for (const auto track : std::set<int> (tracks.begin(), tracks.end()))
+    {
+        const auto n = track + 1;
+        if (track < 0 || track >= maxTracks || n >= maxMixerTracks || ! byTrack[(std::size_t) track].empty() || linkedInsertOf (song, track) >= 0
+            || song.session.reservedForOther (true, n))
+            continue;
+        const auto mixerBefore = song.mixer.size();
+        while ((int) song.mixer.size() <= n && trackmodes::addMixerTrack (song) >= 0) {}
+        if ((int) song.mixer.size() <= n)
+        {
+            song.mixer.resize (mixerBefore);
+            continue;
+        }
+        if (! freeFor (song, n, track, homes))
+        {
+            const auto away = freeInsertBesides (song, n);
+            if (away <= 0 || away == n)
+                continue;
+            mixerops::swapTracks (song, n, away);
+        }
+        if ((int) song.playlistTracks.size() <= track)
+            song.playlistTracks.resize ((std::size_t) track + 1);
+        auto& t = song.playlistTracks[(std::size_t) track];
+        t.mode = PlaylistTrackMode::audio;
+        t.channel = -1;
+        t.mixerTrack = n;
+        oneName (song, track, n);
+        trackmodes::shareIcon (song, track, n);
+        ++linked;
     }
     return linked;
 }
