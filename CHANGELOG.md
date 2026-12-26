@@ -3,6 +3,14 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
+## 0.1.35.1 beta: a Windows fix
+
+- Fixed (Windows): 0.1.35 drew the toolbar, the Browser, the Playlist and other panels 6 to 28 % too large, so a click
+  hit a different button from the one you saw. Panels are drawn at their own size again. The windows of the LYNX plugins
+  had the same fault after a size change: download the plugin pack again.
+- On Windows, 0.1.35 can hide the *Update* button at the window's edge. If you don't see it, download the installer.
+- Nothing else has changed. macOS and Linux were not affected.
+
 ## 0.1.35 beta
 
 A long release: faster than 0.1.34 in every engine and edit test, FL Studio's tempo automation and native generators
@@ -115,6 +123,10 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
   23.3. Sytrus' worst block on a new key went from 29.8 to 18.2 times the median, and the effect chain's own work per
   block is 24 % lower (FL's "Ookay - Thief" demo, 64-sample blocks). Ogun, Autogun and Sytrus no longer allocate memory
   on the audio thread.
+- Autogun is the exception: LYNX's own Autogun presets now use FL Studio's Magic Dust stage, as in FL, and cost a little
+  more (5.65 % of a core instead of 4.97 % while playing, 0.95 % instead of 0.4 % in the release tail, at 48 kHz / 128
+  samples). Most are also louder, typically by about 5 dB and by up to 17 dB (Saw Choir), when you pick one again.
+  Projects you already have sound the same.
 - **Automation in LYNX's own projects no longer cuts the whole mix into pieces:** a moving value renders inside the
   effect, channel or hosted plugin it drives and the rest renders whole, so automating one effect on synth100 costs
   +0.08 % instead of +2.8 %. FL Studio projects keep FL's timing; projects saved before keep their sound.
@@ -842,6 +854,13 @@ apps, signed updates, and fixes and features for more than 80 of your issues and
   reproduced with the reporter's layout, so nothing was changed yet; `LYNX --displayreport <file>` helps find it.
 - The export freeze with a plugin window open on Linux (#517) was not reproduced in more than 30 runs; the backup and
   the freeze report's export steps help to find it.
+- When an export starts or the sample rate changes, a plugin in a process of its own is still set up again on its audio
+  thread; no freeze from it has been seen, and 0.1.36 changes it.
+- When your Documents folder or your sample folders are on a slow drive or a network, LYNX's window can stop responding
+  for a moment: for some seconds while the Browser rebuilds its list, more briefly after a tempo change with a stretched
+  clip or an edit during playback. 0.1.36 changes it.
+- The File menu and the search palette (Ctrl+Shift+Y) can open with a short delay if FL Studio is installed on a slow or
+  network drive, or if you have hundreds of your own templates. The fix is planned for 0.1.36.
 - With a denominator of 8 or 16 (#504), bars, the metronome and the play head follow it, but the Piano roll's and
   Playlist's beat lines stay on quarter notes.
 - Live's "Sample Reference.als" saved as a .lynx project and opened again still reads all its samples while it opens
