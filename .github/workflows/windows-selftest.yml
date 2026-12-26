@@ -504,7 +504,7 @@ jobs:
           PREVIOUS: ${{ inputs.previous }}
         run: |
           gh release download "$PREVIOUS" --repo "$GITHUB_REPOSITORY" --pattern '*-windows-x64.zip' --dir prev-zip
-          mkdir -p prev && unzip -q prev-zip/*.zip -d prev
+          7z x -y -oprev prev-zip/*.zip > /dev/null # (Git Bash on the runner has no unzip)
           exe="$(find prev -name LYNX.exe | head -n 1)"; [[ -n "$exe" ]]
           echo "PREV_EXE=$exe" >> "$GITHUB_ENV"
 
