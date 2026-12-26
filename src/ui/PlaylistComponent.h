@@ -1020,7 +1020,6 @@ private:
         int scrollY = -1;
         double pixelsPerTick = 0.0;
         int tracksHeight = 0, tracks = 0;
-        bool overlays = false; // the Ripple / Performance tags in the grid's corner (they do not scroll)
         int width = 0, height = 0;
         bool operator== (const CacheView&) const = default;
     };
@@ -1071,6 +1070,7 @@ private:
     } heldTitlesKey;
     std::vector<int> heldTitles;
     void paintPlayhead (juce::Graphics& g);
+    void paintCornerTags (juce::Graphics& g); // issue #570 (round 193b2): the tags in the grid's corner, over the picture
     void paintPlayheadAt (juce::Graphics& g, float x);
     // round 190ip: while the song plays, the playhead is moved by the GPU over the view (ui/MotionOverlay.h) instead of
     // repainting its column every frame; stopped (or when the overlay cannot show it) it is painted as before

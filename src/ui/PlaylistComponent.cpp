@@ -828,8 +828,7 @@ public:
         // and only the columns / rows it uncovered are painted (FL scrolls at ~120 fps). A step of a zoom gesture
         // (Ctrl+wheel, round 174f): the lanes are scaled to the new zoom around the same ticks and only the columns a
         // zoom out uncovers are painted (a whole repaint of the lanes costs 15-30 ms on a large project); exact once
-        // the gesture is over. Anything else (a track resize, both directions at once, the corner tags): everything
-        // is painted again.
+        // the gesture is over. Anything else (a track resize, both directions at once): everything is painted again.
         const auto view = owner.cacheView();
         CacheShift shift;
         Zoom zoom;
@@ -988,6 +987,7 @@ public:
         owner.paintHoveredClipButton (g);
         owner.paintStickyTitles (g);
         owner.paintHoveredClipGain (g);
+        owner.paintCornerTags (g); // (issue #570: never in the picture, which is shifted and stretched)
         if (! owner.gpuPlayhead.isShowing()) // (round 190ip: the GPU moves it while playing)
             owner.paintPlayhead (g);
         if (ui::pictureLostMeanwhile (lossesSeen, lossRetries))
@@ -1042,7 +1042,7 @@ private:
     {
         Zoom z;
         if (! owner.zoomGesture || owner.blocksShown || image.isNull() || from.pixelsPerTick <= 0.0 || (scaledSteps >= maxScaledSteps && ! fromBase)
-            || from.scrollY != to.scrollY || from.tracksHeight != to.tracksHeight || from.tracks != to.tracks || from.overlays || to.overlays
+            || from.scrollY != to.scrollY || from.tracksHeight != to.tracksHeight || from.tracks != to.tracks
             || from.width != to.width || from.height != to.height || lanes.isEmpty())
             return z;
         z.a = to.pixelsPerTick / from.pixelsPerTick;
@@ -1115,16 +1115,16 @@ private:
 PlaylistComponent::CacheView PlaylistComponent::cacheView() const
 {
     return { scrollTicks, scrollY + bandScroll * 1000003 + pinnedRows * 7919, pixelsPerTick, trackTops.empty() ? 0 : trackTops.back(), (int) trackTops.size(),
-             ripple || engine.getSong().performanceMode, getWidth(), getHeight() };
+             getWidth(), getHeight() };
 }
 
 // The picture of view `from` shown as `to` by shifting it: the area that moves and by how much (whole physical pixels).
 // Horizontal: the ruler and the lanes (the headers stay); vertical: the headers and the lanes (the ruler stays).
-// Empty area: not a plain scroll (zoom, resize, track heights, both directions at once, the corner tags).
+// Empty area: not a plain scroll (zoom, resize, track heights, both directions at once).
 PlaylistComponent::CacheShift PlaylistComponent::cacheShift (const CacheView& from, const CacheView& to, float scale) const
 {
     if (from.pixelsPerTick != to.pixelsPerTick || from.tracksHeight != to.tracksHeight || from.tracks != to.tracks
-        || from.overlays || to.overlays || from.width != to.width || from.height != to.height)
+        || from.width != to.width || from.height != to.height)
         return {};
     const auto grid = gridArea();
     const auto dxExact = (from.scrollTicks - to.scrollTicks) * to.pixelsPerTick;
@@ -4954,6 +4954,16 @@ void PlaylistComponent::paintOverChildren (juce::Graphics& g)
     if (drag == Drag::range || drag == Drag::rangeMove || ! engine.getSong().trackRange.empty()) // round 190pa (P14)
         paintTrackRange (g);
 
+    if (! cachePainting) // (the cached picture gets them from PlayheadCache::paint)
+        paintCornerTags (g);
+}
+
+// Issue #570 (round 193b2): the tags in the grid's top-right corner ("Solo in the Mixer", Performance, Ripple) and the
+// Performance tracks' progress. They stay where they are while the lanes move, so they are painted over the cached picture,
+// never into it: a zoom step stretches the picture and a scroll shifts it, and the "Solo in the Mixer" tag went along and
+// left a copy behind (the other two made every scroll and zoom frame paint the whole Playlist again instead)
+void PlaylistComponent::paintCornerTags (juce::Graphics& g)
+{
     const auto& song = engine.getSong();
     // issue #377 (round 190xm, LYNX extra core/ClipCues.h): an insert soloed in the Mixer that no Playlist track shows, as a
     // tag in the grid's top-right corner (left of the Performance and Ripple tags)
