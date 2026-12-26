@@ -3161,6 +3161,12 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--looptakes192etest")) // round 192e: recording in a loop, against the base app (src/LoopTakes192eCheck.inc)
+        {
+            setApplicationReturnValue (loopTakes192e (juce::File (args[args.indexOf ("--looptakes192etest") + 1].unquoted())) ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round191jtest")) // round 191j: #532 names that are not UTF-8, #533 shortcuts with a menu open, #531 "Infinite" (src/Round191jCheck.inc)
         {
             const auto i = args.indexOf ("--round191jtest");
@@ -25677,6 +25683,8 @@ private:
             quit();
         });
     }
+
+#include "LoopTakes192eCheck.inc" // round 192e: recording in a loop with the selection made before it
 
     // --renderaheadtest (round 190gq): see the command line above
     void runRenderAheadTest (const juce::File& report, const juce::StringArray& projects, int block, double seconds)
