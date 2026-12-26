@@ -63,6 +63,7 @@ if [[ -n "${LYNX_CI_FORBIDDEN:-}" ]] && git grep -qIi -e "$LYNX_CI_FORBIDDEN" "$
 fi
 
 trap 'rm -f "$index" "$request"; git push -q origin --delete "$branch" 2> /dev/null || true' EXIT
+"$(dirname "$(readlink -f "$0")")/ci-wait-release.sh" || exit 7
 pushed=""
 for attempt in 1 2 3 4 5; do
     if git -c http.postBuffer=524288000 push -q origin "$sha:refs/heads/$branch"; then pushed=1; break; fi
