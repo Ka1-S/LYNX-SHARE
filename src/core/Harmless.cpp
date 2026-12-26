@@ -2452,7 +2452,7 @@ public:
     void slideTo (int key, float cents, float samples) noexcept override
     {
         take();
-        engine.slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) settings.pitchCents + (double) cents, samples);
+        engine.slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) live.knobNow (settings.pitchCents) + (double) cents, samples);
     }
 
     // FL's slide notes (issue #236, round 190od; FL 2026's renders): the host moves Final.Vol (VEL → volume on) and

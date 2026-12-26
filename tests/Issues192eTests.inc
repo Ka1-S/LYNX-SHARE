@@ -140,6 +140,165 @@ TEST (issue547_a_slide_note_moves_its_own_colour_to_its_own_pitch)
     std::filesystem::remove_all (folder);
 }
 
+// Issue #547, its second finding (JalvinGaming): with the channel's pitch up, a slide ended below its note, "at what the pitch
+// would be with the pitch at 0". A slide note goes to its key plus the channel's pitch as it stands there: the PITCH knob,
+// also when an automation clip or a linked controller moves it, the project's main pitch, and the pitch wheel. The automated
+// knob and the wheel were left out in the Sampler and in every instrument whose sounding notes follow the knob.
+TEST (issue547_a_slide_note_ends_at_its_key_plus_the_channels_pitch)
+{
+    using namespace lynx;
+    using flparity190pi::note;
+    using flparity190pi::rate;
+    using flparity190pi::tick;
+    const auto folder = std::filesystem::temp_directory_path() / ("lynx-192e-pitch-" + processTempTag());
+    std::filesystem::create_directories (folder);
+    const auto font = (folder / "font.sf2").string();
+    {
+        const auto bytes = sf::makeTestFont ({ { "Tone", 0, 0 } }, 1);
+        std::ofstream out (font, std::ios::binary);
+        out.write ((const char*) bytes.data(), (std::streamsize) bytes.size());
+    }
+    const auto keep = sf::FontLibrary::instance().getNow (font);
+    auto tone = std::make_shared<SampleData>(); // (C5, 4 s)
+    tone->sampleRate = rate;
+    for (int i = 0; i < (int) (4.0 * rate); ++i)
+        tone->left.push_back (0.4f * (float) std::sin (6.283185307179586 * 440.0 * std::exp2 (-9.0 / 12.0) * i / rate));
+    tone->right = tone->left;
+
+    // link: a controller linked to the knob, which writes the song's own value (AudioEngine::applyTargetValues)
+    enum class By { knob, automation, link, wheel, mainPitch, mainAutomation };
+    static constexpr const char* names[] = { "knob", "automation", "link", "wheel", "main pitch", "main pitch automation" };
+    // the pitch is `before` cents when the note starts and `pitch` from tick `turn` on (the slide: ticks 96 to 192)
+    const auto play = [&] (ChannelDef c, const std::vector<Note>& notes, By by, float before, float pitch, int turn) {
+        auto s = Song::makeDefault();
+        s.bpm = 120.0;
+        s.mode = PlayMode::song;
+        s.slideNoteProps = true;
+        c.misc.pitchRange = 12;
+        const auto linked = by == By::link || by == By::mainPitch;
+        const AutomationTarget target = by == By::mainPitch || by == By::mainAutomation ? AutomationTarget { AutomationTargetKind::masterPitch, 0, 0, 0 }
+                                                                                        : AutomationTarget { AutomationTargetKind::channelParam, 0, 0, channelPitchParam };
+        const auto valueOf = [&] (float cents) { return target.kind == AutomationTargetKind::masterPitch ? fltarget::masterPitchValue (cents) : (cents / 100.0f + 48.0f) / 96.0f; };
+        if (by == By::knob)
+            c.sampler.pitch += pitch / 100.0f;
+        s.channels = { c };
+        if (linked)
+            CHECK (s.setTargetValue (target, valueOf (before)));
+        Pattern p;
+        for (auto n : notes)
+        {
+            n.start = n.start * ppq / 96, n.length = n.length * ppq / 96;
+            p.notes.push_back (n);
+        }
+        s.patterns = { p };
+        Clip clip;
+        clip.pattern = 0;
+        clip.length = 4 * ppq;
+        s.playlist = { clip };
+        if (by == By::automation || by == By::mainAutomation)
+        {
+            Automation a;
+            a.target = target;
+            for (const auto& [at, cents] : { std::pair { 0, before }, { turn - 1, before }, { turn, pitch }, { 384, pitch } })
+            {
+                AutomationPoint q;
+                q.tick = at * ppq / 96;
+                q.value = valueOf (cents);
+                a.points.push_back (q);
+            }
+            s.automations.push_back (a);
+            Clip ac;
+            ac.kind = ClipKind::automation;
+            ac.automation = 0;
+            ac.track = 3;
+            ac.length = 4 * ppq;
+            s.playlist.push_back (ac);
+        }
+        const auto sample = [&] (const std::string&) { return std::shared_ptr<const SampleData> (tone); };
+        std::shared_ptr<const RackState> state = RackState::build (s, nullptr, rate, sample), old;
+        RackRenderer rr;
+        rr.prepare (rate, 250);
+        LiveEventQueue live;
+        const auto total = 384 * (int) tick; // (whole blocks)
+        std::vector<float> l ((std::size_t) total), r ((std::size_t) total);
+        for (int at = 0; at < total; at += 250)
+        {
+            if (linked && at == turn * 250)
+            {
+                CHECK (s.setTargetValue (target, valueOf (pitch)));
+                old = state;
+                state = RackState::build (s, old.get(), rate, sample);
+            }
+            if (by == By::wheel && (at == 0 || at == turn * 250))
+            {
+                NoteEvent e;
+                e.type = NoteEvent::Type::control;
+                e.channel = 0;
+                e.key = NoteEvent::controlPitchBend;
+                e.velocity = (at == 0 ? before : pitch) / 1200.0f;
+                live.push (e);
+            }
+            rr.process (state.get(), true, (double) at * ticksPerSample (120.0, rate), 250, l.data() + at, r.data() + at, &live);
+        }
+        return l;
+    };
+    // the strongest pitch within 1.5 semitones of `cents` (from key 60) between two ticks
+    const auto pitchAt = [&] (const std::vector<float>& x, double cents, int from, int to, double& level) {
+        auto at = -1.0e9;
+        level = 0.0;
+        for (int c = -150; c <= 150; c += 5)
+            if (const auto t = flparity190pi::tone (x, 440.0 * std::exp2 ((60 - 69 + (cents + c) / 100.0) / 12.0), from * tick, to * tick); t > level)
+                level = t, at = cents + c;
+        return at;
+    };
+    const auto with = [] (Note n, int colour) { n.colour = colour; return n; };
+    for (const auto kind : { InstrumentKind::sampler, InstrumentKind::threeosc, InstrumentKind::synth, InstrumentKind::soundfont, InstrumentKind::tetra,
+                             InstrumentKind::helix, InstrumentKind::braid, InstrumentKind::pocketSuperSaw, InstrumentKind::sytrus, InstrumentKind::harmless,
+                             InstrumentKind::gms, InstrumentKind::dx10, InstrumentKind::minisynth, InstrumentKind::simsynth, InstrumentKind::poizone })
+    {
+        ChannelDef c;
+        if (const auto made = natives::makeChannel (kind, {}))
+            c = *made;
+        c.instrument = kind;
+        if (kind == InstrumentKind::synth)
+            c.synth.osc[0].wave = Waveform::sine;
+        if (kind == InstrumentKind::sampler)
+            c.samplePath = "tone.wav";
+        if (kind == InstrumentKind::soundfont)
+            c.samplePath = font;
+        // the wheel, a twelfth of its throw per 100 cents here: the channel's range, or the instrument's own one (its default patch)
+        const auto ownRange = kind == InstrumentKind::soundfont || kind == InstrumentKind::pocketSuperSaw ? 2.0f : kind == InstrumentKind::braid ? 7.0f : 12.0f;
+        for (const auto by : { By::knob, By::automation, By::link, By::wheel, By::mainPitch, By::mainAutomation })
+        {
+            // (LYNX Synth takes the pitch when a note starts and follows no move of it)
+            const auto still = kind == InstrumentKind::synth && by != By::wheel;
+            if (still && by == By::automation)
+                continue;
+            const auto scale = by == By::wheel ? ownRange / 12.0f : 1.0f;
+            for (const auto& [before, pitch, turn] : { std::tuple { -100.0f, -100.0f, 48 }, { 0.0f, 0.0f, 48 }, { 50.0f, 50.0f, 48 }, { 100.0f, 100.0f, 48 },
+                                                       { 700.0f, 700.0f, 48 }, { 0.0f, 100.0f, 48 }, { 0.0f, 100.0f, 144 } })
+                for (const auto colours : { false, true })
+                {
+                    if (before != pitch && (by == By::knob || still))
+                        continue;
+                    std::vector<Note> notes { with (note (0, 384, 60, 0.8f), 0), with (note (96, 96, 65, 0.8f, true), 0) };
+                    if (colours)
+                        notes.push_back (with (note (0, 384, 79, 0.8f), 1));
+                    const auto out = play (c, notes, by, before, pitch, turn);
+                    const auto offset = (double) (pitch * scale);
+                    double levelMid = 0.0, levelEnd = 0.0;
+                    const auto mid = pitchAt (out, 250.0 + offset, 136, 152, levelMid), end = pitchAt (out, 500.0 + offset, 220, 360, levelEnd);
+                    const auto ok = levelEnd > 1.0e-4 && std::abs (end - (500.0 + offset)) <= 10.0 && (turn > 96 || std::abs (mid - (250.0 + offset)) <= 40.0);
+                    if (! ok)
+                        std::printf ("  #547 kind %d, %s from %+.0f to %+.0f at tick %d%s: %+.0f half way (should be %+.0f), %+.0f after it (%+.0f), level %.5f\n", (int) kind,
+                                     names[(int) by], before, pitch, turn, colours ? ", two colours" : "", mid, 250.0 + offset, end, 500.0 + offset, levelEnd);
+                    CHECK (ok);
+                }
+        }
+    }
+    std::filesystem::remove_all (folder);
+}
+
 // Issue #294: the Master and return rows show something whenever their switch is on (the choice of rows is the user's, saved
 // for every song: the Master hidden in a song with returns left nothing in a song without)
 TEST (issue294_mixer_rows_are_never_empty)

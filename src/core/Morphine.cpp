@@ -2402,7 +2402,7 @@ public:
     {
         take();
         if (synth != nullptr)
-            synth->slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) pitchCents.load() + (double) cents, samples);
+            synth->slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) live.knobNow (pitchCents.load()) + (double) cents, samples);
     }
 
     void noteOn (int key, float velocity) noexcept override

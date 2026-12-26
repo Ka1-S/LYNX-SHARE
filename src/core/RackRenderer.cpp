@@ -5638,7 +5638,7 @@ void RackRenderer::renderChannelT (const RackState& state, int i, int n) noexcep
                 {
                     const auto [modX, modY] = modTracking ? channelmisc::trackedModulation (c.misc, e.key, e.velocity, e.modX, e.modY)
                                                           : std::pair<float, float> { e.modX, e.modY };
-                    noteBlock->notes[(std::size_t) e.key] = { velocity, pan, modX, modY, noteCents, e.colour };
+                    noteBlock->notes[(std::size_t) e.key] = { velocity, pan, modX, modY, e.cents, e.colour };
                 }
                 instrument.noteOnAt (e.key, velocity, e.startSeconds);
                 instrument.setNextNoteId (0);
@@ -5655,7 +5655,8 @@ void RackRenderer::renderChannelT (const RackState& state, int i, int n) noexcep
                 HostSlide::pendingSteps() = { flTicks, (float) (flTickTicks / chunkTps / std::max (1.0, (double) e.slideSamples)) };
                 ticks = { chunkStartTick + (double) e.sampleOffset * chunkTps, 0, flTicks };
             }
-            const auto slideCents = e.cents + c.misc.fineTune + (c.misc.mainPitch ? masterPitchNow (state) : 0.0f);
+            // (the controller's pitch wheel as in a note's own cents: the slide let go of it, issue #547)
+            const auto slideCents = e.cents + c.misc.fineTune + (c.misc.mainPitch ? masterPitchNow (state) : 0.0f) + instrument.wheelCents();
             // FL's slide note (round 190pi, REA_rodada190pi §2): it moves the held notes of its own colour only, each by the
             // interval from the highest of them to its key (HostSlide::pendingShift) — not every voice to its key; with
             // none of its colour held it moves nothing. One held key of its colour and nothing else: the plain slide
@@ -5678,7 +5679,7 @@ void RackRenderer::renderChannelT (const RackState& state, int i, int n) noexcep
                 if (! plain && ! none)
                 {
                     auto& shift = HostSlide::pendingShift();
-                    shift = { true, 100.0f * (float) (e.key - top) + slideCents - props[top].cents, group };
+                    shift = { true, 100.0f * (float) (e.key - top) + e.cents - props[top].cents, group };
                 }
             }
             if (! none)

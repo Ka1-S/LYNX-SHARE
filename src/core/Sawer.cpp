@@ -2587,7 +2587,7 @@ public:
         idleKnown = -1; // (round 190yp)
         take();
         if (plugin != nullptr)
-            plugin->slide (100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents, samples);
+            plugin->slide (100.0 * (std::clamp (key, 0, 127) - 60) + (double) live.knobNow (pitchCents.load()) + (double) cents, samples);
     }
 
     void noteOn (int key, float velocity) noexcept override

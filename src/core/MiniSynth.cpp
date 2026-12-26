@@ -1364,7 +1364,7 @@ public:
     void slideTo (int key, float cents, float samples) noexcept override
     {
         take();
-        plugin.slideTo (100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents, samples);
+        plugin.slideTo (100.0 * (std::clamp (key, 0, 127) - 60) + (double) live.knobNow (pitchCents.load()) + (double) cents, samples);
     }
 
     void allNotesOff() noexcept override

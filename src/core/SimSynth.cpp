@@ -1833,7 +1833,7 @@ public:
     void slideTo (int key, float cents, float samples) noexcept override
     {
         take();
-        const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60)) + pitchCents.load() + cents;
+        const auto to = (float) (100.0 * (std::clamp (key, 0, 127) - 60)) + live.knobNow (pitchCents.load()) + cents;
         for (int k = 0; k < 128; ++k)
             if (const auto h = held[k]; h >= 0 && eng->slots[h].used)
                 eng->slots[h].slide.start (to - (float) eng->slots[h].notePitch, samples, k);

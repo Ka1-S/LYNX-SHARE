@@ -973,7 +973,7 @@ public:
     bool followsChannelPorta() const noexcept override { return true; } // (round 168l: HostSlide::anchor)
     void slideTo (int key, float cents, float samples) noexcept override
     {
-        const auto to = 100.0f * (float) (key - 60) + pitchCents.load() + cents;
+        const auto to = 100.0f * (float) (key - 60) + live.knobNow (pitchCents.load()) + cents;
         for (auto& v : voices)
             if (v.active && v.release < 0.0)
                 v.slide.start (to - (100.0f * (float) (v.key - 60) + v.noteCents), samples * (float) (fs / hostRate), v.key);
@@ -2133,7 +2133,7 @@ public:
     void slideTo (int key, float cents, float samples) noexcept override
     {
         if (active && stage < 3)
-            slide.start (100.0f * (float) (key - 60) + pitchCents.load() + cents - finalPitch, samples, currentKey);
+            slide.start (100.0f * (float) (key - 60) + live.knobNow (pitchCents.load()) + cents - finalPitch, samples, currentKey);
     }
 
     void noteOn (int key, float velocity) noexcept override

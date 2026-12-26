@@ -4200,7 +4200,7 @@ public:
     {
         take();
         if (engine != nullptr)
-            engine->slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) channelCents.load() + (double) cents, samples);
+            engine->slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) live.knobNow (channelCents.load()) + (double) cents, samples);
     }
 
     void noteOff (int key) noexcept override

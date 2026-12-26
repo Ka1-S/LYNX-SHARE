@@ -958,7 +958,7 @@ public:
         idleKnown = -1; // (round 190yp)
         take();
         if (plugin != nullptr)
-            plugin->slideTo (100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents, samples);
+            plugin->slideTo (100.0 * (std::clamp (key, 0, 127) - 60) + (double) live.knobNow (pitchCents.load()) + (double) cents, samples);
     }
     void setChannelPitchNow (float knob, float rest) noexcept override
     {

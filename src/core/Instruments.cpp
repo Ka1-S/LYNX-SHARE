@@ -3591,6 +3591,7 @@ public:
     {
         const auto math = mathScope(); // round 190zq-A2
         liveRest = rest;
+        liveKnob = knob;
         const auto now = knob + rest;
         if (! std::isfinite (now))
             return;
@@ -3796,7 +3797,9 @@ public:
         if (clipMode)
             return;
 
-        const auto slideSemitones = (key - 60) + (double) pitch.load() + cents / 100.0;
+        // (the PITCH knob where it stands now, automated or linked: issue #547)
+        const auto knob = std::isfinite (liveKnob) && liveKnob != pitch.load() * 100.0f ? (double) liveKnob / 100.0 : (double) pitch.load();
+        const auto slideSemitones = (key - 60) + knob + cents / 100.0;
         const auto steps = std::max (1, (int) samples);
         const auto stepped = HostSlide::pendingSteps(); // (round 190jv: FL's steps on its ticks)
         const auto shift = HostSlide::pendingShift();   // (round 190pi: a chord moves by one interval)
@@ -3807,9 +3810,9 @@ public:
                 if (shift.on && ! shift.moves (v.key))
                     continue; // (a note of another colour keeps its pitch, round 190pi)
                 // (a slice bends by the slide's interval from its own key, issue #353; FL 2026's renders of Fruity Slicer)
-                const auto semitones = shift.on                ? v.noteSemitones + (double) shift.cents / 100.0
+                const auto semitones = shift.on                ? v.noteSemitones + (double) (shift.cents + (std::isnan (v.liveRef) ? 0.0f : v.liveApplied)) / 100.0
                                        : v.slideFromKey == 60 ? slideSemitones
-                                                              : (key - v.slideFromKey) + (double) pitch.load() + cents / 100.0;
+                                                              : (key - v.slideFromKey) + knob + cents / 100.0;
                 // a shifted voice (stretch keeping pitch) glides its transposition, not its speed (round 162)
                 if (auto& ks = shifts[(std::size_t) (&v - voices.data())]; ks.on)
                 {
@@ -4869,6 +4872,7 @@ private:
     std::array<float, flBlock> flG {};
     std::atomic<float> pitch { 0.0f }, attack { 0.0f }, decay { 0.0f }, sustain { 1.0f }, release { 0.0f }, stretchBeats { 0.0f };
     float liveRest = std::numeric_limits<float>::quiet_NaN(); // fine tune + main pitch this block (round 167a), audio thread
+    float liveKnob = std::numeric_limits<float>::quiet_NaN(); // the PITCH knob this block, cents (issue #547)
     std::atomic<double> bpm { 120.0 };
     std::atomic<float> regionStart { 0.0f }, regionEnd { 1.0f }, startOffset { 0.0f };
     std::atomic<float> cutoff { 20000.0f }, resonance { 0.0f };

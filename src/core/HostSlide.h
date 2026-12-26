@@ -65,8 +65,8 @@ struct HostSlide
     // Sampler, 3x Osc, DirectWave, SimSynth, Harmless, Harmor, MiniSynth and Sytrus, REA_rodada190pi §2): the host moves the
     // held notes of the slide note's colour only, each by the same interval — from the highest of them to the slide note's
     // key —, not every voice to the slide note's key. The rack sets this around Instrument::slideTo when that is not the
-    // plain case (one held key, of the slide's colour); start() then takes `cents` (the move from the voice's own note
-    // pitch) for a voice whose key is in `keys` and leaves the others as they are. The engine gives start() the voice's key
+    // plain case (one held key, of the slide's colour); start() then takes `cents` (the interval between the two notes, the
+    // channel's pitch not in it: a voice follows that by itself) for a voice whose key is in `keys` and leaves the others. The engine gives start() the voice's key
     // (issue #547: it was read back from `toCents`, which a note's own fine pitch of 50 cents and more put on another key).
     // Audio thread only, set and cleared by the rack.
     struct Shift
@@ -206,5 +206,8 @@ struct LiveChannelPitch
     float now() const noexcept { return knob + rest; }
     // a voice started with `knobUsed` (the engine's configured knob) + this block's fine tune and main pitch
     float ref (float knobUsed) const noexcept { return knobUsed + rest; }
+    // The knob a slide note goes to: an automated or linked knob stands somewhere else than the configured one, and the
+    // sounding voice has followed it (issue #547: the slide ended at the pitch the knob is saved with)
+    float knobNow (float configured) const noexcept { return std::isfinite (knob) ? knob : configured; }
 };
 } // namespace lynx
