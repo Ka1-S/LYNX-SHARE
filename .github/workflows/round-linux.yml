@@ -73,13 +73,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
       - name: Build
         run: |
-          ccache --zero-stats > /dev/null
+          from=$(date +%s); ccache --zero-stats > /dev/null
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
           # (-j 3: tests.yml's out-of-memory note for src/Main.cpp on this runner)
           # shellcheck disable=SC2086 # a list of targets
           cmake --build build --target $TARGETS -- -k 0 -j 3
           ccache --show-stats || true
+          ccache --evict-older-than "$(( $(date +%s) - from + 60 ))s" && ccache --show-stats || true # (the size of what one build needs)
           # the app's folder, and the asked programs in tools/ beside it (a tar keeps the executable bit through the artifact)
           mkdir -p build/LYNX_artefacts/Release/tools
           for t in $TARGETS; do [[ "$t" == LYNX ]] || cp "build/$t" build/LYNX_artefacts/Release/tools/; done
@@ -116,12 +117,13 @@ jobs:
           CXX: ccache clang++
           LYNX_TEST_JOBS: auto
         run: |
-          ccache --zero-stats > /dev/null
+          from=$(date +%s); ccache --zero-stats > /dev/null
           args=(); [[ "$SUITE" == all ]] || args=(--filter "$SUITE")
           mkdir -p out && set -o pipefail
           ./scripts/build-local.sh "${args[@]}" 2>&1 | tee out/suite.txt
-      - if: always()
-        run: ccache --show-stats || true
+          grep -qE '^[1-9][0-9]* checks, 0 failures' out/suite.txt || { echo "::error::no test ran: '$SUITE' names none (part of a test's name, upper and lower case count)"; exit 1; }
+          ccache --show-stats || true
+          ccache --evict-older-than "$(( $(date +%s) - from + 60 ))s" && ccache --show-stats || true # (the size of what one build needs)
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -10,7 +10,8 @@
 # Checks: selftest, sweeps (natives without FL, menus, hover, freeze), monkey, sleepcheck, windows-100, windows-150 (every
 # window against LYNX_CI_BASE, else the newest release), or .sh files. Not for GitHub: anything that needs FL Studio's or
 # another maker's files, and speed or instruction measurements.
-#   LYNX_CI_SUITE=all | <filter>   also the core suite (clang), whole or only the tests a filter names
+#   LYNX_CI_SUITE=all | <filter>   also the core suite (clang), whole or only the tests whose name holds the filter
+#                                  (upper and lower case count; no test found is red)
 #   LYNX_CI_BASE=<commit>          also build this commit: scripts get it as BASE_APP (a red run beside the green one)
 #   LYNX_CI_TARGETS="perfbench"    more CMake targets, for the scripts (in $TOOLS)
 #   LYNX_CI_MINUTES=90             time limit of a check;  LYNX_CI_WAIT=240  how long to wait for the run, in minutes
