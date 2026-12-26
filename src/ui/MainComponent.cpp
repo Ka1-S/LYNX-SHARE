@@ -5317,9 +5317,9 @@ void MainComponent::loadUiSettings()
     {
         const auto saved = std::find_if (lines.begin(), lines.end(), [] (const juce::String& l) { return l.trim().startsWith ("recordBlend="); });
         auto o = engine.getRecordOptions();
-        o.mode = startingRecordMode (uiSettingsFile().existsAsFile(), saved != lines.end(),
+        o.mode = startingRecordMode (safewrite::existsLatest (uiSettingsFile()), saved != lines.end(),
                                      saved != lines.end() && saved->fromFirstOccurrenceOf ("=", false, false).trim() == "1");
-        o.countInBars = countin::startingBars (uiSettingsFile().existsAsFile()); // (issue #152; saved keys below win)
+        o.countInBars = countin::startingBars (safewrite::existsLatest (uiSettingsFile())); // (issue #152; saved keys below win)
         engine.setRecordOptions (o);
     }
 
