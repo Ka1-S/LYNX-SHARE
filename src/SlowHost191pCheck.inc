@@ -1757,7 +1757,8 @@
                 focused.setVisible (true);
                 focused.toFront (true);
                 focused.grabKeyboardFocus();
-                for (int i = 0; i < 20; ++i)
+                // (until the window manager gave it the keys: a fixed 200 ms was too short once on a busy machine)
+                for (int i = 0; i < 20 || (i < 1000 && ! focused.hasKeyboardFocus (false)); ++i)
                 {
                     for (int k = 0; k < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++k) {}
                     juce::Thread::sleep (10);
