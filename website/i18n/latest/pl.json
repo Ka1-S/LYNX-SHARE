@@ -2,5 +2,6 @@
 "u.0.1.35.1.t": "Windows znów rysuje okno 0.1.35 we właściwym rozmiarze",
 "u.0.1.35.1.s": "LYNX SHARE 0.1.35.1 naprawia jeden błąd wersji 0.1.35 w Windows: pasek narzędzi, Browser, Playlist i inne panele mogły być rysowane o 6 do 28 % za duże, więc kliknięcie trafiało w inny przycisk niż widoczny. Nic więcej się nie zmieniło; błąd nie dotyczył macOS ani Linuksa.",
 "u.0.1.35.1.f0": "Windows: panele są znów rysowane we własnym rozmiarze, a kliknięcia trafiają w przycisk, który widzisz.",
-"u.0.1.35.1.f1": "Wtyczki LYNX w Windows: ich okna zachowują właściwy rozmiar po zmianie wielkości. Pobierz pakiet wtyczek ponownie."
+"u.0.1.35.1.f1": "Wtyczki LYNX w Windows: ich okna zachowują właściwy rozmiar po zmianie wielkości. Pobierz pakiet wtyczek ponownie.",
+"u.0.1.35.1.f2": "<strong>Aktualizacja z 0.1.35 w Windows:</strong> pasek aktualizacji też jest tam ucięty. Pobierz instalator i uruchom go na wersji 0.1.35. Albo naciśnij w LYNX Ctrl+, (przecinek), wpisz GPU, odznacz <em>Rysuj z użyciem GPU (Direct2D)</em> i kliknij <em>Aktualizuj</em>; potem zaznacz pole ponownie. Jeśli nie widzisz aktualizacji, kliknięcie w ucięty pasek mogło wybrać <em>Pomiń tę wersję</em>: użyj instalatora albo odznacz pole i wybierz <em>Pomoc › Sprawdź aktualizacje...</em>"
 }
