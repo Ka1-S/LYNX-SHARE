@@ -14,7 +14,7 @@
  * plugin that has no saved state yet, whatever Value is.
  * LYNX_TEST_SLOW_DESTROY=<ms> (round 192a): the time destroy() takes, doing nothing (a plugin that hangs while it closes).
  * LYNX_TEST_SLOW_ACTIVATE=<ms> (round 192a): the time activate() takes, doing nothing, once the plugin has played (a set-up
- * for an export, or at another rate, that takes long).
+ * for an export, or at another rate, that takes long). LYNX_TEST_SLOW_ACTIVATE_BUSY=1: it works meanwhile, as busy=1.
  * LYNX_TEST_SLOW_MEMORY=<MB> (round 192a): the memory each instance holds, as a sampler with a loaded library.
  */
 #include <clap/clap.h>
@@ -181,9 +181,10 @@ static void p_destroy (const clap_plugin_t* p)
 static bool p_activate (const clap_plugin_t* p, double rate, uint32_t a, uint32_t b)
 {
     const char* wait = getenv ("LYNX_TEST_SLOW_ACTIVATE");
+    const char* busy = getenv ("LYNX_TEST_SLOW_ACTIVATE_BUSY");
     (void) a; (void) b;
     line (self (p), self (p)->samples, -1.0, "activate", rate);
-    if (wait != NULL && self (p)->samples > 0) waitMs (atoi (wait));
+    if (wait != NULL && self (p)->samples > 0) slowly (atoi (wait), busy != NULL && atoi (busy) != 0);
     return true;
 }
 static void p_deactivate (const clap_plugin_t* p) { line (self (p), self (p)->samples, -1.0, "deactivate", 0.0); }

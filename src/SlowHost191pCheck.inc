@@ -1845,7 +1845,8 @@
         }
 
         // An export asks a plugin in a separate process to be set up (its mode, and another rate than the device's). Here that
-        // takes 3 s (Cancel) or 60 s (it never gets ready). No file, the older one stays, and the plugin plays live again.
+        // takes 3 s (Cancel) or 60 s (it never gets ready). No file, the older one stays, and the plugin plays live again. One that
+        // works for 12 s, past the limit (8 s here), is waited for as long as a progress window shows it, with its Cancel.
         void exportsWhileNotReady (const juce::File& folder)
         {
             using namespace lynx;
@@ -1853,25 +1854,54 @@
             juce::String error;
             const auto before = pluginSandboxMode();
             setPluginSandboxMode (SandboxMode::perPlugin);
-            for (const auto rate : { 48000.0, 44100.0 }) // (the device's: 48000)
-            for (const auto never : { false, true })
+            const auto clap = type;
+            std::optional<juce::PluginDescription> vst3;
+            const juce::File synthFile (juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_SYNTH_VST3", {}));
             {
+                AudioEngine e (false);
+                e.getPluginHost().addPluginFile (synthFile);
+                for (const auto& t : e.getPluginHost().getKnownPlugins().getTypes())
+                    if (t.name == "LYNX Test Synth" && t.pluginFormatName == "VST3")
+                        vst3 = t;
+            }
+            enum class Wait { cancelled, never, works, unseen };
+            struct Export
+            {
+                Wait wait;
+                double rate; // (the device's: 48000)
+                bool synth;  // LYNX Test Synth (VST3), else LYNX Test Slow (CLAP)
+            };
+            for (const auto& [wait, rate, isSynth] : { Export { Wait::cancelled, 48000.0, false }, Export { Wait::never, 48000.0, false }, Export { Wait::cancelled, 44100.0, false },
+                                                       Export { Wait::never, 44100.0, false }, Export { Wait::cancelled, 48000.0, true }, Export { Wait::never, 48000.0, true },
+                                                       Export { Wait::works, 44100.0, false }, Export { Wait::unseen, 44100.0, false } })
+            {
+                const auto cancels = wait == Wait::cancelled, never = ! cancels, works = wait == Wait::works, seen = wait != Wait::unseen;
                 const auto at = juce::String (rate, 0);
-                const auto name = (never ? "J an export at " + at + " Hz whose plugin never gets ready: " : "J an export at " + at + " Hz cancelled while a plugin gets ready: ");
+                const auto name = juce::String ("J an export at ") + at + " Hz " + (isSynth ? "(VST3) " : "")
+                                  + (cancels ? "cancelled while a plugin gets ready: " : works ? "whose plugin works for long: " : seen ? "whose plugin never gets ready: "
+                                                                                                                                       : "whose plugin works for long, with no window: ");
                 error.clear();
-                const auto heard = folder.getChildFile ((never ? "never" : "cancelled") + at + ".log"); // (what LYNX asked of the plugin)
+                type = isSynth ? vst3 : clap;
+                check (name + "the plugin is found", type.has_value());
+                if (! type)
+                    continue;
+                const auto pluginName = type->name;
+                const auto takes = cancels ? "3000" : works || ! seen ? "12000" : "60000";
+                const auto heard = folder.getChildFile ("export" + juce::String ((int) wait) + at + ".log"); // (what LYNX asked of the plugin)
                 env ("LYNX_TEST_SLOW_LOG", heard.getFullPathName());
-                env ("LYNX_TEST_SLOW_ACTIVATE", never ? "60000" : "3000");
+                env ("LYNX_TEST_SLOW_ACTIVATE", takes);
+                env ("LYNX_TEST_SYNTH_ACTIVATE_MS", takes);
+                env ("LYNX_TEST_SLOW_ACTIVATE_BUSY", works || ! seen ? "1" : "");
                 if (never)
                     env ("LYNX_TEST_OPEN_MS", "2000,2000,8000");
                 else
                     env ("LYNX_TEST_OPEN_MS", {});
                 Device device (512);
                 AudioEngine e (true, -1, false, true);
-                e.getPluginHost().addPluginFile (plugin);
+                e.getPluginHost().addPluginFile (isSynth ? synthFile : plugin);
                 // (the device first: another rate afterwards makes the plugins again, and one that has not played yet is set up at once)
                 e.deviceCallback().audioDeviceAboutToStart (&device);
-                e.setSong (song ({ stateOf (0, 0, 0, 0.5) }));
+                e.setSong (song ({ isSynth ? std::string() : stateOf (0, 0, 0, 0.5) }));
                 const juce::ScopeGuard stopped { [&e] { e.stop(); e.deviceCallback().audioDeviceStopped(); } };
                 const auto pump = [] {
                     for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
@@ -1899,7 +1929,7 @@
                 auto instances = 0;
                 for (const auto& word : juce::StringArray::fromTokens (heard.loadFileAsString(), " \n", {}))
                     instances += word == "made" ? 1 : 0;
-                check (name + "hosted, one instance", hosted && instances == 1, juce::String (instances) + " made");
+                check (name + "hosted, one instance", hosted && (isSynth || instances == 1), juce::String (instances) + " made");
                 if (! hosted)
                     continue;
                 e.stop();
@@ -1927,31 +1957,38 @@
                         pump();
                         longestTurn = juce::jmax (longestTurn, juce::Time::getMillisecondCounterHiRes() - turn);
                         juce::Thread::sleep (2);
-                        named = named || AudioEngine::renderWaitsFor() == "LYNX Test Slow"; // (the progress window's text)
-                        if (! never && juce::Time::getMillisecondCounterHiRes() - start > 500.0)
+                        named = named || (seen && AudioEngine::renderWaitsFor() == pluginName); // (the progress window's text)
+                        if (cancels && juce::Time::getMillisecondCounterHiRes() - start > 500.0)
                             cancel = true;
                     }
                     took = juce::Time::getMillisecondCounterHiRes() - start;
                     render.join();
                 }
-                check (name + (never ? "it stops and says which plugin" : "Cancel works at once"),
-                       ! ok && (never ? error.contains ("LYNX Test Slow") && took < 12000.0 : took < 1500.0),
-                       (ok ? juce::String ("a file was written") : error) + ", after " + juce::String (took, 0) + " ms; " + how + ", the message thread's longest turn "
-                           + juce::String (longestTurn, 0) + " ms; the plugin: "
-                           + juce::StringArray::fromLines (heard.loadFileAsString().trim()).joinIntoString (" / ").substring (0, 1500));
                 const auto wavs = folder.findChildFiles (juce::File::findFiles, false, "*.wav").size();
-                check (name + "the older file of that name stays, and nothing else", file.loadFileAsString() == "an older file" && wavs == 1,
-                       juce::String (file.getSize()) + " bytes, " + juce::String (wavs) + " file(s)");
-                if (never)
+                const auto said = (ok ? juce::String ("a file was written") : error) + ", after " + juce::String (took, 0) + " ms; " + how + ", the message thread's longest turn "
+                                  + juce::String (longestTurn, 0) + " ms; the plugin: "
+                                  + juce::StringArray::fromLines (heard.loadFileAsString().trim()).joinIntoString (" / ").substring (0, 1500);
+                if (works)
+                    check (name + "the export waits for it and is complete", ok && took > 11000.0 && file.getSize() > 8000000 && wavs == 1,
+                           said + "; " + juce::String (file.getSize()) + " bytes, " + juce::String (wavs) + " file(s)");
+                else
+                {
+                    check (name + (never ? "it stops and says which plugin" : "Cancel works at once"),
+                           ! ok && (never ? error.contains (pluginName) && took < 12000.0 : took < 1500.0), said);
+                    check (name + "the older file of that name stays, and nothing else", file.loadFileAsString() == "an older file" && wavs == 1,
+                           juce::String (file.getSize()) + " bytes, " + juce::String (wavs) + " file(s)");
+                }
+                if (never && seen)
                     check (name + "the progress window names it while the export waits, and not after", named && AudioEngine::renderWaitsFor().isEmpty());
-                if (! never)
+                if (cancels)
                 {
                     const auto sounds = soundsAfter (15000.0);
                     check (name + "the plugin plays live again by itself", sounds >= 0.0 && ! pluginOf (e, 0)->isNonRealtime(), "after " + juce::String (sounds, 0) + " ms");
                 }
             }
-            env ("LYNX_TEST_SLOW_ACTIVATE", {});
-            env ("LYNX_TEST_SLOW_LOG", {});
+            type = clap;
+            for (const auto* variable : { "LYNX_TEST_SLOW_ACTIVATE", "LYNX_TEST_SYNTH_ACTIVATE_MS", "LYNX_TEST_SLOW_ACTIVATE_BUSY", "LYNX_TEST_SLOW_LOG" })
+                env (variable, {});
             env ("LYNX_TEST_OPEN_MS", {});
             finishSandboxTeardowns (30000);
             setPluginSandboxMode (before);

@@ -1308,6 +1308,12 @@ public:
             reportActivity (watch, beat, *block, elapsed);
             return watch.expired (elapsed);
         }
+        // (after tooLong) the plugin is being set up and does something
+        bool works() const noexcept
+        {
+            const auto since = session.setUpSinceMs.load();
+            return since >= 0.0 && since == from && watch.works ((int) (juce::Time::getMillisecondCounterHiRes() - since));
+        }
 
     private:
         const SandboxSession& session;
@@ -1850,7 +1856,7 @@ public:
     void openedAt (double rate) { session->openedAt (rate); }
 
     // An export's thread (one at a time): whether the plugin is ready. One that takes too long is given up on here.
-    PluginSetUp setUpState()
+    PluginSetUp setUpState (bool userSees = false)
     {
         if (! session->setUpPending())
         {
@@ -1858,7 +1864,7 @@ public:
                 setLatencySamples (l);
             return PluginSetUp::ready;
         }
-        if (! session->isDead() && (exportWatch.tooLong() || session->owner().isStuck()))
+        if (! session->isDead() && (exportWatch.tooLong() || session->owner().isStuck()) && ! (userSees && exportWatch.works()))
             session->owner().markDead (false);
         return session->isDead() ? PluginSetUp::failed : PluginSetUp::waiting;
     }
@@ -2448,10 +2454,10 @@ std::unique_ptr<juce::AudioProcessorEditor> makeBridgedStandInForCheck (juce::Au
     return std::make_unique<RemoteEditor> (processor, std::move (show), std::move (hide));
 }
 
-PluginSetUp pluginSetUp (juce::AudioPluginInstance& plugin)
+PluginSetUp pluginSetUp (juce::AudioPluginInstance& plugin, bool userSees)
 {
     auto* remote = dynamic_cast<RemotePlugin*> (&plugin);
-    return remote != nullptr ? remote->setUpState() : PluginSetUp::ready;
+    return remote != nullptr ? remote->setUpState (userSees) : PluginSetUp::ready;
 }
 
 int sandboxedPluginProcessId (const juce::AudioPluginInstance& plugin)
@@ -2516,7 +2522,7 @@ int pluginStateNotices() noexcept { return 0; }
 bool finishSandboxTeardowns (int) { return true; }
 int sandboxTeardownsRunning() { return 0; }
 bool isBridged32 (const juce::AudioPluginInstance&) { return false; }
-PluginSetUp pluginSetUp (juce::AudioPluginInstance&) { return PluginSetUp::ready; }
+PluginSetUp pluginSetUp (juce::AudioPluginInstance&, bool) { return PluginSetUp::ready; }
 int sandboxedPluginProcessId (const juce::AudioPluginInstance&) { return 0; }
 bool processRunsForTest (int) { return false; }
 void endProcessForTest (int) {}

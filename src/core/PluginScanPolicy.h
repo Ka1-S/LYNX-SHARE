@@ -97,6 +97,9 @@ public:
 
     bool waitingForWindow() const noexcept { return waitsForWindow && (windowNow || (seen && last.windows > 0)); }
 
+    // it did something within the last `stall` ms (as far as it reported)
+    bool works (int elapsedMs) const noexcept { return lastWork >= 0 && elapsedMs - lastWork < stallLimit; }
+
     // true once the child should be killed
     bool expired (int elapsedMs) const noexcept
     {

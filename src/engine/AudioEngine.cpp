@@ -1403,6 +1403,7 @@ struct RenderWait
 {
     std::mutex lock;
     juce::String plugin;
+    double shownMs = -1.0e12; // when somebody asked for that name last
 };
 RenderWait& renderWait()
 {
@@ -1415,6 +1416,8 @@ juce::String AudioEngine::renderWaitsFor()
 {
     auto& w = renderWait();
     const std::scoped_lock l (w.lock);
+    if (w.plugin.isNotEmpty())
+        w.shownMs = juce::Time::getMillisecondCounterHiRes();
     return w.plugin;
 }
 
@@ -1425,6 +1428,12 @@ bool AudioEngine::waitForPluginSetUps (const std::function<bool (double)>& progr
         const std::scoped_lock l (w.lock);
         w.plugin = name;
     };
+    // (the progress window shows the name and has a Cancel. Without one, as in `LYNX --export`, nobody could stop the wait)
+    const auto userSees = [] {
+        auto& w = renderWait();
+        const std::scoped_lock l (w.lock);
+        return juce::Time::getMillisecondCounterHiRes() - w.shownMs < 3000.0;
+    };
     std::vector<juce::AudioPluginInstance*> hosted; // (the timer may publish the song again meanwhile; the instances stay)
     forEachHostedPlugin ([&hosted] (juce::AudioPluginInstance& p, bool) { hosted.push_back (&p); });
     const auto start = juce::Time::getMillisecondCounterHiRes();
@@ -1432,7 +1441,7 @@ bool AudioEngine::waitForPluginSetUps (const std::function<bool (double)>& progr
     for (auto* p : hosted)
         for (;;)
         {
-            const auto state = pluginSetUp (*p);
+            const auto state = pluginSetUp (*p, userSees());
             if (state == PluginSetUp::ready)
                 break;
             if (state == PluginSetUp::failed)

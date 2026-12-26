@@ -26,6 +26,7 @@
 // Round 192a: "S<instance> made 0 <thread>" when it is made (a separate process has a message thread of its own to compare
 // with). LYNX_TEST_SYNTH_STATE_MS = n: getState takes n ms and then, when the synth is not active (any more), waits up to 5 s until it
 // is: a save that waits for a set-up in progress. With the log on it writes "W<instance> <ok|timeout> <ms waited>".
+// LYNX_TEST_SYNTH_ACTIVATE_MS = n: setActive (true) takes n ms once the synth has played (as LYNX_TEST_SLOW_ACTIVATE).
 #define INIT_CLASS_IID
 #include "pluginterfaces/base/funknown.h"
 #include "pluginterfaces/base/ipluginbase.h"
@@ -194,6 +195,8 @@ public:
         }
         if (! state)
             voiceCount = 0;
+        if (const char* wait = std::getenv ("LYNX_TEST_SYNTH_ACTIVATE_MS"); state && wait != nullptr && played)
+            std::this_thread::sleep_for (std::chrono::milliseconds (std::atoi (wait)));
         activeNow = state != 0;
         everActive = everActive || state != 0;
         return kResultOk;
@@ -255,6 +258,7 @@ public:
 
     tresult PLUGIN_API process (ProcessData& data) override
     {
+        played = true;
         const auto n = data.numSamples;
         if (log != nullptr)
         {
@@ -335,7 +339,7 @@ public:
     IPlugView* PLUGIN_API createView (FIDString) override { return nullptr; }
 
 private:
-    std::atomic<bool> activeNow { false }, everActive { false }; // (round 192a)
+    std::atomic<bool> activeNow { false }, everActive { false }, played { false }; // (round 192a)
     struct Voice
     {
         int key = 0;

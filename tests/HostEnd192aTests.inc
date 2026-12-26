@@ -6,6 +6,7 @@
 #include "core/HostQueue.h"
 #include "core/HostRequests.h"
 #include "core/MissedMidi.h"
+#include "core/PluginScanPolicy.h"
 #if defined(__linux__) || defined(__APPLE__) // (not on Windows: <windows.h> and its macros stay out of this file's tests)
  #include "platform/OwnChild.h"
  #include <csignal>
@@ -356,6 +357,21 @@ TEST (host192a_a_late_plugin_hears_them_in_the_order_they_came)
     // a key let go of under the pedal is held by the pedal
     CHECK (missed192a ({ { 0xb0, 64, 127 }, { 0x80, 60, 0 } }) == "b0 40 7f 80 3c 40");
     CHECK (missed192a ({ { 0x90, 60, 0 }, { 0xe1, 1, 64 }, { 0xd0, 3 } }) == "80 3c 40 d0 03 e1 01 40");
+}
+
+TEST (host192a_a_plugin_that_works_is_told_from_one_that_hangs)
+{
+    using namespace lynx::scanpolicy;
+    ChildWatch w (30000, 30000, 300000, false);
+    CHECK (! w.works (0));
+    ChildActivity a;
+    for (int ms = 500; ms <= 310000; ms += 500)
+    {
+        a.cpuMs += 400;
+        w.report (ms, a);
+    }
+    CHECK (w.works (310000) && w.expired (310000)); // (past the cap, and at work: a progress window goes on waiting)
+    CHECK (w.works (339000) && ! w.works (341000) && w.expired (341000));
 }
 
 TEST (host192a_a_key_held_since_a_set_up_sounds_after_it)
