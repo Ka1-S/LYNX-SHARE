@@ -163,6 +163,9 @@ public:
     // which must outlive the window); --tempomarkershot paints it
     static juce::AlertWindow* buildSaveCopyWindow (const juce::String& json, std::shared_ptr<juce::TextEditor> list);
     void backupNowForTest() { autosave(); } // --rtstress --backuptest (round 177d)
+    // round 192b (src/Backup192b.inc): the open project's name and the copies kept of each project; a backup still at work
+    void setBackupsForTest (const juce::String& project, int keep) { projectName = project; autosaveKeep = keep; }
+    bool backupRunningForTest() const { return autosaveRunning->load(); }
     // --rtstress --savetest (round 190zu-C, M-saveLoad 00d385): the in-app save (Ctrl+S's writeProjectFile) to `file`;
     // `done` runs on the message thread once the file is written
     void saveNowForTest (const juce::File& file, std::function<void()> done) { writeProjectFile (file, std::move (done), false); }

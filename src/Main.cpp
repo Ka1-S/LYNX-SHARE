@@ -17,6 +17,7 @@
 #if JUCE_MAC
  #include "platform/MacMessagePump.h" // (rollup 0.1.32 step 6; round 192b: the checks' message pump on macOS)
  #include <signal.h>   // (round 190ur: src/Round190urCheck.inc, the helper processes it starts)
+ #include <sys/resource.h> // (round 192b: setrlimit, src/Backup192b.inc)
  #include <sys/wait.h>
  #include <unistd.h>
 #endif
@@ -5637,6 +5638,19 @@ public:
             const auto result = community190riCheck (log, args[i + 2].unquoted());
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "community190ri=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
+        if (args.contains ("--backupwriter192b"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --backupwriter192b <backup folder> <n>: started twice by src/Backup192b.inc
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            const auto i = args.indexOf ("--backupwriter192b");
+            const auto n = args[i + 2].getIntValue();
+            setApplicationReturnValue (backupWriter192b (juce::File (args[i + 1].unquoted()), n) == n ? 0 : 1);
             quit();
             return;
             wentOn = true; }))
@@ -28663,6 +28677,7 @@ private:
 #include "Uhe190sjTest.inc" // round 190sj: issues #329 / #255, u-he editors opened, closed and removed (--uhe190sjtest)
 #include "Issue325Check190sg.inc" // round 190sg: issue #325, a sample dropped on an audio clip replaces its channel's sample (FL)
 #include "Qa190rbCheck.inc" // round 190rb: the 0.1.32 quality round's crash / memory fixes, checked
+#include "Backup192b.inc" // round 192b: the timed backup, off the window's thread, and what it never deletes
 #include "Stab190rpCheck.inc" // round 190rp: 0.1.32 Q4 stability (recovery box, device lost, recovery round trip, sample 0)
 #include "Iox190rmCheck.inc" // round 190rm: the 0.1.32 import / export sweep (--convert190rm)
 #include "Issues190rtShot.inc" // round 190rt: issues #309 / #310 / #311 (--issues190rtshot, --issues190rttest)
