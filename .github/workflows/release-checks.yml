@@ -314,14 +314,14 @@ jobs:
       - name: Build dependencies
         run: |
           # shellcheck disable=SC2086 # a list of packages
-          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
+          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP clang-18 libclang-rt-18-dev && break; [ $i = 6 ] && exit 1; sleep 30; done
       - name: JUCE (checksum verified)
         run: |
           curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
           echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
-      # -g0: with line tables the program was 4 GB on the PC of round 191o. ASan's stacks keep the function names, UBSan's reports
-      # their file and line. -j 2 and a swap file: src/Main.cpp alone takes GCC about 8 GB without the sanitizers
+      # clang: GCC's program passed the 2 GB that x86_64 addressing reaches (it did not link); the same checks take clang a ninth of
+      # that (round 192d, tests/round/sansize192d.sh). -j 3 and a swap file: src/Main.cpp alone takes several GB
       - name: Build (scripts/build-sanitize.sh)
         shell: bash
         env:
@@ -331,8 +331,10 @@ jobs:
           df -h / /mnt; free -g
           sudo fallocate -l 10G /mnt/lynx-swap && sudo chmod 600 /mnt/lynx-swap && sudo mkswap /mnt/lynx-swap > /dev/null && sudo swapon /mnt/lynx-swap || echo "no extra swap"
           scripts/build-sanitize.sh -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
-            "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O1 -g0 -DNDEBUG -fsanitize-recover=address" "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O1 -g0 -DNDEBUG -fsanitize-recover=address"
-          cmake --build build-san --target LYNX -- -j 2
+            -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 \
+            "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O1 -gline-tables-only -DNDEBUG -fsanitize-recover=address" \
+            "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O1 -gline-tables-only -DNDEBUG -fsanitize-recover=address"
+          cmake --build build-san --target LYNX -- -j 3
           df -h /; ls -la build-san/LYNX_artefacts/RelWithDebInfo
           tar -C build-san/LYNX_artefacts/RelWithDebInfo -cf LYNX-asan.tar .
       - uses: actions/upload-artifact@v4
@@ -360,7 +362,7 @@ jobs:
       - name: Libraries, Xvfb
         run: |
           # shellcheck disable=SC2086 # a list of packages
-          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
+          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP llvm-18 && break; [ $i = 6 ] && exit 1; sleep 30; done
       - uses: actions/download-artifact@v4
         with:
           name: linux-app-asan
@@ -369,6 +371,7 @@ jobs:
         run: |
           sudo sysctl -w vm.mmap_rnd_bits=28 || true # (as in the native-fuzz job)
           mkdir -p app && tar -C app -xf app-artifact/LYNX-asan.tar
+          export ASAN_SYMBOLIZER_PATH=/usr/bin/llvm-symbolizer-18 UBSAN_SYMBOLIZER_PATH=/usr/bin/llvm-symbolizer-18
           GROUP="$K/3" python3 scripts/release/gate_step.py "asan-app-$K" --limit 12600 --pass '^asan app: passed' --note '^AddressSanitizer reports' -- \
             xvfb-run -a -s "-screen 0 1920x1080x24" scripts/release/asan-app.sh app/LYNX /tmp/asan
       - uses: actions/upload-artifact@v4
