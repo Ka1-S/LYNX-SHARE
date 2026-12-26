@@ -2437,6 +2437,19 @@
         return same && moved == braid::paramCount;
     }
 
+    // the system's next message; false: none waits (a Mac's all go at once, platform/MacMessagePump.h)
+    static bool nextMessage192c()
+    {
+       #if JUCE_LINUX || JUCE_WINDOWS
+        return juce::detail::dispatchNextMessageOnSystemQueue (true);
+       #elif JUCE_MAC
+        lynx::macpump::deliverQueued();
+        return false;
+       #else
+        return false;
+       #endif
+    }
+
     // A page painted at its place in its window, as the window paints it, over `on` (none: nothing) and only in `places` (none:
     // all of it); the picture of the page alone. A page keeps a base picture made for that place: painted anywhere else, a paint
     // with it and one without it differ (4 of 255 in one pixel of Kick's and Hat's pad), which no window ever shows
@@ -2791,7 +2804,7 @@
             {
                 const auto dispatch = [&engine] {
                     engine.dispatchPendingMessages();
-                    for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                    for (int i = 0; i < 64 && nextMessage192c(); ++i) {}
                 };
                 const auto snapshot = [page] { return pagePicture192c (*page, nullptr, nullptr); };
                 auto expected = *channelPagePlaces (*page, first->getName());
@@ -3035,7 +3048,7 @@
                         for (int i = 0; i < 64; ++i)
                         {
                             engine.dispatchPendingMessages();
-                            juce::detail::dispatchNextMessageOnSystemQueue (true);
+                            nextMessage192c();
                         }
                         log << "     " << entry.label << ", no table: " << slider->getName() << " " << before << ", set to " << set << ", after undo " << slider->getValue()
                             << (std::abs (slider->getValue() - before) > 1.0e-4 * (slider->getMaximum() - slider->getMinimum()) ? ": THE KNOB DOES NOT FOLLOW" : "") << "\n";
@@ -3055,7 +3068,7 @@
                 for (int again = 0; again < 2; ++again)
                 {
                     engine.dispatchPendingMessages();
-                    for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                    for (int i = 0; i < 64 && nextMessage192c(); ++i) {}
                 }
             };
             const auto snapshot = [page] { return pagePicture192c (*page, nullptr, nullptr); };
@@ -3304,7 +3317,7 @@
         const auto wait = [] (int ms) {
             const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
             while (juce::Time::getMillisecondCounter() < end)
-                if (! juce::detail::dispatchNextMessageOnSystemQueue (true))
+                if (! nextMessage192c())
                     juce::Thread::sleep (1);
         };
         struct StandInDevice final : juce::AudioIODevice // (the machine has no sound card, and the playhead follows one)
