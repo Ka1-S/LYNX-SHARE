@@ -25729,6 +25729,8 @@ private:
                                             + ", " + juce::String (workers) + " worker(s)", {}, mode, workers });
         scenarios->push_back ({ "showcase, a loop region changed while it plays", {}, 5 });
         scenarios->push_back ({ "showcase, a time selection changed while it plays", {}, 6 });
+        if (const auto only = juce::SystemStats::getEnvironmentVariable ("LYNX_RENDERAHEAD_ONLY", {}); only.isNotEmpty()) // (part of a name)
+            std::erase_if (*scenarios, [&only] (const Scenario& s) { return ! s.name.contains (only); });
         for (const auto& p : projects)
             scenarios->push_back ({ juce::File (p).getFileName(), juce::File (p), 0 });
         auto text = std::make_shared<juce::String>();
@@ -25736,12 +25738,17 @@ private:
         step ("render-ahead test: blocks of " + juce::String (block) + " at 48 kHz, " + juce::String (seconds, 1) + " s per run");
         auto outputs = std::make_shared<std::vector<std::vector<float>>>();
         auto byMode = std::make_shared<std::map<int, std::vector<float>>>(); // (round 192e: each mode's first run, render ahead off)
-        auto changed = std::make_shared<double> (0.0); // (round 192e: how far render ahead on is from off with a loop region changed)
+        // (round 192e) after each change of modes 5 and 6: how far render ahead on is from off, and until when
+        struct After
+        {
+            double part = 0.0, untilMs = 0.0;
+        };
+        auto region = std::make_shared<std::vector<After>>(); // (the loop region's, which the time selection's are held against)
         auto ok = std::make_shared<bool> (true);
         auto run = std::make_shared<std::function<void (std::size_t, int)>>();
         // (round 190rf, LeakSanitizer: the step holds itself weakly, what is pending holds it: a strong self-capture kept the
         // last engine's outputs for good)
-        *run = [this, scenarios, step, outputs, byMode, changed, ok, weakRun = std::weak_ptr (run), block, seconds, report] (std::size_t index, int pass) {
+        *run = [this, scenarios, step, outputs, byMode, region, ok, weakRun = std::weak_ptr (run), block, seconds, report] (std::size_t index, int pass) {
             const auto run = weakRun.lock();
             if (run == nullptr)
                 return;
@@ -25805,7 +25812,7 @@ private:
             auto device = std::make_shared<StandIn> (block);
             engine->deviceCallback().audioDeviceAboutToStart (device.get());
             // the graph is (re)built on the message thread: the run starts once it has settled
-            juce::Timer::callAfterDelay (1500, [this, scenarios, step, outputs, byMode, changed, ok, run, block, seconds, index, pass, device] {
+            juce::Timer::callAfterDelay (1500, [this, scenarios, step, outputs, byMode, region, ok, run, block, seconds, index, pass, device] {
                 if (engine == nullptr)
                     return;
                 const auto& sc = (*scenarios)[index];
@@ -25828,6 +25835,7 @@ private:
                     return sc.mode == 5 ? at : std::fmod (at, (double) engine->patternPassTicks());
                 };
                 auto changes = 0, met = 0;
+                std::vector<int> changedAt; // (the blocks)
                 const auto change = [&] (int k) {
                     if (sc.mode < 5 || changes == 4 || k < (changes + 1) * (blocks / 5))
                         return false;
@@ -25840,6 +25848,8 @@ private:
                     if (! here[changes] && k < (changes + 2) * (blocks / 5) - 2)
                         return false; // (not there yet; but no later than just before the next one)
                     met += here[changes] ? 1 : 0;
+                    changedAt.push_back (k);
+                    juce::Thread::sleep (40); // (the thread has rendered ahead all it may: every run meets the change alike)
                     const std::pair<std::int64_t, std::int64_t> places[] { { from, to + span / 2 }, { from, from + span / 3 }, { from - span / 2, from + span / 6 }, { from, to } };
                     const auto [a, b] = places[changes++];
                     if (sc.mode == 6)
@@ -25919,19 +25929,45 @@ private:
                         break;
                     }
                 // (round 192e) a change while it plays drops what was rendered ahead of it: the notes come at the same time, the voices
-                // in between were started again. As a loop region's change always did: the time selection may be no further off
+                // in between were started again. As a loop region's change does, at the same places of the same pattern: after no
+                // change the time selection may be further off, or for longer
                 if (sc.mode >= 5)
                 {
-                    double difference = 0.0, whole = 0.0;
-                    for (std::size_t s = 0; s < std::min (off.size(), out.size()); ++s)
-                        difference += ((double) off[s] - out[s]) * ((double) off[s] - out[s]), whole += (double) off[s] * off[s];
-                    const auto part = whole > 0.0 ? std::sqrt (difference / whole) : 1.0;
+                    auto fine = met == 4 && changedAt.size() == 4 && off.size() == out.size() && st != nullptr && st->fromRing.load() > st->blocks.load() / 4;
+                    std::vector<After> after;
+                    for (std::size_t c = 0; c < changedAt.size() && off.size() == out.size(); ++c)
+                    {
+                        const auto begin = (std::size_t) changedAt[c] * 2 * (std::size_t) block;
+                        const auto end = c + 1 < changedAt.size() ? (std::size_t) changedAt[c + 1] * 2 * (std::size_t) block : off.size();
+                        double difference = 0.0, whole = 0.0;
+                        auto start = end, last = begin;
+                        for (auto s = begin; s < end; ++s)
+                        {
+                            const auto d = (double) off[s] - out[s];
+                            difference += d * d, whole += (double) off[s] * off[s];
+                            if (std::abs (d) > 1.0e-5) // (-100 dBFS)
+                                start = std::min (start, s), last = s;
+                        }
+                        const auto ms = [&] (std::size_t s) { return (double) ((s - begin) / 2 / (std::size_t) block) * block / 48.0; };
+                        after.push_back ({ whole > 0.0 ? std::sqrt (difference / whole) : 1.0, last > begin ? ms (last) + block / 48.0 : 0.0 });
+                        const auto& a = after.back();
+                        auto text = juce::String ("change ") + juce::String ((int) c + 1) + " at block " + juce::String (changedAt[c]) + ": ";
+                        text << (start == end ? juce::String ("no difference") : juce::String (100.0 * a.part, 3) + " % of the level, from " + juce::String (ms (start), 0) + " to " + juce::String (a.untilMs, 0) + " ms after it")
+                             << " (of " << juce::String (ms (end), 0) << " ms)";
+                        auto good = true;
+                        if (sc.mode == 6 && c < region->size())
+                        {
+                            good = a.part <= (*region)[c].part + 0.03 && a.untilMs <= (*region)[c].untilMs + 100.0;
+                            text << (good ? "" : ": more than the loop region's");
+                        }
+                        fine = fine && good;
+                        step ("     " + sc.name + ", " + text);
+                    }
                     if (sc.mode == 5)
-                        *changed = part;
-                    const auto fine = met == 4 && off.size() == out.size() && st != nullptr && st->fromRing.load() > st->blocks.load() / 4 && (sc.mode == 5 || part <= *changed + 0.03);
+                        *region = after;
                     *ok = *ok && fine;
-                    step (juce::String (fine ? "ok   " : "FAIL ") + sc.name + ": render ahead on differs from off by " + juce::String (100.0 * part, 3) + " % of the level, " + juce::String (met) + " of 4 changes in place"
-                          + (first == off.size() ? juce::String (" (bit-identical)") : ", from block " + juce::String ((juce::int64) first / 2 / block) + " of " + juce::String (blocks)));
+                    step (juce::String (fine ? "ok   " : "FAIL ") + sc.name + ": render ahead on against off, " + juce::String (met) + " of 4 changes in place"
+                          + (first == off.size() ? juce::String (", bit-identical") : juce::String()));
                     (*run) (index + 1, 0);
                     return;
                 }
