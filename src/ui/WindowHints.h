@@ -71,6 +71,17 @@ bool systemBarOnDialogs();
 bool wantsSystemBar (const juce::String& windowManagerName); // (the name rule alone, for the checks)
 inline int systemBarForTest = -1;                            // (checks) 0 / 1: the answer, -1: as the window manager says
 
+// The rule for every desktop: a dialog leaves its own title out when the window has one above it, whether it asked for the
+// system's title bar or the window manager put one there although it asked for none (its _NET_FRAME_EXTENTS; COSMIC and
+// wlroots don't report a frame, hence systemBarOnDialogs above). The answer stays for the window until checkFrame changes
+// it, so its layout and its painting agree.
+bool namedBySystem (const juce::Component& window);
+// Reads the frame the window really got, right after it is shown: `waitMs` for a window manager that reports frames (it
+// answers before the window's first paint, so nothing jumps), then a few looks more for a late one. The window lays itself
+// out again (lookAndFeelChanged) when its title comes or goes; the next windows start with what was seen.
+void checkFrame (juce::Component& window, int waitMs = 120);
+constexpr bool isTitleBar (int top, int bottom) noexcept { return top >= 12 && top > bottom; } // (a thin border is none)
+
 // tests: the hints a window's native window carries (Linux; empty elsewhere)
 struct Seen
 {

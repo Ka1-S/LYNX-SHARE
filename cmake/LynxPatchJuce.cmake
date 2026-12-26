@@ -674,6 +674,12 @@
 #    nothing while a size asked for is unanswered (X has reported neither it nor a new size of the window manager's own; 5 s at
 #    most): the request is already on its way, and the component only ever follows what X reports. Top-level windows only.
 #    LYNX_FIX640=0 turns it off (A/B).
+# 193b. (round 193b, issue #562: "Rename pattern" with its name twice on COSMIC; the coordinator gives it its number)
+#    Linux/BSD, juce_gui_basics/native/juce_XWindowSystem_linux.cpp: removeWindowDecorations writes _MOTIF_WM_HINTS with all
+#    five items (JUCE: four). Smithay (COSMIC) reads the hint only with exactly five, wlroots (Sway, labwc) with five or
+#    more, so windows that draw their own title got the system's title bar as well.
+#    Every platform, juce_gui_basics/windows/juce_AlertWindow.cpp: a message box under a title bar of the
+#    system's (LYNX says so: windowhints::namedBySystem through lynxNamedBySystem) leaves its own title line out.
 
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
@@ -866,6 +872,14 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("a bar slider leaves its box's wheel to its contract (fix 490)" "LYNX patch (round 191m, fix 490, issue #519)"
             "void Slider::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& wheel)|NL|{|NL|    if (! (isEnabled() && pimpl->mouseWheelMove (e, wheel)))"
             "void Slider::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& wheel)|NL|{|NL|    // LYNX patch (round 191m, fix 490, issue #519): a bar slider gets its value box's wheel events as the box's listener,|NL|    // after the global mouse listeners. With its own wheel off, LYNX's slider contract (one of those listeners) handles them:|NL|    // it turns the value, or passes the event up itself; passing it up here as well moved the page after the contract had|NL|    // put it back.|NL|    if (e.eventComponent != this && e.eventComponent != nullptr && e.eventComponent == pimpl->valueBox.get()|NL|         && isEnabled() && ! isScrollWheelEnabled())|NL|        return;|NL||NL|    if (! (isEnabled() && pimpl->mouseWheelMove (e, wheel)))")
+    elseif(file MATCHES "juce_AlertWindow.cpp$")
+        # (fix 193b, issue #562)
+        lynx_juce_fix("message boxes ask LYNX whether the system shows their title (fix 193b)" "LYNX patch (fix 193b, issue #562): the answer"
+            "void AlertWindow::updateLayout (const bool onlyIncreaseSize)|NL|{|NL|"
+            "// LYNX patch (fix 193b, issue #562): the answer is LYNX's (ui/WindowHints.cpp, namedBySystem): the window has a title bar,|NL|// asked for or put there by the window manager|NL|bool (*lynxNamedBySystem) (const Component&) = nullptr;|NL||NL|void AlertWindow::updateLayout (const bool onlyIncreaseSize)|NL|{|NL|    const bool lynxNamed = lynxNamedBySystem != nullptr ? lynxNamedBySystem (*this) : isUsingNativeTitleBar();|NL|")
+        lynx_juce_fix("a message box under the system's title bar has no title line of its own (fix 193b)" "LYNX patch (fix 193b, issue #562): the title line"
+            "    attributedText.append (getName(), lf.getAlertWindowTitleFont());|NL||NL|    if (text.isNotEmpty())|NL|        attributedText.append ("
+            "    // LYNX patch (fix 193b, issue #562): the title line only when the system doesn't show it|NL|    if (! lynxNamed)|NL|        attributedText.append (getName(), lf.getAlertWindowTitleFont());|NL||NL|    if (lynxNamed)|NL|        attributedText.append (text, messageFont);|NL|    else if (text.isNotEmpty())|NL|        attributedText.append (")
     elseif(file MATCHES "juce_ListBox.cpp$")
         lynx_juce_fix("list type-to-jump: the hook" "LYNX patch (round 190ib, issue #182): type-to-jump"
             "bool ListBox::keyPressed (const KeyPress& key)|NL|{|NL|"
@@ -952,6 +966,14 @@ function(lynx_patch_juce_file file)
             "        // All of the nodes should have a parent|NL|        jassert (node.parent != nullptr);|NL|"
             "        // LYNX patch (issue #45): a monitor that touches no other one keeps its own place (physical / scale)|NL|        if (node.parent == nullptr)|NL|            node.logicalArea = node.display->totalArea.toDouble() / node.display->scale;|NL|")
     elseif(file MATCHES "juce_XWindowSystem_linux.cpp$")
+        # --- fix 193b (round 193b, issue #562; the coordinator gives it its number): "no title bar" said in full.
+        # _MOTIF_WM_HINTS has five items (as addWindowButtons writes it); removeWindowDecorations wrote four, which Smithay
+        # (COSMIC: exactly five) and wlroots (Sway, labwc, Wayfire: five or more) don't read, so a window that draws its own
+        # title got the system's title bar as well.
+        lynx_juce_fix("windows without a title bar: Motif's hint in full (fix 193b)" "LYNX patch (fix 193b, issue #562)"
+            "        xchangeProperty (windowH, hints, hints, 32, &motifHints, 4);|NL|    }|NL||NL|    hints = XWindowSystemUtilities::Atoms::getIfExists (display, \"_WIN_HINTS\");"
+            "        // LYNX patch (fix 193b, issue #562): all five items; Smithay (COSMIC) and wlroots don't read a shorter hint|NL|        xchangeProperty (windowH, hints, hints, 32, &motifHints, 5);|NL|    }|NL||NL|    hints = XWindowSystemUtilities::Atoms::getIfExists (display, \"_WIN_HINTS\");")
+
         lynx_juce_fix("X11 icon: one BitmapData for the _NET_WM_ICON pixels (fix 397)" "LYNX patch (fix 397, round 190zy-C): _NET_WM_ICON"
             "    for (int y = 0; y < newIcon.getHeight(); ++y)|NL|        for (int x = 0; x < newIcon.getWidth(); ++x)|NL|            data[index++] = (unsigned long) newIcon.getPixelAt (x, y).getARGB();|NL|"
             "    // LYNX patch (fix 397, round 190zy-C): _NET_WM_ICON's pixels from one BitmapData (getPixelAt made one per pixel)|NL|    {|NL|        const Image::BitmapData lynxPixels (newIcon, Image::BitmapData::readOnly);|NL||NL|        for (int y = 0; y < newIcon.getHeight(); ++y)|NL|            for (int x = 0; x < newIcon.getWidth(); ++x)|NL|                data[index++] = (unsigned long) lynxPixels.getPixelColour (x, y).getARGB();|NL|    }|NL|")
@@ -1603,6 +1625,7 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/mouse/juce_DragAndDropContainer.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/menus/juce_PopupMenu.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/widgets/juce_ListBox.cpp")
+    lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/windows/juce_AlertWindow.cpp") # (fix 193b)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/widgets/juce_Slider.cpp") # (fix 490)
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_Windowing_linux.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/desktop/juce_Displays.cpp")

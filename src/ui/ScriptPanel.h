@@ -45,10 +45,6 @@ public:
         : form (std::move (f)), defaults (form), run (std::move (runAction)), preview (std::move (previewAction)), edit (std::move (editAction)),
           options (std::move (panelOptions))
     {
-        header.setText (lynx::utf8text::toJuce (form.title), juce::dontSendNotification);
-        ui::dialog::styleTitle (header); // (round 190oo, WG-6: the one dialog title row, 44 px)
-        header.setJustificationType (juce::Justification::centredLeft); // (round 190zp-a: FL's title sits at the left)
-        addAndMakeVisible (header);
         description.setText (lynx::utf8text::toJuce (form.description), juce::dontSendNotification);
         description.setFont (theme::font (theme::type::body));
         description.setColour (juce::Label::textColourId, theme::colour::textSecondary);
@@ -169,13 +165,10 @@ public:
         };
         cancelButton.setButtonText (tr ("Cancel"));
         cancelButton.onClick = [this] { closeToolWindowOf (*this); };
-        // (round 190zp-a: FL has no Cancel button: its × in the title row closes the form)
-        closeButton.setTooltip (tr ("Close"));
-        closeButton.setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
-        closeButton.setColour (juce::TextButton::textColourOffId, theme::colour::textSecondary);
-        closeButton.onClick = [this] { cancelButton.triggerClick(); };
+        // (round 190zp-a: FL has no Cancel button: its title bar's × closes the form; issue #562: the window's own title bar
+        // has the name and the ×, so the panel shows neither again)
         for (juce::Component* b : { (juce::Component*) &previewToggle, (juce::Component*) &regenerateButton, (juce::Component*) &resetButton,
-                                    (juce::Component*) &editButton, (juce::Component*) &runButton, (juce::Component*) &closeButton })
+                                    (juce::Component*) &editButton, (juce::Component*) &runButton })
             addAndMakeVisible (*b);
         addChildComponent (cancelButton);
         editButton.setVisible (edit != nullptr);
@@ -211,8 +204,8 @@ public:
             layout.createLayout (text, (float) (width - 2 * theme::space::lg - 2 * descriptionPad - 8));
             descriptionHeight = juce::jlimit (22, 200, (int) std::ceil (layout.getHeight()) + 6);
         }
-        // (round 190oo WG-13: wider by what the translated buttons add, see buttonWidths; WG-6: the title row)
-        setSize (width, 24 + 34 + titleGrowth + (form.description.empty() ? 0 : descriptionHeight + 2 * descriptionPad + 12) + rows * 36 + 52);
+        // (round 190oo WG-13: wider by what the translated buttons add, see buttonWidths)
+        setSize (width, 24 + headHeight() + (form.description.empty() ? 0 : descriptionHeight + 2 * descriptionPad + 12) + rows * 36 + 52);
     }
 
     ~ScriptPanel() override
@@ -223,7 +216,7 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        ui::dialog::paintFrame (g, getLocalBounds().toFloat(), ui::dialog::Kind::window);
+        ui::dialog::paintFrameUnderBar (g, getLocalBounds());
         if (description.isVisible()) // (round 190zp-a: FL's dark box behind the script's description)
         {
             g.setColour (theme::colour::bg0);
@@ -233,14 +226,12 @@ public:
 
     void resized() override
     {
-        auto title = ui::dialog::titleRow (getLocalBounds());
-        // (round 190zp-a: FL's title row: the title at the left, the Preview LED and × at the right)
-        closeButton.setBounds (title.removeFromRight (title.getHeight()).reduced (6));
         const auto w = buttonWidths(); // (round 190oo WG-13: translated widths; WG-6: the primary at the far right)
+        // (round 190zp-a: FL's Preview LED at the right end of its title bar; here right under the window's)
         if (previewToggle.isVisible())
-            previewToggle.setBounds (title.removeFromRight (w.preview).reduced (0, 8));
-        header.setBounds (title.withTrimmedLeft (theme::space::lg - 4));
-        auto area = ui::dialog::bodyOf (getLocalBounds()).reduced (theme::space::lg);
+            previewToggle.setBounds (getLocalBounds().withTrimmedTop (ui::dialog::underBarTop + 6).removeFromTop (previewRow - 6).withTrimmedRight (theme::space::lg - 4)
+                                         .removeFromRight (w.preview));
+        auto area = getLocalBounds().withTrimmedTop (headHeight()).reduced (theme::space::lg);
         if (description.isVisible())
         {
             description.setBounds (area.removeFromTop (descriptionHeight + 2 * descriptionPad).reduced (descriptionPad));
@@ -280,8 +271,9 @@ public:
     }
 
 private:
-    // the title row (WG-6) against the old 26 px header line and its 8 px gap
-    static constexpr int titleGrowth = ui::dialog::titleRowHeight + 1 - 26 - 8;
+    // above the body: the strip, and the Preview LED's row when the form has one (issue #562: no title row)
+    static constexpr int previewRow = 32;
+    int headHeight() const { return ui::dialog::underBarTop + (preview != nullptr ? previewRow - theme::space::lg / 2 : 0); }
     // (round 190zp-a: FL's control cells: the name, the value box, the knob; the dark description box's inner margin)
     static constexpr int labelWidth = 130, valueBoxWidth = 70, columnGap = 20, descriptionPad = 8;
     static constexpr int comboChrome = 48; // (a list box's arrow, gaps and its label's borders around the text: theme positionComboBoxText)
@@ -352,11 +344,11 @@ private:
     std::function<void()> edit;
     Options options;
     bool accepted = false;
-    juce::Label header, description;
+    juce::Label description;
     int descriptionHeight = 36;
     juce::OwnedArray<juce::Label> labels;
     std::vector<std::unique_ptr<juce::Component>> editors;
-    // FL's Preview LED in the title row (round 190zp-a): a round light, lit while previewing, and its name
+    // FL's Preview LED (round 190zp-a): a round light, lit while previewing, and its name
     struct PreviewLed final : juce::ToggleButton
     {
         void paintButton (juce::Graphics& g, bool over, bool) override
@@ -373,6 +365,6 @@ private:
         }
     };
     PreviewLed previewToggle;
-    juce::TextButton regenerateButton, resetButton, editButton, runButton, cancelButton, closeButton { juce::String::fromUTF8 ("\xc3\x97") };
+    juce::TextButton regenerateButton, resetButton, editButton, runButton, cancelButton;
 };
 } // namespace lynx

@@ -3495,9 +3495,6 @@ public:
         setup (pulses, pulsesLabel, tr ("Pulses"), 0, 32, 5);
         setup (length, lengthLabel, tr ("Length (steps)"), 1, 32, 16);
         setup (rotation, rotationLabel, tr ("Rotation"), -16, 16, 0);
-        title.setText (tr ("Euclidean fill: {0}", { lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name) }), juce::dontSendNotification);
-        ui::dialog::styleTitle (title); // (round 190oo, WG-6: the one dialog title row, centred, 44 px)
-        addAndMakeVisible (title);
 
         for (auto* b : { &accept, &cancel })
             addAndMakeVisible (b);
@@ -3522,7 +3519,7 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        ui::dialog::paintFrame (g, getLocalBounds().toFloat(), ui::dialog::Kind::window); // (round 190oo, WG-6)
+        ui::dialog::paintFrameUnderBar (g, getLocalBounds()); // (round 190oo, WG-6; issue #562: named by its title bar)
         // the rhythm as a ring of steps, the first step at the top
         const auto rhythm = current();
         const auto ring = juce::Rectangle<float> (0, (float) (150 + titleGrowth), (float) getWidth(), 120).withSizeKeepingCentre (110, 110);
@@ -3545,8 +3542,7 @@ public:
 
     void resized() override
     {
-        title.setBounds (ui::dialog::titleRow (getLocalBounds()));
-        auto area = ui::dialog::bodyOf (getLocalBounds()).reduced (12, 10);
+        auto area = ui::dialog::bodyUnderBar (getLocalBounds()).reduced (12, 10);
         for (auto [s, l] : { std::pair { &pulses, &pulsesLabel }, std::pair { &length, &lengthLabel }, std::pair { &rotation, &rotationLabel } })
         {
             auto row = area.removeFromTop (30);
@@ -3583,14 +3579,14 @@ private:
         repaint();
     }
 
-    // the title row (WG-6): the rows start 15 px lower than under the old 24 px title line
-    static constexpr int titleGrowth = ui::dialog::titleRowHeight + 1 + 10 - 40;
+    // the head: the strip alone (issue #562), against the 40 px the panel's numbers count
+    static constexpr int titleGrowth = ui::dialog::underBarTop + 10 - 40;
 
     AudioEngine& engine;
     int channel, patternIndex = 0, steps = 16, unit = ticksPerStep;
     std::vector<Note> originals;
     bool done = false;
-    juce::Label title, pulsesLabel, lengthLabel, rotationLabel;
+    juce::Label pulsesLabel, lengthLabel, rotationLabel;
     juce::Slider pulses, length, rotation;
     juce::TextButton accept { tr ("Accept") }, cancel { tr ("Cancel") };
 };
@@ -3604,7 +3600,8 @@ std::unique_ptr<juce::Component> ChannelRackComponent::makeEuclideanPanel (int c
 void ChannelRackComponent::showEuclideanFill (int channel)
 {
     if (channel >= 0 && channel < (int) engine.getSong().channels.size())
-        openToolWindow (makeEuclideanPanel (channel), tr ("Euclidean fill"), "euclidean");
+        openToolWindow (makeEuclideanPanel (channel), // (the channel's name in the title bar, issue #562)
+                        tr ("Euclidean fill: {0}", { lynx::utf8text::toJuce (engine.getSong().channels[(std::size_t) channel].name) }), "euclidean");
 }
 
 // --- mouse -------------------------------------------------------------------------------------

@@ -31,25 +31,30 @@ Atom atom (::Display* d, const char* name) { return juce::XWindowSystemUtilities
     return x->xRootWindow (d, x->xDefaultScreen (d));
 }
 
-// the window manager lists _NET_REQUEST_FRAME_EXTENTS in the root's _NET_SUPPORTED (read once a second at most: a
-// window manager may start or be replaced while LYNX runs)
-bool answersFrameRequests (::Display* d)
+// the window manager lists _NET_REQUEST_FRAME_EXTENTS / _NET_FRAME_EXTENTS in the root's _NET_SUPPORTED (read once a
+// second at most: a window manager may start or be replaced while LYNX runs)
+struct Supported
 {
-    static bool answer = false;
+    bool frameRequests = false, frames = false;
+};
+const Supported& supported (::Display* d)
+{
+    static Supported answer;
     static juce::uint32 readAt = 0;
     const auto now = juce::Time::getMillisecondCounter();
     if (readAt != 0 && now - readAt < 1000)
         return answer;
     readAt = now == 0 ? 1 : now;
-    answer = false;
-    const auto wanted = atom (d, "_NET_REQUEST_FRAME_EXTENTS");
+    answer = {};
+    const auto requests = atom (d, "_NET_REQUEST_FRAME_EXTENTS"), frames = atom (d, "_NET_FRAME_EXTENTS");
     juce::XWindowSystemUtilities::GetXProperty prop (d, rootOf (d), atom (d, "_NET_SUPPORTED"), 0, 4096, false, XA_ATOM);
     if (prop.success && prop.data != nullptr && prop.actualFormat == 32)
-        for (unsigned long i = 0; i < prop.numItems && ! answer; ++i)
+        for (unsigned long i = 0; i < prop.numItems; ++i)
         {
             unsigned long a = 0;
             std::memcpy (&a, prop.data + i * sizeof (unsigned long), sizeof (a));
-            answer = (Atom) a == wanted;
+            answer.frameRequests = answer.frameRequests || (Atom) a == requests;
+            answer.frames = answer.frames || (Atom) a == frames;
         }
     return answer;
 }
@@ -72,6 +77,38 @@ bool readFrame (::Display* d, ::Window w, long (&extents)[4])
 bool available()
 {
     return display() != nullptr;
+}
+
+juce::String windowManagerName()
+{
+    auto* d = display();
+    if (d == nullptr)
+        return {};
+    static juce::String name;
+    static juce::uint32 readAt = 0;
+    const auto now = juce::Time::getMillisecondCounter();
+    if (readAt != 0 && now - readAt < 1000)
+        return name;
+    readAt = now == 0 ? 1 : now;
+    name = {};
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    const auto check = atom (d, "_NET_SUPPORTING_WM_CHECK");
+    const auto checkWindow = [&] (::Window w) -> ::Window {
+        juce::XWindowSystemUtilities::GetXProperty prop (d, w, check, 0, 1, false, XA_WINDOW);
+        unsigned long id = 0;
+        if (prop.success && prop.data != nullptr && prop.actualFormat == 32 && prop.numItems == 1)
+            std::memcpy (&id, prop.data, sizeof (id));
+        return (::Window) id;
+    };
+    // (EWMH: the root names a child window, which names itself; the property a closed window manager left behind names a
+    // window that is gone, and reading that one gives nothing: JUCE's error handler ignores the X error)
+    if (const auto w = checkWindow (rootOf (d)); w != 0 && checkWindow (w) == w)
+    {
+        juce::XWindowSystemUtilities::GetXProperty prop (d, w, atom (d, "_NET_WM_NAME"), 0, 256, false, AnyPropertyType);
+        if (prop.success && prop.data != nullptr && prop.actualFormat == 8)
+            name = juce::String::fromUTF8 ((const char*) prop.data, (int) prop.numItems);
+    }
+    return name;
 }
 
 void withdraw (void* window)
@@ -136,6 +173,40 @@ void flush()
     {
         juce::XWindowSystemUtilities::ScopedXLock lock;
         juce::X11Symbols::getInstance()->xFlush (d);
+    }
+}
+
+bool reportsFrames()
+{
+    auto* d = display();
+    if (d == nullptr)
+        return false;
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    return supported (d).frames;
+}
+
+bool frameReported (void* window, int waitMs, int& top, int& bottom)
+{
+    auto* d = display();
+    if (d == nullptr || window == nullptr)
+        return false;
+    const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) std::max (0, reportsFrames() ? waitMs : 0);
+    for (;;)
+    {
+        {
+            juce::XWindowSystemUtilities::ScopedXLock lock;
+            juce::X11Symbols::getInstance()->xSync (d, False);
+            long extents[4] {};
+            if (readFrame (d, idOf (window), extents))
+            {
+                top = (int) extents[2];
+                bottom = (int) extents[3];
+                return true;
+            }
+        }
+        if (juce::Time::getMillisecondCounter() >= end)
+            return false;
+        juce::Thread::sleep (1);
     }
 }
 
@@ -213,7 +284,7 @@ bool requestFrame (void* window, int timeoutMs)
         juce::XWindowSystemUtilities::ScopedXLock lock;
         if (readFrame (d, w, extents))
             return true;
-        if (! answersFrameRequests (d))
+        if (! supported (d).frameRequests)
             return false;
         XEvent ev {};
         ev.xclient.type = ClientMessage;

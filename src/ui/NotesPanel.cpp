@@ -128,6 +128,7 @@ void NotesPanel::setFloating (bool f)
     floatButton.setButtonText (floating ? tr ("Dock") : tr ("Float"));
     floatButton.setTooltip (floating ? tr ("Docks the panel beside the Playlist") : tr ("Opens the panel in its own window"));
     closeButton.setVisible (! floating && hooks.close != nullptr);
+    title.setVisible (! floating); // (issue #562: its own window has the name in the title bar)
     resized();
 }
 

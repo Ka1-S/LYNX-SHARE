@@ -814,6 +814,7 @@ public:
                                           const juce::String& button2, const juce::String& button3, juce::MessageBoxIconType iconType,
                                           int numButtons, juce::Component* associatedComponent) override;
     int getAlertWindowButtonHeight() override { return 30; }
+    int getAlertBoxWindowFlags() override; // issue #562 (round 193b): with the system's title bar where it comes anyway
     juce::Font getAlertWindowTitleFont() override;
     juce::Font getAlertWindowMessageFont() override;
     juce::Font getAlertWindowFont() override;

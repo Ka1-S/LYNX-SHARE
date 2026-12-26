@@ -7,6 +7,7 @@
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #if JUCE_LINUX || JUCE_BSD
 namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58, issue #337)
+namespace juce { extern bool (*lynxNamedBySystem) (const Component&); } // (JUCE fix 193b, issue #562)
 #endif
 #include "engine/SafeWrite.h"
 #include "ui/ModRing.h"
@@ -1550,6 +1551,7 @@ juce::StringArray fontFoldersToScan (const juce::StringArray& fontconfigFolders,
 LookAndFeel::LookAndFeel()
     : juce::LookAndFeel_V4 (juce::LookAndFeel_V4::ColourScheme { bg1, bg2, bg3, borderStrong, textPrimary, bg4, onAccent, accent, textPrimary })
 {
+    juce::lynxNamedBySystem = windowhints::namedBySystem; // (issue #562: a message box whose title the system shows)
     // Segoe UI on Windows (the JUCE default there is Verdana, wider and dated)
    #if JUCE_WINDOWS
     setDefaultSansSerifTypefaceName ("Segoe UI");
@@ -3098,6 +3100,11 @@ void LookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text, int 
 juce::Font LookAndFeel::getAlertWindowTitleFont() { return uiFont (type::title, true); }
 juce::Font LookAndFeel::getAlertWindowMessageFont() { return uiFont (type::body); }
 juce::Font LookAndFeel::getAlertWindowFont() { return uiFont (type::body); }
+
+int LookAndFeel::getAlertBoxWindowFlags()
+{
+    return juce::LookAndFeel_V4::getAlertBoxWindowFlags() | (windowhints::systemBarOnDialogs() ? (int) juce::ComponentPeer::windowHasTitleBar : 0);
+}
 
 juce::AlertWindow* LookAndFeel::createAlertWindow (const juce::String& title, const juce::String& message, const juce::String& button1,
                                                    const juce::String& button2, const juce::String& button3, juce::MessageBoxIconType iconType,

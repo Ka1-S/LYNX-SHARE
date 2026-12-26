@@ -185,18 +185,18 @@
                 ScriptPanel panel (out.form, [] (const scriptform::Form&) {}, [] (const scriptform::Form&) {}, nullptr, options);
                 const auto many = out.form.controls.size() > 5;
                 juce::Component* cancel = nullptr;
-                juce::Label* title = nullptr;
+                bool ownTitle = false;
                 for (auto* c : panel.getChildren())
                 {
                     if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && b->getButtonText() == tr ("Cancel"))
                         cancel = b;
-                    if (auto* l = dynamic_cast<juce::Label*> (c); l != nullptr && title == nullptr)
-                        title = l;
+                    if (auto* l = dynamic_cast<juce::Label*> (c); l != nullptr && l->getText() == juce::String::fromUTF8 (out.form.title.c_str()))
+                        ownTitle = true;
                 }
                 if (shotsTaken == 0)
                 {
                     check ("script form: no Cancel button shown (FL's × closes)", cancel != nullptr && ! cancel->isVisible());
-                    check ("script form: the title at the left", title != nullptr && title->getJustificationType().testFlags (juce::Justification::left));
+                    check ("script form: the name is in the window's title bar only (#562)", ! ownTitle);
                 }
                 if (many || shotsTaken == 0)
                 {

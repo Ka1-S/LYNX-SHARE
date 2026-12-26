@@ -11,6 +11,9 @@
 namespace lynx::windowhints::x11
 {
 bool available();
+// EWMH's name of the running window manager ("Smithay X WM", "wlroots wm", "KWin"...; "" without one), read once a second
+// at most (issue #562)
+juce::String windowManagerName();
 // takes back a map JUCE made while the window's component was hidden (LinuxComponentPeer::toFront (true))
 void withdraw (void* window);
 // WM_TRANSIENT_FOR `parent` (none: 0) and the dialog window type (after KWin's "no decorations" type when the window
@@ -27,6 +30,10 @@ bool requestFrame (void* window, int timeoutMs);
 // unchanged so the window manager gets a PropertyNotify for it; and both names as the X server has them (checks)
 void setName (void* window, const juce::String& title);
 juce::String readNames (void* window);
+// Issue #562 (round 193b): whether the window manager says it reports its frames (_NET_FRAME_EXTENTS in _NET_SUPPORTED), and
+// the frame of a shown window, waiting up to `waitMs` for it when it does; false: nothing reported
+bool reportsFrames();
+bool frameReported (void* window, int waitMs, int& top, int& bottom);
 int motifItems (void* window); // (checks) the items of its _MOTIF_WM_HINTS, 0: none (round 193b, issue #562)
 // Round 190zy-C: what JUCE has drawn so far goes to the X server now (XFlush), before the message thread is busy for long
 // (a plugin's editor being made under its "Loading" frame)

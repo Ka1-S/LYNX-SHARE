@@ -163,7 +163,7 @@ private:
         entries = std::move (fresh);
 
         const auto name = currentStem (context);
-        title.setText (tr ("Versions") + (name.isNotEmpty() ? juce::String::fromUTF8 ("  ·  ") + name : juce::String()), juce::dontSendNotification);
+        title.setText (name, juce::dontSendNotification); // (the project; "Versions" is in the window's title bar, issue #562)
         juce::int64 newestBackup = 0;
         int versions = 0, backups = 0;
         for (const auto& e : entries)
