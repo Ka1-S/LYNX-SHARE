@@ -16,7 +16,8 @@ namespace
 constexpr int bandCount = 24;
 constexpr double pi = 3.14159265358979323846;
 
-void fft (std::vector<std::complex<double>>& a)
+// In-place radix-2 transform; `turns` = exp (-2 pi i k / n) for k < n / 2
+void fft (std::vector<std::complex<double>>& a, const std::vector<std::complex<double>>& turns)
 {
     const auto n = a.size();
     for (std::size_t i = 1, j = 0; i < n; ++i)
@@ -29,21 +30,14 @@ void fft (std::vector<std::complex<double>>& a)
             std::swap (a[i], a[j]);
     }
     for (std::size_t len = 2; len <= n; len <<= 1)
-    {
-        const auto ang = -2.0 * pi / (double) len;
-        const std::complex<double> wl (std::cos (ang), std::sin (ang));
         for (std::size_t i = 0; i < n; i += len)
-        {
-            std::complex<double> w (1.0, 0.0);
             for (std::size_t k = 0; k < len / 2; ++k)
             {
-                const auto u = a[i + k], v = a[i + k + len / 2] * w;
+                const auto u = a[i + k], x = a[i + k + len / 2], w = turns[k * (n / len)];
+                const std::complex<double> v (x.real() * w.real() - x.imag() * w.imag(), x.real() * w.imag() + x.imag() * w.real());
                 a[i + k] = u + v;
                 a[i + k + len / 2] = u - v;
-                w *= wl;
             }
-        }
-    }
 }
 
 // The analysis and the path's costs (round 192f: chosen on lead / double pairs with known times, judged on others).
@@ -86,7 +80,6 @@ std::vector<Bands> bandPowers (const std::vector<float>& x, double sr)
     std::size_t nfft = 1;
     while (nfft < win)
         nfft <<= 1;
-    nfft <<= 1;
     const auto mel = [] (double f) { return 2595.0 * std::log10 (1.0 + f / 700.0); };
     const auto hz = [] (double m) { return 700.0 * (std::pow (10.0, m / 2595.0) - 1.0); };
     const auto lowest = mel (80.0), highest = mel (std::min (8000.0, sr * 0.45));
@@ -114,22 +107,32 @@ std::vector<Bands> bandPowers (const std::vector<float>& x, double sr)
     for (std::size_t i = 0; i < win; ++i)
         hann[i] = 0.5 - 0.5 * std::cos (2.0 * pi * (double) i / (double) (win - 1));
     std::vector<Bands> out (x.size() / hop + 1);
-    std::vector<std::complex<double>> buf (nfft);
-    for (std::size_t f = 0; f < out.size(); ++f)
+    std::vector<std::complex<double>> buf (nfft), turns (nfft / 2);
+    for (std::size_t k = 0; k < turns.size(); ++k)
+        turns[k] = std::polar (1.0, -2.0 * pi * (double) k / (double) nfft);
+    const auto sample = [&] (std::size_t f, std::size_t i) {
+        const auto k = (long long) (f * hop + i) - (long long) (win / 2); // (centred on the frame's time)
+        return k >= 0 && k < (long long) x.size() ? x[(std::size_t) k] * hann[i] : 0.0;
+    };
+    // two frames per transform, one as the real part and one as the imaginary part
+    for (std::size_t f = 0; f < out.size(); f += 2)
     {
         std::fill (buf.begin(), buf.end(), std::complex<double> (0.0, 0.0));
         for (std::size_t i = 0; i < win; ++i)
-        {
-            const auto k = (long long) (f * hop + i) - (long long) (win / 2); // (centred on the frame's time)
-            buf[i] = k >= 0 && k < (long long) x.size() ? x[(std::size_t) k] * hann[i] : 0.0;
-        }
-        fft (buf);
+            buf[i] = { sample (f, i), f + 1 < out.size() ? sample (f + 1, i) : 0.0 };
+        fft (buf, turns);
         for (int b = 0; b < bandCount; ++b)
         {
-            double e = 0.0;
+            double first = 0.0, second = 0.0;
             for (const auto& [k, w] : triangles[(std::size_t) b])
-                e += w * std::norm (buf[k]);
-            out[f][(std::size_t) b] = e;
+            {
+                const auto z = buf[k], m = std::conj (buf[(nfft - k) % nfft]);
+                first += w * 0.25 * std::norm (z + m);
+                second += w * 0.25 * std::norm (z - m);
+            }
+            out[f][(std::size_t) b] = first;
+            if (f + 1 < out.size())
+                out[f + 1][(std::size_t) b] = second;
         }
     }
     return out;
@@ -345,9 +348,18 @@ Map align (const std::vector<float>& guide, const std::vector<float>& take, doub
     const auto distance = [&] (std::size_t i, std::size_t j) {
         const auto& a = G.frames[i];
         const auto& b = T.frames[j];
-        float d = 0.0f;
-        for (std::size_t k = 0; k < a.size(); ++k)
-            d += (a[k] - b[k]) * (a[k] - b[k]);
+        // (eight sums side by side: the compiler runs them in vector registers)
+        constexpr std::size_t lanes = 8;
+        static_assert (2 * bandCount % lanes == 0);
+        std::array<float, lanes> sums {};
+        for (std::size_t k = 0; k < 2 * (std::size_t) bandCount; k += lanes)
+            for (std::size_t l = 0; l < lanes; ++l)
+            {
+                const auto e = a[k + l] - b[k + l];
+                sums[l] += e * e;
+            }
+        const auto level = a[2 * bandCount] - b[2 * bandCount];
+        const auto d = level * level + ((sums[0] + sums[4]) + (sums[1] + sums[5])) + ((sums[2] + sums[6]) + (sums[3] + sums[7]));
         return std::sqrt (d / (float) bandCount);
     };
     // (column k of row i is the take's frame i + k - band)
