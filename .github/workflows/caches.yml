@@ -37,6 +37,5 @@ jobs:
       - name: Trim
         env:
           GH_TOKEN: ${{ github.token }}
-          # (its first runs on main only list, until the list has been looked at; then only a run by hand with dry_run lists)
-          DRY: --dry-run
+          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
         run: python3 scripts/ci-trim-caches.py ${DRY:+"$DRY"}
