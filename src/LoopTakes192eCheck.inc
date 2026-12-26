@@ -2,6 +2,8 @@
 // every layout and the takes are those of 0.1.35.1. `--looptakes192etest <report>` records the same inputs in every case and
 // writes down where the song was, and every clip, take file and note it left; tests/round/looptakes192e.sh compares the report
 // with the base app's, line by line. The function uses only what 0.1.35.1 has, so the same file builds there.
+// The table: when the selection is made, moved or taken away (before Record, between Record and Play, during the count-in, while
+// recording) x Song / Pattern mode x Loop record x count-in x layout, and the Piano roll's selection alone (not in 0.1.35.1).
 // The cases "moved" change the selection in the middle of the recording: the song's jumps, the files and the notes are those of
 // 0.1.35.1 too; where the parts of an audio take lie is not (0.1.35.1 put every pass where the selection was last), so each click
 // is looked for where the song was heard when it came in.
@@ -48,8 +50,8 @@ struct LoopInputType192e final : juce::AudioIODeviceType
 bool loopTakes192e (const juce::File& report)
 {
     using namespace lynx;
-    enum class Set { stopped, armed, playing }; // when the time selection is made: before Record, before Play, while it plays (Record comes after it)
-    const char* setNames[] { "made before Record", "made with Record on, before Play", "made while it plays, before Record" };
+    enum class Set { stopped, armed, playing, counting, recording }; // when the time selection is made: before Record, before Play, while it plays (Record comes after it)
+    const char* setNames[] { "made before Record", "made with Record on, before Play", "made while it plays, before Record", "made during the count-in", "" };
     const std::pair<layoutstyle::Style, const char*> layouts[] { { layoutstyle::Style::pattern, "Pattern" }, { layoutstyle::Style::simple, "Simple" }, { layoutstyle::Style::clipLaunch, "Clip-launch" } };
     constexpr std::int64_t bar = 4 * ppq, barSamples = 88200, beatSamples = barSamples / 4; // (120 BPM)
     juce::String text;
@@ -64,8 +66,39 @@ bool loopTakes192e (const juce::File& report)
         int from;
         bool loopRecord, overdub;
         int first = 4, last = 6;           // the selection the recording starts with, in bars (0 0: none)
-        double moved = 0.0;                // bars into the recording (0: it stays)
-        int to = 0, toEnd = 0, jumps = 0;  // the new one, and how often the song jumps then with Loop record on
+        double moved = 0.0;                // bars into the recording (0: it stays, or changes before it: changeAt)
+        int to = 0, toEnd = 0;             // the new one
+        Set changeAt = Set::recording;     // armed, counting: the selection it starts with changes there
+        bool changes = false;
+        bool countIn = false, pattern = false; // a bar of count-in; Pattern mode (the loop region does nothing there)
+        bool roll = false;                 // Pattern mode, the Piano roll's time selection (not in 0.1.35.1)
+    };
+    // how often a 7-bar recording jumps back with Loop record on (Song mode)
+    const auto jumpsOf = [] (const Plan& plan) {
+        auto x = (double) plan.from, time = 0.0;
+        auto a = plan.first, b = plan.last, count = 0;
+        const auto change = plan.moved > 0.0 ? plan.moved : 100.0;
+        if (plan.changes && plan.moved <= 0.0)
+            a = plan.to, b = plan.toEnd;
+        while (time < 7.0)
+        {
+            const auto loops = b > a, changed = time >= change;
+            if (loops && x >= (double) b)
+            {
+                x = (double) a;
+                ++count;
+                continue;
+            }
+            auto step = 7.0 - time;
+            if (! changed)
+                step = std::min (step, change - time);
+            if (loops)
+                step = std::min (step, (double) b - x);
+            time += step, x += step;
+            if (! changed && time >= change)
+                a = plan.to, b = plan.toEnd;
+        }
+        return count;
     };
     std::vector<Plan> plans;
     for (const auto& [style, styleName] : layouts)
@@ -78,15 +111,78 @@ bool loopTakes192e (const juce::File& report)
     for (const auto& [style, styleName] : layouts)
         for (const auto loopRecord : { true, false })
         {
-            const auto add = [&, style = style, name = juce::String (styleName)] (const char* what, int first, int last, double moved, int to, int toEnd, int jumps) {
-                plans.push_back ({ style, name + ", selection moved while recording: " + what, Set::stopped, 4, loopRecord, true, first, last, moved, to, toEnd, jumps });
+            const auto add = [&, style = style, name = juce::String (styleName)] (const char* what, int first, int last, double moved, int to, int toEnd) {
+                Plan plan { style, name + ", selection moved while recording: " + what, Set::stopped, 4, loopRecord, true, first, last, moved, to, toEnd };
+                plan.changes = true;
+                plans.push_back (plan);
+                plan.name = name + ", after a count-in, selection moved while recording: " + what;
+                plan.countIn = true;
+                plans.push_back (plan);
             };
-            add ("none, then behind the position", 0, 0, 1.25, 2, 4, 3);
-            add ("none, then ahead of it", 0, 0, 1.25, 6, 8, 2);
-            add ("on to the next two bars in the first pass", 4, 6, 1.25, 6, 8, 2);
-            add ("back two bars in the second pass", 4, 6, 2.75, 2, 4, 4);
-            add ("away in the second pass", 4, 6, 2.75, 0, 0, 1);
+            add ("none, then behind the position", 0, 0, 1.25, 2, 4);
+            add ("none, then ahead of it", 0, 0, 1.25, 6, 8);
+            add ("on to the next two bars in the first pass", 4, 6, 1.25, 6, 8);
+            add ("back two bars in the second pass", 4, 6, 2.75, 2, 4);
+            add ("away in the second pass", 4, 6, 2.75, 0, 0);
         }
+    // when the selection is made, moved or taken away before the first recorded sample, with and without a count-in, in both modes
+    const auto place = [] (Set at) { return juce::String (at == Set::armed ? "between Record and Play" : "during the count-in"); };
+    for (const auto& [style, styleName] : layouts)
+        for (const auto pattern : { false, true })
+            for (const auto countIn : { false, true })
+                for (const auto loopRecord : { true, false })
+                {
+                    const auto add = [&, style = style] (const juce::String& what, Set when, int from, int first, int last, Set changeAt, int to, int toEnd) {
+                        Plan plan { style, juce::String (styleName) + (pattern ? ", Pattern mode" : ", Song mode") + (countIn ? ", a bar of count-in" : "") + ", from bar " + juce::String (from + 1) + ": " + what,
+                                    when, from, loopRecord, true, first, last, 0.0, to, toEnd };
+                        plan.changeAt = changeAt;
+                        plan.changes = changeAt != Set::recording;
+                        plan.countIn = countIn;
+                        plan.pattern = pattern;
+                        plans.push_back (plan);
+                    };
+                    add ("no selection", Set::stopped, 4, 0, 0, Set::recording, 0, 0);
+                    for (const auto when : { Set::stopped, Set::armed, Set::counting })
+                        for (const auto from : { 4, 5, 3 })
+                            if (countIn || when == Set::armed) // (the rest without a count-in: above)
+                                if (when != Set::counting || countIn)
+                                    add (juce::String ("selection of bars 5 to 6 ") + setNames[(int) when], when, from, 4, 6, Set::recording, 0, 0);
+                    for (const auto at : { Set::armed, Set::counting })
+                        if (at == Set::armed || countIn)
+                        {
+                            add ("selection of bars 5 to 6 moved on to bars 7 to 8 " + place (at), Set::stopped, 4, 4, 6, at, 6, 8);
+                            add ("selection of bars 5 to 6 moved back to bars 3 to 4 " + place (at), Set::stopped, 4, 4, 6, at, 2, 4);
+                            add ("selection of bars 5 to 6 taken away " + place (at), Set::stopped, 4, 4, 6, at, 0, 0);
+                        }
+                }
+    // the same with the Piano roll's time selection, which plays in Pattern mode: every note lies where the pattern was heard
+    for (const auto style : { layoutstyle::Style::pattern, layoutstyle::Style::simple })
+        for (const auto countIn : { false, true })
+            for (const auto loopRecord : { true, false })
+            {
+                const auto add = [&] (const juce::String& what, Set when, int first, int last, Set changeAt, double moved, int to, int toEnd) {
+                    Plan plan { style, juce::String (style == layoutstyle::Style::simple ? "Simple" : "Pattern") + ", the Piano roll's selection" + (countIn ? ", a bar of count-in" : "") + ": " + what,
+                                when, 1, loopRecord, true, first, last, moved, to, toEnd };
+                    plan.changeAt = changeAt;
+                    plan.changes = changeAt != Set::recording || moved > 0.0;
+                    plan.countIn = countIn;
+                    plan.pattern = plan.roll = true;
+                    plans.push_back (plan);
+                };
+                add ("none", Set::stopped, 0, 0, Set::recording, 0.0, 0, 0);
+                for (const auto when : { Set::stopped, Set::armed, Set::counting })
+                    if (when != Set::counting || countIn)
+                        add (juce::String ("bars 2 to 3 ") + setNames[(int) when], when, 1, 3, Set::recording, 0.0, 0, 0);
+                add ("bars 2 to 3 made while recording", Set::stopped, 0, 0, Set::recording, 1.25, 1, 3);
+                for (const auto at : { Set::armed, Set::counting, Set::recording })
+                    if (at != Set::counting || countIn)
+                    {
+                        const auto where = at == Set::recording ? juce::String ("while recording") : place (at);
+                        const auto moved = at == Set::recording ? 2.75 : 0.0;
+                        add ("bars 2 to 3 moved on to bars 3 to 4 " + where, Set::stopped, 1, 3, at, moved, 2, 4);
+                        add ("bars 2 to 3 taken away " + where, Set::stopped, 1, 3, at, moved, 0, 0);
+                    }
+            }
     for (const auto& plan : plans)
     {
         const auto when = plan.when;
@@ -97,11 +193,11 @@ bool loopTakes192e (const juce::File& report)
         AudioEngine engine (true, 0, false, true);
         auto song = Song::makeDefault();
         song.bpm = 120.0;
-        song.mode = PlayMode::song;
+        song.mode = plan.pattern ? PlayMode::pattern : PlayMode::song;
         song.playlist.clear();
         song.patterns.resize (1);
         song.patterns[0].notes.clear();
-        song.patterns[0].lengthTicks = 0;
+        song.patterns[0].lengthTicks = plan.roll ? 4 * bar : 0;
         if (song.mixer.size() < 2)
             song.mixer.resize (2);
         song.mixer[1].monitor = InputMonitor::off;
@@ -119,7 +215,8 @@ bool loopTakes192e (const juce::File& report)
         o.askWhatToRecord = false;
         o.mode = overdub ? RecordMode::overdub : RecordMode::replace;
         o.quantise = 0;
-        o.countInBars = o.preRollBars = o.postRollBars = 0;
+        o.countInBars = plan.countIn ? 1 : 0;
+        o.preRollBars = o.postRollBars = 0;
         o.punchLoopRegion = o.waitForInput = o.recordingMarkers = o.lastLoopPassPlays = o.compensateOutput = false;
         engine.setRecordOptions (o);
         auto& devices = engine.getDeviceManager();
@@ -150,15 +247,47 @@ bool loopTakes192e (const juce::File& report)
         settle();
         engine.setInsertInput (1, 0, false);
         engine.setInsertArmed (1, true);
-        const auto select = [&] { engine.editSong ([&] (Song& s) { s.loopStart = plan.first * bar, s.loopEnd = plan.last * bar, s.loopOff = false; }, false); };
+        const auto rolls = [] (auto& e, std::int64_t a, std::int64_t b) { // the Piano roll's selection (not in 0.1.35.1)
+            if constexpr (requires { e.patternRange(); })
+            {
+                e.setPatternRange (b > a ? decltype (e.patternRange()) { a, b } : decltype (e.patternRange()) {});
+                return true;
+            }
+            else
+                return false;
+        };
+        // where a note played now is heard in the pattern: inside the selection's pass while there is one; with Loop record off
+        // the pattern plays once, on past its end; else pass after pass
+        const auto inPattern = [&] (auto& e) {
+            const auto now = e.getTransport().positionTicks.load();
+            if constexpr (requires { e.patternRange(); })
+                return ! e.patternRange().active() && e.patternLinearOrigin() >= 0.0 ? now - e.patternLinearOrigin() : std::fmod (now, (double) e.patternPassTicks());
+            else
+                return now;
+        };
+        if (plan.roll && ! rolls (engine, 0, 0))
+        {
+            text << "not in this version\n";
+            devices.closeAudioDevice();
+            continue;
+        }
+        const auto selection = [&] (std::int64_t a, std::int64_t b) {
+            if (plan.roll)
+                rolls (engine, a, b);
+            else
+                engine.editSong ([&] (Song& s) { s.loopStart = a, s.loopEnd = b, s.loopOff = false; }, false);
+        };
+        const auto select = [&] { selection (plan.first * bar, plan.last * bar); };
+        const auto change = [&] { selection (plan.to * bar, plan.toEnd * bar); };
         const auto at = [&] { return engine.getTransport().positionTicks.load(); };
         std::vector<float> in (512), silence (512), l (512), r (512);
         std::int64_t fed = 0;
         int notes = 0;
-        auto recording = false;
+        auto takes = false;
         juce::StringArray jumps; // the position after every jump back, and the samples before it
         auto last = -1.0;
         std::vector<double> heard; // where the song was when each click came in
+        std::vector<double> played; // ... and the pattern when each note was played
         const auto run = [&] (std::int64_t until) {
             juce::AudioIODeviceCallbackContext context;
             const float* ins[] = { in.data(), silence.data() };
@@ -175,6 +304,7 @@ bool loopTakes192e (const juce::File& report)
                 if (at() < last)
                     jumps.add ("after " + juce::String (fed) + " samples to " + juce::String (at(), 3));
                 last = at();
+                const auto recording = takes && engine.getTransport().playing.load(); // (not the count-in)
                 for (std::int64_t i = 0; i < 512 && recording; ++i)
                     if (in[(std::size_t) i] > 0.0f) // (no jump lies between a click and the end of its block)
                         heard.push_back (at() - (double) (512 - i) * (double) bar / (double) barSamples);
@@ -185,7 +315,10 @@ bool loopTakes192e (const juce::File& report)
                     engine.injectMidiInput (m);
                 };
                 if (recording && into (before) < beatSamples / 2 && into (fed) >= beatSamples / 2)
+                {
                     midi (juce::MidiMessage::noteOn (1, 40 + notes++, (juce::uint8) 100));
+                    played.push_back (inPattern (engine));
+                }
                 else if (recording && notes > 0 && into (before) < beatSamples * 3 / 4 && into (fed) >= beatSamples * 3 / 4)
                     midi (juce::MidiMessage::noteOff (1, 39 + notes));
                 if (k % 8 == 0)
@@ -209,23 +342,42 @@ bool loopTakes192e (const juce::File& report)
         engine.setRecording (true);
         if (when == Set::armed)
             select();
+        if (plan.changes && plan.changeAt == Set::armed)
+            change();
         settle(); // (the file is ready before Play)
-        recording = true;
-        const auto began = fed;
-        if (when != Set::playing)
+        takes = true;
+        if (plan.countIn)
+        {
+            engine.startPlayback();
+            run (fed + barSamples / 2);
+            const auto counts = engine.isCountingIn() && ! engine.getTransport().playing.load();
+            if (when == Set::counting)
+                select();
+            if (plan.changes && plan.changeAt == Set::counting)
+                change();
+            for (int k = 0; k < 400 && ! engine.getTransport().playing.load(); ++k)
+                run (fed + 512);
+            if (! counts || ! engine.getTransport().playing.load())
+            {
+                text << "FAIL the count-in\n";
+                allGood = false;
+            }
+        }
+        else if (when != Set::playing)
             engine.play();
+        const auto began = fed;
         // (an edit in the middle that has nothing to do with the selection: the song is published again)
         if (plan.moved > 0.0)
         {
             run (began + (std::int64_t) (plan.moved * (double) barSamples));
-            engine.editSong ([&] (Song& s) { s.loopStart = plan.to * bar, s.loopEnd = plan.toEnd * bar; }, false);
+            change();
         }
         run (began + 3 * barSamples + 5000);
         engine.editSong ([] (Song& s) { s.channels[0].volume *= 0.5f; });
         run (began + 4 * barSamples + 7000);
         engine.editSong ([] (Song& s) { s.mixer[1].name = "Take"; });
         run (began + 7 * barSamples);
-        recording = false;
+        takes = false;
         const auto wraps = jumps.size(); // (Stop goes back too)
         engine.stop();
         run (fed + 512);
@@ -285,13 +437,35 @@ bool loopTakes192e (const juce::File& report)
                 text << " " << n.key << "@" << (juce::int64) n.start << "+" << (juce::int64) n.length << (n.muted ? "m" : "");
             text << "\n";
         }
-        // what a user needs of it, in this version alone: 7 bars in a loop of 2, taken in passes; off, straight on
-        if (plan.moved > 0.0)
+        // what a user needs of it, in this version alone: it jumps as often as the selection asks for (off: never), the take is there
+        const auto songMode = ! plan.pattern;
+        if (plan.moved > 0.0 && songMode)
             text << "placed: " << placed << " of " << (int) heard.size() << " clicks once, where they were heard, in " << files << " files\n";
-        const auto good = plan.moved > 0.0 ? wraps == (loopRecord ? plan.jumps : 0) && audioClips >= 1 && files == 1
-                          : loopRecord ? wraps >= 2 && audioClips >= wraps : wraps == 0 && audioClips >= 1;
+        const auto expected = loopRecord ? jumpsOf (plan) : 0;
+        auto good = audioClips >= 1 && files == 1 && (! songMode || wraps == expected);
+        auto notesPlaced = 0;
+        if (plan.roll && s.mode == PlayMode::pattern)
+        {
+            juce::StringArray wrong;
+            for (int k = 0; k < notes; ++k)
+            {
+                auto times = 0;
+                auto start = -1.0;
+                for (const auto& n : s.patterns[0].notes)
+                    if (n.key == 40 + k)
+                        ++times, start = (double) n.start;
+                if (times == 1 && std::abs (start - played[(std::size_t) k]) <= 2.5)
+                    ++notesPlaced;
+                else
+                    wrong.add ("note " + juce::String (k + 1) + " x" + juce::String (times) + " at " + juce::String (start, 1) + ", heard at " + juce::String (played[(std::size_t) k], 1));
+            }
+            text << "notes: " << notesPlaced << " of " << notes << " once, where they were heard" << (wrong.isEmpty() ? juce::String() : " | " + wrong.joinIntoString ("; ").substring (0, 600)) << "\n";
+            good = good && notes >= 27 && notesPlaced == notes;
+        }
+        else if (plan.roll)
+            text << "the layout records in Song mode\n";
         allGood = allGood && good;
-        text << (good ? "ok   " : "FAIL ") << (plan.moved > 0.0 ? "it jumps as often as the selection asks for" : loopRecord ? "it loops, each pass a take" : "it goes straight on") << ": " << wraps << " jumps, " << audioClips << " audio clips\n";
+        text << (good ? "ok   " : "FAIL ") << wraps << " jumps" << (songMode ? " of " + juce::String (expected) : juce::String()) << ", " << audioClips << " audio clips\n";
         engine.setInsertArmed (1, false);
         devices.closeAudioDevice();
     }

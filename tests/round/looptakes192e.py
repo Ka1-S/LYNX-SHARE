@@ -20,11 +20,14 @@ def placed (lines):
     m = [re.match (r'placed: (\d+) of (\d+) ', l) for l in lines]
     return next (((int (x[1]), int (x[2])) for x in m if x), (0, 0))
 base, head = cases (sys.argv[1]), cases (sys.argv[2])
-bad = moved = misplaced = 0
+bad = moved = misplaced = roll = 0
 if not base or base.keys() != head.keys():
     print ('FAIL not the same cases:', len (base), 'and', len (head)); bad = 1
 for name in base:
     a, b = base[name], head.get (name, [])
+    own_ok = any (l.startswith ('ok ') for l in b)
+    if not own_ok: bad = 1; print ('FAIL', name, '(head alone):', ' / '.join (l[:700] for l in b if l.startswith (('FAIL', 'notes:', 'error', 'no device'))))
+    if 'not in this version' in a: roll += 1; continue
     if 'moved while recording' in name:
         moved += 1
         (was, clicks), (now, all_) = placed (a), placed (b)
@@ -36,7 +39,8 @@ for name in base:
     if wrong or len (a) != len (b):
         bad = 1; print ('FAIL', name, f'({len (a)} and {len (b)} lines)')
         for x, y in wrong[:6]: print ('   base:', x[:300]); print ('   head:', y[:300])
-if moved < 30: bad = 1; print ('FAIL only', moved, 'cases moved')
+if moved < 60 or roll < 60: bad = 1; print ('FAIL only', moved, 'cases moved,', roll, 'with the Piano roll')
 print (f'{len (base)} cases compared,', 'all the same' if not bad else 'NOT the same')
+print (f'{roll} of them (the Piano roll\'s selection) are not in the base: the head alone')
 print (f'{moved} of them moved the selection while recording; the base puts clicks of {misplaced} of these in the wrong place')
 sys.exit (bad)
