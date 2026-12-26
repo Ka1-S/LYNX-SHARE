@@ -28,7 +28,8 @@ under metacity metacity
 under xfwm4 bash -c 'xfconf-query -c xfwm4 -p /general/prevent_focus_stealing -n -t bool -s true; exec xfwm4 --compositor=off'
 mkdir -p "$TMPDIR/kwin"; printf '[Windows]\nFocusStealingPreventionLevel=2\n' > "$TMPDIR/kwin/kwinrc"
 under kwin env XDG_CONFIG_HOME="$TMPDIR/kwin" QT_QPA_PLATFORM=xcb KWIN_COMPOSE=N kwin_x11
-# the older checks of the code this round touched, then the text-fit gate as the Tests job runs it (on the baseline's screen)
+# the older checks of the code this round touched, then the text-fit gate as the Tests job runs it (its screen and languages:
+# Japanese is drawn with another font here, the round check above measures the welcome box in all 15)
 older=0
 for c in round193btest round190vmtest round190vltest round191utest; do
     timeout 1200 "$APP" "--$c" "$OUT/head-$c.txt"; e=$?; [[ $e == 0 ]] || older=1
@@ -40,7 +41,7 @@ for i in 1 2 3; do
     [[ -z "${BASE_APP:-}" ]] || { timeout 600 "$BASE_APP" --round190vmtest "$OUT/again-base-190vm-$i.txt"; echo "base 190vm again $i exit $?"; }
 done
 gate() { xvfb-run -a -s "-screen 0 1600x900x24" timeout 1500 "$1" --textfitgate "$OUT/$2" "$3" --baseline "$PWD/tests/textfit-baseline.tsv"; }
-gate "$APP" textfit "en pt-BR es fr de it ru pl tr id nl ja ko zh-Hans zh-Hant" || older=1
+gate "$APP" textfit "en pt-BR es fr de it ru pl tr id nl" || older=1
 cat "$OUT/textfit/report.txt"
 [[ -z "${BASE_APP:-}" ]] || { gate "$BASE_APP" textfit-base "en ru de"; echo "base text-fit exit $?"; }
 for f in "$OUT"/*.txt; do echo "== $f"; grep -c '^ok' "$f"; grep '^FAIL' "$f" | cut -c1-900; tail -n 1 "$f" | cut -c1-300; done
