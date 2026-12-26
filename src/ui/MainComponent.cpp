@@ -13553,6 +13553,7 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
     }
     withoutPlugins = withoutPlugins || std::exchange (nextOpenWithoutPlugins, false);
     // issue #235 (round 190ns): with "Link Playlist tracks to mixer tracks" on, a linked track and insert show one colour
+    trackmodes::fillLinkedIcons (*song); // issue #557 (round 193b): and one icon, where only one of the two has one
     if (const auto matched = autolink::matchLinkedColours (*song); matched > 0)
         platform::testModeLog ("linked track colours matched on open: " + juce::String (matched));
 

@@ -27,5 +27,6 @@ Target: FL Studio 2026 `FLEngine_x64.dll` (sha256 `6d9c5ab0…8e02`), Ghidra 12.
 whichever side of an audio track ⇄ mixer track pair changed (name or colour) is copied to the other; an edit that set
 both (a new link) is left alone. LYNX's own "Link Playlist tracks to mixer tracks" switch keeps syncing instrument
 tracks too (`autolink::followNewContent`), and on open matches a linked pair where one side has the default colour
-(`autolink::matchLinkedColours`). Icons: LYNX's mixer tracks have no icon (the Playlist track's FL icon is kept and saved), so only names and colours are synced.
+(`autolink::matchLinkedColours`). Icons follow since round 193b (issue #557, docs/analise/REA_rodada193b.md; this note said
+until then that LYNX's mixer tracks have no icon, which had stopped being true).
 Tests: `issues190ns_*` (tests/Issues190nsTests.inc), `--issuesshot190ns`.
