@@ -1182,6 +1182,7 @@ public:
         setLastState (s);
     }
 
+    bool stateDue() const noexcept { return stateOwed.load(); }
     bool savedNothing() const noexcept { return gaveNothing.load(); } // (its last save: lastState() is an older one)
 
     // true: lastState() is the plugin's state now. `patience` background: nothing waits for a plugin known to be slow (it
@@ -1930,6 +1931,7 @@ public:
     }
     int statesLoaded() const noexcept { return loads.load(); }
     bool settingUp() const { return session->owner().isSettingUp(); }
+    bool stateDue() const noexcept { return ! session->isDead() && session->stateDue(); }
 
     bool stateReadFailed() const noexcept { return readFailed.load(); }
     juce::String lastKnownState() const { return session->lastState(); }
@@ -2130,6 +2132,7 @@ struct UnreadStates
     std::mutex lock;
     std::map<const RemotePlugin*, Entry> plugins;
     std::atomic<int> notices { 0 };
+    bool backupBehindSetUp = false; // (round 192a) a backup has the settings from before a set-up: takeBackupAfterSetUp
 };
 UnreadStates& unreadStates()
 {
@@ -2155,8 +2158,11 @@ void noteUnreadState (RemotePlugin& plugin, bool current, StatePatience patience
     // the notice: once for the reads the user did not ask for (a backup every few minutes), and not again within a
     // minute for the others; a dead process has a prompt of its own (pluginSandboxDeaths)
     const auto now = juce::Time::getMillisecondCounterHiRes();
-    if (patience == StatePatience::background && plugin.settingUp()) // (nothing to tell: it is well, and its settings were read before)
+    if (patience == StatePatience::background && ! e.gone && plugin.settingUp()) // (it is well: no notice, but another backup after it)
+    {
+        u.backupBehindSetUp = true;
         return;
+    }
     if (e.gone || (patience == StatePatience::background ? e.toldMs > 0.0 : now - e.toldMs < 60000.0))
         return;
     e.toldMs = now;
@@ -2403,6 +2409,15 @@ juce::StringArray pluginStatesNotRead (bool forSave)
 }
 
 int pluginStateNotices() noexcept { return unreadStates().notices.load(); }
+bool takeBackupAfterSetUp()
+{
+    auto& u = unreadStates();
+    const std::scoped_lock l (u.lock);
+    if (! u.backupBehindSetUp || std::any_of (u.plugins.begin(), u.plugins.end(), [] (const auto& p) { return ! p.first->dead() && (p.first->settingUp() || p.first->stateDue()); }))
+        return false;
+    u.backupBehindSetUp = false;
+    return true;
+}
 
 bool isSandboxedPluginDead (const juce::AudioPluginInstance& plugin)
 {
@@ -2527,6 +2542,7 @@ bool pluginStateNotRead (const juce::AudioPluginInstance&) { return false; }
 bool sandboxedPluginSavedNothing (const juce::AudioPluginInstance&) { return false; }
 std::optional<std::string> lastKnownPluginState (const juce::AudioPluginInstance&) { return std::nullopt; }
 juce::StringArray pluginStatesNotRead (bool) { return {}; }
+bool takeBackupAfterSetUp() { return false; }
 int pluginStateNotices() noexcept { return 0; }
 bool finishSandboxTeardowns (int) { return true; }
 int sandboxTeardownsRunning() { return 0; }

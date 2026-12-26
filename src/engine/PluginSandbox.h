@@ -207,6 +207,9 @@ juce::StringArray takePluginStatesKept();
 int pluginStateKeptNotices() noexcept;
 juce::StringArray pluginStatesNotRead (bool forSave);
 int pluginStateNotices() noexcept;
+// Round 192a: a background read does not wait for a plugin that is being set up; it gives the last settings known. True, once,
+// when that is over: the backup that has them is due again.
+bool takeBackupAfterSetUp();
 
 // A proxy ends its child process on a thread of its own (issue #159: JUCE's pipe waits up to 10 s for a dead child,
 // which froze the window whenever the rack freed such a plugin). At exit: waits up to `timeoutMs` for the ones still

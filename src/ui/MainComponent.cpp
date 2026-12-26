@@ -11316,6 +11316,8 @@ void MainComponent::timerCallback()
         backupMidiMs = juce::Time::getMillisecondCounterHiRes();
     }
     const auto backupDueTicks = 30 * 60 * autosaveMinutes;
+    if (! engine.heldForExport() && takeBackupAfterSetUp()) // (round 192a: the last one has a plugin's settings from before)
+        autosaveTicks = juce::jmax (autosaveTicks, backupDueTicks);
     if (autosaveMinutes > 0 && ++autosaveTicks >= backupDueTicks
         && prefs::backupMayRun (engine.isRecording(), engine.getTransport().playing.load(),
                                 juce::Time::getMillisecondCounterHiRes() - backupMidiMs, backupWaitsForQuiet,
