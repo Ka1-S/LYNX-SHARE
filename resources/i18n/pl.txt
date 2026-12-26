@@ -16024,3 +16024,5 @@ countries: pl
 "Makes lows, mids and highs louder or quieter" = "Pogłaśnia lub ścisza niskie, średnie i wysokie tony"
 "Evens out lows, mids and highs, each by itself: dense and loud" = "Wyrównuje niskie, średnie i wysokie tony osobno: gęsto i głośno"
 "The sound runs through the effects from 1 to 7." = "Dźwięk przechodzi przez efekty od 1 do 7."
+"In every new sound" = "W każdym nowym dźwięku"
+"The number counts the modulations this sound adds to those in every new sound" = "Liczba pokazuje, ile modulacji ten dźwięk dodaje do tych, które są w każdym nowym dźwięku"

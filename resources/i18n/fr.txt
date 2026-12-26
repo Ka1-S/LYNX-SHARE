@@ -16024,3 +16024,5 @@ countries: fr be ch ca lu
 "Makes lows, mids and highs louder or quieter" = "Rend les graves, médiums et aigus plus forts ou plus faibles"
 "Evens out lows, mids and highs, each by itself: dense and loud" = "Égalise graves, médiums et aigus séparément : dense et fort"
 "The sound runs through the effects from 1 to 7." = "Le son traverse les effets de 1 à 7."
+"In every new sound" = "Dans chaque nouveau son"
+"The number counts the modulations this sound adds to those in every new sound" = "Le nombre compte les modulations que ce son ajoute à celles de chaque nouveau son"

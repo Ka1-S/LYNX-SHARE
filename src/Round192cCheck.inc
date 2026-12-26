@@ -1189,6 +1189,36 @@
                 const auto menu = channelPresetMenu (*fresh);
                 check ("12 its list has the bank's categories", menu && menu->getNumItems() >= 4, menu ? juce::String (menu->getNumItems()) : juce::String());
             }
+            // one preset box, not two: the window's, where it has one with the name in it; the page's in a docked window
+            {
+                loadPreset (2);
+                const auto shownBox = [&find] (juce::Component& root) {
+                    auto* box = find (root, [] (juce::Component& c) { return c.getComponentID() == "helixpreset"; });
+                    return box != nullptr && box->isVisible();
+                };
+                auto own = makeChannelFrame (offline, 0);
+                const bool twice = shownBox (*own);
+                auto* next = dynamic_cast<juce::TextButton*> (find (*own, [] (juce::Component& c) { return c.getComponentID() == "channelpreset.next"; }));
+                auto docked = makeChannelWindowForShot (offline, 0, 0);
+                const bool there = shownBox (*docked);
+                check ("12 the preset stands once: in the window's strip, or docked in the page", ! twice && next != nullptr && next->isVisible() && there,
+                       juce::String ((int) twice) + " " + juce::String ((int) (next != nullptr && next->isVisible())) + " " + juce::String ((int) there));
+                // docked in a 1000 x 700 LYNX (the Pattern layout leaves 1000 x 601): made smaller, it stays so, and shows the whole page
+                const juce::Rectangle<int> area (0, 0, 1000, 601);
+                const auto whole = docked->getBounds();
+                const auto fit = dockedFit (*docked, whole.withPosition (400, 300), area);
+                docked->setBounds (fit);
+                (void) showChannelWindowTab (*docked, 1);
+                (void) showChannelWindowTab (*docked, 0);
+                offline.dispatchPendingMessages();
+                const auto now = docked->getBounds();
+                auto* last = find (*docked, [] (juce::Component& c) { return c.getComponentID() == "helixpick.-990"; });
+                juce::Component* page = last != nullptr ? last->getParentComponent() : nullptr;
+                const auto seen = page != nullptr ? docked->getLocalArea (page, page->getLocalBounds()) : juce::Rectangle<int>();
+                check ("12 docked in a 1000 px window the whole page can be reached", whole.getHeight() > area.getHeight() && area.contains (now) && ! seen.isEmpty()
+                           && docked->getLocalBounds().contains (seen),
+                       whole.toString() + " fits as " + fit.toString() + ", is " + now.toString() + ", the page " + seen.toString());
+            }
             // the macros' names
             {
                 const auto& bank = banks::bankOf (InstrumentKind::helix);
@@ -1411,6 +1441,58 @@
                     }
                 }
                 check ("13 every target and every source, in the list and in the grid", bad.isEmpty(), bad.joinIntoString (", "));
+                // the list agrees with the tab's number: the sound's own rows first, then those of every new sound
+                bad.clear();
+                {
+                    const auto normal = helixDefaults();
+                    for (int preset = -1; preset < (int) banks::bankOf (InstrumentKind::helix).size(); ++preset)
+                    {
+                        loadPreset (preset);
+                        auto fresh = makePage();
+                        helixcards::showPage (*fresh, { 2, 0, 0, 0, false, false });
+                        const auto list = helixcards::modulationList (*fresh);
+                        int amounts = 0;
+                        bool right = list.number == list.above;
+                        for (int target = 0; target < w::allTargetCount; ++target)
+                            for (int source = 0; source < w::allSourceCount; ++source)
+                            {
+                                const auto cell = w::cellIndex (target, source);
+                                amounts += stored (cell) != 0.0 ? 1 : 0;
+                                if (auto* row = rowOf (*fresh, cell); row != nullptr && row->isVisible()) // (the ones that every new sound has stand below the line)
+                                    right = right && (same (stored (cell), normal[(std::size_t) cell]) ? row->getY() > list.above * row->getHeight() : row->getY() < list.above * row->getHeight());
+                            }
+                        if (! right || list.rows != amounts)
+                            bad.add (juce::String (preset) + ": " + juce::String (list.number) + " on the tab, " + juce::String (list.above) + " above the line, " + juce::String (list.rows) + " of " + juce::String (amounts) + " rows");
+                    }
+                    // one of every new sound's rows is changed: it stays under the hand, and stands above the line afterwards
+                    loadPreset (-1);
+                    auto fresh = makePage();
+                    helixcards::showPage (*fresh, { 2, 0, 0, 0, false, false });
+                    const auto cell = w::cellIndex (w::tgt::amp, w::src::velocity);
+                    if (auto* row = rowOf (*fresh, cell); row != nullptr)
+                    {
+                        const auto y = row->getY();
+                        const auto source = juce::Desktop::getInstance().getMainMouseSource();
+                        const juce::Point<float> from (400.0f, 11.0f), to (370.0f, 11.0f);
+                        const auto event = [&] (juce::Point<float> p) {
+                            const auto now = juce::Time::getCurrentTime();
+                            return juce::MouseEvent (source, p, left, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, row, row, now, from, now, 1, p != from);
+                        };
+                        row->mouseDown (event (from));
+                        row->mouseDrag (event (to));
+                        offline.dispatchPendingMessages();
+                        const auto during = helixcards::modulationList (*fresh);
+                        if (row->getY() != y || during.above != 0 || during.number != 1)
+                            bad.add ("in the drag it goes from " + juce::String (y) + " to " + juce::String (row->getY()) + ", the tab has " + juce::String (during.number));
+                        row->mouseUp (event (to));
+                        (void) helixcards::followAutomation (*fresh);
+                        if (row->getY() != 0 || helixcards::modulationList (*fresh).above != 1)
+                            bad.add ("after the drag it stands at " + juce::String (row->getY()));
+                    }
+                    else
+                        bad.add ("no row of Velocity on Amp");
+                }
+                check ("13 the list's rows above the line are the tab's number", bad.isEmpty(), bad.joinIntoString (", "));
                 // a macro's hint names all that it moves
                 {
                     loadPreset (-1);

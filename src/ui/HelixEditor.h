@@ -55,10 +55,17 @@ struct PageView
 bool showPage (juce::Component& root, const PageView& view); // (false: no new page under `root`)
 // "Add a modulation" with this target and source chosen (w::tgt, w::src): its menus' last step, for tests
 bool addModulation (juce::Component& root, int target, int source);
+struct ModulationList
+{
+    int number = 0, above = 0, rows = 0; // on the page's tab; the sound's own rows, above the line; all rows
+};
+ModulationList modulationList (juce::Component& root); // (tests; the Modulation page as a list)
 bool followAutomation (juce::Component& root); // (what its timer does while it is on the screen, for tests)
 // a preset was loaded into the channel: the page under `root` shows it (closed sections, a source that sounds) and stays on
 // its page, so that presets can be compared there; false: no new page under `root`
 bool presetLoaded (juce::Component& root);
+// the channel window moved its preset box into its title bar: the page under `root` shows its own again
+bool frameChanged (juce::Component& root);
 void showAllControls (bool on);                              // (its button, for tests: not remembered)
 // the table editor of oscillator `osc` (0…2) of a channel, as its window shows it (mode 0 Draw, 1 Harmonics; a frame)
 std::unique_ptr<juce::Component> makeTableEditor (AudioEngine& engine, std::function<ChannelDef* (Song&)> locate, int channel, int osc, int mode = 0,

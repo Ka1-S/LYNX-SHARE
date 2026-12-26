@@ -16028,3 +16028,5 @@ countries: kr
 "Makes lows, mids and highs louder or quieter" = "저음, 중음, 고음을 키우거나 줄임"
 "Evens out lows, mids and highs, each by itself: dense and loud" = "저음, 중음, 고음을 각각 고르게: 밀도 있고 큰 소리"
 "The sound runs through the effects from 1 to 7." = "소리는 1번부터 7번까지 이펙트를 차례로 지나갑니다."
+"In every new sound" = "모든 새 소리에 포함"
+"The number counts the modulations this sound adds to those in every new sound" = "숫자는 모든 새 소리에 포함된 것 외에 이 소리가 추가한 모듈레이션의 수입니다"

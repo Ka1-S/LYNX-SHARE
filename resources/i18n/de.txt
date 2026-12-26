@@ -16030,3 +16030,5 @@ countries: de at ch li lu
 "Makes lows, mids and highs louder or quieter" = "Macht Bässe, Mitten und Höhen lauter oder leiser"
 "Evens out lows, mids and highs, each by itself: dense and loud" = "Gleicht Bässe, Mitten und Höhen einzeln aus: dicht und laut"
 "The sound runs through the effects from 1 to 7." = "Der Klang durchläuft die Effekte von 1 bis 7."
+"In every new sound" = "In jedem neuen Klang"
+"The number counts the modulations this sound adds to those in every new sound" = "Die Zahl zählt die Modulationen, die dieser Klang zu denen in jedem neuen Klang hinzufügt"

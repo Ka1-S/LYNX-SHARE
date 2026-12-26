@@ -3973,6 +3973,27 @@ bool addModulation (juce::Component& root, int target, int source)
     return false;
 }
 
+ModulationList modulationList (juce::Component& root)
+{
+    if (auto* p = dynamic_cast<HelixPage*> (&root))
+        return p->modulationList();
+    for (auto* c : root.getChildren())
+        if (const auto found = modulationList (*c); found.rows > 0)
+            return found;
+    return {};
+}
+bool frameChanged (juce::Component& root)
+{
+    if (auto* p = dynamic_cast<HelixPage*> (&root))
+    {
+        p->frameChanged();
+        return true;
+    }
+    for (auto* c : root.getChildren())
+        if (frameChanged (*c))
+            return true;
+    return false;
+}
 bool presetLoaded (juce::Component& root)
 {
     if (auto* p = dynamic_cast<HelixPage*> (&root))

@@ -16025,3 +16025,5 @@ countries: nl be
 "Makes lows, mids and highs louder or quieter" = "Maakt laag, midden en hoog luider of zachter"
 "Evens out lows, mids and highs, each by itself: dense and loud" = "Vlakt laag, midden en hoog apart uit: vol en luid"
 "The sound runs through the effects from 1 to 7." = "Het geluid loopt door de effecten van 1 tot 7."
+"In every new sound" = "In elk nieuw geluid"
+"The number counts the modulations this sound adds to those in every new sound" = "Het getal telt de modulaties die dit geluid toevoegt aan die in elk nieuw geluid"

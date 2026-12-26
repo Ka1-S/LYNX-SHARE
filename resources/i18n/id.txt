@@ -16031,3 +16031,5 @@ countries: id
 "Makes lows, mids and highs louder or quieter" = "Mengeraskan atau mengecilkan bas, mid, dan treble"
 "Evens out lows, mids and highs, each by itself: dense and loud" = "Meratakan bas, mid, dan treble masing-masing: padat dan keras"
 "The sound runs through the effects from 1 to 7." = "Suara melewati efek dari 1 sampai 7."
+"In every new sound" = "Di setiap suara baru"
+"The number counts the modulations this sound adds to those in every new sound" = "Angka ini menghitung modulasi yang ditambahkan suara ini di luar modulasi di setiap suara baru"

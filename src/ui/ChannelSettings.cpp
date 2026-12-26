@@ -7943,9 +7943,10 @@ public:
         prev.onClick = [this] { step (-1); };
         next.onClick = [this] { step (1); };
         ui::setHint (*this, tr ("Presets: [LMB] the list, the arrows load the previous / next one"));
-        if (follower) // (--demo and the pictures find them)
-            prev.setComponentID ("helixpreset.previous"), next.setComponentID ("helixpreset.next");
-        else
+        // (--demo and the pictures find them)
+        prev.setComponentID (follower ? "helixpreset.previous" : "channelpreset.previous");
+        next.setComponentID (follower ? "helixpreset.next" : "channelpreset.next");
+        if (! follower)
             list(); // (round 190mc: the window opens showing its channel's preset, not "Presets" until the first click)
     }
     // the bar that has the list: this one, or for a box in a page the window's
@@ -7961,6 +7962,7 @@ public:
         return ! natives::presetFolderOf (kind).empty() || banks::hasBank (kind);
     }
 
+    bool isTitleLook() const noexcept { return titleLook; }
     // Round 190in (design190ia FW-5): in a window's title bar the bar is FL's — the preset's name, dim, then ◀ ▶ at the
     // right, no box
     void setTitleLook (bool shouldBe)
@@ -8864,6 +8866,8 @@ public:
         {
             presetBar->setTitleLook (true);
             titleBarOwner.addAndMakeVisible (*presetBar);
+            if (! pages.empty())
+                (void) helixcards::frameChanged (*pages.front()); // (round 192c: Helix's page has the box now)
         }
         resized();
     }
@@ -10471,6 +10475,13 @@ T* findChild (juce::Component& c)
     return nullptr;
 }
 } // namespace
+
+bool channelPresetBoxAbove (const juce::Component& inPage)
+{
+    const auto* frame = inPage.findParentComponentOfClass<ChannelFrame>();
+    const auto* bar = frame != nullptr ? frame->presets() : nullptr;
+    return bar != nullptr && ! bar->isTitleLook();
+}
 
 std::unique_ptr<juce::Component> makeChannelPresetBox (AudioEngine& engine, int channel, std::function<void()> onLoaded)
 {

@@ -16025,3 +16025,5 @@ countries: cn sg
 "Makes lows, mids and highs louder or quieter" = "提高或降低低频、中频和高频"
 "Evens out lows, mids and highs, each by itself: dense and loud" = "分别压平低频、中频和高频：密实而响亮"
 "The sound runs through the effects from 1 to 7." = "声音依次经过效果 1 到 7。"
+"In every new sound" = "每个新声音都有"
+"The number counts the modulations this sound adds to those in every new sound" = "数字表示此声音在每个新声音都有的调制之外添加了多少个调制"

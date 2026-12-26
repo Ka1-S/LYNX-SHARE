@@ -16028,3 +16028,5 @@ countries: jp
 "Makes lows, mids and highs louder or quieter" = "低域・中域・高域を大きく、または小さく"
 "Evens out lows, mids and highs, each by itself: dense and loud" = "低域・中域・高域を個別に均す: 密で大きな音"
 "The sound runs through the effects from 1 to 7." = "音は1から7の順にエフェクトを通ります。"
+"In every new sound" = "新しい音すべてに共通"
+"The number counts the modulations this sound adds to those in every new sound" = "数字は、新しい音すべてに共通のものに、この音が加えたモジュレーションの数です"

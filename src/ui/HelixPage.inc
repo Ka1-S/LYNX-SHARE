@@ -19,6 +19,7 @@ struct HelixUse
     std::array<bool, w::allSourceCount> sources {};        // the modulation sources in a cell a new Helix does not have
     int modulations = 0;                                   // those cells
     std::vector<std::pair<int, int>> cells;                // every cell with an amount: target, source
+    std::set<std::pair<int, int>> added;                   // those of them that count in `modulations`
     std::array<std::vector<int>, w::macroCount> macros {}; // the targets each macro moves
 
     bool any (int index, std::uint8_t what = changed | driven) const
@@ -30,7 +31,7 @@ struct HelixUse
         at.assign ((std::size_t) w::stateSize, 0);
         sources = {};
         modulations = 0;
-        cells.clear();
+        cells.clear(), added.clear();
         for (auto& m : macros)
             m.clear();
         const auto* c = page.def();
@@ -57,6 +58,7 @@ struct HelixUse
                         continue;
                     rows[(std::size_t) t] = sources[(std::size_t) s] = true;
                     ++modulations;
+                    added.emplace (t, s);
                     if (s >= w::src::macro1 && s < w::src::macro1 + w::macroCount)
                         macros[(std::size_t) (s - w::src::macro1)].push_back (t);
                 }
@@ -418,6 +420,7 @@ public:
     }
     std::function<void (bool gone)> touched; // (its row stays at 0 until it is taken away)
     int cell() const { return w::cellIndex (target, source); }
+    bool isDragged() const { return dragging; }
     double amount() const { return page.value (cell()); }
     ui::ValueSpec spec() const { return matrix.cellSpec (target, source); }
     void set (double v)
@@ -550,8 +553,10 @@ class AmountList final : public juce::Component
 public:
     using Cells = std::vector<std::pair<int, int>>; // (target, source)
     AmountList (Page& p, const MatrixView& m, bool names, int high) : page (p), matrix (m), withTarget (names), rowHigh (high) {}
-    // the cells at work, of one target or of all, and those that were at work since the list was opened
-    void show (const Cells& cells, int target = -1)
+    // the cells at work, of one target or of all, and those that were at work since the list was opened. With `added` the
+    // sound's own rows stand first, then a line and those that every new sound has. A row does not change its part while
+    // the mouse is on the list: it would go away under the hand (settle() then says that it is time)
+    void show (const Cells& cells, int target = -1, const std::set<std::pair<int, int>>* added = nullptr)
     {
         shown.clear();
         for (const auto& c : cells)
@@ -560,13 +565,30 @@ public:
         for (const auto& c : held)
             if ((target < 0 || c.first == target) && std::find (shown.begin(), shown.end(), c) == shown.end())
                 shown.push_back (c);
-        std::sort (shown.begin(), shown.end());
+        const bool stay = isBusy();
+        std::map<std::pair<int, int>, int> now;
+        waits = false;
+        for (const auto& c : shown)
+        {
+            const auto was = part.find (c);
+            const bool atWork = std::find (cells.begin(), cells.end(), c) != cells.end();
+            const auto next = added == nullptr ? 0 : atWork ? (added->count (c) != 0 ? 0 : 1) : was != part.end() ? was->second : 0;
+            const bool keeps = stay && was != part.end() && was->second != next;
+            waits = waits || keeps;
+            now[c] = keeps ? was->second : next;
+        }
+        part = std::move (now);
+        std::sort (shown.begin(), shown.end(), [this] (const auto& a, const auto& b) { return std::make_pair (part[a], a) < std::make_pair (part[b], b); });
+        own = (int) std::count_if (shown.begin(), shown.end(), [this] (const auto& c) { return part[c] == 0; });
         resized();
     }
-    void forget() { held.clear(), scroll = 0; }
+    void forget() { held.clear(), part.clear(), waits = false, scroll = 0; }
+    bool isBusy() const { return isMouseOver (true) || std::any_of (rows.begin(), rows.end(), [] (const auto& r) { return r.second->isDragged(); }); }
+    bool settle() const { return waits && ! isBusy(); }
+    int ownCount() const { return own; } // (the rows above the line)
     void reveal (int target, int source)
     {
-        const auto at = (int) (std::find (shown.begin(), shown.end(), std::make_pair (target, source)) - shown.begin()) * rowHigh;
+        const auto at = topOf ((int) (std::find (shown.begin(), shown.end(), std::make_pair (target, source)) - shown.begin()));
         scroll = std::clamp (scroll, at + rowHigh - getHeight(), at);
         resized();
     }
@@ -575,8 +597,8 @@ public:
     void setRowHeight (int high) { rowHigh = high; }
     void resized() override
     {
-        scroll = std::clamp (scroll, 0, std::max (0, count() * rowHigh - getHeight()));
-        const auto wide = getWidth() - (count() * rowHigh > getHeight() ? 8 : 0);
+        scroll = std::clamp (scroll, 0, std::max (0, topOf (count()) - getHeight()));
+        const auto wide = getWidth() - (topOf (count()) > getHeight() ? 8 : 0);
         std::set<int> used;
         for (int i = 0; i < count(); ++i)
         {
@@ -593,7 +615,7 @@ public:
                 };
                 addChildComponent (*row);
             }
-            row->setBounds (0, i * rowHigh - scroll, wide, rowHigh);
+            row->setBounds (0, topOf (i) - scroll, wide, rowHigh);
             row->setExplicitFocusOrder (i + 1);
             row->setVisible (row->getBottom() > 0 && row->getY() < getHeight());
             row->repaint();
@@ -606,10 +628,15 @@ public:
     }
     void paint (juce::Graphics& g) override
     {
-        const auto all = count() * rowHigh;
+        const auto l = page.look();
+        if (own < count())
+        {
+            g.setColour (l.dim);
+            ui::drawFittingText (g, tr ("In every new sound"), juce::Rectangle<int> (8, own * rowHigh - scroll, getWidth() - 20, lineHigh).toFloat(), juce::Justification::centredLeft, theme::font (10.5f), 7.0f);
+        }
+        const auto all = topOf (count());
         if (all <= getHeight())
             return;
-        const auto l = page.look();
         const auto high = (float) getHeight(), thumb = std::max (16.0f, high * high / (float) all);
         g.setColour (l.dark);
         g.fillRoundedRectangle ((float) getWidth() - 5.0f, 0.0f, 5.0f, high, 2.5f);
@@ -619,7 +646,7 @@ public:
     void mouseDown (const juce::MouseEvent& e) override { mouseDrag (e); } // (on the scroll bar: the rows cover the rest)
     void mouseDrag (const juce::MouseEvent& e) override
     {
-        if (const auto all = count() * rowHigh; all > getHeight() && e.getMouseDownX() >= getWidth() - 8)
+        if (const auto all = topOf (count()); all > getHeight() && e.getMouseDownX() >= getWidth() - 8)
             scroll = (int) std::lround ((double) e.y / getHeight() * all - getHeight() * 0.5), resized();
     }
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wh) override
@@ -629,11 +656,16 @@ public:
     }
 
 private:
+    static constexpr int lineHigh = 18;
+    int topOf (int i) const { return i * rowHigh + (own < count() && i >= own ? lineHigh : 0); }
+
     Page& page;
     const MatrixView& matrix;
     const bool withTarget;
-    int rowHigh, scroll = 0;
+    int rowHigh, scroll = 0, own = 0;
+    bool waits = false;
     Cells shown;
+    std::map<std::pair<int, int>, int> part; // (0: the sound's own, 1: in every new sound)
     std::set<std::pair<int, int>> held;
     std::map<int, std::unique_ptr<AmountRow>> rows; // (kept: a row may ask to go from within its own click)
 };
@@ -789,6 +821,16 @@ public:
         opened.fill (v.more);
         refreshAll();
     }
+
+    helixcards::ModulationList modulationList() const { return { use.modulations, list.ownCount(), list.count() }; }
+
+    // the page came into a window, or the window moved its preset box
+    void frameChanged()
+    {
+        if (getParentComponent() != nullptr && channelPresetBoxAbove (*this) != presetAbove)
+            refreshAll();
+    }
+    void parentHierarchyChanged() override { frameChanged(); }
 
     // another preset in the channel: its own sections open, a source that sounds; the page stays
     void presetLoaded()
@@ -1212,11 +1254,14 @@ private:
             auto& p = pick (pageKey + i, Pick::Style::page, names[i], { 8 + i * 134, 8, 128, 26 });
             p.chosen = view.page == i;
             p.badge = i == 1 ? fx : i == 2 ? use.modulations : 0;
+            if (i == 2)
+                p.setTooltip (use.modulations > 0 ? tr ("The number counts the modulations this sound adds to those in every new sound") : juce::String());
             p.onClick = [this, i] { view.page = i, refreshAll(); };
         }
         // the preset: the title bar's list, name and steps (a channel's page only: the page of an instrument inside another
-        // one has no bar)
-        if (page.channel >= 0)
+        // one has no bar), but where the window has the same box right above the page
+        presetAbove = channelPresetBoxAbove (*this);
+        if (page.channel >= 0 && ! presetAbove)
         {
             if (preset == nullptr)
             {
@@ -1560,7 +1605,7 @@ private:
         }
         else
         {
-            list.show (use.cells);
+            list.show (use.cells, -1, &use.added);
             place (list, body);
             if (list.count() == 0)
                 say (tr ("Drag onto a knob to modulate it"), body.withHeight (24));
@@ -1946,6 +1991,8 @@ public:
     // the controls follow the automation while it plays, and what is switched by it (only this channel's values count)
     void followAutomation()
     {
+        if (view.page == 2 && ! view.grid && list.settle())
+            refreshAll();
         const auto& shown = page.engine.getAutomationDisplay();
         if (shown.getGeneration() == seenGeneration || page.channel < 0)
             return;
@@ -1962,6 +2009,7 @@ public:
     }
 
 private:
+    bool presetAbove = false; // the window's own preset box stands above the page
     std::uint32_t seenGeneration = 0;
     std::vector<float> automated;
 

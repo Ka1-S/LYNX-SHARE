@@ -16024,3 +16024,5 @@ countries: tr
 "Makes lows, mids and highs louder or quieter" = "Bas, orta ve tizleri yükseltir veya kısar"
 "Evens out lows, mids and highs, each by itself: dense and loud" = "Bas, orta ve tizleri ayrı ayrı dengeler: yoğun ve gür"
 "The sound runs through the effects from 1 to 7." = "Ses, efektlerden 1'den 7'ye doğru geçer."
+"In every new sound" = "Her yeni seste"
+"The number counts the modulations this sound adds to those in every new sound" = "Sayı, bu sesin her yeni seste bulunanlara eklediği modülasyonları gösterir"

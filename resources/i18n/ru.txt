@@ -16025,3 +16025,5 @@ countries: ru by kz
 "Makes lows, mids and highs louder or quieter" = "Делает низкие, средние и высокие громче или тише"
 "Evens out lows, mids and highs, each by itself: dense and loud" = "Выравнивает низкие, средние и высокие по отдельности: плотно и громко"
 "The sound runs through the effects from 1 to 7." = "Звук проходит через эффекты от 1 до 7."
+"In every new sound" = "В каждом новом звуке"
+"The number counts the modulations this sound adds to those in every new sound" = "Число показывает, сколько модуляций этот звук добавляет к тем, что есть в каждом новом звуке"
