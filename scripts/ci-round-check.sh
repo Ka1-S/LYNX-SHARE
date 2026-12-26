@@ -21,7 +21,11 @@ if [[ "$check" != *.sh ]]; then
         # against the asked base commit, else the newest release
         PREV_APP="${BASE_APP:-}"
         if [[ -z "$PREV_APP" ]]; then
-            gh release download --repo "$GITHUB_REPOSITORY" --pattern '*-linux-x86_64.tar.gz' --dir "$root/prev-download" || exit 2
+            # (by its tag: every LYNX release is a pre-release, which GitHub never calls the latest)
+            tag="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')"
+            [[ -n "$tag" ]] || { echo "ci-round-check: no published release to compare with"; exit 2; }
+            echo "compared with $tag"
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*-linux-x86_64.tar.gz' --dir "$root/prev-download" || exit 2
             mkdir -p "$root/prev" && tar -C "$root/prev" -xzf "$root"/prev-download/*.tar.gz || exit 2
             PREV_APP="$(find "$root/prev" -name LYNX -type f -perm -u+x | head -n 1)"
         fi
