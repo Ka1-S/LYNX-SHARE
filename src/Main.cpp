@@ -918,6 +918,10 @@ juce::String collectUncleanSessions()
             newest = modified;
             lastStep = steps.isEmpty() ? juce::String ("start-up") : steps[steps.size() - 1].fromFirstOccurrenceOf (" ", false, false);
             uncleanSessionText = text;
+            // round 192a: what this start can tell about the end, for the report. Before the last step: that one names the report
+            if (const auto since = lynx::crashguard::lifeSince (values["info.life"].toStdString(), values["info.closing"].toStdString()); ! since.empty() && ! steps.isEmpty())
+                uncleanSessionText = text.upToLastOccurrenceOf ("step=", false, false) + "step=" + steps[steps.size() - 1].upToFirstOccurrenceOf (" ", false, false)
+                                   + " seen by the next start: " + lynx::utf8text::toJuce (since) + "\nstep=" + text.fromLastOccurrenceOf ("step=", false, false);
             uncleanSteps.clear();
             for (const auto& step : steps)
                 uncleanSteps.add (step.fromFirstOccurrenceOf (" ", false, false));
@@ -10004,7 +10008,11 @@ public:
         if (lynx::platform::testMode()) // LYNX_TEST_MODE: no prompt, no report sent (written to test-mode.log)
         {
             if (uncleanLastStep.isNotEmpty())
+            {
                 lynx::platform::testModeLog ("\"closed unexpectedly\" notice (last step: " + uncleanLastStep + ")");
+                if (const auto seen = uncleanSessionText.fromFirstOccurrenceOf ("seen by the next start: ", true, false).upToFirstOccurrenceOf ("\n", false, false); seen.isNotEmpty())
+                    lynx::platform::testModeLog (seen);
+            }
             if (lynx::startupguard::active()) // (round 190vu)
                 lynx::platform::testModeLog ("safe start notice: " + safeStartText());
             return;
@@ -10249,7 +10257,11 @@ public:
         lynx::crashguard::note ("closing");
         lynx::sessioncounter::endStart(); // (round 190xv: the opt-in counter's "clean" goes on a worker during the quit)
         // round 190rn: with LYNX_TRACE_STARTUP the quit's steps go to startup.log too (where a slow quit's time goes)
-        const auto quitMark = [] (const char* step) { if (startupTrace.eachStep) startupTrace.mark (step); };
+        const auto quitMark = [] (const char* step) {
+            if (startupTrace.eachStep)
+                startupTrace.mark (step);
+            lynx::crashguard::setSessionInfo ("closing", juce::String (step).fromFirstOccurrenceOf ("quit: ", false, false).toStdString()); // (round 192a)
+        };
         quitMark ("quit: starts");
         lynx::shutdownPluginSandboxWorker();
         splash = nullptr;

@@ -32,6 +32,8 @@
 // A caught crash leaves the plugin in an unknown state: the caller must never call that instance again (PluginEffect /
 // PluginInstrument switch to bypass / silence and report it, engine/PluginHost.h).
 
+#include "core/SessionLife.h"
+
 #include <atomic>
 #include <cstdint>
 #include <string>
@@ -137,6 +139,10 @@ void endSession() noexcept;                   // removes the file
 // Round 159 (crash reports): facts of the session kept in its file as "info.<key>=value" (e.g. the audio device, set
 // again when it changes) and the third-party plugins it loaded as "plugin=name|vendor|format|version" (each once).
 void setSessionInfo (const std::string& key, const std::string& value) noexcept;
+// Round 192a: the computer as it is now (Linux; elsewhere only the time), and what a start can tell from an ended session's
+// "info.life" and "info.closing" ("" without them): core/SessionLife.h
+sessionlife::Facts lifeFacts();
+std::string lifeSince (const std::string& life, const std::string& closing);
 void notePlugin (const std::string& nameVendorFormatVersion) noexcept;
 std::uint32_t processId() noexcept;
 std::uint64_t processStartTime() noexcept; // Windows: creation FILETIME; 0 elsewhere

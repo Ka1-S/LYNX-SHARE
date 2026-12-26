@@ -7,6 +7,7 @@
 
 #include "core/OverloadGuard.h"
 #include "core/RealtimePause.h"
+#include "core/SessionLife.h"
 #include "core/TakeRecording.h"
 
 TEST (nativeperf190pz_overload_guard_never_yields_while_audio_takes_record)
@@ -32,6 +33,30 @@ TEST (nativeperf190pz_overload_guard_never_yields_while_audio_takes_record)
     r.g.setRecordingAudio (false);
     r.run (600.0, 2.0 * GuardRun::budget, true);
     CHECK (r.g.engaged() && r.g.timesEngaged() == 2 && r.g.yieldedMs() > yielded);
+}
+
+// Round 192a: what the next start says about a session that ended without closing
+TEST (sessionlife192a_the_next_start_says_what_it_can_tell)
+{
+    using namespace lynx::sessionlife;
+    Facts last;
+    last.boot = "aaa"; last.desktopSession = "3"; last.time = 100000; last.ownMb = 900; last.freeMb = 50; last.totalMb = 3700; last.swapUsedMb = 2000; last.oomKills = 1;
+    Facts read;
+    CHECK (fromText (toText (last), read) && toText (read) == toText (last) && ! fromText ("", read) && ! fromText ("1 2 3", read));
+    auto now = last;
+    now.time += 600;
+    const auto same = describe (last, now, 5000, "");
+    CHECK (same == "last sign of life 10 min before this start, LYNX used 900 MB, 50 of 3700 MB free, swap used 2000 MB");
+    now.oomKills = 3;
+    now.desktopSession = "5";
+    const auto more = describe (last, now, 5000, "engine deleted");
+    CHECK (more.find ("reached: engine deleted") != std::string::npos && more.find ("ended 2 program(s) for lack of memory") != std::string::npos
+           && more.find ("another desktop session") != std::string::npos);
+    now.boot = "bbb"; // (another start of the computer: its counters say nothing about the ended session)
+    const auto restarted = describe (last, now, 100120, "");
+    CHECK (restarted.find ("started again, 2 min after it") != std::string::npos && restarted.find ("lack of memory") == std::string::npos);
+    CHECK (restarted.find ("aaa") == std::string::npos && restarted.find ("bbb") == std::string::npos);
+    CHECK (toText (Facts {}).find ("  ") == std::string::npos && fromText (toText (Facts {}), read) && read.boot.empty());
 }
 
 // Round 192a (issue #572): the pause after Linux's limit for real-time threads

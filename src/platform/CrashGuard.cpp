@@ -1757,9 +1757,62 @@ std::string pluginInFrames (const std::vector<std::uintptr_t>& frames)
     return {};
 }
 
+#if defined(__linux__)
+std::int64_t procValue (const char* path, const char* key) // "key  <number>" of a /proc file; -1: not there
+{
+    std::int64_t value = -1;
+    if (auto* f = std::fopen (path, "rb"))
+    {
+        char line[256];
+        const auto length = std::strlen (key);
+        while (value < 0 && std::fgets (line, sizeof (line), f) != nullptr)
+            if (std::strncmp (line, key, length) == 0)
+                value = std::atoll (line + length);
+        std::fclose (f);
+    }
+    return value;
+}
+
+std::int64_t asleepMs() // how long the computer has slept since it was started
+{
+    timespec all {}, awake {};
+    ::clock_gettime (CLOCK_BOOTTIME, &all);
+    ::clock_gettime (CLOCK_MONOTONIC, &awake);
+    return ((std::int64_t) all.tv_sec - awake.tv_sec) * 1000 + (all.tv_nsec - awake.tv_nsec) / 1000000;
+}
+#endif
+
+// Once a minute, on the watch's thread: the session's sign of life (core/SessionLife.h)
+class SignsOfLife
+{
+public:
+    void tick()
+    {
+#if defined(__linux__)
+        const auto now = nowMs();
+        const auto asleep = asleepMs();
+        if (asleep - sleptBefore > 2000)
+            ++sleeps;
+        else if (last != 0 && now - last < 60000)
+            return;
+        sleptBefore = asleep;
+        last = now;
+        auto facts = lifeFacts();
+        facts.sleeps = sleeps;
+        setSessionInfo ("life", sessionlife::toText (facts));
+#endif
+    }
+
+private:
+#if defined(__linux__)
+    std::int64_t last = 0, sleptBefore = asleepMs(), sleeps = 0;
+#endif
+};
+
 void watchLoop()
 {
     auto& w = hangWatch();
+    SignsOfLife life;
     std::int64_t reportedStallStart = -1;
     int samples = 0;
     std::string file;
@@ -1771,6 +1824,7 @@ void watchLoop()
             if (w.quit)
                 return;
         }
+        life.tick();
         const auto beat = w.lastBeat.load();
         const auto stalled = nowMs() - beat;
         if (stalled < w.stallMs)
@@ -1855,7 +1909,7 @@ void resetHandlersInForkedChild()
     // jack_client_open blocks SIGPIPE; DeviceGuard puts the message thread's back, this covers every other thread)
     if (startMaskKept)
         sigprocmask (SIG_SETMASK, &startMask, nullptr);
-    for (const auto sig : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGSYS, SIGTERM, SIGHUP, SIGPIPE })
+    for (const auto sig : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGSYS, SIGTERM, SIGHUP, SIGINT, SIGQUIT, SIGPIPE })
     {
         struct sigaction current {};
         // (rollup 0.1.33 step 30) SIGPIPE also when it is ignored: a library may set SIG_IGN after LYNX's start (CI's step
@@ -1876,10 +1930,52 @@ std::string endSignalStep (int sig)
 {
     return sig == SIGTERM ? "ended by SIGTERM (the system or another program asked LYNX to close)"
          : sig == SIGHUP  ? "ended by SIGHUP (the terminal or session that started LYNX closed)"
+         : sig == SIGINT  ? "ended by SIGINT (Ctrl+C in the terminal that started LYNX)"
+         : sig == SIGQUIT ? "ended by SIGQUIT (Ctrl+\\ in the terminal that started LYNX)"
                           : "ended by signal " + std::to_string (sig);
 }
 } // namespace
 #endif
+
+sessionlife::Facts lifeFacts()
+{
+    sessionlife::Facts f;
+    f.time = (std::int64_t) std::time (nullptr);
+#if defined(__linux__)
+    const auto firstWord = [] (const char* path) {
+        char text[80] = {};
+        if (auto* file = std::fopen (path, "rb"))
+        {
+            if (std::fscanf (file, "%79s", text) != 1)
+                text[0] = 0;
+            std::fclose (file);
+        }
+        return std::string (text);
+    };
+    f.boot = firstWord ("/proc/sys/kernel/random/boot_id");
+    if (const auto* id = std::getenv ("XDG_SESSION_ID"))
+        f.desktopSession = id;
+    f.ownMb = std::max ((std::int64_t) 0, procValue ("/proc/self/status", "VmRSS:")) / 1024;
+    f.freeMb = procValue ("/proc/meminfo", "MemAvailable:") / 1024;
+    f.totalMb = procValue ("/proc/meminfo", "MemTotal:") / 1024;
+    f.swapUsedMb = (procValue ("/proc/meminfo", "SwapTotal:") - procValue ("/proc/meminfo", "SwapFree:")) / 1024;
+    f.oomKills = procValue ("/proc/vmstat", "oom_kill ");
+#endif
+    return f;
+}
+
+std::string lifeSince (const std::string& life, const std::string& closing)
+{
+    sessionlife::Facts last;
+    if (! sessionlife::fromText (life, last))
+        return {};
+#if defined(__linux__)
+    const auto bootedAt = std::max ((std::int64_t) 0, procValue ("/proc/stat", "btime "));
+#else
+    const std::int64_t bootedAt = 0;
+#endif
+    return sessionlife::describe (last, lifeFacts(), bootedAt, closing);
+}
 
 void hardenSignals() noexcept
 {
@@ -1939,7 +2035,7 @@ void hardenSignals() noexcept
                 ::signal (sig, SIG_DFL);
                 ::raise (sig); // ends as before
             }).detach();
-            for (const auto sig : { SIGTERM, SIGHUP })
+            for (const auto sig : { SIGTERM, SIGHUP, SIGINT, SIGQUIT })
             {
                 struct sigaction action {};
                 if (sigaction (sig, nullptr, &action) == 0 && action.sa_handler == SIG_IGN)
