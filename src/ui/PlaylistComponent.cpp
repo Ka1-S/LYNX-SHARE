@@ -13829,11 +13829,16 @@ void PlaylistComponent::renameTrack (int track, std::function<void (Song&)> also
     const auto oldIcon = track < (int) tracks.size() ? tracks[(std::size_t) track].icon : 0;
     // issue #201 (round 190ll, core/SelectionRename.h): a new colour goes to every selected track (the name to this one)
     // issue #220 (round 190ng): FL's "Rename, color and icon": the icon in the same window, for every selected track too
-    showNameColourIconDialog (tr ("Rename track"), current.isNotEmpty() ? current : tr ("Track {0}", { juce::String (track + 1) }), colour, oldIcon,
-                             [this, track, colour, oldIcon, targets = tracksForMenu (track), alsoEdit] (const juce::String& newName, std::uint32_t newColour, int icon) {
+    const auto suggested = current.isNotEmpty() ? current : tr ("Track {0}", { juce::String (track + 1) }); // (as the header)
+    showNameColourIconDialog (tr ("Rename track"), suggested, colour, oldIcon,
+                             [this, track, colour, oldIcon, suggested, targets = tracksForMenu (track), alsoEdit] (const juce::String& newName, std::uint32_t newColour, int icon) {
                                  const auto name = newName.trim().toStdString();
+                                 // issue #557 (round 192e): the suggestion left as it is renames nothing (Auto name clips asks for a name: it takes it)
+                                 const auto keep = alsoEdit == nullptr && name == suggested.trim().toStdString();
+                                 if (keep && newColour == colour && (icon < 0 || icon == oldIcon))
+                                     return;
                                  const auto together = simpleHeaders && simpletracks::kindOf (engine.getSong(), track).has_value();
-                                 engine.editSong ([track, name, newColour, together, colour, targets, alsoEdit, icon, oldIcon] (Song& s) {
+                                 engine.editSong ([track, name, keep, newColour, together, colour, targets, alsoEdit, icon, oldIcon] (Song& s) {
                                      if (icon >= 0 && icon != oldIcon)
                                          for (const auto t : targets)
                                          {
@@ -13845,7 +13850,8 @@ void PlaylistComponent::renameTrack (int track, std::function<void (Song&)> also
                                          s.playlistTracks.resize ((std::size_t) track + 1);
                                      if (together) // (the Simple workflow: the track, its insert and its channel, round 184a)
                                      {
-                                         simpletracks::rename (s, track, name);
+                                         if (! keep)
+                                             simpletracks::rename (s, track, name);
                                          simpletracks::recolour (s, track, newColour);
                                          if (newColour != colour)
                                              for (const auto t : targets)
@@ -13853,7 +13859,7 @@ void PlaylistComponent::renameTrack (int track, std::function<void (Song&)> also
                                                      recolourTrack (s, t, newColour, true);
                                      }
                                      else
-                                         selrename::applyToPlaylistTracks (s, track, targets, { {}, name, colour, newColour });
+                                         selrename::applyToPlaylistTracks (s, track, targets, { {}, keep ? s.playlistTracks[(std::size_t) track].name : name, colour, newColour });
                                      // (round 190mp: FL's Auto name clips asks for a name first, then names the clips)
                                      if (alsoEdit != nullptr && ! name.empty())
                                          alsoEdit (s);
