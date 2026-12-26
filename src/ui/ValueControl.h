@@ -135,7 +135,9 @@ void sendWheelAsJuceDoes (juce::Component& target, juce::Point<float> position, 
 
 // The right-click menu. `set` receives the new value (typed or reset). `engine` may be null when the
 // control cannot be automated.
-void showValueMenu (juce::Component& target, AudioEngine* engine, const ValueSpec& spec, double current, std::function<void (double)> set);
+// `extra` (round 192c): the control's own items, below
+void showValueMenu (juce::Component& target, AudioEngine* engine, const ValueSpec& spec, double current, std::function<void (double)> set,
+                    const std::function<void (juce::PopupMenu&)>& extra = {});
 // Round 190yl (audit C-controlMenu 846138, Live capture 190yl L4): in the Clip-launch layout the menu is Live 12's device
 // parameter menu — Show Automation, Show Automation In New Lane / Return to Default / Edit MIDI Map Ctrl+M, Edit Key Map
 // Ctrl+K / Copy Parameter Name — with FL's whole menu under "More". The map modes are the main window's: it sets this

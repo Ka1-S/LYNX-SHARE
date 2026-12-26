@@ -226,7 +226,9 @@ TEST (helix192c_factory_macros)
                 }
                 const auto change = 10.0 * std::log10 (std::max (difference, 1e-12) / std::max (energy, 1e-12));
                 const auto gain = 10.0 * std::log10 (std::max (level, 1e-12) / std::max (energy, 1e-12));
-                // (heard, and no jump in loudness: a riser made faster is louder in these 1.5 s, but not loud)
+                // heard, and no jump in loudness. The allowance above +9 dB is for Noise Riser's Time: its envelope opens over
+                // seconds, so these 1.5 s hold only its quiet start; made faster, the same rise comes inside them. That is
+                // what the macro is for, not a louder preset, as long as its peak stays below 0.5
                 const bool ok = change > -20.0 && gain > -9.0 && (gain < 9.0 || peak < 0.5f) && peak < std::max (1.5f, 1.2f * basePeak);
                 CHECK (ok);
                 std::printf ("  %-18s macro %d: change %+.1f dB, level %+.1f dB, peak %.2f (%.2f)%s\n", name.c_str(), j + 1, change, gain, (double) peak, (double) basePeak, ok ? "" : "  <--");
@@ -234,4 +236,47 @@ TEST (helix192c_factory_macros)
         }
     }
     CHECK (withNew == 18);
+}
+
+// the amounts' texts: a pitch row at 12 / targetSemitones moves its source by an octave, as its own Transpose does
+TEST (helix192c_an_amount_in_semitones_is_what_plays)
+{
+    namespace w = lynx::wt;
+    using namespace w::tgt;
+    const auto saw = helix190mt::saw (110.0, 4.0);
+    struct Row
+    {
+        int target, transpose, on;
+    };
+    const Row rows[] { { pitch, w::transpose, w::oscIndex (0, w::osc::on) },
+                       { oscPitch, w::oscIndex (0, w::osc::transpose), w::oscIndex (0, w::osc::on) },
+                       { oscStride + oscPitch, w::oscIndex (1, w::osc::transpose), w::oscIndex (1, w::osc::on) },
+                       { osc3 + oscPitch, w::oscIndex (2, w::osc::transpose), w::oscIndex (2, w::osc::on) },
+                       { samplePitch, w::ext2Base + w::ext2::sampleTranspose, w::ext2Base + w::ext2::sampleOn },
+                       { grainPitch, w::ext3Base + w::ext3::grainPitch, w::ext3Base + w::ext3::grainOn } };
+    for (const auto& row : rows)
+    {
+        auto s = helix192c::patch();
+        for (const auto& r : rows)
+            s[(std::size_t) r.on] = 0.0;
+        s[(std::size_t) row.on] = 1.0;
+        s[(std::size_t) w::macroIndex (0)] = 1.0;
+        const auto plain = helix192c::play (s, saw, true);
+        auto moved = s, set = s;
+        CHECK (w::targetSemitones (row.target) > 0.0);
+        moved[(std::size_t) w::cellIndex (row.target, w::src::macro1)] = 12.0 / w::targetSemitones (row.target);
+        set[(std::size_t) row.transpose] += 12.0;
+        const auto a = helix192c::play (moved, saw, true), b = helix192c::play (set, saw, true);
+        double all = 0.0, apart = 0.0, same = 0.0;
+        for (std::size_t i = 0; i < b.size(); ++i)
+        {
+            all += (double) b[i] * b[i];
+            same += ((double) a[i] - b[i]) * ((double) a[i] - b[i]);
+            apart += ((double) plain[i] - b[i]) * ((double) plain[i] - b[i]);
+        }
+        std::printf ("  %-14s an octave by its amount: %.1f dB from its Transpose, %.1f dB from the note below\n", w::targetName (row.target).c_str(),
+                     10.0 * std::log10 (std::max (same, 1e-12) / std::max (all, 1e-12)), 10.0 * std::log10 (std::max (apart, 1e-12) / std::max (all, 1e-12)));
+        CHECK (all > 1e-6 && same < 1e-4 * all && apart > 0.1 * all);
+    }
+    CHECK (w::targetSemitones (filterFreq) == 0.0 && w::targetSemitones (oscPos) == 0.0 && w::targetSemitones (-1) == 0.0);
 }

@@ -432,6 +432,8 @@ struct FilterView
 std::complex<double> filterResponse (const FilterView& filter, double hz, double rate) noexcept;
 // the matrix target a parameter's knob modulates (drag and drop; −1: none)
 int targetOfParam (int index) noexcept;
+// a pitch row's way at amount 1, in semitones (round 192c, for the amounts' texts); 0: the row is no pitch
+double targetSemitones (int target) noexcept;
 
 // The engine as the instrument drives it (audio thread, except the constructor, prepare and setState)
 class Engine

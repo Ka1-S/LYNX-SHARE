@@ -50,8 +50,11 @@ struct PageView
     int filter = 0;
     int modulator = 0; // Amp, Env 2, Env 3, LFO 1, LFO 2, Chaos 1, Chaos 2
     bool more = false; // every "More..." opened by hand
+    bool grid = false; // the Modulation page's grid instead of its list
 };
 bool showPage (juce::Component& root, const PageView& view); // (false: no new page under `root`)
+// "Add a modulation" with this target and source chosen (w::tgt, w::src): its menus' last step, for tests
+bool addModulation (juce::Component& root, int target, int source);
 // a preset was loaded into the channel: the page under `root` shows it (closed sections, a source that sounds) and stays on
 // its page, so that presets can be compared there; false: no new page under `root`
 bool presetLoaded (juce::Component& root);

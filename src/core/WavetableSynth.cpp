@@ -544,6 +544,15 @@ HELIX_INLINE float sincRead (const float* d, double pos, const float* table) noe
 }
 } // namespace
 
+double targetSemitones (int target) noexcept
+{
+    if (target == tgt::pitch)
+        return laws.pitchSemis;
+    for (const auto row : { tgt::oscPitch, tgt::oscStride + tgt::oscPitch, tgt::osc3 + tgt::oscPitch, tgt::samplePitch, tgt::grainPitch })
+        if (target == row)
+            return laws.oscPitchSemis;
+    return 0.0;
+}
 int targetOfParam (int index) noexcept
 {
     if (index < 0)

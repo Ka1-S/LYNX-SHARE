@@ -4,6 +4,7 @@
 #include "ui/TextCache.h" // (round 190zx: widths shaped once, not at every paint)
 #include "engine/SafeText.h"
 #include "ui/HelixEditor.h"
+#include "ui/AccessibilityLynx.h"
 #include "engine/SafeWrite.h"
 
 #include <algorithm>
@@ -12,6 +13,7 @@
 #include <complex>
 #include <map>
 #include <optional>
+#include <set>
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -28,6 +30,7 @@
 #include "ui/I18n.h"
 #include "ui/LiveLook.h"
 #include "ui/Theme.h"
+#include "ui/TimerWhileShowing.h"
 #include "ui/ValueControl.h"
 #include "ui/WindowOwner.h"
 
@@ -344,6 +347,23 @@ struct Page
                 also (*c);
         }, true);
     }
+    // --- the modulation amounts (round 192c, the new page): a pitch row in semitones, the others in percent
+    double semitones (int row) const { return plain ? w::targetSemitones (row) : row == w::tgt::pitch ? 48.0 : 0.0; }
+    juce::String amountText (int row, double a) const // (with its sign)
+    {
+        const auto st = semitones (row);
+        const auto v = st > 0.0 ? a * st : a * 100.0;
+        const auto whole = std::round (v);
+        return (a > 0.0 ? "+" : "") + (std::abs (v - whole) < 1.0e-4 ? juce::String ((int) whole) : juce::String (v, st > 0.0 ? 2 : 1)) + (st > 0.0 ? " st" : " %");
+    }
+    // the amount a source starts with on a row: half the way, on a pitch half a semitone (half the way were one or two octaves)
+    double firstAmount (int row) const
+    {
+        const auto st = plain ? w::targetSemitones (row) : 0.0;
+        return st > 0.0 ? 0.5 / st : 0.5;
+    }
+    std::function<void (int, juce::Component&)> openAmounts; // the row's amounts at the control
+    int dragged = -1;                                        // the source in the hand: what can take it has an outline
     // the summed modulation amounts on a matrix row (the knob's ring)
     double rowAmount (int row) const
     {
@@ -422,6 +442,7 @@ public:
     // lines of their names and values; a box's name in the middle over its value
     float ring = 0.0f;
     bool captionCentred = false;
+    std::function<juce::String()> about; // (the new page) more for its hint: what a macro moves
 
     ui::ValueSpec spec() const
     {
@@ -474,8 +495,39 @@ public:
     }
     ui::Hint hintAt (juce::Point<int>) override
     {
-        const auto why = page.noEffect (index);
-        return ui::valueHint (spec(), position(), why.isEmpty() ? ui::valueGestures() : why);
+        auto why = page.noEffect (index);
+        if (why.isNotEmpty())
+            return ui::valueHint (spec(), position(), why);
+        juce::StringArray parts;
+        if (about != nullptr)
+            parts.add (about());
+        if (const auto row = page.plain ? w::targetOfParam (index) : -1; row >= 0) // (what modulates it, and how much)
+        {
+            juce::StringArray by;
+            for (int s = 0; s < w::allSourceCount; ++s)
+                if (const auto a = page.value (w::cellIndex (row, s)); a != 0.0)
+                    by.add (tr (u8 (w::sourceName (s))) + " " + page.amountText (row, a));
+            parts.add (by.joinIntoString (", "));
+            if (! by.isEmpty() && kind == Kind::knob)
+                parts.add (tr ("Click the ring for the amounts"));
+        }
+        parts.add (ui::valueGestures());
+        parts.removeEmptyStrings();
+        return ui::valueHint (spec(), position(), parts.joinIntoString (" - "));
+    }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        a11y::Spec s;
+        s.role = juce::AccessibilityRole::slider;
+        s.title = [this] { return getTitle().isNotEmpty() ? getTitle() : u8 (param().name); };
+        s.help = [this] { return hintAt ({}).text; };
+        s.value = a11y::Value::of (spec(), [this] { return position(); }, [this] (double v) {
+            setPosition (v);
+            if (page.refresh)
+                page.refresh();
+        });
+        s.showMenu = [this] { showMenu(); };
+        return std::make_unique<a11y::Handler> (*this, s);
     }
 
     void paint (juce::Graphics& g) override
@@ -500,10 +552,10 @@ public:
                 g.setColour (l.accent2);
                 g.fillRect (juce::Rectangle<float> ((float) r.getX() + x0 * wide, (float) r.getBottom() - 3.0f, std::max (1.0f, (x1 - x0) * wide), 2.0f));
             }
-            if (dropHot)
+            if (dropHot || takesDragged())
             {
-                g.setColour (l.accent2.withAlpha (0.8f));
-                g.drawRect (r.toFloat(), 1.5f);
+                g.setColour (l.accent2.withAlpha (dropHot ? 0.8f : 0.4f));
+                g.drawRect (r.toFloat(), dropHot ? 1.5f : 1.0f);
             }
             return;
         }
@@ -570,9 +622,9 @@ public:
             g.setColour (l.accent2);
             g.strokePath (mod, juce::PathStrokeType (1.6f));
         }
-        if (dropHot)
+        if (dropHot || takesDragged())
         {
-            g.setColour (l.accent2.withAlpha (0.5f));
+            g.setColour (l.accent2.withAlpha (dropHot && page.plain ? 0.9f : dropHot ? 0.5f : 0.35f));
             g.drawEllipse (c.x - size * 0.5f - 4.0f, c.y - size * 0.5f - 4.0f, size + 8.0f, size + 8.0f, 1.5f);
         }
         const auto tip = c.getPointOnCircumference (size * 0.5f - 1.0f, a1);
@@ -584,14 +636,10 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        onRing = false;
         if (e.mods.isPopupMenu())
         {
-            if (counts()) // (its other count by its own name)
-            {
-                paramMenu (*this, page, { targetIndex(), targetIndex() == index ? Page::voicesPlus : index });
-                return;
-            }
-            ui::showValueMenu (*this, &page.engine, spec(), position(), [this] (double v) { setPosition (v); });
+            showMenu();
             return;
         }
         if (ui::isResetClick (e))
@@ -599,7 +647,35 @@ public:
             setPosition (spec().defaultValue);
             return;
         }
+        onRing = atRing (e.position);
         drag.begin (e, position());
+    }
+    void showMenu()
+    {
+        if (counts()) // (its other count by its own name)
+        {
+            paramMenu (*this, page, { targetIndex(), targetIndex() == index ? Page::voicesPlus : index });
+            return;
+        }
+        std::function<void (juce::PopupMenu&)> amounts;
+        if (page.openAmounts != nullptr && w::targetOfParam (index) >= 0)
+            amounts = [this] (juce::PopupMenu& m) {
+                m.addItem (tr ("Modulation") + "...", [safe = juce::Component::SafePointer<Ctl> (this)] {
+                    if (safe != nullptr)
+                        safe->page.openAmounts (safe->index, *safe);
+                });
+            };
+        ui::showValueMenu (*this, &page.engine, spec(), position(), [this] (double v) { setPosition (v); }, amounts);
+    }
+    // is the place on the ring of a modulated knob (its value arc, the modulation around it)?
+    bool atRing (juce::Point<float> at) const
+    {
+        if (kind != Kind::knob || page.openAmounts == nullptr || ! modulation())
+            return false;
+        const auto r = getLocalBounds().withTrimmedTop (label.isNotEmpty() ? 13 : 0).withTrimmedBottom (13).toFloat();
+        const auto room = std::min (r.getWidth(), r.getHeight()) - 4.0f, size = ring > 0.0f ? std::min (room, ring) : room;
+        const auto away = r.getCentre().getDistanceFrom (at) - size * 0.5f;
+        return away > -4.0f && away < 7.0f;
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
@@ -612,10 +688,13 @@ public:
         if (page.refresh)
             page.refresh();
     }
-    void mouseUp (const juce::MouseEvent&) override
+    void mouseUp (const juce::MouseEvent& e) override
     {
         drag.end();
         ui::hideValueTip();
+        if (onRing && e.getDistanceFromDragStart() < 3 && e.getNumberOfClicks() == 1)
+            page.openAmounts (index, *this);
+        onRing = false;
     }
     void mouseDoubleClick (const juce::MouseEvent&) override { setPosition (spec().defaultValue); }
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wh) override
@@ -662,7 +741,12 @@ public:
             return;
         const auto cell = w::cellIndex (row, src);
         if (page.value (cell) == 0.0)
-            page.set (cell, 0.5);
+            page.set (cell, page.firstAmount (row));
+        if (page.openAmounts != nullptr) // (the new page: the amount at the knob, to be set at once)
+        {
+            page.openAmounts (index, *this);
+            return;
+        }
         ui::flashValueTip (*this, getLocalBounds(), tr (u8 (w::sourceName (src))) + juce::String::fromUTF8 (" \xe2\x86\x92 ") + tr (u8 (w::targetName (row))));
         if (page.refresh)
             page.refresh();
@@ -676,7 +760,8 @@ private:
     Curve curve;
     juce::String label;
     ui::ValueDrag drag;
-    bool dropHot = false;
+    bool dropHot = false, onRing = false;
+    bool takesDragged() const { return page.dragged >= 0 && w::targetOfParam (index) >= 0; }
 };
 
 void paramMenu (juce::Component& target, const Page& page, const std::vector<int>& indices)
@@ -826,12 +911,33 @@ public:
             paramMenu (*this, page, values);
             return;
         }
+        showChoices();
+    }
+
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        a11y::Spec s;
+        s.role = juce::AccessibilityRole::comboBox;
+        s.title = [this] { return getTitle().isNotEmpty() ? getTitle() : param != nullptr ? u8 (paramOf (param()).name) : text(); };
+        s.help = [this] { return getTooltip(); };
+        s.valueText = [this] { return text(); };
+        s.press = [this] { showChoices(); };
+        s.showMenu = [this] {
+            if (page.plain && ! values.empty())
+                paramMenu (*this, page, values);
+            else
+                showChoices();
+        };
+        return std::make_unique<a11y::Handler> (*this, s);
+    }
+
+private:
+    void showChoices()
+    {
         juce::PopupMenu m;
         build (m);
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
     }
-
-private:
     Page& page;
     std::function<juce::String()> text;
     std::function<void (juce::PopupMenu&)> build;
@@ -897,9 +1003,25 @@ public:
             paramMenu (*this, page, { param });
             return;
         }
+        press();
+    }
+    void press()
+    {
         onClick();
         if (page.refresh)
             page.refresh();
+    }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        a11y::Spec s;
+        s.role = juce::AccessibilityRole::toggleButton;
+        s.title = [this] { return getTitle().isNotEmpty() ? getTitle() : text.isNotEmpty() ? text : param >= 0 ? u8 (paramOf (param).name) : getTooltip(); };
+        s.help = [this] { return getTooltip(); };
+        s.checked = isOn;
+        s.press = s.toggle = [this] { press(); };
+        if (page.plain && param >= 0)
+            s.showMenu = [this] { paramMenu (*this, page, { param }); };
+        return std::make_unique<a11y::Handler> (*this, s);
     }
     // a modulation source (LYNX's look): drag it onto a knob (Helix+, round 190mi)
     int dragSource = -1;
@@ -1647,12 +1769,15 @@ public:
                                       (int) std::lround (page.value (w::oscBase (1) + w::osc::effectMode)))));
     }
     // a cell's text: Pitch rows in semitones (Live: Pitch ← PB 1/24 = "2"), the rest in percent
-    static juce::String cellText (int t, double a)
+    juce::String cellText (int t, double a) const
     {
         if (a == 0.0)
             return {};
-        if (t == w::tgt::pitch)
-            return juce::String (a * 48.0, std::abs (a * 48.0) < 10.0 ? 1 : 0).trimCharactersAtEnd ("0").trimCharactersAtEnd (".");
+        if (const auto st = page.semitones (t); st > 0.0)
+        {
+            const auto v = std::round (a * st * 10.0) / 10.0; // (round 192c: 20 st read "2", its zero cut off with the decimals)
+            return v == std::round (v) ? juce::String ((int) v) : juce::String (v, 1);
+        }
         return juce::String (juce::roundToInt (a * 100.0));
     }
     juce::Rectangle<int> cell (int row, int col) const
@@ -1669,13 +1794,13 @@ public:
         v.minimum = -1.0;
         v.maximum = 1.0;
         v.pixelsForRange = 300.0;
-        const bool pitch = t == w::tgt::pitch; // (semitones, as its cells read)
-        v.toText = [pitch] (double a) { return pitch ? juce::String (a * 48.0, 2) + " st" : juce::String (a * 100.0, 1) + " %"; };
-        v.fromText = [pitch, text = v.toText, now = page.value (w::cellIndex (t, s))] (const juce::String& typed) -> std::optional<double> {
+        const auto st = page.semitones (t); // (a pitch row in semitones, as its cells read)
+        v.toText = [st] (double a) { return st > 0.0 ? juce::String (a * st, 2) + " st" : juce::String (a * 100.0, 1) + " %"; };
+        v.fromText = [st, text = v.toText, now = page.value (w::cellIndex (t, s))] (const juce::String& typed) -> std::optional<double> {
             if (typed.trim().replaceCharacter (',', '.').equalsIgnoreCase (text (now)))
                 return now; // (as the controls: what it shows, typed back, is the amount it has)
             const auto n = typedWithUnit (typed, {}, 0.0);
-            return n ? std::optional<double> (*n / (pitch ? 48.0 : 100.0)) : std::nullopt;
+            return n ? std::optional<double> (*n / (st > 0.0 ? st : 100.0)) : std::nullopt;
         };
         return v;
     }
@@ -3736,6 +3861,13 @@ std::unique_ptr<juce::Component> makeTableEditor (AudioEngine& engine, std::func
 
 bool typeInto (juce::Component& root, int index, const juce::String& typed)
 {
+    if (auto* r = dynamic_cast<AmountRow*> (&root); r != nullptr && r->isVisible() && r->cell() == index)
+    {
+        const auto v = r->spec().parse (typed);
+        if (v)
+            r->set (*v);
+        return v.has_value();
+    }
     if (auto* c = dynamic_cast<Ctl*> (&root); c != nullptr && c->isVisible() && c->engineIndex() == index)
     {
         const auto v = c->spec().parse (typed);
@@ -3808,6 +3940,19 @@ bool showPage (juce::Component& root, const PageView& view)
     }
     for (auto* c : root.getChildren())
         if (showPage (*c, view))
+            return true;
+    return false;
+}
+
+bool addModulation (juce::Component& root, int target, int source)
+{
+    if (auto* p = dynamic_cast<HelixPage*> (&root))
+    {
+        p->startModulation (target, source);
+        return true;
+    }
+    for (auto* c : root.getChildren())
+        if (addModulation (*c, target, source))
             return true;
     return false;
 }

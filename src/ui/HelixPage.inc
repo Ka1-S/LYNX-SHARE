@@ -18,6 +18,7 @@ struct HelixUse
     std::vector<std::uint8_t> at;                          // by engine index
     std::array<bool, w::allSourceCount> sources {};        // the modulation sources in a cell a new Helix does not have
     int modulations = 0;                                   // those cells
+    std::vector<std::pair<int, int>> cells;                // every cell with an amount: target, source
     std::array<std::vector<int>, w::macroCount> macros {}; // the targets each macro moves
 
     bool any (int index, std::uint8_t what = changed | driven) const
@@ -29,6 +30,7 @@ struct HelixUse
         at.assign ((std::size_t) w::stateSize, 0);
         sources = {};
         modulations = 0;
+        cells.clear();
         for (auto& m : macros)
             m.clear();
         const auto* c = page.def();
@@ -48,8 +50,11 @@ struct HelixUse
         std::array<bool, w::allTargetCount> rows {};
         for (int t = 0; t < w::allTargetCount; ++t)
             for (int s = 0; s < w::allSourceCount; ++s)
-                if (const auto cell = w::cellIndex (t, s); differs (cell) && own (cell) != 0.0f)
+                if (const auto cell = w::cellIndex (t, s); own (cell) != 0.0f)
                 {
+                    cells.emplace_back (t, s);
+                    if (! differs (cell))
+                        continue;
                     rows[(std::size_t) t] = sources[(std::size_t) s] = true;
                     ++modulations;
                     if (s >= w::src::macro1 && s < w::src::macro1 + w::macroCount)
@@ -85,7 +90,7 @@ struct HelixUse
 };
 
 // --- a tab, a row of the source list, a button, the "More..." link or a modulation source to drag ----------------------
-class Pick final : public juce::Component, public juce::SettableTooltipClient
+class Pick final : public juce::Component, public juce::SettableTooltipClient, public juce::DragAndDropTarget, private juce::Timer
 {
 public:
     enum class Style { page, row, button, link, source, off }; // (off: the bar in the picture of a source or a filter that is off)
@@ -194,6 +199,42 @@ public:
             return;
         if (auto* c = juce::DragAndDropContainer::findParentDragContainerFor (this); c != nullptr && ! c->isDragAndDropActive())
             c->startDragging (juce::String (modDragPrefix) + juce::String (dragSource), this);
+    }
+    // a modulation source held over a page's tab or a source's name for a moment opens it, so that it can be dropped there
+    bool isInterestedInDragSource (const SourceDetails& d) override
+    {
+        return (style == Style::page || style == Style::row) && onClick != nullptr && d.description.toString().startsWith (modDragPrefix);
+    }
+    void itemDragEnter (const SourceDetails&) override
+    {
+        if (! chosen)
+            startTimer (450);
+    }
+    void itemDragExit (const SourceDetails&) override { stopTimer(); }
+    void itemDropped (const SourceDetails&) override { stopTimer(); }
+    void timerCallback() override
+    {
+        stopTimer();
+        if (const auto click = onClick; click != nullptr && page.dragged >= 0)
+            click();
+    }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        a11y::Spec s;
+        s.role = juce::AccessibilityRole::button;
+        s.title = [this] {
+            const auto name = getTitle().isNotEmpty() ? getTitle() : text;
+            return style == Style::off ? name + ": " + trc ("@sound source: Switch on") : name;
+        };
+        s.help = [this] { return getTooltip(); };
+        s.selected = [this] { return chosen; };
+        s.press = [this] {
+            if (const auto click = onClick; click != nullptr)
+                click();
+        };
+        if (! values.empty())
+            s.showMenu = [this] { paramMenu (*this, page, values); };
+        return std::make_unique<a11y::Handler> (*this, s);
     }
 
 private:
@@ -358,31 +399,373 @@ private:
     double from = 0.0;
 };
 
-class HelixPage final : public juce::Component, public juce::DragAndDropContainer, public juce::FileDragAndDropTarget, private juce::ChangeListener
+// --- the modulation amounts as rows: a source (and its target), a bar to drag, the amount, a cross that takes it away. The panel
+// at a knob has the rows of one target, the Modulation page's list all of them --------------------------------------------
+class AmountRow final : public juce::Component, public ui::HintSource
+{
+public:
+    AmountRow (Page& p, const MatrixView& m, int t, int s, bool names) : page (p), matrix (m), target (t), source (s), withTarget (names)
+    {
+        setRepaintsOnMouseActivity (true);
+        setComponentID ("helixamount." + juce::String (cell()));
+    }
+    std::function<void (bool gone)> touched; // (its row stays at 0 until it is taken away)
+    int cell() const { return w::cellIndex (target, source); }
+    double amount() const { return page.value (cell()); }
+    ui::ValueSpec spec() const { return matrix.cellSpec (target, source); }
+    void set (double v)
+    {
+        touched (false);
+        if (v != amount())
+            page.set (cell(), v);
+        if (page.refresh)
+            page.refresh();
+    }
+    void remove()
+    {
+        touched (true);
+        if (amount() != 0.0)
+            page.set (cell(), 0.0);
+        if (page.refresh)
+            page.refresh();
+    }
+    juce::Rectangle<int> cross() const { return getLocalBounds().removeFromRight (22); }
+    juce::Rectangle<int> bar() const { return getLocalBounds().withTrimmedLeft (withTarget ? 270 : 86).withTrimmedRight (22 + 62).reduced (0, getHeight() / 2 - 4); }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto l = page.look();
+        const auto r = getLocalBounds();
+        g.setColour (l.bg.brighter (isMouseOverOrDragging() ? 0.12f : 0.05f));
+        g.fillRoundedRectangle (r.reduced (0, 1).toFloat(), 3.0f);
+        const auto font = theme::font (11.0f);
+        g.setColour (l.text);
+        ui::drawFittingText (g, tr (u8 (w::sourceName (source))), juce::Rectangle<int> (8, 0, withTarget ? 92 : 74, r.getHeight()).toFloat(), juce::Justification::centredLeft, font, 7.0f);
+        if (withTarget)
+        {
+            const auto y = (float) r.getHeight() * 0.5f;
+            juce::Path arrow;
+            arrow.addArrow ({ 104.0f, y, 118.0f, y }, 1.4f, 6.0f, 5.0f);
+            g.setColour (l.dim);
+            g.fillPath (arrow);
+            g.setColour (l.text);
+            ui::drawFittingText (g, matrix.rowName (target), juce::Rectangle<int> (126, 0, 138, r.getHeight()).toFloat(), juce::Justification::centredLeft, font, 7.0f);
+        }
+        const auto track = bar().toFloat();
+        const auto a = (float) std::clamp (amount(), -1.0, 1.0), middle = track.getCentreX(), way = a * track.getWidth() * 0.5f;
+        g.setColour (l.dark);
+        g.fillRoundedRectangle (track, 3.0f);
+        g.setColour (l.accent2);
+        g.fillRect (juce::Rectangle<float> (std::min (middle, middle + way), track.getY() + 1.0f, std::abs (way), track.getHeight() - 2.0f));
+        g.setColour (l.dim);
+        g.fillRect (middle - 0.5f, track.getY() - 2.0f, 1.0f, track.getHeight() + 4.0f);
+        g.setColour (l.text);
+        ui::drawFittingText (g, page.amountText (target, amount()), r.withTrimmedRight (24).removeFromRight (56).toFloat(), juce::Justification::centredRight, font, 7.0f);
+        const auto x = cross().toFloat().getCentre();
+        g.setColour (isMouseOver() && cross().contains (getMouseXYRelative()) ? l.text : l.dim);
+        g.drawLine (x.x - 3.5f, x.y - 3.5f, x.x + 3.5f, x.y + 3.5f, 1.4f);
+        g.drawLine (x.x - 3.5f, x.y + 3.5f, x.x + 3.5f, x.y - 3.5f, 1.4f);
+    }
+    ui::Hint hintAt (juce::Point<int> at) override
+    {
+        return cross().contains (at) ? ui::Hint { spec().name + " - " + tr ("Remove"), {}, false, true } : ui::valueHint (spec(), amount(), ui::valueGestures());
+    }
+    void mouseMove (const juce::MouseEvent&) override { repaint (cross()); }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        dragging = false;
+        if (e.mods.isPopupMenu())
+            showMenu();
+        else if (cross().contains (e.getPosition()))
+            remove();
+        else if (ui::isResetClick (e))
+            set (0.0);
+        else if (e.x >= bar().getX() - 6)
+            dragging = true, start = amount(), hand.begin (e);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override // (sideways along the bar, or up and down as a knob; Ctrl: fine)
+    {
+        if (! dragging)
+            return;
+        hand.update (e);
+        if (const auto v = std::clamp (start + (hand.way.x - hand.way.y) / std::max (100.0, bar().getWidth() * 0.5), -1.0, 1.0); v != amount())
+            set (v);
+    }
+    void mouseUp (const juce::MouseEvent&) override { dragging = false; }
+    void mouseDoubleClick (const juce::MouseEvent& e) override
+    {
+        if (e.x >= bar().getX() - 6 && ! cross().contains (e.getPosition()))
+            set (0.0);
+    }
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wh) override
+    {
+        const bool there = e.x >= bar().getX() - 6 && ! cross().contains (e.getPosition());
+        if (const auto v = there ? ui::wheelValue (amount(), e, wh, spec()) : std::nullopt)
+            set (*v);
+        else
+            juce::Component::mouseWheelMove (e, wh); // (the list scrolls)
+    }
+    void showMenu()
+    {
+        ui::showValueMenu (*this, &page.engine, spec(), amount(), [safe = juce::Component::SafePointer<AmountRow> (this)] (double v) {
+            if (safe != nullptr)
+                safe->set (v);
+        }, [this] (juce::PopupMenu& m) {
+            m.addItem (tr ("Remove"), [safe = juce::Component::SafePointer<AmountRow> (this)] {
+                if (safe != nullptr)
+                    safe->remove();
+            });
+        });
+    }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        a11y::Spec s;
+        s.role = juce::AccessibilityRole::slider;
+        s.title = [this] { return spec().name; };
+        s.help = [this] { return hintAt ({}).text; };
+        s.value = a11y::Value::of (spec(), [this] { return amount(); }, [this] (double v) { set (v); });
+        s.showMenu = [this] { showMenu(); };
+        return std::make_unique<a11y::Handler> (*this, s);
+    }
+
+private:
+    Page& page;
+    const MatrixView& matrix;
+    const int target, source;
+    const bool withTarget;
+    bool dragging = false;
+    double start = 0.0;
+    HandleDrag hand;
+};
+
+class AmountList final : public juce::Component
+{
+public:
+    using Cells = std::vector<std::pair<int, int>>; // (target, source)
+    AmountList (Page& p, const MatrixView& m, bool names, int high) : page (p), matrix (m), withTarget (names), rowHigh (high) {}
+    // the cells at work, of one target or of all, and those that were at work since the list was opened
+    void show (const Cells& cells, int target = -1)
+    {
+        shown.clear();
+        for (const auto& c : cells)
+            if (target < 0 || c.first == target)
+                shown.push_back (c);
+        for (const auto& c : held)
+            if ((target < 0 || c.first == target) && std::find (shown.begin(), shown.end(), c) == shown.end())
+                shown.push_back (c);
+        std::sort (shown.begin(), shown.end());
+        resized();
+    }
+    void forget() { held.clear(), scroll = 0; }
+    void reveal (int target, int source)
+    {
+        const auto at = (int) (std::find (shown.begin(), shown.end(), std::make_pair (target, source)) - shown.begin()) * rowHigh;
+        scroll = std::clamp (scroll, at + rowHigh - getHeight(), at);
+        resized();
+    }
+    int count() const { return (int) shown.size(); }
+    int rowHeight() const { return rowHigh; }
+    void setRowHeight (int high) { rowHigh = high; }
+    void resized() override
+    {
+        scroll = std::clamp (scroll, 0, std::max (0, count() * rowHigh - getHeight()));
+        const auto wide = getWidth() - (count() * rowHigh > getHeight() ? 8 : 0);
+        std::set<int> used;
+        for (int i = 0; i < count(); ++i)
+        {
+            const auto [t, s] = shown[(std::size_t) i];
+            auto& row = rows[w::cellIndex (t, s)];
+            if (row == nullptr)
+            {
+                row = std::make_unique<AmountRow> (page, matrix, t, s, withTarget);
+                row->touched = [this, c = std::make_pair (t, s)] (bool gone) {
+                    if (gone)
+                        held.erase (c);
+                    else
+                        held.insert (c);
+                };
+                addChildComponent (*row);
+            }
+            row->setBounds (0, i * rowHigh - scroll, wide, rowHigh);
+            row->setExplicitFocusOrder (i + 1);
+            row->setVisible (row->getBottom() > 0 && row->getY() < getHeight());
+            row->repaint();
+            used.insert (row->cell());
+        }
+        for (auto& [index, row] : rows)
+            if (used.count (index) == 0)
+                row->setVisible (false);
+        repaint();
+    }
+    void paint (juce::Graphics& g) override
+    {
+        const auto all = count() * rowHigh;
+        if (all <= getHeight())
+            return;
+        const auto l = page.look();
+        const auto high = (float) getHeight(), thumb = std::max (16.0f, high * high / (float) all);
+        g.setColour (l.dark);
+        g.fillRoundedRectangle ((float) getWidth() - 5.0f, 0.0f, 5.0f, high, 2.5f);
+        g.setColour (l.dim);
+        g.fillRoundedRectangle ((float) getWidth() - 5.0f, (high - thumb) * (float) scroll / (float) (all - getHeight()), 5.0f, thumb, 2.5f);
+    }
+    void mouseDown (const juce::MouseEvent& e) override { mouseDrag (e); } // (on the scroll bar: the rows cover the rest)
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (const auto all = count() * rowHigh; all > getHeight() && e.getMouseDownX() >= getWidth() - 8)
+            scroll = (int) std::lround ((double) e.y / getHeight() * all - getHeight() * 0.5), resized();
+    }
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wh) override
+    {
+        scroll -= (int) std::lround (wh.deltaY * (wh.isReversed ? -90.0f : 90.0f));
+        resized();
+    }
+
+private:
+    Page& page;
+    const MatrixView& matrix;
+    const bool withTarget;
+    int rowHigh, scroll = 0;
+    Cells shown;
+    std::set<std::pair<int, int>> held;
+    std::map<int, std::unique_ptr<AmountRow>> rows; // (kept: a row may ask to go from within its own click)
+};
+
+// what modulates one control, at the control: opened by a source dropped on it, by a click on its ring or from its menu
+class AmountPanel final : public juce::Component
+{
+public:
+    static constexpr int wide = 264, head = 26, foot = 24;
+    AmountPanel (Page& p, const MatrixView& m) : page (p), matrix (m), list (p, m, false, 24), adder (p, Pick::Style::link)
+    {
+        setComponentID ("helixamounts");
+        setWantsKeyboardFocus (true);
+        addAndMakeVisible (list);
+        addAndMakeVisible (adder);
+        adder.setComponentID ("helixamounts.add");
+        adder.onClick = [this] {
+            if (add != nullptr)
+                add (target);
+        };
+    }
+    std::function<void (int target)> add;
+    std::function<void()> close;
+    int target = -1;
+    juce::Component::SafePointer<juce::Component> owner;
+    void open (int row, juce::Component& at)
+    {
+        if (row != target)
+            list.forget();
+        target = row, owner = &at;
+    }
+    // the rows in force, and its place on the page: below its control, or above it, or beside it
+    juce::Rectangle<int> update (const AmountList::Cells& cells, juce::Rectangle<int> room)
+    {
+        adder.text = tr ("Add a modulation");
+        setTitle (matrix.rowName (target));
+        list.show (cells, target);
+        const auto n = std::max (1, list.count());
+        list.setRowHeight (std::min (24, (room.getHeight() - head - foot) / n));
+        const auto high = head + foot + n * list.rowHeight();
+        const auto at = owner != nullptr && getParentComponent() != nullptr ? getParentComponent()->getLocalArea (owner, owner->getLocalBounds()) : juce::Rectangle<int>();
+        auto r = juce::Rectangle<int> (at.getCentreX() - wide / 2, at.getBottom() + 4, wide, high);
+        if (r.getBottom() > room.getBottom() && at.getY() - 4 - high >= room.getY())
+            r.setY (at.getY() - 4 - high);
+        else if (r.getBottom() > room.getBottom())
+            r.setX (at.getRight() + 4 + wide <= room.getRight() ? at.getRight() + 4 : at.getX() - 4 - wide);
+        return r.constrainedWithin (room);
+    }
+    AmountList& rows() { return list; }
+    void resized() override
+    {
+        list.setBounds (6, head, getWidth() - 12, getHeight() - head - foot);
+        adder.setBounds (12, getHeight() - foot + 3, getWidth() - 24, 17);
+    }
+    void paint (juce::Graphics& g) override
+    {
+        const auto l = page.look();
+        const auto r = getLocalBounds().toFloat();
+        g.fillAll (l.outer);
+        g.setColour (l.accent2);
+        g.drawRect (r, 1.0f);
+        g.setColour (l.text);
+        ui::drawFittingText (g, matrix.rowName (target), r.withHeight ((float) head).withTrimmedLeft (12.0f).withTrimmedRight (30.0f), juce::Justification::centredLeft, theme::font (12.0f), 7.0f);
+        if (list.count() == 0)
+        {
+            g.setColour (l.dim);
+            ui::drawFittingText (g, tr ("Drag onto a knob to modulate it"), list.getBounds().reduced (6, 0).toFloat(), juce::Justification::centredLeft, theme::font (10.5f), 7.0f);
+        }
+        const auto x = cross().toFloat().getCentre();
+        g.setColour (l.text);
+        g.drawLine (x.x - 4.0f, x.y - 4.0f, x.x + 4.0f, x.y + 4.0f, 1.5f);
+        g.drawLine (x.x - 4.0f, x.y + 4.0f, x.x + 4.0f, x.y - 4.0f, 1.5f);
+    }
+    juce::Rectangle<int> cross() const { return { getWidth() - 28, 0, 28, head }; }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (cross().contains (e.getPosition()) && close != nullptr)
+            close();
+    }
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        if (key != juce::KeyPress::escapeKey || close == nullptr)
+            return false;
+        close();
+        return true;
+    }
+
+private:
+    Page& page;
+    const MatrixView& matrix;
+    AmountList list;
+    Pick adder;
+};
+
+class HelixPage final : public juce::Component, public juce::DragAndDropContainer, public juce::FileDragAndDropTarget, private juce::ChangeListener, private juce::Timer
 {
 public:
     static constexpr int pageWidth = 960, pageHeight = 536; // (960: whole in a 1000 px window)
     HelixPage (AudioEngine& e, std::function<ChannelDef* (Song&)> locate, int channel)
-        : page (madePage (e, std::move (locate), channel)), wave (page), filters (page), sourceView (page), matrix (page), partials (page), sound (page), curve (page)
+        : page (madePage (e, std::move (locate), channel)), wave (page), filters (page), sourceView (page), matrix (page), partials (page), sound (page), curve (page),
+          list (page, matrix, true, 23), amounts (page, matrix)
     {
+        page.openAmounts = [this] (int index, juce::Component& at) { openAmounts (w::targetOfParam (index), at); };
+        amounts.close = [this] { closeAmounts(); };
+        amounts.add = [this] (int target) { addModulation (amounts, target); };
+        addMouseListener (&elsewhere, true); // (a click beside the panel closes it)
+        view.grid = gridChosen();
         page.resting = [this] (int index) { return restsWith (index); };
         page.modTab = allSources; // (the grid shows every source)
         page.refresh = [this] { refreshAll(); };
         for (auto* c : std::initializer_list<juce::Component*> { &wave, &filters, &sourceView, &matrix, &partials, &sound, &curve })
-            addChildComponent (*c);
+            addChildComponent (*c), c->setAccessible (false); // (pictures of values that have their own controls)
+        addChildComponent (list), addChildComponent (amounts);
         // the first source that sounds
         view.source = firstSounding();
         page.engine.addChangeListener (this);
         setSize (pageWidth, pageHeight);
         refreshAll();
     }
-    ~HelixPage() override { page.engine.removeChangeListener (this); }
+    ~HelixPage() override
+    {
+        removeMouseListener (&elsewhere);
+        page.engine.removeChangeListener (this);
+    }
 
     // --- "Show all controls": one choice for every Helix window
     static bool& showAll()
     {
         static bool all = allFile().loadFileAsString().contains ("showAll=1");
         return all;
+    }
+    static bool& gridChosen() // (the Modulation page: the grid instead of the list)
+    {
+        static bool grid = allFile().loadFileAsString().contains ("grid=1");
+        return grid;
+    }
+    static void keepChoices()
+    {
+        safewrite::replaceWithText (allFile(), juce::String ("showAll=") + (showAll() ? "1" : "0") + "\ngrid=" + (gridChosen() ? "1" : "0") + "\n");
     }
     static juce::File allFile() { return platform::settingsFile ("helix-page.txt"); }
 
@@ -394,6 +777,8 @@ public:
         view.source = std::clamp (v.source, 0, sourceCount - 1);
         view.filter = std::clamp (v.filter, 0, 1);
         view.modulator = std::clamp (v.modulator, 0, modulatorCount - 1);
+        view.grid = v.grid;
+        closeAmounts (false);
         opened.fill (v.more);
         refreshAll();
     }
@@ -402,6 +787,7 @@ public:
     void presetLoaded()
     {
         opened.fill (false);
+        list.forget(), closeAmounts (false);
         if (page.value (sourceSwitch (view.source)) < 0.5)
             view.source = firstSounding();
         if (page.value (w::filterBase (view.filter) + w::flt::on) < 0.5)
@@ -682,13 +1068,14 @@ private:
         c->captionCentred = true;
         place (*c, { x, y, wide, high });
     }
-    Menu& menu (int key, const std::function<std::unique_ptr<Menu>()>& make, juce::Rectangle<int> r)
+    Menu& menu (int key, const std::function<std::unique_ptr<Menu>()>& make, juce::Rectangle<int> r, const juce::String& title = {})
     {
         auto& m = menus[key];
         if (m == nullptr)
         {
             m = make();
             m->boxed = true;
+            m->setTitle (title);
             m->setComponentID ("helixpick." + juce::String (key));
         }
         place (*m, r);
@@ -765,6 +1152,18 @@ private:
             modulation();
         modulators();
         macros();
+        if (view.page != 2)
+            list.forget();
+        if (amounts.target >= 0) // (it stands with its control: gone with it)
+        {
+            if (std::find (placed.begin(), placed.end(), amounts.owner.getComponent()) != placed.end())
+                place (amounts, amounts.update (use.cells, getLocalBounds().reduced (6))), amounts.toFront (false);
+            else
+                amounts.target = -1;
+        }
+        int order = 0; // (a screen reader goes through the page as it is laid out, section by section)
+        for (auto* c : placed)
+            c->setExplicitFocusOrder (++order);
         for (auto* c : getChildren())
             c->setVisible (std::find (placed.begin(), placed.end(), c) != placed.end());
     }
@@ -803,7 +1202,7 @@ private:
         all.chosen = showAll();
         all.onClick = [this] {
             showAll() = ! showAll();
-            safewrite::replaceWithText (allFile(), juce::String ("showAll=") + (showAll() ? "1" : "0") + "\n");
+            keepChoices();
             refreshAll();
         };
     }
@@ -1076,18 +1475,19 @@ private:
             const char* name;
             int on, menu, toggle;
             std::vector<std::pair<int, const char*>> knobs;
+            const char* does; // (said while it is off)
         };
         const auto X = [] (int i) { return w::extBase + i; };
         const auto Y = [] (int i) { return w::ext2Base + i; };
         const std::array<Fx, 7> all { {
-            { "Distortion", X (w::ext::distOn), X (w::ext::distMode), -1, { { X (w::ext::distDrive), "Drive" }, { X (w::ext::distMix), "Mix" } } },
-            { "Shift", Y (w::ext2::shiftOn), -1, -1, { { Y (w::ext2::shift), "Shift" }, { Y (w::ext2::shiftMix), "Mix" } } },
-            { "Chorus", X (w::ext::chorusOn), -1, -1, { { X (w::ext::chorusRate), "Rate" }, { X (w::ext::chorusDepth), "Depth" }, { X (w::ext::chorusMix), "Mix" } } },
-            { "Delay", X (w::ext::delayOn), X (w::ext::delayTime), X (w::ext::delayPingPong), { { X (w::ext::delayFeedback), "Feedback" }, { X (w::ext::delayMix), "Mix" } } },
-            { "Reverb", X (w::ext::reverbOn), -1, -1, { { X (w::ext::reverbSize), "Size" }, { X (w::ext::reverbDamp), "Damp" }, { X (w::ext::reverbMix), "Mix" } } },
-            { "EQ", Y (w::ext2::eqOn), -1, -1, { { Y (w::ext2::eqLow), "Low" }, { Y (w::ext2::eqMidFreq), "Freq" }, { Y (w::ext2::eqMid), "Mid" }, { Y (w::ext2::eqHigh), "High" } } },
+            { "Distortion", X (w::ext::distOn), X (w::ext::distMode), -1, { { X (w::ext::distDrive), "Drive" }, { X (w::ext::distMix), "Mix" } }, "Adds overtones, from warm to harsh" },
+            { "Shift", Y (w::ext2::shiftOn), -1, -1, { { Y (w::ext2::shift), "Shift" }, { Y (w::ext2::shiftMix), "Mix" } }, "Moves every frequency by the same amount: metallic, bell-like" },
+            { "Chorus", X (w::ext::chorusOn), -1, -1, { { X (w::ext::chorusRate), "Rate" }, { X (w::ext::chorusDepth), "Depth" }, { X (w::ext::chorusMix), "Mix" } }, "Adds slightly detuned copies: wider and softer" },
+            { "Delay", X (w::ext::delayOn), X (w::ext::delayTime), X (w::ext::delayPingPong), { { X (w::ext::delayFeedback), "Feedback" }, { X (w::ext::delayMix), "Mix" } }, "Echoes in time with the song" },
+            { "Reverb", X (w::ext::reverbOn), -1, -1, { { X (w::ext::reverbSize), "Size" }, { X (w::ext::reverbDamp), "Damp" }, { X (w::ext::reverbMix), "Mix" } }, "Puts the sound in a room" },
+            { "EQ", Y (w::ext2::eqOn), -1, -1, { { Y (w::ext2::eqLow), "Low" }, { Y (w::ext2::eqMidFreq), "Freq" }, { Y (w::ext2::eqMid), "Mid" }, { Y (w::ext2::eqHigh), "High" } }, "Makes lows, mids and highs louder or quieter" },
             { "Multiband", Y (w::ext2::mbOn), -1, -1, { { Y (w::ext2::mbDepth), "Depth" }, { Y (w::ext2::mbTime), "Time" }, { Y (w::ext2::mbUp), "Up" },
-                                                        { Y (w::ext2::mbDown), "Down" }, { Y (w::ext2::mbGain), "Gain" } } },
+                                                        { Y (w::ext2::mbDown), "Down" }, { Y (w::ext2::mbGain), "Gain" } }, "Evens out lows, mids and highs, each by itself: dense and loud" },
         } };
         for (int i = 0; i < (int) all.size(); ++i)
         {
@@ -1101,7 +1501,10 @@ private:
             for (const auto& [index, name] : f.knobs)
                 shown = shown || use.any (index, HelixUse::driven);
             if (! shown)
+            {
+                say (tr (f.does), { o.x + 28, o.y + 34, 428, 20 }, true, 11.0f);
                 continue;
+            }
             if (f.menu >= 0)
                 menu (f.menu, { o.x + 136, o.y + 12, 84, 20 });
             if (f.toggle >= 0)
@@ -1114,15 +1517,39 @@ private:
                 x += step;
             }
         }
+        say (tr ("The sound runs through the effects from 1 to 7."), { 496, 42 + 3 * 75, 444, 71 }, true, 11.0f);
     }
 
     // the grid with every source, the notes' own sources to drag, the matrix's two global values
     void modulation()
     {
         const auto o = panel (8, 42, 636, 296);
-        matrix.allMacros = showAll() || atWork (macrosMore);
-        place (matrix, { o.x + 10, o.y + 8, 616, 252 });
-        pick (addKey, Pick::Style::button, tr ("Add a modulation target"), { o.x + 10, o.y + 266, 200, 22 }).onClick = [this] { matrix.showAddMenu(); };
+        const juce::Rectangle<int> body (o.x + 10, o.y + 8, 616, 252);
+        auto& add = pick (addKey, Pick::Style::button, view.grid ? tr ("Add a modulation target") : tr ("Add a modulation"), { o.x + 10, o.y + 266, 200, 22 });
+        if (view.grid)
+        {
+            matrix.allMacros = showAll() || atWork (macrosMore);
+            place (matrix, body);
+            add.onClick = [this] { matrix.showAddMenu(); };
+        }
+        else
+        {
+            list.show (use.cells);
+            place (list, body);
+            if (list.count() == 0)
+                say (tr ("Drag onto a knob to modulate it"), body.withHeight (24));
+            add.onClick = [this, &add] { addModulation (add, -1); };
+        }
+        for (int i = 0; i < 2; ++i) // (the list of what is at work, or the grid of everything)
+        {
+            auto& p = pick (viewKey + i, Pick::Style::button, i == 0 ? trc ("@modulation view: List") : trc ("@modulation view: Grid"), { o.x + 446 + i * 91, o.y + 266, 89, 22 });
+            p.chosen = view.grid == (i == 1);
+            p.onClick = [this, i] {
+                view.grid = gridChosen() = i == 1;
+                keepChoices();
+                refreshAll();
+            };
+        }
         const auto m = panel (652, 42, 300, 296);
         say (tr ("MIDI"), { m.x + 12, m.y + 9, 276, 16 }, false, 12.0f);
         say (tr ("Drag onto a knob to modulate it"), { m.x + 12, m.y + 27, 276, 14 });
@@ -1227,6 +1654,13 @@ private:
         return targets.empty() ? tr ("Macro") + " " + juce::String (j + 1)
                : targets.size() == 1 ? matrix.rowName (targets.front()) : tr ("{0} targets", { juce::String ((int) targets.size()) });
     }
+    juce::StringArray movedBy (int j) const // (every target of a macro)
+    {
+        juce::StringArray moved;
+        for (const auto t : use.macros[(std::size_t) j])
+            moved.add (matrix.rowName (t));
+        return moved;
+    }
     void macros()
     {
         const auto o = panel (622, 346, 330, 182);
@@ -1236,11 +1670,11 @@ private:
         {
             const auto x = o.x + 7 + (j % 4) * 79, y = o.y + (eight ? 30 + (j / 4) * 66 : 34), ring = eight ? 30 : 46;
             knob (w::macroIndex (j), macroName (j), x, y, 79, ring);
+            knobs[w::macroIndex (j)]->about = [this, j] { return movedBy (j).joinIntoString (", "); };
             auto& handle = pick (dragKey + w::src::macro1 + j, Pick::Style::source, juce::String (j + 1), { x + 1, y + ring + 17, 25, 15 });
             handle.dragSource = w::src::macro1 + j;
-            juce::StringArray moved;
-            for (const auto t : use.macros[(std::size_t) j])
-                moved.add (matrix.rowName (t));
+            handle.setTitle (tr ("Macro") + " " + juce::String (j + 1));
+            const auto moved = movedBy (j);
             handle.setTooltip (moved.isEmpty() ? tr ("Drag onto a knob to modulate it") : moved.joinIntoString (", ") + "\n" + tr ("Drag onto a knob to modulate it"));
         }
         if (! eight)
@@ -1362,6 +1796,144 @@ private:
                            });
     }
 
+    // --- the modulation: the panel at a control, a source's amount on a target -------------------------------------------
+    void openAmounts (int target, juce::Component& at)
+    {
+        if (target < 0)
+            return;
+        amounts.open (target, at);
+        refreshAll();
+        if (amounts.isShowing())
+            amounts.grabKeyboardFocus(); // (Escape closes it; other keys go on to the window)
+    }
+    void closeAmounts (bool arranged = true)
+    {
+        if (amounts.target < 0)
+            return;
+        amounts.target = -1;
+        amounts.setVisible (false);
+        if (arranged)
+            refreshAll();
+    }
+    struct Elsewhere final : juce::MouseListener
+    {
+        explicit Elsewhere (HelixPage& p) : owner (p) {}
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (owner.amounts.target >= 0 && e.eventComponent != &owner.amounts && ! owner.amounts.isParentOf (e.eventComponent))
+                owner.closeAmounts (false);
+        }
+        HelixPage& owner;
+    };
+    void dragOperationStarted (const juce::DragAndDropTarget::SourceDetails& d) override { page.dragged = Ctl::sourceOf (d), repaint(); }
+    void dragOperationEnded (const juce::DragAndDropTarget::SourceDetails&) override { page.dragged = -1, repaint(); }
+
+    // "Add a modulation": the source, then (from the list) the target
+    void addModulation (juce::Component& at, int target)
+    {
+        juce::PopupMenu m;
+        const auto add = [&] (int s) {
+            m.addItem (tr (u8 (w::sourceName (s))), target < 0 || page.value (w::cellIndex (target, s)) == 0.0, false,
+                       [safe = juce::Component::SafePointer<HelixPage> (this), where = juce::Component::SafePointer<juce::Component> (&at), target, s] {
+                           if (safe == nullptr || where == nullptr)
+                               return;
+                           if (target >= 0)
+                               safe->startModulation (target, s);
+                           else
+                               safe->chooseTarget (*where, s);
+                       });
+        };
+        for (int s = w::src::amp; s <= w::src::lfo2; ++s)
+            add (s);
+        for (int k = 0; k < w::chaosCount; ++k)
+            add (w::src::chaos1 + k);
+        m.addSectionHeader (tr ("Macros"));
+        for (int j = 0; j < w::macroCount; ++j)
+            add (w::src::macro1 + j);
+        m.addSectionHeader (tr ("MIDI"));
+        for (int s = w::src::lfo2 + 1; s < w::sourceCount; ++s)
+            add (s);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&at));
+    }
+    // the matrix's targets by the part of Helix they belong to
+    static std::vector<std::pair<juce::String, std::vector<int>>> targetGroups()
+    {
+        std::vector<std::pair<juce::String, std::vector<int>>> all;
+        const auto group = [&all] (const juce::String& name, int from, int to, std::vector<int> more = {}) {
+            std::vector<int> rows;
+            for (int t = from; t < to; ++t)
+                rows.push_back (t);
+            rows.insert (rows.end(), more.begin(), more.end());
+            all.emplace_back (name, std::move (rows));
+        };
+        using namespace w::tgt;
+        group (sourceName (0), 0, oscStride, { warpAmount });
+        group (sourceName (1), oscStride, 2 * oscStride, { warpAmount + 1 });
+        group (sourceName (2), osc3, osc3Warp + 1);
+        group (sourceName (3), subTone, subGain + 1);
+        group (sourceName (4), noiseLevel, noiseLevel + 1);
+        group (sourceName (5), samplePitch, samplePan + 1);
+        group (sourceName (6), grainPos, grainGain + 1);
+        group (sourceName (7), specPos, specGain + 1);
+        group (filterName (0), filterFreq, filterFreq + filterStride);
+        group (filterName (1), filterFreq + filterStride, filterFreq + 2 * filterStride);
+        group (tr ("Amp"), ampAttack, ampSustain + 1);
+        group (tr ("Env 2"), w::tgt::env2, w::tgt::env3);
+        group (tr ("Env 3"), w::tgt::env3, w::tgt::lfo1);
+        group (tr ("LFO 1"), w::tgt::lfo1, w::tgt::lfo2);
+        group (tr ("LFO 2"), w::tgt::lfo2, w::tgt::time);
+        group (tr ("Effects"), w::tgt::shift, w::tgt::mbDepth + 1);
+        group (tr ("Global"), w::tgt::time, w::tgt::glide + 1, { unisonBlend });
+        return all;
+    }
+    void chooseTarget (juce::Component& at, int source)
+    {
+        juce::PopupMenu m;
+        m.addSectionHeader (tr (u8 (w::sourceName (source))));
+        for (const auto& [name, rows] : targetGroups())
+        {
+            juce::PopupMenu sub;
+            for (const auto t : rows)
+                sub.addItem (matrix.rowName (t), page.value (w::cellIndex (t, source)) == 0.0, false, [safe = juce::Component::SafePointer<HelixPage> (this), t, source] {
+                    if (safe != nullptr)
+                        safe->startModulation (t, source);
+                });
+            m.addSubMenu (name, sub);
+        }
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&at));
+    }
+
+public:
+    void startModulation (int target, int source)
+    {
+        if (page.value (w::cellIndex (target, source)) == 0.0)
+            page.set (w::cellIndex (target, source), page.firstAmount (target));
+        refreshAll();
+        if (view.page == 2 && ! view.grid)
+            list.reveal (target, source);
+    }
+
+private:
+    // the controls follow the automation while it plays, and what is switched by it (only this channel's values count)
+    void timerCallback() override
+    {
+        const auto& shown = page.engine.getAutomationDisplay();
+        if (shown.getGeneration() == seenGeneration || page.channel < 0)
+            return;
+        seenGeneration = shown.getGeneration();
+        std::vector<float> now;
+        for (const auto& t : shown.automatedTargets())
+            if (t.kind == AutomationTargetKind::channelParam && t.index == page.channel)
+                now.push_back (shown.valueOf (t).value_or (-1.0f));
+        if (now != automated)
+        {
+            automated = std::move (now);
+            refreshAll();
+        }
+    }
+    std::uint32_t seenGeneration = 0;
+    std::vector<float> automated;
+
     void refreshAll()
     {
         use.measure (page);
@@ -1378,7 +1950,7 @@ private:
 
     // keys of the controls that are no single parameter (a parameter's key is its engine index)
     enum Key { pageKey = -1000, allKey = -990, sourceKey = -980, moreKey = -960, tableKey = -940, stepKey = -930, editKey = -925, octaveKey = -920, loadKey = -915, rootKey = -914,
-               filterKey = -910, typeKey = -905, slopeKey = -900, polyKey = -895, shapeKey = -890, dragKey = -880, addKey = -850, offKey = -840 };
+               filterKey = -910, typeKey = -905, slopeKey = -900, polyKey = -895, shapeKey = -890, dragKey = -880, addKey = -850, viewKey = -848, offKey = -840 };
     static_assert ((int) moreKey + (int) sectionCount <= (int) tableKey);
 
     Page page;
@@ -1391,6 +1963,9 @@ private:
     MatrixView matrix;
     PartialsView partials;
     SoundPicture sound, curve; // (the source's, the chaos source's)
+    AmountList list;           // (the Modulation page's)
+    AmountPanel amounts;       // (the one at a control; its target is -1 while it is closed)
+    Elsewhere elsewhere { *this };
     std::unique_ptr<juce::Component> preset;
     std::map<int, std::unique_ptr<Ctl>> knobs, boxes;
     std::map<int, std::unique_ptr<Menu>> menus;
@@ -1401,4 +1976,5 @@ private:
     std::vector<juce::Rectangle<int>> panels, wells;
     juce::Rectangle<int> sourceArea;
     std::unique_ptr<juce::FileChooser> chooser;
+    ui::TimerWhileShowing whileShowing { *this, *this, 15 };
 };

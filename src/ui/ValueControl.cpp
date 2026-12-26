@@ -601,13 +601,19 @@ void addLiveValueItems (juce::PopupMenu& menu, juce::Component& target, AudioEng
     menu.addSubMenu (tr ("More (FL Studio's menu)"), more);
 }
 
-void showValueMenu (juce::Component& target, AudioEngine* engine, const ValueSpec& spec, double current, std::function<void (double)> set)
+void showValueMenu (juce::Component& target, AudioEngine* engine, const ValueSpec& spec, double current, std::function<void (double)> set,
+                    const std::function<void (juce::PopupMenu&)>& extra)
 {
     juce::PopupMenu menu;
+    const auto own = [&] {
+        if (extra != nullptr)
+            menu.addSeparator(), extra (menu);
+    };
 
     if (layoutstyle::current() == layoutstyle::Style::clipLaunch) // round 190yl: Live's menu (capture 190yl L4)
     {
         addLiveValueItems (menu, target, engine, spec, current, std::move (set));
+        own();
         menu.showMenuAsync (menukey::place (juce::PopupMenu::Options().withTargetComponent (&target).withMousePosition())); // (round 190yv: from the keyboard at the control)
         return;
     }
@@ -622,6 +628,7 @@ void showValueMenu (juce::Component& target, AudioEngine* engine, const ValueSpe
         for (juce::PopupMenu::MenuItemIterator it (full); it.next();)
             if (const auto& item = it.getItem(); item.subMenu == nullptr && (item.text.startsWith (tr ("Reset ({0})", { spec.text (spec.defaultValue) })) || item.text == tr ("Type in value...")))
                 menu.addItem (juce::PopupMenu::Item (item));
+        own();
         menu.addSeparator();
         menu.addSubMenu (tr ("More..."), full); // (the key "More" means "increase" in some tables)
         menu.showMenuAsync (menukey::place (juce::PopupMenu::Options().withTargetComponent (&target).withMousePosition())); // (round 190yv: from the keyboard at the control)
@@ -632,6 +639,7 @@ void showValueMenu (juce::Component& target, AudioEngine* engine, const ValueSpe
         menu.addSectionHeader (spec.name + ": " + spec.text (current));
 
     addValueItems (menu, target, engine, spec, current, std::move (set));
+    own();
     menu.showMenuAsync (menukey::place (juce::PopupMenu::Options().withTargetComponent (&target).withMousePosition())); // (round 190yv: from the keyboard at the control)
 }
 

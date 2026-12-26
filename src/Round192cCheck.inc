@@ -957,6 +957,19 @@
                 helixcards::showAllControls (false);
                 helixcards::showPage (*fresh, {});
                 save (*fresh, "new-osc1@150", 1.5f);
+                // the amounts at a knob, the list and the grid with a preset's modulation
+                loadPreset (9);
+                helixcards::showPage (*fresh, {});
+                for (const int source : { w::src::lfo1, w::src::macro1 + 1 })
+                    if (auto* drop = dynamic_cast<juce::DragAndDropTarget*> (control (*fresh, F (0, w::flt::freq))))
+                        drop->itemDropped ({ "helixmod:" + juce::String (source), nullptr, {} });
+                offline.dispatchPendingMessages();
+                save (*fresh, "amounts-at-the-knob");
+                helixcards::showPage (*fresh, { 2, 0, 0, 3, false, false });
+                save (*fresh, "modulation-list");
+                helixcards::showPage (*fresh, { 2, 0, 0, 3, false, true });
+                save (*fresh, "modulation-grid");
+                loadPreset (-1);
                 // the sources that play a sample, with one; the page in the longer languages
                 offline.editSong ([] (Song& s) {
                     w::HelixUserData d;
@@ -1228,7 +1241,7 @@
                 check ("12 nothing of the page before it is lost", lost.isEmpty(), lost.joinIntoString (", "));
                 // the grid: every source of a row
                 put ({ { w::cellIndex (w::tgt::filterFreq, w::src::macro1 + 6), 0.25 } }); // (macros 5 ... 8 show once one is at work)
-                helixcards::showPage (*fresh, { 2, 0, 0, 0, false });
+                helixcards::showPage (*fresh, { 2, 0, 0, 0, false, true });
                 juce::StringArray noCell;
                 for (int source = 0; source < w::allSourceCount; ++source)
                     if (! helixcards::typeInto (*fresh, w::cellIndex (w::tgt::filterFreq, source), "10"))
@@ -1238,6 +1251,211 @@
                     if (std::abs (stored (w::cellIndex (w::tgt::filterFreq, source)) - 0.1) > 1.0e-6)
                         noCell.addIfNotAlreadyThere (u8 (w::sourceName (source)) + " not set");
                 check ("12 the grid has all " + juce::String (w::allSourceCount) + " sources", noCell.isEmpty(), noCell.joinIntoString (", "));
+            }
+            // ---- 13. the modulation: the amounts at the control, the list, the grid
+            {
+                const auto rowOf = [&] (juce::Component& root, int cell) {
+                    return find (root, [id = "helixamount." + juce::String (cell)] (juce::Component& c) { return c.getComponentID() == id; });
+                };
+                const auto panelOf = [&] (juce::Component& root) { return find (root, [] (juce::Component& c) { return c.getComponentID() == "helixamounts"; }); };
+                const auto cross = [&] (juce::Component& row) { drag (row, { (float) row.getWidth() - 11.0f, (float) row.getHeight() * 0.5f }, {}); };
+                const auto same = [] (double a, double b) { return std::abs (a - b) < 1.0e-6; };
+                const auto first = [] (int row) { const auto st = w::targetSemitones (row); return st > 0.0 ? 0.5 / st : 0.5; };
+                // a source dropped on every control that can take one: its amount stands beside it, inside the page, in one step
+                juce::StringArray bad;
+                std::set<int> dropped;
+                loadPreset (-1);
+                withSample();
+                put ({ { w::unisonMode, 1.0 }, { w::monoPoly, 0.0 }, { F (0, w::flt::type), 4.0 }, { F (1, w::flt::type), 4.0 } });
+                {
+                    auto fresh = makePage();
+                    helixcards::showAllControls (true);
+                    int source = 0;
+                    for (auto v : views)
+                        for (int modulator = v.source == 0 ? 0 : 6; modulator < 7; ++modulator)
+                            for (int filterShown = 0; filterShown < (v.source == 0 && modulator == 0 ? 2 : 1); ++filterShown)
+                            {
+                                v.modulator = modulator, v.filter = filterShown;
+                                helixcards::showPage (*fresh, v);
+                                for (const auto& p : helixEngineParams())
+                                {
+                                    const auto row = w::targetOfParam (p.index);
+                                    auto* target = row >= 0 ? control (*fresh, p.index) : nullptr;
+                                    auto* drop = dynamic_cast<juce::DragAndDropTarget*> (target);
+                                    if (drop == nullptr || dropped.count (p.index) != 0)
+                                        continue;
+                                    dropped.insert (p.index);
+                                    source = (source + 1) % w::allSourceCount;
+                                    const auto cell = w::cellIndex (row, source);
+                                    put ({ { cell, 0.0 } });
+                                    const auto steps = undoSteps();
+                                    drop->itemDropped ({ "helixmod:" + juce::String (source), nullptr, {} });
+                                    offline.dispatchPendingMessages();
+                                    auto* panel = panelOf (*fresh);
+                                    auto* amount = panel != nullptr ? rowOf (*panel, cell) : nullptr;
+                                    if (! same (stored (cell), first (row)) || undoSteps() != steps + 1)
+                                        bad.add (nameOf (p.index) + ": " + juce::String (stored (cell)));
+                                    if (amount == nullptr || ! fresh->getLocalBounds().contains (panel->getBounds()) || panel->getBounds().intersects (target->getBounds()))
+                                    {
+                                        bad.add (nameOf (p.index) + (panel == nullptr ? ": no panel" : amount == nullptr ? ": no amount" : ": the panel stands at " + panel->getBounds().toString()));
+                                        continue;
+                                    }
+                                    const juce::Component::SafePointer<juce::Component> gone (amount);
+                                    cross (*amount);
+                                    offline.dispatchPendingMessages();
+                                    if (stored (cell) != 0.0 || undoSteps() != steps + 2 || rowOf (*fresh, cell) != nullptr || gone == nullptr)
+                                        bad.add (nameOf (p.index) + ": its cross");
+                                }
+                            }
+                    helixcards::showAllControls (false);
+                }
+                std::set<int> rowsDropped;
+                for (const auto index : dropped)
+                    rowsDropped.insert (w::targetOfParam (index));
+                for (const auto& p : helixEngineParams()) // (two controls can share a row: a rate in Hz and in bars)
+                    if (const auto row = w::targetOfParam (p.index); row >= 0 && rowsDropped.count (row) == 0)
+                        bad.add (nameOf (p.index) + ": no control");
+                check ("13 a source dropped on a control opens its amount there, " + juce::String ((int) dropped.size()) + " controls", bad.isEmpty() && ! dropped.empty(), bad.joinIntoString (", "));
+                // the panel's ways: the amount drawn and typed, Escape, the ring, the knob's middle, undo
+                bad.clear();
+                {
+                    loadPreset (-1);
+                    auto fresh = makePage();
+                    const auto index = w::oscIndex (0, w::osc::position), row = w::targetOfParam (index), cell = w::cellIndex (row, w::src::lfo1);
+                    auto* knob = control (*fresh, index);
+                    dynamic_cast<juce::DragAndDropTarget&> (*knob).itemDropped ({ "helixmod:" + juce::String (w::src::lfo1), nullptr, {} });
+                    offline.dispatchPendingMessages();
+                    auto* amount = rowOf (*fresh, cell);
+                    if (amount != nullptr)
+                    {
+                        drag (*amount, { 130.0f, (float) amount->getHeight() * 0.5f }, { -20.0f, 0.0f });
+                        offline.dispatchPendingMessages();
+                        if (const auto now = stored (cell); ! (now < 0.45 && now > 0.0))
+                            bad.add ("the drag gives " + juce::String (now));
+                        if (! helixcards::typeInto (*fresh, cell, "-25") || ! same (stored (cell), -0.25))
+                            bad.add ("typed: " + juce::String (stored (cell)));
+                        if (! helixcards::typeInto (*fresh, cell, "0") || rowOf (*fresh, cell) == nullptr)
+                            bad.add ("a row at 0 went away under the hand");
+                        (void) helixcards::typeInto (*fresh, cell, "40");
+                    }
+                    else
+                        bad.add ("no amount");
+                    if (auto* panel = panelOf (*fresh); panel == nullptr || ! panel->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)) || panelOf (*fresh) != nullptr)
+                        bad.add ("Escape does not close it");
+                    const auto hint = dynamic_cast<ui::HintSource&> (*knob).hintAt ({}).text;
+                    if (! hint.contains ("LFO 1 +40 %"))
+                        bad.add ("the knob's hint: " + hint);
+                    const auto middle = juce::Point<float> ((float) knob->getWidth() * 0.5f, 13.0f + (float) (knob->getHeight() - 26) * 0.5f);
+                    drag (*knob, middle, {});
+                    if (panelOf (*fresh) != nullptr)
+                        bad.add ("a click on the knob's middle opens it");
+                    drag (*knob, middle.translated (0.0f, -17.0f), {}); // (its ring is 34 px across)
+                    if (panelOf (*fresh) == nullptr)
+                        bad.add ("a click on the ring does not open it");
+                    helixcards::showPage (*fresh, { 1, 0, 0, 0, false });
+                    if (panelOf (*fresh) != nullptr)
+                        bad.add ("it stays when its knob goes");
+                    offline.undo();
+                    offline.dispatchPendingMessages();
+                    if (stored (cell) != 0.0)
+                        bad.add ("undo gives " + juce::String (stored (cell)));
+                }
+                check ("13 the amounts at a knob: drawn, typed, closed, opened by its ring, undone", bad.isEmpty(), bad.joinIntoString (", "));
+                // every target and every source through "Add a modulation": list and grid show the same, and both set it
+                bad.clear();
+                {
+                    loadPreset (-1);
+                    auto fresh = makePage();
+                    for (int target = 0; target < w::allTargetCount; ++target)
+                    {
+                        const auto source = target % w::allSourceCount, cell = w::cellIndex (target, source);
+                        put ({ { cell, 0.0 } });
+                        helixcards::showPage (*fresh, { 2, 0, 0, 0, false, false });
+                        const auto steps = undoSteps();
+                        const bool there = helixcards::addModulation (*fresh, target, source);
+                        offline.dispatchPendingMessages();
+                        const auto name = u8 (w::targetName (target)) + " / " + u8 (w::sourceName (source));
+                        if (! there || ! same (stored (cell), first (target)) || undoSteps() != steps + 1 || rowOf (*fresh, cell) == nullptr)
+                            bad.add (name + ": not in the list");
+                        const auto st = w::targetSemitones (target);
+                        if (! helixcards::typeInto (*fresh, cell, "12") || ! same (stored (cell), st > 0.0 ? 12.0 / st : 0.12))
+                            bad.add (name + ": the list sets " + juce::String (stored (cell)));
+                        helixcards::showPage (*fresh, { 2, 0, 0, 0, false, true });
+                        put ({ { w::cellIndex (0, w::src::macro1 + 7), 0.1 } }); // (the grid's columns of the macros 5 ... 8)
+                        if (rowOf (*fresh, cell) != nullptr || ! helixcards::typeInto (*fresh, cell, "6") || ! same (stored (cell), st > 0.0 ? 6.0 / st : 0.06))
+                            bad.add (name + ": the grid sets " + juce::String (stored (cell)));
+                    }
+                }
+                check ("13 every target and every source, in the list and in the grid", bad.isEmpty(), bad.joinIntoString (", "));
+                // a macro's hint names all that it moves
+                {
+                    loadPreset (-1);
+                    put ({ { w::cellIndex (w::tgt::filterFreq, w::src::macro1), 0.3 }, { w::cellIndex (w::tgt::oscPos, w::src::macro1), 0.2 }, { w::cellIndex (w::tgt::pitch, w::src::macro1), 0.25 } });
+                    auto fresh = makePage();
+                    auto* knob = control (*fresh, w::macroIndex (0));
+                    auto* hinted = dynamic_cast<ui::HintSource*> (knob);
+                    const auto hint = hinted != nullptr ? hinted->hintAt ({}).text : juce::String();
+                    check ("13 a macro's hint names all its targets", knob != nullptr && knob->getTitle() == "3 targets" && hint.contains ("Osc 1 Pos, Filter 1 Freq, Pitch"), hint);
+                }
+                // no text cut in the languages: the grid, and the amounts at a knob
+                {
+                    juce::StringArray cut;
+                    for (const auto& language : i18n::languages())
+                    {
+                        i18n::apply (language.id);
+                        auto fresh = makePage();
+                        fresh->setVisible (true);
+                        helixcards::showPage (*fresh, {});
+                        if (auto* drop = dynamic_cast<juce::DragAndDropTarget*> (control (*fresh, F (0, w::flt::freq))))
+                            drop->itemDropped ({ "helixmod:" + juce::String (w::src::pitchBend), nullptr, {} });
+                        offline.dispatchPendingMessages();
+                        if (panelOf (*fresh) == nullptr)
+                            cut.add (juce::String (language.id) + " no panel");
+                        for (int i = 0; i < 2; ++i)
+                        {
+                            for (const auto& c : textfit::paintedCuts (*fresh))
+                                cut.addIfNotAlreadyThere (juce::String (language.id) + " " + c.text);
+                            helixcards::showPage (*fresh, { 2, 0, 0, 0, false, true });
+                        }
+                    }
+                    i18n::apply ("en");
+                    check ("13 the amounts and the grid: no text is cut in any language", cut.isEmpty(), cut.joinIntoString (", "));
+                }
+                // a screen reader: every control has a name, a knob its value
+                {
+                    loadPreset (-1);
+                    withSample();
+                    juce::Component window;
+                    std::unique_ptr<juce::Component> fresh = makePage();
+                    window.setSize (fresh->getWidth(), fresh->getHeight());
+                    window.addAndMakeVisible (*fresh);
+                    window.addToDesktop (juce::ComponentPeer::windowIsTemporary);
+                    window.setVisible (true);
+                    juce::StringArray nameless;
+                    int read = 0;
+                    std::function<void (juce::Component&)> walk = [&] (juce::Component& c) {
+                        for (auto* child : c.getChildren())
+                            if (child->isVisible())
+                            {
+                                if (child->getComponentID().startsWith ("helix") && child->getComponentID() != "helixpreset" && child->getComponentID() != "helixamounts")
+                                {
+                                    ++read;
+                                    auto* h = child->getAccessibilityHandler();
+                                    if (h == nullptr || h->getTitle().trim().isEmpty() || (child->getComponentID().startsWith ("helix.") && (h->getValueInterface() == nullptr || h->getValueInterface()->getCurrentValueAsString().isEmpty())))
+                                        nameless.addIfNotAlreadyThere (child->getComponentID());
+                                }
+                                walk (*child);
+                            }
+                    };
+                    for (const auto& v : views)
+                    {
+                        helixcards::showPage (*fresh, v);
+                        walk (*fresh);
+                    }
+                    window.removeFromDesktop();
+                    window.removeChildComponent (fresh.get());
+                    check ("13 a screen reader has a name for every control", nameless.isEmpty() && read > 200, juce::String (read) + " controls, without: " + nameless.joinIntoString (", "));
+                }
             }
             // the dots of the filter picture, whole at both ends
             {
@@ -1352,7 +1570,7 @@
                     const auto p = themes::derivePalette (theme.accent, theme.background);
                     const auto lit = themes::buttonLook (p, themes::ButtonKind::secondary, true, 0.0, false, true);
                     for (const auto& [what, ink, ground] : { std::tuple<const char*, std::uint32_t, std::uint32_t> { "text on a panel", p.textPrimary, p.bg2 }, { "quiet text on a panel", p.textSecondary, p.bg2 },
-                                                             { "text in a box", p.textPrimary, p.bg1 }, { "quiet text in a picture", p.textSecondary, p.bg0 }, { "text on a chosen row", p.textPrimary, p.border },
+                                                             { "text in a box", p.textPrimary, p.bg1 }, { "quiet text in a picture", p.textSecondary, p.bg0 }, { "quiet text beside the panels", p.textSecondary, p.bg1 }, { "text on a chosen row", p.textPrimary, p.border },
                                                              { "a lit button's text", lit.content, lit.fill } })
                         if (const auto ratio = themes::contrastRatio (ink, ground); ratio < 4.5)
                             weak.add (juce::String (theme.name) + ": " + what + " " + juce::String (ratio, 2));
