@@ -397,7 +397,7 @@ TEST (host192a_what_does_not_fit_a_block_comes_with_the_next)
 
 TEST (host192a_late_plugins_share_the_time_until_the_block_is_due)
 {
-    using namespace livedeadline;
+    using namespace lynx::livedeadline;
     constexpr double block64 = 1000.0 * 64 / 48000.0, block512 = 1000.0 * 512 / 48000.0;
     const auto same = [] (double a, double b) { return std::abs (a - b) < 1.0e-9; };
     CHECK (same (callbackMs (block64), 5.0) && same (callbackMs (block512), 16.0));
