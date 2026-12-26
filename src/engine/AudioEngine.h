@@ -2348,6 +2348,10 @@ private:
     std::array<std::atomic<double>, 256> takeWrapTo {}; // ... and the tick each of them went to (round 192e: the region can move)
     std::atomic<int> takeWrapCount { 0 };
     void noteTakeWrap (double to) noexcept; // audio thread
+    // round 192e: a jump the user (or a marker) made in a punch or pre-roll take: kept as a wrap, so that what came in after it is
+    // placed where it was played. Other takes stay one clip, as they were.
+    void noteTakeJump (double to) noexcept; // audio thread, before the position changes
+    std::atomic<bool> takeNotesJumps { false }, takeJumped { false };
     mutable std::vector<int> liveTakeTracks;         // the Playlist tracks the open takes will land on (round 177d)
     double takeSampleRate = 44100.0;
     double takeTicksPerSample = 0.0;

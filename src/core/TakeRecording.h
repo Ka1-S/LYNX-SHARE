@@ -86,6 +86,8 @@ std::vector<Part> loopPasses (const Placement& p, std::int64_t loopStart, std::i
 // playhead that waits for the end of the recording): wrap k went back to `landed[k]`, the loop's start at that moment. The
 // first part is the take from its start on, whatever lies before the region now.
 std::vector<Part> movedLoopPasses (const Placement& p, const std::vector<double>& wraps, const std::vector<double>& landed, std::int64_t minimum = 0);
+// What of these parts lies in the range (round 192e: a punch or pre-roll take the user jumped in: movedLoopPasses with the jumps).
+std::vector<Part> within (const std::vector<Part>& parts, const PunchRange& range);
 
 // The Playlist track a take recorded through mixer insert `insert` goes to: the first audio track linked to that insert
 // (Playlist track mode "audio", REA round 146a) that is free over [start, end); else a new track after the last one

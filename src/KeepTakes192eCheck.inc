@@ -182,19 +182,19 @@ bool keepTakes192e (const juce::File& report, const juce::String& shots)
     std::vector<Plan> plans;
     const auto add = [&] (const char* name, Want want, double from, double bars) -> Plan& { plans.push_back ({ name, want, from, bars }); return plans.back(); };
     {
-        auto& p = add ("a loop region ahead, stopped before it", Want::offer, 0, 3);
+        auto& p = add ("a loop region ahead, stopped before it", Want::clip, 0, 3);
         p.loopStart = 4, p.loopEnd = 6;
     }
     {
-        auto& p = add ("a loop region ahead, the device stops before it", Want::offer, 0, 2);
+        auto& p = add ("a loop region ahead, the device stops before it", Want::clip, 0, 2);
         p.loopStart = 4, p.loopEnd = 6, p.deviceStops = true;
     }
     {
-        auto& p = add ("a loop region ahead, only silence came in", Want::offer, 0, 2);
+        auto& p = add ("a loop region ahead, only silence came in", Want::clip, 0, 2);
         p.loopStart = 4, p.loopEnd = 6, p.silent = true;
     }
     {
-        auto& p = add ("a loop region ahead, recorded in Pattern mode, stopped in Song mode", Want::offer, 0, 2);
+        auto& p = add ("a loop region ahead, recorded in Pattern mode, stopped in Song mode", Want::clip, 0, 2);
         p.loopStart = 4, p.loopEnd = 6, p.pattern = true;
     }
     {
@@ -206,12 +206,16 @@ bool keepTakes192e (const juce::File& report, const juce::String& shots)
         p.preRoll = 2;
     }
     {
-        auto& p = add ("punch in and out, a jump from the pre-roll to the punch-in", Want::offer, 0, 2.5);
+        auto& p = add ("punch in and out, a jump from the pre-roll to the punch-in", Want::clip, 0, 2.5);
         p.loopStart = 4, p.loopEnd = 6, p.punch = true, p.preRoll = 4, p.jumpAfter = 0.5, p.jumpTo = 4;
     }
     {
-        auto& p = add ("a pre-roll without punch, a jump to where it ends", Want::offer, 4, 2.5);
+        auto& p = add ("a pre-roll without punch, a jump to where it ends", Want::clip, 4, 2.5);
         p.preRoll = 4, p.jumpAfter = 0.5, p.jumpTo = 4;
+    }
+    {
+        auto& p = add ("punch in and out, a jump back to the punch-in: both passes", Want::clip, 0, 5);
+        p.loopStart = 4, p.loopEnd = 6, p.punch = true, p.preRoll = 1, p.jumpAfter = 2.0, p.jumpTo = 4;
     }
     {
         auto& p = add ("punch out alone, started behind it", Want::offer, 7, 1);

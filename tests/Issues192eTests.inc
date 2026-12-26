@@ -334,6 +334,28 @@ TEST (round192e_passes_of_a_take_whose_loop_moved)
     CHECK (takes::movedLoopPasses (plain, { 1000.0, 2850.0 }, { 1000.0, 1000.0 }, 240).size() == 2);
 }
 
+// A jump in a punch take: what was played in the range after it is kept, at its place
+TEST (round192e_a_jump_into_the_punch_range)
+{
+    using namespace lynx;
+    // punch 4000-6000; from 1000, after 500 ticks a jump to 4500, 800 ticks recorded there; latency 25 ticks
+    const auto place = takes::place (1000.0, 1325.0, 0.04, 625);
+    CHECK (takes::punch (place, { { 4000, 6000 } }).empty()); // (without the jump: nothing, the take was lost)
+    const auto once = takes::within (takes::movedLoopPasses (place, { 500.0 }, { 4500.0 }), { 4000, 6000 });
+    CHECK (once.size() == 1);
+    if (once.size() == 1)
+        CHECK (once[0].start == 4500 && once[0].length == 800 && once[0].offset == 525);
+    // back to the punch-in: both passes, each cut at the range
+    const auto twice = takes::within (takes::movedLoopPasses (takes::place (3000.0, 3500.0, 0.04, 0), { 2000.0 }, { 3500.0 }), { 4000, 6000 });
+    CHECK (twice.size() == 2);
+    if (twice.size() == 2)
+    {
+        CHECK (twice[0].start == 4000 && twice[0].length == 1000 && twice[0].offset == 1000);
+        CHECK (twice[1].start == 4000 && twice[1].length == 1000 && twice[1].offset == 2500);
+    }
+    CHECK (takes::within (once, { 0, 4000 }).empty());
+}
+
 // Issue #294: the Master and return rows show something whenever their switch is on (the choice of rows is the user's, saved
 // for every song: the Master hidden in a song with returns left nothing in a song without)
 TEST (issue294_mixer_rows_are_never_empty)

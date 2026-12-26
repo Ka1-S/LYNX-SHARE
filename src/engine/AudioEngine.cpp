@@ -1885,6 +1885,7 @@ void AudioEngine::startPlayback()
 
     // pre-roll and punch (round 163): playback starts before the range the take keeps; post-roll stops it after
     activePunch.reset();
+    takeNotesJumps.store (false);
     punchStopAt = -1;
     auto startAt = (std::int64_t) transport.positionTicks.load();
     if (audioArmed && recordOptions.recordAudio)
@@ -1908,6 +1909,7 @@ void AudioEngine::startPlayback()
         if (punching || pre > 0)
         {
             activePunch = PunchRange { in, out };
+            takeNotesJumps.store (true);
             if (ends.stopsAtOut)
                 punchStopAt = out + (recordOptions.postRollSeconds >= 0.0 ? secondsOn (out, recordOptions.postRollSeconds)
                                      : recordOptions.postRollBars > 0 ? countInLength (song, recordOptions.postRollBars, out) : 0);
@@ -2685,6 +2687,15 @@ void AudioEngine::noteTakeWrap (double to) noexcept
     }
 }
 
+void AudioEngine::noteTakeJump (double to) noexcept
+{
+    if (! takeNotesJumps.load (std::memory_order_relaxed) || ! transport.playing.load (std::memory_order_relaxed)
+        || takeFrames.load (std::memory_order_relaxed) <= 0)
+        return;
+    noteTakeWrap (to);
+    takeJumped.store (true, std::memory_order_relaxed);
+}
+
 void AudioEngine::noteTakeRegion()
 {
     const auto region = song.loopPlays() ? std::pair { song.loopStart, song.loopEnd } : std::pair<std::int64_t, std::int64_t> { 0, 0 };
@@ -2899,7 +2910,7 @@ AudioEngine::LiveRecording AudioEngine::liveRecording() const
     if (! openTakes.empty() && startTick >= 0.0 && frames > 0)
     {
         const auto wraps = takeWrapCount.load();
-        const auto lastWrap = song.mode == PlayMode::song && (song.loopPlays() || takeRegionMoved) && wraps > 0 ? (std::int64_t) takeWraps[(std::size_t) wraps - 1].load() : -1;
+        const auto lastWrap = song.mode == PlayMode::song && (song.loopPlays() || takeRegionMoved || takeJumped.load()) && wraps > 0 ? (std::int64_t) takeWraps[(std::size_t) wraps - 1].load() : -1;
         const auto landed = lastWrap >= 0 ? (std::int64_t) std::llround (takeWrapTo[(std::size_t) wraps - 1].load()) : song.loopStart;
         const auto span = liverec::audioSpan (startTick, frames, takeTicksPerSample, takeLatency, lastWrap, landed);
         if (liveTakeTracks.size() != openTakes.size())
@@ -3414,6 +3425,7 @@ void AudioEngine::startAudioTake()
     takeTicks.store (0.0);
     takeWrapCount.store (0);
     takeRegionMoved = false;
+    takeJumped.store (false);
     lostFrames = 0;
     journalsWritten = false;
     openTakes = made;
@@ -3591,6 +3603,7 @@ void AudioEngine::finishAudioTake()
         device != kept.end() && std::all_of (kept.begin(), kept.end(), silentInput))
         notify (InputIssue::silentTake, (*device)->track);
 
+    const auto jumped = takeJumped.exchange (false);
     // what came into the interface corresponds to what was heard one latency earlier; the clip lands on that
     // song position to the sample (round 163: sub-tick rest in the source offset)
     // Round 190ub (issue #371): each take by its own latency (Take::latency): a take of the device input gets the recording
@@ -3598,13 +3611,17 @@ void AudioEngine::finishAudioTake()
     auto partsFor = [&] (int latency) {
         const auto placement = takes::place (startTick, ticks, takeTicksPerSample, latency);
         if (keepPunch.has_value()) // pre-roll / punch in-out: only the range (the rest stays in the file)
-            return takes::punch (placement, { *keepPunch });
+            return jumped ? takes::within (takes::movedLoopPasses (placement, wraps, landed), *keepPunch) : takes::punch (placement, { *keepPunch });
         if (takeRegionMoved && song.mode == PlayMode::song && (! wraps.empty() || song.loopPlays()))
             return takes::movedLoopPasses (placement, wraps, landed, recordOptions.lastLoopPassPlays ? ppq / 4 : 0);
         if (song.mode == PlayMode::song && song.loopPlays())
+        {
             // one part per pass of the loop; FL keeps a pass of any length (REA round 177c: a 1-tick pass got its own track),
-            // round 163's option drops one a 1/16 note long or less
-            return takes::loopPasses (placement, song.loopStart, song.loopEnd, recordOptions.lastLoopPassPlays ? ppq / 4 : 0, wraps);
+            // round 163's option drops one a 1/16 note long or less. Round 192e: stopped before playback reached the region, it is
+            // one clip where it was played (it had none, and its file was deleted)
+            auto parts = takes::loopPasses (placement, song.loopStart, song.loopEnd, recordOptions.lastLoopPassPlays ? ppq / 4 : 0, wraps);
+            return parts.empty() ? takes::punch (placement, {}) : parts;
+        }
         if (recordOptions.recordingMarkers && song.mode == PlayMode::song)
             return takes::punch (placement, punchRanges (song.markers())); // FL's "Enable recording markers"
         return takes::punch (placement, {});
@@ -11096,6 +11113,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
         if (transport.rewindRequested.exchange (false))
         {
             rtPatternPass = 0; // (the new position is one in the pattern as it is now)
+            noteTakeJump (0.0);
             transport.positionTicks.store (0.0);
             transport.userJumps.fetch_add (1, std::memory_order_relaxed);
             if (transport.resetPluginsOnTransport.load (std::memory_order_relaxed))
@@ -11105,6 +11123,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
         if (const auto target = transport.seekRequest.exchange (-1.0); target >= 0.0)
         {
             rtPatternPass = 0;
+            noteTakeJump (target);
             transport.positionTicks.store (target);
             transport.userJumps.fetch_add (1, std::memory_order_relaxed);
             if (transport.resetPluginsOnTransport.load (std::memory_order_relaxed))
@@ -11488,6 +11507,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             if (pendingDue && transportReached (position, pendingAt))
             {
                 position = transport.pendingJumpTo.load (std::memory_order_relaxed);
+                noteTakeJump (position);
                 transport.pendingJumpAt.store (-1.0, std::memory_order_relaxed);
                 markerEvents.fetch_add (1, std::memory_order_relaxed);
                 transport.userJumps.fetch_add (1, std::memory_order_relaxed);
@@ -11514,6 +11534,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                     transport.playing.store (false, std::memory_order_relaxed); // the rest of the block plays stopped
                 }
                 position = (double) markerJump->to;
+                noteTakeJump (position);
                 transport.userJumps.fetch_add (1, std::memory_order_relaxed);
             }
             else if (looping && transportReached (position, loopEnd))

@@ -153,6 +153,18 @@ std::vector<Part> movedLoopPasses (const Placement& p, const std::vector<double>
     return out;
 }
 
+std::vector<Part> within (const std::vector<Part>& parts, const PunchRange& range)
+{
+    std::vector<Part> out;
+    for (const auto& p : parts)
+    {
+        const auto from = std::max (p.start, range.in), to = std::min (p.start + p.length, range.out);
+        if (to > from)
+            out.push_back ({ from, to - from, p.offset + (from - p.start), p.offsetFraction });
+    }
+    return out;
+}
+
 int playbackInsert (const Song& song, int recordedOn, RecordSource point)
 {
     const auto inserts = (int) song.mixer.size();
