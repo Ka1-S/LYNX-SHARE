@@ -1766,6 +1766,9 @@ private:
     // position requests (Rewind, a seek), so the self-test can make the UI's start land exactly there; nullptr otherwise
     std::atomic<void (*) (void*)> afterPositionRequests { nullptr };
     void* afterPositionRequestsContext = nullptr;
+    // (round 192a, the same test only; message thread) in startRealtimeBounce, when the rack is silent and the song is about
+    // to start: the start waits for the block before it to end, so a test can hold a block open only from here on
+    std::function<void()> beforeBounceStarts;
     // Round 192a (the same self-test): called on the audio thread inside a part of a device block, so that a stop or a start
     // of the UI can be made to land exactly there; nullptr otherwise. 1: the callback has just read whether the song plays;
     // 2: the rack is about to render the part. (the context is set before the function)

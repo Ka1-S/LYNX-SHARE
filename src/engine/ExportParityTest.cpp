@@ -15,7 +15,8 @@
 // Round 190hn: the playback check again with the start (startRealtimeBounce's seek and play) landing inside a device
 // callback, right after that callback took the position requests (AudioEngine::afterPositionRequests): the start must
 // still play from its position in the first block, not one block late (the macOS release self-test of 0.1.29 found the
-// real-time export one block late: "best lag 441").
+// real-time export one block late: "best lag 441"). (round 192a: the block is held open from the start's own
+// seek on, AudioEngine::beforeBounceStarts; what comes before that waits for the callback.)
 
 #include "core/Braid.h"
 #include "core/EdisonFx.h"
@@ -947,9 +948,13 @@ juce::String AudioEngine::exportParitySelfTest (const std::function<void (const 
         {
             live.afterPositionRequestsContext = &race;
             live.afterPositionRequests.store (&StartRace::hook, std::memory_order_release);
-            race.armed = true;
-            if (! race.entered.wait (5000))
-                notes.add ("the start race's callback did not come");
+            // (armed once the start has waited for the block before it and emptied the rack: a block held open sooner
+            // would keep that wait from ending; round 192a)
+            live.beforeBounceStarts = [&race, &errors] {
+                race.armed = true;
+                if (! race.entered.wait (5000))
+                    errors.add ("the start race's callback did not come");
+            };
         }
         const auto started = live.startRealtimeBounce (0.0);
         race.go.signal();

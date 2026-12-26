@@ -11939,6 +11939,8 @@ juce::String AudioEngine::startRealtimeBounce (double startTick)
     // ... and what still rings (echoes, reverbs, released notes) ends too: the file starts as an offline export's does
     if (! startFromSilence (until))
         return notStarted();
+    if (beforeBounceStarts) // (a test)
+        beforeBounceStarts();
     bounceReturnTick = transport.positionTicks.load();
     bounceRestoreMode = song.mode != PlayMode::song;
     if (bounceRestoreMode)
