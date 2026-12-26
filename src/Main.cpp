@@ -4970,6 +4970,19 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round192flong"))
+        {
+            // LYNX --round192flong report.txt [layers] (round 192f: the same window on a 4 minute lead with 8 layers, each
+            // message timed; Linux): src/VocalAlignLong192fCheck.inc
+            juce::String log;
+            const auto i = args.indexOf ("--round192flong");
+            const auto layers = i + 2 < args.size() ? args[i + 2].getIntValue() : 0;
+            const auto result = round192fLong (log, layers > 0 ? layers : 8);
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round192flong=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round190xvtest"))
         {
             // LYNX --round190xvtest report.txt [shot prefix] (round 190xv, 0.1.35 NOTES-SWEEP: the opt-in session counter,
@@ -28636,6 +28649,7 @@ private:
 #include "Round190xvCheck.inc" // round 190xv: 0.1.35 NOTES-SWEEP, the opt-in session counter, CPU buffer hint, Master M / LRA
 #include "ClipTools190xyCheck.inc" // round 190xy: issue #367, the audio clip tools Tame sibilance / Level the clip
 #include "VocalAlign192fCheck.inc" // round 192f: issue #550, Align to a lead vocal
+#include "VocalAlignLong192fCheck.inc"
 #include "Round190y9Check.inc" // round 190y9: FL interop part 2 (the Playlist's wheel gestures in the Pattern layout)
 #include "Issue512Check.inc" // issue #512 (round 190yw): the PipeWire buffer size kept across a restart
 #include "Round190yaCheck.inc" // round 190ya: issue #289, the N-channel Master, the fold-down, the Surround Panner
