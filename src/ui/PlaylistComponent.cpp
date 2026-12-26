@@ -26,6 +26,7 @@
 #include "ui/AraMenu.h"
 #include "ui/TempoDetectionDialog.h"
 #include "ui/ClipToolsDialog.h"
+#include "ui/VocalAlignDialog.h"
 #include "ui/ClipGridComponent.h"
 #include "ui/CleanVoiceMenu.h"
 #include "ui/FlMods.h"
@@ -15550,6 +15551,9 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
                   [this, index] { ui::cliptoolsdlg::open (engine, index, ui::cliptoolsdlg::Tool::sibilance, [this] { repaint(); }); });
     menu.addItem (tr ("Level the clip..."), ui::cliptoolsdlg::canUse (engine, index), false,
                   [this, index] { ui::cliptoolsdlg::open (engine, index, ui::cliptoolsdlg::Tool::level, [this] { repaint(); }); });
+    // round 192f (#550, ui/VocalAlignDialog): the selected clips' timing onto a lead vocal on another track
+    menu.addItem (tr ("Align to a lead vocal..."), ui::vocalaligndlg::canUse (engine, targets), false,
+                  [this, targets] { ui::vocalaligndlg::open (engine, targets, [this] { repaint(); }); });
     // round 190kc: Live's Extract Groove on an Arrangement audio clip (its attacks' timing and levels; Clip-launch layout)
     if (layoutstyle::current() == layoutstyle::Style::clipLaunch && sample != nullptr)
         menu.addItem (tr ("Extract Groove(s)"), [this, index, sample, name = juce::File (path).getFileNameWithoutExtension().toStdString()] {

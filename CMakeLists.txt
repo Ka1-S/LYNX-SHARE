@@ -932,6 +932,7 @@ if(LYNX_BUILD_APP)
         src/ui/SmartJob.cpp
         src/ui/SlicePreview.cpp
         src/ui/ClipToolsDialog.cpp
+        src/ui/VocalAlignDialog.cpp
         src/ui/LoopStarterWindow.cpp
         src/ui/SimpleWorkflow.cpp
         src/ui/LoopInfo.cpp

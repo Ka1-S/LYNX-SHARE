@@ -316,5 +316,8 @@ inline constexpr const char* englishDisplay =
     "\042@knob caption: Modulator\042 = \042Mod\042\n"
     "\042@knob caption: Carrier\042 = \042Car\042\n"
     "\042@knob caption: Retrig\042 = \042Rtg\042\n"
+    "\n"
+    "// round 192f: \042After\042 beside \042Before\042 (the key \042After\042 alone is the clip grid's \042after N bars\042 in the other languages)\n"
+    "\042After (the aligned version)\042 = \042After\042\n"
     "";
 } // namespace lynx::i18n::data

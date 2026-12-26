@@ -457,9 +457,54 @@ Map align (const std::vector<float>& guide, const std::vector<float>& take, doub
     for (auto k = G.pad; k < n - G.pad; ++k)
     {
         const auto g = (double) (k - G.pad) * hopSeconds;
-        map.points.emplace_back (g, g + 0.5 * (ahead[k] + back[k]) * hopSeconds * strength);
+        const auto off = 0.5 * (ahead[k] + back[k]) * strength;
+        map.points.emplace_back (g, g + off * hopSeconds);
+        const auto at = std::lround ((double) k + off);
+        map.loud.push_back (at >= 0 && at < (long) m ? (float) std::clamp (T.level[(std::size_t) at], 0.0, 1.0) : 0.0f);
     }
     return map;
+}
+
+double lateness (const Map& map)
+{
+    std::vector<std::pair<double, double>> offsets; // (offset, weight)
+    double all = 0.0;
+    for (std::size_t k = 0; k < map.points.size(); ++k)
+    {
+        const auto l = k < map.loud.size() ? (double) map.loud[k] : 1.0;
+        if (const auto w = l * l; w > 0.0)
+        {
+            offsets.emplace_back (map.points[k].second - map.points[k].first, w);
+            all += w;
+        }
+    }
+    std::sort (offsets.begin(), offsets.end());
+    double sum = 0.0;
+    for (const auto& [offset, w] : offsets)
+        if (sum += w; sum >= 0.5 * all)
+            return offset;
+    return 0.0;
+}
+
+Map shaped (const Map& map, const Shape& shape)
+{
+    auto out = map;
+    const auto late = lateness (map), share = std::clamp (shape.tightness, 0.0, 1.0);
+    const auto up = std::max (1.0, shape.maxRate) - 1.0, down = 1.0 - 1.0 / std::max (1.0, shape.maxRate);
+    for (auto& [g, t] : out.points)
+    {
+        auto off = late + (t - g - late) * share;
+        if (shape.most > 0.0)
+            off = std::clamp (off, -shape.most, shape.most);
+        // a kept range has offset 0; beside it the offset grows no faster than the speed limit allows
+        for (const auto& [a, b] : shape.keep)
+        {
+            const auto after = std::max (0.0, g - b), before = std::max (0.0, a - g);
+            off = std::clamp (off, -(after * down + before * up), after * up + before * down);
+        }
+        t = g + off;
+    }
+    return out;
 }
 
 Map simplified (const Map& map, double tolerance)

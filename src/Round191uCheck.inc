@@ -484,7 +484,7 @@
             check ("e1 FL-exact menus: no LYNX SHARE sections", ! oldTools.contains ("# LYNX SHARE") && ! oldOptions.contains ("# LYNX SHARE"));
             juce::StringArray fl (tools), flOld (oldTools);
             fl.removeRange (at, fl.size() - at);
-            for (const auto* own : { "Modulators...", "Analyze sample...", "Get audio from a link..." })
+            for (const auto* own : { "Modulators...", "Analyze sample...", "Get audio from a link...", "Align to a lead vocal..." })
                 for (int i = flOld.size(); --i >= 0;)
                     if (flOld[i].startsWith (tr (own)))
                         flOld.remove (i);

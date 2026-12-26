@@ -153,6 +153,7 @@ TEST (discover191u_palette_words)
     CHECK (synonymsFor ("Detached").find ("pop out") != std::string::npos && synonymsFor ("Detached").find ("float") != std::string::npos);
     CHECK (synonymsFor ("LYNX Tune").find ("auto-tune") != std::string::npos);
     CHECK (synonymsFor ("Facet EQ").find ("pro-q") != std::string::npos);
+    CHECK (synonymsFor ("Align to a lead vocal...").find ("tighten vocals") != std::string::npos); // (round 192f)
     CHECK (synonymsFor ("Metronome").empty());
     // a row found by its `also` words, after the rows that match by name
     std::vector<Entry> rows (2);

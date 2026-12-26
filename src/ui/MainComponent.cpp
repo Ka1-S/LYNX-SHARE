@@ -240,6 +240,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/TrackStates.h"
 #include "core/RackSelection190ta.h" // round 190ta: FL's Channel rack menu items on the selected channels
 #include "ui/LynxWindows.h"     // issue #232 stage 2 (round 190nz)
+#include "ui/VocalAlignDialog.h" // round 192f (#550)
 #include "ui/WindowClipboard.h"
 #include "core/SafeNumbers.h"
 #include "ui/ProjectFilesWindow.h" // round 191k-B (191h D4): File › Project files...
@@ -15502,6 +15503,9 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             // round 190vj (LYNX's own, 0.1.34 block C): tempo, key, Camelot, length and loudness of a file, and audio from a link
             to.addItem (tr ("Analyze sample...") + shortcutText ("tools.analyseSample"), [this] { openAnalyseSample ({}); });
             to.addItem (tr ("Get audio from a link..."), [this] { analysesample::openForLink (engine); });
+            // round 192f (#550): the clips selected in the Playlist onto a lead vocal
+            to.addItem (tr ("Align to a lead vocal..."), ui::vocalaligndlg::canUse (engine, playlist.getSelectedClips()), false,
+                        [this] { ui::vocalaligndlg::open (engine, playlist.getSelectedClips(), [this] { playlist.repaint(); }); });
         };
         if (discover::flExactMenus())
             addLynxTools (menu);

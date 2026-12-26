@@ -1,0 +1,339 @@
+    // Round 192f (issue #550): "Align to a lead vocal..." (core/VocalAlign.h, ui/VocalAlignDialog). Included in the app class
+    // of Main.cpp; --round192ftest <report> [<shot prefix>] and --selftest "round192f". No audio device, no network; the
+    // voices are made here, written to the temp folder and removed.
+    //  1. the clip menu has the item after Level the clip...;
+    //  2. the window picks the lead, aligns at once on a worker and says per layer what it does;
+    //  3. Listen plays the song with either version and leaves the song exactly as it was, without an undo step;
+    //  4. a marked part keeps its own timing; Tightness 0 % moves words less than 100 %;
+    //  5. Apply writes warp markers, one undo step takes everything back;
+    //  6. a live session: Listen is off, clips changed by others are measured again;
+    //  7. with LYNX_VALIGN_VOICES=<folder> and shots: pictures with real voices. Shots in five languages at three sizes.
+    juce::String round192fCheck (juce::String& log, const juce::String& shots = {})
+    {
+        using namespace lynx;
+        juce::String result = "OK";
+        const auto check = [&] (const juce::String& what, bool ok, const juce::String& detail = {}) {
+            log << (ok ? "ok   " : "FAIL ") << what << (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()) << "\n";
+            if (! ok && result == "OK")
+                result = "ERROR " + what;
+        };
+#if ! (JUCE_LINUX || JUCE_WINDOWS)
+        log << "skipped on this platform (as round190xy)\n";
+        juce::ignoreUnused (check, shots);
+        return result;
+#else
+        const auto shot = [&shots] (juce::Component& c, const juce::String& name) {
+            if (shots.isNotEmpty())
+                savePng (lynx::shot::snapshot (c), shots + "-" + name + ".png");
+        };
+        const bool hadLook = &juce::LookAndFeel::getDefaultLookAndFeel() == &lookAndFeel;
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        const auto layoutBefore = layoutstyle::current();
+        layoutstyle::setCurrent (layoutstyle::Style::pattern);
+
+        // a sung line: syllables of a pulse train through two resonances that differ per syllable, some with a hiss first
+        const double rate = 44100.0, seconds = 16.0;
+        struct Syllable { double at, length, f1, f2, level; bool hiss; };
+        std::vector<Syllable> line;
+        {
+            juce::Random r (192);
+            for (double t = 0.6; t < 14.8;)
+            {
+                for (int k = 0, n = 5 + r.nextInt (4); k < n && t < 14.8; ++k)
+                {
+                    const auto length = 0.14 + 0.26 * r.nextDouble();
+                    line.push_back ({ t, length, 300.0 + 500.0 * r.nextDouble(), 900.0 + 1500.0 * r.nextDouble(), 0.4 + 0.6 * r.nextDouble(), r.nextInt (3) == 0 });
+                    t += length + 0.03 + 0.10 * r.nextDouble();
+                }
+                t += 0.45 + 0.4 * r.nextDouble();
+            }
+        }
+        std::vector<juce::File> files;
+        const auto sing = [&] (double hz, const std::function<double (double)>& timing, int seed) {
+            juce::AudioBuffer<float> buffer (1, (int) (rate * seconds));
+            buffer.clear();
+            juce::Random noise (seed);
+            for (const auto& s : line)
+            {
+                const auto from = timing (s.at), to = timing (s.at + s.length);
+                double phase = 0.0, a1 = 0.0, a2 = 0.0, b1 = 0.0, b2 = 0.0;
+                const auto w1 = juce::MathConstants<double>::twoPi * s.f1 / rate, w2 = juce::MathConstants<double>::twoPi * s.f2 / rate;
+                constexpr double r1 = 0.985, r2 = 0.975;
+                for (int i = std::max (0, (int) (from * rate)); i < std::min (buffer.getNumSamples(), (int) (to * rate)); ++i)
+                {
+                    const auto t = i / rate - from;
+                    phase += hz * (1.0 + 0.01 * std::sin (34.0 * t)) / rate;
+                    const auto pulse = phase >= 1.0 ? 1.0 : 0.0;
+                    phase -= std::floor (phase);
+                    const auto hiss = s.hiss && t < 0.06;
+                    const auto in = hiss ? 0.0 : pulse;
+                    const auto y1 = in + 2.0 * r1 * std::cos (w1) * a1 - r1 * r1 * a2, y2 = in + 2.0 * r2 * std::cos (w2) * b1 - r2 * r2 * b2;
+                    a2 = a1; a1 = y1; b2 = b1; b1 = y2;
+                    const auto edge = std::min ({ 1.0, t / 0.012, (to - from - t) / 0.04 });
+                    buffer.addSample (0, i, (float) (std::max (0.0, edge) * s.level * (hiss ? 0.10 * (noise.nextDouble() - 0.5) : 0.05 * (y1 + 0.6 * y2))));
+                }
+            }
+            files.push_back (juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx-192f-voice", ".wav", false));
+            juce::WavAudioFormat format;
+            if (auto out = std::unique_ptr<juce::AudioFormatWriter> (format.createWriterFor (files.back().createOutputStream().release(), rate, 1, 24, {}, 0)))
+                out->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
+        };
+        sing (220.0, [] (double t) { return t; }, 1);
+        sing (221.5, [] (double t) { return t + 0.09 + 0.05 * std::sin (1.1 * t); }, 2);
+        sing (277.0, [] (double t) { return t + 0.06 * std::sin (0.8 * t + 1.0); }, 3);
+        sing (330.0, [] (double t) { return t - 0.05 + 0.04 * std::sin (1.7 * t); }, 4);
+
+        AudioEngine eng (false);
+        {
+            auto song = Song::makeDefault();
+            const char* names[] { "Lead vocal", "Double", "Harmony high", "Harmony low", "Ad-lib (reversed)" };
+            song.playlistTracks.resize (std::max<std::size_t> (song.playlistTracks.size(), 6));
+            for (int k = 0; k < 5; ++k)
+            {
+                song.channels.push_back ({});
+                auto& ch = song.channels.back();
+                ch.name = names[k];
+                ch.instrument = InstrumentKind::audioClip;
+                ch.samplePath = files[(std::size_t) std::min (k, 3)].getFullPathName().toStdString();
+                ch.sampler.reverse = k == 4;
+                Clip c;
+                c.kind = ClipKind::audio;
+                c.channel = (int) song.channels.size() - 1;
+                c.track = k;
+                c.start = 4 * ppq;
+                c.length = (std::int64_t) std::llround (seconds * song.bpm / 60.0 * ppq);
+                c.uid = (std::uint64_t) (0x192f0 + k);
+                song.playlist.push_back (c);
+            }
+            // "Harmony low" was stretched by hand already
+            auto& warped = song.channels[song.channels.size() - 2].sampler;
+            warped.stretchBeats = (float) (seconds * song.bpm / 60.0);
+            warped.keepPitch = true;
+            eng.setSong (std::move (song));
+        }
+        eng.dispatchPendingMessages();
+        const auto first = (int) eng.getSong().playlist.size() - 5;
+        const std::vector<int> clips { first + 1, first + 2, first + 3, first + 4 };
+        const auto stateOf = [&] {
+            juce::String s;
+            const auto& song = eng.getSong();
+            for (const auto& c : song.playlist)
+                s << c.start << "," << c.length << "," << c.offset << "," << c.channel << "," << c.stretch << ";";
+            for (const auto& ch : song.channels)
+                s << (int) ch.sampler.warp.size() << "," << ch.sampler.stretchBeats << "," << (int) ch.sampler.keepPitch << ";";
+            return s << song.channels.size() << (song.mode == PlayMode::song ? "s" : "p");
+        };
+        const auto untouched = stateOf();
+        const auto channelOf = [&] (int k) -> const ChannelDef& { return eng.getSong().channels[(std::size_t) eng.getSong().playlist[(std::size_t) (first + k)].channel]; };
+
+        // ---- 1. the clip menu
+        {
+            MainComponent mainUi (eng, false);
+            mainUi.setSize (1600, 900);
+            const auto menu = mainUi.getPlaylistForSnapshot().getClipMenuForSnapshot (first + 1);
+            juce::StringArray texts;
+            for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                texts.add (it.getItem().text.upToFirstOccurrenceOf ("\t", false, false).removeCharacters ("&"));
+            const auto level = texts.indexOf (tr ("Level the clip...")), align = texts.indexOf (tr ("Align to a lead vocal..."));
+            check ("the clip menu: Align to a lead vocal... right after Level the clip...", level >= 0 && align == level + 1, juce::String (level) + " " + juce::String (align));
+        }
+
+        // ---- 2. the window
+        if (auto panel = ui::vocalaligndlg::makePanel (eng, clips))
+        {
+            using namespace ui::vocalaligndlg;
+            shot (*panel, "analysing");
+            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+            check ("the worker measures the layers", waitForAnalysis (*panel, 120000), juce::String (juce::Time::getMillisecondCounterHiRes() - t0, 0) + " ms");
+            check ("it starts with the lead's track", (int) controlValue (*panel, "lead") == 0 && layerCount (*panel) == 4);
+            for (int k = 0; k < layerCount (*panel); ++k)
+                log << "     layer " << k << ": " << statusOf (*panel, k) << "\n";
+            check ("the double is said to be late, the reversed one why it stays", statusOf (*panel, 0).isNotEmpty() && statusOf (*panel, 3) == tr ("It plays backwards. Turn Reverse off to align it."), statusOf (*panel, 0));
+            shot (*panel, "after");
+            setControl (*panel, "after", 0.0);
+            shot (*panel, "before");
+            setControl (*panel, "after", 1.0);
+            check ("nothing in the song has changed yet", stateOf() == untouched);
+
+            // ---- 3. Listen
+            const auto canUndoBefore = eng.canUndo();
+            const auto pump = [&] (int ms) { // (the panel's own timer)
+                const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+                while (juce::Time::getMillisecondCounter() < end)
+                {
+                    for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                    juce::Thread::sleep (2);
+                }
+            };
+            setControl (*panel, "listen", 1.0);
+            for (int k = 0; k < 200 && channelOf (1).sampler.warp.empty(); ++k)
+                pump (50);
+            check ("Listen: the song has the aligned double", ! channelOf (1).sampler.warp.empty(), juce::String ((int) channelOf (1).sampler.warp.size()) + " markers");
+            shot (*panel, "listening");
+            setControl (*panel, "after", 0.0);
+            for (int k = 0; k < 200 && ! channelOf (1).sampler.warp.empty(); ++k)
+                pump (50);
+            check ("Before while listening: the double as it was", channelOf (1).sampler.warp.empty());
+            setControl (*panel, "after", 1.0);
+            setControl (*panel, "listen", 0.0);
+            check ("Stop leaves the song exactly as it was, without an undo step", stateOf() == untouched && eng.canUndo() == canUndoBefore);
+
+            // ---- 4. the controls, as the mouse and the window's own timer drive them
+            setControl (*panel, "listen", 1.0);
+            pump (400);
+            setControl (*panel, "most", 60.0);
+            check ("Most it may move waits a moment, then measures the song, not the preview", ! waitForAnalysis (*panel, 0));
+            for (int k = 0; k < 400 && ! waitForAnalysis (*panel, 0); ++k)
+                pump (50);
+            check ("a limit under the lateness holds", controlValue (*panel, "moves") > 5.0 && controlValue (*panel, "moves") < 61.0 && stateOf() == untouched, juce::String (controlValue (*panel, "moves"), 1) + " ms");
+            setControl (*panel, "most", 1000.0);
+            waitForAnalysis (*panel, 120000);
+            setControl (*panel, "tightness", 100.0);
+            const auto tight = controlValue (*panel, "moves");
+            setControl (*panel, "tightness", 0.0);
+            const auto loose = controlValue (*panel, "moves");
+            setControl (*panel, "tightness", 80.0);
+            check ("Tightness 0 % moves the words less than 100 %, and still takes the lateness out", loose < tight - 5.0 && loose > 60.0, juce::String (loose, 0) + " / " + juce::String (tight, 0) + " ms");
+            const auto drag = [&] (int from, int to, const juce::String& id = "lane1") {
+                std::function<juce::Component*(juce::Component&)> find = [&find, &id] (juce::Component& c) -> juce::Component* {
+                    for (auto* child : c.getChildren())
+                        if (auto* hit = child->getComponentID() == id ? child : find (*child))
+                            return hit;
+                    return nullptr;
+                };
+                if (auto* lane = find (*panel))
+                {
+                    const auto at = [&] (int x) {
+                        const auto now = juce::Time::getCurrentTime();
+                        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { (float) x, 20.0f }, juce::ModifierKeys::leftButtonModifier, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, lane, lane, now,
+                                                 { (float) from, 20.0f }, now, 1, x != from);
+                    };
+                    lane->mouseDown (at (from));
+                    if (to != from)
+                        lane->mouseDrag (at (to));
+                    lane->mouseUp (at (to));
+                }
+            };
+            drag (500, 640);
+            check ("a drag over a layer marks a part that stays", (int) controlValue (*panel, "kept") == 1);
+            shot (*panel, "stays");
+            drag (560, 560);
+            check ("a click on it frees it", (int) controlValue (*panel, "kept") == 0);
+            keepRange (*panel, 1, 9.0, 11.0);
+            for (const char* lang : { "en", "de", "ru", "pt-BR", "ja" })
+            {
+                const auto before = i18n::current();
+                i18n::apply (lang);
+                if (auto p = makePanel (eng, clips))
+                {
+                    waitForAnalysis (*p, 120000);
+                    keepRange (*p, 1, 9.0, 11.0);
+                    shot (*p, juce::String ("980-") + lang);
+                    p->setSize (890, 440); // (a 1366 x 768 screen at 150 %)
+                    shot (*p, juce::String ("150-") + lang);
+                    p->setSize (760, 420);
+                    shot (*p, juce::String ("small-") + lang);
+                }
+                i18n::apply (before);
+            }
+
+            // Listen starts just before the first word (0.6 s into the clips, which start at beat 5), a click in the lead's
+            // row from there; Space does what the button does
+            const auto clipStart = 4.0 * 60.0 / eng.getSong().bpm;
+            const auto wantedPlace = [&] {
+                const auto& transport = eng.getTransport();
+                const auto pending = transport.seekRequest.load();
+                return (pending >= 0.0 ? pending : transport.positionTicks.load()) / (double) ppq * 60.0 / eng.getSong().bpm - clipStart;
+            };
+            panel->setSize (980, 620);
+            check ("Space listens", panel->keyPressed (juce::KeyPress (juce::KeyPress::spaceKey)) && controlValue (*panel, "listen") > 0.5);
+            for (int k = 0; k < 200 && channelOf (1).sampler.warp.empty(); ++k)
+                pump (50);
+            check ("from just before the first word", wantedPlace() > 0.05 && wantedPlace() < 0.6, juce::String (wantedPlace(), 2) + " s into the clips");
+            shot (*panel, "listening");
+            check ("Space stops", panel->keyPressed (juce::KeyPress (juce::KeyPress::spaceKey)) && controlValue (*panel, "listen") < 0.5 && stateOf() == untouched);
+            drag (600, 600, "lane-1");
+            for (int k = 0; k < 200 && channelOf (1).sampler.warp.empty(); ++k)
+                pump (50);
+            check ("a click in the lead's row plays from there", controlValue (*panel, "listen") > 0.5 && wantedPlace() > 5.0 && wantedPlace() < 11.0, juce::String (wantedPlace(), 2) + " s into the clips");
+            setControl (*panel, "listen", 0.0);
+
+            // ---- 5. Apply: the lead of this song plays at its own speed; it follows the tempo too unless told not to
+            check ("letting the lead follow the tempo is offered, and on", controlValue (*panel, "follow") == 1.0);
+            setControl (*panel, "follow", 0.0);
+            shot (*panel, "lead-stays-behind");
+            setControl (*panel, "follow", 1.0);
+            const auto a0 = juce::Time::getMillisecondCounterHiRes();
+            check ("Apply", applyPanel (*panel, 120000), juce::String (juce::Time::getMillisecondCounterHiRes() - a0, 0) + " ms");
+            for (int k = 1; k <= 3; ++k)
+                check ("layer " + juce::String (k) + " has markers", channelOf (k).sampler.warp.size() >= 3 && channelOf (k).sampler.keepPitch, juce::String ((int) channelOf (k).sampler.warp.size()));
+            check ("the lead follows the tempo, unwarped; the reversed clip is untouched", channelOf (0).sampler.warp.empty() && channelOf (0).sampler.stretchBeats > 0.0f && channelOf (0).sampler.keepPitch
+                                                                                              && channelOf (4).sampler.warp.empty() && channelOf (4).sampler.stretchBeats == 0.0f);
+            eng.undo();
+            check ("one undo step takes it all back", stateOf() == untouched);
+        }
+        else
+            check ("the window opens", false);
+
+        // ---- 6. a live session: no preview, and what others changed meanwhile is measured again
+        eng.setSessionHistory (true);
+        if (auto panel = ui::vocalaligndlg::makePanel (eng, clips))
+        {
+            using namespace ui::vocalaligndlg;
+            waitForAnalysis (*panel, 120000);
+            shot (*panel, "session");
+            const auto start = eng.getSong().playlist[(std::size_t) (first + 1)].start;
+            eng.editSong ([&] (Song& s) { s.playlist[(std::size_t) (first + 1)].start += ppq / 8; }, false);
+            check ("a clip moved meanwhile: Apply measures again instead", ! applyPanel (*panel, 0) && channelOf (1).sampler.warp.empty());
+            waitForAnalysis (*panel, 120000);
+            check ("and the next Apply works", applyPanel (*panel, 120000) && ! channelOf (1).sampler.warp.empty() && std::abs (eng.getSong().playlist[(std::size_t) (first + 1)].start - start) < ppq);
+        }
+        eng.setSessionHistory (false);
+
+        // ---- 7. real voices for the pictures (a folder with guide.wav and dub.wav; not in the tree)
+        if (const auto folder = juce::SystemStats::getEnvironmentVariable ("LYNX_VALIGN_VOICES", {}); folder.isNotEmpty() && shots.isNotEmpty())
+        {
+            eng.editSong ([&] (Song& s) {
+                const char* names[] { "Lead vocal", "Double", "Double, later", "Double, earlier" };
+                s.playlist.pop_back(); // (the reversed one)
+                for (int k = 0; k < 4; ++k)
+                {
+                    auto& c = s.playlist[(std::size_t) (first + k)];
+                    auto& ch = s.channels[(std::size_t) c.channel];
+                    ch.name = names[k];
+                    ch.samplePath = juce::File (folder).getChildFile (k == 0 ? "guide.wav" : "dub.wav").getFullPathName().toStdString();
+                    ch.sampler = {};
+                    c.start = 4 * ppq + (k == 2 ? ppq / 6 : k == 3 ? -ppq / 6 : 0);
+                }
+            });
+            const std::vector<int> three { first + 1, first + 2, first + 3 };
+            if (auto panel = ui::vocalaligndlg::makePanel (eng, three))
+            {
+                using namespace ui::vocalaligndlg;
+                const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                waitForAnalysis (*panel, 120000);
+                log << "     real voices: 3 layers of 16 s measured in " << juce::String (juce::Time::getMillisecondCounterHiRes() - t0, 0) << " ms\n";
+                for (int k = 0; k < layerCount (*panel); ++k)
+                    log << "     real layer " << k << ": " << statusOf (*panel, k) << "\n";
+                for (const auto& [w, h, name] : { std::tuple { 980, 620, "voices" }, std::tuple { 760, 450, "voices-small" } })
+                {
+                    panel->setSize (w, h);
+                    shot (*panel, juce::String (name) + "-after");
+                    setControl (*panel, "after", 0.0);
+                    shot (*panel, juce::String (name) + "-before");
+                    setControl (*panel, "after", 1.0);
+                }
+                panel->setSize (980, 620);
+                keepRange (*panel, 1, 8.0, 10.5);
+                shot (*panel, "voices-stays");
+            }
+        }
+
+        for (const auto& f : files)
+            f.deleteFile();
+        layoutstyle::setCurrent (layoutBefore);
+        if (! hadLook)
+            juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+        return result;
+#endif
+    }

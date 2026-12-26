@@ -27,6 +27,7 @@ struct Options
 struct Map
 {
     std::vector<std::pair<double, double>> points; // (guide seconds, take seconds), increasing in both
+    std::vector<float> loud; // per point: how loud the take is there (0 ... 1, its own level), from align()
     double takeAt (double guideSeconds) const noexcept;
     bool empty() const noexcept { return points.size() < 2; }
 };
@@ -35,6 +36,19 @@ struct Map
 Map align (const std::vector<float>& guide, const std::vector<float>& take, double sampleRate, const Options& options = {});
 // The take rendered along the map: `outLength` samples (the guide's length), sample i plays the take at map.takeAt (i / sr)
 std::vector<float> warp (const std::vector<float>& take, double sampleRate, const Map& map, std::size_t outLength);
+
+// How late the take is as a whole (seconds, negative = early): the middle of its offsets, weighted by its own loudness
+double lateness (const Map& map);
+
+// What the user asks of a finished map (round 192f, Vocal Align's controls): no new analysis
+struct Shape
+{
+    double tightness = 1.0; // the share of the differences beside the lateness that goes (the lateness always goes)
+    double maxRate = 2.0;   // as Options::maxRate
+    double most = 0.0;      // seconds nothing moves further than (0: as the map has it; align() itself looks at least 80 ms far)
+    std::vector<std::pair<double, double>> keep; // guide seconds where the take stays where it was recorded
+};
+Map shaped (const Map& map, const Shape& shape);
 
 // The same map with as few points as stay within `tolerance` seconds of it (about one per event: warp markers)
 Map simplified (const Map& map, double tolerance);
