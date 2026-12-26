@@ -99,17 +99,14 @@ bool LICE_MemBitmap::__resize(int w, int h)
     int sz=(((m_width=w)+m_linealign)&~m_linealign)*(m_height=h)*sizeof(LICE_pixel);
 
     if (sz<=0||w<1||h<1) { free(m_fb); m_fb=0; m_allocsize=0; }
-    else if (!m_fb) m_fb=(LICE_pixel*)malloc((m_allocsize=sz) + LICE_MEMBITMAP_ALIGNAMT);
+    else if (!m_fb) m_fb=(LICE_pixel*)calloc((m_allocsize=sz) + LICE_MEMBITMAP_ALIGNAMT,1); // LYNX: never what other pictures left in memory
     else 
     {
       if (sz>m_allocsize)
       {
-        void *op=m_fb;
-        if (!(m_fb=(LICE_pixel*)realloc(m_fb,(m_allocsize=sz+sz/4)+LICE_MEMBITMAP_ALIGNAMT)))
-        {
-          free(op);
-          m_fb=(LICE_pixel*)malloc((m_allocsize=sz)+LICE_MEMBITMAP_ALIGNAMT);
-        }
+        free(m_fb); // LYNX: cleared (the contents are undefined after a new size)
+        if (!(m_fb=(LICE_pixel*)calloc((m_allocsize=sz+sz/4)+LICE_MEMBITMAP_ALIGNAMT,1)))
+          m_fb=(LICE_pixel*)calloc((m_allocsize=sz)+LICE_MEMBITMAP_ALIGNAMT,1);
       }
     }
     if (!m_fb) {m_width=m_height=0; }

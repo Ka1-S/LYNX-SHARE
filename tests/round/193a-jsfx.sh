@@ -11,6 +11,15 @@ run head "$APP"
 grep -q '^jsfx190pj=OK' "$OUT/head/report.txt"
 rc=$?
 
+# LYNX quits while a closed display still waits for a file: for ever (0), or waking up at any moment of the quit
+quit=0
+for ms in 0 $(seq 1900 50 3400); do
+    mkdir -p "$OUT/quit"; from=$(date +%s%N)
+    LYNX_JSFX_QUIT_MS=$ms timeout 60 "$APP" --jsfxtest "$OUT/quit" > "$OUT/quit/log.txt" 2>&1; code=$?
+    echo "quit $ms: exit $code after $(( ($(date +%s%N) - from) / 1000000 )) ms, $(cat "$OUT/quit/report.txt" 2> /dev/null)" | tee -a "$OUT/summary.txt"
+    [[ $code == 0 ]] || quit=1
+done
+
 # the display in a separate plugin process (its own window there): it draws, and a real click reaches the script
 script="$HOME/Documents/LYNX/JSFX/round193a.jsfx"
 [[ -n "${JSFX_DIR:-}" ]] && script="$JSFX_DIR/round193a.jsfx"
@@ -33,4 +42,4 @@ xdotool mousemove $((x + w / 2)) $((y + h * 3 / 4)); sleep 0.2; xdotool mousedow
 green=$(colour after 'rgb(0,255,0)')
 wait "$app"
 echo "separate process: red before the click $red, green after it $green, at $where; $(tr '\n' ' ' < "$OUT/separate.txt")" | tee -a "$OUT/summary.txt"
-[[ $rc == 0 && "${red:-0}" -gt 30000 && "${green:-0}" -gt 30000 ]]
+[[ $rc == 0 && $quit == 0 && "${red:-0}" -gt 30000 && "${green:-0}" -gt 30000 ]]

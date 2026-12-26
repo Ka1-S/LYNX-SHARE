@@ -167,18 +167,13 @@ public:
     bool close() override
     {
         closed = true;
-        stopTimer();
         signalThreadShouldExit();
         notify();
         menuDone.signal();
         wake.signal();
-        // a frame in progress normally ends by itself; one that does not is cut short
-        auto ended = waitForThreadToExit (400);
-        if (! ended)
-        {
-            ysfx_lynx_stop_gfx (fx, true);
-            ended = waitForThreadToExit (1500);
-        }
+        // a frame in progress normally ends at once; one that loads its pictures, or waits, ends without this component: the
+        // window does not wait for it, and it is not cut short (a script that set up half of its things would keep it so)
+        auto ended = waitForThreadToExit (250);
         jsfx::displayClosed (instance);
         if (! ended)
         {
@@ -186,17 +181,51 @@ public:
             ended = finished;
             orphan = ! finished;
             if (orphan)
-                ++orphans;
+            {
+                const std::scoped_lock all (leftLock);
+                left.push_back (this);
+            }
         }
         if (ended)
         {
+            stopTimer(); // (else it goes on as the watch-dog)
             waitForThreadToExit (-1); // (its last lines)
             ysfx_lynx_stop_gfx (fx, false);
         }
         cancelPendingUpdate();
         return ended;
     }
-    static inline std::atomic<int> orphans { 0 };
+
+    // the displays left behind: `left` while their thread is at it, `endedOnes` until the message thread deletes them
+    static inline std::mutex leftLock;
+    static inline std::vector<Display*> left, endedOnes;
+    static void deleteEnded()
+    {
+        std::vector<Display*> done;
+        {
+            const std::scoped_lock lock (leftLock);
+            done.swap (endedOnes);
+        }
+        for (auto* d : done)
+        {
+            d->waitForThreadToExit (-1); // (its last lines)
+            delete d;
+        }
+    }
+    static int leftNow()
+    {
+        const std::scoped_lock lock (leftLock);
+        return (int) left.size();
+    }
+    static void pumpLeft()
+    {
+        {
+            const std::scoped_lock lock (leftLock);
+            for (auto* d : left)
+                d->watch();
+        }
+        deleteEnded();
+    }
 
     Status status() const override
     {
@@ -466,7 +495,12 @@ private:
     }
     void timerCallback() override
     {
-        updateActive(); // (a minimised window tells nobody)
+        if (! closed)
+            updateActive(); // (a minimised window tells nobody)
+        watch();
+    }
+    void watch()
+    {
         if (! drawing.load() || cutShort.load())
             return;
         const auto limit = drewFirst.load() ? timeLimit.load() : juce::jmax (timeLimit.load(), forced ? 0 : firstFrameLimit);
@@ -475,7 +509,8 @@ private:
         {
             cutShort.store (true);
             ysfx_lynx_stop_gfx (fx, true);
-            repaint();
+            if (! closed)
+                repaint();
         }
     }
     std::atomic<bool> drewFirst { false };
@@ -557,16 +592,23 @@ private:
         if (! orphan)
             return;
         ysfx_lynx_stop_gfx (fx, false); // (the plugin may still be there, with a new display)
-        --orphans;
-        juce::MessageManager::callAsync ([this] {
-            waitForThreadToExit (-1); // (its last lines)
-            delete this;
-        });
+        juce::MessageManager::callAsync ([] { deleteEnded(); });
+        // (last: the app's end asks for `left`, and must not take the message manager away before the line above)
+        const std::scoped_lock all (leftLock);
+        left.erase (std::find (left.begin(), left.end(), this));
+        endedOnes.push_back (this);
     }
     void draw()
     {
         const juce::ScopedNoDenormals noDenormals;
         workerTime = std::make_unique<ThreadTime>();
+        // (this plugin's last display, closed in the middle of a frame, ends it first)
+        const auto waits = [this] {
+            const std::scoped_lock lock (leftLock);
+            return std::any_of (left.begin(), left.end(), [this] (const Display* d) { return d->fx == fx; });
+        };
+        while (! threadShouldExit() && waits())
+            wait (10);
         auto next = juce::Time::getMillisecondCounterHiRes();
         while (! threadShouldExit())
         {
@@ -749,7 +791,8 @@ private:
 } // namespace
 
 JsfxDisplay::Ptr JsfxDisplay::make (jsfx::Instance& instance) { return Ptr (new Display (instance)); }
-int JsfxDisplay::leftBehind() { return Display::orphans.load(); }
+int JsfxDisplay::leftBehind() { return Display::leftNow(); }
+void JsfxDisplay::pumpLeftBehindForTest() { Display::pumpLeft(); }
 void JsfxDisplay::Closer::operator() (JsfxDisplay* display) const
 {
     if (display->close())

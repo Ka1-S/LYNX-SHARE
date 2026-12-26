@@ -15,6 +15,10 @@
 #include "ui/JsfxDisplay.h"
 #include "ui/JsfxPanel.h"
 
+#if JUCE_LINUX || JUCE_WINDOWS
+namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); } // (juce_Messaging_*.cpp)
+#endif
+
 namespace lynx
 {
 namespace
@@ -118,6 +122,11 @@ gfx_dest = 1; gfx_set(0, 1, 0); gfx_rect(0, 0, 16, 16);
 gfx_dest = -1; gfx_set(1, 0, 0); gfx_rect(0, 0, gfx_w, gfx_h);
 gfx_blit(1, 1, 0, 0, 8, 16, -40, 0, 0, 32, 80);
 gfx_blit(1, 1, 0, 8, 0, -40, 16, 100, 0, 80, 32);
+// a picture made anew, and one of a new size: empty, not what was there
+gfx_dest = 2; gfx_setimgdim(2, 64, 64); gfx_set(0, 1, 0); gfx_rect(0, 0, 64, 64);
+gfx_setimgdim(2, 0, 0); gfx_setimgdim(2, 64, 64);
+gfx_dest = 3; gfx_setimgdim(3, 64, 64); gfx_rect(0, 0, 64, 64); gfx_setimgdim(3, 60, 60);
+gfx_dest = -1; gfx_x = 40; gfx_y = 0; gfx_blit(2, 1, 0, 0, 0, 20, 20, 40, 0, 20, 20); gfx_blit(3, 1, 0, 0, 0, 20, 20, 60, 0, 20, 20);
 )";
 
 // @gfx that waits for a file
@@ -169,6 +178,7 @@ struct Script
                 return false;
             if (display != nullptr)
                 display->pumpForTest();
+            JsfxDisplay::pumpLeftBehindForTest();
             juce::Thread::sleep (3);
         }
         return true;
@@ -353,6 +363,9 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
             for (int k = 0; k < 32; ++k)
                 strays += (alike (image.getPixelAt (k, i), red) ? 0 : 1) + (alike (image.getPixelAt (100 + i, k), red) ? 0 : 1);
         require (strays == 0, juce::String (strays) + " pixels from outside a mirrored picture");
+        for (int x = 40; x < 80; ++x)
+            for (int y = 0; y < 20; ++y)
+                require (alike (image.getPixelAt (x, y), juce::Colours::black), "a new picture is not empty at " + juce::String (x) + ", " + juce::String (y));
     }
 
     // 7. a display that never ends: stopped, the sound untouched, nothing locked
@@ -392,23 +405,26 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
         {
             auto t = load (file, nullptr);
             t.open();
+            t.display->setTimeLimit (300);
             require (t.until ([&] { return t.var ("frames") >= 1.0; }), "the endless display did not start again");
             const auto before = juce::Time::getMillisecondCounterHiRes();
             t.close();
+            const auto closing = juce::Time::getMillisecondCounterHiRes() - before;
+            require (closing < 700.0, "closing it in the middle of a frame took " + juce::String (closing, 0) + " ms");
+            if (i == 0)
+                notes.add ("closed in the middle of a frame in " + juce::String (closing, 0) + " ms");
             t.plugin->getStateInformation (state);
             require (t.process (0.0f) == sound, "the sound after the window closed");
             if (i == 1)
             {
                 t.open(); // and opened again at once
+                t.display->setTimeLimit (300);
                 require (t.until ([&] { return t.var ("frames") >= 2.0; }), "the display after closing it in the middle");
                 t.close();
             }
             t.plugin = nullptr;
-            const auto ms = juce::Time::getMillisecondCounterHiRes() - before;
-            require (ms < 5000.0, "closing it took " + juce::String (ms, 0) + " ms");
-            if (i == 0)
-                notes.add ("closed in the middle of a frame in " + juce::String (ms, 0) + " ms");
         }
+        require (s.until ([] { return JsfxDisplay::leftBehind() == 0; }), "a closed endless display goes on for ever");
     }
 
     // 7b. a display that waits for ever, without computing: not stopped as an endless one, and nothing waits with it
@@ -437,15 +453,15 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
         require (s.process (0.0f) == 0.25f, "the sound beside a waiting display");
         juce::MemoryBlock state;
         s.plugin->getStateInformation (state);
-        s.open(); // (again, while the first one still waits: its thread waits for that one, or has not begun yet)
+        s.open(); // (again, while the first one still waits: its thread waits for that one)
         const auto shortly = juce::Time::getMillisecondCounter() + 100;
         s.until ([&] { return juce::Time::getMillisecondCounter() > shortly; });
+        require (waiting.load() == 1, "two displays of one plugin draw at once");
         s.close();
         s.plugin = nullptr;
         const auto all = juce::Time::getMillisecondCounterHiRes() - before;
-        const auto left = JsfxDisplay::leftBehind();
-        require (left == 1 || left == 2, juce::String (left) + " threads left behind");
-        require (closing < 4000.0 && all < 8000.0, "closing a waiting display took " + juce::String (closing, 0) + " / " + juce::String (all, 0) + " ms");
+        require (JsfxDisplay::leftBehind() == 1, juce::String (JsfxDisplay::leftBehind()) + " threads left behind, not 1");
+        require (closing < 700.0 && all < 2000.0, "closing a waiting display took " + juce::String (closing, 0) + " / " + juce::String (all, 0) + " ms");
         notes.add ("a waiting one closed in " + juce::String (closing, 0) + " ms");
         go.signal();
         for (int i = 0; i < 1000 && JsfxDisplay::leftBehind() > 0; ++i)
@@ -547,6 +563,10 @@ juce::StringArray openings (const juce::StringArray& files)
                     s.close();
                     if (const auto ms = (int) (juce::Time::getMillisecondCounterHiRes() - start); ms > slowest)
                         slowest = ms, slowestName = juce::File (f).getFileName();
+                    JsfxDisplay::pumpLeftBehindForTest();
+                   #if JUCE_LINUX || JUCE_WINDOWS
+                    for (int m = 0; m < 1000 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++m) {} // (else they pile up)
+                   #endif
                 }
             }
             catch (const std::exception& e)
@@ -555,6 +575,12 @@ juce::StringArray openings (const juce::StringArray& files)
                     out.add (juce::File (f).getFileName() + "\t" + juce::String::fromUTF8 (e.what()));
             }
         }
+        for (int k = 0; k < 6000 && JsfxDisplay::leftBehind() > 0; ++k)
+        {
+            JsfxDisplay::pumpLeftBehindForTest();
+            juce::Thread::sleep (5);
+        }
+        JsfxDisplay::pumpLeftBehindForTest();
         const auto [megabytes, threads] = usage();
         out.add ("round " + juce::String (round + 1) + ": " + juce::String (opened) + " openings, then " + juce::String (megabytes) + " MB and " + juce::String (threads)
                  + " threads; the slowest closing " + juce::String (slowest) + " ms (" + slowestName + ")");
@@ -696,6 +722,36 @@ juce::StringArray jsfxDisplayShots (const juce::File& list, const juce::File& fo
         }
     }
     return out;
+}
+
+juce::String jsfxDisplayLeftWaiting (const juce::File& folder, int ms)
+{
+    // once its file is there it draws text in new fonts (LYNX's font code runs on its thread) and asks for more files
+    const char* const script = R"(desc:LYNX test - left waiting
+@gfx 200 100
+h = file_open("a.txt"); h > 0 ? file_close(h);
+gfx_setfont(1, "Arial", 11); gfx_drawstr("one"); gfx_setfont(2, "Courier New", 17, 'b'); gfx_drawstr("two");
+h = file_open("b.txt"); h > 0 ? file_close(h);
+gfx_setfont(3, "Times New Roman", 23, 'i'); gfx_drawstr("three");
+)";
+    static std::atomic<bool> waiting { false };
+    jsfx::fileHookForTest() = [ms] {
+        if (! waiting.exchange (true)) // (the first file only)
+            juce::Thread::sleep (ms > 0 ? ms : 3600000);
+    };
+    try
+    {
+        auto s = load (folder.getChildFile ("lynx_test_left.jsfx"), script);
+        s.open();
+        require (s.until ([&] { return waiting.load(); }), "the display does not open its file");
+        s.close();
+        s.plugin = nullptr;
+    }
+    catch (const std::exception& e)
+    {
+        return juce::String ("ERROR left waiting: ") + juce::String::fromUTF8 (e.what());
+    }
+    return JsfxDisplay::leftBehind() > 0 ? juce::String ("OK (left behind)") : juce::String ("OK (ended)");
 }
 
 juce::String jsfxDisplayTest (const juce::File& folder)

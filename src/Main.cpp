@@ -5743,7 +5743,8 @@ public:
             if (test)
             {
                 out.createDirectory();
-                result = lynx::jsfx::selfTest (out);
+                const auto quitting = juce::SystemStats::getEnvironmentVariable ("LYNX_JSFX_QUIT_MS", {});
+                result = quitting.isNotEmpty() ? lynx::jsfxDisplayLeftWaiting (out, quitting.getIntValue()) : lynx::jsfx::selfTest (out);
                 out.getChildFile ("report.txt").replaceWithText ("jsfx190pj=" + result + "\n");
             }
             else
@@ -10220,7 +10221,9 @@ public:
 
         // everything is saved and closed: a process that loaded third-party plugins ends here, before the DLLs' own
         // teardown runs (some crash in it at exit, round 111)
-        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded())
+        // (round 193a: nor while a JSFX display still waits, for a file on a lost network drive: its thread would wake up in a
+        // process whose static data is gone)
+        if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0)
             lynx::crashguard::exitNow (getApplicationReturnValue());
     }
 

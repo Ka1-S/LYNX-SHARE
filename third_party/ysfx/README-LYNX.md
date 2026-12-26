@@ -46,4 +46,6 @@ LYNX's changes (marked "LYNX" in the files):
   - `sources/ysfx_api_gfx_lice.hpp`: the numbers of a drawing call are cleaned first (NaN is 0, at most 1,048,576 either way).
   - `WDL/lice/lice.cpp`, `LICE_ScaledBlit`: a mirrored source rectangle past the picture's edge read the memory in front of the
     picture. Both found by `tests/fuzz/fuzz_jsfxdraw.cpp`; the drawing files are compiled with `-fwrapv`.
+  - `WDL/lice/lice.cpp` (`LICE_MemBitmap::__resize`), `gfx_setimgdim`: a new picture, or one of a new size, is empty. It held what
+    other plugins' pictures had left in memory; scripts that expect black drew it (REAPER calls the contents undefined).
   - `ysfx_lynx_set_panel_colour` (`gfx_getsyscol`), `ysfx_lynx_gfx_reads_keys` (whether the script asks for typed keys).

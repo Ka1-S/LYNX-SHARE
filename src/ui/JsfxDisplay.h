@@ -28,7 +28,8 @@ public:
     struct Closer { void operator() (JsfxDisplay* display) const; };
     using Ptr = std::unique_ptr<JsfxDisplay, Closer>;
     static Ptr make (jsfx::Instance& instance);
-    static int leftBehind(); // threads that still wait for a file after their display closed (tests)
+    static int leftBehind(); // threads still in a frame (a file that does not come, pictures being loaded) though their display closed
+    static void pumpLeftBehindForTest(); // (what the message loop does for them)
 
     struct Status
     {

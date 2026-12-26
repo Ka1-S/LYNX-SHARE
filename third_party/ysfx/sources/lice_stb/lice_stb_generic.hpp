@@ -46,8 +46,13 @@ static LICE_IBitmap *LICE_LoadSTB(const char *filename, LICE_IBitmap *bmp)
 
     // LYNX: the size is read first; a picture of more than 64 million pixels (256 MB) is not opened
     {
+#ifdef LYNX_FUZZING
+        const long long most = 1024 * 1024;
+#else
+        const long long most = 64LL * 1024 * 1024;
+#endif
         int iw = 0, ih = 0, ic = 0;
-        if (!stbi_info(filename, &iw, &ih, &ic) || iw <= 0 || ih <= 0 || (long long)iw * ih > 64LL * 1024 * 1024)
+        if (!stbi_info(filename, &iw, &ih, &ic) || iw <= 0 || ih <= 0 || (long long)iw * ih > most)
             goto fail;
     }
 

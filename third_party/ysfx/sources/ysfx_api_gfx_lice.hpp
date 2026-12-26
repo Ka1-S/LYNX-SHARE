@@ -922,8 +922,13 @@ EEL_F eel_lice_state::gfx_setimgdim(int img, EEL_F *w, EEL_F *h)
   int use_w = (int)*w;
   int use_h = (int)*h;
   if (use_w<1 || use_h < 1) use_w=use_h=0;
-  if (use_w > 8192) use_w=8192;
-  if (use_h > 8192) use_h=8192;
+#ifdef LYNX_FUZZING // LYNX
+  const int most=512;
+#else
+  const int most=8192;
+#endif
+  if (use_w > most) use_w=most;
+  if (use_h > most) use_h=most;
   
   LICE_IBitmap *bm=NULL;
   if (img >= 0 && img < m_gfx_images.GetSize()) 
@@ -947,6 +952,7 @@ EEL_F eel_lice_state::gfx_setimgdim(int img, EEL_F *w, EEL_F *h)
     else 
     {
       rv=LICE__resize(bm,use_w,use_h);
+      if (rv && bm->getBits()) memset(bm->getBits(),0,(size_t)bm->getRowSpan()*use_h*sizeof(LICE_pixel)); // LYNX: a new size starts empty
     }
   }
 
