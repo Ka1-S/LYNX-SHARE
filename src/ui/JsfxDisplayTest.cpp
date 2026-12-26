@@ -743,6 +743,8 @@ gfx_setfont(3, "Times New Roman", 23, 'i'); gfx_drawstr("three");
     };
     try
     {
+        safewrite::replaceWithText (folder.getChildFile ("a.txt"), "1");
+        safewrite::replaceWithText (folder.getChildFile ("b.txt"), "2");
         auto s = load (folder.getChildFile ("lynx_test_left.jsfx"), script);
         s.open();
         require (s.until ([&] { return waiting.load(); }), "the display does not open its file");
