@@ -1,4 +1,5 @@
 #include "core/EmphasisFx.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -63,7 +64,7 @@ void toParams (const State& s, float* params) noexcept
     for (int k = 0; k < numParams; ++k)
     {
         const auto lo = rawMin[(std::size_t) k], hi = rawMax[(std::size_t) k];
-        params[k] = (float) std::clamp ((double) (s.raw[(std::size_t) k] - lo) / (hi - lo), 0.0, 1.0);
+        params[k] = (float) std::clamp ((double) aboveLow (s.raw[(std::size_t) k], lo) / (hi - lo), 0.0, 1.0);
     }
 }
 

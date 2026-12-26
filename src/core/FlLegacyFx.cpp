@@ -1,4 +1,5 @@
 #include "core/FlLegacyFx.h"
+#include "core/StateWords.h"
 
 // FL's legacy Fruity Phase Inverter, Center, Bass Boost, 7 Band EQ and Delay (v1), exact engines (docs/analise/REA_rodada165k.md).
 // Clean-room: written from the behaviour, formulas and data layouts described there; nothing of Image-Line's code or
@@ -38,11 +39,11 @@ int rawFrom (float v, int lo, int hi) noexcept
 {
     return lo + (int) std::lround (std::clamp ((double) v, 0.0, 1.0) * (hi - lo));
 }
-float norm (int raw, int lo, int hi) noexcept { return (float) std::clamp ((double) (raw - lo) / (hi - lo), 0.0, 1.0); }
+float norm (int raw, int lo, int hi) noexcept { return (float) std::clamp ((double) aboveLow (raw, lo) / (hi - lo), 0.0, 1.0); }
 // a control's value as the plug-ins' ProcessParam computes it: (raw − min) · (1/range) in double, clamped to 0…1
 float unit (int raw, int lo, int hi) noexcept
 {
-    return (float) std::clamp ((double) (raw - lo) * (1.0 / (double) (hi - lo)), 0.0, 1.0);
+    return (float) std::clamp ((double) aboveLow (raw, lo) * (1.0 / (double) (hi - lo)), 0.0, 1.0);
 }
 
 // x87 control word: 64-bit precision, round to nearest, for the extended-precision kernels

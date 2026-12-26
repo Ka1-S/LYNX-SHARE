@@ -1,4 +1,5 @@
 #include "core/Scratcher.h"
+#include "core/StateWords.h"
 
 // Fruity Scratcher (docs/analise/REA_rodada165g-flscratch165.md). The [DECOMP addr] notes name the function of FL's
 // Fruity Scratcher_x64.dll whose behaviour each part reproduces; the code is LYNX's own.
@@ -69,7 +70,7 @@ float valueOfRaw (int param, int raw) noexcept
     const auto r = controlRange (param);
     raw = std::clamp (raw, r.lo, r.hi);
     // FL's normalised value: (raw − min) · (1 / (max − min)), in double, stored as a float [DECOMP 0x729fe0]
-    return (float) ((double) (raw - r.lo) * (1.0 / (double) (r.hi - r.lo)));
+    return (float) ((double) aboveLow (raw, r.lo) * (1.0 / (double) (r.hi - r.lo)));
 }
 
 int rawOfValue (int param, float value) noexcept

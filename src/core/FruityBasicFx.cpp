@@ -1,4 +1,5 @@
 #include "core/FruityBasicFx.h"
+#include "core/StateWords.h"
 #include "core/FxSleep.h"
 
 // Fruity PanOMatic, Fruity Balance and Fruity Blood Overdrive, exact engines (docs/analise/REA_rodada58.md).
@@ -46,7 +47,7 @@ int rawFrom (float v, int lo, int hi) noexcept
 {
     return lo + (int) std::lround (std::clamp ((double) v, 0.0, 1.0) * (hi - lo));
 }
-float norm (int raw, int lo, int hi) noexcept { return (float) std::clamp ((double) (raw - lo) / (hi - lo), 0.0, 1.0); }
+float norm (int raw, int lo, int hi) noexcept { return (float) std::clamp ((double) aboveLow (raw, lo) / (hi - lo), 0.0, 1.0); }
 
 // FL's level law L11 with a float ln 11 and a float 0.1 (volume 0…320, 256 = 1 exactly)
 float volumeGain (int raw) noexcept

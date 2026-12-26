@@ -1,4 +1,5 @@
 #include "core/LovePhilter.h"
+#include "core/StateWords.h"
 
 // Fruity Love Philter, exact engine (docs/analise/REA_rodada66.md; earlier decoding in rounds 16–20 and 27).
 // Clean-room: written from the behaviour, formulas and data layouts described there; nothing of Image-Line's code or
@@ -2137,7 +2138,7 @@ float valueFromRaw (int k, int raw) noexcept
 {
     int lo, hi;
     rawRange (k, lo, hi);
-    return (float) std::clamp ((double) (raw - lo) / (double) (hi - lo), 0.0, 1.0);
+    return (float) std::clamp ((double) aboveLow (raw, lo) / (double) (hi - lo), 0.0, 1.0);
 }
 
 class PhilterEffect final : public Effect

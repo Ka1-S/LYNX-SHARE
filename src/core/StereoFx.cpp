@@ -1,4 +1,5 @@
 #include "core/StereoFx.h"
+#include "core/StateWords.h"
 #include "core/SpreaderEngine.h"
 #include "core/FxSleep.h"
 
@@ -1020,7 +1021,7 @@ constexpr int spLo[5] = { 0, -10000, 1000, 0, 0 }, spHi[5] = { 10000, 10000, 100
 // FL's normalised control value (double, clamped), as the plugin hands it on
 double spreaderUnit (int raw, int i) noexcept
 {
-    return std::clamp ((double) (raw - spLo[i]) * (1.0 / (spHi[i] - spLo[i])), 0.0, 1.0);
+    return std::clamp ((double) aboveLow (raw, spLo[i]) * (1.0 / (spHi[i] - spLo[i])), 0.0, 1.0);
 }
 // low bypass control → Hz: 0…500 Hz over the first half, 500 Hz…10 kHz over the second, at least 10 Hz
 float spreaderLowHz (float unit) noexcept

@@ -1,4 +1,5 @@
 #include "core/XyController.h"
+#include "core/StateWords.h"
 
 #include "core/FlCurve.h"
 
@@ -345,8 +346,8 @@ std::optional<EffectSlot> fromFl (const std::string& pluginName, const std::vect
             slot.params[(std::size_t) tension (a)] = std::clamp (raw (4 * a + 3) / 256.0f + 0.5f, 0.0f, 1.0f);
         }
         // SPD 1024…2048, ACC 256…1024 (REA_rodada15 §11.1)
-        slot.params[(std::size_t) speed (slot.kind)] = std::clamp ((raw (8) - 1024) / 1024.0f, 0.0f, 1.0f);
-        slot.params[(std::size_t) acceleration (slot.kind)] = std::clamp ((raw (9) - 256) / 768.0f, 0.0f, 1.0f);
+        slot.params[(std::size_t) speed (slot.kind)] = std::clamp ((float) aboveLow (raw (8), 1024) / 1024.0f, 0.0f, 1.0f);
+        slot.params[(std::size_t) acceleration (slot.kind)] = std::clamp ((float) aboveLow (raw (9), 256) / 768.0f, 0.0f, 1.0f);
         slot.state = d; // FL's own bytes (grid name, joystick settings) kept
         return slot;
     }

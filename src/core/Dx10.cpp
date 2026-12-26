@@ -1,4 +1,5 @@
 #include "core/FlVoiceSettings.h"
+#include "core/StateWords.h"
 #include "core/Dx10.h"
 #include "core/HostSlide.h"
 #include "core/Vfx.h"
@@ -48,7 +49,7 @@ struct Params
     float p (int i) const noexcept
     {
         const int lo = i == 21 ? -3 : 0, hi = i == 21 ? 3 : 65536;
-        return (float) (raw[(std::size_t) i] - lo) / (float) (hi - lo);
+        return (float) aboveLow (raw[(std::size_t) i], lo) / (float) (hi - lo);
     }
 };
 

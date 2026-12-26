@@ -1,4 +1,5 @@
 #include "core/StateHandoff.h"
+#include "core/StateWords.h"
 #include "core/MultibandDelayFx.h"
 
 #include "core/Effects.h"
@@ -516,7 +517,7 @@ float engineValue (const State& s, int i) noexcept
         return (float) ((double) raw / 1073741824.0);
     }
     const auto r = globalRange[i - 384];
-    double v = (double) (raw - r.min) * (1.0 / (double) (r.max - r.min));
+    double v = (double) aboveLow (raw, r.min) * (1.0 / (double) (r.max - r.min));
     v = std::clamp (v, 0.0, 1.0);
     return (float) v;
 }
@@ -526,7 +527,7 @@ void toParams (const State& s, EffectParams& p) noexcept
     for (int g = 0; g < numGlobals; ++g)
     {
         const auto r = globalRange[g];
-        p[(std::size_t) g] = std::clamp ((float) (s.raw[(std::size_t) (384 + g)] - r.min) / (float) (r.max - r.min), 0.0f, 1.0f);
+        p[(std::size_t) g] = std::clamp ((float) aboveLow (s.raw[(std::size_t) (384 + g)], r.min) / (float) (r.max - r.min), 0.0f, 1.0f);
     }
 }
 

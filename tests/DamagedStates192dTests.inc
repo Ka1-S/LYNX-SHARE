@@ -1,0 +1,76 @@
+// Round 192d: a damaged plug-in state (a word at the ends of an int, a NaN) reads as a refusal or as settings that are
+// numbers; before, `raw - low end` ran past int in 18 readers (found by fuzz_flpstate). scripts/state-damage.sh does the same
+// with more values, and the sanitizer run of this suite reports an overflow here. The states are LYNX's own defaults.
+
+namespace c192d
+{
+inline void putWord (std::vector<std::uint8_t>& d, std::size_t at, std::uint32_t w)
+{
+    for (std::size_t b = 0; b < 4; ++b)
+        d[at + b] = (std::uint8_t) (w >> (8 * b));
+}
+inline std::vector<std::uint8_t> state (std::initializer_list<std::int32_t> words, std::size_t size)
+{
+    std::vector<std::uint8_t> d (std::max (size, words.size() * 4));
+    std::size_t at = 0;
+    for (const auto w : words)
+        putWord (d, at, (std::uint32_t) w), at += 4;
+    return d;
+}
+} // namespace c192d
+
+TEST (states192d_a_damaged_word_reads_as_a_number_or_not_at_all)
+{
+    using namespace lynx;
+    int read = 0, bad = 0;
+    for (const auto kind : flpexport::freshNativeKinds())
+    {
+        const auto w = flpexport::freshNativeState (makeEffectSlot (kind));
+        CHECK (w.has_value());
+        if (! w)
+            continue;
+        for (const std::uint32_t word : { 0x80000000u, 0x7fffffffu, 0x7fc00000u })
+            for (std::size_t at = 0; at + 4 <= std::min<std::size_t> (w->second.size(), 400); at += 4)
+            {
+                auto d = w->second;
+                c192d::putWord (d, at, word);
+                const auto slot = effectFromFl (w->first, d, 120.0);
+                if (! slot)
+                    continue;
+                ++read;
+                for (const auto v : slot->params)
+                    if (! std::isfinite (v))
+                    {
+                        if (bad++ < 10)
+                            std::printf ("  %s: word %d = %08x reads as a setting that is no number\n", w->first.c_str(), (int) (at / 4), word);
+                        break;
+                    }
+            }
+    }
+    CHECK (read > 1000);
+    CHECK (bad == 0);
+}
+
+TEST (states192d_a_setting_past_the_end_stays_at_that_end)
+{
+    using namespace lynx;
+    constexpr auto low = std::numeric_limits<std::int32_t>::min(), high = std::numeric_limits<std::int32_t>::max();
+    const auto value = [] (const char* name, const std::vector<std::uint8_t>& d, int param) {
+        const auto slot = effectFromFl (name, d, 120.0);
+        CHECK (slot.has_value());
+        return slot ? slot->params[(std::size_t) param] : -1.0f;
+    };
+    // Fruity X-Y Controller: speed (word 9, from 1024) and acceleration (word 10, from 256)
+    const auto xy = [&] (std::int32_t s) { return c192d::state ({ 1, 0, 0, 0, 0, 0, 0, 0, 0, s, s }, 52); };
+    for (const int p : { xy::speed (EffectKind::xyController), xy::acceleration (EffectKind::xyController) })
+    {
+        CHECK (value ("Fruity X-Y Controller", xy (low), p) == 0.0f);
+        CHECK (value ("Fruity X-Y Controller", xy (high), p) == 1.0f);
+    }
+    // Fruity Free Filter: the type, also in the old layout a small one is converted from
+    CHECK (value ("Fruity Free Filter", c192d::state ({ 1, low, 0, 0, 0 }, 20), 0) == 0.0f);
+    CHECK (value ("Fruity Free Filter", c192d::state ({ 1, high, 0, 0, 0 }, 20), 0) == 1.0f);
+    // Fruity Fast Dist: the pre-amp (from 64)
+    CHECK (value ("Fruity Fast Dist", c192d::state ({ 0, low, 1, 0, 0, 0 }, 24), 0) == 0.0f);
+    CHECK (value ("Fruity Fast Dist", c192d::state ({ 0, high, 1, 0, 0, 0 }, 24), 0) == 1.0f);
+}
