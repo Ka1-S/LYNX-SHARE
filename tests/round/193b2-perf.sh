@@ -33,7 +33,7 @@ for who in ("base", "head"):
             if m := re.search(r"(\d+) events shown, (\d+) missed", line): add(who, step, "events missed", m[2])
     for f in out.glob(f"{who}-rate-*.txt"):
         for line in f.read_text().splitlines():
-            if m := re.search(r"rate\t(.*?)\t(.*?)\t([\d.]+) frames/s\tlongest wait (\d+) ms", line):
+            if m := re.search(r"rate\t(.*?)\t(.*?)\t([\d.]+) frames/s\tlongest wait ([\d.]+) ms", line):
                 add(who, f"real mouse, {m[1]}, {m[2]}", "frames/s", m[3]); add(who, f"real mouse, {m[1]}, {m[2]}", "longest wait ms", m[4])
 print("step\tmeasure\tbase median (min..max)\thead median (min..max)")
 for (step, what), v in sorted(data.items()):

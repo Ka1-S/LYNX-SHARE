@@ -22,7 +22,7 @@ inner=""
 for i in {1..120}; do
     sleep 3
     inner="$(cat "$OUT/inner-display.txt" 2> /dev/null)"
-    [[ -n "$inner" ]] && DISPLAY="$inner" timeout 5 xdpyinfo > "$OUT/inner.txt" 2>&1 && break
+    [[ -n "$inner" ]] && DISPLAY="$inner" timeout 5 xdotool getdisplaygeometry > "$OUT/inner.txt" 2>&1 && break
     docker ps -q --filter name=lynxcosmic | grep -q . || break
 done
 docker logs lynxcosmic > "$OUT/version.txt" 2>&1
@@ -32,9 +32,9 @@ win="$(DISPLAY=:197 xdotool search --onlyvisible --name '.*' 2> /dev/null | tail
 sleep 3
 sudo chmod -R a+rwX "$OUT" 2> /dev/null
 DISPLAY=:197 import -window root "$OUT/compositor.png"
-echo "inner display: ${inner:-none}"; tail -n 5 "$OUT/version.txt"; tail -n 15 "$OUT/comp.log" 2> /dev/null | cut -c1-300
+echo "inner display: ${inner:-none}, $(cat "$OUT/inner.txt" 2> /dev/null); the compositor's window: $(DISPLAY=:197 xdotool getwindowgeometry "${win:-0}" 2>&1 | tr '\n' ' ')"; tail -n 5 "$OUT/version.txt"; tail -n 15 "$OUT/comp.log" 2> /dev/null | cut -c1-300
 bad=8
-if [[ -n "$inner" ]] && DISPLAY="$inner" timeout 5 xdpyinfo > /dev/null 2>&1; then
+if [[ -n "$inner" ]] && DISPLAY="$inner" timeout 5 xdotool getdisplaygeometry > /dev/null 2>&1; then
     bad=0
     for who in head ${BASE_APP:+base}; do
         bin="$APP"; [[ $who == head ]] || bin="$BASE_APP"
