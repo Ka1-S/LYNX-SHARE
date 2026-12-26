@@ -1,4 +1,4 @@
-    // --dragsweep192b <report.tsv> <fx | inst | main> [name filter, comma separated]  (round 192b)
+    // --dragsweep192b <report.tsv> <fx | inst | main> [name filter, comma separated] [part/parts]  (round 192b)
     //
     // Every control with a value, in every native editor and every view of the main window, dragged with the mouse through its
     // window (ComponentPeer::handleMouseEvent: a press, moves, a release), and what the window then shows compared with the same
@@ -11,6 +11,7 @@
     //   stale    the value moved, the window kept old pixels (`stale` of them) until something else repainted it
     //   late     nothing moved while the button was down, the control changed at the release
     //   still    nothing moved, neither during the drag nor at the release (a value at its end, or a drag that sets nothing)
+    //   click    as late, on a spot that is no slider and has no value to automate: a button, it acts at the release
     //   after    right while dragged, old pixels left after the release
     //   gone     the control went away under the drag (a page that rebuilds itself)
     // Included in the app class of Main.cpp; a tool for a private X server, not part of --selftest.
@@ -65,6 +66,7 @@
             juce::Component::SafePointer<juce::Component> component;
             juce::Point<int> at; // in the component
             juce::String hint, type;
+            bool value = false; // a slider, or a spot with a value that can be automated
         };
 
         lynx::AudioEngine* engine = nullptr;
@@ -74,6 +76,7 @@
         std::map<juce::String, int> counts;
         juce::int64 clock = juce::Time::currentTimeMillis();
         int failuresPictured = 0;
+        std::set<juce::String> headersSeen;
 
         void pump (int ms, bool held = false, bool playing = true)
         {
@@ -172,7 +175,7 @@
                         name << " [" << (int) target->kind << "/" << target->index << "/" << target->slot << "/" << target->param << "]";
                     auto it = std::find_if (found.begin(), found.end(), [&] (const Found& f) { return f.c.component == c && f.c.hint == name; });
                     if (it == found.end())
-                        it = found.insert (found.end(), Found { Control { c, local, name, className (*c) }, {} });
+                        it = found.insert (found.end(), Found { Control { c, local, name, className (*c), dynamic_cast<juce::Slider*> (c) != nullptr || target }, {} });
                     it->points.push_back (local);
                 }
             std::vector<Control> out;
@@ -288,7 +291,7 @@
             pump (60);
             const auto changedAtRelease = different (before, window.anew(), &noise);
             if (verdict == "ok")
-                verdict = stale > 4 ? "stale" : moved <= 10 ? (changedAtRelease > 10 ? "late" : "still") : after > 4 ? "after" : "ok";
+                verdict = stale > 4 ? "stale" : moved <= 10 ? (changedAtRelease > 10 ? (control.value ? "late" : "click") : "still") : after > 4 ? "after" : "ok";
             ++counts[verdict];
             rows << windowName << "\t" << state << "\t" << control.type << "\t" << control.hint << "\t" << verdict << "\t" << moved << "\t" << stale
                  << "\t" << after << (stale > 4 ? "\t" + where.toString() : juce::String()) << "\n";
@@ -301,7 +304,14 @@
             pump (250);
             const auto controls = controlsOf (window);
             for (const auto& c : controls)
+            {
+                // (the plugin window's own header, the same in every editor: once is enough)
+                static const juce::StringArray header { "Undo this plugin's last change", "Redo this plugin's change", "Setting A: compare two settings (A / B)",
+                                                        "Setting B: compare two settings (A / B)", "Presets: factory presets, your presets, save", "Previous preset", "Next preset" };
+                if (! c.value && header.contains (c.hint) && ! headersSeen.insert (c.hint).second)
+                    continue;
                 dragOne (window, c, windowName, state);
+            }
             rows << "# " << windowName << "\t" << state << "\t" << (int) controls.size() << " controls\n";
             write();
         }
@@ -315,14 +325,21 @@
         }
     };
 
-    bool runDragSweep192b (const juce::File& report, const juce::String& what, const juce::String& filter)
+    bool runDragSweep192b (const juce::File& report, const juce::String& what, const juce::String& filter, const juce::String& partText = {})
     {
         using namespace lynx;
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         ui::installSliderContract();
         const juce::ScopedValueSetter<bool> showing (ui::showingForShots(), true);
-        const auto names = juce::StringArray::fromTokens (filter, ",", {});
-        const auto wanted = [&names] (const juce::String& name) { return names.isEmpty() || names.contains (name, true); };
+        const auto names = juce::StringArray::fromTokens (filter == "-" ? juce::String() : filter, ",", {});
+        // `partText` "2/6": every sixth editor from the second (the sweep mostly waits for LYNX's own timers: parts run side by side)
+        const auto parts = juce::jmax (1, partText.fromFirstOccurrenceOf ("/", false, false).getIntValue()), part = juce::jmax (1, partText.getIntValue());
+        int editorsSeen = 0;
+        const auto wanted = [&] (const juce::String& name) {
+            if (names.size() > 0 && ! names.contains (name, true))
+                return false;
+            return what == "main" || editorsSeen++ % parts == part - 1;
+        };
         DragSweep192b sweep;
         sweep.report = report;
         sweep.shots = report.getSiblingFile (report.getFileNameWithoutExtension() + "-shots");
@@ -381,13 +398,15 @@
                     c = banks::defaultChannel (e.kind, e.name);
                 if (c)
                     channels.push_back ({ e.name, *c });
-                else if (wanted (e.name))
+                else if (part == 1)
                     sweep.rows << "# " << e.name << "\tneeds FL Studio\n";
             }
             for (const auto& [name, channel] : channels)
+            {
+                const auto mine = wanted (name);
                 for (int tab = 0; tab < 3; ++tab)
                 {
-                    if (! wanted (name) || (tab > 0 && name != "LYNX Synth" && name != "Sampler")) // (the tabs after the first are the same for all)
+                    if (! mine || (tab > 0 && name != "LYNX Synth" && name != "Sampler")) // (the tabs after the first are the same for all)
                         continue;
                     AudioEngine offline (false);
                     Song song;
@@ -399,6 +418,7 @@
                     auto frame = makeChannelFrame (offline, 0, tab);
                     drag (offline, frame.get(), name + (tab > 0 ? " tab " + juce::String (tab + 1) : juce::String()));
                 }
+            }
         }
         else if (what == "main")
         {

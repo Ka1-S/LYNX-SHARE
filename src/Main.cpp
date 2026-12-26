@@ -2974,7 +2974,7 @@ public:
         if (args.contains ("--dragsweep192b")) // round 192b: every control dragged, its window against the same painted anew (src/DragSweep192b.inc)
         {
             const auto i = args.indexOf ("--dragsweep192b");
-            const auto ok = runDragSweep192b (juce::File (args[i + 1].unquoted()), args[i + 2], args[i + 3].unquoted());
+            const auto ok = runDragSweep192b (juce::File (args[i + 1].unquoted()), args[i + 2], args[i + 3].unquoted(), args[i + 4]);
             setApplicationReturnValue (ok ? 0 : 1);
             quit();
             return;
