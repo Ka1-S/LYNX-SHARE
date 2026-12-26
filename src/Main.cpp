@@ -9924,6 +9924,7 @@ public:
                 return mainWindow->getContent().handleDemoOp (op, args);
             });
         markGraphicsDevice();
+        startQuitCheck(); // (LYNX_QUIT_CHECK, round 193d)
     }
 
     // the previous run ended without closing (see collectUncleanSessions): say so once, with its last step — and, as
@@ -10194,6 +10195,7 @@ public:
         remoteControl = nullptr; // cancels queued control work before its engine and UI go
         quitMark ("quit: window state saved, remote control closed");
         mainWindow = nullptr; // the UI goes before the engine
+        quitCheckAfterUi();
         // round 190wv: the drawing caches' pictures (some drawn without readback, ui/ImageReadback.h) go while the graphics
         // device is still there, not at exit with the statics that hold them
         lynx::ui::clearImageCaches();
@@ -28673,6 +28675,7 @@ private:
 #include "Round191acCheck.inc" // round 191ac: #542 the Playlist's scroll frames against exact paints (--round191actest)
 #include "Round191adCheck.inc" // round 191ad: Patcher node editors, Alt+wheel on a trackpad (--round191adtest)
 #include "Round191oCheck.inc" // round 191o: a project opened over another plays its own engine revisions (--round191otest)
+#include "QuitCheck193d.inc" // round 193d: LYNX quits with every kind of window open (LYNX_QUIT_CHECK, tests/round/quit193d.sh)
 #include "SlowHost191pCheck.inc" // round 191p: slow plugins, and held notes at tempo jumps (--slowhost191ptest)
 #include "DetailsShot190mr.inc" // round 190mr
 #include "DetailsShot190mv.inc" // round 190mv
