@@ -47,7 +47,7 @@
         mp3.folder = "/home/me/Music/Converted";
         const auto shoot = [&prefix] (const char* name, const std::vector<convert::Row>& rows, const convert::Settings& settings, bool running) {
             const auto panel = convertui::makeForShot (rows, settings, running);
-            savePng (shot::snapshot (*panel), shot::fileName (prefix + "-" + name + ".png"));
+            savePng (shot::snapshot (*panel), prefix + "-" + name + ".png");
         };
         shoot ("empty", {}, s, false);
         shoot ("list", listed, mp3, false);

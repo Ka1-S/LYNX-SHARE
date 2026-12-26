@@ -6,6 +6,7 @@ rc=0
 for mode in without with; do
     [[ $mode == with ]] && export LYNX_TEST_MODE=1 || unset LYNX_TEST_MODE
     timeout 600 "$APP" --round193ctest "$OUT/checks-$mode.txt" > "$OUT/checks-$mode.log" 2>&1
+    sed -i 's/\r$//' "$OUT/checks-$mode.txt"
     grep -v "^ok" "$OUT/checks-$mode.txt" | sed "s/^/$mode LYNX_TEST_MODE: /"
     grep -q '^round193c=OK$' "$OUT/checks-$mode.txt" || rc=1
 done
