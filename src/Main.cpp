@@ -3161,6 +3161,12 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--told192etest")) // round 192e: what a plugin is told in each block when a time selection changes (same file)
+        {
+            setApplicationReturnValue (told192e (juce::File (args[args.indexOf ("--told192etest") + 1].unquoted())) ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--looptakes192etest")) // round 192e: recording in a loop, against the base app (src/LoopTakes192eCheck.inc)
         {
             setApplicationReturnValue (loopTakes192e (juce::File (args[args.indexOf ("--looptakes192etest") + 1].unquoted())) ? 0 : 1);

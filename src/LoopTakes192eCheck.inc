@@ -6,47 +6,48 @@
 // 0.1.35.1 too; where the parts of an audio take lie is not (0.1.35.1 put every pass where the selection was last), so each click
 // is looked for where the song was heard when it came in.
 // Part of the app's class in Main.cpp.
+struct LoopInput192e final : juce::AudioIODevice
+{
+    LoopInput192e() : juce::AudioIODevice ("192e loop", "192e loop") {}
+    juce::StringArray getOutputChannelNames() override { return { "L", "R" }; }
+    juce::StringArray getInputChannelNames() override { return { "In 1", "In 2" }; }
+    juce::Array<double> getAvailableSampleRates() override { return { 44100.0 }; }
+    juce::Array<int> getAvailableBufferSizes() override { return { 512 }; }
+    int getDefaultBufferSize() override { return 512; }
+    juce::String open (const juce::BigInteger&, const juce::BigInteger&, double, int) override { return {}; }
+    void close() override {}
+    bool isOpen() override { return true; }
+    void start (juce::AudioIODeviceCallback*) override {} // (the check calls the engine's callback itself)
+    void stop() override {}
+    bool isPlaying() override { return true; }
+    juce::String getLastError() override { return {}; }
+    int getCurrentBufferSizeSamples() override { return 512; }
+    double getCurrentSampleRate() override { return 44100.0; }
+    int getCurrentBitDepth() override { return 32; }
+    juce::BigInteger getActiveOutputChannels() const override
+    {
+        juce::BigInteger b;
+        b.setRange (0, 2, true);
+        return b;
+    }
+    juce::BigInteger getActiveInputChannels() const override { return getActiveOutputChannels(); }
+    int getOutputLatencyInSamples() override { return 0; }
+    int getInputLatencyInSamples() override { return 0; }
+};
+struct LoopInputType192e final : juce::AudioIODeviceType
+{
+    LoopInputType192e() : juce::AudioIODeviceType ("192e loop") {}
+    void scanForDevices() override {}
+    juce::StringArray getDeviceNames (bool) const override { return juce::StringArray ("192e loop"); }
+    int getDefaultDeviceIndex (bool) const override { return 0; }
+    int getIndexOfDevice (juce::AudioIODevice* d, bool) const override { return d != nullptr ? 0 : -1; }
+    bool hasSeparateInputsAndOutputs() const override { return false; }
+    juce::AudioIODevice* createDevice (const juce::String&, const juce::String&) override { return new LoopInput192e; }
+};
+
 bool loopTakes192e (const juce::File& report)
 {
     using namespace lynx;
-    struct Microphone final : juce::AudioIODevice
-    {
-        Microphone() : juce::AudioIODevice ("192e loop", "192e loop") {}
-        juce::StringArray getOutputChannelNames() override { return { "L", "R" }; }
-        juce::StringArray getInputChannelNames() override { return { "In 1", "In 2" }; }
-        juce::Array<double> getAvailableSampleRates() override { return { 44100.0 }; }
-        juce::Array<int> getAvailableBufferSizes() override { return { 512 }; }
-        int getDefaultBufferSize() override { return 512; }
-        juce::String open (const juce::BigInteger&, const juce::BigInteger&, double, int) override { return {}; }
-        void close() override {}
-        bool isOpen() override { return true; }
-        void start (juce::AudioIODeviceCallback*) override {} // (the check calls the engine's callback itself)
-        void stop() override {}
-        bool isPlaying() override { return true; }
-        juce::String getLastError() override { return {}; }
-        int getCurrentBufferSizeSamples() override { return 512; }
-        double getCurrentSampleRate() override { return 44100.0; }
-        int getCurrentBitDepth() override { return 32; }
-        juce::BigInteger getActiveOutputChannels() const override
-        {
-            juce::BigInteger b;
-            b.setRange (0, 2, true);
-            return b;
-        }
-        juce::BigInteger getActiveInputChannels() const override { return getActiveOutputChannels(); }
-        int getOutputLatencyInSamples() override { return 0; }
-        int getInputLatencyInSamples() override { return 0; }
-    };
-    struct MicrophoneType final : juce::AudioIODeviceType
-    {
-        MicrophoneType() : juce::AudioIODeviceType ("192e loop") {}
-        void scanForDevices() override {}
-        juce::StringArray getDeviceNames (bool) const override { return juce::StringArray ("192e loop"); }
-        int getDefaultDeviceIndex (bool) const override { return 0; }
-        int getIndexOfDevice (juce::AudioIODevice* d, bool) const override { return d != nullptr ? 0 : -1; }
-        bool hasSeparateInputsAndOutputs() const override { return false; }
-        juce::AudioIODevice* createDevice (const juce::String&, const juce::String&) override { return new Microphone; }
-    };
     enum class Set { stopped, armed, playing }; // when the time selection is made: before Record, before Play, while it plays (Record comes after it)
     const char* setNames[] { "made before Record", "made with Record on, before Play", "made while it plays, before Record" };
     const std::pair<layoutstyle::Style, const char*> layouts[] { { layoutstyle::Style::pattern, "Pattern" }, { layoutstyle::Style::simple, "Simple" }, { layoutstyle::Style::clipLaunch, "Clip-launch" } };
@@ -122,7 +123,7 @@ bool loopTakes192e (const juce::File& report)
         o.punchLoopRegion = o.waitForInput = o.recordingMarkers = o.lastLoopPassPlays = o.compensateOutput = false;
         engine.setRecordOptions (o);
         auto& devices = engine.getDeviceManager();
-        devices.addAudioDeviceType (std::make_unique<MicrophoneType>());
+        devices.addAudioDeviceType (std::make_unique<LoopInputType192e>());
         devices.setCurrentAudioDeviceType ("192e loop", false);
         auto setup = devices.getAudioDeviceSetup();
         setup.outputDeviceName = setup.inputDeviceName = "192e loop";
@@ -296,6 +297,224 @@ bool loopTakes192e (const juce::File& report)
     }
     layoutstyle::setCurrent (was);
     folder.deleteRecursively();
+    text << "result=" << (allGood ? "OK" : "FAILED") << "\n";
+    report.replaceWithText (text);
+    return allGood;
+}
+
+// What one device block says when the loop region (Song mode) or the Piano roll's time selection (Pattern mode) changes while it
+// plays: `--told192etest <report>` writes down, block by block, the tick and the tempo a plugin is told, and compares them with
+// the pattern's events (a Tempo lane, and an insert's volume heard on a steady input) and its note. All four are at one place.
+// 0.1.35.1 has the loop region only. Pattern: one bar, 120 BPM and full level, from its last beat on 122 BPM and a quarter of it.
+bool told192e (const juce::File& report)
+{
+    using namespace lynx;
+    constexpr std::int64_t bar = 4 * ppq, last = 3 * ppq, hit = ppq / 2;
+    constexpr int block = 512;
+    struct Case
+    {
+        const char* name;
+        bool song;
+        int from, to;       // the region or selection playback starts with, in bars (0 0: none)
+        int newFrom, newTo; // ... and the new one
+        double at;          // changed in the block that reaches this place (bars; every pass of a pattern counted)
+    };
+    const Case cases[] {
+        { "Song mode, loop region of bars 2 to 5, then of bar 2 alone", true, 1, 5, 1, 2, 3.9 },
+        { "Song mode, loop region of bars 2 to 5, then none", true, 1, 5, 0, 0, 3.9 },
+        { "Song mode, no loop region, then bars 1 to 3", true, 0, 0, 0, 3, 3.9 },
+        { "Pattern mode, time selection of four bars, then none", false, 0, 4, 0, 0, 3.9 },
+        { "Pattern mode, time selection of four bars, then of three", false, 0, 4, 0, 3, 3.9 },
+        { "Pattern mode, no time selection, then one of four bars", false, 0, 0, 0, 4, 2.9 },
+        { "Pattern mode, time selection of four bars that stays", false, 0, 4, 0, 4, 3.9 },
+    };
+    juce::String text;
+    auto allGood = true;
+    const auto selects = [] (auto& engine, std::int64_t from, std::int64_t to) {
+        if constexpr (requires { engine.patternRange(); })
+        {
+            engine.setPatternRange (to > from ? decltype (engine.patternRange()) { from, to } : decltype (engine.patternRange()) {});
+            return true;
+        }
+        else
+            return false;
+    };
+    for (const auto& c : cases)
+        for (const auto ahead : { false, true })
+        {
+            AudioEngine engine (true, 0, false, true);
+            engine.setRenderAheadAlways (ahead);
+            auto song = Song::makeDefault();
+            song.bpm = 120.0;
+            song.mode = c.song ? PlayMode::song : PlayMode::pattern;
+            song.channels.resize (1);
+            song.channels[0].instrument = InstrumentKind::kick;
+            song.channels[0].mixerTrack = 2;
+            song.patterns.resize (1);
+            auto& p = song.patterns[0];
+            p.lengthTicks = bar;
+            p.notes.clear();
+            Note n;
+            n.start = hit;
+            n.length = 120;
+            n.key = 60;
+            p.notes.push_back (n);
+            PatternEvents tempo, level;
+            tempo.target.kind = AutomationTargetKind::tempo;
+            tempo.events = { { 0, valueFromTempo (120.0) }, { last, valueFromTempo (122.0) } };
+            level.target.kind = AutomationTargetKind::mixerVolume;
+            level.target.index = 1;
+            level.events = { { 0, unityFader }, { last, unityFader * 0.25f } };
+            p.events.clear();
+            p.events.push_back (tempo);
+            p.events.push_back (level);
+            song.playlist.clear();
+            Clip clip; // (the pattern over and over)
+            clip.length = 12 * bar;
+            song.playlist.push_back (clip);
+            if (song.mixer.size() < 3)
+                song.mixer.resize (3);
+            song.mixer[1].monitor = InputMonitor::on;
+            song.mixer[1].recordSource = RecordSource::externalInput;
+            song.mixer[1].pan = -1.0f; // the input left, the note right
+            song.mixer[2].pan = 1.0f;
+            song.loopStart = c.song ? c.from * bar : 0;
+            song.loopEnd = c.song ? c.to * bar : 0;
+            engine.setSong (song);
+            text << "== " << c.name << (ahead ? ", rendered ahead" : "") << "\n";
+            if (! c.song && ! selects (engine, c.from * bar, c.to * bar))
+            {
+                text << "not in this version\n";
+                continue;
+            }
+            auto& devices = engine.getDeviceManager();
+            devices.addAudioDeviceType (std::make_unique<LoopInputType192e>());
+            devices.setCurrentAudioDeviceType ("192e loop", false);
+            auto setup = devices.getAudioDeviceSetup();
+            setup.outputDeviceName = setup.inputDeviceName = "192e loop";
+            setup.useDefaultInputChannels = setup.useDefaultOutputChannels = false;
+            setup.inputChannels.setRange (0, 2, true);
+            setup.outputChannels.setRange (0, 2, true);
+            const auto error = devices.setAudioDeviceSetup (setup, false);
+            auto* device = devices.getCurrentAudioDevice();
+            if (device == nullptr)
+            {
+                text << "FAIL no device: " << error << "\n";
+                allGood = false;
+                continue;
+            }
+            engine.deviceCallback().audioDeviceAboutToStart (device);
+            engine.setInsertInput (1, 0, false);
+            Xm190Kit::settle (30);
+
+            struct Row
+            {
+                double before, tick, bpm;
+                float level;
+                int onset;           // the first sample of the note in this block (-1: none)
+                std::int64_t period; // the ticks after which the pattern starts over
+            };
+            std::vector<Row> rows;
+            std::vector<float> in ((std::size_t) block), silence ((std::size_t) block), l ((std::size_t) block), r ((std::size_t) block);
+            std::int64_t fed = 0;
+            auto quiet = 1 << 20;
+            auto period = c.song || c.to == 0 ? bar : c.to * bar;
+            const auto position = [&] { return engine.getTransport().positionTicks.load(); };
+            const auto one = [&] {
+                for (int i = 0; i < block; ++i)
+                    in[(std::size_t) i] = ((fed + i) / 32) % 2 == 0 ? 0.25f : -0.25f;
+                fed += block;
+                const auto before = position();
+                juce::AudioIODeviceCallbackContext context;
+                const float* ins[] = { in.data(), silence.data() };
+                float* outs[] = { l.data(), r.data() };
+                engine.deviceCallback().audioDeviceIOCallbackWithContext (ins, 2, outs, 2, block, context);
+                Row row { before, hostTimeline().tick.load(), hostTimeline().bpm.load(), 0.0f, -1, period };
+                for (int i = block - 128; i < block; ++i)
+                    row.level = juce::jmax (row.level, std::abs (l[(std::size_t) i]));
+                for (int i = 0; i < block; ++i)
+                    if (std::abs (r[(std::size_t) i]) < 1.0e-3f)
+                        ++quiet;
+                    else
+                    {
+                        if (quiet > 11025 && row.onset < 0)
+                            row.onset = i;
+                        quiet = 0;
+                    }
+                rows.push_back (row);
+                if (rows.size() % 8 == 0)
+                {
+                    engine.timerCallbackForTests();
+                    engine.dispatchPendingMessages();
+                }
+                if (ahead)
+                    juce::Thread::sleep (1); // (the part rendered ahead has time to run)
+            };
+            for (int k = 0; k < 20; ++k)
+                one();
+            rows.clear();
+            engine.play();
+            const auto perBlock = (double) block * 122.0 * ppq / (60.0 * 44100.0);
+            for (int k = 0; k < 4000 && ! (position() <= c.at * bar && position() + perBlock > c.at * bar); ++k)
+                one();
+            const auto changed = rows.size();
+            const auto moves = c.song ? c.from != c.newFrom || c.to != c.newTo : c.to != c.newTo;
+            if (c.song && moves)
+                engine.editSong ([&] (Song& s) { s.loopStart = c.newFrom * bar, s.loopEnd = c.newTo * bar; }, false);
+            else if (moves)
+                selects (engine, c.newFrom * bar, c.newTo * bar);
+            if (! c.song)
+                period = c.newTo == 0 ? bar : c.newTo * bar;
+            for (int k = 0; k < 900; ++k)
+                one();
+            engine.stop();
+
+            // the tempo and the level belong to the tick that was told, the note sounds at its own
+            auto full = 0.0f;
+            for (const auto& row : rows)
+                full = juce::jmax (full, row.level);
+            const auto local = [] (const Row& row) { return std::fmod (row.tick, (double) row.period); };
+            const auto late = [&] (const Row& row) { return local (row) >= (double) last; };
+            int tempoWrong = 0, levelWrong = 0, noteWrong = 0, notes = 0, due = 0;
+            juce::StringArray firsts;
+            for (std::size_t k = 1; k < rows.size(); ++k)
+            {
+                const auto& row = rows[k];
+                const auto at = local (row);
+                // (the block that crosses the last beat holds both)
+                const auto crosses = std::abs (at - (double) last) < 1.1 * perBlock || (double) row.period - at < 1.1 * perBlock;
+                if (! crosses && std::abs (row.bpm - (late (row) ? 122.0 : 120.0)) > 0.05)
+                {
+                    if (tempoWrong++ < 3)
+                        firsts.add ("block " + juce::String ((int) (k - changed)) + ": told tick " + juce::String (row.tick, 1) + " and " + juce::String (row.bpm, 2) + " BPM");
+                }
+                auto steady = k >= 12;
+                for (std::size_t j = 0; steady && j < 12; ++j) // (the volume glides, and so does a jump)
+                    steady = late (rows[k - j]) == late (row);
+                if (steady && ! crosses && std::abs (row.level / juce::jmax (1.0e-6f, full) - (late (row) ? 0.25f : 1.0f)) > 0.05f)
+                    ++levelWrong;
+                if (at <= (double) hit && at + perBlock * 0.9 > (double) hit)
+                    ++due;
+                if (row.onset >= 0)
+                {
+                    ++notes;
+                    const auto tick = at + (double) row.onset * row.bpm * ppq / (60.0 * 44100.0);
+                    if (std::abs (tick - (double) hit) > 0.25 * (double) ppq) // (the kick's first milliseconds, and the device's latency)
+                    {
+                        ++noteWrong;
+                        firsts.add ("block " + juce::String ((int) (k - changed)) + ": a note at tick " + juce::String (tick, 1));
+                    }
+                }
+            }
+            for (std::size_t k = changed - 2; k < juce::jmin (rows.size(), changed + 4); ++k)
+                text << "block " << ((int) k - (int) changed) << ": position before it " << juce::String (rows[k].before, 1) << ", told tick " << juce::String (rows[k].tick, 1) << ", " << juce::String (rows[k].bpm, 2)
+                     << " BPM (the pattern's there: " << (late (rows[k]) ? "122" : "120") << "), level " << juce::String (rows[k].level / juce::jmax (1.0e-6f, full), 2) << "\n";
+            const auto good = tempoWrong == 0 && levelWrong == 0 && noteWrong == 0 && notes >= 2 && notes >= due - 1 && full > 0.01f;
+            allGood = allGood && good;
+            text << (good ? "ok   " : "FAIL ") << "of " << (int) rows.size() << " blocks: tempo wrong in " << tempoWrong << ", level in " << levelWrong << ", notes " << notes << " of " << due << ", " << noteWrong
+                 << " at another place" << (firsts.isEmpty() ? juce::String() : " | " + firsts.joinIntoString ("; ")) << "\n";
+            devices.closeAudioDevice();
+        }
     text << "result=" << (allGood ? "OK" : "FAILED") << "\n";
     report.replaceWithText (text);
     return allGood;
