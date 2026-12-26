@@ -25794,7 +25794,8 @@ private:
                 if (sc.mode == 3 || sc.mode == 6)
                     engine->setPatternRange ({ length / 4 + 37, length / 2 + 211 }); // (not on a block boundary)
                 if (sc.mode == 4)
-                    engine->setPatternRange ({ length / 2 + 37, length + 211 });
+                    engine->setPatternRange ({ length / 2 + 37, length + length / 2 + 211 }); // (past its end by more than the selected channel's
+                                                                                              // first note, which is never rendered ahead)
             }
             else if (sc.file.hasFileExtension ("flp"))
                 loaded = engine->importFlpFile (sc.file, error);

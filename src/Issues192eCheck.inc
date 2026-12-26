@@ -1298,7 +1298,8 @@
             constexpr double tps = 120.0 * ppq / (60.0 * 44100.0);
             struct Rig
             {
-                Rig (int samples, layoutstyle::Style style, std::vector<Note> notes, std::int64_t length)
+                // (`aside`: another channel is the selected one, as the selected one is never rendered ahead)
+                Rig (int samples, layoutstyle::Style style, std::vector<Note> notes, std::int64_t length, bool aside = false)
                     : device (samples), engine (true, 0, false, true), l ((std::size_t) samples), r ((std::size_t) samples)
                 {
                     auto s = Song::makeDefault();
@@ -1315,6 +1316,14 @@
                     synth.mixerTrack = 0;
                     s.channels.clear();
                     s.channels.push_back (synth);
+                    if (aside)
+                    {
+                        s.mixer = Song::defaultMixer (5);
+                        s.channels[0].mixerTrack = 5;
+                        synth.name = "Selected";
+                        synth.mixerTrack = 1;
+                        s.channels.push_back (synth);
+                    }
                     s.patterns[0].lengthTicks = length;
                     s.patterns[0].notes.clear();
                     for (auto& n : notes)
@@ -1329,7 +1338,7 @@
                     layoutstyle::setCurrent (style); // (the check before may have left another one, which this window didn't see)
                     ui->showPanelsForSnapshot ({ workspace::Panel::pianoRoll });
                     ui->workspaceForTest().activate (workspace::Panel::pianoRoll);
-                    engine.setSelectedChannel (0);
+                    engine.setSelectedChannel (aside ? 1 : 0);
                     Xm190Kit::settle (40);
                     Xm190Kit::closeModals();
                     engine.deviceCallback().audioDeviceAboutToStart (&device);
@@ -1357,6 +1366,15 @@
                 Note n;
                 n.channel = 0, n.start = start, n.length = length, n.key = key;
                 return n;
+            };
+            // the part rendered ahead played most blocks, from the ring or (the rig doesn't wait for the thread) inside the callback
+            const auto renderedAhead = [] (const renderahead::Stats* st) {
+                return st != nullptr && st->aheadChannels.load() > 0 && st->fromRing.load() + st->inline_.load() > st->blocks.load() / 2;
+            };
+            const auto aheadText = [] (const renderahead::Stats* st) {
+                return st == nullptr ? juce::String ("none")
+                                     : juce::String ((juce::int64) st->fromRing.load()) + " from the ring and " + juce::String ((juce::int64) st->inline_.load()) + " in the callback of "
+                                           + juce::String ((juce::int64) st->blocks.load()) + ", " + juce::String (st->aheadChannels.load()) + " channels";
             };
             // where sound begins after at least 50 ms of silence
             const auto onsets = [] (const std::vector<float>& x) {
@@ -1400,7 +1418,7 @@
                         if (style == layoutstyle::Style::simple && (block != 512 || ahead))
                             continue;
                         const juce::String in = juce::String (style == layoutstyle::Style::simple ? ", Simple" : "") + ", blocks of " + juce::String (block) + (ahead ? ", rendered ahead" : "");
-                        Rig rig (block, style, notes, 2 * bar);
+                        Rig rig (block, style, notes, 2 * bar, ahead);
                         rig.engine.setRenderAheadAlways (ahead);
                         rig.engine.markSaved();
                         const auto undo = rig.engine.canUndo();
@@ -1430,8 +1448,7 @@
                             kept = kept && inside (rig.at(), 2 * bar, from, to);
                         }
                         if (const auto* st = rig.engine.renderAheadStats(); ahead) // (else the line above says nothing about it)
-                            kit.check ("range: most of it came from the ring" + in, st != nullptr && st->engagements.load() > 0 && st->fromRing.load() > st->blocks.load() / 4,
-                                       st == nullptr ? juce::String ("none") : juce::String ((juce::int64) st->fromRing.load()) + " of " + juce::String ((juce::int64) st->blocks.load()));
+                            kit.check ("range: most of it was played by the part rendered ahead" + in, renderedAhead (st), aheadText (st));
                         const auto slower = onsets (rig.out);
                         const auto slowPass = (int) std::ceil ((double) (to - from) / (93.0 * ppq / (60.0 * 44100.0)));
                         kit.check ("range: with another tempo too" + in, kept && slower.size() >= 3 && std::abs (slower.back() - slower[slower.size() - 2] - slowPass) <= 32,
@@ -1490,13 +1507,15 @@
             // past the pattern's end: silence, no second round of the pattern; it goes on in the next pass
             for (const auto ahead : { false, true })
             {
-                Rig rig (512, layoutstyle::Style::pattern, { note (0, 120, 60) }, bar);
+                Rig rig (512, layoutstyle::Style::pattern, { note (0, 120, 60) }, bar, ahead);
                 rig.engine.setRenderAheadAlways (ahead);
                 rig.roll().setTimeSelection (0, 2 * bar);
                 rig.engine.play();
                 rig.play (9 * 44100);
                 const auto starts = onsets (rig.out);
                 kit.check (juce::String ("range: longer than the pattern, the rest is silent") + (ahead ? ", rendered ahead" : ""), starts.size() == 3 && std::abs (starts[1] - starts[0] - 4 * 44100) <= 32, joined (starts));
+                if (ahead)
+                    kit.check ("range: longer than the pattern, played by the part rendered ahead", renderedAhead (rig.engine.renderAheadStats()), aheadText (rig.engine.renderAheadStats()));
             }
 
             // Stop goes to its start; another pattern keeps it; Song mode takes no notice; closing the Piano roll ends it

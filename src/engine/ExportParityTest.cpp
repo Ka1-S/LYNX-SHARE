@@ -18,6 +18,7 @@
 // real-time export one block late: "best lag 441"). (round 192a: the block is held open from the start's own
 // seek on, AudioEngine::beforeBounceStarts; what comes before that waits for the callback.)
 
+#include "core/LayoutStyle.h"
 #include "core/LiveDeadline.h"
 #include "core/Braid.h"
 #include "core/EdisonFx.h"
@@ -356,13 +357,24 @@ struct ForcedLinkWait
 struct PlayedPeak
 {
     std::atomic<float> peak { 0.0f };
-    std::atomic<float> next { 0.0f }; // (< 0: takes the block that ends next, alone)
+    // the next blocks alone (`left` of them, counted down), and what a plugin was told in the first one (round 192e)
+    std::atomic<int> left { 0 };
+    std::atomic<float> next { 0.0f };
+    std::atomic<double> toldTick { -1.0 }, toldBpm { 0.0 };
     void listen()
     {
         ParityDevice::afterBlock = [this] (const juce::AudioBuffer<float>& b) {
             const auto p = b.getMagnitude (0, b.getNumSamples());
-            if (next.load() < 0.0f)
-                next = p;
+            if (const auto n = left.load(); n > 0)
+            {
+                if (toldTick.load() < 0.0)
+                {
+                    toldBpm = hostTimeline().bpm.load();
+                    toldTick = hostTimeline().tick.load();
+                }
+                next = juce::jmax (next.load(), p);
+                left = n - 1;
+            }
             if (p > peak.load())
                 peak = p;
         };
@@ -537,6 +549,10 @@ juce::StringArray AudioEngine::insideBlockChecks (Song song, const juce::File& f
     // on inside a block: the take holds nothing of the song's start for that block
     {
         const juce::String what = "a loop region switched on inside a block of an insert's take";
+        // (round 192e: the Pattern and Simple layouts put a region that is set during a recording aside, the song goes on past it:
+        // AudioEngine::setRegionAside. The Clip-launch layout takes it at once)
+        const juce::ErasedScopeGuard layout { [was = layoutstyle::current()] { layoutstyle::setCurrent (was); } };
+        layoutstyle::setCurrent (layoutstyle::Style::clipLaunch);
         const auto recorded = folder.getChildFile ("Inside");
         auto armed = song;
         armed.mixer[1].recordSource = RecordSource::postEq;
@@ -629,30 +645,47 @@ juce::StringArray AudioEngine::insideBlockChecks (Song song, const juce::File& f
             checkSilent (what, played.peak.load());
         });
     }
-    // Round 192e: the Piano roll's time selection is part of the same reading (LiveInput::PlayFlags::patternRange). Four patterns
-    // long, only its first quarter sounds; taken away inside a block of the last one, that block is still silent. (Read again by
-    // the rack, a pass is one pattern long: the block played the pattern's second notes.)
+    // Round 192e: the Piano roll's time selection is part of the same reading (LiveInput::PlayFlags::patternRange). It is four
+    // patterns long, and is taken away inside the block of the last one that would hold the pattern's only notes again: that
+    // block still plays past the pattern's end. (Read again by the rack, a pass is one pattern long.) The three places that need
+    // the range show one by one: the notes, the position plugins are told, and the pattern's events (its tempo). The block
+    // after it goes back to the start; the notes come a quarter of a second later
     {
         const juce::String what = "a time selection taken away inside a block of Pattern mode";
         auto pattern = song;
         pattern.mode = PlayMode::pattern;
+        auto& p = pattern.activePattern();
+        std::erase_if (p.notes.edit(), [second] (const Note& n) { return (double) n.start < second || (double) n.start > second + 100.0; });
+        const auto one = (double) std::as_const (pattern).activePattern().effectiveLength (pattern.meter());
+        p.lengthTicks = (std::int64_t) one;
+        PatternEvents tempo;
+        tempo.target.kind = AutomationTargetKind::tempo;
+        const auto before = valueFromTempo (120.0), after = valueFromTempo (122.0);
+        pattern.bpm = 120.0;
+        tempo.events = { { 0, before }, { (std::int64_t) (one * 0.75), after } };
+        p.events.push_back (tempo);
         with (pattern, what, [&] (AudioEngine& live, BlockMeeting& m, PlayedPeak& played) {
-            const auto one = std::as_const (live.song).activePattern().effectiveLength (live.song.meter());
-            live.setPatternRange ({ 0, 4 * one });
-            m.length = 4.0 * (double) one;
-            m.tick = 3.0 * (double) one + second;
+            live.setPatternRange ({ 0, 4 * (std::int64_t) one });
+            m.length = 4.0 * one;
+            m.tick = 3.0 * one + second;
             live.play();
             if (! meet (live, m, 2, what))
                 return;
             const auto loud = played.peak.load();
             live.setPatternRange ({});
-            played.next = -1.0f;
+            played.left = 8;
             m.go.signal();
-            for (int i = 0; i < 200 && played.next.load() < 0.0f; ++i)
+            for (int i = 0; i < 400 && played.left.load() > 0; ++i)
                 juce::Thread::sleep (5);
-            if (loud < 0.05f)
+            if (loud < 0.05f || played.left.load() > 0)
                 errors.add (what + ": the pattern itself was not heard before (" + db (loud) + "): the check can't tell");
-            checkSilent (what, played.next.load() < 0.0f ? 1.0f : played.next.load());
+            checkSilent (what, played.next.load());
+            const auto tick = played.toldTick.load(), bpm = played.toldBpm.load();
+            say (what + ": plugins were told tick " + juce::String (tick, 1) + " and " + juce::String (bpm, 2) + " BPM");
+            if (std::abs (tick - m.tick) > 60.0)
+                errors.add (what + ": plugins were told tick " + juce::String (tick, 1) + ", not " + juce::String (m.tick, 1));
+            if (std::abs (bpm - tempoFromValue (after)) > 0.5)
+                errors.add (what + ": the pattern's events went back to its start (" + juce::String (bpm, 2) + " BPM)");
         });
     }
     // g) a real-time export right after a playback whose echoes and released notes still sound: the same file as from silence
