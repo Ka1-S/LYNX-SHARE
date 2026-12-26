@@ -1197,6 +1197,107 @@
                 rig.play (512);
             }
 
+            // the range goes on through every control lane, behind the values, in the grid's colour; Clip-launch has none
+            for (const auto style : { layoutstyle::Style::pattern, layoutstyle::Style::simple, layoutstyle::Style::clipLaunch })
+            {
+                const auto live = style == layoutstyle::Style::clipLaunch;
+                const juce::String in = live ? " (Clip-launch: none)" : style == layoutstyle::Style::simple ? " (Simple)" : "";
+                Rig rig (512, style, { note (from + 600, 120, 60), note (to + 600, 120, 60) }, 2 * bar);
+                auto& roll = rig.roll();
+                const auto extraWas = PianoRollComponent::stackedLanesExtra;
+                const auto savedWas = PianoRollComponent::stackedLanesSaved;
+                PianoRollComponent::stackedLanesExtra = true;
+                if (style == layoutstyle::Style::pattern)
+                    roll.addStackedLaneForSnapshot (PianoRollComponent::lanePan); // (a second lane above the bottom one)
+                roll.setViewForTests (0.0, 14, 66);
+                juce::StringArray wrong;
+                auto seen = 0;
+                for (int id = 1; id <= PianoRollComponent::laneLast; ++id)
+                {
+                    roll.setLaneForSnapshot (id);
+                    const auto shot = [&] { return roll.createComponentSnapshot (roll.getLocalBounds(), true, 1.0f).convertedToFormat (juce::Image::ARGB); };
+                    roll.setTimeSelectionForTests (-1, -1);
+                    const auto without = shot();
+                    roll.setTimeSelectionForTests (from, to);
+                    const auto with = shot();
+                    const auto x0 = roll.pointForTests (from, 66).x, x1 = roll.pointForTests (to, 66).x, bar0 = roll.pointForTests (from + 600, 66).x;
+                    const auto change = [&] (int x, int y) {
+                        const auto a = without.getPixelAt (x, y), b = with.getPixelAt (x, y);
+                        return std::abs (a.getRed() - b.getRed()) + std::abs (a.getGreen() - b.getGreen()) + std::abs (a.getBlue() - b.getBlue());
+                    };
+                    for (const auto& [area, lane] : roll.laneAreasForTests())
+                    {
+                        ++seen;
+                        auto in0 = 0, all = 0, out0 = 0;
+                        for (int y = area.getY() + 2; y < area.getBottom(); ++y)
+                            for (int x = area.getX(); x < area.getRight() - 1; ++x)
+                                if (x > x0 + 1 && x < x1 - 1)
+                                    ++all, in0 += change (x, y) > 0 ? 1 : 0;
+                                else if (x < x0 - 1 || x > x1 + 1)
+                                    out0 += change (x, y) > 0 ? 1 : 0;
+                        // (an empty place of the lane against an empty white row of the grid: the same field, so the same shade)
+                        const auto x = x0 + 7, y = area.getBottom() - 5;
+                        const auto field = change (x, y);
+                        if (live ? in0 + out0 != 0 : out0 != 0 || field < 6 || in0 < all * 85 / 100)
+                            wrong.add ("lane " + juce::String (lane) + ": " + juce::String (in0) + " of " + juce::String (all) + " inside, " + juce::String (out0) + " outside, field " + juce::String (field));
+                        if (! live && lane == PianoRollComponent::laneVelocity)
+                        {
+                            const auto stem = change (bar0, y);
+                            kit.check ("range: in the velocity lane it lies behind the bars" + in, stem * 2 < field, juce::String (stem) + " on a bar, " + juce::String (field) + " beside it");
+                            auto same = false;
+                            const auto grid = roll.gridAreaForSnapshot();
+                            for (int gy = grid.getY() + 3; gy < grid.getBottom() - 3 && ! same; ++gy)
+                                same = without.getPixelAt (x, gy) == without.getPixelAt (x, y) && with.getPixelAt (x, gy) == with.getPixelAt (x, y);
+                            kit.check ("range: ...in the grid's colour" + in, same, with.getPixelAt (x, y).toDisplayString (true));
+                        }
+                    }
+                }
+                kit.check ("range: it goes on through every control lane" + in, wrong.isEmpty() && seen >= PianoRollComponent::laneLast, juce::String (seen) + " lanes; " + wrong.joinIntoString ("; ").substring (0, 600));
+                roll.setLaneForSnapshot (PianoRollComponent::laneVelocity);
+                if (! live)
+                    kit.snap (*rig.ui, {}, "range-lanes" + juce::String (style == layoutstyle::Style::simple ? "-simple" : ""));
+                rig.ui = nullptr;
+                PianoRollComponent::stackedLanesExtra = extraWas;
+                PianoRollComponent::stackedLanesSaved = savedWas;
+            }
+
+            // the playhead inside the range, in a window on the screen (LYNX_SCREEN_SHOT: a command that writes the screen to {file})
+            {
+                Rig rig (512, layoutstyle::Style::pattern, notes, 2 * bar);
+                auto& roll = rig.roll();
+                rig.ui->addToDesktop (0);
+                rig.ui->setTopLeftPosition (0, 0);
+                rig.ui->setVisible (true);
+                rig.ui->toFront (true);
+                roll.setViewForTests (0.0, 14, 66);
+                roll.setTimeSelection (from, to);
+                rig.engine.play();
+                std::vector<double> line;
+                auto near = true;
+                for (const auto samples : { 10240, 20480, 14336 }) // (the pass is 38587 samples: twice in the first one, once after the jump back)
+                {
+                    rig.play (samples);
+                    Xm190Kit::settle (250); // (the window moves its line by itself)
+#if JUCE_MAC
+                    roll.frameStepForSnapshot(); // (no message loop there in a check)
+#endif
+                    line.push_back (roll.playheadForSnapshot());
+                    near = near && std::abs (line.back() - std::fmod (rig.at(), (double) (2 * bar))) < 60.0;
+                    if (const auto command = juce::SystemStats::getEnvironmentVariable ("LYNX_SCREEN_SHOT", {}); command.isNotEmpty() && kit.shots.isNotEmpty())
+                    {
+                        juce::ChildProcess grab;
+                        if (grab.start (command.replace ("{file}", kit.shots + "-range-line-" + juce::String ((int) line.size()) + ".png")))
+                            grab.waitForProcessToFinish (15000);
+                    }
+                }
+                const auto shown = roll.isShowing();
+                kit.check ("range: the playhead runs inside it and goes back to its start", ! shown || (near && line[0] > (double) from && line[1] > line[0] && line[1] < (double) to && line[2] > (double) from && line[2] < line[1]),
+                           (shown ? juce::String() : juce::String ("no screen; ")) + juce::String (line[0]) + " " + juce::String (line[1]) + " " + juce::String (line[2]) + ", range " + juce::String (from) + ".." + juce::String (to));
+                rig.engine.stop();
+                rig.ui->removeFromDesktop();
+                rig.ui = nullptr;
+            }
+
             // the Playlist's time selection takes the song position to its start (FL 2026 live: bar 3, after Ctrl+B bar 5)
             for (const auto style : { layoutstyle::Style::pattern, layoutstyle::Style::simple, layoutstyle::Style::clipLaunch })
             {
