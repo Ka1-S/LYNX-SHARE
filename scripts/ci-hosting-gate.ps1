@@ -58,6 +58,8 @@ $cases = @(
     @{ Name = 'held-notes'; Args = @('--slowhost191ptest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'B512') }
     # round 192a: a report of healthy plugins live (dropped blocks, late callbacks) with several limits for the wait
     @{ Name = 'live-waits'; Args = @('--slowhost191ptest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'T') }
+    # the same with the machine busy for 25 s, longer than a ping between the processes may take; one log per process
+    @{ Name = 'live-load'; Args = @('--slowhost191ptest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'Tload'); Env = @{ LYNX_SANDBOX_LOG = (Join-Path $Out 'live-load.log') } }
     # round 191d (NOTES-SWEEP C12, QUALITY-SCORECARD gap: issue #450's class): a VST2 with 8 programs, each program set
     # between blocks while a note plays, then programs changed on the message thread while an audio thread plays. The report
     # is --hostlifecycle's JSON: every listed case must say "pass" (a skip = the fixture lost its programs = a failure)
