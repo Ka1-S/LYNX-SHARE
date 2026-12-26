@@ -1,4 +1,5 @@
 #include "core/FruityMultiband.h"
+#include "core/StateWords.h"
 
 #include "core/Effects.h"
 #include "core/FxSleep.h"
@@ -854,7 +855,7 @@ private:
     float u (int i) const noexcept
     {
         const auto mn = controlMin[(std::size_t) i], mx = controlMax[(std::size_t) i];
-        return (float) ((double) (raw[(std::size_t) i] - mn) / (double) (mx - mn));
+        return (float) ((double) aboveLow (raw[(std::size_t) i], mn) / (double) (mx - mn));
     }
 
     static float softClip (float y) noexcept

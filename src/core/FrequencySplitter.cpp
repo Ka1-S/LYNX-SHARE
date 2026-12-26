@@ -1,4 +1,5 @@
 #include "core/FrequencySplitter.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -349,7 +350,7 @@ std::optional<State> parseState (const std::vector<std::uint8_t>& d)
     p[6] = (float) (w[6] / 5.0);
     p[7] = unit (w[7] * (1.0 / 65536.0));
     for (int i = 0; i < 6; ++i)
-        p[(std::size_t) (8 + i)] = unit ((w[(std::size_t) (8 + i)] + 1800) * (1.0 / 3600.0));
+        p[(std::size_t) (8 + i)] = unit ((double) aboveLow (w[(std::size_t) (8 + i)], -1800) * (1.0 / 3600.0));
     for (int i = 0; i < 6; ++i)
         p[(std::size_t) (14 + i)] = (s.muteBits >> i) & 1 ? 1.0f : 0.0f;
     return s;

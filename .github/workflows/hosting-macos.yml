@@ -95,6 +95,9 @@ jobs:
             -DCMAKE_OSX_ARCHITECTURES=arm64 -DLYNX_LTO=OFF \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
           # (-j 2: the macos-15 runner has 3 cores and 7 GB; see tests.yml's App job)
+          # (round 192d) src/Main.cpp first and alone: clang takes 3.0 GB for it (all its checks are one unit) and 1.7 GB for MainComponent.cpp;
+          # side by side they made the 7 GB Mac swap for 75 of 82 minutes (run 51925374291). Every round changes Main.cpp.
+          cmake --build build --target CMakeFiles/LYNX.dir/src/Main.cpp.o -- -j 2
           cmake --build build --target LYNX -- -k 0 -j 2
           ccache --show-stats || true
           ccache --evict-older-than "$(( $(date +%s) - from + 60 ))s" || true # (only this build's objects are saved: 10 GB for all caches)

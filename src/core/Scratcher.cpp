@@ -1,4 +1,5 @@
 #include "core/Scratcher.h"
+#include "core/StateWords.h"
 
 // Fruity Scratcher (docs/analise/REA_rodada165g-flscratch165.md). The [DECOMP addr] notes name the function of FL's
 // Fruity Scratcher_x64.dll whose behaviour each part reproduces; the code is LYNX's own.
@@ -69,12 +70,14 @@ float valueOfRaw (int param, int raw) noexcept
     const auto r = controlRange (param);
     raw = std::clamp (raw, r.lo, r.hi);
     // FL's normalised value: (raw − min) · (1 / (max − min)), in double, stored as a float [DECOMP 0x729fe0]
-    return (float) ((double) (raw - r.lo) * (1.0 / (double) (r.hi - r.lo)));
+    return (float) ((double) aboveLow (raw, r.lo) * (1.0 / (double) (r.hi - r.lo)));
 }
 
 int rawOfValue (int param, float value) noexcept
 {
     const auto r = controlRange (param);
+    if (std::isnan (value)) // (a damaged state; what the rounding below gave for it, but defined: round 192d)
+        return r.lo;
     // FL's control integer of a value: min + Round (v · (max − min)) [DECOMP 0x72a630]
     return std::clamp (r.lo + (int) delphiRound ((double) value * (double) (r.hi - r.lo)), r.lo, r.hi);
 }
@@ -181,10 +184,10 @@ std::optional<State> parse (const std::vector<std::uint8_t>& s)
         const auto v = fl[i];
         switch (i)
         {
-            case mute: st.values[(std::size_t) i] = (int) v == 0 ? 1.0f : 0.0f; break;
-            case hold: st.values[(std::size_t) i] = (int) v != 0 ? 1.0f : 0.0f; break;
-            case transport: st.values[(std::size_t) i] = valueOfRaw (i, (int) v); break;
-            case rotations: st.values[(std::size_t) i] = valueOfRaw (i, (int) v); break;
+            case mute: st.values[(std::size_t) i] = wholeOf (v) == 0 ? 1.0f : 0.0f; break;
+            case hold: st.values[(std::size_t) i] = wholeOf (v) != 0 ? 1.0f : 0.0f; break;
+            case transport: st.values[(std::size_t) i] = valueOfRaw (i, wholeOf (v)); break;
+            case rotations: st.values[(std::size_t) i] = valueOfRaw (i, wholeOf (v)); break;
             default: st.values[(std::size_t) i] = valueOfRaw (i, rawOfValue (i, std::clamp (v, 0.0f, 1.0f))); break;
         }
     }

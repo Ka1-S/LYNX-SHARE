@@ -2287,7 +2287,9 @@ void PluginEffect::process (float* left, float* right, int n, const EffectParams
     {
         // the sidechain rides along as channels 2 and 3 of the fixed blocks (copies: FixedBlock writes them back)
         const auto sideRun = sideChannel >= 0 && n <= blockSize;
-        float* io[4] = { left, right, sideScratch.data(), sideScratch.data() + blockSize };
+        // (no side input: no scratch either, and an address past an empty vector's null is undefined; round 192d)
+        auto* const side = sideScratch.empty() ? nullptr : sideScratch.data();
+        float* io[4] = { left, right, side, side != nullptr ? side + blockSize : nullptr };
         if (sideChannel >= 0)
         {
             const auto m = juce::jmin (n, blockSize);

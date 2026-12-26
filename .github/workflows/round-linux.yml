@@ -19,7 +19,7 @@ permissions:
 env:
   JUCE_VERSION: 8.0.4
   JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
-  APT_APP: ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev openbox xdotool imagemagick
+  APT_APP: ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev openbox xsettingsd xauth xdotool imagemagick
 
 jobs:
   plan:
@@ -146,10 +146,13 @@ jobs:
         check: ${{ fromJSON(needs.plan.outputs.checks) }}
     steps:
       - uses: actions/checkout@v5
+      # (Korean, Chinese and Japanese in pictures; the self-test runs without a CJK font, as in the Tests job: LYNX's own has to do there)
       - name: Libraries, Xvfb, openbox, xdotool
+        env:
+          FONTS: ${{ matrix.check.run != 'selftest' && 'fonts-noto-cjk' || '' }}
         run: |
           # shellcheck disable=SC2086 # a list of packages
-          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
+          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP $FONTS && break; [ $i = 6 ] && exit 1; sleep 30; done
       - uses: actions/download-artifact@v4
         with:
           pattern: linux-*

@@ -1,4 +1,5 @@
 #include "core/FlangusFastDist.h"
+#include "core/StateWords.h"
 
 // Fruity Fast Dist and Fruity Flangus, exact engines (docs/analise/REA_rodada55.md). Clean-room: written from the
 // behaviour, formulas and data layouts described there; nothing of Image-Line's code or data is copied.
@@ -79,7 +80,7 @@ inline std::uint32_t bitsOf (float f) noexcept
 }
 inline float norm (int raw, int lo, int hi) noexcept
 {
-    return std::clamp ((float) (raw - lo) / (float) (hi - lo), 0.0f, 1.0f);
+    return std::clamp ((float) aboveLow (raw, lo) / (float) (hi - lo), 0.0f, 1.0f);
 }
 inline int rawFrom (float v01, int lo, int hi) noexcept
 {

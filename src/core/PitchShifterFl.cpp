@@ -1,4 +1,5 @@
 #include "core/PitchShifterFl.h"
+#include "core/StateWords.h"
 
 #include "core/Effects.h"
 #include <cstdio>
@@ -1041,7 +1042,7 @@ float normalised (int i, int raw) noexcept
     if (i < 0 || i >= 13)
         return 0.0f;
     const double scale = 1.0 / (double) (kMax[i] - kMin[i]);
-    double v = (double) (raw - kMin[i]) * scale;
+    double v = (double) aboveLow (raw, kMin[i]) * scale;
     v = v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v);
     return (float) v;
 }

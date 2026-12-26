@@ -1,4 +1,5 @@
 #include "core/FreqShifterFl.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -63,7 +64,7 @@ std::int32_t i32At (const std::vector<std::uint8_t>& d, std::size_t o)
 
 float controlValue (int k, int raw) noexcept
 {
-    const double x = (double) (raw - rawMin[(std::size_t) k]) * (1.0 / (rawMax[(std::size_t) k] - rawMin[(std::size_t) k]));
+    const double x = (double) aboveLow (raw, rawMin[(std::size_t) k]) * (1.0 / (rawMax[(std::size_t) k] - rawMin[(std::size_t) k]));
     return (float) std::clamp (x, 0.0, 1.0);
 }
 } // namespace
@@ -150,7 +151,7 @@ std::optional<State> parse (const std::vector<std::uint8_t>& d)
 void toParams (const State& s, float* params) noexcept
 {
     for (int k = 0; k < numParams; ++k)
-        params[k] = (float) ((double) (s.raw[(std::size_t) k] - rawMin[(std::size_t) k])
+        params[k] = (float) ((double) aboveLow (s.raw[(std::size_t) k], rawMin[(std::size_t) k])
                              / (double) (rawMax[(std::size_t) k] - rawMin[(std::size_t) k]));
 }
 

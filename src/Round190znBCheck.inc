@@ -28,7 +28,7 @@
                 for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
                #elif JUCE_MAC // (lead, 190zn: the macOS self-test was killed in this check; JUCE's messages come from a CFRunLoop
                 // source there, as Stab190rpCheck.inc / Round190zcWCheck.inc turn it)
-                for (int i = 0; i < 256 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
+                lynx::macpump::deliverQueued(); // (round 192b: every waiting source, platform/MacMessagePump.h)
                #endif
                 juce::Thread::sleep (2);
             } while (juce::Time::getMillisecondCounter() < end);

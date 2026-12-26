@@ -1,0 +1,140 @@
+# The pictures --plugui draws, in lower case (macOS and Windows keep one file for "Frequency Shifter" and "Frequency shifter").
+# scripts/editor-pictures.sh: one of these missing is red, one that is not here is a warning (add its line).
+aether
+anvil bus
+apex limiter
+atrium
+atrium-p2
+auto-pan
+auto-pan-p2
+auto-pan-tweak
+chorus
+compressor (rcomp role)
+crest compressor
+crossover
+diptych
+distortion
+distructor
+echoform
+echoform-p2
+echoform-rhythm
+echoform-voicing
+effector
+ember saturator
+ember saturator-classic
+emphasis
+emphasizer
+epoch verb
+eq
+equo
+facet eq
+filter
+foil plate
+foil plate-plate
+frequency shifter
+frequency splitter
+fret channel
+fruity 7 band eq
+fruity balance
+fruity bass boost
+fruity blood overdrive
+fruity center
+fruity chorus
+fruity compressor
+fruity convolver
+fruity delay
+fruity delay 2
+fruity delay 3
+fruity delay bank
+fruity delay bank-p2
+fruity delay bank-p3
+fruity delay bank-p4
+fruity delay bank-p5
+fruity delay bank-p6
+fruity delay bank-p7
+fruity delay bank-p8
+fruity fast dist
+fruity fast lp
+fruity filter
+fruity flanger
+fruity flangus
+fruity free filter
+fruity limiter
+fruity limiter-p2
+fruity love philter
+fruity multiband compressor
+fruity mute 2
+fruity panomatic
+fruity parametric eq 2
+fruity peak controller
+fruity phase inverter
+fruity phaser
+fruity reeverb
+fruity reeverb 2
+fruity send
+fruity soft clipper
+fruity squeeze
+fruity stereo enhancer
+fruity stereo shaper
+fruity vocoder
+fruity waveshaper
+gemini doubler
+gemini doubler-p2
+glow leveler
+gross beat
+halo
+hardcore
+hardware insert
+horizon
+hush de-esser
+hyper chorus
+kiln channel
+lattice mod
+lattice mod-p2
+lattice mod-p3
+lattice mod-p4
+lattice mod-p5
+lattice mod-p6
+lo-fi
+low lifter
+luxeverb
+luxeverb-p2
+lynx tune
+lynx tune-p2
+lynx tune-p3
+maximus
+maximus-p2
+maximus-p3
+maximus-p4
+multiband delay
+nebula
+orbit
+pitch correction
+pitch shift
+pitch shifter
+platter
+prism multiband
+quell denoiser
+rhythmic envelope
+rhythmic envelope-p2
+ridge strip
+ridge strip (e console)
+ridge strip (vocal strip)
+sentry gate
+shell channel
+soundboard
+soundgoodizer
+spiral echo
+spreader
+strike shaper
+surround panner
+timeprism
+transient processor
+transmitter
+transporter
+vintage chorus
+vintage phaser
+vintage phaser-p2
+vocodex
+voice shift
+volume gate
