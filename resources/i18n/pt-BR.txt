@@ -16178,7 +16178,7 @@ countries: br
 "Lead vocal" = "Voz principal"
 "Tightness" = "Precisão"
 "Most it may move" = "Movimento máximo"
-"Let the lead follow the project's tempo too, so a tempo change keeps them together" = "A voz principal também segue o andamento do projeto, para uma mudança de andamento não separá-las"
+"Let the lead follow the project's tempo too, so a tempo change keeps them together" = "Deixar a voz principal seguir o andamento do projeto também, para que continuem juntas se ele mudar"
 "The aligned clips follow the project's tempo. The lead plays at its own speed now; at today's tempo it sounds the same either way." = "Os clipes alinhados seguem o andamento do projeto. A voz principal toca hoje na própria velocidade; no andamento atual ela soa igual dos dois jeitos."
 "Plays the song with these clips as shown (Space). Click in the lead's row to start from there." = "Toca a música com estes clipes como aparecem (Espaço). Clique na linha da voz principal para começar dali."
 "No lead vocal found. Put it on another Playlist track, at the same time as these clips." = "Nenhuma voz principal encontrada. Coloque-a em outra faixa da Playlist, no mesmo momento destes clipes."

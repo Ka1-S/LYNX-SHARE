@@ -426,16 +426,16 @@ inline Plan planOf (const Song& song, const std::vector<int>& layer, const Timin
     return plan;
 }
 
-// Whether other clips (the other arrangements and the clip grid too) or notes play the layer's channel
-inline bool shared (const Song& song, const std::vector<Plan::Piece>& pieces, int channel)
+// Whether anything but `clips` (other clips, the other arrangements and the clip grid too, or notes) plays the channel
+inline bool shared (const Song& song, const std::vector<int>& clips, int channel)
 {
     auto users = 0, own = 0;
     song.forEachClipList ([&] (const std::vector<Clip>& list) {
         for (const auto& c : list)
             users += c.kind == ClipKind::audio && c.channel == channel ? 1 : 0;
     });
-    for (const auto& p : pieces)
-        own += song.playlist[(std::size_t) p.clip].channel == channel ? 1 : 0;
+    for (const auto i : clips)
+        own += song.playlist[(std::size_t) i].channel == channel ? 1 : 0;
     if (users > own)
         return true;
     return std::any_of (song.patterns.begin(), song.patterns.end(), [&] (const Pattern& p) {
@@ -457,7 +457,7 @@ inline bool apply (Song& song, const Plan& plan)
         clips.push_back (p.clip);
     }
     auto channel = song.playlist[(std::size_t) clips.front()].channel;
-    if (shared (song, plan.pieces, channel))
+    if (shared (song, clips, channel))
         channel = clipops::makeAudioUnique (song, clips);
     if (channel < 0 || channel >= (int) song.channels.size())
         return false;
@@ -502,34 +502,39 @@ inline bool followsTempo (const Song& song, int index)
     return song.channels[(std::size_t) c.channel].sampler.stretchBeats > 0.0f;
 }
 
-// Whether that is possible without a change to hear: nothing resamples the file, and no clip or note of the channel depends
-// on its being unstretched
+// Whether that is possible without a change to hear: nothing resamples the file
 inline bool canFollowTempo (const Song& song, int index, const std::shared_ptr<const SampleData>& sample)
 {
     if (obstacleOf (song, index, sample) != Obstacle::none)
         return false;
-    const auto channel = song.playlist[(std::size_t) index].channel;
-    const auto& ch = song.channels[(std::size_t) channel];
-    if (ch.sampler.pitch != 0.0f || ch.misc.fineTune != 0.0f || ! ch.sampler.warp.empty() || ch.sampler.stretchPitch != 0.0f)
-        return false;
-    auto plain = true;
-    song.forEachClipList ([&] (const std::vector<Clip>& list) {
-        for (const auto& c : list)
-            plain = plain && (c.kind != ClipKind::audio || c.channel != channel || c.stretch == 1.0);
-    });
-    return plain && std::none_of (song.patterns.begin(), song.patterns.end(), [&] (const Pattern& p) {
-        return std::any_of (std::as_const (p.notes).begin(), std::as_const (p.notes).end(), [&] (const Note& n) { return n.channel == channel; });
-    });
+    const auto& c = song.playlist[(std::size_t) index];
+    const auto& ch = song.channels[(std::size_t) c.channel];
+    return c.stretch == 1.0 && ch.sampler.pitch == 0.0f && ch.misc.fineTune == 0.0f && ch.sampler.warp.empty() && ch.sampler.stretchPitch == 0.0f;
 }
 
-inline void followTempoToo (Song& song, int index, double fileSeconds)
+// Makes these clips (with their files' seconds) follow it. A channel that other clips or notes play too is copied first:
+// those keep their own speed.
+inline void followTempoToo (Song& song, const std::vector<std::pair<int, double>>& clips)
 {
-    auto& s = song.channels[(std::size_t) song.playlist[(std::size_t) index].channel].sampler;
-    if (s.stretchBeats > 0.0f || ! (fileSeconds > 0.0))
-        return;
-    s.stretchBeats = (float) (fileSeconds * std::max (1.0, song.bpm) / 60.0);
-    s.keepPitch = true;
-    s.stretchMethod = StretchMethod::mono;
-    s.flStretchMode = 0;
+    std::vector<int> done;
+    for (const auto& [first, fileSeconds] : clips)
+    {
+        const auto source = song.playlist[(std::size_t) first].channel;
+        if (std::find (done.begin(), done.end(), first) != done.end() || followsTempo (song, first) || ! (fileSeconds > 0.0))
+            continue;
+        std::vector<int> same;
+        for (const auto& entry : clips)
+            if (song.playlist[(std::size_t) entry.first].channel == source)
+                same.push_back (entry.first);
+        done.insert (done.end(), same.begin(), same.end());
+        const auto channel = shared (song, same, source) ? clipops::makeAudioUnique (song, same) : source;
+        if (channel < 0)
+            continue;
+        auto& s = song.channels[(std::size_t) channel].sampler;
+        s.stretchBeats = (float) (fileSeconds * std::max (1.0, song.bpm) / 60.0);
+        s.keepPitch = true;
+        s.stretchMethod = StretchMethod::mono;
+        s.flStretchMode = 0;
+    }
 }
 } // namespace lynx::vocalalign

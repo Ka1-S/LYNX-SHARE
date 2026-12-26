@@ -401,7 +401,6 @@ public:
             l.clips = std::move (chain);
             layers.push_back (std::move (l));
         }
-        leadCanFollow = true;
         ownTempo.clear();
         if (leadTrack() >= 0)
             for (const auto i : vocalalign::leadClips (song, leadTrack()))
@@ -412,8 +411,7 @@ public:
                     continue;
                 if (! vocalalign::followsTempo (song, i))
                 {
-                    leadCanFollow = leadCanFollow && vocalalign::canFollowTempo (song, i, p.sample);
-                    ownTempo.emplace_back (i, p.timing.fileSeconds);
+                    ownTempo.push_back ({ i, p.timing.fileSeconds, p.timing.start, p.timing.start + p.timing.length, vocalalign::canFollowTempo (song, i, p.sample) });
                 }
                 lead.push_back (std::move (p));
             }
@@ -524,6 +522,16 @@ public:
         songChanged();
     }
 
+    // the lead's clips with their own speed that play beside a layer being aligned (its others are left alone)
+    auto beside() const
+    {
+        auto out = ownTempo;
+        std::erase_if (out, [this] (const OwnTempo& o) {
+            return std::none_of (layers.begin(), layers.end(), [&o] (const Layer& l) { return l.usable() && l.plan.valid() && l.first.timing.start < o.end && l.end > o.start; });
+        });
+        return out;
+    }
+
     bool ready() const noexcept { return aligner == nullptr && restartAt == 0; }
     bool anything() const
     {
@@ -546,8 +554,10 @@ public:
         else if (engine.hasSessionHistory())
             message = tr ("In a live session a preview would change the song for everyone, so Listen is off. Apply it, then undo it if you don't like it.");
         // the aligned clips follow the project's tempo; a lead that does not would come apart from them
-        follow.setVisible (can && ! ownTempo.empty() && leadCanFollow);
-        warn = can && ! ownTempo.empty() && ! (leadCanFollow && follow.getToggleState());
+        const auto own = beside();
+        const auto possible = std::all_of (own.begin(), own.end(), [] (const OwnTempo& o) { return o.can; });
+        follow.setVisible (can && ! own.empty() && possible);
+        warn = can && ! own.empty() && ! (possible && follow.getToggleState());
         if (warn)
             message = (message.isEmpty() ? juce::String() : message + " ") + tr ("If you change the project's tempo later, the lead keeps its own speed and these clips don't. Align them again then.");
         for (std::size_t k = 0; k < lanes.size() && k < layers.size(); ++k) // (a long status can be cut in a short row)
@@ -858,12 +868,16 @@ public:
             remeasure();
             return;
         }
-        engine.editSong (undonames::Action::clipEdit, [this, &done, leadToo = ! ownTempo.empty() && leadCanFollow && follow.getToggleState(), wanted = plans()] (Song& s) {
+        engine.editSong (undonames::Action::clipEdit, [&done, leadToo = follow.isVisible() && follow.getToggleState(), own = beside(), wanted = plans()] (Song& s) {
             for (const auto& p : wanted)
                 done += vocalalign::apply (s, p) ? 1 : 0;
             if (done > 0 && leadToo)
-                for (const auto& [clip, fileSeconds] : ownTempo)
-                    vocalalign::followTempoToo (s, clip, fileSeconds);
+            {
+                std::vector<std::pair<int, double>> leads;
+                for (const auto& o : own)
+                    leads.emplace_back (o.clip, o.fileSeconds);
+                vocalalign::followTempoToo (s, leads);
+            }
         });
         ui::postHint ({ done == 1 ? tr ("Aligned to the lead. Its stretch markers can be moved by hand.")
                                   : tr ("{0} layers aligned to the lead. Their stretch markers can be moved by hand.", { juce::String (done) }), {}, false, false }, 4000);
@@ -979,7 +993,7 @@ public:
             g.fillRect (legendArea.getX(), legendArea.getCentreY() - 3, 12, 6);
             g.setColour (theme::colour::textSecondary);
             g.setFont (theme::font (theme::type::small));
-            g.drawFittedText (tr ("Not in time with the lead"), legendArea.withTrimmedLeft (18), juce::Justification::centredLeft, 1, 0.8f);
+            g.drawText (tr ("Not in time with the lead"), legendArea.withTrimmedLeft (18), juce::Justification::centredLeft, true);
         }
         for (const auto& [area, name, hint] : { std::tuple { tightArea, tr ("Tightness"), tightHint() }, std::tuple { mostArea, tr ("Most it may move"), mostHint() } })
         {
@@ -1048,8 +1062,10 @@ public:
         bottom -= kh + (kh > 0 ? 6 : 0);
         zoomIn.setBounds (getWidth() - pad - 24, bottom - 20, 24, 20);
         zoomOut.setBounds (getWidth() - pad - 50, bottom - 20, 24, 20);
-        scroll.setBounds (pad + headerWidth, bottom - 16, std::max (20, w - headerWidth - 58), 12);
-        legendArea = { pad, bottom - 20, headerWidth - 12, 20 };
+        const auto legendWidth = 20 + juce::GlyphArrangement::getStringWidthInt (theme::font (theme::type::small), tr ("Not in time with the lead"));
+        legendArea = { pad, bottom - 20, std::max (headerWidth - 12, legendWidth), 20 }; // (whole in every language; the scroll bar gives way)
+        const auto scrollLeft = legendArea.getRight() + 12;
+        scroll.setBounds (scrollLeft, bottom - 16, std::max (20, zoomOut.getX() - 8 - scrollLeft), 12);
         bottom -= 24;
         const auto top = level >= 1 ? 62 : leadHeight;
         if (leadLane != nullptr)
@@ -1102,8 +1118,14 @@ private:
     juce::String measured;
     bool changedMeanwhile = false;
     std::vector<Played> lead;
-    std::vector<std::pair<int, double>> ownTempo; // the lead's clips that play at their file's own speed, with its seconds
-    bool leadCanFollow = true, warn = false, startWhenReady = false, started = false, playedOnce = false;
+    struct OwnTempo
+    {
+        int clip = -1;
+        double fileSeconds = 0.0, start = 0.0, end = 0.0;
+        bool can = false; // follow the tempo without a change to hear
+    };
+    std::vector<OwnTempo> ownTempo; // the lead's clips that play at their file's own speed
+    bool warn = false, startWhenReady = false, started = false, playedOnce = false;
     std::unique_ptr<Lane> leadLane;
     std::vector<std::unique_ptr<Lane>> lanes;
     juce::Component stack;
@@ -1210,6 +1232,7 @@ void Lane::paint (juce::Graphics& g)
         draw (l->peaks, l->usable() ? automation.brighter (0.35f) : textDisabled, now);
         if (ready && ! l->peaks.empty())
         {
+            // (for the eye only: nothing may read this back to decide what is aligned, or how much)
             const auto quiet = 0.03f * *std::max_element (l->peaks.begin(), l->peaks.end());
             g.setColour (accent);
             for (int x = area.getX(); x < area.getRight(); ++x)

@@ -6,6 +6,7 @@
     //  3. Listen plays the song with either version and leaves the song exactly as it was, without an undo step;
     //  4. a marked part keeps its own timing; Tightness 0 % moves words less than 100 %;
     //  5. Apply writes warp markers, one undo step takes everything back;
+    //     The real window: Space, Enter and Esc with a slider focused; a lead whose channel plays other clips too;
     //  6. a live session: Listen is off, clips changed by others are measured again;
     //  7. with LYNX_VALIGN_VOICES=<folder> and shots: pictures with real voices. Shots in five languages at three sizes.
     juce::String round192fCheck (juce::String& log, const juce::String& shots = {})
@@ -274,6 +275,94 @@
         }
         else
             check ("the window opens", false);
+
+        // ---- the real window, and its keys as they arrive from the system, with a slider focused as after a Tab
+        const auto pumpFor = [] (int ms) {
+            const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+            while (juce::Time::getMillisecondCounter() < end)
+            {
+                for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                juce::Thread::sleep (2);
+            }
+        };
+        const auto windowNow = [] { return dynamic_cast<juce::DialogWindow*> (juce::Component::getCurrentlyModalComponent()); };
+        for (const auto key : { juce::KeyPress::escapeKey, juce::KeyPress::returnKey })
+        {
+            const auto name = juce::String (key == juce::KeyPress::returnKey ? "Enter" : "Esc");
+            ui::vocalaligndlg::open (eng, clips);
+            auto* window = windowNow();
+            check (name + ": the real window opens", window != nullptr && window->getName().startsWith (ui::vocalaligndlg::title()) && window->getPeer() != nullptr);
+            if (window == nullptr || window->getPeer() == nullptr)
+                break;
+            auto& panel = *window->getContentComponent();
+            for (int k = 0; k < 400 && ! ui::vocalaligndlg::waitForAnalysis (panel, 0); ++k)
+                pumpFor (50);
+            if (shots.isNotEmpty())
+                pumpFor (4000); // (time for a picture of the screen)
+            std::function<juce::Slider*(juce::Component&)> firstSlider = [&firstSlider] (juce::Component& c) -> juce::Slider* {
+                for (auto* child : c.getChildren())
+                    if (auto* hit = dynamic_cast<juce::Slider*> (child) != nullptr ? dynamic_cast<juce::Slider*> (child) : firstSlider (*child))
+                        return hit;
+                return nullptr;
+            };
+            auto* slider = firstSlider (panel);
+            window->toFront (true);
+            pumpFor (100);
+            if (slider != nullptr)
+                slider->grabKeyboardFocus();
+            pumpFor (50);
+            check (name + ": a slider has the focus", slider != nullptr && slider->hasKeyboardFocus (true));
+            const auto press = [&] (int code, juce::juce_wchar text) { window->getPeer()->handleKeyPress (juce::KeyPress (code, juce::ModifierKeys(), text)); };
+            const auto tight = ui::vocalaligndlg::controlValue (panel, "tightness");
+            press (juce::KeyPress::spaceKey, ' ');
+            const auto on = ui::vocalaligndlg::controlValue (panel, "listen") > 0.5;
+            press (juce::KeyPress::spaceKey, ' ');
+            check (name + ": Space listens and stops while a slider has the focus", on && ui::vocalaligndlg::controlValue (panel, "listen") < 0.5 && ui::vocalaligndlg::controlValue (panel, "tightness") == tight);
+            check (name + ": the song is untouched so far", stateOf() == untouched);
+            const juce::Component::SafePointer<juce::DialogWindow> alive (window);
+            press (key, key == juce::KeyPress::returnKey ? '\r' : (juce::juce_wchar) 27);
+            for (int k = 0; k < 400 && alive != nullptr; ++k)
+                pumpFor (50);
+            check (name + ": the window closed", alive == nullptr && windowNow() == nullptr);
+            if (key == juce::KeyPress::escapeKey)
+                check ("Esc cancels: nothing changed", stateOf() == untouched);
+            else
+            {
+                check ("Enter applies", ! channelOf (1).sampler.warp.empty());
+                eng.undo();
+                check ("and one undo step takes it back", stateOf() == untouched);
+            }
+        }
+
+        // ---- the lead's channel also plays a clip later on and one on another track: they keep their own speed
+        {
+            eng.editSong ([&] (Song& s) {
+                auto later = s.playlist[(std::size_t) first];
+                later.start += 64 * ppq;
+                later.uid = 0x192e0;
+                auto elsewhere = later;
+                elsewhere.track = 5;
+                elsewhere.uid = 0x192e1;
+                s.playlist.push_back (later);
+                s.playlist.push_back (elsewhere);
+            });
+            const auto leadChannel = eng.getSong().playlist[(std::size_t) first].channel;
+            const auto before = eng.getSong().channels[(std::size_t) leadChannel].sampler;
+            if (auto panel = ui::vocalaligndlg::makePanel (eng, clips))
+            {
+                ui::vocalaligndlg::waitForAnalysis (*panel, 120000);
+                check ("a lead on a shared channel: following is offered", ui::vocalaligndlg::controlValue (*panel, "follow") == 1.0 && ui::vocalaligndlg::applyPanel (*panel, 120000));
+                const auto& song = eng.getSong();
+                const auto clipWith = [&] (std::uint64_t uid) -> const Clip& { return *std::find_if (song.playlist.begin(), song.playlist.end(), [uid] (const Clip& c) { return c.uid == uid; }); };
+                const auto& leadNow = clipWith (0x192f0);
+                check ("the lead beside the layers follows the tempo on a channel of its own", leadNow.channel != leadChannel && song.channels[(std::size_t) leadNow.channel].sampler.stretchBeats > 0.0f);
+                check ("the lead's other clips keep their channel and their own speed", clipWith (0x192e0).channel == leadChannel && clipWith (0x192e1).channel == leadChannel
+                                                                                            && song.channels[(std::size_t) leadChannel].sampler == before);
+                eng.undo();
+            }
+            eng.undo();
+            check ("undone", stateOf() == untouched);
+        }
 
         // ---- 6. a live session: no preview, and what others changed meanwhile is measured again
         eng.setSessionHistory (true);

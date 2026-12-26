@@ -16011,7 +16011,7 @@ countries: tw hk mo
 "Every selected clip is on the lead's track. Select the clips that should follow it, or choose another lead." = "所選片段都在主唱的軌道上。請選擇要跟隨它的片段，或選擇另一條主唱。"
 "Someone changed these clips meanwhile. They were measured again: look at them and press Apply." = "這段期間有人更改了這些片段。已重新測量：請查看後按「套用」。"
 "In a live session a preview would change the song for everyone, so Listen is off. Apply it, then undo it if you don't like it." = "在即時工作階段中，試聽會改變所有人的歌曲，因此試聽已關閉。請先套用，不滿意再復原。"
-"If you change the project's tempo later, the lead keeps its own speed and these clips don't. Align them again then." = "如果之後更改專案速度，主唱會保持自己的速度，而這些片段不會。屆時請重新對齊。"
+"If you change the project's tempo later, the lead keeps its own speed and these clips don't. Align them again then." = "如果之後更改專案速度，主唱會保持自己的速度，而這些片段不會。到時請重新對齊。"
 "Its audio file was not found." = "找不到它的音訊檔案。"
 "It plays backwards. Turn Reverse off to align it." = "它是倒放的。請關閉「倒放」再對齊。"
 "Its notes were edited. Aligning would lose those edits." = "它的音符已被編輯。對齊會遺失這些編輯。"

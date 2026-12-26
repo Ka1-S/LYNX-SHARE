@@ -16037,7 +16037,7 @@ countries: kr
 "Different words somewhere? Drag over them in a layer: they stay where they are. Click the marked part to undo that." = "가사가 다른 곳이 있나요? 레이어에서 그 위를 드래그하면 제자리에 남습니다. 표시한 부분을 클릭하면 취소됩니다."
 "Lines up doubles and harmonies with the lead vocal, word by word. Only the timing changes." = "더블과 하모니를 한 단어씩 리드 보컬에 맞춥니다. 타이밍만 바뀝니다."
 "How closely the words follow the lead. Lower keeps more of each singer's own feel." = "단어가 리드를 얼마나 가깝게 따르는지. 낮추면 각자의 느낌이 더 남습니다."
-"How far off a word may be. Lower it if words jump to the wrong place." = "단어가 얼마나 어긋날 수 있는지. 엉뚱한 곳으로 튀면 낮추세요."
+"How far off a word may be. Lower it if words jump to the wrong place." = "단어가 얼마나 어긋날 수 있는지. 잘못된 위치로 튀면 낮추세요."
 "Stays" = "고정"
 "Align to a lead vocal" = "리드 보컬에 맞추기"
 "Align to a lead vocal..." = "리드 보컬에 맞추기..."

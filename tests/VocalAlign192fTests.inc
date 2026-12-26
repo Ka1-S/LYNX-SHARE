@@ -536,7 +536,7 @@ TEST (vocalalign192f_the_lead_can_follow_the_tempo_too)
         song.playlist[0].length = std::llround (6.0 * bpm / 60.0 * ppq);
         CHECK (! vocalalign::followsTempo (song, 0) && vocalalign::canFollowTempo (song, 0, burstFile()));
         auto done = song;
-        vocalalign::followTempoToo (done, 0, 8.0);
+        vocalalign::followTempoToo (done, { { 0, 8.0 } });
         CHECK (vocalalign::followsTempo (done, 0));
         const auto a = renderSong (song, 7.0), b = renderSong (done, 7.0);
         auto most = 0.0f, level = 0.0f;
@@ -568,6 +568,35 @@ TEST (vocalalign192f_the_lead_can_follow_the_tempo_too)
                 worst = std::max (worst, std::abs (v - *std::min_element (y.begin(), y.end(), [v] (double p, double q) { return std::abs (p - v) < std::abs (q - v); })));
         std::printf ("  a tenth faster: lead and layer %.1f ms apart at most (%zu bursts)\n", worst * 1000.0, x.size());
         CHECK (x.size() > 5 && worst < 0.004);
+    }
+    // the lead's channel also plays elsewhere: those clips and notes stay as they are, also after a tempo change
+    {
+        auto song = valignSong();
+        auto other = song.playlist[0];
+        other.start += 40 * ppq;
+        other.uid = 8;
+        song.playlist.push_back (other); // the same recording later on, no layer beside it
+        other.track = 5;
+        other.uid = 9;
+        song.playlist.push_back (other);
+        auto done = song, notes = valignSong();
+        vocalalign::followTempoToo (done, { { 0, 8.0 } });
+        CHECK (done.channels.size() == 2 && done.playlist[0].channel == 1 && vocalalign::followsTempo (done, 0));
+        CHECK (done.playlist[1].channel == 0 && done.playlist[2].channel == 0 && ! vocalalign::followsTempo (done, 1) && done.channels[0].sampler == song.channels[0].sampler);
+        auto plain = song;
+        clipops::followTempo (plain, 120.0);
+        clipops::followTempo (done, 120.0);
+        for (const auto i : { 1u, 2u })
+            CHECK (done.playlist[i].start == plain.playlist[i].start && done.playlist[i].length == plain.playlist[i].length && done.playlist[i].offset == plain.playlist[i].offset);
+        // two pieces of the lead beside layers share one copy
+        auto both = song;
+        vocalalign::followTempoToo (both, { { 0, 8.0 }, { 1, 8.0 } });
+        CHECK (both.channels.size() == 2 && both.playlist[0].channel == 1 && both.playlist[1].channel == 1 && both.playlist[2].channel == 0);
+        Note n;
+        n.channel = 0;
+        notes.patterns[0].notes.push_back (n);
+        vocalalign::followTempoToo (notes, { { 0, 8.0 } });
+        CHECK (notes.channels.size() == 2 && notes.playlist[0].channel == 1 && notes.channels[0].sampler.stretchBeats == 0.0f);
     }
     // not when that would be heard
     auto pitched = valignSong();
