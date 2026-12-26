@@ -8066,7 +8066,9 @@ public:
     // after a preset is loaded (the channel's old name, the preset's): the window refreshes its page and title
     std::function<void (const juce::String&, const juce::String&)> onLoaded;
 
-    ChannelPresetBar (AudioEngine& e, int c) : engine (e), channel (c)
+    // `inPage` (round 192c, Helix's page): a second box inside the instrument's page. It shows and works the window's own
+    // bar, so both have one list, one place in it and one name; in a page without such a window it works by itself
+    ChannelPresetBar (AudioEngine& e, int c, bool inPage = false) : engine (e), channel (c), follower (inPage)
     {
         for (auto* b : { &prev, &next })
         {
@@ -8077,8 +8079,14 @@ public:
         prev.onClick = [this] { step (-1); };
         next.onClick = [this] { step (1); };
         ui::setHint (*this, tr ("Presets: [LMB] the list, the arrows load the previous / next one"));
-        list(); // (round 190mc: the window opens showing its channel's preset, not "Presets" until the first click)
+        // (--demo and the pictures find them)
+        prev.setComponentID (follower ? "helixpreset.previous" : "channelpreset.previous");
+        next.setComponentID (follower ? "helixpreset.next" : "channelpreset.next");
+        if (! follower)
+            list(); // (round 190mc: the window opens showing its channel's preset, not "Presets" until the first click)
     }
+    // the bar that has the list: this one, or for a box in a page the window's
+    ChannelPresetBar& lead();
 
     // Whether this channel's instrument has an FL preset folder (the bar is shown only then)
     static bool wanted (const AudioEngine& engine, int channel)
@@ -8090,6 +8098,7 @@ public:
         return ! natives::presetFolderOf (kind).empty() || banks::hasBank (kind);
     }
 
+    bool isTitleLook() const noexcept { return titleLook; }
     // Round 190in (design190ia FW-5): in a window's title bar the bar is FL's — the preset's name, dim, then ◀ ▶ at the
     // right, no box
     void setTitleLook (bool shouldBe)
@@ -8146,8 +8155,21 @@ public:
         g.setColour (current >= 0 ? theme::colour::textPrimary : theme::colour::textSecondary);
         // (round 190zx, text-fit gate: "Pr..." in the narrow box of a small channel window: as the title look, the 7 px
         // floor first and the "Presets" placeholder left out where even that does not fit)
+        auto inner = nameArea.reduced (6, 0).toFloat();
+        if (follower) // (the page's box: the arrow says that it opens a list)
+        {
+            auto& bar = lead();
+            (void) bar.list();
+            const auto arrow = inner.removeFromRight (12.0f);
+            juce::Path p;
+            p.addTriangle (arrow.getRight() - 8.0f, arrow.getCentreY() - 2.0f, arrow.getRight(), arrow.getCentreY() - 2.0f, arrow.getRight() - 4.0f, arrow.getCentreY() + 2.5f);
+            g.setColour (theme::colour::textSecondary);
+            g.fillPath (p);
+            g.setColour (theme::colour::textPrimary);
+            ui::drawFittingText (g, bar.current >= 0 ? bar.currentName : tr ("Presets"), inner, juce::Justification::centred, theme::font (12.5f), theme::px (7.0f));
+            return;
+        }
         const auto shown = current >= 0 ? currentName : tr ("Presets");
-        const auto inner = nameArea.reduced (6, 0).toFloat();
         if (current >= 0 || textcache::stringWidth (theme::font (theme::px (7.0f)), shown) <= inner.getWidth()) // (round 191i, 224258: px)
             ui::drawFittingText (g, shown, inner, juce::Justification::centredLeft, theme::font (theme::type::body), theme::px (7.0f));
     }
@@ -8226,6 +8248,12 @@ private:
 
     void step (int delta)
     {
+        if (auto& bar = lead(); &bar != this)
+        {
+            bar.step (delta);
+            repaint();
+            return;
+        }
         const auto& all = list();
         const auto count = (int) all.size();
         // FL's next index; a preset LYNX can't read (an unknown or damaged state) is passed over in the same
@@ -8285,6 +8313,8 @@ private:
 public:
     juce::PopupMenu buildMenu()
     {
+        if (auto& bar = lead(); &bar != this)
+            return bar.buildMenu();
         refreshUserPresets(); // (another channel's window may have saved or deleted one)
         const auto& all = list();
         juce::PopupMenu menu;
@@ -8416,6 +8446,8 @@ public:
 
     bool saveNamed (const juce::String& name)
     {
+        if (auto& bar = lead(); &bar != this)
+            return bar.saveNamed (name);
         const auto* d = def();
         if (d == nullptr)
             return false;
@@ -8430,10 +8462,19 @@ public:
         return true;
     }
 
-    juce::String shownName() const { return current >= 0 ? currentName : juce::String(); }
-    int presetCount() { return (int) list().size(); }
-    int userPresetCount() { return (int) list().size() - userFrom; }
-    bool loadAt (int index) { return load (index, false); }
+    juce::String shownName()
+    {
+        auto& bar = lead();
+        (void) bar.list();
+        return bar.current >= 0 ? bar.currentName : juce::String();
+    }
+    int presetCount() { return (int) lead().list().size(); }
+    int userPresetCount()
+    {
+        auto& bar = lead();
+        return (int) bar.list().size() - bar.userFrom;
+    }
+    bool loadAt (int index) { return lead().load (index, false); }
 
 private:
     // the user's presets as they are on disk now, the rest of the list kept; the current preset stays selected
@@ -8475,6 +8516,7 @@ private:
 
     AudioEngine& engine;
     int channel;
+    const bool follower;
     juce::TextButton prev { juce::String::fromUTF8 ("\xe2\x97\x80") }, next { juce::String::fromUTF8 ("\xe2\x96\xb6") };
     juce::Rectangle<int> nameArea, prevArea, nextArea;
     bool titleLook = false;
@@ -8868,6 +8910,8 @@ public:
                 });
             };
             addAndMakeVisible (*presetBar);
+            if (! pages.empty())
+                (void) helixcards::frameChanged (*pages.front()); // (round 192c: one preset box, this one)
         }
         showTab (0); // sizes itself to tab 0's own recorded size
     }
@@ -8909,7 +8953,8 @@ public:
 
     void presetLoaded (bool hasPage, const juce::String& oldName, const juce::String& newName)
     {
-        if (hasPage && ! pages.empty())
+        // (round 192c: Helix's page follows its channel by itself, and stays on the page the presets are compared on)
+        if (hasPage && ! pages.empty() && ! helixcards::presetLoaded (*pages.front()))
             if (auto fresh = makeChannelSettingsPanel (engine, channel))
             {
                 removeChildComponent (pages.front().get());
@@ -8959,10 +9004,13 @@ public:
         {
             presetBar->setTitleLook (true);
             titleBarOwner.addAndMakeVisible (*presetBar);
+            if (! pages.empty())
+                (void) helixcards::frameChanged (*pages.front()); // (round 192c: Helix's page has the box now)
         }
         resized();
     }
     juce::Component* presetComponent() const noexcept { return presetBar.get(); }
+    ChannelPresetBar* presets() const noexcept { return presetBar.get(); }
     int channelIndex() const noexcept { return channel; }
 
     // FL's ▸ wrapper menu of this channel (round 190in, details190if R8). `scaling` / `detached`: the window's items.
@@ -9071,6 +9119,15 @@ private:
 void ChannelFrame::showWrapperMenu (juce::Component& anchor)
 {
     buildWrapperMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&anchor));
+}
+
+ChannelPresetBar& ChannelPresetBar::lead()
+{
+    if (follower)
+        if (auto* frame = findParentComponentOfClass<ChannelFrame>())
+            if (auto* bar = frame->presets(); bar != nullptr && bar != this)
+                return *bar;
+    return *this;
 }
 
 juce::PopupMenu ChannelFrame::buildWrapperMenu()
@@ -9395,7 +9452,8 @@ class ScaledContent final : public juce::Component
 public:
     ScaledContent (std::unique_ptr<juce::Component> page, int storedScale)
         : inner (std::move (page)),
-          stored (storedScale)
+          stored (storedScale),
+          chosen (storedScale)
     {
         getProperties().set ("lynxScaledContent", true);
         addAndMakeVisible (*inner);
@@ -9408,9 +9466,12 @@ public:
 
     void setStoredScale (int newStored)
     {
-        stored = newStored <= 0 ? 0 : editorscale::storedFor (newStored);
+        stored = chosen = newStored <= 0 ? 0 : editorscale::storedFor (newStored);
         fitToPage();
     }
+    // the size in force is the user's own (an edge was drawn), not one that a small workspace asked for
+    void keepScale() { chosen = stored; }
+    std::function<void()> onPageChanged; // another tab or page size: the window looks whether it still fits (round 192c)
 
     // round 190xw (FL's Captionize): while the window shows its caption alone, the page keeps its scale (the window's
     // tiny content area is no new size)
@@ -9422,7 +9483,12 @@ public:
             return;
         const auto size = pageSize();
         const auto factor = juce::jmax (0.05, juce::jmin ((double) getWidth() / size.x, (double) getHeight() / size.y));
-        inner->setTransform (juce::AffineTransform::scale ((float) factor));
+        {
+            // (round 192c: JUCE tells a new transform as new bounds of the page; that put the page, and the window with it, back
+            // to the old scale: a docked window made smaller to fit the workspace was cut at its right and bottom)
+            const juce::ScopedValueSetter<bool> busy (fitting, true);
+            inner->setTransform (juce::AffineTransform::scale ((float) factor));
+        }
         // (a pixel of rounding is not a new size: the window fitted to the page lands here too)
         if (const auto percent = editorscale::percentForWidth (getWidth(), size.x); std::abs (percent - editorscale::percentOf (stored)) > 1)
             stored = editorscale::storedFor (percent);
@@ -9430,23 +9496,32 @@ public:
 
     void childBoundsChanged (juce::Component* child) override
     {
-        if (child == inner.get() && ! fitting)
-            fitToPage();
+        if (child != inner.get() || fitting)
+            return;
+        stored = chosen;
+        fitToPage();
+        if (onPageChanged != nullptr)
+            onPageChanged();
     }
 
 private:
     void fitToPage()
     {
-        const juce::ScopedValueSetter<bool> busy (fitting, true);
         const auto factor = editorscale::factorOf (stored);
-        inner->setTopLeftPosition (0, 0);
-        inner->setTransform (juce::AffineTransform::scale ((float) factor));
         const auto size = pageSize();
-        setSize (juce::roundToInt (size.x * factor), juce::roundToInt (size.y * factor));
+        const juce::Point<int> wanted (juce::roundToInt (size.x * factor), juce::roundToInt (size.y * factor));
+        {
+            const juce::ScopedValueSetter<bool> busy (fitting, true);
+            inner->setTopLeftPosition (0, 0);
+            inner->setTransform (juce::AffineTransform::scale ((float) factor));
+            setSize (wanted.x, wanted.y);
+        }
+        if (getWidth() != wanted.x || getHeight() != wanted.y) // (the window did not get that size: the page takes the one it has)
+            resized();
     }
 
     std::unique_ptr<juce::Component> inner;
-    int stored = 0;
+    int stored = 0, chosen = 0; // (the scale in force; the user's, as the project has it)
     bool fitting = false;
 };
 
@@ -9694,7 +9769,14 @@ public:
         scaled = new ScaledContent (std::move (page), song.channels[(std::size_t) channel].editorScale);
         setContentOwned (scaled, true);
         aspect.pageSize = [this] { return scaled->pageSize(); };
-        aspect.onResizeEnd = [this] { remember (scaled->storedScale()); };
+        aspect.onResizeEnd = [this] {
+            scaled->keepScale();
+            remember (scaled->storedScale());
+        };
+        scaled->onPageChanged = [this] {
+            if (! captionized)
+                (void) fitDockedWindow (*this);
+        };
         setConstrainer (&aspect);
         setResizable (true, false);
 
@@ -9921,9 +10003,10 @@ public:
         }
         else
         {
+            // (the border first: a sizeable window's is 3 px wider on each side, and JUCE adds that to the size it finds)
+            setResizable (true, false);
             setBounds (now.getRight() - fullSize.x, now.getY(), fullSize.x, fullSize.y);
             setConstrainer (&aspect);
-            setResizable (true, false);
             scaled->setVisible (true);
             scaled->frozen = false;
             scaled->resized(); // (the page's scale for the size it has again)
@@ -10279,6 +10362,16 @@ std::optional<bool> pressChannelCaptionize (juce::Component& root)
     return std::nullopt;
 }
 
+int channelWindowTabs (juce::Component& root)
+{
+    if (auto* frame = dynamic_cast<ChannelFrame*> (&root))
+        return frame->tabCount();
+    for (auto* child : root.getChildren())
+        if (const auto tabs = channelWindowTabs (*child); tabs > 0)
+            return tabs;
+    return 0;
+}
+
 bool showChannelWindowTab (juce::Component& root, int tab)
 {
     if (auto* frame = dynamic_cast<ChannelFrame*> (&root))
@@ -10560,6 +10653,21 @@ T* findChild (juce::Component& c)
     return nullptr;
 }
 } // namespace
+
+bool channelPresetBoxAbove (const juce::Component& inPage)
+{
+    const auto* frame = inPage.findParentComponentOfClass<ChannelFrame>();
+    const auto* bar = frame != nullptr ? frame->presets() : nullptr;
+    return bar != nullptr && ! bar->isTitleLook();
+}
+
+std::unique_ptr<juce::Component> makeChannelPresetBox (AudioEngine& engine, int channel, std::function<void()> onLoaded)
+{
+    auto box = std::make_unique<ChannelPresetBar> (engine, channel, true);
+    if (onLoaded)
+        box->onLoaded = [done = std::move (onLoaded)] (const juce::String&, const juce::String&) { done(); };
+    return box;
+}
 
 std::optional<juce::PopupMenu> channelPresetMenu (juce::Component& root)
 {

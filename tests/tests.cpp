@@ -18028,6 +18028,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Helix190mtTests.inc" // round 190mt
 #include "Helix190ocTests.inc" // round 190oc: Helix round 4 (grain / spectral unison, reverse grains)
 #include "Helix190yzTests.inc" // round 190yz: helixfuzz findings (backwards grains on a shorter sample, a NaN sample rate, the take hand-over)
+#include "Helix192cTests.inc" // round 192c: the filter picture's law against the engine
 #include "Dspfix190yzTests.inc" // round 190yz: Lattice Mod's bounded tap glide, Utility's Live controls, Pitch shift's reported delay
 #include "AlsDevices190fmTests.inc"
 #include "Als190xeTests.inc" // round 190xe: envelopes as Live plays them, lot 7 guitar devices (after the Als / AlsDevices helpers)
