@@ -8,6 +8,7 @@
 // renders as lots 5 and 6 were: every translation is reported as approximated, with what it assumes.
 
 #include "core/AlsDevices.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -89,7 +90,7 @@ bool ampToFret (const Element& device, Translated& out)
     const Put put { device, out };
     // AmpType [DATA 0 … 6; DOC: Clean, Boost, Blues, Rock, Lead, Heavy, Bass]: the Bass model on Fret's bass amp, the
     // others on its guitar amp with a pre-amp gain per model and Boost's own lift
-    const auto type = std::clamp ((int) manual (device, "AmpType", 2), 0, 6);
+    const auto type = std::clamp (wholeOf (manual (device, "AmpType", 2)), 0, 6);
     const auto bass = type == 6;
     p[f::phaseCorrection] = 0.0f; // (Fret's phase tools: not part of Live's Amp)
     p[f::compIn] = 0.0f;
@@ -145,8 +146,8 @@ bool cabinetToFacet (const Element& device, Translated& out)
         return false;
     out.slot = makeEffectSlot (EffectKind::facetEq);
     auto& p = out.slot.params;
-    const auto cabinet = (int) manual (device, "CabinetType", 1);
-    const auto position = (int) manual (device, "MicrophonePosition", 0);
+    const auto cabinet = wholeOf (manual (device, "CabinetType", 1));
+    const auto position = wholeOf (manual (device, "MicrophonePosition", 0));
     const auto condenser = manualBool (device, "MicrophoneTypeSwitch", false);
     const auto c = cabinetCurve (cabinet, position, condenser);
     facetBand (p, 0, facet::Shape::lowCut, c.lowCutHz, 0.0, 0.7071, 24);
@@ -175,7 +176,7 @@ bool pedalToEmber (const Element& device, Translated& out)
     auto& p = out.slot.params;
     const Put put { device, out };
     // Type [DATA 0 … 2; DOC: Overdrive, Distortion, Fuzz] → Ember's tube, transistor and fuzz curves
-    const auto type = std::clamp ((int) manual (device, "Type", 0), 0, 2);
+    const auto type = std::clamp (wholeOf (manual (device, "Type", 0)), 0, 2);
     static constexpr int styleOf[3] { 0, 2, 3 }; // Style: 0 tube, 1 tape, 2 transistor, 3 fuzz
     static const char* const names[3] { "Overdrive as Ember's tube", "Distortion as Ember's transistor", "Fuzz as Ember's fuzz" };
     p[em::style] = (float) styleOf[type] / (float) (em::styles - 1);
@@ -192,7 +193,7 @@ bool pedalToEmber (const Element& device, Translated& out)
     put ("Mid", em::bandExtra (0, 3), tone, 0.0);
     put ("Treble", em::bandExtra (0, 4), tone, 0.0);
     out.notes.approximated.push_back (std::string ("type ") + names[type] + " (gain on Ember's 0 … 36 dB drive, not fitted to Live)");
-    if ((int) manual (device, "MidFreq", 1) != 1 && std::abs (manual (device, "Mid", 0.0)) > 0.02)
+    if (wholeOf (manual (device, "MidFreq", 1)) != 1 && std::abs (manual (device, "Mid", 0.0)) > 0.02)
         out.notes.approximated.push_back ("Mid Freq (the mid band stays at Ember's 800 Hz)");
     if (manualBool (device, "Sub", false))
         out.notes.dropped.push_back ("Sub (the low-end boost)");
@@ -221,7 +222,7 @@ bool tubeToEmber (const Element& device, Translated& out)
     put ("Tone", em::tone, [] (double v) { return unit (0.5 + 0.5 * std::clamp (v, -1.0, 1.0)); }, 0.0);
     put ("DryWet", em::mix, [] (double v) { return unit (v); }, 1.0);
     static const char* const tubes[3] { "A", "B", "C" };
-    out.notes.approximated.push_back (std::string ("tube ") + tubes[std::clamp ((int) manual (device, "Type", 0), 0, 2)]
+    out.notes.approximated.push_back (std::string ("tube ") + tubes[std::clamp (wholeOf (manual (device, "Type", 0)), 0, 2)]
                                       + " as Ember's tube curve (drive and tone mapped one to one, not fitted to Live)");
     if (manual (device, "Bias", 0.0) > 0.05)
         out.notes.dropped.push_back (text ("Bias %.2f", manual (device, "Bias", 0.0)));
@@ -241,8 +242,8 @@ bool tubeToEmber (const Element& device, Translated& out)
 // Fruity PanOMatic's volume LFO (tremoloToPanOMatic, core/AlsDevicesLot8.cpp).
 double autoPan2Beats (const Element& device, double bpm, bool* synced)
 {
-    return autoFilter2LfoBeats ((int) manual (device, "Modulation_TimeMode", 0), manual (device, "Modulation_Frequency", 1.0),
-                                manual (device, "Modulation_Time", 1.0), (int) manual (device, "Modulation_SyncedRate", 12),
+    return autoFilter2LfoBeats (wholeOf (manual (device, "Modulation_TimeMode", 0)), manual (device, "Modulation_Frequency", 1.0),
+                                manual (device, "Modulation_Time", 1.0), wholeOf (manual (device, "Modulation_SyncedRate", 12)),
                                 manual (device, "Modulation_Sixteenth", 4.0), bpm, synced);
 }
 
@@ -255,20 +256,20 @@ bool autoPan2ToAutoPan (const Element& device, double bpm, Translated& out)
     if (! has (device, "Mode") || ! has (device, "Modulation_Amount") || ! has (device, "Modulation_TimeMode"))
         return false;
     // StereoMode 0 = Phase (the sides Modulation_Phase apart), 1 = Spin (the sides at rates Spin apart: as a pan here)
-    const auto spin = (int) manual (device, "Modulation_StereoMode", 0) != 0;
+    const auto spin = wholeOf (manual (device, "Modulation_StereoMode", 0)) != 0;
     const auto phase = spin ? 180.0 : std::fmod (std::abs (manual (device, "Modulation_Phase", 180.0)), 360.0);
-    const auto tremolo = (int) manual (device, "Mode", 0) != 0 || phase < 90.0 || phase > 270.0;
+    const auto tremolo = wholeOf (manual (device, "Mode", 0)) != 0 || phase < 90.0 || phase > 270.0;
     bool synced = false;
     const auto beats = std::max (autoPan2Beats (device, bpm, &synced), 1.0e-3);
-    const auto timeMode = std::clamp ((int) manual (device, "Modulation_TimeMode", 0), 0, 5);
+    const auto timeMode = std::clamp (wholeOf (manual (device, "Modulation_TimeMode", 0)), 0, 5);
     if (tremolo)
     {
         // the tremolo [ASSUMED: Live's gain falls from 1 to 1 − Amount over the cycle]
         if (! tremoloToPanOMatic (manual (device, "Modulation_Amount", 1.0), beats * 60.0 / std::max (bpm, 1.0),
-                                  autoPan2PanOMaticShape ((int) manual (device, "Modulation_Waveform", 0)), out))
+                                  autoPan2PanOMaticShape (wholeOf (manual (device, "Modulation_Waveform", 0))), out))
             return false;
         out.to = "Fruity PanOMatic (volume LFO)";
-        if ((int) manual (device, "Mode", 0) == 0)
+        if (wholeOf (manual (device, "Mode", 0)) == 0)
             out.notes.approximated.push_back (text ("panning with the sides %.0f° apart as a tremolo (both sides together)", phase));
         if (synced)
             out.notes.approximated.push_back (text ("synced rate held at %.3g s per cycle (the set's tempo; PanOMatic runs free)", beats * 60.0 / std::max (bpm, 1.0)));
@@ -304,7 +305,7 @@ bool autoPan2ToAutoPan (const Element& device, double bpm, Translated& out)
     }
     if (manual (device, "Modulation_PhaseOffset", 0.0) > 0.5)
         out.notes.dropped.push_back ("LFO offset");
-    if (spin && (int) manual (device, "Mode", 0) == 0)
+    if (spin && wholeOf (manual (device, "Mode", 0)) == 0)
         out.notes.dropped.push_back ("Spin (the sides' rates apart: panned at 180° instead)");
     if (manualBool (device, "Modulation_Invert", false))
         out.notes.dropped.push_back ("Invert");
@@ -407,7 +408,7 @@ bool phaserFlangerTo (const Element& device, Translated& out)
 {
     if (! has (device, "Mode") || ! has (device, "DryWet"))
         return false;
-    const auto mode = (int) manual (device, "Mode", 0);
+    const auto mode = wholeOf (manual (device, "Mode", 0));
     const auto hz = std::max (0.0, manual (device, "Modulation_Frequency", 0.5));
     const auto amount = std::clamp (manual (device, "Modulation_Amount", 0.5), 0.0, 1.0);
     const auto feedback = std::clamp (manual (device, "Feedback", 0.0), -1.0, 1.0);

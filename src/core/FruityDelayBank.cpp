@@ -1,4 +1,5 @@
 #include "core/FruityDelayBank.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -603,7 +604,10 @@ std::optional<State> parse (const std::vector<std::uint8_t>& d)
         }
         k.mode = std::clamp (k.mode, 0, 3);
         if (s.version < 16) // version 15 times were in units of 1/384 s (or 1/192 beat)
-            s.p[(std::size_t) (16 * b + 12)] *= 10;
+        {
+            auto& time = s.p[(std::size_t) (16 * b + 12)];
+            time = std::clamp (time, -200'000'000, 200'000'000) * 10; // (a damaged state's stays within int)
+        }
     }
     s.p[132] = std::clamp (s.p[132], 0, 2);
     s.version = 16;

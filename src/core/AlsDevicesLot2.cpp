@@ -4,6 +4,7 @@
 // LYNX parameter (ParamLink), so automation and rack macros can follow.
 
 #include "core/AlsDevices.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -73,7 +74,7 @@ void sentrySideChain (const Element& device, Translated& out)
     if (manualBool (device, stem + "On", false))
     {
         // Mode [DOC: low shelf, bell, high shelf, low pass, band pass, high pass; DATA 0 … 5, order ASSUMED as in lot 1]
-        const auto mode = (int) manual (device, stem + "Mode", 5);
+        const auto mode = wholeOf (manual (device, stem + "Mode", 5));
         const auto hz = manual (device, stem + "Freq", 200.0);
         if (mode == 3)
             p[lowPass] = filterValue (hz);
@@ -300,7 +301,7 @@ bool delayToEchoform (const Element& device, const Context& context, Translated&
     {
         const std::string side = right && ! linked ? "R" : "L";
         const auto synced = manualBool (device, "DelayLine_Sync" + side, true);
-        const auto beats = 0.25 * delaySixteenths ((int) manual (device, "DelayLine_SyncedSixteenth" + side, 2))
+        const auto beats = 0.25 * delaySixteenths (wholeOf (manual (device, "DelayLine_SyncedSixteenth" + side, 2)))
                            * (1.0 + manual (device, "DelayLine_Offset" + side, 0.0));
         echoSide (out, right, synced, beats, manual (device, "DelayLine_Time" + side, 0.375) * 1000.0, context, fixedMs);
     }
@@ -328,11 +329,11 @@ bool delayToEchoform (const Element& device, const Context& context, Translated&
     if (manual (device, "Modulation_AmountFilter", 0.0) > 1.0e-4)
         out.notes.dropped.push_back ("filter modulation");
     // DryWetMode [DATA 0 / 1; ASSUMED 1 = Equal-loudness, the option of the Dry/Wet control's menu]
-    const auto equalLoudness = (int) device.number ("DryWetMode", 1) == 1;
+    const auto equalLoudness = wholeOf (device.number ("DryWetMode", 1)) == 1;
     put ("DryWet", mix, [equalLoudness] (double v) { return echoformMixOf (v, equalLoudness); }, 0.5);
     if (! equalLoudness)
         out.notes.approximated.push_back ("linear dry/wet (Echoform mixes at equal power: the same balance, up to 3 dB louder)");
-    if ((int) manual (device, "DelayLine_SmoothingMode", 0) != 0)
+    if (wholeOf (manual (device, "DelayLine_SmoothingMode", 0)) != 0)
         out.notes.dropped.push_back ("transition mode (how a time change sounds)");
     return true;
 }
@@ -347,7 +348,7 @@ bool echoToEchoform (const Element& device, const Context& context, Translated& 
     const Put put { device, out };
     p[mode] = modeValue (Mode::clean);
     // ChannelMode [DATA 0 … 2; DOC: Stereo, Ping Pong, Mid/Side]
-    const auto channelMode = (int) manual (device, "ChannelMode", 0);
+    const auto channelMode = wholeOf (manual (device, "ChannelMode", 0));
     p[style] = styleValue (channelMode == 1 ? Style::pingPong : Style::dual);
     if (channelMode == 2)
         out.notes.dropped.push_back ("Mid/Side mode (the two lines stay left and right)");
@@ -359,7 +360,7 @@ bool echoToEchoform (const Element& device, const Context& context, Translated& 
     {
         const std::string side = right && ! linked ? "R" : "L";
         const auto synced = manualBool (device, "Delay_Sync" + side, true);
-        const auto syncMode = (int) manual (device, "Delay_SyncMode" + side, 0);
+        const auto syncMode = wholeOf (manual (device, "Delay_SyncMode" + side, 0));
         auto beats = 4.0 * std::pow (2.0, manual (device, "Delay_SyncedDivision" + side, -3.0));
         if (syncMode == 1)
             beats *= 2.0 / 3.0;
@@ -414,7 +415,7 @@ bool echoToEchoform (const Element& device, const Context& context, Translated& 
         out.notes.dropped.push_back ("Ducking (Echoform's ducking is one amount, not a threshold and a release)");
     if (std::abs (manual (device, "StereoWidth", 1.0) - 1.0) > 0.01)
         out.notes.dropped.push_back (text ("Stereo width %.0f %%", manual (device, "StereoWidth", 1.0) * 100.0));
-    const auto equalLoudness = (int) device.number ("DryWetMode", 1) == 1;
+    const auto equalLoudness = wholeOf (device.number ("DryWetMode", 1)) == 1;
     put ("DryWet", mix, [equalLoudness] (double v) { return echoformMixOf (v, equalLoudness); }, 0.5);
     if (! equalLoudness)
         out.notes.approximated.push_back ("linear dry/wet (Echoform mixes at equal power: the same balance, up to 3 dB louder)");
@@ -501,7 +502,7 @@ bool autoFilterToFilter (const Element& device, Translated& out)
     // the filter type [DOC: low-pass, high-pass, band-pass, notch, morph, …; DATA old 0 … 4, new 0 … 9]: LYNX's Filter has
     // the first three; (round 190fm, autoFilterPlan) the notch on Facet EQ, Morph at its nearest corner, DJ as a low / high
     // pass; the rest (comb, resampling, notch + low pass, vowel) stay listed
-    const auto liveType = (int) manual (device, newer ? "Filter_Type" : "FilterType", 0);
+    const auto liveType = wholeOf (manual (device, newer ? "Filter_Type" : "FilterType", 0));
     const auto morph = manual (device, newer ? "Filter_Morph" : "Morph", 0.0);
     const auto plan = autoFilterPlan (liveType, newer, morph, newer ? manual (device, "Filter_DjControl", 0.0) : 0.0);
     if (plan.type < 0)
@@ -596,7 +597,7 @@ bool saturatorToEmber (const Element& device, Translated& out)
     const Put put { device, out };
     // Type [DATA 0 … 7; the order seen in Live 12.4's menu, round 190cw]: the Ember curve and the drive / output offsets
     // that fit Live's curve best (saturatorFit)
-    const auto type = std::clamp ((int) manual (device, "Type", 0), 0, 7);
+    const auto type = std::clamp (wholeOf (manual (device, "Type", 0)), 0, 7);
     auto fit = saturatorFit (type);
     // round 190ym: Waveshaper with the device's default Ws values (the only ones measured, live190cz x70 / x71) runs
     // Live's own curve (liveCurve 5); other Ws values keep the tape fit, noted as approximated
@@ -631,7 +632,7 @@ bool saturatorToEmber (const Element& device, Translated& out)
     p[autoGain] = 0.0f; // Live's device has no level compensation
     if (manualBool (device, "ColorOn", false) && (std::abs (manual (device, "BaseDrive", 0.0)) > 0.05 || std::abs (manual (device, "ColorDepth", 0.0)) > 0.05))
         out.notes.dropped.push_back ("Color (the two shaping filters)");
-    if ((int) manual (device, "PostClip", 0) != 0)
+    if (wholeOf (manual (device, "PostClip", 0)) != 0)
         out.notes.dropped.push_back ("output clip");
     if (manualBool (device, "PreDcFilter", false))
         out.notes.dropped.push_back ("DC filter");
@@ -684,17 +685,17 @@ bool limiterToApex (const Element& device, Translated& out)
     p[pStyle] = 0.0f; // Clean
     if (manualBool (device, "AutoRelease", false))
         out.notes.approximated.push_back ("auto release (Apex's own two-stage release at the set time)");
-    const auto la = limiterLookaheadMs ((int) manual (device, "Lookahead", 1));
+    const auto la = limiterLookaheadMs (wholeOf (manual (device, "Lookahead", 1)));
     p[pLookahead] = linValue (la, 0.0, maxLookaheadMs);
     if (la > maxLookaheadMs)
         out.notes.approximated.push_back (text ("look-ahead %.1f ms (Apex: up to 5 ms)", la));
     // Mode [DATA 0 … 2; strings: Soft Clip, True Peak; ASSUMED Standard, Soft Clip, True Peak]
-    const auto limiterMode = (int) manual (device, "Mode", 0);
+    const auto limiterMode = wholeOf (manual (device, "Mode", 0));
     p[pTruePeak] = onOff (limiterMode == 2);
     if (limiterMode == 1)
         out.notes.dropped.push_back ("Soft Clip mode");
     p[pLink] = unit (manual (device, "LinkAmount", 1.0));
-    if ((int) manual (device, "Routing", 0) != 0)
+    if (wholeOf (manual (device, "Routing", 0)) != 0)
         out.notes.dropped.push_back ("Mid/Side routing");
     if (manualBool (device, "Maximize", false))
         out.notes.dropped.push_back ("Maximize");
@@ -727,10 +728,10 @@ bool gateToSentry (const Element& device, Translated& out)
     put ("Gain", range, [] (double db) { return db <= -74.95 ? 1.0f : linValue (-db, 0.0, 100.0); }, -40.0);
     p[knee] = 0.0f;
     out.notes.approximated.push_back (text ("Return %.1f dB (Sentry's Classic style has its own hysteresis)", manual (device, "Return", 0.0)));
-    const auto la = gateLookaheadMs ((int) manual (device, "LookAhead", 1));
+    const auto la = gateLookaheadMs (wholeOf (manual (device, "LookAhead", 1)));
     p[lookahead] = linValue (la, 0.0, 10.0);
     p[lookaheadOn] = onOff (la > 0.0);
-    p[ducking] = onOff ((int) manual (device, "FlipMode", 0) != 0); // Flip: the gate lets through what is under the threshold
+    p[ducking] = onOff (wholeOf (manual (device, "FlipMode", 0)) != 0); // Flip: the gate lets through what is under the threshold
     p[scListen] = onOff (device.boolean ("SideListen/Manual", false));
     sentrySideChain (device, out);
     return true;
@@ -739,7 +740,7 @@ bool gateToSentry (const Element& device, Translated& out)
 bool expanderToSentry (const Element& device, Translated& out)
 {
     using namespace dyn::sentry;
-    if (! has (device, "Threshold") || ! has (device, "ExpansionRatio") || (int) manual (device, "Model", 0) != 2)
+    if (! has (device, "Threshold") || ! has (device, "ExpansionRatio") || wholeOf (manual (device, "Model", 0)) != 2)
         return false;
     out.slot = makeEffectSlot (EffectKind::sentryGate);
     auto& p = out.slot.params;
@@ -757,7 +758,7 @@ bool expanderToSentry (const Element& device, Translated& out)
     put ("Release", release, [] (double ms) { return sentryReleaseValue (ms); }, 50.0);
     put ("Knee", knee, [] (double db) { return linValue (db, 0.0, 30.0); }, 6.0);
     put ("Gain", output, [] (double db) { return linValue (db, -24.0, 24.0); }, 0.0);
-    const auto la = compressorLookaheadMs ((int) manual (device, "LookAhead", 0));
+    const auto la = compressorLookaheadMs (wholeOf (manual (device, "LookAhead", 0)));
     p[lookahead] = linValue (la, 0.0, 10.0);
     p[lookaheadOn] = onOff (la > 0.0);
     if (std::abs (manual (device, "DryWet", 1.0) - 1.0) > 1.0e-6)
@@ -808,7 +809,7 @@ bool chorusToChorus (const Element& device, Translated& out)
         put ("DryWet", 2, [] (double v) { return unit (v); }, 0.5);
         put ("Feedback", 3, [] (double v) { return unit (v); }, 0.0);
         // Mode [DATA 0 … 2; DOC: Classic, Ensemble, Vibrato]
-        const auto chorusMode = (int) manual (device, "Mode", 0);
+        const auto chorusMode = wholeOf (manual (device, "Mode", 0));
         if (chorusMode == 1)
             out.notes.approximated.push_back ("Ensemble mode (three voices) as a chorus");
         if (chorusMode == 2)
@@ -837,7 +838,7 @@ bool chorusToChorus (const Element& device, Translated& out)
         put ("DryWet", 2, [] (double v) { return unit (v); }, 0.5);
         put ("Feedback", 3, [] (double v) { return unit (v); }, 0.0);
         out.notes.dropped.push_back ("the two delay times and their high pass (the Chorus has its own delay)");
-        if ((int) manual (device, "FeedbackSign", 1) == 0 && manual (device, "Feedback", 0.0) > 1.0e-4)
+        if (wholeOf (manual (device, "FeedbackSign", 1)) == 0 && manual (device, "Feedback", 0.0) > 1.0e-4)
             out.notes.dropped.push_back ("inverted feedback");
     }
     return true;
@@ -859,11 +860,11 @@ bool autoPanToAutoPan (const Element& device, const Context& context, Translated
     auto& p = out.slot.params;
     const Put put { device, out };
     // RateType [DATA 0 / 1; 1 where the synced rate was changed: 0 = Hz, 1 = synced]
-    const auto synced = (int) manual (device, "Lfo/RateType", 0) == 1;
+    const auto synced = wholeOf (manual (device, "Lfo/RateType", 0)) == 1;
     if (synced)
     {
         p[autopan::source] = 0.0f; // the song-locked LFO: a period in beats (v · 64)
-        p[0] = unit (liveBeatRateBeats ((int) manual (device, "Lfo/BeatRate", 4)) / 64.0);
+        p[0] = unit (liveBeatRateBeats (wholeOf (manual (device, "Lfo/BeatRate", 4))) / 64.0);
     }
     else
     {
@@ -881,7 +882,7 @@ bool autoPanToAutoPan (const Element& device, const Context& context, Translated
         out.notes.approximated.push_back (text ("the sides %.0f° apart as a pan (180°)", phase));
     if (manual (device, "Lfo/Offset", 0.0) > 0.5)
         out.notes.dropped.push_back ("LFO offset");
-    if ((int) manual (device, "Lfo/StereoMode", 0) != 0)
+    if (wholeOf (manual (device, "Lfo/StereoMode", 0)) != 0)
         out.notes.dropped.push_back ("Spin");
     if (manualBool (device, "Lfo/LfoInvert", false))
         out.notes.dropped.push_back ("Invert");
@@ -949,7 +950,7 @@ bool arpeggiatorToArp (const Element& device, const Context& context, ArpSetting
         return has (device, name) ? manual (device, name, fallback) : device.number (name, fallback);
     };
     const auto flag = [&device] (const char* name) { return has (device, name) ? manualBool (device, name, false) : device.boolean (name, false); };
-    const auto style = (int) number ("Mode", 0);
+    const auto style = wholeOf (number ("Mode", 0));
     if (style == 14) // Chord Trigger: repeats the held chord, no arpeggio
         return false;
     bool exact = true;
@@ -958,7 +959,7 @@ bool arpeggiatorToArp (const Element& device, const Context& context, ArpSetting
     if (! exact)
         notes.approximated.push_back (text ("style %.0f (the nearest of up, down, up-down, random)", style));
     if (flag ("SyncState"))
-        arp.stepBeats = (float) arpRateBeats ((int) number ("SyncedRate", 8));
+        arp.stepBeats = (float) arpRateBeats (wholeOf (number ("SyncedRate", 8)));
     else
     {
         arp.stepBeats = (float) (number ("FreeRate", 100.0) * std::max (context.bpm, 1.0) / 60000.0); // ms [DATA 10 … 1000]
@@ -966,8 +967,8 @@ bool arpeggiatorToArp (const Element& device, const Context& context, ArpSetting
     }
     arp.gate = (float) std::clamp (number ("Gate", 50.0) / 100.0, 0.01, 128.0 / 48.0); // % of the step [DATA 1 … 200]
     // Steps × Distance [DATA 0 … 8, −24 … 24 st]: the pattern again, transposed; with an octave it is the range
-    const auto steps = (int) number ("TransposeSteps", 0);
-    const auto distance = (int) number ("TransposeDistance", 12);
+    const auto steps = wholeOf (number ("TransposeSteps", 0));
+    const auto distance = wholeOf (number ("TransposeDistance", 12));
     arp.range = 1;
     if (steps > 0)
     {
@@ -975,19 +976,19 @@ bool arpeggiatorToArp (const Element& device, const Context& context, ArpSetting
         if (distance != 12 || steps > 3)
             notes.approximated.push_back (text ("%.0f steps of %+.0f semitones (the range is whole octaves upwards, up to 4)", steps, distance));
     }
-    if ((int) number ("RepeatCount", 0) != 0)
+    if (wholeOf (number ("RepeatCount", 0)) != 0)
         notes.dropped.push_back ("Repeats");
-    if ((int) number ("Retrigger", 0) != 0)
+    if (wholeOf (number ("Retrigger", 0)) != 0)
         notes.dropped.push_back ("Retrigger");
     if (flag ("VelocitySwitch"))
         notes.dropped.push_back ("velocity decay");
     if (flag ("Hold"))
         notes.dropped.push_back ("Hold");
-    if ((int) number ("PatternOffset", 0) != 0)
+    if (wholeOf (number ("PatternOffset", 0)) != 0)
         notes.dropped.push_back ("Offset");
-    if ((int) number ("Groove", 0) != 0)
+    if (wholeOf (number ("Groove", 0)) != 0)
         notes.dropped.push_back ("Groove");
-    if ((int) number ("TransposeMode", 0) != 0)
+    if (wholeOf (number ("TransposeMode", 0)) != 0)
         notes.dropped.push_back ("transposition scale");
     return true;
 }
@@ -1097,7 +1098,7 @@ std::optional<NoteEffect> noteEffectFromLiveDevice (const Element& device, const
         e.kind = NoteEffect::Kind::transpose;
         e.name = "Pitch";
         e.semitones = (int) std::lround (mv ("Pitch", 0.0)); // semitones [DATA −128 … 128]
-        if (device.boolean ("UseCurrentScale", false) || (int) mv ("Lowest", 0) != 0 || (int) mv ("Range", 127) != 127)
+        if (device.boolean ("UseCurrentScale", false) || wholeOf (mv ("Lowest", 0)) != 0 || wholeOf (mv ("Range", 127)) != 127)
             notes.dropped.push_back ("scale degrees / key range");
         return e;
     }
@@ -1106,15 +1107,15 @@ std::optional<NoteEffect> noteEffectFromLiveDevice (const Element& device, const
         if (! has (device, "MaxOut") && ! has (device, "MinOut"))
             return std::nullopt;
         // Operation [DATA 0 … 2; DOC: Velocity, Release Velocity, Both; order ASSUMED]: release velocities are not touched
-        if ((int) mv ("Operation", 0) == 1)
+        if (wholeOf (mv ("Operation", 0)) == 1)
             return std::nullopt;
         e.kind = NoteEffect::Kind::velocity;
         e.name = "Velocity";
-        e.mode = std::clamp ((int) mv ("Mode", 0), 0, 2); // [DOC: Clip, Gate, Fixed]
-        e.lowest = std::clamp ((int) mv ("Lowest", 1), 0, 127);
-        e.range = std::clamp ((int) mv ("Range", 127), 0, 127);
-        e.outLow = std::clamp ((int) mv ("MinOut", 1), 0, 127);
-        e.outHigh = std::clamp ((int) mv ("MaxOut", 127), 0, 127);
+        e.mode = std::clamp (wholeOf (mv ("Mode", 0)), 0, 2); // [DOC: Clip, Gate, Fixed]
+        e.lowest = std::clamp (wholeOf (mv ("Lowest", 1)), 0, 127);
+        e.range = std::clamp (wholeOf (mv ("Range", 127)), 0, 127);
+        e.outLow = std::clamp (wholeOf (mv ("MinOut", 1)), 0, 127);
+        e.outHigh = std::clamp (wholeOf (mv ("MaxOut", 127)), 0, 127);
         if (std::abs (mv ("Drive", 0.0)) > 0.005 || std::abs (mv ("Compand", 0.0)) > 0.005)
             notes.dropped.push_back ("Drive / Compand curve (the velocities map in a straight line)");
         if (mv ("Random", 0.0) > 0.5)

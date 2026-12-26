@@ -1,4 +1,5 @@
 #include "core/PluginSubstitutes.h"
+#include "core/StateWords.h"
 #include "core/VoiceMatch.h"
 
 #include <algorithm>
@@ -3555,14 +3556,14 @@ int translateVccChannel (const std::vector<std::uint8_t>& state, EffectSlot& slo
         return 0;
     auto at = [&v] (const char* id, double fallback) { const auto it = v.find (id); return it != v.end() ? it->second : fallback; };
     auto& p = slot.params;
-    const auto console = std::clamp ((int) std::floor (at ("Console", 0.0) * 6.0), 0, 5);
+    const auto console = std::clamp (wholeOf (std::floor (at ("Console", 0.0) * 6.0)), 0, 5);
     p[k::console] = k::consoleValue (console);
     p[k::drive] = (float) std::clamp (at ("Drive", 1.0 / 3.0), 0.0, 1.0);
     p[k::input] = (float) std::clamp (at ("Input", 0.5), 0.0, 1.0);   // both -18 .. +18 dB, linear
     p[k::output] = (float) std::clamp (at ("Output", 0.5), 0.0, 1.0);
     p[k::noiseReduction] = at ("NoiseReduction", 0.75) >= 0.5 ? 1.0f : 0.0f;
     p[k::groupBypass] = at ("GroupBypass", 0.25) >= 0.5 ? 1.0f : 0.0f;
-    const auto group = common.count ("Group") ? std::clamp ((int) std::floor (common.at ("Group") * 9.0), 0, 8) : 0;
+    const auto group = common.count ("Group") ? std::clamp (wholeOf (std::floor (common.at ("Group") * 9.0)), 0, 8) : 0;
     p[k::group] = (float) group / 8.0f;
     p[k::mainIn] = (float) std::clamp (at ("StandaloneInputGain", 0.5), 0.0, 1.0);   // both -24 .. +24 dB, linear
     p[k::mainOut] = (float) std::clamp (at ("StandaloneOutputGain", 0.5), 0.0, 1.0);
@@ -4670,7 +4671,7 @@ std::map<int, double> stateParams (const std::vector<std::uint8_t>& state)
                 else if (type == 6 && size >= 9) { std::int64_t x; std::memcpy (&x, p + 1, 8); v = (double) x; }
                 else if (type == 5) text.assign ((const char*) p + 1, (std::size_t) size - 1);
                 if (! text.empty() && text.back() == 0) text.pop_back();
-                if (key == "id") id = ! text.empty() ? text : (std::isfinite (v) ? std::to_string ((long long) v) : std::string());
+                if (key == "id") id = ! text.empty() ? text : (std::isfinite (v) ? std::to_string (wholeOf<std::int64_t> (v)) : std::string());
                 else if (key == "value")
                 {
                     float f = 0;
@@ -5065,7 +5066,7 @@ int translateInfEq (const std::vector<std::uint8_t>& state, EffectSlot& slot)
         const double stateV = get (id + "State", 1.0 / 6.0);
         if (stateV < 1.0 / 3.0 || stateV >= 2.0 / 3.0) // disabled / bypassed
             continue;
-        const int type = std::clamp ((int) std::floor (get (id + "Type", 2.5 / 12.0) * 12.0), 0, 11);
+        const int type = std::clamp (wholeOf (std::floor (get (id + "Type", 2.5 / 12.0) * 12.0)), 0, 11);
         const double hz = 10.0 * std::pow (3000.0, std::clamp (get (id + "Frequency", 0.575188), 0.0, 1.0));
         const double g = -36.0 + 72.0 * get (id + "Gain", 0.5);
         const double q1 = 0.35 * std::pow (10.0, std::pow (std::clamp (get (id + "Q1", 0.348672), 0.0, 1.0), 1.13));

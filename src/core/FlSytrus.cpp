@@ -715,7 +715,7 @@ bool synthFromSytrus (const std::vector<std::uint8_t>& state, double bpm, SynthS
             if (std::abs (ratio - nearest) < 0.02 && nearest >= 1.0)
             {
                 if (osc.wave == Waveform::sine || osc.wave == Waveform::triangle)
-                    osc.wave = ((int) nearest % 2 == 0) ? Waveform::square : Waveform::saw;
+                    osc.wave = (std::fmod (nearest, 2.0) == 0.0) ? Waveform::square : Waveform::saw;
             }
             else if (carriers.size() < 3 && out.osc[2].level == 0.0f) // inharmonic: extra sine at the modulator ratio
             {
@@ -763,7 +763,7 @@ bool synthFromSytrus (const std::vector<std::uint8_t>& state, double bpm, SynthS
                 if (op.ratio <= 1e-6 || std::abs (op.offsetHz) > 1e-6 || multiple < 1.0 || std::abs (m - multiple) > 1e-3 * multiple
                     || std::abs (out.osc[k].pan - out.osc[0].pan) > 0.02f || fmOn (carriers[k]) >= 0.15)
                     continue;
-                if (add (op, (int) multiple, out.osc[k].level / mainLevel))
+                if (add (op, (int) std::min (multiple, SynthSettings::spectrumSize + 1.0), out.osc[k].level / mainLevel))
                     merged.push_back ((int) k);
             }
         if (! merged.empty())

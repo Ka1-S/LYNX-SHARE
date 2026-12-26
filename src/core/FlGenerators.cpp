@@ -2,6 +2,7 @@
 // drum sample). Formats and formulas in docs/analise/REA_rodada12.md (clean-room).
 
 #include "core/FlSynths.h"
+#include "core/StateWords.h"
 #include "core/Inflate.h"
 
 #include <algorithm>
@@ -292,11 +293,11 @@ bool ogunSpectrum (const std::int32_t* p, const std::vector<std::uint8_t>& body,
     const auto shape = (std::pow (10000001.0, std::abs (fullness)) - 1.0) * 0.01 * (fullness > 0.0 ? -1.0 : fullness < 0.0 ? 1.0 : 0.0);
     const auto morph = p[9] / 1000.0;
     const auto preDecay = std::max (0.001, p[5] / 1000.0);
-    auto seedOf = [] (std::int32_t v) { return v - 1 < 0 ? -1 : ogunMix (v - 0x20cf, 0x1cfc); };
+    auto seedOf = [] (std::int32_t v) { return v < 1 ? -1 : ogunMix (v - 0x20cf, 0x1cfc); };
     // Seed 1 per key: key 60 (C5) is used; Seed 2 = "Random" draws a new seed on every note in FL — LYNX keeps one
     // fixed draw (counter 0)
-    const auto seed1 = perNoteSeed ? ogunMix (p[10] + 60 - 0x1f88, 0x1e42) : seedOf (p[10]);
-    const auto seed2 = p[11] - 1 < 0 ? ogunMix (0 - 0x200e, 0x1dbc) : seedOf (p[11]);
+    const auto seed1 = perNoteSeed ? ogunMix (plusWithin (p[10], 60 - 0x1f88), 0x1e42) : seedOf (p[10]);
+    const auto seed2 = p[11] < 1 ? ogunMix (0 - 0x200e, 0x1dbc) : seedOf (p[11]);
 
     auto weights = [&] (std::int32_t seed)
     {
@@ -679,7 +680,7 @@ bool synthFromOgun (const std::vector<std::uint8_t>& state, SynthSettings& synth
 
     SynthSettings s;
     const auto fullness = std::clamp (p[8], -1000, 1000);
-    const auto richness = std::clamp (p[52] - 5, 1, 11);
+    const auto richness = std::clamp (p[52], 6, 16) - 5;
     const auto wave = fullness <= -800 && richness <= 3 ? Waveform::sine : fullness < -300 ? Waveform::triangle : Waveform::saw;
     const auto transpose = std::clamp (p[1], -24, 24) + std::clamp (p[2], -50, 50) / 100.0;
 
@@ -1216,7 +1217,7 @@ bool synthFromToxic (const std::vector<std::uint8_t>& state, SynthSettings& synt
     std::fill (&p[294], &p[301], 0.0f);
     if (state.size() >= 0x204C + 301 * 4)
         std::memcpy (&p[294], state.data() + 0x204C + 294 * 4, sizeof (float) * 7);
-    const auto filterMode = std::isfinite (p[300]) ? std::clamp ((int) p[300], 0, 3) : 0;
+    const auto filterMode = std::isfinite (p[300]) ? std::clamp (wholeOf (p[300]), 0, 3) : 0;
 
     // Fallback when the exact engine (core/Toxic.cpp, REA_rodada45) can't play the state. Carrier = enabled operator
     // with the highest "Mix" (REA_rodada17 §9) + the enabled modulator with the largest matrix cell into it (phase

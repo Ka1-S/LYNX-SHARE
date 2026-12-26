@@ -3,6 +3,7 @@
 // Image-Line code or data). Section numbers (§) refer to that document.
 
 #include "core/SimSynth.h"
+#include "core/StateWords.h"
 #include "core/HostSlide.h"
 #include "core/FlCalls.h"
 
@@ -2039,7 +2040,7 @@ std::vector<int> simSynthHostParams (const std::vector<std::uint8_t>& state)
     for (const auto& h : hostParams)
     {
         if (h.kind == 1)
-            out.push_back ((int) std::floor ((double) h.scale * e->P[h.index]));
+            out.push_back (wholeOf (std::floor ((double) h.scale * e->P[h.index])));
         else if (h.kind == 0)
             out.push_back (e->S[h.index]);
         else
