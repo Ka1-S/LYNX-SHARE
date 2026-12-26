@@ -137,8 +137,8 @@ def run(app, out, size, layout):
             print(size, layout, "Helix's page:", page["control"].get("screen") if page["found"] else "not there")
             if not page["found"]:
                 return
-            # the page's own preset arrow, twice: Reese Bend, whose macros have names
-            for _ in range(2):
+            # the page's own preset arrow, to Reese Bend (Init, Wide Supersaw, Reese Bend), whose macros have names
+            for _ in range(3):
                 client.call("ui.click", {"target": "helixpreset.next"})
                 time.sleep(1.2)
             grab(out / f"{size}-{layout}-preset-screen.png")
