@@ -13,7 +13,6 @@ namespace lynx::effector
 namespace
 {
 constexpr double pi = 3.141592653589793;
-constexpr double maxRate = 192000.0;
 
 float clamp01 (float v) noexcept { return std::clamp (v, 0.0f, 1.0f); }
 
@@ -235,7 +234,7 @@ private:
     int lastD = -1000, lastDamp = -1000, lastWet = -1000;
 };
 
-class Effector final : public Effect
+class Effector final : public LineEffect
 {
     fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
 
@@ -243,18 +242,23 @@ public:
     explicit Effector (bool kiloheartsLaw = false, int kiloheartsLatency = 0, int kiloheartsLawCode = 0)
         : khsBuffers (kiloheartsLaw), khsLatency (kiloheartsLatency), khsCreated (khsdsp::lawOf ((float) kiloheartsLawCode / 64.0f))
     {
-        delayLine[0].assign ((std::size_t) (1.5 * maxRate) + 8, 0.0f);
+        holdLines (madeRate);
+    }
+
+    void holdLines (double sr) override
+    {
+        delayLine[0].assign ((std::size_t) (1.5 * sr) + 8, 0.0f);
         delayLine[1].assign (delayLine[0].size(), 0.0f);
-        stutter[0].assign ((std::size_t) (1.5 * maxRate) + 8, 0.0f);
+        stutter[0].assign ((std::size_t) (1.5 * sr) + 8, 0.0f);
         stutter[1].assign (stutter[0].size(), 0.0f);
-        shortLine[0].assign ((std::size_t) (0.006 * maxRate) + 8, 0.0f);
+        shortLine[0].assign ((std::size_t) (0.006 * sr) + 8, 0.0f);
         shortLine[1].assign (shortLine[0].size(), 0.0f);
     }
 
-    void prepare (double sr) noexcept override
+    void prepareInPlace (double sr) noexcept override
     {
         restGuard.prepare (sr); // round 190yf
-        fs = std::min (sr, maxRate);
+        fs = sr;
         rev.prepare (fs);
         khs.prepare (fs, khsBuffers, khsCreated); // round 190nb: the Kilohearts laws' buffers, only for a slot created with one
         reset();

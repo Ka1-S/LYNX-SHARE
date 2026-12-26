@@ -1,11 +1,12 @@
 #pragma once
 
 // Built-in effects for the mixer slots. Written from scratch, no dependencies.
-// Buffers are allocated in the constructor already sized for 192 kHz, so prepare() and
-// process() never allocate and can run on the audio thread.
+// Buffers are allocated in the constructor already sized for 192 kHz, so prepare() up to that rate and
+// process() never allocate and can run on the audio thread (above it: LineEffect, below).
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -333,6 +334,31 @@ public:
     // The hardware insert (round 164d): the device's input of the current callback piece and the device-output buses,
     // with where the next process() starts within that piece. `out` is null when no device plays live (an export).
     virtual void setHardwareIo (const LiveInput* /*in*/, HardwareOutput* /*out*/, int /*offset*/) noexcept {}
+};
+
+// Round 192f (discussion #577): an effect whose lines are made for 192 kHz with it, and for a higher rate by the first
+// prepare() that asks for one. Up to 192 kHz nothing is allocated after the constructor and every size is the one it was.
+class LineEffect : public Effect
+{
+public:
+    static constexpr double madeRate = 192000.0;
+
+    void prepare (double sampleRate) noexcept final
+    {
+        if (! holdsRate (sampleRate))
+        {
+            holdLines (sampleRate);
+            heldRate.store (sampleRate, std::memory_order_relaxed);
+        }
+        prepareInPlace (sampleRate);
+    }
+    bool holdsRate (double sampleRate) const noexcept final { return sampleRate <= heldRate.load (std::memory_order_relaxed); }
+
+protected:
+    virtual void holdLines (double sampleRate) = 0; // sizes the lines (the constructor calls it with madeRate)
+
+private:
+    std::atomic<double> heldRate { madeRate };
 };
 
 // Auto-pan's rhythmic-panner sources (round 135, the PanMan role; appended after FL's Love Philter LFO parameters 0–6,

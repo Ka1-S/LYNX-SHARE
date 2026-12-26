@@ -1071,12 +1071,14 @@ private:
 // Schroeder/Moorer-style reverb (the "Freeverb" structure, public domain):
 // 8 comb filters with low-pass in the feedback + 4 all-passes per side.
 
-class Reverb final : public Effect
+class Reverb final : public LineEffect
 {
 public:
-    Reverb()
+    Reverb() { holdLines (madeRate); }
+
+    void holdLines (double sr) override
     {
-        const auto scale = maxSampleRate / 44100.0;
+        const auto scale = sr / 44100.0;
 
         for (int ch = 0; ch < 2; ++ch)
         {
@@ -1087,12 +1089,12 @@ public:
                 allpasses[ch][i].buffer.assign ((std::size_t) ((allpassTunings[i] + stereoSpread) * scale) + 2, 0.0f);
         }
 
-        predelayBuffer.assign ((std::size_t) (maxPredelaySeconds * maxSampleRate) + 4, 0.0f);
+        predelayBuffer.assign ((std::size_t) (maxPredelaySeconds * sr) + 4, 0.0f);
     }
 
     static constexpr double maxPredelaySeconds = 1.0;
 
-    void prepare (double sr) noexcept override
+    void prepareInPlace (double sr) noexcept override
     {
         restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
@@ -1313,7 +1315,7 @@ private:
 // Lookahead limiter: gain starts dropping before the peak arrives (1.5 ms delay,
 // reported as latency so PDC aligns it with the other tracks).
 
-class Limiter final : public Effect
+class Limiter final : public LineEffect
 {
     fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
 
@@ -1322,15 +1324,17 @@ public:
 
     // (rollup step 9: `l2` = the slot's settings run round 190lf's L2 law, so the latency PDC reads before the first block
     // is the law's window, as after it: issue #113's rule, tests/Pdc188eTests.inc)
-    explicit Limiter (bool l2 = false) : l2Active (l2)
+    explicit Limiter (bool l2 = false) : l2Active (l2) { holdLines (madeRate); }
+
+    void holdLines (double sr) override
     {
-        const auto size = (std::size_t) (lookaheadSeconds * maxSampleRate) + 4;
+        const auto size = (std::size_t) (lookaheadSeconds * sr) + 4;
         delay[0].assign (size, 0.0f);
         delay[1].assign (size, 0.0f);
         maxValues.assign (size, 0.0f);
         maxTimes.assign (size, 0);
-        // round 190lf: the L2 law's buffers, sized for 192 kHz (no allocation in prepare / process)
-        const auto l2Size = (std::size_t) std::ceil (limiterlaw::windowAt48k * maxSampleRate / 48000.0) + 2;
+        // round 190lf: the L2 law's buffers
+        const auto l2Size = (std::size_t) std::ceil (limiterlaw::windowAt48k * sr / 48000.0) + 2;
         l2Delay[0].assign (l2Size, 0.0);
         l2Delay[1].assign (l2Size, 0.0);
         l2MinValues.assign (l2Size + 1, 1.0);
@@ -1339,11 +1343,11 @@ public:
         l2BoxB.assign (l2Size, 1.0);
     }
 
-    void prepare (double sr) noexcept override
+    void prepareInPlace (double sr) noexcept override
     {
         restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
-        // (never past the delay line: it holds 1.5 ms at 192 kHz, and a device above that rate wrote past its end —
+        // (never past the delay line: before round 192f it held 1.5 ms at 192 kHz only, and a device above that wrote past its end —
         // issue #134: the default project has this limiter on its Master)
         lookahead = std::clamp ((int) std::lround (lookaheadSeconds * sr), 1, (int) delay[0].size());
         attack = (float) (1.0 - std::exp (-1.0 / (lookahead * 0.3)));
@@ -1915,19 +1919,21 @@ private:
 // ---------------------------------------------------------------------------
 // Chorus: an LFO-modulated delay line, with opposite phases on L and R.
 
-class Chorus final : public Effect
+class Chorus final : public LineEffect
 {
 public:
     static constexpr double maxSeconds = 0.05;
 
-    Chorus()
+    Chorus() { holdLines (madeRate); }
+
+    void holdLines (double sr) override
     {
-        const auto size = (std::size_t) (maxSeconds * maxSampleRate) + 4;
+        const auto size = (std::size_t) (maxSeconds * sr) + 4;
         buffer[0].assign (size, 0.0f);
         buffer[1].assign (size, 0.0f);
     }
 
-    void prepare (double sr) noexcept override
+    void prepareInPlace (double sr) noexcept override
     {
         sampleRate = sr;
         length = (int) std::min<std::size_t> (buffer[0].size(), (std::size_t) (maxSeconds * sr) + 4);
@@ -2328,20 +2334,22 @@ inline double cents (float v) { return (std::clamp ((double) v, 0.0, 1.0) - 0.5)
 inline double windowMs (float v) { return 20.0 + 100.0 * std::clamp ((double) v, 0.0, 1.0); }
 } // namespace pitch
 
-class PitchShift final : public Effect
+class PitchShift final : public LineEffect
 {
 public:
     static constexpr double maxSeconds = 0.13;
 
     // (round 190wv: the slot's Window, so the delay it reports is known before the first block, as the Fruity Limiter's)
-    explicit PitchShift (float windowParam = 0.4f) : initialWindow (windowParam)
+    explicit PitchShift (float windowParam = 0.4f) : initialWindow (windowParam) { holdLines (madeRate); }
+
+    void holdLines (double sr) override
     {
-        const auto size = (std::size_t) (maxSeconds * maxSampleRate) + 8;
+        const auto size = (std::size_t) (maxSeconds * sr) + 8;
         buffer[0].assign (size, 0.0f);
         buffer[1].assign (size, 0.0f);
     }
 
-    void prepare (double sr) noexcept override
+    void prepareInPlace (double sr) noexcept override
     {
         sampleRate = sr;
         length = (int) std::min<std::size_t> (buffer[0].size(), (std::size_t) (maxSeconds * sr) + 8);
@@ -3268,18 +3276,20 @@ int range (float v) { return std::clamp ((int) std::lround (v * 5.0f), 0, 5); }
 double noteA (float v) { return 55.0 * std::pow (2.0, (2.0 * v - 1.0) / 12.0); } // ×8 = A 440 at v = 0.5
 } // namespace pcorr
 
-class PitchCorrect final : public Effect
+class PitchCorrect final : public LineEffect
 {
 public:
     // `initial` (may be null): the slot's parameters, so the formant path's latency is known before the first block
     explicit PitchCorrect (const EffectParams* initial = nullptr)
     {
-        dsp.reserve (maxSampleRate);
+        holdLines (madeRate);
         if (initial != nullptr)
             latency.store ((*initial)[29] > 0.5f ? 257 : 9, std::memory_order_relaxed); // (pitcher::Pitcher::latency())
     }
 
-    void prepare (double sr) noexcept override
+    void holdLines (double sr) override { dsp.reserve (sr); }
+
+    void prepareInPlace (double sr) noexcept override
     {
         dsp.prepare (sr);
         restGuard.prepare (sr); // round 190zk
