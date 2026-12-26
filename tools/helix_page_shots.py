@@ -21,7 +21,7 @@ from remote_control import Client  # noqa: E402
 from PIL import ImageGrab  # noqa: E402
 
 LAYOUTS = ("pattern", "clipLaunch", "simple")
-PAGE, SOURCE, MORE = -1000, -980, -960  # HelixPage.inc's keys
+PAGE, SOURCE, MORE, GRID = -1000, -980, -960, -847  # HelixPage.inc's keys
 
 
 def big_screen():
@@ -142,10 +142,10 @@ def run(app, out, size, layout):
                 client.call("ui.click", {"target": "helixpreset.next"})
                 time.sleep(1.2)
             grab(out / f"{size}-{layout}-preset-screen.png")
-            if layout != "pattern":
-                return
-            for name, clicks in (("off-source", (SOURCE + 2,)), ("more", (SOURCE, MORE, MORE + 6, MORE + 8)), ("sub", (SOURCE + 3,)), ("granular", (SOURCE + 6,)),
-                                 ("effects", (PAGE + 1,)), ("modulation", (PAGE + 2,))):
+            views = [("effects", (PAGE + 1,)), ("modulation", (PAGE + 2,)), ("grid", (GRID,))]
+            if layout == "pattern":
+                views += [("list", (GRID - 1, PAGE)), ("off-source", (SOURCE + 2,)), ("more", (SOURCE, MORE, MORE + 6, MORE + 8)), ("sub", (SOURCE + 3,)), ("granular", (SOURCE + 6,))]
+            for name, clicks in views:
                 for key in clicks:
                     if client.call("ui.find", {"target": f"helixpick.{key}"})["found"]:  # (a section that is at work has no link)
                         client.call("ui.click", {"target": f"helixpick.{key}"})
