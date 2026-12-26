@@ -319,6 +319,9 @@
             pressTargetLinksButton (0, 4, 0); // Animate
             check ("Animate moves the control", targetLinksState (0).animating);
             pump (offline, 600);
+            // (0.4 s by the clock, but its last step needs a timer tick: a busy Mac on GitHub was still on the way at 600 ms)
+            for (int i = 0; i < 100 && targetLinksState (0).animating; ++i)
+                pump (offline, 50);
             const auto after = offline.currentTargetValue ({ AutomationTargetKind::mixerVolume, 1, 0, 0 });
             check ("...and back", ! targetLinksState (0).animating && std::abs (after - before) < 1.0e-3f, juce::String (before) + " " + juce::String (after));
             check ("Locate: the Mixer on the target's insert", main.getMixerForSnapshot().getStripsForSnapshot().getSelectedTrack() == 1);
