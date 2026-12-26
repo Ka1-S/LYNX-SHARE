@@ -267,12 +267,12 @@ TEST (host192a_a_cancelled_plugin_is_answered_not_made)
     CHECK (! b.answered (open, 20001.0)->wanted && b.isEmpty());
 
     // the process's side: the message keeps its place, what is asked for around it is done as before
-    using namespace lynx::hostqueue;
-    Queue<std::string> q;
-    q.add (Kind::other, "open 2");
-    q.add (Kind::read, "read 1");
+    namespace hq = lynx::hostqueue; // (its Kind is another one than hostrequests')
+    hq::Queue<std::string> q;
+    q.add (hq::Kind::other, "open 2");
+    q.add (hq::Kind::read, "read 1");
     q.forEach ([] (std::string& m) { if (m == "open 2") m = "answer 2"; });
-    q.add (Kind::close, "close 2");
+    q.add (hq::Kind::close, "close 2");
     CHECK (*q.next() == "answer 2" && *q.next() == "read 1" && *q.next() == "close 2" && ! q.next());
 }
 
