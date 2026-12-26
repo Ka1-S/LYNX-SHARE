@@ -14,6 +14,7 @@
 #include "engine/AraHost.h"
 #include "engine/SafeText.h"
 
+#include "core/AraBeat.h"
 #include "core/AraRegions.h"
 #include "core/Instruments.h"
 #include "core/Song.h"
@@ -25,6 +26,11 @@
 #include <mutex>
 #include <optional>
 #include <set>
+
+#if JUCE_LINUX
+ #include <juce_events/native/juce_EventLoopInternal_linux.h>
+ #include <poll.h>
+#endif
 
 #if JUCE_PLUGINHOST_ARA && (JUCE_PLUGINHOST_VST3 || JUCE_PLUGINHOST_AU) && (JUCE_MAC || JUCE_WINDOWS || JUCE_LINUX)
  #define LYNX_ARA 1
@@ -696,10 +702,35 @@ struct AraHost::Impl : private juce::Timer
             busy = false;
             return;
         }
+        if (! mayCall())
+            return; // (the next beat looks again)
         busy = poll();
         watchEdits();     // (round 190yd: shared undo)
         reportProgress(); // (round 190yd: analysis progress)
     }
+    // Round 192e (issue #556): whether the heartbeat may call the plugins now (core/AraBeat.h). Only Linux has plugins whose
+    // GUI thread is another process's (Windows plugins behind a bridge); elsewhere it is this thread.
+    bool mayCall()
+    {
+#if JUCE_LINUX
+        std::uint64_t editors = 0;
+        for (auto& [id, doc] : docs)
+            for (auto& [uid, c] : doc->channels)
+                if (c->binding != nullptr && c->binding->plugin != nullptr)
+                    if (const auto* e = c->binding->plugin->getActiveEditor())
+                        for (const auto part : { (std::uint64_t) reinterpret_cast<std::uintptr_t> (e), (std::uint64_t) e->getWidth(), (std::uint64_t) e->getHeight() })
+                            editors = (editors ^ part) * 1099511628211ull + 1;
+        const auto mouse = editors != 0 && juce::ModifierKeys::getCurrentModifiersRealtime().isAnyMouseButtonDown();
+        std::vector<pollfd> sources;
+        for (const auto fd : juce::LinuxEventLoopInternal::getRegisteredFds())
+            sources.push_back ({ fd, POLLIN, 0 });
+        const auto waiting = ::poll (sources.data(), (nfds_t) sources.size(), 0) > 0;
+        return gate.open (editors, mouse, waiting, juce::Time::getMillisecondCounterHiRes());
+#else
+        return true;
+#endif
+    }
+    ara::BeatGate gate;
     bool poll()
     {
         bool any = false;
