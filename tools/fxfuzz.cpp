@@ -10,7 +10,9 @@
 // Reports non-finite output (NaN / inf) and, built with -fsanitize=address,undefined, any memory error.
 //
 // Usage: fxfuzz [--seed n] [--rounds n] [--no-kinds] [--dir <folder with .flp / .fst>]... [--only <kind index>] [--verbose]
-//              [--low-rates] [--replay <kind> <rate> "[i]=v ..."]
+//              [--low-rates] [--shard <i>/<n>] [--replay <kind> <rate> "[i]=v ..."]
+// --shard 2/4 (round 192d): every fourth kind, from the second on, so that several processes share the kinds; the line
+// before the last one says which part was covered.
 // Exit code: 0 = clean, 1 = non-finite output found (crashes abort on their own).
 
 #include <cmath>
@@ -148,7 +150,7 @@ void fuzzSlot (lynx::EffectSlot slot, const std::string& name)
     {
         (void) plugui::optionLabels (item);
         for (int page = -1; page < 4; ++page)
-            (void) plugui::isShown (kind, item, page, slot.params, &slot.state);
+            { const std::vector<std::uint8_t>& stateBytes = slot.state; (void) plugui::isShown (kind, item, page, slot.params, &stateBytes); }
     }
 
     for (const double sr : { 44100.0, 48000.0, 96000.0, 192000.0, 22050.0 })
@@ -297,7 +299,7 @@ int main (int argc, char** argv)
 {
     std::vector<std::string> dirs;
     bool kinds = true;
-    int only = -1;
+    int only = -1, shard = 1, shards = 1;
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
@@ -308,6 +310,11 @@ int main (int argc, char** argv)
         else if (a == "--verbose") verbose = true;
         else if (a == "--low-rates") lowRates = true;
         else if (a == "--only" && i + 1 < argc) only = std::atoi (argv[++i]);
+        else if (a == "--shard" && i + 1 < argc && (std::sscanf (argv[++i], "%d/%d", &shard, &shards) != 2 || shard < 1 || shard > shards))
+        {
+            std::printf ("--shard <i>/<n>, i from 1 to n\n");
+            return 2;
+        }
     }
 
     // --replay <kind> <sr> "<[i]=v ...>": a fresh instance of that kind with those parameters, every input mode
@@ -334,20 +341,25 @@ int main (int argc, char** argv)
             return 0;
         }
 
+    int kindsDone = 0, kindsAll = 0;
     if (kinds)
         for (int k = 0; k <= (int) lynx::lastEffectKind; ++k)
         {
             const auto kind = (lynx::EffectKind) k;
             if (kind == lynx::EffectKind::plugin || (only >= 0 && k != only))
                 continue;
+            if (kindsAll++ % shards != shard - 1)
+                continue;
             std::printf ("kind %d %s\n", k, lynx::effectInfo (kind).name);
             std::fflush (stdout);
             fuzzSlot (lynx::makeEffectSlot (kind), lynx::effectInfo (kind).name);
+            ++kindsDone;
         }
 
     for (const auto& d : dirs)
         fuzzDir (d);
 
+    std::printf ("coverage: %d of %d kinds (shard %d/%d)\n", kindsDone, kindsAll, shard, shards);
     std::printf ("fxfuzz: %d slots, %d with non-finite output\n", slotsTested, nonFinite);
     return nonFinite == 0 ? 0 : 1;
 }

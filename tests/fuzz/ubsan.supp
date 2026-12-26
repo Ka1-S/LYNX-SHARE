@@ -8,6 +8,9 @@ nonnull-attribute:juce_MemoryBlock.cpp
 # libogg's bit reader (third_party/vorbis/src/bitwise.c) shifts a byte into int's sign bit, valid streams included; the
 # bits above the read are masked off right after (upstream libogg behaviour)
 shift-base:third_party/vorbis/src/bitwise.c
+# libogg's page search (framing.c, ogg_sync_pageseek) adds 0 to its buffer pointer while that is still null, before the
+# first bytes of every stream; it returns before reading anything. It stopped each Ogg input at once (round 192d)
+pointer-overflow:third_party/vorbis/src/framing.c
 # libvorbis' codebook decode table (sharedbook.c) shifts the entry index into the top bits of an int it stores unsigned;
 # valid streams do it too (any book with a short first table)
 shift-base:third_party/vorbis/src/sharedbook.c

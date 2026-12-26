@@ -13,7 +13,9 @@
 //
 // Usage: genfuzz [--seed n] [--rounds n] [--fl <FL Studio's Data folder>] [--dir <folder with .flp>]... [--only <name>]
 //        [--ops <list>]   only these event kinds (letters a–l = the cases of the storm, to narrow a finding down)
-//               [--verbose]
+//               [--shard <i>/<n>] [--verbose]
+// Each instrument is named when it starts, so a run that a time limit ends shows how far it came. --shard 2/4 (round
+// 192d): every fourth instrument, from the second on; the line before the last one says which part was covered.
 // Exit code: 0 = clean, 1 = non-finite output or a stuck note found (crashes abort on their own).
 
 #include <algorithm>
@@ -101,8 +103,9 @@ double peak (const std::vector<float>& l, const std::vector<float>& r, int n)
     return p;
 }
 
-// one channel alone in a rack: every round at another rate, a storm of events, then the release check
-void fuzzChannel (const lynx::ChannelDef& channel, const std::string& label)
+// one channel alone in a rack: every round at another rate, a storm of events, then the release check. false: the rack
+// built no instrument for it, nothing was played
+bool fuzzChannel (const lynx::ChannelDef& channel, const std::string& label)
 {
     lynx::Song s;
     s.mixer = lynx::Song::defaultMixer (2);
@@ -118,7 +121,10 @@ void fuzzChannel (const lynx::ChannelDef& channel, const std::string& label)
         const double rate = rates[(std::size_t) pick (0, 4)];
         auto state = lynx::RackState::build (s, nullptr, rate, samples);
         if (state == nullptr || state->instruments.empty() || state->instruments[0] == nullptr)
-            return;
+        {
+            std::printf ("  (%s: the rack built no instrument)\n", label.c_str());
+            return false;
+        }
         auto& in = *state->instruments[0];
         in.prepare (rate);
         std::vector<float> l (4096), r (4096);
@@ -205,12 +211,14 @@ void fuzzChannel (const lynx::ChannelDef& channel, const std::string& label)
         else if (verbose)
             std::printf ("  ok %s  rate %.0f  round %d (release peak %.2g, %.2g at 10 s)\n", label.c_str(), rate, round, last, mid);
     }
+    return true;
 }
 } // namespace
 
 int main (int argc, char** argv)
 {
     std::string flData, only;
+    int shard = 1, shards = 1;
     std::vector<std::string> dirs;
     for (int i = 1; i < argc; ++i)
     {
@@ -230,20 +238,27 @@ int main (int argc, char** argv)
             only = next();
         else if (a == "--verbose")
             verbose = true;
+        else if (a == "--shard" && std::sscanf (next().c_str(), "%d/%d", &shard, &shards) == 2 && shard >= 1 && shard <= shards)
+            continue;
         else
         {
-            std::printf ("usage: genfuzz [--seed n] [--rounds n] [--fl <FL Data folder>] [--dir <folder>]... [--only <name>] [--ops <a-l>] [--verbose]\n");
+            std::printf ("usage: genfuzz [--seed n] [--rounds n] [--fl <FL Data folder>] [--dir <folder>]... [--only <name>] [--ops <a-l>] [--shard <i>/<n>] [--verbose]\n");
             return 2;
         }
     }
     const auto fl = flAccess (flData);
+    int enginesDone = 0, enginesAll = 0;
     for (const auto& e : lynx::natives::instrumentEngines())
     {
         if (! only.empty() && only != e.name)
             continue;
+        if (enginesAll++ % shards != shard - 1)
+            continue;
+        std::printf ("instrument %d %s\n", enginesAll, e.name);
+        std::fflush (stdout);
         if (const auto c = lynx::natives::makeChannel (e.kind, fl))
-            fuzzChannel (*c, e.name);
-        else if (verbose)
+            enginesDone += fuzzChannel (*c, e.name) ? 1 : 0;
+        else
             std::printf ("  (%s: not available)\n", e.name);
     }
     for (const auto& dir : dirs)
@@ -265,7 +280,12 @@ int main (int argc, char** argv)
                 const auto song = lynx::importFlp (flp::parseProject (readFile (f.path())), options);
                 for (const auto& c : song.channels)
                     if (only.empty() || only == c.name)
-                        fuzzChannel (c, f.path().filename().string() + ": " + c.name);
+                    {
+                        const auto label = f.path().filename().string() + ": " + c.name;
+                        std::printf ("channel %s\n", label.c_str());
+                        std::fflush (stdout);
+                        fuzzChannel (c, label);
+                    }
             }
             catch (const std::exception& ex)
             {
@@ -274,6 +294,7 @@ int main (int argc, char** argv)
             }
         }
     }
+    std::printf ("coverage: %d of %d instruments (shard %d/%d)\n", enginesDone, enginesAll, shard, shards);
     std::printf ("genfuzz: %d channels, %d problems\n", channelsTested, problems);
     return problems > 0 ? 1 : 0;
 }

@@ -213,7 +213,7 @@ jobs:
         run: |
           pip3 install -q meson
           # (rollup 0.1.33 step 31) a failed fetch is tried again, as the validators' downloads (5 tries, 10 s apart)
-          for i in 1 2 3 4 5; do git clone -q https://git.open-music-kontrollers.ch/~hp/lv2lint "$RUNNER_TEMP/lv2lint-src" && break; rm -rf "$RUNNER_TEMP/lv2lint-src"; sleep 10; done
+          for _ in 1 2 3 4 5; do git clone -q https://git.open-music-kontrollers.ch/~hp/lv2lint "$RUNNER_TEMP/lv2lint-src" && break; rm -rf "$RUNNER_TEMP/lv2lint-src"; sleep 10; done
           git -C "$RUNNER_TEMP/lv2lint-src" checkout -q "$LV2LINT_COMMIT"
           cd "$RUNNER_TEMP/lv2lint-src"
           CC=gcc-13 meson setup build -Dbuild-tests=false -Donline-tests=disabled -Delf-tests=disabled -Dx11-tests=disabled \

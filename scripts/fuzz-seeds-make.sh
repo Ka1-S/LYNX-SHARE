@@ -93,5 +93,6 @@ put("otherprojects", "bandlab.json", b"\x02" + blx)
 put("sfz", "basic.sfz", b"<control> default_path=samples/\n<global> ampeg_release=0.3\n<group> lovel=1 hivel=127\n<region> sample=kick.wav key=36\n<region> sample=snare.wav lokey=37 hikey=40 pitch_keycenter=38 loop_mode=one_shot\n")
 put("sfz", "defines.sfz", b"#define $KEY 60\n<master> volume=-3\n<group> trigger=attack seq_length=2\n<region> sample=a.wav key=$KEY seq_position=1\n<region> sample=b.wav key=$KEY seq_position=2 tune=-10\n<curve> curve_index=7 v000=0 v127=1\n")
 PY
+python3 tests/fuzz/make_opus_seeds.py "$out/juceaudio" # (round 192d: Ogg Opus, WebM, Matroska)
 find "$out" -type f | sort | while read -r f; do echo "$(stat -c %s "$f") ${f#$out/}"; done
 echo "fuzz-seeds-make: $(find "$out" -type f | wc -l) seeds, $(du -sh "$out" | cut -f1)"

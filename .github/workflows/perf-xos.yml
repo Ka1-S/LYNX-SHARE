@@ -138,11 +138,13 @@ jobs:
           restore-keys: ccache-perfxos-macos-
       - name: Build perfbench (no JUCE)
         run: |
+          from=$(date +%s)
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DLYNX_BUILD_APP=OFF -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=ON
           cmake --build build --target perfbench -- -k 0 -j 3
           ccache --show-stats || true
+          ccache --evict-older-than "$(( $(date +%s) - from + 60 ))s" || true # (only this build's objects are saved: 10 GB for all caches)
       - uses: actions/cache/save@v4
         if: always()
         with:
@@ -152,7 +154,8 @@ jobs:
         continue-on-error: ${{ vars.LYNX_PERF_XOS_GATE != '1' }}
         run: |
           build/perfbench calibrate
-          export PATH="$(brew --prefix coreutils)/libexec/gnubin:$PATH"
+          gnubin="$(brew --prefix coreutils)/libexec/gnubin"
+          export PATH="$gnubin:$PATH"
           PROFILE=ci-macos APP=0 PERFBENCH=build/perfbench "$(brew --prefix)/bin/bash" scripts/perf-gate.sh compare "$PWD/perfxos"
       - uses: actions/upload-artifact@v4
         if: always()
