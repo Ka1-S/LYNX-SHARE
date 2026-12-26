@@ -3074,6 +3074,7 @@
             song.patterns.emplace_back();
             engine.setSong (std::move (song));
             engine.dispatchPendingMessages();
+            const auto openedAt = juce::Time::getMillisecondCounter();
             openChannelSettings (engine, 0);
             const auto docked = dockedEditorWindows();
             auto* window = docked.empty() ? nullptr : docked.back();
@@ -3086,7 +3087,17 @@
                 const auto place = (page->getScreenBounds().toDouble() * global).getSmallestIntegerContainer();
                 const auto file = folder.getChildFile (juce::String (stages) + ".ask"), done = folder.getChildFile (juce::String (stages) + ".done");
                 ++stages;
-                file.replaceWithText (juce::String (entry.label) + "\t" + name + "\t" + place.toString() + "\t" + first->getName() + "\t" + second->getName() + "\n");
+                // (what the two knobs paint, in the picture's pixels, outward; and the milliseconds since the window was opened)
+                juce::StringArray painted;
+                for (auto* knob : { first, second })
+                {
+                    auto places = *channelPagePlaces (*page, knob->getName());
+                    places.add (knob->getBounds());
+                    for (const auto& r : places)
+                        painted.add (((page->localAreaToGlobal (r.toFloat()).toDouble() * global).getSmallestIntegerContainer() - place.getPosition()).toString());
+                }
+                file.replaceWithText (juce::String (entry.label) + "\t" + name + "\t" + place.toString() + "\t" + first->getName() + "\t" + second->getName() + "\t"
+                                      + painted.joinIntoString (";") + "\t" + juce::String ((int) (juce::Time::getMillisecondCounter() - openedAt)) + "\n");
                 const auto end = juce::Time::getMillisecondCounter() + 30000;
                 while (! done.existsAsFile() && juce::Time::getMillisecondCounter() < end)
                     wait (10);

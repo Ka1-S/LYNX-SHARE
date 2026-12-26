@@ -1,7 +1,6 @@
 """Round 192c: photographs LYNX's window after many partial repaints and after a repaint of the whole window, and compares.
 pages192c_seams.py <LYNX> <folder> <scale>...  Red: more than 4 of 255 between the two (a gradient rounds by where the painted
-area begins), 500 steps that differ from one step by more than 1, or that leave something where
-one step leaves nothing."""
+area begins), 500 steps that differ from one step by more than 1, or any difference outside what the two knobs paint."""
 import os, subprocess, sys, time
 from pathlib import Path
 import numpy as np
@@ -30,11 +29,13 @@ def run(app, out, scale):
                 time.sleep(0.02)
                 continue
             time.sleep(0.1)
-            page, stage, place, first, second = ask.read_text(encoding="utf-8").rstrip("\n").split("\t")
+            page, stage, place, first, second, painted, since = ask.read_text(encoding="utf-8").rstrip("\n").split("\t")
             x, y, w, h = (int(v) for v in place.split())
             image = grab((x, y, x + w, y + h))
             image.save(folder / f"{page.replace(' ', '-')}-{stage}.png")
             pictures.setdefault(page, {"knobs": f"{first} / {second}"})[stage.split("-")[0] if stage.startswith("automation") and stage != "automation-whole" else stage] = np.asarray(image).astype(int)
+            pictures[page]["painted"] = [[int(v) for v in r.split()] for r in painted.split(";")]
+            pictures[page].setdefault("times", {})[stage.split("-values")[0]] = round(int(since) / 1000, 1)
             if stage.startswith("automation") and stage != "automation-whole":
                 pictures[page]["values"] = stage.split("-")[1]
             (folder / f"{n}.done").write_text("ok")
@@ -67,14 +68,13 @@ def run(app, out, scale):
         still, opened = diff("steps-whole", "steps-whole-again"), diff("opened", "opened-whole")
         same = diff("steps", "one-step")
         near = np.zeros(once.shape, bool)
-        for dx in range(-3, 4):
-            for dy in range(-3, 4):
-                near |= np.roll(once > 0, (dy, dx), (0, 1))
-        elsewhere = int(((steps > 0) & ~near).sum())
-        print(f"{scale} % {page} {p['steps'].shape[1]}x{p['steps'].shape[0]} ({p['knobs']}): 500 steps {steps.max()} at {(steps > 0).sum()} pixels, {elsewhere} of them where one step has none; "
+        for x, y, w, h in p["painted"]:  # (one pixel more: a painted area is rounded outward)
+            near[max(0, y - 1):y + h + 1, max(0, x - 1):x + w + 1] = True
+        elsewhere = max(int(((d > 0) & ~near).sum()) for d in (steps, once, auto))
+        print(f"{scale} % {page} {p['steps'].shape[1]}x{p['steps'].shape[0]} ({p['knobs']}): 500 steps {steps.max()} at {(steps > 0).sum()} pixels, {elsewhere} outside what the two knobs paint ({near.mean() * 100:.1f} % of the page); "
               f"one step {once.max()} at {(once > 0).sum()}; 500 against one {same.max()}; automation ({p['values']} values shown) {auto.max()} at {(auto > 0).sum()}; whole twice {still.max()}; just opened {opened.max()}"
-              + (f"; THE WINDOW MOVED {moved}" if moved else ""))
-        if max(steps.max(), auto.max(), once.max(), opened.max()) > 4 or still.max() > 0 or same.max() > 1 or elsewhere > 12:
+              + (f"; THE WINDOW MOVED {moved}, seconds after opening {p['times']}" if moved else ""))
+        if max(steps.max(), auto.max(), once.max(), opened.max()) > 4 or still.max() > 0 or same.max() > 1 or elsewhere > 0:
             bad.append(f"{scale} {page}")
         if int(p["values"]) < 5 or p["steps"].max() - p["steps"].min() < 60:
             bad.append(f"{scale} {page}: nothing was seen")
