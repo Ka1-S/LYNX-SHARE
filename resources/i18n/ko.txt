@@ -16018,7 +16018,7 @@ countries: kr
 "there is no sound in the file" = "파일에 소리가 없습니다"
 "the file is empty" = "파일이 비어 있습니다"
 "damaged, or in an encoding LYNX SHARE does not read" = "손상되었거나 LYNX SHARE가 읽지 못하는 인코딩입니다"
-"turned down: the mixed channels were too loud for the format" = "소리를 줄였습니다: 합친 채널이 형식의 한계보다 컸습니다"
+"turned down: the mixed channels were too loud for the format" = "소리를 줄였습니다: 합친 채널이 형식의 한계를 넘었습니다"
 "quieter than asked: its peaks leave no more room" = "요청보다 작습니다: 피크 때문에 더 키울 수 없습니다"
 "only silence: nothing was cut" = "무음뿐이라 아무것도 자르지 않았습니다"
 "too long for AIFF: it holds 4 GB at most" = "AIFF로는 너무 깁니다: 최대 4 GB"

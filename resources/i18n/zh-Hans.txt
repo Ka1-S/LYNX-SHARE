@@ -16041,7 +16041,7 @@ countries: cn sg
 "Make the same subfolders there" = "在其中建立相同的子文件夹"
 "Files from an added folder keep their place below it" = "所添加文件夹中的文件保持原有的层级"
 "Keep tags, markers and loops" = "保留标签、标记和循环"
-"Title, artist, markers and loop points go along where the new format can hold them" = "新格式支持时，标题、艺术家、标记和循环点会一并保留"
+"Title, artist, markers and loop points go along where the new format can hold them" = "新格式支持时，标题、歌手、标记和循环点会一并保留"
 "Same as the source" = "与源文件相同"
 "Name taken" = "名称已存在时"
 "Add a number" = "加上编号"
