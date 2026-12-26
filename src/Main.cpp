@@ -25715,22 +25715,33 @@ private:
             juce::String name;
             juce::File file;   // a project, or none: the showcase song
             int mode = 0;      // 0 Song mode from the start, 1 a loop region, 2 Pattern mode
+            // round 192e: 3 Pattern mode in a time selection of the Piano roll, 4 one longer than the pattern, 5 a loop region
+            // and 6 a time selection changed four times while they play
+            int workers = -1;  // the engine's extra audio threads (< 0: by the CPU's cores)
         };
         auto scenarios = std::make_shared<std::vector<Scenario>>();
         scenarios->push_back ({ "showcase, Song mode", {}, 0 });
         scenarios->push_back ({ "showcase, a loop region wrapping mid-block", {}, 1 });
         scenarios->push_back ({ "showcase, Pattern mode", {}, 2 });
+        for (const auto mode : { 3, 4 })
+            for (const auto workers : { 0, 1, 3 }) // (the three have to be the same to the bit too)
+                scenarios->push_back ({ juce::String (mode == 3 ? "showcase, Pattern mode in a time selection" : "showcase, Pattern mode in a time selection longer than the pattern")
+                                            + ", " + juce::String (workers) + " worker(s)", {}, mode, workers });
+        scenarios->push_back ({ "showcase, a loop region changed while it plays", {}, 5 });
+        scenarios->push_back ({ "showcase, a time selection changed while it plays", {}, 6 });
         for (const auto& p : projects)
             scenarios->push_back ({ juce::File (p).getFileName(), juce::File (p), 0 });
         auto text = std::make_shared<juce::String>();
         auto step = [report, text] (const juce::String& line) { *text << line << "\n"; report.replaceWithText (*text); };
         step ("render-ahead test: blocks of " + juce::String (block) + " at 48 kHz, " + juce::String (seconds, 1) + " s per run");
         auto outputs = std::make_shared<std::vector<std::vector<float>>>();
+        auto byMode = std::make_shared<std::map<int, std::vector<float>>>(); // (round 192e: each mode's first run, render ahead off)
+        auto changed = std::make_shared<double> (0.0); // (round 192e: how far render ahead on is from off with a loop region changed)
         auto ok = std::make_shared<bool> (true);
         auto run = std::make_shared<std::function<void (std::size_t, int)>>();
         // (round 190rf, LeakSanitizer: the step holds itself weakly, what is pending holds it: a strong self-capture kept the
         // last engine's outputs for good)
-        *run = [this, scenarios, step, outputs, ok, weakRun = std::weak_ptr (run), block, seconds, report] (std::size_t index, int pass) {
+        *run = [this, scenarios, step, outputs, byMode, changed, ok, weakRun = std::weak_ptr (run), block, seconds, report] (std::size_t index, int pass) {
             const auto run = weakRun.lock();
             if (run == nullptr)
                 return;
@@ -25745,7 +25756,7 @@ private:
             }
             const auto& sc = (*scenarios)[index];
             lynx::renderAheadOption().store (pass == 1);
-            engine = std::make_unique<lynx::AudioEngine>();
+            engine = std::make_unique<lynx::AudioEngine> (true, sc.workers);
             engine->getDeviceManager().closeAudioDevice(); // the engine's callback is driven by hand below
             engine->setRenderAheadAlways (true); // (the showcase song is light: the app would leave it real-time)
             juce::String error;
@@ -25753,15 +25764,20 @@ private:
             if (sc.file == juce::File())
             {
                 auto song = lynx::makeShowcaseSong (0);
-                if (sc.mode == 1)
+                if (sc.mode == 1 || sc.mode == 5)
                 {
                     song.loopStart = 4 * lynx::ppq * song.beatsPerBar + 37; // (not on a block boundary)
                     song.loopEnd = 6 * lynx::ppq * song.beatsPerBar + 211;
                     song.loopOff = false;
                 }
-                if (sc.mode == 2)
+                if (sc.mode == 2 || sc.mode == 3 || sc.mode == 4 || sc.mode == 6)
                     song.mode = lynx::PlayMode::pattern;
+                const auto length = song.patterns.empty() ? (std::int64_t) 0 : std::as_const (song).activePattern().effectiveLength (song.meter());
                 engine->setSong (std::move (song));
+                if (sc.mode == 3 || sc.mode == 6)
+                    engine->setPatternRange ({ length / 4 + 37, length / 2 + 211 }); // (not on a block boundary)
+                if (sc.mode == 4)
+                    engine->setPatternRange ({ length / 2 + 37, length + 211 });
             }
             else if (sc.file.hasFileExtension ("flp"))
                 loaded = engine->importFlpFile (sc.file, error);
@@ -25779,7 +25795,7 @@ private:
             auto device = std::make_shared<StandIn> (block);
             engine->deviceCallback().audioDeviceAboutToStart (device.get());
             // the graph is (re)built on the message thread: the run starts once it has settled
-            juce::Timer::callAfterDelay (1500, [this, scenarios, step, outputs, ok, run, block, seconds, index, pass, device] {
+            juce::Timer::callAfterDelay (1500, [this, scenarios, step, outputs, byMode, changed, ok, run, block, seconds, index, pass, device] {
                 if (engine == nullptr)
                     return;
                 const auto& sc = (*scenarios)[index];
@@ -25788,14 +25804,40 @@ private:
                 float* outs[] = { l.data(), r.data() };
                 juce::AudioIODeviceCallbackContext context;
                 engine->stop();
-                engine->seek (0.0);
+                const auto range = engine->patternRange();
+                engine->seek (range.active() ? (double) range.from : 0.0); // (a time selection takes the position to its start)
                 cb.audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, block, context); // (the seek, stopped)
                 engine->play();
                 const auto blocks = (int) (seconds * 48000.0 / block);
                 const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                // (round 192e) the range or region of modes 5 and 6 as drawn by hand while it plays: longer, shorter, further
+                // left (the position past its end), back
+                const auto change = [&] (int step) {
+                    const auto& song = std::as_const (*engine).getSong();
+                    const auto length = song.patterns.empty() ? (std::int64_t) 0 : song.activePattern().effectiveLength (song.meter());
+                    const auto from = sc.mode == 5 ? 4 * song.barTicks() + 37 : length / 4 + 37, to = sc.mode == 5 ? 6 * song.barTicks() + 211 : length / 2 + 211;
+                    const auto span = to - from;
+                    const std::pair<std::int64_t, std::int64_t> places[] { { from, to + span / 2 }, { from, from + span / 3 }, { from - span / 2, from + span / 4 }, { from, to } };
+                    const auto [a, b] = places[step];
+                    if (sc.mode == 6)
+                        engine->setPatternRange ({ a, b });
+                    else
+                    {
+                        engine->editSong ([a = a, b = b] (lynx::Song& s) { s.loopStart = a, s.loopEnd = b; }, false);
+                        engine->dispatchPendingMessages();
+                    }
+                };
+                auto inside = true; // (each block starts within the range, or moves into it)
                 for (int k = 0; k < blocks; ++k)
                 {
+                    if (sc.mode >= 5 && k > 0 && k % (blocks / 5) == 0 && k / (blocks / 5) <= 4)
+                        change (k / (blocks / 5) - 1);
                     cb.audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, block, context);
+                    if (const auto range = engine->patternRange(); sc.mode == 3 || sc.mode == 4 || sc.mode == 6)
+                    {
+                        const auto local = std::fmod (engine->getTransport().positionTicks.load(), (double) engine->patternPassTicks());
+                        inside = inside && local >= (double) range.from - 0.01 && local <= (double) range.to + 0.01;
+                    }
                     out.insert (out.end(), l.begin(), l.end());
                     out.insert (out.end(), r.begin(), r.end());
                     // (about the device's pace at the start of each second, so the render-ahead thread gets ahead)
@@ -25814,8 +25856,31 @@ private:
                          << ", boundary mismatches " << n (st->splitMismatches) << "; ahead " << st->aheadChannels.load() << " channels / "
                          << st->aheadTracks.load() << " inserts, boundary " << st->boundary.load() << ", window " << st->window.load();
                 step ("     " + line);
+                if (sc.mode >= 3)
+                {
+                    auto loudest = 0.0f;
+                    for (const auto v : out)
+                        loudest = std::max (loudest, std::abs (v));
+                    const auto heard = loudest > 0.01f;
+                    *ok = *ok && heard && (inside || sc.mode == 5);
+                    if (! heard || (! inside && sc.mode != 5))
+                        step ("FAIL " + line.upToFirstOccurrenceOf (":", false, false) + (heard ? ": the position left the time selection" : ": nothing was heard"));
+                }
                 if (pass == 0)
                 {
+                    // (round 192e) LYNX_RENDERAHEAD_DUMP=<prefix>: what the callback played, as raw 32 bit floats, to compare versions
+                    if (const auto prefix = juce::SystemStats::getEnvironmentVariable ("LYNX_RENDERAHEAD_DUMP", {}); prefix.isNotEmpty())
+                        juce::File (prefix + juce::String ((int) index) + ".f32").replaceWithData (out.data(), out.size() * sizeof (float));
+                    if (sc.mode == 3 || sc.mode == 4)
+                    {
+                        const auto [first, fresh] = byMode->try_emplace (sc.mode, out);
+                        if (! fresh)
+                        {
+                            const auto same = first->second.size() == out.size() && std::memcmp (first->second.data(), out.data(), out.size() * sizeof (float)) == 0;
+                            *ok = *ok && same;
+                            step (juce::String (same ? "ok   " : "FAIL ") + sc.name + ": " + (same ? "the same" : "not the same") + " with other workers, to the bit");
+                        }
+                    }
                     outputs->assign (1, std::move (out));
                     (*run) (index, 1);
                     return;
@@ -25828,6 +25893,23 @@ private:
                         first = s;
                         break;
                     }
+                // (round 192e) a change while it plays drops what was rendered ahead of it: the notes come at the same time, the voices
+                // in between were started again. As a loop region's change always did: the time selection may be no further off
+                if (sc.mode >= 5)
+                {
+                    double difference = 0.0, whole = 0.0;
+                    for (std::size_t s = 0; s < std::min (off.size(), out.size()); ++s)
+                        difference += ((double) off[s] - out[s]) * ((double) off[s] - out[s]), whole += (double) off[s] * off[s];
+                    const auto part = whole > 0.0 ? std::sqrt (difference / whole) : 1.0;
+                    if (sc.mode == 5)
+                        *changed = part;
+                    const auto fine = off.size() == out.size() && st != nullptr && st->fromRing.load() > st->blocks.load() / 4 && (sc.mode == 5 || part <= *changed + 0.03);
+                    *ok = *ok && fine;
+                    step (juce::String (fine ? "ok   " : "FAIL ") + sc.name + ": render ahead on differs from off by " + juce::String (100.0 * part, 3) + " % of the level"
+                          + (first == off.size() ? juce::String (" (bit-identical)") : ", from block " + juce::String ((juce::int64) first / 2 / block) + " of " + juce::String (blocks)));
+                    (*run) (index + 1, 0);
+                    return;
+                }
                 const auto same = off.size() == out.size() && first == off.size();
                 const auto clean = st != nullptr && st->flushes.load() == 0 && st->splitMismatches.load() == 0 && st->engagements.load() >= 1
                                    && st->fromRing.load() > st->blocks.load() / 4;

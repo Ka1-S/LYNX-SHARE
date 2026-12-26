@@ -356,10 +356,13 @@ struct ForcedLinkWait
 struct PlayedPeak
 {
     std::atomic<float> peak { 0.0f };
+    std::atomic<float> next { 0.0f }; // (< 0: takes the block that ends next, alone)
     void listen()
     {
         ParityDevice::afterBlock = [this] (const juce::AudioBuffer<float>& b) {
             const auto p = b.getMagnitude (0, b.getNumSamples());
+            if (next.load() < 0.0f)
+                next = p;
             if (p > peak.load())
                 peak = p;
         };
@@ -624,6 +627,32 @@ juce::StringArray AudioEngine::insideBlockChecks (Song song, const juce::File& f
             if (loud < 0.05f)
                 errors.add (what + ": the pattern itself was not heard before (" + db (loud) + "): the check can't tell");
             checkSilent (what, played.peak.load());
+        });
+    }
+    // Round 192e: the Piano roll's time selection is part of the same reading (LiveInput::PlayFlags::patternRange). Four patterns
+    // long, only its first quarter sounds; taken away inside a block of the last one, that block is still silent. (Read again by
+    // the rack, a pass is one pattern long: the block played the pattern's second notes.)
+    {
+        const juce::String what = "a time selection taken away inside a block of Pattern mode";
+        auto pattern = song;
+        pattern.mode = PlayMode::pattern;
+        with (pattern, what, [&] (AudioEngine& live, BlockMeeting& m, PlayedPeak& played) {
+            const auto one = std::as_const (live.song).activePattern().effectiveLength (live.song.meter());
+            live.setPatternRange ({ 0, 4 * one });
+            m.length = 4.0 * (double) one;
+            m.tick = 3.0 * (double) one + second;
+            live.play();
+            if (! meet (live, m, 2, what))
+                return;
+            const auto loud = played.peak.load();
+            live.setPatternRange ({});
+            played.next = -1.0f;
+            m.go.signal();
+            for (int i = 0; i < 200 && played.next.load() < 0.0f; ++i)
+                juce::Thread::sleep (5);
+            if (loud < 0.05f)
+                errors.add (what + ": the pattern itself was not heard before (" + db (loud) + "): the check can't tell");
+            checkSilent (what, played.next.load() < 0.0f ? 1.0f : played.next.load());
         });
     }
     // g) a real-time export right after a playback whose echoes and released notes still sound: the same file as from silence

@@ -1072,6 +1072,9 @@
                             rig.play (4096);
                             kept = kept && inside (rig.at(), 2 * bar, from, to);
                         }
+                        if (const auto* st = rig.engine.renderAheadStats(); ahead) // (else the line above says nothing about it)
+                            kit.check ("range: most of it came from the ring" + in, st != nullptr && st->engagements.load() > 0 && st->fromRing.load() > st->blocks.load() / 4,
+                                       st == nullptr ? juce::String ("none") : juce::String ((juce::int64) st->fromRing.load()) + " of " + juce::String ((juce::int64) st->blocks.load()));
                         const auto slower = onsets (rig.out);
                         const auto slowPass = (int) std::ceil ((double) (to - from) / (93.0 * ppq / (60.0 * 44100.0)));
                         kit.check ("range: with another tempo too" + in, kept && slower.size() >= 3 && std::abs (slower.back() - slower[slower.size() - 2] - slowPass) <= 32,
@@ -1128,13 +1131,15 @@
             }
 
             // past the pattern's end: silence, no second round of the pattern; it goes on in the next pass
+            for (const auto ahead : { false, true })
             {
                 Rig rig (512, layoutstyle::Style::pattern, { note (0, 120, 60) }, bar);
+                rig.engine.setRenderAheadAlways (ahead);
                 rig.roll().setTimeSelection (0, 2 * bar);
                 rig.engine.play();
                 rig.play (9 * 44100);
                 const auto starts = onsets (rig.out);
-                kit.check ("range: longer than the pattern, the rest is silent", starts.size() == 3 && std::abs (starts[1] - starts[0] - 4 * 44100) <= 32, joined (starts));
+                kit.check (juce::String ("range: longer than the pattern, the rest is silent") + (ahead ? ", rendered ahead" : ""), starts.size() == 3 && std::abs (starts[1] - starts[0] - 4 * 44100) <= 32, joined (starts));
             }
 
             // Stop goes to its start; another pattern keeps it; Song mode takes no notice; closing the Piano roll ends it
