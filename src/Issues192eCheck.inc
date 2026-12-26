@@ -168,7 +168,7 @@
                 const auto layoutWas = ui.getToolbarLayoutForSnapshot();
                 auto layout = layoutWas;
                 layout.pins.clear();
-                for (const char* id : { "view.mixer", "view.channelRack", "view.playlist", "view.pianoRoll", "view.browser" })
+                for (const char* id : { "panel.mixer", "panel.channelRack", "panel.playlist", "panel.pianoRoll", "panel.browser" })
                     layout.pins.push_back ({ id, std::string ("Pin ") + id, true });
                 ui.setToolbarLayoutForSnapshot (layout);
                 Xm190Kit::settle (60);
@@ -191,7 +191,7 @@
                 {
                     auto named = ui.getToolbarLayoutForSnapshot();
                     named.pinKeys = false; // (as the reporter: no shortcuts in the row)
-                    named.pins = { { "view.mixer", "A name of my own that is far too long for the row", true }, { "file.save", "Save", true } };
+                    named.pins = { { "panel.mixer", "A name of my own that is far too long for the row", true }, { "file.save", "Save", true } };
                     ui.setToolbarLayoutForSnapshot (named);
                     Xm190Kit::settle (40);
                     ui.refreshPinStatesForSnapshot();
@@ -202,6 +202,7 @@
                         juce::Rectangle<int> target;
                         const auto tip = bar.quickTipAt (bar.chipBounds (chip).getCentre(), target);
                         const auto* action = keys::findAction (id);
+                        kit.check ("#553 the check's action exists", action != nullptr, juce::String (id));
                         const auto keyText = map.chordsFor (id).empty() ? juce::String() : juce::String (keys::displayString (map.chordsFor (id).front()));
                         kit.check ("#553 pin " + juce::String (chip + 1) + ": its whole name, the function's name and the shortcut",
                                    tip.startsWith (lynx::utf8text::toJuce (named.pins[(std::size_t) chip].name)) && action != nullptr && tip.contains (tr (action->description))
