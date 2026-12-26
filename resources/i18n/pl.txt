@@ -16035,7 +16035,7 @@ countries: pl
 "Engine B" = "Silnik B"
 "Both engines" = "Oba silniki"
 "Engine B only" = "Tylko silnik B"
-"Key track" = "Key track"
+"Key track" = "Keytrack"
 "Degrees" = "Stopnie"
 "Glide time" = "Czas glide"
 "Stacked voices" = "Głosy w stosie"

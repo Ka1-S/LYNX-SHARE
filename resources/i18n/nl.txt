@@ -16036,7 +16036,7 @@ countries: nl be
 "Engine B" = "Engine B"
 "Both engines" = "Beide engines"
 "Engine B only" = "Alleen engine B"
-"Key track" = "Key track"
+"Key track" = "Keytrack"
 "Degrees" = "Trappen"
 "Glide time" = "Glide-tijd"
 "Stacked voices" = "Gestapelde stemmen"

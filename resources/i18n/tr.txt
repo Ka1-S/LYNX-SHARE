@@ -16028,8 +16028,8 @@ countries: tr
 "The number counts the modulations this sound adds to those in every new sound" = "Sayı, bu sesin her yeni seste bulunanlara eklediği modülasyonları gösterir"
 
 # --- Round 192c: Braid's page
-"Amp envelope" = "Amp envelope"
-"Mod envelope" = "Mod envelope"
+"Amp envelope" = "Amp zarfı"
+"Mod envelope" = "Mod zarfı"
 "Sync rate" = "Sync hızı"
 "Engine A" = "Motor A"
 "Engine B" = "Motor B"

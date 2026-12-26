@@ -16042,7 +16042,7 @@ countries: id
 "Engine B" = "Mesin B"
 "Both engines" = "Kedua mesin"
 "Engine B only" = "Hanya mesin B"
-"Key track" = "Key track"
+"Key track" = "Keytrack"
 "Degrees" = "Derajat"
 "Glide time" = "Waktu glide"
 "Stacked voices" = "Suara bertumpuk"
