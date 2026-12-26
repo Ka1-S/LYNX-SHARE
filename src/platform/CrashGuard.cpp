@@ -597,10 +597,108 @@ const std::tm* localTime (std::time_t now, std::tm& parts) noexcept
 
 std::FILE* openUtf8 (const std::string& path, const char* mode) { return upath::openFile (path, mode); }
 
-void writeSession() // sessionLock held
+// Round 192b: making a file again waits for the disk's journal, even without a sync: on a busy disk each step held the message
+// thread for up to 9 s. One thread writes the newest text; whoever notes a step waits for it, but no longer than this. The
+// file then still has the step when the process dies right after, except on a disk that is slower than that.
+constexpr std::chrono::milliseconds sessionWait { 50 };
+
+struct SessionWriter
+{
+    std::mutex lock;
+    std::condition_variable wake, done;
+    std::string file, text;
+    std::atomic<std::uint64_t> asked { 0 }, written { 0 }; // (atomic for the crash handler, which takes no lock)
+    std::atomic<int> delayForTest { 0 };                   // ms before each write: a slow disk
+    bool writing = false, running = false;
+    std::chrono::steady_clock::time_point began; // the write under way
+
+    static void write (const std::string& file, const std::string& text)
+    {
+        if (auto* f = openUtf8 (file, "wb"))
+        {
+            std::fwrite (text.data(), 1, text.size(), f);
+            std::fclose (f);
+        }
+    }
+
+    void run()
+    {
+        std::unique_lock<std::mutex> l (lock);
+        for (;;)
+        {
+            wake.wait (l, [this] { return asked != written; });
+            const std::uint64_t number = asked;
+            const auto f = file, t = text;
+            writing = true;
+            began = std::chrono::steady_clock::now();
+            l.unlock();
+            if (const auto ms = delayForTest.load(); ms > 0)
+                std::this_thread::sleep_for (std::chrono::milliseconds (ms));
+            if (! f.empty())
+                write (f, t);
+            l.lock();
+            writing = false;
+            written = number;
+            done.notify_all();
+        }
+    }
+
+    // the text to write next (an older one still waiting is dropped); its number
+    std::uint64_t ask (std::string f, std::string t)
+    {
+        const std::lock_guard<std::mutex> l (lock);
+        if (! running)
+        {
+            try
+            {
+                std::thread ([this] { run(); }).detach();
+                running = true;
+            }
+            catch (...) // (no thread to be had: as before)
+            {
+                write (f, t);
+                return written;
+            }
+        }
+        file = std::move (f);
+        text = std::move (t);
+        ++asked;
+        wake.notify_one();
+        return asked;
+    }
+
+    void waitFor (std::uint64_t number)
+    {
+        std::unique_lock<std::mutex> l (lock);
+        auto most = std::chrono::steady_clock::duration (sessionWait);
+        if (writing) // (many steps during one slow write wait for it once, not each)
+            most -= std::min (most, std::chrono::steady_clock::now() - began);
+        cvwait::waitFor (done, l, most, [&] { return written >= number; });
+    }
+
+    // nothing more is written after this (a write under way is waited for)
+    void drop()
+    {
+        std::unique_lock<std::mutex> l (lock);
+        file.clear();
+        if (! writing)
+            written = asked.load();
+        cvwait::waitFor (done, l, std::chrono::seconds (10), [&] { return ! writing; });
+    }
+};
+
+std::atomic<SessionWriter*> sessionWriterMade { nullptr };
+SessionWriter& sessionWriter()
+{
+    static auto* writer = new SessionWriter(); // (never destroyed: its thread runs until the process ends)
+    sessionWriterMade = writer;
+    return *writer;
+}
+
+std::uint64_t writeSession() // sessionLock held; the caller gives the number to sessionWriter().waitFor after unlocking
 {
     if (sessionFile.empty())
-        return;
+        return 0;
     std::string text = sessionHeader;
     for (const auto& [key, value] : sessionInfo)
         text += "info." + key + "=" + value + "\n";
@@ -608,11 +706,7 @@ void writeSession() // sessionLock held
         text += "plugin=" + p + "\n";
     for (const auto& s : sessionSteps)
         text += "step=" + s + "\n";
-    if (auto* f = openUtf8 (sessionFile, "wb"))
-    {
-        std::fwrite (text.data(), 1, text.size(), f);
-        std::fclose (f);
-    }
+    return sessionWriter().ask (sessionFile, std::move (text));
 }
 } // namespace
 
@@ -620,13 +714,15 @@ void beginSession (const std::string& fileUtf8, const std::string& header) noexc
 {
     try
     {
-        const std::lock_guard<std::mutex> lock (sessionLock);
+        std::unique_lock<std::mutex> lock (sessionLock);
         sessionFile = fileUtf8;
         sessionHeader = header;
         sessionSteps.clear();
         sessionInfo.clear();
         sessionPlugins.clear();
-        writeSession();
+        const auto number = writeSession();
+        lock.unlock();
+        sessionWriter().waitFor (number);
     }
     catch (...) {}
 }
@@ -635,7 +731,7 @@ void note (const std::string& step) noexcept
 {
     try
     {
-        const std::lock_guard<std::mutex> lock (sessionLock);
+        std::unique_lock<std::mutex> lock (sessionLock);
         if (sessionFile.empty())
             return;
         char stamp[32] = {};
@@ -649,7 +745,9 @@ void note (const std::string& step) noexcept
         sessionSteps.push_back (std::move (line));
         while (sessionSteps.size() > maxSteps)
             sessionSteps.pop_front();
-        writeSession();
+        const auto number = writeSession();
+        lock.unlock();
+        sessionWriter().waitFor (number);
     }
     catch (...) {}
 }
@@ -669,7 +767,7 @@ void setSessionInfo (const std::string& key, const std::string& value) noexcept
 {
     try
     {
-        const std::lock_guard<std::mutex> lock (sessionLock);
+        std::unique_lock<std::mutex> lock (sessionLock);
         if (sessionFile.empty())
             return;
         const auto line = oneLine (value);
@@ -679,12 +777,16 @@ void setSessionInfo (const std::string& key, const std::string& value) noexcept
                 if (v != line)
                 {
                     v = line;
-                    writeSession();
+                    const auto number = writeSession();
+                    lock.unlock();
+                    sessionWriter().waitFor (number);
                 }
                 return;
             }
         sessionInfo.emplace_back (oneLine (key), line);
-        writeSession();
+        const auto number = writeSession();
+        lock.unlock();
+        sessionWriter().waitFor (number);
     }
     catch (...) {}
 }
@@ -693,14 +795,40 @@ void notePlugin (const std::string& description) noexcept
 {
     try
     {
-        const std::lock_guard<std::mutex> lock (sessionLock);
+        std::unique_lock<std::mutex> lock (sessionLock);
         const auto line = oneLine (description);
         if (sessionFile.empty() || sessionPlugins.size() >= 300 || std::find (sessionPlugins.begin(), sessionPlugins.end(), line) != sessionPlugins.end())
             return;
         sessionPlugins.push_back (line);
-        writeSession();
+        const auto number = writeSession();
+        lock.unlock();
+        sessionWriter().waitFor (number);
     }
     catch (...) {}
+}
+
+void finishSessionFile (int mostMs) noexcept
+{
+    auto* writer = sessionWriterMade.load();
+    if (writer == nullptr)
+        return;
+    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds (mostMs);
+    while (writer->written.load() != writer->asked.load() && std::chrono::steady_clock::now() < end)
+        std::this_thread::sleep_for (std::chrono::milliseconds (2));
+}
+
+void delaySessionFileForTest (int ms) noexcept
+{
+    sessionWriter().delayForTest = ms;
+}
+
+void dieForTest() noexcept
+{
+#if defined(_WIN32)
+    TerminateProcess (GetCurrentProcess(), 9);
+#else
+    kill (getpid(), SIGKILL);
+#endif
 }
 
 void endSession() noexcept
@@ -710,6 +838,7 @@ void endSession() noexcept
         const std::lock_guard<std::mutex> lock (sessionLock);
         if (sessionFile.empty())
             return;
+        sessionWriter().drop();
 #if defined(_WIN32)
         const auto n = MultiByteToWideChar (CP_UTF8, 0, sessionFile.c_str(), -1, nullptr, 0);
         std::wstring wide ((std::size_t) (n > 0 ? n : 1), L'\0');
