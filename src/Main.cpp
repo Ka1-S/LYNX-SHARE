@@ -7915,6 +7915,16 @@ public:
         // round 190wi (audit 0.1.35 Wave 0): the audit's headless routes, src/AuditRoutes190wi.inc and engine/HostingTests
         //   --projectjson <in> <out.json> · --windowshots <project|-> <outdir> · --editorshots <outdir> [--only a,b]
         //   --analyse | --autowarp | --chords | --slices <in.wav> <out.json> · --hostlifecycle <plugin> <out.json> [--cases a,b]
+        if (args.contains ("--tweaksweep193d")) // (round 193d: src/Tweaks193dSweep.inc)
+        {
+            const auto i = args.indexOf ("--tweaksweep193d");
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            const auto result = tweakSweep193d (juce::File (args[i + 1].unquoted()),
+                                                args.size() > i + 2 ? juce::StringArray::fromTokens (args[i + 2].unquoted(), ",", "") : juce::StringArray());
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--nofl191p")) // (round 191p, issue #544: src/NoFl191pCheck.inc)
         {
             const auto i = args.indexOf ("--nofl191p");
@@ -28523,6 +28533,7 @@ private:
 #include "Issues190qrCheck.inc" // round 190qr: issues #274-#281 (markers, rack meter, zoom, extras)
 #include "NoFl190rhCheck.inc" // round 190rh: the FL natives without FL Studio
 #include "NoFl191pCheck.inc" // round 191p: a new native plugin has its controls without FL Studio (issue #544)
+#include "Tweaks193dSweep.inc" // round 193d: which knobs of the natives report no last tweaked parameter
 #include "Downgrade0132_190tfCheck.inc" // round 190tf (rollup 0.1.33): Save a copy for LYNX SHARE 0.1.32
 #include "MemSoak190zuCheck.inc" // round 190zu (M-memory a7498f): --memsoak, a long session's memory growth
 #include "TrialMark190qtCheck.inc" // round 190qt: a project from an FL trial save goes back to FL as one (option A)
