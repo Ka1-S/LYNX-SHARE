@@ -9337,7 +9337,12 @@ public:
             return;
         const auto size = pageSize();
         const auto factor = juce::jmax (0.05, juce::jmin ((double) getWidth() / size.x, (double) getHeight() / size.y));
-        inner->setTransform (juce::AffineTransform::scale ((float) factor));
+        {
+            // (round 192c: JUCE tells a new transform as new bounds of the page; that put the page, and the window with it, back
+            // to the old scale: a docked window made smaller to fit the workspace was cut at its right and bottom)
+            const juce::ScopedValueSetter<bool> busy (fitting, true);
+            inner->setTransform (juce::AffineTransform::scale ((float) factor));
+        }
         // (a pixel of rounding is not a new size: the window fitted to the page lands here too)
         if (const auto percent = editorscale::percentForWidth (getWidth(), size.x); std::abs (percent - editorscale::percentOf (stored)) > 1)
             stored = editorscale::storedFor (percent);
