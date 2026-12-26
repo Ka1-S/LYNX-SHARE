@@ -412,7 +412,7 @@ This replaces §5.6, which planned a timer on the message thread and SWELL.
   from LYNX instead: one path on Linux, Windows and macOS, no Cocoa, GDI, GTK, fontconfig or FreeType of its own, and two
   displays may draw at once. A font that is not installed is replaced by one of about the same width (`families()`).
 - **A thread of its own for each open display.** The heaviest scripts take 20 to 50 ms a frame. The thread draws at the rate the
-  script asks for (`gfx_hz`, 30 by default, 60 at most) and pauses for at least half of what a frame cost. It compares the
+  script asks for (`gfx_hz`, 30 by default as in REAPER, 60 or the screen's rate at most) and pauses for at least half of what a frame cost. It compares the
   picture with the last one row by row; only changed rows are copied and painted, none when nothing moved. While the display is
   not on the screen (closed, minimised, "Sliders" chosen) it sleeps.
 - **Many displays.** Their threads run below normal priority (Linux: nice 10, JUCE's low priority does nothing there), and only a

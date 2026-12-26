@@ -483,7 +483,7 @@ private:
     std::atomic<bool> drawing { false };
     std::atomic<long long> drawingSince { 0 }; // the worker's processor time when the frame began
     std::atomic<int> frames { 0 }, published { 0 }, timeLimit { 2000 }, cursor { 32512 };
-    std::atomic<double> lastFrameMs { 0 };
+    std::atomic<double> lastFrameMs { 0 }, screenRate { 60.0 };
     juce::WaitableEvent wake, menuDone;
     bool forced = false;
 
@@ -546,6 +546,10 @@ private:
         if (closed)
             return;
         const auto now = onScreen();
+        if (now && ! forced)
+            if (const auto* screen = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds()))
+                if (const auto hz = screen->verticalFrequencyHz.value_or (0.0); hz >= 20.0)
+                    screenRate.store (hz);
         if (now && ! isTimerRunning())
             startTimerHz (5);
         else if (! now && ! forced && ! isShowing())
@@ -688,7 +692,7 @@ private:
             Turns::get().give (this);
             const auto end = juce::Time::getMillisecondCounterHiRes();
             lastFrameMs.store (end - start);
-            const auto rate = juce::jlimit (1.0, 60.0, (double) ysfx_get_requested_framerate (fx));
+            const auto rate = juce::jlimit (1.0, juce::jmin (60.0, screenRate.load()), (double) ysfx_get_requested_framerate (fx));
             // the next one a frame later; a display that costs more than its share leaves a third of the time free
             next = juce::jmax (next + 1000.0 / rate, end + (end - start) * 0.5);
             if (next < end)
