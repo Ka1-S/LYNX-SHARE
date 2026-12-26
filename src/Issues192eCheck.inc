@@ -731,6 +731,31 @@
                         if (at[i].intersects (at[j]))
                             bad.addIfNotAlreadyThere (juce::String (width) + ": two items overlap at " + at[j].toString());
                 }
+                auto arrangementShown = false;
+                for (std::size_t i = 0; i < at.size(); ++i)
+                    if (auto* box = dynamic_cast<juce::ComboBox*> (const_cast<juce::Component*> (items[i])); box != nullptr) // (JUCE's getTooltip isn't const)
+                    {
+                        const auto wide = juce::String (width) + ": a box of " + juce::String (at[i].getWidth()) + " px";
+                        if (at[i].getWidth() < 46) // (its icon, 7 + 16 px, and its arrow, 14 + 7 px, with some air)
+                            bad.add (wide + ", its icon on its arrow");
+                        if (! box->getTooltip().contains (tr ("Arrangement (as in FL, a project can have several)")))
+                            continue;
+                        // the Arrangement box: a few letters of its name (or all of a short one), or no text and the name in the tooltip
+                        arrangementShown = true;
+                        const auto text = box->getText();
+                        for (auto* child : box->getChildren())
+                            if (auto* label = dynamic_cast<juce::Label*> (child))
+                            {
+                                const auto letters = [label] (const juce::String& t) { return juce::GlyphArrangement::getStringWidth (label->getFont(), t); };
+                                const auto room = (float) label->getBorderSize().subtractedFrom (label->getLocalBounds()).getWidth();
+                                if (label->isVisible() && room < juce::jmin (letters (text), letters (text.substring (0, 3) + "...")))
+                                    bad.add (wide + " with " + juce::String (room, 1) + " px for its text: only dots");
+                                if (! label->isVisible() && ! box->getTooltip().startsWith (text + "\n"))
+                                    bad.add (wide + " without text or the name in its tooltip");
+                            }
+                    }
+                if (! arrangementShown && (width == 786 || width == 1000)) // (the smallest window at 150 %, and 1000 px at 100 %)
+                    bad.add (juce::String (width) + ": no Arrangement box");
                 if (buttons.empty())
                     bad.add (juce::String (width) + ": no window buttons");
                 if (width >= 1000 && items.empty()) // (there is room: nothing at all would be a check that sees nothing)
