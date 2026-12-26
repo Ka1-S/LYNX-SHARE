@@ -505,7 +505,7 @@ public:
 
     juce::StringArray getOutputChannelNames() override { return names (wantOutput ? output.channels : std::vector<std::string>()); }
     juce::StringArray getInputChannelNames() override { return names (wantInput ? input.channels : std::vector<std::string>()); }
-    juce::Array<double> getAvailableSampleRates() override { return { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 }; }
+    juce::Array<double> getAvailableSampleRates() override { return { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0, 352800.0, 384000.0 }; }
     juce::Array<int> getAvailableBufferSizes() override { return { 32, 64, 128, 256, 512, 1024, 2048 }; }
     // the last block size opened (when a chosen device is unplugged, the device manager falls back to "System default"
     // with the default size: it keeps the user's buffer that way)

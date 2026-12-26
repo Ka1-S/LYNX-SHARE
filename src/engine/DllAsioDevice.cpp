@@ -220,7 +220,7 @@ private:
             driver->getChannelInfo (&ci);
             (i < ins ? inputNames : outputNames).add (juce::String (ci.name).trim());
         }
-        for (double r : { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 })
+        for (double r : { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0, 352800.0, 384000.0 })
             if (driver->canSampleRate (r) == ASE_OK)
                 rates.add (r);
         long mn = 0, mx = 0, pref = 0, gran = 0;
