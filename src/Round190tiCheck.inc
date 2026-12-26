@@ -251,6 +251,73 @@
             offline.noteTweaked (knob);
             check ("last tweaked item: an effect slot's own", offered (knob) && ! offered ({ AutomationTargetKind::effectParam, 1, 1, 0 })
                                                                   && ! offered ({ AutomationTargetKind::channelParam, 1, 0, 0 }));
+            // round 193d: the slot's own on / off switch is a control of the slot as well
+            offline.noteTweaked ({ AutomationTargetKind::effectEnabled, 1, 0, 0 });
+            check ("last tweaked item: an effect slot's switch", offered (knob) && ! offered ({ AutomationTargetKind::effectParam, 1, 1, 0 }));
+
+            // ... and the control stays the one that was moved when the channels, slots and tracks around it change (Tools >
+            // Last tweaked reads the same two)
+            const auto last = [&offline] (int which = 0) {
+                const auto t = offline.getLastTweaked (which);
+                return t ? "kind " + juce::String ((int) t->kind) + " at " + juce::String (t->index) + "." + juce::String (t->slot) : juce::String ("none");
+            };
+            const auto is = [&offline] (const AutomationTarget& t, int which = 0) { return offline.getLastTweaked (which) == std::optional<AutomationTarget> (t); };
+            const auto volumeOf = [] (int channel) { return AutomationTarget { AutomationTargetKind::channelVolume, channel, 0, 0 }; };
+            const auto ownerOf = [] (int channel) { return AutomationTarget { AutomationTargetKind::channelParam, channel, 0, 0 }; };
+            const auto whole = offline.getSong(); // (put back below, for the checks after this one)
+            const auto before = (int) offline.getSong().channels.size();
+            offline.editSong ([before] (Song& s) {
+                for (int i = 0; i < 3; ++i)
+                {
+                    ChannelDef c;
+                    c.name = "Moved " + std::to_string (i);
+                    insertChannel (s, before + i, c);
+                }
+            });
+            const auto a = before, b = before + 1, c = before + 2;
+            offline.noteTweaked (volumeOf (b));
+            offline.editSong ([a] (Song& s) { s.removeChannel (a); });
+            check ("last tweaked: a channel above it deleted, still the same channel's", is (volumeOf (a)) && offered (ownerOf (a)) && ! offered (ownerOf (b)), last());
+            offline.undo();
+            check ("last tweaked: the deletion undone", is (volumeOf (b)) && offered (ownerOf (b)) && ! offered (ownerOf (a)), last());
+            offline.redo();
+            check ("last tweaked: and done again", is (volumeOf (a)) && offered (ownerOf (a)), last());
+            offline.undo();
+            offline.editSong ([b] (Song& s) { std::vector<int> rows { b }; moveChannels (s, rows, 1); });
+            check ("last tweaked: its channel moved down", is (volumeOf (c)) && offered (ownerOf (c)) && ! offered (ownerOf (b)), last());
+            {
+                const auto item = automateLastTweakedItem (offline, ownerOf (c));
+                const auto had = clipsOn (volumeOf (c)), other = clipsOn (volumeOf (b));
+                if (item.action != nullptr)
+                    item.action();
+                settle (40);
+                closeModals();
+                check ("last tweaked: the item automates the moved channel", clipsOn (volumeOf (c)) == had + 1 && clipsOn (volumeOf (b)) == other);
+            }
+            offline.noteTweaked (volumeOf (c));
+            offline.noteTweaked (volumeOf (a));
+            check ("last tweaked: the one before is the moved channel's, once", is (volumeOf (a)) && is (volumeOf (c), 1), last() + ", " + last (1));
+            offline.noteTweaked (volumeOf (c));
+            offline.editSong ([c] (Song& s) { s.removeChannel (c); });
+            check ("last tweaked: its channel deleted, nothing is offered", ! offline.getLastTweaked() && ! offered (ownerOf (c)) && ! offered (ownerOf (b)), last());
+            offline.undo();
+            check ("last tweaked: its channel back by undo", is (volumeOf (c)), last());
+            // the effect slots
+            const auto slotKnob = [] (int track, int slot) { return AutomationTarget { AutomationTargetKind::effectParam, track, slot, 0 }; };
+            offline.noteTweaked (slotKnob (1, 0));
+            offline.editSong ([] (Song& s) { s.swapEffectSlots (1, 0, 1); });
+            check ("last tweaked: two slots swapped", is (slotKnob (1, 1)) && offered (slotKnob (1, 1)) && ! offered (slotKnob (1, 0)), last());
+            offline.undo();
+            check ("last tweaked: the swap undone", is (slotKnob (1, 0)) && ! offered (slotKnob (1, 1)), last());
+            offline.redo();
+            offline.editSong ([] (Song& s) { s.mixer[1].effects[1].kind = EffectKind::delay; });
+            check ("last tweaked: another effect in the slot, its parameter isn't offered", ! offline.getLastTweaked() && ! offered (slotKnob (1, 1)), last());
+            offline.noteTweaked (slotKnob (1, 0));
+            offline.editSong ([] (Song& s) { mixerops::swapTracks (s, 1, 2); });
+            check ("last tweaked: its mixer track moved", is (slotKnob (2, 0)) && offered (slotKnob (2, 0)) && ! offered (slotKnob (1, 0)), last());
+            // another project opened meanwhile (FL empties the two)
+            offline.setSong (whole);
+            check ("last tweaked: another project opened, nothing is offered", ! offline.getLastTweaked() && ! offline.getLastTweaked (1), last());
         }
         // ---- issue #360: a soloed Playlist track (every other track switched off) draws as FL 2026 does (live check 11-30): the
         // other tracks' clips as muted clips and their header plates grey, their lanes unchanged. PR #268's row veil is a

@@ -27595,7 +27595,19 @@ private:
             check ("link_all_parameters", targets.size() == 3 && targets[2].param == 2 && targets[2].index == 1);
             auto* cutoff = static_cast<juce::AudioParameterFloat*> (plugin.getParameters()[0]);
             *cutoff = 0.2f;
-            check ("last_tweaked_greyed", ! lynx::automateLastTweakedItem (engine, { AutomationTargetKind::channelParam, 9999, 0, 0 }).action);
+            // (round 193d: the plugin window's own item, greyed for a control of another channel and offered for one of its own)
+            const auto lastItem = [&engine, &plugin] {
+                juce::PopupMenu m;
+                lynx::addPluginWrapperItems (m, engine, plugin, { AutomationTargetKind::channelParam, 1, 0, 0 });
+                for (juce::PopupMenu::MenuItemIterator it (m); it.next();)
+                    if (it.getItem().text.startsWith (lynx::tr ("Automation for last tweaked parameter")))
+                        return it.getItem().isEnabled ? 1 : 0;
+                return -1;
+            };
+            engine.noteTweaked ({ AutomationTargetKind::channelVolume, 0, 0, 0 });
+            check ("last_tweaked_greyed", lastItem() == 0, juce::String (lastItem()));
+            engine.noteTweaked ({ AutomationTargetKind::channelVolume, 1, 0, 0 });
+            check ("last_tweaked_offered", lastItem() == 1, juce::String (lastItem()));
             check ("spare_store", clickMenuItem (menu, lynx::tr ("Store in spare state")));
             *cutoff = 0.9f;
             juce::PopupMenu again;
