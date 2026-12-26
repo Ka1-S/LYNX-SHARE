@@ -2701,6 +2701,10 @@ public:
         }
         const auto size = juce::Rectangle<int> (content->getWidth(), content->getHeight() + titleHeight);
         setBounds (workspace.placeForDockedFrame (size.getWidth(), size.getHeight()));
+        // (round 192e: laid out here in any case. An editor narrower than the strip was with the presets in it had the frame at
+        // its size already while they moved, so nothing placed them in the title: they stayed a line too low, as in
+        // 0.1.35.1's captures at 125 and 150 %)
+        resized();
 
         workspace.addDockedFrame (*this);
         if (! nativechild::attach (*this, workspace))
