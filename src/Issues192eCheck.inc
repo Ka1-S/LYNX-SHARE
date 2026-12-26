@@ -689,6 +689,203 @@
             wav.deleteFile();
         }
 
+        // ===== #558: Ctrl+B in the Piano roll and the Playlist, FL's rule (FL 2026 live, REA_rodada192e.md) ================
+        for (const auto style : { layoutstyle::Style::pattern, layoutstyle::Style::simple, layoutstyle::Style::clipLaunch })
+        {
+            const auto live = style == layoutstyle::Style::clipLaunch;
+            const juce::String in = live ? " (Clip-launch: as before)" : style == layoutstyle::Style::simple ? " (Simple)" : "";
+            const auto step = (std::int64_t) ticksPerStep;
+            AudioEngine offline (false);
+            offline.setSong (Song::makeDefault());
+            MainComponent ui (offline, false);
+            ui.setSize (1600, 900);
+            ui.setLayoutStyle (style);
+            ui.showPanelsForSnapshot ({ workspace::Panel::pianoRoll });
+            ui.workspaceForTest().activate (workspace::Panel::pianoRoll);
+            Xm190Kit::settle (60);
+            Xm190Kit::closeModals();
+            auto& roll = ui.getPianoRollForSnapshot();
+            const auto cmd = [] (char letter) { return juce::KeyPress (letter, juce::ModifierKeys (juce::ModifierKeys::commandModifier), 0); };
+            const auto fresh = [&] (std::initializer_list<std::pair<std::int64_t, std::int64_t>> notes) { // (start, length in steps)
+                offline.editSong ([&] (Song& s) {
+                    auto& p = s.activePattern();
+                    p.lengthTicks = 0, p.draftLength = false;
+                    p.notes.clear();
+                    for (const auto& [start, length] : notes)
+                    {
+                        Note n;
+                        n.start = start * step, n.length = length * step, n.key = 60 + (int) start % 12, n.channel = 0;
+                        p.notes.push_back (n);
+                    }
+                });
+                offline.setSelectedChannel (0);
+                Xm190Kit::settle (30);
+                roll.keyForTests (cmd ('d')); // (nothing selected, no range)
+            };
+            // "0 6 | 7 13": the starts in steps, the selected ones after the bar; then the range
+            const auto told = [&] {
+                const auto notes = offline.getSong().activePattern().notes.vec();
+                const auto chosen = roll.selectionForTests();
+                juce::String rest, selected;
+                for (int i = 0; i < (int) notes.size(); ++i)
+                    (std::find (chosen.begin(), chosen.end(), i) != chosen.end() ? selected : rest) << juce::String ((double) notes[(std::size_t) i].start / (double) step) << " ";
+                const auto [from, to] = roll.timeSelectionForTests();
+                return rest.trim() + " | " + selected.trim() + (from >= 0 ? " [" + juce::String ((double) from / (double) step) + ".." + juce::String ((double) to / (double) step) + "]" : juce::String());
+            };
+            const auto select = [&] (std::vector<int> which) { roll.setSelectionForSnapshot (which); };
+            const auto expect = [&] (const juce::String& what, const juce::String& fl, const juce::String& before) {
+                const auto want = live ? before : fl;
+                kit.check ("#558 Piano roll, " + what + in, told() == want, told() + " / want " + want);
+            };
+
+            fresh ({ { 0, 1 }, { 6, 1 } });
+            select ({ 0, 1 });
+            roll.keyForTests (cmd ('b'));
+            expect ("two notes over 7 steps: the copy right after them", "0 6 | 7 13", "0 6 | 16 22");
+            if (! live)
+                kit.snap (ui, {}, "558-roll-after" + juce::String (style == layoutstyle::Style::simple ? "-simple" : ""));
+            roll.keyForTests (cmd ('b'));
+            expect ("...and again", "0 6 7 13 | 14 20", "0 6 16 22 | 32 38");
+            offline.undo();
+            Xm190Kit::settle (30);
+            kit.check ("#558 Piano roll, one undo step" + in, offline.getSong().activePattern().notes.size() == 4);
+            fresh ({ { 0, 1 }, { 5, 3 } });
+            roll.keyForTests (cmd ('b'));
+            expect ("nothing selected: all the notes", "0 5 | 8 13", "0 5 | 16 21");
+            fresh ({ { 0, 1 }, { 6, 1 }, { 20, 2 } });
+            select ({ 1 });
+            roll.keyForTests (cmd ('b'));
+            expect ("one of three", "0 6 20 | 7", "0 6 20 | 22");
+            if (! live) // (the Clip-launch layout never read the range)
+            {
+                fresh ({ { 0, 1 }, { 6, 1 }, { 20, 2 } });
+                select ({ 0 });
+                roll.setTimeSelection (8 * step, 16 * step);
+                roll.keyForTests (cmd ('b'));
+                expect ("a range, the selected note outside it: by the range's length", "0 6 20 | 8 [16..24]", {});
+                roll.keyForTests (cmd ('b'));
+                expect ("...and again, the range moved on", "0 6 8 20 | 16 [24..32]", {});
+                fresh ({ { 0, 1 }, { 6, 4 }, { 12, 1 } });
+                roll.setTimeSelection (8 * step, 16 * step);
+                roll.keyForTests (cmd ('b'));
+                expect ("a range, nothing selected: the notes it touches", "0 6 12 | 14 20 [16..24]", {});
+                fresh ({ { 0, 1 } });
+                roll.setTimeSelection (8 * step, 16 * step);
+                roll.keyForTests (cmd ('b'));
+                expect ("an empty range, nothing selected: nothing", "0 | [8..16]", {});
+            }
+            // a copy that would hide on a note of its key goes one step further (FL 2026 live), whatever the snap; not on another key
+            {
+                const auto snapWas = EditorGlobals::get().getGridOption();
+                for (std::size_t i = 0; i < grid::options().size(); ++i)
+                    if (grid::options()[i].kind == grid::Kind::bar)
+                        EditorGlobals::get().setGridOption ((int) i);
+                fresh ({ { 0, 1 }, { 12, 1 }, { 13, 1 } }); // (12: the key of 0; 13: another)
+                select ({ 0 });
+                roll.setTimeSelection (16 * step, 28 * step);
+                roll.keyForTests (cmd ('b'));
+                if (! live)
+                    expect ("a copy right on a note of its key: one step further", "0 12 13 | 13 [28..40]", {});
+                EditorGlobals::get().setGridOption (snapWas);
+            }
+            // a range drawn on the ruler selects the notes it touches, Del takes them and leaves the range (FL 2026 live)
+            {
+                fresh ({ { 0, 1 }, { 12, 8 }, { 20, 1 }, { 40, 1 } });
+                roll.setViewForTests (0.0, 14, 66);
+                const auto ctrlLeft = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::commandModifier | juce::ModifierKeys::ctrlModifier);
+                const auto on = [&] (std::int64_t at) { return juce::Point<int> (roll.pointForTests (at, 60).x, roll.rulerYForTests()); };
+                const auto from = on (16 * step + step / 4), to = on (31 * step + step / 2);
+                roll.mouseDown (Xm190Kit::event (roll, from, ctrlLeft));
+                roll.mouseDrag (Xm190Kit::event (roll, to, ctrlLeft));
+                roll.mouseUp (Xm190Kit::event (roll, to, ctrlLeft));
+                Xm190Kit::settle (30);
+                const auto chosen = told().upToFirstOccurrenceOf (" [", false, false);
+                kit.check ("#558 a range drawn on the ruler takes the note it starts in" + in, chosen == (live ? "0 12 40 | 20" : "0 40 | 12 20"), told());
+                kit.snap (ui, {}, "558-roll-range" + juce::String (live ? "-live" : style == layoutstyle::Style::simple ? "-simple" : ""));
+                const auto range = roll.timeSelectionForTests();
+                roll.keyForTests (juce::KeyPress (juce::KeyPress::deleteKey));
+                Xm190Kit::settle (30);
+                kit.check ("#558 ...Del takes the selected notes and leaves the range" + in,
+                           offline.getSong().activePattern().notes.size() == (live ? 3u : 2u) && range.first >= 0 && roll.timeSelectionForTests() == range, told());
+            }
+            // Ctrl+A makes the range too (the whole pattern): select all + duplicate repeats on the bar line
+            fresh ({ { 0, 1 }, { 6, 1 } });
+            roll.keyForTests (cmd ('a'));
+            expect ("Ctrl+A: the notes and the pattern's time", "| 0 6 [0..16]", "| 0 6");
+            roll.keyForTests (cmd ('b'));
+            expect ("Ctrl+A, Ctrl+B: a bar later", "0 6 | 16 22 [16..32]", "0 6 | 16 22");
+            // a key marker then goes to the playhead / the view, not to the range's start at bar 1 (FL 2026 live)
+            fresh ({ { 0, 1 }, { 38, 1 } });
+            roll.setTimeSelection (0, 48 * step);
+            const auto withRange = roll.markerKeyTickForTests();
+            roll.setTimeSelection (-1, -1);
+            kit.check ("#558 a range from bar 1 is no place for a key marker" + in, withRange == roll.markerKeyTickForTests(), juce::String (withRange));
+            roll.setTimeSelection (16 * step, 48 * step);
+            kit.check ("#558 ...one from bar 2 is" + in, roll.markerKeyTickForTests() == 16 * step, juce::String (roll.markerKeyTickForTests()));
+            fresh ({ { 0, 1 }, { 6, 1 } });
+            roll.keyForTests (cmd ('a'));
+            [&] (auto& r) { // (LYNX's own tools use a drawn range only; not in the code before the fix)
+                if constexpr (requires { r.drawnTimeSelection(); })
+                {
+                    kit.check ("#558 Generate does not take Ctrl+A's range" + in, r.drawnTimeSelection().first < 0);
+                    r.setTimeSelection (step, 2 * step);
+                    kit.check ("#558 ...but a drawn one" + in, r.drawnTimeSelection() == std::pair { step, 2 * step });
+                }
+            }(roll);
+
+            // the Playlist
+            ui.showPanelsForSnapshot ({ workspace::Panel::playlist });
+            Xm190Kit::settle (40);
+            auto& pl = ui.getPlaylistForSnapshot();
+            const auto freshClips = [&] (std::initializer_list<std::pair<std::int64_t, std::int64_t>> clips, std::int64_t from, std::int64_t to) {
+                offline.editSong ([&] (Song& s) {
+                    s.playlist.clear();
+                    for (const auto& [start, length] : clips)
+                    {
+                        Clip c;
+                        c.start = start * step, c.length = length * step;
+                        s.playlist.push_back (c);
+                    }
+                    s.loopStart = from * step, s.loopEnd = to * step;
+                });
+                Xm190Kit::settle (30);
+            };
+            const auto toldClips = [&] {
+                const auto& song = offline.getSong();
+                const auto chosen = pl.clipSelectionForTests();
+                juce::String rest, selected;
+                for (int i = 0; i < (int) song.playlist.size(); ++i)
+                    (std::find (chosen.begin(), chosen.end(), i) != chosen.end() ? selected : rest) << juce::String ((double) song.playlist[(std::size_t) i].start / (double) step) << " ";
+                return rest.trim() + " | " + selected.trim() + (song.hasLoop() ? " [" + juce::String ((double) song.loopStart / (double) step) + ".." + juce::String ((double) song.loopEnd / (double) step) + "]" : juce::String());
+            };
+            const auto expectClips = [&] (const juce::String& what, const juce::String& fl, const juce::String& before) {
+                const auto want = live ? before : fl;
+                kit.check ("#558 Playlist, " + what + in, toldClips() == want, toldClips() + " / want " + want);
+            };
+            freshClips ({ { 0, 9 }, { 64, 9 } }, 0, 0);
+            pl.selectClipsForSnapshot ({ 0 });
+            pl.keyForTests (cmd ('b'));
+            expectClips ("a clip of 9 steps: the copy right after it", "0 64 | 9", "0 64 | 16");
+            kit.snap (ui, {}, juce::String ("558-playlist-after") + (live ? "-live" : style == layoutstyle::Style::simple ? "-simple" : ""));
+            pl.keyForTests (cmd ('b'));
+            expectClips ("...and again", "0 9 64 | 18", "0 16 64 | 32");
+            freshClips ({ { 0, 9 }, { 64, 9 } }, 32, 64);
+            pl.selectClipsForSnapshot ({ 0 });
+            pl.keyForTests (cmd ('b'));
+            if (! live)
+                expectClips ("a range, the selected clip outside it: by the range's length", "0 64 | 32 [64..96]", {});
+            freshClips ({ { 0, 9 }, { 40, 9 } }, 32, 64);
+            pl.selectClipsForSnapshot ({});
+            pl.keyForTests (cmd ('b'));
+            expectClips ("a range, nothing selected: the clips in it", "0 40 | 72 [64..96]", "0 40 | 72 [64..96]");
+            offline.undo();
+            Xm190Kit::settle (30);
+            kit.check ("#558 Playlist, one undo step, the range too" + in, offline.getSong().playlist.size() == 2 && offline.getSong().loopStart == 32 * step);
+            freshClips ({ { 0, 9 }, { 64, 9 } }, 0, 0);
+            pl.keyForTests (cmd ('a'));
+            expectClips ("Ctrl+A: the clips and the time up to the last clip's end", "| 0 64 [0..73]", "| 0 64 [0..80]");
+        }
+
         // ===== the Playlist's toolbar keeps clear of its window's buttons, in every layout (item 12) ========================
         // (widths as LYNX lays them out: 800 px at 200 % is 400, 1600 px at 100 % is 1600; 0.1.35.1's Windows captures: 900, 1000,
         // 1300 and 1400 px at 125 % are 720, 800, 1040 and 1120, at 150 % 1179 px, the smallest window, is 786)
