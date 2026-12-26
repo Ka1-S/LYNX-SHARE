@@ -11,8 +11,10 @@ Rules (a FAIL blocks the release; a LOOK is for the release round's eyes, with t
   FAIL  a window the baseline opened is missing, or opens nothing now (no window, no panel)
   FAIL  second open: instructions +3 % and +1 M (the second open is the steady one; the first includes caches)
   FAIL  paint of the first frame: instructions +3 % and +0.5 M
+  FAIL  size changed, unless tests/window-sizes-expected.tsv has that very change with a reason (round 192c: every instrument
+        window opened at the size of the one before it, and the job was green)
   LOOK  first open: instructions +10 % (caches, first decode)
-  LOOK  size changed; pixels changed (only windows whose hash is the same in both runs of each build: animated ones are
+  LOOK  an expected change of size, with its reason; a size that differs in one of the two runs only; pixels changed (only windows whose hash is the same in both runs of each build: animated ones are
         not compared); a new window
 Wall times are listed, never judged (they depend on the machine's load; instructions are exact on Linux).
 The second line says in how many windows instructions were compared: 0 on a machine without an instruction counter (round
@@ -20,6 +22,7 @@ The second line says in how many windows instructions were compared: 0 on a mach
 built alike (a package with link-time optimisation against a build without).
 """
 import argparse
+import pathlib
 import sys
 
 
@@ -51,6 +54,22 @@ def read(path):
     return rows
 
 
+def expected_sizes(path):
+    """{(window, old size, new size): reason}; a line without a reason is an error"""
+    known = {}
+    if not path.is_file():
+        return known
+    for number, line in enumerate(open(path, encoding="utf-8"), 1):
+        line = line.rstrip("\n")
+        if not line.strip() or line.startswith("#"):
+            continue
+        cells = [c.strip() for c in line.split("\t")]
+        if len(cells) != 4 or not all(cells):
+            sys.exit(f"{path}:{number}: window, old size, new size and reason, with tabs between them: {line!r}")
+        known[tuple(cells[:3])] = cells[3]
+    return known
+
+
 def grew(new, old, rel, absolute):
     return new >= 0 and old > 0 and new > old * (1 + rel) and new - old > absolute
 
@@ -62,7 +81,9 @@ def main():
     p.add_argument("--base", nargs="+", required=True)
     p.add_argument("--label", default="")
     p.add_argument("--no-instructions", action="store_true")
+    p.add_argument("--sizes", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parent.parent / "tests" / "window-sizes-expected.tsv")
     a = p.parse_args()
+    known_sizes = expected_sizes(a.sizes)
     heads = [read(f) for f in a.head]
     bases = [read(f) for f in a.base]
     pairs = list(zip(heads, bases)) or [(heads[0], bases[0])]
@@ -101,8 +122,17 @@ def main():
                 msg = f"{kind} {name}: {key} +{worst * 100:.1f} % ({b0[key]:,} -> {h0[key]:,})"
                 (fails if kind == "FAIL" else looks).append(msg)
                 verdicts.append(kind)
-        if (b0["width"], b0["height"]) != (h0["width"], h0["height"]):
-            looks.append(f"LOOK {name}: size {b0['width']} x {b0['height']} -> {h0['width']} x {h0['height']}")
+        sizes = [tuple(f"{r[name]['width']} x {r[name]['height']}" for r in pair) for pair in ((b, h) for h, b in pairs)]
+        changed = [(old, new) for old, new in sizes if old != new]
+        if changed:
+            old, new = changed[0]
+            reason = known_sizes.get((name, old, new))
+            if reason:
+                looks.append(f"LOOK {name}: size {old} -> {new}, expected: {reason}")
+            elif len(changed) < len(sizes):
+                looks.append(f"LOOK {name}: size {old} -> {new} in one of {len(sizes)} runs")
+            else:
+                fails.append(f"FAIL {name}: size {old} -> {new} (expected? a line with the reason in {a.sizes.name})")
         hb, hh = stable_hash(bases, name), stable_hash(heads, name)
         if hb and hh and hb != hh and hb != "none":
             looks.append(f"LOOK {name}: pixels changed ({hb} -> {hh})")
