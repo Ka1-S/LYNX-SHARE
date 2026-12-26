@@ -38,8 +38,9 @@ display() { # Xvfb with a window manager on :97
 case "$group" in
     selftest)
         display; fresh selftest
+        # (not offline: the downloader checks run LYNX as a stand-in downloader and a server on this machine)
         step linux-selftest-testmode --limit 5400 --pass '^result=OK' --read "$work/selftest.txt" -- \
-            "${own[@]}" LYNX_TEST_MODE=1 "$APP" --selftest "$work/selftest.txt" "$work/selftest-demo.lynx"
+            "${own[@]}" LYNX_TEST_MODE=1 LYNX_OFFLINE=0 "$APP" --selftest "$work/selftest.txt" "$work/selftest-demo.lynx"
         grep -aE '=(FAIL|ERROR)' "$work/selftest.txt" | cut -c1-400 ;;
     sweeps)
         display; fresh nofl
