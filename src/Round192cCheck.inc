@@ -1727,5 +1727,159 @@
         }
         helixcards::useNewPage (pageWas);
         i18n::apply (languageWas);
+        if (const auto windows = channelWindows192cCheck (log, false); windows != "OK" && result == "OK")
+            result = windows;
         return result;
+    }
+
+    // Every built-in instrument's channel window docked in a LYNX of 1000 x 700 and of 1400 x 860 (the Pattern layout's room for
+    // docked windows): the window and its page are whole inside it, on every tab; drawn by its right and its bottom edge,
+    // smaller and larger, the page follows; the size is in the project and there again after closing and opening; a window that
+    // was only made smaller to fit writes no size. `docking`: real windows docked in a stand-in main window, where docking is
+    // on (--round192cwindowstest <report>); else, as in the self-test, the same windows off the screen, placed by dockedFit.
+    juce::String channelWindows192cCheck (juce::String& log, bool docking)
+    {
+        using namespace lynx;
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        juce::StringArray bad;
+        int seen = 0;
+        docking = docking && nativechild::dockingEnabled();
+        const auto started = juce::Time::getMillisecondCounter();
+        auto* const dockBefore = dynamic_cast<Workspace*> (editorDockArea());
+        const auto detachedBefore = editorsDetachedNow();
+        juce::DocumentWindow standIn ("LYNX (channel windows check)", juce::Colours::black, 0, docking);
+        juce::Component room;
+        auto desk = std::make_unique<Workspace>();
+        if (docking)
+        {
+            room.addAndMakeVisible (*desk);
+            standIn.setUsingNativeTitleBar (true);
+            standIn.setContentNonOwned (&room, false);
+            standIn.setBounds (20, 20, 960, 660);
+            standIn.setVisible (true);
+            setEditorDock (desk.get());
+            setEditorsDetached (false);
+        }
+        struct Open // one window, closed at the end
+        {
+            std::unique_ptr<juce::Component> made;
+            juce::DocumentWindow* window = nullptr;
+            ~Open() { closeChannelSettings(); }
+        };
+        AudioEngine lister (false);
+        for (const auto& entry : generators::entries (lister))
+        {
+            if (entry.kind == InstrumentKind::plugin)
+                continue;
+            const auto channel = entry.make();
+            if (! channel || ! hasChannelSettings (channel->instrument) || channel->instrument == InstrumentKind::patcher) // (a window of its own)
+                continue;
+            ++seen;
+            for (const auto& area : { juce::Rectangle<int> (0, 0, 1000, 601), juce::Rectangle<int> (0, 0, 1400, 761) })
+            {
+                AudioEngine engine (false);
+                Song song;
+                song.mixer = Song::defaultMixer (2);
+                song.channels.push_back (*channel);
+                song.channels.back().editorScale = 0;
+                song.patterns.emplace_back();
+                engine.setSong (std::move (song));
+                engine.dispatchPendingMessages();
+                desk->setBounds (area);
+                const auto say = [&bad, &entry, &area] (const juce::String& what) { bad.add (juce::String (entry.label) + " at " + juce::String (area.getWidth()) + ": " + what); };
+                const auto open = [&] {
+                    auto o = std::make_unique<Open>();
+                    if (docking)
+                    {
+                        openChannelSettings (engine, 0);
+                        const auto docked = dockedEditorWindows();
+                        o->window = docked.empty() ? nullptr : docked.back();
+                    }
+                    else
+                    {
+                        o->made = makeChannelWindowForShot (engine, 0, 0);
+                        o->window = dynamic_cast<juce::DocumentWindow*> (o->made.get());
+                        if (o->window != nullptr)
+                            o->window->setBounds (dockedFit (*o->window, o->window->getBounds().withCentre (area.getCentre()), area));
+                    }
+                    engine.dispatchPendingMessages();
+                    return o;
+                };
+                const auto placeOf = [&] (juce::DocumentWindow& window) { return docking ? nativechild::boundsIn (window, *desk) : window.getBounds(); };
+                // the page inside its window, and as large as the window lets it be; empty: right
+                const auto pageFault = [] (juce::DocumentWindow& window) -> juce::String {
+                    auto* content = window.getContentComponent();
+                    auto* page = content != nullptr ? content->getChildComponent (0) : nullptr;
+                    if (page == nullptr)
+                        return "no page";
+                    const auto r = content->getLocalArea (page, page->getLocalBounds());
+                    const auto slack = juce::jmin (content->getWidth() - r.getWidth(), content->getHeight() - r.getHeight());
+                    if (! content->getLocalBounds().expanded (1).contains (r) || slack > 2)
+                        return "the page " + r.toString() + " in " + content->getLocalBounds().toString();
+                    return {};
+                };
+                juce::Rectangle<int> last;
+                {
+                    auto o = open();
+                    if (o->window == nullptr)
+                    {
+                        say ("no window");
+                        continue;
+                    }
+                    auto& window = *o->window;
+                    const auto tabs = juce::jmax (1, channelWindowTabs (window));
+                    for (int tab = 0; tab <= tabs; ++tab) // (and the first one again)
+                    {
+                        (void) showChannelWindowTab (window, tab % tabs);
+                        engine.dispatchPendingMessages();
+                        if (const auto at = placeOf (window); ! area.expanded (2).contains (at))
+                            say ("tab " + juce::String (tab % tabs) + " stands at " + at.toString());
+                        if (const auto fault = pageFault (window); fault.isNotEmpty())
+                            say ("tab " + juce::String (tab % tabs) + ": " + fault);
+                    }
+                    if (engine.getSong().channels[0].editorScale != 0)
+                        say ("fitting wrote the size " + juce::String (engine.getSong().channels[0].editorScale));
+                    // its edges, as the mouse moves them (ResizableBorderComponent): the right one, then the bottom one
+                    auto* limits = window.getConstrainer();
+                    if (limits == nullptr || ! window.isResizable())
+                    {
+                        say ("cannot be sized");
+                        continue;
+                    }
+                    const auto whole = window.getBounds();
+                    for (const auto& [right, part] : { std::pair { true, 0.8 }, { true, 0.95 }, { false, 0.75 }, { false, 0.9 } })
+                    {
+                        const auto before = window.getBounds();
+                        const auto wanted = right ? before.withWidth (juce::roundToInt (whole.getWidth() * part)) : before.withHeight (juce::roundToInt (whole.getHeight() * part));
+                        limits->resizeStart();
+                        limits->setBoundsForComponent (&window, wanted, false, false, ! right, right);
+                        limits->resizeEnd();
+                        engine.dispatchPendingMessages();
+                        const auto now = window.getBounds();
+                        const auto off = right ? now.getWidth() - wanted.getWidth() : now.getHeight() - wanted.getHeight();
+                        if (std::abs (off) > 2 || (right ? now.getHeight() < before.getHeight() : now.getWidth() < before.getWidth()) != (part == 0.8 || part == 0.75))
+                            say (juce::String (right ? "right" : "bottom") + " edge from " + before.toString() + " to " + wanted.toString() + " gives " + now.toString());
+                        if (const auto fault = pageFault (window); fault.isNotEmpty())
+                            say ("drawn by its edge: " + fault);
+                    }
+                    last = window.getBounds();
+                    if (engine.getSong().channels[0].editorScale == 0)
+                        say ("the drawn size is not in the project");
+                }
+                auto again = open();
+                if (again->window == nullptr)
+                    say ("does not open again");
+                else if (const auto now = again->window->getBounds(); std::abs (now.getWidth() - last.getWidth()) > 5 || std::abs (now.getHeight() - last.getHeight()) > 5) // (whole percents)
+                    say ("closed as " + last.toString() + ", opened as " + now.toString());
+            }
+        }
+        if (docking)
+        {
+            setEditorDock (dockBefore);
+            setEditorsDetached (detachedBefore);
+        }
+        const auto what = "14 " + juce::String (seen) + " instruments' windows " + (docking ? "docked" : "placed") + " at 1000 and 1400 px: whole, sized by their edges, the size kept";
+        log << (bad.isEmpty() && seen > 40 ? "ok   " : "FAIL ") << what << "  [" << (int) ((juce::Time::getMillisecondCounter() - started) / 1000) << " s"
+            << (bad.isEmpty() ? juce::String() : "; " + juce::String (bad.size()) + " faults: " + bad.joinIntoString ("; ")) << "]\n";
+        return bad.isEmpty() && seen > 40 ? juce::String ("OK") : "ERROR " + what + ": " + bad.joinIntoString ("; ");
     }

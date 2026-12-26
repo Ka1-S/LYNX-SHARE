@@ -3014,6 +3014,15 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round192cwindowstest")) // round 192c: every instrument's window docked (src/Round192cCheck.inc)
+        {
+            juce::String log;
+            const auto result = channelWindows192cCheck (log, true);
+            juce::File (args[args.indexOf ("--round192cwindowstest") + 1].unquoted()).replaceWithText (log + "round192cwindows=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round192ctest")) // round 192c: the faults of Helix's page (src/Round192cCheck.inc)
         {
             juce::String log, result;

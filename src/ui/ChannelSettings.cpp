@@ -10196,6 +10196,16 @@ std::optional<bool> pressChannelCaptionize (juce::Component& root)
     return std::nullopt;
 }
 
+int channelWindowTabs (juce::Component& root)
+{
+    if (auto* frame = dynamic_cast<ChannelFrame*> (&root))
+        return frame->tabCount();
+    for (auto* child : root.getChildren())
+        if (const auto tabs = channelWindowTabs (*child); tabs > 0)
+            return tabs;
+    return 0;
+}
+
 bool showChannelWindowTab (juce::Component& root, int tab)
 {
     if (auto* frame = dynamic_cast<ChannelFrame*> (&root))
