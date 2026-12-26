@@ -2076,6 +2076,101 @@
         check ("15 Braid: all " + juce::String (b::paramCount) + " parameters have their control on the page", away.isEmpty(), away.joinIntoString (", "));
         check ("15 Braid: its " + juce::String (drawn) + " switches and lists write what they show, one undo step each", wrong.isEmpty() && drawn == 38, wrong.joinIntoString (", "));
 
+       #if JUCE_LINUX || JUCE_WINDOWS // (these two need the system's messages: a menu that opens, the page's timer)
+        {
+            const auto settle = [&engine] (const std::function<bool()>& seen) {
+                const auto end = juce::Time::getMillisecondCounter() + 3000;
+                while (! seen() && juce::Time::getMillisecondCounter() < end)
+                {
+                    engine.dispatchPendingMessages();
+                    if (! juce::detail::dispatchNextMessageOnSystemQueue (true))
+                        juce::Thread::sleep (2);
+                }
+                return seen();
+            };
+            const int filterOn = b::eng::filterOn, oscType = b::eng::oscType;
+            // a right-click on a switch and on a list: the parameter's menu, whose "Create automation clip" makes one for it
+            for (const int index : { filterOn, oscType })
+            {
+                load (normal);
+                auto own = makeChannelFrame (engine, 0, 0);
+                own->setVisible (true);
+                auto* q = page (*own);
+                const auto at = place (*q, index).getCentre().toFloat();
+                const auto now = juce::Time::getCurrentTime();
+                q->mouseDown (juce::MouseEvent (source, at, juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier), 1.0f, 0, 0, 0, 0, q, q, now, at, now, 1, false));
+                std::function<juce::Component* (juce::Component&)> item = [&item] (juce::Component& c) -> juce::Component* {
+                    if (auto* h = c.getAccessibilityHandler(); h != nullptr && h->getRole() == juce::AccessibilityRole::menuItem && h->getTitle() == tr ("Create automation clip"))
+                        return &c;
+                    for (auto* child : c.getChildren())
+                        if (auto* found = item (*child))
+                            return found;
+                    return nullptr;
+                };
+                juce::Component* create = nullptr;
+                settle ([&] {
+                    for (int i = 0; i < juce::Desktop::getInstance().getNumComponents() && create == nullptr; ++i)
+                        create = item (*juce::Desktop::getInstance().getComponent (i));
+                    return create != nullptr;
+                });
+                const bool pressed = create != nullptr && create->getAccessibilityHandler()->getActions().invoke (juce::AccessibilityActionType::press);
+                const bool made = pressed && settle ([&] { return ! engine.getSong().automations.empty(); });
+                const auto& all = engine.getSong().automations;
+                const bool right = made && all.size() == 1 && all[0].target == AutomationTarget { AutomationTargetKind::channelParam, 0, 0, index };
+                juce::PopupMenu::dismissAllActiveMenus();
+                closeAutomationEditors();
+                (void) settle ([] { return juce::Component::getNumCurrentlyModalComponents() == 0; });
+                check ("15 Braid: right-click on " + juce::String (b::paramName (index)) + " creates its automation clip", right,
+                       juce::String ((int) (create != nullptr)) + " " + juce::String ((int) pressed) + " " + juce::String ((int) all.size()));
+            }
+            // an automation lane on a switch and on a list: they show it while the song plays, and their own value after it
+            load (normal);
+            engine.editSong ([&] (Song& s) {
+                for (const auto& [index, value] : { std::pair { filterOn, 0.0f }, { oscType, 1.0f } })
+                {
+                    Automation a;
+                    a.target = { AutomationTargetKind::channelParam, 0, 0, index };
+                    a.points.clear();
+                    for (const std::int64_t tick : { std::int64_t { 0 }, std::int64_t { 96000 } })
+                    {
+                        AutomationPoint point;
+                        point.tick = tick, point.value = value;
+                        a.points.push_back (point);
+                    }
+                    s.automations.push_back (a);
+                    Clip clip;
+                    clip.kind = ClipKind::automation;
+                    clip.automation = (int) s.automations.size() - 1;
+                    clip.track = clip.automation;
+                    clip.start = 0, clip.length = 96000;
+                    s.playlist.push_back (clip);
+                }
+                s.mode = PlayMode::song;
+            }, false);
+            engine.dispatchPendingMessages();
+            auto own = makeChannelFrame (engine, 0, 0);
+            own->setTopLeftPosition (-4000, -4000);
+            own->addToDesktop (0);
+            own->setVisible (true);
+            auto* q = page (*own);
+            const auto shown = [q] (int index) { // (what the page draws: the value of the control's hidden slider)
+                for (auto* child : q->getChildren())
+                    if (auto* slider = dynamic_cast<juce::Slider*> (child); slider != nullptr && slider->getName() == juce::String (b::paramName (index)))
+                        return juce::roundToInt (slider->getValue());
+                return -1;
+            };
+            const auto was = stored();
+            const bool before = shown (filterOn) == 1 && shown (oscType) == 0;
+            engine.play();
+            const bool playing = settle ([&] { return shown (filterOn) == 0 && shown (oscType) == b::oscTypeCount - 1; });
+            engine.stop();
+            const bool after = settle ([&] { return shown (filterOn) == 1 && shown (oscType) == 0; });
+            own->removeFromDesktop();
+            check ("15 Braid: a switch and a list show their automation while it plays, then their own value", before && playing && after && stored() == was,
+                   juce::String ((int) before) + " " + juce::String ((int) playing) + " " + juce::String ((int) after));
+        }
+       #endif
+
         if (shots != juce::File())
         {
             shots.createDirectory();
@@ -2102,4 +2197,111 @@
             picture ("braid-quiet-1000x700", { 0, 0, 1000, 601 });
         }
         return result;
+    }
+
+    // A project with three Braid channels, every parameter moved from its default (the first with both engines on, the second
+    // and the third with one), notes on each and automation on a switch, a list and two knobs: written here, opened and saved by
+    // the released LYNX, then opened here again (tests/round/braid192c-old.sh)
+    bool braidProject192c (const juce::File& file)
+    {
+        using namespace lynx;
+        namespace b = braid;
+        Song song;
+        song.mixer = Song::defaultMixer (2);
+        song.patterns.emplace_back();
+        for (int channel = 0; channel < 3; ++channel)
+        {
+            ChannelDef c;
+            c.instrument = InstrumentKind::braid;
+            c.name = "Braid " + std::to_string (channel + 1);
+            std::vector<float> v;
+            for (const auto x : b::defaults())
+                v.push_back ((float) x);
+            for (int index = 0; index < b::paramCount; ++index)
+                if (const auto* p = modelparams::find (InstrumentKind::braid, index))
+                {
+                    const auto normal = v[(std::size_t) index];
+                    auto x = p->low + (p->high - p->low) * (0.3f + 0.4f * (float) ((index * 7 + channel * 3) % 11) / 11.0f);
+                    if (p->stepped)
+                        x = std::round (x) != std::round (normal) ? std::round (x) : normal < p->high ? normal + 1.0f : normal - 1.0f;
+                    else if (std::abs (x - normal) < 1.0e-4f)
+                        x = p->low + (p->high - p->low) * 0.25f;
+                    v[(std::size_t) index] = x;
+                }
+            for (int k = 0; k < 2; ++k)
+            {
+                v[(std::size_t) (b::engineBase (k) + b::eng::on)] = channel == 0 || channel == k + 1 ? 1.0f : 0.0f;
+                for (const int slow : { b::eng::ampAttack, b::eng::modAttack, b::eng::glideTime }) // (40 s of attack would be silence)
+                    v[(std::size_t) (b::engineBase (k) + slow)] = 0.02f + 0.01f * (float) channel;
+            }
+            c.modelParams.assign (v.begin(), v.end());
+            song.channels.push_back (c);
+            for (int step = channel; step < 16; step += 5)
+                song.patterns.back().toggleStep (channel, step);
+        }
+        const auto clip = [&song] (ClipKind kind, int automation) {
+            Clip c;
+            c.kind = kind;
+            c.automation = automation;
+            c.track = automation + 1;
+            c.length = 16 * ticksPerStep * 4;
+            song.playlist.push_back (c);
+        };
+        clip (ClipKind::pattern, -1);
+        for (const int index : { (int) b::eng::filterOn, (int) b::eng::oscType, (int) b::eng::filterFreq, (int) b::eng::lfo1Synced })
+        {
+            Automation a;
+            a.target = { AutomationTargetKind::channelParam, 0, 0, index };
+            a.points.clear();
+            for (int i = 0; i < 3; ++i)
+            {
+                AutomationPoint p;
+                p.tick = i * 16 * ticksPerStep, p.value = i == 1 ? 0.9f : 0.15f;
+                a.points.push_back (p);
+            }
+            song.automations.push_back (a);
+            clip (ClipKind::automation, (int) song.automations.size() - 1);
+        }
+        song.mode = PlayMode::song;
+        juce::String error;
+        return ProjectFile::save (song, file, error);
+    }
+
+    // such a project opened: each Braid channel's page looked at; true: the project is as it was read
+    bool braidOpened192c (const juce::File& file, juce::String& log)
+    {
+        using namespace lynx;
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        juce::String error;
+        auto song = ProjectFile::load (file, error);
+        if (! song || song->channels.size() != 3 || song->automations.size() != 4)
+        {
+            log << "not read: " << error << "\n";
+            return false;
+        }
+        int moved = 0;
+        const auto& normal = braid::defaults();
+        for (int index = 0; index < braid::paramCount; ++index)
+            for (const auto& c : song->channels)
+                if (index < (int) c.modelParams.size() && std::abs (c.modelParams[(std::size_t) index] - (float) normal[(std::size_t) index]) > 1.0e-5f)
+                {
+                    ++moved;
+                    break;
+                }
+        AudioEngine engine (false);
+        engine.setSong (std::move (*song));
+        engine.dispatchPendingMessages();
+        const auto before = ProjectFile::toJson (engine.getSong(), false);
+        for (int channel = 0; channel < 3; ++channel)
+            for (const int tab : { 0, 1, -1 })
+                if (auto frame = makeChannelFrame (engine, channel, tab))
+                {
+                    frame->setVisible (true);
+                    engine.dispatchPendingMessages();
+                    (void) frame->createComponentSnapshot (frame->getLocalBounds());
+                }
+        engine.dispatchPendingMessages();
+        const bool same = ProjectFile::toJson (engine.getSong(), false) == before;
+        log << moved << " of " << braid::paramCount << " parameters moved; after a look at every page the project is " << (same ? "the same" : "CHANGED") << "\n";
+        return same && moved == braid::paramCount;
     }

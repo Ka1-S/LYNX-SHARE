@@ -3026,6 +3026,20 @@ public:
             quit();
             return;
         }
+        // round 192c: --braid192cwrite <project>, --braid192copen <project> <report>: Braid in a project of the released LYNX
+        if (args.contains ("--braid192cwrite") || args.contains ("--braid192copen"))
+        {
+            juce::String log;
+            const bool write = args.contains ("--braid192cwrite");
+            const auto i = args.indexOf (write ? "--braid192cwrite" : "--braid192copen");
+            const juce::File project (args[i + 1].unquoted());
+            const bool ok = write ? braidProject192c (project) : braidOpened192c (project, log);
+            if (! write)
+                juce::File (args[i + 2].unquoted()).replaceWithText (log + "result=" + (ok ? "OK" : "FAILED") + "\n");
+            setApplicationReturnValue (ok ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round192ctest")) // round 192c: the faults of Helix's page (src/Round192cCheck.inc)
         {
             juce::String log, result;

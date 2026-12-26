@@ -1099,10 +1099,14 @@ Layout braidLayout()
         lfo (e::lfo1Sync, e::lfo1Retrig, e::lfo1Rate, e::lfo1Synced, e::lfo1Phase);
         knob (wide (3), y, b + e::lfo1Macro1, TR_NOOP ("Macro 1"));
         knob (wide (4), y, b + e::lfo1Macro2, TR_NOOP ("Macro 2"));
-        p.menu (x + 328, y + 21, 70, 16, n (b + e::lfo1Fx1), nullptr, effects.c_str());
-        p.menu (x + 328, y + 43, 70, 16, n (b + e::lfo1Fx2), nullptr, effects.c_str());
-        knob (x + 400, y, b + e::lfo1Fx1Macro, TR_NOOP ("FX 1"));
-        knob (x + 440, y, b + e::lfo1Fx2Macro, TR_NOOP ("FX 2"));
+        const auto effect = [&] (float left, int type, int amount, const char* title) { // (its name, its list, below that its knob and value)
+            p.label (left, y + 1, 74, 14, title);
+            p.menu (left, y + 17, 74, 14, n (b + type), nullptr, effects.c_str());
+            p.knob (left + 4, y + 35, 26, n (b + amount), nullptr);
+            p.value (left + 34, y + 43, 40, 10, n (b + amount));
+        };
+        effect (x + 328, e::lfo1Fx1, e::lfo1Fx1Macro, TR_NOOP ("FX 1"));
+        effect (x + 406, e::lfo1Fx2, e::lfo1Fx2Macro, TR_NOOP ("FX 2"));
 
         y = part (3, TR_NOOP ("LFO 2"));
         p.menu (x + 10, y + 29, 106, 14, n (b + e::lfo2Wave), TR_NOOP ("Wave"), waves.c_str());
