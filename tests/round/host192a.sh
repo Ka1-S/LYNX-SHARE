@@ -20,5 +20,7 @@ run() { # <app> <tag> <cases>
 }
 bad=0
 for g in "${groups[@]}"; do run "$APP" head "$g" || bad=1; done
+LYNX_PROFILE_DIR="$TMPDIR/profile-rate" timeout 600 "$APP" --ratechangetest "$OUT/rate.txt" --plugin "$LYNX_TEST_SYNTH_VST3" > "$OUT/rate.log" 2>&1
+cat "$OUT/rate.txt"; grep -q '^result=OK' "$OUT/rate.txt" || bad=1
 if [[ -n "${BASE_APP:-}" ]]; then for g in "${groups[@]}"; do run "$BASE_APP" base "$g"; done; fi
 exit $bad
