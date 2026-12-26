@@ -365,6 +365,9 @@ TEST (host192a_a_key_held_since_a_set_up_sounds_after_it)
     CHECK (during ({ { 0x90, 60, 100 }, { 0x80, 60, 0 } }) == "80 3c 40"); // (let go of meanwhile: it does not sound late)
     CHECK (during ({ { 0x80, 60, 0 }, { 0x91, 60, 1 }, { 0x91, 62, 127 } }) == "80 3c 40 91 3c 01 91 3e 7f");
     CHECK (during ({ { 0x90, 60, 100 }, { 0xb0, 123, 0 } }) == "90 3c 64 b0 7b 00"); // (all notes off came after it)
+    // the pedal, the pitch bend and the end of a note from before the set-up arrive too, in their order
+    CHECK (during ({ { 0xb0, 64, 127 }, { 0x90, 60, 100 }, { 0xe0, 0, 80 }, { 0x80, 48, 0 }, { 0xe0, 1, 90 } }) == "b0 40 7f 90 3c 64 80 30 40 e0 01 5a");
+    CHECK (during ({ { 0xb0, 64, 127 }, { 0xb0, 64, 0 }, { 0x90, 60, 100 } }) == "b0 40 00 90 3c 64");
 }
 
 TEST (host192a_what_does_not_fit_a_block_comes_with_the_next)
