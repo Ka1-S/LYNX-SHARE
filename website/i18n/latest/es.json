@@ -2,5 +2,6 @@
 "u.0.1.35.1.t": "Windows vuelve a dibujar la ventana de 0.1.35 con el tamaño correcto",
 "u.0.1.35.1.s": "LYNX SHARE 0.1.35.1 corrige un fallo de 0.1.35 en Windows: la barra de herramientas, el Browser, la Playlist y otros paneles podían dibujarse entre un 6 y un 28 % más grandes, y un clic daba en un botón distinto del que veías. No cambia nada más; macOS y Linux no estaban afectados.",
 "u.0.1.35.1.f0": "Windows: los paneles vuelven a dibujarse con su tamaño y los clics dan en el botón que ves.",
-"u.0.1.35.1.f1": "Los plugins de LYNX en Windows: sus ventanas mantienen el tamaño correcto al cambiar de tamaño. Vuelve a descargar el paquete de plugins."
+"u.0.1.35.1.f1": "Los plugins de LYNX en Windows: sus ventanas mantienen el tamaño correcto al cambiar de tamaño. Vuelve a descargar el paquete de plugins.",
+"u.0.1.35.1.f2": "<strong>Actualizar desde 0.1.35 en Windows:</strong> su barra de actualización también está cortada. Descarga el instalador y ejecútalo sobre 0.1.35. O pulsa Ctrl+, (coma) en LYNX, escribe GPU, desmarca <em>Dibujar con la GPU (Direct2D)</em> y pulsa <em>Actualizar</em>; después vuelve a marcar la casilla. Si no ves la actualización, puede que la barra cortada haya pulsado <em>Omitir esta versión</em>: usa el instalador, o desmarca la casilla y elige <em>Ayuda › Buscar actualizaciones...</em>"
 }

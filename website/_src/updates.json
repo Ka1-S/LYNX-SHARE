@@ -10,7 +10,8 @@
     "better": [],
     "fixed": [
       "Windows: panels are drawn at their own size again, and clicks hit the button you see.",
-      "The LYNX plugins on Windows: their windows keep the right size after a size change. Download the plugin pack again."
+      "The LYNX plugins on Windows: their windows keep the right size after a size change. Download the plugin pack again.",
+      "**Updating from 0.1.35 on Windows:** its update bar is cut off too. Download the installer and run it over 0.1.35. Or press Ctrl+, in LYNX, type GPU, untick *Draw with the GPU (Direct2D)* and press *Update*; tick the box again afterwards. If you don't see the update, the cut-off bar may have pressed *Skip this version*: use the installer, or untick the box and choose *Help › Check for updates...*"
     ],
     "known": []
   },

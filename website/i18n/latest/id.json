@@ -2,5 +2,6 @@
 "u.0.1.35.1.t": "Windows menggambar jendela 0.1.35 dengan ukuran yang benar lagi",
 "u.0.1.35.1.s": "LYNX SHARE 0.1.35.1 memperbaiki satu kesalahan 0.1.35 di Windows: toolbar, Browser, Playlist, dan panel lain bisa digambar 6 sampai 28 % terlalu besar, sehingga klik mengenai tombol lain dari yang terlihat. Tidak ada perubahan lain; macOS dan Linux tidak terpengaruh.",
 "u.0.1.35.1.f0": "Windows: panel digambar dengan ukurannya sendiri lagi, dan klik mengenai tombol yang terlihat.",
-"u.0.1.35.1.f1": "Plugin LYNX di Windows: jendelanya tetap berukuran benar setelah ukurannya berubah. Unduh ulang paket plugin."
+"u.0.1.35.1.f1": "Plugin LYNX di Windows: jendelanya tetap berukuran benar setelah ukurannya berubah. Unduh ulang paket plugin.",
+"u.0.1.35.1.f2": "<strong>Memperbarui dari 0.1.35 di Windows:</strong> bilah pembaruannya juga terpotong. Unduh penginstal dan jalankan di atas 0.1.35. Atau tekan Ctrl+, (koma) di LYNX, ketik GPU, hapus centang <em>Gambar dengan GPU (Direct2D)</em>, lalu tekan <em>Perbarui</em>; setelah itu centang lagi. Jika pembaruan tidak terlihat, bilah yang terpotong mungkin telah menekan <em>Lewati versi ini</em>: gunakan penginstal, atau hapus centang tadi dan pilih <em>Bantuan › Periksa pembaruan...</em>"
 }

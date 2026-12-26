@@ -2,5 +2,6 @@
 "u.0.1.35.1.t": "Windows zeichnet das Fenster von 0.1.35 wieder in der richtigen Größe",
 "u.0.1.35.1.s": "LYNX SHARE 0.1.35.1 behebt einen Fehler von 0.1.35 unter Windows: Die Werkzeugleiste, der Browser, die Playlist und andere Bereiche konnten 6 bis 28 % zu groß gezeichnet werden, sodass ein Klick einen anderen Knopf traf als den, den du siehst. Sonst hat sich nichts geändert; macOS und Linux waren nicht betroffen.",
 "u.0.1.35.1.f0": "Windows: Alle Bereiche werden wieder in ihrer eigenen Größe gezeichnet, und Klicks treffen den Knopf, den du siehst.",
-"u.0.1.35.1.f1": "Die LYNX-Plugins unter Windows: Ihre Fenster behalten nach einer Größenänderung die richtige Größe. Lade das Plugin-Paket neu herunter."
+"u.0.1.35.1.f1": "Die LYNX-Plugins unter Windows: Ihre Fenster behalten nach einer Größenänderung die richtige Größe. Lade das Plugin-Paket neu herunter.",
+"u.0.1.35.1.f2": "<strong>Update von 0.1.35 unter Windows:</strong> Auch die Update-Leiste ist dort abgeschnitten. Lade den Installer herunter und führe ihn über 0.1.35 aus. Oder drücke in LYNX Strg+, (Komma), tippe GPU, entferne den Haken bei <em>Mit der GPU zeichnen (Direct2D)</em> und klicke auf <em>Aktualisieren</em>; setze den Haken danach wieder. Wenn du das Update nicht siehst, hat ein Klick in die abgeschnittene Leiste vielleicht <em>Diese Version überspringen</em> ausgelöst: Nimm den Installer, oder entferne den Haken und wähle <em>Hilfe › Nach Updates suchen...</em>"
 }
