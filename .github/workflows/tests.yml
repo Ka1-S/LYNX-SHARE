@@ -640,6 +640,8 @@ jobs:
         shell: bash
         run: |
           bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX; [[ "$RUNNER_OS" == Linux ]] && bin=build/LYNX_artefacts/Release/LYNX
+          # (a CJK font for the pictures only: the self-tests above run without one, as on many a user's Linux)
+          [[ "$RUNNER_OS" != Linux ]] || sudo apt-get install -y -q fonts-noto-cjk > /dev/null || echo "::warning::no CJK font: such text shows as boxes in the pictures"
           scripts/editor-pictures.sh "$bin" editor-pictures
 
       - name: Upload the editor pictures

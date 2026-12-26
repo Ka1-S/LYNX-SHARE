@@ -201,10 +201,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ needs.plan.outputs.sha }}
+      # (Korean, Chinese and Japanese in the windows' pictures; the self-test runs without a CJK font: LYNX's own has to do there)
       - name: Libraries, Xvfb, openbox, xdotool
+        env:
+          FONTS: ${{ startsWith(matrix.group, 'windows-') && 'fonts-noto-cjk' || '' }}
         run: |
           # shellcheck disable=SC2086 # a list of packages
-          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
+          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP $FONTS && break; [ $i = 6 ] && exit 1; sleep 30; done
       - uses: actions/download-artifact@v4
         with:
           name: linux-app
