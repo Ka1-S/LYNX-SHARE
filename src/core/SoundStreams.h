@@ -37,6 +37,15 @@ public:
     bool damaged = false;      // something in the file could not be read and was left out, or it ends too early
 };
 
+// Ogg Vorbis and Opus put the speakers of a surround file in an order of their own (Vorbis I §4.3.9, RFC 7845 §5.1.1.2:
+// left, centre, right, ...), WAV, AIFF, FLAC and WavPack in another (left, right, centre, ...). For channel `c` of WAV's
+// order: which one it is in Ogg's; `c` itself for one, two, four or more than eight channels.
+inline int oggChannel (int c, int channels) noexcept
+{
+    static constexpr int order[9][8] { {}, { 0 }, { 0, 1 }, { 0, 2, 1 }, { 0, 1, 2, 3 }, { 0, 2, 1, 3, 4 }, { 0, 2, 1, 5, 3, 4 }, { 0, 2, 1, 6, 5, 3, 4 }, { 0, 2, 1, 7, 5, 6, 3, 4 } };
+    return channels >= 1 && channels <= 8 && c >= 0 && c < channels ? order[channels][c] : c;
+}
+
 // nullptr: not such a file, or one this reader does not take (the caller has others)
 std::unique_ptr<Stream> openMp3 (Input);     // core/Mp3Decoder.cpp (minimp3 lives there)
 std::unique_ptr<Stream> openVorbis (Input);  // .ogg and FL's Ogg-in-WAV; mono and stereo

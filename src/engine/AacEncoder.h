@@ -12,6 +12,7 @@
 //    `--export out.m4a` says it is not available (engine/AacEncoder.cpp).
 // The interface is plain C++ (no JUCE, no platform headers): interleaving, rate and bit-depth handling live here.
 
+#include <memory>
 #include <string>
 
 namespace lynx::aac
@@ -25,6 +26,18 @@ bool available();
 // False with `error` set when the system cannot encode (or the file cannot be written).
 bool encode (const std::string& utf8Path, const float* left, const float* right, long long frames, int channels, int sampleRate,
              int kbps, std::string& error);
+
+// The same a block at a time (round 193c, the batch converter: a file of several hours is never held whole); encode() is
+// built on it. A Writer that goes without finish() leaves a file that is not playable: the caller deletes it.
+class Writer
+{
+public:
+    virtual ~Writer() = default;
+    // `right` null or ignored for one channel. False with `error`: nothing more can be written.
+    virtual bool write (const float* left, const float* right, int frames, std::string& error) = 0;
+    virtual bool finish (std::string& error) = 0;
+};
+std::unique_ptr<Writer> openWriter (const std::string& utf8Path, int channels, int sampleRate, int kbps, std::string& error);
 
 // Why available() is false on this system, for the command line and the window's tooltip ("" when it is available).
 std::string unavailableReason();

@@ -336,9 +336,11 @@ private:
         const auto skip = (std::size_t) std::clamp<std::int64_t> (preSkip - gone, 0, (std::int64_t) n);
         for (std::size_t c = 0; c < held.size(); ++c)
         {
-            out[c].insert (out[c].end(), held[c].begin() + (std::ptrdiff_t) skip, held[c].begin() + (std::ptrdiff_t) n);
-            held[c].erase (held[c].begin(), held[c].begin() + (std::ptrdiff_t) n);
+            auto& from = held[(std::size_t) oggChannel ((int) c, channels)];
+            out[c].insert (out[c].end(), from.begin() + (std::ptrdiff_t) skip, from.begin() + (std::ptrdiff_t) n);
         }
+        for (auto& h : held)
+            h.erase (h.begin(), h.begin() + (std::ptrdiff_t) n);
         gone += (std::int64_t) n;
     }
 

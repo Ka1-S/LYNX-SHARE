@@ -23,6 +23,12 @@ bool encode (const std::string&, const float*, const float*, long long, int, int
     error = unavailableReason();
     return false;
 }
+
+std::unique_ptr<Writer> openWriter (const std::string&, int, int, int, std::string& error)
+{
+    error = unavailableReason();
+    return nullptr;
+}
 } // namespace lynx::aac
 
 #endif

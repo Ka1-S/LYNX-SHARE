@@ -5,12 +5,15 @@
 #include <cmath>
 #include <condition_variable>
 #include <set>
+#include <utility>
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include "core/AudioTags.h"
 #include "core/ConvertNames.h"
 #include "core/Dither.h"
 #include "core/Loudness.h"
+#include "core/Md5.h"
 #include "core/Mp3Encoder.h"
 #include "core/OggVorbis.h"
 #include "core/OpusDecode.h"
@@ -62,6 +65,7 @@ public:
         floating = reader->usesFloatingPointData;
         const auto name = reader->getFormatName();
         const auto whole = name.startsWithIgnoreCase ("WAV") || name.startsWithIgnoreCase ("AIFF") || name.startsWithIgnoreCase ("FLAC") || name.startsWithIgnoreCase ("NCW");
+        ogg = name.startsWithIgnoreCase ("Ogg");
         bits = whole && ! floating ? (int) reader->bitsPerSample : 0;
         if (! whole)
             floating = false; // (decoded from a compressed format, handed over as floats)
@@ -70,11 +74,25 @@ public:
         for (auto& b : block)
             b.resize ((std::size_t) blockFrames);
     }
+    // A FLAC file's own checksum of its sound (all zeros: the encoder wrote none): compared at the end
+    void expect (const std::array<std::uint8_t, 16>& sum)
+    {
+        if (sum != std::array<std::uint8_t, 16> {} && ! floating && bits >= 8 && bits <= 32)
+        {
+            wanted = sum;
+            check = std::make_unique<Md5>();
+        }
+    }
     bool read (Channels& out) override
     {
         const auto n = (int) std::min<juce::int64> (blockFrames, frames - done);
         if (n <= 0)
+        {
+            if (check != nullptr)
+                damaged = damaged || check->finish() != wanted;
+            check.reset();
             return false;
+        }
         std::vector<int*> into;
         for (auto& b : block)
             into.push_back (b.data());
@@ -86,7 +104,7 @@ public:
         for (int c = 0; c < channels; ++c)
         {
             auto& to = out[(std::size_t) c];
-            const auto& from = block[(std::size_t) c];
+            const auto& from = block[(std::size_t) (ogg ? soundstream::oggChannel (c, channels) : c)];
             if (reader->usesFloatingPointData)
                 for (int i = 0; i < n; ++i)
                 {
@@ -98,14 +116,88 @@ public:
                 for (int i = 0; i < n; ++i)
                     to.push_back ((float) ((double) from[(std::size_t) i] / 2147483648.0)); // (exact up to 24 bits)
         }
+        if (check != nullptr)
+        {
+            // the samples as the encoder got them: whole numbers, the lowest byte first, the channels in turn
+            const auto bytes = (bits + 7) / 8;
+            packed.clear();
+            for (int i = 0; i < n; ++i)
+                for (int c = 0; c < channels; ++c)
+                {
+                    const auto v = block[(std::size_t) c][(std::size_t) i] >> (32 - bits);
+                    for (int b = 0; b < bytes; ++b)
+                        packed.push_back ((std::uint8_t) (v >> (8 * b)));
+                }
+            check->add (packed.data(), packed.size());
+        }
         done += n;
         return true;
     }
 
 private:
     std::unique_ptr<juce::AudioFormatReader> reader;
+    std::unique_ptr<Md5> check;
+    std::array<std::uint8_t, 16> wanted {};
+    std::vector<std::uint8_t> packed;
     std::vector<std::vector<int>> block;
     std::int64_t done = 0;
+    bool ogg = false; // (its order of the speakers)
+};
+
+// More than two channels as two, ITU-R BS.775's way, as the sample library does it for a project: the centre and the
+// surrounds at -3 dB into their side, a centre surround at -6 dB into both, the LFE left out. For the formats whose order
+// of speakers is fixed; a WAV that names its own goes through the library.
+class Folded final : public Stream
+{
+public:
+    explicit Folded (std::unique_ptr<Stream> s) : source (std::move (s)), block ((std::size_t) source->channels)
+    {
+        sampleRate = source->sampleRate;
+        channels = 2;
+        frames = source->frames;
+        constexpr float h = 0.70710678f;
+        using G = std::pair<float, float>;
+        const G left { 1.0f, 0.0f }, right { 0.0f, 1.0f }, centre { h, h }, low { 0.0f, 0.0f }, sideLeft { h, 0.0f }, sideRight { 0.0f, h }, back { 0.5f, 0.5f };
+        switch (source->channels)
+        {
+            case 3: gains = { left, right, centre }; break;
+            case 4: gains = { left, right, sideLeft, sideRight }; break;
+            case 5: gains = { left, right, centre, sideLeft, sideRight }; break;
+            case 6: gains = { left, right, centre, low, sideLeft, sideRight }; break;
+            case 7: gains = { left, right, centre, low, back, sideLeft, sideRight }; break;
+            case 8: gains = { left, right, centre, low, sideLeft, sideRight, sideLeft, sideRight }; break;
+            default:
+                for (int c = 0; c < source->channels; ++c)
+                    gains.push_back (c == 0 ? left : c == 1 ? right : c % 2 == 0 ? sideLeft : sideRight);
+        }
+    }
+    bool read (Channels& out) override
+    {
+        for (auto& b : block)
+            b.clear();
+        const auto more = source->read (block);
+        at = source->at;
+        damaged = source->damaged;
+        if (! more)
+            return false;
+        for (std::size_t i = 0; i < block[0].size(); ++i)
+        {
+            float l = 0.0f, r = 0.0f;
+            for (std::size_t c = 0; c < block.size(); ++c)
+            {
+                l += gains[c].first * block[c][i];
+                r += gains[c].second * block[c][i];
+            }
+            out[0].push_back (l);
+            out[1].push_back (r);
+        }
+        return true;
+    }
+
+private:
+    std::unique_ptr<Stream> source;
+    std::vector<std::pair<float, float>> gains;
+    Channels block;
 };
 
 // Whether a WAV or AIFF file ends before its header says it does
@@ -175,16 +267,27 @@ Source openSource (const juce::File& file, bool stereo)
         s.stream = soundstream::openWavPack (input);
     else if (! starts ("RIFF") && ! starts ("FORM") && ! starts ("fLaC") && ! starts ("RF64") && (file.hasFileExtension ("mp3") || ! file.hasFileExtension ("m4a;aac;ncw;weba;mka;webm;mkv;opus")))
         s.stream = soundstream::openMp3 (input);
-    if (s.stream != nullptr && s.stream->channels > 2 && stereo)
-        s.stream = nullptr; // (the library folds it down)
     if (s.stream == nullptr)
     {
         SampleLibrary library;
-        auto reader = stereo ? library.openStereo (file) : library.openEveryChannel (file);
+        const auto ogg = starts ("OggS"); // (surround Vorbis: JUCE's reader, its channels put in order and folded here)
+        auto reader = stereo && ! ogg ? library.openStereo (file) : library.openEveryChannel (file);
+        const auto folded = stereo && reader != nullptr && reader->usesFloatingPointData; // (a downmix is no longer what was packed)
         if (reader != nullptr && reader->lengthInSamples > 0 && reader->numChannels > 0)
-            s.stream = std::make_unique<ReaderStream> (std::move (reader));
+        {
+            const auto flac = reader->getFormatName().startsWithIgnoreCase ("FLAC") && reader->numChannels <= 8 && ! folded;
+            auto stream = std::make_unique<ReaderStream> (std::move (reader));
+            if (std::array<std::uint8_t, 16> sum {}; flac && head.size() >= 42 && starts ("fLaC"))
+            {
+                std::copy_n (head.begin() + 26, 16, sum.begin()); // (STREAMINFO is the first block, its last 16 bytes)
+                stream->expect (sum);
+            }
+            s.stream = std::move (stream);
+        }
         s.cut = cutShort (file);
     }
+    if (s.stream != nullptr && s.stream->channels > 2 && stereo)
+        s.stream = std::make_unique<Folded> (std::move (s.stream));
     return s;
 }
 
@@ -274,19 +377,80 @@ private:
 };
 
 // --- writing --------------------------------------------------------------------------------------------------------
+// The new file's stream. Unlike safewrite::CheckedFileStream its flush() does not wait for the disk: a writer flushes when it
+// closes, also when the user cancels, and on a busy disk that took seconds. onDisk() does it once, for a complete file.
+class NewFile final : public juce::OutputStream
+{
+public:
+    struct State
+    {
+        bool failed = false;
+        juce::String reason;
+        juce::int64 end = 0; // the furthest byte written
+        void fail (const juce::File& f, const juce::Result& why)
+        {
+            if (! std::exchange (failed, true))
+                reason = safewrite::reasonOfShortWrite (f, why);
+        }
+    };
+    NewFile (const juce::File& f, std::shared_ptr<State> s) : file (f), state (std::move (s)), out (f)
+    {
+        if (out.failedToOpen())
+            state->fail (file, out.getStatus());
+        state->end = std::max (state->end, out.getPosition()); // (an existing file is continued at its end)
+    }
+    void flush() override {}
+    bool setPosition (juce::int64 p) override { return check (out.setPosition (p)); }
+    juce::int64 getPosition() override { return out.getPosition(); }
+    bool write (const void* data, size_t n) override
+    {
+        const auto ok = check (out.write (data, n));
+        state->end = std::max (state->end, out.getPosition());
+        return ok;
+    }
+    // After the stream is closed: every byte is there, and on the disk
+    static bool onDisk (const juce::File& f, State& state)
+    {
+        if (state.failed)
+            return false;
+        if (f.getSize() != state.end)
+            state.fail (f, juce::Result::ok());
+        else
+        {
+            juce::FileOutputStream again (f);
+            again.flush();
+            if (again.getStatus().failed())
+                state.fail (f, again.getStatus());
+        }
+        return ! state.failed;
+    }
+
+private:
+    bool check (bool ok)
+    {
+        if (! ok || out.getStatus().failed())
+            state->fail (file, out.getStatus());
+        return ok;
+    }
+    juce::File file;
+    std::shared_ptr<State> state;
+    juce::FileOutputStream out;
+};
+
 class Sink
 {
 public:
     virtual ~Sink() = default;
     virtual bool write (Channels& block) = 0; // (may change the block)
     virtual bool finish() = 0;                // the file is complete and closed
+    bool clipped = false;                     // samples over full scale that the format can't hold
 };
 
 class PcmSink final : public Sink
 {
 public:
-    PcmSink (std::unique_ptr<juce::AudioFormatWriter> w, int bitsOut, bool ditherIt, exportopts::DitherMode mode, int rate)
-        : writer (std::move (w)), bits (bitsOut)
+    PcmSink (std::unique_ptr<juce::AudioFormatWriter> w, int bitsOut, bool ditherIt, exportopts::DitherMode mode, int rate, bool oggOrder)
+        : writer (std::move (w)), bits (bitsOut), ogg (oggOrder)
     {
         if (ditherIt && (bits == 16 || bits == 24))
             for (int c = 0; c < writer->getNumChannels(); c += 2)
@@ -308,6 +472,8 @@ public:
         for (std::size_t c = 0; c < block.size(); ++c)
         {
             auto& samples = block[c];
+            for (const auto v : samples)
+                clipped = clipped || std::abs (v) > 1.001f;
             const auto bias = dither.empty() ? 0.0f : dither[c / 2].writerBias();
             if (! dither.empty())
                 dither[c / 2].process (samples.data(), n, (int) c & 1);
@@ -317,8 +483,10 @@ public:
                 const auto v = std::clamp (std::round ((double) (samples[(std::size_t) i] - bias) * scale), -scale, scale - 1.0);
                 whole[c][(std::size_t) i] = (int) ((juce::uint32) (juce::int64) v << (32 - depth)); // (the format's bits on top)
             }
-            pointers.push_back (whole[c].data());
         }
+        pointers.resize (block.size());
+        for (std::size_t c = 0; c < block.size(); ++c)
+            pointers[ogg ? (std::size_t) soundstream::oggChannel ((int) c, (int) block.size()) : c] = whole[c].data();
         return writer->write (pointers.data(), n);
     }
     bool finish() override
@@ -332,6 +500,7 @@ private:
     std::vector<Dither> dither;
     std::vector<std::vector<int>> whole;
     int bits;
+    bool ogg;
 };
 
 // The encoder's bytes go to the file as they come. Its last act is to fill in the first frame (length, delay, seek table):
@@ -339,7 +508,11 @@ private:
 class Mp3Sink final : public Sink
 {
 public:
-    Mp3Sink (std::unique_ptr<juce::OutputStream> o) : out (std::move (o)) {}
+    Mp3Sink (std::unique_ptr<juce::OutputStream> o, const std::vector<std::uint8_t>& tag) : out (std::move (o)), start ((juce::int64) tag.size())
+    {
+        if (! tag.empty())
+            out->write (tag.data(), tag.size()); // (the file's stream keeps a failure)
+    }
     bool open (int rate, int channels, const exportopts::Options& o)
     {
         std::string error;
@@ -349,7 +522,10 @@ public:
     {
         for (auto& c : block) // (LAME takes what is over full scale and clips it later than the others: the same limit here)
             for (auto& v : c)
+            {
+                clipped = clipped || std::abs (v) > 1.001f;
                 v = std::clamp (v, -1.0f, 1.0f);
+            }
         auto& to = head.size() < keep ? head : bytes;
         if (! encoder.encode (block[0].data(), block.back().data(), (int) block[0].size(), to))
             return false;
@@ -372,7 +548,7 @@ public:
             return false;
         if (! headOut)
             return out->write (head.data(), head.size());
-        return out->write (head.data() + headSize, head.size() - headSize) && out->setPosition (0) && out->write (head.data(), headSize);
+        return out->write (head.data() + headSize, head.size() - headSize) && out->setPosition (start) && out->write (head.data(), headSize);
     }
 
 private:
@@ -380,9 +556,121 @@ private:
     Mp3Encoder encoder;
     std::unique_ptr<juce::OutputStream> out;
     std::vector<std::uint8_t> head, bytes;
+    juce::int64 start = 0; // where the first frame is
     std::size_t headSize = 0;
     bool headOut = false;
 };
+
+// M4A, by the system's encoder
+class AacSink final : public Sink
+{
+public:
+    explicit AacSink (std::unique_ptr<aac::Writer> w) : writer (std::move (w)) {}
+    bool write (Channels& block) override
+    {
+        return writer->write (block[0].data(), block.back().data(), (int) block[0].size(), error);
+    }
+    bool finish() override { return writer->finish (error); }
+
+private:
+    std::unique_ptr<aac::Writer> writer;
+    std::string error;
+};
+
+// JUCE's FLAC writer has no tags: its empty comment block, near the start of the file, is swapped for ours on the way
+class FlacTagStream final : public juce::OutputStream
+{
+public:
+    FlacTagStream (std::unique_ptr<juce::OutputStream> o, const audiotags::Tags& t) : out (std::move (o)), tags (t) {}
+    ~FlacTagStream() override { flush(); }
+    void flush() override
+    {
+        passOn();
+        out->flush();
+    }
+    bool setPosition (juce::int64 p) override
+    {
+        passOn();
+        return out->setPosition (p); // (the writer only goes back to the first block, which stays where it was)
+    }
+    juce::int64 getPosition() override { return out->getPosition() + (juce::int64) held.size(); }
+    bool write (const void* data, size_t n) override
+    {
+        if (through)
+            return out->write (data, n);
+        const auto* p = static_cast<const std::uint8_t*> (data);
+        held.insert (held.end(), p, p + n);
+        // "fLaC", the stream's facts (4 + 34 bytes), then the comment block
+        constexpr std::size_t at = 42;
+        if (held.size() < at + 4)
+            return true;
+        const auto size = ((std::size_t) held[at + 1] << 16) | ((std::size_t) held[at + 2] << 8) | held[at + 3];
+        if ((held[at] & 0x7f) != 4 || size < 8)
+            return passOn();
+        if (held.size() < at + 4 + size)
+            return true;
+        const auto vendor = std::min<std::size_t> ((std::size_t) held[at + 4] | ((std::size_t) held[at + 5] << 8), size - 8);
+        auto block = audiotags::vorbisComment (tags, std::string (held.begin() + (std::ptrdiff_t) at + 8, held.begin() + (std::ptrdiff_t) (at + 8 + vendor)));
+        if (block.size() < (1u << 24))
+        {
+            const std::vector<std::uint8_t> size3 { (std::uint8_t) (block.size() >> 16), (std::uint8_t) (block.size() >> 8), (std::uint8_t) block.size() };
+            block.insert (block.begin(), size3.begin(), size3.end());
+            held.erase (held.begin() + (std::ptrdiff_t) at + 1, held.begin() + (std::ptrdiff_t) (at + 4 + size));
+            held.insert (held.begin() + (std::ptrdiff_t) at + 1, block.begin(), block.end());
+        }
+        return passOn();
+    }
+
+private:
+    bool passOn()
+    {
+        through = true;
+        const auto ok = held.empty() || out->write (held.data(), held.size());
+        held.clear();
+        return ok;
+    }
+    std::unique_ptr<juce::OutputStream> out;
+    const audiotags::Tags tags;
+    std::vector<std::uint8_t> held;
+    bool through = false;
+};
+
+// Adds chunks to the end of a finished WAV or AIFF file and corrects its length. The failure, if any, is in `state`.
+bool appendChunks (const juce::File& file, const std::vector<std::uint8_t>& chunks, const std::shared_ptr<NewFile::State>& state)
+{
+    if (chunks.empty())
+        return true;
+    std::uint8_t head[36] {};
+    {
+        juce::FileInputStream in (file);
+        if (in.failedToOpen() || in.read (head, 36) != 36)
+            return false;
+    }
+    const auto is = [&head] (int at, const char* id) { return std::memcmp (head + at, id, 4) == 0; };
+    const auto form = is (0, "FORM"), large = is (0, "RF64") && is (12, "ds64");
+    if (! form && ! large && ! is (0, "RIFF"))
+        return false;
+    NewFile out (file, state); // (opens at the end)
+    if (state->failed)
+        return false;
+    if ((out.getPosition() & 1) != 0)
+        out.writeByte (0);
+    out.write (chunks.data(), chunks.size());
+    const auto length = (juce::uint64) out.getPosition() - 8;
+    if (length > 0xffffffffull && ! large)
+        return false;
+    if (large)
+    {
+        out.setPosition (20);
+        out.writeInt64 ((juce::int64) length);
+    }
+    else
+    {
+        out.setPosition (4);
+        form ? out.writeIntBigEndian ((int) (juce::uint32) length) : out.writeInt ((int) (juce::uint32) length);
+    }
+    return ! state->failed;
+}
 
 int oggQuality (juce::AudioFormat& format, int kbps)
 {
@@ -393,32 +681,48 @@ int oggQuality (juce::AudioFormat& format, int kbps)
     return juce::jmax (0, options.size() - 3);
 }
 
-std::unique_ptr<Sink> openSink (const juce::File& file, const std::shared_ptr<safewrite::StreamState>& state, const Settings& settings, int rate, int channels, int bits,
-                                bool ditherIt)
+std::unique_ptr<Sink> openSink (const juce::File& file, const std::shared_ptr<NewFile::State>& state, const Settings& settings, int rate, int channels, int bits,
+                                bool ditherIt, const audiotags::Tags& tags)
 {
     using F = exportopts::Format;
-    std::unique_ptr<juce::OutputStream> out = std::make_unique<safewrite::CheckedFileStream> (file, state);
+    if (settings.out.format == F::aac)
+    {
+        std::string error;
+        auto writer = aac::openWriter (file.getFullPathName().toStdString(), channels, rate, settings.out.aacKbps, error);
+        if (writer == nullptr)
+            return nullptr;
+        return std::make_unique<AacSink> (std::move (writer));
+    }
+    std::unique_ptr<juce::OutputStream> out = std::make_unique<NewFile> (file, state);
     if (state->failed)
         return nullptr;
     const auto f = settings.out.format;
     if (f == F::mp3)
     {
-        auto sink = std::make_unique<Mp3Sink> (std::move (out));
+        auto sink = std::make_unique<Mp3Sink> (std::move (out), audiotags::id3 (tags));
         if (! sink->open (rate, channels, settings.out))
             return nullptr;
         return sink;
     }
     std::unique_ptr<juce::AudioFormat> format;
+    juce::StringPairArray comments; // (Ogg Vorbis)
     int quality = 0;
     if (f == F::flac)
     {
         format = std::make_unique<juce::FlacAudioFormat>();
         quality = settings.out.flacLevel;
+        if (tags.anyText())
+            out = std::make_unique<FlacTagStream> (std::move (out), tags);
     }
     else if (f == F::ogg)
     {
         format = std::make_unique<juce::OggVorbisAudioFormat>();
         quality = oggQuality (*format, settings.out.oggKbps);
+        using V = juce::OggVorbisAudioFormat;
+        for (const auto& [key, value] : { std::pair<const char*, const std::string&> { V::id3title, tags.title }, { V::id3artist, tags.artist }, { V::id3album, tags.album }, { V::id3comment, tags.comment },
+                                          { V::id3genre, tags.genre }, { V::id3date, tags.date }, { V::id3trackNumber, tags.track } })
+            if (! value.empty())
+                comments.set (key, utf8text::toJuce (value));
     }
     else if (f == F::aiff)
         format = std::make_unique<juce::AiffAudioFormat>();
@@ -426,11 +730,11 @@ std::unique_ptr<Sink> openSink (const juce::File& file, const std::shared_ptr<sa
         format = std::make_unique<juce::WavAudioFormat>();
     else
         return nullptr;
-    std::unique_ptr<juce::AudioFormatWriter> writer (format->createWriterFor (out.get(), rate, (unsigned int) channels, bits == 0 ? 16 : bits, {}, quality));
+    std::unique_ptr<juce::AudioFormatWriter> writer (format->createWriterFor (out.get(), rate, (unsigned int) channels, bits == 0 ? 16 : bits, comments, quality));
     if (writer == nullptr)
         return nullptr;
     out.release(); // (the writer's now)
-    return std::make_unique<PcmSink> (std::move (writer), bits, ditherIt, settings.out.dither, rate);
+    return std::make_unique<PcmSink> (std::move (writer), bits, ditherIt, settings.out.dither, rate, f == F::ogg);
 }
 
 // --- one file -------------------------------------------------------------------------------------------------------
@@ -551,11 +855,12 @@ Result convertFile (const juce::File& file, const std::function<juce::File()>& n
     const auto folder = target.getParentDirectory();
 
     // the shape of the new file
-    auto stereo = settings.channels != 0; // (one or two channels asked for: more of them are folded down first)
+    auto stereo = false; // more than two channels folded into two
     auto source = openSource (file, stereo);
-    if (source.stream != nullptr && ! stereo && channelsFor (settings, source.stream->channels) < source.stream->channels)
+    const auto fileChannels = source.stream != nullptr ? source.stream->channels : 0;
+    if (fileChannels > 2 && channelsFor (settings, fileChannels) < fileChannels)
     {
-        stereo = true; // (the new format takes two channels at most)
+        stereo = true; // (one or two channels asked for, or all that the new format takes)
         source = openSource (file, true);
     }
     if (cancelled())
@@ -570,7 +875,8 @@ Result convertFile (const juce::File& file, const std::function<juce::File()>& n
 
     // the measuring pass, when something needs to know the whole file first
     const auto trims = settings.trimDb < 0.0, fades = settings.fadeMs > 0.0, levels = settings.level != Level::off;
-    const auto measures = trims || fades || levels;
+    const auto folds = stereo && fileChannels > 2; // (the sum of several channels can be louder than a file can hold)
+    const auto measures = trims || fades || levels || folds;
     Measured m;
     auto gain = 1.0;
     Channels block;
@@ -619,6 +925,11 @@ Result convertFile (const juce::File& file, const std::function<juce::File()>& n
         }
         if (m.frames == 0)
             return fail (TR_NOOP ("there is no sound in the file"));
+        if (folds && ! levels && bits != 32 && m.peak > 1.0f)
+        {
+            gain = 1.0 / m.peak;
+            r.note = TR_NOOP ("turned down: the mixed channels were too loud for the format");
+        }
         if (settings.level == Level::peak && m.peak > 1.0e-6f)
             gain = std::pow (10.0, settings.levelDb / 20.0) / m.peak;
         if (loud && m.loudness > -70.0)
@@ -639,18 +950,27 @@ Result convertFile (const juce::File& file, const std::function<juce::File()>& n
     const auto fade = fades ? std::min<std::int64_t> ((std::int64_t) std::llround (settings.fadeMs * rate / 1000.0), length / 2) : 0;
 
     // the new file, under a name of its own until it is complete
-    if (! folder.isDirectory() && folder.createDirectory().failed())
-        return fail (TR_NOOP ("the folder can't be written to"));
+    {
+        // one at a time: files of one list make the same folders, and JUCE takes "it is there already" for a failure
+        static std::mutex making;
+        const std::lock_guard<std::mutex> lock (making);
+        if (! folder.isDirectory() && folder.createDirectory().failed())
+            return fail (TR_NOOP ("the folder can't be written to"));
+    }
     const auto temp = folder.getChildFile (".lynx-convert-" + juce::String (hexName()) + ".part");
     struct DeleteTemp
     {
         const juce::File& f;
         ~DeleteTemp() { f.deleteFile(); }
     } deleteTemp { temp };
-    const auto state = std::make_shared<safewrite::StreamState>();
+    auto tags = settings.details ? audiotags::read (inputOf (file)) : audiotags::Tags {};
+    const auto state = std::make_shared<NewFile::State>();
+    // (AIFF counts its bytes in 32 bits; WAV goes on as RF64)
+    if (settings.out.format == exportopts::Format::aiff && (double) (measures ? length : expected) * channels * (bits / 8) > 4.29e9)
+        return fail (TR_NOOP ("too long for AIFF: it holds 4 GB at most"));
     const auto changed = rate != source.stream->sampleRate || (channels == 1 && source.stream->channels > 1) || std::abs (gain - 1.0) > 1.0e-9 || fade > 0;
     const auto fewer = bits > 0 && bits < 32 && (source.stream->bits == 0 || source.stream->bits > bits);
-    auto sink = openSink (temp, state, settings, rate, channels, bits, settings.out.dither != exportopts::DitherMode::none && (changed || fewer));
+    auto sink = openSink (temp, state, settings, rate, channels, bits, settings.out.dither != exportopts::DitherMode::none && (changed || fewer), tags);
     if (sink == nullptr)
         return fail (state->failed ? state->reason : juce::String (TR_NOOP ("the format can't hold this sample rate or number of channels")));
     std::int64_t at = 0, written = 0;
@@ -696,11 +1016,25 @@ Result convertFile (const juce::File& file, const std::function<juce::File()>& n
     if (written == 0)
         return sink.reset(), fail (TR_NOOP ("there is no sound in the file"));
     const auto ok = sink->finish();
-    sink.reset(); // (closes the file, its last bytes on the disk)
+    // (only for a float file: loud MP3s go a little over all the time, and nobody can do anything about it)
+    if (sink->clipped && source.stream->floating && r.note.isEmpty())
+        r.note = TR_NOOP ("louder than the format can hold: its peaks are cut");
+    sink.reset(); // (closes the file)
     if (state->failed || ! ok)
         return fail (state->failed ? state->reason : juce::String (TR_NOOP ("the file could not be written")));
+    if (settings.out.format == exportopts::Format::wav || settings.out.format == exportopts::Format::aiff)
+    {
+        audiotags::moveTo (tags, first, source.stream->sampleRate, rate, written);
+        const auto chunks = settings.out.format == exportopts::Format::wav ? audiotags::wavChunks (tags, rate) : audiotags::aiffChunks (tags);
+        if (! appendChunks (temp, chunks, state))
+            return fail (state->failed ? state->reason : juce::String (TR_NOOP ("the file could not be written")));
+    }
     if (cancelled())
         return cancel();
+    if (settings.out.format == exportopts::Format::aac)
+        state->end = temp.getSize(); // (the system's encoder wrote the file)
+    if (! NewFile::onDisk (temp, *state))
+        return fail (state->reason);
     if (source.cut || source.stream->damaged)
         r.note = TR_NOOP ("the source is damaged or cut short: what could be read is there");
 
