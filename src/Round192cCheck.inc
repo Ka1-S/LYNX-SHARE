@@ -1962,8 +1962,11 @@
         };
         const auto sound = [&engine] {
             juce::MemoryBlock data;
+            AudioEngine player (false); // (a new one each time: Braid's random source runs on within one)
+            player.setSong (engine.getSong());
+            player.dispatchPendingMessages();
             if (std::unique_ptr<juce::AudioFormatWriter> writer { juce::WavAudioFormat().createWriterFor (new juce::MemoryOutputStream (data, false), 48000.0, 2, 32, {}, 0) })
-                engine.renderOffline (1.0, 48000.0, writer.get());
+                player.renderOffline (1.0, 48000.0, writer.get());
             return data;
         };
         const auto page = [] (juce::Component& root) {
@@ -2011,8 +2014,10 @@
                     (void) frame->createComponentSnapshot (frame->getLocalBounds());
                 }
             engine.dispatchPendingMessages();
-            if (stored() != before || sound() != heard || heard.getSize() < 100000)
-                changed.add (juce::String ((int) i));
+            if (stored() != before)
+                changed.add (juce::String ((int) i) + " stored");
+            if (sound() != heard || heard.getSize() < 100000)
+                changed.add (juce::String ((int) i) + " sound");
         }
         check ("15 Braid: " + juce::String ((int) patches.size()) + " states are stored and sound the same, bit by bit, after a look at every page", changed.isEmpty(), changed.joinIntoString (", "));
 
@@ -2042,8 +2047,8 @@
                 continue;
             ++drawn;
             const auto* info = modelparams::find (InstrumentKind::braid, index);
-            const auto was = stored()[(std::size_t) index];
-            const auto steps = engine.getUndoStepCount();
+            const auto all = stored();
+            const auto was = all[(std::size_t) index];
             const auto now = juce::Time::getCurrentTime();
             const juce::MouseEvent e (source, at, juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, p, p, now, at, now, 1, false);
             float want = was;
@@ -2062,10 +2067,10 @@
             }
             engine.dispatchPendingMessages();
             const auto is = stored()[(std::size_t) index];
-            const bool oneStep = engine.getUndoStepCount() == steps + 1;
             engine.undo();
             engine.dispatchPendingMessages();
-            if (std::abs (is - want) > 1.0e-4f || ! oneStep || stored()[(std::size_t) index] != was)
+            const bool oneStep = stored() == all;
+            if (std::abs (is - want) > 1.0e-4f || ! oneStep)
                 wrong.add (name + " " + juce::String (was) + " to " + juce::String (is) + " (" + juce::String (want) + ")" + (oneStep ? "" : ", not one step"));
         }
         check ("15 Braid: all " + juce::String (b::paramCount) + " parameters have their control on the page", away.isEmpty(), away.joinIntoString (", "));

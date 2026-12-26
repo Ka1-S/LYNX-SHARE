@@ -1313,7 +1313,7 @@ public:
             pageStyle = flKeys ? skin::Style::hardware : boobass || transistorBass ? skin::Style::vivid : skin::Style::neon;
             // round 190sy (coordinator review): LYNX's own drums are drawn in LYNX's own look: the default Glow kit's knobs
             // on a neutral dark panel (panelAccent / panelStyle), red only on the value arcs and the lit hit pad
-            if (lynxDrum)
+            if (lynxDrum || braid) // (round 192c: Braid too)
                 pageStyle = skin::Style::glow;
             pageArt = skin::artForInstrument (def.instrument);
             if (pageArt != skin::Art::none)
@@ -1718,7 +1718,11 @@ public:
             return;
         for (auto& k : knobs)
             if (const auto* item = itemFor (k->getName()); item != nullptr && (item->type == plugui::Item::knob || item->type == plugui::Item::vslider || item->type == plugui::Item::hslider))
+            {
                 k->setVisible (conditionHolds (*item));
+                if (item->idleParam != nullptr || item->idle2Param != nullptr)
+                    k->setAlpha (idleNow (*item) ? theme::colour::disabledAlpha : 1.0f);
+            }
     }
 
     // --- FL's arrangement ------------------------------------------------------------------------------
@@ -2204,12 +2208,12 @@ public:
     juce::Colour pageAccent() const { return themedNow() ? skin::artAccent (pageArt) : accent.get(); }
     // the panel's own tint (canvas, sections): the page's accent, or for LYNX's drums a neutral grey, so the red is the
     // accent of the values only (round 190sy)
-    juce::Colour panelAccent() const { return lynxDrum ? juce::Colour (0xff5b606b) : pageAccent(); }
+    juce::Colour panelAccent() const { return lynxDrum || braid ? juce::Colour (0xff5b606b) : pageAccent(); }
     // the style the panel (sections, captions) is drawn in: the page's, but LYNX's drums keep Neon's flat sections in
     // the neutral grey (Glow's gradient sections cost +50 % a page paint; their knobs stay Glow's), round 190sy
     skin::Style panelStyle() const
     {
-        return lynxDrum ? skin::Style::neon : pageStyle;
+        return lynxDrum || braid ? skin::Style::neon : pageStyle;
     }
 
     // where the art's moving part lives: next to the plugin's big name (Toxic's trefoil, Sytrus's figure, 3x Osc's
@@ -2299,7 +2303,8 @@ public:
             // up to ~26 units past an item's sides)
             if (! g.clipRegionIntersects (r.expanded (32.0f * f, 8.0f * f).getSmallestIntegerContainer()))
                 continue;
-            const auto dimmed = (item.style & plugui::dim) != 0;
+            const auto quiet = idleNow (item); // round 192c
+            const auto dimmed = quiet || (item.style & plugui::dim) != 0;
             auto* k = knobFor (item.param);
             switch (item.type)
             {
@@ -2341,7 +2346,7 @@ public:
                         if (item.label != nullptr && (item.style & plugui::noCaption) == 0)
                             caption (item.label, box.removeFromTop (12.0f * f), dimmed, juce::Justification::centredLeft);
                         skin::valuePlate (g, box, radius::sm * f);
-                        g.setColour (colour::textPrimary);
+                        g.setColour (quiet ? colour::textDisabled : colour::textPrimary);
                         const auto text = choiceShown190zz (item, labels, chosen);
                         ui::drawFittingText (g, text, box.reduced (4.0f * f, 0.0f).withTrimmedRight (10.0f * f), juce::Justification::centredLeft,
                                              font (juce::jmax (8.0f, juce::jmin (11.0f * f, box.getHeight() * 0.62f)), true), 7.0f); // (round 190zp-a)
@@ -2353,7 +2358,7 @@ public:
                     if (k != nullptr)
                     {
                         skin::valuePlate (g, r, radius::sm * f);
-                        g.setColour (colour::textPrimary);
+                        g.setColour (quiet ? colour::textDisabled : colour::textPrimary);
                         ui::drawFittingText (g, k->getTextFromValue (k->getValue()), r.reduced (3.0f * f, 0.0f),
                                              (item.style & plugui::alignLeft) != 0 ? juce::Justification::centredLeft : juce::Justification::centred,
                                              font (juce::jmax (8.0f, juce::jmin (11.0f * f, r.getHeight() * 0.7f)), true), 7.0f); // (round 190zp-a)
@@ -2462,16 +2467,16 @@ public:
                         else
                         {
                             const auto dot = juce::Rectangle<float> (10.0f * f, 10.0f * f).withCentre ({ r.getX() + 6.0f * f, r.getCentreY() });
-                            if (on)
+                            if (on && ! quiet)
                             {
                                 g.setColour (accent.withAlpha (theme::alpha::fill));
                                 g.fillEllipse (dot.expanded (3.0f * f));
                             }
-                            g.setColour (on ? accent : juce::Colour (0xff0b0c0f));
+                            g.setColour (on ? accent.withMultipliedAlpha (quiet ? theme::colour::disabledAlpha : 1.0f) : juce::Colour (0xff0b0c0f));
                             g.fillEllipse (dot);
                             g.setColour (juce::Colours::white.withAlpha (on ? 0.4f : 0.08f));
                             g.drawEllipse (dot.reduced (0.5f), 1.0f);
-                            caption (item.label, roomyCaption (item, r.withTrimmedLeft (14.0f * f), juce::Justification::centredLeft), false, juce::Justification::centredLeft);
+                            caption (item.label, roomyCaption (item, r.withTrimmedLeft (14.0f * f), juce::Justification::centredLeft), quiet, juce::Justification::centredLeft);
                         }
                     }
                     break;
@@ -3237,18 +3242,6 @@ public:
     }
     void paintOverChildren (juce::Graphics& g) override
     {
-        if (braid && layout != nullptr) // round 192c: over the drawn controls and the knobs alike
-        {
-            juce::RectangleList<float> quiet;
-            for (const auto& item : layout->items)
-                if (item.type != plugui::Item::section && idleNow (item))
-                    quiet.addWithoutMerging (layoutRect (item).expanded (item.type == plugui::Item::knob ? 6.0f * layoutFactor() : 0.0f, 0.0f));
-            if (! quiet.isEmpty())
-            {
-                g.setColour (theme::colour::bg2.withAlpha (1.0f - theme::colour::disabledAlpha));
-                g.fillRectList (quiet);
-            }
-        }
         if (dropHighlight)
         {
             g.setColour (theme::colour::accent);
