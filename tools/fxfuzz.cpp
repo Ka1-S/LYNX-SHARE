@@ -29,6 +29,7 @@
 #include "core/Effects.h"
 #include "core/FlEffects.h"
 #include "core/FlpImport.h"
+#include "core/KiloheartsDsp.h"
 #include "core/PluginLayout.h"
 #include "core/StateParams.h"
 #include "flp/Flp.h"
@@ -312,7 +313,7 @@ void fuzzDir (const std::filesystem::path& dir)
 int main (int argc, char** argv)
 {
     std::vector<std::string> dirs;
-    bool kinds = true;
+    bool kinds = true, laws = false;
     int only = -1, shard = 1, shards = 1;
     for (int i = 1; i < argc; ++i)
     {
@@ -323,6 +324,7 @@ int main (int argc, char** argv)
         else if (a == "--no-kinds") kinds = false;
         else if (a == "--verbose") verbose = true;
         else if (a == "--low-rates") lowRates = true;
+        else if (a == "--laws") laws = true;
         else if (a == "--rates" && i + 1 < argc)
         {
             if (rates = rateList (argv[++i]); rates.empty())
@@ -377,6 +379,21 @@ int main (int argc, char** argv)
             fuzzSlot (lynx::makeEffectSlot (kind), lynx::effectInfo (kind).name);
             ++kindsDone;
         }
+
+    // --laws: the Effector's Kilohearts laws (core/KiloheartsDsp.h), which no knob of the slot reaches
+    if (laws)
+        for (int law = 1; law <= (int) lynx::khsdsp::Law::clipper; ++law)
+            for (int k = 0; k < 4; ++k)
+            {
+                auto slot = lynx::makeEffectSlot (lynx::EffectKind::effector);
+                slot.params[(std::size_t) lynx::khsdsp::lawParam] = lynx::khsdsp::lawValue ((lynx::khsdsp::Law) law);
+                for (int p = lynx::khsdsp::valueParam; p < std::min (lynx::khsdsp::lastParam, lynx::maxEffectParams); ++p)
+                    slot.params[(std::size_t) p] = k < 2 ? (float) k : uni();
+                const auto name = "Kilohearts law " + std::to_string (law) + ", values " + (k == 0 ? "0" : k == 1 ? "1" : "random");
+                std::printf ("%s\n", name.c_str());
+                std::fflush (stdout);
+                fuzzSlot (slot, name);
+            }
 
     for (const auto& d : dirs)
         fuzzDir (d);
