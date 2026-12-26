@@ -620,6 +620,10 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "core/SliceExtras.h" // round 190st (#339, #340: src/AudioEdit190stShot.inc)
 #include "core/StretchGrip.h" // round 190st (#291: src/AudioEdit190stShot.inc)
 #include "core/ArrowKeys.h" // round 190tb (src/Details190tbCheck.inc)
+#include "core/WindowTitle.h" // round 193b (#566)
+#if __has_include("core/IoMarks.h")
+ #include "core/IoMarks.h" // round 193b (#559: src/Round193bCheck.inc)
+#endif
 
 #include <algorithm>
 #include <set> // (round 190jf: --dawprojcheck190jf)
@@ -49219,6 +49223,8 @@ private:
             startupTrace.mark ("  window: its desktop window (native title bar), icon");
             content = new lynx::MainComponent (engine);
             setContentOwned (content, true);
+            if (lynx::windowtitle::versionShown) // (issue #566, round 193b: from the first moment)
+                content->refreshWindowTitle();
             startupTrace.mark ("  window: content set");
             setResizable (true, true);
             setResizeLimits (800, 400, 10000, 10000);
