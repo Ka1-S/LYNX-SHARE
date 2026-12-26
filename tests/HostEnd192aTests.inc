@@ -309,13 +309,13 @@ struct Midi192a
     std::uint8_t size = 0, bytes[3] {};
 };
 // what `room` events a block give back at a time, as hex bytes: "c0 05 b0 07 64"
-std::string missed192a (std::initializer_list<std::initializer_list<int>> events, int room = 512, int blocks = 1)
+std::string missed192a (std::initializer_list<std::initializer_list<int>> events, int room = 512, int blocks = 1, bool keys = false)
 {
     lynx::MissedMidi m;
     for (const auto& e : events)
     {
         std::vector<std::uint8_t> bytes (e.begin(), e.end());
-        m.keep (bytes.data(), (int) bytes.size());
+        m.keep (bytes.data(), (int) bytes.size(), keys);
     }
     std::string out;
     for (int b = 0; b < blocks; ++b)
@@ -356,6 +356,15 @@ TEST (host192a_a_late_plugin_hears_them_in_the_order_they_came)
     // a key let go of under the pedal is held by the pedal
     CHECK (missed192a ({ { 0xb0, 64, 127 }, { 0x80, 60, 0 } }) == "b0 40 7f 80 3c 40");
     CHECK (missed192a ({ { 0x90, 60, 0 }, { 0xe1, 1, 64 }, { 0xd0, 3 } }) == "80 3c 40 d0 03 e1 01 40");
+}
+
+TEST (host192a_a_key_held_since_a_set_up_sounds_after_it)
+{
+    const auto during = [] (std::initializer_list<std::initializer_list<int>> events) { return missed192a (events, 512, 1, true); };
+    CHECK (during ({ { 0x90, 60, 100 } }) == "90 3c 64");
+    CHECK (during ({ { 0x90, 60, 100 }, { 0x80, 60, 0 } }) == "80 3c 40"); // (let go of meanwhile: it does not sound late)
+    CHECK (during ({ { 0x80, 60, 0 }, { 0x91, 60, 1 }, { 0x91, 62, 127 } }) == "80 3c 40 91 3c 01 91 3e 7f");
+    CHECK (during ({ { 0x90, 60, 100 }, { 0xb0, 123, 0 } }) == "90 3c 64 b0 7b 00"); // (all notes off came after it)
 }
 
 TEST (host192a_what_does_not_fit_a_block_comes_with_the_next)

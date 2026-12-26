@@ -1944,7 +1944,7 @@ public:
                 session->markDead (false);
             if (session->isDead() || session->setUpPending())
             {
-                keepMissed (midi);
+                keepMissed (midi, true);
                 buffer.clear();
                 midi.clear();
                 wasSetUp = true;
@@ -2043,10 +2043,10 @@ public:
     }
 
 private:
-    void keepMissed (const juce::MidiBuffer& midi) noexcept
+    void keepMissed (const juce::MidiBuffer& midi, bool keys = false) noexcept
     {
         for (const auto m : midi)
-            missed.keep (m.data, m.numBytes);
+            missed.keep (m.data, m.numBytes, keys);
     }
     lynx::MissedMidi missed; // (round 191p: of the blocks a late child missed; audio thread only)
     std::atomic<int> pendingReset { 0 };

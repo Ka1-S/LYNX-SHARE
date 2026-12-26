@@ -14,11 +14,12 @@ namespace lynx
 // Round 192a: also the last program change and the last channel pressure; and per channel in the order they came last: a
 // program takes back what the controllers before it set and not what came after, a registered parameter's number comes before
 // its value, a key let go of under the pedal is held by it. The one thing that is given twice is a bank select that came
-// again after the program: the program goes to the bank it was sent for.
+// again after the program: the program goes to the bank it was sent for. While a plugin is set up (`keys`) a key pressed is
+// kept too, unless it was let go of again: a note held for eight bars would be silent for all of them.
 class MissedMidi
 {
 public:
-    void keep (const std::uint8_t* data, int size) noexcept
+    void keep (const std::uint8_t* data, int size, bool keys = false) noexcept
     {
         if (size < 2)
             return;
@@ -36,6 +37,8 @@ public:
             return;
         else if (const auto b = (std::size_t) (data[2] & 0x7f); what == 0x80 || (what == 0x90 && b == 0))
             set (c, off + a, 0x40);
+        else if (what == 0x90 && keys)
+            set (c, off + a, pressed | b);
         else if (what == 0xb0)
         {
             if ((a == 0 || a == 32) && c.at[a] != 0 && c.at[a] < c.at[program])
@@ -87,7 +90,7 @@ public:
                 if (! (i == program    ? put (0xc0 | ch, v, -1)
                        : i == pressure ? put (0xd0 | ch, v, -1)
                        : i == wheel    ? put (0xe0 | ch, v & 0x7f, (int) (v >> 7))
-                       : i >= off      ? put (0x80 | ch, i - off, (int) v)
+                       : i >= off      ? put ((v & pressed ? 0x90 : 0x80) | ch, i - off, (int) (v & 0x7f))
                                        : put (0xb0 | ch, i, (int) v)))
                     return n;
                 c.at[i] = 0;
@@ -99,6 +102,7 @@ public:
 
 private:
     static constexpr std::size_t off = 128, program = 256, pressure = 257, wheel = 258, kinds = 259; // (below `off`: the controllers)
+    static constexpr std::size_t pressed = 0x100;
     struct Channel
     {
         std::array<std::uint32_t, kinds> at {}; // when it came last (1, 2, 3...; 0: not since the last give)
