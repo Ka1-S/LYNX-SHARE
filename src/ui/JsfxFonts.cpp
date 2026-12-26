@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <initializer_list>
 #include <map>
 #include <mutex>
 #include <vector>
@@ -19,7 +18,7 @@ namespace
 // a font as wide as theirs keeps the text inside its box. The first installed one of a row's list wins.
 struct Family
 {
-    std::initializer_list<const char*> asked, instead;
+    std::vector<const char*> asked, instead; // (not initializer_lists: those dangle once the table is made)
 };
 const std::vector<Family>& families()
 {

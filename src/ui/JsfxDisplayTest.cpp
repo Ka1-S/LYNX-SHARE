@@ -412,6 +412,147 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
 }
 } // namespace
 
+namespace
+{
+void tone (juce::AudioBuffer<float>& buffer, double& phase)
+{
+    for (int k = 0; k < buffer.getNumSamples(); ++k, phase += 0.05)
+        buffer.setSample (0, k, 0.4f * (float) std::sin (phase)), buffer.setSample (1, k, 0.3f * (float) std::sin (phase * 0.31));
+}
+
+// memory (MB) and threads of this process (Linux; 0 elsewhere)
+std::pair<int, int> usage()
+{
+    juce::StringArray lines;
+    lines.addLines (juce::File ("/proc/self/status").loadFileAsString());
+    auto megabytes = 0, threads = 0;
+    for (const auto& l : lines)
+    {
+        if (l.startsWith ("RssAnon:")) megabytes = l.retainCharacters ("0123456789").getIntValue() / 1024;
+        if (l.startsWith ("Threads:")) threads = l.retainCharacters ("0123456789").getIntValue();
+    }
+    return { megabytes, threads };
+}
+
+juce::StringArray openings (const juce::StringArray& files)
+{
+    juce::StringArray out;
+    juce::Random random (193);
+    for (int round = 0; round < 3; ++round)
+    {
+        auto opened = 0, slowest = 0;
+        juce::String slowestName;
+        for (const auto& f : files)
+        {
+            try
+            {
+                auto s = load (juce::File (f), nullptr);
+                double phase = 0;
+                for (int k = 0; k < 2; ++k)
+                {
+                    s.open (k == 0 ? 1.0f : 1.5f);
+                    ++opened;
+                    for (int step = random.nextInt (4); step >= 0; --step)
+                    {
+                        juce::AudioBuffer<float> buffer (2, 256);
+                        juce::MidiBuffer midi;
+                        tone (buffer, phase);
+                        s.plugin->processBlock (buffer, midi);
+                        if (s.display != nullptr)
+                            s.display->pumpForTest();
+                        juce::Thread::sleep (random.nextInt (12));
+                        if (random.nextBool())
+                            jsfxPanelShowDisplay (*s.panel, random.nextBool());
+                        if (random.nextInt (4) == 0)
+                            s.panel->setSize (300 + random.nextInt (900), 200 + random.nextInt (600));
+                    }
+                    const auto start = juce::Time::getMillisecondCounterHiRes();
+                    s.close();
+                    if (const auto ms = (int) (juce::Time::getMillisecondCounterHiRes() - start); ms > slowest)
+                        slowest = ms, slowestName = juce::File (f).getFileName();
+                }
+            }
+            catch (const std::exception& e)
+            {
+                if (round == 0)
+                    out.add (juce::File (f).getFileName() + "\t" + juce::String::fromUTF8 (e.what()));
+            }
+        }
+        const auto [megabytes, threads] = usage();
+        out.add ("round " + juce::String (round + 1) + ": " + juce::String (opened) + " openings, then " + juce::String (megabytes) + " MB and " + juce::String (threads)
+                 + " threads; the slowest closing " + juce::String (slowest) + " ms (" + slowestName + ")");
+    }
+    return out;
+}
+
+juce::StringArray audioBeside (const juce::StringArray& files)
+{
+    juce::StringArray out;
+    std::vector<Script> scripts;
+    for (const auto& f : files)
+        scripts.push_back (load (juce::File (f), nullptr));
+    struct Sound final : juce::Thread
+    {
+        explicit Sound (std::vector<Script>& all) : Thread ("test sound"), scripts (all) {}
+        void run() override
+        {
+            constexpr auto period = 128.0 / 48.0; // ms
+            double phase = 0;
+            auto next = juce::Time::getMillisecondCounterHiRes();
+            while (! threadShouldExit())
+            {
+                const auto start = juce::Time::getMillisecondCounterHiRes();
+                for (auto& s : scripts)
+                {
+                    juce::AudioBuffer<float> buffer (2, 128);
+                    juce::MidiBuffer midi;
+                    tone (buffer, phase);
+                    s.plugin->processBlock (buffer, midi);
+                }
+                times.push_back (juce::Time::getMillisecondCounterHiRes() - start);
+                next = juce::jmax (next + period, start);
+                const auto left = next - juce::Time::getMillisecondCounterHiRes();
+                if (left > 0.2)
+                    wait (left);
+            }
+        }
+        std::vector<Script>& scripts;
+        std::vector<double> times;
+    };
+    for (const auto shown : { false, true, false, true })
+    {
+        if (shown)
+            for (auto& s : scripts)
+                s.open();
+        const auto from = juce::Time::getMillisecondCounter();
+        Sound sound (scripts);
+        sound.times.reserve (20000);
+        sound.startThread (juce::Thread::Priority::highest);
+        while (juce::Time::getMillisecondCounter() - from < 10000)
+        {
+            for (auto& s : scripts)
+                if (s.display != nullptr)
+                    s.display->pumpForTest();
+            juce::Thread::sleep (5);
+        }
+        sound.stopThread (5000);
+        auto& t = sound.times;
+        std::sort (t.begin(), t.end());
+        const auto late = std::count_if (t.begin(), t.end(), [] (double ms) { return ms > 128.0 / 48.0; });
+        juce::String line = juce::String (shown ? "with displays" : "without displays") + ": " + juce::String ((int) t.size()) + " blocks of 128, median "
+                            + juce::String (t[t.size() / 2], 3) + " ms, 99.9 % " + juce::String (t[t.size() * 999 / 1000], 3) + " ms, longest " + juce::String (t.back(), 3)
+                            + " ms, over 2.67 ms: " + juce::String ((int) late);
+        for (auto& s : scripts)
+            if (s.display != nullptr)
+                line += "; " + s.plugin->getName() + " " + juce::String (s.display->status().frames / 10.0, 1) + " frames a second";
+        out.add (line);
+        for (auto& s : scripts)
+            s.close();
+    }
+    return out;
+}
+} // namespace
+
 juce::StringArray jsfxDisplayShots (const juce::File& list, const juce::File& folder)
 {
     juce::StringArray lines, out;
@@ -419,6 +560,14 @@ juce::StringArray jsfxDisplayShots (const juce::File& list, const juce::File& fo
     if (lines.size() < 2)
         return out;
     jsfx::setUserFolders ({ lines[0] });
+    const auto mode = juce::SystemStats::getEnvironmentVariable ("LYNX_JSFX_SHOT_MODE", {});
+    if (mode == "openings" || mode == "audio")
+    {
+        lines.remove (0);
+        lines.removeEmptyStrings();
+        return mode == "audio" ? audioBeside (lines) : openings (lines);
+    }
+    const auto sweep = mode == "sweep";
     for (int i = 1; i < lines.size(); ++i)
     {
         if (lines[i].trim().isEmpty())
@@ -430,15 +579,16 @@ juce::StringArray jsfxDisplayShots (const juce::File& list, const juce::File& fo
             auto s = load (file, nullptr);
             for (const auto scale : { 1.0f, 1.5f, 2.0f })
             {
+                if (sweep && scale != 1.0f)
+                    break;
                 s.open (scale);
                 std::vector<double> times;
                 auto phase = 0.0;
                 juce::MidiBuffer midi;
-                for (int b = 0; b < 100 && s.display != nullptr; ++b)
+                for (int b = 0; b < (sweep ? 25 : 100) && s.display != nullptr; ++b)
                 {
                     juce::AudioBuffer<float> buffer (2, 256);
-                    for (int k = 0; k < 256; ++k, phase += 0.05)
-                        buffer.setSample (0, k, 0.4f * (float) std::sin (phase)), buffer.setSample (1, k, 0.3f * (float) std::sin (phase * 0.31));
+                    tone (buffer, phase);
                     s.plugin->processBlock (buffer, midi);
                     midi.clear();
                     s.display->pumpForTest();

@@ -12,5 +12,8 @@ juce::String jsfxDisplayTest (const juce::File& folder); // "OK ..." or "ERROR .
 // LYNX --jsfxshots <folder> with LYNX_JSFX_SHOT_LIST=<text file>: the plugin window's content of every script named there (a
 // path a line; the first line is the folder they lie in, added to the JSFX folders of this profile: use one of its own), at
 // 100, 150 and 200 %, after a second of a test tone. Returns a line per script: its display's size and its frame times.
+// LYNX_JSFX_SHOT_MODE=sweep: 100 % only, a quarter of a second each; =openings: no pictures, every script opened, switched to
+// its sliders and closed at random moments, three rounds, with the memory and the threads after each; =audio: no pictures, the
+// time of 128-sample blocks of the listed scripts together, on a thread of its own, without and with their displays.
 juce::StringArray jsfxDisplayShots (const juce::File& list, const juce::File& folder);
 } // namespace lynx
