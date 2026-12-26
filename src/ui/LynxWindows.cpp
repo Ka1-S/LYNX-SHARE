@@ -5,6 +5,8 @@
 #include <juce_events/juce_events.h>
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 
 #include "platform/CrashGuard.h"
 #include "platform/Paths.h"
@@ -233,7 +235,31 @@ void writeEntry (const Entry& e)
     // exists after the attempt, whoever made it, takes the entry.)
     const auto dir = folder();
     if (dir.createDirectory().wasOk() || dir.isDirectory())
-        safewrite::replaceWithText (entryFile (e.pid), juce::JSON::toString (toVar (e)));
+    {
+        // (round 192b: whole and in place when this returns, the other windows read it on the message that follows, but not
+        // synced to the disk: it says nothing once this process is gone, and the sync held the message thread at every start
+        // and every change of the project. A torn file after a power cut has no pid and is passed over, see others())
+        const auto path = [] (const juce::File& f) {
+           #if JUCE_WINDOWS
+            return std::filesystem::path (f.getFullPathName().toWideCharPointer());
+           #else
+            return std::filesystem::path (f.getFullPathName().toStdString());
+           #endif
+        };
+        const auto to = path (entryFile (e.pid)), part = path (dir.getChildFile ("." + juce::String (e.pid) + ".tmp"));
+        const auto text = juce::JSON::toString (toVar (e)).toStdString();
+        std::error_code error;
+        std::ofstream out (part, std::ios::binary | std::ios::trunc);
+        out.write (text.data(), (std::streamsize) text.size());
+        out.close();
+        if (! out.fail())
+            std::filesystem::rename (part, to, error);
+        if (out.fail() || error)
+        {
+            std::filesystem::remove (part, error);
+            safewrite::replaceWithText (entryFile (e.pid), juce::String::fromUTF8 (text.data(), (int) text.size())); // (as before)
+        }
+    }
 }
 
 bool deliverTo (const Entry& e, const juce::String& line)
@@ -393,16 +419,16 @@ void broadcast (const juce::String& verb, const juce::String& argument)
 bool handOffEnabled()
 {
     const auto f = platform::settingsFolder().getChildFile ("open-in-running.txt");
-    return ! f.existsAsFile() || f.loadFileAsString().trim() != "0";
+    return ! safewrite::existsLatest (f) || safewrite::loadTextLatest (f).trim() != "0";
 }
 
 void setHandOffEnabled (bool on)
 {
     const auto f = platform::settingsFolder().getChildFile ("open-in-running.txt");
     if (on)
-        f.deleteFile(); // (the default)
+        safewrite::removeSetting (f); // (the default)
     else
-        f.replaceWithText ("0\n");
+        safewrite::saveSetting (f, "0\n");
 }
 
 bool handOff (const juce::File& file)
