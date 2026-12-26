@@ -2883,22 +2883,21 @@ void PlaylistComponent::addToolbarOverflow (juce::PopupMenu& menu)
                           });
         menu.addSubMenu (name, list);
     };
-    const auto button = [this, &menu] (IconButton& b, const char* id) {
-        if (const auto* action = keys::findAction (id); action != nullptr && ! b.isVisible())
-            menu.addItem (tr (action->description), true, b.getToggleState(), [safe = juce::Component::SafePointer<IconButton> (&b)] {
+    const auto button = [&menu] (IconButton& b, const juce::String& text) { // (the tick says on or off)
+        if (! b.isVisible())
+            menu.addItem (text, true, b.getToggleState(), [safe = juce::Component::SafePointer<IconButton> (&b)] {
                 if (safe != nullptr && safe->onClick != nullptr)
                     safe->onClick();
             });
-        juce::ignoreUnused (this);
     };
     if (! arrangementBox.isVisible())
         choices (arrangementBox, tr ("Arrangement"));
     if (! snapBox.isVisible())
         choices (snapBox, tr ("Snap"));
-    button (followButton, "playlist.follow");
-    button (stretchButton, "playlist.stretchMode");
+    button (followButton, tr ("Follow the playhead (auto scrolling)"));
+    button (stretchButton, tr ("Stretch audio when resizing audio clips"));
     if (pointerclick::buttonShown && ! simpleHeaders)
-        button (pointerButton, "playlist.pointerClick");
+        button (pointerButton, tr ("Click on an empty spot selects and moves the song position (pointer click)"));
 }
 
 void PlaylistComponent::resized()
