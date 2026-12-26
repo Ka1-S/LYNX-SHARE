@@ -5,6 +5,7 @@
 #include "platform/Paths.h"
 
 #include "core/Preferences.h"
+#include "core/SerialJobs.h"
 #include "core/Templates.h"
 #include "engine/AudioEngine.h" // round 190yw: flStudioAccess (FL's installed templates)
 #include "engine/ProjectFile.h"
@@ -15,8 +16,10 @@
 #include "ui/ToolWindow.h"
 
 #include <algorithm>
+#include <atomic>
 #include <functional>
 #include <map>
+#include <mutex>
 
 #include "core/LayoutStyle.h" // (round 190zp-B)
 #include <utility>
@@ -77,6 +80,7 @@ TemplateImporter& templateImporter()
 
 // The template files under `folder` ('/'-separated paths relative to it, core/Templates.h isTemplateFile), sorted as the
 // user's templates always were (by name, natural order; a template in a subfolder by its whole path).
+std::atomic<bool> leavingTemplates { false }; // (round 192b: at exit a long read ends early)
 std::vector<std::string> templatePathsIn (const juce::File& folder)
 {
     std::vector<std::string> paths;
@@ -89,7 +93,7 @@ std::vector<std::string> templatePathsIn (const juce::File& folder)
             if (isTemplateFile (path))
                 paths.push_back (path);
         }
-        if (depth >= 4 || paths.size() >= 2000) // (FL's own go 2 deep; a templates folder chosen far too high stays quick)
+        if (depth >= 4 || paths.size() >= 2000 || leavingTemplates.load()) // (FL's own go 2 deep; a templates folder chosen far too high stays quick)
             return;
         for (const auto& sub : dir.findChildFiles (juce::File::findDirectories, false))
             if (! sub.getFileName().startsWithChar ('.') && ! sub.isSymbolicLink())
@@ -102,30 +106,6 @@ std::vector<std::string> templatePathsIn (const juce::File& folder)
     return paths;
 }
 
-// FL's installed templates never change while LYNX runs: listed once (and their .nfo read once), again only when the
-// FL folder changes (Settings › Files › FL Studio folder)
-struct FlTemplates
-{
-    juce::File folder;
-    bool listed = false;
-    std::vector<std::string> paths;
-    std::map<std::string, TemplateNfo> nfo;
-};
-
-FlTemplates& flTemplates()
-{
-    static FlTemplates cache;
-    const auto folder = flStudioTemplatesFolder();
-    if (! cache.listed || cache.folder != folder)
-    {
-        cache = {};
-        cache.folder = folder;
-        cache.listed = true;
-        cache.paths = templatePathsIn (folder);
-    }
-    return cache;
-}
-
 TemplateNfo readTemplateNfo (const juce::File& nfoFile)
 {
     juce::MemoryBlock data;
@@ -134,11 +114,109 @@ TemplateNfo readTemplateNfo (const juce::File& nfoFile)
     return parseTemplateNfo (std::string (static_cast<const char*> (data.getData()), data.getSize()));
 }
 
+
 juce::File fileUnder (const juce::File& folder, const std::string& relativePath)
 {
     if (folder == juce::File() || ! isSafeTemplatePath (relativePath))
         return {};
     return folder.getChildFile (lynx::utf8text::toJuce (relativePath).replaceCharacter ('/', juce::File::getSeparatorChar()));
+}
+
+// Round 192b: the templates and their .nfo texts as last read. The disk (a templates folder on a share, FL's own disk) is
+// only asked on a thread of its own; the File menu, the search palette, Settings, the New project window and the start page
+// list what is known here. Kept in the settings folder between starts, so the first list of a start is there at once.
+struct KnownTemplates
+{
+    std::vector<std::pair<std::string, TemplateNfo>> user, fl; // (path under its folder, its .nfo)
+    juce::String flFolder;                                     // the folder `fl` was read from
+
+    const std::vector<std::pair<std::string, TemplateNfo>>& of (TemplateChoice::Kind kind) const { return kind == TemplateChoice::Kind::flStudio ? fl : user; }
+
+    juce::String toText() const
+    {
+        const auto clean = [] (const std::string& t) { return lynx::utf8text::toJuce (t).replaceCharacters ("\t\r\n", "   "); };
+        juce::String text ("LYNX templates 1\n");
+        text << "folder\t" << flFolder << "\n";
+        for (const auto* list : { &user, &fl })
+            for (const auto& [path, nfo] : *list)
+                text << (list == &user ? "user\t" : "fl\t") << clean (path) << "\t" << clean (nfo.title) << "\t" << clean (nfo.description) << "\n";
+        return text;
+    }
+    static KnownTemplates parse (const juce::String& text)
+    {
+        KnownTemplates k;
+        juce::StringArray lines;
+        lines.addLines (text);
+        for (const auto& line : lines)
+        {
+            const auto cells = juce::StringArray::fromTokens (line, "\t", {});
+            if (cells.size() == 2 && cells[0] == "folder")
+                k.flFolder = cells[1];
+            else if (cells.size() == 4 && (cells[0] == "user" || cells[0] == "fl"))
+            {
+                TemplateNfo nfo;
+                nfo.title = cells[2].toStdString();
+                nfo.description = cells[3].toStdString();
+                (cells[0] == "user" ? k.user : k.fl).push_back ({ cells[1].toStdString(), std::move (nfo) });
+            }
+        }
+        return k;
+    }
+};
+
+struct TemplateReader
+{
+    ~TemplateReader() { leavingTemplates = true; }
+
+    KnownTemplates known;                 // message thread
+    juce::String knownText;               // (its text: what a new answer is compared with)
+    bool kept = false;                    // the app: remembered between starts
+    bool reading = false, again = false;  // message thread
+    juce::ChangeBroadcaster changed;
+    std::mutex lock;                      // guards `answers`
+    std::vector<KnownTemplates> answers;  // (the last one of a read: `last` counts)
+    std::atomic<int> finished { 0 };
+    int taken = 0, version = 0;
+    SerialJobs jobs;                      // (last: gone first)
+};
+TemplateReader& templateReader()
+{
+    static TemplateReader r;
+    return r;
+}
+juce::File knownTemplatesFile() { return lynx::platform::settingsFile ("templates-known.txt"); }
+
+void takeTemplateAnswers()
+{
+    auto& r = templateReader();
+    std::vector<KnownTemplates> answers;
+    {
+        const std::lock_guard<std::mutex> l (r.lock);
+        answers.swap (r.answers);
+    }
+    if (! answers.empty())
+        if (const auto text = answers.back().toText(); text != r.knownText)
+        {
+            r.known = std::move (answers.back());
+            r.knownText = text;
+            ++r.version;
+            r.changed.sendSynchronousChangeMessage();
+        }
+    if (const auto finished = r.finished.load(); finished != r.taken)
+    {
+        r.taken = finished;
+        r.reading = false;
+        if (std::exchange (r.again, false))
+            refreshTemplates();
+    }
+}
+
+std::vector<std::pair<std::string, TemplateNfo>> readTemplatesIn (const juce::File& folder)
+{
+    std::vector<std::pair<std::string, TemplateNfo>> out;
+    for (const auto& path : templatePathsIn (folder))
+        out.push_back ({ path, leavingTemplates.load() ? TemplateNfo() : readTemplateNfo (fileUnder (folder, templateNfoPath (path))) });
+    return out;
 }
 
 // A template file as a new song: a .lynx as saved, an .flp / .als (or another format File › Open reads) through its
@@ -380,9 +458,11 @@ public:
     }
 };
 
-class NewProjectPanel final : public juce::Component
+class NewProjectPanel final : public juce::Component, private juce::ChangeListener
 {
 public:
+    ~NewProjectPanel() override { templatesChanged().removeChangeListener (this); }
+
     NewProjectPanel (NewProjectCallback callback, bool persistentState)
         : onCreate (std::move (callback)),
           persistent (persistentState)
@@ -403,6 +483,8 @@ public:
         for (int i = 0; i < (int) templates.items.size(); ++i) // the default template is the one picked first (issue #123)
             if (templates.items[(std::size_t) i].choice() == templates.defaultChoice)
                 templates.selectRow (i);
+        if (persistent)
+            templatesChanged().addChangeListener (this); // (round 192b: the folder said something else than the last known list)
         templates.onPick = [this] { templateChosen(); };
         templates.onMenu = [this] (int row) { templateMenu (row); };
         templates.onActivate = [this] { createProject(); };
@@ -608,6 +690,20 @@ private:
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&templates).withMousePosition());
     }
 
+    // round 192b: the templates as the folders have them now; the row picked stays picked, the fields stay as typed
+    void changeListenerCallback (juce::ChangeBroadcaster*) override
+    {
+        const auto row = templates.getSelectedRow();
+        const auto picked = juce::isPositiveAndBelow (row, (int) templates.items.size()) ? std::optional (templates.items[(std::size_t) row]) : std::nullopt;
+        const juce::ScopedValueSetter<std::function<void()>> quiet (templates.onPick, nullptr);
+        templates.items = templateItems (false);
+        templates.updateContent();
+        for (int i = 0; picked && i < (int) templates.items.size(); ++i)
+            if (const auto& item = templates.items[(std::size_t) i]; item.choice() == picked->choice() && item.builtIn == picked->builtIn && item.kitId == picked->kitId)
+                templates.selectRow (i, true);
+        templates.repaint();
+    }
+
     void templateChosen()
     {
         const auto row = templates.getSelectedRow();
@@ -772,6 +868,7 @@ void setTemplatesFolder (const juce::String& path)
         file.deleteFile();
     else
         lynx::safewrite::replaceWithText (file, path.trim());
+    refreshTemplates(); // (round 192b)
 }
 
 juce::File userTemplatesFolder()
@@ -810,17 +907,10 @@ void setTemplateImporter (TemplateImporter importer)
 
 TemplateNfo templateNfoOf (const TemplateChoice& choice)
 {
-    if (choice.kind == TemplateChoice::Kind::flStudio)
-    {
-        auto& fl = flTemplates();
-        if (const auto known = fl.nfo.find (choice.name); known != fl.nfo.end())
-            return known->second;
-        const auto nfo = readTemplateNfo (fileUnder (fl.folder, templateNfoPath (choice.name)));
-        fl.nfo[choice.name] = nfo;
-        return nfo;
-    }
-    if (choice.kind == TemplateChoice::Kind::user)
-        return readTemplateNfo (fileUnder (userTemplatesFolder(), templateNfoPath (choice.name)));
+    if (choice.kind == TemplateChoice::Kind::flStudio || choice.kind == TemplateChoice::Kind::user) // (round 192b: as last read)
+        for (const auto& [path, nfo] : templateReader().known.of (choice.kind))
+            if (path == choice.name)
+                return nfo;
     return {};
 }
 
@@ -878,6 +968,72 @@ void setStartupProject (StartupProject choice)
     saveRemembered (r);
 }
 
+void refreshTemplates()
+{
+    auto& r = templateReader();
+    if (r.reading)
+    {
+        r.again = true; // (a file saved while a read runs is in the next one)
+        return;
+    }
+    r.reading = true;
+    // (FL's folder as LYNX's settings name it; whether it is there is asked on the reader's thread)
+    const auto data = lynx::utf8text::toJuce (flStudioAccess().roots.data);
+    const auto fl = data.isEmpty() || ! juce::File::isAbsolutePath (data) ? juce::File() : juce::File (data).getChildFile ("Templates");
+    // FL's installed templates never change while LYNX runs: read once, again only when the FL folder changes
+    static juce::String flRead ("-");
+    const auto readFl = std::exchange (flRead, fl.getFullPathName()) != fl.getFullPathName();
+    auto next = r.known;
+    r.jobs.post ([&r, next = std::move (next), fl, readFl, kept = r.kept, before = r.knownText]() mutable {
+        const auto answer = [&r] (const KnownTemplates& k) {
+            {
+                const std::lock_guard<std::mutex> l (r.lock);
+                r.answers.push_back (k);
+            }
+            juce::MessageManager::callAsync ([] { takeTemplateAnswers(); });
+        };
+        next.user = readTemplatesIn (userTemplatesFolder());
+        if (next.flFolder != fl.getFullPathName())
+            next.fl.clear();
+        next.flFolder = fl.getFullPathName();
+        if (readFl)
+        {
+            answer (next); // (the user's own do not wait for FL's)
+            next.fl = readTemplatesIn (fl);
+        }
+        if (kept && next.toText() != before && ! leavingTemplates.load())
+            safewrite::replaceWithText (knownTemplatesFile(), next.toText());
+        ++r.finished;
+        answer (next);
+    });
+}
+
+void startTemplates (bool keep)
+{
+    auto& r = templateReader();
+    if (keep && ! std::exchange (r.kept, true) && r.knownText.isEmpty())
+    {
+        r.known = KnownTemplates::parse (knownTemplatesFile().loadFileAsString());
+        r.knownText = r.known.toText();
+    }
+    refreshTemplates();
+}
+
+juce::ChangeBroadcaster& templatesChanged() { return templateReader().changed; }
+
+int templatesVersion() { return templateReader().version; }
+
+void waitForTemplates()
+{
+    auto& r = templateReader();
+    refreshTemplates();
+    do
+    {
+        r.jobs.waitIdle();
+        takeTemplateAnswers();
+    } while (r.reading);
+}
+
 std::vector<TemplateChoice> availableTemplates (bool withFlStudio)
 {
     std::vector<TemplateChoice> out;
@@ -885,10 +1041,12 @@ std::vector<TemplateChoice> availableTemplates (bool withFlStudio)
     for (const auto& name : templateNames())
         out.push_back ({ TemplateChoice::Kind::builtIn, name });
     // (round 190yw: the folder's .flp / .als files and its subfolders' templates too; its own .lynx files as before)
-    for (const auto& path : templatePathsIn (userTemplatesFolder()))
+    refreshTemplates(); // (round 192b: the list as last read, read again meanwhile)
+    const auto& known = templateReader().known;
+    for (const auto& [path, nfo] : known.user)
         out.push_back ({ TemplateChoice::Kind::user, path });
     if (withFlStudio) // (round 190yw: FL Studio's installed templates, after the user's)
-        for (const auto& path : flTemplates().paths)
+        for (const auto& [path, nfo] : known.fl)
             out.push_back ({ TemplateChoice::Kind::flStudio, path });
     return out;
 }
@@ -957,7 +1115,9 @@ bool saveUserTemplate (const Song& song, const juce::String& name, juce::String&
     }
     auto copy = song;
     clearProjectClock (copy.info); // (issue #240: a template has no date or working time of its own)
-    return ProjectFile::save (copy, folder.getChildFile (legal + ProjectFile::extension), error);
+    const auto saved = ProjectFile::save (copy, folder.getChildFile (legal + ProjectFile::extension), error);
+    refreshTemplates(); // (round 192b: the next menu lists it)
+    return saved;
 }
 
 std::string takeChosenStarterKit()

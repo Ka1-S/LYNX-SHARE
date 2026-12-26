@@ -413,38 +413,7 @@ public:
 
         // FL's Options › General › Miscellaneous › "Default template" (REA_rodada186a; issue #123)
         styleLabel (templateLabel, tr ("Default template"));
-        templateChoices = availableTemplates (true);
-        // round 190yw (J-templates): FL's combo shows "the same template menu as a popup" (REA_rodada186a): the user's
-        // templates in their folders' submenus, then FL Studio's installed templates when FL is on this computer
-        for (int i = 0; i < (int) templateChoices.size(); ++i)
-        {
-            if (i == 1)
-                templateBox.addSeparator();
-            if (templateChoices[(std::size_t) i].kind == TemplateChoice::Kind::lynxDefault || templateChoices[(std::size_t) i].kind == TemplateChoice::Kind::builtIn)
-                templateBox.addItem (i == 0 ? tr ("Default (LYNX SHARE)") : templateChoiceName (templateChoices[(std::size_t) i]), i + 1);
-        }
-        for (const auto kind : { TemplateChoice::Kind::user, TemplateChoice::Kind::flStudio })
-        {
-            if (std::none_of (templateChoices.begin(), templateChoices.end(), [kind] (const TemplateChoice& c) { return c.kind == kind; }))
-                continue;
-            templateBox.addSeparator();
-            if (kind == TemplateChoice::Kind::flStudio)
-                templateBox.addSectionHeading (tr ("FL Studio"));
-            addTemplateTree (*templateBox.getRootMenu(), templateChoices, kind, [this] (juce::PopupMenu& to, std::size_t index) {
-                to.addItem ((int) index + 1, templateChoiceName (templateChoices[index]));
-            });
-        }
-        {
-            const auto current = TemplateChoice::parse (options.defaultTemplate.toStdString());
-            auto at = std::find (templateChoices.begin(), templateChoices.end(), current);
-            if (at == templateChoices.end()) // a user template whose file is gone: shown, so it can be changed
-            {
-                templateChoices.push_back (current);
-                templateBox.addItem (tr ("{0} (not found)", { templateChoiceName (current) }), (int) templateChoices.size());
-                at = templateChoices.end() - 1;
-            }
-            templateBox.setSelectedId ((int) (at - templateChoices.begin()) + 1, juce::dontSendNotification);
-        }
+        fillTemplates();
         templateBox.setTooltip (tr ("Select default project template"));
         templateBox.onChange = [this] {
             const auto index = templateBox.getSelectedId() - 1;
@@ -1128,9 +1097,49 @@ private:
         return r.bottom();
     }
 
+    void fillTemplates()
+    {
+        templatesListed = templatesVersion();
+        templateBox.clear (juce::dontSendNotification);
+        templateChoices = availableTemplates (true);
+        // round 190yw (J-templates): FL's combo shows "the same template menu as a popup" (REA_rodada186a): the user's
+        // templates in their folders' submenus, then FL Studio's installed templates when FL is on this computer
+        for (int i = 0; i < (int) templateChoices.size(); ++i)
+        {
+            if (i == 1)
+                templateBox.addSeparator();
+            if (templateChoices[(std::size_t) i].kind == TemplateChoice::Kind::lynxDefault || templateChoices[(std::size_t) i].kind == TemplateChoice::Kind::builtIn)
+                templateBox.addItem (i == 0 ? tr ("Default (LYNX SHARE)") : templateChoiceName (templateChoices[(std::size_t) i]), i + 1);
+        }
+        for (const auto kind : { TemplateChoice::Kind::user, TemplateChoice::Kind::flStudio })
+        {
+            if (std::none_of (templateChoices.begin(), templateChoices.end(), [kind] (const TemplateChoice& c) { return c.kind == kind; }))
+                continue;
+            templateBox.addSeparator();
+            if (kind == TemplateChoice::Kind::flStudio)
+                templateBox.addSectionHeading (tr ("FL Studio"));
+            addTemplateTree (*templateBox.getRootMenu(), templateChoices, kind, [this] (juce::PopupMenu& to, std::size_t index) {
+                to.addItem ((int) index + 1, templateChoiceName (templateChoices[index]));
+            });
+        }
+        {
+            const auto current = TemplateChoice::parse (options.defaultTemplate.toStdString());
+            auto at = std::find (templateChoices.begin(), templateChoices.end(), current);
+            if (at == templateChoices.end()) // a user template whose file is gone: shown, so it can be changed
+            {
+                templateChoices.push_back (current);
+                templateBox.addItem (tr ("{0} (not found)", { templateChoiceName (current) }), (int) templateChoices.size());
+                at = templateChoices.end() - 1;
+            }
+            templateBox.setSelectedId ((int) (at - templateChoices.begin()) + 1, juce::dontSendNotification);
+        }
+    }
+
     void timerCallback() override
     {
         followLayoutStyle();
+        if (templatesListed != templatesVersion() && ! templateBox.isPopupActive()) // (round 192b: the folders were read)
+            fillTemplates();
         remoteControl.setToggleState (remoteui::enabled(), juce::dontSendNotification);
         const auto historyError = engine.getRemoteHistoryError();
         remoteStatus.setText (historyError.isNotEmpty() ? historyError : tr (remoteui::status()), juce::dontSendNotification);
@@ -1358,6 +1367,7 @@ private:
     juce::Label templateLabel, templateNote, startupProjectLabel, newTrackSlotsLabel;
     juce::ComboBox templateBox, startupProjectBox, newTrackSlotsBox;
     std::vector<TemplateChoice> templateChoices; // templateBox's item id - 1
+    int templatesListed = 0;                     // templatesVersion() when it was filled
     juce::TextButton fontReset { tr ("Reset to default") };
     juce::TextButton restartNow { tr ("Restart now") }, restartLater { tr ("Later") }; // round 190yv (647559)
     bool restartDismissed = false;

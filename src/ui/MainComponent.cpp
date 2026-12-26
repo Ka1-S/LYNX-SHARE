@@ -330,6 +330,22 @@ juce::String panelName (Panel p)
 }
 } // namespace
 
+struct MainComponent::TemplatesListener final : juce::ChangeListener
+{
+    explicit TemplatesListener (MainComponent& m) : owner (m) { templatesChanged().addChangeListener (this); }
+    ~TemplatesListener() override { templatesChanged().removeChangeListener (this); }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override
+    {
+        owner.menuItemsChanged(); // (macOS builds its menu bar from this)
+        if (owner.isStartPageShowing())
+        {
+            owner.closeStartPage();
+            owner.showStartPage();
+        }
+    }
+    MainComponent& owner;
+};
+
 MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     : persistent (restoreUserSettings),
       engine (e),
@@ -388,6 +404,9 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     if (restoreUserSettings)
         downloader::startAutomaticUpdate ([&e = engine] { return e.getTransport().playing.load() || e.isRecording(); });
    #endif
+    // round 192b: the templates' folders are read on a thread of their own; the menus list what was read last
+    startTemplates (restoreUserSettings);
+    templatesListener = std::make_unique<TemplatesListener> (*this);
     if (restoreUserSettings) // (issue #104: the Plugin database folder on disk; changes made in LYNX are written to it)
     {
         quickpick::installPluginDatabase (engine);
@@ -1867,6 +1886,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
 
 MainComponent::~MainComponent()
 {
+    templatesListener.reset();
     // round 190zu-C: the recent list's write in flight reaches the disk before the window goes
     if (const std::lock_guard<std::mutex> lock (recentWriter->mutex); recentWriter->running)
         recentWriter->idle.reset();

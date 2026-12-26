@@ -58,6 +58,14 @@ void setStartupProject (StartupProject choice);
 // isTemplateFile; by their path, the folder's own files as before); `withFlStudio` adds FL Studio's installed templates
 // after them (TemplateChoice::Kind::flStudio), as the File menu and Settings' Default template show them.
 std::vector<TemplateChoice> availableTemplates (bool withFlStudio = false);
+// Round 192b: the list as last read (kept between starts): nothing here waits for the disk. Each call has the folders read
+// again on a thread of their own; templatesChanged() tells when that brought another list. startTemplates: once, by the
+// main window (`keep`: the list is remembered in the settings). waitForTemplates: tests, tools.
+void startTemplates (bool keep);
+void refreshTemplates();
+juce::ChangeBroadcaster& templatesChanged();
+int templatesVersion(); // (how many times it changed)
+void waitForTemplates();
 // Round 190yw: the templates of one kind (user or flStudio) in `choices` added to `menu` as FL's File › New from template
 // shows them: each folder a submenu (folders first), then the templates of that level (core/Templates.h templateTree).
 // `addItem` adds the item for choices[index] to the menu it is given.

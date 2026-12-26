@@ -1814,6 +1814,8 @@ private:
     bool popupsFrontSeen = false, popupsClosedForLeave = false;
     // round 190bf: the Plugin database folder's watcher (core/FolderWatcher.h); its thread only posts to this one
     std::unique_ptr<folderwatch::Watcher> pluginDatabaseWatcher;
+    struct TemplatesListener; // (round 192b: a templates folder said something else than the last known list)
+    std::unique_ptr<TemplatesListener> templatesListener;
     void readPluginDatabaseAgain();
     // Online Sessions P2 (round 169b): the live session (last: it ends, and tells the others, before anything goes)
     std::unique_ptr<LiveSessionManager> live;
