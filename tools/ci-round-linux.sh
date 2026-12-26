@@ -16,6 +16,8 @@
 #   LYNX_CI_TARGETS="perfbench"    more CMake targets, for the scripts (in $TOOLS)
 #   LYNX_CI_MINUTES=90             time limit of a check;  LYNX_CI_WAIT=240  how long to wait for the run, in minutes
 #   LYNX_CI_FETCH_APP=0            do not download the built app;  OUT=build-ci-linux
+#   LYNX_CI_POLL=120               seconds between two looks at the run, one request each: all rounds share GitHub's 5000 an hour
+# Exit 0 green, 1 not green, 8 a check could not run, 9 GitHub did not answer: the run's result is not known here (neither green nor red).
 # Results: $OUT/run-<number>/files/result-<check>
 # A branch pushed to wip/** gets the suite on four machines, the self-tests, the hosting checks and both apps by itself (the
 # artifacts LYNX-linux and LYNX-selftest-bin): use this only for what that run does not do, or for uncommitted work.
@@ -71,30 +73,60 @@ for attempt in 1 2 3 4 5; do
 done
 [[ -n "$pushed" ]] || { echo "round checks: push failed, NOTHING RAN" >&2; exit 5; }
 
-run=""
-for _ in $(seq 60); do
-    run="$(gh run list -R "$repo" --branch "$branch" --workflow round-linux.yml --limit 1 --json databaseId -q '.[0].databaseId // empty' 2> /dev/null || true)"
-    [[ -n "$run" ]] && break
-    sleep 5
+run=""; refused=0
+for _ in $(seq 30); do
+    if run="$(gh run list -R "$repo" --branch "$branch" --workflow round-linux.yml --limit 1 --json databaseId -q '.[0].databaseId // empty' 2> /dev/null)"; then
+        [[ -z "$run" ]] || break
+    else
+        run=""; refused=$((refused + 1)); sleep 60 # (no answer: up to half an hour)
+    fi
+    sleep 10
 done
+[[ -n "$run" || "$refused" == 0 ]] || { echo "round checks: GitHub did not answer ($refused times), the run of $branch was not found. NOT known whether it runs" >&2; exit 9; }
 [[ -n "$run" ]] || { echo "round checks: no run started for $branch" >&2; exit 3; }
 echo "https://github.com/$repo/actions/runs/$run"
 
-end=$((SECONDS + ${LYNX_CI_WAIT:-240} * 60))
-until [[ "$(gh run view "$run" -R "$repo" --json status -q .status 2> /dev/null || true)" == completed ]]; do
-    if ((SECONDS > end)); then echo "round checks: not finished after ${LYNX_CI_WAIT:-240} min, cancelled" >&2; gh run cancel "$run" -R "$repo" || true; exit 6; fi
-    sleep 30
+# GitHub refuses requests when the hour's are used up. That says nothing about the run: ask again, and never call it red or empty.
+end=$((SECONDS + ${LYNX_CI_WAIT:-240} * 60)); poll="${LYNX_CI_POLL:-120}"
+unknown() { echo "round checks: GitHub did not answer ($1). The result is NOT known: https://github.com/$repo/actions/runs/$run" >&2; exit 9; }
+api() { local answer; answer="$(gh api "repos/$repo/actions/runs/$run$1" --jq "$2" 2> /dev/null)" && printf '%s\n' "$answer"; } # (a refusal comes on stdout too)
+ask() { # api, again until there is an answer (another half hour past the end at most)
+    until api "$1" "$2"; do ((SECONDS < end + 1800)) || return 1; sleep "$poll"; done
+}
+state=""
+while :; do
+    state="$(api "" '"\(.status) \(.conclusion)"')" || state=unanswered
+    [[ "$state" != completed* ]] || break
+    if ((SECONDS > end)); then
+        [[ "$state" != unanswered ]] || unknown "its state, for ${LYNX_CI_WAIT:-240} min"
+        echo "round checks: not finished after ${LYNX_CI_WAIT:-240} min, cancelled" >&2; gh run cancel "$run" -R "$repo" || true; exit 6
+    fi
+    sleep "$poll"
 done
-gh run view "$run" -R "$repo" --json jobs -q '.jobs[] | "\(.conclusion)\t\(.name)"'
+conclusion="${state#completed }"
+ask "/jobs?per_page=100" '.jobs[] | "\(.conclusion)\t\(.name)"' || unknown "the list of jobs; the run is $conclusion"
 # (a folder per run: nothing of an earlier run can be taken for this one's)
 got="$out/run-$run"; mkdir -p "$got/files"
-what=(-p 'result-*'); [[ "${LYNX_CI_FETCH_APP:-1}" == 0 ]] || what+=(-p 'linux-*')
-gh run download "$run" -R "$repo" "${what[@]}" -D "$got/files" || echo "round checks: nothing to download" >&2
+what=(-p 'result-*'); wanted='^result-'
+[[ "${LYNX_CI_FETCH_APP:-1}" == 0 ]] || { what+=(-p 'linux-*'); wanted='^(result|linux)-'; }
+there="$(ask "/artifacts?per_page=100" ".artifacts[] | select(.expired | not) | .name | select(test(\"$wanted\"))")" || unknown "the list of results; the run is $conclusion"
+if [[ -z "$there" ]]; then
+    echo "round checks: nothing to download" >&2
+else
+    fetched=""
+    for _ in 1 2 3 4 5; do
+        # (gh doesn't write over a file of an attempt that broke off)
+        rm -rf -- "${got:?}/files"; mkdir -p "$got/files"
+        if gh run download "$run" -R "$repo" "${what[@]}" -D "$got/files"; then fetched=1; break; fi
+        sleep "$poll"
+    done
+    [[ -n "$fetched" ]] || unknown "the results' files; the run is $conclusion"
+fi
 for d in "$got"/files/linux-*/; do
     [[ -d "$d" ]] || continue
     name="$(basename "$d")"; mkdir -p "$got/${name#linux-}" && tar -C "$got/${name#linux-}" -xzf "$d/LYNX-linux.tar.gz"
 done
-[[ "$(gh run view "$run" -R "$repo" --json conclusion -q .conclusion)" == success ]] || { echo "round checks: not green" >&2; exit 1; }
+[[ "$conclusion" == success ]] || { echo "round checks: not green" >&2; exit 1; }
 # (a check that could not run is neither green nor red)
 skipped="$(cat "$got"/files/result-*/out/skipped.txt 2> /dev/null || true)"
 [[ -z "$skipped" ]] || { printf '%s\n' "$skipped"; echo "round checks: NOT green, these did not run; the others passed, results in $got" >&2; exit 8; }
