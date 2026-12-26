@@ -548,8 +548,8 @@ public:
         // the aligned clips follow the project's tempo; a lead that does not would come apart from them
         follow.setVisible (can && ! ownTempo.empty() && leadCanFollow);
         warn = can && ! ownTempo.empty() && ! (leadCanFollow && follow.getToggleState());
-        if (warn && message.isEmpty())
-            message = tr ("If you change the project's tempo later, the lead keeps its own speed and these clips don't. Align them again then.");
+        if (warn)
+            message = (message.isEmpty() ? juce::String() : message + " ") + tr ("If you change the project's tempo later, the lead keeps its own speed and these clips don't. Align them again then.");
         for (std::size_t k = 0; k < lanes.size() && k < layers.size(); ++k) // (a long status can be cut in a short row)
             lanes[k]->setTooltip (statusOf (layers[k]) + (layers[k].obstacle == vocalalign::Obstacle::none ? "\n" + keepHint() : juce::String()));
         warn = warn || leadBox.getNumItems() == 0 || layers.empty() || changedMeanwhile;
