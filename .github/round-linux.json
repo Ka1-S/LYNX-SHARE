@@ -1,0 +1,10 @@
+{
+ "checks": [
+  "tests/round/192e.sh",
+  "selftest"
+ ],
+ "suite": "issue558",
+ "base": "695d49aa6ad4413d4fc87bdddabbef1ea7c2a698",
+ "targets": "",
+ "minutes": 90
+}
