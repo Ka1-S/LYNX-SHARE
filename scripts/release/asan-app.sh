@@ -53,9 +53,10 @@ for f in "$out"/san.*; do
     real=$((real + 1)); { echo "== $f"; cat "$f"; } >> "$out/reports.txt"
 done
 own=0
-for f in "$out"/*.out "$out"/err.*; do
+# (san.* too: a clang build writes the undefined-behaviour reports to the sanitizer's log, GCC's to the program's own output)
+for f in "$out"/*.out "$out"/err.* "$out"/san.*; do
     [[ -f "$f" ]] || continue
-    head -n 1 "$f" | grep -aq -- '^ARGS .* --faulttest ' && continue
+    head -n 1 "$out/err.${f##*.}" 2> /dev/null | grep -aq -- '^ARGS .* --faulttest ' && continue
     grep -aE 'runtime error:' "$f" | sed -E 's/0x[0-9a-f]+/X/g'
 done | sort | uniq -c | sort -rn > "$out/undefined.txt"
 own="$(grep -vE '/(third_party|modules)/' "$out/undefined.txt" | grep -cE '(^|[ /])src/' || true)"
