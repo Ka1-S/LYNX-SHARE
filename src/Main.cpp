@@ -3095,6 +3095,23 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round193bpinstest")) // round 193b: #561, #553, #274 (src/Round193bPins.inc)
+        {
+            const auto i = args.indexOf ("--round193bpinstest"); // <report> [<shot prefix>]
+            juce::String log, result;
+            try
+            {
+                result = round193bPinsCheck (log, i + 2 < args.size() ? args[i + 2].unquoted() : juce::String());
+            }
+            catch (const std::exception& e)
+            {
+                result = juce::String ("FAILED: ") + e.what();
+            }
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round193bPins=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--issues192etest")) // round 192e: reported issues for 0.1.36 (src/Issues192eCheck.inc)
         {
             const auto i = args.indexOf ("--issues192etest");
@@ -15133,6 +15150,8 @@ private:
         const auto round191daResult = LYNX_SELFTEST_CHECK (round191daCheck (round191daLog));
         juce::String issues192eLog; // round 192e: reported issues for 0.1.36 (src/Issues192eCheck.inc)
         const auto issues192eResult = LYNX_SELFTEST_CHECK (issues192eCheck (issues192eLog));
+        juce::String round193bPinsLog; // round 193b: #561, #553, #274 (src/Round193bPins.inc)
+        const auto round193bPinsResult = LYNX_SELFTEST_CHECK (round193bPinsCheck (round193bPinsLog));
         juce::String round191jLog; // round 191j: #532 names that are not UTF-8, #533 shortcuts with a menu open, #531 "Infinite" (src/Round191jCheck.inc)
         const auto round191jResult = LYNX_SELFTEST_CHECK (round191jCheck (round191jLog));
         juce::String round191mLog; // round 191m: #468 the input loop guard, #519 the wheel on Settings sliders, #517 an upload at quit (src/Round191mCheck.inc)
@@ -17018,6 +17037,7 @@ private:
                         && round191daResult == "OK" // (round 191d-A)
                         && round191jResult == "OK" // (round 191j)
                         && issues192eResult == "OK" // (round 192e)
+                        && round193bPinsResult == "OK" // (round 193b)
                         && round191mResult == "OK" // (round 191m)
                         && round191nResult == "OK" // (round 191n)
                         && round191pResult == "OK" // (round 191p)
@@ -17174,6 +17194,7 @@ private:
                << "round191dB=" << round191dBResult << (round191dBResult == "OK" ? juce::String() : " | " + round191dBLog.replace ("\n", "; ")) << "\n"
                << "round191da=" << round191daResult << (round191daResult == "OK" ? juce::String() : " | " + round191daLog.replace ("\n", "; ")) << "\n"
                << "issues192e=" << issues192eResult << (issues192eResult == "OK" ? juce::String() : " | " + issues192eLog.replace ("\n", "; ")) << "\n"
+               << "round193bPins=" << round193bPinsResult << (round193bPinsResult == "OK" ? juce::String() : " | " + round193bPinsLog.replace ("\n", "; ")) << "\n"
                << "round191j=" << round191jResult << (round191jResult == "OK" ? juce::String() : " | " + round191jLog.replace ("\n", "; ")) << "\n"
                << "round191m=" << round191mResult << (round191mResult == "OK" ? juce::String() : " | " + round191mLog.replace ("\n", "; ")) << "\n"
                << "round191n=" << round191nResult << (round191nResult == "OK" ? juce::String() : " | " + round191nLog.replace ("\n", "; ")) << "\n"
@@ -28617,6 +28638,7 @@ private:
 #include "Round190yiCheck.inc" // round 190yi: NOTES-SWEEP must-haves (A15a, B33, B38, C19)
 #include "Round191dACheck.inc" // round 191d-A: NOTES-SWEEP must-haves (A15c, B24, C8, C35, A15d)
 #include "Issues192eCheck.inc" // round 192e: issues #551, #554, #552, #553, ... (reported issues for 0.1.36)
+#include "Round193bPins.inc" // round 193b: issues #561, #553 (a pin's note), #274
 #include "Round191jCheck.inc" // round 191j: issues #532 (names that are not UTF-8), #533 (shortcuts with a menu open), #531 ("Infinite")
 #include "Round191mCheck.inc" // round 191m: issues #468 (the input loop guard), #519 (the wheel on Settings sliders), #517 (an upload at quit)
 #include "Round191nCheck.inc" // round 191n: issue #538 (MIDI recorded into the armed track's clip)
