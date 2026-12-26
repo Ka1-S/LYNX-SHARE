@@ -6,6 +6,9 @@
 #include <memory>
 #include <stdexcept>
 #include <vector>
+#if JUCE_LINUX
+ #include <sys/resource.h>
+#endif
 #if defined (__GLIBC__)
  #include <malloc.h>
 #endif
@@ -735,6 +738,61 @@ juce::StringArray memory (const juce::StringArray& files)
     return out;
 }
 
+// the processor time of the whole process with a script's window on the screen, on its slider list, hidden and closed (needs a
+// real display; Linux)
+juce::StringArray idle (const juce::StringArray& files)
+{
+    juce::StringArray out;
+   #if JUCE_LINUX
+    const auto percent = [] (int ms) {
+        const auto used = [] {
+            rusage u {};
+            getrusage (RUSAGE_SELF, &u);
+            return (double) (u.ru_utime.tv_sec + u.ru_stime.tv_sec) * 1000.0 + (double) (u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1000.0;
+        };
+        const auto run = [] (int time) {
+            for (const auto until = juce::Time::getMillisecondCounter() + (std::uint32_t) time; juce::Time::getMillisecondCounter() < until;)
+            {
+                for (int m = 0; m < 1000 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++m) {}
+                juce::Thread::sleep (4);
+            }
+        };
+        run (1500);
+        const auto from = used();
+        run (ms);
+        return juce::String ((used() - from) * 100.0 / ms, 2);
+    };
+    out.add ("no script: " + percent (6000) + " % of a core");
+    for (const auto& f : files)
+    {
+        auto s = load (juce::File (f), nullptr);
+        juce::String line = juce::File (f).getFileName() + ": loaded " + percent (6000);
+        s.panel.reset (s.plugin->createEditor());
+        s.display = jsfxPanelDisplay (*s.panel);
+        s.panel->addToDesktop (0);
+        s.panel->setVisible (true);
+        const auto frames = [&s] { return s.display != nullptr ? s.display->status().frames : 0; };
+        auto before = frames();
+        line << ", on the screen " << percent (6000) << " (" << juce::String ((frames() - before) / 7.5, 1) << " frames a second)";
+        jsfxPanelShowDisplay (*s.panel, false);
+        percent (100);
+        before = frames();
+        line << ", slider list " << percent (6000) << " (" << (frames() - before) << " frames)";
+        jsfxPanelShowDisplay (*s.panel, true);
+        s.panel->setVisible (false);
+        percent (100);
+        before = frames();
+        line << ", hidden " << percent (6000) << " (" << (frames() - before) << " frames)";
+        s.close();
+        line << ", closed " << percent (6000);
+        out.add (line);
+    }
+   #else
+    juce::ignoreUnused (files);
+   #endif
+    return out;
+}
+
 juce::StringArray audioBeside (const juce::StringArray& files)
 {
     juce::StringArray out;
@@ -811,11 +869,11 @@ juce::StringArray jsfxDisplayShots (const juce::File& list, const juce::File& fo
         return out;
     jsfx::setUserFolders ({ lines[0] });
     const auto mode = juce::SystemStats::getEnvironmentVariable ("LYNX_JSFX_SHOT_MODE", {});
-    if (mode == "openings" || mode == "audio" || mode == "memory")
+    if (mode == "openings" || mode == "audio" || mode == "memory" || mode == "idle")
     {
         lines.remove (0);
         lines.removeEmptyStrings();
-        return mode == "audio" ? audioBeside (lines) : mode == "memory" ? memory (lines) : openings (lines);
+        return mode == "audio" ? audioBeside (lines) : mode == "memory" ? memory (lines) : mode == "idle" ? idle (lines) : openings (lines);
     }
     const auto sweep = mode == "sweep", silent = mode == "silent";
     for (int i = 1; i < lines.size(); ++i)
@@ -873,13 +931,13 @@ juce::StringArray jsfxDisplayShots (const juce::File& list, const juce::File& fo
 
 juce::String jsfxDisplayLeftWaiting (const juce::File& folder, int ms)
 {
-    // once its file is there it draws text in new fonts (LYNX's font code runs on its thread) and asks for more files
+    // once its file is there it draws text in new fonts for a while (LYNX's font code runs on its thread) and asks for more files
     const char* const script = R"(desc:LYNX test - left waiting
 @gfx 200 100
 h = file_open("a.txt"); h > 0 ? file_close(h);
 gfx_setfont(1, "Arial", 11); gfx_drawstr("one"); gfx_setfont(2, "Courier New", 17, 'b'); gfx_drawstr("two");
 h = file_open("b.txt"); h > 0 ? file_close(h);
-gfx_setfont(3, "Times New Roman", 23, 'i'); gfx_drawstr("three");
+i = 0; loop(1500, gfx_x = 0; gfx_y = 0; gfx_setfont(3, i & 1 ? "Times New Roman" : "Arial", 8 + i % 90, i & 2 ? 'i' : 0); gfx_drawstr("three"); i += 1);
 )";
     static std::atomic<bool> waiting { false };
     jsfx::fileHookForTest() = [ms] {

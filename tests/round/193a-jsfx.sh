@@ -13,13 +13,22 @@ rc=$?
 
 # LYNX quits while a closed display still waits for a file: for ever (0), or waking up at any moment of the quit (the window
 # waits 250 ms for the frame, the process is gone some 60 ms later)
-quit=0
-for ms in 0 0 $(seq 200 2 420); do
-    mkdir -p "$OUT/quit"; from=$(date +%s%N)
-    LYNX_JSFX_QUIT_MS=$ms timeout 60 "$APP" --jsfxtest "$OUT/quit" > "$OUT/quit/log.txt" 2>&1; code=$?
-    echo "quit $ms: exit $code after $(( ($(date +%s%N) - from) / 1000000 )) ms, $(cat "$OUT/quit/report.txt" 2> /dev/null)" | tee -a "$OUT/summary.txt"
-    [[ $code == 0 ]] || quit=1
-done
+quits() { # <name> <app>: how many quits went wrong
+    local wrong=0 slowest=0 all=0 ms code from took
+    mkdir -p "$OUT/quit-$1"
+    for ms in 0 0 $(seq 150 2 420); do
+        from=$(date +%s%N); rm -f "$OUT/quit-$1/report.txt"
+        LYNX_JSFX_QUIT_MS=$ms timeout 10 "$2" --jsfxtest "$OUT/quit-$1" > "$OUT/quit-$1/log.txt" 2>&1; code=$?
+        took=$(( ($(date +%s%N) - from) / 1000000 )); all=$((all + 1)); (( took > slowest )) && slowest=$took
+        [[ $code == 0 ]] || { wrong=$((wrong + 1)); echo "quit $1 $ms: exit $code after $took ms, $(cat "$OUT/quit-$1/report.txt" 2> /dev/null)" >> "$OUT/summary.txt"; }
+        [[ $code == 0 ]] || cp "$OUT/quit-$1/log.txt" "$OUT/quit-$1/log-$ms.txt"
+    done
+    echo "quit $1: $wrong of $all went wrong, the slowest $slowest ms" | tee -a "$OUT/summary.txt"
+    return "$(( wrong > 0 ))"
+}
+quits head "$APP"; quit=$?
+# (the base is this tree without the line that ends the process beside such a thread: it has to go wrong there)
+[[ -z "${BASE_APP:-}" ]] || ! quits base "$BASE_APP" || { echo "the check stays green without the protection" | tee -a "$OUT/summary.txt"; quit=1; }
 
 # the display in a separate plugin process (its own window there): it draws, and a real click reaches the script
 script="$HOME/Documents/LYNX/JSFX/round193a.jsfx"
