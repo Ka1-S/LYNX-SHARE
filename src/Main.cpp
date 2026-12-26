@@ -234,6 +234,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
  #include <sys/prctl.h> // (round 190ou: --multieditor255test LYNX_ME_PTRACE=1)
  #include <sys/socket.h> // (round 190rf: --qa190rfchild display)
  #include <fcntl.h> // (round 190th: src/Children190thCheck.inc)
+ #include <sys/stat.h> // (round 192b: mkfifo, src/SlowDisk192b.inc)
  #include <sys/resource.h> // (round 190zu: getrusage, src/MemSoak190zuCheck.inc)
  #include <signal.h>
  #include <sys/wait.h>

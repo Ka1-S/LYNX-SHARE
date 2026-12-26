@@ -1,5 +1,5 @@
     // --slowdisk192b <report>  (round 192b; Linux, with LD_PRELOAD=slowdisk.so from tests/slowdisk, LYNX_SLOWDISK="Plugin
-    // database:Templates" and a fresh profile): the menus, the search palette and the Browser never ask a disk on the message
+    // database:Templates:session-192b" and a fresh profile): the menus, the search palette and the Browser never ask a disk on the message
     // thread. The library counts the file calls the message thread makes in the Plugin database and the templates folder, and
     // makes each one slow; the check opens each menu once and expects none, then that what changed on the disk is shown
     // the next time. Included in the app class of Main.cpp; not part of --selftest (it needs the library).
@@ -136,6 +136,47 @@
             pump (5000, [&] { return quickpick::shownName (engine, effect, "x") == "Renamed outside"; });
             check ("... LYNX has the new name and folder", quickpick::shownName (engine, effect, "x") == "Renamed outside" && host.databaseFolders().of.count (effect) > 0
                                                                && host.databaseFolders().of.at (effect) == "Mine");
+            // the steps kept for a report after a crash: a click made LYNX wait for this file (8.9 s on a busy disk)
+            const auto steps = platform::settingsFile ("session-192b.txt");
+            const auto before = callsNow();
+            crashguard::beginSession (steps.getFullPathName().toStdString(), "LYNX session\n");
+            crashguard::note ("first step");
+            crashguard::setSessionInfo ("audio", "a device");
+            crashguard::notePlugin ("a plugin");
+            crashguard::note ("last step");
+            const auto made = callsNow() - before;
+            const auto text = steps.loadFileAsString(); // (at once: the process may die right after a step)
+            check ("the steps for a crash report ask no disk on the message thread", made == 0, juce::String (made) + " file calls");
+            check ("... and are on file when note() returns", text.contains ("first step") && text.contains ("info.audio=a device") && text.contains ("plugin=a plugin") && text.contains ("last step"), text);
+            crashguard::endSession();
+            check ("... and are gone after a clean end", ! steps.existsAsFile());
+            // a disk that does not answer: opening a pipe waits until somebody reads it, here a thread, 1.5 s later
+            const auto pipe = platform::settingsFile ("session-192b.pipe").getFullPathName().toStdString();
+            if (::mkfifo (pipe.c_str(), 0600) == 0)
+            {
+                std::thread reader ([pipe] {
+                    std::this_thread::sleep_for (std::chrono::milliseconds (1500));
+                    if (const auto h = ::open (pipe.c_str(), O_RDONLY); h >= 0)
+                    {
+                        char bytes[4096];
+                        while (::read (h, bytes, sizeof (bytes)) > 0) {}
+                        ::close (h);
+                    }
+                });
+                const auto start = juce::Time::getMillisecondCounterHiRes();
+                crashguard::beginSession (pipe, "LYNX session\n");
+                auto ms = juce::Time::getMillisecondCounterHiRes() - start;
+                for (int i = 0; i < 30 && ms < 500.0; ++i) // (thirty more while the same write waits)
+                {
+                    crashguard::note ("step " + std::to_string (i));
+                    ms = juce::Time::getMillisecondCounterHiRes() - start;
+                }
+                crashguard::endSession();
+                reader.join();
+                check ("thirty steps wait no longer than a moment for a disk that does not answer", ms < 500.0, juce::String (ms, 0) + " ms");
+            }
+            else
+                check ("the pipe for the disk that does not answer was made", false);
         }
        #else
         check ("this check runs on Linux only", false);

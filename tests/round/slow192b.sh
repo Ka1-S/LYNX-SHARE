@@ -16,7 +16,7 @@ one() { # <name> <app> <switch> <last line> <environment...>
 }
 all() { # <head or base> <app>
     local b=0 size
-    one "$1-slowdisk" "$2" --slowdisk192b '^slowdisk192b=OK' LD_PRELOAD="$TMPDIR/slowdisk.so" LYNX_SLOWDISK="Plugin database:Templates" LYNX_SLOWDISK_MS=20 || b=1
+    one "$1-slowdisk" "$2" --slowdisk192b '^slowdisk192b=OK' LD_PRELOAD="$TMPDIR/slowdisk.so" LYNX_SLOWDISK="Plugin database:Templates:session-192b" LYNX_SLOWDISK_MS=20 || b=1
     one "$1-slowwrites" "$2" --slowwrites192b '^slowwrites192b=OK' LD_PRELOAD="$TMPDIR/slowdisk.so" LYNX_SLOWSYNC_MS=500 || b=1
     # (the last setting was asked for while LYNX quit)
     size="$(find "$TMPDIR/$1-slowwrites" -name ui-text-size.txt -exec cat {} + 2> /dev/null)"
