@@ -424,7 +424,10 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
 
     playButton.setFlat (true);
     playButton.setClickingTogglesState (false);
-    playButton.setIconColourWhenOn (theme::colour::accent); // FL: stays a play icon, in the theme colour while playing
+    // issue #560 (round 193b): while playing it is the main play button's pause (a click then pauses), green on its
+    // neighbours' pressed fill (the icon had the accent on the default fill, the accent too, and could not be seen)
+    playButton.setIconColourWhenOn (theme::colour::ledOn);
+    playButton.setOnColour (theme::colour::bg6);
     playButton.setTooltip (tr ("Play / pause the pattern  [RMB] stop and go back to where playback started (again: to the pattern start)"));
     playButton.onClick = [this] { if (onPlayPause) onPlayPause(); };
     playButton.onRightClick = [this] { if (onPlayRightClick) onPlayRightClick(); };
@@ -7789,7 +7792,10 @@ void PianoRollComponent::timerCallback()
     }
 
     if (const bool playing = engine.getTransport().playing.load(); playButton.getToggleState() != playing)
+    {
+        playButton.setIcon (playing ? Icon::pause : Icon::play); // (issue #560)
         playButton.setToggleState (playing, juce::dontSendNotification);
+    }
 }
 
 // round 190ip: the playhead as paint() draws it (the line in the grid, the triangle in the ruler), for the GPU overlay
