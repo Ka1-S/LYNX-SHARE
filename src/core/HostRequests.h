@@ -81,6 +81,12 @@ public:
         return std::any_of (list.begin(), list.end(), [] (const Request& r) { return r.overdue; });
     }
 
+    // whether a plugin of the process is being set up, or is to be: an answer comes after it at the earliest
+    bool settingUp() const
+    {
+        return std::any_of (list.begin(), list.end(), [] (const Request& r) { return r.kind == Kind::setUp; });
+    }
+
     // How long the process has given no sign although an answer is overdue; 0 = it is well. A request that waits in line is
     // not held against it, and every beginning and every answer is a sign: 20 plugins that take 30 s each are slow, not stuck.
     double silentForMs (double now) const

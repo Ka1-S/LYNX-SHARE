@@ -1864,7 +1864,7 @@
                     if (t.name == "LYNX Test Synth" && t.pluginFormatName == "VST3")
                         vst3 = t;
             }
-            enum class Wait { cancelled, never, works, unseen };
+            enum class Wait { cancelled, newRate, never, works, unseen }; // (newRate: cancelled, and the device got another rate meanwhile)
             struct Export
             {
                 Wait wait;
@@ -1872,13 +1872,13 @@
                 bool synth;  // LYNX Test Synth (VST3), else LYNX Test Slow (CLAP)
             };
             for (const auto& [wait, rate, isSynth] : { Export { Wait::cancelled, 48000.0, false }, Export { Wait::never, 48000.0, false }, Export { Wait::cancelled, 44100.0, false },
-                                                       Export { Wait::never, 44100.0, false }, Export { Wait::cancelled, 48000.0, true }, Export { Wait::never, 48000.0, true },
+                                                       Export { Wait::never, 44100.0, false }, Export { Wait::newRate, 44100.0, false }, Export { Wait::cancelled, 48000.0, true }, Export { Wait::never, 48000.0, true },
                                                        Export { Wait::works, 44100.0, false }, Export { Wait::unseen, 44100.0, false } })
             {
-                const auto cancels = wait == Wait::cancelled, never = ! cancels, works = wait == Wait::works, seen = wait != Wait::unseen;
+                const auto cancels = wait == Wait::cancelled || wait == Wait::newRate, never = ! cancels, works = wait == Wait::works, seen = wait != Wait::unseen;
                 const auto at = juce::String (rate, 0);
                 const auto name = juce::String ("J an export at ") + at + " Hz " + (isSynth ? "(VST3) " : "")
-                                  + (cancels ? "cancelled while a plugin gets ready: " : works ? "whose plugin works for long: " : seen ? "whose plugin never gets ready: "
+                                  + (wait == Wait::newRate ? "cancelled while a plugin gets ready and the device gets another rate: " : cancels ? "cancelled while a plugin gets ready: " : works ? "whose plugin works for long: " : seen ? "whose plugin never gets ready: "
                                                                                                                                        : "whose plugin works for long, with no window: ");
                 error.clear();
                 type = isSynth ? vst3 : clap;
@@ -1942,7 +1942,7 @@
                 o.sampleRate = rate;
                 const auto file = folder.getChildFile ("song.wav");
                 file.replaceWithText ("an older file");
-                auto ok = true, named = false;
+                auto ok = true, named = false, backedUp = false;
                 auto took = -1.0, longestTurn = 0.0;
                 juce::String how;
                 {
@@ -1960,6 +1960,14 @@
                     {
                         const auto turn = juce::Time::getMillisecondCounterHiRes();
                         pump();
+                        if (cancels && ! backedUp && turn - start > 200.0) // (the timed backup, as MainComponent::autosave reads the settings)
+                        {
+                            const ScopedStatePatience patience (StatePatience::background);
+                            e.capturePluginStates();
+                            backedUp = true;
+                            if (wait == Wait::newRate)
+                                e.getTransport().sampleRate.store (96000.0);
+                        }
                         longestTurn = juce::jmax (longestTurn, juce::Time::getMillisecondCounterHiRes() - turn);
                         juce::Thread::sleep (2);
                         if (seen && AudioEngine::renderWaitsFor() == pluginName) // (the progress window's text: it asks again and again)
@@ -1984,6 +1992,8 @@
                     check (name + "the older file of that name stays, and nothing else", file.loadFileAsString() == "an older file" && wavs == 1,
                            juce::String (file.getSize()) + " bytes, " + juce::String (wavs) + " file(s)");
                 }
+                if (cancels)
+                    check (name + "nothing holds the window up meanwhile, a timed backup neither", backedUp && longestTurn < 250.0, juce::String (longestTurn, 0) + " ms");
                 if (never && seen)
                     check (name + "the progress window names it while the export waits, and not after", named && AudioEngine::renderWaitsFor().isEmpty());
                 if (never && ! works && ! isSynth)

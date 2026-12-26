@@ -896,6 +896,12 @@ public:
         const std::scoped_lock l (requestsLock);
         return book.isBehind();
     }
+    // round 192a: a backup in the background does not wait for a set-up (an export's, with its window and Cancel, may take minutes)
+    bool isSettingUp() const
+    {
+        const std::scoped_lock l (requestsLock);
+        return book.settingUp();
+    }
     // a state loaded after the question makes its answer worthless: it is dropped when it comes
     void dropLateState (int slot)
     {
@@ -1187,7 +1193,7 @@ public:
         const auto background = patience == StatePatience::background;
         const auto known = stateTookMs.load();
         // (nor for one that would only wait behind a slow plugin of the same process)
-        const auto limit = background ? (known > stateWaitMs || process->isBusy() ? 0 : stateWaitMs)
+        const auto limit = background ? (known > stateWaitMs || process->isBusy() || process->isSettingUp() ? 0 : stateWaitMs)
                                       : process->stateLimit (juce::jlimit (stateWaitMs, stateWaitMaxMs, (int) juce::jmin (2.0 * known, 1.0e6)));
         if (stateOwed.load())
         {
@@ -1923,6 +1929,7 @@ public:
         session->loadState (block.toBase64Encoding(), ++loads, stateWatch());
     }
     int statesLoaded() const noexcept { return loads.load(); }
+    bool settingUp() const { return session->owner().isSettingUp(); }
 
     bool stateReadFailed() const noexcept { return readFailed.load(); }
     juce::String lastKnownState() const { return session->lastState(); }
@@ -2148,6 +2155,8 @@ void noteUnreadState (RemotePlugin& plugin, bool current, StatePatience patience
     // the notice: once for the reads the user did not ask for (a backup every few minutes), and not again within a
     // minute for the others; a dead process has a prompt of its own (pluginSandboxDeaths)
     const auto now = juce::Time::getMillisecondCounterHiRes();
+    if (patience == StatePatience::background && plugin.settingUp()) // (nothing to tell: it is well, and its settings were read before)
+        return;
     if (e.gone || (patience == StatePatience::background ? e.toldMs > 0.0 : now - e.toldMs < 60000.0))
         return;
     e.toldMs = now;

@@ -8885,7 +8885,9 @@ void AudioEngine::timerCallback()
     const auto latencyPoll = transport.playing.load (std::memory_order_relaxed) || isRecording() || ++latencyPollTicks >= 6;
     if (latencyPoll)
         latencyPollTicks = 0;
-    if (! publishing && (rateChanged || (latencyPoll && lastPublishedShape.latenciesDiffer (lastPublishedShape.latencies)))) // (not inside a publish: see publishSong)
+    // (round 192a: nor while an export has the plugins: reading and making them would hold the window and its Cancel up for as
+    // long as the export's set-up takes; releaseAfterExport makes up for it)
+    if (! publishing && ! exportHold.load (std::memory_order_acquire) && (rateChanged || (latencyPoll && lastPublishedShape.latenciesDiffer (lastPublishedShape.latencies)))) // (not inside a publish: see publishSong)
     {
         const auto latencies = lastPublishedShape.currentLatencies();
         // the plugins made for the new rate start from what the running ones hold now (issue #134: they started from
@@ -9658,6 +9660,13 @@ void AudioEngine::releaseAfterExport()
     if (rackProcessor != nullptr)
         rackProcessor->resumeRenderAhead();
     exportHold.store (false, std::memory_order_seq_cst);
+    // (round 192a: the device got another rate meanwhile: the plugins are made again below, with the settings they have now,
+    // or, from one still busy with a set-up, those read as the export began)
+    if (std::abs (transport.sampleRate.load() - lastPublishedShape.sampleRate) > 0.5)
+    {
+        const ScopedStatePatience patience (StatePatience::background);
+        capturePluginStates();
+    }
     // the export's rack gave the lent units its own routes (a plugin's outputs, Connections, its side input): this
     // song's come back with a build of it
     publishSong();
