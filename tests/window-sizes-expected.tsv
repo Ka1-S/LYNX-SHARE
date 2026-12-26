@@ -1,0 +1,7 @@
+# Windows whose size changes on purpose (scripts/window_gate.py: any other change of size makes the comparison red).
+# window as the report names it <tab> old size <tab> new size <tab> reason. Look at the window before you add a line.
+# A line does nothing any more once the baseline has the new size: clear them out when a release is the new baseline.
+instrument hat	728 x 182	491 x 182	kept empty space of the window before it on that channel (the snare's); now its page's size (round 192c, 0.1.36)
+instrument clap	728 x 182	499 x 182	kept empty space of the window before it on that channel (the snare's); now its page's size (round 192c, 0.1.36)
+instrument audioClip	698 x 701	698 x 534	kept empty space of the window before it on that channel (the sampler's); now its page's size (round 192c, 0.1.36)
+instrument LYNX Soundfont	800 x 560	800 x 546	kept empty space of the window before it on that channel (MIDI Out's); now its page's size (round 192c, 0.1.36)
