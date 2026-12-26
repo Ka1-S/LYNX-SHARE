@@ -252,6 +252,10 @@ public:
     bool hostedPluginDown (HostedSlot where) const;
     // The plugins that are down (channels first); `named`: only the ones with that PluginRef name.
     std::vector<HostedSlot> downHostedPlugins (const std::string& named = {}) const;
+    // Round 192a: the ones to start again by themselves: nothing is wrong with them, only the connection to their process broke,
+    // and it is the first time. `waits`: an export runs; ask again after it. Message thread; noteBroughtBack once they were.
+    std::vector<HostedSlot> cutOffHostedPlugins (bool& waits) const;
+    void noteBroughtBack (const std::vector<HostedSlot>& which);
     // Starts those plugins again, each from its last captured state (a running plugin's is captured now; one that is
     // down keeps what the last save, backup or capture took), without reopening the project. Only ever on request:
     // a plugin that goes down again stays down until this is called again. The song and the undo history are not
@@ -288,6 +292,10 @@ public:
     void setPluginsRenderMode (bool offline);
     // round 192a: the render's thread, before it starts: every plugin is ready (false: cancelled, or lastRenderStats.notReady)
     bool waitForPluginSetUps (const std::function<bool (double)>& progress);
+    // round 192a: the hosted plugins that run (or their names, of `before`, that no longer do: the first one)
+    std::vector<juce::AudioPluginInstance*> runningHostedPlugins() const;
+    static juce::String lostPlugin (const std::vector<juce::AudioPluginInstance*>& before);
+    std::vector<juce::AudioPluginInstance*> bouncePlugins;
     // Round 190jb (owner decision: FL-exact; REA_rodada190jb): an export renders with the hosted plugin instances that
     // play, as FL does, not with new copies (engine/Exporter.h, LiveExportHold). holdForExport (message thread) stops
     // playback, makes the device callback output silence without touching the rack and halts render-ahead; it returns
@@ -1460,6 +1468,8 @@ public:
     int bounceDropouts() const;
     // Stops playback and puts the transport back as it was (message thread).
     void finishRealtimeBounce();
+    // Round 192a: a plugin that ran when the bounce began and is down now (empty: none): the file misses it. Message thread
+    juce::String bounceLostPlugin() const;
     // Renders without an audio device. Writes to `output` if not nullptr.
     // After `seconds`, continues for up to `tailSeconds` while there is still sound.
     // `progress(0..1)` returns false to cancel. Returns the peak (used by the self-test),
@@ -1539,7 +1549,7 @@ public:
         warmup::Result warmUp; // the plugin warm-up before the render (blocks == 0: none ran)
         int trimmedSamples = 0; // the PDC trim used
         double araWaitMs = 0.0; // round 190kx: how long the render waited for ARA plugins to finish their analysis
-        juce::String notReady;  // round 192a: the plugin in a separate process that did not get ready: nothing was rendered
+        juce::String notReady;  // round 192a: the plugin in a separate process that did not get ready, or was lost on the way: no file
     };
     RenderStats getLastRenderStats() const { return lastRenderStats; }
     // Round 192a: the plugin an offline render waits for now (it is being set up in its own process), for the progress window

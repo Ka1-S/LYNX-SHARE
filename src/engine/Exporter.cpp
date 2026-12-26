@@ -539,6 +539,16 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
     std::int64_t quiet = 0, checked = 0;
     auto cancelled = false, stopped = false;
     auto notPlaying = 0; // (round 192a: looks in a row, see bounceStillPlaying)
+    juce::String lost;   // (round 192a: a plugin whose process went down on the way: silence in the file)
+    auto deaths = pluginSandboxDeathCount();
+    const auto look = [&] {
+        if (const auto n = pluginSandboxDeathCount(); n != deaths)
+        {
+            deaths = n;
+            onMessageThread ([this, &lost] { lost = live->bounceLostPlugin(); });
+        }
+        return lost.isNotEmpty();
+    };
     for (;;)
     {
         juce::Thread::sleep (40);
@@ -549,7 +559,7 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
             if (checked >= latency + music)
                 quiet = std::abs (left[(std::size_t) checked]) < silence && std::abs (right[(std::size_t) checked]) < silence ? quiet + 1 : 0;
         const auto tailDone = frames >= latency + music && (maxTail == 0 || quiet > (std::int64_t) (rate * 0.5) || frames >= expected);
-        if (tailDone)
+        if (look() || tailDone)
             break;
         if (progress && ! progress (juce::jlimit (0.0, 1.0, (double) frames / (double) juce::jmax<std::int64_t> (1, expected))))
         {
@@ -566,6 +576,11 @@ bool ExportJob::runRealtime (const std::function<bool (double)>& progress, juce:
     const auto dropouts = live->bounceDropouts();
     onMessageThread ([this] { live->finishRealtimeBounce(); });
 
+    if (lost.isNotEmpty())
+    {
+        error = tr ("{0} did not get ready, so the export was stopped.", { lost });
+        return false;
+    }
     if (cancelled)
     {
         error = "cancelled";

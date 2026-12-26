@@ -1273,6 +1273,9 @@ float AudioEngine::renderOffline (const RenderOptions& options)
         return -1.0f;
     }
 
+    // (round 192a: a plugin whose process goes down on the way is silent from there on: that is no file either)
+    const auto hosted = runningHostedPlugins();
+
     if (rackProcessor != nullptr)
     {
         rackProcessor->setMetering (false); // nobody looks at the meters during the render
@@ -1338,9 +1341,17 @@ float AudioEngine::renderOffline (const RenderOptions& options)
         }
     } };
 
+    auto blocks = 0;
+    const auto lost = [&] {
+        if (lastRenderStats.notReady.isEmpty())
+            lastRenderStats.notReady = lostPlugin (hosted);
+        return lastRenderStats.notReady.isNotEmpty();
+    };
     vfx::script::setSongEnded (false);
     for (std::int64_t done = 0; ! cancelled;)
     {
+        if (++blocks % 32 == 0 && lost())
+            break;
         const auto n = shared != nullptr ? juce::jmin (blockSize, shared->nextBlock (done)) : stream.blockAt (done, blockSize);
         if (n <= 0)
             break;
@@ -1381,6 +1392,7 @@ float AudioEngine::renderOffline (const RenderOptions& options)
         if (stream.hasEnded())
             break;
     }
+    cancelled = lost() || cancelled;
     lastRenderStats.writeMs = stream.getWriteMs();
     const auto peak = stream.getPeak();
 
@@ -1420,6 +1432,24 @@ juce::String AudioEngine::renderWaitsFor()
     if (w.plugin.isNotEmpty())
         w.shownMs = juce::Time::getMillisecondCounterHiRes();
     return w.plugin;
+}
+
+std::vector<juce::AudioPluginInstance*> AudioEngine::runningHostedPlugins() const
+{
+    std::vector<juce::AudioPluginInstance*> all;
+    forEachHostedPlugin ([&all] (juce::AudioPluginInstance& p, bool) {
+        if (! isSandboxedPluginDead (p))
+            all.push_back (&p);
+    });
+    return all;
+}
+
+juce::String AudioEngine::lostPlugin (const std::vector<juce::AudioPluginInstance*>& before)
+{
+    for (const auto* p : before)
+        if (isSandboxedPluginDead (*p))
+            return p->getName();
+    return {};
 }
 
 bool AudioEngine::waitForPluginSetUps (const std::function<bool (double)>& progress)
@@ -10813,6 +10843,45 @@ std::vector<AudioEngine::HostedSlot> AudioEngine::downHostedPlugins (const std::
     return out;
 }
 
+namespace
+{
+juce::AudioPluginInstance* hostedInstance (Instrument* instrument, Effect* effect)
+{
+    if (auto* p = dynamic_cast<PluginInstrument*> (instrument); p != nullptr)
+        return &p->getInstance();
+    auto* p = dynamic_cast<PluginEffect*> (effect);
+    return p != nullptr ? &p->getInstance() : nullptr;
+}
+} // namespace
+
+std::vector<AudioEngine::HostedSlot> AudioEngine::cutOffHostedPlugins (bool& waits) const
+{
+    waits = false;
+    std::vector<HostedSlot> out;
+    if (isRecording()) // (starting a plugin takes the message thread for a while: the user decides)
+        return out;
+    for (const auto& w : downHostedPlugins())
+    {
+        const auto instrument = w.track < 0 ? getChannelInstrument (w.channel) : nullptr;
+        const auto effect = w.track < 0 ? nullptr : getEffect (w.track, w.slot);
+        if (const auto* p = hostedInstance (instrument.get(), effect.get()); p != nullptr && isSandboxedPluginCutOff (*p) && ! wasSandboxedPluginBroughtBack (*p))
+            out.push_back (w);
+    }
+    waits = ! out.empty() && (heldForExport() || bouncing);
+    return out;
+}
+
+void AudioEngine::noteBroughtBack (const std::vector<HostedSlot>& which)
+{
+    for (const auto& w : which)
+    {
+        const auto instrument = w.track < 0 ? getChannelInstrument (w.channel) : nullptr;
+        const auto effect = w.track < 0 ? nullptr : getEffect (w.track, w.slot);
+        if (auto* p = hostedInstance (instrument.get(), effect.get()); p != nullptr)
+            noteSandboxedPluginBroughtBack (*p);
+    }
+}
+
 int AudioEngine::reloadHostedPlugins (const std::vector<HostedSlot>& which)
 {
     // the running plugins' current settings (a reloaded one that still runs starts from them); this also brings the
@@ -11975,6 +12044,7 @@ juce::String AudioEngine::startRealtimeBounce (double startTick)
     if (bounceRestoreMode)
         editSong ([] (Song& s) { s.mode = PlayMode::song; }, false);
     bouncing = true;
+    bouncePlugins = runningHostedPlugins();
     livedeadline::patient().store (true); // (round 192a: a late plugin leaves no gap in the file)
     updateLinearSong(); // (plays on past the song's end and through the loop region, like a linear recording)
     bounceStartLatency = getLatencySamples();
@@ -11994,11 +12064,22 @@ int AudioEngine::bounceDropouts() const
     return xruns + (meters.bounceTap.droppedFrames() > 0 ? 1 : 0);
 }
 
+juce::String AudioEngine::bounceLostPlugin() const
+{
+    // (only those that are still in the song: an edit during the bounce may have taken one out)
+    auto before = bouncePlugins;
+    std::vector<juce::AudioPluginInstance*> now;
+    forEachHostedPlugin ([&now] (juce::AudioPluginInstance& p, bool) { now.push_back (&p); });
+    std::erase_if (before, [&now] (const auto* p) { return std::find (now.begin(), now.end(), p) == now.end(); });
+    return lostPlugin (before);
+}
+
 void AudioEngine::finishRealtimeBounce()
 {
     if (! bouncing)
         return;
     stop();
+    bouncePlugins.clear();
     meters.bounceTap.setSource (AudioCapture::off);
     bouncing = false;
     livedeadline::patient().store (false);

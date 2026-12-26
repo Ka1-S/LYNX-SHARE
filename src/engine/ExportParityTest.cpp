@@ -1647,6 +1647,37 @@ juce::String AudioEngine::exportLiveSelfTest (const std::function<void (const ju
             if (! freshStem.l.empty() && ! heldStem.l.empty())
                 freezeStems = maxDiff (freshStem, heldStem, juce::jmin (freshStem.l.size(), heldStem.l.size()));
         }
+        // 10. (round 192a) a real-time export whose plugin runs in its own process and loses it on the way: no file with a silence
+        // in it, but the plugin's name; the older file stays. (The channel frozen above is played again first.)
+        {
+            live.undo();
+            settle();
+            const auto mode = pluginSandboxMode();
+            setPluginSandboxMode (SandboxMode::perPlugin);
+            live.reloadHostedPlugins ({ { hostedChannel, -1, -1 } });
+            settle();
+            const auto file = folder.getChildFile ("realtime-lost.wav");
+            file.replaceWithText ("an older file");
+            juce::String error;
+            auto cut = false;
+            if (auto* p = hostedNow(); p != nullptr && isSandboxedPlugin (*p))
+            {
+                ExportJob job (live, options, file);
+                const auto ok = job.run ([&] (double done) {
+                    live.timerCallback();
+                    if (auto* now = hostedNow(); done > 0.05 && now != nullptr && ! std::exchange (cut, true))
+                        cutOffSandboxedPluginForTest (*now);
+                    return true;
+                }, error);
+                if (! cut || ok || ! error.contains (p->getName()) || file.loadFileAsString() != "an older file")
+                    errors.add (name + ": a real-time export whose plugin lost its process " + (ok ? juce::String ("wrote a file") : "said \"" + error + "\"") + (cut ? "" : " (it was not cut off)"));
+                else
+                    say (name + ": a real-time export whose plugin lost its process stops: \"" + error + "\"");
+            }
+            else
+                errors.add (name + ": the plugin did not load in its own process");
+            setPluginSandboxMode (mode);
+        }
         renderLine = name + ": Render to audio with the live instance, playback after vs before " + db (renderVsPlay) + " (with a new instance "
                      + db (renderFreshVsPlay) + "), undone " + db (undoneVsPlay) + "; Freeze with the live instance, playback of the frozen channel vs before "
                      + db (frozenVsPlay) + ", its audio vs a new instance's " + db (freezeStems);
