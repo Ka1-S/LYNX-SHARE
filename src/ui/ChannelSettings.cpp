@@ -1726,7 +1726,7 @@ public:
             repaint();
             return;
         }
-        const auto name = k.getName();
+        const auto name = k.getName().toStdString();
         const auto f = layoutFactor();
         for (const auto& item : layout->items)
         {
@@ -2327,7 +2327,7 @@ public:
             // round 190zj (A-Kepler bab9ea / A-KeplerExo 12f7bc): the caption shrinks to 7 px before any "…"
             const auto captionFont = font (juce::jmax (8.0f, 9.5f * f), true);
             const auto shown = caps (tr (text));
-            const auto h = fittedHeight (shown, captionFont, r.getWidth(), juce::jmax (7.0f, 7.0f * f));
+            const auto h = fittedHeight (shown, captionFont, (float) r.toNearestInt().getWidth(), juce::jmax (7.0f, 7.0f * f)); // (as it is drawn: whole pixels)
             g.setFont (h == captionFont.getHeight() ? captionFont : captionFont.withHeight (h));
             lynx::textcache::drawFittedText (g, shown, r.toNearestInt(), j, 1, 1.0f);
             if (h != captionFont.getHeight())
