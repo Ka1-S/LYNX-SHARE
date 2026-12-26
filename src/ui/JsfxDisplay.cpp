@@ -485,6 +485,7 @@ private:
     std::atomic<float> pixelScale { 1.0f }; // the script's pixels per point of the component
     std::unique_ptr<ThreadTime> workerTime; // made by the worker, read by the message thread while `drawing`
     std::atomic<bool> drawing { false };
+    std::mutex stopLock; // `drawing`, `cutShort` and the script's stop switch change together: no frame is stopped after its end
     std::atomic<long long> drawingSince { 0 }; // the worker's processor time when the frame began
     std::atomic<int> frames { 0 }, published { 0 }, timeLimit { 2000 }, cursor { 32512 };
     std::atomic<double> lastFrameMs { 0 }, screenRate { 60.0 };
@@ -582,13 +583,15 @@ private:
             return;
         const auto limit = drewFirst.load() ? timeLimit.load() : juce::jmax (timeLimit.load(), forced ? 0 : firstFrameLimit);
         // (its processor time: a frame that waits, for a slow disk or for the user in a menu, is no endless one)
-        if (workerTime->ms() - drawingSince.load() > limit)
         {
+            const std::scoped_lock lock (stopLock);
+            if (! drawing.load() || cutShort.load() || workerTime->ms() - drawingSince.load() <= limit)
+                return;
             cutShort.store (true);
             ysfx_lynx_stop_gfx (fx, true);
-            if (! closed)
-                repaint();
         }
+        if (! closed)
+            repaint();
     }
     std::atomic<bool> drewFirst { false };
 
@@ -791,8 +794,11 @@ private:
             canvasW = pw, canvasH = ph;
         }
 
-        drawingSince.store (workerTime->ms());
-        drawing.store (true);
+        {
+            const std::scoped_lock lock (stopLock);
+            drawingSince.store (workerTime->ms());
+            drawing.store (true);
+        }
         ysfx_gfx_config_t config {};
         config.user_data = this;
         config.pixel_width = (std::uint32_t) pw;
@@ -809,7 +815,14 @@ private:
             ysfx_gfx_add_key (fx, k.mods, k.code, k.press);
         ysfx_gfx_update_mouse (fx, at.mods, at.x, at.y, at.buttons, wy, wx);
         ysfx_gfx_run (fx);
-        drawing.store (false);
+        auto cut = false;
+        {
+            const std::scoped_lock lock (stopLock);
+            drawing.store (false);
+            cut = cutShort.load();
+            if (cut)
+                ysfx_lynx_stop_gfx (fx, false);
+        }
         drewFirst.store (true);
         ++frames;
         {
@@ -818,10 +831,9 @@ private:
                 return false;
             jsfx::displayFrameDone (instance, at.buttons != 0);
         }
-        if (cutShort.load() && ! threadShouldExit())
+        if (cut && ! threadShouldExit())
         {
             stopped.store (true);
-            ysfx_lynx_stop_gfx (fx, false);
             triggerAsyncUpdate();
         }
         publish();

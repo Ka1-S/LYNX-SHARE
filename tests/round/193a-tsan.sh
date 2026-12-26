@@ -18,6 +18,10 @@ import collections, re, sys
 text = open(sys.argv[1], errors="replace").read()
 reports = re.findall(r"WARNING: ThreadSanitizer: .*?\n(?:={18}|SUMMARY[^\n]*)", text, re.S)
 own = [r for r in reports if re.search(r"src/(ui|engine|core)/\w*Jsfx", r)]
+# (the test looks at a script's variable while the script draws: the script's own memory again, read by ysfx_read_var for Script::var)
+looks = [r for r in own if re.search(r"#0 ysfx_read_var [^\n]*\n\s*#1 [^\n]*Script::var\(", r)]
+own = [r for r in own if r not in looks]
+print(f"tsan: {len(looks)} where the test reads a script's variable while it draws")
 print(f"tsan: {len(reports)} reports, {len(own)} with LYNX's JSFX sources in a stack")
 for line, n in collections.Counter(m for m in re.findall(r"SUMMARY: ThreadSanitizer: ([^\n]*)", text)).most_common(40): print(n, line[:220])
 open(sys.argv[2] + "/own.txt", "w").write("\n\n".join(own))
