@@ -3090,7 +3090,9 @@ static int stbi__parse_entropy_coded_data(stbi__jpeg *z)
                short *data = z->img_comp[n].coeff + 64 * (i + j * z->img_comp[n].coeff_w);
                // if we're out of data, just skip decoding this MCU
                // progressive coeffs got initialized at setup so this is fine
-               if (!z->nomore) {
+               // LYNX: `nomore` only says that the marker after the data was seen; the last blocks can still be in the bit buffer
+               // or in the end-of-block run (v2.34 left them out, and refused the picture when a later scan needed them)
+               if (!z->nomore || z->code_bits > 0 || z->eob_run) {
                   if (z->spec_start == 0) {
                      if (!stbi__jpeg_decode_block_prog_dc(z, data, &z->huff_dc[z->img_comp[n].hd], n))
                         return 0;

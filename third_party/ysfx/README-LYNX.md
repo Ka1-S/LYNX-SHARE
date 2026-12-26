@@ -7,7 +7,9 @@ its submodule dr_libs at f13cbcfd. Licence: Apache-2.0 (`LICENSE`); the bundled 
 Kept: `include/`, `sources/`, `thirdparty/WDL/source/WDL` without `eel2/asm-nseel-x64-sse.asm` (the nasm original of
 `sources/eel2-gas`, used by MSVC builds only) and, of `swell/`, only the headers `swell.h`, `swell-types.h` and
 `swell-functions.h` (LICE uses their types), `dr_wav.h`, `dr_flac.h` of dr_libs and `stb_image.h`, `stb_image_write.h` of stb.
-`stb_image.h` is stb's own v2.34 instead of ysfx's v2.27, which wrote past its Huffman tables on a damaged JPEG.
+`stb_image.h` is stb's own v2.34 instead of ysfx's v2.27, which wrote past its Huffman tables on a damaged JPEG, with one change:
+v2.34 stopped a progressive JPEG's scan as soon as it had seen the marker behind it and lost the last blocks (of 500 good files it
+refused 88 and drew 215 wrong; with the change every one is as v2.27 and libjpeg draw it).
 Left out: the JUCE plugin, the rest of SWELL, tests, tools, nlohmann json, clap-juce-extensions.
 
 Scripts' displays (@gfx, issue #568): LICE draws into memory, the same way on every system. Nothing of SWELL is compiled, so no

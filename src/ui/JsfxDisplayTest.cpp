@@ -109,6 +109,7 @@ const char* greedyScript = R"(desc:LYNX test - pictures without end
   small = gfx_setimgdim(3, 64, 64);
   missing = gfx_loadimg(5, "no such picture.png");
   good = gfx_loadimg(8, "good.png");
+  progressive = gfx_loadimg(9, "progressive.jpg");
   damaged = gfx_loadimg(6, "damaged.png");
   huge = gfx_loadimg(7, "huge.png");
 );
@@ -485,6 +486,15 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
         jsfx::setProjectFolder (temp);
         const juce::ScopeGuard back { [] { jsfx::setProjectFolder ({}); } };
         save (juce::Image (juce::Image::ARGB, 32, 32, true, juce::SoftwareImageType()), temp.getChildFile ("good.png"));
+        // a progressive JPEG whose last blocks are still in the reader's bit buffer at the end of a scan (stb_image 2.34 refused it)
+        juce::MemoryBlock jpeg;
+        jpeg.loadFromHexString (
+            "ffd8ffdb00430050373c463c32504641465a55505f78c882786e6e78f5afb991c8ffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+            "ffffffffffffffffffffffffc2000b080010001001011100ffc40014000100000000000000000000000000000003ffda00080101000000016251ffc4"
+            "0014100100000000000000000000000000000020ffda00080101000105021fffc40014100100000000000000000000000000000020ffda0008010100"
+            "063f021fffc40017100100030000000000000000000000000000104171ffda0008010100013f215c63ffda0008010100000010ff00ffc4001c100002"
+            "010501000000000000000000000001110021315161f041ffda0008010100013f1081e0c9bfa3bb7086684192c3ec5353ffd9");
+        temp.getChildFile ("progressive.jpg").replaceWithData (jpeg.getData(), jpeg.getSize());
         juce::MemoryBlock cut;
         temp.getChildFile ("good.png").loadFileAsData (cut);
         temp.getChildFile ("damaged.png").replaceWithData (cut.getData(), cut.getSize() / 2);
@@ -502,6 +512,7 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
         require (s.until ([&] { return s.var ("huge") != 0.0; }), "the pictures' test did not end");
         require (s.var ("ok") == 2.0 && s.var ("small") == 1.0, "pictures of 256 MB each: " + juce::String (s.var ("ok")) + " made, then a small one: " + juce::String (s.var ("small")));
         require (s.var ("good") == 8.0, "a picture beside the script does not load");
+        require (s.var ("progressive") == 9.0, "a progressive JPEG does not load");
         require (s.var ("missing") == -1.0 && s.var ("damaged") == -1.0 && s.var ("huge") == -1.0, "a missing, a damaged or a huge picture was opened");
     }
 }
