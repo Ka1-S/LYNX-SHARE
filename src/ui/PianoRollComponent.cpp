@@ -68,6 +68,7 @@
 #include "engine/Text.h"
 
 #include <optional>
+#include <tuple>
 #include "ui/AutomationUi.h"
 #include "ui/EventEditor.h"
 #include "ui/HintBar.h"
@@ -1557,6 +1558,18 @@ void PianoRollComponent::setSelection (std::vector<int> indices)
 void PianoRollComponent::selectAll()
 {
     setSelection (channelNotes());
+}
+
+void PianoRollComponent::selectAllWithTime()
+{
+    // FL's Select all (issue #558, round 192e): every note, and the time selection over the whole pattern (it ends on a bar
+    // line): Ctrl+A, Ctrl+B repeats it on the beat. The Clip-launch layout selects the notes only, as before.
+    selectAll();
+    if (layoutstyle::current() == layoutstyle::Style::clipLaunch)
+        return;
+    const auto& song = engine.getSong();
+    setTimeSelection (0, currentPattern (song).effectiveLength (song.meter()));
+    timeFromAll = true;
 }
 
 bool PianoRollComponent::refuseFrozenEdit()
@@ -4193,12 +4206,20 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
             const auto t1 = (double) snap (xToTick (juce::jmax (e.getMouseDownX(), e.x)) + (snapOn ? (double) gridTicks() : 0.0), snapOn);
             const auto& notes = currentPattern (engine.getSong()).notes;
             auto s = selectionBefore;
-            for (auto i : channelNotes())
-                if (const auto& n = notes[(std::size_t) i]; (double) n.start >= t0 && (double) n.start < t1)
+            // (the notes the range touches, as the Playlist's and FL's: issue #558; the Clip-launch layout: those that start in it)
+            if (layoutstyle::current() == layoutstyle::Style::clipLaunch)
+            {
+                for (auto i : channelNotes())
+                    if (const auto& n = notes[(std::size_t) i]; (double) n.start >= t0 && (double) n.start < t1)
+                        s.push_back (i);
+            }
+            else
+                for (auto i : noteedit::notesInTime (notes, channelNotes(), (std::int64_t) t0, (std::int64_t) t1))
                     s.push_back (i);
             rubberBand = juce::Rectangle<int>::leftTopRightBottom ((int) tickToX (t0), gridArea().getY(), (int) tickToX (t1), gridArea().getBottom());
             timeFrom = (std::int64_t) t0; // (round 168g: the range stays as the time selection)
             timeTo = (std::int64_t) t1;
+            timeFromAll = false;
             setSelection (s);
             return;
         }
@@ -5710,8 +5731,7 @@ void PianoRollComponent::openMidiTools()
                 t.pattern = safe->engine.getSong().currentPattern;
                 t.indices = safe->midiToolNotes (t.selected);
                 t.grid = safe->midiToolGrid();
-                t.from = safe->timeSelectionFrom(); // round 190fm: Generate writes into the time selection
-                t.to = safe->timeSelectionTo();
+                std::tie (t.from, t.to) = safe->drawnTimeSelection(); // round 190fm: Generate writes into the time selection
                 t.channel = safe->engine.getSelectedChannel();
             }
             return t;
@@ -6275,7 +6295,7 @@ juce::PopupMenu PianoRollComponent::selectMenu()
     auto choose = [this] (std::function<std::vector<int> (const Pattern&, const std::vector<int>&)> pick) {
         setSelection (pick (currentPattern (engine.getSong()), channelNotes()));
     };
-    menu.addItem (theme::mnemonic (tr ("All"), 'a') + keyText ("pianoRoll.selectAll"), [this] { selectAll(); });
+    menu.addItem (theme::mnemonic (tr ("All"), 'a') + keyText ("pianoRoll.selectAll"), [this] { selectAllWithTime(); });
     menu.addItem (theme::mnemonic (tr ("Invert selection"), 'I') + keyText ("pianoRoll.invertSelection"), [this] { runAction ("pianoRoll.invertSelection"); });
     // round 190ta: FL's next three Select items (pianoroll-0227..0229), as the Playlist's
     // (FL 2026 live, raw/fl-pr-select.png: enabled with nothing selected too; then the view's span, as the Playlist's)
@@ -7283,17 +7303,31 @@ std::int64_t PianoRollComponent::pasteOffset() const
 
 void PianoRollComponent::duplicateSelection()
 {
-    const auto source = selectionOrAll();
-
-    if (source.empty())
+    // Issue #558 (round 192e, REA_rodada192e.md): FL's Ctrl+B. The copy starts where the last note ends, to the tick; with
+    // a time selection every selected note moves by its length (nothing selected: the notes in it) and it moves on, so the
+    // next Ctrl+B goes on from there. A copy that would hide on the notes already there goes one step further. The
+    // Clip-launch layout keeps the whole bars it had.
+    const auto live = layoutstyle::current() == layoutstyle::Style::clipLaunch;
+    const auto next = live ? std::pair<std::int64_t, std::int64_t> { -1, -1 } : noteedit::movedTimeSelection (timeFrom, timeTo, 1);
+    const auto source = next.first >= 0 && selection.empty() ? noteedit::notesInTime (currentPattern (engine.getSong()).notes, channelNotes(), timeFrom, timeTo)
+                                                             : selectionOrAll();
+    if (source.empty() || refuseFrozenEdit())
         return;
 
     std::vector<int> added;
     const auto meter = engine.getSong().meter();
-    editNotes ([&added, &source, meter] (Pattern& p) {
-        added = noteedit::duplicateBars (p, source, meter); // FL: whole bars later (round 170h)
+    editNotes ([&] (Pattern& p) {
+        added = live ? noteedit::duplicateBars (p, source, meter)
+              : next.first >= 0 ? noteedit::duplicateBy (p, source, timeTo - timeFrom)
+                                : noteedit::duplicateAfter (p, source);
         notetools::regroup (p, added);
     });
+    if (next.first >= 0)
+    {
+        const auto fromAll = timeFromAll;
+        setTimeSelection (next.first, next.second);
+        timeFromAll = fromAll;
+    }
     setSelection (added);
     sortNotes();
 }
@@ -7445,7 +7479,7 @@ bool PianoRollComponent::editKeyAction (const std::string& id)
         EditorGlobals::get().pauseFollowIfEdited (EditorGlobals::FollowView::pianoRoll, before, engine.getPublishCount());
     } };
     auto is = [&id] (const char* name) { return id == name; };
-    if (is ("pianoRoll.selectAll")) selectAll();
+    if (is ("pianoRoll.selectAll")) selectAllWithTime();
     else if (is ("pianoRoll.copy")) copySelection();
     else if (is ("pianoRoll.cut"))
     {
@@ -7969,6 +8003,7 @@ void PianoRollComponent::setTimeSelection (std::int64_t from, std::int64_t to)
 {
     if (from < 0 || to <= from)
         from = to = -1;
+    timeFromAll = false;
     if (from == timeFrom && to == timeTo)
         return;
     timeFrom = from;
@@ -8730,7 +8765,8 @@ std::int64_t PianoRollComponent::markerKeyTick() const
 {
     // like the Playlist's (FL FUN_0122b0d0 / FUN_01229d20): the time selection's start; else the playhead when it is
     // in view; else the bar line nearest the view's left edge
-    if (timeFrom >= 0 && timeTo > timeFrom)
+    // (one from the very start does not count, as for paste: after Ctrl+A the marker goes to the playhead; FL 2026 live, issue #558)
+    if (timeFrom > 0 && timeTo > timeFrom)
         return timeFrom;
     const auto left = std::max (0.0, scrollTicks);
     const auto right = xToTick (gridArea().getRight());
