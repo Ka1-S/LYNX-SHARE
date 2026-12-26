@@ -984,6 +984,7 @@ private:
 
     void followLevels (bool paint); // (round 192b)
     std::vector<std::array<float, 2>> levelsShown; // (each insert's volume and pan, as last seen by followLevels)
+    std::vector<std::array<float, 2>> rangesShown; // (each automation's MIN and MAX, the same)
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     // the playhead and Performance mode's live clips, at the display's refresh (round 174e; was a 30 Hz timer)
     bool liveFrame (double nowMs);
