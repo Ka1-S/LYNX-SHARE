@@ -843,14 +843,20 @@ public:
     // k = 1 − 0.01^(1 / (T·rate)), snapped onto the target within 0.001 sample, read between samples (linear)
     static constexpr double glideSeconds = 0.5;
 
-    Delay()
+    Delay() { hold (maxSampleRate); }
+
+    // Round 192f (discussion #577): the line holds maxSeconds at 192 kHz as made, and at a higher rate from the prepare()
+    // for it on (before: a delay longer than the line was read outside it while the tempo moved)
+    void prepare (double sr) noexcept override
     {
-        const auto size = (std::size_t) (maxSeconds * maxSampleRate) + 4;
-        buffer[0].assign (size, 0.0f);
-        buffer[1].assign (size, 0.0f);
+        if (! holdsRate (sr))
+            hold (sr);
+        prepareInPlace (sr);
     }
 
-    void prepare (double sr) noexcept override
+    bool holdsRate (double sr) const noexcept override { return sr <= heldRate.load (std::memory_order_relaxed); }
+
+    void prepareInPlace (double sr) noexcept override
     {
         restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
@@ -878,12 +884,15 @@ public:
         const auto index = delayIndex (params[0]);
         const auto beats = delayDivisions[(std::size_t) index];
         const auto seconds = std::min (maxSeconds - 0.01, beats * 60.0 / std::max (bpm, 20.0));
-        const auto delaySamples = std::max<std::size_t> (1, (std::size_t) (seconds * sampleRate));
+        const auto size = buffer[0].size();
+        // (round 192f: never longer than the line, whatever the rate and the tempo are; the glide reads one sample further)
+        const auto longest = size - 2;
+        const auto delaySamples = std::clamp<std::size_t> ((std::size_t) (seconds * sampleRate), 1, longest);
+        current = std::min (current, (double) longest);
         const auto feedback = params[1] * 0.95f;
         const auto mix = params[2];
         const auto pingPong = params[3] > 0.5f;
         const auto dampCoeff = 1.0f - params[4] * 0.9f; // 1 = no filter in the feedback path
-        const auto size = buffer[0].size();
 
         // the first block and a move of the Time knob take the new length at once (as before round 190ie); only a
         // tempo change glides (the renderer steps the tempo at every block of a tempo clip: each step was a jump of
@@ -1038,6 +1047,15 @@ public:
     }
 
 private:
+    void hold (double sr)
+    {
+        const auto size = (std::size_t) (maxSeconds * sr) + 4;
+        buffer[0].assign (size, 0.0f);
+        buffer[1].assign (size, 0.0f);
+        heldRate.store (sr, std::memory_order_relaxed);
+    }
+
+    std::atomic<double> heldRate { 0.0 }; // the highest rate the line holds maxSeconds at (read by RackState::build)
     double sampleRate = 44100.0;
     double glideK = 1.0;
     double restTarget = 0.0; // round 190yf: the glide's last target (FxSleep)
@@ -3600,6 +3618,23 @@ public:
             for (auto& c : b.chain)
                 c.effect->prepare (sr);
         preRollDue = preRoll;
+    }
+
+    void prepareInPlace (double sr) noexcept override // (round 192f)
+    {
+        for (auto& b : branches)
+            for (auto& c : b.chain)
+                c.effect->prepareInPlace (sr);
+        preRollDue = preRoll;
+    }
+
+    bool holdsRate (double sr) const noexcept override
+    {
+        for (const auto& b : branches)
+            for (const auto& c : b.chain)
+                if (! c.effect->holdsRate (sr))
+                    return false;
+        return true;
     }
 
     void reset() noexcept override

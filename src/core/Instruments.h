@@ -50,6 +50,7 @@ public:
     virtual ~Instrument() = default;
 
     virtual void prepare (double sampleRate) noexcept = 0;
+    virtual void prepareInPlace (double sampleRate) noexcept { prepare (sampleRate); } // (from the audio thread: Effect::prepareInPlace)
     virtual void noteOn (int key, float velocity) noexcept = 0;
     // Starts the note already `startSeconds` in (only meaningful for samples; others ignore it).
     virtual void noteOnAt (int key, float velocity, double /*startSeconds*/) noexcept { noteOn (key, velocity); }
