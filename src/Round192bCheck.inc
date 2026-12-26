@@ -16,6 +16,8 @@
     //     mouse is still down; an automation clip's MIN / MAX too.
     //  K. (Linux) a page's base picture is made and checked by the message loop, not inside the page's second paint, and the
     //     page looks the same with it.
+    //  M. what a native plugin writes on a button is inside the button. (L, a line of its own: a lit button's text has 4.5:1.)
+    //  N. Toxic Biohazard's emblem lies over no knob.
     //  H. Linux with LYNX_DOCKED_PLUGINS=1, with the X server's mouse (XTEST): LYNX Tune docked in the main window of a
     //     1080p screen at 125 and 150 % lies inside the desktop, follows the mouse by its title bar, is made smaller and larger
     //     by its corner, and opens as a window of its own with "Detach new plugin windows".
@@ -784,6 +786,201 @@
             check ("K no page makes and checks its base picture inside a paint", early.isEmpty(), early.joinIntoString (", "));
             check ("K the message loop makes it, and the page keeps every pixel", based > 5 && changed.isEmpty(), juce::String (based) + " pages use it" + (changed.isEmpty() ? juce::String() : ": " + changed.joinIntoString ("; ")));
            #endif
+        }
+
+        // ---- L, M, N: what the native plugins write on their buttons, and Toxic Biohazard's emblem
+        {
+            std::vector<std::pair<juce::String, std::function<std::unique_ptr<juce::Component> (AudioEngine&)>>> editors;
+            for (int k = 0; k <= (int) lastEffectKind; ++k)
+            {
+                const auto kind = (EffectKind) k;
+                if (kind == EffectKind::plugin || kind == EffectKind::parallel || kind == EffectKind::hardwareInsert)
+                    continue;
+                if (const auto slot = natives::newEffect (kind, flStudioAccess()))
+                    editors.push_back ({ juce::String::fromUTF8 (effectInfo (kind).name != nullptr ? effectInfo (kind).name : "?"), [kind, made = *slot] (AudioEngine& e) -> std::unique_ptr<juce::Component> {
+                        auto song = Song::makeDefault();
+                        song.mixer.resize (2);
+                        song.mixer[1].effects.assign (1, made);
+                        e.setSong (std::move (song));
+                        e.dispatchPendingMessages();
+                        if (kind == EffectKind::facetEq)
+                            return makeFacetEqEditor (e, 1, 0, false);
+                        if (ProEditorWindows::handles (kind) && ! (kind == EffectKind::ember && made.params[(std::size_t) mixsuite::ember::voicing] > 0.5f))
+                            return makeProEditor (e, 1, 0, false);
+                        return makeNativeEffectEditor (e, 1, 0, 1.0f, 0);
+                    } });
+            }
+            const auto channelPage = [] (const ChannelDef& channel) {
+                return [channel] (AudioEngine& e) -> std::unique_ptr<juce::Component> {
+                    Song song;
+                    song.mixer = Song::defaultMixer (2);
+                    song.channels.push_back (channel);
+                    song.patterns.emplace_back();
+                    e.setSong (std::move (song));
+                    e.dispatchPendingMessages();
+                    return makeChannelFrame (e, 0, 0);
+                };
+            };
+            ChannelDef synth;
+            synth.name = "LYNX Synth";
+            synth.instrument = InstrumentKind::synth;
+            editors.push_back ({ synth.name, channelPage (synth) });
+            for (const auto& e : natives::instrumentEngines())
+            {
+                auto c = natives::makeChannel (e.kind, flStudioAccess());
+                if (! c)
+                    c = banks::defaultChannel (e.kind, e.name);
+                if (c)
+                    editors.push_back ({ e.name, channelPage (*c) });
+            }
+            const auto motionBefore = skin::artMotion();
+            skin::setArtMotion (false);
+            const juce::ScopeGuard motionBack { [motionBefore] { skin::setArtMotion (motionBefore); } };
+            const auto picture = [] (juce::Component& c, float scale) {
+                juce::Image image (juce::Image::RGB, juce::roundToInt ((float) c.getWidth() * scale), juce::roundToInt ((float) c.getHeight() * scale), true, juce::SoftwareImageType());
+                juce::Graphics g (image);
+                g.addTransform (juce::AffineTransform::scale (scale));
+                c.paintEntireComponent (g, true);
+                return image;
+            };
+            juce::StringArray cut, faint, covered;
+            int litTexts = 0, buttonTexts = 0, knobsSeen = 0;
+            for (const auto& [name, make] : editors)
+            {
+                AudioEngine offline (false), offlineKeys (false);
+                const auto page = make (offline), keyed = make (offlineKeys); // (one of its own for the keys: an editor keeps pictures)
+                if (page == nullptr || keyed == nullptr)
+                    continue;
+                page->setVisible (true);
+                keyed->setVisible (true);
+                if (shots.isNotEmpty())
+                    for (const auto percent : { 100, 125, 150 })
+                        if (percent == 100 || name == "PoiZone" || name == "GMS" || name == "Toxic Biohazard" || name == "LYNX Synth")
+                            if (auto out = juce::File (shots).getChildFile (juce::File::createLegalFileName ("lit " + name) + "@" + juce::String (percent) + ".png").createOutputStream())
+                                juce::PNGImageFormat().writeImageToStream (picture (*page, (float) percent / 100.0f), *out);
+                for (const auto scale : { 1.0f, 1.25f, 1.5f, 3.0f }) // (3: whole pixels inside a letter's strokes, for the contrast)
+                {
+                    std::vector<skin::ButtonKey> lit;
+                    skin::setButtonKeysForCheck (&lit);
+                    const auto keys = picture (*keyed, scale);
+                    skin::setButtonKeysForCheck (nullptr);
+                    if (lit.empty() || lit.size() > 1024)
+                        break;
+                    const juce::Image::BitmapData k (keys, juce::Image::BitmapData::readOnly);
+                    const auto keyAt = [&k] (int x, int y) { // the button this pixel shows, -1 none
+                        const auto* c = (const juce::PixelRGB*) k.getPixelPointer (x, y);
+                        return c->getRed() == 255 && c->getGreen() < 128 && c->getBlue() >= 247 && c->getBlue() < 255 ? (254 - c->getBlue()) * 128 + c->getGreen() : -1;
+                    };
+                    // where the n-th button stands: its left side is an unbroken line of its colour, as high as the button (a
+                    // display may have single pixels of the same colour)
+                    std::vector<juce::Rectangle<int>> boxes (lit.size());
+                    for (int x = 0; x < k.width; ++x)
+                        for (int y = 0; y < k.height;)
+                        {
+                            const auto n = keyAt (x, y);
+                            auto end = y + 1;
+                            while (end < k.height && keyAt (x, end) == n)
+                                ++end;
+                            if (n >= 0 && n < (int) lit.size() && boxes[(std::size_t) n].isEmpty() && (float) (end - y) >= lit[(std::size_t) n].height * scale - 2.0f)
+                            {
+                                auto left = x; // (a text as wide as its button may stand on its side: the rows above and below it are free)
+                                while (left > 0 && (keyAt (left - 1, y) == n || keyAt (left - 1, end - 1) == n))
+                                    --left;
+                                boxes[(std::size_t) n] = juce::Rectangle<int> (left, y, (int) (lit[(std::size_t) n].width * scale) - 1, end - y).getIntersection (keys.getBounds());
+                            }
+                            y = end;
+                        }
+                    const auto whole = scale == 3.0f ? picture (*page, scale) : juce::Image();
+                    for (std::size_t n = 0; n < boxes.size(); ++n)
+                    {
+                        const auto box = boxes[n];
+                        if (box.getWidth() < 6 || box.getHeight() < 4)
+                            continue;
+                        const auto where = name + " " + juce::String (juce::roundToInt (scale * 100.0f)) + " % at " + box.toString();
+                        // M: its text reaches the button's upper or lower edge
+                        if (scale < 3.0f)
+                        {
+                            int text = 0;
+                            const auto ink = [&] (int x, int y) { // (how far the pixel is from the key, 0 to 765)
+                                const auto c = keys.getPixelAt (x, y);
+                                return std::abs (255 - c.getRed()) + std::abs ((int) (n & 127) - c.getGreen()) + std::abs (254 - c.getBlue());
+                            };
+                            // (at least half a pixel of ink; a line across the whole button is its frame or a divider, no letter)
+                            const auto onEdge = [&] (int row) {
+                                int count = 0;
+                                for (int x = box.getX() + 2; x < box.getRight() - 2; ++x)
+                                {
+                                    auto line = true;
+                                    for (int y = box.getY(); y < box.getBottom() && line; ++y)
+                                        line = ink (x, y) > 100;
+                                    count += ! line && ink (x, row) > 250 ? 1 : 0;
+                                }
+                                return count > (box.getWidth() - 4) * 3 / 4 ? 0 : count;
+                            };
+                            const auto edge = onEdge (box.getY()) + onEdge (box.getBottom() - 1);
+                            for (int y = box.getY(); y < box.getBottom(); ++y)
+                                for (int x = box.getX() + 2; x < box.getRight() - 2; ++x)
+                                    text += ink (x, y) > 100 ? 1 : 0;
+                            buttonTexts += text > 0 ? 1 : 0;
+                            if (edge > 1)
+                                cut.add (where);
+                            continue;
+                        }
+                        // L: a lit button's text against what is beside it in its row
+                        if (! lit[n].lit)
+                            continue;
+                        const juce::Image::BitmapData w (whole, juce::Image::BitmapData::readOnly);
+                        std::vector<float> ratios;
+                        for (int y = box.getY(); y < box.getBottom(); ++y)
+                            for (int x = box.getX(); x < box.getRight(); ++x)
+                                if (keyAt (x, y) != (int) n && k.getPixelColour (x, y) == w.getPixelColour (x, y)) // (a whole pixel of ink)
+                                {
+                                    int left = x, right = x;
+                                    while (left > box.getX() && keyAt (left, y) != (int) n)
+                                        --left;
+                                    while (right < box.getRight() - 1 && keyAt (right, y) != (int) n)
+                                        ++right;
+                                    for (const auto side : { left, right })
+                                        if (keyAt (side, y) == (int) n)
+                                            ratios.push_back (theme::contrast (w.getPixelColour (x, y), w.getPixelColour (side, y)));
+                                }
+                        if (ratios.size() < 12)
+                            continue; // (a button without a text)
+                        ++litTexts;
+                        std::nth_element (ratios.begin(), ratios.begin() + (std::ptrdiff_t) ratios.size() / 10, ratios.end());
+                        if (const auto worst = ratios[ratios.size() / 10]; worst < 4.5f)
+                            faint.add (where + " " + juce::String (worst, 2) + ":1");
+                    }
+                }
+                // N: the art's moving emblem over a knob
+                if (name == "Toxic Biohazard")
+                {
+                    const std::function<void (juce::Component&, const std::function<void (juce::Component&)>&)> each = [&each] (juce::Component& c, const std::function<void (juce::Component&)>& f) {
+                        f (c);
+                        for (auto* child : c.getChildren())
+                            each (*child, f);
+                    };
+                    const auto with = picture (*page, 1.0f);
+                    each (*page, [] (juce::Component& c) { if (dynamic_cast<skin::ArtLayer*> (&c) != nullptr) c.setVisible (false); });
+                    const auto without = picture (*page, 1.0f);
+                    each (*page, [&] (juce::Component& c) {
+                        if (dynamic_cast<juce::Slider*> (&c) == nullptr || ! c.isVisible())
+                            return;
+                        const auto area = page->getLocalArea (&c, c.getLocalBounds()).getIntersection (with.getBounds());
+                        ++knobsSeen;
+                        int over = 0;
+                        for (int y = area.getY(); y < area.getBottom(); ++y)
+                            for (int x = area.getX(); x < area.getRight(); ++x)
+                                if (const auto a = with.getPixelAt (x, y), b = without.getPixelAt (x, y); std::abs (a.getGreen() - b.getGreen()) > 24)
+                                    ++over;
+                        if (over > 0)
+                            covered.add (c.getName() + " " + juce::String (over) + " px");
+                    });
+                }
+            }
+            log << "info L lit buttons with a text: " << litTexts << ", below 4.5:1: " << faint.size() << (faint.isEmpty() ? juce::String() : ": " + faint.joinIntoString ("; ")) << "\n";
+            check ("M every button's text is inside it, not cut at the top or bottom", cut.isEmpty() && buttonTexts > 100, juce::String (buttonTexts) + " texts" + (cut.isEmpty() ? juce::String() : ": " + cut.joinIntoString ("; ")));
+            check ("N Toxic Biohazard's emblem leaves the knobs free", covered.isEmpty() && knobsSeen > 40, juce::String (knobsSeen) + " knobs" + (covered.isEmpty() ? juce::String() : ": " + covered.joinIntoString (", ")));
         }
 
        #if JUCE_LINUX

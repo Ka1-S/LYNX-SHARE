@@ -1442,8 +1442,18 @@ void slider (juce::Graphics& g, juce::Rectangle<float> t, float value01, bool ve
     g.fillRoundedRectangle (led, 1.0f);
 }
 
+static std::vector<ButtonKey>* buttonKeys = nullptr;
+void setButtonKeysForCheck (std::vector<ButtonKey>* keys) { buttonKeys = keys; }
+
 void button (juce::Graphics& g, juce::Rectangle<float> r, bool lit, bool hover, juce::Colour accent, float corner)
 {
+    if (buttonKeys != nullptr)
+    {
+        g.setColour (juce::Colour ((juce::uint8) 255, (juce::uint8) (buttonKeys->size() & 127u), (juce::uint8) (254u - buttonKeys->size() / 128u)));
+        g.fillRect (r);
+        buttonKeys->push_back ({ r.getWidth(), r.getHeight(), lit });
+        return;
+    }
     if (currentStyle == Style::themed && artkit::button (g, r, lit, hover, accent, corner)) return;
     const BaseScope base;
     if (currentStyle != Style::glow) { styles::button (g, r, lit, hover, accent, corner, currentStyle); return; }
