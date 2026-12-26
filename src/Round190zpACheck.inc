@@ -190,7 +190,7 @@
                 {
                     if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && b->getButtonText() == tr ("Cancel"))
                         cancel = b;
-                    if (auto* l = dynamic_cast<juce::Label*> (c); l != nullptr && l->getText() == juce::String::fromUTF8 (out.form.title.c_str()))
+                    if (auto* l = dynamic_cast<juce::Label*> (c); l != nullptr && l->getText() == lynx::utf8text::toJuce (out.form.title))
                         ownTitle = true;
                 }
                 if (shotsTaken == 0)

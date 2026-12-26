@@ -639,7 +639,7 @@
                 part (makeSamplePitchDialog (7.25f, true, true), "pitch");
                 part (makeMidiImportDialog(), "midi-import");
                 part (makeGradientColourDialog (juce::Colours::red, juce::Colours::blue, 8), "gradient");
-                part (makeNameAndColourDialog (tr ("Rename, color and icon"), "Bass", 0xff3f8fd0, 3), "name-colour-icon");
+                part (makeNameAndColourDialog (tr ("Rename track"), "Bass", 0xff3f8fd0, 3), "name-colour-icon");
             }
             Xm190Kit::closeModals();
             settle (60);
