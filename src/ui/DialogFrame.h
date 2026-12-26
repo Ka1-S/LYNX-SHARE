@@ -3,6 +3,7 @@
 #include <cmath>
 #include <functional>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -692,22 +693,23 @@ public:
     }
     void addTextEditor (const juce::String& name, const juce::String& initialContents, const juce::String& onScreenLabel = {}, bool isPasswordBox = false)
     {
-        juce::AlertWindow::addTextEditor (name, initialContents, {}, isPasswordBox); // (the frame draws the label)
-        if (auto* e = getTextEditor (name))
-            fields.push_back ({ e, onScreenLabel });
-        relayout();
+        adding ([&] {
+            juce::AlertWindow::addTextEditor (name, initialContents, {}, isPasswordBox); // (the frame draws the label)
+            if (auto* e = getTextEditor (name))
+                fields.push_back ({ e, onScreenLabel });
+        });
     }
     void addComboBox (const juce::String& name, const juce::StringArray& items, const juce::String& onScreenLabel = {})
     {
-        juce::AlertWindow::addComboBox (name, items, {});
-        if (auto* c = getComboBoxComponent (name))
-            fields.push_back ({ c, onScreenLabel });
-        relayout();
+        adding ([&] {
+            juce::AlertWindow::addComboBox (name, items, {});
+            if (auto* c = getComboBoxComponent (name))
+                fields.push_back ({ c, onScreenLabel });
+        });
     }
     void addCustomComponent (juce::Component* component)
     {
-        juce::AlertWindow::addCustomComponent (component);
-        relayout();
+        adding ([&] { juce::AlertWindow::addCustomComponent (component); });
     }
     // Round 190zg-c (audit K-errors 992535): a "Help" link at the left of the button row that opens `url` (a wiki page
     // about this message) and leaves the box open; `open` opens the link (ui/OpenLink.h's openWebLink, given by the caller
@@ -940,6 +942,19 @@ private:
         juce::Component* part;
         juce::String label;
     };
+
+    // Round 193b: the parts stay in the order they were added. JUCE's add* sizes the window for its own layout, which is
+    // shorter than this one: resized() then moved the parts known so far to the scrolling area and back behind the new one
+    // (the rename windows' hint about the colours stood above the name)
+    template <typename Add>
+    void adding (Add&& add)
+    {
+        scroll.restore (*this);
+        const auto was = std::exchange (ready, false);
+        add();
+        ready = was;
+        relayout();
+    }
 
     void placeButtonsAndScroll()
     {
