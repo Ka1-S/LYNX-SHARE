@@ -3422,7 +3422,8 @@ private:
             // FL's own arrangement: the folders of FL Studio's Plugin database (Effects / Generators), when FL is here
             const auto fl = findFlStudio();
             const auto base = fl.userData.getChildFile ("Presets").getChildFile ("Plugin database").getChildFile (instruments ? "Generators" : "Effects");
-            menu.addItem (tr ("Folders from FL Studio's Plugin database"), base.isDirectory(), false, [safe, update, instruments, base] {
+            // (round 192b: the folder itself is asked for on the click, not while the menu opens)
+            menu.addItem (tr ("Folders from FL Studio's Plugin database"), fl.userData != juce::File(), false, [safe, update, instruments, base] {
                 if (safe == nullptr) return;
                 std::vector<std::string> files;
                 for (const auto& entry : juce::RangedDirectoryIterator (base, true, "*.fst", juce::File::findFiles))
