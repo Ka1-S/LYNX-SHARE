@@ -2281,7 +2281,17 @@ public:
                 const auto x0 = left ? r.getX() : r.getRight() - juce::jmin (w, r.getWidth());
                 if (pageArt == skin::Art::toxic)
                     return { x0 - r.getHeight() * 1.5f, r.getY() - r.getHeight() * 0.15f, r.getHeight() * 1.3f, r.getHeight() * 1.3f };
-                return { left ? x0 + w + 12.0f : x0 - r.getHeight() * 2.6f - 12.0f, r.getY() - r.getHeight() * 0.1f, r.getHeight() * 2.6f, r.getHeight() * 1.2f };
+                juce::Rectangle<float> stage { left ? x0 + w + 12.0f : x0 - r.getHeight() * 2.6f - 12.0f, r.getY() - r.getHeight() * 0.1f, r.getHeight() * 2.6f, r.getHeight() * 1.2f };
+                // round 192c: it keeps clear of the knobs beside it and their captions (Harmor's bars ran over "Wet")
+                if (! left)
+                    for (const auto& k : layout->items)
+                        if (k.type == plugui::Item::knob && k.page < 0)
+                        {
+                            const auto cell = layoutRect (k).expanded (4.0f * f, 0.0f);
+                            if (cell.withBottom (cell.getBottom() + 18.0f * f).intersects (stage) && cell.getRight() < stage.getCentreX())
+                                stage.setLeft (juce::jmax (stage.getX(), cell.getRight()));
+                        }
+                return stage;
             }
         return {};
     }
