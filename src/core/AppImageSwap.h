@@ -10,6 +10,8 @@
 // A file system without hard links (exFAT, FAT) renames the old one to "<file>.old" first and puts it back when 3. fails.
 // Neither name ends in .AppImage: Gear Lever, AppImageLauncher and appimaged list what does, and would show LYNX twice.
 
+#include "core/Utf8Path.h"
+
 #include <cctype>
 #include <filesystem>
 #include <string>
@@ -40,10 +42,10 @@ inline AppImageSwap swapAppImage (const std::string& current, const std::string&
     std::error_code e;
     const auto failed = [&e] (const char* step) { return AppImageSwap { false, std::string (step) + ": " + e.message() }; };
     // (the file itself when the path is a link: the link then leads to the new version)
-    const auto place = fs::canonical (fs::path (current), e);
+    const auto place = fs::canonical (upath::fromUtf8 (current), e);
     if (e)
         return failed ("the old AppImage");
-    const fs::path fresh (staged), kept (appImageKept (current));
+    const auto fresh = upath::fromUtf8 (staged), kept = upath::fromUtf8 (appImageKept (current));
     const auto rights = fs::status (place, e).permissions();
     if (e)
         return failed ("the old AppImage's permissions");
