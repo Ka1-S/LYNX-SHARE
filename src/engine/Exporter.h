@@ -146,7 +146,7 @@ public:
     // ends sooner): every stem of one export as long as the mix. 0 = the tail ends at its silence (as before).
     void setExactFrames (std::int64_t frames) noexcept { exactFrames = frames; }
     // round 192a: run() ended because a plugin in a separate process did not get ready (its error names it)
-    bool pluginNotReady() const { return engine != nullptr && engine->getLastRenderStats().notReady.isNotEmpty(); }
+    bool pluginNotReady() const;
     // the frames the last run() wrote (after the PDC trim and the tail)
     std::int64_t getWrittenFrames() const noexcept { return writtenFrames; }
     // Round 190jb: the live engine's plugins its hold has lent so far, when this job renders with them (0: its own

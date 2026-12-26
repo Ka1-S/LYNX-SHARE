@@ -386,6 +386,11 @@ LiveExportHold::~LiveExportHold()
         juce::MessageManager::callAsync (std::move (restore));
 }
 
+bool ExportJob::pluginNotReady() const
+{
+    return engine != nullptr && engine->getLastRenderStats().notReady.isNotEmpty();
+}
+
 int ExportJob::livePlugins() const noexcept
 {
     return hold != nullptr && engine != nullptr ? hold->lentPlugins() : 0;

@@ -1550,7 +1550,7 @@
             // (1: as LYNX SHARE 0.1.35 and before did it)
             for (const auto* older : { "LYNX_TEST_HOST_FORMAT", "LYNX_TEST_LYNX_FORMAT" })
             {
-                const auto what = "M " + juce::String (older == juce::String ("LYNX_TEST_HOST_FORMAT") ? "an older plugin process: " : "an older LYNX SHARE: ");
+                const auto what = "M " + juce::String (juce::String (older) == "LYNX_TEST_HOST_FORMAT" ? "an older plugin process: " : "an older LYNX SHARE: ");
                 env (older, "1");
                 juce::String error;
                 auto failure = SandboxFailure::none;
