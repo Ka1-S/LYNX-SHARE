@@ -2722,6 +2722,15 @@
             using namespace lynx;
             const auto modsWere = juce::ModifierKeys::currentModifiers;
             const juce::ScopedValueSetter<bool> showing (ui::showingForShots(), true);
+            // (rollup 0.1.36: the rack stays where it was scrolled. With Follow on it pages to the playing step, on a busy machine only
+            // after the knob's place was worked out here: the check then looked beside the knob, "0 pixels to change")
+            struct RackStays
+            {
+                using View = EditorGlobals::FollowView;
+                const bool was = EditorGlobals::get().isFollowingView (View::channelRack);
+                RackStays() { EditorGlobals::get().setFollowingView (View::channelRack, false, false); }
+                ~RackStays() { EditorGlobals::get().setFollowingView (View::channelRack, was, false); }
+            } stays;
             auto source = juce::Desktop::getInstance().getMainMouseSource();
             const juce::ModifierKeys left (juce::ModifierKeys::leftButtonModifier);
             const auto event = [&] (juce::Component& c, juce::Point<int> p, juce::Point<int> down, bool dragged) {
