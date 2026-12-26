@@ -1276,6 +1276,8 @@ public:
         // switches drawn by the panel
         // (a Transistor Bass from a .flm: FL Studio Mobile's build has no sequencer, delay or reverb)
         layout = transistorBassMobile ? plugui::transistorBassFlmLayout() : plugui::instrumentLayout (def.instrument);
+        if (braid && juce::SystemStats::getEnvironmentVariable ("LYNX_BRAID_PAGE", {}) == "0") // MEASURING ONLY
+            layout = nullptr;
         if (plugui::hostedElsewhere) // (round 190pq: the description names the plugin, also on a page without a layout: Duoloom)
             hostedName = def.name;
         if (layout != nullptr && plugui::hostedElsewhere) // (round 180b: the plate prints the plugin's name)
@@ -1443,7 +1445,7 @@ public:
                 now.push_back (k);
                 if (transistorBass || layout == nullptr)
                     moved = true;
-                else if (k->getValue() != before) // (round 192c)
+                else if (k->getValue() != before || (measureWhole() && ! braid)) // (round 192c)
                     valueMoved (*k);
             }
             else if (isAutomatedShown (k) && songRaw)
@@ -1719,9 +1721,10 @@ public:
     // The places of a designed page that show the value of `param` besides its own knob or fader (round 192c): its read-out,
     // switch or list, the controls that it dims or wakes, and the pictures, which may follow any value. None: the whole page
     // has to be painted again (items that come and go with the value; Transistor Bass, whose programs follow it)
+    static bool measureWhole() { static const bool w = juce::SystemStats::getEnvironmentVariable ("LYNX_PAGE_WHOLE", {}) == "1"; return w; } // MEASURING ONLY
     std::optional<juce::RectangleList<int>> placesOf (const juce::String& param) const
     {
-        if (layout == nullptr || transistorBass)
+        if (layout == nullptr || transistorBass || (measureWhole() && ! braid))
             return std::nullopt;
         const auto name = param.toStdString();
         const auto is = [&name] (const char* other) { return other != nullptr && name == other; };
