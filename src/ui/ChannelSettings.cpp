@@ -6344,6 +6344,7 @@ public:
     // attached to the PITCH knob at its left). `restArc`: the arc's colour at rest (VOL: FL's green ring).
     bool headerLook = false, joinLeft = false;
     juce::Colour restArc;
+    std::function<juce::Colour()> restArcNow; // (issue #574: asked at each paint, for a ring that follows the theme or the effect)
     static constexpr float headerKnob = 30.0f, headerCaptionTop = 34.0f;
     // Round 191aa: FL 2026's Misc page controls (FL captures misc035_191aa/gui/raw f06, f13). `sideCaption`: a number box
     // (`digitBox`) with its caption on its left in the body face, as FL's "Max", "Cut", "By", "Range", "Repeat", "Echoes";
@@ -6468,7 +6469,7 @@ public:
             const auto shown = shownValue (spec);
             const auto v = (float) juce::jlimit (0.0, 1.0, (shown - spec.minimum) / juce::jmax (1e-9, spec.maximum - spec.minimum));
             const auto knob = juce::Rectangle<float> (headerKnob, headerKnob).withCentre ({ b.getCentreX(), 3.0f + headerKnob * 0.5f });
-            drawKnob (g, knob, v, spec.minimum < 0.0, hot ? colour::accent : restArc.isTransparent() ? colour::knobArc : restArc, isMouseOver());
+            drawKnob (g, knob, v, spec.minimum < 0.0, hot ? colour::accent : restArcNow ? restArcNow() : restArc.isTransparent() ? colour::knobArc : restArc, isMouseOver());
         }
         // (FL's RANGE caption is the dim one of the strip)
         g.setColour (hot ? colour::textPrimary : joinLeft ? colour::textDisabled : colour::textSecondary);
@@ -8726,7 +8727,12 @@ public:
             },
             tr ("Mix level"));
         mix->headerLook = true;
-        mix->restArc = juce::Colour (0xffffa830); // FL's orange MIX LEVEL ring (raw/fl9on.png: 255, 168, 48)
+        // FL's orange MIX LEVEL ring (raw/fl9on.png: 255, 168, 48). Issue #574 (round 193b2): only in a theme that copies FL's;
+        // else the Mixer slot's color for the same knob, gray too while the effect is off
+        mix->restArcNow = [this] {
+            const auto* f = fx();
+            return theme::colour::flMixLevel ? juce::Colour (0xffffa830) : f == nullptr || f->enabled ? theme::colour::info : theme::colour::textDisabled;
+        };
         addAndMakeVisible (*mix);
         refresh();
         engine.addChangeListener (this);

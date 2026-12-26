@@ -140,3 +140,14 @@ TEST (round193b2_573_empty_tracks_get_their_insert)
     CHECK (autolink::linkEmptyTracks (s, { 1, 2 }) == 0); // (both have theirs)
     CHECK (s.mixer.size() == once.mixer.size());
 }
+
+// --- #574: FL's two colours for an effect's mix level only in a theme made for FL
+TEST (round193b2_574_only_an_fl_theme_keeps_two_colours)
+{
+    using namespace lynx::themes;
+    for (const auto& theme : builtInThemes())
+        CHECK (! theme.flColours);
+    Spec fl;
+    CHECK (parseFlTheme ("Hue=0\r\nSaturation=0\r\nLightness=-180\r\nHighlight=4494075\r\n", "FL", fl) && fl.flColours);
+    CHECK (! fl.isDefaultLook());
+}

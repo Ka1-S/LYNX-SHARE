@@ -681,6 +681,7 @@ bool parseFlTheme (const std::string& textIn, const std::string& name, Spec& out
     dot ("TextColor", Dot::text);
     if (long long v = 0; get ("OverrideClips", v))
         spec.clipsUseNoteColours = v != 0;
+    spec.flColours = true; // (issue #574)
     out = spec;
     return true;
 }

@@ -59,6 +59,7 @@ inline juce::Colour playhead { 0xffe5383b }; // = accent
 inline juce::Colour record { themes::fixed::record };
 inline juce::Colour automation { themes::fixed::automation };                   // automation curves and clips
 inline juce::Colour info { themes::fixed::info };                         // secondary values (pan, links)
+inline bool flMixLevel = false; // issue #574 (round 193b2): an effect's mix level in FL's two colours (themes::Spec::flColours)
 inline juce::Colour ledOn { themes::fixed::ledOn };                        // "active/unmuted" LEDs
 inline juce::Colour ledOff { 0xff3a3e47 };
 inline juce::Colour warning { themes::fixed::warning };                      // markers, missing items
