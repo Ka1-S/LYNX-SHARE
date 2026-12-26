@@ -1,0 +1,192 @@
+    // Round 192e (reported issues for 0.1.36). Included in the app class of Main.cpp; --issues192etest <report> [<shot
+    // prefix>] and --selftest "issues192e". Every part goes the way the user went: a key through MainComponent::keyPressed,
+    // a file through the Playlist's drop, a click through its mouseDown. Leaves no window or menu behind.
+    juce::String issues192eCheck (juce::String& log, const juce::String& shots = {})
+    {
+        using namespace lynx;
+        Xm190Kit kit { log, shots };
+#if ! (JUCE_LINUX || JUCE_WINDOWS)
+        log << "skipped on this platform (the check pumps the message queue)\n";
+        return kit.result;
+#else
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        Xm190Kit::closeModals();
+        const auto styleWas = layoutstyle::current();
+        const auto gridWas = EditorGlobals::get().getGridOption();
+        {
+            AudioEngine offline (false);
+            offline.setSong (Song::makeDefault());
+            MainComponent ui (offline, false);
+            ui.setSize (1600, 900);
+            ui.setLayoutStyle (layoutstyle::Style::pattern);
+            Xm190Kit::settle (60);
+            Xm190Kit::closeModals();
+
+            // ===== #551: Shift+D (Discard lengths) with the typing keyboard on, as LYNX starts =================================
+            {
+                ui.showPanelsForSnapshot ({ workspace::Panel::pianoRoll });
+                ui.workspaceForTest().activate (workspace::Panel::pianoRoll);
+                Xm190Kit::settle (40);
+                const auto notes = [&offline] { return offline.getSong().activePattern().notes.vec(); };
+                const auto key = [&ui] (char letter) {
+                    ui.keyPressed (juce::KeyPress (letter, juce::ModifierKeys (juce::ModifierKeys::shiftModifier), (juce::juce_wchar) letter));
+                    Xm190Kit::settle (30);
+                };
+                const auto setNotes = [&offline] {
+                    offline.editSong ([] (Song& s) {
+                        auto& p = s.activePattern();
+                        Note a, b;
+                        a.start = 0, a.length = 3 * ticksPerStep, a.key = 60, a.channel = 0;
+                        b.start = 8 * ticksPerStep, b.length = ticksPerStep / 2, b.key = 64, b.channel = 0;
+                        p.notes = { a, b };
+                    });
+                    offline.setSelectedChannel (0);
+                    Xm190Kit::settle (30);
+                };
+                const auto lengths = [&notes] {
+                    juce::String t;
+                    for (const auto& n : notes())
+                        t << (nolength::is (n) ? juce::String ("none") : juce::String (n.length)) << " ";
+                    return t.trim();
+                };
+                for (const auto piano : { false, true })
+                {
+                    ui.setTypingPianoForTest (piano);
+                    const juce::String with = piano ? ", typing keyboard on" : ", typing keyboard off";
+                    EditorGlobals::get().setGridOption (grid::noneOption);
+                    setNotes();
+                    key ('D');
+                    kit.check ("#551 Shift+D without snap: notes of no length" + with, lengths() == "none none", lengths());
+                    // FL sets the snap's length, shorter notes grow to it (the reporter's video: 1/3 beat after 1/4 beat)
+                    for (std::size_t i = 0; i < grid::options().size(); ++i)
+                        if (grid::options()[i].kind == grid::Kind::ticks)
+                        {
+                            EditorGlobals::get().setGridOption ((int) i);
+                            setNotes();
+                            key ('D');
+                            const auto want = juce::String (grid::options()[i].ticks);
+                            kit.check ("#551 Shift+D with snap " + juce::String (grid::options()[i].name) + ": that length" + with, lengths() == want + " " + want, lengths());
+                        }
+                }
+                kit.snap (ui, {}, "551-discard");
+                // the other Shift + letter keys that did nothing with the typing keyboard on
+                setNotes();
+                ui.setTypingPianoForTest (true);
+                std::vector<std::string> ran;
+                MainComponent::actionFilterForCheck = [&ran] (const std::string& id) {
+                    ran.push_back (id);
+                    return false;
+                };
+                for (const auto& [letter, id] : std::vector<std::pair<char, std::string>> { { 'C', "pianoRoll.selectByColour" }, { 'I', "pianoRoll.invertSelection" }, { 'G', "pianoRoll.groupNotes" } })
+                {
+                    ran.clear();
+                    key (letter);
+                    kit.check (juce::String ("#551 Shift+") + letter + " with the typing keyboard on", ran == std::vector<std::string> { id }, ran.empty() ? juce::String ("(nothing)") : juce::String (ran.front()));
+                }
+                MainComponent::actionFilterForCheck = nullptr;
+                Xm190Kit::closeModals();
+            }
+
+            // ===== #554: a sample dropped in the Playlist is what the next click places =========================================
+            {
+                EditorGlobals::get().setGridOption (grid::screenOption);
+                ui.showPanelsForSnapshot ({ workspace::Panel::playlist });
+                const auto folder = juce::File::createTempFile ("lynx192e");
+                folder.createDirectory();
+                const auto wave = [&folder] (const juce::String& name) {
+                    const auto file = folder.getChildFile (name);
+                    juce::AudioBuffer<float> tone (1, 24000);
+                    for (int i = 0; i < tone.getNumSamples(); ++i)
+                        tone.setSample (0, i, 0.2f * std::sin ((float) i * 0.03f));
+                    std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+                    juce::WavAudioFormat wav;
+                    if (std::unique_ptr<juce::AudioFormatWriter> writer (stream != nullptr ? wav.createWriterFor (stream.get(), 48000.0, 1, 16, {}, 0) : nullptr); writer != nullptr)
+                    {
+                        stream.release();
+                        writer->writeFromAudioSampleBuffer (tone, 0, tone.getNumSamples());
+                    }
+                    return file.getFullPathName();
+                };
+                const auto one = wave ("one.wav"), two = wave ("two.wav"), three = wave ("three.wav");
+                auto& pl = ui.getPlaylistForSnapshot();
+                pl.setToolForSnapshot (EditTool::pencil);
+                Xm190Kit::settle (40);
+                const auto place = [&pl] (int bar, int track) {
+                    return juce::Point<int> ((int) pl.xOfTickForSnapshot ((double) bar * 4 * ppq) + 3, pl.trackRowForSnapshot (track).getCentreY());
+                };
+                const auto drop = [&] (juce::StringArray files, juce::Point<int> p) {
+                    pl.filesDropped (files, p.x, p.y);
+                    Xm190Kit::settle (60);
+                };
+                const auto clickAt = [&] (juce::Point<int> p) {
+                    const auto left = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
+                    pl.mouseDown (Xm190Kit::event (pl, p, left));
+                    pl.mouseUp (Xm190Kit::event (pl, p, left));
+                    Xm190Kit::settle (40);
+                };
+                const auto last = [&offline] {
+                    const auto& s = offline.getSong();
+                    if (s.playlist.empty())
+                        return juce::String ("(no clip)");
+                    const auto& c = s.playlist.back();
+                    return c.kind == ClipKind::audio && c.channel >= 0 && c.channel < (int) s.channels.size() ? lynx::utf8text::toJuce (s.channels[(std::size_t) c.channel].name)
+                                                                                                             : juce::String ("(not audio)");
+                };
+                const auto clips = [&offline] { return (int) offline.getSong().playlist.size(); };
+                drop ({ one }, place (0, 0));
+                const auto afterDrop = clips();
+                const auto channels = (int) offline.getSong().channels.size();
+                clickAt (place (4, 2));
+                kit.check ("#554 a click after the drop places the dropped sample", clips() == afterDrop + 1 && last() == "one", last());
+                kit.check ("#554 ...on the same channel (no new one)", (int) offline.getSong().channels.size() == channels);
+                kit.snap (ui, {}, "554-after-click");
+                drop ({ two, three }, place (0, 3));
+                clickAt (place (4, 6));
+                kit.check ("#554 two files dropped: the last one", last() == "three", last());
+                // undone: its channel is gone, a click places the pattern again
+                while (offline.canUndo() && (int) offline.getSong().channels.size() > channels)
+                    offline.undo();
+                Xm190Kit::settle (30);
+                clickAt (place (6, 7));
+                kit.check ("#554 the drop undone: the pattern again", ! offline.getSong().playlist.empty() && offline.getSong().playlist.back().kind == ClipKind::pattern, last());
+                folder.deleteRecursively();
+                Xm190Kit::closeModals();
+            }
+
+            // ===== #552: a pin's menu opens at the pin ==========================================================================
+            {
+                ui.addToDesktop (0);
+                ui.setVisible (true);
+                const auto layoutWas = ui.getToolbarLayoutForSnapshot();
+                auto layout = layoutWas;
+                layout.pins.clear();
+                for (const char* id : { "view.mixer", "view.channelRack", "view.playlist", "view.pianoRoll", "view.browser" })
+                    layout.pins.push_back ({ id, std::string ("Pin ") + id, true });
+                ui.setToolbarLayoutForSnapshot (layout);
+                Xm190Kit::settle (60);
+                ui.refreshPinStatesForSnapshot();
+                auto& bar = ui.pinnedBarForSnapshot();
+                kit.check ("#552 the pinned row shows", bar.isShowing());
+                for (int chip = 0; chip < 5; ++chip)
+                {
+                    const auto at = bar.chipBounds (chip);
+                    if (at.isEmpty())
+                        continue;
+                    const auto area = ui.pinMenuOptionsForCheck (bar.pinIndexOf (chip)).getTargetScreenArea();
+                    const auto mouse = juce::Desktop::getMousePosition();
+                    kit.check ("#552 pin " + juce::String (chip + 1) + ": its menu opens at it", area == bar.localAreaToGlobal (at) || (area.isEmpty() && area.getPosition() == mouse),
+                               area.toString() + " chip " + bar.localAreaToGlobal (at).toString() + " bar " + bar.getScreenBounds().toString());
+                }
+                kit.snap (ui, bar.getBounds().expanded (4, 2).getIntersection (ui.getLocalBounds()), "552-row");
+                ui.setToolbarLayoutForSnapshot (layoutWas);
+                Xm190Kit::settle (30);
+                ui.removeFromDesktop();
+                Xm190Kit::closeModals();
+            }
+        }
+        EditorGlobals::get().setGridOption (gridWas);
+        layoutstyle::setCurrent (styleWas);
+        Xm190Kit::closeModals();
+        return kit.result;
+#endif
+    }

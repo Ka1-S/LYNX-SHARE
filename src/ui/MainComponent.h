@@ -1518,6 +1518,7 @@ private:
     bool isPinned (const std::string& id) const { return toolbarLayout.indexOfPin (id) >= 0; }
     void runPin (int index);
     void showPinMenu (int index);
+    juce::PopupMenu::Options pinMenuOptions (int index) const; // (round 192e, issue #552) where that menu opens
     juce::PopupMenu pinnedActionsMenu();                    // every pin as a menu item (the » and "⋯" menus)
     void refreshPinStates();
     void migratePins();                                      // (round 190ss: translated menu paths -> English, once)
@@ -1563,6 +1564,7 @@ public:
     void openPlayedInstrumentForSnapshot() { openPlayedInstrument(); }
     int pinRowHeightForSnapshot() const noexcept { return pinRowHeight; }
     void showPinMenuForCheck (int index) { showPinMenu (index); } // (round 190xm)
+    juce::PopupMenu::Options pinMenuOptionsForCheck (int index) const { return pinMenuOptions (index); } // (round 192e)
     juce::PopupMenu pinPagesMenuForCheck() { juce::PopupMenu m; addPinPageItems (m); return m; }
     void runPinForCheck (int index) { runPin (index); }
     juce::Rectangle<int> panelBoundsForSnapshot (toolbarlayout::Group g) const { return panelBounds[(std::size_t) g]; }

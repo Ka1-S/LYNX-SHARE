@@ -25,3 +25,28 @@ TEST (issue556_ara_heartbeat_gate)
     // closing it counts as a change too
     CHECK (! gate.open (0, false, false, 80000.0) && gate.open (0, false, false, 80000.0 + BeatGate::settleMs));
 }
+
+// Issue #551: Shift + a letter plays no note, so its shortcut works with the typing keyboard on (LYNX starts with it on);
+// Shift+D (Discard lengths) and twelve more did nothing then
+TEST (issue551_shift_letters_with_the_typing_keyboard)
+{
+    using namespace lynx::keys;
+    const KeyMap map;
+    CHECK (map.find ({ 'D', shift }, Context::pianoRoll, true) == "pianoRoll.discardLengths");
+    for (const auto& a : actions())
+        for (const auto& c : a.defaults)
+            if (c.isPrintable() && c.mods == shift)
+            {
+                CHECK (! KeyMap::playsNote (c, true));
+                const auto off = map.find (c, a.context, false), on = map.find (c, a.context, true);
+                if (off != on)
+                    std::printf ("%s: \"%s\" with the typing keyboard on\n", toString (c).c_str(), on.c_str());
+                CHECK (off == on);
+            }
+    // a key the user bound too
+    KeyMap own;
+    own.setChords ("edit.undo", { { 'J', shift } });
+    CHECK (own.find ({ 'J', shift }, Context::pianoRoll, true) == "edit.undo");
+    // plain letters stay the typing keyboard's
+    CHECK (map.find ({ 'D', none }, Context::pianoRoll, true).empty() && map.find ({ 'P', none }, Context::pianoRoll, true).empty());
+}

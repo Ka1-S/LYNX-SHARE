@@ -538,12 +538,18 @@ void MainComponent::showPinMenu (int index)
         if (safe != nullptr)
             safe->showCustomize (1);
     });
-    // (issue #459: also from a menu, while the pins' row or panel may be hidden: then at the mouse only)
+    lastPinMenu190wc = index;
+    menu.showMenuAsync (pinMenuOptions (index));
+}
+
+// where a pin's menu opens (issue #459: also from a menu, while the pins' row or panel may be hidden: then at the mouse only)
+juce::PopupMenu::Options MainComponent::pinMenuOptions (int index) const
+{
+    juce::ignoreUnused (index);
     auto options = juce::PopupMenu::Options().withMousePosition();
     if (pinnedBar.isShowing())
-        options = options.withTargetComponent (&pinnedBar);
-    lastPinMenu190wc = index;
-    menu.showMenuAsync (options);
+        options = options.withTargetComponent (const_cast<toolbar::PinnedBar*> (&pinnedBar));
+    return options;
 }
 
 void MainComponent::placePinnedRow()
