@@ -260,7 +260,7 @@ std::vector<Preset> helixBank()
         p.filter (0, flt::freq, 200).filter (0, flt::slope, 1).filter (0, flt::res, 0.5).filter (0, flt::circuitLpHp, 2);
         p.set (subOn, 1).set (subGain, 0.5).env (0, 0.003, 0.4, 1.0, 0.2).set (volume, 0.3);
         p.x (ext::distOn, 1).x (ext::distDrive, 0.25).x (ext::distMix, 0.5);
-        p.macro (0, tgt::filterFreq, 0.25).macro (1, tgt::oscStride + tgt::oscPos, 0.8).macro (2, tgt::filterDrive, 0.6); // (brighter, the lower pulse, more drive)
+        p.macro (0, tgt::filterFreq, 0.25).macro (1, tgt::oscStride + tgt::oscPitch, 0.5).macro (2, tgt::lfo1, -0.5); // (brighter, the lower pulse up to the saw, less wobble)
     }));
     b.push_back (make ("Noise Riser", "FX", { "riser", "noise", "sweep", "build-up" }, [] (Patch& p) {
         p.osc (0, osc::on, 0).x (ext::noiseOn, 1).x (ext::noiseLevel, 0.8).x (ext::noiseColour, 0.7);
@@ -332,7 +332,7 @@ std::vector<Preset> helixBank()
         p.x (ext::distOn, 1).x (ext::distDrive, 0.3).x (ext::distMix, 0.5);
         p.x2 (ext2::eqOn, 1).x2 (ext2::eqLow, 3.0).x2 (ext2::eqMidFreq, 450).x2 (ext2::eqMid, -4.0).x2 (ext2::eqHigh, 2.0);
         p.x2 (ext2::mbOn, 1).x2 (ext2::mbDepth, 0.7).x2 (ext2::mbUp, 0.7).x2 (ext2::mbDown, 0.7);
-        p.macro (0, tgt::filterFreq, 0.25).macro (1, tgt::warpAmount, 0.5).macro (2, tgt::mbDepth, 0.3); // (brighter, more sync, more multiband)
+        p.macro (0, tgt::filterFreq, 0.1).macro (1, tgt::warpAmount, 0.5).macro (2, tgt::mbDepth, 0.3); // (brighter, more sync, more multiband)
     }));
     b.push_back (make ("Vowel Sync", "Lead", { "sample", "sync", "vocal", "talking" }, [] (Patch& p) {
         p.osc (0, osc::on, 0).x2 (ext2::sampleOn, 1).x2 (ext2::sampleLoop, 1).x2 (ext2::sampleRoot, 45).x2 (ext2::sampleStart, 0.1);

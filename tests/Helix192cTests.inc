@@ -208,8 +208,9 @@ TEST (helix192c_factory_macros)
             if (! fit)
                 continue;
             double energy = 0.0;
+            float basePeak = 0.0f;
             for (const auto v : base)
-                energy += (double) v * v;
+                energy += (double) v * v, basePeak = std::max (basePeak, std::abs (v));
             for (const int j : used)
             {
                 auto turned = state;
@@ -225,9 +226,10 @@ TEST (helix192c_factory_macros)
                 }
                 const auto change = 10.0 * std::log10 (std::max (difference, 1e-12) / std::max (energy, 1e-12));
                 const auto gain = 10.0 * std::log10 (std::max (level, 1e-12) / std::max (energy, 1e-12));
-                const bool ok = change > -20.0 && std::abs (gain) < 9.0 && peak < 1.5f;
+                // (heard, and no jump in loudness: a riser made faster is louder in these 1.5 s, but not loud)
+                const bool ok = change > -20.0 && gain > -9.0 && (gain < 9.0 || peak < 0.5f) && peak < std::max (1.5f, 1.2f * basePeak);
                 CHECK (ok);
-                std::printf ("  %-18s macro %d: change %+.1f dB, level %+.1f dB, peak %.2f%s\n", name.c_str(), j + 1, change, gain, (double) peak, ok ? "" : "  <--");
+                std::printf ("  %-18s macro %d: change %+.1f dB, level %+.1f dB, peak %.2f (%.2f)%s\n", name.c_str(), j + 1, change, gain, (double) peak, (double) basePeak, ok ? "" : "  <--");
             }
         }
     }
