@@ -196,9 +196,6 @@ private:
 ReferenceMatchPanel::ReferenceMatchPanel (AudioEngine& e, Hooks h) : engine (e), hooks (std::move (h)), shared (std::make_shared<Shared>())
 {
     setTitle (tr ("Reference match"));
-    title.setText (tr ("Reference match"), juce::dontSendNotification);
-    title.setFont (theme::font (theme::type::title, true));
-    addAndMakeVisible (title);
     status.setFont (theme::font (theme::type::small));
     status.setColour (juce::Label::textColourId, theme::colour::textSecondary);
     status.setJustificationType (juce::Justification::centredRight);
@@ -535,10 +532,8 @@ void ReferenceMatchPanel::paint (juce::Graphics& g) { g.fillAll (theme::colour::
 void ReferenceMatchPanel::resized()
 {
     auto r = getLocalBounds().reduced (14, 12);
-    auto head = r.removeFromTop (26);
-    title.setBounds (head.removeFromLeft (220));
-    status.setBounds (head);
-    r.removeFromTop (8);
+    status.setBounds (r.removeFromTop (20));
+    r.removeFromTop (6);
     auto file = r.removeFromTop (30);
     chooseButton.setBounds (file.removeFromLeft (170));
     file.removeFromLeft (10);

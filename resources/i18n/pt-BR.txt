@@ -6066,7 +6066,7 @@ countries: br
 "Passed on" = "Repassado"
 "An incoming MIDI program change: ignored, selects the sequence (0 = the first), or goes on to the instruments after it" = "Um program change MIDI que chega: ignorado, escolhe a sequência (0 = a primeira) ou segue para os instrumentos depois dele"
 "Play, or stop at the start of the song or pattern" = "Tocar, ou parar no início da música ou do pattern"
-"Audio track: [LMB] arm / disarm recording (its mixer track)" = "Faixa de áudio: [LMB] armar / desarmar a gravação (a faixa do mixer dela)"
+"Audio track: [LMB] arm / disarm recording (its mixer track)  [RMB] audio input source and monitoring" = "Faixa de áudio: [LMB] armar / desarmar a gravação (a faixa do mixer dela)  [RMB] fonte de entrada de áudio e monitoramento"
 "Audio track: [LMB] audio input source and monitoring (its mixer track)" = "Faixa de áudio: [LMB] fonte de entrada de áudio e monitoramento (a faixa do mixer dela)"
 
 # Fruity Scratcher (round 165g, flscratch165)
@@ -12055,6 +12055,10 @@ countries: br
 "Esc closes the focused window" = "Esc fecha a janela em foco"
 "Change the selected channel's icon" = "Mudar o ícone do canal selecionado"
 "Change the selected tracks' icon" = "Mudar o ícone das faixas selecionadas"
+"Rename, color and icon of the selected Playlist track" = "Nome, cor e ícone da faixa selecionada da Playlist"
+"Select a track first (click its header) to rename it" = "Selecione uma faixa primeiro (clique no cabeçalho dela) para renomear"
+"The version in the window's title (LYNX)" = "A versão no título da janela (LYNX)"
+"The main window's title shows the version after the name, before the project: LYNX SHARE 0.1.36 - My song. Off by default. Its only switch is here." = "O título da janela principal mostra a versão depois do nome e antes do projeto: LYNX SHARE 0.1.36 - Minha música. Desligado por padrão. O único botão para isso está aqui."
 "Rename, color and icon of the selected mixer track" = "Nome, cor e ícone do insert do mixer selecionado"
 "Change the selected mixer track's icon" = "Mudar o ícone do insert do mixer selecionado"
 "Icon" = "Ícone"

@@ -760,11 +760,6 @@ public:
         : session (std::move (s)), separatePlugin (std::move (plugin)), onSeparate (std::move (separateFn)), devices (d), manual (isManual)
     {
         input = makeInput (session, manual ? juce::String ("manual") : session.kind(), devices);
-        // round 190oo (WG-6): the one dialog title row, centred, 44 px (the window's own title)
-        titleLabel.setText (manual ? tr ("Report a problem") : tr ("LYNX SHARE closed unexpectedly"), juce::dontSendNotification);
-        ui::dialog::styleTitle (titleLabel);
-        addAndMakeVisible (titleLabel);
-
         settingsui::styleLabel (message, manual ? tr ("Describe what happened. LYNX SHARE adds its version, your system (operating system, CPU, graphics "
                                                      "card, audio device) and, if you want, the newest crash / freeze files and this session's last "
                                                      "steps. Nothing is sent before you click Send.")
@@ -873,8 +868,7 @@ public:
 
     void resized() override
     {
-        titleLabel.setBounds (ui::dialog::titleRow (getLocalBounds()));
-        auto r = ui::dialog::bodyOf (getLocalBounds()).reduced (16);
+        auto r = ui::dialog::bodyUnderBar (getLocalBounds()).reduced (16);
         message.setBounds (r.removeFromTop (messageHeight()));
         r.removeFromTop (8);
         if (offerShown)
@@ -925,7 +919,7 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        ui::dialog::paintFrame (g, getLocalBounds().toFloat(), ui::dialog::Kind::window);
+        ui::dialog::paintFrameUnderBar (g, getLocalBounds()); // (issue #562: named by its title bar)
         if (offerShown) // (the update bar's look: a bg3 strip with the accent edge)
         {
             theme::fillRoundRect (g, updateStrip.toFloat(), 4.0f, theme::colour::bg3);
@@ -1006,7 +1000,7 @@ private:
     void resizeToFit()
     {
         const int rows = (manual ? 20 + 90 + 6 + 20 + 26 + 8 + 24 : 0) + (separatePlugin.isNotEmpty() ? 24 : 0) + (everyShown ? 24 : 0) + 24 + (manual ? 0 : 24);
-        const int height = ui::dialog::titleRowHeight + 1 + 16 + messageHeight() + 8 + (offerShown ? updateStripHeight + 8 : 0) + rows + 10 + 30 + 8 + 26
+        const int height = ui::dialog::underBarTop + 16 + messageHeight() + 8 + (offerShown ? updateStripHeight + 8 : 0) + rows + 10 + 30 + 8 + 26
                            + (previewShown ? 10 + 320 : 0) + 16;
         setSize (getWidth(), height);
         preview.setVisible (previewShown);
@@ -1104,7 +1098,7 @@ private:
     juce::TextButton updateNow;
     cr::ReportInput input;
     juce::String json;
-    juce::Label titleLabel, message, descriptionLabel, emailLabel;
+    juce::Label message, descriptionLabel, emailLabel;
     juce::TextEditor description, email, preview;
     juce::ToggleButton separate, every, fileNames, always, attach;
     juce::TextButton sendButton, showButton, cancelButton, githubButton, folderButton;

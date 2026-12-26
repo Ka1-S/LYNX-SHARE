@@ -153,9 +153,6 @@ public:
 
     MissingFilesPanel (MissingFilesInfo i, bool live) : info (std::move (i)), persistent (live)
     {
-        title.setText (tr ("Missing files"), juce::dontSendNotification);
-        ui::dialog::styleTitle (title); // (round 190oo, WG-6: the one dialog title row, centred, 44 px)
-        addAndMakeVisible (title);
         summary.setFont (theme::font (theme::type::body));
         summary.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         summary.setJustificationType (juce::Justification::topLeft);
@@ -270,9 +267,9 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        // (round 190oo, WG-6: the one dialog frame: the strip and the title row; the summary band under it, inside the
-        // frame's border, without the old accent side bar)
-        ui::dialog::paintFrame (g, getLocalBounds().toFloat(), ui::dialog::Kind::window);
+        // (round 190oo, WG-6: the one dialog frame; the summary band under its strip, inside the frame's border, without the
+        // old accent side bar; issue #562: the window's title bar has the name)
+        ui::dialog::paintFrameUnderBar (g, getLocalBounds());
         g.setColour (theme::colour::bg3);
         g.fillRect (header.reduced (1, 0));
         g.setColour (theme::colour::border);
@@ -282,9 +279,7 @@ public:
 
     void resized() override
     {
-        auto area = getLocalBounds();
-        title.setBounds (ui::dialog::titleRow (area));
-        area.removeFromTop (ui::dialog::titleRowHeight + 1);
+        auto area = ui::dialog::bodyUnderBar (getLocalBounds());
         header = area.removeFromTop (28 + 18 * juce::jmax (1, summaryLines));
         summary.setBounds (header.reduced (20, 12));
         footer = area.removeFromBottom (54);
@@ -754,7 +749,7 @@ private:
     juce::Rectangle<int> header, footer;
     int summaryLines = 1;
 
-    juce::Label title, summary, status;
+    juce::Label summary, status;
     juce::TextButton samplesTab, pluginsTab, foundTab;
     juce::ListBox list;
     juce::TextButton searchButton { tr ("Search folder...") }, locateButton { tr ("Locate...") }, skipButton { tr ("Skip") },

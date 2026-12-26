@@ -585,6 +585,10 @@ inline constexpr Item items[] = {
     { "toolbar.layoutSwitch", TR_NOOP ("Toolbar"), TR_NOOP ("Layout switch beside the menus (LYNX)"),
       TR_NOOP ("A small button right of the menus names the layout in use (Pattern, Clip-launch or Simple); a click offers the three layouts and Work like. It hides when the window is too narrow for it. Also in View, the first row."),
       "ui-options.txt:toolbarLayoutSwitch" },
+    // issue #566 (round 193b, core/WindowTitle.h): off by default
+    { "general.titleVersion", TR_NOOP ("Windows"), TR_NOOP ("The version in the window's title (LYNX)"),
+      TR_NOOP ("The main window's title shows the version after the name, before the project: LYNX SHARE 0.1.36 - My song. Off by default. Its only switch is here."),
+      "ui-options.txt:titleVersion" },
     // round 191u (round 3, items c4 and f1): notices, on by default, off in FL-exact
     { "tips.layoutSuggest", TR_NOOP ("Windows"), TR_NOOP ("Suggest the Clip-launch layout to Ableton Live users (LYNX)"),
       TR_NOOP ("When a Live set is opened, or Live's keys are pressed, in the Pattern or Simple layout, a notice offers the Clip-launch layout; at most twice, a week apart, never while playing. Also its own Don't suggest again, and Help › Show tips and hints."),

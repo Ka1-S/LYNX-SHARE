@@ -2194,10 +2194,6 @@ class NotesPanel final : public juce::Component
 public:
     explicit NotesPanel (const update::Release& r) : notes (update::releaseNotes (r.body))
     {
-        title.setText (r.name.empty() ? "LYNX SHARE " + versionText (r) : fromUtf8 (r.name), juce::dontSendNotification);
-        ui::dialog::styleTitle (title); // (round 190oo, WG-6: the one dialog title row, centred, 44 px)
-        addAndMakeVisible (title);
-
         viewport.setViewedComponent (&notes, false);
         viewport.setScrollBarsShown (true, false);
         viewport.setScrollBarThickness (10);
@@ -2227,7 +2223,7 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        ui::dialog::paintFrame (g, getLocalBounds().toFloat(), ui::dialog::Kind::window); // (round 190oo, WG-6)
+        ui::dialog::paintFrameUnderBar (g, getLocalBounds()); // (round 190oo, WG-6; issue #562: named by its title bar)
         g.setColour (theme::colour::bg1);
         g.fillRect (viewport.getBounds());
         g.setColour (theme::colour::border);
@@ -2236,8 +2232,7 @@ public:
 
     void resized() override
     {
-        title.setBounds (ui::dialog::titleRow (getLocalBounds()));
-        auto r = ui::dialog::bodyOf (getLocalBounds()).reduced (16);
+        auto r = ui::dialog::bodyUnderBar (getLocalBounds()).reduced (16);
         auto buttons = r.removeFromBottom (30);
         r.removeFromBottom (12);
         viewport.setBounds (r.reduced (1));
@@ -2254,7 +2249,6 @@ public:
     }
 
 private:
-    juce::Label title;
     NotesText notes;
     juce::Viewport viewport;
     juce::TextButton githubButton, closeButton, updateButton;

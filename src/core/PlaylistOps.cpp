@@ -551,6 +551,7 @@ bool linkToMixerTrack (Song& song, int track, int mixer)
         return true;
     auto& m = song.mixer[(std::size_t) mixer];
     const auto insertName = hasOwnName (song, mixer) ? m.name : "Insert " + std::to_string (mixer);
+    const auto insertWins = t->mode != PlaylistTrackMode::unassigned && t->name.empty(); // (issue #557: the icon, as FL)
     if (t->mode == PlaylistTrackMode::unassigned)
     {
         // FL (FUN_012f38f0): the insert's colour when the track has the default one; the insert's own name, else the
@@ -562,8 +563,9 @@ bool linkToMixerTrack (Song& song, int track, int mixer)
     }
     else if (t->mode == PlaylistTrackMode::audio && t->mixerTrack > 0 && t->mixerTrack < (int) song.mixer.size())
     {
-        // FL: the previous insert is reset (name, colour; its effects and routing stay)
+        // FL: the previous insert is reset (name, colour, icon; its effects and routing stay)
         auto& old = song.mixer[(std::size_t) t->mixerTrack];
+        old.icon = 0; // (issue #557)
         old.name = "Insert " + std::to_string (t->mixerTrack);
         old.colour = 0;
     }
@@ -581,6 +583,7 @@ bool linkToMixerTrack (Song& song, int track, int mixer)
         m.name = t->name;
         m.colour = t->colour;
     }
+    shareIcon (song, track, mixer, insertWins); // (issue #557)
     std::vector<int> onTrack;
     for (int i = 0; i < (int) song.playlist.size(); ++i)
         if (song.playlist[(std::size_t) i].track == track)
@@ -598,9 +601,55 @@ LinkedNames linkedNames (const Song& song)
         if (pt.mode != PlaylistTrackMode::audio || pt.mixerTrack <= 0 || pt.mixerTrack >= (int) song.mixer.size())
             continue;
         const auto& mt = song.mixer[(std::size_t) pt.mixerTrack];
-        n.pairs.push_back ({ t, pt.mixerTrack, pt.name, pt.colour, mt.name, mt.colour });
+        n.pairs.push_back ({ t, pt.mixerTrack, pt.name, pt.colour, mt.name, mt.colour, pt.icon, mt.icon });
     }
     return n;
+}
+
+bool followIcon (Song& song, int track, int mixer, int trackIconBefore, int insertIconBefore)
+{
+    // (read through const views, written only when one follows: the vectors are shared with the undo history)
+    const auto trackIcon = std::as_const (song.playlistTracks)[(std::size_t) track].icon;
+    const auto insertIcon = std::as_const (song.mixer)[(std::size_t) mixer].icon;
+    if (trackIcon == insertIcon || (trackIcon != trackIconBefore) == (insertIcon != insertIconBefore))
+        return false; // (one already, neither changed, or the edit set both)
+    if (trackIcon != trackIconBefore)
+        song.mixer[(std::size_t) mixer].icon = trackIcon;
+    else
+        song.playlistTracks[(std::size_t) track].icon = insertIcon;
+    return true;
+}
+
+bool shareIcon (Song& song, int track, int mixer, bool insertWins)
+{
+    const auto trackIcon = std::as_const (song.playlistTracks)[(std::size_t) track].icon;
+    const auto insertIcon = std::as_const (song.mixer)[(std::size_t) mixer].icon;
+    if (trackIcon == insertIcon)
+        return false;
+    if (trackIcon != 0 && ! (insertWins && insertIcon != 0))
+        song.mixer[(std::size_t) mixer].icon = trackIcon;
+    else
+        song.playlistTracks[(std::size_t) track].icon = insertIcon;
+    return true;
+}
+
+int fillLinkedIcons (Song& song)
+{
+    int changed = 0;
+    for (int t = 0; t < (int) song.playlistTracks.size(); ++t)
+    {
+        const auto mode = std::as_const (song.playlistTracks)[(std::size_t) t].mode;
+        if (mode != PlaylistTrackMode::audio && ! (mode == PlaylistTrackMode::instrument && song.linkTracksToMixer))
+            continue;
+        const auto m = autolink::linkedInsertOf (song, t);
+        if (m <= 0 || m >= (int) song.mixer.size())
+            continue;
+        const auto trackIcon = std::as_const (song.playlistTracks)[(std::size_t) t].icon;
+        const auto insertIcon = std::as_const (song.mixer)[(std::size_t) m].icon;
+        if ((trackIcon == 0) != (insertIcon == 0) && shareIcon (song, t, m))
+            ++changed;
+    }
+    return changed;
 }
 
 int followLinkedNames (Song& song, const LinkedNames& before)
@@ -613,6 +662,7 @@ int followLinkedNames (Song& song, const LinkedNames& before)
         auto& t = song.playlistTracks[(std::size_t) p.track];
         if (t.mode != PlaylistTrackMode::audio || t.mixerTrack != p.mixer)
             continue; // (unlinked or relinked by the edit: the link itself set both)
+        const auto iconFollowed = followIcon (song, p.track, p.mixer, p.trackIcon, p.insertIcon); // (issue #557)
         // (round 190sz: the insert is read through the const view and written only when it follows the track: this runs
         // after every edit, and the mixer is shared with the undo history until it changes, core/CowVector.h)
         const auto& seen = std::as_const (song.mixer)[(std::size_t) p.mixer];
@@ -633,6 +683,8 @@ int followLinkedNames (Song& song, const LinkedNames& before)
             t.name = hasOwnName (song, p.mixer) ? seen.name : std::string();
             ++changed;
         }
+        else if (iconFollowed)
+            ++changed;
     }
     return changed;
 }
@@ -1611,6 +1663,7 @@ bool pairTrack (Song& song, int track, const std::vector<int>& homes, const std:
             trackmodes::unassign (song, i);
     auto& t = song.playlistTracks[(std::size_t) track];
     const auto wasLinked = t.mode != PlaylistTrackMode::unassigned && linked == n;
+    const auto insertWins = t.mode != PlaylistTrackMode::unassigned && t.name.empty(); // (issue #557: the icon, as FL)
     const auto single = content.size() == 1 && own.size() == 1 && content[0] == own[0] && routeOf (song, own[0]) == n
                         && trackmodes::canBeInstrumentTrack (song, own[0]);
     if (single)
@@ -1640,6 +1693,8 @@ bool pairTrack (Song& song, int track, const std::vector<int>& homes, const std:
         t.colour = m.colour;
     else
         m.colour = t.colour;
+    if (! wasLinked || t.icon == 0 || m.icon == 0) // (issue #557; an older project's pair with two icons keeps both)
+        trackmodes::shareIcon (song, track, n, insertWins);
     if (! wasLinked)
         note (report, { Change::Kind::linkTrack, track, single ? own[0] : -1, -1, n, t.name, false });
     return ! wasLinked;
@@ -1779,7 +1834,7 @@ Snapshot snapshot (const Song& song)
         {
             const auto& pt = song.playlistTracks[(std::size_t) t];
             const auto& mt = song.mixer[(std::size_t) m];
-            s.pairs.push_back ({ t, m, pt.name, pt.colour, mt.name, mt.colour, pt.muted, mt.muted });
+            s.pairs.push_back ({ t, m, pt.name, pt.colour, mt.name, mt.colour, pt.muted, mt.muted, pt.icon, mt.icon });
         }
     return s;
 }
@@ -1815,6 +1870,7 @@ int followNewContent (Song& song, const Snapshot& before)
     {
         if (linkedInsertOf (song, p.track) != p.mixer || ! validInsert (song, p.mixer))
             continue;
+        trackmodes::followIcon (song, p.track, p.mixer, p.trackIcon, p.insertIcon); // (issue #557: instrument tracks too)
         auto& t = song.playlistTracks[(std::size_t) p.track];
         auto& m = song.mixer[(std::size_t) p.mixer];
         const auto trackChanged = t.name != p.trackName || t.colour != p.trackColour;
