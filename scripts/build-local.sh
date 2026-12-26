@@ -274,24 +274,31 @@ if [[ "$split" -ge 2 ]] && command -v python3 > /dev/null && python3 scripts/spl
         *)
             # g++ -O2 -g needs ~5.5 GB for one chunk of four (rollup 0.1.28: four at once ran GitHub's 16 GB runner out of
             # memory and the runner was lost): with g++ at most as many chunks compile at once as the free memory holds
-            # (6 GB each; LYNX_TESTS_CHUNK_JOBS=<n> sets it). clang++ and zig need far less: all at once, as before.
+            # (6 GB each; LYNX_TESTS_CHUNK_JOBS=<n> sets it). zig needs far less: all at once, as before.
             chunkJobs="${LYNX_TESTS_CHUNK_JOBS:-0}"
             if [[ "$chunkJobs" == 0 ]]; then
                 chunkJobs=$split
                 case "${LYNX_CXX_ONCE_REAL:-$CXX}" in
-                    *g++*)
+                    *g++*) # (clang++ too: its name holds "g++")
                         availKb="$(awk '/^MemAvailable:/ { print $2 }' /proc/meminfo 2> /dev/null || true)"
+                        # a Mac has no /proc/meminfo (round 192d): GitHub's, with 7 GB, compiled three chunks of 5.7 GB at once
+                        # and swapped: 86 minutes in run 51913728341. Its memory without 2 GB for the system
+                        [[ -n "$availKb" || "$(uname -s)" != Darwin ]] || availKb=$(( $(sysctl -n hw.memsize) / 1024 - 2 * 1024 * 1024 ))
                         if [[ -n "$availKb" ]]; then
                             chunkJobs=$(( availKb / (6 * 1024 * 1024) ))
                             (( chunkJobs < 1 )) && chunkJobs=1
-                            echo "note: g++ test chunks: $chunkJobs at a time ($(( availKb / 1024 / 1024 )) GB free)" >&2
+                            echo "note: test chunks: $chunkJobs at a time ($(( availKb / 1024 / 1024 )) GB free)" >&2
                         fi ;;
                 esac
             fi
+            # (round 192d) on a Mac the chunks carry line tables only, enough for a stack trace: 3.5 GB and 239 s instead of 5.7 GB
+            # and 398 s each (clang 18, chunk 1 of 3), so that one fits beside the system in 7 GB
+            chunkFlags="$FLAGS"
+            [[ "$(uname -s)" != Darwin ]] || chunkFlags="${FLAGS/ -g / -gline-tables-only }"
             pids=""
             for f in $CHUNKS; do
                 while (( $(jobs -rp | wc -l) >= chunkJobs )); do sleep 1; done
-                $CXX $FLAGS -c "$f" -o "${f%.cpp}.o" 2> "${f%.cpp}.log" &
+                $CXX $chunkFlags -c "$f" -o "${f%.cpp}.o" 2> "${f%.cpp}.log" &
                 pids="$pids $!"
             done
             for p in $pids; do wait "$p" || rc=$?; done
