@@ -916,6 +916,7 @@
             auto song = Song::makeDefault();
             song.activePattern().notes.clear();
             offline.setSong (song);
+            layoutstyle::setCurrent (style); // (the check before left the Clip-launch layout, which this window didn't see)
             MainComponent ui (offline, false);
             ui.setSize (1600, 900);
             ui.setLayoutStyle (style);
