@@ -324,6 +324,8 @@ bool readUiOption (const juce::String& key, bool on)
         stretchgrip::patternOn = on;
     else if (key == "stretchGripOther")
         stretchgrip::otherOn = on;
+    else if (key == "stretchFromPosition") // round 192e (#291)
+        stretchgrip::fromSongPosition = on;
     else if (key == "softMiddleLine") // round 192e (#277)
         middleline::softOn = on;
     else if (key == "hideMiddleLine")
@@ -540,6 +542,7 @@ juce::String uiOptionsText()
            + "\ntempoBeatPreview=" + juce::String (ui::tempopreview::shown ? 1 : 0) // (round 190zk-C)
            + "\ntrackDragMoves=" + juce::String (trackmovedrag::plainDragMoves ? 1 : 0) + "\npasteOsFiles=" + juce::String (ospaste::enabled ? 1 : 0) // (round 190tp)
            + "\nstretchGrip=" + juce::String (stretchgrip::patternOn ? 1 : 0) + "\nstretchGripOther=" + juce::String (stretchgrip::otherOn ? 1 : 0)
+           + "\nstretchFromPosition=" + juce::String (stretchgrip::fromSongPosition ? 1 : 0) // (round 192e, #291)
            + "\nsoftMiddleLine=" + juce::String (middleline::softOn ? 1 : 0) + "\nhideMiddleLine=" + juce::String (middleline::hidden ? 1 : 0) // (round 192e, #277)
            + "\nautoWarpDrop=" + juce::String (clipwarp::dropAutoWarpPattern ? 1 : 0) // (round 190ug)
            + "\nautoWarpDropClipLaunch=" + juce::String (clipwarp::dropAutoWarpClipLaunch ? 1 : 0)
@@ -807,6 +810,8 @@ std::optional<bool> extraOn (std::string_view id)
         return ospaste::enabled;
     if (id == "playlist.stretchGrip") // round 190st (#291)
         return stretchgrip::patternOn;
+    if (id == "playlist.stretchFromPosition") // round 192e (#291)
+        return stretchgrip::fromSongPosition;
     if (id == "playlist.softMiddleLine") // round 192e (#277)
         return middleline::law() == middleline::Law::soft;
     if (id == "playlist.stretchGripOther")
@@ -1077,6 +1082,8 @@ bool setExtra (std::string_view id, bool on)
         ospaste::enabled = on;
     else if (id == "playlist.stretchGrip") // round 190st (#291)
         stretchgrip::patternOn = on;
+    else if (id == "playlist.stretchFromPosition") // round 192e (#291)
+        stretchgrip::fromSongPosition = on;
     else if (id == "playlist.softMiddleLine") // round 192e (#277: off is FL's line, the menu has "no line" too)
         middleline::set (on ? middleline::Law::soft : middleline::Law::asInFl);
     else if (id == "playlist.stretchGripOther")

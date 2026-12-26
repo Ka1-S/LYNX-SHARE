@@ -496,6 +496,7 @@ std::vector<Action> makeActions()
         { "playlist.stretchShorter", TR_NOOP ("Stretch the selected audio clips one grid step shorter"), Context::playlist, {} },
         { "playlist.stretchLongerFine", TR_NOOP ("Stretch the selected audio clips a tenth of a grid step longer"), Context::playlist, {} },
         { "playlist.stretchShorterFine", TR_NOOP ("Stretch the selected audio clips a tenth of a grid step shorter"), Context::playlist, {} },
+        { "playlist.stretchFromPosition", TR_NOOP ("Stretch from the song position on/off"), Context::playlist, {} }, // (round 192e, #291)
         { "editing.tempTools", TR_NOOP ("Hold a tool key for a temporary tool on/off"), Context::playlist, {} },
         // LYNX extras (round 190jq: issues #191, #191.3, #164)
         { "playlist.pointerClick", TR_NOOP ("Pointer click (a click on an empty spot selects and moves the song position) on/off"), Context::playlist, {} },

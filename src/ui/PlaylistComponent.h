@@ -1260,6 +1260,12 @@ private:
     juce::String gripText (const Clip& c) const;
     int gripClip = -1;
     double gripDownTick = 0.0, gripGrab = 0.0, gripStretch0 = 1.0;
+    // (round 192e: "Stretch from the song position" and its pins)
+    double stretchAnchor (const Clip& c) const;
+    std::vector<juce::Rectangle<float>> stretchPins() const;
+    void paintStretchPins (juce::Graphics& g, float x) const;
+    void showStretchMenu(); // the STRETCH button's right-click
+    double gripAnchor = -1.0;
     std::int64_t gripLength0 = 0;
     std::vector<Clip> gripOriginals;
     void updateScrollBars();

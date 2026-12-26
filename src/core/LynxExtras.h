@@ -473,6 +473,10 @@ inline constexpr Item items[] = {
     { "playlist.stretchGripOther", TR_NOOP ("Playlist"), TR_NOOP ("Stretch grip under audio clip titles (Clip-launch and Simple layouts, LYNX)"),
       TR_NOOP ("The same stretch grip in the Clip-launch and Simple layouts, where no FL gesture uses that band. Its only switch is here."),
       "ui-options.txt:stretchGripOther" },
+    // #291 (round 192e): around the song position instead of from the clip's start
+    { "playlist.stretchFromPosition", TR_NOOP ("Playlist"), TR_NOOP ("Stretch from the song position (LYNX)"),
+      TR_NOOP ("With the song position inside an audio clip, the stretch grip, its wheel and the stretch shortcuts keep the audio at the song position where it is, and the clip stretches on both sides of it. A pin on the grip shows the place. Off: the clip stretches from its start. Also in the right-click menu of the Playlist's STRETCH button."),
+      "ui-options.txt:stretchFromPosition" },
     // #277 (round 192e): FL draws the line at every zoom in the waveform's own color
     { "playlist.softMiddleLine", TR_NOOP ("Playlist"), TR_NOOP ("Softer middle line over audio clips zoomed in to the samples (LYNX)"),
       TR_NOOP ("Zoomed in until an audio clip shows its samples, the line through the clip's middle steps back and the samples' own line is a little thicker, so the two read apart. Zoomed out the clips look as in FL Studio. Off, as in FL Studio: the line is as strong as the waveform at every zoom. Also in Playlist › View › Middle line over audio clips."),

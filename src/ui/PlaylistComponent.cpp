@@ -1790,6 +1790,7 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
     stretchButton.setTooltip (trKeys ("Stretch: resizing an audio clip stretches its audio instead of cutting it ({0})", { ui::keytext::action ("playlist.stretchMode") }));
     ui::setQuickTip (stretchButton, tr ("Stretch audio when resizing audio clips"));
     stretchButton.onClick = [this] { runAction ("playlist.stretchMode"); };
+    stretchButton.onRightClick = [this] { showStretchMenu(); }; // (round 192e, issue #291)
     stretchButton.setWantsKeyboardFocus (false);
     stretchButton.setMouseClickGrabsKeyboardFocus (false);
     addAndMakeVisible (stretchButton);
@@ -3589,6 +3590,7 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                 paintPlayheadTrail (g, (float) tickToX (playheadTick), grid); // (round 190im: as over the cached picture)
             g.setColour (colour::playhead);
             g.fillRect (juce::Rectangle<float> ((float) tickToX (playheadTick) - 0.5f, (float) grid.getY(), 1.5f, (float) grid.getHeight()));
+            paintStretchPins (g, (float) tickToX (playheadTick)); // (round 192e, as over the cached picture)
         }
     }
 
@@ -4783,6 +4785,7 @@ void PlaylistComponent::paintPlayheadAt (juce::Graphics& g, float x)
             g.fillRect (juce::Rectangle<float> (x - 0.5f, (float) grid.getY(), 1.5f, (float) grid.getHeight()));
         }
     }
+    paintStretchPins (g, x); // (round 192e)
     juce::Graphics::ScopedSaveState state (g);
     if (g.reduceClipRegion (juce::Rectangle<int> (headerWidth, rulerTop, grid.getWidth(), timelineHeight)))
     {
@@ -4806,6 +4809,8 @@ ui::MotionOverlay::Mark PlaylistComponent::playheadMark() const
              ^ ((std::uint64_t) (std::uint32_t) rulerTop << 24) ^ ((std::uint64_t) (std::uint32_t) timelineHeight << 16)
              ^ ((std::uint64_t) (std::uint32_t) grid.getY() * 65537u) ^ (std::uint64_t) (std::uint32_t) grid.getHeight()
              ^ ((std::uint64_t) (std::uint32_t) headerWidth << 40) ^ (trailShown ? (std::uint64_t) 1 << 63 : 0);
+    for (const auto& pin : stretchPins()) // (round 192e: the picture has the pins of the clips it crosses now)
+        m.look = m.look * 1099511628211ull + (std::uint64_t) (std::uint32_t) juce::roundToInt (pin.getCentreY() * 4.0f) + 1u;
     return m;
 }
 
@@ -14400,6 +14405,19 @@ void PlaylistComponent::showFollowMenu()
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&followButton));
 }
 
+void PlaylistComponent::showStretchMenu()
+{
+    const auto grip = layoutstyle::current() == layoutstyle::Style::pattern ? "playlist.stretchGrip" : "playlist.stretchGripOther";
+    const auto gripOn = workflowextras::extraOn (grip).value_or (false);
+    const auto key = [] (const char* id) { return ui::keytext::action (id).isEmpty() ? juce::String() : "\t" + ui::keytext::action (id); };
+    juce::PopupMenu menu;
+    menu.addItem (tr ("Stretch audio when resizing audio clips") + key ("playlist.stretchMode"), true, EditorGlobals::get().stretchOnResize, [this] { runAction ("playlist.stretchMode"); });
+    menu.addSeparator();
+    menu.addItem (tr ("Stretch grip under audio clip titles (LYNX)"), true, gripOn, [grip, gripOn] { workflowextras::setExtra (grip, ! gripOn); });
+    menu.addItem (tr ("Stretch from the song position (LYNX)") + key ("playlist.stretchFromPosition"), true, stretchgrip::fromSongPosition, [this] { runAction ("playlist.stretchFromPosition"); });
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&stretchButton));
+}
+
 void PlaylistComponent::showRulerMenu (int x, int y)
 {
     if (const auto marker = y >= 0 ? markerTagAt (x, y) : -1; marker >= 0)
@@ -18683,7 +18701,15 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
         }
         else if (h.target == gesture::Target::item && ! m.ctrl && gripActive (h.clip) && gripBand (h.clip).contains (p.toFloat())
                  && warpMarkerAt (h.clip, p) <= 0) // issue #291 (round 190st)
-            hint.text << "  " << tr ("Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step");
+        {
+            // (round 192e: with a pin, what it holds; on the pin itself, what it is)
+            if (const auto anchor = stretchAnchor (song.playlist[(std::size_t) h.clip]); anchor < 0.0)
+                hint.text << "  " << tr ("Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step");
+            else if (std::abs (tickToX (anchor) - (double) p.x) <= 6.0)
+                hint.text = tr ("Pin at the song position: the audio here stays while you stretch the clip on either side; move the song position to move the pin");
+            else
+                hint.text << "  " << tr ("Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step");
+        }
         else if (h.target == gesture::Target::item && ! m.ctrl && warpStripSeconds (h.clip, p) > 0.0) // round 190gi
             hint.text << "  " << (stretch190st::warpWords()
                                       ? tr ("Warp flags: drag one to move it, double-click here adds one  [Alt]+drag moves a marker's line anywhere on the clip")

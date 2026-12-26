@@ -1,5 +1,6 @@
 // Round 192e (reported issues for 0.1.36)
 
+#include "core/ActionSearch.h"
 #include "core/AraBeat.h"
 #include "core/ExtrasDefaults.h"
 #include "core/KeyMap.h"
@@ -7,7 +8,9 @@
 #include "core/MixerRows.h"
 #include "core/NoLength.h"
 #include "core/NativeEngines.h"
+#include "core/PlaylistTrackOps.h"
 #include "core/SoundFont.h"
+#include "core/StretchGrip.h"
 
 // Issue #556: the ARA heartbeat keeps out of the plugins while their GUI thread may wait for the message thread
 TEST (issue556_ara_heartbeat_gate)
@@ -171,6 +174,59 @@ TEST (issue296_full_hint_key)
         for (const auto& c : map.chordsFor (a.id))
             users += c == key ? 1 : 0;
     CHECK (users == 1);
+}
+
+// Issue #291: a stretch around the song position keeps the audio there, whichever side is dragged and wherever the clip starts
+TEST (issue291_stretch_around_the_song_position)
+{
+    using namespace lynx;
+    const auto make = [] (std::int64_t start, std::int64_t length, std::int64_t offset, float fraction) {
+        Song song;
+        song.channels.resize (1);
+        song.playlist.clear();
+        Clip c;
+        c.kind = ClipKind::audio;
+        c.channel = 0;
+        c.start = start;
+        c.length = length;
+        c.offset = offset;
+        c.offsetFraction = fraction;
+        song.playlist.push_back (c);
+        return song;
+    };
+    // the tick of the unstretched audio heard at song tick `tick`
+    const auto audioAt = [] (const Clip& c, double tick) { return ((double) c.offset + (double) c.offsetFraction + tick - (double) c.start) / c.stretch; };
+    for (const auto start : { std::int64_t (0), std::int64_t (777), std::int64_t (4 * ppq) })
+        for (const auto offset : { std::int64_t (0), std::int64_t (333) })
+            for (const auto ratio : { 0.013, 0.37, 0.75, 1.0, 1.0001, 1.5, 3.7, 90.0 })
+                for (const auto part : { 0.001, 0.3, 0.5, 0.97 })
+                {
+                    auto song = make (start, 16 * ppq + 5, offset, 0.25f);
+                    const auto before = song.playlist.vec();
+                    const auto anchor = (double) start + part * (double) before[0].length;
+                    pltracks::stretchAudioClipAround (song, before, 0, anchor, ratio, true);
+                    const auto& c = song.playlist[0];
+                    CHECK (std::abs (audioAt (c, anchor) - audioAt (before[0], anchor)) * c.stretch < 0.002);
+                    CHECK (c.start >= 0 && c.length >= 1 && std::abs (c.stretch - ratio) < 1e-9);
+                    // the end is where the stretch puts it
+                    const auto end = anchor + ((double) (start + before[0].length) - anchor) * ratio;
+                    CHECK (std::abs ((double) (c.start + c.length) - end) <= 1.0);
+                    if (ratio == 1.0)
+                        CHECK (c.start == start && c.length == before[0].length && c.offset == offset);
+                }
+    // the law: the grabbed point goes where it is dropped, on either side; never through the pin
+    CHECK (std::abs (stretchgrip::ratioAround (12.0 * ppq, 16.0 * ppq, 15.0 * ppq) - 0.75) < 1e-12);
+    CHECK (std::abs (stretchgrip::ratioAround (12.0 * ppq, 8.0 * ppq, 9.0 * ppq) - 0.75) < 1e-12);
+    CHECK (stretchgrip::ratioAround (1000.0, 2000.0, 500.0) == 0.0 && stretchgrip::ratioAround (1000.0, 1000.0, 1200.0) == 0.0);
+    CHECK (stretchgrip::ratioAround (0.0, 10.0, 1.0e9, 50.0) == 2.0); // (the clip stretch's own limit)
+    CHECK (stretchgrip::ratioForSteps (1000.0, 3000.0, 240.0, 1.0) > 1.0 && stretchgrip::ratioForSteps (1000.0, 500.0, 240.0, 1.0) > 1.0);
+    CHECK (! stretchgrip::inside (100, 50, 100.0) && stretchgrip::inside (100, 50, 101.0) && ! stretchgrip::inside (100, 50, 150.0));
+    // off by default, and found by the words people use for it
+    CHECK (! stretchgrip::fromSongPosition && ! extras::defaultOn ("playlist.stretchFromPosition"));
+    for (const auto* text : { "Stretch from the song position on/off", "Stretch from the song position (LYNX)" })
+        CHECK (actionsearch::synonymsFor (text).find ("anchor") != std::string::npos && actionsearch::synonymsFor (text).find ("pin") != std::string::npos);
+    const auto* action = keys::findAction ("playlist.stretchFromPosition");
+    CHECK (action != nullptr && keys::KeyMap().chordsFor ("playlist.stretchFromPosition").empty());
 }
 
 // Issue #277: the middle line over audio clips is FL's until the samples show
