@@ -1771,6 +1771,33 @@
                 rig.engine.stop();
                 rig.play (512);
 
+                // ... and during the count-in: the take starts where it was going to
+                {
+                    const auto was = rig.engine.getRecordOptions();
+                    auto o = was;
+                    o.countInBars = 1;
+                    o.preRollBars = o.postRollBars = 0;
+                    o.waitForInput = o.punchLoopRegion = o.askWhatToRecord = false;
+                    rig.engine.setRecordOptions (o);
+                    clear();
+                    rig.engine.seek ((double) (5 * bar));
+                    rig.play (512);
+                    rig.engine.setRecording (true);
+                    rig.engine.startPlayback();
+                    rig.play (22050);
+                    const auto counting = rig.engine.isCountingIn();
+                    draw (6 * bar, 8 * bar, ctrlLeft, true);
+                    const auto waits = std::abs (rig.at() - (double) (5 * bar)) < 0.001 && rig.engine.getSong().hasLoop();
+                    for (int k = 0; k < 400 && ! rig.engine.getTransport().playing.load(); ++k)
+                        rig.play (512);
+                    kit.check ("recording: a range drawn during the count-in does not move the start" + in, counting && waits && rig.at() >= (double) (5 * bar) && rig.at() < (double) (5 * bar) + 60.0, tell());
+                    rig.engine.setRecording (false);
+                    Xm190Kit::settle (60);
+                    rig.engine.stop();
+                    rig.play (512);
+                    rig.engine.setRecordOptions (was);
+                }
+
                 // Pattern mode plays: the right button draws one and leaves it on, the left button goes to Song mode (FL)
                 clear();
                 rig.engine.editSong ([] (Song& s) { s.mode = PlayMode::pattern; }, false);

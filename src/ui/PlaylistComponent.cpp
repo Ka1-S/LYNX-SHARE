@@ -7758,14 +7758,14 @@ void PlaylistComponent::setTimeSelection (std::int64_t from, std::int64_t to, bo
 
 // Round 192e (FL 2026 live and in its code, REA_rodada192e.md): with a time selection playback starts at its start, so the
 // song position goes there, playing or stopped, and Stop comes back there. `always`: also from a place inside it. Live's
-// loop brace leaves the position alone: the Clip-launch layout does too. A recording is not moved by it either: the region
+// loop brace leaves the position alone: the Clip-launch layout does too. A recording (its count-in too) is not moved by it either: the region
 // alone counts there, as in 0.1.35.1 (behind the position it loops at once, ahead of it when playback gets there).
 void PlaylistComponent::positionToTimeSelection (bool always)
 {
     const auto& song = engine.getSong();
     if (layoutstyle::current() == layoutstyle::Style::clipLaunch || ! song.hasLoop() || song.mode != PlayMode::song)
         return;
-    if (engine.getTransport().playing.load() && engine.isRecording())
+    if (engine.isRecording() && (engine.getTransport().playing.load() || engine.isCountingIn()))
         return;
     const auto asked = engine.getTransport().seekRequest.load();
     const auto at = asked >= 0.0 ? asked : engine.songPlayheadTicks();
