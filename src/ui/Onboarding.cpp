@@ -869,16 +869,28 @@ std::vector<std::vector<juce::TextButton*>> EmptyHintCard::buttonRows (int cardW
     return rows;
 }
 
-int EmptyHintCard::idealHeight (int cardWidth) const
+int EmptyHintCard::idealHeight (int cardWidth) const { return heightWith (cardWidth, {}); }
+
+int EmptyHintCard::heightWith (int cardWidth, Parts parts) const
 {
     const auto rows = (int) buttonRows (cardWidth).size();
-    return 24 + 56 + 14 + 22 + 6 + wrappedHeight (tr (onboarding::emptyText (kind)), theme::font (theme::type::body), cardWidth - 64, juce::Justification::centredTop) + 18
+    return 24 + (parts.picture ? 56 + 14 : 0) + 22
+         + (parts.text ? 6 + wrappedHeight (tr (onboarding::emptyText (kind)), theme::font (theme::type::body), cardWidth - 64, juce::Justification::centredTop) : 0) + 18
          + (rows == 0 ? 0 : rows * 30 + (rows - 1) * 8) + 22;
+}
+
+EmptyHintCard::Parts EmptyHintCard::partsFor (int cardWidth, int cardHeight) const
+{
+    for (const auto parts : { Parts {}, Parts { false, true } })
+        if (heightWith (cardWidth, parts) <= cardHeight)
+            return parts;
+    return { false, false };
 }
 
 int EmptyHintCard::textBottom() const
 {
-    return 24 + 56 + 14 + 22 + 6 + wrappedHeight (tr (onboarding::emptyText (kind)), theme::font (theme::type::body), getWidth() - 64, juce::Justification::centredTop);
+    const auto parts = partsFor (getWidth(), getHeight());
+    return heightWith (getWidth(), parts) - heightWith (getWidth(), { false, false }) + 24 + 22;
 }
 
 // Issue #313 (round 190rs): the card is an overlay ABOVE its view, a sibling of it in the view's parent, never a child of the
@@ -948,8 +960,9 @@ void EmptyHintCard::place (bool force)
     placedFor = viewBounds;
     auto area = where ? where() : view->getLocalBounds();
     area = area.getIntersection (view->getLocalBounds()).reduced (12);
-    const auto w = juce::jmin (width, area.getWidth()), h = juce::jmin (idealHeight (w), area.getHeight());
-    placedFits = w >= 260 && h >= 120; // (a tiny view: no hint)
+    const auto w = juce::jmin (width, area.getWidth());
+    const auto h = heightWith (w, partsFor (w, area.getHeight()));
+    placedFits = w >= 260 && h <= area.getHeight(); // (a tiny view: no hint)
     setBounds (area.withSizeKeepingCentre (w, h) + viewBounds.getPosition());
     show (placedFits);
     placed = getBounds();
@@ -965,19 +978,25 @@ void EmptyHintCard::paint (juce::Graphics& g)
     g.setColour (borderStrong);
     g.drawRoundedRectangle (box, 8.0f, 1.0f);
     auto r = getLocalBounds().reduced (32, 0).withTrimmedTop (24);
-    const auto icon = r.removeFromTop (56).withSizeKeepingCentre (56, 56).toFloat();
-    if (kind == onboarding::EmptyHint::playlist)
+    const auto parts = partsFor (getWidth(), getHeight());
+    if (parts.picture)
     {
-        g.setColour (bg5);
-        g.fillRoundedRectangle (icon, 8.0f);
-        playlistGlyph (g, icon, textPrimary);
+        const auto icon = r.removeFromTop (56).withSizeKeepingCentre (56, 56).toFloat();
+        if (kind == onboarding::EmptyHint::playlist)
+        {
+            g.setColour (bg5);
+            g.fillRoundedRectangle (icon, 8.0f);
+            playlistGlyph (g, icon, textPrimary);
+        }
+        else
+            paintChoiceIcon (g, icon, kind == onboarding::EmptyHint::clipGrid ? Choice::live : Choice::mobile);
+        r.removeFromTop (14);
     }
-    else
-        paintChoiceIcon (g, icon, kind == onboarding::EmptyHint::clipGrid ? Choice::live : Choice::mobile);
-    r.removeFromTop (14);
     g.setFont (theme::font (theme::type::title + 1.0f, true));
     g.setColour (textPrimary);
     g.drawText (tr (onboarding::emptyTitle (kind)), r.removeFromTop (22), juce::Justification::centred);
+    if (! parts.text)
+        return;
     r.removeFromTop (6);
     drawWrapped (g, tr (onboarding::emptyText (kind)), theme::font (theme::type::body), textSecondary,
                  r.removeFromTop (wrappedHeight (tr (onboarding::emptyText (kind)), theme::font (theme::type::body), r.getWidth(), juce::Justification::centredTop) + 2),
