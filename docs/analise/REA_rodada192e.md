@@ -142,7 +142,11 @@ LYNX (Pattern and Simple layouts, from 0.1.36):
 - Shift+drag in the Playlist, in every layout (also the plain drag of issue #409): `ruler::dragBy`. Before, it moved as soon as the
   pointer crossed a line. For Bar the step is the song's own bar; FL takes the bar of the signature in force at that distance from
   the start of the song. LYNX's own Ctrl+Shift+drag (the range with its clips) is as it was.
-- Not in LYNX: in FL the Piano roll's ruler has the same Shift+drag and right-button drag of an edge (one handler, fact 31).
+- The Piano roll's ruler has both gestures since this round, as FL's (one handler, fact 31): Shift+drag of a range
+  (`ruler::dragBy`) and the right button, which puts the edge nearer to the pointer there at once and drags it
+  (`ruler::adjustAnchor`), with the Playlist's code. The notes in the range are selected as when it is drawn; it plays while
+  it is dragged, and let go a position outside it goes to its start. Shift+drag with no range draws one. Ctrl+Shift+drag
+  goes on adding the notes of a new range to the selected ones (LYNX).
 - The paste anchor in both editors: it was the line before the click, so a paste could land a line before the position the same
   click had set. The order (a range's start, then the anchor, then the view) is unchanged (`core/PastePlace.h`).
 - The position click, in every layout: the Playlist took the nearest line already (round 169d); the Piano roll took the line before

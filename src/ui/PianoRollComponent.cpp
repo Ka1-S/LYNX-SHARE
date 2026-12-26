@@ -3566,6 +3566,17 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
         drag = Drag::rulerSelect;
         rulerAnchor = rulerTick (xToTick (e.x), ! e.mods.isAltDown());
         selectionBefore = e.mods.isShiftDown() && ! shiftOnRuler ? selection : std::vector<int> {};
+        // the right button on a range: its nearer edge goes to the pointer at once and follows it (FL's mode 3, as the
+        // Playlist's ruler::Action::adjust)
+        rulerAdjust = e.mods.isRightButtonDown() && hasRange && rangeKeys;
+        if (rulerAdjust)
+        {
+            const auto here = rulerAnchor;
+            selectionBefore.clear();
+            rulerAnchor = ruler::adjustAnchor (timeFrom, timeTo, here);
+            drawTimeRange (juce::jmin (rulerAnchor, here), juce::jmax (rulerAnchor, here), layoutstyle::current() == layoutstyle::Style::clipLaunch);
+            repaint();
+        }
         return;
     }
 
@@ -4249,14 +4260,14 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
         {
             // issue #565: past the left end it stops at the start, and both edges go to the grid line nearest to the pointer,
             // as in FL (the Clip-launch layout: the cells the drag touches)
-            const auto cells = layoutstyle::current() == layoutstyle::Style::clipLaunch;
+            const auto live = layoutstyle::current() == layoutstyle::Style::clipLaunch, cells = live && ! rulerAdjust;
             const auto here = rulerTick (xToTick (e.x), snapOn);
             const auto t0 = cells ? (double) snap (juce::jmax (0.0, xToTick (juce::jmin (e.getMouseDownX(), e.x))), snapOn)
                                   : (double) juce::jmin (rulerAnchor, here);
             const auto t1 = cells ? (double) snap (juce::jmax (0.0, xToTick (juce::jmax (e.getMouseDownX(), e.x))) + (snapOn ? (double) gridTicks() : 0.0), snapOn)
                                   : (double) juce::jmax (rulerAnchor, here);
             rubberBand = juce::Rectangle<int>::leftTopRightBottom ((int) tickToX (t0), gridArea().getY(), (int) tickToX (t1), gridArea().getBottom());
-            drawTimeRange ((std::int64_t) t0, (std::int64_t) t1, cells);
+            drawTimeRange ((std::int64_t) t0, (std::int64_t) t1, live);
             return;
         }
 
@@ -4677,6 +4688,12 @@ void PianoRollComponent::postDragHint (const juce::MouseEvent& e)
         case Drag::select:
         case Drag::keySelect:
         case Drag::rulerSelect:
+            if (drag == Drag::rulerSelect && rulerAdjust)
+            {
+                hint.text = tr ("Time selection  [Alt] no snap"); // (as in the Playlist)
+                hint.value = rangeText();
+                break;
+            }
             // round 190up: FL's Shift box adds or takes out, as its first note was (the LYNX extra shiftSelectsInDraw only adds)
             hint.text = drag == Drag::select && ! shiftSelectsInDraw ? tr ("Selecting  [Shift] adds notes or takes them out (the first one decides)")
                                                                      : tr ("Selecting  [Shift] adds to the selection");

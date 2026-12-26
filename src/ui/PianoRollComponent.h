@@ -571,6 +571,7 @@ private:
     std::int64_t snap (double tick, bool enabled) const;
     std::int64_t rulerTick (double tick, bool snapOn) const; // where the ruler puts a range's edge or the position (issue #565)
     std::int64_t rulerAnchor = 0;                            // ...where the press put its first one (rulerMove: the pointer)
+    bool rulerAdjust = false; // ...it moves the nearer edge of the range that was there (the right button)
     void drawTimeRange (std::int64_t from, std::int64_t to, bool startingIn); // the ruler's drag: the range and the notes in it
     std::int64_t viewLengthTicks() const;
     std::int64_t newNoteLength() const;
