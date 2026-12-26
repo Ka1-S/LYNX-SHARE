@@ -22,6 +22,8 @@
 #include "engine/PluginHost.h"
 #include "engine/ProjectDowngrade.h"
 #include "platform/Paths.h"
+#include "ui/JsfxDisplayTest.h"
+#include "ui/JsfxFonts.h"
 #include "ui/JsfxPanel.h"
 
 namespace lynx
@@ -42,6 +44,11 @@ juce::String fromUtf8 (const char* s) { return s != nullptr ? lynx::utf8text::to
 struct Log
 {
     juce::StringArray errors, warnings;
+    // the files of this instance (issue #568): the ones dropped on its display, which it may read until it closes (never
+    // saved with the project), and the last one it asked for and may not open. Any thread, under fileLock
+    std::mutex fileLock;
+    std::vector<std::string> dropped; // canonical
+    juce::String refused;
 };
 void report (intptr_t userdata, ysfx_log_level level, const char* message)
 {
@@ -114,15 +121,25 @@ void refreshPolicy()
     allowedFolders() = std::move (folders);
 }
 
-bool policyAllows (const char* path)
+bool policyAllows (intptr_t userdata, const char* path)
 {
     if (path == nullptr)
         return false;
-    const auto file = canonical (juce::File (fromUtf8 (path)));
-    const std::scoped_lock lock (policyLock());
-    for (const auto& folder : allowedFolders())
-        if (jsfx::isInside (file, folder, caseInsensitivePaths))
+    const auto asked = juce::File (fromUtf8 (path));
+    const auto file = canonical (asked);
+    {
+        const std::scoped_lock lock (policyLock());
+        for (const auto& folder : allowedFolders())
+            if (jsfx::isInside (file, folder, caseInsensitivePaths))
+                return true;
+    }
+    if (auto* log = reinterpret_cast<Log*> (userdata))
+    {
+        const std::scoped_lock lock (log->fileLock);
+        if (std::find (log->dropped.begin(), log->dropped.end(), file) != log->dropped.end())
             return true;
+        log->refused = asked.getFullPathName();
+    }
     return false;
 }
 
@@ -132,6 +149,7 @@ void installPolicyOnce()
     std::call_once (once, [] {
         refreshPolicy();
         ysfx_lynx_set_path_filter (&policyAllows);
+        ysfx_lynx_set_font_host (jsfx::fontHost());
     });
 }
 
@@ -317,7 +335,7 @@ void setProjectFolder (const juce::File& folder)
 bool mayRead (const juce::File& path)
 {
     installPolicyOnce();
-    return policyAllows (path.getFullPathName().toRawUTF8());
+    return policyAllows (0, path.getFullPathName().toRawUTF8());
 }
 
 juce::String relativeIdOf (const juce::PluginDescription& d)
@@ -356,16 +374,18 @@ class SliderParameter;
 class Instance final : public juce::AudioPluginInstance, private juce::AsyncUpdater
 {
 public:
-    Instance (const juce::PluginDescription& d, std::unique_ptr<Log> l, ConfigPtr c, FxPtr f, std::uint64_t source, juce::String relative)
+    Instance (const juce::PluginDescription& d, std::unique_ptr<Log> l, ConfigPtr c, FxPtr f, std::uint64_t source, juce::String relative,
+              juce::String displayError)
         : AudioPluginInstance (busesFor (d)),
           description (d),
           log (std::move (l)),
           config (std::move (c)),
           fx (std::move (f)),
           sourceHash (source),
-          relativeId (std::move (relative))
+          relativeId (std::move (relative)),
+          displayProblem (std::move (displayError))
     {
-        gfx = ysfx_has_section (fx.get(), ysfx_section_gfx);
+        gfx = ysfx_has_section (fx.get(), ysfx_section_gfx) && displayProblem.isEmpty();
         midiOnly = ysfx_get_num_outputs (fx.get()) == 0; // (round 190zp: out_pin:none, a MIDI tool such as Droplets / MIDI Harmony)
         ysfx_set_midi_capacity (fx.get(), 4096, false); // (fixed: no allocation on the audio thread)
         makeParameters();
@@ -518,6 +538,7 @@ public:
     FxPtr fx;
     const std::uint64_t sourceHash;
     const juce::String relativeId;
+    const juce::String displayProblem; // why its @gfx does not run (it did not compile); empty: it does, or it has none
     bool gfx = false;
     bool midiOnly = false;
     std::atomic<bool> changed { false };
@@ -536,7 +557,41 @@ public:
         pending[(std::size_t) index / 64].fetch_or (std::uint64_t (1) << (index % 64), std::memory_order_release);
     }
 
+    // --- its display (ui/JsfxDisplay.h; issue #568) ------------------------------------------------------------------
+    // after each @gfx, on the display's thread: the sliders it moved, without waiting for a block of sound
+    void displayFrameDone (bool buttonDown) noexcept
+    {
+        auto any = false;
+        for (std::uint8_t g = 0; g < ysfx_max_slider_groups; ++g)
+        {
+            const auto moved = ysfx_fetch_slider_automations (fx.get(), g);
+            auto bits = moved | ysfx_fetch_slider_changes (fx.get(), g);
+            while (bits != 0)
+            {
+                const auto index = (std::size_t) (g * 64 + lowestBit (bits));
+                bits &= bits - 1;
+                if (((pending[g].load (std::memory_order_acquire) >> (index % 64)) & 1) == 0) // (an edit still on its way wins)
+                    values[index].store (ysfx_slider_get_value (fx.get(), (std::uint32_t) index), std::memory_order_relaxed);
+            }
+            if (moved != 0)
+                automated[g].fetch_or (moved, std::memory_order_relaxed);
+            any = any || moved != 0;
+        }
+        const auto let = displayButton.exchange (buttonDown) && ! buttonDown;
+        if (any || let)
+            triggerAsyncUpdate();
+    }
+    // (message thread) the display goes: a drag it was in ends
+    void displayClosed()
+    {
+        displayButton.store (false);
+        endDisplayGestures();
+    }
+
 private:
+    std::atomic<bool> displayButton { false }; // a mouse button is held on the display: its slider moves are one gesture
+    std::array<std::uint64_t, ysfx_max_slider_groups> inGesture {}; // (message thread)
+    void endDisplayGestures();
     std::array<std::atomic<std::uint64_t>, ysfx_max_slider_groups> pending {}, automated {};
     std::array<std::atomic<double>, ysfx_max_sliders> queued {};
     BankPtr bank;
@@ -750,9 +805,26 @@ void Instance::handleAsyncUpdate()
             const auto bit = lowestBit (bits);
             bits &= bits - 1;
             if (auto* p = bySlider[(std::size_t) (g * 64 + bit)])
+            {
+                if (const auto mask = std::uint64_t (1) << bit; displayButton.load() && (inGesture[(std::size_t) g] & mask) == 0)
+                {
+                    inGesture[(std::size_t) g] |= mask; // (a drag on its display: one step to undo)
+                    p->beginChangeGesture();
+                }
                 p->sendValueChangedMessageToListeners (p->getValue()); // (slider_automate: it records as an automation move)
+            }
         }
     }
+    if (! displayButton.load())
+        endDisplayGestures();
+}
+
+void Instance::endDisplayGestures()
+{
+    for (std::size_t g = 0; g < inGesture.size(); ++g)
+        for (auto bits = std::exchange (inGesture[g], 0); bits != 0; bits &= bits - 1)
+            if (auto* p = bySlider[g * 64 + (std::size_t) lowestBit (bits)])
+                p->endChangeGesture();
 }
 
 // --- the panel's view of an instance ---------------------------------------------------------------------------------
@@ -778,6 +850,30 @@ juce::String scriptAuthor (Instance& i) { return fromUtf8 (ysfx_get_author (i.fx
 juce::String scriptFile (Instance& i) { return i.description.fileOrIdentifier; }
 juce::String relativeId (Instance& i) { return i.relativeId; }
 bool hasGfx (Instance& i) { return i.gfx; }
+juce::String displayProblem (Instance& i) { return i.displayProblem; }
+juce::Point<int> displaySize (Instance& i)
+{
+    std::uint32_t dim[2] = { 0, 0 };
+    ysfx_get_gfx_dim (i.fx.get(), dim);
+    return { (int) juce::jmin (8192u, dim[0]), (int) juce::jmin (8192u, dim[1]) };
+}
+ysfx_s* effect (Instance& i) { return i.fx.get(); }
+void displayFrameDone (Instance& i, bool buttonDown) { i.displayFrameDone (buttonDown); }
+void displayClosed (Instance& i) { i.displayClosed(); }
+void allowDroppedFile (Instance& i, const juce::File& file)
+{
+    const auto path = canonical (file);
+    const std::scoped_lock lock (i.log->fileLock);
+    if (std::find (i.log->dropped.begin(), i.log->dropped.end(), path) == i.log->dropped.end())
+        i.log->dropped.push_back (path);
+    if (canonical (juce::File (i.log->refused)) == path)
+        i.log->refused.clear();
+}
+juce::String refusedFile (Instance& i)
+{
+    const std::scoped_lock lock (i.log->fileLock);
+    return i.log->refused;
+}
 bool scriptChanged (Instance& i) { return i.changed.load(); }
 int latency (Instance& i) { return i.latencyNow.load(); }
 } // namespace jsfx
@@ -891,7 +987,20 @@ void JsfxPluginFormat::createPluginInstance (const juce::PluginDescription& d, d
         ysfx_set_data_root (config.get(), root.getChildFile ("Data").getFullPathName().toRawUTF8());
     }
     FxPtr fx (ysfx_new (config.get()));
-    if (! ysfx_load_file (fx.get(), file.getFullPathName().toRawUTF8(), 0) || ! ysfx_compile (fx.get(), ysfx_compile_no_gfx))
+    const auto loaded = ysfx_load_file (fx.get(), file.getFullPathName().toRawUTF8(), 0);
+    static const auto displaysOff = juce::SystemStats::getEnvironmentVariable ("LYNX_JSFX_NO_DISPLAY", {}) == "1"; // (comparisons)
+    auto compiled = loaded && ysfx_compile (fx.get(), displaysOff ? ysfx_compile_no_gfx : 0);
+    juce::String displayError;
+    if (loaded && ! compiled && ysfx_has_section (fx.get(), ysfx_section_gfx))
+    {
+        // a display that does not compile costs the script its display, not its sound
+        displayError = log->errors.isEmpty() ? juce::String ("@gfx") : log->errors[0];
+        log->errors.clear();
+        compiled = ysfx_compile (fx.get(), ysfx_compile_no_gfx);
+    }
+    else if (displaysOff && loaded && ysfx_has_section (fx.get(), ysfx_section_gfx))
+        displayError = "LYNX_JSFX_NO_DISPLAY";
+    if (! compiled)
     {
         const auto why = log->errors.isEmpty() ? juce::String ("the script did not compile") : log->errors[0];
         callback (nullptr, "JSFX " + d.name + ": " + why);
@@ -899,7 +1008,7 @@ void JsfxPluginFormat::createPluginInstance (const juce::PluginDescription& d, d
     }
     const auto source = hashOfFile (file);
     auto instance = std::make_unique<jsfx::Instance> (d, std::move (log), std::move (config), std::move (fx), source,
-                                                      fromUtf8 (located.relative.c_str()));
+                                                      fromUtf8 (located.relative.c_str()), displayError);
     instance->setRateAndBufferSizeDetails (sampleRate, blockSize);
     callback (std::move (instance), {});
 }
@@ -1304,6 +1413,11 @@ juce::String selfTest (const juce::File& reportFolder)
             auto none = make (describe (broken, false), 48000.0, 512, error);
             require (none == nullptr && error.startsWith ("JSFX"), "a broken script: " + error);
         }
+
+        // the scripts' own displays (@gfx; issue #568)
+        const auto displays = jsfxDisplayTest (reportFolder != juce::File() ? reportFolder : temp);
+        require (displays.startsWith ("OK"), displays);
+        notes.add ("displays: " + displays);
 
         // Save a copy for 0.1.30 / 0.1.28: the JSFX slots become empty, with one line
         {

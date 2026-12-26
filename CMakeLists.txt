@@ -486,12 +486,15 @@ set_target_properties(pocketpy PROPERTIES C_STANDARD 11)
 target_compile_options(pocketpy PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:-w>)
 target_link_libraries(lynx_core PUBLIC pocketpy)
 
-# ysfx 0.0.47 (Apache-2.0; third_party/ysfx at JoepVanlier/ysfx 5c3452fe, trimmed: no @gfx, no plugin; LYNX's changes
-# marked "LYNX"), with WDL's EEL2 (zlib-style; y.tab.c GPL-2+ with the Bison exception) and dr_libs (Unlicense / MIT-0):
-# the JSFX runtime behind engine/JsfxFormat.h (issue #241, round 190pj). Flags as ysfx's cmake.wdl.txt / cmake.ysfx.txt.
+# ysfx 0.0.47 (Apache-2.0; third_party/ysfx at JoepVanlier/ysfx 5c3452fe, trimmed: no plugin; LYNX's changes marked
+# "LYNX"), with WDL's EEL2 (zlib-style; y.tab.c GPL-2+ with the Bison exception), dr_libs (Unlicense / MIT-0), and for the
+# scripts' own displays (@gfx, issue #568, round 193a) WDL's LICE (zlib-style) and stb_image (MIT / Unlicense): the JSFX
+# runtime behind engine/JsfxFormat.h (issue #241, round 190pj). Flags as ysfx's cmake.wdl.txt / cmake.ysfx.txt.
+# LICE draws into memory only; its text comes from LYNX (LYNX_LICE_HOST_FONT), so SWELL is there as a header for its types
+# and nothing of GDI, Cocoa, GTK, fontconfig or FreeType is needed: the same code on every system.
 set(YSFX_DIR third_party/ysfx)
 set(YSFX_WDL ${YSFX_DIR}/thirdparty/WDL/source/WDL)
-file(GLOB YSFX_SOURCES ${YSFX_DIR}/sources/ysfx*.cpp)
+file(GLOB YSFX_SOURCES ${YSFX_DIR}/sources/ysfx*.cpp ${YSFX_DIR}/sources/lice_stb/*.cpp ${YSFX_WDL}/lice/*.cpp)
 add_library(lynx_ysfx STATIC ${YSFX_SOURCES} ${YSFX_WDL}/fft.c
     ${YSFX_WDL}/eel2/nseel-caltab.c ${YSFX_WDL}/eel2/nseel-cfunc.c ${YSFX_WDL}/eel2/nseel-compiler.c ${YSFX_WDL}/eel2/nseel-eval.c
     ${YSFX_WDL}/eel2/nseel-lextab.c ${YSFX_WDL}/eel2/nseel-ram.c ${YSFX_WDL}/eel2/nseel-yylex.c)
@@ -503,8 +506,9 @@ if(NOT MSVC)
     target_sources(lynx_ysfx PRIVATE ${YSFX_DIR}/sources/eel2-gas/sources/asm-nseel-x64-sse.S)
     enable_language(ASM)
 endif()
-target_include_directories(lynx_ysfx PUBLIC ${YSFX_DIR}/include PRIVATE ${YSFX_DIR}/sources ${YSFX_DIR}/thirdparty/WDL/source ${YSFX_DIR}/thirdparty/dr_libs)
-target_compile_definitions(lynx_ysfx PUBLIC YSFX_API= PRIVATE YSFX_NO_GFX WDL_FFT_REALSIZE=8 WDL_LINEPARSE_ATOF=ysfx_wdl_atof NSEEL_ATOF=ysfx_wdl_atof
+target_include_directories(lynx_ysfx PUBLIC ${YSFX_DIR}/include PRIVATE ${YSFX_DIR}/sources ${YSFX_DIR}/thirdparty/WDL/source ${YSFX_DIR}/thirdparty/dr_libs
+    ${YSFX_DIR}/thirdparty/stb)
+target_compile_definitions(lynx_ysfx PUBLIC YSFX_API= PRIVATE LYNX_LICE_HOST_FONT LICE_TEXT_NONATIVE _LICE_NO_SYSBITMAPS_ SWELL_FORCE_GENERIC WDL_FFT_REALSIZE=8 WDL_LINEPARSE_ATOF=ysfx_wdl_atof NSEEL_ATOF=ysfx_wdl_atof
     $<$<BOOL:${WIN32}>:NOMINMAX YSFX_NO_FTS _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS> $<$<NOT:$<BOOL:${WIN32}>>:_FILE_OFFSET_BITS=64>)
 set_target_properties(lynx_ysfx PROPERTIES CXX_STANDARD 17 C_STANDARD 11 POSITION_INDEPENDENT_CODE ON
     C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden)
@@ -789,6 +793,9 @@ if(LYNX_BUILD_APP)
         src/engine/Vst2Format.cpp
         src/engine/JsfxFormat.cpp
         src/ui/JsfxPanel.cpp
+        src/ui/JsfxDisplay.cpp
+        src/ui/JsfxDisplayTest.cpp
+        src/ui/JsfxFonts.cpp
         src/engine/MidiFileIo.cpp
         src/engine/AudioLogger.cpp
         src/engine/MidiSyncIo.cpp

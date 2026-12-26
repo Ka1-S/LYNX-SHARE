@@ -1,0 +1,488 @@
+#include "ui/JsfxDisplayTest.h"
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <memory>
+#include <stdexcept>
+#include <vector>
+
+#include <ysfx.h>
+
+#include "engine/JsfxFormat.h"
+#include "engine/PluginHost.h"
+#include "engine/SafeWrite.h"
+#include "ui/JsfxDisplay.h"
+#include "ui/JsfxPanel.h"
+
+namespace lynx
+{
+namespace
+{
+struct Failed : std::runtime_error
+{
+    using std::runtime_error::runtime_error;
+};
+void require (bool ok, const juce::String& what)
+{
+    if (! ok)
+        throw Failed (what.toStdString());
+}
+
+// A display alone: every slider hidden, a level drawn as a bar and set by a drag, text, a menu, keys, a dropped file
+const char* displayScript = R"(desc:LYNX test - its own display
+slider1:level=0.5<0,1,0.001>-Level
+options:gfx_hz=60
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+@sample
+spl0 *= level; spl1 *= level;
+@gfx 320 200
+gfx_clear = 0x402010; // blue 40, green 20, red 10
+gfx_set(1, 0, 0); gfx_rect(10, 10, 50, 40);
+gfx_setfont(1, "Arial", 24);
+gfx_set(1, 1, 1); gfx_x = 100; gfx_y = 10; gfx_drawstr("Level");
+gfx_measurestr("Level", textw, texth);
+gfx_set(0, 1, 0); gfx_rect(0, gfx_h - 20, gfx_w * level, 20);
+runs += 1;
+(mouse_cap & 1) ? (
+  !(before & 1) ? (presses += 1; pressx = mouse_x);
+  mouse_y > gfx_h - 20 ? (level = mouse_x / gfx_w; slider_automate(level));
+);
+(mouse_cap & 2) && !(before & 2) ? (chosen = gfx_showmenu("One|!Two|>More|<Three"));
+before = mouse_cap;
+wheel += mouse_wheel; mouse_wheel = 0;
+c = gfx_getchar(); c > 0 ? key = c;
+gfx_getdropfile(0, #file) ? (
+  gfx_getdropfile(-1);
+  drops += 1;
+  ask = 1;
+);
+ask ? (ask = 0; h = file_open(#file); h > 0 ? (file_var(h, got); file_close(h)) : (got = -1));
+)";
+
+// The same picture at the display's own pixels
+const char* sharpScript = R"(desc:LYNX test - a sharp display
+@init
+gfx_ext_retina = 1;
+@gfx 100 50
+gfx_clear = 0;
+gfx_set(1, 1, 1); gfx_rect(0, 0, gfx_w / 2, gfx_h);
+seen = gfx_ext_retina;
+)";
+
+// @gfx that never ends (EEL2 ends one loop after a million turns: three inside each other are a million million million);
+// the function runs in @sample too
+const char* endlessScript = R"(desc:LYNX test - endless display
+slider1:go=1<0,1,1>-Go
+@init
+function sum(n) local(s i) (s = 0; i = 0; loop(n, i += 1; s += i); while(i < 2 * n) (i += 1; s += i;); s;);
+@sample
+spl0 = sum(8) / 1000; spl1 = spl0;
+@gfx 200 100
+gfx_set(0, 0, 1); gfx_rect(0, 0, gfx_w, gfx_h);
+frames += 1;
+go ? (loop(1000000, loop(1000000, loop(1000000, x += 1))); sum(1000););
+)";
+
+const char* brokenScript = R"(desc:LYNX test - a display that does not compile
+slider1:level=0.25<0,1,0.01>-Level
+@sample
+spl0 *= level; spl1 *= level;
+@gfx 200 100
+gfx_rect(;
+)";
+
+// Far more memory for pictures than a script gets
+const char* greedyScript = R"(desc:LYNX test - pictures without end
+@gfx 200 100
+!done ? (
+  done = 1; i = 0; ok = 0;
+  loop(100, gfx_setimgdim(i, 8192, 8192) ? ok += 1; i += 1);
+  i = 0; loop(100, gfx_setimgdim(i, 0, 0); i += 1);
+  small = gfx_setimgdim(3, 64, 64);
+  missing = gfx_loadimg(5, "no such picture.png");
+  good = gfx_loadimg(8, "good.png");
+  damaged = gfx_loadimg(6, "damaged.png");
+  huge = gfx_loadimg(7, "huge.png");
+);
+)";
+
+struct Script
+{
+    std::unique_ptr<juce::AudioPluginInstance> plugin;
+    std::unique_ptr<juce::AudioProcessorEditor> panel; // (deleted first)
+    JsfxDisplay* display = nullptr;
+
+    jsfx::Instance& instance() const { return *jsfx::asJsfx (plugin.get()); }
+    double var (const char* name) const { return ysfx_read_var (jsfx::effect (instance()), name); }
+    float process (float in) const // one block; its last left sample
+    {
+        juce::AudioBuffer<float> buffer (2, 256);
+        juce::MidiBuffer midi;
+        for (int ch = 0; ch < 2; ++ch)
+            juce::FloatVectorOperations::fill (buffer.getWritePointer (ch), in, 256);
+        plugin->processBlock (buffer, midi);
+        return buffer.getSample (0, 255);
+    }
+    void open (float scale = 1.0f)
+    {
+        panel.reset (plugin->createEditor());
+        require (panel != nullptr, "no editor");
+        display = jsfxPanelDisplay (*panel);
+        if (display != nullptr)
+            display->setShownForTest (true, scale);
+    }
+    void close()
+    {
+        display = nullptr;
+        panel = nullptr;
+    }
+    bool until (const std::function<bool()>& done, int milliseconds = 8000) const
+    {
+        const auto start = juce::Time::getMillisecondCounter();
+        while (! done())
+        {
+            if (juce::Time::getMillisecondCounter() - start > (std::uint32_t) milliseconds)
+                return false;
+            if (display != nullptr)
+                display->pumpForTest();
+            juce::Thread::sleep (3);
+        }
+        return true;
+    }
+    bool frames (int more) const // that many more, each with what came before it
+    {
+        const auto from = display->status().frames;
+        return until ([this, from, more] { return display->status().frames >= from + more; });
+    }
+    void mouse (float x, float y, int buttons, void (juce::Component::*what) (const juce::MouseEvent&)) const
+    {
+        const juce::ModifierKeys mods (buttons);
+        const juce::Point<float> at (x, y);
+        const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), at, mods, juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation,
+                                  juce::MouseInputSource::defaultRotation, juce::MouseInputSource::defaultTiltX, juce::MouseInputSource::defaultTiltY, display, display,
+                                  juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, false);
+        (display->*what) (e);
+    }
+};
+
+Script load (const juce::File& file, const char* text)
+{
+    if (text != nullptr)
+        safewrite::replaceWithText (file, text);
+    JsfxPluginFormat format;
+    juce::OwnedArray<juce::PluginDescription> found;
+    format.findAllTypesForFile (found, file.getFullPathName());
+    require (! found.isEmpty(), file.getFileName() + " is not listed");
+    Script s;
+    juce::String error;
+    s.plugin = format.createInstanceFromDescription (*found[0], 48000.0, 256, error);
+    require (s.plugin != nullptr, file.getFileName() + ": " + error);
+    preparePlugin (*s.plugin, 48000.0, 256);
+    return s;
+}
+
+void save (const juce::Image& image, const juce::File& file)
+{
+    file.deleteFile();
+    juce::FileOutputStream out (file);
+    if (out.openedOk())
+        juce::PNGImageFormat().writeImageToStream (image, out);
+}
+
+bool alike (juce::Colour a, juce::Colour b)
+{
+    return std::abs (a.getRed() - b.getRed()) <= 2 && std::abs (a.getGreen() - b.getGreen()) <= 2 && std::abs (a.getBlue() - b.getBlue()) <= 2;
+}
+
+void check (const juce::File& folder, const juce::File& temp, juce::StringArray& notes)
+{
+    using C = juce::Component;
+    constexpr int left = juce::ModifierKeys::leftButtonModifier, right = juce::ModifierKeys::rightButtonModifier;
+    const juce::Colour ground (0x10, 0x20, 0x40), red (255, 0, 0), green (0, 255, 0);
+
+    // 1. a script with a display alone opens on it, at its size, and draws
+    {
+        auto s = load (temp.getChildFile ("lynx_test_display.jsfx"), displayScript);
+        s.open();
+        require (s.display != nullptr, "a script with only @gfx has no display (an empty window)");
+        require (s.panel->isResizable() && s.display->getWidth() == 320 && s.display->getHeight() == 200,
+                 "the display is " + juce::String (s.display->getWidth()) + "x" + juce::String (s.display->getHeight()) + ", not 320x200");
+        require (s.frames (2), "the display draws nothing");
+        auto image = s.display->picture();
+        save (image, folder.getChildFile ("jsfx-display-1x.png"));
+        require (image.getWidth() == 320 && image.getHeight() == 200, "the picture's size");
+        require (alike (image.getPixelAt (5, 5), ground), "the background is " + image.getPixelAt (5, 5).toString());
+        require (alike (image.getPixelAt (11, 11), red) && alike (image.getPixelAt (59, 49), red) && alike (image.getPixelAt (61, 30), ground), "the rectangle");
+        require (alike (image.getPixelAt (150, 190), green) && alike (image.getPixelAt (170, 190), ground), "the bar at half the level");
+        // the text: ink in its box, none around it; as wide as the script was told
+        const auto w = juce::roundToInt (s.var ("textw")), h = juce::roundToInt (s.var ("texth"));
+        auto ink = 0, spill = 0;
+        for (int y = 0; y < 60; ++y)
+            for (int x = 64; x < 320; ++x)
+                if (! alike (image.getPixelAt (x, y), ground))
+                    ++(x >= 98 && x < 100 + w + 2 && y >= 10 && y < 10 + h ? ink : spill);
+        require (w > 40 && w < 80 && h >= 20 && h <= 30 && ink > 100 && spill == 0,
+                 "the text: " + juce::String (w) + "x" + juce::String (h) + ", " + juce::String (ink) + " pixels, " + juce::String (spill) + " outside its box");
+
+        // 2. the mouse: a drag on the bar moves the slider, the parameter and the sound
+        require (std::abs (s.process (0.5f) - 0.25f) < 1.0e-6f, "the level before");
+        s.mouse (80, 190, left, &C::mouseDown);
+        s.mouse (240, 190, left, &C::mouseDrag);
+        require (s.until ([&] { return std::abs (s.plugin->getParameters()[0]->getValue() - 0.75f) < 1.0e-4f; }), "a drag on the display does not reach the parameter ("
+                     + juce::String (s.plugin->getParameters()[0]->getValue()) + ")");
+        s.mouse (240, 190, left, &C::mouseUp);
+        require (std::abs (s.process (0.5f) - 0.375f) < 1.0e-4f, "the drag does not reach the sound");
+        require (s.until ([&] { const auto p = s.display->picture(); return alike (p.getPixelAt (230, 190), green) && alike (p.getPixelAt (250, 190), ground); }), "the bar did not follow");
+        // a click shorter than a frame is a click; the place it was pressed at is the script's
+        require (s.frames (2), "frames after the drag");
+        const auto presses = s.var ("presses");
+        for (int i = 0; i < 3; ++i)
+        {
+            s.mouse (30.0f + (float) i, 30, left, &C::mouseDown);
+            s.mouse (31.0f + (float) i, 30, left, &C::mouseUp);
+        }
+        require (s.until ([&] { return s.var ("presses") == presses + 3; }), "three quick clicks are " + juce::String (s.var ("presses") - presses));
+        require (s.var ("pressx") == 32.0, "a click's place: " + juce::String (s.var ("pressx")));
+        juce::MouseWheelDetails wheel {};
+        wheel.deltaY = 0.25f;
+        s.display->mouseWheelMove (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), {}, {}, 0, 0, 0, 0, 0, s.display, s.display, {}, {}, {}, 1, false), wheel);
+        require (s.until ([&] { return s.var ("wheel") == 128.0; }), "the wheel: " + juce::String (s.var ("wheel")));
+        // a menu: the script waits for it, the host does not
+        s.display->menuForTest = [] (const juce::String& spec) { return spec == "One|!Two|>More|<Three" ? 3 : -1; };
+        s.mouse (30, 30, right, &C::mouseDown);
+        s.mouse (30, 30, right, &C::mouseUp);
+        require (s.until ([&] { return s.var ("chosen") == 3.0; }), "the menu's choice: " + juce::String (s.var ("chosen")));
+        // keys: the script reads them; Space and Esc stay LYNX's too
+        require (s.display->keyPressed (juce::KeyPress ('g', {}, 'g')), "a key the script reads goes on to LYNX");
+        require (s.until ([&] { return s.var ("key") == 'g'; }), "a key: " + juce::String (s.var ("key")));
+        require (! s.display->keyPressed (juce::KeyPress (juce::KeyPress::spaceKey, {}, ' ')) && ! s.display->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)), "Space and Esc go on to LYNX");
+
+        // 3. files: one outside the JSFX folders is refused, one dropped on the display is read, by this instance only
+        const auto number = temp.getChildFile ("lynx test numbers.txt");
+        safewrite::replaceWithText (number, "42\n");
+        s.display->filesDropped ({ number.getFullPathName() }, 10, 10);
+        require (s.until ([&] { return s.var ("drops") == 1.0 && s.var ("got") != 0.0; }), "a dropped file does not arrive");
+        require (s.var ("got") == 42.0, "a dropped file reads " + juce::String (s.var ("got")));
+        require (! jsfx::mayRead (number), "(test) the file lies in an allowed folder");
+
+        // 4. hidden: nothing runs
+        s.display->setShownForTest (false);
+        juce::Thread::sleep (60);
+        const auto resting = s.display->status().frames;
+        juce::Thread::sleep (200);
+        require (s.display->status().frames == resting, "a hidden display goes on drawing");
+        // the sliders instead, and back
+        jsfxPanelShowDisplay (*s.panel, false);
+        require (jsfxPanelRowsShown (*s.panel, true) == 1 && ! s.display->isVisible(), "\"Sliders\" lists the hidden slider");
+        jsfxPanelShowDisplay (*s.panel, true);
+        require (s.display->isVisible() && s.display->getWidth() == 320 && s.display->getHeight() == 200, "back on the display at its size");
+
+        // 5. the state: saved and loaded, the display shows it; the dropped file's permission is not in it
+        juce::MemoryBlock state;
+        s.plugin->getStateInformation (state);
+        require (! state.toString().contains ("numbers"), "the state names the dropped file");
+        auto t = load (temp.getChildFile ("lynx_test_display.jsfx"), nullptr);
+        t.plugin->setStateInformation (state.getData(), (int) state.getSize());
+        t.open();
+        require (t.until ([&] { const auto p = t.display->picture(); return p.isValid() && alike (p.getPixelAt (230, 190), green) && alike (p.getPixelAt (250, 190), ground); }), "a restored level is not on the display");
+        t.close();
+
+        // a second script asks for that same file by its path
+        auto text = juce::String ("desc:LYNX test - asks for a file\n@gfx 200 100\n!asked ? (asked = 1; h = file_open(\"PATH\"); got = h > 0 ? 1 : -1; h > 0 ? file_close(h));\n")
+                        .replace ("PATH", number.getFullPathName().replaceCharacter ('\\', '/'));
+        auto u = load (temp.getChildFile ("lynx_test_asks.jsfx"), text.toRawUTF8());
+        u.open();
+        require (u.until ([&] { return u.var ("got") != 0.0; }) && u.var ("got") == -1.0, "a file nobody dropped on this script was opened");
+        require (jsfxPanelNote (*u.panel).contains (number.getFileName()), "the panel does not say which file: " + jsfxPanelNote (*u.panel));
+        u.display->filesDropped ({ number.getFullPathName() }, 1, 1);
+        require (jsfxPanelNote (*u.panel).isEmpty(), "the line stays after the drop: " + jsfxPanelNote (*u.panel));
+    }
+
+    // 6. scales: a script that asks for the display's pixels gets them, another is drawn at its own size
+    {
+        auto s = load (temp.getChildFile ("lynx_test_sharp.jsfx"), sharpScript);
+        s.open (2.0f);
+        require (s.frames (2), "the sharp display draws nothing");
+        const auto image = s.display->picture();
+        require (image.getWidth() == 2 * s.display->getWidth() && image.getHeight() == 2 * s.display->getHeight() && s.var ("seen") == 2.0,
+                 "at 200 % its picture is " + juce::String (image.getWidth()) + "x" + juce::String (image.getHeight()));
+        const auto half = s.display->getWidth();
+        require (image.getPixelAt (half - 1, 10) == juce::Colours::white && image.getPixelAt (half, 10) == juce::Colours::black, "the edge between white and black");
+        auto t = load (temp.getChildFile ("lynx_test_display.jsfx"), nullptr);
+        t.open (2.0f);
+        require (t.frames (2) && t.display->picture().getWidth() == t.display->getWidth(), "a script that does not ask for it draws at 200 %");
+        // a window made larger
+        t.panel->setSize (700, 500);
+        const auto w = t.display->getWidth(), h = t.display->getHeight();
+        require (w == 700 && t.until ([&] { const auto p = t.display->picture(); return p.getWidth() == w && p.getHeight() == h && alike (p.getPixelAt (5, h - 5), green); }), "a larger window");
+    }
+
+    // 7. a display that never ends: stopped, the sound untouched, nothing locked
+    {
+        const auto file = temp.getChildFile ("lynx_test_endless.jsfx");
+        auto s = load (file, endlessScript);
+        const auto sound = s.process (0.0f);
+        require (sound == (float) (136.0 / 1000.0), "the function's sound: " + juce::String (sound, 6)); // (1 + ... + 16)
+        // the sound's code has no stop check in it: with the switch off, @sample's loops still run
+        ysfx_lynx_stop_gfx (jsfx::effect (s.instance()), true);
+        require (s.process (0.0f) == sound, "stopping the display changed the sound");
+        ysfx_lynx_stop_gfx (jsfx::effect (s.instance()), false);
+        s.open();
+        s.display->setTimeLimit (300);
+        const auto start = juce::Time::getMillisecondCounterHiRes();
+        require (s.until ([&] { return s.var ("frames") == 1.0; }), "the endless display did not start");
+        for (int i = 0; i < 20; ++i)
+            require (s.process (0.0f) == sound, "the sound beside an endless display");
+        juce::MemoryBlock state;
+        s.plugin->getStateInformation (state); // saving does not wait for it
+        s.plugin->setStateInformation (state.getData(), (int) state.getSize());
+        require (s.until ([&] { return s.display->status().stopped; }), "an endless display was not stopped");
+        const auto took = juce::Time::getMillisecondCounterHiRes() - start;
+        require (took < 4000.0, "stopping it took " + juce::String (took, 0) + " ms");
+        notes.add ("an endless display stopped after " + juce::String (took, 0) + " ms");
+        require (s.process (0.0f) == sound, "the sound after the stop");
+        save (s.panel->createComponentSnapshot (s.panel->getLocalBounds(), true), folder.getChildFile ("jsfx-display-stopped.png"));
+        // "Try again" once the script lets it end
+        jsfx::setSliderValue (s.instance(), 0, 0.0);
+        s.process (0.0f);
+        s.display->restart();
+        require (s.frames (3) && ! s.display->status().stopped, "\"Try again\" does not start it");
+
+        // closing the window, saving and removing the plugin in the middle of a frame
+        for (int i = 0; i < 3; ++i)
+        {
+            auto t = load (file, nullptr);
+            t.open();
+            require (t.until ([&] { return t.var ("frames") >= 1.0; }), "the endless display did not start again");
+            const auto before = juce::Time::getMillisecondCounterHiRes();
+            t.close();
+            t.plugin->getStateInformation (state);
+            require (t.process (0.0f) == sound, "the sound after the window closed");
+            if (i == 1)
+            {
+                t.open(); // and opened again at once
+                require (t.until ([&] { return t.var ("frames") >= 2.0; }), "the display after closing it in the middle");
+                t.close();
+            }
+            t.plugin = nullptr;
+            const auto ms = juce::Time::getMillisecondCounterHiRes() - before;
+            require (ms < 5000.0, "closing it took " + juce::String (ms, 0) + " ms");
+            if (i == 0)
+                notes.add ("closed in the middle of a frame in " + juce::String (ms, 0) + " ms");
+        }
+    }
+
+    // 8. a display that does not compile costs the display only
+    {
+        auto s = load (temp.getChildFile ("lynx_test_broken.jsfx"), brokenScript);
+        require (std::abs (s.process (0.5f) - 0.125f) < 1.0e-6f, "the sound of a script with a broken display");
+        s.open();
+        require (s.display == nullptr && jsfxPanelRowsShown (*s.panel) == 1 && jsfxPanelNote (*s.panel).isNotEmpty(), "a broken display: its slider and the reason");
+    }
+
+    // 9. pictures: 512 MB together, and damaged or oversized files are refused
+    {
+        // (the folder is the open project's here, or the script could not read there at all: good.png proves it can)
+        jsfx::setProjectFolder (temp);
+        const juce::ScopeGuard back { [] { jsfx::setProjectFolder ({}); } };
+        save (juce::Image (juce::Image::ARGB, 32, 32, true, juce::SoftwareImageType()), temp.getChildFile ("good.png"));
+        juce::MemoryBlock cut;
+        temp.getChildFile ("good.png").loadFileAsData (cut);
+        temp.getChildFile ("damaged.png").replaceWithData (cut.getData(), cut.getSize() / 2);
+        // a header of 60000 x 60000 pixels
+        juce::MemoryBlock png;
+        {
+            juce::MemoryOutputStream out (png, false);
+            const unsigned char head[] = { 0x89, 'P', 'N', 'G', 13, 10, 26, 10, 0, 0, 0, 13, 'I', 'H', 'D', 'R', 0, 0, 0xea, 0x60, 0, 0, 0xea, 0x60, 8, 6, 0, 0, 0, 0, 0, 0, 0,
+                                           0, 0, 0, 4, 'I', 'D', 'A', 'T', 0x78, 0x9c, 3, 0, 0, 0, 0, 0 };
+            out.write (head, sizeof head);
+        }
+        temp.getChildFile ("huge.png").replaceWithData (png.getData(), png.getSize());
+        auto s = load (temp.getChildFile ("lynx_test_greedy.jsfx"), greedyScript);
+        s.open();
+        require (s.until ([&] { return s.var ("huge") != 0.0; }), "the pictures' test did not end");
+        require (s.var ("ok") == 2.0 && s.var ("small") == 1.0, "pictures of 256 MB each: " + juce::String (s.var ("ok")) + " made, then a small one: " + juce::String (s.var ("small")));
+        require (s.var ("good") == 8.0, "a picture beside the script does not load");
+        require (s.var ("missing") == -1.0 && s.var ("damaged") == -1.0 && s.var ("huge") == -1.0, "a missing, a damaged or a huge picture was opened");
+    }
+}
+} // namespace
+
+juce::StringArray jsfxDisplayShots (const juce::File& list, const juce::File& folder)
+{
+    juce::StringArray lines, out;
+    lines.addLines (list.loadFileAsString());
+    if (lines.size() < 2)
+        return out;
+    jsfx::setUserFolders ({ lines[0] });
+    for (int i = 1; i < lines.size(); ++i)
+    {
+        if (lines[i].trim().isEmpty())
+            continue;
+        const juce::File file (lines[i]);
+        const auto name = juce::File::createLegalFileName (file.getFileNameWithoutExtension()).replaceCharacter (' ', '_');
+        try
+        {
+            auto s = load (file, nullptr);
+            for (const auto scale : { 1.0f, 1.5f, 2.0f })
+            {
+                s.open (scale);
+                std::vector<double> times;
+                auto phase = 0.0;
+                juce::MidiBuffer midi;
+                for (int b = 0; b < 100 && s.display != nullptr; ++b)
+                {
+                    juce::AudioBuffer<float> buffer (2, 256);
+                    for (int k = 0; k < 256; ++k, phase += 0.05)
+                        buffer.setSample (0, k, 0.4f * (float) std::sin (phase)), buffer.setSample (1, k, 0.3f * (float) std::sin (phase * 0.31));
+                    s.plugin->processBlock (buffer, midi);
+                    midi.clear();
+                    s.display->pumpForTest();
+                    juce::Thread::sleep (10);
+                    if (s.display->status().frames > 1)
+                        times.push_back (s.display->status().lastFrameMs);
+                }
+                if (s.display != nullptr)
+                    s.until ([&] { return s.display->status().frames > 1; });
+                save (s.panel->createComponentSnapshot (s.panel->getLocalBounds(), true, scale), folder.getChildFile (name + "-" + juce::String (juce::roundToInt (scale * 100.0f)) + ".png"));
+                std::sort (times.begin(), times.end());
+                const auto status = s.display != nullptr ? s.display->status() : JsfxDisplay::Status();
+                out.add (file.getFileName() + "\t" + juce::String (juce::roundToInt (scale * 100.0f)) + " %\t"
+                         + (s.display == nullptr ? "no display: " + jsfxPanelNote (*s.panel)
+                                                 : juce::String (s.display->getWidth()) + "x" + juce::String (s.display->getHeight()) + "\tframes " + juce::String (status.frames)
+                                                       + "\tnew pictures " + juce::String (status.published) + "\tmedian ms "
+                                                       + juce::String (times.empty() ? 0.0 : times[times.size() / 2], 2) + (status.stopped ? "\tSTOPPED" : "") + "\t"
+                                                       + jsfxPanelNote (*s.panel)));
+                s.close();
+            }
+        }
+        catch (const std::exception& e)
+        {
+            out.add (file.getFileName() + "\t" + juce::String::fromUTF8 (e.what()));
+        }
+    }
+    return out;
+}
+
+juce::String jsfxDisplayTest (const juce::File& folder)
+{
+    const auto temp = juce::File::createTempFile ("lynx-jsfx-display");
+    const juce::ScopeGuard cleanup { [&temp] { temp.deleteRecursively(); } };
+    temp.createDirectory();
+    folder.createDirectory();
+    juce::StringArray notes;
+    try
+    {
+        check (folder, temp, notes);
+    }
+    catch (const std::exception& e)
+    {
+        return juce::String ("ERROR display: ") + juce::String::fromUTF8 (e.what());
+    }
+    return "OK (" + notes.joinIntoString (", ") + ")";
+}
+} // namespace lynx

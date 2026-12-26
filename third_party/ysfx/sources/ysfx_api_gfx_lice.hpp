@@ -51,6 +51,8 @@
 
 #define LICE_FUNCTION_VALID(x) (sizeof(int) > 0)
 
+static std::atomic<uint32_t> ysfx_lynx_panel_colour{0x2a2a2a}; // LYNX: what gfx_getsyscol() returns (0xRRGGBB)
+
 static eel_lice_state *ysfx_get_lice_context(ysfx_t *fx)
 {
     auto gfx_state = ysfx_gfx_get_context(fx);  /* Returns null if not @gfx thread */
@@ -111,7 +113,7 @@ static bool LICE__resize(LICE_IBitmap *bm, int w, int h)
 
 static LICE_IBitmap *__LICE_CreateBitmap(int mode, int w, int h)
 {
-  if (mode==1) return new LICE_SysBitmap(w,h);
+  (void)mode; // LYNX: no system bitmaps (they only served text drawn by GDI / SWELL)
   return new LICE_MemBitmap(w,h);
 }
 
@@ -175,6 +177,17 @@ public:
   EEL_F *m_mouse_x, *m_mouse_y, *m_mouse_cap, *m_mouse_wheel, *m_mouse_hwheel;
   EEL_F *m_gfx_ext_retina;
 
+  // LYNX: the memory a script's pictures take, together: at most 512 MB. A picture keeps the memory of its largest size
+  // (LICE), so that counts. False: this picture (img) of w x h would pass the limit
+  enum { LYNX_MAX_IMAGE_MB = 512 };
+  WDL_TypedBuf<WDL_INT64> m_lynx_bytes;
+  bool lynx_room_for(int img, int w, int h)
+  {
+    WDL_INT64 sum = (WDL_INT64)w*h*4;
+    for (int x=0;x<m_lynx_bytes.GetSize();x++) if (x != img) sum += m_lynx_bytes.Get()[x];
+    return sum <= (WDL_INT64)LYNX_MAX_IMAGE_MB*1024*1024;
+  }
+
   NSEEL_VMCTX m_vmref;
   void *m_user_ctx;
 
@@ -223,6 +236,8 @@ eel_lice_state::eel_lice_state(NSEEL_VMCTX vm, void *ctx, int image_slots, int f
   memset(m_gfx_images.Get(),0,m_gfx_images.GetSize()*sizeof(m_gfx_images.Get()[0]));
   m_framebuffer=m_framebuffer_extra=0;
   m_framebuffer_dirty=0;
+  m_lynx_bytes.Resize(image_slots); // LYNX
+  memset(m_lynx_bytes.Get(),0,m_lynx_bytes.GetSize()*sizeof(WDL_INT64));
 
   m_gfx_r = NSEEL_VM_regvar(vm,"gfx_r");
   m_gfx_g = NSEEL_VM_regvar(vm,"gfx_g");
@@ -611,7 +626,7 @@ static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_setimgdim(void *opaque, EEL_F *img, EE
 
 static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_getsyscol(void* ctxe, INT_PTR np, EEL_F **parms)
 {
-  return (EEL_F)LICE_RGBA_FROMNATIVE(GetSysColor(COLOR_3DFACE));
+  return (EEL_F)ysfx_lynx_panel_colour.load(); // LYNX: the host's panel colour
 }
 
 void eel_lice_state::gfx_lineto(EEL_F xpos, EEL_F ypos, EEL_F aaflag)
@@ -835,8 +850,14 @@ EEL_F eel_lice_state::gfx_loadimg(void *opaque, int img, EEL_F loadFrom)
     if (ok && fs.GetLength())
     {
       LICE_IBitmap *bm = LICE_LoadImage(fs.Get(),NULL,false);
+      if (bm && !lynx_room_for(img,bm->getWidth(),bm->getHeight())) // LYNX
+      {
+        LICE__Destroy(bm);
+        bm=NULL;
+      }
       if (bm)
       {
+        m_lynx_bytes.Get()[img] = (WDL_INT64)bm->getWidth()*bm->getHeight()*4; // LYNX
         LICE__Destroy(m_gfx_images.Get()[img]);
         m_gfx_images.Get()[img]=bm;
         return img;
@@ -864,6 +885,16 @@ EEL_F eel_lice_state::gfx_setimgdim(int img, EEL_F *w, EEL_F *h)
   if (img >= 0 && img < m_gfx_images.GetSize()) 
   {
     bm=m_gfx_images.Get()[img];  
+    // LYNX: the limit; and a picture that gets much smaller gives its memory back
+    if (!lynx_room_for(img,use_w,use_h)) return 0.0;
+    const WDL_INT64 lynx_need = (WDL_INT64)use_w*use_h*4;
+    if (bm && lynx_need < m_lynx_bytes.Get()[img]/4)
+    {
+      LICE__Destroy(bm);
+      m_gfx_images.Get()[img] = bm = NULL;
+      m_lynx_bytes.Get()[img] = 0;
+    }
+    if (lynx_need > m_lynx_bytes.Get()[img]) m_lynx_bytes.Get()[img] = lynx_need;
     if (!bm) 
     {
       m_gfx_images.Get()[img] = bm = __LICE_CreateBitmap(1,use_w,use_h);
@@ -1009,6 +1040,16 @@ EEL_F eel_lice_state::gfx_setfont(void *opaque, int np, EEL_F **parms)
           const int fw = (fontflag&EELFONT_FLAG_BOLD) ? FW_BOLD : FW_NORMAL;
           const bool italic = !!(fontflag&EELFONT_FLAG_ITALIC);
           const bool underline = !!(fontflag&EELFONT_FLAG_UNDERLINE);
+#ifdef LYNX_LICE_HOST_FONT // LYNX
+          s->actual_fontname[0]=0;
+          HFONT hf = lynx_lice_font_create(s->last_fontname,sz,fw==FW_BOLD,italic,underline,s->actual_fontname,(int)sizeof(s->actual_fontname));
+          if (!hf) s->use_fonth=0;
+          else
+          {
+            s->use_fonth = wdl_max(lynx_lice_font_line_height(hf),1);
+            LICE__SetFromHFont(s->font,hf, (fontflag & ~EELFONT_FLAG_MASK) | 512 /*LICE_FONT_FLAG_OWNS_HFONT*/);
+          }
+#else
           HFONT hf=NULL;
 #if defined(_WIN32) && !defined(WDL_NO_SUPPORT_UTF8)
           WCHAR wf[256];
@@ -1058,6 +1099,7 @@ EEL_F eel_lice_state::gfx_setfont(void *opaque, int np, EEL_F **parms)
             s->use_fonth=wdl_max(tm.tmHeight,1);
             LICE__SetFromHFont(s->font,hf, (fontflag & ~EELFONT_FLAG_MASK) | 512 /*LICE_FONT_FLAG_OWNS_HFONT*/);
           }
+#endif // LYNX
         }
       }
     }

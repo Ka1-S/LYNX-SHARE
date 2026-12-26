@@ -380,6 +380,7 @@ namespace juce { extern int lynxMenuForegroundOverride; } // (JUCE fix 610, issu
 #include "ui/ExportDialog.h"
 #include "ui/QuickAddPalette.h"
 #include "ui/I18n.h"
+#include "ui/JsfxDisplayTest.h"
 #include "ui/KeyFocus.h"
 #include "core/TrackIconScale.h"
 #include "core/EscClose.h"
@@ -46778,6 +46779,14 @@ private:
                 saveSnapshot (*editor, folder.getChildFile (name).getFullPathName());
                 made.add (name);
                 editor = nullptr;
+            }
+            // LYNX_JSFX_SHOT_LIST: scripts of the tester's with their displays (ui/JsfxDisplayTest.h), and nothing else
+            if (const auto list = juce::SystemStats::getEnvironmentVariable ("LYNX_JSFX_SHOT_LIST", {}); list.isNotEmpty())
+            {
+                folder.getChildFile ("jsfxshots.txt").replaceWithText (lynx::jsfxDisplayShots (juce::File (list), folder).joinIntoString ("\n") + "\n");
+                setApplicationReturnValue (0);
+                quit();
+                return;
             }
             // the Browser's Plugin database with its JSFX categories open, in the default desktop
             lynx::MainComponent ui (offline, false);

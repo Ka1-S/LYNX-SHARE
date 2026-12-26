@@ -150,6 +150,7 @@ static EEL_F NSEEL_CGEN_CALL ysfx_api_gfx_getchar(void *opaque, EEL_F *p)
         return (EEL_F)(state->keys_pressed.find(key_id) != state->keys_pressed.end());
     }
 
+    ((ysfx_t *)state->lice->m_user_ctx)->gfx.lynx_reads_keys.store(true, std::memory_order_relaxed); // LYNX
     if (!state->input_queue.empty()) {
         uint32_t key = state->input_queue.front();
         state->input_queue.pop();
@@ -450,9 +451,33 @@ void ysfx_api_init_gfx()
 }
 
 //------------------------------------------------------------------------------
+// LYNX: the host's fonts and panel colour
+
+void ysfx_lynx_set_font_host(const ysfx_lynx_font_host_t *host)
+{
+#if !defined(YSFX_NO_GFX)
+    static lynx_lice_font_host table;
+    if (host)
+        table = {host->create, host->destroy, host->glyph};
+    lynx_lice_fonts = host ? &table : nullptr;
+#else
+    (void)host;
+#endif
+}
+
+void ysfx_lynx_set_panel_colour(uint32_t rgb)
+{
+#if !defined(YSFX_NO_GFX)
+    ysfx_lynx_panel_colour.store(rgb);
+#else
+    (void)rgb;
+#endif
+}
+
+//------------------------------------------------------------------------------
 // SWELL helpers
 
-#if !defined(YSFX_NO_GFX)
+#if !defined(YSFX_NO_GFX) && !defined(LYNX_LICE_HOST_FONT) // LYNX: no SWELL
 
 // implement these GL functions on SWELL targets where they are missing
 

@@ -176,6 +176,10 @@ NSEEL_CODEHANDLE NSEEL_code_compile(NSEEL_VMCTX ctx, const char *code, int lineo
 #define NSEEL_CODE_COMPILE_FLAG_COMMONFUNCS_RESET 2 // resets common code functions
 #define NSEEL_CODE_COMPILE_FLAG_NOFPSTATE 4 // hint that the FPU/SSE state should be good-to-go
 #define NSEEL_CODE_COMPILE_FLAG_ONLY_BUILTIN_FUNCTIONS 8 // very restrictive mode (only math functions really)
+// LYNX: every loop() and while() of this code checks a switch before each pass of its body, and does nothing more once
+// another thread turned it off (NSEEL_VM_lynx_set_loops_run): nested loops that would run for hours then end in milliseconds
+#define NSEEL_CODE_COMPILE_FLAG_LYNX_STOPPABLE 0x1000
+void NSEEL_VM_lynx_set_loops_run(NSEEL_VMCTX ctx, int run); // any thread
 
 NSEEL_CODEHANDLE NSEEL_code_compile_ex(NSEEL_VMCTX ctx, const char *code, int lineoffs, int flags);
 
