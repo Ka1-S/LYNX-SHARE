@@ -2,6 +2,8 @@
 // numbers; before, `raw - low end` ran past int in 22 readers (found by fuzz_flpstate). scripts/state-damage.sh does the same
 // with more values, and the sanitizer run of this suite reports an overflow here. The states are LYNX's own defaults.
 
+#include "core/FruityDance.h"
+#include "core/LmmsImport.h"
 namespace c192d
 {
 inline void putWord (std::vector<std::uint8_t>& d, std::size_t at, std::uint32_t w)
@@ -92,5 +94,37 @@ TEST (states192d_a_damaged_echo_pan_in_an_flp_stays_at_its_end)
         CHECK (song.channels.size() == 1);
         if (! song.channels.empty())
             CHECK (song.channels[0].misc.echo.pan == wanted);
+    }
+}
+
+// Fruity Dance's speed (word 5; fuzz_flpstate, 26 December): the far ends give the slowest and the fastest dancer
+TEST (states192d_a_damaged_dancer_has_a_speed_in_range)
+{
+    using namespace lynx;
+    const auto speed = [] (std::int32_t stored) {
+        const auto s = dance::fromFl (c192d::state ({ 1, 0, 0, 1, 256, stored, 0, 0, 64 }, 40), {});
+        CHECK (s.has_value());
+        return s ? s->speed : -1.0f;
+    };
+    CHECK (speed (std::numeric_limits<std::int32_t>::min()) == 0.125f);
+    CHECK (speed (std::numeric_limits<std::int32_t>::max()) == 4.0f);
+    CHECK (speed (0) == 1.0f && speed (32) == 2.0f && speed (-32) == 0.5f);
+}
+
+// an LMMS project whose whole numbers are none (fuzz_otherprojects, 26 December): it opens, and a good one reads as before
+TEST (states192d_an_lmms_project_with_numbers_past_int_opens)
+{
+    using namespace lynx;
+    for (const std::string number : { "66666466666", "-1e300", "1e300", "57" })
+    {
+        const auto text = "<?xml version=\"1.0\"?><!DOCTYPE lmms-project><lmms-project version=\"1.0\" creator=\"LMMS\"><head bpm=\"120\" timesig_numerator=\"4\" "
+                          "timesig_denominator=\"4\" mastervol=\"100\"/><song><trackcontainer type=\"song\"><track type=\"0\" name=\"K\" muted=\"0\"><instrumenttrack "
+                          "vol=\"100\" pan=\"0\" pitch=\"" + number + "\" basenote=\"" + number + "\" fxch=\"" + number + "\"><instrument name=\"kicker\"><kicker "
+                          "startfreq=\"150\" endfreq=\"40\" decay=\"440\"/></instrument></instrumenttrack><pattern steps=\"16\" pos=\"" + number + "\" name=\"B\"><note pos=\""
+                          + number + "\" len=\"48\" key=\"" + number + "\" vol=\"100\" pan=\"0\"/></pattern></track></trackcontainer><fxmixer/></song></lmms-project>";
+        std::string error;
+        const auto song = importLmms (std::vector<std::uint8_t> (text.begin(), text.end()), LmmsImportOptions {}, &error);
+        CHECK (song.has_value());
+        CHECK (! song || song->channels.size() == 1);
     }
 }

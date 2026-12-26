@@ -117,6 +117,18 @@ std::vector<Named> ownStates()
         if (sizes.empty() && ! written.count (name))
             std::fprintf (stderr, "fuzz_seeds: no state of zeros for %s\n", name);
     }
+    // generators with a reader of their own that are no instrument engine: nobody made a state of them, so the fuzzer and not this
+    // list found Fruity Dance's overflow (round 192d). States of zeros in three sizes, for two versions
+    for (const char* name : { "Dashboard", "DirectWave", "FPC", "Fruity Dance", "Fruity DrumSynth Live", "Fruity Envelope Controller", "Fruity Granulizer",
+                              "Fruity Keyboard Controller", "Fruity Slicer", "Fruity Slicer 2", "Fruity Soundfont Player", "Fruity Video Player",
+                              "Fruity Voltage Controller", "Layer", "MIDI Out", "Patcher", "Slicex", "SoundFont Player" })
+        for (const std::uint8_t version : { 1, 2 })
+            for (const std::size_t n : { 40, 200, 800 })
+            {
+                std::vector<std::uint8_t> d (n, 0);
+                d[0] = version;
+                out.push_back ({ 2, name, d });
+            }
     return out;
 }
 } // namespace
