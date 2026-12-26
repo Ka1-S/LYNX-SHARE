@@ -20,3 +20,6 @@ shift-base:third_party/vorbis/src/sharedbook.c
 signed-integer-overflow:codecs/flac/libFLAC/lpc_flac.c
 signed-integer-overflow:codecs/flac/libFLAC/fixed.c
 enum:codecs/flac/libFLAC/stream_decoder.c
+# JUCE's number reader (juce_CharacterFunctions.h, readDoubleValue): an exponent of ten digits and more wraps its int. The result is
+# range-checked before a digit of it is written (0, infinity or three digits), so such a number only reads wrong (round 192d)
+signed-integer-overflow:juce_CharacterFunctions.h
