@@ -2190,11 +2190,10 @@ public:
         applyTitleInsets();
         resized();
     }
-    // the Playlist's toolbar starts after the window title; the pattern picker column (when shown) sits under the title
-    void applyTitleInsets()
-    {
-        playlist.setTitleBarInsets (juce::jmax (0, titleLeft - (pickerHidden ? 0 : PatternPicker::width) - cablesWidth()), titleRight);
-    }
+    // the Playlist's toolbar starts after the window title; what is left of the Playlist (the pattern picker, the cables, the
+    // clip grid) sits under the title. Round 192e: from where the Playlist really starts: beside the clip grid it kept the
+    // title's whole width free once more and had no room for its tools in windows under some 1600 px
+    void applyTitleInsets() { playlist.setTitleBarInsets (juce::jmax (0, titleLeft - playlist.getX()), titleRight); }
 
     // Issue #292 (round 190sw): the routing cables' gutter, left of the Playlist while it shows (not owned; nullptr = none).
     // Hidden, it takes no width.
@@ -2338,6 +2337,7 @@ public:
             cables->setBounds (gutter.withTrimmedTop (PlaylistComponent::toolbarHeight));
         }
         playlist.setBounds (area);
+        applyTitleInsets();
     }
 
     void layoutChildren()
