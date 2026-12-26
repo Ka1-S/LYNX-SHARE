@@ -810,173 +810,6 @@
             finishSandboxTeardowns (30000);
         }
 
-        // ---- T (round 192a, by name only; a report, no verdict): healthy plugins live, and how long a block waits for them -----
-        // One engine and one limit at a time (500 ms is what 0.1.35.1 waited; 0 = until the block is due). Dropped: a plugin's
-        // block that was silence. Not asked: a block the engine played without asking the plugin (it is gone, or the render-ahead
-        // thread is a little behind or ahead at the edges of the measurement). Late: a callback that took longer than its block lasts
-        struct Live
-        {
-            int callbacks = 0, late = 0, plugins = 0, channelsAhead = 0, deaths = 0;
-            double longest = 0.0, firstDeath = -1.0; // (ms after the load began)
-            std::uint64_t answered = 0, dropped = 0;
-            bool realtime = false;
-        };
-        struct Body final : juce::Thread
-        {
-            Body (const juce::String& name, std::function<void()> f) : juce::Thread (name), body (std::move (f)) {}
-            void run() override { body(); }
-            std::function<void()> body;
-        };
-        Live live (int block, int plugins, bool ahead, std::optional<juce::Thread::Priority> load, int limit, int ms)
-        {
-            using namespace lynx;
-            renderAheadOption().store (ahead);
-            sandboxLiveWaitMs().store (limit);
-            Live r;
-            r.plugins = plugins;
-            Device device (block);
-            AudioEngine e (true, -1, false, true);
-            e.getPluginHost().addPluginFile (plugin);
-            e.deviceCallback().audioDeviceAboutToStart (&device);
-            e.setSong (song (std::vector<std::string> ((std::size_t) plugins, stateOf (0, 0, 0, 0.5))));
-            std::atomic<bool> measured { false }, end { false }, rest { false };
-            Body callback ("live", [&] {
-                std::vector<float> left ((std::size_t) block), right ((std::size_t) block);
-                float* outs[] = { left.data(), right.data() };
-                juce::AudioIODeviceCallbackContext context;
-                const auto period = std::chrono::duration<double, std::milli> (1000.0 * block / 48000.0);
-                auto due = std::chrono::steady_clock::now();
-                while (! end.load())
-                {
-                    const auto from = std::chrono::steady_clock::now();
-                    e.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, block, context);
-                    const std::chrono::duration<double, std::milli> took = std::chrono::steady_clock::now() - from;
-                    if (measured.load())
-                    {
-                        ++r.callbacks;
-                        r.late += took > period ? 1 : 0;
-                        r.longest = juce::jmax (r.longest, took.count());
-                    }
-                    due += std::chrono::duration_cast<std::chrono::steady_clock::duration> (period);
-                    if (const auto now = std::chrono::steady_clock::now(); now > due)
-                        due = now; // (the device goes on, too)
-                    std::this_thread::sleep_until (due);
-                }
-            });
-            r.realtime = callback.startRealtimeThread (juce::Thread::RealtimeOptions().withPriority (8).withPeriodMs (1000.0 * block / 48000.0));
-            if (! r.realtime)
-                callback.startThread (juce::Thread::Priority::highest);
-            const auto deaths = pluginSandboxDeathCount();
-            const auto began = juce::Time::getMillisecondCounterHiRes();
-            const auto wait = [&] (int forMs) {
-                for (const auto start = juce::Time::getMillisecondCounter(); juce::Time::getMillisecondCounter() - start < (juce::uint32) forMs;)
-                {
-                   #if JUCE_LINUX || JUCE_WINDOWS
-                    for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
-                   #endif
-                    e.dispatchPendingMessages();
-                    if (r.firstDeath < 0.0 && pluginSandboxDeathCount() != deaths)
-                        r.firstDeath = juce::Time::getMillisecondCounterHiRes() - began;
-                    juce::Thread::sleep (10);
-                }
-            };
-            std::vector<std::unique_ptr<Body>> others;
-            if (load)
-                for (int i = 0; i < juce::SystemStats::getNumCpus(); ++i)
-                {
-                    others.push_back (std::make_unique<Body> ("load", [&rest] {
-                        volatile double x = 1.0;
-                        while (! rest.load (std::memory_order_relaxed))
-                            x = x * 1.0000001 + 1.0e-9;
-                    }));
-                    others.back()->startThread (*load);
-                }
-            e.play();
-            wait (1000);
-            const auto counted = [&] {
-                std::pair<std::uint64_t, std::uint64_t> n;
-                for (int c = 0; c < plugins; ++c)
-                    if (auto* p = pluginOf (e, c))
-                    {
-                        const auto cost = sandboxBlockCost (*p);
-                        n.first += cost.blocks;
-                        n.second += cost.dropped;
-                    }
-                return n;
-            };
-            const auto from = counted();
-            measured = true;
-            wait (ms);
-            measured = false;
-            const auto to = counted();
-            rest = true;
-            for (auto& t : others)
-                t->stopThread (5000);
-            end = true;
-            callback.stopThread (5000);
-            r.answered = to.first - from.first;
-            r.dropped = to.second - from.second;
-            r.deaths = (int) (pluginSandboxDeathCount() - deaths);
-            if (const auto* stats = e.renderAheadStats())
-                r.channelsAhead = stats->aheadChannels.load();
-            e.stop();
-            e.deviceCallback().audioDeviceStopped();
-            return r;
-        }
-        void sayLive (int limit, const Live& r)
-        {
-            const auto played = (juce::int64) r.callbacks * r.plugins, asked = (juce::int64) (r.answered + r.dropped);
-            log << (limit > 0 ? "    at least " + juce::String (limit) + " ms: " : juce::String ("    until it is due: ")) << "plugin blocks dropped " << juce::String ((juce::int64) r.dropped) << " of " << juce::String (played)
-                << ", not asked " << juce::String (played - asked) << ", callbacks late " << r.late << " of " << r.callbacks << ", longest " << juce::String (r.longest, 1) << " ms, plugins lost " << r.deaths
-                << (r.firstDeath >= 0.0 ? " (the first after " + juce::String (r.firstDeath / 1000.0, 1) + " s)" : juce::String()) << (r.channelsAhead > 0 ? ", " + juce::String (r.channelsAhead) + " channels ahead" : juce::String())
-                << (r.realtime ? "" : ", normal thread") << "\n";
-        }
-        void withLiveSettings (const std::function<void()>& run)
-        {
-            using namespace lynx;
-            const auto before = pluginSandboxMode();
-            setPluginSandboxMode (SandboxMode::perPlugin);
-            const auto usual = sandboxLiveWaitMs().load();
-            const auto wasAhead = renderAheadOption().load();
-            log << "machine: " << juce::SystemStats::getNumCpus() << " CPUs, " << juce::SystemStats::getOperatingSystemName() << "\n";
-            run();
-            renderAheadOption().store (wasAhead);
-            sandboxLiveWaitMs().store (usual);
-            finishSandboxTeardowns (30000);
-            setPluginSandboxMode (before);
-        }
-        void liveWaits()
-        {
-            withLiveSettings ([this] {
-                for (const auto block : { 64, 128, 512 })
-                    for (const auto plugins : { 1, 8 })
-                        for (const auto ahead : { true, false })
-                            for (const auto busy : { false, true })
-                            {
-                                if (plugins == 1 && ! ahead)
-                                    continue; // (the selected channel is always live)
-                                log << block << " samples, " << plugins << " plugin(s), " << (busy ? "busy" : "idle") << ", render ahead " << (ahead ? "on" : "off") << "\n";
-                                for (const auto limit : { 500, 5, 0 })
-                                    sayLive (limit, live (block, plugins, ahead, busy ? std::optional (juce::Thread::Priority::normal) : std::nullopt, limit, 4000));
-                            }
-            });
-        }
-        // ---- Tload (by name only; a report): the machine busy for longer than JUCE's ping between the processes allows -----------
-        void longLoad()
-        {
-            withLiveSettings ([this] {
-                for (const auto& [name, load] : { std::pair { "no load", std::optional<juce::Thread::Priority>() },
-                                                  std::pair { "every core busy at normal priority", std::optional (juce::Thread::Priority::normal) },
-                                                  std::pair { "every core busy at the ping's own low priority", std::optional (juce::Thread::Priority::low) } })
-                    for (const auto limit : { 500, 0 })
-                    {
-                        // (the clock of the processes' own logs, LYNX_SANDBOX_LOG)
-                        log << "512 samples, 2 plugins, 25 s, " << name << ", from " << juce::String (juce::Time::getMillisecondCounter()) << "\n";
-                        sayLive (limit, live (512, 2, true, load, limit, 24000));
-                    }
-            });
-        }
-
         // ---- C: a plugin that takes long to load its settings ---------------------------------------------------------
         void slowLoad()
         {
@@ -1263,7 +1096,7 @@
             };
             for (const auto full : { false, true })
             {
-                const juce::String name = full ? "P frozen, a 1 MB state being loaded" : "P frozen, nothing sent but the pings";
+                const juce::String name = full ? "P frozen, a 1 MB state being loaded" : "P frozen while it plays";
                 auto p = open ({});
                 check (name + ": hosted", p != nullptr);
                 if (p == nullptr)
@@ -1275,7 +1108,14 @@
                 gap = 0.0;
                 const auto start = juce::Time::getMillisecondCounterHiRes();
                 const auto blocked = full ? timed ([&] { p->setStateInformation (large.getData(), (int) large.getSize()); }) : 0.0;
-                pump ([&p] { return isSandboxedPluginDead (*p); }, 40000, gap);
+                // (round 192a: by a block that does not come back, or a write that does not end; no ping has to come any more)
+                juce::AudioBuffer<float> buffer (juce::jmax (2, p->getTotalNumInputChannels(), p->getTotalNumOutputChannels()), 512);
+                pump ([&p, &buffer, full] {
+                    juce::MidiBuffer midi;
+                    if (! full)
+                        p->processBlock (buffer, midi);
+                    return isSandboxedPluginDead (*p);
+                }, 40000, gap);
                 const auto total = juce::Time::getMillisecondCounterHiRes() - start;
                 check (name + ": LYNX notices it", isSandboxedPluginDead (*p) && total < 14000.0, "after " + num (total) + ", the message thread blocked " + num (blocked) + ", window's longest gap otherwise " + num (gap));
                 check (name + ": the message thread waits one time-out at most", blocked < 11000.0 && gap < 500.0);
@@ -2493,6 +2333,255 @@
             finishSandboxTeardowns (15000);
         }
 
+        // ---- Q (round 192a): the connection to a plugin's process -----------------------------------------------------------
+        // JUCE called it lost after 10 s without a ping or a message, whatever the reason: a busy PC, LYNX or the plugin's process
+        // stopped for a while. The plugin was dead then, although nothing was wrong with it.
+
+        void connection()
+        {
+            using namespace lynx;
+            setPluginSandboxAlerts (true); // (only for the record of the lost ones, pluginSandboxDeaths: no main window, no box)
+            const juce::ScopeGuard quiet { [] { setPluginSandboxAlerts (false); } };
+           #if JUCE_LINUX || JUCE_WINDOWS
+            const auto pump = [] {
+                for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+            };
+            struct Played
+            {
+                double longestGap = 0.0; // (between two turns of this loop: longer than the pause = LYNX itself was stopped)
+                double silentFrom = -1.0, soundsAgain = -1.0, deadAfter = -1.0;
+                int blocks = 0, silent = 0;
+            };
+            // one plugin played for `ms` (with `ask` false: nothing is asked of it)
+            const auto play = [&pump] (juce::AudioPluginInstance& p, int ms, bool ask = true, const std::function<bool()>& until = {}) {
+                juce::AudioBuffer<float> buffer (juce::jmax (2, p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), 512);
+                Played r;
+                const auto start = juce::Time::getMillisecondCounterHiRes();
+                auto last = start;
+                for (auto now = start; now - start < ms && ! (until && until()); now = juce::Time::getMillisecondCounterHiRes())
+                {
+                    r.longestGap = juce::jmax (r.longestGap, now - last);
+                    last = now;
+                    pump();
+                    if (ask)
+                    {
+                        juce::MidiBuffer midi;
+                        if (r.blocks % 5 == 0)
+                            midi.addEvent (juce::MidiMessage::noteOn (1, 60, 0.8f), 0);
+                        buffer.clear();
+                        p.processBlock (buffer, midi);
+                        ++r.blocks;
+                        if (buffer.getMagnitude (0, 512) > 0.01f)
+                            r.soundsAgain = r.silentFrom >= 0.0 && r.soundsAgain < 0.0 ? now - start : r.soundsAgain;
+                        else if (r.blocks > 5)
+                        {
+                            ++r.silent;
+                            r.silentFrom = r.silentFrom < 0.0 ? now - start : r.silentFrom;
+                        }
+                    }
+                    if (r.deadAfter < 0.0 && isSandboxedPluginDead (p))
+                        r.deadAfter = now - start;
+                    juce::Thread::sleep (10);
+                }
+                return r;
+            };
+            const auto say = [] (const Played& r) {
+                return juce::String (r.blocks) + " blocks, " + juce::String (r.silent) + " silent, from " + juce::String (r.silentFrom, 0) + " ms, sound again at " + juce::String (r.soundsAgain, 0)
+                       + " ms, given up on at " + juce::String (r.deadAfter, 0) + " ms (-1: never), longest stop " + juce::String (r.longestGap, 0) + " ms";
+            };
+            const auto open = [this] {
+                juce::String error;
+                auto p = createSandboxedPlugin (*type, 48000.0, 512, stateOf (0, 0, 0, 0.5), error);
+                check ("Q hosted", p != nullptr, error);
+                return p;
+            };
+            const auto wellAgain = [&] (juce::AudioPluginInstance& p, int pid) { return ! isSandboxedPluginDead (p) && sandboxedPluginProcessId (p) == pid && processRuns (pid) && play (p, 1000).silent <= 2; };
+
+            if (auto p = open())
+            {
+                const auto pid = sandboxedPluginProcessId (*p);
+                juce::ChildProcess helper;
+                const auto started = BusyHost192a::stopLater (helper, ownProcessIdForTest(), 15000, plugin);
+                const auto r = play (*p, 60000, true, [&, from = juce::Time::getMillisecondCounterHiRes()] () mutable { // (until 2 s after it went on)
+                    static double went = 0.0;
+                    const auto now = juce::Time::getMillisecondCounterHiRes();
+                    if (now - from > 10000.0)
+                        went = now;
+                    from = now;
+                    return went > 0.0 && now - went > 2000.0;
+                });
+                check ("Q LYNX was stopped for 15 s (else the next one says nothing)", started && r.longestGap > 12000.0, say (r));
+                check ("Q LYNX stopped for 15 s while a plugin plays: the plugin plays on", r.deadAfter < 0.0 && wellAgain (*p, pid), say (r));
+                helper.waitForProcessToFinish (20000);
+            }
+            for (const auto ms : { 5000, 15000 })
+                if (auto p = open())
+                {
+                    const auto pid = sandboxedPluginProcessId (*p);
+                    const auto name = "Q a plugin's process stopped for " + juce::String (ms / 1000) + " s, ";
+                    juce::ChildProcess helper;
+                    if (ms == 5000) // (it plays: silent meanwhile, and nothing is lost)
+                    {
+                        const auto started = BusyHost192a::stopLater (helper, pid, ms, plugin);
+                        const auto r = play (*p, 30000, true, [&helper] { return ! helper.isRunning(); });
+                        const auto well = wellAgain (*p, pid);
+                        check (name + "playing: it comes back by itself", started && r.silent > 50 && r.longestGap < 1000.0 && r.deadAfter < 0.0 && well, say (r));
+                    }
+                    else
+                    {
+                        const auto started = BusyHost192a::stopLater (helper, pid, ms, plugin);
+                        const auto r = play (*p, 40000, false, [&helper] { return ! helper.isRunning(); });
+                        check (name + "nothing asked of it: it plays on afterwards", started && r.deadAfter < 0.0 && wellAgain (*p, pid), say (r));
+                    }
+                }
+            if (auto p = open())
+            {
+                // (its blocks never come back: that is noticed, by the block and not by the ping)
+                const auto pid = sandboxedPluginProcessId (*p);
+                (void) play (*p, 500);
+                juce::ChildProcess helper;
+                const auto started = BusyHost192a::stopLater (helper, pid, 25000, plugin);
+                const auto r = play (*p, 20000);
+                const auto all = pluginSandboxDeaths();
+                check ("Q a plugin whose block never comes is given up on after 10 s", started && r.silentFrom >= 0.0 && r.deadAfter - r.silentFrom > 9000.0 && r.deadAfter - r.silentFrom < 12000.0 && r.longestGap < 1000.0, say (r));
+                check ("Q ... and is said to have stopped responding", ! all.empty() && ! all.back().crashed && ! all.back().cutOff && ! isSandboxedPluginCutOff (*p));
+                helper.waitForProcessToFinish (30000);
+                p = nullptr;
+                const auto gone = goneAfter (pid, 45000);
+                check ("Q ... and its process ends once it runs again", gone >= 0.0, juce::String (gone, 0) + " ms");
+            }
+            finishSandboxTeardowns (30000);
+
+            cutOff (pump);
+           #endif
+        }
+
+        // The connection breaks although both processes run: the plugin comes back by itself, once, with its settings; an export
+        // it happens in stops and says which plugin, and the older file stays.
+        void cutOff (const std::function<void()>& pump)
+        {
+            using namespace lynx;
+            const auto before = pluginSandboxMode();
+            setPluginSandboxMode (SandboxMode::perPlugin);
+            const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx192aq", {});
+            folder.createDirectory();
+            const juce::ScopeGuard back { [&] {
+                finishSandboxTeardowns (30000);
+                setPluginSandboxMode (before);
+                folder.deleteRecursively();
+            } };
+            Device device (512);
+            AudioEngine e (true, -1, false, true);
+            e.getPluginHost().addPluginFile (plugin);
+            e.deviceCallback().audioDeviceAboutToStart (&device);
+            e.setSong (song ({ stateOf (0, 0, 0, 0.5) }));
+            const juce::ScopeGuard stopped { [&e] { e.stop(); e.deviceCallback().audioDeviceStopped(); } };
+            const auto sounds = [&] {
+                std::vector<float> l (512), r (512);
+                float* outs[] = { l.data(), r.data() };
+                juce::AudioIODeviceCallbackContext context;
+                e.getTransport().positionTicks.store (0.0);
+                e.play();
+                auto heard = false;
+                for (const auto start = juce::Time::getMillisecondCounterHiRes(); ! heard && juce::Time::getMillisecondCounterHiRes() - start < 5000.0; juce::Thread::sleep (10))
+                {
+                    e.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 512, context);
+                    pump();
+                    e.dispatchPendingMessages();
+                    heard = *std::max_element (l.begin(), l.end()) > 0.01f;
+                }
+                e.stop();
+                return heard;
+            };
+            check ("Q cut off: hosted", pluginOf (e, 0) != nullptr && sounds());
+            if (pluginOf (e, 0) == nullptr)
+                return;
+            pluginOf (e, 0)->getParameters()[0]->setValueNotifyingHost (0.8f);
+            (void) sounds();
+            e.capturePluginStates(); // (what a save or a backup does)
+            auto waits = false;
+            const auto pid = sandboxedPluginProcessId (*pluginOf (e, 0));
+
+            exportopts::Options o;
+            const auto file = folder.getChildFile ("song.wav");
+            file.replaceWithText ("an older file");
+            {
+                auto hold = LiveExportHold::open (e);
+                ExportJob job (e.getSong(), o, file);
+                juce::String error;
+                std::atomic<bool> done { false }, cut { false };
+                auto ok = true;
+                std::thread render ([&] {
+                    ok = job.run ([&] (double p) {
+                        if (p > 0.0 && ! cut.exchange (true)) // (the song is being rendered)
+                            cutOffSandboxedPluginForTest (*pluginOf (e, 0));
+                        return true;
+                    }, error);
+                    done = true;
+                });
+                while (! done.load())
+                {
+                    pump();
+                    juce::Thread::sleep (2);
+                }
+                render.join();
+                check ("Q an export whose plugin is cut off stops and says which plugin", cut && ! ok && error.contains (type->name), ok ? juce::String ("a file was written") : error);
+                check ("Q ... and the older file of that name stays, and nothing else", file.loadFileAsString() == "an older file" && folder.getNumberOfChildFiles (juce::File::findFiles) == 1);
+                (void) e.cutOffHostedPlugins (waits);
+                check ("Q ... the plugin comes back once the export has ended", waits);
+            }
+            pump();
+            const auto all = pluginSandboxDeaths();
+            auto which = e.cutOffHostedPlugins (waits);
+            check ("Q a cut-off plugin is no crashed one", ! all.empty() && all.back().cutOff && which.size() == 1 && ! waits, juce::String ((int) which.size()) + " to bring back");
+            const auto again = e.reloadHostedPlugins (which);
+            e.noteBroughtBack (which);
+            juce::MemoryBlock b;
+            if (auto* p = pluginOf (e, 0))
+                p->getStateInformation (b);
+            const auto value = valueIn (b.toBase64Encoding().toStdString());
+            check ("Q it comes back in a new process with its last settings, and plays",
+                   again == 1 && pluginOf (e, 0) != nullptr && sandboxedPluginProcessId (*pluginOf (e, 0)) != pid && std::abs (value - 0.8) < 1.0e-3 && sounds(), juce::String (value, 3));
+            const auto gone = goneAfter (pid, 45000);
+            check ("Q the process it was cut off from ends", gone >= 0.0, juce::String (gone, 0) + " ms");
+            if (auto* p = pluginOf (e, 0))
+            {
+                cutOffSandboxedPluginForTest (*p);
+                pump();
+                which = e.cutOffHostedPlugins (waits);
+                check ("Q the second time the user decides (Reload)", which.empty() && ! waits && e.downHostedPlugins().size() == 1);
+                check ("Q Reload brings it back, and it plays", e.reloadHostedPlugins (e.downHostedPlugins()) == 1 && sounds());
+            }
+            // a plugin an earlier version took for a crashed one: the Plugin manager forgets it, by its menu
+            {
+                const auto was = crashProneSeparate();
+                setCrashProneSeparate (true);
+                setPluginSandboxMode (SandboxMode::inProcess); // (with every plugin separate there is nothing to forget)
+                const juce::String other ("LYNX Test Other");
+                const auto listed = pluginsRememberedAsCrashed();
+                rememberPluginCrash (type->name);
+                rememberPluginCrash (other);
+                check ("Q a remembered crash: the plugin runs separately", pluginSeparateByDefault (type->name) && pluginsRememberedAsCrashed().contains (type->name));
+                const auto item = tr ("Forget that {0} crashed (from its next load it runs inside LYNX SHARE)", { type->name });
+                const auto forget = [&] { // (the item's place in the menu is not what is asked)
+                    const auto panel = makePluginManagerPanel (e, true);
+                    const auto menu = pluginManagerRowMenuForCheck (*panel, false, type->name);
+                    for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                        if (it.getItem().text == item)
+                        {
+                            it.getItem().action();
+                            return true;
+                        }
+                    return false;
+                };
+                check ("Q ... the Plugin manager's menu forgets it, once", forget() && ! forget());
+                check ("Q ... only that one is forgotten", ! pluginSeparateByDefault (type->name) && pluginSeparateByDefault (other));
+                forgetPluginCrash (other);
+                check ("Q ... and the list is as before", pluginsRememberedAsCrashed() == listed);
+                setCrashProneSeparate (was);
+            }
+        }
+
         // ---- E: the tempo display -------------------------------------------------------------------------------------
         void tempoShown()
         {
@@ -2903,10 +2992,6 @@
                 slowLoad();
             if (wanted ("G"))
                 failingSave();
-            if (cases.contains ("T"))
-                liveWaits();
-            if (cases.contains ("Tload"))
-                longLoad();
             if (cases.contains ("Hchild"))
             {
                 hostUntilKilled();
@@ -2930,6 +3015,8 @@
                 memoryWhileOpening();
             if (wanted ("P"))
                 frozenHost();
+            if (wanted ("Q"))
+                connection();
             if (wanted ("Bnative"))
                 tempo (false, { 64, 256, 512, 2048 });
             if (cases.contains ("B512"))
