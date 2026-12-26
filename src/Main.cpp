@@ -34,6 +34,7 @@ namespace juce { extern std::function<Array<Displays::Display> (float)> lynxDisp
 #include "core/CacheCheck.h" // round 190tg (src/CacheCheck190tgCheck.inc)
 #include "core/CacheView.h" // round 190zo-C (src/ResFix190zoCCheck.inc)
 #include "core/FlmDwSampler.h" // round 190zo-D (src/ResFix190zoDCheck.inc; with FlmSlicer, FruitySlicer, ProjectLoading)
+#include "core/DrumControls.h"
 #include "core/FlmSlicer.h"
 #include "core/FruitySlicer.h"
 #include "ui/ProjectLoading.h"
@@ -3040,10 +3041,22 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round192cseams")) // round 192c: the same on the screen, <folder> <instrument>...
+        {
+            const auto at = args.indexOf ("--round192cseams");
+            juce::StringArray names;
+            for (int i = at + 2; i < args.size() && ! args[i].startsWith ("--"); ++i)
+                names.add (args[i].unquoted());
+            setApplicationReturnValue (pageSeams192c (juce::File (args[at + 1].unquoted()), names));
+            quit();
+            return;
+        }
         if (args.contains ("--round192cplaces")) // round 192c: what a page paints again when a value changes
         {
             juce::String log;
-            const auto result = pagePlaces192cCheck (log, true);
+            auto result = pagePlaces192cCheck (log, true);
+            if (const auto repeats = pageRepeats192cCheck (log, 500, { 1.0, 1.25, 1.5, 1.75 }); repeats != "OK")
+                result = result == "OK" ? repeats : result + "; " + repeats;
             juce::File (args[args.indexOf ("--round192cplaces") + 1].unquoted()).replaceWithText (log + "round192cplaces=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();

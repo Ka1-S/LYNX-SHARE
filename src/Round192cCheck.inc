@@ -1736,6 +1736,8 @@
             result = page;
         if (const auto places = pagePlaces192cCheck (log, false); places != "OK" && result == "OK")
             result = places;
+        if (const auto repeats = pageRepeats192cCheck (log, 12, { 1.25 }); repeats != "OK" && result == "OK")
+            result = repeats;
         return result;
     }
 
@@ -2343,8 +2345,8 @@
     // A designed page paints only the places that show a value when that value changes (ChannelSettings' placesOf): the old
     // picture with those places painted again has to be the picture of the whole page. The renderer rounds what the edge of a
     // painted area cuts a little differently, there and at a knob that paints only itself (measured beside it): 3 of 255 at
-    // most are allowed for that, nothing for something left as it was. `everything`: every control of every
-    // instrument; else (the self-test) some controls of three large pages
+    // most are allowed for that, nothing for something left as it was. On every instrument's page; `everything`: every control,
+    // two values each; else (the self-test) every switch and list and every sixth knob, one value
     juce::String pagePlaces192cCheck (juce::String& log, bool everything)
     {
         using namespace lynx;
@@ -2360,10 +2362,11 @@
         };
         juce::StringArray bad;
         int pages = 0, tried = 0, whole = 0;
+        const auto started = juce::Time::getMillisecondCounter();
         AudioEngine lister (false);
         for (const auto& entry : generators::entries (lister))
         {
-            if (entry.kind == InstrumentKind::plugin || (! everything && entry.kind != InstrumentKind::drumaxx && entry.kind != InstrumentKind::toxic && entry.kind != InstrumentKind::gms))
+            if (entry.kind == InstrumentKind::plugin)
                 continue;
             const auto channel = entry.make();
             if (! channel || ! hasChannelSettings (channel->instrument) || channel->instrument == InstrumentKind::patcher)
@@ -2394,10 +2397,12 @@
             render (empty(), nullptr); // (the kept pictures are made)
             auto before = render (empty(), nullptr);
             int pageTried = 0, pageWhole = 0, pageBad = 0, pageLeft = 0, pageMost = 0, pageOwn = 0;
-            for (std::size_t i = 0; i < sliders.size(); i += everything ? 1 : 9)
+            for (std::size_t i = 0; i < sliders.size(); ++i)
                 for (const auto part : { 0.37, 1.0 })
                 {
                     auto& slider = *sliders[i];
+                    if (! everything && (part < 1.0 || (slider.isVisible() && i % 6 != 0)))
+                        continue;
                     const auto was = slider.getValue();
                     slider.setValue (slider.getMinimum() + part * (slider.getMaximum() - slider.getMinimum()), juce::sendNotificationSync);
                     if (slider.getValue() == was)
@@ -2457,8 +2462,8 @@
             whole += pageWhole;
             log << "     " << entry.label << ": " << pageTried << " values, " << pageWhole << " of them paint the whole page, " << pageBad << " wrong, " << pageLeft << " left something out; edges differ by up to " << pageMost << " of 255, a knob's own by " << pageOwn << "\n";
         }
-        const bool ok = bad.isEmpty() && pages >= 3 && tried > 60;
-        log << (ok ? "ok   " : "FAIL ") << "16 " << pages << " pages, " << tried << " values: what is painted again gives the whole page's picture, but for 3 of 255 at an edge (" << whole << " paint all of it)  [" << bad.joinIntoString ("; ") << "]\n";
+        const bool ok = bad.isEmpty() && pages >= 35 && tried > 500;
+        log << (ok ? "ok   " : "FAIL ") << "16 " << pages << " pages, " << tried << " values: what is painted again gives the whole page's picture, but for 3 of 255 at an edge (" << whole << " paint all of it)  [" << juce::String ((juce::Time::getMillisecondCounter() - started) / 1000.0, 1) << " s] [" << bad.joinIntoString ("; ") << "]\n";
         return ok ? "OK" : "ERROR 16 a part of a page is not painted again: " + bad.joinIntoString ("; ");
     }
 
@@ -2569,4 +2574,276 @@
             run ("whole page 50/s", 4);
         }
         report.replaceWithText (text);
+    }
+
+    static juce::Component* designedPage192c (juce::Component& c)
+    {
+        if (dynamic_cast<lynx::demo::ParamSource*> (&c) != nullptr)
+            return &c;
+        for (auto* child : c.getChildren())
+            if (auto* found = designedPage192c (*child))
+                return found;
+        return nullptr;
+    }
+    // a knob of a designed page that paints only its places, and the one nearest to it (nullptr: the page has none)
+    static std::pair<juce::Slider*, juce::Slider*> neighbours192c (juce::Component& page)
+    {
+        std::vector<juce::Slider*> knobs;
+        for (auto* child : page.getChildren())
+            if (auto* slider = dynamic_cast<juce::Slider*> (child); slider != nullptr && slider->getName().isNotEmpty() && slider->isVisible() && slider->isEnabled()
+                && slider->getInterval() < 0.2 * (slider->getMaximum() - slider->getMinimum()) && lynx::channelPagePlaces (page, slider->getName()))
+                knobs.push_back (slider);
+        std::pair<juce::Slider*, juce::Slider*> best { nullptr, nullptr };
+        auto least = 1.0e9f;
+        for (std::size_t i = knobs.size() / 3; i < knobs.size(); ++i)
+            for (std::size_t j = i + 1; j < knobs.size(); ++j)
+                if (const auto d = knobs[i]->getBounds().getCentre().toFloat().getDistanceFrom (knobs[j]->getBounds().getCentre().toFloat()); d < least - 0.5f)
+                    least = d, best = { knobs[i], knobs[j] };
+        return best;
+    }
+
+    // Many partial repaints of a designed page, one over the other, at a display's scales: they must not build up. `steps` steps
+    // of one knob, then of two neighbouring knobs in turn; each has to give the very picture that a single repaint of the same
+    // places gives, and that one differs from the whole page's by 3 of 255 at most. What is painted is rounded outward to
+    // whole pixels of the display, as JUCE does for a window; rounded inward it has to be seen here as wrong
+    juce::String pageRepeats192cCheck (juce::String& log, int steps, const std::vector<double>& scales)
+    {
+        using namespace lynx;
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        const skin::ScopedStretchPicturesFrozen frozen;
+        const auto started = juce::Time::getMillisecondCounter();
+        juce::StringArray bad;
+        int pages = 0, most = 0, inwardSeen = 0;
+        AudioEngine lister (false);
+        for (const auto& entry : generators::entries (lister))
+        {
+            if (entry.kind == InstrumentKind::plugin)
+                continue;
+            const auto channel = entry.make();
+            if (! channel || ! hasChannelSettings (channel->instrument) || channel->instrument == InstrumentKind::patcher)
+                continue;
+            AudioEngine engine (false);
+            Song song;
+            song.mixer = Song::defaultMixer (2);
+            song.channels.push_back (*channel);
+            song.patterns.emplace_back();
+            engine.setSong (std::move (song));
+            engine.dispatchPendingMessages();
+            auto frame = makeChannelFrame (engine, 0, 0);
+            frame->setVisible (true);
+            auto* page = designedPage192c (*frame);
+            if (page == nullptr)
+                continue;
+            const auto [first, second] = neighbours192c (*page);
+            if (first == nullptr)
+                continue;
+            ++pages;
+            const auto set = [] (juce::Slider& k, double part) { k.setValue (k.getMinimum() + part * (k.getMaximum() - k.getMinimum()), juce::sendNotificationSync); };
+            for (const auto scale : scales)
+            {
+                const auto width = (int) std::ceil (page->getWidth() * scale), height = (int) std::ceil (page->getHeight() * scale);
+                const auto paint = [&] (juce::Image& image, const juce::Slider* knob, bool outward) {
+                    juce::Graphics g (image);
+                    if (knob != nullptr)
+                    {
+                        auto places = *channelPagePlaces (*page, knob->getName());
+                        places.add (knob->getBounds());
+                        juce::RectangleList<int> pixels;
+                        for (const auto& r : places)
+                        {
+                            const auto d = r.toDouble() * scale;
+                            pixels.add (outward ? d.getSmallestIntegerContainer()
+                                                : juce::Rectangle<int>::leftTopRightBottom ((int) std::ceil (d.getX()), (int) std::ceil (d.getY()), (int) std::floor (d.getRight()),
+                                                                                            (int) std::floor (d.getBottom())));
+                        }
+                        if (! g.reduceClipRegion (pixels))
+                            return;
+                    }
+                    g.addTransform (juce::AffineTransform::scale ((float) scale));
+                    page->paintEntireComponent (g, true);
+                };
+                const auto whole = [&] {
+                    juce::Image image (juce::Image::ARGB, width, height, true, juce::SoftwareImageType());
+                    paint (image, nullptr, true);
+                    return image;
+                };
+                const auto difference = [] (const juce::Image& x, const juce::Image& y) {
+                    const juce::Image::BitmapData a (x, juce::Image::BitmapData::readOnly), b (y, juce::Image::BitmapData::readOnly);
+                    int m = 0;
+                    for (int line = 0; line < a.height; ++line)
+                        if (const auto *l = a.getLinePointer (line), *r = b.getLinePointer (line); std::memcmp (l, r, (std::size_t) (a.width * a.pixelStride)) != 0)
+                            for (int at = 0; at < a.width * a.pixelStride; ++at)
+                                m = juce::jmax (m, std::abs ((int) l[at] - (int) r[at]));
+                    return m;
+                };
+                const auto say = [&] (const juce::String& what) { bad.add (juce::String (entry.label) + " at " + juce::String (juce::roundToInt (scale * 100.0)) + " %: " + what); };
+                (void) whole(); // (the kept pictures of this scale are made)
+                for (const bool two : { false, true })
+                {
+                    set (*first, 0.2), set (*second, 0.2);
+                    auto many = whole(), inward = many.createCopy();
+                    for (int i = 0; i < steps; ++i)
+                    {
+                        auto& knob = two && i % 2 != 0 ? *second : *first;
+                        const auto last = i >= steps - (two ? 2 : 1);
+                        set (knob, last ? 0.85 : 0.5 + 0.45 * std::sin (0.37 * i));
+                        paint (many, &knob, true);
+                        if (last)
+                            paint (inward, &knob, false);
+                    }
+                    const auto right = whole();
+                    set (*first, 0.2), set (*second, 0.2);
+                    auto once = whole();
+                    set (*first, 0.85), paint (once, first, true);
+                    if (two)
+                        set (*second, 0.85), paint (once, second, true);
+                    if (const auto d = difference (many, once); d != 0)
+                        say (juce::String (steps) + (two ? " steps of two knobs" : " steps") + " differ from one by " + juce::String (d));
+                    const auto d = difference (once, right);
+                    most = juce::jmax (most, d);
+                    if (d > 3)
+                        say (first->getName() + (two ? " and " + second->getName() : juce::String()) + ": " + juce::String (d) + " from the whole page");
+                    inwardSeen += difference (inward, right) > 3 ? 1 : 0;
+                }
+            }
+        }
+        const auto fractions = std::any_of (scales.begin(), scales.end(), [] (double v) { return v != std::floor (v); });
+        const bool ok = bad.isEmpty() && pages >= 30 && (inwardSeen > 0 || ! fractions);
+        log << (ok ? "ok   " : "FAIL ") << "17 " << pages << " pages, " << (int) scales.size() << " scales: " << steps << " partial repaints give the picture of one, at most " << most
+            << " of 255 from the whole page (rounded inward: " << inwardSeen << " pictures wrong)  [" << juce::String ((juce::Time::getMillisecondCounter() - started) / 1000.0, 1) << " s] ["
+            << bad.joinIntoString ("; ") << "]\n";
+        return ok ? "OK" : "ERROR 17 partial repaints of a page build up or leave a seam: " + bad.joinIntoString ("; ");
+    }
+
+    // The same on the screen, for scripts that photograph it: LYNX with an instrument's window docked, 500 steps of a knob, then
+    // automation on it and its neighbour, each followed by a repaint of the whole window. At every stage <folder>/<n>.ask
+    // (name, place on the screen) waits for <folder>/<n>.done
+    int pageSeams192c (const juce::File& folder, const juce::StringArray& names)
+    {
+        using namespace lynx;
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        const auto wait = [] (int ms) {
+            const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+            while (juce::Time::getMillisecondCounter() < end)
+                if (! juce::detail::dispatchNextMessageOnSystemQueue (true))
+                    juce::Thread::sleep (1);
+        };
+        int stages = 0, shown = 0;
+        juce::DocumentWindow standIn ("LYNX (repaints on the screen)", juce::Colours::black, 0, true);
+        Workspace desk;
+        standIn.setUsingNativeTitleBar (true);
+        standIn.setContentNonOwned (&desk, false);
+        const auto area = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;
+        standIn.setBounds (area.reduced (10).withTrimmedTop (30));
+        standIn.setVisible (true);
+        setEditorDock (&desk);
+        setEditorsDetached (false);
+        AudioEngine lister (false);
+        for (const auto& entry : generators::entries (lister))
+        {
+            if (! names.contains (entry.label) || entry.kind == InstrumentKind::plugin)
+                continue;
+            AudioEngine engine (false);
+            Song song;
+            song.mixer = Song::defaultMixer (2);
+            song.channels.push_back (*entry.make());
+            song.patterns.emplace_back();
+            engine.setSong (std::move (song));
+            engine.dispatchPendingMessages();
+            openChannelSettings (engine, 0);
+            const auto docked = dockedEditorWindows();
+            auto* window = docked.empty() ? nullptr : docked.back();
+            auto* page = window != nullptr ? designedPage192c (*window) : nullptr;
+            const auto [first, second] = page != nullptr ? neighbours192c (*page) : std::pair<juce::Slider*, juce::Slider*> {};
+            if (first == nullptr)
+                return 2;
+            const auto stage = [&] (const juce::String& name) {
+                const auto global = (double) juce::Desktop::getInstance().getGlobalScaleFactor();
+                const auto place = (page->getScreenBounds().toDouble() * global).getSmallestIntegerContainer();
+                const auto file = folder.getChildFile (juce::String (stages) + ".ask"), done = folder.getChildFile (juce::String (stages) + ".done");
+                ++stages;
+                file.replaceWithText (juce::String (entry.label) + "\t" + name + "\t" + place.toString() + "\t" + first->getName() + "\t" + second->getName() + "\n");
+                const auto end = juce::Time::getMillisecondCounter() + 30000;
+                while (! done.existsAsFile() && juce::Time::getMillisecondCounter() < end)
+                    wait (10);
+            };
+            const auto set = [] (juce::Slider& k, double part) { k.setValue (k.getMinimum() + part * (k.getMaximum() - k.getMinimum()), juce::sendNotificationSync); };
+            const auto everything = [&] {
+                std::function<void (juce::Component&)> all = [&all] (juce::Component& c) {
+                    c.repaint();
+                    for (auto* child : c.getChildren())
+                        all (*child);
+                };
+                all (standIn), all (*window);
+                wait (500);
+            };
+            wait (1500);
+            for (int i = 0; i < 500; ++i)
+            {
+                set (*first, i == 499 ? 0.85 : 0.5 + 0.45 * std::sin (0.37 * i));
+                wait (5);
+            }
+            wait (500);
+            stage ("steps");
+            everything();
+            stage ("steps-whole");
+            everything();
+            stage ("steps-whole-again");
+            set (*first, 0.2);
+            everything();
+            set (*first, 0.85);
+            wait (500);
+            stage ("one-step");
+            // automation on both while the song plays, then their own values again
+            engine.editSong ([&] (Song& s) {
+                for (auto* knob : { first, second })
+                {
+                    const auto kind = s.channels[0].instrument;
+                    const auto name = knob->getName().toStdString();
+                    const auto* model = modelparams::findByName (kind, name);
+                    const auto* drum = model == nullptr ? drumcontrols::find (kind, name) : nullptr;
+                    Automation a;
+                    a.target = { AutomationTargetKind::channelParam, 0, 0, model != nullptr ? model->index : drum != nullptr ? drumcontrols::absoluteIndex (kind, *drum, 0) : -1 };
+                    a.points.clear();
+                    for (int i = 0; i < 200; ++i)
+                    {
+                        AutomationPoint point;
+                        point.tick = i * 48, point.value = i % 2 != 0 ? 0.9f : 0.1f;
+                        a.points.push_back (point);
+                    }
+                    s.automations.push_back (a);
+                    Clip clip;
+                    clip.kind = ClipKind::automation;
+                    clip.automation = (int) s.automations.size() - 1;
+                    clip.track = clip.automation;
+                    clip.start = 0, clip.length = 9600;
+                    s.playlist.push_back (clip);
+                }
+                s.mode = PlayMode::song;
+            }, false);
+            wait (300);
+            std::set<double> values[2];
+            engine.play();
+            for (int i = 0; i < 400; ++i)
+            {
+                engine.dispatchPendingMessages();
+                wait (10);
+                values[0].insert (first->getValue()), values[1].insert (second->getValue());
+            }
+            engine.stop();
+            for (int i = 0; i < 50; ++i)
+            {
+                engine.dispatchPendingMessages();
+                wait (10);
+            }
+            stage ("automation-" + juce::String ((int) juce::jmin (values[0].size(), values[1].size())) + "-values");
+            everything();
+            stage ("automation-whole");
+            closeChannelSettings();
+            wait (200);
+            ++shown;
+        }
+        setEditorDock (nullptr);
+        folder.getChildFile ("end.txt").replaceWithText (juce::String (stages) + "\n");
+        return shown == names.size() ? 0 : 3;
     }
