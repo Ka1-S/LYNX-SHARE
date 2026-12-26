@@ -261,7 +261,14 @@ void stopHangWatch() noexcept;
 // "terminate called without an active exception", three crash reports). Call once the display is open (after the main
 // window is made, JUCE's handler installed): the session gets the step "the display connection was lost", `lost` runs
 // (the emergency save; may be null), and the process ends at once with exit code 1, no static destructor run.
+// Round 192a: the hook also runs when a library calls exit() (watchExit), on Linux and macOS; X errors are noted from here on.
 void watchDisplayConnection (void (*lost)()) noexcept;
+// Round 192a (issue #572; Linux / macOS, nothing on Windows): a library that calls exit() ends LYNX without a signal, so no
+// crash file is written. The session gets the step "exit called (code 1) by libX11.so.6+0x... < ..." with the last X error
+// (numbers only), the hook of watchDisplayConnection runs, and the process ends at once. Nothing happens once endSession
+// ran or in a forked child. Call after beginSession, and again after a plugin's library was loaded: the newest exit
+// handler runs first, before the library's own destructors.
+void watchExit() noexcept;
 // --symbolize: the "LYNX.exe+0x…" frames of a crash / hang file named with this very build's symbols (LYNX.pdb of
 // the same build next to LYNX.exe; CI keeps it as the "LYNX-symbols" artifact). Other lines unchanged.
 std::string symbolizeOwnFrames (const std::string& text);

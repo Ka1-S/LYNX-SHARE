@@ -5452,7 +5452,7 @@ public:
         if (args.contains ("--qa190rfchild"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
-            // LYNX --qa190rfchild exit|display <folder> (round 190rf; --qa190rbtest starts it): a process with the hang
+            // LYNX --qa190rfchild exit|display|xerror|watched|thread|stuck|closed|forked <folder> (round 190rf; --qa190rbtest starts it): a process with the hang
             // watch's thread running that ends through exit() ("exit": exit code 3 expected; the static hang watch's
             // destructor called std::terminate before) or whose display connection breaks ("display", Linux: exit code 1
             // through crashguard::watchDisplayConnection, its session file names the lost display)
@@ -5464,7 +5464,56 @@ public:
             lynx::crashguard::startHangWatch (folder.getFullPathName().toStdString());
             if (mode == "exit")
                 std::exit (3);
+           #if ! JUCE_WINDOWS
+            // round 192a (#572): "watched": exit() with LYNX's note; "thread": on another thread; "stuck": with a save that
+            // never ends; "closed": after a clean end; "forked": in a child process
+            if (mode == "watched" || mode == "closed" || mode == "forked" || mode == "thread" || mode == "stuck")
+            {
+                lynx::crashguard::watchExit();
+                lynx::crashguard::watchExit(); // (as after a plugin was loaded)
+                if (mode == "stuck") // (the save never comes back)
+                    lynx::crashguard::watchDisplayConnection ([] { for (;;) ::pause(); });
+                if (mode == "thread")
+                {
+                    std::thread ([] { std::exit (3); }).detach();
+                    for (;;)
+                        ::pause();
+                }
+                if (mode == "closed")
+                    lynx::crashguard::endSession();
+                if (mode == "forked")
+                    if (const auto child = ::fork(); child != 0)
+                    {
+                        int status = 0;
+                        ::waitpid (child, &status, 0);
+                        std::_Exit (WIFEXITED (status) ? WEXITSTATUS (status) : 9);
+                    }
+                std::exit (3);
+            }
+           #endif
            #if JUCE_LINUX
+            if (mode == "xerror") // (round 192a: an X error with Xlib's own handler back in place, which calls exit (1))
+                if (auto* xlib = dlopen ("libX11.so.6", RTLD_LAZY | RTLD_LOCAL))
+                {
+                    using OpenDisplay = void* (*) (const char*);
+                    using Unmap = int (*) (void*, unsigned long);
+                    using Sync = int (*) (void*, int);
+                    using SetHandler = void* (*) (void*);
+                    const auto open = (OpenDisplay) dlsym (xlib, "XOpenDisplay");
+                    const auto unmap = (Unmap) dlsym (xlib, "XUnmapWindow");
+                    const auto sync = (Sync) dlsym (xlib, "XSync");
+                    const auto set = (SetHandler) dlsym (xlib, "XSetErrorHandler");
+                    if (auto* display = open != nullptr && unmap != nullptr && sync != nullptr && set != nullptr ? open (nullptr) : nullptr)
+                    {
+                        lynx::crashguard::watchExit();
+                        lynx::crashguard::watchDisplayConnection (nullptr);
+                        unmap (display, 1); // (no such window: LYNX's handler notes it and goes on)
+                        sync (display, 0);
+                        set (nullptr);
+                        unmap (display, 1);
+                        sync (display, 0);
+                    }
+                }
             if (mode == "display")
                 if (auto* xlib = dlopen ("libX11.so.6", RTLD_LAZY | RTLD_LOCAL))
                 {
@@ -9334,6 +9383,7 @@ public:
              + "\nstart=" + juce::String ((juce::int64) lynx::crashguard::processStartTime())
              + "\nstarted=" + juce::Time::getCurrentTime().toISO8601 (true) + "\n"
              + juce::String (lynx::startupguard::headerLine.data(), lynx::startupguard::headerLine.size()) + "\n").toStdString());
+        lynx::crashguard::watchExit(); // (round 192a, #572: a library that calls exit() is named)
         if (lynx::startupguard::active())
             lynx::crashguard::note (std::string (lynx::startupguard::safeStartStep));
         // round 190yi (notes C19 / 190we S9): the start mode goes with a report of this session

@@ -600,6 +600,33 @@
                 check ("Display connection lost: exit code 1, the session names it (" + juce::String (displayCode) + ")",
                        displayCode == 1 && session.contains ("the display connection was lost"));
             }
+            // round 192a (issue #572): a library that calls exit() is named in the session; a clean end and a forked child are not
+            const auto sessionFile = folder.getChildFile ("session.txt");
+            const auto watched = runChild ("watched");
+            auto session = sessionFile.loadFileAsString();
+            check ("exit() called: the session says so, with its code (" + juce::String (watched) + ")", watched == 3 && session.contains ("exit called (code 3) by "));
+            const auto onThread = runChild ("thread");
+            session = sessionFile.loadFileAsString();
+            check ("exit() on another thread: the same (" + juce::String (onThread) + ")", onThread == 3 && session.contains ("exit called (code 3) by "));
+            const auto began = juce::Time::getMillisecondCounter();
+            const auto stuck = runChild ("stuck");
+            const auto took = (int) (juce::Time::getMillisecondCounter() - began);
+            check ("exit() and a save that never ends: the process ends within its time limit (" + juce::String (stuck) + ", " + juce::String (took) + " ms)",
+                   took > 8000 && took < 20000 && sessionFile.loadFileAsString().contains ("exit called (code 3) by "));
+            const auto closed = runChild ("closed");
+            check ("exit() after a clean end: no session is left (" + juce::String (closed) + ")", (closed == 3 || closed == 23) && ! sessionFile.exists());
+            const auto forked = runChild ("forked");
+            session = sessionFile.loadFileAsString();
+            check ("exit() in a forked child: not LYNX's (" + juce::String (forked) + ")", (forked == 3 || forked == 23) && ! session.contains ("exit called"));
+            if (juce::SystemStats::getEnvironmentVariable ("DISPLAY", {}).isNotEmpty())
+            {
+                const auto code = runChild ("xerror");
+                session = sessionFile.loadFileAsString();
+                const auto step = session.fromFirstOccurrenceOf ("exit called", true, false).upToFirstOccurrenceOf ("\n", false, false);
+                check ("Xlib ends the process on an X error: the session says who and which error (" + juce::String (code) + ", " + step + ")",
+                       code == 1 && step.contains ("by libX11.so") && step.contains ("last X error 3 (request 10.0)")
+                           && step.contains ("X errors were no longer LYNX's to handle but libX11.so"));
+            }
             folder.deleteRecursively();
         }
        #endif
