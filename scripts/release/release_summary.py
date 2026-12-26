@@ -115,7 +115,7 @@ def collect(rows, records, api, repo, run, sha):
             elif rec.get("state") == "failed":
                 r["state"], r["why"] = "failed", rec.get("why", "") + (" | " + rec["note"] if rec.get("note") else "")
             else:
-                r["why"] = "started, never ended"
+                r["why"] = rec.get("why") if rec.get("state") == "skipped" else "started, never ended"
             continue
         only, workflow, job, step, other, caller = where(row)
         if caller and ":" not in caller:
