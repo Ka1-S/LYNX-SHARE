@@ -1761,6 +1761,10 @@ juce::String AudioEngine::rateChangeSelfTest (const juce::String& pluginFile, co
             };
             const auto before = hz (play (from), from);
             const auto changed = instrument.changeRate (to);
+            // (round 192a: one in a separate process is set up there meanwhile and is silent live; this plays a second of audio in
+            // no time, so it waits first, as an export does)
+            for (int i = 0; i < 5000 && pluginSetUp (instrument.getInstance()) == PluginSetUp::waiting; ++i)
+                juce::Thread::sleep (1);
             const auto after = hz (play (to), to);
             lines.add (what + ": " + juce::String (before, 2) + " Hz, then " + juce::String (after, 2) + " Hz");
             if (log)

@@ -1887,7 +1887,7 @@
                     continue;
                 const auto pluginName = type->name;
                 const auto takes = cancels ? "3000" : works || ! seen ? "12000" : "60000";
-                const auto heard = folder.getChildFile ("export" + juce::String ((int) wait) + at + ".log"); // (what LYNX asked of the plugin)
+                const auto heard = folder.getChildFile ("export" + juce::String ((int) wait) + at + (isSynth ? "synth" : "") + ".log"); // (what LYNX asked of the plugin)
                 env ("LYNX_TEST_SLOW_LOG", heard.getFullPathName());
                 env ("LYNX_TEST_SLOW_ACTIVATE", takes);
                 env ("LYNX_TEST_SYNTH_ACTIVATE_MS", takes);
@@ -1962,7 +1962,8 @@
                         pump();
                         longestTurn = juce::jmax (longestTurn, juce::Time::getMillisecondCounterHiRes() - turn);
                         juce::Thread::sleep (2);
-                        named = named || (seen && AudioEngine::renderWaitsFor() == pluginName); // (the progress window's text)
+                        if (seen && AudioEngine::renderWaitsFor() == pluginName) // (the progress window's text: it asks again and again)
+                            named = true;
                         if (cancels && juce::Time::getMillisecondCounterHiRes() - start > 500.0)
                             cancel = true;
                     }
