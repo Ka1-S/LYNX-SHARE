@@ -8,6 +8,7 @@
 //   fuzz_seeds flm <out dir>                                FL Studio Mobile songs, one for each module; flmdamaged: as alsdamaged
 //   fuzz_seeds sf2 <out dir>                              small generated SoundFonts (layers, loops, exclusive classes)
 #include "FuzzCommon.h"
+#include "FuzzState.h"
 
 #include "core/AlsExport.h"
 #include "core/AlsImport.h"
@@ -767,6 +768,63 @@ int main (int argc, char** argv)
             std::fprintf (stderr, "fuzz_seeds: a plug-in without a state its reader takes in, see the list\n");
             return 1;
         }
+    }
+    else if (mode == "olddamaged")
+    {
+        // the same for the states of older versions, which some readers rewrite as they load. The version is the first word, or stands
+        // behind a header (Kepler Exo): every small number near a state's start is lowered step by step, and each state its reader still
+        // takes in is damaged, with its settings as they are and with all of them on (read here, as the Live sets)
+        const auto put = [] (std::vector<std::uint8_t>& d, std::size_t at, std::uint32_t word) {
+            for (std::size_t b = 0; b < 4; ++b)
+                d[at + b] = (std::uint8_t) (word >> (8 * b));
+        };
+        const auto wordAt = [] (const std::vector<std::uint8_t>& d, std::size_t at) {
+            std::uint32_t w = 0;
+            for (std::size_t b = 0; b < 4; ++b)
+                w |= (std::uint32_t) d[at + b] << (8 * b);
+            return w;
+        };
+        std::set<std::string> plugins;
+        std::set<std::uint64_t> seen;
+        long versions = 0, damaged = 0;
+        const auto damage = [&] (const Named& old, std::size_t from) {
+            if (! seen.insert (hash (old.state) ^ std::hash<std::string> {} (old.name)).second || ! isRead (old))
+                return;
+            ++versions;
+            plugins.insert (old.name);
+            const auto n = std::min<std::size_t> (old.state.size(), from + 400);
+            for (const std::uint32_t word : { 0x7149f2cau, 0xf149f2cau, 0x7fffffffu, 0x80000000u, 0x7fc00000u })
+                for (std::size_t at = from; at + 4 <= n; at += old.state.size() % 4 == 0 ? 4 : 1)
+                {
+                    std::vector<std::uint8_t> f { old.type };
+                    f.insert (f.end(), old.name.begin(), old.name.end());
+                    f.push_back (0);
+                    f.insert (f.end(), old.state.begin(), old.state.end());
+                    put (f, old.name.size() + 2 + at, word);
+                    (void) lynx::fuzz::readState (f.data(), f.size());
+                    ++damaged;
+                }
+        };
+        for (const auto& s : ownStates())
+        {
+            if (s.state.size() < 8 || ! isRead (s))
+                continue;
+            for (std::size_t at = 0; at + 8 <= std::min<std::size_t> (s.state.size(), 72); ++at)
+                if (const auto stored = wordAt (s.state, at); stored >= 1 && stored <= 32)
+                    for (std::uint32_t version = 0; version < stored; ++version)
+                    {
+                        auto old = s;
+                        put (old.state, at, version);
+                        damage (old, at + 4);
+                        for (std::size_t k = at + 4; k + 4 <= std::min<std::size_t> (old.state.size(), at + 404); k += 4)
+                            if (const auto value = std::bit_cast<float> (wordAt (old.state, k)); value == 0.0f || (std::abs (value) > 1.0e-6f && std::abs (value) < 1.0e6f))
+                                put (old.state, k, 0x3f800000u);
+                        damage (old, at + 4);
+                    }
+        }
+        std::printf ("%d plug-ins with older states, %ld versions, %ld damaged older states\n", (int) plugins.size(), versions, damaged);
+        if (plugins.size() < 20)
+            return 1;
     }
     else if (mode == "als" || mode == "alsdamaged")
     {

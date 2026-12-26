@@ -1214,7 +1214,7 @@ bool synthFromHarmor (const std::vector<std::uint8_t>& state, SynthSettings& syn
     // main part timbre (REA_rodada23 §1.7): A(n) = [(1 − m)(4y₁)² + m(4y₂)²]·(4y_L(log2 n/9))²/n and
     // φ(n) = y_φ − 0.5, x = (n − 1)/515; static case (no modulation, no curve filter) and harmonic partials
     if (main.shaping.size() == 26 && main.partialMode >= 1 && main.blendMode >= 0 && main.blendMode <= 4
-        && main.p.size() > 43 && main.p[42] == 10000 * std::max (1, main.p[43]))
+        && main.p.size() > 43 && main.p[42] == 10000ll * std::max (1, main.p[43]))
     {
         const auto m = std::clamp (main.p[4] / 1000.0, 0.0, 1.0);
         for (int n = 1; n <= SynthSettings::spectrumSize; ++n)

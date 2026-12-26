@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reads damaged plug-in states under UBSan and ASan (round 192d): every state LYNX writes for its native effects and
 # instruments, and the smallest one of the other plug-ins' formats, with one word after the other replaced by the ends of an int,
-# NaN, infinity and 1e30 (fuzz_seeds damaged); and a Live set of every device LYNX reads with its values out of range (alsdamaged),
+# NaN, infinity and 1e30 (fuzz_seeds damaged), and again as every older version its reader takes in (olddamaged); and a Live set of every device LYNX reads with its values out of range (alsdamaged),
 # and an FL Studio Mobile song of every module (flmdamaged).
 # Unlike the fuzzer it does not stop at a finding: one run lists them all.
 #
@@ -17,8 +17,9 @@ export RUN_LOGS="$work/logs"; mkdir -p "$RUN_LOGS" # (a log per process: togethe
 # shellcheck disable=SC2016 # (the inner shell expands them)
 find "$work/damaged" -type f -print0 | LC_ALL=C sort -z | \
     xargs -0 -n 2000 -P "$(nproc)" bash -c 'exec "$0" -timeout=60 "$@" > "$RUN_LOGS/$$.log" 2>&1' "$bin/fuzz_flpstate"; rc=$?
-# (Live sets and FL Mobile songs: fuzz_seeds reads the damaged ones itself)
+# (older states, Live sets and FL Mobile songs: fuzz_seeds reads the damaged ones itself)
 "$bin/fuzz_seeds" alsdamaged "$work/damaged" src/core/Als*.cpp > "$work/live.txt" 2> "$RUN_LOGS/live.log" || { rc=1; tail -5 "$work/live.txt"; }
+"$bin/fuzz_seeds" olddamaged "$work/damaged" > "$work/old.txt" 2> "$RUN_LOGS/old.log" || { rc=1; tail -5 "$work/old.txt"; }
 "$bin/fuzz_seeds" flmdamaged "$work/damaged" > "$work/mobile.txt" 2> "$RUN_LOGS/mobile.log" || { rc=1; tail -5 "$work/mobile.txt"; }
 cat "$RUN_LOGS"/*.log > "$work/run.log"
 grep -aoE "[A-Za-z0-9_/.]+\.(cpp|h|c|inc):[0-9]+:[0-9]+: runtime error: .*" "$work/run.log" \
@@ -26,5 +27,5 @@ grep -aoE "[A-Za-z0-9_/.]+\.(cpp|h|c|inc):[0-9]+:[0-9]+: runtime error: .*" "$wo
 grep -aE "ERROR: (Address|lib)|SUMMARY: " "$work/run.log" | sort | uniq -c | head -20
 cat "$work/reports.tsv"
 made=$(find "$work/damaged" -type f | wc -l); read_=$(grep -ac '^Executed .* in ' "$work/run.log")
-echo "state-damage: $read_ of $made states read, $(grep "plug-ins, " "$work/plugins.txt"), $(grep "devices, " "$work/live.txt"), $(grep "modules, " "$work/mobile.txt"), $(wc -l < "$work/reports.tsv") places reported, exit $rc"
+echo "state-damage: $read_ of $made states read, $(grep "plug-ins, " "$work/plugins.txt"), $(grep "older states, " "$work/old.txt"), $(grep "devices, " "$work/live.txt"), $(grep "modules, " "$work/mobile.txt"), $(wc -l < "$work/reports.tsv") places reported, exit $rc"
 [[ $rc == 0 && $made -gt 1000 && $read_ == "$made" && ! -s "$work/reports.tsv" ]]

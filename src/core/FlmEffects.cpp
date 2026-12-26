@@ -446,7 +446,7 @@ std::vector<LaneTarget> automate (const flm::Module& m, int param, const std::ve
         }
         else
         {
-            if (param < 0)
+            if (param < 0 || param >= 1024) // (no module has that many: a damaged lane's number asked for gigabytes)
                 return Mapped {};
             if (copy.params.size() <= (std::size_t) param)
                 copy.params.resize ((std::size_t) param + 1, 0.0f);

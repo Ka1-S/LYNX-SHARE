@@ -6,6 +6,7 @@
 #include "core/Utf8Path.h"
 #include "core/ModelParams.h"
 #include "core/HostSlide.h"
+#include "core/StateWords.h"
 #include "core/KeplerExoDelay.h"
 #include "core/KeplerExoChorus.h"
 #include "core/KeplerExoEq.h"
@@ -1016,8 +1017,8 @@ Patch parseState (const std::vector<std::uint8_t>& s)
         // old states with LFO1 BPM sync: the loader rewrites the stored rate (REA_rodada33 §3.4)
         const auto x = p.P[0x30];
         const auto e = powF (2.0f, x * 7.0f);
-        const auto nOld = (int) ((e - 1.0f) * 48.370079f + 1.1f);
-        const auto m = (int) (9216.0f / (float) nOld + 0.1f);
+        const auto nOld = wholeOf ((e - 1.0f) * 48.370079f + 1.1f);
+        const auto m = std::max (1, wholeOf (9216.0f / (float) nOld + 0.1f)); // (a rate of 0 to 1: 1 to 9216)
         const auto l = lnF ((float) (m - 1) * 0.020673936f + 1.0f);
         p.P[0x30] = 1.0f - l * 0.2060993f;
         p.order.emplace_back (-1, p.P[0x30]); // stored without running the setter (REA_rodada33 §3.4)
@@ -2704,8 +2705,8 @@ private:
             auto convert = [this] (int rateIndex) {
                 const auto x = host[(std::size_t) rateIndex];
                 const auto e = powF (2.0f, x * 7.0f);
-                const auto nOld = (int) ((e - 1.0f) * 48.370079f + 1.1f);
-                const auto m = (int) (9216.0f / (float) nOld + 0.1f);
+                const auto nOld = wholeOf ((e - 1.0f) * 48.370079f + 1.1f);
+                const auto m = std::max (1, wholeOf (9216.0f / (float) nOld + 0.1f)); // (a rate of 0 to 1: 1 to 9216)
                 const auto l = lnF ((float) (m - 1) * 0.020673936f + 1.0f);
                 host[(std::size_t) rateIndex] = 1.0f - l * 0.2060993f;
             };

@@ -4,6 +4,8 @@
 
 #include "core/AlsDevices.h"
 #include "core/DrumSynthLive.h"
+#include "core/FlmEffects.h"
+#include "core/FlmFormat.h"
 #include "core/FruityDance.h"
 #include "core/FruityDelayBank.h"
 #include "core/FruitySlicer.h"
@@ -287,4 +289,22 @@ TEST (damaged192d_live_devices)
         return e && e->chord.size() == 1 ? e->chord[0].first : -1000;
     };
     CHECK (chord ("-12") == -12 && chord ("36") == 36 && chord ("2147483647") == 128 && chord ("-1e300") == -128);
+}
+
+// FL Studio Mobile: an automation lane's parameter number from a damaged song (939,524,096 of them were prepared: 3.7 GB)
+TEST (damaged192d_mobile_lane_parameter)
+{
+    using namespace lynx;
+    flm::Module module;
+    for (std::uint32_t type = 1; type < 1000 && module.type == 0; ++type)
+        if (flm::moduleName (type) != nullptr && ! flm::isGenerator (type) && flm::moduleCategory (type) != flm::ModuleCategory::noteEffect)
+        {
+            module.type = type;
+            module.params.assign (32, 0.5f);
+            if (flmfx::automate (module, 2, { 0.25f, 0.75f }).empty())
+                module.type = 0;
+        }
+    CHECK (module.type != 0); // (a module with a parameter that moves)
+    CHECK (flmfx::automate (module, 0x38000000, { 0.25f, 0.75f }).empty());
+    CHECK (flmfx::automate (module, std::numeric_limits<int>::max(), { 0.25f, 0.75f }).empty());
 }
