@@ -63,6 +63,7 @@ running_builds() {
 until [[ "$(running_builds 2>/dev/null || echo "$limit")" -lt "$limit" ]]; do sleep 60; done
 
 trap 'rm -f "$index"; git push -q origin --delete "$branch" 2>/dev/null || true' EXIT
+"$(dirname "$(readlink -f "$0")")/ci-wait-release.sh" || exit 7
 # large or busy pushes can time out (HTTP 408): retry, and say so plainly if it never goes through
 pushed=""
 for attempt in 1 2 3 4 5; do
