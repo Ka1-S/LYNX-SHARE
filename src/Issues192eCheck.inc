@@ -1771,13 +1771,16 @@
                 rig.engine.stop();
                 rig.play (512);
 
-                // ... and during the count-in: the take starts where it was going to
+                // ... and during the count-in or while it waits for input: the take starts where it was going to
+                for (const auto waiting : { false, true })
                 {
                     const auto was = rig.engine.getRecordOptions();
                     auto o = was;
-                    o.countInBars = 1;
+                    o.countInBars = waiting ? 0 : 1;
+                    o.waitForInput = waiting;
+                    o.waitRespectFilter = false;
                     o.preRollBars = o.postRollBars = 0;
-                    o.waitForInput = o.punchLoopRegion = o.askWhatToRecord = false;
+                    o.punchLoopRegion = o.askWhatToRecord = false;
                     rig.engine.setRecordOptions (o);
                     clear();
                     rig.engine.seek ((double) (5 * bar));
@@ -1785,12 +1788,17 @@
                     rig.engine.setRecording (true);
                     rig.engine.startPlayback();
                     rig.play (22050);
-                    const auto counting = rig.engine.isCountingIn();
+                    const auto counting = waiting ? rig.engine.isWaitingForInput() : rig.engine.isCountingIn();
                     draw (6 * bar, 8 * bar, ctrlLeft, true);
                     const auto waits = std::abs (rig.at() - (double) (5 * bar)) < 0.001 && rig.engine.getSong().hasLoop();
+                    if (waiting)
+                    {
+                        rig.engine.inputArrived (AudioEngine::WaitInput::tapper);
+                        rig.play (512);
+                    }
                     for (int k = 0; k < 400 && ! rig.engine.getTransport().playing.load(); ++k)
                         rig.play (512);
-                    kit.check ("recording: a range drawn during the count-in does not move the start" + in, counting && waits && rig.at() >= (double) (5 * bar) && rig.at() < (double) (5 * bar) + 60.0, tell());
+                    kit.check (juce::String ("recording: a range drawn ") + (waiting ? "while it waits for input" : "during the count-in") + " does not move the start" + in, counting && waits && rig.at() >= (double) (5 * bar) && rig.at() < (double) (5 * bar) + 60.0, tell());
                     rig.engine.setRecording (false);
                     Xm190Kit::settle (60);
                     rig.engine.stop();
