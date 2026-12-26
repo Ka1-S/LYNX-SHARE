@@ -232,7 +232,7 @@
             const auto tagsOf = [] (const juce::File& f) {
                 juce::MemoryBlock b;
                 f.loadFileAsData (b);
-                return audiotags::read ({ (std::int64_t) b.getSize(), [&b] (std::int64_t pos, void* into, std::size_t n) -> std::size_t {
+                return audiotags::read ({ (std::uint64_t) b.getSize(), [&b] (std::int64_t pos, void* into, std::size_t n) -> std::size_t {
                     const auto left = pos < 0 || pos >= (std::int64_t) b.getSize() ? std::size_t() : std::min (n, b.getSize() - (std::size_t) pos);
                     std::memcpy (into, static_cast<const char*> (b.getData()) + (left > 0 ? pos : 0), left);
                     return left;
