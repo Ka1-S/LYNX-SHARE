@@ -1,5 +1,6 @@
 #include "core/PluginLayoutSynths.h"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 
@@ -1164,6 +1165,9 @@ Layout braidLayout()
     knob (917, strip, braid::bDelay, TR_NOOP ("Delay"));
     for (auto i = p.v.size() - 2; i < p.v.size(); ++i) // (its knob and value)
         p.v[i].idleParam = n (braid::engineBase (1) + e::on), p.v[i].idleMax = 0.5f;
+    // the frames first: their glow would else fall on the controls listed before them, and the page could not keep them as
+    // one picture (ChannelSettings' paintBase)
+    std::stable_partition (p.v.begin(), p.v.end(), [] (const LayoutItem& item) { return item.type == Item::section; });
     return std::move (p.l);
 }
 } // namespace
