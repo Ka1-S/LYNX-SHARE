@@ -2,6 +2,7 @@
 
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
+#include <X11/Xutil.h> // (USPosition)
 
 #include <chrono>
 #include <cstring>
@@ -584,13 +585,21 @@ bool DropTarget::start (unsigned long parent, int x, int y, int w, int h, Target
         m.log.error = "no X display";
         return false;
     }
-    if (parent == 0) // (a top-level window of its own, as another application's)
+    const auto topLevel = parent == 0;
+    if (topLevel) // (a top-level window of its own, as another application's)
         parent = (unsigned long) RootWindow (m.d, DefaultScreen (m.d));
     m.w = m.x.createSimpleWindow (m.d, (Window) parent, x, y, (unsigned) w, (unsigned) h, 0, 0, style == TargetStyle::juce ? 0x3060a0 : 0x60a030);
     const unsigned long version = style == TargetStyle::juce ? 3 : 5;
     m.x.changeProperty (m.d, m.w, m.atom ("XdndAware"), XA_ATOM, 32, PropModeReplace, reinterpret_cast<const unsigned char*> (&version), 1);
     const unsigned long xembedInfo[2] = { 0, 1 }; // (as a plugin's window has it: XEmbed version 0, mapped)
     m.x.changeProperty (m.d, m.w, m.atom ("_XEMBED_INFO"), m.atom ("_XEMBED_INFO"), 32, PropModeReplace, reinterpret_cast<const unsigned char*> (xembedInfo), 2);
+    if (topLevel)
+    {
+        // (round 192b: the place is wanted, WM_NORMAL_HINTS' USPosition | PPosition: a window manager puts a window without it
+        // where it finds room, and the drag of check 334 ended beside it)
+        const long hints[18] = { USPosition | PPosition, x, y, w, h };
+        m.x.changeProperty (m.d, m.w, XA_WM_NORMAL_HINTS, XA_WM_SIZE_HINTS, 32, PropModeReplace, reinterpret_cast<const unsigned char*> (hints), 18);
+    }
     m.x.selectInput (m.d, m.w, ExposureMask | StructureNotifyMask);
     m.x.mapWindow (m.d, m.w);
     m.x.sync (m.d, False);
