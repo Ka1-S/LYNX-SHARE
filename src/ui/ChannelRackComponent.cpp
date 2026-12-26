@@ -4210,7 +4210,14 @@ void ChannelRackComponent::mouseUp (const juce::MouseEvent& e)
     selectDragBase.clear();
     ui::hideValueTip();
     ui::clearPostedHint();
-    paintMode = PaintMode::none;
+    // round 192b: the step under the mouse lights up again when the drawing ends (it does not while drawing)
+    if (std::exchange (paintMode, PaintMode::none) != PaintMode::none && hoverRow >= 0)
+    {
+        if (hoverArea == Area::grid)
+            repaint (rowBounds (hoverRow));
+        else if (hoverArea == Area::autoStep)
+            repaint (automationRowBounds (hoverRow));
+    }
     laneDownStep = -1;
     if (laneScaleBase >= 0.0f && graphLevel == notetools::graphShift) // (rollup step 11: a Ctrl-scaled Shift moved notes in their
         engine.editSong ([] (Song& s) { s.activePattern().sortNotes(); }); //  steps; sorted once the drag ends, as round 190ma's lane does)
