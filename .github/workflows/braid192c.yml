@@ -1,0 +1,114 @@
+# Round 192c, a branch of its own, never merged: Braid's page docked on Windows, 100 and 150 %
+name: Braid docked (192c)
+on:
+  push:
+    branches: ['audit-ci/braid192c']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  docked:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: wip/192c, path: src }
+      - uses: actions/download-artifact@v8
+        with: { name: LYNX-selftest-bin, path: head, run-id: 51937847069, github-token: '${{ github.token }}' }
+      - name: Pictures
+        shell: bash
+        run: |
+          python -m pip install --quiet pillow
+          cat > braid_shots.py <<'PYEND'
+          """Pictures of the real LYNX window with Braid's page docked, at LYNX_UI_SCALE 100 and 150 (round 192c, never merged)."""
+          import os, subprocess, sys, time
+          from pathlib import Path
+          sys.path.insert(0, str(Path("src/tools").resolve()))
+          sys.path.insert(0, str(Path("src/examples").resolve()))
+          import helix_page_shots as h
+          from remote_control import Client
+
+
+          def run(app, out, scale, size):
+              name = f"{scale}-{size}"
+              settings = out / f"profile-{name}" / "LYNX"
+              settings.mkdir(parents=True)
+              (settings / "language.txt").write_text("en")
+              width, height = (int(n) for n in size.split("x"))
+              (settings / "main-window.txt").write_text(f"0 0 {width} {height}")
+              disc = settings / "control/connection.json"
+              env = {**os.environ, "LYNX_PROFILE_DIR": str(settings.parent), "LYNX_TEST_MODE": "1", "LYNX_CONTROL_DISCOVERY": str(disc), "LYNX_UI_SCALE": scale}
+              with open(out / f"lynx-{name}.out", "wb") as log:
+                  proc = subprocess.Popen([app, "--demo"], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, cwd=str(out))
+                  try:
+                      client = None
+                      for _ in range(180):
+                          if proc.poll() is not None:
+                              raise RuntimeError(f"LYNX ended at its start ({proc.returncode})")
+                          try:
+                              client = Client(disc)
+                              client.call("ui.window", {})
+                              break
+                          except (OSError, ValueError, RuntimeError):
+                              client = None
+                              time.sleep(0.5)
+                      if client is None:
+                          raise RuntimeError("LYNX did not answer")
+                      try:
+                          client.call("ui.welcome", {"choice": "skip"})
+                      except RuntimeError:
+                          pass
+                      time.sleep(6)
+                      h.view(client, "ui.layout", {"style": "pattern"})
+                      time.sleep(1)
+                      braid = next(i for i in client.call("instrument.catalog", {"query": "Braid"})["instruments"] if i["name"] == "Braid")
+                      state = client.call("status", {})
+                      guard = {"expectedProjectId": state["projectId"], "expectedEpoch": state["controlEpoch"], "expectedRevision": state["revision"]}
+                      channel = client.call("channel.create", {"instrumentId": braid["instrumentId"], **guard})["channelIndex"]
+                      time.sleep(1)
+                      h.view(client, "ui.editor", {"channel": channel})
+                      time.sleep(3)
+                      print(name, client.call("ui.window", {}))
+                      h.grab(out / f"braid-{name}.png")
+                  finally:
+                      proc.terminate()
+                      try:
+                          proc.wait(20)
+                      except subprocess.TimeoutExpired:
+                          proc.kill()
+                          proc.wait(20)
+
+
+          out = Path(sys.argv[2]).resolve()
+          out.mkdir(parents=True)
+          h.big_screen()
+          failed = 0
+          for scale, size in (("150", "1000x700"), ("150", "1280x720"), ("150", "1500x1050"), ("100", "1000x700")):
+              try:
+                  run(str(Path(sys.argv[1]).resolve()), out, scale, size)
+              except Exception as e:
+                  failed += 1
+                  print(f"{scale} {size}: {type(e).__name__}: {e}")
+          sys.exit(failed > 0)
+          PYEND
+          python -B braid_shots.py head/LYNX.exe shots
+      - name: Every instrument, docked, at 150 %
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $env:LYNX_UI_SCALE = '150'
+          $f = "$PWD\docked-150.txt"
+          $p = Start-Process "head\LYNX.exe" -ArgumentList '--round192cwindowstest', $f -PassThru
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); "TIMEOUT"; exit 1 }
+          "docked 150 exit $($p.ExitCode)"; Get-Content $f
+          exit $p.ExitCode
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: braid-docked
+          retention-days: 7
+          path: |
+            shots/*.png
+            shots/*.out
