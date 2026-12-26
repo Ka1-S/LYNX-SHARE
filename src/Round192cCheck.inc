@@ -1821,11 +1821,11 @@
             log << "     19 not run: pictures are not drawn with Direct2D here\n";
             return "OK";
         }
-        bool ok = true; // (JUCE counts one pixel around a line of any thickness: a thick one still loses some, not fixed; told, not judged)
+        bool ok = true;
         for (int kind = 0; kind < kinds; ++kind)
         {
-            ok = ok && (wrong[kind] == 0 || kind == line);
-            log << (wrong[kind] == 0 ? "ok   " : kind == line ? "told " : "FAIL ") << "19 Direct2D, " << names[kind] << ": " << wrong[kind] << " of " << tried / kinds << " partial paints lose some of its line, up to " << off[kind] << " of 255" << first[kind] << "\n";
+            ok = ok && wrong[kind] == 0;
+            log << (wrong[kind] == 0 ? "ok   " : "FAIL ") << "19 Direct2D, " << names[kind] << ": " << wrong[kind] << " of " << tried / kinds << " partial paints lose some of its line, up to " << off[kind] << " of 255" << first[kind] << "\n";
         }
         return ok ? "OK" : "ERROR 19 an outline is missing at the edge of a partial paint";
        #else
