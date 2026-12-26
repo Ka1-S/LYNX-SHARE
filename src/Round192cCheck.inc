@@ -2167,34 +2167,38 @@
             engine.stop();
             const bool after = settle ([&] { return shown (filterOn) == 1 && shown (oscType) == 0; });
             const bool kept = stored() == was;
-            // a turned knob paints its own place again, not the page (an overlay that draws nothing sees what is painted)
-            struct Painted final : juce::Component
+            // a turned knob paints its own place again, not the page (what is asked to be painted: Windows paints no window that
+            // is off the screen)
+            struct Asked final : juce::CachedComponentImage
             {
-                int most = 0, cells = 1;
-                void paint (juce::Graphics& g) override
-                {
-                    int hit = 0;
-                    cells = 0;
-                    for (int y = 0; y < getHeight(); y += 16)
-                        for (int x = 0; x < getWidth(); x += 16)
-                            ++cells, hit += g.clipRegionIntersects ({ x, y, 16, 16 }) ? 1 : 0;
-                    most = juce::jmax (most, hit);
-                }
-            } painted;
-            painted.setInterceptsMouseClicks (false, false);
-            own->addAndMakeVisible (painted);
-            painted.setBounds (own->getLocalBounds());
-            const bool whole = settle ([&] { return painted.most == painted.cells; });
-            (void) settle ([until = juce::Time::getMillisecondCounter() + 300] { return juce::Time::getMillisecondCounter() > until; });
-            painted.most = 0;
+                explicit Asked (juce::Component& c, juce::RectangleList<int>& a) : owner (c), areas (a) {}
+                void paint (juce::Graphics& g) override { owner.paintEntireComponent (g, false); }
+                bool invalidateAll() override { return areas.add (owner.getLocalBounds()), true; }
+                bool invalidate (const juce::Rectangle<int>& area) override { return areas.add (area.getIntersection (owner.getLocalBounds())), true; }
+                void releaseResources() override {}
+                juce::Component& owner;
+                juce::RectangleList<int>& areas;
+            };
+            juce::RectangleList<int> areas;
+            const auto covered = [&areas] {
+                double sum = 0.0;
+                for (const auto& r : areas)
+                    sum += (double) r.getWidth() * (double) r.getHeight();
+                return sum;
+            };
+            const auto all = (double) own->getWidth() * (double) own->getHeight();
+            own->setCachedComponentImage (new Asked (*own, areas));
+            q->repaint();
+            const bool whole = covered() > 0.5 * all; // (the counter sees a page that is painted whole)
+            areas.clear();
             for (auto* child : q->getChildren())
                 if (auto* slider = dynamic_cast<juce::Slider*> (child); slider != nullptr && slider->getName() == juce::String (b::paramName (b::eng::filterFreq)))
                     slider->setValue (0.5 * (slider->getMinimum() + slider->getMaximum()), juce::sendNotificationSync);
-            const bool some = settle ([&] { return painted.most > 0; });
             (void) settle ([until = juce::Time::getMillisecondCounter() + 200] { return juce::Time::getMillisecondCounter() > until; });
-            own->removeChildComponent (&painted);
-            check ("15 Braid: a turned knob does not paint the whole page", whole && some && painted.most * 10 < painted.cells,
-                   juce::String (painted.most) + " of " + juce::String (painted.cells) + " places");
+            const auto part = covered();
+            own->setCachedComponentImage (nullptr);
+            check ("15 Braid: a turned knob does not paint the whole page", whole && part > 0.0 && part * 10.0 < all,
+                   juce::String (part / all * 100.0, 1) + " % of the window");
             own->removeFromDesktop();
             check ("15 Braid: a switch and a list show their automation while it plays, then their own value", before && playing && after && kept,
                    juce::String ((int) before) + " " + juce::String ((int) playing) + " " + juce::String ((int) after));
