@@ -408,6 +408,172 @@
         eng.undo();
         check ("the late layer undone", stateOf() == untouched);
 
+        // ---- sync points
+        if (auto panel = ui::vocalaligndlg::makePanel (eng, clips))
+        {
+            using namespace ui::vocalaligndlg;
+            const auto clipStart = 4.0 * 60.0 / eng.getSong().bpm;
+            const auto pump = [&] (int ms) { // (the panel's own timer)
+                const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+                while (juce::Time::getMillisecondCounter() < end)
+                {
+                    for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                    juce::Thread::sleep (2);
+                }
+            };
+            const auto mouse = [&] (const juce::String& id, double fromX, double toX) {
+                std::function<juce::Component*(juce::Component&)> find = [&find, &id] (juce::Component& c) -> juce::Component* {
+                    for (auto* child : c.getChildren())
+                        if (auto* hit = child->getComponentID() == id ? child : find (*child))
+                            return hit;
+                    return nullptr;
+                };
+                if (auto* lane = find (*panel))
+                {
+                    const auto at = [&] (double x) {
+                        const auto now = juce::Time::getCurrentTime();
+                        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { (float) x, 30.0f }, juce::ModifierKeys::leftButtonModifier, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, lane, lane, now,
+                                                 { (float) fromX, 30.0f }, now, 1, std::abs (x - fromX) >= 1.0);
+                    };
+                    lane->mouseDown (at (fromX));
+                    if (std::abs (toX - fromX) >= 1.0)
+                        for (int k = 1; k <= 4; ++k)
+                            lane->mouseDrag (at (fromX + (toX - fromX) * k / 4.0));
+                    lane->mouseUp (at (toX));
+                }
+                waitForAnalysis (*panel, 30000);
+            };
+            const auto x = [&] (double s) { return pictureX (*panel, s); };
+            const auto key = [&] (int code, int mods = 0) {
+                const auto taken = panel->keyPressed (juce::KeyPress (code, juce::ModifierKeys (mods), 0));
+                waitForAnalysis (*panel, 30000);
+                return taken;
+            };
+            const auto points = [&] (int k) { return syncPoints (*panel, k); };
+            const auto ms = [] (double s) { return juce::String (s * 1000.0, 1) + " ms"; };
+            const auto closeTxt = tr ("Too close to a sync point."), staysTxt = tr ("No sync point here: this part stays where it is.");
+            waitForAnalysis (*panel, 120000);
+            const auto movesBefore = controlValue (*panel, "moves");
+            const auto othersBefore = statusOf (*panel, 1) + statusOf (*panel, 2);
+
+            const auto place = clipStart + 7.0;
+            const auto id = addSyncPoint (*panel, 0, place);
+            check ("a sync point nobody moved is hollow and changes nothing", id != 0 && points (0).size() == 1 && ! points (0)[0].set && std::abs (points (0)[0].shown - place) < 0.001
+                                                                                  && std::abs (controlValue (*panel, "moves") - movesBefore) < 1.0e-9 && points (1).empty());
+            shot (*panel, "sync-new");
+            const auto first_ = points (0)[0];
+            mouse ("lane0", x (first_.shown), x (first_.shown + 0.15));
+            auto p = points (0)[0];
+            check ("dragged, it is set, and the layer plays that word at the lead's place", p.set && std::abs (p.take - first_.take - 0.15) < 0.03 && std::abs (p.lead - first_.lead) < 1.0e-9 && std::abs (p.plays - p.take) < 0.0005
+                                                                                               && std::abs (p.shown - p.lead) < 0.001, "moved " + ms (p.take - first_.take) + ", off by " + ms (p.plays - p.take));
+            check ("the other layers stay as they were", statusOf (*panel, 1) + statusOf (*panel, 2) == othersBefore);
+            shot (*panel, "sync-set");
+            setControl (*panel, "after", 0.0);
+            shot (*panel, "sync-set-before-view");
+            setControl (*panel, "after", 1.0);
+            const auto at0 = points (0)[0].take;
+            key (juce::KeyPress::rightKey);
+            key (juce::KeyPress::rightKey, juce::ModifierKeys::shiftModifier);
+            check ("the arrow keys move it by 10 ms, with Shift by 1 ms", std::abs (points (0)[0].take - at0 - 0.011) < 1.0e-6, ms (points (0)[0].take - at0));
+
+            // stopped at a neighbour, with the reason in the row
+            const auto second = addSyncPoint (*panel, 0, points (0)[0].lead + 1.0);
+            const auto s0 = points (0)[1].shown;
+            mouse ("lane0", x (s0), x (s0 - 3.0));
+            const auto a = points (0)[0], b = points (0)[1];
+            check ("a point stops before its neighbour, and the row says why", second != 0 && b.set && b.take > a.take + (b.lead - a.lead) / 2.0 && statusOf (*panel, 0).contains (closeTxt) && std::abs (b.plays - b.take) < 0.0005
+                                                                                   && std::abs (points (0)[0].plays - a.take) < 0.0005, statusOf (*panel, 0));
+            shot (*panel, "sync-stopped");
+            check ("no second point right beside one", addSyncPoint (*panel, 0, a.lead + 0.01) == 0 && points (0).size() == 2);
+
+            // Ctrl+Z, one change at a time; Del
+            const auto undo = [&] { key ('z', juce::ModifierKeys::commandModifier); };
+            undo();
+            check ("Ctrl+Z takes back the last move", points (0).size() == 2 && ! points (0)[1].set);
+            undo();
+            undo();
+            undo();
+            check ("and those before it", points (0).size() == 1 && points (0)[0].set && std::abs (points (0)[0].take - at0) < 1.0e-9);
+            undo();
+            undo();
+            check ("back to none: the words are where they were", points (0).empty() && std::abs (controlValue (*panel, "moves") - movesBefore) < 1.0e-9);
+            addSyncPoint (*panel, 0, place);
+            check ("Del removes the chosen one", key (juce::KeyPress::deleteKey) && points (0).empty());
+
+            // a part that stays
+            keepRange (*panel, 1, clipStart + 9.0, clipStart + 11.0);
+            check ("no point in a part that stays, and the row says so", addSyncPoint (*panel, 1, clipStart + 10.0) == 0 && points (1).empty() && statusOf (*panel, 1).contains (staysTxt), statusOf (*panel, 1));
+            shot (*panel, "sync-refused");
+
+            // from the lead's row: one per layer; its end there can be dragged too
+            const auto all = addSyncPoint (*panel, -1, clipStart + 5.0);
+            check ("a point from the lead's row stands in every layer that is aligned", all != 0 && points (0).size() == 1 && points (1).size() == 1 && points (2).size() == 1 && points (3).empty()
+                                                                                             && ! points (0)[0].set && std::abs (points (2)[0].lead - clipStart - 5.0) < 1.0e-9);
+            mouse ("lane2", x (points (2)[0].shown), x (points (2)[0].shown + 0.08));
+            check ("moved in one layer, the others leave it alone", points (2)[0].set && ! points (0)[0].set && ! points (1)[0].set && std::abs (points (2)[0].plays - points (2)[0].take) < 0.0005);
+            shot (*panel, "sync-lead");
+            mouse ("lane-1", x (points (2)[0].lead), x (points (2)[0].lead + 0.1));
+            check ("its end in the lead's row moves too", std::abs (points (2)[0].lead - clipStart - 5.1) < 0.03 && points (2)[0].set && ! points (0)[0].set && std::abs (points (2)[0].plays - points (2)[0].take) < 0.0005, ms (points (2)[0].lead - clipStart));
+            const auto own = addSyncPoint (*panel, 0, place);
+            const auto ownLead = points (0)[1].lead;
+            mouse ("lane-1", x (ownLead), x (ownLead + 0.06));
+            check ("a point made in a layer can be set from the lead's end", own != 0 && points (0)[1].set && points (0)[1].lead > ownLead + 0.03 && std::abs (points (0)[1].plays - points (0)[1].take) < 0.0005);
+
+            // texts: whole in every language, the two hints on two lines
+            juce::String cut;
+            for (const auto& l : i18n::languages())
+            {
+                const auto was = i18n::current();
+                i18n::apply (l.id);
+                addSyncPoint (*panel, 1, clipStart + 10.0); // (refused, in this language)
+                for (const auto& [w, h] : { std::pair { 980, 620 }, std::pair { 890, 440 }, std::pair { 760, 420 } })
+                {
+                    panel->setSize (w + 1, h);
+                    panel->setSize (w, h);
+                    if (controlValue (*panel, "cut") > 0.0 || (w > 800 && controlValue (*panel, "hintLines") > 2.1))
+                        cut << l.id << " " << w << "  ";
+                    if (shots.isNotEmpty() && w < 980)
+                        shot (*panel, "sync-" + juce::String (w) + "-" + l.id);
+                    else if (shots.isNotEmpty())
+                        shot (*panel, "sync-980-" + juce::String (l.id));
+                }
+                i18n::apply (was);
+            }
+            check ("the hints take two lines and no row is cut, in every language", cut.isEmpty(), cut);
+            panel->setSize (980, 620);
+
+            // Listen plays it without opening anything again; Apply writes the marker there
+            const auto held_ = points (0)[1];
+            const auto markerAt = [&] (double lead_, double take) { // what the applied layer plays at `lead_`, against the untouched one at `take`
+                const auto& s = eng.getSong();
+                const auto& c = s.playlist[(std::size_t) (first + 1)];
+                const auto sample = eng.getSampleLibrary().load (lynx::utf8text::toJuce (s.channels[(std::size_t) c.channel].samplePath));
+                vocalalign::Timing t;
+                return vocalalign::timingOf (s, first + 1, sample, t) ? t.fileAt (lead_) - take : 1.0e9;
+            };
+            const auto fileTake = markerAt (held_.take, 0.0);
+            setControl (*panel, "listen", 1.0);
+            for (int k = 0; k < 400 && channelOf (1).sampler.warp.empty(); ++k)
+                pump (20);
+            check ("Listen plays it", std::abs (markerAt (held_.lead, fileTake)) < 0.002, ms (markerAt (held_.lead, fileTake)));
+            mouse ("lane0", x (points (0)[1].shown), x (points (0)[1].shown + 0.05));
+            const auto later = points (0)[1];
+            for (int k = 0; k < 400 && std::abs (markerAt (later.lead, fileTake + later.take - held_.take)) > 0.002; ++k)
+                pump (20);
+            check ("and where it was moved to, while the song plays", std::abs (markerAt (later.lead, fileTake + later.take - held_.take)) < 0.002, ms (markerAt (later.lead, fileTake + later.take - held_.take)));
+            setControl (*panel, "listen", 0.0);
+            check ("Listen off: the song is untouched", stateOf() == untouched);
+            check ("Apply", applyPanel (*panel, 60000));
+            check ("the applied layer plays the word at the lead's place", std::abs (markerAt (later.lead, fileTake + later.take - held_.take)) < 0.002, ms (markerAt (later.lead, fileTake + later.take - held_.take)));
+        }
+        if (auto panel = ui::vocalaligndlg::makePanel (eng, clips))
+        {
+            ui::vocalaligndlg::waitForAnalysis (*panel, 120000);
+            check ("opened again, no point is shown", ui::vocalaligndlg::syncPoints (*panel, 0).empty() && ui::vocalaligndlg::syncPoints (*panel, 1).empty() && ui::vocalaligndlg::syncPoints (*panel, 2).empty());
+        }
+        eng.undo();
+        check ("one undo takes it all back", stateOf() == untouched);
+
         // ---- Esc while it still measures, and while Apply still works: the window goes, the song stays as it was
         for (const auto applying : { false, true })
         {
