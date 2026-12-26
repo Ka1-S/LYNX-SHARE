@@ -675,6 +675,13 @@
 #    most): the request is already on its way, and the component only ever follows what X reports. Top-level windows only.
 #    LYNX_FIX640=0 turns it off (A/B).
 
+# 680. (round 192b, issue #530 with LYNX's own UI scale; found by the self-test "issues191c" at 125, 150 and 200 %) Linux / BSD
+#    only, juce_gui_basics/desktop/juce_Displays.cpp and native/juce_Windowing_linux.cpp: a window's bounds (ComponentPeer) are
+#    points times the global scale, a display's areas are points. JUCE looked such bounds up among the displays without the
+#    scale: with monitors of different scales a window or menu near a monitor's edge was taken for one on the next monitor
+#    and placed there, or got that monitor's scale. The lookup divides by the global scale now, as logicalToPhysical's own
+#    arithmetic does. Nothing changes at a UI scale of 100 %. LYNX_FIX680=0 turns it off (A/B).
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -947,10 +954,28 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("a size asked for is not undone by the first paint (fix 640): the members" "LYNX patch (round 191o, fix 640): the last size"
             "    bool inConfigureNotifyHandler = false;|NL|"
             "    bool inConfigureNotifyHandler = false;|NL|    // LYNX patch (round 191o, fix 640): the last size asked of the window manager and the sizes before it (5 s at most;|NL|    // LYNX_FIX640=0: off)|NL|    std::pair<int, int> lynxAskedSize;|NL|    std::vector<std::pair<int, int>> lynxOlderSizes;|NL|    uint32 lynxAskedAt = 0;|NL|    bool lynxSizeOpen = false;|NL||NL|    bool lynxSizeStillOpen() const|NL|    {|NL|        static const bool off = SystemStats::getEnvironmentVariable (\"LYNX_FIX640\", {}) == \"0\";|NL|        return ! off && lynxSizeOpen && Time::getMillisecondCounter() - lynxAskedAt < 5000;|NL|    }|NL|")
+        lynx_juce_fix("a peer's bounds looked up at the UI scale (fix 680): a window's scale" "LYNX patch (round 192b, fix 680): the UI scale out"
+            "        if (auto* display = desktop.getDisplays().getDisplayForRect (newBounds.translated (translation.x, translation.y),|NL|                                                                     isPhysical))"
+            "        // LYNX patch (round 192b, fix 680): the UI scale out of a window's own bounds before the lookup (juce_Displays.cpp)|NL|        Rectangle<int> lynxPeerBoundsForLookup (Rectangle<int>);|NL|        const auto lynxPlace = newBounds.translated (translation.x, translation.y);|NL||NL|        if (auto* display = desktop.getDisplays().getDisplayForRect (isPhysical ? lynxPlace : lynxPeerBoundsForLookup (lynxPlace),|NL|                                                                     isPhysical))")
+        lynx_juce_fix("a peer's bounds looked up at the UI scale (fix 680): the frame rate" "getDisplayForRect (lynxPeerBoundsForLookup (bounds)))"
+            "        if (auto* display = Desktop::getInstance().getDisplays().getDisplayForRect (bounds))"
+            "        Rectangle<int> lynxPeerBoundsForLookup (Rectangle<int>); // LYNX patch (fix 680)|NL||NL|        if (auto* display = Desktop::getInstance().getDisplays().getDisplayForRect (lynxPeerBoundsForLookup (bounds)))")
+        lynx_juce_fix("a peer's bounds looked up at the UI scale (fix 680): full screen" "getDisplayForRect (lynxPeerBoundsForLookup (bounds))->userArea"
+            "            if (shouldBeFullScreen)|NL|                r = usingNativeTitleBar ? XWindowSystem::getInstance()->getWindowBounds (windowH, parentWindow)|NL|                                        : Desktop::getInstance().getDisplays().getDisplayForRect (bounds)->userArea;"
+            "            Rectangle<int> lynxPeerBoundsForLookup (Rectangle<int>); // LYNX patch (fix 680)|NL||NL|            if (shouldBeFullScreen)|NL|                r = usingNativeTitleBar ? XWindowSystem::getInstance()->getWindowBounds (windowH, parentWindow)|NL|                                        : Desktop::getInstance().getDisplays().getDisplayForRect (lynxPeerBoundsForLookup (bounds))->userArea;")
     elseif(file MATCHES "juce_Displays.cpp$")
         lynx_juce_fix("monitors that touch no other" "LYNX patch (issue #45): a monitor that touches"
             "        // All of the nodes should have a parent|NL|        jassert (node.parent != nullptr);|NL|"
             "        // LYNX patch (issue #45): a monitor that touches no other one keeps its own place (physical / scale)|NL|        if (node.parent == nullptr)|NL|            node.logicalArea = node.display->totalArea.toDouble() / node.display->scale;|NL|")
+        lynx_juce_fix("a peer's bounds looked up at the UI scale (fix 680): the lookup" "LYNX patch (round 192b, fix 680): bounds of a peer"
+            "const Displays::Display* Displays::getDisplayForRect (Rectangle<int> rect, bool isPhysical) const noexcept|NL|{"
+            "// LYNX patch (round 192b, fix 680): bounds of a peer (points times the global scale) as the displays' areas have them|NL|// (points). LYNX_FIX680=0 = as JUCE had it (cmake/LynxPatchJuce.cmake)|NL|static float lynxPeerScale()|NL|{|NL|   #if JUCE_LINUX || JUCE_BSD|NL|    static const bool on = SystemStats::getEnvironmentVariable (\"LYNX_FIX680\", {}) != \"0\";|NL|    return on ? Desktop::getInstance().getGlobalScaleFactor() : 1.0f;|NL|   #else|NL|    return 1.0f;|NL|   #endif|NL|}|NL||NL|Rectangle<int> lynxPeerBoundsForLookup (Rectangle<int> rect)|NL|{|NL|    const auto scale = lynxPeerScale();|NL|    return approximatelyEqual (scale, 1.0f) ? rect : (rect.toFloat() / scale).getSmallestIntegerContainer();|NL|}|NL||NL|const Displays::Display* Displays::getDisplayForRect (Rectangle<int> rect, bool isPhysical) const noexcept|NL|{")
+        lynx_juce_fix("a peer's bounds looked up at the UI scale (fix 680): a rectangle" "getDisplayForRect (lynxPeerBoundsForLookup"
+            "getDisplayForRect (rect.toNearestInt(), false);"
+            "getDisplayForRect (lynxPeerBoundsForLookup (rect.toNearestInt()), false); // LYNX patch (fix 680)")
+        lynx_juce_fix("a peer's bounds looked up at the UI scale (fix 680): a point" "getDisplayForPoint ((point.toFloat() / lynxPeerScale())"
+            "getDisplayForPoint (point.roundToInt(), false);"
+            "getDisplayForPoint ((point.toFloat() / lynxPeerScale()).roundToInt(), false); // LYNX patch (fix 680)")
     elseif(file MATCHES "juce_XWindowSystem_linux.cpp$")
         lynx_juce_fix("X11 icon: one BitmapData for the _NET_WM_ICON pixels (fix 397)" "LYNX patch (fix 397, round 190zy-C): _NET_WM_ICON"
             "    for (int y = 0; y < newIcon.getHeight(); ++y)|NL|        for (int x = 0; x < newIcon.getWidth(); ++x)|NL|            data[index++] = (unsigned long) newIcon.getPixelAt (x, y).getARGB();|NL|"

@@ -13,7 +13,7 @@
     //  G. (Linux) a drag out of LYNX finds the other program's window under the pointer, at any UI scale of LYNX.
     //  I. a part of an instrument's page painted alone (what a turned knob asks for) is the same picture as in the whole page.
     //  J. a level moved in one window is followed by the others (Playlist headers, mixer rows, Simple, Clip-launch) while the
-    //     mouse is still down.
+    //     mouse is still down; an automation clip's MIN / MAX too.
     //  K. (Linux) a page's base picture is made and checked by the message loop, not inside the page's second paint, and the
     //     page looks the same with it.
     //  H. Linux with LYNX_DOCKED_PLUGINS=1, with the X server's mouse (XTEST): LYNX Tune docked in the main window of a
@@ -299,12 +299,17 @@
             engine.dispatchPendingMessages();
             const auto rowsBefore = mixerrows::shown;
             const juce::ScopeGuard rowsBack { [rowsBefore] { mixerrows::shown = rowsBefore; } };
-            const auto follows = [&] (const juce::String& name, SlowHost191p::Screen& screen, bool rows) {
+            const auto follows = [&] (const juce::String& name, SlowHost191p::Screen& screen, bool rows, bool ranges = false) {
                 const auto before = anew (screen);
                 // (as the Mixer's fader and pan knob do at each mouse move: only levels, no change of the song until the release)
                 for (int i = 1; i <= 5; ++i)
                 {
-                    engine.editLevels ([i, master = rows] (Song& so) {
+                    engine.editLevels ([i, master = rows, ranges] (Song& so) {
+                        if (ranges) // (the Channel rack's MIN knob of an automation clip)
+                        {
+                            so.automations.back().rangeMin = 0.1f * (float) i;
+                            return;
+                        }
                         so.mixer[master ? 0 : 1].volume = 0.8f - 0.1f * (float) i;
                         if (! master)
                             so.mixer[2].pan = -0.15f * (float) i;
@@ -339,21 +344,51 @@
                         check ("J the Master's row shows", view != nullptr && view->isVisible() && ! view->insertsShown().empty() && view->insertsShown().front() == 0);
                     follows (rows ? "the mixer rows under the tracks" : "the track headers", screen, rows);
                 }
+                engine.editSong ([] (Song& so) {
+                    Automation a;
+                    a.name = "Ramp";
+                    a.target = { AutomationTargetKind::mixerVolume, 1, 0, 0 };
+                    AutomationPoint from, to;
+                    from.tick = 0;
+                    from.value = 0.0f;
+                    to.tick = 16 * ppq;
+                    to.value = 1.0f;
+                    a.points = { from, to };
+                    so.automations.push_back (a);
+                    Clip clip;
+                    clip.kind = ClipKind::automation;
+                    clip.automation = (int) so.automations.size() - 1;
+                    clip.track = 5;
+                    clip.length = 16 * ppq;
+                    so.playlist.push_back (clip);
+                });
+                pump (engine, 400);
+                follows ("the Playlist's automation clip", screen, false, true);
+                engine.editSong ([] (Song& so) {
+                    so.playlist.pop_back();
+                    so.automations.pop_back();
+                });
+                pump (engine, 200);
                 mixerrows::shown = false;
             }
             if (nativechild::dockingEnabled()) // (its panels are native windows, which `Screen` does not see; the same code paints them)
-                log << "J skipped for the Simple and Clip-launch layouts: the panels are docked here\n";
+                log << "J skipped for the main window's layouts: the panels are docked here\n";
             else
             {
                 MainComponent ui (engine, false);
                 ui.setSize (1400, 850);
                 SlowHost191p::Screen screen (ui, { 0, 0, 1400, 850 });
-                for (const auto& [name, style] : { std::pair<const char*, layoutstyle::Style> { "the Simple layout", layoutstyle::Style::simple }, { "the Clip-launch layout", layoutstyle::Style::clipLaunch } })
+                for (const auto& [name, style, rows] : { std::tuple<const char*, layoutstyle::Style, bool> { "the main window's track headers", layoutstyle::Style::pattern, false },
+                                                         { "the main window's mixer rows", layoutstyle::Style::pattern, true }, { "the Simple layout", layoutstyle::Style::simple, false },
+                                                         { "the Clip-launch layout", layoutstyle::Style::clipLaunch, false } })
                 {
                     ui.setLayoutStyle (style);
+                    mixerrows::shown = rows;
                     ui.selectTabForSnapshot (2);
+                    ui.getPlaylistForSnapshot().trackHeaderLayoutChanged();
+                    ui.getPlaylistForSnapshot().refreshViewOptions();
                     pump (engine, 500);
-                    follows (name, screen, false);
+                    follows (name, screen, rows);
                 }
                 ui.setLayoutStyle (layoutstyle::Style::pattern);
             }

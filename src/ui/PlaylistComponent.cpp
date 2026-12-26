@@ -19482,6 +19482,16 @@ void PlaylistComponent::scrollBarMoved (juce::ScrollBar* bar, double start)
 // stood still until then. Only the rows whose insert moved are painted again.
 void PlaylistComponent::followLevels (bool paint)
 {
+    // (the Channel rack's MIN / MAX knobs move an automation clip's line)
+    const auto& automations = engine.getSong().automations;
+    const auto rangesKnown = rangesShown.size() == automations.size();
+    rangesShown.resize (automations.size());
+    for (std::size_t i = 0; i < automations.size(); ++i)
+        if (const std::array<float, 2> now { automations[i].rangeMin, automations[i].rangeMax }; std::exchange (rangesShown[i], now) != now && paint && rangesKnown)
+            for (int c = 0; c < (int) engine.getSong().playlist.size(); ++c)
+                if (const auto& clip = engine.getSong().playlist[(std::size_t) c]; clip.kind == ClipKind::automation && clip.automation == (int) i)
+                    repaint (clipBounds (c).getIntersection (gridArea()));
+
     const auto& mixer = engine.getSong().mixer;
     const auto known = levelsShown.size() == mixer.size();
     levelsShown.resize (mixer.size());

@@ -778,8 +778,7 @@ void TweakReadout::setContent (const juce::String& newName, const juce::String& 
         return;
     if (newName == name && newValue != value)
     {
-        changedMs = juce::Time::getMillisecondCounterHiRes();
-        startTimer (950);
+        startTimer (900); // (lit while it runs)
     }
     name = newName;
     value = newValue;
@@ -804,7 +803,7 @@ void TweakReadout::paint (juce::Graphics& g)
                  name.isNotEmpty() ? colour::automation : colour::textDisabled);
     r.removeFromLeft (6.0f);
 
-    const auto fresh = juce::Time::getMillisecondCounterHiRes() - changedMs < 900.0;
+    const auto fresh = isTimerRunning(); // (round 192b: a clock of its own said "over" 50 ms before the repaint came)
     if (name.isNotEmpty() && value.isNotEmpty())
     {
         const juce::Font valueFont (font (type::small, true));

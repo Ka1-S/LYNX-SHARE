@@ -126,7 +126,7 @@
                     host.addToDesktop (juce::ComponentPeer::windowIsTemporary);
                     host.setVisible (true);
                     juce::Component header;
-                    header.setBounds (40, 200, 300, 60);
+                    header.setBounds (40, 20, 300, 60); // (round 192b: high enough that the menu fits below it at a UI scale of 200 % too)
                     host.addAndMakeVisible (header);
                     settle (200);
                     juce::PopupMenu menu;

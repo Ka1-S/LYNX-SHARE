@@ -27,6 +27,7 @@
 #include "engine/AudioEngine.h"
 #include "engine/SampleLibrary.h"
 #include "ui/I18n.h"
+#include "ui/TextCache.h"
 #include "ui/Theme.h"
 #include "ui/ValueControl.h"
 
@@ -1957,7 +1958,7 @@ public:
         if (const auto area = emptyTextArea(); ! area.isEmpty())
         {
             g.setFont (theme::font (theme::type::body));
-            g.drawFittedText (tr ("This kit has no samples yet. Drop a sample on a pad to load it."), area, juce::Justification::centred, 3, 1.0f);
+            lynx::textcache::drawFittedText (g, tr ("This kit has no samples yet. Drop a sample on a pad to load it."), area, juce::Justification::centred, 3, 1.0f);
         }
     }
 
