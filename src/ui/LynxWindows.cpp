@@ -5,9 +5,10 @@
 #include <juce_events/juce_events.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <filesystem>
-#include <fstream>
 
+#include "core/Utf8Path.h"
 #include "platform/CrashGuard.h"
 #include "platform/Paths.h"
 #include "engine/SafeParse.h"
@@ -239,24 +240,17 @@ void writeEntry (const Entry& e)
         // (round 192b: whole and in place when this returns, the other windows read it on the message that follows, but not
         // synced to the disk: it says nothing once this process is gone, and the sync held the message thread at every start
         // and every change of the project. A torn file after a power cut has no pid and is passed over, see others())
-        const auto path = [] (const juce::File& f) {
-           #if JUCE_WINDOWS
-            return std::filesystem::path (f.getFullPathName().toWideCharPointer());
-           #else
-            return std::filesystem::path (f.getFullPathName().toStdString());
-           #endif
-        };
-        const auto to = path (entryFile (e.pid)), part = path (dir.getChildFile ("." + juce::String (e.pid) + ".tmp"));
+        const auto part = dir.getChildFile ("." + juce::String (e.pid) + ".tmp").getFullPathName().toStdString();
         const auto text = juce::JSON::toString (toVar (e)).toStdString();
+        auto* out = upath::openFile (part, "wb");
+        auto written = out != nullptr && std::fwrite (text.data(), 1, text.size(), out) == text.size();
+        written = out != nullptr && std::fclose (out) == 0 && written;
         std::error_code error;
-        std::ofstream out (part, std::ios::binary | std::ios::trunc);
-        out.write (text.data(), (std::streamsize) text.size());
-        out.close();
-        if (! out.fail())
-            std::filesystem::rename (part, to, error);
-        if (out.fail() || error)
+        if (written)
+            std::filesystem::rename (upath::fromUtf8 (part), upath::fromUtf8 (entryFile (e.pid).getFullPathName().toStdString()), error);
+        if (! written || error)
         {
-            std::filesystem::remove (part, error);
+            std::filesystem::remove (upath::fromUtf8 (part), error);
             safewrite::replaceWithText (entryFile (e.pid), juce::String::fromUTF8 (text.data(), (int) text.size())); // (as before)
         }
     }
