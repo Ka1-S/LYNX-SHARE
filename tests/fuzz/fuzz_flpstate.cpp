@@ -4,6 +4,7 @@
 #include "FuzzCommon.h"
 
 #include "core/FlEffects.h"
+#include "core/Slicex.h"
 #include "flp/Flp.h"
 
 #include <cstring>
@@ -43,6 +44,8 @@ extern "C" int LLVMFuzzerTestOneInput (const std::uint8_t* data, std::size_t siz
     {
         FlpImportReport report;
         (void) importFlp (project, fuzz::noFiles (&report));
+        if (fuzz::isSampler (name))
+            (void) importFlp (project, fuzz::samplesExist (&report));
     }
     catch (const std::exception&)
     {
@@ -54,5 +57,7 @@ extern "C" int LLVMFuzzerTestOneInput (const std::uint8_t* data, std::size_t siz
     catch (const std::exception&)
     {
     }
+    if (name == "Slicex") // (the channel keeps the bytes; its engine reads them when the project plays)
+        (void) slicex::parse (state);
     return 0;
 }

@@ -2,11 +2,15 @@
 // numbers; before, `raw - low end` ran past int in 22 readers (found by fuzz_flpstate). scripts/state-damage.sh does the same
 // with more values, and the sanitizer run of this suite reports an overflow here. The states are LYNX's own defaults.
 
+#include "core/DrumSynthLive.h"
 #include "core/FruityDance.h"
+#include "core/FruityDelayBank.h"
+#include "core/FruitySlicer.h"
 #include "core/LmmsImport.h"
 #include "core/EmphasisFx.h"
 #include "core/Scratcher.h"
 #include "core/SoundFont.h"
+#include "core/StateWords.h"
 namespace c192d
 {
 inline void putWord (std::vector<std::uint8_t>& d, std::size_t at, std::uint32_t w)
@@ -220,4 +224,40 @@ TEST (states192d_a_damaged_old_mixer_preset_level_stays_an_int)
     constexpr auto low = std::numeric_limits<std::int32_t>::min(), high = std::numeric_limits<std::int32_t>::max();
     for (const std::uint32_t control : { 0x20001F60u, 0x20001F01u }) // (the track's level, a slot's mix)
         CHECK (level (control, 100) == 10000 && level (control, -64) == -6400 && level (control, high) == high && level (control, low) == low);
+}
+
+// The same rule for sums and conversions behind the first list: each value FL writes comes out as before, the ends of an int stay in it
+TEST (states192d_values_a_reader_works_out_stay_whole_numbers)
+{
+    using namespace lynx;
+    constexpr auto low = std::numeric_limits<std::int32_t>::min(), high = std::numeric_limits<std::int32_t>::max();
+    CHECK (plusWithin (60, 48) == 108 && plusWithin (high, 48) == high && plusWithin (low, -1) == low && plusWithin (-1, 1) == 0);
+    CHECK (wholeOf (2.9) == 2 && wholeOf (-2.9f) == -2 && wholeOf<std::int64_t> (3.0e10) == 30'000'000'000);
+    CHECK (wholeOf (1.0e30) == low && wholeOf (-1.0e30) == low && wholeOf<std::int64_t> (1.0e30) == std::numeric_limits<std::int64_t>::min()); // (as x86 gave it)
+
+    const auto delay = [] (std::int32_t stored) { // Fruity Delay Bank, version 15: a time counts tenfold
+        auto d = c192d::state ({ 15 }, 800);
+        c192d::putWord (d, 4 + 4 * 12, (std::uint32_t) stored);
+        const auto s = fldbank::parse (d);
+        CHECK (s.has_value());
+        return s ? s->p[12] : -1;
+    };
+    CHECK (delay (96) == 960 && delay (0) == 0 && delay (high) == 2'000'000'000 && delay (low) == -2'000'000'000);
+
+    const auto morph = [] (std::int32_t stored) { // Fruity DrumSynth Live, a kit of 24 patches: patch 1's morph target moves by 48
+        auto d = c192d::state ({ 1, 12 }, 8 + 0x240 + 24 * 38 * 4);
+        c192d::putWord (d, 8 + 0x240 + 34 * 4, (std::uint32_t) stored);
+        const auto p = drumSynthLiveParams (d);
+        CHECK (p.has_value());
+        return p ? p->at (34) : -1.0f;
+    };
+    CHECK (morph (3) == 51.0f && morph (high) == (float) high && morph (low) == (float) (low + 48));
+
+    const auto method = [] (std::int32_t version, std::int32_t stored) { // Fruity Slicer: version 15 renumbered the stretching method
+        auto d = c192d::state ({ version, 0, 0, 0, 0, stored }, 80);
+        const auto s = fslicer::parse (d);
+        CHECK (s.has_value());
+        return s ? s->method : -1;
+    };
+    CHECK (method (14, 1) == 1 && method (14, 2) == 4 && method (15, 2) == 2 && method (14, high) == high);
 }
