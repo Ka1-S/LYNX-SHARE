@@ -260,12 +260,14 @@ inline void toxicMotion (juce::Graphics& g, const Motion& m)
         bloom (g, c, s.getHeight() * 0.5f, m.p.accent, 0.25f * pulse);
     }
     drawTrefoil (g, c, r, m.p.accent.interpolatedWith (Colours::white, 0.15f * pulse), 0.85f);
+    const auto shrink = juce::jlimit (0.5f, 1.0f, s.getHeight() / 70.0f); // (round 192b: no larger than the emblem's own rings)
     for (const auto& b : m.motes) // bubbles
     {
+        const auto size = b.size * shrink;
         g.setColour (m.p.accent.withAlpha (0.55f));
-        g.drawEllipse (Rectangle<float> (b.size, b.size).withCentre ({ b.x, b.y }), 1.0f);
+        g.drawEllipse (Rectangle<float> (size, size).withCentre ({ b.x, b.y }), 1.0f);
         g.setColour (Colours::white.withAlpha (0.4f));
-        g.fillEllipse (Rectangle<float> (b.size * 0.3f, b.size * 0.3f).withCentre ({ b.x - b.size * 0.15f, b.y - b.size * 0.15f }));
+        g.fillEllipse (Rectangle<float> (size * 0.3f, size * 0.3f).withCentre ({ b.x - size * 0.15f, b.y - size * 0.15f }));
     }
 }
 

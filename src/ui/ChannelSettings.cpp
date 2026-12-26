@@ -2292,7 +2292,15 @@ public:
                 const auto left = (item.style & plugui::alignLeft) != 0;
                 const auto x0 = left ? r.getX() : r.getRight() - juce::jmin (w, r.getWidth());
                 if (pageArt == skin::Art::toxic)
-                    return { x0 - r.getHeight() * 1.5f, r.getY() - r.getHeight() * 0.15f, r.getHeight() * 1.3f, r.getHeight() * 1.3f };
+                {
+                    // (round 192b: in the room between the section on its left and the name. It lay over the Glide TIME knob)
+                    auto from = 0.0f;
+                    for (const auto& other : layout->items)
+                        if (const auto o = layoutRect (other); other.type == plugui::Item::section && o.getRight() <= r.getX() && o.getY() < r.getBottom() && o.getBottom() > r.getY())
+                            from = juce::jmax (from, o.getRight());
+                    const auto side = juce::jmin (r.getHeight() * 1.3f, x0 - from - 4.0f * f);
+                    return juce::Rectangle<float> (side, side).withCentre ({ (from + x0) * 0.5f, r.getCentreY() });
+                }
                 return { left ? x0 + w + 12.0f : x0 - r.getHeight() * 2.6f - 12.0f, r.getY() - r.getHeight() * 0.1f, r.getHeight() * 2.6f, r.getHeight() * 1.2f };
             }
         return {};
