@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pictures of the real LYNX window with Helix's new page open (round 192c).
 
-Starts LYNX --demo with LYNX_HELIX_PAGE=1, a private profile and a window of a given size, puts Helix on the first channel,
+Starts LYNX --demo, a private profile and a window of a given size, puts Helix on the first channel,
 opens its window in every layout and copies the screen: what a user sees, not what LYNX draws into a picture. The page is
 driven through the Remote Control operations of --demo (docs/DEMO_MODE.md); no keyboard or mouse input is sent.
 
@@ -88,7 +88,7 @@ def run(app, out, size, layout):
     width, height = (int(n) for n in size.split("x"))
     (settings / "main-window.txt").write_text(f"0 0 {width} {height}")
     disc = settings / "control/connection.json"
-    env = {**os.environ, "LYNX_PROFILE_DIR": str(prof), "LYNX_TEST_MODE": "1", "LYNX_HELIX_PAGE": "1", "LYNX_CONTROL_DISCOVERY": str(disc)}
+    env = {**os.environ, "LYNX_PROFILE_DIR": str(prof), "LYNX_TEST_MODE": "1", "LYNX_CONTROL_DISCOVERY": str(disc)}
     with open(out / f"lynx-{size}-{layout}.out", "wb") as log:
         proc = subprocess.Popen([app, "--demo"], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, cwd=str(out))
         try:
@@ -135,11 +135,20 @@ def run(app, out, size, layout):
             grab(out / f"{size}-{layout}-screen.png")
             page = client.call("ui.find", {"target": f"helixpick.{PAGE}"})
             print(size, layout, "Helix's page:", page["control"].get("screen") if page["found"] else "not there")
-            if layout != "pattern" or not page["found"]:
+            if not page["found"]:
                 return
-            for name, clicks in (("more", (MORE, MORE + 6, MORE + 8)), ("granular", (SOURCE + 6,)), ("effects", (PAGE + 1,)), ("modulation", (PAGE + 2,))):
+            # the page's own preset arrow, twice: Reese Bend, whose macros have names
+            for _ in range(2):
+                client.call("ui.click", {"target": "helixpreset.next"})
+                time.sleep(1.2)
+            grab(out / f"{size}-{layout}-preset-screen.png")
+            if layout != "pattern":
+                return
+            for name, clicks in (("off-source", (SOURCE + 2,)), ("more", (SOURCE, MORE, MORE + 6, MORE + 8)), ("sub", (SOURCE + 3,)), ("granular", (SOURCE + 6,)),
+                                 ("effects", (PAGE + 1,)), ("modulation", (PAGE + 2,))):
                 for key in clicks:
-                    client.call("ui.click", {"target": f"helixpick.{key}"})
+                    if client.call("ui.find", {"target": f"helixpick.{key}"})["found"]:  # (a section that is at work has no link)
+                        client.call("ui.click", {"target": f"helixpick.{key}"})
                     time.sleep(0.4)
                 time.sleep(0.8)
                 grab(out / f"{size}-{layout}-{name}-screen.png")
