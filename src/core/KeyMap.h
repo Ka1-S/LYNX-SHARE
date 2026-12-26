@@ -6,7 +6,7 @@
 //
 // Typing piano: while it is on, the unmodified keys of the piano layout play notes and win over any
 // shortcut bound to them; other plain printable keys only work for actions marked `whilePiano`.
-// Modified chords (Ctrl/Alt), F-keys and the non-printable keys (Space, Enter, arrows, Delete...)
+// Modified chords (Ctrl/Alt, and Shift: issue #551), F-keys and the non-printable keys (Space, Enter, arrows, Delete...)
 // always work.
 
 #include "core/ModifierMap.h"
@@ -74,7 +74,7 @@ struct Action
     const char* description; // English, translated by the UI
     Context context;
     std::vector<Chord> defaults;
-    bool whilePiano = false; // a plain printable key that keeps working while the typing piano is on
+    bool whilePiano = false; // a plain printable key that keeps working while the typing piano is on (with Shift it always does)
     // the focused panel takes the key before the typing piano plays it (FL 2026's Playlist 7 / 8 / 9: its KeyDown pitches or
     // reverses the selected clips and consumes the key, with the typing keyboard on too; live check and REA round 190so)
     bool beforePiano = false;

@@ -5419,14 +5419,15 @@ void PianoRollComponent::runOperation (const std::function<std::vector<int> (Pat
     sortNotes();
 }
 
-// FL's "Discard lengths" (Shift+D, round 190tc, live check raw/d1 / d5): the selected notes — every note of the channel when
-// none is selected — become notes of no length (FL's pills, core/NoLength.h); one undo step, the selection kept
+// FL's "Discard lengths" (Shift+D, round 190tc, live check raw/d1 / d5; issue #551): the selected notes — every note of the
+// channel when none is selected — get the snap's length, or none (FL's pills, core/NoLength.h) with the snap off; one undo
+// step, the selection kept
 void PianoRollComponent::discardLengths()
 {
-    runOperation ([] (Pattern& p, const std::vector<int>& t) {
+    runOperation ([snap = gridTicks()] (Pattern& p, const std::vector<int>& t) {
         for (const auto i : t)
             if (i >= 0 && i < (int) p.notes.size())
-                nolength::make (p.notes[(std::size_t) i]);
+                nolength::discard (p.notes[(std::size_t) i], snap);
         return t;
     });
 }

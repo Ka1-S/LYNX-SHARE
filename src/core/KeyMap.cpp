@@ -1720,7 +1720,7 @@ std::string KeyMap::findUserBound (const Chord& c, Context focus, bool typingPia
     if (playsNote (c, typingPiano))
         return {};
 
-    const auto plainPrintable = c.isPrintable() && (c.mods & (ctrl | alt)) == 0;
+    const auto plainPrintable = c.isPrintable() && (c.mods & (ctrl | alt | shift)) == 0; // (issue #551: Shift + a letter plays no note)
     const auto& list = actions();
     const Action* globalMatch = nullptr;
 
@@ -1776,7 +1776,7 @@ std::string KeyMap::find (const Chord& c, Context focus, bool typingPiano) const
     if (playsNote (c, typingPiano))
         return {};
 
-    const auto plainPrintable = c.isPrintable() && (c.mods & (ctrl | alt)) == 0;
+    const auto plainPrintable = c.isPrintable() && (c.mods & (ctrl | alt | shift)) == 0; // (issue #551: Shift + a letter plays no note)
     const auto& list = actions();
     const Action* globalMatch = nullptr;
 

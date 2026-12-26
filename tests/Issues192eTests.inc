@@ -1,6 +1,8 @@
 // Round 192e (reported issues for 0.1.36)
 
 #include "core/AraBeat.h"
+#include "core/KeyMap.h"
+#include "core/NoLength.h"
 
 // Issue #556: the ARA heartbeat keeps out of the plugins while their GUI thread may wait for the message thread
 TEST (issue556_ara_heartbeat_gate)
@@ -49,4 +51,16 @@ TEST (issue551_shift_letters_with_the_typing_keyboard)
     CHECK (own.find ({ 'J', shift }, Context::pianoRoll, true) == "edit.undo");
     // plain letters stay the typing keyboard's
     CHECK (map.find ({ 'D', none }, Context::pianoRoll, true).empty() && map.find ({ 'P', none }, Context::pianoRoll, true).empty());
+}
+
+// Issue #551, the second half: FL's Discard lengths gives the notes the snap's length, and none only with the snap off
+TEST (issue551_discard_lengths_law)
+{
+    using namespace lynx;
+    Note a;
+    a.length = 3 * ticksPerStep;
+    CHECK (nolength::discard (a, ticksPerStep) && a.length == ticksPerStep && ! nolength::is (a));
+    CHECK (nolength::discard (a, ppq / 3) && a.length == ppq / 3 && ! nolength::discard (a, ppq / 3)); // (a shorter note grows)
+    CHECK (nolength::discard (a, 1) && nolength::is (a) && ! nolength::discard (a, 1));
+    CHECK (nolength::discard (a, ticksPerStep) && ! nolength::is (a) && a.length == ticksPerStep); // (a pill gets it too)
 }

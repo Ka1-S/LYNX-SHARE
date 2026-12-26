@@ -1,7 +1,8 @@
 #pragma once
 
 // FL's notes of no length (round 190tc; QUEUE-0.1.33 items 5, 18, 24, 59). An .flp note of length 0 — a Channel rack
-// step, a step drawn in the Piano roll, a note FL's "Discard lengths" (Shift+D) made — is a note of its own kind in FL:
+// step, a step drawn in the Piano roll, a note FL's "Discard lengths" (Shift+D) made with the snap off — is a note of its
+// own kind in FL:
 //  - FL 2026 draws every one of them in the Piano roll as a pill 7 px wide at any zoom, centred on its start, with no
 //    name (syn272.flp, community_190ri raw/sy1.png; slide notes of no length: core/StepSlide.h, issue #272);
 //  - FL plays it by its channel's kind, and never ends it at a length of its own:
@@ -24,7 +25,7 @@ namespace lynx::nolength
 // the note has no length (FL's length 0)
 inline bool is (const Note& n) noexcept { return n.heldStep() || stepslide::is (n); }
 
-// FL's "Discard lengths" on one note: it keeps its start, key and the rest; true when it changed
+// the note loses its length: it keeps its start, key and the rest; true when it changed
 inline bool make (Note& n) noexcept
 {
     if (is (n))
@@ -37,6 +38,18 @@ inline bool make (Note& n) noexcept
         n.length = ticksPerStep;
     }
     return true;
+}
+
+// FL's "Discard lengths" (Shift+D) on one note (issue #551, round 192e, REA_rodada192e §1): the note gets the snap's length,
+// a shorter one grows to it; with the snap off (1 tick) it gets none. True when it changed.
+inline bool discard (Note& n, std::int64_t snapTicks) noexcept
+{
+    if (snapTicks <= 1)
+        return make (n);
+    const auto changed = is (n) || n.length != snapTicks;
+    n.held = false;
+    n.length = snapTicks;
+    return changed;
 }
 
 // Issue #531 (round 191j): FL's Note properties call a note of no length "Infinite": its Duration wheel turned down to 0
