@@ -3040,12 +3040,6 @@ public:
             quit();
             return;
         }
-        if (args.contains ("--pagecost192c")) // MEASURING ONLY
-        {
-            pageCost192c (juce::File (args[args.indexOf ("--pagecost192c") + 1].unquoted()));
-            quit();
-            return;
-        }
         if (args.contains ("--round192ctest")) // round 192c: the faults of Helix's page (src/Round192cCheck.inc)
         {
             juce::String log, result;

@@ -388,7 +388,7 @@
     // the loop turned for `ms` with `c` in a real window: frames / s, area / s, instructions / s
     struct LoopFigures190zy
     {
-        double fps = -1.0, area = -1.0, instr = -1.0, cpu = -1.0;
+        double fps = -1.0, area = -1.0, instr = -1.0;
     };
     static LoopFigures190zy benchLoop190zy (juce::Component& c, int ms, lynx::AudioEngine* playing)
     {
@@ -485,14 +485,7 @@
         host.counting = true;
         const auto i0 = counter.now();
         const auto t0 = juce::Time::getMillisecondCounterHiRes();
-        const auto cpuNow = [] {
-            timespec t {};
-            clock_gettime (CLOCK_THREAD_CPUTIME_ID, &t);
-            return (double) t.tv_sec * 1000.0 + (double) t.tv_nsec / 1.0e6;
-        };
-        const auto c0 = cpuNow();
         pump (ms);
-        f.cpu = (cpuNow() - c0) / ((juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0);
         const auto seconds = (juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0;
         const auto i1 = counter.now();
         host.counting = false;
