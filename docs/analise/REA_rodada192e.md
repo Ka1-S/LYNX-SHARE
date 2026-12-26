@@ -113,9 +113,11 @@ LYNX (Pattern and Simple layouts, from 0.1.36):
 - The Playlist: `PlaylistComponent::positionToTimeSelection`, on release and after Ctrl+B. Before, the song position stayed where it
   was, except after a double-click drag and Ctrl+Left / Right.
 - Recording in Song mode: as in 0.1.35.1. The selection can be drawn and moved; behind the position it loops at once, ahead of it when
-  playback gets there. FL's code moves the position to the start in the second case as well: not taken over, as it was never seen
-  live. New: each pass of an audio take lies where the selection was when it was heard (`takes::movedLoopPasses`); before, all lay
-  at its last place.
+  playback gets there. New: each pass of an audio take lies where the selection was when it was heard (`takes::movedLoopPasses`);
+  before, all lay at its last place.
+- Two differences from FL while recording, left open because FL's side is from its code and was never seen live (fact 28): FL takes
+  the position to a selection ahead of it at once, LYNX plays on until it gets there; FL starts no selection with Ctrl+left or the
+  Select tool, LYNX does.
 - The Playlist's right-button drag leaves Pattern mode on (before: it switched to Song mode).
 - The Clip-launch layout keeps what it had: its time selection does not play, and another pattern clears it.
 
