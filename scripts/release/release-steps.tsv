@@ -89,9 +89,9 @@ site-deploy	local	Site deployed	Deploy site	publishing, with a secret
 release-published	local	Release published with its files	GitHub release published	publishing
 appimage-update	local	AppImage update file	publish-appimage-update.sh	publishing, with a secret
 updater-ci	updater-windows.yml|0.1.34 -> this commit -> failed installer -> Go back (windows-latest)|Install path	Updater on Windows: update, failed installer, Go back	In-app updater: after publishing	dispatch updater-windows.yml on a branch at this commit (its build has a test key and refuses a tag)
-updater-real	local	In-app updater from the published release	In-app updater: after publishing	real installs, after publishing
-updater-0133	local	0.1.33 users are offered the version	**0.1.33 users too**	real installs, after publishing
-updater-signature	local	Updater's signature line	In-app updater signature	real installs, after publishing
+updater-real	local	In-app updater from the published release	In-app updater: after publishing	dispatch updater-candidate.yml: before publishing with the draft's signed files, after it with public_list
+updater-0133	local	0.1.33 users are offered the version	**0.1.33 users too**	updater-candidate.yml with v0.1.33-alpha in "from" (Windows); the AppImage by hand
+updater-signature	local	Updater's signature line	In-app updater signature	in updater-candidate.yml's update.log ("signature ok")
 store	local	Store package handed over	Store msix built	owner
 replies	local	GitHub replies	Post pending GitHub replies	writing
 memory	local	Notes updated	Update memory	writing
