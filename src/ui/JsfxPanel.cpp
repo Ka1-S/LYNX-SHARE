@@ -267,7 +267,7 @@ private:
     std::vector<bool> visible;
     int pdcShown = -1;
     static constexpr int minimumWidth = 300, tabWidth = 70;
-    std::unique_ptr<JsfxDisplay> display; // (nullptr: the script has none, or it did not compile)
+    JsfxDisplay::Ptr display; // (nullptr: the script has none, or it did not compile)
     juce::TextButton displayTab, slidersTab;
     bool displayShown = false, modeShown = false;
     juce::Point<int> displayArea, slidersArea; // below the header; 0: not shown yet

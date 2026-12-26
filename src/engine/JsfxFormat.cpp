@@ -125,7 +125,13 @@ bool policyAllows (intptr_t userdata, const char* path)
 {
     if (path == nullptr)
         return false;
+    if (const auto& hook = jsfx::fileHookForTest())
+        hook();
     const auto asked = juce::File (fromUtf8 (path));
+    // (a pipe or a device can keep who opens it waiting for ever)
+    std::error_code ec;
+    if (const auto kind = std::filesystem::status (upath::fromUtf8 (path), ec); std::filesystem::exists (kind) && ! std::filesystem::is_regular_file (kind) && ! std::filesystem::is_directory (kind))
+        return false;
     const auto file = canonical (asked);
     {
         const std::scoped_lock lock (policyLock());
@@ -544,7 +550,7 @@ public:
 
     // --- what the panel and the tests read ---------------------------------------------------------------------------
     const juce::PluginDescription description;
-    std::unique_ptr<Log> log;
+    std::shared_ptr<Log> log; // (shared with keepAlive())
     ConfigPtr config;
     FxPtr fx;
     const std::uint64_t sourceHash;
@@ -871,6 +877,21 @@ juce::Point<int> displaySize (Instance& i)
 ysfx_s* effect (Instance& i) { return i.fx.get(); }
 void displayFrameDone (Instance& i, bool buttonDown) { i.displayFrameDone (buttonDown); }
 void displayClosed (Instance& i) { i.displayClosed(); }
+std::shared_ptr<void> keepAlive (Instance& i)
+{
+    struct Kept
+    {
+        std::shared_ptr<Log> log; // (goes after the script: its config names it)
+        FxPtr fx;
+    };
+    ysfx_add_ref (i.fx.get());
+    return std::make_shared<Kept> (Kept { i.log, FxPtr (i.fx.get()) });
+}
+std::function<void()>& fileHookForTest()
+{
+    static std::function<void()> hook;
+    return hook;
+}
 void allowDroppedFile (Instance& i, const juce::File& file)
 {
     const auto path = canonical (file);

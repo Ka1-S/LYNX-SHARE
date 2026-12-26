@@ -15,5 +15,6 @@ juce::String jsfxDisplayTest (const juce::File& folder); // "OK ..." or "ERROR .
 // LYNX_JSFX_SHOT_MODE=sweep: 100 % only, a quarter of a second each; =openings: no pictures, every script opened, switched to
 // its sliders and closed at random moments, three rounds, with the memory and the threads after each; =audio: no pictures, the
 // time of 128-sample blocks of the listed scripts together, on a thread of its own, without and with their displays.
+// =silent: the pictures without the test tone.
 juce::StringArray jsfxDisplayShots (const juce::File& list, const juce::File& folder);
 } // namespace lynx

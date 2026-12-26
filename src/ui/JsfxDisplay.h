@@ -8,6 +8,8 @@
 // - A menu (gfx_showmenu) blocks the script, as in REAPER, and nothing else.
 // - A script that loops for more than two seconds in @gfx is stopped (ysfx_lynx_stop_gfx); the sound goes on, and the
 //   display says so with a "Try again" button. Closing the window in the middle of a frame stops the frame too.
+// - A script that waits for ever (a file on a network drive that is gone) cannot be stopped: closing the window leaves its
+//   thread behind with the script it needs. It ends when the wait does; the window, the plugin and LYNX close without it.
 // - Sizes: gfx_w x gfx_h is the component's size, or that times the display's scale for a script that sets gfx_ext_retina.
 
 #include <atomic>
@@ -23,7 +25,10 @@ namespace jsfx { class Instance; }
 class JsfxDisplay : public juce::Component, public juce::FileDragAndDropTarget
 {
 public:
-    static std::unique_ptr<JsfxDisplay> make (jsfx::Instance& instance);
+    struct Closer { void operator() (JsfxDisplay* display) const; };
+    using Ptr = std::unique_ptr<JsfxDisplay, Closer>;
+    static Ptr make (jsfx::Instance& instance);
+    static int leftBehind(); // threads that still wait for a file after their display closed (tests)
 
     struct Status
     {
@@ -42,6 +47,8 @@ public:
     virtual void setTimeLimit (int milliseconds) = 0;
     // what the message loop would do now (tests that have none running)
     virtual void pumpForTest() = 0;
+    // the end of it (Closer): false when its thread is stuck, then this object must stay
+    virtual bool close() = 0;
     // a menu the script opened, answered without showing it (tests)
     std::function<int (const juce::String& spec)> menuForTest;
 };

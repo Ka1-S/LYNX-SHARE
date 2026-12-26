@@ -18,6 +18,7 @@
 //   port; FL's wrapper Output port).
 
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -112,6 +113,9 @@ void displayFrameDone (Instance& instance, bool buttonDown); // after each @gfx,
 void displayClosed (Instance& instance);                     // message thread
 // A file dropped on the display: this instance may read this one file until it closes. Not saved: after the project is
 // opened again the script is refused, as for any other file outside the JSFX folders
+// The script's code and memory, for a drawing thread that a file keeps waiting longer than the plugin exists
+std::shared_ptr<void> keepAlive (Instance& instance);
+std::function<void()>& fileHookForTest(); // called before each file a script opens ({}: nothing)
 void allowDroppedFile (Instance& instance, const juce::File& file);
 juce::String refusedFile (Instance& instance); // the last file the script asked for and may not open ("": none)
 

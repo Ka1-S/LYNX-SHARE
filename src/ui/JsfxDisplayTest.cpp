@@ -110,6 +110,16 @@ const char* greedyScript = R"(desc:LYNX test - pictures without end
 );
 )";
 
+// @gfx that waits for a file
+const char* waitingScript = R"(desc:LYNX test - waiting display
+@sample
+spl0 = 0.25; spl1 = spl0;
+@gfx 200 100
+h = file_open("waiting.txt");
+h > 0 ? file_close(h);
+frames += 1;
+)";
+
 struct Script
 {
     std::unique_ptr<juce::AudioPluginInstance> plugin;
@@ -377,6 +387,45 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
         }
     }
 
+    // 7b. a display that waits for ever, without computing: not stopped as an endless one, and nothing waits with it
+    {
+        const auto file = temp.getChildFile ("lynx_test_waiting.jsfx");
+        safewrite::replaceWithText (temp.getChildFile ("waiting.txt"), "1");
+        juce::WaitableEvent go (true);
+        std::atomic<int> waiting { 0 };
+        auto s = load (file, waitingScript);
+        jsfx::fileHookForTest() = [&] { ++waiting, go.wait(), --waiting; };
+        const juce::ScopeGuard back { [&] {
+            go.signal();
+            for (int i = 0; i < 1000 && JsfxDisplay::leftBehind() + waiting.load() > 0; ++i)
+                juce::Thread::sleep (5);
+            jsfx::fileHookForTest() = {};
+        } };
+        s.open();
+        s.display->setTimeLimit (100);
+        require (s.until ([&] { return waiting.load() == 1; }), "the display does not open its file");
+        const auto until = juce::Time::getMillisecondCounter() + 500;
+        s.until ([&] { return juce::Time::getMillisecondCounter() > until; });
+        require (! s.display->status().stopped, "a display that waits was stopped as an endless one");
+        const auto before = juce::Time::getMillisecondCounterHiRes();
+        s.close();
+        const auto closing = juce::Time::getMillisecondCounterHiRes() - before;
+        require (s.process (0.0f) == 0.25f, "the sound beside a waiting display");
+        juce::MemoryBlock state;
+        s.plugin->getStateInformation (state);
+        s.open(); // (again, while the first one still waits)
+        s.close();
+        s.plugin = nullptr;
+        const auto all = juce::Time::getMillisecondCounterHiRes() - before;
+        require (JsfxDisplay::leftBehind() == 2, juce::String (JsfxDisplay::leftBehind()) + " threads left behind, not 2");
+        require (closing < 4000.0 && all < 8000.0, "closing a waiting display took " + juce::String (closing, 0) + " / " + juce::String (all, 0) + " ms");
+        notes.add ("a waiting one closed in " + juce::String (closing, 0) + " ms");
+        go.signal();
+        for (int i = 0; i < 1000 && JsfxDisplay::leftBehind() > 0; ++i)
+            juce::Thread::sleep (5);
+        require (JsfxDisplay::leftBehind() == 0, "the threads left behind do not end");
+    }
+
     // 8. a display that does not compile costs the display only
     {
         auto s = load (temp.getChildFile ("lynx_test_broken.jsfx"), brokenScript);
@@ -568,7 +617,7 @@ juce::StringArray jsfxDisplayShots (const juce::File& list, const juce::File& fo
         lines.removeEmptyStrings();
         return mode == "audio" ? audioBeside (lines) : openings (lines);
     }
-    const auto sweep = mode == "sweep";
+    const auto sweep = mode == "sweep", silent = mode == "silent";
     for (int i = 1; i < lines.size(); ++i)
     {
         if (lines[i].trim().isEmpty())
@@ -589,7 +638,10 @@ juce::StringArray jsfxDisplayShots (const juce::File& list, const juce::File& fo
                 for (int b = 0; b < (sweep ? 25 : 100) && s.display != nullptr; ++b)
                 {
                     juce::AudioBuffer<float> buffer (2, 256);
-                    tone (buffer, phase);
+                    if (silent)
+                        buffer.clear();
+                    else
+                        tone (buffer, phase);
                     s.plugin->processBlock (buffer, midi);
                     midi.clear();
                     s.display->pumpForTest();

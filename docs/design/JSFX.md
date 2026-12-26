@@ -422,7 +422,9 @@ This replaces §5.6, which planned a timer on the message thread and SWELL.
   switch around every loop body, the other sections as before (`README-LYNX.md`). A frame that takes more than 2 s of its
   thread's processor time (the first one, which loads pictures: 20 s) is cut short, the display says so and offers "Try again";
   waiting for a slow disk or an open menu does not count. Closing the window waits 0.4 s for the frame,
-  then cuts it short. A single built-in function is not cut: those are finite.
+  then cuts it short. A script that waits for ever instead (a file on a network drive that is gone) cannot be cut short: its
+  thread stays behind with the script it needs, for as long as the wait lasts, and the window, the plugin and LYNX close
+  without it. A single built-in function is not cut: those are finite.
 - **Sliders moved on the display** (`slider_automate`, `sliderchange`) reach the parameters after each frame, also with no sound
   running; while a mouse button is down they are one gesture (one step to undo, one automation move).
 - **Files.** @gfx follows the same policy (§10, decision 1). A file the user drops on the display may be read by that one instance

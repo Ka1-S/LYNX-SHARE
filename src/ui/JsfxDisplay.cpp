@@ -164,23 +164,39 @@ public:
         startThread (juce::Thread::Priority::low);
     }
 
-    ~Display() override
+    bool close() override
     {
+        closed = true;
         stopTimer();
         signalThreadShouldExit();
         notify();
         menuDone.signal();
         wake.signal();
         // a frame in progress normally ends by itself; one that does not is cut short
-        if (! waitForThreadToExit (400))
+        auto ended = waitForThreadToExit (400);
+        if (! ended)
         {
             ysfx_lynx_stop_gfx (fx, true);
-            waitForThreadToExit (-1);
+            ended = waitForThreadToExit (1500);
         }
-        ysfx_lynx_stop_gfx (fx, false);
-        cancelPendingUpdate();
         jsfx::displayClosed (instance);
+        if (! ended)
+        {
+            const std::scoped_lock lock (orphanLock);
+            ended = finished;
+            orphan = ! finished;
+            if (orphan)
+                ++orphans;
+        }
+        if (ended)
+        {
+            waitForThreadToExit (-1); // (its last lines)
+            ysfx_lynx_stop_gfx (fx, false);
+        }
+        cancelPendingUpdate();
+        return ended;
     }
+    static inline std::atomic<int> orphans { 0 };
 
     Status status() const override
     {
@@ -355,6 +371,10 @@ private:
 
     jsfx::Instance& instance;
     ysfx_t* const fx;
+    const std::shared_ptr<void> kept = jsfx::keepAlive (instance);
+    bool closed = false; // (message thread)
+    std::mutex orphanLock; // the two below; the worker holds it while it uses `instance`
+    bool orphan = false, finished = false;
     juce::TextButton tryAgain;
 
     std::mutex inputLock; // the fields below, up to the next blank line
@@ -434,6 +454,8 @@ private:
     }
     void updateActive()
     {
+        if (closed)
+            return;
         const auto now = onScreen();
         if (now && ! isTimerRunning())
             startTimerHz (5);
@@ -528,6 +550,20 @@ private:
 
     // --- the worker ---------------------------------------------------------------------------------------------------
     void run() override
+    {
+        draw();
+        const std::scoped_lock lock (orphanLock);
+        finished = true;
+        if (! orphan)
+            return;
+        ysfx_lynx_stop_gfx (fx, false); // (the plugin may still be there, with a new display)
+        --orphans;
+        juce::MessageManager::callAsync ([this] {
+            waitForThreadToExit (-1); // (its last lines)
+            delete this;
+        });
+    }
+    void draw()
     {
         const juce::ScopedNoDenormals noDenormals;
         workerTime = std::make_unique<ThreadTime>();
@@ -651,7 +687,12 @@ private:
         drawing.store (false);
         drewFirst.store (true);
         ++frames;
-        jsfx::displayFrameDone (instance, at.buttons != 0);
+        {
+            const std::scoped_lock lock (orphanLock);
+            if (orphan)
+                return false;
+            jsfx::displayFrameDone (instance, at.buttons != 0);
+        }
         if (cutShort.load() && ! threadShouldExit())
         {
             stopped.store (true);
@@ -707,5 +748,13 @@ private:
 };
 } // namespace
 
-std::unique_ptr<JsfxDisplay> JsfxDisplay::make (jsfx::Instance& instance) { return std::make_unique<Display> (instance); }
+JsfxDisplay::Ptr JsfxDisplay::make (jsfx::Instance& instance) { return Ptr (new Display (instance)); }
+int JsfxDisplay::leftBehind() { return Display::orphans.load(); }
+void JsfxDisplay::Closer::operator() (JsfxDisplay* display) const
+{
+    if (display->close())
+        delete display;
+    else if (auto* parent = display->getParentComponent())
+        parent->removeChildComponent (display);
+}
 } // namespace lynx
