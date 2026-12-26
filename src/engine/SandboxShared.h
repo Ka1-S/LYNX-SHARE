@@ -62,6 +62,14 @@ inline void trace (const juce::String& what)
 // number and refuses one it does not know (SandboxChannel::open); LYNX sees its answer to "open" without this version.
 // 1: LYNX SHARE 0.1.35 and before (said in no message). 2: 0.1.36 (mode and rate no longer in the block; "setUp", "begin"...)
 constexpr int sandboxFormat = 2;
+// The connection's time to connect and to write, in ms. Below 0 (JUCE fix 660, cmake/LynxPatchJuce.cmake): patient, so no ping
+// or no message for that long is not a lost connection. JUCE's pings go out on a thread of low priority: on a PC whose every
+// core was busy for 10 s Windows never ran it, and a healthy plugin was cut off (its process quit, LYNX called it crashed).
+constexpr int patientConnectionMs = -10000;
+// The plugin's process gives a write longer: LYNX may be stopped (a debugger), and a state it was sending would be cut in two.
+constexpr int patientWorkerConnectionMs = -60000;
+// What a pipe takes whole or not at all. A longer message whose write timed out may be half in it: nothing can follow.
+constexpr std::size_t wholeMessageBytes = 4000;
 constexpr std::uint32_t sandboxMagic (int format) noexcept { return format <= 1 ? 0x4C594E58u : 0x4C590000u + (std::uint32_t) format; }
 // (--slowhost191ptest, case M: LYNX_TEST_HOST_FORMAT / LYNX_TEST_LYNX_FORMAT=1 make the child / LYNX an older one)
 inline int sandboxFormatOf (const char* variable)

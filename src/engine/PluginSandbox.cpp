@@ -235,6 +235,36 @@ void rememberPluginCrash (const juce::String& name)
     safewrite::replaceWithText (crashedListFile(), lines.joinIntoString ("\n") + "\n");
 }
 
+// Round 192a: a healthy plugin whose connection was lost on a busy PC was listed here too, up to 0.1.35.1, and the list
+// does not say why: the user can take a plugin off it. (Not the crash service's top ones: they are no memory of this PC's.)
+juce::StringArray pluginsRememberedAsCrashed()
+{
+    if (! crashProneSeparate())
+        return {};
+    auto lines = juce::StringArray::fromLines (crashedListFile().loadFileAsString());
+    lines.trim();
+    lines.removeEmptyStrings();
+    for (const auto* top : crashServiceTop)
+        lines.removeString (top, true);
+    return lines;
+}
+
+bool pluginListedAsCrashProne (const juce::String& name)
+{
+    return crashProneSeparate() && std::any_of (std::begin (crashServiceTop), std::end (crashServiceTop), [&] (const char* top) { return name.trim().equalsIgnoreCase (top); });
+}
+
+void forgetPluginCrash (const juce::String& name)
+{
+    auto lines = juce::StringArray::fromLines (crashedListFile().loadFileAsString());
+    lines.trim();
+    lines.removeEmptyStrings();
+    if (! lines.contains (name.trim(), true))
+        return;
+    lines.removeString (name.trim(), true);
+    safewrite::replaceWithText (crashedListFile(), lines.joinIntoString ("\n") + (lines.isEmpty() ? "" : "\n"));
+}
+
 namespace
 {
 std::atomic<bool> showAlerts { true };
@@ -244,12 +274,12 @@ constexpr int deathSlots = 16;
 struct DeathSlot
 {
     char name[128] {}, group[64] {};
-    bool crashed = false, bits32 = false, alone = true;
+    bool crashed = false, bits32 = false, alone = true, cutOff = false;
 };
 std::array<DeathSlot, deathSlots> deathSlotsArray;
 std::atomic<int> deathCount { 0 }, recorded { 0 };
 
-void recordDeath (const char* name, const char* group, bool crashed, bool bits32, bool alone) noexcept
+void recordDeath (const char* name, const char* group, bool crashed, bool bits32, bool alone, bool cutOff) noexcept
 {
     const auto n = deathCount.fetch_add (1, std::memory_order_acq_rel); // (a group's plugins die together: one slot each)
     auto& slot = deathSlotsArray[(std::size_t) (n % deathSlots)];
@@ -260,6 +290,7 @@ void recordDeath (const char* name, const char* group, bool crashed, bool bits32
     slot.crashed = crashed;
     slot.bits32 = bits32;
     slot.alone = alone;
+    slot.cutOff = cutOff;
     recorded.fetch_add (1, std::memory_order_acq_rel);
 }
 } // namespace
@@ -277,7 +308,7 @@ std::vector<SandboxDeath> pluginSandboxDeaths()
     for (int i = juce::jmax (0, n - deathSlots); i < n; ++i)
     {
         const auto& slot = deathSlotsArray[(std::size_t) (i % deathSlots)];
-        out.push_back ({ lynx::utf8text::toJuce (slot.name), slot.crashed, slot.bits32, lynx::utf8text::toJuce (slot.group), slot.alone });
+        out.push_back ({ lynx::utf8text::toJuce (slot.name), slot.crashed, slot.bits32, lynx::utf8text::toJuce (slot.group), slot.alone, slot.cutOff });
     }
     return out;
 }
@@ -575,6 +606,20 @@ namespace
 
 class SandboxSession;
 
+// Round 192a: the clock of every limit a plugin's process has, without the time the PC slept (Linux and macOS leave that out of
+// the usual one). A block or an answer on its way as the lid was closed is not hours late in the morning.
+double awakeMs() noexcept
+{
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+   #if JUCE_WINDOWS
+    ULONGLONG awake = 0; // (100 ns)
+    if (QueryUnbiasedInterruptTime (&awake))
+        if (const auto slept = (double) GetTickCount64() - (double) awake / 10000.0; slept > 1000.0) // (both tick every 15 ms)
+            return now - slept;
+   #endif
+    return now;
+}
+
 // How long LYNX waits for a plugin that is opened or set up again: one that does nothing is given up on after 30 s, one that
 // works after 5 minutes.
 // LYNX_TEST_OPEN_MS=<base>,<stall>,<cap> (--slowhost191ptest): shorter limits, so the test needs seconds, not minutes
@@ -624,7 +669,7 @@ public:
         }
         // round 192a: JUCE's kill message is only looked at by the child's message thread; this one starts the child's own
         // watch over its end (engine/SandboxWorker.cpp EndGuard). Not to a process that ended: Windows would wait for it.
-        if (launched && ! (dead && crashedDeath))
+        if (launched && ! (dead && crashedDeath && ! cutOff))
             sendMessageToWorker (encode (juce::ValueTree ("end").setProperty ("reads", false, nullptr)));
         killWorkerProcess();
         reapLater (std::move (held));
@@ -634,7 +679,9 @@ public:
     {
         // no stream flags: JUCE's default sends the child's stdout and stderr into a pipe nobody reads here, and a plugin that
         // printed more than the pipe holds (64 KB on Linux) stopped for good in write(), its process with it (round 191o)
-        launched = launchWorkerProcess (executable, pluginSandboxId, 10000, 0);
+        // (round 192a: a patient connection. Lost means closed; that the process ended is the watch's to see, and that a plugin
+        // hangs shows in its own work: a block, a set-up or an answer that does not come)
+        launched = launchWorkerProcess (executable, pluginSandboxId, patientConnectionMs, 0);
         trace ("parent: child launched " + juce::String ((int) launched) + " group " + group);
         if (launched) // (round 192a: Windows, where a process does not see that its parent ended)
             sendMessageToWorker (encode (juce::ValueTree ("lynx").setProperty ("pid", OwnChild::ownPid(), nullptr)));
@@ -653,6 +700,7 @@ public:
     }
     bool isDead() const noexcept { return dead.load(); }
     bool diedCrashing() const noexcept { return crashedDeath.load(); } // (else it stopped answering; round 190zo)
+    bool wasCutOff() const noexcept { return cutOff.load(); }           // (round 192a: ... or its connection broke)
 
     void add (SandboxSession* s)
     {
@@ -667,6 +715,7 @@ public:
 
     // the process ended or stopped answering: all its plugins go silent (not on the audio thread: it takes a lock)
     void markDead (bool crashed);
+    void cutOffForTest() { handleConnectionLost(); }
 
     // Linux (round 161) and macOS: the moment the child process ends (a crash, abort, kill), its plugins are marked dead;
     // before, a crash was noticed only by the audio block's 0.5 s timeout or the connection's own ping
@@ -688,25 +737,36 @@ public:
         if (childPid <= 0 || watcher.joinable())
             return;
         const int fd = (int) ::syscall (SYS_pidfd_open, (pid_t) childPid, 0);
-        if (fd < 0)
+        // (round 192a: no pidfd (Linux before 5.3): looked at every second; nothing else would notice, now that no ping has to come)
+        const auto looked = fd < 0 ? child : nullptr;
+        if (fd < 0 && looked == nullptr)
             return;
         stopFd = ::eventfd (0, EFD_CLOEXEC);
         if (stopFd < 0)
         {
-            ::close (fd);
+            if (fd >= 0)
+                ::close (fd);
             return;
         }
-        watcher = std::thread ([this, fd] {
-            pollfd fds[2] = { { fd, POLLIN, 0 }, { stopFd, POLLIN, 0 } };
-            while (::poll (fds, 2, -1) < 0 && errno == EINTR)
+        watcher = std::thread ([this, fd, looked] {
+            pollfd fds[2] = { { fd, POLLIN, 0 }, { stopFd, POLLIN, 0 } }; // (poll skips an fd below 0)
+            auto ended = false;
+            for (;;)
             {
+                const auto n = ::poll (fds, 2, fd < 0 ? 1000 : -1);
+                if (n < 0 && errno == EINTR)
+                    continue;
+                ended = n == 0 ? looked != nullptr && looked->hasEnded() : (fds[0].revents & POLLIN) != 0;
+                if (n != 0 || ended)
+                    break;
             }
-            if ((fds[0].revents & POLLIN) != 0)
+            if (ended)
             {
                 trace ("parent: child process ended");
                 markDead (true);
             }
-            ::close (fd);
+            if (fd >= 0)
+                ::close (fd);
         });
        #elif JUCE_MAC
         // macOS: the same, through a kqueue watching the pid's exit (EVFILT_USER wakes it to stop)
@@ -784,10 +844,14 @@ public:
     {
         if (dead)
             return {};
-        if (silentForMs() >= silentTooLongMs)
+        for (int i = 0; silentForMs() >= silentTooLongMs; ++i)
         {
-            markDead (false);
-            return {};
+            if (i == 5) // (round 192a: LYNX itself may have been stopped all that time, and the answer be in the pipe)
+            {
+                markDead (false);
+                return {};
+            }
+            juce::Thread::sleep (100);
         }
         const auto pass = kind == hostrequests::Kind::open ? 0 : currentStatePass();
         const auto start = now();
@@ -799,7 +863,7 @@ public:
             waiters[seq] = waiter;
         }
         message.setProperty ("slot", slot, nullptr).setProperty ("seq", seq, nullptr);
-        if (! sendMessageToWorker (encode (message)))
+        if (! send (message))
         {
             const std::scoped_lock l (requestsLock);
             waiters.erase (seq);
@@ -877,7 +941,7 @@ public:
             const std::scoped_lock l (requestsLock);
             seq = book.add (slot, kind, now());
         }
-        if (! sendMessageToWorker (encode (message.setProperty ("slot", slot, nullptr).setProperty ("seq", seq, nullptr))))
+        if (! send (message.setProperty ("slot", slot, nullptr).setProperty ("seq", seq, nullptr)))
         {
             const std::scoped_lock l (requestsLock);
             book.forget (seq);
@@ -927,10 +991,31 @@ public:
     void tell (const juce::ValueTree& message)
     {
         if (! dead)
-            sendMessageToWorker (encode (message));
+            send (message);
     }
 
 private:
+    // round 192a: false: it did not go out. A long one may be half in the pipe then, and nothing after it is understood
+    bool send (const juce::ValueTree& message)
+    {
+        const auto data = encode (message);
+        if (sendMessageToWorker (data))
+            return true;
+        if (data.getSize() > wholeMessageBytes)
+        {
+            trace ("parent: a message of " + juce::String ((juce::int64) data.getSize()) + " bytes did not go out");
+            const auto held = ownChild();
+            cutOff = held != nullptr && ! held->hasEnded() && ! dead;
+            markDead (true);
+        }
+        return false;
+    }
+    std::shared_ptr<OwnChild> ownChild()
+    {
+        const std::scoped_lock l (watchLock);
+        return child;
+    }
+
     void handleMessageFromWorker (const juce::MemoryBlock& data) override
     {
         auto message = juce::ValueTree::readFromData (data.getData(), data.getSize());
@@ -974,7 +1059,7 @@ private:
     // (requestsLock held) round 191p: the answer to a request that timed out goes to its plugin, if it is still wanted
     void takeLate (const hostrequests::Request& request, const juce::ValueTree& message);
 
-    static double now() { return juce::Time::getMillisecondCounterHiRes(); }
+    static double now() { return awakeMs(); }
     double silentForMs() const
     {
         const std::scoped_lock l (requestsLock);
@@ -984,6 +1069,17 @@ private:
     void handleConnectionLost() override
     {
         trace ("parent: connection lost");
+        // round 192a: it broke, which a crash also does. The process that ended is a crash; one that runs on is cut off: its
+        // plugins are silent as after a crash, but nothing is wrong with them (MainComponent starts them again by itself)
+        const auto held = ownChild();
+        auto runs = held != nullptr;
+        for (int i = 0; runs && i < 50; ++i) // (a process that crashes closes its pipe a moment before it is gone)
+        {
+            runs = ! held->hasEnded() && ! dead && ! closing;
+            if (runs)
+                juce::Thread::sleep (10);
+        }
+        cutOff = runs && ! closing && ! dead;
         markDead (true);
     }
 
@@ -1066,7 +1162,7 @@ private:
     bool launched = false;
     std::atomic<bool> reaping { false };
     const int reapAfter = hostend::reapAfterMs (hostend::limitsFrom (std::getenv ("LYNX_TEST_END_MS")));
-    std::atomic<bool> dead { false }, closing { false }, crashedDeath { false };
+    std::atomic<bool> dead { false }, closing { false }, crashedDeath { false }, cutOff { false };
     std::atomic<int> slots { 0 };
     mutable std::mutex sessionsLock;
     std::vector<SandboxSession*> sessions;
@@ -1119,6 +1215,7 @@ public:
     void childAttached() { channel.unlinkName(); }
     bool isDead() const noexcept { return dead.load(); }
     SandboxProcess& owner() noexcept { return *process; }
+    const SandboxProcess& owner() const noexcept { return *process; }
     int pid() const noexcept { return process->pid; }
     int slotIndex() const noexcept { return slot; }
 
@@ -1132,7 +1229,7 @@ public:
             return;
         channel.signalResponse(); // an audio thread waiting for a block that will never come returns now (round 161)
         if (showAlerts && ! quiet)
-            recordDeath (nameCopy, groupCopy, crashed, process->bits32, alone);
+            recordDeath (nameCopy, groupCopy, crashed, process->bits32, alone, process->wasCutOff());
     }
 
     void setPluginName (const juce::String& n)
@@ -1202,10 +1299,10 @@ public:
             // asked before and not answered yet: a second question would only wait behind the first
             if (background)
                 return false;
-            const auto start = juce::Time::getMillisecondCounterHiRes();
+            const auto start = awakeMs();
             while (stateOwed.load() && ! dead)
             {
-                const auto waited = juce::Time::getMillisecondCounterHiRes() - start;
+                const auto waited = awakeMs() - start;
                 if (waited >= limit)
                 {
                     process->waitedInVain (waited);
@@ -1217,7 +1314,7 @@ public:
             }
         }
         stateCame.reset();
-        const auto start = juce::Time::getMillisecondCounterHiRes();
+        const auto start = awakeMs();
         stateOwed = true;
         const auto r = process->ask (juce::ValueTree ("getState"), slot, hostrequests::Kind::readState, limit, whileWaiting);
         if (! r.message.isValid())
@@ -1229,7 +1326,7 @@ public:
         stateOwed = false;
         if (! r.message.hasProperty ("state")) // (round 192a: an answer that says nothing of the plugin is no state)
             return false;
-        stateTookMs = juce::Time::getMillisecondCounterHiRes() - start;
+        stateTookMs = awakeMs() - start;
         takeState (r.message["state"].toString());
         return true;
     }
@@ -1282,7 +1379,7 @@ public:
     bool setUpPending() const noexcept { return setUpsDone.load() != setUpsAsked.load(); }
 
     // the connection's thread
-    void setUpBegan() { setUpSinceMs = juce::Time::getMillisecondCounterHiRes(); }
+    void setUpBegan() { setUpSinceMs = awakeMs(); }
     void setUpDone (int latency)
     {
         setUpSinceMs = -1.0;
@@ -1312,7 +1409,7 @@ public:
                 watch = fresh;
                 beat = block->activityBeat.load();
             }
-            const auto elapsed = (int) (juce::Time::getMillisecondCounterHiRes() - since);
+            const auto elapsed = (int) (awakeMs() - since);
             reportActivity (watch, beat, *block, elapsed);
             return watch.expired (elapsed);
         }
@@ -1320,7 +1417,7 @@ public:
         bool works() const noexcept
         {
             const auto since = session.setUpSinceMs.load();
-            return since >= 0.0 && since == from && watch.works ((int) (juce::Time::getMillisecondCounterHiRes() - since));
+            return since >= 0.0 && since == from && watch.works ((int) (awakeMs() - since));
         }
 
     private:
@@ -1335,7 +1432,7 @@ public:
     void lateFromNow() noexcept
     {
         if (late)
-            lateSinceMs = juce::Time::getMillisecondCounterHiRes();
+            lateFrom (awakeMs(), 0.0);
     }
 
     // the connection's thread: a getState answer that came after its request timed out
@@ -1363,6 +1460,10 @@ public:
     // Round 191p: that moment came after 0.5 s; a sampler that reads its library when it starts to play can hold one block
     // longer, and was silenced for the rest of the session. The callback waits no longer than before: a late child is only
     // polled, and a crashed one is seen at once by the watch on its process id, not here.
+    // Round 192a, what the user hears in those seconds: this plugin alone is silent (an instrument's notes are missing, an
+    // effect's track fades out); every other track plays on. LYNX waits once, with the block that is missed and at most until
+    // that block is due; from then on a block only looks whether the answer has come. So a plugin that never returns costs one
+    // wait, not one per block, and after `hungAfterMs` it is given up, with a message that names it.
     bool isLate() const noexcept { return late; }
 
     bool runBlockShort (int waitMs) noexcept
@@ -1372,7 +1473,7 @@ public:
         channel.signalRequest();
         if (shortUntilMs > 0.0)
         {
-            if (juce::Time::getMillisecondCounterHiRes() < shortUntilMs)
+            if (awakeMs() < shortUntilMs)
                 waitMs = juce::jmax (1, waitMs / 3);
             else
                 shortUntilMs = 0.0;
@@ -1380,7 +1481,7 @@ public:
         if (channel.waitResponse (waitMs))
             return ! dead;
         late = true;
-        lateSinceMs = juce::Time::getMillisecondCounterHiRes() - waitMs;
+        lateFrom (awakeMs(), waitMs);
         return false;
     }
 
@@ -1389,10 +1490,11 @@ public:
     {
         if (dead)
             return false;
+        const auto from = awakeMs();
         if (channel.waitResponse (waitMs))
         {
             late = false;
-            if (const auto now = juce::Time::getMillisecondCounterHiRes(); now - lateSinceMs >= longLateMs)
+            if (const auto now = awakeMs(); now - lateSinceMs >= longLateMs)
             {
                 if (now - lastLongLateMs < longLateAgainMs + (now - lateSinceMs))
                     shortUntilMs = now + shortWaitsForMs;
@@ -1400,7 +1502,12 @@ public:
             }
             return ! dead;
         }
-        if (juce::Time::getMillisecondCounterHiRes() - lateSinceMs >= hungAfterMs)
+        // (round 192a: only the time in which LYNX's own callback ran counts. LYNX stopped for a minute, in a debugger or by the
+        // system, says nothing about the plugin, which may have been stopped with it)
+        const auto now = awakeMs();
+        lateForMs += juce::jmin (longestLookMs, from - lateLookedMs) + juce::jmin (waitMs + longestLookMs, now - from);
+        lateLookedMs = now;
+        if (lateForMs >= hungAfterMs)
             markDead (false);
         return false;
     }
@@ -1425,8 +1532,14 @@ private:
     juce::String baseName, pluginName;
     char nameCopy[128] {}, groupCopy[64] {};
     bool late = false; // (audio thread only: round 190wx)
-    double lateSinceMs = 0.0;
-    static constexpr double hungAfterMs = 10000.0;
+    double lateSinceMs = 0.0, lateForMs = 0.0, lateLookedMs = 0.0;
+    static constexpr double hungAfterMs = 10000.0, longestLookMs = 250.0;
+    void lateFrom (double now, double already) noexcept
+    {
+        lateSinceMs = now - already;
+        lateForMs = already;
+        lateLookedMs = now;
+    }
     // round 191p: a plugin whose blocks take long one after the other was given up on after the first; now that it is not, each
     // of them would cost the callback its block and a half. From the second block of longLateMs within longLateAgainMs on,
     // a block waits half a block at most, which no other track hears, for shortWaitsForMs (by time, not by blocks in
@@ -1522,7 +1635,7 @@ void SandboxProcess::markDead (bool crashed)
             s->markDead (crashed, sessions.size() == 1 || hosted == 1,
                          sessions.size() > 1 && std::find (inLine.begin(), inLine.end(), s->slotIndex()) != inLine.end());
     }
-    endGivenUp (! crashed);
+    endGivenUp (! crashed || cutOff); // (cut off: asked all the same; the connection may only be broken this way round)
 }
 
 // The running group processes by group key (round 190jg): a plugin of a group joins its process while it lives.
@@ -1836,6 +1949,9 @@ public:
     }
 
     bool dead() const noexcept { return session->isDead(); }
+    bool cutOff() const noexcept { return session->isDead() && session->owner().wasCutOff(); } // (round 192a)
+    void cutOffForTest() const { session->owner().cutOffForTest(); }
+    bool broughtBack = false; // (round 192a, message thread: noteSandboxedPluginBroughtBack)
     std::atomic<std::uint64_t> costBlocks { 0 }, costTotalUs { 0 }, costPluginUs { 0 }, costDropped { 0 }; // (round 190zx: processBlock)
     const bool bits32;
     const int pid;
@@ -2461,6 +2577,30 @@ bool isSandboxedPluginDead (const juce::AudioPluginInstance& plugin)
     return remote != nullptr && remote->dead();
 }
 
+bool isSandboxedPluginCutOff (const juce::AudioPluginInstance& plugin)
+{
+    const auto* remote = dynamic_cast<const RemotePlugin*> (&plugin);
+    return remote != nullptr && remote->cutOff();
+}
+
+bool wasSandboxedPluginBroughtBack (const juce::AudioPluginInstance& plugin)
+{
+    const auto* remote = dynamic_cast<const RemotePlugin*> (&plugin);
+    return remote != nullptr && remote->broughtBack;
+}
+
+void noteSandboxedPluginBroughtBack (juce::AudioPluginInstance& plugin)
+{
+    if (auto* remote = dynamic_cast<RemotePlugin*> (&plugin); remote != nullptr)
+        remote->broughtBack = true;
+}
+
+void cutOffSandboxedPluginForTest (const juce::AudioPluginInstance& plugin)
+{
+    if (const auto* remote = dynamic_cast<const RemotePlugin*> (&plugin); remote != nullptr)
+        remote->cutOffForTest();
+}
+
 void hangSandboxedPluginForTest (juce::AudioPluginInstance& plugin)
 {
     if (auto* remote = dynamic_cast<RemotePlugin*> (&plugin))
@@ -2576,6 +2716,10 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
 }
 
 bool isSandboxedPluginDead (const juce::AudioPluginInstance&) { return false; }
+bool isSandboxedPluginCutOff (const juce::AudioPluginInstance&) { return false; }
+bool wasSandboxedPluginBroughtBack (const juce::AudioPluginInstance&) { return false; }
+void noteSandboxedPluginBroughtBack (juce::AudioPluginInstance&) {}
+void cutOffSandboxedPluginForTest (const juce::AudioPluginInstance&) {}
 ScopedStatePatience::ScopedStatePatience (StatePatience p) noexcept : before (p) {}
 ScopedStatePatience::~ScopedStatePatience() {}
 ScopedStatePass::ScopedStatePass() noexcept : own (false) {}

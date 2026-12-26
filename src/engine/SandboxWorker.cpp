@@ -601,7 +601,12 @@ public:
         send (message);
     }
 
-    void send (const juce::ValueTree& message) { sendMessageToCoordinator (encode (message)); }
+    void send (const juce::ValueTree& message)
+    {
+        const auto data = encode (message);
+        if (! sendMessageToCoordinator (data) && data.getSize() > wholeMessageBytes)
+            handleConnectionLost();
+    }
 
 private:
     static hostqueue::Kind kindOf (const juce::ValueTree& m)
@@ -928,7 +933,9 @@ bool runPluginSandboxWorker (const juce::String& commandLine)
     // (macOS: kept out of the Dock and ⌘Tab by initialise()'s first call, platform/HelperDock.h, issue #385; it replaces
     // the TransformProcessType to a UI element that was here, which the launch's finishing could undo)
     worker() = std::make_unique<SandboxWorker>();
-    if (! worker()->initialiseFromCommandLine (commandLine, pluginSandboxId, 10000))
+    // (a patient connection, as in SandboxProcess::start: it is lost when LYNX closes it. That LYNX's process ended is
+    // EndGuard's to see, every second)
+    if (! worker()->initialiseFromCommandLine (commandLine, pluginSandboxId, patientWorkerConnectionMs))
     {
         worker().reset();
         return false;

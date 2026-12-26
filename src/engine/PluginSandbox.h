@@ -46,6 +46,11 @@ void setCrashProneSeparate (bool on);
 bool pluginIsCrashProne (const juce::String& name);
 bool pluginSeparateByDefault (const juce::String& name);
 void rememberPluginCrash (const juce::String& name);
+// Round 192a: those this computer remembers (empty while the extra is off), and one of them forgotten: it runs inside LYNX
+// again from its next load
+juce::StringArray pluginsRememberedAsCrashed();
+bool pluginListedAsCrashProne (const juce::String& name); // (the crash service's top ones, on every computer; false while the extra is off)
+void forgetPluginCrash (const juce::String& name);
 
 // Round 190zo (audit 190zl finding 2): the plugin's module is wrapped by PACE's licence wrapper (it exports
 // "pace_wrapping_fi": sonible, Eiosis, Soundtoys, SSL, Auto-Tune...). Such a plugin checks its licence while it is made
@@ -152,12 +157,19 @@ struct SandboxDeath
     bool crashed = false, bits32 = false;
     juce::String group; // round 190jg: the group of its process ("" = a process of its own)
     bool alone = true;  // the only plugin in its process when it died (else the others in it died with it)
+    bool cutOff = false; // round 192a: nothing is wrong with the plugin: its process ran on, but its connection broke
 };
 int pluginSandboxDeathCount() noexcept;
 std::vector<SandboxDeath> pluginSandboxDeaths();
 
 // True if the plugin is a sandbox proxy and its process died (hung, exited or stopped responding).
 bool isSandboxedPluginDead (const juce::AudioPluginInstance& plugin);
+// Round 192a: ... because its connection broke while its process ran on (SandboxDeath::cutOff)
+bool isSandboxedPluginCutOff (const juce::AudioPluginInstance& plugin);
+// ... and it is the one LYNX started again by itself after that happened: once is enough, the next time the user decides
+bool wasSandboxedPluginBroughtBack (const juce::AudioPluginInstance& plugin);
+void noteSandboxedPluginBroughtBack (juce::AudioPluginInstance& plugin);
+void cutOffSandboxedPluginForTest (const juce::AudioPluginInstance& plugin);
 
 // Round 191p (a user's report: samplers with large libraries): a separate-process plugin reads and loads its state on the
 // child's message thread, which it may hold for longer than LYNX waits (10 s; a plugin known to be slow gets twice the time

@@ -212,6 +212,8 @@ public:
         return done;
     }
 
+    // whether the process has ended (any thread; without a pidfd this reads /proc)
+    bool hasEnded() const { return ended(); }
     void pretendForTest (const Identity& other) noexcept { identity = other; }
 
 private:

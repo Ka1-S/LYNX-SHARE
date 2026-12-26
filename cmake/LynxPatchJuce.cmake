@@ -675,6 +675,12 @@
 #    most): the request is already on its way, and the component only ever follows what X reports. Top-level windows only.
 #    LYNX_FIX640=0 turns it off (A/B).
 
+# 660. (round 192a) Every platform, juce_events/interprocess/juce_ConnectedChildProcess.cpp and juce_InterprocessConnection.cpp,
+#    Windows also juce_core/native/juce_Files_windows.cpp: with a negative timeout the connection between LYNX and a plugin's own
+#    process is patient: neither a late ping nor a quiet pipe ends it (they did after 10 s, also when the PC was only busy). A
+#    closed pipe does, as before, and so does a message that is none (a write that timed out in the middle; JUCE stopped
+#    listening without a word). Writing and the first connection keep the time (without its sign).
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -1580,6 +1586,34 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("programs started are counted (fix 510)" "LYNX patch (round 191p, fix 510)"
             "bool ChildProcess::start (const StringArray& args, int streamFlags)|NL|{|NL|    if (args.size() == 0)|NL|        return false;|NL||NL|    activeProcess.reset (new ActiveProcess (args, streamFlags));"
             "// LYNX patch (round 191p, fix 510): every program ChildProcess starts, counted (LYNX's RAM readout lists the process|NL|// tree again when it moves, ui/Toolbar.cpp)|NL|std::atomic<uint32> lynxChildProcessStarts { 0 };|NL||NL|bool ChildProcess::start (const StringArray& args, int streamFlags)|NL|{|NL|    if (args.size() == 0)|NL|        return false;|NL||NL|    lynxChildProcessStarts.fetch_add (1, std::memory_order_relaxed);|NL|    activeProcess.reset (new ActiveProcess (args, streamFlags));")
+    elseif(file MATCHES "juce_ConnectedChildProcess.cpp$")
+        # --- fix 660 (round 192a): the connection between LYNX and a plugin's own process. JUCE calls it lost after a time without
+        #    a ping, whose thread has a low priority, or without any data: a healthy plugin was cut off when every core was busy
+        #    for 10 s. engine/PluginSandbox.cpp and SandboxWorker.cpp ask for a patient one (a negative timeout) and watch the
+        #    processes themselves; every other user of these classes keeps JUCE's rule.
+        lynx_juce_fix("a separate plugin's connection is patient, part 1 (fix 660)" "fix 660, round 192a): a negative timeout"
+            "    ChildProcessPingThread (int timeout)  : Thread (SystemStats::getJUCEVersion() + \": IPC ping\"), timeoutMs (timeout)"
+            "    // LYNX patch (fix 660, round 192a): a negative timeout is a patient connection. The other process may be alive and silent|NL|    // for any time (every core busy: this thread's low priority never gets one; a debugger; the PC asleep), so no ping, or|NL|    // one that could not be written, is no lost connection there. A closed pipe is, as before (InterprocessConnection)|NL|    ChildProcessPingThread (int timeout)  : Thread (SystemStats::getJUCEVersion() + \": IPC ping\"), timeoutMs (timeout)")
+        lynx_juce_fix("a separate plugin's connection is patient, part 2 (fix 660)" "&& timeoutMs > 0) // LYNX patch (fix 660"
+            "            if (--countdown <= 0 || ! sendPingMessage ({ pingMessage, specialMessageSize }))"
+            "            const auto lynxSent = sendPingMessage ({ pingMessage, specialMessageSize });|NL|            if ((--countdown <= 0 || ! lynxSent) && timeoutMs > 0) // LYNX patch (fix 660, round 192a)")
+        lynx_juce_fix("a separate plugin's connection is patient, part 3 (fix 660)" "lynxPatientTimeout"
+            "static bool isMessageType (const MemoryBlock& mb, const char* messageType) noexcept"
+            "// LYNX patch (fix 660, round 192a): 0: JUCE's own; below 0: patient (ChildProcessPingThread)|NL|static int lynxPatientTimeout (int timeoutMs) noexcept { return timeoutMs == 0 ? (int) defaultTimeoutMs : timeoutMs; }|NL||NL|static bool isMessageType (const MemoryBlock& mb, const char* messageType) noexcept")
+        lynx_juce_fix("a separate plugin's connection is patient, part 4 (fix 660)" "new Connection (*this, pipeName, lynxPatientTimeout (timeoutMs)));"
+            "new Connection (*this, pipeName, timeoutMs <= 0 ? defaultTimeoutMs : timeoutMs));"
+            "new Connection (*this, pipeName, lynxPatientTimeout (timeoutMs)));")
+    elseif(file MATCHES "juce_InterprocessConnection.cpp$")
+        lynx_juce_fix("a separate plugin's connection is patient, part 5 (fix 660)" "LYNX patch (fix 660, round 192a)"
+            "        return pipe->write (data, dataSize, pipeReceiveMessageTimeout);"
+            "        // LYNX patch (fix 660, round 192a): a patient connection (below -1) waits for ever only for what comes in|NL|        return pipe->write (data, dataSize, pipeReceiveMessageTimeout < -1 ? -pipeReceiveMessageTimeout : pipeReceiveMessageTimeout);")
+        lynx_juce_fix("a separate plugin's connection is patient, part 7 (fix 660)" "fix 660, round 192a): what came in is no message"
+            "        connectionLostInt();|NL|    }|NL||NL|    return false;|NL|}"
+            "        connectionLostInt();|NL|    }|NL|    else if (pipe != nullptr && pipeReceiveMessageTimeout < -1)|NL|    {|NL|        // LYNX patch (fix 660, round 192a): what came in is no message (the other side gave up in the middle of one): this|NL|        // thread ends, and nobody was told|NL|        connectionLostInt();|NL|    }|NL||NL|    return false;|NL|}")
+    elseif(file MATCHES "juce_Files_windows.cpp$")
+        lynx_juce_fix("a separate plugin's connection is patient, part 6 (fix 660)" "LYNX patch (fix 660, round 192a)"
+            "        while (connect (timeOutMilliseconds))|NL|        {|NL|            if (maxBytesToRead <= 0)"
+            "        // LYNX patch (fix 660, round 192a): below -1: that long for the other side to connect, then for ever for its data. A pipe|NL|        // that is closed there still ends the wait at once|NL|        while (connect (timeOutMilliseconds < -1 ? -timeOutMilliseconds : timeOutMilliseconds))|NL|        {|NL|            if (maxBytesToRead <= 0)")
     else()
         lynx_juce_fix("drop target search after an unused drop" "LYNX patch (issue #11): a drop nobody took"
             "bool ComponentPeer::handleDragDrop (const ComponentPeer::DragInfo& info)|NL|{|NL|    handleDragMove (info);|NL|"
@@ -1637,6 +1671,8 @@ function(lynx_patch_juce juce_dir)
     if(APPLE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_NSViewComponentPeer_mac.mm") # (fix 67)
     endif()
+    lynx_patch_juce_file("${juce_dir}/modules/juce_events/interprocess/juce_ConnectedChildProcess.cpp") # (fix 660)
+    lynx_patch_juce_file("${juce_dir}/modules/juce_events/interprocess/juce_InterprocessConnection.cpp") # (fix 660)
     # (Windows only, so a Linux or macOS configure never rewrites it in a JUCE checkout that others share)
     if(WIN32 OR CMAKE_SCRIPT_MODE_FILE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_FileChooser_windows.cpp")
@@ -1646,6 +1682,7 @@ function(lynx_patch_juce juce_dir)
         lynx_patch_juce_file("${juce_dir}/modules/juce_graphics/native/juce_DirectX_windows.h")
         lynx_patch_juce_file("${juce_dir}/modules/juce_core/threads/juce_WaitableEvent.cpp")
         lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_Threads_windows.cpp") # (fix 510)
+        lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_Files_windows.cpp") # (fix 660)
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/juce_gui_basics.cpp")
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_VBlank_windows.cpp")
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/windows/juce_VBlankAttachment.cpp")
