@@ -1761,7 +1761,7 @@ std::string pluginInFrames (const std::vector<std::uintptr_t>& frames)
 std::int64_t procValue (const char* path, const char* key) // "key  <number>" of a /proc file; -1: not there
 {
     std::int64_t value = -1;
-    if (auto* f = std::fopen (path, "rb"))
+    if (auto* f = openUtf8 (path, "rb"))
     {
         char line[256];
         const auto length = std::strlen (key);
@@ -1958,7 +1958,7 @@ sessionlife::Facts lifeFacts()
 #if defined(__linux__)
     const auto firstWord = [] (const char* path) {
         char text[80] = {};
-        if (auto* file = std::fopen (path, "rb"))
+        if (auto* file = openUtf8 (path, "rb"))
         {
             if (std::fscanf (file, "%79s", text) != 1)
                 text[0] = 0;
