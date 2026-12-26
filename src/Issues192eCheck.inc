@@ -905,6 +905,323 @@
             expectClips ("Ctrl+A: the clips and the time up to the last clip's end", "| 0 64 [0..73]", "| 0 64 [0..80]");
         }
 
+        // ===== the Piano roll's time selection plays and loops in Pattern mode, as FL's (after #558) ========================
+        // Everything goes through the editor and the audio callback; the device is driven by hand (120 BPM, 44.1 kHz).
+        {
+            struct StandIn final : juce::AudioIODevice
+            {
+                explicit StandIn (int samples) : juce::AudioIODevice ("round192e", "test"), block (samples) {}
+                juce::StringArray getOutputChannelNames() override { return { "L", "R" }; }
+                juce::StringArray getInputChannelNames() override { return {}; }
+                juce::Array<double> getAvailableSampleRates() override { return { 44100.0 }; }
+                juce::Array<int> getAvailableBufferSizes() override { return { block }; }
+                int getDefaultBufferSize() override { return block; }
+                juce::String open (const juce::BigInteger&, const juce::BigInteger&, double, int) override { return {}; }
+                void close() override {}
+                bool isOpen() override { return true; }
+                void start (juce::AudioIODeviceCallback*) override {}
+                void stop() override {}
+                bool isPlaying() override { return true; }
+                juce::String getLastError() override { return {}; }
+                int getCurrentBufferSizeSamples() override { return block; }
+                double getCurrentSampleRate() override { return 44100.0; }
+                int getCurrentBitDepth() override { return 32; }
+                juce::BigInteger getActiveOutputChannels() const override
+                {
+                    juce::BigInteger bits;
+                    bits.setRange (0, 2, true);
+                    return bits;
+                }
+                juce::BigInteger getActiveInputChannels() const override { return {}; }
+                int getOutputLatencyInSamples() override { return 0; }
+                int getInputLatencyInSamples() override { return 0; }
+                int block;
+            };
+            const auto bar = Song::makeDefault().barTicks();
+            constexpr double tps = 120.0 * ppq / (60.0 * 44100.0);
+            struct Rig
+            {
+                Rig (int samples, layoutstyle::Style style, std::vector<Note> notes, std::int64_t length)
+                    : device (samples), engine (true, 0, false, true), l ((std::size_t) samples), r ((std::size_t) samples)
+                {
+                    auto s = Song::makeDefault();
+                    s.playlist.clear();
+                    s.patterns.resize (1);
+                    s.bpm = 120.0;
+                    s.mode = PlayMode::pattern;
+                    ChannelDef synth;
+                    synth.name = "Sine";
+                    synth.instrument = InstrumentKind::synth;
+                    synth.synth.osc[0].wave = Waveform::sine;
+                    synth.synth.cutoff = 18000.0f;
+                    synth.synth.release = 0.05f;
+                    synth.mixerTrack = 0;
+                    s.channels.clear();
+                    s.channels.push_back (synth);
+                    s.patterns[0].lengthTicks = length;
+                    s.patterns[0].notes.clear();
+                    for (auto& n : notes)
+                        s.patterns[0].notes.push_back (n);
+                    auto other = s.patterns[0];
+                    other.name = "Other";
+                    s.patterns.push_back (std::move (other));
+                    engine.setSong (s);
+                    ui = std::make_unique<MainComponent> (engine, false);
+                    ui->setSize (1600, 900);
+                    ui->setLayoutStyle (style);
+                    ui->showPanelsForSnapshot ({ workspace::Panel::pianoRoll });
+                    ui->workspaceForTest().activate (workspace::Panel::pianoRoll);
+                    engine.setSelectedChannel (0);
+                    Xm190Kit::settle (40);
+                    Xm190Kit::closeModals();
+                    engine.deviceCallback().audioDeviceAboutToStart (&device);
+                }
+                PianoRollComponent& roll() { return ui->getPianoRollForSnapshot(); }
+                void play (int samples) // (rendered on to the end of `out`)
+                {
+                    juce::AudioIODeviceCallbackContext context;
+                    float* outs[] = { l.data(), r.data() };
+                    for (int done = 0, k = 0; done < samples; done += device.block, ++k)
+                    {
+                        engine.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, device.block, context);
+                        out.insert (out.end(), l.begin(), l.end());
+                        if (k % 64 == 0)
+                            engine.dispatchPendingMessages();
+                    }
+                }
+                double at() const { return engine.getTransport().positionTicks.load(); }
+                StandIn device;
+                AudioEngine engine;
+                std::unique_ptr<MainComponent> ui;
+                std::vector<float> l, r, out;
+            };
+            const auto note = [] (std::int64_t start, std::int64_t length, int key) {
+                Note n;
+                n.channel = 0, n.start = start, n.length = length, n.key = key;
+                return n;
+            };
+            // where sound begins after at least 50 ms of silence
+            const auto onsets = [] (const std::vector<float>& x) {
+                std::vector<int> found;
+                auto quiet = 4000;
+                for (std::size_t i = 0; i < x.size(); ++i)
+                    if (std::abs (x[i]) < 1.0e-4f)
+                        ++quiet;
+                    else
+                    {
+                        if (quiet > 2205)
+                            found.push_back ((int) i);
+                        quiet = 0;
+                    }
+                return found;
+            };
+            const auto joined = [] (const std::vector<int>& v) {
+                juce::StringArray s;
+                for (const auto i : v)
+                    s.add (juce::String (i));
+                return s.joinIntoString (" ");
+            };
+            const auto steepest = [] (const std::vector<float>& x, int from, int to) {
+                auto most = 0.0f;
+                for (int i = std::max (1, from); i < std::min ((int) x.size(), to); ++i)
+                    most = std::max (most, std::abs (x[(std::size_t) i] - x[(std::size_t) i - 1]));
+                return most;
+            };
+            const auto inside = [] (double tick, std::int64_t length, std::int64_t from, std::int64_t to) {
+                const auto local = std::fmod (tick, (double) length);
+                return local >= (double) from - 0.1 && local <= (double) to + 0.1;
+            };
+            constexpr std::int64_t from = 960, to = 2640; // (1680 ticks: 38587.5 samples, a pass ends inside a block and between two samples)
+            constexpr int pass = 38588;
+            const std::vector<Note> notes { note (from, 120, 60), note (to, 120, 72) }; // (the second right at the end: never heard)
+
+            for (const auto style : { layoutstyle::Style::pattern, layoutstyle::Style::simple })
+                for (const auto block : { 64, 512, 4096 })
+                    for (const auto ahead : { false, true })
+                    {
+                        if (style == layoutstyle::Style::simple && (block != 512 || ahead))
+                            continue;
+                        const juce::String in = juce::String (style == layoutstyle::Style::simple ? ", Simple" : "") + ", blocks of " + juce::String (block) + (ahead ? ", rendered ahead" : "");
+                        Rig rig (block, style, notes, 2 * bar);
+                        rig.engine.setRenderAheadAlways (ahead);
+                        rig.engine.markSaved();
+                        const auto undo = rig.engine.canUndo();
+                        rig.roll().setTimeSelection (from, to);
+                        Xm190Kit::settle (30);
+                        kit.check ("range: drawing one is no change of the project" + in, ! rig.engine.isModified() && rig.engine.canUndo() == undo);
+                        rig.engine.play();
+                        rig.play (4 * 44100);
+                        const auto n = (int) rig.out.size();
+                        const auto want = (double) from + (double) (n % pass) * tps;
+                        kit.check ("range: played to the sample from its start to its end" + in, std::abs (std::fmod (rig.at(), 2.0 * (double) bar) - want) < 0.001,
+                                   juce::String (std::fmod (rig.at(), 2.0 * (double) bar), 4) + " / want " + juce::String (want, 4));
+                        const auto starts = onsets (rig.out);
+                        auto even = starts.size() == (std::size_t) ((n - 1) / pass + 1);
+                        for (std::size_t i = 1; i < starts.size(); ++i)
+                            even = even && std::abs (starts[i] - starts[i - 1] - pass) <= 32;
+                        kit.check ("range: its first note at every pass, the one at its end never" + in, even, joined (starts));
+
+                        // the tempo changes while it plays
+                        rig.engine.editSong ([] (Song& s) { s.bpm = 93.0; });
+                        rig.engine.dispatchPendingMessages();
+                        rig.out.clear();
+                        auto kept = true;
+                        for (int k = 0; k < 40; ++k)
+                        {
+                            rig.play (4096);
+                            kept = kept && inside (rig.at(), 2 * bar, from, to);
+                        }
+                        const auto slower = onsets (rig.out);
+                        const auto slowPass = (int) std::ceil ((double) (to - from) / (93.0 * ppq / (60.0 * 44100.0)));
+                        kit.check ("range: with another tempo too" + in, kept && slower.size() >= 3 && std::abs (slower.back() - slower[slower.size() - 2] - slowPass) <= 32,
+                                   joined (slower) + " / passes of " + juce::String (slowPass));
+                    }
+
+            // a range changed around the position while it plays: not one sample differs from the range that was there before
+            {
+                const std::vector<Note> held { note (from, 4 * 960, 60) };
+                Rig a (512, layoutstyle::Style::pattern, held, 2 * bar), b (512, layoutstyle::Style::pattern, held, 2 * bar);
+                a.roll().setTimeSelection (from, to);
+                b.roll().setTimeSelection (from, 5 * 960);
+                a.engine.play(), b.engine.play();
+                a.play (22050), b.play (22050);
+                a.roll().setTimeSelection (from, 5 * 960);
+                a.play (3 * 44100), b.play (3 * 44100);
+                kit.check ("range: made longer while it plays, nothing is heard of the change", a.out == b.out && inside (a.at(), 2 * bar, from, 5 * 960),
+                           juce::String (std::abs (a.at() - b.at())));
+                // shorter, the position past its end: back to its start at once
+                const auto before = b.at();
+                b.roll().setTimeSelection (from, from + 240);
+                b.play (512);
+                kit.check ("range: made shorter behind the position, on from its start", inside (b.at(), 2 * bar, from, from + 240), juce::String (before) + " -> " + juce::String (b.at()));
+                // and gone: the pattern plays on from there, to its own end
+                b.roll().setTimeSelection (-1, -1);
+                b.play (44100);
+                kit.check ("range: gone, the pattern plays on", ! inside (b.at(), 2 * bar, from, from + 240) && b.engine.getTransport().playing.load(), juce::String (b.at()));
+            }
+
+            // a long note held over the range's end: let go there without a click, once per pass
+            {
+                Rig rig (512, layoutstyle::Style::pattern, { note (from, 6 * 960, 48) }, 2 * bar);
+                rig.roll().setTimeSelection (from, to);
+                rig.engine.play();
+                rig.play (5 * pass);
+                const auto level = [&] (int k) {
+                    auto most = 0.0f;
+                    for (int i = k * pass + pass / 2; i < (k + 1) * pass - 512; ++i)
+                        most = std::max (most, std::abs (rig.out[(std::size_t) i]));
+                    return most;
+                };
+                const auto steady = steepest (rig.out, pass / 2, pass - 512);
+                const auto atWrap = std::max (steepest (rig.out, pass - 64, pass + 4410), steepest (rig.out, 3 * pass - 64, 3 * pass + 4410));
+                kit.check ("range: a note held over its end is let go there, no click", level (0) > 0.01f && atWrap < 3.0f * steady,
+                           juce::String (atWrap, 5) + " against " + juce::String (steady, 5));
+                kit.check ("range: ...and does not pile up", level (4) < 1.05f * level (0) && level (4) > 0.95f * level (0), juce::String (level (0), 4) + " " + juce::String (level (4), 4));
+            }
+
+            // past the pattern's end: silence, no second round of the pattern; it goes on in the next pass
+            {
+                Rig rig (512, layoutstyle::Style::pattern, { note (0, 120, 60) }, bar);
+                rig.roll().setTimeSelection (0, 2 * bar);
+                rig.engine.play();
+                rig.play (9 * 44100);
+                const auto starts = onsets (rig.out);
+                kit.check ("range: longer than the pattern, the rest is silent", starts.size() == 3 && std::abs (starts[1] - starts[0] - 4 * 44100) <= 32, joined (starts));
+            }
+
+            // Stop goes to its start; another pattern keeps it; Song mode takes no notice; closing the Piano roll ends it
+            for (const auto style : { layoutstyle::Style::pattern, layoutstyle::Style::simple })
+            {
+                const juce::String in = style == layoutstyle::Style::simple ? " (Simple)" : "";
+                Rig rig (512, style, notes, 2 * bar);
+                auto& roll = rig.roll();
+                const auto tell = [&] { return juce::String (rig.at()) + ", range " + juce::String (roll.timeSelectionForTests().first) + ".." + juce::String (roll.timeSelectionForTests().second); };
+                roll.setTimeSelection (from, to);
+                rig.play (512);
+                kit.check ("range: stopped, the position goes to its start" + in, std::abs (rig.at() - (double) from) < 0.001, tell());
+                rig.ui->keyPressed (juce::KeyPress (juce::KeyPress::spaceKey));
+                rig.play (3 * 44100);
+                kit.check ("range: Space plays it" + in, rig.engine.getTransport().playing.load() && inside (rig.at(), 2 * bar, from, to), tell());
+                rig.ui->keyPressed (juce::KeyPress (juce::KeyPress::spaceKey));
+                rig.play (1024);
+                kit.check ("range: stopping goes back to its start" + in, ! rig.engine.getTransport().playing.load() && std::abs (rig.at() - (double) from) < 0.001, tell());
+                rig.engine.editSong ([] (Song& s) { s.currentPattern = 1; }, false);
+                Xm190Kit::settle (30);
+                kit.check ("range: another pattern keeps it" + in, roll.timeSelectionForTests() == std::pair { from, to }, tell());
+                rig.engine.editSong ([] (Song& s) { s.mode = PlayMode::song; }, false);
+                rig.engine.seek (0.0);
+                rig.engine.play();
+                Xm190Kit::settle (30);
+                auto past = false;
+                for (int k = 0; k < 40; ++k)
+                {
+                    rig.play (2048);
+                    past = past || rig.at() > (double) to + 100.0;
+                }
+                kit.check ("range: Song mode takes no notice of it" + in, past, tell());
+                rig.engine.editSong ([] (Song& s) { s.mode = PlayMode::pattern; }, false);
+                Xm190Kit::settle (30);
+                rig.play (512);
+                kit.check ("range: back in Pattern mode, on from its start" + in, inside (rig.at(), 2 * bar, from, from + 120), tell());
+                rig.play (3 * 44100);
+                kit.check ("range: ...and it loops" + in, inside (rig.at(), 2 * bar, from, to), tell());
+                kit.snap (*rig.ui, {}, "range-playing" + juce::String (style == layoutstyle::Style::simple ? "-simple" : ""));
+                roll.setViewForTests ((double) (3 * bar), 14, 66); // (scrolled away: still in the strip above and the toolbar's slider)
+                kit.snap (*rig.ui, {}, "range-scrolled" + juce::String (style == layoutstyle::Style::simple ? "-simple" : ""));
+                rig.ui->workspaceForTest().hide (workspace::Panel::pianoRoll);
+                Xm190Kit::settle (300);
+                rig.ui->showPanelsForSnapshot ({ workspace::Panel::pianoRoll });
+                Xm190Kit::settle (30);
+                kit.check ("range: closing the Piano roll ends it" + in, roll.timeSelectionForTests().first < 0, tell());
+                rig.play (2 * 44100);
+                auto left = false;
+                for (int k = 0; k < 40; ++k)
+                {
+                    rig.play (2048);
+                    left = left || ! inside (rig.at(), 2 * bar, from, to);
+                }
+                kit.check ("range: ...and the whole pattern plays" + in, left, tell());
+                roll.setTimeSelection (from, to);
+                rig.ui->setLayoutStyle (style == layoutstyle::Style::simple ? layoutstyle::Style::pattern : layoutstyle::Style::simple);
+                Xm190Kit::settle (30);
+                kit.check ("range: another layout ends it" + in, roll.timeSelectionForTests().first < 0, tell());
+                rig.engine.stop();
+                rig.play (512);
+            }
+
+            // an export of the pattern, from the same engine, has nothing of it
+            {
+                const auto render = [&] (bool ranged) {
+                    AudioEngine offline (false);
+                    auto s = Song::makeDefault();
+                    s.playlist.clear();
+                    s.mode = PlayMode::pattern;
+                    s.patterns.resize (1);
+                    s.patterns[0].lengthTicks = 2 * bar;
+                    s.patterns[0].notes.clear();
+                    for (int k = 0; k < 8; ++k)
+                        s.patterns[0].notes.push_back (note (k * 960, 240, 60));
+                    offline.setSong (s);
+                    MainComponent ui (offline, false);
+                    ui.setSize (1600, 900);
+                    ui.setLayoutStyle (layoutstyle::Style::pattern);
+                    ui.showPanelsForSnapshot ({ workspace::Panel::pianoRoll });
+                    Xm190Kit::settle (40);
+                    if (ranged)
+                        ui.getPianoRollForSnapshot().setTimeSelection (from, to);
+                    Xm190Kit::settle (30);
+                    std::vector<float> x;
+                    AudioEngine::RenderOptions o;
+                    o.seconds = 4.0;
+                    o.capture = [&x] (const float* left, const float*, int count) { x.insert (x.end(), left, left + count); };
+                    offline.renderOffline (o);
+                    return x;
+                };
+                const auto plain = render (false), ranged = render (true);
+                kit.check ("range: an export takes no notice of it", ! plain.empty() && plain == ranged && ! onsets (plain).empty());
+            }
+        }
+
         // ===== the Playlist's toolbar keeps clear of its window's buttons, in every layout (item 12) ========================
         // (widths as LYNX lays them out: 800 px at 200 % is 400, 1600 px at 100 % is 1600; 0.1.35.1's Windows captures: 900, 1000,
         // 1300 and 1400 px at 125 % are 720, 800, 1040 and 1120, at 150 % 1179 px, the smallest window, is 786)
