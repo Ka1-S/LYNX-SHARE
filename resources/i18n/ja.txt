@@ -16071,7 +16071,7 @@ countries: jp
 "{0} of {1} files" = "{0} / {1} ファイル"
 "{0} not converted" = "{0} 件は未変換"
 "Convert tries them again" = "「変換」で再試行できます"
-"{0} files" = "{0} ファイル"
+"Files: {0}" = "ファイル: {0}"
 "Looking for audio files..." = "オーディオファイルを探しています..."
 "{0} left out: not audio LYNX SHARE reads" = "{0} 件を除外: LYNX SHARE が読めるオーディオではありません"
 "{0} of {1} files converted" = "{1} ファイル中 {0} 件を変換しました"

@@ -16067,7 +16067,7 @@ countries: tr
 "{0} of {1} files" = "{0} / {1} dosya"
 "{0} not converted" = "{0} dönüştürülemedi"
 "Convert tries them again" = "Dönüştür yeniden dener"
-"{0} files" = "{0} dosya"
+"Files: {0}" = "Dosya: {0}"
 "Looking for audio files..." = "Ses dosyaları aranıyor..."
 "{0} left out: not audio LYNX SHARE reads" = "{0} dışarıda kaldı: LYNX SHARE'in okuduğu ses değil"
 "{0} of {1} files converted" = "{0} / {1} dosya dönüştürüldü"

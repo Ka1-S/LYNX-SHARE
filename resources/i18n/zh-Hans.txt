@@ -16068,7 +16068,7 @@ countries: cn sg
 "{0} of {1} files" = "{0} / {1} 个文件"
 "{0} not converted" = "{0} 个未转换"
 "Convert tries them again" = "点击“转换”可重试"
-"{0} files" = "{0} 个文件"
+"Files: {0}" = "文件：{0}"
 "Looking for audio files..." = "正在查找音频文件..."
 "{0} left out: not audio LYNX SHARE reads" = "{0} 个未加入：不是 LYNX SHARE 能读取的音频"
 "{0} of {1} files converted" = "已转换 {0} / {1} 个文件"

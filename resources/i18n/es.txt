@@ -16071,7 +16071,7 @@ countries: es mx ar co cl pe ve
 "{0} of {1} files" = "{0} de {1} archivos"
 "{0} not converted" = "{0} sin convertir"
 "Convert tries them again" = "Convertir lo intenta de nuevo"
-"{0} files" = "{0} archivos"
+"Files: {0}" = "Archivos: {0}"
 "Looking for audio files..." = "Buscando archivos de audio..."
 "{0} left out: not audio LYNX SHARE reads" = "{0} fuera: no son audio que LYNX SHARE lea"
 "{0} of {1} files converted" = "{0} de {1} archivos convertidos"

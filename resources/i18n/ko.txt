@@ -16071,7 +16071,7 @@ countries: kr
 "{0} of {1} files" = "{0} / {1}개 파일"
 "{0} not converted" = "{0}개 변환 안 됨"
 "Convert tries them again" = "변환을 누르면 다시 시도"
-"{0} files" = "파일 {0}개"
+"Files: {0}" = "파일: {0}개"
 "Looking for audio files..." = "오디오 파일을 찾는 중..."
 "{0} left out: not audio LYNX SHARE reads" = "{0}개 제외: LYNX SHARE가 읽는 오디오가 아닙니다"
 "{0} of {1} files converted" = "{1}개 중 {0}개 파일을 변환했습니다"

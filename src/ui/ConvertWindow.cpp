@@ -1078,7 +1078,7 @@ private:
             auto seconds = 0.0;
             for (const auto& r : rows)
                 seconds += r.facts.seconds;
-            s = tr ("{0} files", { juce::String ((int) rows.size()) }) + "  |  " + juce::String (exportopts::formatDuration (seconds));
+            s = tr ("Files: {0}", { juce::String ((int) rows.size()) }) + "  |  " + juce::String (exportopts::formatDuration (seconds));
         }
         if (work != nullptr && work->looking())
             s = tr ("Looking for audio files...") + (any ? "  |  " + s : juce::String());

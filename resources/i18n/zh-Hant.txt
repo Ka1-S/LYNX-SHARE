@@ -16067,7 +16067,7 @@ countries: tw hk mo
 "{0} of {1} files" = "{0} / {1} 個檔案"
 "{0} not converted" = "{0} 個未轉換"
 "Convert tries them again" = "按「轉換」可重試"
-"{0} files" = "{0} 個檔案"
+"Files: {0}" = "檔案：{0}"
 "Looking for audio files..." = "正在尋找音訊檔案..."
 "{0} left out: not audio LYNX SHARE reads" = "{0} 個未加入：不是 LYNX SHARE 能讀取的音訊"
 "{0} of {1} files converted" = "已轉換 {0} / {1} 個檔案"

@@ -169,6 +169,45 @@
                 check ("5.1 to " + name + ": every sample", a.state == State::done && same193c (six, surround, 0.0f), a.note);
             }
         }
+        {
+            // Ogg Vorbis has an order of the speakers of its own: six channels, each with its own loudness, come back in place
+            for (int c = 0; c < 6; ++c)
+                surround.applyGain (c, 0, surround.getNumSamples(), 1.0f / (float) (c + 1));
+            const auto steps = dir.getChildFile ("Steps.wav"), ogg = out.getChildFile ("Steps.ogg");
+            std::unique_ptr<juce::AudioFormatWriter> writer (juce::WavAudioFormat().createWriterFor (steps.createOutputStream().release(), 48000.0, 6, 24, {}, 0));
+            const auto wrote = writer != nullptr && writer->writeFromAudioSampleBuffer (surround, 0, surround.getNumSamples());
+            writer.reset();
+            auto o = s;
+            o.out.format = F::ogg;
+            convertFile (steps, [ogg] { return ogg; }, o, control);
+            juce::String levels;
+            auto right = wrote;
+            if (const auto reader = SampleLibrary().openEveryChannel (ogg); reader != nullptr && reader->numChannels == 6)
+            {
+                auto back = o; // (read by the converter, whose streams are the ones that sort them)
+                back.out.format = F::wav;
+                const auto wavAgain = out.getChildFile ("Steps again.wav");
+                convertFile (ogg, [wavAgain] { return wavAgain; }, back, control);
+                juce::AudioBuffer<float> b (6, surround.getNumSamples());
+                b.clear();
+                if (const auto r = SampleLibrary().openEveryChannel (wavAgain))
+                    r->read (&b, 0, b.getNumSamples(), 0, true, true);
+                for (int c = 0; c < 6; ++c)
+                {
+                    const auto ratio = b.getRMSLevel (c, 0, b.getNumSamples()) / surround.getRMSLevel (c, 0, surround.getNumSamples());
+                    levels << juce::String (ratio, 2) << " ";
+                    right = right && (c == 3 || std::abs (ratio - 1.0f) < 0.2f); // (the fourth is the bass channel: the encoder keeps only its lows)
+                }
+                // and in the file itself Vorbis' order: left, centre, right
+                juce::AudioBuffer<float> raw (6, surround.getNumSamples());
+                raw.clear();
+                reader->read (raw.getArrayOfWritePointers(), 6, 0, raw.getNumSamples());
+                right = right && std::abs (raw.getRMSLevel (1, 0, raw.getNumSamples()) / surround.getRMSLevel (2, 0, raw.getNumSamples()) - 1.0f) < 0.2f;
+            }
+            else
+                right = false;
+            check ("5.1 to OGG and back: every speaker in its place", right, levels);
+        }
         check ("the source file is untouched", contents193c (wav) == before, {});
 
         // a name that is taken while the work runs: another one, and the file there stays
@@ -334,6 +373,24 @@
                    && juce::Time::getMillisecondCounter() - t < 5000, juce::String ((int) (juce::Time::getMillisecondCounter() - t)) + " ms");
         panel = nullptr;
         convertui::shutdown();
+
+        // the app quits while files are converted: nothing half-written stays
+        juce::AudioBuffer<float> longer;
+        const auto quit = dir.getChildFile ("quit"), quitTo = dir.getChildFile ("quit new");
+        for (int i = 0; i < 4; ++i)
+            sound193c (quit.getChildFile ("Long " + juce::String (i) + ".wav"), 16, 2, 400000 + i, longer);
+        panel = convertui::makePanel (nullptr);
+        text ("folder")->setText (quitTo.getFullPathName(), juce::sendNotificationSync);
+        text ("folder")->onTextChange();
+        dynamic_cast<juce::FileDragAndDropTarget*> (panel.get())->filesDropped ({ quit.getFullPathName() }, 10, 10);
+        wait();
+        button ("go")->onClick();
+        for (int i = 0; i < 20000 && leftovers193c (quitTo) == 0 && quitTo.getNumberOfChildFiles (juce::File::findFiles) == 0; ++i)
+            juce::Thread::sleep (1);
+        const auto begun = quitTo.isDirectory();
+        panel = nullptr;
+        convertui::shutdown();
+        check ("quitting in the middle: nothing half-written stays", begun && leftovers193c (quitTo) == 0, juce::String (quitTo.getNumberOfChildFiles (juce::File::findFiles)) + " finished");
 
         panel = convertui::makePanel (nullptr);
         auto* p = box ("preset");
