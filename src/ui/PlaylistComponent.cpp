@@ -3227,10 +3227,12 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
             const auto lineScale = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
             const auto lineWidth = juce::jmax (1.0f, std::round (lineScale)) / lineScale;
             const auto vline = [&g, &grid, fl, lineScale, lineWidth] (double x) {
+                // (round 192e: a line whose place is a whole pixel stays on it: 1e-13 below, it was a column further left than in
+                // the picture a scroll step shifts)
                 if (fl)
-                    g.fillRect (juce::Rectangle<float> ((float) std::floor (x * lineScale) / lineScale, (float) grid.getY(), lineWidth, (float) grid.getHeight()));
+                    g.fillRect (juce::Rectangle<float> ((float) std::floor (x * lineScale + 0.001) / lineScale, (float) grid.getY(), lineWidth, (float) grid.getHeight()));
                 else
-                    g.drawVerticalLine ((int) x, (float) grid.getY(), (float) grid.getBottom());
+                    g.drawVerticalLine ((int) (x + 0.001), (float) grid.getY(), (float) grid.getBottom());
             };
             const auto barEvery = fl && bar * pixelsPerTick < 12.0 ? 4 : 1;
             if (! live) // (Live's grid: paintLiveGrid)
@@ -3240,7 +3242,7 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                 if (barEvery > 1 && (b.number - 1) % barEvery != 0)
                     continue;
                 g.setColour (ink (colour::gridBar));
-                vline (fl ? tickToX ((double) b.tick) : (double) (int) tickToX ((double) b.tick));
+                vline (tickToX ((double) b.tick));
 
                 // zoomed far out: bar lines only (FL: no beat lines yet at 10 px a beat, fl-playlist-zoom-audioclips.png)
                 if (beatPixels < (fl ? flBeatLinesFrom : 8.0))
@@ -3248,7 +3250,7 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
 
                 g.setColour (ink (colour::gridBeat));
                 for (auto tick = b.tick + ppq; tick < b.tick + b.length; tick += ppq)
-                    vline (fl ? tickToX ((double) tick) : (double) (int) tickToX ((double) tick));
+                    vline (tickToX ((double) tick));
 
                 if (fl && beatPixels >= flHalfBeatLinesFrom && ppq >= 2)
                 {
