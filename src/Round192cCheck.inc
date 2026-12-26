@@ -1366,6 +1366,8 @@
                 {
                     loadPreset (-1);
                     auto fresh = makePage();
+                    (void) helixcards::typeInto (*fresh, w::macroIndex (0), "50"); // (a step: what was undone before is no longer counted)
+                    offline.dispatchPendingMessages();
                     for (int target = 0; target < w::allTargetCount; ++target)
                     {
                         const auto source = target % w::allSourceCount, cell = w::cellIndex (target, source);
