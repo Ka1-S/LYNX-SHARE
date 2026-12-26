@@ -504,7 +504,7 @@ void MainComponent::refreshPinStates()
         toolbar::PinnedBar::State st;
         st.enabled = item.run != nullptr && item.entry.enabled;
         st.lit = item.entry.state == tr ("on").toStdString();
-        st.keys = lynx::utf8text::toJuce (item.entry.keys).upToFirstOccurrenceOf ("   ", false, false).trim(); // (the first one)
+        st.keys = lynx::utf8text::toJuce (item.entry.keys).trim(); // (every one, round 193b, #561)
         st.function = lynx::utf8text::toJuce (item.entry.text); // (#553)
         if (item.run == nullptr)
             st.why = tr ("this action isn't there now: its menu item, LYNX extra or setting may be off");

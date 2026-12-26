@@ -4538,6 +4538,22 @@ static int pageControlWidthFor (int count, int rows)
 
 int PinnedBar::pageControlWidth() const { return pageControlWidthFor (pageCount, rows); }
 
+// round 193b (#561): the shortcuts a chip shows: all of them, or, where the row has no room for that, the first and "..."
+// (the tooltip has the whole list)
+static juce::String firstKeys (const juce::String& keys)
+{
+    const auto first = keys.upToFirstOccurrenceOf ("   ", false, false);
+    return first.length() == keys.length() ? keys : first + juce::String::fromUTF8 (" \xe2\x80\xa6");
+}
+
+juce::String PinnedBar::keysShown (int chip) const
+{
+    if (! juce::isPositiveAndBelow (chip, (int) states.size()))
+        return {};
+    const auto& keys = states[(std::size_t) chip].keys;
+    return everyKey ? keys : firstKeys (keys);
+}
+
 int PinnedBar::idealWidth (int) const
 {
     const auto lead = rows == 1 && caption ? captionLead() : 0; // (the row's "PINNED" caption)
@@ -4559,8 +4575,22 @@ int PinnedBar::idealWidth (int) const
 
 void PinnedBar::resized() { layoutChips(); }
 
+// Every shortcut where the chips have room for them; else the first of each (a pin never leaves the row, or loses its first
+// shortcut, for another one's second)
 void PinnedBar::layoutChips()
 {
+    layoutChips (true);
+    if (std::none_of (states.begin(), states.end(), [] (const State& s) { return s.keys.contains ("   "); }) || ! showKeys)
+        return;
+    const auto left = std::count (keyShown.begin(), keyShown.end(), false);
+    if (firstCut < 0 && left == std::count_if (states.begin(), states.end(), [] (const State& s) { return s.keys.isEmpty(); }))
+        return;
+    layoutChips (false);
+}
+
+void PinnedBar::layoutChips (bool allKeys)
+{
+    everyKey = allKeys;
     chips.clear();
     keyShown.clear();
     moreChip = {};
@@ -4599,7 +4629,7 @@ void PinnedBar::layoutChips()
     int x = lead, x2 = 0;
     for (int i = 0; i < names.size(); ++i)
     {
-        const auto keyW = showKeys && i < (int) states.size() ? chipKeyWidth (states[(std::size_t) i].keys) : 0;
+        const auto keyW = showKeys ? chipKeyWidth (keysShown (i)) : 0;
         const auto full = chipWidth (names[i]) + keyW;
         // (a chip is never wider than the panel: a long name is squeezed or cut, so a panel never shows only a » chip;
         // round 190xm: a squeezed chip leaves its shortcut out first)
@@ -4667,7 +4697,7 @@ bool PinnedBar::keyRoomForCheck (int chip) const
 {
     if (! keyShownForCheck (chip) || ! juce::isPositiveAndBelow (chip, (int) states.size()))
         return false;
-    const auto& keys = states[(std::size_t) chip].keys;
+    const auto keys = keysShown (chip);
     return (float) (chipKeyWidth (keys) - 8) >= textcache::stringWidth (chipKeyFont(), keys) + 1.0f
            && chips[(std::size_t) chip].getWidth() >= chipWidth (names[chip]) + chipKeyWidth (keys);
 }
@@ -4827,11 +4857,12 @@ void PinnedBar::paint (juce::Graphics& g)
         // #425: the shortcut after the name, dimmer (as the command palette's right column)
         if (i < keyShown.size() && keyShown[i])
         {
-            const auto keyArea = text.removeFromRight (chipKeyWidth (st.keys) - 8);
+            const auto keyText = keysShown ((int) i);
+            const auto keyArea = text.removeFromRight (chipKeyWidth (keyText) - 8);
             text.removeFromRight (8);
             g.setFont (chipKeyFont());
             g.setColour (light ? juce::Colours::black.withAlpha (0.6f) : (st.enabled ? colour::textSecondary : colour::textDisabled));
-            g.drawText (st.keys, keyArea.withTrimmedLeft (-4), juce::Justification::centredRight, false); // (right-aligned: half the gap spare)
+            g.drawText (keyText, keyArea.withTrimmedLeft (-4), juce::Justification::centredRight, false); // (right-aligned: half the gap spare)
             g.setFont (chipFont());
         }
         g.setColour (textColour);
