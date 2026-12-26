@@ -355,6 +355,7 @@ jobs:
 
       - name: Remote project document and outside-UTF-8 regressions
         id: remote-project-document-and-outside-utf
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ctest --test-dir build --output-on-failure -R '^(lynx_remote_project_tests|lynx_utf8_text_tests|lynx_named_pipe_tests)$'
 
       - name: Only this build's objects stay in the cache
@@ -379,6 +380,7 @@ jobs:
       # natives tone file, "SILENT 2 [Fruity Granulizer, Wave Traveller]", plus round190znB / round190vm failures).
       - name: Self-test
         id: self-test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: bash
         run: |
           bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX; [[ "$RUNNER_OS" == Linux ]] && bin=build/LYNX_artefacts/Release/LYNX
@@ -390,7 +392,7 @@ jobs:
       # Open Sans draws them the same on every runner (CJK text depends on the system's fonts).
       - name: Text-fit gate
         id: text-fit-gate
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           # (round 190yn) on the baseline's screen, 1600 x 900 (tests/textfit-baseline.tsv's first line): xvfb-run's default
@@ -406,7 +408,7 @@ jobs:
       # changed editor size fails until the baseline is written again (--update, in the commit that changes it).
       - name: Editor paint gate
         id: editorpaint
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           xvfb-run -a -s "-screen 0 1600x900x24" scripts/editor-paint-gate.sh build/LYNX_artefacts/Release/LYNX "$PWD/editorpaint"
@@ -432,7 +434,7 @@ jobs:
       # baseline is written again (`update`, or window-paint.yml's artifact).
       - name: Window paint counts (callgrind)
         id: windowpaint
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           for i in 1 2 3 4 5 6; do sudo apt-get install -y -q valgrind && break; [ $i = 6 ] && exit 1; sleep 30; done
@@ -463,7 +465,7 @@ jobs:
       # and focused it (issues330sk 337, round190te 357, round190ur #387); round 190yh made them wait for that.
       - name: Self-test (window manager, 200 %, two screens)
         id: selftestwm
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         run: scripts/selftest-wm.sh build/LYNX_artefacts/Release/LYNX "$PWD/selftest-wm"
 
       - name: Upload the window-manager self-test reports
@@ -484,7 +486,7 @@ jobs:
       # divided by a fixed calibration run, failing cells are measured again before the gate fails).
       - name: Performance gate (big projects)
         id: performance-gate
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           python3 -m unittest discover -s tests/perf -p 'test_*.py'
@@ -514,7 +516,7 @@ jobs:
       # smoke, the plugin hosting steps): the step continues on error and "Gold renders result" at the job's end fails it.
       - name: Gold renders (no FL data)
         id: gold
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         continue-on-error: true
         shell: bash
         run: |
@@ -538,7 +540,7 @@ jobs:
       # hand-over; both share one settings folder. Every wait inside is bounded; the step has its own time limit.
       - name: Two windows (copy and paste, device hand-over)
         id: two-windows
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         timeout-minutes: 8
         run: |
@@ -574,7 +576,7 @@ jobs:
       # seen 2 times in ~30 local runs under load, int7 too (pre-existing; HANG_BT saves the stacks when gdb is there)
       - name: Profile matrix (dirty settings files)
         id: profilematrix
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         continue-on-error: true
         shell: bash
         timeout-minutes: 12
@@ -597,7 +599,7 @@ jobs:
       # Issue #85: no LV2 child while nothing changed, one when something did; a child that fails changes nothing
       - name: LV2 scan
         id: lv2-scan
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           LYNX_PROFILE_DIR="$PWD/lv2-profile" xvfb-run -a build/LYNX_artefacts/Release/LYNX --lv2scantest "$PWD/lv2scan.txt" || true
@@ -609,7 +611,7 @@ jobs:
       # must get its callbacks for a second. (ALSA still needs a card: snd-dummy is not loaded on GitHub's runners.)
       - name: JACK device (jackd dummy backend)
         id: jack-device
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends jackd2 > /dev/null
@@ -627,7 +629,7 @@ jobs:
       # Open does, each under a 4 GB address-space cap, a 1.5 GB file-size cap and a 60 s timeout (tools/robustfiles.py)
       - name: Damaged files (fuzz smoke)
         id: damaged-files
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: python3 tools/robustfiles.py run --app build/LYNX_artefacts/Release/LYNX --smoke --out robustfiles.jsonl
 
@@ -636,7 +638,7 @@ jobs:
       # round 192d for a crash, a missing picture or a stepper that fails; a drawing difference is a warning.
       - name: Editor pictures
         id: editor-pictures
-        if: always()
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: bash
         run: |
           bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX; [[ "$RUNNER_OS" == Linux ]] && bin=build/LYNX_artefacts/Release/LYNX
@@ -656,7 +658,7 @@ jobs:
       # A plugin that kills the scan's child process is blacklisted, not described again at every start
       - name: Crashing plugin
         id: crashing-plugin
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           mkdir crash-plugin
@@ -671,7 +673,7 @@ jobs:
       # (descriptors 3+ of the runner closed first: the probe lists every one a child inherits)
       - name: Plugin child processes (CLAP)
         id: plugin-child-processes
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           mkdir -p child-plugin
@@ -687,7 +689,7 @@ jobs:
       # plugin goes silent on a null pointer, so this fails (peak=0) unless the off bus holds silence (cmake fix 24).
       - name: Inactive sidechain bus (VST3)
         id: inactive-sidechain-bus
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           V="$RUNNER_TEMP/juce/modules/juce_audio_processors/format_types/VST3_SDK"
@@ -702,7 +704,7 @@ jobs:
       # booting its firmware) must still play a short note at tick 0 of an export (the plugin warm-up)
       - name: Short export of a booting synth (VST3)
         id: short-export-of-a-booting-synth
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           V="$RUNNER_TEMP/juce/modules/juce_audio_processors/format_types/VST3_SDK"
@@ -719,7 +721,7 @@ jobs:
       # error; "Gold renders result" at the end fails the job.
       - name: Gold render with a hosted plugin (VST3)
         id: goldhosted
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         continue-on-error: true
         shell: bash
         run: |
@@ -733,7 +735,7 @@ jobs:
       # its rate in real-time mode (the synth built by the step above)
       - name: Export with the live plugin instances (VST3)
         id: export-with-the-live-plugin-instances
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           LYNX_TEST_SYNTH_SEED=1 LYNX_PROFILE_DIR="$PWD/live-profile" xvfb-run -a build/LYNX_artefacts/Release/LYNX --exportlivetest "$PWD/live.txt" --plugin "$PWD/boot-plugin/LYNX Test Synth.vst3" || true
@@ -745,7 +747,7 @@ jobs:
       # opened at), 48 -> 44.1 kHz and 44.1 -> 48 kHz
       - name: Rate change keeps the pitch (VST3, in process and in a separate process)
         id: rate-change-keeps-the-pitch
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           LYNX_PROFILE_DIR="$PWD/rate-profile" xvfb-run -a build/LYNX_artefacts/Release/LYNX --ratechangetest "$PWD/rate.txt" --plugin "$PWD/boot-plugin/LYNX Test Synth.vst3" || true
@@ -758,6 +760,7 @@ jobs:
       # Linux: CLAP + VST3; macOS: CLAP.
       - name: Crashing plugin guard
         id: crashing-plugin-guard
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
@@ -792,7 +795,7 @@ jobs:
       # instrument (DLSMusicDevice) must sound after its notes. hosting-au-*.json are an artifact.
       - name: Audio Unit hosting (Apple's own Audio Units)
         id: audio-unit-hosting
-        if: runner.os == 'macOS'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'macOS' }}
         shell: bash
         run: |
           bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX
@@ -812,14 +815,14 @@ jobs:
       # release's official installer, SHA-256 pinned, md5 = the release's md5sum.txt line; hosting-macos.yml runs the same
       # weekly with its VST3 and CLAP), through --hostlifecycle as Apple's own above. The 417 MB installer is cached.
       - name: Surge XT installer (cached)
-        if: runner.os == 'macOS'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'macOS' }}
         uses: actions/cache@v5
         with:
           path: ~/surge-dmg
           key: surge-xt-1.3.4-macos-b56e8d51
       - name: Audio Unit hosting (Surge XT)
         id: audio-unit-hosting-2
-        if: runner.os == 'macOS'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'macOS' }}
         shell: bash
         env:
           SURGE_VERSION: 1.3.4
