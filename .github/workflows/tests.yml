@@ -136,6 +136,7 @@ jobs:
           if [[ "$RUNNER_OS" == Linux ]]; then sudo apt-get install -y -q ccache > /dev/null || for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q ccache && break; [ $i = 6 ] && exit 1; sleep 30; done
           else brew list ccache > /dev/null 2>&1 || brew install ccache; fi
       - uses: actions/cache/restore@v4
+        id: ccache
         with:
           path: .ccache
           key: ccache-core-${{ matrix.os }}-${{ matrix.compiler }}-${{ github.sha }}
@@ -169,8 +170,9 @@ jobs:
       # (rollup 0.1.33, 2 Dec) the macOS job also saves on wip/* branches: main's macOS cache had been evicted, so Core (macos-15)
       # started from nothing (0 of 512 hits, 1 h 40 of compiling); a rollup's next run starts from the previous one. Only macOS:
       # the Linux jobs are fast enough, and their caches would crowd out main's in the repository's 10 GB.
+      # (round 192d) not a stopped run's that started from nothing: the branch's next run took those 41 MB before main's whole cache
       - uses: actions/cache/save@v4
-        if: always() && (github.ref == 'refs/heads/main' || (runner.os == 'macOS' && startsWith(github.ref, 'refs/heads/wip/')))
+        if: always() && (github.ref == 'refs/heads/main' || (runner.os == 'macOS' && startsWith(github.ref, 'refs/heads/wip/') && (!cancelled() || steps.ccache.outputs.cache-matched-key)))
         with:
           path: .ccache
           key: ccache-core-${{ matrix.os }}-${{ matrix.compiler }}-${{ github.sha }}
@@ -298,6 +300,7 @@ jobs:
 
       # (round speed185a) ccache between runs: main saves it, other branches start from main's
       - uses: actions/cache/restore@v4
+        id: ccache
         with:
           path: .ccache
           key: ccache-app-${{ matrix.os }}-${{ github.sha }}
@@ -348,7 +351,7 @@ jobs:
         run: ccache --evict-older-than "$(( $(date +%s) - CCACHE_FROM + 60 ))s" && ccache --show-stats
 
       - uses: actions/cache/save@v4
-        if: always() && (github.ref == 'refs/heads/main' || (runner.os == 'macOS' && startsWith(github.ref, 'refs/heads/wip/')))
+        if: always() && (github.ref == 'refs/heads/main' || (runner.os == 'macOS' && startsWith(github.ref, 'refs/heads/wip/') && (!cancelled() || steps.ccache.outputs.cache-matched-key)))
         with:
           path: .ccache
           key: ccache-app-${{ matrix.os }}-${{ github.sha }}
