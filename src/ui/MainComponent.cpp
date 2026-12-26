@@ -7923,6 +7923,8 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                 workspace.toggleMaximised (Panel::playlist);
                 refreshPanelButtons();
             });
+            if (playlist.toolbarLeftOut()) // (round 193d: no room for the toolbar's own "More tools")
+                menu.addSubMenu (tr ("More tools"), playlist.moreToolsMenu());
             menu.addSeparator();
             // FL's Playlist menu › Edit and › Select (round 189e: FL's items and order; the clip items below moved there)
             menu.addSubMenu (tr ("Edit"), playlist.editMenu());
