@@ -675,6 +675,12 @@
 #    most): the request is already on its way, and the component only ever follows what X reports. Top-level windows only.
 #    LYNX_FIX640=0 turns it off (A/B).
 
+# 661. (round 192a, issue #567) Linux / BSD only, juce_gui_extra/native/juce_XEmbedComponent_linux.cpp: an XEmbedComponent whose
+#    client is a window of this program's own (JUCE's LV2 view: the outer one holds a JUCE window, which holds the plugin's)
+#    kept that window's ConfigureNotify for itself. The JUCE window was resized on the screen and its component never heard of
+#    it, so what it holds stayed 1 x 1: an LV2 plugin whose UI does not resize itself (no ui:resize of its own) showed an empty
+#    window, always in a separate process. The event now reaches the window's own peer as well.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -1498,6 +1504,10 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("directory names that are not UTF-8: the check (fix 470)" "LYNX patch (round 191j, fix 470, issue #532): RFC 3629"
             "private:|NL|    String parentDir, wildCard;|NL|    DIR* dir;"
             "    // LYNX patch (round 191j, fix 470, issue #532): RFC 3629 UTF-8 (no overlong forms, no surrogates, nothing past U+10FFFF)|NL|    static bool lynxIsValidUtf8Name (const char* name) noexcept|NL|    {|NL|        auto* p = reinterpret_cast<const unsigned char*> (name);|NL||NL|        while (*p != 0)|NL|        {|NL|            const auto c = *p;|NL||NL|            if (c < 0x80)|NL|            {|NL|                ++p;|NL|                continue;|NL|            }|NL||NL|            int extra = 0;|NL|            unsigned char low = 0x80, high = 0xbf;|NL||NL|            if (c >= 0xc2 && c <= 0xdf)       extra = 1;|NL|            else if (c >= 0xe0 && c <= 0xef)  { extra = 2; low = c == 0xe0 ? 0xa0 : 0x80; high = c == 0xed ? 0x9f : 0xbf; }|NL|            else if (c >= 0xf0 && c <= 0xf4)  { extra = 3; low = c == 0xf0 ? 0x90 : 0x80; high = c == 0xf4 ? 0x8f : 0xbf; }|NL|            else                              return false;|NL||NL|            if (p[1] < low || p[1] > high) // (the text's end fails here too)|NL|                return false;|NL||NL|            for (int i = 2; i <= extra; ++i)|NL|                if ((p[i] & 0xc0) != 0x80)|NL|                    return false;|NL||NL|            p += extra + 1;|NL|        }|NL||NL|        return true;|NL|    }|NL||NL|private:|NL|    String parentDir, wildCard;|NL|    DIR* dir;")
+    elseif(file MATCHES "juce_XEmbedComponent_linux.cpp$")
+        lynx_juce_fix("an embedded JUCE window hears of its own size (fix 661)" "LYNX patch (fix 661"
+            "                        MessageManager::callAsync ([this] {componentMovedOrResized (owner, true, true);});|NL||NL|                    return true;"
+            "                        MessageManager::callAsync ([this] {componentMovedOrResized (owner, true, true);});|NL||NL|                    // LYNX patch (fix 661, round 192a, issue #567): a client that is a JUCE window of this program (the LV2 view's|NL|                    // inner one) hears of its new size itself too, else what it holds keeps the old one|NL|                    for (int i = ComponentPeer::getNumPeers(); --i >= 0;)|NL|                        if (auto* peer = ComponentPeer::getPeer (i); peer != nullptr && reinterpret_cast<Window> (peer->getNativeHandle()) == client)|NL|                            return false;|NL||NL|                    return true;")
     elseif(file MATCHES "juce_NamedPipe_posix.cpp$")
         # --- fix 63 (rollup 0.1.33 step 23, issue #359 follow-up)
         lynx_juce_fix("named pipes closed on exec (fix 63)" "LYNX patch (fix 63, issue #359)"
@@ -1632,6 +1642,7 @@ function(lynx_patch_juce juce_dir)
     # (Linux / BSD only: the file is compiled there only; a macOS, Windows or zig script run leaves it alone)
     if(UNIX AND NOT APPLE AND NOT CMAKE_SCRIPT_MODE_FILE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_CommonFile_linux.cpp") # (fix 470)
+        lynx_patch_juce_file("${juce_dir}/modules/juce_gui_extra/native/juce_XEmbedComponent_linux.cpp") # (fix 661)
     endif()
     # (macOS only, round 190vq: a Linux or Windows configure never rewrites it in a JUCE checkout that others share)
     if(APPLE)
