@@ -1869,8 +1869,9 @@
                 Device device (512);
                 AudioEngine e (true, -1, false, true);
                 e.getPluginHost().addPluginFile (plugin);
-                e.setSong (song ({ stateOf (0, 0, 0, 0.5) }));
+                // (the device first: another rate afterwards makes the plugins again, and one that has not played yet is set up at once)
                 e.deviceCallback().audioDeviceAboutToStart (&device);
+                e.setSong (song ({ stateOf (0, 0, 0, 0.5) }));
                 const juce::ScopeGuard stopped { [&e] { e.stop(); e.deviceCallback().audioDeviceStopped(); } };
                 const auto pump = [] {
                     for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
@@ -1880,6 +1881,7 @@
                     std::vector<float> l (512), r (512);
                     float* outs[] = { l.data(), r.data() };
                     juce::AudioIODeviceCallbackContext context;
+                    e.getTransport().positionTicks.store (0.0); // (from the note's start)
                     e.play();
                     const auto start = juce::Time::getMillisecondCounterHiRes();
                     for (auto now = 0.0; now < ms; now = juce::Time::getMillisecondCounterHiRes() - start)
@@ -1894,7 +1896,10 @@
                     return -1.0;
                 };
                 const auto hosted = soundsAfter (5000.0) >= 0.0 && pluginOf (e, 0) != nullptr && isSandboxedPlugin (*pluginOf (e, 0));
-                check (name + "hosted", hosted);
+                auto instances = 0;
+                for (const auto& word : juce::StringArray::fromTokens (heard.loadFileAsString(), " \n", {}))
+                    instances += word == "made" ? 1 : 0;
+                check (name + "hosted, one instance", hosted && instances == 1, juce::String (instances) + " made");
                 if (! hosted)
                     continue;
                 e.stop();
