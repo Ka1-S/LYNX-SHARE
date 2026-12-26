@@ -47,6 +47,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/ci-changes.py --selftest
+          python3 scripts/ci-all-ran.py --selftest
           python3 scripts/ci-changes.py tests.yml
 
   server:
@@ -284,6 +285,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Linux build dependencies
+        id: linux-build-dependencies
         if: runner.os == 'Linux'
         run: |
           for i in 1 2 3 4 5 6; do
@@ -293,6 +295,7 @@ jobs:
           done
 
       - name: macOS build dependencies
+        id: macos-build-dependencies
         if: runner.os == 'macOS'
         run: |
           brew list ninja > /dev/null 2>&1 || brew install ninja
@@ -307,6 +310,7 @@ jobs:
           restore-keys: ccache-app-${{ matrix.os }}-
 
       - name: JUCE (checksum verified)
+        id: juce
         shell: bash
         run: |
           curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
@@ -314,6 +318,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
 
       - name: Build
+        id: build
         shell: bash
         run: |
           ccache --zero-stats > /dev/null
@@ -332,9 +337,11 @@ jobs:
       # (round 192d) the Linux app of every push, so that nobody has to build it again for pictures or a check by hand
       # (gh run download <run> -n LYNX-linux; a tar keeps the executable bits)
       - name: Pack the Linux app
+        id: pack-the-linux-app
         if: runner.os == 'Linux'
         run: tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
       - uses: actions/upload-artifact@v4
+        continue-on-error: true # (an upload is no check: round 192d)
         if: runner.os == 'Linux'
         with:
           name: LYNX-linux
@@ -344,9 +351,11 @@ jobs:
           path: LYNX-linux.tar.gz
 
       - name: Remote project document and outside-UTF-8 regressions
+        id: remote-project-document-and-outside-utf
         run: ctest --test-dir build --output-on-failure -R '^(lynx_remote_project_tests|lynx_utf8_text_tests|lynx_named_pipe_tests)$'
 
       - name: Only this build's objects stay in the cache
+        id: only-this-build-s-objects-stay-in-the-ca
         if: success()
         run: ccache --evict-older-than "$(( $(date +%s) - CCACHE_FROM + 60 ))s" && ccache --show-stats
 
@@ -366,6 +375,7 @@ jobs:
       # share ~/Library/Caches/LYNX (the temp folder) and ~/Library's settings (CI 50513195470: one group deleted another's
       # natives tone file, "SILENT 2 [Fruity Granulizer, Wave Traveller]", plus round190znB / round190vm failures).
       - name: Self-test
+        id: self-test
         shell: bash
         run: |
           bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX; [[ "$RUNNER_OS" == Linux ]] && bin=build/LYNX_artefacts/Release/LYNX
@@ -376,6 +386,7 @@ jobs:
       # that cuts more text in a language than its row fails. Linux only, with the Latin / Cyrillic tables: the bundled
       # Open Sans draws them the same on every runner (CJK text depends on the system's fonts).
       - name: Text-fit gate
+        id: text-fit-gate
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -398,6 +409,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1600x900x24" scripts/editor-paint-gate.sh build/LYNX_artefacts/Release/LYNX "$PWD/editorpaint"
 
       - name: Upload the editor paint gate results
+        continue-on-error: true # (an upload is no check: round 192d)
         if: always() && runner.os == 'Linux' && steps.editorpaint.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
@@ -427,6 +439,7 @@ jobs:
           HOME="$RUNNER_TEMP/windowpaint-home" xvfb-run -a -s "-screen 0 1600x900x24" python3 scripts/window_paint_callgrind.py compare build/LYNX_artefacts/Release/LYNX "$PWD/windowpaint"
 
       - name: Upload the window paint counts
+        continue-on-error: true # (an upload is no check: round 192d)
         if: always() && runner.os == 'Linux' && steps.windowpaint.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
@@ -451,6 +464,7 @@ jobs:
         run: scripts/selftest-wm.sh build/LYNX_artefacts/Release/LYNX "$PWD/selftest-wm"
 
       - name: Upload the window-manager self-test reports
+        continue-on-error: true # (an upload is no check: round 192d)
         if: always() && runner.os == 'Linux' && steps.selftestwm.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
@@ -466,6 +480,7 @@ jobs:
       # paint per frame of every view, against tests/perf/baseline-ci-ubuntu.json (scripts/perf-gate.sh; times are
       # divided by a fixed calibration run, failing cells are measured again before the gate fails).
       - name: Performance gate (big projects)
+        id: performance-gate
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -475,6 +490,7 @@ jobs:
             scripts/perf-gate.sh compare "$PWD/perfgate"
 
       - name: Upload the performance gate results
+        continue-on-error: true # (an upload is no check: round 192d)
         if: always() && runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
@@ -503,6 +519,7 @@ jobs:
             --baseline tests/gold/baseline-ci-ubuntu.txt
 
       - name: Upload the gold renders that changed
+        continue-on-error: true # (an upload is no check: round 192d)
         if: always() && runner.os == 'Linux' && steps.gold.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
@@ -517,6 +534,7 @@ jobs:
       # on one X display, A copies, B pastes through the system clipboard, then the windows' registry and the device
       # hand-over; both share one settings folder. Every wait inside is bounded; the step has its own time limit.
       - name: Two windows (copy and paste, device hand-over)
+        id: two-windows
         if: runner.os == 'Linux'
         shell: bash
         timeout-minutes: 8
@@ -534,6 +552,7 @@ jobs:
               [ $ra = 0 ] && [ $b = 0 ]'
 
       - name: Upload the two-window reports
+        continue-on-error: true # (an upload is no check: round 192d)
         if: failure() && runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
@@ -560,6 +579,7 @@ jobs:
           HANG_BT=$(command -v gdb || true) xvfb-run -a bash scripts/profile-matrix.sh --app build/LYNX_artefacts/Release/LYNX --out "$PWD/profile-matrix"
 
       - name: Upload the profile matrix
+        continue-on-error: true # (an upload is no check: round 192d)
         if: steps.profilematrix.outcome == 'failure' && runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
@@ -573,6 +593,7 @@ jobs:
 
       # Issue #85: no LV2 child while nothing changed, one when something did; a child that fails changes nothing
       - name: LV2 scan
+        id: lv2-scan
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -584,6 +605,7 @@ jobs:
       # sound card, kernel module or real-time rights: LYNX --devicetest opens "system" through JACK, output and input, and
       # must get its callbacks for a second. (ALSA still needs a card: snd-dummy is not loaded on GitHub's runners.)
       - name: JACK device (jackd dummy backend)
+        id: jack-device
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -601,6 +623,7 @@ jobs:
       # defines, a WAV whose data size lies, MIDI floods and a MIDI file without a time division) are opened the way File ›
       # Open does, each under a 4 GB address-space cap, a 1.5 GB file-size cap and a 60 s timeout (tools/robustfiles.py)
       - name: Damaged files (fuzz smoke)
+        id: damaged-files
         if: runner.os == 'Linux'
         shell: bash
         run: python3 tools/robustfiles.py run --app build/LYNX_artefacts/Release/LYNX --smoke --out robustfiles.jsonl
@@ -608,6 +631,7 @@ jobs:
       # Round 170c (issue #11): the plugin editors as this platform draws them (macOS = CoreGraphics), one PNG each,
       # and the renderer probe (gradient text / empty paths must stay inside their shapes). Kept as an artifact.
       - name: Editor pictures
+        id: editor-pictures
         if: always()
         shell: bash
         run: |
@@ -625,6 +649,7 @@ jobs:
           find editor-pictures -mindepth 1 -maxdepth 1 | wc -l
 
       - name: Upload the editor pictures
+        continue-on-error: true # (an upload is no check: round 192d)
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -634,6 +659,7 @@ jobs:
 
       # A plugin that kills the scan's child process is blacklisted, not described again at every start
       - name: Crashing plugin
+        id: crashing-plugin
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -648,6 +674,7 @@ jobs:
       # children as its editor closes: their signals and descriptors, SIGTERM and end of input, a forked copy, JUCE's loop.
       # (descriptors 3+ of the runner closed first: the probe lists every one a child inherits)
       - name: Plugin child processes (CLAP)
+        id: plugin-child-processes
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -663,6 +690,7 @@ jobs:
       # keeps that bus off; JUCE passed null sample pointers there (nih-plug: memcpy from null, LYNX crashed). The test
       # plugin goes silent on a null pointer, so this fails (peak=0) unless the off bus holds silence (cmake fix 24).
       - name: Inactive sidechain bus (VST3)
+        id: inactive-sidechain-bus
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -677,6 +705,7 @@ jobs:
       # Issue #138 (round 190hn): a hosted synth that drops notes while it boots (1.5 s of audio, as a hardware emulator
       # booting its firmware) must still play a short note at tick 0 of an export (the plugin warm-up)
       - name: Short export of a booting synth (VST3)
+        id: short-export-of-a-booting-synth
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -707,6 +736,7 @@ jobs:
       # must equal playback (a new instance can't), playback after it must equal playback before it, the plugin back at
       # its rate in real-time mode (the synth built by the step above)
       - name: Export with the live plugin instances (VST3)
+        id: export-with-the-live-plugin-instances
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -718,6 +748,7 @@ jobs:
       # with a device at another rate) keeps its pitch, in LYNX's process and in a separate one (the child kept the rate it
       # opened at), 48 -> 44.1 kHz and 44.1 -> 48 kHz
       - name: Rate change keeps the pitch (VST3, in process and in a separate process)
+        id: rate-change-keeps-the-pitch
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -730,6 +761,7 @@ jobs:
       # is left out as the project opens; LYNX's own faults inside a plugin call still end in the crash handler.
       # Linux: CLAP + VST3; macOS: CLAP.
       - name: Crashing plugin guard
+        id: crashing-plugin-guard
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
@@ -763,6 +795,7 @@ jobs:
       # load, process (finite output), state (saved and loaded back), params (set and read back), latency, MIDI, reload. An
       # instrument (DLSMusicDevice) must sound after its notes. hosting-au-*.json are an artifact.
       - name: Audio Unit hosting (Apple's own Audio Units)
+        id: audio-unit-hosting
         if: runner.os == 'macOS'
         shell: bash
         run: |
@@ -789,6 +822,7 @@ jobs:
           path: ~/surge-dmg
           key: surge-xt-1.3.4-macos-b56e8d51
       - name: Audio Unit hosting (Surge XT)
+        id: audio-unit-hosting-2
         if: runner.os == 'macOS'
         shell: bash
         env:
@@ -812,6 +846,7 @@ jobs:
           python3 scripts/lifecycle_verdict.py "$out" --report params
 
       - name: Upload the Audio Unit hosting reports
+        continue-on-error: true # (an upload is no check: round 192d)
         if: always() && runner.os == 'macOS'
         uses: actions/upload-artifact@v4
         with:
@@ -822,9 +857,17 @@ jobs:
 
       # (the gold step above continues on error so that every later step runs; its failure fails the job here)
       - name: Gold renders result
+        id: gold-renders-result
         if: always() && runner.os == 'Linux' && (steps.gold.outcome == 'failure' || steps.goldhosted.outcome == 'failure')
         shell: bash
         run: |
           echo "Gold renders failed: a render changed (see its log and the gold-mismatch artifact)"
           grep -E 'CHANGED|FAILED|GOLD DONE' gold/gold.txt gold-hosted/gold.txt 2> /dev/null || true
           exit 1
+
+      # (round 192d) a check GitHub skipped because of something else must not go unseen
+      - name: Every check ran
+        if: ${{ !cancelled() }}
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: python3 scripts/ci-all-ran.py .github/workflows/tests.yml app
