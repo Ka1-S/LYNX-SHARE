@@ -12,8 +12,11 @@ cancelled, and scripts/release/release_summary.py counts it as "not run". The st
   - no line matches --forbid (sanitizer reports, for programs that go on after one).
 In 0.1.35 a run that was stopped by hand was logged as OK and steps that never ran looked like steps that did.
 
+Exit code 77 with a last line "skipped, because ..." is neither: the record says "skipped" and why (the summary counts it as not
+run), and this program ends with 77 too.
+
 The output goes to the console and to <out>/<id>.log. --note keeps the last matching line for the summary (default: the
---pass line). <out>: --out, else $GATE_OUT, else gate-results. Exit code: 0 passed, 1 failed.
+--pass line). <out>: --out, else $GATE_OUT, else gate-results. Exit code: 0 passed, 1 failed, 77 skipped.
     gate_step.py --selftest
 """
 import argparse
@@ -99,7 +102,11 @@ def run(step, command, limit, ok, forbid=None, read=None, note=None, out="gate-r
             text += "\ngate_step: no file " + read + "\n"
     passed_line = last_match(ok, text)
     bad = last_match(forbid, text) if forbid else None
-    if timed_out:
+    lines = [x.strip() for x in text.splitlines() if x.strip()]
+    skipped = not timed_out and rc == 77 and bool(lines) and lines[-1].startswith("skipped, because ")
+    if skipped:
+        why = lines[-1]
+    elif timed_out:
         why = "time limit of %d s reached" % limit
     elif rc is None:
         why = "the command could not be started"
@@ -112,7 +119,7 @@ def run(step, command, limit, ok, forbid=None, read=None, note=None, out="gate-r
     else:
         why = ""
     said = last_match(note, text) if note else passed_line
-    record.update(state="failed" if why else "passed", why=why[:300], note=(said or "")[:300], exit=rc, seconds=round(time.time() - t0))
+    record.update(state="skipped" if skipped else "failed" if why else "passed", why=why[:300], note=(said or "")[:300], exit=rc, seconds=round(time.time() - t0))
     save()
     print("gate_step %s: %s%s (%d s)" % (step, record["state"].upper(), ": " + why if why else "", record["seconds"]), flush=True)
     return record
@@ -135,6 +142,8 @@ def selftest():
             ("no pass line", "without its pass line" in go("c", "print('something')")["why"]),
             ("time limit", go("d", "import time; print('all good', flush=True); time.sleep(60)", limit=2)["why"].startswith("time limit")),
             ("stopped from outside", go("e", "import os, signal; print('all good', flush=True); os.kill(os.getpid(), signal.SIGTERM)")["state"] == "failed"),
+            ("skipped", go("s", "print('skipped, because no x'); raise SystemExit(77)")["state"] == "skipped"),
+            ("77 without a reason", go("t", "print('all good'); raise SystemExit(77)")["state"] == "failed"),
             ("forbidden line", go("f", "print('x.cpp:1: runtime error: y'); print('all good')", forbid="runtime error")["state"] == "failed"),
             ("old report", go("g", "pass", read=report)["state"] == "failed"),
             ("missing program", run("h", [os.path.join(d, "nothing")], 5, "x", out=d, echo=False)["state"] == "failed"),
@@ -175,7 +184,7 @@ def main():
     if not re.fullmatch(r"[a-z0-9-]+", a.id):
         sys.exit("gate_step: an id has the characters a-z, 0-9 and -")
     record = run(a.id, sys.argv[cut + 1:], a.limit, a.ok, a.forbid, a.read, a.note, a.out)
-    return 0 if record["state"] == "passed" else 1
+    return {"passed": 0, "skipped": 77}.get(record["state"], 1)
 
 
 if __name__ == "__main__":

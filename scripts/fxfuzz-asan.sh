@@ -9,7 +9,7 @@ LYNX_DECODERS_ONLY=1 scripts/build-local.sh # (round 192d: the C decoders alone,
 O=build-asan; mkdir -p "$O"
 CORE=$(bash -c 'source <(grep -E "^CORE=" scripts/build-local.sh); echo $CORE')
 FL="-std=c++20 -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fsanitize-recover=address,undefined -Isrc -Ithird_party/wavpack/include -Ithird_party/vorbis/include -Ithird_party/lame/include -Ithird_party/sse2neon -Ithird_party/pocketpy -Ithird_party/monocypher -Ithird_party/opus/include -Ithird_party/libxmp-lite/include/libxmp-lite -iquote tests -w"
-NEWEST_H=$(ls -t $(find src -name "*.h" -o -name "*.inc") | head -1)
+NEWEST_H=$(find src \( -name "*.h" -o -name "*.inc" \) -printf '%T@ %p\n' | sort -rn | sed -n '1s/^[^ ]* //p') # (not ls | head: with pipefail a closed pipe ended the script by chance)
 objs=()
 for f in $CORE tools/fxfuzz.cpp; do objs+=("$O/$(echo "$f" | tr / _).o"); done
 for f in $CORE tools/fxfuzz.cpp; do
