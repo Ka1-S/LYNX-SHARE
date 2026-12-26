@@ -16012,3 +16012,7 @@ countries: kr
 "Slope A" = "기울기 A"
 "Slope D" = "기울기 D"
 "Slope R" = "기울기 R"
+"{0} is off" = "{0} 꺼짐"
+"No effect while {0} is off" = "{0}이(가) 꺼져 있는 동안에는 효과가 없습니다"
+"{0} targets" = "대상 {0}개"
+"@sound source: Switch on" = "켜기"

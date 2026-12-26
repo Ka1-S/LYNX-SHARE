@@ -16009,3 +16009,7 @@ countries: ru by kz
 "Slope A" = "Крутизна A"
 "Slope D" = "Крутизна D"
 "Slope R" = "Крутизна R"
+"{0} is off" = "{0}: выключено"
+"No effect while {0} is off" = "Не действует, пока {0} выключено"
+"{0} targets" = "Целей: {0}"
+"@sound source: Switch on" = "Включить"

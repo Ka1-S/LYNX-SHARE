@@ -16014,3 +16014,7 @@ countries: de at ch li lu
 "Slope A" = "Flanke A"
 "Slope D" = "Flanke D"
 "Slope R" = "Flanke R"
+"{0} is off" = "{0} ist aus"
+"No effect while {0} is off" = "Ohne Wirkung, solange {0} aus ist"
+"{0} targets" = "{0} Ziele"
+"@sound source: Switch on" = "Einschalten"

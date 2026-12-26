@@ -1,6 +1,6 @@
 // Helix's new page (round 192c, step 2 of helix036_192c/PROPOSAL.md: the frame). Included in the anonymous namespace of
-// HelixEditor.cpp, whose controls (Ctl, Menu, Tab) and pictures it uses. Behind a hidden switch (helixcards::useNewPage):
-// today's page is untouched until this one is the default, and the Device View's card keeps HelixPanel.
+// HelixEditor.cpp, whose controls (Ctl, Menu, Tab) and pictures it uses. The channel window's page since step 3; the one
+// before it can still be opened for comparing (helixcards::useNewPage), and the Device View's card keeps HelixPanel.
 //
 //  - three pages: Sound, Effects (in the signal's order), Modulation; the modulators and the macros stay under all three;
 //  - "More..." in a section shows the rest of that section; the window keeps its size, the picture gives the room;
@@ -18,6 +18,7 @@ struct HelixUse
     std::vector<std::uint8_t> at;                          // by engine index
     std::array<bool, w::allSourceCount> sources {};        // the modulation sources in a cell a new Helix does not have
     int modulations = 0;                                   // those cells
+    std::array<std::vector<int>, w::macroCount> macros {}; // the targets each macro moves
 
     bool any (int index, std::uint8_t what = changed | driven) const
     {
@@ -28,6 +29,8 @@ struct HelixUse
         at.assign ((std::size_t) w::stateSize, 0);
         sources = {};
         modulations = 0;
+        for (auto& m : macros)
+            m.clear();
         const auto* c = page.def();
         if (c == nullptr)
             return;
@@ -49,6 +52,8 @@ struct HelixUse
                 {
                     rows[(std::size_t) t] = sources[(std::size_t) s] = true;
                     ++modulations;
+                    if (s >= w::src::macro1 && s < w::src::macro1 + w::macroCount)
+                        macros[(std::size_t) (s - w::src::macro1)].push_back (t);
                 }
         for (const auto& p : helixEngineParams())
             if (const auto row = w::targetOfParam (p.index); row >= 0 && row < w::allTargetCount && rows[(std::size_t) row] && p.index < (int) at.size())
@@ -83,17 +88,35 @@ struct HelixUse
 class Pick final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    enum class Style { page, row, button, link, source };
+    enum class Style { page, row, button, link, source, off }; // (off: the bar in the picture of a source or a filter that is off)
     Pick (Page& p, Style s) : page (p), style (s) { setRepaintsOnMouseActivity (true); }
     juce::String text;
     bool chosen = false, lit = true; // (lit: its text in full colour; off: something that is switched off or rests)
     int badge = 0, dragSource = -1;  // (the modulation source it drags, w::src)
     std::function<void()> onClick;
+    std::vector<int> values; // (the parameters of its right-click menu)
 
     void paint (juce::Graphics& g) override
     {
         const auto l = page.look();
         const auto r = getLocalBounds().toFloat();
+        if (style == Style::off)
+        {
+            const auto call = trc ("@sound source: Switch on");
+            const auto wide = std::clamp (lynx::textcache::stringWidth (theme::font (11.0f), call) + 22.0f, 70.0f, r.getWidth() * 0.5f);
+            auto bar = r;
+            const auto button = bar.removeFromRight (wide).reduced (3.0f);
+            const auto lit = theme::buttonColours (themes::ButtonKind::secondary, true, isMouseOver() ? 1.0f : 0.0f, false, true);
+            g.setColour (l.line);
+            g.fillRoundedRectangle (r, 3.0f);
+            g.setColour (l.text);
+            ui::drawFittingText (g, text, bar.withTrimmedLeft (10.0f), juce::Justification::centredLeft, theme::font (11.5f), 7.0f);
+            g.setColour (lit.fill);
+            g.fillRoundedRectangle (button, 3.0f);
+            g.setColour (lit.content);
+            ui::drawFittingText (g, call, button.reduced (4.0f, 0.0f), juce::Justification::centred, theme::font (11.0f), 7.0f);
+            return;
+        }
         const bool hot = isMouseOver() && (onClick != nullptr || dragSource >= 0);
         const auto textColour = lit || chosen ? l.text : l.dim;
         const auto write = [&] (juce::Rectangle<float> area, juce::Justification just, float size) {
@@ -130,6 +153,7 @@ public:
             }
             case Style::row: write (r.withTrimmedLeft (22.0f).withTrimmedRight (2.0f), juce::Justification::centredLeft, 11.5f); break;
             case Style::button: write (r.reduced (3.0f, 0.0f), juce::Justification::centred, 10.5f); break;
+            case Style::off: break;
             case Style::link:
             {
                 g.setColour (hot ? l.text : l.dim);
@@ -156,7 +180,9 @@ public:
     }
     void mouseDown (const juce::MouseEvent& e) override
     {
-        if (onClick != nullptr && ! e.mods.isPopupMenu())
+        if (e.mods.isPopupMenu() && ! values.empty())
+            paramMenu (*this, page, values);
+        else if (onClick != nullptr && ! e.mods.isPopupMenu())
         {
             const auto click = onClick; // (a copy: the click arranges the page anew, this control too)
             click();
@@ -175,21 +201,177 @@ private:
     Style style;
 };
 
+// --- the pictures of the sources that had none: the sub's wave, the noise's spectrum, the sample (the grains' place in it) and
+// a chaos source's curve. Drawn by the engine's own laws. A drag on the sample moves Start, on the grains Position.
+class SoundPicture final : public juce::Component
+{
+public:
+    enum class Kind { sub, noise, sample, grains, chaos };
+    explicit SoundPicture (Page& p) : page (p) {}
+    void show (Kind k, int chaosSource = 0)
+    {
+        kind = k, chaos = chaosSource;
+        setInterceptsMouseClicks (dragged() >= 0, false);
+        setMouseCursor (dragged() >= 0 ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+    }
+    void paint (juce::Graphics& g) override
+    {
+        const auto l = page.look();
+        const auto all = getLocalBounds().toFloat();
+        g.setColour (l.dark);
+        g.fillRoundedRectangle (all, 3.0f);
+        const auto r = all.reduced (10.0f, 10.0f);
+        const auto X = [this] (int i) { return page.value (w::extBase + i); };
+        const auto E3 = [this] (int i) { return page.value (w::ext3Base + i); };
+        juce::Path path;
+        const auto to = [&path] (int i, float x, float y) { i == 0 ? path.startNewSubPath (x, y) : path.lineTo (x, y); };
+        switch (kind)
+        {
+            case Kind::sub: // the sine crossfades into a 40 % pulse, all of it by Tone 40 %; four periods of Osc 1's note, two, one
+            {
+                const auto mix = std::min (1.0, std::clamp (page.value (w::subTone), 0.0, 1.0) / 0.4);
+                const auto cycles = 4 >> std::clamp ((int) std::lround (page.value (w::subTranspose)), 0, 2);
+                const auto* c = page.def();
+                const bool fitted = c == nullptr || c->engineRev >= 21;
+                const auto n = std::max (2, (int) r.getWidth() * 2);
+                for (int i = 0; i <= n; ++i)
+                {
+                    const auto ph = std::fmod ((double) i / n * cycles, 1.0);
+                    const auto pulse = fitted ? (std::fmod (ph + 0.044, 1.0) < 0.6 ? 1.0 : -1.0) - 0.2 : (ph < 0.4 ? 1.0 : -1.0) + 0.2;
+                    auto y = std::sin (2.0 * juce::MathConstants<double>::pi * ph);
+                    y += (pulse * 0.92 - y) * mix;
+                    to (i, r.getX() + r.getWidth() * (float) i / (float) n, r.getCentreY() - (float) y * r.getHeight() * 0.42f);
+                }
+                break;
+            }
+            case Kind::noise: // white through one pole: low pass below the middle of Color, high pass above; 20 Hz ... 20 kHz, 0 ... -36 dB
+            {
+                const auto c = std::clamp (X (w::ext::noiseColour), 0.0, 1.0);
+                const auto corner = c <= 0.5 ? 150.0 * std::pow (20000.0 / 150.0, 2.0 * c) : 20.0 * std::pow (300.0, 2.0 * c - 1.0);
+                const auto n = std::max (2, (int) r.getWidth());
+                for (int i = 0; i <= n; ++i)
+                {
+                    const auto q = 20.0 * std::pow (1000.0, (double) i / n) / corner;
+                    const auto power = c <= 0.5 ? 1.0 / (1.0 + q * q) : q * q / (1.0 + q * q);
+                    const auto db = std::clamp (10.0 * std::log10 (std::max (power, 1.0e-9)), -36.0, 0.0);
+                    to (i, r.getX() + r.getWidth() * (float) i / (float) n, r.getY() + r.getHeight() * (float) (-db / 36.0));
+                }
+                auto under = path;
+                under.lineTo (r.getRight(), r.getBottom());
+                under.lineTo (r.getX(), r.getBottom());
+                under.closeSubPath();
+                g.setColour ((lit ? l.accent : l.dim).withAlpha (0.2f));
+                g.fillPath (under);
+                break;
+            }
+            case Kind::chaos: // eight turns, as the engine makes them from one start
+            {
+                const auto b = w::ext2Base + w::ext2::chaosMode + chaos * w::ext2::chaosStride;
+                const auto mode = std::clamp ((int) std::lround (page.value (b)), 0, 2);
+                const auto amount = page.value (b + 2);
+                w::ChaosState state;
+                state.start (7u + (std::uint32_t) chaos);
+                for (int i = 0; i <= 256; ++i)
+                {
+                    const auto v = (double) w::chaosStep (mode, state, i == 0 ? 0.0 : 8.0 / 256.0) * amount;
+                    to (i, r.getX() + r.getWidth() * (float) i / 256.0f, r.getCentreY() - (float) std::clamp (v, -1.0, 1.0) * r.getHeight() * 0.48f);
+                }
+                break;
+            }
+            case Kind::sample:
+            case Kind::grains:
+            {
+                const auto& data = page.userData();
+                if (data.sample.frames() <= 0)
+                {
+                    g.setColour (l.dim);
+                    ui::drawFittingText (g, tr ("No sample: drop an audio file here"), r, juce::Justification::centred, theme::font (11.5f), 7.0f);
+                    return;
+                }
+                measure (data.sample, (int) r.getWidth());
+                const auto place = [&r] (double at) { return r.getX() + r.getWidth() * (float) std::clamp (at, 0.0, 1.0); };
+                const auto start = kind == Kind::sample ? page.value (w::ext2Base + w::ext2::sampleStart) : 0.0;
+                for (int i = 0; i < (int) peaks.size(); ++i)
+                {
+                    const auto x = r.getX() + (float) i;
+                    const auto [low, high] = peaks[(std::size_t) i];
+                    g.setColour (lit && x >= place (start) ? l.accent2 : l.dim); // (before Start: not played)
+                    g.fillRect (juce::Rectangle<float>::leftTopRightBottom (x, r.getCentreY() - high * r.getHeight() * 0.48f - 0.5f, x + 1.0f, r.getCentreY() - low * r.getHeight() * 0.48f + 0.5f));
+                }
+                const auto at = kind == Kind::sample ? start : E3 (w::ext3::grainPosition);
+                if (kind == Kind::grains) // (where grains start: Position with Spray around it)
+                {
+                    const auto spray = 0.5 * std::clamp (E3 (w::ext3::grainSpray), 0.0, 1.0);
+                    g.setColour ((lit ? l.accent : l.dim).withAlpha (0.22f));
+                    g.fillRect (juce::Rectangle<float>::leftTopRightBottom (place (at - spray), all.getY(), place (at + spray), all.getBottom()));
+                }
+                g.setColour (lit ? l.accent : l.dim);
+                g.fillRect (place (at) - 1.0f, all.getY(), 2.0f, all.getHeight());
+                return;
+            }
+        }
+        g.setColour (lit ? l.accent : l.dim);
+        g.strokePath (path, juce::PathStrokeType (1.8f));
+    }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        held = ! e.mods.isPopupMenu() && dragged() >= 0 && page.userData().sample.frames() > 0;
+        if (held)
+            from = page.value (dragged()), drag.begin (e);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (! held)
+            return;
+        drag.update (e);
+        page.setAll ({ { dragged(), std::clamp (from + drag.way.x / ((double) getWidth() - 20.0), 0.0, 1.0) } });
+        if (page.refresh)
+            page.refresh();
+    }
+    void mouseUp (const juce::MouseEvent&) override { held = false; }
+    bool lit = true; // (the source is on)
+
+private:
+    int dragged() const { return kind == Kind::sample ? w::ext2Base + w::ext2::sampleStart : kind == Kind::grains ? w::ext3Base + w::ext3::grainPosition : -1; }
+    // the sample's lowest and highest value per column, made once per sample and width
+    void measure (const w::SampleBuffer& sample, int columns)
+    {
+        if (stamp == page.cache->stamp && (int) peaks.size() == columns)
+            return;
+        stamp = page.cache->stamp;
+        peaks.assign ((std::size_t) std::max (0, columns), { 0.0f, 0.0f });
+        const auto n = (std::int64_t) sample.frames();
+        for (int i = 0; i < columns; ++i)
+        {
+            const auto a = n * i / columns, b = std::max (a + 1, n * (i + 1) / columns);
+            auto& [low, high] = peaks[(std::size_t) i];
+            for (auto k = a; k < std::min (b, n); ++k)
+                low = std::min (low, sample.l[(std::size_t) k]), high = std::max (high, sample.l[(std::size_t) k]);
+        }
+    }
+    Page& page;
+    Kind kind = Kind::sub;
+    int chaos = 0, stamp = -1;
+    std::vector<std::pair<float, float>> peaks;
+    HandleDrag drag;
+    bool held = false;
+    double from = 0.0;
+};
+
 class HelixPage final : public juce::Component, public juce::DragAndDropContainer, public juce::FileDragAndDropTarget, private juce::ChangeListener
 {
 public:
-    static constexpr int pageWidth = 1016, pageHeight = 536;
+    static constexpr int pageWidth = 960, pageHeight = 536; // (960: whole in a 1000 px window)
     HelixPage (AudioEngine& e, std::function<ChannelDef* (Song&)> locate, int channel)
-        : page { e, std::move (locate), channel, false }, wave (page), filters (page), sourceView (page), matrix (page), partials (page)
+        : page (madePage (e, std::move (locate), channel)), wave (page), filters (page), sourceView (page), matrix (page), partials (page), sound (page), curve (page)
     {
+        page.resting = [this] (int index) { return restsWith (index); };
         page.modTab = allSources; // (the grid shows every source)
         page.refresh = [this] { refreshAll(); };
-        for (auto* c : std::initializer_list<juce::Component*> { &wave, &filters, &sourceView, &matrix, &partials })
+        for (auto* c : std::initializer_list<juce::Component*> { &wave, &filters, &sourceView, &matrix, &partials, &sound, &curve })
             addChildComponent (*c);
         // the first source that sounds
-        for (int i = sourceCount - 1; i >= 0; --i)
-            if (page.value (sourceSwitch (i)) > 0.5)
-                view.source = i;
+        view.source = firstSounding();
         page.engine.addChangeListener (this);
         setSize (pageWidth, pageHeight);
         refreshAll();
@@ -213,6 +395,17 @@ public:
         view.filter = std::clamp (v.filter, 0, 1);
         view.modulator = std::clamp (v.modulator, 0, modulatorCount - 1);
         opened.fill (v.more);
+        refreshAll();
+    }
+
+    // another preset in the channel: its own sections open, a source that sounds; the page stays
+    void presetLoaded()
+    {
+        opened.fill (false);
+        if (page.value (sourceSwitch (view.source)) < 0.5)
+            view.source = firstSounding();
+        if (page.value (w::filterBase (view.filter) + w::flt::on) < 0.5)
+            view.filter = 0;
         refreshAll();
     }
 
@@ -263,6 +456,95 @@ private:
         const int switches[sourceCount] { w::oscIndex (0, w::osc::on), w::oscIndex (1, w::osc::on), w::oscIndex (2, w::osc::on), w::subOn, w::extBase + w::ext::noiseOn,
                                           w::ext2Base + w::ext2::sampleOn, w::ext3Base + w::ext3::grainOn, w::ext3Base + w::ext3::specOn };
         return switches[std::clamp (source, 0, sourceCount - 1)];
+    }
+
+    static Page madePage (AudioEngine& e, std::function<ChannelDef* (Song&)> locate, int channel)
+    {
+        Page p { e, std::move (locate), channel, false };
+        p.plain = true;
+        return p;
+    }
+    int firstSounding() const
+    {
+        for (int i = 0; i < sourceCount; ++i)
+            if (page.value (sourceSwitch (i)) > 0.5)
+                return i;
+        return 0;
+    }
+    static juce::String sourceName (int source)
+    {
+        static const char* names[sourceCount] { "Osc 1", "Osc 2", "Osc 3", "Sub", "Noise", "Sample", "Granular", "Spectral" };
+        return tr (names[std::clamp (source, 0, sourceCount - 1)]);
+    }
+    static juce::String filterName (int k) { return k == 0 ? tr ("Filter 1") : tr ("Filter 2"); }
+    // is an oscillator that is off still heard, as the FM, AM or RM of another source? (Osc 1 reads Osc 2, the others Osc 1)
+    bool feeds (int osc) const
+    {
+        const auto reads = [this] (int on, int mode) { return page.value (on) > 0.5 && page.value (mode) >= w::warp::fm - 0.5; };
+        for (int k = 0; k < w::oscCount; ++k)
+            if ((k == 0 ? 1 : 0) == osc && reads (w::oscIndex (k, w::osc::on), w::warpModeIndex (k)))
+                return true;
+        return osc == 0 && reads (w::ext2Base + w::ext2::sampleOn, w::ext2Base + w::ext2::sampleWarpMode);
+    }
+    // the parameters that belong to one source (0 ... 7) or filter (8, 9), but its switch
+    static const std::map<int, int>& owners()
+    {
+        static const auto all = [] {
+            std::map<int, int> m;
+            const auto range = [&m] (int from, int to, int owner) {
+                for (int i = from; i <= to; ++i)
+                    m[i] = owner;
+            };
+            for (int k = 0; k < w::oscCount; ++k)
+            {
+                for (int p = w::osc::on + 1; p < w::osc::stride; ++p)
+                    m[w::oscIndex (k, p)] = k;
+                m[w::warpModeIndex (k)] = m[w::warpAmountIndex (k)] = k;
+            }
+            range (w::subOn + 1, w::subTranspose, 3);
+            range (w::extBase + w::ext::noiseLevel, w::extBase + w::ext::noiseColour, 4);
+            range (w::ext2Base + w::ext2::sampleTranspose, w::ext2Base + w::ext2::sampleWarpAmount, 5);
+            m[w::ext3Base + w::ext3::sampleClean] = 5;
+            range (w::ext3Base + w::ext3::grainPosition, w::ext3Base + w::ext3::grainPan, 6);
+            range (w::ext4Base + w::ext4::grainUnison, w::ext4Base + w::ext4::grainReverse, 6);
+            range (w::ext3Base + w::ext3::specPosition, w::ext3Base + w::ext3::specPan, 7);
+            range (w::ext4Base + w::ext4::specUnison, w::ext4Base + w::ext4::specWidth, 7);
+            for (int k = 0; k < 2; ++k)
+            {
+                range (w::filterBase (k) + w::flt::on + 1, w::filterBase (k) + w::flt::stride - 1, 8 + k);
+                m[w::extBase + w::ext::filterType + k] = 8 + k;
+            }
+            return m;
+        }();
+        return all;
+    }
+    // why a control changes nothing: its source or filter is off ("": it is on)
+    juce::String restsWith (int index) const
+    {
+        const auto it = owners().find (index);
+        if (it == owners().end())
+            return {};
+        const auto owner = it->second;
+        const auto on = owner < sourceCount ? sourceSwitch (owner) : w::filterBase (owner - sourceCount) + w::flt::on;
+        if (page.value (on) > 0.5 || (owner < w::oscCount && feeds (owner)))
+            return {};
+        return tr ("No effect while {0} is off", { owner < sourceCount ? sourceName (owner) : filterName (owner - sourceCount) });
+    }
+    // over the foot of a picture: what is shown is off, and one click switches it on
+    void offBar (int key, const juce::String& name, int on, juce::Rectangle<int> picture)
+    {
+        if (page.value (on) > 0.5)
+            return;
+        auto& p = pick (offKey + key, Pick::Style::off, tr ("{0} is off", { name }), picture.reduced (4).removeFromBottom (28));
+        p.values = { on };
+        p.onClick = [this, on] { switchOver (on), refreshAll(); };
+    }
+    void switchOver (int index)
+    {
+        if (index == w::ext3Base + w::ext3::specOn)
+            switchSpectral (page); // (its partials are made with it)
+        else
+            flip (index);
     }
 
     // the parameters behind a section's "More..."
@@ -387,6 +669,7 @@ private:
         if (c == nullptr)
             c = std::make_unique<Ctl> (page, index, Ctl::Kind::knob, name, curveOf (index));
         c->setLabelIfOther (name);
+        c->setTitle (name); // (a screen reader's name)
         c->ring = (float) ring;
         place (*c, { x, y, wide, std::max (ring, row) + 31 });
     }
@@ -395,6 +678,7 @@ private:
         auto& c = boxes[index];
         if (c == nullptr)
             c = std::make_unique<Ctl> (page, index, Ctl::Kind::box, name, curveOf (index));
+        c->setTitle (name);
         c->captionCentred = true;
         place (*c, { x, y, wide, high });
     }
@@ -412,7 +696,9 @@ private:
     }
     Menu& menu (int index, juce::Rectangle<int> r) // (a stepped parameter's)
     {
-        return menu (index, [this, index] { return Menu::of (page, [index] { return index; }); }, r);
+        auto& m = menu (index, [this, index] { return Menu::of (page, [index] { return index; }); }, r);
+        m.values = { index };
+        return m;
     }
     Pick& pick (int key, Pick::Style style, const juce::String& text, juce::Rectangle<int> r)
     {
@@ -434,11 +720,18 @@ private:
         if (t == nullptr)
         {
             t = std::make_unique<Tab> (page, juce::String(), [this, index] { return page.value (index) > 0.5; }, [this, index] {
-                if (index == w::ext3Base + w::ext3::specOn)
-                    switchSpectral (page); // (its partials are made with it)
-                else
-                    flip (index);
+                switchOver (index);
+                if (page.value (index) > 0.5) // (switched on: also shown)
+                {
+                    for (int i = 0; i < sourceCount; ++i)
+                        if (sourceSwitch (i) == index)
+                            view.source = i;
+                    for (int k = 0; k < 2; ++k)
+                        if (w::filterBase (k) + w::flt::on == index)
+                            view.filter = k;
+                }
             });
+            t->param = index;
             t->setComponentID ("helixpick." + juce::String (index));
             t->setTooltip (tip);
         }
@@ -451,6 +744,7 @@ private:
         {
             t = std::make_unique<Tab> (page, name, [this, index] { return page.value (index) > 0.5; }, [this, index] { flip (index); });
             t->switchStyle = true;
+            t->param = index;
             t->setComponentID ("helixpick." + juce::String (index));
         }
         place (*t, r);
@@ -489,12 +783,23 @@ private:
         const juce::String names[3] { tr ("Sound"), tr ("Effects"), tr ("Modulation") };
         for (int i = 0; i < 3; ++i)
         {
-            auto& p = pick (pageKey + i, Pick::Style::page, names[i], { 8 + i * 158, 8, 150, 26 });
+            auto& p = pick (pageKey + i, Pick::Style::page, names[i], { 8 + i * 134, 8, 128, 26 });
             p.chosen = view.page == i;
             p.badge = i == 1 ? fx : i == 2 ? use.modulations : 0;
             p.onClick = [this, i] { view.page = i, refreshAll(); };
         }
-        auto& all = pick (allKey, Pick::Style::button, tr ("Show all controls"), { 868, 11, 140, 20 });
+        // the preset: the title bar's list, name and steps (a channel's page only: the page of an instrument inside another
+        // one has no bar)
+        if (page.channel >= 0)
+        {
+            if (preset == nullptr)
+            {
+                preset = makeChannelPresetBox (page.engine, page.channel, [this] { presetLoaded(); });
+                preset->setComponentID ("helixpreset");
+            }
+            place (*preset, { 424, 8, 372, 26 });
+        }
+        auto& all = pick (allKey, Pick::Style::button, tr ("Show all controls"), { 812, 11, 140, 20 });
         all.chosen = showAll();
         all.onClick = [this] {
             showAll() = ! showAll();
@@ -505,18 +810,18 @@ private:
 
     void sources()
     {
-        const auto o = panel (8, 42, 540, 296);
-        const juce::String names[sourceCount] { tr ("Osc 1"), tr ("Osc 2"), tr ("Osc 3"), tr ("Sub"), tr ("Noise"), tr ("Sample"), tr ("Granular"), tr ("Spectral") };
+        const auto o = panel (8, 42, 500, 296);
         for (int i = 0; i < sourceCount; ++i)
         {
             const auto y = o.y + 7 + i * 35;
-            auto& p = pick (sourceKey + i, Pick::Style::row, names[i], { o.x + 6, y, 112, 31 });
+            auto& p = pick (sourceKey + i, Pick::Style::row, sourceName (i), { o.x + 6, y, 112, 31 });
             p.chosen = view.source == i;
             p.lit = page.value (sourceSwitch (i)) > 0.5;
+            p.values = { sourceSwitch (i) };
             p.onClick = [this, i] { view.source = i, refreshAll(); };
             square (sourceSwitch (i), o.x + 10, y + 9, tr ("On"));
         }
-        const int x = o.x + 124, wide = 404;
+        const int x = o.x + 124, wide = 364;
         sourceArea = { x, o.y, wide, 296 };
         const juce::Rectangle<int> link (x, o.y + 277, 150, 16);
         if (view.source <= 2)
@@ -540,6 +845,7 @@ private:
         const bool open = more (oscMore + k, link);
         const auto high = open ? 96 : 172;
         place (wave, { x, y + 34, wide, high });
+        offBar (k, sourceName (k), sourceSwitch (k), { x, y + 34, wide, high });
         const auto row = y + 40 + high, step = wide / 5;
         knob (O (w::osc::position), tr ("Position"), x, row, step, 34);
         knob (O (w::osc::gain), tr ("Gain"), x + step, row, step, 34);
@@ -551,16 +857,21 @@ private:
         const auto low = row + 69;
         const auto mode = std::clamp ((int) std::lround (page.value (O (w::osc::effectMode))), 0, 3);
         const juce::String first[4] { tr ("FX 1"), tr ("Tune"), tr ("PW"), tr ("Warp") }, second[4] { tr ("FX 2"), tr ("Amt"), tr ("Sync"), trc ("@oscillator effect: Fold") };
-        menu (O (w::osc::effectMode), { x, low + 16, 76, 20 });
-        knob (O (w::osc::effect1), first[mode], x + 77, low, 66, 34);
-        knob (O (w::osc::effect2), second[mode], x + 143, low, 66, 34);
-        say (tr ("Warp 2"), { x + 212, low, 96, 14 });
-        menu (w::warpModeIndex (k), { x + 212, low + 16, 96, 20 });
-        knob (w::warpAmountIndex (k), tr ("Amount"), x + 314, low, wide - 314, 34);
+        menu (O (w::osc::effectMode), { x, low + 16, 74, 20 });
+        knob (O (w::osc::effect1), first[mode], x + 75, low, 60, 34);
+        knob (O (w::osc::effect2), second[mode], x + 135, low, 60, 34);
+        say (tr ("Warp 2"), { x + 198, low, 96, 14 });
+        menu (w::warpModeIndex (k), { x + 198, low + 16, 96, 20 });
+        knob (w::warpAmountIndex (k), tr ("Amount"), x + 296, low, wide - 296, 34);
     }
     void small (bool sub, int x, int y, int wide)
     {
-        wells.push_back ({ x, y + 34, wide, 150 }); // (its picture: step 3)
+        const juce::Rectangle<int> picture (x, y + 34, wide, 150);
+        const auto source = sub ? 3 : 4;
+        sound.show (sub ? SoundPicture::Kind::sub : SoundPicture::Kind::noise);
+        sound.lit = page.value (sourceSwitch (source)) > 0.5;
+        place (sound, picture);
+        offBar (source, sourceName (source), sourceSwitch (source), picture);
         const auto row = y + 200, step = wide / 4;
         if (! sub)
         {
@@ -575,6 +886,7 @@ private:
         {
             auto& p = pick (octaveKey + o, Pick::Style::button, o == 0 ? juce::String ("0") : "-" + juce::String (o), { x + 2 * step + 20 + o * 38, row + 28, 34, 20 });
             p.chosen = (int) std::lround (page.value (w::subTranspose)) == o;
+            p.values = { w::subTranspose };
             p.onClick = [this, o] { choose (w::subTranspose, o); };
         }
     }
@@ -589,7 +901,8 @@ private:
         auto& load = pick (loadKey, Pick::Style::button, tr ("Load..."), loaded || showAll() ? juce::Rectangle<int> (x + wide - 148, y + 8, 82, 20)
                                                                                              : juce::Rectangle<int> (x + wide / 2 - 50, y + 152, 100, 20));
         load.onClick = [this] { chooseSample(); };
-        say (loaded ? u8 (data.sampleName) : tr ("No sample"), { x, y + 8, wide - 154, 20 }, ! loaded);
+        if (loaded)
+            say (u8 (data.sampleName), { x, y + 8, wide - 154, 20 }, false);
         if (! loaded && ! showAll()) // (nothing to turn yet: the place for a file)
         {
             wells.push_back ({ x, y + 34, wide, 250 });
@@ -605,7 +918,13 @@ private:
         if (which == 2)
             place (partials, picture);
         else
-            wells.push_back (picture); // (the waveform: step 3)
+        {
+            sound.show (which == 0 ? SoundPicture::Kind::sample : SoundPicture::Kind::grains);
+            sound.lit = page.value (sourceSwitch (5 + which)) > 0.5;
+            place (sound, picture);
+        }
+        if (loaded)
+            offBar (5 + which, sourceName (5 + which), sourceSwitch (5 + which), picture);
         const auto row = y + 136, step = wide / 5, low = y + 209, last = y + 243;
         const auto five = [&] (const std::array<std::pair<int, const char*>, 5>& list) {
             for (int i = 0; i < 5; ++i)
@@ -621,11 +940,11 @@ private:
                       { E2 (w::ext2::sampleDetune), "Detune" }, { E2 (w::ext2::samplePan), "Pan" } } });
             if (more (sampleMore, link))
             {
-                button (E2 (w::ext2::sampleLoop), tr ("Loop"), { x, y + 232, 72, 20 });
-                button (E3 (w::ext3::sampleClean), tr ("Clean"), { x + 78, y + 232, 72, 20 });
-                say (tr ("Warp 2"), { x + 170, y + 216, 110, 14 });
-                menu (E2 (w::ext2::sampleWarpMode), { x + 170, y + 232, 110, 20 });
-                knob (E2 (w::ext2::sampleWarpAmount), tr ("Amount"), x + 290, low, wide - 290, 34);
+                button (E2 (w::ext2::sampleLoop), tr ("Loop"), { x, y + 232, 70, 20 });
+                button (E3 (w::ext3::sampleClean), tr ("Clean"), { x + 76, y + 232, 70, 20 });
+                say (tr ("Warp 2"), { x + 158, y + 216, 110, 14 });
+                menu (E2 (w::ext2::sampleWarpMode), { x + 158, y + 232, 110, 20 });
+                knob (E2 (w::ext2::sampleWarpAmount), tr ("Amount"), x + 276, low, wide - 276, 34);
             }
         }
         else if (which == 1)
@@ -658,91 +977,95 @@ private:
 
     void filter()
     {
-        const auto o = panel (556, 42, 252, 296);
-        const juce::String names[2] { tr ("Filter 1"), tr ("Filter 2") };
+        const auto o = panel (516, 42, 244, 296);
         for (int k = 0; k < 2; ++k)
         {
             const auto on = w::filterBase (k) + w::flt::on;
-            auto& p = pick (filterKey + k, Pick::Style::row, names[k], { o.x + 6 + k * 121, o.y + 6, 119, 22 });
+            auto& p = pick (filterKey + k, Pick::Style::row, filterName (k), { o.x + 6 + k * 117, o.y + 6, 115, 22 });
             p.chosen = view.filter == k;
             p.lit = page.value (on) > 0.5;
+            p.values = { on };
             p.onClick = [this, k] { view.filter = k, refreshAll(); };
-            square (on, o.x + 10 + k * 121, o.y + 11, tr ("Filter on / off"));
+            square (on, o.x + 10 + k * 117, o.y + 11, tr ("Filter on / off"));
         }
         const auto k = view.filter, b = w::filterBase (k);
         // a control without effect stands here only with "Show all controls", or while something drives it
-        const auto wanted = [this] (int index) { return showAll() || use.any (index, HelixUse::driven) || page.noEffect (index).isEmpty(); };
+        const auto wanted = [this] (int index) { return showAll() || use.any (index, HelixUse::driven) || page.noEffectWhenOn (index).isEmpty(); };
         const bool slope = wanted (b + w::flt::slope), morph = wanted (b + w::flt::morph);
         menu (typeKey + k, [this, k] { return std::make_unique<Menu> (page, [this, k] { return typeName (k); }, [this, k] (juce::PopupMenu& m) { typeMenu (m, k); }); },
-              { o.x + 10, o.y + 34, slope ? 158 : 232, 20 });
+              { o.x + 10, o.y + 34, slope ? 150 : 224, 20 }).values = { b + w::flt::type, w::extBase + w::ext::filterType + k };
         for (int s = 0; s < 2 && slope; ++s)
         {
-            auto& p = pick (slopeKey + s, Pick::Style::button, s == 0 ? "12" : "24", { o.x + 174 + s * 35, o.y + 34, 33, 20 });
+            auto& p = pick (slopeKey + s, Pick::Style::button, s == 0 ? "12" : "24", { o.x + 166 + s * 35, o.y + 34, 33, 20 });
             p.chosen = (page.value (b + w::flt::slope) > 0.5) == (s == 1);
             p.setTooltip (page.tipOf (b + w::flt::slope, tr ("Slope: 12 dB / 24 dB per octave (lit: 24)")));
+            p.values = { b + w::flt::slope };
             p.onClick = [this, b, s] { choose (b + w::flt::slope, s); };
         }
         const bool open = more (filterMore + k, { o.x + 10, o.y + 277, 150, 16 });
         const auto high = open ? 84 : 112, row = o.y + 68 + high;
-        place (filters, { o.x + 10, o.y + 60, 232, high });
+        place (filters, { o.x + 10, o.y + 60, 224, high });
+        offBar (sourceCount + k, filterName (k), b + w::flt::on, { o.x + 10, o.y + 60, 224, high });
         if (morph)
         {
-            knob (b + w::flt::freq, tr ("Frequency"), o.x + 8, row, 80, 46);
-            knob (b + w::flt::res, tr ("Resonance"), o.x + 88, row, 76, 36, 46);
-            knob (b + w::flt::morph, tr ("Morph"), o.x + 164, row, 80, 36, 46);
+            knob (b + w::flt::freq, tr ("Frequency"), o.x + 6, row, 78, 46);
+            knob (b + w::flt::res, tr ("Resonance"), o.x + 84, row, 78, 36, 46);
+            knob (b + w::flt::morph, tr ("Morph"), o.x + 162, row, 76, 36, 46);
         }
         else
         {
-            knob (b + w::flt::freq, tr ("Frequency"), o.x + 10, row, 116, 46);
-            knob (b + w::flt::res, tr ("Resonance"), o.x + 126, row, 116, 36, 46);
+            knob (b + w::flt::freq, tr ("Frequency"), o.x + 10, row, 112, 46);
+            knob (b + w::flt::res, tr ("Resonance"), o.x + 122, row, 112, 36, 46);
         }
         if (! open)
             return;
         const auto low = row + 78;
         const auto circuit = (int) std::lround (page.value (b + w::flt::type)) <= 1 ? b + w::flt::circuitLpHp : b + w::flt::circuitBpNoMo;
-        say (tr ("Circuit"), { o.x + 10, low, 74, 14 });
-        menu (circuit, { o.x + 10, low + 15, 74, 20 });
-        box (b + w::flt::drive, tr ("Drive"), o.x + 90, low, 52, 35);
-        say (tr ("Routing"), { o.x + 148, low, 94, 14 });
-        menu (w::routing, { o.x + 148, low + 15, 94, 20 });
+        say (tr ("Circuit"), { o.x + 10, low, 72, 14 });
+        menu (circuit, { o.x + 10, low + 15, 72, 20 });
+        box (b + w::flt::drive, tr ("Drive"), o.x + 87, low, 52, 35);
+        say (tr ("Routing"), { o.x + 144, low, 90, 14 });
+        menu (w::routing, { o.x + 144, low + 15, 90, 20 });
     }
 
     void voice()
     {
-        const auto o = panel (816, 42, 192, 296);
-        knob (w::volume, tr ("Volume"), o.x + 4, o.y + 8, 92, 46);
-        knob (w::transpose, tr ("Transpose"), o.x + 96, o.y + 8, 92, 36, 46);
+        const auto o = panel (768, 42, 184, 296);
+        knob (w::volume, tr ("Volume"), o.x + 4, o.y + 8, 88, 46);
+        knob (w::transpose, tr ("Transpose"), o.x + 92, o.y + 8, 88, 36, 46);
         const bool poly = page.value (w::monoPoly) > 0.5;
-        auto& p = pick (polyKey, Pick::Style::button, poly ? tr ("Poly") : tr ("Mono"), { o.x + 10, o.y + 90, 84, 20 });
+        auto& p = pick (polyKey, Pick::Style::button, poly ? tr ("Poly") : tr ("Mono"), { o.x + 10, o.y + 90, 80, 20 });
+        p.values = { w::monoPoly };
         p.chosen = true;
         p.onClick = [this] { flip (w::monoPoly), refreshAll(); };
         // Glide is Mono's, the number of voices Poly's; the other one stands under More while it is at work
         const bool both = showAll() || use.any (poly ? w::glide : w::polyVoices, HelixUse::driven);
-        const auto glide = [this] (int x, int y) { box (w::glide, tr ("Glide"), x, y, 83); };
+        const auto glide = [this] (int x, int y) { box (w::glide, tr ("Glide"), x, y, 79); };
         if (poly)
-            menu (w::polyVoices, { o.x + 100, o.y + 90, 82, 20 });
+            menu (w::polyVoices, { o.x + 96, o.y + 90, 78, 20 });
         else
-            glide (o.x + 99, o.y + 86);
-        say (tr ("Unison"), { o.x + 10, o.y + 115, 170, 14 });
-        menu (w::unisonMode, { o.x + 10, o.y + 130, 172, 20 });
+            glide (o.x + 95, o.y + 86);
+        say (tr ("Unison"), { o.x + 10, o.y + 115, 164, 14 });
+        menu (w::unisonMode, { o.x + 10, o.y + 130, 164, 20 });
         const bool open = more (voiceMore, { o.x + 10, o.y + 277, 150, 16 });
         if ((int) std::lround (page.value (w::unisonMode)) != w::unisonNone || open)
         {
-            // (one Voices value for 92 and 786: step 3. Until then the knob is the device's, dimmed while Unison+ sets the count)
-            knob (w::unisonVoices, tr ("Voices"), o.x + 4, o.y + 152, 92, 34);
-            knob (w::unisonAmount, tr ("Amount"), o.x + 96, o.y + 152, 92, 34);
+            // one Voices knob for the engine's two counts (Page::voices)
+            knob (w::unisonVoices, tr ("Voices"), o.x + 4, o.y + 152, 88, 34);
+            knobs[w::unisonVoices]->plusDriven = [this] { return use.any (Page::voicesPlus, HelixUse::driven); };
+            knob (w::unisonAmount, tr ("Amount"), o.x + 92, o.y + 152, 88, 34);
         }
         if (open)
         {
-            box (w::extBase + w::ext::unisonWidth, tr ("Width"), o.x + 10, o.y + 217, 54);
-            box (w::extBase + w::ext::unisonBlend, tr ("Blend"), o.x + 69, o.y + 217, 54);
-            say (tr ("Stack"), { o.x + 128, o.y + 217, 54, 13 }, true, 10.5f, juce::Justification::centred);
-            menu (w::extBase + w::ext::unisonStack, { o.x + 128, o.y + 231, 54, 15 });
+            box (w::extBase + w::ext::unisonWidth, tr ("Width"), o.x + 10, o.y + 217, 51);
+            box (w::extBase + w::ext::unisonBlend, tr ("Blend"), o.x + 66, o.y + 217, 51);
+            say (tr ("Stack"), { o.x + 122, o.y + 217, 52, 13 }, true, 10.5f, juce::Justification::centred);
+            menu (w::extBase + w::ext::unisonStack, { o.x + 122, o.y + 231, 52, 15 });
         }
         if (both && poly)
-            glide (o.x + 99, o.y + 247);
+            glide (o.x + 95, o.y + 247);
         else if (both)
-            menu (w::polyVoices, { o.x + 100, o.y + 252, 82, 20 });
+            menu (w::polyVoices, { o.x + 96, o.y + 252, 78, 20 });
     }
 
     // the seven effects as the sound runs through them
@@ -769,10 +1092,10 @@ private:
         for (int i = 0; i < (int) all.size(); ++i)
         {
             const auto& f = all[(std::size_t) i];
-            const auto o = panel (i > 3 ? 512 : 8, 42 + (i > 3 ? i - 4 : i) * 75, 496, 71);
+            const auto o = panel (i > 3 ? 484 : 8, 42 + (i > 3 ? i - 4 : i) * 75, 468, 71);
             const bool on = page.value (f.on) > 0.5;
             square (f.on, o.x + 11, o.y + 13, tr ("On"));
-            say (juce::String (i + 1) + ". " + tr (f.name), { o.x + 28, o.y + 10, 118, 18 }, ! on, 12.0f);
+            say (juce::String (i + 1) + ". " + tr (f.name), { o.x + 28, o.y + 10, 104, 18 }, ! on, 12.0f);
             // an effect that is off shows its controls while one of them is driven, or with "Show all controls"
             bool shown = on || showAll() || use.any (f.menu, HelixUse::driven) || use.any (f.toggle, HelixUse::driven);
             for (const auto& [index, name] : f.knobs)
@@ -780,11 +1103,11 @@ private:
             if (! shown)
                 continue;
             if (f.menu >= 0)
-                menu (f.menu, { o.x + 154, o.y + 12, 88, 20 });
+                menu (f.menu, { o.x + 136, o.y + 12, 84, 20 });
             if (f.toggle >= 0)
-                button (f.toggle, tr ("Ping-Pong"), { o.x + 154, o.y + 40, 88, 20 });
+                button (f.toggle, tr ("Ping-Pong"), { o.x + 136, o.y + 40, 84, 20 });
             const auto step = std::min (80, 240 / (int) f.knobs.size());
-            int x = o.x + 250;
+            int x = o.x + 224;
             for (const auto& [index, name] : f.knobs)
             {
                 knob (index, tr (name), x, o.y + 1, step, 32);
@@ -796,24 +1119,26 @@ private:
     // the grid with every source, the notes' own sources to drag, the matrix's two global values
     void modulation()
     {
-        const auto o = panel (8, 42, 680, 296);
-        place (matrix, { o.x + 10, o.y + 8, 660, 280 });
-        const auto m = panel (696, 42, 312, 296);
-        say (tr ("MIDI"), { m.x + 12, m.y + 9, 288, 16 }, false, 12.0f);
-        say (tr ("Drag onto a knob to modulate it"), { m.x + 12, m.y + 27, 288, 14 });
+        const auto o = panel (8, 42, 636, 296);
+        matrix.allMacros = showAll() || atWork (macrosMore);
+        place (matrix, { o.x + 10, o.y + 8, 616, 252 });
+        pick (addKey, Pick::Style::button, tr ("Add a modulation target"), { o.x + 10, o.y + 266, 200, 22 }).onClick = [this] { matrix.showAddMenu(); };
+        const auto m = panel (652, 42, 300, 296);
+        say (tr ("MIDI"), { m.x + 12, m.y + 9, 276, 16 }, false, 12.0f);
+        say (tr ("Drag onto a knob to modulate it"), { m.x + 12, m.y + 27, 276, 14 });
         const std::pair<int, juce::String> notes[8] { { w::src::velocity, tr ("Velocity") }, { w::src::note, tr ("Note") }, { w::src::pitchBend, tr ("Pitch Bend") },
                                                       { w::src::pressure, tr ("Pressure") }, { w::src::modWheel, tr ("Mod Wheel") }, { w::src::random, tr ("Random") },
                                                       { w::src::notePitchBend, tr ("Note PB") }, { w::src::slide, tr ("Slide") } };
         for (int i = 0; i < 8; ++i)
-            pick (dragKey + notes[i].first, Pick::Style::source, notes[i].second, { m.x + 10 + (i % 2) * 148, m.y + 48 + (i / 2) * 27, 144, 23 }).dragSource = notes[i].first;
-        say (tr ("Global"), { m.x + 12, m.y + 170, 288, 16 }, false, 12.0f);
-        knob (w::timeScale, tr ("Time"), m.x + 12, m.y + 192, 140, 44);
-        knob (w::modAmount, tr ("Amount"), m.x + 160, m.y + 192, 140, 44);
+            pick (dragKey + notes[i].first, Pick::Style::source, notes[i].second, { m.x + 10 + (i % 2) * 142, m.y + 48 + (i / 2) * 27, 138, 23 }).dragSource = notes[i].first;
+        say (tr ("Global"), { m.x + 12, m.y + 170, 276, 16 }, false, 12.0f);
+        knob (w::timeScale, tr ("Time"), m.x + 12, m.y + 192, 134, 44);
+        knob (w::modAmount, tr ("Amount"), m.x + 154, m.y + 192, 134, 44);
     }
 
     void modulators()
     {
-        const auto o = panel (8, 346, 640, 182);
+        const auto o = panel (8, 346, 606, 182);
         const std::pair<int, juce::String> names[modulatorCount] { { w::src::amp, tr ("Amp") }, { w::src::env2, tr ("Env 2") }, { w::src::env3, tr ("Env 3") }, { w::src::lfo1, tr ("LFO 1") },
                                                                    { w::src::lfo2, tr ("LFO 2") }, { w::src::chaos1, tr ("Chaos 1") }, { w::src::chaos1 + 1, tr ("Chaos 2") } };
         const auto font = theme::font (10.5f);
@@ -823,7 +1148,7 @@ private:
             needed += widths[(std::size_t) i] = (int) std::ceil (lynx::textcache::stringWidth (font, names[i].second)) + 24;
         for (int i = 0, x = o.x + 10; i < modulatorCount; ++i) // (the room left over, or missing, shared by all)
         {
-            const auto wide = std::max (40, widths[(std::size_t) i] + (620 - needed) / modulatorCount);
+            const auto wide = std::max (40, widths[(std::size_t) i] + (588 - needed) / modulatorCount);
             auto& p = pick (dragKey + names[i].first, Pick::Style::source, names[i].second, { x, o.y + 8, wide - 4, 22 });
             p.dragSource = names[i].first;
             p.chosen = view.modulator == i;
@@ -832,7 +1157,7 @@ private:
             p.onClick = [this, i] { view.modulator = i, refreshAll(); };
             x += wide;
         }
-        const juce::Rectangle<int> picture (o.x + 10, o.y + 36, 356, 120), link (o.x + 10, o.y + 162, 150, 16);
+        const juce::Rectangle<int> picture (o.x + 10, o.y + 36, 330, 120), link (o.x + 10, o.y + 162, 150, 16);
         if (view.modulator < 3)
             envelope (view.modulator, o, picture, link);
         else if (view.modulator < 5)
@@ -845,32 +1170,32 @@ private:
         place (sourceView, picture);
         const auto b = w::envBase (k);
         const bool open = more (envMore + k, link);
-        const auto x = o.x + 374, wide = 58;
+        const auto x = o.x + 348, step = 63, wide = 57;
         const std::pair<int, juce::String> stages[4] { { b + w::env::attack, tr ("Attack") }, { b + w::env::decay, tr ("Decay") }, { b + w::env::sustain, tr ("Sustain") },
                                                        { b + w::env::release, tr ("Release") } };
         for (int i = 0; i < 4; ++i)
-            knob (stages[i].first, stages[i].second, x + i * 64, o.y + (open ? 32 : 58), 64, open ? 32 : 40);
+            knob (stages[i].first, stages[i].second, x + i * step, o.y + (open ? 32 : 58), step, open ? 32 : 40);
         if (! open)
             return;
         box (b + w::env::attackSlope, tr ("Slope A"), x, o.y + 100, wide);
-        box (b + w::env::decaySlope, tr ("Slope D"), x + 64, o.y + 100, wide);
-        box (b + w::env::releaseSlope, tr ("Slope R"), x + 128, o.y + 100, wide);
-        say (tr ("Loop"), { x + 192, o.y + 100, wide, 13 }, true, 10.5f, juce::Justification::centred);
-        menu (b + w::env::loopMode, { x + 192, o.y + 114, wide, 15 });
+        box (b + w::env::decaySlope, tr ("Slope D"), x + step, o.y + 100, wide);
+        box (b + w::env::releaseSlope, tr ("Slope R"), x + 2 * step, o.y + 100, wide);
+        say (tr ("Loop"), { x + 3 * step, o.y + 100, wide, 13 }, true, 10.5f, juce::Justification::centred);
+        menu (b + w::env::loopMode, { x + 3 * step, o.y + 114, wide, 15 });
         if (k == 0) // (Amp has no levels of its own)
             return;
         box (b + w::env::initial, tr ("Initial"), x, o.y + 131, wide);
-        box (b + w::env::peak, tr ("Peak"), x + 64, o.y + 131, wide);
-        box (b + w::env::final, tr ("Final"), x + 128, o.y + 131, wide);
+        box (b + w::env::peak, tr ("Peak"), x + step, o.y + 131, wide);
+        box (b + w::env::final, tr ("Final"), x + 2 * step, o.y + 131, wide);
     }
     void lfo (int k, juce::Point<int> o, juce::Rectangle<int> picture, juce::Rectangle<int> link)
     {
         place (sourceView, picture);
         const auto b = w::lfoBase (k);
-        const auto x = o.x + 376;
+        const auto x = o.x + 348;
         say (tr ("Shape"), { x, o.y + 34, 100, 14 });
         menu (shapeKey + k, [this, k] { return std::make_unique<Menu> (page, [this, k] { return shapeName (k); }, [this, k] (juce::PopupMenu& m) { shapeMenu (m, k); }); },
-              { x, o.y + 50, 100, 20 });
+              { x, o.y + 50, 100, 20 }).values = { b + w::lfo::type, w::extBase + w::ext::lfoDraw + k };
         button (b + w::lfo::sync, tr ("Sync"), { x, o.y + 80, 100, 20 });
         const bool synced = page.value (b + w::lfo::sync) > 0.5;
         knob (b + (synced ? w::lfo::syncedRate : w::lfo::rate), tr ("Rate"), x + 110, o.y + 34, 68, 44);
@@ -885,29 +1210,41 @@ private:
     }
     void chaos (int k, juce::Point<int> o, juce::Rectangle<int> picture)
     {
-        wells.push_back (picture); // (its curve: step 3)
+        curve.show (SoundPicture::Kind::chaos, k);
+        place (curve, picture);
         const auto b = w::ext2Base + w::ext2::chaosMode + k * w::ext2::chaosStride;
-        say (tr ("Mode"), { o.x + 376, o.y + 42, 130, 14 });
-        menu (b, { o.x + 376, o.y + 58, 130, 20 });
-        knob (b + 1, tr ("Rate"), o.x + 510, o.y + 42, 60, 44);
-        knob (b + 2, tr ("Amount"), o.x + 572, o.y + 42, 60, 44);
+        say (tr ("Mode"), { o.x + 348, o.y + 42, 126, 14 });
+        menu (b, { o.x + 348, o.y + 58, 126, 20 });
+        knob (b + 1, tr ("Rate"), o.x + 477, o.y + 42, 62, 44);
+        knob (b + 2, tr ("Amount"), o.x + 539, o.y + 42, 62, 44);
     }
 
+    // what a macro moves, by name (read from the grid, nothing more is stored: it is right for every preset and after every
+    // change); its number stands on its handle and in the grid's column
+    juce::String macroName (int j) const
+    {
+        const auto& targets = use.macros[(std::size_t) j];
+        return targets.empty() ? tr ("Macro") + " " + juce::String (j + 1)
+               : targets.size() == 1 ? matrix.rowName (targets.front()) : tr ("{0} targets", { juce::String ((int) targets.size()) });
+    }
     void macros()
     {
-        const auto o = panel (656, 346, 352, 182);
+        const auto o = panel (622, 346, 330, 182);
         say (tr ("Macros"), { o.x + 12, o.y + 10, 200, 16 }, false, 12.0f);
         const bool eight = more (macrosMore, { o.x + 12, o.y + 162, 60, 16 }, juce::String::fromUTF8 ("5\xe2\x80\x93" "8"));
         for (int j = 0; j < (eight ? w::macroCount : w::plusMacroCount); ++j)
         {
-            const auto x = o.x + 8 + (j % 4) * 84, y = o.y + (eight ? 30 + (j / 4) * 66 : 34);
-            knob (w::macroIndex (j), juce::String (j + 1), x, y, 84, eight ? 30 : 46);
-            auto& handle = pick (dragKey + w::src::macro1 + j, Pick::Style::source, {}, { x + 2, y, 15, 16 });
+            const auto x = o.x + 7 + (j % 4) * 79, y = o.y + (eight ? 30 + (j / 4) * 66 : 34), ring = eight ? 30 : 46;
+            knob (w::macroIndex (j), macroName (j), x, y, 79, ring);
+            auto& handle = pick (dragKey + w::src::macro1 + j, Pick::Style::source, juce::String (j + 1), { x + 1, y + ring + 17, 25, 15 });
             handle.dragSource = w::src::macro1 + j;
-            handle.setTooltip (tr ("Drag onto a knob to modulate it"));
+            juce::StringArray moved;
+            for (const auto t : use.macros[(std::size_t) j])
+                moved.add (matrix.rowName (t));
+            handle.setTooltip (moved.isEmpty() ? tr ("Drag onto a knob to modulate it") : moved.joinIntoString (", ") + "\n" + tr ("Drag onto a knob to modulate it"));
         }
         if (! eight)
-            say (tr ("Drag onto a knob to modulate it"), { o.x + 80, o.y + 162, 260, 16 }, true, 10.0f, juce::Justification::centredRight);
+            say (tr ("Drag onto a knob to modulate it"), { o.x + 78, o.y + 162, 240, 16 }, true, 10.5f, juce::Justification::centredRight);
     }
 
     // --- the menus that stand for two values ---------------------------------------------------------------------------
@@ -1041,7 +1378,7 @@ private:
 
     // keys of the controls that are no single parameter (a parameter's key is its engine index)
     enum Key { pageKey = -1000, allKey = -990, sourceKey = -980, moreKey = -960, tableKey = -940, stepKey = -930, editKey = -925, octaveKey = -920, loadKey = -915, rootKey = -914,
-               filterKey = -910, typeKey = -905, slopeKey = -900, polyKey = -895, shapeKey = -890, dragKey = -880 };
+               filterKey = -910, typeKey = -905, slopeKey = -900, polyKey = -895, shapeKey = -890, dragKey = -880, addKey = -850, offKey = -840 };
     static_assert ((int) moreKey + (int) sectionCount <= (int) tableKey);
 
     Page page;
@@ -1053,6 +1390,8 @@ private:
     SourceDisplay sourceView;
     MatrixView matrix;
     PartialsView partials;
+    SoundPicture sound, curve; // (the source's, the chaos source's)
+    std::unique_ptr<juce::Component> preset;
     std::map<int, std::unique_ptr<Ctl>> knobs, boxes;
     std::map<int, std::unique_ptr<Menu>> menus;
     std::map<int, std::unique_ptr<Tab>> squares;

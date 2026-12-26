@@ -40610,6 +40610,7 @@ private:
 
     void runHelixShot190oc (const juce::String& prefix)
     {
+        lynx::helixcards::useNewPage (false); // (round 192c: these pictures are of the page before the new one)
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         lynx::AudioEngine offline (false);
         juce::String checks;
@@ -40709,6 +40710,7 @@ private:
 
     void runHelixShot190mt (const juce::String& prefix)
     {
+        lynx::helixcards::useNewPage (false); // (round 192c: these pictures are of the page before the new one)
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         lynx::AudioEngine offline (false);
         juce::String checks;
@@ -40845,6 +40847,7 @@ private:
 
     void runHelixShot190ml (const juce::String& prefix)
     {
+        lynx::helixcards::useNewPage (false); // (round 192c: these pictures are of the page before the new one)
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         lynx::AudioEngine offline (false);
         juce::String checks;
@@ -40996,6 +40999,7 @@ private:
 
     void runHelixShot190mi (const juce::String& prefix, const juce::String& presetName)
     {
+        lynx::helixcards::useNewPage (false); // (round 192c: these pictures are of the page before the new one)
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         lynx::AudioEngine offline (false);
         juce::String checks;

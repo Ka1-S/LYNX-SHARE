@@ -16009,3 +16009,7 @@ countries: nl be
 "Slope A" = "Helling A"
 "Slope D" = "Helling D"
 "Slope R" = "Helling R"
+"{0} is off" = "{0} staat uit"
+"No effect while {0} is off" = "Geen effect zolang {0} uit staat"
+"{0} targets" = "{0} doelen"
+"@sound source: Switch on" = "Inschakelen"

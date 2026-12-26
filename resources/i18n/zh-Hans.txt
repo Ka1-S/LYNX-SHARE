@@ -16009,3 +16009,7 @@ countries: cn sg
 "Slope A" = "斜率 A"
 "Slope D" = "斜率 D"
 "Slope R" = "斜率 R"
+"{0} is off" = "{0} 已关闭"
+"No effect while {0} is off" = "{0} 关闭时无效果"
+"{0} targets" = "{0} 个目标"
+"@sound source: Switch on" = "开启"

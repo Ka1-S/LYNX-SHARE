@@ -16008,3 +16008,7 @@ countries: tr
 "Slope A" = "Eğim A"
 "Slope D" = "Eğim D"
 "Slope R" = "Eğim R"
+"{0} is off" = "{0} kapalı"
+"No effect while {0} is off" = "{0} kapalıyken etkisi yok"
+"{0} targets" = "{0} hedef"
+"@sound source: Switch on" = "Aç"

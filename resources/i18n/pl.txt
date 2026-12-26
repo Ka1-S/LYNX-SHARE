@@ -16008,3 +16008,7 @@ countries: pl
 "Slope A" = "Nachylenie A"
 "Slope D" = "Nachylenie D"
 "Slope R" = "Nachylenie R"
+"{0} is off" = "{0}: wyłączone"
+"No effect while {0} is off" = "Bez efektu, gdy {0} jest wyłączone"
+"{0} targets" = "Cele: {0}"
+"@sound source: Switch on" = "Włącz"

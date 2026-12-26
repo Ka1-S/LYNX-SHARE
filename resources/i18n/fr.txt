@@ -16008,3 +16008,7 @@ countries: fr be ch ca lu
 "Slope A" = "Pente A"
 "Slope D" = "Pente D"
 "Slope R" = "Pente R"
+"{0} is off" = "{0} : désactivé"
+"No effect while {0} is off" = "Sans effet tant que {0} est désactivé"
+"{0} targets" = "{0} cibles"
+"@sound source: Switch on" = "Activer"

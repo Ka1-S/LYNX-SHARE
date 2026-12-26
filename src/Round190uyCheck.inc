@@ -93,6 +93,7 @@
                 s.channels[0] = c;
             }, false);
             offline.dispatchPendingMessages();
+            const auto newPage = helixcards::useNewPage (false); // (round 192c: this strip is the page before the new one)
             auto page = makeHelixEditor (offline, [] (Song& s) -> ChannelDef* { return s.channels.empty() ? nullptr : &s.channels[0]; }, 0);
             page->setSize (std::max (page->getWidth(), 1000), std::max (page->getHeight(), 600));
             offline.dispatchPendingMessages();
@@ -121,6 +122,7 @@
             check ("#396: 8 macro handles and 2 chaos handles, each laid out once inside the strip",
                    handles == wt::macroCount + wt::chaosCount && inside == handles && (int) places.size() == handles,
                    juce::String (handles) + " handles, " + juce::String (inside) + " inside, " + juce::String ((int) places.size()) + " places");
+            helixcards::useNewPage (newPage);
         }
         return result;
     }

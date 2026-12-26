@@ -16008,3 +16008,7 @@ countries: tw hk mo
 "Slope A" = "斜率 A"
 "Slope D" = "斜率 D"
 "Slope R" = "斜率 R"
+"{0} is off" = "{0} 已關閉"
+"No effect while {0} is off" = "{0} 關閉時無效果"
+"{0} targets" = "{0} 個目標"
+"@sound source: Switch on" = "開啟"

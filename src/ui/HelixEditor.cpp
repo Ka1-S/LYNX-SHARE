@@ -20,6 +20,7 @@
 #include "core/WavetableSynth.h"
 #include "engine/AudioEngine.h"
 #include "platform/Paths.h"
+#include "ui/ChannelSettings.h"
 #include "ui/DetailView.h"
 #include "ui/FileChoosers.h"
 #include "ui/FlMods.h"
@@ -164,7 +165,7 @@ struct Page
         }, undoable);
     }
     // several values in one edit (a handle that sets two at once, round 192c)
-    void setAll (const std::vector<std::pair<int, double>>& values)
+    void setAll (const std::vector<std::pair<int, double>>& values) const
     {
         if (values.empty())
             return;
@@ -212,6 +213,15 @@ struct Page
     // and its hint says so
     juce::String noEffect (int index) const
     {
+        if (resting != nullptr)
+            if (auto why = resting (index); why.isNotEmpty())
+                return why;
+        return noEffectWhenOn (index);
+    }
+    std::function<juce::String (int)> resting; // (the new page: the control belongs to a source or a filter that is off)
+    bool plain = false;                        // (the new page: a box's value in the text colour, right-click on its menus and buttons)
+    juce::String noEffectWhenOn (int index) const
+    {
         if (index >= w::filterBase (0) && index < w::routing)
         {
             const auto k = (index - w::filterBase (0)) / w::flt::stride, field = (index - w::filterBase (0)) % w::flt::stride;
@@ -235,7 +245,7 @@ struct Page
             if (rests())
                 return live ? juce::String() : tr ("No effect while Unison is None"); // (the card keeps Live's look)
             const auto count = plusLive() ? (int) std::lround (xv (w::ext::unisonCount)) : 0;
-            return index == w::unisonVoices && count >= 2 ? tr ("No effect: Unison+ sets {0} voices", { juce::String (std::min (count, w::maxUnison)) }) : juce::String();
+            return index == w::unisonVoices && count >= 2 && ! plain ? tr ("No effect: Unison+ sets {0} voices", { juce::String (std::min (count, w::maxUnison)) }) : juce::String();
         }
         return {};
     }
@@ -257,10 +267,36 @@ struct Page
     struct UserCache
     {
         std::vector<std::uint8_t> bytes;
+        int stamp = 0; // (another one after every change: a picture made from the data knows that it is old)
         w::HelixUserData data;
         std::array<std::shared_ptr<const w::Table>, w::oscCount> tables {};
     };
     std::shared_ptr<UserCache> cache = std::make_shared<UserCache>();
+    // round 192c: the unison voices. The engine has two counts, the device's (2 ... 8) and Unison+'s (2 ... 16, 0: as the
+    // device); this is the one that plays. Setting it: up to 8 the device's, so the Device View's card shows the same and the
+    // .als export keeps it, above that Unison+'s; both in one step. While Unison+'s is automated or linked only that one is
+    // written: the device's would not play
+    static constexpr int voicesOwn = w::unisonVoices, voicesPlus = w::extBase + w::ext::unisonCount;
+    bool plusCounts() const { return plusLive() && value (voicesPlus) >= 1.5; }
+    double voices() const { return plusCounts() ? std::min (std::round (value (voicesPlus)), (double) w::maxUnison) : std::round (value (voicesOwn)); }
+    void setVoices (int n, bool plusDriven) const
+    {
+        n = std::clamp (n, 2, w::maxUnison);
+        std::vector<std::pair<int, double>> values;
+        const auto put = [&] (int index, int v) {
+            if ((int) std::lround (value (index)) != v)
+                values.emplace_back (index, (double) v);
+        };
+        if (plusDriven || n > (int) paramOf (voicesOwn).high)
+            put (voicesPlus, n);
+        else
+        {
+            put (voicesOwn, n);
+            if (plusCounts())
+                values.emplace_back (voicesPlus, 0.0);
+        }
+        setAll (values);
+    }
     const w::HelixUserData& userData() const
     {
         const auto* c = def();
@@ -268,6 +304,7 @@ struct Page
         if (c != nullptr && bytes != cache->bytes)
         {
             cache->bytes = bytes;
+            ++cache->stamp;
             cache->data = {};
             (void) w::decodeUserData (cache->bytes, cache->data);
             cache->tables = {};
@@ -345,6 +382,10 @@ void caption (juce::Graphics& g, const Look& l, juce::Rectangle<int> r, const ju
     ui::drawFittingText (g, text, r.toFloat(), j, theme::font (10.5f), 7.0f);
 }
 
+// the right-click menu of a control that is no knob, or stands for two parameters: the first one's items, the others in
+// submenus with their names (round 192c, the new page: today's menus and switches had none, so no way to automate them)
+void paramMenu (juce::Component& target, const Page& page, const std::vector<int>& indices);
+
 // --- one parameter's control: a knob, a value box or a slider ---------------------------------------------------------
 class Ctl final : public juce::Component, public ui::HintSource, public juce::DragAndDropTarget
 {
@@ -360,7 +401,22 @@ public:
     void setSourceIndex (int i) { curve = sourceCurve (i); setIndex (i); } // (an envelope's or an LFO's box)
     void setLabel (juce::String s) { label = std::move (s); repaint(); }
     void setLabelIfOther (const juce::String& s) { if (label != s) setLabel (s); }
-    const EngineParam& param() const { return paramOf (index); }
+    const EngineParam& param() const { return counts() ? voiceRange() : paramOf (index); }
+    // (the new page) the one Voices knob of the engine's two counts (Page::voices): set, `plusDriven` says whether Unison+'s
+    // count is automated or linked. Its index is the device's count
+    std::function<bool()> plusDriven;
+    bool counts() const { return plusDriven != nullptr; }
+    static const EngineParam& voiceRange()
+    {
+        static const auto range = [] {
+            auto p = paramOf (Page::voicesOwn);
+            p.high = (float) w::maxUnison;
+            return p;
+        }();
+        return range;
+    }
+    // the parameter that automation of this control drives
+    int targetIndex() const { return counts() && (page.plusCounts() || plusDriven()) ? Page::voicesPlus : index; }
     bool liveKnob = false; // (Helix+ 2's card panel: Live's own knob, theme::livelook)
     // (the new page, HelixPage.inc) the ring's size when it is smaller than the room, so that knobs of one row share the
     // lines of their names and values; a box's name in the middle over its value
@@ -378,7 +434,9 @@ public:
         s.pixelsForRange = param().stepped ? std::clamp (8.0 * (param().high - param().low), 60.0, 300.0) : 180.0;
         const auto i = index;
         const auto c = curve;
-        s.toText = [i, c] (double x) { return u8 (w::paramText (i, toValue (c, x, paramOf (i)))); };
+        s.toText = [i, c, voicesOnly = counts()] (double x) {
+            return voicesOnly ? juce::String ((int) std::lround (toValue (c, x, voiceRange()))) : u8 (w::paramText (i, toValue (c, x, paramOf (i))));
+        };
         s.fromText = ui::inverseOf (s.toText, 0.0, 1.0);
         if (c != Curve::linear && c != Curve::gain) // (by its unit: inverseOf took "2 s" for the first "2" it met, 2 ms)
             s.fromText = [i, c, text = s.toText, now = position()] (const juce::String& typed) -> std::optional<double> {
@@ -390,14 +448,22 @@ public:
             return typed.trim().replaceCharacter (',', '.').equalsIgnoreCase (text (now).replaceCharacter (',', '.')) ? std::optional<double> (now) : parse (typed);
         };
         if (page.channel >= 0)
-            s.target = AutomationTarget { AutomationTargetKind::channelParam, page.channel, 0, index };
+            s.target = AutomationTarget { AutomationTargetKind::channelParam, page.channel, 0, targetIndex() };
         return s;
     }
-    double position() const { return toPosition (curve, page.value (index), param()); }
+    double position() const { return toPosition (curve, counts() ? page.voices() : page.value (index), param()); }
     void setPosition (double x)
     {
         // (the default's own place gives the default to the bit: a law and its inverse may differ in the last digit)
         const auto normal = w::defaults()[(std::size_t) index];
+        if (counts())
+        {
+            const auto n = (int) std::lround (toValue (curve, x, param()));
+            if (n != (int) std::lround (page.voices()))
+                page.setVoices (n, plusDriven());
+            repaint();
+            return;
+        }
         const bool toNormal = x > 0.0 && x == toPosition (curve, normal, param());
         // (and the place of the value the channel has writes nothing)
         if (const auto* c = page.def(); ! toNormal && c != nullptr && index < (int) c->modelParams.size())
@@ -425,7 +491,7 @@ public:
                 caption (g, l, r.removeFromTop (13), label, captionCentred ? juce::Justification::centred : juce::Justification::centredLeft);
             g.setColour (hot ? l.line : l.valueBox);
             g.fillRect (r.reduced (0, 1));
-            g.setColour (l.accent);
+            g.setColour (page.plain ? l.text : l.accent); // (the accent on this box is 4.3:1, the text colour 15:1)
             g.setFont (theme::font (10.5f));
             lynx::textcache::drawFittedText (g, text, r, juce::Justification::centred, 1, 1.0f);
             if (const auto way = modulation()) // (a thin bar at the box's foot, from the value)
@@ -520,6 +586,11 @@ public:
     {
         if (e.mods.isPopupMenu())
         {
+            if (counts()) // (its other count by its own name)
+            {
+                paramMenu (*this, page, { targetIndex(), targetIndex() == index ? Page::voicesPlus : index });
+                return;
+            }
             ui::showValueMenu (*this, &page.engine, spec(), position(), [this] (double v) { setPosition (v); });
             return;
         }
@@ -608,6 +679,49 @@ private:
     bool dropHot = false;
 };
 
+void paramMenu (juce::Component& target, const Page& page, const std::vector<int>& indices)
+{
+    juce::PopupMenu menu;
+    bool first = true;
+    for (const auto index : indices)
+    {
+        const auto& all = helixEngineParams();
+        if (std::none_of (all.begin(), all.end(), [index] (const EngineParam& p) { return p.index == index; }))
+            continue;
+        const auto& p = paramOf (index);
+        ui::ValueSpec s;
+        s.name = page.name() + " - " + u8 (p.name);
+        s.minimum = p.low, s.maximum = p.high, s.defaultValue = w::defaults()[(std::size_t) index];
+        s.interval = p.stepped ? 1.0 : 0.0;
+        s.toText = [index] (double v) { return tr (u8 (w::paramText (index, v))); };
+        if (page.channel >= 0)
+            s.target = AutomationTarget { AutomationTargetKind::channelParam, page.channel, 0, index };
+        const auto now = page.value (index);
+        const auto set = [safe = juce::Component::SafePointer<juce::Component> (&target), &page, index] (double v) {
+            if (safe == nullptr || v == page.value (index))
+                return;
+            page.setAll ({ { index, v } });
+            if (page.refresh)
+                page.refresh();
+        };
+        if (first)
+        {
+            menu.addSectionHeader (s.name + ": " + s.text (now));
+            ui::addValueItems (menu, target, &page.engine, s, now, set);
+        }
+        else
+        {
+            juce::PopupMenu other;
+            ui::addValueItems (other, target, &page.engine, s, now, set);
+            menu.addSeparator();
+            menu.addSubMenu (u8 (p.name) + ": " + s.text (now), other);
+        }
+        first = false;
+    }
+    if (! first)
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target).withMousePosition());
+}
+
 // --- a menu of a stepped parameter (or of anything, through callbacks) -------------------------------------------------
 class Menu final : public juce::Component, public juce::SettableTooltipClient
 {
@@ -638,6 +752,7 @@ public:
     std::function<juce::String()> english; // (round 190zx: the value's English name, for its filter-shape icon)
     std::function<int()> param;            // (round 192c: its engine parameter, to be dimmed while it has no effect)
     bool boxed = false;                    // (the new page, HelixPage.inc: a box with its text in the text colour)
+    std::vector<int> values;               // (the new page: the parameters of its right-click menu)
     juce::String getTooltip() override
     {
         const auto tip = juce::SettableTooltipClient::getTooltip();
@@ -704,8 +819,13 @@ public:
         g.drawText (juce::String::fromUTF8 ("\xe2\x96\xbe"), arrowArea, juce::Justification::centredRight, false);
         return true;
     }
-    void mouseDown (const juce::MouseEvent&) override
+    void mouseDown (const juce::MouseEvent& e) override
     {
+        if (page.plain && e.mods.isPopupMenu() && ! values.empty())
+        {
+            paramMenu (*this, page, values);
+            return;
+        }
         juce::PopupMenu m;
         build (m);
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
@@ -752,9 +872,16 @@ public:
         }
         if (switchStyle)
         {
-            g.setColour (on ? l.accent : l.dark);
+            auto fill = on ? l.accent : l.dark, ink = on ? l.dark : l.text;
+            if (on && page.plain) // (round 192c: LYNX's own lit button, white on the accent deepened to 4.56:1; it was near-black on red)
+            {
+                const auto lit = theme::buttonColours (themes::ButtonKind::secondary, true, isMouseOver() ? 1.0f : 0.0f, false, true);
+                const bool rests = page.noEffect (param).isNotEmpty();
+                fill = rests ? l.line : lit.fill, ink = rests ? l.text : lit.content;
+            }
+            g.setColour (fill);
             g.fillRect (getLocalBounds().reduced (1));
-            g.setColour (on ? l.dark : l.text);
+            g.setColour (ink);
             ui::drawFittingText (g, text, getLocalBounds().toFloat(), juce::Justification::centred, theme::font (10.5f), 7.0f); // (round 190zx)
             return;
         }
@@ -763,8 +890,13 @@ public:
         g.setColour (on ? l.accent : l.text);
         ui::drawFittingText (g, text, getLocalBounds().toFloat(), juce::Justification::centred, theme::font (10.5f), 7.0f); // (round 190zx)
     }
-    void mouseDown (const juce::MouseEvent&) override
+    void mouseDown (const juce::MouseEvent& e) override
     {
+        if (page.plain && param >= 0 && e.mods.isPopupMenu())
+        {
+            paramMenu (*this, page, { param });
+            return;
+        }
         onClick();
         if (page.refresh)
             page.refresh();
@@ -1035,7 +1167,8 @@ public:
     // round 192c: a dot moves: left / right its filter's frequency, up / down its resonance (they were only drawn)
     static constexpr double topRes = 1.25;
     static constexpr double topDb = 24.0, bottomDb = -36.0; // (the sharpest resonance reaches +23.5 dB)
-    juce::Rectangle<float> area() const { return getLocalBounds().toFloat().reduced (4.0f, 6.0f); }
+    // (the new page: room for a dot, 12 px across, at both ends: at 20 kHz it was cut)
+    juce::Rectangle<float> area() const { return getLocalBounds().toFloat().reduced (page.plain ? 8.0f : 4.0f, 6.0f); }
     juce::Point<float> dotOf (int k) const
     {
         const auto r = area();
@@ -1437,8 +1570,10 @@ private:
 };
 
 // --- the modulation matrix: the rows with any amount, a column per source -----------------------------------------------
-class MatrixView final : public juce::Component
+class MatrixView final : public juce::Component, public juce::TooltipClient
 {
+    Page& page;
+
 public:
     explicit MatrixView (Page& p) : page (p) {}
     std::vector<int> columns() const
@@ -1460,9 +1595,20 @@ public:
                     c.push_back (w::src::chaos1 + k);
                 return c;
             }
+            case 5: // (the new page: every source; the macros 5 ... 8 once one of them is at work)
+            {
+                std::vector<int> c { w::src::amp, w::src::env2, w::src::env3, w::src::lfo1, w::src::lfo2, w::src::velocity, w::src::note, w::src::pitchBend,
+                                     w::src::pressure, w::src::modWheel, w::src::random, w::src::notePitchBend, w::src::slide };
+                for (int j = 0; j < (allMacros ? w::macroCount : w::plusMacroCount); ++j)
+                    c.push_back (w::src::macro1 + j);
+                for (int k = 0; k < w::chaosCount; ++k)
+                    c.push_back (w::src::chaos1 + k);
+                return c;
+            }
             default: return { w::src::velocity, w::src::notePitchBend, w::src::slide, w::src::pressure };
         }
     }
+    bool allMacros = false;
     static juce::String columnName (int s)
     {
         switch (s)
@@ -1545,8 +1691,12 @@ public:
         for (int c = 0; c < (int) cols.size(); ++c)
         {
             const auto r = cell (0, c).withY (0).withHeight (header);
+            g.setColour (page.plain ? l.text : l.accent2);
+            if (page.plain) // (nineteen or more columns: down to the 7 px floor; the hint has the whole name)
+                ui::drawFittingText (g, columnName (cols[(std::size_t) c]), r.reduced (1, 0).toFloat(), juce::Justification::centred, theme::font (10.0f), 7.0f);
+            else
+                lynx::textcache::drawFittedText (g, columnName (cols[(std::size_t) c]), r, juce::Justification::centred, 1, 1.0f);
             g.setColour (l.accent2);
-            lynx::textcache::drawFittedText (g, columnName (cols[(std::size_t) c]), r, juce::Justification::centred, 1, 1.0f);
             g.fillRect (r.getX() + 2, header - 2, r.getWidth() - 4, 1);
         }
         const auto rs = rows();
@@ -1558,7 +1708,10 @@ public:
             g.setColour (l.bg);
             g.fillRect (2, y + 1, nameWidth - 4, rowHeight - 2);
             g.setColour (l.text);
-            lynx::textcache::drawFittedText (g, rowName (t), juce::Rectangle<int> (6, y, nameWidth - 8, rowHeight), juce::Justification::centredLeft, 1, 1.0f);
+            if (page.plain)
+                ui::drawFittingText (g, rowName (t), juce::Rectangle<int> (6, y, nameWidth - 10, rowHeight).toFloat(), juce::Justification::centredLeft, theme::font (10.5f), 7.0f);
+            else
+                lynx::textcache::drawFittedText (g, rowName (t), juce::Rectangle<int> (6, y, nameWidth - 8, rowHeight), juce::Justification::centredLeft, 1, 1.0f);
             for (int c = 0; c < (int) cols.size(); ++c)
             {
                 const auto r = cell (i, c).reduced (1);
@@ -1567,8 +1720,12 @@ public:
                 g.fillRect (r);
                 if (a != 0.0)
                 {
+                    g.setColour (page.plain ? l.text : l.accent);
+                    if (page.plain)
+                        ui::drawFittingText (g, cellText (t, a), r.withTrimmedBottom (3).toFloat(), juce::Justification::centred, theme::font (10.5f), 7.0f);
+                    else
+                        lynx::textcache::drawFittedText (g, cellText (t, a), r.withTrimmedBottom (3), juce::Justification::centred, 1, 1.0f);
                     g.setColour (l.accent);
-                    lynx::textcache::drawFittedText (g, cellText (t, a), r.withTrimmedBottom (3), juce::Justification::centred, 1, 1.0f);
                     const auto bw = (int) std::lround (std::min (1.0, std::abs (a)) * (r.getWidth() / 2 - 2));
                     g.fillRect (a > 0 ? r.getCentreX() : r.getCentreX() - bw, r.getBottom() - 3, bw, 2);
                 }
@@ -1586,6 +1743,19 @@ public:
         if (col < 0 || col >= (int) cols.size())
             return { -1, -1 };
         return { rs[(std::size_t) row], cols[(std::size_t) col] };
+    }
+    // the source under the mouse by its whole name, a cell's also with its target and amount
+    juce::String getTooltip() override
+    {
+        const auto at = getMouseXYRelative();
+        if (const auto [t, s] = hit (at); t >= 0)
+        {
+            const auto spec = cellSpec (t, s);
+            return spec.name + ": " + spec.text (page.value (w::cellIndex (t, s)));
+        }
+        const auto cols = columns();
+        const auto col = at.x < nameWidth || at.y < 0 || at.y >= header ? -1 : (at.x - nameWidth) / std::max (1, cell (0, 0).getWidth());
+        return col >= 0 && col < (int) cols.size() ? tr (u8 (w::sourceName (cols[(std::size_t) col]))) : juce::String();
     }
     void mouseDown (const juce::MouseEvent& e) override
     {
@@ -1666,8 +1836,8 @@ public:
     }
 
 private:
-    static constexpr int nameWidth = 78, header = 16, rowHeight = 19;
-    Page& page;
+    static constexpr int header = 16, rowHeight = 19;
+    const int nameWidth = page.plain ? 92 : 78;
     std::vector<int> extra; // rows added with no amount yet (this view only)
     int scroll = 0, dragTarget = -1, dragSource = 0;
     ui::ValueDrag drag;
@@ -3250,12 +3420,12 @@ private:
     HelixPlusStrip strip;
 };
 
-#include "ui/HelixPage.inc" // (round 192c: the page that takes this one's place once it is finished)
+#include "ui/HelixPage.inc" // (round 192c: the page that took this one's place)
 
-// the hidden switch between the two (helixcards::useNewPage): off, or the environment's LYNX_HELIX_PAGE=1
+// the switch between the two (helixcards::useNewPage): the new one, or with the environment's LYNX_HELIX_PAGE=0 the old
 bool& newPageUsed()
 {
-    static bool used = juce::SystemStats::getEnvironmentVariable ("LYNX_HELIX_PAGE", {}) == "1";
+    static bool used = juce::SystemStats::getEnvironmentVariable ("LYNX_HELIX_PAGE", {}) != "0";
     return used;
 }
 
@@ -3589,7 +3759,45 @@ bool typeInto (juce::Component& root, int index, const juce::String& typed)
     return false;
 }
 
-void useNewPage (bool on) { newPageUsed() = on; }
+bool useNewPage (bool on)
+{
+    const auto was = newPageUsed();
+    newPageUsed() = on;
+    return was;
+}
+std::vector<int> parametersShown (juce::Component& root)
+{
+    std::vector<int> all;
+    const auto add = [&all] (int index) {
+        if (index >= 0)
+            all.push_back (index);
+    };
+    std::function<void (juce::Component&)> walk = [&] (juce::Component& c) {
+        if (! c.isVisible())
+            return;
+        if (auto* k = dynamic_cast<Ctl*> (&c))
+        {
+            add (k->engineIndex());
+            if (k->counts())
+                add (Page::voicesPlus);
+        }
+        else if (auto* m = dynamic_cast<Menu*> (&c))
+        {
+            for (const auto i : m->values)
+                add (i);
+        }
+        else if (auto* t = dynamic_cast<Tab*> (&c))
+            add (t->param);
+        else if (auto* p = dynamic_cast<Pick*> (&c))
+            for (const auto i : p->values)
+                add (i);
+        for (auto* child : c.getChildren())
+            walk (*child);
+    };
+    for (auto* child : root.getChildren())
+        walk (*child);
+    return all;
+}
 void showAllControls (bool on) { HelixPage::showAll() = on; }
 bool showPage (juce::Component& root, const PageView& view)
 {
@@ -3600,6 +3808,19 @@ bool showPage (juce::Component& root, const PageView& view)
     }
     for (auto* c : root.getChildren())
         if (showPage (*c, view))
+            return true;
+    return false;
+}
+
+bool presetLoaded (juce::Component& root)
+{
+    if (auto* p = dynamic_cast<HelixPage*> (&root))
+    {
+        p->presetLoaded();
+        return true;
+    }
+    for (auto* c : root.getChildren())
+        if (presetLoaded (*c))
             return true;
     return false;
 }

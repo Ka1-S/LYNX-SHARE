@@ -44,6 +44,9 @@ juce::String samplerPageQuery (juce::Component& root, const juce::String& what);
 std::optional<juce::PopupMenu> channelPresetMenu (juce::Component& root);
 bool channelPresetSave (juce::Component& root, const juce::String& name);
 juce::String channelPresetName (juce::Component& root);
+// Round 192c: the same box for an instrument's own page (Helix): the list, the preset and the clicks are the window's bar's
+// (in a page without such a window it works by itself; then it calls `onLoaded` after a preset was loaded)
+std::unique_ptr<juce::Component> makeChannelPresetBox (AudioEngine& engine, int channel, std::function<void()> onLoaded = {});
 void closeChannelSettings();
 // FL's View › Align all channel editors (Shift+F12): every open channel editor moves to the focused one's place (else the
 // selected channel's), and channel editors opened later come up there too (round 169k).

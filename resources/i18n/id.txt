@@ -16015,3 +16015,7 @@ countries: id
 "Slope A" = "Slope A"
 "Slope D" = "Slope D"
 "Slope R" = "Slope R"
+"{0} is off" = "{0} mati"
+"No effect while {0} is off" = "Tanpa efek selama {0} mati"
+"{0} targets" = "{0} target"
+"@sound source: Switch on" = "Nyalakan"

@@ -16012,3 +16012,7 @@ countries: jp
 "Slope A" = "スロープ A"
 "Slope D" = "スロープ D"
 "Slope R" = "スロープ R"
+"{0} is off" = "{0}はオフです"
+"No effect while {0} is off" = "{0}がオフの間は効果がありません"
+"{0} targets" = "ターゲット{0}個"
+"@sound source: Switch on" = "オンにする"

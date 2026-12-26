@@ -9,6 +9,7 @@
 
 #include <functional>
 #include <memory>
+#include <vector>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -37,9 +38,11 @@ bool typeInto (juce::Component& root, int index, const juce::String& typed);
 // Helix+ 2 (round 190ml): the Device View card's Helix+ panel shown or hidden (every Helix card under `root`, and the
 // next ones: its title-bar well); returns the cards found
 int showPlusInCard (juce::Component& root, bool shown);
-// Round 192c: Helix's new page (HelixPage.inc), not finished: behind this switch (off unless the environment has
-// LYNX_HELIX_PAGE=1) the channel window opens it in place of today's. The Device View's card is not touched by it.
-void useNewPage (bool on);
+// Round 192c: the channel window opens Helix's new page (HelixPage.inc); off, or with LYNX_HELIX_PAGE=0 in the environment,
+// the one before it, for comparing until that one goes. The Device View's card is not touched by it. Returns what was set.
+bool useNewPage (bool on);
+// tests: the parameters that the shown controls under `root` set or name in their right-click menu (automation, links)
+std::vector<int> parametersShown (juce::Component& root);
 struct PageView
 {
     int page = 0;      // Sound, Effects, Modulation
@@ -49,6 +52,9 @@ struct PageView
     bool more = false; // every "More..." opened by hand
 };
 bool showPage (juce::Component& root, const PageView& view); // (false: no new page under `root`)
+// a preset was loaded into the channel: the page under `root` shows it (closed sections, a source that sounds) and stays on
+// its page, so that presets can be compared there; false: no new page under `root`
+bool presetLoaded (juce::Component& root);
 void showAllControls (bool on);                              // (its button, for tests: not remembered)
 // the table editor of oscillator `osc` (0…2) of a channel, as its window shows it (mode 0 Draw, 1 Harmonics; a frame)
 std::unique_ptr<juce::Component> makeTableEditor (AudioEngine& engine, std::function<ChannelDef* (Song&)> locate, int channel, int osc, int mode = 0,

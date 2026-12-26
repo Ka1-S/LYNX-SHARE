@@ -7930,7 +7930,9 @@ public:
     // after a preset is loaded (the channel's old name, the preset's): the window refreshes its page and title
     std::function<void (const juce::String&, const juce::String&)> onLoaded;
 
-    ChannelPresetBar (AudioEngine& e, int c) : engine (e), channel (c)
+    // `inPage` (round 192c, Helix's page): a second box inside the instrument's page. It shows and works the window's own
+    // bar, so both have one list, one place in it and one name; in a page without such a window it works by itself
+    ChannelPresetBar (AudioEngine& e, int c, bool inPage = false) : engine (e), channel (c), follower (inPage)
     {
         for (auto* b : { &prev, &next })
         {
@@ -7941,8 +7943,13 @@ public:
         prev.onClick = [this] { step (-1); };
         next.onClick = [this] { step (1); };
         ui::setHint (*this, tr ("Presets: [LMB] the list, the arrows load the previous / next one"));
-        list(); // (round 190mc: the window opens showing its channel's preset, not "Presets" until the first click)
+        if (follower) // (--demo and the pictures find them)
+            prev.setComponentID ("helixpreset.previous"), next.setComponentID ("helixpreset.next");
+        else
+            list(); // (round 190mc: the window opens showing its channel's preset, not "Presets" until the first click)
     }
+    // the bar that has the list: this one, or for a box in a page the window's
+    ChannelPresetBar& lead();
 
     // Whether this channel's instrument has an FL preset folder (the bar is shown only then)
     static bool wanted (const AudioEngine& engine, int channel)
@@ -8010,8 +8017,21 @@ public:
         g.setColour (current >= 0 ? theme::colour::textPrimary : theme::colour::textSecondary);
         // (round 190zx, text-fit gate: "Pr..." in the narrow box of a small channel window: as the title look, the 7 px
         // floor first and the "Presets" placeholder left out where even that does not fit)
+        auto inner = nameArea.reduced (6, 0).toFloat();
+        if (follower) // (the page's box: the arrow says that it opens a list)
+        {
+            auto& bar = lead();
+            (void) bar.list();
+            const auto arrow = inner.removeFromRight (12.0f);
+            juce::Path p;
+            p.addTriangle (arrow.getRight() - 8.0f, arrow.getCentreY() - 2.0f, arrow.getRight(), arrow.getCentreY() - 2.0f, arrow.getRight() - 4.0f, arrow.getCentreY() + 2.5f);
+            g.setColour (theme::colour::textSecondary);
+            g.fillPath (p);
+            g.setColour (theme::colour::textPrimary);
+            ui::drawFittingText (g, bar.current >= 0 ? bar.currentName : tr ("Presets"), inner, juce::Justification::centred, theme::font (12.5f), theme::px (7.0f));
+            return;
+        }
         const auto shown = current >= 0 ? currentName : tr ("Presets");
-        const auto inner = nameArea.reduced (6, 0).toFloat();
         if (current >= 0 || textcache::stringWidth (theme::font (theme::px (7.0f)), shown) <= inner.getWidth()) // (round 191i, 224258: px)
             ui::drawFittingText (g, shown, inner, juce::Justification::centredLeft, theme::font (theme::type::body), theme::px (7.0f));
     }
@@ -8090,6 +8110,12 @@ private:
 
     void step (int delta)
     {
+        if (auto& bar = lead(); &bar != this)
+        {
+            bar.step (delta);
+            repaint();
+            return;
+        }
         const auto& all = list();
         const auto count = (int) all.size();
         // FL's next index; a preset LYNX can't read (an unknown or damaged state) is passed over in the same
@@ -8149,6 +8175,8 @@ private:
 public:
     juce::PopupMenu buildMenu()
     {
+        if (auto& bar = lead(); &bar != this)
+            return bar.buildMenu();
         refreshUserPresets(); // (another channel's window may have saved or deleted one)
         const auto& all = list();
         juce::PopupMenu menu;
@@ -8280,6 +8308,8 @@ public:
 
     bool saveNamed (const juce::String& name)
     {
+        if (auto& bar = lead(); &bar != this)
+            return bar.saveNamed (name);
         const auto* d = def();
         if (d == nullptr)
             return false;
@@ -8294,10 +8324,19 @@ public:
         return true;
     }
 
-    juce::String shownName() const { return current >= 0 ? currentName : juce::String(); }
-    int presetCount() { return (int) list().size(); }
-    int userPresetCount() { return (int) list().size() - userFrom; }
-    bool loadAt (int index) { return load (index, false); }
+    juce::String shownName()
+    {
+        auto& bar = lead();
+        (void) bar.list();
+        return bar.current >= 0 ? bar.currentName : juce::String();
+    }
+    int presetCount() { return (int) lead().list().size(); }
+    int userPresetCount()
+    {
+        auto& bar = lead();
+        return (int) bar.list().size() - bar.userFrom;
+    }
+    bool loadAt (int index) { return lead().load (index, false); }
 
 private:
     // the user's presets as they are on disk now, the rest of the list kept; the current preset stays selected
@@ -8339,6 +8378,7 @@ private:
 
     AudioEngine& engine;
     int channel;
+    const bool follower;
     juce::TextButton prev { juce::String::fromUTF8 ("\xe2\x97\x80") }, next { juce::String::fromUTF8 ("\xe2\x96\xb6") };
     juce::Rectangle<int> nameArea, prevArea, nextArea;
     bool titleLook = false;
@@ -8773,7 +8813,8 @@ public:
 
     void presetLoaded (bool hasPage, const juce::String& oldName, const juce::String& newName)
     {
-        if (hasPage && ! pages.empty())
+        // (round 192c: Helix's page follows its channel by itself, and stays on the page the presets are compared on)
+        if (hasPage && ! pages.empty() && ! helixcards::presetLoaded (*pages.front()))
             if (auto fresh = makeChannelSettingsPanel (engine, channel))
             {
                 removeChildComponent (pages.front().get());
@@ -8827,6 +8868,7 @@ public:
         resized();
     }
     juce::Component* presetComponent() const noexcept { return presetBar.get(); }
+    ChannelPresetBar* presets() const noexcept { return presetBar.get(); }
     int channelIndex() const noexcept { return channel; }
 
     // FL's ▸ wrapper menu of this channel (round 190in, details190if R8). `scaling` / `detached`: the window's items.
@@ -8935,6 +8977,15 @@ private:
 void ChannelFrame::showWrapperMenu (juce::Component& anchor)
 {
     buildWrapperMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&anchor));
+}
+
+ChannelPresetBar& ChannelPresetBar::lead()
+{
+    if (follower)
+        if (auto* frame = findParentComponentOfClass<ChannelFrame>())
+            if (auto* bar = frame->presets(); bar != nullptr && bar != this)
+                return *bar;
+    return *this;
 }
 
 juce::PopupMenu ChannelFrame::buildWrapperMenu()
@@ -10415,6 +10466,14 @@ T* findChild (juce::Component& c)
     return nullptr;
 }
 } // namespace
+
+std::unique_ptr<juce::Component> makeChannelPresetBox (AudioEngine& engine, int channel, std::function<void()> onLoaded)
+{
+    auto box = std::make_unique<ChannelPresetBar> (engine, channel, true);
+    if (onLoaded)
+        box->onLoaded = [done = std::move (onLoaded)] (const juce::String&, const juce::String&) { done(); };
+    return box;
+}
 
 std::optional<juce::PopupMenu> channelPresetMenu (juce::Component& root)
 {

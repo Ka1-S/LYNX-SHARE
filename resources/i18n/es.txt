@@ -16012,3 +16012,7 @@ countries: es mx ar co cl pe ve
 "Slope A" = "Pendiente A"
 "Slope D" = "Pendiente D"
 "Slope R" = "Pendiente R"
+"{0} is off" = "{0}: apagado"
+"No effect while {0} is off" = "Sin efecto mientras {0} está apagado"
+"{0} targets" = "{0} destinos"
+"@sound source: Switch on" = "Activar"

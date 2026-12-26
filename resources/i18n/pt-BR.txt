@@ -16182,3 +16182,7 @@ countries: br
 "Slope A" = "Inclinação A"
 "Slope D" = "Inclinação D"
 "Slope R" = "Inclinação R"
+"{0} is off" = "{0}: desligado"
+"No effect while {0} is off" = "Sem efeito enquanto {0} está desligado"
+"{0} targets" = "{0} alvos"
+"@sound source: Switch on" = "Ligar"

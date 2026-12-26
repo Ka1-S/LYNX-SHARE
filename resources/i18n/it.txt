@@ -16012,3 +16012,7 @@ countries: it ch sm
 "Slope A" = "Pendenza A"
 "Slope D" = "Pendenza D"
 "Slope R" = "Pendenza R"
+"{0} is off" = "{0}: disattivato"
+"No effect while {0} is off" = "Nessun effetto finché {0} è disattivato"
+"{0} targets" = "{0} destinazioni"
+"@sound source: Switch on" = "Attiva"
