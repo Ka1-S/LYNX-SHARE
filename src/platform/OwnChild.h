@@ -19,6 +19,7 @@
 #include <thread>
 
 #include "core/HostEnd.h"
+#include "core/Utf8Path.h"
 
 #if defined(_WIN32)
  #ifndef NOMINMAX
@@ -53,7 +54,7 @@ public:
        #if defined(__linux__)
         char path[64], text[1024];
         std::snprintf (path, sizeof (path), "/proc/%d/stat", pid);
-        auto* f = std::fopen (path, "re");
+        auto* f = upath::openFile (path, "re");
         if (f == nullptr)
             return std::nullopt;
         const auto n = std::fread (text, 1, sizeof (text) - 1, f);

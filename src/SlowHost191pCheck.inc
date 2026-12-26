@@ -1665,7 +1665,7 @@
                     {
                         auto parent = 0;
                         auto rss = 0.0;
-                        std::ifstream in (d.getChildFile ("status").getFullPathName().toStdString());
+                        std::ifstream in (upath::fromUtf8 (d.getChildFile ("status").getFullPathName().toStdString()));
                         for (std::string l; std::getline (in, l);)
                         {
                             if (l.rfind ("PPid:", 0) == 0) parent = std::atoi (l.c_str() + 5);
