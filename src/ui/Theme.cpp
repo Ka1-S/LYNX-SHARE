@@ -1073,6 +1073,15 @@ void drawKnobDirect (juce::Graphics& g, juce::Rectangle<float> bounds, float val
 // (Direct2D) at most nativeTolerance / nativeKnobTolerance.
 juce::String paintCacheSelfTest()
 {
+    // (round 192f) in the shipped colours, which the limits below were measured with, whatever look an earlier check left:
+    // a knob's stacked fills round one level further apart in some others, and which checks run before this one depends
+    // on --selftest-group
+    const struct ShippedPalette
+    {
+        themes::Palette before = currentPalette();
+        ShippedPalette() { setPalette (themes::adjustedPalette (themes::Spec {})); }
+        ~ShippedPalette() { setPalette (before); }
+    } shipped;
     {
         const auto a = font (type::body), b = font (type::body), bold = font (type::body, true);
         if (lynx::ui::paintCache() && (! (a == b) || a.getTypefacePtr() != b.getTypefacePtr()))

@@ -73,6 +73,7 @@ inline constexpr Synonym synonyms[] {
     { "facet eq", "pro-q proq parametric eq" },
     { "channel rack", "step sequencer drum rack" },
     { "mixer", "console" },
+    { "align to a lead vocal", "vocal align doubles harmonies tighten vocals sync backing vocals" },
 };
 
 inline std::string synonymsFor (const std::string& english)

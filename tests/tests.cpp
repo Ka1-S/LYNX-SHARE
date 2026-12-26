@@ -18670,3 +18670,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "CleanStart192aTests.inc" // round 192a: what Instrument::cut() ends (a real-time export starts from silence)
 #include "Reuse191oTests.inc" // round 191o: a project opened over another plays its own engine revision (RackState::build)
 #include "DamagedStates192dTests.inc" // round 192d: damaged plug-in states read without an overflow, as numbers or not at all
+#include "VocalAlign192fTests.inc" // round 192f (issue #550, step A): a tight double is left alone, a loose one lines up, the render and the markers
