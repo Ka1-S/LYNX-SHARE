@@ -2504,7 +2504,19 @@
         const skin::ScopedStretchPicturesFrozen frozen;
         const auto started = juce::Time::getMillisecondCounter();
         juce::StringArray bad;
-        int pages = 0, most = 0, inwardSeen = 0;
+        int pages = 0, most = 0, inwardSeen = 0, fromOutside = 0;
+        double askedMost = 0.0;
+        juce::String askedMostAt;
+        struct Asked final : juce::CachedComponentImage // (what is asked to be painted; painting itself stays as it is)
+        {
+            Asked (juce::Component& c, juce::RectangleList<int>& a) : owner (c), areas (a) {}
+            void paint (juce::Graphics& g) override { owner.paintEntireComponent (g, false); }
+            bool invalidateAll() override { return areas.add (owner.getLocalBounds()), true; }
+            bool invalidate (const juce::Rectangle<int>& area) override { return areas.add (area.getIntersection (owner.getLocalBounds())), true; }
+            void releaseResources() override {}
+            juce::Component& owner;
+            juce::RectangleList<int>& areas;
+        };
         AudioEngine lister (false);
         for (const auto& entry : generators::entries (lister))
         {
@@ -2530,6 +2542,83 @@
                 continue;
             ++pages;
             const auto set = [] (juce::Slider& k, double part) { k.setValue (k.getMinimum() + part * (k.getMaximum() - k.getMinimum()), juce::sendNotificationSync); };
+            // while a knob moves, and when a linked controller moves it, nothing but the places that show it is asked for
+            {
+                const auto dispatch = [&engine] {
+                    engine.dispatchPendingMessages();
+                    for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                };
+                const auto snapshot = [page] {
+                    juce::Image image (juce::Image::ARGB, page->getWidth(), page->getHeight(), true, juce::SoftwareImageType());
+                    juce::Graphics g (image);
+                    page->paintEntireComponent (g, true);
+                    return image;
+                };
+                auto expected = *channelPagePlaces (*page, first->getName());
+                expected.add (first->getBounds());
+                const auto kind = engine.getSong().channels[0].instrument;
+                const auto name = first->getName().toStdString();
+                const auto* model = modelparams::findByName (kind, name);
+                const auto* drum = model == nullptr ? drumcontrols::find (kind, name) : nullptr;
+                set (*first, 0.2);
+                dispatch();
+                juce::RectangleList<int> areas;
+                page->setCachedComponentImage (new Asked (*page, areas));
+                for (int i = 0; i < 40; ++i)
+                {
+                    const auto part = 0.5 + 0.45 * std::sin (0.37 * i);
+                    const bool outside = i % 2 != 0 && (model != nullptr || drum != nullptr);
+                    (void) snapshot();
+                    const auto before = snapshot();
+                    areas.clear();
+                    if (outside)
+                    {
+                        const auto raw = (float) (first->getMinimum() + part * (first->getMaximum() - first->getMinimum()));
+                        engine.editSong ([&] (Song& s) {
+                            if (model != nullptr)
+                                modelparams::setRawValue (s.channels[0], model->index, raw);
+                            else
+                                drumcontrols::setValue (s.channels[0], *drum, raw, 0);
+                        }, false);
+                        ++fromOutside;
+                    }
+                    else
+                        set (*first, part);
+                    dispatch();
+                    double asked = 0.0;
+                    auto more = areas;
+                    for (const auto& r : areas)
+                        asked += (double) r.getWidth() * r.getHeight() / ((double) page->getWidth() * page->getHeight());
+                    if (asked > askedMost)
+                        askedMost = asked, askedMostAt = juce::String (entry.label) + " " + first->getName() + (outside ? " from outside" : "");
+                    for (const auto& r : expected)
+                        more.subtract (r.expanded (1));
+                    if (! more.isEmpty())
+                    {
+                        bad.add (juce::String (entry.label) + " " + first->getName() + (outside ? " from outside" : "") + ": also asks for " + more.getBounds().toString());
+                        break;
+                    }
+                    // (the picture after it: the places asked for, over the picture before)
+                    auto patched = before.createCopy();
+                    {
+                        juce::Graphics g (patched);
+                        if (g.reduceClipRegion (areas))
+                            page->paintEntireComponent (g, true);
+                    }
+                    const auto after = snapshot();
+                    const juce::Image::BitmapData a (patched, juce::Image::BitmapData::readOnly), b (after, juce::Image::BitmapData::readOnly);
+                    int d = 0;
+                    for (int y = 0; y < a.height; ++y)
+                        for (int at = 0; at < a.width * a.pixelStride; ++at)
+                            d = juce::jmax (d, std::abs ((int) a.getLinePointer (y)[at] - (int) b.getLinePointer (y)[at]));
+                    if (d > 3)
+                    {
+                        bad.add (juce::String (entry.label) + " " + first->getName() + (outside ? " from outside" : "") + ": the picture is " + juce::String (d) + " off");
+                        break;
+                    }
+                }
+                page->setCachedComponentImage (nullptr);
+            }
             for (const auto scale : scales)
             {
                 const auto width = (int) std::ceil (page->getWidth() * scale), height = (int) std::ceil (page->getHeight() * scale);
@@ -2605,8 +2694,10 @@
                 }
             }
         }
+        log << "     asked to be painted on " << pages << " pages, at most " << juce::String (askedMost * 100.0, 1) << " % of a page for a step (" << askedMostAt << "), " << fromOutside
+            << " moved from outside\n";
         const auto fractions = std::any_of (scales.begin(), scales.end(), [] (double v) { return v != std::floor (v); });
-        const bool ok = bad.isEmpty() && pages >= 30 && (inwardSeen > 0 || ! fractions);
+        const bool ok = bad.isEmpty() && pages >= 30 && fromOutside >= 20 * (pages - 6) && (inwardSeen > 0 || ! fractions);
         log << (ok ? "ok   " : "FAIL ") << "17 " << pages << " pages, " << (int) scales.size() << " scales: " << steps << " partial repaints give the picture of one, at most " << most
             << " of 255 from the whole page (rounded inward: " << inwardSeen << " pictures wrong)  [" << juce::String ((juce::Time::getMillisecondCounter() - started) / 1000.0, 1) << " s] ["
             << bad.joinIntoString ("; ") << "]\n";

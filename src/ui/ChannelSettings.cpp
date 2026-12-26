@@ -1378,22 +1378,44 @@ public:
         const auto* c = channelNow();
         if (c == nullptr || (c->pluginState == seenState && c->modelParams == seenParams))
             return;
+        const auto was = seenState;
+        const auto wasParams = seenParams;
         rememberState();
         auto moved = false;
+        // (round 192c: a value comes back from the state a little rounded, more so in a wide range: that is no change)
+        const auto differs = [] (float v, const juce::Slider& k) { return std::abs (v - (float) k.getValue()) > 1.0e-6 * juce::jmax (1.0, k.getMaximum() - k.getMinimum()); };
+        juce::Slider* one = nullptr; // (the only control that moved, and the state with nothing but its value changed)
+        int count = 0;
+        std::function<void (ChannelDef&)> setOne;
         for (const auto& [k, index] : modelKnobs)
             if (! k->isMouseButtonDown() && ! isAutomatedShown (k))
-                if (const auto v = modelparams::rawValue (*c, index); v && std::abs (*v - (float) k->getValue()) > 1.0e-6f)
+                if (const auto v = modelparams::rawValue (*c, index); v && differs (*v, *k))
                 {
                     k->setValue (*v, juce::dontSendNotification);
                     moved = true;
+                    if (++count == 1)
+                        one = k, setOne = [i = index, value = *v] (ChannelDef& d) { modelparams::setRawValue (d, i, value); };
                 }
         for (const auto& [k, control] : partKnobs)
             if (! k->isMouseButtonDown() && ! isAutomatedShown (k))
-                if (const auto v = drumcontrols::value (*c, *control, drumPart); v && std::abs (*v - (float) k->getValue()) > 1.0e-6f)
+                if (const auto v = drumcontrols::value (*c, *control, drumPart); v && differs (*v, *k))
                 {
                     k->setValue (*v, juce::dontSendNotification);
                     moved = true;
+                    if (++count == 1)
+                        one = k, setOne = [which = control, part = drumPart, value = *v] (ChannelDef& d) { drumcontrols::setValue (d, *which, value, part); };
                 }
+        if (count == 1 && layout != nullptr) // round 192c: a linked controller moves one control: only what shows it is painted
+        {
+            auto same = *c;
+            same.pluginState = was, same.modelParams = wasParams;
+            setOne (same);
+            if (same.pluginState == c->pluginState && same.modelParams == c->modelParams)
+            {
+                valueMoved (*one);
+                return;
+            }
+        }
         if (moved && layout != nullptr)
             updateConditional();
         if (moved)
