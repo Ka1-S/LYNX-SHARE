@@ -1738,7 +1738,7 @@ public:
             if (is (item.idleParam) || is (item.idle2Param)) // (with its caption, which may be wider than the control)
                 places.add (r.expanded (44.0f * f, 4.0f * f).getSmallestIntegerContainer());
             else if (item.type == plugui::Item::display ? ! drumaxx : item.type != plugui::Item::knob && (is (item.param) || is (item.param2)))
-                places.add (r.expanded (4.0f * f).getSmallestIntegerContainer()); // (Drumaxx's displays name its kit and pads)
+                places.add (litRect (item).getSmallestIntegerContainer()); // (Drumaxx's displays name its kit and pads)
         }
         return places;
     }
@@ -2237,6 +2237,26 @@ public:
         return { r.getX() + w * (float) o, r.getY(), w, r.getHeight() };
     }
 
+    // An item's rectangle and the light around it (round 192c): in a page's own art a lit button shines 0.75 of its longer side
+    // around its centre (artkit::button), over its neighbours
+    juce::Rectangle<float> litRect (const plugui::LayoutItem& item) const
+    {
+        auto reach = layoutRect (item).expanded (4.0f * layoutFactor());
+        const auto add = [&reach] (juce::Rectangle<float> cell) {
+            const auto d = 1.5f * juce::jmax (cell.getWidth(), cell.getHeight()) + 2.0f;
+            reach = reach.getUnion (juce::Rectangle<float> (d, d).withCentre (cell.getCentre()));
+        };
+        if (item.type == plugui::Item::toggle && (item.style & plugui::boxed) != 0)
+            add (layoutRect (item));
+        else if (item.type == plugui::Item::tabs || item.type == plugui::Item::radio)
+        {
+            const auto count = (int) plugui::optionLabels (item).size();
+            for (int o = 0; o < count; ++o)
+                add (item.type == plugui::Item::tabs ? tabCell (item, o, count) : optionCell (item, o, count));
+        }
+        return reach;
+    }
+
     // a small drawing of an oscillator shape (3x Osc's shape buttons)
     static void drawShape (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& name)
     {
@@ -2362,7 +2382,8 @@ public:
             const auto r = layoutRect (item);
             // round 170j: a partial repaint (the art's petals) draws only the items it touches (captions may hang
             // up to ~26 units past an item's sides)
-            if (! g.clipRegionIntersects (r.expanded (32.0f * f, 8.0f * f).getSmallestIntegerContainer()))
+            if (! g.clipRegionIntersects (r.expanded (32.0f * f, 8.0f * f).getSmallestIntegerContainer())
+                && ! g.clipRegionIntersects (litRect (item).getSmallestIntegerContainer())) // (round 192c: nor a neighbour's light)
                 continue;
             const auto quiet = idleNow (item); // round 192c
             const auto dimmed = quiet || (item.style & plugui::dim) != 0;
