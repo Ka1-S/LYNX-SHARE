@@ -7984,15 +7984,16 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         }
 
         // an audio track's buttons (FL 2026): [LMB] on the record button arms / disarms its mixer track, on the input
-        // button opens the input source menu; a right-click on them does nothing in FL (no track menu either)
+        // button opens the input source menu. A right-click does nothing in FL; in LYNX it opens the input menu on the
+        // record button too (issue #564, round 193b: a small header has no input button)
         const auto onArm = trackArm (track).expanded (2).contains (e.getPosition());
         const auto onInput = trackInput (track).expanded (2).contains (e.getPosition());
         if (onArm || onInput)
         {
             const auto insert = trackmodes::armableInsert (engine.getSong(), track);
-            if (! flmods::popup (e.mods) && insert > 0)
+            if (insert > 0)
             {
-                if (onArm)
+                if (onArm && ! flmods::popup (e.mods))
                     mixerinput::toggleArm (engine, insert, this);
                 else
                     mixerinput::showMenu (engine, insert, this);
@@ -18405,7 +18406,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
 
     if (h.header)
     {
-        hint.text = h.arm     ? tr ("Audio track: [LMB] arm / disarm recording (its mixer track)")
+        hint.text = h.arm     ? tr ("Audio track: [LMB] arm / disarm recording (its mixer track)  [RMB] audio input source and monitoring")
                     : h.input ? tr ("Audio track: [LMB] audio input source and monitoring (its mixer track)")
                     : h.led && ! noteedit::groupMuteSet (song, h.track).empty() // round 190jf: FL's group mute / solo
                         ? tr ("Track: [LMB] mute / unmute  [Ctrl][LMB] or [RMB] solo  [Shift][LMB] lock its state  [Alt][LMB] mute the group  [Alt][RMB] solo the group")
