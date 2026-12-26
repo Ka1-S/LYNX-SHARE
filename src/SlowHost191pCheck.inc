@@ -445,7 +445,8 @@
                #if ! defined(LYNX_191P_BASE)
                 const auto names = pluginStatesNotRead (true);
                 check (name + ": the save names every plugin whose settings are not the current ones",
-                       names.size() == (std::abs (valueOf (e.getSong(), 0) - 0.9) < 1.0e-3 ? 0 : 1) + (group && std::abs (valueOf (e.getSong(), 1) - 0.9) > 1.0e-3 ? 1 : 0),
+                       // (both have the same name, and a name is told once)
+                       names.size() == (std::abs (valueOf (e.getSong(), 0) - 0.9) > 1.0e-3 || (group && std::abs (valueOf (e.getSong(), 1) - 0.9) > 1.0e-3) ? 1 : 0),
                        names.joinIntoString (", ") + "; saved " + juce::String (valueOf (e.getSong(), 0)) + (group ? " / " + juce::String (valueOf (e.getSong(), 1)) : juce::String()));
                 // a timed backup while it is still busy, and later: never a wait of seconds
                 const auto background = [&] {
@@ -1057,7 +1058,7 @@
             }
             env ("LYNX_TEST_SLOW_DESTROY", {});
             env ("LYNX_TEST_END_MS", "1500,4000,13000,3000");
-            if (auto p = open (stateOf (0, 60000, 0, 0.3)))
+            if (auto p = open (stateOf (0, 25000, 0, 0.3))) // (its settings are read as it opens, too: below the 30 s LYNX gives that)
             {
                 const auto pid = sandboxedPluginProcessId (*p);
                 juce::MemoryBlock state;
@@ -1314,7 +1315,7 @@
             finishSandboxTeardowns (30000);
             env ("LYNX_TEST_SILENT_MS", "15000");
             {
-                auto stuck = open (0.2, error, 60000);
+                auto stuck = open (0.2, error, 25000); // (it opens in that time, and hangs longer than the 15 s above)
                 check ("I a group whose process is stuck: hosted", stuck != nullptr, error);
                 if (stuck != nullptr)
                 {
@@ -1372,6 +1373,8 @@
                     return;
                 const auto pid = sandboxedPluginProcessId (*busy);
                 const auto keepBusy = [&busy] {
+                    // (nobody waits for one known to be slow: it is still at it afterwards)
+                    const ScopedStatePatience patience (StatePatience::background);
                     juce::MemoryBlock state;
                     busy->getStateInformation (state); // (25 s of work, LYNX waits 10)
                 };
@@ -1593,6 +1596,7 @@
 
                 move (0.9f);
                 check (name + "the knob is moved", is (0.9), juce::String (has(), 3));
+                e.flushPluginEdits(); // (a knob moved in the plugin is an undo step, round 191c: made now, not on top of the edit below)
                 const auto running = e.getChannelInstrument (0);
                 e.editSong ([] (Song& s) { s.channels[0].volume *= 0.5f; });
                 run (4);
@@ -1710,7 +1714,7 @@
             const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx192aj", {});
             folder.createDirectory();
             const juce::ScopeGuard back { [&folder] {
-                for (const auto* name : { "LYNX_TEST_SYNTH_LOG", "LYNX_TEST_SYNTH_STATE_MS", "LYNX_TEST_SLOW_ACTIVATE", "LYNX_TEST_OPEN_MS" })
+                for (const auto* name : { "LYNX_TEST_SYNTH_LOG", "LYNX_TEST_SYNTH_STATE_MS", "LYNX_TEST_SLOW_ACTIVATE", "LYNX_TEST_OPEN_MS", "LYNX_TEST_SLOW_LOG" })
                     env (name, {});
                 folder.deleteRecursively();
             } };
@@ -1802,7 +1806,7 @@
                             for (auto* p : { slow.get(), other.get() })
                             {
                                 juce::MidiBuffer midi;
-                                if (blocks % 50 == 0)
+                                if (blocks % 5 == 0) // (a set-up ends the notes)
                                     midi.addEvent (juce::MidiMessage::noteOn (1, 60, 0.8f), 0);
                                 buffer.clear();
                                 const auto t = juce::Time::getMillisecondCounterHiRes();
@@ -1843,6 +1847,8 @@
             for (const auto never : { false, true })
             {
                 const juce::String name = never ? "J an export whose plugin never gets ready: " : "J an export cancelled while a plugin gets ready: ";
+                const auto heard = folder.getChildFile (never ? "never.log" : "cancelled.log"); // (what LYNX asked of the plugin)
+                env ("LYNX_TEST_SLOW_LOG", heard.getFullPathName());
                 env ("LYNX_TEST_SLOW_ACTIVATE", never ? "60000" : "3000");
                 if (never)
                     env ("LYNX_TEST_OPEN_MS", "2000,2000,8000");
@@ -1883,10 +1889,13 @@
                 const auto file = folder.getChildFile (never ? "never.wav" : "cancelled.wav");
                 file.replaceWithText ("an older file");
                 auto ok = true, named = false;
-                auto took = -1.0;
+                auto took = -1.0, longestTurn = 0.0;
+                juce::String how;
                 {
+                    const auto opening = juce::Time::getMillisecondCounterHiRes();
                     auto hold = LiveExportHold::open (e);
                     ExportJob job (e.getSong(), o, file);
+                    how << "ready to start after " << juce::String (juce::Time::getMillisecondCounterHiRes() - opening, 0) << " ms with " << job.livePlugins() << " live plugin(s)";
                     std::atomic<bool> done { false }, cancel { false };
                     std::thread render ([&] {
                         ok = job.run ([&] (double) { return ! cancel.load(); }, error);
@@ -1895,7 +1904,9 @@
                     const auto start = juce::Time::getMillisecondCounterHiRes();
                     while (! done.load())
                     {
+                        const auto turn = juce::Time::getMillisecondCounterHiRes();
                         pump();
+                        longestTurn = juce::jmax (longestTurn, juce::Time::getMillisecondCounterHiRes() - turn);
                         juce::Thread::sleep (2);
                         named = named || AudioEngine::renderWaitsFor() == "LYNX Test Slow"; // (the progress window's text)
                         if (! never && juce::Time::getMillisecondCounterHiRes() - start > 500.0)
@@ -1905,7 +1916,10 @@
                     render.join();
                 }
                 check (name + (never ? "it stops and says which plugin" : "Cancel works at once"),
-                       ! ok && (never ? error.contains ("LYNX Test Slow") && took < 12000.0 : took < 1500.0), error + ", after " + juce::String (took, 0) + " ms");
+                       ! ok && (never ? error.contains ("LYNX Test Slow") && took < 12000.0 : took < 1500.0),
+                       (ok ? juce::String ("a file was written") : error) + ", after " + juce::String (took, 0) + " ms; " + how + ", the message thread's longest turn "
+                           + juce::String (longestTurn, 0) + " ms; the plugin: "
+                           + juce::StringArray::fromLines (heard.loadFileAsString().trim()).joinIntoString (" / ").substring (0, 1500));
                 check (name + "the older file of that name stays, and nothing else", file.loadFileAsString() == "an older file"
                                                                                         && folder.findChildFiles (juce::File::findFiles, false, "*.wav").size() == (never ? 2 : 1));
                 if (never)
@@ -1917,6 +1931,7 @@
                 }
             }
             env ("LYNX_TEST_SLOW_ACTIVATE", {});
+            env ("LYNX_TEST_SLOW_LOG", {});
             env ("LYNX_TEST_OPEN_MS", {});
             finishSandboxTeardowns (30000);
             setPluginSandboxMode (before);
