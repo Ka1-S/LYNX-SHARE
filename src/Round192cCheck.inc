@@ -2642,7 +2642,7 @@
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         const skin::ScopedStretchPicturesFrozen frozen;
         const auto started = juce::Time::getMillisecondCounter();
-        juce::StringArray bad, unseen;
+        juce::StringArray bad, unseen, without;
         int pages = 0, painted = 0, views = 0, most = 0, mostColumn = 0, withoutRule = 0;
         AudioEngine lister (false);
         for (const auto& entry : generators::entries (lister))
@@ -2662,8 +2662,13 @@
             auto frame = makeChannelFrame (engine, 0, 0);
             frame->setVisible (true);
             auto* page = designedPage192c (*frame);
-            if (page == nullptr || channelPageItemCount (*page) == 0)
+            if (page == nullptr)
                 continue;
+            if (channelPageItemCount (*page) == 0)
+            {
+                without.add (entry.label);
+                continue;
+            }
             ++pages;
             std::set<int> seen;
             int pageBad = 0, pageViews = 0;
@@ -2718,9 +2723,12 @@
             if (everything)
                 log << "     " << entry.label << ": " << (int) seen.size() << " of " << channelPageItemCount (*page) << " items in " << pageViews << " views, " << pageBad << " differ\n";
         }
-        const bool ok = bad.isEmpty() && pages >= 35 && painted > 2000 && (! everything || withoutRule > 0);
+        // (Pocket SuperSaw's page paints itself, whole at every change: it has no items; every other page has)
+        if (without.joinIntoString (", ") != "Pocket SuperSaw")
+            bad.add ("pages without items: " + without.joinIntoString (", "));
+        const bool ok = bad.isEmpty() && pages >= 34 && painted > 2000 && (! everything || withoutRule > 0);
         log << (ok ? "ok   " : "FAIL ") << "20 " << pages << " pages, " << views << " views: each of " << painted << " areas painted alone gives the whole page's picture, at most " << most << " of 255, " << mostColumn
-            << " in an outermost column" << (everything ? " (without the fonts' rule: " + juce::String (withoutRule) + " wrong)" : juce::String()) << "; items never shown: " << (unseen.isEmpty() ? juce::String ("none") : unseen.joinIntoString (", "))
+            << " in an outermost column" << (everything ? " (without the fonts' rule: " + juce::String (withoutRule) + " wrong)" : juce::String()) << "; no items: " << without.joinIntoString (", ") << "; items never shown: " << (unseen.isEmpty() ? juce::String ("none") : unseen.joinIntoString (", "))
             << "  [" << juce::String ((juce::Time::getMillisecondCounter() - started) / 1000.0, 1) << " s] [" << bad.joinIntoString ("; ") << "]\n";
         return ok ? "OK" : "ERROR 20 an item painted alone looks different: " + bad.joinIntoString ("; ");
     }
