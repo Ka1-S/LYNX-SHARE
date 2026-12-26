@@ -12,7 +12,7 @@ body:
     id: version
     attributes:
       label: LYNX SHARE version
-      placeholder: "0.1.35-beta"
+      placeholder: "0.1.35.1-beta"
     validations:
       required: true
 

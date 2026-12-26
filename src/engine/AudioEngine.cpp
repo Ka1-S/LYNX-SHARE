@@ -9726,7 +9726,8 @@ void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll, int on
         if (remoteCaptureSkip != nullptr && remoteCaptureSkip->count (static_cast<const void*> (plugin)) > 0)
             return std::nullopt;
         auto state = bases.empty() ? plugin->captureState() : plugin->captureState (bases);
-        if (! state && requireAll) throw RemoteError ("failed", "Cannot capture a live device; no project changes were made");
+        if (! state && requireAll && (plugin->hasCrashed() || ! pluginSavedNothing (plugin->getInstance()))) // (round 192a: a save that failed keeps the song's state)
+            throw RemoteError ("failed", "Cannot capture a live device; no project changes were made");
         if (state && remoteCaptureRecord != nullptr)
             remoteCaptureRecord->insert (static_cast<const void*> (plugin));
         if (! state && ! plugin->hasCrashed()) // (round 191p: not read in time: the last one known, an answer that came late included)
@@ -10241,7 +10242,9 @@ void AudioEngine::syncRemotePluginStates (const Song& before, std::unordered_set
         if (restored != nullptr)
             restored->erase (static_cast<const void*> (plugin)); // (its state is asked for again after the edit)
         const auto current = plugin->captureState();
-        if (! current || (*current != desired.str() && ! plugin->restoreState (desired.str())))
+        // (round 192a: a save that failed says nothing about what the plugin has now: it gets the state wanted)
+        const auto unknown = ! current && ! plugin->hasCrashed() && pluginSavedNothing (plugin->getInstance());
+        if ((! current && ! unknown) || ((unknown || *current != desired.str()) && ! plugin->restoreState (desired.str())))
             throw RemoteError ("uncertain", "The project changed but a running device could not restore its state; inspect it before further history actions", true);
     };
     std::function<void (const PatcherDoc&, patcher::Graph*)> graph;

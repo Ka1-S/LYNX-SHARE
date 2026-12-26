@@ -9,6 +9,9 @@
  * busy=<0/1>": how long the next state load and each save take, one process() call's one-time wait right after a load, the
  * plugin's only parameter (Value, 0..1), which is what a host must not lose, and whether it works while it waits (busy=1:
  * about half of a CPU, as a sampler that reads its library; else it does nothing, as one that hangs on a lock).
+ * " fail=<n>" after it (round 192a): from the moment Value is above 0.5 every save fails: 1 = it says so and writes nothing,
+ * 2 = it says so after half of the state, 3 = it says it worked and wrote nothing. LYNX_TEST_SLOW_FAIL=<n>: the same for a
+ * plugin that has no saved state yet, whatever Value is.
  */
 #include <clap/clap.h>
 #include <stdatomic.h>
@@ -49,7 +52,7 @@ static const clap_plugin_descriptor_t descriptor = { CLAP_VERSION_INIT, "org.lyn
 typedef struct
 {
     clap_plugin_t plugin;
-    int id, loadMs, saveMs, wasSounding, busy, blocks;
+    int id, loadMs, saveMs, wasSounding, busy, blocks, fail;
     atomic_int blockMs;
     double value, tempo;
     long long samples;
@@ -115,8 +118,17 @@ static bool state_save (const clap_plugin_t* p, const clap_ostream_t* out)
 {
     Slow* s = self (p);
     char text[128];
+    const char* always = getenv ("LYNX_TEST_SLOW_FAIL");
+    const int fail = always != NULL && *always != 0 ? atoi (always) : s->value > 0.5 ? s->fail : 0;
     slowly (s->saveMs, s->busy);
-    const int n = snprintf (text, sizeof (text), "load=%d save=%d block=0 value=%.4f busy=%d", s->loadMs, s->saveMs, s->value, s->busy);
+    int n = snprintf (text, sizeof (text), "load=%d save=%d block=0 value=%.4f busy=%d", s->loadMs, s->saveMs, s->value, s->busy);
+    if (s->fail > 0) n += snprintf (text + n, sizeof (text) - (size_t) n, " fail=%d", s->fail);
+    if (fail > 0)
+    {
+        line (s, s->samples, -1.0, "savefailed", fail);
+        if (fail == 2) out->write (out, text, (uint64_t) n / 2);
+        return fail == 3;
+    }
     line (s, s->samples, -1.0, "saved", s->value);
     return out->write (out, text, (uint64_t) n) == n;
 }
@@ -128,7 +140,8 @@ static bool state_load (const clap_plugin_t* p, const clap_istream_t* in)
     while (got < (int64_t) sizeof (text) - 1 && (n = in->read (in, text + got, sizeof (text) - 1 - (uint64_t) got)) > 0) got += n;
     text[got] = 0;
     int block = 0;
-    sscanf (text, "load=%d save=%d block=%d value=%lf busy=%d", &s->loadMs, &s->saveMs, &block, &s->value, &s->busy);
+    s->fail = 0;
+    sscanf (text, "load=%d save=%d block=%d value=%lf busy=%d fail=%d", &s->loadMs, &s->saveMs, &block, &s->value, &s->busy, &s->fail);
     slowly (s->loadMs, s->busy);
     atomic_store (&s->blockMs, block);
     line (s, s->samples, -1.0, "loaded", s->value);
