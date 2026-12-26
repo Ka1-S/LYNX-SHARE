@@ -1245,7 +1245,10 @@
                         pl.keyForTests (key ('c'));
                         pl.selectClipsForSnapshot ({});
                     },
-                    [&] { pl.keyForTests (key ('v')), Xm190Kit::settle (20); },
+                    [&] { // (Simple's ghost waits for a click or Enter, under the mouse wherever that is: off, it pastes at once)
+                        const juce::ScopedValueSetter<bool> atOnce (pastepreview::enabled, false);
+                        pl.keyForTests (key ('v')), Xm190Kit::settle (20);
+                    },
                     [&] {
                         const auto chosen = pl.clipSelectionForTests();
                         const auto& s = offline.getSong();
