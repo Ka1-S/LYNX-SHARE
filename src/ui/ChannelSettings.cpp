@@ -1382,25 +1382,31 @@ public:
         const auto wasParams = seenParams;
         rememberState();
         auto moved = false;
-        // (round 192c: a value comes back from the state a little rounded, more so in a wide range: that is no change)
-        const auto differs = [] (float v, const juce::Slider& k) { return std::abs (v - (float) k.getValue()) > 1.0e-6 * juce::jmax (1.0, k.getMaximum() - k.getMinimum()); };
+        const bool own = c->pluginState == ownState && c->modelParams == ownParams; // (round 192c: this page's own knob made it)
+        // (round 192c: a value comes back from the state a little rounded, more so in a wide range, and a stepped control stands
+        // on a whole step whatever the state holds: those are no changes)
+        const auto takes = [] (float v, juce::Slider& k) {
+            const auto before = k.getValue();
+            if (std::abs (v - (float) before) <= 1.0e-6 * juce::jmax (1.0, k.getMaximum() - k.getMinimum()))
+                return false;
+            k.setValue (v, juce::dontSendNotification);
+            return k.getValue() != before;
+        };
         juce::Slider* one = nullptr; // (the only control that moved, and the state with nothing but its value changed)
         int count = 0;
         std::function<void (ChannelDef&)> setOne;
         for (const auto& [k, index] : modelKnobs)
             if (! k->isMouseButtonDown() && ! isAutomatedShown (k))
-                if (const auto v = modelparams::rawValue (*c, index); v && differs (*v, *k))
+                if (const auto v = modelparams::rawValue (*c, index); v && takes (*v, *k))
                 {
-                    k->setValue (*v, juce::dontSendNotification);
                     moved = true;
                     if (++count == 1)
                         one = k, setOne = [i = index, value = *v] (ChannelDef& d) { modelparams::setRawValue (d, i, value); };
                 }
         for (const auto& [k, control] : partKnobs)
             if (! k->isMouseButtonDown() && ! isAutomatedShown (k))
-                if (const auto v = drumcontrols::value (*c, *control, drumPart); v && differs (*v, *k))
+                if (const auto v = drumcontrols::value (*c, *control, drumPart); v && takes (*v, *k))
                 {
-                    k->setValue (*v, juce::dontSendNotification);
                     moved = true;
                     if (++count == 1)
                         one = k, setOne = [which = control, part = drumPart, value = *v] (ChannelDef& d) { drumcontrols::setValue (d, *which, value, part); };
@@ -1418,7 +1424,7 @@ public:
         }
         if (moved && layout != nullptr)
             updateConditional();
-        if (moved)
+        if (moved || (layout != nullptr && ! own)) // (round 192c: a picture may show what no control holds: BeepMap's, after a preset)
             repaint();
     }
 
@@ -1428,6 +1434,16 @@ public:
         {
             seenState = c->pluginState;
             seenParams = c->modelParams;
+        }
+    }
+
+    // (round 192c: the state as this page's own knob left it)
+    void rememberOwn()
+    {
+        if (const auto* c = channelNow())
+        {
+            ownState = c->pluginState;
+            ownParams = c->modelParams;
         }
     }
 
@@ -1563,7 +1579,10 @@ public:
             else if (instrumentKind == InstrumentKind::transistorbass && index >= tbseq::length) // (a step's note moves its octave)
                 syncKnobs();
             if (layout != nullptr)
+            {
+                rememberOwn();
                 valueMoved (*s);
+            }
         };
         if (ref.index >= 0) // (a Patcher node: no automation target)
         {
@@ -1641,7 +1660,10 @@ public:
         knob->onValueChange = [this, control, s = knob.get()] {
             ref.edit (engine, [control, part = drumPart, v = (float) s->getValue()] (ChannelDef& d) { drumcontrols::setValue (d, *control, v, part); });
             if (layout != nullptr)
+            {
+                rememberOwn();
                 valueMoved (*s);
+            }
         };
         if (ref.index >= 0)
         {
@@ -4004,7 +4026,9 @@ private:
     std::unique_ptr<sawpage::Page> sawPage;                 // round 190zv-C1: Pocket SuperSaw's FLM page
     std::vector<const juce::Slider*> automatedShown;      // the knobs showing their automation now
     std::uint32_t shownGeneration = 0;
-    std::vector<std::uint8_t> seenState;                   // the channel's state the knobs show (issue #152)
+    decltype (ChannelDef::pluginState) ownState;           // (round 192c: after this page's own knob)
+    std::vector<float> ownParams;
+    decltype (ChannelDef::pluginState) seenState;                  // the channel's state the knobs show (issue #152)
     std::vector<float> seenParams;
     int programTicks = 0;
     std::vector<std::unique_ptr<juce::Slider>> knobs;

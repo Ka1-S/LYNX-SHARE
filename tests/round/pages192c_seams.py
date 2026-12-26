@@ -67,9 +67,9 @@ def run(app, out, scale):
         steps, once, auto = diff("steps", "steps-whole"), diff("one-step", "steps-whole"), diff("automation", "automation-whole")
         still, opened = diff("steps-whole", "steps-whole-again"), diff("opened", "opened-whole")
         same = diff("steps", "one-step")
-        near = np.zeros(once.shape, bool)
-        for x, y, w, h in p["painted"]:  # (one pixel more: a painted area is rounded outward)
-            near[max(0, y - 1):y + h + 1, max(0, x - 1):x + w + 1] = True
+        near, more = np.zeros(once.shape, bool), -(-int(scale) // 100)
+        for x, y, w, h in p["painted"]:  # (rounded outward to whole points of the window, then to whole pixels of the display)
+            near[max(0, y - more):y + h + more, max(0, x - more):x + w + more] = True
         elsewhere = max(int(((d > 0) & ~near).sum()) for d in (steps, once, auto))
         print(f"{scale} % {page} {p['steps'].shape[1]}x{p['steps'].shape[0]} ({p['knobs']}): 500 steps {steps.max()} at {(steps > 0).sum()} pixels, {elsewhere} outside what the two knobs paint ({near.mean() * 100:.1f} % of the page); "
               f"one step {once.max()} at {(once > 0).sum()}; 500 against one {same.max()}; automation ({p['values']} values shown) {auto.max()} at {(auto > 0).sum()}; whole twice {still.max()}; just opened {opened.max()}"
