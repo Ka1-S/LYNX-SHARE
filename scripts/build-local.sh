@@ -208,6 +208,8 @@ WAVPACK="$WAVPACK $obj"
 obj=build-local/monocypher/monocypher-ed25519.o
 [[ -f "$obj" && "$obj" -nt third_party/monocypher/monocypher-ed25519.c ]] || $CC -c -O2 -w -Ithird_party/monocypher third_party/monocypher/monocypher-ed25519.c -o "$obj"
 WAVPACK="$WAVPACK $obj"
+# LYNX_DECODERS_ONLY=1 (round 192d): the C libraries above are all that scripts/fxfuzz-asan.sh and genfuzz-asan.sh need
+[[ -z "${LYNX_DECODERS_ONLY:-}" ]] || exit 0
 # ysfx + WDL's EEL2 (Apache-2.0 / zlib-style; third_party/ysfx): the JSFX runtime the tests check against upstream's
 # reference render (round 190pj; flags as CMakeLists.txt's lynx_ysfx: no @gfx, the GAS x86-64 code generator, empty on
 # other CPUs) (rollup 0.1.31 step 7: the Core jobs build with this script)

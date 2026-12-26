@@ -6,7 +6,8 @@
 # The suppression files of tests/sanitizers/ list third-party code only (lame / vorbis shifts; LYNX's own reports are fixed,
 # never suppressed). The job fails on a failing test or on ANY sanitizer report whose stack names a LYNX source file
 # (src/); the reports are in the run's summary and an artifact. The app's sanitizer pass (scripts/build-sanitize.sh +
-# --selftest under ASan) stays a RELEASE-CHECKLIST step: an ASan build of the whole app takes over an hour on a hosted runner.
+# --selftest under ASan) stays a RELEASE-CHECKLIST step: an ASan build of the whole app takes over an hour on a hosted runner
+# (round 192d: release-checks.yml has it as jobs of its own).
 #
 # Weekly (Monday 04:41 UTC) and by hand. Read-only: contents: read, no secrets.
 name: Sanitizers (core suite)
@@ -15,6 +16,13 @@ on:
   schedule:
     - cron: '41 4 * * 1'
   workflow_dispatch:
+  # (round 192d) release-checks.yml calls it with the commit it checks
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit to check'
+        type: string
+        default: ''
   # (round 191f: a dispatch needs this file on the default branch, which it is not before the 0.1.35 merge; a push to
   # sanitize/<name> runs it for that commit)
   push:
@@ -24,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sanitize-${{ github.ref }}
+  group: sanitize-${{ github.ref }}-${{ inputs.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,6 +42,8 @@ jobs:
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
       - name: Build and test the core under ASan + UBSan
         env:
           CXX: clang++

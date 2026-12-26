@@ -28,6 +28,23 @@ on:
       legs:
         description: 'Legs to run: openbox, xwayland or both (space separated)'
         default: 'openbox xwayland'
+  # (round 192d) release-checks.yml calls it once per leg, with the app its own build job made
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit to check'
+        type: string
+        default: ''
+      app_artifact:
+        description: 'Artifact of this run with LYNX.tar (the Linux app); empty = build it here'
+        type: string
+        default: ''
+      minutes:
+        type: string
+        default: '3'
+      legs:
+        type: string
+        default: 'openbox xwayland'
   push:
     branches: ['audit-ci/soak**']
 
@@ -35,7 +52,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: linux-soak-${{ github.ref }}
+  group: linux-soak-${{ github.ref }}-${{ inputs.ref }}-${{ inputs.app_artifact && inputs.legs }}
   cancel-in-progress: true
 
 env:
@@ -53,6 +70,8 @@ jobs:
       CCACHE_COMPILERCHECK: content
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Build dependencies, Xvfb, openbox, xdotool, weston + Xwayland
         run: |
@@ -65,24 +84,39 @@ jobs:
 
       # (Tests' App ubuntu cache: main saves it; this job only reads it)
       - uses: actions/cache/restore@v4
+        if: ${{ !inputs.app_artifact }}
         with:
           path: .ccache
           key: ccache-app-ubuntu-24.04-${{ github.sha }}
           restore-keys: ccache-app-ubuntu-24.04-
 
       - name: JUCE (checksum verified)
+        if: ${{ !inputs.app_artifact }}
         run: |
           curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
           echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
 
       - name: Build
+        if: ${{ !inputs.app_artifact }}
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
           # (-j 3: tests.yml's out-of-memory note for src/Main.cpp on this runner)
           cmake --build build --target LYNX -- -k 0 -j 3
           ccache --show-stats || true
+
+      - uses: actions/download-artifact@v4
+        if: ${{ inputs.app_artifact }}
+        with:
+          name: ${{ inputs.app_artifact }}
+          path: app-artifact
+      - name: The app from the build job
+        if: ${{ inputs.app_artifact }}
+        run: |
+          mkdir -p build/LYNX_artefacts/Release
+          tar -C build/LYNX_artefacts/Release -xf app-artifact/LYNX.tar
+          ls -la build/LYNX_artefacts/Release
 
       - name: UI monkey gate (Xvfb + openbox)
         id: openbox
@@ -117,7 +151,7 @@ jobs:
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 > /dev/null 2>&1 || true
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-run"; mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
-          ls /tmp/.X11-unix 2> /dev/null | sort > /tmp/x-before.txt || true
+          find /tmp/.X11-unix -mindepth 1 -printf '%f\n' 2> /dev/null | sort > /tmp/x-before.txt || true
           weston --version || true
           Xvfb :96 -screen 0 1920x1080x24 -nolisten tcp > /tmp/xvfb96.log 2>&1 &
           xvfb=$!
@@ -128,10 +162,10 @@ jobs:
           start_weston --renderer=pixman || start_weston --use-pixman || start_weston || { cat /tmp/weston.log; exit 1; }
           grep -i 'seat' /tmp/weston.log | head -3 || true
           d=
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             d="$(grep -o 'listening on display :[0-9]*' /tmp/weston.log | grep -o ':[0-9]*' | head -1)"
             [ -n "$d" ] && break
-            n="$(ls /tmp/.X11-unix 2> /dev/null | sort | comm -13 /tmp/x-before.txt - | head -1)"; [ -n "$n" ] && { d=":${n#X}"; break; }
+            n="$(find /tmp/.X11-unix -mindepth 1 -printf '%f\n' 2> /dev/null | sort | comm -13 /tmp/x-before.txt - | head -1)"; [ -n "$n" ] && { d=":${n#X}"; break; }
             sleep 1
           done
           [ -n "$d" ] || { echo "::error::weston opened no X display"; cat /tmp/weston.log; exit 1; }
@@ -147,17 +181,25 @@ jobs:
           { echo "### UI monkey (weston + Xwayland, $d)"; echo '```'; cat /tmp/monkey-xwayland/summary.txt 2> /dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
 
-      # (each leg continues on error so that the other runs; either one failing fails the job here)
+      # (each leg continues on error so that the other runs; the job fails here. Round 192d: a leg that was asked for has to
+      # have passed: one that never ran is no pass)
       - name: Result
         if: always()
+        env:
+          LEGS: ${{ inputs.legs || 'openbox xwayland' }}
+          OPENBOX: ${{ steps.openbox.outcome }}
+          XWAYLAND: ${{ steps.xwayland.outcome }}
         run: |
-          echo "openbox: ${{ steps.openbox.outcome }}, xwayland: ${{ steps.xwayland.outcome }}"
-          [ "${{ steps.openbox.outcome }}" != failure ] && [ "${{ steps.xwayland.outcome }}" != failure ]
+          echo "legs: $LEGS; openbox: $OPENBOX, xwayland: $XWAYLAND"
+          asked=0; bad=0
+          case "$LEGS" in *openbox*) asked=1; [ "$OPENBOX" = success ] || bad=1 ;; esac
+          case "$LEGS" in *xwayland*) asked=1; [ "$XWAYLAND" = success ] || bad=1 ;; esac
+          [ $asked = 1 ] && [ $bad = 0 ]
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: monkey-runs
+          name: monkey-runs${{ inputs.app_artifact && format('-{0}', inputs.legs) || '' }}
           retention-days: 14
           if-no-files-found: ignore
           path: |

@@ -10,9 +10,10 @@
 # head's and baseline's pictures in <out>/shots-{head,base}-<scale>/ for the LOOK rows.
 # Exit 1 when a FAIL row is found (a window missing or opening nothing, second open or first paint +3 % instructions).
 # A baseline build older than the gate (no --windowgate190xq) gives no report: the head's reports are kept as the next
-# release's baseline and the gate says so (exit 0).
+# release's baseline and the gate says so (exit 0; the last line is then "window gate: nothing compared", round 192d).
 # env: DISPLAY (an X server; on Linux the windows are real ones), SCALES, RUNS, APP_LD_LIBRARY_PATH (LYNX's libraries),
-#      TMO (seconds per run, default 1800). Each run: a fresh profile, LYNX_TEST_MODE=1, offline, and a do-nothing
+#      NO_INSTRUCTIONS=1 (round 192d: the two builds are not built alike, or the machine counts no instructions: only missing
+#      and empty windows fail), TMO (seconds per run, default 1800). Each run: a fresh profile, LYNX_TEST_MODE=1, offline, and a do-nothing
 #      xdg-open first in PATH (no browser can open whatever a window does).
 set -uo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -36,7 +37,7 @@ one() { # <app> <name> <scale> <run>
     echo "window-gate: $name $scale % run $k: exit $?, $(grep -vc '^#' "$out/$name-$scale-$k.tsv" 2>/dev/null || echo 0) rows"
 }
 
-status=0
+status=0; compared=0; extra=(); [[ -n "${NO_INSTRUCTIONS:-}" ]] && extra=(--no-instructions)
 for scale in $scales; do
     for k in $(seq "$runs"); do
         one "$head_app" head "$scale" "$k"
@@ -55,7 +56,9 @@ for scale in $scales; do
              "($out/head-$scale-*.tsv) are the next release's baseline; nothing compared"
         continue
     fi
-    python3 "$here/scripts/window_gate.py" "$out/window-gate-$scale.md" --head "${heads[@]}" --base "${bases[@]}" --label "$scale %" || status=1
+    python3 "$here/scripts/window_gate.py" "$out/window-gate-$scale.md" --head "${heads[@]}" --base "${bases[@]}" --label "$scale %" "${extra[@]}" || status=1
+    compared=$((compared + 1))
 done
+[[ $status == 0 && $compared == 0 ]] && { echo "window gate: nothing compared"; exit 0; }
 [[ $status == 0 ]] && echo "window gate: passed" || echo "window gate: FAILED"
 exit $status

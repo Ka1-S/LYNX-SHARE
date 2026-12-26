@@ -1,0 +1,105 @@
+# The release checklist's steps and where each one runs (round 192d). scripts/release/release_summary.py reads this table for the
+# summary of the Release checks workflow: every row is listed as passed, failed, not run or local only.
+# where:  here                                  a step of release-checks.yml, recorded by scripts/release/gate_step.py under this id
+#         <workflow>.yml|<job>|<step>[|<caller>] a step of another workflow: of the job <caller> that calls it in the same run, else of
+#                                               that workflow's newest run on the same commit. <job> *: every job of the run;
+#                                               <step>&!<other>: <step> goes on after an error, and <other> is red for it.
+#                                               An empty <step>: the job as a whole. <caller> "a.yml:X": as job X of a.yml's run (a workflow that a.yml calls)
+#         call:<workflow>...                    the same, but only from this run
+#         local                                 on the release PC only; the reason is in the last column
+# checklist: words of the step's line in the release checklist (release_summary.py --checklist <file> names the lines without a row)
+id	where	step	checklist	note
+ci-main	tests.yml|*|	Tests, every job	tag may be pushed while main CI runs	
+ci-perf-prev	tests.yml|Perf vs 0.1.34 (LTO both sides)|LTO perfbench of 0.1.34 and of this commit, interleaved A/B (every instruction cell lower than 0.1.34's)	Performance against 0.1.34, link-time optimisation on both sides	tag may be pushed while main CI runs	runs on main, wip/int* and by hand; without an instruction counter on the runner it judges time cells only: the local gate stays
+perf-table	local	Benchmark for the performance table	tag may be pushed while main CI runs	needs a quiet machine and FL Studio beside it; a shared runner's time scatters more than the limits
+version	local	Version bumped	Version bumped in CMakeLists.txt	a decision; release.yml refuses a tag that does not match
+changelog	local	CHANGELOG and release notes	CHANGELOG / release notes written	writing
+texts	local	Texts name every format	texts (README, site, app strings	writing; needs a reader
+site-links	here	Site: no broken link	Deploy site	
+dry-run	release.yml|*|	Release dry run (with the plugins, macOS and Linux arm64)	plugins.yml + release.yml dry run green	any release.yml run on the commit counts, the tag's own too
+unit-suite-fl	local	Unit suite with FL Studio's data	**Unit suite:**	reads FL Studio's data folder (licence)
+unit-suite-gcc	tests.yml|Core (ubuntu-24.04, g++)|Build and test the core (no JUCE)	Unit suite, Linux g++	**Unit suite:**	
+unit-suite-clang	tests.yml|Core (ubuntu-24.04, clang++)|Build and test the core (no JUCE)	Unit suite, Linux clang++	**Unit suite:**	
+unit-suite-arm	tests.yml|Core (ubuntu-24.04-arm, clang++)|Build and test the core (no JUCE)	Unit suite, Linux arm64	**Unit suite:**	
+unit-suite-macos	tests.yml|Core (macos-15, clang++)|Build and test the core (no JUCE)	Unit suite, macOS	**Unit suite:**	
+linux-selftest-testmode	here	Self-test, test mode	**Self-test, test mode:**	without FL Studio; the checks that read FL's files need the PC
+selftest-ci-linux	tests.yml|App (ubuntu-24.04)|Self-test	Self-test the CI way, Linux	**Self-test, the CI way**	
+selftest-ci-macos	tests.yml|App (macos-15)|Self-test	Self-test the CI way, macOS	**Self-test, the CI way**	
+selftest-ci-windows	windows-selftest.yml|Self-test (windows-latest)|Self-test|Windows	Self-test the CI way, Windows	**Self-test, the CI way**	
+linux-natives-no-fl	here	Every native engine without FL Studio	**All native engines without FL	the list of silent plugins still needs a reader: nofl191p.tsv in the artifact checks-sweeps
+windows-hosting	windows-selftest.yml|Plugin hosting (windows-latest)|Hosting cases|Windows	Plugin hosting, Windows	**Windows plugin hosting**	
+linux-wm-leg	tests.yml|App (ubuntu-24.04)|Self-test (window manager, 200 %, two screens)	Second Linux leg (window manager, 200 %, two screens)	**Second Linux leg**	
+linux-menu-sweep	here	Menu sweep	**Menu sweep:**	
+linux-windows-100	here	Every window against the previous release, Linux, 100 %	**Every window, 100 % and 150 %**	missing and empty windows fail; sizes and pictures that changed are LOOK rows for a reader
+linux-windows-150	here	Every window against the previous release, Linux, 150 %	**Every window, 100 % and 150 %**	as at 100 %
+windows-windows-100	here	Every window against the previous release, Windows, 100 %	**Every window, 100 % and 150 %**	as on Linux
+windows-windows-150	here	Every window against the previous release, Windows, 150 %	**Every window, 100 % and 150 %**	as on Linux
+windows-start	here	A real start on Windows, with its picture	**Every window, 100 % and 150 %**	start.png in the artifact windows-gui-100 needs a reader
+windows-instructions	local	Second open and first paint, instructions	**Every window, 100 % and 150 %**	GitHub's machines had no instruction counter in the runs of 0.1.35 (this run's own answer is at the end of the summary)
+linux-hover-sweep	here	Hover-dwell sweep	**X11 hover-dwell sweep**	
+gold-local	local	Gold renders, 35 songs	**Gold 35/35 identical or listed**	FL Studio's demo songs and other people's sets (licence)
+gold-ci	tests.yml|App (ubuntu-24.04)|Gold renders (no FL data)&!Gold renders result	Gold renders, LYNX's own songs	**Gold 35/35 identical or listed**	
+corpus	local	Corpus gate	**Corpus gate**	the corpus is FL Studio's and other people's projects (licence)
+paint-gate	local	Paint gate	**Paint gate:**	a speed comparison with FL's demo songs
+paint-windows	tests.yml|App (ubuntu-24.04)|Window paint counts (callgrind)	Window paint counts (callgrind)	**Paint gate:**	counted instructions, exact on any machine
+paint-editors	tests.yml|App (ubuntu-24.04)|Editor paint gate	Plugin editors' paint	**Paint gate:**	CPU time with a 25 % limit
+text-fit	tests.yml|App (ubuntu-24.04)|Text-fit gate	Text fit, 11 languages	**Text fit:**	
+text-fit-cjk	local	Text fit, Japanese, Korean, Chinese	**Text fit:**	those texts depend on the fonts of the baseline's machine
+i18n-lint	here	Translations: lint	**Text fit:**	
+i18n-terms	here	Translations: terms	**Text fit:**	
+asan-core	sanitize.yml|Core suite (ASan + UBSan, clang++)||Core sanitizers	Sanitizers, core suite	**Sanitizers (short run):**	
+asan-app-0	here	ASan app self-test, group 1 of 3, --opentest and --showcase	**ASan app self-test once per RC**	
+asan-app-1	here	ASan app self-test, group 2 of 3	**ASan app self-test once per RC**	
+asan-app-2	here	ASan app self-test, group 3 of 3	**ASan app self-test once per RC**	
+fuzz-effects	here	fxfuzz: every effect from LYNX's defaults	**Fuzz:**	
+fuzz-instruments	here	genfuzz: every instrument from LYNX's defaults	**Fuzz:**	
+fuzz-fl	local	fxfuzz and genfuzz with FL Studio's presets and songs	**Fuzz:**	FL Studio's files (licence)
+fuzz-readers	fuzz.yml|Readers (ASan + UBSan + libFuzzer)|Replay the seeds and fuzz every reader|File readers	Fuzzing of the 13 file readers	**Fuzz:**	from the seeds in the repository
+fuzz-readers-corpora	local	The readers over the big grown corpora	**Fuzz:**	the big corpora are not in the repository
+fuzz-smoke	tests.yml|App (ubuntu-24.04)|Damaged files (fuzz smoke)	Damaged files	**Fuzz:**	
+soak-openbox	call:linux-soak.yml|UI monkey (Xvfb + openbox)|Result|Soak (openbox)	UI monkey, Clip-launch gate, openbox	**UI monkey:**	empty projects
+soak-xwayland	call:linux-soak.yml|UI monkey (Xvfb + openbox)|Result|Soak (xwayland)	UI monkey, Clip-launch gate, XWayland	**UI monkey:**	empty projects
+monkey-projects	local	UI monkey with Patience and Thief	**UI monkey:**	other people's project and FL Studio's demo song (licence)
+linux-monkey-free	here	UI monkey, free run of 15 minutes	**UI monkey:**	
+crash-review	local	Crash review of the previous version	**Crash review**	private crash reports; needs a reader
+nativebench	local	Native plugins, instructions per sample	**Native plugins, CPU**	needs an instruction counter and FL Studio's data
+linux-sleepcheck-48000	here	Natives' sleep, 48 kHz	**Native plugins, CPU**	
+linux-sleepcheck-44100	here	Natives' sleep, 44.1 kHz	**Native plugins, CPU**	
+linux-sleepcheck-instruments	here	Natives' sleep, instruments	**Native plugins, CPU**	
+scorecard	local	Quality scorecard	**Quality scorecard**	reads the measurement files of the PC
+smart-tools	local	Smart tools, labelled sets	**Smart tools, labelled sets**	the labelled recordings stay on the PC; nobody has checked their licences for an upload
+consistency	here	Design consistency, no count above the previous release's	**Design consistency**	
+fieldbugs	here	Every field-bug fix has a test	**Every field-bug fix has a test**	
+symbols	local	Symbols archive on the release	**Symbols:**	a look at the release's files after release.yml
+signpath	local	SignPath certificate	**SignPath:**	owner
+notarisation	local	macOS notarisation	**macOS notarisation:**	owner
+freeze-thief	local	Freeze null, Thief	scripts/freeze-null-gate.sh	FL Studio's demo song (licence)
+linux-freeze-latebus	here	Freeze null, Late Bus	**Freeze null:**	
+perf-gate-ci	tests.yml|App (ubuntu-24.04)|Performance gate (big projects)	Performance gate, big projects	CI "Tests" › App (ubuntu) › **Performance gate**	time cells only where the machine has no instruction counter
+perf-gate-local	local	Performance gate with FL's demos	Local gate with the FL demos	a speed comparison with FL Studio's songs
+perf-vs-fl	local	Windows against FL Studio and Live	Windows vs FL Studio / Live	needs FL Studio, Live and a quiet PC
+perf-baseline	local	A performance baseline moved only with a reason	A baseline moved only for	a decision
+shots	local	Pictures for README, site and Store	Re-shoot from the release build	chosen by eye
+shots-webp	local	The same pictures for the site	Same shots as .webp	chosen by eye
+shots-new	local	Pictures of new looks	Consider adding shots	a decision
+shots-readme	local	README text matches the pictures	README feature text matches	needs a reader
+discord	local	Discord announcement	Discord: README + site link	publishing
+kofi	local	Ko-fi post	Ko-fi: write the release post	publishing
+site-deploy	local	Site deployed	Deploy site	publishing, with a secret
+release-published	local	Release published with its files	GitHub release published	publishing
+appimage-update	local	AppImage update file	publish-appimage-update.sh	publishing, with a secret
+updater-ci	updater-windows.yml|0.1.34 -> this commit -> failed installer -> Go back (windows-latest)|Install path	Updater on Windows: update, failed installer, Go back	In-app updater: after publishing	dispatch updater-windows.yml on a branch at this commit (its build has a test key and refuses a tag)
+updater-real	local	In-app updater from the published release	In-app updater: after publishing	real installs, after publishing
+updater-0133	local	0.1.33 users are offered the version	**0.1.33 users too**	real installs, after publishing
+updater-signature	local	Updater's signature line	In-app updater signature	real installs, after publishing
+store	local	Store package handed over	Store msix built	owner
+replies	local	GitHub replies	Post pending GitHub replies	writing
+memory	local	Notes updated	Update memory	writing
+sign-sums	local	SHA256SUMS signed	Sign SHA256SUMS **last**	the key stays on the PC
+sign-previous	local	Previous release signed (0.1.35 only)	Once (0.1.35 only)	the key stays on the PC
+health	local	Release health	Release health, a week after	server data; needs a reader
+macos-dsym	macos-app.yml|macOS (universal dmg)|The two dSYMs&!Keep the symbols|release.yml:macOS	macOS dSYM: its UUIDs are the binary's	macos-app run of the RC	from release.yml's or macos-app.yml's run on the commit
+gold-baselines	local	Gold baselines of Windows and macOS	Gold on Windows / macOS	a decision, after two equal runs
+determinism	determinism-xos.yml|Compare (Linux reference)|Gate (the DetMath engines)|Determinism	Determinism, the same render on every system	Dispatch the weekly Sanitizers	
+server	local	Server deployed	Server: `server/deploy.sh`	publishing, with a secret
+funding	local	FUNDING.yml	FUNDING.yml	owner

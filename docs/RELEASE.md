@@ -34,6 +34,11 @@ Steps:
 2. Locally: `scripts/build-local.sh "/mnt/c/Program Files/Image-Line/FL Studio 2026/Data"` → `0 failures`;
    `flock ~/.cache/lynx-winbuild.lock scripts/build-windows-zig.sh`; from a Windows folder `LYNX.exe --selftest r.txt`
    (`result=OK`) and `LYNX.exe --scantest <folder with a VST3/CLAP> r.txt` (a test CLAP: `tools/testplugin`).
+2a. The checks that need no FL Studio, on GitHub (since 0.1.36, round 192d): Actions › *Release checks* › Run workflow on the
+   release candidate's branch, or `gh workflow run release-checks.yml --ref <branch>`. Its last job lists every step of the
+   release checklist (`scripts/release/release-steps.tsv`) as passed, failed, not run or local only, and is red while one is
+   failed or not run. It reads the Tests, Release and updater runs of the same commit too: when they end later, run that job
+   again. The "local only" rows (FL Studio's files, commercial plugins, speed comparisons, writing, publishing) stay by hand.
 2b. Performance (every release; LYNX must stay faster and lighter than FL Studio): on a quiet machine (no builds),
    `FL=1 OPENTIME=1 LOAD_MAX=6 CORES=7-11 scripts/perf-gate.sh compare` with the Linux app and perfbench built
    (`build-linux/`). It measures the synthetic big projects of `core/PerfProjects.h` (synth100, inserts50, stream,
