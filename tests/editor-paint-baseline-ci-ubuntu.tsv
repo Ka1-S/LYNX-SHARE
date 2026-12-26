@@ -2,7 +2,7 @@
 # microseconds of one off-screen paint (-1: not counted on that machine); the lowest of the runs
 # 2026-12-21 8bcfebaa7f on GitHub ubuntu-24.04 (Tests run 50878998609, AMD EPYC: run-1 + 2 retries of the editors it flagged, lowest per editor), PAINTS=15; re-baselined by round 191x (RC-4) after 191t's editor paint work (199 of 208 editors lower locally, -34 % in all): the machine factor is the editors' median ratio (0.761 on that run), so every unchanged editor read +26-45 % against 190zy's baseline
 # round 191p (#544): inst-3x-osc was the empty page of a 3x Osc made without FL Studio (720 x 546, 492.0); now the real page: da4edeccba, Tests run 51380851946, 1512.1 us over that run's machine factor 0.928
-# round 192c: inst-helix is the new page (960 x 582 with the header, was 1016 x 700); the cost is still the old page's, as a ceiling, until a run measured the new one
+# round 192c: inst-helix is the new page (960 x 582 with the header, was 1016 x 700, 3426.9 us): b8624f1479, round checks run 51916746748, 2377.3 us over that run's machine factor 1.293
 slug	width	height	instructions	cpu_us
 fx-aether	720	538	-1	2785.4
 fx-anvil-bus	600	376	-1	844.4
@@ -190,7 +190,7 @@ inst-gms	1216	590	-1	2587.2
 inst-harmless	1076	677	-1	3708.4
 inst-harmor	1216	578	-1	2351.2
 inst-hat	491	182	-1	270.0
-inst-helix	960	582	-1	3426.9
+inst-helix	960	582	-1	1838.6
 inst-kepler	1216	304	-1	1460.6
 inst-kepler-exo	1216	700	-1	3629.9
 inst-kick	491	182	-1	290.9
