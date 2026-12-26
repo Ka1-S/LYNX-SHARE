@@ -16033,3 +16033,17 @@ countries: id
 "The sound runs through the effects from 1 to 7." = "Suara melewati efek dari 1 sampai 7."
 "In every new sound" = "Di setiap suara baru"
 "The number counts the modulations this sound adds to those in every new sound" = "Angka ini menghitung modulasi yang ditambahkan suara ini di luar modulasi di setiap suara baru"
+
+# --- Round 192c: Braid's page
+"Amp envelope" = "Envelope amp"
+"Mod envelope" = "Envelope mod"
+"Sync rate" = "Rate sinkron"
+"Engine A" = "Mesin A"
+"Engine B" = "Mesin B"
+"Both engines" = "Kedua mesin"
+"Engine B only" = "Hanya mesin B"
+"Key track" = "Key track"
+"Degrees" = "Derajat"
+"Glide time" = "Waktu glide"
+"Stacked voices" = "Suara bertumpuk"
+"Link envelopes" = "Tautkan envelope"

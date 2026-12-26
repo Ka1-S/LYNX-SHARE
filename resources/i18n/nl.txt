@@ -16027,3 +16027,17 @@ countries: nl be
 "The sound runs through the effects from 1 to 7." = "Het geluid loopt door de effecten van 1 tot 7."
 "In every new sound" = "In elk nieuw geluid"
 "The number counts the modulations this sound adds to those in every new sound" = "Het getal telt de modulaties die dit geluid toevoegt aan die in elk nieuw geluid"
+
+# --- Round 192c: Braid's page
+"Amp envelope" = "Amp-envelope"
+"Mod envelope" = "Mod-envelope"
+"Sync rate" = "Sync-rate"
+"Engine A" = "Engine A"
+"Engine B" = "Engine B"
+"Both engines" = "Beide engines"
+"Engine B only" = "Alleen engine B"
+"Key track" = "Key track"
+"Degrees" = "Trappen"
+"Glide time" = "Glide-tijd"
+"Stacked voices" = "Gestapelde stemmen"
+"Link envelopes" = "Envelopes koppelen"

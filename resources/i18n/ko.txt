@@ -16030,3 +16030,17 @@ countries: kr
 "The sound runs through the effects from 1 to 7." = "소리는 1번부터 7번까지 이펙트를 차례로 지나갑니다."
 "In every new sound" = "모든 새 소리에 포함"
 "The number counts the modulations this sound adds to those in every new sound" = "숫자는 모든 새 소리에 포함된 것 외에 이 소리가 추가한 모듈레이션의 수입니다"
+
+# --- Round 192c: Braid's page
+"Amp envelope" = "앰프 엔벨로프"
+"Mod envelope" = "모듈레이션 엔벨로프"
+"Sync rate" = "싱크 레이트"
+"Engine A" = "엔진 A"
+"Engine B" = "엔진 B"
+"Both engines" = "두 엔진 모두"
+"Engine B only" = "엔진 B만"
+"Key track" = "키 트래킹"
+"Degrees" = "음계 도수"
+"Glide time" = "글라이드 시간"
+"Stacked voices" = "스택 보이스"
+"Link envelopes" = "엔벨로프 연결"

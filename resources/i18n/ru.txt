@@ -16027,3 +16027,17 @@ countries: ru by kz
 "The sound runs through the effects from 1 to 7." = "Звук проходит через эффекты от 1 до 7."
 "In every new sound" = "В каждом новом звуке"
 "The number counts the modulations this sound adds to those in every new sound" = "Число показывает, сколько модуляций этот звук добавляет к тем, что есть в каждом новом звуке"
+
+# --- Round 192c: Braid's page
+"Amp envelope" = "Огибающая усиления"
+"Mod envelope" = "Огибающая модуляции"
+"Sync rate" = "Синхр. скор."
+"Engine A" = "Движок A"
+"Engine B" = "Движок B"
+"Both engines" = "Оба движка"
+"Engine B only" = "Только движок B"
+"Key track" = "По клавише"
+"Degrees" = "Ступени"
+"Glide time" = "Время глайда"
+"Stacked voices" = "Голоса в стеке"
+"Link envelopes" = "Связать огибающие"

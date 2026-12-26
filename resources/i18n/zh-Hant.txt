@@ -16026,3 +16026,17 @@ countries: tw hk mo
 "The sound runs through the effects from 1 to 7." = "聲音依序經過效果 1 到 7。"
 "In every new sound" = "每個新聲音都有"
 "The number counts the modulations this sound adds to those in every new sound" = "數字表示此聲音在每個新聲音都有的調變之外新增了多少個調變"
+
+# --- Round 192c: Braid's page
+"Amp envelope" = "增幅波封"
+"Mod envelope" = "調變波封"
+"Sync rate" = "同步速率"
+"Engine A" = "引擎 A"
+"Engine B" = "引擎 B"
+"Both engines" = "兩個引擎"
+"Engine B only" = "僅引擎 B"
+"Key track" = "鍵盤追蹤"
+"Degrees" = "音級"
+"Glide time" = "滑音時間"
+"Stacked voices" = "堆疊發聲數"
+"Link envelopes" = "連結波封"

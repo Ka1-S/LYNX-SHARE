@@ -16032,3 +16032,17 @@ countries: de at ch li lu
 "The sound runs through the effects from 1 to 7." = "Der Klang durchläuft die Effekte von 1 bis 7."
 "In every new sound" = "In jedem neuen Klang"
 "The number counts the modulations this sound adds to those in every new sound" = "Die Zahl zählt die Modulationen, die dieser Klang zu denen in jedem neuen Klang hinzufügt"
+
+# --- Round 192c: Braid's page
+"Amp envelope" = "Amp-Hüllkurve"
+"Mod envelope" = "Mod-Hüllkurve"
+"Sync rate" = "Sync-Rate"
+"Engine A" = "Engine A"
+"Engine B" = "Engine B"
+"Both engines" = "Beide Engines"
+"Engine B only" = "Nur Engine B"
+"Key track" = "Key Track"
+"Degrees" = "Stufen"
+"Glide time" = "Glide-Zeit"
+"Stacked voices" = "Gestapelte Stimmen"
+"Link envelopes" = "Hüllkurven koppeln"

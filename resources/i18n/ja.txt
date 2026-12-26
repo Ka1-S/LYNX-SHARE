@@ -16030,3 +16030,17 @@ countries: jp
 "The sound runs through the effects from 1 to 7." = "音は1から7の順にエフェクトを通ります。"
 "In every new sound" = "新しい音すべてに共通"
 "The number counts the modulations this sound adds to those in every new sound" = "数字は、新しい音すべてに共通のものに、この音が加えたモジュレーションの数です"
+
+# --- Round 192c: Braid's page
+"Amp envelope" = "アンプエンベロープ"
+"Mod envelope" = "モジュレーションエンベロープ"
+"Sync rate" = "同期レート"
+"Engine A" = "エンジンA"
+"Engine B" = "エンジンB"
+"Both engines" = "両方のエンジン"
+"Engine B only" = "エンジンBのみ"
+"Key track" = "キートラック"
+"Degrees" = "度数"
+"Glide time" = "グライド時間"
+"Stacked voices" = "スタックボイス"
+"Link envelopes" = "エンベロープをリンク"

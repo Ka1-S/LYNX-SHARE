@@ -16200,3 +16200,17 @@ countries: br
 "The sound runs through the effects from 1 to 7." = "O som passa pelos efeitos de 1 a 7."
 "In every new sound" = "Em todo som novo"
 "The number counts the modulations this sound adds to those in every new sound" = "O número conta as modulações que este som acrescenta às que existem em todo som novo"
+
+# --- Round 192c: Braid's page
+"Amp envelope" = "Envelope de amp"
+"Mod envelope" = "Envelope de mod."
+"Sync rate" = "Taxa sinc."
+"Engine A" = "Motor A"
+"Engine B" = "Motor B"
+"Both engines" = "Os dois motores"
+"Engine B only" = "Só o motor B"
+"Key track" = "Seguir tecla"
+"Degrees" = "Graus"
+"Glide time" = "Tempo de glide"
+"Stacked voices" = "Vozes empilhadas"
+"Link envelopes" = "Vincular envelopes"
