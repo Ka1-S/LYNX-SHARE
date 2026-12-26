@@ -1390,6 +1390,8 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
             if (previous != nullptr && pt < previous->song.mixer.size() && pt < previous->effects.size()
                 && pi < previous->song.mixer[pt].effects.size() && pi < previous->effects[pt].size()
                 && previous->song.mixer[pt].effects[pi].kind == kind && kind != EffectKind::patcher
+                // (round 192f: one whose memory is too short for this rate is made again)
+                && (previous->effects[pt][pi] == nullptr || previous->effects[pt][pi]->holdsRate (sampleRate))
                 // (round 191o: as the channels above: the slot's own engine revision, a hosted plugin whatever it says)
                 && (kind == EffectKind::plugin || previous->song.mixer[pt].effects[pi].engineRev == slots[i].engineRev)
                 && (kind != EffectKind::parallel || sameContainer (previous->song.mixer[pt].effects[pi], slots[i])) // children are built in
@@ -7334,12 +7336,12 @@ void RackRenderer::process (const RackState* state,
     {
         for (std::size_t c = 0; c < state->instruments.size(); ++c)
             if (! foreignChannel ((int) c))
-                state->instruments[c]->prepare (sampleRate);
+                state->instruments[c]->prepareInPlace (sampleRate);
 
         for (std::size_t t = 0; t < state->effects.size(); ++t)
             if (! foreignTrack ((int) t))
                 for (auto& effect : state->effects[t])
-                    effect->prepare (sampleRate);
+                    effect->prepareInPlace (sampleRate);
     }
     // round 190wv (W4 P7): an export's render mode, switched on after this snapshot was built (armRenderModeSwitch; the
     // render's own thread, before its first block: prepare() may allocate there)
