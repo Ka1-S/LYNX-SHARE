@@ -1932,6 +1932,11 @@
                 check (name + "hosted, one instance", hosted && (isSynth || instances == 1), juce::String (instances) + " made");
                 if (! hosted)
                     continue;
+                if (! isSynth) // (a knob turned since the project was saved: 0.5 there)
+                {
+                    pluginOf (e, 0)->getParameters()[0]->setValueNotifyingHost (0.9f);
+                    soundsAfter (5000.0);
+                }
                 e.stop();
                 exportopts::Options o;
                 o.sampleRate = rate;
@@ -1980,6 +1985,25 @@
                 }
                 if (never && seen)
                     check (name + "the progress window names it while the export waits, and not after", named && AudioEngine::renderWaitsFor().isEmpty());
+                if (never && ! works && ! isSynth)
+                {
+                    // the export gave up on the plugin and its process ended: only the export is lost
+                    env ("LYNX_TEST_SLOW_ACTIVATE", {});
+                    env ("LYNX_TEST_OPEN_MS", {});
+                    const auto down = e.downHostedPlugins();
+                    e.capturePluginStates(); // (what a save does)
+                    const auto saved = valueIn (e.getSong().channels[0].plugin.state);
+                    check (name + "a save keeps the plugin's last settings", down.size() == 1 && std::abs (saved - 0.9) < 1.0e-3,
+                           juce::String (saved, 3) + ", " + juce::String ((int) down.size()) + " down");
+                    const auto again = e.reloadHostedPlugins (down); // (the Reload of the message)
+                    const auto sounds = soundsAfter (15000.0);
+                    juce::MemoryBlock b;
+                    if (auto* p = pluginOf (e, 0))
+                        p->getStateInformation (b);
+                    const auto has = valueIn (b.toBase64Encoding().toStdString());
+                    check (name + "Reload brings it back with them, and it plays", again == 1 && sounds >= 0.0 && std::abs (has - 0.9) < 1.0e-3,
+                           juce::String (again) + " back, " + juce::String (has, 3) + ", sounds after " + juce::String (sounds, 0) + " ms");
+                }
                 if (cancels)
                 {
                     const auto sounds = soundsAfter (15000.0);
