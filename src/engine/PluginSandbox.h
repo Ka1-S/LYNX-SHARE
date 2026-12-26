@@ -109,8 +109,11 @@ struct SandboxBlockCost
 {
     std::uint64_t blocks = 0;
     double totalMs = 0.0, pluginMs = 0.0;
+    std::uint64_t dropped = 0; // round 192a: live blocks that were silence, their answer not there in time (no set-up counted)
 };
 SandboxBlockCost sandboxBlockCost (const juce::AudioPluginInstance& plugin);
+// Round 192a: a live block waits for the plugin's process for a block and a half, and for this long at least, in ms. A test may set it.
+std::atomic<int>& sandboxLiveWaitMs() noexcept;
 // Round 190ye (--selftest, shots): the stand-in a separate-process plugin's window shows (FL's TBridgedEditorForm), with
 // the given show / hide calls in place of the child's window; nullptr where plugins can't run in another process.
 std::unique_ptr<juce::AudioProcessorEditor> makeBridgedStandInForCheck (juce::AudioProcessor& processor, std::function<void (juce::int64)> show,

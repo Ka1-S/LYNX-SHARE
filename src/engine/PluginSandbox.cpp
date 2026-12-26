@@ -1835,7 +1835,7 @@ public:
     }
 
     bool dead() const noexcept { return session->isDead(); }
-    std::atomic<std::uint64_t> costBlocks { 0 }, costTotalUs { 0 }, costPluginUs { 0 }; // (round 190zx: processBlock)
+    std::atomic<std::uint64_t> costBlocks { 0 }, costTotalUs { 0 }, costPluginUs { 0 }, costDropped { 0 }; // (round 190zx: processBlock)
     const bool bits32;
     const int pid;
     const juce::String group;
@@ -1944,7 +1944,7 @@ public:
         const auto channels = std::min (buffer.getNumChannels(), SharedBlock::maxChannels);
         if (session->isDead() || shared == nullptr || frames <= 0)
         {
-            buffer.clear();
+            fadeOut (buffer);
             midi.clear(); // (rollup 0.1.30: nothing came out)
             return;
         }
@@ -1960,7 +1960,7 @@ public:
             if (session->isDead() || session->setUpPending())
             {
                 keepMissed (midi, true);
-                buffer.clear();
+                fadeOut (buffer);
                 midi.clear();
                 wasSetUp = true;
                 return;
@@ -1973,12 +1973,14 @@ public:
         const auto blockMs = 1000.0 * frames / std::max (1.0, getSampleRate());
         // (live: about one and a half blocks, the most the callback can give before every track glitches; a late child is
         // then only polled, so the callback never waits on it again until it has answered)
-        const auto waitMs = realtime ? juce::jlimit (5, 500, (int) std::ceil (1.5 * blockMs)) : 30000;
+        const auto waitMs = realtime ? juce::jlimit (sandboxLiveWaitMs().load (std::memory_order_relaxed), 500, (int) std::ceil (1.5 * blockMs)) : 30000;
         // (round 191p: an export that starts meanwhile waits for it, as for any block of its own)
         if (session->isLate() && ! session->catchUp (realtime ? 0 : waitMs))
         {
             keepMissed (midi);
-            buffer.clear();
+            if (realtime)
+                costDropped.fetch_add (1, std::memory_order_relaxed);
+            fadeOut (buffer);
             midi.clear();
             return;
         }
@@ -2024,7 +2026,9 @@ public:
         if (! (realtime ? session->runBlockShort (waitMs) : session->runBlock (waitMs)))
         {
             // (this block's events are with the child: it plays them when it gets to them)
-            buffer.clear();
+            if (realtime)
+                costDropped.fetch_add (1, std::memory_order_relaxed);
+            fadeOut (buffer);
             midi.clear(); // (rollup 0.1.30: nothing came out)
             return;
         }
@@ -2033,6 +2037,7 @@ public:
             std::memcpy (buffer.getWritePointer (c), shared->audio[c], sizeof (float) * (std::size_t) frames);
         for (int c = channels; c < buffer.getNumChannels(); ++c)
             buffer.clear (c, 0, frames);
+        fadeIn (buffer, frames, channels, realtime);
         // round 190zx (H-bridge32 18abbc): the block's whole round trip and the plugin's own part of it, summed in
         // microseconds for the Plugin performance monitor (sandboxBlockCost)
         if (const auto inChild = shared->childMs; inChild >= 0.0)
@@ -2058,6 +2063,29 @@ public:
     }
 
 private:
+    // round 192a: a block that did not come is silence. The last sample runs out in 64 steps, and the sound comes back the same way,
+    // so neither edge is a jump (live only: an export waits for every block). Audio thread only
+    static constexpr int fadeSamples = 64;
+    void fadeOut (juce::AudioBuffer<float>& buffer) noexcept
+    {
+        buffer.clear();
+        const auto n = std::min (fadeSamples, buffer.getNumSamples());
+        if (n > 0 && ! std::exchange (wasSilent, true))
+            for (int c = 0; c < std::min (buffer.getNumChannels(), (int) lastSample.size()); ++c)
+                if (const auto from = lastSample[(std::size_t) c]; from != 0.0f)
+                    for (int i = 0; i < n; ++i)
+                        buffer.setSample (c, i, from * (float) (n - 1 - i) / (float) n);
+    }
+    void fadeIn (juce::AudioBuffer<float>& buffer, int frames, int channels, bool realtime) noexcept
+    {
+        if (std::exchange (wasSilent, false) && realtime)
+            for (int c = 0; c < channels; ++c)
+                buffer.applyGainRamp (c, 0, std::min (fadeSamples, frames), 0.0f, 1.0f);
+        for (int c = 0; c < std::min (channels, (int) lastSample.size()); ++c)
+            lastSample[(std::size_t) c] = buffer.getSample (c, frames - 1);
+    }
+    std::array<float, SharedBlock::maxChannels> lastSample {};
+    bool wasSilent = false;
     void keepMissed (const juce::MidiBuffer& midi, bool keys = false) noexcept
     {
         for (const auto m : midi)
@@ -2451,12 +2479,18 @@ bool isSandboxedPlugin (const juce::AudioPluginInstance& plugin)
     return dynamic_cast<const RemotePlugin*> (&plugin) != nullptr;
 }
 
+std::atomic<int>& sandboxLiveWaitMs() noexcept
+{
+    static std::atomic<int> ms { 5 };
+    return ms;
+}
 SandboxBlockCost sandboxBlockCost (const juce::AudioPluginInstance& plugin)
 {
     SandboxBlockCost cost;
     if (const auto* remote = dynamic_cast<const RemotePlugin*> (&plugin))
     {
         cost.blocks = remote->costBlocks.load (std::memory_order_relaxed);
+        cost.dropped = remote->costDropped.load (std::memory_order_relaxed);
         cost.totalMs = (double) remote->costTotalUs.load (std::memory_order_relaxed) / 1000.0;
         cost.pluginMs = (double) remote->costPluginUs.load (std::memory_order_relaxed) / 1000.0;
     }
@@ -2557,6 +2591,11 @@ void endProcessForTest (int) {}
 int ownProcessIdForTest() { return 0; }
 bool isSandboxedPlugin (const juce::AudioPluginInstance&) { return false; }
 SandboxBlockCost sandboxBlockCost (const juce::AudioPluginInstance&) { return {}; }
+std::atomic<int>& sandboxLiveWaitMs() noexcept
+{
+    static std::atomic<int> ms { 5 };
+    return ms;
+}
 std::unique_ptr<juce::AudioProcessorEditor> makeBridgedStandInForCheck (juce::AudioProcessor&, std::function<void (juce::int64)>, std::function<void()>) { return nullptr; }
 void setSandboxedEditorScaling (juce::AudioPluginInstance&, bool, bool) {}
 void setSandboxedEditorTitle (juce::AudioPluginInstance&, const juce::String&) {}
