@@ -281,8 +281,8 @@ if [[ "$split" -ge 2 ]] && command -v python3 > /dev/null && python3 scripts/spl
                 case "${LYNX_CXX_ONCE_REAL:-$CXX}" in
                     *g++*) # (clang++ too: its name holds "g++")
                         availKb="$(awk '/^MemAvailable:/ { print $2 }' /proc/meminfo 2> /dev/null || true)"
-                        # a Mac has no /proc/meminfo (round 192d): GitHub's, with 7 GB, compiled three chunks of 3.5 GB and more at
-                        # once and swapped: 86 minutes in run 51913728341. Its memory without 2 GB for the system
+                        # a Mac has no /proc/meminfo (round 192d): GitHub's, with 7 GB, compiled three chunks of 5.7 GB at once
+                        # and swapped: 86 minutes in run 51913728341. Its memory without 2 GB for the system
                         [[ -n "$availKb" || "$(uname -s)" != Darwin ]] || availKb=$(( $(sysctl -n hw.memsize) / 1024 - 2 * 1024 * 1024 ))
                         if [[ -n "$availKb" ]]; then
                             chunkJobs=$(( availKb / (6 * 1024 * 1024) ))
@@ -291,10 +291,14 @@ if [[ "$split" -ge 2 ]] && command -v python3 > /dev/null && python3 scripts/spl
                         fi ;;
                 esac
             fi
+            # (round 192d) on a Mac the chunks carry line tables only, enough for a stack trace: 3.5 GB and 239 s instead of 5.7 GB
+            # and 398 s each (clang 18, chunk 1 of 3), so that one fits beside the system in 7 GB
+            chunkFlags="$FLAGS"
+            [[ "$(uname -s)" != Darwin ]] || chunkFlags="${FLAGS/ -g / -gline-tables-only }"
             pids=""
             for f in $CHUNKS; do
                 while (( $(jobs -rp | wc -l) >= chunkJobs )); do sleep 1; done
-                $CXX $FLAGS -c "$f" -o "${f%.cpp}.o" 2> "${f%.cpp}.log" &
+                $CXX $chunkFlags -c "$f" -o "${f%.cpp}.o" 2> "${f%.cpp}.log" &
                 pids="$pids $!"
             done
             for p in $pids; do wait "$p" || rc=$?; done
