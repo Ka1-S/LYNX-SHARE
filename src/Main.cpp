@@ -562,6 +562,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "core/Morphine.h"
 #include "core/ToolsGuideCatalog.h" // round 190vg
 #include "ui/AnalyseSample.h" // round 190vj: --round190vjtest
+#include "ui/ConvertWindow.h" // round 193c: --round193cshot
 #if LYNX_DOWNLOADER
  #include "ui/Downloader.h" // round 190xa: --round190xatest (GitHub and site builds only)
 #endif
@@ -3379,6 +3380,16 @@ public:
             const auto i = args.indexOf ("--env191vshot");
             juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
             runEnv191vShot (args[i + 1].unquoted(), args[i + 2].unquoted());
+            return;
+            wentOn = true; }))
+                return;
+        }
+        if (args.contains ("--round193cshot"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --round193cshot <prefix> [--shot-scale 1.5 --shot-suffix @150] (round 193c, issue #548): src/Round193cCheck.inc
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            runRound193cShot (args[args.indexOf ("--round193cshot") + 1].unquoted());
             return;
             wentOn = true; }))
                 return;
@@ -28670,6 +28681,7 @@ private:
 #include "Round191yCheck.inc" // round 191y: a hosted plugin's channel window with FL's three tabs (--round191ytest)
 #include "Round191aaCheck.inc" // round 191aa: the Misc page with FL 2026's control types (--round191aatest)
 #include "Round191abCheck.inc" // round 191ab: issue #541, menus and popups close when LYNX leaves the front (--round191abtest)
+#include "Round193cCheck.inc" // round 193c: issue #548, Tools > Convert audio files... (--round193cshot)
 #include "Round191acCheck.inc" // round 191ac: #542 the Playlist's scroll frames against exact paints (--round191actest)
 #include "Round191adCheck.inc" // round 191ad: Patcher node editors, Alt+wheel on a trackpad (--round191adtest)
 #include "Round191oCheck.inc" // round 191o: a project opened over another plays its own engine revisions (--round191otest)

@@ -431,6 +431,7 @@ target_sources(lynx_core PRIVATE
     src/core/ExportOptions.cpp
     src/core/Mp3Encoder.cpp
     src/core/Mp3Decoder.cpp
+    src/core/SoundStreams.cpp
     src/core/PluginMonitor.cpp
     src/core/ProjectContents.cpp
     src/core/PlaylistOps.cpp
@@ -936,6 +937,7 @@ if(LYNX_BUILD_APP)
         src/ui/SimpleWorkflow.cpp
         src/ui/LoopInfo.cpp
         src/ui/AnalyseSample.cpp
+        src/ui/ConvertWindow.cpp
         src/ui/RecentDownloads.cpp
         src/ui/FinishDock.cpp
         src/ui/SimpleDock.cpp
