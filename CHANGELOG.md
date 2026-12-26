@@ -5,9 +5,10 @@ The short version of each release. The full notes, with measurements, known issu
 
 ## 0.1.35.1 beta: a Windows fix
 
-- Fixed (Windows): 0.1.35 could draw the toolbar, the Browser, the Playlist and other panels 6 to 28 % too large, so a
-  click hit a different button from the one you saw. Panels are drawn at their own size again. The windows of the LYNX
-  plugins had the same fault after a size change: download the plugin pack again.
+- Fixed (Windows): 0.1.35 drew the toolbar, the Browser, the Playlist and other panels 6 to 28 % too large, so a click
+  hit a different button from the one you saw. Panels are drawn at their own size again. The windows of the LYNX plugins
+  had the same fault after a size change: download the plugin pack again.
+- On Windows, 0.1.35 can hide the *Update* button at the window's edge. If you don't see it, download the installer.
 - Nothing else has changed. macOS and Linux were not affected.
 
 ## 0.1.35 beta

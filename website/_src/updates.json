@@ -2,7 +2,7 @@
   {
     "version": "0.1.35.1-beta",
     "tag": "v0.1.35.1-beta",
-    "date": "2026-12-25",
+    "date": "2026-12-26",
     "url": "https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.35.1-beta",
     "title": "Windows draws 0.1.35's window at the right size again",
     "summary": "LYNX SHARE 0.1.35.1 fixes one fault of 0.1.35 on Windows: the toolbar, the Browser, the Playlist and other panels could be drawn 6 to 28 % too large, so a click hit a different button from the one you saw. Nothing else has changed; macOS and Linux were not affected.",
