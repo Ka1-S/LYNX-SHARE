@@ -439,18 +439,24 @@ public:
     }
     ~Panel() override
     {
-        if (playing && work != nullptr && work->engine != nullptr)
+        auto* w = work;
+        letGo();
+        if (w != nullptr && ! w->running() && session().get() == w) // (a list that is done with goes with its window)
+            juce::MessageManager::callAsync ([w] {
+                if (session().get() == w && ! w->running() && w->panel == nullptr)
+                    session().reset();
+            });
+    }
+    // The session goes on without this window, or before it (LYNX quits with the window open): nothing here uses it afterwards
+    void letGo()
+    {
+        if (work == nullptr)
+            return;
+        if (std::exchange (playing, false) && work->engine != nullptr)
             work->engine->previewFile ({});
-        if (work != nullptr)
-        {
-            work->panel = nullptr;
-            work->keepChoices();
-            if (! work->running() && session().get() == work) // (a list that is done with goes with its window)
-                juce::MessageManager::callAsync ([w = work] {
-                    if (session().get() == w && ! w->running() && w->panel == nullptr)
-                        session().reset();
-                });
-        }
+        work->panel = nullptr;
+        work->keepChoices();
+        work = nullptr;
     }
 
     // the session's list and choices as they are now; `choicesToo`: not only the rows' progress
@@ -1278,7 +1284,13 @@ void open (AudioEngine& engine, const juce::Array<juce::File>& items)
         session()->add (items);
 }
 
-void shutdown() { session().reset(); }
+void shutdown()
+{
+    if (session() != nullptr)
+        if (auto* open = dynamic_cast<Panel*> (session()->panel.getComponent()))
+            open->letGo();
+    session().reset();
+}
 
 bool updateForCheck() { return session() != nullptr && session()->update(); }
 std::vector<Row> rowsForCheck() { return session() != nullptr ? session()->rows : std::vector<Row>(); }

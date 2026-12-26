@@ -432,9 +432,15 @@
         for (int i = 0; i < 20000 && leftovers193c (quitTo) == 0 && quitTo.getNumberOfChildFiles (juce::File::findFiles) == 0; ++i)
             juce::Thread::sleep (1);
         const auto begun = quitTo.isDirectory();
-        panel = nullptr;
-        convertui::shutdown();
+        convertui::shutdown(); // (with the window still open, as LYNX quits: the windows go later)
         check ("quitting in the middle: nothing half-written stays", begun && leftovers193c (quitTo) == 0, juce::String (quitTo.getNumberOfChildFiles (juce::File::findFiles)) + " finished");
+        const auto choicesFile = platform::settingsFile ("convert-settings.txt");
+        const auto stored = choicesFile.loadFileAsString();
+        choicesFile.replaceWithText ("written since");
+        button ("go")->onClick();
+        panel = nullptr;
+        check ("the window that goes after that uses nothing of the list any more", stored.contains (quitTo.getFileName()) && choicesFile.loadFileAsString() == "written since", {});
+        choicesFile.replaceWithText (stored);
 
         panel = convertui::makePanel (nullptr);
         auto* p = box ("preset");
