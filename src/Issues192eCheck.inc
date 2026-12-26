@@ -908,7 +908,7 @@
         // ===== the Piano roll's time selection plays and loops in Pattern mode, as FL's (after #558) ========================
         // Everything goes through the editor and the audio callback; the device is driven by hand (120 BPM, 44.1 kHz).
         {
-            struct StandIn final : juce::AudioIODevice
+            struct StandIn : juce::AudioIODevice
             {
                 explicit StandIn (int samples) : juce::AudioIODevice ("round192e", "test"), block (samples) {}
                 juce::StringArray getOutputChannelNames() override { return { "L", "R" }; }
@@ -969,6 +969,7 @@
                     ui = std::make_unique<MainComponent> (engine, false);
                     ui->setSize (1600, 900);
                     ui->setLayoutStyle (style);
+                    layoutstyle::setCurrent (style); // (the check before may have left another one, which this window didn't see)
                     ui->showPanelsForSnapshot ({ workspace::Panel::pianoRoll });
                     ui->workspaceForTest().activate (workspace::Panel::pianoRoll);
                     engine.setSelectedChannel (0);
@@ -1103,6 +1104,13 @@
             // a long note held over the range's end: let go there without a click, once per pass
             {
                 Rig rig (512, layoutstyle::Style::pattern, { note (from, 6 * 960, 48) }, 2 * bar);
+                // (3x Osc, whose notes are released there as at every jump; LYNX Synth cuts its own, in the Playlist's loop too)
+                rig.engine.editSong ([] (Song& s) {
+                    auto c = natives::makeChannel (InstrumentKind::threeosc, {});
+                    c->mixerTrack = 0;
+                    s.channels[0] = *c;
+                });
+                Xm190Kit::settle (30);
                 rig.roll().setTimeSelection (from, to);
                 rig.engine.play();
                 rig.play (5 * pass);
@@ -1294,6 +1302,28 @@
                         const auto left = engine.getSong().hasLoop();
                         draw (2 * bar, 4 * bar, rightButton, false);
                         kit.check ("recording audio: the ruler draws no range" + in, ! left && ! engine.getSong().hasLoop(), tell());
+                        {
+                            engine.editSong ([] (Song& s) { s.mode = PlayMode::pattern; }, false);
+                            auto& roll = rig.roll();
+                            roll.setViewForTests (0.0, 40, 66);
+                            const auto a = juce::Point<int> (roll.pointForTests (960, 60).x, roll.rulerYForTests()), b = juce::Point<int> (roll.pointForTests (2880, 60).x, roll.rulerYForTests());
+                            auto none = true;
+                            const auto drag = [&] {
+                                const auto now = juce::Time::getCurrentTime();
+                                const juce::MouseEvent moved (juce::Desktop::getInstance().getMainMouseSource(), b.toFloat(), ctrlLeft, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &roll, &roll, now, a.toFloat(), now, 1, true);
+                                roll.mouseDown (Xm190Kit::event (roll, a, ctrlLeft));
+                                roll.mouseDrag (moved);
+                                roll.mouseUp (moved);
+                                none = roll.timeSelectionForTests().first < 0;
+                            };
+                            drag();
+                            const auto refused = none;
+                            engine.pretendAudioTakesForTests (false);
+                            drag();
+                            kit.check ("recording audio: nor does the Piano roll's" + in, refused && ! none);
+                            roll.setTimeSelection (-1, -1);
+                            engine.editSong ([] (Song& s) { s.mode = PlayMode::song; }, false);
+                        }
                         engine.pretendAudioTakesForTests (false);
                     }
                     else
@@ -1314,6 +1344,277 @@
                 kit.check ("range: the left button goes to Song mode, on from its start" + in, rig.engine.getSong().mode == PlayMode::song && inside (rig.at(), 1000 * bar, 2 * bar, 2 * bar + 60), tell());
                 rig.engine.stop();
                 rig.play (512);
+            }
+
+            // Where a take ends up when the time selection moves in the middle of it (Song mode, Loop record on): an input with a
+            // click in the middle of every beat through the audio callback the takes read, and the same with played notes. The
+            // file has every click once, in order, and each click lies on the Playlist at the place where the song was
+            // heard when it came in, to the sample; every note is there once, at its place.
+            {
+                struct Microphone final : StandIn // (two inputs; the check calls the engine's callback itself)
+                {
+                    using StandIn::StandIn;
+                    juce::StringArray getInputChannelNames() override { return { "In 1", "In 2" }; }
+                    juce::BigInteger getActiveInputChannels() const override { return getActiveOutputChannels(); }
+                };
+                struct MicrophoneType final : juce::AudioIODeviceType
+                {
+                    MicrophoneType() : juce::AudioIODeviceType ("192e microphone") {}
+                    void scanForDevices() override {}
+                    juce::StringArray getDeviceNames (bool) const override { return juce::StringArray ("192e microphone"); }
+                    int getDefaultDeviceIndex (bool) const override { return 0; }
+                    int getIndexOfDevice (juce::AudioIODevice* d, bool) const override { return d != nullptr ? 0 : -1; }
+                    bool hasSeparateInputsAndOutputs() const override { return false; }
+                    juce::AudioIODevice* createDevice (const juce::String&, const juce::String&) override { return new Microphone (512); }
+                };
+                static constexpr std::int64_t barSamples = 88200, beatSamples = barSamples / 4;
+                struct Leg { double after, at; }; // from `after` bars into the recording on, the song is heard from bar `at` on
+                enum class Move { drawn, ctrlB, set }; // (set: the loop region changed by something else than the ruler)
+                struct Case
+                {
+                    const char* name;
+                    Move move;
+                    int before, beforeTo; // the time selection the recording starts with, in bars (0 0: none)
+                    int to, toEnd;        // the new one (drawn, set)
+                    double when;          // bars into the recording
+                    int bars;
+                    std::vector<Leg> audio, played; // (drawn while audio records: refused)
+                    layoutstyle::Style style = layoutstyle::Style::pattern;
+                };
+                const std::vector<Leg> on { { 0, 4 } }, ahead { { 0, 4 }, { 4, 6 } }, second { { 0, 4 }, { 2, 4 }, { 6, 6 } }, secondOn { { 0, 4 }, { 2, 4 } };
+                const std::vector<Case> cases {
+                    { "drawn behind the position", Move::drawn, 0, 0, 2, 4, 1.25, 4, on, on },
+                    { "drawn ahead of it", Move::drawn, 0, 0, 6, 8, 1.25, 6, on, ahead },
+                    { "Ctrl+B", Move::ctrlB, 4, 6, 0, 0, 1.25, 6, ahead, ahead },
+                    { "Ctrl+B in the second pass", Move::ctrlB, 4, 6, 0, 0, 2.75, 7, second, second },
+                    { "set behind the position", Move::set, 0, 0, 2, 4, 1.25, 4, on, on },
+                    { "set behind it in the second pass", Move::set, 4, 6, 2, 4, 2.75, 5, secondOn, secondOn },
+                    { "set ahead of it", Move::set, 0, 0, 6, 8, 1.25, 6, ahead, ahead },
+                    { "Ctrl+B (Simple)", Move::ctrlB, 4, 6, 0, 0, 1.25, 6, ahead, {}, layoutstyle::Style::simple },
+                };
+                const auto takesFolder = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx-192e-takes", {});
+                const auto ctrlLeft = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::commandModifier | juce::ModifierKeys::ctrlModifier);
+                for (const auto& c : cases)
+                    for (const auto audio : { true, false })
+                    {
+                        const auto& legs = audio ? c.audio : c.played;
+                        if (legs.empty())
+                            continue;
+                        const auto what = "recording " + juce::String (audio ? "audio" : "notes") + ", the time selection " + c.name + ": ";
+                        Rig rig (512, c.style, {}, bar);
+                        auto& engine = rig.engine;
+                        rig.ui->showPanelsForSnapshot ({ workspace::Panel::playlist });
+                        auto& pl = rig.ui->getPlaylistForSnapshot();
+                        engine.editSong ([&] (Song& s) { // (a clip of the empty pattern 2 for Ctrl+B; the take goes into pattern 1)
+                            s.mode = PlayMode::song;
+                            Clip clip;
+                            clip.pattern = 1;
+                            clip.start = 4 * bar;
+                            clip.length = bar;
+                            clip.track = 20;
+                            s.playlist.push_back (clip);
+                            s.loopStart = c.before * bar;
+                            s.loopEnd = c.beforeTo * bar;
+                            if (s.mixer.size() < 2)
+                                s.mixer.resize (2);
+                            s.mixer[1].monitor = InputMonitor::off;
+                            s.mixer[1].recordSource = RecordSource::externalInput;
+                        });
+                        pl.setViewForSnapshot (80.0, 0, 0);
+                        engine.setRecordingTarget (takesFolder, "192e");
+                        auto o = engine.getRecordOptions();
+                        o.loopRecord = o.recordNotes = o.recordAudio = true;
+                        o.mode = RecordMode::overdub;
+                        o.quantise = 0;
+                        o.countInBars = o.preRollBars = o.postRollBars = 0;
+                        o.punchLoopRegion = o.waitForInput = o.recordingMarkers = o.lastLoopPassPlays = o.compensateOutput = false;
+                        engine.setRecordOptions (o);
+
+                        auto& devices = engine.getDeviceManager();
+                        devices.addAudioDeviceType (std::make_unique<MicrophoneType>());
+                        devices.setCurrentAudioDeviceType ("192e microphone", false);
+                        auto setup = devices.getAudioDeviceSetup();
+                        setup.outputDeviceName = setup.inputDeviceName = "192e microphone";
+                        setup.useDefaultInputChannels = setup.useDefaultOutputChannels = false;
+                        setup.inputChannels.setRange (0, 2, true);
+                        setup.outputChannels.setRange (0, 2, true);
+                        const auto error = devices.setAudioDeviceSetup (setup, false);
+                        auto* microphone = devices.getCurrentAudioDevice();
+                        if (microphone == nullptr)
+                        {
+                            kit.check (what + "an input to record from", false, error);
+                            continue;
+                        }
+                        engine.deviceCallback().audioDeviceAboutToStart (microphone);
+                        Xm190Kit::settle (30);
+                        if (audio)
+                        {
+                            engine.setInsertInput (1, 0, false);
+                            engine.setInsertArmed (1, true);
+                        }
+                        engine.seek ((double) (4 * bar));
+                        rig.play (512);
+                        engine.setRecording (true);
+                        engine.timerCallbackForTests(); // (the file is ready before Play)
+                        engine.play();
+
+                        // the song position `n` samples into the recording
+                        const auto heard = [&] (double n) {
+                            auto leg = legs.front();
+                            for (const auto& l : legs)
+                                if (n + 0.25 >= l.after * (double) barSamples)
+                                    leg = l;
+                            return (leg.at + n / (double) barSamples - leg.after) * (double) bar;
+                        };
+                        const auto level = [] (std::int64_t click) { return 0.2f + 0.02f * (float) click; };
+                        std::vector<float> in (512), silence (512);
+                        std::int64_t fed = 0;
+                        const auto inject = [&] (int key, bool on2) { // (played at the position the last callback left)
+                            const auto clock = engine.liveClock();
+                            auto m = on2 ? juce::MidiMessage::noteOn (1, key, (juce::uint8) 100) : juce::MidiMessage::noteOff (1, key);
+                            m.setTimeStamp ((clock.timeMs + (rig.at() - clock.tick) / std::max (1.0e-6, clock.ticksPerMs)) / 1000.0);
+                            engine.injectMidiInput (m);
+                        };
+                        std::vector<double> playedAt; // the ticks the notes were played at
+                        const auto record = [&] (std::int64_t until) {
+                            juce::AudioIODeviceCallbackContext context;
+                            const float* ins[] = { in.data(), silence.data() };
+                            float* outs[] = { rig.l.data(), rig.r.data() };
+                            for (int k = 1; fed < until; ++k)
+                            {
+                                std::fill (in.begin(), in.end(), 0.0f);
+                                for (std::int64_t i = 0; i < 512; ++i)
+                                    if ((fed + i) % beatSamples == beatSamples / 2)
+                                        in[(std::size_t) i] = level ((fed + i) / beatSamples);
+                                engine.deviceCallback().audioDeviceIOCallbackWithContext (ins, 2, outs, 2, 512, context);
+                                const auto was = fed;
+                                fed += 512;
+                                if (! audio)
+                                {
+                                    const auto into = [] (std::int64_t n) { return n % beatSamples; };
+                                    if (into (was) < beatSamples / 2 && into (fed) >= beatSamples / 2)
+                                    {
+                                        inject (40 + (int) playedAt.size(), true);
+                                        playedAt.push_back (heard ((double) fed));
+                                    }
+                                    else if (into (was) < beatSamples * 3 / 4 && into (fed) >= beatSamples * 3 / 4 && ! playedAt.empty())
+                                        inject (39 + (int) playedAt.size(), false);
+                                }
+                                if (k % 8 == 0)
+                                {
+                                    engine.timerCallbackForTests();
+                                    engine.dispatchPendingMessages();
+                                }
+                            }
+                        };
+                        record ((std::int64_t) (c.when * (double) barSamples));
+                        if (c.move == Move::drawn)
+                        {
+                            const auto place = [&] (std::int64_t t) {
+                                return juce::Point<int> (pl.gridAreaForSnapshot().getX() + (int) (((double) t - pl.scrollTicksForSnapshot()) * pl.pixelsPerTickForTests()), PlaylistComponent::rulerTopForSnapshot() + 6);
+                            };
+                            const auto down = place (c.to * bar + bar / 50), up = place (c.toEnd * bar);
+                            const auto event = [&] (juce::Point<int> p, bool dragged) {
+                                const auto now = juce::Time::getCurrentTime();
+                                return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), p.toFloat(), ctrlLeft, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &pl, &pl, now, down.toFloat(), now, 1, dragged);
+                            };
+                            pl.mouseDown (event (down, false));
+                            pl.mouseDrag (event (up, true));
+                            pl.mouseUp (event (up, true));
+                        }
+                        else if (c.move == Move::ctrlB)
+                        {
+                            for (std::size_t i = 0; i < engine.getSong().playlist.size(); ++i)
+                                if (engine.getSong().playlist[i].track == 20)
+                                    pl.selectClipsForSnapshot ({ (int) i });
+                            pl.keyForTests (juce::KeyPress ('b', juce::ModifierKeys (juce::ModifierKeys::commandModifier), 0));
+                        }
+                        else
+                            engine.editSong ([&] (Song& s) { s.loopStart = c.to * bar, s.loopEnd = c.toEnd * bar; }, false);
+                        Xm190Kit::settle (20);
+                        const auto moved = engine.getSong().loopStart;
+                        record (c.bars * barSamples);
+                        engine.stop();
+                        rig.play (512);
+                        for (int k = 0; k < 4; ++k)
+                        {
+                            engine.timerCallbackForTests();
+                            engine.dispatchPendingMessages();
+                        }
+                        Xm190Kit::settle (60);
+                        engine.setRecording (false);
+                        const auto& s = engine.getSong();
+                        kit.check (what + "it moved, or was refused", audio && c.move == Move::drawn ? ! s.hasLoop() : moved == (c.move == Move::ctrlB ? c.beforeTo : c.to) * bar,
+                                   juce::String (s.loopStart / bar) + ".." + juce::String (s.loopEnd / bar));
+
+                        juce::StringArray wrong;
+                        if (audio)
+                        {
+                            std::vector<int> made;
+                            for (int k = 0; k < (int) s.channels.size(); ++k)
+                                if (s.channels[(std::size_t) k].instrument == InstrumentKind::audioClip)
+                                    made.push_back (k);
+                            std::vector<std::vector<float>> file;
+                            double fileRate = 0.0;
+                            if (made.size() == 1)
+                                takes::readWav (s.channels[(std::size_t) made[0]].samplePath, file, &fileRate);
+                            std::vector<std::int64_t> found;
+                            auto levels = true;
+                            if (! file.empty())
+                                for (std::size_t i = 0; i < file[0].size(); ++i)
+                                    if (std::abs (file[0][i]) > 0.01f)
+                                    {
+                                        levels = levels && std::abs (file[0][i] - level ((std::int64_t) found.size())) < 1.0e-3f;
+                                        found.push_back ((std::int64_t) i);
+                                    }
+                            auto inOrder = levels && found.size() == (std::size_t) c.bars * 4;
+                            for (std::size_t k = 0; k < found.size(); ++k)
+                                inOrder = inOrder && found[k] == (std::int64_t) k * beatSamples + beatSamples / 2;
+                            kit.check (what + "one file with every click once, in order, to the sample", inOrder && std::abs (fileRate - 44100.0) < 0.1,
+                                       juce::String (made.size()) + " files, " + juce::String (found.size()) + " clicks of " + juce::String (c.bars * 4) + (levels ? "" : ", levels differ")
+                                           + (engine.getLastRecordingError().isNotEmpty() ? ", " + engine.getLastRecordingError() : juce::String()));
+                            const auto latency = (double) engine.currentLatency().total();
+                            for (std::size_t k = 0; k < found.size(); ++k)
+                            {
+                                const auto want = heard ((double) found[k] - latency);
+                                auto times = 0;
+                                auto at = -1.0;
+                                for (const auto& clip : s.playlist)
+                                    if (clip.kind == ClipKind::audio && ! made.empty() && clip.channel == made[0])
+                                    {
+                                        const auto tick = (double) found[k] * tps - (double) clip.offset - (double) clip.offsetFraction;
+                                        if (tick >= 0.0 && tick < (double) clip.length)
+                                            ++times, at = (double) clip.start + tick;
+                                    }
+                                if (times != 1 || std::abs (at - want) > 0.5 * tps)
+                                    wrong.add ("click " + juce::String ((int) k + 1) + " x" + juce::String (times) + " at bar " + juce::String (at / (double) bar + 1.0, 4) + ", heard at " + juce::String (want / (double) bar + 1.0, 4));
+                            }
+                            kit.check (what + "every click lies where it was heard, to the sample", ! found.empty() && wrong.isEmpty(), wrong.joinIntoString ("; ").substring (0, 700));
+                        }
+                        else
+                        {
+                            // (Windows stamps MIDI in whole milliseconds and LYNX takes the time of arrival there: a beat's quarter)
+                            const auto near = midiin::coarseStamps() ? 240.0 : 1.0;
+                            for (std::size_t k = 0; k < playedAt.size(); ++k)
+                            {
+                                auto times = 0;
+                                auto at = -1.0;
+                                for (const auto& clip : s.playlist)
+                                    if (clip.kind == ClipKind::pattern && clip.pattern == 0)
+                                        for (const auto& n : s.patterns[0].notes)
+                                            if (n.key == 40 + (int) k && n.start >= clip.offset && n.start < clip.offset + clip.length)
+                                                ++times, at = (double) (clip.start + n.start - clip.offset);
+                                if (times != 1 || std::abs (at - playedAt[k]) > near)
+                                    wrong.add ("note " + juce::String ((int) k + 1) + " x" + juce::String (times) + " at bar " + juce::String (at / (double) bar + 1.0, 4) + ", played at " + juce::String (playedAt[k] / (double) bar + 1.0, 4));
+                            }
+                            kit.check (what + "every note is there once, where it was played", playedAt.size() == (std::size_t) c.bars * 4 && s.patterns[0].notes.size() == playedAt.size() && wrong.isEmpty(),
+                                       juce::String (s.patterns[0].notes.size()) + " notes of " + juce::String (playedAt.size()) + "; " + wrong.joinIntoString ("; ").substring (0, 700));
+                        }
+                        engine.setInsertArmed (1, false);
+                        rig.ui = nullptr;
+                        devices.closeAudioDevice();
+                    }
+                takesFolder.deleteRecursively();
             }
 
             // an export of the pattern, from the same engine, has nothing of it
