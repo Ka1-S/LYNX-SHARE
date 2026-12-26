@@ -16032,6 +16032,7 @@ countries: pl
 "The time selection can't be changed while audio is being recorded" = "Zaznaczenia czasu nie można zmienić podczas nagrywania audio"
 "Ruler: [LMB] position  [Alt] no snap  [Ctrl][LMB], [RMB] or [2xLMB] drag selects the notes in a time range  [Shift][LMB] drag: move it  [Ctrl][Wheel] or a pinch: zoom  [Shift][Wheel] scroll" = "Linijka: [LMB] pozycja  [Alt] bez przyciągania  [Ctrl][LMB], [RMB] lub [2xLMB] przeciągnij zaznacza nuty w zakresie czasu  [Shift][LMB] przeciągnij: przesuń go  [Ctrl][Wheel] / szczypnięcie zoom  [Shift][Wheel] przewijanie"
 "Effects: replace {0} in slot {1}" = "Efekty: zastąp {0} w slocie {1}"
+"Enter replaces it with the highlighted effect, Up/Down move, Esc closes" = "Enter zastępuje go podświetlonym efektem, Góra/Dół przesuwają, Esc zamyka"
 "Give the selected empty tracks their mixer tracks" = "Daj zaznaczonym pustym ścieżkom ich ścieżki miksera"
 "LYNX SHARE can't change files in {0}. Your menu entry still starts the old version: move the new file there yourself, or start it from {1}." = "LYNX SHARE nie może zmieniać plików w {0}. Twój wpis w menu nadal uruchamia starą wersję: przenieś tam nowy plik samodzielnie albo uruchom go z {1}."
 "LYNX SHARE was updated to {0}. Its file is still called {1}." = "LYNX SHARE zaktualizowano do {0}. Jego plik nadal nazywa się {1}."

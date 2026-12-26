@@ -16036,6 +16036,7 @@ countries: kr
 "The time selection can't be changed while audio is being recorded" = "오디오를 녹음하는 동안에는 시간 선택 영역을 바꿀 수 없습니다"
 "Ruler: [LMB] position  [Alt] no snap  [Ctrl][LMB], [RMB] or [2xLMB] drag selects the notes in a time range  [Shift][LMB] drag: move it  [Ctrl][Wheel] or a pinch: zoom  [Shift][Wheel] scroll" = "눈금자: [LMB] 위치  [Alt] 스냅 없음  [Ctrl][LMB], [RMB] 또는 [2xLMB] 드래그로 시간 범위의 노트 선택  [Shift][LMB] 드래그: 이동  [Ctrl][Wheel] / 핀치 줌  [Shift][Wheel] 스크롤"
 "Effects: replace {0} in slot {1}" = "이펙트: 슬롯 {1}의 {0} 교체"
+"Enter replaces it with the highlighted effect, Up/Down move, Esc closes" = "Enter: 강조된 이펙트로 교체, 위/아래: 이동, Esc: 닫기"
 "Give the selected empty tracks their mixer tracks" = "선택한 빈 트랙에 믹서 트랙 지정"
 "LYNX SHARE can't change files in {0}. Your menu entry still starts the old version: move the new file there yourself, or start it from {1}." = "LYNX SHARE가 {0}의 파일을 변경할 수 없습니다. 메뉴 항목은 여전히 이전 버전을 실행합니다. 새 파일을 직접 그곳으로 옮기거나 {1}에서 실행하세요."
 "LYNX SHARE was updated to {0}. Its file is still called {1}." = "LYNX SHARE가 {0}(으)로 업데이트되었습니다. 파일 이름은 여전히 {1}입니다."

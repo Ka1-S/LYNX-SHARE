@@ -16036,6 +16036,7 @@ countries: jp
 "The time selection can't be changed while audio is being recorded" = "オーディオの録音中は時間選択を変更できません"
 "Ruler: [LMB] position  [Alt] no snap  [Ctrl][LMB], [RMB] or [2xLMB] drag selects the notes in a time range  [Shift][LMB] drag: move it  [Ctrl][Wheel] or a pinch: zoom  [Shift][Wheel] scroll" = "ルーラー: [LMB] 位置  [Alt] スナップなし  [Ctrl][LMB]、[RMB] または [2xLMB] ドラッグで時間範囲内のノートを選択  [Shift][LMB] ドラッグ: 移動  [Ctrl][Wheel] / ピンチ ズーム  [Shift][Wheel] スクロール"
 "Effects: replace {0} in slot {1}" = "エフェクト: スロット {1} の {0} を置き換え"
+"Enter replaces it with the highlighted effect, Up/Down move, Esc closes" = "Enter でハイライトしたエフェクトに置き換え、上下で移動、Esc で閉じる"
 "Give the selected empty tracks their mixer tracks" = "選択した空のトラックにミキサートラックを割り当て"
 "LYNX SHARE can't change files in {0}. Your menu entry still starts the old version: move the new file there yourself, or start it from {1}." = "LYNX SHARE は {0} のファイルを変更できません。メニュー項目は古いバージョンを起動します。新しいファイルを自分でそこに移動するか、{1} から起動してください。"
 "LYNX SHARE was updated to {0}. Its file is still called {1}." = "LYNX SHARE を {0} に更新しました。ファイル名は {1} のままです。"

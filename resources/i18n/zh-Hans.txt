@@ -16033,6 +16033,7 @@ countries: cn sg
 "The time selection can't be changed while audio is being recorded" = "录制音频时无法更改时间选区"
 "Ruler: [LMB] position  [Alt] no snap  [Ctrl][LMB], [RMB] or [2xLMB] drag selects the notes in a time range  [Shift][LMB] drag: move it  [Ctrl][Wheel] or a pinch: zoom  [Shift][Wheel] scroll" = "标尺：[LMB] 位置  [Alt] 不吸附  [Ctrl][LMB]、[RMB] 或 [2xLMB] 拖动选择时间范围内的音符  [Shift][LMB] 拖动：移动选区  [Ctrl][Wheel] / 双指捏合 缩放  [Shift][Wheel] 滚动"
 "Effects: replace {0} in slot {1}" = "效果：替换插槽 {1} 中的 {0}"
+"Enter replaces it with the highlighted effect, Up/Down move, Esc closes" = "Enter 替换为高亮的效果，上/下移动，Esc 关闭"
 "Give the selected empty tracks their mixer tracks" = "为所选空轨道分配混音器轨道"
 "LYNX SHARE can't change files in {0}. Your menu entry still starts the old version: move the new file there yourself, or start it from {1}." = "LYNX SHARE 无法更改 {0} 中的文件。您的菜单项仍会启动旧版本：请自行将新文件移到那里，或从 {1} 启动它。"
 "LYNX SHARE was updated to {0}. Its file is still called {1}." = "LYNX SHARE 已更新到 {0}。文件名仍为 {1}。"

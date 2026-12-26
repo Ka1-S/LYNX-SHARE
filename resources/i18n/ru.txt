@@ -16033,6 +16033,7 @@ countries: ru by kz
 "The time selection can't be changed while audio is being recorded" = "Выделение времени нельзя менять во время записи аудио"
 "Ruler: [LMB] position  [Alt] no snap  [Ctrl][LMB], [RMB] or [2xLMB] drag selects the notes in a time range  [Shift][LMB] drag: move it  [Ctrl][Wheel] or a pinch: zoom  [Shift][Wheel] scroll" = "Линейка: [LMB] позиция  [Alt] без привязки  [Ctrl][LMB], [RMB] или [2xLMB] перетаскивание выделяет ноты в диапазоне времени  [Shift][LMB] перетаскивание: сдвиг  [Ctrl][Wheel] / щипок масштаб  [Shift][Wheel] прокрутка"
 "Effects: replace {0} in slot {1}" = "Эффекты: заменить {0} в слоте {1}"
+"Enter replaces it with the highlighted effect, Up/Down move, Esc closes" = "Enter заменяет его выделенным, Вверх/Вниз — перемещение, Esc закрывает"
 "Give the selected empty tracks their mixer tracks" = "Дать выбранным пустым дорожкам каналы микшера"
 "LYNX SHARE can't change files in {0}. Your menu entry still starts the old version: move the new file there yourself, or start it from {1}." = "LYNX SHARE не может изменять файлы в {0}. Пункт меню по-прежнему запускает старую версию: переместите туда новый файл сами или запустите его из {1}."
 "LYNX SHARE was updated to {0}. Its file is still called {1}." = "LYNX SHARE обновлён до версии {0}. Файл по-прежнему называется {1}."
