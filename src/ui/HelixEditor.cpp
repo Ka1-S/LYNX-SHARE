@@ -3948,6 +3948,18 @@ bool showPage (juce::Component& root, const PageView& view)
     return false;
 }
 
+bool followAutomation (juce::Component& root)
+{
+    if (auto* p = dynamic_cast<HelixPage*> (&root))
+    {
+        p->followAutomation();
+        return true;
+    }
+    for (auto* c : root.getChildren())
+        if (followAutomation (*c))
+            return true;
+    return false;
+}
 bool addModulation (juce::Component& root, int target, int source)
 {
     if (auto* p = dynamic_cast<HelixPage*> (&root))

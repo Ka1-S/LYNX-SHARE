@@ -1940,8 +1940,11 @@ public:
     }
 
 private:
+    void timerCallback() override { followAutomation(); }
+
+public:
     // the controls follow the automation while it plays, and what is switched by it (only this channel's values count)
-    void timerCallback() override
+    void followAutomation()
     {
         const auto& shown = page.engine.getAutomationDisplay();
         if (shown.getGeneration() == seenGeneration || page.channel < 0)
@@ -1957,6 +1960,8 @@ private:
             refreshAll();
         }
     }
+
+private:
     std::uint32_t seenGeneration = 0;
     std::vector<float> automated;
 

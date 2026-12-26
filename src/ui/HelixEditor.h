@@ -55,6 +55,7 @@ struct PageView
 bool showPage (juce::Component& root, const PageView& view); // (false: no new page under `root`)
 // "Add a modulation" with this target and source chosen (w::tgt, w::src): its menus' last step, for tests
 bool addModulation (juce::Component& root, int target, int source);
+bool followAutomation (juce::Component& root); // (what its timer does while it is on the screen, for tests)
 // a preset was loaded into the channel: the page under `root` shows it (closed sections, a source that sounds) and stays on
 // its page, so that presets can be compared there; false: no new page under `root`
 bool presetLoaded (juce::Component& root);

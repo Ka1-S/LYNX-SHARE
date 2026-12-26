@@ -1421,6 +1421,47 @@
                     const auto hint = hinted != nullptr ? hinted->hintAt ({}).text : juce::String();
                     check ("13 a macro's hint names all its targets", knob != nullptr && knob->getTitle() == "3 targets" && hint.contains ("Osc 1 Pos, Filter 1 Freq, Pitch"), hint);
                 }
+                // an automation that switches an effect on: the page shows the effect while it plays, and off again when it stops
+                {
+                    loadPreset (-1);
+                    offline.editSong ([&] (Song& s) {
+                        Automation a;
+                        a.target = { AutomationTargetKind::channelParam, 0, 0, X (w::ext::reverbOn) };
+                        a.points.clear();
+                        for (const std::int64_t tick : { std::int64_t { 0 }, std::int64_t { 96000 } })
+                        {
+                            AutomationPoint p;
+                            p.tick = tick, p.value = 1.0f;
+                            a.points.push_back (p);
+                        }
+                        s.automations.push_back (a);
+                        Clip clip;
+                        clip.kind = ClipKind::automation;
+                        clip.automation = (int) s.automations.size() - 1;
+                        clip.start = 0, clip.length = 96000;
+                        s.playlist.push_back (clip);
+                        s.mode = PlayMode::song;
+                    }, false);
+                    offline.dispatchPendingMessages();
+                    auto fresh = makePage();
+                    helixcards::showPage (*fresh, { 1, 0, 0, 0, false });
+                    const auto size = X (w::ext::reverbSize);
+                    const auto follow = [&] {
+                        juce::Thread::sleep (20); // (the engine works the shown values out anew every 5 or 12 ms)
+                        (void) helixcards::followAutomation (*fresh);
+                        return control (*fresh, size) != nullptr;
+                    };
+                    const bool before = follow();
+                    const auto was = allStored();
+                    offline.play();
+                    const bool playing = follow();
+                    offline.stop();
+                    const bool after = follow();
+                    check ("13 an effect that an automation switches on shows while it plays", ! before && playing && ! after && allStored() == was,
+                           juce::String ((int) before) + " " + juce::String ((int) playing) + " " + juce::String ((int) after));
+                    offline.editSong ([] (Song& s) { s.playlist.pop_back(), s.automations.pop_back(), s.mode = PlayMode::pattern; }, false);
+                    offline.dispatchPendingMessages();
+                }
                 // no text cut in the languages: the grid, and the amounts at a knob
                 {
                     juce::StringArray cut;
