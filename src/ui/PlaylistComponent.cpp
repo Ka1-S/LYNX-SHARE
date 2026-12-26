@@ -8420,9 +8420,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
 
             case ruler::Action::moveSelection:
                 drag = Drag::timeShift;
-                timeMoveFrom = song.loopStart;
-                timeMoveTo = song.loopEnd;
-                timeMoveAnchor = tick;
+                timeMoveAnchor = (std::int64_t) std::llround (xToTick (e.x)); // (the pointer itself: the distance snaps)
                 return;
 
             case ruler::Action::moveWithClips:
@@ -9577,8 +9575,9 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
 
         case Drag::timeShift: // FL: Shift+drag on the ruler moves the time selection (its length kept)
         {
-            const auto here = juce::jmax<std::int64_t> (0, snap (xToTick (e.x), snapOn));
-            const auto r = ruler::moved (timeMoveFrom, timeMoveTo, here - timeMoveAnchor);
+            const auto from = engine.getSong().loopStart, to = engine.getSong().loopEnd;
+            const auto delta = ruler::dragBy (from, timeMoveAnchor, (std::int64_t) std::llround (xToTick (e.x)), snapOn ? gridTicks() : 1);
+            const auto r = ruler::moved (from, to, delta);
             setTimeSelection (r.from, r.to);
             return;
         }

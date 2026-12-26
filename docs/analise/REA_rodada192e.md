@@ -130,6 +130,7 @@ grid), `FUN_00e59e90` (the grid's step), `FUN_00e4f410` (which snap counts). [VI
 | 38 | The right button, or the Select tool, on a ruler with a range: the edge nearer to the press moves, to the line nearest to the pointer. | [DECOMP] |
 | 39 | A plain click or drag puts the song position by the same rule in both editors: nearest line, not before the start, Alt free (`FUN_00e57670`, its mode 10, through `FUN_00e5a590`). In Song mode the Piano roll's tick counts inside the pattern's clip. | [DECOMP]; the Playlist also [SHOT] round 169d |
 | 40 | The click's paste anchor (round 190mq, issue #211) is the same line as the position (`FUN_00e57670`, mode 10: the per-editor value at `PTR_DAT_015e1958`, through `FUN_00e5a590`). | [DECOMP] |
+| 41 | Shift+drag of a range: the distance the pointer has gone snaps to the nearest multiple of the step, not the pointer's place, so a range off the grid keeps its offset. It stops at the start of the song, and dragged back in the same drag it goes on in whole steps from there. Alt: free (`FUN_00e57670`, its mode 2). | [DECOMP] |
 
 LYNX (Pattern and Simple layouts, from 0.1.36):
 
@@ -138,6 +139,10 @@ LYNX (Pattern and Simple layouts, from 0.1.36):
   Playlist took the line before the press and the nearest one for the other edge.
 - LYNX's "Events" goes on snapping the ruler: a note's or clip's edge within 10 px first, else the nearest line (fact 36 is FL's).
 - LYNX has no "Cell".
+- Shift+drag in the Playlist, in every layout (also the plain drag of issue #409): `ruler::dragBy`. Before, it moved as soon as the
+  pointer crossed a line. For Bar the step is the song's own bar; FL takes the bar of the signature in force at that distance from
+  the start of the song. LYNX's own Ctrl+Shift+drag (the range with its clips) is as it was.
+- Not in LYNX: in FL the Piano roll's ruler has the same Shift+drag and right-button drag of an edge (one handler, fact 31).
 - The paste anchor in both editors: it was the line before the click, so a paste could land a line before the position the same
   click had set. The order (a range's start, then the anchor, then the view) is unchanged (`core/PastePlace.h`).
 - The position click, in every layout: the Playlist took the nearest line already (round 169d); the Piano roll took the line before
