@@ -808,6 +808,7 @@ if(LYNX_BUILD_APP)
         src/ui/MixerComponent.cpp
         src/ui/SlotCopyDrag.cpp
         src/ui/QuickPick.cpp
+        src/ui/EditorCloseStorm.cpp
         src/ui/PluginWindow.cpp
         src/ui/PluginPresetMenu.cpp
         src/ui/GeneratorPresetMenu.cpp

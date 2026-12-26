@@ -279,6 +279,7 @@ namespace juce { extern int lynxMenuForegroundOverride; } // (JUCE fix 610, issu
 #include "core/PreFxVolume.h" // round 190y1 (#315: the selftest check)
 #include "core/Surround.h" // round 190ya (#289: the selftest check)
 #include "ui/ValueControl.h" // (round 190sr: #302 check)
+#include "ui/EditorCloseStorm.h" // (round 192a, #572)
 #include "ui/EditorTools.h" // (round 190ul: #379 check, the snap box)
 #include "ui/TextCache.h"   // (round 190ul: #379 check)
 #include "core/KnobWheel.h"
@@ -3308,6 +3309,22 @@ public:
             return;
         }
 
+        if (args.contains ("--editorstorm"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --editorstorm report.txt <rounds> <own|docked|separate|pinned> plugin... (round 192a, #572): ui/EditorCloseStorm.h
+            const auto i = args.indexOf ("--editorstorm");
+            juce::StringArray plugins;
+            for (int k = i + 4; k < args.size() && ! args[k].startsWith ("--"); ++k)
+                plugins.add (args[k].unquoted());
+            lynx::runEditorCloseStorm (args[i + 1].unquoted(), args[i + 2].getIntValue(), args[i + 3], plugins, &lookAndFeel, [this] (bool ok) {
+                setApplicationReturnValue (ok ? 0 : 1);
+                quit();
+            });
+            return;
+            wentOn = true; }))
+                return;
+        }
         if (args.contains ("--multieditor255test"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
