@@ -246,3 +246,82 @@ TEST (issue277_middle_line)
     }
     middleline::set (middleline::Law::soft);
 }
+
+// Issue #558: FL's Ctrl+B. The copy starts where the last note / clip ends; with a time selection its length is the distance
+TEST (issue558_duplicate_after_the_selection)
+{
+    using namespace lynx;
+    namespace ne = noteedit;
+    const auto step = (std::int64_t) ticksPerStep;
+    const auto note = [] (std::int64_t start, std::int64_t length, int key) {
+        Note n;
+        n.start = start, n.length = length, n.key = key;
+        return n;
+    };
+    const auto starts = [] (const Pattern& p, const std::vector<int>& added) {
+        std::vector<std::int64_t> out;
+        for (auto i : added)
+            out.push_back (p.notes[(std::size_t) i].start);
+        return out;
+    };
+    using Ticks = std::vector<std::int64_t>;
+
+    // FL 2026 live: C5 on step 1 and D5 on step 7 -> the copies on steps 8 and 14, then 15 and 21
+    Pattern p;
+    p.notes = { note (0, step, 60), note (6 * step, step, 62) };
+    auto added = ne::duplicateAfter (p, { 0, 1 });
+    CHECK ((starts (p, added) == Ticks { 7 * step, 13 * step }));
+    added = ne::duplicateAfter (p, added);
+    CHECK ((starts (p, added) == Ticks { 14 * step, 20 * step }));
+
+    // not at a bar and not on the grid: to the tick (FL's ticks 120..168 and 240..271 -> 271 and 391, here ten times as fine)
+    Pattern q;
+    q.notes = { note (1200, 480, 60), note (2400, 310, 64) };
+    added = ne::duplicateAfter (q, { 0, 1 });
+    CHECK ((starts (q, added) == Ticks { 2710, 3910 }));
+
+    // Channel rack steps have no length: the last one counts as a step
+    Pattern r;
+    for (auto at : { 0, 2, 4, 6 })
+    {
+        auto n = note (at * step, step, 60);
+        n.held = true;
+        r.notes.push_back (n);
+    }
+    added = ne::duplicateAfter (r, { 0, 1, 2, 3 });
+    CHECK ((starts (r, added) == Ticks { 7 * step, 9 * step, 11 * step, 13 * step }) && nolength::is (r.notes[(std::size_t) added[3]]));
+    CHECK (ne::duplicateAfter (r, {}).empty() && ne::duplicateBy (r, { 0 }, 0).empty());
+
+    // a time selection takes the notes it touches, and a note anywhere moves by its length
+    Pattern t;
+    t.notes = { note (0, step, 60), note (2 * step, 4 * step, 64), note (8 * step, step, 62) };
+    CHECK ((ne::notesInTime (t.notes, { 0, 1, 2 }, 4 * step, 8 * step) == std::vector<int> { 1 }));
+    CHECK ((ne::notesInTime (t.notes, { 0, 2 }, 0, 9 * step) == std::vector<int> { 0, 2 }) && ne::notesInTime (t.notes, { 0 }, step, 2 * step).empty());
+    CHECK ((starts (t, ne::duplicateBy (t, { 0, 2 }, 8 * step)) == Ticks { 8 * step, 16 * step }));
+
+    // every copy over a note of its key (FL 2026 live, twice on steps and once inside a long note): one step further, once
+    const auto moved = [&] (std::vector<Note> notes, std::vector<int> which, std::int64_t by) {
+        Pattern h;
+        h.notes = notes;
+        return starts (h, ne::duplicateBy (h, which, by));
+    };
+    CHECK ((moved ({ note (18 * step, step, 60), note (26 * step, step, 60) }, { 0 }, 8 * step) == Ticks { 27 * step }));
+    CHECK ((moved ({ note (3000, 2000, 64) }, { 0 }, 1920) == Ticks { 4920 + step }));
+    CHECK ((moved ({ note (0, step, 60), note (8 * step, step, 60), note (9 * step, step, 60) }, { 0 }, 8 * step) == Ticks { 9 * step })); // (not again)
+    // ...but not when a copy stays in sight, on another key or channel, or right beside a note
+    CHECK ((moved ({ note (0, step, 60), note (step, step, 62), note (8 * step, step, 60) }, { 0, 1 }, 8 * step) == Ticks { 8 * step, 9 * step }));
+    CHECK ((moved ({ note (0, step, 60), note (8 * step, step, 61), note (7 * step, step, 60), note (9 * step, step, 60) }, { 0 }, 8 * step) == Ticks { 8 * step }));
+    auto elsewhere = note (8 * step, step, 60);
+    elsewhere.channel = 3;
+    CHECK ((moved ({ note (0, step, 60), elsewhere }, { 0 }, 8 * step) == Ticks { 8 * step }));
+
+    // the Playlist's clips: the same, without the step
+    std::vector<Clip> clips { { 0, 0, 0, 9 * step, 0 }, { 1, 1, 64 * step, 9 * step, 0 } };
+    auto copies = ne::duplicateAfter (clips, { 0 });
+    CHECK (copies.size() == 1 && clips.back().start == 9 * step && clips.back().track == 0);
+    copies = ne::duplicateAfter (clips, copies);
+    CHECK (copies.size() == 1 && clips.back().start == 18 * step);
+    CHECK (ne::duplicateAfter (clips, {}).empty());
+    clips = { { 0, 0, 0, 9 * step, 0 }, { 0, 0, 9 * step, 9 * step, 0 } };
+    CHECK (ne::duplicateAfter (clips, { 0 }).size() == 1 && clips.back().start == 9 * step);
+}

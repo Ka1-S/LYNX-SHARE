@@ -1,8 +1,9 @@
 // Round 170h: end-to-end "make a beat" workflow QA (docs/analise/REA_rodada170h.md)
 
-// FL 2026 (driven, snap on Step): Ctrl+B in the Piano roll puts the copy whole bars later, the selection's span
-// rounded up to bars, not right after the last note
-TEST (wfqa170h_piano_roll_duplicate_goes_whole_bars_later)
+// The Clip-launch layout's Duplicate and the clip view's button: the copy goes whole bars later, the selection's span rounded
+// up to bars, not right after the last note. (Read from FL in round 170h, after a Ctrl+A; the other layouts follow FL's whole
+// rule since issue #558: tests/Issues192eTests.inc.)
+TEST (wfqa170h_clip_launch_duplicate_goes_whole_bars_later)
 {
     namespace ne = lynx::noteedit;
     const auto step = (std::int64_t) lynx::ticksPerStep;

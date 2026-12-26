@@ -249,7 +249,7 @@ Each interaction has an ID, which section 3 uses for the gap matrix.
 | R15 | Chord stamp: a whole shape per click, following snap and scale; "only one" mode; top-down / bottom-up modes | [DOC][pr-stamp] |
 | R16 | Colour groups (16): draw in a colour, Alt+C recolours, Shift+C selects a colour; groups behave as separate mono/slide voices | [DOC][pr-col] |
 | R17 | Slide (S) and porta (O) note toggles | [DOC][pr] |
-| R18 | Keys: Ctrl+X/C/V (paste at the left of the view), **Ctrl+B duplicate right**, Del, Shift+Left/Right move by snap, Alt+arrows nudge, Shift+Up/Down semitone, Ctrl+Up/Down octave, Shift+Ctrl+Left/Right rotate within the bar | [DOC][prm-edit] [DOC][sc-pr] |
+| R18 | Keys: Ctrl+X/C/V (paste at the left of the view), **Ctrl+B duplicate right** (right after the last selected note, or by the time selection's length; REA_rodada192e), Del, Shift+Left/Right move by snap, Alt+arrows nudge, Shift+Up/Down semitone, Ctrl+Up/Down octave, Shift+Ctrl+Left/Right rotate within the bar | [DOC][prm-edit] [DOC][sc-pr] |
 | R19 | Selection keys: Ctrl+A / Ctrl+D, Shift+I invert, Shift+R/M random select, Shift+O select off-grid notes; Ctrl+Enter select the span around the selection | [DOC][sc-pr] |
 | R20 | Space editing: Ctrl+Ins insert space, Ctrl+Del delete space, Ctrl+Alt+Ins slice + insert | [DOC][sc-pr] |
 | R21 | Alt+M / Alt+Shift+M mute / unmute the selection; Shift+G / Alt+G group / ungroup notes | [DOC][sc-pr] |
@@ -281,7 +281,7 @@ Each interaction has an ID, which section 3 uses for the gap matrix.
 | P12 | Track mute/solo; grouped tracks mute together; Shift+wheel over headers reorders tracks | [DOC][pl] [DOC][sc-pl] |
 | P13 | Ruler: click = song position; **Ctrl+drag = time selection across all tracks** (it loops, and clip parts outside it are shown as not playing); Shift+drag moves/copies it; double-click clears | [DOC][pl-time] [DOC][pl-markers] |
 | P14 | Space editing on the time selection: Ctrl+Ins insert space, Ctrl+Del delete space; Insert slices at the cursor | [DOC][pl] [DOC][sc-pl] |
-| P15 | **Ctrl+B duplicates** the selection to the right; with a time selection, that sets the repeat interval | [DOC][pl-menu] [DOC][sc-pl] |
+| P15 | **Ctrl+B duplicates** the selection to the right: the copy starts where the last selected clip ends (no rounding); with a time selection, that sets the repeat interval, for clips inside and outside it | [DOC][pl-menu] [DOC][sc-pl] [LIVE] REA_rodada192e |
 | P16 | Markers: named/auto markers, loop/skip/pause/start/stop-recording actions, song loop marker sets the render end; jump to previous/next marker | [DOC][pl-markers] |
 | P17 | Zoom: Ctrl+wheel around the mouse; drag the scrollbar ends; PgUp/PgDn; Shift+1..5, Shift+0; Ctrl+right-click zooms to the selection / everything | [DOC][pl] [DOC][sc-pl] |
 | P18 | Track height for all tracks; drag a divider for one | [DOC][pl] |
@@ -458,7 +458,7 @@ gesture or reduced scope · **No** = absent (searched, not found). Locations are
 | R15 | Partial | Chord stamp combo of 11 shapes; follows scale snap. No "only one" or inversion modes |
 | R16 | No | — |
 | R17 | Partial | Slide toggle in the toolbar; Ctrl+P toggles porta on the selection |
-| R18 | Partial | Ctrl+X/C/V (paste in place, not at the view's left), Ctrl+B, Del, arrows: Up/Down ±1 (Shift = octave), Left/Right by grid (Shift = bar), Ctrl+Shift+Left/Right rotate within the bar. Different key mapping from FL for transposition |
+| R18 | Partial | Ctrl+X/C/V (paste in place, not at the view's left), Ctrl+B (FL's rule since 0.1.36, issue #558: the copy starts where the last note ends; with a time selection it moves by that length, and the time selection moves on; a copy that would hide on notes of its key goes one step further), Ctrl+A also selects the pattern's time, Del, arrows: Up/Down ±1 (Shift = octave), Left/Right by grid (Shift = bar), Ctrl+Shift+Left/Right rotate within the bar. Different key mapping from FL for transposition |
 | R19 | Partial | Ctrl+A, Esc. No invert/random/off-grid selection |
 | R20 | No | — |
 | R21 | Partial | Alt+M mutes, Shift+Alt+M unmutes the selection (FL keys, round 167j); no note grouping |
@@ -489,7 +489,7 @@ gesture or reduced scope · **No** = absent (searched, not found). Locations are
 | P12 | Partial | Track mute; **Ctrl+click or right-click on the LED solos** (again: all play), also in the track menu; **Shift+wheel over a header moves the track up/down** (the mouse follows it). No grouping |
 | P13 | **Done** | Click/drag on the ruler seeks; Ctrl+drag makes the time selection (= the loop), which selects the clips it touches; double-click or Ctrl+click clears it. **Shift+drag inside it moves the selection with its contents, Ctrl+Shift+drag copies** (clips are cut at its edges; `noteedit::moveTimeRange`). No "outside the selection" tint |
 | P14 | Partial | Ctrl+Ins inserts and Ctrl+Del removes the time selection's length across all tracks (clips cut at the edges, markers move) (`core/NoteEdit.cpp` `insertTime`/`deleteTime`). No slice-and-insert, no Insert-key slice |
-| P15 | Yes | Ctrl+B with a time selection repeats it after itself (selected clips starting inside it, or all that do) and moves the selection on; without one, duplicates by the span rounded to bars |
+| P15 | Yes | FL's rule since 0.1.36 (issue #558): Ctrl+B puts the copy right after the last selected clip; with a time selection every selected clip moves by its length (nothing selected: the clips it touches) and the time selection moves on. Ctrl+A's time selection ends with the last clip. **Different on purpose:** undo brings the time selection back together with the clips, because it is part of the project; in FL it stays where Ctrl+B moved it (in the Piano roll ours stays too). The Clip-launch layout keeps the span rounded to bars |
 | P16 | Partial | Ruler menu: add/rename/remove marker, time-signature change, remove loop (`:1049-1089`). No marker actions, no jumps |
 | P17 | **Done** (most) | Ctrl+wheel zoom anchored at the mouse, smooth wheel scrolling, **Ctrl+right-click on empty space zooms to everything and back**, **PageUp/PageDown, Shift+1/2/3, Shift+4 all, Shift+5 selection (or the time selection), Shift+0 centre**, also in the ruler menu. No vertical zoom |
 | P18 | No | — |

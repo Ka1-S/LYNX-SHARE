@@ -11249,7 +11249,8 @@ void PlaylistComponent::trimTimeSelection()
 void PlaylistComponent::selectAllWithTime()
 {
     // FL's EESelAllAction (FUN_00eb1960): in the Playlist the time selection also covers the whole song, from 0 to the
-    // end of the last clip rounded up to a whole bar (FUN_00e43d30), then every clip is selected (FUN_00e5a850)
+    // end of the last clip (FUN_00e43d30; not rounded up to a bar, whatever the snap: FL 2026 live, issue #558, round 192e; the
+    // Clip-launch layout keeps the whole bar), then every clip is selected (FUN_00e5a850)
     const auto& song = engine.getSong();
     std::vector<int> all ((std::size_t) song.playlist.size());
     std::int64_t end = 0;
@@ -11261,7 +11262,7 @@ void PlaylistComponent::selectAllWithTime()
     if (end > 0)
     {
         const auto bar = song.barAt (end - 1);
-        engine.editSong ([to = bar.tick + bar.length] (Song& s) {
+        engine.editSong ([to = layoutstyle::current() == layoutstyle::Style::clipLaunch ? bar.tick + bar.length : end] (Song& s) {
             s.loopStart = 0;
             s.loopEnd = to;
             s.mode = PlayMode::song;
@@ -17953,16 +17954,25 @@ void PlaylistComponent::duplicateSelection (bool linked)
 {
     const auto& song = engine.getSong();
 
-    // with a time selection: repeats it right after itself (the selected clips that start inside it, or
-    // all the clips that do), and the time selection moves on so the next Ctrl+B continues
+    // FL's Ctrl+B (issue #558, round 192e, REA_rodada192e.md): with a time selection every selected clip, inside it or
+    // not, moves by its length (nothing selected: the clips in it), and it moves on so the next Ctrl+B continues; without
+    // one the copy starts where the last clip ends. The Clip-launch layout keeps its own: only the selected clips that start
+    // inside the time selection, and whole bars without one.
+    const auto live = layoutstyle::current() == layoutstyle::Style::clipLaunch;
     if (song.hasLoop())
     {
         const auto from = song.loopStart, to = song.loopEnd;
         std::vector<int> sources;
 
         for (auto i : selection)
-            if (song.playlist[(std::size_t) i].start >= from && song.playlist[(std::size_t) i].start < to)
+            if (! live || (song.playlist[(std::size_t) i].start >= from && song.playlist[(std::size_t) i].start < to))
                 sources.push_back (i);
+        if (! live && sources.empty())
+        {
+            sources = noteedit::clipsInTime (song.playlist, from, to);
+            if (sources.empty())
+                return; // (FL: an empty time selection with nothing selected stays where it is)
+        }
 
         std::vector<int> added;
         engine.editSong ([&] (Song& s) {
@@ -17989,7 +17999,7 @@ void PlaylistComponent::duplicateSelection (bool linked)
         to = juce::jmax (to, song.playlist[(std::size_t) i].end());
     }
 
-    const auto offset = juce::jmax (bar, (to - from + bar - 1) / bar * bar); // like FL's Ctrl+B
+    const auto offset = live ? juce::jmax (bar, (to - from + bar - 1) / bar * bar) : juce::jmax ((std::int64_t) 1, to - from);
     const auto source = selection;
     std::vector<int> added;
 

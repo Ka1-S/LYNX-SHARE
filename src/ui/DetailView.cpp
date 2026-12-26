@@ -13,6 +13,7 @@
 #include <cmath>
 #include <map>
 #include <set>
+#include <tuple>
 
 #include "core/AlsImport.h"
 #include "core/Braid.h"
@@ -3736,8 +3737,7 @@ private:
         {
             t.indices = roll->midiToolNotes (t.selected);
             t.grid = roll->midiToolGrid();
-            t.from = roll->timeSelectionFrom(); // round 190fm: Generate writes into the time selection…
-            t.to = roll->timeSelectionTo();
+            std::tie (t.from, t.to) = roll->drawnTimeSelection(); // round 190fm: Generate writes into the time selection…
         }
         if (t.to <= t.from && c->length > 0) // …else the part of the pattern the clip plays (Live: the clip's loop)
         {
