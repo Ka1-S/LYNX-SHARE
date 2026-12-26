@@ -225,6 +225,11 @@ void setPluginSandboxAlerts (bool show);
 void hangSandboxedPluginForTest (juce::AudioPluginInstance& plugin);
 // Test (--bridge32test): the child's process id (0 when unknown).
 int sandboxedPluginProcessId (const juce::AudioPluginInstance& plugin);
+// Tests (round 192a): whether a child process of this one still runs, ending one the test started, and this process's own
+// number (here, so that src/Main.cpp needs no <windows.h>).
+bool processRunsForTest (int pid);
+void endProcessForTest (int pid);
+int ownProcessIdForTest();
 
 // Round 192a: a plugin in a separate process that is prepared again (prepareToPlay at another rate, or after setNonRealtime)
 // is set up there on that process's message thread, and LYNX does not wait for it: live it is silent until it is done. An

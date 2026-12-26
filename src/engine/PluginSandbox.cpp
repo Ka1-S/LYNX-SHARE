@@ -15,6 +15,11 @@
 
 #include <juce_gui_extra/juce_gui_extra.h>
 
+#if ! JUCE_WINDOWS
+ #include <csignal>
+ #include <sys/wait.h>
+#endif
+
 #include "core/Denormals.h"
 #include "core/HostEnd.h"
 #include "core/HostRequests.h"
@@ -2455,6 +2460,38 @@ int sandboxedPluginProcessId (const juce::AudioPluginInstance& plugin)
     return remote != nullptr ? remote->pid : 0;
 }
 
+bool processRunsForTest (int pid)
+{
+   #if JUCE_WINDOWS
+    const auto h = OpenProcess (SYNCHRONIZE, FALSE, (DWORD) pid);
+    if (h == nullptr)
+        return false;
+    const auto runs = WaitForSingleObject (h, 0) == WAIT_TIMEOUT;
+    CloseHandle (h);
+    return runs;
+   #else
+    ::waitpid ((pid_t) pid, nullptr, WNOHANG); // (it is this process's child: one that ended is only gone once it was asked for)
+    return ::kill ((pid_t) pid, 0) == 0;
+   #endif
+}
+
+void endProcessForTest (int pid)
+{
+    if (pid <= 0)
+        return;
+   #if JUCE_WINDOWS
+    if (const auto h = OpenProcess (PROCESS_TERMINATE, FALSE, (DWORD) pid); h != nullptr)
+    {
+        TerminateProcess (h, 1);
+        CloseHandle (h);
+    }
+   #else
+    ::kill ((pid_t) pid, SIGKILL);
+   #endif
+}
+
+int ownProcessIdForTest() { return OwnChild::ownPid(); }
+
 #else // other platforms: not yet
 
 std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::PluginDescription&, double, int, const std::string&, juce::String& error,
@@ -2481,6 +2518,9 @@ int sandboxTeardownsRunning() { return 0; }
 bool isBridged32 (const juce::AudioPluginInstance&) { return false; }
 PluginSetUp pluginSetUp (juce::AudioPluginInstance&) { return PluginSetUp::ready; }
 int sandboxedPluginProcessId (const juce::AudioPluginInstance&) { return 0; }
+bool processRunsForTest (int) { return false; }
+void endProcessForTest (int) {}
+int ownProcessIdForTest() { return 0; }
 bool isSandboxedPlugin (const juce::AudioPluginInstance&) { return false; }
 SandboxBlockCost sandboxBlockCost (const juce::AudioPluginInstance&) { return {}; }
 std::unique_ptr<juce::AudioProcessorEditor> makeBridgedStandInForCheck (juce::AudioProcessor&, std::function<void (juce::int64)>, std::function<void()>) { return nullptr; }

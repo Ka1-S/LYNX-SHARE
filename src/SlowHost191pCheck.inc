@@ -1006,32 +1006,8 @@
         // The app gives a process that is asked to end 30 s without any work, 5 minutes while it works, and 5 minutes for a
         // state that is being saved or loaded; LYNX itself ends it when it outlives that by a minute (LYNX_TEST_END_MS: idle,
         // working, saving, that minute, in ms, shorter here).
-        static bool processRuns (int pid)
-        {
-           #if JUCE_WINDOWS
-            const auto h = OpenProcess (SYNCHRONIZE, FALSE, (DWORD) pid);
-            if (h == nullptr)
-                return false;
-            const auto runs = WaitForSingleObject (h, 0) == WAIT_TIMEOUT;
-            CloseHandle (h);
-            return runs;
-           #else
-            ::waitpid ((pid_t) pid, nullptr, WNOHANG); // (it is this process's child: one that ended is only gone once it was asked for)
-            return ::kill ((pid_t) pid, 0) == 0;
-           #endif
-        }
-        static void endProcess (int pid) // (one this test started)
-        {
-           #if JUCE_WINDOWS
-            if (const auto h = OpenProcess (PROCESS_TERMINATE, FALSE, (DWORD) pid); h != nullptr)
-            {
-                TerminateProcess (h, 1);
-                CloseHandle (h);
-            }
-           #else
-            ::kill ((pid_t) pid, SIGKILL);
-           #endif
-        }
+        static bool processRuns (int pid) { return lynx::processRunsForTest (pid); }
+        static void endProcess (int pid) { lynx::endProcessForTest (pid); } // (one this test started)
         // the ms until the process is gone (-1: it still runs, and is ended here)
         static double goneAfter (int pid, int ms)
         {
@@ -1174,11 +1150,7 @@
             const auto p = lynx::createSandboxedPlugin (*type, 48000.0, 512, stateOf (0, 0, 0, 0.3), error);
             if (p == nullptr)
                 return;
-           #if JUCE_WINDOWS
-            const auto own = (int) GetCurrentProcessId();
-           #else
-            const auto own = (int) ::getpid();
-           #endif
+            const auto own = lynx::ownProcessIdForTest();
             const juce::File out (juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_HOST_PIDS", {}));
             const juce::TemporaryFile written (out);
             written.getFile().replaceWithText (juce::String (own) + " " + juce::String (lynx::sandboxedPluginProcessId (*p)));
