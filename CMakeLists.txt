@@ -513,6 +513,17 @@ target_compile_definitions(lynx_ysfx PUBLIC YSFX_API= PRIVATE LYNX_LICE_HOST_FON
 set_target_properties(lynx_ysfx PROPERTIES CXX_STANDARD 17 C_STANDARD 11 POSITION_INDEPENDENT_CODE ON
     C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden)
 target_compile_options(lynx_ysfx PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:-fsigned-char -w>)
+if(NOT MSVC)
+    # A script's display may pass any number: LICE's fixed point counts wrap around instead of being undefined (it checks each
+    # pixel after that). Only the drawing files: the sound's code keeps its flags.
+    set(YSFX_DRAWING ${YSFX_SOURCES})
+    list(FILTER YSFX_DRAWING INCLUDE REGEX "/lice/|/ysfx_api_gfx\\.cpp$")
+    set_source_files_properties(${YSFX_DRAWING} PROPERTIES COMPILE_OPTIONS -fwrapv)
+endif()
+if(LYNX_SANITIZE MATCHES "undefined" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    # EEL2 writes machine code at odd addresses and copies nothing from a null pointer by design; LICE turns floats into ints
+    target_compile_options(lynx_ysfx PRIVATE -fno-sanitize=alignment,nonnull-attribute,pointer-overflow,shift,float-cast-overflow)
+endif()
 find_package(Threads REQUIRED)
 target_link_libraries(lynx_ysfx PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 target_link_libraries(lynx_core PUBLIC lynx_ysfx)
@@ -650,7 +661,7 @@ endif()
 # normal builds); the readers that go through JUCE (MIDI files, .lynx projects, JUCE's audio formats) are with the app below.
 option(LYNX_BUILD_FUZZERS "Build the libFuzzer harnesses of the file readers (Clang; scripts/fuzz-readers.sh)" OFF)
 if(LYNX_BUILD_FUZZERS)
-    foreach(reader flp flpstate als containers flm dawproject otherprojects sf2 sfz audio jsfximage)
+    foreach(reader flp flpstate als containers flm dawproject otherprojects sf2 sfz audio jsfximage jsfxdraw)
         add_executable(fuzz_${reader} tests/fuzz/fuzz_${reader}.cpp)
         target_include_directories(fuzz_${reader} PRIVATE src)
         target_link_libraries(fuzz_${reader} PRIVATE lynx_core)

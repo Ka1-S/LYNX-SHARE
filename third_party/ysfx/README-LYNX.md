@@ -7,6 +7,7 @@ its submodule dr_libs at f13cbcfd. Licence: Apache-2.0 (`LICENSE`); the bundled 
 Kept: `include/`, `sources/`, `thirdparty/WDL/source/WDL` without `eel2/asm-nseel-x64-sse.asm` (the nasm original of
 `sources/eel2-gas`, used by MSVC builds only) and, of `swell/`, only the headers `swell.h`, `swell-types.h` and
 `swell-functions.h` (LICE uses their types), `dr_wav.h`, `dr_flac.h` of dr_libs and `stb_image.h`, `stb_image_write.h` of stb.
+`stb_image.h` is stb's own v2.34 instead of ysfx's v2.27, which wrote past its Huffman tables on a damaged JPEG.
 Left out: the JUCE plugin, the rest of SWELL, tests, tools, nlohmann json, clap-juce-extensions.
 
 Scripts' displays (@gfx, issue #568): LICE draws into memory, the same way on every system. Nothing of SWELL is compiled, so no
@@ -42,4 +43,7 @@ LYNX's changes (marked "LYNX" in the files):
     (`ysfx_lynx_set_font_host`: create, destroy, draw one character's mask). No static bitmap: two displays may draw on two threads.
   - `sources/ysfx_api_gfx_lice.hpp`, `sources/lice_stb/lice_stb_generic.hpp`: a script's pictures take at most 512 MB together,
     a file's at most 64 million pixels, read from its header first; a picture made much smaller gives its memory back.
+  - `sources/ysfx_api_gfx_lice.hpp`: the numbers of a drawing call are cleaned first (NaN is 0, at most 1,048,576 either way).
+  - `WDL/lice/lice.cpp`, `LICE_ScaledBlit`: a mirrored source rectangle past the picture's edge read the memory in front of the
+    picture. Both found by `tests/fuzz/fuzz_jsfxdraw.cpp`; the drawing files are compiled with `-fwrapv`.
   - `ysfx_lynx_set_panel_colour` (`gfx_getsyscol`), `ysfx_lynx_gfx_reads_keys` (whether the script asks for typed keys).

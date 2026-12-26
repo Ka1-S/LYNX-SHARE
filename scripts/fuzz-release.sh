@@ -16,7 +16,7 @@
 #     --out DIR     work folder (default build-fuzz-release): <reader>/corpus, <reader>/crashes, <reader>/replay.log,
 #                   <reader>/fuzz.log, summary.txt
 #     --no-build    use the harnesses already in $BUILD (CI builds them in an earlier step)
-#   readers: flp flpstate als containers flm dawproject otherprojects sf2 sfz audio jsfximage midi lynx juceaudio (default: every
+#   readers: flp flpstate als containers flm dawproject otherprojects sf2 sfz audio jsfximage jsfxdraw midi lynx juceaudio (default: every
 #   harness that was built)
 # env: as scripts/fuzz-readers.sh (CC, CXX, BUILD, JOBS, JUCE); QUIETWAIT=<script> waits before each reader (this PC:
 #      /mnt/e/lynx-work/coord-scripts/quietwait.sh); MIN_FREE_GB (default 6) waits for that much free memory.
@@ -40,7 +40,7 @@ BUILD="${BUILD:-build-fuzz}"; export BUILD
 if [[ $build == 1 ]]; then
     scripts/fuzz-readers.sh build || { echo "fuzz-release: the harnesses did not build" >&2; exit 2; }
 fi
-all=(flp flpstate als containers flm dawproject otherprojects sf2 sfz audio jsfximage midi lynx juceaudio)
+all=(flp flpstate als containers flm dawproject otherprojects sf2 sfz audio jsfximage jsfxdraw midi lynx juceaudio)
 if [[ ${#readers[@]} -eq 0 ]]; then
     for r in "${all[@]}"; do [[ -x "$BUILD/fuzz_$r" ]] && readers+=("$r"); done
 fi

@@ -404,7 +404,7 @@ Branch `jsfx_190pj` (off `wip/rollup031`). What the design above asked for stage
 | Its text: JUCE's fonts behind `gfx_setfont` | `src/ui/JsfxFonts.h/.cpp` |
 | "Display" and "Sliders" in the plugin window, the line under the header | `src/ui/JsfxPanel.cpp` |
 | Compiling @gfx, sliders moved from the display, the file policy per instance | `src/engine/JsfxFormat.cpp` |
-| Tests: LYNX's own scripts, pixel by pixel; the pictures' readers | `src/ui/JsfxDisplayTest.cpp` (in `--selftest` and `--jsfxtest <folder>`), `tests/fuzz/fuzz_jsfximage.cpp` |
+| Tests: LYNX's own scripts, pixel by pixel; the pictures' readers | `src/ui/JsfxDisplayTest.cpp` (in `--selftest` and `--jsfxtest <folder>`), `tests/fuzz/fuzz_jsfximage.cpp`; drawing calls with any numbers: `tests/fuzz/fuzz_jsfxdraw.cpp` |
 
 This replaces §5.6, which planned a timer on the message thread and SWELL.
 

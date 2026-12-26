@@ -22664,7 +22664,10 @@ private:
             if (p->acceptsMidi() && p->getTotalNumInputChannels() == 0)
                 instrument = std::make_unique<lynx::PluginInstrument> (std::move (p), 512);
             else
+            {
                 effect = std::move (p);
+                effect->setRateAndBufferSizeDetails (48000.0, 512); // (as PluginHost does: how long a block waits follows it)
+            }
         }
         void noteOn()
         {
@@ -22777,6 +22780,8 @@ private:
                 {
                     // the plugin's own window, opened by the child process (4 s on screen); the child must stay responsive
                     std::unique_ptr<juce::AudioProcessorEditor> editor (proxy.createEditorIfNeeded());
+                    editor->addToDesktop (0); // (the child's window follows its stand-in here: not shown, there is none; round 193a)
+                    editor->setVisible (true);
                     juce::Thread::sleep (4000);
                     juce::MemoryBlock state;
                     const auto t0 = juce::Time::getMillisecondCounterHiRes();

@@ -1329,7 +1329,9 @@ void LICE_ScaledBlit(LICE_IBitmap *dest, LICE_IBitmap *src,
   {
     if (ficurx < 0) // increase dstx, decrease dstw
     {
-      int n = (int)((fidx-1-ficurx)/fidx);
+      const double nd = (fidx-1-ficurx)/fidx;
+      if (nd >= dstw) return; // LYNX: nothing left (and no overflow)
+      int n = (int)nd;
       dstw-=n;
       dstx+=n;
       ficurx+=fidx*n;
@@ -1349,7 +1351,9 @@ void LICE_ScaledBlit(LICE_IBitmap *dest, LICE_IBitmap *src,
   {
     if (ficury < 0) // increase dsty, decrease dsth
     {
-      int n = (int) ((fidy-1-ficury)/fidy);
+      const double nd = (fidy-1-ficury)/fidy;
+      if (nd >= dsth) return; // LYNX: nothing left (and no overflow)
+      int n = (int)nd;
       dsth-=n;
       dsty+=n;
       ficury+=fidy*n;
@@ -1373,8 +1377,13 @@ void LICE_ScaledBlit(LICE_IBitmap *dest, LICE_IBitmap *src,
   LICE_pixel_chan *pdest = (LICE_pixel_chan *)dest->getBits();
   if (!psrc || !pdest) return;
 
-  const int srcoffs_x = (int)((ficurx + (fidx<0 ? fidx*dstw : 0))*(1.0/65536.0));
-  const int srcoffs_y = (int)((ficury + (fidy<0 ? fidy*dsth : 0))*(1.0/65536.0));
+  // LYNX: never before the picture's first row or column: a mirrored source rectangle that runs past the edge gave a
+  // negative offset, and the pixels before the picture's memory then passed the clip check (which is relative to it)
+  const double srcoffs_xd = (ficurx + (fidx<0 ? fidx*dstw : 0))*(1.0/65536.0);
+  const double srcoffs_yd = (ficury + (fidy<0 ? fidy*dsth : 0))*(1.0/65536.0);
+  if (!(srcoffs_xd < clip_r) || !(srcoffs_yd < clip_b)) return;
+  const int srcoffs_x = srcoffs_xd > 0.0 ? (int)srcoffs_xd : 0;
+  const int srcoffs_y = srcoffs_yd > 0.0 ? (int)srcoffs_yd : 0;
 
   if (src->isFlipped())
   {

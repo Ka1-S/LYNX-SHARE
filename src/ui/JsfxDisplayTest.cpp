@@ -110,6 +110,16 @@ const char* greedyScript = R"(desc:LYNX test - pictures without end
 );
 )";
 
+// Mirrored sources that run past the picture's edges, drawn enlarged: only the picture's own rows and columns appear
+const char* mirrorScript = R"(desc:LYNX test - mirrored pictures
+@gfx 200 100
+gfx_setimgdim(1, 16, 16);
+gfx_dest = 1; gfx_set(0, 1, 0); gfx_rect(0, 0, 16, 16);
+gfx_dest = -1; gfx_set(1, 0, 0); gfx_rect(0, 0, gfx_w, gfx_h);
+gfx_blit(1, 1, 0, 0, 8, 16, -40, 0, 0, 32, 80);
+gfx_blit(1, 1, 0, 8, 0, -40, 16, 100, 0, 80, 32);
+)";
+
 // @gfx that waits for a file
 const char* waitingScript = R"(desc:LYNX test - waiting display
 @sample
@@ -331,6 +341,20 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
         require (w == 700 && t.until ([&] { const auto p = t.display->picture(); return p.getWidth() == w && p.getHeight() == h && alike (p.getPixelAt (5, h - 5), green); }), "a larger window");
     }
 
+    // 6b. a mirrored source past the picture's edge: nothing from in front of the picture's memory
+    {
+        auto s = load (temp.getChildFile ("lynx_test_mirror.jsfx"), mirrorScript);
+        s.open();
+        require (s.frames (2), "the mirrored pictures draw nothing");
+        const auto image = s.display->picture();
+        require (alike (image.getPixelAt (10, 5), green) && alike (image.getPixelAt (105, 10), green), "a mirrored picture is not drawn");
+        auto strays = 0;
+        for (int i = 20; i < 80; ++i)
+            for (int k = 0; k < 32; ++k)
+                strays += (alike (image.getPixelAt (k, i), red) ? 0 : 1) + (alike (image.getPixelAt (100 + i, k), red) ? 0 : 1);
+        require (strays == 0, juce::String (strays) + " pixels from outside a mirrored picture");
+    }
+
     // 7. a display that never ends: stopped, the sound untouched, nothing locked
     {
         const auto file = temp.getChildFile ("lynx_test_endless.jsfx");
@@ -413,11 +437,14 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
         require (s.process (0.0f) == 0.25f, "the sound beside a waiting display");
         juce::MemoryBlock state;
         s.plugin->getStateInformation (state);
-        s.open(); // (again, while the first one still waits)
+        s.open(); // (again, while the first one still waits: its thread waits for that one, or has not begun yet)
+        const auto shortly = juce::Time::getMillisecondCounter() + 100;
+        s.until ([&] { return juce::Time::getMillisecondCounter() > shortly; });
         s.close();
         s.plugin = nullptr;
         const auto all = juce::Time::getMillisecondCounterHiRes() - before;
-        require (JsfxDisplay::leftBehind() == 2, juce::String (JsfxDisplay::leftBehind()) + " threads left behind, not 2");
+        const auto left = JsfxDisplay::leftBehind();
+        require (left == 1 || left == 2, juce::String (left) + " threads left behind");
         require (closing < 4000.0 && all < 8000.0, "closing a waiting display took " + juce::String (closing, 0) + " / " + juce::String (all, 0) + " ms");
         notes.add ("a waiting one closed in " + juce::String (closing, 0) + " ms");
         go.signal();
