@@ -5,6 +5,7 @@
 //                                                          (or all of them): scripts/state-damage.sh reads them all
 //   fuzz_seeds sf2 <out dir>                              small generated SoundFonts (layers, loops, exclusive classes)
 #include "core/Effects.h"
+#include "core/FlEffects.h"
 #include "core/FlpExport.h"
 #include "core/Instruments.h"
 #include "core/NativeEngines.h"
@@ -68,6 +69,45 @@ std::vector<Named> ownStates()
         if (const auto c = natives::makeChannel (e.kind, none); c && ! c->pluginState.empty())
             if (const auto name = flpexport::flGeneratorName (*c); ! name.empty())
                 out.push_back ({ 2, name, c->pluginState.vec() });
+    // effects LYNX reads and has no writer for: for each version word the smallest state of zeros the reader takes (three
+    // sizes at most)
+    std::set<std::string> written;
+    for (const auto& s : out)
+        written.insert (s.name);
+    for (const char* name : { "Control Surface", "Distructor", "EQUO", "Edison", "Effector", "Frequency Splitter", "Fruity Convolver", "Fruity Delay Bank",
+                              "Fruity Envelope Controller", "Fruity Formula Controller", "Fruity Keyboard Controller", "Fruity Love Philter", "Fruity Mute 2",
+                              "Fruity Parametric EQ 2", "Fruity Peak Controller", "Fruity Scratcher", "Fruity Vocoder", "Fruity X-Y Controller",
+                              "Fruity X-Y-Z Controller", "Gross Beat", "Hardcore", "Maximus", "Multiband Delay", "Newtone", "Pitcher", "Soundgoodizer",
+                              "Transmitter", "Transporter", "Vocodex", "Wave Candy", "Wave Traveller" })
+    {
+        std::set<std::size_t> sizes;
+        const auto takes = [&] (const std::vector<std::uint8_t>& d) {
+            try
+            {
+                return effectFromFl (name, d, 120.0).has_value();
+            }
+            catch (const std::exception&)
+            {
+                return false;
+            }
+        };
+        for (int version = 0; version <= 12 && sizes.size() < 3 && ! written.count (name); ++version)
+            for (std::size_t n = 8; n <= 800; ++n)
+            {
+                std::vector<std::uint8_t> d (n, 0);
+                d[0] = (std::uint8_t) version;
+                if (! takes (d))
+                    continue;
+                if (d.size() % 4 != 0) // (whole words, where the reader takes those too)
+                    if (auto whole = d; whole.resize ((n + 3) / 4 * 4), takes (whole))
+                        d = whole;
+                if (sizes.insert (d.size()).second)
+                    out.push_back ({ 1, name, d });
+                break;
+            }
+        if (sizes.empty() && ! written.count (name))
+            std::fprintf (stderr, "fuzz_seeds: no state of zeros for %s\n", name);
+    }
     return out;
 }
 } // namespace

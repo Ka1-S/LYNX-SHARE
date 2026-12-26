@@ -11,7 +11,11 @@ cd "$(dirname "$0")/.." || exit 2
 bin="$(realpath "${1:?usage: state-damage.sh <fuzz build> <work folder>}")"; mkdir -p "${2:?work folder}/damaged"; work="$(realpath "$2")"
 "$bin/fuzz_seeds" damaged "$work/damaged" > "$work/plugins.txt" || { echo "state-damage: fuzz_seeds failed"; exit 2; }
 export ASAN_OPTIONS="detect_leaks=0:symbolize=1" UBSAN_OPTIONS="halt_on_error=0:print_stacktrace=0:suppressions=$PWD/tests/fuzz/ubsan.supp"
-find "$work/damaged" -type f -print0 | LC_ALL=C sort -z | xargs -0 -n 2000 -P "$(nproc)" "$bin/fuzz_flpstate" -timeout=60 > "$work/run.log" 2>&1; rc=$?
+export RUN_LOGS="$work/logs"; mkdir -p "$RUN_LOGS" # (a log per process: together in one, lines ran into each other)
+# shellcheck disable=SC2016 # (the inner shell expands them)
+find "$work/damaged" -type f -print0 | LC_ALL=C sort -z | \
+    xargs -0 -n 2000 -P "$(nproc)" bash -c 'exec "$0" -timeout=60 "$@" > "$RUN_LOGS/$$.log" 2>&1' "$bin/fuzz_flpstate"; rc=$?
+cat "$RUN_LOGS"/*.log > "$work/run.log"
 grep -aoE "[A-Za-z0-9_/.]+\.(cpp|h|c|inc):[0-9]+:[0-9]+: runtime error: .*" "$work/run.log" \
     | sed -E 's#^.*/(src|third_party)/#\1/#; s/: runtime error: /\t/' | awk -F'\t' '!seen[$1]++ { print $1 "\t" $2 }' | LC_ALL=C sort > "$work/reports.tsv"
 grep -aE "ERROR: (Address|lib)|SUMMARY: " "$work/run.log" | sort | uniq -c | head -20

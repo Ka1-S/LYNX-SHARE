@@ -9,7 +9,7 @@ sudo sysctl -w vm.mmap_rnd_bits=28 > /dev/null || true
 BUILD="$tmp/fuzz" JOBS=4 CMAKE_ARGS=-DLYNX_BUILD_APP=OFF scripts/fuzz-readers.sh build > "$OUT/fuzz-build.log" 2>&1 || { tail -30 "$OUT/fuzz-build.log"; exit 2; }
 scripts/state-damage.sh "$tmp/fuzz" "$tmp/damage" || bad=1
 cp "$tmp/damage/reports.tsv" "$tmp/damage/plugins.txt" "$OUT/"; tail -c 200000 "$tmp/damage/run.log" > "$OUT/damage-run-end.log"
-mkdir -p "$OUT/seeds" && "$tmp/fuzz/fuzz_seeds" flpstate "$OUT/seeds"
+mkdir -p "$OUT/seeds" && "$tmp/fuzz/fuzz_seeds" flpstate "$OUT/seeds" # (names on stderr: effects without a state)
 
 git fetch -q --depth 1 origin "$base" && git worktree add -q --detach "$tmp/base" FETCH_HEAD || exit 2
 git worktree add -q --detach "$tmp/head" HEAD || exit 2
