@@ -114,7 +114,11 @@
             engine.setSong (std::move (song));
             const auto dispatch = [&engine] {
                 engine.dispatchPendingMessages();
+               #if JUCE_MAC
+                lynx::macpump::deliverQueued();
+               #else
                 for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+               #endif
                 engine.dispatchPendingMessages();
             };
             dispatch();
