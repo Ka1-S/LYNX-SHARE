@@ -2242,6 +2242,35 @@ public:
     }
     std::unordered_map<std::uint64_t, float> fitCache;
 
+    std::vector<juce::Font> fontsBefore; // (round 192b, see paintLayout: one for each item, from the last whole paint)
+    const void* fontsBeforeLayout = nullptr;
+    float fontsBeforeFactor = 0.0f;
+
+    // round 192b: whether the light around the item's lit button (skin::button: a circle of 3/4 of its longer side) reaches
+    // what is painted now. Without it a repaint beside a lit button cut its light off in a straight edge.
+    bool litGlowShows (juce::Graphics& g, const plugui::LayoutItem& item, juce::Rectangle<float> r, float f)
+    {
+        const auto glowOf = [] (juce::Rectangle<float> cell) {
+            const auto side = juce::jmax (cell.getWidth(), cell.getHeight()) * 1.5f;
+            return juce::Rectangle<float> (side, side).withCentre (cell.getCentre()).getSmallestIntegerContainer();
+        };
+        const auto tabs = item.type == plugui::Item::tabs, radio = item.type == plugui::Item::radio;
+        if (! tabs && ! radio && ! (item.type == plugui::Item::toggle && (item.style & plugui::boxed) != 0))
+            return false;
+        if (! g.clipRegionIntersects (r.expanded (juce::jmax (r.getWidth(), r.getHeight())).getSmallestIntegerContainer()))
+            return false; // (far away: no need to know which one is lit)
+        auto* k = knobFor (item.param);
+        if (! tabs && ! radio)
+            return k != nullptr && normalised (*k) >= 0.5f && g.clipRegionIntersects (glowOf (r.reduced (3.0f * f)));
+        const auto pages = tabs && (item.style & plugui::pageTabs) != 0;
+        if (! pages && k == nullptr)
+            return false;
+        const auto count = (int) plugui::optionLabels (item).size();
+        const auto lit = pages ? page : plugui::optionAt (item, normalised (*k));
+        return lit >= 0 && lit < count
+            && g.clipRegionIntersects (glowOf (tabs ? tabCell (item, lit, count).reduced (1.5f * f, 2.0f * f) : optionCell (item, lit, count).reduced (3.0f * f)));
+    }
+
     void paintLayout (juce::Graphics& g)
     {
         ++paintSerial; // (round 190zy-A: roomyCaption reads which items show once per paint)
@@ -2267,15 +2296,30 @@ public:
                 g.setFont (captionFont); // (the items after it draw with the caption's font, as before)
         };
 
+        // round 192b: some items draw with the font the item before them left (the radios' options). A partial repaint skips
+        // items, so their text changed its size beside a dragged knob: it uses the fonts the last whole paint had
+        const auto wholePaint = g.getClipBounds().contains (getLocalBounds());
+        if (wholePaint)
+        {
+            fontsBefore.assign (layout->items.size(), g.getCurrentFont());
+            fontsBeforeLayout = layout;
+            fontsBeforeFactor = f;
+        }
+        const auto fontsKnown = ! wholePaint && fontsBeforeLayout == layout && fontsBeforeFactor == f && fontsBefore.size() == layout->items.size();
         for (const auto& item : layout->items)
         {
             if (! conditionHolds (item))
                 continue;
             const auto r = layoutRect (item);
+            const auto place = (std::size_t) (&item - layout->items.data());
+            if (wholePaint)
+                fontsBefore[place] = g.getCurrentFont();
             // round 170j: a partial repaint (the art's petals) draws only the items it touches (captions may hang
-            // up to ~26 units past an item's sides)
-            if (! g.clipRegionIntersects (r.expanded (32.0f * f, 8.0f * f).getSmallestIntegerContainer()))
+            // up to ~26 units past an item's sides; round 192b: a lit button's light reaches further)
+            if (! g.clipRegionIntersects (r.expanded (32.0f * f, 8.0f * f).getSmallestIntegerContainer()) && ! litGlowShows (g, item, r, f))
                 continue;
+            if (fontsKnown)
+                g.setFont (fontsBefore[place]);
             const auto dimmed = (item.style & plugui::dim) != 0;
             auto* k = knobFor (item.param);
             switch (item.type)
