@@ -38,14 +38,17 @@
         const juce::ScopeGuard lookBack { [lookBefore] { juce::LookAndFeel::setDefaultLookAndFeel (lookBefore); } };
         const juce::ScopedValueSetter<bool> showing (ui::showingForShots(), true);
         const juce::ModifierKeys left (juce::ModifierKeys::leftButtonModifier);
-        const auto pump = [left] (AudioEngine& e, int ms, bool held = false) {
+        const auto pump = [] (AudioEngine& e, int ms, bool held = false) {
+            std::optional<SlowHost191p::HeldButton> button;
+            if (held)
+                button.emplace();
             for (const auto start = juce::Time::getMillisecondCounter(); juce::Time::getMillisecondCounter() - start < (juce::uint32) ms;)
             {
                 e.dispatchPendingMessages();
                 for (int i = 0; i < 256; ++i)
                 {
-                    if (held)
-                        juce::ModifierKeys::currentModifiers = left; // (LYNX asks now and then whether the button is still down)
+                    if (button)
+                        button->hold(); // (LYNX asks now and then whether the button is still down)
                     if (! juce::detail::dispatchNextMessageOnSystemQueue (true))
                         break;
                 }
@@ -302,6 +305,7 @@
             const juce::ScopeGuard rowsBack { [rowsBefore] { mixerrows::shown = rowsBefore; } };
             const auto follows = [&] (const juce::String& name, SlowHost191p::Screen& screen, bool rows, bool ranges = false) {
                 const auto before = anew (screen);
+                const auto published = engine.getPublishCount();
                 // (as the Mixer's fader and pan knob do at each mouse move: only levels, no change of the song until the release)
                 for (int i = 1; i <= 5; ++i)
                 {
@@ -318,6 +322,8 @@
                     pump (engine, 30, true);
                 }
                 pump (engine, 150, true);
+                // (a publish paints everything: then the lines below would say nothing)
+                check ("J " + name + ": nothing is published during the drag", engine.getPublishCount() == published, juce::String ((juce::int64) (engine.getPublishCount() - published)));
                 const auto shown = screen.shown(), right = anew (screen), again = anew (screen);
                 const auto moved = screen.different (before, right, screen.kept, screen.kept.getLocalBounds()), own = screen.different (right, again, screen.kept, screen.kept.getLocalBounds()),
                            stale = screen.different (shown, right, screen.kept, screen.kept.getLocalBounds());

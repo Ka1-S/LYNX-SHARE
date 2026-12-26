@@ -1018,6 +1018,27 @@
         // ---- F: a knob turns while it is dragged ---------------------------------------------------------------------
         // A window whose content is kept as a picture, as the system keeps a window: only what a component asked to repaint is
         // painted anew. (The kept picture is `kept`'s, a child: painting a component itself never uses its own picture)
+        // The left button is down for whoever asks, also in real time. Without the second part a timer that asks the X server
+        // (no real button is down there) put "no button" into currentModifiers, and the engine, which publishes a drag's
+        // levels at the release, published them in the middle of the drag: the whole window was painted anew and a check
+        // saw nothing stand still (round 192b)
+        struct HeldButton
+        {
+            struct Peer : juce::ComponentPeer
+            {
+                using juce::ComponentPeer::getNativeRealtimeModifiers; // (protected there)
+            };
+            HeldButton() { hold(); }
+            ~HeldButton() { Peer::getNativeRealtimeModifiers = before; }
+            // (again before each message: a window opened meanwhile puts the platform's own question back)
+            void hold() const
+            {
+                juce::ModifierKeys::currentModifiers = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
+                Peer::getNativeRealtimeModifiers = [] { return juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier); };
+            }
+            const std::function<juce::ModifierKeys()> before = Peer::getNativeRealtimeModifiers;
+        };
+
         struct Screen final : juce::Component
         {
             Screen (juce::Component& content, juce::Rectangle<int> size) : kept (content)

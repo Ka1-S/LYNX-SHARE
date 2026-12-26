@@ -83,9 +83,12 @@
         void pump (int ms, bool held = false, bool playing = true)
         {
             // (`held`: LYNX asks the modifiers now and then whether the button is still down; no real button is)
-            const auto hold = [held] {
-                if (held)
-                    juce::ModifierKeys::currentModifiers = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
+            std::optional<SlowHost191p::HeldButton> button;
+            if (held)
+                button.emplace();
+            const auto hold = [&button] {
+                if (button)
+                    button->hold();
             };
             for (const auto start = juce::Time::getMillisecondCounter(); juce::Time::getMillisecondCounter() - start < (juce::uint32) ms;)
             {
