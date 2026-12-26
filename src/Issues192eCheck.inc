@@ -434,6 +434,200 @@
             Xm190Kit::closeModals();
         }
 
+        // ===== #277 and #291: an audio clip zoomed in to its samples, and stretched around the song position =================
+        {
+            const auto stretchWas = EditorGlobals::get().stretchOnResize;
+            const auto gripWas = stretchgrip::patternOn;
+            const auto wav = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lynx-issues192e-sine.wav");
+            wav.deleteFile();
+            {
+                juce::WavAudioFormat format;
+                std::unique_ptr<juce::AudioFormatWriter> writer (format.createWriterFor (new juce::FileOutputStream (wav), 48000.0, 1, 24, {}, 0));
+                juce::AudioBuffer<float> buffer (1, 48000 * 8);
+                for (int i = 0; i < buffer.getNumSamples(); ++i)
+                    buffer.setSample (0, i, 0.5f * std::sin (2.0f * juce::MathConstants<float>::pi * 440.0f * (float) i / 48000.0f));
+                if (writer != nullptr)
+                    writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
+            }
+            AudioEngine offline (false);
+            const auto setClip = [&offline, &wav] (std::int64_t start, std::int64_t length) {
+                auto song = Song::makeDefault();
+                song.mode = PlayMode::song;
+                song.bpm = 120.0;
+                ChannelDef audio;
+                audio.name = "Sine";
+                audio.instrument = InstrumentKind::audioClip;
+                audio.samplePath = wav.getFullPathName().toStdString();
+                song.channels.push_back (audio);
+                Clip c;
+                c.kind = ClipKind::audio;
+                c.channel = (int) song.channels.size() - 1;
+                c.track = 1;
+                c.start = start;
+                c.length = length;
+                song.playlist = { c };
+                offline.setSong (song);
+            };
+            setClip (4 * ppq, 16 * ppq);
+            MainComponent ui (offline, false);
+            ui.setSize (1400, 800);
+            ui.setLayoutStyle (layoutstyle::Style::pattern);
+            ui.showPanelsForSnapshot ({ workspace::Panel::playlist });
+            Xm190Kit::settle (40);
+            Xm190Kit::closeModals();
+            auto& pl = ui.getPlaylistForSnapshot();
+            const auto path = wav.getFullPathName();
+            offline.getSampleLibrary().load (path);
+            const auto ready = [&] { return ui::WaveformCache::getInstance()->find (path, [&] { return offline.getSampleLibrary().findLoaded (path); }) != nullptr; };
+            for (int i = 0; i < 100 && ! ready(); ++i)
+                Xm190Kit::settle (50);
+            kit.check ("#277 the sine's waveform is ready", ready());
+
+            // ---- #277: the middle line over the samples
+            {
+                const auto picture = [&] (int law, double perBar, double scroll) { // 0 as in FL, 1 soft, 2 off
+                    workflowextras::setExtra ("playlist.softMiddleLine", law == 1);
+                    workflowextras::readUiOption ("hideMiddleLine", law == 2);
+                    pl.setViewForSnapshot (perBar, 0, 0);
+                    pl.setScrollTickForSnapshot (scroll);
+                    pl.refreshViewOptions();
+                    const auto body = pl.clipBoundsForSnapshot (0).withTrimmedTop (14).reduced (0, 3).getIntersection (pl.gridAreaForHints()).reduced (4, 0);
+                    return pl.createComponentSnapshot (body, true, 1.0f).convertedToFormat (juce::Image::ARGB);
+                };
+                const auto light = [] (const juce::Image& i, int x, int y) { return i.getPixelAt (x, y).getPerceivedBrightness(); };
+                const auto deep = maxPixelsPerTick * (double) offline.getSong().barTicks();
+                const auto fl = picture (0, deep, 6.0 * ppq), soft = picture (1, deep, 6.0 * ppq), off = picture (2, deep, 6.0 * ppq);
+                int row = -1, most = 0;
+                for (int y = 0; y < fl.getHeight(); ++y)
+                {
+                    int n = 0;
+                    for (int x = 0; x < fl.getWidth(); ++x)
+                        n += std::abs (light (fl, x, y) - light (off, x, y)) > 0.05f ? 1 : 0;
+                    if (n > most)
+                        most = n, row = y;
+                }
+                kit.check ("#277 As in FL draws the line, Off does not", row >= 0 && most > fl.getWidth() / 2, "row " + juce::String (row) + ", " + juce::String (most) + " px of " + juce::String (fl.getWidth()));
+                double line = 0.0, faint = 0.0, wave = 0.0;
+                if (row >= 0)
+                    for (int x = 0; x < fl.getWidth(); ++x)
+                    {
+                        // (away from the wave, where only the line is on that row)
+                        if (std::abs (light (off, x, row) - light (off, x, juce::jmax (0, row - 1))) < 0.01f && std::abs (light (off, x, row) - light (off, x, juce::jmin (fl.getHeight() - 1, row + 1))) < 0.01f)
+                        {
+                            line += std::abs (light (fl, x, row) - light (off, x, row));
+                            faint += std::abs (light (soft, x, row) - light (off, x, row));
+                        }
+                        for (int y = 0; y < fl.getHeight(); ++y)
+                            if (std::abs (y - row) > 2)
+                                wave += std::abs (light (soft, x, y) - light (fl, x, y));
+                    }
+                kit.check ("#277 Soft: the line at about a third of FL's", line > 0.0 && faint / line > 0.25 && faint / line < 0.45, juce::String (line > 0.0 ? faint / line : 0.0, 3));
+                kit.check ("#277 Soft: the samples' own line is stronger", wave > 1.0, juce::String (wave, 2));
+                // zoomed out, Soft is FL's picture to the pixel
+                const auto flWide = picture (0, 96.0, 0.0), softWide = picture (1, 96.0, 0.0);
+                auto same = flWide.getBounds() == softWide.getBounds();
+                for (int y = 0; same && y < flWide.getHeight(); ++y)
+                    for (int x = 0; same && x < flWide.getWidth(); ++x)
+                        same = flWide.getPixelAt (x, y) == softWide.getPixelAt (x, y);
+                kit.check ("#277 zoomed out, Soft and As in FL are the same picture", same);
+                for (const auto law : { 0, 1, 2 })
+                {
+                    picture (law, deep, 6.0 * ppq);
+                    kit.snap (ui, {}, "277-line-" + juce::String (law == 0 ? "fl" : law == 1 ? "soft" : "off"));
+                }
+                workflowextras::readUiOption ("hideMiddleLine", false);
+                workflowextras::setExtra ("playlist.softMiddleLine", true);
+            }
+
+            // ---- #291: with "Stretch from the song position" the audio under the pin stays, the clip stretches around it
+            {
+                const auto left = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
+                const auto clip = [&offline] { return offline.getSong().playlist[0]; };
+                // which tick of the unstretched audio plays at song tick `tick`
+                const auto audioAt = [&clip] (double tick) {
+                    const auto c = clip();
+                    return ((double) c.offset + (double) c.offsetFraction + tick - (double) c.start);
+                };
+                const auto fresh = [&] (double start, double length, double position) {
+                    setClip ((std::int64_t) std::llround (start * ppq), (std::int64_t) std::llround (length * ppq));
+                    EditorGlobals::get().stretchOnResize = true;
+                    stretchgrip::patternOn = true;
+                    pl.setViewForSnapshot (200.0, 0, 0);
+                    pl.setScrollTickForSnapshot (0.0);
+                    pl.setPlayheadForSnapshot (position * ppq);
+                    Xm190Kit::settle (20);
+                };
+                const auto at = [&pl] (double beat) { return juce::Point<int> ((int) std::lround (pl.xOfTickForSnapshot (beat * ppq)), (int) pl.gripBandForSnapshot (0).getCentreY()); };
+                const auto dragBeat = [&] (double from, double to) {
+                    const auto a = at (from), b = at (to);
+                    pl.mouseDown (Xm190Kit::event (pl, a, left));
+                    pl.mouseDrag (Xm190Kit::event (pl, b, left));
+                    pl.mouseUp (Xm190Kit::event (pl, b, left));
+                    Xm190Kit::settle (20);
+                };
+                const auto told = [&clip] { return "start " + juce::String ((double) clip().start / ppq, 4) + ", length " + juce::String ((double) clip().length / ppq, 4); };
+                const auto held = [&] (double position, double audioBefore, double ratio) { return std::abs (audioAt (position * ppq) / ratio - audioBefore * ppq) < 0.01; };
+
+                fresh (4, 16, 12);
+                dragBeat (16, 15);
+                kit.check ("#291 off: the start stays (as before)", clip().start == 4 * ppq && clip().length < 16 * ppq, told());
+
+                pl.runAction ("playlist.stretchFromPosition");
+                fresh (4, 16, 12);
+                kit.snap (ui, {}, "291-pin");
+                kit.check ("#291 the pin's hint says what it does",
+                           pl.hintAt (at (12.0)).text.contains (tr ("Pin at the song position: the audio here stays while you stretch the clip on either side; move the song position to move the pin")), pl.hintAt (at (12.0)).text);
+                dragBeat (16, 15);
+                kit.check ("#291 pin at beat 12, beat 16 dropped on 15: from 6 to 18", clip().start == 6 * ppq && clip().length == 12 * ppq, told());
+                kit.check ("#291 the audio at the pin stays", held (12.0, 8.0, 0.75), juce::String (audioAt (12.0 * ppq) / ppq, 4));
+                kit.snap (ui, {}, "291-pin-dragged");
+                fresh (4, 16, 12);
+                dragBeat (8, 9);
+                kit.check ("#291 the same from the pin's left side: beat 8 dropped on 9", clip().start == 6 * ppq && clip().length == 12 * ppq, told());
+
+                fresh (4, 16, 12);
+                juce::MouseWheelDetails up {};
+                up.deltaY = 0.2f;
+                for (const auto beat : { 16.0, 8.0 })
+                {
+                    fresh (4, 16, 12);
+                    pl.mouseWheelMove (Xm190Kit::event (pl, at (beat), {}), up);
+                    const auto ratio = (double) clip().stretch;
+                    kit.check ("#291 the wheel at beat " + juce::String ((int) beat) + ": longer on both sides of the pin", clip().start < 4 * ppq && clip().start + clip().length > 20 * ppq && held (12.0, 8.0, ratio), told());
+                }
+                fresh (4, 16, 12);
+                pl.selectClipsForSnapshot ({ 0 });
+                pl.runAction ("playlist.stretchShorter");
+                kit.check ("#291 the key: shorter on both sides of the pin", clip().start > 4 * ppq && clip().start + clip().length < 20 * ppq && held (12.0, 8.0, (double) clip().stretch), told());
+
+                // longer than the room before the pin: the song starts at 0, the audio before it is cut, the pin still holds
+                fresh (1, 8, 4);
+                dragBeat (6, 8);
+                kit.check ("#291 no room on the left: cut at the song's start, the end where it belongs", clip().start == 0 && clip().length == 14 * ppq && held (4.0, 3.0, 2.0), told());
+
+                fresh (4, 16, 2);
+                dragBeat (16, 15);
+                kit.check ("#291 the song position outside the clip: from its start", clip().start == 4 * ppq && clip().length < 16 * ppq, told());
+
+                // where the switch is found
+                auto menu = false;
+                for (auto* child : pl.getChildren())
+                    if (auto* b = dynamic_cast<IconButton*> (child); b != nullptr && ui::quickTipOf (*b).upToFirstOccurrenceOf ("\t", false, false) == tr ("Stretch audio when resizing audio clips"))
+                        menu = b->onRightClick != nullptr;
+                kit.check ("#291 STRETCH has a right-click menu", menu);
+                auto found = false;
+                for (const auto& item : ui.paletteItemsForCheck())
+                    found = found || (juce::String (item.entry.also).contains ("anchor") && juce::String (item.entry.also).contains ("pin") && juce::String (item.entry.english).containsIgnoreCase ("stretch"));
+                kit.check ("#291 the search field finds it under anchor and pin", found);
+                if (juce::String (workflowextras::uiOptionsText()).contains ("stretchFromPosition=1"))
+                    pl.runAction ("playlist.stretchFromPosition");
+            }
+            EditorGlobals::get().stretchOnResize = stretchWas;
+            stretchgrip::patternOn = gripWas;
+            Xm190Kit::closeModals();
+            wav.deleteFile();
+        }
+
         // ===== the Playlist's toolbar keeps clear of its window's buttons, in every layout (item 12) ========================
         // (widths as LYNX lays them out: 800 px at 200 % is 400, 1600 px at 100 % is 1600)
         for (const auto style : { layoutstyle::Style::pattern, layoutstyle::Style::simple, layoutstyle::Style::clipLaunch })
