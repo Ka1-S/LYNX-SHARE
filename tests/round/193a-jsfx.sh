@@ -11,9 +11,10 @@ run head "$APP"
 grep -q '^jsfx190pj=OK' "$OUT/head/report.txt"
 rc=$?
 
-# LYNX quits while a closed display still waits for a file: for ever (0), or waking up at any moment of the quit
+# LYNX quits while a closed display still waits for a file: for ever (0), or waking up at any moment of the quit (the window
+# waits 250 ms for the frame, the process is gone some 60 ms later)
 quit=0
-for ms in 0 $(seq 1900 50 3400); do
+for ms in 0 0 $(seq 200 2 420); do
     mkdir -p "$OUT/quit"; from=$(date +%s%N)
     LYNX_JSFX_QUIT_MS=$ms timeout 60 "$APP" --jsfxtest "$OUT/quit" > "$OUT/quit/log.txt" 2>&1; code=$?
     echo "quit $ms: exit $code after $(( ($(date +%s%N) - from) / 1000000 )) ms, $(cat "$OUT/quit/report.txt" 2> /dev/null)" | tee -a "$OUT/summary.txt"
