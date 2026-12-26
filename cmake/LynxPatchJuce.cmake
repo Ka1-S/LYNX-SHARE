@@ -675,6 +675,11 @@
 #    most): the request is already on its way, and the component only ever follows what X reports. Top-level windows only.
 #    LYNX_FIX640=0 turns it off (A/B).
 
+# 671. (round 192f; Korean names stayed blank on Linux) Every platform, juce_graphics/fonts/juce_Font.cpp: when the system's fallback
+#    has none of a text's characters, JUCE drew nothing for them. lynxLastFallbackTypeface (set by src/ui/Theme.cpp on Linux and
+#    the BSDs, nullptr elsewhere) is then asked for LYNX's own CJK face. An installed font that has them still comes first, so a
+#    name is drawn in one design. Test: src/Round190zpACheck.inc.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -1160,6 +1165,12 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("text arrangement caches follow the typeface cache: raised (fix 420)" "LYNX patch (round 191c, fix 420): the shaped lines"
             "    TypefaceCache::getInstance()->clear();|NL||NL|    RenderingHelpers::SoftwareRendererSavedState::clearGlyphCache();"
             "    TypefaceCache::getInstance()->clear();|NL||NL|    // LYNX patch (round 191c, fix 420): the shaped lines Graphics keeps go too (juce_GraphicsContext.cpp)|NL|    ++lynxGlyphArrangementGeneration;|NL||NL|    RenderingHelpers::SoftwareRendererSavedState::clearGlyphCache();")
+        lynx_juce_fix("text no installed font has: LYNX's own CJK face (fix 671)" "LYNX patch (round 192f, fix 671): the last"
+            "Font Font::findSuitableFontForText (const String& text, const String& language) const|NL|{|NL|"
+            "// LYNX patch (round 192f, fix 671): the last fallback, for characters no installed font has (set by src/ui/Theme.cpp)|NL|Typeface::Ptr (*lynxLastFallbackTypeface) (bool bold) = nullptr;|NL||NL|static bool lynxHasAnyGlyph (const Typeface::Ptr& face, const String& text)|NL|{|NL|    for (const auto c : text)|NL|        if (face != nullptr && face->getNominalGlyphForCodepoint (c).has_value())|NL|            return true;|NL||NL|    return false;|NL|}|NL||NL|Font Font::findSuitableFontForText (const String& text, const String& language) const|NL|{|NL|")
+        lynx_juce_fix("text no installed font has: asked after the system (fix 671)" "LYNX patch (round 192f, fix 671): asked after"
+            "        if (auto suggested = current->createSystemFallback (text, language))|NL|        {|NL|"
+            "        auto suggested = current->createSystemFallback (text, language);|NL||NL|        // LYNX patch (round 192f, fix 671): asked after the system, whose best offer may have none of the characters|NL|        if (lynxLastFallbackTypeface != nullptr && ! lynxHasAnyGlyph (suggested, text))|NL|            if (auto own = lynxLastFallbackTypeface (isBold()); lynxHasAnyGlyph (own, text))|NL|                suggested = own;|NL||NL|        if (suggested != nullptr)|NL|        {|NL|")
     elseif(file MATCHES "juce_SimpleShapedText.cpp$")
         lynx_juce_fix("no walk back over no glyphs" "LYNX patch (issue #142): no glyphs"
             "                        auto it = glyphs.cend();|NL||NL|                        while (--it != glyphs.begin())"

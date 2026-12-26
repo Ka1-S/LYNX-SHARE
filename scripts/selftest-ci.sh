@@ -39,4 +39,11 @@ for k in $(seq 0 $((n - 1))); do
     grep -aE '^[A-Za-z0-9_]+=(ERROR|FAIL)' "$r" | cut -c1-600
     grep -q '^result=OK' "$r" && ok=$((ok + 1))
 done
+# Korean, Japanese and Chinese where Linux has no good font for them (round 192f)
+if [[ -n "$linux" ]]; then
+    d="$out/selftest-fonts"; mkdir -p "$d/home" "$d/cfg" "$d/prof" "$d/tmp"
+    HOME="$d/home" XDG_CONFIG_HOME="$d/cfg" LYNX_PROFILE_DIR="$d/prof" TMPDIR="$d/tmp" APP="$(cd "$(dirname "$bin")" && pwd)/$(basename "$bin")" OUT="$d" \
+        xvfb-run -n 95 tests/round/koreanfont192f.sh
+    case $? in 0) ;; 77) echo "::warning::koreanfont192f could not run" ;; *) echo "koreanfont192f=FAILED"; ok=0 ;; esac
+fi
 if [[ $ok == "$n" ]]; then echo "selftest-ci: OK"; else echo "selftest-ci: FAILED ($ok of $n groups OK)"; exit 1; fi

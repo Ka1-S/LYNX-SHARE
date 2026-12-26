@@ -51,6 +51,7 @@ namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58
 #include "ui/CondensedFontData.h"
 #include "ui/DialogFrame.h"
 #include "ui/I18n.h"
+#include "ui/I18nCharacters.h" // round 192f
 #include "ui/LabelFont.h"
 #include "ui/Icons.h"
 #include "ui/ImageCaches.h"
@@ -62,6 +63,11 @@ namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58
 namespace juce
 {
 extern int (*lynxTallMenuBreakHook) (const int* heights, const int* kinds, int count, int screenHeight);
+}
+
+namespace juce
+{
+extern Typeface::Ptr (*lynxLastFallbackTypeface) (bool bold); // LYNX patch 671 (cmake/LynxPatchJuce.cmake, juce_Font.cpp)
 }
 
 namespace lynx::theme
@@ -1659,6 +1665,34 @@ juce::String fontSelfTest()
     return "OK";
 }
 
+// Whether an installed family really has a CJK language's characters (round 192f): 99 in 100 of those LYNX's table of that
+// language uses; the per-character fallback below brings the rest. A Linux with Ghostscript or ImageMagick has "Droid Sans
+// Fallback" (fonts-droid-fallback), which knows Chinese and Japanese but 3 of the 908 Korean ones: chosen by its name, it
+// left Korean almost blank. Asked once per family and language; only LYNX in one of these languages asks at start-up.
+// Elsewhere the families are the system's own for that language.
+static bool coversLanguage (const juce::String& family, const juce::String& languageId)
+{
+   #if LYNX_BUNDLED_FONT
+    static std::map<std::pair<juce::String, juce::String>, bool> known; // (the message thread's)
+    const auto key = std::pair { family, languageId };
+    if (const auto it = known.find (key); it != known.end())
+        return it->second;
+    const auto face = juce::Font (juce::FontOptions (family, 16.0f, juce::Font::plain)).getTypefacePtr();
+    auto wanted = 0, there = 0;
+    for (const auto& list : i18n::data::characters) // (made from the table by tools/make_i18n.py: unpacking it here took 17 ms)
+        if (face != nullptr && languageId == list.id)
+            for (const auto* c = list.text; *c != 0; ++c)
+            {
+                ++wanted;
+                there += face->getNominalGlyphForCodepoint ((juce::juce_wchar) *c).has_value() ? 1 : 0;
+            }
+    return known[key] = face != nullptr && there * 100 >= wanted * 99;
+   #else
+    juce::ignoreUnused (family, languageId);
+    return true;
+   #endif
+}
+
 juce::String uiFontForLanguage (const juce::String& languageId)
 {
     // first installed family wins (Windows 10/11 and macOS ship these; Linux: Noto CJK / Source Han / WenQuanYi...)
@@ -1682,13 +1716,13 @@ juce::String uiFontForLanguage (const juce::String& languageId)
 
     static const auto installed = juce::Font::findAllTypefaceNames();
     for (const auto* family : families)
-        if (installed.contains (family))
+        if (installed.contains (family) && coversLanguage (family, languageId))
             return family;
     // Linux lists only the first face of a font collection (NotoSansCJK.ttc -> "Noto Sans CJK JP"): any of
-    // them covers Chinese, Japanese and Korean
+    // them covers Chinese, Japanese and Korean (Droid Sans Fallback not always)
     for (const auto& family : installed)
         for (const auto* prefix : { "Noto Sans CJK", "Noto Sans Mono CJK", "Source Han Sans", "WenQuanYi", "Droid Sans Fallback" })
-            if (family.startsWith (prefix))
+            if (family.startsWith (prefix) && coversLanguage (family, languageId))
                 return family;
     return {};
 }
@@ -1891,6 +1925,11 @@ void saveUiFont (const juce::String& family)
 
 juce::String LookAndFeel::applyInterfaceFont (const juce::String& languageId, const juce::String& runOverride)
 {
+   #if LYNX_BUNDLED_FONT
+    // names in Korean, Chinese or Japanese, whatever language LYNX runs in
+    if (juce::SystemStats::getEnvironmentVariable ("LYNX_NO_BUNDLED_CJK", {}) != "1")
+        juce::lynxLastFallbackTypeface = &bundledCjkFace;
+   #endif
     const auto saved = runOverride.isNotEmpty() ? runOverride : savedUiFont();
     if (saved.isNotEmpty())
     {
@@ -1898,7 +1937,9 @@ juce::String LookAndFeel::applyInterfaceFont (const juce::String& languageId, co
         const auto family = chooseUiFont (saved.toStdString(), [&installed] (const std::string& name) {
             return installed.contains (lynx::utf8text::toJuce (name));
         });
-        if (! family.empty())
+        // (round 192f: unless nothing installed has that language's characters: then LYNX's own face, in readable text)
+        const auto readable = ! needsOwnFont (languageId) || coversLanguage (lynx::utf8text::toJuce (family), languageId) || uiFontForLanguage (languageId).isNotEmpty();
+        if (! family.empty() && readable)
         {
             // the user's font also in Chinese, Japanese and Korean: what it lacks comes from JUCE's per-glyph fallback
             setDefaultSansSerifTypefaceName (lynx::utf8text::toJuce (family));
