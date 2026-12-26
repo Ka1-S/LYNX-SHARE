@@ -675,6 +675,13 @@
 #    most): the request is already on its way, and the component only ever follows what X reports. Top-level windows only.
 #    LYNX_FIX640=0 turns it off (A/B).
 
+# 710. (round 192c; number given by the coordinator) Windows only, juce_graphics/native/juce_Direct2DGraphicsContext_windows.cpp: a
+#    shape whose rectangle misses the painted area is not drawn, but the line of drawRoundedRectangle and drawEllipse lies on that
+#    rectangle's edge, half of it outside. A partial repaint that ended between the two lost that part of the line: on Braid's page
+#    at 100 % a row of 57 pixels 16 of 255 too dark, until the next whole paint. Half the line's thickness counts now, in the
+#    shape's own units, so it grows with the display's scale. It only draws what was left out; the painted area still cuts it.
+#    Guarded by the self-test (round192c, 19).
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -1572,6 +1579,22 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("Direct2D present pacing: counted presents" "LYNX patch (round 190gv): counted for LYNX_D2D_STATS (presents)"
             "        lynxDidWait = false; // LYNX patch (round 190gv, fix 33): wait for the waitable object again|NL|"
             "        lynxDidWait = false; // LYNX patch (round 190gv, fix 33): wait for the waitable object again|NL|        ++lynxD2DPresents;   // LYNX patch (round 190gv): counted for LYNX_D2D_STATS (presents)|NL|")
+    elseif(file MATCHES "juce_Direct2DGraphicsContext_windows.cpp$")
+        lynx_juce_fix("outlines at the edge of a partial paint (fix 710)" "LYNX patch (round 192c, fix 710): half the line"
+            "    template <typename Shape, typename Fn>|NL|    void paintPrimitive (const Shape& shape, Fn&& primitiveOp)|NL|    {|NL|        const auto& transform = owner.currentState->currentTransform;|NL|"
+            "    // LYNX patch (round 192c, fix 710): half the line of an outline (lynxHalfLine) lies outside its rectangle, so a|NL|    // rectangle just outside the painted area still has something to draw in it (cmake/LynxPatchJuce.cmake)|NL|    template <typename Shape, typename Fn>|NL|    void paintPrimitive (const Shape& shape, Fn&& primitiveOp, float lynxHalfLine = 0.0f)|NL|    {|NL|        const auto& transform = owner.currentState->currentTransform;|NL||NL|        const auto lynxLineReaches = [&]|NL|        {|NL|            if constexpr (std::is_same_v<Shape, Rectangle<float>>)|NL|            {|NL|                const auto reach = shape.expanded (lynxHalfLine);|NL|                return lynxHalfLine > 0.0f|NL|                    && owner.currentState->doesIntersectClipList (transform.isOnlyTranslated ? reach + transform.offset.toFloat()|NL|                                                                                              : transform.boundsAfterTransform (reach));|NL|            }|NL|            else|NL|            {|NL|                return false;|NL|            }|NL|        };|NL|")
+        lynx_juce_fix("outlines at the edge of a partial paint: shifted (fix 710)" "(translated) || lynxLineReaches())"
+            "            if (owner.currentState->doesIntersectClipList (translated))|NL|"
+            "            if (owner.currentState->doesIntersectClipList (translated) || lynxLineReaches())|NL|")
+        lynx_juce_fix("outlines at the edge of a partial paint: scaled (fix 710)" "(transform.boundsAfterTransform (shape)) || lynxLineReaches())"
+            "        else if (owner.currentState->doesIntersectClipList (transform.boundsAfterTransform (shape)))|NL|"
+            "        else if (owner.currentState->doesIntersectClipList (transform.boundsAfterTransform (shape)) || lynxLineReaches())|NL|")
+        lynx_juce_fix("outlines at the edge of a partial paint: rounded rectangles (fix 710)" "LYNX patch (round 192c, fix 710): a rounded rectangle's"
+            "        deviceContext->DrawRoundedRectangle (roundedRect, brush, lineThickness);|NL|    };|NL||NL|    getPimpl()->paintPrimitive (area, draw);"
+            "        deviceContext->DrawRoundedRectangle (roundedRect, brush, lineThickness);|NL|    };|NL||NL|    getPimpl()->paintPrimitive (area, draw, lineThickness * 0.5f); // LYNX patch (round 192c, fix 710): a rounded rectangle's")
+        lynx_juce_fix("outlines at the edge of a partial paint: ellipses (fix 710)" "LYNX patch (round 192c, fix 710): an ellipse's"
+            "        deviceContext->DrawEllipse (ellipse, brush, lineThickness);|NL|    };|NL||NL|    getPimpl()->paintPrimitive (area, draw);"
+            "        deviceContext->DrawEllipse (ellipse, brush, lineThickness);|NL|    };|NL||NL|    getPimpl()->paintPrimitive (area, draw, lineThickness * 0.5f); // LYNX patch (round 192c, fix 710): an ellipse's")
     elseif(file MATCHES "juce_Threads_windows.cpp$")
         lynx_juce_fix("programs started are counted (fix 510)" "LYNX patch (round 191p, fix 510)"
             "bool ChildProcess::start (const String& command, int streamFlags)|NL|{|NL|    activeProcess.reset (new ActiveProcess (command, streamFlags));"
@@ -1651,6 +1674,7 @@ function(lynx_patch_juce juce_dir)
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/windows/juce_VBlankAttachment.cpp")
         lynx_patch_juce_file("${juce_dir}/modules/juce_graphics/native/juce_Direct2DHwndContext_windows.cpp")
         lynx_patch_juce_file("${juce_dir}/modules/juce_graphics/native/juce_Direct2DResources_windows.cpp") # (fix 68)
+        lynx_patch_juce_file("${juce_dir}/modules/juce_graphics/native/juce_Direct2DGraphicsContext_windows.cpp") # (fix 710)
     endif()
 endfunction()
 
