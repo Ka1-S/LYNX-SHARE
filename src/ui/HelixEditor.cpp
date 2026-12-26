@@ -1841,7 +1841,9 @@ public:
         const auto fxName = [&g] (const juce::String& name, juce::Rectangle<int> r) {
             ui::drawFittingText (g, name, r.toFloat(), juce::Justification::centredRight, theme::font (10.0f), 7.0f);
         };
-        fxName (tr (fxNames[std::clamp (mode, 0, 3)][0]), fx1->getBounds().withX (fx1->getX() - 30).withWidth (28));
+        // (the first one has 10 px more beside the short word "Modern": Russian's Warp needs them)
+        const int room = mode == w::effectModern ? 38 : 28;
+        fxName (tr (fxNames[std::clamp (mode, 0, 3)][0]), fx1->getBounds().withX (fx1->getX() - 2 - room).withWidth (room));
         fxName (mode == w::effectModern ? trc ("@oscillator effect: Fold") : tr (fxNames[std::clamp (mode, 0, 3)][1]), fx2->getBounds().withX (fx2->getX() - 26).withWidth (24));
         g.setFont (theme::font (10.0f));
         g.drawText (tr ("Semi"), semi->getBounds().withX (semi->getX() - 26).withWidth (24), juce::Justification::centredRight, false);
