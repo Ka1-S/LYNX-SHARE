@@ -66,11 +66,15 @@
                 // (rollup 0.1.33 step 26) macOS: JUCE's messages come from a CFRunLoop source (as stab190rpCheck's pump). Without
                 // this the Plugin name box's answer stayed queued past the check and ran in a later check's pump, after this
                 // check's Mixer and engine were deleted (macOS CI "Killed: 9" from step 19 on)
-                for (int i = 0; i < 64 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
+                lynx::macpump::deliverQueued(); // (round 192b: every waiting source, platform/MacMessagePump.h)
 #endif
                 juce::Thread::sleep (5);
             } while (juce::Time::getMillisecondCounter() < end);
         };
+
+#if JUCE_MAC
+        check ("the checks' pump delivers messages while another source always waits (round 192b)", macpump::deliversBesideBusySource());
+#endif
 
         // ---- 1. notes of no length --------------------------------------------------------------------------------------
         {
@@ -378,7 +382,7 @@
             const auto found = s.mixer.size() > 1 && ! s.mixer[1].effects.empty() ? juce::String (s.mixer[1].effects[0].title) : juce::String ("(no slot)");
             check ("the slot's name", hasName(),
                    "expected \"1 My EQ\", found \"" + found + "\"; at Return the box was " + (stillOpen ? "open" : "already closed (cancelled)")
-                       + ", the keyboard focus on " + focusName + "; the box now " + (ui::InlineTypeInHolder::get().box == nullptr ? "gone" : "still there"));
+                       + ", the keyboard focus on " + focusName + " (off screen: always nothing); the box now " + (ui::InlineTypeInHolder::get().box == nullptr ? "gone" : "still there"));
             check ("shown in the slot", quickpick::slotName (offline, s.mixer[1].effects[0]) == "1 My EQ");
             const auto file = folder.getChildFile ("slot.lynx");
             juce::String error;

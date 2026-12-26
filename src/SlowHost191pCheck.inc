@@ -1142,10 +1142,12 @@
                         ++delivered;
                     }
                    #elif JUCE_MAC // (without it the rack never hears of the drag's changes: the self-test runs no message loop)
+                    const macpump::Marker end; // (round 192b: up to what is queued now, every waiting source: platform/MacMessagePump.h)
                     for (int i = 0; i < 64; ++i)
                     {
                         hold();
-                        if (CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) != kCFRunLoopRunHandledSource)
+                        macpump::turn();
+                        if (end.delivered())
                         {
                             behind = false;
                             break;
