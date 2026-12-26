@@ -2591,6 +2591,7 @@ public:
             juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
             lynx::AudioEngine offline (false);
             lynx::quickpick::installPluginDatabase (offline);
+            lynx::quickpick::waitForPluginDatabase();
             std::unique_ptr<lynx::folderwatch::Watcher> watcher;
             if (watched)
             {

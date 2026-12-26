@@ -33,7 +33,8 @@
 //     Installed, in the Browser's lists and in the Plugin manager). Copying its Installed entry back restores it.
 //   - Entries of plugins that are not installed any more are left alone (FL keeps them too); they come back with the plugin.
 //   - The same plugin in two folders: the first path (A-Z) counts (the model holds one folder per plugin).
-// No JUCE here (tests/PluginDb190baTests.inc). Message thread only.
+// No JUCE here (tests/PluginDb190baTests.inc). One thread at a time (round 192b: the app calls it on
+// the reader's thread of ui/QuickPick.cpp only, never on the message thread).
 
 #include <map>
 #include <set>
@@ -94,6 +95,9 @@ std::string folderOnDisk (const std::string& root, bool instruments, const std::
 // installedLater (round 190go, the app): Installed is written on a thread of its own (a first start wrote ~1 400
 // entries there on the UI thread: 2 s, a "not responding" report); entryFile / groupFolder wait for it.
 Report refresh (const std::string& root, const std::vector<Plugin>& plugins, State& state, bool installedLater = false);
+
+// Makes this file's static objects now, so that they outlive a caller made afterwards (round 192b: the app's reader).
+void makeStatics();
 
 // Waits until Installed writes started by refresh (installedLater) are done (tests, tools).
 void finishInstalledWrites();

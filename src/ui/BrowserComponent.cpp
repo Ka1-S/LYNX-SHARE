@@ -3636,15 +3636,24 @@ private:
             // folder (the Installed one for a plugin in no folder). FL's "Windows shell menu" is left out: LYNX has no
             // shell context menu of its own.
             {
-                const auto entry = n.pluginKey.empty() ? juce::File() : quickpick::pluginDatabaseEntry (n.pluginKey, (bool) n.generator);
-                const auto ok = entry.existsAsFile();
+                // (round 192b: the file is looked for when an item is chosen, off the message thread; every plugin listed
+                // here has one, under Installed at least)
+                const auto ok = ! n.pluginKey.empty();
+                const auto withEntry = [key = n.pluginKey, instruments = (bool) n.generator] (std::function<void (juce::File)> act) {
+                    return [key, instruments, act] {
+                        quickpick::findPluginDatabaseEntry (key, instruments, [act] (juce::File entry) {
+                            if (entry != juce::File())
+                                act (entry);
+                        });
+                    };
+                };
                 menu.addSectionHeader (tr ("System"));
-                menu.addItem (tr ("Open parent folder"), ok, false, [entry] { lynx::openWithSystem (entry.getParentDirectory()); });
-                menu.addItem (tr ("Locate file"), ok, false, [entry] { entry.revealToUser(); });
-                menu.addItem (tr ("Delete file..."), ok, false, [safe, entry] {
+                menu.addItem (tr ("Open parent folder"), ok, false, withEntry ([] (juce::File entry) { lynx::openWithSystem (entry.getParentDirectory()); }));
+                menu.addItem (tr ("Locate file"), ok, false, withEntry ([] (juce::File entry) { entry.revealToUser(); }));
+                menu.addItem (tr ("Delete file..."), ok, false, withEntry ([safe] (juce::File entry) {
                     if (safe != nullptr)
                         safe->deleteDatabaseEntry (entry);
-                });
+                }));
             }
             present (menu);
             return;
@@ -3697,7 +3706,7 @@ private:
         {
             menu.addSectionHeader (n.label);
             expandItems();
-            juce::File databaseDir; // (a Plugin database folder: its place on disk)
+            std::function<juce::File (const std::string&)> databaseDir; // (a Plugin database folder: its place on disk)
             if (n.kind == Kind::plugins && n.folderKind >= 0) // round 166f (issue #16): the user's folders
                 addFolderItems (menu, n);
             if (n.kind == Kind::plugins)
@@ -3705,12 +3714,14 @@ private:
                 // round 190ba (issue #104): the Plugin database is a folder the user can arrange in the file manager, as
                 // FL's (its Browser opens the folder from this menu too). The database itself, Effects / Generators, one
                 // of the user's folders; LYNX's own groups (LYNX SHARE, FL engines, Installed) open the Installed entries
-                juce::File dir = quickpick::pluginDatabaseFolder();
-                if (n.folderKind >= 0)
-                    dir = quickpick::pluginDatabaseFolder (n.folderKind == 1, n.userFolder);
-                else if (n.isGroup && n.parent != nullptr && n.parent->kind == Kind::plugins && n.parent->folderKind >= 0)
-                    dir = juce::File (lynx::utf8text::toJuce (plugindb::groupFolder (dir.getFullPathName().toStdString(), n.parent->folderKind == 1, n.group)));
-                databaseDir = dir;
+                const auto isGroup = n.isGroup && n.parent != nullptr && n.parent->kind == Kind::plugins && n.parent->folderKind >= 0;
+                databaseDir = [kind = n.folderKind, userFolder = n.userFolder, isGroup, group = n.group,
+                               groupKind = isGroup ? n.parent->folderKind : 0] (const std::string& root) {
+                    const auto dir = kind >= 0 ? plugindb::folderOnDisk (root, kind == 1, userFolder)
+                                     : isGroup ? plugindb::groupFolder (root, groupKind == 1, group)
+                                               : root;
+                    return juce::File (lynx::utf8text::toJuce (dir));
+                };
             }
             if ((n.kind == Kind::project || n.kind == Kind::plugins) && n.parent == nullptr && browser.shownTab() == allTab) // round 163
             {
@@ -3722,7 +3733,9 @@ private:
                 // FL's "System" group at the end of a folder's menu (round 190bf, fl190be q1-folder-menu.png): "Open"
                 // (FL's "Windows shell menu" is left out: LYNX has no shell context menu of its own)
                 menu.addSectionHeader (tr ("System"));
-                menu.addItem (tr ("Open"), databaseDir.isDirectory(), false, [dir = databaseDir] { lynx::openWithSystem (dir); });
+                menu.addItem (tr ("Open"), [find = databaseDir] { // (round 192b: looked for off the message thread)
+                    quickpick::findInPluginDatabase (find, [] (juce::File dir) { lynx::openWithSystem (dir); });
+                });
             }
             present (menu);
             return;

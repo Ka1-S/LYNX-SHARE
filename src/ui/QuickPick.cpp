@@ -5,6 +5,8 @@
 #include "core/Rack.h"
 
 #include <algorithm>
+#include <atomic>
+#include <mutex>
 
 #include "core/Discover.h"   // (round 191u: menus.lynxCategory)
 #include "core/FeatureMap.h" // (round 191u: LYNX's own plugins)
@@ -14,6 +16,7 @@
 #include "core/PluginDbFolder.h"
 #include "core/Preferences.h"
 #include "core/ProjectContents.h"
+#include "core/SerialJobs.h"
 #include "engine/PluginHost.h"
 #include "platform/Paths.h"
 #include "ui/ChannelRackComponent.h"
@@ -130,7 +133,6 @@ std::vector<plugindb::Plugin> databasePlugins (AudioEngine& engine)
     return out;
 }
 juce::uint32 lastDatabaseRefresh = 0;
-bool databaseBusy = false;
 
 // FL's plugin menu (REA_rodada166f §1, round 170b): a heading per folder with its subfolders as submenus and its plugins
 // A-Z (Categories), every folder a submenu (Tree) or one A-Z list (Simple); `item` adds entry i to a menu.
@@ -341,12 +343,6 @@ juce::File pluginDatabaseFolder (bool instruments, const std::string& userFolder
     return juce::File (lynx::utf8text::toJuce (plugindb::folderOnDisk (pluginDatabaseFolder().getFullPathName().toStdString(), instruments, userFolder)));
 }
 
-juce::File pluginDatabaseEntry (const std::string& key, bool instruments)
-{
-    const auto path = plugindb::entryFile (pluginDatabaseFolder().getFullPathName().toStdString(), key, instruments);
-    return path.empty() ? juce::File() : juce::File (lynx::utf8text::toJuce (path));
-}
-
 namespace
 {
 // Round 190mf: the Plugin database as last read, kept while nothing that it was read from changed. The Channel rack's
@@ -369,7 +365,144 @@ bool databaseWatched = false, databaseRead = false;
 const PluginHost* readHost = nullptr;
 int readListChanges = -1, readListSize = -1;
 RefreshTimes lastTimes;
+
+// Round 192b: the folder is read and written on a thread of its own, one job after the other. A read asks the disk about
+// every entry (474 files on a full PC: ~4 s on a disk that takes 5 ms a file), and every plugin menu, the Browser and the
+// picker waited for it on the message thread. They now list what was read last (at start-up: the settings' copy); when a
+// read brings something else, the Browser is built again and the next menu shows it. All the counters: message thread.
+struct DatabaseReader
+{
+    DatabaseReader() { plugindb::makeStatics(); } // (they outlive this object: its last jobs run while it goes)
+
+    std::atomic<int> asked { 0 };  // the newest job; an older read that has not begun is left out, its answer is not taken
+    std::atomic<int> edits { 0 };  // the newest edit (its job writes the whole state: older ones need not)
+    std::atomic<bool> quitting { false };
+    int answered = 0;
+    int askedChanges = -1, askedSize = -1; // the plugin list the newest job was given
+
+    struct Answer
+    {
+        int number = 0;
+        bool ok = false;
+        int listChanges = 0, listSize = 0;
+        double listMs = 0.0, readMs = 0.0;
+        plugindb::State state;
+        std::weak_ptr<int> hostAlive;
+        PluginHost* host = nullptr;
+    };
+    std::mutex answersLock;
+    std::vector<Answer> answers;
+    std::vector<std::function<void()>> waiting; // (whenPluginDatabaseRead)
+    SerialJobs jobs; // (last: gone first)
+};
+DatabaseReader& reader()
+{
+    static DatabaseReader r;
+    return r;
+}
+
+// takes in what the reader's thread has finished (message thread)
+void takeDatabaseAnswers()
+{
+    auto& r = reader();
+    std::vector<DatabaseReader::Answer> done;
+    {
+        const std::lock_guard<std::mutex> lock (r.answersLock);
+        done.swap (r.answers);
+    }
+    for (auto& a : done)
+    {
+        if (a.number != r.asked.load()) // (asked again, or edited in LYNX, since: the newer job answers)
+            continue;
+        r.answered = a.number;
+        lastTimes = { a.listMs, a.readMs, lastTimes.reads + 1 };
+        lastDatabaseRefresh = juce::Time::getMillisecondCounter();
+        databaseRead = a.ok && a.hostAlive.lock() != nullptr && readHost == a.host;
+        readListChanges = a.listChanges;
+        readListSize = a.listSize;
+        if (databaseRead)
+        {
+            const plugindb::State before { a.host->databaseFolders(), a.host->pluginNames() };
+            a.host->adoptDatabase (a.state.folders, a.state.names);
+            if (! (before == plugindb::State { a.host->databaseFolders(), a.host->pluginNames() }) && a.host->onDatabaseRead)
+                a.host->onDatabaseRead();
+        }
+        for (auto& f : std::exchange (r.waiting, {}))
+            f();
+    }
+}
+
+// the job: `edit` writes the state to the folder first; then the folder is read (it has the last word)
+void postDatabaseJob (AudioEngine& engine, bool edit)
+{
+    auto& r = reader();
+    auto& host = engine.getPluginHost();
+    DatabaseReader::Answer a;
+    a.number = ++r.asked;
+    const auto editNumber = edit ? ++r.edits : 0;
+    a.listChanges = r.askedChanges = pluginListStamp().changes;
+    a.listSize = r.askedSize = host.getKnownPlugins().getNumTypes();
+    a.host = &host;
+    a.hostAlive = host.lifeToken();
+    a.state = { host.databaseFolders(), host.pluginNames() };
+    const auto t0 = juce::Time::getMillisecondCounterHiRes();
+    auto plugins = databasePlugins (engine);
+    a.listMs = juce::Time::getMillisecondCounterHiRes() - t0;
+    r.jobs.post ([&r, a = std::move (a), plugins = std::move (plugins), editNumber, root = pluginDatabaseFolder().getFullPathName().toStdString()]() mutable {
+        if (editNumber != 0 && editNumber == r.edits.load())
+            plugindb::apply (root, plugins, a.state);
+        if (a.number != r.asked.load() || r.quitting.load())
+            return;
+        const auto t1 = juce::Time::getMillisecondCounterHiRes();
+        // (Installed, the "copy from here" folder, is written on another thread: round 190go)
+        a.ok = plugindb::refresh (root, plugins, a.state, true).ok;
+        a.readMs = juce::Time::getMillisecondCounterHiRes() - t1;
+        {
+            const std::lock_guard<std::mutex> lock (r.answersLock);
+            r.answers.push_back (std::move (a));
+        }
+        juce::MessageManager::callAsync ([] { takeDatabaseAnswers(); });
+    });
+}
 } // namespace
+
+void waitForPluginDatabase()
+{
+    reader().jobs.waitIdle();
+    takeDatabaseAnswers();
+}
+
+void finishPluginDatabase()
+{
+    auto& r = reader();
+    r.quitting = true; // (a read nobody will see is left out; an edit is written: the folder has the last word at the next start)
+    r.jobs.waitIdle();
+    r.quitting = false;
+}
+
+void whenPluginDatabaseRead (std::function<void()> then)
+{
+    auto& r = reader();
+    if (r.answered == r.asked.load())
+        then();
+    else
+        r.waiting.push_back (std::move (then));
+}
+
+void findInPluginDatabase (std::function<juce::File (const std::string& root)> find, std::function<void (juce::File)> then)
+{
+    reader().jobs.post ([find = std::move (find), then = std::move (then), root = pluginDatabaseFolder().getFullPathName().toStdString()] {
+        juce::MessageManager::callAsync ([then, file = find (root)] { then (file); });
+    });
+}
+
+void findPluginDatabaseEntry (const std::string& key, bool instruments, std::function<void (juce::File)> then)
+{
+    findInPluginDatabase ([key, instruments] (const std::string& root) {
+        const auto path = plugindb::entryFile (root, key, instruments);
+        return path.empty() ? juce::File() : juce::File (lynx::utf8text::toJuce (path));
+    }, std::move (then));
+}
 
 void markPluginDatabaseChanged()
 {
@@ -391,35 +524,23 @@ RefreshTimes lastRefreshTimes() { return lastTimes; }
 void refreshPluginDatabase (AudioEngine& engine, bool force)
 {
     auto& host = engine.getPluginHost();
-    if (! host.isPersistent() || databaseBusy)
+    if (! host.isPersistent())
         return;
     if (! force && pluginDatabaseCurrent (engine)) // (round 190mf: nothing it was read from changed)
         return;
     const auto now = juce::Time::getMillisecondCounter();
     if (! force && ! databaseWatched && lastDatabaseRefresh != 0 && now - lastDatabaseRefresh < 2000)
         return;
-    const juce::ScopedValueSetter<bool> busy (databaseBusy, true);
     if (readHost != &host)
     {
         host.getKnownPlugins().addChangeListener (&pluginListStamp());
         readHost = &host;
     }
-    const auto changes = pluginListStamp().changes;
-    const auto size = host.getKnownPlugins().getNumTypes();
-    const auto t0 = juce::Time::getMillisecondCounterHiRes();
-    plugindb::State state { host.databaseFolders(), host.pluginNames() };
-    const auto plugins = databasePlugins (engine);
-    const auto t1 = juce::Time::getMillisecondCounterHiRes();
-    // (Installed, the "copy from here" folder, is written on a thread of its own: round 190go)
-    const auto ok = plugindb::refresh (pluginDatabaseFolder().getFullPathName().toStdString(), plugins, state, true).ok;
-    if (ok)
-        host.adoptDatabase (state.folders, state.names);
-    const auto t2 = juce::Time::getMillisecondCounterHiRes();
-    lastTimes = { t1 - t0, t2 - t1, lastTimes.reads + 1 };
-    lastDatabaseRefresh = juce::Time::getMillisecondCounter();
-    databaseRead = ok;
-    readListChanges = changes;
-    readListSize = size;
+    auto& r = reader();
+    if (! force && r.answered != r.asked.load() && r.askedChanges == pluginListStamp().changes
+        && r.askedSize == host.getKnownPlugins().getNumTypes()) // (being read already)
+        return;
+    postDatabaseJob (engine, false);
 }
 
 void installPluginDatabase (AudioEngine& engine)
@@ -427,21 +548,12 @@ void installPluginDatabase (AudioEngine& engine)
     auto& host = engine.getPluginHost();
     if (! host.isPersistent())
         return;
-    // (round 190go: not forced: the Browser, built just before, read the folder a moment ago; read twice in a row it
+    // (round 190go: not forced: the Browser, built just before, asked for the folder a moment ago; read twice in a row it
     // cost the start-up a second pass over every entry of the user's tree)
     if (readHost != &host) // (round 190mf: a new host: what was read for another one does not count)
         databaseRead = false;
     refreshPluginDatabase (engine);
-    host.onDatabaseEdited = [&engine] {
-        auto& h = engine.getPluginHost();
-        if (databaseBusy)
-            return;
-        {
-            const juce::ScopedValueSetter<bool> busy (databaseBusy, true);
-            plugindb::apply (pluginDatabaseFolder().getFullPathName().toStdString(), databasePlugins (engine), { h.databaseFolders(), h.pluginNames() });
-        }
-        refreshPluginDatabase (engine, true); // (the folder has the last word, e.g. on a folder name it cannot hold)
-    };
+    host.onDatabaseEdited = [&engine] { postDatabaseJob (engine, true); };
 }
 
 juce::String shownName (AudioEngine& engine, const std::string& key, const juce::String& original)

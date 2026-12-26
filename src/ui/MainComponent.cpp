@@ -393,17 +393,26 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         quickpick::installPluginDatabase (engine);
         // round 190bf: and a change made to it in the file manager shows in the Browser by itself, about a second
         // later, as in FL (fl190be Q2); the menus and the picker read it when they next open
-        const auto root = quickpick::pluginDatabaseFolder();
         auto safe = juce::Component::SafePointer<MainComponent> (this);
-        pluginDatabaseWatcher = std::make_unique<folderwatch::Watcher> (
-            std::vector<std::string> { root.getChildFile ("Effects").getFullPathName().toStdString(), root.getChildFile ("Generators").getFullPathName().toStdString() },
-            [safe] {
-                juce::MessageManager::callAsync ([safe] {
-                    if (safe != nullptr)
-                        safe->readPluginDatabaseAgain();
+        engine.getPluginHost().onDatabaseRead = [safe] {
+            if (safe != nullptr)
+                safe->browser.pluginDatabaseChanged();
+        };
+        // (round 192b: once the first read, on its own thread, has made the folders on a first start)
+        quickpick::whenPluginDatabaseRead ([safe] {
+            if (safe == nullptr)
+                return;
+            const auto root = quickpick::pluginDatabaseFolder();
+            safe->pluginDatabaseWatcher = std::make_unique<folderwatch::Watcher> (
+                std::vector<std::string> { root.getChildFile ("Effects").getFullPathName().toStdString(), root.getChildFile ("Generators").getFullPathName().toStdString() },
+                [safe] {
+                    juce::MessageManager::callAsync ([safe] {
+                        if (safe != nullptr)
+                            safe->readPluginDatabaseAgain();
+                    });
                 });
-            });
-        quickpick::setPluginDatabaseWatched (true); // (round 190mf: the menus read it again only after a change)
+            quickpick::setPluginDatabaseWatched (true); // (round 190mf: the menus read it again only after a change)
+        });
     }
     addChildComponent (updateBar);
     addChildComponent (remoteControlBar);
@@ -1894,6 +1903,11 @@ MainComponent::~MainComponent()
     windowAudio.reset();
     ui::keyfocus::uninstall (*this); // (round 190ng)
     EffectsPanel::onHotSwapSlot = nullptr; // (round 190ce: it calls this window)
+    if (persistent) // (round 192b: a folder or a name changed a moment ago reaches the disk)
+    {
+        engine.getPluginHost().onDatabaseRead = nullptr;
+        quickpick::finishPluginDatabase();
+    }
     if (pluginDatabaseWatcher != nullptr) // (round 190mf: nobody watches the folder any more)
         quickpick::setPluginDatabaseWatched (false);
     workflowextras::bind (nullptr); // (round 190iu)
@@ -11068,17 +11082,11 @@ void MainComponent::dumpAudioLog()
 
 void MainComponent::readPluginDatabaseAgain()
 {
-    // the Plugin database folder as it is on disk now (issue #104): the Browser is built again when it changed; open
-    // menus and an open Plugin picker stay as they are (FL, fl190be Q2 / Q4), the next ones read the new state
-    auto& host = engine.getPluginHost();
-    const auto folders = host.databaseFolders();
-    const auto names = host.pluginNames();
+    // the Plugin database folder as it is on disk now (issue #104): the Browser is built again when it changed
+    // (PluginHost::onDatabaseRead, once it is read: round 192b); open menus and an open Plugin picker stay as they are (FL,
+    // fl190be Q2 / Q4), the next ones show the new state
     quickpick::markPluginDatabaseChanged();
     quickpick::refreshPluginDatabase (engine, true);
-    const auto& now = host.databaseFolders();
-    if (now.of != folders.of || now.effects != folders.effects || now.generators != folders.generators || now.hidden != folders.hidden
-        || now.top != folders.top || host.pluginNames() != names)
-        browser.pluginDatabaseChanged();
 }
 
 // FL's Settings › Audio › "Auto close" (round 190bx, core/FlSettings.h): the audio device is free for other programs

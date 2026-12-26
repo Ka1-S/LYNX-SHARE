@@ -589,6 +589,8 @@ public:
     void setDatabaseFolders (const plugincatalog::Folders& folders);
     void adoptDatabase (const plugincatalog::Folders& folders, const std::map<std::string, std::string>& names);
     std::function<void()> onDatabaseEdited;
+    std::function<void()> onDatabaseRead; // round 192b: the folder said something else than the model did (message thread)
+    std::weak_ptr<int> lifeToken() const noexcept { return life; } // (expires with this host: an answer for it is dropped)
     bool isPersistent() const noexcept { return persistent; }
 
     // How many scan child processes this host has started (--lv2scantest).
@@ -777,6 +779,7 @@ private:
     std::vector<std::string> recentKeys; // round 190qi
     std::set<std::string> hiddenIds;
     std::map<std::string, std::string> userNames;
+    std::shared_ptr<int> life = std::make_shared<int> (0);
     plugincatalog::Folders userFolders;
 
     mutable std::mutex unverifiedLock; // (round 190zb_c: plugins-unverified.txt)
