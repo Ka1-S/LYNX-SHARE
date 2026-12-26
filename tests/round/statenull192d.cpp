@@ -92,7 +92,7 @@ int main()
         {
             show ("Fruity X-Y Controller", words ({ 1 }, 12, lo, hi, 52));
             show ("Fruity Free Filter", words ({ pass % 3 }, 4, lo, hi, 21));
-            show ("Fruity Fast Dist", words ({ pass % 2 }, 5, lo, hi, 24));
+            show ("Fruity Fast Dist", words ({}, 5, lo, hi, 20));
             show ("Frequency Splitter", words ({ pass % 5 }, 21, lo, hi, 96));
         }
     std::printf ("%d states, %d of them silent\n", lines, silent);

@@ -70,7 +70,7 @@ TEST (states192d_a_setting_past_the_end_stays_at_that_end)
     // Fruity Free Filter: the type, also in the old layout a small one is converted from
     CHECK (value ("Fruity Free Filter", c192d::state ({ 1, low, 0, 0, 0 }, 20), 0) == 0.0f);
     CHECK (value ("Fruity Free Filter", c192d::state ({ 1, high, 0, 0, 0 }, 20), 0) == 1.0f);
-    // Fruity Fast Dist: the pre-amp (from 64)
-    CHECK (value ("Fruity Fast Dist", c192d::state ({ 0, low, 1, 0, 0, 0 }, 24), 0) == 0.0f);
-    CHECK (value ("Fruity Fast Dist", c192d::state ({ 0, high, 1, 0, 0, 0 }, 24), 0) == 1.0f);
+    // Fruity Fast Dist: the pre-amp (from 64; its state has no version word)
+    CHECK (value ("Fruity Fast Dist", c192d::state ({ low, 1, 0, 128, 128 }, 20), 0) == 0.0f);
+    CHECK (value ("Fruity Fast Dist", c192d::state ({ high, 1, 0, 128, 128 }, 20), 0) == 1.0f);
 }
