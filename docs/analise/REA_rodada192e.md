@@ -144,7 +144,9 @@ LYNX (Pattern and Simple layouts, from 0.1.36):
   the start of the song. LYNX's own Ctrl+Shift+drag (the range with its clips) is as it was.
 - The Piano roll's ruler has both gestures since this round, as FL's (one handler, fact 31): Shift+drag of a range
   (`ruler::dragBy`) and the right button, which puts the edge nearer to the pointer there at once and drags it
-  (`ruler::adjustAnchor`), with the Playlist's code. The notes in the range are selected as when it is drawn; it plays while
+  (`ruler::adjustAnchor`), with the Playlist's code. The nearer edge is the one nearer to the line the press goes to, as in
+  FL; in the Clip-launch layout the one nearer to the pointer itself (both editors), where the Playlist went by the cell
+  under the press and could move the farther edge. The notes in the range are selected as when it is drawn; it plays while
   it is dragged, and let go a position outside it goes to its start. Shift+drag with no range draws one. Ctrl+Shift+drag
   goes on adding the notes of a new range to the selected ones (LYNX).
 - The paste anchor in both editors: it was the line before the click, so a paste could land a line before the position the same

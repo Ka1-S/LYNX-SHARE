@@ -3571,10 +3571,12 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
         rulerAdjust = e.mods.isRightButtonDown() && hasRange && rangeKeys;
         if (rulerAdjust)
         {
+            const auto live = layoutstyle::current() == layoutstyle::Style::clipLaunch;
             const auto here = rulerAnchor;
             selectionBefore.clear();
-            rulerAnchor = ruler::adjustAnchor (timeFrom, timeTo, here);
-            drawTimeRange (juce::jmin (rulerAnchor, here), juce::jmax (rulerAnchor, here), layoutstyle::current() == layoutstyle::Style::clipLaunch);
+            // (nearer: by the line the press goes to, as in FL; the Clip-launch layout: by the pointer itself, as its Playlist)
+            rulerAnchor = ruler::adjustAnchor (timeFrom, timeTo, live ? (std::int64_t) std::llround (xToTick (e.x)) : here);
+            drawTimeRange (juce::jmin (rulerAnchor, here), juce::jmax (rulerAnchor, here), live);
             repaint();
         }
         return;

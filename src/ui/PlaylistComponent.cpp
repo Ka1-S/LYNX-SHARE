@@ -8393,9 +8393,15 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
                     loopAnchor = press.part == (int) ruler::SelectionPart::startEdge ? song.loopEnd : song.loopStart;
                     return;
                 }
-                loopAnchor = ruler::adjustAnchor (song.loopStart, song.loopEnd, edge);
-                setTimeSelection (juce::jmin (loopAnchor, edge), juce::jmax (loopAnchor, edge), ! fl.right);
+            {
+                // the nearer edge goes to the line nearest to the pointer, as the drag then moves it. Which edge is nearer: by
+                // that line, as in FL (FUN_00e56bf0); the Clip-launch layout: by the pointer itself, its cells can be wide
+                const auto live = layoutstyle::current() == layoutstyle::Style::clipLaunch;
+                const auto here = rulerTick (xToTick (e.x), snapOn);
+                loopAnchor = ruler::adjustAnchor (song.loopStart, song.loopEnd, live ? (std::int64_t) std::llround (xToTick (e.x)) : here);
+                setTimeSelection (juce::jmin (loopAnchor, here), juce::jmax (loopAnchor, here), ! fl.right);
                 return;
+            }
 
             case ruler::Action::select:
                 drag = Drag::loop;
