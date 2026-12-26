@@ -472,6 +472,10 @@ ExportJob::ExportJob (AudioEngine& liveEngine, const Options& o, const juce::Fil
       artist (liveEngine.getSong().info.author)
 {
     live = &liveEngine;
+    // round 192f (discussion #577): the sound comes at the device's own rate, whatever the window's list has. clamped()
+    // took the nearest of the list, so at 384 kHz the file said 192 kHz and played at half speed
+    if (const auto rate = liveEngine.getTransport().sampleRate.load(); rate > 0.0)
+        options.sampleRate = rate;
     const auto& song = liveEngine.getSong();
     std::int64_t musicTicks = 0, loopTicks = 0;
     const auto copy = makeRenderSong (song, options, 0, musicTicks, loopTicks);
@@ -1112,6 +1116,17 @@ bool ExportJob::writeBuffered (std::vector<float>& left, std::vector<float>& rig
 
 bool ExportJob::writeFile (const Options& o, const juce::File& file, float* left, float* right, int frames, int channels, juce::String& error)
 {
+    // round 192f (discussion #577): MP3, Ogg and M4A have no rate above 192 kHz. Only a real-time bounce of a device at such
+    // a rate comes here with one: halved until it fits
+    if (! carriesRate (o.format, o.sampleRate))
+    {
+        auto half = o;
+        half.sampleRate = o.sampleRate * 0.5;
+        auto l = decimate (std::vector<float> (left, left + frames), o.sampleRate, 2);
+        auto r = channels == 2 ? decimate (std::vector<float> (right, right + frames), o.sampleRate, 2) : l;
+        return writeFile (half, file, l.data(), r.data(), (int) l.size(), channels, error);
+    }
+
     juce::TemporaryFile temp (file);
 
     if (o.format == exportopts::Format::mp3)
