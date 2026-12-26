@@ -38,14 +38,17 @@
         const juce::ScopeGuard lookBack { [lookBefore] { juce::LookAndFeel::setDefaultLookAndFeel (lookBefore); } };
         const juce::ScopedValueSetter<bool> showing (ui::showingForShots(), true);
         const juce::ModifierKeys left (juce::ModifierKeys::leftButtonModifier);
-        const auto pump = [left] (AudioEngine& e, int ms, bool held = false) {
+        const auto pump = [] (AudioEngine& e, int ms, bool held = false) {
+            std::optional<SlowHost191p::HeldButton> button;
+            if (held)
+                button.emplace();
             for (const auto start = juce::Time::getMillisecondCounter(); juce::Time::getMillisecondCounter() - start < (juce::uint32) ms;)
             {
                 e.dispatchPendingMessages();
                 for (int i = 0; i < 256; ++i)
                 {
-                    if (held)
-                        juce::ModifierKeys::currentModifiers = left; // (LYNX asks now and then whether the button is still down)
+                    if (button)
+                        button->hold(); // (LYNX asks now and then whether the button is still down)
                     if (! juce::detail::dispatchNextMessageOnSystemQueue (true))
                         break;
                 }
@@ -106,7 +109,8 @@
                     g.fillAll (juce::Colours::black);
                 }
             } spy;
-            spy.setBounds (40, 820, 60, 40); // (beside the main window: nothing LYNX shows covers it)
+            spy.setBounds (4, 4, 60, 40); // (over the main window's corner: GitHub's Windows screen ends above the window's lower edge)
+            spy.setAlwaysOnTop (true);
             spy.addToDesktop (juce::ComponentPeer::windowIsTemporary);
             spy.setVisible (true);
             pump (engine, 300);
@@ -301,6 +305,7 @@
             const juce::ScopeGuard rowsBack { [rowsBefore] { mixerrows::shown = rowsBefore; } };
             const auto follows = [&] (const juce::String& name, SlowHost191p::Screen& screen, bool rows, bool ranges = false) {
                 const auto before = anew (screen);
+                const auto published = engine.getPublishCount();
                 // (as the Mixer's fader and pan knob do at each mouse move: only levels, no change of the song until the release)
                 for (int i = 1; i <= 5; ++i)
                 {
@@ -317,6 +322,8 @@
                     pump (engine, 30, true);
                 }
                 pump (engine, 150, true);
+                // (a publish paints everything: then the lines below would say nothing)
+                check ("J " + name + ": nothing is published during the drag", engine.getPublishCount() == published, juce::String ((juce::int64) (engine.getPublishCount() - published)));
                 const auto shown = screen.shown(), right = anew (screen), again = anew (screen);
                 const auto moved = screen.different (before, right, screen.kept, screen.kept.getLocalBounds()), own = screen.different (right, again, screen.kept, screen.kept.getLocalBounds()),
                            stale = screen.different (shown, right, screen.kept, screen.kept.getLocalBounds());
@@ -704,23 +711,24 @@
                         changed.add (name + " " + juce::String (off) + " px");
                 }
                 // (as a window's repaint: the same origin, the clip on the part)
-                const auto inParts = [&page, all] (float scale) {
+                // (both by the software renderer: a snapshot on Windows is Direct2D's, whose text has other edges)
+                const auto inParts = [&page, all] (float scale, int partWidth, int partHeight) {
                     auto image = juce::Image (juce::Image::ARGB, juce::roundToInt ((float) all.getWidth() * scale), juce::roundToInt ((float) all.getHeight() * scale), true, juce::SoftwareImageType());
                     juce::Graphics g (image);
                     g.addTransform (juce::AffineTransform::scale (scale));
-                    for (int y = 0; y < all.getHeight(); y += 40)
-                        for (int x = 0; x < all.getWidth(); x += 56)
+                    for (int y = 0; y < all.getHeight(); y += partHeight)
+                        for (int x = 0; x < all.getWidth(); x += partWidth)
                         {
                             const juce::Graphics::ScopedSaveState clip (g);
-                            g.reduceClipRegion (juce::Rectangle<int> (x, y, 56, 40));
+                            g.reduceClipRegion (juce::Rectangle<int> (x, y, partWidth, partHeight));
                             page.paintEntireComponent (g, true);
                         }
                     return image;
                 };
-                const auto parts = inParts (1.0f);
+                const auto parts = inParts (1.0f, 56, 40), entire = inParts (1.0f, all.getWidth(), all.getHeight());
                 int differ = 0, most = 0, worstTile = 0;
                 juce::Rectangle<int> where;
-                const juce::Image::BitmapData w (whole, juce::Image::BitmapData::readOnly), p (parts, juce::Image::BitmapData::readOnly);
+                const juce::Image::BitmapData w (entire, juce::Image::BitmapData::readOnly), p (parts, juce::Image::BitmapData::readOnly);
                 for (int y = 0; y < all.getHeight(); y += 40)
                     for (int x = 0; x < all.getWidth(); x += 56)
                     {
@@ -750,7 +758,7 @@
                     for (const auto percent : { 100, 150 })
                     {
                         const auto scale = (float) percent / 100.0f;
-                        for (const auto& [image, which] : { std::pair<juce::Image, const char*> { page.createComponentSnapshot (all, true, scale), "whole" }, { inParts (scale), "parts" } })
+                        for (const auto& [image, which] : { std::pair<juce::Image, const char*> { inParts (scale, all.getWidth(), all.getHeight()), "whole" }, { inParts (scale, 56, 40), "parts" } })
                             if (auto out = juce::File (shots).getChildFile (juce::File::createLegalFileName ("page " + name) + "-" + which + "@" + juce::String (percent) + ".png").createOutputStream())
                                 juce::PNGImageFormat().writeImageToStream (image, *out);
                     }
