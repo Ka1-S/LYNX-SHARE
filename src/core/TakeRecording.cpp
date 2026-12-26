@@ -131,6 +131,28 @@ std::vector<Part> loopPasses (const Placement& p, std::int64_t loopStart, std::i
     return out;
 }
 
+std::vector<Part> movedLoopPasses (const Placement& p, const std::vector<double>& wraps, const std::vector<double>& landed, std::int64_t minimum)
+{
+    std::vector<Part> out;
+    if (! (p.ticks > 0.0))
+        return out;
+    const auto firstTick = p.exactStart + p.latencyTicks, end = p.exactStart + p.ticks; // (loopPasses' tick axis)
+    const auto count = std::min (wraps.size(), landed.size());
+    auto from = p.exactStart, songFrom = p.exactStart;
+    for (std::size_t k = 0; k <= count; ++k)
+    {
+        const auto to = std::min (end, k < count ? firstTick + wraps[k] : end);
+        Part part;
+        if (to > from && makePart (p, from, to, songFrom, part))
+            out.push_back (part);
+        if (k < count)
+            from = std::max (from, to), songFrom = landed[k];
+    }
+    if (out.size() > 1 && minimum > 0)
+        out.erase (std::remove_if (out.begin(), out.end(), [minimum] (const Part& x) { return x.length < minimum; }), out.end());
+    return out;
+}
+
 int playbackInsert (const Song& song, int recordedOn, RecordSource point)
 {
     const auto inserts = (int) song.mixer.size();

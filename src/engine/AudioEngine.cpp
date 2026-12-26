@@ -2528,6 +2528,19 @@ bool AudioEngine::songRunsOnPastEnd() const noexcept
     return liveDevice && songwrap::playsOnPastEnd (song, layoutstyle::current() == layoutstyle::Style::clipLaunch);
 }
 
+void AudioEngine::noteTakeWrap (double to) noexcept
+{
+    const auto frames = takeFrames.load (std::memory_order_relaxed);
+    if (frames <= 0 || takeStartTick.load (std::memory_order_relaxed) < 0.0)
+        return;
+    if (const auto k = takeWrapCount.load (std::memory_order_relaxed); k < (int) takeWraps.size())
+    {
+        takeWraps[(std::size_t) k].store (frames, std::memory_order_relaxed);
+        takeWrapTo[(std::size_t) k].store (to, std::memory_order_relaxed);
+        takeWrapCount.store (k + 1, std::memory_order_release);
+    }
+}
+
 void AudioEngine::setRegionAside()
 {
     const auto region = song.loopPlays() ? std::pair { song.loopStart, song.loopEnd } : std::pair<std::int64_t, std::int64_t> { 0, 0 };
@@ -2535,7 +2548,7 @@ void AudioEngine::setRegionAside()
         return;
     regionAside = region.second > region.first && song.mode == PlayMode::song && transport.playing.load() && transport.recording.load()
                   && layoutstyle::current() != layoutstyle::Style::clipLaunch && transport.positionTicks.load() >= (double) region.first;
-    takeRegionAside = regionAside && takeCount > 0 && takeWrapCount.load() == 0;
+    takeRegionMoved = takeRegionMoved || takeCount > 0;
     if (regionAside)
         updateLinearSong();
 }
@@ -2746,8 +2759,9 @@ AudioEngine::LiveRecording AudioEngine::liveRecording() const
     if (! openTakes.empty() && startTick >= 0.0 && frames > 0)
     {
         const auto wraps = takeWrapCount.load();
-        const auto lastWrap = song.mode == PlayMode::song && song.loopPlays() && wraps > 0 ? (std::int64_t) takeWraps[(std::size_t) wraps - 1].load() : -1;
-        const auto span = liverec::audioSpan (startTick, frames, takeTicksPerSample, takeLatency, lastWrap, song.loopStart);
+        const auto lastWrap = song.mode == PlayMode::song && (song.loopPlays() || takeRegionMoved) && wraps > 0 ? (std::int64_t) takeWraps[(std::size_t) wraps - 1].load() : -1;
+        const auto landed = lastWrap >= 0 ? (std::int64_t) std::llround (takeWrapTo[(std::size_t) wraps - 1].load()) : song.loopStart;
+        const auto span = liverec::audioSpan (startTick, frames, takeTicksPerSample, takeLatency, lastWrap, landed);
         if (liveTakeTracks.size() != openTakes.size())
         {
             // the tracks takes::placeTakeClips will pick (each file's insert, one track each)
@@ -2770,7 +2784,7 @@ AudioEngine::LiveRecording AudioEngine::liveRecording() const
                 // (round 190ub: each take where it will land, by its own latency; a routed take has no round trip)
                 a.span = openTakes[k]->latency == takeLatency
                              ? span
-                             : liverec::audioSpan (startTick, frames, takeTicksPerSample, openTakes[k]->latency, lastWrap, song.loopStart);
+                             : liverec::audioSpan (startTick, frames, takeTicksPerSample, openTakes[k]->latency, lastWrap, landed);
                 a.peaks = openTakes[k]->peaks;
                 a.name = openTakes[k]->file.getFileNameWithoutExtension();
                 live.audio.push_back (std::move (a));
@@ -3259,7 +3273,7 @@ void AudioEngine::startAudioTake()
     takeFrames.store (0);
     takeTicks.store (0.0);
     takeWrapCount.store (0);
-    takeRegionAside = false;
+    takeRegionMoved = false;
     lostFrames = 0;
     journalsWritten = false;
     openTakes = made;
@@ -3377,9 +3391,12 @@ void AudioEngine::finishAudioTake()
     const auto keepPunch = activePunch;
     activePunch.reset();
     punchStopAt = -1;
-    std::vector<double> wraps;
+    std::vector<double> wraps, landed;
     for (int k = 0, count = takeWrapCount.exchange (0); k < count; ++k)
+    {
         wraps.push_back ((double) takeWraps[(std::size_t) k].load() * takeTicksPerSample);
+        landed.push_back (takeWrapTo[(std::size_t) k].load());
+    }
 
     // (round 190bv) takes made for slots of the clip grid go into those slots, not onto the Playlist
     if (std::any_of (slotTakes.begin(), slotTakes.end(), [] (const SlotTake& t) { return t.audio; }) && frames > 0 && startTick >= 0.0
@@ -3431,7 +3448,9 @@ void AudioEngine::finishAudioTake()
         const auto placement = takes::place (startTick, ticks, takeTicksPerSample, latency);
         if (keepPunch.has_value()) // pre-roll / punch in-out: only the range (the rest stays in the file)
             return takes::punch (placement, { *keepPunch });
-        if (song.mode == PlayMode::song && song.loopPlays() && ! takeRegionAside)
+        if (takeRegionMoved && song.mode == PlayMode::song && (! wraps.empty() || song.loopPlays()))
+            return takes::movedLoopPasses (placement, wraps, landed, recordOptions.lastLoopPassPlays ? ppq / 4 : 0);
+        if (song.mode == PlayMode::song && song.loopPlays())
             // one part per pass of the loop; FL keeps a pass of any length (REA round 177c: a 1-tick pass got its own track),
             // round 163's option drops one a 1/16 note long or less
             return takes::loopPasses (placement, song.loopStart, song.loopEnd, recordOptions.lastLoopPassPlays ? ppq / 4 : 0, wraps);
@@ -3466,7 +3485,8 @@ void AudioEngine::finishAudioTake()
     }
 
     // FL: Loop record over a loop region, without a punch
-    const auto loopRecorded = recordOptions.loopRecord && ! keepPunch.has_value() && song.mode == PlayMode::song && song.loopPlays() && ! takeRegionAside;
+    const auto loopRecorded = recordOptions.loopRecord && ! keepPunch.has_value() && song.mode == PlayMode::song
+                              && (takeRegionMoved ? ! wraps.empty() : song.loopPlays());
     // (FL sets its group / name flags only with "Auto-create audio clip" on, FUN_0126e690: round 190xr)
     const takes::TakeOptions takeOptions { loopRecorded, recordOptions.mode == RecordMode::overdub, recordOptions.lastLoopPassPlays,
                                            recordOptions.autoCreateClip && recordOptions.groupLoopTakes,
@@ -10831,6 +10851,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             if (transportReached (position, loopEnd))
             {
                 position = songWrap;
+                noteTakeWrap (position); // (the region moved behind the playhead in the middle of a take: the Clip-launch layout)
                 transport.positionTicks.store (position, std::memory_order_relaxed);
             }
 
@@ -11119,12 +11140,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             {
                 position = songWrap;
                 // loop recording: where this pass ends in the takes (round 163)
-                if (const auto frames = takeFrames.load (std::memory_order_relaxed); frames > 0 && takeStartTick.load (std::memory_order_relaxed) >= 0.0)
-                    if (const auto k = takeWrapCount.load (std::memory_order_relaxed); k < (int) takeWraps.size())
-                    {
-                        takeWraps[(std::size_t) k].store (frames, std::memory_order_relaxed);
-                        takeWrapCount.store (k + 1, std::memory_order_release);
-                    }
+                noteTakeWrap (position);
             }
 
             transport.positionTicks.store (position, std::memory_order_relaxed);

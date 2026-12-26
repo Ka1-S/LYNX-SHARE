@@ -304,6 +304,34 @@ TEST (issue547_a_slide_note_ends_at_its_key_plus_the_channels_pitch)
     std::filesystem::remove_all (folder);
 }
 
+// A loop region that moves while audio is being recorded: each pass lies where the loop was when it was heard, not all of
+// them at the loop's last place
+TEST (round192e_passes_of_a_take_whose_loop_moved)
+{
+    using namespace lynx;
+    // from 1000, latency 25 ticks; the loop 1000-2000 wraps once, is moved to 2000-3000 (Ctrl+B: reached without a jump) and wraps twice
+    const auto place = takes::place (1000.0, 4400.0, 0.04, 625);
+    const auto parts = takes::movedLoopPasses (place, { 1000.0, 3000.0, 4000.0 }, { 1000.0, 2000.0, 2000.0 });
+    CHECK (parts.size() == 4);
+    if (parts.size() == 4)
+    {
+        CHECK (parts[0].start == 975 && parts[0].length == 1025 && parts[0].offset == 0);
+        CHECK (parts[1].start == 1000 && parts[1].length == 2000 && parts[1].offset == 1025);
+        CHECK (parts[2].start == 2000 && parts[2].length == 1000 && parts[2].offset == 3025);
+        CHECK (parts[3].start == 2000 && parts[3].length == 375 && parts[3].offset == 4025);
+    }
+    // a loop that did not move: the passes loopPasses makes; one without a wrap: the whole take, before the region too
+    const auto plain = takes::place (1000.0, 2900.0, 0.04, 0);
+    const auto same = takes::movedLoopPasses (plain, { 1000.0, 2000.0 }, { 1000.0, 1000.0 }), before = takes::loopPasses (plain, 1000, 2000);
+    CHECK (same.size() == 3 && before.size() == 3);
+    for (std::size_t k = 0; k < std::min (same.size(), before.size()); ++k)
+        CHECK (same[k].start == before[k].start && same[k].length == before[k].length && same[k].offset == before[k].offset);
+    const auto whole = takes::movedLoopPasses (plain, {}, {});
+    CHECK (whole.size() == 1 && whole.front().start == 1000 && whole.front().length == 2900);
+    // "the last pass plays": one of a 1/16 note or less is left out, a lone one is not
+    CHECK (takes::movedLoopPasses (plain, { 1000.0, 2850.0 }, { 1000.0, 1000.0 }, 240).size() == 2);
+}
+
 // Issue #294: the Master and return rows show something whenever their switch is on (the choice of rows is the user's, saved
 // for every song: the Master hidden in a song with returns left nothing in a song without)
 TEST (issue294_mixer_rows_are_never_empty)

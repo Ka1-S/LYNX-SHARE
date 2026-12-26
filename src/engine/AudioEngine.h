@@ -2287,7 +2287,9 @@ private:
     std::atomic<juce::int64> takeFrames { 0 };
     std::atomic<double> takeTicks { 0.0 };         // ticks the transport moved while recording (not wrapped)
     std::array<std::atomic<juce::int64>, 256> takeWraps {}; // take frames at which the loop jumped back (loop recording)
+    std::array<std::atomic<double>, 256> takeWrapTo {}; // ... and the tick each of them went to (round 192e: the region can move)
     std::atomic<int> takeWrapCount { 0 };
+    void noteTakeWrap (double to) noexcept; // audio thread
     mutable std::vector<int> liveTakeTracks;         // the Playlist tracks the open takes will land on (round 177d)
     double takeSampleRate = 44100.0;
     double takeTicksPerSample = 0.0;
@@ -2303,8 +2305,9 @@ private:
     // (core/SongWrap.h playsOnPastEnd), as a linear recording does: no wrap, the song's values hold past its end
     bool playsOnPastEnd = false;
     // Round 192e: a time selection made or moved behind the position while the song records is not looped until the
-    // recording ends (FL, FUN_011e7a10 / FUN_011d4800): the take goes on where it is. `takeRegionAside`: so did this audio take
-    bool regionAside = false, takeRegionAside = false;
+    // recording ends (FL, FUN_011e7a10 / FUN_011d4800): the take goes on where it is. `takeRegionMoved`: the region changed
+    // during this audio take, whose passes are then where the loop was at the time
+    bool regionAside = false, takeRegionMoved = false;
     bool audioTakesForTests = false;
     std::pair<std::int64_t, std::int64_t> publishedRegion { 0, 0 };
     void setRegionAside();

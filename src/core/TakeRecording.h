@@ -82,6 +82,10 @@ std::vector<Part> punch (const Placement& p, const std::vector<PunchRange>& rang
 // `minimum` ticks (a pass stopped right away) are dropped, except a lone one.
 std::vector<Part> loopPasses (const Placement& p, std::int64_t loopStart, std::int64_t loopEnd, std::int64_t minimum = 0,
                               std::vector<double> wraps = {});
+// The same when the loop region moved during the take (round 192e: Ctrl+B in the Playlist, or a region drawn behind the
+// playhead that waits for the end of the recording): wrap k went back to `landed[k]`, the loop's start at that moment. The
+// first part is the take from its start on, whatever lies before the region now.
+std::vector<Part> movedLoopPasses (const Placement& p, const std::vector<double>& wraps, const std::vector<double>& landed, std::int64_t minimum = 0);
 
 // The Playlist track a take recorded through mixer insert `insert` goes to: the first audio track linked to that insert
 // (Playlist track mode "audio", REA round 146a) that is free over [start, end); else a new track after the last one
