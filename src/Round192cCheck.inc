@@ -2558,13 +2558,20 @@
                     paint (image, nullptr, true);
                     return image;
                 };
-                const auto difference = [] (const juce::Image& x, const juce::Image& y) {
+                juce::Rectangle<int> where; // (of the last comparison)
+                const auto difference = [&where] (const juce::Image& x, const juce::Image& y) {
+                    where = {};
                     const juce::Image::BitmapData a (x, juce::Image::BitmapData::readOnly), b (y, juce::Image::BitmapData::readOnly);
                     int m = 0;
                     for (int line = 0; line < a.height; ++line)
                         if (const auto *l = a.getLinePointer (line), *r = b.getLinePointer (line); std::memcmp (l, r, (std::size_t) (a.width * a.pixelStride)) != 0)
                             for (int at = 0; at < a.width * a.pixelStride; ++at)
-                                m = juce::jmax (m, std::abs ((int) l[at] - (int) r[at]));
+                                if (const auto here = std::abs ((int) l[at] - (int) r[at]); here > 0)
+                                {
+                                    m = juce::jmax (m, here);
+                                    const juce::Rectangle<int> pixel (at / a.pixelStride, line, 1, 1);
+                                    where = where.isEmpty() ? pixel : where.getUnion (pixel);
+                                }
                     return m;
                 };
                 const auto say = [&] (const juce::String& what) { bad.add (juce::String (entry.label) + " at " + juce::String (juce::roundToInt (scale * 100.0)) + " %: " + what); };
@@ -2589,7 +2596,7 @@
                     if (two)
                         set (*second, 0.85), paint (once, second, true);
                     if (const auto d = difference (many, once); d != 0)
-                        say (juce::String (steps) + (two ? " steps of two knobs" : " steps") + " differ from one by " + juce::String (d));
+                        say (juce::String (steps) + (two ? " steps of two knobs" : " steps") + " differ from one by " + juce::String (d) + " in " + where.toString() + " (" + first->getName() + " at " + (first->getBounds().toDouble() * scale).getSmallestIntegerContainer().toString() + ")");
                     const auto d = difference (once, right);
                     most = juce::jmax (most, d);
                     if (d > 3)
@@ -2619,7 +2626,34 @@
                 if (! juce::detail::dispatchNextMessageOnSystemQueue (true))
                     juce::Thread::sleep (1);
         };
+        struct StandInDevice final : juce::AudioIODevice // (the machine has no sound card, and the playhead follows one)
+        {
+            StandInDevice() : juce::AudioIODevice ("repaints", "test") {}
+            juce::StringArray getOutputChannelNames() override { return { "L", "R" }; }
+            juce::StringArray getInputChannelNames() override { return {}; }
+            juce::Array<double> getAvailableSampleRates() override { return { 48000.0 }; }
+            juce::Array<int> getAvailableBufferSizes() override { return { 512 }; }
+            int getDefaultBufferSize() override { return 512; }
+            juce::String open (const juce::BigInteger&, const juce::BigInteger&, double, int) override { return {}; }
+            void close() override {}
+            bool isOpen() override { return true; }
+            void start (juce::AudioIODeviceCallback*) override {}
+            void stop() override {}
+            bool isPlaying() override { return true; }
+            juce::String getLastError() override { return {}; }
+            int getCurrentBufferSizeSamples() override { return 512; }
+            double getCurrentSampleRate() override { return 48000.0; }
+            int getCurrentBitDepth() override { return 32; }
+            juce::BigInteger getActiveOutputChannels() const override { return juce::BigInteger (3); }
+            juce::BigInteger getActiveInputChannels() const override { return {}; }
+            int getOutputLatencyInSamples() override { return 0; }
+            int getInputLatencyInSamples() override { return 0; }
+        } device;
         int stages = 0, shown = 0;
+        const auto motionWas = skin::artMotion();
+        skin::setArtMotion (false); // (the art moves by itself: no two photographs would be the same)
+        if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+            juce::Desktop::setMousePosition (display->totalArea.getBottomRight() - juce::Point<int> (1, 1)); // (nothing lit by the pointer)
         juce::DocumentWindow standIn ("LYNX (repaints on the screen)", juce::Colours::black, 0, true);
         Workspace desk;
         standIn.setUsingNativeTitleBar (true);
@@ -2669,6 +2703,9 @@
                 wait (500);
             };
             wait (1500);
+            stage ("opened");
+            everything();
+            stage ("opened-whole");
             for (int i = 0; i < 500; ++i)
             {
                 set (*first, i == 499 ? 0.85 : 0.5 + 0.45 * std::sin (0.37 * i));
@@ -2714,9 +2751,13 @@
             }, false);
             wait (300);
             std::set<double> values[2];
+            std::vector<float> left (512), right (512);
+            float* outs[] = { left.data(), right.data() };
+            engine.deviceCallback().audioDeviceAboutToStart (&device);
             engine.play();
             for (int i = 0; i < 400; ++i)
             {
+                engine.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 512, {});
                 engine.dispatchPendingMessages();
                 wait (10);
                 values[0].insert (first->getValue()), values[1].insert (second->getValue());
@@ -2724,9 +2765,11 @@
             engine.stop();
             for (int i = 0; i < 50; ++i)
             {
+                engine.deviceCallback().audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, 512, {});
                 engine.dispatchPendingMessages();
                 wait (10);
             }
+            engine.deviceCallback().audioDeviceStopped();
             stage ("automation-" + juce::String ((int) juce::jmin (values[0].size(), values[1].size())) + "-values");
             everything();
             stage ("automation-whole");
@@ -2735,6 +2778,7 @@
             ++shown;
         }
         setEditorDock (nullptr);
+        skin::setArtMotion (motionWas);
         folder.getChildFile ("end.txt").replaceWithText (juce::String (stages) + "\n");
         return shown == names.size() ? 0 : 3;
     }

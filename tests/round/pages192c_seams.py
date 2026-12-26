@@ -50,10 +50,10 @@ def run(app, out, scale):
         diff = lambda a, b: np.abs(p[a] - p[b]).max(axis=2)
         steps, once, auto = diff("steps", "steps-whole"), diff("one-step", "steps-whole"), diff("automation", "automation-whole")
         still, same = diff("steps-whole", "steps-whole-again"), diff("steps", "one-step")
-        moved = np.abs(p["automation"] - p["steps"]).max()
+        opened = diff("opened", "opened-whole")
         print(f"{scale} % {page} {p['steps'].shape[1]}x{p['steps'].shape[0]} ({p['knobs']}): 500 steps {steps.max()} at {(steps > 0).sum()} pixels, one step {once.max()} at "
-              f"{(once > 0).sum()}, 500 against one {same.max()}; automation ({p['values']} values shown) {auto.max()} at {(auto > 0).sum()}; whole twice {still.max()}; contrast {p['steps'].max() - p['steps'].min()}")
-        if steps.max() > 3 or auto.max() > 3 or once.max() > 3 or same.max() > 0 or still.max() > 0:
+              f"{(once > 0).sum()}, 500 against one {same.max()}; automation ({p['values']} values shown) {auto.max()} at {(auto > 0).sum()}; whole twice {still.max()}; just opened {opened.max()} at {(opened > 0).sum()}; contrast {p['steps'].max() - p['steps'].min()}")
+        if steps.max() > 3 or auto.max() > 3 or once.max() > 3 or same.max() > 0 or still.max() > 0 or opened.max() > 3:
             bad.append(f"{scale} {page}")
         if int(p["values"]) < 5 or p["steps"].max() - p["steps"].min() < 60:
             bad.append(f"{scale} {page}: nothing was seen")

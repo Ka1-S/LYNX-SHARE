@@ -1204,7 +1204,12 @@ void knob (juce::Graphics& g, juce::Rectangle<float> boundsIn, const KnobLook& k
             const lynx::ui::ScopedNoImageReadback noReadback (img);
             juce::Graphics ig (img);
             ig.addTransform (juce::AffineTransform::scale ((float) px / area.getWidth()));
-            drawKnobDirect (ig, juce::Rectangle<float> (pad, pad, size, size).expanded (1.0f), k);
+            // round 192c: drawn at the value and the hover it is kept under, not at the first ones that asked for it: a picture
+            // made again after the cache was emptied is the same one
+            auto kept = k;
+            kept.value = (float) juce::jlimit (0, 1000, (int) std::lround (k.value * 1000.0f)) / 1000.0f;
+            kept.hover = (float) std::lround (juce::jlimit (0.0f, 1.0f, k.hover) * 8.0f) / 8.0f;
+            drawKnobDirect (ig, juce::Rectangle<float> (pad, pad, size, size).expanded (1.0f), kept);
         }
         it = cache.emplace (key, img).first;
     }
