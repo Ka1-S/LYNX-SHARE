@@ -1617,6 +1617,45 @@
                 takesFolder.deleteRecursively();
             }
 
+            // issue #547: a MIDI controller linked to the channel's pitch, turned while the note sounds, from the message to the sound: the
+            // slide of 5 semitones ends that much higher
+            {
+                auto held = note (0, bar, 60), slid = note (bar / 4, bar / 4, 65);
+                slid.slide = true;
+                Rig rig (512, layoutstyle::Style::pattern, { held, slid }, bar);
+                auto s = rig.engine.getSong();
+                if (const auto made = natives::makeChannel (InstrumentKind::threeosc, {}))
+                    s.channels[0] = *made;
+                s.channels[0].mixerTrack = 0;
+                s.midiLinks.push_back ({ 20, 0, { AutomationTargetKind::channelParam, 0, 0, channelPitchParam } });
+                rig.engine.setSong (s);
+                Xm190Kit::settle (30);
+                const auto before = rig.engine.getSong().channels[0].sampler.pitch;
+                rig.engine.play();
+                rig.play (16 * 512);
+                rig.engine.injectControllerForTest (20, 0, 65); // (1.13 semitones up, before the slide starts at 22050)
+                rig.play (140 * 512);
+                rig.engine.stop();
+                const auto knob = (rig.engine.getSong().channels[0].sampler.pitch - before) * 100.0;
+                auto best = 0.0, at = -1.0e9;
+                for (int c = 350; c <= 750 && (int) rig.out.size() >= 78000; c += 5)
+                {
+                    const auto hz = 440.0 * std::exp2 ((60.0 - 69.0 + c / 100.0) / 12.0);
+                    double re = 0.0, im = 0.0;
+                    for (int i = 50000; i < 78000; ++i)
+                    {
+                        const auto w = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * (i - 50000) / 28000.0), p = juce::MathConstants<double>::twoPi * hz * i / 44100.0;
+                        re += w * rig.out[(std::size_t) i] * std::cos (p), im += w * rig.out[(std::size_t) i] * std::sin (p);
+                    }
+                    if (const auto level = std::hypot (re, im); level > best)
+                        best = level, at = c;
+                }
+                kit.check ("#547 a linked controller turned while the note sounds: the slide ends at its key plus the pitch",
+                           knob > 100.0 && best > 1.0 && std::abs (at - (500.0 + knob)) <= 10.0,
+                           "knob " + juce::String (knob, 1) + " cents, slide ends " + juce::String (at, 0) + " cents above the note, level " + juce::String (best, 2));
+                rig.ui = nullptr;
+            }
+
             // an export of the pattern, from the same engine, has nothing of it
             {
                 const auto render = [&] (bool ranged) {
