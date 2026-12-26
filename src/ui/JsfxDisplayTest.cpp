@@ -12,11 +12,13 @@
 
 #include <ysfx.h>
 
+#include "core/KnobWheel.h"
 #include "engine/JsfxFormat.h"
 #include "engine/PluginHost.h"
 #include "engine/SafeWrite.h"
 #include "ui/JsfxDisplay.h"
 #include "ui/JsfxPanel.h"
+#include "ui/ValueControl.h"
 
 #if JUCE_LINUX || JUCE_WINDOWS
 namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); } // (juce_Messaging_*.cpp)
@@ -373,6 +375,78 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
         for (int x = 40; x < 80; ++x)
             for (int y = 0; y < 20; ++y)
                 require (alike (image.getPixelAt (x, y), juce::Colours::black), "a new picture is not empty at " + juce::String (x) + ", " + juce::String (y) + ": " + image.getPixelAt (x, y).toString());
+    }
+
+    // 6c. the wheel (issue #457): in the display always the script's; on the slider list the slider's without Ctrl too while the
+    // whole list is in the window, else "Only with Ctrl held" scrolls it; "Never" stays never
+    {
+        const juce::ScopedValueSetter<int> mode (knobwheel::mode(), knobwheel::always);
+        ui::installSliderContract();
+        auto now = juce::Time::currentTimeMillis();
+        const juce::MouseWheelDetails notch { 0.0f, (float) -ui::wheelNotchSize(), false, false, false };
+        const juce::ModifierKeys plain, ctrl (juce::ModifierKeys::ctrlModifier);
+        auto script = juce::String ("desc:LYNX test - wheel\n");
+        const auto sliders = [&script] (int from, int to) {
+            for (int i = from; i <= to; ++i)
+                script << "slider" << i << ":50<0,100,1>Value " << i << "\n";
+        };
+        sliders (1, 3);
+        const auto few = script + "@gfx 200 100\nmouse_wheel != 0 ? (turned += mouse_wheel; mouse_wheel = 0);\nseen += 1;\n";
+        sliders (4, 60);
+        const auto many = script + "@sample\nspl0 = 0;\n";
+
+        auto s = load (temp.getChildFile ("lynx_test_wheel.jsfx"), few.toRawUTF8());
+        s.open();
+        for (const auto m : { knobwheel::withCtrl, knobwheel::never, knobwheel::always })
+        {
+            knobwheel::mode() = m;
+            const auto before = s.var ("turned");
+            ui::sendWheelForTests (*s.display, { 20.0f, 20.0f }, now += 1000, notch, plain);
+            require (s.until ([&] { return s.var ("turned") != before; }), "the wheel over the display does not reach the script, setting " + juce::String (m));
+        }
+
+        struct List
+        {
+            juce::Slider* bar = nullptr;
+            juce::Viewport* view = nullptr;
+            void find (juce::Component& c)
+            {
+                if (auto* v = dynamic_cast<juce::Viewport*> (&c); v != nullptr && view == nullptr) view = v;
+                if (auto* b = dynamic_cast<juce::Slider*> (&c); b != nullptr && bar == nullptr) bar = b;
+                for (auto* child : c.getChildren()) find (*child);
+            }
+        };
+        const auto wheel = [&] (juce::AudioProcessorEditor& panel, int m, juce::ModifierKeys mods) { // { the slider turned, the list scrolled }
+            List list;
+            list.find (panel);
+            require (list.bar != nullptr && list.view != nullptr, "no slider list");
+            list.view->setViewPosition (0, 0);
+            list.bar->setValue (0.5, juce::sendNotificationSync);
+            knobwheel::mode() = m;
+            auto* target = list.bar->getNumChildComponents() > 0 ? list.bar->getChildComponent (0) : list.bar; // (its value box covers it)
+            ui::sendWheelForTests (*target, { 20.0f, 5.0f }, now += 1000, notch, mods);
+            return juce::String (list.bar->getValue() != 0.5 ? "turns" : "stays") + (list.view->getViewPositionY() != 0 ? ", scrolls" : "");
+        };
+        const auto expect = [&] (juce::AudioProcessorEditor& panel, const char* what, int m, juce::ModifierKeys mods, const char* wanted) {
+            const auto got = wheel (panel, m, mods);
+            require (got == wanted, juce::String (what) + ", setting " + juce::String (m) + (mods.isCtrlDown() ? ", Ctrl" : "") + ": " + got + ", not " + wanted);
+        };
+        jsfxPanelShowDisplay (*s.panel, false);
+        wheel (*s.panel, knobwheel::always, plain); // (the first event only makes the slider LYNX's)
+        expect (*s.panel, "a list that fits", knobwheel::always, plain, "turns");
+        expect (*s.panel, "a list that fits", knobwheel::withCtrl, plain, "turns");
+        expect (*s.panel, "a list that fits", knobwheel::withCtrl, ctrl, "turns");
+        expect (*s.panel, "a list that fits", knobwheel::never, plain, "stays");
+        s.panel->setSize (s.panel->getWidth(), 120); // the same list in a window too small for it
+        expect (*s.panel, "a list in a small window", knobwheel::withCtrl, plain, "stays, scrolls");
+
+        auto l = load (temp.getChildFile ("lynx_test_wheel_long.jsfx"), many.toRawUTF8());
+        l.open();
+        wheel (*l.panel, knobwheel::always, plain);
+        expect (*l.panel, "a long list", knobwheel::withCtrl, plain, "stays, scrolls");
+        expect (*l.panel, "a long list", knobwheel::withCtrl, ctrl, "turns");
+        expect (*l.panel, "a long list", knobwheel::never, plain, "stays, scrolls");
+        expect (*l.panel, "a long list", knobwheel::never, ctrl, "stays, scrolls");
     }
 
     // 7. a display that never ends: stopped, the sound untouched, nothing locked

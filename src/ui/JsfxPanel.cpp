@@ -6,6 +6,7 @@
 #include "ui/I18n.h"
 #include "ui/JsfxDisplay.h"
 #include "ui/Theme.h"
+#include "ui/ValueControl.h"
 
 namespace lynx
 {
@@ -99,6 +100,7 @@ public:
     }
 
     const jsfx::Slider slider;
+    juce::Slider* barForWheel() const { return bar.get(); }
 
 private:
     jsfx::Instance& instance;
@@ -313,6 +315,11 @@ private:
             }
         }
         content.setSize (juce::jmax (1, content.getWidth()), juce::jmax (1, y + 6));
+        // (issue #457: the whole list in the window: the wheel has nothing to scroll and is the slider's, without Ctrl too)
+        const auto fits = content.getHeight() <= viewport.getHeight();
+        for (auto& r : rows)
+            if (auto* b = r->barForWheel())
+                ui::setWheelWithoutCtrl (*b, fits);
     }
 
     void visibilityChanged() override { isShowing() ? startTimerHz (15) : stopTimer(); }
