@@ -3,7 +3,7 @@
 # (A script's own memory is shared by its display and its sound without a lock, as in REAPER: EEL2's code does that.)
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 1
-CC=clang CXX=clang++ SAN=thread BUILD="$root/build-tsan" NOBUILD=1 scripts/build-sanitize.sh -DLYNX_BUILD_TESTS=OFF > "$OUT/configure.log" 2>&1 || { tail -30 "$OUT/configure.log"; exit 1; }
+CC=clang CXX=clang++ SAN=thread BUILD="$root/build-tsan" NOBUILD=1 scripts/build-sanitize.sh -DLYNX_BUILD_TESTS=OFF -DLYNX_JSFX_TEST_HOOKS=ON > "$OUT/configure.log" 2>&1 || { tail -30 "$OUT/configure.log"; exit 1; }
 (while sleep 300; do grep -o '^\[[0-9/]*\]' "$OUT/build.log" | tail -1; done) & beat=$!
 cmake --build "$root/build-tsan" -j 4 --target LYNX > "$OUT/build.log" 2>&1; built=$?
 kill "$beat"
@@ -18,8 +18,10 @@ import collections, re, sys
 text = open(sys.argv[1], errors="replace").read()
 reports = re.findall(r"WARNING: ThreadSanitizer: .*?\n(?:={18}|SUMMARY[^\n]*)", text, re.S)
 own = [r for r in reports if re.search(r"src/(ui|engine|core)/\w*Jsfx", r)]
-# (the test looks at a script's variable while the script draws: the script's own memory again, read by ysfx_read_var for Script::var)
-looks = [r for r in own if re.search(r"#0 ysfx_read_var [^\n]*\n\s*#1 [^\n]*Script::var\(", r)]
+# (only the test's own look at a script's variable, Script::var in JsfxDisplayTest.cpp, as one of the two accesses; the same memory
+# read or written from anywhere else stays a race)
+access = r"(?:Read|Write|Previous read|Previous write|Atomic \w+|Previous atomic \w+) of size \d+ at [^\n]*\n"
+looks = [r for r in own if re.search(access + r"\s*#0 ysfx_read_var [^\n]*\n\s*#1 lynx::\(anonymous namespace\)::Script::var\(char const\*\) const [^\n]*/src/ui/JsfxDisplayTest\.cpp:\d+", r)]
 own = [r for r in own if r not in looks]
 print(f"tsan: {len(looks)} where the test reads a script's variable while it draws")
 print(f"tsan: {len(reports)} reports, {len(own)} with LYNX's JSFX sources in a stack")

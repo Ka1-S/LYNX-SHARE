@@ -512,6 +512,36 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
         require (s.until ([] { return JsfxDisplay::leftBehind() == 0; }), "a closed endless display goes on for ever");
     }
 
+   #if LYNX_JSFX_TEST_HOOKS
+    // 7a. a frame that takes too long and ends by itself just after the watch-dog decided to stop it: nothing is stopped, and
+    // the frames after it run with their loops on
+    {
+        auto s = load (temp.getChildFile ("lynx_test_moment.jsfx"),
+                       "desc:LYNX test - moment\n@gfx 200 100\n"
+                       "long == 0 ? (long = 1; t = time_precise(); loop(1000000, time_precise() - t < 2 ? loop(1000, k += 1);););\n"
+                       "n = 0; loop(100, n += 1); n < 100 ? cut += 1;\nseen += 1;\n");
+        auto decided = 0, before = 0;
+        jsfxStopDecidedHook() = [&] {
+            if (++decided > 1)
+                return;
+            before = s.display->status().frames;
+            for (const auto from = juce::Time::getMillisecondCounter(); s.display->status().frames == before && juce::Time::getMillisecondCounter() - from < 20000;)
+                juce::Thread::sleep (2);
+        };
+        const juce::ScopeGuard noHook { [] { jsfxStopDecidedHook() = nullptr; } };
+        s.open();
+        s.display->setTimeLimit (100);
+        require (s.until ([&] { return decided > 0; }, 20000), "the watch-dog never decided to stop the long frame");
+        require (s.display->status().frames > before, "the long frame did not end while the watch-dog was held");
+        s.until ([&] { return s.display->status().stopped || s.var ("seen") >= 6.0; }, 10000);
+        const auto stopped = s.display->status().stopped;
+        const auto cut = juce::roundToInt (s.var ("cut")), seen = juce::roundToInt (s.var ("seen"));
+        require (! stopped && cut == 0 && seen >= 6, "a frame that ended by itself was stopped afterwards: display stopped " + juce::String (stopped ? 1 : 0)
+                                                         + ", " + juce::String (cut) + " of " + juce::String (seen) + " frames without their loops");
+        notes.add ("LYNX-JSFX-TEST-HOOKS: a frame that ended by itself was left alone, " + juce::String (seen) + " frames");
+    }
+   #endif
+
     // 7b. a display that waits for ever, without computing: not stopped as an endless one, and nothing waits with it
     {
         const auto file = temp.getChildFile ("lynx_test_waiting.jsfx");

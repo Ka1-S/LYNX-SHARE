@@ -53,4 +53,8 @@ public:
     // a menu the script opened, answered without showing it (tests)
     std::function<int (const juce::String& spec)> menuForTest;
 };
+#if LYNX_JSFX_TEST_HOOKS // (never in a release: CMakeLists.txt)
+// message thread: called when the watch-dog has found a frame too long and before it stops it
+std::function<void()>& jsfxStopDecidedHook();
+#endif
 } // namespace lynx

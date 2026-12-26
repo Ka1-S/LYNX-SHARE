@@ -583,7 +583,13 @@ private:
             return;
         const auto limit = drewFirst.load() ? timeLimit.load() : juce::jmax (timeLimit.load(), forced ? 0 : firstFrameLimit);
         // (its processor time: a frame that waits, for a slow disk or for the user in a menu, is no endless one)
-        {
+        if (workerTime->ms() - drawingSince.load() <= limit)
+            return;
+       #if LYNX_JSFX_TEST_HOOKS
+        if (const auto& hook = jsfxStopDecidedHook())
+            hook();
+       #endif
+        { // (again: the frame may just have ended by itself)
             const std::scoped_lock lock (stopLock);
             if (! drawing.load() || cutShort.load() || workerTime->ms() - drawingSince.load() <= limit)
                 return;
@@ -888,6 +894,13 @@ private:
 JsfxDisplay::Ptr JsfxDisplay::make (jsfx::Instance& instance) { return Ptr (new Display (instance)); }
 int JsfxDisplay::leftBehind() { return Display::leftNow(); }
 void JsfxDisplay::pumpLeftBehindForTest() { Display::pumpLeft(); }
+#if LYNX_JSFX_TEST_HOOKS
+std::function<void()>& jsfxStopDecidedHook()
+{
+    static std::function<void()> hook;
+    return hook;
+}
+#endif
 void JsfxDisplay::Closer::operator() (JsfxDisplay* display) const
 {
     if (display->close())

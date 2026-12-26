@@ -1051,6 +1051,15 @@ if(LYNX_BUILD_APP)
         message(WARNING "LYNX_UPDATER_TEST_KEY=ON: a CI test build that trusts a second update key in test mode; never ship it")
         set_source_files_properties(src/ui/Updater.cpp PROPERTIES COMPILE_DEFINITIONS LYNX_UPDATER_TEST_KEY=1)
     endif()
+    # Round 193a (#568): test builds only. ON lets the JSFX display test hold the watch-dog between its decision to stop a frame and
+    # the stop (tests/round/193a-moment.sh, 193a-tsan.sh). Never in a release: refused for a tag; marker "LYNX-JSFX-TEST-HOOKS".
+    option(LYNX_JSFX_TEST_HOOKS "Test builds only: a hook in the JSFX displays' watch-dog" OFF)
+    if(LYNX_JSFX_TEST_HOOKS)
+        if("$ENV{GITHUB_REF}" MATCHES "^refs/tags/")
+            message(FATAL_ERROR "LYNX_JSFX_TEST_HOOKS is for test builds, never for a release (GITHUB_REF $ENV{GITHUB_REF})")
+        endif()
+        set_source_files_properties(src/ui/JsfxDisplay.cpp src/ui/JsfxDisplayTest.cpp PROPERTIES COMPILE_DEFINITIONS LYNX_JSFX_TEST_HOOKS=1)
+    endif()
     # Ableton Link 4.1.1 (GPL-2.0-or-later, used under the GPLv3; third_party/link, round 190gl) with its bundled Asio
     # (Boost licence): header-only, used by src/engine/AbletonLink.cpp alone (it sets Link's and Asio's macros itself)
     set_source_files_properties(src/engine/AbletonLink.cpp PROPERTIES COMPILE_OPTIONS
