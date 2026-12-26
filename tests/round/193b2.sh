@@ -34,6 +34,11 @@ for c in round193btest round190vmtest round190vltest round191utest; do
     timeout 1200 "$APP" "--$c" "$OUT/head-$c.txt"; e=$?; [[ $e == 0 ]] || older=1
     echo "$c exit $e"
 done
+# (a line that is red here and on the base as well isn't this round's: the menu window's first picture, seen red once)
+for i in 1 2 3; do
+    timeout 600 "$APP" --round190vmtest "$OUT/again-head-190vm-$i.txt"; echo "head 190vm again $i exit $?"
+    [[ -z "${BASE_APP:-}" ]] || { timeout 600 "$BASE_APP" --round190vmtest "$OUT/again-base-190vm-$i.txt"; echo "base 190vm again $i exit $?"; }
+done
 gate() { xvfb-run -a -s "-screen 0 1600x900x24" timeout 1500 "$1" --textfitgate "$OUT/$2" "$3" --baseline "$PWD/tests/textfit-baseline.tsv"; }
 gate "$APP" textfit "en pt-BR es fr de it ru pl tr id nl ja ko zh-Hans zh-Hant" || older=1
 cat "$OUT/textfit/report.txt"
