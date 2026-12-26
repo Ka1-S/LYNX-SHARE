@@ -380,6 +380,7 @@ namespace juce { extern int lynxMenuForegroundOverride; } // (JUCE fix 610, issu
 #include "ui/ExportDialog.h"
 #include "ui/QuickAddPalette.h"
 #include "ui/I18n.h"
+#include "ui/JsfxDisplay.h"
 #include "ui/JsfxDisplayTest.h"
 #include "ui/KeyFocus.h"
 #include "core/TrackIconScale.h"
