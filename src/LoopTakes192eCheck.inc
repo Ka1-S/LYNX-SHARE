@@ -305,7 +305,7 @@ bool loopTakes192e (const juce::File& report)
 // What one device block says when the loop region (Song mode) or the Piano roll's time selection (Pattern mode) changes while it
 // plays: `--told192etest <report>` writes down, block by block, the tick and the tempo a plugin is told, and compares them with
 // the pattern's events (a Tempo lane, and an insert's volume heard on a steady input) and its note. All four are at one place.
-// 0.1.35.1 has the loop region only. Pattern: one bar, 120 BPM and full level, from its last beat on 122 BPM and a quarter of it.
+// 0.1.35.1 has the loop region only. Pattern: one bar, 120 BPM and full level, from its last beat on 122 BPM and the insert's fader at a quarter of its 0 dB place.
 bool told192e (const juce::File& report)
 {
     using namespace lynx;
@@ -470,6 +470,7 @@ bool told192e (const juce::File& report)
             engine.stop();
 
             // the tempo and the level belong to the tick that was told, the note sounds at its own
+            const auto soft = faderGain (unityFader * 0.25f) / faderGain (unityFader); // (the fader's curve: 0.082)
             auto full = 0.0f;
             for (const auto& row : rows)
                 full = juce::jmax (full, row.level);
@@ -491,7 +492,7 @@ bool told192e (const juce::File& report)
                 auto steady = k >= 12;
                 for (std::size_t j = 0; steady && j < 12; ++j) // (the volume glides, and so does a jump)
                     steady = late (rows[k - j]) == late (row);
-                if (steady && ! crosses && std::abs (row.level / juce::jmax (1.0e-6f, full) - (late (row) ? 0.25f : 1.0f)) > 0.05f)
+                if (steady && ! crosses && std::abs (row.level / juce::jmax (1.0e-6f, full) - (late (row) ? soft : 1.0f)) > 0.01f)
                     ++levelWrong;
                 if (at <= (double) hit && at + perBlock * 0.9 > (double) hit)
                     ++due;
