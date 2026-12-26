@@ -1158,6 +1158,8 @@ Layout braidLayout()
     knob (622, strip, braid::volume, TR_NOOP ("Volume"));
     p.section (886, strip, 102, row, TR_NOOP ("Engine B only"));
     knob (917, strip, braid::bDelay, TR_NOOP ("Delay"));
+    for (auto i = p.v.size() - 2; i < p.v.size(); ++i) // (its knob and value)
+        p.v[i].idleParam = n (braid::engineBase (1) + e::on), p.v[i].idleMax = 0.5f;
     return std::move (p.l);
 }
 } // namespace
