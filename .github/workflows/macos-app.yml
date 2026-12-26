@@ -113,7 +113,7 @@ jobs:
       # keeps its object (-object_path_lto) so that dsymutil finds the line tables of the code LTO made
       - name: Build (${{ matrix.arch }})
         run: |
-          ccache --zero-stats > /dev/null
+          from=$(date +%s); ccache --zero-stats > /dev/null
           dbg=()
           if [[ "$DSYM" == 1 ]]; then
             dbg=(-DCMAKE_C_FLAGS=-gline-tables-only -DCMAKE_CXX_FLAGS=-gline-tables-only -DCMAKE_OBJC_FLAGS=-gline-tables-only
@@ -126,6 +126,7 @@ jobs:
           # 1.1-1.9 GB each) made it swap: single files took 17-41 min (seconds on Linux). Runner RAM, as round 190ov's Windows JOBS=2.
           cmake --build build --target LYNX -- -k 0 -j 2
           ccache --show-stats || true
+          ccache --evict-older-than "$(( $(date +%s) - from + 60 ))s" || true # (only this build's objects are saved: 10 GB for all caches)
           lipo -info build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX
           bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX
           ./scripts/release/no-test-key.sh "$bin" # (round 191h-C: never a build that trusts the CI update test key)
