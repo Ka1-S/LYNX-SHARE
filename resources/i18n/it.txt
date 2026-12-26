@@ -16039,7 +16039,7 @@ countries: it ch sm
 "Engine B" = "Motore B"
 "Both engines" = "Entrambi i motori"
 "Engine B only" = "Solo motore B"
-"Key track" = "Key track"
+"Key track" = "Keytrack"
 "Degrees" = "Gradi"
 "Glide time" = "Tempo glide"
 "Stacked voices" = "Voci impilate"
