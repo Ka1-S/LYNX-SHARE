@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import ImageGrab
 
-PAGES = ["Drumaxx", "Toxic Biohazard", "GMS", "Braid", "Kepler", "Sawer"]
+PAGES = os.environ.get("SEAM_PAGES", "Drumaxx,Toxic Biohazard,GMS,Braid,Kepler,Sawer").split(",")
 
 
 def grab(box):
@@ -14,8 +14,8 @@ def grab(box):
     return ImageGrab.grab(**kw).convert("RGB").crop(box)
 
 
-def run(app, out, scale):
-    folder = out / f"scale-{scale}"
+def run(app, out, scale, again=0):
+    folder = out / (f"scale-{scale}" + (f"-{again}" if again else ""))
     folder.mkdir(parents=True)
     env = {**os.environ, "LYNX_PROFILE_DIR": str(folder / "profile"), "LYNX_TEST_MODE": "1", "LYNX_UI_SCALE": scale, "LYNX_DOCKED_PLUGINS": "1"}
     proc = subprocess.Popen([app, "--round192cseams", str(folder), *PAGES], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -66,15 +66,15 @@ def run(app, out, scale):
             return best
         steps, once, auto = diff("steps", "steps-whole"), diff("one-step", "steps-whole"), diff("automation", "automation-whole")
         still, opened = diff("steps-whole", "steps-whole-again"), diff("opened", "opened-whole")
-        same = diff("steps", "one-step")
+        same, later = diff("steps", "one-step"), diff("one-step", "one-step-later")
         near, more = np.zeros(once.shape, bool), -(-int(scale) // 100)
         for x, y, w, h in p["painted"]:  # (rounded outward to whole points of the window, then to whole pixels of the display)
             near[max(0, y - more):y + h + more, max(0, x - more):x + w + more] = True
         elsewhere = max(int(((d > 0) & ~near).sum()) for d in (steps, once, auto))
         print(f"{scale} % {page} {p['steps'].shape[1]}x{p['steps'].shape[0]} ({p['knobs']}): 500 steps {steps.max()} at {(steps > 0).sum()} pixels, {elsewhere} outside what the two knobs paint ({near.mean() * 100:.1f} % of the page); "
-              f"one step {once.max()} at {(once > 0).sum()}; 500 against one {same.max()}; automation ({p['values']} values shown) {auto.max()} at {(auto > 0).sum()}; whole twice {still.max()}; just opened {opened.max()}"
+              f"one step {once.max()} at {(once > 0).sum()}; 500 against one {same.max()}; one step and the same a little later {later.max()}; automation ({p['values']} values shown) {auto.max()} at {(auto > 0).sum()}; whole twice {still.max()}; just opened {opened.max()}"
               + (f"; THE WINDOW MOVED {moved}, seconds after opening {p['times']}" if moved else ""))
-        if max(steps.max(), auto.max(), once.max(), opened.max()) > 4 or still.max() > 0 or same.max() > 1 or elsewhere > 0:
+        if max(steps.max(), auto.max(), once.max(), opened.max()) > 4 or still.max() > 0 or later.max() > 0 or same.max() > 1 or elsewhere > 0:
             bad.append(f"{scale} {page}")
         if int(p["values"]) < 5 or p["steps"].max() - p["steps"].min() < 60:
             bad.append(f"{scale} {page}: nothing was seen")
@@ -84,6 +84,6 @@ def run(app, out, scale):
 
 
 out = Path(sys.argv[2]).resolve()
-bad = [b for scale in sys.argv[3:] for b in run(str(Path(sys.argv[1]).resolve()), out, scale)]
+bad = [b for scale in sys.argv[3:] for again in range(int(os.environ.get("SEAM_TIMES", "1"))) for b in run(str(Path(sys.argv[1]).resolve()), out, scale, again)]
 print("FAIL " + "; ".join(bad) if bad else "ok   every page at every scale")
 sys.exit(1 if bad else 0)

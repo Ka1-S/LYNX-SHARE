@@ -2582,7 +2582,7 @@
                             if (model != nullptr)
                                 modelparams::setRawValue (s.channels[0], model->index, raw);
                             else
-                                drumcontrols::setValue (s.channels[0], *drum, raw, 0);
+                                drumcontrols::setValue (s.channels[0], *drum, raw, drumcontrols::defaultPart (s.channels[0])); // (the pad or key that the page shows)
                         }, false);
                         ++fromOutside;
                     }
@@ -2836,6 +2836,8 @@
         juce::StringArray bad;
         std::map<juce::String, std::pair<int, int>> seen; // (what was done: how often, and how often the picture changed)
         int pages = 0, small = 0, most = 0;
+        std::map<juce::String, std::pair<int, int>> wholePaints; // (turned, automated, by a controller: how often, and how often it painted the whole page)
+        juce::StringArray wholeBy;
         AudioEngine lister (false);
         for (const auto& entry : generators::entries (lister))
         {
@@ -2867,7 +2869,7 @@
                     if (model != nullptr)
                         modelparams::setRawValue (c, model->index, (float) raw);
                     else
-                        drumcontrols::setValue (c, *drum, (float) raw, 0);
+                        drumcontrols::setValue (c, *drum, (float) raw, drumcontrols::defaultPart (c));
                 }
                 double other() const // (a value far from the present one)
                 {
@@ -2889,8 +2891,9 @@
             if (controls.size() < 4)
                 continue;
             ++pages;
-            const auto target = [kind] (const Control& c) {
-                return AutomationTarget { AutomationTargetKind::channelParam, 0, 0, c.model != nullptr ? c.model->index : drumcontrols::absoluteIndex (kind, *c.drum, 0) };
+            const auto part192 = drumcontrols::defaultPart (*channel); // (the pad or key that the page shows)
+            const auto target = [kind, part192] (const Control& c) {
+                return AutomationTarget { AutomationTargetKind::channelParam, 0, 0, c.model != nullptr ? c.model->index : drumcontrols::absoluteIndex (kind, *c.drum, part192) };
             };
             const auto dispatch = [&engine] {
                 for (int again = 0; again < 2; ++again)
@@ -2973,11 +2976,26 @@
                     juce::RectangleList<int> wider;
                     for (const auto& r : asked)
                         wider.add (r.expanded (3));
-                    log << "     " << entry.label << ", " << what << ", " << which << ": " << d << "; no item left out " << all << "; painted 3 wider, the same places " << most (patch (wider), &asked, false)
+                    juce::RectangleList<int> oneMore;
+                    for (const auto& r : asked)
+                        oneMore.add (r.expanded (1).getIntersection (page->getLocalBounds()));
+                    log << "     " << entry.label << ", " << what << ", " << which << ": " << d << "; no item left out " << all << "; painted 1 wider " << most (patch (oneMore), nullptr, false) << "; painted 3 wider, the same places " << most (patch (wider), &asked, false)
                         << "; away from their edges " << most (patched, &asked, true) << "; painted twice " << most (snapshot(), nullptr, false) << "\n";
                 }
                 if (d > 3 && ++faults <= 4)
                     bad.add (juce::String (entry.label) + ", " + what + ", " + which + ": " + juce::String (d) + " of 255 stale in " + where.toString());
+            };
+            // a control with places of its own paints those, never the page
+            const auto placed = [page] (const Control& c) { return channelPagePlaces (*page, c.slider->getName()).has_value(); };
+            const auto countWhole = [&] (const juce::String& how, const juce::String& which) {
+                auto& n = wholePaints[how];
+                ++n.first;
+                if (std::any_of (areas.begin(), areas.end(), [page] (const juce::Rectangle<int>& r) { return r.contains (page->getLocalBounds()); }))
+                {
+                    ++n.second;
+                    if (wholeBy.size() < 20)
+                        wholeBy.add (juce::String (entry.label) + " " + which + " " + how);
+                }
             };
             const auto valuesOf = [&controls] {
                 std::vector<double> v;
@@ -2997,6 +3015,16 @@
                 return names.joinIntoString (", ");
             };
             page->setCachedComponentImage (new Asked (*page, areas));
+            // every control turned by hand, three steps, painting nothing: only what is asked for counts here
+            for (const auto& c : controls)
+                if (placed (c))
+                    for (const auto part : { 0.31, 0.74, 0.5 })
+                    {
+                        areas.clear();
+                        c.slider->setValue (c.slider->getMinimum() + part * (c.slider->getMaximum() - c.slider->getMinimum()), juce::sendNotificationSync);
+                        dispatch();
+                        countWhole ("turned", c.slider->getName());
+                    }
             // every control from outside
             for (std::size_t i = 0; i < controls.size(); ++i)
                 if (const auto& c = controls[i]; everything || ! c.slider->isVisible() || i % 6 == 0)
@@ -3027,6 +3055,8 @@
             {
                 const auto was = valuesOf();
                 change ("a linked controller", controls[some[n]].slider->getName(), [&] { controller (n); });
+                if (placed (controls[some[n]]))
+                    countWhole ("by a controller", controls[some[n]].slider->getName());
                 if (alike (was, valuesOf(), some[n]))
                     bad.add (juce::String (entry.label) + ": the linked controller does not move " + controls[some[n]].slider->getName());
             }
@@ -3119,6 +3149,8 @@
                     return n;
                 };
                 change ("automation of several", "playing", [&] { engine.play(), until ([&] { return moved() == (int) some.size(); }); });
+                if (std::all_of (some.begin(), some.end(), [&] (std::size_t n) { return placed (controls[n]); }))
+                    countWhole ("automated", "several");
                 if (moved() < 2)
                     bad.add (juce::String (entry.label) + ": automation moved " + juce::String (moved()) + " of " + juce::String ((int) some.size()) + " controls");
                 change ("automation of several", "stopped", [&] { engine.stop(), until ([&] { return moved() == 0; }); });
@@ -3136,6 +3168,14 @@
             done.add (what + " " + juce::String (n.first) + " (" + juce::String (n.second) + " seen)");
             all = all && n.second * 2 >= n.first; // (a change that nobody sees proves nothing)
         }
+        for (const auto& [how, n] : wholePaints)
+        {
+            log << "     " << how << ": " << n.first << " times, the whole page asked for " << n.second << " times\n";
+            all = all && n.second == 0;
+        }
+        all = all && wholePaints.size() == 3;
+        if (! wholeBy.isEmpty())
+            bad.add ("the whole page is painted by " + wholeBy.joinIntoString (", "));
         const bool ok = bad.isEmpty() && all && pages >= 25 && seen.size() >= 11 && small > pages;
         log << (ok ? "ok   " : "FAIL ") << "18 " << pages << " pages, changed from outside: nothing is left stale, at most " << most << " of 255; " << small << " changes painted less than the page  ["
             << done.joinIntoString (", ") << "]  [" << juce::String ((juce::Time::getMillisecondCounter() - started) / 1000.0, 1) << " s] [" << bad.joinIntoString ("; ") << "]\n";
@@ -3262,6 +3302,8 @@
             set (*first, 0.85);
             wait (500);
             stage ("one-step");
+            wait (500);
+            stage ("one-step-later");
             // automation on both while the song plays, then their own values again
             engine.editSong ([&] (Song& s) {
                 for (auto* knob : { first, second })
@@ -3271,7 +3313,7 @@
                     const auto* model = modelparams::findByName (kind, name);
                     const auto* drum = model == nullptr ? drumcontrols::find (kind, name) : nullptr;
                     Automation a;
-                    a.target = { AutomationTargetKind::channelParam, 0, 0, model != nullptr ? model->index : drum != nullptr ? drumcontrols::absoluteIndex (kind, *drum, 0) : -1 };
+                    a.target = { AutomationTargetKind::channelParam, 0, 0, model != nullptr ? model->index : drum != nullptr ? drumcontrols::absoluteIndex (kind, *drum, drumcontrols::defaultPart (s.channels[0])) : -1 };
                     a.points.clear();
                     for (int i = 0; i < 200; ++i)
                     {
