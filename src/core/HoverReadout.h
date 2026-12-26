@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <string>
 
+#include "core/MeterGrid.h"
 #include "core/Song.h"
 
 namespace lynx::readout
@@ -33,8 +34,8 @@ inline int flTicksInStep (double intoBar) noexcept
 }
 
 // A position: on the song's time line (the Playlist: bars follow the time signature markers) or in a pattern (bars of
-// the song's meter, from 0).
-inline std::string position (const Song& song, double ticks, bool songTime)
+// the song's meter, or of its own time signatures `own` (round 193d), from 0).
+inline std::string position (const Song& song, double ticks, bool songTime, const std::vector<Marker>* own = nullptr)
 {
     ticks = std::max (0.0, ticks);
     int bar = 1;
@@ -42,6 +43,12 @@ inline std::string position (const Song& song, double ticks, bool songTime)
     if (songTime)
     {
         const auto b = song.barAt ((std::int64_t) ticks);
+        bar = b.number;
+        intoBar = std::max (0.0, ticks - (double) b.tick);
+    }
+    else if (own != nullptr && metergrid::changes (*own))
+    {
+        const auto b = metergrid::barAt (*own, song.meter(), (std::int64_t) ticks);
         bar = b.number;
         intoBar = std::max (0.0, ticks - (double) b.tick);
     }

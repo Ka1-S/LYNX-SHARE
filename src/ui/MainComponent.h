@@ -1245,6 +1245,7 @@ private:
     bool stepEditKey (bool forward);
     void stepEditSkip (std::int64_t step);
     void syncStepWriter();
+    std::int64_t mainSnapTicks() const;
     std::int64_t stepEditStep() const;
     void seekToStepWriter();
     void refreshRecordOptionButtons();

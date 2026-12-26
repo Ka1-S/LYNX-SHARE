@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/MeterGrid.h"
 #include "core/Song.h"
 
 #include <algorithm>
@@ -35,21 +36,25 @@ inline Range unpack (std::uint64_t v) noexcept
 }
 
 // The ticks one pass of the pattern takes: its length, or up to the bar line after a range that ends later (nothing plays
-// there; whole bars keep the metronome on the beat).
-inline std::int64_t period (Range r, std::int64_t patternLength, std::int64_t barTicks) noexcept
+// there; whole bars keep the metronome on the beat). `barsFrom`: where those bars are counted from, the pattern's last time
+// signature (round 193d).
+inline std::int64_t period (Range r, std::int64_t patternLength, std::int64_t barTicks, std::int64_t barsFrom = 0) noexcept
 {
     patternLength = std::max<std::int64_t> (1, patternLength);
     if (! r.active() || r.to <= patternLength)
         return patternLength;
     barTicks = std::max<std::int64_t> (1, barTicks);
-    return (r.to + barTicks - 1) / barTicks * barTicks;
+    if (r.to <= barsFrom)
+        return barsFrom;
+    return barsFrom + (r.to - barsFrom + barTicks - 1) / barTicks * barTicks;
 }
 inline std::int64_t period (const Song& song, Range r) noexcept
 {
     if (song.patterns.empty())
         return 1;
     const auto& p = song.patterns[(std::size_t) std::clamp (song.currentPattern, 0, (int) song.patterns.size() - 1)];
-    return period (r, p.effectiveLength (song.meter()), song.barTicks());
+    const auto last = metergrid::sectionAt (song, p, metergrid::forever);
+    return period (r, p.effectiveLength (song.meter()), last.bar(), last.tick);
 }
 
 // The loop of the pass that `position` is in: played to `end`, then on from `wrap`, in the next pass.

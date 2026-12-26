@@ -1,6 +1,7 @@
 #include "core/Recorder.h"
 #include "core/AutomationModes.h"
 #include "core/LayoutStyle.h"
+#include "core/MeterGrid.h"
 #include "core/MidiControls.h"
 #include "core/PlaylistOps.h"
 
@@ -394,7 +395,14 @@ bool catchEarlyNote (RecordedEvent& e, CountInCatch& c)
 
 std::int64_t countInLength (const Song& song, int bars, std::int64_t tick)
 {
-    return std::max (0, bars) * std::max<std::int64_t> (1, song.barAt (std::max<std::int64_t> (0, tick)).length);
+    // (issue #504, round 193d: the whole bar of the signature there, the pattern's own in Pattern mode)
+    tick = std::max<std::int64_t> (0, tick);
+    if (song.mode == PlayMode::pattern && ! song.patterns.empty())
+    {
+        const auto& p = song.patterns[(std::size_t) std::clamp (song.currentPattern, 0, (int) song.patterns.size() - 1)];
+        return std::max (0, bars) * metergrid::sectionAt (song, p, tick % std::max<std::int64_t> (1, p.effectiveLength (song.meter()))).bar();
+    }
+    return std::max (0, bars) * metergrid::sectionAt (song, tick).bar();
 }
 
 // --- automation recording (REA round 143) ---------------------------------------------------------------

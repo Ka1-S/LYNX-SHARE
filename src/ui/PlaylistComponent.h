@@ -22,6 +22,7 @@
 #include "core/FileMarkers.h" // round 190st (#316)
 #include "core/FlClipMenu.h" // round 190vt (regionWindowsOf)
 #include "core/ArrangeOps.h"
+#include "core/MeterGrid.h"
 #include "core/RangeEdit.h"
 #include "core/AutoPointEdit.h"
 #include "core/InsertMark.h"
@@ -234,6 +235,11 @@ public:
     void paintOverChildren (juce::Graphics& g) override;
     void resized() override;
     void setTitleBarInsets (int left, int right) override;
+    // Round 193d: the toolbar has no room even for its "More tools" (the smallest window beside the clip grid); the panel's
+    // menu offers it then
+    bool toolbarLeftOut() const { return isVisible() && ! tools.isVisible(); }
+    juce::PopupMenu moreToolsMenu() { return tools.moreToolsMenu(); }
+
     // (round 192e, item 12) what shows on the toolbar now, for the check that nothing runs under the window's buttons
     std::vector<const juce::Component*> toolbarItemsForCheck() const
     {
@@ -1170,6 +1176,9 @@ private:
     int previewPatternBefore = -1;
     double previewPositionBefore = 0.0;
     std::int64_t gridTicks() const; // the grid step in use (resolving Screen / Nearest note)
+    std::int64_t gridTicksIn (const metergrid::Section& s) const; // ...under that time signature (issue #504, round 193d)
+    metergrid::Section sectionAt (double tick) const;             // the signature in force there
+    double halfOn (double tick, bool snapOn) const;               // half a grid step on: snap() then rounds to the nearest line
     std::int64_t snap (double tick, bool enabled) const;
     std::int64_t snapLine (double tick) const; // the nearest grid line (the ruler, round 169d)
     std::int64_t rulerTick (double tick, bool snapOn) const; // where the ruler puts a range's edge or the position (issue #565)

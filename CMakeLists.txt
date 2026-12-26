@@ -69,6 +69,7 @@ endif()
 
 add_library(lynx_core STATIC
     src/flp/Flp.cpp
+    src/core/MeterGrid.cpp
     src/core/Song.cpp
     src/core/Scheduler.cpp
     src/core/MarkerPlan.cpp

@@ -164,6 +164,12 @@ struct Option
 };
 
 const std::vector<Option>& options();
+// The ticks of a Kind::ticks option where a beat is `beat` ticks: 1/3, 1/2 beat and Beat follow the time signature (FL's
+// FUN_00e59e90; issue #504, round 193d), the steps stay sixteenths
+constexpr std::int64_t fixedStep (const Option& o, std::int64_t beat) noexcept
+{
+    return o.ticks > ticksPerStep ? std::max<std::int64_t> (1, o.ticks * beat / ppq) : o.ticks;
+}
 constexpr int noneOption = 0;
 constexpr int screenOption = 1;
 

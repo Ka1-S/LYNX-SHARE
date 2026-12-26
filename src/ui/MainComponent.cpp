@@ -40,6 +40,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/NoteChance.h" // round 190pm: Fill
 #include "core/EscClose.h"
 #include "core/DetailChain.h"
+#include "core/MeterGrid.h" // round 193d (#504)
 #include "core/MeterScale.h"
 #include "core/FactoryContent.h"
 #include "core/SoundLibrary.h"
@@ -8826,19 +8827,26 @@ void MainComponent::showHistory()
 
 // --- recording options ---------------------------------------------------------------------------
 
+// The toolbar's snap in ticks, 0 for "none" and the zoom-dependent ones. Under the time signature at the playhead, in Pattern
+// mode the pattern's own: the grid the editors draw there (issue #504, round 193d)
+std::int64_t MainComponent::mainSnapTicks() const
+{
+    const auto& option = grid::options()[(std::size_t) juce::jlimit (0, (int) grid::options().size() - 1, EditorGlobals::get().getGridOption())];
+    if (option.kind != grid::Kind::ticks && option.kind != grid::Kind::bar)
+        return 0;
+    const auto& song = engine.getSong();
+    const auto position = (std::int64_t) juce::jmax (0.0, engine.getTransport().positionTicks.load());
+    const auto here = song.mode == PlayMode::pattern && ! song.patterns.empty()
+                          ? metergrid::sectionAt (song, song.activePattern(), position % juce::jmax<std::int64_t> (1, engine.patternPassTicks()))
+                          : metergrid::sectionAt (song, position);
+    return option.kind == grid::Kind::bar ? here.bar() : grid::fixedStep (option, here.beat());
+}
+
 void MainComponent::updateRecordQuantise()
 {
     // the global grid sets the record quantise; "none" and the zoom-dependent grids record as played
-    std::int64_t ticks = 0;
-
     // (the grid is kept even with "Note start time" off: "Note end time" uses it too)
-    {
-        const auto& option = grid::options()[(std::size_t) juce::jlimit (0, (int) grid::options().size() - 1, EditorGlobals::get().getGridOption())];
-        if (option.kind == grid::Kind::ticks)
-            ticks = option.ticks;
-        else if (option.kind == grid::Kind::bar)
-            ticks = engine.getSong().barTicks();
-    }
+    const auto ticks = mainSnapTicks();
 
     if (engine.getRecordOptions().quantise != ticks || engine.getRecordOptions().quantiseStarts != recordQuantiseOn)
     {
@@ -10801,11 +10809,7 @@ void MainComponent::syncStepWriter()
 std::int64_t MainComponent::stepEditStep() const
 {
     // the toolbar (main) snap is FL's step-edit step (round 170e5)
-    const auto& mainSnap = grid::options()[(std::size_t) juce::jlimit (0, (int) grid::options().size() - 1, EditorGlobals::get().getGridOption())];
-    const auto mainTicks = mainSnap.kind == grid::Kind::ticks ? (std::int64_t) mainSnap.ticks
-                           : mainSnap.kind == grid::Kind::bar ? engine.getSong().barTicks()
-                                                              : 0;
-    return stepedit::stepLength (mainTicks, pianoRoll.gridForSnapshot());
+    return stepedit::stepLength (mainSnapTicks(), pianoRoll.gridForSnapshot());
 }
 
 void MainComponent::seekToStepWriter()
