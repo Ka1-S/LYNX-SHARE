@@ -3608,11 +3608,12 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
         else if (sliceHoverX >= 0 && sliceextras::hoverLine && currentTool() == EditTool::knife)
             paintSliceLine (g, sliceHoverX, getHeight(), sliceextras::hoverAlpha);
 
-        if (! cachePainting) // (the cached picture gets it from PlayheadCache::paint)
+        if (! cachePainting) // (the cached picture gets them from PlayheadCache::paint)
+        {
             paintTrackSelectionDim (g);
-            paintMutedTracks (g);
-        if (! cachePainting) // (round 191d, B6: as over the cached picture)
-            paintStemProgress (g);
+            paintMutedTracks (g); // (round 193b2: into the picture too until now, so a switched-off track was darkened twice)
+            paintStemProgress (g); // (round 191d, B6)
+        }
 
         if (! cachePainting) // round 190ig: FL's held clip titles, last before the playhead (as over the cached picture)
         {
