@@ -2,6 +2,7 @@
 
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
+#include <X11/Xutil.h> // (USPosition, USSize)
 
 #include <chrono>
 #include <cstring>
@@ -591,6 +592,10 @@ bool DropTarget::start (unsigned long parent, int x, int y, int w, int h, Target
     m.x.changeProperty (m.d, m.w, m.atom ("XdndAware"), XA_ATOM, 32, PropModeReplace, reinterpret_cast<const unsigned char*> (&version), 1);
     const unsigned long xembedInfo[2] = { 0, 1 }; // (as a plugin's window has it: XEmbed version 0, mapped)
     m.x.changeProperty (m.d, m.w, m.atom ("_XEMBED_INFO"), m.atom ("_XEMBED_INFO"), 32, PropModeReplace, reinterpret_cast<const unsigned char*> (xembedInfo), 2);
+    // round 192d: a window manager puts a top-level window where it likes unless the window asks for its place (openbox did, and
+    // the check's drop missed it): WM_NORMAL_HINTS with the user's position and size
+    const long sizeHints[18] = { USPosition | USSize, x, y, w, h };
+    m.x.changeProperty (m.d, m.w, XA_WM_NORMAL_HINTS, XA_WM_SIZE_HINTS, 32, PropModeReplace, reinterpret_cast<const unsigned char*> (sizeHints), 18);
     m.x.selectInput (m.d, m.w, ExposureMask | StructureNotifyMask);
     m.x.mapWindow (m.d, m.w);
     m.x.sync (m.d, False);

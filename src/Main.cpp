@@ -15,7 +15,7 @@
 #endif
 #include <juce_gui_basics/juce_gui_basics.h>
 #if JUCE_MAC
- #include <CoreFoundation/CoreFoundation.h> // (rollup 0.1.32 step 6: the message pump of Stab190rpCheck.inc on macOS)
+ #include "platform/MacMessagePump.h" // (rollup 0.1.32 step 6; round 192b: the checks' message pump on macOS)
  #include <signal.h>   // (round 190ur: src/Round190urCheck.inc, the helper processes it starts)
  #include <sys/wait.h>
  #include <unistd.h>
@@ -3179,6 +3179,23 @@ public:
                 result = "FAILED";
             }
             juce::File (args[args.indexOf ("--round191ztest") + 1].unquoted()).replaceWithText (log + "round191z=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round192cundotest")) // round 192c: an open instrument page follows undo, redo and presets (src/Round192cUndoCheck.inc)
+        {
+            juce::String log, result;
+            try
+            {
+                result = round192cUndoCheck (log);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[args.indexOf ("--round192cundotest") + 1].unquoted()).replaceWithText (log + "round192cundo=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -15184,6 +15201,8 @@ private:
         const auto round191zResult = LYNX_SELFTEST_CHECK (round191zCheck (round191zLog));
         juce::String round192cLog; // round 192c: the faults of Helix's page (src/Round192cCheck.inc)
         const auto round192cResult = LYNX_SELFTEST_CHECK (round192cCheck (round192cLog));
+        juce::String round192cUndoLog; // round 192c: an open instrument page follows undo, redo and presets (src/Round192cUndoCheck.inc)
+        const auto round192cUndoResult = LYNX_SELFTEST_CHECK (round192cUndoCheck (round192cUndoLog));
         juce::String round191fLog; // round 191f: JUCE fix 491, quitting with a native file dialog open (src/Round191fCheck.inc)
         const auto round191fResult = LYNX_SELFTEST_CHECK (round191fCheck (round191fLog));
         juce::String round191sLog; // round 191s: a refused write explains itself, #506 Discard (src/Round191sCheck.inc)
@@ -17029,6 +17048,15 @@ private:
         const auto renderAgainResult = LYNX_SELFTEST_CHECK (lynx::renderagain::check()); // round 190ou: offline renders made again
         const auto determinismResult = LYNX_SELFTEST_CHECK (lynx::determinism190po::check()); // round 190po: one render on any threads (Windows' x87)
         juce::LookAndFeel::setDefaultLookAndFeel (&lookBefore);
+        // (round 192b) macOS: every message the checks' own pump waited for arrived (platform/MacMessagePump.h)
+        juce::String macPumpResult = "OK";
+       #if JUCE_MAC
+        {
+            const auto& pumped = lynx::macpump::seen();
+            macPumpResult = (pumped.missed == 0 ? "OK (" : "ERROR (") + juce::String (pumped.calls) + " times, slowest " + juce::String (pumped.slowestMs)
+                            + " ms, not delivered " + juce::String (pumped.missed) + ")";
+        }
+       #endif
         const auto ok = editorsResult.startsWith ("OK") && ! faultResult.startsWith ("ERROR") && stemsResult == "OK" && exportFormatsResult.startsWith ("OK")
                         && mixerBasics == "OK" && fontsResult == "OK" && paintCachesResult.startsWith ("OK") && picturesResult == "OK" && audioOk && projectOk && trackModes122Ok && richOk && hwOutOk && hostKeysOk && pluginLevelsOk && flp168jOk && clipFades180dOk && blocksOk && takeoverOk && compOk && polyOk && latencyOk && preSendOk && lowLatencyOk && previewInTimeOk && substituteOk && patcherOk && rackResult == "OK" && nativesOk && undoOk && projectSaveOk && recordOk && recordUndoOk && cancelRecordOk && midiOk && packageOk
                         && sessionResult == "OK" && liveResult.startsWith ("OK")
@@ -17059,6 +17087,7 @@ private:
                         && round191kcResult == "OK" // (round 191k-C)
                         && round191zResult == "OK" // (round 191z)
                         && round192cResult == "OK" // (round 192c)
+                        && round192cUndoResult == "OK" // (round 192c)
                         && round191fResult == "OK" // (round 191f, fix 491)
                         && round191sResult == "OK" // (round 191s)
                         && round191tResult == "OK" // (round 191t)
@@ -17077,7 +17106,7 @@ private:
                         && hostedStateContentionResult.startsWith ("OK") && modulators190oxResult == "OK"
                         && generatorSmartResult.startsWith ("OK") && jsfxResult.startsWith ("OK") && jsfxFpResult == "OK"
                         && danceWindowResult == "OK" && clickActivationResult == "OK" && motionOverlayResult.startsWith ("OK")
-                        && editorHolesResult.startsWith ("OK") && picker190qiResult == "OK";
+                        && editorHolesResult.startsWith ("OK") && picker190qiResult == "OK" && macPumpResult.startsWith ("OK");
 
         juce::String report;
         report << selfTestPlanLine() << "connections=" << offline.getNumGraphConnections() << "\n" // (round 191h: the group line first)
@@ -17216,6 +17245,7 @@ private:
                << "round191kc=" << round191kcResult << (round191kcResult == "OK" ? juce::String() : " | " + round191kcLog.replace ("\n", "; ")) << "\n"
                << "round191z=" << round191zResult << (round191zResult == "OK" ? juce::String() : " | " + round191zLog.replace ("\n", "; ")) << "\n"
                << "round192c=" << round192cResult << (round192cResult == "OK" ? juce::String() : " | " + round192cLog.replace ("\n", "; ")) << "\n"
+               << "round192cundo=" << round192cUndoResult << (round192cUndoResult == "OK" ? juce::String() : " | " + round192cUndoLog.replace ("\n", "; ")) << "\n"
                << "round191f=" << round191fResult << (round191fResult == "OK" ? juce::String() : " | " + round191fLog.replace ("\n", "; ")) << "\n"
                << "round191s=" << round191sResult << (round191sResult == "OK" ? juce::String() : " | " + round191sLog.replace ("\n", "; ")) << "\n"
                << "round191t=" << round191tResult << (round191tResult == "OK" ? juce::String() : " | " + round191tLog.replace ("\n", "; ")) << "\n"
@@ -17223,6 +17253,7 @@ private:
                << "round191y=" << round191yResult << (round191yResult == "OK" ? juce::String() : " | " + round191yLog.replace ("\n", "; ")) << "\n"
                << "round191aa=" << round191aaResult << (round191aaResult == "OK" ? juce::String() : " | " + round191aaLog.replace ("\n", "; ")) << "\n"
                << "round191ab=" << round191abResult << (round191abResult == "OK" ? juce::String() : " | " + round191abLog.replace ("\n", "; ")) << "\n"
+               << "mac_message_pump=" << macPumpResult << "\n"
                << "round191ab_ran=" << round191abRan << "\n" // (RC-5 191x: the platform that ran its checks, and how many passed)
                << "round191ac=" << round191acResult << (round191acResult == "OK" ? juce::String() : " | " + round191acLog.replace ("\n", "; ")) << "\n"
                << "round191ad=" << round191adResult << (round191adResult == "OK" ? juce::String() : " | " + round191adLog.replace ("\n", "; ")) << "\n"
@@ -28659,6 +28690,7 @@ private:
 #include "UxBench191u.inc" // round 191u: the package's perf bench (start page, toolbar, menus, palette)
 #include "Round191kCCheck.inc" // round 191k-C: the project-file parts of 191k-6 / 191k-7 and the 0.1.26 target
 #include "Round192cCheck.inc" // round 192c: the faults of Helix's page (what it showed, dragged or named wrongly)
+#include "Round192cUndoCheck.inc" // round 192c: an open instrument page follows undo, redo and presets
 #include "Round191zCheck.inc" // round 191z: #540 the note fine pitch (±1200 cents) in the .lynx and the older copies
 #include "Round191fCheck.inc" // round 191f: JUCE fix 491, quitting with a native file dialog open
 #include "Round191sCheck.inc" // round 191s: a refused recording / save / export explains itself (Discord), #506 Discard

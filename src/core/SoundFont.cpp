@@ -368,7 +368,7 @@ std::optional<std::pair<int, float>> paramFromFl (int flIndex, int raw) noexcept
         case 8: return std::pair { (int) pRelease, raw < 0 ? 0.0f : secondsKnob (raw * 0.004) };
         case 9: return std::pair { (int) pLfoDelay, raw < 0 ? 0.0f : secondsKnob (raw * 0.004) };
         case 10:
-            return std::pair { (int) pLfoAmount, raw <= -128 ? 0.0f : 0.5f + 0.5f * (float) std::sqrt (std::min (1000, std::abs (raw * 1000 / 127)) / 1000.0) };
+            return std::pair { (int) pLfoAmount, raw <= -128 ? 0.0f : 0.5f + 0.5f * (float) std::sqrt (std::min (1000, std::abs (std::min (raw, 127) * 1000 / 127)) / 1000.0) };
         case 11:
         {
             if (raw < 0)

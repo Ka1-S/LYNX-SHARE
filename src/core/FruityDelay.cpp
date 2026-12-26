@@ -1,4 +1,5 @@
 #include "core/FruityDelay.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -277,7 +278,7 @@ float delay3EngineValue (int control, int raw) noexcept
     if (control == 2 || control == 3 || control == 13)
         return (float) raw;
     const auto lo = delay3Min[(std::size_t) control], hi = delay3Max[(std::size_t) control];
-    auto u = (double) (raw - lo) * (1.0 / (double) (hi - lo));
+    auto u = (double) aboveLow (raw, lo) * (1.0 / (double) (hi - lo));
     u = u < 0.0 ? 0.0 : (u > 1.0 ? 1.0 : u);
     return (float) u;
 }
@@ -1402,7 +1403,7 @@ private:
     fxsleep::Guard restGuard; // round 190zk
 };
 
-float normalised (int raw, int lo, int hi) noexcept { return (float) (raw - lo) / (float) (hi - lo); }
+float normalised (int raw, int lo, int hi) noexcept { return (float) aboveLow (raw, lo) / (float) (hi - lo); }
 } // namespace
 
 std::unique_ptr<Effect> makeDelay2() { return std::make_unique<Delay2Effect>(); }

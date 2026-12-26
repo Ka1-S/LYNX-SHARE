@@ -695,7 +695,8 @@ public:
             { 31, "Pluck", 0, 1000 }, { 23, "Mask mix", 0, 1000 }, { 65, "Unison", 1, 9 }, { 67, "Uni detune", 0, 256 },
             { 25, "Tremolo", 0, 1000 }, { 71, "Phaser mix", 0, 1000 }, { 79, "Harmonizer", 0, 1000 } };
         // Harmor: raw FL integers inside the saved state, both parts and the global strip (core/HarmorControls.h, round 172a)
-        auto addHarmor = [&] (const harmorui::Control& k) {
+        auto addHarmor = [&] (int n) {
+            const auto& k = harmorui::controls()[(std::size_t) n];
             const auto at = harmorParamOffset (def.pluginState, k.part, k.index);
             if (at < 0)
                 return;
@@ -708,12 +709,13 @@ public:
             knob->setName (lynx::utf8text::toJuce (k.name));
             knob->onValueChange = [this, part = k.part, index = k.index, flip = k.invert ? k.low + k.high : 0, s = knob.get()] {
                 const auto shown = (std::int32_t) s->getValue();
-                ref.edit (engine, [part, index, v = flip != 0 ? flip - shown : shown] (ChannelDef& channelDef) {
+                editOwn ([part, index, v = flip != 0 ? flip - shown : shown] (ChannelDef& channelDef) {
                     auto& st = channelDef.pluginState;
                     if (const auto o = harmorParamOffset (st, part, index); o >= 0)
                         std::memcpy (st.data() + o, &v, 4);
                 });
             };
+            stateKnobs.push_back ({ knob.get(), n });
             addAndMakeVisible (*knob);
             knobs.push_back (std::move (knob));
         };
@@ -831,10 +833,11 @@ public:
             knob->setValue (std::clamp (*value, d.low, d.high), juce::dontSendNotification);
             knob->setName (d.name);
             knob->onValueChange = [this, setting, s = knob.get()] {
-                ref.edit (engine, [setting, v = (int) s->getValue()] (ChannelDef& channelDef) {
+                editOwn ([setting, v = (int) s->getValue()] (ChannelDef& channelDef) {
                     sytrus::setSetting (channelDef.pluginState.edit(), setting, v);
                 });
             };
+            stateKnobs.push_back ({ knob.get(), setting });
             addAndMakeVisible (*knob);
             knobs.push_back (std::move (knob));
         };
@@ -922,10 +925,11 @@ public:
             knob->setValue (*value, juce::dontSendNotification);
             knob->setName (threeOscNames[index]);
             knob->onValueChange = [this, index, s = knob.get()] {
-                ref.edit (engine, [index, v = (int) s->getValue()] (ChannelDef& channelDef) {
+                editOwn ([index, v = (int) s->getValue()] (ChannelDef& channelDef) {
                     threeOscSetParam (channelDef.pluginState.edit(), index, v);
                 });
             };
+            stateKnobs.push_back ({ knob.get(), index });
             addAndMakeVisible (*knob);
             knobs.push_back (std::move (knob));
         };
@@ -1087,7 +1091,7 @@ public:
             knob->setValue (std::clamp ((double) state->knobs[(std::size_t) index], (double) r.min, (double) r.max), juce::dontSendNotification);
             knob->setName (r.name);
             knob->onValueChange = [this, index, s = knob.get()] {
-                ref.edit (engine, [index, v = (int) s->getValue()] (ChannelDef& channelDef) {
+                editOwn ([index, v = (int) s->getValue()] (ChannelDef& channelDef) {
                     auto& st = channelDef.pluginState;
                     if (auto parsed = flkeys::parseState (st))
                     {
@@ -1096,6 +1100,7 @@ public:
                     }
                 });
             };
+            stateKnobs.push_back ({ knob.get(), index });
             addAndMakeVisible (*knob);
             knobs.push_back (std::move (knob));
         };
@@ -1207,8 +1212,8 @@ public:
                     addOgun (k);
         }
         else if (harmor)
-            for (const auto& k : harmorui::controls())
-                addHarmor (k);
+            for (int i = 0; i < (int) harmorui::controls().size(); ++i)
+                addHarmor (i);
         else if (harmless)
             for (const auto& k : harmlessKnobs)
                 add (k.index, k.name, k.low, k.high);
@@ -1427,10 +1432,72 @@ public:
                 return;
             }
         }
+        if (! stateKnobs.empty())
+            if (const auto values = stateValues (*c); ! values.empty())
+                for (const auto& [k, n] : stateKnobs)
+                    if (! k->isMouseButtonDown() && n < (int) values.size() && values[(std::size_t) n])
+                    {
+                        const auto before = k->getValue();
+                        k->setValue (*values[(std::size_t) n], juce::dontSendNotification); // (kept within the knob's range)
+                        moved = moved || k->getValue() != before;
+                    }
         if (moved && layout != nullptr)
             updateConditional();
         if (moved || (layout != nullptr && ! own)) // (round 192c: a picture may show what no control holds: BeepMap's, after a preset)
             repaint();
+    }
+
+    // Round 192c: 3x Osc, FL Keys, Harmor and Sytrus have no parameter table (core/ModelParams.h), so their knobs did not
+    // take part in the above: after an undo the page went on showing the value that was undone (0.1.35.1 did). What the
+    // knobs of stateKnobs show, by their number there; the state is read once for all of them (Sytrus's is compressed).
+    // Empty: a state the engine cannot read.
+    std::vector<std::optional<double>> stateValues (const ChannelDef& c) const
+    {
+        std::vector<std::optional<double>> values;
+        if (threeOsc)
+            for (int i = 0; i < threeOscParamCount(); ++i)
+            {
+                const auto v = threeOscParam (c.pluginState, i);
+                values.push_back (v ? std::optional<double> (*v) : std::nullopt);
+            }
+        else if (flKeys)
+        {
+            if (const auto state = flkeys::parseState (c.pluginState))
+                for (const auto v : state->knobs)
+                    values.push_back ((double) v);
+        }
+        else if (harmor)
+        {
+            // (each look for an offset reads the whole state, and the numbers of a part lie one after the other)
+            const int first[] = { harmorParamOffset (c.pluginState, -1, 0), harmorParamOffset (c.pluginState, 0, 0), harmorParamOffset (c.pluginState, 1, 0) };
+            for (const auto& k : harmorui::controls())
+            {
+                const auto start = first[k.part + 1];
+                if (start < 0)
+                {
+                    values.push_back (std::nullopt);
+                    continue;
+                }
+                std::int32_t v = 0;
+                std::memcpy (&v, c.pluginState.data() + start + 4 * k.index, 4);
+                values.push_back (k.invert ? (double) (k.low + k.high - v) : (double) v);
+            }
+        }
+        else if (sytrus)
+            for (const auto v : sytrus::settingValues (c.pluginState))
+                values.push_back ((double) v);
+        return values;
+    }
+
+    // a knob of stateKnobs moved on this page: the others need not be read again, unless something else has changed meanwhile
+    template <typename Change>
+    void editOwn (Change&& change)
+    {
+        const auto* c = channelNow();
+        const bool seen = c != nullptr && c->pluginState == seenState && c->modelParams == seenParams;
+        ref.edit (engine, std::forward<Change> (change));
+        if (seen)
+            rememberState();
     }
 
     void rememberState()
@@ -2389,7 +2456,17 @@ public:
                 const auto x0 = left ? r.getX() : r.getRight() - juce::jmin (w, r.getWidth());
                 if (pageArt == skin::Art::toxic)
                     return { x0 - r.getHeight() * 1.5f, r.getY() - r.getHeight() * 0.15f, r.getHeight() * 1.3f, r.getHeight() * 1.3f };
-                return { left ? x0 + w + 12.0f : x0 - r.getHeight() * 2.6f - 12.0f, r.getY() - r.getHeight() * 0.1f, r.getHeight() * 2.6f, r.getHeight() * 1.2f };
+                juce::Rectangle<float> stage { left ? x0 + w + 12.0f : x0 - r.getHeight() * 2.6f - 12.0f, r.getY() - r.getHeight() * 0.1f, r.getHeight() * 2.6f, r.getHeight() * 1.2f };
+                // round 192c: it keeps clear of the knobs beside it and their captions (Harmor's bars ran over "Wet")
+                if (! left)
+                    for (const auto& k : layout->items)
+                        if (k.type == plugui::Item::knob && k.page < 0)
+                        {
+                            const auto cell = layoutRect (k).expanded (4.0f * f, 0.0f);
+                            if (cell.withBottom (cell.getBottom() + 18.0f * f).intersects (stage) && cell.getRight() < stage.getCentreX())
+                                stage.setLeft (juce::jmax (stage.getX(), cell.getRight()));
+                        }
+                return stage;
             }
         return {};
     }
@@ -4022,6 +4099,7 @@ private:
     int drumPart = 0; // round 168p: the Drumaxx pad / DrumSynth Live key the per-part knobs edit
     std::vector<std::pair<juce::Slider*, const drumcontrols::Control*>> partKnobs;
     std::vector<std::pair<juce::Slider*, int>> modelKnobs; // a listed parameter's knob -> its index (issue #152)
+    std::vector<std::pair<juce::Slider*, int>> stateKnobs; // round 192c: a knob of a page without a table -> its number in stateValues
     std::unique_ptr<sawpage::Page> sawPage;                 // round 190zv-C1: Pocket SuperSaw's FLM page
     std::vector<const juce::Slider*> automatedShown;      // the knobs showing their automation now
     std::uint32_t shownGeneration = 0;

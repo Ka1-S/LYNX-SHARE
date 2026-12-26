@@ -1536,6 +1536,27 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("Direct2D buffers grow: members (fix 68)" "LYNX patch (round 190wv, fix 68): the buffers' size and"
             "    ComSmartPtr<IDXGISwapChain1> chain;|NL|    ComSmartPtr<ID2D1Bitmap1> buffer;|NL|    std::optional<WindowsScopedEvent> swapChainEvent;|NL|};"
             "    ComSmartPtr<IDXGISwapChain1> chain;|NL|    ComSmartPtr<ID2D1Bitmap1> buffer;|NL|    std::optional<WindowsScopedEvent> swapChainEvent;|NL||NL|    // LYNX patch (round 190wv, fix 68): the buffers' size and the part of them shown|NL|    Rectangle<int> lynxAlloc, lynxSource;|NL||NL|    static bool lynxGrowOn()|NL|    {|NL|        static const bool on = SystemStats::getEnvironmentVariable (\"LYNX_D2D_GROW\", {}) == \"1\";|NL|        return on;|NL|    }|NL||NL|    static Rectangle<int> lynxGrown (Rectangle<int> size)|NL|    {|NL|        const auto up = [] (int v) { return (v + 64 + 127) / 128 * 128; };|NL|        return Rectangle<int> (up (size.getWidth()), up (size.getHeight()))|NL|                   .getIntersection ({ Direct2DGraphicsContext::maxFrameSize, Direct2DGraphicsContext::maxFrameSize });|NL|    }|NL||NL|    bool lynxSetSource (Rectangle<int> size)|NL|    {|NL|        ComSmartPtr<IDXGISwapChain2> chain2;|NL|        if (chain == nullptr || FAILED (chain.QueryInterface (chain2)) || chain2 == nullptr)|NL|            return false;|NL||NL|        if (FAILED (chain2->SetSourceSize ((UINT) size.getWidth(), (UINT) size.getHeight())))|NL|            return false;|NL||NL|        lynxSource = size;|NL|        return true;|NL|    }|NL|};")
+    elseif(file MATCHES "juce_WavAudioFormat.cpp$" OR file MATCHES "juce_AiffAudioFormat.cpp$")
+        # --- fix 691 (round 192d, fuzzing): JUCE reads a WAV or AIFF through a buffer of 5760 bytes, as many whole frames at a
+        # time as fit. A frame bigger than that (a damaged header: 16642 channels) fits no time, and the reading never ended:
+        # LYNX hung where a dialog opens the file it was given (the sample loader refuses more than 64 channels before it).
+        # Such a file is no audio file now. Anything up to 1440 channels of 32 bits reads as before.
+        if(file MATCHES "juce_WavAudioFormat.cpp$")
+            lynx_juce_fix("a WAV frame bigger than the reading buffer (fix 691)" "LYNX patch (fix 691, round 192d)"
+                "    if (r->sampleRate > 0 && r->numChannels > 0 && r->bytesPerFrame > 0 && r->bitsPerSample <= 32)"
+                "    if (r->sampleRate > 0 && r->numChannels > 0 && r->bytesPerFrame > 0 && r->bitsPerSample <= 32|NL|        && r->bytesPerFrame <= 480 * 3 * 4) // LYNX patch (fix 691, round 192d): readSamples' buffer, it would never end")
+        else()
+            lynx_juce_fix("an AIFF frame bigger than the reading buffer (fix 691)" "LYNX patch (fix 691, round 192d)"
+                "    if (w->sampleRate > 0 && w->numChannels > 0)|NL|        return w.release();"
+                "    if (w->sampleRate > 0 && w->numChannels > 0|NL|        && w->bytesPerFrame <= 480 * 3 * 4) // LYNX patch (fix 691, round 192d): readSamples' buffer, it would never end|NL|        return w.release();")
+        endif()
+    elseif(file MATCHES "juce_Variant.cpp$")
+        # --- fix 690 (round 192d, fuzzing): a number with a fraction or an exponent that int or int64 cannot hold (6e240 in a
+        # damaged .lynx project), read as a whole one, was undefined: the smallest whole number on x86, the largest on ARM.
+        # Now the smallest on every machine, as x86 gave it (so does a NaN); every number that fits reads as before.
+        lynx_juce_fix("a double past int reads the same everywhere (fix 690)" "LYNX patch (fix 690, round 192d)"
+            "    static int    doubleToInt    (const ValueUnion& data) noexcept   { return (int) data.doubleValue; }|NL|    static int64  doubleToInt64  (const ValueUnion& data) noexcept   { return (int64) data.doubleValue; }|NL|"
+            "    // LYNX patch (fix 690, round 192d): a double that Whole cannot hold gives its smallest number on every machine|NL|    template <typename Whole>|NL|    static Whole lynxWhole (double v) noexcept|NL|    {|NL|        constexpr auto low = (double) std::numeric_limits<Whole>::min(); // (-low is the first number past the end, exact as a double)|NL|        return v >= low && v < -low ? (Whole) v : std::numeric_limits<Whole>::min();|NL|    }|NL||NL|    static int    doubleToInt    (const ValueUnion& data) noexcept   { return lynxWhole<int> (data.doubleValue); }|NL|    static int64  doubleToInt64  (const ValueUnion& data) noexcept   { return lynxWhole<int64> (data.doubleValue); }|NL|")
     elseif(file MATCHES "juce_JSON.cpp$")
         # --- fix 93 (round 190yb, fuzzing): a JSON integer of more than 18 digits overflowed int64 (undefined behaviour) in
         # a .lynx project, a channel / effect / mixer-track state or the clipboard. Unsigned arithmetic wraps the same
@@ -1652,6 +1673,9 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_NamedPipe_posix.cpp") # (fix 63)
     lynx_patch_juce_file("${juce_dir}/modules/juce_core/json/juce_JSON.cpp") # (fix 93)
+    lynx_patch_juce_file("${juce_dir}/modules/juce_core/containers/juce_Variant.cpp") # (fix 690)
+    lynx_patch_juce_file("${juce_dir}/modules/juce_audio_formats/codecs/juce_WavAudioFormat.cpp") # (fix 691)
+    lynx_patch_juce_file("${juce_dir}/modules/juce_audio_formats/codecs/juce_AiffAudioFormat.cpp") # (fix 691)
     # (Linux / BSD / macOS: the posix ChildProcess; a Windows or zig script run leaves it alone)
     if(UNIX AND NOT CMAKE_SCRIPT_MODE_FILE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_SharedCode_posix.h") # (fix 510)

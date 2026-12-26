@@ -45,7 +45,7 @@
                 // (integration 190zi: macOS too, as Stab190rpCheck.inc does: JUCE's messages come from a CFRunLoop source
                 // there. Without it the App macOS self-test failed "acc5ed Esc closes the palette" and "4a5a54 the
                 // background probe answers on the message thread": nothing posted to the message thread ran)
-                for (int i = 0; i < 256 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
+                lynx::macpump::deliverQueued(); // (round 192b: every waiting source, platform/MacMessagePump.h)
                #endif
                 juce::Thread::sleep (2);
             }

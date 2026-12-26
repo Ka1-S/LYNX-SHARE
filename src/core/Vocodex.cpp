@@ -1,4 +1,5 @@
 #include "core/Vocodex.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <atomic>
@@ -3098,7 +3099,7 @@ void controlsToParams (const State& state, EffectParams& params) noexcept
     for (int k = 0; k < paramCount; ++k)
     {
         const auto [lo, hi] = controlRange (k);
-        params[(std::size_t) k] = std::clamp ((float) ((double) (state.params[(std::size_t) k] - lo) / (double) (hi - lo)), 0.0f, 1.0f);
+        params[(std::size_t) k] = std::clamp ((float) ((double) aboveLow (state.params[(std::size_t) k], lo) / (double) (hi - lo)), 0.0f, 1.0f);
     }
     params[(std::size_t) liveControls] = 1.0f;
 }

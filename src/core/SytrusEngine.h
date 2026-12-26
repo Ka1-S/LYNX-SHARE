@@ -62,6 +62,8 @@ struct Setting
 const std::vector<Setting>& settings();
 // the raw value of settings()[setting] in a state, or nothing if the state cannot be read
 std::optional<int> settingValue (const std::vector<std::uint8_t>& state, int setting);
+// round 192c: all of them, in the order of settings(), with the state unpacked once; empty if the state cannot be read
+std::vector<int> settingValues (const std::vector<std::uint8_t>& state);
 // writes it (clamped to the control's range) and re-stores the state; false if the state cannot be read
 bool setSetting (std::vector<std::uint8_t>& state, int setting, int value);
 

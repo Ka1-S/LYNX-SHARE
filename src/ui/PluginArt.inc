@@ -604,6 +604,15 @@ inline bool sectionTitle (juce::Graphics& g, Rectangle<float> strip, const juce:
     }
     g.setFont (juce::Font (theme::font (fontSize, true)).withExtraKerningFactor (t.kerning));
     const auto w = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text);
+    if (w + 26.0f > strip.getWidth()) // round 192c: a section too narrow for the emblem ("TUNING" of FL Keys stood out of its box)
+    {
+        const auto room = strip.getWidth() - 8.0f;
+        if (w > room)
+            g.setFont (g.getCurrentFont().withHeight (juce::jmax (0.7f, room / w) * g.getCurrentFont().getHeight()));
+        g.setColour (p.title);
+        g.drawText (text, strip.withSizeKeepingCentre (juce::jmax (room, 0.0f), strip.getHeight()), juce::Justification::centred, w > room);
+        return true;
+    }
     const auto box = Rectangle<float> (w + 26.0f, strip.getHeight()).withCentre (strip.getCentre());
     const auto y = strip.getCentreY();
     // hairlines to the edges
