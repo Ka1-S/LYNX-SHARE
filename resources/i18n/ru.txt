@@ -13363,7 +13363,7 @@ countries: ru by kz
 "(your own layout, not saved)" = "(ваша собственная раскладка, не сохранена)"
 "The panel's width: Auto (the toolbar sizes it) or a width of yours; the toolbar's edit mode drags it at the panel's right edge" = "Ширина панели: Авто (панель выбирает сама) или ваша; в режиме правки панели её тянут за правый край"
 "Panels, left to right (uncheck to hide):" = "Панели слева направо (снимите галочку, чтобы скрыть):"
-"Right-click a row of the command palette › Pin to toolbar. Pinned actions show in a row under the toolbar while any is pinned, or in the Pinned actions panel. Toolbar presets keep them." = "Щёлкните правой кнопкой по строке палитры команд › Закрепить на панели. Закреплённые действия показываются в ряду под панелью инструментов, пока что-то закреплено, или на панели Закреплённые действия. Пресеты панели их сохраняют."
+"Right-click a row of the command palette › Pin to toolbar. Pinned actions show in a row under the toolbar while any is pinned, or in the Pinned actions panel. Toolbar presets keep them." = "Правый щелчок по строке палитры команд › Закрепить на панели. Закреплённые действия видны под ней, пока они есть, или на панели Закреплённые действия. Пресеты панели их сохраняют."
 "Show them" = "Показать"
 "Nothing pinned yet" = "Пока ничего не закреплено"
 "What the linked Playlist track headers show (Playlist tracks linked to mixer tracks: Settings › LYNX extras). FL's own track headers keep FL's look." = "Что показывают связанные заголовки дорожек Playlist (дорожки Playlist, связанные с каналами микшера: Настройки › Дополнения LYNX). Собственные заголовки дорожек FL сохраняют вид FL."

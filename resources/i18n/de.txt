@@ -13364,7 +13364,7 @@ countries: de at ch li lu
 "(your own layout, not saved)" = "(eigenes Layout, nicht gespeichert)"
 "The panel's width: Auto (the toolbar sizes it) or a width of yours; the toolbar's edit mode drags it at the panel's right edge" = "Die Breite des Panels: Auto (die Leiste bestimmt sie) oder eine eigene Breite; der Bearbeitungsmodus der Leiste zieht sie am rechten Rand des Panels"
 "Panels, left to right (uncheck to hide):" = "Panels, von links nach rechts (abwählen zum Ausblenden):"
-"Right-click a row of the command palette › Pin to toolbar. Pinned actions show in a row under the toolbar while any is pinned, or in the Pinned actions panel. Toolbar presets keep them." = "Rechtsklick auf eine Zeile der Befehlspalette › An Leiste anheften. Angeheftete Aktionen erscheinen in einer Reihe unter der Werkzeugleiste, solange eine angeheftet ist, oder im Panel Angeheftete Aktionen. Werkzeugleisten-Presets behalten sie."
+"Right-click a row of the command palette › Pin to toolbar. Pinned actions show in a row under the toolbar while any is pinned, or in the Pinned actions panel. Toolbar presets keep them." = "Rechtsklick auf eine Zeile der Befehlspalette › An Leiste anheften. Angeheftete Aktionen stehen, solange es welche gibt, unter der Werkzeugleiste oder im Panel Angeheftete Aktionen. Werkzeugleisten-Presets behalten sie."
 "Show them" = "Anzeigen"
 "Nothing pinned yet" = "Noch nichts angeheftet"
 "What the linked Playlist track headers show (Playlist tracks linked to mixer tracks: Settings › LYNX extras). FL's own track headers keep FL's look." = "Was die verknüpften Spurköpfe der Playlist zeigen (Playlist-Spuren, die mit Mixer-Inserts verknüpft sind: Einstellungen › LYNX-Extras). FLs eigene Spurköpfe behalten FLs Aussehen."

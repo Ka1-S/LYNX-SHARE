@@ -13363,7 +13363,7 @@ countries: tr
 "(your own layout, not saved)" = "(kendi düzeniniz, kaydedilmedi)"
 "The panel's width: Auto (the toolbar sizes it) or a width of yours; the toolbar's edit mode drags it at the panel's right edge" = "Panelin genişliği: Otomatik (araç çubuğu belirler) veya sizin genişliğiniz; araç çubuğunun düzenleme modu onu panelin sağ kenarından sürükler"
 "Panels, left to right (uncheck to hide):" = "Paneller, soldan sağa (gizlemek için işareti kaldırın):"
-"Right-click a row of the command palette › Pin to toolbar. Pinned actions show in a row under the toolbar while any is pinned, or in the Pinned actions panel. Toolbar presets keep them." = "Komut paletindeki bir satıra sağ tıklayın › Araç çubuğuna sabitle. Sabitlenen eylemler, biri sabitli olduğu sürece araç çubuğunun altındaki bir satırda veya Sabitlenen eylemler panelinde görünür. Araç çubuğu preset'leri onları korur."
+"Right-click a row of the command palette › Pin to toolbar. Pinned actions show in a row under the toolbar while any is pinned, or in the Pinned actions panel. Toolbar presets keep them." = "Komut paletindeki bir satıra sağ tıklayın › Araç çubuğuna sabitle. Sabitlenen eylemler, varsa araç çubuğunun altındaki bir satırda veya Sabitlenen eylemler panelinde görünür. Araç çubuğu preset'leri onları korur."
 "Show them" = "Göster"
 "Nothing pinned yet" = "Henüz hiçbir şey sabitlenmedi"
 "What the linked Playlist track headers show (Playlist tracks linked to mixer tracks: Settings › LYNX extras). FL's own track headers keep FL's look." = "Bağlı Playlist iz başlıklarının gösterdikleri (mixer kanallarına bağlı Playlist izleri: Ayarlar › LYNX ekstraları). FL'nin kendi iz başlıkları FL görünümünü korur."

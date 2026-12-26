@@ -13364,7 +13364,7 @@ countries: fr be ch ca lu
 "(your own layout, not saved)" = "(votre propre disposition, non enregistrée)"
 "The panel's width: Auto (the toolbar sizes it) or a width of yours; the toolbar's edit mode drags it at the panel's right edge" = "La largeur du panneau : Auto (la barre la fixe) ou une largeur à vous ; le mode d'édition de la barre le déplace par le bord droit du panneau"
 "Panels, left to right (uncheck to hide):" = "Panneaux, de gauche à droite (décochez pour masquer) :"
-"Right-click a row of the command palette › Pin to toolbar. Pinned actions show in a row under the toolbar while any is pinned, or in the Pinned actions panel. Toolbar presets keep them." = "Clic droit sur une ligne de la palette de commandes › Épingler à la barre. Les actions épinglées s'affichent dans une rangée sous la barre tant qu'il y en a, ou dans le panneau Actions épinglées. Les presets de la barre les conservent."
+"Right-click a row of the command palette › Pin to toolbar. Pinned actions show in a row under the toolbar while any is pinned, or in the Pinned actions panel. Toolbar presets keep them." = "Clic droit sur une ligne de la palette de commandes › Épingler à la barre. Les actions épinglées s'affichent sous la barre tant qu'il y en a, ou dans le panneau Actions épinglées. Les presets de la barre les conservent."
 "Show them" = "Les afficher"
 "Nothing pinned yet" = "Rien d'épinglé pour l'instant"
 "What the linked Playlist track headers show (Playlist tracks linked to mixer tracks: Settings › LYNX extras). FL's own track headers keep FL's look." = "Ce que montrent les en-têtes de piste liés de la Playlist (pistes de la Playlist liées à des pistes du Mixer : Réglages › Extras LYNX). Les en-têtes de piste propres à FL gardent l'aspect de FL."
