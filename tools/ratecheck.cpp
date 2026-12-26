@@ -12,7 +12,8 @@
 //
 //   ratecheck list
 //   ratecheck fx|gen|mix [--only <name>] [--rates 96000,192000,352800,384000] [--configs <n>] [--shard i/n] [--fl <FL Data>]
-//             [--seconds <s>] [--default-only] [--stress] > table.tsv
+//             [--seconds <s>] [--default-only] [--stress | --hash] > table.tsv
+// --hash: no comparison, a line per unit, setting and rate with a hash of the raw output: the null test of two builds.
 // --stress: no comparison, only the renders at the rates above 192 kHz (for a sanitizer build).
 // One line per unit, setting and pair of rates: unit, setting, rate a, rate b, level, band, env, lag, cents, lat a, lat b, note.
 
@@ -50,6 +51,8 @@ struct Sound
     std::vector<float> l, r; // at 48 kHz
     double latencyMs = 0.0, cpuMs = 0.0;
     bool finite = true, made = false;
+    int latency = 0;
+    std::uint64_t hash = 0; // of every output sample's bits
 };
 
 // ---- the test signal, a function of time (nothing above 16 kHz)
@@ -284,7 +287,7 @@ double cents (const Measured& a, const Measured& b)
 }
 
 // ---- the renders
-bool stress = false;
+bool stress = false, hashes = false;
 int blockFor (double rate) { return std::clamp ((int) std::lround (512.0 * rate / 96000.0), 64, 2048); }
 double msNow() { return std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
@@ -294,6 +297,19 @@ Sound finish (std::vector<float>& l, std::vector<float>& r, double rate, int lat
     s.made = true;
     s.cpuMs = msNow() - began;
     s.latencyMs = latency * 1000.0 / rate;
+    s.latency = latency;
+    if (hashes)
+    {
+        s.hash = 14695981039346656037ull;
+        for (const auto* side : { &l, &r })
+            for (const auto v : *side)
+            {
+                std::uint32_t bits = 0;
+                std::memcpy (&bits, &v, 4);
+                s.hash = (s.hash ^ bits) * 1099511628211ull;
+            }
+        return s;
+    }
     for (std::size_t i = 0; i < l.size(); ++i)
         if (! std::isfinite (l[i]) || ! std::isfinite (r[i]))
         {
@@ -538,6 +554,16 @@ void compareAll (const std::string& unit, const std::string& setting, const Def&
         std::fflush (stdout);
         return;
     }
+    if (hashes)
+    {
+        for (const double rate : rates)
+        {
+            const auto s = render (def, rate, false);
+            std::printf ("%s\t%s\t%.0f\t%d\t%d\t%016llx\n", unit.c_str(), setting.c_str(), rate, (int) s.made, s.latency, (unsigned long long) s.hash);
+        }
+        std::fflush (stdout);
+        return;
+    }
     std::map<double, Sound> sounds;
     std::map<double, Measured> measured;
     for (const double rate : rates)
@@ -625,6 +651,7 @@ int main (int argc, char** argv)
         else if (a == "--seconds") seconds = std::clamp (std::atof (next().c_str()), 0.5, 30.0);
         else if (a == "--default-only") defaultOnly = true;
         else if (a == "--stress") stress = true;
+        else if (a == "--hash") hashes = true;
         else if (a == "--shard") std::sscanf (next().c_str(), "%d/%d", &shard, &shards);
         else if (a == "--rates")
         {
@@ -646,7 +673,7 @@ int main (int argc, char** argv)
     }
     if ((what != "fx" && what != "gen" && what != "mix") || rates.size() < 2 || shard < 1 || shard > shards)
     {
-        std::printf ("ratecheck fx|gen|mix [--only <name>] [--rates a,b,..] [--configs n] [--shard i/n] [--fl <FL Data>] [--seconds s] [--default-only] [--stress]\n");
+        std::printf ("ratecheck fx|gen|mix [--only <name>] [--rates a,b,..] [--configs n] [--shard i/n] [--fl <FL Data>] [--seconds s] [--default-only] [--stress | --hash]\n");
         return 2;
     }
     const auto fl = flAccess (flData);
