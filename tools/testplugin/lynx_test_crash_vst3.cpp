@@ -57,6 +57,10 @@
  #define LYNX_TEST_EXPORT __attribute__ ((visibility ("default")))
 #endif
 
+#if defined(LYNX_TEST_VIEW)
+ #include "lynx_test_view.h"
+#endif
+
 using namespace Steinberg;
 
 // Round 190zo (sub-round A): the C++ exception of "create". On Windows it is raised as an MSVC C++ exception (SEH code
@@ -393,8 +397,100 @@ private:
 };
 #endif
 
+#if defined(LYNX_TEST_VIEW)
+// (LYNX --viewsizetest: a view that chooses its size and asks the host for it, see lynx_test_view.h)
+class SizedView final : public IPlugView, public Linux::ITimerHandler
+{
+public:
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    {
+        *obj = nullptr;
+        if (FUnknownPrivate::iidEqual (iid, FUnknown::iid) || FUnknownPrivate::iidEqual (iid, IPlugView::iid))
+            *obj = static_cast<IPlugView*> (this);
+        else if (FUnknownPrivate::iidEqual (iid, Linux::ITimerHandler::iid))
+            *obj = static_cast<Linux::ITimerHandler*> (this);
+        if (*obj == nullptr)
+            return kNoInterface;
+        addRef();
+        return kResultOk;
+    }
+    uint32 PLUGIN_API addRef() override { return ++refs; }
+    uint32 PLUGIN_API release() override
+    {
+        const auto r = --refs;
+        if (r == 0)
+            delete this;
+        return r;
+    }
+    tresult PLUGIN_API isPlatformTypeSupported (FIDString type) override
+    {
+        return type != nullptr && std::strcmp (type, kPlatformTypeX11EmbedWindowID) == 0 ? kResultTrue : kResultFalse;
+    }
+    tresult PLUGIN_API attached (void* parent, FIDString) override
+    {
+        if (view_open (&view, (unsigned long) (std::uintptr_t) parent, width, height) == 0)
+            return kResultFalse;
+        if (frame != nullptr && frame->queryInterface (Linux::IRunLoop::iid, (void**) &loop) == kResultOk && loop != nullptr)
+            loop->registerTimer (this, 30);
+        return kResultOk;
+    }
+    tresult PLUGIN_API removed() override
+    {
+        if (loop != nullptr)
+        {
+            loop->unregisterTimer (this);
+            loop->release();
+            loop = nullptr;
+        }
+        view_close (&view);
+        return kResultOk;
+    }
+    void PLUGIN_API onTimer() override
+    {
+        int w = 0, h = 0;
+        if (! view_asked (&view, &w, &h) || frame == nullptr)
+            return;
+        ViewRect wanted (0, 0, w, h);
+        frame->resizeView (this, &wanted); // (the host answers with onSize)
+    }
+    tresult PLUGIN_API onWheel (float) override { return kResultFalse; }
+    tresult PLUGIN_API onKeyDown (char16, int16, int16) override { return kResultFalse; }
+    tresult PLUGIN_API onKeyUp (char16, int16, int16) override { return kResultFalse; }
+    tresult PLUGIN_API getSize (ViewRect* size) override
+    {
+        *size = ViewRect (0, 0, width, height);
+        return kResultOk;
+    }
+    tresult PLUGIN_API onSize (ViewRect* size) override
+    {
+        width = size->getWidth();
+        height = size->getHeight();
+        view_size (&view, width, height);
+        return kResultOk;
+    }
+    tresult PLUGIN_API onFocus (TBool) override { return kResultOk; }
+    tresult PLUGIN_API setFrame (IPlugFrame* f) override { frame = f; return kResultOk; }
+    tresult PLUGIN_API canResize() override { return view_is ("fixed") ? kResultFalse : kResultTrue; }
+    tresult PLUGIN_API checkSizeConstraint (ViewRect* size) override
+    {
+        return kResultOk;
+    }
+
+private:
+    TestView view {};
+    IPlugFrame* frame = nullptr;
+    Linux::IRunLoop* loop = nullptr;
+    int width = 240, height = 120;
+    std::atomic<uint32> refs { 1 };
+};
+#endif
+
 IPlugView* PLUGIN_API TestCrash::createView (FIDString name)
 {
+#if defined(LYNX_TEST_VIEW)
+    if (name != nullptr && std::strcmp (name, ViewType::kEditor) == 0)
+        return new SizedView();
+#endif
 #if defined(__linux__)
     char buffer[32];
     const auto* mode = environment ("LYNX_TEST_CRASH", buffer);
