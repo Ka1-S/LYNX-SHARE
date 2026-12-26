@@ -982,6 +982,8 @@ private:
     bool liveTakeLane (int track) const;
     bool showClipProgress = true, showTrackProgress = true; // FL's View › Performance clip / track progress
 
+    void followLevels (bool paint); // (round 192b)
+    std::vector<std::array<float, 2>> levelsShown; // (each insert's volume and pan, as last seen by followLevels)
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     // the playhead and Performance mode's live clips, at the display's refresh (round 174e; was a 30 Hz timer)
     bool liveFrame (double nowMs);

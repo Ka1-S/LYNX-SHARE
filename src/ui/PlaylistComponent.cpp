@@ -1829,6 +1829,8 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
     refreshTrackLayout();
 
     engine.addChangeListener (this);
+    engine.getLevelsBroadcaster().addChangeListener (this); // (round 192b, see followLevels)
+    followLevels (false);
     EditorGlobals::get().addChangeListener (this);
     ui::WaveformCache::getInstance()->addChangeListener (this); // a waveform became ready, or the settings changed
 }
@@ -1943,6 +1945,7 @@ PlaylistComponent::~PlaylistComponent()
 {
     stemprogress::removeListener (this); // (round 191d, B6)
     EditorGlobals::get().removeChangeListener (this);
+    engine.getLevelsBroadcaster().removeChangeListener (this);
     engine.removeChangeListener (this);
     if (auto* cache = ui::WaveformCache::getInstanceWithoutCreating())
         cache->removeChangeListener (this);
@@ -19474,8 +19477,35 @@ void PlaylistComponent::scrollBarMoved (juce::ScrollBar* bar, double start)
     repaintScrolled();
 }
 
+// Round 192b: a fader or pan knob dragged elsewhere (the Mixer) changes only levels (AudioEngine::editLevels) and sends no
+// change of the song until the mouse is released: the track headers and mixer rows that show that insert's volume and pan
+// stood still until then. Only the rows whose insert moved are painted again.
+void PlaylistComponent::followLevels (bool paint)
+{
+    const auto& mixer = engine.getSong().mixer;
+    const auto known = levelsShown.size() == mixer.size();
+    levelsShown.resize (mixer.size());
+    std::vector<int> moved;
+    for (std::size_t i = 0; i < mixer.size(); ++i)
+        if (const std::array<float, 2> now { mixer[i].volume, mixer[i].pan }; std::exchange (levelsShown[i], now) != now)
+            moved.push_back ((int) i);
+    if (! paint || ! known || moved.empty())
+        return; // (another mixer: the change of the song that made it paints everything)
+    const auto isMoved = [&moved] (int insert) { return std::find (moved.begin(), moved.end(), insert) != moved.end(); };
+    const juce::Rectangle<int> headers (0, tracksTop(), headerWidth, getHeight() - tracksTop());
+    if (simpleHeaders || linkedHeaders())
+        for (int t = 0, n = numTracks(); t < n; ++t)
+            if (isMoved (simpleInsert (t)))
+                repaint (juce::Rectangle<int> (0, trackToY (t), headerWidth, heightOf (t)).getIntersection (headers));
+    if (mixerRows != nullptr && mixerRows->isVisible())
+        mixerRows->repaintInserts (moved);
+}
+
 void PlaylistComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
+    followLevels (source == &engine.getLevelsBroadcaster());
+    if (source == &engine.getLevelsBroadcaster())
+        return;
     syncA11yTracks(); // (round 190zg-b: only with a screen reader)
     updateDropLaneProbe();
     if (routecables::on && onCablesStale) // round 190sw (#292): a route changed in the Mixer

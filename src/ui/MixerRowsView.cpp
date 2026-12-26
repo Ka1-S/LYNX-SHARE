@@ -219,6 +219,13 @@ void MixerRowsView::paint (juce::Graphics& g)
     }
 }
 
+void MixerRowsView::repaintInserts (const std::vector<int>& inserts)
+{
+    for (int r = 0; r < (int) rows.size(); ++r)
+        if (std::find (inserts.begin(), inserts.end(), rows[(std::size_t) r]) != inserts.end())
+            repaint (inView (rowArea (r)));
+}
+
 bool MixerRowsView::step (double playheadTick)
 {
     if (! ui::showingOrShot (*this))
