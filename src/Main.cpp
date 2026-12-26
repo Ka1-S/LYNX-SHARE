@@ -22781,11 +22781,21 @@ private:
     // audio as 16-bit WAVs in <folder>/<name>/ (written once: the same code makes the same audio). The report gives, per
     // project, the .lynx size, the time to write it (ProjectFile::save, which reads it back) and to read it
     // (ProjectFile::load), the medians of 5, and a hash of its text.
+    // Round 192d: on the disk a save's time is mostly the wait for the disk's sync, so the gate (scripts/perf-gate.sh) goes by two
+    // others. LYNX_PERFGEN_MEMORY=<folder in memory>: save_mem_ms and load_mem_ms, the same there. With tests/perf/save_io.c loaded: save_writes
+    // and save_syncs, the calls of one save, and save_sync_ms, the part of save_ms spent waiting in the syncs.
     void runPerfGen (const juce::String& folderPath, const juce::String& reportPath, const juce::String& only)
     {
         const juce::File folder (folderPath);
         folder.createDirectory();
         const auto wanted = juce::StringArray::fromTokens (only, ",", "");
+        const auto memoryPath = juce::SystemStats::getEnvironmentVariable ("LYNX_PERFGEN_MEMORY", {});
+        using SaveIo = void (*) (long long*); // {write calls, sync calls, microseconds in them}
+#if JUCE_LINUX
+        const auto saveIo = (SaveIo) ::dlsym (RTLD_DEFAULT, "lynx_save_io");
+#else
+        const SaveIo saveIo = nullptr;
+#endif
         juce::String report;
         bool ok = true;
         auto median = [] (std::vector<double> v) {
@@ -22825,14 +22835,35 @@ private:
                     ok = false;
             }
             const auto file = folder.getChildFile (juce::String (name) + ".lynx");
-            std::vector<double> saveMs, loadMs;
+            std::vector<double> saveMs, loadMs, memorySaveMs, memoryLoadMs, syncMs, writes, syncs;
             juce::String error;
             bool loadedOk = true;
+            if (memoryPath.isNotEmpty())
+                for (int rep = 0; rep < 5; ++rep)
+                {
+                    const auto there = juce::File (memoryPath).getChildFile (file.getFileName());
+                    const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                    ok = lynx::ProjectFile::save (song, there, error) && ok;
+                    const auto t1 = juce::Time::getMillisecondCounterHiRes();
+                    ok = lynx::ProjectFile::load (there, error).has_value() && ok;
+                    memorySaveMs.push_back (t1 - t0);
+                    memoryLoadMs.push_back (juce::Time::getMillisecondCounterHiRes() - t1);
+                }
             for (int rep = 0; rep < 5; ++rep)
             {
+                long long before[3] {}, after[3] {};
+                if (saveIo != nullptr)
+                    saveIo (before);
                 const auto t0 = juce::Time::getMillisecondCounterHiRes();
                 ok = lynx::ProjectFile::save (song, file, error) && ok;
                 const auto t1 = juce::Time::getMillisecondCounterHiRes();
+                if (saveIo != nullptr)
+                {
+                    saveIo (after);
+                    writes.push_back ((double) (after[0] - before[0]));
+                    syncs.push_back ((double) (after[1] - before[1]));
+                    syncMs.push_back ((double) (after[2] - before[2]) / 1000.0);
+                }
                 const auto loaded = lynx::ProjectFile::load (file, error);
                 const auto t2 = juce::Time::getMillisecondCounterHiRes();
                 loadedOk = loadedOk && loaded.has_value() && loaded->channels.size() == song.channels.size()
@@ -22848,8 +22879,12 @@ private:
             report << name << ": channels=" << (int) song.channels.size() << " inserts=" << (int) song.mixer.size() - 1
                    << " clips=" << (int) song.playlist.size() << " automations=" << (int) song.automations.size()
                    << " wavs=" << (int) samples.size() << " lynx_kb=" << juce::String ((double) file.getSize() / 1024.0, 1)
-                   << " save_ms=" << juce::String (median (saveMs), 2) << " load_ms=" << juce::String (median (loadMs), 2)
-                   << " roundtrip=" << (loadedOk ? "OK" : "FAILED") << " text_hash=" << juce::String::toHexString ((juce::int64) h)
+                   << " save_ms=" << juce::String (median (saveMs), 2) << " load_ms=" << juce::String (median (loadMs), 2);
+            if (! memorySaveMs.empty())
+                report << " save_mem_ms=" << juce::String (median (memorySaveMs), 2) << " load_mem_ms=" << juce::String (median (memoryLoadMs), 2);
+            if (! syncs.empty())
+                report << " save_writes=" << juce::String (median (writes), 0) << " save_syncs=" << juce::String (median (syncs), 0) << " save_sync_ms=" << juce::String (median (syncMs), 2);
+            report << " roundtrip=" << (loadedOk ? "OK" : "FAILED") << " text_hash=" << juce::String::toHexString ((juce::int64) h)
                    << (error.isNotEmpty() ? " error=" + error : juce::String()) << "\n";
         }
         report << "result=" << (ok ? "OK" : "FAILED") << "\n";
