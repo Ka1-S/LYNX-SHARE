@@ -147,4 +147,7 @@ private:
 // LYNX --aratest (engine/AraTest.cpp, round 190kx): the ARA hosting end to end with `pluginFile`; "OK" or "ERROR ..."
 juce::String araSelfTest (const juce::File& pluginFile, const juce::File& audio, const juce::File& out, const juce::File& project,
                           const std::function<void (const juce::String&)>& log);
+// LYNX --arawaittest (engine/AraTest.cpp, round 192e, issue #556): a plugin whose GUI thread waits for LYNX's message
+// thread while its editor opens (Linux); "OK ..." or "ERROR ...", a freeze is written to `report` by a second thread
+juce::String araWaitTest (const juce::File& pluginFile, const juce::File& report);
 } // namespace lynx

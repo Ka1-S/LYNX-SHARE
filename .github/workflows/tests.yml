@@ -630,6 +630,27 @@ jobs:
           cat sc.txt
           grep -q '^result=OK' sc.txt && grep -q '^plugin_crashes=0' sc.txt
 
+      # Issue #556 (round 192e): "Edit in ARA" with a bridged Windows plugin froze LYNX: the plugin's GUI thread waited for
+      # LYNX's message thread (its editor's size) while LYNX's ARA heartbeat waited for that thread. The test plugin does
+      # the same with a GUI thread of its own: size changes while its editor opens, and one long after.
+      - name: ARA plugin that waits for the message thread (VST3)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          V="$RUNNER_TEMP/juce/modules/juce_audio_processors/format_types/VST3_SDK"
+          B="ara-plugin/LYNX Test ARA.vst3/Contents/x86_64-linux"
+          mkdir -p "$B"
+          c++ -shared -fPIC -O2 -std=c++17 -I"$V" -Ithird_party/ara tools/testplugin/lynx_test_ara_vst3.cpp \
+            third_party/ara/ARA_Library/Dispatch/ARAPlugInDispatch.cpp "$V/pluginterfaces/base/funknown.cpp" -lpthread -o "$B/LYNX Test ARA.so"
+          status=0
+          for mode in opening late; do
+            LYNX_TEST_ARA_MODE=$mode LYNX_PROFILE_DIR="$PWD/ara-profile-$mode" timeout -s KILL 120 xvfb-run -a build/LYNX_artefacts/Release/LYNX \
+              --arawaittest "$PWD/ara-plugin/LYNX Test ARA.vst3" "$PWD/arawait-$mode.txt" || true
+            echo "--- $mode"; cat "arawait-$mode.txt" "arawait-$mode-plugin.log" || true
+            grep -q '^result=OK' "arawait-$mode.txt" || status=1
+          done
+          exit $status
+
       # Issue #138 (round 190hn): a hosted synth that drops notes while it boots (1.5 s of audio, as a hardware emulator
       # booting its firmware) must still play a short note at tick 0 of an export (the plugin warm-up)
       - name: Short export of a booting synth (VST3)

@@ -1756,6 +1756,21 @@ public:
                 return;
         }
 
+        if (args.contains ("--arawaittest"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --arawaittest <LYNX Test ARA.vst3> <report.txt> (Linux, round 192e, issue #556, engine/AraTest.cpp)
+            const auto i = args.indexOf ("--arawaittest");
+            const juce::File report (args[i + 2].unquoted());
+            const auto result = lynx::araWaitTest (juce::File (args[i + 1].unquoted()), report);
+            report.replaceWithText ("arawait=" + result + "\nresult=" + (result.startsWith ("OK") ? "OK" : "FAILED") + "\n");
+            setApplicationReturnValue (result.startsWith ("OK") ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
+
         if (args.contains ("--exportparitytest") || args.contains ("--midihotplugtest"))
         {
             if (! startupBlock ([&] (bool& wentOn) {

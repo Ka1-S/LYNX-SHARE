@@ -12,6 +12,7 @@
 //  6. (round 190oq) under tempo automation (90 → 150 BPM): "tempo-ara.wav" lines up with "tempo-plain.wav" (the regions,
 //     the tempo entries and the play head follow the tempo map).
 // Writes <out>/aratest.txt; result=OK when 1-3, 5 and 6 hold.
+// Round 192e (issue #556): araWaitTest at the end, LYNX --arawaittest <LYNX Test ARA.vst3> <report.txt> (Linux).
 
 #include "engine/AraHost.h"
 #include "engine/SafeText.h"
@@ -23,7 +24,9 @@
 #include "core/KeyRegions.h"
 #include "core/ProjectKey.h"
 
+#include <condition_variable>
 #include <numeric>
+#include <thread>
 
 #if JUCE_WINDOWS || JUCE_LINUX
 namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); } // (juce_Messaging_*.cpp)
@@ -771,5 +774,178 @@ juce::String araSelfTest (const juce::File& pluginFile, const juce::File& audio,
             errors.add ("can't open " + project.getFileName() + ": " + error);
     }
     return errors.isEmpty() ? juce::String ("OK") : "ERROR " + errors.joinIntoString ("; ");
+}
+
+// Issue #556 (round 192e): an ARA plugin whose GUI runs on a thread of its own (a Windows plugin behind a bridge) and waits
+// for LYNX's message thread there, while LYNX's ARA heartbeat waits for that thread: "Edit in ARA" froze LYNX for good.
+// The plugin is tools/testplugin/lynx_test_ara_vst3.cpp; its editor is opened the way the bench above opens one, and every
+// size change it asks for must have come through, with the heartbeat going on afterwards (and none in between, so that no
+// other timing can bring the freeze back). A frozen message thread can't report: a second thread writes "FROZEN" and ends
+// the process after 20 s without a sign of life.
+juce::String araWaitTest (const juce::File& pluginFile, const juce::File& report)
+{
+#if JUCE_LINUX
+    const auto mode = juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_ARA_MODE", "opening");
+    const auto late = mode == "late";
+    const auto pluginLog = report.getSiblingFile (report.getFileNameWithoutExtension() + "-plugin.log");
+    pluginLog.deleteFile();
+    ::setenv ("LYNX_TEST_ARA_LOG", pluginLog.getFullPathName().toRawUTF8(), 1);
+    report.replaceWithText ("mode=" + mode + "\nresult=(running)\n");
+
+    struct Watch
+    {
+        explicit Watch (juce::File f) : file (std::move (f)), thread ([this] { run(); }) {}
+        ~Watch()
+        {
+            {
+                const std::lock_guard<std::mutex> hold (lock);
+                ending = true;
+            }
+            wake.notify_all();
+            thread.join();
+        }
+        void run()
+        {
+            std::unique_lock<std::mutex> hold (lock);
+            while (! ending)
+            {
+                wake.wait_for (hold, std::chrono::milliseconds (200));
+                if (! ending && nowMs() - alive.load() > 20000.0)
+                {
+                    file.replaceWithText ("mode=" + juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_ARA_MODE", "opening")
+                                          + "\narawait=ERROR FROZEN: the message thread waits for the plugin, the plugin for the message thread\nresult=FAILED\n");
+                    std::_Exit (3);
+                }
+            }
+        }
+        juce::File file;
+        std::atomic<double> alive { nowMs() };
+        std::mutex lock;
+        std::condition_variable wake;
+        bool ending = false;
+        std::thread thread;
+    };
+    Watch watch (report);
+    const auto pump = [&watch] (double ms) {
+        for (const auto until = nowMs() + ms; nowMs() < until;)
+        {
+            pumpFor (20.0);
+            watch.alive.store (nowMs());
+        }
+    };
+
+    // a second of audio as one clip, its channel edited in the plugin
+    const auto audio = report.getSiblingFile (report.getFileNameWithoutExtension() + "-tone.wav");
+    {
+        audio.deleteFile();
+        juce::AudioBuffer<float> tone (2, 48000);
+        for (int i = 0; i < tone.getNumSamples(); ++i)
+            for (int c = 0; c < 2; ++c)
+                tone.setSample (c, i, 0.25f * std::sin ((float) i * 0.0288f));
+        std::unique_ptr<juce::OutputStream> stream = audio.createOutputStream();
+        juce::WavAudioFormat wav;
+        std::unique_ptr<juce::AudioFormatWriter> writer (stream != nullptr ? wav.createWriterFor (stream.get(), 48000.0, 2, 16, {}, 0) : nullptr);
+        if (writer == nullptr)
+            return "ERROR can't write " + audio.getFullPathName();
+        stream.release();
+        writer->writeFromAudioSampleBuffer (tone, 0, tone.getNumSamples());
+    }
+    juce::PluginDescription plugin;
+    {
+        AudioEngine scanner (false);
+        scanner.getPluginHost().addPluginFile (pluginFile);
+        for (const auto& t : scanner.getPluginHost().getKnownPlugins().getTypes())
+            if (juce::File (t.fileOrIdentifier).getFileName() == pluginFile.getFileName() && AraHost::isAra (t))
+                plugin = t;
+    }
+    if (plugin.name.isEmpty())
+        return "ERROR no ARA plugin in " + pluginFile.getFileName();
+    Song song;
+    song.bpm = 120.0;
+    song.mixer = Song::defaultMixer();
+    ChannelDef ch;
+    ch.name = "Vocal";
+    ch.instrument = InstrumentKind::audioClip;
+    ch.samplePath = audio.getFullPathName().toStdString();
+    ch.uid = 4242;
+    ch.ara = { plugin.createIdentifierString().toStdString(), plugin.name.toStdString() };
+    song.channels.push_back (ch);
+    Clip clip;
+    clip.kind = ClipKind::audio;
+    clip.channel = 0;
+    clip.length = 2 * ppq;
+    clip.uid = 99;
+    song.playlist.push_back (clip);
+
+    watch.alive.store (nowMs());
+    AudioEngine live (false);
+    live.getTransport().sampleRate.store (48000.0);
+    live.setSong (song);
+    auto* host = live.getAraHost();
+    auto* instance = host != nullptr ? host->pluginOf (4242) : nullptr;
+    if (instance == nullptr)
+        return "ERROR no ARA instance: " + (host != nullptr ? host->lastError() : juce::String ("no host"));
+    pump (500.0);
+    const auto lines = [&pluginLog] { return juce::StringArray::fromLines (pluginLog.loadFileAsString()); };
+    juce::StringArray errors;
+    if (! lines().contains ("update"))
+        errors.add ("no heartbeat before the editor opened");
+
+    std::unique_ptr<juce::AudioProcessorEditor> editor (instance->createEditorIfNeeded());
+    if (editor == nullptr)
+        return "ERROR no editor";
+    {
+        juce::DocumentWindow window ("LYNX Test ARA", juce::Colours::black, juce::DocumentWindow::closeButton);
+        window.setUsingNativeTitleBar (true);
+        window.setContentNonOwned (editor.get(), true);
+        window.setTopLeftPosition (60, 60);
+        window.setVisible (true);
+        host->showInEditor (4242, { 99 });
+        if (! late)
+            pump (5000.0);
+        else
+        {
+            // around the plugin's size change (3 s after it opened) the message thread is busy for 250 ms at a time, so the
+            // heartbeat and the plugin's request are both due when it looks again
+            pump (2500.0);
+            for (int k = 0; k < 5; ++k)
+            {
+                juce::Thread::sleep (250);
+                pump (20.0);
+            }
+            pump (3000.0);
+        }
+        window.clearContentComponent();
+        editor.reset();
+    }
+    pump (300.0);
+
+    const auto all = lines();
+    const auto wanted = late ? 1 : 6;
+    int resizes = 0, lastResize = -1, before = 0, after = 0;
+    const auto attached = all.indexOf ("attached");
+    for (int i = 0; i < all.size(); ++i)
+        if (all[i].startsWith ("resize "))
+        {
+            ++resizes;
+            lastResize = i;
+        }
+    for (int i = attached + 1; i < all.size(); ++i)
+        if (all[i] == "update")
+            ++(i < lastResize ? before : after);
+    if (attached < 0)
+        errors.add ("the editor was not attached");
+    if (resizes != wanted)
+        errors.add (juce::String (resizes) + " of " + juce::String (wanted) + " size changes came through");
+    if (! late && before > 0)
+        errors.add (juce::String (before) + " heartbeat(s) while the editor was opening");
+    if (after < 5)
+        errors.add ("only " + juce::String (after) + " heartbeat(s) after the last size change");
+    return (errors.isEmpty() ? juce::String ("OK ") : "ERROR " + errors.joinIntoString ("; ") + " ") + juce::String (resizes) + " size changes, "
+           + juce::String (before) + " heartbeats before the last one, " + juce::String (after) + " after";
+#else
+    juce::ignoreUnused (pluginFile, report);
+    return "ERROR Linux only";
+#endif
 }
 } // namespace lynx
