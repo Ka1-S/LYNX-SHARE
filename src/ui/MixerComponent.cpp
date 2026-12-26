@@ -10401,6 +10401,8 @@ void EffectsPanel::showSlotMenu (int slot)
         if (wrappermenu::browseParametersHandler())
             wrappermenu::browseParametersHandler() (true, t, slot);
     });
+    const auto lastTweaked = automateLastTweakedItem (engine, { AutomationTargetKind::effectParam, track, slot, 0 });
+    menu.addItem (lastTweaked.text, lastTweaked.action != nullptr, false, lastTweaked.action);
 
     // FL's slot menu "CPU" section (REA round 139): Allow threaded processing (plugins), Smart disable
     menu.addSectionHeader (tr ("CPU"));

@@ -26,6 +26,7 @@
 #include "core/FlWrapper.h"
 #include "core/MixerOps.h"
 #include "core/LastTweaked.h"
+#include "ui/AutomationUi.h"
 #include "core/LayoutStyle.h"
 #include "engine/PluginHost.h"
 #include "engine/PluginSandbox.h"
@@ -2141,6 +2142,9 @@ public:
                                                                         : AutomationTarget {};
             if (const auto targets = allPluginParameterTargets (plugin, base); ! targets.empty())
                 spec.linkAll = [engine, targets] { openRemoteControlSettings (*engine, targets, false); };
+            auto last = automateLastTweakedItem (*engine, base);
+            spec.automateLastText = last.text;
+            spec.automateLast = std::move (last.action);
             // round 190oa (DF-120, capture 190oa B4): Browse parameters = the Browser's Current project entry, open
             if (wrappermenu::browseParametersHandler() && (channelIndex >= 0 || (context.track >= 0 && context.slot >= 0)))
                 spec.browseParameters = [channelIndex, t = context.track, sl = context.slot] {
@@ -4556,6 +4560,8 @@ void addPluginWrapperItems (juce::PopupMenu& menu, AudioEngine& engine, juce::Au
         return;
     menu.addSectionHeader (tr ("Parameters"));
     menu.addItem (tr ("Link all parameters..."), ! targets.empty(), false, [&engine, targets] { openRemoteControlSettings (engine, targets, false); });
+    const auto last = automateLastTweakedItem (engine, base);
+    menu.addItem (last.text, last.action != nullptr, false, last.action);
     // FL's generator menu "CPU › Smart disable" (REA round 139 B6; the generator rule: round 190of): round 190ok (D2)
     if (base.kind == AutomationTargetKind::channelParam && base.index >= 0 && base.index < (int) engine.getSong().channels.size())
     {
