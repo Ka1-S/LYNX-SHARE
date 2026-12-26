@@ -140,6 +140,14 @@
                 kit.check ("#554 a click after the drop places the dropped sample", clips() == afterDrop + 1 && last() == "one", last());
                 kit.check ("#554 ...on the same channel (no new one)", (int) offline.getSong().channels.size() == channels);
                 kit.snap (ui, {}, "554-after-click");
+                // ===== #557: F4 is FL's "next empty pattern", with a track selected too: its box says so ======================
+                {
+                    ui.keyPressed (juce::KeyPress (juce::KeyPress::F4Key));
+                    auto* box = juce::Component::getCurrentlyModalComponent();
+                    kit.check ("#557 F4's box says that it names the next empty pattern", box != nullptr && box->getName() == tr ("Next empty pattern (and name it)"),
+                               box != nullptr ? box->getName() : juce::String ("(no box)"));
+                    Xm190Kit::closeModals();
+                }
                 drop ({ two, three }, place (0, 3));
                 clickAt (place (4, 6));
                 kit.check ("#554 two files dropped: the last one", last() == "three", last());
@@ -214,6 +222,54 @@
                 ui.removeFromDesktop();
                 Xm190Kit::closeModals();
             }
+        }
+        // ===== #182: the letter that opened a submenu, typed again, goes on in the menu above ================================
+        {
+            ui::installTypeAhead();
+            juce::Component owner;
+            owner.setBounds (60, 60, 300, 200);
+            owner.addToDesktop (0);
+            owner.setVisible (true);
+            Xm190Kit::settle (40);
+            const auto highlighted = [] {
+                if (auto* window = juce::Component::getCurrentlyModalComponent())
+                    for (auto* child : window->getChildren())
+                        if (auto* h = child->getAccessibilityHandler(); h != nullptr && h->hasFocus (false))
+                            return h->getTitle();
+                return juce::String ("(none)");
+            };
+            const auto letter = [] (char c) {
+                if (auto* window = juce::Component::getCurrentlyModalComponent())
+                    window->keyPressed (juce::KeyPress (c, {}, (juce::juce_wchar) c));
+            };
+            int picked = 0;
+            // as the track menu of the report: "Performance settings" has the accelerator, "Pin to top" has none
+            const auto open = [&owner, &picked] (bool submenuHasIt) {
+                Xm190Kit::closeModals();
+                juce::PopupMenu menu, sub;
+                sub.addSectionHeader ("Press");
+                sub.addItem ("Retrigger", [&picked] { picked = 1; });
+                sub.addItem (submenuHasIt ? "Poly" : "Latch", [&picked] { picked = 2; });
+                menu.addItem (theme::mnemonic ("Rename", 'R'), [&picked] { picked = 3; });
+                menu.addSubMenu (theme::mnemonic ("Performance settings", 'P'), sub);
+                menu.addItem (theme::mnemonic ("Size", 'S'), [&picked] { picked = 4; });
+                menu.addItem ("Pin to top", [&picked] { picked = 5; });
+                menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&owner));
+            };
+            // (no message loop while the menu is open: one of an app that isn't in the foreground closes itself)
+            open (false);
+            letter ('p');
+            kit.check ("#182 P opens Performance settings, as its underlined letter says", highlighted() == "Retrigger", highlighted());
+            letter ('p');
+            kit.check ("#182 P again: Pin to top", highlighted() == "Pin to top", highlighted());
+            letter ('p');
+            kit.check ("#182 P a third time: Performance settings", highlighted() == "Performance settings", highlighted());
+            open (true);
+            letter ('p');
+            letter ('p');
+            kit.check ("#182 a submenu with an item of that letter keeps it", highlighted() == "Poly", highlighted());
+            Xm190Kit::closeModals();
+            kit.check ("#182 the letters ran nothing", picked == 0, juce::String (picked));
         }
         EditorGlobals::get().setGridOption (gridWas);
         layoutstyle::setCurrent (styleWas);
