@@ -241,7 +241,7 @@
                     if (std::string (a.id) != "help.fullHint")
                         for (const auto& c : map.chordsFor (a.id))
                             kit.check ("#296 its key is free", ! (c == chords.front()), a.id);
-            const juce::String longText = tr ("Tools for the clips: [LMB] draws, [Shift][LMB] copies, [RMB] deletes") + " " + juce::String::repeatedString ("and more words that the bar has no room for, ", 8) + "the end";
+            const juce::String longText = juce::String ("Tools for the clips: [LMB] draws, [Shift][LMB] copies, [RMB] deletes") + " " + juce::String::repeatedString ("and more words that the bar has no room for, ", 8) + "the end";
             ui::Hint under { longText, "50 %", false, false };
             auto down = true;
             ui.hoveredHintForCheck = [&under] { return under; };
@@ -711,7 +711,7 @@
                 if (auto* window = juce::Component::getCurrentlyModalComponent())
                     for (auto* child : window->getChildren())
                         if (auto* h = child->getAccessibilityHandler(); h != nullptr && h->hasFocus (false))
-                            return h->getTitle();
+                            return h->getTitle().removeCharacters ("\x01"); // (the underlined letter's mark, theme::mnemonic)
                 return juce::String ("(none)");
             };
             const auto letter = [] (char c) {
