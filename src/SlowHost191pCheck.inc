@@ -1841,17 +1841,31 @@
             }
             finishSandboxTeardowns (30000);
 
+            exportsWhileNotReady (folder);
+        }
+
+        // An export asks a plugin in a separate process to be set up (its mode, and another rate than the device's). Here that
+        // takes 3 s (Cancel) or 60 s (it never gets ready). No file, the older one stays, and the plugin plays live again.
+        void exportsWhileNotReady (const juce::File& folder)
+        {
+            using namespace lynx;
            #if JUCE_LINUX || JUCE_WINDOWS // (the export's own thread needs this one to answer messages meanwhile)
+            juce::String error;
             const auto before = pluginSandboxMode();
             setPluginSandboxMode (SandboxMode::perPlugin);
+            for (const auto rate : { 48000.0, 44100.0 }) // (the device's: 48000)
             for (const auto never : { false, true })
             {
-                const juce::String name = never ? "J an export whose plugin never gets ready: " : "J an export cancelled while a plugin gets ready: ";
-                const auto heard = folder.getChildFile (never ? "never.log" : "cancelled.log"); // (what LYNX asked of the plugin)
+                const auto at = juce::String (rate, 0);
+                const auto name = (never ? "J an export at " + at + " Hz whose plugin never gets ready: " : "J an export at " + at + " Hz cancelled while a plugin gets ready: ");
+                error.clear();
+                const auto heard = folder.getChildFile ((never ? "never" : "cancelled") + at + ".log"); // (what LYNX asked of the plugin)
                 env ("LYNX_TEST_SLOW_LOG", heard.getFullPathName());
                 env ("LYNX_TEST_SLOW_ACTIVATE", never ? "60000" : "3000");
                 if (never)
                     env ("LYNX_TEST_OPEN_MS", "2000,2000,8000");
+                else
+                    env ("LYNX_TEST_OPEN_MS", {});
                 Device device (512);
                 AudioEngine e (true, -1, false, true);
                 e.getPluginHost().addPluginFile (plugin);
@@ -1885,8 +1899,8 @@
                     continue;
                 e.stop();
                 exportopts::Options o;
-                o.sampleRate = 48000.0;
-                const auto file = folder.getChildFile (never ? "never.wav" : "cancelled.wav");
+                o.sampleRate = rate;
+                const auto file = folder.getChildFile ("song.wav");
                 file.replaceWithText ("an older file");
                 auto ok = true, named = false;
                 auto took = -1.0, longestTurn = 0.0;
@@ -1920,8 +1934,9 @@
                        (ok ? juce::String ("a file was written") : error) + ", after " + juce::String (took, 0) + " ms; " + how + ", the message thread's longest turn "
                            + juce::String (longestTurn, 0) + " ms; the plugin: "
                            + juce::StringArray::fromLines (heard.loadFileAsString().trim()).joinIntoString (" / ").substring (0, 1500));
-                check (name + "the older file of that name stays, and nothing else", file.loadFileAsString() == "an older file"
-                                                                                        && folder.findChildFiles (juce::File::findFiles, false, "*.wav").size() == (never ? 2 : 1));
+                const auto wavs = folder.findChildFiles (juce::File::findFiles, false, "*.wav").size();
+                check (name + "the older file of that name stays, and nothing else", file.loadFileAsString() == "an older file" && wavs == 1,
+                       juce::String (file.getSize()) + " bytes, " + juce::String (wavs) + " file(s)");
                 if (never)
                     check (name + "the progress window names it while the export waits, and not after", named && AudioEngine::renderWaitsFor().isEmpty());
                 if (! never)
@@ -1935,6 +1950,8 @@
             env ("LYNX_TEST_OPEN_MS", {});
             finishSandboxTeardowns (30000);
             setPluginSandboxMode (before);
+           #else
+            juce::ignoreUnused (folder);
            #endif
         }
 
