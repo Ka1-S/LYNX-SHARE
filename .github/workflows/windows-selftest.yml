@@ -1,27 +1,25 @@
-# Probe of round 193b (this branch only): no build, the stored LYNX.exe of two earlier runs. Does round193b's check take the wheel
-# from round191m's? a: both, b: round191m alone (the red run's program), c: round191m alone (main's program)
+# Probe of round 193b (this branch only): the text-fit gate with Windows' fonts, no build: the stored LYNX.exe of main and of wip/193b
 name: Windows self-test
 
 on:
   push:
-    branches: ['selftest/193b-wheel']
+    branches: ['selftest/193b-textfit']
 
 permissions:
   contents: read
   actions: read
 
 jobs:
-  wheel:
-    name: Wheel probe (${{ matrix.part }})
+  textfit:
+    name: Text fit (${{ matrix.part }})
     runs-on: windows-latest
     timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { part: a, run: 52009001842 }
-          - { part: b, run: 52009001842 }
-          - { part: c, run: 51986419574 }
+          - { part: main, run: 51986419574 }
+          - { part: 193b, run: 52009001842 }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v8
@@ -30,13 +28,18 @@ jobs:
           path: bin
           run-id: ${{ matrix.run }}
           github-token: ${{ github.token }}
-      - name: Ten times
-        id: ten-times
+      - name: Text-fit gate
+        id: text-fit
         shell: pwsh
-        run: tests/probe/wheel.ps1 -Part ${{ matrix.part }}
+        run: |
+          $env:LYNX_PROFILE_DIR = "$PWD\prof"
+          $p = Start-Process bin\LYNX.exe -ArgumentList '--textfitgate', "$PWD\out", '"en pt-BR es fr de it ru pl tr id nl ja ko zh-Hans zh-Hant"' -PassThru
+          if (-not $p.WaitForExit(3600000)) { $p.Kill(); "not finished" }
+          Get-Content out\report.txt
+          exit 0
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: wheel-${{ matrix.part }}
+          name: textfit-${{ matrix.part }}
           retention-days: 5
           path: out/
