@@ -190,7 +190,12 @@ The Windows release builds (`.github/workflows/release.yml`) use a real `-O3` (`
 - The plugins' Windows build (`plugins.yml`) stays at `-O2` without LTO: each of its nine links (the CLAP, seven VST3s,
   plugexporttest) would run its own LTO back end over all of LYNX's objects, and `-O3` alone is not better (above).
 - Round builds (`round-build.yml`) keep the fast default (`-O2`, no LTO); `LYNX_CI_RELEASE_OPT=1 tools/ci-round-build.sh`
-  marks the commit `[release-opt]` and the run builds with the release's flags.
+  marks the commit `[release-opt]` and the run builds with the release's flags (and starts from main's object cache).
+- Linux builds and checks of a work tree on GitHub's machines (`round-linux.yml`): `tools/ci-round-linux.sh`, its header
+  lists the checks. A push to `wip/**` already leaves both apps as artifacts of its runs: `LYNX-linux` (Tests) and
+  `LYNX-selftest-bin` (Windows self-test).
+- The caches of all workflows share GitHub's 10 GB: a build drops what it did not use before it saves, work branches save
+  only the macOS caches, and `caches.yml` deletes all but the newest of each kind (`scripts/ci-trim-caches.py --dry-run`).
 - `LYNX_WIN_LTO_SKIP`: LYNX sources compiled outside ThinLTO in an LTO build (default `src/core/Harmless.cpp`; empty =
   every LYNX source in it). `LYNX_WIN_LTO_SCOPE=core` keeps ThinLTO to the engine (`src/core`, `src/flp`) and compiles
   the UI as plain objects: a shorter link (measured locally only), not used by the release.

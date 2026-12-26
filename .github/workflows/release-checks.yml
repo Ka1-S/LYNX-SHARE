@@ -393,6 +393,9 @@ jobs:
   windows:
     name: Windows
     needs: plan
+    permissions: # (its first job reads the workflow's runs)
+      contents: read
+      actions: read
     uses: ./.github/workflows/windows-selftest.yml
     with:
       ref: ${{ needs.plan.outputs.sha }}

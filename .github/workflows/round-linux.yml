@@ -1,0 +1,174 @@
+# A work tree's Linux build and checks on GitHub's machines, so that development does not wait for the one machine that may
+# run a single heavy job at a time (round 192d). tools/ci-round-linux.sh pushes the tree to ci-linux/<name> with the request in
+# .github/round-linux.json, waits, downloads the results and deletes the branch; its header lists the checks.
+#   plan    the request, read strictly (scripts/ci-round-plan.py)
+#   build   LYNX (and the asked programs) as Tests' App job builds it, once per asked commit
+#   suite   the whole core suite, as Tests' Core job (or the asked tests alone)
+#   check   one machine per check: scripts/ci-round-check.sh
+# Reads main's compiler caches and saves none: the branch is gone after the run. contents: read, no secrets. What it runs is
+# the pushed tree's own; only people who may push to this repository can start it.
+name: Round checks (Linux)
+
+on:
+  push:
+    branches: ['ci-linux/**']
+
+permissions:
+  contents: read
+
+env:
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+  APT_APP: ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev openbox xdotool imagemagick
+
+jobs:
+  plan:
+    name: Request
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      builds: ${{ steps.plan.outputs.builds }}
+      checks: ${{ steps.plan.outputs.checks }}
+      suite: ${{ steps.plan.outputs.suite }}
+      targets: ${{ steps.plan.outputs.targets }}
+      minutes: ${{ steps.plan.outputs.minutes }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: plan
+        run: |
+          python3 scripts/ci-round-plan.py --selftest
+          python3 scripts/ci-round-plan.py .github/round-linux.json
+
+  build:
+    name: Build (${{ matrix.build.name }})
+    needs: plan
+    if: needs.plan.outputs.builds != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      matrix:
+        build: ${{ fromJSON(needs.plan.outputs.builds) }}
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+      TARGETS: ${{ needs.plan.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.build.ref }}
+      - name: Build dependencies
+        run: |
+          # shellcheck disable=SC2086 # a list of packages
+          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-ubuntu-24.04-${{ github.sha }}
+          restore-keys: ccache-app-ubuntu-24.04-
+      - name: JUCE (checksum verified)
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+      - name: Build
+        run: |
+          ccache --zero-stats > /dev/null
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          # (-j 3: tests.yml's out-of-memory note for src/Main.cpp on this runner)
+          # shellcheck disable=SC2086 # a list of targets
+          cmake --build build --target $TARGETS -- -k 0 -j 3
+          ccache --show-stats || true
+          # the app's folder, and the asked programs in tools/ beside it (a tar keeps the executable bit through the artifact)
+          mkdir -p build/LYNX_artefacts/Release/tools
+          for t in $TARGETS; do [[ "$t" == LYNX ]] || cp "build/$t" build/LYNX_artefacts/Release/tools/; done
+          tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.build.name }}
+          retention-days: 2
+          compression-level: 0
+          if-no-files-found: error
+          path: LYNX-linux.tar.gz
+
+  suite:
+    name: Core suite
+    needs: plan
+    if: needs.plan.outputs.suite != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+      SUITE: ${{ needs.plan.outputs.suite }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get install -y -q ccache > /dev/null || for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q ccache && break; [ $i = 6 ] && exit 1; sleep 30; done
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-core-ubuntu-24.04-clang++-${{ github.sha }}
+          restore-keys: ccache-core-ubuntu-24.04-clang++-
+      - name: Build and test the core
+        env:
+          CXX: ccache clang++
+          LYNX_TEST_JOBS: auto
+        run: |
+          ccache --zero-stats > /dev/null
+          args=(); [[ "$SUITE" == all ]] || args=(--filter "$SUITE")
+          mkdir -p out && set -o pipefail
+          ./scripts/build-local.sh "${args[@]}" 2>&1 | tee out/suite.txt
+      - if: always()
+        run: ccache --show-stats || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-suite
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            out/
+            build-local/lynx_tests.shards/
+
+  check:
+    name: Check (${{ matrix.check.name }})
+    needs: [plan, build]
+    if: needs.plan.outputs.checks != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.minutes) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        check: ${{ fromJSON(needs.plan.outputs.checks) }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Libraries, Xvfb, openbox, xdotool
+        run: |
+          # shellcheck disable=SC2086 # a list of packages
+          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q $APT_APP && break; [ $i = 6 ] && exit 1; sleep 30; done
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: linux-*
+          path: builds
+      - name: Check
+        env:
+          CHECK: ${{ matrix.check.run }}
+          SEED: ${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }} # (to download the previous release for windows-100 / windows-150)
+        run: scripts/ci-round-check.sh "$CHECK" builds /tmp/check
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: result-${{ matrix.check.name }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            /tmp/check/out/
+            /tmp/check/work/**/*.txt
+            /tmp/check/work/**/*.tsv
+            /tmp/check/work/**/*.log
+            /tmp/check/work/**/*.md
+            /tmp/check/work/**/*.json*
+            /tmp/check/work/**/shots-*/

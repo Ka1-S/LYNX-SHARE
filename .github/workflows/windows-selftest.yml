@@ -25,8 +25,8 @@
 # with "[check:round190us]" names the focused check. Read-only: contents: read, no secrets, no release.
 # Integration 190zi (190ze's CI list): the docs-only skip is the `changes` job's own git diff, not `paths-ignore`. GitHub
 # reads at most 300 changed files for a paths filter, so a push of an integration merge (more than 300 files) did not
-# start this workflow at all (int3035_190ze's 41fb8224ae: dispatched by hand). A push whose before-commit is unknown
-# (a new branch, a force push) runs everything.
+# start this workflow at all (int3035_190ze's 41fb8224ae: dispatched by hand). Without a green run to compare with, everything
+# runs.
 name: Windows self-test
 
 on:
@@ -63,12 +63,16 @@ env:
   JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
 
 jobs:
-  # code=false only for a push whose every changed file is in website/, docs/, store/ or a Markdown file (the old
-  # paths-ignore list); the diff comes from git (trees only, no blobs), so it has no 300-file limit
+  # code=false only when nothing but website/, docs/, store/ and Markdown files differ from the last commit this workflow passed
+  # on (scripts/ci-changes.py, round 192d; before, the push before was compared, so a documentation push that cancelled a code
+  # push's run left that code untested). The files come from git (trees only, no blobs), so there is no 300-file limit
   changes:
     name: Code changed
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # (the workflow's own earlier runs)
     outputs:
       code: ${{ steps.diff.outputs.code }}
     steps:
@@ -78,21 +82,11 @@ jobs:
           fetch-depth: 0
           filter: blob:none
       - id: diff
-        shell: bash
         env:
-          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          code=true
-          if [[ "$GITHUB_EVENT_NAME" == push && -n "$BEFORE" && "$BEFORE" != 0000000000000000000000000000000000000000 ]] \
-             && git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
-            n=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" | wc -l)
-            other=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -cvE '^(website|docs|store)/|\.md$' || true)
-            echo "$n files changed, $other outside website/, docs/, store/ and Markdown"
-            [[ "$other" == 0 ]] && code=false
-          else
-            echo "no before-commit to compare with (event $GITHUB_EVENT_NAME): run"
-          fi
-          echo "code=$code" >> "$GITHUB_OUTPUT"
+          python3 scripts/ci-changes.py --selftest
+          python3 scripts/ci-changes.py windows-selftest.yml
 
   build:
     name: Build LYNX.exe (release code generation)
@@ -137,6 +131,8 @@ jobs:
           path: ~/.cache/lynx-objcache
           key: winselftest-objcache-${{ github.run_id }}
           restore-keys: winselftest-objcache-
+      # (restored files keep the date of their last use; the build renews the date of each object it takes from here)
+      - run: touch "$RUNNER_TEMP/build-start"
 
       # release.yml's build step as it is (real -O3 + ThinLTO, two compiles at a time)
       - name: Build (Zig cross compile)
@@ -149,6 +145,16 @@ jobs:
             ./scripts/build-windows-zig.sh 2>&1 | grep -v '^1 warning generated\.$'
           sha256sum build-win/LYNX.exe
           ./scripts/fetch-onnxruntime.sh windows build-win
+
+      # (round 192d) objects this build did not use are not saved again: all caches of the repository share 10 GB
+      - name: Only this build's objects stay in the cache
+        shell: bash
+        run: |
+          cd ~/.cache/lynx-objcache
+          before=$(du -sm . | cut -f1)
+          find . -maxdepth 1 -type f -name '*.o' ! -newer "$RUNNER_TEMP/build-start" -delete
+          find . -maxdepth 1 -type f -name '*.lock' -delete
+          echo "object cache: $before MB, now $(du -sm . | cut -f1) MB in $(find . -name '*.o' | wc -l) objects"
 
       - name: Save the object cache
         if: ${{ !inputs.ref && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/wip/rollup')) }}
