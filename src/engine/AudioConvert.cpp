@@ -869,7 +869,10 @@ Result convertFile (const juce::File& file, const std::function<juce::File()>& n
     if (source.stream == nullptr)
     {
         const auto why = undecodableReason (file);
-        return fail (why.empty() ? juce::String (TR_NOOP ("there is no sound in the file")) : juce::String (why));
+        return fail (why.empty() ? TR_NOOP ("there is no sound in the file")
+                     : why == "the file is empty" ? TR_NOOP ("the file is empty")
+                     : why.starts_with ("a ") ? TR_NOOP ("damaged, or in an encoding LYNX SHARE does not read") // (a known kind of file)
+                     : TR_NOOP ("not an audio format LYNX SHARE reads"));
     }
     const auto shape = shapeOf (factsFrom (*source.stream), settings);
     const auto channels = shape.channels, rate = shape.rate, bits = shape.bits;

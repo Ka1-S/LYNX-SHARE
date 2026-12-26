@@ -24,7 +24,7 @@
             row ("Snare tight.wav", wav24, State::done, 1.0f, "Snare tight (2).flac"),
             row ("Room mics long take.aif", { 96000, 2, 24, false, 5421.0 }, State::running, 0.42f, ""),
             row ("\xe3\x82\xb7\xe3\x83\xb3\xe3\x83\x90\xe3\x83\xab.wav", { 44100, 2, 32, true, 3.2 }, State::running, 0.81f, "\xe3\x82\xb7\xe3\x83\xb3\xe3\x83\x90\xe3\x83\xab.flac"),
-            row ("Hat (broken download).wav", {}, State::failed, 0.0f, "", "not an audio format LYNX reads"),
+            row ("Hat (broken download).wav", {}, State::failed, 0.0f, "", "not an audio format LYNX SHARE reads"),
             row ("Tom low.ogg", { 44100, 1, 0, false, 1.4 }, State::waiting, 0.0f, ""),
             row ("Overheads take with a very long descriptive file name, second microphone pair.mp3", { 44100, 2, 0, false, 212.0 }, State::waiting, 0.0f, ""),
             row ("Film mix.wav", { 48000, 6, 24, false, 64.0 }, State::waiting, 0.0f, "Film mix.flac"),
@@ -267,7 +267,7 @@
 
         choose (box ("format"), (int) exportopts::Format::flac + 1);
         const auto at = names.indexOf ("Float.wav"), kick = names.indexOf ("Kick.wav");
-        check ("32 bit float to FLAC: the list says 24 bit", rowText (at).contains ("Float.flac, ") && rowText (at).contains ("24"), rowText (at));
+        check ("32 bit float to FLAC: the list says 24 bit", rowText (at).endsWith ("Float.flac, " + tr ("24-bit")), rowText (at));
         check ("a 24 bit file to FLAC: only its name", rowText (kick).endsWith ("Kick.flac"), rowText (kick));
 
         // Browser's own drag
@@ -293,7 +293,7 @@
         button ("go")->onClick();
         check ("while it runs: the choices and the name are locked, Cancel is there", ! text ("name")->isEnabled() && ! box ("format")->isEnabled() && ! button ("wildcards")->isEnabled() && button ("cancel")->isVisible(), {});
         wait();
-        check ("six converted, the broken one says why", count (State::done) == 6 && count (State::failed) == 1 && rowText (0).contains (tr ("not an audio format LYNX reads")), rowText (0));
+        check ("six converted, the broken one says why", count (State::done) == 6 && count (State::failed) == 1 && rowText (0).contains (tr ("not an audio format LYNX SHARE reads")), rowText (0));
         check ("the names and the subfolder", target.getChildFile ("Kick 4.flac").existsAsFile() && target.getChildFile ("deep").getNumberOfChildFiles (juce::File::findFiles) == 1, rowText (kick));
         check ("nothing left over", leftovers193c (target) == 0 && leftovers193c (target.getChildFile ("deep")) == 0, {});
 

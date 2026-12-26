@@ -37,9 +37,10 @@ constexpr const char* windowKey = "convertaudio";
 juce::File presetsFile() { return platform::settingsFile ("convert-presets.txt"); }
 juce::File lastChoicesFile() { return platform::settingsFile ("convert-settings.txt"); }
 
-// "WAV, 24 bit, 48 kHz, stereo"
+// "WAV, 24-bit, 48 kHz, stereo"
 juce::String channelsText (int channels) { return channels == 1 ? tr ("mono") : channels == 2 ? tr ("stereo") : tr ("{0} channels", { juce::String (channels) }); }
-juce::String bitsText (const Facts& f) { return tr (f.floating ? "{0} bit float" : "{0} bit", { juce::String (f.bits) }); }
+juce::String loudnessText (double lufs) { return tr ("Loudness") + " " + juce::String (lufs) + " LUFS"; }
+juce::String bitsText (const Facts& f) { return f.floating ? tr ("32-bit float").replace ("32", juce::String (f.bits)) : tr ("16-bit").replace ("16", juce::String (f.bits)); }
 juce::String describe (const Row& r)
 {
     const auto type = r.source.getFileExtension().trimCharactersAtStart (".").toUpperCase();
@@ -392,7 +393,7 @@ public:
         combo (levelLabel, tr ("Level"), level, {}, tr ("Raises or lowers each file as a whole"), "level");
         level.addItem (tr ("Unchanged"), 1);
         for (std::size_t i = 0; i < std::size (levels); ++i)
-            level.addItem (levels[i].first == Level::peak ? tr ("Peak at {0} dB", { juce::String (levels[i].second) }) : tr ("Loudness {0} LUFS", { juce::String (levels[i].second) }), 2 + (int) i);
+            level.addItem (levels[i].first == Level::peak ? tr ("Peak at {0} dB", { juce::String (levels[i].second) }) : loudnessText (levels[i].second), 2 + (int) i);
         combo (silenceLabel, tr ("Silence at the ends"), silence, { tr ("Keep") }, {}, "silence");
         for (std::size_t i = 0; i < std::size (trims); ++i)
             silence.addItem (tr ("Cut below {0} dB", { juce::String (trims[i]) }), 2 + (int) i);
@@ -1010,7 +1011,7 @@ private:
         pick (level, settings.level == Level::off, levels, [this] (const auto& l) { return l.first == settings.level && std::abs (l.second - settings.levelDb) < 0.01; });
         pick (silence, ! (settings.trimDb < 0.0), trims, [this] (int t) { return std::abs (t - settings.trimDb) < 0.01; });
         pick (fade, ! (settings.fadeMs > 0.0), fades, [this] (int f) { return std::abs (f - settings.fadeMs) < 0.01; });
-        level.setTextWhenNothingSelected (settings.level == Level::loudness ? tr ("Loudness {0} LUFS", { juce::String (settings.levelDb) }) : tr ("Peak at {0} dB", { juce::String (settings.levelDb) }));
+        level.setTextWhenNothingSelected (settings.level == Level::loudness ? loudnessText (settings.levelDb) : tr ("Peak at {0} dB", { juce::String (settings.levelDb) }));
         silence.setTextWhenNothingSelected (tr ("Cut below {0} dB", { juce::String (settings.trimDb) }));
         fade.setTextWhenNothingSelected (juce::String (settings.fadeMs) + " ms");
         details.setToggleState (settings.details, quiet);
