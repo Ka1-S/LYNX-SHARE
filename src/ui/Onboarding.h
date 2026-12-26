@@ -131,10 +131,12 @@ public:
     void place (bool force = true);
     static inline bool pinned = true; // (false: the old rule, every update re-centres it; the #313 route's "before")
     static constexpr int width = 520;
-    int idealHeight() const;
+    int idealHeight (int cardWidth = width) const;
     void paint (juce::Graphics&) override;
     void resized() override;
     bool hitTest (int x, int y) override; // only the buttons take the mouse
+    // round 192e: the buttons in as many rows as the card's width needs, each button whole
+    std::vector<std::vector<juce::TextButton*>> buttonRows (int cardWidth) const;
     // round 190ws: the view listener registrations all cards hold now; a card holds one exactly while getView() is set
     // (--round190wstest: never more than the cards that watch a view)
     static int listeningForChecks() noexcept { return listening; }

@@ -1615,6 +1615,8 @@ private:
     void pitchSelectedAudioClips (int semitones, bool incremental = false);
     void reverseSelectedAudioClips();
     int titleInsetLeft = 0, titleInsetRight = 0; // the window's title and buttons share the toolbar row
+    void layoutToolbar (int h);
+    void addToolbarOverflow (juce::PopupMenu& menu); // (round 192e)
     bool toolbarFitsNarrow = false; // (round 181a; beside the clip grid only)
 
     double pixelsPerTick = 96.0 / (4 * ppq); // 96 px per 4-beat bar

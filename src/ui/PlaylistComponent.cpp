@@ -2727,56 +2727,138 @@ void PlaylistComponent::setTitleBarInsets (int left, int right)
     }
 }
 
+// The toolbar in the title row, from the title to the window's buttons. With room for everything it is as it always was;
+// round 192e (0.1.36 item 12): in every layout nothing runs under the buttons. First the Arrangement box gives way, then the
+// items at the right end, then tools, then the snap box; what goes is in the tools' "More tools" menu.
+void PlaylistComponent::layoutToolbar (int h)
+{
+    // round 190ig (FM-26): the Pattern layout's toolbar in FL's order — the snap (magnet) before the tools, and the tools'
+    // own FL order and glyphs; the other layouts keep LYNX's order
+    const auto fl = flClipLook() && ! simpleHeaders;
+    tools.setFlPlaylistLook (fl);
+    // (the inset keeps 4 px of air before the buttons; without buttons beside it the bar ends with the window)
+    const auto end = titleInsetRight > 0 || toolbarFitsNarrow ? getWidth() - titleInsetRight + 4 : getWidth();
+    const auto pointerOffered = pointerclick::buttonShown && ! simpleHeaders;
+    struct Shown
+    {
+        int box = 0, tools = 0;
+        bool snap = true, follow = true, stretch = true, pointer = true;
+    };
+    // places what is shown, one after the other; the right edge of the last item
+    const auto place = [&] (const Shown& w) {
+        auto right = 4 + titleInsetLeft;
+        const auto put = [&right, h] (juce::Component& c, int gap, int width, bool show) {
+            if (show)
+            {
+                c.setBounds (right + gap, 3, width, h);
+                right = c.getRight();
+            }
+            c.setVisible (show);
+        };
+        const auto first = w.box > 0 ? 8 : 0;
+        put (arrangementBox, 0, w.box, w.box > 0);
+        if (fl)
+        {
+            put (snapBox, first, grid::editorBoxWidth (snapBox), w.snap);
+            put (tools, w.snap ? 8 : first, w.tools, w.tools > 0);
+        }
+        else
+        {
+            put (tools, first, w.tools, w.tools > 0);
+            put (snapBox, w.tools > 0 ? 8 : first, grid::editorBoxWidth (snapBox), w.snap);
+        }
+        put (followButton, 6, h, w.follow);
+        put (stretchButton, 2, h, w.stretch);
+        put (pointerButton, 2, h, w.pointer); // round 190jq (issue #191)
+        return right;
+    };
+
+    tools.setOverflow (false);
+    const auto boxWidth = juce::jmin (150, getWidth() / 5);
+    Shown w { boxWidth, tools.getIdealWidth (h), true, true, true, pointerOffered };
+    auto right = place (w);
+    if (snapBox.getWidth() != grid::editorBoxWidth (snapBox)) // (round 190wt: measured once the box has its label laid out)
+        right = place (w);
+    if (right > end)
+    {
+        const auto fits = [&] { return (right = place (w)) <= end; };
+        // the box, down to an icon and a few letters
+        w.box = juce::jlimit (juce::jmin (84, boxWidth), boxWidth, boxWidth - (right - end));
+        if (! fits())
+        {
+            tools.setOverflow (true, [this] (juce::PopupMenu& menu) { addToolbarOverflow (menu); });
+            w.tools = tools.getIdealWidth (h);
+            const auto shrinkTools = [&] (int count) {
+                if (! fits() && w.tools > tools.widthOfButtons (count, h))
+                {
+                    w.tools = juce::jmax (tools.widthOfButtons (count, h), w.tools - (right - end));
+                    place (w);
+                    w.tools = juce::jmax (tools.widthOfButtons (0, h), tools.usedWidth());
+                }
+            };
+            for (auto* item : { &w.pointer, &w.stretch, &w.follow })
+                if (! fits())
+                    *item = false;
+            shrinkTools (3);
+            if (! fits())
+                w.snap = false;
+            shrinkTools (0);
+            if (! fits())
+                w.box = 0;
+            if (! fits()) // (not even "More tools": the panel's own menu has the tools' keys and the snap)
+                w.tools = 0, place (w);
+        }
+    }
+    // what is left goes to the box again, up to its width. Round 190sc: beside the clip grid (at 125 % it read
+    // "Arrangeme...") up to what its name needs, so nothing that showed goes; anywhere else nothing changes
+    auto wanted = boxWidth;
+    if (toolbarFitsNarrow)
+        wanted = juce::jmax (boxWidth, juce::jmin (150, juce::roundToInt (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getComboBoxFont (arrangementBox), arrangementBox.getText())) + 56));
+    if (const auto grow = juce::jlimit (0, juce::jmax (0, end - 4 - right), wanted - w.box); w.box > 0 && grow > 0)
+    {
+        w.box += grow;
+        place (w);
+    }
+}
+
+// "More tools" of a toolbar without room for everything (round 192e): the items it left out
+void PlaylistComponent::addToolbarOverflow (juce::PopupMenu& menu)
+{
+    const auto choices = [&menu] (juce::ComboBox& box, const juce::String& name) {
+        juce::PopupMenu list;
+        for (int i = 0; i < box.getNumItems(); ++i)
+            list.addItem (box.getItemText (i), box.isItemEnabled (box.getItemId (i)), box.getItemId (i) == box.getSelectedId(),
+                          [safe = juce::Component::SafePointer<juce::ComboBox> (&box), id = box.getItemId (i)] {
+                              if (safe != nullptr)
+                                  safe->setSelectedId (id, juce::sendNotificationSync);
+                          });
+        menu.addSubMenu (name, list);
+    };
+    const auto button = [this, &menu] (IconButton& b, const char* id) {
+        if (const auto* action = keys::findAction (id); action != nullptr && ! b.isVisible())
+            menu.addItem (tr (action->description), true, b.getToggleState(), [safe = juce::Component::SafePointer<IconButton> (&b)] {
+                if (safe != nullptr && safe->onClick != nullptr)
+                    safe->onClick();
+            });
+        juce::ignoreUnused (this);
+    };
+    if (! arrangementBox.isVisible())
+        choices (arrangementBox, tr ("Arrangement"));
+    if (! snapBox.isVisible())
+        choices (snapBox, tr ("Snap"));
+    button (followButton, "playlist.follow");
+    button (stretchButton, "playlist.stretchMode");
+    if (pointerclick::buttonShown && ! simpleHeaders)
+        button (pointerButton, "playlist.pointerClick");
+}
+
 void PlaylistComponent::resized()
 {
     syncA11yTracks(); // (round 190zg-b: only with a screen reader)
     updateHeaderWidth(); // (round 190ig: the header width follows the layout style)
     updateDropLaneProbe();
     const auto h = toolbarHeight - 6;
-    const auto layoutToolbar = [this, h] (int boxWidth) {
-        arrangementBox.setBounds (4 + titleInsetLeft, 3, boxWidth, h);
-        // round 190ig (FM-26): the Pattern layout's toolbar in FL's order — the snap (magnet) before the tools, and the tools'
-        // own FL order and glyphs; the other layouts keep LYNX's order
-        tools.setFlPlaylistLook (flClipLook() && ! simpleHeaders);
-        if (flClipLook() && ! simpleHeaders)
-        {
-            snapBox.setBounds (arrangementBox.getRight() + 8, 3, grid::editorBoxWidth (snapBox), h);
-            tools.setBounds (snapBox.getRight() + 8, 3, tools.getIdealWidth (h), h);
-            followButton.setBounds (tools.getRight() + 6, 3, h, h);
-        }
-        else
-        {
-            tools.setBounds (arrangementBox.getRight() + 8, 3, tools.getIdealWidth (h), h);
-            snapBox.setBounds (tools.getRight() + 8, 3, grid::editorBoxWidth (snapBox), h);
-            followButton.setBounds (snapBox.getRight() + 6, 3, h, h);
-        }
-        stretchButton.setBounds (followButton.getRight() + 2, 3, h, h);
-        pointerButton.setBounds (stretchButton.getRight() + 2, 3, h, h); // round 190jq (issue #191)
-        // beside the clip grid the Playlist is narrow: what would run under the panel's title buttons goes (the inset keeps
-        // 4 px of air before them). Anywhere else the toolbar stays exactly as it was.
-        const auto toolbarEnd = getWidth() - titleInsetRight + 4;
-        if (toolbarFitsNarrow && tools.getRight() > toolbarEnd)
-            tools.setSize (juce::jmax (0, toolbarEnd - tools.getX()), h);
-        for (auto* c : std::initializer_list<juce::Component*> { &snapBox, &followButton, &stretchButton })
-            c->setVisible (! toolbarFitsNarrow || c->getRight() <= toolbarEnd);
-        pointerButton.setVisible (pointerclick::buttonShown && ! simpleHeaders && (! toolbarFitsNarrow || pointerButton.getRight() <= toolbarEnd));
-    };
-    auto boxWidth = juce::jmin (150, getWidth() / 5);
-    layoutToolbar (boxWidth);
-    if (snapBox.getWidth() != grid::editorBoxWidth (snapBox)) // (round 190wt: measured once the box has its label laid out)
-        layoutToolbar (boxWidth);
-    // round 190sc: beside the clip grid (at 125 % the box read "Arrangeme..."), the box takes the width its name needs
-    // from the room left after the last item shown, so nothing that showed goes; anywhere else nothing changes
-    if (toolbarFitsNarrow)
-    {
-        auto right = tools.getRight();
-        for (auto* c : std::initializer_list<juce::Component*> { &snapBox, &followButton, &stretchButton, &pointerButton })
-            if (c->isVisible())
-                right = juce::jmax (right, c->getRight());
-        const auto need = juce::roundToInt (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getComboBoxFont (arrangementBox), arrangementBox.getText())) + 56;
-        if (const auto grow = juce::jlimit (0, juce::jmax (0, getWidth() - titleInsetRight - right), juce::jmin (150, need) - boxWidth); grow > 0)
-            layoutToolbar (boxWidth + grow);
-    }
+    layoutToolbar (h);
     overview.setBounds (headerWidth, toolbarHeight, getWidth() - headerWidth - scrollBarSize, overviewHeight - overviewGap);
     overviewGapBlock.setBounds (overview.getX(), overview.getBottom(), overview.getWidth(), overviewGap);
     // FL's "+" (21 x 18 at 7 px from the left of the header panel), on the ruler's row; FL's headers only

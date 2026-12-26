@@ -198,16 +198,37 @@ void ToolStrip::setShownTools (std::vector<EditTool> shown)
     if (shown == shownTools)
         return;
     shownTools = std::move (shown);
-    moreButton.setVisible (isCompact());
+    moreButton.setVisible (showsMoreButton());
     refreshMoreButton();
     resized();
     repaint();
 }
 
+void ToolStrip::setOverflow (bool on, std::function<void (juce::PopupMenu&)> more)
+{
+    overflowItems = std::move (more);
+    if (on == overflow)
+        return;
+    overflow = on;
+    resized();
+    repaint();
+}
+
+int ToolStrip::widthOfButtons (int count, int height) const
+{
+    const auto groups = 1 + (count > 0 ? 1 : 0) + (razorOffered ? 1 : 0);
+    return (count + 1 + (razorOffered ? 1 : 0)) * toolbarlayout::toolButtonWidth (iconSize, height) + (groups - 1) * toolGroupGap;
+}
+
 void ToolStrip::refreshMoreButton()
 {
     // a hidden tool in use: the button lights with its icon (the strip's other buttons are all off then)
-    const auto hiddenInUse = isCompact() && ! toolShown (tool);
+    auto shown = toolShown (tool);
+    if (overflow) // (round 192e: a tool that didn't fit)
+        for (std::size_t i = 0; i < tools.size(); ++i)
+            if (tools[i] == tool)
+                shown = shown && buttons[i]->isVisible();
+    const auto hiddenInUse = showsMoreButton() && ! shown;
     moreButton.setIcon (hiddenInUse ? editToolInfo (tool).icon : Icon::more);
     moreButton.setToggleState (hiddenInUse, juce::dontSendNotification);
     moreButton.setTooltip (hiddenInUse ? tr ("More tools") + " (" + tr (editToolInfo (tool).name) + ")" : tr ("More tools"));
@@ -235,6 +256,13 @@ juce::PopupMenu ToolStrip::moreToolsMenu()
                 safe->onRazorChange (! safe->razorButton.getToggleState());
         });
     }
+    if (overflow && overflowItems != nullptr) // (round 192e: what the toolbar has no room for)
+    {
+        menu.addSeparator();
+        overflowItems (menu);
+    }
+    if (overflow && ! isCompact())
+        return menu; // (every tool is asked for already: there is no room)
     menu.addSeparator();
     menu.addItem (tr ("Show every tool on the toolbar"), true, ! isCompact(), [safe = juce::Component::SafePointer<ToolStrip> (this), all = isCompact()] {
         if (safe != nullptr && safe->onShowAll != nullptr)
@@ -292,7 +320,7 @@ int ToolStrip::getIdealWidth (int height) const
             lastGroup = toolGroup (tools[i]);
             ++shown;
         }
-    if (isCompact()) // (round 190xw: the "More tools" button, a group of its own)
+    if (showsMoreButton()) // (round 190xw: the "More tools" button, a group of its own)
     {
         ++shown;
         ++groups;
@@ -314,7 +342,8 @@ void ToolStrip::resized()
     wells.clear();
     int x = 0, lastGroup = -1;
     // (round 190xw: a compact strip keeps room for its "More tools" button at the end; round 190y0: and the Razor switch)
-    const auto end = getWidth() - (isCompact() ? width + toolGroupGap : 0) - (razorOffered ? width + toolGroupGap : 0);
+    const auto end = getWidth() - (showsMoreButton() ? width + toolGroupGap : 0) - (razorOffered ? width + toolGroupGap : 0);
+    auto cut = false; // (round 192e: the first button that doesn't fit ends the row; "More tools" comes right after the last shown)
     for (std::size_t i = 0; i < buttons.size(); ++i)
     {
         if (! toolShown (tools[i]))
@@ -323,19 +352,24 @@ void ToolStrip::resized()
             continue;
         }
         const auto newGroup = toolGroup (tools[i]) != lastGroup;
-        if (newGroup && lastGroup >= 0)
-            x += toolGroupGap;
-        lastGroup = toolGroup (tools[i]);
+        const auto gap = newGroup && lastGroup >= 0 ? toolGroupGap : 0;
         // (narrower than its ideal width: a button that does not fit whole goes)
-        const auto fits = x + width <= end;
-        if (fits && (newGroup || wells.empty()))
+        const auto fits = ! cut && x + gap + width <= end;
+        cut = ! fits;
+        if (! fits)
+        {
+            buttons[i]->setVisible (false);
+            continue;
+        }
+        x += gap;
+        lastGroup = toolGroup (tools[i]);
+        if (newGroup || wells.empty())
             wells.push_back ({ x, 0, 0, size });
         buttons[i]->setIconSizing (1.0f, icon);
         buttons[i]->setBounds (x, 0, width, size);
-        buttons[i]->setVisible (fits);
+        buttons[i]->setVisible (true);
         x += width;
-        if (fits)
-            wells.back().setRight (x);
+        wells.back().setRight (x);
     }
     if (razorOffered) // (round 190y0: the Razor switch in its own well, after the tools)
     {
@@ -350,7 +384,7 @@ void ToolStrip::resized()
             wells.push_back ({ x, 0, width, size });
         x += width;
     }
-    if (isCompact())
+    if (showsMoreButton())
     {
         if (lastGroup >= 0)
             x += toolGroupGap;
@@ -361,6 +395,10 @@ void ToolStrip::resized()
         if (fits)
             wells.push_back ({ x, 0, width, size });
     }
+    else
+        moreButton.setVisible (false);
+    if (overflow)
+        refreshMoreButton();
 }
 
 void ToolStrip::paint (juce::Graphics& g)

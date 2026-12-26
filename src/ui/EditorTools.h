@@ -109,6 +109,12 @@ public:
     void setShownTools (std::vector<EditTool> shown);
     bool isCompact() const noexcept { return ! shownTools.empty(); }
     std::function<void (bool showAll)> onShowAll;
+    // Round 192e (0.1.36 item 12): the editor's toolbar doesn't fit its window. The strip then has its "More tools" button in
+    // every layout, the tools that don't fit are in its menu only, and `more` adds what the toolbar itself left out.
+    void setOverflow (bool on, std::function<void (juce::PopupMenu&)> more = {});
+    bool showsMoreButton() const noexcept { return isCompact() || overflow; }
+    int usedWidth() const noexcept { return wells.empty() ? 0 : wells.back().getRight(); } // (what the shown buttons take)
+    int widthOfButtons (int count, int height) const; // `count` buttons, "More tools" and the Razor switch
     juce::PopupMenu moreToolsMenu();
     juce::Component& moreButtonForSnapshot() noexcept { return moreButton; }
     // Round 190y0 (issue #426): the Playlist's Razor switch (REAPER's razor edit button, core/RangeEdit.h razorSwitch), a
@@ -132,6 +138,8 @@ private:
     IconButton moreButton { "moreTools", Icon::more };
     IconButton razorButton { "razor", Icon::razor }; // (round 190y0)
     bool razorOffered = false;
+    bool overflow = false; // (round 192e)
+    std::function<void (juce::PopupMenu&)> overflowItems;
     std::vector<juce::Rectangle<int>> wells; // one per tool group (round 170e3)
     bool flPlaylistLook = false;
 };

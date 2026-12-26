@@ -272,13 +272,15 @@ public:
         menuButton.setBounds (4, 3, menuSize, Workspace::titleHeight - 6);
         // #229 (round 190nq): a narrow panel first drops its caption, as FL's Channel rack does, then gives the title tools
         // only the room left before the buttons (they hide what doesn't fit) instead of running under them
+        // (round 192e: beside title tools the editor's own toolbar keeps the room of its "More tools" button)
+        const auto toolsEnd = strip.getRight() - (accessory != nullptr && sharer != nullptr ? 52 : 0);
         const auto fullLabel = titleWidth() - (accessory != nullptr ? accessoryWidth + 8 : 0);
-        const auto labelWidth = workspace::titleCaptionFits (fullLabel, accessory != nullptr ? accessoryWidth : 0, strip.getRight())
+        const auto labelWidth = workspace::titleCaptionFits (fullLabel, accessory != nullptr ? accessoryWidth : 0, toolsEnd)
                                     ? fullLabel : 4 + menuSize + 6;
         titleLabel.setBounds (0, 0, labelWidth, Workspace::titleHeight - 1);
 
         if (accessory != nullptr)
-            accessory->setBounds (labelWidth, 1, workspace::titleToolsRoom (labelWidth, accessoryWidth, strip.getRight()), Workspace::titleHeight - 2);
+            accessory->setBounds (labelWidth, 1, workspace::titleToolsRoom (labelWidth, accessoryWidth, toolsEnd), Workspace::titleHeight - 2);
 
         if (content != nullptr)
         {
@@ -288,7 +290,9 @@ public:
             {
                 // the editor's toolbar runs along the title row, between the title and the buttons
                 content->setBounds (getLocalBounds().withTrimmedTop (1).reduced (inset, 0).withTrimmedBottom (inset));
-                sharer->setTitleBarInsets (juce::jmax (0, titleWidth() - inset), juce::jmax (0, rightInset - inset));
+                // (round 192e: from where the title tools really end, when the caption or some of their room went)
+                const auto left = accessory != nullptr ? accessory->getRight() + 8 : titleWidth();
+                sharer->setTitleBarInsets (juce::jmax (0, left - inset), juce::jmax (0, rightInset - inset));
             }
             else
                 content->setBounds (getLocalBounds().withTrimmedTop (Workspace::titleHeight).reduced (inset, 0).withTrimmedBottom (inset));
