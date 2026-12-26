@@ -241,6 +241,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/RackSelection190ta.h" // round 190ta: FL's Channel rack menu items on the selected channels
 #include "ui/LynxWindows.h"     // issue #232 stage 2 (round 190nz)
 #include "ui/WindowClipboard.h"
+#include "ui/WindowClosers.h"
 #include "core/SafeNumbers.h"
 #include "ui/ProjectFilesWindow.h" // round 191k-B (191h D4): File › Project files...
 
@@ -1993,6 +1994,7 @@ MainComponent::~MainComponent()
     closeAutomationEditors();
     closeChannelSettings();
     closeAllToolWindows(); // note tools, history, quick-add (they edit the song)
+    ui::closeRegisteredWindows(); // (round 193d: videos, the mapping curve, missing and project files)
     engine.removeChangeListener (this);
     stopTimer();
 }

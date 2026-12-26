@@ -27,6 +27,7 @@
 #include "ui/Theme.h"
 #include "ui/VideoMedia.h"
 #include "ui/VisualEditors.h"
+#include "ui/WindowClosers.h"
 #include "ui/WindowPlaces.h"
 
 namespace lynx
@@ -250,6 +251,7 @@ public:
         return windows;
     }
     static void closeWindow (int t) { all().erase (t); }
+    static inline const bool closesWithLynx = ui::registerWindowCloser ([] { all().clear(); });
 
 private:
     struct Surface final : public juce::Component
