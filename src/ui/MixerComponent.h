@@ -369,6 +369,7 @@ public:
     // round 190pl (--demo cells of mixer.strips): the fader's cap where it is now, the pan knob, the solo switch
     juce::Rectangle<int> faderCapForSnapshot (int track) const { return tipArea (Part::fader, track); }
     juce::Rectangle<int> panAreaForSnapshot (int track) const { return panArea (track); }
+    juce::Rectangle<int> stereoAreaForSnapshot (int track) const { return stereoArea (track); } // (round 192b)
     juce::Rectangle<int> soloAreaForSnapshot (int track) const { return soloArea (track); }
     juce::Rectangle<int> headerAreaForSnapshot (int track) const { return headerArea (track); }
     juce::String nameShownForSnapshot (int track) const; // (round 190ye: the strip name as drawn, middle ellipsis included)
@@ -585,7 +586,7 @@ private:
     std::vector<int> sendAutomatedStrips;           // strips whose route knob shows an automated send
     std::uint32_t shownAutomation = 0;
     double lastFrameMs = 0.0;
-    std::vector<std::array<float, 2>> automatedShown; // the volume and pan drawn per strip while automated (round 174e)
+    std::vector<std::array<float, 3>> automatedShown; // the volume, pan and separation drawn per strip while automated (rounds 174e, 192b)
     std::uint64_t seenPublish = 0;                     // AudioEngine::getPublishCount at the last full refresh
     std::vector<std::array<float, 3>> shownLevels;   // volume, pan, separation per strip then (round 171c)
     std::vector<int> automatedStrips;

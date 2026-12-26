@@ -33,13 +33,13 @@ std::unique_ptr<juce::FileChooser>& chooser()
 juce::File nameFile() { return platform::settingsFile ("session-name.txt"); }
 juce::String myName()
 {
-    auto name = nameFile().loadFileAsString().trim();
+    auto name = safewrite::loadTextLatest (nameFile()).trim();
     return name.isNotEmpty() ? name : juce::SystemStats::getFullUserName().trim();
 }
 void rememberName (const juce::String& name)
 {
     nameFile().getParentDirectory().createDirectory();
-    safewrite::replaceWithText (nameFile(), name.trim());
+    safewrite::saveSetting (nameFile(), name.trim());
 }
 
 // each guest's area colour (the host's own things keep theirs)

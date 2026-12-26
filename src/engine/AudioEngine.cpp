@@ -889,7 +889,7 @@ AudioEngine::AudioEngine (bool openAudioDevice, int workerThreads, bool userPlug
             // round 190ts: the live engine's Patcher graphs sleep while stopped (LYNX_STOPPED_SLEEP=0: never, for A/B runs)
             rackProcessor->setStoppedSleep (juce::SystemStats::getEnvironmentVariable ("LYNX_STOPPED_SLEEP", "1") != "0");
         }
-        midiPrefs = midiPrefsShared = prefs::MidiPrefs::fromText (midiSettingsFile().loadFileAsString().toStdString());
+        midiPrefs = midiPrefsShared = prefs::MidiPrefs::fromText (safewrite::loadTextLatest (midiSettingsFile()).toStdString());
         performanceMidiChannel.store (midiPrefs.performanceChannel);
         controllerIo.loadProfiles (controllerProfilesFolder());
         recordingSettings = loadRecordingSettings();
@@ -2159,12 +2159,52 @@ void AudioEngine::loadSampleLater (const juce::String& path, std::shared_ptr<con
     previewJobs.post ([this, alive = previewAlive, path, wanted = std::move (wanted), serial, done = std::move (done)]() mutable {
         if (! alive->load() || (wanted != nullptr && wanted->load (std::memory_order_acquire) != serial))
             return;
-        auto sample = samples.load (path);
+        if (const auto ms = laterReadDelayMsForTest.load(); ms > 0)
+            std::this_thread::sleep_for (std::chrono::milliseconds (ms));
+        std::shared_ptr<const SampleData> sample;
+        try
+        {
+            sample = samples.load (path);
+        }
+        catch (const std::exception&) // (round 192b: no memory for a huge file: `done` is told, as for one that can't be decoded)
+        {
+        }
         juce::MessageManager::callAsync ([alive, sample = std::move (sample), done = std::move (done)]() mutable {
             if (alive->load())
                 done (std::move (sample));
         });
     });
+}
+
+std::atomic<int> AudioEngine::laterReadDelayMsForTest { 0 };
+
+bool AudioEngine::editSongReadingSampleLater (const juce::String& path, const std::function<void (Song&)>& edit)
+{
+    if (samples.findLoaded (path) != nullptr)
+    {
+        editSong (edit);
+        return false;
+    }
+    const auto name = path.toStdString();
+    {
+        const std::scoped_lock l (lazyLock);
+        lazyPending.insert (name); // (the rack only looks it up until it is read)
+    }
+    const auto generation = lazyGeneration.load();
+    editSong (edit);
+    loadSampleLater (path, nullptr, 0, [this, name, generation] (std::shared_ptr<const SampleData> sample) {
+        // (`sample` holds the file decoded until the rack that plays it is built)
+        if (lazyGeneration.load() != generation)
+            return; // (another project came meanwhile: its open cleared the list, and what is on it now is that project's)
+        if (sample != nullptr)
+            adoptLazySamples ({ name });
+        else // (it can't be decoded: the channel stays silent, as one whose file is missing)
+        {
+            const std::scoped_lock l (lazyLock);
+            lazyPending.erase (name);
+        }
+    });
+    return true;
 }
 
 void AudioEngine::previewLoaded (const juce::String& path, std::shared_ptr<const SampleData> sample)
@@ -2951,7 +2991,7 @@ juce::File inProgressFile() { return PluginHost::settingsFolder().getChildFile (
 AudioEngine::RecordingSettings loadRecordingSettings()
 {
     AudioEngine::RecordingSettings s;
-    for (const auto& raw : juce::StringArray::fromLines (recordingSettingsFile().loadFileAsString()))
+    for (const auto& raw : juce::StringArray::fromLines (safewrite::loadTextLatest (recordingSettingsFile())))
     {
         const auto key = raw.upToFirstOccurrenceOf ("=", false, false).trim();
         const auto value = raw.fromFirstOccurrenceOf ("=", false, false);
@@ -2999,7 +3039,7 @@ void AudioEngine::setRecordingSettings (const RecordingSettings& settings)
     for (const auto& [key, samples] : settings.measured)
         text << "measured=" << samples << "\t" << lynx::utf8text::toJuce (key) << "\n";
     if (deviceStateSaver != nullptr) // (a headless engine — tests, export — keeps the user's file as it is)
-        safewrite::replaceWithText (recordingSettingsFile(), text);
+        safewrite::saveSetting (recordingSettingsFile(), text);
     sendChangeMessage();
 }
 
@@ -4378,7 +4418,7 @@ void AudioEngine::setMidiPrefs (const prefs::MidiPrefs& p, bool save)
         applyLinkPrefs();
     }
     if (save)
-        safewrite::replaceWithText (midiSettingsFile(), juce::String (p.toText()));
+        safewrite::saveSetting (midiSettingsFile(), juce::String (p.toText()));
     sendChangeMessage();
 }
 
@@ -7342,8 +7382,14 @@ RackState::Factories AudioEngine::rackFactories()
     return factories;
 }
 
+std::shared_ptr<const SampleData> AudioEngine::readPendingSample (const std::string& path)
+{
+    return isLazySample (path) ? samples.load (lynx::utf8text::toJuce (path)) : nullptr;
+}
+
 bool AudioEngine::auditionSound (const ChannelDef& channel, const std::vector<int>& keys, double* seconds)
 {
+    const auto held = readPendingSample (channel.samplePath); // (round 192b: a sample still being read is heard, not silence)
     auto audio = lynx::renderAudition (channel, keys, 0.32, 0.9, song.bpm, transport.sampleRate.load(), rackFactories());
     if (seconds != nullptr)
         *seconds = audio.sampleRate > 0.0 ? (double) audio.left.size() / audio.sampleRate : 0.0;
@@ -7359,6 +7405,10 @@ bool AudioEngine::auditionSound (const ChannelDef& channel, const std::vector<in
 
 ClipAudio AudioEngine::renderClipAudio (std::size_t clipIndex)
 {
+    std::shared_ptr<const SampleData> held; // (round 192b: a sample still being read is rendered, not silence)
+    if (const Song& now = song; clipIndex < now.playlist.size())
+        if (const auto c = now.playlist[clipIndex].channel; c >= 0 && c < (int) now.channels.size())
+            held = readPendingSample (now.channels[(std::size_t) c].samplePath);
     return lynx::renderClipAudio (song, clipIndex, transport.sampleRate.load(), rackFactories());
 }
 

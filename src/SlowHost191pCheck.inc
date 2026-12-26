@@ -2641,15 +2641,40 @@
            #endif
         }
 
+        // The left button is down for whoever asks, also in real time. Without the second part a timer that asks the X server
+        // (no real button is down there) put "no button" into currentModifiers, and the engine, which publishes a drag's
+        // levels at the release, published them in the middle of the drag: the whole window was painted anew and a check
+        // saw nothing stand still (round 192b)
+        struct HeldButton
+        {
+            struct Peer : juce::ComponentPeer
+            {
+                using juce::ComponentPeer::getNativeRealtimeModifiers; // (protected there)
+            };
+            HeldButton() { hold(); }
+            ~HeldButton() { Peer::getNativeRealtimeModifiers = before; }
+            // (again before each message: a window opened meanwhile puts the platform's own question back)
+            void hold() const
+            {
+                juce::ModifierKeys::currentModifiers = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
+                Peer::getNativeRealtimeModifiers = [] { return juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier); };
+            }
+            const std::function<juce::ModifierKeys()> before = Peer::getNativeRealtimeModifiers;
+        };
+
         // ---- F: a knob turns while it is dragged ---------------------------------------------------------------------
         // A window whose content is kept as a picture, as the system keeps a window: only what a component asked to repaint is
-        // painted anew. (The kept picture is `kept`'s, a child: painting a component itself never uses its own picture)
+        // painted anew. (The kept picture is `kept`'s, a child: painting a component itself never uses its own picture. Round 192b:
+        // and a component of its own around the content: a Playlist has a picture cache of its own, setBufferedToImage does
+        // nothing then, everything was painted anew at each look and no check could see what stood still)
         struct Screen final : juce::Component
         {
-            Screen (juce::Component& content, juce::Rectangle<int> size) : kept (content)
+            Screen (juce::Component& contentToShow, juce::Rectangle<int> size) : content (contentToShow)
             {
                 setSize (size.getWidth(), size.getHeight());
                 kept.setBounds (getLocalBounds());
+                content.setBounds (kept.getLocalBounds());
+                kept.addAndMakeVisible (content);
                 addAndMakeVisible (kept);
                 kept.setBufferedToImage (true);
                 setTopLeftPosition (40, 40);
@@ -2660,8 +2685,7 @@
             ~Screen() override
             {
                 removeFromDesktop();
-                kept.setBufferedToImage (false);
-                removeChildComponent (&kept);
+                kept.removeChildComponent (&content);
             }
             juce::Image shown()
             {
@@ -2689,7 +2713,8 @@
                     }
                 return n;
             }
-            juce::Component& kept;
+            juce::Component& content;
+            juce::Component kept;
         };
 
         void knobsTurn()

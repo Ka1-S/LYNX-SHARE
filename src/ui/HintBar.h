@@ -174,6 +174,5 @@ private:
     }
 
     juce::String name, value;
-    double changedMs = 0.0; // the value changed at (drawn in the accent colour for a moment)
 };
 } // namespace lynx::ui

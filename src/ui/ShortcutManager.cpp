@@ -22,12 +22,12 @@ juce::File keyMapFile()
 keys::ShortcutSet savedShortcutSet()
 {
     const auto f = PluginHost::settingsFolder().getChildFile ("keys-set.txt");
-    return f.existsAsFile() ? keys::shortcutSetFromId (f.loadFileAsString().trim().toStdString()) : keys::ShortcutSet::fl;
+    return safewrite::existsLatest (f) ? keys::shortcutSetFromId (safewrite::loadTextLatest (f).trim().toStdString()) : keys::ShortcutSet::fl;
 }
 
 void saveShortcutSet (keys::ShortcutSet set)
 {
-    PluginHost::settingsFolder().getChildFile ("keys-set.txt").replaceWithText (keys::shortcutSetId (set));
+    safewrite::saveSetting (PluginHost::settingsFolder().getChildFile ("keys-set.txt"), keys::shortcutSetId (set));
 }
 
 keys::Chord chordFromKeyPress (const juce::KeyPress& key)
@@ -172,8 +172,8 @@ class ShortcutPanel final : public juce::Component,
 public:
     ShortcutPanel (bool keep, std::function<void()> changed, bool flFileKeys = false) : persistent (keep), onChanged (std::move (changed))
     {
-        if (persistent && keyMapFile().existsAsFile())
-            map.loadJson (keyMapFile().loadFileAsString().toStdString());
+        if (persistent && safewrite::existsLatest (keyMapFile()))
+            map.loadJson (safewrite::loadTextLatest (keyMapFile()).toStdString());
         else if (! persistent)
             map.setChords ("pattern.next", { { keys::f9, keys::ctrl | keys::shift } }); // a changed one for the snapshot
         map.setFlFileKeys (flFileKeys); // round 190rs (D-4): the Pattern layout's FL Ctrl+N, as the main window has it
@@ -239,6 +239,7 @@ public:
         openFile.onClick = [this] {
             save();
             if (persistent)
+                safewrite::flushPendingWrites(); // (another program reads it now)
                 lynx::openWithSystem (keyMapFile());
         };
         // round 190zc-W (C-shortcuts 256138): a key map to another computer and back (the keys.json overrides, as Open keys.json
@@ -826,7 +827,7 @@ private:
     {
         if (! persistent)
             return;
-        safewrite::replaceWithText (keyMapFile(), juce::String (map.overridesJson()));
+        safewrite::saveSetting (keyMapFile(), juce::String (map.overridesJson()));
         if (onChanged)
             onChanged();
     }

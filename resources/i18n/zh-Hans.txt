@@ -16011,3 +16011,4 @@ countries: cn sg
 "This plugin crashed or stopped responding here before, so it runs in a separate process. Click to forget that: from its next load it runs inside LYNX SHARE again." = "此插件以前在这里崩溃过或停止响应过，因此在独立进程中运行。点击可清除这条记录：从下次加载起，它重新在 LYNX SHARE 内运行。"
 "Forget that {0} crashed (from its next load it runs inside LYNX SHARE)" = "清除 {0} 的崩溃记录（从下次加载起在 LYNX SHARE 内运行）"
 "LYNX SHARE always runs this plugin in a separate process because of known problems. To switch that off for all plugins: Settings › LYNX extras › \"{0}\"." = "由于已知问题，LYNX SHARE 始终在独立进程中运行此插件。要对所有插件关闭：设置 › LYNX 附加功能 › \"{0}\"。"
+"This kit has no samples yet. Drop a sample on a pad to load it." = "此套件还没有采样。将采样拖放到打击垫上即可载入。"

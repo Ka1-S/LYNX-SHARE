@@ -16010,3 +16010,4 @@ countries: tw hk mo
 "This plugin crashed or stopped responding here before, so it runs in a separate process. Click to forget that: from its next load it runs inside LYNX SHARE again." = "此外掛以前在這裡崩潰過或停止回應過，因此在獨立處理程序中執行。按一下可清除這筆記錄：從下次載入起，它重新在 LYNX SHARE 內執行。"
 "Forget that {0} crashed (from its next load it runs inside LYNX SHARE)" = "清除 {0} 的崩潰記錄（從下次載入起在 LYNX SHARE 內執行）"
 "LYNX SHARE always runs this plugin in a separate process because of known problems. To switch that off for all plugins: Settings › LYNX extras › \"{0}\"." = "由於已知問題，LYNX SHARE 始終在獨立處理程序中執行此外掛。要對所有外掛關閉：設定 › LYNX 附加功能 › \"{0}\"。"
+"This kit has no samples yet. Drop a sample on a pad to load it." = "此套件還沒有取樣。將取樣拖放到打擊墊上即可載入。"

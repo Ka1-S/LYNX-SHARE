@@ -16014,3 +16014,4 @@ countries: kr
 "This plugin crashed or stopped responding here before, so it runs in a separate process. Click to forget that: from its next load it runs inside LYNX SHARE again." = "이 플러그인은 이전에 여기서 충돌했거나 응답하지 않아 별도 프로세스에서 실행됩니다. 클릭하면 이 기록을 지우고, 다음에 불러올 때부터 다시 LYNX SHARE 안에서 실행됩니다."
 "Forget that {0} crashed (from its next load it runs inside LYNX SHARE)" = "{0}의 충돌 기록 지우기 (다음에 불러올 때부터 LYNX SHARE 안에서 실행)"
 "LYNX SHARE always runs this plugin in a separate process because of known problems. To switch that off for all plugins: Settings › LYNX extras › \"{0}\"." = "알려진 문제가 있어 LYNX SHARE는 이 플러그인을 항상 별도 프로세스에서 실행합니다. 모든 플러그인에서 끄려면: 설정 › LYNX 추가 기능 › \"{0}\""
+"This kit has no samples yet. Drop a sample on a pad to load it." = "이 키트에는 아직 샘플이 없습니다. 샘플을 패드에 드롭하여 불러오세요."

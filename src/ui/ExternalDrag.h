@@ -24,6 +24,13 @@ enum class Place
 
 // What is at a screen point (LYNX's logical screen coordinates) during a drag.
 Place placeAt (juce::Point<int> screenPos);
+
+#if JUCE_LINUX || JUCE_BSD
+// ui/ExternalDragX11.cpp: the top-most window at the point belongs to another process
+bool otherProgramAt (juce::Point<int> screenPos);
+// tests: writes `processId` on a window of ours as its owner, so that it stands for another program's
+void setWindowProcessForCheck (void* nativeWindow, unsigned long processId);
+#endif
 const char* placeName (Place place); // "lynx", "plugin", "other" (test reports)
 
 // Whether `component` is (inside) the editor of a plugin hosted in this process: a juce::AudioProcessorEditor of a

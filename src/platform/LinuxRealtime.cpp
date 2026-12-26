@@ -346,9 +346,9 @@ juce::String describe()
 
 bool shouldShowHint (const juce::File& flagFile)
 {
-    if (deviceStatus.load() != Status::denied || flagFile.existsAsFile())
+    if (deviceStatus.load() != Status::denied || safewrite::existsLatest (flagFile))
         return false;
-    safewrite::replaceWithText (flagFile, "shown\n");
+    safewrite::saveSetting (flagFile, "shown\n");
     return true;
 }
 } // namespace lynx::rt

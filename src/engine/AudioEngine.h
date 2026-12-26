@@ -576,6 +576,13 @@ public:
     // A file something already holds is handed back at once (no worker). UI thread.
     void loadSampleLater (const juce::String& path, std::shared_ptr<const std::atomic<std::uint64_t>> wanted, std::uint64_t serial,
                           std::function<void (std::shared_ptr<const SampleData>)> done);
+    // Round 192b: editSong for an edit that brings in `path` as a new channel's sample. A file nothing holds decoded yet is
+    // read on the preview's worker: the edit is there at once (the path in the song, so a save made meanwhile has it), the
+    // channel is silent until the file is read and gets its sample then, outside the undo history (as a lazily read one,
+    // round 190xe). True when the file is still to be read. Message thread.
+    bool editSongReadingSampleLater (const juce::String& path, const std::function<void (Song&)>& edit);
+    // a test hook: loadSampleLater's worker waits this long before it reads, as a slow disk would
+    static std::atomic<int> laterReadDelayMsForTest;
     // How long the last prepared preview took (tempo detection + stretch), in ms (diagnostics).
     double getLastPreviewPrepareMs() const noexcept { return lastPreviewPrepareMs; }
     // How many previews started on a beat (diagnostics, tests).
@@ -1739,6 +1746,9 @@ private:
     void stopLazySamples();
     void adoptLazySamples (const std::vector<std::string>& paths);
     bool isLazySample (const std::string& path) const;
+    // round 192b: a file still being read, read now for a render that can't wait (held while it runs: the rack's factories
+    // only look a pending file up); null for any other
+    std::shared_ptr<const SampleData> readPendingSample (const std::string& path);
     void audioDeviceIOCallbackWithContext (const float* const* inputChannelData,
                                            int numInputChannels,
                                            float* const* outputChannelData,

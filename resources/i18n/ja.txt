@@ -16014,3 +16014,4 @@ countries: jp
 "This plugin crashed or stopped responding here before, so it runs in a separate process. Click to forget that: from its next load it runs inside LYNX SHARE again." = "このプラグインは以前ここでクラッシュまたは応答停止したため、別プロセスで実行されます。クリックするとその記録を消し、次の読み込みから再び LYNX SHARE 内で実行します。"
 "Forget that {0} crashed (from its next load it runs inside LYNX SHARE)" = "{0} のクラッシュの記録を消す (次の読み込みから LYNX SHARE 内で実行)"
 "LYNX SHARE always runs this plugin in a separate process because of known problems. To switch that off for all plugins: Settings › LYNX extras › \"{0}\"." = "既知の問題があるため、LYNX SHARE はこのプラグインを常に別プロセスで実行します。すべてのプラグインでオフにするには: 設定 › LYNX の追加機能 › \"{0}\""
+"This kit has no samples yet. Drop a sample on a pad to load it." = "このキットにはまだサンプルがありません。サンプルをパッドにドロップして読み込みます。"

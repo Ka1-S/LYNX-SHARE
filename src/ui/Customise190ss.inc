@@ -183,14 +183,14 @@ void MainComponent::readUserPresets()
 {
     if (std::exchange (userPresetsRead, true) || ! persistent)
         return; // (an off-screen window, --selftest and the shots: in memory only)
-    userPresets = toolbarlayout::presetsFromText (userPresetsFile().loadFileAsString().toStdString(), toolbarLayout.uiScale);
+    userPresets = toolbarlayout::presetsFromText (safewrite::loadTextLatest (userPresetsFile()).toStdString(), toolbarLayout.uiScale);
 }
 
 void MainComponent::writeUserPresets()
 {
     if (! persistent)
         return;
-    userPresetsFile().replaceWithText (lynx::utf8text::toJuce (toolbarlayout::presetsToText (userPresets)));
+    safewrite::saveSetting (userPresetsFile(), lynx::utf8text::toJuce (toolbarlayout::presetsToText (userPresets)));
 }
 
 void MainComponent::addPresetItems (juce::PopupMenu& presets)

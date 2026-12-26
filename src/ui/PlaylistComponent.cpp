@@ -1829,6 +1829,8 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
     refreshTrackLayout();
 
     engine.addChangeListener (this);
+    engine.getLevelsBroadcaster().addChangeListener (this); // (round 192b, see followLevels)
+    followLevels (false);
     EditorGlobals::get().addChangeListener (this);
     ui::WaveformCache::getInstance()->addChangeListener (this); // a waveform became ready, or the settings changed
 }
@@ -1943,6 +1945,7 @@ PlaylistComponent::~PlaylistComponent()
 {
     stemprogress::removeListener (this); // (round 191d, B6)
     EditorGlobals::get().removeChangeListener (this);
+    engine.getLevelsBroadcaster().removeChangeListener (this);
     engine.removeChangeListener (this);
     if (auto* cache = ui::WaveformCache::getInstanceWithoutCreating())
         cache->removeChangeListener (this);
@@ -7972,6 +7975,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
                     const auto v = juce::jlimit (0.0f, 1.0f, (float) (p.x - bar.getX()) / (float) juce::jmax (1, bar.getWidth()));
                     levelStart = v;
                     engine.editLevels ([insert, v] (Song& s) { s.mixer[(std::size_t) insert].volume = v; });
+                    repaint (bar.expanded (2, 4)); // (round 192b: only the drag's moves painted it)
                 }
                 return;
             }
@@ -19474,8 +19478,45 @@ void PlaylistComponent::scrollBarMoved (juce::ScrollBar* bar, double start)
     repaintScrolled();
 }
 
+// Round 192b: a fader or pan knob dragged elsewhere (the Mixer) changes only levels (AudioEngine::editLevels) and sends no
+// change of the song until the mouse is released: the track headers and mixer rows that show that insert's volume and pan
+// stood still until then. Only the rows whose insert moved are painted again.
+void PlaylistComponent::followLevels (bool paint)
+{
+    // (the Channel rack's MIN / MAX knobs move an automation clip's line)
+    const auto& automations = engine.getSong().automations;
+    const auto rangesKnown = rangesShown.size() == automations.size();
+    rangesShown.resize (automations.size());
+    for (std::size_t i = 0; i < automations.size(); ++i)
+        if (const std::array<float, 2> now { automations[i].rangeMin, automations[i].rangeMax }; std::exchange (rangesShown[i], now) != now && paint && rangesKnown)
+            for (int c = 0; c < (int) engine.getSong().playlist.size(); ++c)
+                if (const auto& clip = engine.getSong().playlist[(std::size_t) c]; clip.kind == ClipKind::automation && clip.automation == (int) i)
+                    repaint (clipBounds (c).getIntersection (gridArea()));
+
+    const auto& mixer = engine.getSong().mixer;
+    const auto known = levelsShown.size() == mixer.size();
+    levelsShown.resize (mixer.size());
+    std::vector<int> moved;
+    for (std::size_t i = 0; i < mixer.size(); ++i)
+        if (const std::array<float, 2> now { mixer[i].volume, mixer[i].pan }; std::exchange (levelsShown[i], now) != now)
+            moved.push_back ((int) i);
+    if (! paint || ! known || moved.empty())
+        return; // (another mixer: the change of the song that made it paints everything)
+    const auto isMoved = [&moved] (int insert) { return std::find (moved.begin(), moved.end(), insert) != moved.end(); };
+    const juce::Rectangle<int> headers (0, tracksTop(), headerWidth, getHeight() - tracksTop());
+    if (simpleHeaders || linkedHeaders())
+        for (int t = 0, n = numTracks(); t < n; ++t)
+            if (isMoved (simpleInsert (t)))
+                repaint (juce::Rectangle<int> (0, trackToY (t), headerWidth, heightOf (t)).getIntersection (headers));
+    if (mixerRows != nullptr && mixerRows->isVisible())
+        mixerRows->repaintInserts (moved);
+}
+
 void PlaylistComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
+    followLevels (source == &engine.getLevelsBroadcaster());
+    if (source == &engine.getLevelsBroadcaster())
+        return;
     syncA11yTracks(); // (round 190zg-b: only with a screen reader)
     updateDropLaneProbe();
     if (routecables::on && onCablesStale) // round 190sw (#292): a route changed in the Mixer

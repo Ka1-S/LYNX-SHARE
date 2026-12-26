@@ -218,7 +218,8 @@
                     bars += isBar ? 1 : 0;
                     const auto before = s->getValue();
                     const auto up = before < s->getMaximum();
-                    const auto at = panel->getLocalPoint (s, s->getLocalBounds().getCentre()).toFloat();
+                    // (round 192b: a peer takes its points unscaled: times the global scale, LYNX's own UI scale)
+                    const auto at = panel->getLocalPoint (s, s->getLocalBounds().getCentre()).toFloat() * panel->getDesktopScaleFactor();
                     const auto viewBefore = view != nullptr ? view->getViewPosition() : juce::Point<int>();
                     t += 2000; // (a pause: a new wheel gesture, started on the slider)
                     peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, {}, 0.0f, 0.0f, t);
@@ -238,7 +239,7 @@
                     // over the page itself (the bar's value box drops the wheel: the slider contract passes it up, JUCE fix 490)
                     if (isBar && view != nullptr && ! scrollOverBarChecked && view->canScrollVertically())
                     {
-                        const auto blank = panel->getLocalPoint (view, juce::Point<int> (view->getViewWidth() - 6, 4)).toFloat();
+                        const auto blank = panel->getLocalPoint (view, juce::Point<int> (view->getViewWidth() - 6, 4)).toFloat() * panel->getDesktopScaleFactor();
                         view->setViewPosition (0, 0);
                         settle (10);
                         t += 2000;
@@ -249,7 +250,7 @@
                         if (s != nullptr && s->isShowing() && view->getScreenBounds().reduced (2).contains (s->getScreenBounds().getCentre()))
                         {
                             scrollOverBarChecked = true;
-                            const auto barAt = panel->getLocalPoint (s, s->getLocalBounds().getCentre()).toFloat();
+                            const auto barAt = panel->getLocalPoint (s, s->getLocalBounds().getCentre()).toFloat() * panel->getDesktopScaleFactor();
                             const auto value = s->getValue();
                             peer->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, barAt, t + 540, { 0.0f, -0.02f, false, false, false });
                             settle (350);

@@ -941,13 +941,13 @@ juce::File eventPaneFile() { return platform::settingsFile ("piano-roll-event-pa
 
 evpane::State& PianoRollComponent::eventPaneState()
 {
-    static evpane::State state = evpane::fromText (eventPaneFile().loadFileAsString().toStdString());
+    static evpane::State state = evpane::fromText (safewrite::loadTextLatest (eventPaneFile()).toStdString());
     return state;
 }
 
 void PianoRollComponent::saveEventPaneState()
 {
-    safewrite::replaceWithText (eventPaneFile(), juce::String (evpane::toText (eventPaneState())));
+    safewrite::saveSetting (eventPaneFile(), juce::String (evpane::toText (eventPaneState())));
 }
 
 juce::Rectangle<int> PianoRollComponent::eventPaneBarArea() const
