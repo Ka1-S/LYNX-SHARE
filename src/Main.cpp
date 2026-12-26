@@ -562,6 +562,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "core/Morphine.h"
 #include "core/ToolsGuideCatalog.h" // round 190vg
 #include "ui/AnalyseSample.h" // round 190vj: --round190vjtest
+#include "core/ConvertPresets.h" // round 193c: --round193ctest
 #include "ui/ConvertWindow.h" // round 193c: --round193cshot
 #if LYNX_DOWNLOADER
  #include "ui/Downloader.h" // round 190xa: --round190xatest (GitHub and site builds only)
@@ -3095,6 +3096,23 @@ public:
                 result = "FAILED";
             }
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round191j=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round193ctest")) // round 193c: issue #548, Convert audio files (src/Round193cCheck.inc)
+        {
+            juce::String log, result;
+            try
+            {
+                result = round193cCheck (log);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[args.indexOf ("--round193ctest") + 1].unquoted()).replaceWithText (log + "round193c=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -10198,6 +10216,7 @@ public:
         lynx::shutdownStemExtraction(); // (a separation in flight stops before its window and the engine go)
         lynx::shutdownAudioToMidi();    // (the same for a conversion to MIDI)
         lynx::ui::shutdownSmartJobs();  // (and a detection job: round 190wr)
+        lynx::convertui::shutdown();    // (and Convert audio files, its unfinished files deleted: round 193c)
         if (mainWindow != nullptr && mainWindow->isVisible())
             mainWindow->saveState();
         lynx::remoteui::shutdown();
@@ -15125,6 +15144,8 @@ private:
         const auto round191kcResult = LYNX_SELFTEST_CHECK (round191kcCheck (round191kcLog));
         juce::String round191zLog; // round 191z: #540 the note fine pitch in the .lynx and the older copies (src/Round191zCheck.inc)
         const auto round191zResult = LYNX_SELFTEST_CHECK (round191zCheck (round191zLog));
+        juce::String round193cLog; // round 193c: issue #548, Convert audio files (src/Round193cCheck.inc)
+        const auto round193cResult = LYNX_SELFTEST_CHECK (round193cCheck (round193cLog));
         juce::String round191fLog; // round 191f: JUCE fix 491, quitting with a native file dialog open (src/Round191fCheck.inc)
         const auto round191fResult = LYNX_SELFTEST_CHECK (round191fCheck (round191fLog));
         juce::String round191sLog; // round 191s: a refused write explains itself, #506 Discard (src/Round191sCheck.inc)
@@ -17009,6 +17030,7 @@ private:
                         && round191kcResult == "OK" // (round 191k-C)
                         && round191zResult == "OK" // (round 191z)
                         && round191fResult == "OK" // (round 191f, fix 491)
+                        && round193cResult == "OK" // (round 193c, issue #548)
                         && round191sResult == "OK" // (round 191s)
                         && round191tResult == "OK" // (round 191t)
                         && round191vResult == "OK" // (round 191v)
@@ -17164,6 +17186,7 @@ private:
                << "round191u=" << round191uResult << (round191uResult == "OK" ? juce::String() : " | " + round191uLog.replace ("\n", "; ")) << "\n"
                << "round191kc=" << round191kcResult << (round191kcResult == "OK" ? juce::String() : " | " + round191kcLog.replace ("\n", "; ")) << "\n"
                << "round191z=" << round191zResult << (round191zResult == "OK" ? juce::String() : " | " + round191zLog.replace ("\n", "; ")) << "\n"
+               << "round193c=" << round193cResult << (round193cResult == "OK" ? juce::String() : " | " + round193cLog.replace ("\n", "; ")) << "\n"
                << "round191f=" << round191fResult << (round191fResult == "OK" ? juce::String() : " | " + round191fLog.replace ("\n", "; ")) << "\n"
                << "round191s=" << round191sResult << (round191sResult == "OK" ? juce::String() : " | " + round191sLog.replace ("\n", "; ")) << "\n"
                << "round191t=" << round191tResult << (round191tResult == "OK" ? juce::String() : " | " + round191tLog.replace ("\n", "; ")) << "\n"

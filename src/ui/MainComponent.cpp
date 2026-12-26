@@ -202,6 +202,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "ui/HowTo.h" // round 190qx
 #include "ui/ToolsGuide.h" // round 190vg
 #include "ui/AnalyseSample.h" // round 190vj
+#include "ui/ConvertWindow.h" // round 193c
 #if LYNX_DOWNLOADER
  #include "ui/Downloader.h" // round 190xa: the downloader's once-a-day update (GitHub and site builds only)
 #endif
@@ -4705,6 +4706,8 @@ bool MainComponent::runAction (const std::string& id)
         stepPinPage (is ("view.pinPageNext") ? 1 : -1);
     else if (is ("tools.analyseSample")) // round 190vj
         openAnalyseSample ({});
+    else if (is ("tools.convertAudio")) // round 193c (issue #548)
+        convertui::open (engine);
     else if (is ("tools.detectKey")) // round 190wr: Analyse sample on the selected audio clip's file
     {
         const auto& song = engine.getSong();
@@ -5212,6 +5215,7 @@ void MainComponent::connectBrowser (BrowserComponent& b)
     };
     b.onAnalyseSample = [this] (const juce::File& file) { openAnalyseSample (file); }; // round 190vj
     b.onGetFromLink = [this] { analysesample::openForLink (engine); };
+    b.onConvert = [this] (const juce::Array<juce::File>& files) { convertui::open (engine, files); }; // round 193c (issue #548)
     b.onToggleSampleBrowser = [this] { toggleSampleBrowser(); };
 }
 
@@ -15502,6 +15506,7 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             // round 190vj (LYNX's own, 0.1.34 block C): tempo, key, Camelot, length and loudness of a file, and audio from a link
             to.addItem (tr ("Analyze sample...") + shortcutText ("tools.analyseSample"), [this] { openAnalyseSample ({}); });
             to.addItem (tr ("Get audio from a link..."), [this] { analysesample::openForLink (engine); });
+            to.addItem (tr ("Convert audio files...") + shortcutText ("tools.convertAudio"), [this] { convertui::open (engine); }); // round 193c (issue #548)
         };
         if (discover::flExactMenus())
             addLynxTools (menu);

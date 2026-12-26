@@ -2,12 +2,26 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <mutex>
+#include <set>
+#include <thread>
 
+#include "core/ConvertNames.h"
+#include "core/ConvertPresets.h"
 #include "engine/AacEncoder.h"
+#include "engine/AudioEngine.h"
 #include "engine/SafeText.h"
+#include "engine/SafeWrite.h"
+#include "engine/SampleLibrary.h"
+#include "platform/Paths.h"
+#include "ui/BrowserFileDrop.h"
+#include "ui/FileChoosers.h"
 #include "ui/I18n.h"
+#include "ui/Notices.h"
 #include "ui/SettingsPages.h"
 #include "ui/Theme.h"
+#include "ui/ToolWindow.h"
 
 namespace lynx::convertui
 {
@@ -18,13 +32,302 @@ namespace
 juce::Font bodyFont() { return theme::font (theme::type::body); }
 juce::Font smallFont() { return theme::font (theme::type::small); }
 int textWidth (const juce::Font& font, const juce::String& text) { return juce::GlyphArrangement::getStringWidthInt (font, text); }
+juce::String sentence (const juce::String& text) { return text.substring (0, 1).toUpperCase() + text.substring (1); }
+constexpr const char* windowKey = "convertaudio";
+juce::File presetsFile() { return platform::settingsFile ("convert-presets.txt"); }
+juce::File lastChoicesFile() { return platform::settingsFile ("convert-settings.txt"); }
+
+// "WAV, 24 bit, 48 kHz, stereo"
+juce::String channelsText (int channels) { return channels == 1 ? tr ("mono") : channels == 2 ? tr ("stereo") : tr ("{0} channels", { juce::String (channels) }); }
+juce::String bitsText (const Facts& f) { return tr (f.floating ? "{0} bit float" : "{0} bit", { juce::String (f.bits) }); }
+juce::String describe (const Row& r)
+{
+    const auto type = r.source.getFileExtension().trimCharactersAtStart (".").toUpperCase();
+    if (r.facts.rate == 0)
+        return type + ", " + tr ("can't be read");
+    return type + (r.facts.bits > 0 ? ", " + bitsText (r.facts) : juce::String()) + ", " + juce::String (exportnaming::khzText (r.facts.rate)) + " kHz, " + channelsText (r.facts.channels);
+}
+
+// What the new file is where it can't be what was asked for (FLAC holds no 32 bit float, MP3 no 96 kHz and no surround)
+juce::String differences (const Row& r, const Settings& s)
+{
+    if (r.facts.rate == 0)
+        return {};
+    const auto shape = shapeOf (r.facts, s);
+    juce::String text;
+    if (s.bits == 0 && shape.bits > 0 && r.facts.bits > 0 && (shape.bits < r.facts.bits || shape.floating != r.facts.floating))
+        text << ", " << bitsText (shape);
+    if (shape.rate != (s.rate > 0 ? s.rate : r.facts.rate))
+        text << ", " << juce::String (exportnaming::khzText (shape.rate)) << " kHz";
+    if (shape.channels != (s.channels > 0 ? s.channels : r.facts.channels))
+        text << ", " << channelsText (shape.channels);
+    return text;
+}
+
+// Finds the audio files of what was dropped or chosen and reads their headers, on a thread of its own (a sample folder on
+// a slow drive takes a while)
+class Finder
+{
+public:
+    ~Finder()
+    {
+        stop = true;
+        if (thread.joinable())
+            thread.join();
+    }
+    void add (const juce::Array<juce::File>& items, bool subfolders)
+    {
+        {
+            const std::lock_guard<std::mutex> lock (mutex);
+            for (const auto& i : items)
+                queue.push_back ({ i, subfolders });
+            if (busy || queue.empty())
+                return;
+            busy = true;
+        }
+        if (thread.joinable())
+            thread.join();
+        thread = std::thread ([this] { work(); });
+    }
+    bool working() const
+    {
+        const std::lock_guard<std::mutex> lock (mutex);
+        return busy;
+    }
+    std::vector<Row> take (int& leftOut)
+    {
+        const std::lock_guard<std::mutex> lock (mutex);
+        leftOut += std::exchange (others, 0);
+        return std::exchange (found, {});
+    }
+
+private:
+    void look (const juce::File& file, const juce::File& root)
+    {
+        Row r;
+        r.source = file;
+        r.root = root;
+        try
+        {
+            factsOf (file, r.facts);
+        }
+        catch (const std::exception&)
+        {
+            r.facts = {};
+        }
+        const std::lock_guard<std::mutex> lock (mutex);
+        found.push_back (std::move (r));
+    }
+    void work()
+    {
+        for (;;)
+        {
+            std::pair<juce::File, bool> item;
+            {
+                const std::lock_guard<std::mutex> lock (mutex);
+                if (stop || queue.empty())
+                {
+                    busy = false;
+                    return;
+                }
+                item = queue.front();
+                queue.erase (queue.begin());
+            }
+            const auto& [file, subfolders] = item;
+            if (! file.isDirectory())
+            {
+                if (SampleLibrary::isSampleFile (file) && file.existsAsFile())
+                    look (file, {});
+                else
+                {
+                    const std::lock_guard<std::mutex> lock (mutex);
+                    ++others;
+                }
+                continue;
+            }
+            juce::Array<juce::File> files;
+            for (const auto& entry : juce::RangedDirectoryIterator (file, subfolders, "*", juce::File::findFiles | juce::File::ignoreHiddenFiles, juce::File::FollowSymlinks::noCycles))
+            {
+                if (stop)
+                    break;
+                // ("._Kick.wav": what macOS keeps beside a file on other systems' drives, no sound in it)
+                if (const auto f = entry.getFile(); SampleLibrary::isSampleFile (f) && ! f.getFileName().startsWith ("._"))
+                    files.add (f);
+            }
+            std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b) { return a.getFullPathName().compareNatural (b.getFullPathName()) < 0; });
+            for (const auto& f : files)
+            {
+                if (stop)
+                    break;
+                look (f, file);
+            }
+        }
+    }
+    mutable std::mutex mutex;
+    std::vector<std::pair<juce::File, bool>> queue;
+    std::vector<Row> found;
+    int others = 0;
+    bool busy = false;
+    std::atomic<bool> stop { false };
+    std::thread thread;
+};
+
+class Panel;
+
+// The list, the choices and the work: they outlive the window while files are being converted
+class Session final : private juce::Timer
+{
+public:
+    explicit Session (AudioEngine* e) : engine (e)
+    {
+        settings = lastChoicesFile().existsAsFile() ? settingsFromText (lastChoicesFile().loadFileAsString().toStdString()) : Settings {};
+        settings = fitted (settings, aac::available());
+        presets = presetsFromText (presetsFile().loadFileAsString().toStdString());
+    }
+    ~Session() override { stopTimer(); }
+
+    void add (const juce::Array<juce::File>& items)
+    {
+        leftOut = 0;
+        finder.add (items, settings.subfolders);
+        startTimerHz (12);
+        update();
+    }
+    bool running() const { return batch != nullptr; }
+    static bool toDo (const Row& r) { return r.state == State::waiting || r.state == State::failed || r.state == State::cancelled; }
+
+    // Every file that isn't converted yet: new ones, and those that failed or were cancelled before
+    void start()
+    {
+        if (batch != nullptr || std::none_of (rows.begin(), rows.end(), toDo))
+            return;
+        for (auto& r : rows)
+            if (toDo (r))
+            {
+                r.state = State::waiting;
+                r.progress = 0.0f;
+                r.note.clear();
+            }
+        keepChoices();
+        leftOut = 0;
+        batch = std::make_unique<Batch> (rows, settings);
+        batch->start();
+        startTimerHz (12);
+        update();
+    }
+    void cancel()
+    {
+        if (batch != nullptr)
+            batch->cancel();
+        update();
+    }
+    void change (const Settings& s)
+    {
+        if (s == settings || batch != nullptr)
+            return;
+        auto place = s; // (the same but for where the files go: finished ones are finished)
+        place.besideSource = settings.besideSource;
+        place.folder = settings.folder;
+        place.keepFolders = settings.keepFolders;
+        place.taken = settings.taken;
+        place.subfolders = settings.subfolders;
+        const auto open = std::any_of (rows.begin(), rows.end(), [] (const Row& r) { return r.state != State::done; });
+        const auto onlySubfolders = [&] { auto t = settings; t.subfolders = s.subfolders; return t == s; }();
+        if (! onlySubfolders)
+            for (auto& r : rows)
+                if (r.state != State::done || ! (place == settings) || ! open)
+                {
+                    r.state = State::waiting;
+                    r.note.clear();
+                }
+        settings = s;
+        tell();
+    }
+    void remove (const juce::SparseSet<int>& which)
+    {
+        if (batch != nullptr)
+            return;
+        std::vector<Row> kept;
+        for (std::size_t i = 0; i < rows.size(); ++i)
+            if (! which.contains ((int) i))
+                kept.push_back (std::move (rows[i]));
+        rows = std::move (kept);
+        paths.clear();
+        for (const auto& r : rows)
+            paths.insert (r.source.getFullPathName());
+        leftOut = 0;
+        tell();
+    }
+    void keepChoices() const { safewrite::replaceWithText (lastChoicesFile(), lynx::utf8text::toJuce (toText (settings))); }
+    void setPresets (std::vector<Preset> list)
+    {
+        presets = std::move (list);
+        safewrite::replaceWithText (presetsFile(), lynx::utf8text::toJuce (presetsToText (presets)));
+    }
+    bool update(); // true while there is something to wait for
+    void tell();
+
+    AudioEngine* engine;
+    std::vector<Row> rows;
+    Settings settings;
+    std::vector<Preset> presets;
+    int leftOut = 0; // files dropped last that are not audio
+    juce::Component::SafePointer<juce::Component> panel;
+    bool looking() const { return finder.working(); }
+
+private:
+    void timerCallback() override
+    {
+        if (! update())
+            stopTimer();
+    }
+    void notifyDone() const;
+    std::set<juce::String> paths; // of the rows
+    Finder finder;
+    std::unique_ptr<Batch> batch;
+    std::uint64_t seen = 0;
+};
+std::unique_ptr<Session>& session()
+{
+    static std::unique_ptr<Session> s;
+    return s;
+}
+
+// One of several choices that exclude each other: a round mark
+class Choice final : public juce::ToggleButton
+{
+public:
+    void paintButton (juce::Graphics& g, bool over, bool) override
+    {
+        const auto alpha = isEnabled() ? 1.0f : 0.45f;
+        const auto ring = juce::Rectangle<float> (4.0f, (float) getHeight() / 2.0f - 7.0f, 14.0f, 14.0f);
+        g.setColour (theme::colour::bg0.withMultipliedAlpha (alpha));
+        g.fillEllipse (ring);
+        g.setColour ((over || getToggleState() ? theme::colour::textSecondary : theme::colour::borderStrong).withMultipliedAlpha (alpha));
+        g.drawEllipse (ring.reduced (0.6f), 1.2f);
+        if (getToggleState())
+        {
+            g.setColour (theme::colour::accent.withMultipliedAlpha (alpha));
+            g.fillEllipse (ring.reduced (3.6f));
+        }
+        if (hasKeyboardFocus (false))
+        {
+            g.setColour (theme::colour::accent.withMultipliedAlpha (0.6f));
+            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 3.0f, 1.0f);
+        }
+        g.setColour (theme::colour::textPrimary.withMultipliedAlpha (alpha));
+        g.setFont (bodyFont());
+        g.drawText (getButtonText(), getLocalBounds().withTrimmedLeft (26), juce::Justification::centredLeft, true);
+    }
+};
 
 class Panel final : public juce::Component,
                     public juce::FileDragAndDropTarget,
+                    public ui::BrowserFileDropTarget, // (LYNX's own Browser drags in the same way)
                     private juce::ListBoxModel
 {
 public:
-    Panel()
+    explicit Panel (Session* s) : work (s)
     {
         setComponentID ("convert.panel");
         auto button = [this] (juce::TextButton& b, const juce::String& text, const juce::String& tip, const char* id) {
@@ -88,13 +391,14 @@ public:
         combo (takenLabel, tr ("Name taken"), taken, { tr ("Add a number"), tr ("Skip the file") }, tr ("What to do when a file with the new name is there already. LYNX SHARE never replaces it"), "taken");
         combo (levelLabel, tr ("Level"), level, {}, tr ("Raises or lowers each file as a whole"), "level");
         level.addItem (tr ("Unchanged"), 1);
-        level.addItem (tr ("Peak at {0} dB", { "0" }), 2);
-        level.addItem (tr ("Peak at {0} dB", { "-1" }), 3);
-        level.addItem (tr ("Peak at {0} dB", { "-3" }), 4);
-        for (const auto l : { -14, -16, -23 })
-            level.addItem (tr ("Loudness {0} LUFS", { juce::String (l) }), 5 + (l == -14 ? 0 : l == -16 ? 1 : 2));
-        combo (silenceLabel, tr ("Silence at the ends"), silence, { tr ("Keep"), tr ("Cut below {0} dB", { "-80" }), tr ("Cut below {0} dB", { "-60" }), tr ("Cut below {0} dB", { "-40" }) }, {}, "silence");
-        combo (fadeLabel, tr ("Fade in and out"), fade, { tr ("Off"), "5 ms", "20 ms", "100 ms", "1 s", "3 s" }, {}, "fade");
+        for (std::size_t i = 0; i < std::size (levels); ++i)
+            level.addItem (levels[i].first == Level::peak ? tr ("Peak at {0} dB", { juce::String (levels[i].second) }) : tr ("Loudness {0} LUFS", { juce::String (levels[i].second) }), 2 + (int) i);
+        combo (silenceLabel, tr ("Silence at the ends"), silence, { tr ("Keep") }, {}, "silence");
+        for (std::size_t i = 0; i < std::size (trims); ++i)
+            silence.addItem (tr ("Cut below {0} dB", { juce::String (trims[i]) }), 2 + (int) i);
+        combo (fadeLabel, tr ("Fade in and out"), fade, { tr ("Off") }, {}, "fade");
+        for (std::size_t i = 0; i < std::size (fades); ++i)
+            fade.addItem (fades[i] < 1000 ? juce::String (fades[i]) + " ms" : juce::String (fades[i] / 1000) + " s", 2 + (int) i);
 
         settingsui::styleLabel (nameLabel, tr ("File name"));
         nameLabel.setBorderSize ({ 1, 0, 1, 5 });
@@ -104,7 +408,10 @@ public:
             settingsui::styleEditor (*e);
             addAndMakeVisible (*e);
         }
-        name.setTooltip (tr ("The new file's name. $name is the source file's name; a right-click lists the other wildcards"));
+        name.setComponentID ("convert.name");
+        folder.setComponentID ("convert.folder");
+        name.setTooltip (tr ("The new file's name. $name is the source file's name; the ... button lists the other wildcards"));
+        button (wildcards, "...", tr ("Insert a wildcard at the cursor"), "wildcards");
         for (auto* l : { &formatTitle, &placeTitle, &soundTitle })
         {
             l->setFont (theme::font (theme::type::body, true));
@@ -127,6 +434,42 @@ public:
         list.setComponentID ("convert.list");
         addAndMakeVisible (list);
         setSize (920, 660);
+        connect();
+    }
+    ~Panel() override
+    {
+        if (playing && work != nullptr && work->engine != nullptr)
+            work->engine->previewFile ({});
+        if (work != nullptr)
+        {
+            work->panel = nullptr;
+            work->keepChoices();
+            if (! work->running() && session().get() == work) // (a list that is done with goes with its window)
+                juce::MessageManager::callAsync ([w = work] {
+                    if (session().get() == w && ! w->running() && w->panel == nullptr)
+                        session().reset();
+                });
+        }
+    }
+
+    // the session's list and choices as they are now; `choicesToo`: not only the rows' progress
+    void showSession (bool choicesToo)
+    {
+        const auto before = rows.size();
+        rows = work->rows;
+        const auto wasRunning = std::exchange (running, work->running());
+        if (choicesToo || wasRunning != running)
+        {
+            settings = work->settings;
+            refresh();
+            resized();
+        }
+        else
+            refreshState();
+        if (rows.size() != before)
+            list.updateContent();
+        list.repaint();
+        repaint();
     }
 
     void show (std::vector<Row> r, const Settings& s, bool isRunning)
@@ -266,7 +609,13 @@ public:
         }
         keepFolders.setBounds (line (b).withTrimmedLeft (22));
         const auto wb = theme::labelColumnWidth ({ &nameLabel, &takenLabel }, 84, width / 2);
-        rowOf (b, nameLabel, name, wb);
+        {
+            auto l = line (b);
+            nameLabel.setBounds (l.removeFromLeft (wb));
+            wildcards.setBounds (l.removeFromRight (30));
+            l.removeFromRight (4);
+            name.setBounds (l);
+        }
         rowOf (b, takenLabel, taken, wb);
 
         soundTitle.setBounds (line (c));
@@ -295,10 +644,299 @@ public:
     bool isInterestedInFileDrag (const juce::StringArray&) override { return ! running; }
     void fileDragEnter (const juce::StringArray&, int, int) override { setDropping (true); }
     void fileDragExit (const juce::StringArray&) override { setDropping (false); }
-    void filesDropped (const juce::StringArray&, int, int) override { setDropping (false); }
+    void filesDropped (const juce::StringArray& paths, int, int) override
+    {
+        setDropping (false);
+        juce::Array<juce::File> files;
+        for (const auto& p : paths)
+            files.add (juce::File (p));
+        if (work != nullptr && ! running)
+            work->add (files);
+    }
+    void startNow() { startWork(); }
 
 private:
     static constexpr int rowHeight = 24, rowStep = 29;
+    static constexpr std::pair<Level, int> levels[] { { Level::peak, 0 }, { Level::peak, -1 }, { Level::peak, -3 }, { Level::loudness, -14 }, { Level::loudness, -16 }, { Level::loudness, -23 } };
+    static constexpr int trims[] { -80, -60, -40 }, fades[] { 5, 20, 100, 1000, 3000 };
+
+    // --- what the controls do ----------------------------------------------------------------------------------------
+    void connect()
+    {
+        addFiles.onClick = [this] { choose (true); };
+        addFolder.onClick = [this] { choose (false); };
+        remove.onClick = [this] { removeSelected(); };
+        clear.onClick = [this] {
+            juce::SparseSet<int> all;
+            all.addRange ({ 0, (int) rows.size() });
+            if (work != nullptr)
+                work->remove (all);
+            list.deselectAllRows();
+        };
+        for (auto* b : { &format, &quality, &rate, &channels, &dither, &taken, &level, &silence, &fade })
+            b->onChange = [this] { readControls(); };
+        for (juce::ToggleButton* t : { &subfolders, (juce::ToggleButton*) &beside, (juce::ToggleButton*) &inFolder, &keepFolders, &details })
+            t->onClick = [this] { readControls(); };
+        for (auto* e : { &name, &folder })
+            e->onTextChange = [this] { readControls(); };
+        presets.onChange = [this] {
+            if (const auto i = presets.getSelectedId() - 1; work != nullptr && i >= 0 && i < (int) work->presets.size())
+            {
+                chosenPreset = work->presets[(std::size_t) i].name;
+                work->change (fitted (work->presets[(std::size_t) i].settings, aac::available()));
+                refreshState();
+            }
+        };
+        savePreset.onClick = [this] { askPresetName(); };
+        deletePreset.onClick = [this] {
+            if (work == nullptr || chosenPreset.empty())
+                return;
+            work->setPresets (withoutPreset (work->presets, std::exchange (chosenPreset, {})));
+            refresh();
+        };
+        chooseFolder.onClick = [this] { chooseTarget (false); };
+        wildcards.onClick = [this] { showWildcards(); };
+        go.onClick = [this] { startWork(); };
+        cancel.onClick = [this] {
+            if (work != nullptr)
+                work->cancel();
+        };
+        openFolder.onClick = [this] {
+            for (const auto& r : rows)
+                if (r.state == State::done)
+                {
+                    r.written.revealToUser();
+                    return;
+                }
+        };
+    }
+    void readControls()
+    {
+        using F = exportopts::Format;
+        auto s = settings;
+        auto& o = s.out;
+        const auto oldFormat = o.format;
+        o.format = (F) (format.getSelectedId() - 1);
+        const auto q = quality.getSelectedId();
+        const auto pcm = [] (F f) { return f == F::wav || f == F::flac || f == F::aiff; };
+        if (oldFormat == o.format && q > 0) // (another format brings its own list of qualities)
+        {
+            if (pcm (o.format))
+                s.bits = q == 1 ? 0 : q;
+            else if (o.format == F::mp3)
+            {
+                o.mp3Vbr = q >= 1000 ? q - 1000 : -1;
+                if (q < 1000)
+                    o.mp3Kbps = q;
+            }
+            else
+                (o.format == F::ogg ? o.oggKbps : o.aacKbps) = q;
+        }
+        const auto r = rate.getSelectedId();
+        s.rate = r <= 1 ? 0 : (int) exportopts::sampleRates()[(std::size_t) r - 2];
+        s.channels = channels.getSelectedId() - 1;
+        o.dither = (exportopts::DitherMode) (dither.getSelectedId() - 1);
+        s.besideSource = beside.getToggleState();
+        s.folder = folder.getText().trimStart().toStdString();
+        s.keepFolders = keepFolders.getToggleState();
+        s.subfolders = subfolders.getToggleState();
+        s.name = name.getText().toStdString();
+        s.taken = taken.getSelectedId() == 2 ? Taken::skip : Taken::number;
+        // (a preset's or an older file's own value without an entry here stays until another one is chosen)
+        if (const auto i = level.getSelectedId(); i == 1)
+            s.level = Level::off;
+        else if (i > 1)
+        {
+            s.level = levels[i - 2].first;
+            s.levelDb = levels[i - 2].second;
+        }
+        if (const auto i = silence.getSelectedId(); i > 0)
+            s.trimDb = i == 1 ? 0.0 : trims[i - 2];
+        if (const auto i = fade.getSelectedId(); i > 0)
+            s.fadeMs = i == 1 ? 0.0 : fades[i - 2];
+        s.details = details.getToggleState();
+        const auto typed = s.name;
+        s = fitted (s, aac::available());
+        if (s == settings)
+            return;
+        settings = s;
+        if (work == nullptr)
+            refresh();
+        else
+            work->change (s);
+        if (typed.empty()) // (an emptied field stays empty while a name is typed; it counts as $name)
+            name.setText ({}, false);
+    }
+    void choose (bool files)
+    {
+        chooser = ui::makeFileChooser (files ? tr ("Choose audio files") : tr ("Choose a folder with audio files"), lastPlace(), files ? library.wildcard() : juce::String());
+        const auto flags = juce::FileBrowserComponent::openMode
+                           | (files ? juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems : juce::FileBrowserComponent::canSelectDirectories);
+        ui::launchChooser (chooser, flags, [safe = juce::Component::SafePointer<Panel> (this)] (const juce::FileChooser& c) {
+            if (safe != nullptr && safe->work != nullptr && ! c.getResults().isEmpty())
+                safe->work->add (c.getResults());
+        });
+    }
+    juce::File lastPlace() const { return rows.empty() ? juce::File::getSpecialLocation (juce::File::userMusicDirectory) : rows.back().source.getParentDirectory(); }
+    void chooseTarget (bool thenStart)
+    {
+        const auto typed = lynx::utf8text::toJuce (settings.folder);
+        const auto from = juce::File::isAbsolutePath (typed) && juce::File (typed).isDirectory() ? juce::File (typed) : lastPlace();
+        chooser = ui::makeFileChooser (tr ("Choose the folder for the new files"), from);
+        ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                           [safe = juce::Component::SafePointer<Panel> (this), thenStart] (const juce::FileChooser& c) {
+                               if (safe == nullptr || c.getResult() == juce::File())
+                                   return;
+                               safe->folder.setText (c.getResult().getFullPathName(), false);
+                               safe->readControls();
+                               if (thenStart)
+                                   safe->startWork();
+                           });
+    }
+    void startWork()
+    {
+        if (work == nullptr || running)
+            return;
+        if (! settings.besideSource && ! juce::File::isAbsolutePath (lynx::utf8text::toJuce (settings.folder)))
+        {
+            chooseTarget (true); // (no folder yet: asked for now)
+            return;
+        }
+        work->start();
+    }
+    void removeSelected()
+    {
+        if (work == nullptr || running)
+            return;
+        const auto which = list.getSelectedRows();
+        list.deselectAllRows();
+        work->remove (which);
+    }
+    void askPresetName()
+    {
+        auto* w = new juce::AlertWindow (tr ("Save preset"), tr ("A name for these choices (an existing name is replaced)"), juce::MessageBoxIconType::NoIcon);
+        w->addTextEditor ("name", lynx::utf8text::toJuce (chosenPreset));
+        w->addButton (tr ("Save"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+        w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        w->enterModalState (true, juce::ModalCallbackFunction::create ([w, safe = juce::Component::SafePointer<Panel> (this)] (int result) {
+                                if (result == 1 && safe != nullptr)
+                                    safe->keepPreset (w->getTextEditorContents ("name").toStdString());
+                            }),
+                            true);
+    }
+
+public:
+    void keepPreset (const std::string& typed)
+    {
+        const auto kept = exportopts::cleanPresetName (typed);
+        if (kept.empty() || work == nullptr)
+            return;
+        work->setPresets (withPreset (work->presets, { kept, settings }));
+        chosenPreset = kept;
+        refresh();
+    }
+
+private:
+    // the words the name understands: the converter's own, then the Export window's that don't need a project
+    static std::vector<exportnaming::Wildcard> wildcardList()
+    {
+        std::vector<exportnaming::Wildcard> all (std::begin (ownWildcards), std::end (ownWildcards));
+        for (const auto& w : exportnaming::wildcards)
+            if (const auto& no = projectWildcards(); std::find (no.begin(), no.end(), w.token) == no.end())
+                all.push_back (w);
+        return all;
+    }
+    void showWildcards()
+    {
+        juce::PopupMenu menu;
+        menu.addSectionHeader (tr ("Wildcards"));
+        for (const auto& w : wildcardList())
+        {
+            const auto token = juce::String (std::string (w.token));
+            menu.addItem (token + "   " + tr (juce::String (std::string (w.meaning))), [safe = juce::Component::SafePointer<Panel> (this), token] {
+                if (safe == nullptr)
+                    return;
+                safe->name.insertTextAtCaret (token);
+                safe->readControls();
+            });
+        }
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&wildcards));
+    }
+
+    // --- the list's clicks: a finished file plays, as a click on a sample in the Browser does
+    void listBoxItemClicked (int row, const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            rowMenu (row);
+        else if (! e.mods.isAnyModifierKeyDown())
+            play (row);
+    }
+    void backgroundClicked (const juce::MouseEvent&) override { list.deselectAllRows(); }
+    void returnKeyPressed (int row) override { play (row); }
+    void deleteKeyPressed (int) override { removeSelected(); }
+    void selectedRowsChanged (int) override { refreshState(); }
+    bool play (int row)
+    {
+        if (row < 0 || row >= (int) rows.size() || rows[(std::size_t) row].state != State::done || work == nullptr || work->engine == nullptr)
+            return false;
+        work->engine->previewFile (rows[(std::size_t) row].written, 0.0, work->engine->isFullSamplePreview());
+        playing = true;
+        return true;
+    }
+    void rowMenu (int row)
+    {
+        if (row < 0 || row >= (int) rows.size())
+            return;
+        const auto r = rows[(std::size_t) row];
+        const auto done = r.state == State::done;
+        juce::PopupMenu menu;
+        menu.addSectionHeader (done ? r.target : r.source.getFileName());
+        const juce::Component::SafePointer<Panel> safe (this);
+        menu.addItem (tr ("Play"), done, false, [safe, row] {
+            if (safe != nullptr)
+                safe->play (row);
+        });
+        menu.addItem (tr ("Show in folder"), done, false, [f = r.written] { f.revealToUser(); });
+        menu.addItem (tr ("Show the source file"), [f = r.source] { f.revealToUser(); });
+        menu.addSeparator();
+        menu.addItem (tr ("Remove from the list"), ! running, false, [safe] {
+            if (safe != nullptr)
+                safe->removeSelected();
+        });
+        menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+    }
+    juce::String getNameForRow (int row) override
+    {
+        if (row < 0 || row >= (int) rows.size())
+            return {};
+        const auto& r = rows[(std::size_t) row];
+        return r.source.getFileName() + ", " + stateText (r, row);
+    }
+    juce::String getTooltipForRow (int row) override
+    {
+        if (row < 0 || row >= (int) rows.size())
+            return {};
+        const auto& r = rows[(std::size_t) row];
+        return r.source.getFullPathName() + "\n" + (r.state == State::done ? r.written.getFullPathName() + (r.note.isNotEmpty() ? "\n" + tr (r.note) : juce::String()) : stateText (r, row));
+    }
+    juce::String stateText (const Row& r, int index) const
+    {
+        switch (r.state)
+        {
+            case State::waiting: return newFileText (r, index);
+            case State::running: return juce::String (juce::roundToInt (r.progress * 100.0f)) + " %";
+            case State::done: return r.target + differences (r, settings) + (r.note.isNotEmpty() ? "  (" + tr (r.note) + ")" : juce::String());
+            case State::cancelled: return tr ("Cancelled");
+            case State::skipped:
+            case State::failed: break;
+        }
+        return tr (r.note);
+    }
+    // a waiting file's new name, with what the format makes of it
+    juce::String newFileText (const Row& r, int index) const
+    {
+        return plannedFile (r, index, (int) rows.size(), settings, juce::Time::getCurrentTime()).getFileName() + differences (r, settings);
+    }
 
     void setDropping (bool on)
     {
@@ -362,25 +1000,66 @@ private:
         subfolders.setToggleState (settings.subfolders, quiet);
         name.setText (lynx::utf8text::toJuce (settings.name), false);
         taken.setSelectedId ((int) settings.taken + 1, quiet);
-        level.setSelectedId (1, quiet);
-        silence.setSelectedId (1, quiet);
-        fade.setSelectedId (1, quiet);
+        const auto pick = [quiet] (juce::ComboBox& box, bool off, auto&& list_, auto&& same) {
+            auto id = off ? 1 : 0;
+            for (std::size_t i = 0; ! off && i < std::size (list_); ++i)
+                if (same (list_[i]))
+                    id = 2 + (int) i;
+            box.setSelectedId (id, quiet);
+        };
+        pick (level, settings.level == Level::off, levels, [this] (const auto& l) { return l.first == settings.level && std::abs (l.second - settings.levelDb) < 0.01; });
+        pick (silence, ! (settings.trimDb < 0.0), trims, [this] (int t) { return std::abs (t - settings.trimDb) < 0.01; });
+        pick (fade, ! (settings.fadeMs > 0.0), fades, [this] (int f) { return std::abs (f - settings.fadeMs) < 0.01; });
+        level.setTextWhenNothingSelected (settings.level == Level::loudness ? tr ("Loudness {0} LUFS", { juce::String (settings.levelDb) }) : tr ("Peak at {0} dB", { juce::String (settings.levelDb) }));
+        silence.setTextWhenNothingSelected (tr ("Cut below {0} dB", { juce::String (settings.trimDb) }));
+        fade.setTextWhenNothingSelected (juce::String (settings.fadeMs) + " ms");
         details.setToggleState (settings.details, quiet);
 
-        const auto any = ! rows.empty(), finishedAll = over();
+        presets.clear (quiet);
+        auto chosen = 0;
+        if (work != nullptr)
+            for (std::size_t i = 0; i < work->presets.size(); ++i)
+            {
+                presets.addItem (lynx::utf8text::toJuce (work->presets[i].name), (int) i + 1);
+                if (work->presets[i].name == chosenPreset && fitted (work->presets[i].settings, aac::available()) == settings) // (other choices since: none is chosen)
+                    chosen = (int) i + 1;
+            }
+        presets.setSelectedId (chosen, quiet);
+
         if (running) // (the choices were taken when the work began)
             for (juce::Component* c : { (juce::Component*) &format, (juce::Component*) &quality, (juce::Component*) &rate, (juce::Component*) &channels, (juce::Component*) &dither, (juce::Component*) &beside,
                                         (juce::Component*) &inFolder, (juce::Component*) &folder, (juce::Component*) &chooseFolder, (juce::Component*) &keepFolders, (juce::Component*) &name,
                                         (juce::Component*) &taken, (juce::Component*) &level, (juce::Component*) &silence, (juce::Component*) &fade, (juce::Component*) &details })
                 c->setEnabled (false);
+        else
+            for (juce::Component* c : { (juce::Component*) &format, (juce::Component*) &quality, (juce::Component*) &rate, (juce::Component*) &channels, (juce::Component*) &beside, (juce::Component*) &inFolder,
+                                        (juce::Component*) &name, (juce::Component*) &taken, (juce::Component*) &level, (juce::Component*) &silence, (juce::Component*) &fade, (juce::Component*) &details })
+                c->setEnabled (true);
+        wildcards.setEnabled (! running);
+        for (auto* e : { &name, &folder }) // (a text field shows no difference by itself)
+        {
+            e->applyColourToAllText (e->isEnabled() ? theme::colour::textPrimary : theme::colour::textDisabled);
+            e->setColour (juce::TextEditor::textColourId, e->isEnabled() ? theme::colour::textPrimary : theme::colour::textDisabled);
+        }
+        refreshState();
+    }
+
+    // the buttons and the line at the foot: what changes while files are converted
+    void refreshState()
+    {
+        const auto quiet = juce::dontSendNotification;
+        const auto any = ! rows.empty(), finishedAll = over();
+        const auto open = (int) std::count_if (rows.begin(), rows.end(), Session::toDo);
+        const auto done = (int) std::count_if (rows.begin(), rows.end(), [] (const Row& r) { return r.state == State::done; });
         for (juce::Component* c : { (juce::Component*) &addFiles, (juce::Component*) &addFolder, (juce::Component*) &subfolders, (juce::Component*) &presets, (juce::Component*) &savePreset })
             c->setEnabled (! running);
         clear.setEnabled (any && ! running);
         remove.setEnabled (any && ! running && list.getNumSelectedRows() > 0);
-        deletePreset.setEnabled (false);
+        deletePreset.setEnabled (! running && presets.getSelectedId() > 0);
         cancel.setVisible (running);
-        openFolder.setVisible (finishedAll);
-        go.setEnabled (any && ! running && ! finishedAll);
+        openFolder.setVisible (! running && done > 0);
+        go.setEnabled (! running && open > 0);
+        go.setTooltip (finishedAll && open > 0 ? tr ("Tries the files again that were not converted") : juce::String());
         go.setColour (juce::TextButton::buttonColourId, theme::colour::accent);
         go.setColour (juce::TextButton::textColourOffId, theme::colour::onAccent);
 
@@ -390,15 +1069,22 @@ private:
             s = tr ("{0} of {1} files", { juce::String (finished()), juce::String ((int) rows.size()) });
             if (const auto bad = std::count_if (rows.begin(), rows.end(), [] (const Row& r) { return r.state == State::failed; }); bad > 0)
                 s << "  |  " << tr ("{0} not converted", { juce::String ((int) bad) });
+            if (finishedAll && open > 0)
+                s << "  |  " << tr ("Convert tries them again");
         }
         else if (any)
         {
             auto seconds = 0.0;
             for (const auto& r : rows)
-                seconds += r.seconds;
+                seconds += r.facts.seconds;
             s = tr ("{0} files", { juce::String ((int) rows.size()) }) + "  |  " + juce::String (exportopts::formatDuration (seconds));
         }
-        status.setText (s, quiet);
+        if (work != nullptr && work->looking())
+            s = tr ("Looking for audio files...") + (any ? "  |  " + s : juce::String());
+        else if (work != nullptr && work->leftOut > 0)
+            s << (any ? "  |  " : "") << tr ("{0} left out: not audio LYNX SHARE reads", { juce::String (work->leftOut) });
+        if (status.getText() != s)
+            status.setText (s, quiet);
     }
 
     // --- the list ----------------------------------------------------------------------------------------------------
@@ -427,7 +1113,7 @@ private:
         g.drawText (r.source.getFileName(), cell (0), juce::Justification::centredLeft, true);
         g.setColour (theme::colour::textSecondary);
         g.setFont (smallFont());
-        g.drawText (r.format, cell (1), juce::Justification::centredLeft, true);
+        g.drawText (describe (r), cell (1), juce::Justification::centredLeft, true);
 
         auto last = cell (2);
         g.setFont (bodyFont());
@@ -435,7 +1121,7 @@ private:
         {
             case State::waiting:
                 g.setColour (theme::colour::textSecondary);
-                g.drawText (r.target, last, juce::Justification::centredLeft, true);
+                g.drawText (newFileText (r, index), last, juce::Justification::centredLeft, true);
                 break;
             case State::running:
             {
@@ -459,7 +1145,7 @@ private:
                 g.setColour (theme::colour::ledOn);
                 g.strokePath (tick, juce::PathStrokeType (1.8f));
                 g.setColour (theme::colour::textPrimary);
-                g.drawText (r.target + (r.note.isNotEmpty() ? "  (" + r.note + ")" : juce::String()), last, juce::Justification::centredLeft, true);
+                g.drawText (stateText (r, index), last, juce::Justification::centredLeft, true);
                 break;
             }
             case State::cancelled:
@@ -472,32 +1158,128 @@ private:
                 g.setFont (theme::font (theme::type::body, true));
                 g.drawText ("!", last.removeFromLeft (18).withTrimmedRight (8), juce::Justification::centred);
                 g.setFont (bodyFont());
-                g.drawText (r.note, last, juce::Justification::centredLeft, true);
+                g.drawText (sentence (tr (r.note)), last, juce::Justification::centredLeft, true);
                 break;
         }
     }
 
+    Session* work = nullptr; // (outlives the panel; none in the pictures)
     std::vector<Row> rows;
     Settings settings;
-    bool running = false, dropping = false;
+    std::string chosenPreset;
+    bool running = false, dropping = false, playing = false;
+    SampleLibrary library; // (its file types)
+    std::shared_ptr<juce::FileChooser> chooser;
     juce::Rectangle<int> head, bar;
     std::vector<int> dividers;
     int dividerTop = 0, dividerBottom = 0, footerTop = 0;
 
-    juce::TextButton addFiles, addFolder, remove, clear, savePreset, deletePreset, chooseFolder, go, cancel, openFolder;
-    juce::ToggleButton subfolders, beside, inFolder, keepFolders, details;
+    juce::TextButton addFiles, addFolder, remove, clear, savePreset, deletePreset, chooseFolder, wildcards, go, cancel, openFolder;
+    juce::ToggleButton subfolders, keepFolders, details;
+    Choice beside, inFolder;
     juce::Label presetLabel, formatLabel, qualityLabel, rateLabel, channelsLabel, ditherLabel, nameLabel, takenLabel, levelLabel, silenceLabel, fadeLabel;
     juce::Label formatTitle, placeTitle, soundTitle, status;
     juce::ComboBox presets, format, quality, rate, channels, dither, taken, level, silence, fade;
     juce::TextEditor name, folder;
     juce::ListBox list;
 };
+
+void Session::tell()
+{
+    if (auto* p = dynamic_cast<Panel*> (panel.getComponent()))
+        p->showSession (true);
+}
+
+bool Session::update()
+{
+    auto changed = false;
+    const auto searching = finder.working(); // (asked first: what it finds after this is taken next time)
+    auto left = 0;
+    for (auto& r : finder.take (left))
+        if (paths.insert (r.source.getFullPathName()).second)
+        {
+            rows.push_back (std::move (r));
+            changed = true;
+        }
+    leftOut += left;
+    if (batch != nullptr)
+    {
+        const auto over = ! batch->running();
+        if (const auto now = batch->changes(); now != seen || over)
+        {
+            seen = now;
+            // (files that were found meanwhile stay at the end)
+            auto work = batch->rows();
+            std::move (work.begin(), work.end(), rows.begin());
+            changed = true;
+        }
+        if (over)
+        {
+            batch.reset();
+            if (panel == nullptr || ! panel->isShowing())
+                notifyDone();
+        }
+    }
+    if (auto* p = dynamic_cast<Panel*> (panel.getComponent()); p != nullptr && (changed || left > 0 || ! searching))
+        p->showSession (false);
+    return searching || batch != nullptr;
+}
+
+void Session::notifyDone() const
+{
+    const auto count = [this] (State s) { return (int) std::count_if (rows.begin(), rows.end(), [s] (const Row& r) { return r.state == s; }); };
+    const auto done = count (State::done), bad = count (State::failed);
+    ui::Notice n;
+    n.kind = bad > 0 ? ui::Notice::Kind::problem : ui::Notice::Kind::done;
+    n.id = "convert.done";
+    n.text = tr ("{0} of {1} files converted", { juce::String (done), juce::String ((int) rows.size()) });
+    if (bad > 0)
+        n.detail = tr ("{0} not converted", { juce::String (bad) });
+    n.actionText = tr ("Show the list");
+    n.action = [] {
+        if (auto* s = session().get(); s != nullptr && s->engine != nullptr)
+            open (*s->engine);
+    };
+    ui::notify (std::move (n));
+}
 } // namespace
 
 std::unique_ptr<juce::Component> makeForShot (const std::vector<Row>& rows, const Settings& settings, bool running)
 {
-    auto panel = std::make_unique<Panel>();
+    auto panel = std::make_unique<Panel> (nullptr);
     panel->show (rows, settings, running);
     return panel;
 }
+
+std::unique_ptr<juce::Component> makePanel (AudioEngine* engine)
+{
+    if (session() == nullptr)
+        session() = std::make_unique<Session> (engine);
+    session()->engine = engine;
+    auto panel = std::make_unique<Panel> (session().get());
+    session()->panel = panel.get();
+    panel->showSession (true);
+    return panel;
+}
+
+void open (AudioEngine& engine, const juce::Array<juce::File>& items)
+{
+    if (auto* w = findToolWindow (windowKey); w != nullptr && session() != nullptr && session()->panel != nullptr)
+        w->toFront (true);
+    else
+    {
+        auto panel = makePanel (&engine);
+        auto* content = panel.get();
+        if (auto* window = openToolWindow (std::move (panel), tr ("Convert audio files"), windowKey, true)) // (never smaller than its choices need)
+            window->setResizeLimits (920 + window->getWidth() - content->getWidth(), 520 + window->getHeight() - content->getHeight(), 8192, 8192);
+    }
+    if (! items.isEmpty() && ! session()->running())
+        session()->add (items);
+}
+
+void shutdown() { session().reset(); }
+
+bool updateForCheck() { return session() != nullptr && session()->update(); }
+std::vector<Row> rowsForCheck() { return session() != nullptr ? session()->rows : std::vector<Row>(); }
+Settings settingsForCheck() { return session() != nullptr ? session()->settings : Settings(); }
 } // namespace lynx::convertui

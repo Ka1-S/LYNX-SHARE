@@ -28,12 +28,19 @@ enum class State
     cancelled
 };
 
+// What a file is, read from its header
+struct Facts
+{
+    int rate = 0, channels = 0, bits = 0; // bits 0: a compressed format, whose samples have no depth of their own
+    bool floating = false;
+    double seconds = 0.0; // 0: not known without reading all of it
+};
+
 struct Row
 {
     juce::File source;
     juce::File root;     // the folder it was added with (its subfolders are kept below it), or nothing
-    juce::String format; // "WAV 24 bit, 48 kHz, stereo"
-    double seconds = 0.0;
+    Facts facts;         // (rate 0: not read, or not a file LYNX reads)
     State state = State::waiting;
     float progress = 0.0f; // running: 0..1
     juce::String target;   // the new file's name
@@ -41,14 +48,7 @@ struct Row
     juce::File written;    // done: the new file
 };
 
-// What a file is, read from its header: Row::format's text and its length (false: not a file LYNX reads)
-struct Facts
-{
-    int rate = 0, channels = 0, bits = 0; // bits 0: a compressed format without whole-number samples
-    bool floating = false;
-    double seconds = 0.0; // 0: not known without reading all of it
-};
-bool factsOf (const juce::File& file, Facts& facts);
+bool factsOf (const juce::File& file, Facts& facts); // false: not a file LYNX reads
 
 struct Control
 {
@@ -58,6 +58,9 @@ struct Control
 
 // What the new file of such a source is: its rate, its channels and its bits (0: MP3, Ogg Vorbis, M4A)
 Facts shapeOf (const Facts& source, const Settings& settings);
+
+// Where the new file of a row goes and what it is called while that name is free; `index` is its place in the list of `count`
+juce::File plannedFile (const Row& row, int index, int count, const Settings& settings, juce::Time now);
 
 // Converts one file. `nextTarget` gives the new file: asked once before the work, and again when another program has taken
 // that name meanwhile; no file = the name is taken and the choice is to skip. Any thread but the audio thread.

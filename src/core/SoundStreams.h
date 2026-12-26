@@ -32,6 +32,7 @@ public:
     int sampleRate = 0, channels = 0;
     int bits = 0;              // the file's own whole-number samples (WavPack 8..32); 0: decoded from a lossy format, or float
     bool floating = false;     // WavPack with float samples
+    int floatBits = 32; // floating: how wide the file's own samples are (32 or 64)
     std::int64_t frames = -1;  // the length the file states, for a progress bar; -1: not known
     std::uint64_t at = 0;      // how far into the file the reading is (bytes)
     bool damaged = false;      // something in the file could not be read and was left out, or it ends too early

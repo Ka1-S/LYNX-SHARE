@@ -6,39 +6,39 @@
         using namespace lynx;
         using convert::State;
         const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Drum recordings");
-        auto row = [&root] (const char* file, const char* format, double seconds, State state, float progress, const char* target, const juce::String& note = {}) {
+        using F = convert::Facts;
+        auto row = [&root] (const char* file, F facts, State state, float progress, const char* target, const juce::String& note = {}) {
             convert::Row r;
             r.source = root.getChildFile (juce::CharPointer_UTF8 (file));
             r.root = root;
-            r.format = juce::CharPointer_UTF8 (format);
-            r.seconds = seconds;
+            r.facts = facts;
             r.state = state;
             r.progress = progress;
             r.target = juce::CharPointer_UTF8 (target);
             r.note = note;
             return r;
         };
+        const F wav24 { 48000, 2, 24, false, 0.8 };
         std::vector<convert::Row> work {
-            row ("Kick 01.wav", "WAV, 24 bit, 48 kHz, stereo", 0.8, State::done, 1.0f, "Kick 01.flac"),
-            row ("Snare tight.wav", "WAV, 24 bit, 48 kHz, stereo", 0.6, State::done, 1.0f, "Snare tight (2).flac"),
-            row ("Room mics long take.aif", "AIFF, 24 bit, 96 kHz, stereo", 5421.0, State::running, 0.42f, "Room mics long take.flac"),
-            row ("\xe3\x82\xb7\xe3\x83\xb3\xe3\x83\x90\xe3\x83\xab.wav", "WAV, 32 bit float, 44.1 kHz, stereo", 3.2, State::running, 0.81f, "\xe3\x82\xb7\xe3\x83\xb3\xe3\x83\x90\xe3\x83\xab.flac"),
-            row ("Hat (broken download).wav", "WAV", 0.0, State::failed, 0.0f, "", tr ("The file is damaged or cut short")),
-            row ("Tom low.ogg", "Ogg Vorbis, 44.1 kHz, mono", 1.4, State::waiting, 0.0f, "Tom low.flac"),
-            row ("Overheads take with a very long descriptive file name, second microphone pair.mp3", "MP3, 320 kbps, 44.1 kHz, stereo", 212.0, State::waiting, 0.0f,
-                 "Overheads take with a very long descriptive file name, second microphone pair.flac"),
-            row ("Shaker.opus", "Opus, 48 kHz, stereo", 12.0, State::waiting, 0.0f, "Shaker.flac"),
+            row ("Kick 01.wav", wav24, State::done, 1.0f, "Kick 01.flac"),
+            row ("Snare tight.wav", wav24, State::done, 1.0f, "Snare tight (2).flac"),
+            row ("Room mics long take.aif", { 96000, 2, 24, false, 5421.0 }, State::running, 0.42f, ""),
+            row ("\xe3\x82\xb7\xe3\x83\xb3\xe3\x83\x90\xe3\x83\xab.wav", { 44100, 2, 32, true, 3.2 }, State::running, 0.81f, "\xe3\x82\xb7\xe3\x83\xb3\xe3\x83\x90\xe3\x83\xab.flac"),
+            row ("Hat (broken download).wav", {}, State::failed, 0.0f, "", "not an audio format LYNX reads"),
+            row ("Tom low.ogg", { 44100, 1, 0, false, 1.4 }, State::waiting, 0.0f, ""),
+            row ("Overheads take with a very long descriptive file name, second microphone pair.mp3", { 44100, 2, 0, false, 212.0 }, State::waiting, 0.0f, ""),
+            row ("Film mix.wav", { 48000, 6, 24, false, 64.0 }, State::waiting, 0.0f, "Film mix.flac"),
         };
         auto listed = work, over = work;
         for (auto& r : listed)
-        {
-            r.target = r.target.replace (".flac", ".mp3");
-            if (r.state != State::failed)
-                r.state = State::waiting;
-        }
+            r.state = State::waiting;
         for (auto& r : over)
             if (r.state != State::failed)
+            {
                 r.state = State::done;
+                if (r.target.isEmpty())
+                    r.target = r.source.getFileNameWithoutExtension() + ".flac";
+            }
         convert::Settings s;
         s.out.format = exportopts::Format::flac;
         auto mp3 = s;
@@ -51,7 +51,323 @@
         };
         shoot ("empty", {}, s, false);
         shoot ("list", listed, mp3, false);
+        shoot ("listflac", listed, s, false);
         shoot ("running", work, s, true);
         shoot ("done", over, s, false);
         quit();
+    }
+
+    // --round193ctest <report> runs this alone, --selftest too: the converter with real files in a folder of its own, driven
+    // through the window's own controls. Proofs with other programs' files and with full disks: HANDOFF 193c.
+    juce::String round193cCheck (juce::String& log)
+    {
+        juce::String result = "OK";
+        const std::function<void (const juce::String&, bool, const juce::String&)> check = [&] (const juce::String& what, bool ok, const juce::String& detail) {
+            log << (ok ? "ok   " : "FAIL ") << what << (detail.isNotEmpty() ? "  [" + detail + "]" : juce::String()) << "\n";
+            if (! ok && result == "OK")
+                result = "ERROR " + what;
+        };
+        const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lynx-round193c-" + juce::String (juce::Time::currentTimeMillis()));
+        // (the user's own choices and presets come back afterwards)
+        const auto choices = lynx::platform::settingsFile ("convert-settings.txt"), presets = lynx::platform::settingsFile ("convert-presets.txt");
+        const auto oldChoices = choices.loadFileAsString(), oldPresets = presets.loadFileAsString();
+        const auto hadChoices = choices.existsAsFile(), hadPresets = presets.existsAsFile();
+        lynx::convertui::shutdown();
+        choices.deleteFile();
+        presets.deleteFile();
+        round193cEngine (check, dir.getChildFile ("engine"));
+        round193cWindow (check, dir.getChildFile ("window"));
+        round193cPlaces (check, dir.getChildFile ("places"));
+        lynx::convertui::shutdown();
+        hadChoices ? (void) choices.replaceWithText (oldChoices) : (void) choices.deleteFile();
+        hadPresets ? (void) presets.replaceWithText (oldPresets) : (void) presets.deleteFile();
+        dir.deleteRecursively();
+        return result;
+    }
+
+    using Check193c = std::function<void (const juce::String&, bool, const juce::String&)>;
+
+    // a sound file with noise in it: `bits` 16 / 24 / 32 (float), its title "Title", its samples back in `samples`
+    static bool sound193c (const juce::File& file, int bits, int channels, int frames, juce::AudioBuffer<float>& samples, double rate = 48000.0)
+    {
+        samples.setSize (channels, frames);
+        juce::Random random (frames + bits);
+        const auto steps = bits == 32 ? 8388608 : 1 << (bits - 1);
+        for (int c = 0; c < channels; ++c)
+            for (int i = 0; i < frames; ++i)
+                samples.setSample (c, i, (float) (random.nextInt (steps) - steps / 2) / (float) steps);
+        file.getParentDirectory().createDirectory();
+        file.deleteFile();
+        std::unique_ptr<juce::FileOutputStream> out (file.createOutputStream());
+        if (out == nullptr)
+            return false;
+        std::unique_ptr<juce::AudioFormatWriter> writer (juce::WavAudioFormat().createWriterFor (out.get(), rate, (unsigned) channels, bits, {}, 0));
+        if (writer == nullptr)
+            return false;
+        out.release();
+        return writer->writeFromAudioSampleBuffer (samples, 0, frames);
+    }
+    static bool same193c (const juce::File& file, const juce::AudioBuffer<float>& samples, float within)
+    {
+        lynx::SampleLibrary library;
+        const auto reader = library.openEveryChannel (file);
+        if (reader == nullptr || (int) reader->numChannels != samples.getNumChannels() || std::abs (reader->lengthInSamples - samples.getNumSamples()) > (within > 0.0f ? 2400 : 0))
+            return false;
+        juce::AudioBuffer<float> back (samples.getNumChannels(), samples.getNumSamples());
+        back.clear();
+        if (! reader->read (&back, 0, samples.getNumSamples(), 0, true, true))
+            return false;
+        if (within > 0.0f) // (a lossy format: about as loud)
+            return std::abs (back.getRMSLevel (0, 0, back.getNumSamples()) - samples.getRMSLevel (0, 0, samples.getNumSamples())) < within;
+        for (int c = 0; c < samples.getNumChannels(); ++c)
+            for (int i = 0; i < samples.getNumSamples(); ++i)
+                if (back.getSample (c, i) != samples.getSample (c, i))
+                    return false;
+        return true;
+    }
+    static juce::MemoryBlock contents193c (const juce::File& f)
+    {
+        juce::MemoryBlock b;
+        f.loadFileAsData (b);
+        return b;
+    }
+    static int leftovers193c (const juce::File& dir) { return dir.getNumberOfChildFiles (juce::File::findFiles, "*.part") + dir.getNumberOfChildFiles (juce::File::findFiles, ".lynx-convert-*"); }
+
+    static void round193cEngine (const Check193c& check, const juce::File& dir)
+    {
+        using namespace lynx;
+        using namespace lynx::convert;
+        using F = exportopts::Format;
+        juce::AudioBuffer<float> samples, surround;
+        const auto wav = dir.getChildFile ("Kick.wav"), wide = dir.getChildFile ("Wide.wav");
+        check ("the inputs", sound193c (wav, 24, 2, 40000, samples) && sound193c (wide, 16, 6, 9000, surround), {});
+        const auto before = contents193c (wav);
+        std::atomic<bool> stop { false };
+        Control control;
+        control.cancel = &stop;
+        const auto out = dir.getChildFile ("out");
+        Settings s;
+        for (int f = 0; f < exportopts::formatCount; ++f)
+        {
+            s.out.format = (F) f;
+            if (s.out.format == F::aac && ! aac::available())
+                continue;
+            const auto name = juce::String (exportopts::formatName (s.out.format));
+            const auto lossless = s.out.format == F::wav || s.out.format == F::flac || s.out.format == F::aiff;
+            const auto file = out.getChildFile ("Kick" + juce::String (extensionOf (s)));
+            const auto r = convertFile (wav, [file] { return file; }, s, control);
+            check ("WAV to " + name + (lossless ? ": every sample" : ": as loud and as long"), r.state == State::done && r.written == file && same193c (file, samples, lossless ? 0.0f : 0.05f), r.note);
+            if (lossless) // (and back again)
+            {
+                auto w = s;
+                w.out.format = F::wav;
+                const auto again = out.getChildFile ("again " + name + ".wav");
+                const auto b = convertFile (file, [again] { return again; }, w, control);
+                check (name + " to WAV: every sample", b.state == State::done && same193c (again, samples, 0.0f), b.note);
+                const auto six = out.getChildFile ("Wide" + juce::String (extensionOf (s)));
+                const auto a = convertFile (wide, [six] { return six; }, s, control);
+                check ("5.1 to " + name + ": every sample", a.state == State::done && same193c (six, surround, 0.0f), a.note);
+            }
+        }
+        check ("the source file is untouched", contents193c (wav) == before, {});
+
+        // a name that is taken while the work runs: another one, and the file there stays
+        s.out.format = F::flac;
+        const auto mine = dir.getChildFile ("mine.flac"), next = dir.getChildFile ("next.flac");
+        mine.replaceWithText ("mine");
+        int asked = 0;
+        const auto taken = convertFile (wav, [&] { return ++asked == 1 ? mine : next; }, s, control);
+        check ("a taken name is never replaced", taken.state == State::done && taken.written == next && mine.loadFileAsString() == "mine" && asked == 2, juce::String (asked));
+
+        // cancelled in the middle: nothing stays
+        int asks = 0;
+        Control middle = control;
+        middle.progress = [&] (float) { stop = ++asks > 1; };
+        juce::AudioBuffer<float> longer;
+        const auto big = dir.getChildFile ("Long.wav"), never = dir.getChildFile ("Never.flac");
+        sound193c (big, 16, 2, 480000, longer);
+        const auto cancelled = convertFile (big, [never] { return never; }, s, middle);
+        check ("cancelled in the middle: no file, nothing left over", cancelled.state == State::cancelled && ! never.exists() && leftovers193c (dir) == 0, juce::String (asks));
+        stop = false;
+
+        // damaged and empty files say why; what can be read of a cut one is kept and marked
+        const auto empty = dir.getChildFile ("Empty.wav"), text = dir.getChildFile ("Text.mp3"), cut = dir.getChildFile ("Cut.wav");
+        empty.create();
+        text.replaceWithText ("this is no sound at all, only words");
+        juce::MemoryBlock bytes;
+        wav.loadFileAsData (bytes);
+        cut.replaceWithData (bytes.getData(), bytes.getSize() / 2);
+        const auto e = convertFile (empty, [never] { return never; }, s, control), t = convertFile (text, [never] { return never; }, s, control);
+        check ("an empty file and one without sound fail with a reason", e.state == State::failed && t.state == State::failed && e.note.isNotEmpty() && t.note.isNotEmpty() && ! never.exists(), e.note + " | " + t.note);
+        const auto half = dir.getChildFile ("Half.flac");
+        const auto c = convertFile (cut, [half] { return half; }, s, control);
+        check ("a cut file: what is there, and a note", c.state == State::done && half.existsAsFile() && c.note.isNotEmpty(), c.note);
+
+        // the choices for the sound
+        auto shaped = s;
+        shaped.level = Level::peak;
+        shaped.levelDb = -6.0;
+        shaped.channels = 1;
+        shaped.rate = 44100;
+        const auto quiet = dir.getChildFile ("Quiet.flac");
+        convertFile (wav, [quiet] { return quiet; }, shaped, control);
+        SampleLibrary library;
+        if (const auto reader = library.openEveryChannel (quiet))
+        {
+            juce::AudioBuffer<float> b (1, (int) reader->lengthInSamples);
+            reader->read (&b, 0, b.getNumSamples(), 0, true, false);
+            const auto peak = juce::Decibels::gainToDecibels (b.getMagnitude (0, b.getNumSamples()));
+            check ("mono, 44.1 kHz, peak at -6 dB", reader->numChannels == 1 && reader->sampleRate == 44100.0 && std::abs (peak + 6.0f) < 0.05f && std::abs (b.getNumSamples() - 36750) <= 1, juce::String (peak, 3));
+        }
+        else
+            check ("mono, 44.1 kHz, peak at -6 dB", false, "no file");
+    }
+
+    static void round193cWindow (const Check193c& check, const juce::File& dir)
+    {
+        using namespace lynx;
+        using namespace lynx::convert;
+        juce::AudioBuffer<float> samples;
+        const auto wait = [] {
+            for (int i = 0; i < 3000 && convertui::updateForCheck(); ++i)
+                juce::Thread::sleep (10);
+            convertui::updateForCheck();
+        };
+        const auto count = [] (State state) {
+            const auto rows = convertui::rowsForCheck();
+            return (int) std::count_if (rows.begin(), rows.end(), [state] (const Row& r) { return r.state == state; });
+        };
+        const auto folder = dir.getChildFile ("Drums");
+        for (const auto* n : { "Kick.wav", "Snare 2.wav", "Snare 10.wav", "deep/Tom.wav", "deep/._Tom.wav" })
+            sound193c (folder.getChildFile (n), 24, 2, 3000, samples);
+        folder.getChildFile ("Float.wav").deleteFile();
+        sound193c (folder.getChildFile ("Float.wav"), 32, 2, 3000, samples);
+        folder.getChildFile ("notes.txt").replaceWithText ("no sound");
+        folder.getChildFile ("Broken.wav").replaceWithText ("no sound either");
+
+        auto panel = convertui::makePanel (nullptr);
+        const auto box = [&panel] (const char* id) { return dynamic_cast<juce::ComboBox*> (panel->findChildWithID (juce::String ("convert.") + id)); };
+        const auto button = [&panel] (const char* id) { return dynamic_cast<juce::Button*> (panel->findChildWithID (juce::String ("convert.") + id)); };
+        const auto text = [&panel] (const char* id) { return dynamic_cast<juce::TextEditor*> (panel->findChildWithID (juce::String ("convert.") + id)); };
+        auto* list = dynamic_cast<juce::ListBox*> (panel->findChildWithID ("convert.list"));
+        auto* drops = dynamic_cast<juce::FileDragAndDropTarget*> (panel.get());
+        const auto rowText = [list] (int i) { return list->getListBoxModel()->getNameForRow (i); };
+        const auto choose = [] (juce::ComboBox* b, int id) { b->setSelectedId (id, juce::sendNotificationSync); };
+        if (list == nullptr || drops == nullptr || box ("format") == nullptr || button ("go") == nullptr || text ("name") == nullptr)
+            return check ("the window's controls", false, {});
+
+        check ("an empty list: nothing to convert", ! button ("go")->isEnabled(), {});
+        drops->filesDropped ({ folder.getFullPathName(), folder.getChildFile ("notes.txt").getFullPathName(), folder.getChildFile ("Kick.wav").getFullPathName() }, 10, 10);
+        wait();
+        juce::StringArray names;
+        for (const auto& r : convertui::rowsForCheck())
+            names.add (r.source.getFileName());
+        check ("a dropped folder: its audio files once each, subfolders too, in order", names.joinIntoString (",") == "Broken.wav,deep/Tom.wav,Float.wav,Kick.wav,Snare 2.wav,Snare 10.wav" || names.joinIntoString (",") == "Broken.wav,Tom.wav,Float.wav,Kick.wav,Snare 2.wav,Snare 10.wav",
+               names.joinIntoString (","));
+
+        choose (box ("format"), (int) exportopts::Format::flac + 1);
+        const auto at = names.indexOf ("Float.wav"), kick = names.indexOf ("Kick.wav");
+        check ("32 bit float to FLAC: the list says 24 bit", rowText (at).contains ("Float.flac, ") && rowText (at).contains ("24"), rowText (at));
+        check ("a 24 bit file to FLAC: only its name", rowText (kick).endsWith ("Kick.flac"), rowText (kick));
+
+        // Browser's own drag
+        const auto extra = dir.getChildFile ("From the Browser.wav");
+        sound193c (extra, 16, 1, 2000, samples);
+        auto* own = dynamic_cast<juce::DragAndDropTarget*> (panel.get());
+        const juce::DragAndDropTarget::SourceDetails drag (juce::String (BrowserComponent::dragDescription) + "|" + extra.getFullPathName(), panel.get(), { 5, 5 });
+        const auto takes = own != nullptr && own->isInterestedInDragSource (drag);
+        if (takes)
+            own->itemDropped (drag);
+        wait();
+        check ("a file dragged from LYNX's Browser goes into the list", takes && convertui::rowsForCheck().size() == 7, juce::String ((int) convertui::rowsForCheck().size()));
+
+        // one folder for all, the subfolders kept; the choices are locked meanwhile
+        const auto target = dir.getChildFile ("Converted");
+        button ("inFolder")->setToggleState (true, juce::sendNotificationSync);
+        button ("inFolder")->onClick();
+        text ("folder")->setText (target.getFullPathName(), juce::sendNotificationSync);
+        text ("folder")->onTextChange();
+        text ("name")->setText ("$name $number", juce::sendNotificationSync);
+        text ("name")->onTextChange();
+        check ("next to each source or into one folder: one of the two", ! button ("beside")->getToggleState() && button ("inFolder")->getToggleState(), {});
+        button ("go")->onClick();
+        check ("while it runs: the choices and the name are locked, Cancel is there", ! text ("name")->isEnabled() && ! box ("format")->isEnabled() && ! button ("wildcards")->isEnabled() && button ("cancel")->isVisible(), {});
+        wait();
+        check ("six converted, the broken one says why", count (State::done) == 6 && count (State::failed) == 1 && rowText (0).contains (tr ("not an audio format LYNX reads")), rowText (0));
+        check ("the names and the subfolder", target.getChildFile ("Kick 4.flac").existsAsFile() && target.getChildFile ("deep").getNumberOfChildFiles (juce::File::findFiles) == 1, rowText (kick));
+        check ("nothing left over", leftovers193c (target) == 0 && leftovers193c (target.getChildFile ("deep")) == 0, {});
+
+        // repaired: Convert again does that one only
+        sound193c (folder.getChildFile ("Broken.wav"), 16, 2, 3000, samples);
+        const auto wrote = target.getChildFile ("Kick 4.flac").getLastModificationTime();
+        check ("Convert can run again for the failed one", button ("go")->isEnabled(), {});
+        button ("go")->onClick();
+        wait();
+        check ("the second run: only the failed one", count (State::done) == 7 && target.getNumberOfChildFiles (juce::File::findFiles) == 6 && target.getChildFile ("Kick 4.flac").getLastModificationTime() == wrote
+                   && target.getChildFile ("Broken 1.flac").existsAsFile(), juce::String (target.getNumberOfChildFiles (juce::File::findFiles)));
+        check ("all done: Convert has nothing to do", ! button ("go")->isEnabled(), {});
+
+        // presets: every choice and back
+        choose (box ("level"), 3);
+        const auto kept = convertui::settingsForCheck();
+        const auto text2 = toText (kept);
+        check ("the choices as text and back", settingsFromText (text2) == kept, juce::String (text2).replace ("\n", " "));
+        platform::settingsFile ("convert-presets.txt").replaceWithText (juce::String (presetsToText (withPreset (withPreset ({}, { "Zwei", kept }), { "eins", Settings {} }))));
+
+        // the window closes while files are converted: the work goes on, and a new window shows it
+        check ("another sound: every file is to do again", count (State::waiting) == 7, juce::String (count (State::waiting)));
+        button ("go")->onClick();
+        panel = nullptr;
+        wait();
+        check ("the window closed meanwhile: the files are done all the same", count (State::done) == 7, juce::String (count (State::done)));
+        panel = convertui::makePanel (nullptr);
+        list = dynamic_cast<juce::ListBox*> (panel->findChildWithID ("convert.list"));
+        check ("opened again: the list with its results", list != nullptr && list->getListBoxModel()->getNumRows() == 7, {});
+
+        // Cancel at once
+        choose (box ("level"), 1);
+        button ("go")->onClick();
+        button ("cancel")->onClick();
+        const auto t = juce::Time::getMillisecondCounter();
+        wait();
+        check ("Cancel: soon over, nothing half-written", count (State::waiting) == 0 && count (State::running) == 0 && count (State::done) + count (State::cancelled) == 7 && leftovers193c (target) == 0
+                   && juce::Time::getMillisecondCounter() - t < 5000, juce::String ((int) (juce::Time::getMillisecondCounter() - t)) + " ms");
+        panel = nullptr;
+        convertui::shutdown();
+
+        panel = convertui::makePanel (nullptr);
+        auto* p = box ("preset");
+        check ("the presets are kept, sorted by name", p != nullptr && p->getNumItems() == 2 && p->getItemText (0) == "eins", p != nullptr ? p->getItemText (0) : juce::String());
+        if (p != nullptr && p->getNumItems() == 2)
+        {
+            choose (p, 2);
+            check ("a preset sets the choices", convertui::settingsForCheck() == kept && text ("name")->getText() == "$name $number" && box ("level")->getSelectedId() == 3, text ("name")->getText());
+        }
+        panel = nullptr;
+        convertui::shutdown();
+    }
+
+    // Tools menu, search action, Browser menus
+    static void round193cPlaces (const Check193c& check, const juce::File& dir)
+    {
+        using namespace lynx;
+        juce::AudioBuffer<float> samples;
+        const auto wav = dir.getChildFile ("Clap.wav");
+        sound193c (wav, 16, 1, 2000, samples);
+        AudioEngine engine;
+        MainComponent ui (engine, false);
+        ui.setSize (1400, 800);
+        const auto runs = ui.runActionForSnapshot ("tools.convertAudio");
+        check ("the action opens the window", runs && findToolWindow ("convertaudio") != nullptr, {});
+        closeToolWindow ("convertaudio");
+        convertui::shutdown();
+
+        BrowserComponent browser (engine);
+        juce::Array<juce::File> asked;
+        browser.onConvert = [&asked] (const juce::Array<juce::File>& files) { asked = files; };
+        const auto menu = browser.fileMenuForSnapshot (wav);
+        for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+            if (it.getItem().text == tr ("Convert...") && it.getItem().action)
+                it.getItem().action();
+        check ("the Browser's menu on a file: Convert...", asked.size() == 1 && asked[0] == wav, juce::String (asked.size()));
     }

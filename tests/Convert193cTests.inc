@@ -3,6 +3,8 @@
 #include <set>
 
 #include "core/ConvertNames.h"
+#include "core/ConvertPresets.h"
+#include "core/SoundStreams.h"
 #include "core/StreamResampler.h"
 
 TEST (convert193c_names_from_the_pattern)
@@ -240,4 +242,51 @@ TEST (convert193c_damaged_tags_are_no_trouble)
         }
     }
     CHECK (seen > 0);
+}
+
+TEST (convert193c_choices_and_presets_as_text)
+{
+    using namespace lynx::convert;
+    Settings s;
+    CHECK (settingsFromText (toText (s)) == s);
+    CHECK (settingsFromText ("") == s);
+    s.out.format = lynx::exportopts::Format::mp3;
+    s.out.mp3Kbps = 192;
+    s.out.mp3Vbr = 2;
+    s.out.dither = lynx::exportopts::DitherMode::off;
+    s.rate = 48000;
+    s.channels = 1;
+    s.besideSource = false;
+    s.folder = "/music/\xe3\x82\xab = 1/lunx "; // (a space at the end is part of the name)
+    s.keepFolders = s.subfolders = s.details = false;
+    s.name = "$folder - $name";
+    s.taken = Taken::skip;
+    s.level = Level::loudness;
+    s.levelDb = -16.5;
+    s.trimDb = -60.0;
+    s.fadeMs = 20.0;
+    CHECK (settingsFromText (toText (s)) == s);
+    // nonsense becomes the defaults, and a bit depth the format can't hold the next one it can
+    const auto odd = settingsFromText ("format=99\nbits=17\nrate=12345\nchannels=9\nlevel=7\ntrimDb=50\nfadeMs=-3\nname=\ntaken=8\n");
+    CHECK (odd.bits == 0 && odd.rate == 0 && odd.channels == 2 && odd.level == Level::off && odd.trimDb == 0.0 && odd.fadeMs == 0.0 && odd.name == "$name" && odd.taken == Taken::number);
+    CHECK (settingsFromText ("format=3\nbits=32\n").bits == 24);
+
+    auto list = withPreset (withPreset (withPreset ({}, { "mp3 for the phone", s }), { "Archive", Settings {} }), { "[MP3 for the Phone]", Settings {} });
+    CHECK (list.size() == 2 && list[0].name == "Archive" && list[1].name == "MP3 for the Phone" && list[1].settings == Settings {});
+    list = withPreset (std::move (list), { "Phone 2", s });
+    CHECK (presetsFromText (presetsToText (list)) == list);
+    CHECK (withoutPreset (list, "ARCHIVE").size() == 2);
+    CHECK (withPreset ({}, { "  ", s }).empty());
+}
+
+TEST (convert193c_ogg_channel_order_goes_there_and_back)
+{
+    for (int channels = 1; channels <= 10; ++channels)
+    {
+        std::set<int> seen;
+        for (int c = 0; c < channels; ++c)
+            seen.insert (lynx::soundstream::oggChannel (c, channels));
+        CHECK ((int) seen.size() == channels && *seen.begin() == 0 && *seen.rbegin() == channels - 1);
+    }
+    CHECK (lynx::soundstream::oggChannel (2, 6) == 1 && lynx::soundstream::oggChannel (3, 6) == 5); // (centre second, LFE last)
 }

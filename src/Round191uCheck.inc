@@ -464,8 +464,8 @@
             pump191u();
             const auto tools = menuRows191u (ui.getMenuForSnapshot (menuIndex (ui, tr ("Tools"))));
             const auto at = tools.indexOf ("# LYNX SHARE");
-            check ("e1 Tools ends with a LYNX SHARE section: Modulators, Analyze sample, Get audio, Reference match, Chord helper",
-                   at > 0 && tools.size() - at == 6 && tools[at + 1] == tr ("Modulators...") && tools.indexOf (tr ("Modulators...")) == at + 1,
+            check ("e1 Tools ends with a LYNX SHARE section: Modulators, Analyze sample, Get audio, Convert audio files, Reference match, Chord helper",
+                   at > 0 && tools.size() - at == 7 && tools[at + 1] == tr ("Modulators...") && tools.indexOf (tr ("Modulators...")) == at + 1,
                    tools.joinIntoString (" | ").fromLastOccurrenceOf ("Collect", true, false));
             const auto options = menuRows191u (ui.getMenuForSnapshot (menuIndex (ui, tr ("Options"))));
             check ("e1 Options: a LYNX SHARE section with Customize and LYNX extras", options.contains ("# LYNX SHARE")
@@ -484,7 +484,7 @@
             check ("e1 FL-exact menus: no LYNX SHARE sections", ! oldTools.contains ("# LYNX SHARE") && ! oldOptions.contains ("# LYNX SHARE"));
             juce::StringArray fl (tools), flOld (oldTools);
             fl.removeRange (at, fl.size() - at);
-            for (const auto* own : { "Modulators...", "Analyze sample...", "Get audio from a link..." })
+            for (const auto* own : { "Modulators...", "Analyze sample...", "Get audio from a link...", "Convert audio files..." })
                 for (int i = flOld.size(); --i >= 0;)
                     if (flOld[i].startsWith (tr (own)))
                         flOld.remove (i);

@@ -63,6 +63,7 @@ public:
         sampleRate = (int) std::lround (reader->sampleRate);
         channels = (int) reader->numChannels;
         floating = reader->usesFloatingPointData;
+        floatBits = reader->bitsPerSample > 32 ? 64 : 32;
         const auto name = reader->getFormatName();
         const auto whole = name.startsWithIgnoreCase ("WAV") || name.startsWithIgnoreCase ("AIFF") || name.startsWithIgnoreCase ("FLAC") || name.startsWithIgnoreCase ("NCW");
         ogg = name.startsWithIgnoreCase ("Ogg");
@@ -740,7 +741,7 @@ std::unique_ptr<Sink> openSink (const juce::File& file, const std::shared_ptr<Ne
 // --- one file -------------------------------------------------------------------------------------------------------
 Facts factsFrom (const Stream& s)
 {
-    return { s.sampleRate, s.channels, s.bits, s.floating, s.frames > 0 && s.sampleRate > 0 ? (double) s.frames / s.sampleRate : 0.0 };
+    return { s.sampleRate, s.channels, s.floating ? s.floatBits : s.bits, s.floating, s.frames > 0 && s.sampleRate > 0 ? (double) s.frames / s.sampleRate : 0.0 };
 }
 
 struct Measured
@@ -1058,6 +1059,46 @@ Result convertFile (const juce::File& file, const std::function<juce::File()>& n
 // --- the list -------------------------------------------------------------------------------------------------------
 // The names this batch has promised to its files, whichever finishes first. Compared without regard to case, as Windows
 // and macOS do (ASCII letters here; the move itself never replaces a file, whatever the file system thinks is equal).
+static juce::File folderFor (const Row& row, const Settings& settings)
+{
+    if (settings.besideSource)
+        return row.source.getParentDirectory();
+    const juce::File folder (utf8text::toJuce (settings.folder));
+    if (settings.keepFolders && row.root != juce::File() && row.source.isAChildOf (row.root))
+        if (const auto below = row.source.getParentDirectory().getRelativePathFrom (row.root); below != ".")
+            return folder.getChildFile (below);
+    return folder;
+}
+
+static std::string nameFor (const Row& row, int index, int count, const Settings& settings, juce::Time now)
+{
+    using F = exportopts::Format;
+    const auto& o = settings.out;
+    NameOf n;
+    n.name = row.source.getFileNameWithoutExtension().toStdString();
+    n.folder = row.source.getParentDirectory().getFileName().toStdString();
+    n.number = index + 1;
+    n.count = count;
+    n.format.year = now.getYear();
+    n.format.month = now.getMonth() + 1;
+    n.format.day = now.getDayOfMonth();
+    n.format.hour = now.getHours();
+    n.format.minute = now.getMinutes();
+    n.format.second = now.getSeconds();
+    n.format.format = exportopts::formatName (o.format);
+    const auto shape = shapeOf (row.facts, settings);
+    n.format.sampleRate = shape.rate;
+    n.format.bitDepth = shape.bits > 0 ? std::to_string (shape.bits) + "bit"
+                        : o.format == F::mp3 && o.mp3Vbr >= 0 ? "V" + std::to_string (o.mp3Vbr)
+                        : std::to_string (o.format == F::mp3 ? o.mp3Kbps : o.format == F::ogg ? o.oggKbps : o.aacKbps) + "kbps";
+    return newName (settings.name, n);
+}
+
+juce::File plannedFile (const Row& row, int index, int count, const Settings& settings, juce::Time now)
+{
+    return folderFor (row, settings).getChildFile (utf8text::toJuce (fileName (nameFor (row, index, count, settings, now), extensionOf (settings), 1)));
+}
+
 struct Batch::Names
 {
     std::set<juce::String> promised;
@@ -1138,32 +1179,10 @@ void Batch::work()
             row = r;
             ++stamp;
         }
-        folder = settings.besideSource ? row.source.getParentDirectory() : juce::File (utf8text::toJuce (settings.folder));
-        if (! settings.besideSource && settings.keepFolders && row.root != juce::File() && row.source.isAChildOf (row.root))
-            if (const auto below = row.source.getParentDirectory().getRelativePathFrom (row.root); below != ".")
-                folder = folder.getChildFile (below);
-        NameOf n;
-        n.name = row.source.getFileNameWithoutExtension().toStdString();
-        n.folder = row.source.getParentDirectory().getFileName().toStdString();
-        n.number = (int) index + 1;
-        n.count = (int) list.size();
-        n.format.year = now.getYear();
-        n.format.month = now.getMonth() + 1;
-        n.format.day = now.getDayOfMonth();
-        n.format.hour = now.getHours();
-        n.format.minute = now.getMinutes();
-        n.format.second = now.getSeconds();
-        n.format.format = exportopts::formatName (settings.out.format);
-        if (exportnaming::hasFormatWildcard (settings.name) || settings.name.find ("ample") != std::string::npos || settings.name.find ("AMPLE") != std::string::npos)
-            if (Facts facts; factsOf (row.source, facts))
-            {
-                const auto shape = shapeOf (facts, settings);
-                n.format.sampleRate = shape.rate;
-                n.format.bitDepth = shape.bits > 0 ? std::to_string (shape.bits) + "bit"
-                                    : settings.out.format == exportopts::Format::mp3 && settings.out.mp3Vbr >= 0 ? "V" + std::to_string (settings.out.mp3Vbr)
-                                    : std::to_string (settings.out.format == exportopts::Format::mp3 ? settings.out.mp3Kbps : settings.out.format == exportopts::Format::ogg ? settings.out.oggKbps : settings.out.aacKbps) + "kbps";
-            }
-        name = newName (settings.name, n);
+        if (row.facts.rate == 0)
+            factsOf (row.source, row.facts);
+        folder = folderFor (row, settings);
+        name = nameFor (row, (int) index, (int) list.size(), settings, now);
 
         Control control;
         control.cancel = &stop;
