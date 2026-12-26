@@ -16020,3 +16020,4 @@ countries: id
 "Stretch grip under audio clip titles (LYNX)" = "Pegangan stretch di bawah judul clip audio (LYNX)"
 "Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Pegangan stretch: seret ketukan ke garis grid yang diinginkan, audio di pin (posisi song) tetap  [Alt] tanpa snap  [Shift] halus  roda: satu langkah"
 "The time selection can't be changed while audio is being recorded" = "Pilihan waktu tidak dapat diubah saat audio sedang direkam"
+"Ruler: [LMB] position  [Alt] no snap  [Ctrl][LMB], [RMB] or [2xLMB] drag selects the notes in a time range  [Shift][LMB] drag: move it  [Ctrl][Wheel] or a pinch: zoom  [Shift][Wheel] scroll" = "Penggaris: [LMB] posisi  [Alt] tanpa snap  [Ctrl][LMB], [RMB] atau [2xLMB] seret memilih not dalam rentang waktu  [Shift][LMB] seret: pindahkan  [Ctrl][Wheel] / cubit zoom  [Shift][Wheel] gulir"

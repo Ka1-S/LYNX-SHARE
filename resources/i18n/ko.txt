@@ -16017,3 +16017,4 @@ countries: kr
 "Stretch grip under audio clip titles (LYNX)" = "오디오 클립 제목 아래 스트레치 그립 (LYNX)"
 "Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "스트레치 그립: 박자를 원하는 그리드 선으로 드래그, 핀(송 위치)의 오디오는 유지  [Alt] 스냅 없음  [Shift] 미세  휠: 그리드 한 칸"
 "The time selection can't be changed while audio is being recorded" = "오디오를 녹음하는 동안에는 시간 선택 영역을 바꿀 수 없습니다"
+"Ruler: [LMB] position  [Alt] no snap  [Ctrl][LMB], [RMB] or [2xLMB] drag selects the notes in a time range  [Shift][LMB] drag: move it  [Ctrl][Wheel] or a pinch: zoom  [Shift][Wheel] scroll" = "눈금자: [LMB] 위치  [Alt] 스냅 없음  [Ctrl][LMB], [RMB] 또는 [2xLMB] 드래그로 시간 범위의 노트 선택  [Shift][LMB] 드래그: 이동  [Ctrl][Wheel] / 핀치 줌  [Shift][Wheel] 스크롤"

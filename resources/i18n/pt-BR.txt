@@ -16187,3 +16187,4 @@ countries: br
 "Stretch grip under audio clip titles (LYNX)" = "Alça de stretch sob o título dos clipes de áudio (LYNX)"
 "Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Alça de stretch: arraste uma batida até a linha da grade desejada, o áudio no alfinete (a posição da música) fica  [Alt] sem encaixe  [Shift] fino  roda: um passo"
 "The time selection can't be changed while audio is being recorded" = "A seleção de tempo não pode ser trocada durante a gravação de áudio"
+"Ruler: [LMB] position  [Alt] no snap  [Ctrl][LMB], [RMB] or [2xLMB] drag selects the notes in a time range  [Shift][LMB] drag: move it  [Ctrl][Wheel] or a pinch: zoom  [Shift][Wheel] scroll" = "Régua: [LMB] posição  [Alt] sem grade  [Ctrl][LMB], [RMB] ou [2xLMB] arrastar seleciona as notas num trecho  [Shift][LMB] arrastar: move  [Ctrl][Wheel] / pinça zoom  [Shift][Wheel] rolar"
