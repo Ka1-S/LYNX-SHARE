@@ -270,6 +270,10 @@ struct Biq
         const auto aa1 = (cs * r) * (q * -2.0f);
         const auto aa2 = (q - sn) * r;
         b = fl (bb), a1 = fl (aa1), a2 = fl (aa2);
+        // round 192f (discussion #577): above 192 kHz single precision rounds a pole of the lowest cut-offs (10 to 15 Hz)
+        // onto 1, and an offset stays or grows: the next larger a2 that keeps it inside. Never at 192 kHz or below
+        while (1.0 + (double) a1 + (double) a2 <= 0.0 && a2 < 1.0f)
+            a2 = std::nextafter (a2, 1.0f);
     }
     void reset() noexcept { x2 = x1 = y2 = y1 = 0.0f; }
     float tick (float x) noexcept
