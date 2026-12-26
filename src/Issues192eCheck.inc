@@ -1412,7 +1412,7 @@
             const std::vector<Note> notes { note (from, 120, 60), note (to, 120, 72) }; // (the second right at the end: never heard)
 
             for (const auto style : { layoutstyle::Style::pattern, layoutstyle::Style::simple })
-                for (const auto block : { 64, 512, 4096 })
+                for (const auto block : { 64, 512, 2048, 4096 })
                     for (const auto ahead : { false, true })
                     {
                         if (style == layoutstyle::Style::simple && (block != 512 || ahead))
@@ -1447,7 +1447,8 @@
                             rig.play (4096);
                             kept = kept && inside (rig.at(), 2 * bar, from, to);
                         }
-                        if (const auto* st = rig.engine.renderAheadStats(); ahead) // (else the line above says nothing about it)
+                        // (else the line above says nothing about it; blocks over 2048 samples are never rendered ahead: RenderAhead::engage)
+                        if (const auto* st = rig.engine.renderAheadStats(); ahead && block <= 2048)
                             kit.check ("range: most of it was played by the part rendered ahead" + in, renderedAhead (st), aheadText (st));
                         const auto slower = onsets (rig.out);
                         const auto slowPass = (int) std::ceil ((double) (to - from) / (93.0 * ppq / (60.0 * 44100.0)));
