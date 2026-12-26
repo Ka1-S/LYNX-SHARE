@@ -1,4 +1,5 @@
 #include "core/ScriptDialog.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cctype>
@@ -134,7 +135,7 @@ bool nExecute (int argc, py_StackRef argv)
         if (! py_islist (&item) || py_list_len (&item) < 7)
             continue;
         Control c;
-        c.type = (Control::Type) std::clamp ((int) numberOf (py_list_getitem (&item, 0)), 0, 6);
+        c.type = (Control::Type) std::clamp (wholeOf (numberOf (py_list_getitem (&item, 0))), 0, 6);
         c.name = textOf (py_list_getitem (&item, 1));
         if (c.type == Control::Type::text)
             c.text = textOf (py_list_getitem (&item, 2));
