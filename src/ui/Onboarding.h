@@ -137,6 +137,7 @@ public:
     bool hitTest (int x, int y) override; // only the buttons take the mouse
     // round 192e: the buttons in as many rows as the card's width needs, each button whole
     std::vector<std::vector<juce::TextButton*>> buttonRows (int cardWidth) const;
+    int textBottom() const; // where what is above the buttons ends (round 192e)
     // round 190ws: the view listener registrations all cards hold now; a card holds one exactly while getView() is set
     // (--round190wstest: never more than the cards that watch a view)
     static int listeningForChecks() noexcept { return listening; }

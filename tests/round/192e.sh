@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# Round 192e: its own check on this commit (has to pass) and on the base commit (kept as the red run), pictures in $OUT.
+# Round 192e: its own check and the plugin window's title (--round191utest) on this commit (have to pass) and on the base
+# commit (kept as the red run), pictures in $OUT.
 set -uo pipefail
-export LYNX_SCROLLCHECK_DUMP="$OUT/dump"
-timeout 1200 "$APP" --issues192etest "$OUT/head.txt" "$OUT/head"; echo "head exit $?"
-[[ -z "${BASE_APP:-}" ]] || { timeout 1200 "$BASE_APP" --issues192etest "$OUT/base.txt" "$OUT/base"; echo "base exit $?"; }
-for r in head base; do echo "== $r"; grep -c '^ok' "$OUT/$r.txt"; grep '^FAIL' "$OUT/$r.txt"; done
-[[ -s "$OUT/head.txt" ]] && grep -q '^ok' "$OUT/head.txt" && ! grep -q '^FAIL' "$OUT/head.txt"
+one() {
+    LYNX_SCROLLCHECK_DUMP="$OUT/dump-$2" timeout 1200 "$1" --issues192etest "$OUT/$2.txt" "$OUT/$2"; echo "$2 exit $?"
+    timeout 1200 "$1" --round191utest "$OUT/$2-191u.txt"; echo "$2 191u exit $?"
+}
+one "$APP" head
+[[ -z "${BASE_APP:-}" ]] || one "$BASE_APP" base
+for r in head base; do for f in "$OUT/$r.txt" "$OUT/$r-191u.txt"; do echo "== $f"; grep -c '^ok' "$f"; grep '^FAIL' "$f"; done; done
+for f in "$OUT/head.txt" "$OUT/head-191u.txt"; do [[ -s "$f" ]] && grep -q '^ok' "$f" && ! grep -q '^FAIL' "$f" || exit 1; done

@@ -876,6 +876,11 @@ int EmptyHintCard::idealHeight (int cardWidth) const
          + (rows == 0 ? 0 : rows * 30 + (rows - 1) * 8) + 22;
 }
 
+int EmptyHintCard::textBottom() const
+{
+    return 24 + 56 + 14 + 22 + 6 + wrappedHeight (tr (onboarding::emptyText (kind)), theme::font (theme::type::body), getWidth() - 64, juce::Justification::centredTop);
+}
+
 // Issue #313 (round 190rs): the card is an overlay ABOVE its view, a sibling of it in the view's parent, never a child of the
 // view. The Playlist (and the clip grid) keep their picture in a cache that a scroll shifts and a zoom scales
 // (PlaylistComponent::PlayheadCache); as a child the card was painted into that picture, so every wheel step left shifted

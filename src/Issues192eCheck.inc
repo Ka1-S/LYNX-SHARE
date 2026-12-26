@@ -637,7 +637,8 @@
         }
 
         // ===== the Playlist's toolbar keeps clear of its window's buttons, in every layout (item 12) ========================
-        // (widths as LYNX lays them out: 800 px at 200 % is 400, 1600 px at 100 % is 1600)
+        // (widths as LYNX lays them out: 800 px at 200 % is 400, 1600 px at 100 % is 1600; 0.1.35.1's Windows captures: 900, 1000,
+        // 1300 and 1400 px at 125 % are 720, 800, 1040 and 1120, at 150 % 1179 px, the smallest window, is 786)
         using GridView = PlaylistArea::GridView;
         const struct { const char* name; layoutstyle::Style style; GridView view; } layouts[] = { { "Pattern", layoutstyle::Style::pattern, GridView::beside },
                                                                                                   { "Simple", layoutstyle::Style::simple, GridView::beside },
@@ -659,7 +660,7 @@
             auto& pl = ui.getPlaylistForSnapshot();
             juce::StringArray bad;
             const juce::String name (layout.name);
-            for (const auto width : { 400, 457, 533, 600, 640, 667, 683, 800, 853, 933, 1000, 1067, 1200, 1280, 1366, 1600 })
+            for (const auto width : { 400, 457, 533, 600, 640, 667, 683, 720, 786, 800, 853, 933, 1000, 1040, 1067, 1120, 1200, 1280, 1366, 1600 })
             {
                 ui.setSize (width, 700);
                 Xm190Kit::settle (12);
@@ -681,7 +682,7 @@
                     bad.add (juce::String (width) + ": no window buttons");
                 if (width >= 1000 && items.empty()) // (there is room: nothing at all would be a check that sees nothing)
                     bad.add (juce::String (width) + ": no tools");
-                if (width == 400 || width == 667 || width == 1000 || width == 1600)
+                if (width == 400 || width == 667 || width == 786 || width == 800 || width == 1000 || width == 1600)
                     kit.snap (ui, {}, "toolbar-" + name + "-" + juce::String (width));
             }
             kit.check ("toolbar " + name + ": no tool under the Playlist window's buttons, 400 to 1600 wide", bad.isEmpty(), bad.joinIntoString ("; ").substring (0, 900));
@@ -712,6 +713,25 @@
                 kit.check ("the empty Playlist's card, " + juce::String (width) + " wide: every button whole", whole, detail);
                 kit.snap (host, {}, "card-" + juce::String (width));
             }
+            // a short view (900 x 640 px at 150 %: some 230 of them): the buttons never on the text, nothing outside the card
+            for (const auto width : { 284, 304, 360, 560 })
+                for (const auto height : { 150, 200, 230, 260, 300 })
+                {
+                    view.setBounds (0, 0, width, height);
+                    card.attachTo (&view);
+                    card.place();
+                    if (! card.isVisible())
+                        continue;
+                    auto top = card.getHeight();
+                    auto inside = true;
+                    for (auto* child : card.getChildren())
+                        if (auto* b = dynamic_cast<juce::TextButton*> (child))
+                            top = juce::jmin (top, b->getY()), inside = inside && card.getLocalBounds().contains (b->getBounds());
+                    kit.check ("the empty Playlist's card in " + juce::String (width) + " x " + juce::String (height) + ": the buttons under its text", inside && top >= card.textBottom(),
+                               "text to " + juce::String (card.textBottom()) + ", buttons from " + juce::String (top) + ", card " + juce::String (card.getHeight()) + " high");
+                    if (width == 304)
+                        kit.snap (host, {}, "card-short-" + juce::String (height));
+                }
             card.attachTo (nullptr);
         }
 

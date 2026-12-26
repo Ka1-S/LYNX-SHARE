@@ -2939,6 +2939,17 @@ public:
         }
     }
 
+    juce::Rectangle<int> presetsAtForCheck() const { return titlePresets != nullptr ? titlePresets->getBounds() : juce::Rectangle<int>(); }
+    // (round 192e, for the check) where the presets are when they are in the title strip, left of its buttons; else empty
+    juce::Rectangle<int> presetsInStripForCheck() const
+    {
+        if (titlePresets == nullptr || titlePresets->getParentComponent() != this)
+            return {};
+        const auto at = titlePresets->getBounds();
+        const auto end = popOutButton.isVisible() ? popOutButton.getX() : minimiseButton.getX();
+        return at.getY() >= 0 && at.getBottom() <= titleHeight && at.getRight() <= end && at.getX() >= headerToggle.getRight() ? at : juce::Rectangle<int>();
+    }
+
     // round 191t (ui/WindowOwner.h): a resizable editor's frame shrinks to the desktop down to the frame's own limits
     juce::ComponentBoundsConstrainer* dockedLimits() override { return editorResizable && shownContent != nullptr ? &limits : nullptr; }
 
@@ -3939,10 +3950,10 @@ namespace
 class SlowEditorProbe final : public juce::AudioPluginInstance
 {
 public:
-    explicit SlowEditorProbe (int ms)
-        : AudioPluginInstance (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)), makeMs (ms) {}
+    explicit SlowEditorProbe (int ms, int width = 560)
+        : AudioPluginInstance (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)), makeMs (ms), editorWidth (width) {}
     int made = 0;
-    const int makeMs;
+    const int makeMs, editorWidth;
     const juce::String getName() const override { return "LYNX loading probe"; }
     void fillInPluginDescription (juce::PluginDescription& d) const override
     {
@@ -3974,7 +3985,7 @@ public:
 private:
     struct Editor final : juce::AudioProcessorEditor
     {
-        explicit Editor (SlowEditorProbe& p) : juce::AudioProcessorEditor (p) { setSize (560, 300); }
+        explicit Editor (SlowEditorProbe& p) : juce::AudioProcessorEditor (p) { setSize (p.editorWidth, 300); }
         void paint (juce::Graphics& g) override { g.fillAll (juce::Colours::darkslategrey); }
     };
 };
@@ -4152,6 +4163,24 @@ juce::String popOutCheck (juce::String& log, const juce::File& shots)
         check ("with the extra off the docked title has no pop-out button", plain != nullptr && (none == nullptr || ! none->isVisible()));
         if (plain != nullptr)
             save (*plain, plain->getLocalBounds().removeFromTop (24), "r1-plugin-title-docked-extra-off.png");
+        // round 192e: the presets are in the title strip of an editor of any width. One narrower than the strip under it needs
+        // while it still holds them (at 125 and 150 % most are) left them at their old place there, a line too low
+        for (const auto width : { 320, 380, 560, 700 })
+        {
+            discover::popOutButton = true;
+            auto other = std::make_shared<SlowEditorProbe> (0, width);
+            open (other, *other, title, context);
+            settle (80);
+            const auto it = windows().find (other.get());
+            auto* frame192e = it != windows().end() ? dynamic_cast<DockedPluginFrame*> (it->second.get()) : nullptr;
+            check ("an editor " + juce::String (width) + " px wide: the presets are in the title strip, left of its buttons",
+                   frame192e != nullptr && ! frame192e->presetsInStripForCheck().isEmpty(),
+                   frame192e != nullptr ? "frame " + juce::String (frame192e->getWidth()) + " wide, presets at " + frame192e->presetsAtForCheck().toString() : juce::String ("no docked frame"));
+            if (frame192e != nullptr)
+                save (*frame192e, frame192e->getLocalBounds().removeFromTop (80), "192e-plugin-title-" + juce::String (width) + ".png");
+            close (*other);
+            settle (40);
+        }
     }
     else
     {
