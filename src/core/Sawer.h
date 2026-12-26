@@ -63,5 +63,13 @@ struct RefNote
 // empty if the state is unusable.
 std::vector<float> renderReference (const std::vector<std::uint8_t>& state, const std::vector<float>& table, const std::vector<RefNote>& notes,
                                     double sampleRate, int length, int block = 512, double bpm = 120.0, int maxPoly = 0, bool panLaw = false);
+
+// The two feedback coefficients of the engine's 4 Hz guard filter at a sample rate (round 192f): a2Rounded as single
+// precision rounds it, a2 as the engine uses it (the same, unless the rounding put a pole onto 1). For the tests.
+struct GuardFilter
+{
+    float a1 = 0.0f, a2 = 0.0f, a2Rounded = 0.0f;
+};
+GuardFilter guardFilter (double sampleRate) noexcept;
 } // namespace sawer
 } // namespace lynx

@@ -155,6 +155,16 @@ bool stateHeader (const std::vector<std::uint8_t>& s, std::size_t* count = nullp
     return true;
 }
 
+// Round 192f: a filter of a few Hz at a high sample rate has its poles so near 1 that single precision can round one onto
+// it (the 4 Hz guard at 176.4 and 384 kHz): it never forgets, and what it adds up stays after the notes. Then the last
+// coefficient's next larger value, as the rates beside those have; every other design keeps its coefficients.
+inline float heldStable (float a1, float a2) noexcept
+{
+    while (1.0 + (double) a1 + (double) a2 <= 0.0 && a2 < 1.0f)
+        a2 = std::nextafter (a2, 1.0f);
+    return a2;
+}
+
 // ------------------------------------------------------------------------------- shared effects (as PoiZone, §3.9)
 struct Biq
 {
@@ -174,7 +184,7 @@ struct Biq
         const auto bb = hp ? (cs + 1.0f) / ((sn / q) + 2.0f) : (1.0f - cs) / ((sn / q) + 2.0f);
         const auto aa1 = (cs * r) * (q * -2.0f);
         const auto aa2 = (q - sn) * r;
-        b = fl (bb), a1 = fl (aa1), a2 = fl (aa2);
+        b = fl (bb), a1 = fl (aa1), a2 = heldStable (a1, fl (aa2));
     }
     void reset() noexcept { x2 = x1 = y2 = y1 = 0.0f; }
     float tick (float x) noexcept
@@ -947,7 +957,7 @@ struct DcFilter
         const auto r = 1.0f / (sn + nq);
         b = fl ((cs + 1.0f) / ((sn / nq) + 2.0f));
         a1 = fl ((cs * r) * (nq * -2.0f));
-        a2 = fl ((nq - sn) * r);
+        a2 = heldStable (a1, fl ((nq - sn) * r));
     }
     void reset() noexcept { x1 = x2 = y1 = y2 = 0.0f; }
     float tick (float x) noexcept
@@ -2955,6 +2965,17 @@ std::vector<float> renderReference (const std::vector<std::uint8_t>& state, cons
         n0 += ln;
     }
     return out;
+}
+
+GuardFilter guardFilter (double sampleRate) noexcept
+{
+    DcFilter f;
+    f.set (4.0f, 1.0f, (float) sampleRate);
+    const auto w = (float) ((4.0 * 6.2831853071795862) / (double) (float) sampleRate); // (as DcFilter::set)
+    float sn, cs;
+    sincosf32 (w, sn, cs);
+    const auto r = 1.0f / (sn + 1.0f);
+    return { f.a1, f.a2, fl ((1.0f - sn) * r) };
 }
 } // namespace sawer
 } // namespace lynx
