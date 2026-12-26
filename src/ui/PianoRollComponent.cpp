@@ -2445,6 +2445,13 @@ void PianoRollComponent::paint (juce::Graphics& g)
             juce::Graphics::ScopedSaveState state (g);
             g.reduceClipRegion (lane);
             drawVerticalGrid (lane);
+            // the time selection goes on through the lanes, behind their values, as in FL (round 192e). Clip-launch: as before
+            if (timeFrom >= 0 && timeTo > timeFrom && layoutstyle::current() != layoutstyle::Style::clipLaunch)
+            {
+                g.setColour (selectionFill.withMultipliedAlpha (0.45f));
+                g.fillRect (juce::Rectangle<float> ((float) tickToX ((double) timeFrom), (float) lane.getY(),
+                                                    (float) ((double) (timeTo - timeFrom) * pixelsPerTick), (float) lane.getHeight()));
+            }
             g.setColour (border);
             g.drawHorizontalLine (lane.getY(), (float) lane.getX(), (float) lane.getRight());
 
