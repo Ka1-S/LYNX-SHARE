@@ -6,7 +6,7 @@
 set -uo pipefail
 root="$PWD"; work="$TMPDIR/ai"; mkdir -p "$work" "$OUT"
 unset LYNX_OFFLINE; export LYNX_NO_FL=1 APPIMAGE_EXTRACT_AND_RUN=1
-command -v zsyncmake > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq zsync desktop-file-utils file; } > "$OUT/zsync-install.log" 2>&1
+command -v zsyncmake > /dev/null && command -v desktop-file-validate > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq zsync desktop-file-utils file; } > "$OUT/zsync-install.log" 2>&1
 failed=0
 say() { echo "$*" | tee -a "$OUT/appimage.txt"; }
 ok() { if [[ "$2" == 1 ]]; then say "ok   $1${3:+ ($3)}"; else say "FAIL $1${3:+ ($3)}"; [[ "$1" == base* ]] || failed=1; fi; }
@@ -166,8 +166,8 @@ name=tool; setup tool head "LYNX-0.1.34-beta-x86_64.AppImage" 0.1.34
 mkdir -p "$work/bin"
 if curl -fsSL --retry 5 -o "$work/aut.AppImage" "https://github.com/AppImageCommunity/AppImageUpdate/releases/download/continuous/appimageupdatetool-x86_64.AppImage"; then
     install -m 755 "$work/aut.AppImage" "$work/bin/appimageupdatetool"
-    env -u LYNX_TEST_MODE true
     ( unset LYNX_TEST_MODE; export LYNX_PROFILE_DIR="$profile" LYNX_UPDATE_VERSION=0.1.34 PATH="$work/bin:$PATH"; exec "$(entry)" ) > "$OUT/tool-app.log" 2>&1 & pid=$!
+    for i in {1..60}; do button > /dev/null && break; sleep 1.5; done; sleep 12; shot start-page; xdotool key Escape; sleep 1 # (the start page)
     clickUpdate; waitLog "AppImage note:|failed" 400; sleep 3; shot ready; stop
     tail -n 12 "$log" | cut -c1-400 | sed "s/^/     /"
     ok "appimageupdatetool ran" $(grep -q "running .*appimageupdatetool" "$log" && echo 1 || echo 0)
