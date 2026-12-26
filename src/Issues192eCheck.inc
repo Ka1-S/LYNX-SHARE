@@ -223,6 +223,190 @@
                 Xm190Kit::closeModals();
             }
         }
+        // ===== #296: a held shortcut shows the full hint of what is under the mouse ==========================================
+        {
+            AudioEngine offline (false);
+            offline.setSong (Song::makeDefault());
+            MainComponent ui (offline, false);
+            ui.setSize (1200, 700);
+            Xm190Kit::settle (40);
+            Xm190Kit::closeModals();
+            const auto* action = keys::findAction ("help.fullHint");
+            kit.check ("#296 Manage shortcuts lists it, with a key of its own", action != nullptr && ! action->defaults.empty());
+            const auto& map = ui.getKeyMapForSnapshot();
+            const auto chords = map.chordsFor ("help.fullHint");
+            if (! chords.empty())
+                for (const auto& a : keys::actions())
+                    if (std::string (a.id) != "help.fullHint")
+                        for (const auto& c : map.chordsFor (a.id))
+                            kit.check ("#296 its key is free", ! (c == chords.front()), a.id);
+            const juce::String longText = tr ("Tools for the clips: [LMB] draws, [Shift][LMB] copies, [RMB] deletes") + " " + juce::String::repeatedString ("and more words that the bar has no room for, ", 8) + "the end";
+            ui::Hint under { longText, "50 %", false, false };
+            auto down = true;
+            ui.hoveredHintForCheck = [&under] { return under; };
+            ui.keyDownForCheck = [&down] (int) { return down; };
+            const auto song = offline.getPublishCount();
+            const juce::KeyPress held (juce::KeyPress::F1Key, juce::ModifierKeys (juce::ModifierKeys::shiftModifier), 0);
+            const auto shown = [&ui] { return ui.heldHintForCheck(); };
+            ui.keyPressed (held);
+            kit.check ("#296 held: the whole text shows, its last words too", shown().startsWith (ui::plainHint (longText).substring (0, 40)) && shown().contains ("the end") && shown().contains ("50 %"), shown());
+            ui.keyPressed (held); // (the key repeats while it is held)
+            ui.updateHeldHint();
+            kit.check ("#296 ...and stays while it is held", shown().contains ("the end"), shown());
+            under = { "Another control", {}, false, false };
+            ui.updateHeldHint();
+            kit.check ("#296 the pointer goes to another control: its hint", shown() == "Another control", shown());
+            under = {};
+            ui.updateHeldHint();
+            kit.check ("#296 nothing under the pointer: no bubble", shown().isEmpty(), shown());
+            under = { "Another control", {}, false, false };
+            ui.updateHeldHint();
+            down = false;
+            ui.updateHeldHint();
+            kit.check ("#296 let go: the bubble goes", shown().isEmpty(), shown());
+            ui.updateHeldHint();
+            kit.check ("#296 ...and nothing else changed", shown().isEmpty() && offline.getPublishCount() == song && ! offline.canUndo(), shown());
+            Xm190Kit::closeModals();
+        }
+
+        // ===== #294: the Master and return rows, their setting and the menus say the same ====================================
+        {
+            const auto rowsWas = mixerrows::shown, masterWas = mixerrows::masterShown, returnsWas = mixerrows::returnsShown;
+            AudioEngine offline (false);
+            offline.setSong (Song::makeDefault());
+            MainComponent ui (offline, false);
+            ui.setSize (1400, 800);
+            ui.setLayoutStyle (layoutstyle::Style::pattern);
+            ui.showPanelsForSnapshot ({ workspace::Panel::playlist });
+            Xm190Kit::settle (40);
+            Xm190Kit::closeModals();
+            auto& pl = ui.getPlaylistForSnapshot();
+            const auto rowsOn = [&pl] {
+                auto* rows = pl.getMixerRowsForSnapshot();
+                return rows != nullptr && rows->isVisible() && ! rows->insertsShown().empty();
+            };
+            const auto isOn = [] { return workflowextras::extraOn ("playlist.mixerRows").value_or (false); };
+            // the item of the track header's menu: its tick, and a way to run it
+            const auto item = [&pl] {
+                juce::PopupMenu menu = pl.trackMenuForCheck (3);
+                for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                    if (it.getItem().text.startsWith (tr ("Master and return rows at the bottom of the Playlist (LYNX)")))
+                        return std::make_pair (it.getItem().isTicked, it.getItem().action);
+                return std::make_pair (false, std::function<void()>());
+            };
+            workflowextras::setExtra ("playlist.mixerRows", false);
+            Xm190Kit::settle (20);
+            auto page = makeExtrasPage (offline, {}, false);
+            page->setBounds (0, 0, 700, 700);
+            page->setVisible (true);
+            const auto pageSays = [&page] {
+                juce::Component* found = nullptr;
+                std::function<void (juce::Component&)> walk = [&walk, &found] (juce::Component& c) {
+                    if (c.getComponentID() == "playlist.mixerRows")
+                        found = &c;
+                    for (auto* child : c.getChildren())
+                        walk (*child);
+                };
+                walk (*page);
+                auto* toggle = dynamic_cast<juce::ToggleButton*> (found);
+                return toggle != nullptr && toggle->getToggleState();
+            };
+            const auto agree = [&] (const juce::String& when, bool on) {
+                Xm190Kit::settle (20);
+                kit.check ("#294 " + when + ": the rows, the setting, the open Settings page and the track menu all say " + (on ? "on" : "off"),
+                           rowsOn() == on && isOn() == on && pageSays() == on && item().first == on,
+                           juce::String ("rows ") + (rowsOn() ? "1" : "0") + " setting " + (isOn() ? "1" : "0") + " page " + (pageSays() ? "1" : "0") + " menu " + (item().first ? "1" : "0"));
+            };
+            kit.check ("#294 the track header's menu has the rows' switch", item().second != nullptr);
+            if (const auto run = item().second)
+                run();
+            else
+                workflowextras::setExtra ("playlist.mixerRows", true);
+            agree ("switched on from the track menu", true);
+            kit.snap (ui, {}, "294-rows");
+            workflowextras::setExtra ("playlist.mixerRows", false); // (what "Hide the mixer rows" runs)
+            agree ("hidden from the rows' own menu", false);
+            if (const auto run = item().second)
+                run();
+            else
+                workflowextras::setExtra ("playlist.mixerRows", true);
+            agree ("back from the track menu", true);
+            // the Master hidden in a song that has a return, then a song without one: the rows stayed on with nothing to show
+            mixerrows::masterShown = false;
+            offline.editSong ([] (Song& s) { s.mixer[5].liveReturn = true; });
+            pl.refreshViewOptions();
+            agree ("with the Master hidden and a return", true);
+            offline.setSong (Song::makeDefault());
+            pl.refreshViewOptions();
+            agree ("then a song without returns", true);
+            page.reset();
+            workflowextras::setExtra ("playlist.mixerRows", rowsWas);
+            mixerrows::masterShown = masterWas;
+            mixerrows::returnsShown = returnsWas;
+            Xm190Kit::closeModals();
+        }
+
+        // ===== #274: the gain handle is in the middle of what shows of the clip, at every scroll position ====================
+        {
+            const auto followWas = cliphandle::gainFollowsView();
+            AudioEngine offline (false);
+            {
+                auto song = Song::makeDefault();
+                ChannelDef audio;
+                const auto bar = (int) song.barTicks();
+                audio.name = "808";
+                song.channels.push_back (audio);
+                Clip c;
+                c.kind = ClipKind::audio;
+                c.channel = (int) song.channels.size() - 1;
+                c.track = 1;
+                c.start = 2 * bar;
+                c.length = 4 * bar;
+                song.playlist.push_back (c);
+                offline.setSong (song);
+            }
+            MainComponent ui (offline, false);
+            ui.setSize (1400, 800);
+            ui.setLayoutStyle (layoutstyle::Style::pattern);
+            ui.showPanelsForSnapshot ({ workspace::Panel::playlist });
+            Xm190Kit::settle (40);
+            Xm190Kit::closeModals();
+            auto& pl = ui.getPlaylistForSnapshot();
+            const auto clip = (int) offline.getSong().playlist.size() - 1;
+            pl.setViewForSnapshot (800.0, 0, 0); // (the clip: 3200 px)
+            const auto left = (float) pl.headerWidthForSnapshot(), right = (float) pl.gridAreaForHints().getRight();
+            workflowextras::setExtra ("playlist.gainHandleFollowsView", true);
+            juce::StringArray bad;
+            for (int step = 0; step <= 40; ++step)
+            {
+                pl.setScrollTickForSnapshot (((double) step * 0.15) * (double) offline.getSong().barTicks());
+                const auto box = pl.clipBoundsForSnapshot (clip).toFloat();
+                const auto from = juce::jmax (box.getX(), left), to = juce::jmin (box.getRight(), right);
+                const auto handle = pl.gainHandleForSnapshot (clip);
+                if (to - from < 30.0f ? ! handle.isEmpty() : std::abs (handle.getCentreX() - (from + to) * 0.5f) > 1.0f)
+                    bad.add (juce::String (step) + ": " + juce::String (handle.getCentreX(), 0) + " for " + juce::String ((from + to) * 0.5f, 0));
+            }
+            kit.check ("#274 the handle is in the middle of the clip's visible part at 41 scroll positions", bad.isEmpty(), bad.joinIntoString (", "));
+            pl.setViewForSnapshot (96.0, 0, 0);
+            const auto whole = pl.gainHandleForSnapshot (clip);
+            workflowextras::setExtra ("playlist.gainHandleFollowsView", false);
+            kit.check ("#274 the whole clip in view: where FL has it", whole == pl.gainHandleForSnapshot (clip) && ! whole.isEmpty());
+            workflowextras::setExtra ("playlist.gainHandleFollowsView", followWas);
+            // the picture of a scroll step is shifted, not painted again: what is drawn in the middle of the view (or at its left
+            // edge, the clip's menu button) went along with the clip until the mouse moved, away from where a press finds it
+            {
+                PlaylistComponent alone (offline);
+                alone.setBounds (0, 0, 1400, 700);
+                alone.setVisible (true);
+                alone.setViewForSnapshot (800.0, 0, 0);
+                alone.hoverFadeForSnapshot (clip, 0);
+                const auto report = alone.scrollFramesCheck ({}, {}, "274");
+                kit.check ("#274 scrolled with the mouse over the clip: every frame has the handle where a press finds it", report.contains ("result=OK") || report.contains ("result=SKIPPED"),
+                           report.trim().replace ("\n", "; ").substring (0, 700));
+            }
+            Xm190Kit::closeModals();
+        }
+
         // ===== the Playlist's toolbar keeps clear of its window's buttons, in every layout (item 12) ========================
         // (widths as LYNX lays them out: 800 px at 200 % is 400, 1600 px at 100 % is 1600)
         for (const auto style : { layoutstyle::Style::pattern, layoutstyle::Style::simple, layoutstyle::Style::clipLaunch })

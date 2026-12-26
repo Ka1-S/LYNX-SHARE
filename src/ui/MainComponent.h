@@ -284,6 +284,12 @@ public:
     // The Clip-launch workflow's detail view (round 183a), made with the grid; nullptr until then.
     DetailView* getDetailViewForSnapshot() const noexcept { return detailView.get(); }
     bool runActionForSnapshot (const std::string& id) { return runAction (id); }
+    // (round 192e, issue #296) the held full hint: the control the pointer would be on, whether a key is still down, one
+    // look of the timer, and the bubble's text now ("" when none shows)
+    std::function<ui::Hint()> hoveredHintForCheck;
+    std::function<bool (int)> keyDownForCheck;
+    void updateHeldHint();
+    juce::String heldHintForCheck() const;
     // round 190vt (QW-F2): FL's Patterns › Select in playlist (`zoom`: Shift held); the Patterns menu as built (--round190vttest)
     int selectPatternsInPlaylist (const std::vector<int>& patterns, bool zoom);
     juce::PopupMenu patternMenuForSnapshot (std::vector<int> picked = {}) { return makePatternMenu (std::move (picked)); }

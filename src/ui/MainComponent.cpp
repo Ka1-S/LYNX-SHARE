@@ -4752,6 +4752,10 @@ bool MainComponent::runAction (const std::string& id)
     return true;
 }
 
+// --- issue #296 (round 192e): the full hint while a shortcut is held ----------------------------------------------------
+void MainComponent::updateHeldHint() {}
+juce::String MainComponent::heldHintForCheck() const { return {}; }
+
 bool MainComponent::keyStateChanged (bool)
 {
     if (ui::menukey::appsKeyWentDown()) // round 190yv (K-a11yKeyboard 4d044a): the Menu key comes only as a key state change (ui/MenuKey.h)
