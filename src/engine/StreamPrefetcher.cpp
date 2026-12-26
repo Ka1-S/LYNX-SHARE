@@ -46,34 +46,43 @@ void StreamPrefetcher::run()
     power::optOutOfPowerThrottling(); // (it feeds the audio thread: no EcoQoS in the background, round toolchain190gt)
     while (! threadShouldExit())
     {
+        // round 192b: the list is copied under the lock and read outside it. Every published edit waits for this lock on the
+        // message thread (update), and the next seconds of the long samples can take a slow disk just as long to read
+        std::vector<Entry> now;
+        double length = 1.0, tempo = 120.0;
         {
             const juce::ScopedLock sl (lock);
+            if (songMode)
+                now = entries;
+            length = songLength;
+            tempo = bpm;
+        }
 
-            if (songMode && ! entries.empty())
+        if (! now.empty())
+        {
+            const auto ticksPerSecond = juce::jmax (1.0, tempo) * ppq / 60.0;
+            const auto position = std::fmod (juce::jmax (0.0, transport.positionTicks.load()), length);
+            const auto ahead = position + lookaheadSeconds * ticksPerSecond;
+
+            for (const auto& e : now)
             {
-                const auto ticksPerSecond = juce::jmax (1.0, bpm) * ppq / 60.0;
-                const auto now = std::fmod (juce::jmax (0.0, transport.positionTicks.load()), songLength);
-                const auto ahead = now + lookaheadSeconds * ticksPerSecond;
-
-                for (const auto& e : entries)
+                // part of the clip between now and a few seconds from now (the song may wrap around)
+                for (const auto base : { 0.0, length })
                 {
-                    // part of the clip between now and a few seconds from now (the song may wrap around)
-                    for (const auto base : { 0.0, songLength })
-                    {
-                        const auto from = juce::jmax (e.start + base, now);
-                        const auto to = juce::jmin (e.end + base, ahead);
+                    const auto from = juce::jmax (e.start + base, position);
+                    const auto to = juce::jmin (e.end + base, ahead);
 
-                        if (from < to)
-                        {
-                            ++readsForTest;
-                            if (const auto delay = readDelayMsForTest.load(); delay > 0)
-                                juce::Thread::sleep (delay);
-                            prefetchSample (*e.sample, e.offsetSeconds + (from - e.start - base) / ticksPerSecond,
-                                            e.offsetSeconds + (to - e.start - base) / ticksPerSecond);
-                        }
+                    if (from < to && ! threadShouldExit())
+                    {
+                        ++readsForTest;
+                        if (const auto delay = readDelayMsForTest.load(); delay > 0)
+                            juce::Thread::sleep (delay);
+                        prefetchSample (*e.sample, e.offsetSeconds + (from - e.start - base) / ticksPerSecond,
+                                        e.offsetSeconds + (to - e.start - base) / ticksPerSecond);
                     }
                 }
             }
+            now.clear(); // (a sample the song let go meanwhile is freed here, not held through the wait)
         }
 
         wait (100);

@@ -262,6 +262,10 @@ std::shared_ptr<const SampleData> playedSampleOf (const ChannelDef& channel, dou
          || kind == InstrumentKind::wavetraveller || kind == InstrumentKind::fruityslicer) && samples
         && ! samplePath.empty())
         sample = samples (samplePath);
+    // round 192b: a deferred stretch keeps its source too. The library holds samples weakly: without this the file was
+    // gone when the message thread built the channel from the finished stretch, and was opened and read there again
+    if (keep != nullptr && sample != nullptr)
+        keep->push_back (sample);
 
     // round 190lk (core/PolyEdit.h): an audio clip whose notes were edited in the polyphonic editor plays the edited
     // render of its sample (made once per edit state, cached; a channel without edits takes none of this)

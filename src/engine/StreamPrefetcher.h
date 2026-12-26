@@ -22,10 +22,10 @@ public:
     // UI thread: audio clips of the current song that use mapped samples.
     void update (const Song& song, SampleLibrary& samples);
 
+    static constexpr double lookaheadSeconds = 4.0;
+
     // tests: every read ahead takes this much longer (a slow disk); the reads begun so far
     static inline std::atomic<int> readDelayMsForTest { 0 }, readsForTest { 0 };
-
-    static constexpr double lookaheadSeconds = 4.0;
 
 private:
     struct Entry
@@ -38,7 +38,7 @@ private:
     void run() override;
 
     const Transport& transport;
-    juce::CriticalSection lock;
+    juce::CriticalSection lock; // (held for a copy only, never while the disk is read: update() is on the message thread)
     std::vector<Entry> entries;
     double songLength = 1.0;
     double bpm = 120.0;
