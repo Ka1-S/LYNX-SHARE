@@ -202,6 +202,9 @@
                 settle (150);
                 const auto stays = popup.isOpen();
                 inFront (false, outMs);
+                // (round 192d: a sanitizer build on a busy machine turns the main timer later than that: up to 4 s more, no longer)
+                for (int k = 0; k < 40 && popup.isOpen(); ++k)
+                    settle (100);
                 const auto closed = ! popup.isOpen();
                 inFront (true, 200);
                 const auto back = popup.isOpen();
