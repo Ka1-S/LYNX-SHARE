@@ -5,6 +5,7 @@
 #include "core/HostEnd.h"
 #include "core/HostQueue.h"
 #include "core/HostRequests.h"
+#include "core/LiveDeadline.h"
 #include "core/MissedMidi.h"
 #include "core/PluginScanPolicy.h"
 #if defined(__linux__) || defined(__APPLE__) // (not on Windows: <windows.h> and its macros stay out of this file's tests)
@@ -392,4 +393,24 @@ TEST (host192a_what_does_not_fit_a_block_comes_with_the_next)
 {
     CHECK (missed192a ({ { 0xb0, 0, 1 }, { 0xc0, 5 }, { 0xb0, 0, 3 }, { 0xd0, 7 } }, 1, 6) == "b0 00 01 c0 05 b0 00 03 d0 07");
     CHECK (missed192a ({ { 0xc0, 5 } }, 0, 1) == "");
+}
+
+TEST (host192a_late_plugins_share_the_time_until_the_block_is_due)
+{
+    using namespace livedeadline;
+    constexpr double block64 = 1000.0 * 64 / 48000.0, block512 = 1000.0 * 512 / 48000.0;
+    const auto same = [] (double a, double b) { return std::abs (a - b) < 1.0e-9; };
+    CHECK (same (callbackMs (block64), 5.0) && same (callbackMs (block512), 16.0));
+    const std::int64_t start = 1000000000, due = after (start, callbackMs (block512));
+    CHECK (waitMs (due, start, block512) == 16);
+    CHECK (waitMs (due, after (start, 10.0), block512) == 6); // (the first late one took 10 ms: the next has the rest)
+    CHECK (waitMs (due, after (start, 16.0), block512) == 1 && waitMs (due, after (start, 40.0), block512) == 1);
+    CHECK (waitMs (due, start, 1000.0 * 40 / 48000.0) == 16); // (a piece before a loop's wrap has the whole block's time)
+    CHECK (waitMs (0, start, block512) == 16 && waitMs (0, start, block64) == 5); // (a block on its own)
+    // the render-ahead thread: what its ring holds, less a block; an empty one leaves what the callback has
+    CHECK (same (aheadMs (16 * block64, block64), 15 * block64));
+    CHECK (same (aheadMs (0.0, block64), 5.0) && same (aheadMs (block512, block512), 16.0));
+    patient() = true;
+    CHECK (same (callbackMs (block64), 500.0) && waitMs (0, start, block64) == 500);
+    patient() = false;
 }

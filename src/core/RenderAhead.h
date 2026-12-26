@@ -337,7 +337,7 @@ private:
     void waitWhileThreadRenders() noexcept;
     void releaseOwnerFromThread() noexcept;
     void releaseClaim() noexcept;
-    void renderJob (Entry& entry, const RackState& state, double startTick, int samples, bool playing, bool useWorkers) noexcept;
+    void renderJob (Entry& entry, const RackState& state, double startTick, int samples, bool playing, bool useWorkers, std::int64_t dueNs) noexcept;
     void harvestMeters (Entry& entry) noexcept;
     void replayMeters (const Entry& entry, MeterBank* meters) noexcept;
     bool engage (const RackState& state, const renderahead::Block& block) noexcept;

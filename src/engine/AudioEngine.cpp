@@ -1,4 +1,5 @@
 #include "engine/AudioEngine.h"
+#include "core/LiveDeadline.h"
 #include "core/MidiInputTime.h" // round 190zn
 #include "core/VelocityMap.h" // round 190zb
 #include "core/CaptureCue.h" // round 190zb
@@ -10888,6 +10889,16 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
         double start;
         int samples;
     } measure { *this, callbackStart, numSamples };
+    // round 192a: when this block's sound is needed, for a plugin in a separate process that is late
+    struct Due
+    {
+        Due (double rate, int samples)
+        {
+            if (rate > 0.0)
+                hostTimeline().dueNs.store (livedeadline::after (livedeadline::nowNs(), livedeadline::callbackMs (1000.0 * samples / rate)), std::memory_order_relaxed);
+        }
+        ~Due() { hostTimeline().dueNs.store (0, std::memory_order_relaxed); }
+    } due { transport.sampleRate.load (std::memory_order_relaxed), numSamples };
 
     // round 190jb: an export may hold this engine (holdForExport: it renders with these plugins). The flag below says the
     // callback is inside its block; the hold is read after it is set (both sequentially consistent), so holdForExport,
@@ -11964,6 +11975,7 @@ juce::String AudioEngine::startRealtimeBounce (double startTick)
     if (bounceRestoreMode)
         editSong ([] (Song& s) { s.mode = PlayMode::song; }, false);
     bouncing = true;
+    livedeadline::patient().store (true); // (round 192a: a late plugin leaves no gap in the file)
     updateLinearSong(); // (plays on past the song's end and through the loop region, like a linear recording)
     bounceStartLatency = getLatencySamples();
     bounceStartXruns = device->getXRunCount();
@@ -11989,6 +12001,7 @@ void AudioEngine::finishRealtimeBounce()
     stop();
     meters.bounceTap.setSource (AudioCapture::off);
     bouncing = false;
+    livedeadline::patient().store (false);
     updateLinearSong();
     if (std::exchange (bounceRestoreMode, false))
         editSong ([] (Song& s) { s.mode = PlayMode::pattern; }, false);

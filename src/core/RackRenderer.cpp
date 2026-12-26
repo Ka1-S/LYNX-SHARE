@@ -9889,6 +9889,7 @@ void copyTimeline (const HostTimeline& from, HostTimeline& to) noexcept
     to.wrapAt.store (from.wrapAt.load (r), r);
     to.wrapTo.store (from.wrapTo.load (r), r);
     to.passedWrap.store (from.passedWrap.load (r), r);
+    to.dueNs.store (from.dueNs.load (r), r);
     to.chunk.store (from.chunk.load (r), r);
 }
 } // namespace

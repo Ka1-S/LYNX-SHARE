@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "core/Denormals.h"
+#include "core/LiveDeadline.h"
 #include "core/Patcher.h"
 #include "core/Rack.h"
 #include "core/WorkerPool.h"
@@ -847,7 +848,13 @@ void RenderAhead::threadLoop (std::function<void()> onStart)
        #endif
         const auto jobStart = ProcessTimes::now();
         const auto jobCpu = WorkerPool::threadCpuNs();
-        renderJob (entry, *aheadState, sb.start, sb.samples, true, useWorkers);
+        // (round 192a: a late plugin may be waited for as long as the ring lasts)
+        auto ready = 0;
+        for (auto k = w - fill; k != w; ++k)
+            ready += entries[(std::size_t) (k % entryCount.load (std::memory_order_relaxed))]->samples;
+        const auto msOf = [this] (int samples) { return model.sampleRate > 0.0 ? 1000.0 * samples / model.sampleRate : 0.0; };
+        const auto due = livedeadline::after (livedeadline::nowNs(), livedeadline::aheadMs (msOf (ready), msOf (model.deviceBlock)));
+        renderJob (entry, *aheadState, sb.start, sb.samples, true, useWorkers, due);
         const auto jobNs = ProcessTimes::now() - jobStart;
         aheadCpuNs.fetch_add (WorkerPool::threadCpuNs() - jobCpu, std::memory_order_relaxed);
         aheadBusyNs.fetch_add (jobNs, std::memory_order_relaxed);
@@ -887,8 +894,9 @@ void RenderAhead::threadLoop (std::function<void()> onStart)
     }
 }
 
-void RenderAhead::renderJob (Entry& entry, const RackState& state, double startTick, int samples, bool playing, bool useWorkers) noexcept
+void RenderAhead::renderJob (Entry& entry, const RackState& state, double startTick, int samples, bool playing, bool useWorkers, std::int64_t dueNs) noexcept
 {
+    aheadTimeline->dueNs.store (dueNs, std::memory_order_relaxed);
     ahead->setWorkerPool (useWorkers ? pool : nullptr);
     aheadInput->recording.store (jobRecording, std::memory_order_relaxed);
     ahead->setPlayFlags (jobFlags);
@@ -1594,7 +1602,7 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
         }
         auto& slot = *entries[(std::size_t) (writeIndex.load (std::memory_order_relaxed) % entryCount.load (std::memory_order_relaxed))];
         jobBlock = b; // (the transport options as they are now: a user's jump chases in both parts)
-        renderJob (slot, *aheadState, b.startTick, b.samples, b.playing, pool != nullptr);
+        renderJob (slot, *aheadState, b.startTick, b.samples, b.playing, pool != nullptr, hostTimeline().dueNs.load (std::memory_order_relaxed));
         entry = &slot;
         counters.inline_.fetch_add (1, std::memory_order_relaxed);
         if (tweakHoldSamples.load (std::memory_order_relaxed) == 0)

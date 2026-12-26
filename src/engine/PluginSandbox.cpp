@@ -23,6 +23,7 @@
 #include "core/Denormals.h"
 #include "core/HostEnd.h"
 #include "core/HostRequests.h"
+#include "core/LiveDeadline.h"
 #include "core/MissedMidi.h"
 #include "core/PluginScanPolicy.h"
 #include "engine/PluginHost.h"
@@ -1973,7 +1974,11 @@ public:
         const auto blockMs = 1000.0 * frames / std::max (1.0, getSampleRate());
         // (live: about one and a half blocks, the most the callback can give before every track glitches; a late child is
         // then only polled, so the callback never waits on it again until it has answered)
-        const auto waitMs = realtime ? juce::jlimit (sandboxLiveWaitMs().load (std::memory_order_relaxed), 500, (int) std::ceil (1.5 * blockMs)) : 30000;
+        // (round 192a: until the device's block is due, and all late plugins together: core/LiveDeadline.h)
+        const auto fixedMs = sandboxLiveWaitMs().load (std::memory_order_relaxed);
+        const auto waitMs = ! realtime ? 30000
+                            : fixedMs > 0 ? juce::jmax (fixedMs, (int) std::ceil (1.5 * blockMs))
+                                          : livedeadline::waitMs (hostTimeline().dueNs.load (std::memory_order_relaxed), livedeadline::nowNs(), blockMs);
         // (round 191p: an export that starts meanwhile waits for it, as for any block of its own)
         if (session->isLate() && ! session->catchUp (realtime ? 0 : waitMs))
         {
@@ -2481,7 +2486,7 @@ bool isSandboxedPlugin (const juce::AudioPluginInstance& plugin)
 
 std::atomic<int>& sandboxLiveWaitMs() noexcept
 {
-    static std::atomic<int> ms { 5 };
+    static std::atomic<int> ms { 0 };
     return ms;
 }
 SandboxBlockCost sandboxBlockCost (const juce::AudioPluginInstance& plugin)
@@ -2593,7 +2598,7 @@ bool isSandboxedPlugin (const juce::AudioPluginInstance&) { return false; }
 SandboxBlockCost sandboxBlockCost (const juce::AudioPluginInstance&) { return {}; }
 std::atomic<int>& sandboxLiveWaitMs() noexcept
 {
-    static std::atomic<int> ms { 5 };
+    static std::atomic<int> ms { 0 };
     return ms;
 }
 std::unique_ptr<juce::AudioProcessorEditor> makeBridgedStandInForCheck (juce::AudioProcessor&, std::function<void (juce::int64)>, std::function<void()>) { return nullptr; }

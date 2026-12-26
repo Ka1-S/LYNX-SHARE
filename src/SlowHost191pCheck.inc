@@ -634,6 +634,40 @@
                 check ("D a gap has no jump at its start or its end, and the plugin comes back by itself", gaps >= 1 && back == gaps && start < 0.003f && end < 0.003f,
                        juce::String (gaps) + " gap(s), " + juce::String (back) + " time(s) back, jumps " + juce::String (start, 4) + " and " + juce::String (end, 4));
             }
+            // (a real-time export's file has no gap either: AudioEngine::startRealtimeBounce)
+            env ("LYNX_TEST_SLOW_EVERY", "40,3");
+            if (auto p = open (300))
+            {
+                livedeadline::patient() = true;
+                const auto r = play (*p, 2500.0, -1.0, true);
+                livedeadline::patient() = false;
+                const auto dropped = sandboxBlockCost (*p).dropped;
+                check ("D a real-time export waits for a block that is 300 ms late", dropped == 0 && r.worst > 250.0, juce::String ((juce::int64) dropped) + " dropped, " + say (r));
+            }
+            // several late ones in one block share its time
+            {
+                std::vector<std::unique_ptr<juce::AudioPluginInstance>> all;
+                for (int i = 0; i < 6; ++i)
+                    all.push_back (open (300));
+                auto worst = 0.0;
+                for (int i = 0; i < 100; ++i)
+                {
+                    const auto t = juce::Time::getMillisecondCounterHiRes();
+                    hostTimeline().dueNs.store (livedeadline::after (livedeadline::nowNs(), livedeadline::callbackMs (1000.0 * 512 / 48000.0)));
+                    for (auto& p : all)
+                        if (p != nullptr)
+                        {
+                            juce::AudioBuffer<float> buffer (juce::jmax (2, p->getTotalNumInputChannels(), p->getTotalNumOutputChannels()), 512);
+                            juce::MidiBuffer midi;
+                            buffer.clear();
+                            p->processBlock (buffer, midi);
+                        }
+                    hostTimeline().dueNs.store (0);
+                    worst = juce::jmax (worst, juce::Time::getMillisecondCounterHiRes() - t);
+                    juce::Thread::sleep (10);
+                }
+                check ("D six late plugins in one block hold it up once, not once each", worst > 12.0 && worst < 50.0, juce::String (worst, 1) + " ms (16 for all; 96 would be each)");
+            }
            #if JUCE_LINUX || JUCE_WINDOWS // (as in case J)
             // an export waits for each of them: the file is the one of a plugin that is never late
             {
@@ -806,7 +840,7 @@
                                 double longest = 0.0;
                                 std::uint64_t answered = 0, dropped = 0;
                             };
-                            Totals totals[] = { { 500 }, { 5 }, { 12 }, { 25 } };
+                            Totals totals[] = { { 500 }, { 5 }, { 25 }, { 0 } };
                             std::atomic<int> current { -1 };
                             std::atomic<bool> end { false };
                             struct Callback final : juce::Thread
@@ -896,7 +930,7 @@
                             log << block << " samples, " << plugins << " plugin(s), " << (busy ? "busy" : "idle") << ", render ahead " << (ahead ? "on" : "off")
                                 << (stats != nullptr ? " (" + juce::String (stats->aheadChannels.load()) + " channels ahead)" : juce::String()) << (realtime ? ", real-time thread" : ", normal thread") << "\n";
                             for (const auto& t : totals)
-                                log << "    at least " << t.limit << " ms: plugin blocks dropped " << juce::String ((juce::int64) t.dropped) << " of " << juce::String ((juce::int64) (t.dropped + t.answered))
+                                log << (t.limit > 0 ? "    at least " + juce::String (t.limit) + " ms: " : juce::String ("    until it is due: ")) << "plugin blocks dropped " << juce::String ((juce::int64) t.dropped) << " of " << juce::String ((juce::int64) (t.dropped + t.answered))
                                     << ", callbacks late " << t.late << " of " << t.callbacks << ", longest " << juce::String (t.longest, 1) << " ms\n";
                             e.stop();
                             e.deviceCallback().audioDeviceStopped();

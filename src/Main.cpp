@@ -64,6 +64,7 @@ namespace juce { extern std::function<Array<Displays::Display> (float)> lynxDisp
 #include "core/ClipEnvelope.h"
 #include "core/ClipWarp.h"
 #include "core/KeyGuess.h"
+#include "core/LiveDeadline.h"
 #include "core/EditorPolish.h"
 #include "core/FlatpakPlugins.h" // (round 190uo: PR #386 in --round190uotest)
 #include "core/FlpExport.h"

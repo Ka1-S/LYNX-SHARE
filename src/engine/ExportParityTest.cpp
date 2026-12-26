@@ -18,6 +18,7 @@
 // real-time export one block late: "best lag 441"). (round 192a: the block is held open from the start's own
 // seek on, AudioEngine::beforeBounceStarts; what comes before that waits for the callback.)
 
+#include "core/LiveDeadline.h"
 #include "core/Braid.h"
 #include "core/EdisonFx.h"
 #include "core/FmSynth.h"
@@ -816,9 +817,11 @@ juce::StringArray AudioEngine::insideBlockChecks (Song song, const juce::File& f
             const auto file = folder.getChildFile ("link.wav");
             ExportJob job (live, parityOptions(), file);
             juce::String error;
+            auto patient = false; // (a late plugin is waited for while the file is made, and not after)
             const auto done = job.run ([&] (double) {
                 if (live.transport.linkWaiting.load())
                     wait.waited = true;
+                patient = patient || livedeadline::patient().load();
                 return true;
             }, error);
             live.afterPositionRequests.store (nullptr, std::memory_order_release);
@@ -826,6 +829,8 @@ juce::StringArray AudioEngine::insideBlockChecks (Song song, const juce::File& f
             live.waitForBlockEnd (juce::Time::getMillisecondCounterHiRes() + 5000.0); // (the hook reads `wait`)
             live.abletonLink.setEnabled (false, live.song.bpm);
             say (what + ": " + (done ? juce::String ("exported") : "\"" + error + "\"") + (wait.waited ? ", the start waited" : ", no wait seen"));
+            if (! patient || livedeadline::patient().load())
+                errors.add (what + ": late plugins are " + (patient ? "still waited for after it" : "not waited for"));
             if (! done)
                 errors.add (what + ": " + error);
             else if (readWav (file).l.empty())
