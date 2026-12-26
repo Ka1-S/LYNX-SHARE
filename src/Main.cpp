@@ -571,6 +571,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "core/OpusDecode.h" // round 190xc (--round190xctest: Opus / WebM test files)
 #include "engine/OpusFormat.h" // round 190xc
 #include "engine/Mp3Format.h" // round 190xc (registerAudioFormats)
+#include "engine/VideoWriter.h" // round 193c (issue #579)
 #include "core/AutoWarp.h"      // round 190wi: --autowarp (src/AuditRoutes190wi.inc)
 #include "core/ChordLaneOps.h"  // round 190wi: --chords
 #include "core/FlAutoSlicer.h"  // round 190wi: --slices
@@ -3148,6 +3149,26 @@ public:
                 result = "FAILED";
             }
             report.replaceWithText (log + "round191s=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round193cvtest")) // round 193cv: #579 the video with the mix (src/Round193cvCheck.inc)
+        {
+            const auto i = args.indexOf ("--round193cvtest");
+            const auto report = juce::File (args[i + 1].unquoted());
+            const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            juce::String log, result;
+            try
+            {
+                result = round193cvCheck (log, shots);
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            report.replaceWithText (log + "round193cv=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -10186,6 +10207,7 @@ public:
         splash = nullptr;
         lynx::shutdownStemExtraction(); // (a separation in flight stops before its window and the engine go)
         lynx::shutdownAudioToMidi();    // (the same for a conversion to MIDI)
+        lynx::videowriter::stopAll();   // (and a video being written with a mix, its unfinished files deleted: round 193c)
         lynx::ui::shutdownSmartJobs();  // (and a detection job: round 190wr)
         if (mainWindow != nullptr && mainWindow->isVisible())
             mainWindow->saveState();
@@ -15118,6 +15140,8 @@ private:
         const auto round191fResult = LYNX_SELFTEST_CHECK (round191fCheck (round191fLog));
         juce::String round191sLog; // round 191s: a refused write explains itself, #506 Discard (src/Round191sCheck.inc)
         const auto round191sResult = LYNX_SELFTEST_CHECK (round191sCheck (round191sLog));
+        juce::String round193cvLog; // round 193c: #579 the video with the mix (src/Round193cvCheck.inc)
+        const auto round193cvResult = LYNX_SELFTEST_CHECK (round193cvCheck (round193cvLog));
         juce::String round191tLog; // round 191t: docked editors fit the main window, the shell off the UI thread (src/Round191tCheck.inc)
         const auto round191tResult = LYNX_SELFTEST_CHECK (round191tCheck (round191tLog));
         juce::String round191vLog; // round 191v: the Envelope / instrument tab as FL 2026's (src/Env191vShot.inc)
@@ -16999,6 +17023,7 @@ private:
                         && round191zResult == "OK" // (round 191z)
                         && round191fResult == "OK" // (round 191f, fix 491)
                         && round191sResult == "OK" // (round 191s)
+                        && round193cvResult == "OK" // (round 193c, #579)
                         && round191tResult == "OK" // (round 191t)
                         && round191vResult == "OK" // (round 191v)
                         && round191yResult == "OK" // (round 191y)
@@ -17155,6 +17180,7 @@ private:
                << "round191z=" << round191zResult << (round191zResult == "OK" ? juce::String() : " | " + round191zLog.replace ("\n", "; ")) << "\n"
                << "round191f=" << round191fResult << (round191fResult == "OK" ? juce::String() : " | " + round191fLog.replace ("\n", "; ")) << "\n"
                << "round191s=" << round191sResult << (round191sResult == "OK" ? juce::String() : " | " + round191sLog.replace ("\n", "; ")) << "\n"
+               << "round193cv=" << round193cvResult << (round193cvResult == "OK" ? juce::String() : " | " + round193cvLog.replace ("\n", "; ")) << "\n"
                << "round191t=" << round191tResult << (round191tResult == "OK" ? juce::String() : " | " + round191tLog.replace ("\n", "; ")) << "\n"
                << "round191v=" << round191vResult << (round191vResult == "OK" ? juce::String() : " | " + round191vLog.replace ("\n", "; ")) << "\n"
                << "round191y=" << round191yResult << (round191yResult == "OK" ? juce::String() : " | " + round191yLog.replace ("\n", "; ")) << "\n"
@@ -28599,6 +28625,7 @@ private:
 #include "Round191zCheck.inc" // round 191z: #540 the note fine pitch (±1200 cents) in the .lynx and the older copies
 #include "Round191fCheck.inc" // round 191f: JUCE fix 491, quitting with a native file dialog open
 #include "Round191sCheck.inc" // round 191s: a refused recording / save / export explains itself (Discord), #506 Discard
+#include "Round193cvCheck.inc" // round 193c: #579 the video with the mix
 #include "Round191tCheck.inc" // round 191t: docked editors fit the main window, the shell off the UI thread
 #include "Round190ylCheck.inc" // round 190yl: audit B7 / B8 and 190vp's S owner questions
 #include "Round190ylShot.inc" // round 190yl: its shots
@@ -33420,7 +33447,15 @@ private:
                         {
                             const juce::File out (prefix + "-mux-" + juce::String ((int) origin) + ".mp4");
                             const auto t0 = juce::Time::getMillisecondCounterHiRes();
-                            const auto error = lynx::videotracks::muxWithVideo (offline.getSong(), origin, wav, out);
+                            auto cut = offline.getSong();
+                            lynx::exportopts::Options o;
+                            if (origin > 0.0)
+                            {
+                                o.range = lynx::exportopts::Range::selection;
+                                cut.loopStart = (std::int64_t) (origin * cut.bpm / 60.0 * lynx::ppq);
+                                cut.loopEnd = cut.loopStart + (std::int64_t) (3.0 * cut.bpm / 60.0 * lynx::ppq);
+                            }
+                            const auto error = lynx::videowriter::write (cut, o, { wav, 3.0, 0.0 }, out);
                             report << "export with video from " << origin << " s: " << (error.isEmpty() ? "OK " + juce::String (out.getSize()) + " bytes" : "FAILED " + error)
                                    << " (" << juce::String ((juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0, 2) << " s)\n";
                         }

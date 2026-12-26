@@ -17,6 +17,8 @@ constexpr int exportFormatMidi = 7;
 // Round 190zz-b: the window's MID box: a check of the button, the "Also save" tick, what is greyed, the file it writes
 // (a .mid in `folder` read back: the notes File › Export › MIDI file writes). "OK" or "ERROR ..."; with `shotPrefix`,
 // pictures of the window with MID chosen at 100 % and 150 % (<prefix>-export-mid.png / @150).
+// round 193c (issue #579): the video's line in the Export window and every reason beside it
+juce::String exportVideoWindowCheck (AudioEngine& engine, const juce::String& shotPrefix = {});
 juce::String exportMidiCheck (AudioEngine& engine, const juce::File& folder, const juce::String& shotPrefix = {});
 // Round 190pl (--demo file.export): the song (or the pattern, as the window picks) rendered into `file` in `format` (0 WAV,
 // 1 MP3...) with the Export window's remembered choices, on the calling (message) thread, without a window. `seconds` and

@@ -172,6 +172,9 @@ struct Options
     // Round 190ol (LYNX's own, off by default): "One file per section" — the same, cut at the Sections lane's sections
     // (core/Sections.h) instead of the markers; each file is named after its section. Wins over `sections` when both are on.
     bool songSections = false;
+    // Issue #579 (round 193c): also the project's video with this mix as its sound (core/VideoExport.h). Before, a switch that
+    // was remembered until LYNX closed. Saved ("withVideo") only when it is on.
+    bool withVideo = false;
     // Issue #215 (round 190ng): the file name's template with wildcards (core/ExportNaming.h; "$project" = as before)
     std::string nameTemplate = "$project";
     // Issue #483 (round 191m; not saved, set by the Export window as it starts a render): with several formats, what in
