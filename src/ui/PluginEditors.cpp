@@ -2249,10 +2249,14 @@ public: // (the class stays public from here, as before)
                     break;
                 }
                 skin::valuePlate (g, r, radius::md);
+                // (round 192b: in a low row the 1 px above and below gives way to the text, and the text has at most 85 % of its
+                // button's height: the Vocoder's MIX stood out above and below)
+                const auto tabFont = font (juce::jmax (8.0f, 10.0f * s), true);
+                const auto gap = juce::jlimit (0.0f, 1.0f, (h - tabFont.getHeight() / 0.85f) * 0.5f);
                 for (int o = 0; o < (int) labels.size(); ++o)
                 {
                     const auto cell = (vertical ? juce::Rectangle<float> (r.getX(), r.getY() + h * (float) o, w, h)
-                                                : juce::Rectangle<float> (r.getX() + w * (float) o, r.getY(), w, h)).reduced (1.0f);
+                                                : juce::Rectangle<float> (r.getX() + w * (float) o, r.getY(), w, h)).reduced (1.0f, gap);
                     if (vertical) // a band selector (Maximus): the band's colour on the left edge
                     {
                         g.setColour (peqview::bandColour (o).withAlpha (o == chosen ? 1.0f : 0.45f));
@@ -2271,7 +2275,8 @@ public: // (the class stays public from here, as before)
                     if (textcache::stringWidth (font (7.0f, true), tabText) > cell.getWidth())
                         if (const auto brief = ui::captionroom::shortForm (labels[(std::size_t) o].c_str()); brief.isNotEmpty())
                             tabText = caps (brief);
-                    ui::drawFittingText (g, tabText, cell, juce::Justification::centred, font (juce::jmax (8.0f, 10.0f * s), true), 7.0f);
+                    ui::drawFittingText (g, tabText, cell, juce::Justification::centred,
+                                         tabFont.withHeight (juce::jmin (tabFont.getHeight(), juce::jmax (7.0f, cell.getHeight() * 0.85f))), 7.0f);
                 }
                 break;
             }

@@ -2204,6 +2204,22 @@ public:
         return { r.getX() + w * (float) (o % columns), r.getY() + h * (float) (o / columns), w, h };
     }
 
+    // the button drawn in a cell: 3 units smaller all round; in a tight row (PoiZone's six LFO targets) the gap above and
+    // below gives way to the text, down to 1 unit (round 192b: 6 units high, the button cut its text at the top and bottom).
+    // The letters stay off the button's rim when the text has at most `textShare` of its height
+    static constexpr float textShare = 0.85f;
+    juce::Rectangle<float> buttonIn (juce::Rectangle<float> cell, float textHeight) const
+    {
+        const auto f = layoutFactor();
+        return cell.reduced (3.0f * f, juce::jlimit (f, 3.0f * f, (cell.getHeight() - textHeight / textShare) * 0.5f));
+    }
+
+    juce::Rectangle<float> optionButton (const plugui::LayoutItem& item, int o, int count, float textHeight) const
+    {
+        const auto cell = optionCell (item, o, count);
+        return item.columns > 0 ? cell.reduced (3.0f * layoutFactor()) : buttonIn (cell, textHeight);
+    }
+
     // a tabs item's segment o of `count` (left to right)
     juce::Rectangle<float> tabCell (const plugui::LayoutItem& item, int o, int count) const
     {
@@ -2324,14 +2340,14 @@ public:
             return false; // (far away: no need to know which one is lit)
         auto* k = knobFor (item.param);
         if (! tabs && ! radio)
-            return k != nullptr && normalised (*k) >= 0.5f && g.clipRegionIntersects (glowOf (r.reduced (3.0f * f)));
+            return k != nullptr && normalised (*k) >= 0.5f && g.clipRegionIntersects (glowOf (buttonIn (r, r.getHeight())));
         const auto pages = tabs && (item.style & plugui::pageTabs) != 0;
         if (! pages && k == nullptr)
             return false;
         const auto count = (int) plugui::optionLabels (item).size();
         const auto lit = pages ? page : plugui::optionAt (item, normalised (*k));
         return lit >= 0 && lit < count
-            && g.clipRegionIntersects (glowOf (tabs ? tabCell (item, lit, count).reduced (1.5f * f, 2.0f * f) : optionCell (item, lit, count).reduced (3.0f * f)));
+            && g.clipRegionIntersects (glowOf (tabs ? tabCell (item, lit, count).reduced (1.5f * f, 2.0f * f) : optionButton (item, lit, count, optionCell (item, lit, count).getHeight())));
     }
 
     void paintLayout (juce::Graphics& g)
@@ -2501,7 +2517,7 @@ public:
                         const auto optionFont = g.getCurrentFont(); // (round 190zj: a fitted option does not shrink the next ones)
                         for (int o = 0; o < (int) labels.size(); ++o)
                         {
-                            const auto cell = optionCell (item, o, (int) labels.size()).reduced (3.0f * f);
+                            const auto cell = optionButton (item, o, (int) labels.size(), optionFont.getHeight());
                             skin::button (g, cell, o == chosen, false, accent, radius::md * f);
                             g.setColour (o == chosen ? accent.brighter (0.5f) : colour::textSecondary);
                             if (item.columns > 0)
@@ -2509,7 +2525,8 @@ public:
                             else // (round 190zj: shrinks to 7 px before any "…")
                             {
                                 const auto label = choiceShown190zz (item, labels, o);
-                                const auto h = fittedHeight (label, optionFont, cell.getWidth(), juce::jmax (7.0f, 7.0f * f));
+                                const auto room = juce::jmin (optionFont.getHeight(), juce::jmax (7.0f, cell.getHeight() * textShare)); // (round 192b: nor higher than the button)
+                                const auto h = fittedHeight (label, optionFont.withHeight (room), cell.getWidth(), juce::jmin (room, juce::jmax (7.0f, 7.0f * f)));
                                 if (h != optionFont.getHeight())
                                     g.setFont (optionFont.withHeight (h));
                                 lynx::textcache::drawFittedText (g, label, cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
@@ -2525,12 +2542,13 @@ public:
                         const auto on = normalised (*k) >= 0.5f;
                         if ((item.style & plugui::boxed) != 0)
                         {
-                            const auto box = r.reduced (3.0f * f);
+                            const auto keyFont = font (juce::jmax (8.0f, 11.0f * f), true);
+                            const auto box = buttonIn (r, keyFont.getHeight());
                             skin::button (g, box, on, false, accent, radius::md * f);
                             g.setColour (on ? colour::onAccent : colour::textSecondary);
-                            const auto keyFont = font (juce::jmax (8.0f, 11.0f * f), true);
                             const auto keyText = item.label != nullptr ? juce::String (item.label) : juce::String();
-                            const auto h = fittedHeight (keyText, keyFont, box.getWidth(), juce::jmax (7.0f, 7.0f * f)); // (round 190zj: whole, 7 px floor)
+                            const auto room = juce::jmin (keyFont.getHeight(), juce::jmax (7.0f, box.getHeight() * textShare)); // (round 192b: nor higher than the button)
+                            const auto h = fittedHeight (keyText, keyFont.withHeight (room), box.getWidth(), juce::jmin (room, juce::jmax (7.0f, 7.0f * f))); // (round 190zj: whole, 7 px floor)
                             if (h == keyFont.getHeight())
                             {
                                 g.setFont (keyFont);
