@@ -151,8 +151,8 @@ TEST (appimage_190sr_the_note_after_an_appimage_update)
     back2.rollback = true;
     CHECK (appImageNoteUse (back2, parseVersion ("0.1.32")) == AppImageNoteUse::show);
     CHECK (parseAppImageNote (formatAppImageNote (back2)).rollback);
-    // the old copy: appimageupdatetool keeps "<file>.zs-old"; the download goes beside the old AppImage, which stays
-    CHECK (appImageOldCopy (true, "/a/LYNX.AppImage", "") == "/a/LYNX.AppImage.zs-old");
+    // the old copy: "<file>.old" when the new AppImage took its place (issue #576), else the old AppImage itself
+    CHECK (appImageOldCopy (true, "/a/LYNX.AppImage", "/a/LYNX.AppImage") == "/a/LYNX.AppImage.old");
     CHECK (appImageOldCopy (false, "/a/LYNX-0.1.33-alpha-x86_64.AppImage", "/a/LYNX-0.1.34-alpha-x86_64.AppImage") == "/a/LYNX-0.1.33-alpha-x86_64.AppImage");
     CHECK (appImageOldCopy (false, "/a/x.AppImage", "/a/x.AppImage").empty());
     CHECK (appImageOldCopy (true, "", "").empty() && appImageOldCopy (false, "", "/d/x.AppImage").empty());

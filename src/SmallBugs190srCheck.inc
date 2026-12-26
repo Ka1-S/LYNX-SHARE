@@ -236,8 +236,8 @@
                    update::appImageNoteUse (note, update::parseVersion ("0.1.34")) == update::AppImageNoteUse::show
                        && update::appImageNoteUse (note, update::parseVersion ("0.1.33-alpha")) == update::AppImageNoteUse::keep
                        && update::appImageNoteUse (note, update::parseVersion ("0.1.35")) == update::AppImageNoteUse::drop);
-            check ("42 the old copy: .zs-old with appimageupdatetool, the old file after a download",
-                   update::appImageOldCopy (true, "/a/LYNX.AppImage", {}) == "/a/LYNX.AppImage.zs-old"
+            check ("42 the old copy: .old when the new one took its place, the old file when it lies elsewhere",
+                   update::appImageOldCopy (true, "/a/LYNX.AppImage", "/a/LYNX.AppImage") == "/a/LYNX.AppImage.old"
                        && update::appImageOldCopy (false, "/a/LYNX.AppImage", "/a/LYNX-0.1.34-alpha-x86_64.AppImage") == "/a/LYNX.AppImage"
                        && update::appImageOldCopy (false, {}, "/a/x.AppImage").empty());
         }

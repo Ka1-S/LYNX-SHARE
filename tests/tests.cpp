@@ -18670,3 +18670,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "DamagedStates192dTests.inc" // round 192d: damaged plug-in states read without an overflow, as numbers or not at all
 #include "Issues192eTests.inc" // round 192e (issues #556, #551, #554, #552, #553, #547): reported issues for 0.1.36
 #include "Round193bTests.inc" // round 193b: #563 the track's rename action, #566 the title, #557 one icon for the pair, #559 the marks of the I/O column
+#include "Round193b2Tests.inc" // round 193b, second part: #576 the updated AppImage in the old one's place

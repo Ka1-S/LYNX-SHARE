@@ -12,6 +12,7 @@
 #include <string>
 #include <utility>
 
+#include "core/AppImageSwap.h" // (issue #576)
 #include "core/FlatpakPlugins.h"
 #include "core/Offline.h"
 // the portal is the app's alone: platform/FlatpakPortal.cpp is not in the plugins' runtime (cmake/LynxPlugins.cmake)
@@ -168,6 +169,8 @@ public:
     bool rollingBack = false;
     // round 190sr (QUEUE 0.1.33 item 42): after an AppImage update, the old copy still on disk (the bar offers to delete it)
     juce::File oldCopy;
+    // issue #576 (round 193b): the updated AppImage when its file name still carries another version (the bar says so)
+    juce::File oldName;
 
     void stop()
     {
@@ -606,13 +609,9 @@ std::string fileSha256 (const juce::File& file, bool& readable)
     return hash.finish();
 }
 
-// downloads the flavour's asset to `dest` and checks it against the release's signed SHA256SUMS.txt; on the worker thread
-bool fetchVerified (Controller& c, const std::string& tag, const std::vector<update::Asset>& assets, const update::Asset& asset,
-                    const juce::File& dest, juce::String& failure)
+// downloads `asset` to `dest` and checks it against `expected`, its signed SHA-256; on the worker thread
+bool fetchExpected (Controller& c, const std::string& expected, const update::Asset& asset, const juce::File& dest, juce::String& failure)
 {
-    const auto expected = signedChecksum (c, tag, assets, asset, failure); // (round 190zt: before the download)
-    if (expected.empty())
-        return false;
     const auto part = dest.getSiblingFile (dest.getFileName() + ".part");
     c.progress = 0.0f;
     if (! c.download (fromUtf8 (asset.url), part, asset.size, false, failure))
@@ -639,6 +638,14 @@ bool fetchVerified (Controller& c, const std::string& tag, const std::vector<upd
     }
     log ("downloaded and checked " + dest.getFullPathName() + " (sha256 " + fromUtf8 (actual) + ", signed)");
     return true;
+}
+
+// downloads the flavour's asset to `dest` and checks it against the release's signed SHA256SUMS.txt; on the worker thread
+bool fetchVerified (Controller& c, const std::string& tag, const std::vector<update::Asset>& assets, const update::Asset& asset,
+                    const juce::File& dest, juce::String& failure)
+{
+    const auto expected = signedChecksum (c, tag, assets, asset, failure); // (round 190zt: before the download)
+    return ! expected.empty() && fetchExpected (c, expected, asset, dest, failure);
 }
 
 // starts a downloaded file's job: `onDone(file)` on the message thread when it was saved and checked
@@ -768,18 +775,48 @@ void restartInto (const juce::File& program)
 juce::File appImageNotePath() { return platform::settingsFile ("appimage-update.txt"); }
 juce::File appImageNotesPath() { return platform::settingsFile ("appimage-update-notes.md"); }
 
-void writeAppImageNote (const juce::File& current, const juce::File& downloaded, bool byTool)
+// `placed`: the new AppImage, `current` itself (or none given) when it took the old one's place (issue #576)
+void writeAppImageNote (const juce::File& current, const juce::File& placed)
 {
     auto& c = controller();
     update::AppImageNote note;
     note.version = c.release.version.text();
     note.from = runningVersion().text();
     note.rollback = c.rollingBack;
-    note.oldCopy = update::appImageOldCopy (byTool, current != juce::File() ? utf8 (current.getFullPathName()) : std::string(),
-                                            downloaded != juce::File() ? utf8 (downloaded.getFullPathName()) : std::string());
+    note.inPlace = current != juce::File() && placed == current;
+    note.oldCopy = update::appImageOldCopy (note.inPlace, current != juce::File() ? utf8 (current.getFullPathName()) : std::string(),
+                                            placed != juce::File() ? utf8 (placed.getFullPathName()) : std::string());
     safewrite::replaceWithText (appImageNotesPath(), fromUtf8 (c.release.body));
     safewrite::replaceWithText (appImageNotePath(), fromUtf8 (update::formatAppImageNote (note)));
     log ("AppImage note: " + fromUtf8 (note.version) + " replaces " + fromUtf8 (note.from) + (note.oldCopy.empty() ? juce::String() : ", old copy " + fromUtf8 (note.oldCopy)));
+}
+
+// Issue #576: LYNX SHARE up to 0.1.35.1 left the new AppImage beside the old one, which the menu entry still starts, so the
+// update came back forever. The first start of the version it fetched puts that right once: this AppImage takes the old one's
+// place, as updates do since 0.1.36. Only when the file is still where that update put it, under the name it gave it, and
+// nothing in the menu starts it yet. Returns the old copy.
+juce::File takeOldPlace (const update::AppImageNote& note, const juce::File& old)
+{
+   #if JUCE_LINUX || JUCE_BSD
+    const auto running = appImageFile();
+    if (note.inPlace || running == juce::File() || ! old.existsAsFile() || old == running || old.hasFileExtension ("zs-old")
+        || old.getParentDirectory() != running.getParentDirectory() || ! old.getParentDirectory().hasWriteAccess()
+        || ! update::appImageNamed (utf8 (running.getFullPathName()), note.version) || appImageInMenuByManager())
+        return old;
+    const auto swapped = update::swapAppImage (utf8 (old.getFullPathName()), utf8 (running.getFullPathName()));
+    if (! swapped.ok)
+    {
+        log ("could not take the place of " + old.getFullPathName() + " (" + fromUtf8 (swapped.error) + ")");
+        return old;
+    }
+    setenv ("APPIMAGE", old.getFullPathName().toRawUTF8(), 1); // (the file this process was started from has this name now)
+    registerFileTypes();                                      // (LYNX's own menu entry, which had followed the other name)
+    log (running.getFullPathName() + " took the place of " + old.getFullPathName());
+    return juce::File (fromUtf8 (update::appImageKept (utf8 (old.getFullPathName()))));
+   #else
+    juce::ignoreUnused (note);
+    return old;
+   #endif
 }
 
 // the start after an AppImage update: the bar, once the version the note names runs
@@ -814,8 +851,9 @@ void afterAppImageUpdate()
         c.release.body = utf8 (body);
     }
     // the old copy, when it is still there and is not the file running now
-    const auto old = juce::File::isAbsolutePath (fromUtf8 (note.oldCopy)) ? juce::File (fromUtf8 (note.oldCopy)) : juce::File();
+    const auto old = takeOldPlace (note, juce::File::isAbsolutePath (fromUtf8 (note.oldCopy)) ? juce::File (fromUtf8 (note.oldCopy)) : juce::File());
     c.oldCopy = old.existsAsFile() && old != appImageFile() ? old : juce::File();
+    c.oldName = update::appImageNamesOther (utf8 (appImageFile().getFileName()), note.version) ? appImageFile() : juce::File();
     log ("after start: AppImage updated to " + fromUtf8 (note.version) + (c.oldCopy != juce::File() ? ", old copy " + c.oldCopy.getFullPathName() : juce::String()));
     c.setPhase (Phase::updated);
 }
@@ -839,7 +877,8 @@ void askToDeleteOldCopy()
                           { old.getFullPathName(), megabytes, versionText (c.release),
                             running != juce::File() ? running.getFullPathName() : juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName() });
     // (the download path: the old AppImage itself, which a menu entry or a shortcut may still start)
-    const auto launcherNote = old.getFileExtension() == ".zs-old" ? juce::String()
+    // (not the kept copy of an update in place: nothing starts it)
+    const auto launcherNote = old.hasFileExtension ("zs-old;old") ? juce::String()
                                                                   : "\n\n" + tr ("A menu entry or shortcut that starts the old file stops working.");
     if (platform::testMode())
         platform::testModeLog ("update: asks to delete " + old.getFullPathName());
@@ -860,7 +899,98 @@ void askToDeleteOldCopy()
                                         }));
 }
 
-void appImageDownload (const juce::File& current);
+// --- issue #576 (round 193b): the new AppImage takes the old one's place (core/AppImageSwap.h) -------------------------
+// It is made at "<file>.new" in the old one's folder, checked against its signed SHA-256 and only then renamed over the old
+// one, whose copy stays as "<file>.old". A folder that can't be written to, or a rename the system refuses, ends the way every
+// AppImage update ended before: the new file under its own name (in Downloads, or beside the old one), and the bar says where.
+
+// The new AppImage, once it is where it stays: message thread
+void appImagePlaced (const juce::File& current, const juce::File& placed)
+{
+    controller().result = placed;
+    recordSwitch();
+    writeAppImageNote (current, placed); // (round 190sr: the bar after the restart, the old copy)
+    controller().setPhase (Phase::ready);
+}
+
+void appImageFailed (const juce::String& failure)
+{
+    if (failure != cancelledMarker)
+        fail (failure);
+    else
+        controller().setPhase (controller().rollingBack ? Phase::idle : Phase::available); // (round 190gh)
+}
+
+// The file already at `current` is the release's own: updated before, by another window or before a restart that has not come
+bool alreadyPlaced (const juce::File& current, const std::string& expected)
+{
+    bool readable = false;
+    const bool same = update::checksumMatches (expected, fileSha256 (current, readable));
+    if (same)
+        log (current.getFullPathName() + " is this release already: nothing to download");
+    return same;
+}
+
+// The checked `staged` to `current`'s place; returns where the new AppImage is. Worker thread.
+juce::File placeAppImage (const juce::File& current, const juce::File& staged, const juce::String& assetName)
+{
+    // (updated before and not started since: the kept copy is the version that runs now, the one at `current` never ran)
+    const auto note = update::parseAppImageNote (utf8 (appImageNotePath().loadFileAsString()));
+    const auto kept = juce::File (fromUtf8 (update::appImageKept (utf8 (current.getFullPathName()))));
+    const bool waiting = note.inPlace && fromUtf8 (note.oldCopy) == kept.getFullPathName() && kept.existsAsFile()
+                         && update::appImageNoteUse (note, runningVersion()) == update::AppImageNoteUse::keep;
+    const auto swapped = update::swapAppImage (utf8 (current.getFullPathName()), utf8 (staged.getFullPathName()), ! waiting);
+    if (swapped.ok)
+    {
+        log ("the new AppImage is " + current.getFullPathName() + ", the one before is " + kept.getFullPathName());
+        return current;
+    }
+    log ("could not replace " + current.getFullPathName() + " (" + fromUtf8 (swapped.error) + ")");
+    const auto beside = current.getSiblingFile (assetName).getNonexistentSibling();
+    staged.setExecutePermission (true);
+    return staged.moveFileTo (beside) ? beside : staged;
+}
+
+void appImageDownload (const juce::File& current)
+{
+    auto& c = controller();
+    const auto& assets = c.release.assets;
+    const auto index = update::assetFor (flavour(), assets);
+    if (current == juce::File() || index < 0 || ! current.getParentDirectory().hasWriteAccess())
+    {
+        if (current != juce::File() && index >= 0)
+            log (current.getParentDirectory().getFullPathName() + " can't be written to: the new AppImage goes to Downloads");
+        downloadsFolder().createDirectory();
+        downloadThen (downloadsFolder(), [current] (const juce::File& file) {
+            file.setExecutePermission (true);
+            appImagePlaced (current, file);
+        });
+        return;
+    }
+    const auto asset = assets[(std::size_t) index];
+    c.progress = 0.0f;
+    log ("downloading " + fromUtf8 (asset.url) + " for " + current.getFullPathName());
+    const bool started = c.run ([&c, current, tag = c.release.tag, assets, asset] {
+        juce::String failure;
+        juce::File placed;
+        if (const auto expected = signedChecksum (c, tag, assets, asset, failure); ! expected.empty())
+        {
+            const juce::File staged (fromUtf8 (update::appImageStaged (utf8 (current.getFullPathName()))));
+            if (alreadyPlaced (current, expected))
+                placed = current;
+            else if (fetchExpected (c, expected, asset, staged, failure))
+                placed = placeAppImage (current, staged, fromUtf8 (asset.name));
+        }
+        c.post ([failure, placed, current] {
+            if (placed != juce::File())
+                appImagePlaced (current, placed);
+            else
+                appImageFailed (failure);
+        });
+    });
+    if (started)
+        c.setPhase (Phase::downloading);
+}
 
 void appImageUpdate()
 {
@@ -868,34 +998,38 @@ void appImageUpdate()
     const auto current = appImageFile();
    #if JUCE_LINUX || JUCE_BSD
     // AppImageUpdate's command-line tool: the zsync update information embedded by scripts/package-linux.sh
-    // (zsync|https://lynx-share.com/update/...) fetches only the changed blocks, then -O replaces the file
+    // (zsync|https://lynx-share.com/update/...) fetches only the changed blocks
     // (going back downloads the older AppImage: the tool only knows the newest one)
     // Round 190zt: the release's signed SHA256SUMS.txt is checked first (no good signature: nothing runs), and the file
     // the tool made must have the AppImage's signed SHA-256; when it hasn't (the zsync file named another version, or
-    // was changed), the old AppImage goes back in place and the release's own AppImage is downloaded and checked instead.
+    // was changed), it goes and the release's own AppImage is downloaded and checked instead.
+    // Issue #576: the tool works on a copy, "<file>.new"; the AppImage itself is only touched by the swap, after the check.
     const auto index = update::assetFor (flavour(), c.release.assets);
-    if (const auto tool = findInPath ("appimageupdatetool"); current != juce::File() && tool != juce::File() && overrideUrl().isEmpty() && ! c.rollingBack && index >= 0)
+    if (const auto tool = findInPath ("appimageupdatetool"); current != juce::File() && tool != juce::File() && overrideUrl().isEmpty() && ! c.rollingBack
+                                                             && index >= 0 && current.getParentDirectory().hasWriteAccess())
     {
+        const juce::File staged (fromUtf8 (update::appImageStaged (utf8 (current.getFullPathName()))));
         c.progress = -1.0f;
         c.setPhase (Phase::working);
-        log ("running " + tool.getFullPathName() + " -O " + current.getFullPathName());
-        c.run ([&c, tool, current, tag = c.release.tag, assets = c.release.assets, asset = c.release.assets[(std::size_t) index]] {
+        log ("running " + tool.getFullPathName() + " -O " + staged.getFullPathName());
+        c.run ([&c, tool, current, staged, tag = c.release.tag, assets = c.release.assets, asset = c.release.assets[(std::size_t) index]] {
             juce::String failure;
             const auto expected = signedChecksum (c, tag, assets, asset, failure);
             if (expected.empty())
             {
-                c.post ([failure] {
-                    if (failure != cancelledMarker)
-                        fail (failure);
-                    else
-                        controller().setPhase (Phase::available);
-                });
+                c.post ([failure] { appImageFailed (failure); });
                 return;
             }
-            auto child = std::make_unique<juce::ChildProcess>();
-            bool ok = false;
+            if (alreadyPlaced (current, expected))
+            {
+                c.post ([current] { appImagePlaced (current, current); });
+                return;
+            }
+            bool ok = false, notSigned = false;
             juce::String output;
-            if (child->start (juce::StringArray { tool.getFullPathName(), "-O", current.getFullPathName() }))
+            staged.deleteFile();
+            if (auto child = std::make_unique<juce::ChildProcess>();
+                current.copyFileTo (staged) && ! c.isCancelled() && child->start (juce::StringArray { tool.getFullPathName(), "-O", staged.getFullPathName() }))
             {
                 {
                     const std::lock_guard<std::mutex> lock (c.active);
@@ -907,44 +1041,34 @@ void appImageUpdate()
                 const std::lock_guard<std::mutex> lock (c.active);
                 c.process = nullptr;
             }
-            bool notSigned = false;
+            staged.getSiblingFile (staged.getFileName() + ".zs-old").deleteFile(); // (the tool's own copy of the copy)
+            log ("appimageupdatetool: " + output.trim().getLastCharacters (2000));
+            juce::File placed;
             if (ok)
             {
                 bool readable = false;
-                const auto actual = fileSha256 (current, readable);
-                if (! update::checksumMatches (expected, actual))
+                const auto actual = fileSha256 (staged, readable);
+                if (update::checksumMatches (expected, actual))
                 {
-                    // (the tool keeps the replaced file as "<file>.zs-old": it goes back in place)
-                    // (it can't be put back: the unchecked file is renamed, never left where it would start)
-                    const auto old = current.getSiblingFile (current.getFileName() + ".zs-old");
-                    const bool back = old.existsAsFile() && old.moveFileTo (current);
-                    if (! back)
-                        current.moveFileTo (current.getSiblingFile (current.getFileName() + ".unverified"));
-                    log ("appimageupdatetool's AppImage is not the signed one (sha256 " + fromUtf8 (actual) + ", signed " + fromUtf8 (expected)
-                         + "): " + (back ? "the old AppImage is back" : "renamed to .unverified"));
-                    if (back)
-                        current.setExecutePermission (true);
-                    ok = false;
+                    log ("checked " + staged.getFullPathName() + " (sha256 " + fromUtf8 (actual) + ", signed)");
+                    placed = placeAppImage (current, staged, fromUtf8 (asset.name));
+                }
+                else
+                {
                     notSigned = true;
+                    log ("appimageupdatetool's AppImage is not the signed one (sha256 " + fromUtf8 (actual) + ", signed " + fromUtf8 (expected) + "): it is deleted");
                 }
             }
+            if (placed == juce::File())
+                staged.deleteFile();
             const auto cancelled = c.isCancelled();
-            c.post ([ok, cancelled, output, current, notSigned] {
-                log ("appimageupdatetool: " + output.trim().getLastCharacters (2000));
-                if (notSigned)
-                {
-                    appImageDownload (current); // (the release's own AppImage, checked)
-                    return;
-                }
-                if (ok)
-                {
-                    controller().result = current;
-                    recordSwitch();
-                    writeAppImageNote (current, {}, true); // (round 190sr: the bar after the restart, the .zs-old)
-                    controller().setPhase (Phase::ready);
-                }
+            c.post ([placed, cancelled, current, notSigned] {
+                if (placed != juce::File())
+                    appImagePlaced (current, placed);
                 else if (cancelled)
                     controller().setPhase (Phase::available);
+                else if (notSigned)
+                    appImageDownload (current); // (the release's own AppImage, checked)
                 else
                     fail (tr ("appimageupdatetool could not update the AppImage: download the new AppImage from lynx-share.com"));
             });
@@ -953,22 +1077,6 @@ void appImageUpdate()
     }
    #endif
     appImageDownload (current);
-}
-
-// no AppImageUpdate: the new AppImage beside the old one (Downloads when that folder can't be written)
-void appImageDownload (const juce::File& current)
-{
-    auto folder = current != juce::File() ? current.getParentDirectory() : downloadsFolder();
-    if (! folder.hasWriteAccess())
-        folder = downloadsFolder();
-    folder.createDirectory();
-    downloadThen (folder, [current] (const juce::File& file) {
-        file.setExecutePermission (true);
-        controller().result = file;
-        recordSwitch();
-        writeAppImageNote (current, file, false); // (round 190sr: the bar after the restart, the old AppImage)
-        controller().setPhase (Phase::ready);
-    });
 }
 
 // --- issue #441 (round 190xm): the macOS app updates in place (ui/MacUpdateInstall.h, core/MacUpdateSwap.h) ------------
@@ -993,7 +1101,7 @@ bool stageMacUpdate (const juce::File& dmg)
                 dmg.deleteFile(); // (staged: the dmg is not needed)
                 ctl.result = staged.app;
                 recordSwitch();
-                writeAppImageNote ({}, {}, false); // ("was updated to" after the restart; no old copy to offer)
+                writeAppImageNote ({}, {}); // ("was updated to" after the restart; no old copy to offer)
                 ctl.setPhase (Phase::ready);
                 return;
             }
@@ -2007,6 +2115,13 @@ void UpdateBar::refresh()
                 text = installer ? tr ("LYNX SHARE {0} is downloaded and ready to install", { v }) : tr ("LYNX SHARE {0} is ready", { v });
             notesButton.setButtonText (tr ("What's new"));
             notesButton.setVisible (! c.rollingBack);
+            // issue #576: the AppImage could not take the old one's place, so a menu entry still starts the old version
+            if (const auto current = appImageFile(); flavour() == update::Flavour::linuxAppImage && current != juce::File() && c.result != current)
+            {
+                text = tr ("LYNX SHARE {0} is in {1}. The old file could not be replaced.", { v, c.result.getParentDirectory().getFullPathName() });
+                message.setTooltip (tr ("LYNX SHARE can't change files in {0}. Your menu entry still starts the old version: move the new file there yourself, or start it from {1}.",
+                                        { current.getParentDirectory().getFullPathName(), c.result.getFullPathName() }));
+            }
             updateButton.setButtonText (installer ? tr ("Install and restart") : tr ("Restart now"));
             updateButton.setVisible (true);
             break;
@@ -2025,6 +2140,13 @@ void UpdateBar::refresh()
         case Phase::updated:
             text = c.rollingBack ? tr ("LYNX SHARE went back to {0}. Help > Check for updates... offers the newer version again.", { v })
                                  : tr ("LYNX SHARE was updated to {0}", { v });
+            if (c.oldName != juce::File()) // issue #576: said once, right after the update
+            {
+                if (! c.rollingBack)
+                    text = tr ("LYNX SHARE was updated to {0}. Its file is still called {1}.", { v, c.oldName.getFileName() });
+                message.setTooltip (tr ("The new version took the old file's place and name, so your menu entry and shortcuts start it. You can rename the file yourself: {0}",
+                                        { c.oldName.getFullPathName() }));
+            }
             notesButton.setButtonText (tr ("What's new"));
             notesButton.setVisible (! c.release.body.empty() && ! c.rollingBack);
             // round 190sr: after an AppImage update, the old copy (asks first)
@@ -2094,9 +2216,10 @@ void UpdateBar::showForSnapshot (int state)
     c.rollingBack = state == 4 || state == 5; // (round 190gh: going back, downloading; went back)
     if (c.rollingBack)
         c.release.version = update::parseVersion ("0.1.27");
-    // (round 190sr: 6 = updated AppImage with its old copy on disk)
-    c.oldCopy = state == 6 ? downloadsFolder().getChildFile ("LYNX-0.1.21-alpha-x86_64.AppImage") : juce::File();
-    c.phase = state == 1 || state == 4 ? Phase::downloading : state == 2 ? Phase::failed : state == 3 ? Phase::ready : state == 5 || state == 6 ? Phase::updated : Phase::available;
+    // (round 190sr: 6 = updated AppImage with its old copy on disk; issue #576: 7 = its file name has the old version)
+    c.oldCopy = state == 6 || state == 7 ? downloadsFolder().getChildFile ("LYNX-0.1.21-alpha-x86_64.AppImage.old") : juce::File();
+    c.oldName = state == 7 ? downloadsFolder().getChildFile ("LYNX-0.1.21-alpha-x86_64.AppImage") : juce::File();
+    c.phase = state == 1 || state == 4 ? Phase::downloading : state == 2 ? Phase::failed : state == 3 ? Phase::ready : state >= 5 && state <= 7 ? Phase::updated : Phase::available;
     c.hidden = false;
     refresh();
 }
