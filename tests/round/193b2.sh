@@ -35,6 +35,14 @@ for c in round193btest round190vmtest round190vltest round191utest; do
     timeout 1200 "$APP" "--$c" "$OUT/head-$c.txt"; e=$?; [[ $e == 0 ]] || older=1
     echo "$c exit $e"
 done
+# (two lines of the self-test that were red with this round's first run: the sound engine's, on the base too?)
+for who in head ${BASE_APP:+base}; do
+    bin="$APP"; [[ $who == head ]] || bin="$BASE_APP"
+    timeout 900 "$bin" --exportparitytest "$OUT/known-$who-exportparity.txt" > /dev/null 2>&1; echo "$who exportparity exit $?"
+    timeout 900 "$bin" --issues192etest "$OUT/known-$who-issues192e.txt" > /dev/null 2>&1; echo "$who issues192e exit $?"
+done
+# the check of the window hint on a display without a window manager, as the self-test has it
+xvfb-run -a timeout 600 "$APP" --round193btest "$OUT/head-bare-round193btest.txt"; e=$?; echo "round193btest, bare display, exit $e"; [[ $e == 0 ]] || older=1
 # (a line that is red here and on the base as well isn't this round's: the menu window's first picture, seen red once)
 for i in 1 2 3; do
     timeout 600 "$APP" --round190vmtest "$OUT/again-head-190vm-$i.txt"; echo "head 190vm again $i exit $?"
