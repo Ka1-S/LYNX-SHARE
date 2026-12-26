@@ -3,7 +3,11 @@
     // entries), and on every page of its window each control is moved with the mouse: a press, a pull up (down when that
     // changed nothing) and the release. A move that changes the plugin has to report a parameter.
     //   --tweaksweep193d <report.tsv> [name,name...]: a line per plugin, then a line per control that changed it in silence
-    // Pages are found by clicking: a click that changes no setting but a good part of the window opens another page.
+    // Pages are found by clicking: a click that changes no parameter but a good part of the window opens another page.
+    // What a silent control changed: a parameter LYNX has (it only has to be reported), several (a preset), or none (LYNX keeps
+    // the value in the plugin's state, where nothing can automate it yet).
+    //   LYNX_SWEEP_FL=1: with this computer's FL Studio found (its natives' own pages), else without
+    //   [name,name...] = "@list": only writes the plugins' names, a line each (the round's script runs one process per plugin)
     struct Sweep193d
     {
         struct Made
@@ -82,6 +86,29 @@
         }
         static juce::Image picture (juce::Component& window) { return window.createComponentSnapshot (window.getLocalBounds(), true, 1.0f).convertedToFormat (juce::Image::ARGB); }
 
+        // the plugin's targets (as Song::targetValue reads them) whose value differs
+        static std::vector<lynx::AutomationTarget> changedTargets (const lynx::Song& a, const lynx::Song& b)
+        {
+            using namespace lynx;
+            std::vector<AutomationTarget> out;
+            const auto look = [&] (AutomationTarget t) {
+                if (a.targetValue (t) != b.targetValue (t))
+                    out.push_back (t);
+            };
+            for (const auto kind : { AutomationTargetKind::channelVolume, AutomationTargetKind::channelPan })
+                look ({ kind, 0 });
+            for (int p = 0; p < 8; ++p)
+                look ({ AutomationTargetKind::channelAdjust, 0, 0, p });
+            look ({ AutomationTargetKind::channelParam, 0, 0, channelPitchParam });
+            for (int p = 0; p < 4096 && ! (a.channels[0] == b.channels[0]); ++p)
+                look ({ AutomationTargetKind::channelParam, 0, 0, p });
+            for (int p = 0; p < maxEffectParams; ++p)
+                look ({ AutomationTargetKind::effectParam, 1, 0, p });
+            for (const auto kind : { AutomationTargetKind::effectMix, AutomationTargetKind::effectEnabled })
+                look ({ kind, 1, 0, 0 });
+            return out;
+        }
+
         // one plugin: `make` gives a new one each time (a page is reached by its clicks from the start)
         static void sweep (const juce::String& what, const std::function<Made()>& make, juce::String& rows, juce::String& silent)
         {
@@ -121,6 +148,7 @@
                     pages[0].look = look;
                 const auto where = n == 0 ? juce::String ("first page") : "page " + juce::String ((int) n + 1) + " (click at " + way.back().toString() + ")";
                 std::map<juce::String, int> tried;
+                std::vector<AutomationTarget> changed; // (by the last move)
                 // 1: the plugin changed and a parameter was reported, -1: it changed in silence, 0: nothing changed
                 const auto move = [&] (juce::Point<int> at, bool isSwitch) {
                     const Song was = made.engine->getSong();
@@ -138,6 +166,7 @@
                         made.engine->dispatchPendingMessages();
                         if (! samePlugin191p (was, made.engine->getSong()))
                         {
+                            changed = changedTargets (was, made.engine->getSong());
                             const auto last = made.engine->getLastTweaked();
                             return last && ! (*last == nothing) ? 1 : -1;
                         }
@@ -160,6 +189,9 @@
                         // (a slider, a button or a small component is one control; a drawn page goes by the name under the mouse)
                         const auto single = isSwitch || dynamic_cast<juce::Slider*> (c) != nullptr || c->getWidth() * c->getHeight() < 90 * 90;
                         const auto key = single ? made.page->getLocalArea (c, c->getLocalBounds()).toString() : name.isNotEmpty() ? name : juce::String (x) + "," + juce::String (y);
+                        const auto area = made.page->getLocalArea (c, c->getLocalBounds()).toString() + " drawn"; // (a grid of steps or keys: a few silent places tell)
+                        if (! single && name.isEmpty() && tried[area] >= 12)
+                            continue;
                         if (auto& times = tried[key]; times >= (single ? 2 : 3))
                             continue;
                         else
@@ -170,10 +202,30 @@
                         if (result != 0)
                         {
                             tried[key] = 99;
+                            const auto before = look;
                             look = picture (*made.page);
+                            const auto choice = name.containsIgnoreCase ("preset") || name.startsWithIgnoreCase ("Undo") || name.startsWithIgnoreCase ("Redo") || name.startsWithIgnoreCase ("Setting ");
+                            if (result < 0 && changed.empty() && ! choice && looksDifferent (before, look)) // (a tab the plugin remembers)
+                            {
+                                if ((int) pages.size() < most && way.size() < 2
+                                    && std::none_of (pages.begin(), pages.end(), [&] (const Page& p) { return ! looksDifferent (p.look, look); }))
+                                {
+                                    auto further = way;
+                                    further.push_back ({ x, y });
+                                    pages.push_back ({ further, look });
+                                }
+                                named.addIfNotAlreadyThere (what + "\t" + where + "\tpage or view\t" + juce::String (x) + "," + juce::String (y) + "\t" + name + "\t");
+                                if (! open())
+                                    break;
+                                continue;
+                            }
+                            if (result < 0 && ! single && name.isEmpty())
+                                ++tried[area];
                             (result > 0 ? (isSwitch ? switches : reported) : (isSwitch ? silentSwitches : unreported)) += 1;
                             if (result < 0)
-                                named.addIfNotAlreadyThere (what + "\t" + where + "\t" + (isSwitch ? "switch" : "knob") + "\t" + juce::String (x) + "," + juce::String (y) + "\t" + name);
+                                named.addIfNotAlreadyThere (what + "\t" + where + "\t" + (isSwitch ? "switch" : "knob") + "\t" + juce::String (x) + "," + juce::String (y) + "\t" + name + "\t"
+                                                            + (choice ? "a preset, undo or A / B" : changed.empty() ? "no parameter of LYNX's" : changed.size() > 4 ? juce::String ((int) changed.size()) + " parameters"
+                                                                                                                         : "parameter: " + describeAutomationTarget (*made.engine, changed.front())));
                             continue;
                         }
                         // nothing in the plugin changed: another page? (it is swept on its own, this one goes on as it was)
@@ -203,13 +255,20 @@
     juce::String tweakSweep193d (const juce::File& report, const juce::StringArray& only)
     {
         using namespace lynx;
-        const NoFl191p noFl;
+        const std::unique_ptr<NoFl191p> noFl (juce::SystemStats::getEnvironmentVariable ("LYNX_SWEEP_FL", {}) == "1" ? nullptr : new NoFl191p());
+        const auto listOnly = only.contains ("@list");
+        juce::StringArray names;
         ui::installSliderContract();
         const auto tweakWas = ui::onTweak;
-        const auto wanted = [&only] (const juce::String& name) { return only.isEmpty() || only.contains (name, true); };
+        const auto wanted = [&only, listOnly] (const juce::String& name) { return listOnly || only.isEmpty() || only.contains (name, true); };
         juce::String rows = "plugin\tpages\tplaces moved\tknobs reported\tknobs silent\tswitches reported\tswitches silent\n", silent;
-        const auto write = [&] { report.replaceWithText (rows + "\nplugin\tpage\tkind\tat\tname\n" + silent); }; // (after each: a crash keeps the rest)
+        const auto write = [&] { report.replaceWithText (rows + "\nplugin\tpage\tkind\tat\tname\twhat it changed\n" + silent); }; // (after each: a crash keeps the rest)
         const auto run = [&] (const juce::String& what, const std::function<Sweep193d::Made()>& make) {
+            if (listOnly)
+            {
+                names.addIfNotAlreadyThere (what.fromFirstOccurrenceOf (" ", false, false));
+                return;
+            }
             const auto since = juce::Time::getMillisecondCounter();
             report.getSiblingFile (report.getFileNameWithoutExtension() + "-now.txt").replaceWithText (what);
             Sweep193d::sweep (what, make, rows, silent);
@@ -272,6 +331,12 @@
                 m.engine->dispatchPendingMessages();
                 return m;
             });
+        }
+        if (listOnly)
+        {
+            report.replaceWithText (names.joinIntoString ("\n") + "\n");
+            ui::onTweak = tweakWas;
+            return "OK";
         }
         rows << "swept\t" << seen << " plugins\n";
         write();
