@@ -11659,8 +11659,17 @@ juce::String MainComponent::swingSilentReason (const Song& song)
 
 bool MainComponent::shouldReclaimKeyboardFocus()
 {
+    if (hasKeyboardFocus (true))
+        return false;
+    // (round 192b) text is typed in a part of the window beside this view (FL's in-place type-in box: a slot's "Plugin name",
+    // "Transpose..."), or in a panel docked as a native window of its own (on Linux the main window counts as focused when one
+    // of those is): the keys stay there. Taken back, the box saw a click elsewhere and closed by itself within a tick.
+    // Only for text: a button beside this view gives the keys back, so that Space plays.
+    if (auto* focused = juce::Component::getCurrentlyFocusedComponent(); dynamic_cast<juce::TextInputTarget*> (focused) != nullptr && focused->isShowing())
+        if (auto* top = focused->getTopLevelComponent(); top != this && (top == getTopLevelComponent() || nativechild::isAttached (*top)))
+            return false;
     auto* peer = getPeer();
-    return ! hasKeyboardFocus (true) && isShowing() && peer != nullptr && peer->isFocused() && juce::Process::isForegroundProcess()
+    return isShowing() && peer != nullptr && peer->isFocused() && juce::Process::isForegroundProcess()
            && juce::Component::getCurrentlyModalComponent() == nullptr && ! workspace.isDetachedWindowActive();
 }
 
