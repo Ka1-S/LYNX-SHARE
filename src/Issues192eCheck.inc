@@ -423,14 +423,21 @@
             // the picture of a scroll step is shifted, not painted again: what is drawn in the middle of the view (or at its left
             // edge, the clip's menu button) went along with the clip until the mouse moved, away from where a press finds it
             {
-                PlaylistComponent alone (offline);
-                alone.setBounds (0, 0, 1400, 700);
-                alone.setVisible (true);
-                alone.setViewForSnapshot (800.0, 0, 0);
-                alone.hoverFadeForSnapshot (clip, 0);
-                const auto report = alone.scrollFramesCheck ({}, {}, "274");
-                kit.check ("#274 scrolled with the mouse over the clip: every frame has the handle where a press finds it", report.contains ("result=OK") || report.contains ("result=SKIPPED"),
-                           report.trim().replace ("\n", "; ").substring (0, 700));
+                // (against the same scroll without the mouse over the clip: only what the hover draws counts here)
+                const auto scrolled = [&] (int hovered) {
+                    PlaylistComponent alone (offline);
+                    alone.setBounds (0, 0, 1400, 700);
+                    alone.setVisible (true);
+                    alone.setViewForSnapshot (800.0, 0, 0);
+                    alone.hoverFadeForSnapshot (hovered, 0);
+                    return alone.scrollFramesCheck ({}, {}, hovered >= 0 ? "274-hover" : "274-plain");
+                };
+                const auto differ = [] (const juce::String& report) {
+                    return report.contains ("result=SKIPPED") ? 0 : report.contains (", differ: ") ? report.fromFirstOccurrenceOf (", differ: ", false, false).getIntValue() : -1;
+                };
+                const auto plain = scrolled (-1), hover = scrolled (clip);
+                kit.check ("#274 scrolled with the mouse over the clip: every frame has the handle where a press finds it", differ (hover) >= 0 && differ (hover) == differ (plain),
+                           "with: " + hover.trim().replace ("\n", "; ").substring (0, 700) + " | without: " + plain.trim().replace ("\n", "; ").substring (0, 700));
             }
             Xm190Kit::closeModals();
         }
@@ -617,7 +624,7 @@
                         menu = b->onRightClick != nullptr;
                 kit.check ("#291 STRETCH has a right-click menu", menu);
                 auto found = false;
-                for (const auto& item : ui.paletteItemsForCheck())
+                for (const auto& item : ui.paletteItemsFullForCheck())
                     found = found || (juce::String (item.entry.also).contains ("anchor") && juce::String (item.entry.also).contains ("pin") && juce::String (item.entry.english).containsIgnoreCase ("stretch"));
                 kit.check ("#291 the search field finds it under anchor and pin", found);
                 if (juce::String (workflowextras::uiOptionsText()).contains ("stretchFromPosition=1"))
@@ -631,20 +638,27 @@
 
         // ===== the Playlist's toolbar keeps clear of its window's buttons, in every layout (item 12) ========================
         // (widths as LYNX lays them out: 800 px at 200 % is 400, 1600 px at 100 % is 1600)
-        for (const auto style : { layoutstyle::Style::pattern, layoutstyle::Style::simple, layoutstyle::Style::clipLaunch })
+        using GridView = PlaylistArea::GridView;
+        const struct { const char* name; layoutstyle::Style style; GridView view; } layouts[] = { { "Pattern", layoutstyle::Style::pattern, GridView::beside },
+                                                                                                  { "Simple", layoutstyle::Style::simple, GridView::beside },
+                                                                                                  { "Clip-launch-arrangement", layoutstyle::Style::clipLaunch, GridView::song },
+                                                                                                  { "Clip-launch-both", layoutstyle::Style::clipLaunch, GridView::beside } };
+        for (const auto& layout : layouts)
         {
             AudioEngine offline (false);
             offline.setSong (Song::makeDefault());
             MainComponent ui (offline, false);
             ui.setSize (1600, 700);
-            ui.setLayoutStyle (style);
+            ui.setLayoutStyle (layout.style);
+            if (layout.style == layoutstyle::Style::clipLaunch) // (its Session view has no Playlist toolbar)
+                ui.setClipGridView (layout.view);
             Xm190Kit::settle (60);
             Xm190Kit::closeModals();
             ui.showPanelsForSnapshot ({ workspace::Panel::playlist });
             auto& workspace = ui.workspaceForTest();
             auto& pl = ui.getPlaylistForSnapshot();
             juce::StringArray bad;
-            const auto name = juce::String (style == layoutstyle::Style::pattern ? "Pattern" : style == layoutstyle::Style::simple ? "Simple" : "Clip-launch");
+            const juce::String name (layout.name);
             for (const auto width : { 400, 457, 533, 600, 640, 667, 683, 800, 853, 933, 1000, 1067, 1200, 1280, 1366, 1600 })
             {
                 ui.setSize (width, 700);
@@ -665,6 +679,8 @@
                 }
                 if (buttons.empty())
                     bad.add (juce::String (width) + ": no window buttons");
+                if (width >= 1000 && items.empty()) // (there is room: nothing at all would be a check that sees nothing)
+                    bad.add (juce::String (width) + ": no tools");
                 if (width == 400 || width == 667 || width == 1000 || width == 1600)
                     kit.snap (ui, {}, "toolbar-" + name + "-" + juce::String (width));
             }

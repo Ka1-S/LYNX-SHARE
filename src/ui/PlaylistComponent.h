@@ -238,11 +238,13 @@ public:
     std::vector<const juce::Component*> toolbarItemsForCheck() const
     {
         std::vector<const juce::Component*> shown;
+        if (! isVisible()) // (Clip-launch's Session view)
+            return shown;
         for (const juce::Component* c : std::initializer_list<const juce::Component*> { &arrangementBox, &snapBox, &followButton, &stretchButton, &pointerButton })
             if (c->isVisible() && c->getWidth() > 0)
                 shown.push_back (c);
         for (const auto* c : tools.getChildren())
-            if (c->isVisible() && c->getWidth() > 0)
+            if (tools.isVisible() && c->isVisible() && c->getWidth() > 0)
                 shown.push_back (c);
         return shown;
     }
