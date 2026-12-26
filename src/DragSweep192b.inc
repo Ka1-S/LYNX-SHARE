@@ -14,6 +14,7 @@
     //   click    as late, on a spot that is no slider and has no value to automate: a button, it acts at the release
     //   after    right while dragged, old pixels left after the release
     //   gone     the control went away under the drag (a page that rebuilds itself)
+    //   covered  a window opened by an earlier control lies over it and could not be closed: not measured
     // Included in the app class of Main.cpp; a tool for a private X server, not part of --selftest.
     struct DragSweep192b
     {
@@ -71,6 +72,7 @@
 
         lynx::AudioEngine* engine = nullptr;
         std::function<void()> runDevice; // empty: stopped
+        std::function<void()> uncover;   // closes what a control before this one opened over the rest (the main window)
         juce::File report, shots;
         juce::String rows { "window\tstate\tclass\tcontrol\tverdict\tmoved\tstale\tafter\n" };
         std::map<juce::String, int> counts;
@@ -105,8 +107,26 @@
 
         // pixels that differ, those marked in `noise` left out (meters, a playhead: what moves by itself)
         static int different (const juce::Image& a, const juce::Image& b, const std::vector<std::uint8_t>* noise = nullptr, juce::Rectangle<int>* where = nullptr,
-                              std::vector<std::uint8_t>* mark = nullptr)
+                              std::vector<std::uint8_t>* mark = nullptr, bool subpixel = false)
         {
+            // (`subpixel`: a shape less than one pixel beside its place, as the song position's thumb while it plays, is no stale
+            // picture: each pixel's colour is then looked for beside it too, in both pictures)
+            const auto beside = [] (const juce::Image::BitmapData& in, int x, int y, const juce::uint8* wanted) {
+                for (int c = 0; c < 3; ++c)
+                {
+                    int low = 255, high = 0;
+                    for (int j = juce::jmax (0, y - 1); j <= juce::jmin (in.height - 1, y + 1); ++j)
+                        for (int i = juce::jmax (0, x - 1); i <= juce::jmin (in.width - 1, x + 1); ++i)
+                        {
+                            const auto v = (int) in.getPixelPointer (i, j)[c];
+                            low = juce::jmin (low, v);
+                            high = juce::jmax (high, v);
+                        }
+                    if (wanted[c] < low - 4 || wanted[c] > high + 4)
+                        return false;
+                }
+                return true;
+            };
             const juce::Image::BitmapData pa (a, juce::Image::BitmapData::readOnly), pb (b, juce::Image::BitmapData::readOnly);
             const auto w = juce::jmin (pa.width, pb.width), h = juce::jmin (pa.height, pb.height);
             int n = 0, left = w, right = -1, top = h, bottom = -1;
@@ -119,6 +139,8 @@
                 {
                     const auto *p = la + x * pa.pixelStride, *q = lb + x * pb.pixelStride;
                     if (std::abs (p[0] - q[0]) + std::abs (p[1] - q[1]) + std::abs (p[2] - q[2]) <= 12) // (an edge of a repainted part may be a shade off)
+                        continue;
+                    if (subpixel && beside (pa, x, y, q) && beside (pb, x, y, p))
                         continue;
                     const auto at = (std::size_t) (y * w + x);
                     if (mark != nullptr)
@@ -187,6 +209,14 @@
                     sum += p;
                 const auto centre = sum / (int) f.points.size();
                 f.c.at = *std::min_element (f.points.begin(), f.points.end(), [centre] (auto a, auto b) { return a.getDistanceSquaredFrom (centre) < b.getDistanceSquaredFrom (centre); });
+                // (a Mixer fader is taken by its cap; a press on the rail beside it moves the cap there step by step)
+                if (auto* strips = dynamic_cast<lynx::MixerStrips*> (f.c.component.getComponent()); strips != nullptr && f.c.hint.contains (" - Volume - "))
+                    for (int t = 0; t < (int) engine->getSong().mixer.size(); ++t)
+                        if (const auto cap = strips->faderCapForSnapshot (t); cap.getX() - 2 <= f.c.at.x && f.c.at.x < cap.getRight() + 2)
+                        {
+                            f.c.at = cap.getCentre();
+                            f.c.value = true;
+                        }
                 if (dynamic_cast<juce::Slider*> (f.c.component.getComponent()) == nullptr
                     && ++alike[f.c.type + "|" + f.c.hint.retainCharacters ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ ")] > 3)
                     continue;
@@ -215,6 +245,28 @@
                 return;
             const auto saved = engine->getSong();
             const auto start = window.getLocalPoint (control.component.getComponent(), control.at).toFloat();
+            const auto free = [&] {
+                auto* c = window.getComponentAt (start.roundToInt());
+                return control.component != nullptr && c != nullptr && (c == control.component || control.component->isParentOf (c));
+            };
+            if (! free() && uncover)
+            {
+                uncover();
+                // (a control before this one brought its own window to the front: this one's comes forward again)
+                for (auto* c = control.component.getComponent(); c != nullptr; c = c->getParentComponent())
+                    if (dynamic_cast<lynx::Workspace*> (c->getParentComponent()) != nullptr)
+                        c->toFront (false);
+                pump (60);
+            }
+            if (! free())
+            {
+                if (control.component != nullptr)
+                {
+                    ++counts["covered"];
+                    rows << windowName << "\t" << state << "\t" << control.type << "\t" << control.hint << "\tcovered\t0\t0\t0\n";
+                }
+                return;
+            }
             clock += 2000; // (never a double-click with the control before it)
             send (window, start, false);
             pump (50);
@@ -257,7 +309,7 @@
                 different (right, again, nullptr, nullptr, &mask);
                 moved = juce::jmax (moved, different (pressed, right, &mask));
                 juce::Rectangle<int> spot;
-                if (const auto n = different (shown, right, &mask, &spot); n > stale)
+                if (const auto n = different (shown, right, &mask, &spot, nullptr, true); n > stale)
                 {
                     stale = n;
                     where = spot;
@@ -270,11 +322,31 @@
                     }
                 }
             }
+            // (a value of two or three steps needs a longer way than the 60 pixels above)
+            for (const auto direction : { -1.0f, 1.0f })
+                for (int i = 0; i < 24 && moved <= 10 && control.value && control.component != nullptr; ++i)
+                {
+                    at.y += direction * (direction < 0.0f ? 10.0f : 20.0f);
+                    send (window, at, true);
+                    pump (12, true);
+                    if (i % 6 == 5)
+                    {
+                        pump (40, true, false);
+                        shown = window.shown();
+                        right = window.anew();
+                        moved = juce::jmax (moved, different (pressed, right, &noise));
+                        if (const auto n = different (shown, right, &noise, &where, nullptr, true); n > stale)
+                            stale = n;
+                    }
+                }
             send (window, at, false);
             juce::ModifierKeys::currentModifiers = {};
             pump (150);
-            if (juce::PopupMenu::dismissAllActiveMenus())
+            for (int k = 0; k < 20 && juce::PopupMenu::dismissAllActiveMenus(); ++k) // (gone before the next control: a menu takes the clicks meant for it)
+            {
                 verdict = "menu";
+                pump (40);
+            }
             if (auto* modal = juce::ModalComponentManager::getInstance(); modal->getNumModalComponents() > 0)
             {
                 modal->cancelAllModalComponents();
@@ -285,7 +357,15 @@
                 verdict = "gone";
             pump (60, false, false);
             const auto rest = window.shown(), restRight = window.anew();
-            after = different (rest, restRight, &noise);
+            juce::Rectangle<int> restSpot;
+            after = different (rest, restRight, &noise, &restSpot, nullptr, true);
+            if (after > 4 && failuresPictured < 400)
+            {
+                ++failuresPictured;
+                const auto name = windowName + "-" + state + "-" + control.hint.substring (0, 40) + "-after";
+                picture (rest, restSpot, name + "-shown");
+                picture (restRight, restSpot, name + "-right");
+            }
             // (held against the picture before the press, the pointer over the control in both)
             send (window, start, false);
             pump (60);
@@ -487,6 +567,7 @@
                 ui.setSize (1600, 900);
                 e.dispatchPendingMessages();
                 ui.waitForBrowserForSnapshot();
+                sweep.uncover = [&ui] { ui.runActionForSnapshot ("view.closePluginWindows"); };
                 DragSweep192b::Window window (ui);
                 run();
                 const auto views = [&] (const juce::String& state) {
@@ -528,6 +609,7 @@
                 sweep.runDevice = [&] { run(); };
                 views ("playing");
                 sweep.runDevice = {};
+                sweep.uncover = {};
                 e.stop();
             }
             callback.audioDeviceStopped();

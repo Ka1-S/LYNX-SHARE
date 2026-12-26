@@ -11,6 +11,14 @@
     //     clip rendered meanwhile, a file that can't be decoded.
     //  F. an FPC without a sample says so in its window, and stops saying it once a pad has one.
     //  G. (Linux) a drag out of LYNX finds the other program's window under the pointer, at any UI scale of LYNX.
+    //  I. a part of an instrument's page painted alone (what a turned knob asks for) is the same picture as in the whole page.
+    //  J. a level moved in one window is followed by the others (Playlist headers, mixer rows, Simple, Clip-launch) while the
+    //     mouse is still down.
+    //  K. (Linux) a page's base picture is made and checked by the message loop, not inside the page's second paint, and the
+    //     page looks the same with it.
+    //  H. Linux with LYNX_DOCKED_PLUGINS=1, with the X server's mouse (XTEST): LYNX Tune docked in the main window of a
+    //     1080p screen at 125 and 150 % lies inside the desktop, follows the mouse by its title bar, is made smaller and larger
+    //     by its corner, and opens as a window of its own with "Detach new plugin windows".
     juce::String round192bCheck (juce::String& log, const juce::String& shots = {}) // `shots`: a folder for the pictures
     {
         using namespace lynx;
@@ -56,6 +64,25 @@
             repaintTree (screen.kept);
             return screen.shown();
         };
+
+       #if JUCE_LINUX
+        struct // the X server's mouse
+        {
+            void* display = nullptr;
+            int (*motion) (void*, int, int, int, unsigned long) = nullptr;
+            int (*button) (void*, unsigned int, int, unsigned long) = nullptr;
+            int (*flush) (void*) = nullptr;
+        } mouse;
+        if (auto *x11 = dlopen ("libX11.so.6", RTLD_NOW), *xtst = dlopen ("libXtst.so.6", RTLD_NOW); x11 != nullptr && xtst != nullptr)
+        {
+            const auto openDisplay = (void* (*) (const char*)) dlsym (x11, "XOpenDisplay");
+            mouse.flush = (int (*) (void*)) dlsym (x11, "XFlush");
+            mouse.motion = (int (*) (void*, int, int, int, unsigned long)) dlsym (xtst, "XTestFakeMotionEvent");
+            mouse.button = (int (*) (void*, unsigned int, int, unsigned long)) dlsym (xtst, "XTestFakeButtonEvent");
+            if (openDisplay != nullptr && mouse.flush != nullptr && mouse.motion != nullptr && mouse.button != nullptr)
+                mouse.display = openDisplay (nullptr);
+        }
+       #endif
 
         // ---- A: ui.drag
         {
@@ -141,7 +168,10 @@
                 MixerComponent mixer (engine);
                 SlowHost191p::Screen screen (mixer, { 0, 0, 700, 560 });
                 auto& strips = mixer.getStripsForSnapshot();
-                strips.setLayout (mixerlayout::Layout::extraLarge); // (a layout with the separation knob on each strip)
+                // (a layout with the separation knob on each strip; shared by every Mixer, so given back: a later check of the
+                // self-test found its strips outside its picture)
+                const juce::ScopeGuard layoutBack { [&strips, was = MixerStrips::layout] { strips.setLayout (was); } };
+                strips.setLayout (mixerlayout::Layout::extraLarge);
                 pump (engine, 100);
                 engine.play();
                 const auto run = [&] (int blocks) {
@@ -190,19 +220,48 @@
             }
             engine.setSong (std::move (song));
             engine.dispatchPendingMessages();
-            MainComponent ui (engine, false);
-            ui.setSize (1200, 800);
-            ui.selectTabForSnapshot (2);
-            SlowHost191p::Screen screen (ui, { 0, 0, 1200, 800 });
-            auto& playlist = ui.getPlaylistForSnapshot();
+           #if JUCE_LINUX
+            if (nativechild::dockingEnabled() && mouse.display != nullptr) // (the Playlist is a native window in the main window)
+            {
+                MainComponent ui (engine, false);
+                ui.setSize (1200, 800);
+                ui.setTopLeftPosition (20, 20);
+                ui.addToDesktop (0);
+                ui.setVisible (true);
+                ui.selectTabForSnapshot (2);
+                auto& docked = ui.getPlaylistForSnapshot();
+                docked.trackHeaderLayoutChanged();
+                pump (engine, 500);
+                const auto bar = docked.headerPartForSnapshot (1, 2);
+                const auto at = juce::Desktop::getInstance().getDisplays().logicalToPhysical (docked.localPointToGlobal (juce::Point<int> (bar.getX() + bar.getWidth() / 4, bar.getCentreY()).toFloat())).roundToInt();
+                mouse.motion (mouse.display, -1, at.x, at.y, 0);
+                mouse.flush (mouse.display);
+                pump (engine, 150);
+                mouse.button (mouse.display, 1, 1, 0);
+                mouse.flush (mouse.display);
+                pump (engine, 150);
+                const auto level = engine.getSong().mixer[2].volume;
+                mouse.button (mouse.display, 1, 0, 0);
+                mouse.flush (mouse.display);
+                pump (engine, 150);
+                check ("C docked: a press of the mouse on the bar sets the level there", std::abs (level - 0.25f) < 0.06f, juce::String (level, 3));
+                engine.editSong ([] (Song& so) { so.mixer[2].volume = 0.9f; }, false);
+                engine.dispatchPendingMessages();
+            }
+           #endif
+            PlaylistComponent playlist (engine); // (alone: docked it would have a native window, which `Screen` does not see)
+            playlist.setSize (1200, 600);
+            SlowHost191p::Screen screen (playlist, { 0, 0, 1200, 600 });
+            playlist.refreshViewOptions();
             playlist.trackHeaderLayoutChanged();
             pump (engine, 300);
             const auto bar = playlist.headerPartForSnapshot (1, 2);
             check ("C the header has its volume bar", bar.getWidth() > 20, bar.toString());
-            if (auto* peer = screen.getPeer(); peer != nullptr && bar.getWidth() > 20)
+            if (auto* peer = playlist.getPeer(); peer != nullptr && bar.getWidth() > 20)
             {
                 const auto send = [&] (juce::Point<int> p, juce::ModifierKeys mods) {
-                    peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, screen.getLocalPoint (&playlist, p).toFloat() * screen.getDesktopScaleFactor(), mods,
+                    auto& window = peer->getComponent();
+                    peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, window.getLocalPoint (&playlist, p).toFloat() * window.getDesktopScaleFactor(), mods,
                                             juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation, juce::Time::currentTimeMillis());
                 };
                 const juce::Point<int> at (bar.getX() + bar.getWidth() / 4, bar.getCentreY());
@@ -220,6 +279,83 @@
                 send (at, {});
                 juce::ModifierKeys::currentModifiers = {};
                 pump (engine, 60);
+            }
+        }
+        // ---- J: a level moved in one window is followed by the others while the mouse is still down
+        {
+            AudioEngine engine (false);
+            auto song = Song::makeDefault();
+            song.linkTracksToMixer = true;
+            song.playlistTracks.resize (6);
+            while (song.mixer.size() < 6)
+                song.mixer.emplace_back();
+            for (int t = 0; t < 4; ++t)
+            {
+                song.playlistTracks[(std::size_t) t].mode = PlaylistTrackMode::audio;
+                song.playlistTracks[(std::size_t) t].mixerTrack = t + 1;
+                song.playlistTracks[(std::size_t) t].height = 80;
+            }
+            engine.setSong (std::move (song));
+            engine.dispatchPendingMessages();
+            const auto rowsBefore = mixerrows::shown;
+            const juce::ScopeGuard rowsBack { [rowsBefore] { mixerrows::shown = rowsBefore; } };
+            const auto follows = [&] (const juce::String& name, SlowHost191p::Screen& screen, bool rows) {
+                const auto before = anew (screen);
+                // (as the Mixer's fader and pan knob do at each mouse move: only levels, no change of the song until the release)
+                for (int i = 1; i <= 5; ++i)
+                {
+                    engine.editLevels ([i, master = rows] (Song& so) {
+                        so.mixer[master ? 0 : 1].volume = 0.8f - 0.1f * (float) i;
+                        if (! master)
+                            so.mixer[2].pan = -0.15f * (float) i;
+                    });
+                    pump (engine, 30, true);
+                }
+                pump (engine, 150, true);
+                const auto shown = screen.shown(), right = anew (screen), again = anew (screen);
+                const auto moved = screen.different (before, right, screen.kept, screen.kept.getLocalBounds()), own = screen.different (right, again, screen.kept, screen.kept.getLocalBounds()),
+                           stale = screen.different (shown, right, screen.kept, screen.kept.getLocalBounds());
+                check ("J " + name + " follow a level dragged elsewhere", moved > 30 && stale <= own + 8,
+                       juce::String (moved) + " pixels to change, " + juce::String (stale) + " of them not painted yet");
+                if (shots.isNotEmpty() && stale > own + 8)
+                    for (const auto& [image, which] : { std::pair<juce::Image, const char*> { shown, "shown" }, { right, "right" } })
+                        if (auto out = juce::File (shots).getChildFile (juce::File::createLegalFileName ("J " + name) + "-" + which + ".png").createOutputStream())
+                            juce::PNGImageFormat().writeImageToStream (image, *out);
+                juce::ModifierKeys::currentModifiers = {};
+                engine.editSong ([] (Song& so) { so.mixer[0].volume = so.mixer[1].volume = 0.8f; so.mixer[2].pan = 0.0f; }, false);
+                pump (engine, 300);
+            };
+            {
+                PlaylistComponent playlist (engine);
+                playlist.setSize (1400, 700);
+                SlowHost191p::Screen screen (playlist, { 0, 0, 1400, 700 });
+                for (const auto rows : { false, true })
+                {
+                    mixerrows::shown = rows;
+                    playlist.trackHeaderLayoutChanged();
+                    playlist.refreshViewOptions();
+                    pump (engine, 500);
+                    if (auto* view = playlist.getMixerRowsForSnapshot(); rows) // (the Master and the returns)
+                        check ("J the Master's row shows", view != nullptr && view->isVisible() && ! view->insertsShown().empty() && view->insertsShown().front() == 0);
+                    follows (rows ? "the mixer rows under the tracks" : "the track headers", screen, rows);
+                }
+                mixerrows::shown = false;
+            }
+            if (nativechild::dockingEnabled()) // (its panels are native windows, which `Screen` does not see; the same code paints them)
+                log << "J skipped for the Simple and Clip-launch layouts: the panels are docked here\n";
+            else
+            {
+                MainComponent ui (engine, false);
+                ui.setSize (1400, 850);
+                SlowHost191p::Screen screen (ui, { 0, 0, 1400, 850 });
+                for (const auto& [name, style] : { std::pair<const char*, layoutstyle::Style> { "the Simple layout", layoutstyle::Style::simple }, { "the Clip-launch layout", layoutstyle::Style::clipLaunch } })
+                {
+                    ui.setLayoutStyle (style);
+                    ui.selectTabForSnapshot (2);
+                    pump (engine, 500);
+                    follows (name, screen, false);
+                }
+                ui.setLayoutStyle (layoutstyle::Style::pattern);
             }
         }
         // ---- D: the search in Live's plugin categories
@@ -492,6 +628,223 @@
                 pump (engine, 50);
             }
         }
+       #endif
+
+        // ---- I: a part of a plugin page painted alone is the same picture as in the whole page
+        {
+            std::vector<std::pair<juce::String, ChannelDef>> pages;
+            for (const auto& e : natives::instrumentEngines())
+            {
+                auto c = natives::makeChannel (e.kind, flStudioAccess());
+                if (! c)
+                    c = banks::defaultChannel (e.kind, e.name);
+                if (c)
+                    pages.push_back ({ e.name, *c });
+            }
+            const auto motionBefore = skin::artMotion();
+            skin::setArtMotion (false);
+            const juce::ScopeGuard motionBack { [motionBefore] { skin::setArtMotion (motionBefore); } };
+            juce::StringArray wrong;
+            int tiles = 0;
+            juce::StringArray early, changed; // (K)
+            int based = 0;
+            const auto partsOf = [&] (AudioEngine& offline, juce::Component& page, const juce::String& name) {
+                page.setVisible (true);
+                const auto all = page.getLocalBounds();
+                page.createComponentSnapshot (all, true, 1.0f); // (its pictures are made)
+                const auto straight = page.createComponentSnapshot (all, true, 1.0f).convertedToFormat (juce::Image::ARGB);
+                if (channelPanelsUsingBasePicture (page) > 0)
+                    early.add (name);
+                pump (offline, 30); // (the base picture's check runs from the message loop)
+                const auto whole = page.createComponentSnapshot (all, true, 1.0f).convertedToFormat (juce::Image::ARGB);
+                if (channelPanelsUsingBasePicture (page) > 0)
+                {
+                    ++based;
+                    int off = 0;
+                    const juce::Image::BitmapData one (straight, juce::Image::BitmapData::readOnly), two (whole, juce::Image::BitmapData::readOnly);
+                    for (int y = 0; y < all.getHeight(); ++y)
+                        for (int x = 0; x < all.getWidth(); ++x)
+                            off += one.getPixelColour (x, y) != two.getPixelColour (x, y) ? 1 : 0;
+                    if (off > 0)
+                        changed.add (name + " " + juce::String (off) + " px");
+                }
+                // (as a window's repaint: the same origin, the clip on the part)
+                const auto inParts = [&page, all] (float scale) {
+                    auto image = juce::Image (juce::Image::ARGB, juce::roundToInt ((float) all.getWidth() * scale), juce::roundToInt ((float) all.getHeight() * scale), true, juce::SoftwareImageType());
+                    juce::Graphics g (image);
+                    g.addTransform (juce::AffineTransform::scale (scale));
+                    for (int y = 0; y < all.getHeight(); y += 40)
+                        for (int x = 0; x < all.getWidth(); x += 56)
+                        {
+                            const juce::Graphics::ScopedSaveState clip (g);
+                            g.reduceClipRegion (juce::Rectangle<int> (x, y, 56, 40));
+                            page.paintEntireComponent (g, true);
+                        }
+                    return image;
+                };
+                const auto parts = inParts (1.0f);
+                int differ = 0, most = 0, worstTile = 0;
+                juce::Rectangle<int> where;
+                const juce::Image::BitmapData w (whole, juce::Image::BitmapData::readOnly), p (parts, juce::Image::BitmapData::readOnly);
+                for (int y = 0; y < all.getHeight(); y += 40)
+                    for (int x = 0; x < all.getWidth(); x += 56)
+                    {
+                        const auto tile = juce::Rectangle<int> (x, y, 56, 40).getIntersection (all);
+                        ++tiles;
+                        int here = 0;
+                        for (int py = tile.getY(); py < tile.getBottom(); ++py)
+                            for (int px = tile.getX(); px < tile.getRight(); ++px)
+                            {
+                                const auto one = w.getPixelColour (px, py), two = p.getPixelColour (px, py);
+                                const auto by = juce::jmax (std::abs (one.getRed() - two.getRed()), std::abs (one.getGreen() - two.getGreen()), std::abs (one.getBlue() - two.getBlue()));
+                                if (by > 6)
+                                {
+                                    ++here;
+                                    most = juce::jmax (most, by);
+                                }
+                            }
+                        differ += here;
+                        if (here > worstTile)
+                        {
+                            worstTile = here;
+                            where = tile;
+                        }
+                    }
+                // (the pictures for a look: the page as a whole, and as painted in parts, at 100 and 150 %)
+                if (shots.isNotEmpty() && (worstTile > 8 || name == "PoiZone" || name == "GMS" || name.startsWith ("Toxic")))
+                    for (const auto percent : { 100, 150 })
+                    {
+                        const auto scale = (float) percent / 100.0f;
+                        for (const auto& [image, which] : { std::pair<juce::Image, const char*> { page.createComponentSnapshot (all, true, scale), "whole" }, { inParts (scale), "parts" } })
+                            if (auto out = juce::File (shots).getChildFile (juce::File::createLegalFileName ("page " + name) + "-" + which + "@" + juce::String (percent) + ".png").createOutputStream())
+                                juce::PNGImageFormat().writeImageToStream (image, *out);
+                    }
+                // (up to 8: single specks where a soft edge meets the part's own edge)
+                if (worstTile > 8)
+                    wrong.add (name + " " + juce::String (differ) + " px, by up to " + juce::String (most) + ", " + juce::String (worstTile) + " of them in " + where.toString());
+            };
+            for (const auto& [name, channel] : pages)
+            {
+                AudioEngine offline (false);
+                Song song;
+                song.mixer = Song::defaultMixer (2);
+                song.channels.push_back (channel);
+                song.patterns.emplace_back();
+                offline.setSong (std::move (song));
+                offline.dispatchPendingMessages();
+                if (auto frame = makeChannelFrame (offline, 0, 0))
+                    partsOf (offline, *frame, name);
+            }
+            check ("I a part of an instrument's page painted alone is the same as in the whole page", wrong.isEmpty() && tiles > 1000,
+                   juce::String ((int) pages.size()) + " pages, " + juce::String (tiles) + " parts" + (wrong.isEmpty() ? juce::String() : ": " + wrong.joinIntoString ("; ")));
+           #if JUCE_LINUX // (the picture is used on Linux only)
+            check ("K no page makes and checks its base picture inside a paint", early.isEmpty(), early.joinIntoString (", "));
+            check ("K the message loop makes it, and the page keeps every pixel", based > 5 && changed.isEmpty(), juce::String (based) + " pages use it" + (changed.isEmpty() ? juce::String() : ": " + changed.joinIntoString ("; ")));
+           #endif
+        }
+
+       #if JUCE_LINUX
+        // ---- H: LYNX Tune docked in the main window of a 1080p screen
+        if (! nativechild::dockingEnabled())
+            log << "H skipped: editors don't dock here (LYNX_DOCKED_PLUGINS=1 docks them)\n";
+        else if (mouse.display == nullptr)
+            log << "H skipped: no libXtst here\n";
+        else
+            for (const auto percent : { 125, 150 })
+            {
+                // (the size LYNX has at that scale: 1920 x 1080 less the taskbar's 48 and the title bar's 31 pixels)
+                const auto name = "H " + juce::String (percent) + " %: ";
+                AudioEngine engine (false);
+                auto song = Song::makeDefault();
+                song.mixer.resize (2);
+                song.mixer[1].effects.assign (1, makeEffectSlot (EffectKind::lynxTune));
+                engine.setSong (std::move (song));
+                auto* const dockBefore = dynamic_cast<Workspace*> (editorDockArea());
+                const auto detachedBefore = editorsDetachedNow();
+                const auto motionBefore = std::exchange (ui::motion::enabled(), false);
+                auto window = std::make_unique<juce::DocumentWindow> ("LYNX round 192b", juce::Colours::black, 0, true);
+                auto* main = new MainComponent (engine, false);
+                window->setUsingNativeTitleBar (true);
+                window->setContentOwned (main, false);
+                window->setBounds (10, 30, 1920 * 100 / percent, (1080 - 48 - 31) * 100 / percent);
+                window->setVisible (true);
+                setMainWindowForOwnership (window.get());
+                main->selectTabForSnapshot (2);
+                pump (engine, 400);
+                auto* const desk = dynamic_cast<Workspace*> (editorDockArea());
+                const auto find = [] () -> juce::DocumentWindow* {
+                    for (auto* w : dockedEditorWindows())
+                        if (w != nullptr && w->getName().containsIgnoreCase ("LYNX Tune"))
+                            return w;
+                    for (int i = juce::Desktop::getInstance().getNumComponents(); --i >= 0;)
+                        if (auto* w = dynamic_cast<juce::DocumentWindow*> (juce::Desktop::getInstance().getComponent (i)); w != nullptr && w->getName().containsIgnoreCase ("LYNX Tune"))
+                            return w;
+                    return nullptr;
+                };
+                const auto open = [&] {
+                    NativeEffectWindows::closeAll();
+                    pump (engine, 60);
+                    windowplaces::all().erase (windowplaces::slotKey (1, 0));
+                    NativeEffectWindows::open (engine, 1, 0);
+                    pump (engine, 400);
+                    return find();
+                };
+                setEditorsDetached (false);
+                auto* w = open();
+                check (name + "it opens docked", desk != nullptr && w != nullptr && (nativechild::isAttached (*w) || desk->hasEditorWindow (*w)));
+                if (desk != nullptr && w != nullptr && nativechild::isAttached (*w) && w->getPeer() != nullptr)
+                {
+                    const auto area = desk->getLocalBounds();
+                    const auto place = [&] { return nativechild::boundsIn (*w, *desk); };
+                    // the X server's own mouse (XTEST) at a place of the desktop: a title bar's drag reads where the pointer is
+                    const auto send = [&] (juce::Point<int> onDesk, std::optional<bool> button = {}) {
+                        const auto at = juce::Desktop::getInstance().getDisplays().logicalToPhysical (desk->localPointToGlobal (onDesk.toFloat())).roundToInt();
+                        mouse.motion (mouse.display, -1, at.x, at.y, 0);
+                        if (button.has_value())
+                            mouse.button (mouse.display, 1, *button ? 1 : 0, 0);
+                        mouse.flush (mouse.display);
+                        pump (engine, 25);
+                    };
+                    const auto dragBy = [&] (juce::Point<int> from, juce::Point<int> by) {
+                        send (from);
+                        pump (engine, 700); // (never a double-click with the drag before)
+                        send (from, true);
+                        for (int i = 1; i <= 10; ++i)
+                            send (from + by * i / 10);
+                        send (from + by, false);
+                        pump (engine, 100);
+                    };
+                    const auto opened = place();
+                    check (name + "whole inside the desktop", area.contains (opened), opened.toString() + " in " + area.toString());
+                    dragBy ({ opened.getCentreX(), opened.getY() + 12 }, { -40, 0 });
+                    const auto movedLeft = place();
+                    dragBy ({ movedLeft.getCentreX(), movedLeft.getY() + 12 }, { 90, 60 });
+                    const auto moved = place();
+                    check (name + "its title bar moves it", moved.getPosition() - movedLeft.getPosition() == juce::Point<int> (90, 60) && moved.getWidth() == opened.getWidth()
+                                                                && moved.getHeight() == opened.getHeight(), opened.toString() + " -> " + movedLeft.toString() + " -> " + moved.toString());
+                    dragBy ({ moved.getCentreX(), moved.getY() + 12 }, area.getPosition() - moved.getPosition());
+                    const auto home = place();
+                    dragBy ({ home.getRight() - 2, home.getBottom() - 2 }, { -120, -80 });
+                    const auto smaller = place();
+                    check (name + "its corner makes it smaller", smaller.getWidth() < home.getWidth() && smaller.getHeight() < home.getHeight() && smaller.getPosition() == home.getPosition(),
+                           home.toString() + " -> " + smaller.toString());
+                    dragBy ({ smaller.getRight() - 2, smaller.getBottom() - 2 }, { 60, 40 });
+                    const auto larger = place();
+                    check (name + "... and larger again", larger.getWidth() > smaller.getWidth() && larger.getHeight() > smaller.getHeight(), larger.toString());
+                }
+                setEditorsDetached (true);
+                w = open();
+                check (name + "\"Detach new plugin windows\": it opens as a window of its own", w != nullptr && ! nativechild::isAttached (*w) && w->isOnDesktop());
+                NativeEffectWindows::closeAll();
+                windowplaces::all().erase (windowplaces::slotKey (1, 0));
+                pump (engine, 60);
+                setEditorsDetached (detachedBefore);
+                setMainWindowForOwnership (nullptr);
+                window = nullptr;
+                setEditorDock (dockBefore);
+                ui::motion::enabled() = motionBefore;
+                pump (engine, 50);
+            }
        #endif
         return result;
 #endif

@@ -102,7 +102,9 @@
                     check ("515 the drag without its button ends with a release", pad.ups == 1 && guard.released == 1,
                            juce::String (pad.ups) + " up, " + juce::String (guard.released) + " released");
                     // (round 192b: with LYNX's own UI scale the release was sent to the scaled point, a drag ending elsewhere)
-                    check ("515 the release comes where the pointer is", pad.upAt.getDistanceFrom ({ 90.0f, 70.0f }) < 1.5f, pad.upAt.toString());
+                    // (the release asks the system where the pointer is: the X server's own, not the place of the events made up here)
+                    const auto pointer = pad.getLocalPoint (nullptr, juce::Desktop::getInstance().getMainMouseSource().getScreenPosition());
+                    check ("515 the release comes where the pointer is", pad.upAt.getDistanceFrom (pointer) < 1.5f, pad.upAt.toString() + " for " + pointer.toString());
                     const auto drags = pad.drags;
                     send ({ 120.0f, 90.0f }, juce::ModifierKeys::currentModifiers.withOnlyMouseButtons());
                     settle (20);
