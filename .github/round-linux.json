@@ -1,0 +1,11 @@
+{
+ "checks": [
+  "tests/round/helix192c-gates.sh",
+  "tests/round/helix192c-sizes.sh",
+  "selftest"
+ ],
+ "suite": "",
+ "base": "",
+ "targets": "",
+ "minutes": 90
+}
