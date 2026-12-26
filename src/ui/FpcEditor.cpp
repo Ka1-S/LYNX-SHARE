@@ -1954,11 +1954,21 @@ public:
         g.drawText ("BANK A", fl (36, 334, 60, 19), juce::Justification::centredLeft, false);
         g.drawText ("BANK B", fl (193, 334, 60, 19), juce::Justification::centredRight, false);
         // round 192b: without FL Studio's kits a new FPC is empty and silent, and nothing here said why
-        if (withoutSamples() && kit.pads[(std::size_t) selectedPad].layers.empty())
+        if (const auto area = emptyTextArea(); ! area.isEmpty())
         {
             g.setFont (theme::font (theme::type::body));
-            g.drawFittedText (tr ("This kit has no samples yet. Drop a sample on a pad to load it."), layerView.getBounds().reduced (12), juce::Justification::centred, 3, 1.0f);
+            g.drawFittedText (tr ("This kit has no samples yet. Drop a sample on a pad to load it."), area, juce::Justification::centred, 3, 1.0f);
         }
+    }
+
+    // where that line stands: under the pad's rows of layers (FL's empty kit has one empty layer on every pad); nowhere once
+    // a pad has a sample, or when the rows leave no room
+    juce::Rectangle<int> emptyTextArea() const
+    {
+        if (! withoutSamples())
+            return {};
+        const auto area = layerView.getBounds().withTrimmedTop (rows.empty() ? 0 : rows.back()->getBottom()).reduced (12, 4);
+        return area.getHeight() >= 40 ? area : juce::Rectangle<int>();
     }
 
     // no pad has a sample
@@ -2266,8 +2276,6 @@ private:
     {
         loading = true;
         const auto& pad = kit.pads[(std::size_t) selectedPad];
-        if (const auto told = withoutSamples() && pad.layers.empty(); std::exchange (emptyTextShown, told) != told)
-            repaint (layerView.getBounds()); // (round 192b)
         selectedLayer = std::clamp (selectedLayer, 0, std::max (0, (int) pad.layers.size() - 1));
         currentPad.setText (tr ("Pad {0}/32", { juce::String (selectedPad + 1) }), juce::dontSendNotification);
         const auto name = text (pad.name);
@@ -2342,6 +2350,8 @@ private:
             r.repaint();
         }
         layoutLayers();
+        if (const auto told = emptyTextArea(); std::exchange (emptyTextShown, told) != told)
+            repaint (layerView.getBounds()); // (round 192b)
         // the selected layer stays in view (a new layer is added below the visible rows)
         if (selectedLayer < (int) rows.size() && layerView.getHeight() > 0)
         {
@@ -2368,7 +2378,7 @@ private:
     std::vector<std::uint8_t> lastState;
     std::vector<SampleZone> lastZones;
     int selectedPad = 0, selectedLayer = 0, envelopeTab = 0;
-    bool emptyTextShown = false; // (round 192b: "This kit has no samples yet...")
+    juce::Rectangle<int> emptyTextShown; // (round 192b: "This kit has no samples yet...")
     int heldKey = -1; // (round 190ks) the key a held pad plays
     bool loading = false;
 
