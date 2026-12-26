@@ -11,7 +11,7 @@
 #      under a modal component, the layout cycle and the quit after Clip-launch, a plugin window's attach) and the menu
 #      sweep (--menuwindows190sktest: every File-menu window opens and closes).
 #
-# Runs the way CI runs the self-test: no LYNX_TEST_MODE, a fresh settings folder. Exit 0 only when every part says OK.
+# Runs the way CI runs the self-test: no LYNX_TEST_MODE, not offline, a fresh settings folder. Exit 0 only when every part says OK.
 # env: XVFB=<Xvfb binary> OPENBOX=<openbox binary> (default: from PATH), APP_LD_LIBRARY_PATH (LYNX's libraries), TMO (s, 2400)
 set -u
 app="$(realpath "$1")"; out="$(mkdir -p "$2" && realpath "$2")"; dn="${3:-97}"
@@ -33,7 +33,7 @@ fresh() { # a fresh settings folder per part (a new one each run: nothing is del
 }
 run() { # <part> <timeout> <LYNX arguments...>
     local part="$1" t="$2"; shift 2
-    env -u LYNX_TEST_MODE -u WAYLAND_DISPLAY DISPLAY=":$dn" $(fresh "$part") LD_LIBRARY_PATH="${APP_LD_LIBRARY_PATH:-${LD_LIBRARY_PATH:-}}" \
+    env -u LYNX_TEST_MODE -u LYNX_OFFLINE -u LYNX_NO_FL -u WAYLAND_DISPLAY DISPLAY=":$dn" $(fresh "$part") LD_LIBRARY_PATH="${APP_LD_LIBRARY_PATH:-${LD_LIBRARY_PATH:-}}" \
         $extra timeout -k 10 "$t" "$app" "$@" > "$out/$part.out" 2>&1
     echo "$part: exit $?"
 }
@@ -49,7 +49,7 @@ else
     extra="$extra LYNX_UI_SCALE=200"
 fi
 run selftest-200 "$tmo" --selftest "$out/selftest-200.txt" "$out/selftest-200-demo.lynx"
-grep -q '^result=OK' "$out/selftest-200.txt" 2> /dev/null || { ok=0; grep -v '=OK$' "$out/selftest-200.txt" 2> /dev/null | head -20; }
+grep -q '^result=OK' "$out/selftest-200.txt" 2> /dev/null || { ok=0; grep -aE '=(ERROR|FAIL)' "$out/selftest-200.txt" 2> /dev/null | cut -c1-600 | head -20; }
 stop_x
 
 # 2. two screens, openbox, 100 %

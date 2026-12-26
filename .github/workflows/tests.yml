@@ -47,6 +47,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/ci-changes.py --selftest
+          python3 scripts/ci-all-ran.py --selftest
           python3 scripts/ci-changes.py tests.yml
 
   server:
@@ -284,6 +285,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Linux build dependencies
+        id: linux-build-dependencies
         if: runner.os == 'Linux'
         run: |
           for i in 1 2 3 4 5 6; do
@@ -293,6 +295,7 @@ jobs:
           done
 
       - name: macOS build dependencies
+        id: macos-build-dependencies
         if: runner.os == 'macOS'
         run: |
           brew list ninja > /dev/null 2>&1 || brew install ninja
@@ -307,6 +310,7 @@ jobs:
           restore-keys: ccache-app-${{ matrix.os }}-
 
       - name: JUCE (checksum verified)
+        id: juce
         shell: bash
         run: |
           curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
@@ -314,6 +318,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
 
       - name: Build
+        id: build
         shell: bash
         run: |
           ccache --zero-stats > /dev/null
@@ -326,15 +331,20 @@ jobs:
           # -j 3 on Linux (rollup 0.1.34 batch 5): ninja's default there is 6 on the 4-core, 16 GB ubuntu-24.04 runner; with
           # src/Main.cpp (GCC peaks ~8 GB on it) and the big UI objects at once, the runner went away twice at the same build edge
           # (~584 / 783, "The runner has received a shutdown signal": out of memory). Three at a time leaves it room.
+          # (round 192d) src/Main.cpp first and alone: clang takes 3.0 GB for it (all its checks are one unit) and 1.7 GB for MainComponent.cpp;
+          # side by side they made the 7 GB Mac swap for 75 of 82 minutes (run 51925374291). Every round changes Main.cpp.
+          if [[ "$RUNNER_OS" == macOS ]]; then cmake --build build --target CMakeFiles/LYNX.dir/src/Main.cpp.o -- -j 2 || true; fi # (the next line reports its errors)
           cmake --build build --target LYNX lynx_remote_project_tests lynx_utf8_text_tests lynx_named_pipe_tests perfbench -- -k 0 ${{ runner.os == 'macOS' && '-j 2' || '-j 3' }}
           ccache --show-stats || true
 
       # (round 192d) the Linux app of every push, so that nobody has to build it again for pictures or a check by hand
       # (gh run download <run> -n LYNX-linux; a tar keeps the executable bits)
       - name: Pack the Linux app
+        id: pack-the-linux-app
         if: runner.os == 'Linux'
         run: tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
       - uses: actions/upload-artifact@v4
+        continue-on-error: true # (an upload is no check: round 192d)
         if: runner.os == 'Linux'
         with:
           name: LYNX-linux
@@ -344,9 +354,12 @@ jobs:
           path: LYNX-linux.tar.gz
 
       - name: Remote project document and outside-UTF-8 regressions
+        id: remote-project-document-and-outside-utf
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ctest --test-dir build --output-on-failure -R '^(lynx_remote_project_tests|lynx_utf8_text_tests|lynx_named_pipe_tests)$'
 
       - name: Only this build's objects stay in the cache
+        id: only-this-build-s-objects-stay-in-the-ca
         if: success()
         run: ccache --evict-older-than "$(( $(date +%s) - CCACHE_FROM + 60 ))s" && ccache --show-stats
 
@@ -366,34 +379,20 @@ jobs:
       # share ~/Library/Caches/LYNX (the temp folder) and ~/Library's settings (CI 50513195470: one group deleted another's
       # natives tone file, "SILENT 2 [Fruity Granulizer, Wave Traveller]", plus round190znB / round190vm failures).
       - name: Self-test
+        id: self-test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: bash
         run: |
           bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX; [[ "$RUNNER_OS" == Linux ]] && bin=build/LYNX_artefacts/Release/LYNX
-          n=3; [[ "$RUNNER_OS" == macOS ]] && n=1; pids=()
-          for k in $(seq 0 $((n - 1))); do
-            # (a display number each: two `xvfb-run -a` started together can pick the same one)
-            run=(); [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -n $((91 + k)))
-            d="$PWD/selftest-$k"; mkdir -p "$d/home" "$d/cfg" "$d/prof" "$d/tmp"
-            HOME="$d/home" XDG_CONFIG_HOME="$d/cfg" LYNX_PROFILE_DIR="$d/prof" TMPDIR="$d/tmp" \
-              "${run[@]}" "$bin" --selftest "$d/selftest.txt" "$d/selftest-demo.lynx" --selftest-group "$k/$n" \
-              --selftest-plan tests/selftest-plan.txt > "$d/run.out" 2>&1 &
-            pids+=($!)
-          done
-          for p in "${pids[@]}"; do wait "$p" || true; done
-          ok=0
-          for k in $(seq 0 $((n - 1))); do
-            echo "::group::selftest group $k/$n"; cat "selftest-$k/selftest.txt" || tail -n 50 "selftest-$k/run.out"; echo "::endgroup::"
-            grep -aE '^(selftest_group=|result=)' "selftest-$k/selftest.txt" || true
-            grep -q '^result=OK' "selftest-$k/selftest.txt" && ok=$((ok + 1))
-          done
-          [[ $ok == "$n" ]]
+          scripts/selftest-ci.sh "$bin" "$PWD" # (round 192d: tools/ci-round-linux.sh runs the same file)
 
       # Round 190wt (audit W3, K-i18n-fit): the text-fit gate. Every cut text of the main windows (Labels, buttons and the
       # text the views paint themselves, src/ui/TextFitProbe.h) per language, against tests/textfit-baseline.tsv: a change
       # that cuts more text in a language than its row fails. Linux only, with the Latin / Cyrillic tables: the bundled
       # Open Sans draws them the same on every runner (CJK text depends on the system's fonts).
       - name: Text-fit gate
-        if: runner.os == 'Linux'
+        id: text-fit-gate
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           # (round 190yn) on the baseline's screen, 1600 x 900 (tests/textfit-baseline.tsv's first line): xvfb-run's default
@@ -409,12 +408,13 @@ jobs:
       # changed editor size fails until the baseline is written again (--update, in the commit that changes it).
       - name: Editor paint gate
         id: editorpaint
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           xvfb-run -a -s "-screen 0 1600x900x24" scripts/editor-paint-gate.sh build/LYNX_artefacts/Release/LYNX "$PWD/editorpaint"
 
       - name: Upload the editor paint gate results
+        continue-on-error: true # (an upload is no check: round 192d)
         if: always() && runner.os == 'Linux' && steps.editorpaint.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
@@ -434,7 +434,7 @@ jobs:
       # baseline is written again (`update`, or window-paint.yml's artifact).
       - name: Window paint counts (callgrind)
         id: windowpaint
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           for i in 1 2 3 4 5 6; do sudo apt-get install -y -q valgrind && break; [ $i = 6 ] && exit 1; sleep 30; done
@@ -444,6 +444,7 @@ jobs:
           HOME="$RUNNER_TEMP/windowpaint-home" xvfb-run -a -s "-screen 0 1600x900x24" python3 scripts/window_paint_callgrind.py compare build/LYNX_artefacts/Release/LYNX "$PWD/windowpaint"
 
       - name: Upload the window paint counts
+        continue-on-error: true # (an upload is no check: round 192d)
         if: always() && runner.os == 'Linux' && steps.windowpaint.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
@@ -464,10 +465,11 @@ jobs:
       # and focused it (issues330sk 337, round190te 357, round190ur #387); round 190yh made them wait for that.
       - name: Self-test (window manager, 200 %, two screens)
         id: selftestwm
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         run: scripts/selftest-wm.sh build/LYNX_artefacts/Release/LYNX "$PWD/selftest-wm"
 
       - name: Upload the window-manager self-test reports
+        continue-on-error: true # (an upload is no check: round 192d)
         if: always() && runner.os == 'Linux' && steps.selftestwm.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
@@ -483,7 +485,8 @@ jobs:
       # paint per frame of every view, against tests/perf/baseline-ci-ubuntu.json (scripts/perf-gate.sh; times are
       # divided by a fixed calibration run, failing cells are measured again before the gate fails).
       - name: Performance gate (big projects)
-        if: runner.os == 'Linux'
+        id: performance-gate
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           python3 -m unittest discover -s tests/perf -p 'test_*.py'
@@ -492,6 +495,7 @@ jobs:
             scripts/perf-gate.sh compare "$PWD/perfgate"
 
       - name: Upload the performance gate results
+        continue-on-error: true # (an upload is no check: round 192d)
         if: always() && runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
@@ -512,7 +516,7 @@ jobs:
       # smoke, the plugin hosting steps): the step continues on error and "Gold renders result" at the job's end fails it.
       - name: Gold renders (no FL data)
         id: gold
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         continue-on-error: true
         shell: bash
         run: |
@@ -520,6 +524,7 @@ jobs:
             --baseline tests/gold/baseline-ci-ubuntu.txt
 
       - name: Upload the gold renders that changed
+        continue-on-error: true # (an upload is no check: round 192d)
         if: always() && runner.os == 'Linux' && steps.gold.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
@@ -534,7 +539,8 @@ jobs:
       # on one X display, A copies, B pastes through the system clipboard, then the windows' registry and the device
       # hand-over; both share one settings folder. Every wait inside is bounded; the step has its own time limit.
       - name: Two windows (copy and paste, device hand-over)
-        if: runner.os == 'Linux'
+        id: two-windows
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         timeout-minutes: 8
         run: |
@@ -551,6 +557,7 @@ jobs:
               [ $ra = 0 ] && [ $b = 0 ]'
 
       - name: Upload the two-window reports
+        continue-on-error: true # (an upload is no check: round 192d)
         if: failure() && runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
@@ -569,7 +576,7 @@ jobs:
       # seen 2 times in ~30 local runs under load, int7 too (pre-existing; HANG_BT saves the stacks when gdb is there)
       - name: Profile matrix (dirty settings files)
         id: profilematrix
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         continue-on-error: true
         shell: bash
         timeout-minutes: 12
@@ -577,6 +584,7 @@ jobs:
           HANG_BT=$(command -v gdb || true) xvfb-run -a bash scripts/profile-matrix.sh --app build/LYNX_artefacts/Release/LYNX --out "$PWD/profile-matrix"
 
       - name: Upload the profile matrix
+        continue-on-error: true # (an upload is no check: round 192d)
         if: steps.profilematrix.outcome == 'failure' && runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
@@ -590,7 +598,8 @@ jobs:
 
       # Issue #85: no LV2 child while nothing changed, one when something did; a child that fails changes nothing
       - name: LV2 scan
-        if: runner.os == 'Linux'
+        id: lv2-scan
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           LYNX_PROFILE_DIR="$PWD/lv2-profile" xvfb-run -a build/LYNX_artefacts/Release/LYNX --lv2scantest "$PWD/lv2scan.txt" || true
@@ -601,7 +610,8 @@ jobs:
       # sound card, kernel module or real-time rights: LYNX --devicetest opens "system" through JACK, output and input, and
       # must get its callbacks for a second. (ALSA still needs a card: snd-dummy is not loaded on GitHub's runners.)
       - name: JACK device (jackd dummy backend)
-        if: runner.os == 'Linux'
+        id: jack-device
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends jackd2 > /dev/null
@@ -618,30 +628,26 @@ jobs:
       # defines, a WAV whose data size lies, MIDI floods and a MIDI file without a time division) are opened the way File ›
       # Open does, each under a 4 GB address-space cap, a 1.5 GB file-size cap and a 60 s timeout (tools/robustfiles.py)
       - name: Damaged files (fuzz smoke)
-        if: runner.os == 'Linux'
+        id: damaged-files
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: python3 tools/robustfiles.py run --app build/LYNX_artefacts/Release/LYNX --smoke --out robustfiles.jsonl
 
       # Round 170c (issue #11): the plugin editors as this platform draws them (macOS = CoreGraphics), one PNG each,
-      # and the renderer probe (gradient text / empty paths must stay inside their shapes). Kept as an artifact.
+      # and the renderer probe (gradient text / empty paths must stay inside their shapes). Kept as an artifact. Red since
+      # round 192d for a crash, a missing picture or a stepper that fails; a drawing difference is a warning.
       - name: Editor pictures
-        if: always()
+        id: editor-pictures
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: bash
         run: |
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            bin=build/LYNX_artefacts/Release/LYNX; run=(xvfb-run -a)
-          else
-            bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX; run=()
-          fi
-          mkdir -p editor-pictures
-          "${run[@]}" "$bin" --gfxprobe "$PWD/editor-pictures/gfxprobe.txt" || true
-          cat editor-pictures/gfxprobe.txt || true
-          perl -e 'alarm shift; exec @ARGV' 600 "${run[@]}" "$bin" --steppertest "$PWD/editor-pictures/steppertest.txt" || true
-          tail -3 editor-pictures/steppertest.txt || true
-          perl -e 'alarm shift; exec @ARGV' 1200 "${run[@]}" "$bin" --plugui "$PWD/editor-pictures" || true
-          find editor-pictures -mindepth 1 -maxdepth 1 | wc -l
+          bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX; [[ "$RUNNER_OS" == Linux ]] && bin=build/LYNX_artefacts/Release/LYNX
+          # (a CJK font for the pictures only: the self-tests above run without one, as on many a user's Linux)
+          [[ "$RUNNER_OS" != Linux ]] || sudo apt-get install -y -q fonts-noto-cjk > /dev/null || echo "::warning::no CJK font: such text shows as boxes in the pictures"
+          scripts/editor-pictures.sh "$bin" editor-pictures
 
       - name: Upload the editor pictures
+        continue-on-error: true # (an upload is no check: round 192d)
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -651,7 +657,8 @@ jobs:
 
       # A plugin that kills the scan's child process is blacklisted, not described again at every start
       - name: Crashing plugin
-        if: runner.os == 'Linux'
+        id: crashing-plugin
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           mkdir crash-plugin
@@ -665,7 +672,8 @@ jobs:
       # children as its editor closes: their signals and descriptors, SIGTERM and end of input, a forked copy, JUCE's loop.
       # (descriptors 3+ of the runner closed first: the probe lists every one a child inherits)
       - name: Plugin child processes (CLAP)
-        if: runner.os == 'Linux'
+        id: plugin-child-processes
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           mkdir -p child-plugin
@@ -680,7 +688,8 @@ jobs:
       # keeps that bus off; JUCE passed null sample pointers there (nih-plug: memcpy from null, LYNX crashed). The test
       # plugin goes silent on a null pointer, so this fails (peak=0) unless the off bus holds silence (cmake fix 24).
       - name: Inactive sidechain bus (VST3)
-        if: runner.os == 'Linux'
+        id: inactive-sidechain-bus
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           V="$RUNNER_TEMP/juce/modules/juce_audio_processors/format_types/VST3_SDK"
@@ -694,7 +703,8 @@ jobs:
       # Issue #138 (round 190hn): a hosted synth that drops notes while it boots (1.5 s of audio, as a hardware emulator
       # booting its firmware) must still play a short note at tick 0 of an export (the plugin warm-up)
       - name: Short export of a booting synth (VST3)
-        if: runner.os == 'Linux'
+        id: short-export-of-a-booting-synth
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           V="$RUNNER_TEMP/juce/modules/juce_audio_processors/format_types/VST3_SDK"
@@ -711,7 +721,7 @@ jobs:
       # error; "Gold renders result" at the end fails the job.
       - name: Gold render with a hosted plugin (VST3)
         id: goldhosted
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         continue-on-error: true
         shell: bash
         run: |
@@ -724,7 +734,8 @@ jobs:
       # must equal playback (a new instance can't), playback after it must equal playback before it, the plugin back at
       # its rate in real-time mode (the synth built by the step above)
       - name: Export with the live plugin instances (VST3)
-        if: runner.os == 'Linux'
+        id: export-with-the-live-plugin-instances
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           LYNX_TEST_SYNTH_SEED=1 LYNX_PROFILE_DIR="$PWD/live-profile" xvfb-run -a build/LYNX_artefacts/Release/LYNX --exportlivetest "$PWD/live.txt" --plugin "$PWD/boot-plugin/LYNX Test Synth.vst3" || true
@@ -735,7 +746,8 @@ jobs:
       # with a device at another rate) keeps its pitch, in LYNX's process and in a separate one (the child kept the rate it
       # opened at), 48 -> 44.1 kHz and 44.1 -> 48 kHz
       - name: Rate change keeps the pitch (VST3, in process and in a separate process)
-        if: runner.os == 'Linux'
+        id: rate-change-keeps-the-pitch
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
         shell: bash
         run: |
           LYNX_PROFILE_DIR="$PWD/rate-profile" xvfb-run -a build/LYNX_artefacts/Release/LYNX --ratechangetest "$PWD/rate.txt" --plugin "$PWD/boot-plugin/LYNX Test Synth.vst3" || true
@@ -747,6 +759,8 @@ jobs:
       # is left out as the project opens; LYNX's own faults inside a plugin call still end in the crash handler.
       # Linux: CLAP + VST3; macOS: CLAP.
       - name: Crashing plugin guard
+        id: crashing-plugin-guard
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
@@ -780,7 +794,8 @@ jobs:
       # load, process (finite output), state (saved and loaded back), params (set and read back), latency, MIDI, reload. An
       # instrument (DLSMusicDevice) must sound after its notes. hosting-au-*.json are an artifact.
       - name: Audio Unit hosting (Apple's own Audio Units)
-        if: runner.os == 'macOS'
+        id: audio-unit-hosting
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'macOS' }}
         shell: bash
         run: |
           bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX
@@ -800,13 +815,14 @@ jobs:
       # release's official installer, SHA-256 pinned, md5 = the release's md5sum.txt line; hosting-macos.yml runs the same
       # weekly with its VST3 and CLAP), through --hostlifecycle as Apple's own above. The 417 MB installer is cached.
       - name: Surge XT installer (cached)
-        if: runner.os == 'macOS'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'macOS' }}
         uses: actions/cache@v5
         with:
           path: ~/surge-dmg
           key: surge-xt-1.3.4-macos-b56e8d51
       - name: Audio Unit hosting (Surge XT)
-        if: runner.os == 'macOS'
+        id: audio-unit-hosting-2
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'macOS' }}
         shell: bash
         env:
           SURGE_VERSION: 1.3.4
@@ -829,6 +845,7 @@ jobs:
           python3 scripts/lifecycle_verdict.py "$out" --report params
 
       - name: Upload the Audio Unit hosting reports
+        continue-on-error: true # (an upload is no check: round 192d)
         if: always() && runner.os == 'macOS'
         uses: actions/upload-artifact@v4
         with:
@@ -839,9 +856,17 @@ jobs:
 
       # (the gold step above continues on error so that every later step runs; its failure fails the job here)
       - name: Gold renders result
+        id: gold-renders-result
         if: always() && runner.os == 'Linux' && (steps.gold.outcome == 'failure' || steps.goldhosted.outcome == 'failure')
         shell: bash
         run: |
           echo "Gold renders failed: a render changed (see its log and the gold-mismatch artifact)"
           grep -E 'CHANGED|FAILED|GOLD DONE' gold/gold.txt gold-hosted/gold.txt 2> /dev/null || true
           exit 1
+
+      # (round 192d) a check GitHub skipped because of something else must not go unseen
+      - name: Every check ran
+        if: ${{ !cancelled() }}
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: python3 scripts/ci-all-ran.py .github/workflows/tests.yml app
