@@ -1,9 +1,12 @@
 #include "ui/JsfxDisplay.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstring>
 #include <deque>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -13,6 +16,10 @@
 #if JUCE_MAC
  #include <mach/mach.h>
  #include <pthread.h>
+#elif JUCE_LINUX
+ #include <sys/resource.h>
+ #include <sys/syscall.h>
+ #include <unistd.h>
 #endif
 
 #include "engine/JsfxFormat.h"
@@ -151,6 +158,58 @@ juce::PopupMenu menuOf (const juce::String& spec)
     return std::move (open.front().first);
 }
 
+// The displays compute their frames in turns, a few at once: however many windows are open, most of the processor stays with
+// the sound. Whoever waits longest is next; a frame that is still at it after half a second (it waits for a file, a menu is
+// open, a loop does not end) no longer counts
+class Turns
+{
+public:
+    // false: `leave` came first
+    bool take (const void* who, const std::function<bool()>& leave)
+    {
+        std::unique_lock lock (mutex);
+        queue.push_back (who);
+        while (! leave())
+        {
+            const auto now = juce::Time::getMillisecondCounterHiRes();
+            const auto busy = std::count_if (drawing.begin(), drawing.end(), [now] (const auto& d) { return now - d.second < overtakenAfter; });
+            if (queue.front() == who && busy < atOnce)
+            {
+                queue.pop_front();
+                drawing.emplace_back (who, now);
+                changed.notify_all(); // (the next in the queue may find another place)
+                return true;
+            }
+            changed.wait_for (lock, std::chrono::milliseconds (50));
+        }
+        queue.erase (std::find (queue.begin(), queue.end(), who));
+        changed.notify_all();
+        return false;
+    }
+    void give (const void* who)
+    {
+        {
+            const std::scoped_lock lock (mutex);
+            drawing.erase (std::find_if (drawing.begin(), drawing.end(), [who] (const auto& d) { return d.first == who; }));
+        }
+        changed.notify_all();
+    }
+    void wakeAll() { changed.notify_all(); }
+    static Turns& get()
+    {
+        static Turns turns;
+        return turns;
+    }
+    const int atOnce = juce::jlimit (1, 3, juce::SystemStats::getNumPhysicalCpus() / 4);
+
+private:
+    static constexpr double overtakenAfter = 500.0; // ms
+    std::mutex mutex;
+    std::condition_variable changed;
+    std::deque<const void*> queue;
+    std::vector<std::pair<const void*, double>> drawing;
+};
+
 class Display final : public JsfxDisplay, private juce::Thread, private juce::AsyncUpdater, private juce::Timer
 {
 public:
@@ -171,6 +230,7 @@ public:
         notify();
         menuDone.signal();
         wake.signal();
+        Turns::get().wakeAll();
         // a frame in progress normally ends at once; one that loads its pictures, or waits, ends without this component: the
         // window does not wait for it, and it is not cut short (a script that set up half of its things would keep it so)
         auto ended = waitForThreadToExit (250);
@@ -592,16 +652,19 @@ private:
         if (! orphan)
             return;
         ysfx_lynx_stop_gfx (fx, false); // (the plugin may still be there, with a new display)
+        const std::scoped_lock all (leftLock);
+        endedOnes.push_back (this);
         juce::MessageManager::callAsync ([] { deleteEnded(); });
         // (last: the app's end asks for `left`, and must not take the message manager away before the line above)
-        const std::scoped_lock all (leftLock);
         left.erase (std::find (left.begin(), left.end(), this));
-        endedOnes.push_back (this);
     }
     void draw()
     {
         const juce::ScopedNoDenormals noDenormals;
         workerTime = std::make_unique<ThreadTime>();
+       #if JUCE_LINUX
+        setpriority (PRIO_PROCESS, (id_t) syscall (SYS_gettid), 10); // (JUCE's low priority changes nothing here)
+       #endif
         // (this plugin's last display, closed in the middle of a frame, ends it first)
         const auto waits = [this] {
             const std::scoped_lock lock (leftLock);
@@ -618,8 +681,11 @@ private:
                 next = juce::Time::getMillisecondCounterHiRes();
                 continue;
             }
+            if (! Turns::get().take (this, [this] { return threadShouldExit() || ! active.load(); }))
+                continue;
             const auto start = juce::Time::getMillisecondCounterHiRes();
             const auto more = frame();
+            Turns::get().give (this);
             const auto end = juce::Time::getMillisecondCounterHiRes();
             lastFrameMs.store (end - start);
             const auto rate = juce::jlimit (1.0, 60.0, (double) ysfx_get_requested_framerate (fx));

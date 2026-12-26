@@ -12652,6 +12652,7 @@ countries: jp
 "The script changed since this project was saved: its settings may not fit." = "このプロジェクトの保存後にスクリプトが変更されました: 設定が合わない可能性があります。"
 "This display took too long and was stopped. The sound goes on." = "この表示は時間がかかりすぎたため停止しました。音は続きます。"
 "This script can't open {0}. Drop the file on the display to allow it." = "このスクリプトは {0} を開けません。許可するには、ファイルを表示にドロップしてください。"
+"This script can't read {0}: only WAV and FLAC audio files." = "このスクリプトは {0} を読み込めません。対応するオーディオファイルは WAV と FLAC だけです。"
 "This script's own display does not work here: {0}" = "このスクリプトの独自の表示はここでは動作しません: {0}"
 "Sliders" = "スライダー"
 "JSFX scripts are not in this release: their slots become empty (a switched-off Utility on an insert, an empty Sampler on a channel): {0}" = "このバージョンには JSFX スクリプトがありません: スロットは空になります (インサートでは無効の Utility、チャンネルでは空の Sampler): {0}"

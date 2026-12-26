@@ -12654,6 +12654,7 @@ countries: de at ch li lu
 "The script changed since this project was saved: its settings may not fit." = "Das Skript hat sich seit dem Speichern dieses Projekts geändert: seine Einstellungen passen vielleicht nicht."
 "This display took too long and was stopped. The sound goes on." = "Diese Anzeige hat zu lange gebraucht und wurde angehalten. Der Ton läuft weiter."
 "This script can't open {0}. Drop the file on the display to allow it." = "Dieses Skript kann {0} nicht öffnen. Zieh die Datei auf die Anzeige, um es zu erlauben."
+"This script can't read {0}: only WAV and FLAC audio files." = "Dieses Skript kann {0} nicht lesen: nur Audiodateien in WAV und FLAC."
 "This script's own display does not work here: {0}" = "Die eigene Anzeige dieses Skripts funktioniert hier nicht: {0}"
 "Sliders" = "Slider"
 "JSFX scripts are not in this release: their slots become empty (a switched-off Utility on an insert, an empty Sampler on a channel): {0}" = "JSFX-Skripte gibt es in dieser Version nicht: ihre Slots werden leer (ein ausgeschaltetes Utility auf einem Insert, ein leerer Sampler auf einem Kanal): {0}"

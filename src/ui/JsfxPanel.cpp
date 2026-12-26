@@ -279,6 +279,8 @@ private:
             return tr ("The script changed since this project was saved: its settings may not fit.");
         if (const auto file = jsfx::refusedFile (instance); file.isNotEmpty() && display != nullptr)
             return tr ("This script can't open {0}. Drop the file on the display to allow it.", { juce::File (file).getFileName() });
+        if (const auto file = jsfx::unreadableFile (instance); file.isNotEmpty())
+            return tr ("This script can't read {0}: only WAV and FLAC audio files.", { juce::File (file).getFileName() });
         if (const auto why = jsfx::displayProblem (instance); why.isNotEmpty())
             return tr ("This script's own display does not work here: {0}", { why });
         return {};

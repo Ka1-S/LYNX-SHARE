@@ -12654,6 +12654,7 @@ countries: pl
 "The script changed since this project was saved: its settings may not fit." = "Skrypt zmienił się od zapisania tego projektu: jego ustawienia mogą nie pasować."
 "This display took too long and was stopped. The sound goes on." = "Ten ekran działał zbyt długo i został zatrzymany. Dźwięk gra dalej."
 "This script can't open {0}. Drop the file on the display to allow it." = "Ten skrypt nie może otworzyć {0}. Upuść plik na ekran, aby na to pozwolić."
+"This script can't read {0}: only WAV and FLAC audio files." = "Ten skrypt nie może odczytać {0}: tylko pliki audio WAV i FLAC."
 "This script's own display does not work here: {0}" = "Własny ekran tego skryptu tu nie działa: {0}"
 "Sliders" = "Suwaki"
 "JSFX scripts are not in this release: their slots become empty (a switched-off Utility on an insert, an empty Sampler on a channel): {0}" = "Skryptów JSFX nie ma w tej wersji: ich sloty stają się puste (wyłączony Utility na insercie, pusty Sampler na kanale): {0}"

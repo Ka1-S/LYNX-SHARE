@@ -12654,6 +12654,7 @@ countries: tw hk mo
 "The script changed since this project was saved: its settings may not fit." = "儲存此專案後腳本已變更：其設定可能不再適用。"
 "This display took too long and was stopped. The sound goes on." = "此介面耗時過長，已停止。聲音繼續。"
 "This script can't open {0}. Drop the file on the display to allow it." = "此指令碼無法開啟 {0}。將檔案拖放到介面上即可允許。"
+"This script can't read {0}: only WAV and FLAC audio files." = "此指令碼無法讀取 {0}：僅支援 WAV 和 FLAC 音訊檔案。"
 "This script's own display does not work here: {0}" = "此指令碼自己的介面在這裡無法運作：{0}"
 "Sliders" = "滑桿"
 "JSFX scripts are not in this release: their slots become empty (a switched-off Utility on an insert, an empty Sampler on a channel): {0}" = "此版本沒有 JSFX 腳本：它們的插槽變為空（插入軌上為關閉的 Utility，通道上為空的 Sampler）：{0}"

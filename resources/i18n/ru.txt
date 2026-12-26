@@ -12652,6 +12652,7 @@ countries: ru by kz
 "The script changed since this project was saved: its settings may not fit." = "Скрипт изменился после сохранения проекта: его настройки могут не подойти."
 "This display took too long and was stopped. The sound goes on." = "Этот экран работал слишком долго и был остановлен. Звук продолжается."
 "This script can't open {0}. Drop the file on the display to allow it." = "Этот скрипт не может открыть {0}. Перетащите файл на экран, чтобы разрешить."
+"This script can't read {0}: only WAV and FLAC audio files." = "Этот скрипт не может прочитать {0}: только аудиофайлы WAV и FLAC."
 "This script's own display does not work here: {0}" = "Собственный экран этого скрипта здесь не работает: {0}"
 "Sliders" = "Ползунки"
 "JSFX scripts are not in this release: their slots become empty (a switched-off Utility on an insert, an empty Sampler on a channel): {0}" = "Скриптов JSFX нет в этой версии: их слоты становятся пустыми (выключенный Utility на инсерте, пустой Sampler на канале): {0}"

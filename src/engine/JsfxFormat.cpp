@@ -49,6 +49,7 @@ struct Log
     std::mutex fileLock;
     std::vector<std::string> dropped; // canonical
     juce::String refused;
+    juce::String unreadable; // the first audio file it opened in a format scripts cannot read here
 };
 void report (intptr_t userdata, ysfx_log_level level, const char* message)
 {
@@ -133,20 +134,26 @@ bool policyAllows (intptr_t userdata, const char* path)
     if (const auto kind = std::filesystem::status (upath::fromUtf8 (path), ec); std::filesystem::exists (kind) && ! std::filesystem::is_regular_file (kind) && ! std::filesystem::is_directory (kind))
         return false;
     const auto file = canonical (asked);
+    auto* const log = reinterpret_cast<Log*> (userdata);
+    auto allowed = false;
     {
         const std::scoped_lock lock (policyLock());
-        for (const auto& folder : allowedFolders())
-            if (jsfx::isInside (file, folder, caseInsensitivePaths))
-                return true;
+        const auto& folders = allowedFolders();
+        allowed = std::any_of (folders.begin(), folders.end(), [&file] (const auto& folder) { return jsfx::isInside (file, folder, caseInsensitivePaths); });
     }
-    if (auto* log = reinterpret_cast<Log*> (userdata))
-    {
-        const std::scoped_lock lock (log->fileLock);
-        if (std::find (log->dropped.begin(), log->dropped.end(), file) != log->dropped.end())
-            return true;
+    if (log == nullptr)
+        return allowed;
+    // (ysfx opens these as raw numbers, and the script only sees that there is no sound in them)
+    const auto foreign = asked.hasFileExtension ("opus;ogg;mp3;m4a;aac;aif;aiff;wv;wma;caf");
+    if (allowed && ! foreign)
+        return true;
+    const std::scoped_lock lock (log->fileLock);
+    allowed = allowed || std::find (log->dropped.begin(), log->dropped.end(), file) != log->dropped.end();
+    if (! allowed)
         log->refused = asked.getFullPathName();
-    }
-    return false;
+    else if (foreign && log->unreadable.isEmpty())
+        log->unreadable = asked.getFullPathName();
+    return allowed;
 }
 
 void installPolicyOnce()
@@ -905,6 +912,11 @@ juce::String refusedFile (Instance& i)
 {
     const std::scoped_lock lock (i.log->fileLock);
     return i.log->refused;
+}
+juce::String unreadableFile (Instance& i)
+{
+    const std::scoped_lock lock (i.log->fileLock);
+    return i.log->unreadable;
 }
 bool scriptChanged (Instance& i) { return i.changed.load(); }
 int latency (Instance& i) { return i.latencyNow.load(); }

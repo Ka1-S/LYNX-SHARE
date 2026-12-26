@@ -245,6 +245,7 @@ public:
   void gfx_transformblit(EEL_F **parms, int div_w, int div_h, EEL_F *tab); // parms[0]=src, 1-4=x,y,w,h
   void gfx_circle(float x, float y, float r, bool fill, bool aaflag);
   void gfx_triangle(EEL_F** parms, int nparms);  
+  WDL_FastString m_lynx_text; // LYNX: gfx_drawstr's copy
   void gfx_drawstr(void *opaque, EEL_F **parms, int nparms, int formatmode); // formatmode=1 for format, 2 for purely measure no format, 3 for measure char
   EEL_F gfx_loadimg(void *opaque, int img, EEL_F loadFrom);
   EEL_F gfx_setfont(void *opaque, int np, EEL_F **parms);
@@ -1454,13 +1455,13 @@ void eel_lice_state::gfx_drawstr(void *opaque, EEL_F **parms, int nparms, int fo
   if (!LICE__GetWidth || !LICE__GetHeight) return;
 #endif
 
-  EEL_STRING_MUTEXLOCK_SCOPE
-
   WDL_FastString *fs=NULL;
   char buf[4096];
   int s_len=0;
 
   const char *s;
+  { // LYNX: the lock only while the string is read (it is copied): the sound's sections use the same one
+  EEL_STRING_MUTEXLOCK_SCOPE
   if (formatmode==3) 
   {
     s_len = WDL_MakeUTFChar(buf, (int)parms[0][0], sizeof(buf));
@@ -1487,8 +1488,11 @@ void eel_lice_state::gfx_drawstr(void *opaque, EEL_F **parms, int nparms, int fo
     else 
     {
       s_len = fs?fs->GetLength():(int)strlen(s);
+      m_lynx_text.SetRaw(s,s_len); // LYNX
+      s=m_lynx_text.Get();
     }
   }
+  } // LYNX
 
   if (s_len)
   {

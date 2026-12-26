@@ -6,6 +6,9 @@
 #include <memory>
 #include <stdexcept>
 #include <vector>
+#if defined (__GLIBC__)
+ #include <malloc.h>
+#endif
 
 #include <ysfx.h>
 
@@ -110,6 +113,7 @@ const char* greedyScript = R"(desc:LYNX test - pictures without end
   missing = gfx_loadimg(5, "no such picture.png");
   good = gfx_loadimg(8, "good.png");
   progressive = gfx_loadimg(9, "progressive.jpg");
+  music = file_open("music.opus"); music > 0 ? file_close(music);
   damaged = gfx_loadimg(6, "damaged.png");
   huge = gfx_loadimg(7, "huge.png");
 );
@@ -494,6 +498,7 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
             "0014100100000000000000000000000000000020ffda00080101000105021fffc40014100100000000000000000000000000000020ffda0008010100"
             "063f021fffc40017100100030000000000000000000000000000104171ffda0008010100013f215c63ffda0008010100000010ff00ffc4001c100002"
             "010501000000000000000000000001110021315161f041ffda0008010100013f1081e0c9bfa3bb7086684192c3ec5353ffd9");
+        temp.getChildFile ("music.opus").replaceWithText ("OggS");
         temp.getChildFile ("progressive.jpg").replaceWithData (jpeg.getData(), jpeg.getSize());
         juce::MemoryBlock cut;
         temp.getChildFile ("good.png").loadFileAsData (cut);
@@ -512,6 +517,7 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
         require (s.until ([&] { return s.var ("huge") != 0.0; }), "the pictures' test did not end");
         require (s.var ("ok") == 2.0 && s.var ("small") == 1.0, "pictures of 256 MB each: " + juce::String (s.var ("ok")) + " made, then a small one: " + juce::String (s.var ("small")));
         require (s.var ("good") == 8.0, "a picture beside the script does not load");
+        require (jsfxPanelNote (*s.panel).contains ("can't read music.opus"), "the panel does not name the audio file the script can't read: " + jsfxPanelNote (*s.panel));
         require (s.var ("progressive") == 9.0, "a progressive JPEG does not load");
         require (s.var ("missing") == -1.0 && s.var ("damaged") == -1.0 && s.var ("huge") == -1.0, "a missing, a damaged or a huge picture was opened");
     }
@@ -529,6 +535,9 @@ void tone (juce::AudioBuffer<float>& buffer, double& phase)
 // memory (MB) and threads of this process (Linux; 0 elsewhere)
 std::pair<int, int> usage()
 {
+   #if defined (__GLIBC__)
+    malloc_trim (0); // (what is freed, but kept by the allocator, is no use of ours)
+   #endif
     juce::StringArray lines;
     lines.addLines (juce::File ("/proc/self/status").loadFileAsString());
     auto megabytes = 0, threads = 0;
@@ -601,6 +610,57 @@ juce::StringArray openings (const juce::StringArray& files)
     return out;
 }
 
+// where memory goes: the script alone loaded and removed, its display opened again and again beside it, both together
+juce::StringArray memory (const juce::StringArray& files)
+{
+    juce::StringArray out;
+    const auto settle = [] {
+        for (int k = 0; k < 6000 && JsfxDisplay::leftBehind() > 0; ++k)
+        {
+            JsfxDisplay::pumpLeftBehindForTest();
+            juce::Thread::sleep (5);
+        }
+        JsfxDisplay::pumpLeftBehindForTest();
+       #if JUCE_LINUX || JUCE_WINDOWS
+        for (int m = 0; m < 1000 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++m) {}
+       #endif
+        juce::String now (usage().first);
+       #if defined (__GLIBC__) && __GLIBC_PREREQ (2, 33)
+        const auto info = mallinfo2();
+        now << " (" << juce::String ((double) (info.uordblks + info.hblkhd) / 1048576.0, 1) << ")";
+       #endif
+        return now;
+    };
+    for (const auto& f : files)
+        for (const auto* what : { "the script alone", "the display again, the plugin kept", "the plugin removed each time" })
+        {
+            const auto alone = what[4] == 's', keep = what[4] == 'd';
+            juce::String line = juce::File (f).getFileName() + ", " + what + ": MB (in use) after every 20:";
+            Script kept;
+            if (keep)
+                kept = load (juce::File (f), nullptr);
+            for (int round = 0; round < 8; ++round)
+            {
+                for (int k = 0; k < 20; ++k)
+                {
+                    Script fresh;
+                    if (! keep)
+                        fresh = load (juce::File (f), nullptr);
+                    auto& s = keep ? kept : fresh;
+                    if (! alone)
+                    {
+                        s.open();
+                        s.frames (2);
+                        s.close();
+                    }
+                }
+                line << " " << settle();
+            }
+            out.add (line);
+        }
+    return out;
+}
+
 juce::StringArray audioBeside (const juce::StringArray& files)
 {
     juce::StringArray out;
@@ -635,7 +695,7 @@ juce::StringArray audioBeside (const juce::StringArray& files)
         std::vector<Script>& scripts;
         std::vector<double> times;
     };
-    for (const auto shown : { false, true, false, true })
+    for (const auto shown : { false, true, false, true, false, true, false, true, false, true })
     {
         if (shown)
             for (auto& s : scripts)
@@ -677,11 +737,11 @@ juce::StringArray jsfxDisplayShots (const juce::File& list, const juce::File& fo
         return out;
     jsfx::setUserFolders ({ lines[0] });
     const auto mode = juce::SystemStats::getEnvironmentVariable ("LYNX_JSFX_SHOT_MODE", {});
-    if (mode == "openings" || mode == "audio")
+    if (mode == "openings" || mode == "audio" || mode == "memory")
     {
         lines.remove (0);
         lines.removeEmptyStrings();
-        return mode == "audio" ? audioBeside (lines) : openings (lines);
+        return mode == "audio" ? audioBeside (lines) : mode == "memory" ? memory (lines) : openings (lines);
     }
     const auto sweep = mode == "sweep", silent = mode == "silent";
     for (int i = 1; i < lines.size(); ++i)

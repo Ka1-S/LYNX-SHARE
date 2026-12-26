@@ -117,6 +117,7 @@ void displayClosed (Instance& instance);                     // message thread
 std::shared_ptr<void> keepAlive (Instance& instance);
 std::function<void()>& fileHookForTest(); // called before each file a script opens ({}: nothing)
 void allowDroppedFile (Instance& instance, const juce::File& file);
+juce::String unreadableFile (Instance& instance); // an audio file it opened that is neither WAV nor FLAC ("": none)
 juce::String refusedFile (Instance& instance); // the last file the script asked for and may not open ("": none)
 
 // --selftest: the format end to end with a bundled script (reference render against ysfx's own output, state round
