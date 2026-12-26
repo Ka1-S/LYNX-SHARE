@@ -251,7 +251,15 @@
                 if (i % 2 == 0) engine.redo(); else engine.undo();
                 engine.dispatchPendingMessages();
             }
-            log << "     " << entry.label << ": " << (int) knobs.size() << " knobs; an undo with its page open takes " << juce::String ((juce::Time::getMillisecondCounterHiRes() - start) / 20.0, 2) << " ms\n";
+            log << "     " << entry.label << ": " << (int) knobs.size() << " knobs; an undo with its page open takes " << juce::String ((juce::Time::getMillisecondCounterHiRes() - start) / 20.0, 2) << " ms";
+            const auto& k = *knobs.front();
+            const auto startTurn = juce::Time::getMillisecondCounterHiRes();
+            for (int i = 0; i < 40; ++i)
+            {
+                knobs.front()->setValue (i % 2 == 0 ? k.getMinimum() : k.getMaximum(), juce::sendNotificationSync);
+                engine.dispatchPendingMessages();
+            }
+            log << ", a step of a turned knob " << juce::String ((juce::Time::getMillisecondCounterHiRes() - startTurn) / 40.0, 2) << " ms\n";
         }
         const bool ok = bad.isEmpty() && pages >= 30 && four == 4 && turned >= 100;
         log << (ok ? "ok   " : "FAIL ") << pages << " pages (" << four << " of 3x Osc, FL Keys, Harmor, Sytrus), " << turned << " turns, " << values
