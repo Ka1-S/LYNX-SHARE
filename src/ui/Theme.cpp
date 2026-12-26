@@ -7,8 +7,8 @@
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #if JUCE_LINUX || JUCE_BSD
 namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58, issue #337)
-namespace juce { extern bool (*lynxNamedBySystem) (const Component&); } // (JUCE fix 193b, issue #562)
 #endif
+namespace juce { extern bool (*lynxNamedBySystem) (const Component&); } // (JUCE fix 193b, issue #562; every platform)
 #include "engine/SafeWrite.h"
 #include "ui/ModRing.h"
 #include "ui/LiveLook.h"
