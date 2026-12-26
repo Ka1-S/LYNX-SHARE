@@ -1561,8 +1561,9 @@
                 AudioEngine e (true, -1, false, true);
                 e.getPluginHost().addPluginFile (plugin);
                 const auto project = song ({ stateOf (0, 0, 0, 0.2) });
-                e.setSong (project);
+                // (the device first: another rate makes the plugins again, here with the edit below, from the project's settings)
                 e.deviceCallback().audioDeviceAboutToStart (&device);
+                e.setSong (project);
                 const juce::ScopeGuard stopped { [&e] { e.stop(); e.deviceCallback().audioDeviceStopped(); } };
                 const auto run = [&e] (int blocks) {
                     std::vector<float> l (512), r (512);
@@ -1596,7 +1597,6 @@
 
                 move (0.9f);
                 check (name + "the knob is moved", is (0.9), juce::String (has(), 3));
-                e.flushPluginEdits(); // (a knob moved in the plugin is an undo step, round 191c: made now, not on top of the edit below)
                 const auto running = e.getChannelInstrument (0);
                 e.editSong ([] (Song& s) { s.channels[0].volume *= 0.5f; });
                 run (4);

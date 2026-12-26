@@ -16,6 +16,7 @@
 #include "core/HostQueue.h"
 #include "platform/NativeEmbed.h"
 #include "platform/PowerThrottling.h"
+#include "engine/BlocksHeldOff.h"
 #include "engine/OwnActivity.h"
 #include "engine/PluginSandbox.h"
 #include "engine/SandboxShared.h"
@@ -374,6 +375,7 @@ public:
     {
         {
             const OpenReporter reporter (*shared, alone); // (LYNX has the patience of a plugin that is opened)
+            const ScopedBlocksHeldOff noBlockComes;
             applyFloatMode();
             if (const auto rate = (double) message["rate"]; rate >= 1000.0 && rate <= 768000.0)
                 sampleRate = rate;
