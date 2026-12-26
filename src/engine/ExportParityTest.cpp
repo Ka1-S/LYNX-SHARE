@@ -15,8 +15,15 @@
 // Round 190hn: the playback check again with the start (startRealtimeBounce's seek and play) landing inside a device
 // callback, right after that callback took the position requests (AudioEngine::afterPositionRequests): the start must
 // still play from its position in the first block, not one block late (the macOS release self-test of 0.1.29 found the
-// real-time export one block late: "best lag 441").
+// real-time export one block late: "best lag 441"). (round 192a: the block is held open from the start's own
+// seek on, AudioEngine::beforeBounceStarts; what comes before that waits for the callback.)
 
+#include "core/LiveDeadline.h"
+#include "core/Braid.h"
+#include "core/EdisonFx.h"
+#include "core/FmSynth.h"
+#include "core/LynxBanks.h"
+#include "core/WavetableSynth.h"
 #include "engine/AudioEngine.h"
 #include "engine/SafeText.h"
 
@@ -49,6 +56,8 @@ struct ParityDevice final : juce::AudioIODevice, private juce::Thread
     static inline int block = 441; // (the test sets it before opening)
     // (round 190jb) called on the device thread before each callback while it runs: the callbacks so far
     static inline std::function<void (int)> beforeBlock;
+    // (round 192a) and after each callback: what it played (the same rules: set before the device runs)
+    static inline std::function<void (const juce::AudioBuffer<float>&)> afterBlock;
 
     juce::StringArray getOutputChannelNames() override { return { "Out 1", "Out 2" }; }
     juce::StringArray getInputChannelNames() override { return {}; }
@@ -113,6 +122,8 @@ private:
                         beforeBlock (blocks);
                     ++blocks;
                     callback->audioDeviceIOCallbackWithContext (nullptr, 0, data.getArrayOfWritePointers(), data.getNumChannels(), block, {});
+                    if (afterBlock)
+                        afterBlock (data);
                 }
             }
             juce::Thread::sleep (2); // (a block is 9.2 ms: ~4× real time, well within the bounce tap's 5 s)
@@ -285,6 +296,76 @@ struct StartRace
     }
 };
 
+// Round 192a: the UI does something exactly inside one block of the device callback. The device thread stops at `point`
+// (AudioEngine::insideBlock) of the first playing block at or past `from` ticks that holds tick `tick` of the song folded to
+// `length` ticks (`tick` < 0: any block), until the test thread has done it.
+struct BlockMeeting
+{
+    explicit BlockMeeting (const Transport& t) : transport (t) {}
+    const Transport& transport;
+    double from = 0.0, tick = -1.0, length = 1.0;
+    int holdMs = 0; // > 0: the block goes on by itself after this time (the UI may wait for its end)
+    juce::WaitableEvent entered, go;
+    std::atomic<int> point { 0 }; // 0: not armed
+
+    static void hook (void* p, int where)
+    {
+        auto& m = *static_cast<BlockMeeting*> (p);
+        if (m.point.load() != where || ! m.transport.playing.load())
+            return;
+        const auto at = m.transport.positionTicks.load();
+        const auto folded = std::fmod (at, m.length);
+        if (at < m.from || (m.tick >= 0.0 && (m.tick < folded || m.tick >= folded + ParityDevice::block * m.transport.ticksPerSample())))
+            return;
+        m.point = 0;
+        m.entered.signal();
+        if (m.holdMs > 0)
+            juce::Thread::sleep (m.holdMs);
+        else
+            m.go.wait (10000);
+    }
+};
+
+// Round 192a: what a Link session with other peers does to a start (AbletonLink::beginBlock): at the first block that
+// plays, playback waits (`linkWaiting`, not `playing`) for `blocks` device blocks. At AudioEngine::afterPositionRequests.
+struct ForcedLinkWait
+{
+    Transport& transport;
+    int blocks = 40, left = -1;
+    std::atomic<bool> waited { false };
+
+    static void hook (void* p)
+    {
+        auto& w = *static_cast<ForcedLinkWait*> (p);
+        if (w.left < 0 && w.transport.playing.load())
+        {
+            w.left = w.blocks;
+            w.transport.playing = false;
+            w.transport.linkWaiting = true;
+            w.waited = true;
+        }
+        else if (w.left > 0 && --w.left == 0)
+        {
+            w.transport.linkWaiting = false;
+            w.transport.playing = true;
+        }
+    }
+};
+
+// the loudest sample the stand-in device played since the last reset
+struct PlayedPeak
+{
+    std::atomic<float> peak { 0.0f };
+    void listen()
+    {
+        ParityDevice::afterBlock = [this] (const juce::AudioBuffer<float>& b) {
+            const auto p = b.getMagnitude (0, b.getNumSamples());
+            if (p > peak.load())
+                peak = p;
+        };
+    }
+};
+
 exportopts::Options parityOptions()
 {
     exportopts::Options o;
@@ -298,6 +379,468 @@ exportopts::Options parityOptions()
     return o;
 }
 } // namespace
+
+// Round 192a. A device block reads several values the UI changes one after another: whether the song plays, whether it plays
+// on past its end. A stop between two of these reads made the block play a piece of the song's start: 0.1.35's release CI
+// found it as an echo of -28 dBFS in the next recording of the live export test. Here the order is forced each time.
+juce::StringArray AudioEngine::insideBlockChecks (Song song, const juce::File& folder, const std::function<void (const juce::String&)>& say)
+{
+    juce::StringArray errors;
+    ParityDevice::block = 441;
+    const auto length = (double) song.songLength();
+    const auto second = (double) ppq / 2; // (the second notes: what the past-the-end position folds back to)
+    constexpr float silent = 1.0e-3f;
+
+    // an engine on the stand-in device with `s`, its rack built. `prepare` runs before Play; `run` gets the engine and the meeting
+    const auto with = [&] (const Song& s, const juce::String& what, const std::function<void (AudioEngine&, BlockMeeting&, PlayedPeak&)>& run) {
+        PlayedPeak played;
+        ParityDevice::beforeBlock = nullptr;
+        played.listen();
+        {
+            AudioEngine live (false);
+            live.player.setProcessor (&live.graph);
+            live.deviceManager.addAudioDeviceType (std::make_unique<ParityType>());
+            BlockMeeting meeting (live.transport);
+            live.insideBlockContext = &meeting;
+            live.insideBlock.store (&BlockMeeting::hook, std::memory_order_release);
+            if (const auto e = live.deviceManager.initialise (0, 2, nullptr, true); e.isNotEmpty())
+                errors.add (what + ": open the stand-in device: " + e);
+            else
+            {
+                live.deviceManager.addAudioCallback (&live);
+                live.setSong (s);
+                for (int i = 0; i < 20; ++i)
+                {
+                    live.timerCallback();
+                    juce::Thread::sleep (10);
+                }
+                run (live, meeting, played);
+                meeting.point = 0;
+                meeting.go.signal();
+                live.stop();
+                live.deviceManager.removeAudioCallback (&live);
+                live.deviceManager.closeAudioDevice();
+            }
+        }
+        ParityDevice::afterBlock = nullptr;
+    };
+    // the engine's timer runs until the meeting (`ticking`: false = the test plays the timer's part)
+    const auto meet = [&] (AudioEngine& live, BlockMeeting& m, int point, const juce::String& what, bool ticking = true) {
+        m.point = point;
+        const auto since = juce::Time::getMillisecondCounter();
+        std::vector<float> l, r;
+        while (! m.entered.wait (ticking ? 10 : 50))
+        {
+            if (juce::Time::getMillisecondCounter() - since > 30000)
+            {
+                errors.add (what + ": the block to meet in did not come");
+                return false;
+            }
+            if (ticking)
+                live.timerCallback();
+            if (live.bouncing) // (the tap's ring holds 5 s)
+                live.pullRealtimeBounce (l, r);
+        }
+        return true;
+    };
+    const auto checkSilent = [&] (const juce::String& what, float peak) {
+        say (what + ": the loudest sample after it " + db (peak));
+        if (peak >= silent)
+            errors.add (what + ": a piece of the song's start was played (" + db (peak) + ")");
+    };
+
+    // a) and b): a real-time export ends, played on past the song's end, its echoes long over. The stop comes between the callback's
+    // two reads (any block: it went back to tick 0) and between the callback's and the rack's (the block the second notes fold into)
+    for (const auto point : { 1, 2 })
+    {
+        const auto what = juce::String ("a real-time export that ends inside a block, ") + (point == 1 ? "between the callback's reads" : "between the callback's read and the rack's");
+        with (song, what, [&] (AudioEngine& live, BlockMeeting& m, PlayedPeak& played) {
+            m.from = 2.0 * length;
+            m.length = length;
+            m.tick = point == 1 ? -1.0 : second;
+            if (const auto e = live.startRealtimeBounce (0.0); e.isNotEmpty())
+            {
+                errors.add (what + ": " + e);
+                return;
+            }
+            if (! meet (live, m, point, what))
+                return;
+            const auto loud = played.peak.exchange (0.0f);
+            live.finishRealtimeBounce();
+            m.go.signal();
+            juce::Thread::sleep (150); // (some 60 blocks: the piece itself and its first echo)
+            if (loud < 0.05f)
+                errors.add (what + ": the song itself was not heard before (" + db (loud) + "): the check can't tell");
+            checkSilent (what, played.peak.load());
+        });
+    }
+
+    // c) a real-time export starts while the song plays, inside a block: the recording holds nothing of that block. (the frames
+    // recorded are those the position moved: the echoes of what played before do not matter here)
+    {
+        const juce::String what = "a real-time export that starts inside a playing block";
+        with (song, what, [&] (AudioEngine& live, BlockMeeting& m, PlayedPeak&) {
+            m.from = (double) ppq;
+            m.holdMs = 100;
+            live.play();
+            if (! meet (live, m, 2, what))
+                return;
+            const auto started = live.startRealtimeBounce (0.0);
+            if (started.isNotEmpty())
+            {
+                errors.add (what + ": " + started);
+                return;
+            }
+            juce::Thread::sleep (200);
+            live.stop();
+            juce::Thread::sleep (50); // (the block in progress ends: recorded and moved on, both)
+            std::vector<float> l, r;
+            live.pullRealtimeBounce (l, r);
+            const auto moved = (int) std::lround (live.transport.positionTicks.load() / live.transport.ticksPerSample());
+            live.finishRealtimeBounce();
+            say (what + ": " + juce::String ((int) l.size()) + " frames recorded, the song moved on by " + juce::String (moved));
+            if (moved < ParityDevice::block)
+                errors.add (what + ": the song did not play");
+            if (std::abs ((int) l.size() - moved) > 1)
+                errors.add (what + ": the recording is " + juce::String ((int) l.size() - moved) + " frames off (a block of what played before)");
+        });
+    }
+
+    // d) and when that block does not end in time: no recording, and the export says so; it works again once the device is back
+    {
+        const juce::String what = "a real-time export with a device block that does not end";
+        with (song, what, [&] (AudioEngine& live, BlockMeeting& m, PlayedPeak&) {
+            m.from = (double) ppq;
+            live.play();
+            if (! meet (live, m, 2, what))
+                return;
+            const auto started = live.startRealtimeBounce (0.0);
+            const auto open = live.meters.bounceTap.getSource() != AudioCapture::off;
+            say (what + ": " + (started.isEmpty() ? juce::String ("started") : "\"" + started + "\""));
+            if (started.isEmpty() || open || live.bouncing)
+                errors.add (what + ": it started all the same");
+            if (started.isEmpty())
+                live.finishRealtimeBounce();
+            m.go.signal();
+            juce::Thread::sleep (50);
+            if (const auto e = live.startRealtimeBounce (0.0); e.isNotEmpty())
+                errors.add (what + ": not once the block had ended either (" + e + ")");
+            else
+                live.finishRealtimeBounce();
+        });
+    }
+
+    // e) a take of an insert's own sound (Mixer › Record: Post EQ), played on past the song's end; the user switches a loop region
+    // on inside a block: the take holds nothing of the song's start for that block
+    {
+        const juce::String what = "a loop region switched on inside a block of an insert's take";
+        const auto recorded = folder.getChildFile ("Inside");
+        auto armed = song;
+        armed.mixer[1].recordSource = RecordSource::postEq;
+        auto end = 0;
+        with (armed, what, [&] (AudioEngine& live, BlockMeeting& m, PlayedPeak&) {
+            m.from = 2.0 * length;
+            m.length = length;
+            m.tick = second;
+            live.recordingSettings.format = takes::SampleFormat::float32;
+            live.recordingNotice = {};
+            live.setRecordingTarget (recorded, "inside");
+            live.setInsertArmed (1, true);
+            auto o = live.getRecordOptions();
+            o.recordAudio = true;
+            o.loopRecord = true;
+            o.countInBars = o.preRollBars = o.postRollBars = 0;
+            o.waitForInput = false;
+            o.punchLoopRegion = false;
+            live.setRecordOptions (o);
+            live.setRecording (true);
+            live.timerCallback(); // (the file opens before Play)
+            live.startPlayback();
+            if (! meet (live, m, 2, what))
+                return;
+            end = (int) live.takeFrames.load(); // (this block's last frame in the file: insert 1 has no effect, so nothing is dropped)
+            live.editSong ([] (Song& s) {
+                s.loopStart = 0;
+                s.loopEnd = ppq;
+                s.loopOff = false;
+            });
+            if (live.liveInput.linearSong.load())
+                errors.add (what + ": the song still plays on past its end: the check can't tell");
+            m.go.signal();
+            for (int i = 0; i < 10; ++i)
+            {
+                live.timerCallback();
+                juce::Thread::sleep (10);
+            }
+            live.stop();
+            for (int i = 0; i < 10; ++i)
+            {
+                live.timerCallback();
+                juce::Thread::sleep (10);
+            }
+            live.setRecording (false);
+            live.timerCallback();
+        });
+        if (end > 0)
+        {
+            const auto files = recorded.findChildFiles (juce::File::findFiles, false, "*.wav");
+            const auto take = files.size() == 1 ? readWav (files[0]) : Audio {};
+            if (files.size() != 1 || (int) take.l.size() < end + ParityDevice::block)
+                errors.add (what + ": no take to look at (" + juce::String (files.size()) + " files, " + juce::String ((int) take.l.size()) + " frames)");
+            else
+            {
+                const auto peak = [&take] (int from, int to) {
+                    float p = 0.0f;
+                    for (auto i = from; i < to; ++i)
+                        p = juce::jmax (p, std::abs (take.l[(std::size_t) i]), std::abs (take.r[(std::size_t) i]));
+                    return p;
+                };
+                if (peak (0, 20000) < 0.05f)
+                    errors.add (what + ": the insert's sound is not in the take: the check can't tell");
+                checkSilent (what, peak (end - ParityDevice::block, end));
+            }
+        }
+    }
+
+    // f) Pattern mode, a note take with Loop record off plays the pattern once and on past its end (LiveInput::patternOrigin); its
+    // end inside a block does not play a piece of the pattern again
+    {
+        const juce::String what = "a Pattern mode take that ends inside a block";
+        auto pattern = song;
+        pattern.mode = PlayMode::pattern;
+        with (pattern, what, [&] (AudioEngine& live, BlockMeeting& m, PlayedPeak& played) {
+            m.length = (double) std::as_const (live.song).activePattern().effectiveLength (live.song.meter());
+            m.from = 4.0 * m.length;
+            m.tick = second;
+            live.liveInput.patternOrigin.store (0.0); // (no timer below: it would take it back, as no take runs)
+            live.play();
+            if (! meet (live, m, 2, what, false))
+                return;
+            const auto loud = played.peak.exchange (0.0f);
+            live.stop();
+            live.liveInput.patternOrigin.store (-1.0);
+            m.go.signal();
+            juce::Thread::sleep (150);
+            if (loud < 0.05f)
+                errors.add (what + ": the pattern itself was not heard before (" + db (loud) + "): the check can't tell");
+            checkSilent (what, played.peak.load());
+        });
+    }
+    // g) a real-time export right after a playback whose echoes and released notes still sound: the same file as from silence
+    {
+        const juce::String what = "a real-time export while the sound from before still rings";
+        auto ringing = song;
+        for (auto& s : ringing.mixer[3].effects) // (the bus's delay: long and loud)
+            if (s.kind == EffectKind::delay)
+                s.params[1] = 0.95f, s.params[2] = 0.8f;
+        ChannelDef string; // (a native voice that goes on after its note's end; it plays only behind the frames compared)
+        string.instrument = InstrumentKind::plucked;
+        string.name = "String";
+        string.mixerTrack = 3;
+        ringing.channels.push_back (string);
+        ringing.patterns[0].notes.push_back ({ 4 * ppq, 4 * ppq, (int) ringing.channels.size() - 1, 45, 1.0f });
+        ringing.patterns[0].sortNotes();
+        const auto record = [&] (bool after) {
+            Audio a;
+            with (ringing, what, [&] (AudioEngine& live, BlockMeeting& m, PlayedPeak&) {
+                if (after)
+                {
+                    m.from = 5.0 * ppq;
+                    live.seek (3.0 * ppq);
+                    live.play();
+                    if (! meet (live, m, 2, what))
+                        return;
+                    m.go.signal();
+                    if (live.voicesSounding() == 0)
+                        errors.add (what + ": no voice sounds before it: the check can't tell");
+                }
+                if (const auto e = live.startRealtimeBounce (0.0); e.isNotEmpty())
+                {
+                    errors.add (what + ": " + e);
+                    return;
+                }
+                const auto wanted = (std::size_t) (live.bounceLatency() + 2.0 * ppq / live.transport.ticksPerSample());
+                const auto since = juce::Time::getMillisecondCounter();
+                while (a.l.size() < wanted && juce::Time::getMillisecondCounter() - since < 20000)
+                {
+                    juce::Thread::sleep (20);
+                    live.pullRealtimeBounce (a.l, a.r);
+                }
+                live.finishRealtimeBounce();
+                if (a.l.size() < wanted)
+                    errors.add (what + ": " + juce::String ((int) a.l.size()) + " frames recorded of " + juce::String ((int) wanted));
+                a.l.resize (wanted);
+                a.r.resize (wanted);
+            });
+            return a;
+        };
+        const auto clean = record (false), after = record (true);
+        auto d = 0.0f, loud = 0.0f;
+        for (std::size_t i = 0; i < juce::jmin (clean.l.size(), after.l.size()); ++i)
+        {
+            d = juce::jmax (d, std::abs (clean.l[i] - after.l[i]), std::abs (clean.r[i] - after.r[i]));
+            loud = juce::jmax (loud, std::abs (clean.l[i]));
+        }
+        say (what + ": against one from silence " + db (d));
+        if (clean.l.empty() || clean.l.size() != after.l.size() || loud < 0.05f)
+            errors.add (what + ": nothing to compare");
+        else if (d >= 3.16e-5f)
+            errors.add (what + ": the file holds what rang before it (" + db (d) + ")");
+    }
+
+    // g2) every one of LYNX's own instruments at once, in the middle of a note, some with releases far longer than the time limit
+    // (and Drumaxx, which has no note off at all): silence comes within the limit, nothing sounds later, and an Edison that
+    // records beside them keeps its take and goes on
+    {
+        const juce::String what = "silence from all of LYNX's own instruments";
+        auto all = song;
+        all.channels.clear();
+        all.patterns[0].notes.clear();
+        all.playlist.erase (all.playlist.begin() + 1, all.playlist.end()); // (the pattern's clip stays)
+        all.automations.clear();
+        all.mixer[3].effects.clear(); // (the bus's echoes are case g)
+        auto edison = makeEffectSlot (EffectKind::edison);
+        edison.params[edisonfx::recordMode] = edisonfx::modeValue (edisonfx::Mode::now);
+        all.mixer[0].effects.push_back (edison);
+        juce::StringArray names;
+        for (int k = 0; k <= (int) InstrumentKind::lynxModel; ++k)
+        {
+            const auto kind = (InstrumentKind) k;
+            if (kind == InstrumentKind::plugin || kind == InstrumentKind::patcher || kind == InstrumentKind::layer || kind == InstrumentKind::videoplayer)
+                continue;
+            ChannelDef c;
+            if (auto made = banks::defaultChannel (kind, {}))
+                c = *made;
+            c.instrument = kind;
+            if (kind == InstrumentKind::sampler || kind == InstrumentKind::audioClip || kind == InstrumentKind::granulizer || kind == InstrumentKind::wavetraveller
+                || kind == InstrumentKind::fruityslicer || kind == InstrumentKind::slicex)
+                c.samplePath = folder.getChildFile ("parity-0.wav").getFullPathName().toStdString();
+            c.volume = 0.3f;
+            c.mixerTrack = 0;
+            c.sampler.release = 4.0f;
+            c.synth.release = 60.0f;
+            constexpr double minute = 60000.0; // (ms; an engine takes what its own knob reaches)
+            if (kind == InstrumentKind::tetra)
+            {
+                c.modelParams.assign (fm::defaults().begin(), fm::defaults().end());
+                for (int o = 0; o < fm::opCount; ++o)
+                    c.modelParams[(std::size_t) (fm::opBase (o) + fm::op::envBase + fm::env::release)] = (float) minute;
+            }
+            if (kind == InstrumentKind::helix)
+            {
+                c.modelParams.assign (wt::defaults().begin(), wt::defaults().end());
+                c.modelParams[(std::size_t) (wt::envBase (0) + wt::env::release)] = (float) minute;
+            }
+            if (kind == InstrumentKind::braid)
+            {
+                c.modelParams.assign (braid::defaults().begin(), braid::defaults().end());
+                for (int e : { 0, 1 })
+                    c.modelParams[(std::size_t) (braid::engineBase (e) + braid::eng::ampRelease)] = (float) minute;
+            }
+            names.add (c.name.empty() ? "kind " + juce::String (k) : juce::String (c.name));
+            all.patterns[0].notes.push_back ({ 0, 8 * ppq, (int) all.channels.size(), 60, 0.8f });
+            all.channels.push_back (c);
+        }
+        all.patterns[0].sortNotes();
+        with (all, what, [&] (AudioEngine& live, BlockMeeting& m, PlayedPeak& played) {
+            const auto recorder = std::dynamic_pointer_cast<edisonfx::Processor> (live.getEffect (0, 0));
+            if (recorder == nullptr)
+            {
+                errors.add (what + ": no Edison on the Master");
+                return;
+            }
+            recorder->setRecording (true);
+            m.from = (double) ppq;
+            live.play();
+            if (! meet (live, m, 2, what))
+                return;
+            const auto loud = played.peak.exchange (0.0f);
+            std::vector<std::shared_ptr<Instrument>> before;
+            for (int c = 0; c < names.size(); ++c)
+                before.push_back (live.getChannelInstrument (c));
+            m.go.signal();
+            live.stop();
+            const auto start = juce::Time::getMillisecondCounterHiRes();
+            const auto silence = live.startFromSilence (start + 3000.0);
+            const auto took = juce::Time::getMillisecondCounterHiRes() - start;
+            juce::Thread::sleep (50); // (the block in progress and the clean one are out)
+            played.peak = 0.0f;
+            juce::Thread::sleep (700);
+            juce::StringArray replaced;
+            for (int c = 0; c < names.size(); ++c)
+                if (live.getChannelInstrument (c) != before[(std::size_t) c])
+                    replaced.add (names[c]);
+            std::vector<float> l, r;
+            std::vector<std::int64_t> jumps;
+            const auto kept = recorder->drain (l, r, jumps, 0);
+            say (what + ": " + juce::String (names.size()) + " instruments, " + db (loud) + " before, " + db (played.peak.load()) + " after, " + juce::String (took, 0)
+                 + " ms; started anew: " + (replaced.isEmpty() ? juce::String ("none") : replaced.joinIntoString (", ")));
+            if (loud < 0.05f)
+                errors.add (what + ": they were not heard before");
+            if (! silence)
+                errors.add (what + ": not within the time limit");
+            if (played.peak.load() >= 1.0e-5f)
+                errors.add (what + ": something still sounds (" + db (played.peak.load()) + ")");
+            // Edison: the same one, still recording, with everything since Record in its take (the song played for a beat, then 0.7 s; half of that, for a slow machine)
+            const auto least = (int) (ppq / live.transport.ticksPerSample() + 0.35 * ParityDevice::rate);
+            if (live.getEffect (0, 0) != std::shared_ptr<Effect> (recorder) || ! recorder->isRecording() || kept < least || recorder->droppedFrames() > 0)
+                errors.add (what + ": Edison's take was touched (" + juce::String (kept) + " frames, at least " + juce::String (least) + " expected)");
+            recorder->setRecording (false);
+        });
+    }
+
+    // h) Ableton Link with another app in the session: the start waits for the session's phase; that is no stop. The wait
+    // forced (no network), and with LYNX_LINK_PEER=1 a real peer in this process (it needs the local network's multicast)
+    for (const auto peerRun : { false, true })
+    {
+        if (peerRun && juce::SystemStats::getEnvironmentVariable ("LYNX_LINK_PEER", {}).isEmpty())
+            continue;
+        const juce::String what = peerRun ? "a real-time export in a Link session" : "a real-time export whose start waits for Link";
+        with (song, what, [&] (AudioEngine& live, BlockMeeting&, PlayedPeak&) {
+            ForcedLinkWait wait { live.transport };
+            std::shared_ptr<void> peer;
+            if (peerRun)
+            {
+                peer = AbletonLink::makeTestPeer (97.0);
+                live.abletonLink.setEnabled (true, live.song.bpm);
+                const auto since = juce::Time::getMillisecondCounter();
+                while (live.abletonLink.peers() == 0 && juce::Time::getMillisecondCounter() - since < 10000)
+                    juce::Thread::sleep (50);
+                if (live.abletonLink.peers() == 0)
+                    errors.add (what + ": no peer found on this network");
+            }
+            else
+            {
+                live.afterPositionRequestsContext = &wait;
+                live.afterPositionRequests.store (&ForcedLinkWait::hook, std::memory_order_release);
+            }
+            const auto file = folder.getChildFile ("link.wav");
+            ExportJob job (live, parityOptions(), file);
+            juce::String error;
+            auto patient = false; // (a late plugin is waited for while the file is made, and not after)
+            const auto done = job.run ([&] (double) {
+                if (live.transport.linkWaiting.load())
+                    wait.waited = true;
+                patient = patient || livedeadline::patient().load();
+                return true;
+            }, error);
+            live.afterPositionRequests.store (nullptr, std::memory_order_release);
+            live.stop();
+            live.waitForBlockEnd (juce::Time::getMillisecondCounterHiRes() + 5000.0); // (the hook reads `wait`)
+            live.abletonLink.setEnabled (false, live.song.bpm);
+            say (what + ": " + (done ? juce::String ("exported") : "\"" + error + "\"") + (wait.waited ? ", the start waited" : ", no wait seen"));
+            if (! patient || livedeadline::patient().load())
+                errors.add (what + ": late plugins are " + (patient ? "still waited for after it" : "not waited for"));
+            if (! done)
+                errors.add (what + ": " + error);
+            else if (readWav (file).l.empty())
+                errors.add (what + ": no file");
+            if (! wait.waited && ! peerRun) // (a real session's phase can come at once)
+                errors.add (what + ": the start did not wait: the check can't tell");
+        });
+    }
+    return errors;
+}
 
 juce::String AudioEngine::exportParitySelfTest (const std::function<void (const juce::String&)>& log)
 {
@@ -410,9 +953,13 @@ juce::String AudioEngine::exportParitySelfTest (const std::function<void (const 
         {
             live.afterPositionRequestsContext = &race;
             live.afterPositionRequests.store (&StartRace::hook, std::memory_order_release);
-            race.armed = true;
-            if (! race.entered.wait (5000))
-                notes.add ("the start race's callback did not come");
+            // (armed once the start has waited for the block before it and emptied the rack: a block held open sooner
+            // would keep that wait from ending; round 192a)
+            live.beforeBounceStarts = [&race, &errors] {
+                race.armed = true;
+                if (! race.entered.wait (5000))
+                    errors.add ("the start race's callback did not come");
+            };
         }
         const auto started = live.startRealtimeBounce (0.0);
         race.go.signal();
@@ -657,6 +1204,9 @@ juce::String AudioEngine::exportParitySelfTest (const std::function<void (const 
         if (off - on < 60)
             errors.add ("without the PDC trim the latency is not in the file (" + juce::String (off - on) + " samples)");
     }
+
+    // --- 4. round 192a: what the UI does inside a block --------------------------------------------------------------------
+    errors.addArray (insideBlockChecks (paritySong (folder), folder, say));
 
     if (! errors.isEmpty())
         return "ERROR " + errors.joinIntoString ("; ");
@@ -1005,14 +1555,17 @@ juce::String AudioEngine::exportLiveSelfTest (const std::function<void (const ju
                 auto in = f.createInputStream();
                 if (in == nullptr)
                     continue;
+                // (round 192a: the thread it was made on, which is the message thread of the process it runs in)
+                const auto made = juce::StringArray::fromTokens (in->readNextLine(), " ", {});
+                const auto own = made.size() > 3 && made[1] == "made" ? (unsigned long long) made[3].getLargeIntValue() : messageThread;
                 in->setPosition (sizes.count (f.getFullPathName()) > 0 ? sizes[f.getFullPathName()] : 0);
                 while (! in->isExhausted())
                 {
                     const auto parts = juce::StringArray::fromTokens (in->readNextLine(), " ", {});
-                    if (parts.size() < 4 || ! parts[0].startsWith ("S"))
+                    if (parts.size() < 4 || ! parts[0].startsWith ("S") || parts[1] == "made")
                         continue;
                     const auto thread = (unsigned long long) parts[3].getLargeIntValue();
-                    (thread == messageThread ? onMessage : elsewhere) += 1;
+                    (thread == own ? onMessage : elsewhere) += 1;
                 }
             }
             setUpLine = "; from a thread of its own: " + juce::String (onMessage) + " set-up call(s) on the message thread, "
@@ -1093,6 +1646,37 @@ juce::String AudioEngine::exportLiveSelfTest (const std::function<void (const ju
                 frozenVsPlay = maxDiff (played, first, fresh.l.size());
             if (! freshStem.l.empty() && ! heldStem.l.empty())
                 freezeStems = maxDiff (freshStem, heldStem, juce::jmin (freshStem.l.size(), heldStem.l.size()));
+        }
+        // 10. (round 192a) a real-time export whose plugin runs in its own process and loses it on the way: no file with a silence
+        // in it, but the plugin's name; the older file stays. (The channel frozen above is played again first.)
+        {
+            live.undo();
+            settle();
+            const auto mode = pluginSandboxMode();
+            setPluginSandboxMode (SandboxMode::perPlugin);
+            live.reloadHostedPlugins ({ { hostedChannel, -1, -1 } });
+            settle();
+            const auto file = folder.getChildFile ("realtime-lost.wav");
+            file.replaceWithText ("an older file");
+            juce::String error;
+            auto cut = false;
+            if (auto* p = hostedNow(); p != nullptr && isSandboxedPlugin (*p))
+            {
+                ExportJob job (live, options, file);
+                const auto ok = job.run ([&] (double done) {
+                    live.timerCallback();
+                    if (auto* now = hostedNow(); done > 0.05 && now != nullptr && ! std::exchange (cut, true))
+                        cutOffSandboxedPluginForTest (*now);
+                    return true;
+                }, error);
+                if (! cut || ok || ! error.contains (p->getName()) || file.loadFileAsString() != "an older file")
+                    errors.add (name + ": a real-time export whose plugin lost its process " + (ok ? juce::String ("wrote a file") : "said \"" + error + "\"") + (cut ? "" : " (it was not cut off)"));
+                else
+                    say (name + ": a real-time export whose plugin lost its process stops: \"" + error + "\"");
+            }
+            else
+                errors.add (name + ": the plugin did not load in its own process");
+            setPluginSandboxMode (mode);
         }
         renderLine = name + ": Render to audio with the live instance, playback after vs before " + db (renderVsPlay) + " (with a new instance "
                      + db (renderFreshVsPlay) + "), undone " + db (undoneVsPlay) + "; Freeze with the live instance, playback of the frozen channel vs before "
@@ -1213,6 +1797,10 @@ juce::String AudioEngine::rateChangeSelfTest (const juce::String& pluginFile, co
             };
             const auto before = hz (play (from), from);
             const auto changed = instrument.changeRate (to);
+            // (round 192a: one in a separate process is set up there meanwhile and is silent live; this plays a second of audio in
+            // no time, so it waits first, as an export does)
+            for (int i = 0; i < 5000 && pluginSetUp (instrument.getInstance()) == PluginSetUp::waiting; ++i)
+                juce::Thread::sleep (1);
             const auto after = hz (play (to), to);
             lines.add (what + ": " + juce::String (before, 2) + " Hz, then " + juce::String (after, 2) + " Hz");
             if (log)

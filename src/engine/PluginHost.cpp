@@ -356,13 +356,15 @@ bool takesState (const juce::AudioPluginInstance& plugin, const std::string& sta
             tell = entry.name;
     }
     if (! tell.empty())
-        crashguard::note ("plugin " + tell + " saved nothing: its last known settings are kept");
+        notePluginStateKept (lynx::utf8text::toJuce (tell));
     return false;
 }
 } // namespace
 
 bool pluginSavedNothing (const juce::AudioPluginInstance& plugin)
 {
+    if (sandboxedPluginSavedNothing (plugin))
+        return true;
     const std::lock_guard<std::mutex> lock (adaptersLock);
     const auto it = adapters().find (&plugin);
     return it != adapters().end() && it->second.gaveNothing;
@@ -402,6 +404,19 @@ bool callPluginFromUi (juce::AudioPluginInstance& plugin, const char* what, cons
     recordCrash (name, code);
     crashguard::note ("plugin " + name + " crashed while " + what + " (" + crashguard::describe (code) + "): switched off");
     return false;
+}
+
+PluginStateRead readPluginStateFromUi (juce::AudioPluginInstance& plugin, const char* what, juce::MemoryBlock& state)
+{
+    if (! callPluginFromUi (plugin, what, [&] { plugin.getStateInformation (state); }))
+        return PluginStateRead::down;
+    if (pluginStateNotRead (plugin))
+        return PluginStateRead::notInTime;
+    if (sandboxedPluginSavedNothing (plugin))
+        return PluginStateRead::nothing;
+    // (its beginning is all takesState looks at: a sampler's state can be 100 MB)
+    const juce::MemoryBlock head (state.getData(), juce::jmin (state.getSize(), (std::size_t) 450));
+    return takesState (plugin, head.toBase64Encoding().toStdString()) ? PluginStateRead::ok : PluginStateRead::nothing;
 }
 
 namespace
@@ -583,7 +598,8 @@ std::optional<std::string> guardedState (juce::AudioPluginInstance& plugin, std:
         recordCrashOnce (crashed, name, code);
         return std::nullopt;
     }
-    if (pluginStateNotRead (plugin)) // (round 191p: no answer in time: an older state is never given as the current one)
+    // (round 191p: no answer in time: an older state is never given as the current one; round 192a: nor when its save failed)
+    if (pluginStateNotRead (plugin) || sandboxedPluginSavedNothing (plugin))
         return std::nullopt;
     auto text = state.toBase64Encoding().toStdString();
     if (! takesState (plugin, text)) // (round 192a: the plugin's save failed: the state known is kept)
@@ -4672,21 +4688,21 @@ namespace
 class CreationNote
 {
 public:
-    CreationNote (std::shared_ptr<const PluginCreationWatch> w, juce::String n, const std::string& pluginId, const juce::PluginDescription& d)
-        : watch (std::move (w)), name (std::move (n)), id (pluginId)
+    CreationNote (std::shared_ptr<const PluginCreationWatch> w, juce::String n, const std::string& pluginId, const juce::PluginDescription& d, bool opening)
+        : watch (std::move (w)), name (std::move (n)), id (pluginId), projectOpens (opening)
     {
         if (watch == nullptr)
             return;
         start = juce::Time::getMillisecondCounterHiRes();
         if (watch->begin)
-            watch->begin (name, isLicenceWrapped (d) || knownSlow (id, false));
+            watch->begin (name, ! projectOpens && (isLicenceWrapped (d) || knownSlow (id, false)));
     }
     ~CreationNote()
     {
         if (watch == nullptr)
             return;
         const auto seconds = (juce::Time::getMillisecondCounterHiRes() - start) / 1000.0;
-        if (seconds >= 1.0)
+        if (seconds >= 1.0 && ! projectOpens)
             knownSlow (id, true);
         if (watch->end)
             watch->end (name, seconds);
@@ -4707,6 +4723,7 @@ private:
     std::shared_ptr<const PluginCreationWatch> watch;
     juce::String name;
     std::string id;
+    const bool projectOpens;
     double start = 0.0;
 };
 } // namespace
@@ -4721,9 +4738,12 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
             *error = heldMessage (ref);
         return nullptr;
     }
+    if (wasCancelled()) // round 192a: the edit is taken back, nothing more is made for it
+        return nullptr;
     // round 190zo (audit 190zl finding 2): the app's "Loading ..." note for a plugin made on the message thread outside a
     // project open (that has its own panel, which onInstantiate drives)
-    const auto watched = onInstantiate == nullptr && juce::MessageManager::getInstanceWithoutCreating() != nullptr
+    // (round 192a: `end` is told in an open too: a note that came up while it waited for a separate process stayed on)
+    const auto watched = juce::MessageManager::getInstanceWithoutCreating() != nullptr
                          && juce::MessageManager::getInstanceWithoutCreating()->isThisTheMessageThread();
     if (onInstantiate)
         onInstantiate (lynx::utf8text::toJuce (ref.name));
@@ -4738,7 +4758,7 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
         return nullptr;
     }
 
-    CreationNote note (watched ? pluginCreationWatch() : nullptr, lynx::utf8text::toJuce (ref.name), ref.id, *description);
+    CreationNote note (watched ? pluginCreationWatch() : nullptr, lynx::utf8text::toJuce (ref.name), ref.id, *description, onInstantiate != nullptr);
 
     // a module still starting ahead on its own thread (round 121): wait for it here rather than enter it from two
     // threads at once (the open's panel waits without blocking before it gets here; this is for anything else)
@@ -4775,10 +4795,15 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
         const auto own = ref.separateProcess || alwaysSeparate;
         const auto group = own ? juce::String() : sandboxGroupFor (*description, crashProne ? SandboxMode::perPluginType : sandboxMode);
         auto failure = SandboxFailure::none;
-        if (auto remote = createSandboxedPlugin (*description, sampleRate, preparedBlock, ref.state, message, group, &failure))
+        if (auto remote = createSandboxedPlugin (*description, sampleRate, preparedBlock, ref.state, message, group, &failure, isUiThread() && cancelOffered))
         {
             setSandboxedEditorScaling (*remote, ref.dpiAware, ref.scaleEditorDimensions); // (round 190oh, P3)
             return remote;
+        }
+        if (failure == SandboxFailure::cancelled)
+        {
+            cancelled = true;
+            return nullptr;
         }
         // round 190zo: a crash-prone plugin whose process crashed or hung while it made the plugin is NOT loaded here
         // instead (that repeated the crash in LYNX, caught or not, with a second prompt); one whose process could not
@@ -5018,7 +5043,7 @@ std::shared_ptr<Instrument> PluginHost::makeInstrument (const PluginRef& ref, do
         return made;
     }
 
-    if (! pluginHeld (ref.id)) // (switched off on purpose is not a load failure, round 190ap)
+    if (! pluginHeld (ref.id) && ! wasCancelled()) // (switched off on purpose is not a load failure, round 190ap; nor is Cancel)
     {
         const std::scoped_lock lock (failuresLock);
         loadFailures.addIfNotAlreadyThere (failureLine (ref, why));
@@ -5041,7 +5066,7 @@ std::shared_ptr<Effect> PluginHost::makeEffect (const PluginRef& ref, double sam
         return made;
     }
 
-    if (! pluginHeld (ref.id)) // (switched off on purpose is not a load failure, round 190ap)
+    if (! pluginHeld (ref.id) && ! wasCancelled()) // (switched off on purpose is not a load failure, round 190ap; nor is Cancel)
     {
         const std::scoped_lock lock (failuresLock);
         loadFailures.addIfNotAlreadyThere (failureLine (ref, why));

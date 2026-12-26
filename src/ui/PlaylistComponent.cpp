@@ -16108,8 +16108,8 @@ void PlaylistComponent::instrumentForTrack (int track, ChannelDef generator)
     {
         channel = song.playlistTracks[(std::size_t) track].channel;
         bool ok = false;
-        engine.editSong ([channel, &generator, &ok] (Song& s) { ok = replaceGenerator (s, channel, std::move (generator)); });
-        if (! ok)
+        const auto kept = engine.editSongOrCancel ([channel, &generator, &ok] (Song& s) { ok = replaceGenerator (s, channel, std::move (generator)); });
+        if (! ok || ! kept) // (kept, round 192a: the user did not want to wait for the plugin)
             return;
     }
     else
@@ -16121,7 +16121,8 @@ void PlaylistComponent::instrumentForTrack (int track, ChannelDef generator)
                                                     tr ("This generator can't be used as an instrument track."));
             return;
         }
-        engine.editSong ([&] (Song& s) { channel = trackmodes::addInstrumentTrack (s, std::move (generator), track); });
+        if (! engine.editSongOrCancel ([&] (Song& s) { channel = trackmodes::addInstrumentTrack (s, std::move (generator), track); }))
+            return; // (round 192a: the user did not want to wait for the plugin)
         if (channel < 0)
         {
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Can't create new instrument track"),

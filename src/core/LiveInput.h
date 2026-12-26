@@ -157,6 +157,28 @@ struct LiveInput
     // (no repeats; FL's "never" play end), < 0: off, the pattern loops
     std::atomic<double> patternOrigin { -1.0 };
 
+    // Round 192a: the three above as one block plays with them, from its first sample to its last. The UI changes them while
+    // blocks run; a block that read one of them twice, before and after a stop, played a piece of the song's start (the
+    // position past the song's end folded back into it). So the device callback reads them once for each part of a block
+    // (`block`: audio thread, valid during that part), and the rack and render-ahead play with what it read.
+    struct PlayFlags
+    {
+        bool linear = false;        // linearSong
+        bool throughRegion = false; // noLoopRegion
+        double patternOrigin = -1.0;
+        bool operator== (const PlayFlags& o) const noexcept
+        {
+            return linear == o.linear && throughRegion == o.throughRegion && patternOrigin == o.patternOrigin;
+        }
+        bool operator!= (const PlayFlags& o) const noexcept { return ! (*this == o); }
+    };
+    PlayFlags block;
+    // as they are now (acquire: a reader that sees a stop's change of them sees the stop too, see AudioEngine's callback)
+    PlayFlags playFlags() const noexcept
+    {
+        return { linearSong.load (std::memory_order_acquire), noLoopRegion.load (std::memory_order_acquire), patternOrigin.load (std::memory_order_acquire) };
+    }
+
     // audio -> UI: peak of each insert's input source, monitored or not
     MeterBank meters;
 

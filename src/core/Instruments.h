@@ -526,6 +526,7 @@ struct HostTimeline
     // Issue #356 (round 190te): the position went back (a wrap) since playback started. tickLate reads it: the audio of a
     // slot that is late by more than the time since the wrap is still from before it.
     std::atomic<bool> passedWrap { false };
+    std::atomic<std::int64_t> dueNs { 0 }; // round 192a: when a live block's sound is needed (core/LiveDeadline.h); 0 = not said
     double tickAt (int sampleOffset) const noexcept
     {
         const auto start = tick.load (std::memory_order_relaxed);

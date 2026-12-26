@@ -24,6 +24,7 @@
 #include "engine/AraHost.h"
 #include "engine/FileSort.h"
 #include "platform/Paths.h"
+#include "core/Utf8Path.h"
 #include "core/PluginTitle.h" // round 190zs (src/Issues190zsCheck.inc, #521 / #522)
 #if JUCE_LINUX // round 191c (src/Issues191cCheck.inc, #530): JUCE fix 421's stand-in display list
 namespace juce { extern std::function<Array<Displays::Display> (float)> lynxDisplaysForChecks; }
@@ -63,6 +64,7 @@ namespace juce { extern std::function<Array<Displays::Display> (float)> lynxDisp
 #include "core/ClipEnvelope.h"
 #include "core/ClipWarp.h"
 #include "core/KeyGuess.h"
+#include "core/LiveDeadline.h"
 #include "core/EditorPolish.h"
 #include "core/FlatpakPlugins.h" // (round 190uo: PR #386 in --round190uotest)
 #include "core/FlpExport.h"
@@ -630,6 +632,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include <cstdio>
 #include <ctime>
 #include <cstdlib>
+#include <fstream>
 #include <future>
 #include <mutex>
 #include <deque>
@@ -3456,6 +3459,22 @@ public:
             const auto result = nameBox192bCheck (log, at < args.size() ? args[at].unquoted() : juce::String());
             juce::File (args[at - 1].unquoted()).replaceWithText (log + "namebox192b=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
+        if (args.contains ("--busyhost192atest")) // round 192a: plugins in processes of their own on a busy PC (src/BusyHost192aCheck.inc)
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            juce::String log;
+            const auto at = args.indexOf ("--busyhost192atest");
+            const juce::File report (args[at + 1].unquoted());
+            BusyHost192a r { log, juce::File (args[at + 2].unquoted()) };
+            r.run (juce::StringArray::fromTokens (args[at + 3], ",", {}), report);
+            report.replaceWithText (log + "busyhost192a=" + r.result + "\nresult=" + (r.result == "OK" ? "OK" : "FAIL") + "\n");
+            setApplicationReturnValue (r.result == "OK" ? 0 : 1);
             quit();
             return;
             wentOn = true; }))
@@ -22767,6 +22786,9 @@ private:
             if (remote != nullptr)
             {
                 auto& proxy = *remote;
+                // (round 192a: as an export prepares it)
+                proxy.setRateAndBufferSizeDetails (48000.0, 512);
+                proxy.prepareToPlay (48000.0, 512);
                 TestVoice voice (std::move (remote));
                 std::vector<float> l (48000), r (48000);
                 auto peakOf = [&] {
@@ -22883,6 +22905,8 @@ private:
                 if (auto second = lynx::createSandboxedPlugin (*instrument, 48000.0, 512, {}, error))
                 {
                     auto& proxy2 = *second;
+                    proxy2.setRateAndBufferSizeDetails (48000.0, 512);
+                    proxy2.prepareToPlay (48000.0, 512);
                     TestVoice voice2 (std::move (second));
                     voice2.noteOn();
                     voice2.render (l.data(), r.data(), 512, 1.0f, 1.0f);
@@ -28693,6 +28717,7 @@ private:
 #include "Round191adCheck.inc" // round 191ad: Patcher node editors, Alt+wheel on a trackpad (--round191adtest)
 #include "Round191oCheck.inc" // round 191o: a project opened over another plays its own engine revisions (--round191otest)
 #include "SlowHost191pCheck.inc" // round 191p: slow plugins, and held notes at tempo jumps (--slowhost191ptest)
+#include "BusyHost192aCheck.inc" // round 192a: plugins in processes of their own on a busy PC (--busyhost192atest)
 #include "DetailsShot190mr.inc" // round 190mr
 #include "DetailsShot190mv.inc" // round 190mv
 #include "DetailsShot190my.inc" // round 190my
@@ -46552,7 +46577,26 @@ private:
             save (lynx::PluginWindows::makeCrashPromptPanel ("Serum", false), "crash-prompt.png");
             save (lynx::PluginWindows::makeCrashPromptPanel ("Serum", true), "crash-prompt-onload.png");
             save (lynx::PluginWindows::makeCrashNoticePanel ("Serum", true), "crash-notice.png");
-            save (lynx::makePluginManagerPanel (offline, false), "plugin-manager.png");
+            // round 192a: the "Separate process" column with its hints (remembered here, on LYNX's own list, neither), the
+            // remembered one's menu, and the notice of a plugin that came back by itself
+            auto manager = lynx::makePluginManagerPanel (offline, false);
+            struct Hint final : juce::Component
+            {
+                explicit Hint (const juce::String& t) : text (t) { setBounds (getLookAndFeel().getTooltipBounds (t, {}, { 4000, 4000 })); }
+                void paint (juce::Graphics& g) override { getLookAndFeel().drawTooltip (g, text, getWidth(), getHeight()); }
+                juce::String text;
+            };
+            for (const auto* plugin : { "Dexed", "Vital", "TDR Nova" })
+                save (std::make_unique<Hint> (lynx::pluginManagerSeparateHintForShot (*manager, plugin)), "plugin-manager-hint-" + juce::String (plugin).toLowerCase().replaceCharacter (' ', '-') + ".png");
+            saveMenus (juce::StringArray { "Dexed" }, std::vector<juce::PopupMenu> { lynx::pluginManagerRowMenuForCheck (*manager, false, "Dexed") },
+                       dir.getChildFile ("plugin-manager-menu.png").getFullPathName());
+            // (the channel's and the mixer slot's Processing menu: "Forget..." only when this profile's crashed-plugins.txt has Dexed)
+            lynx::PluginRef dexed;
+            dexed.name = "Dexed";
+            saveMenus (juce::StringArray { lynx::tr ("Processing") }, std::vector<juce::PopupMenu> { lynx::pluginProcessingMenu (offline, dexed, nullptr, [] (lynx::Song&) -> lynx::PluginRef* { return nullptr; }) },
+                       dir.getChildFile ("processing-menu.png").getFullPathName());
+            save (std::move (manager), "plugin-manager.png");
+            save (lynx::ui::makeNoticeCard (lynx::MainComponent::broughtBackNotice ("Dexed")), "notice-brought-back.png");
             save (lynx::makePluginMonitorPanel (offline), "plugin-monitor.png");
         }
         setApplicationReturnValue (0);

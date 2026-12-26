@@ -1227,7 +1227,39 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             ui::paintNoticesNow();
         };
         auto shown = std::make_shared<bool> (false);
-        watch->begin = [show, shown] (const juce::String& name, bool slow) {
+        // round 192a: a plugin that waits for its turn in its group's process: after 3 s the note says which plugin it waits
+        // for, and takes a Cancel where nothing would be left behind (AudioEngine::editSongOrCancel). `line`: what it says now
+        struct InLine
+        {
+            bool shown = false;
+            juce::String detail;
+        };
+        auto line = std::make_shared<InLine>();
+        watch->line = [shown, line, safe = juce::Component::SafePointer<MainComponent> (this)] (const PluginCreationWatch::Line& now) {
+            if (safe == nullptr || (! line->shown && (now.begun || now.seconds < 3.0)))
+                return true;
+            auto detail = now.begun ? juce::String() : now.busy.isNotEmpty() ? tr ("Waiting for {0} to get ready...", { now.busy }) : line->detail;
+            if (! std::exchange (line->shown, true) || detail != line->detail)
+            {
+                line->detail = detail;
+                *shown = true;
+                ui::Notice n;
+                n.id = "plugin.loading";
+                n.text = tr ("Loading {0}...", { now.name });
+                n.detail = detail;
+                n.holdMs = 600000; // (`end` closes it)
+                if (now.canCancel)
+                {
+                    n.actionText = tr ("Cancel");
+                    n.action = [] {}; // (nothing is dispatched while it shows: its click is looked for below)
+                }
+                ui::notify (std::move (n));
+                ui::paintNoticesNow();
+            }
+            return ! (now.canCancel && ui::noticeActionClicked ("plugin.loading"));
+        };
+        watch->begin = [show, shown, line] (const juce::String& name, bool slow) {
+            *line = {};
             *shown = slow;
             if (slow)
                 show (name);
@@ -7038,7 +7070,11 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
                                                                      || linked.mixer.size() != engine.getSong().mixer.size() // (round 190y2: the returns)
                                                                      || ! std::equal (linked.playlistTracks.begin(), linked.playlistTracks.end(), engine.getSong().playlistTracks.begin(),
                                                                                       [] (const PlaylistTrack& a, const PlaylistTrack& b) { return a.mode == b.mode; }))
-            engine.setSong (std::move (linked));
+        {
+            // (round 192a: the same project once more, and setSong starts its plugins anew: with what they hold now)
+            engine.capturePluginStates();
+            engine.setSong (withClipLaunchStrips (engine.getSong()));
+        }
     engine.layoutStyleChanged(); // (round 190us: Clip-launch plays on past the song's end, as Live; Pattern / Simple loop there, as FL)
     if (meterLawChanged) // (round 190mf: FL's meter law in Pattern, the straight axis in the other layouts)
         mixer.repaint();
@@ -8081,9 +8117,10 @@ void MainComponent::togglePluginPicker()
     targets.addEffect = [safe] (EffectSlot slot) {
         if (safe == nullptr)
             return;
-        if (! safe->mixer.addEffectToSelected (std::move (slot)))
+        auto cancelled = false; // (round 192a)
+        if (! safe->mixer.addEffectToSelected (std::move (slot), &cancelled))
             ui::notify ({ ui::Notice::Kind::problem, tr ("The selected insert has no free effect slot"), tr ("Remove an effect from it, or select another insert in the Mixer."), {}, {}, 0, "mixer.noFreeSlot" }); // (round 190qx: a notice)
-        else
+        else if (! cancelled)
         {
             safe->showPanel (Panel::mixer);
             // FL opens the new effect's window (round 171c, its "insert effect plugin")
@@ -11279,6 +11316,8 @@ void MainComponent::timerCallback()
         backupMidiMs = juce::Time::getMillisecondCounterHiRes();
     }
     const auto backupDueTicks = 30 * 60 * autosaveMinutes;
+    if (! engine.heldForExport() && takeBackupAfterSetUp()) // (round 192a: the last one has a plugin's settings from before)
+        autosaveTicks = juce::jmax (autosaveTicks, backupDueTicks);
     if (autosaveMinutes > 0 && ++autosaveTicks >= backupDueTicks
         && prefs::backupMayRun (engine.isRecording(), engine.getTransport().playing.load(),
                                 juce::Time::getMillisecondCounterHiRes() - backupMidiMs, backupWaitsForQuiet,
@@ -11370,9 +11409,26 @@ void MainComponent::timerCallback()
         }
     }
 
+    // round 192a: a plugin whose save gave nothing: the project keeps the settings known before. Said once per plugin, however
+    // often the project is saved: some plugins never manage it
+    if (const auto notices = pluginStateKeptNotices(); notices != stateKeptSeen)
+    {
+        stateKeptSeen = notices;
+        if (const auto names = takePluginStatesKept(); ! names.isEmpty())
+        {
+            ui::Notice n;
+            n.kind = ui::Notice::Kind::problem;
+            n.id = "plugin.stateKept";
+            n.text = tr ("Could not read the settings of: {0}", { names.joinIntoString (", ") });
+            n.detail = tr ("LYNX SHARE used the last settings it knew. Save the project again in a moment.");
+            n.holdMs = 60000;
+            ui::notify (std::move (n));
+        }
+    }
+
     // round 176a: a plugin in a separate process (Make bridged, or a 32-bit plugin in the 32-bit bridge) crashed or hung:
     // only that process went; the plugin is muted. Round 174a's prompt, logged like the other plugin crashes.
-    if (const auto deaths = pluginSandboxDeathCount(); deaths != sandboxDeathsSeen)
+    if (const auto deaths = pluginSandboxDeathCount(); deaths != sandboxDeathsSeen && ! bringBackCutOffPlugins (deaths))
     {
         const auto fresh = juce::jmax (1, deaths - sandboxDeathsSeen);
         sandboxDeathsSeen = deaths;
@@ -11389,11 +11445,12 @@ void MainComponent::timerCallback()
                 else if (! d.alone && all[(std::size_t) i].group == d.group)
                     ++instances;
             PluginHost::settingsFolder().getChildFile ("plugin-crashes.log").appendText (
-                juce::Time::getCurrentTime().toISO8601 (true) + "  " + d.plugin + "  " + (d.crashed ? "crashed" : "stopped responding")
+                juce::Time::getCurrentTime().toISO8601 (true) + "  " + d.plugin + "  " + (d.cutOff ? "connection lost" : d.crashed ? "crashed" : "stopped responding")
                 + (d.bits32 ? " (32-bit bridge)" : d.group.isNotEmpty() ? " (process group " + d.group + ")" : " (separate process)")
                 + (withIt.isEmpty() ? juce::String() : ", with " + withIt.joinIntoString (", ")) + "\n");
-            rememberPluginCrash (d.plugin); // (round 190wx: kept in a process of its own from now on)
-            announceSeparateProcessCrash (d.plugin, d.crashed, d.bits32, withIt, instances);
+            if (! d.cutOff) // (round 192a: nothing is wrong with that one)
+                rememberPluginCrash (d.plugin); // (round 190wx: kept in a process of its own from now on)
+            announceSeparateProcessCrash (d.plugin, d.crashed && ! d.cutOff, d.bits32, withIt, instances);
         }
     }
 
@@ -13061,6 +13118,43 @@ void MainComponent::announceEditorCrash (const juce::String& plugin)
         else if (result == 2 && offerSeparate)
             PluginWindows::alwaysRunSeparately (safe->engine, plugin); // (round 190gg: the same as the crash prompt's)
     });
+}
+
+// Round 192a: the plugins in separate processes that nothing is wrong with (only the connection to them broke) come back by
+// themselves, once, with the settings LYNX knows; a notice names them. True: there is nothing to ask the user, or not yet.
+bool MainComponent::bringBackCutOffPlugins (int deaths)
+{
+    const auto all = pluginSandboxDeaths();
+    const auto fresh = juce::jmin ((int) all.size(), juce::jmax (1, deaths - sandboxDeathsSeen));
+    if (! std::all_of (all.end() - fresh, all.end(), [] (const SandboxDeath& d) { return d.cutOff; }))
+        return false;
+    auto waits = false;
+    const auto which = engine.cutOffHostedPlugins (waits);
+    if (waits)
+        return true; // (an export stops for it and says so; asked again at the next look)
+    if ((int) which.size() < fresh)
+        return false; // (one that came back before, or is inside a Patcher: the user decides)
+    sandboxDeathsSeen = deaths;
+    juce::StringArray names;
+    for (auto it = all.end() - fresh; it != all.end(); ++it)
+        names.addIfNotAlreadyThere (it->plugin);
+    PluginHost::settingsFolder().getChildFile ("plugin-crashes.log").appendText (
+        juce::Time::getCurrentTime().toISO8601 (true) + "  " + names.joinIntoString (", ") + "  connection lost (separate process), started again\n");
+    if (PluginWindows::reload (engine, which) == (int) which.size()) // (else it said which one did not start)
+        ui::notify (broughtBackNotice (names.joinIntoString (", ")));
+    engine.noteBroughtBack (which);
+    return true;
+}
+
+ui::Notice MainComponent::broughtBackNotice (const juce::String& plugins)
+{
+    ui::Notice n;
+    n.kind = ui::Notice::Kind::problem;
+    n.id = "plugin.broughtBack";
+    n.text = tr ("The connection to {0} was lost. LYNX SHARE started it again.", { plugins });
+    n.detail = tr ("It has the settings from the last save or backup.");
+    n.holdMs = 60000;
+    return n;
 }
 
 // Round 190ao: "Reload" of a crash prompt: the plugins of that name that are down (the prompt only knows the name the

@@ -63,6 +63,11 @@ std::vector<PluginCrash> pluginCrashes();
 // a plugin no adapter holds is only reported) and the result is false. A plugin already switched off is not called
 // (false as well). UI thread. `what` names the call in the session's steps ("loading a preset").
 bool callPluginFromUi (juce::AudioPluginInstance& plugin, const char* what, const std::function<void()>& call);
+// Round 192a: the plugin's settings for a preset or the spare state, read so. `state` is what the plugin has now only with
+// `ok`: down = it crashed (or is switched off), notInTime = a separate process did not answer in time, nothing = its save
+// failed (a plugin that never had a state is taken at its word: ok). UI thread.
+enum class PluginStateRead { ok, down, notInTime, nothing };
+PluginStateRead readPluginStateFromUi (juce::AudioPluginInstance& plugin, const char* what, juce::MemoryBlock& state);
 // The plugin's adapter crashed (or a UI call crashed it): it must not be called any more. UI thread.
 bool pluginInstanceDown (const juce::AudioPluginInstance& plugin);
 // Round 190gg (B4; Linux / macOS): faults on hosted plugins' own threads (platform/CrashGuard.h, watchPluginModule) that
@@ -692,6 +697,12 @@ public:
     std::shared_ptr<Instrument> makeInstrument (const PluginRef& ref, double sampleRate, juce::String* error = nullptr);
     std::shared_ptr<Effect> makeEffect (const PluginRef& ref, double sampleRate, juce::String* error = nullptr);
 
+    // Round 192a: while plugins are made for an edit that can be taken back as a whole, the user may cancel one that waits for
+    // its turn in its group's process (PluginCreationWatch::line). It is then not made, nor is any after it, and that is no
+    // load failure. takeCancel ends the offer and says whether it was used. Message thread.
+    void offerCancel() noexcept { cancelOffered = true; cancelled = false; }
+    bool takeCancel() noexcept { cancelOffered = false; return std::exchange (cancelled, false); }
+
     static constexpr int maxBlockSize = 4096;
 
     // Opening a project (round 112): its hosted plugins are created one at a time before the rack is built, so a
@@ -737,6 +748,13 @@ private:
     std::unique_ptr<juce::AudioPluginInstance> instantiateOnce (const PluginRef& ref, double sampleRate, juce::String* error); // (preloaded or new)
     std::unique_ptr<juce::AudioPluginInstance> createInstance (const PluginRef& ref, double sampleRate, juce::String* error);
     static std::string preloadKey (const PluginRef& ref, double sampleRate);
+    bool cancelOffered = false, cancelled = false; // (offerCancel; message thread: a clip render on another thread is not part of it)
+    static bool isUiThread()
+    {
+        const auto* mm = juce::MessageManager::getInstanceWithoutCreating();
+        return mm != nullptr && mm->isThisTheMessageThread();
+    }
+    bool wasCancelled() const { return isUiThread() && cancelled; }
     struct Preloaded
     {
         std::unique_ptr<juce::AudioPluginInstance> instance;

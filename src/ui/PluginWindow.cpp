@@ -172,8 +172,8 @@ bool hasSpareState (juce::AudioPluginInstance& plugin)
 void storeSpareState (juce::AudioPluginInstance& plugin)
 {
     juce::MemoryBlock state;
-    if (! callPluginFromUi (plugin, "storing its spare state", [&] { plugin.getStateInformation (state); }) || pluginStateNotRead (plugin))
-        return; // (round 191p: not read in time: the spare state stays as it was, and the notice names the plugin)
+    if (readPluginStateFromUi (plugin, "storing its spare state", state) != PluginStateRead::ok)
+        return; // (rounds 191p, 192a: not read: the spare state stays as it was, and the notice names the plugin)
     sparestate::shared().store (&plugin, { (const std::uint8_t*) state.getData(), (const std::uint8_t*) state.getData() + state.getSize() });
     spareKeptFor()[&plugin] = plugin.getPluginDescription().createIdentifierString();
 }
@@ -181,7 +181,7 @@ void storeSpareState (juce::AudioPluginInstance& plugin)
 void flipSpareState (AudioEngine& engine, juce::AudioPluginInstance& plugin)
 {
     juce::MemoryBlock state;
-    if (! callPluginFromUi (plugin, "storing its spare state", [&] { plugin.getStateInformation (state); }) || pluginStateNotRead (plugin))
+    if (readPluginStateFromUi (plugin, "storing its spare state", state) != PluginStateRead::ok)
         return;
     if (const auto load = sparestate::shared().flip (&plugin, { (const std::uint8_t*) state.getData(),
                                                                 (const std::uint8_t*) state.getData() + state.getSize() }))
@@ -4433,6 +4433,9 @@ juce::PopupMenu pluginProcessingMenu (AudioEngine& engine, const PluginRef& curr
             // this instance follows at once (a changed option re-creates it); others when their project opens
             engine.editSong ([find, on = ! always] (Song& song) { if (auto* ref = find (song)) ref->separateProcess = on; });
         });
+        // round 192a: it runs separately because it crashed or stopped responding here before (the LYNX extra): forgotten here
+        if (! always && pluginsRememberedAsCrashed().contains (name.trim(), true))
+            menu.addItem (tr ("Forget that {0} crashed (from its next load it runs inside LYNX SHARE)", { name }), [name] { forgetPluginCrash (name); });
     }
     // FL's "Allow threaded processing" (on by default): off keeps this plugin on the audio thread itself, for plugins
     // that misbehave when called from several threads. Nothing is re-created.

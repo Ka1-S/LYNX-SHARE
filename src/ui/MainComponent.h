@@ -59,6 +59,10 @@
 namespace lynx
 {
 class GamepadInput;
+namespace ui
+{
+struct Notice; // (ui/Notices.h)
+}
 struct SaveProjectRequest; // ui/SaveProjectDialog.h (round 190ue)
 struct SettingsHooks; // (ui/SettingsPages.h)
 namespace folderwatch
@@ -681,6 +685,7 @@ private:
     int scansSeen = 0; // background plugin scans already announced in the hint bar
     int pluginCrashesSeen = 0; // hosted plugins that crashed (engine/PluginHost.h) and were already announced
     int editorCrashesSeen = 0; // faults in plugin editor windows (ui/PluginWindow.h, issue #32) already announced
+    int stateKeptSeen = 0;     // round 192a: plugins whose save gave nothing (engine/PluginSandbox.h)
     int stateNoticesSeen = 0;  // round 191p: plugins whose settings could not be read in time (engine/PluginSandbox.h)
     juce::StringArray capturePluginStatesForSave();
     void tellStatesNotSaved (const juce::StringArray& plugins, std::function<void()> afterSaved);
@@ -688,6 +693,10 @@ private:
     void announceEditorCrash (const juce::String& plugin);
     void announceSeparateProcessCrash (const juce::String& plugin, bool crashed, bool bits32, const juce::StringArray& withIt = {}, int instances = 1);
     void reloadCrashedPlugins (const juce::String& plugin); // round 190ao: a crash prompt's "Reload"
+    bool bringBackCutOffPlugins (int deaths);               // round 192a
+public:
+    static ui::Notice broughtBackNotice (const juce::String& plugins); // (its notice; and for --stabilityshot)
+private:
     void showHelp();
     void closeUnfocusedWindows();
     void closeHelp();

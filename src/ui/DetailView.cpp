@@ -892,7 +892,8 @@ public:
                 const auto channel = cards[(std::size_t) hit.card].index;
                 if (c->instrument != InstrumentKind::audioClip && c->instrument != InstrumentKind::controller)
                 {
-                    engine.editSong ([channel, gen = std::move (*c)] (Song& song) mutable { replaceGenerator (song, channel, std::move (gen)); });
+                    // (round 192a: cancelled while the plugin waited for its turn: the channel keeps its instrument)
+                    std::ignore = engine.editSongOrCancel ([channel, gen = std::move (*c)] (Song& song) mutable { replaceGenerator (song, channel, std::move (gen)); });
                     refresh();
                 }
                 return;

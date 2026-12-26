@@ -49,9 +49,19 @@ $cases = @(
     @{ Name = 'vst2-32-bridge'; Args = @('--vst2test', (Join-Path $Fixtures 'LYNX Test Synth 32.dll'), '{r}') }
     # round 191p: a plugin that is slow (its settings saved or loaded in 12 s, one block of 0.3 to 13 s, a load past 30 s) in
     # its own process and in a shared one: it is not given up on, no old settings are saved in silence, a hang and a crash are
-    # still noticed; and the notes a tempo change must not cut (C runs with shorter limits, then once with the app's own)
+    # still noticed; and the notes a tempo change must not cut (C runs with shorter limits, then once with the app's own).
+    # Round 192a, H: a process LYNX is done with ends, whatever its plugin does; I: up to 20 plugins in one process; J: a plugin
+    # set up again (an export's start and end, another sample rate) on its process's message thread; K: the values shown after a load; L: Cancel while a new plugin waits for its turn in its group's process;
+    # M: a process of another version; N: a hosted plugin when another project opens over it, and with Revert
     @{ Name = 'slow-plugin'; Args = @('--slowhost191ptest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'A,C,D,G') }
+    @{ Name = 'plugin-process'; Args = @('--slowhost191ptest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'H,I,J,K,L,M,N'); Env = @{ LYNX_TEST_SYNTH_VST3 = $synthVst3 } }
     @{ Name = 'held-notes'; Args = @('--slowhost191ptest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'B512') }
+    # round 192a: no plugin may be lost on a busy PC (another program, LYNX's own threads, a project that needs too much), nor when
+    # LYNX is stopped for 15 s; one log per process. Then a report: the blocks dropped with the old wait and with the deadline
+    @{ Name = 'busy-pc'; Args = @('--busyhost192atest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap')); Env = @{ LYNX_SANDBOX_LOG = (Join-Path $Out 'busy-pc.log') } }
+    @{ Name = 'live-waits'; Args = @('--busyhost192atest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'deadline') }
+    # the connection to a plugin's process: LYNX or the process stopped for a while, a connection that breaks
+    @{ Name = 'connection'; Args = @('--slowhost191ptest', '{r}', (Join-Path $Fixtures 'LYNX Test Slow.clap'), 'Q') }
     # round 191d (NOTES-SWEEP C12, QUALITY-SCORECARD gap: issue #450's class): a VST2 with 8 programs, each program set
     # between blocks while a note plays, then programs changed on the message thread while an audio thread plays. The report
     # is --hostlifecycle's JSON: every listed case must say "pass" (a skip = the fixture lost its programs = a failure)

@@ -117,9 +117,9 @@ bool samePluginProcessing (const PluginRef& a, const PluginRef& b) noexcept
 // A hosted plugin's settings live in its running instance: the song only holds what was saved, and the instance is
 // given that once, when it is created. So the running instance stays with its own channel / slot whatever the song
 // says (an edit, an undo back to an older save: the instance tag is the same), but a channel / slot that merely sits
-// where another one was (another project opened over this one, a session joined, a channel replaced) keeps the
-// plugin running there only when it was saved with the same settings. Without this, a project opened over one with
-// the same plugin in the same place played, and then saved, the first project's settings (round 190az).
+// where another one was (a channel replaced) keeps the plugin running there only when it was saved with the same settings.
+// Another project (AudioEngine::setSong) never comes here with an old instance: it starts its own (round 192a; rounds 190az
+// to 191o it kept one that was saved with the same settings, with the knobs moved since).
 template <typename T>
 bool sameHostedPlugin (const T& before, const T& now) noexcept
 {
@@ -1092,6 +1092,7 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
         static std::atomic<std::uint64_t> serials { 1 };
         state->serial = serials.fetch_add (1, std::memory_order_relaxed);
         state->builtFrom = previous != nullptr ? previous->serial : 0;
+        state->project = previous != nullptr ? previous->project : 0;
         state->playlistMutes = playlistMuteSignature (song); // (issue #446, round 190wc)
         state->channelFrom.assign (channelOrigin.begin(), channelOrigin.end());
         for (std::size_t c = 0; c < channelOrigin.size(); ++c)
@@ -4218,13 +4219,13 @@ void RackRenderer::clearOverriddenValues() noexcept
 }
 
 // Round 190gh (B7): where the song is for its automation and tempo: within the song (the transport wraps at its end),
-// except while it plays on past its end (a real-time bounce, a linear recording: liveInput's linearSong), where the
+// except while it plays on past its end (a real-time bounce, a linear recording: PlayFlags::linear), where the
 // values hold as the song ended them — as an export's tail does — instead of starting over from the song's start.
 namespace
 {
-double linearSongTick (const LiveInput* liveInput, double startTick, double length) noexcept
+double linearSongTick (bool linear, double startTick, double length) noexcept
 {
-    if (liveInput != nullptr && liveInput->linearSong.load (std::memory_order_relaxed))
+    if (linear)
         return std::max (0.0, startTick);
     return std::fmod (std::max (0.0, startTick), length);
 }
@@ -4293,7 +4294,7 @@ void RackRenderer::updateAutomation (const RackState& state, double startTick) n
         else
         {
             const auto length = (double) std::max<std::int64_t> (1, state.schedule.songLength);
-            const auto tick = linearSongTick (liveInput, startTick, length);
+            const auto tick = linearSongTick (playFlags.linear, startTick, length);
 
             // inside a clip of the pattern: its events; after one: the value it ended with; before the first:
             // no value (the target's own). Depends only on the position, like automation clips.
@@ -4387,7 +4388,7 @@ void RackRenderer::updateAutomation (const RackState& state, double startTick) n
     }
 
     const auto length = (double) std::max<std::int64_t> (1, state.schedule.songLength);
-    const auto tick = linearSongTick (liveInput, startTick, length);
+    const auto tick = linearSongTick (playFlags.linear, startTick, length);
     // round 190tk (FL's automation timing, prototype): the FL tick this piece is in; the clip that plays at its start is
     // read at its end, and the value holds for the whole tick (process() cuts the pieces at FL's ticks)
     auto selectTick = tick, evalTick = -1.0;
@@ -4493,7 +4494,7 @@ void RackRenderer::planSubPoints (const RackState& state, std::int64_t pos, int 
     {
         const auto at = (int) (g - pos);
         const auto startTick = base + (double) (done + at) * tps; // (the old law's piece there started at this tick)
-        const auto tick = linearSongTick (liveInput, startTick + 1.0e-6, length);
+        const auto tick = linearSongTick (playFlags.linear, startTick + 1.0e-6, length);
         auto* v = subValues.data() + (std::size_t) (subCount + 1) * RackState::maxAutomations; // (row 0: the piece's own)
         for (const auto a : state.splitSlots)
         {
@@ -4896,7 +4897,7 @@ void RackRenderer::queueTimedPluginParams (const RackState& state, double startT
         }
 
         const auto valueAt = [&] (int sample) noexcept {
-            const auto tick = linearSongTick (liveInput, startTick + sample * tps + 1.0e-6, length);
+            const auto tick = linearSongTick (playFlags.linear, startTick + sample * tps + 1.0e-6, length);
             if (lane != nullptr)
                 return song.automations[(std::size_t) a].valueAt (tick);
             const auto v = automationValueAt (state, a, std::max (0.0, tick - lagTicks));
@@ -7247,7 +7248,7 @@ void RackRenderer::planTempoSegments (const RackState& state, double startTick, 
     const auto length = (double) std::max<std::int64_t> (1, state.schedule.songLength);
     const TempoClipsView clips { &state.song.playlist.vec(), &state.tempoClipIndex };
     const auto tempoAtTick = [&] (double t) {
-        const auto x = songMode ? linearSongTick (liveInput, t, length) : std::max (0.0, t);
+        const auto x = songMode ? linearSongTick (playFlags.linear, t, length) : std::max (0.0, t);
         return (songMode && ! state.tempoClipIndex.empty() ? tempomap::tempoAtIn (state.song, clips, x) : tempomap::tempoAt (state.song, x)) * playSpeed;
     };
     auto j = std::floor (startTick / T + 1.0e-9); // (the FL tick the block starts in)
@@ -7291,6 +7292,8 @@ void RackRenderer::process (const RackState* state,
     const ScopedHostTimeline timelineScope (ownTimeline); // (round 190gq: a renderer ahead of the song has its own play head)
     const UnitTimer timer (countsAudio && profiling.load (std::memory_order_relaxed), units->processNs);
     times->processCalls.store (++processCount, std::memory_order_relaxed); // (round 190zk: the slots' sleep marks)
+    if (! playFlagsGiven) // (round 192a: once, before anything uses them)
+        playFlags = liveInput != nullptr ? liveInput->playFlags() : LiveInput::PlayFlags {};
     if (countsAudio && profiling.load (std::memory_order_relaxed))
         units->processedSamples.fetch_add ((std::uint64_t) std::max (0, numSamples), std::memory_order_relaxed);
     std::memset (left, 0, sizeof (float) * (std::size_t) numSamples);
@@ -7345,8 +7348,14 @@ void RackRenderer::process (const RackState* state,
         }
     }
 
+    // round 192a: another project was opened: nothing the renderer keeps of the last one's channels, inserts, slots and
+    // automations goes on (its insert EQs' filters, level glides, held notes, automated values)
+    const auto anotherProject = state != lastState && lastState != nullptr && state->project != lastProject;
+    if (anotherProject)
+        for (auto& slot : automationValues.v)
+            slot.fill (std::numeric_limits<float>::quiet_NaN());
     // channels inserted, removed or moved (round 168s): their held keys and voice order go with them
-    if (state != lastState && lastState != nullptr && state->builtFrom == lastSerial && state->channelsMoved
+    if (state != lastState && lastState != nullptr && (anotherProject || (state->builtFrom == lastSerial && state->channelsMoved))
         && voiceOrderScratch.size() == (std::size_t) maxChannels && heldScratch.size() == (std::size_t) maxChannels)
     {
         for (std::size_t c = 0; c < (std::size_t) maxChannels; ++c)
@@ -7358,18 +7367,21 @@ void RackRenderer::process (const RackState* state,
         }
         for (std::size_t c = 0; c < (std::size_t) maxChannels; ++c)
         {
-            const auto from = c < state->channelFrom.size() ? state->channelFrom[c] : -1;
+            const auto from = ! anotherProject && c < state->channelFrom.size() ? state->channelFrom[c] : -1;
             voiceOrders[c] = from >= 0 && from < maxChannels ? voiceOrderScratch[(std::size_t) from] : VoiceOrder {};
             heldNotes[c] = from >= 0 && from < maxChannels ? heldScratch[(std::size_t) from] : NoteMask {};
             if (c < polyLayers.size() && c < polyScratch.size()) // (round 168l's mono / porta layers move too)
                 polyLayers[c] = from >= 0 && (std::size_t) from < polyScratch.size() ? polyScratch[(std::size_t) from] : channelpoly::Layer {};
         }
-        scheduledNotes->moveChannels (state->channelFrom); // (round 169d)
-        moveChannelState (*state); // (round 190zq: the rest of each channel's state; before: a slide in progress stopped)
+        if (anotherProject)
+            scheduledNotes->clear();
+        else
+            scheduledNotes->moveChannels (state->channelFrom); // (round 169d)
+        moveChannelState (*state, anotherProject); // (round 190zq: the rest of each channel's state; before: a slide in progress stopped)
     }
     // round 190zk (audit M-pdcReplan 31f7b4, issue #427): inserts or slots put in, removed or moved: their state goes with them
-    if (state != lastState && lastState != nullptr && state->builtFrom == lastSerial && state->tracksMoved)
-        moveTracks (*state);
+    if (anotherProject || (state != lastState && lastState != nullptr && state->builtFrom == lastSerial && state->tracksMoved))
+        moveTracks (*state, anotherProject);
     // issue #493 (round 190xm, core/ClipFollow.h): the Playlist's audio clips were cut, trimmed, deleted or moved in the
     // list: the voices of this renderer's channels take their clips' keys now (a gone clip's voice ends here)
     if (state != lastState && lastState != nullptr && state->clipStep != nullptr && clipfollow::enabled().load (std::memory_order_relaxed))
@@ -7421,6 +7433,7 @@ void RackRenderer::process (const RackState* state,
     lastState = state; // so prepare() knows which instruments to reconfigure
     lastChannelCount = state->song.channels.size();
     lastSerial = state->serial;
+    lastProject = state->project;
 
     // Stopping, or jumping to another position (seek/rewind), releases held notes:
     // their "off" events will no longer happen.
@@ -7513,7 +7526,7 @@ void RackRenderer::process (const RackState* state,
         const auto length = (double) std::max<std::int64_t> (1, state->schedule.songLength);
         // round 190xz (audit P8): over the snapshot's tempo clips only (tempomap::tempoAtIn over tempomap::tempoClips is
         // tempoAt); tempoAt read every playlist clip at every block: ~10,000 instructions a block in Thief (1,495 clips)
-        const auto at = songMode ? linearSongTick (liveInput, startTick, length) : std::max (0.0, startTick);
+        const auto at = songMode ? linearSongTick (playFlags.linear, startTick, length) : std::max (0.0, startTick);
         ownBpm = songMode ? tempomap::tempoAtIn (state->song, TempoClipsView { &state->song.playlist.vec(), &state->tempoClipIndex }, at)
                           : tempomap::tempoAt (state->song, at);
     }
@@ -7577,6 +7590,13 @@ void RackRenderer::process (const RackState* state,
                         for (auto& effect : state->effects[t])
                             if (effect != nullptr)
                                 effect->transportReset(); // native effects: reset(); plugins: their wrapper's reset option
+                continue;
+            }
+            if (e.type == NoteEvent::Type::choke && e.channel == cleanStartChannel) // (round 192a)
+            {
+                if (e.velocity != cleanStartAsk)
+                    cleanStart (*state, e.velocity == cleanStartEmpty);
+                cleanKey = e.key;
                 continue;
             }
             if (e.type == NoteEvent::Type::choke && e.channel < 0) // panic: every channel stops sounding
@@ -7945,6 +7965,11 @@ void RackRenderer::process (const RackState* state,
     // (n × its ticks per sample) lands where the block's last stretch ended
     if (tempoSegs > 0)
         bpm = (tempoEndTick - startTick) / (double) numSamples * 60.0 * sampleRate / (double) ppq;
+    if (cleanKey != 0) [[unlikely]] // (round 192a)
+    {
+        publishOwnSounding (*state);
+        cleanDone.store (std::exchange (cleanKey, 0), std::memory_order_release);
+    }
     publishSoundingKeys ((int) state->song.channels.size());
 
     if (timing)
@@ -8144,6 +8169,99 @@ void RackRenderer::publishEffectMeters (const RackState& state) noexcept
     }
 }
 
+namespace
+{
+// Round 192a: LYNX's own instruments that make sound by themselves. Not hosted plugins (ARA and a Patcher that holds one too:
+// its nodes are cut, its plugins get Stop sound), nor the kinds that only send notes, values or MIDI, or follow the transport
+bool ownSound (const ChannelDef& channel) noexcept
+{
+    switch (channel.instrument)
+    {
+        case InstrumentKind::plugin: case InstrumentKind::controller: case InstrumentKind::wasp: case InstrumentKind::fruitydance:
+        case InstrumentKind::midiOut: case InstrumentKind::layer: case InstrumentKind::dashboard: case InstrumentKind::voltage:
+        case InstrumentKind::vfx: case InstrumentKind::videoplayer:
+            return false;
+        case InstrumentKind::patcher:
+            return ! hostsPlugins (channel.patcher);
+        case InstrumentKind::audioClip:
+            return ! channel.ara.active();
+        default:
+            return true;
+    }
+}
+} // namespace
+
+void RackRenderer::cleanStart (const RackState& state, bool empty) noexcept
+{
+    const auto& song = state.song;
+    for (std::size_t c = 0; c < state.instruments.size() && c < song.channels.size() && c < (std::size_t) maxChannels; ++c)
+    {
+        if (foreignChannel ((int) c))
+            continue;
+        if (empty)
+        {
+            if (c < state.arpeggiators.size() && state.arpeggiators[c] != nullptr)
+                state.arpeggiators[c]->reset();
+            if (c < state.echoes.size() && state.echoes[c] != nullptr)
+                state.echoes[c]->reset();
+            continue;
+        }
+        if (state.instruments[c] == nullptr || song.channels[c].instrument == InstrumentKind::plugin)
+            continue;
+        state.instruments[c]->cut();
+        heldNotes[c] = {};
+        voiceOrders[c].clear();
+    }
+    if (! empty)
+        return;
+    for (std::size_t t = 0; t < state.effects.size() && t < song.mixer.size(); ++t)
+    {
+        if (foreignTrack ((int) t))
+            continue;
+        const auto& slots = song.mixer[t].effects;
+        for (std::size_t s = 0; s < state.effects[t].size(); ++s)
+            if (auto& effect = state.effects[t][s]; effect != nullptr && (s >= slots.size() || slots[s].kind != EffectKind::plugin))
+                effect->transportReset();
+        if (t < trackEqs.size())
+            for (auto& band : trackEqs[t].bands)
+                band.reset();
+    }
+    const auto clear = [] (const std::shared_ptr<DelayLine>& line) {
+        if (line != nullptr)
+            line->clear();
+    };
+    for (const auto& line : state.channelDelays)
+        clear (line);
+    for (const auto& track : state.sendDelays)
+        for (const auto& line : track)
+            clear (line);
+    for (const auto& track : state.sideLines)
+        for (const auto& slot : track)
+            for (const auto& side : slot)
+                if (side != nullptr)
+                    clear (side->delay);
+    for (const auto& stage : state.chainBlends)
+        if (stage != nullptr)
+            clear (stage->delay);
+    for (const auto& route : state.hwRoutes)
+        clear (route.delay);
+    for (const auto& stage : state.deltaStages)
+        if (stage != nullptr)
+            clear (stage->delay);
+    for (const auto& line : state.bedDelays)
+        clear (line);
+}
+
+void RackRenderer::publishOwnSounding (const RackState& state) noexcept
+{
+    ChannelMask m {};
+    for (std::size_t c = 0; c < state.instruments.size() && c < state.song.channels.size() && c < (std::size_t) maxChannels; ++c)
+        if (state.instruments[c] != nullptr && ! foreignChannel ((int) c) && ownSound (state.song.channels[c]) && ! state.instruments[c]->idle())
+            m[c / 64] |= std::uint64_t { 1 } << (c % 64);
+    for (std::size_t w = 0; w < m.size(); ++w)
+        cleanSounding[w].store (m[w], std::memory_order_relaxed);
+}
+
 void RackRenderer::publishSoundingKeys (int channels) noexcept
 {
     channels = std::clamp (channels, 0, maxChannels);
@@ -8202,7 +8320,7 @@ void RackRenderer::followClipsNow (const RackState& state, double startTick, dou
                 return -1;
         return x.state->instruments[(std::size_t) channel]->clipKeySounding (key);
     };
-    const auto wrap = liveInput == nullptr || ! liveInput->linearSong.load (std::memory_order_relaxed);
+    const auto wrap = ! playFlags.linear;
     if (followClipsAt (state.song, startTick, tps, events, state.schedule.songLength, wrap, sounding, &context) > 0)
         events.sortByOffset();
 }
@@ -8621,8 +8739,8 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
         if (liveInput != nullptr && song.mode == PlayMode::song)
         {
             run.live = true;
-            run.noLoopRegion = liveInput->noLoopRegion.load (std::memory_order_relaxed);
-            run.runsOn = liveInput->linearSong.load (std::memory_order_relaxed) || (! song.loopPlays() && ! songwrap::arranged (song));
+            run.noLoopRegion = playFlags.throughRegion;
+            run.runsOn = playFlags.linear || (! song.loopPlays() && ! songwrap::arranged (song));
         }
         const auto position = hostPositionTick (song, startTick, state.schedule.songLength, run);
         // (issue #356: the position went back since this renderer's playback started, a wrap; HostTimeline::tickLate. Not
@@ -8674,7 +8792,7 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
     {
         launchersRunning = true;
         const auto tps = ticksPerSample (bpm, sampleRate);
-        const auto wrap = liveInput == nullptr || ! liveInput->linearSong.load (std::memory_order_relaxed);
+        const auto wrap = ! playFlags.linear;
         if (state.clipLauncher != nullptr)
         {
             if (runningLauncher == nullptr)
@@ -8722,7 +8840,7 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
     {
         if (songPlaying)
         {
-            const auto wrap = liveInput == nullptr || ! liveInput->linearSong.load (std::memory_order_relaxed);
+            const auto wrap = ! playFlags.linear;
             scheduleSong (song, startTick, numSamples, ticksPerSample (bpm, sampleRate), events, resumeAudio, &state.schedule, wrap, chaseNotes, fill);
             if (resumeRestretched && ! resumeAudio) // (round 190un: a channel built anew from its new stretch while its clips play)
                 scheduleResumedAudio (song, state.restretched, startTick, numSamples, ticksPerSample (bpm, sampleRate), events, &state.schedule, wrap);
@@ -8755,7 +8873,7 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
         const auto& pattern = song.patterns[(std::size_t) patternIndex];
         schedulePatternLoop (pattern, pattern.effectiveLength (song.meter()), startTick, numSamples,
                              ticksPerSample (bpm, sampleRate), events, scheduledSwing (song.swing, song.swingEighths), &song.channels.vec(), chaseNotes,
-                             liveInput != nullptr ? liveInput->patternOrigin.load (std::memory_order_relaxed) : -1.0, song.chanceSeed, fill);
+                             playFlags.patternOrigin, song.chanceSeed, fill);
     }
 
     // issue #493 (round 190xm): after an edit of the Playlist's audio clips, the clips in progress no voice plays go on
@@ -9771,6 +9889,7 @@ void copyTimeline (const HostTimeline& from, HostTimeline& to) noexcept
     to.wrapAt.store (from.wrapAt.load (r), r);
     to.wrapTo.store (from.wrapTo.load (r), r);
     to.passedWrap.store (from.passedWrap.load (r), r);
+    to.dueNs.store (from.dueNs.load (r), r);
     to.chunk.store (from.chunk.load (r), r);
 }
 } // namespace
@@ -11188,6 +11307,7 @@ void RackRenderer::adoptGlobals (const RackRenderer& from) noexcept
     lastState = from.lastState;
     lastChannelCount = from.lastChannelCount;
     lastSerial = from.lastSerial;
+    lastProject = from.lastProject;
     automationValues = from.automationValues;
     automatedBend = from.automatedBend;
     automatedBendReset = from.automatedBendReset;
@@ -11297,14 +11417,14 @@ void RackRenderer::adoptUnits (const RackRenderer& from, const char* channels, c
 // renderer keeps by number goes with its channel; a new channel starts as prepare() leaves one. Before, a channel put in
 // before others left every later channel another one's automated bend, layer turn / picks, slide, struck-note values
 // (the modulators' Key / Velocity) and PDC zero run (perfbench big200 --editswap N:channel changed the output).
-void RackRenderer::moveChannelState (const RackState& state) noexcept
+void RackRenderer::moveChannelState (const RackState& state, bool anotherProject) noexcept
 {
     auto* m = channelMoveScratch.get();
     if (m == nullptr || m->layerPick.size() != layerPick.size())
         return;
     const auto& from = state.channelFrom;
     const auto origin = [&] (std::size_t c) -> std::size_t {
-        const auto f = c < from.size() ? from[c] : -1;
+        const auto f = ! anotherProject && c < from.size() ? from[c] : -1;
         return f >= 0 && f < maxChannels ? (std::size_t) f : std::numeric_limits<std::size_t>::max();
     };
     // (the channels either snapshot has: the rest hold their prepare() state on both sides)
@@ -11386,7 +11506,7 @@ void RackRenderer::moveChannelState (const RackState& state) noexcept
         channelProps[c].store (m->propsNew[c], std::memory_order_release);
 }
 
-void RackRenderer::moveTracks (const RackState& state) noexcept
+void RackRenderer::moveTracks (const RackState& state, bool anotherProject) noexcept
 {
     auto* m = moveScratch.get();
     if (m == nullptr || m->eqs.size() != trackEqs.size() || m->smart.size() != smartDisable.size() || m->fades.size() != slotFades.size()
@@ -11407,7 +11527,7 @@ void RackRenderer::moveTracks (const RackState& state) noexcept
     const auto nan = std::numeric_limits<float>::quiet_NaN();
     for (std::size_t t = 0; t < (std::size_t) maxMixerTracks; ++t)
     {
-        const auto from = t < state.trackFrom.size() ? state.trackFrom[t] : -1;
+        const auto from = ! anotherProject && t < state.trackFrom.size() ? state.trackFrom[t] : -1;
         const auto was = from >= 0 && from < maxMixerTracks ? (std::size_t) from : std::numeric_limits<std::size_t>::max();
         const auto kept = was < (std::size_t) maxMixerTracks;
         lastTrackGain[t] = kept ? m->trackGain[was] : none;
@@ -11419,7 +11539,7 @@ void RackRenderer::moveTracks (const RackState& state) noexcept
         for (std::size_t s = 0; s < (std::size_t) maxEffectSlots; ++s)
         {
             const auto key = t * (std::size_t) maxEffectSlots + s;
-            const auto slot = t < state.slotFrom.size() && s < state.slotFrom[t].size() ? state.slotFrom[t][s] : std::pair { -1, -1 };
+            const auto slot = ! anotherProject && t < state.slotFrom.size() && s < state.slotFrom[t].size() ? state.slotFrom[t][s] : std::pair { -1, -1 };
             const auto old = slot.first >= 0 && slot.first < maxMixerTracks && slot.second >= 0 && slot.second < maxEffectSlots
                                  ? (std::size_t) slot.first * (std::size_t) maxEffectSlots + (std::size_t) slot.second
                                  : std::numeric_limits<std::size_t>::max();
