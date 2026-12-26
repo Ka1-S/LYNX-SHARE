@@ -16015,7 +16015,7 @@ countries: pl
 "Its audio file was not found." = "Nie znaleziono pliku audio."
 "It plays backwards. Turn Reverse off to align it." = "Gra od tyłu. Wyłącz Odwróć, aby go wyrównać."
 "Its notes were edited. Aligning would lose those edits." = "Jego nuty były edytowane. Wyrównanie usunęłoby te zmiany."
-"An ARA plugin edits it and sets its timing." = "Edytuje go wtyczka ARA i to ona ustala jego czas."
+"An ARA plugin edits it and sets its timing." = "Edytuje go plugin ARA i to on ustala jego czas."
 "Its precomputed effects cut the file. Save it as a new audio file first." = "Efekty obliczane z góry skracają plik. Najpierw zapisz go jako nowy plik audio."
 "It plays too fast or too slow to keep its pitch." = "Gra zbyt szybko lub zbyt wolno, by zachować wysokość dźwięku."
 "Stays as it is." = "Zostaje bez zmian."

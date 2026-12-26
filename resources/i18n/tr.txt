@@ -16015,7 +16015,7 @@ countries: tr
 "Its audio file was not found." = "Ses dosyası bulunamadı."
 "It plays backwards. Turn Reverse off to align it." = "Tersten çalıyor. Hizalamak için Ters'i kapat."
 "Its notes were edited. Aligning would lose those edits." = "Notaları düzenlenmiş. Hizalama bu düzenlemeleri siler."
-"An ARA plugin edits it and sets its timing." = "Bir ARA eklentisi onu düzenliyor ve zamanlamasını belirliyor."
+"An ARA plugin edits it and sets its timing." = "Bir ARA plugin'i onu düzenliyor ve zamanlamasını belirliyor."
 "Its precomputed effects cut the file. Save it as a new audio file first." = "Önceden hesaplanan efektler dosyayı kesiyor. Önce yeni bir ses dosyası olarak kaydet."
 "It plays too fast or too slow to keep its pitch." = "Perdesini koruyamayacak kadar hızlı ya da yavaş çalıyor."
 "Stays as it is." = "Olduğu gibi kalır."
