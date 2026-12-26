@@ -740,8 +740,24 @@ QuickTipWindow::~QuickTipWindow()
     setLookAndFeel (nullptr);
 }
 
+void QuickTipWindow::showHeld (const juce::String& text)
+{
+    if (text == held)
+        return;
+    held = text;
+    if (held.isEmpty())
+    {
+        hideTip();
+        return;
+    }
+    look->target = {}; // (under the pointer, not under a control)
+    displayTip (juce::Desktop::getInstance().getMainMouseSource().getScreenPosition().roundToInt(), held);
+}
+
 juce::String QuickTipWindow::getTipFor (juce::Component& c)
 {
+    if (held.isNotEmpty())
+        return {};
     if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown() || c.isCurrentlyBlockedByAnotherModalComponent())
         return {};
     // issue #541 (round 191ab): no bubble once LYNX has left the front (it stayed over the other app while the pointer rested on

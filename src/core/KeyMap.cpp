@@ -220,6 +220,9 @@ std::vector<Action> makeActions()
         { "edit.history", TR_NOOP ("Undo history"), Context::global, { chord ('H', ctrl | alt) } },
         { "tools.stopSound", TR_NOOP ("Stop sound (all notes off)"), Context::global, { chord ('H', ctrl) } },
         { "help.shortcuts", TR_NOOP ("Shortcut sheet (press again to close)"), Context::global, { chord (f1) } },
+        // issue #296 (round 192e, LYNX extra): while it is held, the whole hint of the control under the mouse. Not a lone Alt or
+        // Shift (they change drags and snapping, and Windows' menus take Alt); FL has no Shift+F1 (F1 and Alt+F1 only)
+        { "help.fullHint", TR_NOOP ("Hold to read the full hint of the control under the mouse"), Context::global, { chord (f1, shift) } },
         // #228 (round 190nq, LYNX extra): the action search. "?" opens it wherever the Clip-launch Info View (Live's "?")
         // doesn't use the key (MainComponent::keyPressed); no other key until the user gives it one
         { "help.searchActions", TR_NOOP ("Search every LYNX action and run it"), Context::global, {} },

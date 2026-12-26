@@ -1442,6 +1442,12 @@ private:
     juce::String simpleNameFor, simpleNameFitted;
     int simpleNameFitWidth = -1;
     std::unique_ptr<ui::QuickTipWindow> quickTips; // the tool names under the mouse (ui/HintBar.h)
+    // issue #296 (round 192e): the held full hint: the key that holds it (0: not started by a key), and until when it stays then
+    ui::Hint hintUnderMouse();
+    void startHeldHint();
+    bool hintHeld = false;
+    int pressedKey = 0, hintKey = 0;
+    double hintUntilMs = 0.0;
     void setQuickTips();
     void showLanguageChoice (const juce::String& id);
 

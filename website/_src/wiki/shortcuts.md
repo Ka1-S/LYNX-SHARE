@@ -90,6 +90,7 @@ Some of these keys do something else inside an editor that has focus. In the Pia
 | `Alt+F7` | Touch keyboard |
 | `Ctrl+F5` | Tempo tapper |
 | `F1` | Shortcut sheet |
+| `Shift+F1` | Hold it to read the full hint of the control under the mouse. Letting go changes nothing |
 
 ## Clip View and Device View
 

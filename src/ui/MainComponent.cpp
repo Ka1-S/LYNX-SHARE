@@ -3444,6 +3444,7 @@ std::function<void()> MainComponent::exitForCheck;
 bool MainComponent::keyPressed (const juce::KeyPress& key)
 {
     workInput.lastMs = juce::Time::getMillisecondCounterHiRes(); // (issue #498: a key is work too)
+    pressedKey = key.getKeyCode(); // (issue #296)
     if (keySeenForCheck != nullptr) // (round 190sj: --keyroute190sjtest reports the keys that arrive)
         keySeenForCheck (key);
     // issue #378 (round 190uk): a key the system keeps (core/OsKeys.h: Windows' Alt+Space, GNOME's Alt+F7, macOS's ⌘H...)
@@ -4718,6 +4719,8 @@ bool MainComponent::runAction (const std::string& id)
     else if (id.rfind ("tools.", 0) == 0 && playlist.runClipTool (id)) // round 190wr: the audio clip menu's smart tools
     {
     }
+    else if (is ("help.fullHint")) // issue #296 (round 192e)
+        startHeldHint();
     else if (is ("help.shortcuts"))
     {
         if (helpWindow != nullptr) // F1 again closes the sheet (issue #23)
@@ -4753,8 +4756,53 @@ bool MainComponent::runAction (const std::string& id)
 }
 
 // --- issue #296 (round 192e): the full hint while a shortcut is held ----------------------------------------------------
-void MainComponent::updateHeldHint() {}
-juce::String MainComponent::heldHintForCheck() const { return {}; }
+ui::Hint MainComponent::hintUnderMouse()
+{
+    if (hoveredHintForCheck)
+        return hoveredHintForCheck();
+    const auto source = juce::Desktop::getInstance().getMainMouseSource();
+    auto* under = source.getComponentUnderMouse();
+    if (under == nullptr)
+        return {};
+    return under == &hintBar ? hintBar.hintToKeep() : ui::hintFor (under, under->getLocalPoint (nullptr, source.getScreenPosition()).roundToInt());
+}
+
+void MainComponent::startHeldHint()
+{
+    if (hintHeld && (hintKey != 0)) // (the key repeats)
+        return;
+    // run from a pin, a menu or the action search: no key to let go, so it stays a moment
+    const auto down = pressedKey != 0 && (keyDownForCheck ? keyDownForCheck (pressedKey) : keyDownNow (pressedKey));
+    hintKey = down ? pressedKey : 0;
+    hintUntilMs = juce::Time::getMillisecondCounterHiRes() + 4000.0;
+    hintHeld = true;
+    updateHeldHint();
+}
+
+// each tick of the timer while it is held: the text follows the pointer; the key let go, or LYNX left, ends it
+void MainComponent::updateHeldHint()
+{
+    if (! hintHeld || quickTips == nullptr)
+        return;
+    const auto stays = hintKey == 0 ? juce::Time::getMillisecondCounterHiRes() < hintUntilMs
+                                    : keyDownForCheck ? keyDownForCheck (hintKey) : ! appLeftFront() && keyDownNow (hintKey);
+    if (! stays)
+    {
+        hintHeld = false;
+        quickTips->showHeld ({});
+        return;
+    }
+    const auto* under = juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse();
+    if (! hoveredHintForCheck && under != nullptr && (under == quickTips.get() || quickTips->isParentOf (under)))
+        return; // (X11: the pointer on the bubble itself)
+    const auto hint = hintUnderMouse();
+    auto text = ui::plainHint (ui::withMarkup (hint.text)).trim();
+    if (hint.value.isNotEmpty())
+        text = text.isEmpty() ? hint.value : text + "  " + hint.value;
+    quickTips->showHeld (text);
+}
+
+juce::String MainComponent::heldHintForCheck() const { return quickTips != nullptr ? quickTips->heldText() : juce::String(); }
 
 bool MainComponent::keyStateChanged (bool)
 {
@@ -11454,6 +11502,8 @@ void MainComponent::timerCallback()
         else // keys released while another window (a detached panel, a dialog) had the focus
             keyStateChanged (false);
     }
+
+    updateHeldHint(); // (issue #296: nothing unless its shortcut is held)
 
     // hint bar: a gesture's own posted hint, else the control under the mouse (while it is dragged, the
     // control that was pressed, at the point it was pressed, so its value updates live); MIDI learn and

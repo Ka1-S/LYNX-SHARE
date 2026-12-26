@@ -88,10 +88,15 @@ public:
     // stack overflow as soon as the pointer touched a quick tip. The scale for `underMouse` as the window uses it: the last
     // good one while the pointer is on the bubble (or the question comes back round), else scaleFor.
     float scaleForPointerOn (const juce::Component* underMouse) const;
+    // Issue #296 (round 192e): while a shortcut is held the bubble has `text` (a control's whole hint) at the pointer and no
+    // quick tip; an empty one takes it away. A click or the wheel closes it as any tip, until the text changes.
+    void showHeld (const juce::String& text);
+    juce::String heldText() const { return isVisible() ? held : juce::String(); }
 
 private:
     struct Look;
     std::unique_ptr<Look> look;
+    juce::String held;
     mutable float lastScale = 0.0f;  // (0 = none yet: the global zoom)
     mutable bool askingScale = false; // (a question that comes back round gets lastScale)
 };
