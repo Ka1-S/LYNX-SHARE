@@ -1741,7 +1741,7 @@
     {
         using namespace lynx;
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-        juce::StringArray bad;
+        juce::StringArray bad, large;
         int seen = 0;
         docking = docking && nativechild::dockingEnabled();
         const auto started = juce::Time::getMillisecondCounter();
@@ -1805,6 +1805,18 @@
                     engine.dispatchPendingMessages();
                     return o;
                 };
+                // the smallest size a window can be given; a page that is too large even then (Braid's list of 2080 px at 1000 px)
+                // keeps that size, its title in reach
+                const auto least = [] (juce::DocumentWindow& window) -> juce::Point<int> {
+                    auto* content = window.getContentComponent();
+                    auto* page = content != nullptr ? content->getChildComponent (0) : nullptr;
+                    if (page == nullptr)
+                        return {};
+                    const auto border = window.getContentComponentBorder();
+                    const auto factor = (double) editorscale::minPercent / editorscale::defaultPercent;
+                    return { juce::roundToInt (page->getWidth() * factor) + border.getLeftAndRight(), juce::roundToInt (page->getHeight() * factor) + border.getTopAndBottom() };
+                };
+                const auto fits = [&area, &least] (juce::DocumentWindow& window) { return least (window).x <= area.getWidth() && least (window).y <= area.getHeight(); };
                 const auto placeOf = [&] (juce::DocumentWindow& window) { return docking ? nativechild::boundsIn (window, *desk) : window.getBounds(); };
                 // the page inside its window, and as large as the window lets it be; empty: right
                 const auto pageFault = [] (juce::DocumentWindow& window) -> juce::String {
@@ -1831,8 +1843,15 @@
                     for (int tab = 0; tab <= tabs; ++tab) // (and the first one again)
                     {
                         (void) showChannelWindowTab (window, tab % tabs);
+                        if (! docking)
+                            window.setBounds (dockedFit (window, window.getBounds(), area)); // (a docked one does it by itself)
                         engine.dispatchPendingMessages();
-                        if (const auto at = placeOf (window); ! area.expanded (2).contains (at))
+                        if (! fits (window))
+                        {
+                            large.addIfNotAlreadyThere (entry.label);
+                            continue;
+                        }
+                        if (const auto at = placeOf (window); ! area.contains (at))
                             say ("tab " + juce::String (tab % tabs) + " stands at " + at.toString());
                         if (const auto fault = pageFault (window); fault.isNotEmpty())
                             say ("tab " + juce::String (tab % tabs) + ": " + fault);
@@ -1846,6 +1865,8 @@
                         say ("cannot be sized");
                         continue;
                     }
+                    if (! fits (window))
+                        continue;
                     const auto whole = window.getBounds();
                     for (const auto& [right, part] : { std::pair { true, 0.8 }, { true, 0.95 }, { false, 0.75 }, { false, 0.9 } })
                     {
@@ -1856,7 +1877,7 @@
                         limits->resizeEnd();
                         engine.dispatchPendingMessages();
                         const auto now = window.getBounds();
-                        const auto off = right ? now.getWidth() - wanted.getWidth() : now.getHeight() - wanted.getHeight();
+                        const auto off = right ? now.getWidth() - juce::jmax (wanted.getWidth(), least (window).x) : now.getHeight() - juce::jmax (wanted.getHeight(), least (window).y);
                         if (std::abs (off) > 2 || (right ? now.getHeight() < before.getHeight() : now.getWidth() < before.getWidth()) != (part == 0.8 || part == 0.75))
                             say (juce::String (right ? "right" : "bottom") + " edge from " + before.toString() + " to " + wanted.toString() + " gives " + now.toString());
                         if (const auto fault = pageFault (window); fault.isNotEmpty())
@@ -1879,7 +1900,9 @@
             setEditorsDetached (detachedBefore);
         }
         const auto what = "14 " + juce::String (seen) + " instruments' windows " + (docking ? "docked" : "placed") + " at 1000 and 1400 px: whole, sized by their edges, the size kept";
-        log << (bad.isEmpty() && seen > 40 ? "ok   " : "FAIL ") << what << "  [" << (int) ((juce::Time::getMillisecondCounter() - started) / 1000) << " s"
+        if (large.size() > 1) // (Braid is the only one)
+            bad.add ("too large to fit: " + large.joinIntoString (", "));
+        log << (bad.isEmpty() && seen > 40 ? "ok   " : "FAIL ") << what << "  [too large to fit: " << large.joinIntoString (", ") << "; " << (int) ((juce::Time::getMillisecondCounter() - started) / 1000) << " s"
             << (bad.isEmpty() ? juce::String() : "; " + juce::String (bad.size()) + " faults: " + bad.joinIntoString ("; ")) << "]\n";
         return bad.isEmpty() && seen > 40 ? juce::String ("OK") : "ERROR " + what + ": " + bad.joinIntoString ("; ");
     }

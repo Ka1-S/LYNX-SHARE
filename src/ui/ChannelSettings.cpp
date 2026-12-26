@@ -9316,7 +9316,8 @@ class ScaledContent final : public juce::Component
 public:
     ScaledContent (std::unique_ptr<juce::Component> page, int storedScale)
         : inner (std::move (page)),
-          stored (storedScale)
+          stored (storedScale),
+          chosen (storedScale)
     {
         getProperties().set ("lynxScaledContent", true);
         addAndMakeVisible (*inner);
@@ -9329,9 +9330,12 @@ public:
 
     void setStoredScale (int newStored)
     {
-        stored = newStored <= 0 ? 0 : editorscale::storedFor (newStored);
+        stored = chosen = newStored <= 0 ? 0 : editorscale::storedFor (newStored);
         fitToPage();
     }
+    // the size in force is the user's own (an edge was drawn), not one that a small workspace asked for
+    void keepScale() { chosen = stored; }
+    std::function<void()> onPageChanged; // another tab or page size: the window looks whether it still fits (round 192c)
 
     // round 190xw (FL's Captionize): while the window shows its caption alone, the page keeps its scale (the window's
     // tiny content area is no new size)
@@ -9356,23 +9360,32 @@ public:
 
     void childBoundsChanged (juce::Component* child) override
     {
-        if (child == inner.get() && ! fitting)
-            fitToPage();
+        if (child != inner.get() || fitting)
+            return;
+        stored = chosen;
+        fitToPage();
+        if (onPageChanged != nullptr)
+            onPageChanged();
     }
 
 private:
     void fitToPage()
     {
-        const juce::ScopedValueSetter<bool> busy (fitting, true);
         const auto factor = editorscale::factorOf (stored);
-        inner->setTopLeftPosition (0, 0);
-        inner->setTransform (juce::AffineTransform::scale ((float) factor));
         const auto size = pageSize();
-        setSize (juce::roundToInt (size.x * factor), juce::roundToInt (size.y * factor));
+        const juce::Point<int> wanted (juce::roundToInt (size.x * factor), juce::roundToInt (size.y * factor));
+        {
+            const juce::ScopedValueSetter<bool> busy (fitting, true);
+            inner->setTopLeftPosition (0, 0);
+            inner->setTransform (juce::AffineTransform::scale ((float) factor));
+            setSize (wanted.x, wanted.y);
+        }
+        if (getWidth() != wanted.x || getHeight() != wanted.y) // (the window did not get that size: the page takes the one it has)
+            resized();
     }
 
     std::unique_ptr<juce::Component> inner;
-    int stored = 0;
+    int stored = 0, chosen = 0; // (the scale in force; the user's, as the project has it)
     bool fitting = false;
 };
 
@@ -9620,7 +9633,14 @@ public:
         scaled = new ScaledContent (std::move (page), song.channels[(std::size_t) channel].editorScale);
         setContentOwned (scaled, true);
         aspect.pageSize = [this] { return scaled->pageSize(); };
-        aspect.onResizeEnd = [this] { remember (scaled->storedScale()); };
+        aspect.onResizeEnd = [this] {
+            scaled->keepScale();
+            remember (scaled->storedScale());
+        };
+        scaled->onPageChanged = [this] {
+            if (! captionized)
+                (void) fitDockedWindow (*this);
+        };
         setConstrainer (&aspect);
         setResizable (true, false);
 
