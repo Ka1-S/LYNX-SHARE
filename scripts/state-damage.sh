@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Reads damaged plug-in states under UBSan and ASan (round 192d): every state LYNX writes for its native effects and
+# instruments, with one word after the other replaced by the ends of an int, NaN, infinity and 1e30 (fuzz_seeds damaged).
+# Unlike the fuzzer it does not stop at a finding: one run lists them all.
+#
+#   scripts/state-damage.sh <folder of fuzz_flpstate and fuzz_seeds> <work folder>
+#
+# Exit 0: no report. The last line says how many states of how many plug-ins were read.
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 2
+bin="$(realpath "${1:?usage: state-damage.sh <fuzz build> <work folder>}")"; mkdir -p "${2:?work folder}/damaged"; work="$(realpath "$2")"
+"$bin/fuzz_seeds" damaged "$work/damaged" > "$work/plugins.txt" || { echo "state-damage: fuzz_seeds failed"; exit 2; }
+export ASAN_OPTIONS="detect_leaks=0:symbolize=1" UBSAN_OPTIONS="halt_on_error=0:print_stacktrace=0:suppressions=$PWD/tests/fuzz/ubsan.supp"
+find "$work/damaged" -type f -print0 | LC_ALL=C sort -z | xargs -0 -n 2000 -P "$(nproc)" "$bin/fuzz_flpstate" -timeout=60 > "$work/run.log" 2>&1; rc=$?
+grep -aoE "[A-Za-z0-9_/.]+\.(cpp|h|c|inc):[0-9]+:[0-9]+: runtime error: .*" "$work/run.log" \
+    | sed -E 's#^.*/(src|third_party)/#\1/#; s/: runtime error: /\t/' | awk -F'\t' '!seen[$1]++ { print $1 "\t" $2 }' | LC_ALL=C sort > "$work/reports.tsv"
+grep -aE "ERROR: (Address|lib)|SUMMARY: " "$work/run.log" | sort | uniq -c | head -20
+cat "$work/reports.tsv"
+made=$(find "$work/damaged" -type f | wc -l); read_=$(grep -ac '^Executed .* in ' "$work/run.log")
+echo "state-damage: $read_ of $made states read, $(tail -n 1 "$work/plugins.txt"), $(wc -l < "$work/reports.tsv") places reported, exit $rc"
+[[ $rc == 0 && $made -gt 1000 && $read_ == "$made" && ! -s "$work/reports.tsv" ]]

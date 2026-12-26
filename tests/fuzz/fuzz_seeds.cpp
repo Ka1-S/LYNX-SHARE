@@ -1,9 +1,17 @@
 // Seed corpora for the fuzz harnesses (round 190yb; not a fuzzer, scripts/fuzz-readers.sh runs it):
-//   fuzz_seeds flpstate <out dir> <.flp / .fst files...>   every plug-in state in the files, as fuzz_flpstate's input
+//   fuzz_seeds flpstate <out dir> [.flp / .fst files...]   every plug-in state in the files, as fuzz_flpstate's input, and
+//                                                          the state LYNX itself writes for each native effect and instrument
+//   fuzz_seeds damaged <out dir>                          those same states of LYNX, each with one word out of every range
+//                                                          (or all of them): scripts/state-damage.sh reads them all
 //   fuzz_seeds sf2 <out dir>                              small generated SoundFonts (layers, loops, exclusive classes)
+#include "core/Effects.h"
+#include "core/FlpExport.h"
+#include "core/Instruments.h"
+#include "core/NativeEngines.h"
 #include "core/SoundFont.h"
 #include "flp/Flp.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -31,13 +39,44 @@ std::uint64_t hash (const std::vector<std::uint8_t>& b)
         h = (h ^ c) * 1099511628211ull;
     return h;
 }
+
+struct Named
+{
+    std::uint8_t type;
+    std::string name;
+    std::vector<std::uint8_t> state;
+};
+// What LYNX's own writers make of its own defaults: no FL Studio file is read (no path of the access exists)
+std::vector<Named> ownStates()
+{
+    using namespace lynx;
+    std::vector<Named> out;
+    for (const auto kind : flpexport::freshNativeKinds())
+        for (const float at : { -1.0f, 0.0f, 0.37f, 1.0f }) // (-1: the defaults)
+        {
+            auto slot = makeEffectSlot (kind);
+            if (at >= 0.0f)
+                for (int i = 0; i < (int) effectInfo (kind).params.size() && i < (int) slot.params.size(); ++i)
+                    slot.params[(std::size_t) i] = at;
+            if (auto w = flpexport::freshNativeState (slot))
+                out.push_back ({ 1, w->first, w->second });
+        }
+    natives::FlAccess none;
+    none.fileExists = [] (const std::string&) { return false; };
+    none.readFile = [] (const std::string&) { return std::vector<std::uint8_t> {}; };
+    for (const auto& e : natives::instrumentEngines())
+        if (const auto c = natives::makeChannel (e.kind, none); c && ! c->pluginState.empty())
+            if (const auto name = flpexport::flGeneratorName (*c); ! name.empty())
+                out.push_back ({ 2, name, c->pluginState.vec() });
+    return out;
+}
 } // namespace
 
 int main (int argc, char** argv)
 {
     if (argc < 3)
     {
-        std::fprintf (stderr, "usage: fuzz_seeds flpstate|sf2 <out dir> [files...]\n");
+        std::fprintf (stderr, "usage: fuzz_seeds flpstate|damaged|sf2 <out dir> [files...]\n");
         return 2;
     }
     const std::string mode = argv[1], out = argv[2];
@@ -55,6 +94,9 @@ int main (int argc, char** argv)
             if (seen.insert (hash (seed)).second)
                 writeFile (out + "/s" + std::to_string (written++), seed);
         };
+        for (const auto& s : ownStates())
+            if (s.state.size() <= 4096)
+                emit (s.type, s.name, s.state);
         for (int i = 3; i < argc; ++i)
         {
             const auto bytes = readFile (argv[i]);
@@ -75,6 +117,46 @@ int main (int argc, char** argv)
                 {
                 }
         }
+    }
+    else if (mode == "damaged")
+    {
+        // the ends of an int, and floats an int can't hold (as an int: huge values too; as a double's upper half: infinite)
+        const std::uint32_t words[] { 0x80000000u, 0x7fffffffu, 0xffffffffu, 0x7f800000u, 0x7fc00000u, 0x7149f2cau, 0xf149f2cau, 0x7ff00000u };
+        std::set<std::string> names;
+        for (const auto& s : ownStates())
+        {
+            // (a state's settings come first; a big one goes on with samples and tables)
+            const auto n = std::min<std::size_t> (s.state.size(), 1600);
+            names.insert (s.name);
+            for (const auto w : words)
+            {
+                const auto put = [&] (std::vector<std::uint8_t>& d, std::size_t at) {
+                    for (std::size_t b = 0; b < 4; ++b)
+                        d[at + b] = (std::uint8_t) (w >> (8 * b));
+                };
+                const auto write = [&] (const std::vector<std::uint8_t>& d) {
+                    std::vector<std::uint8_t> f { s.type };
+                    f.insert (f.end(), s.name.begin(), s.name.end());
+                    f.push_back (0);
+                    f.insert (f.end(), d.begin(), d.end());
+                    writeFile (out + "/d" + std::to_string (written++), f);
+                };
+                // (odd-sized states have single bytes between their words, so every place counts there)
+                for (std::size_t at = 0; at + 4 <= n; at += s.state.size() % 4 == 0 ? 4 : 1)
+                {
+                    auto d = s.state;
+                    put (d, at);
+                    write (d);
+                }
+                auto all = s.state; // (the version word stays)
+                for (std::size_t at = 4; at + 4 <= n; at += 4)
+                    put (all, at);
+                write (all);
+            }
+        }
+        for (const auto& name : names)
+            std::printf ("  %s\n", name.c_str());
+        std::printf ("%d plug-ins\n", (int) names.size());
     }
     else if (mode == "sf2")
     {
