@@ -122,3 +122,114 @@ TEST (helix192c_two_filters_join_as_drawn)
     CHECK (check (low, high, w::routeParallel, [] (C a, C b) { return 0.5 * (a + b); }));
     CHECK (check (low, comb, w::routeParallel, [] (C a, C b) { return a + b; })); // (with a Filter+ type the two are not halved)
 }
+
+// The factory presets' macros: every preset but Init has some; those added in this round (left at 0) change not one bit of
+// the preset, and each of them, turned up alone, is heard and stays in level.
+TEST (helix192c_factory_macros)
+{
+    using namespace lynx;
+    namespace w = wt;
+    const auto& bank = banks::bankOf (InstrumentKind::helix);
+    const auto play = [] (const std::vector<double>& s, const w::HelixUserData& data, bool fit) {
+        w::Engine e;
+        e.prepare (48000.0);
+        e.setLiveFit (fit);
+        std::array<std::shared_ptr<const w::Table>, 3> own {}; // (held while it renders)
+        for (int k = 0; k < 3; ++k)
+            if (! data.tables[(std::size_t) k].empty())
+            {
+                own[(std::size_t) k] = w::userTableBuilt (data.tables[(std::size_t) k]);
+                e.setUserTable (k, own[(std::size_t) k].get());
+            }
+        std::shared_ptr<const w::SampleLevels> levels;
+        if (data.sample.frames() > 0)
+        {
+            levels = w::sampleLevels (data.sample);
+            e.setSample (&data.sample);
+            e.setSampleLevels (levels.get());
+        }
+        if (! data.spectral.empty())
+            e.setSpectral (&data.spectral);
+        e.setState (s.data());
+        const auto chord = [&e] (float velocity) {
+            for (const int key : { 48, 55, 60 })
+                e.note (key, velocity);
+        };
+        chord (0.9f);
+        constexpr int length = 72000, block = 256;
+        std::vector<float> l ((std::size_t) length), r ((std::size_t) length);
+        for (int i = 0; i < length; i += block)
+        {
+            if (i == 188 * block) // (after a second: the release is heard too)
+                chord (0.0f);
+            e.render (l.data() + i, r.data() + i, std::min (block, length - i), 120.0, -1.0);
+        }
+        l.insert (l.end(), r.begin(), r.end());
+        return l;
+    };
+    int withNew = 0;
+    for (int i = 0; i < (int) bank.size(); ++i)
+    {
+        const auto& name = bank[(std::size_t) i].name;
+        ChannelDef c;
+        c.instrument = InstrumentKind::helix;
+        const auto loaded = banks::withPreset (c, i);
+        CHECK (loaded.has_value());
+        if (! loaded)
+            continue;
+        const auto state = helixState (*loaded);
+        w::HelixUserData data;
+        (void) w::decodeUserData (loaded->pluginState, data);
+        std::vector<int> used;     // (the macros with a cell)
+        auto without = state;      // (the same preset, the cells of its macros at 0 taken out)
+        for (int j = 0; j < w::macroCount; ++j)
+        {
+            bool any = false;
+            for (int t = 0; t < w::allTargetCount; ++t)
+                if (auto& cell = without[(std::size_t) w::cellIndex (t, w::src::macro1 + j)]; cell != 0.0)
+                {
+                    any = true;
+                    if (state[(std::size_t) w::macroIndex (j)] == 0.0)
+                        cell = 0.0;
+                }
+            if (any)
+                used.push_back (j);
+        }
+        CHECK (used.empty() == (name == "Init"));
+        if (used.size() < 2 || state[(std::size_t) w::macroIndex (used.front())] != 0.0)
+            continue;
+        ++withNew;
+        for (const bool fit : { false, true })
+        {
+            const auto base = play (without, data, fit), same = play (state, data, fit);
+            CHECK (base == same);
+            if (base != same)
+                std::printf ("  %s: another sound with its macros at 0 (fit %d)\n", name.c_str(), (int) fit);
+            if (! fit)
+                continue;
+            double energy = 0.0;
+            for (const auto v : base)
+                energy += (double) v * v;
+            for (const int j : used)
+            {
+                auto turned = state;
+                turned[(std::size_t) w::macroIndex (j)] = 1.0;
+                const auto out = play (turned, data, fit);
+                double difference = 0.0, level = 0.0;
+                float peak = 0.0f;
+                for (std::size_t n = 0; n < out.size(); ++n)
+                {
+                    difference += ((double) out[n] - base[n]) * ((double) out[n] - base[n]);
+                    level += (double) out[n] * out[n];
+                    peak = std::max (peak, std::abs (out[n]));
+                }
+                const auto change = 10.0 * std::log10 (std::max (difference, 1e-12) / std::max (energy, 1e-12));
+                const auto gain = 10.0 * std::log10 (std::max (level, 1e-12) / std::max (energy, 1e-12));
+                const bool ok = change > -20.0 && std::abs (gain) < 9.0 && peak < 1.5f;
+                CHECK (ok);
+                std::printf ("  %-18s macro %d: change %+.1f dB, level %+.1f dB, peak %.2f%s\n", name.c_str(), j + 1, change, gain, (double) peak, ok ? "" : "  <--");
+            }
+        }
+    }
+    CHECK (withNew == 18);
+}

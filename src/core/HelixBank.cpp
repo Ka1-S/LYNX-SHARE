@@ -41,6 +41,9 @@ struct Patch
         return x2 (w::ext2::osc3Table, t < 0 ? 0 : t);
     }
     Patch& cell (int target, int source, double amount) { return set (w::cellIndex (target, source), amount); }
+    // Macro 1…4 (j 0…3) on a target, the macro left at 0 (round 192c): the preset sounds as without it. So never a level (at 0
+    // its cell turns the level down), nor a filter's Res or Sub Tone that is 0 (their cell alone changes how they are computed)
+    Patch& macro (int j, int target, double amount) { return cell (target, w::src::macro1 + j, amount); }
     Patch& table (int osc, const char* name)
     {
         const auto t = w::tableByName (name);
@@ -211,6 +214,7 @@ std::vector<Preset> helixBank()
         p.filter (0, flt::freq, 700).filter (0, flt::slope, 1).filter (0, flt::res, 0.3).env (0, 0.003, 0.6, 1.0, 0.25);
         p.set (subOn, 1).set (subGain, 0.45).set (volume, 0.3);
         p.lfo (0, 0, 0.3).cell (tgt::warpAmount, src::lfo1, 0.25);
+        p.macro (0, tgt::filterFreq, 0.3).macro (1, tgt::warpAmount, 0.35).macro (2, tgt::unison, 0.4); // (brighter, more bend, wider)
     }));
     b.push_back (make ("Growl FM", "Bass", { "growl", "fm", "dubstep", "drawn lfo" }, [] (Patch& p) {
         p.table (0, "Shapes").osc (0, osc::position, 0.66).osc (0, osc::effectMode, effectNone);
@@ -221,6 +225,7 @@ std::vector<Preset> helixBank()
         p.filter (0, flt::freq, 900).filter (0, flt::slope, 1).filter (0, flt::res, 0.4).filter (0, flt::circuitLpHp, 2).filter (0, flt::drive, 6);
         p.set (monoPoly, 0).set (glide, 0.04).env (0, 0.002, 0.5, 1.0, 0.15).set (volume, 0.28);
         p.x (ext::distOn, 1).x (ext::distDrive, 0.35).x (ext::distMix, 0.6);
+        p.macro (0, tgt::filterFreq, 0.25).macro (1, tgt::warpAmount, 0.4).macro (2, tgt::filterDrive, 0.6); // (brighter, more FM, more drive)
     }));
     b.push_back (make ("Comb Pluck", "Pluck", { "comb", "pluck", "string", "bright" }, [] (Patch& p) {
         p.table (0, "Analog Square").osc (0, osc::effectMode, effectNone);
@@ -228,6 +233,7 @@ std::vector<Preset> helixBank()
         p.cell (tgt::filterFreq, src::note, 1.0); // (the comb follows the keys)
         p.env (0, 0.0, 0.5, 0.0, 0.4).set (volume, 0.35);
         p.x (ext::reverbOn, 1).x (ext::reverbMix, 0.25);
+        p.macro (0, tgt::oscPos, 0.8).macro (1, tgt::ampDecay, 0.15); // (the pulse width, longer)
     }));
     b.push_back (make ("Vox Pad", "Pad", { "formant", "vowel", "pad", "choir" }, [] (Patch& p) {
         p.table (0, "Analog Saw").osc (0, osc::effectMode, effectNone);
@@ -236,6 +242,7 @@ std::vector<Preset> helixBank()
         p.set (unisonMode, unisonClassic).set (unisonVoices, 6).set (unisonAmount, 0.25);
         p.env (0, 0.6, 1.0, 1.0, 1.5).set (volume, 0.4);
         p.x (ext::chorusOn, 1).x (ext::reverbOn, 1).x (ext::reverbSize, 0.8).x (ext::reverbMix, 0.35);
+        p.macro (0, tgt::filterFreq, 0.15).macro (1, tgt::filterMorph, 0.5).macro (2, tgt::unison, 0.4); // (brighter, another vowel, wider)
     }));
     b.push_back (make ("Octave Stack Pad", "Pad", { "stack", "octaves", "wide", "pad" }, [] (Patch& p) {
         p.table (0, "Glass").osc (0, osc::position, 0.2).osc (0, osc::effectMode, effectNone);
@@ -243,6 +250,7 @@ std::vector<Preset> helixBank()
         p.set (unisonMode, unisonClassic).set (unisonAmount, 0.2).x (ext::unisonCount, 8).x (ext::unisonStack, 2).x (ext::unisonBlend, 0.5);
         p.filter (0, flt::freq, 3000).env (0, 1.2, 1.0, 1.0, 2.5).set (volume, 0.35);
         p.x (ext::reverbOn, 1).x (ext::reverbSize, 0.9).x (ext::reverbMix, 0.4);
+        p.macro (0, tgt::filterFreq, 0.25).macro (1, tgt::oscPos, 0.6).macro (2, tgt::unisonBlend, 0.5); // (brighter, the table, the other voices louder)
     }));
     b.push_back (make ("Wobble Draw", "Bass", { "wobble", "drawn lfo", "dubstep", "sub" }, [] (Patch& p) {
         p.table (0, "Analog Saw").osc (0, osc::effectMode, effectNone);
@@ -252,12 +260,14 @@ std::vector<Preset> helixBank()
         p.filter (0, flt::freq, 200).filter (0, flt::slope, 1).filter (0, flt::res, 0.5).filter (0, flt::circuitLpHp, 2);
         p.set (subOn, 1).set (subGain, 0.5).env (0, 0.003, 0.4, 1.0, 0.2).set (volume, 0.3);
         p.x (ext::distOn, 1).x (ext::distDrive, 0.25).x (ext::distMix, 0.5);
+        p.macro (0, tgt::filterFreq, 0.25).macro (1, tgt::oscStride + tgt::oscPos, 0.8).macro (2, tgt::filterDrive, 0.6); // (brighter, the lower pulse, more drive)
     }));
     b.push_back (make ("Noise Riser", "FX", { "riser", "noise", "sweep", "build-up" }, [] (Patch& p) {
         p.osc (0, osc::on, 0).x (ext::noiseOn, 1).x (ext::noiseLevel, 0.8).x (ext::noiseColour, 0.7);
         p.filter (0, flt::freq, 300).env (1, 4.0, 1.0, 1.0, 1.0).cell (tgt::filterFreq, src::env2, 0.7);
         p.env (0, 3.0, 1.0, 1.0, 1.5).set (volume, 0.4);
         p.x (ext::reverbOn, 1).x (ext::reverbMix, 0.4).x (ext::delayOn, 1).x (ext::delayTime, 6).x (ext::delayFeedback, 0.4);
+        p.macro (0, tgt::filterFreq, 0.2).macro (1, tgt::time, -0.25); // (starts brighter, the envelopes faster)
     }));
     b.push_back (make ("Phaser Keys", "Keys", { "phaser", "keys", "organ", "warm" }, [] (Patch& p) {
         p.table (0, "Organ Cycle").osc (0, osc::effectMode, effectNone);
@@ -265,6 +275,7 @@ std::vector<Preset> helixBank()
         p.lfo (1, 0, 0.3).cell (tgt::filterFreq + tgt::filterStride, src::lfo2, 0.2);
         p.env (0, 0.003, 1.0, 0.5, 0.4).set (volume, 0.35);
         p.x (ext::chorusOn, 1).x (ext::chorusMix, 0.4);
+        p.macro (0, tgt::filterFreq + tgt::filterStride, 0.25).macro (1, tgt::filterMorph + tgt::filterStride, 0.4).macro (2, tgt::ampRelease, 0.05); // (the phaser higher, the phaser deeper, longer release)
     }));
     // --- Helix+ 2 (round 190ml)
     b.push_back (make ("Triple Stack", "Lead", { "supersaw", "three oscillators", "multiband", "anthem" }, [] (Patch& p) {
@@ -280,6 +291,7 @@ std::vector<Preset> helixBank()
         p.env (1, 0.0, 1.2, 0.0, 1.0).cell (tgt::oscPos, src::env2, 0.8);
         p.env (0, 0.001, 2.2, 0.0, 1.6).set (volume, 0.35);
         p.x (ext::delayOn, 1).x (ext::delayMix, 0.18).x (ext::reverbOn, 1).x (ext::reverbMix, 0.25);
+        p.macro (0, tgt::oscPos, 0.5).macro (1, tgt::filterFreq, -0.4); // (the table, darker)
     }, [] {
         w::HelixUserData d;
         d.tables[0] = formulaTable ("sin(pi*x + (0.2 + 2.5*(1-t)) * sin(3*pi*x)) * (0.7 + 0.3*cos(pi*x*t))", "Formula Bell");
@@ -303,12 +315,14 @@ std::vector<Preset> helixBank()
         p.set (unisonMode, unisonClassic).set (unisonVoices, 4).set (unisonAmount, 0.2);
         p.filter (0, flt::freq, 3500).env (0, 0.5, 1.0, 1.0, 2.0).set (volume, 0.3);
         p.x (ext::reverbOn, 1).x (ext::reverbSize, 0.9).x (ext::reverbMix, 0.4);
+        p.macro (0, tgt::filterFreq, 0.2).macro (1, tgt::oscPos, 0.5).macro (2, tgt::unison, 0.4); // (brighter, the table, wider)
     }));
     b.push_back (make ("Shifted Bells", "FX", { "frequency shifter", "bells", "metallic", "inharmonic" }, [] (Patch& p) {
         p.table (0, "Shapes").osc (0, osc::effectMode, effectFm).osc (0, osc::effect1, 0.5).osc (0, osc::effect2, 0.35);
         p.env (0, 0.0, 1.5, 0.0, 1.2).set (volume, 0.35);
         p.x2 (ext2::shiftOn, 1).x2 (ext2::shift, 0.28).x2 (ext2::shiftMix, 0.6).x (ext::delayOn, 1).x (ext::delayMix, 0.25);
         p.lfo (1, 0, 0.2).cell (tgt::shift, src::lfo2, 0.1);
+        p.macro (0, tgt::oscFx2, 0.5).macro (1, tgt::shift, 0.2).macro (2, tgt::time, -0.2); // (more FM, more shift, the envelopes shorter)
     }));
     b.push_back (make ("OTT Growl", "Bass", { "multiband", "growl", "dubstep", "eq" }, [] (Patch& p) {
         p.table (0, "Analog Saw").osc (0, osc::effectMode, effectNone).x (ext::warpMode, warp::sync).x (ext::warpAmount, 0.35);
@@ -318,12 +332,14 @@ std::vector<Preset> helixBank()
         p.x (ext::distOn, 1).x (ext::distDrive, 0.3).x (ext::distMix, 0.5);
         p.x2 (ext2::eqOn, 1).x2 (ext2::eqLow, 3.0).x2 (ext2::eqMidFreq, 450).x2 (ext2::eqMid, -4.0).x2 (ext2::eqHigh, 2.0);
         p.x2 (ext2::mbOn, 1).x2 (ext2::mbDepth, 0.7).x2 (ext2::mbUp, 0.7).x2 (ext2::mbDown, 0.7);
+        p.macro (0, tgt::filterFreq, 0.25).macro (1, tgt::warpAmount, 0.5).macro (2, tgt::mbDepth, 0.3); // (brighter, more sync, more multiband)
     }));
     b.push_back (make ("Vowel Sync", "Lead", { "sample", "sync", "vocal", "talking" }, [] (Patch& p) {
         p.osc (0, osc::on, 0).x2 (ext2::sampleOn, 1).x2 (ext2::sampleLoop, 1).x2 (ext2::sampleRoot, 45).x2 (ext2::sampleStart, 0.1);
         p.x2 (ext2::sampleWarpMode, warp::sync).x2 (ext2::sampleWarpAmount, 0.25);
         p.set (monoPoly, 0).set (glide, 0.05).env (0, 0.01, 0.5, 1.0, 0.25).set (volume, 0.35);
         p.filter (0, flt::freq, 5000).x (ext::chorusOn, 1).x (ext::chorusMix, 0.3);
+        p.macro (0, tgt::filterFreq, -0.35).macro (1, tgt::ampAttack, 0.25); // (darker, a slow start)
     }, [] {
         w::HelixUserData d;
         d.sampleName = "LYNX Vowel (made in Helix)";
@@ -335,6 +351,7 @@ std::vector<Preset> helixBank()
         p.x2 (ext2::sampleOn, 1).x2 (ext2::sampleRoot, 60).x2 (ext2::sampleGain, 0.6);
         p.filter (0, flt::freq, 1800).env (1, 0.0, 0.25, 0.0, 0.2).cell (tgt::filterFreq, src::env2, 0.35);
         p.env (0, 0.0, 0.45, 0.0, 0.3).set (volume, 0.35).x (ext::reverbOn, 1).x (ext::reverbMix, 0.2);
+        p.macro (0, tgt::filterFreq, 0.25).macro (1, tgt::oscPos, 0.8).macro (2, tgt::ampDecay, 0.15); // (brighter, the pulse width, longer)
     }, [] {
         w::HelixUserData d;
         d.sampleName = "LYNX Hit (made in Helix)";
@@ -356,16 +373,19 @@ std::vector<Preset> helixBank()
             .x2 (ext2::osc3WarpAmount, 0.3);
         p.set (monoPoly, 0).set (glide, 0.04).filter (0, flt::freq, 8000).env (0, 0.003, 0.5, 0.8, 0.2).set (volume, 0.25);
         p.x (ext::delayOn, 1).x (ext::delayMix, 0.15);
+        p.macro (0, tgt::warpAmount, 0.5).macro (1, tgt::osc3Warp, 0.5).macro (2, tgt::filterFreq, -0.35); // (more sync, the lower pulse, darker)
     }));
     b.push_back (make ("Random Keys", "Keys", { "chaos", "smooth random", "lofi", "wobbly" }, [] (Patch& p) {
         p.table (0, "Organ Cycle").osc (0, osc::effectMode, effectNone).x (ext::warpMode, warp::crush).x (ext::warpAmount, 0.35);
         p.x2 (ext2::chaosMode, 0).x2 (ext2::chaosRate, 2.0).cell (tgt::oscPitch, src::chaos1, 0.004).cell (tgt::oscPan, src::chaos1, 0.3);
         p.env (0, 0.004, 1.0, 0.6, 0.35).set (volume, 0.32).x (ext::chorusOn, 1).x2 (ext2::eqOn, 1).x2 (ext2::eqHigh, -6.0);
+        p.macro (0, tgt::warpAmount, 0.4).macro (1, tgt::oscPos, 0.6); // (more crush, the table)
     }));
     b.push_back (make ("Drawn Pulse Bass", "Bass", { "user table", "drawn", "pulse", "sub" }, [] (Patch& p) {
         p.osc (0, osc::effectMode, effectNone).x2 (ext2::userTable, 1).lfo (0, 1, 0.25).cell (tgt::oscPos, src::lfo1, 0.5).osc (0, osc::position, 0.5);
         p.set (subOn, 1).set (subGain, 0.5).filter (0, flt::freq, 1200).filter (0, flt::slope, 1).set (monoPoly, 0);
         p.env (0, 0.002, 0.4, 1.0, 0.15).set (volume, 0.3).x2 (ext2::mbOn, 1).x2 (ext2::mbDepth, 0.3);
+        p.macro (0, tgt::filterFreq, 0.3).macro (1, tgt::oscPos, 0.4).macro (2, tgt::mbDepth, 0.5); // (brighter, the pulse width, more multiband)
     }, [] {
         w::HelixUserData d; // (a pulse whose width the position sweeps, drawn by a formula)
         d.tables[0] = formulaTable ("p < 0.08 + 0.84*t ? 0.9 : -0.9", "Drawn Pulse");
@@ -391,6 +411,7 @@ std::vector<Preset> helixBank()
         p.env (1, 0.0, 1.4, 0.0, 1.0).cell (tgt::specPos, src::env2, 0.8).cell (tgt::specStretch, src::velocity, 0.15);
         p.env (0, 0.002, 1.8, 0.0, 1.2).set (volume, 0.4).filter (0, flt::freq, 12000);
         p.x (ext::delayOn, 1).x (ext::delayMix, 0.18).x (ext::reverbOn, 1).x (ext::reverbMix, 0.25);
+        p.macro (0, tgt::specTilt, 0.4).macro (1, tgt::specStretch, 0.3).macro (2, tgt::filterFreq, -0.35); // (brighter partials, more stretched, darker)
     }, [] {
         w::HelixUserData d;
         d.sampleName = "LYNX Glass (made in Helix)";
