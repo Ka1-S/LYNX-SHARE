@@ -1067,6 +1067,96 @@
                 kit.check ("#565 " + editor + ", a click with Alt: free" + in, std::abs (position() - (double) (xOf (2.3 * (double) bar) - xOf (0.0)) / perTick()) <= 1.0 / perTick(), juce::String (position() / (double) bar, 3));
             };
 
+            // Shift+drag of a range and the right button on one (FL's one handler for both rulers: FUN_00e56bf0, FUN_00e57670)
+            const auto rangeGestures = [&] (const juce::String& editor, juce::Component& c, const std::function<int (double)>& xOf, int y, const std::function<double()>& perTick, bool isRoll,
+                                            const std::function<std::pair<std::int64_t, std::int64_t>()>& range, const std::function<void (std::int64_t, std::int64_t)>& setRange) {
+                option (grid::Kind::bar);
+                const auto at = [&] (double b) { return juce::Point<int> (xOf (b * (double) bar), y); };
+                const auto out = at (0.0).translated (-20, 0);
+                const auto shift = plain.withFlags (juce::ModifierKeys::shiftModifier), right = juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier);
+                const auto start = 2 * bar + bar / 4, end = 4 * bar + bar / 4;
+                std::function<void()> held; // (just before the button is let go)
+                const auto go = [&] (std::vector<juce::Point<int>> way, juce::ModifierKeys mods, bool withRange = true) { // from bar 3.25 to 5.25
+                    setRange (withRange ? start : -1, withRange ? end : -1);
+                    Xm190Kit::settle (20);
+                    const auto event = [&] (juce::Point<int> p, bool dragged) {
+                        const auto now = juce::Time::getCurrentTime();
+                        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), p.toFloat(), mods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, way.front().toFloat(), now, 1, dragged);
+                    };
+                    c.mouseDown (event (way.front(), false));
+                    for (std::size_t i = 1; i < way.size(); ++i)
+                        c.mouseDrag (event (way[i], true));
+                    if (held)
+                        held();
+                    c.mouseUp (event (way.back(), way.size() > 1));
+                    Xm190Kit::settle (20);
+                    return range();
+                };
+                const auto same = [&] (const juce::String& what, std::pair<std::int64_t, std::int64_t> got, std::int64_t from, std::int64_t to) {
+                    kit.check ("#565 " + editor + ", " + what + in, got == std::pair { from, to }, cells (got, bar) + " / want " + cells ({ from, to }, bar));
+                };
+                const auto moved = [&] (const juce::String& what, std::vector<juce::Point<int>> way, std::int64_t from) { same ("Shift+drag, " + what, go (std::move (way), shift), from, from + 2 * bar); };
+                moved ("less than half a bar over a line: it stays", { at (3.9), at (4.3) }, start);
+                moved ("more than half a bar inside one: a bar on, its offset kept", { at (3.1), at (3.7) }, start + bar);
+                moved ("to the left", { at (3.7), at (3.1) }, start - bar);
+                moved ("in two moves", { at (3.1), at (3.7), at (5.2) }, start + 2 * bar);
+                moved ("from outside it", { at (5.0), at (6.0) }, start + bar);
+                moved ("past the left end: from the start", { at (3.0), out }, 0);
+                moved ("past the left end and back: whole bars from the start", { at (3.0), out, at (3.0) }, 2 * bar);
+                moved ("a click: it stays", { at (3.1) }, start);
+                const auto free = [&] (double b0, double b1) { return (double) (at (b1).x - at (b0).x) / perTick(); };
+                auto got = go ({ at (3.0), at (3.3) }, shift.withFlags (juce::ModifierKeys::altModifier));
+                kit.check ("#565 " + editor + ", Shift+Alt+drag: free" + in, std::abs ((double) got.first - (double) start - free (3.0, 3.3)) <= 1.0 && got.second - got.first == end - start, cells (got, bar));
+                if (! isRoll || ! live)
+                    same ("Shift+drag with no range: draws one", go ({ at (2.0), at (5.0) }, shift, false), 2 * bar, 5 * bar);
+
+                if (live && ! isRoll) // (the Clip-launch layout's Playlist takes the press's cell, as before this round)
+                    return;
+                same ("right-drag near its end: the end moves", go ({ at (3.9), at (5.7) }, right), start, 6 * bar);
+                same ("right-drag near its start: the start moves", go ({ at (2.6), at (0.7) }, right), bar, end);
+                same ("right-drag of the end past the start: they change places", go ({ at (3.9), at (1.3) }, right), bar, start);
+                same ("right-drag past the left end: from the start", go ({ at (2.6), out }, right), 0, end);
+                same ("right-drag from outside it", go ({ at (6.0), at (7.0) }, right), start, 7 * bar);
+                same ("a right click: the edge nearer to it goes there", go ({ at (3.7) }, right), start, 4 * bar);
+                got = go ({ at (3.9), at (5.3) }, right.withFlags (juce::ModifierKeys::altModifier));
+                kit.check ("#565 " + editor + ", Alt + right-drag: free" + in, got.first == start && std::abs ((double) got.second - (double) (at (5.3).x - at (0.0).x) / perTick()) <= 1.0 / perTick(), cells (got, bar));
+                if (! isRoll)
+                    return;
+
+                same ("right-drag with no range: draws one", go ({ at (2.0), at (5.0) }, right, false), 2 * bar, live ? 6 * bar : 5 * bar);
+                same ("a right click with no range: none", go ({ at (3.7) }, right, false), -1, -1);
+                // it plays at once, and let go the position outside it goes to its start (Pattern mode; not in Clip-launch)
+                offline.getTransport().seekRequest.store (-1.0);
+                offline.getTransport().positionTicks.store (3.0 * (double) bar);
+                const auto published = offline.getPublishCount();
+                patternrange::Range during;
+                held = [&] { during = offline.patternRange(); offline.getTransport().seekRequest.store (-1.0); };
+                go ({ at (3.1), at (4.1), at (5.1) }, shift);
+                kit.check ("#565 Piano roll, Shift+drag: it plays there already" + in, live ? ! during.active() : during.from == start + 2 * bar && during.to == end + 2 * bar, juce::String (during.from));
+                kit.check ("#565 Piano roll, let go: the position goes to its start" + in, offline.getTransport().seekRequest.load() == (live ? -1.0 : (double) (start + 2 * bar)),
+                           juce::String (offline.getTransport().seekRequest.load() / (double) bar));
+                offline.getTransport().seekRequest.store (-1.0);
+                go ({ at (3.9), at (5.7) }, right);
+                kit.check ("#565 Piano roll, right-drag: a position inside stays" + in, offline.getTransport().seekRequest.load() < 0.0);
+                kit.check ("#565 Piano roll, no undo step for either" + in, offline.getPublishCount() == published);
+                held = {};
+                // a marker's right click opens its menu, with a range too, and leaves the range alone
+                offline.editSong ([&] (Song& s) {
+                    Marker m;
+                    m.name = "A";
+                    m.tick = 3 * bar;
+                    s.activePattern().markers.push_back (m);
+                });
+                Xm190Kit::settle (20);
+                Xm190Kit::closeModals();
+                got = go ({ at (3.0).translated (10, 0) }, right);
+                const auto menu = juce::PopupMenu::dismissAllActiveMenus();
+                Xm190Kit::closeModals();
+                kit.check ("#565 Piano roll, a right click on a marker: its menu, the range stays" + in, menu && got == std::pair { start, end }, cells (got, bar));
+                offline.editSong ([] (Song& s) { s.activePattern().markers.clear(); });
+                Xm190Kit::settle (20);
+            };
+
             ui.showPanelsForSnapshot ({ workspace::Panel::pianoRoll });
             ui.workspaceForTest().activate (workspace::Panel::pianoRoll);
             offline.editSong ([&] (Song& s) {
@@ -1114,6 +1204,9 @@
                         return chosen.size() == 1 && notes.size() == 2 ? notes[(std::size_t) chosen.front()].start : (std::int64_t) -1;
                     },
                     [&] (std::int64_t from, std::int64_t to) { roll.setTimeSelection (from, to); });
+            rangeGestures ("Piano roll", roll, [&] (double v) { return roll.pointForTests ((std::int64_t) v, 60).x; }, roll.rulerYForTests(), [&] { return roll.pixelsPerTickForTests(); }, true,
+                           [&] { return roll.timeSelectionForTests(); }, [&] (std::int64_t from, std::int64_t to) { roll.setTimeSelection (from, to); });
+            roll.setTimeSelection (-1, -1);
             roll.setPixelsPerTickForTests (rollZoom);
 
             ui.showPanelsForSnapshot ({ workspace::Panel::playlist });
@@ -1156,46 +1249,9 @@
                         return chosen.size() == 1 && s.playlist.size() == 2 ? s.playlist[(std::size_t) chosen.front()].start : (std::int64_t) -1;
                     },
                     setRange);
-            // Shift+drag of a range (FL snaps the distance: a range off the grid keeps its offset; FUN_00e57670, its mode 2)
-            {
-                option (grid::Kind::bar);
-                pl.setViewForSnapshot (150.0, 0, 0);
-                Xm190Kit::settle (20);
-                const auto y = PlaylistComponent::rulerTopForSnapshot() + 6;
-                const auto at = [&] (double b) { return juce::Point<int> ((int) pl.xOfTickForSnapshot (b * (double) bar), y); };
-                const auto shift = plain.withFlags (juce::ModifierKeys::shiftModifier), shiftAlt = shift.withFlags (juce::ModifierKeys::altModifier);
-                const auto quarter = bar / 4;
-                const auto move = [&] (std::vector<juce::Point<int>> way, juce::ModifierKeys mods) { // from bar 3.25 to 5.25
-                    offline.editSong ([&] (Song& s) { s.loopStart = 2 * bar + quarter, s.loopEnd = 4 * bar + quarter; });
-                    Xm190Kit::settle (20);
-                    const auto event = [&] (juce::Point<int> p, bool dragged) {
-                        const auto now = juce::Time::getCurrentTime();
-                        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), p.toFloat(), mods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &pl, &pl, now, way.front().toFloat(), now, 1, dragged);
-                    };
-                    pl.mouseDown (event (way.front(), false));
-                    for (std::size_t i = 1; i < way.size(); ++i)
-                        pl.mouseDrag (event (way[i], true));
-                    pl.mouseUp (event (way.back(), true));
-                    Xm190Kit::settle (20);
-                    return std::pair { offline.getSong().loopStart, offline.getSong().loopEnd };
-                };
-                const auto moved = [&] (const juce::String& what, std::vector<juce::Point<int>> way, std::int64_t from) {
-                    const auto got = move (std::move (way), shift);
-                    kit.check ("#565 Playlist, Shift+drag, " + what + in, got == std::pair { from, from + 2 * bar }, cells (got, bar) + " / want " + juce::String ((double) from / (double) bar, 3));
-                };
-                moved ("less than half a bar over a line: it stays", { at (3.9), at (4.3) }, 2 * bar + quarter);
-                moved ("more than half a bar inside one: a bar on, its offset kept", { at (3.1), at (3.7) }, 3 * bar + quarter);
-                moved ("to the left", { at (3.7), at (3.1) }, bar + quarter);
-                moved ("in two moves", { at (3.1), at (3.7), at (5.2) }, 4 * bar + quarter);
-                moved ("past the left end: from the start", { at (3.0), at (0.0).translated (-20, 0) }, 0);
-                moved ("past the left end and back: whole bars from the start", { at (3.0), at (0.0).translated (-20, 0), at (3.0) }, 2 * bar);
-                const auto way = std::vector { at (3.0), at (3.3) };
-                const auto got = move (way, shiftAlt);
-                const auto want = (double) (2 * bar + quarter) + (double) (way[1].x - way[0].x) / pl.pixelsPerTickForTests();
-                kit.check ("#565 Playlist, Shift+Alt+drag: free" + in, std::abs ((double) got.first - want) <= 1.0 && got.second - got.first == 2 * bar, cells (got, bar));
-                offline.editSong ([] (Song& s) { s.loopStart = s.loopEnd = 0; });
-                Xm190Kit::settle (20);
-            }
+            rangeGestures ("Playlist", pl, [&] (double v) { return (int) pl.xOfTickForSnapshot (v); }, PlaylistComponent::rulerTopForSnapshot() + 6, [&] { return pl.pixelsPerTickForTests(); }, false,
+                           [&] { return std::pair { offline.getSong().loopStart, offline.getSong().loopEnd }; }, setRange);
+            setRange (0, 0);
             EditorGlobals::get().setGridOption (snapWas);
             Xm190Kit::closeModals();
         }
