@@ -1,4 +1,5 @@
 #include "core/FlSamplers.h"
+#include "core/StateWords.h"
 
 #include "core/Fpc.h"
 
@@ -109,8 +110,8 @@ std::vector<DrumPad> fpcKitPads (const fpc::Kit& kit, const std::vector<SampleZo
         pad.pan = std::clamp (source.pan, -128, 128) / 128.0f;
         pad.key = std::clamp (source.note, 0, 127);
         pad.mixerOffset = std::clamp (source.output, -99, 103);
-        pad.cutGroup = source.cut >= 0 ? source.cut + 1 : 0; // −1 = none; 0 becomes group 1
-        pad.cutBy = source.cutBy >= 0 ? source.cutBy + 1 : 0;
+        pad.cutGroup = groupAfter (source.cut); // −1 = none; 0 becomes group 1
+        pad.cutBy = groupAfter (source.cutBy);
         pad.tune = std::clamp (source.tune, -128, 128) * 9.375f / 100.0f;
         pad.name = fpcText (source.name);
 
