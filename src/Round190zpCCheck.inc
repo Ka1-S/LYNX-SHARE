@@ -278,7 +278,7 @@
                    #if JUCE_LINUX || JUCE_WINDOWS
                     for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
                    #elif JUCE_MAC
-                    for (int i = 0; i < 256 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
+                    lynx::macpump::deliverQueued(); // (round 192b: every waiting source, platform/MacMessagePump.h)
                    #endif
                     juce::Thread::sleep (2);
                 }
@@ -431,7 +431,7 @@
                    #if JUCE_LINUX || JUCE_WINDOWS
                     for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
                    #elif JUCE_MAC
-                    for (int i = 0; i < 256 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
+                    lynx::macpump::deliverQueued(); // (round 192b: every waiting source, platform/MacMessagePump.h)
                    #endif
                     juce::Thread::sleep (2);
                 }
@@ -946,7 +946,7 @@
                    #if JUCE_LINUX || JUCE_WINDOWS
                     for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
                    #elif JUCE_MAC
-                    for (int i = 0; i < 256 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
+                    lynx::macpump::deliverQueued(); // (round 192b: every waiting source, platform/MacMessagePump.h)
                    #endif
                     juce::Thread::sleep (2);
                 }
