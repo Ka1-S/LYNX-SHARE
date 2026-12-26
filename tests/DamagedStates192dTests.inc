@@ -1,5 +1,5 @@
 // Round 192d: a damaged plug-in state (a word at the ends of an int, a NaN) reads as a refusal or as settings that are
-// numbers; before, `raw - low end` ran past int in 20 readers (found by fuzz_flpstate). scripts/state-damage.sh does the same
+// numbers; before, `raw - low end` ran past int in 22 readers (found by fuzz_flpstate). scripts/state-damage.sh does the same
 // with more values, and the sanitizer run of this suite reports an overflow here. The states are LYNX's own defaults.
 
 namespace c192d

@@ -69,15 +69,24 @@ std::vector<Named> ownStates()
         if (const auto c = natives::makeChannel (e.kind, none); c && ! c->pluginState.empty())
             if (const auto name = flpexport::flGeneratorName (*c); ! name.empty())
                 out.push_back ({ 2, name, c->pluginState.vec() });
+    // Image-Line's "SSLF" records of floats: Pitcher (33 values, the note mask, the port) and Effector (64 reserved, 12 values)
+    const auto record = [] (std::size_t size, const char* tag) {
+        std::vector<std::uint8_t> d (size, 0);
+        std::copy_n ("SSLF", 4, d.begin());
+        std::copy_n (tag, 4, d.begin() + 8);
+        return d;
+    };
+    out.push_back ({ 1, "Pitcher", record (12 + 33 * 4 + 12 + 4, "1RTP") });
+    out.push_back ({ 1, "Effector", record (12 + 76 * 4, "10XF") });
     // effects LYNX reads and has no writer for: for each version word the smallest state of zeros the reader takes (three
     // sizes at most)
     std::set<std::string> written;
     for (const auto& s : out)
         written.insert (s.name);
-    for (const char* name : { "Control Surface", "Distructor", "EQUO", "Edison", "Effector", "Frequency Splitter", "Fruity Convolver", "Fruity Delay Bank",
+    for (const char* name : { "Control Surface", "Distructor", "EQUO", "Edison", "Frequency Splitter", "Fruity Convolver", "Fruity Delay Bank",
                               "Fruity Envelope Controller", "Fruity Formula Controller", "Fruity Keyboard Controller", "Fruity Love Philter", "Fruity Mute 2",
                               "Fruity Parametric EQ 2", "Fruity Peak Controller", "Fruity Scratcher", "Fruity Vocoder", "Fruity X-Y Controller",
-                              "Fruity X-Y-Z Controller", "Gross Beat", "Hardcore", "Maximus", "Multiband Delay", "Newtone", "Pitcher", "Soundgoodizer",
+                              "Fruity X-Y-Z Controller", "Gross Beat", "Hardcore", "Maximus", "Multiband Delay", "Newtone", "Soundgoodizer",
                               "Transmitter", "Transporter", "Vocodex", "Wave Candy", "Wave Traveller" })
     {
         std::set<std::size_t> sizes;

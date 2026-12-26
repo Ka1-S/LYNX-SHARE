@@ -1506,7 +1506,7 @@ std::optional<EffectSlot> effectFromFl (const std::string& pluginName, const std
         slot.params[1] = std::clamp (p[3], 0.0f, 1.0f);
         slot.params[2] = p[4] != 0.0f ? 1.0f : 0.0f;
         slot.params[3] = std::clamp (p[23], 0.0f, 1.0f);
-        slot.params[4] = (float) std::clamp ((int) p[32], 0, 5) / 5.0f;
+        slot.params[4] = (float) (int) std::clamp (p[32], 0.0f, 5.0f) / 5.0f; // (round 192d: limited first, a damaged value is past int's ends)
         const auto* mask = state.data() + 12 + 33 * 4;
         for (int k = 0; k < 12; ++k)
         {

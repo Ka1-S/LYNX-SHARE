@@ -94,6 +94,23 @@ int main()
             show ("Fruity Free Filter", words ({ pass % 3 }, 4, lo, hi, 21));
             show ("Fruity Fast Dist", words ({}, 5, lo, hi, 20));
             show ("Frequency Splitter", words ({ pass % 5 }, 21, lo, hi, 96));
+            if (hi > 1024 || pass >= 60)
+                continue; // (heavy: a few states, inside their ranges)
+            auto pitcher = words ({ 0x464c5353, 0, 0x50545231 }, 0, 0, 0, 12 + 33 * 4 + 12 + 4); // "SSLF", "1RTP", floats
+            for (std::size_t k = 0; k < 33; ++k)
+            {
+                const float v = k == 32 ? (float) (next() % 80) / 10.0f - 1.0f : (float) (next() & 0xffff) / 65535.0f;
+                std::memcpy (pitcher.data() + 12 + 4 * k, &v, 4);
+            }
+            show ("Pitcher", pitcher);
+            auto vocodex = words ({ 8 }, 0, 0, 0, 549); // (13 maps without points, then 20 settings)
+            for (std::size_t k = 0; k < 20; ++k)
+            {
+                const auto v = (std::int32_t) (next() % 1025u);
+                std::memcpy (vocodex.data() + 420 + 4 * k, &v, 4);
+            }
+            vocodex[504] = 2, vocodex[512] = 20; // order, bands
+            show ("Vocodex", vocodex);
         }
     std::printf ("%d states, %d of them silent\n", lines, silent);
     return lines > 4000 ? 0 : 1;
