@@ -40,6 +40,8 @@ std::optional<bool> extraOn (std::string_view id);
 bool setExtra (std::string_view id, bool on);
 // The main window's hook: runs after any of these switches changes (save the UI options, repaint).
 inline std::function<void()> onChanged;
+// ... and what else shows these switches (issue #294, round 192e: an open Settings › LYNX extras page), a moment later.
+juce::ChangeBroadcaster& changes();
 // The key map actions of these switches ("playlist.wheelZones"...): toggles one; false when `id` is not one of them.
 bool runAction (const std::string& id);
 // The Playlist menu's items of these switches and commands, after "Automation lanes": add (action id, text, enabled, ticked).

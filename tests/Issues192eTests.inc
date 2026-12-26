@@ -2,6 +2,7 @@
 
 #include "core/AraBeat.h"
 #include "core/KeyMap.h"
+#include "core/MixerRows.h"
 #include "core/NoLength.h"
 #include "core/NativeEngines.h"
 #include "core/SoundFont.h"
@@ -132,4 +133,40 @@ TEST (issue547_a_slide_note_moves_its_own_colour_to_its_own_pitch)
         check ("alone, 20 + 30 cents", { with (note (0, 384, 60, 0.8f), 0, 20.0f), with (note (96, 96, 67, 0.8f, true), 0, 20.0f) }, 30.0f, 750.0, 750.0);
     }
     std::filesystem::remove_all (folder);
+}
+
+// Issue #294: the Master and return rows show something whenever their switch is on (the choice of rows is the user's, saved
+// for every song: the Master hidden in a song with returns left nothing in a song without)
+TEST (issue294_mixer_rows_are_never_empty)
+{
+    using namespace lynx;
+    const auto master = mixerrows::masterShown, returns = mixerrows::returnsShown;
+    Song song;
+    song.mixer.resize (6);
+    mixerrows::returnsShown = true;
+    mixerrows::masterShown = false;
+    CHECK (mixerrows::rows (song).empty());
+    CHECK (mixerrows::shownRows (song) == std::vector<int> ({ 0 }));
+    song.mixer[4].liveReturn = true;
+    CHECK (mixerrows::shownRows (song) == std::vector<int> ({ 4 })); // (the user's choice stays where it shows something)
+    mixerrows::masterShown = true;
+    CHECK (mixerrows::shownRows (song) == std::vector<int> ({ 4, 0 }));
+    mixerrows::masterShown = master;
+    mixerrows::returnsShown = returns;
+}
+
+// Issue #296: the held full hint has a key of its own that nothing else uses and the typing keyboard leaves alone
+TEST (issue296_full_hint_key)
+{
+    using namespace lynx::keys;
+    KeyMap map;
+    const Chord key { f1, shift };
+    for (const auto context : { Context::global, Context::playlist, Context::pianoRoll, Context::mixer, Context::channelRack, Context::browser })
+        for (const auto piano : { false, true })
+            CHECK (map.find (key, context, piano) == "help.fullHint");
+    int users = 0;
+    for (const auto& a : actions())
+        for (const auto& c : map.chordsFor (a.id))
+            users += c == key ? 1 : 0;
+    CHECK (users == 1);
 }

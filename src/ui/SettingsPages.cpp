@@ -3798,9 +3798,11 @@ private:
     bool on = false;
 };
 
-class ExtrasPage final : public ScrollingPage
+class ExtrasPage final : public ScrollingPage,
+                         private juce::ChangeListener
 {
 public:
+    ~ExtrasPage() override { workflowextras::changes().removeChangeListener (this); }
     ExtrasPage (AudioEngine& e, SettingsHooks h, bool keep) : engine (e), hooks (std::move (h)), persistent (keep)
     {
         // (round 190qx, OPTIONS.md: since 190qk most visual extras stay off for their CPU, so the intro says "some")
@@ -3884,6 +3886,7 @@ public:
         autoLook->onHeightChange = [this] { resized(); };
         add (*autoLook);
         refresh();
+        workflowextras::changes().addChangeListener (this);
     }
 
     // another page or a menu may have switched one meanwhile
@@ -3949,6 +3952,13 @@ public:
     }
 
 private:
+    // issue #294 (round 192e): a switch changed by a menu while the page is open
+    void changeListenerCallback (juce::ChangeBroadcaster*) override
+    {
+        if (isVisible())
+            refresh();
+    }
+
     struct Row
     {
         std::string id;

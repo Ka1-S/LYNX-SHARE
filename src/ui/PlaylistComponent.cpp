@@ -13470,6 +13470,15 @@ juce::PopupMenu PlaylistComponent::buildFlTrackMenu (int track)
             repaint();
         });
     }
+    // issue #294 (round 192e): the Master and return rows' switch, the way back after "Hide the mixer rows" (as in the
+    // Playlist menu › View)
+    if (! simpleHeaders)
+    {
+        if (! pinned::enabled || liveStyle)
+            menu.addSeparator();
+        menu.addItem (tr ("Master and return rows at the bottom of the Playlist (LYNX)"), true, mixerrows::shown,
+                      [] { workflowextras::setExtra ("playlist.mixerRows", ! mixerrows::shown); });
+    }
     // round 190ss (#300): a linked header's elements (Customize › Track header), last, after FL's items
     if (linkedHeaders() && simpleInsert (track) > 0 && onCustomizeHeader)
     {

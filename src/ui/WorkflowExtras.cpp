@@ -852,6 +852,12 @@ std::optional<bool> extraOn (std::string_view id)
     return std::nullopt;
 }
 
+juce::ChangeBroadcaster& changes()
+{
+    static juce::ChangeBroadcaster broadcaster;
+    return broadcaster;
+}
+
 bool setExtra (std::string_view id, bool on)
 {
     if (id == "playlist.wheelZones")
@@ -892,14 +898,14 @@ bool setExtra (std::string_view id, bool on)
         exportdone::window() = on;
     else if (id == "playlist.gainHandleFollowsView") // round 190qr (issue #274)
         cliphandle::gainFollowsView() = on;
+    else if (id == "playlist.clipGainInTitle") // round 192e (issue #274)
+        cliphandle::gainInTitle() = on;
     else if (id == "playlist.sectionsLane") // round 190ol (P1)
         sections::patternLaneOn() = on;
     else if (id == "playlist.chordLane") // round 190pf (P13)
         chordlane::laneOn() = on;
     else if (id == "pianoRoll.chordHighlight") // round 190pf (P13)
         chordlane::pianoRollHighlight() = on;
-    else if (id == "playlist.clipGainInTitle") // round 192e (issue #274)
-        cliphandle::gainInTitle() = on;
     else if (id == "playlist.clipLanesFolded") // round 190oo (CS O-3: from the next project opened)
         cliplanes::foldedOnOpen = on;
     else if (id == "controlBar.liveScale") // round 190oo (O-5)
@@ -1117,6 +1123,7 @@ bool setExtra (std::string_view id, bool on)
         return false;
     if (onChanged)
         onChanged();
+    changes().sendChangeMessage();
     if (id == "layout.trackOnly" && on)
         offerTracksForEveryInstrument();
     return true;
