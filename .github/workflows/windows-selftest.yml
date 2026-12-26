@@ -231,7 +231,8 @@ jobs:
           $env:LYNX_D2D_GROW = $null
           "Window scale: $(Get-Content window-scale.txt -Tail 1); with the 0.1.35 fault turned on: $(Get-Content window-scale-fault.txt -Tail 1)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
           if ($right -ne 0) { throw "a panel is not drawn at its own size or place (or the check could not run): exit $right" }
-          if ($fault -ne 1) { Write-Output "::warning::this runner's desktop does not show the 0.1.35 fault (exit $fault): run the check on a real PC before a release" }
+          if ($fault -ne 1) { throw "the check did not find the 0.1.35 fault that was turned on for it (exit $fault): its OK proves nothing" }
+          exit 0  # (the fault run's own exit code, the wanted 1, must not become this step's)
 
       - name: Window scale pictures
         if: ${{ !cancelled() }}
