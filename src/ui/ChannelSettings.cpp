@@ -2451,7 +2451,7 @@ public:
             const auto r = layoutRect (item);
             // round 170j: a partial repaint (the art's petals) draws only the items it touches (captions may hang
             // up to ~26 units past an item's sides)
-            if (givesFont[(std::size_t) (&item - layout->items.data())] == 0
+            if (! pageDrawsAll192c() && givesFont[(std::size_t) (&item - layout->items.data())] == 0
                 && ! g.clipRegionIntersects (r.expanded (32.0f * f, 8.0f * f).getSmallestIntegerContainer())
                 && ! g.clipRegionIntersects (litRect (item).getSmallestIntegerContainer())) // (round 192c: nor a neighbour's light)
                 continue;
@@ -10536,6 +10536,12 @@ std::unique_ptr<juce::Component> makeEffectHeaderControls (AudioEngine& engine, 
 int effectHeaderControlsWidth() noexcept
 {
     return EffectHeaderControls::preferredWidth;
+}
+
+bool& pageDrawsAll192c()
+{
+    static bool all = false;
+    return all;
 }
 
 std::optional<juce::RectangleList<int>> channelPagePlaces (juce::Component& page, const juce::String& param)

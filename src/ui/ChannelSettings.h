@@ -78,6 +78,7 @@ std::unique_ptr<juce::Component> makeChannelPrecomputePanel (AudioEngine& engine
 std::unique_ptr<juce::Component> makeChannelFrame (AudioEngine& engine, int channel, int tab = 0);
 // Round 192c (checks): what the designed page `page` (the component with demo::ParamSource) paints again when the value of
 // `param` changes, besides the parameter's own knob; none: all of it
+bool& pageDrawsAll192c(); // MEASURING ONLY (round 192c)
 std::optional<juce::RectangleList<int>> channelPagePlaces (juce::Component& page, const juce::String& param);
 // the height of that window's channel header (tabs, pan / volume / pitch...) above the instrument's pages
 int channelFrameHeaderHeight() noexcept;
