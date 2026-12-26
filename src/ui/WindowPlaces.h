@@ -120,6 +120,10 @@ inline bool placeOwnWindow (juce::Component& window, const juce::String& key)
     if (it == all().end() || it->second.bounds.isEmpty() || it->second.docked)
         return false;
     auto r = it->second.bounds;
+    // a channel's window: its page and the channel's Scaling decide the size, as in the dock below; the kept one may be
+    // another instrument's (round 192c: Sytrus on a channel that had been a Kick opened as small as the Kick's window)
+    if ((bool) window.getProperties().getWithDefault ("lynxPageGivesSize", false))
+        r.setSize (window.getWidth(), window.getHeight());
     const auto& displays = juce::Desktop::getInstance().getDisplays();
     if (const auto* d = displays.getDisplayForRect (r); d != nullptr)
         r = r.constrainedWithin (d->userArea);
