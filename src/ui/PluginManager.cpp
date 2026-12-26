@@ -120,10 +120,19 @@ public:
         header.addColumn (tr ("Format"), formatColumn, 64, 50, 100, flags);
         if (bridge32Supported())
             header.addColumn (tr ("Bits"), bitsColumn, 52, 40, 80, flags & ~juce::TableHeaderComponent::sortable);
-        header.addColumn (tr ("Status"), statusColumn, 110, 70, 200, flags);
-        header.addColumn (tr ("Separate process"), separateColumn, 116, 60, 180, flags & ~juce::TableHeaderComponent::sortable);
-        header.addColumn (tr ("Hidden"), hiddenColumn, 64, 50, 120, flags & ~juce::TableHeaderComponent::sortable);
-        header.addColumn (tr ("File"), fileColumn, 300, 80, 2000, flags);
+        // (round 192a: never narrower than their words in this language; the File column gives the room. The title's font and
+        // edges are LookAndFeel_V2::drawTableHeaderColumn's, the sort arrow's 13 px included)
+        const auto titleWidth = [] (const juce::String& t) { return juce::GlyphArrangement::getStringWidthInt (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)), t) + 14; };
+        auto statusWidth = titleWidth (tr ("Status")) + 13;
+        for (const auto s : { prefs::PluginStatus::ok, prefs::PluginStatus::failed, prefs::PluginStatus::missingFile, prefs::PluginStatus::notVerified })
+            statusWidth = juce::jmax (statusWidth, juce::GlyphArrangement::getStringWidthInt (theme::font (theme::type::body), statusText (s)) + 30);
+        const auto separateWidth = titleWidth (tr ("Separate process"));
+        const auto hiddenWidth = titleWidth (tr ("Hidden"));
+        const auto more = juce::jmax (0, statusWidth - 110) + juce::jmax (0, separateWidth - 116) + juce::jmax (0, hiddenWidth - 64);
+        header.addColumn (tr ("Status"), statusColumn, juce::jmax (110, statusWidth), statusWidth, juce::jmax (200, statusWidth), flags);
+        header.addColumn (tr ("Separate process"), separateColumn, juce::jmax (116, separateWidth), separateWidth, juce::jmax (180, separateWidth), flags & ~juce::TableHeaderComponent::sortable);
+        header.addColumn (tr ("Hidden"), hiddenColumn, juce::jmax (64, hiddenWidth), hiddenWidth, juce::jmax (120, hiddenWidth), flags & ~juce::TableHeaderComponent::sortable);
+        header.addColumn (tr ("File"), fileColumn, juce::jmax (120, 300 - more), 80, 2000, flags);
         header.setSortColumnId (nameColumn, true);
         header.setStretchToFitActive (true);
         header.setColour (juce::TableHeaderComponent::backgroundColourId, theme::colour::bg3);
@@ -286,6 +295,11 @@ private:
         if (! persistent)
         {
             rows = sampleRows();
+            for (auto& r : rows) // (round 192a: Vital is on LYNX's own list, Dexed crashed on this computer)
+            {
+                r.knownToCrash = pluginListedAsCrashProne (u8 (r.name));
+                r.crashedBefore = r.name == "Dexed";
+            }
             refilter();
             return;
         }
@@ -293,6 +307,7 @@ private:
         rows.clear();
         const auto& favourites = host.favourites();
         const auto separate = pluginsAlwaysSeparate();
+        const auto crashed = pluginsRememberedAsCrashed(); // (round 192a)
         const auto types = host.getKnownPlugins().getTypes();
         // FL's Bits column and "Combine 32 and 64 bit versions of a plugin" (round 176a): one row for both builds
         std::vector<std::string> bits ((std::size_t) types.size());
@@ -324,6 +339,8 @@ private:
             r.instrument = t.isInstrument;
             r.favourite = favourites.count (r.id) > 0;
             r.separate = separate.contains (t.name.trim(), true);
+            r.crashedBefore = crashed.contains (t.name.trim(), true);
+            r.knownToCrash = pluginListedAsCrashProne (t.name);
             r.hidden = host.isHidden (r.id);
             if (juce::File::isAbsolutePath (t.fileOrIdentifier) && ! juce::File (t.fileOrIdentifier).exists())
                 r.status = prefs::PluginStatus::missingFile;
@@ -451,8 +468,9 @@ private:
                     text (juce::String ("-"), theme::colour::textDisabled);
                     break;
                 }
-                const auto all = allSeparate;
-                paintCheckbox (g, height, r->separate || all, all);
+                // (round 192a: what the plugin does, whoever decided it; greyed where a click here can't change it)
+                const auto fixed = allSeparate || (r->knownToCrash && ! r->separate);
+                paintCheckbox (g, height, r->separate || r->crashedBefore || fixed, fixed);
                 break;
             }
             case hiddenColumn:
@@ -543,6 +561,11 @@ public:
             return tr ("Favorite: listed first when adding a plugin");
         if (column == separateColumn)
             return allSeparate ? tr ("Every plugin runs in a separate process (Options > General settings).")
+                   : r->knownToCrash && ! r->separate && r->bits != "32"
+                       ? tr ("LYNX SHARE always runs this plugin in a separate process because of known problems. To switch that off for all plugins: Settings › LYNX extras › \"{0}\".",
+                             { tr ("Crash-prone plugins run in a separate process (LYNX)") })
+                   : r->crashedBefore && r->bits != "32"
+                       ? tr ("This plugin crashed or stopped responding here before, so it runs in a separate process. Click to forget that: from its next load it runs inside LYNX SHARE again.")
                                           : tr ("Always run this plugin in a separate process (click to switch).") + " " + PluginWindows::alwaysSeparateHint();
         if (column == hiddenColumn)
             return tr ("Hidden: left out of the plugin lists (picker, menus, Quick-add palette). Projects still load it; click to switch.");
@@ -597,22 +620,33 @@ public:
     // Round 190gg (B1): the plugin on / off the "always in a separate process" list. On: its instances in the open
     // project move to their own processes now (as the crash prompt's choice); off: new instances and other projects run
     // it inside LYNX again (an instance keeps its own Processing › "Run in a separate process").
+    // Round 192a: a plugin that is ticked because it crashed here before is forgotten by the same click.
     void toggleSeparate (int row)
     {
         const auto* r = rowAt (row);
         if (r == nullptr || r->id.empty() || r->status == prefs::PluginStatus::failed || r->bits == "32" || allSeparate)
             return;
-        const auto on = ! r->separate;
+        if (r->knownToCrash && ! r->separate) // (round 192a: LYNX's own list; its switch is in the hint)
+            return;
+        const auto on = ! r->separate && ! r->crashedBefore;
         const auto name = u8 (r->name);
         if (persistent)
         {
             if (on)
                 PluginWindows::alwaysRunSeparately (engine, name);
             else
+            {
                 setPluginAlwaysSeparate (name, false);
+                forgetPluginCrash (name);
+            }
         }
-        rows[(std::size_t) visible[(std::size_t) row]].separate = on;
-        table.repaintRow (row);
+        for (auto& other : rows) // (both are kept by name: its other formats too)
+            if (u8 (other.name).equalsIgnoreCase (name))
+            {
+                other.separate = on;
+                other.crashedBefore = false;
+            }
+        table.repaint();
     }
 
 public:
@@ -629,6 +663,8 @@ public:
             menu.addItem (tr ("Favorite"), true, r->favourite, [this, row] { toggleFavourite (row); });
             // (issue #429, round 190vm: one name, the tick shows the state)
             menu.addItem (tr ("Hide from the plugin lists"), true, r->hidden, [this, row] { toggleHidden (row); });
+            if (r->crashedBefore && r->bits != "32" && ! allSeparate) // (round 192a: the tick of the Separate process column, in words)
+                menu.addItem (tr ("Forget that {0} crashed (from its next load it runs inside LYNX SHARE)", { u8 (r->name) }), [this, row] { toggleSeparate (row); });
         }
         if (r->status == prefs::PluginStatus::notVerified) // (round 190zb_c)
             menu.addItem (tr ("Verify (scan this file now)"), persistent && ! host.backgroundScan().running, false, [this, file] {
@@ -653,6 +689,7 @@ public:
         return menu;
     }
     int rowCountForCheck() const { return (int) visible.size(); }
+    juce::String rowNameForCheck (int row) const { const auto* r = rowAt (row); return r != nullptr ? u8 (r->name) : juce::String(); }
     bool rowFailedForCheck (int row) const { const auto* r = rowAt (row); return r != nullptr && r->status == prefs::PluginStatus::failed; }
 
 private:
@@ -827,13 +864,22 @@ std::unique_ptr<juce::Component> makePluginManagerPanel (AudioEngine& engine, bo
     return std::make_unique<PluginManagerPanel> (engine, persistent, std::move (onFolders));
 }
 
-juce::PopupMenu pluginManagerRowMenuForCheck (juce::Component& panel, bool failedRow)
+juce::String pluginManagerSeparateHintForShot (juce::Component& panel, const juce::String& plugin)
+{
+    if (auto* p = dynamic_cast<PluginManagerPanel*> (&panel))
+        for (int row = 0; row < p->rowCountForCheck(); ++row)
+            if (p->rowNameForCheck (row) == plugin)
+                return p->getCellTooltip (row, separateColumn);
+    return {};
+}
+
+juce::PopupMenu pluginManagerRowMenuForCheck (juce::Component& panel, bool failedRow, const juce::String& plugin)
 {
     auto* p = dynamic_cast<PluginManagerPanel*> (&panel);
     if (p == nullptr)
         return {};
     for (int row = 0; row < p->rowCountForCheck(); ++row)
-        if (p->rowFailedForCheck (row) == failedRow)
+        if (p->rowFailedForCheck (row) == failedRow && (plugin.isEmpty() || p->rowNameForCheck (row) == plugin))
             return p->rowMenu (row);
     return {};
 }

@@ -59,6 +59,10 @@
 namespace lynx
 {
 class GamepadInput;
+namespace ui
+{
+struct Notice; // (ui/Notices.h)
+}
 struct SaveProjectRequest; // ui/SaveProjectDialog.h (round 190ue)
 struct SettingsHooks; // (ui/SettingsPages.h)
 namespace folderwatch
@@ -689,6 +693,10 @@ private:
     void announceEditorCrash (const juce::String& plugin);
     void announceSeparateProcessCrash (const juce::String& plugin, bool crashed, bool bits32, const juce::StringArray& withIt = {}, int instances = 1);
     void reloadCrashedPlugins (const juce::String& plugin); // round 190ao: a crash prompt's "Reload"
+    bool bringBackCutOffPlugins (int deaths);               // round 192a
+public:
+    static ui::Notice broughtBackNotice (const juce::String& plugins); // (its notice; and for --stabilityshot)
+private:
     void showHelp();
     void closeUnfocusedWindows();
     void closeHelp();

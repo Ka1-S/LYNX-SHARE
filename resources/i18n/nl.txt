@@ -16006,3 +16006,8 @@ countries: nl be
 "{0} did not get ready, so the export was stopped." = "{0} werd niet klaar, dus de export is gestopt."
 "LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again." = "LYNX-bridge32.exe hoort bij een andere versie van LYNX SHARE. Installeer LYNX SHARE opnieuw."
 "LYNX SHARE was updated while it was running. Close it and start it again." = "LYNX SHARE is bijgewerkt terwijl het actief was. Sluit het af en start het opnieuw."
+"The connection to {0} was lost. LYNX SHARE started it again." = "De verbinding met {0} is verbroken. LYNX SHARE heeft het opnieuw gestart."
+"It has the settings from the last save or backup." = "Het heeft de instellingen van de laatste opslag of back-up."
+"This plugin crashed or stopped responding here before, so it runs in a separate process. Click to forget that: from its next load it runs inside LYNX SHARE again." = "Deze plugin is hier eerder gecrasht of reageerde niet meer, daarom draait hij in een apart proces. Klik om dat te vergeten: vanaf de volgende keer laden draait hij weer in LYNX SHARE."
+"Forget that {0} crashed (from its next load it runs inside LYNX SHARE)" = "Vergeten dat {0} crashte (vanaf de volgende keer laden draait hij in LYNX SHARE)"
+"LYNX SHARE always runs this plugin in a separate process because of known problems. To switch that off for all plugins: Settings › LYNX extras › \"{0}\"." = "LYNX SHARE draait deze plugin altijd in een apart proces vanwege bekende problemen. Voor alle plugins uitzetten: Instellingen › LYNX-extra's › \"{0}\"."

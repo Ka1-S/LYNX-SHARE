@@ -16009,3 +16009,8 @@ countries: jp
 "{0} did not get ready, so the export was stopped." = "{0} の準備ができなかったため、書き出しを中止しました。"
 "LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again." = "LYNX-bridge32.exe は別のバージョンの LYNX SHARE のものです。LYNX SHARE をインストールし直してください。"
 "LYNX SHARE was updated while it was running. Close it and start it again." = "LYNX SHARE は実行中に更新されました。いったん終了して、もう一度起動してください。"
+"The connection to {0} was lost. LYNX SHARE started it again." = "{0} との接続が失われました。LYNX SHARE が再び起動しました。"
+"It has the settings from the last save or backup." = "最後の保存またはバックアップ時の設定になっています。"
+"This plugin crashed or stopped responding here before, so it runs in a separate process. Click to forget that: from its next load it runs inside LYNX SHARE again." = "このプラグインは以前ここでクラッシュまたは応答停止したため、別プロセスで実行されます。クリックするとその記録を消し、次の読み込みから再び LYNX SHARE 内で実行します。"
+"Forget that {0} crashed (from its next load it runs inside LYNX SHARE)" = "{0} のクラッシュの記録を消す (次の読み込みから LYNX SHARE 内で実行)"
+"LYNX SHARE always runs this plugin in a separate process because of known problems. To switch that off for all plugins: Settings › LYNX extras › \"{0}\"." = "既知の問題があるため、LYNX SHARE はこのプラグインを常に別プロセスで実行します。すべてのプラグインでオフにするには: 設定 › LYNX の追加機能 › \"{0}\""

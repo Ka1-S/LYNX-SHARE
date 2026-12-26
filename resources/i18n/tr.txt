@@ -16005,3 +16005,8 @@ countries: tr
 "{0} did not get ready, so the export was stopped." = "{0} hazır olmadı, bu yüzden dışa aktarma durduruldu."
 "LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again." = "LYNX-bridge32.exe, LYNX SHARE'in başka bir sürümüne ait. LYNX SHARE'i yeniden yükleyin."
 "LYNX SHARE was updated while it was running. Close it and start it again." = "LYNX SHARE çalışırken güncellendi. Kapatıp yeniden başlatın."
+"The connection to {0} was lost. LYNX SHARE started it again." = "{0} ile bağlantı kesildi. LYNX SHARE onu yeniden başlattı."
+"It has the settings from the last save or backup." = "Son kayıt veya yedekteki ayarlara sahip."
+"This plugin crashed or stopped responding here before, so it runs in a separate process. Click to forget that: from its next load it runs inside LYNX SHARE again." = "Bu plugin burada daha önce çöktü veya yanıt vermeyi bıraktı, bu yüzden ayrı bir süreçte çalışıyor. Bunu unutmak için tıklayın: bir sonraki yüklemeden itibaren yeniden LYNX SHARE içinde çalışır."
+"Forget that {0} crashed (from its next load it runs inside LYNX SHARE)" = "Çökme kaydını unut: {0} (bir sonraki yüklemeden itibaren LYNX SHARE içinde çalışır)"
+"LYNX SHARE always runs this plugin in a separate process because of known problems. To switch that off for all plugins: Settings › LYNX extras › \"{0}\"." = "LYNX SHARE, bilinen sorunlar nedeniyle bu plugin'i her zaman ayrı bir süreçte çalıştırır. Tüm pluginler için kapatmak: Ayarlar › LYNX ekstraları › \"{0}\"."

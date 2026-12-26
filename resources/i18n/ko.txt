@@ -16009,3 +16009,8 @@ countries: kr
 "{0} did not get ready, so the export was stopped." = "{0}이(가) 준비되지 않아 내보내기를 중지했습니다."
 "LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again." = "LYNX-bridge32.exe가 다른 버전의 LYNX SHARE에 속합니다. LYNX SHARE를 다시 설치하세요."
 "LYNX SHARE was updated while it was running. Close it and start it again." = "LYNX SHARE가 실행 중에 업데이트되었습니다. 종료한 후 다시 시작하세요."
+"The connection to {0} was lost. LYNX SHARE started it again." = "{0}와(과)의 연결이 끊어졌습니다. LYNX SHARE가 다시 시작했습니다."
+"It has the settings from the last save or backup." = "마지막 저장 또는 백업 시점의 설정이 적용되어 있습니다."
+"This plugin crashed or stopped responding here before, so it runs in a separate process. Click to forget that: from its next load it runs inside LYNX SHARE again." = "이 플러그인은 이전에 여기서 충돌했거나 응답하지 않아 별도 프로세스에서 실행됩니다. 클릭하면 이 기록을 지우고, 다음에 불러올 때부터 다시 LYNX SHARE 안에서 실행됩니다."
+"Forget that {0} crashed (from its next load it runs inside LYNX SHARE)" = "{0}의 충돌 기록 지우기 (다음에 불러올 때부터 LYNX SHARE 안에서 실행)"
+"LYNX SHARE always runs this plugin in a separate process because of known problems. To switch that off for all plugins: Settings › LYNX extras › \"{0}\"." = "알려진 문제가 있어 LYNX SHARE는 이 플러그인을 항상 별도 프로세스에서 실행합니다. 모든 플러그인에서 끄려면: 설정 › LYNX 추가 기능 › \"{0}\""

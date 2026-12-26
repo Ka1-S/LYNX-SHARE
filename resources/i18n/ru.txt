@@ -16006,3 +16006,8 @@ countries: ru by kz
 "{0} did not get ready, so the export was stopped." = "{0} не подготовился, поэтому экспорт остановлен."
 "LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again." = "LYNX-bridge32.exe относится к другой версии LYNX SHARE. Установите LYNX SHARE заново."
 "LYNX SHARE was updated while it was running. Close it and start it again." = "LYNX SHARE был обновлён во время работы. Закройте его и запустите снова."
+"The connection to {0} was lost. LYNX SHARE started it again." = "Связь с {0} была потеряна. LYNX SHARE запустил его снова."
+"It has the settings from the last save or backup." = "У него настройки последнего сохранения или резервной копии."
+"This plugin crashed or stopped responding here before, so it runs in a separate process. Click to forget that: from its next load it runs inside LYNX SHARE again." = "Этот плагин уже давал здесь сбой или переставал отвечать, поэтому он работает в отдельном процессе. Щёлкните, чтобы забыть об этом: со следующей загрузки он снова работает внутри LYNX SHARE."
+"Forget that {0} crashed (from its next load it runs inside LYNX SHARE)" = "Забыть о сбое {0} (со следующей загрузки работает внутри LYNX SHARE)"
+"LYNX SHARE always runs this plugin in a separate process because of known problems. To switch that off for all plugins: Settings › LYNX extras › \"{0}\"." = "LYNX SHARE всегда запускает этот плагин в отдельном процессе из-за известных проблем. Отключить это для всех плагинов: Настройки › Дополнения LYNX › \"{0}\"."

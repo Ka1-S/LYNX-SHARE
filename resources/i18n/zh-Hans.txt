@@ -16006,3 +16006,8 @@ countries: cn sg
 "{0} did not get ready, so the export was stopped." = "{0} 未能就绪，因此已停止导出。"
 "LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again." = "LYNX-bridge32.exe 来自另一个版本的 LYNX SHARE。请重新安装 LYNX SHARE。"
 "LYNX SHARE was updated while it was running. Close it and start it again." = "LYNX SHARE 在运行时被更新。请关闭后重新启动。"
+"The connection to {0} was lost. LYNX SHARE started it again." = "与 {0} 的连接已断开。LYNX SHARE 已重新启动它。"
+"It has the settings from the last save or backup." = "它使用上次保存或备份时的设置。"
+"This plugin crashed or stopped responding here before, so it runs in a separate process. Click to forget that: from its next load it runs inside LYNX SHARE again." = "此插件以前在这里崩溃过或停止响应过，因此在独立进程中运行。点击可清除这条记录：从下次加载起，它重新在 LYNX SHARE 内运行。"
+"Forget that {0} crashed (from its next load it runs inside LYNX SHARE)" = "清除 {0} 的崩溃记录（从下次加载起在 LYNX SHARE 内运行）"
+"LYNX SHARE always runs this plugin in a separate process because of known problems. To switch that off for all plugins: Settings › LYNX extras › \"{0}\"." = "由于已知问题，LYNX SHARE 始终在独立进程中运行此插件。要对所有插件关闭：设置 › LYNX 附加功能 › \"{0}\"。"

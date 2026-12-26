@@ -16012,3 +16012,8 @@ countries: id
 "{0} did not get ready, so the export was stopped." = "{0} tidak siap, jadi ekspor dihentikan."
 "LYNX-bridge32.exe is from another version of LYNX SHARE. Install LYNX SHARE again." = "LYNX-bridge32.exe berasal dari versi LYNX SHARE yang lain. Instal ulang LYNX SHARE."
 "LYNX SHARE was updated while it was running. Close it and start it again." = "LYNX SHARE diperbarui saat sedang berjalan. Tutup lalu jalankan lagi."
+"The connection to {0} was lost. LYNX SHARE started it again." = "Koneksi ke {0} terputus. LYNX SHARE menjalankannya lagi."
+"It has the settings from the last save or backup." = "Pengaturannya berasal dari penyimpanan atau cadangan terakhir."
+"This plugin crashed or stopped responding here before, so it runs in a separate process. Click to forget that: from its next load it runs inside LYNX SHARE again." = "Plugin ini pernah crash atau berhenti merespons di sini, jadi dijalankan di proses terpisah. Klik untuk melupakannya: mulai pemuatan berikutnya plugin berjalan di dalam LYNX SHARE lagi."
+"Forget that {0} crashed (from its next load it runs inside LYNX SHARE)" = "Lupakan bahwa {0} pernah crash (mulai pemuatan berikutnya berjalan di dalam LYNX SHARE)"
+"LYNX SHARE always runs this plugin in a separate process because of known problems. To switch that off for all plugins: Settings › LYNX extras › \"{0}\"." = "LYNX SHARE selalu menjalankan plugin ini di proses terpisah karena masalah yang sudah diketahui. Untuk mematikannya bagi semua plugin: Pengaturan › Ekstra LYNX › \"{0}\"."

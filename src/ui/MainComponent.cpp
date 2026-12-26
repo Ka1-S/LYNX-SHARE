@@ -11428,7 +11428,7 @@ void MainComponent::timerCallback()
 
     // round 176a: a plugin in a separate process (Make bridged, or a 32-bit plugin in the 32-bit bridge) crashed or hung:
     // only that process went; the plugin is muted. Round 174a's prompt, logged like the other plugin crashes.
-    if (const auto deaths = pluginSandboxDeathCount(); deaths != sandboxDeathsSeen)
+    if (const auto deaths = pluginSandboxDeathCount(); deaths != sandboxDeathsSeen && ! bringBackCutOffPlugins (deaths))
     {
         const auto fresh = juce::jmax (1, deaths - sandboxDeathsSeen);
         sandboxDeathsSeen = deaths;
@@ -11445,11 +11445,12 @@ void MainComponent::timerCallback()
                 else if (! d.alone && all[(std::size_t) i].group == d.group)
                     ++instances;
             PluginHost::settingsFolder().getChildFile ("plugin-crashes.log").appendText (
-                juce::Time::getCurrentTime().toISO8601 (true) + "  " + d.plugin + "  " + (d.crashed ? "crashed" : "stopped responding")
+                juce::Time::getCurrentTime().toISO8601 (true) + "  " + d.plugin + "  " + (d.cutOff ? "connection lost" : d.crashed ? "crashed" : "stopped responding")
                 + (d.bits32 ? " (32-bit bridge)" : d.group.isNotEmpty() ? " (process group " + d.group + ")" : " (separate process)")
                 + (withIt.isEmpty() ? juce::String() : ", with " + withIt.joinIntoString (", ")) + "\n");
-            rememberPluginCrash (d.plugin); // (round 190wx: kept in a process of its own from now on)
-            announceSeparateProcessCrash (d.plugin, d.crashed, d.bits32, withIt, instances);
+            if (! d.cutOff) // (round 192a: nothing is wrong with that one)
+                rememberPluginCrash (d.plugin); // (round 190wx: kept in a process of its own from now on)
+            announceSeparateProcessCrash (d.plugin, d.crashed && ! d.cutOff, d.bits32, withIt, instances);
         }
     }
 
@@ -13108,6 +13109,43 @@ void MainComponent::announceEditorCrash (const juce::String& plugin)
         else if (result == 2 && offerSeparate)
             PluginWindows::alwaysRunSeparately (safe->engine, plugin); // (round 190gg: the same as the crash prompt's)
     });
+}
+
+// Round 192a: the plugins in separate processes that nothing is wrong with (only the connection to them broke) come back by
+// themselves, once, with the settings LYNX knows; a notice names them. True: there is nothing to ask the user, or not yet.
+bool MainComponent::bringBackCutOffPlugins (int deaths)
+{
+    const auto all = pluginSandboxDeaths();
+    const auto fresh = juce::jmin ((int) all.size(), juce::jmax (1, deaths - sandboxDeathsSeen));
+    if (! std::all_of (all.end() - fresh, all.end(), [] (const SandboxDeath& d) { return d.cutOff; }))
+        return false;
+    auto waits = false;
+    const auto which = engine.cutOffHostedPlugins (waits);
+    if (waits)
+        return true; // (an export stops for it and says so; asked again at the next look)
+    if ((int) which.size() < fresh)
+        return false; // (one that came back before, or is inside a Patcher: the user decides)
+    sandboxDeathsSeen = deaths;
+    juce::StringArray names;
+    for (auto it = all.end() - fresh; it != all.end(); ++it)
+        names.addIfNotAlreadyThere (it->plugin);
+    PluginHost::settingsFolder().getChildFile ("plugin-crashes.log").appendText (
+        juce::Time::getCurrentTime().toISO8601 (true) + "  " + names.joinIntoString (", ") + "  connection lost (separate process), started again\n");
+    if (PluginWindows::reload (engine, which) == (int) which.size()) // (else it said which one did not start)
+        ui::notify (broughtBackNotice (names.joinIntoString (", ")));
+    engine.noteBroughtBack (which);
+    return true;
+}
+
+ui::Notice MainComponent::broughtBackNotice (const juce::String& plugins)
+{
+    ui::Notice n;
+    n.kind = ui::Notice::Kind::problem;
+    n.id = "plugin.broughtBack";
+    n.text = tr ("The connection to {0} was lost. LYNX SHARE started it again.", { plugins });
+    n.detail = tr ("It has the settings from the last save or backup.");
+    n.holdMs = 60000;
+    return n;
 }
 
 // Round 190ao: "Reload" of a crash prompt: the plugins of that name that are down (the prompt only knows the name the
