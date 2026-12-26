@@ -345,6 +345,7 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
         require (took < 4000.0, "stopping it took " + juce::String (took, 0) + " ms");
         notes.add ("an endless display stopped after " + juce::String (took, 0) + " ms");
         require (s.process (0.0f) == sound, "the sound after the stop");
+        s.display->pumpForTest(); // ("Try again")
         save (s.panel->createComponentSnapshot (s.panel->getLocalBounds(), true), folder.getChildFile ("jsfx-display-stopped.png"));
         // "Try again" once the script lets it end
         jsfx::setSliderValue (s.instance(), 0, 0.0);

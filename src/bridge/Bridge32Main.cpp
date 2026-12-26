@@ -31,6 +31,7 @@ void addFormats (juce::AudioPluginFormatManager& formats)
 
 namespace sandboxhost
 {
+void setProjectFolder (const juce::String&) {} // (no JSFX here)
 std::unique_ptr<juce::AudioPluginInstance> open (const juce::PluginDescription& description, double sampleRate, int blockSize, juce::String& error)
 {
     juce::AudioPluginFormatManager formats;

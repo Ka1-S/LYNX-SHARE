@@ -419,8 +419,9 @@ This replaces §5.6, which planned a timer on the message thread and SWELL.
   than a frame is a click. Keys go to the script and, unless it reads keys (`gfx_getchar`), on to LYNX; Esc, Space and the Ctrl /
   Cmd combinations always do.
 - **The stop.** EEL2 ends one loop after a million turns, but loops inside each other can run for hours. @gfx is compiled with a
-  switch around every loop body, the other sections as before (`README-LYNX.md`). A frame of more than 2 s (the first one, which
-  loads pictures: 20 s) is cut short, the display says so and offers "Try again". Closing the window waits 0.4 s for the frame,
+  switch around every loop body, the other sections as before (`README-LYNX.md`). A frame that takes more than 2 s of its
+  thread's processor time (the first one, which loads pictures: 20 s) is cut short, the display says so and offers "Try again";
+  waiting for a slow disk or an open menu does not count. Closing the window waits 0.4 s for the frame,
   then cuts it short. A single built-in function is not cut: those are finite.
 - **Sliders moved on the display** (`slider_automate`, `sliderchange`) reach the parameters after each frame, also with no sound
   running; while a mouse button is down they are one gesture (one step to undo, one automation move).

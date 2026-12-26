@@ -71,6 +71,7 @@ int installPack();
 // The file policy (owner decision 1): the folder of the open project, besides the JSFX roots and their Data folders,
 // that scripts may read from (message thread; an empty File = none)
 void setProjectFolder (const juce::File& folder);
+juce::File projectFolder();
 // What the policy allows now (tests): `path` is an existing file
 bool mayRead (const juce::File& path);
 

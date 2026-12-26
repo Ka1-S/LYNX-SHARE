@@ -225,7 +225,12 @@ std::uint64_t hashOfFile (const juce::File& f)
 bool extensionless (const juce::File& f)
 {
     const auto name = f.getFileName();
-    return ! name.containsChar ('.') && ! name.startsWithChar ('.');
+    if (name.startsWithChar ('.'))
+        return false;
+    // ("EQ 1.1 (Tukan)", "Gate v1.0.12": what follows the last dot is no extension; #568)
+    const auto last = name.containsChar ('.') ? name.fromLastOccurrenceOf (".", false, false) : juce::String();
+    return ! (juce::CharacterFunctions::isLetter (last[0]) && last.containsOnly ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"))
+           && ! name.endsWithChar ('.');
 }
 
 bool headLooksLikeJsfx (const juce::File& f)
@@ -330,6 +335,12 @@ void setProjectFolder (const juce::File& folder)
         projectFolderNow() = folder;
     }
     refreshPolicy();
+}
+
+juce::File projectFolder()
+{
+    const std::scoped_lock lock (policyLock());
+    return projectFolderNow();
 }
 
 bool mayRead (const juce::File& path)
@@ -1186,6 +1197,12 @@ juce::String selfTest (const juce::File& reportFolder)
         const auto plain = temp.getChildFile ("volume");
         safewrite::replaceWithText (plain, "// a REAPER effect without an extension\ndesc:Plain volume\nslider1:v=0<-12,12,1>Volume\n@sample\nspl0=spl0;\n");
         require (format.fileMightContainThisPluginType (plain.getFullPathName()), "an extensionless JSFX was not recognised");
+        for (const auto* name : { "EQ 1.1 (Tester)", "Gate-v1.0.12", "volume.txt", "volume.jsfx-inc" }) // (#568: a dot in the name is no extension)
+        {
+            const auto dotted = temp.getChildFile (name);
+            plain.copyFileTo (dotted);
+            require (format.fileMightContainThisPluginType (dotted.getFullPathName()) == ! juce::String (name).startsWith ("volume"), "listed or not by its name: " + dotted.getFileName());
+        }
         safewrite::replaceWithText (temp.getChildFile ("README"), "not a script\n");
         require (! format.fileMightContainThisPluginType (temp.getChildFile ("README").getFullPathName()), "a text file was taken for a JSFX");
         const auto fx = describe (clipper, false);

@@ -17,6 +17,7 @@
 
 #include "core/Denormals.h"
 #include "core/PluginScanPolicy.h"
+#include "engine/JsfxFormat.h"
 #include "engine/PluginHost.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
@@ -218,6 +219,11 @@ void setPluginSandboxAlerts (bool show)
 // --- the child side's hooks in LYNX.exe (engine/SandboxWorker.h) ---------------------------------------------------
 namespace sandboxhost
 {
+void setProjectFolder (const juce::String& path)
+{
+    if (juce::File::isAbsolutePath (path))
+        jsfx::setProjectFolder (juce::File (path));
+}
 std::unique_ptr<juce::AudioPluginInstance> open (const juce::PluginDescription& description, double sampleRate, int blockSize, juce::String& error)
 {
     // Round 190zo-A (audit 190zl finding 3): one host per child process (its formats: JUCE's LV2 host alone parses every
@@ -1771,6 +1777,8 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
     open.setProperty ("sampleRate", sampleRate, nullptr);
     open.setProperty ("blockSize", blockSize, nullptr);
     open.setProperty ("state", lynx::utf8text::toJuce (stateBase64), nullptr);
+    if (description.pluginFormatName == JsfxPluginFormat::formatName) // (round 193a: its script may read the project's folder there too)
+        open.setProperty ("projectFolder", jsfx::projectFolder().getFullPathName(), nullptr);
 
     trace ("parent: open");
     // round 190zo (audit 190zl finding 2): on the message thread the wait keeps LYNX's window alive: the app's watch

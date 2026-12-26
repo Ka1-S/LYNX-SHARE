@@ -10,7 +10,13 @@
 
 #include <ysfx.h>
 
+#if JUCE_MAC
+ #include <mach/mach.h>
+ #include <pthread.h>
+#endif
+
 #include "engine/JsfxFormat.h"
+#include "engine/OwnActivity.h"
 #include "engine/SafeText.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
@@ -20,6 +26,25 @@ namespace lynx
 namespace
 {
 constexpr int firstFrameLimit = 20000; // ms: the first frame loads the script's pictures
+
+// The processor time of the thread that made it, read from another one
+struct ThreadTime
+{
+   #if JUCE_MAC
+    const mach_port_t thread = pthread_mach_thread_np (pthread_self());
+    long long ms() const
+    {
+        thread_basic_info_data_t info;
+        mach_msg_type_number_t count = THREAD_BASIC_INFO_COUNT;
+        if (thread_info (thread, THREAD_BASIC_INFO, (thread_info_t) &info, &count) != KERN_SUCCESS)
+            return 0;
+        return (long long) (info.user_time.seconds + info.system_time.seconds) * 1000 + (info.user_time.microseconds + info.system_time.microseconds) / 1000;
+    }
+   #else
+    const ThreadCpuClock clock;
+    long long ms() const { return clock.ms(); }
+   #endif
+};
 constexpr int maxPixels = 8192;        // a side of the picture
 
 std::uint32_t modsOf (juce::ModifierKeys m)
@@ -345,7 +370,9 @@ private:
     std::atomic<bool> active { false }, stopped { false }, cutShort { false }, over { false }, focused { false };
     std::atomic<float> scale { 1.0f };      // of the display the window is on
     std::atomic<float> pixelScale { 1.0f }; // the script's pixels per point of the component
-    std::atomic<std::uint32_t> busySince { 0 }; // the frame being drawn started then (0: none, or a menu is open)
+    std::unique_ptr<ThreadTime> workerTime; // made by the worker, read by the message thread while `drawing`
+    std::atomic<bool> drawing { false };
+    std::atomic<long long> drawingSince { 0 }; // the worker's processor time when the frame began
     std::atomic<int> frames { 0 }, published { 0 }, timeLimit { 2000 }, cursor { 32512 };
     std::atomic<double> lastFrameMs { 0 };
     juce::WaitableEvent wake, menuDone;
@@ -418,11 +445,11 @@ private:
     void timerCallback() override
     {
         updateActive(); // (a minimised window tells nobody)
-        const auto since = busySince.load();
-        if (since == 0 || cutShort.load())
+        if (! drawing.load() || cutShort.load())
             return;
         const auto limit = drewFirst.load() ? timeLimit.load() : juce::jmax (timeLimit.load(), forced ? 0 : firstFrameLimit);
-        if (juce::Time::getMillisecondCounter() - since > (std::uint32_t) limit)
+        // (its processor time: a frame that waits, for a slow disk or for the user in a menu, is no endless one)
+        if (workerTime->ms() - drawingSince.load() > limit)
         {
             cutShort.store (true);
             ysfx_lynx_stop_gfx (fx, true);
@@ -503,6 +530,7 @@ private:
     void run() override
     {
         const juce::ScopedNoDenormals noDenormals;
+        workerTime = std::make_unique<ThreadTime>();
         auto next = juce::Time::getMillisecondCounterHiRes();
         while (! threadShouldExit())
         {
@@ -553,7 +581,6 @@ private:
 
     int menu (const char* spec, int x, int y)
     {
-        const auto since = busySince.exchange (0); // (a menu may stay open as long as the user likes)
         menuDone.reset();
         {
             const std::scoped_lock lock (menuLock);
@@ -565,8 +592,6 @@ private:
         }
         triggerAsyncUpdate();
         while (! threadShouldExit() && ! menuDone.wait (200)) {}
-        if (since != 0)
-            busySince.store (juce::jmax (1u, juce::Time::getMillisecondCounter()));
         const std::scoped_lock lock (menuLock);
         ++menuId; // (an answer that comes later is nobody's)
         return menuResult;
@@ -605,7 +630,8 @@ private:
             canvasW = pw, canvasH = ph;
         }
 
-        busySince.store (juce::jmax (1u, juce::Time::getMillisecondCounter()));
+        drawingSince.store (workerTime->ms());
+        drawing.store (true);
         ysfx_gfx_config_t config {};
         config.user_data = this;
         config.pixel_width = (std::uint32_t) pw;
@@ -622,7 +648,7 @@ private:
             ysfx_gfx_add_key (fx, k.mods, k.code, k.press);
         ysfx_gfx_update_mouse (fx, at.mods, at.x, at.y, at.buttons, wy, wx);
         ysfx_gfx_run (fx);
-        busySince.store (0);
+        drawing.store (false);
         drewFirst.store (true);
         ++frames;
         jsfx::displayFrameDone (instance, at.buttons != 0);

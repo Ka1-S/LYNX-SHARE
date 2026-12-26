@@ -9,3 +9,28 @@ run() { # <name> <app>
 [[ -z "${BASE_APP:-}" ]] || run base "$BASE_APP"
 run head "$APP"
 grep -q '^jsfx190pj=OK' "$OUT/head/report.txt"
+rc=$?
+
+# the display in a separate plugin process (its own window there): it draws, and a real click reaches the script
+script="$HOME/Documents/LYNX/JSFX/round193a.jsfx"
+[[ -n "${JSFX_DIR:-}" ]] && script="$JSFX_DIR/round193a.jsfx"
+mkdir -p "$(dirname "$script")"
+cat > "$script" <<'S'
+desc:Round 193a
+slider1:gain=0<-60,12,0.1>Gain
+@sample
+g = 10^(gain/20); spl0 *= g; spl1 *= g;
+@gfx 300 200
+mouse_cap & 1 ? clicked = 1;
+gfx_set(clicked ? 0 : 1, clicked ? 1 : 0, 0); gfx_rect(0, 0, gfx_w, gfx_h);
+gfx_set(1, 1, 1); gfx_x = 20; gfx_y = 20; gfx_setfont(1, "Arial", 24); gfx_drawstr("LYNX");
+S
+"$APP" --sandboxtest "$script" "$OUT/separate.txt" --editor > "$OUT/separate.log" 2>&1 & app=$!
+colour() { import -window root "$OUT/separate-$1.png"; convert "$OUT/separate-$1.png" -fill black +opaque "$2" -fill white -opaque "$2" -format '%[fx:int(mean*w*h)]' info:; }
+for _ in $(seq 60); do sleep 0.5; red=$(colour before 'rgb(255,0,0)'); [[ "${red:-0}" -gt 30000 ]] && break; done
+where=$(convert "$OUT/separate-before.png" -fill black +opaque 'rgb(255,0,0)' -trim -format '%X %Y %w %h' info: | tr -d +); read -r x y w h <<< "$where"
+xdotool mousemove $((x + w / 2)) $((y + h * 3 / 4)); sleep 0.2; xdotool mousedown 1; sleep 0.2; xdotool mouseup 1; sleep 0.5
+green=$(colour after 'rgb(0,255,0)')
+wait "$app"
+echo "separate process: red before the click $red, green after it $green, at $where; $(tr '\n' ' ' < "$OUT/separate.txt")" | tee -a "$OUT/summary.txt"
+[[ $rc == 0 && "${red:-0}" -gt 30000 && "${green:-0}" -gt 30000 ]]
