@@ -3561,7 +3561,7 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
     if (e.y >= rulerTop && e.y < headerHeight && e.x >= keyboardWidth && e.mods.isLeftButtonDown() && ! e.mods.isShiftDown())
     {
         drag = Drag::seek;
-        rulerMark = juce::jmax<std::int64_t> (0, e.mods.isAltDown() ? (std::int64_t) xToTick (e.x) : snap (xToTick (e.x), true)); // (FL's paste anchor, issue #211)
+        rulerMark = rulerTick (xToTick (e.x), ! e.mods.isAltDown()); // (FL's paste anchor, issue #211: where the position goes)
         seekAt (e.x, ! e.mods.isAltDown());
         return;
     }
@@ -4417,7 +4417,7 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
 
         case Drag::seek:
             seekAt (e.x, snapOn);
-            rulerMark = juce::jmax<std::int64_t> (0, snapOn ? snap (xToTick (e.x), true) : (std::int64_t) xToTick (e.x));
+            rulerMark = rulerTick (xToTick (e.x), snapOn);
             return;
 
         case Drag::drumPaint:

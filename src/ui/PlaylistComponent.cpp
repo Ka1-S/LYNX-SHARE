@@ -8448,7 +8448,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         }
 
         drag = Drag::seek;
-        rulerMark = tick; // (issue #211: FL's paste anchor, kept until the ruler's double click clears it)
+        rulerMark = rulerTick (xToTick (e.x), snapOn); // (issue #211: FL's paste anchor, where the position goes, kept until the ruler's double click clears it)
         seekTo (e.x, snapOn); // (it remembers the position for Stop: "Remember seek time")
         return;
     }
@@ -9587,7 +9587,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
         case Drag::listen:
             seekTo (e.x, snapOn);
             if (drag == Drag::seek)
-                rulerMark = juce::jmax<std::int64_t> (0, snap (xToTick (e.x), snapOn));
+                rulerMark = rulerTick (xToTick (e.x), snapOn);
             return;
 
         case Drag::marker: // (round 190ri: the tag follows the mouse once it has moved 3 px; the marker moves on release)
