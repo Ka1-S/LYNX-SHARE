@@ -1022,6 +1022,19 @@ s = sin(phase) * env * vol;
 phase += 2*$pi*freq/srate; phase > 2*$pi ? phase -= 2*$pi;
 spl0 = s; spl1 = s;
 )";
+// all its sliders hidden, as scripts with their own display have them (issue #568)
+const char* hiddenScript = R"(desc:LYNX test - hidden sliders
+slider1:a=1<0,2,0.1>-First
+slider2:b=0<0,1,1{Off,On}>-Second
+slider3:c=5<0,10,1>-Third
+in_pin:left input
+out_pin:left output
+@block
+slider_show(a, c > 5); // (Third above 5 brings First out, and puts it away again)
+slider_show(4, c > 7); // (a mask: Third itself, above 7)
+@sample
+spl0 *= a;
+)";
 // reads one file (the path is put in below) and says whether it could
 const char* readerScript = R"(desc:LYNX test - file policy
 in_pin:left input
@@ -1184,6 +1197,30 @@ juce::String selfTest (const juce::File& reportFolder)
             gain->processBlock (buffer, midi);
             const auto hz = sliderValue (*asJsfx (gain.get()), 1);
             require (hz > 600.0 && hz < 660.0, "a log slider's middle (" + juce::String (hz) + " Hz)");
+        }
+        // the panel lists the sliders a script shows; one that hides them all gets them all (issue #568: the window was empty)
+        {
+            const std::unique_ptr<juce::AudioProcessorEditor> panel (gain->createEditor());
+            require (panel != nullptr && jsfxPanelRowsShown (*panel) == 3, "the panel lists a script's visible sliders only");
+            const auto hiddenFile = temp.getChildFile ("lynx_test_hidden.jsfx");
+            safewrite::replaceWithText (hiddenFile, hiddenScript);
+            auto hidden = make (describe (hiddenFile, false), 48000.0, 512, error);
+            require (hidden != nullptr, "the hidden sliders test script: " + error);
+            const std::unique_ptr<juce::AudioProcessorEditor> all (hidden->createEditor());
+            const auto shown = all != nullptr ? jsfxPanelRowsShown (*all) : -1;
+            require (shown == 3, "a script that hides all its sliders shows " + juce::String (shown) + " of 3 (an empty window)");
+            // slider_show while it runs (a slider, a mask): only the sliders it shows are listed; all hidden again, all three are
+            const auto listedAt = [&] (double third) {
+                setSliderValue (*asJsfx (hidden.get()), 2, third);
+                juce::AudioBuffer<float> block (2, 512);
+                juce::MidiBuffer none;
+                block.clear();
+                hidden->processBlock (block, none);
+                return jsfxPanelRowsShown (*all, true);
+            };
+            for (const auto& [third, expected] : { std::pair (9.0, 2), std::pair (2.0, 3), std::pair (6.0, 1) })
+                if (const auto listed = listedAt (third); listed != expected)
+                    require (false, "slider_show with slider3 at " + juce::String (third) + ": " + juce::String (listed) + " listed, not " + juce::String (expected));
         }
         PluginEffect gainSlot (std::move (gain), PluginHost::maxBlockSize);
         require (gainSlot.latencySamples() == 32, "the slot's latency");

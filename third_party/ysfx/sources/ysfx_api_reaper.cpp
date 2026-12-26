@@ -138,7 +138,8 @@ static EEL_F NSEEL_CGEN_CALL ysfx_api_slider_show(void *opaque, EEL_F *mask_or_s
     ysfx_t *fx = REAPER_GET_INTERFACE(opaque);
     uint32_t slider = ysfx_get_slider_of_var(fx, mask_or_slider_);
 
-    if (ysfx_slider_exists(fx, slider)) {
+    // LYNX: a mask (slider_show(5, 1): sliders 1 and 3) counts too; upstream passed over it
+    if (slider >= ysfx_max_sliders || ysfx_slider_exists(fx, slider)) {
         uint8_t group;
         uint64_t mask;
         if (slider < ysfx_max_sliders) {

@@ -1,5 +1,7 @@
 #include "ui/JsfxPanel.h"
 
+#include <algorithm>
+
 #include "engine/JsfxFormat.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
@@ -134,6 +136,8 @@ public:
 
     ~Panel() override { stopTimer(); }
 
+    int rowsShown() const { return (int) std::count (visible.begin(), visible.end(), true); }
+
     void paint (juce::Graphics& g) override
     {
         using namespace theme::colour;
@@ -205,6 +209,13 @@ private:
             return tr ("This script draws its own display; LYNX SHARE shows its sliders.");
         return {};
     }
+    // Issue #568 (round 193a): a script that hides all its sliders (they are in its own display, which LYNX does not draw)
+    // lists them all: an empty window helps nobody
+    bool rowWanted (std::size_t k) const { return allHidden() || jsfx::sliderVisible (instance, rows[k]->slider.index); }
+    bool allHidden() const
+    {
+        return std::none_of (rows.begin(), rows.end(), [this] (const auto& r) { return jsfx::sliderVisible (instance, r->slider.index); });
+    }
     int top() const { return headerHeight + (noteText().isNotEmpty() ? noteHeight : 0) + 4; }
 
     // the visible sliders one under the other; the window is as tall as they are (up to maxVisibleRows, then it scrolls)
@@ -214,7 +225,7 @@ private:
         auto y = 0, shownRows = 0;
         for (std::size_t k = 0; k < rows.size(); ++k)
         {
-            const auto on = jsfx::sliderVisible (instance, rows[k]->slider.index);
+            const auto on = rowWanted (k);
             visible[k] = on;
             rows[k]->setVisible (on);
             if (on)
@@ -234,13 +245,16 @@ private:
 
     // (only while the window is on screen) the values the script or the automation moved, sliders it showed or hid,
     // its delay
-    void timerCallback() override
+    void timerCallback() override { update(); }
+
+public:
+    void update()
     {
         for (auto& r : rows)
             r->refresh();
         auto layout = false;
         for (std::size_t k = 0; k < rows.size(); ++k)
-            layout = layout || jsfx::sliderVisible (instance, rows[k]->slider.index) != visible[k];
+            layout = layout || rowWanted (k) != visible[k];
         if (layout)
             layoutRows (false);
         if (const auto pdc = jsfx::latency (instance); pdc != pdcShown)
@@ -257,5 +271,13 @@ juce::AudioProcessorEditor* makeJsfxPanel (juce::AudioProcessor& processor)
     if (auto* instance = jsfx::asJsfx (&processor))
         return new Panel (processor, *instance);
     return nullptr;
+}
+
+int jsfxPanelRowsShown (juce::AudioProcessorEditor& editor, bool update)
+{
+    auto* panel = dynamic_cast<Panel*> (&editor);
+    if (panel != nullptr && update)
+        panel->update();
+    return panel != nullptr ? panel->rowsShown() : -1;
 }
 } // namespace lynx
