@@ -3017,7 +3017,10 @@ public:
         if (args.contains ("--round192cwindowstest")) // round 192c: every instrument's window docked (src/Round192cCheck.inc)
         {
             juce::String log;
-            const auto result = channelWindows192cCheck (log, true);
+            const auto shots = args.indexOf ("--round192cwindowstest") + 2; // (an optional folder for Braid's pictures)
+            const auto windows = channelWindows192cCheck (log, true);
+            const auto braid = braidPage192cCheck (log, shots < args.size() && ! args[shots].startsWith ("--") ? juce::File (args[shots].unquoted()) : juce::File());
+            const auto result = windows == "OK" ? braid : windows;
             juce::File (args[args.indexOf ("--round192cwindowstest") + 1].unquoted()).replaceWithText (log + "round192cwindows=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();

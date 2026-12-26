@@ -1,7 +1,9 @@
 #include "core/PluginLayoutSynths.h"
 
+#include <string>
 #include <utility>
 
+#include "core/Braid.h"
 #include "core/HarmorControls.h"
 
 // (the i18n test scans the sources for TR_NOOP: captions below are translated by the editor)
@@ -1007,13 +1009,164 @@ Layout harmorLayout()
     p.name (816, 372, 172, 44, "Harmor");
     return std::move (p.l);
 }
+// --- Braid (round 192c; LYNX's own synth, core/Braid.h): engine A on the left, B on the right, a row for each part, what both
+// share in a strip below. Each of the 124 parameters has its control; the caption is the short name (its row says the rest), the
+// tooltip, the automation and the links keep the whole one --------------------------------------------------------------
+
+Layout braidLayout()
+{
+    namespace e = braid::eng;
+    static const std::vector<std::string> names = [] {
+        std::vector<std::string> all;
+        for (int i = 0; i < braid::paramCount; ++i)
+            all.push_back (braid::paramName (i));
+        return all;
+    }();
+    const auto n = [] (int index) { return names[(std::size_t) index].c_str(); };
+    const auto list = [] (int count, const char* (*name) (int) noexcept) {
+        std::string s;
+        for (int i = 0; i < count; ++i)
+            s += (i > 0 ? "|" : "") + std::string (name (i));
+        return s;
+    };
+    static const std::string oscTypes = list (braid::oscTypeCount, braid::oscTypeName), filterTypes = list (braid::filterTypeCount, braid::filterTypeName),
+                             lfoTypes = list (braid::lfoGenCount, braid::lfoGenName), effects = list (braid::lfoFxCount, braid::lfoFxName),
+                             waves = list (braid::lfo2WaveCount, braid::lfo2WaveName);
+    static const char* const loops = "None|Trigger|Loop|AD Loop";
+
+    constexpr float half = 490.0f, row = 66.0f, step = 68.0f, top = 20.0f, strip = top + 7.0f * step + 6.0f;
+    Page p ("Braid", 988, (int) (strip + row));
+    const auto knob = [&p, &n] (float x, float y, int index, const char* caption, std::uint32_t style = 0) {
+        p.knob (x + 8, y + 15, 24, n (index), caption, style); // (a cell of 40, the value under the caption)
+        p.value (x + 1, y + 54, 38, 10, n (index));
+    };
+    for (int k = 0; k < 2; ++k)
+    {
+        const auto x = k == 0 ? 0.0f : 498.0f;
+        const auto b = braid::engineBase (k);
+        // every item from `from` on does nothing while `index` is within [low, high)
+        const auto idle = [&p, &n] (std::size_t from, int index, float low, float high) {
+            for (auto i = from; i < p.v.size(); ++i)
+                if (p.v[i].type != Item::section)
+                    p.v[i].idle2Param = n (index), p.v[i].idle2Min = low, p.v[i].idle2Max = high;
+        };
+        const auto part = [&] (int r, const char* title) {
+            const auto y = top + step * (float) r;
+            p.section (x + 4, y, half - 8, row, title, raised);
+            return y;
+        };
+        const auto wide = [x] (int column) { return x + 124.0f + 40.0f * (float) column; }; // (beside a list of 106)
+        const auto close = [x] (int column) { return x + 80.0f + 40.0f * (float) column; }; // (beside a list of 62)
+
+        p.section (x, 0, half, strip - 4, k == 0 ? TR_NOOP ("Engine A") : TR_NOOP ("Engine B"));
+        p.toggle (x + half - 40, 3, 36, 14, n (b + e::on), TR_NOOP ("On"));
+        const auto first = p.v.size();
+
+        auto y = part (0, TR_NOOP ("Oscillator"));
+        p.menu (x + 10, y + 29, 106, 14, n (b + e::oscType), TR_NOOP ("Type"), oscTypes.c_str());
+        p.toggle (x + 10, y + 48, 62, 14, n (b + e::keytrack), TR_NOOP ("Key track"));
+        p.toggle (x + 74, y + 48, 44, 14, n (b + e::oscReset), TR_NOOP ("Reset"));
+        knob (wide (0), y, b + e::oscMacro1, TR_NOOP ("Macro 1"));
+        knob (wide (1), y, b + e::oscMacro2, TR_NOOP ("Macro 2"));
+        knob (wide (3), y, b + e::transpose, TR_NOOP ("Transpose"), bipolar);
+        knob (wide (4) + 10, y, b + e::octaves, TR_NOOP ("Octave"), bipolar);
+        knob (wide (5) + 20, y, b + e::degrees, TR_NOOP ("Degrees"), bipolar);
+        knob (wide (6) + 30, y, b + e::detune, TR_NOOP ("Detune"), bipolar);
+
+        y = part (1, TR_NOOP ("Filter"));
+        auto from = p.v.size();
+        p.menu (x + 10, y + 29, 106, 14, n (b + e::filterType), TR_NOOP ("Type"), filterTypes.c_str());
+        knob (wide (0), y, b + e::filterFreq, TR_NOOP ("Freq"));
+        knob (wide (1), y, b + e::filterMacro1, TR_NOOP ("Macro 1"));
+        knob (wide (2), y, b + e::filterMacro2, TR_NOOP ("Macro 2"));
+        idle (from, b + e::filterOn, 0.0f, 0.5f);
+        p.toggle (x + 10, y + 48, 62, 14, n (b + e::filterOn), TR_NOOP ("On"));
+
+        // (an LFO's two rates: the one that its Sync switch leaves out is dimmed)
+        const auto lfo = [&] (int sync, int retrigger, int rate, int synced, int phase) {
+            p.toggle (x + 10, y + 48, 40, 14, n (b + sync), TR_NOOP ("Sync"));
+            p.toggle (x + 52, y + 48, 66, 14, n (b + retrigger), TR_NOOP ("Retrigger"));
+            from = p.v.size();
+            knob (wide (0), y, b + rate, TR_NOOP ("Rate"));
+            idle (from, b + sync, 0.5f, 1.0f);
+            from = p.v.size();
+            knob (wide (1), y, b + synced, TR_NOOP ("Sync rate"));
+            idle (from, b + sync, 0.0f, 0.5f);
+            knob (wide (2), y, b + phase, TR_NOOP ("Phase"));
+        };
+        y = part (2, TR_NOOP ("LFO 1"));
+        p.menu (x + 10, y + 29, 106, 14, n (b + e::lfo1Gen), TR_NOOP ("Type"), lfoTypes.c_str());
+        lfo (e::lfo1Sync, e::lfo1Retrig, e::lfo1Rate, e::lfo1Synced, e::lfo1Phase);
+        knob (wide (3), y, b + e::lfo1Macro1, TR_NOOP ("Macro 1"));
+        knob (wide (4), y, b + e::lfo1Macro2, TR_NOOP ("Macro 2"));
+        p.menu (x + 328, y + 21, 70, 16, n (b + e::lfo1Fx1), nullptr, effects.c_str());
+        p.menu (x + 328, y + 43, 70, 16, n (b + e::lfo1Fx2), nullptr, effects.c_str());
+        knob (x + 400, y, b + e::lfo1Fx1Macro, TR_NOOP ("FX 1"));
+        knob (x + 440, y, b + e::lfo1Fx2Macro, TR_NOOP ("FX 2"));
+
+        y = part (3, TR_NOOP ("LFO 2"));
+        p.menu (x + 10, y + 29, 106, 14, n (b + e::lfo2Wave), TR_NOOP ("Wave"), waves.c_str());
+        lfo (e::lfo2Sync, e::lfo2Retrig, e::lfo2Rate, e::lfo2Synced, e::lfo2Phase);
+
+        // (both envelopes in the order they run, the same stage in the same column)
+        const auto slopes = [&] (int attack, int decay, int release) {
+            p.label (close (7), y + 1, 120, 14, TR_NOOP ("Slope"));
+            knob (close (7), y, b + attack, TR_NOOP ("Attack"), bipolar);
+            knob (close (8), y, b + decay, TR_NOOP ("Decay"), bipolar);
+            knob (close (9), y, b + release, TR_NOOP ("Release"), bipolar);
+        };
+        y = part (4, TR_NOOP ("Amp envelope"));
+        p.menu (x + 10, y + 29, 62, 14, n (b + e::ampLoop), TR_NOOP ("Loop"), loops);
+        knob (close (1), y, b + e::ampAttack, TR_NOOP ("Attack"));
+        knob (close (3), y, b + e::ampDecay, TR_NOOP ("Decay"));
+        knob (close (4), y, b + e::ampSustain, TR_NOOP ("Sustain"));
+        knob (close (5), y, b + e::ampRelease, TR_NOOP ("Release"));
+        slopes (e::ampSlopeA, e::ampSlopeD, e::ampSlopeR);
+
+        y = part (5, TR_NOOP ("Mod envelope"));
+        p.menu (x + 10, y + 29, 62, 14, n (b + e::modLoop), TR_NOOP ("Loop"), loops);
+        knob (close (0), y, b + e::modInitial, TR_NOOP ("Initial"));
+        knob (close (1), y, b + e::modAttack, TR_NOOP ("Attack"));
+        knob (close (2), y, b + e::modPeak, TR_NOOP ("Peak"));
+        knob (close (3), y, b + e::modDecay, TR_NOOP ("Decay"));
+        knob (close (4), y, b + e::modSustain, TR_NOOP ("Sustain"));
+        knob (close (5), y, b + e::modRelease, TR_NOOP ("Release"));
+        knob (close (6), y, b + e::modFinal, TR_NOOP ("Final"));
+        slopes (e::modSlopeA, e::modSlopeD, e::modSlopeR);
+
+        y = part (6, TR_NOOP ("Output"));
+        p.menu (x + 10, y + 29, 106, 14, n (b + e::glideMode), TR_NOOP ("Glide"), "Portamento|Glissando");
+        knob (wide (0), y, b + e::glideTime, TR_NOOP ("Glide time"));
+        knob (wide (3), y, b + e::tone, TR_NOOP ("Tone"), bipolar);
+        knob (wide (4) + 10, y, b + e::pan, TR_NOOP ("Pan"), bipolar);
+        knob (wide (5) + 20, y, b + e::volume, TR_NOOP ("Volume"));
+
+        for (auto i = first; i < p.v.size(); ++i) // (an engine that is off)
+            if (p.v[i].type != Item::section)
+                p.v[i].idleParam = n (b + e::on), p.v[i].idleMax = 0.5f;
+    }
+
+    p.section (0, strip, 882, row, TR_NOOP ("Both engines"));
+    p.menu (10, strip + 29, 90, 14, n (braid::monoPoly), TR_NOOP ("Mode"), "Mono|Poly");
+    p.toggle (10, strip + 48, 80, 14, n (braid::legato), TR_NOOP ("Legato"));
+    knob (124, strip, braid::polyVoices, TR_NOOP ("Voices"));
+    knob (194, strip, braid::stacked, TR_NOOP ("Stacked voices"));
+    p.toggle (300, strip + 22, 130, 14, n (braid::linkAmp), TR_NOOP ("Link envelopes"));
+    p.toggle (300, strip + 44, 130, 14, n (braid::limiter), TR_NOOP ("Limiter"));
+    knob (502, strip, braid::drive, TR_NOOP ("Drive"));
+    knob (562, strip, braid::spread, TR_NOOP ("Spread"));
+    knob (622, strip, braid::volume, TR_NOOP ("Volume"));
+    p.section (886, strip, 102, row, TR_NOOP ("Engine B only"));
+    knob (917, strip, braid::bDelay, TR_NOOP ("Delay"));
+    return std::move (p.l);
+}
 } // namespace
 
 const Layout* synthGroupLayout (InstrumentKind kind)
 {
     static const Layout harmless = harmlessLayout(), dx10 = dx10Layout(), sim = simSynthLayout(), ogun = ogunLayout (false),
                         autogun = ogunLayout (true), mini = miniSynthLayout(), gms = gmsLayout(), morphine = morphineLayout(),
-                        harmor = harmorLayout();
+                        harmor = harmorLayout(), braidPage = braidLayout();
     switch (kind)
     {
         case InstrumentKind::harmless: return &harmless;
@@ -1024,6 +1177,7 @@ const Layout* synthGroupLayout (InstrumentKind kind)
         case InstrumentKind::minisynth: return &mini;
         case InstrumentKind::gms: return &gms;
         case InstrumentKind::morphine: return &morphine;
+        case InstrumentKind::braid: return &braidPage;
         case InstrumentKind::harmor: return &harmor; // (listed with the first designed pages in instrumentLayoutKinds)
         default: return nullptr;
     }
@@ -1032,7 +1186,8 @@ const Layout* synthGroupLayout (InstrumentKind kind)
 const std::vector<InstrumentKind>& synthGroupLayoutKinds()
 {
     static const std::vector<InstrumentKind> kinds { InstrumentKind::harmless, InstrumentKind::dx10, InstrumentKind::simsynth, InstrumentKind::ogun,
-                                                     InstrumentKind::autogun, InstrumentKind::minisynth, InstrumentKind::gms, InstrumentKind::morphine };
+                                                     InstrumentKind::autogun, InstrumentKind::minisynth, InstrumentKind::gms, InstrumentKind::morphine,
+                                                     InstrumentKind::braid };
     return kinds;
 }
 } // namespace lynx::plugui

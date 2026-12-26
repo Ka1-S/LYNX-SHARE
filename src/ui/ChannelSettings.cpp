@@ -1692,6 +1692,17 @@ public:
                && holds (item.when2Param, item.when2Min, item.when2Max) && holds (item.when3Param, item.when3Min, item.when3Max);
     }
 
+    // round 192c: a control that does nothing now (its engine or filter is off, another rate plays): drawn quiet, still usable
+    bool idleNow (const plugui::LayoutItem& item) const
+    {
+        const auto within = [this] (const char* param, float lo, float hi) {
+            const auto* k = param != nullptr ? knobFor (param) : nullptr;
+            const auto v = k != nullptr ? normalised (*k) : -1.0f;
+            return k != nullptr && v >= lo && (v < hi || hi >= 1.0f);
+        };
+        return within (item.idleParam, item.idleMin, item.idleMax) || within (item.idle2Param, item.idle2Min, item.idle2Max);
+    }
+
     int pageCount() const { return layout != nullptr ? (int) layout->pages.size() : 0; }
 
     void showPage (int p)
@@ -1756,7 +1767,8 @@ public:
             return {};
         const AutomationTarget want { (AutomationTargetKind) kind, index, slot, param };
         for (const auto& item : layout->items)
-            if (item.param != nullptr && (item.type == plugui::Item::knob || item.type == plugui::Item::vslider || item.type == plugui::Item::hslider)
+            if (item.param != nullptr && (item.type == plugui::Item::knob || item.type == plugui::Item::vslider || item.type == plugui::Item::hslider
+                                          || (braid && (item.type == plugui::Item::toggle || item.type == plugui::Item::menu)))
                 && conditionHolds (item))
                 if (const auto* k = knobFor (item.param))
                     if (const auto t = modring::taggedTarget (*k); t && *t == want)
@@ -2129,6 +2141,17 @@ public:
     static void setNormalised (juce::Slider& k, float v)
     {
         k.setValue (k.getMinimum() + (double) v * (k.getMaximum() - k.getMinimum()), juce::sendNotificationSync);
+    }
+
+    // a switch or list drawn by the page. Braid's were knobs until round 192c: as those they are the last control touched
+    // (links, automation) and one undo step
+    void setDrawn (juce::Slider& k, float v)
+    {
+        if (braid && k.onDragStart != nullptr)
+            k.onDragStart();
+        setNormalised (k, v);
+        if (braid && k.onDragEnd != nullptr)
+            k.onDragEnd();
     }
 
     // the radio's option cell (grids fill row by row)
@@ -2799,6 +2822,15 @@ public:
                         repaint();
                         return;
                     }
+        if (braid && layout != nullptr && wheel.deltaY != 0.0f) // round 192c: its switches and lists were knobs, which follow the wheel
+            for (const auto& item : layout->items)
+                if ((item.type == plugui::Item::toggle || item.type == plugui::Item::menu) && layoutRect (item).contains (e.position))
+                    if (auto* k = knobFor (item.param))
+                    {
+                        const auto range = k->getMaximum() - k->getMinimum();
+                        setDrawn (*k, juce::jlimit (0.0f, 1.0f, normalised (*k) + (float) ((wheel.deltaY > 0.0f ? 1.0 : -1.0) / range)));
+                        return;
+                    }
         juce::Component::mouseWheelMove (e, wheel);
     }
 
@@ -2949,7 +2981,7 @@ public:
                                       if (safe == nullptr)
                                           return;
                                       if (auto* knob = safe->knobFor (name.toRawUTF8()))
-                                          setNormalised (*knob, value);
+                                          safe->setDrawn (*knob, value);
                                       safe->repaint();
                                   });
                 menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (layoutRect (item).toNearestInt())));
@@ -2980,7 +3012,7 @@ public:
                 stepperDragged = 0;
             }
             else if (item.type == plugui::Item::toggle)
-                setNormalised (*k, normalised (*k) >= 0.5f ? 0.0f : 1.0f);
+                setDrawn (*k, normalised (*k) >= 0.5f ? 0.0f : 1.0f);
             else if (item.type == plugui::Item::radio)
             {
                 const auto count = (int) plugui::optionLabels (item).size();
@@ -3118,6 +3150,10 @@ public:
                     return juce::String (item.display) == "tbseqmidicopy"
                                ? trKeys ("Copies the sequence as notes, with its gate lengths, slides and accents: {0} pastes them in the Piano roll", { ui::keytext::action ("pianoRoll.paste") })
                                : tr ("Saves the sequence as a MIDI file, with its gate lengths, slides and accents");
+        if (braid && layout != nullptr) // round 192c: the whole name of a switch or list (its caption is the short one)
+            for (const auto& item : layout->items)
+                if (item.param != nullptr && layoutRect (item).contains (getMouseXYRelative().toFloat()))
+                    return lynx::utf8text::toJuce (item.param);
         const auto full = description();
         if ((layout != nullptr || sawPage != nullptr) && ! engineFilesMissing) // round 190in (FW-6): the line left the page; the page says it
             return full;
@@ -3201,6 +3237,18 @@ public:
     }
     void paintOverChildren (juce::Graphics& g) override
     {
+        if (braid && layout != nullptr) // round 192c: over the drawn controls and the knobs alike
+        {
+            juce::RectangleList<float> quiet;
+            for (const auto& item : layout->items)
+                if (item.type != plugui::Item::section && idleNow (item))
+                    quiet.addWithoutMerging (layoutRect (item).expanded (item.type == plugui::Item::knob ? 6.0f * layoutFactor() : 0.0f, 0.0f));
+            if (! quiet.isEmpty())
+            {
+                g.setColour (theme::colour::bg2.withAlpha (1.0f - theme::colour::disabledAlpha));
+                g.fillRectList (quiet);
+            }
+        }
         if (dropHighlight)
         {
             g.setColour (theme::colour::accent);
