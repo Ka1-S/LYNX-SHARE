@@ -677,6 +677,9 @@
                         texts (strip.moreToolsMenu(), inMenu);
                     else if (pl.mainMenu != nullptr)
                         texts (pl.mainMenu(), inMenu);
+                    for (const auto& s : inMenu)
+                        if (s.trim().endsWithIgnoreCase ("on/off")) // (an item with a tick says it twice)
+                            bad.add (juce::String (width) + ": \"" + s + "\"");
                     juce::StringArray shown;
                     if (strip.isVisible() && strip.getWidth() > 0)
                         for (const auto* child : strip.getChildren())
