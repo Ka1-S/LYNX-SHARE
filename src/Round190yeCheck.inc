@@ -88,10 +88,15 @@
                 {
                     // (round 191ab: the click's message may wait behind another one in the queue, a timer's or an earlier
                     // check's deferred deletion: up to 64 messages are run until it has been seen; one was run before)
-                    const auto runUntil = [] (const std::function<bool()>& seen) {
-                        for (int i = 0; i < 64 && ! seen(); ++i)
-                            if (! juce::detail::dispatchNextMessageOnSystemQueue (true))
-                                break;
+                    // (round 192c: 64 were too few once on Windows, after a whole self-test: a click's message goes behind every
+                    // message that earlier checks left; up to 2 s now, and the report says how many it took)
+                    juce::StringArray took;
+                    const auto runUntil = [&took] (const std::function<bool()>& seen) {
+                        const auto end = juce::Time::getMillisecondCounter() + 2000;
+                        int ran = 0;
+                        while (! seen() && juce::Time::getMillisecondCounter() < end && juce::detail::dispatchNextMessageOnSystemQueue (true))
+                            ++ran;
+                        took.add (juce::String (ran));
                     };
                     toggle->triggerClick();
                     runUntil ([&shows] { return shows > 0; });
@@ -99,7 +104,7 @@
                     toggle->triggerClick();
                     runUntil ([&hides] { return hides > 0; });
                     check ("Toggle shows the editor window, a second click hides it", shownOnce == 1 && hides == 1,
-                           juce::String (shows) + " / " + juce::String (hides));
+                           juce::String (shows) + " / " + juce::String (hides) + ", after " + took.joinIntoString (" and ") + " messages");
                 }
 #endif
                 yeSnap (*standIn, {}, "bridged-stand-in");
