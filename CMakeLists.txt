@@ -1173,6 +1173,15 @@ if(LYNX_BUILD_APP)
             target_link_libraries(lynx_named_pipe_tests PRIVATE bcrypt advapi32)
         endif()
         add_test(NAME lynx_named_pipe_tests COMMAND lynx_named_pipe_tests)
+        # round 192f (JUCE fix 670): text on several threads while typefaces are opened, closed and emptied from the cache
+        if(UNIX AND NOT APPLE)
+            add_executable(lynx_font_thread_tests tests/FontThreadsJuceTests.cpp)
+            target_compile_definitions(lynx_font_thread_tests PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0
+                JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
+            target_link_libraries(lynx_font_thread_tests PRIVATE juce::juce_graphics)
+            add_test(NAME lynx_font_thread_tests COMMAND lynx_font_thread_tests
+                ${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts/OpenSans-Regular.ttf 5)
+        endif()
         # round 190nz (issue #232 stage 2): the cross-window clipboard's documents and side file
         add_executable(lynx_crossclipboard_tests
             tests/CrossClipboardTests.cpp
