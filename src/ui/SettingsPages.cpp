@@ -11,6 +11,7 @@
 #include "ui/NumBox.h"
 #include "ui/DemoMode.h" // round 190pl
 #include "ui/SettingsPages.h"
+#include "ui/CjkFace.h"
 #include "ui/SettingsDialog.h" // round 190yv (647559): restartForSettings
 #include "ui/LabelFont.h"
 #include "core/TextSize.h"
@@ -1320,8 +1321,8 @@ private:
         // shown in the language just picked when it is already running, else in the current one
         const auto id = options.language;
         translationLink.setVisible (i18n::isNewTranslation (id));
-        // Linux without Noto CJK & co.: the language would show empty boxes
-        const auto noFont = theme::needsOwnFont (id) && theme::uiFontForLanguage (id).isEmpty();
+        // without a font for it and without LYNX's own (CjkFace.h) the language would show empty boxes
+        const auto noFont = theme::needsOwnFont (id) && theme::uiFontForLanguage (id).isEmpty() && theme::bundledCjkFace (false) == nullptr;
         languageNote.setText (noFont ? tr ("This language needs a Chinese / Japanese / Korean font: install the Noto Sans CJK fonts "
                                            "(fonts-noto-cjk or google-noto-sans-cjk-fonts), then restart LYNX SHARE.")
                                      : tr ("A new language is applied when LYNX SHARE restarts."),

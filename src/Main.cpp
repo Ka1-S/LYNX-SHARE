@@ -534,6 +534,7 @@ inline float noiseSign (std::int64_t n) noexcept
 #include "ui/StartPage.h"
 #include "ui/LoopStarterWindow.h" // round 190zg-A (Round190zgACheck.inc)
 #include "ui/CjkFace.h" // round 190zp-a (Round190zpACheck.inc: the CJK face on Linux)
+#include "ui/I18nCharacters.h" // round 192f (Round190zpACheck.inc: the characters asked of an installed font)
 #include "ui/SupportLynx.h" // round 190zp-a (Round190zpACheck.inc: issue #518)
 #include "core/LiveChatLog.h" // round 190zz-C (Round190zzCCheck.inc)
 #include "engine/RemoteOsc.h"
