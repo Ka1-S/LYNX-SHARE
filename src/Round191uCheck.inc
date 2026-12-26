@@ -464,8 +464,8 @@
             pump191u();
             const auto tools = menuRows191u (ui.getMenuForSnapshot (menuIndex (ui, tr ("Tools"))));
             const auto at = tools.indexOf ("# LYNX SHARE");
-            check ("e1 Tools ends with a LYNX SHARE section: Modulators, Analyze sample, Get audio, Reference match, Chord helper",
-                   at > 0 && tools.size() - at == 7 && tools.contains (tr ("Align to a lead vocal...")) && tools[at + 1] == tr ("Modulators...") && tools.indexOf (tr ("Modulators...")) == at + 1,
+            check ("e1 Tools ends with a LYNX SHARE section: Modulators, Analyze sample, Get audio, Align to a lead vocal, Reference match, Chord helper",
+                   at > 0 && tools.size() - at == 7 && tools.indexOf (tr ("Align to a lead vocal...")) == tools.indexOf (tr ("Get audio from a link...")) + 1 && tools[at + 1] == tr ("Modulators...") && tools.indexOf (tr ("Modulators...")) == at + 1,
                    tools.joinIntoString (" | ").fromLastOccurrenceOf ("Collect", true, false));
             const auto options = menuRows191u (ui.getMenuForSnapshot (menuIndex (ui, tr ("Options"))));
             check ("e1 Options: a LYNX SHARE section with Customize and LYNX extras", options.contains ("# LYNX SHARE")
