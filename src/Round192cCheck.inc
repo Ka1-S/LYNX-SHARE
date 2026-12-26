@@ -2823,7 +2823,27 @@
                         controls.push_back (c);
                 }
             if (controls.size() < 4)
+            {
+                // (a page whose engine has no table of parameters: does a knob go back with undo? Told, not judged: as before)
+                for (auto* child : page->getChildren())
+                    if (auto* slider = dynamic_cast<juce::Slider*> (child); slider != nullptr && slider->getName().isNotEmpty() && slider->isVisible() && slider->isEnabled())
+                    {
+                        const auto before = slider->getValue();
+                        slider->setValue (before < 0.5 * (slider->getMinimum() + slider->getMaximum()) ? slider->getMaximum() : slider->getMinimum(), juce::sendNotificationSync);
+                        const auto set = slider->getValue();
+                        engine.dispatchPendingMessages();
+                        engine.undo();
+                        for (int i = 0; i < 64; ++i)
+                        {
+                            engine.dispatchPendingMessages();
+                            juce::detail::dispatchNextMessageOnSystemQueue (true);
+                        }
+                        log << "     " << entry.label << ", no table: " << slider->getName() << " " << before << ", set to " << set << ", after undo " << slider->getValue()
+                            << (std::abs (slider->getValue() - before) > 1.0e-4 * (slider->getMaximum() - slider->getMinimum()) ? ": THE KNOB DOES NOT FOLLOW" : "") << "\n";
+                        break;
+                    }
                 continue;
+            }
             ++pages;
             const auto part192 = drumcontrols::defaultPart (*channel); // (the pad or key that the page shows)
             const auto target = [kind, part192] (const Control& c) {
