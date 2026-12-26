@@ -2435,6 +2435,35 @@
         return same && moved == braid::paramCount;
     }
 
+    // A page painted at its place in its window, as the window paints it, over `on` (none: nothing) and only in `places` (none:
+    // all of it); the picture of the page alone. A page keeps a base picture made for that place: painted anywhere else, a paint
+    // with it and one without it differ (4 of 255 in one pixel of Kick's and Hat's pad), which no window ever shows
+    static juce::Image pagePicture192c (juce::Component& page, const juce::Image* on, const juce::RectangleList<int>* places)
+    {
+        const auto* top = page.getTopLevelComponent();
+        const auto at = top != &page ? top->getLocalPoint (&page, juce::Point<int>()) : juce::Point<int>();
+        const juce::Point<int> off (juce::jmax (0, at.x), juce::jmax (0, at.y));
+        const auto size = page.getLocalBounds();
+        juce::Image window (juce::Image::ARGB, off.x + size.getWidth(), off.y + size.getHeight(), true, juce::SoftwareImageType());
+        const auto copy = [size] (const juce::Image& from, juce::Point<int> start, juce::Image& to, juce::Point<int> end) {
+            const juce::Image::BitmapData a (from, juce::Image::BitmapData::readOnly);
+            juce::Image::BitmapData b (to, juce::Image::BitmapData::writeOnly);
+            for (int y = 0; y < size.getHeight(); ++y)
+                std::memcpy (b.getPixelPointer (end.x, end.y + y), a.getPixelPointer (start.x, start.y + y), (std::size_t) (size.getWidth() * a.pixelStride));
+        };
+        if (on != nullptr)
+            copy (*on, {}, window, off);
+        {
+            juce::Graphics g (window);
+            g.setOrigin (off);
+            if (g.reduceClipRegion (size) && (places == nullptr || g.reduceClipRegion (*places)))
+                page.paintEntireComponent (g, true);
+        }
+        juce::Image picture (juce::Image::ARGB, size.getWidth(), size.getHeight(), true, juce::SoftwareImageType());
+        copy (window, off, picture, {});
+        return picture;
+    }
+
     // What a partial repaint may differ from the whole page by. JUCE's software renderer cuts a shape 1/256 of a pixel before the
     // right edge of the painted area (EdgeTable's constructor: rightLimit - 1) and gives a translucent picture's first pixel of a
     // row another opacity than the rest (TransformedImageFill): the outermost columns of a painted place differ by a few of 255,
@@ -2513,15 +2542,9 @@
             for (auto* child : page->getChildren())
                 if (auto* slider = dynamic_cast<juce::Slider*> (child); slider != nullptr && slider->getName().isNotEmpty())
                     sliders.push_back (slider);
-            const auto render = [page] (juce::Image image, const juce::RectangleList<int>* places) {
-                juce::Graphics g (image);
-                if (places == nullptr || g.reduceClipRegion (*places))
-                    page->paintEntireComponent (g, true);
-                return image;
-            };
-            const auto empty = [page] { return juce::Image (juce::Image::ARGB, page->getWidth(), page->getHeight(), true, juce::SoftwareImageType()); };
-            render (empty(), nullptr); // (the kept pictures are made)
-            auto before = render (empty(), nullptr);
+            const auto render = [page] (const juce::Image* on, const juce::RectangleList<int>* places) { return pagePicture192c (*page, on, places); };
+            render (nullptr, nullptr); // (the kept pictures are made)
+            auto before = render (nullptr, nullptr);
             int pageTried = 0, pageWhole = 0, pageBad = 0, pageLeft = 0, pageMost = 0, pageOwn = 0;
             for (std::size_t i = 0; i < sliders.size(); ++i)
                 for (const auto part : { 0.37, 1.0 })
@@ -2535,14 +2558,14 @@
                         continue;
                     ++pageTried;
                     auto places = channelPagePlaces (*page, slider.getName());
-                    auto after = render (empty(), nullptr);
+                    auto after = render (nullptr, nullptr);
                     if (! places)
                         ++pageWhole;
                     else
                     {
                         if (slider.isVisible())
                             places->add (slider.getBounds());
-                        const auto patched = render (before.createCopy(), &*places), again = render (after.createCopy(), &*places);
+                        const auto patched = render (&before, &*places), again = render (&after, &*places);
                         const juce::Image::BitmapData a (again, juce::Image::BitmapData::readOnly), b (patched, juce::Image::BitmapData::readOnly),
                             c (after, juce::Image::BitmapData::readOnly);
                         juce::Rectangle<int> differs;
@@ -2568,7 +2591,7 @@
                         if (slider.isVisible())
                         {
                             const juce::RectangleList<int> own (slider.getBounds());
-                            const auto alone = render (after.createCopy(), &own);
+                            const auto alone = render (&after, &own);
                             const juce::Image::BitmapData d (alone, juce::Image::BitmapData::readOnly);
                             for (int y = 0; y < d.height; ++y)
                                 for (int x192 = 0; x192 < d.width * d.pixelStride; ++x192)
@@ -2582,7 +2605,7 @@
                     before = after;
                     engine.dispatchPendingMessages();
                     // (a control that moves others, a preset's: the page follows as a whole)
-                    before = render (empty(), nullptr);
+                    before = render (nullptr, nullptr);
                 }
             ++pages;
             tried += pageTried;
@@ -2675,12 +2698,7 @@
                     engine.dispatchPendingMessages();
                     for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
                 };
-                const auto snapshot = [page] {
-                    juce::Image image (juce::Image::ARGB, page->getWidth(), page->getHeight(), true, juce::SoftwareImageType());
-                    juce::Graphics g (image);
-                    page->paintEntireComponent (g, true);
-                    return image;
-                };
+                const auto snapshot = [page] { return pagePicture192c (*page, nullptr, nullptr); };
                 auto expected = *channelPagePlaces (*page, first->getName());
                 expected.add (first->getBounds());
                 const auto kind = engine.getSong().channels[0].instrument;
@@ -2726,12 +2744,7 @@
                         break;
                     }
                     // (the picture after it: the places asked for, over the picture before)
-                    auto patched = before.createCopy();
-                    {
-                        juce::Graphics g (patched);
-                        if (g.reduceClipRegion (areas))
-                            page->paintEntireComponent (g, true);
-                    }
+                    const auto patched = pagePicture192c (*page, &before, &areas);
                     const auto after = snapshot();
                     if (const auto cut = cut192c (patched, after, areas); cut.wrong())
                     {
@@ -2950,12 +2963,7 @@
                     for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
                 }
             };
-            const auto snapshot = [page] {
-                juce::Image image (juce::Image::ARGB, page->getWidth(), page->getHeight(), true, juce::SoftwareImageType());
-                juce::Graphics g (image);
-                page->paintEntireComponent (g, true);
-                return image;
-            };
+            const auto snapshot = [page] { return pagePicture192c (*page, nullptr, nullptr); };
             juce::RectangleList<int> areas;
             int faults = 0;
             const auto change = [&] (const juce::String& what, const juce::String& which, const std::function<void()>& act) {
@@ -2967,13 +2975,7 @@
                 const auto asked = areas;
                 (void) snapshot(); // (the pictures that a page keeps are made at the second paint of a value)
                 const auto after = snapshot();
-                const auto patch = [&] (const juce::RectangleList<int>& clip) {
-                    auto image = before.createCopy();
-                    juce::Graphics g (image);
-                    if (! clip.isEmpty() && g.reduceClipRegion (clip))
-                        page->paintEntireComponent (g, true);
-                    return image;
-                };
+                const auto patch = [&] (const juce::RectangleList<int>& clip) { return pagePicture192c (*page, &before, &clip); };
                 const auto patched = patch (asked);
                 const juce::Image::BitmapData b (after, juce::Image::BitmapData::readOnly), c (before, juce::Image::BitmapData::readOnly);
                 const auto cut = cut192c (patched, after, asked);
