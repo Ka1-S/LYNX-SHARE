@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Round 192e: recording in a loop with the time selection made before the recording: every layout, against the base app (LYNX_CI_BASE:
+# Round 192e: recording in a loop with the time selection made before the recording, or moved during it: every layout, against the base app (LYNX_CI_BASE:
 # 0.1.35.1 with src/LoopTakes192eCheck.inc).
 set -uo pipefail
 bad=0

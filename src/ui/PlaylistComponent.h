@@ -1189,8 +1189,6 @@ private:
     void zoomIn (int anchorX);
     void zoomOut (int anchorX);
     void setTimeSelection (std::int64_t from, std::int64_t to, bool songMode = true); // also selects the clips it touches
-    void postTimeSelectionRefused();
-    bool rulerRefused = false; // the ruler press came while audio records (round 192e)
     void positionToTimeSelection (bool always);                 // the song position goes to its start (round 192e)
     void insertTimeSelection();
     void deleteTimeSelection();

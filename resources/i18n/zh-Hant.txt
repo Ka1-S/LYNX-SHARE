@@ -16025,5 +16025,4 @@ countries: tw hk mo
 "Pin at the song position: the audio here stays while you stretch the clip on either side; move the song position to move the pin" = "歌曲位置的圖釘：無論在哪一側伸縮片段，此處的音訊都保持不動；移動歌曲位置即可移動圖釘"
 "Stretch grip under audio clip titles (LYNX)" = "音訊片段標題下的伸縮把手 (LYNX)"
 "Stretch grip: drag a beat onto the grid line you want, the audio at the pin (the song position) stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "伸縮把手：把一拍拖到想要的格線，圖釘（歌曲位置）處的音訊不動  [Alt] 不貼齊  [Shift] 精細  滾輪：一個格線步長"
-"The time selection can't be changed while audio is being recorded" = "錄製音訊時無法變更時間選取範圍"
 "Ruler: [LMB] position  [Alt] no snap  [Ctrl][LMB], [RMB] or [2xLMB] drag selects the notes in a time range  [Shift][LMB] drag: move it  [Ctrl][Wheel] or a pinch: zoom  [Shift][Wheel] scroll" = "標尺：[LMB] 位置  [Alt] 不貼齊  [Ctrl][LMB]、[RMB] 或 [2xLMB] 拖曳選取時間範圍內的音符  [Shift][LMB] 拖曳：移動選取範圍  [Ctrl][Wheel] / 雙指捏合 縮放  [Shift][Wheel] 捲動"
