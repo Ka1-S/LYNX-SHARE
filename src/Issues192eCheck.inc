@@ -1110,14 +1110,16 @@
                 if (! isRoll || ! live)
                     same ("Shift+drag with no range: draws one", go ({ at (2.0), at (5.0) }, shift, false), 2 * bar, 5 * bar);
 
-                if (live && ! isRoll) // (the Clip-launch layout's Playlist takes the press's cell, as before this round)
-                    return;
                 same ("right-drag near its end: the end moves", go ({ at (3.9), at (5.7) }, right), start, 6 * bar);
                 same ("right-drag near its start: the start moves", go ({ at (2.6), at (0.7) }, right), bar, end);
                 same ("right-drag of the end past the start: they change places", go ({ at (3.9), at (1.3) }, right), bar, start);
                 same ("right-drag past the left end: from the start", go ({ at (2.6), out }, right), 0, end);
                 same ("right-drag from outside it", go ({ at (6.0), at (7.0) }, right), start, 7 * bar);
                 same ("a right click: the edge nearer to it goes there", go ({ at (3.7) }, right), start, 4 * bar);
+                // past the middle, with a line on the other side of it nearest: FL picks the edge by that line (FUN_00e56bf0), the
+                // Clip-launch layout by the pointer itself
+                same ("a right click past the middle of it", go ({ at (3.33) }, right), live ? start : 3 * bar, live ? 3 * bar : end);
+                same ("right-drag from past the middle of it", go ({ at (3.33), at (5.7) }, right), live ? start : end, 6 * bar);
                 got = go ({ at (3.9), at (5.3) }, right.withFlags (juce::ModifierKeys::altModifier));
                 kit.check ("#565 " + editor + ", Alt + right-drag: free" + in, got.first == start && std::abs ((double) got.second - (double) (at (5.3).x - at (0.0).x) / perTick()) <= 1.0 / perTick(), cells (got, bar));
                 if (! isRoll)
