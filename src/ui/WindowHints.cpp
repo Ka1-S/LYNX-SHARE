@@ -75,13 +75,18 @@ void applySizeHints (juce::Component& window)
 
 // JUCE writes WM_NORMAL_HINTS again (position and size only) on every move or resize it asks for, and once more after
 // the window's first paint (LinuxRepaintManager's forceSetBounds when it makes its image, no move message then): the
-// limits follow the moves, and are checked a while after the window is shown
+// limits follow the moves, and are checked a while after the window is shown or resized
 class SizeHintFollower final : public juce::ComponentListener,
                                private juce::Timer
 {
 public:
     explicit SizeHintFollower (juce::Component& w) : window (w) {}
-    void componentMovedOrResized (juce::Component& c, bool, bool) override { applySizeHints (c); }
+    void componentMovedOrResized (juce::Component& c, bool, bool resized) override
+    {
+        applySizeHints (c);
+        if (resized && c.isVisible())
+            watchAWhile(); // (round 192a: the image is made again for the new size, and the limits are gone with it)
+    }
     void componentVisibilityChanged (juce::Component& c) override
     {
         if (c.isVisible())
