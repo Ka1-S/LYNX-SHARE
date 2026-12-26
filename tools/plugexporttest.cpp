@@ -492,7 +492,7 @@ struct RawClapHost
 };
 
 // Round 192a: a setting that brings another latency, moved while a CLAP plays: the plugin asks for one restart, says the
-// number while it is activated, and is content with it afterwards. In a host that runs no timers for it either.
+// number while it is activated, and is content with it afterwards. On Linux in a host that runs no timers for it.
 void clapLiveLatency (const clap_plugin_entry_t* clapEntry, const Entry& entry)
 {
     const auto move = latencyMoveOf (entry);
@@ -549,7 +549,11 @@ void clapLiveLatency (const clap_plugin_entry_t* clapEntry, const Entry& entry)
             events.any = false;
             if (RawClapHost::callback.exchange (false))
                 plugin->on_main_thread (plugin);
+           #if JUCE_WINDOWS || JUCE_MAC
+            pump (10); // (every host there has a message loop, and the plugin's own timer runs by it)
+           #else
             juce::Thread::sleep (10);
+           #endif
         }
     };
     RawClapHost::callback = false;
