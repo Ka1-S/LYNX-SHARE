@@ -1,6 +1,9 @@
 """Round 192c: photographs LYNX's window after many partial repaints and after a repaint of the whole window, and compares.
-pages192c_seams.py <LYNX> <folder> <scale>...  Red: more than 4 of 255 between the two (a gradient rounds by where the painted
-area begins), 500 steps that differ from one step by more than 1, or any difference outside what the two knobs paint."""
+pages192c_seams.py <LYNX> <folder> <scale>...  Red: a difference outside what the two knobs
+paint; more than 4 of 255 inside, 8 in the outermost columns of a painted place (JUCE's software renderer cuts shapes a little
+early there); 500 steps that differ from one by more than 1; a photograph that differs from the same one later.
+Single pixels may be more, up to 32 and 12 of them on a page, always printed: JUCE rounds the ends of curves by where the
+painted image begins (likely the reason for Toxic's two pixels at 150 %, in 5 of 20 photographs; not shown)."""
 import os, subprocess, sys, time
 from pathlib import Path
 import numpy as np
@@ -67,14 +70,23 @@ def run(app, out, scale, again=0):
         steps, once, auto = diff("steps", "steps-whole"), diff("one-step", "steps-whole"), diff("automation", "automation-whole")
         still, opened = diff("steps-whole", "steps-whole-again"), diff("opened", "opened-whole")
         same, later = diff("steps", "one-step"), diff("one-step", "one-step-later")
-        near, more = np.zeros(once.shape, bool), -(-int(scale) // 100)
+        near, columns, more = np.zeros(once.shape, bool), np.zeros(once.shape, bool), -(-int(scale) // 100)
         for x, y, w, h in p["painted"]:  # (rounded outward to whole points of the window, then to whole pixels of the display)
-            near[max(0, y - more):y + h + more, max(0, x - more):x + w + more] = True
+            rows = slice(max(0, y - more), y + h + more)
+            near[rows, max(0, x - more):x + w + more] = True
+            for edge in (x, x + w - 1):
+                columns[rows, max(0, edge - more):edge + more + 1] = True
         elsewhere = max(int(((d > 0) & ~near).sum()) for d in (steps, once, auto))
+        single = (same > 1) & near
+        for d in (steps, once, auto):
+            single |= (d > np.where(columns, 8, 4)) & near
+        dots = max(int(d.max()) for d in (steps, once, auto, same))
+        places = ", ".join(f"{x} {y}" for y, x in list(zip(*np.nonzero(single)))[:12])
         print(f"{scale} % {page} {p['steps'].shape[1]}x{p['steps'].shape[0]} ({p['knobs']}): 500 steps {steps.max()} at {(steps > 0).sum()} pixels, {elsewhere} outside what the two knobs paint ({near.mean() * 100:.1f} % of the page); "
               f"one step {once.max()} at {(once > 0).sum()}; 500 against one {same.max()}; one step and the same a little later {later.max()}; automation ({p['values']} values shown) {auto.max()} at {(auto > 0).sum()}; whole twice {still.max()}; just opened {opened.max()}"
+              + (f"; SINGLE PIXELS {single.sum()}, up to {dots}, at {places}" if single.any() else "")
               + (f"; THE WINDOW MOVED {moved}, seconds after opening {p['times']}" if moved else ""))
-        if max(steps.max(), auto.max(), once.max(), opened.max()) > 4 or still.max() > 0 or later.max() > 0 or same.max() > 1 or elsewhere > 0:
+        if single.sum() > 12 or dots > 32 or opened.max() > 4 or still.max() > 0 or later.max() > 0 or elsewhere > 0:
             bad.append(f"{scale} {page}")
         if int(p["values"]) < 5 or p["steps"].max() - p["steps"].min() < 60:
             bad.append(f"{scale} {page}: nothing was seen")

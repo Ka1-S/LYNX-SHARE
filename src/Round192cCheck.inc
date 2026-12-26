@@ -2344,10 +2344,43 @@
         return same && moved == braid::paramCount;
     }
 
+    // What a partial repaint may differ from the whole page by. JUCE's software renderer cuts a shape 1/256 of a pixel before the
+    // right edge of the painted area (EdgeTable's constructor: rightLimit - 1) and gives a translucent picture's first pixel of a
+    // row another opacity than the rest (TransformedImageFill): the outermost columns of a painted place differ by a few of 255,
+    // more with more layers, however often it is painted. 8 of 255 there, 3 everywhere else
+    struct Cut192c
+    {
+        int column = 0, elsewhere = 0; // the largest difference in the outermost columns, and anywhere else
+        juce::Rectangle<int> where;    // of what is more than allowed
+        bool wrong() const { return column > 8 || elsewhere > 3; }
+        juce::String text() const { return juce::String (elsewhere) + " of 255 off, " + juce::String (column) + " in an outermost column, in " + where.toString(); }
+    };
+    static Cut192c cut192c (const juce::Image& partly, const juce::Image& whole, const juce::RectangleList<int>& painted)
+    {
+        Cut192c cut;
+        const juce::Image::BitmapData a (partly, juce::Image::BitmapData::readOnly), b (whole, juce::Image::BitmapData::readOnly);
+        for (int y = 0; y < a.height; ++y)
+            if (const auto *l = a.getLinePointer (y), *r = b.getLinePointer (y); std::memcmp (l, r, (std::size_t) (a.width * a.pixelStride)) != 0)
+                for (int x = 0; x < a.width; ++x)
+                {
+                    int here = 0;
+                    for (int byte = 0; byte < a.pixelStride; ++byte)
+                        here = juce::jmax (here, std::abs ((int) l[x * a.pixelStride + byte] - (int) r[x * a.pixelStride + byte]));
+                    if (here == 0)
+                        continue;
+                    const bool column = painted.containsPoint (x, y) && (! painted.containsPoint (x - 1, y) || ! painted.containsPoint (x + 1, y));
+                    auto& most = column ? cut.column : cut.elsewhere;
+                    most = juce::jmax (most, here);
+                    if (here > (column ? 8 : 3))
+                        cut.where = cut.where.isEmpty() ? juce::Rectangle<int> (x, y, 1, 1) : cut.where.getUnion ({ x, y, 1, 1 });
+                }
+        return cut;
+    }
+
     // A designed page paints only the places that show a value when that value changes (ChannelSettings' placesOf): the old
-    // picture with those places painted again has to be the picture of the whole page. The renderer rounds what the edge of a
-    // painted area cuts a little differently, there and at a knob that paints only itself (measured beside it): 3 of 255 at
-    // most are allowed for that, nothing for something left as it was. On every instrument's page; `everything`: every control,
+    // picture with those places painted again has to be the picture of the whole page. The renderer draws the edge of a painted
+    // area a little differently, there and at a knob that paints only itself (measured beside it): cut192c's rule is allowed for that,
+    // nothing for something left as it was. On every instrument's page; `everything`: every control,
     // two values each; else (the self-test) every switch and list and every sixth knob, one value
     juce::String pagePlaces192cCheck (juce::String& log, bool everything)
     {
@@ -2450,9 +2483,10 @@
                                 for (int x192 = 0; x192 < d.width * d.pixelStride; ++x192)
                                     pageOwn = juce::jmax (pageOwn, std::abs ((int) d.getLinePointer (y)[x192] - (int) c.getLinePointer (y)[x192]));
                         }
-                        if ((left || most > 3) && ++pageBad <= 6)
+                        const auto cut = cut192c (patched, after, *places);
+                        if ((left || cut.wrong()) && ++pageBad <= 6)
                             bad.add (juce::String (entry.label) + " " + slider.getName() + (left ? " LEFT" : "") + " at " + differs.toString() + ", " + juce::String (count) + " pixels by up to "
-                                     + juce::String (most) + ", painted " + places->getBounds().toString());
+                                     + juce::String (most) + " (" + cut.text() + "), painted " + places->getBounds().toString());
                     }
                     before = after;
                     engine.dispatchPendingMessages();
@@ -2465,7 +2499,7 @@
             log << "     " << entry.label << ": " << pageTried << " values, " << pageWhole << " of them paint the whole page, " << pageBad << " wrong, " << pageLeft << " left something out; edges differ by up to " << pageMost << " of 255, a knob's own by " << pageOwn << "\n";
         }
         const bool ok = bad.isEmpty() && pages >= 35 && tried > 500;
-        log << (ok ? "ok   " : "FAIL ") << "16 " << pages << " pages, " << tried << " values: what is painted again gives the whole page's picture, but for 3 of 255 at an edge (" << whole << " paint all of it)  [" << juce::String ((juce::Time::getMillisecondCounter() - started) / 1000.0, 1) << " s] [" << bad.joinIntoString ("; ") << "]\n";
+        log << (ok ? "ok   " : "FAIL ") << "16 " << pages << " pages, " << tried << " values: what is painted again gives the whole page's picture, but for the painted places' outermost columns (" << whole << " paint all of it)  [" << juce::String ((juce::Time::getMillisecondCounter() - started) / 1000.0, 1) << " s] [" << bad.joinIntoString ("; ") << "]\n";
         return ok ? "OK" : "ERROR 16 a part of a page is not painted again: " + bad.joinIntoString ("; ");
     }
 
@@ -2497,7 +2531,7 @@
 
     // Many partial repaints of a designed page, one over the other, at a display's scales: they must not build up. `steps` steps
     // of one knob, then of two neighbouring knobs in turn; each has to give the very picture that a single repaint of the same
-    // places gives, and that one differs from the whole page's by 3 of 255 at most. What is painted is rounded outward to
+    // places gives, and that one differs from the whole page's by no more than cut192c allows. What is painted is rounded outward to
     // whole pixels of the display, as JUCE does for a window; rounded inward it has to be seen here as wrong
     juce::String pageRepeats192cCheck (juce::String& log, int steps, const std::vector<double>& scales)
     {
@@ -2506,9 +2540,7 @@
         const skin::ScopedStretchPicturesFrozen frozen;
         const auto started = juce::Time::getMillisecondCounter();
         juce::StringArray bad;
-        int pages = 0, most = 0, inwardSeen = 0, fromOutside = 0;
-        int originMost = 0, originPictures = 0;
-        juce::String originAt;
+        int pages = 0, most = 0, mostColumn = 0, inwardSeen = 0, fromOutside = 0;
         double askedMost = 0.0;
         juce::String askedMostAt;
         struct Asked final : juce::CachedComponentImage // (what is asked to be painted; painting itself stays as it is)
@@ -2610,14 +2642,9 @@
                             page->paintEntireComponent (g, true);
                     }
                     const auto after = snapshot();
-                    const juce::Image::BitmapData a (patched, juce::Image::BitmapData::readOnly), b (after, juce::Image::BitmapData::readOnly);
-                    int d = 0;
-                    for (int y = 0; y < a.height; ++y)
-                        for (int at = 0; at < a.width * a.pixelStride; ++at)
-                            d = juce::jmax (d, std::abs ((int) a.getLinePointer (y)[at] - (int) b.getLinePointer (y)[at]));
-                    if (d > 3)
+                    if (const auto cut = cut192c (patched, after, areas); cut.wrong())
                     {
-                        bad.add (juce::String (entry.label) + " " + first->getName() + (outside ? " from outside" : "") + ": the picture is " + juce::String (d) + " off");
+                        bad.add (juce::String (entry.label) + " " + first->getName() + (outside ? " from outside" : "") + ": " + cut.text());
                         break;
                     }
                 }
@@ -2669,30 +2696,6 @@
                 };
                 const auto say = [&] (const juce::String& what) { bad.add (juce::String (entry.label) + " at " + juce::String (juce::roundToInt (scale * 100.0)) + " %: " + what); };
                 (void) whole(); // (the kept pictures of this scale are made)
-                {
-                    // a window's image begins where the painted area begins: the same page, whole, in an image that begins elsewhere
-                    const auto all = whole();
-                    juce::Image image (juce::Image::ARGB, width - 61, height - 37, true, juce::SoftwareImageType());
-                    {
-                        juce::Graphics g (image);
-                        g.setOrigin (-61, -37);
-                        g.addTransform (juce::AffineTransform::scale ((float) scale));
-                        page->paintEntireComponent (g, true);
-                    }
-                    const auto shifted = all.getClippedImage ({ 61, 37, width - 61, height - 37 }).createCopy();
-                    const auto d = difference (image, shifted);
-                    originPictures += d > 0 ? 1 : 0;
-                    int many192 = 0;
-                    for (int y = 0; y < image.getHeight(); ++y)
-                        for (int x = 0; x < image.getWidth(); ++x)
-                        {
-                            const auto m = image.getPixelAt (x, y), n = shifted.getPixelAt (x, y);
-                            many192 += juce::jmax (std::abs (m.getRed() - n.getRed()), std::abs (m.getGreen() - n.getGreen()), std::abs (m.getBlue() - n.getBlue())) > 3 ? 1 : 0;
-                        }
-                    log << "     origin: " << entry.label << " at " << juce::roundToInt (scale * 100.0) << " %: " << d << " of 255, " << many192 << " pixels over 3, in " << where.toString() << "\n";
-                    if (d > originMost)
-                        originMost = d, originAt = juce::String (entry.label) + " at " + juce::String (juce::roundToInt (scale * 100.0)) + " %";
-                }
                 for (const bool two : { false, true })
                 {
                     set (*first, 0.2), set (*second, 0.2);
@@ -2714,98 +2717,29 @@
                         set (*second, 0.85), paint (once, second, true);
                     if (const auto d = difference (many, once); d != 0)
                         say (juce::String (steps) + (two ? " steps of two knobs" : " steps") + " differ from one by " + juce::String (d) + " in " + where.toString() + " (" + first->getName() + " at " + (first->getBounds().toDouble() * scale).getSmallestIntegerContainer().toString() + ")");
-                    const auto d = difference (once, right);
-                    most = juce::jmax (most, d);
-                    if (d > 3)
-                        say (first->getName() + (two ? " and " + second->getName() : juce::String()) + ": " + juce::String (d) + " from the whole page");
-                    inwardSeen += difference (inward, right) > 3 ? 1 : 0;
+                    juce::RectangleList<int> painted;
+                    for (const auto* knob : { first, second })
+                        if (knob == first || two)
+                        {
+                            auto places = *channelPagePlaces (*page, knob->getName());
+                            places.add (knob->getBounds());
+                            for (const auto& r : places)
+                                painted.add ((r.toDouble() * scale).getSmallestIntegerContainer());
+                        }
+                    const auto cut = cut192c (once, right, painted);
+                    most = juce::jmax (most, cut.elsewhere), mostColumn = juce::jmax (mostColumn, cut.column);
+                    if (cut.wrong())
+                        say (first->getName() + (two ? " and " + second->getName() : juce::String()) + ": " + cut.text());
+                    inwardSeen += cut192c (inward, right, painted).wrong() ? 1 : 0;
                 }
             }
         }
         log << "     asked to be painted on " << pages << " pages, at most " << juce::String (askedMost * 100.0, 1) << " % of a page for a step (" << askedMostAt << "), " << fromOutside
             << " moved from outside\n";
-        {
-            // (and one gradient alone, painted into images that begin at 0, 0 and at 61, 37)
-            const auto gradient = [] (int x, int y) {
-                juce::Image image (juce::Image::ARGB, 300, 200, true, juce::SoftwareImageType());
-                juce::Graphics g (image);
-                g.setOrigin (-x, -y);
-                g.setGradientFill (juce::ColourGradient (juce::Colour (0xffff8020), 100.0f, 80.0f, juce::Colour (0xff101418), 317.0f, 211.0f, true));
-                g.fillRect (61, 37, 239, 163);
-                return image;
-            };
-            const auto a = gradient (0, 0), b = gradient (61, 37);
-            int d = 0;
-            for (int y = 37; y < 200; ++y)
-                for (int x = 61; x < 300; ++x)
-                {
-                    const auto m = a.getPixelAt (x, y), n = b.getPixelAt (x - 61, y - 37);
-                    d = juce::jmax (d, std::abs (m.getRed() - n.getRed()), std::abs (m.getGreen() - n.getGreen()), std::abs (m.getBlue() - n.getBlue()));
-                }
-            log << "     where the image begins: the whole page differs by up to " << originMost << " of 255 (" << originAt << ", " << originPictures
-                << " pictures of " << pages * (int) scales.size() << "), one gradient alone by up to " << d << "\n";
-            // MEASURING ONLY: four layers of one kind, painted whole and painted with a clip that cuts through them
-            const char* kinds[] { "a translucent gradient", "a translucent colour", "a picture, translucent", "a picture enlarged", "a picture enlarged, translucent", "a rounded frame", "words" };
-            for (int kind = 0; kind < 7; ++kind)
-                for (const auto scale : { 1.0f, 1.25f, 1.5f })
-                {
-                    juce::Image sprite (juce::Image::ARGB, 64, 48, true, juce::SoftwareImageType());
-                    {
-                        juce::Graphics g (sprite);
-                        g.setGradientFill (juce::ColourGradient (juce::Colour (0xc0ffd040), 10.0f, 10.0f, juce::Colour (0x40102040), 60.0f, 44.0f, true));
-                        g.fillRoundedRectangle (2.0f, 2.0f, 60.0f, 44.0f, 9.0f);
-                    }
-                    const auto paint = [&] (juce::Image& image, const juce::Rectangle<int>* clip) {
-                        juce::Graphics g (image);
-                        if (clip != nullptr)
-                            g.reduceClipRegion (*clip);
-                        g.addTransform (juce::AffineTransform::scale (scale));
-                        g.fillAll (juce::Colour (0xff182028));
-                        for (int layer = 0; layer < 4; ++layer)
-                        {
-                            const auto r = juce::Rectangle<float> (12.3f, 9.6f, 200.4f, 120.7f).reduced ((float) layer * 1.7f);
-                            if (kind == 0)
-                                g.setGradientFill (juce::ColourGradient (juce::Colour (0x60ff8020), 100.0f, 80.0f, juce::Colour (0x10101418), 217.0f, 111.0f, true)), g.fillRoundedRectangle (r, 7.0f);
-                            else if (kind == 1)
-                                g.setColour (juce::Colour (0x48ff8020)), g.fillRoundedRectangle (r, 7.0f);
-                            else if (kind == 5)
-                                g.setColour (juce::Colour (0xa0ff8020)), g.drawRoundedRectangle (r, 7.0f, 1.3f);
-                            else if (kind == 6)
-                                g.setColour (juce::Colour (0xc0ffe0c0)), g.setFont (15.0f), g.drawText ("Repainted places of a page", r.withY (r.getY() + 14.0f * (float) layer), juce::Justification::topLeft, false);
-                            else
-                            {
-                                g.setOpacity (kind == 3 ? 1.0f : 0.37f);
-                                if (kind == 2)
-                                    g.drawImageAt (sprite, 20 + layer, 20 + layer);
-                                else
-                                    g.drawImage (sprite, r);
-                            }
-                        }
-                    };
-                    juce::Image whole (juce::Image::ARGB, 360, 240, true, juce::SoftwareImageType());
-                    paint (whole, nullptr);
-                    int inner = 0, left = 0, right = 0, top = 0, bottom = 0;
-                    for (int at = 0; at < 24; ++at)
-                    {
-                        auto part = whole.createCopy();
-                        const juce::Rectangle<int> clip (31 + at, 27 + at, 40 + 2 * at, 35 + at);
-                        paint (part, &clip);
-                        for (int y = clip.getY(); y < clip.getBottom(); ++y)
-                            for (int x = clip.getX(); x < clip.getRight(); ++x)
-                            {
-                                const auto m = part.getPixelAt (x, y), n = whole.getPixelAt (x, y);
-                                const auto here = juce::jmax (std::abs (m.getRed() - n.getRed()), std::abs (m.getGreen() - n.getGreen()), std::abs (m.getBlue() - n.getBlue()));
-                                auto& side = x == clip.getX() ? left : x == clip.getRight() - 1 ? right : y == clip.getY() ? top : y == clip.getBottom() - 1 ? bottom : inner;
-                                side = juce::jmax (side, here);
-                            }
-                    }
-                    log << "     cut: " << kinds[kind] << " at " << juce::roundToInt (scale * 100.0f) << " %: left " << left << ", right " << right << ", top " << top << ", bottom " << bottom << ", inside " << inner << "\n";
-                }
-        }
         const auto fractions = std::any_of (scales.begin(), scales.end(), [] (double v) { return v != std::floor (v); });
         const bool ok = bad.isEmpty() && pages >= 30 && fromOutside >= 20 * (pages - 6) && (inwardSeen > 0 || ! fractions);
         log << (ok ? "ok   " : "FAIL ") << "17 " << pages << " pages, " << (int) scales.size() << " scales: " << steps << " partial repaints give the picture of one, at most " << most
-            << " of 255 from the whole page (rounded inward: " << inwardSeen << " pictures wrong)  [" << juce::String ((juce::Time::getMillisecondCounter() - started) / 1000.0, 1) << " s] ["
+            << " of 255 from the whole page, " << mostColumn << " in an outermost column (rounded inward: " << inwardSeen << " pictures wrong)  [" << juce::String ((juce::Time::getMillisecondCounter() - started) / 1000.0, 1) << " s] ["
             << bad.joinIntoString ("; ") << "]\n";
         return ok ? "OK" : "ERROR 17 partial repaints of a page build up or leave a seam: " + bad.joinIntoString ("; ");
     }
@@ -2835,7 +2769,7 @@
         const auto started = juce::Time::getMillisecondCounter();
         juce::StringArray bad;
         std::map<juce::String, std::pair<int, int>> seen; // (what was done: how often, and how often the picture changed)
-        int pages = 0, small = 0, most = 0;
+        int pages = 0, small = 0, most = 0, mostColumn = 0;
         std::map<juce::String, std::pair<int, int>> wholePaints; // (turned, automated, by a controller: how often, and how often it painted the whole page)
         juce::StringArray wholeBy;
         AudioEngine lister (false);
@@ -2930,63 +2864,18 @@
                     return image;
                 };
                 const auto patched = patch (asked);
-                const juce::Image::BitmapData a (patched, juce::Image::BitmapData::readOnly), b (after, juce::Image::BitmapData::readOnly), c (before, juce::Image::BitmapData::readOnly);
-                int d = 0;
+                const juce::Image::BitmapData b (after, juce::Image::BitmapData::readOnly), c (before, juce::Image::BitmapData::readOnly);
+                const auto cut = cut192c (patched, after, asked);
                 bool changed = false;
-                juce::Rectangle<int> where;
-                for (int y = 0; y < a.height; ++y)
-                {
-                    changed = changed || std::memcmp (b.getLinePointer (y), c.getLinePointer (y), (std::size_t) (a.width * a.pixelStride)) != 0;
-                    if (std::memcmp (a.getLinePointer (y), b.getLinePointer (y), (std::size_t) (a.width * a.pixelStride)) != 0)
-                        for (int at = 0; at < a.width * a.pixelStride; ++at)
-                            if (const auto here = std::abs ((int) a.getLinePointer (y)[at] - (int) b.getLinePointer (y)[at]); here > 0)
-                            {
-                                d = juce::jmax (d, here);
-                                if (here > 3)
-                                    where = where.isEmpty() ? juce::Rectangle<int> (at / a.pixelStride, y, 1, 1) : where.getUnion ({ at / a.pixelStride, y, 1, 1 });
-                            }
-                }
+                for (int y = 0; y < b.height && ! changed; ++y)
+                    changed = std::memcmp (b.getLinePointer (y), c.getLinePointer (y), (std::size_t) (b.width * b.pixelStride)) != 0;
                 auto& s = seen[what];
                 ++s.first;
                 s.second += changed ? 1 : 0;
                 small += changed && ! asked.containsRectangle (page->getLocalBounds()) ? 1 : 0;
-                most = juce::jmax (most, d);
-                if (d > 3 && faults < 4) // MEASURING ONLY: what makes it
-                {
-                    const auto most = [&after] (const juce::Image& image, const juce::RectangleList<int>* only, bool edgesOut) {
-                        int m = 0;
-                        for (int y = 0; y < image.getHeight(); ++y)
-                            for (int x = 0; x < image.getWidth(); ++x)
-                            {
-                                const auto p = image.getPixelAt (x, y), q = after.getPixelAt (x, y);
-                                if (p == q || (only != nullptr && ! only->containsPoint (x, y)))
-                                    continue;
-                                if (edgesOut)
-                                {
-                                    bool edge = false;
-                                    for (const auto& r : *only)
-                                        edge = edge || (r.contains (x, y) && ! r.reduced (1).contains (x, y));
-                                    if (edge)
-                                        continue;
-                                }
-                                m = juce::jmax (m, std::abs (p.getRed() - q.getRed()), std::abs (p.getGreen() - q.getGreen()), std::abs (p.getBlue() - q.getBlue()));
-                            }
-                        return m;
-                    };
-                    pageDrawsAll192c() = true;
-                    const auto all = most (patch (asked), nullptr, false);
-                    pageDrawsAll192c() = false;
-                    juce::RectangleList<int> wider;
-                    for (const auto& r : asked)
-                        wider.add (r.expanded (3));
-                    juce::RectangleList<int> oneMore;
-                    for (const auto& r : asked)
-                        oneMore.add (r.expanded (1).getIntersection (page->getLocalBounds()));
-                    log << "     " << entry.label << ", " << what << ", " << which << ": " << d << "; no item left out " << all << "; painted 1 wider " << most (patch (oneMore), nullptr, false) << "; painted 3 wider, the same places " << most (patch (wider), &asked, false)
-                        << "; away from their edges " << most (patched, &asked, true) << "; painted twice " << most (snapshot(), nullptr, false) << "\n";
-                }
-                if (d > 3 && ++faults <= 4)
-                    bad.add (juce::String (entry.label) + ", " + what + ", " + which + ": " + juce::String (d) + " of 255 stale in " + where.toString());
+                most = juce::jmax (most, cut.elsewhere), mostColumn = juce::jmax (mostColumn, cut.column);
+                if (cut.wrong() && ++faults <= 4)
+                    bad.add (juce::String (entry.label) + ", " + what + ", " + which + ": " + cut.text());
             };
             // a control with places of its own paints those, never the page
             const auto placed = [page] (const Control& c) { return channelPagePlaces (*page, c.slider->getName()).has_value(); };
@@ -3192,7 +3081,7 @@
         if (! wholeBy.isEmpty())
             bad.add ("the whole page is painted by " + wholeBy.joinIntoString (", "));
         const bool ok = bad.isEmpty() && all && pages >= 25 && seen.size() >= 11 && small > pages;
-        log << (ok ? "ok   " : "FAIL ") << "18 " << pages << " pages, changed from outside: nothing is left stale, at most " << most << " of 255; " << small << " changes painted less than the page  ["
+        log << (ok ? "ok   " : "FAIL ") << "18 " << pages << " pages, changed from outside: nothing is left stale, at most " << most << " of 255, " << mostColumn << " in an outermost column; " << small << " changes painted less than the page  ["
             << done.joinIntoString (", ") << "]  [" << juce::String ((juce::Time::getMillisecondCounter() - started) / 1000.0, 1) << " s] [" << bad.joinIntoString ("; ") << "]\n";
         return ok ? "OK" : "ERROR 18 a page shows something stale after a change from outside: " + bad.joinIntoString ("; ");
     }
