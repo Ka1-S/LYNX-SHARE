@@ -4,6 +4,7 @@
 
 #include "core/FruityDance.h"
 #include "core/LmmsImport.h"
+#include "core/SoundFont.h"
 namespace c192d
 {
 inline void putWord (std::vector<std::uint8_t>& d, std::size_t at, std::uint32_t w)
@@ -127,4 +128,13 @@ TEST (states192d_an_lmms_project_with_numbers_past_int_opens)
         CHECK (song.has_value());
         CHECK (! song || song->channels.size() == 1);
     }
+}
+
+// SoundFont Player's vibrato (scripts/state-damage.sh, 26 December): past the knob's end stays at the end
+TEST (states192d_a_damaged_soundfont_vibrato_stays_at_its_end)
+{
+    using namespace lynx;
+    const auto vibrato = [] (int raw) { return sf::paramFromFl (10, raw)->second; };
+    CHECK (vibrato (std::numeric_limits<int>::max()) == 1.0f && vibrato (128) == 1.0f && vibrato (127) == 1.0f);
+    CHECK (vibrato (std::numeric_limits<int>::min()) == 0.0f && vibrato (-128) == 0.0f && vibrato (0) == 0.5f);
 }
