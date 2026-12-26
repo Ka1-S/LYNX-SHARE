@@ -658,6 +658,8 @@ std::vector<Action> makeActions()
         // map; "snap.toggle" is the same from any window, without a key until one is given (e.g. Alt+S)
         { "playlist.snapToggle", TR_NOOP ("Snap on/off (the main snap)"), Context::playlist, { chord (backspace) } },
         { "playlist.changeIcon", TR_NOOP ("Change the selected tracks' icon"), Context::playlist, { chord (f3) } },
+        // issue #563 (round 193b): FL has it in the track's menu only (F2 there renames the pattern), so no key of its own
+        { "playlist.renameTrack", TR_NOOP ("Rename, color and icon of the selected Playlist track"), Context::playlist, {} },
         { "pianoRoll.snapToggle", TR_NOOP ("Snap on/off (the main snap)"), Context::pianoRoll, { chord (backspace) } },
         { "snap.toggle", TR_NOOP ("Snap on/off, from any window (the main snap)"), Context::global, {} },
         // FL's Performance mode (round 165m; Ctrl+P on FL's Playlist menu [DFM])

@@ -16672,6 +16672,22 @@ bool PlaylistComponent::runAction (const std::string& id)
         return true;
     }
 
+    if (is ("playlist.renameTrack")) // issue #563 (round 193b): the track menu's "Rename, color and icon...", for a key
+    {
+        auto targets = sortedTrackSelection();
+        if (targets.empty()) // (else the first track of the selected clips, as F3 below)
+            for (const auto i : selection)
+                if (i >= 0 && i < (int) engine.getSong().playlist.size())
+                {
+                    const auto t = engine.getSong().playlist[(std::size_t) i].track;
+                    targets = { targets.empty() ? t : juce::jmin (targets.front(), t) };
+                }
+        if (targets.empty())
+            ui::postHint ({ tr ("Select a track first (click its header) to rename it"), {}, false, false }, 3000);
+        else
+            renameTrack (std::find (targets.begin(), targets.end(), currentTrack) != targets.end() ? currentTrack : targets.front());
+        return true;
+    }
     if (is ("playlist.changeIcon")) // issue #220 (round 190ng): F3, the icon picker (search box first) of the selected tracks
     {
         auto targets = sortedTrackSelection();
