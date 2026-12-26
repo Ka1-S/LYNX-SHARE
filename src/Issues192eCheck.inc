@@ -1189,6 +1189,133 @@
                 rig.play (512);
             }
 
+            // the Playlist's time selection takes the song position to its start (FL 2026 live: bar 3, after Ctrl+B bar 5)
+            for (const auto style : { layoutstyle::Style::pattern, layoutstyle::Style::simple, layoutstyle::Style::clipLaunch })
+            {
+                const auto live = style == layoutstyle::Style::clipLaunch;
+                const juce::String in = live ? " (Clip-launch: it stays)" : style == layoutstyle::Style::simple ? " (Simple)" : "";
+                Rig rig (512, style, notes, 2 * bar);
+                rig.ui->showPanelsForSnapshot ({ workspace::Panel::playlist });
+                auto& pl = rig.ui->getPlaylistForSnapshot();
+                rig.engine.editSong ([&] (Song& s) {
+                    s.mode = PlayMode::song;
+                    Clip c;
+                    c.length = 2 * bar;
+                    s.playlist.push_back (c);
+                    c.start = 8 * bar;
+                    s.playlist.push_back (c);
+                });
+                Xm190Kit::settle (40);
+                pl.setViewForSnapshot (80.0, 0, 0);
+                const auto ctrlLeft = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::commandModifier | juce::ModifierKeys::ctrlModifier);
+                const auto rightButton = juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier);
+                const auto draw = [&] (std::int64_t a, std::int64_t b, juce::ModifierKeys mods, bool render) { // (a drag on the ruler, let go)
+                    const auto on = [&] (std::int64_t t) {
+                        return juce::Point<int> (pl.gridAreaForSnapshot().getX() + (int) (((double) t - pl.scrollTicksForSnapshot()) * pl.pixelsPerTickForTests()), PlaylistComponent::rulerTopForSnapshot() + 6);
+                    };
+                    const auto down = on (a + bar / 50), up = on (b);
+                    const auto event = [&] (juce::Point<int> p, bool dragged) {
+                        const auto now = juce::Time::getCurrentTime();
+                        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), p.toFloat(), mods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &pl, &pl, now, down.toFloat(), now, 1, dragged);
+                    };
+                    pl.mouseDown (event (down, false));
+                    pl.mouseDrag (event (up, true));
+                    pl.mouseUp (event (up, true));
+                    Xm190Kit::settle (30);
+                    if (render)
+                        rig.play (512);
+                };
+                const auto tell = [&] {
+                    const auto& s = rig.engine.getSong();
+                    return "at bar " + juce::String (rig.at() / (double) bar + 1.0, 3) + ", range " + juce::String ((double) s.loopStart / (double) bar + 1.0, 3) + ".." + juce::String ((double) s.loopEnd / (double) bar + 1.0, 3);
+                };
+                draw (2 * bar, 4 * bar, ctrlLeft, true);
+                const auto first = rig.engine.getSong().loopStart, length = rig.engine.getSong().loopEnd - first;
+                kit.check ("range: drawn in the Playlist, the song position goes to its start" + in, length > 0 && first > 0 && std::abs (rig.at() - (live ? 0.0 : (double) first)) < 0.001, tell());
+                kit.snap (*rig.ui, {}, "range-playlist" + juce::String (live ? "-live" : style == layoutstyle::Style::simple ? "-simple" : ""));
+                pl.selectClipsForSnapshot ({ 0 });
+                pl.keyForTests (juce::KeyPress ('b', juce::ModifierKeys (juce::ModifierKeys::commandModifier), 0));
+                Xm190Kit::settle (30);
+                rig.play (512);
+                kit.check ("range: Ctrl+B in the Playlist takes it on" + in, rig.engine.getSong().loopStart == first + length && std::abs (rig.at() - (live ? 0.0 : (double) (first + length))) < 0.001, tell());
+                kit.snap (*rig.ui, {}, "range-playlist-dup" + juce::String (live ? "-live" : style == layoutstyle::Style::simple ? "-simple" : ""));
+                if (live)
+                    continue;
+                // while it plays: inside the new range nothing jumps, Stop goes back to its start
+                rig.ui->keyPressed (juce::KeyPress (juce::KeyPress::spaceKey));
+                rig.play (44100);
+                const auto before = rig.at();
+                draw (3 * bar, 7 * bar, ctrlLeft, true);
+                const auto start = rig.engine.getSong().loopStart;
+                kit.check ("range: drawn around the position while it plays, no jump" + in, rig.at() > before && rig.at() < before + 60.0 && start < (std::int64_t) before, tell());
+                draw (6 * bar, 8 * bar, ctrlLeft, true);
+                const auto later = rig.engine.getSong().loopStart;
+                kit.check ("range: drawn after the position while it plays, on from its start" + in, rig.at() >= (double) later && rig.at() < (double) later + 60.0, tell());
+                rig.ui->keyPressed (juce::KeyPress (juce::KeyPress::spaceKey));
+                rig.play (1024);
+                kit.check ("range: stopping goes back to its start, Song mode" + in, ! rig.engine.getTransport().playing.load() && std::abs (rig.at() - (double) later) < 0.001, tell());
+
+                // recording (Loop record on, as LYNX starts): a range drawn behind the position does not take the take back
+                const auto clear = [&] { rig.engine.editSong ([] (Song& s) { s.loopStart = s.loopEnd = 0; }, false); };
+                clear();
+                rig.engine.seek ((double) (5 * bar));
+                rig.engine.setRecording (true);
+                rig.engine.play();
+                rig.play (22050);
+                Xm190Kit::settle (30);
+                const auto recorded = rig.at();
+                draw (2 * bar, 4 * bar, ctrlLeft, true);
+                rig.play (44100);
+                Xm190Kit::settle (30);
+                rig.play (512);
+                const auto after = rig.at();
+                kit.check ("recording: a range drawn behind the position does not move it" + in, rig.engine.getSong().hasLoop() && after > recorded + 1900.0 && after < recorded + 2100.0,
+                           "from bar " + juce::String (recorded / (double) bar + 1.0, 3) + ", " + tell());
+                pl.selectClipsForSnapshot ({ 0 });
+                pl.keyForTests (juce::KeyPress ('b', juce::ModifierKeys (juce::ModifierKeys::commandModifier), 0));
+                Xm190Kit::settle (30);
+                rig.play (22050);
+                kit.check ("recording: nor does Ctrl+B" + in, rig.at() > after + 900.0 && rig.at() < after + 1100.0, tell());
+                // one ahead loops when playback gets there; the recording over, the one behind does too
+                rig.engine.setRecording (false);
+                Xm190Kit::settle (60);
+                rig.play (1024);
+                kit.check ("recording: over, the range loops" + in, rig.engine.getSong().hasLoop() && inside (rig.at(), 1000 * bar, rig.engine.getSong().loopStart, rig.engine.getSong().loopEnd), tell());
+                rig.engine.stop();
+                rig.play (512);
+
+                // audio being recorded: no range is drawn at all
+                [&] (auto& engine) {
+                    if constexpr (requires { engine.pretendAudioTakesForTests (true); })
+                    {
+                        clear();
+                        engine.pretendAudioTakesForTests (true);
+                        draw (2 * bar, 4 * bar, ctrlLeft, false);
+                        const auto left = engine.getSong().hasLoop();
+                        draw (2 * bar, 4 * bar, rightButton, false);
+                        kit.check ("recording audio: the ruler draws no range" + in, ! left && ! engine.getSong().hasLoop(), tell());
+                        engine.pretendAudioTakesForTests (false);
+                    }
+                    else
+                        kit.check ("recording audio: the ruler draws no range" + in, false, "not in this build");
+                }(rig.engine);
+
+                // Pattern mode plays: the right button draws one and leaves it on, the left button goes to Song mode (FL)
+                clear();
+                rig.engine.editSong ([] (Song& s) { s.mode = PlayMode::pattern; }, false);
+                rig.engine.seek (0.0);
+                rig.engine.play();
+                rig.play (22050);
+                const auto pattern = rig.at();
+                draw (2 * bar, 4 * bar, rightButton, true);
+                kit.check ("range: the right button leaves Pattern mode on, without a jump" + in,
+                           rig.engine.getSong().hasLoop() && rig.engine.getSong().mode == PlayMode::pattern && rig.at() > pattern && rig.at() < pattern + 60.0, tell());
+                draw (2 * bar, 4 * bar, ctrlLeft, true);
+                kit.check ("range: the left button goes to Song mode, on from its start" + in, rig.engine.getSong().mode == PlayMode::song && inside (rig.at(), 1000 * bar, 2 * bar, 2 * bar + 60), tell());
+                rig.engine.stop();
+                rig.play (512);
+            }
+
             // an export of the pattern, from the same engine, has nothing of it
             {
                 const auto render = [&] (bool ranged) {
