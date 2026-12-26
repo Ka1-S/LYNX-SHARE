@@ -16,6 +16,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #if JUCE_MAC
  #include "platform/MacMessagePump.h" // (rollup 0.1.32 step 6; round 192b: the checks' message pump on macOS)
+ #include <CoreGraphics/CoreGraphics.h> // (192b diag)
  #include <signal.h>   // (round 190ur: src/Round190urCheck.inc, the helper processes it starts)
  #include <sys/wait.h>
  #include <unistd.h>
@@ -5930,6 +5931,19 @@ public:
                 return;
         }
 
+#if JUCE_MAC
+        if (args.contains ("--macnamebox")) // TEMPORARY, src/MacDiag192b.inc
+        {
+            runMacNameBoxTest (args[args.indexOf ("--macnamebox") + 1].unquoted());
+            return;
+        }
+        if (args.contains ("--macstarve"))
+        {
+            juce::File (args[args.indexOf ("--macstarve") + 1].unquoted()).replaceWithText (macStarveTest());
+            quit();
+            return;
+        }
+#endif
         if (args.contains ("--focustest"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
@@ -28532,6 +28546,7 @@ private:
 #include "TrialMark190qtCheck.inc" // round 190qt: a project from an FL trial save goes back to FL as one (option A)
 #include "Community190riCheck.inc" // round 190ri: the 0.1.32 community batch
 #include "NameBox192bCheck.inc" // round 192b: a slot's name box in the real window (--nameboxtest)
+#include "MacDiag192b.inc"
 #include "FlParity190tcCheck.inc" // round 190tc: FL parity block D part 1 (notes of no length, Shift+5 rows, ghosts, target links, slot names)
 #include "Perf190rnCheck.inc" // round 190rn: the undo history's memory cap
 #include "Perf190sbCheck.inc" // round 190sb: FL's plugin database kept between starts

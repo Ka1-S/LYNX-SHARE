@@ -38,8 +38,18 @@ inline Seen& seen()
 }
 
 // delivers what is queued now (messages posted meanwhile come with the next call). The limit is only for a queue that is stuck.
+inline bool oldPump() // (192b diag)
+{
+    static const bool old = juce::SystemStats::getEnvironmentVariable ("LYNX_OLDPUMP", {}).isNotEmpty();
+    return old;
+}
 inline bool deliverQueued (int limitMs = 10000)
 {
+    if (oldPump())
+    {
+        for (int i = 0; i < 64 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
+        return true;
+    }
     const Marker end;
     const auto start = juce::Time::getMillisecondCounter();
     const auto passed = [start] { return (int) (juce::Time::getMillisecondCounter() - start); };

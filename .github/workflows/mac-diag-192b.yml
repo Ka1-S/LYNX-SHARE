@@ -1,0 +1,52 @@
+# TEMPORARY (round 192b): flparity190tc and round191ab on a Mac, several times in one job. Lives on wip/192b-macdiag only.
+name: Mac message pump (192b, temporary)
+on:
+  push:
+    branches: ['wip/192b-macdiag']
+permissions:
+  contents: read
+concurrency:
+  group: mac-diag-192b
+  cancel-in-progress: true
+env:
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 170
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          brew list ninja > /dev/null 2>&1 || brew install ninja
+          brew list ccache > /dev/null 2>&1 || brew install ccache
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-macos-15-${{ github.sha }}
+          restore-keys: ccache-app-macos-15-
+      - name: JUCE (checksum verified)
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache \
+            -DLYNX_LTO=OFF
+          cmake --build build --target LYNX -- -k 0 -j 2
+          ccache --show-stats || true
+          tar -C build/LYNX_artefacts/Release -czf LYNX-mac.tar.gz LYNX.app
+      - uses: actions/upload-artifact@v4
+        with: { name: LYNX-mac-diag, path: LYNX-mac.tar.gz, retention-days: 3, compression-level: 0 }
+      - name: The two checks and the user's way
+        if: '!cancelled()'
+        run: bash tests/round/macdiag192b.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: macdiag, path: macdiag, retention-days: 5 }

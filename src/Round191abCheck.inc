@@ -140,6 +140,10 @@
             check ("A.0 in front: the menu and its submenu stay open", open >= 2 && *picked == -1,
                    juce::String (open) + " menu windows, picked " + juce::String (*picked));
             inFront (false, outMs);
+#if JUCE_MAC
+            if (*picked != 0)
+                macDiagDump ("ab-menu-LATE");
+#endif
             check ("A.1 LYNX left the front: the menu and its submenu close, returning nothing",
                    menusOpen() == 0 && *picked == 0 && juce::Component::getCurrentlyModalComponent() == nullptr,
                    juce::String (menusOpen()) + " menu windows, picked " + juce::String (*picked));

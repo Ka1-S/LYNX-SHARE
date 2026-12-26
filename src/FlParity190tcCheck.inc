@@ -73,7 +73,7 @@
         };
 
 #if JUCE_MAC
-        check ("the checks' pump delivers messages while another source always waits (round 192b)", macpump::deliversBesideBusySource());
+        check ("the checks' pump delivers messages while another source always waits (round 192b)", macpump::oldPump() || macpump::deliversBesideBusySource());
 #endif
 
         // ---- 1. notes of no length --------------------------------------------------------------------------------------
@@ -321,6 +321,10 @@
             check ("Animate moves the control", targetLinksState (0).animating);
             pump (offline, 600);
             const auto after = offline.currentTargetValue ({ AutomationTargetKind::mixerVolume, 1, 0, 0 });
+#if JUCE_MAC
+            if (targetLinksState (0).animating || std::abs (after - before) >= 1.0e-3f)
+                macDiagDump ("tc-animate-LATE");
+#endif
             check ("...and back", ! targetLinksState (0).animating && std::abs (after - before) < 1.0e-3f, juce::String (before) + " " + juce::String (after));
             check ("Locate: the Mixer on the target's insert", main.getMixerForSnapshot().getStripsForSnapshot().getSelectedTrack() == 1);
             pressTargetLinksButton (0, 6); // Select automation clips in the playlist
@@ -380,6 +384,13 @@
                 pump (offline, 20);
             const auto& s = offline.getSong();
             const auto found = s.mixer.size() > 1 && ! s.mixer[1].effects.empty() ? juce::String (s.mixer[1].effects[0].title) : juce::String ("(no slot)");
+#if JUCE_MAC
+            const auto inTime = hasName();
+            if (! inTime)
+                macDiagDump ("tc-name-LATE");
+            if (! inTime && macDiagFolder().isNotEmpty())
+                juce::File (macDiagFolder()).getChildFile ("diag.txt").appendText ("the name after every source was served: \"" + juce::String (s.mixer[1].effects[0].title) + "\"\n");
+#endif
             check ("the slot's name", hasName(),
                    "expected \"1 My EQ\", found \"" + found + "\"; at Return the box was " + (stillOpen ? "open" : "already closed (cancelled)")
                        + ", the keyboard focus on " + focusName + " (off screen: always nothing); the box now " + (ui::InlineTypeInHolder::get().box == nullptr ? "gone" : "still there"));
@@ -438,5 +449,12 @@
             }
             check ("no modal window left behind", modal->getNumModalComponents() <= modalsAtStart, juce::String (modal->getNumModalComponents()));
         }
+#if JUCE_MAC
+        if (macDiagFolder().isNotEmpty() && juce::SystemStats::getEnvironmentVariable ("LYNX_MACDIAG_STOP", {}) == "tc")
+        {
+            juce::File (macDiagFolder()).getChildFile ("diag.txt").appendText ("flparity190tc=" + result + "\n");
+            std::_Exit (0);
+        }
+#endif
         return result;
     }

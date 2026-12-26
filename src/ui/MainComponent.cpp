@@ -11659,6 +11659,12 @@ juce::String MainComponent::swingSilentReason (const Song& song)
 
 bool MainComponent::shouldReclaimKeyboardFocus()
 {
+    // (round 192b) a part of the window beside this view has the keys (FL's in-place type-in box: a slot's "Plugin name",
+    // "Transpose..."): they stay there. Taken back, the box saw a click elsewhere and closed by itself within a tick.
+    if (auto* focused = juce::Component::getCurrentlyFocusedComponent(); focused != nullptr)
+        if (auto* top = getTopLevelComponent(); top != nullptr && top != this && focused != top && focused->isShowing() && top->isParentOf (focused) && ! isParentOf (focused)
+                                                && focused != this && juce::SystemStats::getEnvironmentVariable ("LYNX_NOBOXFIX", {}).isEmpty()) // (192b diag: the switch)
+            return false;
     auto* peer = getPeer();
     return ! hasKeyboardFocus (true) && isShowing() && peer != nullptr && peer->isFocused() && juce::Process::isForegroundProcess()
            && juce::Component::getCurrentlyModalComponent() == nullptr && ! workspace.isDetachedWindowActive();
