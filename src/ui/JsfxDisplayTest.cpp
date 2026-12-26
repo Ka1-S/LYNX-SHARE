@@ -611,6 +611,74 @@ void check (const juce::File& folder, const juce::File& temp, juce::StringArray&
     }
    #endif
 
+   #if JUCE_WINDOWS || JUCE_LINUX
+    // 8c. a real window that is hidden or minimised draws nothing and goes on when it comes back, also when it opens minimised
+    if (! juce::Desktop::getInstance().getDisplays().displays.isEmpty()) // (Linux without an X server: no windows)
+    {
+        const auto run = [] (int ms) {
+            for (const auto from = juce::Time::getMillisecondCounter(); juce::Time::getMillisecondCounter() - from < (std::uint32_t) ms;)
+            {
+                for (int m = 0; m < 1000 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++m) {}
+                juce::Thread::sleep (4);
+            }
+        };
+        auto s = load (temp.getChildFile ("lynx_test_window.jsfx"), "desc:LYNX test - window\n@gfx 200 100\nseen += 1;\n");
+        const auto framesIn = [&] (int ms) {
+            const auto before = s.display->status().frames;
+            run (ms);
+            return s.display->status().frames - before;
+        };
+        const auto away = [&] (const char* what) {
+            run (600);
+            const auto n = framesIn (1000);
+            require (n == 0, juce::String (what) + " window: " + juce::String (n) + " frames");
+        };
+        const auto back = [&] (const char* what) {
+            run (600);
+            const auto n = framesIn (1000);
+            require (n >= 5, juce::String ("a window that was ") + what + " and is back: " + juce::String (n) + " frames");
+        };
+        const auto openWindow = [&] (bool minimised) {
+            s.close();
+            s.panel.reset (s.plugin->createEditor());
+            s.display = jsfxPanelDisplay (*s.panel);
+            require (s.display != nullptr, "no display for a window");
+            s.panel->setAlwaysOnTop (true);
+            s.panel->setTopLeftPosition (120, 120);
+            s.panel->addToDesktop (0);
+            if (minimised)
+                s.panel->getPeer()->setMinimised (true);
+            s.panel->setVisible (true);
+        };
+        openWindow (false);
+        back ("opened");
+        s.panel->setVisible (false);
+        away ("a hidden");
+        s.panel->setVisible (true);
+        back ("hidden");
+        s.panel->getPeer()->setMinimised (true);
+        run (600);
+        if (s.panel->getPeer()->isMinimised()) // (an X server without a window manager minimises nothing)
+        {
+            away ("a minimised");
+            s.panel->getPeer()->setMinimised (false);
+            back ("minimised");
+            juce::Logger::writeToLog ("jsfx display: minimised and restored");
+        }
+       #if JUCE_WINDOWS
+        else
+            require (false, "the window was not minimised");
+        openWindow (true);
+        run (300);
+        require (s.panel->getPeer()->isMinimised(), "the window did not open minimised");
+        away ("an opened minimised");
+        s.panel->getPeer()->setMinimised (false);
+        back ("opened minimised");
+       #endif
+        s.close();
+    }
+   #endif
+
     // 9. pictures: 512 MB together, and damaged or oversized files are refused
     {
         // (the folder is the open project's here, or the script could not read there at all: good.png proves it can)

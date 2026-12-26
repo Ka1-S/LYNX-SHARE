@@ -560,10 +560,12 @@ private:
             if (const auto* screen = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds()))
                 if (const auto hz = screen->verticalFrequencyHz.value_or (0.0); hz >= 20.0)
                     screenRate.store (hz);
-        const auto showing = forced || isShowing(); // (covered or minimised: the timer sees when that ends)
-        if (showing && ! isTimerRunning())
+        // as long as it is in a window at all: nobody tells it when a minimised, covered or hidden window comes back
+        // (isShowing() is false for a minimised one, too)
+        const auto inWindow = forced || getPeer() != nullptr;
+        if (inWindow && ! isTimerRunning())
             startTimerHz (5);
-        else if (! showing)
+        else if (! inWindow)
             stopTimer();
         if (active.exchange (now) != now && now)
             wake.signal();
