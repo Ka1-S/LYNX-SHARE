@@ -19013,7 +19013,13 @@ void PlaylistComponent::placeFiles (const juce::StringArray& files, const FilesP
             // a video dropped on the clip tracks: a video clip on a video track, where it was dropped (round 174d)
             videotracks::importVideo (engine, juce::File (f), engine.getSong().secondsForTicks (start));
         else if (addAudioClip (engine, juce::File (f), start, track, false, simpleHeaders)) // (Simple: a loop keeps time)
+        {
             ++track; // multiple files: one below the other
+            // issue #554 (FL 2026, REA_rodada192e §2): the dropped sample is the clip the next click places, untrimmed; of
+            // several files the last one
+            if (! simpleHeaders && layoutstyle::current() == layoutstyle::Style::pattern)
+                paintSource (ClipKind::audio, (int) engine.getSong().channels.size() - 1);
+        }
 }
 
 void PlaylistComponent::addAudioClipAtPlayhead (const juce::File& file)
