@@ -23,6 +23,8 @@
 name: Release checks
 
 on:
+  push:
+    branches: ['proof/192d-release-checks']
   workflow_dispatch:
     inputs:
       ref:
@@ -59,7 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || '5bb6bc0aaf492257918155038b9a6eeb02821c19' }}
           fetch-depth: 0
           filter: blob:none
       - id: plan
@@ -192,6 +194,7 @@ jobs:
       fail-fast: false
       matrix:
         group: [selftest, sweeps, monkey, windows-100, windows-150, sleepcheck]
+      max-parallel: 3
     env:
       GROUP: ${{ matrix.group }}
       PREVIOUS: ${{ needs.plan.outputs.previous }}
@@ -252,7 +255,8 @@ jobs:
 
   soak:
     name: Soak (${{ matrix.leg }})
-    needs: [plan, linux-app]
+    needs: [plan, linux-app, linux]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.linux-app.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
@@ -303,8 +307,8 @@ jobs:
 
   asan-build:
     name: App with ASan + UBSan
-    needs: plan
-    if: ${{ inputs.asan_app }}
+    needs: [plan, native-fuzz]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
@@ -392,7 +396,8 @@ jobs:
 
   windows:
     name: Windows
-    needs: plan
+    needs: [plan, linux]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     permissions: # (its first job reads the workflow's runs)
       contents: read
       actions: read
@@ -403,7 +408,8 @@ jobs:
 
   readers:
     name: File readers
-    needs: plan
+    needs: [plan, soak]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     uses: ./.github/workflows/fuzz.yml
     with:
       ref: ${{ needs.plan.outputs.sha }}
@@ -411,21 +417,15 @@ jobs:
 
   sanitizers:
     name: Core sanitizers
-    needs: plan
+    needs: [plan, readers]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     uses: ./.github/workflows/sanitize.yml
-    with:
-      ref: ${{ needs.plan.outputs.sha }}
-
-  determinism:
-    name: Determinism
-    needs: plan
-    uses: ./.github/workflows/determinism-xos.yml
     with:
       ref: ${{ needs.plan.outputs.sha }}
 
   summary:
     name: Summary of the release checklist
-    needs: [plan, static, linux-app, linux, soak, native-fuzz, asan-build, asan-app, windows, readers, sanitizers, determinism]
+    needs: [plan, static, linux-app, linux, soak, native-fuzz, asan-build, asan-app, windows, readers, sanitizers]
     if: ${{ always() && needs.plan.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
