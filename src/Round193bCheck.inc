@@ -597,6 +597,16 @@
             ui.setVisible (true);
             for (const auto* item : { "Undo history", "Versions", "Reference match" })
                 look (juce::String (item).toLowerCase().replaceCharacter (' ', '-'), menuItem (tr (item)));
+ #if JUCE_LINUX
+            // (JUCE writes the hint only where the display knows its name, which a window manager brings: the self-test's bare display
+            // has none, and whether something had asked for it before was chance. This read makes the name)
+            {
+                juce::Component any;
+                any.setSize (10, 10);
+                any.addToDesktop (0);
+                windowhints::motifItemsForTest (any);
+            }
+ #endif
             kit.check ("#562 windows with a system title bar don't show their name again inside", looked.size() >= 8 && doubles.isEmpty(),
                        juce::String (looked.size()) + " looked at (" + looked.joinIntoString (", ") + ")" + (doubles.isEmpty() ? juce::String() : "; " + doubles.joinIntoString ("; ")));
 
