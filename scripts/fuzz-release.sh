@@ -6,7 +6,7 @@
 #      /home/kauan/lynx-scratch190yb) runs once through the harness. This is libFuzzer's merge, so an input that crashes
 #      is reported and the replay goes on; the merged inputs become the run's starting corpus;
 #   2. fuzz: scripts/fuzz-readers.sh run for --minutes (ASan + UBSan, one worker, RSS 3 GB, one allocation 2 GB).
-# A crash, a sanitizer report or a leak in either step FAILS the reader; time-outs, slow units and out-of-memory inputs
+# A crash, a sanitizer report, a leak or an input not done in 60 s when it runs alone FAILS the reader; other time-outs, slow units and out-of-memory inputs
 # are listed as warnings (the readers' known linear corners, round 190yb findings.tsv F6). Exit 0 only when no reader
 # failed.
 #
@@ -86,6 +86,10 @@ for r in "${readers[@]}"; do
         b="$(basename "$f")"
         case "$b" in
             crash-*|leak-*) hard=$((hard + 1)); list="$list $b" ;;
+            # (round 192d: a WAV that JUCE never finished reading had been a warning only; one that ends when it runs alone was a busy machine)
+            timeout-*)
+                if timeout 150 "$bin" -timeout=60 -rss_limit_mb=3072 "$f" > "$w/again-$b.log" 2>&1; then soft=$((soft + 1))
+                else hard=$((hard + 1)); list="$list $b (not done in 60 s alone)"; fi ;;
             *) soft=$((soft + 1)) ;;
         esac
     done
