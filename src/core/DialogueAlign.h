@@ -1,12 +1,14 @@
 #pragma once
 
-// Dialogue alignment (round 174d, ADR): time-aligns a recorded take to the guide (the original line), offline — LYNX's
-// own algorithm, in the spirit of the alignment tools post-production uses. Both signals become frames of log band
-// energies (25 ms Hann windows every 10 ms, 24 bands 80 Hz…8 kHz, each band normalised over the utterance); dynamic
-// time warping inside a band around the diagonal finds the cheapest path; the path, smoothed and kept monotonic with
-// its slope limited, maps each guide time to a take time. The take is then rendered along that map with WSOLA (overlap-
-// add of 30 ms grains, each placed where it best continues the previous one), so the pitch and the voice stay.
-// No JUCE here (tests/Video174dTests.inc).
+// Dialogue and vocal alignment (round 174d, ADR; rebuilt in round 192f for #550): time-aligns a recorded take to a guide
+// (the original line, the lead vocal), offline. LYNX's own algorithm. Both signals become frames every 10 ms (30 ms Hann
+// windows, 24 mel bands in dB above the recording's own noise floor): the spectrum's smoothed shape, its change and the
+// level. Dynamic time warping finds the cheapest path, where leaving the present offset costs something, so held notes,
+// noise and a take that is already in time keep their own timing. Between the guide's events (syllables starting,
+// ending, changing) the offset runs straight. The map gives a take time for each guide time.
+// Timing only: nothing of the guide's pitch, level or tone goes into the take. The take is rendered along the map by the
+// Vocal stretch (core/TimeStretch), or only moved when one offset fits all of it.
+// No JUCE here (tests/Video174dTests.inc, tests/VocalAlign192fTests.inc).
 
 #include <cstddef>
 #include <utility>
@@ -18,7 +20,7 @@ struct Options
 {
     double maxShift = 1.0;   // seconds the take may run ahead of / behind the guide anywhere (the DTW band)
     double maxRate = 2.0;    // the warp's local speed stays in [1 / maxRate, maxRate]
-    double smoothing = 0.05; // seconds of path smoothing
+    double smoothing = 0.02; // seconds of path smoothing
     double strength = 1.0;   // 0 = no change, 1 = follow the guide fully
 };
 
@@ -34,7 +36,7 @@ Map align (const std::vector<float>& guide, const std::vector<float>& take, doub
 // The take rendered along the map: `outLength` samples (the guide's length), sample i plays the take at map.takeAt (i / sr)
 std::vector<float> warp (const std::vector<float>& take, double sampleRate, const Map& map, std::size_t outLength);
 
-// (exposed for the tests) the frame features: frames × 24 values
-std::vector<std::vector<float>> features (const std::vector<float>& signal, double sampleRate);
+// The same map with as few points as stay within `tolerance` seconds of it (about one per event: warp markers)
+Map simplified (const Map& map, double tolerance);
 constexpr double hopSeconds = 0.010;
 } // namespace lynx::align

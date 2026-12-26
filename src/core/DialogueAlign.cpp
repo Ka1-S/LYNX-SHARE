@@ -1,6 +1,9 @@
 #include "core/DialogueAlign.h"
 
+#include "core/TimeStretch.h"
+
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <complex>
 #include <cstdint>
@@ -42,62 +45,263 @@ void fft (std::vector<std::complex<double>>& a)
         }
     }
 }
-} // namespace
 
-std::vector<std::vector<float>> features (const std::vector<float>& x, double sr)
+// The analysis and the path's costs (round 192f: chosen on lead / double pairs with known times, judged on others).
+// Every rule here looks at ONE recording (its own floor, level, changes) or at the path alone (what a detour costs).
+// Nothing measures how well a stretch of the guide and the take match in order to decide whether, or how much, that
+// stretch is aligned; keep it so.
+constexpr int cepstra = 10;             // the shape of a band spectrum without its harmonics (pitch, vibrato)
+constexpr double windowSeconds = 0.030;
+constexpr double rangeDb = 45.0;        // what counts below a band's own loud level
+constexpr double floorAboveDb = 1.5;    // over the recording's own noise floor (the mean of its quietest frames)
+constexpr double floorShare = 0.16;     // the share of the frames that floor is taken from
+constexpr double soundLevel = 0.25;     // of the recording's loud level: below it a frame has no shape
+constexpr int changeSpan = 4;           // frames before / after: the change that marks an event
+constexpr int holdSpan = 12;            // and over more than half a vibrato cycle: the change a held note does not have
+constexpr double shapeWeight = 1.0, levelWeight = 3.0, changeWeight = 2.7;
+constexpr double stepCost = 2.25;       // a detour's cost per frame, and for starting one (in units of the distance)
+constexpr double startCost = 2.0;
+constexpr double quietCost = 0.6;       // ... in the recording's pauses, times this
+constexpr double heldCost = 0.5;        // ... in its held notes, plus up to this times
+constexpr double eventChange = 0.10, eventHold = 0.15; // an event of the guide: a peak of its change above these
+constexpr int eventPeak = 4, eventMargin = 2;
+constexpr double eventShare = 0.55;     // ... and of the largest change within holdSpan (not a vibrato swing beside a note's end)
+constexpr int straightLeast = 6;        // frames between two events before the offset runs straight across
+constexpr double padSeconds = 0.3;      // silence put around both, so a cut-off start or end has something to match
+
+struct Track
+{
+    std::vector<std::array<float, 2 * bandCount + 1>> frames; // shape, change, level
+    std::vector<double> level, change, hold;                  // per frame, over the padding too
+    std::size_t pad = 0;
+};
+
+using Bands = std::array<double, bandCount>;
+
+// Triangular mel bands, 80 Hz ... 8 kHz (below Nyquist), as mean powers
+std::vector<Bands> bandPowers (const std::vector<float>& x, double sr)
 {
     const auto hop = std::max<std::size_t> (1, (std::size_t) std::lround (hopSeconds * sr));
-    const auto win = std::max<std::size_t> (16, (std::size_t) std::lround (0.025 * sr));
+    const auto win = std::max<std::size_t> (16, (std::size_t) std::lround (windowSeconds * sr));
     std::size_t nfft = 1;
     while (nfft < win)
         nfft <<= 1;
-    const auto frames = x.size() < win ? (std::size_t) 1 : (x.size() - win) / hop + 1;
-    // band edges (log spaced, 80 Hz … 8 kHz, below Nyquist)
-    const auto top = std::min (8000.0, sr * 0.45);
-    std::vector<std::size_t> edges (bandCount + 1);
-    for (int b = 0; b <= bandCount; ++b)
+    nfft <<= 1;
+    const auto mel = [] (double f) { return 2595.0 * std::log10 (1.0 + f / 700.0); };
+    const auto hz = [] (double m) { return 700.0 * (std::pow (10.0, m / 2595.0) - 1.0); };
+    const auto lowest = mel (80.0), highest = mel (std::min (8000.0, sr * 0.45));
+    const auto edge = [&] (int b) { return hz (lowest + (highest - lowest) * b / (bandCount + 1)); };
+    std::array<std::vector<std::pair<std::size_t, double>>, bandCount> triangles;
+    for (int b = 0; b < bandCount; ++b)
     {
-        const auto f = 80.0 * std::pow (top / 80.0, (double) b / bandCount);
-        edges[(std::size_t) b] = std::clamp<std::size_t> ((std::size_t) std::lround (f * (double) nfft / sr), 1, nfft / 2);
+        const auto lo = edge (b), mid = edge (b + 1), hi = edge (b + 2);
+        auto& t = triangles[(std::size_t) b];
+        double sum = 0.0;
+        for (std::size_t k = 1; k <= nfft / 2; ++k)
+        {
+            const auto f = (double) k * sr / (double) nfft;
+            const auto w = f <= lo || f >= hi ? 0.0 : f < mid ? (f - lo) / (mid - lo) : (hi - f) / (hi - mid);
+            if (w > 0.0)
+            {
+                t.emplace_back (k, w);
+                sum += w;
+            }
+        }
+        for (auto& [k, w] : t)
+            w /= sum;
     }
     std::vector<double> hann (win);
     for (std::size_t i = 0; i < win; ++i)
         hann[i] = 0.5 - 0.5 * std::cos (2.0 * pi * (double) i / (double) (win - 1));
-    std::vector<std::vector<float>> out (frames, std::vector<float> (bandCount));
+    std::vector<Bands> out (x.size() / hop + 1);
     std::vector<std::complex<double>> buf (nfft);
-    for (std::size_t f = 0; f < frames; ++f)
+    for (std::size_t f = 0; f < out.size(); ++f)
     {
         std::fill (buf.begin(), buf.end(), std::complex<double> (0.0, 0.0));
         for (std::size_t i = 0; i < win; ++i)
         {
-            const auto k = f * hop + i;
-            buf[i] = k < x.size() ? x[k] * hann[i] : 0.0;
+            const auto k = (long long) (f * hop + i) - (long long) (win / 2); // (centred on the frame's time)
+            buf[i] = k >= 0 && k < (long long) x.size() ? x[(std::size_t) k] * hann[i] : 0.0;
         }
         fft (buf);
         for (int b = 0; b < bandCount; ++b)
         {
             double e = 0.0;
-            const auto lo = edges[(std::size_t) b], hi = std::max (lo + 1, edges[(std::size_t) b + 1]);
-            for (std::size_t k = lo; k < hi && k <= nfft / 2; ++k)
-                e += std::norm (buf[k]);
-            out[f][(std::size_t) b] = (float) std::log10 (e / (double) (hi - lo) + 1e-10);
+            for (const auto& [k, w] : triangles[(std::size_t) b])
+                e += w * std::norm (buf[k]);
+            out[f][(std::size_t) b] = e;
         }
-    }
-    // each band normalised over the utterance (level and microphone colour differences drop out)
-    for (int b = 0; b < bandCount; ++b)
-    {
-        double mean = 0.0, var = 0.0;
-        for (const auto& fr : out)
-            mean += fr[(std::size_t) b];
-        mean /= (double) frames;
-        for (const auto& fr : out)
-            var += (fr[(std::size_t) b] - mean) * (fr[(std::size_t) b] - mean);
-        const auto sd = std::sqrt (var / (double) frames) + 1e-3;
-        for (auto& fr : out)
-            fr[(std::size_t) b] = (float) ((fr[(std::size_t) b] - mean) / sd);
     }
     return out;
 }
+
+Track analyse (const std::vector<float>& x, double sr)
+{
+    constexpr auto B = (std::size_t) bandCount;
+    auto v = bandPowers (x, sr);
+    const auto n = v.size();
+    // each band in dB above this recording's own floor
+    std::array<double, B> low {}, high {};
+    std::vector<double> sorted (n);
+    double peak = 0.0;
+    for (std::size_t b = 0; b < B; ++b)
+    {
+        for (std::size_t f = 0; f < n; ++f)
+            sorted[f] = v[f][b];
+        std::sort (sorted.begin(), sorted.end());
+        const auto q = std::max<std::size_t> (1, (std::size_t) (floorShare * (double) n));
+        for (std::size_t k = 0; k < q; ++k)
+            low[b] += sorted[k] / (double) q;
+        high[b] = sorted[(std::size_t) (0.97 * (double) (n - 1))];
+        peak = std::max (peak, high[b]);
+    }
+    const auto db = [] (double d) { return std::pow (10.0, d / 10.0); };
+    Track t;
+    t.pad = (std::size_t) std::lround (padSeconds / hopSeconds);
+    std::vector<double> level (n, 0.0);
+    for (std::size_t b = 0; b < B; ++b)
+    {
+        const auto zero = std::max ({ low[b] * db (floorAboveDb), high[b] * db (-rangeDb), peak * db (-rangeDb - 15.0), 1.0e-14 });
+        for (std::size_t f = 0; f < n; ++f)
+        {
+            v[f][b] = std::max (0.0, 10.0 * std::log10 (v[f][b] / zero + 1.0e-30));
+            level[f] += v[f][b] / (double) B;
+        }
+    }
+    sorted = level;
+    std::sort (sorted.begin(), sorted.end());
+    const auto loud = std::max (1.0e-6, sorted[(std::size_t) (0.95 * (double) (n - 1))]);
+    // the shape: cosine-smoothed bands without their mean, each normalised over the sounding frames
+    std::array<std::array<double, B>, cepstra> cosine;
+    for (std::size_t k = 0; k < (std::size_t) cepstra; ++k)
+        for (std::size_t b = 0; b < B; ++b)
+            cosine[k][b] = std::sqrt (2.0 / (double) B) * std::cos (pi * (double) (k + 1) * ((double) b + 0.5) / (double) B);
+    std::vector<std::array<double, cepstra>> c (n);
+    std::vector<Bands> shape (n);
+    std::size_t sounding = 0;
+    for (std::size_t f = 0; f < n; ++f)
+    {
+        level[f] /= loud;
+        sounding += level[f] > soundLevel ? 1 : 0;
+        shape[f].fill (0.0);
+        for (std::size_t k = 0; k < (std::size_t) cepstra; ++k)
+        {
+            double sum = 0.0;
+            for (std::size_t b = 0; b < B; ++b)
+                sum += v[f][b] * cosine[k][b];
+            c[f][k] = sum;
+            for (std::size_t b = 0; b < B; ++b)
+                shape[f][b] += sum * cosine[k][b];
+        }
+    }
+    const auto count = std::max (1.0, (double) sounding);
+    for (std::size_t b = 0; b < B; ++b)
+    {
+        double mean = 0.0, var = 0.0;
+        for (std::size_t f = 0; f < n; ++f)
+            mean += level[f] > soundLevel ? shape[f][b] / count : 0.0;
+        for (std::size_t f = 0; f < n; ++f)
+            var += level[f] > soundLevel ? (shape[f][b] - mean) * (shape[f][b] - mean) / count : 0.0;
+        for (std::size_t f = 0; f < n; ++f)
+            shape[f][b] = (shape[f][b] - mean) / (std::sqrt (var) + 1.0);
+    }
+    const auto total = n + 2 * t.pad;
+    t.frames.resize (total);
+    t.level.assign (total, 0.0);
+    t.change.assign (total, 0.0);
+    t.hold.assign (total, 0.0);
+    const auto levelAt = [&] (long long f) { return f < 0 || f >= (long long) n ? 0.0 : std::min (1.2, level[(std::size_t) f]); };
+    const auto bandAt = [&] (long long f, std::size_t b) { return f < 0 || f >= (long long) n ? 0.0 : v[(std::size_t) f][b] / loud; };
+    const auto inside = [&] (long long f) { return (std::size_t) std::clamp (f, 0LL, (long long) n - 1); };
+    for (std::size_t i = 0; i < total; ++i)
+    {
+        const auto f = (long long) i - (long long) t.pad;
+        auto& o = t.frames[i];
+        o.fill (0.0f);
+        const auto here = f >= 0 && f < (long long) n;
+        const auto gate = shapeWeight * std::clamp ((levelAt (f) - soundLevel * 0.5) / soundLevel, 0.0, 1.0);
+        double sum = 0.0;
+        for (std::size_t b = 0; b < B; ++b)
+        {
+            double d = 0.0;
+            for (int k = 1; k <= changeSpan; ++k)
+                d += (bandAt (f + k, b) - bandAt (f - k, b)) / changeSpan;
+            sum += d * d;
+            o[b] = here ? (float) (gate * shape[(std::size_t) f][b]) : 0.0f;
+            o[B + b] = (float) (changeWeight * d);
+        }
+        o[2 * B] = (float) (levelWeight * std::sqrt ((double) B) * levelAt (f));
+        t.level[i] = levelAt (f);
+        t.change[i] = std::sqrt (sum / (double) B);
+        if (! here)
+            continue;
+        double slow = 0.0, rise = 0.0;
+        for (std::size_t k = 0; k < 8; ++k)
+        {
+            double d = 0.0;
+            for (int q = 1; q <= holdSpan; ++q)
+                d += (c[inside (f + q)][k] - c[inside (f - q)][k]) / holdSpan;
+            slow += d * d;
+        }
+        for (int q = 1; q <= holdSpan; ++q)
+            rise += (levelAt (f + q) - levelAt (f - q)) / holdSpan;
+        t.hold[i] = std::sqrt (slow / (double) B) / loud + std::abs (rise);
+    }
+    return t;
+}
+
+// What a detour costs at each frame, read off this recording alone: less in its pauses, more in its held notes
+std::vector<float> detourCosts (const Track& t)
+{
+    std::vector<float> out (t.level.size());
+    for (std::size_t k = 0; k < out.size(); ++k)
+    {
+        const auto sounds = std::clamp (t.level[k] / 0.4, 0.0, 1.0);
+        const auto held = heldCost * sounds * std::clamp (1.0 - t.hold[k] / 0.26, 0.0, 1.0);
+        out[k] = (float) ((1.0 + held) * (sounds + (1.0 - sounds) * quietCost));
+    }
+    return out;
+}
+
+// Between the guide's own events (the peaks of its change) the offset runs straight: a pause or a held note has nothing
+// to line up inside, so it takes the difference of the events on its two sides evenly. Before the first event and after
+// the last one the offset stays.
+void straightenBetweenEvents (const Track& guide, std::vector<double>& offset)
+{
+    const auto n = offset.size();
+    std::vector<char> event (n, 0);
+    for (std::size_t k = 0; k < n; ++k)
+    {
+        auto top = guide.hold[k] > eventHold && guide.change[k] > eventChange;
+        for (auto q = k > (std::size_t) eventPeak ? k - eventPeak : 0; top && q <= std::min (n - 1, k + eventPeak); ++q)
+            top = guide.change[q] <= guide.change[k];
+        for (auto q = k > (std::size_t) holdSpan ? k - holdSpan : 0; top && q <= std::min (n - 1, k + holdSpan); ++q)
+            top = eventShare * guide.change[q] <= guide.change[k];
+        if (top)
+            for (auto q = k > (std::size_t) eventMargin ? k - eventMargin : 0; q <= std::min (n - 1, k + eventMargin); ++q)
+                event[q] = 1;
+    }
+    for (std::size_t a = 0; a < n;)
+    {
+        if (event[a])
+        {
+            ++a;
+            continue;
+        }
+        auto b = a;
+        while (b < n && ! event[b])
+            ++b;
+        if (a == 0 && b == n)
+            return; // (no event at all)
+        const auto after = offset[b < n ? b : a - 1]; // (a > 0 when b == n, see above)
+        const auto before = a > 0 ? offset[a - 1] : after;
+        if (a == 0 || b == n || b - a >= (std::size_t) straightLeast)
+            for (auto q = a; q < b; ++q)
+                offset[q] = before + (after - before) * (double) (q - a + 1) / (double) (b - a + 1);
+        a = b;
+    }
+}
+} // namespace
 
 double Map::takeAt (double g) const noexcept
 {
@@ -117,191 +321,217 @@ double Map::takeAt (double g) const noexcept
 Map align (const std::vector<float>& guide, const std::vector<float>& take, double sr, const Options& o)
 {
     Map map;
-    auto G = features (guide, sr), T = features (take, sr);
-    const auto n = G.size(), m = T.size();
-    // pauses all look the same (their noise must not pull the path): a frame quieter than the utterance's average
-    // band level by more than half a deviation becomes one "silence" vector
-    std::vector<double> guideLevel (n);
-    for (auto* f : { &G, &T })
-        for (auto& fr : *f)
-        {
-            double level = 0.0;
-            for (const auto v : fr)
-                level += v;
-            level /= bandCount;
-            if (f == &G)
-                guideLevel[(std::size_t) (&fr - G.data())] = level;
-            if (level < -0.5)
-                std::fill (fr.begin(), fr.end(), -1.5f);
-        }
-    if (n < 2 || m < 2)
+    const auto hop = (std::size_t) std::max (1L, std::lround (hopSeconds * sr));
+    if (guide.size() < 2 * hop || take.size() < 2 * hop)
         return map;
-    const auto band = std::max<std::size_t> (8, (std::size_t) std::lround (o.maxShift / hopSeconds) + (std::size_t) std::llabs ((long long) m - (long long) n));
-    // DTW inside |j − i·m/n| ≤ band, the symmetric step pattern: (1,1) costs 2 d, (1,0) and (0,1) cost d
-    constexpr float inf = std::numeric_limits<float>::infinity();
+    const auto G = analyse (guide, sr), T = analyse (take, sr);
+    const auto n = G.frames.size(), m = T.frames.size();
+    const auto band = std::max<std::size_t> (8, (std::size_t) std::lround (o.maxShift / hopSeconds) + (n > m ? n - m : m - n));
     const auto width = 2 * band + 1;
-    std::vector<float> cost (n * width, inf);
-    std::vector<std::uint8_t> from (n * width, 0); // 0 diag, 1 from (i−1, j), 2 from (i, j−1)
-    auto centre = [&] (std::size_t i) { return (long long) std::llround ((double) i * (double) (m - 1) / (double) (n - 1)); };
-    auto idx = [&] (std::size_t i, long long j) -> long long {
-        const auto k = j - centre (i) + (long long) band;
-        return k >= 0 && k < (long long) width ? (long long) (i * width) + k : -1;
-    };
-    auto dist = [&] (std::size_t i, std::size_t j) {
+    // Dynamic time warping inside |j - i| <= band. A step of both costs twice the frames' distance, a step of one alone
+    // costs it once plus the detour's cost; starting a detour costs extra. So the take keeps its own timing wherever
+    // following the guide gains nothing (held notes, noise), and a take that is already in time is left alone.
+    // Three states, by the last step: both (0), the guide alone (1), the take alone (2).
+    constexpr float inf = std::numeric_limits<float>::infinity();
+    std::array<std::vector<float>, 3> cost;    // two rows of each
+    std::array<std::vector<float>, 3> last;
+    for (std::size_t s = 0; s < 3; ++s)
+    {
+        cost[s].assign (width, inf);
+        last[s].assign (width, inf);
+    }
+    std::vector<std::uint8_t> from (n * width, 0); // the state before, 2 bits per state
+    const auto guideCost = detourCosts (G), takeCost = detourCosts (T);
+    const auto distance = [&] (std::size_t i, std::size_t j) {
+        const auto& a = G.frames[i];
+        const auto& b = T.frames[j];
         float d = 0.0f;
-        for (int b = 0; b < bandCount; ++b)
-        {
-            const auto e = G[i][(std::size_t) b] - T[j][(std::size_t) b];
-            d += e * e;
-        }
-        return std::sqrt (d);
+        for (std::size_t k = 0; k < a.size(); ++k)
+            d += (a[k] - b[k]) * (a[k] - b[k]);
+        return std::sqrt (d / (float) bandCount);
     };
-    const float penalty = 0.0f; // (the symmetric form: a diagonal step costs 2 d, the others d)
+    // (column k of row i is the take's frame i + k - band)
     for (std::size_t i = 0; i < n; ++i)
     {
-        const auto c = centre (i);
-        for (auto j = std::max (0LL, c - (long long) band); j <= std::min ((long long) m - 1, c + (long long) band); ++j)
+        std::swap (cost, last);
+        for (auto& c : cost)
+            std::fill (c.begin(), c.end(), inf);
+        const auto k0 = i < band ? band - i : 0;
+        for (auto k = k0; k < width && i + k - band < m; ++k)
         {
-            const auto here = idx (i, j);
-            const auto d = dist (i, (std::size_t) j);
+            const auto j = i + k - band;
+            const auto d = distance (i, j);
             if (i == 0 && j == 0)
             {
-                cost[(std::size_t) here] = d;
+                cost[0][k] = d;
                 continue;
             }
-            float best = inf;
-            std::uint8_t step = 0;
+            const auto own = 0.5f * (guideCost[i] + takeCost[j]);
+            const auto step = d + (float) stepCost * own, start = (float) startCost * own;
+            std::uint8_t f = 0;
             if (i > 0 && j > 0)
-                if (const auto k = idx (i - 1, j - 1); k >= 0 && cost[(std::size_t) k] + 2.0f * d < best)
-                {
-                    best = cost[(std::size_t) k] + 2.0f * d;
-                    step = 0;
-                }
-            if (i > 0)
-                if (const auto k = idx (i - 1, j); k >= 0 && cost[(std::size_t) k] + d + penalty < best)
-                {
-                    best = cost[(std::size_t) k] + d + penalty;
-                    step = 1;
-                }
-            if (j > 0)
-                if (const auto k = idx (i, j - 1); k >= 0 && cost[(std::size_t) k] + d + penalty < best)
-                {
-                    best = cost[(std::size_t) k] + d + penalty;
-                    step = 2;
-                }
-            cost[(std::size_t) here] = best;
-            from[(std::size_t) here] = step;
+            {
+                const auto a = last[0][k], b = last[1][k], c = last[2][k];
+                const auto best = std::min ({ a, b, c });
+                cost[0][k] = best + 2.0f * d;
+                f = (std::uint8_t) (best == a ? 0 : best == b ? 1 : 2);
+            }
+            if (i > 0 && k + 1 < width)
+            {
+                const auto a = last[0][k + 1] + start, b = last[1][k + 1];
+                cost[1][k] = std::min (a, b) + step;
+                f = (std::uint8_t) (f | (a <= b ? 0 : 1) << 2);
+            }
+            if (j > 0 && k > 0)
+            {
+                const auto a = cost[0][k - 1] + start, b = cost[2][k - 1];
+                cost[2][k] = std::min (a, b) + step;
+                f = (std::uint8_t) (f | (a <= b ? 0 : 2) << 4);
+            }
+            from[i * width + k] = f;
         }
     }
-    // the path back from (n−1, m−1)
-    std::vector<double> takeOf (n, 0.0); // the take frame per guide frame (the mean of the cells the path visits)
-    std::vector<int> visits (n, 0);
-    std::size_t i = n - 1;
-    long long j = (long long) m - 1;
-    if (idx (i, j) < 0 || ! std::isfinite (cost[(std::size_t) idx (i, j)]))
+    // the path back from the end; per guide frame the mean offset (take - guide, in frames) of the cells it visits
+    auto i = n - 1, j = m - 1;
+    const auto end = j + band - i;
+    if (end >= width)
         return map;
+    const auto best = std::min ({ cost[0][end], cost[1][end], cost[2][end] });
+    if (! std::isfinite (best))
+        return map;
+    auto state = best == cost[0][end] ? 0 : best == cost[1][end] ? 1 : 2;
+    std::vector<double> offset (n, 0.0);
+    std::vector<int> visits (n, 0);
     for (;;)
     {
-        takeOf[i] += (double) j;
+        offset[i] += (double) j - (double) i;
         ++visits[i];
         if (i == 0 && j == 0)
             break;
-        const auto step = from[(std::size_t) idx (i, j)];
-        if (step == 0)
-        {
+        const auto was = state;
+        state = from[i * width + (j + band - i)] >> (2 * was) & 3;
+        if (was != 2)
             --i;
+        if (was != 1)
             --j;
-        }
-        else if (step == 1)
-            --i;
-        else
-            --j;
-        if (j < 0 || idx (i, j) < 0)
-            break;
     }
     for (std::size_t k = 0; k < n; ++k)
-        takeOf[k] = visits[k] > 0 ? takeOf[k] / visits[k] : (k > 0 ? takeOf[k - 1] : 0.0);
-    // smoothing, then a monotonic path with a limited slope
+        offset[k] /= std::max (1, visits[k]);
+    straightenBetweenEvents (G, offset);
+    // smoothed, weighted by the guide's own loudness (the words count, not the pauses)
     const auto r = std::max<std::size_t> (1, (std::size_t) std::lround (o.smoothing / hopSeconds));
-    // (weighted by loudness: in pauses the path is arbitrary — noise matches noise — and must not pull the edges of
-    // the words; the offset there is the one of the words around)
-    std::vector<double> weight (n);
-    for (std::size_t k = 0; k < n; ++k)
-    {
-        const auto level = std::max (0.0, guideLevel[k] + 1.0);
-        weight[k] = 0.02 + level * level;
-    }
     std::vector<double> smooth (n);
     for (std::size_t k = 0; k < n; ++k)
     {
         double s = 0.0, w = 0.0;
         for (auto q = k > r ? k - r : 0; q <= std::min (n - 1, k + r); ++q)
         {
-            s += (takeOf[q] - (double) q) * weight[q];
-            w += weight[q];
+            const auto weight = 0.02 + G.level[q] * G.level[q];
+            s += offset[q] * weight;
+            w += weight;
         }
-        smooth[k] = (double) k + s / w; // (the offsets are averaged, not the positions)
+        smooth[k] = s / w;
     }
-    const auto lo = 1.0 / o.maxRate, hi = o.maxRate;
+    // the speed limit, from both sides, so a large move is centred on its place and not late (the mean of two offsets
+    // inside the limit is inside it too)
+    const auto slowest = 1.0 / o.maxRate - 1.0, fastest = o.maxRate - 1.0;
+    auto ahead = smooth, back = smooth;
     for (std::size_t k = 1; k < n; ++k)
-        smooth[k] = std::clamp (smooth[k], smooth[k - 1] + lo, smooth[k - 1] + hi);
-    map.points.reserve (n);
-    for (std::size_t k = 0; k < n; ++k)
+        ahead[k] = std::clamp (smooth[k], ahead[k - 1] + slowest, ahead[k - 1] + fastest);
+    for (auto k = n - 1; k-- > 0;)
+        back[k] = std::clamp (smooth[k], back[k + 1] - fastest, back[k + 1] - slowest);
+    const auto strength = std::clamp (o.strength, 0.0, 1.0);
+    map.points.reserve (n - 2 * G.pad);
+    for (auto k = G.pad; k < n - G.pad; ++k)
     {
-        const auto g = (double) k * hopSeconds;
-        const auto t = smooth[k] * hopSeconds;
-        map.points.emplace_back (g, g + (t - g) * std::clamp (o.strength, 0.0, 1.0));
+        const auto g = (double) (k - G.pad) * hopSeconds;
+        map.points.emplace_back (g, g + 0.5 * (ahead[k] + back[k]) * hopSeconds * strength);
     }
     return map;
 }
 
+Map simplified (const Map& map, double tolerance)
+{
+    const auto& p = map.points;
+    if (p.size() < 3)
+        return map;
+    std::vector<char> keep (p.size(), 0);
+    keep.front() = keep.back() = 1;
+    std::vector<std::pair<std::size_t, std::size_t>> spans { { 0, p.size() - 1 } };
+    while (! spans.empty())
+    {
+        const auto [a, b] = spans.back();
+        spans.pop_back();
+        double worst = tolerance;
+        std::size_t at = 0;
+        for (auto k = a + 1; k < b; ++k)
+        {
+            const auto line = p[a].second + (p[b].second - p[a].second) * (p[k].first - p[a].first) / (p[b].first - p[a].first);
+            if (const auto e = std::abs (p[k].second - line); e > worst)
+            {
+                worst = e;
+                at = k;
+            }
+        }
+        if (at == 0)
+            continue;
+        keep[at] = 1;
+        spans.emplace_back (a, at);
+        spans.emplace_back (at, b);
+    }
+    Map out;
+    for (std::size_t k = 0; k < p.size(); ++k)
+        if (keep[k])
+            out.points.push_back (p[k]);
+    return out;
+}
+
 std::vector<float> warp (const std::vector<float>& take, double sr, const Map& map, std::size_t outLength)
 {
-    std::vector<float> out (outLength, 0.0f), norm (outLength, 0.0f);
+    std::vector<float> out (outLength, 0.0f);
     if (take.empty() || outLength == 0)
         return out;
-    const auto grain = std::max<std::size_t> (32, (std::size_t) std::lround (0.030 * sr));
-    const auto hop = grain / 2;
-    const auto tolerance = (long long) std::lround (0.008 * sr); // where a grain may slide to fit
-    std::vector<float> window (grain);
-    for (std::size_t i = 0; i < grain; ++i)
-        window[i] = (float) (0.5 - 0.5 * std::cos (2.0 * pi * (double) i / (double) grain));
-    auto sample = [&] (long long k) { return k >= 0 && k < (long long) take.size() ? take[(std::size_t) k] : 0.0f; };
-    long long previous = -1; // where the previous grain was read from
-    for (std::size_t o = 0; o < outLength; o += hop)
+    const auto line = simplified (map, 0.001);
+    // one offset throughout: the take itself, moved by whole samples (nothing is stretched, so nothing changes)
+    const auto offsetAt = [&] (std::size_t k) { return line.points[k].second - line.points[k].first; };
+    if (line.empty() || (line.points.size() == 2 && std::abs (offsetAt (0) - offsetAt (1)) < 0.001))
     {
-        const auto centreSeconds = ((double) o + (double) grain * 0.5) / sr;
-        auto target = (long long) std::llround (map.takeAt (centreSeconds) * sr - (double) grain * 0.5);
-        if (previous >= 0)
-        {
-            // WSOLA: the grain that best continues the previous one's natural next half
-            const auto natural = previous + (long long) hop;
-            double best = -1e30;
-            long long bestK = target;
-            for (auto d = -tolerance; d <= tolerance; d += 2)
-            {
-                const auto k = target + d;
-                double c = 0.0;
-                for (std::size_t q = 0; q < hop; q += 2)
-                    c += (double) sample (k + (long long) q) * (double) sample (natural + (long long) q);
-                if (c > best)
-                {
-                    best = c;
-                    bestK = k;
-                }
-            }
-            target = bestK;
-        }
-        for (std::size_t q = 0; q < grain && o + q < outLength; ++q)
-        {
-            out[o + q] += sample (target + (long long) q) * window[q];
-            norm[o + q] += window[q];
-        }
-        previous = target;
+        const auto shift = line.empty() ? 0LL : std::llround (0.5 * (offsetAt (0) + offsetAt (1)) * sr);
+        for (std::size_t k = 0; k < outLength; ++k)
+            if (const auto s = (long long) k + shift; s >= 0 && s < (long long) take.size())
+                out[k] = take[(std::size_t) s];
+        return out;
     }
+    // Vocal / mono (Signalsmith Stretch with the attacks put back unstretched). Silence goes around the take so that its
+    // ends fall outside the guide; `lead` = the source seconds played before the guide's zero.
+    const auto seconds = (double) outLength / sr, first = map.takeAt (0.0);
+    const auto pad = std::max (0.0, -first) + 0.5, tail = std::max (0.0, map.takeAt (seconds) - (double) take.size() / sr) + 0.5;
+    const auto padFrames = (std::size_t) std::lround (pad * sr), tailFrames = (std::size_t) std::lround (tail * sr);
+    SampleData source;
+    source.sampleRate = sr;
+    source.left.assign (padFrames + take.size() + tailFrames, 0.0f);
+    std::copy (take.begin(), take.end(), source.left.begin() + (std::ptrdiff_t) padFrames);
+    const auto lead = first * sr + (double) padFrames;
+    StretchMap stretch { { 0.0, 0.0 } };
+    const auto add = [&] (double g) {
+        const auto s = map.takeAt (g) * sr + (double) padFrames, t = g * sr + lead;
+        if (s > stretch.back().first + 1.0 && t > stretch.back().second + 1.0)
+            stretch.emplace_back (s, t);
+    };
+    add (0.0);
+    for (const auto& p : line.points)
+        if (p.first > 0.0 && p.first < seconds)
+            add (p.first);
+    add (seconds);
+    const auto frames = (double) source.left.size();
+    stretch.emplace_back (frames, stretch.back().second + frames - stretch.back().first);
+    const auto rendered = timeStretchMapped (source, stretch, StretchMethod::mono);
+    if (rendered == nullptr)
+        return out;
+    const auto skip = std::llround (lead);
     for (std::size_t k = 0; k < outLength; ++k)
-        if (norm[k] > 1e-3f)
-            out[k] /= norm[k];
+        if (const auto s = (long long) k + skip; s >= 0 && s < (long long) rendered->left.size())
+            out[k] = rendered->left[(std::size_t) s];
     return out;
 }
 } // namespace lynx::align
