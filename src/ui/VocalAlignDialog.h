@@ -30,7 +30,7 @@ std::unique_ptr<juce::Component> makePanel (AudioEngine& engine, std::vector<int
 bool waitForAnalysis (juce::Component& panel, int timeoutMs); // (the message loop is not needed)
 // "tightness" (%), "most" (ms), "after" (0 / 1), "lead" (a Playlist track), "listen" (0 / 1)
 bool setControl (juce::Component& panel, const juce::String& name, double value);
-double controlValue (juce::Component& panel, const juce::String& name); // also "moves" (the first layer, ms), "kept" (marked parts), "playhead" (song seconds); "follow": -1 not offered
+double controlValue (juce::Component& panel, const juce::String& name); // also "moves" (the first layer, ms), "kept" (marked parts), "cut" (rows lower than their text), "playhead" (song seconds); "follow": -1 not offered
 int layerCount (juce::Component& panel);
 juce::String statusOf (juce::Component& panel, int layer);
 void keepRange (juce::Component& panel, int layer, double fromSeconds, double toSeconds); // song seconds, as a drag in the Before view

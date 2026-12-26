@@ -1,5 +1,6 @@
 #include "ui/VocalAlignDialog.h"
 
+#include "core/TimeStretch.h"
 #include "core/TrackClips.h"
 #include "core/UndoNames.h"
 #include "core/VocalAlign.h"
@@ -14,6 +15,7 @@
 #include <atomic>
 #include <cmath>
 #include <numeric>
+#include <tuple>
 
 namespace lynx::ui::vocalaligndlg
 {
@@ -43,6 +45,7 @@ struct Layer
     bool on = true;
     // measured
     align::Map found;         // the aligner's map, seconds from window.from
+    double further = 0.0;     // seconds: how late it seems as a whole where that is more than it may move (only told, never used)
     std::vector<float> peaks; // before, from the picture's start
     align::Map map;           // with the controls
     vocalalign::Plan plan;
@@ -55,6 +58,7 @@ struct Layer
 struct Measured
 {
     std::vector<align::Map> maps;
+    std::vector<double> further; // as Layer::further
     std::vector<std::vector<float>> peaks;
     std::vector<float> lead;
 };
@@ -79,7 +83,12 @@ class Aligner final : public juce::Thread
 public:
     Aligner (std::vector<Played> l, const std::vector<Layer>& ls, double from, double seconds, double maxMove)
         : juce::Thread ("LYNX vocal align"), lead (std::move (l)), layers (ls), pictureFrom (from), pictureSeconds (seconds), most (maxMove) {}
-    ~Aligner() override { stopThread (20000); }
+    ~Aligner() override
+    {
+        giveUp();
+        stopThread (20000);
+    }
+    void giveUp() noexcept { stop.store (true); } // (`finished` follows within a few milliseconds)
 
     void run() override
     {
@@ -87,44 +96,60 @@ public:
         constexpr double overviewRate = 8000.0;
         std::vector<float> x ((std::size_t) (pictureSeconds * overviewRate), 0.0f);
         for (const auto& p : lead)
-            vocalalign::addPlayed (*p.sample, p.timing, pictureFrom, overviewRate, x);
+            vocalalign::addPlayed (*p.sample, p.timing, pictureFrom, overviewRate, x, &stop);
         m->lead = peaksOf (x, overviewRate);
         m->maps.resize (layers.size());
+        m->further.resize (layers.size());
+        std::shared_ptr<const align::Track> leadTrack;
+        std::tuple<double, double, double> leadAt {};
         m->peaks.resize (layers.size());
         const auto wholeOf = [] (const Layer& l) { // (the pieces of a cut take play on as one)
             auto t = l.first.timing;
             t.length = l.end - t.start;
             return t;
         };
-        for (std::size_t k = 0; k < layers.size() && ! threadShouldExit(); ++k)
+        for (std::size_t k = 0; k < layers.size() && ! stop.load(); ++k)
             if (const auto& l = layers[k]; l.first.sample != nullptr)
             {
                 std::fill (x.begin(), x.end(), 0.0f);
-                vocalalign::addPlayed (*l.first.sample, wholeOf (l), pictureFrom, overviewRate, x);
+                vocalalign::addPlayed (*l.first.sample, wholeOf (l), pictureFrom, overviewRate, x, &stop);
                 m->peaks[k] = peaksOf (x, overviewRate);
             }
+        if (! stop.load())
         {
             const juce::ScopedLock sl (lock);
             result = std::make_shared<Measured> (*m); // the pictures, while the words are still being matched
         }
-        for (std::size_t k = 0; k < layers.size() && ! threadShouldExit(); ++k)
+        for (std::size_t k = 0; k < layers.size() && ! stop.load(); ++k)
         {
             const auto& l = layers[k];
             if (l.first.sample == nullptr || l.obstacle != vocalalign::Obstacle::none || lead.empty())
                 continue;
             const auto whole = wholeOf (l);
             const auto rate = l.first.sample->sampleRate;
-            std::vector<float> guide ((std::size_t) (l.window.seconds * rate), 0.0f), take (guide.size(), 0.0f);
-            for (const auto& p : lead)
-                vocalalign::addPlayed (*p.sample, p.timing, l.window.from, rate, guide);
-            vocalalign::addPlayed (*l.first.sample, whole, l.window.from, rate, take);
+            std::vector<float> take ((std::size_t) (l.window.seconds * rate), 0.0f);
+            // (the lead once for layers that lie alike)
+            if (leadTrack == nullptr || leadAt != std::tuple { l.window.from, l.window.seconds, rate })
+            {
+                std::vector<float> guide (take.size(), 0.0f);
+                for (const auto& p : lead)
+                    vocalalign::addPlayed (*p.sample, p.timing, l.window.from, rate, guide, &stop);
+                leadTrack = align::analysed (guide, rate, &stop);
+                leadAt = { l.window.from, l.window.seconds, rate };
+            }
+            vocalalign::addPlayed (*l.first.sample, whole, l.window.from, rate, take, &stop);
+            const auto track = align::analysed (take, rate, &stop);
             align::Options o;
             o.maxShift = most;
-            if (! threadShouldExit())
-                m->maps[k] = align::align (guide, take, rate, o);
+            o.stop = &stop;
+            if (leadTrack != nullptr && track != nullptr)
+            {
+                m->maps[k] = align::align (*leadTrack, *track, o);
+                m->further[k] = align::furtherOff (*leadTrack, *track, most, 2.0, &stop);
+            }
             progress.store ((double) (k + 1) / (double) layers.size());
         }
-        if (! threadShouldExit())
+        if (! stop.load())
         {
             const juce::ScopedLock sl (lock);
             result = std::move (m);
@@ -142,6 +167,7 @@ public:
     std::atomic<bool> finished { false };
 
 private:
+    std::atomic<bool> stop { false };
     std::vector<Played> lead;
     std::vector<Layer> layers;
     double pictureFrom, pictureSeconds, most;
@@ -164,16 +190,25 @@ public:
         StretchOptions options;
     };
     Renderer (SampleLibrary& l, std::vector<Job> j) : juce::Thread ("LYNX vocal align render"), library (l), jobs (std::move (j)) {}
-    ~Renderer() override { stopThread (60000); }
+    ~Renderer() override
+    {
+        giveUp();
+        stopThread (60000);
+    }
+    void giveUp() noexcept { stop.store (true); } // (`finished` follows soon; what is held then is not all of it)
+    bool gaveUp() const noexcept { return stop.load(); }
+    double progress() const noexcept { return jobs.empty() ? 1.0 : (double) done.load() / (double) jobs.size(); }
 
     void run() override
     {
+        const stretchdetail::CancelScope scope (&stop);
         for (const auto& j : jobs)
         {
-            if (threadShouldExit())
+            if (stop.load())
                 break;
             if (auto s = library.loadStretched (j.path, j.ratio, j.method, j.semitones, j.map, j.options))
                 held.push_back (std::move (s));
+            ++done;
         }
         finished.store (true);
     }
@@ -182,6 +217,8 @@ public:
     std::atomic<bool> finished { false };
 
 private:
+    std::atomic<bool> stop { false };
+    std::atomic<int> done { 0 };
     SampleLibrary& library;
     std::vector<Job> jobs;
 };
@@ -227,7 +264,7 @@ private:
     double dragFrom = -1.0, dragTo = -1.0;
 };
 
-class Panel final : public juce::Component, private juce::Timer, private juce::ScrollBar::Listener
+class Panel final : public juce::Component, public juce::KeyListener, private juce::Timer, private juce::ScrollBar::Listener
 {
 public:
     static constexpr int headerWidth = 240, pad = 16, leadHeight = 76, leastLane = 58;
@@ -256,8 +293,9 @@ public:
         leadBox.onChange = [this] { restart(); };
 
         setUp (tightness, 0.0, 100.0, 1.0, 80.0, " %", tr ("Tightness"));
-        // (1 s: measured on 151 pairs, as good as any lower limit on close ones, far better on those further apart)
-        setUp (mostMove, 50.0, 2000.0, 10.0, 1000.0, " ms", tr ("Most it may move"));
+        // (300 ms: real doubles come out as with 1 s, and a harmony that also has words of its own keeps them near their place,
+        // where 1 s pulls them onto the lead's; a layer further off says so in its row)
+        setUp (mostMove, 50.0, 2000.0, 10.0, 300.0, " ms", tr ("Most it may move"));
         tightness.setTooltip (tightHint());
         mostMove.setTooltip (mostHint());
         tightness.onValueChange = [this] { shape(); };
@@ -334,6 +372,8 @@ public:
         endListening();
     }
 
+    // the window's keys: right after it opens the frame has the focus, not what is in it
+    bool keyPressed (const juce::KeyPress& key, juce::Component*) override { return keyPressed (key); }
     bool keyPressed (const juce::KeyPress& key) override
     {
         if (key == juce::KeyPress (juce::KeyPress::spaceKey))
@@ -362,6 +402,13 @@ public:
     // the layers for the lead chosen now, measured from the start
     void restart()
     {
+        if (aligner != nullptr && ! aligner->finished.load()) // (tick() comes back when it has ended: nothing waits here)
+        {
+            aligner->giveUp();
+            restartAt = std::max<juce::uint32> (1, juce::Time::getMillisecondCounter());
+            startTimerHz (30);
+            return;
+        }
         restartAt = 0;
         if (listening) // (what is measured is the song itself, not the preview)
             setListening (false);
@@ -487,7 +534,10 @@ public:
             return;
         takePeaks (*m);
         for (std::size_t k = 0; k < layers.size() && k < m->maps.size(); ++k)
+        {
             layers[k].found = std::move (m->maps[k]);
+            layers[k].further = m->further[k];
+        }
         shape();
     }
     void takePeaks (const Measured& m)
@@ -560,10 +610,37 @@ public:
         warn = can && ! own.empty() && ! (possible && follow.getToggleState());
         if (warn)
             message = (message.isEmpty() ? juce::String() : message + " ") + tr ("If you change the project's tempo later, the lead keeps its own speed and these clips don't. Align them again then.");
-        for (std::size_t k = 0; k < lanes.size() && k < layers.size(); ++k) // (a long status can be cut in a short row)
-            lanes[k]->setTooltip (statusOf (layers[k]) + (layers[k].obstacle == vocalalign::Obstacle::none ? "\n" + keepHint() : juce::String()));
+        for (std::size_t k = 0; k < lanes.size() && k < layers.size(); ++k)
+            lanes[k]->setTooltip (statusOf (layers[k]) + (atLimit (layers[k]) ? "\n" + limitText() : juce::String()) + (layers[k].obstacle == vocalalign::Obstacle::none ? "\n" + keepHint() : juce::String()));
         warn = warn || leadBox.getNumItems() == 0 || layers.empty() || changedMeanwhile;
         resized();
+    }
+
+    // it moves as far as it may somewhere, or fits better as a whole further off
+    bool atLimit (const Layer& l) const { return l.usable() && ready() && l.plan.valid() && (l.further != 0.0 || l.plan.most > 0.93 * mostSeconds()); }
+    static juce::String limitText() { return tr ("It may be further off: raise \"Most it may move\"."); }
+
+    // the text under a layer's name: its height, and where it starts in a row
+    static constexpr float textWidth = (float) headerWidth - 44.0f, textGap = 2.0f;
+    static float textTop (int laneHeight) { return laneHeight < 60 ? 23.0f : 29.0f; }
+    float textHeight (const Layer& l) const
+    {
+        const auto small = theme::font (theme::type::small);
+        const auto h = layoutOf (statusOf (l), small, juce::Colours::white, textWidth).getHeight();
+        return atLimit (l) ? h + textGap + layoutOf (limitText(), small, juce::Colours::white, textWidth).getHeight() : h;
+    }
+    int leastFor (const Layer& l) const // the row with the gap under it
+    {
+        const auto text = (int) std::ceil (textHeight (l)) + 2;
+        const auto h = 23 + text < 60 ? 23 + text : 29 + text;
+        return std::max (leastLane, h + 4);
+    }
+    int cutTexts() const // (checks: rows lower than their text)
+    {
+        int n = 0;
+        for (std::size_t k = 0; k < lanes.size() && k < layers.size(); ++k)
+            n += textTop (lanes[k]->getHeight()) + textHeight (layers[k]) > (float) lanes[k]->getHeight() ? 1 : 0;
+        return n;
     }
 
     juce::String statusOf (const Layer& l) const
@@ -586,15 +663,14 @@ public:
         if (! l.plan.valid())
             return {};
         juce::String t;
-        const auto late = l.found.empty() ? 0.0 : align::lateness (l.found);
-        if (l.plan.most < heard)
+        // (further off than it may move, the map knows only the nearest words: no lateness from it)
+        const auto late = l.found.empty() || l.further != 0.0 ? 0.0 : align::lateness (l.found);
+        if (l.plan.most < heard && l.further == 0.0)
             t = tr ("Already in time.");
         else if (std::abs (late) >= 0.010)
             t = late > 0.0 ? tr ("{0} ms late. Moves by up to {1} ms.", { ms (late), ms (l.plan.most) }) : tr ("{0} ms early. Moves by up to {1} ms.", { ms (late), ms (l.plan.most) });
         else
             t = tr ("Moves by up to {0} ms.", { ms (l.plan.most) });
-        if (l.plan.most > 0.93 * mostSeconds())
-            t << " " << tr ("It may be further off: raise \"Most it may move\".");
         if (l.existing.markers)
             t << " " << tr ("Keeps the stretch markers you set.");
         else if (l.existing.resampled)
@@ -740,9 +816,16 @@ public:
         if (! listening && ! committing)
             return;
         const auto wanted = committing || showsAfter() ? plans() : std::vector<vocalalign::Plan> {};
+        renderAgain = renderer != nullptr && ! wanted.empty();
+        if (renderer != nullptr)
+            renderer->giveUp();
+        if (renderAgain) // (when that one has ended)
+        {
+            startTimerHz (30);
+            return;
+        }
         if (wanted.empty())
         {
-            renderer.reset();
             showProgress();
             show ({});
             return;
@@ -750,26 +833,42 @@ public:
         // the stretched files first, off this thread
         auto copy = saved != nullptr ? saved->song : engine.getSong();
         std::vector<Renderer::Job> jobs;
+        std::vector<int> clipsToRender;
         for (const auto& p : wanted)
             if (vocalalign::apply (copy, p))
-            {
-                const auto& ch = copy.channels[(std::size_t) copy.playlist[(std::size_t) p.pieces.front().clip].channel];
-                const auto sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (ch.samplePath));
-                if (sample == nullptr)
-                    continue;
-                // (as RackState::build asks for it)
-                const auto target = ch.sampler.stretchBeats * 60.0 / std::max (1.0, copy.bpm);
-                const auto ratio = target / ((double) precompute::stretchedFrames (sample, ch.sampler, true) / sample->sampleRate);
-                jobs.push_back ({ lynx::utf8text::toJuce (ch.samplePath), ratio, ch.sampler.stretchMethod, (double) ch.sampler.stretchPitch,
-                                  warpStretchMap (ch.sampler.warp, (double) sample->frames(), sample->sampleRate, (double) std::llround ((double) sample->frames() * ratio)),
-                                  stretchOptionsOf (ch.sampler, ch.engineRev) });
-            }
-        renderer.reset();
+                clipsToRender.push_back (p.pieces.front().clip);
+        if (committing && followsToo()) // (the lead's too: a 4 minute one takes over 20 ms even at its own speed)
+            for (const auto& [clip, seconds] : followLead (copy))
+                clipsToRender.push_back (clip);
+        for (const auto clip : clipsToRender)
+        {
+            const auto& ch = copy.channels[(std::size_t) copy.playlist[(std::size_t) clip].channel];
+            const auto sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (ch.samplePath));
+            if (sample == nullptr || ! (ch.sampler.stretchBeats > 0.0f))
+                continue;
+            // (as RackState::build asks for it)
+            const auto target = ch.sampler.stretchBeats * 60.0 / std::max (1.0, copy.bpm);
+            const auto ratio = target / ((double) precompute::stretchedFrames (sample, ch.sampler, true) / sample->sampleRate);
+            jobs.push_back ({ lynx::utf8text::toJuce (ch.samplePath), ratio, ch.sampler.stretchMethod, (double) ch.sampler.stretchPitch,
+                              warpStretchMap (ch.sampler.warp, (double) sample->frames(), sample->sampleRate, (double) std::llround ((double) sample->frames() * ratio)),
+                              stretchOptionsOf (ch.sampler, ch.engineRev) });
+        }
         renderer = std::make_unique<Renderer> (engine.getSampleLibrary(), std::move (jobs));
         renderer->startThread (juce::Thread::Priority::normal);
-        progressValue = -1.0;
+        progressValue = 0.0;
         progress.setVisible (true);
         startTimerHz (30);
+    }
+
+    bool followsToo() const { return follow.isVisible() && follow.getToggleState(); }
+    // the lead's clips beside the layers follow the tempo too; returns them, with their files' seconds
+    std::vector<std::pair<int, double>> followLead (Song& s) const
+    {
+        std::vector<std::pair<int, double>> leads;
+        for (const auto& o : beside())
+            leads.emplace_back (o.clip, o.fileSeconds);
+        vocalalign::followTempoToo (s, leads);
+        return leads;
     }
 
     // puts these plans into the song (none: the song as it was), without an undo step
@@ -823,8 +922,9 @@ public:
     void endListening()
     {
         listening = startWhenReady = false;
-        if (! committing)
-            renderer.reset();
+        renderAgain = false;
+        if (renderer != nullptr)
+            renderer->giveUp();
         showProgress();
         const auto wasStarted = started;
         if (started)
@@ -868,16 +968,11 @@ public:
             remeasure();
             return;
         }
-        engine.editSong (undonames::Action::clipEdit, [&done, leadToo = follow.isVisible() && follow.getToggleState(), own = beside(), wanted = plans()] (Song& s) {
+        engine.editSong (undonames::Action::clipEdit, [this, &done, wanted = plans()] (Song& s) {
             for (const auto& p : wanted)
                 done += vocalalign::apply (s, p) ? 1 : 0;
-            if (done > 0 && leadToo)
-            {
-                std::vector<std::pair<int, double>> leads;
-                for (const auto& o : own)
-                    leads.emplace_back (o.clip, o.fileSeconds);
-                vocalalign::followTempoToo (s, leads);
-            }
+            if (done > 0 && followsToo())
+                followLead (s);
         });
         ui::postHint ({ done == 1 ? tr ("Aligned to the lead. Its stretch markers can be moved by hand.")
                                   : tr ("{0} layers aligned to the lead. Their stretch markers can be moved by hand.", { juce::String (done) }), {}, false, false }, 4000);
@@ -888,8 +983,22 @@ public:
         close();
     }
 
+    // (a worker under way ends first, in a few milliseconds: tick() closes the window then)
     void close()
     {
+        const auto busy = [] (const auto& worker) { return worker != nullptr && ! worker->finished.load(); };
+        if (busy (aligner))
+            aligner->giveUp();
+        if (busy (renderer))
+            renderer->giveUp();
+        closing = busy (aligner) || busy (renderer);
+        if (closing)
+        {
+            startTimerHz (30);
+            return;
+        }
+        stopTimer(); // (the window goes with a later message; until then nothing may be applied any more)
+        committing = false;
         if (auto* w = findParentComponentOfClass<juce::DialogWindow>())
             w->exitModalState (0);
     }
@@ -897,6 +1006,11 @@ public:
     // one step of what waits for a thread or the clock; the timer's work, also driven by the checks
     void tick()
     {
+        if (closing)
+        {
+            close();
+            return;
+        }
         if (restartAt != 0 && juce::Time::getMillisecondCounter() >= restartAt)
             restart();
         if (aligner != nullptr)
@@ -907,11 +1021,22 @@ public:
             else if (const auto m = aligner->take(); m != nullptr)
                 takePeaks (*m);
         }
-        if (renderer != nullptr && renderer->finished.load())
+        if (renderer != nullptr && ! renderer->finished.load())
+            progressValue = renderer->progress();
+        else if (renderer != nullptr)
         {
-            held = std::move (renderer->held);
+            const auto gaveUp = renderer->gaveUp();
+            if (! gaveUp)
+                held = std::move (renderer->held);
             renderer.reset();
             showProgress();
+            if (std::exchange (renderAgain, false))
+            {
+                songChanged();
+                return;
+            }
+            if (gaveUp)
+                return;
             if (committing)
             {
                 finishCommit();
@@ -1072,11 +1197,24 @@ public:
             leadLane->setBounds (pad, y, w, top);
         y += top + 4;
         view.setBounds (pad, y, w, std::max (40, bottom - y));
-        const auto n = std::max (1, (int) lanes.size());
-        const auto each = juce::jlimit (leastLane, 132, view.getHeight() / n);
-        stack.setSize (w - (each * n > view.getHeight() ? view.getScrollBarThickness() : 0), std::max (each * n, view.getHeight()));
-        for (int k = 0; k < (int) lanes.size(); ++k)
-            lanes[(std::size_t) k]->setBounds (0, k * each, stack.getWidth(), each - 4);
+        // rows of one height, but none lower than its text needs
+        std::vector<int> least;
+        for (std::size_t k = 0; k < lanes.size(); ++k)
+            least.push_back (k < layers.size() ? leastFor (layers[k]) : leastLane);
+        const auto total = [&] (int each) {
+            return std::accumulate (least.begin(), least.end(), 0, [each] (int sum, int need) { return sum + std::max (need, each); });
+        };
+        auto each = 132;
+        while (each > leastLane && total (each) > view.getHeight())
+            --each;
+        const auto all = total (each);
+        stack.setSize (w - (all > view.getHeight() ? view.getScrollBarThickness() : 0), std::max (all, view.getHeight()));
+        for (std::size_t k = 0, at = 0; k < lanes.size(); ++k)
+        {
+            const auto h = std::max (least[k], each);
+            lanes[k]->setBounds (0, (int) at, stack.getWidth(), h - 4);
+            at += (std::size_t) h;
+        }
         return bottom - y;
     }
 
@@ -1095,7 +1233,7 @@ public:
 private:
     static juce::String intro() { return tr ("Lines up doubles and harmonies with the lead vocal, word by word. Only the timing changes."); }
     static juce::String tightHint() { return tr ("How closely the words follow the lead. Lower keeps more of each singer's own feel."); }
-    static juce::String mostHint() { return tr ("How far off a word may be. Lower it if words jump to the wrong place."); }
+    static juce::String mostHint() { return tr ("How far off a word may be. Raise it if a layer is far off, lower it if words jump to the wrong place."); }
     double mostSeconds() const { return mostMove.getValue() / 1000.0; }
 
     void setUp (juce::Slider& s, double lo, double hi, double step, double value, const juce::String& suffix, const juce::String& name)
@@ -1138,6 +1276,7 @@ private:
     int level = 0; // which hint lines are left out (layOut)
     juce::Rectangle<int> legendArea, introArea, keepArea, messageArea, tightArea, mostArea;
     juce::uint32 restartAt = 0;
+    bool closing = false, renderAgain = false;
     double startAt = -1.0, listenFrom = 0.0, listenEnd = 0.0, positionBefore = 0.0;
     PlayMode modeBefore = PlayMode::song;
     std::unique_ptr<Saved> saved;
@@ -1185,8 +1324,17 @@ void Lane::paint (juce::Graphics& g)
     else
     {
         const auto blocked = l->obstacle != vocalalign::Obstacle::none;
-        layoutOf (panel.statusOf (*l), theme::font (theme::type::small), blocked ? warning : textSecondary, (float) Panel::headerWidth - 44.0f)
-            .draw (g, juce::Rectangle<int> (32, r.getHeight() < 60 ? 23 : 29, Panel::headerWidth - 42, r.getHeight()).toFloat());
+        const auto small = theme::font (theme::type::small);
+        const auto top = Panel::textTop (r.getHeight());
+        const auto status = layoutOf (panel.statusOf (*l), small, blocked ? warning : textSecondary, Panel::textWidth);
+        const auto place = [&] (float y) { return juce::Rectangle<float> (32.0f, y, (float) Panel::headerWidth - 42.0f, (float) r.getHeight()); };
+        status.draw (g, place (top));
+        if (panel.atLimit (*l)) // (in the colour of a warning)
+        {
+            layoutOf (Panel::limitText(), small, warning, Panel::textWidth).draw (g, place (top + status.getHeight() + Panel::textGap));
+            g.setColour (warning);
+            g.fillRect (0, 0, 3, r.getHeight());
+        }
     }
     const auto area = r.withTrimmedLeft (Panel::headerWidth).withWidth (panel.laneWidth());
     juce::Graphics::ScopedSaveState keepClip (g);
@@ -1377,8 +1525,10 @@ void open (AudioEngine& engine, std::vector<int> clips, std::function<void()> ap
     o.escapeKeyTriggersCloseButton = true;
     o.useNativeTitleBar = true;
     o.resizable = true;
+    auto* panel = static_cast<Panel*> (o.content.get());
     if (auto* w = o.launchAsync())
     {
+        w->addKeyListener (panel);
         // (150 % on a 1366 x 768 screen leaves about 910 x 480)
         const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
         const auto area = display != nullptr ? display->userArea : juce::Rectangle<int> (0, 0, 1366, 768);
@@ -1429,7 +1579,8 @@ double controlValue (juce::Component& c, const juce::String& name)
         return 0.0;
     return name == "tightness" ? p->tightness.getValue() : name == "most" ? p->mostMove.getValue() : name == "after" ? (p->showsAfter() ? 1.0 : 0.0) : name == "lead" ? (double) p->leadTrack() : name == "moves" ? (p->layers.empty() ? 0.0 : p->layers.front().plan.most * 1000.0)
          : name == "follow" ? (p->follow.isVisible() ? (p->follow.getToggleState() ? 1.0 : 0.0) : -1.0) : name == "playhead" ? p->playhead
-         : name == "kept" ? (double) std::accumulate (p->layers.begin(), p->layers.end(), (std::size_t) 0, [] (std::size_t n, const Layer& l) { return n + l.keep.size(); }) : p->listening ? 1.0 : 0.0;
+         : name == "kept" ? (double) std::accumulate (p->layers.begin(), p->layers.end(), (std::size_t) 0, [] (std::size_t n, const Layer& l) { return n + l.keep.size(); })
+         : name == "cut" ? (double) p->cutTexts() : p->listening ? 1.0 : 0.0;
 }
 
 int layerCount (juce::Component& c)
@@ -1441,7 +1592,7 @@ int layerCount (juce::Component& c)
 juce::String statusOf (juce::Component& c, int layer)
 {
     auto* p = panelOf (c);
-    return p != nullptr && layer >= 0 && layer < (int) p->layers.size() ? p->statusOf (p->layers[(std::size_t) layer]) : juce::String();
+    return p != nullptr && layer >= 0 && layer < (int) p->layers.size() ? p->statusOf (p->layers[(std::size_t) layer]) + (p->atLimit (p->layers[(std::size_t) layer]) ? " " + Panel::limitText() : juce::String()) : juce::String();
 }
 
 void keepRange (juce::Component& c, int layer, double from, double to)

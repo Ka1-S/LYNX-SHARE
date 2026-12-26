@@ -16033,7 +16033,7 @@ countries: tr
 "Different words somewhere? Drag over them in a layer: they stay where they are. Click the marked part to undo that." = "Bir yerde sözler farklı mı? Bir katmanda üzerlerinden sürükle: yerlerinde kalırlar. Geri almak için işaretli bölüme tıkla."
 "Lines up doubles and harmonies with the lead vocal, word by word. Only the timing changes." = "İkinci sesleri ve armonileri ana vokale kelime kelime hizalar. Yalnızca zamanlama değişir."
 "How closely the words follow the lead. Lower keeps more of each singer's own feel." = "Kelimelerin ana vokali ne kadar yakından izlediği. Azı, her sesin kendi havasını daha çok korur."
-"How far off a word may be. Lower it if words jump to the wrong place." = "Bir kelimenin ne kadar uzakta olabileceği. Kelimeler yanlış yere atlarsa azalt."
+"How far off a word may be. Raise it if a layer is far off, lower it if words jump to the wrong place." = "Bir kelimenin ne kadar uzakta olabileceği. Bir katman çok uzaktaysa artır, kelimeler yanlış yere atlarsa azalt."
 "Stays" = "Kalır"
 "Align to a lead vocal" = "Ana vokale hizala"
 "Align to a lead vocal..." = "Ana vokale hizala..."

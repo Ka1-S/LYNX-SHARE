@@ -8,7 +8,7 @@
     //  5. Apply writes warp markers, one undo step takes everything back;
     //     The real window: Space, Enter and Esc with a slider focused; a lead whose channel plays other clips too;
     //  6. a live session: Listen is off, clips changed by others are measured again;
-    //  7. with LYNX_VALIGN_VOICES=<folder> and shots: pictures with real voices. Shots in five languages at three sizes.
+    //  7. with LYNX_VALIGN_VOICES=<folder> and shots: pictures with real voices. Shots in every language at three sizes.
     juce::String round192fCheck (juce::String& log, const juce::String& shots = {})
     {
         using namespace lynx;
@@ -187,7 +187,7 @@
             for (int k = 0; k < 400 && ! waitForAnalysis (*panel, 0); ++k)
                 pump (50);
             check ("a limit under the lateness holds", controlValue (*panel, "moves") > 5.0 && controlValue (*panel, "moves") < 61.0 && stateOf() == untouched, juce::String (controlValue (*panel, "moves"), 1) + " ms");
-            setControl (*panel, "most", 1000.0);
+            setControl (*panel, "most", 300.0);
             waitForAnalysis (*panel, 120000);
             setControl (*panel, "tightness", 100.0);
             const auto tight = controlValue (*panel, "moves");
@@ -221,7 +221,14 @@
             drag (560, 560);
             check ("a click on it frees it", (int) controlValue (*panel, "kept") == 0);
             keepRange (*panel, 1, 9.0, 11.0);
-            for (const char* lang : { "en", "de", "ru", "pt-BR", "ja" })
+            std::vector<juce::String> langs { "en", "de", "ru", "pt-BR", "ja" };
+            if (shots.isNotEmpty()) // (pictures: all of them)
+            {
+                langs.clear();
+                for (const auto& l : i18n::languages())
+                    langs.push_back (l.id);
+            }
+            for (const auto& lang : langs)
             {
                 const auto before = i18n::current();
                 i18n::apply (lang);
@@ -332,6 +339,95 @@
                 eng.undo();
                 check ("and one undo step takes it back", stateOf() == untouched);
             }
+        }
+
+        // ---- the same keys right after it opened: nobody clicked or pressed Tab, the window's frame has the focus
+        {
+            ui::vocalaligndlg::open (eng, clips);
+            const juce::Component::SafePointer<juce::DialogWindow> window (windowNow());
+            if (window != nullptr && window->getPeer() != nullptr)
+            {
+                auto& panel = *window->getContentComponent();
+                for (int k = 0; k < 400 && ! ui::vocalaligndlg::waitForAnalysis (panel, 0); ++k)
+                    pumpFor (50);
+                const auto press = [&] (int code, juce::juce_wchar text) { window->getPeer()->handleKeyPress (juce::KeyPress (code, juce::ModifierKeys(), text)); };
+                press (juce::KeyPress::spaceKey, ' ');
+                const auto on = ui::vocalaligndlg::controlValue (panel, "listen") > 0.5;
+                press (juce::KeyPress::spaceKey, ' ');
+                check ("right after opening: Space listens and stops", on && ui::vocalaligndlg::controlValue (panel, "listen") < 0.5 && stateOf() == untouched);
+                press (juce::KeyPress::returnKey, '\r');
+                for (int k = 0; k < 400 && window != nullptr; ++k)
+                    pumpFor (50);
+            }
+            check ("right after opening: Enter applies", window == nullptr && ! channelOf (1).sampler.warp.empty());
+            eng.undo();
+            check ("and is undone", stateOf() == untouched);
+        }
+
+        // ---- a layer 400 ms late: with the limit the window starts with (300 ms) its row says that it may be further off
+        eng.editSong ([&] (Song& s) { s.playlist[(std::size_t) (first + 2)].start += (std::int64_t) std::llround (0.4 * s.bpm / 60.0 * ppq); });
+        if (auto panel = ui::vocalaligndlg::makePanel (eng, clips))
+        {
+            using namespace ui::vocalaligndlg;
+            const auto says = [&] (int k) { return statusOf (*panel, k).contains (tr ("It may be further off: raise \"Most it may move\".")); };
+            waitForAnalysis (*panel, 120000);
+            check ("the limit starts at 300 ms, and only the layer 400 ms late says that it may be further off",
+                   controlValue (*panel, "most") == 300.0 && ! says (0) && says (1) && ! says (2) && ! says (3), statusOf (*panel, 1));
+            shot (*panel, "limit");
+            panel->setSize (890, 440);
+            shot (*panel, "limit-150");
+            // no row cuts its text, in any language, at three sizes
+            const auto wholeEverywhere = [&] {
+                juce::String cut;
+                const auto was = i18n::current();
+                for (const auto& l : i18n::languages())
+                {
+                    i18n::apply (l.id);
+                    for (const auto& [w, h] : { std::pair { 980, 620 }, std::pair { 890, 440 }, std::pair { 760, 420 } })
+                    {
+                        panel->setSize (w + 1, h); // (so that it lays out again)
+                        panel->setSize (w, h);
+                        if (controlValue (*panel, "cut") > 0.0)
+                            cut << l.id << " " << w << "  ";
+                    }
+                }
+                i18n::apply (was);
+                return cut;
+            };
+            const auto cutLate = wholeEverywhere();
+            check ("the notice is whole in every language", cutLate.isEmpty(), cutLate);
+            setControl (*panel, "most", 50.0); // (every layer at its limit)
+            waitForAnalysis (*panel, 120000);
+            const auto cutAll = wholeEverywhere();
+            check ("and with every layer at its limit", says (0) && says (1) && cutAll.isEmpty(), cutAll);
+            panel->setSize (980, 620);
+            setControl (*panel, "most", 1000.0);
+            waitForAnalysis (*panel, 120000);
+            check ("with 1000 ms it lines up and says so", ! says (1), statusOf (*panel, 1));
+        }
+        eng.undo();
+        check ("the late layer undone", stateOf() == untouched);
+
+        // ---- Esc while it still measures, and while Apply still works: the window goes, the song stays as it was
+        for (const auto applying : { false, true })
+        {
+            const auto name = juce::String (applying ? "Esc during Apply" : "Esc while measuring");
+            ui::vocalaligndlg::open (eng, clips);
+            const juce::Component::SafePointer<juce::DialogWindow> window (windowNow());
+            if (window == nullptr || window->getPeer() == nullptr)
+            {
+                check (name + ": the real window opens", false);
+                break;
+            }
+            for (int k = 0; k < 400 && applying && ! ui::vocalaligndlg::waitForAnalysis (*window->getContentComponent(), 0); ++k)
+                pumpFor (50);
+            if (applying)
+                window->getPeer()->handleKeyPress (juce::KeyPress (juce::KeyPress::returnKey, juce::ModifierKeys(), '\r'));
+            window->getPeer()->handleKeyPress (juce::KeyPress (juce::KeyPress::escapeKey, juce::ModifierKeys(), (juce::juce_wchar) 27));
+            for (int k = 0; k < 400 && window != nullptr; ++k)
+                pumpFor (20);
+            pumpFor (200);
+            check (name + ": closed, nothing changed", window == nullptr && windowNow() == nullptr && stateOf() == untouched);
         }
 
         // ---- the lead's channel also plays a clip later on and one on another track: they keep their own speed

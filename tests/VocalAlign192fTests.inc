@@ -171,9 +171,27 @@ TEST (vocalalign192f_render_and_markers)
         off = std::max (off, std::abs (few.takeAt (p.first) - p.second));
     std::printf ("  markers: %zu of %zu points, %.2f ms off at most\n", few.points.size(), full.points.size(), off * 1000.0);
     CHECK (off <= 0.0021 && few.points.size() * 8 < full.points.size());
+    // a take that lies further off than it may move is told, one inside is not; in two steps the map is the same
+    const auto lead = singLine (notes, { 45.0, 5.5, 0.0, 0.001, 1.0, 1 }, 9.6, 16000.0), layer = singLine (played, { 60.0, 5.1, 2.0, 0.001, 1.0, 2 }, 9.6, 16000.0);
+    const auto leadTrack = align::analysed (lead, 16000.0), layerTrack = align::analysed (layer, 16000.0);
+    CHECK (leadTrack != nullptr && layerTrack != nullptr && align::align (*leadTrack, *layerTrack).points == align::align (lead, layer, 16000.0).points);
+    CHECK (align::furtherOff (*leadTrack, *layerTrack, 0.3) == 0.0);
+    for (const auto late : { 0.5, 1.0 })
+    {
+        std::vector<float> moved ((std::size_t) (late * 16000.0), 0.0f);
+        moved.insert (moved.end(), layer.begin(), layer.end() - (std::ptrdiff_t) moved.size());
+        const auto track = align::analysed (moved, 16000.0);
+        const auto told = align::furtherOff (*leadTrack, *track, 0.3), inside = align::furtherOff (*leadTrack, *track, 1.5);
+        std::printf ("  %.0f ms later: told %.0f ms\n", late * 1000.0, told * 1000.0);
+        CHECK (std::abs (told - late) < 0.15 && inside == 0.0);
+    }
     // nothing to align: silence and tiny inputs give no crash and move nothing
     const std::vector<float> silence (16000, 0.0f), tiny (100, 0.1f);
     CHECK (align::align (tiny, silence, 16000.0).empty() && align::align (silence, {}, 16000.0).empty());
+    const std::atomic<bool> stop { true }; // (a window that closes)
+    align::Options given;
+    given.stop = &stop;
+    CHECK (align::align (silence, silence, 16000.0, given).empty() && ! align::align (silence, silence, 16000.0).empty());
     const auto quiet = align::align (silence, silence, 16000.0);
     CHECK (std::abs (quiet.takeAt (0.5) - 0.5) < 1.0e-9);
     CHECK (align::warp (silence, 16000.0, quiet, 16000) == silence && align::warp ({}, 16000.0, quiet, 10) == std::vector<float> (10, 0.0f));

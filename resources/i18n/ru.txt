@@ -16034,7 +16034,7 @@ countries: ru by kz
 "Different words somewhere? Drag over them in a layer: they stay where they are. Click the marked part to undo that." = "Где-то другие слова? Проведите по ним мышью в слое: они останутся на месте. Щелчок по отмеченному месту отменяет это."
 "Lines up doubles and harmonies with the lead vocal, word by word. Only the timing changes." = "Выравнивает дабл-треки и гармонии по основному вокалу, слово за словом. Меняется только тайминг."
 "How closely the words follow the lead. Lower keeps more of each singer's own feel." = "Насколько точно слова следуют за основным вокалом. Меньше — больше своей манеры у каждого голоса."
-"How far off a word may be. Lower it if words jump to the wrong place." = "Насколько слово может расходиться. Уменьшите, если слова прыгают не туда."
+"How far off a word may be. Raise it if a layer is far off, lower it if words jump to the wrong place." = "Насколько слово может расходиться. Увеличьте, если слой сильно расходится; уменьшите, если слова прыгают не туда."
 "Stays" = "На месте"
 "Align to a lead vocal" = "Выровнять по основному вокалу"
 "Align to a lead vocal..." = "Выровнять по основному вокалу..."

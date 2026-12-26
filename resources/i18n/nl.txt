@@ -16034,7 +16034,7 @@ countries: nl be
 "Different words somewhere? Drag over them in a layer: they stay where they are. Click the marked part to undo that." = "Ergens andere woorden? Sleep eroverheen in een laag: ze blijven staan. Klik op het gemarkeerde deel om dat ongedaan te maken."
 "Lines up doubles and harmonies with the lead vocal, word by word. Only the timing changes." = "Lijnt dubbels en harmonieën woord voor woord uit met de hoofdstem. Alleen de timing verandert."
 "How closely the words follow the lead. Lower keeps more of each singer's own feel." = "Hoe strak de woorden de hoofdstem volgen. Lager laat meer eigen gevoel van elke zanger over."
-"How far off a word may be. Lower it if words jump to the wrong place." = "Hoe ver een woord ernaast mag zitten. Verlaag dit als woorden naar de verkeerde plek springen."
+"How far off a word may be. Raise it if a layer is far off, lower it if words jump to the wrong place." = "Hoe ver een woord ernaast mag zitten. Verhoog dit als een laag er ver naast zit, verlaag het als woorden naar de verkeerde plek springen."
 "Stays" = "Blijft"
 "Align to a lead vocal" = "Uitlijnen met een hoofdstem"
 "Align to a lead vocal..." = "Uitlijnen met een hoofdstem..."

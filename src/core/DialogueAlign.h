@@ -10,7 +10,9 @@
 // Vocal stretch (core/TimeStretch), or only moved when one offset fits all of it.
 // No JUCE here (tests/Video174dTests.inc, tests/VocalAlign192fTests.inc).
 
+#include <atomic>
 #include <cstddef>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -22,6 +24,7 @@ struct Options
     double maxRate = 2.0;    // the warp's local speed stays in [1 / maxRate, maxRate]
     double smoothing = 0.02; // seconds of path smoothing
     double strength = 1.0;   // 0 = no change, 1 = follow the guide fully
+    const std::atomic<bool>* stop = nullptr; // true: give up soon, the map is empty then (a window that closes)
 };
 
 struct Map
@@ -34,6 +37,16 @@ struct Map
 
 // Mono signals at `sampleRate`
 Map align (const std::vector<float>& guide, const std::vector<float>& take, double sampleRate, const Options& options = {});
+
+// The same in two steps, for one guide and many takes: a signal's frames, most of the work (nullptr: `stop` turned true)
+struct Track;
+std::shared_ptr<const Track> analysed (const std::vector<float>& signal, double sampleRate, const std::atomic<bool>* stop = nullptr);
+Map align (const Track& guide, const Track& take, const Options& options = {});
+
+// How late the whole take would be if one offset had to do, looked for up to `most` seconds either way: to tell the user
+// that a take lies further off than Options::maxShift lets align() look. 0 unless that offset lies beyond `within` seconds
+// and fits clearly better than every one inside. ONLY for telling: nothing may use it to decide what is aligned, or how much.
+double furtherOff (const Track& guide, const Track& take, double within, double most = 2.0, const std::atomic<bool>* stop = nullptr);
 // The take rendered along the map: `outLength` samples (the guide's length), sample i plays the take at map.takeAt (i / sr)
 std::vector<float> warp (const std::vector<float>& take, double sampleRate, const Map& map, std::size_t outLength);
 

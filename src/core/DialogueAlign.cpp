@@ -16,29 +16,92 @@ namespace
 constexpr int bandCount = 24;
 constexpr double pi = 3.14159265358979323846;
 
-// In-place radix-2 transform; `turns` = exp (-2 pi i k / n) for k < n / 2
-void fft (std::vector<std::complex<double>>& a, const std::vector<std::complex<double>>& turns)
+} // namespace
+
+struct Track
 {
-    const auto n = a.size();
-    for (std::size_t i = 1, j = 0; i < n; ++i)
+    std::vector<std::array<float, 2 * bandCount + 1>> frames; // shape, change, level
+    std::vector<double> level, change, hold;                  // per frame, over the padding too
+    std::size_t pad = 0;
+};
+
+namespace
+{
+// In-place radix-2 transform of `size` (a power of two) complex numbers, real and imaginary parts apart and each stage's
+// factors in a row: a 4 minute take needs 12,000 of them, and the compiler can run four steps at once
+class Fft
+{
+public:
+    explicit Fft (std::size_t size) : n (size), re (size), im (size)
     {
-        auto bit = n >> 1;
-        for (; (j & bit) != 0; bit >>= 1)
-            j ^= bit;
-        j ^= bit;
-        if (i < j)
-            std::swap (a[i], a[j]);
-    }
-    for (std::size_t len = 2; len <= n; len <<= 1)
-        for (std::size_t i = 0; i < n; i += len)
+        for (std::size_t len = 2; len <= n; len <<= 1)
             for (std::size_t k = 0; k < len / 2; ++k)
             {
-                const auto u = a[i + k], x = a[i + k + len / 2], w = turns[k * (n / len)];
-                const std::complex<double> v (x.real() * w.real() - x.imag() * w.imag(), x.real() * w.imag() + x.imag() * w.real());
-                a[i + k] = u + v;
-                a[i + k + len / 2] = u - v;
+                const auto w = std::polar (1.0, -2.0 * pi * (double) (k * (n / len)) / (double) n);
+                wr.push_back (w.real());
+                wi.push_back (w.imag());
             }
-}
+    }
+    void run() noexcept
+    {
+        for (std::size_t i = 1, j = 0; i < n; ++i)
+        {
+            auto bit = n >> 1;
+            for (; (j & bit) != 0; bit >>= 1)
+                j ^= bit;
+            j ^= bit;
+            if (i < j)
+            {
+                std::swap (re[i], re[j]);
+                std::swap (im[i], im[j]);
+            }
+        }
+        const auto *c = wr.data(), *s = wi.data();
+        for (std::size_t len = 2; len <= n; len <<= 1)
+        {
+            const auto half = len / 2;
+            for (std::size_t i = 0; i < n; i += len)
+            {
+                auto *ar = re.data() + i, *ai = im.data() + i, *br = ar + half, *bi = ai + half;
+                std::size_t k = 0;
+                for (; k + lanes <= half; k += lanes)
+                    steps<lanes> (ar + k, ai + k, br + k, bi + k, c + k, s + k);
+                for (; k < half; ++k)
+                    steps<1> (ar + k, ai + k, br + k, bi + k, c + k, s + k);
+            }
+            c += half;
+            s += half;
+        }
+    }
+
+    const std::size_t n;
+    std::vector<double> re, im;
+
+private:
+    static constexpr std::size_t lanes = 4;
+    template <std::size_t count>
+    static void steps (double* ar, double* ai, double* br, double* bi, const double* c, const double* s) noexcept
+    {
+        double vr[count], vi[count], ur[count], ui[count];
+        for (std::size_t q = 0; q < count; ++q)
+            vr[q] = br[q] * c[q] - bi[q] * s[q];
+        for (std::size_t q = 0; q < count; ++q)
+            vi[q] = br[q] * s[q] + bi[q] * c[q];
+        for (std::size_t q = 0; q < count; ++q)
+            ur[q] = ar[q];
+        for (std::size_t q = 0; q < count; ++q)
+            ui[q] = ai[q];
+        for (std::size_t q = 0; q < count; ++q)
+            ar[q] = ur[q] + vr[q];
+        for (std::size_t q = 0; q < count; ++q)
+            ai[q] = ui[q] + vi[q];
+        for (std::size_t q = 0; q < count; ++q)
+            br[q] = ur[q] - vr[q];
+        for (std::size_t q = 0; q < count; ++q)
+            bi[q] = ui[q] - vi[q];
+    }
+    std::vector<double> wr, wi;
+};
 
 // The analysis and the path's costs (round 192f: chosen on lead / double pairs with known times, judged on others).
 // Every rule here looks at ONE recording (its own floor, level, changes) or at the path alone (what a detour costs).
@@ -61,19 +124,15 @@ constexpr double eventChange = 0.10, eventHold = 0.15; // an event of the guide:
 constexpr int eventPeak = 4, eventMargin = 2;
 constexpr double eventShare = 0.55;     // ... and of the largest change within holdSpan (not a vibrato swing beside a note's end)
 constexpr int straightLeast = 6;        // frames between two events before the offset runs straight across
+constexpr double clearlyBetter = 0.95;  // furtherOff(): an offset beyond the limit fits this much better than any inside
 constexpr double padSeconds = 0.3;      // silence put around both, so a cut-off start or end has something to match
-
-struct Track
-{
-    std::vector<std::array<float, 2 * bandCount + 1>> frames; // shape, change, level
-    std::vector<double> level, change, hold;                  // per frame, over the padding too
-    std::size_t pad = 0;
-};
 
 using Bands = std::array<double, bandCount>;
 
 // Triangular mel bands, 80 Hz ... 8 kHz (below Nyquist), as mean powers
-std::vector<Bands> bandPowers (const std::vector<float>& x, double sr)
+bool stopped (const std::atomic<bool>* stop) noexcept { return stop != nullptr && stop->load (std::memory_order_relaxed); }
+
+std::vector<Bands> bandPowers (const std::vector<float>& x, double sr, const std::atomic<bool>* stop)
 {
     const auto hop = std::max<std::size_t> (1, (std::size_t) std::lround (hopSeconds * sr));
     const auto win = std::max<std::size_t> (16, (std::size_t) std::lround (windowSeconds * sr));
@@ -107,9 +166,7 @@ std::vector<Bands> bandPowers (const std::vector<float>& x, double sr)
     for (std::size_t i = 0; i < win; ++i)
         hann[i] = 0.5 - 0.5 * std::cos (2.0 * pi * (double) i / (double) (win - 1));
     std::vector<Bands> out (x.size() / hop + 1);
-    std::vector<std::complex<double>> buf (nfft), turns (nfft / 2);
-    for (std::size_t k = 0; k < turns.size(); ++k)
-        turns[k] = std::polar (1.0, -2.0 * pi * (double) k / (double) nfft);
+    Fft fft (nfft);
     const auto sample = [&] (std::size_t f, std::size_t i) {
         const auto k = (long long) (f * hop + i) - (long long) (win / 2); // (centred on the frame's time)
         return k >= 0 && k < (long long) x.size() ? x[(std::size_t) k] * hann[i] : 0.0;
@@ -117,16 +174,22 @@ std::vector<Bands> bandPowers (const std::vector<float>& x, double sr)
     // two frames per transform, one as the real part and one as the imaginary part
     for (std::size_t f = 0; f < out.size(); f += 2)
     {
-        std::fill (buf.begin(), buf.end(), std::complex<double> (0.0, 0.0));
+        if ((f & 255) == 0 && stopped (stop))
+            break;
+        std::fill (fft.re.begin(), fft.re.end(), 0.0);
+        std::fill (fft.im.begin(), fft.im.end(), 0.0);
         for (std::size_t i = 0; i < win; ++i)
-            buf[i] = { sample (f, i), f + 1 < out.size() ? sample (f + 1, i) : 0.0 };
-        fft (buf, turns);
+            fft.re[i] = sample (f, i);
+        for (std::size_t i = 0; f + 1 < out.size() && i < win; ++i)
+            fft.im[i] = sample (f + 1, i);
+        fft.run();
         for (int b = 0; b < bandCount; ++b)
         {
             double first = 0.0, second = 0.0;
             for (const auto& [k, w] : triangles[(std::size_t) b])
             {
-                const auto z = buf[k], m = std::conj (buf[(nfft - k) % nfft]);
+                const auto mirror = (nfft - k) % nfft;
+                const std::complex<double> z (fft.re[k], fft.im[k]), m (fft.re[mirror], -fft.im[mirror]);
                 first += w * 0.25 * std::norm (z + m);
                 second += w * 0.25 * std::norm (z - m);
             }
@@ -138,10 +201,12 @@ std::vector<Bands> bandPowers (const std::vector<float>& x, double sr)
     return out;
 }
 
-Track analyse (const std::vector<float>& x, double sr)
+Track analyse (const std::vector<float>& x, double sr, const std::atomic<bool>* stop)
 {
     constexpr auto B = (std::size_t) bandCount;
-    auto v = bandPowers (x, sr);
+    auto v = bandPowers (x, sr, stop);
+    if (stopped (stop))
+        return {};
     const auto n = v.size();
     // each band in dB above this recording's own floor
     std::array<double, B> low {}, high {};
@@ -253,6 +318,24 @@ Track analyse (const std::vector<float>& x, double sr)
     return t;
 }
 
+// How far apart two frames are
+float apart (const std::array<float, 2 * bandCount + 1>& a, const std::array<float, 2 * bandCount + 1>& b) noexcept
+{
+    // (eight sums side by side: the compiler runs them in vector registers)
+    constexpr std::size_t lanes = 8;
+    static_assert (2 * bandCount % lanes == 0);
+    std::array<float, lanes> sums {};
+    for (std::size_t k = 0; k < 2 * (std::size_t) bandCount; k += lanes)
+        for (std::size_t l = 0; l < lanes; ++l)
+        {
+            const auto e = a[k + l] - b[k + l];
+            sums[l] += e * e;
+        }
+    const auto level = a[2 * bandCount] - b[2 * bandCount];
+    const auto d = level * level + ((sums[0] + sums[4]) + (sums[1] + sums[5])) + ((sums[2] + sums[6]) + (sums[3] + sums[7]));
+    return std::sqrt (d / (float) bandCount);
+}
+
 // What a detour costs at each frame, read off this recording alone: less in its pauses, more in its held notes
 std::vector<float> detourCosts (const Track& t)
 {
@@ -327,7 +410,22 @@ Map align (const std::vector<float>& guide, const std::vector<float>& take, doub
     const auto hop = (std::size_t) std::max (1L, std::lround (hopSeconds * sr));
     if (guide.size() < 2 * hop || take.size() < 2 * hop)
         return map;
-    const auto G = analyse (guide, sr), T = analyse (take, sr);
+    return align (analyse (guide, sr, o.stop), analyse (take, sr, o.stop), o);
+}
+
+std::shared_ptr<const Track> analysed (const std::vector<float>& signal, double sr, const std::atomic<bool>* stop)
+{
+    if (signal.size() < 2 * (std::size_t) std::max (1L, std::lround (hopSeconds * sr)))
+        return nullptr;
+    auto t = std::make_shared<Track> (analyse (signal, sr, stop));
+    return stopped (stop) ? nullptr : t;
+}
+
+Map align (const Track& G, const Track& T, const Options& o)
+{
+    Map map;
+    if (stopped (o.stop) || G.frames.empty() || T.frames.empty())
+        return map;
     const auto n = G.frames.size(), m = T.frames.size();
     const auto band = std::max<std::size_t> (8, (std::size_t) std::lround (o.maxShift / hopSeconds) + (n > m ? n - m : m - n));
     const auto width = 2 * band + 1;
@@ -345,26 +443,12 @@ Map align (const std::vector<float>& guide, const std::vector<float>& take, doub
     }
     std::vector<std::uint8_t> from (n * width, 0); // the state before, 2 bits per state
     const auto guideCost = detourCosts (G), takeCost = detourCosts (T);
-    const auto distance = [&] (std::size_t i, std::size_t j) {
-        const auto& a = G.frames[i];
-        const auto& b = T.frames[j];
-        // (eight sums side by side: the compiler runs them in vector registers)
-        constexpr std::size_t lanes = 8;
-        static_assert (2 * bandCount % lanes == 0);
-        std::array<float, lanes> sums {};
-        for (std::size_t k = 0; k < 2 * (std::size_t) bandCount; k += lanes)
-            for (std::size_t l = 0; l < lanes; ++l)
-            {
-                const auto e = a[k + l] - b[k + l];
-                sums[l] += e * e;
-            }
-        const auto level = a[2 * bandCount] - b[2 * bandCount];
-        const auto d = level * level + ((sums[0] + sums[4]) + (sums[1] + sums[5])) + ((sums[2] + sums[6]) + (sums[3] + sums[7]));
-        return std::sqrt (d / (float) bandCount);
-    };
+    const auto distance = [&] (std::size_t i, std::size_t j) { return apart (G.frames[i], T.frames[j]); };
     // (column k of row i is the take's frame i + k - band)
     for (std::size_t i = 0; i < n; ++i)
     {
+        if ((i & 127) == 0 && stopped (o.stop))
+            return map;
         std::swap (cost, last);
         for (auto& c : cost)
             std::fill (c.begin(), c.end(), inf);
@@ -463,6 +547,38 @@ Map align (const std::vector<float>& guide, const std::vector<float>& take, doub
         map.loud.push_back (at >= 0 && at < (long) m ? (float) std::clamp (T.level[(std::size_t) at], 0.0, 1.0) : 0.0f);
     }
     return map;
+}
+
+double furtherOff (const Track& G, const Track& T, double within, double most, const std::atomic<bool>* stop)
+{
+    const auto n = (long) G.frames.size(), m = (long) T.frames.size();
+    const auto reach = std::lround (most / hopSeconds), inner = std::lround (within / hopSeconds);
+    auto inside = std::numeric_limits<double>::max(), outside = inside;
+    long best = 0;
+    for (auto lag = -reach; lag <= reach; lag += 2)
+    {
+        if (stopped (stop))
+            return 0.0;
+        // the mean distance where either sounds (every other frame will do)
+        double sum = 0.0, count = 0.0;
+        for (auto i = std::max (0L, -lag); i < std::min (n, m - lag); i += 2)
+            if (G.level[(std::size_t) i] > soundLevel || T.level[(std::size_t) (i + lag)] > soundLevel)
+            {
+                sum += apart (G.frames[(std::size_t) i], T.frames[(std::size_t) (i + lag)]);
+                count += 1.0;
+            }
+        if (count < 25.0)
+            continue;
+        const auto mean = sum / count;
+        if (std::abs (lag) <= inner)
+            inside = std::min (inside, mean);
+        else if (mean < outside)
+        {
+            outside = mean;
+            best = lag;
+        }
+    }
+    return outside < clearlyBetter * inside ? (double) best * hopSeconds : 0.0;
 }
 
 double lateness (const Map& map)

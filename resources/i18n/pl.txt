@@ -16033,7 +16033,7 @@ countries: pl
 "Different words somewhere? Drag over them in a layer: they stay where they are. Click the marked part to undo that." = "Gdzieś są inne słowa? Przeciągnij po nich w warstwie: zostaną na miejscu. Kliknij zaznaczoną część, aby to cofnąć."
 "Lines up doubles and harmonies with the lead vocal, word by word. Only the timing changes." = "Wyrównuje dublowane wokale i harmonie do głównego wokalu, słowo po słowie. Zmienia się tylko czas."
 "How closely the words follow the lead. Lower keeps more of each singer's own feel." = "Jak ściśle słowa idą za głównym wokalem. Mniej zostawia więcej własnego stylu każdego głosu."
-"How far off a word may be. Lower it if words jump to the wrong place." = "O ile słowo może być przesunięte. Zmniejsz, jeśli słowa przeskakują w złe miejsce."
+"How far off a word may be. Raise it if a layer is far off, lower it if words jump to the wrong place." = "O ile słowo może być przesunięte. Zwiększ, jeśli warstwa jest mocno przesunięta; zmniejsz, jeśli słowa przeskakują w złe miejsce."
 "Stays" = "Zostaje"
 "Align to a lead vocal" = "Wyrównaj do głównego wokalu"
 "Align to a lead vocal..." = "Wyrównaj do głównego wokalu..."

@@ -16039,7 +16039,7 @@ countries: de at ch li lu
 "Different words somewhere? Drag over them in a layer: they stay where they are. Click the marked part to undo that." = "Irgendwo ein anderer Text? Ziehe in einer Stimme darüber: Die Stelle bleibt, wo sie ist. Ein Klick darauf hebt das auf."
 "Lines up doubles and harmonies with the lead vocal, word by word. Only the timing changes." = "Richtet Doppelungen und Harmonien Wort für Wort an der Hauptstimme aus. Nur das Timing ändert sich."
 "How closely the words follow the lead. Lower keeps more of each singer's own feel." = "Wie genau die Wörter der Hauptstimme folgen. Weniger lässt jeder Stimme mehr Eigenes."
-"How far off a word may be. Lower it if words jump to the wrong place." = "Wie weit ein Wort daneben liegen darf. Verringern, wenn Wörter an die falsche Stelle springen."
+"How far off a word may be. Raise it if a layer is far off, lower it if words jump to the wrong place." = "Wie weit ein Wort daneben liegen darf. Erhöhen, wenn eine Stimme weit daneben liegt; verringern, wenn Wörter an die falsche Stelle springen."
 "Stays" = "Bleibt"
 "Align to a lead vocal" = "An einer Hauptstimme ausrichten"
 "Align to a lead vocal..." = "An einer Hauptstimme ausrichten..."

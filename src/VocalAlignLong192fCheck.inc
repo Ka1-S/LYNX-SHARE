@@ -188,9 +188,9 @@
             }
             report ("Tightness moved three times", true);
             begin();
-            timed ([&] { ui::vocalaligndlg::setControl (*window->getContentComponent(), "most", 500.0); });
+            timed ([&] { ui::vocalaligndlg::setControl (*window->getContentComponent(), "most", 600.0); });
             pump (700);
-            timed ([&] { ui::vocalaligndlg::setControl (*window->getContentComponent(), "most", 1000.0); });
+            timed ([&] { ui::vocalaligndlg::setControl (*window->getContentComponent(), "most", 300.0); });
             pump (100);
             report ("\"Most it may move\" moved, and again while it measures", until (200000, measured));
 

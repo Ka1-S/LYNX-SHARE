@@ -252,7 +252,8 @@ inline int pickLead (const Song& song, const std::vector<int>& clips)
 }
 
 // Adds what a clip plays between the song seconds `from` and `from` + out.size() / rate (mono, without its volume)
-inline void addPlayed (const SampleData& sample, const Timing& t, double from, double rate, std::vector<float>& out)
+// (`stop` turning true: it gives up)
+inline void addPlayed (const SampleData& sample, const Timing& t, double from, double rate, std::vector<float>& out, const std::atomic<bool>* stop = nullptr)
 {
     const auto* l = sample.leftData();
     const auto* r = sample.isStereo() ? sample.rightData() : l;
@@ -260,6 +261,8 @@ inline void addPlayed (const SampleData& sample, const Timing& t, double from, d
     const auto a = (std::int64_t) std::ceil ((t.start - from) * rate - 1.0e-6), b = (std::int64_t) std::ceil ((t.end() - from) * rate - 1.0e-6);
     for (auto i = std::max<std::int64_t> (0, a); i < std::min<std::int64_t> ((std::int64_t) out.size(), b); ++i)
     {
+        if ((i & 0xffff) == 0 && stop != nullptr && stop->load (std::memory_order_relaxed))
+            return;
         auto at = t.fileAt (from + (double) i / rate) * sample.sampleRate;
         if (t.backwards)
             at = (t.map.front().seconds + t.map.back().seconds) * sample.sampleRate - 1.0 - at;

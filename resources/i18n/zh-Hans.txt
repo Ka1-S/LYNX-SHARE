@@ -16034,7 +16034,7 @@ countries: cn sg
 "Different words somewhere? Drag over them in a layer: they stay where they are. Click the marked part to undo that." = "某处歌词不同？在该声部上拖过那一段：它会留在原处。点击标出的部分即可取消。"
 "Lines up doubles and harmonies with the lead vocal, word by word. Only the timing changes." = "把叠唱和和声逐字对齐到主唱。只改变时间。"
 "How closely the words follow the lead. Lower keeps more of each singer's own feel." = "字词跟随主唱的紧密程度。调低可保留每位歌手自己的感觉。"
-"How far off a word may be. Lower it if words jump to the wrong place." = "字词最多可以偏离多远。如果字词跳到错误的位置，请调低。"
+"How far off a word may be. Raise it if a layer is far off, lower it if words jump to the wrong place." = "字词最多可以偏离多远。如果某个声部偏得很远，请调高；如果字词跳到错误的位置，请调低。"
 "Stays" = "不动"
 "Align to a lead vocal" = "对齐到主唱"
 "Align to a lead vocal..." = "对齐到主唱..."
