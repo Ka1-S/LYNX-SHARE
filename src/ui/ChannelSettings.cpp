@@ -1438,14 +1438,21 @@ public:
             const auto v = shown.valueOf ({ AutomationTargetKind::channelParam, ref.index, 0, index });
             if (v && p != nullptr)
             {
+                const auto before = k->getValue();
                 k->setValue (p->raw (*v), juce::dontSendNotification);
                 now.push_back (k);
-                moved = true;
+                if (! braid || layout == nullptr)
+                    moved = true;
+                else if (k->getValue() != before) // (round 192c)
+                    valueMoved (*k);
             }
             else if (isAutomatedShown (k) && songRaw)
             {
                 k->setValue (*songRaw, juce::dontSendNotification);
-                moved = true;
+                if (! braid || layout == nullptr)
+                    moved = true;
+                else
+                    valueMoved (*k);
             }
         };
         for (const auto& [k, index] : modelKnobs)
@@ -1534,10 +1541,7 @@ public:
             else if (instrumentKind == InstrumentKind::transistorbass && index >= tbseq::length) // (a step's note moves its octave)
                 syncKnobs();
             if (layout != nullptr)
-            {
-                updateConditional();
-                repaint();
-            }
+                valueMoved (*s);
         };
         if (ref.index >= 0) // (a Patcher node: no automation target)
         {
@@ -1710,6 +1714,32 @@ public:
         page = p;
         updateConditional();
         repaint();
+    }
+
+    // A knob of a designed page has a new value. Braid's page (round 192c) paints again only what shows it: the control
+    // itself, and the controls that it dims or wakes; the other pages, whose pictures and lists follow several values, whole
+    void valueMoved (const juce::Slider& k)
+    {
+        if (! braid)
+        {
+            updateConditional();
+            repaint();
+            return;
+        }
+        const auto name = k.getName();
+        const auto f = layoutFactor();
+        for (const auto& item : layout->items)
+        {
+            const bool dims = (item.idleParam != nullptr && name == item.idleParam) || (item.idle2Param != nullptr && name == item.idle2Param);
+            if (dims && item.type == plugui::Item::knob)
+                if (auto* other = knobFor (item.param))
+                    if (const auto alpha = idleNow (item) ? theme::colour::disabledAlpha : 1.0f; ! juce::approximatelyEqual (other->getAlpha(), alpha))
+                        other->setAlpha (alpha);
+            if (dims) // (with its caption, which may be wider than the control)
+                repaint (layoutRect (item).expanded (44.0f * f, 4.0f * f).getSmallestIntegerContainer());
+            else if (item.type != plugui::Item::knob && item.param != nullptr && name == item.param)
+                repaint (layoutRect (item).expanded (4.0f * f).getSmallestIntegerContainer());
+        }
     }
 
     void updateConditional()
