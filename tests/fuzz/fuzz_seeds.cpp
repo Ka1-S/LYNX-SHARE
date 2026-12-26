@@ -5,11 +5,14 @@
 //                                                          (or all of them): scripts/state-damage.sh reads them all
 //   fuzz_seeds als <out dir> src/core/Als*.cpp              Live sets with each device the readers know; alsdamaged: with values
 //                                                          out of every range
+//   fuzz_seeds flm <out dir>                                FL Studio Mobile songs, one for each module; flmdamaged: as alsdamaged
 //   fuzz_seeds sf2 <out dir>                              small generated SoundFonts (layers, loops, exclusive classes)
 #include "FuzzCommon.h"
 
 #include "core/AlsExport.h"
 #include "core/AlsImport.h"
+#include "core/FlmFormat.h"
+#include "core/FlmImport.h"
 #include "core/DirectWaveState.h"
 #include "core/Effects.h"
 #include "core/EquoFx.h"
@@ -514,6 +517,73 @@ LiveNames trimmed (const std::string& tag, LiveNames names)
     return names;
 }
 
+// ---- FL Studio Mobile songs (fuzz_flm): one song for each module LYNX knows by name, on a rack with a note lane, a drum lane and automation.
+namespace flm = lynx::flm;
+flm::Project mobileSong (std::uint32_t type, float value)
+{
+    const auto module = [&] (std::uint32_t t, std::uint32_t id) {
+        flm::Module m;
+        m.type = t;
+        m.instanceId = id;
+        m.params.assign (160, value);
+        m.reserved.assign (3, value);
+        return m;
+    };
+    std::uint32_t synth = 0;
+    while (synth < 1000 && ! (flm::moduleName (synth) != nullptr && flm::isGenerator (synth)))
+        ++synth;
+    flm::Project p;
+    p.tempo = 120.0;
+    flm::Rack rack;
+    rack.params.assign (6, 0.5f);
+    flm::SampleRef sample; // (the drum lane's kit)
+    sample.name = sample.path = "kick.wav";
+    sample.root = "@L@";
+    sample.params.assign (flm::samplepad::count, 0.5f);
+    rack.kit.assign (64, sample);
+    const auto category = flm::moduleCategory (type);
+    if (category == flm::ModuleCategory::noteEffect)
+        rack.modules = { module (type, 1), module (synth, 2) };
+    else if (category == flm::ModuleCategory::generator)
+        rack.modules = { module (type, 1) };
+    else
+        rack.modules = { module (synth, 2), module (type, 1) };
+    flm::Channel channel;
+    channel.name = "Song";
+    for (const std::uint32_t kind : { 0u, 3u, 1u })
+    {
+        flm::Lane lane;
+        lane.rawKind = kind;
+        lane.swing = 0.5;
+        if (kind == 1)
+            lane.targetModule = 1, lane.targetParam = 1;
+        flm::Clip clip;
+        clip.length = clip.loopLength = clip.sourceLength = 4.0;
+        for (std::uint32_t k = 0; k < 4; ++k)
+        {
+            flm::Event e;
+            e.tick = 32 * k;
+            e.length = 0.5;
+            e.key = kind == 1 ? 2 : (int) (60 + k);
+            e.repeat = 2;
+            clip.events.push_back (e);
+        }
+        lane.clips.push_back (clip);
+        channel.lanes.push_back (lane);
+    }
+    p.racks.push_back (rack);
+    p.channels.push_back (channel);
+    return p;
+}
+
+std::optional<lynx::Song> mobileRead (const flm::Project& p)
+{
+    lynx::FlmImportOptions options;
+    options.common = lynx::fuzz::samplesExist();
+    std::string error;
+    return lynx::importFlm (flm::write (p), options, &error);
+}
+
 // A state and every copy of it with one word replaced by `word`. Some plug-ins keep theirs packed (a zlib stream behind the version
 // word): there the words inside are replaced and packed again, since damage to the stream itself only breaks the stream.
 template <typename Fn>
@@ -753,6 +823,79 @@ int main (int argc, char** argv)
         }
         std::printf ("%d devices, %d of them read, %d damaged sets\n", (int) devices.size(), read, damaged);
         if (devices.size() < 50 || read != (int) devices.size())
+            return 1;
+    }
+    else if (mode == "flm" || mode == "flmdamaged")
+    {
+        // (as the Live sets: read here, a sanitizer build of this tool reports what goes wrong)
+        int modules = 0, read = 0, damaged = 0;
+        const float bad[] { 1.0e30f, -1.0e30f, 2147483648.0f, -2147483648.0f, std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity() };
+        for (std::uint32_t type = 0; type < 1000; ++type)
+        {
+            if (flm::moduleName (type) == nullptr)
+                continue;
+            ++modules;
+            const auto one = mobileRead (mobileSong (type, 0.75f)), other = mobileRead (mobileSong (type, 0.25f));
+            const auto known = one && other && ! sameSound (*one, *other);
+            read += known;
+            std::printf ("  %u %s%s\n", type, flm::moduleName (type), known ? "" : ": no parameter read");
+            std::fflush (stdout);
+            if (mode == "flm")
+            {
+                const auto bytes = flm::write (mobileSong (type, 0.75f));
+                writeFile (out + "/m" + std::to_string (written++), bytes);
+                continue;
+            }
+            for (const auto value : bad)
+            {
+                (void) mobileRead (mobileSong (type, value)), ++damaged;
+                for (std::size_t k = 0; k < 160; ++k)
+                    for (const float rest : { 0.75f, 0.0f })
+                    {
+                        auto p = mobileSong (type, rest);
+                        for (auto& m : p.racks[0].modules)
+                            if (m.type == type)
+                                (k < 157 ? m.params[k] : m.reserved[k - 157]) = value;
+                        (void) mobileRead (p), ++damaged;
+                    }
+            }
+        }
+        if (mode == "flmdamaged") // the song's own numbers
+            for (const double value : { 1.0e300, -1.0e300, 4.0e9, -4.0e9, 1.0e-300, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity() })
+                for (int field = 0; field < 17; ++field)
+                {
+                    auto p = mobileSong (0, 0.75f);
+                    for (std::size_t c = 0; c < p.channels[0].lanes.size(); ++c)
+                    {
+                        auto& lane = p.channels[0].lanes[c];
+                        auto& clip = lane.clips[0];
+                        auto& e = clip.events[1];
+                        const auto whole = value > 0 ? 0xFFFFFFFFu : 0x80000000u;
+                        switch (field)
+                        {
+                            case 0: p.tempo = value; break;
+                            case 1: clip.length = value; break;
+                            case 2: clip.loopLength = value; break;
+                            case 3: clip.offset = value; break;
+                            case 4: clip.sourceLength = value; break;
+                            case 5: lane.swing = value; break;
+                            case 6: e.length = value; break;
+                            case 7: e.tick = whole; break;
+                            case 8: clip.startTick = whole; break;
+                            case 9: e.key = (int) whole; break;
+                            case 10: e.tick = whole, clip.length = clip.loopLength = 1.0e8; break;
+                            case 11: p.racks[0].kit[61].stretch = value, p.racks[0].kit[61].stretchMode = 1; break;
+                            case 12: p.racks[0].kit[61].pitch = value; break;
+                            case 13: p.racks[0].kit[61].timeShift = value; break;
+                            case 14: p.racks[0].kit[61].params.assign (flm::samplepad::count, (float) value); break;
+                            case 15: p.racks[0].kit[61].cutGroup = p.racks[0].kit[61].outputChannel = (int) whole; break;
+                            default: p.racks[0].params.assign (6, (float) value); break;
+                        }
+                    }
+                    (void) mobileRead (p), ++damaged;
+                }
+        std::printf ("%d modules, %d of them read, %d damaged songs\n", modules, read, damaged);
+        if (read < 30)
             return 1;
     }
     else if (mode == "sf2")

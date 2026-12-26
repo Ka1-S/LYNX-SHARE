@@ -61,10 +61,10 @@ for r in "${readers[@]}"; do
     mkdir -p "$w/corpus" "$w/crashes" "$w/replay-crashes"
     sources=()
     [[ -d "tests/fuzz/seeds/$r" ]] && sources+=("tests/fuzz/seeds/$r")
-    # (round 192d: and the ones fuzz_seeds makes, a state of every plug-in and a Live set of every device: too many to commit. A fault
+    # (round 192d: and the ones fuzz_seeds makes, a state of every plug-in, a Live set of every device, an FL Mobile song of every module: too many to commit. A fault
     # or a plug-in no reader takes in stops it, and that fails the reader)
     makes=0
-    if [[ -x "$BUILD/fuzz_seeds" ]] && case "$r" in flpstate | als | sf2) true ;; *) false ;; esac; then
+    if [[ -x "$BUILD/fuzz_seeds" ]] && case "$r" in flpstate | als | flm | sf2) true ;; *) false ;; esac; then
         mkdir -p "$w/made"; rm -f -- "$w/made"/*
         args=(); [[ "$r" == als ]] && args=(src/core/Als*.cpp)
         "$BUILD/fuzz_seeds" "$r" "$w/made" "${args[@]}" > "$w/made.log" 2>&1 || makes=1

@@ -1,4 +1,5 @@
 #include "core/FlmEffects.h"
+#include "core/StateWords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -173,7 +174,7 @@ void tunedEq (const flm::Module& m, bool live, Mapped& out)
 // --- end of round 190by
 } // namespace
 
-int tunedEqNote (float v) noexcept { return std::clamp ((int) (11.0f * v + 0.001f), 0, 11); }
+int tunedEqNote (float v) noexcept { return std::clamp (wholeOf (11.0f * v + 0.001f), 0, 11); }
 double tunedEqHz (int note, int band) noexcept { return 110.0 * std::pow (2.0, (double) (note - 9) / 12.0 + (double) band); }
 double tunedEqOctaves (float v) noexcept { return std::max (10.0 * (double) v * (double) v * (double) v + 0.1, 0.0001); }
 
@@ -223,9 +224,9 @@ void pitcher (const flm::Module& m, Mapped& out)
     // Speed: a one-pole at τ = (3(1 − v)³ + 0.001) / 8.82 s, instant from 0.99 — LYNX's retune is the same one-pole
     const auto u = 1.0 - (double) v (1, 0.0f);
     slot.params[lt::retune] = u < 0.01 ? 0.0f : retuneValue (1000.0 * (3.0 * u * u * u + 0.001) / 8.82);
-    const auto st = (int) ((v (2, 0.5f) - 0.5f) * 24.0f);
+    const auto st = wholeOf ((v (2, 0.5f) - 0.5f) * 24.0f);
     slot.params[lt::transpose] = (float) (st + 12) / 24.0f;
-    const auto cents = (int) ((v (3, 0.5f) - 0.5f) * 100.0f);
+    const auto cents = wholeOf ((v (3, 0.5f) - 0.5f) * 100.0f);
     slot.params[lt::formantPreserve] = v (4, 0.0f) != 0.0f ? 1.0f : 0.0f;
     if (v (4, 0.0f) != 0.0f && std::abs (v (5, 0.5f) - 0.5f) > 1e-4f)
     {
