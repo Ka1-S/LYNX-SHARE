@@ -234,6 +234,15 @@ public:
         }
     }
 
+    std::vector<juce::Rectangle<int>> titleButtons (const juce::Component& in) const // (round 192e, for the check)
+    {
+        std::vector<juce::Rectangle<int>> all;
+        for (const juce::Component* b : std::initializer_list<const juce::Component*> { &dockButton, &maximiseButton, &closeButton })
+            if (b->isVisible() && ! b->getBounds().isEmpty())
+                all.push_back (in.getLocalArea (this, b->getBounds()));
+        return all;
+    }
+
     // the width the menu button and the title take at the left of the title bar
     int titleWidth() const
     {
@@ -924,6 +933,11 @@ juce::String Workspace::getTitle (Panel panel) const
 void Workspace::setTitleTooltip (Panel panel, const juce::String& tooltip)
 {
     frames[(std::size_t) panel]->setTitleTooltip (tooltip);
+}
+
+std::vector<juce::Rectangle<int>> Workspace::titleButtonsForCheck (Panel panel) const
+{
+    return frames[(std::size_t) panel]->titleButtons (*this);
 }
 
 void Workspace::setTitleAccessory (Panel panel, juce::Component* accessory, int width)

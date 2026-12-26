@@ -63,6 +63,7 @@ public:
     bool isBrowserAutoHide() const noexcept { return browserAutoHide; }
     bool isBrowserRolledUp() const noexcept { return browserRolled && browserCanRoll(); }
     void browserHovered (bool inside); // (the Browser's frame: the mouse came in / went out)
+    std::vector<juce::Rectangle<int>> titleButtonsForCheck (Panel panel) const; // (round 192e: dock, maximize, close; in the workspace)
     void rollBrowserForSnapshot (bool up) { browserRolled = up; placeBrowserRoll(); }
 
     bool isPanelVisible (Panel panel) const;

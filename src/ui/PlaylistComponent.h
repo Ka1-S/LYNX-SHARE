@@ -234,6 +234,18 @@ public:
     void paintOverChildren (juce::Graphics& g) override;
     void resized() override;
     void setTitleBarInsets (int left, int right) override;
+    // (round 192e, item 12) what shows on the toolbar now, for the check that nothing runs under the window's buttons
+    std::vector<const juce::Component*> toolbarItemsForCheck() const
+    {
+        std::vector<const juce::Component*> shown;
+        for (const juce::Component* c : std::initializer_list<const juce::Component*> { &arrangementBox, &snapBox, &followButton, &stretchButton, &pointerButton })
+            if (c->isVisible() && c->getWidth() > 0)
+                shown.push_back (c);
+        for (const auto* c : tools.getChildren())
+            if (c->isVisible() && c->getWidth() > 0)
+                shown.push_back (c);
+        return shown;
+    }
     void setToolbarFitsNarrow (bool on)
     {
         if (on != toolbarFitsNarrow)

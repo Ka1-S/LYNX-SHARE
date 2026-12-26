@@ -223,6 +223,76 @@
                 Xm190Kit::closeModals();
             }
         }
+        // ===== the Playlist's toolbar keeps clear of its window's buttons, in every layout (item 12) ========================
+        // (widths as LYNX lays them out: 800 px at 200 % is 400, 1600 px at 100 % is 1600)
+        for (const auto style : { layoutstyle::Style::pattern, layoutstyle::Style::simple, layoutstyle::Style::clipLaunch })
+        {
+            AudioEngine offline (false);
+            offline.setSong (Song::makeDefault());
+            MainComponent ui (offline, false);
+            ui.setSize (1600, 700);
+            ui.setLayoutStyle (style);
+            Xm190Kit::settle (60);
+            Xm190Kit::closeModals();
+            ui.showPanelsForSnapshot ({ workspace::Panel::playlist });
+            auto& workspace = ui.workspaceForTest();
+            auto& pl = ui.getPlaylistForSnapshot();
+            juce::StringArray bad;
+            const auto name = juce::String (style == layoutstyle::Style::pattern ? "Pattern" : style == layoutstyle::Style::simple ? "Simple" : "Clip-launch");
+            for (const auto width : { 400, 457, 533, 600, 640, 667, 683, 800, 853, 933, 1000, 1067, 1200, 1280, 1366, 1600 })
+            {
+                ui.setSize (width, 700);
+                Xm190Kit::settle (12);
+                const auto buttons = workspace.titleButtonsForCheck (workspace::Panel::playlist);
+                const auto items = pl.toolbarItemsForCheck();
+                std::vector<juce::Rectangle<int>> at;
+                for (const auto* item : items)
+                    at.push_back (workspace.getLocalArea (item, item->getLocalBounds()));
+                for (std::size_t i = 0; i < at.size(); ++i)
+                {
+                    for (const auto& b : buttons)
+                        if (at[i].intersects (b))
+                            bad.addIfNotAlreadyThere (juce::String (width) + ": an item at " + at[i].toString() + " under the button at " + b.toString());
+                    for (std::size_t j = i + 1; j < at.size(); ++j)
+                        if (at[i].intersects (at[j]))
+                            bad.addIfNotAlreadyThere (juce::String (width) + ": two items overlap at " + at[j].toString());
+                }
+                if (buttons.empty())
+                    bad.add (juce::String (width) + ": no window buttons");
+                if (width == 400 || width == 667 || width == 1000 || width == 1600)
+                    kit.snap (ui, {}, "toolbar-" + name + "-" + juce::String (width));
+            }
+            kit.check ("toolbar " + name + ": no tool under the Playlist window's buttons, 400 to 1600 wide", bad.isEmpty(), bad.joinIntoString ("; ").substring (0, 900));
+            Xm190Kit::closeModals();
+        }
+
+        // ===== the empty Playlist's card: its buttons go to a second row instead of being cut ("O...") ======================
+        {
+            const auto text = tr ("Open an .flp project...");
+            juce::Component host, view;
+            host.setSize (700, 500);
+            host.addAndMakeVisible (view);
+            onboardui::EmptyHintCard card (onboarding::EmptyHint::playlist, { { tr ("Channel Rack (F6)"), [] {}, "a" }, { tr ("Open a demo song"), [] {}, "b" }, { text, [] {}, "c" } });
+            for (const auto width : { 300, 360, 420, 480, 560, 700 })
+            {
+                view.setBounds (0, 0, width, 500);
+                card.attachTo (&view);
+                card.place();
+                auto whole = true;
+                juce::String detail;
+                for (auto* child : card.getChildren())
+                    if (auto* b = dynamic_cast<juce::TextButton*> (child))
+                    {
+                        const auto need = juce::roundToInt (juce::GlyphArrangement::getStringWidth (theme::font (theme::type::body), b->getButtonText())) + 16;
+                        whole = whole && b->getWidth() >= need && card.getLocalBounds().contains (b->getBounds());
+                        detail << b->getBounds().toString() << " needs " << need << "; ";
+                    }
+                kit.check ("the empty Playlist's card, " + juce::String (width) + " wide: every button whole", whole, detail);
+                kit.snap (host, {}, "card-" + juce::String (width));
+            }
+            card.attachTo (nullptr);
+        }
+
         // ===== #182: the letter that opened a submenu, typed again, goes on in the menu above ================================
         {
             ui::installTypeAhead();
