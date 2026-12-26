@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "core/Meters.h"
+#include "core/PatternRange.h"
 #include "core/Song.h"
 
 namespace lynx
@@ -156,6 +157,15 @@ struct LiveInput
     // Pattern mode, a note take with Loop record off (round 170e5): the transport tick the pattern plays once from
     // (no repeats; FL's "never" play end), < 0: off, the pattern loops
     std::atomic<double> patternOrigin { -1.0 };
+    // Pattern mode: the Piano roll's time selection, which playback loops (round 192e, core/PatternRange.h: both ends packed;
+    // 0 = none). Not while a take plays the pattern once (patternOrigin) or a bounce runs through (noLoopRegion)
+    std::atomic<std::uint64_t> patternRange { 0 };
+    patternrange::Range playedRange() const noexcept
+    {
+        if (patternOrigin.load (std::memory_order_relaxed) >= 0.0 || noLoopRegion.load (std::memory_order_relaxed))
+            return {};
+        return patternrange::unpack (patternRange.load (std::memory_order_relaxed));
+    }
 
     // audio -> UI: peak of each insert's input source, monitored or not
     MeterBank meters;

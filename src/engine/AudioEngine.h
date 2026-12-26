@@ -664,6 +664,17 @@ public:
     };
     TrackTake takeEndedTrackTake() noexcept { return std::exchange (lastTrackTake, TrackTake {}); }
     // Pattern mode, a take with Loop record off (round 170e5): the transport tick the pattern plays once from, < 0: none
+    // Pattern mode: the Piano roll's time selection, which plays and loops (round 192e, core/PatternRange.h). A state of the
+    // editor, not of the song: nothing is changed or saved, exports never see it.
+    void setPatternRange (patternrange::Range range) noexcept
+    {
+        liveInput.patternRange.store (patternrange::pack (range), std::memory_order_release);
+        if (recorder.isActive() && song.mode == PlayMode::pattern) // (changed under a take)
+            recorder.setRange (liveInput.playedRange(), patternPassTicks());
+    }
+    patternrange::Range patternRange() const noexcept { return patternrange::unpack (liveInput.patternRange.load (std::memory_order_relaxed)); }
+    // the ticks one pass of the current pattern takes (longer than the pattern under a range that ends past it)
+    std::int64_t patternPassTicks() const noexcept { return patternrange::period (song, liveInput.playedRange()); }
     double patternLinearOrigin() const noexcept { return liveInput.patternOrigin.load (std::memory_order_relaxed); }
 
     // Round 177d: the recording in progress as the editors draw it live (core/LiveRecordView.h). UI thread.
@@ -2257,6 +2268,8 @@ private:
     std::array<float, maxMixerTracks * 2> lastInputPeaks {};
     std::array<int, LiveInput::maxChannels> inputSlot {}; // device input channel -> callback input index (-1: closed)
     // audio thread: its copy of the markers' actions (Transport::readMarkers) and how many marker jumps it made
+    std::int64_t rtPatternPass = 0; // audio thread: the ticks of a pattern's pass as last played, 0 = not Pattern mode / a new position
+    bool rtRangePlayed = false;     // ...and whether the Piano roll's time selection looped then (round 192e)
     MarkerPlan rtMarkers;
     std::uint32_t rtMarkerVersion = 0;
 public:

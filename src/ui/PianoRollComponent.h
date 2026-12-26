@@ -298,6 +298,7 @@ public:
     std::function<void()> onPlayPause, onPlayRightClick;
     // The time selection (Ctrl+drag on the ruler; -1 = none) that Insert / Delete space and Trim use.
     void setTimeSelection (std::int64_t from, std::int64_t to);
+    void playTimeSelection (bool settled, bool fromStart = false); // Pattern mode plays it (round 192e)
     std::int64_t timeSelectionFrom() const noexcept { return timeFrom; }
     std::int64_t timeSelectionTo() const noexcept { return timeTo; }
     // The time selection made by hand; { -1, -1 } for the one Select all makes (also after Ctrl+B moved it on): what LYNX's own
@@ -1171,6 +1172,8 @@ private:
     void layoutEventPane(); // the grid / bar / lane heights from the remembered place and the window's height
     void eventPaneChanged(); // after a change: lay out, repaint, show the percentage, remember it
     int knownPattern = -1, knownChannel = -1;
+    int knownMode = -1;                                 // (round 192e: the play mode and the opened project last seen)
+    std::uint64_t knownOpenCount = 0;
     std::size_t knownNoteCount = 0;
     // round 190rs (G-31): the current pattern's note keys in index order as last seen, and the song stamp they belong to
     // (an undo / redo re-finds the selection by them, core/SelectionKeep.h)

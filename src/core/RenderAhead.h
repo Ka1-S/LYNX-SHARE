@@ -95,6 +95,8 @@ struct TransportModel
     // the Transport's atomics as the callback reads them
     double loopStart = 0.0, loopEnd = 0.0, songEnd = 0.0, songStart = 0.0;
     bool linear = false, throughRegion = false;
+    patternrange::Range range {}; // Pattern mode: the Piano roll's time selection (round 192e, LiveInput::playedRange)
+    std::int64_t patternPass = 0; // ...and the ticks of one pass under it (patternrange::period)
     const MarkerPlan* markers = nullptr; // Song mode: FL's marker actions (nullptr = none)
     double pendingAt = -1.0;             // the user's quantized jump waiting at this tick (< 0 = none)
     // anything the window cannot foresee (an external MIDI clock): false
@@ -397,6 +399,7 @@ private:
     renderahead::Block jobBlock;      // the transport options of the jobs
     bool jobRecording = false, jobLinear = false;
     double jobPatternOrigin = -1.0;
+    std::uint64_t jobPatternRange = 0; // (round 192e)
 
     // snapshots: the callback's (live) state, the one the ahead renderer uses, the one waiting for a sync
     const RackState* liveState = nullptr;

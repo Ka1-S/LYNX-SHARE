@@ -64,7 +64,7 @@ bool TransportModel::operator== (const TransportModel& o) const noexcept
 {
     // (offset is where the current sub-block starts: it moves every sub-block and changes no prediction)
     return sampleRate == o.sampleRate && deviceBlock == o.deviceBlock && songMode == o.songMode && loopStart == o.loopStart && loopEnd == o.loopEnd
-           && songEnd == o.songEnd && songStart == o.songStart && linear == o.linear && throughRegion == o.throughRegion
+           && range == o.range && patternPass == o.patternPass && songEnd == o.songEnd && songStart == o.songStart && linear == o.linear && throughRegion == o.throughRegion
            && pendingAt == o.pendingAt && predictable == o.predictable
            && (markers == nullptr) == (o.markers == nullptr)
            && (markers == nullptr || (markers->count == o.markers->count && markers->wrapTo == o.markers->wrapTo && markers->start == o.markers->start
@@ -79,12 +79,20 @@ SubBlock planSubBlock (const TransportModel& m, double position, int done, doubl
     // values in the same order, so the positions come out bit for bit as the callback's
     SubBlock s;
     auto n = m.deviceBlock - done;
-    const auto loop = playbackLoop (m.songMode, m.throughRegion ? 0.0 : m.loopStart, m.throughRegion ? 0.0 : m.loopEnd, m.linear ? 0.0 : m.songEnd,
+    auto loop = playbackLoop (m.songMode, m.throughRegion ? 0.0 : m.loopStart, m.throughRegion ? 0.0 : m.loopEnd, m.linear ? 0.0 : m.songEnd,
                                     m.songStart);
+    auto passLoop = m.songMode ? patternrange::Loop {} : patternrange::loopAt (m.range, m.patternPass, position); // (round 192e)
+    if (passLoop.active() && tps > 0.0 && transportReached (position, passLoop.end))
+    {
+        position = passLoop.wrap;
+        passLoop = patternrange::loopAt (m.range, m.patternPass, position);
+    }
+    if (passLoop.active())
+        loop = { passLoop.start, passLoop.end };
     const auto looping = loop.active() && tps > 0.0;
     const auto regionOn = ! m.throughRegion && m.loopEnd > m.loopStart;
     const auto wrapTo = m.markers != nullptr ? (double) m.markers->wrapTo : 0.0;
-    const auto songWrap = regionOn ? loop.start : std::clamp (wrapTo, loop.start, std::max (loop.start, loop.end - 1.0));
+    const auto songWrap = passLoop.active() ? passLoop.wrap : regionOn ? loop.start : std::clamp (wrapTo, loop.start, std::max (loop.start, loop.end - 1.0));
     if (looping)
     {
         if (transportReached (position, loop.end))
@@ -705,6 +713,7 @@ bool RenderAhead::engage (const RackState& state, const Block& b) noexcept
     jobRecording = liveInput != nullptr && liveInput->recording.load (std::memory_order_relaxed);
     jobLinear = liveInput != nullptr && liveInput->linearSong.load (std::memory_order_relaxed);
     jobPatternOrigin = liveInput != nullptr ? liveInput->patternOrigin.load (std::memory_order_relaxed) : -1.0;
+    jobPatternRange = liveInput != nullptr ? patternrange::pack (liveInput->playedRange()) : 0;
     model = *b.model;
     if (b.model->markers != nullptr)
     {
@@ -894,6 +903,7 @@ void RenderAhead::renderJob (Entry& entry, const RackState& state, double startT
     aheadInput->recording.store (jobRecording, std::memory_order_relaxed);
     aheadInput->linearSong.store (jobLinear, std::memory_order_relaxed);
     aheadInput->patternOrigin.store (jobPatternOrigin, std::memory_order_relaxed);
+    aheadInput->patternRange.store (jobPatternRange, std::memory_order_relaxed);
     ahead->setTransportOptions (jobBlock.playTruncated, jobBlock.resetPlugins, jobBlock.userJumps);
     ahead->setTempoOverride (0.0);
     entry.block.chunks = 0;
@@ -1517,7 +1527,8 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
         const auto recording = liveInput != nullptr && liveInput->recording.load (std::memory_order_relaxed);
         const auto linear = liveInput != nullptr && liveInput->linearSong.load (std::memory_order_relaxed);
         const auto origin = liveInput != nullptr ? liveInput->patternOrigin.load (std::memory_order_relaxed) : -1.0;
-        if (recording != jobRecording || linear != jobLinear || origin != jobPatternOrigin || b.playTruncated != jobBlock.playTruncated
+        const auto range = liveInput != nullptr ? patternrange::pack (liveInput->playedRange()) : 0;
+        if (recording != jobRecording || linear != jobLinear || origin != jobPatternOrigin || range != jobPatternRange || b.playTruncated != jobBlock.playTruncated
             || b.resetPlugins != jobBlock.resetPlugins || (m != nullptr && ! (*m == lastModel)))
             drain.store (true, std::memory_order_release);
     }

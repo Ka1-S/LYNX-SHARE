@@ -4701,14 +4701,16 @@ void AudioEngine::updateRecording()
         if (noteTakeTrack >= 0 && song.mode != PlayMode::song)
             editSong ([] (Song& s) { s.mode = PlayMode::song; }, false);
 
-        const auto& pattern = std::as_const (song).activePattern();
-        recorder.begin (pattern.effectiveLength (song.meter()));
+        const auto playedRange = song.mode == PlayMode::pattern ? patternRange() : patternrange::Range {}; // (round 192e)
+        recorder.begin (patternrange::period (song, playedRange));
+        recorder.setRange (playedRange, patternrange::period (song, playedRange));
         recorder.setFreshClip (noteTakeTrack >= 0);
         // Pattern mode with Loop record off (round 170e5, FL's "never" play end [DECOMP 0x11d4800]): the pattern plays
         // once from the start of this pass and on past its end; the notes stay where they were played, so it grows
-        if (recordloop::patternLinear (song.mode, recordOptions.loopRecord))
+        // (the Piano roll's time selection still bounds it, round 192e)
+        if (recordloop::patternLinear (song.mode, recordOptions.loopRecord) && ! playedRange.active())
         {
-            const auto origin = recordloop::patternOrigin (at, pattern.effectiveLength (song.meter()));
+            const auto origin = recordloop::patternOrigin (at, patternrange::period (song, {}));
             recorder.setPatternOrigin (origin);
             liveInput.patternOrigin.store (origin);
         }
@@ -7336,6 +7338,8 @@ void AudioEngine::publishSong()
         transport.signatureCount.store (count, std::memory_order_relaxed);
         transport.signatureVersion.fetch_add (1, std::memory_order_acq_rel); // even: ready
     }
+    transport.patternLength.store (patternrange::period (song, {})); // (for the Piano roll's range, before the mode)
+    transport.barLength.store (song.barTicks());
     transport.songMode.store (song.mode == PlayMode::song);
     transport.loopStart.store (song.loopPlays() ? (double) song.loopStart : 0.0); // (round 190cg: the loop switch off = the range stays in the Song, playback runs through)
     transport.loopEnd.store (song.loopPlays() ? (double) song.loopEnd : 0.0);
@@ -8301,9 +8305,7 @@ void AudioEngine::updateAutomationRecording (bool active)
     if (automationLoopLength <= 0)
     {
         automationPattern = song.currentPattern;
-        automationLoopLength = song.patterns.empty() ? ppq * 4
-                                                     : song.patterns[(std::size_t) juce::jlimit (0, (int) song.patterns.size() - 1, song.currentPattern)]
-                                                           .effectiveLength (song.meter());
+        automationLoopLength = song.patterns.empty() ? ppq * 4 : patternPassTicks();
     }
 
     const auto tick = sessionMode ? slotClockNow() : estimatedPositionNow(); // (the session's clips run on the launcher's clock)
@@ -10694,6 +10696,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
     auto takePositionRequests = [this] {
         if (transport.rewindRequested.exchange (false))
         {
+            rtPatternPass = 0; // (the new position is one in the pattern as it is now)
             transport.positionTicks.store (0.0);
             transport.userJumps.fetch_add (1, std::memory_order_relaxed);
             if (transport.resetPluginsOnTransport.load (std::memory_order_relaxed))
@@ -10702,6 +10705,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
 
         if (const auto target = transport.seekRequest.exchange (-1.0); target >= 0.0)
         {
+            rtPatternPass = 0;
             transport.positionTicks.store (target);
             transport.userJumps.fetch_add (1, std::memory_order_relaxed);
             if (transport.resetPluginsOnTransport.load (std::memory_order_relaxed))
@@ -10764,17 +10768,44 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
         // (punching on the loop region: the region is not looped either, playback runs on into the post-roll)
         const auto linear = liveInput.linearSong.load (std::memory_order_relaxed);
         const auto throughRegion = liveInput.noLoopRegion.load (std::memory_order_relaxed);
-        const auto loop = playbackLoop (transport.songMode.load (std::memory_order_relaxed),
+        auto loop = playbackLoop (transport.songMode.load (std::memory_order_relaxed),
                                         throughRegion ? 0.0 : transport.loopStart.load (std::memory_order_relaxed),
                                         throughRegion ? 0.0 : transport.loopEnd.load (std::memory_order_relaxed),
                                         linear ? 0.0 : transport.songEnd.load (std::memory_order_relaxed),
                                         transport.songStart.load (std::memory_order_relaxed));
+        // Pattern mode: the Piano roll's time selection loops the same way (round 192e, core/PatternRange.h), in the pass
+        // that plays; the wrap goes into the next one
+        patternrange::Loop passLoop;
+        if (! transport.songMode.load (std::memory_order_relaxed))
+        {
+            const auto range = liveInput.playedRange();
+            const auto pass = transport.patternPass (range);
+            auto position = transport.positionTicks.load (std::memory_order_relaxed);
+            if (rtPatternPass != 0 && pass != rtPatternPass && (range.active() || rtRangePlayed))
+            {
+                position = patternrange::rebased (position, rtPatternPass, pass, range.active());
+                transport.positionTicks.store (position, std::memory_order_relaxed);
+            }
+            rtPatternPass = pass;
+            rtRangePlayed = range.active();
+            passLoop = patternrange::loopAt (range, pass, position);
+            if (passLoop.active() && playing && tps > 0.0 && transportReached (position, passLoop.end)) // past it: back at once, into the next pass
+            {
+                position = passLoop.wrap;
+                transport.positionTicks.store (position, std::memory_order_relaxed);
+                passLoop = patternrange::loopAt (range, pass, position);
+            }
+            if (passLoop.active())
+                loop = { passLoop.start, passLoop.end };
+        }
+        else
+            rtPatternPass = 0;
         const auto loopStart = loop.start, loopEnd = loop.end;
         const auto looping = playing && loop.active() && tps > 0.0;
 
         // without the loop region, the song's end goes back to FL's "Loop" marker (else the start)
         const auto regionOn = ! throughRegion && transport.loopEnd.load (std::memory_order_relaxed) > transport.loopStart.load (std::memory_order_relaxed);
-        const auto songWrap = regionOn ? loopStart : juce::jlimit (loopStart, juce::jmax (loopStart, loopEnd - 1.0), (double) rtMarkers.wrapTo);
+        const auto songWrap = passLoop.active() ? passLoop.wrap : regionOn ? loopStart : juce::jlimit (loopStart, juce::jmax (loopStart, loopEnd - 1.0), (double) rtMarkers.wrapTo);
 
         if (looping)
         {

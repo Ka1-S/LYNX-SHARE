@@ -8,7 +8,12 @@
 #include "core/MixerRows.h"
 #include "core/NoLength.h"
 #include "core/NativeEngines.h"
+#include "core/PatternRange.h"
 #include "core/PlaylistTrackOps.h"
+#include "core/Recorder.h"
+#include "core/RenderAhead.h"
+#include "core/Scheduler.h"
+#include "core/TransportEdit.h"
 #include "core/SoundFont.h"
 #include "core/StretchGrip.h"
 
@@ -483,4 +488,121 @@ TEST (issue558_duplicate_after_the_selection)
     CHECK (ne::duplicateAfter (clips, {}).empty());
     clips = { { 0, 0, 0, 9 * step, 0 }, { 0, 0, 9 * step, 9 * step, 0 } };
     CHECK (ne::duplicateAfter (clips, { 0 }).size() == 1 && clips.back().start == 9 * step);
+}
+
+// The Piano roll's time selection plays in Pattern mode (FL, tried live after issue #558): the arithmetic
+TEST (pattern_range_loops_inside_the_pass)
+{
+    using namespace lynx;
+    namespace pr = patternrange;
+    const pr::Range r { 960, 2640 };
+    constexpr std::int64_t bar = 3840;
+    CHECK (pr::unpack (pr::pack (r)) == r && ! pr::unpack (pr::pack ({})).active() && ! pr::unpack (pr::pack ({ 5, 5 })).active());
+    CHECK (pr::unpack (pr::pack ({ 0, 1 })) == (pr::Range { 0, 1 }));
+    CHECK (pr::period ({}, bar, bar) == bar && pr::period (r, bar, bar) == bar && pr::period ({ 0, bar }, bar, bar) == bar);
+    CHECK (pr::period ({ 0, bar + 1 }, bar, bar) == 2 * bar && pr::period ({ bar, 2 * bar }, bar, bar) == 2 * bar);
+
+    auto l = pr::loopAt (r, 2 * bar, 1000.0);
+    CHECK (l.start == 960.0 && l.end == 2640.0 && l.wrap == 2.0 * bar + 960.0);
+    l = pr::loopAt (r, 2 * bar, l.wrap);
+    CHECK (l.start == 2.0 * bar + 960.0 && l.end == 2.0 * bar + 2640.0 && l.wrap == 4.0 * bar + 960.0);
+    CHECK (! pr::loopAt ({}, bar, 0.0).active() && ! pr::loopAt ({ 0, 2 * bar }, bar, 0.0).active());
+
+    CHECK (pr::rebased (5.0 * bar + 100.0, bar, 2 * bar, true) == 100.0);
+    CHECK (pr::rebased (bar + 100.0, 2 * bar, bar, false) == 0.0 && pr::rebased (100.0, 2 * bar, bar, false) == 100.0);
+
+    // recorded: just after the wrap minus the output's delay = the end of the pass before; the first pass may come from before it
+    const auto pass = 2.0 * bar;
+    CHECK (pr::heardTick (r, 2 * bar, pass + 950.0) == 2630.0);
+    CHECK (pr::heardTick (r, 2 * bar, pass + 970.0) == pass + 970.0 && pr::heardTick (r, 2 * bar, 100.0) == 100.0);
+    CHECK (pr::heardTick ({}, 2 * bar, pass + 950.0) == pass + 950.0);
+    CHECK (pr::heldTicks (r, 2 * bar, 2600.0, pass + 1000.0) == 80.0); // 40 before the end, 40 after the start
+    CHECK (pr::heldTicks (r, 2 * bar, 1000.0, 1100.0) == 100.0 && pr::heldTicks ({}, bar, 100.0, bar + 100.0) == bar);
+
+    // where the playhead is drawn
+    auto s = Song::makeDefault();
+    s.mode = PlayMode::pattern;
+    s.patterns[0].lengthTicks = bar;
+    CHECK (transportedit::patternPlayhead (s, 0, bar + 10.0) == 10.0);
+    CHECK (transportedit::patternPlayhead (s, 0, bar + 10.0, -1.0, 2 * bar) == bar + 10.0);
+
+    // what plugins are told
+    HostRun run;
+    run.range = r;
+    s.patterns[0].lengthTicks = 2 * bar;
+    const auto wrap = hostPositionWrap (s, s.songLength(), run);
+    CHECK (wrap.at == 2640.0 && wrap.to == 960.0);
+    CHECK (hostPositionTick (s, 2.0 * bar + 1000.0, s.songLength(), run) == 1000.0);
+}
+
+// Render-ahead goes the way the audio callback goes: the same blocks, whatever their size and tempo
+TEST (pattern_range_render_ahead_plan)
+{
+    using namespace lynx;
+    using namespace lynx::renderahead;
+    constexpr std::int64_t bar = 3840;
+    for (const auto block : { 64, 512, 4096 })
+        for (const auto bpm : { 120.0, 93.0 })
+        {
+            TransportModel m;
+            m.sampleRate = 44100.0;
+            m.deviceBlock = block;
+            m.songMode = false;
+            m.range = { 960, 2640 };
+            m.patternPass = 2 * bar;
+            const auto tps = transportTps (bpm, 44100.0);
+            const auto pass = (int) std::ceil (1680.0 / tps);
+            auto position = 960.0;
+            auto samples = 0;
+            auto ok = true;
+            for (int k = 0, done = 0; k < 4000 && samples < 6 * pass; ++k)
+            {
+                const auto sb = planSubBlock (m, position, done, tps);
+                const auto expected = 960.0 + (samples % pass) * tps;
+                ok = ok && sb.samples > 0 && std::abs (std::fmod (sb.start, 2.0 * bar) - expected) < 1.0e-6;
+                ok = ok && samples % pass + sb.samples <= pass; // (never over the end)
+                samples += sb.samples;
+                done = (done + sb.samples) % block;
+                position = sb.next;
+            }
+            CHECK (ok);
+            // past the end: on from the start at once; before the start: into the range
+            const auto late = planSubBlock (m, 3000.0, 0, tps);
+            CHECK (late.start == 2.0 * bar + 960.0 && late.samples == std::min (block, pass) && late.next > late.start);
+            CHECK (planSubBlock (m, 100.0, 0, tps).start == 100.0);
+        }
+}
+
+// Recording with it: the notes stay inside, where they were heard (the take runs as the engine runs it)
+TEST (pattern_range_recording)
+{
+    using namespace lynx;
+    constexpr std::int64_t bar = 3840;
+    auto s = Song::makeDefault();
+    s.mode = PlayMode::pattern;
+    s.patterns.resize (1);
+    s.currentPattern = 0;
+    s.patterns[0].notes.clear();
+    s.patterns[0].lengthTicks = 2 * bar;
+    const patternrange::Range range { 960, 2640 };
+    constexpr auto pass = 2.0 * bar;
+    const auto take = [&] (double on, double off, std::int64_t grid) {
+        auto song = s;
+        NoteRecorder recorder;
+        recorder.begin (2 * bar);
+        recorder.setRange (range, 2 * bar);
+        recorder.add (song, { on, 0, 60, 0.8f, true });
+        recorder.add (song, { off, 0, 60, 0.0f, false });
+        TakeQuantize q;
+        q.grid = grid;
+        std::vector<int> cleared;
+        commitNoteBatch (song, recorder, recorder.takeFinished(), RecordMode::overdub, q, cleared, true, true, 0, -1);
+        const auto& notes = song.patterns[0].notes;
+        return notes.size() == 1 && song.patterns[0].lengthTicks == 2 * bar ? std::pair { notes[0].start, notes[0].length } : std::pair<std::int64_t, std::int64_t> { -1, -1 };
+    };
+    CHECK ((take (1000.0, 1200.0, 0) == std::pair<std::int64_t, std::int64_t> { 1000, 200 }));
+    CHECK ((take (3.0 * pass + 1000.0, 3.0 * pass + 1200.0, 0) == std::pair<std::int64_t, std::int64_t> { 1000, 200 })); // the fourth pass
+    CHECK ((take (2500.0, pass + 1060.0, 0) == std::pair<std::int64_t, std::int64_t> { 2500, 240 }));                    // held over its end
+    CHECK ((take (pass + 940.0, pass + 1160.0, 0) == std::pair<std::int64_t, std::int64_t> { 2620, 220 }));             // stamped before the wrap
+    CHECK ((take (2600.0, pass + 1000.0, 240) == std::pair<std::int64_t, std::int64_t> { 960, 80 }));                   // quantised to its end: its start
 }

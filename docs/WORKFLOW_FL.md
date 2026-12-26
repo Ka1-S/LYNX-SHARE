@@ -446,7 +446,7 @@ gesture or reduced scope · **No** = absent (searched, not found). Locations are
 | R3 | Yes | Brush lays notes (or the chord stamp) at the default length while dragging right; Shift = monophonic (replaces overlapping notes of the channel) |
 | R4 | Yes | The resized length becomes the next default (`:938-954`) |
 | R5 | Partial | **Both edges resize by default** (LYNX choice; FL makes the left edge an option — Ctrl+Alt+Home / … menu turns it off here). Edge zones scale with the note (a quarter of its width, at most 6 px; no left edge under 16 px) so short notes stay movable; the hovered edge shows a grip. Alt = free. No stretch handle |
-| R6 | **Done** (most) | Ctrl+drag box; Shift+drag adds; Ctrl+click toggles one note; **Ctrl+drag on the ruler selects a time range, Ctrl+click/drag on the keyboard selects a key / key range** (Shift adds) |
+| R6 | **Done** (most) | Ctrl+drag box; Shift+drag adds; Ctrl+click toggles one note; **Ctrl+drag on the ruler selects a time range, Ctrl+click/drag on the keyboard selects a key / key range** (Shift adds). In Pattern mode the time range is what plays, in a loop, all channels (FL, REA_rodada192e; since 0.1.36); it goes when the Piano roll closes |
 | R7 | Yes | After the click, pressing Shift locks the pitch (time only) and Ctrl locks the time (pitch only); Shift held at the click still drags a copy |
 | R8 | Partial | Shift+drag on a note drags a copy (`:785-805`) |
 | R9 | Yes | Double-click a note → Note inspector call-out (velocity, pan, release, fine pitch, Mod X/Y, slide, porta; time and length for one note) applied to the selection with Apply / Revert, one undo step. Release and Mod X/Y are stored but not yet used by the instruments; no colour group |

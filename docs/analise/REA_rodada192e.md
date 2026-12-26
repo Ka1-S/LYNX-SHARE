@@ -1,4 +1,4 @@
-# REA round 192e: Discard lengths, the typing keyboard and Shift, a dropped sample as the next clip, Ctrl+B
+# REA round 192e: Discard lengths, the typing keyboard and Shift, a dropped sample as the next clip, Ctrl+B, the time selection that plays
 
 Questions (reported issues for 0.1.36):
 
@@ -66,3 +66,35 @@ LYNX (Pattern and Simple layouts, from 0.1.36):
 - MIDI Tools' Generate, LYNX's own, uses a time selection drawn by hand and not the one Ctrl+A makes.
 - Different on purpose: undo in the Playlist brings the time selection back, because it is part of the project.
 - The Clip-launch layout keeps what it had in all of this.
+
+## The Piano roll's time selection plays (Pattern mode)
+
+Question: does the Piano roll's time selection decide what plays, as the Playlist's does in Song mode?
+
+Method: as above; a third session on 2026-12-26 (playback only, nothing recorded, closed without saving). [DECOMP] = the function
+that sets the play start and end (`FUN_011d4800`: it takes the last of the Playlist and Piano roll editors, then `FUN_00e4e970`),
+and `FUN_00e58d10`, the ruler's release.
+
+| # | Fact | Evidence |
+|---|---|---|
+| 19 | In Pattern mode the pattern loops inside the time selection, every channel, not only the one shown. | [LIVE] [DECOMP] |
+| 20 | Stop goes back to its start. Drawing one while stopped moves the position to its start on release, unless the position is inside it. | [LIVE] [DECOMP] |
+| 21 | While playing it counts already during the drag: with the position inside nothing jumps; past its end playback goes back to the start at once; before it the position jumps on release. | [LIVE] |
+| 22 | Ctrl+B while playing moves the selection on and playback jumps to its new start. Ctrl+D clears it: the pattern plays on without a jump. | [LIVE] |
+| 23 | Past the pattern's end it is silent; the pattern does not start over inside the selection. | [LIVE] |
+| 24 | A click on the ruler before it, while stopped: playback starts there and runs into it. | [LIVE] |
+| 25 | Another pattern keeps it, also while playing. Closing the Piano roll clears it; it is not back when the Piano roll opens again. | [LIVE] |
+| 26 | Song mode takes no notice of it. Changed to Pattern mode while playing, playback goes on at its start. | [LIVE] |
+
+Not tried in FL: a note held over its end, and recording.
+
+LYNX (Pattern and Simple layouts, from 0.1.36):
+
+- `core/PatternRange.h`: the position still runs on pass after pass (notes with a chance count their passes); each pass plays from
+  the selection's start to its end, cut at the exact sample as the Playlist's loop (`AudioEngine`'s callback, `planSubBlock` for
+  render-ahead). The selection is one atomic value, no part of the project: no undo step, nothing saved, no export or freeze sees it.
+- It is on the ruler, in the overview strip above it and in the toolbar's position slider, so it shows when the notes are
+  scrolled away. Closing the Piano roll (in the Simple layout its editor row) or changing the layout clears it.
+- A note held over its end is let go there, as at the end of the Playlist's loop. Recording: the notes stay inside it, where they
+  were heard, with "Loop record" off too.
+- The Clip-launch layout keeps what it had: its time selection does not play, and another pattern clears it.

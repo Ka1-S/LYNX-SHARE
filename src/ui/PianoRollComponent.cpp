@@ -308,6 +308,8 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     : engine (e)
 {
     gpuPlayhead.onHidden = [this] { repaint (playheadColumn (playheadTick)); }; // (round 190ip: painted again)
+    knownMode = (int) engine.getSong().mode; // (round 192e)
+    knownOpenCount = engine.getOpenCount();
     auto sender = [this] (int channel, int key, float velocity, bool on) { engine.sendLiveNote (channel, key, velocity, on); };
     previewNotes.setSender (sender);
     listenNotes.setSender (sender);
@@ -1701,6 +1703,16 @@ void PianoRollComponent::paintOverview (juce::Graphics& g, juce::Rectangle<float
     g.setColour (gridBar.withAlpha (0.6f));
     for (int b = every; b * bar < total; b += every)
         g.fillRect ((float) (area.getX() + b * bar * scale), area.getY(), 1.0f, area.getHeight());
+
+    // round 192e: the time selection, also while the ruler shows another part: in Pattern mode only it plays
+    if (timeFrom >= 0 && timeTo > timeFrom)
+    {
+        const auto x0 = (float) (area.getX() + (double) timeFrom * scale), x1 = (float) (area.getX() + juce::jmin (total, (double) timeTo) * scale);
+        g.setColour (accent.withAlpha (theme::alpha::fill));
+        g.fillRect (juce::Rectangle<float> (x0, area.getY(), juce::jmax (2.0f, x1 - x0), area.getHeight()));
+        g.setColour (accent);
+        g.fillRect (juce::Rectangle<float> (x0, area.getY(), juce::jmax (2.0f, x1 - x0), 1.5f));
+    }
 
     int low = 128, high = -1;
     for (const auto& n : pattern.notes)
@@ -4220,6 +4232,7 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
             timeFrom = (std::int64_t) t0; // (round 168g: the range stays as the time selection)
             timeTo = (std::int64_t) t1;
             timeFromAll = false;
+            playTimeSelection (false);
             setSelection (s);
             return;
         }
@@ -4744,6 +4757,9 @@ void PianoRollComponent::mouseUp (const juce::MouseEvent& e)
         if (! downMods.isShiftDown())
             setSelection ({});
     }
+
+    if (drag == Drag::rulerSelect)
+        playTimeSelection (true);
 
     if (drag == Drag::listen)
         stopListening();
@@ -5277,6 +5293,7 @@ void PianoRollComponent::seekAt (int x, bool snapOn)
     {
         // Song mode and no clip of this pattern: play the pattern on its own from there
         engine.editSong ([] (Song& s) { s.mode = PlayMode::pattern; }, false);
+        knownMode = (int) PlayMode::pattern; // (a time selection does not take this position to its start)
         engine.seek (juce::jmax (0.0, tick));
         EditorGlobals::get().markSeek ((std::int64_t) juce::jmax (0.0, tick), false); // FL: Stop goes back here (issue #169)
         return;
@@ -6144,7 +6161,7 @@ double PianoRollComponent::keyZoomAnchorPx() const
     const auto playing = engine.getTransport().playing.load();
     std::optional<double> playhead, selected;
     if (playing)
-        if (const auto tick = transportedit::patternPlayhead (song, song.currentPattern, engine.getTransport().positionTicks.load()); tick >= 0.0)
+        if (const auto tick = transportedit::patternPlayhead (song, song.currentPattern, engine.getTransport().positionTicks.load(), -1.0, engine.patternPassTicks()); tick >= 0.0)
             playhead = tickToX (tick) - grid.getX();
     if (! selection.empty())
     {
@@ -6207,7 +6224,7 @@ void PianoRollComponent::centreOnPlayhead()
 {
     const auto& song = engine.getSong();
     const auto length = (double) juce::jmax<std::int64_t> (1, currentPattern (song).effectiveLength (song.meter()));
-    auto tick = transportedit::patternPlayhead (song, song.currentPattern, engine.getTransport().positionTicks.load());
+    auto tick = transportedit::patternPlayhead (song, song.currentPattern, engine.getTransport().positionTicks.load(), -1.0, engine.patternPassTicks());
     if (tick < 0.0)
         tick = std::fmod (engine.getTransport().positionTicks.load(), length);
     scrollTicks = juce::jmax (0.0, tick - gridArea().getWidth() / pixelsPerTick / 2.0);
@@ -7294,7 +7311,7 @@ std::int64_t PianoRollComponent::pasteOffset() const
     const auto& song = engine.getSong();
     const auto position = playheadTick >= 0.0 ? playheadTick
                                               : transportedit::patternPlayhead (song, song.currentPattern, engine.getTransport().positionTicks.load(),
-                                                                                engine.patternLinearOrigin());
+                                                                                engine.patternLinearOrigin(), engine.patternPassTicks());
     if (position >= 0.0)
         w.position = snap (position, true);
     const auto rule = pasteplace::ruleFor (layoutstyle::current());
@@ -7664,6 +7681,12 @@ void PianoRollComponent::changeListenerCallback (juce::ChangeBroadcaster*)
         knownKeysStamp = engine.getSongStamp();
     }
 
+    // round 192e: a range that plays ends with its project; Song mode left: playback goes on at the range's start (FL)
+    if (const auto open = engine.getOpenCount(); std::exchange (knownOpenCount, open) != open)
+        setTimeSelection (-1, -1);
+    if (const auto mode = (int) song.mode; std::exchange (knownMode, mode) != mode && song.mode == PlayMode::pattern && timeFrom >= 0)
+        playTimeSelection (true, true);
+
     if (song.currentPattern != knownPattern || engine.getSelectedChannel() != knownChannel || count != knownNoteCount)
     {
         if (engine.getSelectedChannel() != knownChannel)
@@ -7675,7 +7698,9 @@ void PianoRollComponent::changeListenerCallback (juce::ChangeBroadcaster*)
 
         if (song.currentPattern != knownPattern)
         {
-            timeFrom = timeTo = -1; // (the time selection belongs to the pattern it was made in)
+            // FL keeps the time selection for the next pattern (tried live, round 192e); the Clip-launch layout does not
+            if (layoutstyle::current() == layoutstyle::Style::clipLaunch)
+                timeFrom = timeTo = -1;
             rulerMark = -1;
         }
         knownPattern = song.currentPattern;
@@ -7885,7 +7910,7 @@ bool PianoRollComponent::playheadFrame (double nowMs)
         const auto& song = engine.getSong();
         // (between two audio blocks it moves on at the song's tempo: smooth at 144 Hz, round 174e)
         tick = transportedit::patternPlayhead (song, song.currentPattern, transport.positionTicks.load() + engine.playheadAdvanceTicks(),
-                                               engine.patternLinearOrigin());
+                                               engine.patternLinearOrigin(), engine.patternPassTicks());
         // round 190im (R13, DL-74): docked in the Clip View for a clip of the grid, the clip's own position while it is
         // launched (Live's manual 8.7) wins over the Playlist's
         if (launchedPlayhead != nullptr)
@@ -8008,7 +8033,29 @@ void PianoRollComponent::setTimeSelection (std::int64_t from, std::int64_t to)
         return;
     timeFrom = from;
     timeTo = to;
+    playTimeSelection (true);
     repaint();
+}
+
+// Round 192e (FL, tried live after issue #558; REA_rodada192e.md): in Pattern mode the time selection is what plays, in a
+// loop, in every channel. It counts while it is being drawn; once it stands (`settled`), a position outside it goes to its
+// start, playing or stopped, and Stop comes back there. Song mode takes no notice of it. The Clip-launch layout: as before.
+void PianoRollComponent::playTimeSelection (bool settled, bool fromStart)
+{
+    const auto plays = layoutstyle::current() != layoutstyle::Style::clipLaunch;
+    const auto range = plays ? patternrange::Range { timeFrom, timeTo } : patternrange::Range {};
+    overview.repaint();
+    engine.setPatternRange (range);
+    const auto& song = engine.getSong();
+    if (! settled || ! range.active() || song.mode != PlayMode::pattern)
+        return;
+    const auto& transport = engine.getTransport();
+    const auto asked = transport.seekRequest.load();
+    const auto at = asked >= 0.0 ? asked : transportedit::patternPlayhead (song, song.currentPattern, transport.positionTicks.load(), -1.0, engine.patternPassTicks());
+    if (! fromStart && at >= (double) range.from && at < (double) range.to)
+        return;
+    engine.seek ((double) range.from);
+    EditorGlobals::get().markSeek (range.from, false);
 }
 
 void PianoRollComponent::spaceOperation (int kind)

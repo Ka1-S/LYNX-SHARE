@@ -143,7 +143,7 @@ double playheadTicks (AudioEngine& engine)
 {
     if (engine.getSong().mode == PlayMode::song)
         return engine.songPlayheadTicks(); // (counts on past the song's end while a take records, like FL)
-    return std::fmod (juce::jmax (0.0, engine.getTransport().positionTicks.load()), loopLength (engine.getSong()));
+    return std::fmod (juce::jmax (0.0, engine.getTransport().positionTicks.load()), (double) engine.patternPassTicks()); // (round 192e: past the pattern's end under a longer range)
 }
 
 juce::String centsText (double cents)
@@ -182,6 +182,11 @@ void SongPositionBar::update()
 {
     const auto fraction = position() / length();
 
+    if (const auto range = patternrange::pack (engine.patternRange()); range != shownRange)
+    {
+        shownRange = range;
+        repaint();
+    }
     if (std::abs (fraction - shownFraction) * getWidth() >= 0.5)
     {
         shownFraction = fraction;
@@ -199,11 +204,12 @@ void SongPositionBar::paint (juce::Graphics& g)
     g.setColour (colour::bg0);
     g.fillRoundedRectangle (t.expanded (0.0f, 1.0f), 2.5f);
 
-    // the Playlist loop (Song mode)
-    if (song.mode == PlayMode::song && song.hasLoop())
+    // the Playlist loop (Song mode); Pattern mode: the Piano roll's time selection, which plays (round 192e)
+    const auto range = song.mode == PlayMode::song ? patternrange::Range { song.loopStart, song.loopEnd } : engine.patternRange();
+    if (song.mode == PlayMode::song ? song.hasLoop() : range.active())
     {
-        const auto x0 = t.getX() + t.getWidth() * (float) ((double) song.loopStart / length());
-        const auto x1 = t.getX() + t.getWidth() * (float) juce::jmin (1.0, (double) song.loopEnd / length());
+        const auto x0 = t.getX() + t.getWidth() * (float) juce::jmin (1.0, (double) range.from / length());
+        const auto x1 = t.getX() + t.getWidth() * (float) juce::jmin (1.0, (double) range.to / length());
         g.setColour (colour::info.withAlpha (0.35f));
         g.fillRect (juce::Rectangle<float> (x0, t.getY() - 1.0f, juce::jmax (1.0f, x1 - x0), t.getHeight() + 2.0f));
     }

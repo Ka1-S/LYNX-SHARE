@@ -1763,6 +1763,7 @@ private:
     juce::Component* dockPianoRoll (int pattern);
     void pianoRollPanelWillShow (Panel panel);
     void undockPianoRoll();
+    bool pianoRollOpen() const; // (round 192e)
     bool pianoRollKeysHere() const; // the docked Piano roll was clicked last: the keys are its own
     struct DockClickWatcher final : juce::MouseListener
     {

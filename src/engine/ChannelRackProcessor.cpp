@@ -82,6 +82,8 @@ void ChannelRackProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         model.songStart = transport.songStart.load (std::memory_order_relaxed);
         model.linear = liveInput != nullptr && liveInput->linearSong.load (std::memory_order_relaxed);
         model.throughRegion = liveInput != nullptr && liveInput->noLoopRegion.load (std::memory_order_relaxed);
+        model.range = liveInput != nullptr && ! model.songMode ? liveInput->playedRange() : patternrange::Range {}; // (round 192e)
+        model.patternPass = model.range.active() ? transport.patternPass (model.range) : 0;
         model.markers = &markers;
         model.pendingAt = transport.pendingJumpAt.load (std::memory_order_relaxed);
         model.predictable = external <= 0.0 && speed == 1.0 && transport.countIn.load (std::memory_order_relaxed) <= 0.0;

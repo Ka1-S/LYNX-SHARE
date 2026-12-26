@@ -795,8 +795,7 @@ double hostPositionTick (const Song& song, double tick, std::int64_t songLength,
         return song.hasLoop() || (run.live && run.runsOn) ? tick : std::fmod (tick, (double) std::max<std::int64_t> (1, songLength));
     if (song.patterns.empty())
         return tick;
-    const auto& pattern = song.patterns[(std::size_t) std::clamp (song.currentPattern, 0, (int) song.patterns.size() - 1)];
-    return std::fmod (tick, (double) std::max<std::int64_t> (1, pattern.effectiveLength (song.meter())));
+    return std::fmod (tick, (double) patternrange::period (song, run.range));
 }
 
 HostPositionWrap hostPositionWrap (const Song& song, std::int64_t songLength, HostRun run) noexcept
@@ -815,14 +814,17 @@ HostPositionWrap hostPositionWrap (const Song& song, std::int64_t songLength, Ho
     }
     if (song.patterns.empty())
         return {};
-    const auto& pattern = song.patterns[(std::size_t) std::clamp (song.currentPattern, 0, (int) song.patterns.size() - 1)];
-    return { (double) std::max<std::int64_t> (1, pattern.effectiveLength (song.meter())), 0.0 };
+    if (run.range.active()) // (round 192e: the Piano roll's time selection plays)
+        return { (double) run.range.to, (double) run.range.from };
+    return { (double) patternrange::period (song, {}), 0.0 };
 }
 
 bool hostLooping (const Song& song, HostRun run) noexcept
 {
     if (song.mode == PlayMode::song && run.live)
         return song.loopPlays() && ! run.noLoopRegion && ! run.runsOn;
+    if (song.mode == PlayMode::pattern && run.range.active())
+        return true;
     return song.hasLoop();
 }
 

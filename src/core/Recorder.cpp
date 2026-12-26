@@ -322,6 +322,11 @@ void commitNoteBatch (Song& song, const NoteRecorder& recorder, std::vector<Note
         for (auto& n : notes)
             if (n.start == recorder.foldLoop())
                 n.start = 0;
+    // the same with the Piano roll's time selection in Pattern mode (round 192e): it plays from its start again
+    if (const auto range = recorder.playedRange(); song.mode == PlayMode::pattern && range.active())
+        for (auto& n : notes)
+            if (n.start == range.to)
+                n.start = range.from;
     commitTake (song.patterns[(std::size_t) pattern], notes, mode, 0, clearedChannels);
 
     if (song.mode != PlayMode::song || recorder.songOrigin() < 0)
@@ -789,6 +794,7 @@ void NoteRecorder::begin (std::int64_t loopLength)
     active = true;
     linear = false;
     patternOrigin = -1.0;
+    range = {};
     loop = std::max<std::int64_t> (1, loopLength);
     origin = -1;
     reach = -1;
@@ -902,10 +908,12 @@ Note NoteRecorder::makeNote (const Song& song, int channel, int key, const Held&
     else
     {
         n.start = patternOrigin >= 0.0 ? (std::int64_t) std::floor (std::max (0.0, h.tick - patternOrigin))
-                                       : patternPositionForTick (song, h.tick, loop);
+                                       : patternPositionForTick (song, patternrange::heardTick (range, loop, h.tick), loop);
     }
     // Song mode loops (the loop region, or the whole song): a note held across the loop's end ends after the wrap
-    auto played = endTick - h.tick;
+    auto played = song.mode == PlayMode::pattern
+                      ? patternrange::heldTicks (range, loop, patternrange::heardTick (range, loop, h.tick), patternrange::heardTick (range, loop, endTick))
+                      : endTick - h.tick;
     if (played < 0.0 && song.mode == PlayMode::song)
         played += (double) (song.hasLoop() ? song.loopEnd - song.loopStart : std::max<std::int64_t> (1, song.songLength()));
     n.length = std::max<std::int64_t> (ticksPerStep / 8, (std::int64_t) std::llround (played));

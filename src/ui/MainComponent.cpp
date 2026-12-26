@@ -6313,7 +6313,9 @@ void MainComponent::playFromStart()
     engine.stop();
     transportPaused = false;
     const auto& song = engine.getSong();
-    const auto target = transportedit::shiftSpaceStopTarget (song.mode == PlayMode::song, song.hasLoop(), song.loopStart);
+    const auto range = engine.patternRange(); // (Pattern mode: the Piano roll's time selection plays, round 192e)
+    const auto target = song.mode == PlayMode::pattern && range.active() ? range.from
+                                                                         : transportedit::shiftSpaceStopTarget (song.mode == PlayMode::song, song.hasLoop(), song.loopStart);
     if (target > 0)
         engine.seek ((double) target);
     else
@@ -7080,6 +7082,8 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
                 safe->suggestTouchMode();
         });
     const bool meterLawChanged = layoutstyle::current() != style && ! meterscale::alternate();
+    if (style != from)
+        pianoRoll.setTimeSelection (-1, -1); // (round 192e: what plays is not left to a range of the other layout)
     layoutstyle::setCurrent (style); // (round 190cm: the clip grid's and the audio editor's Ableton-style keys follow it)
     playlist.updateToolSet(); // (round 190xw: the tool set and "Snap" / FL's "Main" follow the style now in effect)
     // round 190xw (B8, K-layoutClipLaunch / C-clipGrid B01: a first step for a new song): an untouched new song switched to
@@ -7387,6 +7391,17 @@ juce::Component* MainComponent::dockPianoRoll (int pattern)
     }
     dockedNotesShown = { engine.getSong().currentPattern, engine.getSelectedChannel() };
     return &pianoRoll;
+}
+
+// Is the Piano roll open: its panel (also under other panels, or in a window of its own), or its place in a dock that shows it?
+bool MainComponent::pianoRollOpen() const
+{
+    if (! pianoRollDocked)
+        return workspace.isPanelVisible (Panel::pianoRoll);
+    for (const juce::Component* c = &pianoRoll; c->getParentComponent() != nullptr; c = c->getParentComponent())
+        if (! c->isVisible())
+            return false;
+    return true;
 }
 
 void MainComponent::undockPianoRoll()
@@ -10707,7 +10722,7 @@ void MainComponent::syncStepWriter()
     if (now != stepSeekTick && now != stepPrevTick)
     {
         const auto& song = engine.getSong();
-        const auto at = transportedit::patternPlayhead (song, song.currentPattern, now);
+        const auto at = transportedit::patternPlayhead (song, song.currentPattern, now, -1.0, engine.patternPassTicks());
         stepWriter.reset (at >= 0.0 ? (std::int64_t) std::llround (at) : 0);
         stepSeekTick = stepPrevTick = now;
     }
@@ -11227,6 +11242,10 @@ void MainComponent::workClockTick()
 
 void MainComponent::timerCallback()
 {
+    // round 192e: the Piano roll's time selection plays in a loop; with the Piano roll closed it is gone (FL): nothing on
+    // screen would show why
+    if (layoutStyle != layoutstyle::Style::clipLaunch && pianoRoll.timeSelectionFrom() >= 0 && ! pianoRollOpen())
+        pianoRoll.setTimeSelection (-1, -1);
     // round 190zp (audit C-nativeEditorKit 59e176): the Themed plugin art moves while the song plays (or under the pointer)
     skin::setArtSongPlaying (engine.getTransport().playing.load (std::memory_order_relaxed));
     {

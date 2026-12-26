@@ -44,6 +44,7 @@ private:
     juce::Rectangle<float> track() const;
     AudioEngine& engine;
     double shownFraction = -1.0;
+    std::uint64_t shownRange = 0; // (round 192e: the Piano roll's range as drawn, packed)
     // round 190yt (190yp's D6: Song::songLength walks every clip; this bar asked it at every timer tick): the length kept
     // for the engine's publish / open count, the mode and the current pattern it was worked out for
     mutable double lengthKept = 1.0;
