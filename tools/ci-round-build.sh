@@ -84,8 +84,9 @@ done
 [[ -n "$run" ]] || { echo "round build: no run started for $branch" >&2; exit 3; }
 echo "https://github.com/$repo/actions/runs/$run"
 
-until [[ "$(gh run view "$run" -R "$repo" --json status -q .status 2>/dev/null || true)" == completed ]]; do sleep 30; done
-conclusion="$(gh run view "$run" -R "$repo" --json conclusion -q .conclusion)"
+# (one request a look: all rounds share GitHub's 5000 an hour; no answer means look again, not red)
+until state="$(gh api "repos/$repo/actions/runs/$run" --jq '"\(.status) \(.conclusion)"' 2>/dev/null || true)"; [[ "$state" == completed* ]]; do sleep "${LYNX_CI_POLL:-120}"; done
+conclusion="${state#completed }"
 if [[ -n "$selftest" ]]; then
     mkdir -p "$out/selftest-report"
     if gh run download "$run" -R "$repo" -n selftest-report -D "$out/selftest-report" 2>/dev/null; then
