@@ -716,6 +716,14 @@
 #    Every platform, juce_gui_basics/windows/juce_AlertWindow.cpp: a message box under a title bar of the
 #    system's (LYNX says so: windowhints::namedBySystem through lynxNamedBySystem) leaves its own title line out.
 
+# 193b2. (round 193b, issue #569: MIX LEVEL stood still while it was dragged; the coordinator gives it its number)
+#    Linux/BSD, juce_gui_basics/native/juce_XWindowSystem_linux.cpp: the X11 callback handled events until none were left. A
+#    mouse sends 125 to 1000 moves a second; where one move costs more than the time to the next one (a knob whose value
+#    goes into the Song), the loop never ended while the mouse moved, and the timer that paints never came: the picture
+#    caught up on release. Windows folds waiting mouse moves into one and lets paints in between. Now the moves already
+#    waiting for one window, with the same buttons and keys, are handled as their last one, and after 10 ms the callback
+#    goes back to the message loop, which comes back for the rest at once (fix 59).
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -1028,6 +1036,16 @@ function(lynx_patch_juce_file file)
             "getDisplayForPoint (point.roundToInt(), false);"
             "getDisplayForPoint ((point.toFloat() / lynxPeerScale()).roundToInt(), false); // LYNX patch (fix 680)")
     elseif(file MATCHES "juce_XWindowSystem_linux.cpp$")
+        # --- fix 193b2 (round 193b, issue #569; the coordinator gives it its number): paints between the moves of a drag
+        lynx_juce_fix("X11: waiting mouse moves become one (fix 193b2)" "LYNX patch (fix 193b2, issue #569): the mouse moves"
+            "                                                    X11Symbols::getInstance()->xNextEvent (display, &evt);|NL|                                                }|NL||NL|                                                if (evt.type == SelectionRequest && evt.xany.window == juce_messageWindowHandle)"
+            "                                                    X11Symbols::getInstance()->xNextEvent (display, &evt);|NL||NL|                                                    // LYNX patch (fix 193b2, issue #569): the mouse moves already waiting become their last one|NL|                                                    while (evt.type == MotionNotify && X11Symbols::getInstance()->xEventsQueued (display, QueuedAlready) > 0)|NL|                                                    {|NL|                                                        XEvent next;|NL|                                                        X11Symbols::getInstance()->xPeekEvent (display, &next);|NL||NL|                                                        if (next.type != MotionNotify || next.xmotion.window != evt.xmotion.window || next.xmotion.state != evt.xmotion.state)|NL|                                                            break;|NL||NL|                                                        X11Symbols::getInstance()->xNextEvent (display, &evt);|NL|                                                    }|NL|                                                }|NL||NL|                                                if (evt.type == SelectionRequest && evt.xany.window == juce_messageWindowHandle)")
+        lynx_juce_fix("X11: the event callback has a time limit (fix 193b2)" "LYNX patch (fix 193b2, issue #569): paints and timers"
+            "                                            } while (display != nullptr);|NL|                                        });"
+            "                                                // LYNX patch (fix 193b2, issue #569): paints and timers get their turn; the message loop comes back for the rest|NL|                                                if (Time::getMillisecondCounterHiRes() - lynxFrom > 10.0)|NL|                                                    return;|NL||NL|                                            } while (display != nullptr);|NL|                                        });")
+        lynx_juce_fix("X11: the event callback's clock (fix 193b2)" "lynxFrom = Time::getMillisecondCounterHiRes(); // LYNX patch (fix 193b2"
+            "                                        {|NL|                                            do|NL|                                            {|NL|                                                XEvent evt;"
+            "                                        {|NL|                                            const auto lynxFrom = Time::getMillisecondCounterHiRes(); // LYNX patch (fix 193b2, issue #569)|NL||NL|                                            do|NL|                                            {|NL|                                                XEvent evt;")
         # --- fix 193b (round 193b, issue #562; the coordinator gives it its number): "no title bar" said in full.
         # _MOTIF_WM_HINTS has five items (as addWindowButtons writes it); removeWindowDecorations wrote four, which Smithay
         # (COSMIC: exactly five) and wlroots (Sway, labwc, Wayfire: five or more) don't read, so a window that draws its own
