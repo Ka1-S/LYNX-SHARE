@@ -675,6 +675,17 @@
 #    most): the request is already on its way, and the component only ever follows what X reports. Top-level windows only.
 #    LYNX_FIX640=0 turns it off (A/B).
 
+# 670. (round 192f; a crash of --selftest's qa190rb on Linux: text drawn on a thread while the typeface cache is emptied) Linux
+#    / BSD, juce_graphics/native/juce_Fonts_freetype.cpp: every face JUCE opens belongs to one FT_Library, and FreeType
+#    asks for a lock around opening, sharing and closing faces of one library. JUCE has none, also not for its list of known
+#    faces: two threads that needed a typeface at once (the window and the visualizer's OpenGL thread) could crash in
+#    FT_Reference_Face. One lock now covers FreeType's calls and that list, and HarfBuzz's share of a face closes under it
+#    too. Shaping and drawing never take it: HarfBuzz reads the font's own bytes (FreeType's Unix file layer maps the file), not
+#    FreeType. The crash's own way: the typeface cache opens faces under its lock, but whoever drops the last reference closes
+#    the face under none, and FreeType's count of a face's users is a plain number: an update lost there freed a face in use.
+#    Every platform, fonts/juce_Font.cpp: the typeface cache stamps the face it found while it only holds the read lock; the
+#    stamps are atomic now. Test: tests/FontThreadsJuceTests.cpp (crashes without, clean under ThreadSanitizer with it).
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -1157,6 +1168,12 @@ function(lynx_patch_juce_file file)
             "        LruCache<ArrangementArgs, ConfiguredArrangement, 1024> cache;"
             "        LruCache<ArrangementArgs, ConfiguredArrangement, 1024> cache;|NL|        uint32 lynxGeneration = 0; // LYNX patch (round 191c, fix 420): the generation the cache's lines were shaped in")
     elseif(file MATCHES "juce_Font.cpp$")
+        lynx_juce_fix("typeface cache: the usage stamps, written under a shared lock (fix 670)" "LYNX patch (round 192f, fix 670): two threads"
+            "        Key key;|NL|        size_t lastUsageCount = 0;|NL|        Typeface::Ptr typeface;"
+            "        Key key;|NL||NL|        // LYNX patch (round 192f, fix 670): two threads may find a face at once (findTypefaceFor stamps it under the read lock)|NL|        struct LynxStamp|NL|        {|NL|            LynxStamp (size_t v = 0) noexcept : value (v) {}|NL|            LynxStamp (const LynxStamp& o) noexcept : value (o.value.load (std::memory_order_relaxed)) {}|NL|            LynxStamp& operator= (const LynxStamp& o) noexcept { value.store (o.value.load (std::memory_order_relaxed), std::memory_order_relaxed); return *this; }|NL|            operator size_t() const noexcept { return value.load (std::memory_order_relaxed); }|NL|            std::atomic<size_t> value;|NL|        };|NL||NL|        LynxStamp lastUsageCount;|NL|        Typeface::Ptr typeface;")
+        lynx_juce_fix("typeface cache: the usage counter (fix 670)" "LYNX patch (round 192f, fix 670): as the stamps"
+            "    size_t counter = 0;"
+            "    std::atomic<size_t> counter { 0 }; // LYNX patch (round 192f, fix 670): as the stamps")
         lynx_juce_fix("text arrangement caches follow the typeface cache: raised (fix 420)" "LYNX patch (round 191c, fix 420): the shaped lines"
             "    TypefaceCache::getInstance()->clear();|NL||NL|    RenderingHelpers::SoftwareRendererSavedState::clearGlyphCache();"
             "    TypefaceCache::getInstance()->clear();|NL||NL|    // LYNX patch (round 191c, fix 420): the shaped lines Graphics keeps go too (juce_GraphicsContext.cpp)|NL|    ++lynxGlyphArrangementGeneration;|NL||NL|    RenderingHelpers::SoftwareRendererSavedState::clearGlyphCache();")
@@ -1491,6 +1508,56 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("event loop: queued events before sleeping, part 2 (fix 59)" "// LYNX patch (fix 59, issue #347): a connection whose library already read events into"
             "            if (runLoop->dispatchPendingEvents())|NL|                break;|NL||NL|            if (returnIfNoPendingMessages)|NL|                return false;"
             "            if (runLoop->dispatchPendingEvents())|NL|                break;|NL||NL|            // LYNX patch (fix 59, issue #347): a connection whose library already read events into its own queue (Xlib|NL|            // during any round trip: a timer's isShowing() reads a window property) is not readable, so poll() slept|NL|            // with them unhandled. During a drag from a Wayland app through XWayland nothing else arrives on the X socket|NL|            // and the bridge waits for the XdndStatus of its last XdndPosition: the drop outline stopped until the next|NL|            // unrelated X event|NL|            if (lynxFdWithQueuedEvents != nullptr)|NL|                if (const auto queuedFd = lynxFdWithQueuedEvents(); queuedFd >= 0)|NL|                {|NL|                    runLoop->dispatchEvent (queuedFd);|NL|                    break;|NL|                }|NL||NL|            if (returnIfNoPendingMessages)|NL|                return false;")
+    elseif(file MATCHES "juce_Fonts_freetype.cpp$")
+        # --- fix 670 (round 192f): see 670. above
+        lynx_juce_fix("FreeType: one lock for faces and the list of them (fix 670)" "LYNX patch (round 192f, fix 670): FreeType wants one thread"
+            "struct FTLibWrapper final : public ReferenceCountedObject|NL|{|NL|"
+            "// LYNX patch (round 192f, fix 670): FreeType wants one thread at a time where faces of one library are opened, shared or|NL|// closed (FT_New_Face, FT_Reference_Face, FT_Done_Face), and HarfBuzz closes its share of a face on whichever thread lets go of|NL|// it last. The list of known faces is guarded by the same lock. Only FreeType and that list are used under it, never|NL|// JUCE's caches or LYNX's code.|NL|static CriticalSection& lynxFreeTypeLock()|NL|{|NL|    static auto* lock = new CriticalSection; // (never deleted: typefaces in statics close after it would be gone)|NL|    return *lock;|NL|}|NL||NL|static hb_face_t* lynxHarfBuzzFace (FT_Face face)|NL|{|NL|    const ScopedLock sl (lynxFreeTypeLock());|NL|    FT_Reference_Face (face);|NL|    return hb_ft_face_create (face, [] (void* data)|NL|    {|NL|        const ScopedLock closing (lynxFreeTypeLock());|NL|        FT_Done_Face (static_cast<FT_Face> (data));|NL|    });|NL|}|NL||NL|struct FTLibWrapper final : public ReferenceCountedObject|NL|{|NL|")
+        lynx_juce_fix("FreeType: a file's face opened under the lock (fix 670)" "LYNX patch (round 192f, fix 670): a file's face"
+            "        FT_Face result{};|NL||NL|        if (FT_New_Face ("
+            "        FT_Face result{};|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): a file's face|NL||NL|        if (FT_New_Face (")
+        lynx_juce_fix("FreeType: a face from memory opened under the lock (fix 670)" "LYNX patch (round 192f, fix 670): a face from memory"
+            "        FT_Face result{};|NL|        if (FT_New_Memory_Face ("
+            "        FT_Face result{};|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): a face from memory|NL|        if (FT_New_Memory_Face (")
+        lynx_juce_fix("FreeType: a face closed under the lock (fix 670)" "LYNX patch (round 192f, fix 670): closed"
+            "        if (face != nullptr)|NL|            FT_Done_Face (face);"
+            "        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): closed|NL|        if (face != nullptr)|NL|            FT_Done_Face (face);")
+        lynx_juce_fix("FreeType: the list searched under the lock (fix 670)" "LYNX patch (round 192f, fix 670): the list searched"
+            "        auto ftFace = matchTypeface (fontName, fontStyle);|NL|"
+            "        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): the list searched, and its entry used, in one go|NL|        auto ftFace = matchTypeface (fontName, fontStyle);|NL|")
+        lynx_juce_fix("FreeType: family names under the lock (fix 670)" "LYNX patch (round 192f, fix 670): family names"
+            "        std::set<String> set;|NL||NL|"
+            "        std::set<String> set;|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): family names|NL||NL|")
+        lynx_juce_fix("FreeType: styles under the lock (fix 670)" "LYNX patch (round 192f, fix 670): styles"
+            "        StringArray s;|NL||NL|        for (const auto& face : faces)|NL|            if (face->family == family)|NL|"
+            "        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): styles|NL|        StringArray s;|NL||NL|        for (const auto& face : faces)|NL|            if (face->family == family)|NL|")
+        lynx_juce_fix("FreeType: monospaced names under the lock (fix 670)" "LYNX patch (round 192f, fix 670): monospaced names"
+            "    void getMonospacedNames (StringArray& monoSpaced) const|NL|    {|NL|"
+            "    void getMonospacedNames (StringArray& monoSpaced) const|NL|    {|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): monospaced names|NL|")
+        lynx_juce_fix("FreeType: serif names under the lock (fix 670)" "LYNX patch (round 192f, fix 670): serif names"
+            "    void getSerifNames (StringArray& serif) const|NL|    {|NL|"
+            "    void getSerifNames (StringArray& serif) const|NL|    {|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): serif names|NL|")
+        lynx_juce_fix("FreeType: sans serif names under the lock (fix 670)" "LYNX patch (round 192f, fix 670): sans serif names"
+            "    void getSansSerifNames (StringArray& sansSerif) const|NL|    {|NL|"
+            "    void getSansSerifNames (StringArray& sansSerif) const|NL|    {|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): sans serif names|NL|")
+        lynx_juce_fix("FreeType: a folder's fonts added under the lock (fix 670)" "LYNX patch (round 192f, fix 670): a folder's fonts added"
+            "    void scanFontPaths (const StringArray& paths)|NL|    {|NL|"
+            "    void scanFontPaths (const StringArray& paths)|NL|    {|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): a folder's fonts added|NL|")
+        lynx_juce_fix("FreeType: a memory face added under the lock (fix 670)" "LYNX patch (round 192f, fix 670): a memory face added"
+            "    void addMemoryFace (FTFaceWrapper::Ptr ptr)|NL|    {|NL|"
+            "    void addMemoryFace (FTFaceWrapper::Ptr ptr)|NL|    {|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): a memory face added|NL|")
+        lynx_juce_fix("FreeType: a memory face removed under the lock (fix 670)" "LYNX patch (round 192f, fix 670): a memory face removed"
+            "    void removeMemoryFace (FTFaceWrapper::Ptr ptr)|NL|    {|NL|"
+            "    void removeMemoryFace (FTFaceWrapper::Ptr ptr)|NL|    {|NL|        const ScopedLock sl (lynxFreeTypeLock()); // LYNX patch (round 192f, fix 670): a memory face removed|NL|")
+        lynx_juce_fix("FreeType: HarfBuzz's share of a font's face (fix 670)" "auto* hbFace = lynxHarfBuzzFace (face->face); // for a font"
+            "        auto face = FTTypefaceList::getInstance()->createFace (name, style);|NL||NL|        if (face == nullptr)|NL|            return {};|NL||NL|        auto* hbFace = hb_ft_face_create_referenced (face->face);"
+            "        auto face = FTTypefaceList::getInstance()->createFace (name, style);|NL||NL|        if (face == nullptr)|NL|            return {};|NL||NL|        auto* hbFace = lynxHarfBuzzFace (face->face); // for a font (LYNX patch (round 192f, fix 670))")
+        lynx_juce_fix("FreeType: HarfBuzz's share of a memory face (fix 670)" "auto* hbFace = lynxHarfBuzzFace (face->face); // from memory"
+            "        auto* hbFace = hb_ft_face_create_referenced (face->face);"
+            "        auto* hbFace = lynxHarfBuzzFace (face->face); // from memory (LYNX patch (round 192f, fix 670))")
+        lynx_juce_fix("FreeType: HarfBuzz's share of a fallback face (fix 670)" "hbFace { lynxHarfBuzzFace (face->face) };"
+            "            const HbFace hbFace { hb_ft_face_create_referenced (face->face) };"
+            "            const HbFace hbFace { lynxHarfBuzzFace (face->face) }; // LYNX patch (round 192f, fix 670)")
     elseif(file MATCHES "juce_CommonFile_linux.cpp$")
         lynx_juce_fix("directory names that are not UTF-8: skipped (fix 470)" "LYNX patch (round 191j, fix 470, issue #532): a name"
             "                if (fnmatch (wildcardUTF8, de->d_name, FNM_CASEFOLD) == 0)|NL|                {|NL|                    filenameFound = CharPointer_UTF8 (de->d_name);"
@@ -1632,6 +1699,7 @@ function(lynx_patch_juce juce_dir)
     # (Linux / BSD only: the file is compiled there only; a macOS, Windows or zig script run leaves it alone)
     if(UNIX AND NOT APPLE AND NOT CMAKE_SCRIPT_MODE_FILE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_CommonFile_linux.cpp") # (fix 470)
+        lynx_patch_juce_file("${juce_dir}/modules/juce_graphics/native/juce_Fonts_freetype.cpp") # (fix 670)
     endif()
     # (macOS only, round 190vq: a Linux or Windows configure never rewrites it in a JUCE checkout that others share)
     if(APPLE)
