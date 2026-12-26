@@ -1274,7 +1274,7 @@ void open (AudioEngine& engine, const juce::Array<juce::File>& items)
         if (auto* window = openToolWindow (std::move (panel), tr ("Convert audio files"), windowKey, true)) // (never smaller than its choices need)
             window->setResizeLimits (920 + window->getWidth() - content->getWidth(), 520 + window->getHeight() - content->getHeight(), 8192, 8192);
     }
-    if (! items.isEmpty() && ! session()->running())
+    if (! items.isEmpty()) // (while others are converted: they wait at the end of the list for the next Convert)
         session()->add (items);
 }
 

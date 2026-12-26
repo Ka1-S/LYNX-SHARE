@@ -253,7 +253,7 @@ TEST (convert193c_choices_and_presets_as_text)
     s.out.format = lynx::exportopts::Format::mp3;
     s.out.mp3Kbps = 192;
     s.out.mp3Vbr = 2;
-    s.out.dither = lynx::exportopts::DitherMode::off;
+    s.out.dither = lynx::exportopts::DitherMode::none;
     s.rate = 48000;
     s.channels = 1;
     s.besideSource = false;

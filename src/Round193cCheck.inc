@@ -460,6 +460,24 @@
         ui.setSize (1400, 800);
         const auto runs = ui.runActionForSnapshot ("tools.convertAudio");
         check ("the action opens the window", runs && findToolWindow ("convertaudio") != nullptr, {});
+        // files sent while others are converted: they wait at the end of the list
+        const auto big = dir.getChildFile ("Big.wav");
+        sound193c (big, 16, 2, 480000, samples);
+        const auto wait = [] {
+            for (int i = 0; i < 3000 && convertui::updateForCheck(); ++i)
+                juce::Thread::sleep (10);
+            convertui::updateForCheck();
+        };
+        convertui::open (engine, { big });
+        wait();
+        if (auto* w = findToolWindow ("convertaudio"); w != nullptr && w->getContentComponent() != nullptr)
+            if (auto* go = dynamic_cast<juce::Button*> (w->getContentComponent()->findChildWithID ("convert.go")))
+                go->onClick();
+        convertui::open (engine, { wav });
+        wait();
+        const auto both = convertui::rowsForCheck();
+        check ("files sent while others are converted wait at the end of the list",
+               both.size() == 2 && both[0].state == convert::State::done && both[1].source == wav && both[1].state == convert::State::waiting, juce::String ((int) both.size()));
         closeToolWindow ("convertaudio");
         convertui::shutdown();
 
@@ -468,10 +486,6 @@
             auto panel = convertui::makePanel (&engine);
             auto* list = dynamic_cast<juce::ListBox*> (panel->findChildWithID ("convert.list"));
             auto* go = dynamic_cast<juce::Button*> (panel->findChildWithID ("convert.go"));
-            const auto wait = [] {
-                for (int i = 0; i < 3000 && convertui::updateForCheck(); ++i)
-                    juce::Thread::sleep (10);
-            };
             dynamic_cast<juce::FileDragAndDropTarget*> (panel.get())->filesDropped ({ wav.getFullPathName() }, 5, 5);
             wait();
             list->getListBoxModel()->returnKeyPressed (0);
