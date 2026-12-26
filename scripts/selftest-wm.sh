@@ -49,7 +49,7 @@ else
     extra="$extra LYNX_UI_SCALE=200"
 fi
 run selftest-200 "$tmo" --selftest "$out/selftest-200.txt" "$out/selftest-200-demo.lynx"
-grep -q '^result=OK' "$out/selftest-200.txt" 2> /dev/null || { ok=0; grep -v '=OK$' "$out/selftest-200.txt" 2> /dev/null | head -20; }
+grep -q '^result=OK' "$out/selftest-200.txt" 2> /dev/null || { ok=0; grep -aE '=(ERROR|FAIL)' "$out/selftest-200.txt" 2> /dev/null | cut -c1-600 | head -20; }
 stop_x
 
 # 2. two screens, openbox, 100 %
