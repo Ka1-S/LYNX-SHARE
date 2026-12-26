@@ -9,6 +9,7 @@
 #include <cmath>
 
 #include "core/Song.h"
+#include "core/StateWords.h"
 #include "core/WavetableSynth.h"
 #include "core/XmlLite.h"
 
@@ -105,7 +106,7 @@ bool wavetableToHelix (const Element& device, ChannelDef& channel, Notes& notes)
     for (int k = 0; k < 2; ++k)
         if (auto& t = state[(std::size_t) (wt::filterBase (k) + wt::flt::type)]; t > 4.0f)
         {
-            notes.approximated.push_back ("filter " + std::to_string (k + 1) + " type " + std::to_string ((int) t) + " (played as Morph)");
+            notes.approximated.push_back ("filter " + std::to_string (k + 1) + " type " + std::to_string (wholeOf (t)) + " (played as Morph)");
             t = 4.0f;
         }
     // the tables: Live's own content, mapped onto LYNX's (SpriteName = the table's name in Live's browser) [DATA]

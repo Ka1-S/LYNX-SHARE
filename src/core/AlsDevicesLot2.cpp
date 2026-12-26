@@ -972,7 +972,7 @@ bool arpeggiatorToArp (const Element& device, const Context& context, ArpSetting
     arp.range = 1;
     if (steps > 0)
     {
-        arp.range = std::clamp (steps + 1, 1, 4);
+        arp.range = std::min (steps, 3) + 1;
         if (distance != 12 || steps > 3)
             notes.approximated.push_back (text ("%.0f steps of %+.0f semitones (the range is whole octaves upwards, up to 4)", steps, distance));
     }
@@ -1097,7 +1097,7 @@ std::optional<NoteEffect> noteEffectFromLiveDevice (const Element& device, const
             return std::nullopt;
         e.kind = NoteEffect::Kind::transpose;
         e.name = "Pitch";
-        e.semitones = (int) std::lround (mv ("Pitch", 0.0)); // semitones [DATA −128 … 128]
+        e.semitones = (int) std::lround (std::clamp (mv ("Pitch", 0.0), -128.0, 128.0)); // semitones [DATA −128 … 128]
         if (device.boolean ("UseCurrentScale", false) || wholeOf (mv ("Lowest", 0)) != 0 || wholeOf (mv ("Range", 127)) != 127)
             notes.dropped.push_back ("scale degrees / key range");
         return e;
@@ -1132,7 +1132,7 @@ std::optional<NoteEffect> noteEffectFromLiveDevice (const Element& device, const
         for (int k = 1; k <= 6; ++k)
         {
             const auto n = std::to_string (k);
-            const auto shift = (int) std::lround (mv ("Shift" + n, 0.0));
+            const auto shift = (int) std::lround (std::clamp (mv ("Shift" + n, 0.0), -128.0, 128.0));
             if (shift == 0)
                 continue;
             e.chord.push_back ({ shift, (float) std::clamp (mv ("Velocity" + n, 1.0), 0.01, 2.0) });

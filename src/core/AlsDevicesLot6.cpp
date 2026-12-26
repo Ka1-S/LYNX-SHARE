@@ -13,6 +13,7 @@
 #include "core/Effects.h"
 #include "core/Harmonia.h"
 #include "core/Song.h"
+#include "core/StateWords.h"
 #include "core/Timeprism.h"
 #include "core/XmlLite.h"
 
@@ -165,7 +166,7 @@ bool spectralTimeToTimeprism (const Element& device, Translated& out)
         { "Delay_TimeUnit", t::timeUnit, 0.0, [] (double i) { return t::stepValue ((int) std::lround (i), 5); } },
         { "Delay_TimeSeconds", t::time, 0.25, [] (double s) { return t::logValue (s, 0.01, 3.0); } },
         { "Delay_TimeDivisions", t::divisions, 15.0, [] (double i) { return t::stepValue ((int) std::lround (i), 22); } },
-        { "Delay_TimeSixteenths", t::sixteenths, 3.0, [] (double i) { return t::stepValue ((int) std::lround (i) - 1, 16); } },
+        { "Delay_TimeSixteenths", t::sixteenths, 3.0, [] (double i) { return t::stepValue (plusWithin ((int) std::lround (i), -1), 16); } },
         { "Delay_Feedback", t::feedback, 0.5, unit },
         { "Delay_Tilt", t::tilt, 0.0, [] (double x) { return t::linValue (x, -2.0, 2.0); } },
         { "Delay_Spray", t::spray, 0.0, [] (double x) { return t::linValue (x, 0.0, 0.4); } },

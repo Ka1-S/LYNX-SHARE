@@ -701,7 +701,7 @@ void autoFilterModulation (const Element& device, const Context& context, Transl
 void setOscillatorPitch (SynthOscillator& osc, double semitones) noexcept
 {
     const auto whole = std::round (semitones);
-    auto st = (int) whole;
+    auto st = wholeOf (whole);
     osc.detune = (float) std::clamp ((semitones - whole) * 100.0, -100.0, 100.0);
     osc.octave = std::clamp (st / 12, -3, 3); // (toward zero: ±11 semitones stay in the octave)
     osc.semitones = std::clamp (st - 12 * osc.octave, -11, 11);

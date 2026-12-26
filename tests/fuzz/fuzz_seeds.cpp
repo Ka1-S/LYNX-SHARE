@@ -3,9 +3,13 @@
 //                                                          the state LYNX itself writes for each native effect and instrument
 //   fuzz_seeds damaged <out dir>                          those same states of LYNX, each with one word out of every range
 //                                                          (or all of them): scripts/state-damage.sh reads them all
+//   fuzz_seeds als <out dir> src/core/Als*.cpp              Live sets with each device the readers know; alsdamaged: with values
+//                                                          out of every range
 //   fuzz_seeds sf2 <out dir>                              small generated SoundFonts (layers, loops, exclusive classes)
 #include "FuzzCommon.h"
 
+#include "core/AlsExport.h"
+#include "core/AlsImport.h"
 #include "core/DirectWaveState.h"
 #include "core/Effects.h"
 #include "core/EquoFx.h"
@@ -22,16 +26,21 @@
 #include "core/LovePhilter.h"
 #include "core/NativeEngines.h"
 #include "core/Slicex.h"
+#include "core/ShowcaseSong.h"
 #include "core/SoundFont.h"
 #include "core/WaveTraveller.h"
+#include "core/XmlLite.h"
 #include "flp/Flp.h"
 
 #include <algorithm>
 #include <bit>
 #include <cstdio>
 #include <fstream>
+#include <functional>
 #include <iterator>
+#include <map>
 #include <optional>
+#include <regex>
 #include <set>
 #include <string>
 #include <vector>
@@ -351,6 +360,160 @@ std::vector<Named> ownStates()
                 zeros (2, name, version, n);
     return out;
 }
+// ---- Ableton Live sets (fuzz_als). The reader wants XML with Live's own element names, which a fuzzer never guesses: without a seed four
+// million runs stayed in the XML parser (round 192d). The devices' names come from the readers' source, the names inside them from
+// the reader itself (xml::lookedFor: what it looked for and didn't find); nothing of a set of Live's is used.
+struct LiveNames
+{
+    std::map<std::string, LiveNames> kids;
+    // (every element as a parameter with a value and as a plain value: the reader takes the one it knows; N = its place in `nodes`)
+    std::string xml (const std::string& value, std::vector<LiveNames*>* nodes = nullptr)
+    {
+        std::string out;
+        for (auto& [name, kid] : kids)
+        {
+            out += "<" + name + " Value=\"" + value + "\"";
+            if (nodes != nullptr)
+            {
+                out += " N=\"" + std::to_string (nodes->size()) + "\"";
+                nodes->push_back (&kid);
+            }
+            out += "><Manual Value=\"" + value + "\" />" + kid.xml (value, nodes) + "</" + name + ">";
+        }
+        return out;
+    }
+};
+
+// The devices named in the readers (tag == "Eq8").
+std::set<std::string> liveDevices (const std::vector<std::string>& sources)
+{
+    static const std::regex tag ("tag == \"([A-Za-z0-9]+)\"");
+    std::set<std::string> found;
+    for (const auto& text : sources)
+        for (std::sregex_iterator it (text.begin(), text.end(), tag), end; it != end; ++it)
+            if (const auto name = (*it)[1].str(); ! name.ends_with ("Branch") && ! name.starts_with ("MxDevice")) // (a rack's chain, Max: no device LYNX reads)
+                found.insert (name);
+    return found;
+}
+
+// A set of one MIDI and one audio track with the device on both, a clip on the first and an envelope on the second.
+std::string liveSet (const std::string& tag, LiveNames& names, const std::string& value, std::vector<LiveNames*>* nodes = nullptr)
+{
+    const auto v = [] (const std::string& name, const std::string& x) { return "<" + name + " Value=\"" + x + "\" />"; };
+    const std::string synth = tag.starts_with ("Midi") ? "<Drift Id=\"2\"><Oscillator1_Type><Manual Value=\"1\" /></Oscillator1_Type><Filter_Frequency><Manual Value=\"500\" /></Filter_Frequency><Envelope1_Attack><Manual "
+                                                         "Value=\"0.01\" /></Envelope1_Attack></Drift>" : ""; // (its notes need an instrument)
+    if (nodes != nullptr)
+        *nodes = { &names };
+    const auto device = "<" + tag + " Id=\"1\"" + (nodes != nullptr ? " N=\"0\"" : "") + "><On><Manual Value=\"true\" /></On>" + names.xml (value, nodes) + "</" + tag + ">";
+    const std::string mixer = "<Mixer><Volume><Manual Value=\"1\" /><AutomationTarget Id=\"100\" /></Volume><Pan><Manual Value=\"0\" /></Pan></Mixer>";
+    return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Ableton MajorVersion=\"5\" MinorVersion=\"12.0_12117\" Creator=\"LYNX\"><LiveSet><Tracks><MidiTrack Id=\"10\"><DeviceChain>"
+         + mixer + "<MainSequencer><ClipTimeable><ArrangerAutomation><Events><MidiClip Id=\"0\" Time=\"0\">" + v ("CurrentStart", "0") + v ("CurrentEnd", "4") + "<Loop>"
+         + v ("LoopStart", "0") + v ("LoopEnd", "4") + v ("LoopOn", "true") + "</Loop><Notes><KeyTracks><KeyTrack Id=\"0\"><Notes><MidiNoteEvent Time=\"0\" Duration=\"1\" Velocity=\"100\" /></Notes>"
+         + v ("MidiKey", "60") + "</KeyTrack></KeyTracks></Notes></MidiClip></Events></ArrangerAutomation></ClipTimeable></MainSequencer><DeviceChain><Devices>" + device
+         + synth + "</Devices></DeviceChain></DeviceChain></MidiTrack><AudioTrack Id=\"20\"><DeviceChain>" + mixer + "<DeviceChain><Devices>" + device
+         + "</Devices></DeviceChain></DeviceChain></AudioTrack></Tracks><MainTrack><DeviceChain><Mixer><Tempo><Manual Value=\"120\" /></Tempo></Mixer></DeviceChain></MainTrack></LiveSet></Ableton>\n";
+}
+
+// (LYNX keeps a device's own text to write it back unchanged: it says nothing about what was read)
+void forgetOrigin (lynx::EffectSlot& e)
+{
+    e.liveOrigin = {};
+    for (auto& node : e.patcher.nodes)
+    {
+        node.channel.liveOrigin = {};
+        for (auto& inner : node.channel.patcher.nodes)
+            forgetOrigin (inner.effect), inner.channel.liveOrigin = {};
+        forgetOrigin (node.effect);
+    }
+}
+
+bool sameSound (const lynx::Song& a, const lynx::Song& b) { return a.channels == b.channels && a.mixer == b.mixer && a.patterns == b.patterns; }
+
+std::optional<lynx::Song> liveSong (const std::string& set)
+{
+    lynx::xml::Document document;
+    lynx::AlsImportOptions options;
+    options.common = lynx::fuzz::samplesExist(); // (Simpler and Sampler stop where their sample is missing)
+    auto song = document.parse (set) ? lynx::importAlsXml (document, options) : std::nullopt;
+    if (! song)
+        return song;
+    for (std::size_t i = 0; i < song->channels.size(); ++i)
+    {
+        lynx::EffectSlot rack;
+        rack.patcher.nodes = song->channels[i].patcher.nodes;
+        forgetOrigin (rack);
+        song->channels[i].patcher.nodes = rack.patcher.nodes;
+        song->channels[i].liveOrigin = {};
+    }
+    for (std::size_t i = 0; i < song->mixer.size(); ++i)
+        for (std::size_t k = 0; k < song->mixer[i].effects.size(); ++k)
+            forgetOrigin (song->mixer[i].effects[k]);
+    return song;
+}
+
+// Every name a device's reader looks for: a set without any, then with the ones it missed, until it misses none.
+std::vector<LiveNames*> liveNodes;
+int liveMissed = 0;
+LiveNames learned (const std::string& tag)
+{
+    LiveNames names;
+    lynx::xml::lookedFor = [] (const lynx::xml::Element& where, std::string_view name) {
+        const auto n = where.attr ("N");
+        if (n.empty() || name == "Manual" || name == "On" || name.find_first_not_of ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.") != std::string_view::npos)
+            return;
+        liveMissed += liveNodes[(std::size_t) std::stoi (n)]->kids.try_emplace (std::string (name)).second;
+    };
+    for (int round = 0; round < 12; ++round)
+    {
+        liveMissed = 0;
+        for (const char* value : { "1", "0", "0.25", "2", "3", "5", "16" })
+            (void) liveSong (liveSet (tag, names, value, &liveNodes));
+        if (liveMissed == 0)
+            break;
+    }
+    lynx::xml::lookedFor = nullptr;
+    return names;
+}
+
+// The names whose values change what is read.
+LiveNames trimmed (const std::string& tag, LiveNames names)
+{
+    const std::vector<std::string> values { "1", "0.25", "3" };
+    std::vector<std::optional<lynx::Song>> whole;
+    for (const auto& v : values)
+        whole.push_back (liveSong (liveSet (tag, names, v)));
+    const auto same = [&] {
+        for (std::size_t i = 0; i < values.size(); ++i)
+            if (const auto song = liveSong (liveSet (tag, names, values[i])); song.has_value() != whole[i].has_value() || (song && ! sameSound (*song, *whole[i])))
+                return false;
+        return true;
+    };
+    const std::function<void (LiveNames&)> trim = [&] (LiveNames& node) {
+        std::vector<std::string> keys;
+        for (const auto& [name, kid] : node.kids)
+            keys.push_back (name);
+        const std::function<void (std::size_t, std::size_t)> without = [&] (std::size_t from, std::size_t to) {
+            if (from >= to)
+                return;
+            const auto before = node.kids;
+            for (auto k = from; k < to; ++k)
+                node.kids.erase (keys[k]);
+            if (same())
+                return;
+            node.kids = before;
+            if (to - from == 1)
+                return;
+            without (from, (from + to) / 2);
+            without ((from + to) / 2, to);
+        };
+        without (0, keys.size());
+        for (auto& [name, kid] : node.kids)
+            trim (kid);
+    };
+    trim (names);
+    return names;
+}
+
 // A state and every copy of it with one word replaced by `word`. Some plug-ins keep theirs packed (a zlib stream behind the version
 // word): there the words inside are replaced and packed again, since damage to the stream itself only breaks the stream.
 template <typename Fn>
@@ -534,6 +697,63 @@ int main (int argc, char** argv)
             std::fprintf (stderr, "fuzz_seeds: a plug-in without a state its reader takes in, see the list\n");
             return 1;
         }
+    }
+    else if (mode == "als" || mode == "alsdamaged")
+    {
+        std::vector<std::string> sources;
+        for (int i = 3; i < argc; ++i)
+        {
+            const auto bytes = readFile (argv[i]);
+            sources.emplace_back (bytes.begin(), bytes.end());
+        }
+        const auto put = [&] (const std::string& set) { writeFile (out + "/a" + std::to_string (written++), std::vector<std::uint8_t> (set.begin(), set.end())); };
+        const auto devices = liveDevices (sources);
+        int read = 0, damaged = 0;
+        for (const auto& tag : devices)
+        {
+            auto names = trimmed (tag, learned (tag));
+            const auto set = liveSet (tag, names, "1");
+            const auto one = liveSong (set), other = liveSong (liveSet (tag, names, "0.25"));
+            const auto known = one && other && (tag == "SpectrumAnalyzer" || ! sameSound (*one, *other)); // (Spectrum: only a display, no value is read)
+            read += known;
+            // each value of the device: its element's own and its Manual's, on both tracks
+            const auto first = set.find ("<" + tag + " Id"), onAudio = set.find ("<" + tag + " Id", set.find ("<AudioTrack Id")) - first;
+            std::vector<std::size_t> places;
+            for (auto at = set.find ("<Manual Value=\"1\"", first); at < set.find ("<AudioTrack Id"); at = set.find ("<Manual Value=\"1\"", at + 1))
+                if (at < set.find ("</" + tag + "><", first))
+                    places.push_back (at);
+            std::printf ("  %s: %d values%s\n", tag.c_str(), (int) places.size(), known ? "" : ", NOT READ (they change nothing)");
+            std::fflush (stdout);
+            if (mode == "als")
+            {
+                put (set);
+                continue;
+            }
+            // (read here and not written: a sanitizer build of this tool reports what goes wrong. All values at once, then one by one)
+            for (const char* value : { "1e300", "-1e300", "2147483647", "-2147483648", "4294967296", "1e-300", "nan", "" })
+            {
+                (void) liveSong (liveSet (tag, names, value)), ++damaged;
+                for (const auto place : places)
+                {
+                    auto d = set;
+                    for (const auto track : { onAudio, (std::size_t) 0 }) // (from the end, so the places stay right)
+                    {
+                        d.replace (place + track + 15, 1, value);
+                        d.replace (place + track - 3, 1, value); // (<Name Value="1"><Manual Value="1" />)
+                    }
+                    (void) liveSong (d), ++damaged;
+                }
+            }
+        }
+        if (mode == "als") // a whole song of LYNX's as a set
+        {
+            const auto whole = lynx::exportAls (lynx::makeShowcaseSong());
+            writeFile (out + "/demo.als", whole.bytes);
+            put (whole.xml);
+        }
+        std::printf ("%d devices, %d of them read, %d damaged sets\n", (int) devices.size(), read, damaged);
+        if (devices.size() < 50 || read != (int) devices.size())
+            return 1;
     }
     else if (mode == "sf2")
     {

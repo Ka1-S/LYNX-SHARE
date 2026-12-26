@@ -2,6 +2,7 @@
 // numbers; before, `raw - low end` ran past int in 22 readers (found by fuzz_flpstate). scripts/state-damage.sh does the same
 // with more values, and the sanitizer run of this suite reports an overflow here. The states are LYNX's own defaults.
 
+#include "core/AlsDevices.h"
 #include "core/DrumSynthLive.h"
 #include "core/FruityDance.h"
 #include "core/FruityDelayBank.h"
@@ -11,6 +12,7 @@
 #include "core/Scratcher.h"
 #include "core/SoundFont.h"
 #include "core/StateWords.h"
+#include "core/XmlLite.h"
 namespace c192d
 {
 inline void putWord (std::vector<std::uint8_t>& d, std::size_t at, std::uint32_t w)
@@ -260,4 +262,29 @@ TEST (states192d_values_a_reader_works_out_stay_whole_numbers)
         return s ? s->method : -1;
     };
     CHECK (method (14, 1) == 1 && method (14, 2) == 4 && method (15, 2) == 2 && method (14, high) == high);
+}
+
+// Ableton Live's MIDI devices: a note moves by the device's own range at most (the numbers came from no real set; 60 + int's end overflowed)
+TEST (damaged192d_live_devices)
+{
+    using namespace lynx;
+    const auto read = [] (const std::string& device) {
+        xml::Document document;
+        CHECK (document.parse (device));
+        alsdev::Notes notes;
+        return alsdev::noteEffectFromLiveDevice (document.root(), alsdev::Context {}, notes);
+    };
+    const auto pitch = [&] (const std::string& stored) {
+        const auto e = read ("<MidiPitcher><Pitch><Manual Value=\"" + stored + "\" /></Pitch></MidiPitcher>");
+        CHECK (e.has_value());
+        return e ? e->semitones : -1000;
+    };
+    CHECK (pitch ("7") == 7 && pitch ("-128") == -128 && pitch ("128") == 128 && pitch ("2147483647") == 128 && pitch ("-1e300") == -128);
+
+    const auto chord = [&] (const std::string& stored) {
+        const auto e = read ("<MidiChord><Shift1><Manual Value=\"" + stored + "\" /></Shift1></MidiChord>");
+        CHECK (e.has_value() && e->chord.size() == 1);
+        return e && e->chord.size() == 1 ? e->chord[0].first : -1000;
+    };
+    CHECK (chord ("-12") == -12 && chord ("36") == 36 && chord ("2147483647") == 128 && chord ("-1e300") == -128);
 }

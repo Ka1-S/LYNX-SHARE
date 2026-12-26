@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reads damaged plug-in states under UBSan and ASan (round 192d): every state LYNX writes for its native effects and
 # instruments, and the smallest one of the other plug-ins' formats, with one word after the other replaced by the ends of an int,
-# NaN, infinity and 1e30 (fuzz_seeds damaged).
+# NaN, infinity and 1e30 (fuzz_seeds damaged); and a Live set of every device LYNX reads with its values out of range (alsdamaged).
 # Unlike the fuzzer it does not stop at a finding: one run lists them all.
 #
 #   scripts/state-damage.sh <folder of fuzz_flpstate and fuzz_seeds> <work folder>
@@ -16,11 +16,13 @@ export RUN_LOGS="$work/logs"; mkdir -p "$RUN_LOGS" # (a log per process: togethe
 # shellcheck disable=SC2016 # (the inner shell expands them)
 find "$work/damaged" -type f -print0 | LC_ALL=C sort -z | \
     xargs -0 -n 2000 -P "$(nproc)" bash -c 'exec "$0" -timeout=60 "$@" > "$RUN_LOGS/$$.log" 2>&1' "$bin/fuzz_flpstate"; rc=$?
+# (Live sets: fuzz_seeds reads the damaged ones itself)
+"$bin/fuzz_seeds" alsdamaged "$work/damaged" src/core/Als*.cpp > "$work/live.txt" 2> "$RUN_LOGS/live.log" || { rc=1; tail -5 "$work/live.txt"; }
 cat "$RUN_LOGS"/*.log > "$work/run.log"
 grep -aoE "[A-Za-z0-9_/.]+\.(cpp|h|c|inc):[0-9]+:[0-9]+: runtime error: .*" "$work/run.log" \
     | sed -E 's#^.*/(src|third_party)/#\1/#; s/: runtime error: /\t/' | awk -F'\t' '!seen[$1]++ { print $1 "\t" $2 }' | LC_ALL=C sort > "$work/reports.tsv"
 grep -aE "ERROR: (Address|lib)|SUMMARY: " "$work/run.log" | sort | uniq -c | head -20
 cat "$work/reports.tsv"
 made=$(find "$work/damaged" -type f | wc -l); read_=$(grep -ac '^Executed .* in ' "$work/run.log")
-echo "state-damage: $read_ of $made states read, $(grep "plug-ins, " "$work/plugins.txt"), $(wc -l < "$work/reports.tsv") places reported, exit $rc"
+echo "state-damage: $read_ of $made states read, $(grep "plug-ins, " "$work/plugins.txt"), $(grep "devices, " "$work/live.txt"), $(wc -l < "$work/reports.tsv") places reported, exit $rc"
 [[ $rc == 0 && $made -gt 1000 && $read_ == "$made" && ! -s "$work/reports.tsv" ]]

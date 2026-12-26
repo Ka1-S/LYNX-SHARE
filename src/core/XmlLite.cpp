@@ -305,6 +305,10 @@ std::string Element::text() const
     return out;
 }
 
+#ifdef LYNX_XML_LOOKUPS
+void (*lookedFor) (const Element& where, std::string_view name) = nullptr;
+#endif
+
 Element Element::child (std::string_view c) const noexcept
 {
     if (doc == nullptr)
@@ -312,6 +316,10 @@ Element Element::child (std::string_view c) const noexcept
     for (auto k = doc->nodes[node].firstChild; k != 0; k = doc->nodes[k].nextSibling)
         if (doc->nodes[k].name == c)
             return Element (doc, k);
+#ifdef LYNX_XML_LOOKUPS
+    if (lookedFor != nullptr)
+        lookedFor (*this, c);
+#endif
     return {};
 }
 
@@ -335,6 +343,10 @@ std::vector<Element> Element::children (std::string_view c) const
     for (auto k = doc->nodes[node].firstChild; k != 0; k = doc->nodes[k].nextSibling)
         if (c.empty() || doc->nodes[k].name == c)
             out.push_back (Element (doc, k));
+#ifdef LYNX_XML_LOOKUPS
+    if (out.empty() && ! c.empty() && lookedFor != nullptr)
+        lookedFor (*this, c);
+#endif
     return out;
 }
 

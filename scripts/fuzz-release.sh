@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Per-release fuzzing of LYNX's file readers (round 190yh, audit L-fuzz: "no fuzzing per release except effects /
 # generators"). For every reader, one at a time:
-#   1. replay: every input of the committed seeds (tests/fuzz/seeds/<reader>) and, with --corpora, of a grown corpus
+#   1. replay: every input of the committed seeds (tests/fuzz/seeds/<reader>), of the ones fuzz_seeds makes and, with --corpora, of a grown corpus
 #      (<corpora>/fuzz/<reader>/corpus and <corpora>/seeds/<reader>: the layout round 190yb left in
 #      /home/kauan/lynx-scratch190yb) runs once through the harness. This is libFuzzer's merge, so an input that crashes
 #      is reported and the replay goes on; the merged inputs become the run's starting corpus;
@@ -61,6 +61,15 @@ for r in "${readers[@]}"; do
     mkdir -p "$w/corpus" "$w/crashes" "$w/replay-crashes"
     sources=()
     [[ -d "tests/fuzz/seeds/$r" ]] && sources+=("tests/fuzz/seeds/$r")
+    # (round 192d: and the ones fuzz_seeds makes, a state of every plug-in and a Live set of every device: too many to commit. A fault
+    # or a plug-in no reader takes in stops it, and that fails the reader)
+    makes=0
+    if [[ -x "$BUILD/fuzz_seeds" ]] && case "$r" in flpstate | als | sf2) true ;; *) false ;; esac; then
+        mkdir -p "$w/made"; rm -f -- "$w/made"/*
+        args=(); [[ "$r" == als ]] && args=(src/core/Als*.cpp)
+        "$BUILD/fuzz_seeds" "$r" "$w/made" "${args[@]}" > "$w/made.log" 2>&1 || makes=1
+        sources+=("$w/made")
+    fi
     if [[ -n "$corpora" ]]; then
         [[ -d "$corpora/fuzz/$r/corpus" ]] && sources+=("$corpora/fuzz/$r/corpus")
         [[ -d "$corpora/seeds/$r" ]] && sources+=("$corpora/seeds/$r")
@@ -76,7 +85,7 @@ for r in "${readers[@]}"; do
     t1=$(date +%s)
     # 2. fuzz from the merged corpus
     if [[ $minutes -gt 0 ]]; then
-        seeddir="${sources[0]:-$w/corpus}"
+        seeddir="${sources[0]:-$w/corpus}" # (the merged corpus holds the rest)
         scripts/fuzz-readers.sh run "$r" "$seeddir" "$w" $((minutes * 60)) > /dev/null
     fi
     t2=$(date +%s)
@@ -95,6 +104,7 @@ for r in "${readers[@]}"; do
     done
     # (a sanitizer report that did not leave an artifact still fails the reader)
     reports=$(cat "$w/replay.log" "$w/fuzz.log" 2>/dev/null | grep -cE '^(SUMMARY: (Address|Undefined|Memory)Sanitizer|==[0-9]+==ERROR: (Address|Leak)Sanitizer)' || true)
+    [[ $makes == 0 ]] || { hard=$((hard + 1)); list="$list fuzz_seeds failed, see made.log"; }
     status=OK
     if [[ $hard -gt 0 || $reports -gt 0 ]]; then status=FAIL; failed=1; elif [[ $soft -gt 0 ]]; then status=WARN; fi
     echo "$r: $status replayed $inputs inputs in $((t1 - t0)) s, fuzzed $((t2 - t1)) s, corpus $(find "$w/corpus" -type f | wc -l), crashes $hard, sanitizer reports $reports, time-outs / slow / oom $soft${list:+ ($list )}" | tee -a "$summary"

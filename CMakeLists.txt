@@ -646,6 +646,7 @@ endif()
 # normal builds); the readers that go through JUCE (MIDI files, .lynx projects, JUCE's audio formats) are with the app below.
 option(LYNX_BUILD_FUZZERS "Build the libFuzzer harnesses of the file readers (Clang; scripts/fuzz-readers.sh)" OFF)
 if(LYNX_BUILD_FUZZERS)
+    target_compile_definitions(lynx_core PUBLIC LYNX_XML_LOOKUPS=1) # (fuzz_seeds learns the names in a Live set from the reader)
     foreach(reader flp flpstate als containers flm dawproject otherprojects sf2 sfz audio)
         add_executable(fuzz_${reader} tests/fuzz/fuzz_${reader}.cpp)
         target_include_directories(fuzz_${reader} PRIVATE src)
