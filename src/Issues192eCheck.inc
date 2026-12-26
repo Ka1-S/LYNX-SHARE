@@ -157,6 +157,59 @@
                 Xm190Kit::settle (30);
                 clickAt (place (6, 7));
                 kit.check ("#554 the drop undone: the pattern again", ! offline.getSong().playlist.empty() && offline.getSong().playlist.back().kind == ClipKind::pattern, last());
+
+                // ===== #557: the track's own rename window suggests the name in its header; OK without typing renames nothing ===
+                {
+                    const auto track = 20, unnamed = 21;
+                    offline.editSong ([track] (Song& s) {
+                        while ((int) s.mixer.size() <= 8 && trackmodes::addMixerTrack (s) > 0) {}
+                        s.mixer[8].name = "Insert 8";
+                        if ((int) s.playlistTracks.size() <= track + 1)
+                            s.playlistTracks.resize ((std::size_t) track + 2);
+                        trackmodes::linkToMixerTrack (s, track, 8);
+                    });
+                    const auto trackOf = [&offline] (int t) { return offline.getSong().playlistTracks[(std::size_t) t]; };
+                    const auto names = [&] { return juce::String (trackOf (track).name) + " | " + juce::String (offline.getSong().mixer[8].name); };
+                    // the window from the track's menu; `typed` empty: OK as it opened. Answers with the name it suggested
+                    const auto rename = [&] (int t, const juce::String& typed) {
+                        auto menu = pl.trackMenuForCheck (t);
+                        const auto entry = tr ("Rename, color and icon...");
+                        for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                            if ((it.getItem().text == entry || it.getItem().text == theme::mnemonic (entry, 'R')) && it.getItem().action)
+                            {
+                                it.getItem().action();
+                                break;
+                            }
+                        auto* box = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent());
+                        auto* editor = box != nullptr ? box->getTextEditor ("name") : nullptr;
+                        if (editor == nullptr)
+                            return juce::String ("(no window)");
+                        const auto suggested = editor->getText();
+                        if (typed.isNotEmpty())
+                            editor->setText (typed, false);
+                        box->exitModalState (1);
+                        Xm190Kit::settle (40);
+                        return suggested;
+                    };
+                    kit.check ("#557 a linked track carries its insert's name", trackOf (track).name == "Insert 8" && trackOf (track).mixerTrack == 8, names());
+                    auto suggested = rename (track, {});
+                    kit.check ("#557 its rename window suggests that name", suggested == "Insert 8", suggested);
+                    kit.check ("#557 ...left as it is: both keep it, still linked", names() == "Insert 8 | Insert 8" && trackOf (track).mixerTrack == 8, names());
+                    suggested = rename (track, "Reference");
+                    kit.check ("#557 a new name goes to the track and its insert", names() == "Reference | Reference" && trackOf (track).mixerTrack == 8, names());
+                    // the insert gives its name up: the header shows "Track 21", and so does the window
+                    offline.editSong ([] (Song& s) { s.mixer[8].name = "Insert 8"; });
+                    const auto header = tr ("Track {0}", { juce::String (track + 1) });
+                    kit.check ("#557 the insert without its name: the track has none either", trackOf (track).name.empty(), names());
+                    suggested = rename (track, {});
+                    kit.check ("#557 ...the window suggests what the header shows", suggested == header, suggested);
+                    kit.check ("#557 ...left as it is: neither the track nor its insert is renamed", names() == " | Insert 8", names());
+                    offline.editSong ([] (Song& s) { s.mixer[8].name = "Drums"; });
+                    kit.check ("#557 ...and the track still follows its insert", names() == "Drums | Drums", names());
+                    suggested = rename (unnamed, {});
+                    kit.check ("#557 an unnamed track of its own stays unnamed", suggested == tr ("Track {0}", { juce::String (unnamed + 1) }) && trackOf (unnamed).name.empty(),
+                               suggested + ": " + juce::String (trackOf (unnamed).name));
+                }
                 folder.deleteRecursively();
                 Xm190Kit::closeModals();
             }
