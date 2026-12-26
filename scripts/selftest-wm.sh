@@ -35,7 +35,8 @@ run() { # <part> <timeout> <LYNX arguments...>
     local part="$1" t="$2"; shift 2
     env -u LYNX_TEST_MODE -u LYNX_OFFLINE -u LYNX_NO_FL -u WAYLAND_DISPLAY DISPLAY=":$dn" $(fresh "$part") LD_LIBRARY_PATH="${APP_LD_LIBRARY_PATH:-${LD_LIBRARY_PATH:-}}" \
         $extra timeout -k 10 "$t" "$app" "$@" > "$out/$part.out" 2>&1
-    echo "$part: exit $?"
+    local rc=$?; echo "$part: exit $rc"
+    "$(dirname "$0")/ended.sh" "$rc" "$part" || ok=0
 }
 ok=1
 

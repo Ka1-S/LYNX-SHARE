@@ -34,7 +34,11 @@ one() { # <app> <name> <scale> <run>
         LYNX_PROFILE_DIR="$prof" XDG_CONFIG_HOME="$prof/config" XDG_CACHE_HOME="$prof/cache" LYNX_TEST_MODE=1 LYNX_OFFLINE=1 \
         LYNX_UI_SCALE="$scale" timeout -k 30 "${TMO:-1800}" "$app" --windowgate190xq "$out/$name-$scale-$k.tsv" "${shots[@]}" \
         > "$out/$name-$scale-$k.out" 2>&1
-    echo "window-gate: $name $scale % run $k: exit $?, $(grep -vc '^#' "$out/$name-$scale-$k.tsv" 2>/dev/null || echo 0) rows"
+    local rc=$?
+    if [[ $name != base ]]; then "$here/scripts/ended.sh" "$rc" "window-gate: $name $scale % run $k" || status=1
+    # (not red: an older build's crash is not this build's fault, but it is one that users have)
+    elif [[ $rc -ge 128 ]]; then echo "::warning::window-gate: the baseline ended with exit code $rc ($scale %, run $k): a crash users have today"; fi
+    echo "window-gate: $name $scale % run $k: exit $rc, $(grep -vc '^#' "$out/$name-$scale-$k.tsv" 2>/dev/null || echo 0) rows"
 }
 
 status=0; compared=0; extra=(); [[ -n "${NO_INSTRUCTIONS:-}" ]] && extra=(--no-instructions)

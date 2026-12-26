@@ -491,13 +491,13 @@ jobs:
       - name: Self-test and demo project
         run: |
           bin=build/LYNX_artefacts/Release/LYNX
-          xvfb-run -a "$bin" --selftest "$PWD/selftest.txt" "$PWD/selftest-demo.lynx" || true
+          xvfb-run -a "$bin" --selftest "$PWD/selftest.txt" "$PWD/selftest-demo.lynx" || scripts/ended.sh $? "the self-test" selftest.txt
           cat selftest.txt
           grep -q '^result=OK' selftest.txt
-          xvfb-run -a "$bin" --opentest "$PWD/opentest.txt" || true
+          xvfb-run -a "$bin" --opentest "$PWD/opentest.txt" || scripts/ended.sh $? "the open test" opentest.txt
           tail -3 opentest.txt; grep -E 'FAIL|HANG' opentest.txt || true
           grep -q '^result=OK' opentest.txt
-          xvfb-run -a "$bin" --showcase "$PWD/Demo.lynx" || true
+          xvfb-run -a "$bin" --showcase "$PWD/Demo.lynx" || scripts/ended.sh $? "the demo project"
           test -s Demo.lynx
 
       - name: Package

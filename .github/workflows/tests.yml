@@ -783,7 +783,7 @@ jobs:
           status=0
           for i in "${!plugins[@]}"; do
             report="$PWD/crashguard-$i.txt"
-            LYNX_PROFILE_DIR="$PWD/cg-profile-$i" perl -e 'alarm shift; exec @ARGV' 600 "${run[@]}" "$bin" --crashguardtest "$PWD/cg-plugins/${plugins[$i]}" "$report" "${modes[$i]}" || true
+            LYNX_PROFILE_DIR="$PWD/cg-profile-$i" perl -e 'alarm shift; exec @ARGV' 600 "${run[@]}" "$bin" --crashguardtest "$PWD/cg-plugins/${plugins[$i]}" "$report" "${modes[$i]}" || scripts/ended.sh $? "the crash guard test, ${modes[$i]}" || status=1
             echo "--- ${plugins[$i]} (${modes[$i]})"; cat "$report" || true
             grep -q '^result=OK' "$report" || status=1
           done
@@ -804,7 +804,7 @@ jobs:
                     "AudioUnit:Effects/aufx,dcmp,appl" "AudioUnit:Synths/aumu,dls ,appl"; do
             k=$((k + 1)); out="$PWD/hosting-au-$k.json"
             LYNX_PROFILE_DIR="$PWD/au-profile-$k" LYNX_TEST_MODE=1 perl -e 'alarm shift; exec @ARGV' 300 "$bin" --hostlifecycle "$id" "$out" \
-              --cases scan,load,process,state,params,latency,midi,reload || true
+              --cases scan,load,process,state,params,latency,midi,reload || scripts/ended.sh $? "$id" || status=1
             echo "--- $id"; cat "$out" 2>/dev/null || { echo "(no report)"; cat "$out.progress" 2>/dev/null; }
             echo
             grep -q '"fail":0' "$out" 2>/dev/null && grep -q '"scan":{"status":"pass"' "$out" || status=1
@@ -838,11 +838,13 @@ jobs:
           [ -n "$id" ] || id="AudioUnit:Synths/aumu,SgXT,VmbA"
           bin=build/LYNX_artefacts/Release/LYNX.app/Contents/MacOS/LYNX
           out="$PWD/hosting-au-surge.json"
+          rc=0
           LYNX_PROFILE_DIR="$PWD/au-profile-surge" LYNX_TEST_MODE=1 perl -e 'alarm shift; exec @ARGV' 300 "$bin" --hostlifecycle "$id" "$out" \
-            --cases scan,load,process,state,params,latency,midi,reload || true
+            --cases scan,load,process,state,params,latency,midi,reload || rc=$?
           echo "--- $id"; cat "$out" 2> /dev/null || { echo "(no report)"; cat "$out.progress" 2> /dev/null; }
           # (params reported, not gated: an AU read-back asks the plugin, and Surge XT snaps its choice parameters)
           python3 scripts/lifecycle_verdict.py "$out" --report params
+          scripts/ended.sh "$rc" "$id"
 
       - name: Upload the Audio Unit hosting reports
         continue-on-error: true # (an upload is no check: round 192d)
