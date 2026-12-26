@@ -10,7 +10,7 @@
 // Reports non-finite output (NaN / inf) and, built with -fsanitize=address,undefined, any memory error.
 //
 // Usage: fxfuzz [--seed n] [--rounds n] [--no-kinds] [--dir <folder with .flp / .fst>]... [--only <kind index>] [--verbose]
-//              [--low-rates] [--shard <i>/<n>] [--replay <kind> <rate> "[i]=v ..."]
+//              [--low-rates] [--rates <hz,hz>] [--shard <i>/<n>] [--replay <kind> <rate> "[i]=v ..."]
 // --shard 2/4 (round 192d): every fourth kind, from the second on, so that several processes share the kinds; the line
 // before the last one says which part was covered.
 // Exit code: 0 = clean, 1 = non-finite output found (crashes abort on their own).
@@ -40,6 +40,19 @@ std::mt19937 rng { 111 };
 int rounds = 6;
 bool verbose = false;
 bool lowRates = false;
+std::vector<double> rates { 44100.0, 48000.0, 96000.0, 192000.0, 22050.0 };
+
+// "--rates 352800,384000" (round 192f, discussion #577): these sample rates instead of the usual ones
+std::vector<double> rateList (const char* s)
+{
+    std::vector<double> out;
+    for (char* end = nullptr; *s != 0; s = *end == ',' ? end + 1 : end)
+        if (const double v = std::strtod (s, &end); end != s && v >= 8000.0 && v <= 768000.0)
+            out.push_back (v);
+        else
+            break;
+    return out;
+}
 
 float uni() { return std::uniform_real_distribution<float> (0.0f, 1.0f) (rng); }
 
@@ -153,7 +166,7 @@ void fuzzSlot (lynx::EffectSlot slot, const std::string& name)
             { const std::vector<std::uint8_t>& stateBytes = slot.state; (void) plugui::isShown (kind, item, page, slot.params, &stateBytes); }
     }
 
-    for (const double sr : { 44100.0, 48000.0, 96000.0, 192000.0, 22050.0 })
+    for (const double sr : rates)
     {
         if (sr < 44100.0 && ! lowRates) // (FL's exact engines are defined from 44.1 kHz; --low-rates adds 22.05 kHz)
             continue;
@@ -222,8 +235,9 @@ void fuzzSlot (lynx::EffectSlot slot, const std::string& name)
     // controls kept in the slot's state (EQUO bands, Delay Bank banks, Convolver knobs, Maximus bands...)
     if (const auto* table = stateparams::tableFor (kind))
     {
+        const double stateRate = rates[std::min<std::size_t> (1, rates.size() - 1)]; // (48 kHz unless --rates says otherwise)
         auto fx = makeEffect (slot);
-        fx->prepare (48000.0);
+        fx->prepare (stateRate);
         auto state = slot.state;
         for (int k = 0; k < rounds * 4; ++k)
         {
@@ -244,9 +258,9 @@ void fuzzSlot (lynx::EffectSlot slot, const std::string& name)
             if (! fx->acceptState (state))
             {
                 fx = makeEffect (copy);
-                fx->prepare (48000.0);
+                fx->prepare (stateRate);
             }
-            run (*fx, slot.params, 3, 2048, "state controls (48 kHz)", name);
+            run (*fx, slot.params, 3, 2048, "state controls", name);
         }
     }
 }
@@ -309,6 +323,14 @@ int main (int argc, char** argv)
         else if (a == "--no-kinds") kinds = false;
         else if (a == "--verbose") verbose = true;
         else if (a == "--low-rates") lowRates = true;
+        else if (a == "--rates" && i + 1 < argc)
+        {
+            if (rates = rateList (argv[++i]); rates.empty())
+            {
+                std::printf ("--rates <hz,hz>\n");
+                return 2;
+            }
+        }
         else if (a == "--only" && i + 1 < argc) only = std::atoi (argv[++i]);
         else if (a == "--shard" && i + 1 < argc && (std::sscanf (argv[++i], "%d/%d", &shard, &shards) != 2 || shard < 1 || shard > shards))
         {

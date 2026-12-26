@@ -13,7 +13,7 @@
 //
 // Usage: genfuzz [--seed n] [--rounds n] [--fl <FL Studio's Data folder>] [--dir <folder with .flp>]... [--only <name>]
 //        [--ops <list>]   only these event kinds (letters a–l = the cases of the storm, to narrow a finding down)
-//               [--shard <i>/<n>] [--verbose]
+//               [--rates <hz,hz>] [--shard <i>/<n>] [--verbose]
 // Each instrument is named when it starts, so a run that a time limit ends shows how far it came. --shard 2/4 (round
 // 192d): every fourth instrument, from the second on; the line before the last one says which part was covered.
 // Exit code: 0 = clean, 1 = non-finite output or a stuck note found (crashes abort on their own).
@@ -44,6 +44,19 @@ std::mt19937 rng { 170 };
 int rounds = 3;
 bool verbose = false;
 std::string ops; // (empty: every event kind)
+std::vector<double> rates { 22050.0, 44100.0, 48000.0, 96000.0, 192000.0 };
+
+// "--rates 352800,384000" (round 192f, discussion #577): these sample rates instead of the usual ones
+std::vector<double> rateList (const char* s)
+{
+    std::vector<double> out;
+    for (char* end = nullptr; *s != 0; s = *end == ',' ? end + 1 : end)
+        if (const double v = std::strtod (s, &end); end != s && v >= 8000.0 && v <= 768000.0)
+            out.push_back (v);
+        else
+            break;
+    return out;
+}
 
 float uni() { return std::uniform_real_distribution<float> (0.0f, 1.0f) (rng); }
 int pick (int lo, int hi) { return std::uniform_int_distribution<int> (lo, hi) (rng); }
@@ -114,11 +127,10 @@ bool fuzzChannel (const lynx::ChannelDef& channel, const std::string& label)
     s.channels.push_back (c);
     s.patterns.emplace_back();
     auto samples = [] (const std::string& path) -> std::shared_ptr<const lynx::SampleData> { return lynx::tools::readWav (local (path)); };
-    const double rates[] { 22050.0, 44100.0, 48000.0, 96000.0, 192000.0 };
     ++channelsTested;
     for (int round = 0; round < rounds; ++round)
     {
-        const double rate = rates[(std::size_t) pick (0, 4)];
+        const double rate = rates[(std::size_t) pick (0, (int) rates.size() - 1)];
         auto state = lynx::RackState::build (s, nullptr, rate, samples);
         if (state == nullptr || state->instruments.empty() || state->instruments[0] == nullptr)
         {
@@ -238,11 +250,13 @@ int main (int argc, char** argv)
             only = next();
         else if (a == "--verbose")
             verbose = true;
+        else if (a == "--rates" && ! (rates = rateList (next().c_str())).empty())
+            continue;
         else if (a == "--shard" && std::sscanf (next().c_str(), "%d/%d", &shard, &shards) == 2 && shard >= 1 && shard <= shards)
             continue;
         else
         {
-            std::printf ("usage: genfuzz [--seed n] [--rounds n] [--fl <FL Data folder>] [--dir <folder>]... [--only <name>] [--ops <a-l>] [--shard <i>/<n>] [--verbose]\n");
+            std::printf ("usage: genfuzz [--seed n] [--rounds n] [--fl <FL Data folder>] [--dir <folder>]... [--only <name>] [--ops <a-l>] [--rates <hz,hz>] [--shard <i>/<n>] [--verbose]\n");
             return 2;
         }
     }
