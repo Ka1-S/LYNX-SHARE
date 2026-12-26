@@ -210,6 +210,9 @@ public:
     void setIcon (Icon newIcon);
     Icon getIcon() const noexcept { return icon; }
     std::function<bool()> iconLit;
+    // (round 192e) off: the icon and the arrow alone, for a box with no room for a few letters
+    void setTextShown (bool on);
+    bool isTextShown() const noexcept { return textShown; }
 
     void paint (juce::Graphics& g) override;
     void resized() override;
@@ -217,6 +220,7 @@ public:
 
 private:
     Icon icon;
+    bool textShown = true;
 };
 
 class SnapBox : public IconComboBox,

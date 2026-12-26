@@ -1824,7 +1824,7 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
         addAndMakeVisible (*addTrackButton);
     }
 
-    arrangementBox.setTooltip (tr ("Arrangement (as in FL, a project can have several)"));
+    refreshArrangementTip();
     arrangementBox.setWantsKeyboardFocus (false);
     arrangementBox.setMouseClickGrabsKeyboardFocus (false);
     arrangementBox.onChange = [this] { arrangementChosen(); };
@@ -1881,8 +1881,19 @@ void PlaylistComponent::refreshArrangementBox()
 
     const auto shownBefore = arrangementBox.getText();
     arrangementBox.setSelectedId (song.currentArrangement + 1, juce::dontSendNotification);
-    if (toolbarFitsNarrow && arrangementBox.getText() != shownBefore) // (round 190sc: the box's width follows its name there)
-        resized();
+    if (arrangementBox.getText() != shownBefore)
+    {
+        refreshArrangementTip();
+        if (toolbarFitsNarrow) // (round 190sc: the box's width follows its name there)
+            resized();
+    }
+}
+
+// a box too narrow for its text (layoutToolbar) says the arrangement's name first
+void PlaylistComponent::refreshArrangementTip()
+{
+    const auto what = tr ("Arrangement (as in FL, a project can have several)");
+    arrangementBox.setTooltip (arrangementBox.isTextShown() ? what : arrangementBox.getText() + "\n" + what);
 }
 
 void PlaylistComponent::arrangementChosen()
@@ -2747,6 +2758,7 @@ void PlaylistComponent::layoutToolbar (int h)
     {
         int box = 0, tools = 0;
         bool snap = true, follow = true, stretch = true, pointer = true;
+        int gap = 8; // after the box
     };
     // places what is shown, one after the other; the right edge of the last item
     const auto place = [&] (const Shown& w) {
@@ -2759,7 +2771,7 @@ void PlaylistComponent::layoutToolbar (int h)
             }
             c.setVisible (show);
         };
-        const auto first = w.box > 0 ? 8 : 0;
+        const auto first = w.box > 0 ? w.gap : 0;
         put (arrangementBox, 0, w.box, w.box > 0);
         if (fl)
         {
@@ -2783,11 +2795,24 @@ void PlaylistComponent::layoutToolbar (int h)
     auto right = place (w);
     if (snapBox.getWidth() != grid::editorBoxWidth (snapBox)) // (round 190wt: measured once the box has its label laid out)
         right = place (w);
+    // The box shows the arrangement's name where three letters of it fit (its icon, arrow and margins take 58 px); narrower
+    // it is the icon and the arrow alone, 46 px, with the name in its tooltip (0.1.36: "..." and nothing else in Clip-launch
+    // "Both" 1000 px wide, the icon on the arrow in the smallest window at 150 %)
+    constexpr auto iconBox = 46;
+    const auto font = getLookAndFeel().getComboBoxFont (arrangementBox);
+    const auto boxName = arrangementBox.getText();
+    const auto lettersBox = 58 + (int) std::ceil (std::min (textcache::stringWidth (font, boxName), textcache::stringWidth (font, boxName.substring (0, 3) + "...")));
+    if (boxWidth < lettersBox)
+    {
+        w.box = iconBox;
+        right = place (w);
+    }
     if (right > end)
     {
         const auto fits = [&] { return (right = place (w)) <= end; };
         // the box, down to an icon and a few letters
-        w.box = juce::jlimit (juce::jmin (84, boxWidth), boxWidth, boxWidth - (right - end));
+        if (w.box > iconBox)
+            w.box = juce::jlimit (juce::jmin (juce::jmax (84, lettersBox), boxWidth), boxWidth, boxWidth - (right - end));
         if (! fits())
         {
             tools.setOverflow (true, [this] (juce::PopupMenu& menu) { addToolbarOverflow (menu); });
@@ -2808,6 +2833,10 @@ void PlaylistComponent::layoutToolbar (int h)
                 w.snap = false;
             shrinkTools (0);
             if (! fits())
+                w.box = juce::jmin (w.box, iconBox);
+            if (! fits())
+                w.gap = 4;
+            if (! fits())
                 w.box = 0;
             if (! fits()) // (not even "More tools": the panel's own menu has the tools' keys and the snap)
                 w.tools = 0, place (w);
@@ -2818,11 +2847,14 @@ void PlaylistComponent::layoutToolbar (int h)
     auto wanted = boxWidth;
     if (toolbarFitsNarrow)
         wanted = juce::jmax (boxWidth, juce::jmin (150, juce::roundToInt (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getComboBoxFont (arrangementBox), arrangementBox.getText())) + 56));
-    if (const auto grow = juce::jlimit (0, juce::jmax (0, end - 4 - right), wanted - w.box); w.box > 0 && grow > 0)
+    wanted = juce::jmax (wanted, juce::jmin (150, lettersBox)); // (a short name beside its icon)
+    if (const auto grow = juce::jlimit (0, juce::jmax (0, end - 4 - right), wanted - w.box); w.box > 0 && grow > 0 && w.box + grow >= juce::jmin (150, lettersBox))
     {
         w.box += grow;
         place (w);
     }
+    arrangementBox.setTextShown (w.box > iconBox);
+    refreshArrangementTip();
 }
 
 // "More tools" of a toolbar without room for everything (round 192e): the items it left out

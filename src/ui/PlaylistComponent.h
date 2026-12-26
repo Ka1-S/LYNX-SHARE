@@ -1415,6 +1415,7 @@ private:
     void forEachLiveGridLine (double x0, double x1, Line&& line) const;
 
     void refreshArrangementBox();
+    void refreshArrangementTip();
     void arrangementChosen();
     void renameArrangement();
     // `alsoEdit` (round 190mp): run in the same edit (one undo step) after a non-empty name was given

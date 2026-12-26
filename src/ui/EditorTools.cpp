@@ -731,6 +731,15 @@ void IconComboBox::setIcon (Icon newIcon)
     }
 }
 
+void IconComboBox::setTextShown (bool on)
+{
+    if (textShown != on)
+    {
+        textShown = on;
+        resized();
+    }
+}
+
 juce::Rectangle<float> IconComboBox::iconArea() const
 {
     if (icon == Icon::none)
@@ -758,6 +767,7 @@ void IconComboBox::resized()
     for (auto* child : getChildren())
         if (auto* label = dynamic_cast<juce::Label*> (child))
         {
+            label->setVisible (textShown);
             const auto right = juce::roundToInt (iconArea().getRight()) + 1;
             if (label->getX() < right)
                 label->setBounds (label->getBounds().withLeft (right));
