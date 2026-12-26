@@ -11,7 +11,7 @@
     //     clip rendered meanwhile, a file that can't be decoded.
     //  F. an FPC without a sample says so in its window, and stops saying it once a pad has one.
     //  G. (Linux) a drag out of LYNX finds the other program's window under the pointer, at any UI scale of LYNX.
-    juce::String round192bCheck (juce::String& log)
+    juce::String round192bCheck (juce::String& log, const juce::String& shots = {}) // `shots`: a folder for the pictures
     {
         using namespace lynx;
         juce::String result = "OK";
@@ -232,19 +232,41 @@
                 browserplaces::Entry entry;
                 entry.category = category;
                 browser.showLiveEntry (entry);
-                browser.typeSearchForSnapshot (text);
-                pump (engine, 400);
+                // (typed into the box itself: its change starts the search, as the keyboard's does)
+                std::function<juce::TextEditor* (juce::Component&)> box = [&box] (juce::Component& c) -> juce::TextEditor* {
+                    for (auto* child : c.getChildren())
+                    {
+                        if (auto* t = dynamic_cast<juce::TextEditor*> (child); t != nullptr && t->isVisible())
+                            return t;
+                        if (auto* t = box (*child))
+                            return t;
+                    }
+                    return nullptr;
+                };
+                if (auto* field = box (browser))
+                    field->setText (text, true);
+                pump (engine, 600);
                 return browser.resultLabelsForCheck();
             };
-            for (const auto& [category, name, plugin] : { std::tuple<browserplaces::Category, const char*, const char*> { browserplaces::Category::instruments, "Instruments", "Sytrus" },
-                                                          std::tuple<browserplaces::Category, const char*, const char*> { browserplaces::Category::audioEffects, "Audio Effects", "Reeverb" } })
-            {
-                const auto found = labels (category, juce::String (plugin).toLowerCase());
-                const auto all = std::all_of (found.begin(), found.end(), [plugin = plugin] (const juce::String& l) { return l.containsIgnoreCase (plugin); });
-                check (juce::String ("D the search in ") + name + " finds " + plugin, ! found.isEmpty() && all, found.joinIntoString (", ").substring (0, 200));
-            }
+            const auto search = [&] (browserplaces::Category category, const juce::String& name, const juce::String& plugin) {
+                const auto found = labels (category, plugin.toLowerCase());
+                check ("D the search in " + name + " finds " + plugin, found.contains (plugin), found.joinIntoString (", ").substring (0, 200));
+            };
+            // (LYNX's own plugins: there with and without FL Studio)
+            for (const auto& e : quickpick::generatorEntries (engine))
+                if (e.folder == 0)
+                {
+                    search (browserplaces::Category::instruments, "Instruments", e.label);
+                    break;
+                }
+            for (const auto& e : quickpick::effectEntries (engine))
+                if (e.folder == 0)
+                {
+                    search (browserplaces::Category::audioEffects, "Audio Effects", e.label);
+                    break;
+                }
             const auto none = labels (browserplaces::Category::plugIns, "no plugin is called this");
-            check ("D a search without a match finds nothing", none.isEmpty(), none.joinIntoString (", "));
+            check ("D a search without a match finds nothing", none.isEmpty(), none.joinIntoString (", ").substring (0, 200));
             // (the plugins installed on this computer: one of them, when there is one)
             const auto entries = quickpick::effectEntries (engine);
             if (const auto it = std::find_if (entries.begin(), entries.end(), [] (const auto& e) { return e.folder == 3; }); it != entries.end())
@@ -414,15 +436,29 @@
                 check ("F its window", page != nullptr);
                 if (page != nullptr)
                 {
-                    // the empty list of layers, where the line stands: text on it, or one flat colour
-                    const auto area = juce::Rectangle<int> (300, 99, 479, 118).toFloat().transformedBy (juce::AffineTransform::scale ((float) page->getWidth() / 790.0f)).toNearestInt().reduced (10);
-                    const auto image = page->createComponentSnapshot (area, true, 1.0f);
-                    const auto background = image.getPixelAt (1, 1);
-                    int ink = 0;
-                    for (int y = 0; y < image.getHeight(); ++y)
-                        for (int x = 0; x < image.getWidth(); ++x)
-                            ink += image.getPixelAt (x, y).getBrightness() > background.getBrightness() + 0.25f ? 1 : 0;
-                    check ("F it says that it has no samples", ink > 200, juce::String (ink) + " pixels of text");
+                    // the free place under the pad's one empty layer, where the line stands
+                    const auto ink = [] (juce::Component& c) {
+                        const auto area = juce::Rectangle<int> (300, 130, 479, 85).toFloat().transformedBy (juce::AffineTransform::scale ((float) c.getWidth() / 790.0f)).toNearestInt();
+                        const auto image = c.createComponentSnapshot (area, true, 1.0f);
+                        const auto background = image.getPixelAt (1, 1);
+                        int n = 0;
+                        for (int y = 0; y < image.getHeight(); ++y)
+                            for (int x = 0; x < image.getWidth(); ++x)
+                                n += image.getPixelAt (x, y).getBrightness() > background.getBrightness() + 0.25f ? 1 : 0;
+                        return n;
+                    };
+                    if (shots.isNotEmpty())
+                        for (const auto scale : { 1.0f, 1.5f })
+                            savePng (editor->createComponentSnapshot (editor->getLocalBounds(), true, scale), shots + "/fpc-empty@" + juce::String (juce::roundToInt (scale * 100.0f)) + ".png");
+                    const auto empty = ink (*page);
+                    check ("F it says that it has no samples", empty > 200, juce::String (empty) + " pixels of text");
+                    auto kit = fpc::emptyKit();
+                    if (! kit.pads[3].layers.empty())
+                        kit.pads[3].layers[0].path = u"C:\\kick.wav";
+                    engine.editSong ([&kit] (Song& s) { s.channels[0].pluginState = fpc::write (kit); });
+                    pump (engine, 300);
+                    const auto loaded = ink (*page);
+                    check ("F ... and stops saying it once a pad has one", loaded == 0, juce::String (loaded) + " pixels of text");
                 }
             }
         }

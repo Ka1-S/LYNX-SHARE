@@ -2958,7 +2958,8 @@ public:
             juce::String log, result;
             try
             {
-                result = round192bCheck (log);
+                const auto at = args.indexOf ("--round192btest") + 2;
+                result = round192bCheck (log, at < args.size() ? args[at].unquoted() : juce::String());
             }
             catch (const std::exception& e)
             {
