@@ -16043,7 +16043,7 @@ countries: ru by kz
 "Keep tags, markers and loops" = "Сохранять теги, маркеры и лупы"
 "Title, artist, markers and loop points go along where the new format can hold them" = "Название, исполнитель, маркеры и точки лупа переносятся, если новый формат их поддерживает"
 "Same as the source" = "Как у источника"
-"Name taken" = "Имя занято"
+"Name taken" = "Если имя занято"
 "Add a number" = "Добавить номер"
 "Skip the file" = "Пропустить файл"
 "What to do when a file with the new name is there already. LYNX SHARE never replaces it" = "Что делать, если файл с новым именем уже есть. LYNX SHARE никогда его не заменяет"

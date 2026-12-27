@@ -16042,7 +16042,7 @@ countries: pl
 "Keep tags, markers and loops" = "Zachowaj tagi, znaczniki i pętle"
 "Title, artist, markers and loop points go along where the new format can hold them" = "Tytuł, wykonawca, znaczniki i punkty pętli przechodzą, jeśli nowy format je obsługuje"
 "Same as the source" = "Jak w źródle"
-"Name taken" = "Nazwa zajęta"
+"Name taken" = "Gdy nazwa zajęta"
 "Add a number" = "Dodaj numer"
 "Skip the file" = "Pomiń plik"
 "What to do when a file with the new name is there already. LYNX SHARE never replaces it" = "Co zrobić, gdy plik o nowej nazwie już istnieje. LYNX SHARE nigdy go nie zastępuje"

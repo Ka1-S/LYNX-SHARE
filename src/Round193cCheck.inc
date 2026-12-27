@@ -45,8 +45,11 @@
         mp3.out.format = exportopts::Format::mp3;
         mp3.besideSource = false;
         mp3.folder = "/home/me/Music/Converted";
-        const auto shoot = [&prefix] (const char* name, const std::vector<convert::Row>& rows, const convert::Settings& settings, bool running) {
+        const auto fitted = getCommandLineParameterArray().contains ("--fit-screen");
+        const auto shoot = [&prefix, fitted] (const char* name, const std::vector<convert::Row>& rows, const convert::Settings& settings, bool running) {
             const auto panel = convertui::makeForShot (rows, settings, running);
+            if (fitted) // (--fit-screen: as high as the window's content gets on this screen)
+                panel->setSize (panel->getWidth(), convertui::contentHeight (contentHeightOnScreen()));
             savePng (shot::snapshot (*panel), prefix + "-" + name + ".png");
         };
         shoot ("empty", {}, s, false);
@@ -77,6 +80,7 @@
         presets.deleteFile();
         round193cEngine (check, dir.getChildFile ("engine"));
         round193cWindow (check, dir.getChildFile ("window"));
+        round193cLow (check);
         round193cPlaces (check, dir.getChildFile ("places"));
         lynx::convertui::shutdown();
         log << "note " << round193cTimes (dir.getChildFile ("times")) << "\n";
@@ -455,6 +459,30 @@
         convertui::shutdown();
     }
 
+    // The window on a low screen: the list gives way, the bar at the foot stays whole
+    static void round193cLow (const Check193c& check)
+    {
+        using namespace lynx;
+        const auto low = convertui::contentHeight (0), full = convertui::contentHeight (100000);
+        check ("the height follows the room there is", low < full && convertui::contentHeight (full - 28) == full - 28 && convertui::contentHeight (low - 1) == low, juce::String (low) + ".." + juce::String (full));
+        std::vector<convert::Row> rows (8);
+        for (auto& r : rows)
+            r.source = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Kick.wav");
+        rows[0].state = convert::State::running;
+        for (const auto running : { false, true })
+            for (const auto height : { low, full - 28, full })
+            {
+                const auto panel = convertui::makeForShot (rows, {}, running);
+                panel->setSize (panel->getWidth(), height);
+                auto* list = dynamic_cast<juce::ListBox*> (panel->findChildWithID ("convert.list"));
+                auto whole = list != nullptr && list->getHeight() >= 3 * list->getRowHeight();
+                for (const auto* id : { "convert.go", "convert.cancel", "convert.format", "convert.taken" })
+                    if (auto* c = panel->findChildWithID (id); c == nullptr || (c->isVisible() && (c->getBounds().isEmpty() || ! panel->getLocalBounds().contains (c->getBounds()) || c->getBounds().intersects (list != nullptr ? list->getBounds() : juce::Rectangle<int>()))))
+                        whole = false;
+                check ("a low window: three rows and the whole bar at the foot", whole, juce::String (height) + " px" + (running ? ", running" : "") + ", list " + juce::String (list != nullptr ? list->getHeight() : 0));
+            }
+    }
+
     // How long one file takes here (10 s of stereo WAV to FLAC with its peak measured, about 1.5 MB): by itself on this thread, and
     // by the list's own threads, which give way to everything else; each the sound's part, then until it is on the disk under its
     // name. And a plain file of that size written to the disk. Said, not judged: a machine can be busy.
@@ -541,9 +569,37 @@
         };
         convertui::open (engine, { big });
         wait();
-        if (auto* w = findToolWindow ("convertaudio"); w != nullptr && w->getContentComponent() != nullptr)
-            if (auto* go = dynamic_cast<juce::Button*> (w->getContentComponent()->findChildWithID ("convert.go")))
-                go->onClick();
+        // (at any depth: on a screen lower than the window its content sits in a scrolling wrapper)
+        const std::function<juce::Component* (juce::Component&)> goIn = [&goIn] (juce::Component& in) -> juce::Component* {
+            if (in.getComponentID() == "convert.go")
+                return &in;
+            for (auto* c : in.getChildren())
+                if (auto* found = goIn (*c))
+                    return found;
+            return nullptr;
+        };
+        // all of it inside every component around it: not below a scrolling content's edge
+        const auto inView = [] (const juce::Component& c) {
+            if (! c.isShowing())
+                return false;
+            for (auto* around = c.getParentComponent(); around != nullptr; around = around->getParentComponent())
+                if (! around->getLocalBounds().contains (around->getLocalArea (&c, c.getLocalBounds())))
+                    return false;
+            return true;
+        };
+        auto* window = findToolWindow ("convertaudio");
+        auto* convertNow = window != nullptr ? dynamic_cast<juce::Button*> (goIn (*window)) : nullptr;
+        auto* scrolls = convertNow != nullptr ? convertNow->findParentComponentOfClass<juce::Viewport>() : nullptr;
+        const auto room = contentHeightOnScreen();
+        const auto atOnce = convertNow != nullptr && inView (*convertNow);
+        check ("the Convert button is in view without scrolling where three rows of the list have room", room < convertui::contentHeight (0) || (atOnce && scrolls == nullptr),
+               "room " + juce::String (room) + ", " + (window != nullptr ? "window " + window->getBounds().toString() : juce::String ("no window")) + (scrolls != nullptr ? ", scrolls" : ""));
+        if (! atOnce && scrolls != nullptr && scrolls->getViewedComponent() != nullptr)
+            scrolls->setViewPosition (0, scrolls->getViewedComponent()->getHeight());
+        const auto reached = convertNow != nullptr && inView (*convertNow);
+        check ("the Convert button can be reached", reached, atOnce ? "at once" : "after scrolling");
+        if (reached)
+            convertNow->onClick();
         const auto t = juce::Time::getMillisecondCounter();
         convertui::open (engine, { wav });
         wait();

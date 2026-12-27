@@ -173,6 +173,9 @@ void fitAllWindowsOnScreen();
 // screen (UI zoom 150%+, a small laptop screen) goes into a scrolling viewport that fits, so its buttons stay
 // reachable; a content that fits is returned as it is. The viewport follows the content's later size changes.
 std::unique_ptr<juce::Component> fitContentToScreen (std::unique_ptr<juce::Component> content);
+// Round 193c (#548): how high a window's content can be on this screen before fitContentToScreen makes it scroll, for a content
+// that would rather give away some of its own height.
+int contentHeightOnScreen();
 
 // The PC scan code (set 1, core/KeyMap.h typingpiano::usKeyOfScanCode) of the key that gives JUCE's key code
 // `juceKeyCode` in the keyboard layout in use now; 0 when it is not a character key or the place can't be told. JUCE's

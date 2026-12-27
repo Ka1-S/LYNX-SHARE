@@ -25,6 +25,10 @@ void open (AudioEngine& engine, const juce::Array<juce::File>& filesAndFolders =
 // The app is going: a conversion stops, its unfinished files are deleted, nothing of it runs afterwards
 void shutdown();
 
+// How high the window's content is where `available` px are left for it: the list gives way first, down to three rows, so the bar
+// with the progress, Cancel and Convert stays in view. With less than that the whole content scrolls.
+int contentHeight (int available);
+
 // --- tests / shots -------------------------------------------------------------------------------------------------------
 // The window's content showing these rows and choices, without any work behind it
 std::unique_ptr<juce::Component> makeForShot (const std::vector<convert::Row>& rows, const convert::Settings& settings, bool running);

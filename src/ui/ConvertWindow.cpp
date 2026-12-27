@@ -22,6 +22,7 @@
 #include "ui/SettingsPages.h"
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
+#include "ui/WindowOwner.h"
 
 namespace lynx::convertui
 {
@@ -172,6 +173,9 @@ private:
     std::atomic<bool> stop { false };
     std::thread thread;
 };
+
+// (the lowest one leaves the list 72 px, three of its rows: it fits on 1920x1080 at 200 %, where a taskbar and a title bar leave 452)
+constexpr int fullWidth = 920, fullHeight = 660, lowestHeight = 450;
 
 class Panel;
 
@@ -434,7 +438,7 @@ public:
         list.setColour (juce::ListBox::backgroundColourId, theme::colour::bg0);
         list.setComponentID ("convert.list");
         addAndMakeVisible (list);
-        setSize (920, 660);
+        setSize (fullWidth, fullHeight);
         connect();
     }
     ~Panel() override
@@ -1269,6 +1273,8 @@ std::unique_ptr<juce::Component> makePanel (AudioEngine* engine)
     return panel;
 }
 
+int contentHeight (int available) { return juce::jlimit (lowestHeight, fullHeight, available); }
+
 void open (AudioEngine& engine, const juce::Array<juce::File>& items)
 {
     if (auto* w = findToolWindow (windowKey); w != nullptr && session() != nullptr && session()->panel != nullptr)
@@ -1277,8 +1283,9 @@ void open (AudioEngine& engine, const juce::Array<juce::File>& items)
     {
         auto panel = makePanel (&engine);
         auto* content = panel.get();
+        content->setSize (fullWidth, contentHeight (contentHeightOnScreen()));
         if (auto* window = openToolWindow (std::move (panel), tr ("Convert audio files"), windowKey, true)) // (never smaller than its choices need)
-            window->setResizeLimits (920 + window->getWidth() - content->getWidth(), 520 + window->getHeight() - content->getHeight(), 8192, 8192);
+            window->setResizeLimits (fullWidth + window->getWidth() - content->getWidth(), lowestHeight + window->getHeight() - content->getHeight(), 8192, 8192);
     }
     if (! items.isEmpty()) // (while others are converted: they wait at the end of the list for the next Convert)
         session()->add (items);

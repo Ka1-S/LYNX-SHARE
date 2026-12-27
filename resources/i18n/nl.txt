@@ -16043,7 +16043,7 @@ countries: nl be
 "Keep tags, markers and loops" = "Tags, markers en loops behouden"
 "Title, artist, markers and loop points go along where the new format can hold them" = "Titel, artiest, markers en looppunten gaan mee als het nieuwe formaat ze ondersteunt"
 "Same as the source" = "Zoals de bron"
-"Name taken" = "Naam bestaat al"
+"Name taken" = "Als naam bestaat"
 "Add a number" = "Nummer toevoegen"
 "Skip the file" = "Bestand overslaan"
 "What to do when a file with the new name is there already. LYNX SHARE never replaces it" = "Wat er gebeurt als er al een bestand met de nieuwe naam is. LYNX SHARE vervangt het nooit"

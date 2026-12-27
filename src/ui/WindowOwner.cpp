@@ -1445,6 +1445,11 @@ private:
 };
 } // namespace
 
+int contentHeightOnScreen()
+{
+    return usableScreen().getHeight() - windowFrame (nullptr).getTopAndBottom();
+}
+
 std::unique_ptr<juce::Component> fitContentToScreen (std::unique_ptr<juce::Component> content)
 {
     if (content == nullptr)

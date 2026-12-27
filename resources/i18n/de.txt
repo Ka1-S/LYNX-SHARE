@@ -16048,7 +16048,7 @@ countries: de at ch li lu
 "Keep tags, markers and loops" = "Tags, Marker und Loops behalten"
 "Title, artist, markers and loop points go along where the new format can hold them" = "Titel, Künstler, Marker und Loop-Punkte kommen mit, wenn das neue Format sie aufnehmen kann"
 "Same as the source" = "Wie die Quelle"
-"Name taken" = "Name vergeben"
+"Name taken" = "Falls vorhanden"
 "Add a number" = "Nummer anhängen"
 "Skip the file" = "Datei überspringen"
 "What to do when a file with the new name is there already. LYNX SHARE never replaces it" = "Was passiert, wenn es schon eine Datei mit dem neuen Namen gibt. LYNX SHARE ersetzt sie nie"
