@@ -750,8 +750,15 @@ int main (int argc, char** argv)
                     rates = asked;
                 }
                 // the stretcher works at the FILE's rate: the same sound from files at each rate, played at 96 kHz
+                // (88.2 and 176.4 too, as a control for 352.8: a note at a band's edge moves the same way in all three)
                 if (m.name.rfind ("stretch", 0) == 0)
+                {
+                    const auto asked = rates;
+                    if (! hashes && ! stress)
+                        rates.insert (rates.end(), { 88200.0, 176400.0 });
                     compareAll ("mixer, by the file's rate", m.name, m, [] (MixCase c, double rate, bool compare) { c.fileRate = rate; return renderMix (c, 96000.0, compare); }, false);
+                    rates = asked;
+                }
             }
         return 0;
     }
