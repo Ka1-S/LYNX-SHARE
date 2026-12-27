@@ -169,6 +169,7 @@ bool isAboveMainWindow (juce::Component& window);
 // that was in use. JUCE's built-in dialog is transient for it, and so is the window of zenity / kdialog
 // once it is up (X11 and XWayland; a dialog that is a Wayland window can't be tied to an X11 one). Windows' own dialog has
 // its owner from JUCE and macOS' panel is above every window: launchAsync alone there. LYNX_DIALOG_OWNER=0: as before.
+// Everywhere: Escape cancels the built-in dialog while its name field has the keyboard too (the field used the key up).
 void launchFileDialog (juce::FileChooser& chooser, int flags, std::function<void (const juce::FileChooser&)> callback);
 
 // Keeps a top-level window reachable (round 163, UI zoom 150%+): a resizable window larger than its screen shrinks
