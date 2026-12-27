@@ -2160,7 +2160,7 @@ void MainComponent::paint (juce::Graphics& g)
         g.setFont (font (type::small, true));
         g.setColour (colour::textSecondary);
         if (const auto rest = titleArea.withTrimmedLeft (people > 0 ? people + 10 : 0); rest.getWidth() >= 50)
-            g.drawFittedText ((engine.isModified() ? juce::String ("* ") : juce::String()) + name
+            g.drawFittedText ((showsUnsaved() ? juce::String ("* ") : juce::String()) + name
                                   + (engine.pluginsOff() ? " " + tr ("(third-party plugins off)") : juce::String()), // round 190ap
                               rest, juce::Justification::centredRight, 1, 1.0f);
     }
@@ -11410,10 +11410,11 @@ void MainComponent::timerCallback()
         metronomeButton.setToggleState (engine.getTransport().metronome.load(), juce::dontSendNotification);
     }
 
-    if (engine.isModified() != lastModified)
+    if (engine.isModified() != lastModified || showsUnsaved() != lastUnsaved)
     {
         const uitrace::Scope part ("timer: title", false);
         lastModified = engine.isModified();
+        lastUnsaved = showsUnsaved();
         updateTitle();
     }
 
@@ -11879,7 +11880,7 @@ void MainComponent::updateTitle()
         const auto pluginsOff = engine.pluginsOff() ? " " + tr ("(third-party plugins off)") : juce::String();
         // round 190xr (audit I-offline): offline mode is visible (Settings › General, LYNX_OFFLINE or --offline)
         const auto offlineTag = offline::enabled() ? " " + tr ("(offline)") : juce::String();
-        window->setName ((engine.isModified() ? "* " : "")
+        window->setName ((showsUnsaved() ? "* " : "")
                          + (projectName.isNotEmpty() ? "LYNX SHARE - " + projectName : juce::String ("LYNX SHARE")) + importedSuffix + pluginsOff
                          + offlineTag + liveState);
     }
@@ -12259,7 +12260,7 @@ void MainComponent::backupBeforeEdit (bool riskyEdit)
 // backs it up by itself. Empty when there is nothing to say (a new project with nothing in it yet).
 juce::String MainComponent::simpleSaveStatus() const
 {
-    return simpleSaveStatusText (engine.isModified(), currentFile.existsAsFile(),
+    return simpleSaveStatusText (showsUnsaved(), currentFile.existsAsFile(),
                                  lastBackupProject == engine.getSong().projectId ? lastBackupMs : 0, juce::Time::currentTimeMillis(), importedFileName);
 }
 
@@ -14904,6 +14905,7 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
     }
     auto copy = std::make_shared<Song> (engine.getSong());
     auto layout = currentWindowLayout();
+    job->hadChanges = engine.isModified();
     engine.markSaved();
     pendingSave = job;
     juce::Thread::launch ([job, copy, layout = std::move (layout), folder, keep = autosaveKeep, safe = juce::Component::SafePointer<MainComponent> (this)]() mutable {

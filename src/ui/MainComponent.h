@@ -978,6 +978,9 @@ public:
     // and --demo's file.save (scripts expect the file on disk) call it.
     void finishPendingSave();
     bool isSaveWriting() const noexcept { return pendingSave != nullptr; }
+    // round 192e: what the title's star says. It went out as a save began: on a busy or full disk the project looked saved for
+    // seconds before it was, or before the save failed
+    bool showsUnsaved() const noexcept { return engine.isModified() || (pendingSave != nullptr && pendingSave->hadChanges); }
 private:
     struct SaveJob
     {
@@ -987,6 +990,7 @@ private:
         bool ok = false, backupOk = false, finished = false;
         juce::String error, backupError; // (backupError: why the copy failed; round 190xu, audit J-saveSafety row 1336)
         std::int64_t bytes = -1; // round 190zu-C: the written file's size, known on the worker (-1: not written)
+        bool hadChanges = false; // round 192e: the project had changes when the save began
         bool rotated = false;    // round 190zu-C: the worker rotated the backups after a good copy
         juce::WaitableEvent written { true }; // (manual reset: it stays signalled once the file is written)
     };
@@ -1145,7 +1149,7 @@ private:
     juce::Point<int> hoverTipAt;
     std::uint32_t backupMidiSeen = 0;
     double backupMidiMs = -1.0e9;
-    bool lastModified = false;
+    bool lastModified = false, lastUnsaved = false;
     void updateTransportStates (bool playing); // round 190ih: Play → Pause, Record blink (Pattern layout)
     void updateSimpleTransport (bool playing, bool recording, bool countingIn); // round 190jj: BandLab's capsule states
     bool shownPause = false, recordBlinkDark = false;
